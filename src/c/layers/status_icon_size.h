@@ -55,11 +55,10 @@ static inline int status_icon_rows(int target_h) {
     return status_icon_painted_rows(target_h < 1 ? 1 : target_h);
 }
 
-// Where to draw a status glyph: the y of its bounds box, for gdraw_command_image_draw(), with
-// its box centred on `cap_cy`, the digits' cap centre (status_glyph_center_y). `bounds_h` is
-// gdraw_command_image_get_bounds_size().h, one row short of the drawing's box
-// (status_row_icons.c icon_load_pixels), so a box of an odd number of rows sits with its middle
-// row on cap_cy.
+// Where to draw a status glyph: the y of its box's top, with its box centred on `cap_cy`, the
+// digits' cap centre (status_glyph_center_y). `bounds_h` is one row short of the drawing's box
+// (status_row_icons.c status_row_icons_draw), so a box of an odd number of rows sits with its
+// middle row on cap_cy.
 static inline int status_icon_top_y(int cap_cy, int bounds_h) { return cap_cy - bounds_h / 2; }
 
 // The drawing `table` holds for `key` at the box `rows`; where it has none, its tallest drawing

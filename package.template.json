@@ -345,16 +345,9 @@
         {
           "type": "raw",
           "name": "PX_SUN_BASALT_11",
-          "file": "data/PX_SUN_BASALT_11.pdc",
+          "file": "data/PX_SUN_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SUN_BASALT_11_BW",
-          "file": "data/PX_SUN_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -362,16 +355,9 @@
         {
           "type": "raw",
           "name": "PX_SUN_BASALT_13",
-          "file": "data/PX_SUN_BASALT_13.pdc",
+          "file": "data/PX_SUN_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SUN_BASALT_13_BW",
-          "file": "data/PX_SUN_BASALT_13_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -379,7 +365,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_EMERY_13",
-          "file": "data/PX_SUN_EMERY_13.pdc",
+          "file": "data/PX_SUN_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -387,7 +373,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_EMERY_15",
-          "file": "data/PX_SUN_EMERY_15.pdc",
+          "file": "data/PX_SUN_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -395,7 +381,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_EMERY_17",
-          "file": "data/PX_SUN_EMERY_17.pdc",
+          "file": "data/PX_SUN_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -403,7 +389,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_BASALT_11",
-          "file": "data/PX_MOON_BASALT_11.pdc",
+          "file": "data/PX_MOON_BASALT_11.grid",
           "targetPlatforms": [
             "basalt",
             "diorite",
@@ -413,7 +399,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_BASALT_13",
-          "file": "data/PX_MOON_BASALT_13.pdc",
+          "file": "data/PX_MOON_BASALT_13.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -421,7 +407,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_BASALT_13_BW",
-          "file": "data/PX_MOON_BASALT_13_BW.pdc",
+          "file": "data/PX_MOON_BASALT_13_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -430,7 +416,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_EMERY_13",
-          "file": "data/PX_MOON_EMERY_13.pdc",
+          "file": "data/PX_MOON_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -438,7 +424,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_EMERY_15",
-          "file": "data/PX_MOON_EMERY_15.pdc",
+          "file": "data/PX_MOON_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -446,7 +432,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_EMERY_17",
-          "file": "data/PX_MOON_EMERY_17.pdc",
+          "file": "data/PX_MOON_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -454,7 +440,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_CLOUD_BASALT_11",
-          "file": "data/PX_SUN_CLOUD_BASALT_11.pdc",
+          "file": "data/PX_SUN_CLOUD_BASALT_11.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -462,7 +448,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_CLOUD_BASALT_11_BW",
-          "file": "data/PX_SUN_CLOUD_BASALT_11_BW.pdc",
+          "file": "data/PX_SUN_CLOUD_BASALT_11_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -471,7 +457,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_CLOUD_BASALT_13",
-          "file": "data/PX_SUN_CLOUD_BASALT_13.pdc",
+          "file": "data/PX_SUN_CLOUD_BASALT_13.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -479,7 +465,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_CLOUD_BASALT_13_BW",
-          "file": "data/PX_SUN_CLOUD_BASALT_13_BW.pdc",
+          "file": "data/PX_SUN_CLOUD_BASALT_13_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -488,7 +474,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_CLOUD_EMERY_13",
-          "file": "data/PX_SUN_CLOUD_EMERY_13.pdc",
+          "file": "data/PX_SUN_CLOUD_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -496,7 +482,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_CLOUD_EMERY_15",
-          "file": "data/PX_SUN_CLOUD_EMERY_15.pdc",
+          "file": "data/PX_SUN_CLOUD_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -504,7 +490,7 @@
         {
           "type": "raw",
           "name": "PX_SUN_CLOUD_EMERY_17",
-          "file": "data/PX_SUN_CLOUD_EMERY_17.pdc",
+          "file": "data/PX_SUN_CLOUD_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -512,16 +498,9 @@
         {
           "type": "raw",
           "name": "PX_MOON_CLOUD_BASALT_11",
-          "file": "data/PX_MOON_CLOUD_BASALT_11.pdc",
+          "file": "data/PX_MOON_CLOUD_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_MOON_CLOUD_BASALT_11_BW",
-          "file": "data/PX_MOON_CLOUD_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -529,16 +508,9 @@
         {
           "type": "raw",
           "name": "PX_MOON_CLOUD_BASALT_13",
-          "file": "data/PX_MOON_CLOUD_BASALT_13.pdc",
+          "file": "data/PX_MOON_CLOUD_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_MOON_CLOUD_BASALT_13_BW",
-          "file": "data/PX_MOON_CLOUD_BASALT_13_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -546,7 +518,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_CLOUD_EMERY_13",
-          "file": "data/PX_MOON_CLOUD_EMERY_13.pdc",
+          "file": "data/PX_MOON_CLOUD_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -554,7 +526,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_CLOUD_EMERY_15",
-          "file": "data/PX_MOON_CLOUD_EMERY_15.pdc",
+          "file": "data/PX_MOON_CLOUD_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -562,7 +534,7 @@
         {
           "type": "raw",
           "name": "PX_MOON_CLOUD_EMERY_17",
-          "file": "data/PX_MOON_CLOUD_EMERY_17.pdc",
+          "file": "data/PX_MOON_CLOUD_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -570,16 +542,9 @@
         {
           "type": "raw",
           "name": "PX_CLOUD_BASALT_11",
-          "file": "data/PX_CLOUD_BASALT_11.pdc",
+          "file": "data/PX_CLOUD_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_CLOUD_BASALT_11_BW",
-          "file": "data/PX_CLOUD_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -587,7 +552,7 @@
         {
           "type": "raw",
           "name": "PX_CLOUD_BASALT_13",
-          "file": "data/PX_CLOUD_BASALT_13.pdc",
+          "file": "data/PX_CLOUD_BASALT_13.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -595,7 +560,7 @@
         {
           "type": "raw",
           "name": "PX_CLOUD_BASALT_13_BW",
-          "file": "data/PX_CLOUD_BASALT_13_BW.pdc",
+          "file": "data/PX_CLOUD_BASALT_13_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -604,7 +569,7 @@
         {
           "type": "raw",
           "name": "PX_CLOUD_EMERY_13",
-          "file": "data/PX_CLOUD_EMERY_13.pdc",
+          "file": "data/PX_CLOUD_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -612,7 +577,7 @@
         {
           "type": "raw",
           "name": "PX_CLOUD_EMERY_15",
-          "file": "data/PX_CLOUD_EMERY_15.pdc",
+          "file": "data/PX_CLOUD_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -620,7 +585,7 @@
         {
           "type": "raw",
           "name": "PX_CLOUD_EMERY_17",
-          "file": "data/PX_CLOUD_EMERY_17.pdc",
+          "file": "data/PX_CLOUD_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -628,7 +593,7 @@
         {
           "type": "raw",
           "name": "PX_FOG_BASALT_11",
-          "file": "data/PX_FOG_BASALT_11.pdc",
+          "file": "data/PX_FOG_BASALT_11.grid",
           "targetPlatforms": [
             "basalt",
             "diorite",
@@ -638,7 +603,7 @@
         {
           "type": "raw",
           "name": "PX_FOG_BASALT_13",
-          "file": "data/PX_FOG_BASALT_13.pdc",
+          "file": "data/PX_FOG_BASALT_13.grid",
           "targetPlatforms": [
             "basalt",
             "diorite",
@@ -648,7 +613,7 @@
         {
           "type": "raw",
           "name": "PX_FOG_EMERY_13",
-          "file": "data/PX_FOG_EMERY_13.pdc",
+          "file": "data/PX_FOG_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -656,7 +621,7 @@
         {
           "type": "raw",
           "name": "PX_FOG_EMERY_15",
-          "file": "data/PX_FOG_EMERY_15.pdc",
+          "file": "data/PX_FOG_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -664,7 +629,7 @@
         {
           "type": "raw",
           "name": "PX_FOG_EMERY_17",
-          "file": "data/PX_FOG_EMERY_17.pdc",
+          "file": "data/PX_FOG_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -672,16 +637,9 @@
         {
           "type": "raw",
           "name": "PX_HAZE_BASALT_11",
-          "file": "data/PX_HAZE_BASALT_11.pdc",
+          "file": "data/PX_HAZE_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAZE_BASALT_11_BW",
-          "file": "data/PX_HAZE_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -689,16 +647,9 @@
         {
           "type": "raw",
           "name": "PX_HAZE_BASALT_13",
-          "file": "data/PX_HAZE_BASALT_13.pdc",
+          "file": "data/PX_HAZE_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAZE_BASALT_13_BW",
-          "file": "data/PX_HAZE_BASALT_13_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -706,7 +657,7 @@
         {
           "type": "raw",
           "name": "PX_HAZE_EMERY_13",
-          "file": "data/PX_HAZE_EMERY_13.pdc",
+          "file": "data/PX_HAZE_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -714,7 +665,7 @@
         {
           "type": "raw",
           "name": "PX_HAZE_EMERY_15",
-          "file": "data/PX_HAZE_EMERY_15.pdc",
+          "file": "data/PX_HAZE_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -722,7 +673,7 @@
         {
           "type": "raw",
           "name": "PX_HAZE_EMERY_17",
-          "file": "data/PX_HAZE_EMERY_17.pdc",
+          "file": "data/PX_HAZE_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -730,7 +681,7 @@
         {
           "type": "raw",
           "name": "PX_DRIZZLE_BASALT_11",
-          "file": "data/PX_DRIZZLE_BASALT_11.pdc",
+          "file": "data/PX_DRIZZLE_BASALT_11.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -738,7 +689,7 @@
         {
           "type": "raw",
           "name": "PX_DRIZZLE_BASALT_11_BW",
-          "file": "data/PX_DRIZZLE_BASALT_11_BW.pdc",
+          "file": "data/PX_DRIZZLE_BASALT_11_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -747,7 +698,7 @@
         {
           "type": "raw",
           "name": "PX_DRIZZLE_BASALT_13",
-          "file": "data/PX_DRIZZLE_BASALT_13.pdc",
+          "file": "data/PX_DRIZZLE_BASALT_13.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -755,7 +706,7 @@
         {
           "type": "raw",
           "name": "PX_DRIZZLE_BASALT_13_BW",
-          "file": "data/PX_DRIZZLE_BASALT_13_BW.pdc",
+          "file": "data/PX_DRIZZLE_BASALT_13_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -764,7 +715,7 @@
         {
           "type": "raw",
           "name": "PX_DRIZZLE_EMERY_13",
-          "file": "data/PX_DRIZZLE_EMERY_13.pdc",
+          "file": "data/PX_DRIZZLE_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -772,7 +723,7 @@
         {
           "type": "raw",
           "name": "PX_DRIZZLE_EMERY_15",
-          "file": "data/PX_DRIZZLE_EMERY_15.pdc",
+          "file": "data/PX_DRIZZLE_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -780,7 +731,7 @@
         {
           "type": "raw",
           "name": "PX_DRIZZLE_EMERY_17",
-          "file": "data/PX_DRIZZLE_EMERY_17.pdc",
+          "file": "data/PX_DRIZZLE_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -788,7 +739,7 @@
         {
           "type": "raw",
           "name": "PX_RAIN_BASALT_11",
-          "file": "data/PX_RAIN_BASALT_11.pdc",
+          "file": "data/PX_RAIN_BASALT_11.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -796,7 +747,7 @@
         {
           "type": "raw",
           "name": "PX_RAIN_BASALT_11_BW",
-          "file": "data/PX_RAIN_BASALT_11_BW.pdc",
+          "file": "data/PX_RAIN_BASALT_11_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -805,321 +756,7 @@
         {
           "type": "raw",
           "name": "PX_RAIN_BASALT_13",
-          "file": "data/PX_RAIN_BASALT_13.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_RAIN_BASALT_13_BW",
-          "file": "data/PX_RAIN_BASALT_13_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_RAIN_EMERY_13",
-          "file": "data/PX_RAIN_EMERY_13.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_RAIN_EMERY_15",
-          "file": "data/PX_RAIN_EMERY_15.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_RAIN_EMERY_17",
-          "file": "data/PX_RAIN_EMERY_17.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HEAVY_RAIN_EMERY_13",
-          "file": "data/PX_HEAVY_RAIN_EMERY_13.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HEAVY_RAIN_EMERY_15",
-          "file": "data/PX_HEAVY_RAIN_EMERY_15.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HEAVY_RAIN_EMERY_17",
-          "file": "data/PX_HEAVY_RAIN_EMERY_17.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEET_BASALT_11",
-          "file": "data/PX_SLEET_BASALT_11.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEET_BASALT_11_BW",
-          "file": "data/PX_SLEET_BASALT_11_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEET_BASALT_13",
-          "file": "data/PX_SLEET_BASALT_13.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEET_BASALT_13_BW",
-          "file": "data/PX_SLEET_BASALT_13_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEET_EMERY_13",
-          "file": "data/PX_SLEET_EMERY_13.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEET_EMERY_15",
-          "file": "data/PX_SLEET_EMERY_15.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEET_EMERY_17",
-          "file": "data/PX_SLEET_EMERY_17.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SNOW_BASALT_11",
-          "file": "data/PX_SNOW_BASALT_11.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SNOW_BASALT_11_BW",
-          "file": "data/PX_SNOW_BASALT_11_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SNOW_BASALT_13",
-          "file": "data/PX_SNOW_BASALT_13.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SNOW_BASALT_13_BW",
-          "file": "data/PX_SNOW_BASALT_13_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SNOW_EMERY_13",
-          "file": "data/PX_SNOW_EMERY_13.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SNOW_EMERY_15",
-          "file": "data/PX_SNOW_EMERY_15.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SNOW_EMERY_17",
-          "file": "data/PX_SNOW_EMERY_17.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAIL_BASALT_11",
-          "file": "data/PX_HAIL_BASALT_11.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAIL_BASALT_11_BW",
-          "file": "data/PX_HAIL_BASALT_11_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAIL_BASALT_13",
-          "file": "data/PX_HAIL_BASALT_13.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAIL_BASALT_13_BW",
-          "file": "data/PX_HAIL_BASALT_13_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAIL_EMERY_13",
-          "file": "data/PX_HAIL_EMERY_13.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAIL_EMERY_15",
-          "file": "data/PX_HAIL_EMERY_15.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HAIL_EMERY_17",
-          "file": "data/PX_HAIL_EMERY_17.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_THUNDER_BASALT_11",
-          "file": "data/PX_THUNDER_BASALT_11.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_THUNDER_BASALT_11_BW",
-          "file": "data/PX_THUNDER_BASALT_11_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_THUNDER_BASALT_13",
-          "file": "data/PX_THUNDER_BASALT_13.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_THUNDER_BASALT_13_BW",
-          "file": "data/PX_THUNDER_BASALT_13_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_THUNDER_EMERY_13",
-          "file": "data/PX_THUNDER_EMERY_13.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_THUNDER_EMERY_15",
-          "file": "data/PX_THUNDER_EMERY_15.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_THUNDER_EMERY_17",
-          "file": "data/PX_THUNDER_EMERY_17.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_WINDY_BASALT_11",
-          "file": "data/PX_WINDY_BASALT_11.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_WINDY_BASALT_11_BW",
-          "file": "data/PX_WINDY_BASALT_11_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_WINDY_BASALT_13",
-          "file": "data/PX_WINDY_BASALT_13.pdc",
+          "file": "data/PX_RAIN_BASALT_13.grid",
           "targetPlatforms": [
             "basalt",
             "diorite",
@@ -1128,40 +765,250 @@
         },
         {
           "type": "raw",
-          "name": "PX_WINDY_EMERY_13",
-          "file": "data/PX_WINDY_EMERY_13.pdc",
+          "name": "PX_RAIN_EMERY_13",
+          "file": "data/PX_RAIN_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
         },
         {
           "type": "raw",
-          "name": "PX_WINDY_EMERY_15",
-          "file": "data/PX_WINDY_EMERY_15.pdc",
+          "name": "PX_RAIN_EMERY_15",
+          "file": "data/PX_RAIN_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
         },
         {
           "type": "raw",
-          "name": "PX_WINDY_EMERY_17",
-          "file": "data/PX_WINDY_EMERY_17.pdc",
+          "name": "PX_RAIN_EMERY_17",
+          "file": "data/PX_RAIN_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
         },
         {
           "type": "raw",
-          "name": "PX_TEMP_BASALT_11",
-          "file": "data/PX_TEMP_BASALT_11.pdc",
+          "name": "PX_HEAVY_RAIN_EMERY_13",
+          "file": "data/PX_HEAVY_RAIN_EMERY_13.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HEAVY_RAIN_EMERY_15",
+          "file": "data/PX_HEAVY_RAIN_EMERY_15.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HEAVY_RAIN_EMERY_17",
+          "file": "data/PX_HEAVY_RAIN_EMERY_17.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SLEET_BASALT_11",
+          "file": "data/PX_SLEET_BASALT_11.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SLEET_BASALT_13",
+          "file": "data/PX_SLEET_BASALT_13.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SLEET_EMERY_13",
+          "file": "data/PX_SLEET_EMERY_13.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SLEET_EMERY_15",
+          "file": "data/PX_SLEET_EMERY_15.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SLEET_EMERY_17",
+          "file": "data/PX_SLEET_EMERY_17.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SNOW_BASALT_11",
+          "file": "data/PX_SNOW_BASALT_11.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SNOW_BASALT_13",
+          "file": "data/PX_SNOW_BASALT_13.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SNOW_EMERY_13",
+          "file": "data/PX_SNOW_EMERY_13.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SNOW_EMERY_15",
+          "file": "data/PX_SNOW_EMERY_15.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SNOW_EMERY_17",
+          "file": "data/PX_SNOW_EMERY_17.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HAIL_BASALT_11",
+          "file": "data/PX_HAIL_BASALT_11.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HAIL_BASALT_13",
+          "file": "data/PX_HAIL_BASALT_13.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HAIL_EMERY_13",
+          "file": "data/PX_HAIL_EMERY_13.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HAIL_EMERY_15",
+          "file": "data/PX_HAIL_EMERY_15.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HAIL_EMERY_17",
+          "file": "data/PX_HAIL_EMERY_17.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_THUNDER_BASALT_11",
+          "file": "data/PX_THUNDER_BASALT_11.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_THUNDER_BASALT_13",
+          "file": "data/PX_THUNDER_BASALT_13.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_THUNDER_EMERY_13",
+          "file": "data/PX_THUNDER_EMERY_13.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_THUNDER_EMERY_15",
+          "file": "data/PX_THUNDER_EMERY_15.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_THUNDER_EMERY_17",
+          "file": "data/PX_THUNDER_EMERY_17.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_WINDY_BASALT_11",
+          "file": "data/PX_WINDY_BASALT_11.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_WINDY_BASALT_13",
+          "file": "data/PX_WINDY_BASALT_13.grid",
           "targetPlatforms": [
             "basalt"
           ]
         },
         {
           "type": "raw",
-          "name": "PX_TEMP_BASALT_11_BW",
-          "file": "data/PX_TEMP_BASALT_11_BW.pdc",
+          "name": "PX_WINDY_BASALT_13_BW",
+          "file": "data/PX_WINDY_BASALT_13_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -1169,8 +1016,42 @@
         },
         {
           "type": "raw",
+          "name": "PX_WINDY_EMERY_13",
+          "file": "data/PX_WINDY_EMERY_13.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_WINDY_EMERY_15",
+          "file": "data/PX_WINDY_EMERY_15.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_WINDY_EMERY_17",
+          "file": "data/PX_WINDY_EMERY_17.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_TEMP_BASALT_11",
+          "file": "data/PX_TEMP_BASALT_11.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
           "name": "PX_TEMP_BASALT_13",
-          "file": "data/PX_TEMP_BASALT_13.pdc",
+          "file": "data/PX_TEMP_BASALT_13.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -1178,7 +1059,7 @@
         {
           "type": "raw",
           "name": "PX_TEMP_BASALT_13_BW",
-          "file": "data/PX_TEMP_BASALT_13_BW.pdc",
+          "file": "data/PX_TEMP_BASALT_13_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -1187,7 +1068,7 @@
         {
           "type": "raw",
           "name": "PX_TEMP_EMERY_13",
-          "file": "data/PX_TEMP_EMERY_13.pdc",
+          "file": "data/PX_TEMP_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1195,7 +1076,7 @@
         {
           "type": "raw",
           "name": "PX_TEMP_EMERY_15",
-          "file": "data/PX_TEMP_EMERY_15.pdc",
+          "file": "data/PX_TEMP_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1203,7 +1084,7 @@
         {
           "type": "raw",
           "name": "PX_TEMP_EMERY_17",
-          "file": "data/PX_TEMP_EMERY_17.pdc",
+          "file": "data/PX_TEMP_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1211,140 +1092,7 @@
         {
           "type": "raw",
           "name": "PX_DEW_BASALT_11",
-          "file": "data/PX_DEW_BASALT_11.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DEW_BASALT_11_BW",
-          "file": "data/PX_DEW_BASALT_11_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DEW_BASALT_13",
-          "file": "data/PX_DEW_BASALT_13.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DEW_BASALT_13_BW",
-          "file": "data/PX_DEW_BASALT_13_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DEW_EMERY_13",
-          "file": "data/PX_DEW_EMERY_13.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DEW_EMERY_15",
-          "file": "data/PX_DEW_EMERY_15.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DEW_EMERY_17",
-          "file": "data/PX_DEW_EMERY_17.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_UV_BASALT_11",
-          "file": "data/PX_UV_BASALT_11.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_UV_BASALT_11_BW",
-          "file": "data/PX_UV_BASALT_11_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_UV_BASALT_13",
-          "file": "data/PX_UV_BASALT_13.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_UV_BASALT_13_BW",
-          "file": "data/PX_UV_BASALT_13_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_UV_EMERY_13",
-          "file": "data/PX_UV_EMERY_13.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_UV_EMERY_15",
-          "file": "data/PX_UV_EMERY_15.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_UV_EMERY_17",
-          "file": "data/PX_UV_EMERY_17.pdc",
-          "targetPlatforms": [
-            "emery"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_WIND_BASALT_11",
-          "file": "data/PX_WIND_BASALT_11.pdc",
-          "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_WIND_BASALT_11_BW",
-          "file": "data/PX_WIND_BASALT_11_BW.pdc",
-          "targetPlatforms": [
-            "diorite",
-            "flint"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_WIND_BASALT_13",
-          "file": "data/PX_WIND_BASALT_13.pdc",
+          "file": "data/PX_DEW_BASALT_11.grid",
           "targetPlatforms": [
             "basalt",
             "diorite",
@@ -1353,8 +1101,113 @@
         },
         {
           "type": "raw",
+          "name": "PX_DEW_BASALT_13",
+          "file": "data/PX_DEW_BASALT_13.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_DEW_EMERY_13",
+          "file": "data/PX_DEW_EMERY_13.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_DEW_EMERY_15",
+          "file": "data/PX_DEW_EMERY_15.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_DEW_EMERY_17",
+          "file": "data/PX_DEW_EMERY_17.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_UV_BASALT_11",
+          "file": "data/PX_UV_BASALT_11.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_UV_BASALT_13",
+          "file": "data/PX_UV_BASALT_13.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_UV_EMERY_13",
+          "file": "data/PX_UV_EMERY_13.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_UV_EMERY_15",
+          "file": "data/PX_UV_EMERY_15.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_UV_EMERY_17",
+          "file": "data/PX_UV_EMERY_17.grid",
+          "targetPlatforms": [
+            "emery"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_WIND_BASALT_11",
+          "file": "data/PX_WIND_BASALT_11.grid",
+          "targetPlatforms": [
+            "basalt",
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_WIND_BASALT_13",
+          "file": "data/PX_WIND_BASALT_13.grid",
+          "targetPlatforms": [
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_WIND_BASALT_13_BW",
+          "file": "data/PX_WIND_BASALT_13_BW.grid",
+          "targetPlatforms": [
+            "diorite",
+            "flint"
+          ]
+        },
+        {
+          "type": "raw",
           "name": "PX_WIND_EMERY_13",
-          "file": "data/PX_WIND_EMERY_13.pdc",
+          "file": "data/PX_WIND_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1362,7 +1215,7 @@
         {
           "type": "raw",
           "name": "PX_WIND_EMERY_15",
-          "file": "data/PX_WIND_EMERY_15.pdc",
+          "file": "data/PX_WIND_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1370,7 +1223,7 @@
         {
           "type": "raw",
           "name": "PX_WIND_EMERY_17",
-          "file": "data/PX_WIND_EMERY_17.pdc",
+          "file": "data/PX_WIND_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1378,7 +1231,7 @@
         {
           "type": "raw",
           "name": "PX_GUST_BASALT_11",
-          "file": "data/PX_GUST_BASALT_11.pdc",
+          "file": "data/PX_GUST_BASALT_11.grid",
           "targetPlatforms": [
             "basalt",
             "diorite",
@@ -1388,7 +1241,7 @@
         {
           "type": "raw",
           "name": "PX_GUST_BASALT_13",
-          "file": "data/PX_GUST_BASALT_13.pdc",
+          "file": "data/PX_GUST_BASALT_13.grid",
           "targetPlatforms": [
             "basalt",
             "diorite",
@@ -1398,7 +1251,7 @@
         {
           "type": "raw",
           "name": "PX_GUST_EMERY_13",
-          "file": "data/PX_GUST_EMERY_13.pdc",
+          "file": "data/PX_GUST_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1406,7 +1259,7 @@
         {
           "type": "raw",
           "name": "PX_GUST_EMERY_15",
-          "file": "data/PX_GUST_EMERY_15.pdc",
+          "file": "data/PX_GUST_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1414,7 +1267,7 @@
         {
           "type": "raw",
           "name": "PX_GUST_EMERY_17",
-          "file": "data/PX_GUST_EMERY_17.pdc",
+          "file": "data/PX_GUST_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1422,16 +1275,9 @@
         {
           "type": "raw",
           "name": "PX_AQI_BASALT_11",
-          "file": "data/PX_AQI_BASALT_11.pdc",
+          "file": "data/PX_AQI_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_AQI_BASALT_11_BW",
-          "file": "data/PX_AQI_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1439,7 +1285,7 @@
         {
           "type": "raw",
           "name": "PX_AQI_BASALT_13",
-          "file": "data/PX_AQI_BASALT_13.pdc",
+          "file": "data/PX_AQI_BASALT_13.grid",
           "targetPlatforms": [
             "basalt"
           ]
@@ -1447,7 +1293,7 @@
         {
           "type": "raw",
           "name": "PX_AQI_BASALT_13_BW",
-          "file": "data/PX_AQI_BASALT_13_BW.pdc",
+          "file": "data/PX_AQI_BASALT_13_BW.grid",
           "targetPlatforms": [
             "diorite",
             "flint"
@@ -1456,7 +1302,7 @@
         {
           "type": "raw",
           "name": "PX_AQI_EMERY_13",
-          "file": "data/PX_AQI_EMERY_13.pdc",
+          "file": "data/PX_AQI_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1464,7 +1310,7 @@
         {
           "type": "raw",
           "name": "PX_AQI_EMERY_15",
-          "file": "data/PX_AQI_EMERY_15.pdc",
+          "file": "data/PX_AQI_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1472,7 +1318,7 @@
         {
           "type": "raw",
           "name": "PX_AQI_EMERY_17",
-          "file": "data/PX_AQI_EMERY_17.pdc",
+          "file": "data/PX_AQI_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1480,16 +1326,9 @@
         {
           "type": "raw",
           "name": "PX_POLLEN_BASALT_11",
-          "file": "data/PX_POLLEN_BASALT_11.pdc",
+          "file": "data/PX_POLLEN_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_POLLEN_BASALT_11_BW",
-          "file": "data/PX_POLLEN_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1497,9 +1336,16 @@
         {
           "type": "raw",
           "name": "PX_POLLEN_BASALT_13",
-          "file": "data/PX_POLLEN_BASALT_13.pdc",
+          "file": "data/PX_POLLEN_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_POLLEN_BASALT_13_BW",
+          "file": "data/PX_POLLEN_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1507,7 +1353,7 @@
         {
           "type": "raw",
           "name": "PX_POLLEN_EMERY_13",
-          "file": "data/PX_POLLEN_EMERY_13.pdc",
+          "file": "data/PX_POLLEN_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1515,7 +1361,7 @@
         {
           "type": "raw",
           "name": "PX_POLLEN_EMERY_15",
-          "file": "data/PX_POLLEN_EMERY_15.pdc",
+          "file": "data/PX_POLLEN_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1523,7 +1369,7 @@
         {
           "type": "raw",
           "name": "PX_POLLEN_EMERY_17",
-          "file": "data/PX_POLLEN_EMERY_17.pdc",
+          "file": "data/PX_POLLEN_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1531,16 +1377,9 @@
         {
           "type": "raw",
           "name": "PX_COUNTDOWN_BASALT_11",
-          "file": "data/PX_COUNTDOWN_BASALT_11.pdc",
+          "file": "data/PX_COUNTDOWN_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_COUNTDOWN_BASALT_11_BW",
-          "file": "data/PX_COUNTDOWN_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1548,16 +1387,9 @@
         {
           "type": "raw",
           "name": "PX_COUNTDOWN_BASALT_13",
-          "file": "data/PX_COUNTDOWN_BASALT_13.pdc",
+          "file": "data/PX_COUNTDOWN_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_COUNTDOWN_BASALT_13_BW",
-          "file": "data/PX_COUNTDOWN_BASALT_13_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1565,7 +1397,7 @@
         {
           "type": "raw",
           "name": "PX_COUNTDOWN_EMERY_13",
-          "file": "data/PX_COUNTDOWN_EMERY_13.pdc",
+          "file": "data/PX_COUNTDOWN_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1573,7 +1405,7 @@
         {
           "type": "raw",
           "name": "PX_COUNTDOWN_EMERY_15",
-          "file": "data/PX_COUNTDOWN_EMERY_15.pdc",
+          "file": "data/PX_COUNTDOWN_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1581,7 +1413,7 @@
         {
           "type": "raw",
           "name": "PX_COUNTDOWN_EMERY_17",
-          "file": "data/PX_COUNTDOWN_EMERY_17.pdc",
+          "file": "data/PX_COUNTDOWN_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1589,16 +1421,9 @@
         {
           "type": "raw",
           "name": "PX_PHONE_BATTERY_BASALT_11",
-          "file": "data/PX_PHONE_BATTERY_BASALT_11.pdc",
+          "file": "data/PX_PHONE_BATTERY_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_PHONE_BATTERY_BASALT_11_BW",
-          "file": "data/PX_PHONE_BATTERY_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1606,9 +1431,16 @@
         {
           "type": "raw",
           "name": "PX_PHONE_BATTERY_BASALT_13",
-          "file": "data/PX_PHONE_BATTERY_BASALT_13.pdc",
+          "file": "data/PX_PHONE_BATTERY_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_PHONE_BATTERY_BASALT_13_BW",
+          "file": "data/PX_PHONE_BATTERY_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1616,7 +1448,7 @@
         {
           "type": "raw",
           "name": "PX_PHONE_BATTERY_EMERY_13",
-          "file": "data/PX_PHONE_BATTERY_EMERY_13.pdc",
+          "file": "data/PX_PHONE_BATTERY_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1624,7 +1456,7 @@
         {
           "type": "raw",
           "name": "PX_PHONE_BATTERY_EMERY_15",
-          "file": "data/PX_PHONE_BATTERY_EMERY_15.pdc",
+          "file": "data/PX_PHONE_BATTERY_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1632,7 +1464,7 @@
         {
           "type": "raw",
           "name": "PX_PHONE_BATTERY_EMERY_17",
-          "file": "data/PX_PHONE_BATTERY_EMERY_17.pdc",
+          "file": "data/PX_PHONE_BATTERY_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1640,9 +1472,16 @@
         {
           "type": "raw",
           "name": "PX_STEPS_BASALT_11",
-          "file": "data/PX_STEPS_BASALT_11.pdc",
+          "file": "data/PX_STEPS_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_STEPS_BASALT_11_BW",
+          "file": "data/PX_STEPS_BASALT_11_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1650,9 +1489,16 @@
         {
           "type": "raw",
           "name": "PX_STEPS_BASALT_13",
-          "file": "data/PX_STEPS_BASALT_13.pdc",
+          "file": "data/PX_STEPS_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_STEPS_BASALT_13_BW",
+          "file": "data/PX_STEPS_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1660,7 +1506,7 @@
         {
           "type": "raw",
           "name": "PX_STEPS_EMERY_13",
-          "file": "data/PX_STEPS_EMERY_13.pdc",
+          "file": "data/PX_STEPS_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1668,7 +1514,7 @@
         {
           "type": "raw",
           "name": "PX_STEPS_EMERY_15",
-          "file": "data/PX_STEPS_EMERY_15.pdc",
+          "file": "data/PX_STEPS_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1676,7 +1522,7 @@
         {
           "type": "raw",
           "name": "PX_STEPS_EMERY_17",
-          "file": "data/PX_STEPS_EMERY_17.pdc",
+          "file": "data/PX_STEPS_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1684,16 +1530,9 @@
         {
           "type": "raw",
           "name": "PX_DISTANCE_BASALT_11",
-          "file": "data/PX_DISTANCE_BASALT_11.pdc",
+          "file": "data/PX_DISTANCE_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DISTANCE_BASALT_11_BW",
-          "file": "data/PX_DISTANCE_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1701,16 +1540,9 @@
         {
           "type": "raw",
           "name": "PX_DISTANCE_BASALT_13",
-          "file": "data/PX_DISTANCE_BASALT_13.pdc",
+          "file": "data/PX_DISTANCE_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DISTANCE_BASALT_13_BW",
-          "file": "data/PX_DISTANCE_BASALT_13_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1718,7 +1550,7 @@
         {
           "type": "raw",
           "name": "PX_DISTANCE_EMERY_13",
-          "file": "data/PX_DISTANCE_EMERY_13.pdc",
+          "file": "data/PX_DISTANCE_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1726,7 +1558,7 @@
         {
           "type": "raw",
           "name": "PX_DISTANCE_EMERY_15",
-          "file": "data/PX_DISTANCE_EMERY_15.pdc",
+          "file": "data/PX_DISTANCE_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1734,7 +1566,7 @@
         {
           "type": "raw",
           "name": "PX_DISTANCE_EMERY_17",
-          "file": "data/PX_DISTANCE_EMERY_17.pdc",
+          "file": "data/PX_DISTANCE_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1742,9 +1574,16 @@
         {
           "type": "raw",
           "name": "PX_SLEEP_BASALT_11",
-          "file": "data/PX_SLEEP_BASALT_11.pdc",
+          "file": "data/PX_SLEEP_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SLEEP_BASALT_11_BW",
+          "file": "data/PX_SLEEP_BASALT_11_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1752,9 +1591,16 @@
         {
           "type": "raw",
           "name": "PX_SLEEP_BASALT_13",
-          "file": "data/PX_SLEEP_BASALT_13.pdc",
+          "file": "data/PX_SLEEP_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_SLEEP_BASALT_13_BW",
+          "file": "data/PX_SLEEP_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1762,7 +1608,7 @@
         {
           "type": "raw",
           "name": "PX_SLEEP_EMERY_13",
-          "file": "data/PX_SLEEP_EMERY_13.pdc",
+          "file": "data/PX_SLEEP_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1770,7 +1616,7 @@
         {
           "type": "raw",
           "name": "PX_SLEEP_EMERY_15",
-          "file": "data/PX_SLEEP_EMERY_15.pdc",
+          "file": "data/PX_SLEEP_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1778,7 +1624,7 @@
         {
           "type": "raw",
           "name": "PX_SLEEP_EMERY_17",
-          "file": "data/PX_SLEEP_EMERY_17.pdc",
+          "file": "data/PX_SLEEP_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1786,9 +1632,16 @@
         {
           "type": "raw",
           "name": "PX_HEART_BASALT_11",
-          "file": "data/PX_HEART_BASALT_11.pdc",
+          "file": "data/PX_HEART_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HEART_BASALT_11_BW",
+          "file": "data/PX_HEART_BASALT_11_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1796,16 +1649,9 @@
         {
           "type": "raw",
           "name": "PX_HEART_BASALT_13",
-          "file": "data/PX_HEART_BASALT_13.pdc",
+          "file": "data/PX_HEART_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HEART_BASALT_13_BW",
-          "file": "data/PX_HEART_BASALT_13_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1813,7 +1659,7 @@
         {
           "type": "raw",
           "name": "PX_HEART_EMERY_13",
-          "file": "data/PX_HEART_EMERY_13.pdc",
+          "file": "data/PX_HEART_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1821,7 +1667,7 @@
         {
           "type": "raw",
           "name": "PX_HEART_EMERY_15",
-          "file": "data/PX_HEART_EMERY_15.pdc",
+          "file": "data/PX_HEART_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1829,7 +1675,7 @@
         {
           "type": "raw",
           "name": "PX_HEART_EMERY_17",
-          "file": "data/PX_HEART_EMERY_17.pdc",
+          "file": "data/PX_HEART_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1837,16 +1683,9 @@
         {
           "type": "raw",
           "name": "PX_QUIET_BASALT_11",
-          "file": "data/PX_QUIET_BASALT_11.pdc",
+          "file": "data/PX_QUIET_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_QUIET_BASALT_11_BW",
-          "file": "data/PX_QUIET_BASALT_11_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1854,16 +1693,9 @@
         {
           "type": "raw",
           "name": "PX_QUIET_BASALT_13",
-          "file": "data/PX_QUIET_BASALT_13.pdc",
+          "file": "data/PX_QUIET_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_QUIET_BASALT_13_BW",
-          "file": "data/PX_QUIET_BASALT_13_BW.pdc",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1871,7 +1703,7 @@
         {
           "type": "raw",
           "name": "PX_QUIET_EMERY_13",
-          "file": "data/PX_QUIET_EMERY_13.pdc",
+          "file": "data/PX_QUIET_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1879,7 +1711,7 @@
         {
           "type": "raw",
           "name": "PX_QUIET_EMERY_15",
-          "file": "data/PX_QUIET_EMERY_15.pdc",
+          "file": "data/PX_QUIET_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1887,7 +1719,7 @@
         {
           "type": "raw",
           "name": "PX_QUIET_EMERY_17",
-          "file": "data/PX_QUIET_EMERY_17.pdc",
+          "file": "data/PX_QUIET_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1895,9 +1727,16 @@
         {
           "type": "raw",
           "name": "PX_BT_BASALT_11",
-          "file": "data/PX_BT_BASALT_11.pdc",
+          "file": "data/PX_BT_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_BT_BASALT_11_BW",
+          "file": "data/PX_BT_BASALT_11_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1905,9 +1744,16 @@
         {
           "type": "raw",
           "name": "PX_BT_BASALT_13",
-          "file": "data/PX_BT_BASALT_13.pdc",
+          "file": "data/PX_BT_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_BT_BASALT_13_BW",
+          "file": "data/PX_BT_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1915,7 +1761,7 @@
         {
           "type": "raw",
           "name": "PX_BT_EMERY_13",
-          "file": "data/PX_BT_EMERY_13.pdc",
+          "file": "data/PX_BT_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1923,7 +1769,7 @@
         {
           "type": "raw",
           "name": "PX_BT_EMERY_15",
-          "file": "data/PX_BT_EMERY_15.pdc",
+          "file": "data/PX_BT_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1931,7 +1777,7 @@
         {
           "type": "raw",
           "name": "PX_BT_EMERY_17",
-          "file": "data/PX_BT_EMERY_17.pdc",
+          "file": "data/PX_BT_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1939,9 +1785,16 @@
         {
           "type": "raw",
           "name": "PX_BT_OFF_BASALT_11",
-          "file": "data/PX_BT_OFF_BASALT_11.pdc",
+          "file": "data/PX_BT_OFF_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_BT_OFF_BASALT_11_BW",
+          "file": "data/PX_BT_OFF_BASALT_11_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1949,9 +1802,16 @@
         {
           "type": "raw",
           "name": "PX_BT_OFF_BASALT_13",
-          "file": "data/PX_BT_OFF_BASALT_13.pdc",
+          "file": "data/PX_BT_OFF_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_BT_OFF_BASALT_13_BW",
+          "file": "data/PX_BT_OFF_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1959,7 +1819,7 @@
         {
           "type": "raw",
           "name": "PX_BT_OFF_EMERY_13",
-          "file": "data/PX_BT_OFF_EMERY_13.pdc",
+          "file": "data/PX_BT_OFF_EMERY_13.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1967,7 +1827,7 @@
         {
           "type": "raw",
           "name": "PX_BT_OFF_EMERY_15",
-          "file": "data/PX_BT_OFF_EMERY_15.pdc",
+          "file": "data/PX_BT_OFF_EMERY_15.grid",
           "targetPlatforms": [
             "emery"
           ]
@@ -1975,7 +1835,7 @@
         {
           "type": "raw",
           "name": "PX_BT_OFF_EMERY_17",
-          "file": "data/PX_BT_OFF_EMERY_17.pdc",
+          "file": "data/PX_BT_OFF_EMERY_17.grid",
           "targetPlatforms": [
             "emery"
           ]

@@ -6,7 +6,7 @@
 # 64 KB of app RAM (build/<platform>/pebble_app.ld.auto: APP LENGTH = 65536), and the
 # heap is what the image leaves: every image byte is a heap byte, 1:1, as on aplite
 # (check-aplite-size.sh). That heap then holds the AppMessage inbox (640 B) and outbox
-# and every window, layer, font and PDC the watchface creates. The gate is the LOWEST
+# and every window, layer and font the watchface creates. The gate is the LOWEST
 # free heap at runtime, measured on the emulator (below): 4.5 KB on basalt and diorite
 # (the custom-layout v2 heap gate, c24da813).
 #
