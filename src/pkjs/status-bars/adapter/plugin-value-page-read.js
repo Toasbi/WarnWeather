@@ -67,7 +67,8 @@ function requestOf(listed, permissions) {
 /**
  * The page's answer of a read: each instance the answer brings, the first MAX_INSTANCES, with each
  * value the read asked for, as a value keeps it (plugin-value-reads.js valueOf: of the source that
- * names the value after the plugin, plugin-values.js valueId).
+ * names the value after the plugin, plugin-values.js valueId); a span's start with its end where
+ * the same instance brings it, as the slots read it (plugin-value-source.js heard).
  * @param {Object} envelope The answer.
  * @param {Object} request The read (requestOf).
  * @param {number} at When it was read, in epoch milliseconds.
@@ -80,7 +81,12 @@ function answerOf(envelope, request, at) {
         instances: instances.map(function (one, index) {
             var values = {};
             request.properties.forEach(function (property) {
-                var value = pluginValueReads.valueOf({ at: at, reading: pluginReader.readingOf(envelope, property, index),
+                var reading = pluginReader.readingOf(envelope, property, index);
+                var end = reading && property === pluginValues.SPAN.start
+                    ? pluginReader.readingBeside(envelope, property, pluginValues.SPAN.end, index) : null;
+                var value;
+                if (end) { reading.endTime = end.time; }
+                value = pluginValueReads.valueOf({ at: at, reading: reading,
                     source: request.plugin + '/' + pluginValues.valueId(request.category, request.item, property) });
                 values[property] = value ? value.reading : null;
             });

@@ -33,7 +33,11 @@ const NOON = new Date(2026, 10, 21, 12, 0, 0).getTime();
 const OWN = 'aaaaaaaa-0000-4000-8000-000000000000';
 /** Another app's plugin with a list of stocks. */
 const STOCKS = 'a1b2c3d4-0000-4000-8000-000000000001';
+/** Another app's calendar, whose events start and end. */
+const CALENDAR = 'c1b2c3d4-0000-4000-8000-000000000003';
 const PLUGINS = [
+  { uuid: CALENDAR, name: 'Calendar', actions: [], sources: [{ category: 'calendar', items: ['event'], supportsMultiple: true,
+    properties: { title: ['shortText'], starts_at: ['timestamp'], ends_at: ['timestamp'] } }] },
   { uuid: STOCKS, name: 'Stocks', actions: [], sources: [{ category: 'stocks', items: ['watchlist'], supportsMultiple: true,
     properties: { ticker: ['shortText'], name: ['shortText'], price: ['numericValue'], change_pct: ['numericValue'],
       url: ['shortText'], chart: ['series'] } }] },
@@ -100,6 +104,20 @@ test('a read of a listed item asks for every value the dialog lists, with the na
   // No slot reads the item: nothing of it is kept.
   assert.equal(storage[KEYS.PLUGIN_INSTANCES], undefined);
   assert.equal(storage[KEYS.PLUGIN_VALUES], undefined);
+});
+
+test('an event\'s start is read with its end, from the same event, as the slots read it', () => {
+  const h = boot({});
+  const answers = h.read({ plugin: CALENDAR, category: 'calendar', item: 'event' });
+  const start = NOON + 30 * 60 * 1000;
+  const at = (ms) => ({ timestamp: { value: ms / 1000 } });
+  h.pebble.subs[0].push({ pluginUuid: CALENDAR, instances: [
+    { instanceId: 'e1', properties: { title: { shortText: { text: 'Standup' } }, starts_at: at(start),
+      ends_at: at(start + 60 * 60 * 1000) } },
+    { instanceId: 'e2', properties: { title: { shortText: { text: 'Review' } }, starts_at: at(start + 2 * 60 * 60 * 1000) } }] });
+  const starts = answers[0].instances.map((one) => one.values.starts_at);
+  assert.deepEqual([starts[0].time, starts[0].endTime], [start, start + 60 * 60 * 1000]);
+  assert.equal('endTime' in starts[1], false, 'an event without an end: never the next one\'s');
 });
 
 test('a slot that reads the item reads with the page: one read, which counts in its schedule', () => {
