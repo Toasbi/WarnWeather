@@ -1649,9 +1649,9 @@ test('Bold is the last row before any Goals or Alert highlighting group on every
     const rows = rowsOf(s);
     const group = rows.findIndex(it => it.type === 'subheader');
     if (group !== -1) {
-      assert.ok(['Goals', 'Alert highlighting', 'Every condition', 'Every phase'].includes(rows[group].text),
-        s.title + ': the only group a slot sheet opens is its Goals, Alert highlighting, Every condition or Every '
-          + 'phase card');
+      assert.ok(['Goals', 'Alert highlighting', 'Every condition', 'Moon phases'].includes(rows[group].text),
+        s.title + ': the only group a slot sheet opens is its Goals, Alert highlighting, Every condition or Moon '
+          + 'phases card');
     }
     const end = group === -1 ? rows.length : group;
     const last = rows[end - 1];

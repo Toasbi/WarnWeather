@@ -2957,10 +2957,11 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
     'short': 'Short names, like Wan gib, in every slot. Full shows Waning gibbous in the middle slot.',
     full: 'Full names, like Waning gibbous, in the middle slot. A side slot shows Wan gib.' });
   assert.deepEqual([bold.label, bold.hint], ['Bold', 'Applies to every sun and moon slot.']);
-  assert.equal(header.text, 'Every phase');
+  assert.equal(header.text, 'Moon phases');
   assert.deepEqual(list.textFrom, { resolver: 'moonPhaseList' });
   assert.equal(note.text, 'Worked out on your phone from the date, with no internet. South of the equator the picture '
     + 'is mirrored, as you see the moon there.');
+  assert.equal(note.hinted, true, 'the note reads as a hint under the phases, in their card');
   // Shows and Name follow what the Look prints, and Name only names a phase.
   const seen = (item, S) => showWhen.isVisible(item, Object.assign({ env: platform.computeEnv({ platform: 'basalt' }) }, S));
   assert.deepEqual([{}, { moonSlotLook: 'text' }, { moonSlotLook: 'icon' }].map((S) => seen(shows, S)), [true, true, false]);

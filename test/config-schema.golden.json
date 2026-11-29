@@ -7915,7 +7915,7 @@
               },
               {
                 "type": "subheader",
-                "text": "Every phase"
+                "text": "Moon phases"
               },
               {
                 "type": "staticText",
@@ -7925,6 +7925,7 @@
               },
               {
                 "type": "staticText",
+                "hinted": true,
                 "text": "Worked out on your phone from the date, with no internet. South of the equator the picture is mirrored, as you see the moon there."
               }
             ],

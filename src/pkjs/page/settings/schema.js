@@ -726,8 +726,8 @@ function sunSlotSheet() {
 // moon alone (Icon; slot-text.js moonLook). Shows (moonShows) and Name (moonName, the phase's
 // name only) show while the Look prints text. Every Moon phase slot shows them alike, and the
 // phone bakes them (sky-slots.js), so a change reaches the watch when the page closes
-// (status-rebake.js resendStatus). Then Bold, the Sun's, and a card of every phase with its
-// picture and both names (blocks.js moonPhaseList), its footnote saying where the moon comes from.
+// (status-rebake.js resendStatus). Then Bold, the Sun's, and the Moon phases card: every phase with its
+// picture and both names (blocks.js moonPhaseList), and under them, as a hint, where the moon comes from.
 var MOON_TEXT_WHEN = {key: 'moonSlotLook', ne: 'icon'};
 /**
  * @returns {Object} The Moon phase slot's sheet (sheetOnly).
@@ -767,11 +767,12 @@ function moonSlotSheet() {
         },
         defaultValue: 'short',
         options: [['Short', 'short'], ['Full', 'full']]
-    }, skyBoldRow(), {type: 'subheader', text: 'Every phase'}, {
+    }, skyBoldRow(), {type: 'subheader', text: 'Moon phases'}, {
         type: 'staticText',
         textFrom: {resolver: 'moonPhaseList'}
     }, {
         type: 'staticText',
+        hinted: true,
         text: 'Worked out on your phone from the date, with no internet. South of the equator the picture is '
             + 'mirrored, as you see the moon there.'
     }], STATUS_LINE_CATALOG.editSheet('moon'));
