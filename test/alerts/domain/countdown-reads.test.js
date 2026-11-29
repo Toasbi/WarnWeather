@@ -218,17 +218,35 @@ test('Automatic for a timer: every Interval while active while one runs, else at
   assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, null, AT + MIN), AT + MIN, 'a start after the read');
 });
 
-test('Automatic for the others: a quarter of the time till it shows, the interval while shown, the time passing', () => {
+test('Automatic for the others: a quarter of the time left, the interval while shown, the time passing', () => {
   const c = countdown('flights');
   const at = (departs) => hear(c, [{ id: 'f', readings: { departs_at: { time: S(departs) } } }]);
   const record = { at: AT, failures: 0 };
   assert.equal(reads.nextCheckAt(c, record, null, 0), AT + reads.NOTHING_MS, 'nothing coming: twice a day');
-  assert.equal(reads.nextCheckAt(c, record, at(AT + 3 * HOUR + 8 * HOUR), 0), AT + 2 * HOUR, 'a quarter of 8 h');
-  assert.equal(reads.nextCheckAt(c, record, at(AT + 3 * HOUR + 48 * HOUR), 0), AT + reads.MOST_MS, 'at most 6 h');
-  assert.equal(reads.nextCheckAt(c, record, at(AT + 3 * HOUR + 40 * MIN), 0), AT + 10 * MIN, 'a quarter of 40 min');
-  assert.equal(reads.nextCheckAt(c, record, at(AT + 3 * HOUR + 2 * MIN), 0), AT + 5 * MIN, 'never faster than the plugin');
+  assert.equal(reads.nextCheckAt(c, record, at(AT + 8 * HOUR), 0), AT + 2 * HOUR, 'a quarter of the 8 h left');
+  assert.equal(reads.nextCheckAt(c, record, at(AT + 48 * HOUR), 0), AT + reads.MOST_MS, 'at most 6 h');
+  assert.equal(reads.nextCheckAt(c, record, at(AT + 3 * HOUR + 40 * MIN), 0), AT + 55 * MIN,
+    'a quarter of the 3 h 40 min left, not of the 40 min until it shows');
   assert.equal(reads.nextCheckAt(c, record, at(AT + 2 * HOUR), 0), AT + 15 * MIN, 'while it shows');
   assert.equal(reads.nextCheckAt(c, record, at(AT + 10 * MIN), 0), AT + 11 * MIN, 'a minute after it passes');
+  assert.equal(reads.nextCheckAt(c, record, at(AT + 2 * MIN), 0), AT + 5 * MIN, 'never faster than the plugin');
+  const soon = countdown('flights', { lead: 30 });
+  const near = hear(soon, [{ id: 'f', readings: { departs_at: { time: S(AT + 40 * MIN) } } }]);
+  assert.equal(reads.nextCheckAt(soon, record, near, 0), AT + 15 * MIN,
+    'never closer before it shows than while it shows');
+});
+
+test('Automatic\'s checks before a flight never bunch: none closer than 15 min in the 3 h before it shows', () => {
+  const c = countdown('flights');
+  const departs = AT + 24 * HOUR;
+  const v = hear(c, [{ id: 'f', readings: { departs_at: { time: S(departs) } } }]);
+  const from = departs - 3 * HOUR;
+  let last = AT;
+  while (last < from) {
+    const next = reads.nextCheckAt(c, { at: last, failures: 0 }, v, 0);
+    assert.ok(next - last >= 15 * MIN, 'a wait of ' + (next - last) / MIN + ' min');
+    last = next;
+  }
 });
 
 test('Automatic for an event that is on: a minute after its end, for the next', () => {

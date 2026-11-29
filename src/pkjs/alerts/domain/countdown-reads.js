@@ -17,14 +17,15 @@
 // at every read: countdown-entries.js).
 //
 // Check when (countdown-settings.js `check`), from the record of the last read
-// ({at, failures, validUntil}, plugin-reads.js recordOf):
+// ({at, failures, validUntil}, plugin-reads.js recordOf), with the waits countdown-checks.js
+// keeps:
 //   - Automatic: for a timer (Show when While it's active), every Interval while active while
 //     one runs or is paused, else at each start of the phone side and every IDLE_MS. For the
-//     others, every Interval while shown while it shows; before, a quarter of the time until it
-//     shows, at most MOST_MS; NOTHING_MS with nothing coming (twice a day); and a minute after
-//     the time it counts to passes, or the end of an event that is on, for the next one
-//     (plugin-value-reads.js PASSED_READ_MS). Never sooner than its plugin's own refresh after
-//     the last check (countdown-plugins.js fastestOf).
+//     others, every Interval while shown while it shows; before, a quarter of the time left until
+//     its time, from that interval up to MOST_MS (approachWait); NOTHING_MS with nothing coming
+//     (twice a day); and a minute after the time it counts to passes, or the end of an event that
+//     is on, for the next one (plugin-value-reads.js PASSED_READ_MS). Never sooner than its
+//     plugin's own refresh after the last check (countdown-plugins.js fastestOf).
 //   - On a schedule: every Check interval, only on its days and in its hours.
 //   - All the time: every Check interval.
 //   - A failed read waits plugin-reads.js retryWait, at most the interval.
@@ -35,6 +36,7 @@
 // Pure. ES5 (PKJS), though only a watch that shows countdowns has any read.
 
 var plugins = require('./countdown-plugins.js');
+var checks = require('./countdown-checks.js');
 var pluginValueReads = require('../../status-bars/domain/plugin-value-reads.js');
 var pluginReads = require('../../status-bars/domain/plugin-reads.js');
 
@@ -46,13 +48,6 @@ var KEEP = 2;
 
 var SECOND_MS = 1000;
 var MINUTE_MS = 60 * SECOND_MS;
-
-/** A timer's checks with none running (the canvas, round 30). */
-var IDLE_MS = 15 * MINUTE_MS;
-/** The longest wait before a countdown shows (Automatic). */
-var MOST_MS = 6 * 60 * MINUTE_MS;
-/** The wait with nothing coming (Automatic): twice a day. */
-var NOTHING_MS = 12 * 60 * MINUTE_MS;
 
 /**
  * @param {Object} countdown A countdown (countdown-settings.js Countdown).
@@ -420,15 +415,16 @@ function nextCheckAt(countdown, record, value, startedAt) {
     if (countdown.check === 'always') { return record.at + every; }
     if (countdown.check === 'schedule') {
         due = nextInHours(countdown, record.at + every);
-        return due === null ? record.at + NOTHING_MS : due;
+        return due === null ? record.at + checks.NOTHING_MS : due;
     }
     if (countdown.kind.show === 'active') {
         if (item) { return record.at + every; }
-        return record.at < startedAt ? startedAt : record.at + IDLE_MS;
+        return record.at < startedAt ? startedAt : record.at + checks.IDLE_MS;
     }
-    if (!item) { return record.at + NOTHING_MS; }
+    if (!item) { return record.at + checks.NOTHING_MS; }
     from = showsFrom(countdown, item);
-    due = record.at + (record.at >= from ? every : Math.min((from - record.at) / 4, MOST_MS));
+    due = record.at + (record.at >= from ? every
+        : checks.approachWait((item.to !== null ? item.to : from) - record.at, every));
     // The time it counts to, or the end of an event that is on, passing: the next one shows then.
     passes = item.to > record.at ? item.to : item.end !== null && item.end > record.at ? item.end : null;
     if (passes !== null) { due = Math.min(due, passes + pluginValueReads.PASSED_READ_MS); }
@@ -453,9 +449,9 @@ function readsInSleep(countdown, record, value, at, startedAt) {
 module.exports = {
     MAX_INSTANCES: MAX_INSTANCES,
     KEEP: KEEP,
-    IDLE_MS: IDLE_MS,
-    MOST_MS: MOST_MS,
-    NOTHING_MS: NOTHING_MS,
+    IDLE_MS: checks.IDLE_MS,
+    MOST_MS: checks.MOST_MS,
+    NOTHING_MS: checks.NOTHING_MS,
     itemOf: itemOf,
     propertyOf: propertyOf,
     cardProperties: cardProperties,
