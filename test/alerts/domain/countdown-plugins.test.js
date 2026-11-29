@@ -1,0 +1,131 @@
+// The plugins a countdown alert counts down from (countdown-plugins.js, docs/adr/0010): one kind
+// for each, each read the way its plugin's manifest declares it. These pins hold every kind to
+// the rules the reads, the entries and the page take for granted.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+const slots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const valueFormat = require('../../../src/pkjs/status-bars/domain/value-format.js');
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const ANY_FORMAT = Object.keys(valueFormat.FORMATS).reduce(function (all, shape) {
+  return all.concat(valueFormat.FORMATS[shape]);
+}, []);
+
+test('each kind has an id and a plugin of its own, a source and something to count down to', () => {
+  const ids = plugins.KINDS.map((kind) => kind.id);
+  const uuids = plugins.KINDS.map((kind) => kind.plugin);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(new Set(uuids).size, uuids.length);
+  for (const kind of plugins.KINDS) {
+    assert.match(kind.id, /^[a-z][A-Za-z]*$/, kind.id);
+    assert.match(kind.plugin, UUID, kind.id);
+    assert.ok(kind.name && kind.group && kind.category && kind.item, kind.id);
+    assert.ok(kind.to.length >= 1, kind.id);
+    assert.equal(new Set(kind.to.map((to) => to.id)).size, kind.to.length, kind.id);
+    for (const to of kind.to) { assert.ok(to.id && to.name, kind.id); }
+  }
+});
+
+test('only the Pebble app\'s own Calendar is pushed, and it alone has no Check when', () => {
+  for (const kind of plugins.KINDS) {
+    assert.equal(kind.live, pluginValues.isBuiltIn(kind.plugin), kind.id);
+    assert.equal(kind.check === null, kind.live, kind.id);
+  }
+  assert.equal(plugins.kindOf('calendar').plugin, plugins.OWN_CALENDAR);
+});
+
+test('each Check when starts within its plugin\'s own refresh and the longest wait', () => {
+  for (const kind of plugins.KINDS.filter((k) => k.check)) {
+    assert.ok(plugins.CHECKS.includes(kind.check.mode), kind.id);
+    assert.ok(kind.check.fastest > 0, kind.id);
+    assert.ok(kind.check.every >= kind.check.fastest, kind.id);
+    assert.ok(kind.check.every <= plugins.EVERY_MAX, kind.id);
+  }
+});
+
+test('Show when: While it\'s active has no lead; the others start within the longest lead', () => {
+  for (const kind of plugins.KINDS) {
+    assert.ok(['active', 'before', 'hours'].includes(kind.show), kind.id);
+    if (kind.show === 'active') {
+      assert.equal(kind.lead, null, kind.id);
+    } else {
+      assert.ok(kind.lead >= 1 && kind.lead <= plugins.LEAD_MAX, kind.id);
+    }
+  }
+});
+
+test('a kind with an end, a pause or rules names them in full', () => {
+  for (const kind of plugins.KINDS) {
+    assert.ok(kind.end === null || typeof kind.end === 'string', kind.id);
+    if (kind.paused) {
+      assert.ok(kind.paused.property && kind.paused.left, kind.id);
+      assert.ok(['s', 'min'].includes(kind.paused.unit), kind.id);
+    }
+    for (const rule of kind.need) {
+      assert.ok(rule.property, kind.id);
+      assert.equal([rule.is, rule.not, rule.notLike].filter((r) => r !== undefined).length, 1, kind.id);
+    }
+  }
+});
+
+test('each kind starts in slots of a bar the watch has, each slot once', () => {
+  for (const kind of plugins.KINDS) {
+    assert.ok(kind.showIn.length >= 1, kind.id);
+    for (const one of kind.showIn) {
+      assert.ok(catalog.ALL_LINES.includes(catalog.lineById(one.bar)), kind.id);
+      assert.ok(one.slots.length >= 1 && one.slots.every((s) => s === 0 || s === 1 || s === 2), kind.id);
+      assert.equal(new Set(one.slots).size, one.slots.length, kind.id);
+    }
+  }
+});
+
+test('each preset names each of its values in its text, each in a format the slot offers', () => {
+  for (const kind of plugins.KINDS) {
+    assert.ok(kind.presets.length >= 1, kind.id);
+    for (const preset of kind.presets) {
+      const tokens = slots.piecesOf(preset.text).filter((p) => p.token).map((p) => p.token).sort();
+      assert.deepEqual(tokens, preset.values.map((v, i) => i + 1), kind.id + ' ' + preset.name);
+      for (const v of preset.values) {
+        assert.ok(ANY_FORMAT.includes(v[1]), kind.id + ' ' + preset.name);
+        assert.ok(v[2] === undefined || kind.to.some((to) => to.item === v[2]), kind.id + ' ' + preset.name);
+      }
+    }
+  }
+});
+
+test('each kind\'s first preset counts down to its first Count down to', () => {
+  for (const kind of plugins.KINDS) {
+    const counts = kind.presets[0].values.filter((v) => v[1] === 'until').map((v) => v[0]);
+    assert.deepEqual(counts, [kind.to[0].id], kind.id);
+  }
+});
+
+test('a new install starts with the timers, the events, Flights and Inpostor', () => {
+  assert.deepEqual(plugins.startingIds(),
+    ['timer', 'pomodoro', 'calendar', 'calendarEnhanced', 'countdowns', 'flights', 'inpostor']);
+});
+
+test('kindOf knows only the catalog\'s kinds', () => {
+  assert.equal(plugins.kindOf('tide').name, 'Tide');
+  for (const id of ['', 'Tide', 'toString', '__proto__', 'hasOwnProperty', null, undefined, 3, {}]) {
+    assert.equal(plugins.kindOf(id), null, String(id));
+  }
+});
+
+test('toOf finds a kind\'s Count down to choice; itemOf reads its item or the kind\'s', () => {
+  const grid = plugins.kindOf('ukGrid');
+  assert.equal(plugins.toOf(grid, 'greenest_time').name, 'Greenest half-hour');
+  assert.equal(plugins.toOf(grid, 'deadline'), null);
+  assert.equal(plugins.toOf(grid, undefined), null);
+  assert.equal(plugins.itemOf(grid, plugins.toOf(grid, 'greenest_time')), 'grid');
+  assert.equal(plugins.itemOf(grid, plugins.toOf(grid, 'cheapest_time')), 'tariff');
+});
+
+test('fastestOf is the plugin\'s own refresh, a minute for the pushed Calendar', () => {
+  assert.equal(plugins.fastestOf(plugins.kindOf('timer')), 30);
+  assert.equal(plugins.fastestOf(plugins.kindOf('stroyCommute')), 120);
+  assert.equal(plugins.fastestOf(plugins.kindOf('calendar')), 60);
+});

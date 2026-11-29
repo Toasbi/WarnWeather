@@ -1,0 +1,197 @@
+// The countdown alerts the user keeps (countdown-settings.js, docs/adr/0010): the list, each
+// countdown's own fields and its text card, read with the kind's defaults and written back with
+// only what differs from them.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const slots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+
+/**
+ * @param {string} id A kind's id. @param {string} fields Its fields as stored.
+ * @returns {Object} The countdown the settings keep with those fields.
+ */
+function read(id, fields) {
+  const s = {};
+  s[settingsLib.keyOf(id)] = fields;
+  return settingsLib.countdownOf(s, id);
+}
+
+test('each kind keeps its fields under its own key, which its text card hangs off', () => {
+  assert.equal(settingsLib.keyOf('timer'), 'countdownTimer');
+  assert.equal(settingsLib.keyOf('calendarEnhanced'), 'countdownCalendarEnhanced');
+  assert.equal(catalog.pluginValueKeys(settingsLib.keyOf('tide')).text, 'countdownTidePluginValueText');
+  const keys = plugins.KINDS.map((kind) => settingsLib.keyOf(kind.id));
+  assert.equal(new Set(keys).size, keys.length);
+  for (const key of keys) { assert.ok(!catalog.everySlotKey().includes(key), key); }
+});
+
+test('the list: the starting kinds while not set, none when emptied, else each kind once', () => {
+  assert.deepEqual(settingsLib.listOf(null), plugins.startingIds());
+  assert.deepEqual(settingsLib.listOf({}), plugins.startingIds());
+  assert.deepEqual(settingsLib.listOf({ countdownList: 7 }), plugins.startingIds());
+  assert.deepEqual(settingsLib.listOf({ countdownList: '' }), []);
+  assert.deepEqual(settingsLib.listOf({ countdownList: 'tide~timer~nope~timer~toString' }), ['tide', 'timer']);
+});
+
+test('countdownsOf reads the list\'s countdowns in its order', () => {
+  const list = settingsLib.countdownsOf({ countdownList: 'flights~timer' });
+  assert.deepEqual(list.map((c) => c.kind.id), ['flights', 'timer']);
+});
+
+test('a countdown with nothing stored is its kind\'s defaults', () => {
+  const timer = settingsLib.countdownOf({}, 'timer');
+  assert.equal(timer.kind, plugins.kindOf('timer'));
+  assert.equal(timer.off, false);
+  assert.deepEqual(timer.showIn, [{ bar: 'top', slots: [0, 1] }]);
+  assert.equal(timer.replace, true);
+  assert.equal(timer.seconds, 'lastMinute');
+  assert.equal(timer.bold, false);
+  assert.equal(timer.to.id, 'deadline');
+  assert.equal(timer.lead, null);
+  assert.equal(timer.whileOn, null);
+  assert.equal(timer.check, 'auto');
+  assert.equal(timer.every, 30);
+  assert.deepEqual(timer.days, [true, true, true, true, true, false, false]);
+  assert.deepEqual(timer.hours, [[420, 510], [1020, 1110]]);
+  assert.deepEqual(timer.text, settingsLib.presetSlot(plugins.kindOf('timer'), 0));
+
+  const calendar = settingsLib.countdownOf(null, 'calendar');
+  assert.equal(calendar.lead, 30);
+  assert.equal(calendar.whileOn, 'left');
+  assert.equal(calendar.check, null);
+  assert.equal(calendar.every, 60);
+  assert.equal(settingsLib.countdownOf({}, 'nope'), null);
+});
+
+test('defaults are fresh copies: changing one changes no other countdown', () => {
+  const a = settingsLib.countdownOf({}, 'timer');
+  a.showIn[0].slots.push(2);
+  a.hours[0][0] = 0;
+  a.days[6] = true;
+  const b = settingsLib.countdownOf({}, 'timer');
+  assert.deepEqual(b.showIn, [{ bar: 'top', slots: [0, 1] }]);
+  assert.deepEqual(b.hours[0], [420, 510]);
+  assert.equal(b.days[6], false);
+  assert.deepEqual(plugins.kindOf('timer').showIn, [{ bar: 'top', slots: [0, 1] }]);
+});
+
+test('every field written and read back gives the same countdown', () => {
+  const c = settingsLib.countdownOf({}, 'flights');
+  Object.assign(c, {
+    off: true, showIn: [{ bar: 'bar4', slots: [2] }, { bar: 'top', slots: [1, 0, 2] }], replace: false,
+    seconds: 'always', bold: true, to: plugins.toOf(c.kind, 'arrives_at'), lead: 45, check: 'schedule',
+    every: 600, days: [false, true, false, true, false, true, true], hours: [[0, 1440], [1380, 60]]
+  });
+  const fields = settingsLib.formatFields(c);
+  assert.equal(fields, '1!bar4.2,top.102!0!a!1!arrives_at!45!!schedule!600!0101011!0000-2400.2300-0100');
+  assert.deepEqual(read('flights', fields), c);
+});
+
+test('a countdown at its defaults is written as nothing, and the empty fields at the end go', () => {
+  for (const kind of plugins.KINDS) {
+    assert.equal(settingsLib.formatFields(settingsLib.countdownOf({}, kind.id)), '', kind.id);
+  }
+  const c = settingsLib.countdownOf({}, 'calendar');
+  c.whileOn = 'hide';
+  assert.equal(settingsLib.formatFields(c), '!!!!!!!hide');
+  c.showIn = [];
+  assert.equal(settingsLib.formatFields(c), '!-!!!!!!hide');
+  assert.deepEqual(read('calendar', '!-!!!!!!hide').showIn, []);
+});
+
+test('a field that is not well-formed reads as its default and costs no other field', () => {
+  const defaults = settingsLib.countdownOf({}, 'swissTrains');
+  const cases = {
+    showIn: ['top.3', 'top.', '.0', 'nope.0', 'top.00', 'top.0123', 'top.0,top.1', 'top.0,', 'top-0'],
+    seconds: ['x', 'never', 'A', 'toString', 'constructor'],
+    to: ['nope', 'deadline', 'toString'],
+    lead: ['0', '1441', 'x', '-5', '1.5', '0030'.repeat(2)],
+    check: ['x', 'Auto', 'toString'],
+    every: ['179', '21601', 'x', ''],
+    days: ['111', '11111111', '1111102'],
+    hours: ['0700-0700', '2500-0100', '0760-0800', '2400-0100', '0700', '0700-0800.', 'a',
+      '0100-0200.0300-0400.0500-0600.0700-0800.0900-1000']
+  };
+  const at = { showIn: 1, seconds: 3, to: 5, lead: 6, check: 8, every: 9, days: 10, hours: 11 };
+  for (const field of Object.keys(cases)) {
+    for (const bad of cases[field]) {
+      const fields = ['1', '', '0', '', '1', '', '', '', '', '', '', ''];
+      fields[at[field]] = bad;
+      const c = read('swissTrains', fields.join('!'));
+      assert.deepEqual(c[field], defaults[field], field + ' ' + JSON.stringify(bad));
+      assert.equal(c.off, true, field + ' ' + JSON.stringify(bad));
+      assert.equal(c.replace, false, field + ' ' + JSON.stringify(bad));
+      assert.equal(c.bold, true, field + ' ' + JSON.stringify(bad));
+    }
+  }
+});
+
+test('the edges that are well-formed are kept', () => {
+  const trains = plugins.kindOf('swissTrains');
+  assert.equal(read('swissTrains', '!!!!!!1').lead, 1);
+  assert.equal(read('swissTrains', '!!!!!!' + plugins.LEAD_MAX).lead, plugins.LEAD_MAX);
+  assert.equal(read('swissTrains', '!!!!!!!!!' + trains.check.fastest).every, trains.check.fastest);
+  assert.equal(read('swissTrains', '!!!!!!!!!' + plugins.EVERY_MAX).every, plugins.EVERY_MAX);
+  assert.deepEqual(read('swissTrains', '!!!!!!!!!!!0000-2400').hours, [[0, 1440]]);
+  assert.deepEqual(read('swissTrains', '!!!!!!!!!!!2330-0030').hours, [[1410, 30]]);
+  assert.deepEqual(read('swissTrains', '!!!!!!!!!!!0100-0200.0300-0400.0500-0600.0700-0800').hours.length, 4);
+});
+
+test('a kind without a lead, an end or a Check when keeps none, whatever is stored', () => {
+  const timer = read('timer', '!!!!!!45!hide');
+  assert.equal(timer.lead, null);
+  assert.equal(timer.whileOn, null);
+  const calendar = read('calendar', '!!!!!!!!always!600');
+  assert.equal(calendar.check, null);
+  assert.equal(calendar.every, 60);
+});
+
+test('fields past the last one are not read', () => {
+  assert.deepEqual(read('tide', '!!!!!!!!!!!!extra!more'), settingsLib.countdownOf({}, 'tide'));
+});
+
+test('the text card is the kind\'s first preset until values are set', () => {
+  const kind = plugins.kindOf('pomodoro');
+  const s = {};
+  const keys = catalog.pluginValueKeys(settingsLib.keyOf('pomodoro'));
+  assert.deepEqual(settingsLib.countdownOf(s, 'pomodoro').text, settingsLib.presetSlot(kind, 0));
+  s[keys.text] = 'Ends {1}';
+  assert.deepEqual(settingsLib.countdownOf(s, 'pomodoro').text, settingsLib.presetSlot(kind, 0));
+  s[keys.values] = slots.formatValues(settingsLib.presetSlot(kind, 2).values);
+  s[keys.look] = 'text';
+  const card = settingsLib.countdownOf(s, 'pomodoro').text;
+  assert.equal(card.text, 'Ends {1}');
+  assert.equal(card.look, 'text');
+  assert.deepEqual(card.values.map((v) => [v.path, v.format]), [['focus/pomodoro/ends_at', 'hm']]);
+});
+
+test('a preset\'s values are the kind\'s plugin, its item, or another item where it names one', () => {
+  const grid = plugins.kindOf('ukGrid');
+  const green = settingsLib.presetSlot(grid, 1);
+  assert.equal(green.text, 'Green {1}');
+  assert.deepEqual(green.values.map((v) => [v.source, v.path, v.format, v.position]),
+    [[grid.plugin, 'home/grid/greenest_time', 'until', 1]]);
+  assert.deepEqual(settingsLib.presetSlot(grid, 0).values.map((v) => v.path), ['home/tariff/cheapest_time']);
+  for (const value of green.values) {
+    assert.deepEqual(slots.valuesOf(slots.formatValues([value]))[0].path, value.path);
+  }
+});
+
+test('a preset shows the kind\'s icon where the watch draws it, else the text alone', () => {
+  const calendar = settingsLib.presetSlot(plugins.kindOf('calendar'), 0);
+  assert.equal(calendar.look, 'both');
+  assert.equal(calendar.icon, 'calendar');
+  const timer = settingsLib.presetSlot(plugins.kindOf('timer'), 0);
+  assert.equal(timer.look, 'text');
+  assert.equal(timer.icon, '');
+});
+
+test('a countdown is read only while it may show: on, with a slot ticked', () => {
+  const c = settingsLib.countdownOf({}, 'timer');
+  assert.equal(settingsLib.wanted(c), true);
+  assert.equal(settingsLib.wanted(Object.assign({}, c, { off: true })), false);
+  assert.equal(settingsLib.wanted(Object.assign({}, c, { showIn: [] })), false);
+  assert.equal(settingsLib.wanted(Object.assign({}, c, { showIn: [{ bar: 'top', slots: [] }] })), false);
+});
