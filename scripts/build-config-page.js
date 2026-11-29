@@ -191,11 +191,13 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/status-bars/domain/value-format.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-slots.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-text.js'),
-  // The countdown alerts' catalog (window.CountdownPlugins, a leaf) and the countdowns the user
-  // keeps (window.CountdownSettings), which binds the catalog, StatusLineCatalog,
-  // PluginValueSlots and PluginValues while its body runs, so both follow plugin-value-slots.js;
-  // countdown-page.js binds them while its body runs.
+  // The countdown alerts' catalog (window.CountdownPlugins, a leaf), the room their text has on
+  // the watch (window.CountdownText, which binds PluginValueText while its body runs) and the
+  // countdowns the user keeps (window.CountdownSettings), which binds the catalog,
+  // StatusLineCatalog, PluginValueSlots and PluginValues while its body runs, so all three follow
+  // plugin-value-text.js; countdown-page.js binds them while its body runs.
   path.join(ROOT, 'src/pkjs/alerts/domain/countdown-plugins.js'),
+  path.join(ROOT, 'src/pkjs/alerts/domain/countdown-text.js'),
   path.join(ROOT, 'src/pkjs/alerts/domain/countdown-settings.js'),
   path.join(ROOT, 'src/pkjs/calendar/domain/date-format.js'),
   // The weather condition slot's vocabulary (window.Condition, a leaf): the Status bars tab's

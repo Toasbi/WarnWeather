@@ -17,14 +17,15 @@
 // an entry the watch would refuse: it drops the whole tuple for one malformed entry
 // (countdown.c countdown_bytes_ok), and every other countdown with it.
 //
-// LOCKSTEP: src/c/appendix/countdown.h, the layout and its limits. test/alerts/domain/
-// countdown-wire.test.js reads the header's defines, and scripts/check-countdown-wire-lockstep.js
-// has the watch's parser read what this packs.
+// LOCKSTEP: src/c/appendix/countdown.h, the layout and its limits (the text's: countdown-text.js).
+// test/alerts/domain/countdown-wire.test.js reads the header's defines, and
+// scripts/check-countdown-wire-lockstep.js has the watch's parser read what this packs.
 //
 // Pure. ES5 (PKJS), though only a watch that shows countdowns is sent any (payloadFor).
 
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var pluginText = require('../../status-bars/domain/plugin-value-text.js');
+var countdownText = require('./countdown-text.js');
 var utf8 = require('../../lib/utf8.js');
 
 /** The message's one tuple. */
@@ -35,7 +36,7 @@ var ENTRIES_MAX_BYTES = 256;
 /** An entry's head: the 12 bytes before its text. */
 var HEAD_BYTES = 12;
 /** The most bytes an entry's text takes, on the wire and as the watch shows it (textRoom). */
-var TEXT_MAX = 32;
+var TEXT_MAX = countdownText.TEXT_MAX;
 
 var REPLACE = 0x08;
 var BOLD = 0x40;
@@ -44,11 +45,11 @@ var SECONDS_SHIFT = 4;
 var SECONDS = { never: 0, lastMinute: 1, always: 2 };
 
 /** The byte around a text's elastic part, and the same as a character. */
-var ELASTIC = 0x1F;
+var ELASTIC = countdownText.ELASTIC;
 var ELASTIC_CHAR = String.fromCharCode(ELASTIC);
 
-/** The widest count in seconds the watch writes: "23h59'59s", Always' a day before until. */
-var SECONDS_TEXT_MAX = 9;
+/** The widest count in seconds the watch writes (countdown-text.js). */
+var SECONDS_TEXT_MAX = countdownText.SECONDS_TEXT_MAX;
 
 /** The highest icon id the watch takes (status_line.h STATUS_ICON_MAX). */
 var ICON_MAX = Object.keys(catalog.ICONS).reduce(function (most, name) {

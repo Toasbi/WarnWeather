@@ -18,16 +18,17 @@
 //             that often, and goes when the phone side no longer checks it.
 //
 // The text: the text card baked as a Plugin value slot's (plugin-value-text.js bakePieces), at
-// countdown-wire.js TEXT_MAX less the two ELASTIC bytes, and less what Always takes more for the
-// count to until (textRoom); its first value of words (a name, never a paused timer's time left) between the ELASTIC bytes, the
-// part the watch shortens where the slot is narrow. Show seconds goes only with a text that
-// counts to until: a paused timer, an End time or a text that counts to nothing else never wakes
-// the watch each second.
+// countdown-text.js TEXT_MAX less the two ELASTIC bytes, and less what Always takes more for the
+// count to until (capOf); its first value of words (a name, never a paused timer's time left)
+// between the ELASTIC bytes, the part the watch shortens where the slot is narrow. Show seconds
+// goes only with a text that counts to until: a paused timer, an End time or a text that counts to
+// nothing else never wakes the watch each second.
 //
 // Pure. ES5 (PKJS).
 
 var reads = require('./countdown-reads.js');
 var wire = require('./countdown-wire.js');
+var countdownText = require('./countdown-text.js');
 var pluginText = require('../../status-bars/domain/plugin-value-text.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
@@ -44,16 +45,12 @@ var HOLD_MS = 15 * MINUTE_MS;
 
 var ELASTIC_CHAR = String.fromCharCode(wire.ELASTIC);
 
-/** What Always takes more for the count to until than the slot's own room for it. */
-var ALWAYS_ROOM = Math.max(0, wire.SECONDS_TEXT_MAX - pluginText.ROOM[pluginText.MARK]);
-
 /**
  * @param {Object} countdown A countdown.
- * @returns {number} The bytes its text is fit to: TEXT_MAX less the ELASTIC pair, and less
- *   ALWAYS_ROOM with Always.
+ * @returns {number} The bytes its text is fit to (countdown-text.js capOf, by its Show seconds).
  */
 function capOf(countdown) {
-    return wire.TEXT_MAX - 2 - (countdown.seconds === 'always' ? ALWAYS_ROOM : 0);
+    return countdownText.capOf(countdown.seconds);
 }
 
 /**
