@@ -47,6 +47,15 @@ test('redactForLog masks the instance each slot\'s Plugin value picks: another a
   assert.equal(blob.statusTopLeftPluginValueInstance, 'hue/room 3', 'the real blob keeps the pick');
 });
 
+test('redactForLog masks each slot\'s Plugin value label: the user\'s own words', () => {
+  const claySettings = loadClaySettings();
+  const blob = { statusTopLeftPluginValueLabel: 'Living room', statusBar6RightPluginValueLabel: '',
+    statusTopLeftPluginValueLook: 'both' };
+  assert.deepEqual(claySettings.redactForLog(blob), { statusTopLeftPluginValueLabel: '<set>',
+    statusBar6RightPluginValueLabel: '', statusTopLeftPluginValueLook: 'both' });
+  assert.equal(blob.statusTopLeftPluginValueLabel, 'Living room', 'the real blob keeps the label');
+});
+
 test('redactForLog hides each place the user typed, as it does the keys', () => {
   const claySettings = loadClaySettings();
   const blob = { location: '52.55,13.40', savedLocation1: 'Some Street 1, Berlin', savedLocation2: '',
