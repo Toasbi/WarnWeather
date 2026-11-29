@@ -60,6 +60,10 @@ if (typeof require !== 'undefined') {
     // file), whose Icon look badges no bold either.
     var pluginValues = (typeof require !== 'undefined')
         ? require('../../status-bars/domain/plugin-values.js') : window.PluginValues;
+    // The Plugin value's dialogs (plugin-value-page.js, concatenated ahead of this file): while
+    // the page asks the phone for its plugins, the slot's Edit button waits.
+    var pluginValuePage = (typeof require !== 'undefined')
+        ? require('../status-bars/plugin-value-page.js') : window.PluginValuePage;
     // The Moon phase's pictures (status-slot-icons.js outlineOfIcon, concatenated ahead of this
     // file), which its dialog's list of every phase draws.
     var slotIcons = (typeof require !== 'undefined')
@@ -886,10 +890,13 @@ if (typeof require !== 'undefined') {
     // its Edit button, and a 'B' when the slot prints always-bold. Same env gate +
     // code→kind mapping as the sheet resolver above. A slot whose item draws its icon alone
     // (iconAlone) has no text to print bold, so its Edit button carries no badge; in the
-    // other looks the text prints, and bold.
+    // other looks the text prints, and bold. A Plugin value slot's Edit button waits while the
+    // page asks the phone for the plugins its dialog lists (plugin-value-page.js pluginsLoading,
+    // engine editPenHtml), so it opens only once they are in.
     PConf.badgeResolvers.register('thresholdPenState', function (S, env, args) {
         var code = S[args.messageKey];
         var kind = slotKindIndex(env, code);
+        if (code === 'pluginValue' && pluginValuePage.pluginsLoading()) { return { waits: pluginValuePage.EDIT_WAITS }; }
         if (kind === -1 || iconAlone(S, env, code, args.messageKey)) { return null; }
         return penStateForKind(S, env, kind);
     });

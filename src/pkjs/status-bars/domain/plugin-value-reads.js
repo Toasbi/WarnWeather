@@ -44,8 +44,8 @@ function nextReadAt(record, everyMs) {
 
 /**
  * The most bytes of a text a value keeps (a reading's short text, long text and unit): more
- * than the widest slot prints, and each value kept rides the settings page's URL
- * (userData.pluginValues).
+ * than the widest slot prints, and each value kept goes to the settings page as it opens
+ * (plugin-value-page-list.js).
  */
 var MAX_TEXT = 64;
 

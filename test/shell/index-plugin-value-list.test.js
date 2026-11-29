@@ -1,14 +1,15 @@
-// test/shell/index-plugin-value-userdata.test.js
+// test/shell/index-plugin-value-list.test.js
 // The Plugin value slots' dialogs (page/status-bars/plugin-value-page.js) list the plugins the
-// phone listed as the page opened and show the values read last. The page sees both only as
-// userData.plugins and userData.pluginValues, which index.js' showConfiguration hands over; a
-// dropped line, or the wrong permissions or uuid handed to the list, would leave the dialog
-// empty or listing this app's own plugin on a real phone while every settings-page test (which
-// sets userData itself) stayed green. They ride the page's URL only where the status lists
-// offer the slot. Boots the REAL index.js (as index-feature-tips.test.js does), opens settings
-// and decodes the userData the page receives. And the one wire between the user's complications
-// and a slot's value: a change of the list reads the slot's place again at once. And an install
-// from before 3.5.0, whose one Plugin value moves into each slot that holds it, with its value.
+// phone lists and show the values read last. The page asks for both as it opens, over its line
+// (its pluginList message, which index.js answers through settings/adapter/page-messages.js and
+// status-bars/adapter/plugin-value-page-list.js); none of it rides the page's URL. A dropped
+// handler, or the wrong permissions or uuid handed to the list, would leave the dialog empty or
+// listing this app's own plugin on a real phone while every settings-page test (which sets the
+// answer itself) stayed green. The phone answers only where the status lists offer the slot.
+// Boots the REAL index.js (as index-feature-tips.test.js does), opens settings and asks for the
+// list as the page does. And the one wire between the user's complications and a slot's value: a
+// change of the list reads the slot's place again at once. And an install from before 3.5.0,
+// whose one Plugin value moves into each slot that holds it, with its value.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -155,21 +156,33 @@ function boot(t, platform, plugins, seed) {
 }
 
 /**
- * Boot index.js (boot), open the settings page and hand back the userData it receives.
+ * Ask the phone for the plugins as the page does (its pluginList message) and hand back the
+ * answer.
+ * @param {{listeners: Object}} h A boot (boot).
+ * @returns {Object} The answer: {plugins, values, instances}, or {error}.
+ */
+function askList(h) {
+  let answer = null;
+  h.listeners.configmessage({ data: { type: 'pluginList' }, respond: (reply) => { answer = reply; } });
+  return answer;
+}
+
+/**
+ * Boot index.js (boot), open the settings page and ask for the plugins as the page does.
  * @param {Object} t The test context.
  * @param {string} platform The watch.
  * @param {boolean} plugins Whether the Pebble app reads plugins (subscribeToSource).
  * @param {Object} [seed] What storage holds (boot).
- * @returns {Object} The page's userData.
+ * @returns {Object} The answer (askList).
  */
-function openedUserData(t, platform, plugins, seed) {
+function listAnswer(t, platform, plugins, seed) {
   const h = boot(t, platform, plugins, seed);
   h.listeners.showConfiguration({});
-  return userDataOf(h.opened[0]);
+  return askList(h);
 }
 
-test('settings open hands the page the plugins the slots can read, the user\'s complications and the values read last', (t) => {
-  const ud = openedUserData(t, 'basalt', true);
+test('the page\'s ask brings the plugins the slots can read, the user\'s complications and the values read last', (t) => {
+  const ud = listAnswer(t, 'basalt', true);
   assert.deepEqual(ud.plugins, [{ uuid: 'aaaaaaaa-0000-0000-0000-000000000001', name: 'Weather',
     items: [{ category: 'weather', item: 'now', multiple: false, properties: ['level'] }] },
   { uuid: 'aaaaaaaa-0000-0000-0000-000000000002', name: 'Calendar',
@@ -185,14 +198,21 @@ test('settings open hands the page the plugins the slots can read, the user\'s c
     + 'it declares); neither this app\'s own nor one asking for another (Internet for a domain it never declares, '
     + 'for which the Pebble app would ask the user); the Preferences plugin with the complications kept, each with '
     + 'why this app may not read it');
-  assert.deepEqual(ud.pluginValues, { [KEY]: VALUE }, 'the value read last, by the source a slot shows');
+  assert.deepEqual(ud.values, { [KEY]: VALUE }, 'the value read last, by the source a slot shows');
 });
 
-test('settings open keeps the value a slot holds on the list, past the 24 values a plugin lists', (t) => {
+test('the page\'s URL carries none of the list, the values read last or the entries', (t) => {
+  const h = boot(t, 'basalt', true, { instances: { [WEATHER + '/weather/now']: [{ id: 'bonn', name: 'Bonn' }] } });
+  h.listeners.showConfiguration({});
+  const ud = userDataOf(h.opened[0]);
+  ['plugins', 'pluginValues', 'pluginInstances'].forEach((key) => assert.equal(ud[key], undefined, key));
+});
+
+test('the list keeps the value a slot holds, past the 24 values a plugin lists', (t) => {
   const LONG = 'aaaaaaaa-0000-0000-0000-000000000009';
   const properties = {};
   for (let i = 0; i < 30; i++) { properties['v' + String(i).padStart(2, '0')] = ['shortText']; }
-  const ud = openedUserData(t, 'basalt', true, { settings: slot('statusTopLeft', LONG, 'long/now/v27'),
+  const ud = listAnswer(t, 'basalt', true, { settings: slot('statusTopLeft', LONG, 'long/now/v27'),
     more: [{ uuid: LONG, name: 'Long', sources: [{ category: 'long', items: ['now'], properties: properties,
       callerPermissions: [] }] }] });
   const listed = ud.plugins.find((p) => p.uuid === LONG).items[0].properties;
@@ -200,16 +220,16 @@ test('settings open keeps the value a slot holds on the list, past the 24 values
   assert.deepEqual(listed.slice(22), ['v22', 'v27'], 'the slot\'s value, in the room of the last of the first 24');
 });
 
-test('settings open hands the page the instances the reads brought of each item a slot picks, for its Which row', (t) => {
+test('the page\'s ask brings the instances the reads brought of each item a slot picks, for its Which row', (t) => {
   const names = [{ id: 'bonn', name: 'Bonn' }, { id: 'oslo', name: 'Oslo' }];
-  const ud = openedUserData(t, 'basalt', true, { instances: { [WEATHER + '/weather/now']: names,
+  const ud = listAnswer(t, 'basalt', true, { instances: { [WEATHER + '/weather/now']: names,
     [WEATHER + '/weather/later']: names } });
-  assert.deepEqual(ud.pluginInstances, { [WEATHER + '/weather/now']: names },
+  assert.deepEqual(ud.instances, { [WEATHER + '/weather/now']: names },
     'the item a slot picks; an item no slot picks went at the start');
 });
 
-test('settings open hands the page no instances before a read brought any', (t) => {
-  assert.deepEqual(openedUserData(t, 'basalt', true).pluginInstances, {});
+test('the page\'s ask brings no instances before a read brought any', (t) => {
+  assert.deepEqual(listAnswer(t, 'basalt', true).instances, {});
 });
 
 /** The Watch bar's left slot picking the user's first complication. */
@@ -229,20 +249,20 @@ function firstPlaceValue(readFrom) {
   ['a complication\'s place that names another reading now', { settings: FIRST_PLACE,
     values: { [FIRST_KEY]: firstPlaceValue('phone/phone_state/0/battery_level') } }]]
   .forEach(([what, seed]) => test('a value read last stays off the page where no slot shows it: ' + what, (t) => {
-    assert.deepEqual(openedUserData(t, 'basalt', true, seed).pluginValues, {});
+    assert.deepEqual(listAnswer(t, 'basalt', true, seed).values, {});
   }));
 
-test('a complication\'s value rides the page while its place names the reading it was read from', (t) => {
-  assert.deepEqual(openedUserData(t, 'basalt', true, { settings: FIRST_PLACE,
-    values: { [FIRST_KEY]: firstPlaceValue('weather/now/0/level') } }).pluginValues,
+test('a complication\'s value goes to the page while its place names the reading it was read from', (t) => {
+  assert.deepEqual(listAnswer(t, 'basalt', true, { settings: FIRST_PLACE,
+    values: { [FIRST_KEY]: firstPlaceValue('weather/now/0/level') } }).values,
   { [FIRST_KEY]: firstPlaceValue('weather/now/0/level') });
 });
 
-test('slots of two values: each rides the page under its own source', (t) => {
+test('slots of two values: each goes to the page under its own source', (t) => {
   const second = Object.assign({}, VALUE, { source: WEATHER + '/weather/now/other', reading: reading({ short: 'Dry' }) });
-  const ud = openedUserData(t, 'basalt', true, { settings: Object.assign({}, PICKED,
+  const ud = listAnswer(t, 'basalt', true, { settings: Object.assign({}, PICKED,
     slot('statusTopRight', WEATHER, 'weather/now/other')), values: { [KEY]: VALUE, [second.source]: second } });
-  assert.deepEqual(ud.pluginValues, { [KEY]: VALUE, [second.source]: second });
+  assert.deepEqual(ud.values, { [KEY]: VALUE, [second.source]: second });
 });
 
 test('an install from before 3.5.0: its one Plugin value moves into each slot that holds it, then onto its values, with the value read last', (t) => {
@@ -265,7 +285,7 @@ test('an install from before 3.5.0: its one Plugin value moves into each slot th
   assert.equal(h.store[KEYS.PLUGIN_VALUE_READ], undefined);
   assert.deepEqual(h.subs.filter((c) => c.category === 'weather'), [], 'its read moved with it: none is due');
   h.listeners.showConfiguration({});
-  assert.deepEqual(userDataOf(h.opened[0]).pluginValues, { [KEY]: VALUE });
+  assert.deepEqual(askList(h).values, { [KEY]: VALUE });
 });
 
 test('an answer of the Preferences plugin that changes the slot\'s place drops its value and reads the new one at once', (t) => {
@@ -285,9 +305,7 @@ test('an answer of the Preferences plugin that changes the slot\'s place drops i
 });
 
 [['aplite', true, 'on aplite'], ['basalt', false, 'where the Pebble app reads no plugins']]
-  .forEach(([platform, plugins, where]) => test('neither rides the page ' + where + ', where the status lists leave the slot out',
+  .forEach(([platform, plugins, where]) => test('the phone lists nothing ' + where + ', where the status lists leave the slot out',
     (t) => {
-      const ud = openedUserData(t, platform, plugins);
-      assert.equal(ud.plugins, undefined);
-      assert.equal(ud.pluginValues, undefined);
+      assert.deepEqual(listAnswer(t, platform, plugins), { error: 'NOT_OFFERED' });
     }));

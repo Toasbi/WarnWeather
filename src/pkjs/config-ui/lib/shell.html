@@ -511,6 +511,7 @@
      value shows of it), then Format and Decimals as chips. */
   .vchip .vo, .row.vrow.nav { cursor: pointer; }
   .row.vread { flex-wrap: nowrap; justify-content: space-between; gap: 10px; padding: 9px 16px; }
+  .row.vread .spin { margin-right: 7px; vertical-align: -2px; }
   .vplaces .vpl { flex: 1; min-width: 0; color: var(--lbl); }
   .vplaces .vnow { margin-left: 6px; color: var(--hint); font-weight: 400; font-size: 12.5px; }
   .vplaces .vpv { white-space: nowrap; }
@@ -793,6 +794,20 @@
   .thr-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 33px; border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--lbl); cursor: pointer; padding: 0 10px; border-radius: 9px; font: 600 12px 'Inter', sans-serif; transition: color .15s, background .15s, border-color .15s; }
   .thr-btn:active { color: var(--link); border-color: var(--link); background: rgba(250,74,53,0.12); }
   .thr-btn[disabled] { opacity: .38; cursor: not-allowed; }
+  /* The Edit button while what it opens loads (ui.js waitButton): its spinner alone, at the
+     width of the Edit button it stands for, so the row keeps its place when the button comes. */
+  .thr-btn.wait[disabled] { min-width: 44px; opacity: .7; cursor: progress; }
+  /* A spinner (ui.js spinner): a ring with one quarter in the accent, turning; a fade where the
+     phone asks for less motion. */
+  .spin { flex: none; display: inline-block; width: 14px; height: 14px; border: 2px solid var(--ctl-line); border-top-color: var(--link); border-radius: 50%; box-sizing: border-box; }
+  @media (prefers-reduced-motion: no-preference) {
+    .spin { animation: spin .8s linear infinite; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spin { animation: spin-fade 1s ease-in-out infinite alternate; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spin-fade { from { opacity: .35; } to { opacity: 1; } }
   /* Badge colour preview, LEFT of the control: one dot per colour the row's badge
      reports, hollow (.ring) or filled (.fill) — the watch's own outline/fill language,
      so the shape carries meaning and not just the hue. It is a preview, not a control —

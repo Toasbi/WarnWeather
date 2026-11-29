@@ -43,10 +43,10 @@ var decideConfigClose = require('./settings/domain/config-close.js').decideConfi
 var phoneBattery = require('./status-bars/adapter/phone-battery.js');
 var batteryEstimate = require('./status-bars/adapter/battery-estimate.js');
 var pluginValueSource = require('./status-bars/adapter/plugin-value-source.js');
+var pluginValuePageList = require('./status-bars/adapter/plugin-value-page-list.js');
 var pluginValuePageRead = require('./status-bars/adapter/plugin-value-page-read.js');
 var complicationList = require('./status-bars/adapter/complication-list.js');
 var pluginReader = require('./status-bars/adapter/plugin-reader.js');
-var pluginValueList = require('./status-bars/domain/plugin-value-list.js');
 var pluginReads = require('./status-bars/domain/plugin-reads.js');
 var statusLineCatalog = require('./status-bars/domain/status-line-catalog.js');
 var statusRebake = require('./status-bars/application/status-rebake.js');
@@ -247,17 +247,8 @@ Pebble.addEventListener('showConfiguration', function(e) {
     // The new features this install has not seen and can use: the card the page opens on
     // (page/notices/feature-tips-panel.js). null for none.
     userData.featureTips = featureTipsSeen.forPage(offer);
-    // The Plugin value slots' dialogs (page/status-bars/plugin-value-page.js), where the status
-    // lists offer the slot: the plugins on the phone with a value it can show (listing them runs
-    // no plugin), the Pebble app's Preferences plugin with the user's complications, the
-    // values read last, by their source, while a slot shows it, and the instances the reads
-    // brought of the plugins' items the slots pick, which their values' screens list.
-    if (pluginValueOffered(offer)) {
-        userData.plugins = pluginValueList.listOf(pluginReader.plugins(Pebble), declaredPermissions(),
-            pkg.pebble.uuid, complicationList.current(), values);
-        userData.pluginValues = pluginValueSource.forPage(complicationList.current());
-        userData.pluginInstances = pluginValueSource.instancesForPage();
-    }
+    // The Plugin value slots' dialogs ask for the plugins, the values read last and the entries
+    // over the page's line as the page opens (pluginList, below): none of it rides the URL.
     // Let the library pick the return target: pebblejs://close# on device, or the
     // $$RETURN_TO$$ helper placeholder in the emulator (see page/settings/index.js options).
     Pebble.openURL(settings.generateUrl({
@@ -412,10 +403,19 @@ Pebble.addEventListener('webviewclosed', function(e) {
 });
 
 // The settings page's questions while it is open (from Pebble app 2.0.0; the page's end is
-// page/settings/phone-messages.js): its ping, and a Plugin value dialog's read of one of a
-// plugin's items. Listened for from the start, so the page is answered as soon as this script
-// has run; a read before 'ready' has set the slots up fails as a plugin not there would.
+// page/settings/phone-messages.js): its ping, the Plugin value slots' list of the plugins as it
+// opens, and a Plugin value dialog's read of one of a plugin's items. Listened for from the start,
+// so the page is answered as soon as this script has run; a read before 'ready' has set the slots
+// up fails as a plugin not there would.
 pageMessages.init(Pebble, {
+    pluginList: pluginValuePageList.create({
+        offered: function () { return pluginValueOffered(offerEnv()); },
+        // The settings as stored, which the page opened on: the values their slots hold stay listed.
+        getSettings: function () { return claySettings.read(); },
+        getComplications: complicationList.current,
+        permissions: declaredPermissions(),
+        ownUuid: pkg.pebble.uuid
+    }),
     pluginRead: pluginValuePageRead.create({
         getSettings: function () { return app.settings; },
         getComplications: complicationList.current,

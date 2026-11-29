@@ -64,6 +64,14 @@ test('a badge relabels the Edit button, which keeps the one plain look', () => {
   assert.match(odd, /class="thr-btn" data-edit-sheet/);
 });
 
+test('a badge that waits puts a spinner in the Edit button\'s place, which can\'t be pressed', () => {
+  const item = { type: 'select', messageKey: 'pick', label: 'Pick', options: [['Ok', 'ok']] };
+  const row = E.renderRow(item, { value: 'ok', editSheet: 's', editBadge: { waits: 'Edit, loading <it>' } });
+  assert.ok(row.indexOf('<button type="button" class="thr-btn wait" disabled aria-busy="true" '
+    + 'aria-label="Edit, loading &lt;it&gt;"><span class="spin" aria-hidden="true"></span></button>') !== -1, row);
+  assert.equal(row.indexOf('data-edit-sheet'), -1, 'nothing to open while it waits');
+});
+
 test('textFrom: the derived note, the static text on null, nothing at all on \'\'', () => {
   const live = E.renderBody(SCHEMA, 'a', cxFor({ pick: 'ok', key: '', after: false }));
   assert.match(live, /<div class="static join info"><div class="info-box">Derived & live<\/div><\/div>/,

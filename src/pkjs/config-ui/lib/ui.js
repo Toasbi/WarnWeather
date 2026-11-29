@@ -176,6 +176,26 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * A spinner: a ring that turns while something loads (a fade where the phone asks for less
+   * motion). It says nothing to a screen reader: what holds it says what loads.
+   * @returns {string} Markup
+   */
+  function spinner() {
+    return '<span class="spin" aria-hidden="true"></span>';
+  }
+
+  /**
+   * An Edit button that waits: a spinner in the button's place while what it opens is still
+   * loading, which can't be pressed. A render puts the Edit button back once it has loaded.
+   * @param {string} name What it says to a screen reader ("Edit, loading your plugins").
+   * @returns {string} Markup
+   */
+  function waitButton(name) {
+    return '<button type="button" class="thr-btn wait" disabled aria-busy="true" aria-label="' + esc(name) + '">'
+      + spinner() + '</button>';
+  }
+
+  /**
    * The pencil that renames something, after its name.
    * @param {string} name The name it renames (said to a screen reader).
    * @param {Object} at Its attributes.
@@ -283,7 +303,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   PConf.ui = {
     attrs: attrs, icon: icon, navArrow: navArrow, foldChev: foldChev, deleteButton: deleteButton,
-    undoToast: undoToast, newRow: newRow, listRow: listRow, chip: chip, dropdown: dropdown, editButton: editButton, penButton: penButton,
+    undoToast: undoToast, newRow: newRow, listRow: listRow, chip: chip, dropdown: dropdown, editButton: editButton,
+    spinner: spinner, waitButton: waitButton, penButton: penButton,
     renameField: renameField, note: note, header: header, popupHeader: popupHeader, flash: flash, unflash: unflash
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.ui; }

@@ -93,14 +93,14 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     meta: { provider: 'openmeteo', fetchedAt: now, lat: 52.52, lon: 13.405 } } });
   store.gpsCache = JSON.stringify({ lat: 52.52, lon: 13.405, time: now });
 
-  // The Plugin value slots' list as long as it may be (plugin-value-list.js listOf: as many
-  // plugins as cost the URL LIST_COST characters), from more plugins than it lists, each with
-  // more values than it takes, and a value kept for each of the 21 slots, every slot of the
-  // seven bars the three screens show (a slot's own pick of a source of its own), each with texts
-  // longer than a value keeps. The Preferences plugin comes first, with every place of the
-  // user's complications held, each name longer than the list takes, and each read by a plugin
-  // that asks for a permission this app never declares, named as long: its entry takes the
-  // list's room as any other does.
+  // What the phone holds for the Plugin value slots at its heaviest, none of which rides the URL:
+  // the page asks for the plugins, the values read last and the entries over its line as it opens
+  // (status-bars/adapter/plugin-value-page-list.js). Plugins with long names and more values
+  // than the list takes, and a value kept for each of the 21 slots, every slot of the seven bars
+  // the three screens show (a slot's own pick of a source of its own), each with texts longer
+  // than a value keeps. The Preferences plugin comes first, with every place of the user's
+  // complications held, each name longer than the list takes, and each read by a plugin that asks
+  // for a permission this app never declares, named as long.
   const pluginValueList = require('../../../src/pkjs/status-bars/domain/plugin-value-list.js');
   const complications = require('../../../src/pkjs/status-bars/domain/complications.js');
   const pluginReads = require('../../../src/pkjs/status-bars/domain/plugin-reads.js');
@@ -125,10 +125,10 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
         items: ['item'], properties: props, supportsMultiple: true }], actions: [] });
   }
   // The three screens show all seven bars (bars 4 to 6 made), and each slot picks a source of
-  // its own, a value of an item of its own: the page gets a value only while a slot shows its
-  // source (plugin-value-source.js forPage), and the instances of each item a slot picks, each
-  // item's as many as cost the URL what an item's may (plugin-value-list.js instancesKept: sixteen
-  // instances, each with the longest id and name kept, in characters that cost the most).
+  // its own, a value of an item of its own (the page would get a value only while a slot shows
+  // its source, plugin-value-source.js forPage), and the instances of each item a slot picks, each
+  // item's as many as an item's may cost (plugin-value-list.js instancesKept: sixteen instances,
+  // each with the longest id and name kept, in characters that cost the most).
   const settings = { layoutPreset: 'custom', radarMode: 'graph', viewCount: '3',
     viewTop0: 'cal', viewBody0: 'forecast', viewTop1: 'none', viewBody1: 'forecast', viewTop2: 'none',
     viewBody2: 'forecast', viewUpper0: 'weather', viewLower0: 'radar', viewUpper1: 'health', viewLower1: 'bar4',
@@ -202,19 +202,15 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   assert.ok(decoded.indexOf('featureTips:[{id:') !== -1, 'the new-feature tips really rode along');
   const list = pluginValueList.listOf(plugins, pluginReads.declaredKeys(pkg.pebble.usesPermissions), pkg.pebble.uuid,
     complications.storedListOf(places));
-  const cost = list.reduce((sum, entry) => sum + pluginValueList.urlCost(entry), 0);
-  assert.ok(list.length < pluginValueList.MAX_PLUGINS
-    && cost > pluginValueList.LIST_COST - pluginValueList.urlCost(list[list.length - 1]),
-  'the plugin list is as long as its cost lets it be');
-  assert.equal(decoded.split('{uuid:').length - 1, list.length, 'the plugin list really rode along');
-  places.forEach((c) => assert.ok(decoded.indexOf('{position:' + c.position + ",property:'a_property_with_a_long_name_"
-    + c.position) !== -1 && decoded.indexOf("why:'A_permission_with_a_long_name_" + c.position) !== -1,
-  'complication ' + c.position + ' really rode along, with why'));
+  assert.ok(list.length > complications.MAX_COMPLICATIONS, 'the phone has plugins to list');
+  assert.equal(decoded.indexOf('{uuid:'), -1, 'the plugin list stays off the URL');
+  places.forEach((c) => assert.equal(decoded.indexOf("why:'A_permission_with_a_long_name_" + c.position), -1,
+    'complication ' + c.position + ' stays off the URL'));
   assert.equal(slotKeys.length, 21);
-  slotKeys.forEach((slotKey, i) => assert.ok(decoded.indexOf("'" + app + '/cat/item' + i + "/v':{source:'" + app
-    + '/cat/item' + i + "/v'") !== -1, 'the value ' + slotKey + ' shows really rode along'));
-  slotKeys.forEach((slotKey, i) => assert.ok(decoded.indexOf("'" + app + '/cat/item' + i + "':[{id:") !== -1,
-    'the instances of the item ' + slotKey + ' picks really rode along'));
+  slotKeys.forEach((slotKey, i) => assert.equal(decoded.indexOf("'" + app + '/cat/item' + i + "/v':{source:"), -1,
+    'the value ' + slotKey + ' shows stays off the URL'));
+  slotKeys.forEach((slotKey, i) => assert.equal(decoded.indexOf("'" + app + '/cat/item' + i + "':[{id:"), -1,
+    'the instances of the item ' + slotKey + ' picks stay off the URL'));
   assert.ok(url.length <= URL_CAP - HEADROOM,
     'settings URL is ' + url.length + ' chars; Android WebView refuses more than ' + URL_CAP
     + ' (keep ' + HEADROOM + ' spare)');

@@ -1065,7 +1065,7 @@ test('a value\'s screen: Read again reads the item anew; a read that fails says 
   assert.deepEqual(drawn, ['render'], 'the answer draws the page again');
   let model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
   assert.deepEqual(model.read, { text: 'Stocks did not let WarnWeather read it. If your phone asks, allow it there, '
-    + 'then read again.', again: true });
+    + 'then read again.', again: true, wait: false });
   assert.deepEqual(model.places.map((p) => [p.name, p.now, p.shown, p.on]), [['1st', '', '$190', true]],
     'the place the value takes, with the value read last');
   answer = QUOTES_READ;
@@ -1081,6 +1081,94 @@ test('a value\'s screen: Read again reads the item anew; a read that fails says 
   await answered();
   assert.equal(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).read.text,
     'Stocks did not answer. Read again in a moment.');
+});
+
+test('a value\'s screen while its item is read: the read line with a spinner, no Read again', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: READ });
+  phoneLine(t, () => QUOTES_READ);
+  const S = onValues([PRICE]);
+  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
+  assert.deepEqual(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).read,
+    { text: 'Reading Stocks on your phone\u2026', again: false, wait: true });
+  inOrder(screenHtml(S, MID + '/1'), ['<div class="row vread', '"><span class="hint"><span class="spin" aria-hidden="true">'
+    + '</span>Reading Stocks on your phone\u2026</span></div>']);
+});
+
+// --- the plugins, asked for as the page opens (loadPlugins) ----------------------------------------
+
+/**
+ * @param {Object} S Settings. @param {Object} [env] The watch (BASALT).
+ * @returns {?Object} MID's Edit button's badge (blocks.js thresholdPenState).
+ */
+const editBadge = (S, env = BASALT) => PConf.badgeResolvers.get('thresholdPenState')(S, env, { messageKey: MID });
+/** The page's answer from the phone side (plugin-value-page-list.js), with the entries Stocks brought last. */
+const LIST_ANSWER = { plugins: LISTED, values: READ,
+  instances: { [STOCKS + '/finance/stock']: [{ id: 'AAPL', name: 'Apple Inc.' }] } };
+/**
+ * @param {Object} S Settings. @returns {string} The first of the help's lines under MID's text card:
+ *   why Add a value is greyed out, where it is.
+ */
+const whyOff = (S) => page.cardOf(S, MID).help.split('. ')[0];
+
+test('as the page opens it asks the phone for the plugins, once; meanwhile the Plugin value slots\' Edit buttons wait', async (t) => {
+  clock(t, NOW);
+  userData(t, {});
+  const asked = phoneLine(t, () => LIST_ANSWER);
+  const S = onValues([PRICE]);
+  const drawn = [];
+  PConf.hooks.runReady({ render: () => drawn.push('render'), S, repaintPin: () => {} });
+  assert.equal(page.pluginsLoading(), false, 'nothing asked before the page draws');
+  PConf.hooks.runRender({ S, env: BASALT });
+  PConf.hooks.runRender({ S, env: BASALT });
+  assert.equal(page.pluginsLoading(), true);
+  assert.deepEqual(editBadge(S), { waits: 'Edit, loading your plugins' });
+  assert.deepEqual([page.cardOf(S, MID).add.off, whyOff(S)], [true, 'Your phone is sending its plugins']);
+  await answered();
+  assert.deepEqual(asked, [{ type: 'pluginList' }], 'once, however often the page draws');
+  assert.deepEqual(drawn, ['render'], 'the answer draws the page again');
+  assert.equal(page.pluginsLoading(), false);
+  assert.deepEqual([global.INJECTED_USERDATA.plugins, global.INJECTED_USERDATA.pluginValues,
+    global.INJECTED_USERDATA.pluginInstances], [LISTED, READ, LIST_ANSWER.instances], 'the answer joins the page\'s userData');
+  assert.equal(editBadge(S).waits, undefined, 'the Edit button opens the dialog now');
+  assert.equal(page.cardOf(S, MID).add.off, false);
+  PConf.hooks.runRender({ S, env: BASALT });
+  await answered();
+  assert.equal(asked.length, 1, 'a draw after the answer asks nothing more');
+});
+
+test('an ask with no answer: the Edit button opens, and Add a value says why it is greyed out', async (t) => {
+  clock(t, NOW);
+  userData(t, {});
+  phoneLine(t, () => ({ error: 'NO_ANSWER' }));
+  const S = onValues([PRICE]);
+  PConf.hooks.runRender({ S, env: BASALT });
+  await answered();
+  assert.equal(editBadge(S).waits, undefined);
+  assert.equal(global.INJECTED_USERDATA.plugins, undefined);
+  assert.deepEqual([page.cardOf(S, MID).add.off, whyOff(S)],
+    [true, 'Your phone did not send its plugins']);
+  PConf.hooks.runRender({ S, env: BASALT });
+  assert.equal(page.pluginsLoading(), false, 'not asked again in this page\'s life');
+});
+
+test('no ask where the plugins came with the page, the page has no line, or the slot is left out', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED });
+  const asked = phoneLine(t, () => LIST_ANSWER);
+  const S = onValues([PRICE]);
+  PConf.hooks.runRender({ S, env: BASALT });
+  userData(t, {});
+  PConf.hooks.runRender({ S, env: Object.assign({}, BASALT, { platform: 'aplite' }) });
+  PConf.hooks.runRender({ S, env: Object.assign({}, BASALT, { plugins: false }) });
+  await answered();
+  assert.deepEqual(asked, [], 'a preview\'s plugins; aplite; a Pebble app that reads no plugins');
+  delete global.window;
+  PConf.hooks.runRender({ S, env: BASALT });
+  assert.equal(page.pluginsLoading(), false, 'no line: nothing to wait for');
+  assert.equal(editBadge(S).waits, undefined);
+  assert.deepEqual([page.cardOf(S, MID).add.off, whyOff(S)],
+    [true, 'This Pebble app does not send its plugins to the settings']);
 });
 
 test('a value\'s screen without the line: the places by the names the item\'s last read brought, no read', (t) => {
@@ -1372,6 +1460,25 @@ test('Add values: the presets at each place in the plugin\'s list, the slot\'s t
   inOrder(page.presetsCard(S, BASALT, {}, slotArgs), ['<div class="vplace"><span class="vpl">1st</span>',
     'class="vtick on in" role="checkbox" aria-checked="true" data-action="pluginValueAddTick" data-action-arg="'
       + MID + '/P0.2.p1"']);
+});
+
+test('Add values while the phone reads the plugin: the read line with a spinner first, the foot says how long', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS });
+  phoneLine(t, () => TICKERS_READ);
+  const S = openAdd(onValues([PRICE]), STOCKS);
+  page.presetsCard(S, BASALT, {}, slotArgs);
+  const model = page.presetsModel(S, MID, NOW);
+  assert.deepEqual(linesOf(model.rows).slice(0, 3), ['[Reading Stocks on your phone\u2026]', '# 1st',
+    '  Ticker and today\'s change = \u2026']);
+  assert.equal(model.rows[0].wait, true);
+  assert.equal(model.foot, 'Your phone reads Stocks, usually within a few seconds. If it asks you to allow Stocks, '
+    + 'answer there.');
+  inOrder(page.presetsCard(S, BASALT, {}, slotArgs), ['<div class="row vread nbl"><span class="hint"><span class="spin" '
+    + 'aria-hidden="true"></span>Reading Stocks on your phone\u2026</span></div>', '<div class="vplace">']);
+  await answered();
+  assert.equal(linesOf(presetRows(S))[0], '# 1st \u00b7 Apple Inc.', 'the read line goes once the read is in');
+  assert.equal(page.presetsModel(S, MID, NOW).foot.indexOf('The presets go by place'), 0);
 });
 
 test('a tick refused: past four values, or past the room in the slot text; one the slot holds counts once', (t) => {

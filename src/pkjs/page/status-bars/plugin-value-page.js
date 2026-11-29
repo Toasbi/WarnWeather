@@ -3,16 +3,17 @@
 // these resolvers and hooks (args.slotKey): the Look and Icon rows' lists and hints, Bold's hints,
 // the Icon row's pictures, the Muninn note, the text card, the Updates rows, Add a value's lists
 // and each value's screen. A change of the Look fits it and the icon to the slot's values
-// (fitSlot). The lists are the plugins the phone listed as the page opened (userData.plugins,
-// plugin-value-list.js listOf). The phone sends each plugin's items with their properties' names,
-// and the page makes each value's id (plugin-values.js valueId) and label (valueName: the name
-// WarnWeather knows it by, known-values.js, else its property's, labelOf) of them. The values read
-// last (userData.pluginValues, by their source's key, checked on the phone, which hands each only
-// while a slot shows its source: plugin-value-source.js forPage) are judged against each value's
-// source as a bake judges them (plugin-values.js shownFrom); the bars' pictures print them through
-// barText. The instances the last read of an item brought (userData.pluginInstances,
-// plugin-value-source.js instancesForPage) name its entries until the page reads it itself
-// (readItem).
+// (fitSlot). The lists are the plugins the phone lists when the page asks as it opens
+// (loadPlugins; the answer joins userData as userData.plugins, plugin-value-list.js listOf), and
+// the slots' Edit buttons wait for it. The phone sends each plugin's items with their properties'
+// names, and the page makes each value's id (plugin-values.js valueId) and label (valueName: the
+// name WarnWeather knows it by, known-values.js, else its property's, labelOf) of them. The values
+// read last (userData.pluginValues, in the same answer, by their source's key, checked on the
+// phone, which hands each only while a slot shows its source: plugin-value-source.js forPage) are
+// judged against each value's source as a bake judges them (plugin-values.js shownFrom); the bars'
+// pictures print them through barText. The instances the last read of an item brought
+// (userData.pluginInstances, in the answer too, plugin-value-source.js instancesForPage) name its
+// entries until the page reads it itself (readItem).
 //
 // The Pebble app's Preferences plugin offers the user's complications in the Pebble app in
 // place of values of its own (its entry's complications, plugin-value-list.js complicationsFor).
@@ -163,8 +164,15 @@
     var OTHER_GROUP = {label: 'Other plugins', value: '__hdr_other'};
     var COMPLICATIONS_DESC = 'The ones you set in the Pebble app';
     var SHOWN_DESC = 'Already shown in this slot';
-    // Why Add a value is greyed out, the first of the help's lines.
+    // Why Add a value is greyed out, the first of the help's lines (emptyWhy): while the page asks
+    // the phone for the plugins, where its ask got no answer (loadPlugins), where the Pebble app
+    // gives the page no line to ask over (before 2.0.0), and where the phone lists none.
+    var LOADING_PLUGINS = 'Your phone is sending its plugins.';
+    var NO_LIST = 'Your phone did not send its plugins. Close the settings and open them again.';
+    var NO_LINE = 'This Pebble app does not send its plugins to the settings. Update the Pebble app to add a value.';
     var NO_PLUGINS = 'No app on this phone offers a value this slot can show.';
+    // The name of a Plugin value slot's Edit button while it waits for them (pluginsLoading).
+    var EDIT_WAITS = 'Edit, loading your plugins';
     var FULL_VALUES = 'A slot shows four values at most.';
     var FULL_TEXT = 'The slot text has no room for another value.';
     // A value's screen (screenModel; plugin-value-schema.js valueSection), the canvas's AltValue:
@@ -205,8 +213,8 @@
     }
 
     /**
-     * @returns {Array<Object>} The plugins the phone listed as the page opened
-     *   (plugin-value-list.js listOf); [] for none.
+     * @returns {Array<Object>} The plugins the phone listed when the page asked (loadPlugins;
+     *   plugin-value-list.js listOf); [] for none, or until they are in.
      */
     function listed() {
         var list = userData().plugins;
@@ -622,6 +630,10 @@
     var reads = { ud: null, items: {} };
     // Draws the page again (the ready context's render), for an answer that comes later.
     var redraw = null;
+    // The page's ask for the plugins as it opens (loadPlugins), for the userData it came beside:
+    // 'idle' until it asks, 'asking' while the answer is on its way, 'done' once the answer is in
+    // userData, 'failed' where none came.
+    var listLoad = { ud: null, state: 'idle' };
     // Add values' ticks while it is open (heldFor; addPluginPicked starts them anew as a plugin is
     // picked): the slot and the plugin they are for, the numbers of the slot's values unticked, the
     // values ticked to add (plugin-value-slots.js SlotValue, in the order they were ticked), Pick by
@@ -633,6 +645,70 @@
     function pageReads() {
         if (reads.ud !== userData()) { reads = { ud: userData(), items: {} }; }
         return reads.items;
+    }
+
+    /** @returns {string} Where the page's ask for the plugins is (listLoad), for the userData now. */
+    function listState() {
+        if (listLoad.ud !== userData()) { listLoad = { ud: userData(), state: 'idle' }; }
+        return listLoad.state;
+    }
+
+    /**
+     * @param {*} map Part of an answer. @returns {Object} It where it is an object, else {} (none).
+     */
+    function mapIn(map) {
+        return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+    }
+
+    /**
+     * Ask the phone for the plugins as the page opens, over its line (page-messages.js pluginList,
+     * plugin-value-page-list.js), where the status lists offer the Plugin value slot and the URL
+     * brought none: the phone puts none there (a preview's or a test's userData may). The answer
+     * is the plugins the dialogs list (userData.plugins), the values read last (pluginValues) and
+     * the entries the reads brought (pluginInstances): it joins the page's userData, beside what
+     * the URL brought, and the page draws again. Meanwhile the Plugin value slots' Edit buttons
+     * wait (pluginsLoading). At every render (PConf.hooks.onRender), so a line the Pebble app hands
+     * over after the page's scripts ran is asked as soon as it is there; once a page life.
+     * @param {{S: Object, env: Object}} ctx The render.
+     * @returns {void}
+     */
+    function loadPlugins(ctx) {
+        var ud = typeof INJECTED_USERDATA !== 'undefined' ? INJECTED_USERDATA : null;
+        var line = phoneMessages.shared();
+        var load;
+        if (!ud || listState() !== 'idle' || Array.isArray(ud.plugins) || !line.available()
+            || !catalog.itemAvailable(catalog.byCode('pluginValue'), ctx.S, ctx.env)) { return; }
+        load = listLoad;
+        load.state = 'asking';
+        line.ask({ type: 'pluginList' }, function (answer) {
+            if (listLoad !== load) { return; }
+            load.state = Array.isArray(answer.plugins) ? 'done' : 'failed';
+            if (load.state === 'done') {
+                ud.plugins = answer.plugins;
+                ud.pluginValues = mapIn(answer.values);
+                ud.pluginInstances = mapIn(answer.instances);
+            }
+            if (redraw) { redraw(); }
+        });
+    }
+
+    /**
+     * @returns {boolean} Whether the page is asking the phone for the plugins (loadPlugins): the
+     *   Plugin value slots' Edit buttons wait meanwhile (blocks.js thresholdPenState).
+     */
+    function pluginsLoading() {
+        return listState() === 'asking';
+    }
+
+    /**
+     * @returns {string} Why the dialog lists no plugin (cardOf: Add a value greyed out): the phone
+     *   lists none, the page's ask got no answer, the page is asking (or about to), or it has no
+     *   line to ask over.
+     */
+    function emptyWhy() {
+        if (Array.isArray(userData().plugins)) { return NO_PLUGINS; }
+        if (listState() === 'failed') { return NO_LIST; }
+        return phoneMessages.shared().available() ? LOADING_PLUGINS : NO_LINE;
     }
 
     /**
@@ -940,7 +1016,7 @@
         var readings = readingsOf(S, slot, now);
         var chips = slot.values.map(chipOf);
         var prints = pluginValues.printsText(slot);
-        var full = !listed().length ? NO_PLUGINS : valueCards.addValue(slot.text, slot.values, null, null) ? ''
+        var full = !listed().length ? emptyWhy() : valueCards.addValue(slot.text, slot.values, null, null) ? ''
             : slot.values.length >= pluginSlots.MAX_VALUES ? FULL_VALUES : FULL_TEXT;
         return {
             id: slotKey,
@@ -1147,22 +1223,24 @@
     /**
      * @param {Object} source A value's source. @param {string} plugin Its plugin's name.
      * @param {number} now Now.
-     * @returns {?{text: string, again: boolean}} Its screen's read line (value-cards.js ScreenModel
-     *   read): the item is read on the phone, how many entries the read brought and when, or why
-     *   it brought none, each but the first with Read again; null where the page has no read of
-     *   the item, nor a line to ask for one.
+     * @returns {?{text: string, again: boolean, wait: boolean}} Its screen's read line
+     *   (value-cards.js ScreenModel read): the item is read on the phone (with a spinner), how
+     *   many entries the read brought and when, or why it brought none, each but the first with
+     *   Read again; null where the page has no read of the item, nor a line to ask for one.
      */
     function readLine(source, plugin, now) {
         var read = pageRead(source);
         var count;
         var noun;
         if (!read) { return null; }
-        if (read.reading) { return { text: 'Reading ' + plugin + ' on your phone\u2026', again: false }; }
-        if (!read.instances) { return { text: plugin + (ownValue(READ_FAILED, read.error) || READ_SILENT), again: true }; }
+        if (read.reading) { return { text: 'Reading ' + plugin + ' on your phone\u2026', again: false, wait: true }; }
+        if (!read.instances) {
+            return { text: plugin + (ownValue(READ_FAILED, read.error) || READ_SILENT), again: true, wait: false };
+        }
         count = read.instances.length;
         noun = wordsIn(source.item);
         return { text: count + ' ' + (count === 1 || /s$/.test(noun) ? noun : noun + 's') + ', read on your phone '
-            + agoText(read.at, now), again: true };
+            + agoText(read.at, now), again: true, wait: false };
     }
 
     /**
@@ -1806,19 +1884,29 @@
      * Add values' presets (the canvas's ValuesCard): of each item with presets (presetItems),
      * under its name where several have; for an item of several entries not in the order of time,
      * under a head for each place by list position (placesFor) with the entry there now. Each a
-     * box to tick.
+     * box to tick. While the phone reads an item (readsFor), its read line (readLine, with its
+     * spinner) leads it, and the foot says how long a read takes and where it may ask to allow
+     * the plugin (the canvas's StocksReading).
      * @param {Object} S Settings. @param {string} slotKey The slot's settings key. @param {number} now Now.
      * @returns {Object} value-cards.js TicksModel: no rows for a plugin with no presets.
      */
     function presetsModel(S, slotKey, now) {
         var cx = addContext(S, slotKey, now);
         var items = presetItems(cx.plugin);
+        var name = html.esc(cx.pluginName);
         var rows = [];
         var byPlace = null;
+        var reading = false;
         items.forEach(function (one) {
             var it = one.it;
             var heads = it.multiple && !pluginValues.firstOnly(it.category, it.item);
+            var source = itemSource(cx.plugin, it, it.properties[0]);
+            var read = source ? readLine(source, cx.pluginName, now) : null;
             if (items.length > 1) { rows.push({ kind: 'title', text: labelOf(it.item) }); }
+            if (read && read.wait) {
+                rows.push({ kind: 'read', text: read.text, again: false, wait: true, pick: 'r' + one.at });
+                reading = true;
+            }
             if (heads && !byPlace) { byPlace = it; }
             (heads ? placesFor(cx.plugin, it, cx.values, false) : [FIRST_PLACE]).forEach(function (place) {
                 if (heads) { rows.push({ kind: 'head', name: place.name, now: place.now }); }
@@ -1829,9 +1917,11 @@
                 });
             });
         });
-        return { arg: slotKey, act: ADD_ACTS, rows: rows, foot: !rows.length ? '' : (byPlace ? 'The presets go by place in '
-            + 'your list in ' + html.esc(cx.pluginName) + ', so 1st always shows whichever ' + html.esc(wordsIn(byPlace.item))
-            + ' is first there. ' : '') + PRESETS_FOOT };
+        return { arg: slotKey, act: ADD_ACTS, rows: rows, foot: !rows.length ? ''
+            : reading ? 'Your phone reads ' + name + ', usually within a few seconds. If it asks you to allow ' + name
+                + ', answer there.'
+            : (byPlace ? 'The presets go by place in your list in ' + name + ', so 1st always shows whichever '
+                + html.esc(wordsIn(byPlace.item)) + ' is first there. ' : '') + PRESETS_FOOT };
     }
 
     /**
@@ -1898,7 +1988,7 @@
                 var read = it.multiple && source ? readLine(source, plugin.name, now) : null;
                 var places = placesFor(plugin, it, cx.values, cx.h.exact);
                 if (plugin.items.length > 1) { rows.push({ kind: 'title', text: labelOf(it.item) }); }
-                if (read) { rows.push({ kind: 'read', text: read.text, again: read.again, pick: 'r' + i }); }
+                if (read) { rows.push({ kind: 'read', text: read.text, again: read.again, wait: read.wait, pick: 'r' + i }); }
                 places.forEach(function (place, p) {
                     var key = i + '.' + place.code;
                     var open = !it.multiple || placeOpen(cx, it, places, p, key);
@@ -2498,6 +2588,7 @@
     }
     if (PConf && PConf.hooks) {
         PConf.hooks.onRender(syncUpdates);
+        PConf.hooks.onRender(loadPlugins);
         // The text cards' fields, wherever a dialog draws one: their typing writes the slot's text.
         // A read of a plugin's item that answers later draws the page again (readItem).
         PConf.hooks.onReady(function (ctx) {
@@ -2508,6 +2599,7 @@
     }
 
     var api = { MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
+        loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
         lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked,
         NO_ICON: NO_ICON, boldHint: boldHint,
         everyOptions: everyOptions, chipOf: chipOf, cardOf: cardOf, textCard: textCard,

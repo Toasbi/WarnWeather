@@ -531,7 +531,8 @@ function bakeFacts() {
 }
 
 /**
- * The values last heard, for the settings page (userData.pluginValues), by their source's key:
+ * The values last heard, for the settings page as it asks for its plugins
+ * (plugin-value-page-list.js; the page keeps them as userData.pluginValues), by their source's key:
  * each only while a slot shows its source, and for a complication only while its place names
  * the reading it was read from, so the page never prints another's as a slot's value, nor one
  * the slot no longer reads. The page judges each against the source of each value of a slot, as
@@ -554,7 +555,8 @@ function forPage(list) {
 
 /**
  * The instances the reads brought last of the plugins' items the slots pick, for the settings
- * page (userData.pluginInstances): by the item (plugin-values.js itemKeyOf), each one's id and
+ * page as it asks for its plugins (plugin-value-page-list.js; the page keeps them as
+ * userData.pluginInstances): by the item (plugin-values.js itemKeyOf), each one's id and
  * name, which a value's screen lists.
  * @returns {Object<string, Array<{id: string, name: string}>>} The instances; {} for none.
  */

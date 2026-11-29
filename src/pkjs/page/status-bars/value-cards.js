@@ -630,12 +630,14 @@
 
     /**
      * @param {string} act Read again's action. @param {string} arg Its argument.
-     * @param {{text: string, again: boolean}} read The line, and whether it offers Read again.
+     * @param {{text: string, again: boolean, wait: boolean}} read The line, whether it offers Read
+     *   again, and whether the read is on its way (a spinner before the line).
      * @param {boolean} joined Whether the row under it joins it (no line between).
      * @returns {string} The line about a plugin's read.
      */
     function readHtml(act, arg, read, joined) {
-        return '<div class="row vread' + (joined ? ' nbl' : '') + '"><span class="hint">' + html.esc(read.text) + '</span>'
+        return '<div class="row vread' + (joined ? ' nbl' : '') + '"><span class="hint">'
+            + (read.wait ? kit.spinner() : '') + html.esc(read.text) + '</span>'
             + (read.again ? '<button type="button" class="txt-link"' + actAttrs(act, arg) + '>Read again</button>' : '')
             + '</div>';
     }

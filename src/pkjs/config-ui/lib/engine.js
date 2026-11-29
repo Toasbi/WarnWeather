@@ -123,11 +123,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   // --- badge-resolver registry --- a row with an edit-sheet trigger opts into a state badge
   // (item.editBadgeFrom: {resolver, args}); fn(S, env, args) returns null (no badge) or
-  // {label?, ariaNote?, chip?, dots: [{color, ring?}]} — an app-neutral colour preview that
+  // {label?, ariaNote?, chip?, dots: [{color, ring?}], waits?} — an app-neutral colour preview that
   // LEADS the control: `chip` is ONE colour printed the way a colour sheet prints it (a
   // swatch and its '#RRGGBB', html.js swatchReadout), `dots` are small outlined (`ring`) or
   // filled pips for a row that previews SEVERAL colours at once; `label` is the trigger
   // button's text and `ariaNote` a parenthesised state word appended to its aria-label.
+  // `waits` turns the trigger into a spinner that can't be pressed while what the sheet needs
+  // loads, the text its accessible name (editPenHtml).
   // The library prints what it is given and knows nothing of what the colours mean — a
   // resolver picks chip or dots by how many colours the row owns, not by what they are.
   // Read at render time like the sheet resolver, and only consulted when a sheet
@@ -1119,6 +1121,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * aria-label ("Edit settings for the … value"), so the announced text tracks the
    * visible button without repeating it, and the badge's optional `ariaNote` is
    * appended in parentheses so a state the swatch shows visually is also announced.
+   * While the badge says the sheet `waits` (what it waits for, the button's accessible name),
+   * a spinner stands in the button's place that can't be pressed (ui.js waitButton), until a
+   * render finds the sheet ready.
    *
    * @param {Object} item Schema item (for the aria label).
    * @param {{editSheet: ?string, editBadge: ?Object}} view Render view state.
@@ -1128,6 +1133,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (!view.editSheet) { return ''; }
     var badge = view.editBadge;
     var label = (badge && badge.label) || 'Edit';
+    if (badge && badge.waits) { return ui.waitButton(String(badge.waits)); }
     return ui.editButton(label, { 'data-edit-sheet': view.editSheet, 'aria-label': label + ' settings for the '
       + String(item.label || 'selected') + ' value' + ((badge && badge.ariaNote) ? ' (' + String(badge.ariaNote) + ')' : '') });
   }

@@ -1,8 +1,8 @@
 'use strict';
 // The plugins the Plugin value slot's dialog lists (plugin-value-list.js): what each plugin on
 // the phone serves that the slot can show, written short (each item with its properties'
-// names, from which the page makes the values; plugin-value-page.test.js) and capped, since the
-// list rides the settings page's URL. The Preferences plugin's entry carries the user's
+// names, from which the page makes the values; plugin-value-page.test.js) and capped, since
+// other apps' plugins make it, and the page draws it. The Preferences plugin's entry carries the user's
 // complications instead (what they are is complications.test.js').
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,7 +39,7 @@ test('the values that are on or off, a bit each by their place among the names: 
   assert.deepEqual(list.listOf([lamp], PERMS, 'own')[0].items.map((it) => it.onOff), [10, 10],
     'on and open, the second and the fourth name, on each item');
   const none = plugin('n', 'Numbers', [{ category: 'n', items: ['i'], properties: { level: ['numericValue'] } }]);
-  assert.equal('onOff' in list.listOf([none], PERMS, 'own')[0].items[0], false, 'none: left out, as it costs the URL');
+  assert.equal('onOff' in list.listOf([none], PERMS, 'own')[0].items[0], false, 'none: left out, as it costs room');
 });
 
 test('a timestamp alone is printed, as a clock time; a shape the slot cannot print is left out', () => {
@@ -209,7 +209,7 @@ test('each complication by its place, what it shows, and why this app may not re
   assert.deepEqual(list.listOf([preferencesPlugin(), asks], PERMS, 'own', [long])[0].complications, [{ position: 0,
     property: 'p'.repeat(31) + '\u2026', category: 'c'.repeat(31) + '\u2026', item: 'i'.repeat(31) + '\u2026',
     why: 'A'.repeat(31) + '\u2026' }],
-  'each name capped as a plugin\'s is: the list rides the page\'s URL');
+  'each name capped as a plugin\'s is');
 });
 
 test('each plugin once', () => {
@@ -217,18 +217,18 @@ test('each plugin once', () => {
     ['Phone']);
 });
 
-test('the caps: 12 plugins, 24 values each, names of 32 characters', () => {
+test('the caps: 64 plugins, 24 values each, names of 32 characters', () => {
   const props = {};
   for (let i = 0; i < 30; i++) { props['v' + String(i).padStart(2, '0')] = ['shortText']; }
   const many = [];
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 70; i++) {
     many.push(i === 0 ? plugin('u0', 'A plugin with a long name, number 0', [{ category: 'c', items: ['i'], properties: props }])
       : plugin('u' + i, 'P' + i, [{ category: 'c', items: i === 1 ? ['i', 'j'] : ['i'], properties: { v: ['shortText'] } }]));
   }
   const listed = list.listOf(many, PERMS, 'own');
   assert.ok(many.reduce((sum, p) => sum + list.urlCost(list.listOf([p], PERMS, 'own')[0]), 0) <= list.LIST_COST,
-    'all of them would cost the URL no more than it may');
-  assert.equal(listed.length, 12);
+    'all of them would cost no more than the list may');
+  assert.equal(listed.length, 64);
   assert.deepEqual(listed[0].items.map((it) => it.properties.length), [24], 'the first 24, as declared');
   assert.equal(listed[0].items[0].properties[23], 'v23');
   assert.deepEqual(listed[1].items.map((it) => it.item), ['i', 'j']);
@@ -288,13 +288,17 @@ test('a name is cut at a character\'s edge: a character outside the BMP stays wh
     'A'.repeat(30) + '\ud83d\ude00\u2026');
 });
 
-test('the list costs the settings page\'s URL no more than LIST_COST characters: a plugin past that is left out', () => {
-  const props = {};
-  for (let i = 0; i < 24; i++) { props['a_long_property_name_number_' + i] = ['shortText']; }
-  const big = (n) => plugin('big' + n, 'Big ' + n, [{ category: 'c', items: ['i'], properties: props }]);
+test('the list costs no more than LIST_COST characters: a plugin past that is left out', () => {
+  // Each of 24 items with a value of its own, all of them with long names: a plugin as dear as
+  // the caps on its values and names let it be, so fewer than 64 of them fill the list.
+  const items = [];
+  for (let i = 0; i < 24; i++) { items.push('an_item_with_a_long_name_' + i); }
+  const props = { a_long_property_name: ['shortText'] };
+  const big = (n) => plugin('big' + n, 'Big ' + n, [{ category: 'a_category', items: items, properties: props }]);
   const small = plugin('small', 'Small', [{ category: 'c', items: ['i'], properties: { v: ['shortText'] } }]);
   const one = list.urlCost(list.listOf([big(0)], PERMS, 'own')[0]);
   const fit = Math.floor(list.LIST_COST / one);
+  assert.ok(fit < list.MAX_PLUGINS - 1, 'the cost fills the list before its count does');
   const plugins = [];
   for (let i = 0; i <= fit; i++) { plugins.push(big(i)); }
   plugins.push(small);

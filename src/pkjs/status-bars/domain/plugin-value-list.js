@@ -16,13 +16,13 @@
 // rest of what it serves is the Pebble app's own plumbing (the user's units, and the weather
 // locations' coordinates, which are the user's own position), never a value to show, nor read
 // (plugin-reads.js neverRead).
-// The list rides the settings page's URL (userData.plugins), which
-// Android's WebView refuses past 2 MiB (test/settings/adapter/settings-url-budget.test.js), so
-// it is written short and capped: each plugin's items with their properties' names, from which
-// the page makes each value's id and label, and which of them are on or off (onOff: the Icon
-// row offers the icons that turn only for one), at most MAX_PLUGINS plugins of MAX_VALUES values
-// each, every value a slot holds and every value WarnWeather supports among them (keptValues),
-// and LIST_COST characters of the URL in all.
+// The page asks for the list over its line as it opens (plugin-value-page-list.js), so no URL
+// bounds it. It is written short all the same: each plugin's items with their properties' names,
+// from which the page makes each value's id and label, and which of them are on or off (onOff:
+// the Icon row offers the icons that turn only for one). Its caps bound what other apps' plugins
+// can make the page draw, far past what a phone holds: at most MAX_PLUGINS plugins of MAX_VALUES
+// values each, every value a slot holds and every value WarnWeather supports among them
+// (keptValues), and LIST_COST characters in all (urlCost).
 //
 // Pure. ES5 only (aplite PKJS).
 
@@ -37,27 +37,26 @@ var pluginSlots = require('./plugin-value-slots.js');
 
 /**
  * The dialog's caps: the plugins it lists, the values of each, a name's length, and the
- * longest uuid or value id it takes (longer than any real one; the settings keep both).
+ * longest uuid or value id it takes (longer than any real one; the settings keep both). The
+ * values stay under 32, the bits of an item's onOff (entryOf).
  */
-var MAX_PLUGINS = 12;
+var MAX_PLUGINS = 64;
 var MAX_VALUES = 24;
 var MAX_NAME = 32;
 var MAX_ID = 64;
 
 /**
- * The most characters of the settings page's URL the list may cost (urlCost): twice what a
- * phone with the Phone plugin, Muninn and both of WarnWeather's weather plugins lists (1,800),
- * and still well over it with the Pebble app's own four complications under Preferences (2,400).
+ * The most characters the list may cost (urlCost): a hundred times what a phone with the Phone
+ * plugin, Muninn and both of WarnWeather's weather plugins lists (1,800).
  */
-var LIST_COST = 4000;
+var LIST_COST = 180000;
 
 /**
  * The instances kept of a source that serves more than one, whose ids and names a value's
  * screen lists (instancesKept): the first sixteen, each name as long as a plugin's
- * at most, while they cost the settings page's URL no more than MAX_INSTANCES_COST characters
- * (urlCost), each slot's item at most once. More than sixteen rooms with uuids for ids and names
- * of a dozen letters cost (1,600), and the whole page's share stays bounded, whatever another
- * app's plugin sends (test/settings/adapter/settings-url-budget.test.js).
+ * at most, while they cost no more than MAX_INSTANCES_COST characters (urlCost), each slot's item
+ * at most once. More than sixteen rooms with uuids for ids and names of a dozen letters cost
+ * (1,600), and what the phone keeps of them stays bounded, whatever another app's plugin sends.
  */
 var MAX_INSTANCES = 16;
 var MAX_INSTANCES_COST = 2000;
@@ -284,10 +283,10 @@ function heldOf(settings) {
 }
 
 /**
- * @param {Object} entry A plugin as the dialog lists it (entryOf).
- * @returns {number} What it costs the settings page's URL at most: its JSON text, as
- *   encodeURIComponent writes it. The page carries it as a literal, which costs less
- *   (config-ui/index.js inlineScriptLiteral).
+ * @param {Object} entry A plugin as the dialog lists it (entryOf), or an instance kept.
+ * @returns {number} Its size as the caps count it: its JSON text, as encodeURIComponent writes
+ *   it (the measure of the settings page's URL, which carried the list until it moved onto the
+ *   page's line).
  */
 function urlCost(entry) {
     return encodeURIComponent(JSON.stringify(entry)).length;
@@ -320,8 +319,8 @@ function instancesKept(instances) {
 
 /**
  * The dialog's list: each plugin on the phone with a value the slot can show (entryOf), once,
- * up to MAX_PLUGINS of them, while they cost the settings page's URL no more than LIST_COST
- * characters in all. A plugin that would cost more is left out.
+ * up to MAX_PLUGINS of them, while they cost no more than LIST_COST characters in all (urlCost).
+ * A plugin that would cost more is left out.
  * @param {*} plugins What Pebble.enumeratePlugins() returned.
  * @param {string[]} permissions What this app declares, as the Pebble app keys it
  *   (plugin-reads.js declaredKeys).
