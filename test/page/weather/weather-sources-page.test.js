@@ -85,7 +85,7 @@ test('a precipitation amount picked to a provider without its key: the pick\'s r
   assert.equal(page.missingAmount(Object.assign({ tomorrowioApiKey: 'k' }, keyless)), null, 'with its key');
   assert.equal(page.amountPickTail(keyless), '', 'the Model row asks for no pick: there is one');
   assert.equal(global.PConf.hintResolvers.get('weatherSourcesSummary')(keyless, BASALT),
-    'Open-Meteo (ČHMÚ ALADIN), precipitation amount from Tomorrow.io', 'named as every pick is');
+    'Open-Meteo (ČHMÚ ALADIN) · precipitation amount from Tomorrow.io', 'named as every pick is');
   assert.equal(page.amountBarsTail(Object.assign({ barSource: 'rain' }, keyless), BASALT,
     { messageKey: 'barSource', link: '<L>' }),
   'ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Pick a source for it in <L>.', 'the bars stay empty');
@@ -189,15 +189,15 @@ test('the Weather row\'s line: the Provider, then the values from other sources,
   const line = global.PConf.hintResolvers.get('weatherSourcesSummary');
   const at = (over) => line(Object.assign({ provider: 'dwd' }, over), BASALT);
   assert.equal(at({}), 'DWD');
-  assert.equal(at({ weatherSourceFeels: 'metno' }), 'DWD, feels-like from Met.no');
+  assert.equal(at({ weatherSourceFeels: 'metno' }), 'DWD · feels-like from Met.no');
   assert.equal(at({ weatherSourceFeels: 'metno', weatherSourceRainAmount: 'openmeteo' }),
-    'DWD, feels-like from Met.no and precipitation amount from Open-Meteo');
+    'DWD · feels-like from Met.no and precipitation amount from Open-Meteo');
   assert.equal(at({ weatherSourceFeels: 'metno', weatherSourceDew: 'metno', weatherSourceRainAmount: 'metno' }),
-    'DWD, feels-like, dew point, and precipitation amount from Met.no', 'three from one provider');
+    'DWD · feels-like, dew point, and precipitation amount from Met.no', 'three from one provider: the dot keeps the Provider out of the list');
   assert.equal(at({ weatherSourceFeels: 'metno', weatherSourceDew: 'metno', weatherSourceRainAmount: 'openmeteo' }),
-    'DWD, 3 values from Met.no and Open-Meteo', 'three from two: counted');
+    'DWD · 3 values from Met.no and Open-Meteo', 'three from two: counted');
   assert.equal(at({ weatherSourceCurrentTemp: 'metno', weatherSourceFeels: 'metno', weatherSourceDew: 'metno',
-    weatherSourceUv: 'metno' }), 'DWD, 4 values from Met.no');
+    weatherSourceUv: 'metno' }), 'DWD · 4 values from Met.no');
   assert.equal(line({ provider: 'constructor' }, BASALT), '', 'a stored value the table does not know');
   assert.equal(line(null, BASALT), '');
 });
@@ -208,9 +208,9 @@ test('the Weather row\'s line names a weather model, and in the accent a precipi
   assert.equal(line({ provider: 'openmeteo', openMeteoModel: 'ukmo_seamless' }, BASALT), 'Open-Meteo (Met Office UKV)');
   assert.equal(line(ALADIN, BASALT), 'Open-Meteo (ČHMÚ ALADIN), <span class="txt-acc">no precipitation amount</span>');
   assert.equal(line(Object.assign({ weatherSourceFeels: 'metno' }, ALADIN), BASALT),
-    'Open-Meteo (ČHMÚ ALADIN), feels-like from Met.no, <span class="txt-acc">no precipitation amount</span>');
+    'Open-Meteo (ČHMÚ ALADIN) · feels-like from Met.no, <span class="txt-acc">no precipitation amount</span>');
   assert.equal(line(Object.assign({ weatherSourceRainAmount: 'dwd' }, ALADIN), BASALT),
-    'Open-Meteo (ČHMÚ ALADIN), precipitation amount from DWD');
+    'Open-Meteo (ČHMÚ ALADIN) · precipitation amount from DWD');
   assert.equal(line({ provider: 'dwd', openMeteoModel: 'chmi_aladin_seamless' }, BASALT), 'DWD');
 });
 
@@ -219,7 +219,7 @@ test('the Weather row says a missing or refused key, as the tab\'s dot does', ()
   const line = global.PConf.hintResolvers.get('weatherSourcesSummary');
   assert.equal(line({ provider: 'openweathermap', owmApiKey: '' }, BASALT), 'OpenWeatherMap has no API key');
   assert.equal(line({ provider: 'openweathermap', owmApiKey: 'k', weatherSourceFeels: 'metno' }, BASALT),
-    'OpenWeatherMap, feels-like from Met.no', 'an untested key asks for nothing');
+    'OpenWeatherMap · feels-like from Met.no', 'an untested key asks for nothing');
 });
 
 test('Use another source\'s list: the values that still come from the Provider, Right now then Forecast', () => {
@@ -426,7 +426,7 @@ test('the ×: the value comes from the Provider again; the dialog\'s × puts eve
   p.openModalSelect('weatherSourceRainAmount');
   p.pickOption('weatherSourceRainAmount', 'metno');
   p.doneDialog();
-  assert.ok(p.scroll.innerHTML.indexOf('<div class="hint">DWD, feels-like and precipitation amount from Met.no</div>') !== -1,
+  assert.ok(p.scroll.innerHTML.indexOf('<div class="hint">DWD · feels-like and precipitation amount from Met.no</div>') !== -1,
     'Done keeps it, and the Weather row says it');
 });
 

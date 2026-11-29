@@ -5466,10 +5466,10 @@
                 "label": "Separator",
                 "defaultValue": "slash",
                 "hintByValue": {
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, then shows the reading alone.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, then shows the reading alone.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, then shows the reading alone.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, then shows the reading alone."
+                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, and then shows the reading alone.",
+                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, and then shows the reading alone.",
+                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, and then shows the reading alone.",
+                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, and then shows the reading alone."
                 },
                 "options": [
                   [
@@ -5850,10 +5850,10 @@
                 "label": "Separator",
                 "defaultValue": "slash",
                 "hintByValue": {
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, then shows the reading alone.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, then shows the reading alone.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, then shows the reading alone.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, then shows the reading alone."
+                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, and then shows the reading alone.",
+                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, and then shows the reading alone.",
+                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, and then shows the reading alone.",
+                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, and then shows the reading alone."
                 },
                 "options": [
                   [
@@ -6130,10 +6130,10 @@
                 "label": "Separator",
                 "defaultValue": "slash",
                 "hintByValue": {
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, then shows the reading alone.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, then shows the reading alone.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, then shows the reading alone.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, then shows the reading alone."
+                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, and then shows the reading alone.",
+                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, and then shows the reading alone.",
+                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, and then shows the reading alone.",
+                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, and then shows the reading alone."
                 },
                 "options": [
                   [
@@ -6410,10 +6410,10 @@
                 "label": "Separator",
                 "defaultValue": "slash",
                 "hintByValue": {
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, then shows the reading alone.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, then shows the reading alone.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, then shows the reading alone.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, then shows the reading alone."
+                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.",
+                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.",
+                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.",
+                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone."
                 },
                 "options": [
                   [
@@ -8293,8 +8293,8 @@
                 "messageKey": "batterySlotDisplay",
                 "label": "Value selection",
                 "hintByValue": {
-                  "days": "Shows the percentage instead while the watch charges, your phone is out of reach or there is no new estimate.<span style=\"display:block;margin-top:6px\">The days are an estimate from the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch.</span>",
-                  "both": "Shows the percentage alone while the watch charges, your phone is out of reach or there is no new estimate.<span style=\"display:block;margin-top:6px\">The days are an estimate from the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch.</span>"
+                  "days": "Shows the percentage instead while the watch charges, your phone is out of reach, or there is no new estimate.<span style=\"display:block;margin-top:6px\">The days are an estimate from the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch.</span>",
+                  "both": "Shows the percentage alone while the watch charges, your phone is out of reach, or there is no new estimate.<span style=\"display:block;margin-top:6px\">The days are an estimate from the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch.</span>"
                 },
                 "defaultValue": "percent",
                 "options": [
@@ -17856,7 +17856,7 @@
                 "defaultValue": "",
                 "suffixAction": "testOwmKey",
                 "suffixLabel": "Test",
-                "hint": "<a href='https://openweathermap.org/'>Register an OpenWeatherMap account</a> and paste your API key here, then tap Test. The key must be subscribed to <a href='https://openweathermap.org/api/one-call-3'>One Call API 3.0</a> (it has a free allowance), or weather updates fail with error 401.",
+                "hint": "<a href='https://openweathermap.org/'>Register an OpenWeatherMap account</a>, paste your API key here, and then tap Test. The key must be subscribed to <a href='https://openweathermap.org/api/one-call-3'>One Call API 3.0</a> (it has a free allowance), or weather updates fail with error 401.",
                 "showWhen": {
                   "key": "provider",
                   "eq": "openweathermap"

@@ -293,7 +293,7 @@ function pairFallbackHints(prefix, first, second, values) {
     var preset = STATUS_PAIR.SEPARATORS[def];
     // Only a day-max pair can still be too wide in its default form (a mark and two
     // three-digit numbers: '152/»178'); then the slot shows the reading alone.
-    var tail = prefix === 'temp' ? '.' : ', then shows the reading alone.';
+    var tail = prefix === 'temp' ? '.' : ', and then shows the reading alone.';
     var hint = 'If the pair doesn\'t fit, the slot drops the spaces first, then switches to ' +
         first + preset.mid + second + preset.end + tail;
     var out = {};
@@ -799,7 +799,7 @@ function moonSlotSheet() {
 var batteryDays = require('../../status-bars/domain/battery-days.js');
 var DAYS_SOURCE_LINE = '<span style="display:block;margin-top:6px">The days are an estimate from the ' +
     batteryDays.MUNINN_LINK + ', which has to be on your watch.</span>';
-var BATTERY_FALLBACK = ' while the watch charges, your phone is out of reach or there is no new estimate.';
+var BATTERY_FALLBACK = ' while the watch charges, your phone is out of reach, or there is no new estimate.';
 var BATTERY_DAYS_HINT = 'Shows the percentage instead' + BATTERY_FALLBACK + DAYS_SOURCE_LINE;
 var BATTERY_BOTH_HINT = 'Shows the percentage alone' + BATTERY_FALLBACK + DAYS_SOURCE_LINE;
 // The watch battery's pair is short (the place of the percentage and at most '99d'): every
@@ -2838,7 +2838,7 @@ module.exports = {
             defaultValue: '',
             suffixAction: 'testOwmKey',
             suffixLabel: 'Test',
-            hint: '<a href=\'https://openweathermap.org/\'>Register an OpenWeatherMap account</a> and paste your API key here, then tap Test. The key must be subscribed to <a href=\'https://openweathermap.org/api/one-call-3\'>One Call API 3.0</a> (it has a free allowance), or weather updates fail with error 401.'
+            hint: '<a href=\'https://openweathermap.org/\'>Register an OpenWeatherMap account</a>, paste your API key here, and then tap Test. The key must be subscribed to <a href=\'https://openweathermap.org/api/one-call-3\'>One Call API 3.0</a> (it has a free allowance), or weather updates fail with error 401.'
         }]),
         // Shown only while tomorrow.io is the WEATHER provider; when it is radar-only the same key
         // + budget guard live in the Rain radar pane's Tomorrow.io dialog instead (see

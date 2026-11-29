@@ -129,12 +129,12 @@
 
     /**
      * The Weather row's second line: the Provider, with Open-Meteo's weather model where it is
-     * not the default, then the values from other sources ("DWD, feels-like from Met.no and
-     * precipitation amount from Open-Meteo"), the values each provider brings named while that
-     * stays short (two of them, or three from one provider), else counted ("DWD, 4 values from
-     * Met.no and Open-Meteo"), and last, in the accent, a precipitation amount the model goes
-     * without while nothing is picked for it (missingAmount; a pick without its key is named as
-     * the others are). A key the Provider is missing or that is refused says that instead, as the
+     * not the default, then after a dot the values from other sources ("DWD · feels-like from Met.no
+     * and precipitation amount from Open-Meteo"), so the Provider never reads as one of a list of
+     * them, the values each provider brings named while that stays short (two of them, or three from
+     * one provider), else counted ("DWD · 4 values from Met.no and Open-Meteo"), and last, in the
+     * accent, a precipitation amount the model goes without while nothing is picked for it
+     * (missingAmount; a pick without its key is named as the others are). A key the Provider is missing or that is refused says that instead, as the
      * tab's dot does (key-status.js keyAttention).
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
@@ -159,7 +159,7 @@
             : [list.length + ' values from ' + html.andList(groups.map(function (g) { return NAMES[g.provider]; }))];
         var model = openMeteoModels.modelOf(S);
         var head = NAMES[S.provider] + (model !== openMeteoModels.DEFAULT ? ' (' + openMeteoModels.modelRow(model).name + ')' : '');
-        return html.esc(head + (list.length ? ', ' + html.andList(parts) : ''))
+        return html.esc(head + (list.length ? ' · ' + html.andList(parts) : ''))
             + (!amountPicked(list) && missingAmount(S, list)
                 ? ', <span class="txt-acc">no ' + html.esc(WORDS.rainAmount) + '</span>' : '');
     }

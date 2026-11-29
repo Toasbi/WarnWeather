@@ -128,7 +128,7 @@ test('the separator is a dropdown of example-labelled presets plus Custom, each 
   });
   // Only a day-max pair can still be too wide in its default form.
   assert.equal(item('uvSlotSeparator').hintByValue.bar,
-    'If the pair doesn\'t fit, the slot drops the spaces first, then switches to 3/7, then shows the reading alone.');
+    'If the pair doesn\'t fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.');
   assert.equal(item('tempSlotSeparator').hintByValue.slash,
     'If the pair doesn\'t fit, the slot drops the spaces first, then switches to 12|10.');
 });

@@ -224,7 +224,7 @@ test('the hints under Days left and Both say when the percentage shows, then nam
     assert.equal(parts[0].indexOf('Muninn'), -1, value + ': the first line is about the watch');
     // "New": after a charge the days from before it stay hidden until a new estimate
     // arrives (status_row.c shows_battery_days).
-    assert.match(parts[0], /while the watch charges, your phone is out of reach or there is no new estimate\.$/);
+    assert.match(parts[0], /while the watch charges, your phone is out of reach, or there is no new estimate\.$/);
     assert.match(parts[1], /^The days are an estimate from the <a href='https:\/\/apps\.repebble\.com\/muninn-battery-wisdom_[0-9a-f]+'>Muninn app<\/a>, which has to be on your watch\.<\/span>$/);
     // What the mode shows is in the picture of the bar above the rows: the hint does not repeat it.
     assert.equal(hint.indexOf('80%'), -1, value);
