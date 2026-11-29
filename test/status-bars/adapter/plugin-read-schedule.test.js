@@ -864,3 +864,44 @@ test('join reads nothing while a read is under way, once stopped, or with nothin
   WITH_EMPTY.join();
   assert.deepEqual(writes, [], 'a key with nothing to read under it: its look stamps it, not join');
 });
+
+test('a reader that owes another message owes it in place of a status, as waited for where the user waits', () => {
+  const debts = [];
+  const OWN_DEBT = pluginReadSchedule.create(Object.assign({}, SPEC, { owe: (waitedFor) => { debts.push(waitedFor); } }));
+  const h = boot({ schedule: OWN_DEBT, settings: {} });
+  h.settings = WANT_A;
+  OWN_DEBT.refresh();
+  h.pebble.subs[0].push({ text: '87%' });
+  assert.deepEqual(debts, [true], 'the save\'s answer, waited for');
+  h.clock = NOON + SHOWN;
+  OWN_DEBT.onTick();
+  assert.deepEqual(debts, [true, false], 'shown no more with the time');
+  assert.equal(owed, 0, 'no status owed at all');
+});
+
+test('the Night battery saver: a due read the reader lets through goes ahead, with the record, value, settings and instant', () => {
+  const asked = [];
+  let lets = false;
+  const AT_NIGHT = pluginReadSchedule.create(Object.assign({}, SPEC, {
+    readsInSleep: (record, value, settings, at) => {
+      asked.push([record && record.at, value && value.text, settings.want, at]);
+      return lets;
+    }
+  }));
+  const evening = new Date(2026, 10, 21, 23, 0, 0).getTime();
+  const h = boot({ schedule: AT_NIGHT, settings: Object.assign({}, WANT_A, SAVER_ON), clock: evening });
+  h.pebble.subs[0].push({ text: '87%' });
+  h.clock = evening + EVERY;
+  AT_NIGHT.onTick();
+  assert.equal(h.pebble.subs.length, 1, 'held as any read in the window');
+  assert.deepEqual(asked, [[evening, '87%', 'a', evening + EVERY]]);
+  lets = true;
+  h.clock += MIN;
+  AT_NIGHT.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'let through');
+  h.pebble.subs[1].push({ text: '88%' });
+  h.clock += MIN;
+  AT_NIGHT.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'only a read that is due');
+  assert.equal(asked.length, 2, 'asked only for a due read in the window');
+});

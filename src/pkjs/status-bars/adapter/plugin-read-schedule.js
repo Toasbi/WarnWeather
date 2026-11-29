@@ -1,9 +1,10 @@
 // src/pkjs/status-bars/adapter/plugin-read-schedule.js
 //
 // When a value is read from another app's plugin, for each slot that shows one: the watch
-// battery's days left, Muninn's estimate (battery-estimate.js), and each value the Plugin value
-// slots show (plugin-value-source.js, a schedule for each source). Each makes a schedule from its
-// own rules (a PluginReadSpec); what they share is here, once.
+// battery's days left, Muninn's estimate (battery-estimate.js), each value the Plugin value
+// slots show (plugin-value-source.js, a schedule for each source), and each countdown alert's
+// plugin (alerts/adapter/countdown-source.js). Each makes a schedule from its own rules (a
+// PluginReadSpec); what they share is here, once.
 //
 // Nothing stays subscribed: the Pebble app would run the plugin's script again at every
 // refresh interval for as long as anything were, and each run brings back the permissions that
@@ -33,7 +34,8 @@
 //   - Inside the Night battery saver's window only a read that a settings save asks for, with
 //     none before it or after the first that failed, goes ahead, and the read again a read the
 //     user waits for earned: the user is at the phone, waiting to see the value. So does a read
-//     that joins another, which runs the plugin's script anyway. Any other waits
+//     that joins another, which runs the plugin's script anyway, and one the reader lets through
+//     (the spec's readsInSleep: a countdown that shows then). Any other waits
 //     for the first tick after the window. The window keeps the watch's link quiet, and a read
 //     is not quiet: a permission the plugin's app asked for comes back to the watch with it.
 //   - A plugin that is not there is an answer of nothing, and the value kept is dropped; a key
@@ -50,7 +52,8 @@
 // and here, which is what a bake reads. When what the slot shows of it changes, with a new
 // value or with the time (a value grown too old, which only a bake drops), the watch is owed a
 // status send, which the re-bake's next tick makes: within a minute, after the Night battery
-// saver's window, and not beside a fetch in flight (status-rebake.js oweStatus). The answer to
+// saver's window, and not beside a fetch in flight (status-rebake.js oweStatus). A reader whose
+// value rides another message owes that one instead (the spec's owe: the countdowns'). The answer to
 // a read the user waits for (a save's, another key's first, or the read again of either) is
 // paid two seconds after it comes, inside the window too (status-rebake.js paySoon). A start
 // owes one as well while the slot shows a value kept, since a debt dies with its PKJS: whether
@@ -94,6 +97,12 @@ var pluginReader = require('./plugin-reader.js');
  *   made: with the request and the callback of plugin-reader.js readOnce, which it calls once
  *   with the answer. Without it, each read is made alone, through the environment's Pebble and
  *   timers.
+ * @property {function(boolean): void} [owe] What a change of what the slot shows owes the watch,
+ *   whether the user waits for it (keep): without it, a status send (status-rebake.js oweStatus).
+ * @property {function(?Object, ?Object, Object, number): boolean} [readsInSleep] Whether a read
+ *   that is due inside the Night battery saver's window goes ahead all the same, with the record
+ *   of the last read (or null), the value last heard, the settings and the instant. Without it,
+ *   none does.
  */
 
 /** The environment before init: no settings, so nothing is wanted. */
@@ -200,6 +209,17 @@ function create(spec) {
     }
 
     /**
+     * Owe the watch what a change of what the slot shows asks for: the spec's owe, else a status
+     * send (status-rebake.js oweStatus).
+     * @param {boolean} waitedFor Whether the user waits for it at the phone.
+     * @returns {void}
+     */
+    function owe(waitedFor) {
+        if (spec.owe) { spec.owe(waitedFor); }
+        else { statusRebake.oweStatus(waitedFor); }
+    }
+
+    /**
      * Keep a value (or none), and tell the watch when that changes what its slot shows.
      * @param {?Object} next The value heard (as spec.valueOf hands it back), or null for none.
      * @param {boolean} waitedFor Whether the user waits for the read it came from (read), so
@@ -220,7 +240,7 @@ function create(spec) {
         // boot among them, while their own messages are on the channel. Those bake the value just
         // kept where it came in time; the re-bake sends what is left, a moment later when the user
         // waits for it at the phone, else at its next tick.
-        statusRebake.oweStatus(waitedFor);
+        owe(waitedFor);
     }
 
     /**
@@ -330,7 +350,7 @@ function create(spec) {
         // shows changed with the time, the watch is owed the status that shows it. A save sends
         // its own.
         now = spec.shown(value, settings, at);
-        if (!fromSave && !spec.sameShown(shown, now)) { statusRebake.oweStatus(false); }
+        if (!fromSave && !spec.sameShown(shown, now)) { owe(false); }
         shown = now;
         if (inFlight) {
             heldUp = heldUp || fromSave;
@@ -347,7 +367,10 @@ function create(spec) {
         asked = againAtTick || (joined === true && Boolean(want.request))
             || (fromSave && (!record || record.failures === 1));
         if (record && !asked && at < spec.nextReadAt(record, value)) { return; }
-        if (!asked && batterySaver.isWithinSleepWindow(new Date(at), settings)) { return; }
+        if (!asked && batterySaver.isWithinSleepWindow(new Date(at), settings)
+                && !(spec.readsInSleep && spec.readsInSleep(record, value, settings, at))) {
+            return;
+        }
         read(want, at, fromSave || againAtTick || renewed);
     }
 
