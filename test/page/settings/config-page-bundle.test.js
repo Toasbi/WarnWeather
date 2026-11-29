@@ -946,7 +946,7 @@ test('the Plugin value slot\'s rules and dialog reach the page ahead of the Stat
   [code('window.PluginValues = api'), code('window.ValueFormat = api'), code('window.PluginValueSlots = api'),
     code('window.PluginValueText = api'), code('window.ValueCards = api'), code('window.PluginValuePage = api'),
     "register('pluginValueTextCard'", "register('pluginValueValueCard'", "register('pluginValueUpdatesPicked'",
-    "register('pluginValueAddPlugins'", "register('pluginValueAddValues'", "register('pluginValueAddPicked'",
+    "register('pluginValueAddPlugins'", "register('pluginValueAddPresets'", "register('pluginValueAddValues'",
     "register('pluginValueIcons'", "register('pluginValueIconHint'", "register('pluginValueIconPicture'",
     "register('pluginValueFit'", "register('pluginValueNeither'", "register('pluginValueLookHint'"
   ].forEach((s) => {

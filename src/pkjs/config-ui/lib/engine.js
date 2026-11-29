@@ -637,13 +637,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // meta.next names a select to pick next: in a dialog the option opens that select's list
       // instead (a value, then its provider: the dialog's pick handler), and stores nothing, or
       // with meta.keep its own value first (a plugin, then which of its values to add, whose
-      // list the plugin stored makes).
+      // list the plugin stored makes). meta.sheet names a dialog the pick opens over the one
+      // open, its value stored first (a plugin, then its values' dialog), unless that dialog is
+      // the one open: there the pick only closes the list.
       gated = meta.disabled || offVals.indexOf(o[1]) !== -1;
       act = ' role="option" aria-selected="' + (value === o[1] ? 'true' : 'false') + '"'
         + (gated
           ? ' disabled aria-disabled="true" style="opacity:.38;cursor:not-allowed"'
           : ' data-select-pick="' + esc(o[1]) + '" data-k="' + esc(item.messageKey) + '"'
-            + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' + (meta.keep ? ' data-select-keep="1"' : '') : ''));
+            + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' + (meta.keep ? ' data-select-keep="1"' : '') : '')
+            + (meta.sheet ? ' data-select-sheet="' + esc(meta.sheet) + '"' : ''));
       shown++;
       if (grid) {
         if (!gridOpen) { h += '<div class="ssel-grid" role="presentation">'; gridOpen = true; }
@@ -1965,10 +1968,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // A block in the rows' place: a page module's own rows (PConf.blocks fn(S, ENV, USERDATA,
     // blockArgs), the args bound to a dialog's argument as every '@' string is), drawn as they
     // come, with no .blockrow around them. Nothing drawn: no row.
+    // A block may answer {html, rows}: the rows it draws, which its card's More options counts.
     if (item.type === 'block') {
       var blockFn = PConf.blocks.get(item.block);
-      var blockHtml = blockFn ? blockFn(cx.S, cx.ENV, cx.USERDATA, item.blockArgs || {}) || '' : '';
-      return blockHtml ? { html: blockHtml, kind: 'static' } : { html: '', kind: 'hidden' };
+      var drawn = blockFn ? blockFn(cx.S, cx.ENV, cx.USERDATA, item.blockArgs || {}) || '' : '';
+      var blockHtml = typeof drawn === 'string' ? drawn : drawn.html || '';
+      return blockHtml ? { html: blockHtml, kind: 'static', rows: typeof drawn === 'string' ? 1 : drawn.rows || 1 }
+        : { html: '', kind: 'hidden' };
     }
     // A Delete (style 'delete'): buildCards draws it under its card; anywhere else in place.
     if (item.type === 'button' && item.style === 'delete') { return { kind: 'control', html: deleteItemHtml(item, cx) }; }
@@ -2385,7 +2391,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       };
       var r = renderItem(item, view, cx, nextVisibleJoins(items, i + 1, cx, hosted));
       if (r.kind === 'control') { controlCount++; }
-      else if (r.kind === 'static') { staticCount++; }
+      else if (r.kind === 'static') { staticCount += r.rows || 1; }
       html += r.html;
     }
     return { html: html, controlCount: controlCount, staticCount: staticCount };
@@ -3317,6 +3323,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
      */
     function popDialog() {
       dateWiring.flushPending();
+      doneHook(editStack[editStack.length - 1]);
       if (editStack.length <= 1) { closeModal(); return; }
       var left = editStack.pop();
       expanded = null;
@@ -3326,6 +3333,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       nextEditScroll = top.scrollTop || 0;
       render();
       focusInModal(left ? ['[data-edit-sheet="' + left.id + '"]', '.dlg-x'] : ['.dlg-x']);
+    }
+    /**
+     * A dialog's onDone, as it closes keeping its changes (popDialog: Done, ‹, Escape, the
+     * phone's Back), never on ×: the action its section names (PConf.actions), handed its
+     * onDoneArg (bound to the dialog's argument) as an action's argument, then what every
+     * action is handed. Add values applies its ticks so.
+     * @param {?{id: string}} frame The dialog's frame (editStack), or null.
+     * @returns {void}
+     */
+    function doneHook(frame) {
+      var sec = frame ? findSheetSection(SCHEMA, frame.id) : null;
+      var fn = sec && sec.onDone ? PConf.actions[sec.onDone] : null;
+      if (fn) { fn(sec.onDoneArg, S, ENV, defaultAsStored); }
     }
     /**
      * × on a dialog opened from a tab: put every setting back as it was when the dialog
@@ -4188,15 +4208,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         }
         if (e.target.closest && (t = e.target.closest('[data-select-pick]'))) {
           var k = t.getAttribute('data-k'), v = t.getAttribute('data-select-pick');
-          var next = t.getAttribute('data-select-next');
+          var next = t.getAttribute('data-select-next'), opens = t.getAttribute('data-select-sheet');
           // A pick in a list expanded inside an edit sheet collapses that list and
           // leaves the sheet open, focus back on the row's trigger (the node render()
           // just rebuilt), or the trigger that handed the list on. An option that names a
           // select to pick next (meta.next) opens that select's list in its place, its search
-          // empty, and stores nothing, or its own value first where it keeps it (meta.keep).
-          // Anywhere else a pick closes the select sheet, and leaves alone a palette open in
-          // the tab body, which `expanded` may also hold.
+          // empty, and stores nothing, or its own value first where it keeps it (meta.keep). One
+          // that names a dialog (meta.sheet) stores its value and opens that dialog over this
+          // one, unless it is this one. Anywhere else a pick closes the select sheet, and leaves
+          // alone a palette open in the tab body, which `expanded` may also hold.
           if (sheetIs('edit') && expanded) {
+            if (opens && opens !== sheet.key) {
+              setValue(k, v);
+              handedFrom = null;
+              openDialog(opens, kickerFrom(t, true), true);
+              return;
+            }
             if (next) {
               handedFrom = { key: next, back: backTo() };
               if (t.getAttribute('data-select-keep')) { setValue(k, v); }

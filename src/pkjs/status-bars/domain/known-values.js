@@ -1,9 +1,10 @@
 // src/pkjs/status-bars/domain/known-values.js — ES5. The plugin values WarnWeather knows, by the
 // vocabulary's 'category/item/property', which every plugin that serves a source shares (the
-// weather plugins all serve weather/location): each one's name in the Plugin value dialog's Value
-// row, and the ones it supports (SUPPORTED), which the row lists first, with the Look and the icon
-// a slot starts on for each. plugin-value-page.js labelOf names every other value after its
-// property, and the row lists those as raw values: the plugin's own, as it sends them.
+// weather plugins all serve weather/location): each one's name in a Plugin value slot's dialog,
+// and the ones it supports (SUPPORTED), which Add values offers as presets (presetsOf), with the
+// Look and the icon a slot starts on for each. plugin-value-page.js labelOf names every other
+// value after its property, and Add values lists those under More options: the plugin's own, as
+// it sends them.
 //
 // A value is supported where WarnWeather has checked what it prints, and it says something the
 // watchface shows nowhere else that changes slowly enough for the slot's Updates (every 15 minutes
@@ -24,7 +25,10 @@
      * The values WarnWeather supports, by 'category/item/property': each one's name, and the Look
      * and the icon a slot starts on for it (plugin-values.js LOOKS and ICON_FORMS) where they are
      * not where any slot starts (the text alone). One that is on or off and says it in words that
-     * mean nothing beside the other slots ('On', 'Yes') starts on an icon that turns.
+     * mean nothing beside the other slots ('On', 'Yes') starts on an icon that turns. Each is a
+     * preset of its own (presetsOf), with the digits after the point it shows (decimals, As sent
+     * where none is given), but one that says little alone (alone: false, a ticker), which is
+     * offered in a pair only (PAIRS).
      */
     var SUPPORTED = {
         'phone/phone_state/wifi': { name: 'Wi-Fi', look: 'icon', icon: 'wifi' },
@@ -55,13 +59,25 @@
         'weather/netatmo/rain_today': { name: 'Rain today' },
         'weather/netatmo/high': { name: 'Today\'s high' },
         'weather/netatmo/low': { name: 'Today\'s low' },
-        'finance/stock/price': { name: 'Share price' },
-        'finance/stock/day_change_percent': { name: 'Today\'s change in %' },
+        'finance/stock/ticker': { name: 'Ticker', alone: false },
+        'finance/stock/price': { name: 'Share price', decimals: '0' },
+        'finance/stock/day_change_percent': { name: 'Today\'s change in %', decimals: '1' },
         // Tide works its times out itself, from the spot and the date, and its own faces mark them
         // as estimates.
         'tide/spot/next_high': { name: 'Next high tide (estimate)', look: 'both', icon: 'tide' },
         'tide/spot/next_low': { name: 'Next low tide (estimate)', look: 'both', icon: 'tide' },
         'tide/spot/state': { name: 'Tide rising or falling', look: 'both', icon: 'tide' }
+    };
+
+    /**
+     * The presets of two values that Add values offers for an item, by 'category/item': each one's
+     * name and its values' properties, in the order the slot text shows them. Each value shows as
+     * its own preset does (SUPPORTED).
+     */
+    var PAIRS = {
+        'finance/stock': [{ name: 'Ticker and today\'s change', properties: ['ticker', 'day_change_percent'] },
+            { name: 'Ticker and share price', properties: ['ticker', 'price'] }],
+        'calendar/event': [{ name: 'Next event and its start', properties: ['name', 'starts_at'] }]
     };
 
     /**
@@ -123,7 +139,51 @@
         return value ? { look: value.look, icon: value.icon } : null;
     }
 
-    var api = { SUPPORTED: SUPPORTED, nameOf: nameOf, supports: supports, startOf: startOf };
+    /**
+     * A preset Add values offers (presetsOf).
+     * @typedef {Object} Preset
+     * @property {string} id Its properties, '+' between them: one of its item's presets alone has it.
+     * @property {string} name Its name.
+     * @property {Array<{property: string, decimals: string}>} values Its values, in the order the
+     *   slot text shows them, each with the digits after the point it shows ('' for As sent).
+     */
+
+    /**
+     * @param {string} name A preset's name. @param {string} prefix Its item's 'category/item/'.
+     * @param {string[]} properties Its values' properties.
+     * @returns {Preset}
+     */
+    function presetOf(name, prefix, properties) {
+        return { id: properties.join('+'), name: name, values: properties.map(function (property) {
+            return { property: property, decimals: (entryIn(SUPPORTED, prefix + property) || {}).decimals || '' };
+        }) };
+    }
+
+    /**
+     * The presets Add values offers for one of a plugin's items: the pairs it has both values of
+     * (PAIRS), then each value WarnWeather supports that it has and that stands alone, in
+     * SUPPORTED's order. An item with none: the plugin is no Quick setup one.
+     * @param {string} category The item's category. @param {string} item The item.
+     * @param {string[]} properties The properties the plugin gives it.
+     * @returns {Preset[]}
+     */
+    function presetsOf(category, item, properties) {
+        var prefix = category + '/' + item + '/';
+        /** @param {string} property A property. @returns {boolean} Whether the item has it. */
+        function has(property) { return properties.indexOf(property) !== -1; }
+        var out = (entryIn(PAIRS, category + '/' + item) || []).filter(function (pair) {
+            return pair.properties.every(has);
+        }).map(function (pair) { return presetOf(pair.name, prefix, pair.properties); });
+        Object.keys(SUPPORTED).forEach(function (key) {
+            var property = key.slice(prefix.length);
+            if (key.indexOf(prefix) === 0 && has(property) && SUPPORTED[key].alone !== false) {
+                out.push(presetOf(SUPPORTED[key].name, prefix, [property]));
+            }
+        });
+        return out;
+    }
+
+    var api = { SUPPORTED: SUPPORTED, nameOf: nameOf, supports: supports, startOf: startOf, presetsOf: presetsOf };
 
     // Dual-context export, the tail of status-line-catalog.js.
     if (typeof module !== 'undefined' && module.exports) {

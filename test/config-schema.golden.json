@@ -10207,13 +10207,20 @@
               "statusBar6Mid",
               "statusBar6Right"
             ],
+            "title": "Add values",
+            "kickerBy": {
+              "resolver": "pluginValueAddKicker"
+            },
+            "onDone": "pluginValueAddDone",
+            "onDoneArg": "@",
             "items": [
               {
                 "type": "searchSelect",
                 "uiOnly": true,
                 "messageKey": "@PluginValueAddPlugin",
                 "label": "Plugin",
-                "sheetLead": "Pick a plugin, then its value. Quick setup ones come first.",
+                "hint": "Opens your plugins with a search.",
+                "sheetLead": "Pick a plugin, then its values. Quick setup ones come first, with values ready to pick.",
                 "searchNames": true,
                 "defaultValue": "",
                 "dormantValues": [
@@ -10224,32 +10231,40 @@
                   "args": {
                     "slotKey": "@"
                   }
+                },
+                "onChange": "pluginValueAddPlugin",
+                "onChangeArgs": {
+                  "slotKey": "@"
                 }
               },
               {
-                "type": "select",
-                "uiOnly": true,
-                "messageKey": "@PluginValueAddValue",
-                "label": "Value",
-                "sheetTitleBy": {
-                  "resolver": "pluginValueAddTitle",
+                "type": "subheader",
+                "text": "Values",
+                "moreOpenWhen": {
+                  "when": "pluginValueAddOwn",
                   "args": {
                     "slotKey": "@"
                   }
-                },
-                "defaultValue": "",
-                "dormantValues": [
-                  ""
-                ],
-                "optionsFrom": {
-                  "resolver": "pluginValueAddValues",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                },
-                "onChange": "pluginValueAddPicked",
-                "onChangeArgs": {
+                }
+              },
+              {
+                "type": "block",
+                "block": "pluginValueAddPresets",
+                "blockArgs": {
                   "slotKey": "@"
+                }
+              },
+              {
+                "type": "block",
+                "block": "pluginValueAddValues",
+                "blockArgs": {
+                  "slotKey": "@"
+                },
+                "more": {
+                  "when": "pluginValueAddQuick",
+                  "args": {
+                    "slotKey": "@"
+                  }
                 }
               }
             ],

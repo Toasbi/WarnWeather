@@ -297,27 +297,41 @@
      * one blank of the two that met where a token was; the tokens after it count one less.
      * @param {string} text The text. @param {Array<?Object>} values Its values.
      * @param {number} n The value's number, 1 for the first.
-     * @returns {{text: string, values: Array<?Object>}}
+     * @param {?number} [at] A caret in the text (addValue's at), which keeps its place among what
+     *   is left.
+     * @returns {{text: string, values: Array<?Object>, at: ?number}} The text, the values, and the
+     *   caret in the text (null for none).
      */
-    function takeOut(text, values, n) {
+    function takeOut(text, values, n, at) {
         var out = [];
         var dropped = false;
+        var written = 0;
+        var gone = 0;
+        var caret = typeof at === 'number' ? at : null;
+        /** @param {number} length Characters taken out where the text before has written. @returns {void} */
+        function cut(length) {
+            if (caret !== null && caret > written) { gone += Math.min(length, caret - written); }
+        }
         slots.piecesOf(text).forEach(function (piece) {
             var last = out[out.length - 1];
+            var length = piece.token ? ('{' + piece.token + '}').length : slots.asText(piece.words).length;
             var words;
             if (piece.token === n) {
+                cut(length);
                 dropped = true;
-                return;
-            }
-            if (piece.token) {
+            } else if (piece.token) {
                 out.push({ token: piece.token > n ? piece.token - 1 : piece.token });
+                dropped = false;
             } else {
                 words = dropped && (!last || /\s$/.test(last.words || '')) ? piece.words.replace(/^\s/, '') : piece.words;
+                if (words.length < piece.words.length) { cut(1); }
                 if (words) { out.push({ words: words }); }
+                dropped = false;
             }
-            dropped = false;
+            written += length;
         });
-        return { text: capped(out), values: values.slice(0, n - 1).concat(values.slice(n)) };
+        return { text: capped(out), values: values.slice(0, n - 1).concat(values.slice(n)),
+            at: caret === null ? null : caret - gone };
     }
 
     /** What may come right before a value's token without a blank: a blank, an opening bracket or quote. */
@@ -600,27 +614,55 @@
     }
 
     /**
+     * @param {string} act Its action. @param {string} arg Its argument.
+     * @param {{exact: boolean, off: boolean}} pickBy Whether an exact item is picked, and whether
+     *   Exact item is greyed out.
+     * @returns {string} The Pick by row: List position or Exact item, each a tap of the action
+     *   ('list', 'item').
+     */
+    function pickByHtml(act, arg, pickBy) {
+        return '<div class="row"><div class="lft"><div class="lbl">Pick by</div></div><div class="rgt"><div class="seg">'
+            + '<button type="button" class="' + (pickBy.exact ? '' : 'on') + '"' + actAttrs(act, arg + '/list')
+            + '>List position</button><button type="button" class="' + (pickBy.exact ? 'on' : '') + '"'
+            + actAttrs(act, arg + '/item', { disabled: pickBy.off && !pickBy.exact }) + '>Exact item</button>'
+            + '</div></div></div>';
+    }
+
+    /**
+     * @param {string} act Read again's action. @param {string} arg Its argument.
+     * @param {{text: string, again: boolean}} read The line, and whether it offers Read again.
+     * @param {boolean} joined Whether the row under it joins it (no line between).
+     * @returns {string} The line about a plugin's read.
+     */
+    function readHtml(act, arg, read, joined) {
+        return '<div class="row vread' + (joined ? ' nbl' : '') + '"><span class="hint">' + html.esc(read.text) + '</span>'
+            + (read.again ? '<button type="button" class="txt-link"' + actAttrs(act, arg) + '>Read again</button>' : '')
+            + '</div>';
+    }
+
+    /**
+     * @param {Object} part Format or Decimals chips (ScreenModel format, decimals), or null.
+     * @param {?Object} other The other, or null.
+     * @param {Object} act The actions (format, decimals). @param {string} arg The value's argument.
+     * @param {string} [more] A class more on the row ('' for none).
+     * @returns {string} The row of a value's Format and Decimals chips ('' for neither).
+     */
+    function formatHtml(part, other, act, arg, more) {
+        return part || other ? '<div class="row stack vfmt' + (more || '') + '">'
+            + (part ? chipsHtml('Format', part, act.format, arg) : '')
+            + (other ? chipsHtml('Decimals', other, act.decimals, arg) : '') + '</div>' : '';
+    }
+
+    /**
      * @param {ScreenModel} model The screen.
      * @returns {string} Its card's rows, HTML.
      */
     function screenHtml(model) {
         var act = model.act;
         var arg = model.arg;
-        var pickBy = model.pickBy;
         var out = '';
-        if (pickBy) {
-            out += '<div class="row"><div class="lft"><div class="lbl">Pick by</div></div><div class="rgt"><div class="seg">'
-                + '<button type="button" class="' + (pickBy.exact ? '' : 'on') + '"' + actAttrs(act.pickBy, arg + '/list')
-                + '>List position</button><button type="button" class="' + (pickBy.exact ? 'on' : '') + '"'
-                + actAttrs(act.pickBy, arg + '/item', { disabled: pickBy.off && !pickBy.exact }) + '>Exact item</button>'
-                + '</div></div></div>';
-        }
-        if (model.read) {
-            out += '<div class="row vread' + (model.places.length ? ' nbl' : '') + '"><span class="hint">'
-                + html.esc(model.read.text) + '</span>'
-                + (model.read.again ? '<button type="button" class="txt-link"' + actAttrs(act.read, arg) + '>Read again</button>' : '')
-                + '</div>';
-        }
+        if (model.pickBy) { out += pickByHtml(act.pickBy, arg, model.pickBy); }
+        if (model.read) { out += readHtml(act.read, arg, model.read, model.places.length > 0); }
         if (model.places.length) {
             out += '<div class="row stack"><div class="radio vplaces" role="radiogroup" aria-label="Where it is">'
                 + model.places.map(function (place) {
@@ -632,17 +674,69 @@
                         + '<span class="dot"></span></button>';
                 }).join('') + '</div></div>';
         }
-        if (model.format || model.decimals) {
-            out += '<div class="row stack vfmt">' + (model.format ? chipsHtml('Format', model.format, act.format, arg) : '')
-                + (model.decimals ? chipsHtml('Decimals', model.decimals, act.decimals, arg) : '') + '</div>';
-        }
+        out += formatHtml(model.format, model.decimals, act, arg);
+        return out + (model.foot ? '<div class="static hinted">' + model.foot + '</div>' : '');
+    }
+
+    /**
+     * Add values' presets or values to tick (the canvas's ValuesCard), as the holder says them.
+     * Each of its taps runs one of the holder's actions (act), its argument the dialog's (arg), '/'
+     * and what it picks.
+     * @typedef {Object} TicksModel
+     * @property {string} arg The dialog's argument (a slot's settings key).
+     * @property {{tick: string, fold: string, pickBy: string, read: string, format: string,
+     *   decimals: string}} act The actions: a tick's, a place's fold, Pick by's ('list' or 'item'),
+     *   Read again's, and a new value's Format and Decimals chips (each its own pick).
+     * @property {Array<Object>} rows Its rows in order, each of a kind:
+     *   - {kind: 'pickBy', exact, off}: Pick by (pickByHtml);
+     *   - {kind: 'title', text}: the name of the item the rows after it are of;
+     *   - {kind: 'read', text, again, pick}: the line about the item's read (readHtml);
+     *   - {kind: 'head', name, now}: a place in the item's list, over the presets of it, with the
+     *     entry there now ('' for none);
+     *   - {kind: 'place', name, now, open, pick}: a place that folds open over the values of it;
+     *   - {kind: 'tick', name, shown, on, note, off, under, pick, format, decimals}: a preset or a
+     *     value, what it shows now, whether it is ticked, a line under its name ('Already shown in
+     *     this slot', or why it is greyed out; '' for none), whether it is greyed out, whether it
+     *     is of the place above it, and a new value's Format and Decimals chips (ScreenModel
+     *     format, decimals; null for none).
+     * @property {string} foot The line under them, HTML ('' for none).
+     */
+
+    /**
+     * @param {TicksModel} model The rows.
+     * @returns {string} HTML.
+     */
+    function ticksHtml(model) {
+        var act = model.act;
+        var arg = model.arg;
+        var out = model.rows.map(function (row, i) {
+            var next = model.rows[i + 1];
+            var place = '<span class="vpl">' + html.esc(row.name) + '</span><span class="vnow">'
+                + (row.now ? 'now <b>' + html.esc(row.now) + '</b>' : '') + '</span>';
+            if (row.kind === 'pickBy') { return pickByHtml(act.pickBy, arg, row); }
+            if (row.kind === 'title') { return '<div class="vgroup">' + html.esc(row.text) + '</div>'; }
+            if (row.kind === 'read') {
+                return readHtml(act.read, arg + '/' + row.pick, row, Boolean(next) && next.kind !== 'title');
+            }
+            if (row.kind === 'head') { return '<div class="vplace">' + place + '</div>'; }
+            if (row.kind === 'place') {
+                return '<button type="button" class="vplace vfold" aria-expanded="' + (row.open ? 'true' : 'false') + '"'
+                    + actAttrs(act.fold, arg + '/' + row.pick) + '>' + place + kit.foldChev(row.open) + '</button>';
+            }
+            return '<button type="button" class="vtick' + (row.on ? ' on' : '') + (row.under ? ' in' : '')
+                + '" role="checkbox" aria-checked="' + (row.on ? 'true' : 'false') + '"'
+                + actAttrs(act.tick, arg + '/' + row.pick, { disabled: row.off }) + '><span class="chk-box"></span>'
+                + '<span class="vtn">' + html.esc(row.name) + (row.note ? '<span class="vts">' + html.esc(row.note) + '</span>' : '')
+                + '</span>' + (row.shown ? '<span class="vtv">' + html.esc(row.shown) + '</span>' : '') + '</button>'
+                + formatHtml(row.format, row.decimals, act, arg + '/' + row.pick, row.under ? ' in' : '');
+        }).join('');
         return out + (model.foot ? '<div class="static hinted">' + model.foot + '</div>' : '');
     }
 
     var api = { fieldPieces: fieldPieces, cardHtml: cardHtml, watchLine: watchLine, textOfNodes: textOfNodes,
         afterEdit: afterEdit, renumberChips: renumberChips, takeOut: takeOut, addValue: addValue,
         writtenBefore: writtenBefore, takeCaret: takeCaret, placeCaret: placeCaret, wireFields: wireFields,
-        refresh: refresh, screenHtml: screenHtml };
+        refresh: refresh, screenHtml: screenHtml, ticksHtml: ticksHtml };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ValueCards = api; }
 })();

@@ -69,3 +69,38 @@ test('each start is a Look and an icon the slot has, and an icon alone only one 
   assert.deepEqual(known.startOf('weather', 'location', 'precipitation'), { look: undefined, icon: undefined },
     'the text alone, where any slot starts');
 });
+
+// Add values' presets (presetsOf): a pair first where an item has both its values (PAIRS), then a
+// preset for each value WarnWeather supports that the item has, in SUPPORTED's order, each with
+// the digits it shows; a value that says little alone (the ticker) only in a pair.
+const STOCK = ['ticker', 'name', 'price', 'day_change', 'day_change_percent'];
+
+test('presetsOf: Stocks\' pairs, then its share price and its change, each shown with the digits it suits', () => {
+  assert.deepEqual(known.presetsOf('finance', 'stock', STOCK), [
+    { id: 'ticker+day_change_percent', name: 'Ticker and today\'s change',
+      values: [{ property: 'ticker', decimals: '' }, { property: 'day_change_percent', decimals: '1' }] },
+    { id: 'ticker+price', name: 'Ticker and share price',
+      values: [{ property: 'ticker', decimals: '' }, { property: 'price', decimals: '0' }] },
+    { id: 'price', name: 'Share price', values: [{ property: 'price', decimals: '0' }] },
+    { id: 'day_change_percent', name: 'Today\'s change in %', values: [{ property: 'day_change_percent', decimals: '1' }] }]);
+  assert.equal(known.nameOf('finance', 'stock', 'ticker'), 'Ticker');
+  assert.equal(known.supports('finance', 'stock', 'ticker'), true, 'a preset\'s value is a Quick setup one');
+});
+
+test('presetsOf: a pair only where the item has both values; a value it has not, never', () => {
+  assert.deepEqual(known.presetsOf('finance', 'stock', ['ticker', 'price']).map((p) => p.id), ['ticker+price', 'price']);
+  assert.deepEqual(known.presetsOf('calendar', 'event', ['name', 'starts_at']).map((p) => p.name),
+    ['Next event and its start', 'Next event', 'Next event\'s start']);
+  assert.deepEqual(known.presetsOf('phone', 'phone_state', ['wifi', 'battery_level']).map((p) => p.id), ['wifi'],
+    'the battery changes by the minute');
+  assert.deepEqual(known.presetsOf('garden', 'bed', ['precipitation']), [], 'another source\'s: no Quick setup');
+  assert.deepEqual(known.presetsOf('weather', 'location', ['hasOwnProperty']), []);
+});
+
+test('presetsOf: every value WarnWeather supports is a preset of its own, but the ones offered only in a pair', () => {
+  Object.keys(known.SUPPORTED).forEach((key) => {
+    const [category, item, property] = key.split('/');
+    const own = known.presetsOf(category, item, [property]).filter((p) => p.id === property);
+    assert.equal(own.length, known.SUPPORTED[key].alone === false ? 0 : 1, key);
+  });
+});

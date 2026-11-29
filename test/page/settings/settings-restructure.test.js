@@ -36,9 +36,10 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // editor's Rows and Size picker (screens-page.js) writes the screen's rows. The Weather
   // dialog's Use another source only names the picker that opens next (weather-sources-page.js).
   // The Plugin value dialog's Updates rows, one per plugin its slot reads, write pluginValueEvery
-  // (plugin-value-page.js updatesPicked), and its Add a value's two lists, the plugin and then its
-  // value, write the slot's text and values (addPicked).
-  assert.deepEqual(uiOnly.sort(), ['@PluginValueAddPlugin', '@PluginValueAddValue',
+  // (plugin-value-page.js updatesPicked), and Add values' Plugin row only names the plugin whose
+  // values it lists: its ticks stay the page's until its Done writes the slot's text and values
+  // (addDone).
+  assert.deepEqual(uiOnly.sort(), ['@PluginValueAddPlugin',
     '@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
     '@PluginValueUpdates4', 'graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
     'nightHoursSeparate', 'nightHoursTo', 'radarSource', 'screenRowSize', 'weatherOtherSourceFor']);

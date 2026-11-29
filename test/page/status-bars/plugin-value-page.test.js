@@ -21,6 +21,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { sample, barSlots } = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
 const pluginReads = require('../../../src/pkjs/status-bars/domain/plugin-reads.js');
 const { pluginValuePick } = require('../../helpers/status-slots.js');
+const { inOrder } = require('../../helpers/page-rows.js');
 const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat } =
   require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { reading } = require('../../helpers/plugin-host.js');
@@ -69,24 +70,6 @@ const LEVEL_KEY = PHONE + '/phone/phone_state/battery_level';
  */
 const inSlot = (fn) => (S, slotKey = SLOT) => fn(S, BASALT, { slotKey: slotKey });
 
-/**
- * Add a value's list of a plugin's values, as a slot's dialog opens it once the plugin is picked.
- * @param {string} plugin The plugin picked in its plugin list.
- * @returns {Array<Array>} [label, value, meta?] options.
- */
-const addValuesOf = (plugin) => page.addValues({ [SLOT + page.ADD_PLUGIN_PART]: plugin }, BASALT, { slotKey: SLOT });
-
-/**
- * A list's options without its groups: no header, and no child's marks.
- * @param {Array<Array>} options [label, value, meta?] options.
- * @returns {Array<Array>} The options themselves, each with what else its meta says, if anything.
- */
-const ungrouped = (options) => options.filter((o) => !(o[2] && o[2].groupHeader)).map((o) => {
-  const meta = Object.assign({}, o[2]);
-  delete meta.groupChild;
-  delete meta.groupEnd;
-  return Object.keys(meta).length ? [o[0], o[1], meta] : [o[0], o[1]];
-});
 const fromMuninn = inSlot(page.fromMuninn);
 const iconOptions = inSlot(page.iconOptions);
 const iconHint = inSlot(page.iconHint);
@@ -174,36 +157,6 @@ test('a property\'s name made readable, after its item\'s where the plugin serve
     ['wifi', 'Wifi'], ['a-b c', 'A b c'], ['location: uv_index', 'Location: UV index'], ['a: UVIndex', 'A: UV index'],
     ['stats: daysRemaining', 'Stats: days remaining'], ['aqi', 'AQI'], ['co2Level', 'CO2 level'], ['uvula', 'Uvula']]
     .forEach(([name, label]) => assert.equal(page.labelOf(name), label, name));
-});
-
-test('a value WarnWeather knows goes by its name for it, by its source\'s category and item', (t) => {
-  const weather = { uuid: 'w', name: 'Weather', items: [{ category: 'weather', item: 'location', multiple: true,
-    properties: ['precipitation', 'high', 'temperature'] }] };
-  const other = { uuid: 'o', name: 'Garden', items: [{ category: 'garden', item: 'bed', multiple: false,
-    properties: ['precipitation'] }, { category: 'garden', item: 'pond', multiple: false, properties: ['level'] }] };
-  userData(t, { plugins: [weather, other] });
-  assert.deepEqual(ungrouped(addValuesOf('w')).map((o) => o[0]),
-    ['Chance of precipitation', 'Today\'s high', 'Temperature'], 'one it does not know by its property\'s');
-  assert.deepEqual(ungrouped(addValuesOf('o')).map((o) => o[0]),
-    ['Bed: precipitation', 'Pond: level'], 'the same property of another source: not the value WarnWeather knows');
-});
-
-test('Add a value lists the values WarnWeather supports under Supported, then the rest under Raw values', (t) => {
-  const weather = { uuid: 'w', name: 'Weather', items: [{ category: 'weather', item: 'location', multiple: true,
-    properties: ['temperature', 'humidity', 'uv_index', 'high'] }] };
-  const stocks = { uuid: 's', name: 'Stocks', items: [{ category: 'finance', item: 'stock', multiple: true,
-    properties: ['day_change'] }] };
-  userData(t, { plugins: [weather, stocks] });
-  assert.deepEqual(addValuesOf('w'), [
-    ['Supported', '__hdr_supported', { disabled: true, groupHeader: true }],
-    ['Humidity', 'weather/location/humidity', { groupChild: true, groupEnd: false }],
-    ['Today\'s high', 'weather/location/high', { groupChild: true, groupEnd: true }],
-    ['Raw values', '__hdr_raw', { disabled: true, groupHeader: true }],
-    ['Temperature', 'weather/location/temperature', { groupChild: true, groupEnd: false }],
-    ['UV index', 'weather/location/uv_index', { groupChild: true, groupEnd: true }]],
-  'each group in the plugin\'s order; the weather WarnWeather draws itself is raw');
-  assert.deepEqual(addValuesOf('s').map((o) => o[1]),
-    ['__hdr_raw', 'finance/stock/day_change'], 'a group with none is left out');
 });
 
 // --- the bars' pictures ---------------------------------------------------------
@@ -341,18 +294,6 @@ function dialogHtml(state, slotKey = SLOT) {
   return PConf.engine.renderEditModal(schema, { S: state, ENV: BASALT, USERDATA: {}, openColor: null,
     openSelect: null, openEdit: catalog.editSheet('pluginValue', slotKey), selectQuery: '', collapsed: {},
     evalCtx: Object.assign({}, state, { env: BASALT }) });
-}
-
-/**
- * @param {string} html A dialog's HTML. @param {string[]} texts What it shows, in its order.
- * @returns {void}
- */
-function inOrder(html, texts) {
-  let at = 0;
-  texts.forEach((text) => {
-    assert.ok(html.indexOf(text, at) !== -1, 'the dialog shows ' + text + ', in its place');
-    at = html.indexOf(text, at);
-  });
 }
 
 test('a value of Muninn\'s: a note above the dialog\'s rows says the Watch battery slot shows its estimate by itself', (t) => {
@@ -1004,174 +945,13 @@ test('a save stores a slot\'s values and text, and each plugin\'s Updates, never
   assert.equal(pluginSlots.EVERY_KEY in stored(onValues([PRICE])), false, 'no plugin\'s pick: none stored');
 });
 
-/** The keys of MID's Add a value lists: its plugins, then the values of the one picked. */
+/** The key of MID's Add values' Plugin row, which the text card's Add a value opens the list of. */
 const ADD_PLUGIN = MID + page.ADD_PLUGIN_PART;
-const ADD_VALUE = MID + page.ADD_VALUE_PART;
-/** What the phone lists, with the Preferences plugin's complications and a plugin with no Quick setup value. */
+/** What the phone lists, with the Preferences plugin's complications and a plugin with no presets. */
 const MUSIC = '3c0a0000-0000-4000-8000-00000000000a';
 const ALL_LISTED = LISTED.concat([{ uuid: PREFERENCES, name: 'Preferences', items: [], complications: COMPLICATIONS },
   { uuid: MUSIC, name: 'music', items: [{ category: 'music', item: 'now_playing', multiple: false,
     properties: ['title'] }] }]);
-/**
- * Settings with MID's Add a value lists as a pick left them (page-only: hydrate seeds them empty).
- * @param {Object} S Settings (onValues). @param {string} plugin The plugin kept. @param {string} [value] The value picked.
- * @returns {Object} The settings.
- */
-function withAdd(S, plugin, value = '') {
-  return Object.assign(S, { [ADD_PLUGIN]: plugin, [ADD_VALUE]: value });
-}
-/** Each plugin's option hands on to MID's value list, its pick kept. */
-const HANDS_ON = { next: ADD_VALUE, keep: true };
-const IN_GROUP = (end) => Object.assign({ groupChild: true, groupEnd: end }, HANDS_ON);
-
-/** A document the text cards' fields listen to, as the page's onReady wires them (wireFields). */
-const fieldsDoc = (() => {
-  const listeners = {};
-  require('../../../src/pkjs/page/status-bars/value-cards.js').wireFields({
-    addEventListener: (type, fn) => { listeners[type] = fn; }, getSelection: () => null }, () => {});
-  return listeners;
-})();
-
-/**
- * Press a slot's Add a value, its field's caret where the value added last left it, or at `at`.
- * @param {string} slotKey The slot. @param {number} [at] The count of its text's characters before the caret.
- * @returns {void}
- */
-function pressAdd(slotKey, at) {
-  const add = { getAttribute: (k) => (k === 'data-vadd' ? slotKey : null) };
-  if (at !== undefined) { require('../../../src/pkjs/page/status-bars/value-cards.js').placeCaret(slotKey, at); }
-  fieldsDoc.click({ type: 'click', target: { closest: (sel) => (sel === '[data-vadd]' ? add : null) } });
-}
-
-test('Add a value lists the complications, then the Quick setup plugins and the others by name, the slot\'s saying so', (t) => {
-  userData(t, { plugins: ALL_LISTED });
-  assert.deepEqual(page.addPlugins(onValues([PRICE]), BASALT, slotArgs), [
-    ['Complications', PREFERENCES, Object.assign({ desc: 'The ones you set in the Pebble app' }, HANDS_ON)],
-    ['Quick setup', '__hdr_quick', { disabled: true, groupHeader: true }],
-    ['Calendar', OWN_CALENDAR, IN_GROUP(false)],
-    ['Phone', PHONE, IN_GROUP(false)],
-    ['Stocks', STOCKS, Object.assign({ desc: 'Already shown in this slot' }, IN_GROUP(true))],
-    ['Other plugins', '__hdr_other', { disabled: true, groupHeader: true }],
-    ['Muninn', MUNINN, IN_GROUP(false)],
-    ['music', MUSIC, IN_GROUP(true)]], 'by name, in any case');
-  userData(t, { plugins: WITH_WIFI.slice(0, 1) });
-  assert.deepEqual(page.addPlugins(onValues([]), BASALT, slotArgs).map((o) => o[0]), ['Quick setup', 'Phone'],
-    'a group with no plugin is left out');
-});
-
-test('a plugin picked in Add a value lists its values, the slot\'s saying so, under the plugin\'s name', (t) => {
-  userData(t, { plugins: ALL_LISTED });
-  const S = withAdd(onValues([PRICE]), STOCKS);
-  assert.deepEqual(page.addValues(S, BASALT, slotArgs), [
-    ['Supported', '__hdr_supported', { disabled: true, groupHeader: true }],
-    ['Share price', 'finance/stock/price', { groupChild: true, groupEnd: false, desc: 'Already shown in this slot' }],
-    ['Today\'s change in %', 'finance/stock/day_change_percent', { groupChild: true, groupEnd: true }],
-    ['Raw values', '__hdr_raw', { disabled: true, groupHeader: true }],
-    ['Symbol', 'finance/stock/symbol', { groupChild: true, groupEnd: true }]]);
-  assert.equal(page.addTitle(S, BASALT, slotArgs), 'Stocks');
-  S[ADD_PLUGIN] = PREFERENCES;
-  assert.equal(page.addTitle(S, BASALT, slotArgs), 'Complications');
-  assert.deepEqual(greyed(page.addValues(S, BASALT, slotArgs)), ['preferences/complications/2',
-    'preferences/complications/4'], 'the complications, one WarnWeather may not read greyed out');
-  S[ADD_PLUGIN] = '';
-  assert.deepEqual([page.addValues(S, BASALT, slotArgs), page.addTitle(S, BASALT, slotArgs)], [[], '']);
-});
-
-test('Add a value lists the complications by their places, each by what it shows, none of the plumbing', (t) => {
-  userData(t, { plugins: withPrefs(COMPLICATIONS) });
-  const complications = () => addValuesOf(PREFERENCES);
-  assert.deepEqual(complications(), [
-    ['1 · Temperature (weather)', 'preferences/complications/0'],
-    ['2 · Battery level (phone)', 'preferences/complications/1'],
-    ['3 · Next event\'s start (calendar)', 'preferences/complications/2', { disabled: true,
-      desc: 'Needs the Calendar permission, which WarnWeather never asks for' }],
-    ['4 · Days left (muninn)', 'preferences/complications/3'],
-    ['5 · Ringing (phone)', 'preferences/complications/4', { disabled: true,
-      desc: 'WarnWeather cannot read it here' }]]);
-  global.INJECTED_USERDATA.plugins = withPrefs([{ position: 1, property: 'battery_level', category: 'phone' }]);
-  assert.deepEqual(complications(), [['2 · Battery level (phone)', 'preferences/complications/1']],
-    'an empty place is not listed: the others keep their numbers');
-  global.INJECTED_USERDATA.plugins = withPrefs([{ position: 0, property: 'hourly_UV_index', category: 'smartHome' }]);
-  assert.equal(complications()[0][0], '1 · Hourly UV index (smart home)', 'names made readable');
-  global.INJECTED_USERDATA.plugins = withPrefs([{ position: 0, property: 'state', category: 'lights',
-    why: 'ReadWatchSettings' }]);
-  assert.equal(complications()[0][2].desc, 'Needs the Read watch settings permission, which WarnWeather '
-    + 'never asks for');
-  global.INJECTED_USERDATA.plugins = withPrefs([{ position: 0, property: 'state', category: 'lights',
-    why: pluginReads.ANOTHER_APPS }]);
-  assert.equal(complications()[0][2].desc, 'Needs a permission of another app',
-    'one another app\'s plugin defines: WarnWeather can never declare it');
-  global.INJECTED_USERDATA.plugins = withPrefs([{ position: 0, property: 'level', category: 'tides', why: 'Internet' }]);
-  assert.equal(complications()[0][2].desc, 'Needs internet access WarnWeather doesn\'t have',
-    'WarnWeather asks for Internet, for its own sites only');
-  global.INJECTED_USERDATA.plugins = withPrefs([{ position: 0, property: 'hourly_temperature', category: 'weather',
-    why: UNPRINTABLE }]);
-  assert.equal(complications()[0][2].desc, 'WarnWeather can\'t show this kind of value',
-    'a series of hours: the slot prints one reading');
-  [[], null, undefined, 'x'].forEach((list) => {
-    global.INJECTED_USERDATA.plugins = withPrefs(list);
-    assert.deepEqual(complications(), [], String(list));
-  });
-});
-
-test('the value picked goes in last, its token where the caret was, else at the end; both lists start empty', (t) => {
-  userData(t, { plugins: ALL_LISTED });
-  const S = withAdd(onValues([PRICE], 'AAPL {1}'), PHONE, 'phone/phone_state/battery_level');
-  page.addPicked(S, '', 'phone/phone_state/battery_level', BASALT, ADD_VALUE, slotArgs);
-  assert.deepEqual([S[MID_KEYS.text], S[MID_KEYS.values]],
-    ['AAPL {1} {2}', PRICE + '~' + PHONE + '!phone/phone_state/battery_level!1!!!Phone/Battery%20level']);
-  assert.deepEqual([S[ADD_PLUGIN], S[ADD_VALUE]], ['', '']);
-  pressAdd(MID, 4);
-  S[ADD_PLUGIN] = PREFERENCES;
-  page.addPicked(S, '', 'preferences/complications/0', BASALT, ADD_VALUE, slotArgs);
-  assert.equal(S[MID_KEYS.text], 'AAPL {3} {1} {2}', 'where the caret was');
-  assert.equal(S[MID_KEYS.values].split('~')[2], 'c0', 'a complication by its place alone');
-  assert.equal(page.chipOf(pluginSlots.valuesOf(S[MID_KEYS.values])[2]).name, 'Complication 1: Temperature');
-  pressAdd(MID);
-  S[ADD_PLUGIN] = PHONE;
-  page.addPicked(S, '', 'phone/phone_state/wifi', BASALT, ADD_VALUE, slotArgs);
-  assert.equal(S[MID_KEYS.text], 'AAPL {3} {4} {1} {2}', 'the next one after the one just added');
-});
-
-test('a value added carries its plugin\'s name and its own for the chip, each cut to NAME_MAX', (t) => {
-  const LONG = '3c0a0000-0000-4000-8000-00000000000b';
-  userData(t, { plugins: [{ uuid: LONG, name: 'Long '.repeat(10), items: [{ category: 'music',
-    item: 'now_playing', multiple: false, properties: ['title'] }] }] });
-  const S = withAdd(onValues([], ''), LONG);
-  page.addPicked(S, '', 'music/now_playing/title', BASALT, ADD_VALUE, slotArgs);
-  const added = pluginSlots.valuesOf(S[MID_KEYS.values])[0];
-  assert.equal(added.pluginName, 'Long '.repeat(10).slice(0, pluginSlots.NAME_MAX));
-  assert.ok(added.valueName && added.valueName.length <= pluginSlots.NAME_MAX, added.valueName);
-});
-
-test('a value the slot cannot take goes nowhere: a fifth, one greyed out, one the plugin does not offer', (t) => {
-  userData(t, { plugins: ALL_LISTED });
-  const full = withAdd(onValues([PRICE, PRICE, PRICE, PRICE], '{1}{2}{3}{4}'), PHONE);
-  page.addPicked(full, '', 'phone/phone_state/wifi', BASALT, ADD_VALUE, slotArgs);
-  assert.equal(full[MID_KEYS.values].split('~').length, 4);
-  const unread = COMPLICATIONS.findIndex((c) => typeof c.why === 'string');
-  ['preferences/complications/' + unread, 'phone/phone_state/nope'].forEach((id) => {
-    const S = withAdd(onValues([PRICE]), id.indexOf('preferences') === 0 ? PREFERENCES : PHONE);
-    page.addPicked(S, '', id, BASALT, ADD_VALUE, slotArgs);
-    assert.deepEqual([S[MID_KEYS.values], S[MID_KEYS.text], S[ADD_PLUGIN]], [PRICE, '{1}', ''], id);
-  });
-});
-
-test('the first value starts an empty slot on its own Look and icon; a later one, or the user\'s own, keeps them', (t) => {
-  userData(t, { plugins: ALL_LISTED });
-  const S = withAdd(onValues([], ''), PHONE);
-  page.addPicked(S, '', 'phone/phone_state/wifi', BASALT, ADD_VALUE, slotArgs);
-  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon], S[MID_KEYS.text]], ['icon', 'wifi', '{1}']);
-  S[ADD_PLUGIN] = OWN_CALENDAR;
-  page.addPicked(S, '', 'calendar/event/name', BASALT, ADD_VALUE, slotArgs);
-  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon]], ['icon', 'wifi'], 'the second keeps the first one\'s');
-  const own = withAdd(onValues([], '', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'plug' }), PHONE);
-  page.addPicked(own, '', 'phone/phone_state/wifi', BASALT, ADD_VALUE, slotArgs);
-  assert.deepEqual([own[MID_KEYS.look], own[MID_KEYS.icon]], ['both', 'plug'], 'the user\'s own picks stay');
-  const lit = withAdd(onValues([], '', { [MID_KEYS.look]: 'icon' }), STOCKS);
-  page.addPicked(lit, '', 'finance/stock/price', BASALT, ADD_VALUE, slotArgs);
-  assert.equal(lit[MID_KEYS.look], 'text', 'an icon that turns would stay off for a price: Text (fitSlot)');
-});
 
 test('Add a value on the Values head, greyed out with why where nothing can be added', (t) => {
   clock(t, NOW);
@@ -1180,44 +960,12 @@ test('Add a value on the Values head, greyed out with why where nothing can be a
   assert.ok(html.indexOf('<span>Values</span><button type="button" class="thr-btn" data-select="' + ADD_PLUGIN
     + '" data-vadd="' + MID + '"><span>Add a value</span></button>') !== -1);
   const off = (S) => { const card = page.cardOf(S, MID); return [card.add.off, card.help.split('. ')[0]]; };
-  assert.deepEqual(off(onValues([PRICE])), [false, 'Add a value picks a plugin, then one of its values, and puts it '
-    + 'where the cursor is']);
+  assert.deepEqual(off(onValues([PRICE])), [false, 'Add a value picks a plugin, then one or more of its values, and '
+    + 'puts them where the cursor is']);
   assert.deepEqual(off(onValues([PRICE, PRICE, PRICE, PRICE], '{1}{2}{3}{4}')), [true, 'A slot shows four values at most']);
   assert.deepEqual(off(onValues([PRICE], 'x'.repeat(46) + '{1}')), [true, 'The slot text has no room for another value']);
   userData(t, { plugins: [] });
   assert.deepEqual(off(onValues([])), [true, 'No app on this phone offers a value this slot can show']);
-});
-
-test('the lists open over the slot\'s dialog: the plugins with their lead and search, then the values of the one kept', (t) => {
-  clock(t, NOW);
-  userData(t, { plugins: ALL_LISTED });
-  const S = onValues([PRICE]);
-  const open = (pick) => PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null,
-    openSelect: null, openEdit: catalog.editSheet('pluginValue', MID), openPick: pick, selectQuery: '', collapsed: {},
-    evalCtx: Object.assign({}, S, { env: BASALT }) });
-  let html = open(ADD_PLUGIN);
-  inOrder(html, ['aria-labelledby="psheet-ttl-' + ADD_PLUGIN + '"', '>Plugin</span>',
-    '<div class="ssel-lead">Pick a plugin, then its value. Quick setup ones come first.</div>',
-    'data-select-search="' + ADD_PLUGIN + '"', 'data-ssel-list="' + ADD_PLUGIN + '"',
-    'data-select-pick="' + PREFERENCES + '" data-k="' + ADD_PLUGIN + '" data-select-next="' + ADD_VALUE
-      + '" data-select-keep="1"', 'Quick setup', '>Stocks<']);
-  assert.equal(html.indexOf('ssel-opt on'), -1, 'nothing ticked');
-  assert.equal(S[ADD_PLUGIN], '', 'and nothing picked by the drawing');
-  S[ADD_PLUGIN] = STOCKS;
-  html = open(ADD_VALUE);
-  inOrder(html, ['aria-labelledby="psheet-ttl-' + ADD_VALUE + '"', '>Stocks</span>', 'data-select-pick="finance/stock/price"']);
-  assert.equal(html.indexOf('data-select-search'), -1, 'a plugin\'s values need no search');
-});
-
-test('the lists let go of the plugin kept once neither is open, and a save stores neither', (t) => {
-  userData(t, { plugins: ALL_LISTED });
-  const S = withAdd(onValues([PRICE]), STOCKS);
-  page.syncAdd({ S, expanded: ADD_VALUE });
-  assert.equal(S[ADD_PLUGIN], STOCKS, 'while its values are open');
-  const blob = PConf.engine.serialize(schema, S, BASALT);
-  assert.equal(Object.keys(blob).filter((key) => /PluginValueAdd/.test(key)).length, 0, 'the lists are the page\'s');
-  page.syncAdd({ S, expanded: null });
-  assert.equal(S[ADD_PLUGIN], '');
 });
 
 // --- a value's screen (screenModel; the canvas's AltValue) ---------------------------------------
@@ -1470,4 +1218,433 @@ test('a value\'s screen escapes the names another app sends in the line under it
   const foot = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).foot;
   assert.equal(foot, 'The slot shows this value of &lt;b&gt;Evil&lt;/b&gt;, wherever it is in your list in '
     + '&lt;i&gt;Stocks&lt;/i&gt;.');
+});
+
+// --- Add values (presetsModel, valuesModel; the canvas's AltAddValues) ---------------------------
+
+/** MID's Add values: its sheet id, which a pick in its plugin list opens. */
+const ADD_SHEET = page.ADD + ':' + MID;
+/** Each plugin's option opens Add values over the slot's dialog. */
+const OPENS_ADD = { sheet: ADD_SHEET };
+const IN_GROUP = (end) => Object.assign({ groupChild: true, groupEnd: end }, OPENS_ADD);
+/** Stocks as the phone lists it: each stock's ticker, name, price and changes, by its place in the user's list. */
+const TICKERS = [{ uuid: STOCKS, name: 'Stocks', items: [{ category: 'finance', item: 'stock', multiple: true,
+  properties: ['ticker', 'name', 'price', 'day_change', 'day_change_percent'] }] }];
+/** The page's read of them (plugin-value-page-read.js answerOf). */
+const TICKERS_READ = { at: NOW, instances: QUOTES.map(([id, name, price, change]) => ({ id, name,
+  values: { ticker: reading({ short: id }), name: reading({ short: name }), price: reading({ short: price }),
+    day_change_percent: reading({ short: change }) } })) };
+const NAME_VALUE = STOCKS + '!finance/stock/name!1';
+const TICKER = STOCKS + '!finance/stock/ticker!1';
+/** The stocks' names, as the last read of Stocks brought them (userData.pluginInstances). */
+const TICKERS_NAMED = { [STOCKS + '/finance/stock']: QUOTES.map(([id, name]) => ({ id, name })) };
+
+/** A document the text cards' fields listen to, as the page's onReady wires them (wireFields). */
+const fieldsDoc = (() => {
+  const listeners = {};
+  require('../../../src/pkjs/page/status-bars/value-cards.js').wireFields({
+    addEventListener: (type, fn) => { listeners[type] = fn; }, getSelection: () => null }, () => {});
+  return listeners;
+})();
+
+/**
+ * Press a slot's Add a value, its field's caret where the value added last left it, or at `at`.
+ * @param {string} slotKey The slot. @param {number} [at] The count of its text's characters before the caret.
+ * @returns {void}
+ */
+function pressAdd(slotKey, at) {
+  const add = { getAttribute: (k) => (k === 'data-vadd' ? slotKey : null) };
+  if (at !== undefined) { require('../../../src/pkjs/page/status-bars/value-cards.js').placeCaret(slotKey, at); }
+  fieldsDoc.click({ type: 'click', target: { closest: (sel) => (sel === '[data-vadd]' ? add : null) } });
+}
+
+/**
+ * Open MID's Add values for a plugin, as a pick in its plugin list does: the plugin kept, then the
+ * row's change (the engine's setValue).
+ * @param {Object} S Settings (onValues). @param {string} plugin The plugin picked.
+ * @param {string} [oldV] The plugin before: '' from the text card's Add a value.
+ * @returns {Object} The settings.
+ */
+function openAdd(S, plugin, oldV = '') {
+  S[ADD_PLUGIN] = plugin;
+  PConf.onChange.get(rowOf(ADD_PLUGIN).onChange)(S, oldV, plugin, BASALT, ADD_PLUGIN, rowOf(ADD_PLUGIN).onChangeArgs);
+  return S;
+}
+
+/**
+ * A tap in MID's Add values, as the engine runs its action.
+ * @param {Object} S Settings. @param {string} act Its action's name in page.ADD_ACTS. @param {string} pick What it picks.
+ * @returns {*} The action's answer.
+ */
+const tap = (S, act, pick) => PConf.actions[page.ADD_ACTS[act]](MID + '/' + pick, S, BASALT);
+/** @param {Object} S Settings. @returns {Array<Object>} MID's Add values' presets' rows. */
+const presetRows = (S) => page.presetsModel(S, MID, NOW).rows;
+/** @param {Object} S Settings. @returns {Array<Object>} MID's Add values' values' rows. */
+const valueRows = (S) => page.valuesModel(S, MID, NOW).model.rows;
+
+/**
+ * Add values' rows as lines: a box by its name, ✓ where it is ticked, what it shows after '=', its
+ * note in brackets and 'off' where it is greyed out, indented under its place; a place's head (#)
+ * or fold (▾ open, ▸ shut) with the entry there now; an item's name in capitals; Pick by; the read.
+ * @param {Array<Object>} rows value-cards.js TicksModel rows.
+ * @returns {string[]}
+ */
+function linesOf(rows) {
+  return rows.map((r) => {
+    if (r.kind === 'tick') {
+      return (r.under ? '  ' : '') + r.name + (r.on ? ' ✓' : '') + (r.shown ? ' = ' + r.shown : '')
+        + (r.note ? ' (' + r.note + ')' : '') + (r.off ? ' off' : '');
+    }
+    if (r.kind === 'head' || r.kind === 'place') {
+      return (r.kind === 'head' ? '# ' : r.open ? '▾ ' : '▸ ') + r.name + (r.now ? ' · ' + r.now : '');
+    }
+    if (r.kind === 'title') { return r.text.toUpperCase(); }
+    if (r.kind === 'read') { return '[' + r.text + ']'; }
+    return 'Pick by ' + (r.exact ? 'Exact item' : 'List position') + (r.off ? ' (Exact item off)' : '');
+  });
+}
+
+/**
+ * MID's Add values as the engine draws it open over the slot's dialog.
+ * @param {Object} S Settings. @returns {string} The dialog's HTML.
+ */
+function addHtml(S) {
+  return PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: ADD_SHEET, selectQuery: '', collapsed: {}, editKicker: 'Plugin value', editNested: true,
+    evalCtx: Object.assign({}, S, { env: BASALT }) });
+}
+
+test('Add a value lists the complications, then the plugins with presets under Quick setup, then the others', (t) => {
+  userData(t, { plugins: ALL_LISTED });
+  assert.deepEqual(page.addPlugins(onValues([PRICE]), BASALT, slotArgs), [
+    ['Complications', PREFERENCES, Object.assign({ desc: 'The ones you set in the Pebble app' }, OPENS_ADD)],
+    ['Quick setup', '__hdr_quick', { disabled: true, groupHeader: true }],
+    ['Calendar', OWN_CALENDAR, IN_GROUP(false)],
+    ['Phone', PHONE, IN_GROUP(false)],
+    ['Stocks', STOCKS, Object.assign({ desc: 'Already shown in this slot' }, IN_GROUP(true))],
+    ['Other plugins', '__hdr_other', { disabled: true, groupHeader: true }],
+    ['Muninn', MUNINN, IN_GROUP(false)],
+    ['music', MUSIC, IN_GROUP(true)]], 'by name, in any case; each pick opens Add values');
+  userData(t, { plugins: WITH_WIFI.slice(0, 1).concat([{ uuid: STOCKS, name: 'Stocks', items: [{ category: 'finance',
+    item: 'stock', multiple: true, properties: ['ticker'] }] }]) });
+  assert.deepEqual(page.addPlugins(onValues([]), BASALT, slotArgs).map((o) => o[0]),
+    ['Quick setup', 'Phone', 'Other plugins', 'Stocks'], 'a ticker alone is no preset; a group with none is left out');
+});
+
+test('the plugin list rises over the slot\'s dialog with its lead and search, nothing ticked, a pick naming Add values', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: ALL_LISTED });
+  const S = onValues([PRICE]);
+  const html = PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null,
+    openSelect: null, openEdit: catalog.editSheet('pluginValue', MID), openPick: ADD_PLUGIN, selectQuery: '',
+    collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
+  inOrder(html, ['aria-labelledby="psheet-ttl-' + ADD_PLUGIN + '"', '>Plugin</span>',
+    '<div class="ssel-lead">Pick a plugin, then its values. Quick setup ones come first, with values ready to pick.</div>',
+    'data-select-search="' + ADD_PLUGIN + '"', 'data-ssel-list="' + ADD_PLUGIN + '"',
+    'data-select-pick="' + PREFERENCES + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="' + ADD_SHEET + '"',
+    'Quick setup', '>Stocks<']);
+  assert.equal(html.indexOf('ssel-opt on'), -1, 'nothing ticked');
+  assert.equal(S[ADD_PLUGIN], '', 'and nothing picked by the drawing');
+});
+
+test('Add values: the presets at each place in the plugin\'s list, the slot\'s ticked, each showing the page\'s read', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS });
+  const asked = phoneLine(t, () => TICKERS_READ);
+  const S = openAdd(onValues([PRICE]), STOCKS);
+  page.presetsCard(S, BASALT, {}, slotArgs);
+  page.valuesCard(S, BASALT, {}, slotArgs);
+  await answered();
+  assert.deepEqual(asked, [{ type: 'pluginRead', plugin: STOCKS, category: 'finance', item: 'stock' }], 'read once');
+  assert.deepEqual(linesOf(presetRows(S)), [
+    '# 1st · Apple Inc.',
+    '  Ticker and today\'s change = AAPL +1.2%', '  Ticker and share price = AAPL $190',
+    '  Share price ✓ = $190 (Already shown in this slot)', '  Today\'s change in % = +1.2%',
+    '# 2nd · Microsoft',
+    '  Ticker and today\'s change = MSFT -2.9%', '  Ticker and share price = MSFT $402', '  Share price = $402',
+    '  Today\'s change in % = -2.9%',
+    '# 3rd · Alphabet',
+    '  Ticker and today\'s change = GOOGL +0.4%', '  Ticker and share price = GOOGL $171', '  Share price = $171',
+    '  Today\'s change in % = +0.4%']);
+  assert.equal(page.presetsModel(S, MID, NOW).foot, 'The presets go by place in your list in Stocks, so 1st always '
+    + 'shows whichever stock is first there. Tick one, then Done, and it goes into the slot text where the cursor was. '
+    + 'One already in the slot text starts ticked: untick it, and Done takes it out.');
+  inOrder(page.presetsCard(S, BASALT, {}, slotArgs), ['<div class="vplace"><span class="vpl">1st</span>',
+    'class="vtick on in" role="checkbox" aria-checked="true" data-action="pluginValueAddTick" data-action-arg="'
+      + MID + '/P0.2.p1"']);
+});
+
+test('a tick refused: past four values, or past the room in the slot text; one the slot holds counts once', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS, pluginInstances: TICKERS_NAMED });
+  const three = openAdd(onValues([TICKER, PRICE, CHANGE], '{1}{2}{3}'), STOCKS);
+  /** @returns {string} The line of a preset at a place. */
+  const line = (S, place, name) => {
+    const lines = linesOf(presetRows(S));
+    return lines.slice(lines.findIndex((l) => l.indexOf('# ' + place) === 0)).filter((l) => l.indexOf('  ' + name) === 0)[0];
+  };
+  assert.equal(line(three, '1st', 'Ticker and share price'), '  Ticker and share price ✓ (Already shown in this slot)');
+  assert.equal(line(three, '2nd', 'Ticker and share price'), '  Ticker and share price (A slot shows four values at most.) off');
+  assert.equal(line(three, '2nd', 'Share price'), '  Share price', 'one more is the fourth');
+  assert.equal(tap(three, 'tick', 'P0.1.p2'), false, 'two more would be five');
+  assert.equal(tap(three, 'tick', 'P0.2.p2'), true);
+  assert.deepEqual(linesOf(presetRows(three)).filter((l) => /^ /.test(l) && !/ ✓/.test(l) && !/ off$/.test(l)), [],
+    'every preset not ticked now greyed out');
+  const words = openAdd(onValues([PRICE], 'x'.repeat(43) + '{1}'), STOCKS);
+  assert.equal(line(words, '1st', 'Today\'s change in %'),
+    '  Today\'s change in % (The slot text has no room for another value.) off');
+  assert.equal(line(words, '1st', 'Ticker and share price'), '  Ticker and share price (The slot text has no room for '
+    + 'another value.) off', 'a pair whose share price the slot holds: its ticker alone has no room');
+  assert.equal(tap(words, 'tick', 'P0.3.p1'), false);
+  assert.equal(tap(words, 'tick', 'P0.2.p1'), true, 'unticking always goes');
+  assert.equal(line(words, '1st', 'Today\'s change in %'), '  Today\'s change in %', 'its room made by the one unticked');
+  assert.equal(tap(words, 'tick', 'P0.3.p1'), true);
+});
+
+test('Done takes out the ones unticked, then puts the new ones in at the caret, each after the last', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS, pluginInstances: TICKERS_NAMED });
+  const S = onValues([PRICE, CHANGE], 'AAPL {1} and {2}');
+  pressAdd(MID, 12);
+  openAdd(S, STOCKS);
+  assert.equal(tap(S, 'tick', 'P0.2.p1'), true, 'the share price at 1st unticked');
+  assert.equal(tap(S, 'tick', 'P0.1.p2'), true, 'the 2nd\'s ticker and share price ticked');
+  assert.equal(tap(S, 'tick', 'P0.1.p2'), true, 'and unticked, both');
+  assert.equal(linesOf(presetRows(S)).filter((l) => / ✓/.test(l)).length, 1, 'only the change at 1st');
+  tap(S, 'tick', 'P0.1.p2');
+  assert.equal(S[MID_KEYS.text], 'AAPL {1} and {2}', 'nothing in the slot before Done');
+  page.addDone(MID, S);
+  assert.equal(S[MID_KEYS.text], 'AAPL and {2} {3} {1}', 'the caret after "and" kept its place');
+  assert.deepEqual(valuesIn(S).map((v) => [v.path, v.position, v.decimals]), [
+    ['finance/stock/day_change_percent', 1, ''], ['finance/stock/ticker', 2, ''], ['finance/stock/price', 2, '0']],
+  'each value with the digits its preset shows');
+  assert.equal(S[ADD_PLUGIN], '', 'Add values lets go of its plugin');
+  assert.deepEqual(presetRows(S), [], 'and of its ticks');
+  pressAdd(MID);
+  openAdd(S, STOCKS);
+  tap(S, 'tick', 'P0.3.p3');
+  page.addDone(MID, S);
+  assert.equal(S[MID_KEYS.text], 'AAPL and {2} {3} {4} {1}', 'the next after the last added');
+  const untouched = openAdd(onValues([PRICE], 'A {1}'), STOCKS);
+  page.addDone(MID, untouched);
+  assert.deepEqual([untouched[MID_KEYS.text], untouched[MID_KEYS.values]], ['A {1}', PRICE], 'no tick: no change');
+});
+
+test('Add values\' values: Pick by, the read, each place a fold over its values, a new one with its Format', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS });
+  const asked = phoneLine(t, () => TICKERS_READ);
+  const S = openAdd(onValues([PRICE]), STOCKS);
+  page.valuesCard(S, BASALT, {}, slotArgs);
+  await answered();
+  assert.deepEqual(linesOf(valueRows(S)), ['Pick by List position', '[3 stocks, read on your phone just now]',
+    '▾ 1st · Apple Inc.', '  Ticker = AAPL', '  Name = Apple Inc.', '  Share price ✓ = $189.84 (Already shown in this slot)',
+    '  Today\'s change = --', '  Today\'s change in % = +1.23%', '▸ 2nd · Microsoft', '▸ 3rd · Alphabet']);
+  assert.equal(page.valuesCard(S, BASALT, {}, slotArgs).rows, 4, 'More options counts Pick by and the places');
+  assert.equal(tap(S, 'fold', 'f0.p2'), true);
+  assert.equal(tap(S, 'fold', 'f0.p1'), true);
+  assert.deepEqual(linesOf(valueRows(S)).filter((l) => /^[▾▸]/.test(l)), ['▸ 1st · Apple Inc.', '▾ 2nd · Microsoft',
+    '▸ 3rd · Alphabet'], 'each fold as the user left it');
+  assert.equal(tap(S, 'tick', 'v0.2.p2'), true);
+  const row = valueRows(S).filter((r) => r.pick === 'v0.2.p2')[0];
+  assert.deepEqual([row.on, row.format.chips[0], row.decimals.chips[0].label],
+    [true, { label: '$402.10', on: true, pick: '' }, 'As sent'], 'a value ticked to add carries its Format and Decimals');
+  assert.equal(valueRows(S).filter((r) => r.pick === 'v0.0.p2')[0].format, null, 'one not ticked carries none');
+  assert.equal(tap(S, 'format', 'v0.2.p2/bare'), true);
+  assert.equal(tap(S, 'format', 'v0.2.p2/until'), false, 'a format its reading does not offer');
+  assert.equal(tap(S, 'decimals', 'v0.2.p2/0'), true);
+  assert.equal(tap(S, 'decimals', 'v0.0.p2/0'), false, 'a value not ticked to add');
+  assert.equal(tap(S, 'read', 'r0'), true);
+  await answered();
+  assert.equal(asked.length, 2, 'Read again reads the item anew');
+  page.addDone(MID, S);
+  assert.deepEqual(valuesIn(S).map((v) => [v.path, v.position, v.format, v.decimals]),
+    [['finance/stock/price', 1, '', ''], ['finance/stock/price', 2, 'bare', '0']]);
+});
+
+test('Pick by Exact item lists each stock by its name, the names left out; a value ticked there picks that stock', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS });
+  const S = openAdd(onValues([PRICE]), STOCKS);
+  assert.equal(linesOf(valueRows(S))[0], 'Pick by List position (Exact item off)', 'no read, no names: off');
+  assert.equal(tap(S, 'pickBy', 'item'), false);
+  phoneLine(t, () => TICKERS_READ);
+  page.valuesCard(S, BASALT, {}, slotArgs);
+  await answered();
+  assert.equal(tap(S, 'pickBy', 'item'), true);
+  assert.deepEqual(linesOf(valueRows(S)), ['Pick by Exact item', '[3 stocks, read on your phone just now]',
+    '▾ Apple Inc.', '  Ticker = AAPL', '  Share price = $189.84', '  Today\'s change = --',
+    '  Today\'s change in % = +1.23%', '▸ Microsoft', '▸ Alphabet']);
+  assert.equal(tap(S, 'tick', 'v0.2.iMSFT'), true);
+  assert.equal(tap(S, 'pickBy', 'list'), true);
+  page.addDone(MID, S);
+  assert.deepEqual(valuesIn(S).map((v) => [v.path, v.position, v.id, v.name]),
+    [['finance/stock/price', 1, '', ''], ['finance/stock/price', 0, 'MSFT', 'Microsoft']]);
+  openAdd(S, STOCKS);
+  assert.equal(linesOf(valueRows(S))[0], 'Pick by Exact item', 'a slot that holds an exact item opens on Exact item');
+});
+
+test('Add values lists the complications by their places, each by what it shows, one it may not read greyed out', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: withPrefs(COMPLICATIONS) });
+  const S = openAdd(onValues([], ''), PREFERENCES);
+  assert.deepEqual(linesOf(valueRows(S)), ['1 · Temperature (weather)', '2 · Battery level (phone)',
+    '3 · Next event\'s start (calendar) (Needs the Calendar permission, which WarnWeather never asks for) off',
+    '4 · Days left (muninn)', '5 · Ringing (phone) (WarnWeather cannot read it here) off']);
+  assert.deepEqual(presetRows(S), [], 'no presets');
+  assert.equal(tap(S, 'tick', 'c2'), false, 'one it may not read');
+  assert.equal(tap(S, 'tick', 'c0'), true);
+  page.addDone(MID, S);
+  assert.deepEqual([S[MID_KEYS.values], S[MID_KEYS.text]], ['c0', '{1}'], 'a complication by its place alone');
+  assert.equal(page.chipOf(valuesIn(S)[0]).name, 'Complication 1: Temperature');
+  const notes = (list) => {
+    global.INJECTED_USERDATA.plugins = withPrefs(list);
+    return valueRows(openAdd(onValues([], ''), PREFERENCES)).map((r) => r.name + (r.note ? ': ' + r.note : ''));
+  };
+  assert.deepEqual(notes([{ position: 1, property: 'battery_level', category: 'phone' }]), ['2 · Battery level (phone)'],
+    'an empty place is not listed: the others keep their numbers');
+  assert.deepEqual(notes([{ position: 0, property: 'hourly_UV_index', category: 'smartHome' }]),
+    ['1 · Hourly UV index (smart home)'], 'names made readable');
+  assert.deepEqual(notes([{ position: 0, property: 'state', category: 'lights', why: 'ReadWatchSettings' }]),
+    ['1 · State (lights): Needs the Read watch settings permission, which WarnWeather never asks for']);
+  assert.deepEqual(notes([{ position: 0, property: 'state', category: 'lights', why: pluginReads.ANOTHER_APPS }]),
+    ['1 · State (lights): Needs a permission of another app'], 'one another app\'s plugin defines');
+  assert.deepEqual(notes([{ position: 0, property: 'level', category: 'tides', why: 'Internet' }]),
+    ['1 · Level (tides): Needs internet access WarnWeather doesn\'t have'], 'Internet, for its own sites only');
+  assert.deepEqual(notes([{ position: 0, property: 'hourly_temperature', category: 'weather', why: UNPRINTABLE }]),
+    ['1 · Hourly temperature (weather): WarnWeather can\'t show this kind of value'], 'a series of hours');
+  [[], null, undefined, 'x'].forEach((list) => assert.deepEqual(notes(list), [], String(list)));
+});
+
+test('Add values names a value WarnWeather knows by its name for it, and a plugin\'s several items by theirs', (t) => {
+  clock(t, NOW);
+  const WEATHER = 'aaaaaaaa-0000-4000-8000-0000000000c1';
+  const GARDEN = 'aaaaaaaa-0000-4000-8000-0000000000c2';
+  userData(t, { plugins: [{ uuid: WEATHER, name: 'Weather', items: [{ category: 'weather', item: 'location',
+    multiple: true, properties: ['precipitation', 'high', 'temperature'] }] }, { uuid: GARDEN, name: 'Garden', items: [
+    { category: 'garden', item: 'bed', multiple: false, properties: ['precipitation'] },
+    { category: 'garden', item: 'pond', multiple: false, properties: ['level'] }] }] });
+  assert.deepEqual(linesOf(valueRows(openAdd(onValues([]), WEATHER))), ['Pick by List position (Exact item off)',
+    '▾ 1st', '  Chance of precipitation', '  Today\'s high', '  Temperature'], 'one it does not know by its property\'s');
+  assert.deepEqual(linesOf(valueRows(openAdd(onValues([]), GARDEN))), ['BED', 'Precipitation', 'POND', 'Level'],
+    'the same property of another source: not the value WarnWeather knows');
+  assert.equal(page.valuesModel(openAdd(onValues([]), GARDEN), MID, NOW).count, 2, 'More options counts the values');
+});
+
+test('presets of an item of one entry are flat, of one in time order at its first place, under the item\'s name', (t) => {
+  clock(t, NOW);
+  const WEATHER = 'aaaaaaaa-0000-4000-8000-0000000000c1';
+  userData(t, { plugins: ALL_LISTED.concat([{ uuid: WEATHER, name: 'Weather', items: [{ category: 'weather',
+    item: 'location', multiple: false, properties: ['temperature', 'humidity', 'high'] }, { category: 'home',
+    item: 'light', multiple: false, properties: ['on'], onOff: 1 }] }]) });
+  assert.deepEqual(linesOf(presetRows(openAdd(onValues([]), WEATHER))), ['LOCATION', 'Today\'s high', 'Humidity',
+    'LIGHT', 'Light on'], 'in the order WarnWeather lists them, each item under its name');
+  assert.deepEqual(linesOf(presetRows(openAdd(onValues([]), OWN_CALENDAR))), ['Next event and its start', 'Next event',
+    'Next event\'s start'], 'the next event: no places');
+  const music = openAdd(onValues([]), MUSIC);
+  assert.deepEqual([presetRows(music), page.addQuick(music, BASALT, slotArgs)], [[], false], 'a plugin with none');
+  assert.equal(page.addQuick(openAdd(onValues([]), OWN_CALENDAR), BASALT, slotArgs), true);
+});
+
+test('Add values over the slot\'s dialog: its kicker and title, the Plugin row, then Values with More options', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS.concat([ALL_LISTED[ALL_LISTED.length - 1]]), pluginInstances: TICKERS_NAMED });
+  let html = addHtml(openAdd(onValues([PRICE]), STOCKS));
+  inOrder(html, ['<span class="dlg-kick">Plugin value slot</span>', '>Add values<', 'data-dlg-done>Done<', '>Plugin<',
+    'Opens your plugins with a search.', '>Stocks<', '<span class="ttl">Values</span>', '<span class="vpl">1st</span>',
+    'Share price', 'More options', '4 more']);
+  assert.equal(html.indexOf('Pick by'), -1, 'the values wait under More options');
+  html = addHtml(openAdd(onValues([NAME_VALUE]), STOCKS));
+  inOrder(html, ['<span class="ttl">Values</span>', 'Share price', 'Pick by', 'Name', 'Fewer options'],
+    'a value of the slot no preset shows opens them by itself');
+  html = addHtml(openAdd(onValues([]), MUSIC));
+  inOrder(html, ['<span class="ttl">Values</span>', '>Title<', 'Tick or untick values and pick their format.']);
+  assert.equal(html.indexOf('More options'), -1, 'a plugin with no presets lists its values right away');
+  assert.equal(html.indexOf('Quick setup lists'), -1);
+});
+
+test('the same plugin picked again in Add values keeps its ticks, another starts anew; a save stores none of it', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: ALL_LISTED });
+  const S = openAdd(onValues([PRICE]), STOCKS);
+  tap(S, 'tick', 'P0.1.p1');
+  openAdd(S, STOCKS, STOCKS);
+  assert.equal(linesOf(presetRows(S)).filter((l) => / ✓/.test(l)).length, 2, 'the same plugin: its ticks kept');
+  const blob = PConf.engine.serialize(schema, S, BASALT);
+  assert.equal(Object.keys(blob).filter((key) => /PluginValueAdd/.test(key)).length, 0, 'Add values is the page\'s');
+  openAdd(S, PHONE, STOCKS);
+  openAdd(S, STOCKS, PHONE);
+  assert.equal(linesOf(presetRows(S)).filter((l) => / ✓/.test(l)).length, 1, 'another plugin in between: anew');
+  tap(S, 'tick', 'P0.1.p1');
+  S[ADD_PLUGIN] = '';
+  assert.deepEqual(presetRows(S), [], 'Add values put back (×): no ticks');
+  openAdd(S, STOCKS);
+  assert.equal(linesOf(presetRows(S)).filter((l) => / ✓/.test(l)).length, 1, 'opened again from the slot: anew');
+});
+
+test('the first value starts an empty slot on its own Look and icon; a later one, or the user\'s own, keeps them', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: ALL_LISTED });
+  const S = openAdd(onValues([], ''), PHONE);
+  tap(S, 'tick', 'P0.0.p1');
+  page.addDone(MID, S);
+  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon], S[MID_KEYS.text]], ['icon', 'wifi', '{1}']);
+  openAdd(S, OWN_CALENDAR);
+  tap(S, 'tick', 'P0.1.p1');
+  page.addDone(MID, S);
+  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon]], ['icon', 'wifi'], 'the second keeps the first one\'s');
+  const own = openAdd(onValues([], '', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'plug' }), PHONE);
+  tap(own, 'tick', 'P0.0.p1');
+  page.addDone(MID, own);
+  assert.deepEqual([own[MID_KEYS.look], own[MID_KEYS.icon]], ['both', 'plug'], 'the user\'s own picks stay');
+  const lit = openAdd(onValues([], '', { [MID_KEYS.look]: 'icon' }), STOCKS);
+  tap(lit, 'tick', 'P0.0.p1');
+  page.addDone(MID, lit);
+  assert.equal(lit[MID_KEYS.look], 'text', 'an icon that turns would stay off for a price: Text (fitSlot)');
+});
+
+test('a value added carries its plugin\'s name and its own for the chip, each cut to NAME_MAX', (t) => {
+  clock(t, NOW);
+  const LONG = '3c0a0000-0000-4000-8000-00000000000b';
+  userData(t, { plugins: [{ uuid: LONG, name: 'Long '.repeat(10), items: [{ category: 'music',
+    item: 'now_playing', multiple: false, properties: ['title'] }] }] });
+  const S = openAdd(onValues([], ''), LONG);
+  assert.equal(tap(S, 'tick', 'v0.0.p1'), true);
+  page.addDone(MID, S);
+  const added = valuesIn(S)[0];
+  assert.equal(added.pluginName, 'Long '.repeat(10).slice(0, pluginSlots.NAME_MAX));
+  assert.ok(added.valueName && added.valueName.length <= pluginSlots.NAME_MAX, added.valueName);
+});
+
+test('Add values reads the items with several entries or presets, each once, never the complications', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: ALL_LISTED });
+  const asked = phoneLine(t, () => ({ at: NOW, instances: [] }));
+  const draw = (plugin) => {
+    const S = openAdd(onValues([]), plugin);
+    page.presetsCard(S, BASALT, {}, slotArgs);
+    page.valuesCard(S, BASALT, {}, slotArgs);
+  };
+  [MUSIC, PREFERENCES, PHONE, STOCKS, STOCKS, MUNINN].forEach(draw);
+  await answered();
+  [STOCKS, MUNINN].forEach(draw);
+  await answered();
+  assert.deepEqual(asked.map((m) => m.plugin + ' ' + m.item), [PHONE + ' phone_state', STOCKS + ' stock',
+    MUNINN + ' estimate'], 'one of no presets and one entry is not read; Muninn\'s days left, nor');
+});
+
+test('a tap in Add values that names nothing changes nothing', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS });
+  const S = openAdd(onValues([PRICE]), STOCKS);
+  ['P9.0.p1', 'v0.9.p1', 'P0.9.p1', 'v0.0.p99', 'v0.0.iNOPE', 'c0', 'x', ''].forEach((pick) => {
+    assert.equal(tap(S, 'tick', pick), false, pick);
+  });
+  assert.equal(PConf.actions[page.ADD_ACTS.tick]('statusNope/P0.0.p1', S, BASALT), false, 'no such slot');
+  assert.deepEqual([tap(S, 'fold', 'f0.p9'), tap(S, 'fold', 'x'), tap(S, 'read', 'r9'), tap(S, 'pickBy', 'nope'),
+    tap(S, 'pickBy', 'list')], [false, false, false, false, false]);
+  S[ADD_PLUGIN] = '';
+  assert.equal(tap(S, 'tick', 'P0.0.p1'), false, 'no plugin');
+  page.addDone('statusNope', S);
+  assert.equal(S[MID_KEYS.values], PRICE);
 });

@@ -346,14 +346,16 @@ trigger, a tap beside the list's sheet and its × close it without a pick. An op
 whose meta names `next`, another select's `messageKey`, stores nothing: its pick opens that
 select's list in its place, as a tap on its row would, even while the select has no row (a
 value, then its provider: WarnWeather's Use another source). Closed without a pick, that list
-hands focus back to the first one's trigger. One expander
+hands focus back to the first one's trigger. An option whose meta names `sheet`, a dialog's
+sheet id, stores its value and opens that dialog over the one open (a plugin, then its values'
+dialog); where that dialog is the one open, the pick only closes the list. One expander
 is open at a time: opening a list closes an open palette and vice versa. Escape first
 closes an open list or palette and closes the sheet only on the next press; the close button,
 the backdrop and a swipe-down close the sheet, which reopens collapsed. A list stays open only
 while its row renders live:
 when another control in the sheet hides the row (`showWhen`) or mutes it (`disabledWhen`), the
-list closes with it, and the row comes back closed. `searchSelect` has no in-sheet form,
-so keep it out of `sheetOnly` sections (a schema test enforces this). A select in the tab body,
+list closes with it, and the row comes back closed. A `searchSelect`'s list rises over the
+dialog with its search box. A select in the tab body,
 and one opened through `openSheet()`, still opens the modal.
 
 A `checklist` is a grid of ticks for one code (`check`), ticked in or out of several lists: one
@@ -457,6 +459,8 @@ Section fields:
 | `titleFrom` | `{resolver, args?}` | Collapsible sections only: a `PConf.displayResolvers` id whose `fn(S, env, args)` result is painted next to the title while the card is collapsed (e.g. the current pick of a select inside), so a closed card still says what is selected. Open cards show the plain `title`. `args` pass through verbatim (no messageKey merge, since sections have none). |
 | `noteFrom` | `{resolver, args?}` | A short note on the right of the card's header (the Your graphs card's "4/5 metrics active"): a `PConf.displayResolvers` id whose `fn(S, env, args)` answers `{text, label?, info?}`, or null for none. `text` shows (escaped), `label` is what a screen reader says instead (else `text`), and `info` (HTML, like `intro`) waits behind a '?' after the note and shows first in the card while that info is on. The '?' is drawn whatever the page's info mode, so the note asks for little attention and its meaning is always a tap away. Not on a collapsible card, whose header is one button. `args` pass through verbatim. |
 | `rename` | `{key, label, placeholder?, placeholderBy?, maxlength?, showWhen?}` | `sheetOnly` only: a pencil beside the dialog's title turns it into a text field for the setting `key` (`label` its accessible name, `placeholder` the name an empty field stands for, `maxlength` 40 unless given), with an OK button in Done's place. OK or Enter stores the text and fires the key's item `onChange`; Escape or × puts the title back. `placeholderBy` (`{resolver, args?}`, a `PConf.displayResolvers` id) answers the placeholder from the settings as `titleBy` answers the title (a graph's default name); `showWhen` gates the pencil (a predicate, as on an item). See [Dialogs](#dialogs). |
+| `kickerBy` | `{resolver, args?}` | `sheetOnly` only: the dialog's kicker, over its title, follows the settings, as `titleBy` the title (a value's screen names its slot's dialog and its plugin); no answer keeps where the dialog opened from. |
+| `onDone` | string | `sheetOnly` only: a `PConf.actions` id that runs as the dialog closes keeping its changes (Done, ‹, Escape, the phone's Back), never on ×, handed `onDoneArg` (bound to the dialog's argument) and what every action is handed. A dialog whose ticks wait until it closes applies them so (a Plugin value slot's Add values). |
 | `groupCard` | string | Consecutive sections sharing a `groupCard` id render into one card: titles become in-card sub-headers, and each section's intro, items and `block` stack inside it. Empty sub-sections drop out. |
 | `items` | Item[] | The items to render |
 
@@ -684,6 +688,11 @@ PConf.blocks.register(id, function (state, env, userData) {
 
 Registering the same `id` twice overwrites the first registration. An unregistered `block` id
 renders nothing and logs a console warning; it never crashes the page.
+
+An item of type `block` (`block`, the id, and `blockArgs`, bound to a dialog's argument as every
+`@` string is) draws a renderer's rows in its place, `fn(state, env, userData, blockArgs)`, with
+no frame around them. Its renderer may answer `{html, rows}` in place of the string: `rows` is
+how many rows it draws, which its card's More options counts (`3 more`); a string counts as one.
 
 `userData` carries whatever the app puts there, usually last-fetch timestamps, connection stats
 or other data that must travel from PKJS into the page without going through settings storage.

@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/html.js');
 const cards = require('../../../src/pkjs/page/status-bars/value-cards.js');
+const { inOrder } = require('../../helpers/page-rows.js');
 const { TEXT_MAX } = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 
 const ROOM = '​';
@@ -135,10 +136,24 @@ test('an edit keeps a token past the values out, and the text within TEXT_MAX, a
 });
 
 test('Take out: the value, its tokens and one of the blanks that met there; the rest count one less', () => {
-  assert.deepEqual(cards.takeOut('{1} {2} {3}', [A, B, C], 2), { text: '{1} {2}', values: [A, C] });
-  assert.deepEqual(cards.takeOut('{2}: {1} ({2})', [A, B], 2), { text: ': {1} ()', values: [A] });
-  assert.deepEqual(cards.takeOut('{1} {2}', [A, B], 1), { text: '{1}', values: [B] }, 'no blank at the start');
-  assert.deepEqual(cards.takeOut('Lights', [A], 1), { text: 'Lights', values: [] }, 'one no token names');
+  assert.deepEqual(cards.takeOut('{1} {2} {3}', [A, B, C], 2), { text: '{1} {2}', values: [A, C], at: null });
+  assert.deepEqual(cards.takeOut('{2}: {1} ({2})', [A, B], 2), { text: ': {1} ()', values: [A], at: null });
+  assert.deepEqual(cards.takeOut('{1} {2}', [A, B], 1), { text: '{1}', values: [B], at: null }, 'no blank at the start');
+  assert.deepEqual(cards.takeOut('Lights', [A], 1), { text: 'Lights', values: [], at: null }, 'one no token names');
+});
+
+// A caret in the text (where Add values puts the values it adds) keeps its place among what is
+// left: what went before it moves it back, what went after it does not, and one where a token was
+// stays where the token was.
+test('Take out keeps a caret in its place among what is left', () => {
+  const at = (text, n, caret) => cards.takeOut(text, [A, B, C], n, caret).at;
+  assert.equal(at('{1} {2} {3}', 1, 11), 7, 'after the end: the token and its blank went before it');
+  assert.equal(at('{1} {2} {3}', 3, 3), 3, 'what went after it leaves it');
+  assert.equal(at('{1} {2} {3}', 2, 7), 4, 'right after the token: where it was');
+  assert.equal(at('{1} {2} {3}', 2, 4), 4, 'right before it');
+  assert.equal(at('{2}: {1} ({2})', 2, 13), 7, 'each of its tokens');
+  assert.equal(at('{{x}} {1}', 1, 5), 5, 'a doubled brace counts as it is written');
+  assert.equal(at('{1} {2}', 1, 0), 0);
 });
 
 test('the chips are numbered again in place: each one\'s token and its ×', () => {
@@ -374,4 +389,44 @@ test('Add a value takes the caret of its field as it is pressed, once for a tap;
   cards.placeCaret('statusTopMid', 7);
   w.listeners.click({ type: 'click', target: onAdd });
   assert.equal(cards.takeCaret('statusTopMid'), 7, 'after a value just added');
+});
+
+// Add values' rows (ticksHtml), as the holder says them: Pick by, an item's name, the line about
+// its read, a place's head over its presets or its fold over its values, and the ticks, each a
+// checkbox with what it shows now, a new value's Format chips under it, then the foot.
+const TICK_ACTS = { tick: 'tk', fold: 'fd', pickBy: 'pb', read: 'rd', format: 'fm', decimals: 'dc' };
+/** @param {Object} over The fields that differ. @returns {Object} A tick row. */
+const tickRow = (over) => Object.assign({ kind: 'tick', name: 'Share price', shown: '$190', on: false, note: '', off: false,
+  under: false, pick: 'v0.0.p1', format: null, decimals: null }, over);
+
+test('Add values\' rows: Pick by, an item\'s name, its read, a place\'s head or fold, each tick, then the foot', () => {
+  const html = cards.ticksHtml({ arg: 'statusTopMid', act: TICK_ACTS, foot: 'Tick <b>one</b>.', rows: [
+    { kind: 'pickBy', exact: false, off: true },
+    { kind: 'title', text: 'Room lights' },
+    { kind: 'read', text: '3 stocks, read on your phone just now', again: true, pick: 'r0' },
+    { kind: 'head', name: '1st', now: 'Apple Inc.' },
+    tickRow({ on: true, note: 'Already shown in this slot', under: true, pick: 'P0.2.p1' }),
+    { kind: 'place', name: '2nd', now: '', open: false, pick: 'f0.p2' },
+    tickRow({ name: 'Price', shown: '$415.20', on: true, under: true, pick: 'v0.2.p2',
+      format: { hint: '', chips: [{ label: '$415', on: true, pick: '' }, { label: '415', on: false, pick: 'bare' }] } }),
+    tickRow({ name: 'Name', shown: '', note: 'A slot shows four values at most.', off: true, pick: 'v0.1.p1' })] });
+  inOrder(html, [
+    '<button type="button" class="on" data-action="pb" data-action-arg="statusTopMid/list">List position</button>',
+    'data-action="pb" data-action-arg="statusTopMid/item" disabled>Exact item</button>',
+    '<div class="vgroup">Room lights</div>',
+    '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>'
+      + '<button type="button" class="txt-link" data-action="rd" data-action-arg="statusTopMid/r0">Read again</button></div>',
+    '<div class="vplace"><span class="vpl">1st</span><span class="vnow">now <b>Apple Inc.</b></span></div>',
+    '<button type="button" class="vtick on in" role="checkbox" aria-checked="true" data-action="tk" '
+      + 'data-action-arg="statusTopMid/P0.2.p1"><span class="chk-box"></span><span class="vtn">Share price'
+      + '<span class="vts">Already shown in this slot</span></span><span class="vtv">$190</span></button>',
+    '<button type="button" class="vplace vfold" aria-expanded="false" data-action="fd" data-action-arg="statusTopMid/f0.p2">'
+      + '<span class="vpl">2nd</span><span class="vnow"></span><span class="chev fold" aria-hidden="true">&#9656;</span></button>',
+    'data-action-arg="statusTopMid/v0.2.p2"><span class="chk-box"></span><span class="vtn">Price</span>'
+      + '<span class="vtv">$415.20</span></button><div class="row stack vfmt in"><div class="lbl">Format</div>',
+    'data-action="fm" data-action-arg="statusTopMid/v0.2.p2/bare"',
+    '<button type="button" class="vtick" role="checkbox" aria-checked="false" data-action="tk" '
+      + 'data-action-arg="statusTopMid/v0.1.p1" disabled><span class="chk-box"></span><span class="vtn">Name'
+      + '<span class="vts">A slot shows four values at most.</span></span></button>',
+    '<div class="static hinted">Tick <b>one</b>.</div>']);
 });

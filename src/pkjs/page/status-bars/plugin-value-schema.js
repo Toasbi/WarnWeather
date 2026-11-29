@@ -20,9 +20,9 @@
 // plugins tell WarnWeather themselves. Where all of the slot's values are Quick setup ones, Look,
 // Icon and Bold wait under More options. The slot's text and values, and the plugins' Updates,
 // are stored through hidden items: the page writes them, and only a schema item reaches the saved
-// settings. The card's Add a value opens two lists that have no rows, each slot's own too
-// (addSection): the plugins, then the values of the one picked. A tap on a value opens its screen,
-// one for each of a slot's values (valueSection). The dialogs' words are the page's, written there
+// settings. The card's Add a value opens the list of the plugins, and the one picked opens Add
+// values over the dialog, each slot's own too (addSection): its presets and its values to tick. A
+// tap on a value opens its screen, one for each of a slot's values (valueSection). The dialogs' words are the page's, written there
 // once for all of them, the Look's and Bold's too: they ride the page's URL
 // (test/settings/adapter/settings-url-budget.test.js).
 
@@ -145,40 +145,55 @@ function updatesCard(slot) {
 }
 
 /**
- * Add a value's two lists, page-only and each slot's own, in a section never opened: they have no
- * rows. The text card's Add a value opens the plugins (plugin-value-page.js addPlugins), whose
- * search finds a plugin by its name, and a plugin picked is kept while its values' list opens in
- * its place (addValues, titled with the plugin's name); the value picked goes into the slot
- * (addPicked). Nothing is ticked as either opens: '' is dormant.
+ * Add values (the canvas's AltAddValues), a dialog over the slot's that each slot opens for
+ * itself: the text card's Add a value opens its Plugin row's list (plugin-value-page.js
+ * addPlugins), whose search finds a plugin by its name, and a plugin picked opens the dialog for
+ * it (the engine's meta.sheet). Then its Values card: the plugin's presets (presetsCard) and,
+ * under More options while it has some, each of its values (valuesCard), each a box to tick, the
+ * ones the slot holds ticked. Done, ‹, Escape and the phone's Back put the ticks into the slot
+ * (onDone, addDone); × on the slot's dialog puts everything back. The Plugin row is page-only and
+ * each slot's own: nothing is ticked as its list opens from the text card ('' is dormant).
  * @returns {Object} Schema section (sheetOnly) with every slot as its arguments (catalog everySlotKey).
  */
 function addSection() {
     var slot = {slotKey: '@'};
+    var quick = {when: 'pluginValueAddQuick', args: slot};
     return {
         sheetOnly: true,
         sheetId: 'pluginValueAdd',
         sheetArgs: catalog.everySlotKey(),
+        title: 'Add values',
+        kickerBy: {resolver: 'pluginValueAddKicker'},
+        onDone: 'pluginValueAddDone',
+        onDoneArg: '@',
         items: [{
             type: 'searchSelect',
             uiOnly: true,
             messageKey: '@PluginValueAddPlugin',
             label: 'Plugin',
-            sheetLead: 'Pick a plugin, then its value. Quick setup ones come first.',
+            hint: 'Opens your plugins with a search.',
+            sheetLead: 'Pick a plugin, then its values. Quick setup ones come first, with values ready to pick.',
             searchNames: true,
             defaultValue: '',
             dormantValues: [''],
-            optionsFrom: {resolver: 'pluginValueAddPlugins', args: slot}
-        }, {
-            type: 'select',
-            uiOnly: true,
-            messageKey: '@PluginValueAddValue',
-            label: 'Value',
-            sheetTitleBy: {resolver: 'pluginValueAddTitle', args: slot},
-            defaultValue: '',
-            dormantValues: [''],
-            optionsFrom: {resolver: 'pluginValueAddValues', args: slot},
-            onChange: 'pluginValueAddPicked',
+            optionsFrom: {resolver: 'pluginValueAddPlugins', args: slot},
+            onChange: 'pluginValueAddPlugin',
             onChangeArgs: slot
+        }, {
+            // The Values card: its More options open by themselves where the slot holds a value of
+            // the plugin that its presets don't show (plugin-value-page.js addOwn).
+            type: 'subheader',
+            text: 'Values',
+            moreOpenWhen: {when: 'pluginValueAddOwn', args: slot}
+        }, {
+            type: 'block',
+            block: 'pluginValueAddPresets',
+            blockArgs: slot
+        }, {
+            type: 'block',
+            block: 'pluginValueAddValues',
+            blockArgs: slot,
+            more: quick
         }]
     };
 }
@@ -218,8 +233,8 @@ function valueSection() {
 
 /**
  * The Plugin value's dialog (slotDialog), the one section every slot opens: the four bars' and
- * bars 4 to 6's, in the catalog's line order, the lists of its Add a value (addSection) and its
- * values' screens (valueSection).
+ * bars 4 to 6's, in the catalog's line order, its Add values (addSection) and its values' screens
+ * (valueSection).
  * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf.
  * @returns {Object[]} Schema sections (sheetOnly).
  */

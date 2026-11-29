@@ -126,3 +126,19 @@ test('labelFrom on a control row: its label from the live settings, else its own
   S.leftEvery = 'a';
   assert.match(E.renderEditModal(PARTS, cx(S)), /<div class="lbl">Updates<\/div>/, 'none from the resolver: its own');
 });
+
+// A block that says how many rows it draws ({html, rows}): its card's More options counts them;
+// a block that answers a string counts as one.
+test('a block that says how many rows it draws: its card\'s More options counts them', () => {
+  global.PConf.blocks.register('threeRows', () => ({ html: '<p>a</p><p>b</p><p>c</p>', rows: 3 }));
+  global.PConf.blocks.register('oneRow', () => '<p>one</p>');
+  const schema = (block) => ({ appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { sheetOnly: true, sheetId: 'd', title: 'D', items: [
+      { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false },
+      { type: 'block', block: block, more: true }] }] }] });
+  const drawn = (block, moreOpen) => E.renderEditModal(schema(block),
+    cxFor(E.hydrate(schema(block), {}), { openEdit: 'd', moreOpen: moreOpen || {} }));
+  assert.match(drawn('threeRows'), /<span class="more-n">3 more<\/span>/);
+  assert.match(drawn('oneRow'), /<span class="more-n">1 more<\/span>/);
+  assert.match(drawn('threeRows', { 'dlg:d/0#more': true }), /<p>a<\/p><p>b<\/p><p>c<\/p>/, 'its rows, once open');
+});

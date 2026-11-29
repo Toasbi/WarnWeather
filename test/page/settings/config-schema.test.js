@@ -2123,17 +2123,19 @@ test('Status bars tab (id watch): Your status bars, the All status bars card, th
   // slot', kind 16) serves both of its looks. The phone battery has one 'Phone battery
   // slot' per slot instead of one per kind, since its Look is each slot's own; each serves
   // BOTH phone-battery kinds (18 and 19, the Icon + text and the Text look), which share
-  // key 'PhoneBattery'. The weather condition slot's dialog follows, and the Plugin value's
-  // closes the tab: one that each slot opens for itself (sheetArgs), as its source is each
-  // slot's own.
+  // key 'PhoneBattery'. The weather condition slot's dialog follows, then the Plugin value's:
+  // one that each slot opens for itself (sheetArgs), as its source is each slot's own. Its Add
+  // values, which opens over it, closes the tab.
   const SLOT_DIALOGS = slotCatalog.ALL_LINES.reduce((n, line) => n + line.slots.length, 0);
   assert.equal(SLOT_DIALOGS, 21, 'the four bars\' slots and bars 4 to 6\'s');
   assert.deepEqual(titles.slice(17),
     ['Temperature slot', 'Air pressure (hPa) slot', 'Sun slot', 'Moon phase slot',
       'Date slot', 'Calendar week slot', 'City slot', 'Date countdown slot',
       'Heart rate slot', 'Watch battery slot', 'Dew point slot']
-      .concat(Array(SLOT_DIALOGS).fill('Phone battery slot'), ['Weather condition slot', 'Plugin value slot']),
-    'bold-only slot sheets follow, in wire-id order, then the condition slot\'s and the Plugin value\'s, which has no kind');
+      .concat(Array(SLOT_DIALOGS).fill('Phone battery slot'), ['Weather condition slot', 'Plugin value slot',
+        'Add values']),
+    'bold-only slot sheets follow, in wire-id order, then the condition slot\'s and the Plugin value\'s, which has no '
+    + 'kind, and its Add values');
   assert.deepEqual(watch.sections.find((s) => s.sheetId === 'threshPluginValue').sheetArgs, slotCatalog.everySlotKey(),
     'every slot opens the Plugin value\'s dialog for itself');
   // Every slot sheet previews the bars while it is open (the bar it came from, when it came

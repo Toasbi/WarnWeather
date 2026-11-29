@@ -2503,6 +2503,68 @@ test('boot(): an option that keeps its pick stores it before the next list is ma
   assert.equal(html.indexOf('data-select-pick="price"'), -1);
 });
 
+// An option that names a dialog (meta.sheet: a plugin, then its values' dialog) stores its pick
+// and opens that dialog over the one open; picked again in that dialog (its Plugin row), it only
+// closes the list there.
+const OPENS_DIALOG = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+  { title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
+  { sheetOnly: true, sheetId: 'd', title: 'D', items: [
+    { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'vals', title: 'Values', items: [
+    { type: 'searchSelect', uiOnly: true, messageKey: 'plugin', label: 'Plugin', defaultValue: '', dormantValues: [''],
+      options: [['Stocks', 'stocks', { sheet: 'vals' }], ['Tide', 'tide', { sheet: 'vals' }]] }] }] }] };
+/** @param {string} pick The option tapped. @returns {Object} Its attributes, as the list draws them. */
+const opening = (pick) => ({ 'data-k': 'plugin', 'data-select-pick': pick, 'data-select-sheet': 'vals' });
+
+test('boot(): an option that names a dialog stores its pick and opens that dialog; there it only closes the list', () => {
+  const r = bootWithCapturedListeners(OPENS_DIALOG, {});
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'd' });
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="tide" data-k="plugin" data-select-sheet="vals"') >= 0,
+    'the option names its dialog');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', opening('tide'));
+  assert.equal(r.getValue('plugin'), 'tide', 'the pick is stored');
+  let html = r.modal.innerHTML;
+  assert.ok(html.indexOf('id="esheet-ttl-vals"') >= 0 && html.indexOf('data-dlg-back') >= 0, 'its dialog, over D');
+  assert.equal(html.indexOf('psheet'), -1, 'the list went with the pick');
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', opening('stocks'));
+  html = r.modal.innerHTML;
+  assert.equal(r.getValue('plugin'), 'stocks');
+  assert.ok(html.indexOf('id="esheet-ttl-vals"') >= 0 && html.indexOf('psheet') === -1, 'still there, the list gone');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  assert.ok(r.modal.innerHTML.indexOf('data-k="flag"') >= 0, 'one dialog deep: ‹ goes back to D');
+});
+
+// A dialog's onDone (an action, handed its onDoneArg bound to the dialog's argument): it runs as
+// the dialog closes keeping its changes (Done, ‹, Escape), never on ×, which discards them.
+test('boot(): a dialog\'s onDone runs as Done, ‹ or Escape close it, with its argument; never on ×', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'sheet', sheetId: 'outer', label: 'Outer' }] },
+    { sheetOnly: true, sheetId: 'outer', title: 'Outer', items: [{ type: 'sheet', sheetId: 'inner:a', label: 'A' },
+      { type: 'sheet', sheetId: 'inner:b', label: 'B' }] },
+    { sheetOnly: true, sheetId: 'inner', sheetArgs: ['a', 'b'], title: 'Inner', onDone: 'applyIt', onDoneArg: '@',
+      items: [{ type: 'toggle', messageKey: '@Flag', label: 'Flag', defaultValue: false }] }] }] };
+  const r = bootWithCapturedListeners(schema, {}, {
+    prelude: 'PConf.actions.applyIt = function (arg) { (module.exports.done = module.exports.done || []).push(arg); };' });
+  const into = (arg) => {
+    clickMatching(r.modalListeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'inner:' + arg });
+  };
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'outer' });
+  into('a');
+  clickMatching(r.modalListeners.click, '[data-dlg-done]', {});
+  assert.deepEqual(r.page.done, ['a'], 'Done');
+  into('b');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  into('a');
+  r.modalListeners.cancel({ preventDefault: () => {} });
+  assert.deepEqual(r.page.done, ['a', 'b', 'a'], '‹ and Escape too, each with its argument');
+  into('b');
+  clickMatching(r.modalListeners.click, '[data-dlg-close]', {});
+  assert.deepEqual(r.page.done, ['a', 'b', 'a'], 'not ×');
+  assert.equal(r.modal.innerHTML, '', '× closed them all');
+});
+
 test('boot(): each list a dialog opens starts with its search empty', () => {
   const r = bootWithSearchInDialog();
   typeSearch(r, 'plugin', 'zz');
