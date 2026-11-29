@@ -35,6 +35,9 @@ draw any drawing as their icon.
   - `0x1D` + 4 digits: a minute since the epoch, UTC. "2d", "1h20'", "25'", "now" in its own
     minute, then "done". 4 digits reach November 2124.
   - `0x1C` + 4 + 2 digits: a start and the minutes it stays "now" (an event while it is on).
+    2 digits hold 6 days 6 hours. While a longer event is on, the phone moves its start on by
+    half that each time half has passed (`plugin-value-text.js` `momentMark`): the mark changes,
+    so the slot is baked again with 3 days to spare.
   - `0x1B` + 4 digits: a day, as days since the epoch of the date on the phone's calendar.
     "today", "tomorrow", "3d", then "done", by the watch's own calendar (`time_until_day_of`,
     from `localtime()`'s year and day of the year). 3 digits would do until 2201, but the slot

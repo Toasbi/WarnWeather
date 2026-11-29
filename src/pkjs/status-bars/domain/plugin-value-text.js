@@ -100,20 +100,31 @@
         return n >= 0 && n < Math.pow(BASE, count);
     }
 
+    /** The most minutes a span's digits hold (6 days 6 hours), and the stretch it moves on by. */
+    var SPAN_MOST = Math.pow(BASE, SPAN_DIGITS) - 1;
+    var SPAN_STEP = Math.floor(SPAN_MOST / 2);
+
     /**
-     * The mark for a moment, or for a start and the minutes it stays now.
+     * The mark for a moment, or for a start and the minutes it stays now. A span longer than its
+     * digits hold starts again a stretch (SPAN_STEP) later each time one has passed while it is
+     * on, to at most its end less SPAN_MOST: the mark changes then, so the slot is baked again
+     * (plugin-read-schedule.js, what it shows), half a span before the watch would read done.
      * @param {number} ms The moment, in epoch milliseconds.
      * @param {number} [endMs] When it stops being now (an event's end), for a span.
+     * @param {number} [nowMs] The instant the mark is baked for; none counts from the start.
      * @returns {?string} A MARK, or a SPAN_MARK where it stays now for more than its own minute (at
      *   most as long as its digits hold); null where its minute is out of the digits' reach.
      */
-    function momentMark(ms, endMs) {
+    function momentMark(ms, endMs, nowMs) {
         var at = Math.floor(ms / MINUTE_MS);
-        var lasts = typeof endMs === 'number' ? Math.floor(endMs / MINUTE_MS) - at : 1;
+        var end = typeof endMs === 'number' ? Math.floor(endMs / MINUTE_MS) : at + 1;
+        var now = typeof nowMs === 'number' ? Math.floor(nowMs / MINUTE_MS) : at;
+        if (end - at > SPAN_MOST && now > at) {
+            at += Math.min(Math.floor((now - at) / SPAN_STEP) * SPAN_STEP, end - SPAN_MOST - at);
+        }
         if (!fits(at, DIGITS)) { return null; }
-        if (lasts > 1) {
-            return String.fromCharCode(SPAN_MARK) + digitsOf(at, DIGITS)
-                + digitsOf(Math.min(lasts, Math.pow(BASE, SPAN_DIGITS) - 1), SPAN_DIGITS);
+        if (end - at > 1) {
+            return String.fromCharCode(SPAN_MARK) + digitsOf(at, DIGITS) + digitsOf(Math.min(end - at, SPAN_MOST), SPAN_DIGITS);
         }
         return String.fromCharCode(MARK) + digitsOf(at, DIGITS);
     }
@@ -185,11 +196,13 @@
 
     /**
      * @param {Object} reading A reading whose value is in Time until (value-format.js formatFor).
+     * @param {number} nowMs The instant the slot is baked for.
      * @returns {?string} Its mark: a day's for a day, a moment's (or its span's, while it stays
      *   now till its endTime) for a time; null where its digits do not reach it.
      */
-    function untilMark(reading) {
-        return valueFormat.shapeOf(reading) === 'day' ? dayMark(reading.time) : momentMark(reading.time, reading.endTime);
+    function untilMark(reading, nowMs) {
+        return valueFormat.shapeOf(reading) === 'day' ? dayMark(reading.time)
+            : momentMark(reading.time, reading.endTime, nowMs);
     }
 
     /**
@@ -232,7 +245,7 @@
     function tokenPiece(value, reading, cap, settings, nowMs) {
         var piece = { text: '--', token: true, mark: false, number: null };
         var format = value && reading ? valueFormat.formatFor(reading, value.format) : '';
-        var mark = format === 'until' ? untilMark(reading) : null;
+        var mark = format === 'until' ? untilMark(reading, nowMs) : null;
         var parts = value && reading && valueFormat.takesDecimals(reading)
             ? valueFormat.numberParts(reading, format, value.decimals) : null;
         if (!value || !reading) { return piece; }

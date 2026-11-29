@@ -104,6 +104,34 @@ test('the watch writes a mark as its countdown, minute by minute', () => {
   assert.equal(pluginText.expandMarks('\u001d\u001f   ', NOW), '--', 'a digit that is none');
 });
 
+test('a span longer than its digits hold starts again while it is on, so it reads now to its end', () => {
+  const most = Math.pow(95, 2) - 1;
+  const at = NOW + 60 * MINUTE;
+  const end = at + 14 * DAY;
+  const bakedAt = (ms) => pluginText.momentMark(at, end, ms);
+  const first = bakedAt(NOW);
+  assert.equal(first, pluginText.momentMark(at, end), 'before it starts: from its start');
+  assert.equal(pluginText.expandMarks(first, at + (most - 1) * MINUTE), 'now');
+  assert.equal(pluginText.expandMarks(first, at + most * MINUTE), 'done', 'as far as its digits reach, without a bake');
+  assert.equal(bakedAt(at + MINUTE), first, 'the same mark while a stretch lasts: no bake each minute');
+  assert.equal(bakedAt(at + 4511 * MINUTE), first);
+  const second = bakedAt(at + 4512 * MINUTE);
+  assert.notEqual(second, first, 'a stretch on: a new mark, which bakes the slot again');
+  assert.equal(pluginText.expandMarks(second, at + (4512 + most - 1) * MINUTE), 'now');
+  const last = bakedAt(end - 10 * MINUTE);
+  assert.equal(last, pluginText.momentMark(end - most * MINUTE, end), 'at most its end less what its digits hold');
+  assert.equal(pluginText.expandMarks(last, end - MINUTE), 'now');
+  assert.equal(pluginText.expandMarks(last, end), 'done');
+  // Each bake along it reads now till the next stretch, and half a span more.
+  for (let ms = at; ms < end; ms += 97 * MINUTE) {
+    const mark = bakedAt(ms);
+    const until = Math.min(end - MINUTE, ms + 4512 * MINUTE);
+    assert.equal(pluginText.expandMarks(mark, until), 'now', 'baked at +' + (ms - at) / MINUTE + ' min');
+  }
+  assert.equal(pluginText.momentMark(at, at + 90 * MINUTE, at + 30 * MINUTE),
+    pluginText.momentMark(at, at + 90 * MINUTE), 'a span its digits hold keeps its start');
+});
+
 test('a mark counts as the widest text the watch writes for it', () => {
   assert.equal(pluginText.roomOf(pluginText.momentMark(NOW)), 6, '23h59\'');
   assert.equal(pluginText.roomOf(pluginText.momentMark(NOW, NOW + 90 * MINUTE)), 7, 'its own 7 bytes');

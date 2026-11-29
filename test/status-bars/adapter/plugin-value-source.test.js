@@ -757,6 +757,30 @@ test('an event\'s start is read with its end, from the same event: its Time unti
   assert.equal('endTime' in storedValue(CALENDAR + '/calendar/event/starts_at').reading, false);
 });
 
+test('a week-long event reads now to its end: its slot is baked again while it is on', () => {
+  const CALENDAR = 'bbbbbbbb-0000-0000-0000-00000000000b';
+  const keys = catalog.pluginValueKeys('statusTopLeft');
+  const start = NOON + HOUR;
+  const end = start + 7 * 24 * HOUR;
+  const at = (ms) => ({ timestamp: { value: ms / 1000 } });
+  const event = { pluginUuid: CALENDAR, instances: [{ instanceId: 'e1', properties: { starts_at: at(start), ends_at: at(end) } }] };
+  const h = boot({ settings: { statusTopLeft: 'pluginValue', [keys.values]: CALENDAR + '!calendar/event/starts_at!1!until' } });
+  h.pebble.subs[0].push(event);
+  minute();
+  const first = sentText(h);
+  assert.equal(pluginText.expandMarks(first, start + 151 * HOUR), 'done', 'its digits alone reach 6 days 6 hours');
+  // The days between: read again at its Updates, and the slot watched each minute.
+  const reads = h.pebble.subs.length;
+  h.clock = start + 80 * HOUR;
+  minute();
+  assert.ok(h.pebble.subs.length > reads, 'read again');
+  h.pebble.subs.slice(reads).forEach((sub) => { sub.push(event); });
+  minute();
+  assert.notEqual(sentText(h), first, 'baked again once a stretch of it has passed');
+  assert.equal(pluginText.expandMarks(sentText(h), start + 151 * HOUR), 'now');
+  assert.equal(pluginText.expandMarks(sentText(h), end - MIN), 'now');
+});
+
 test('a slot on the first reads the instance that brings its value where two share an id, and keeps no id', () => {
   // A plugin that names its rooms by their names, with two bedrooms: the second has its lights.
   const h = boot({ settings: slot('statusTopLeft', LIGHTS) });
