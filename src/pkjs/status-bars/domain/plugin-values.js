@@ -353,6 +353,15 @@
     }
 
     /**
+     * @param {string} unit A unit on one line (oneLine), '' for none.
+     * @returns {string} The unit as it follows a number: one that starts with '%' or the degree
+     *   sign attaches ('87%', '21\u00b0C'), any other after a blank ('1240 ppm').
+     */
+    function unitAfter(unit) {
+        return unit && unit.charAt(0) !== '%' && unit.charAt(0) !== '\u00b0' ? ' ' + unit : unit;
+    }
+
+    /**
      * A number as the slot prints it: one decimal under 10, none from 10 up.
      * @param {number} n The number.
      * @returns {string}
@@ -558,24 +567,34 @@
      * @returns {string} The text; '--' for none.
      */
     function textFor(reading, cap, settings, nowMs) {
+        return fitText(unfitText(reading, cap, settings, nowMs), cap);
+    }
+
+    /**
+     * The text textFor prints of a reading before it is fit to the slot's cap: the cap picks
+     * only the form of a moment (slot-text.js momentText) and whether a unit joins the number.
+     * value-format.js writes a value's Auto format with it, for a slot text that fits its
+     * values together.
+     * @param {?Object} reading As textFor's. @param {number} cap The slot's byte cap.
+     * @param {?Object} [settings] Settings: the clock's format. @param {number} [nowMs] Now.
+     * @returns {string} The text; '--' for none.
+     */
+    function unfitText(reading, cap, settings, nowMs) {
         var r = reading || {};
         var short = oneLine(r.short);
-        var unit;
         var text;
         if (short) {
             text = typeof r.time === 'number' ? shortBesideMoment(short, r.time, cap, settings || {}, nowMs) : short;
         } else if (typeof r.time === 'number') {
             text = slotText.momentText(r.time, nowMs, settings || {}, cap);
         } else if (typeof r.number === 'number') {
-            unit = oneLine(r.unit);
-            text = slotText.withUnit(numberText(r.number),
-                unit && unit.charAt(0) !== '%' && unit.charAt(0) !== '\u00b0' ? ' ' + unit : unit, cap);
+            text = slotText.withUnit(numberText(r.number), unitAfter(oneLine(r.unit)), cap);
         } else if (typeof r.state === 'boolean') {
             text = r.state ? ON : OFF;
         } else {
             text = oneLine(r.long) || '--';
         }
-        return fitText(text, cap);
+        return text;
     }
 
     /**
@@ -747,10 +766,14 @@
         readFrom: readFrom,
         everyMs: everyMs,
         oneLine: oneLine,
+        unitAfter: unitAfter,
+        sureDecimals: sureDecimals,
         wordsOf: wordsOf,
         plumbing: plumbing,
         notAValue: notAValue,
         textFor: textFor,
+        unfitText: unfitText,
+        fitText: fitText,
         lookOf: lookOf,
         drawsIcon: drawsIcon,
         printsText: printsText,

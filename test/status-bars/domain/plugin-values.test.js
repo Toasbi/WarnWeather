@@ -304,6 +304,19 @@ test('the text: cut to the slot\'s bytes at a character\'s edge, with an ellipsi
   assert.equal(pv.textFor(reading({ short: '...........' }), 8), '........', 'nothing but what the cut strips');
 });
 
+test('the text before its fit: whole, the cap choosing only a moment\'s form and a unit', () => {
+  const tomorrow = new Date(2026, 10, 24, 9, 15).getTime();
+  assert.equal(pv.unfitText(reading({ short: 'Partly cloudy' }), 8), 'Partly cloudy');
+  assert.equal(pv.unfitText(reading({ number: 123456789 }), 8), '123456789');
+  assert.equal(pv.unfitText(reading({ number: 1240, unit: 'ppm' }), 8), '1240 ppm');
+  assert.equal(pv.unfitText(reading({ number: 12340, unit: 'ppm' }), 8), '12340', 'a unit that does not fit is left out');
+  assert.equal(pv.unfitText(reading({ time: tomorrow }), 19, {}, TODAY), pv.textFor(reading({ time: tomorrow }), 19, {}, TODAY));
+  ['Partly cloudy', 'Light rain, thunder', '€1189.84'].forEach((text) => [8, 19].forEach((cap) => {
+    assert.equal(pv.textFor(reading({ short: text }), cap), pv.fitText(pv.unfitText(reading({ short: text }), cap), cap));
+  }));
+  assert.deepEqual(['%', '°C', 'ppm', ''].map(pv.unitAfter), ['%', '°C', ' ppm', ''], 'how a unit follows a number');
+});
+
 test('the text: a number that does not fit loses the decimals it must, rounded, its sign and unit kept', () => {
   [['\u20ac189.84', 8, '\u20ac189.8'], ['\u20ac1189.84', 8, '\u20ac1190'], ['CHF 92.14', 8, 'CHF 92.1'],
     ['+CHF 0.09', 8, '+CHF 0.1'], ['189.84 \u20ac', 8, '190 \u20ac'], ['21.46 \u00b0C', 8, '21.5 \u00b0C'],
