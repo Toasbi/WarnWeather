@@ -1253,9 +1253,12 @@
         return ownValue(FORMAT_HINTS, shape) || '';
     }
 
+    /** The Format chips a time's and a date's formats show by name (formatPart), by code. */
+    var FORMAT_NAMES = { '': 'Auto', until: 'Time until' };
+
     /**
      * A value's Format chips, where its reading's shape offers more than Auto: each the reading
-     * written so (sampleOf), a time's and a date's Auto and Time until by their names.
+     * written so (sampleOf), a time's and a date's Auto and Time until by their names (FORMAT_NAMES).
      * @param {Object} value The value. @param {?Object} reading Its reading now.
      * @param {Object} S Settings. @param {number} now Now.
      * @returns {?Object} value-cards.js ScreenModel format, or null for none.
@@ -1267,8 +1270,8 @@
         var moment = shape === 'time' || shape === 'day';
         if (formats.length < 2) { return null; }
         return { hint: formatHint(reading), chips: formats.map(function (format) {
-            var named = moment && (format === '' || format === 'until');
-            return { label: named ? (format ? 'Time until' : 'Auto') : sampleOf(value, { format: format }, reading, S, now),
+            var name = moment ? ownValue(FORMAT_NAMES, format) : null;
+            return { label: name !== null ? name : sampleOf(value, { format: format }, reading, S, now),
                 on: format === on, pick: format };
         }) };
     }
@@ -2610,7 +2613,7 @@
         presetsCard: presetsCard, valuesCard: valuesCard, addQuick: addQuick, addOwn: addOwn, addTick: addTick,
         addFold: addFold, addPickBy: addPickBy, addRead: addRead, addFormat: addFormat, addDecimals: addDecimals,
         addDone: addDone, ADD: ADD, ADD_ACTS: ADD_ACTS, ADD_PLUGIN_PART: ADD_PLUGIN_PART, barText: barText, barIcon: barIcon,
-        SCREEN: SCREEN, screenModel: screenModel, valueAt: valueAt, screenCard: screenCard, screenTitle: screenTitle,
+        SCREEN: SCREEN, FORMAT_NAMES: FORMAT_NAMES, TEXT_LABEL: TEXT_LABEL, screenModel: screenModel, valueAt: valueAt, screenCard: screenCard, screenTitle: screenTitle,
         screenKicker: screenKicker, pickByPicked: pickByPicked, placePicked: placePicked, formatPicked: formatPicked,
         decimalsPicked: decimalsPicked, readAgain: readAgain, removePicked: removePicked };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

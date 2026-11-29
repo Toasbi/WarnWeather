@@ -68,6 +68,22 @@ function onDemandOffered(env) {
 /** @type {FeatureTip[]} */
 var TIPS = [
     {
+        id: 'pluginValueText',
+        since: '3.7.0',
+        title: 'Several values in your own words',
+        // A Plugin value slot's values (plugin-value-slots.js MAX_VALUES) and its Slot text, the
+        // user's words with a chip for each value (page/status-bars/plugin-value-page.js textCard),
+        // whose Add a value picks a plugin and its values. A tap on a value opens its screen, whose
+        // Format chips write it as the reading shows (plugin-value-page.js FORMAT_NAMES: Time until,
+        // which the watch counts down, status-bars/domain/value-format.js). Show me opens the
+        // Status bars tab: any bar.
+        html: 'A Plugin value slot can now show up to four values, with your own words around them. Tap ' +
+            'its Edit button, then Add a value, and type your words under Slot text. Tap a value to pick ' +
+            'its format, such as Time until, which counts down on the watch.',
+        open: { tab: 'watch' },
+        when: pluginValueOffered
+    },
+    {
         id: 'sunAndMoon',
         since: '3.6.0',
         title: 'Moon phase, dawn and dusk, day length',

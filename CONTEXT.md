@@ -253,64 +253,49 @@ estimate is owed to the watch, not sent at once: the re-bake's next tick sends i
 (`status-rebake.js` oweStatus).
 
 **Plugin value (status slot)**:
-A slot item that shows one value another app's plugin serves, such as the Phone plugin's
-network type. Each slot that holds it opens the one Plugin value dialog for itself (the slot is
-the dialog's argument, `config-ui/lib/schema-walk.js`), which picks the plugin, which of its
-values and how often it is read (`plugin-values.js` pickOf, sourceOf, everyMs), so each slot
-can show another value; the slots that pick one source share its read, and the values of one
-plugin's item are read in one read, so its plugin runs once for them all. A value picked while
-that read is under way is read beside it (`plugin-value-source.js`). The dialog lists what the
-phone's plugins serve, from
-`Pebble.enumeratePlugins()`, which runs no plugin (`plugin-value-list.js` listOf): each
-property a source declares as a text, a timestamp, a number or a boolean, of a source this app
-may read without being asked for a permission it never declared (judged by the Pebble app's
-keys: Internet for each domain on its own, and never a permission another app's plugin defines:
-`plugin-reads.js` declares) and that does nothing when it is read (Find My Phone rings the
-phone: `plugin-reads.js` actsWhenRead), of any plugin but this app's own, and never what is no
-value to show: an id, a link, an account, a position, a machine's code, the name of a source's
-one instance, the Index's note, reminder and chat places (`plugin-values.js` notAValue). It
-lists the supported values first, then the raw values (Supported value). A value a plugin
-offers for more than one thing (its source serves several instances: a room's lights, a stock,
-the modules of a weather station) shows the first the plugin sends that has it (a station's
-pressure from its indoor module, after an outdoor one that measures none: `plugin-reader.js`
-instanceFor), and then that one while the plugin lists it, so a module off the air shows --
-(`plugin-reader.js` firstOf); or the one the dialog's Which row picks by its name, from the
-names the last read of the item brought (`plugin-value-list.js` instancesKept); one the plugin
-no longer sends shows --, never the first in its place. An item whose first instance is the one
-that matters, such as the next event, has no Which row, and neither has an instance's name (its
-`name` property): their reads ask for the first instance alone (`plugin-values.js`
-whichMayOffer). The Pebble
-app's Preferences plugin is listed as Complications, right after None, with the user's
-complications in place of values of its own (Complication). The value is a plugin read, after each Updates
-interval or once the plugin's own word on when it has something new runs out
-(`plugin-value-source.js`, `plugin-value-reads.js`); picking a source reads at once. What a read
-brings is the value's reading: the shapes the plugin answers in that the slot prints, a short
-text, a moment, a number with its unit, a state and a long text, each of them or none
-(`plugin-reader.js` readingOf). The moment is a timestamp's, or a number's whose name says it
-is one (ends in At, Time, _at or _time) and that counts epoch seconds or milliseconds, as
-Muninn's updatedAt does (`plugin-value-reads.js` momentOf). The slot's Look (its dialog's Look
-row) prints the text alone, where a slot starts, with an icon id that loads no drawing
-(`status_line.h` STATUS_ICON_PLUGIN_TEXT); the text after the icon its Icon row picks (Icon +
-text); or that icon alone (Icon), which only a value the phone lists as on or off can take
-(`plugin-value-list.js` onOff). Switch, Wi-Fi and Bluetooth turn with such a value and show
-their off form while it is off, too old or not read; Plug, Phone, Calendar and Tide stay the
-same (`plugin-values.js` iconId). Beside one that turns, in Icon + text, the slot prints the user's
-label in place of a value that is on or off ("Lamp" where on or off was: its dialog's Label row,
-`labelText`); telemetry records only whether a slot prints one. With no value to show, every
-Look prints -- (`slotTextOf`). The text is the reading's short text, but beside a moment: a
-short text that is only the moment's clock time here prints as the moment does (below), and
-words beside a moment of another day print that day ("Sat", "30 Nov"), as they would say the
-same of every day ("All day"; `shortBesideMoment`). Without a short text, it is the
-moment as a clock time in the user's 12/24 h setting, as the sun slot prints
-sunrise, on another day than the one the slot is baked for after its weekday in the coming six
-days ("Sat 9:15"; in two letters where three leave no room for the time, "Sa 23:10" at a side)
-and else with its date after it ("23:10 4 Dec"; the day alone where the slot has no room for
-both, `slot-text.js` momentText), else its number with its unit where the slot
-has room, else its state, on or off, else its long text (`plugin-values.js` textFor). A text
-too long for its slot loses the decimals of its last number it must, rounded ("€189.84" prints
-"€189.8" at a side), else is cut with an ellipsis ("Partl…"; `fitText`). A value shows for three Updates intervals, three hours at least,
-or while the plugin says it holds, twelve hours at most; then the slot shows -- (shownReading).
-Not on aplite, and only where the Pebble app runs plugins.
+A slot item that shows values other apps' plugins serve, such as the Phone plugin's Wi-Fi or a
+room's lights, and the user's complications (Complication). Each slot that holds it shows up to
+four values of its own in its Slot text, and opens the one Plugin value dialog for itself (the
+slot is the dialog's argument, `config-ui/lib/schema-walk.js`; `plugin-value-slots.js` slotOf).
+A value is one property of one of a plugin's items, at a List position or an Exact item (Pick
+by), written in its Format and Decimals. The dialog's Add a value lists the phone's plugins:
+the complications first, then the Quick setup plugins, then the others (`plugin-value-page.js`
+addPlugins), from `Pebble.enumeratePlugins()`, which runs no plugin (`plugin-value-list.js`
+listOf), at most 64 plugins of 24 values each. The page asks the phone for that list over its
+line as it opens, so the slot's Edit button waits until it is in (`plugin-value-page-list.js`,
+`plugin-value-page.js` loadPlugins); where the page has no line to the phone, Add a value is
+greyed out. Listed is each property a source declares as a text, a timestamp, a number or a
+boolean, of a source this app may read without being asked for a permission it never declared
+(judged by the Pebble app's keys: Internet for each domain on its own, and never a permission
+another app's plugin defines: `plugin-reads.js` declares) and that does nothing when it is read
+(Find My Phone rings the phone: `plugin-reads.js` actsWhenRead), of any plugin but this app's
+own, and never what is no value to show: an id, a link, an account, a position, a machine's
+code, the name of a source's one instance, the Index's note, reminder and chat places
+(`plugin-values.js` notAValue). The values of one plugin's item are read in one read, so its
+plugin runs once for every slot that shows them, after each of the plugin's Updates intervals
+(15 minutes to 6 hours, one setting per plugin for every slot: `plugin-value-slots.js` EVERY_KEY)
+or once the plugin's own word on when it has something new runs out (`plugin-value-source.js`,
+`plugin-value-reads.js`); adding a value reads at once. A value of the Pebble app's own plugins
+(its calendar, the phone's state) is read live instead, each change the Pebble app pushes
+(`plugin-value-live.js`), and the dialog shows a note in place of their Updates. What a read
+brings is the value's reading: a short text, a moment, a number with its unit, a state and a
+long text, each of them or none (`plugin-reader.js` readingOf). The moment is a timestamp's, or
+a number's whose name says it is one (ends in At, Time, _at or _time) and that counts epoch
+seconds or milliseconds, as Muninn's updatedAt does (`plugin-value-reads.js` momentOf). A value
+shows for three Updates intervals, three hours at least, or while the plugin says it holds,
+twelve hours at most; then its place in the text prints -- (`plugin-values.js` shownFrom). The
+slot's Look (its dialog's Look row) prints the Slot text alone, where a slot starts, with an icon
+id that loads no drawing (`status_line.h` STATUS_ICON_PLUGIN_TEXT); the text after the icon its
+Icon row picks (Icon + text); or that icon alone (Icon), which only a slot with a value the phone
+lists as on or off can take (`plugin-value-list.js` onOff). The Icon row is a grid of 41
+pictures: Switch, Wi-Fi and Bluetooth turn with the slot's first such value and show their off
+form while it is off, too old or not read; Plug, Phone, Calendar, Tide and the other slots' own
+drawings (the weather's, the sun's and the moon's, Health's) stay the same (`plugin-values.js`
+ICON_FORMS, iconId). The first value of an empty slot starts it on the Look and the icon
+WarnWeather picks for that value (Supported value), and where all of a slot's values are
+Supported values, its Look, Icon and Bold wait under More options (Quick setup). Telemetry
+records how many slots, values and plugins, the Looks, the icons and the formats, never a
+plugin, a value or the user's words. Not on aplite, and only where the Pebble app runs plugins.
 _Avoid_: custom slot; complication, which is one of the user's in the Pebble app.
 
 **Supported value**:
@@ -320,11 +305,11 @@ watchface shows nowhere else, and changes slowly enough for the slot's Updates, 
 today's high, the next event, a weather station's own readings (Netatmo's) or the next high tide
 (Tide's estimate), and a share price, the owner's call, which shows as of the slot's last read.
 Each has WarnWeather's name for it, and the Look and the icon a slot starts on for it (Wi-Fi:
-its icon alone; a tide: the Tide icon beside it), which a new value takes in place of the ones
-the value before started the slot on, never of the user's own. Every other value the dialog
-lists is a raw value, under Raw values: named after its property, starting on the text alone,
-and printed by the slot's own rules (Plugin value: a number that does not fit rounded, a text
-cut with an ellipsis, a bearing as its compass point, Muninn's -1 as --).
+its icon alone; a tide: the Tide icon beside it), which the first value of an empty slot starts
+it on. Each is a Preset in Add values, alone or in a pair. Every other value is a raw value,
+which Add values lists under More options: named after its property, starting on the text
+alone, and printed by the slot's own rules (a number that does not fit rounded, a text cut with
+an ellipsis, a bearing as its compass point, Muninn's -1 as --).
 _Avoid_: official value, built-in value.
 
 **Complication**:
@@ -332,10 +317,10 @@ One of the readings the user picks in the Pebble app for every watchface to show
 › Plugins › Complications), in five places, which the Pebble app's Preferences plugin serves
 (`preferences/complications`): each place that holds one names a property of a source, and
 which of its instances, read from whichever plugin the Pebble app picks for that source
-(`complications.js`). The Plugin value can show one by its place. Its dialog lists the
-Preferences plugin as Complications, right after None, with the complications in place of values
-of its own, each by its place and what it shows ("1 · Temperature (weather)"), and one this app
-may not read or show greyed out with why
+(`complications.js`). The Plugin value can show one by its place. Its Add a value lists the
+Preferences plugin first, as Complications, with the complications in place of values of its
+own, each by its place and what it shows ("1 · Temperature (weather)"), and one this app may
+not read or show greyed out with why
 (`plugin-value-list.js` complicationsFor): its source would ask for a permission this app never
 declared, reading it does something, or the slot cannot show it (a series, a picture, or what
 is no value to show: `plugin-values.js` notAValue). None of the Preferences plugin's own readings, which
@@ -347,6 +332,80 @@ The slot reads the reading the complication at its place names: a new one there 
 list changes, a value of the reading the place named before is never shown for it, on the watch
 or in the dialog, and an empty place shows -- (`plugin-value-source.js`).
 _Avoid_: slot, for a complication's place (a slot is a status bar's).
+
+**Slot text**:
+A Plugin value slot's text: the user's words with a token for each of its values, '{1}' to
+'{4}', which the settings page shows as a chip with the value's name; '{{' and '}}' write a
+brace. At most 48 characters; where none is set, '{1}', the first value alone
+(`plugin-value-slots.js` textOf). Add a value puts the values it adds where the cursor is, and
+the line under the field says what the watch shows and how many of the slot's letters it takes
+(`value-cards.js`). The phone writes each token in
+its value's Format and Decimals and fits the text to the slot's room, one rule after another
+while it is still too long: the numbers drop decimals, then units; the longest text value is
+cut with an ellipsis; the user's words are cut from the end; then the last token goes with the
+words before it, down to the first. A Time until is never cut (`plugin-value-text.js`
+fitPieces). Telemetry records only whether the text holds words of the user's.
+_Avoid_: template, label, Shows.
+
+**Pick by**:
+A Plugin value's choice on its screen, for an item of several entries (a room's lights, a
+stock, the modules of a weather station): by List position or by Exact item
+(`value-cards.js` pickByHtml). The screen lists the item's entries as the page last read them on
+the phone (Read again reads them once more), each with what the value shows of it. An item whose
+entries come in their own order, the calendar's events, has none: its entries are by position.
+_Avoid_: Which (the row before 3.7.0).
+
+**List position**:
+A value's entry by its place in its item's list, 1st to 16th: whichever entry is there at each
+read. The 1st is the first entry the plugin sends that has the value, and then that one while
+the plugin lists it, so a module off the air shows -- (`plugin-reader.js` instanceFor, firstOf);
+the calendar's 1st is always the next event. A value that names no place reads the 1st.
+_Avoid_: index, slot (a slot is a status bar's).
+
+**Exact item**:
+A value's entry by its id: the same one whatever its place, such as one stock or one room. Its
+name (at most 32 characters) is kept with it, for the page to show before the plugin is read;
+an entry the plugin no longer sends shows --, never another in its place.
+_Avoid_: instance (the plugin system's word, in code only).
+
+**Format (Plugin value)**:
+How a value is written in its Slot text, by its reading's shape (`value-format.js` FORMATS):
+Auto, as the plugin writes it; a number or an amount without its unit, or as a Short number; a
+percentage without its sign; a moment as a clock time (14:30), a weekday and time (Sat 14:30),
+a date (28 Nov), a date and time, or Time until; an all-day date as a date or Time until. A state
+and a text have Auto alone. Time until is counted on the watch each minute from the moment the
+phone sends ('2d', '1h20'', '25'', 'now' while an event is on, then 'done' until the plugin sends
+its next time; a date 'today', 'tomorrow', '3d': `time_until.h`, ADR 0009), not on aplite.
+_Avoid_: unit, style.
+
+**Decimals**:
+A number's digits after the point, on its screen beside its Format: As sent, the digits the
+plugin sends, or 0 to 3, rounded half away from zero with the plugin's separators; in the Short
+number form 0 to 2.
+_Avoid_: precision.
+
+**Quick setup**:
+Add a value's group of the plugins with a Preset, after the complications and before the other
+plugins; Add values opens on their presets, with each value at each place under More options.
+A slot whose values are all Supported values keeps its Look, Icon and Bold under More options
+too, since WarnWeather picked them; More options opens by itself where those hold picks of the
+user's own or the Slot text holds words of the user's own (`plugin-value-page.js` quickSetup,
+ownPicks).
+_Avoid_: easy mode, wizard.
+
+**Preset (Plugin value)**:
+A ready pick in Add values: one Supported value, or a pair of an item's values in the order the
+Slot text shows them (a stock's ticker and today's change, the next event and its start), each
+shown as its own preset does, with its decimals (`known-values.js` presetsOf, PAIRS). A ticker
+says little alone, so it is offered in a pair only.
+_Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset).
+
+**Short number**:
+A Format of a number or an amount: 1,000 and up in thousands and a million and up in millions
+(1.2k, 12.3k, 2.3M), As sent with one decimal under 100 of its unit and none from 100 up, a whole
+one without '.0' (5k, as the Steps slot prints a count), rounded half away from zero
+(`value-format.js`).
+_Avoid_: short form, which is a bar's shorter text (Short form (status slot)).
 
 **Short form (status slot)**:
 The shorter text a slot draws where its bar has no room for its own. Two items have one. The

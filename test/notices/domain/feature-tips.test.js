@@ -106,6 +106,7 @@ test('a tip shows only where its feature can be used', () => {
     assert.equal(shows('complications', env), pluginValue(env), JSON.stringify(env));
     assert.equal(shows('pluginValueIcon', env), pluginValue(env), JSON.stringify(env));
     assert.equal(shows('pluginValues', env), pluginValue(env), JSON.stringify(env));
+    assert.equal(shows('pluginValueText', env), pluginValue(env), JSON.stringify(env));
   });
   // The sun and moon slots: every watch but aplite, plugins or not (the phone works them out).
   const sky = (env) => shows('sunAndMoon', env);
@@ -163,6 +164,7 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   assert.equal(forPage.find((tip) => tip.id === 'complications').tab, 'watch', 'the same tab');
   assert.equal(forPage.find((tip) => tip.id === 'pluginValueIcon').tab, 'watch', 'the same tab');
   assert.equal(forPage.find((tip) => tip.id === 'pluginValues').tab, 'watch', 'the same tab');
+  assert.equal(forPage.find((tip) => tip.id === 'pluginValueText').tab, 'watch', 'the same tab');
 });
 
 test('the complications tip names the page\'s own words: the slot\'s item, Add a value and its first plugin', (t) => {
@@ -227,6 +229,23 @@ test('the several values tip names the page\'s own words: the item, the Edit but
   // The value's row in the text card opens its screen, whose places list the things it is for.
   assert.ok(textCard().indexOf('<div class="row vrow nav" data-edit-sheet="pluginValueValue:statusTopLeft/1"') !== -1);
   assert.equal(tip.since, '3.5.0');
+});
+
+test('the slot text tip names the page\'s own words: the item, Add a value, the Slot text field and Time until', () => {
+  const tip = featureTips.TIPS.find((x) => x.id === 'pluginValueText');
+  const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
+  const { MAX_VALUES } = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+  assert.equal(MAX_VALUES, 4, 'up to four values, as the tip says');
+  assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot can now show up to four values') === 0,
+    tip.html);
+  assert.ok(textCard().indexOf('<div class="lbl">' + page.TEXT_LABEL + '</div>') !== -1, 'the text card\'s field');
+  assert.ok(tip.html.indexOf('Tap its Edit button, then ' + addLabel() + ', and type your words under '
+    + page.TEXT_LABEL + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('pick its format, such as ' + page.FORMAT_NAMES.until + ', which counts down on the watch.')
+    !== -1, tip.html);
+  assert.equal(tip.since, '3.7.0');
+  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['pluginValueText'],
+    'its release\'s');
 });
 
 /**
@@ -341,7 +360,7 @@ test('the pollen tip names the page\'s own words for the slot, on every watch', 
 
 test('the sun and moon tip names the three slots and what the Moon phase dialog shows, in the page\'s words', () => {
   const tip = featureTips.TIPS.find((t) => t.id === 'sunAndMoon');
-  assert.equal(featureTips.TIPS[0], tip, 'the newest tip on top');
+  assert.equal(featureTips.TIPS.find((t) => t.since === tip.since), tip, 'the first of its release\'s');
   const [moon, twilight, dayLength] = ['moon', 'twilight', 'dayLength'].map((code) => catalog.byCode(code).label);
   assert.ok(tip.html.indexOf('Set a slot to ' + moon + ', ' + twilight + ' or ' + dayLength + '.') !== -1, tip.html);
   assert.ok(tip.html.indexOf('Tap Edit beside ' + moon + ' to show how much of the moon is lit or the day of '
