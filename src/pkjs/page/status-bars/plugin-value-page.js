@@ -42,8 +42,7 @@
 // Its Updates are a row for each plugin read on a schedule (scheduled; one setting per plugin,
 // plugin-value-slots.js EVERY_KEY, shown in page-only rows that every render fills: syncUpdates),
 // or a note where all of them tell WarnWeather themselves. Where all of its values are Quick setup
-// ones (known-values.js SUPPORTED), its Look, Icon and Bold wait under More options, which opens
-// by itself where they hold picks of the user's own or the text holds words of the user's own.
+// ones (known-values.js SUPPORTED), its Bold waits under More options.
 // The card's Add value opens a list of the plugins (addPlugins: the complications, then the
 // Quick setup plugins, those with a preset, known-values.js presetsOf, then the others), whose pick
 // opens Add values over the slot's dialog for that plugin (presetsCard, valuesCard; the canvas's
@@ -2490,9 +2489,8 @@
     }
 
     /**
-     * Whether a slot's Look, Icon and Bold wait under More options (when resolver
-     * 'pluginValueQuickSetup'): it has values, and each of them is a Quick setup one
-     * (known-values.js supports), whose Look and icon WarnWeather picks.
+     * Whether a slot's Bold waits under More options (when resolver 'pluginValueQuickSetup'): it
+     * has values, and each of them is a Quick setup one (known-values.js supports).
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
@@ -2505,27 +2503,6 @@
             return Boolean(source) && source.complication === null
                 && knownValues.supports(source.category, source.item, source.property);
         });
-    }
-
-    /**
-     * Whether a slot's More options open by themselves (when resolver 'pluginValueOwnPicks'): its
-     * Look or its icon is not the one Quick setup picks for its first value (known-values.js
-     * startOf), Bold is on, or its text holds words of the user's own, more than blanks between
-     * the values.
-     * @param {Object} S Settings.
-     * @param {Object} env Platform env.
-     * @param {{slotKey: string}} args The dialog's slot.
-     * @returns {boolean}
-     */
-    function ownPicks(S, env, args) {
-        var slot = pluginSlots.slotOf(S, args.slotKey);
-        var first = pluginSlots.sourceOfValue(slot.values[0] || null);
-        var start = first ? knownValues.startOf(first.category, first.item, first.property) : null;
-        var words = pluginSlots.piecesOf(slot.text).some(function (piece) {
-            return Boolean(piece.words) && /\S/.test(piece.words);
-        });
-        return words || S.threshPluginValueBoldMode === 'always' || pluginValues.lookOf(slot) !== pluginValues.lookOf(start)
-            || pluginValues.iconName(slot) !== pluginValues.iconName(start);
     }
 
     /**
@@ -2745,7 +2722,6 @@
         PConf.hintResolvers.register('pluginValueLookHint', lookHint);
         PConf.hintResolvers.register('pluginValueBoldHint', boldHint);
         PConf.whenResolvers.register('pluginValueQuickSetup', quickSetup);
-        PConf.whenResolvers.register('pluginValueOwnPicks', ownPicks);
         PConf.whenResolvers.register('pluginValueUpdatesShown', updatesShown);
         PConf.whenResolvers.register('pluginValueUpdatesNoted', updatesNoted);
         PConf.hintResolvers.register('pluginValueUpdatesLabel', updatesLabel);
@@ -2804,7 +2780,7 @@
         lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked,
         NO_ICON: NO_ICON, boldHint: boldHint,
         everyOptions: everyOptions, chipOf: chipOf, cardOf: cardOf, textCard: textCard,
-        textTyped: textTyped, takeOutPicked: takeOutPicked, quickSetup: quickSetup, ownPicks: ownPicks,
+        textTyped: textTyped, takeOutPicked: takeOutPicked, quickSetup: quickSetup,
         syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,
         updatesPicked: updatesPicked, updatesNoted: updatesNoted, updatesNote: updatesNote, UPDATES_PART: UPDATES_PART,
         addPlugins: addPlugins, addPluginPicked: addPluginPicked, presetsModel: presetsModel, valuesModel: valuesModel,

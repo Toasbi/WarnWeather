@@ -295,7 +295,7 @@ form while it is off, too old or not read; Plug, Phone, Calendar, Tide and the o
 drawings (the weather's, the sun's and the moon's, Health's) stay the same (`plugin-values.js`
 ICON_FORMS, iconId). The first value of an empty slot starts it on the Look and the icon
 WarnWeather picks for that value (Supported value), and where all of a slot's values are
-Supported values, its Look, Icon and Bold wait under More options (Quick setup). Telemetry
+Supported values, its Bold waits under More options (Quick setup). Telemetry
 records how many slots, values and plugins, the Looks, the icons and the formats, never a
 plugin, a value or the user's words. Not on aplite, and only where the Pebble app runs plugins.
 _Avoid_: custom slot; complication, which is one of the user's in the Pebble app.
@@ -389,10 +389,8 @@ _Avoid_: precision.
 **Quick setup**:
 Add value's group of the plugins with a Preset, after the complications and before the other
 plugins; Add values opens on their presets, with each value at each place under More options.
-A slot whose values are all Supported values keeps its Look, Icon and Bold under More options
-too, since WarnWeather picked them; More options opens by itself where those hold picks of the
-user's own or the Slot text holds words of the user's own (`plugin-value-page.js` quickSetup,
-ownPicks).
+A slot whose values are all Supported values keeps its Bold under More options too, which opens
+by itself while Bold is on; its Look and Icon stay in view (`plugin-value-page.js` quickSetup).
 _Avoid_: easy mode, wizard.
 
 **Preset (Plugin value)**:

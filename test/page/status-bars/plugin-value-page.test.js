@@ -804,10 +804,9 @@ test('the line under the slot text: what the watch shows, of how many of the slo
   assert.equal(card([WIFI_VALUE], '{1}', MID, icon).watch, 'On the watch: icon only.');
 });
 
-test('Quick setup: values WarnWeather supports keep the Look, the Icon and Bold under More options', (t) => {
+test('Quick setup: Bold waits under More options, the Look and the Icon stay in view above the values', (t) => {
   userData(t, { plugins: LISTED });
   const quick = (S) => page.quickSetup(S, BASALT, slotArgs);
-  const own = (S) => page.ownPicks(S, BASALT, slotArgs);
   const icon = { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' };
   const wifi = onValues([WIFI_VALUE], '{1}', icon);
   assert.equal(quick(wifi), true, 'Wi-Fi is a Quick setup value');
@@ -815,22 +814,18 @@ test('Quick setup: values WarnWeather supports keep the Look, the Icon and Bold 
   assert.equal(quick(onValues([WIFI_VALUE, BATTERY], '{1} {2}')), false, 'the phone\'s battery is not');
   assert.equal(quick(onValues(['c1'])), false, 'nor a complication');
   assert.equal(quick(onValues([])), false, 'nor no value');
-  assert.equal(own(wifi), false, 'Wi-Fi\'s own Look and icon, the value alone');
-  assert.equal(own(onValues([WIFI_VALUE, NEXT_EVENT], '{1} {2}', icon)), false, 'a blank between the values is no word');
-  assert.equal(own(onValues([WIFI_VALUE], '{1}')), true, 'a Look other than the one Wi-Fi starts on');
-  assert.equal(own(onValues([WIFI_VALUE], '{1}', { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'switch' })), true,
-    'an icon other than its own');
-  assert.equal(own(onValues([WIFI_VALUE], 'Wi-Fi {1}', icon)), true, 'words of the user\'s own');
-  assert.equal(own(Object.assign({}, wifi, { threshPluginValueBoldMode: 'always' })), true, 'Bold on');
-  const folded = dialogHtml(wifi, MID);
-  inOrder(folded, ['<span>Values</span>', 'data-vw="' + MID + '"', 'More options', '2 more']);
-  assert.equal(folded.indexOf('data-k="' + MID_KEYS.look + '"'), -1, 'the Look waits behind More options');
-  const opened = dialogHtml(onValues([WIFI_VALUE], 'Wi-Fi {1}', icon), MID);
-  inOrder(opened, ['<span>Values</span>', 'data-k="' + MID_KEYS.look + '"', 'data-select="' + MID_KEYS.icon + '"',
-    'Fewer options']);
-  const text = dialogHtml(onValues([NEXT_EVENT], '{1}', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'calendar' }), MID);
-  inOrder(text, ['<span>Values</span>', 'data-vf="' + MID + '"', 'More options', '3 more']);
-  assert.equal(text.indexOf('data-k="threshPluginValueBoldMode"'), -1, 'and Bold, where the slot prints text');
+  const both = { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'calendar' };
+  const look = 'data-k="' + MID_KEYS.look + '"';
+  const iconRow = 'data-select="' + MID_KEYS.icon + '"';
+  const bold = 'data-k="threshPluginValueBoldMode"';
+  const folded = dialogHtml(onValues([NEXT_EVENT], 'Dentist {1}', both), MID);
+  inOrder(folded, [look, iconRow, '<span>Values</span>', 'data-vf="' + MID + '"', 'More options', '1 more']);
+  assert.equal(folded.indexOf(bold), -1, 'Bold waits behind More options, with words of the user\'s own too');
+  const opened = dialogHtml(onValues([NEXT_EVENT], '{1}', Object.assign({ threshPluginValueBoldMode: 'always' }, both)), MID);
+  inOrder(opened, [look, iconRow, '<span>Values</span>', bold, 'Fewer options']);
+  const alone = dialogHtml(wifi, MID);
+  inOrder(alone, [look, iconRow, '<span>Values</span>', 'data-vw="' + MID + '"']);
+  assert.equal(alone.indexOf('More options'), -1, 'the Icon look prints no text: no Bold, so nothing to fold');
 });
 
 test('Updates: a row for each plugin the slot reads on a schedule, named once there are several', (t) => {

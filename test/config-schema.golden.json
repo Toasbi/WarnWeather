@@ -9844,13 +9844,7 @@
               },
               {
                 "type": "subheader",
-                "text": "",
-                "moreOpenWhen": {
-                  "when": "pluginValueOwnPicks",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                }
+                "text": ""
               },
               {
                 "type": "segmented",
@@ -9878,12 +9872,6 @@
                 "onChange": "pluginValueFit",
                 "onChangeArgs": {
                   "slotKey": "@"
-                },
-                "more": {
-                  "when": "pluginValueQuickSetup",
-                  "args": {
-                    "slotKey": "@"
-                  }
                 }
               },
               {
@@ -9916,12 +9904,6 @@
                 "showWhen": {
                   "key": "@PluginValueLook",
                   "ne": "text"
-                },
-                "more": {
-                  "when": "pluginValueQuickSetup",
-                  "args": {
-                    "slotKey": "@"
-                  }
                 }
               },
               {

@@ -543,11 +543,11 @@ of its `more` items (for a nav row, one of its dialog's) held a non-default valu
 opened, so a customised setting is never tucked away.
 
 A card's `moreOpenWhen` (its subheader's, or for the first card its section's), a show-when
-condition, decides instead whether it opens with them out: a fold whose rows start on picks of
-their own (a Plugin value slot's Quick setup values). Its `moreKey` names a setting the fold is
-kept by, so the fold starts anew for each value that setting takes (Add values' Values card, for
-each plugin its Plugin row picks). Each fold is otherwise kept as the user left it for the
-page's life.
+condition, decides instead whether it opens with them out: a fold whose rows store nothing to
+compare (Add values' Values card, open where the slot holds a value its presets don't show). Its
+`moreKey` names a setting the fold is kept by, so the fold starts anew for each value that
+setting takes (the same card, for each plugin its Plugin row picks). Each fold is otherwise kept
+as the user left it for the page's life.
 
 #### Panes
 
