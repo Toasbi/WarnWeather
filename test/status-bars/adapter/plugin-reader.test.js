@@ -51,6 +51,15 @@ test('failure: a {stage, code} value, UNKNOWN for a missing code', () => {
   assert.deepEqual(pluginReader.failure(42), { stage: 'plugin', code: 'UNKNOWN' });
 });
 
+test('failure: a plugin\'s own error, which may carry its words, comes out UNKNOWN', () => {
+  // The Pebble app hands on what a plugin's respond.error names as its code, and log lines
+  // print the code.
+  ['Kitchen lamp is off', 'room_3', 'E42', 'TIMEOUT: 52.52,13.40', 'x\nPERMISSION_DENIED'].forEach((code) => {
+    assert.deepEqual(pluginReader.failure(code), { stage: 'plugin', code: 'UNKNOWN' }, JSON.stringify(code));
+  });
+  assert.deepEqual(pluginReader.failure('RATE_LIMITED'), { stage: 'plugin', code: 'RATE_LIMITED' });
+});
+
 // --- watch -------------------------------------------------------------------
 
 test('watch passes the category, item and properties through and relays data', () => {

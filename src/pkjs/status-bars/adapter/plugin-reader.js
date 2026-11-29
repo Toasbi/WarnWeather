@@ -131,12 +131,18 @@ function pebbleOf(deps) {
 }
 
 /**
- * @param {string} [code] The plugin system's error code (PLUGIN_UNAVAILABLE,
- *   PERMISSION_DENIED, TIMEOUT, ...).
+ * The shape of the plugin system's error codes (PLUGIN_UNAVAILABLE, PERMISSION_DENIED, TIMEOUT,
+ * ...). A plugin's own error reaches us as the code it chose, so anything else is UNKNOWN: a log
+ * line names the code, and must not carry a plugin's words.
+ */
+var CODE = /^[A-Z][A-Z_]*$/;
+
+/**
+ * @param {string} [code] The plugin system's error code (CODE).
  * @returns {{stage: string, code: string}} The failure value a reader reports.
  */
 function failure(code) {
-    return { stage: 'plugin', code: typeof code === 'string' && code ? code : 'UNKNOWN' };
+    return { stage: 'plugin', code: typeof code === 'string' && CODE.test(code) ? code : 'UNKNOWN' };
 }
 
 /**

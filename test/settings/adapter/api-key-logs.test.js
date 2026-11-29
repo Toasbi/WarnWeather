@@ -66,6 +66,14 @@ test('redactForLog masks each slot\'s Plugin value values and slot text: another
   assert.equal(blob.statusTopLeftPluginValueValues, values, 'the real blob keeps the values');
 });
 
+test('redactForLog masks the plugins\' Updates: which other apps\' plugins the slots read', () => {
+  const claySettings = loadClaySettings();
+  const every = '6f1b8c2e-1d2a-4c3b-9e8f-0a1b2c3d4e5f=15~a4b3c2d1-0000-4000-8000-123456789abc=60';
+  const blob = { pluginValueEvery: every, statusTopLeftPluginValueLook: 'text' };
+  assert.deepEqual(claySettings.redactForLog(blob), { pluginValueEvery: '<set>', statusTopLeftPluginValueLook: 'text' });
+  assert.equal(blob.pluginValueEvery, every, 'the real blob keeps the Updates');
+});
+
 test('redactForLog hides each place the user typed, as it does the keys', () => {
   const claySettings = loadClaySettings();
   const blob = { location: '52.55,13.40', savedLocation1: 'Some Street 1, Berlin', savedLocation2: '',
