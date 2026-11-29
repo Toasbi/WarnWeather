@@ -7,25 +7,51 @@ import os.path
 import json
 import re
 
-from waflib import Logs
+from waflib import Logs, Task
 from waflib.TaskGen import after_method, before_method, feature
 
 top = '.'
 out = 'build'
 
 
-# The SDK's process_js puts webpack's source map (pebble-js-app.js.map, 2.8 MB at 2.0.0)
-# into the .pbw beside the JS. Nothing reads it there: pebble-tool maps `pebble logs`
-# stack traces from build/pebble-js-app.js.map, which the merge task still writes, and
-# the appstore reads appinfo.json. Bundled, it took the 2.0.0 .pbw to 5.5 MB, past the
-# appstore upload's 4.5 MB request limit (FUNCTION_PAYLOAD_TOO_LARGE).
+class strip_js_comments(Task.Task):
+    """The pbw's copy of webpack's bundle, without its comments (scripts/strip-js-comments.js)."""
+    color = 'BLUE'
+
+    def run(self):
+        self.outputs[0].parent.mkdir()
+        return self.exec_command(['node', self.script.abspath(), self.env.NODE_PATH,
+                                  self.inputs[0].abspath(), self.outputs[0].abspath()])
+
+
+# What the pbw gets of the phone JS. The SDK's process_js puts webpack's source map
+# (pebble-js-app.js.map, 2.8 MB at 2.0.0) into the .pbw beside the JS; nothing reads it there
+# (pebble-tool maps `pebble logs` stack traces from build/pebble-js-app.js.map, which the merge
+# task still writes, and the appstore reads appinfo.json), and bundled it took the 2.0.0 .pbw to
+# 5.5 MB, past the appstore upload's 4.5 MB request limit (FUNCTION_PAYLOAD_TOO_LARGE), so it
+# stays out. The bundle itself goes in as build/pbw/pebble-js-app.js, the same without its
+# comments (1.5 MB of 4 MB at 3.7.0; the pbw stores its files uncompressed): every token keeps
+# its line and column there, so the map still fits it. The pbw names the file by its base name.
 @feature('js')
 @after_method('process_js')
 @before_method('make_pbl_bundle')
-def drop_js_source_map_from_pbw(task_gen):
+def pbw_js(task_gen):
     js = getattr(task_gen, 'js', None)
-    if js:
-        task_gen.js = [n for n in task_gen.to_nodes(js) if not n.name.endswith('.js.map')]
+    if not js:
+        return
+    script = task_gen.bld.path.find_node('scripts/strip-js-comments.js')
+    nodes = []
+    for node in task_gen.to_nodes(js):
+        if node.name.endswith('.js.map'):
+            continue
+        if node.name == 'pebble-js-app.js':
+            stripped = node.parent.make_node('pbw').make_node(node.name)
+            task = task_gen.create_task('strip_js_comments', node, stripped)
+            task.script = script
+            task.dep_nodes = [script]
+            node = stripped
+        nodes.append(node)
+    task_gen.js = nodes
 
 
 def options(ctx):

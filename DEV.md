@@ -35,6 +35,11 @@ Build `.pbw` (dev profile):
 mise build
 ```
 
+The pbw carries the phone JS without its comments (`scripts/strip-js-comments.js`, run by
+`wscript`'s `pbw_js`), which keeps it under the appstore's 4.4 MB upload limit that
+`scripts/build.sh` checks. `build/pebble-js-app.js` keeps them, and every token stays on its line
+and in its column, so `pebble logs` still maps stack traces through `build/pebble-js-app.js.map`.
+
 Clean and rebuild:
 ```bash
 mise rebuild
