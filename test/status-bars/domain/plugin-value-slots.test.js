@@ -92,6 +92,29 @@ test('the source a value is read from: the first entry, the one it names, or a c
   assert.equal(slots.sourceOfValue(value({ position: 0, id: 'room/3' })).key,
     HUE + '#' + encodeURIComponent('room/3') + '/home/room_lights/on');
   assert.equal(slots.sourceOfValue(value({ source: 'c4', path: '' })).complication, 4);
-  assert.equal(slots.sourceOfValue(value({ position: 2 })), null, 'a later list position is not read yet');
+  assert.equal(slots.sourceOfValue(value({ position: 2 })).key, HUE + '@2/home/room_lights/on', 'a later list position');
   assert.equal(slots.sourceOfValue(null), null);
+});
+
+test('each plugin\'s Updates: one setting for every slot, a complication\'s under the Preferences plugin', () => {
+  const TIDE = '5a1d3c2e-9b8f-4e7d-a6c5-b4a3f2e1d0c9';
+  assert.equal(slots.EVERY_KEY, 'pluginValueEvery');
+  assert.deepEqual(slots.everiesOf(HUE.toUpperCase() + '=15~' + TIDE + '=180'), { [HUE]: '15', [TIDE]: '180' },
+    'each uuid in lower case');
+  assert.deepEqual(slots.everiesOf(['x=15', HUE + '=45', HUE, '=15', TIDE + '=360', ''].join('~')), { [TIDE]: '360' },
+    'only a uuid with an Updates choice');
+  [undefined, null, '', 5].forEach((text) => assert.deepEqual(slots.everiesOf(text), {}, String(text)));
+  assert.equal(slots.formatEveries({ [TIDE]: '180', [HUE]: '15' }), HUE + '=15~' + TIDE + '=180', 'in the uuids\' order');
+  assert.equal(slots.formatEveries({}), '');
+  assert.deepEqual(slots.everiesOf(slots.formatEveries({ [TIDE]: '180', [HUE]: '15' })), { [HUE]: '15', [TIDE]: '180' });
+  assert.equal(slots.pluginOf(value({})), HUE);
+  assert.equal(slots.pluginOf(value({ source: 'c3', path: '' })), pluginValues.PREFERENCES);
+  const S = { [slots.EVERY_KEY]: HUE + '=15~' + pluginValues.PREFERENCES + '=360' };
+  const set = { text: '{1}', values: [], look: undefined, icon: undefined, every: undefined };
+  assert.equal(slots.everyFor(S, set, value({})), '15', 'its plugin\'s');
+  assert.equal(slots.everyFor(S, set, value({ source: 'c3', path: '' })), '360', 'the Complications entry\'s');
+  assert.equal(slots.everyFor(S, set, value({ source: TIDE })), undefined, 'none set: the default');
+  assert.equal(slots.everyFor(null, set, value({})), undefined);
+  assert.equal(slots.everyFor(S, Object.assign({}, set, { every: '30' }), value({})), '30',
+    'a slot that reads the settings it kept before reads its own');
 });

@@ -206,7 +206,8 @@ function keptField(f, r, property) {
  * until when the plugin said it holds (plugin-reads.js timeOf). A value kept before a number
  * named as a moment was read as one gets its moment here too, and a bearing with no words of
  * the plugin's its compass point (bearingWords). Muninn's -1 is no number (MUNINN_STATS), and
- * its drain rate a charge a day ('%/d').
+ * its drain rate a charge a day ('%/d'). A span's start keeps its end (endTime, epoch ms) where
+ * it comes after the start.
  * @param {*} value What was stored (parsed JSON), or a value just read.
  * @returns {?{source: string, reading: Object, at: number, validUntil: ?number}} The value,
  *   or null when it is none: no reading that brings a text, a moment, a number or a state.
@@ -215,6 +216,7 @@ function valueOf(value) {
     var r = value && value.reading;
     var at = pluginReads.timeOf(value && value.at);
     var reading = {};
+    var end;
     if (!value || typeof value.source !== 'string' || !r || typeof r !== 'object' || at === null) {
         return null;
     }
@@ -225,18 +227,22 @@ function valueOf(value) {
     if (!FIELDS.some(function (f) { return !f.of && reading[f.name] !== null; })) {
         return null;
     }
+    // A span's end (plugin-value-source.js heard: in epoch seconds as the plugin sent it, or the
+    // milliseconds a value keeps), kept only after its start.
+    end = epochMs(r.endTime);
+    if (end !== null && reading.time !== null && end > reading.time) { reading.endTime = end; }
     return { source: value.source, reading: reading, at: at, validUntil: pluginReads.timeOf(value.validUntil) };
 }
 
 /**
  * @param {?Object} a A reading (valueOf's), or null.
  * @param {?Object} b Another, or null.
- * @returns {boolean} Whether the two say the same, field by field (FIELDS): a reading's fields
- *   come in another order once it has been through storage.
+ * @returns {boolean} Whether the two say the same, field by field (FIELDS) and a span's end: a
+ *   reading's fields come in another order once it has been through storage.
  */
 function sameReading(a, b) {
     if (!a || !b) { return !a && !b; }
-    return FIELDS.every(function (f) { return a[f.name] === b[f.name]; });
+    return FIELDS.every(function (f) { return a[f.name] === b[f.name]; }) && (a.endTime || null) === (b.endTime || null);
 }
 
 module.exports = {

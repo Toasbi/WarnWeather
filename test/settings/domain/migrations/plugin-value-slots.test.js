@@ -61,7 +61,9 @@ test('the set\'s icon None, the value alone, is the Text look a slot starts on; 
   assert.deepEqual(blob, Object.assign({ statusTopLeft: 'pluginValue' }, own('statusTopLeft', { plugin: SET.plugin,
     id: SET.id, every: '30' })));
   const level = statusLines.wantedPluginValues(blob, { platform: 'basalt' })[0];
-  assert.equal(pluginValues.iconId(level.pick, null), catalog.ICONS.PLUGIN_TEXT, 'the Text look: no icon drawn');
+  assert.equal(level.slotKey, 'statusTopLeft');
+  assert.equal(pluginValues.iconId(pluginValues.pickOf(blob, level.slotKey), null), catalog.ICONS.PLUGIN_TEXT,
+    'the Text look: no icon drawn');
   const wifi = Object.assign({ statusTopLeft: 'pluginValue' }, SHARED, { pluginValueIcon: 'wifi' });
   move(wifi);
   assert.deepEqual([wifi.statusTopLeftPluginValueLook, wifi.statusTopLeftPluginValueIcon], ['both', 'wifi']);
@@ -98,7 +100,8 @@ test('a migrated install reads what it read: each slot asks for the set\'s sourc
   const blob = Object.assign({ statusTopLeft: 'pluginValue', statusTopRight: 'pluginValue' }, SHARED);
   move(blob);
   const wanted = statusLines.wantedPluginValues(blob, { platform: 'basalt' });
-  assert.deepEqual(wanted.map((slot) => [slot.slotKey, slot.source.key, slot.pick.look, slot.pick.icon, slot.pick.every]), [
+  assert.deepEqual(wanted.map((slot) => [slot.slotKey, slot.source.key, pluginValues.pickOf(blob, slot.slotKey).look,
+    pluginValues.pickOf(blob, slot.slotKey).icon, slot.every]), [
     ['statusTopLeft', SET.plugin + '/' + SET.id, 'both', 'plug', '30'],
     ['statusTopRight', SET.plugin + '/' + SET.id, 'both', 'plug', '30']]);
 });

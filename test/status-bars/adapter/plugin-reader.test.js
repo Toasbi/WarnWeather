@@ -749,6 +749,19 @@ test('readingOf: null where the plugin did not send the property; anything else 
     longText: 'ok' }), 'v'), reading({ short: 87, number: '87', unit: 3, long: undefined }), 'fields of the wrong type');
 });
 
+test('readingBeside: another property of the instance a property is read from, never another instance\'s', () => {
+  const at = (s) => ({ timestamp: { value: s } });
+  const events = { pluginUuid: 'p', instances: [{ instanceId: 'e1', properties: { title: { shortText: { text: 'x' } } } },
+    { instanceId: 'e2', properties: { starts_at: at(1795453201) } },
+    { instanceId: 'e3', properties: { starts_at: at(1795460401), ends_at: at(1795464001) } }] };
+  assert.equal(pluginReader.readingBeside(events, 'starts_at', 'ends_at'), null,
+    'the first that brings the start has no end: none, never the next one\'s');
+  assert.equal(pluginReader.readingBeside(events, 'starts_at', 'ends_at', 2).time, 1795464001, 'by its place');
+  assert.equal(pluginReader.readingBeside(events, 'starts_at', 'ends_at', undefined, 'e3').time, 1795464001, 'by its id');
+  assert.equal(pluginReader.readingBeside(events, 'starts_at', 'ends_at', 5), null, 'a place the update has not');
+  assert.equal(pluginReader.readingBeside(null, 'starts_at', 'ends_at'), null);
+});
+
 // --- validUntilOf ------------------------------------------------------------
 
 test('validUntilOf: the envelope\'s validUntilMs when it is a time', () => {

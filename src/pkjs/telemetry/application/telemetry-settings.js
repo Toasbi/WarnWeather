@@ -19,7 +19,7 @@
 // unitEnabled — a Show unit toggle, read like the bake prints the slot.
 var slotText = require('../../status-bars/domain/slot-text.js');
 var batteryDays = require('../../status-bars/domain/battery-days.js');
-// wantedPluginValues: the Plugin value slots shown with a source picked.
+// wantedPluginValues: the values the Plugin value slots shown read.
 var statusLines = require('../../status-bars/domain/status-lines.js');
 // LOOKS, lookOf, drawsIcon, ICON_FORMS, iconName: the Looks those slots take and the icons they
 // draw.
@@ -241,8 +241,21 @@ function takenInOrder(choices, taken) {
 }
 
 /**
+ * @param {Object} settings Settings.
+ * @param {Array<{slotKey: string}>} reads The values the Plugin value slots read
+ *   (status-lines.js wantedPluginValues).
+ * @returns {Array<{pick: Object}>} Each slot that reads one, once, with its Look, icon and
+ *   label (plugin-values.js pickOf), in the reads' order.
+ */
+function readingSlots(settings, reads) {
+    var keys = [];
+    reads.forEach(function (read) { if (keys.indexOf(read.slotKey) === -1) { keys.push(read.slotKey); } });
+    return keys.map(function (slotKey) { return { pick: pluginValues.pickOf(settings, slotKey) }; });
+}
+
+/**
  * The Looks Plugin value slots take (each slot's Look row: plugin-values.js lookOf).
- * @param {Array<{pick: Object}>} slots The slots (status-lines.js wantedPluginValues).
+ * @param {Array<{pick: Object}>} slots The slots (readingSlots).
  * @returns {string} takenInOrder's.
  */
 function pluginValueLooks(slots) {
@@ -252,7 +265,7 @@ function pluginValueLooks(slots) {
 /**
  * The icons Plugin value slots draw (each slot's Icon row: plugin-values.js iconName), in the
  * Looks with one: a slot in the Text look draws none.
- * @param {Array<{pick: Object}>} slots The slots (status-lines.js wantedPluginValues).
+ * @param {Array<{pick: Object}>} slots The slots (readingSlots).
  * @returns {string} takenInOrder's.
  */
 function pluginValueIcons(slots) {
@@ -284,9 +297,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // radio (every other watch keeps its screens as a custom layout, the customView fields
     // below). Elsewhere these three are leftovers, or a constant 'custom'.
     var isAplite = env.platform === 'aplite';
-    // The Plugin value slots a bar the watch is sent shows with a source picked
+    // The Plugin value slots a bar the watch is sent shows with a value read
     // (status-lines.js wantedPluginValues), on every watch but aplite, which has no such slot.
-    var pluginSlots = isAplite ? null : statusLines.wantedPluginValues(safe, watchInfo);
+    var pluginSlots = isAplite ? null : readingSlots(safe, statusLines.wantedPluginValues(safe, watchInfo));
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
     var onDemandCode = onDemand.telemetryCode(safe, env);

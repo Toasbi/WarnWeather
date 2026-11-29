@@ -137,6 +137,23 @@
     var INSTANCE_MARK = '#';
 
     /**
+     * What goes between a source's plugin and the place it reads in its item's list, past the
+     * first, in the source's key (sourceOf): no uuid has it, and the place is digits, so the key's
+     * parts stay where every reader of it looks (plugin-value-reads.js pathOf).
+     */
+    var POSITION_MARK = '@';
+
+    /** The furthest place in an item's list a value reads (a plugin lists 16 at most). */
+    var MAX_POSITION = 16;
+
+    /**
+     * The two properties of an item that make a span of time (the Calendar's event): a value of
+     * its start is read with its end, so its Time until says "now" until the end
+     * (plugin-value-text.js momentMark).
+     */
+    var SPAN = { start: 'starts_at', end: 'ends_at' };
+
+    /**
      * Why the Value row greys out a complication (plugin-value-list.js complicationsFor), besides
      * a permission's name: a permission another app's plugin defines (the Pebble app keys it
      * '<uuid>:<Name>', plugin-reads.js undeclared), which this app can never declare.
@@ -217,15 +234,17 @@
 
     /**
      * The source a slot picks (its plugin, the value of it: valueId's, and which of the source's
-     * instances).
-     * @param {?PluginValuePick} pick What the slot picks (pickOf).
+     * instances: by its id, or by its place in the item's list).
+     * @param {?{plugin: *, id: *, instance: *, position: *}} pick What the slot picks (pickOf), or
+     *   a value of a slot's (plugin-value-slots.js sourceOfValue), which may name a place.
      * @returns {?{plugin: string, id: string, category: string, item: string, property: string,
-     *   instance: string, key: string, complication: ?number}} The source, or null while none is
-     *   picked. `instance` is the id of the instance it picks, '' for the first (the first that
-     *   has the value, where the Which row offers others: whichMayOffer), and for a complication,
-     *   which names its own. `key` names it whole, plugin, instance and
-     *   value, for the records kept of it. `complication` is the place of the complication it
-     *   picks (complicationId), or null for a value of a plugin's own.
+     *   instance: string, position: number, key: string, complication: ?number}} The source, or
+     *   null while none is picked. `instance` is the id of the instance it picks, '' for none, and
+     *   for a complication, which names its own. `position` is the place in the item's list it
+     *   reads where it names no instance: 1 for the first (the first that has the value, where the
+     *   Which row offers others: whichMayOffer), up to MAX_POSITION. `key` names it whole, plugin,
+     *   instance or place and value, for the records kept of it. `complication` is the place of
+     *   the complication it picks (complicationId), or null for a value of a plugin's own.
      */
     function sourceOf(pick) {
         var plugin = pick && pick.plugin;
@@ -233,6 +252,7 @@
         var parts = typeof id === 'string' ? id.split('/') : [];
         var complication;
         var instance;
+        var position;
         if (typeof plugin !== 'string' || !plugin || parts.length !== 3
                 || !parts[0] || !parts[1] || !parts[2]) {
             return null;
@@ -240,9 +260,19 @@
         complication = plugin.toLowerCase() === PREFERENCES && id === complicationId(parts[2])
             && /^[0-9]$/.test(parts[2]) ? Number(parts[2]) : null;
         instance = complication === null && instanceIdOk(pick.instance) ? pick.instance : '';
+        position = complication === null && !instance && positionOk(pick.position) ? pick.position : 1;
         return { plugin: plugin, id: id, category: parts[0], item: parts[1], property: parts[2],
-            instance: instance, complication: complication,
-            key: plugin + (instance ? INSTANCE_MARK + encodeURIComponent(instance) : '') + '/' + id };
+            instance: instance, position: position, complication: complication,
+            key: plugin + (instance ? INSTANCE_MARK + encodeURIComponent(instance)
+                : (position > 1 ? POSITION_MARK + position : '')) + '/' + id };
+    }
+
+    /**
+     * @param {*} position A place in an item's list, as a slot's value keeps it.
+     * @returns {boolean} Whether it is one a value reads: 1 to MAX_POSITION.
+     */
+    function positionOk(position) {
+        return typeof position === 'number' && position % 1 === 0 && position >= 1 && position <= MAX_POSITION;
     }
 
     /** What ends a text cut short (fitText): the ellipsis, which the watch's fonts draw. */
@@ -801,6 +831,8 @@
         showsLabel: showsLabel,
         labelText: labelText,
         slotTextOf: slotTextOf,
+        MAX_POSITION: MAX_POSITION,
+        SPAN: SPAN,
         heldUntil: heldUntil,
         shownReading: shownReading,
         shownFrom: shownFrom

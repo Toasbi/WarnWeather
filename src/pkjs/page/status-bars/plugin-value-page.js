@@ -880,7 +880,7 @@
             var source = pluginSlots.sourceOfValue(value);
             var kept = source && values && Object.prototype.hasOwnProperty.call(values, source.key)
                 ? values[source.key] : null;
-            return source ? pluginValues.shownFrom(kept, source, slot.every, now) : null;
+            return source ? pluginValues.shownFrom(kept, source, pluginSlots.everyFor(S, slot, value), now) : null;
         });
         return pluginText.bakeSlot(slot, readings, cap, S, now);
     }

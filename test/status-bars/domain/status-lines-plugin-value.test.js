@@ -283,9 +283,30 @@ test('wantedPluginValues: the slots of the bars the watch is sent that hold it w
     viewUpper0: 'bar4', viewLower0: 'weather', statusBar4Made: true }, slot('statusBar4Left'));
   assert.deepEqual(wanted(bar4, EMERY), ['statusBar4Left'], 'a slot of bars 4 to 6 alone, on the watch that has them');
   assert.deepEqual(wanted(bar4, BASALT), [], 'none on another');
-  const two = statusLines.wantedPluginValues(Object.assign(slot('statusForecastLeft', { icon: 'plug' }),
+  const two = statusLines.wantedPluginValues(Object.assign(slot('statusForecastLeft', { every: '15' }),
     slot('statusTopRight', { id: 'phone/phone_state/cell' })), BASALT);
-  assert.deepEqual(two.map((s) => [s.slotKey, s.source.key, s.pick.icon]),
-    [['statusForecastLeft', KEY, 'plug'], ['statusTopRight', PHONE + '/phone/phone_state/cell', undefined]],
-    'each with what it picks and its source, in the lines\' order');
+  assert.deepEqual(two.map((s) => [s.slotKey, s.source.key, s.every]),
+    [['statusForecastLeft', KEY, '15'], ['statusTopRight', PHONE + '/phone/phone_state/cell', undefined]],
+    'each with its source and its Updates, in the lines\' order');
+});
+
+test('a slot with its values set: a read for each of its values, each at its plugin\'s Updates', () => {
+  const TIDE = '5a1d3c2e-9b8f-4e7d-a6c5-b4a3f2e1d0c9';
+  const TIDE_KEY = TIDE + '/tide/next_high/time';
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const settings = { statusTopLeft: 'empty', statusTopRight: 'empty', statusTopMid: 'pluginValue',
+    [keys.values]: [PHONE + '!' + ID + '!1', TIDE + '!tide/next_high/time!1', PHONE + '!' + ID + '!3'].join('~'),
+    [keys.text]: '{1} {2} {3}', [keys.every]: '15', pluginValueEvery: TIDE + '=180' };
+  const reads = (S) => statusLines.wantedPluginValues(S, BASALT).map((r) => [r.slotKey, r.source.key, r.every]);
+  assert.deepEqual(reads(settings), [['statusTopMid', KEY, undefined], ['statusTopMid', TIDE_KEY, '180'],
+    ['statusTopMid', PHONE + '@3/' + ID, undefined]],
+  'the plugin\'s Updates; the slot\'s own from before goes unread; the third entry in the list, its own source');
+  assert.deepEqual(statusLines.pickedPluginValues(Object.assign({}, settings, { statusTopMid: 'empty',
+    statusHealthLeft: 'pluginValue', [catalog.pluginValueKeys('statusHealthLeft').values]: PHONE + '!' + ID + '!1' }))
+    .map((r) => [r.slotKey, r.source.key]), [['statusHealthLeft', KEY]], 'a slot of a bar no screen shows is picked');
+  // Five hours on: within three of the Tide's Updates (9 hours), past the three hours the others keep a value.
+  const read = { at: NOW.getTime() - 5 * HOUR };
+  const f = facts({ [KEY]: value({ short: '87%' }, read),
+    [TIDE_KEY]: value({ short: 'high' }, Object.assign({ source: TIDE_KEY }, read)) });
+  assert.equal(bakeTop(settings, f).slots[1].text, '-- high --');
 });

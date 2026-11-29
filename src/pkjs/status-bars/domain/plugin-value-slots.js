@@ -24,6 +24,11 @@
 // A slot whose values setting is not set yet reads the settings it kept before
 // (fromOldKeys): one value, and the label it printed in place of a value that is on or off.
 //
+// How often a plugin's values are read is the plugin's, one setting for every slot (EVERY_KEY:
+// 'uuid=15~uuid=60', each an Updates choice, plugin-values.js EVERY_CHOICES); a complication's
+// under the Preferences plugin's uuid, whose entry the list calls Complications. A slot that
+// reads the settings it kept before reads its own (everyFor).
+//
 // Pure. ES5 only (aplite PKJS); dual context, as plugin-values.js is, for the settings page
 // (window.PluginValueSlots).
 (function () {
@@ -52,8 +57,11 @@
     var COMPLICATION = /^c([0-9])$/;
     var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-    /** A list position: 1 to the most entries a plugin's item keeps (16). */
+    /** A list position: 1 to the most entries a plugin's item keeps (plugin-values.js MAX_POSITION). */
     var POSITION = /^(?:[1-9]|1[0-6])$/;
+
+    /** The setting each plugin's Updates are kept in, '~' between the plugins, '=' after each uuid. */
+    var EVERY_KEY = 'pluginValueEvery';
     var DECIMALS = /^[0-3]?$/;
 
     /** Every format a value may keep: each shape's (value-format.js FORMATS). */
@@ -274,19 +282,66 @@
 
     /**
      * The source a value is read from (plugin-values.js sourceOf): its plugin's item and property,
-     * the first of the item's entries or the one it names; a complication's place.
+     * at its place in the item's list or the entry it names; a complication's place.
      * @param {?SlotValue} value A value.
-     * @returns {?Object} The source; null for none, and for a list position after the first,
-     *   which the reads do not keep yet.
+     * @returns {?Object} The source; null for none.
      */
     function sourceOfValue(value) {
         var complication = value ? complicationOf(value.source) : null;
-        if (!value || (complication === null && value.position > 1)) { return null; }
+        if (!value) { return null; }
         if (complication !== null) {
             return pluginValues.sourceOf({ plugin: pluginValues.PREFERENCES,
                 id: pluginValues.complicationId(complication) });
         }
-        return pluginValues.sourceOf({ plugin: value.source, id: value.path, instance: value.id });
+        return pluginValues.sourceOf({ plugin: value.source, id: value.path, instance: value.id,
+            position: value.position });
+    }
+
+    /**
+     * @param {SlotValue} value A value.
+     * @returns {string} The plugin whose Updates it is read by (EVERY_KEY): its own, or for a
+     *   complication the Preferences plugin, whose entry the list calls Complications.
+     */
+    function pluginOf(value) {
+        return complicationOf(value.source) !== null ? pluginValues.PREFERENCES : value.source;
+    }
+
+    /**
+     * @param {*} text The plugins' Updates setting as stored (EVERY_KEY).
+     * @returns {Object<string, string>} Each plugin's Updates choice, by its uuid in lower case:
+     *   only well-formed entries, each an EVERY_CHOICES entry.
+     */
+    function everiesOf(text) {
+        var out = {};
+        (typeof text === 'string' && text ? text.split(VALUE_SEP) : []).forEach(function (entry) {
+            var at = entry.indexOf('=');
+            var plugin = at > 0 ? entry.slice(0, at).toLowerCase() : '';
+            var every = at > 0 ? entry.slice(at + 1) : '';
+            if (UUID.test(plugin) && pluginValues.EVERY_CHOICES.indexOf(every) !== -1) { out[plugin] = every; }
+        });
+        return out;
+    }
+
+    /**
+     * @param {Object<string, string>} everies Each plugin's Updates choice, by its uuid.
+     * @returns {string} The setting that keeps them (EVERY_KEY), the plugins in their uuids'
+     *   order; '' for none.
+     */
+    function formatEveries(everies) {
+        return Object.keys(everies).sort().map(function (plugin) { return plugin + '=' + everies[plugin]; })
+            .join(VALUE_SEP);
+    }
+
+    /**
+     * How often a value of a slot is read (plugin-values.js everyMs reads it): the slot's own
+     * where it reads the settings it kept before (fromOldKeys), else its plugin's (EVERY_KEY).
+     * @param {?Object} settings Settings.
+     * @param {SlotModel} slot The slot (slotOf). @param {SlotValue} value One of its values.
+     * @returns {*} The Updates choice; undefined for none set, which everyMs reads as the default.
+     */
+    function everyFor(settings, slot, value) {
+        if (slot.every !== undefined) { return slot.every; }
+        return everiesOf(settings && settings[EVERY_KEY])[pluginOf(value).toLowerCase()];
     }
 
     var api = {
@@ -302,7 +357,12 @@
         asText: asText,
         fromOldKeys: fromOldKeys,
         slotOf: slotOf,
-        sourceOfValue: sourceOfValue
+        sourceOfValue: sourceOfValue,
+        EVERY_KEY: EVERY_KEY,
+        pluginOf: pluginOf,
+        everiesOf: everiesOf,
+        formatEveries: formatEveries,
+        everyFor: everyFor
     };
 
     if (typeof module !== 'undefined' && module.exports) {

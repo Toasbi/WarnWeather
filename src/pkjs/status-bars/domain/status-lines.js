@@ -701,23 +701,26 @@ function wantsBatteryDays(settings, watchInfo) {
 }
 
 /**
- * The slots of the given lines that show the Plugin value with a source picked, each with
- * what it picks (plugin-values.js pickOf) and its source (sourceOf).
- * @param {Array<Object>} lines catalog line definitions
- * @param {Object} settings Clay settings blob
- * @param {Object} env platform environment
- * @returns {Array<{slotKey: string, pick: Object, source: Object}>} In the lines' order.
+ * A value a Plugin value slot reads: the slot, the value's source (plugin-value-slots.js
+ * sourceOfValue) and how often it is read (everyFor).
+ * @typedef {Object} PluginValueRead
+ * @property {string} slotKey The slot's settings key.
+ * @property {Object} source The source (plugin-values.js sourceOf).
+ * @property {*} every Its Updates choice (plugin-values.js everyMs reads it).
  */
-function pluginValueSlots(lines, settings, env) {
-  var out = [];
-  for (var l = 0; l < lines.length; l++) {
-    for (var s = 0; s < 3; s++) {
-      if (slotCode(lines[l], s, settings, env) !== 'pluginValue') { continue; }
-      var picked = pickedSlot(settings, lines[l].slots[s]);
-      if (picked) { out.push(picked); }
-    }
-  }
-  return out;
+
+/**
+ * @param {Object} settings Clay settings blob
+ * @param {string} slotKey A slot that holds the Plugin value.
+ * @param {Object} slot What it shows (plugin-value-slots.js slotOf).
+ * @param {Array<PluginValueRead>} out Where its values with a source go, in their order.
+ * @returns {void}
+ */
+function readsOfSlot(settings, slotKey, slot, out) {
+  slot.values.forEach(function (value) {
+    var source = pluginSlots.sourceOfValue(value);
+    if (source) { out.push({ slotKey: slotKey, source: source, every: pluginSlots.everyFor(settings, slot, value) }); }
+  });
 }
 
 /**
@@ -741,54 +744,44 @@ function pluginValueModels(lines, settings, env) {
 }
 
 /**
- * @param {Object} settings Clay settings blob
- * @param {string} slotKey A slot that holds the Plugin value.
- * @returns {?{slotKey: string, pick: Object, source: Object}} What it picks (plugin-values.js
- *   pickOf) and its source (sourceOf), or null while it picks none.
- */
-function pickedSlot(settings, slotKey) {
-  var pick = pluginValues.pickOf(settings, slotKey);
-  var source = pluginValues.sourceOf(pick);
-  return source ? { slotKey: slotKey, pick: pick, source: source } : null;
-}
-
-/**
- * Every slot that holds the Plugin value with a source picked, in every bar, whether the watch
- * is sent it or not (wantedPluginValues: those it is sent). What plugin-value-source.js keeps
- * the values and the reads of, so a value whose bar comes back shows at once.
+ * Every value of every slot that holds the Plugin value, in every bar, whether the watch is sent
+ * it or not (wantedPluginValues: those it is sent). What plugin-value-source.js keeps the values
+ * and the reads of, so a value whose bar comes back shows at once.
  * @param {?Object} settings Clay settings blob
- * @returns {Array<{slotKey: string, pick: Object, source: Object}>} In the bars' order.
+ * @returns {Array<PluginValueRead>} In the bars' order, each slot's in its values' order.
  */
 function pickedPluginValues(settings) {
   var out = [];
   if (!settings) { return out; }
   catalog.everySlotKey().forEach(function (slotKey) {
-    var picked = settings[slotKey] === 'pluginValue' ? pickedSlot(settings, slotKey) : null;
-    if (picked) { out.push(picked); }
+    if (settings[slotKey] === 'pluginValue') { readsOfSlot(settings, slotKey, pluginSlots.slotOf(settings, slotKey), out); }
   });
   return out;
 }
 
 /**
- * The Plugin value slots wanted on this watch: those of the bars the bake sends that show it
- * with a source picked (pluginValueSlots). What decides which values are worth reading
- * (plugin-value-source.js) and what telemetry reports. Whether this Pebble app reads plugins
- * is a fact of the phone, its callers' to add: the catalog's needsPlugins gate is taken as
- * passed.
+ * The values the Plugin value slots read on this watch: those of the slots of the bars the bake
+ * sends (pluginValueModels). What decides which values are worth reading (plugin-value-source.js)
+ * and what telemetry reports. Whether this Pebble app reads plugins is a fact of the phone, its
+ * callers' to add: the catalog's needsPlugins gate is taken as passed.
  * @param {Object} settings Clay settings blob
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result
- * @returns {Array<{slotKey: string, pick: Object, source: Object}>}
+ * @returns {Array<PluginValueRead>} In the lines' order, each slot's in its values' order.
  */
 function wantedPluginValues(settings, watchInfo) {
   var env;
+  var out = [];
   // Asked each minute (plugin-value-source.js): where no slot holds the item, no bake's walk. No
   // slot's default is the item.
   if (!settings || !catalog.everySlotKey().some(function (key) { return settings[key] === 'pluginValue'; })) {
-    return [];
+    return out;
   }
   env = platformLib.computeEnv(watchInfo);
   env.plugins = true;
-  return pluginValueSlots(catalog.bakedLines(settings, env), settings, env);
+  pluginValueModels(catalog.bakedLines(settings, env), settings, env).forEach(function (shown) {
+    readsOfSlot(settings, shown.slotKey, shown.slot, out);
+  });
+  return out;
 }
 
 /**
@@ -941,7 +934,8 @@ function buildStatusLines(payload, settings, watchInfo, now, facts) {
     pluginValueModels(lines, settings, env).forEach(function (shown) {
       shown.readings = shown.slot.values.map(function (value) {
         var source = pluginSlots.sourceOfValue(value);
-        return source ? pluginValues.shownFrom(plugin.valueOf(source), source, shown.slot.every, now.getTime()) : null;
+        return source ? pluginValues.shownFrom(plugin.valueOf(source), source,
+          pluginSlots.everyFor(settings, shown.slot, value), now.getTime()) : null;
       });
       shownSlots[shown.slotKey] = shown;
     });

@@ -49,7 +49,7 @@ test('PICK_DEFAULTS: what a slot that keeps none picks, as the rest of the rules
 
 test('sourceOf: the plugin and the value a slot picks, null while either is missing', () => {
   assert.deepEqual(pv.sourceOf(PICK), { plugin: UUID, id: 'muninn/stats/daysRemaining', category: 'muninn',
-    item: 'stats', property: 'daysRemaining', instance: '', key: UUID + '/muninn/stats/daysRemaining',
+    item: 'stats', property: 'daysRemaining', instance: '', position: 1, key: UUID + '/muninn/stats/daysRemaining',
     complication: null });
   [null, {}, { plugin: UUID }, { id: 'a/b/c' },
     { plugin: '', id: 'a/b/c' }, { plugin: UUID, id: '' },
@@ -61,8 +61,8 @@ test('sourceOf: the plugin and the value a slot picks, null while either is miss
 test('valueId: the id a slot keeps a value under, which sourceOf takes apart', () => {
   assert.equal(pv.valueId('muninn', 'stats', 'daysRemaining'), 'muninn/stats/daysRemaining');
   assert.deepEqual(pv.sourceOf({ plugin: UUID, id: pv.valueId('c', 'i', 'p') }),
-    { plugin: UUID, id: 'c/i/p', category: 'c', item: 'i', property: 'p', instance: '', key: UUID + '/c/i/p',
-      complication: null });
+    { plugin: UUID, id: 'c/i/p', category: 'c', item: 'i', property: 'p', instance: '', position: 1,
+      key: UUID + '/c/i/p', complication: null });
 });
 
 test('sourceOf: the instance a slot picks, written into the key where no reader of it looks', () => {
@@ -79,6 +79,25 @@ test('sourceOf: the instance a slot picks, written into the key where no reader 
     .length, pv.MAX_INSTANCE_ID, 'the longest id kept');
   assert.equal(pv.itemKeyOf(pv.sourceOf({ plugin: UUID.toUpperCase(), id: 'home/light/on', instance: 'a' })),
     UUID + '/home/light', 'the item it is of, by the uuid in lower case');
+});
+
+test('sourceOf: a place in the item\'s list past the first, written into the key where no reader of it looks', () => {
+  const third = pv.sourceOf({ plugin: UUID, id: 'calendar/event/title', position: 3 });
+  assert.equal(third.position, 3);
+  assert.equal(third.key, UUID + '@3/calendar/event/title');
+  assert.deepEqual(third.key.split('/').slice(-3), ['calendar', 'event', 'title'], 'the value\'s parts, last');
+  assert.equal(pv.itemKeyOf(third), UUID + '/calendar/event', 'of the same item as the first');
+  assert.equal(pv.sourceOf({ plugin: UUID, id: 'calendar/event/title', position: 1 }).key,
+    UUID + '/calendar/event/title', 'the first: the key it always had');
+  assert.equal(pv.sourceOf({ plugin: UUID, id: 'calendar/event/title', position: pv.MAX_POSITION }).position,
+    pv.MAX_POSITION, 'the furthest place');
+  [0, -1, 1.5, pv.MAX_POSITION + 1, '3', null, undefined].forEach((position) =>
+    assert.equal(pv.sourceOf({ plugin: UUID, id: 'calendar/event/title', position: position }).position, 1,
+      'the first: ' + String(position)));
+  assert.equal(pv.sourceOf({ plugin: UUID, id: 'home/light/on', instance: 'a', position: 3 }).position, 1,
+    'an entry named by its id reads no place');
+  assert.equal(pv.sourceOf({ plugin: pv.PREFERENCES, id: pv.complicationId(2), position: 3 }).position, 1,
+    'nor does a complication');
 });
 
 test('whichMayOffer: the Which row picks one of a source\'s things, but never by its name, nor where the first is the one that matters', () => {
@@ -105,7 +124,7 @@ test('a complication: the Preferences plugin\'s, by its place in the user\'s lis
   assert.equal(pv.complicationId(0), 'preferences/complications/0');
   assert.deepEqual(pv.sourceOf({ plugin: PREFS, id: pv.complicationId(2) }),
     { plugin: PREFS, id: 'preferences/complications/2', category: 'preferences', item: 'complications',
-      property: '2', instance: '', key: PREFS + '/preferences/complications/2', complication: 2 });
+      property: '2', instance: '', position: 1, key: PREFS + '/preferences/complications/2', complication: 2 });
   assert.deepEqual(pv.sourceOf({ plugin: PREFS, id: pv.complicationId(2), instance: 'x' }),
     pv.sourceOf({ plugin: PREFS, id: pv.complicationId(2) }), 'a complication names its own instance');
   assert.equal(pv.sourceOf({ plugin: PREFS.toUpperCase(), id: pv.complicationId(9) }).complication,

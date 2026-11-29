@@ -92,8 +92,13 @@ function readOf(source, list, permissions) {
         request.limit = pluginValueList.MAX_INSTANCES;
         if (source.property !== pluginValues.INSTANCE_NAME) { request.properties.push(pluginValues.INSTANCE_NAME); }
     }
+    // A span's start is read with its end, which its Time until says "now" till (heard).
+    if (source.property === pluginValues.SPAN.start) { request.properties.push(pluginValues.SPAN.end); }
     if (source.instance) { request.instanceId = source.instance; }
-    else if (!pluginValues.whichMayOffer(source)) { request.instance = 0; }
+    else if (source.position > 1) {
+        request.instance = source.position - 1;
+        request.limit = Math.max(request.limit, source.position);
+    } else if (!pluginValues.whichMayOffer(source)) { request.instance = 0; }
     return { key: source.key, request: request };
 }
 
@@ -117,8 +122,8 @@ function shownSlots(value, slots, settings, nowMs) {
         var model = pluginSlots.slotOf(settings, slot.slotKey);
         var readings = model.values.map(function (one) {
             var source = pluginSlots.sourceOfValue(one);
-            return source && source.key === slot.source.key ? pluginValues.shownFrom(value, source, model.every, nowMs)
-                : null;
+            return source && source.key === slot.source.key
+                ? pluginValues.shownFrom(value, source, pluginSlots.everyFor(settings, model, one), nowMs) : null;
         });
         return readings.some(Boolean) ? pluginText.bakeSlot(model, readings, catalog.CAPS.MID_TEXT_MAX, settings, nowMs)
             : null;
@@ -155,8 +160,9 @@ function available() {
 }
 
 /**
- * @returns {Array<{slotKey: string, pick: Object, source: Object}>} The Plugin value slots
- *   wanted now (status-lines.js wantedPluginValues): none where this Pebble app reads no plugins.
+ * @returns {Array<{slotKey: string, source: Object, every: *}>} The values the Plugin value slots
+ *   read now, each with its slot, its source and its Updates (status-lines.js wantedPluginValues):
+ *   none where this Pebble app reads no plugins.
  */
 function wanted() {
     return available() ? statusLines.wantedPluginValues(deps.getSettings(), deps.getWatchInfo()) : [];
@@ -180,7 +186,7 @@ function groupBy(list, keyOf) {
 }
 
 /**
- * @param {{source: Object}} slot A Plugin value slot (wanted).
+ * @param {{source: Object}} slot A value a Plugin value slot reads (wanted).
  * @returns {string} Its source's key, its lane's.
  */
 function sourceKeyOf(slot) {
@@ -333,7 +339,7 @@ function laneSpec(lane) {
         },
         nextReadAt: function (record) {
             return pluginValueReads.nextReadAt(record, Math.min.apply(Math, lane.slots.map(function (slot) {
-                return pluginValues.everyMs(slot.pick);
+                return pluginValues.everyMs({ every: slot.every });
             })));
         },
         heard: function (envelope, want, nowMs) {
@@ -343,6 +349,10 @@ function laneSpec(lane) {
             var kept = first ? first.read() : null;
             var reading = pluginReader.readingOf(envelope, property, want.request.instance, want.request.instanceId,
                 kept);
+            // A span's start, with its end where the same entry brings it (readOf asks for both).
+            var end = reading && property === pluginValues.SPAN.start ? pluginReader.readingBeside(envelope,
+                property, pluginValues.SPAN.end, want.request.instance, want.request.instanceId, kept) : null;
+            if (end) { reading.endTime = end.time; }
             // The instance it was read from, to read again while the plugin lists it.
             if (first && reading) {
                 first.write(pluginReader.firstOf(envelope, property, kept), kept, NAME + ': the first');
@@ -382,7 +392,7 @@ function keepPicked(picked) {
  * stops, with its read and its value left in storage, a lane is made for a source a slot shows
  * now, with what storage keeps of it, and each lane left takes its slots and reads when a read
  * is due. A save also takes out of storage what no slot picks any more (keepPicked).
- * @param {Array<{source: Object}>} slots The Plugin value slots wanted now (wanted).
+ * @param {Array<{source: Object}>} slots The values the Plugin value slots read now (wanted).
  * @param {boolean} fromSave Whether the settings were just saved (plugin-read-schedule.js
  *   refresh), else a tick's look.
  * @returns {void}

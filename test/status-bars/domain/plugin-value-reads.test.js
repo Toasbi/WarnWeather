@@ -188,3 +188,19 @@ test('the shapes the slot prints, each once, from the fields a reading is read b
   assert.deepEqual(reads.FIELDS.map((f) => f.name), ['short', 'time', 'number', 'unit', 'state', 'long'],
     'in the order the slot prints them');
 });
+
+test('valueOf: a span\'s start keeps its end, in epoch milliseconds, where it comes after the start', () => {
+  const start = (r) => answer(r, 'u/calendar/event/starts_at');
+  const HOUR_S = 3600;
+  const kept = start({ time: MOMENT_S, endTime: MOMENT_S + HOUR_S });
+  assert.equal(kept.reading.endTime, MOMENT_MS + HOUR, 'seconds, as the plugin sent it');
+  assert.deepEqual(reads.valueOf(JSON.parse(JSON.stringify(kept))), kept, 'milliseconds, as a value keeps it');
+  [MOMENT_S, MOMENT_S - HOUR_S, 12345, '1795453201', null, undefined].forEach((end) =>
+    assert.equal('endTime' in start({ time: MOMENT_S, endTime: end }).reading, false, String(end) + ': no end'));
+  assert.equal('endTime' in answer({ short: 'Lunch', endTime: MOMENT_S }).reading, false, 'none without a start');
+  assert.equal(reads.sameReading(kept.reading, Object.assign({}, kept.reading, { endTime: MOMENT_MS + 2 * HOUR })),
+    false, 'another end is another reading');
+  assert.equal(reads.sameReading(kept.reading, reads.valueOf(JSON.parse(JSON.stringify(kept))).reading), true);
+  assert.equal(reads.sameReading(reading({ time: MOMENT_MS }), Object.assign(reading({ time: MOMENT_MS }),
+    { endTime: undefined })), true, 'no end either way');
+});

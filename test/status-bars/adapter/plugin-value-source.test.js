@@ -26,6 +26,7 @@ const { PREFERENCES } = require('../../../src/pkjs/status-bars/domain/plugin-val
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { decodeLine } = require('../../helpers/status-line-bytes.js');
 const { pluginValueSlot } = require('../../helpers/status-slots.js');
+const pluginText = require('../../../src/pkjs/status-bars/domain/plugin-value-text.js');
 
 // Every line logged, kept for the test that the value never is.
 const logged = [];
@@ -712,6 +713,44 @@ test('the next event is the first the plugin sends, whatever it brings, even whe
   assert.equal(stored(KEYS.PLUGIN_FIRSTS), null, 'nor one kept to read again');
   statusRebake.resendStatus('fetch');
   assert.equal(sentText(h), '--');
+});
+
+test('a value of the third event reads three events and keeps the third\'s, by a key of its own', () => {
+  const CALENDAR = 'bbbbbbbb-0000-0000-0000-00000000000b';
+  const keys = catalog.pluginValueKeys('statusTopLeft');
+  const h = boot({ settings: { statusTopLeft: 'pluginValue', [keys.values]: CALENDAR + '!calendar/event/title!3' } });
+  assert.deepEqual(h.pebble.subs[0].request, { category: 'calendar', item: 'event', properties: ['title'],
+    plugin: CALENDAR, limit: 3 });
+  const event = (id, title) => ({ instanceId: id, properties: { title: { shortText: { text: title } } } });
+  h.pebble.subs[0].push({ pluginUuid: CALENDAR, instances: [event('e1', 'Standup'), event('e2', 'Lunch'),
+    event('e3', 'Review')] });
+  assert.equal(h.pebble.subs[0].unsubscribed, 1, 'the answer brings the third: the read is over');
+  assert.equal(storedValue(CALENDAR + '@3/calendar/event/title').reading.short, 'Review');
+  assert.equal(storedValue(CALENDAR + '/calendar/event/title'), null, 'the first event\'s is another value');
+  minute();
+  assert.equal(sentText(h), 'Review');
+});
+
+test('an event\'s start is read with its end, from the same event: its Time until counts to the start, then the end', () => {
+  const CALENDAR = 'bbbbbbbb-0000-0000-0000-00000000000b';
+  const keys = catalog.pluginValueKeys('statusTopLeft');
+  const start = new Date(2026, 10, 21, 12, 30).getTime();
+  const at = (ms) => ({ timestamp: { value: ms / 1000 } });
+  const settings = { statusTopLeft: 'pluginValue', [keys.values]: CALENDAR + '!calendar/event/starts_at!1!until' };
+  const h = boot({ settings: settings });
+  assert.deepEqual(h.pebble.subs[0].request.properties, ['starts_at', 'ends_at']);
+  h.pebble.subs[0].push({ pluginUuid: CALENDAR, instances: [
+    { instanceId: 'e1', properties: { starts_at: at(start), ends_at: at(start + HOUR) } },
+    { instanceId: 'e2', properties: { starts_at: at(start + 2 * HOUR), ends_at: at(start + 5 * HOUR) } }] });
+  const kept = storedValue(CALENDAR + '/calendar/event/starts_at').reading;
+  assert.deepEqual([kept.time, kept.endTime], [start, start + HOUR]);
+  minute();
+  assert.equal(sentText(h), pluginText.momentMark(start, start + HOUR), 'the span\'s mark, which the watch counts');
+  // An event without an end: never the next one's.
+  const lone = boot({ settings: settings });
+  lone.pebble.subs[0].push({ pluginUuid: CALENDAR, instances: [{ instanceId: 'e1', properties: { starts_at: at(start) } },
+    { instanceId: 'e2', properties: { starts_at: at(start + 2 * HOUR), ends_at: at(start + 5 * HOUR) } }] });
+  assert.equal('endTime' in storedValue(CALENDAR + '/calendar/event/starts_at').reading, false);
 });
 
 test('a slot on the first reads the instance that brings its value where two share an id, and keeps no id', () => {

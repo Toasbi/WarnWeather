@@ -480,6 +480,21 @@ function readingOf(envelope, property, index, instanceId, kept) {
 }
 
 /**
+ * Another property's reading in the instance a property is read from (readingOf's): a span's end
+ * beside its start (plugin-values.js SPAN), from the same entry.
+ * @param {?Object} envelope A source update.
+ * @param {string} property The property read (readingOf's).
+ * @param {string} other The other property's name.
+ * @param {number} [index] Which instance (readingOf's).
+ * @param {string} [instanceId] Which instance by its id (readingOf's).
+ * @param {*} [kept] The id of the instance read from last (readingOf's).
+ * @returns {?PluginReading} The other's reading, or null where that instance does not bring it.
+ */
+function readingBeside(envelope, property, other, index, instanceId, kept) {
+    return readingIn(instanceFor(envelope, property, index, instanceId, kept), other);
+}
+
+/**
  * @param {*} instance One of an update's instances, or undefined.
  * @param {string} property The property's name.
  * @returns {?PluginReading} Its reading of the property (readingOf), or null where it does not
@@ -556,6 +571,7 @@ module.exports = {
     readOnce: readOnce,
     numberOf: numberOf,
     readingOf: readingOf,
+    readingBeside: readingBeside,
     firstOf: firstOf,
     instancesOf: instancesOf,
     validUntilOf: validUntilOf,
