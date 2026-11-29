@@ -1703,7 +1703,9 @@ test('Pick by Exact item lists each stock by its name, the names left out; a val
   assert.equal(tap(S, 'pickBy', 'item'), true);
   assert.deepEqual(linesOf(valueRows(S)), ['Pick by Exact item', '[3 stocks, read on your phone just now]',
     '▾ Apple Inc.', '  Ticker = AAPL', '  Share price = $189.84', '  Today\'s change = --',
-    '  Today\'s change in % = +1.23%', '▸ Microsoft', '▸ Alphabet']);
+    '  Today\'s change in % = +1.23%', '▸ Microsoft', '▸ Alphabet', '▾ 1st · Apple Inc.', '  Ticker = AAPL',
+    '  Name = Apple Inc.', '  Share price ✓ = $189.84 (Already shown in this slot)', '  Today\'s change = --',
+    '  Today\'s change in % = +1.23%'], 'the list position the slot holds a value at, after the stocks');
   assert.equal(tap(S, 'tick', 'v0.2.iMSFT'), true);
   assert.equal(tap(S, 'pickBy', 'list'), true);
   page.addDone(MID, S);
@@ -1711,6 +1713,35 @@ test('Pick by Exact item lists each stock by its name, the names left out; a val
     [['finance/stock/price', 1, '', ''], ['finance/stock/price', 0, 'MSFT', 'Microsoft']]);
   openAdd(S, STOCKS);
   assert.equal(linesOf(valueRows(S))[0], 'Pick by Exact item', 'a slot that holds an exact item opens on Exact item');
+});
+
+test('a value ticked at the other Pick by\'s place stays listed, so Done adds only what the dialog shows', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS });
+  phoneLine(t, () => TICKERS_READ);
+  const S = openAdd(onValues([]), STOCKS);
+  page.valuesCard(S, BASALT, {}, slotArgs);
+  await answered();
+  assert.equal(tap(S, 'tick', 'v0.2.p1'), true, 'the 1st\'s share price ticked to add');
+  assert.equal(tap(S, 'pickBy', 'item'), true);
+  let lines = linesOf(valueRows(S));
+  assert.deepEqual(lines.slice(0, 3), ['Pick by Exact item', '[3 stocks, read on your phone just now]', '▾ Apple Inc.'],
+    'the first stock open, as no stock is ticked');
+  assert.deepEqual(lines.slice(lines.indexOf('▸ Alphabet') + 1, lines.indexOf('▸ Alphabet') + 5),
+    ['▾ 1st · Apple Inc.', '  Ticker = AAPL', '  Name = Apple Inc.', '  Share price ✓ = $189.84'],
+    'the list position ticked, open after the stocks');
+  assert.equal(tap(S, 'fold', 'f0.p1'), true, 'it folds as the others do');
+  assert.equal(linesOf(valueRows(S)).indexOf('▸ 1st · Apple Inc.') !== -1, true);
+  assert.equal(tap(S, 'tick', 'v0.2.p1'), true, 'and is unticked there');
+  assert.equal(linesOf(valueRows(S)).indexOf('▸ 1st · Apple Inc.'), -1, 'gone once nothing is held or ticked there');
+  assert.equal(tap(S, 'tick', 'v0.2.iMSFT'), true);
+  assert.equal(tap(S, 'pickBy', 'list'), true);
+  lines = linesOf(valueRows(S));
+  assert.deepEqual(lines.slice(lines.indexOf('▸ 3rd · Alphabet') + 1, lines.indexOf('▸ 3rd · Alphabet') + 4),
+    ['▾ Microsoft', '  Ticker = MSFT', '  Share price ✓ = $402.10'], 'an exact item ticked, under List position too');
+  page.addDone(MID, S);
+  assert.deepEqual(valuesIn(S).map((v) => [v.path, v.position, v.id]), [['finance/stock/price', 0, 'MSFT']],
+    'only Microsoft\'s, the 1st\'s unticked');
 });
 
 test('Add values lists the complications by their places, each by what it shows, one it may not read greyed out', (t) => {

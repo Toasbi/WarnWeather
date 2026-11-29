@@ -1794,6 +1794,7 @@
      * @property {number} position Its list position, 0 for an exact item.
      * @property {string} instance The exact item's id ('' for a list position).
      * @property {string} entry The exact item's name, as a value keeps it.
+     * @property {boolean} [other] Whether it is listed for the other Pick by (placesShown).
      */
 
     // The place of an item of one entry.
@@ -1813,11 +1814,7 @@
     function placesFor(plugin, it, values, exact) {
         var source = itemSource(plugin, it, it.properties[0]);
         var entries = source ? entriesOf(source) || [] : [];
-        var uuid = plugin.uuid.toLowerCase();
-        var mine = values.filter(function (v) {
-            var own = v && v.source === uuid ? pluginSlots.sourceOfValue(v) : null;
-            return Boolean(own) && own.category === it.category && own.item === it.item;
-        });
+        var mine = itemValues(plugin, it, values);
         var out = [];
         var kept;
         var names;
@@ -1846,6 +1843,43 @@
             out.push({ code: 'p' + p, name: placeName(source, p), now: entries[p - 1] ? entries[p - 1].name : '', position: p,
                 instance: '', entry: '' });
         }
+        return out;
+    }
+
+    /**
+     * @param {Object} plugin A listed plugin. @param {Object} it One of its items.
+     * @param {Array<?Object>} values Values (AddContext values).
+     * @returns {Object[]} Those of the item's.
+     */
+    function itemValues(plugin, it, values) {
+        var uuid = plugin.uuid.toLowerCase();
+        return values.filter(function (v) {
+            var own = v && v.source === uuid ? pluginSlots.sourceOfValue(v) : null;
+            return Boolean(own) && own.category === it.category && own.item === it.item;
+        });
+    }
+
+    /**
+     * The places Add values' values block lists an item's values at: those of its Pick by
+     * (placesFor), then each place of the other Pick by that one of the item's values is held or
+     * ticked at, marked other. Done so takes out or puts in nothing the dialog does not show.
+     * @param {Object} plugin A listed plugin. @param {Object} it One of its items.
+     * @param {Array<?Object>} values The values the slot holds and ticks (AddContext values).
+     * @param {boolean} exact Whether Pick by is Exact item.
+     * @returns {AddPlace[]}
+     */
+    function placesShown(plugin, it, values, exact) {
+        var out = placesFor(plugin, it, values, exact);
+        var mine = itemValues(plugin, it, values);
+        if (!it.multiple || !byExact(it)) { return out; }
+        placesFor(plugin, it, values, !exact).forEach(function (place) {
+            var held = mine.some(function (v) {
+                return place.instance ? v.id === place.instance : !v.id && v.position === place.position;
+            });
+            if (held && !out.some(function (one) { return one.code === place.code; })) {
+                out.push(Object.assign({}, place, { other: true }));
+            }
+        });
         return out;
     }
 
@@ -2076,13 +2110,14 @@
      * @param {AddContext} cx The draw. @param {Object} it An item. @param {AddPlace[]} places Its places.
      * @param {number} p One of them. @param {string} key Its fold's key (the item's place, '.', its code).
      * @returns {boolean} Whether it is folded open: as the user left it, else where one of the
-     *   item's values is ticked there, or the first where none is ticked anywhere.
+     *   item's values is ticked there, or the first where none is ticked at a place of the Pick by
+     *   (placesShown: not one of the other's).
      */
     function placeOpen(cx, it, places, p, key) {
         var ticked;
         if (Object.prototype.hasOwnProperty.call(cx.h.open, key)) { return cx.h.open[key]; }
         ticked = places.map(function (place) { return tickedAt(cx, it, place); });
-        return ticked[p] || (p === 0 && ticked.indexOf(true) === -1);
+        return ticked[p] || (p === 0 && !places.some(function (place, i) { return !place.other && ticked[i]; }));
     }
 
     /**
@@ -2126,7 +2161,7 @@
             plugin.items.forEach(function (it, i) {
                 var source = itemSource(plugin, it, it.properties[0]);
                 var read = it.multiple && source ? readLine(source, plugin.name, now) : null;
-                var places = placesFor(plugin, it, cx.values, cx.h.exact);
+                var places = placesShown(plugin, it, cx.values, cx.h.exact);
                 if (plugin.items.length > 1) { rows.push({ kind: 'title', text: labelOf(it.item) }); }
                 if (read) { rows.push({ kind: 'read', text: read.text, again: read.again, wait: read.wait, pick: 'r' + i }); }
                 places.forEach(function (place, p) {
@@ -2370,7 +2405,7 @@
         var cx = addTap(S, arg);
         var m = cx ? /^f(\d+)\.([pi].*)$/.exec(cx.pick) : null;
         var it = m && !offersComplications(cx.plugin) ? cx.plugin.items[Number(m[1])] : null;
-        var places = it && it.multiple ? placesFor(cx.plugin, it, cx.values, cx.h.exact) : [];
+        var places = it && it.multiple ? placesShown(cx.plugin, it, cx.values, cx.h.exact) : [];
         var p = places.map(function (place) { return place.code; }).indexOf(m ? m[2] : '');
         if (p === -1) { return false; }
         cx.h.open[m[1] + '.' + m[2]] = !placeOpen(cx, it, places, p, m[1] + '.' + m[2]);
