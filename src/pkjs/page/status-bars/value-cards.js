@@ -22,7 +22,9 @@
 // anew while the lists are open.
 // While the user types, the page is never drawn again: that would take the field, its caret and
 // the phone's keyboard away. The holder draws the rows and the watch line again in place
-// (refresh), and the dialog's pinned bars (the engine's repaintPin).
+// (refresh), and the dialog's pinned bars (the engine's repaintPin). The field takes TEXT_MAX
+// characters at most: what is typed past them goes again as it is typed, a chip never (fitTyped),
+// and the field is drawn anew with the caret where it was (writeField).
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings
 // page (scripts/build-config-page.js APP_FILES, after plugin-value-slots.js; window.ValueCards).
@@ -37,6 +39,13 @@
 
     /** What the field puts between two chips, and before or after one at either end: room for the caret. */
     var CARET_ROOM = '\u200b';
+    /** A character of the user's words: one UTF-16 unit, or the two of an emoji. */
+    var CHAR = /[\ud800-\udbff][\udc00-\udfff]|[\s\S]/g;
+
+    /** @param {string} words Words. @returns {Array<string>} Their characters, each whole (CHAR). */
+    function charsOf(words) {
+        return words.match(CHAR) || [];
+    }
 
     /**
      * A card's parts, as the holder says them.
@@ -102,13 +111,13 @@
     }
 
     /**
-     * The field: the user's words as they are, each value as its chip (chipHtml), and room for the
-     * caret between two chips and beside one at either end (CARET_ROOM, which the field never
-     * writes into the text).
+     * What the field holds: the user's words as they are, each value as its chip (chipHtml), and
+     * room for the caret between two chips and beside one at either end (CARET_ROOM, which the
+     * field never writes into the text).
      * @param {CardModel} model The card.
      * @returns {string} HTML.
      */
-    function fieldHtml(model) {
+    function fieldInner(model) {
         var inner = '';
         var lastChip = true;
         model.pieces.forEach(function (piece) {
@@ -119,9 +128,16 @@
             }
             lastChip = Boolean(piece.token);
         });
-        if (lastChip && model.pieces.length) { inner += CARET_ROOM; }
+        return inner + (lastChip && model.pieces.length ? CARET_ROOM : '');
+    }
+
+    /**
+     * @param {CardModel} model The card.
+     * @returns {string} The field (fieldInner in its box), HTML.
+     */
+    function fieldHtml(model) {
         return '<div class="value-field" contenteditable="true" role="textbox" spellcheck="false" aria-label="'
-            + html.esc(model.label) + '" data-vf="' + html.esc(model.id) + '">' + inner + '</div>';
+            + html.esc(model.label) + '" data-vf="' + html.esc(model.id) + '">' + fieldInner(model) + '</div>';
     }
 
     /**
@@ -221,7 +237,8 @@
     }
 
     /**
-     * A text cut to TEXT_MAX characters at the end of its words, a token whole or not at all.
+     * A text cut to TEXT_MAX characters at the end of its words, a token, an emoji and a doubled
+     * brace whole or not at all.
      * @param {Array<Object>} pieces Its pieces (piecesOf), each token as the number it is written with.
      * @returns {string} The text.
      */
@@ -229,17 +246,66 @@
         var out = '';
         pieces.forEach(function (piece) {
             var token = piece.token ? '{' + piece.token + '}' : '';
+            var chars = token ? [] : charsOf(piece.words);
             if (token) {
                 if (out.length + token.length <= slots.TEXT_MAX) { out += token; }
                 return;
             }
-            for (var i = 0; i < piece.words.length; i++) {
-                var c = slots.asText(piece.words.charAt(i));
+            for (var i = 0; i < chars.length; i++) {
+                var c = slots.asText(chars[i]);
                 if (out.length + c.length > slots.TEXT_MAX) { return; }
                 out += c;
             }
         });
         return out;
+    }
+
+    /**
+     * A field's text as the settings may keep it: TEXT_MAX characters at most. Where the edit
+     * wrote more, what does not fit goes from just before the caret, where the field took the
+     * typing or the paste in, then from the end; a token never goes, nor half an emoji or of a
+     * doubled brace.
+     * @param {string} typed The field's text (textOfNodes).
+     * @param {?number} caret Where its caret is, a count of the text's characters before it
+     *   (writtenBefore); null where it is not known.
+     * @returns {{text: string, at: ?number}} The text, and the caret in it (null where not known).
+     */
+    function fitTyped(typed, caret) {
+        var over = typed.length - slots.TEXT_MAX;
+        var at = typeof caret === 'number' ? Math.min(caret, typed.length) : null;
+        var units = [];
+        var cut = 0;
+        var written = 0;
+        var i;
+        /** @param {number} k A unit's index. @returns {void} It gone, the caret with it where it was after it. */
+        function drop(k) {
+            over -= units[k].text.length;
+            if (k < cut) {
+                at -= units[k].text.length;
+                cut -= 1;
+            }
+            units.splice(k, 1);
+        }
+        if (over <= 0) { return { text: typed, at: at }; }
+        slots.piecesOf(typed).forEach(function (piece) {
+            if (piece.token) {
+                units.push({ text: '{' + piece.token + '}', token: true });
+                return;
+            }
+            charsOf(piece.words).forEach(function (c) { units.push({ text: slots.asText(c), token: false }); });
+        });
+        // The units before the caret: each one that ends where it is or before.
+        while (at !== null && cut < units.length && written + units[cut].text.length <= at) {
+            written += units[cut].text.length;
+            cut += 1;
+        }
+        for (i = cut - 1; i >= 0 && over > 0; i--) {
+            if (!units[i].token) { drop(i); }
+        }
+        for (i = units.length - 1; i >= 0 && over > 0; i--) {
+            if (!units[i].token) { drop(i); }
+        }
+        return { text: units.map(function (unit) { return unit.text; }).join(''), at: at };
     }
 
     /**
@@ -381,7 +447,7 @@
                 if (piece.token <= values.length) { push({ token: piece.token }, ('{' + piece.token + '}').length); }
                 return;
             }
-            piece.words.split('').forEach(function (c) { push({ words: c }, slots.asText(c).length); });
+            charsOf(piece.words).forEach(function (c) { push({ words: c }, slots.asText(c).length); });
         });
         if (cut === null) { cut = atoms.length; }
         before = capped(atoms.slice(0, cut));
@@ -491,10 +557,14 @@
 
     /**
      * Listen to every card's field on the page, once: a change of its text goes to onEdit as it is
-     * typed (input; keyup too, for an old WebView without input on a contenteditable box). The
-     * field takes no line break (Enter), and a paste as plain text.
+     * typed (input; keyup too, for an old WebView without input on a contenteditable box), with
+     * where the caret is and whether the phone's keyboard is still writing a word (a composition,
+     * which a field drawn anew would break: its end hands the text on once more). The field takes
+     * no line break (Enter), and a paste as plain text.
      * @param {Object} doc The document.
-     * @param {function(string, string): void} onEdit Handed the field's id and its text.
+     * @param {function(string, string, ?number, boolean): void} onEdit Handed the field's id, its
+     *   text, its caret (a count of the text's characters before it; null where it is not known)
+     *   and whether a composition goes on.
      * @returns {void}
      */
     function wireFields(doc, onEdit) {
@@ -502,20 +572,29 @@
         function fieldOf(e) {
             return e.target && e.target.closest ? e.target.closest('[data-vf]') : null;
         }
-        /** @returns {void} Where the caret is, kept where it is in a field (carets). */
+        /**
+         * Where the caret is, kept where it is in a field (carets).
+         * @returns {?{id: string, at: number}} The field's id and the caret in its text; null
+         *   where the caret is in none.
+         */
         function noteCaret() {
             var sel = doc.getSelection ? doc.getSelection() : null;
             var range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
             var field = range ? fieldAround(range.endContainer) : null;
             var at = field ? writtenBefore(field, range.endContainer, range.endOffset) : null;
-            if (at !== null) { carets[field.getAttribute('data-vf')] = at; }
+            if (at === null) { return null; }
+            carets[field.getAttribute('data-vf')] = at;
+            return { id: field.getAttribute('data-vf'), at: at };
         }
-        /** @param {Object} e An input or keyup. @returns {void} */
+        /** @param {Object} e An input, a keyup or a composition's end. @returns {void} */
         function edited(e) {
             var field = fieldOf(e);
+            var id = field ? field.getAttribute('data-vf') : null;
+            var caret;
             if (field) {
-                noteCaret();
-                onEdit(field.getAttribute('data-vf'), textOfNodes(field));
+                caret = noteCaret();
+                onEdit(id, textOfNodes(field), caret && caret.id === id ? caret.at : null,
+                    e.type !== 'compositionend' && Boolean(e.isComposing));
             }
         }
         // A press: in a field it moves the caret; on an Add a value it takes the caret of its
@@ -544,6 +623,7 @@
         }, true);
         doc.addEventListener('input', edited, true);
         doc.addEventListener('keyup', edited, true);
+        doc.addEventListener('compositionend', edited, true);
         doc.addEventListener('keydown', function (e) {
             if ((e.key === 'Enter' || e.keyCode === 13) && fieldOf(e)) { e.preventDefault(); }
         }, true);
@@ -554,6 +634,58 @@
             e.preventDefault();
             doc.execCommand('insertText', false, text.replace(/[\r\n\t]+/g, ' '));
         }, true);
+    }
+
+    /**
+     * Where a count of a field's text's characters falls among its nodes: the first spot that
+     * many characters are written before (writtenBefore).
+     * @param {Object} field The field (data-vf). @param {number} at The count.
+     * @returns {{node: Object, offset: number}} The spot; the field's end where its text is shorter.
+     */
+    function spotOf(field, at) {
+        var found = null;
+        /** @param {Object} el An element of the field. @returns {void} */
+        function walk(el) {
+            var nodes = el.childNodes || [];
+            for (var i = 0; i < nodes.length && !found; i++) {
+                if (nodes[i].nodeType === 3) {
+                    for (var j = 0; j <= String(nodes[i].nodeValue).length && !found; j++) {
+                        if (writtenBefore(field, nodes[i], j) >= at) { found = { node: nodes[i], offset: j }; }
+                    }
+                } else if (nodes[i].nodeType === 1 && !nodes[i].getAttribute('data-vt')) {
+                    walk(nodes[i]);
+                }
+            }
+        }
+        walk(field);
+        return found || { node: field, offset: (field.childNodes || []).length };
+    }
+
+    /**
+     * Draw a card's field anew with the text the settings keep, where the field held more than it
+     * may (fitTyped), and put its caret back where the edit left it.
+     * @param {Object} host The element the card is in (the dialog).
+     * @param {CardModel} model The card.
+     * @param {?number} at Where the caret goes, a count of the text's characters before it; null
+     *   for nowhere.
+     * @returns {void}
+     */
+    function writeField(host, model, at) {
+        var field = model.pieces ? host.querySelector('[data-vf="' + model.id + '"]') : null;
+        var doc = field ? field.ownerDocument : null;
+        var sel = doc && doc.getSelection && doc.createRange ? doc.getSelection() : null;
+        var spot;
+        var range;
+        if (!field) { return; }
+        field.innerHTML = fieldInner(model);
+        if (at === null || !sel) { return; }
+        spot = spotOf(field, at);
+        range = doc.createRange();
+        range.setStart(spot.node, spot.offset);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        carets[model.id] = at;
     }
 
     /**
@@ -736,9 +868,9 @@
     }
 
     var api = { fieldPieces: fieldPieces, cardHtml: cardHtml, watchLine: watchLine, textOfNodes: textOfNodes,
-        afterEdit: afterEdit, renumberChips: renumberChips, takeOut: takeOut, addValue: addValue,
+        afterEdit: afterEdit, fitTyped: fitTyped, renumberChips: renumberChips, takeOut: takeOut, addValue: addValue,
         writtenBefore: writtenBefore, takeCaret: takeCaret, placeCaret: placeCaret, wireFields: wireFields,
-        refresh: refresh, screenHtml: screenHtml, ticksHtml: ticksHtml };
+        spotOf: spotOf, writeField: writeField, refresh: refresh, screenHtml: screenHtml, ticksHtml: ticksHtml };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ValueCards = api; }
 })();

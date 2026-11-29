@@ -135,6 +135,55 @@ test('an edit keeps a token past the values out, and the text within TEXT_MAX, a
   assert.equal(cards.afterEdit('', 'x'.repeat(TEXT_MAX) + '{{', []).text.length, TEXT_MAX, 'a brace whole too');
 });
 
+test('an edit keeps an emoji whole: one that does not fit goes, not its second half', () => {
+  const smile = '\ud83d\ude00';
+  assert.equal(cards.afterEdit('', 'x'.repeat(TEXT_MAX - 1) + smile, []).text, 'x'.repeat(TEXT_MAX - 1));
+  assert.equal(cards.afterEdit('', 'x'.repeat(TEXT_MAX - 2) + smile, []).text, 'x'.repeat(TEXT_MAX - 2) + smile);
+});
+
+test('typing past the text\'s room: what was just typed goes, the caret with it; the rest stays', () => {
+  const room = 'x'.repeat(TEXT_MAX - 1);
+  assert.deepEqual(cards.fitTyped(room + 'ab', TEXT_MAX + 1), { text: room + 'a', at: TEXT_MAX },
+    'the end of what was typed, as a field with a maximum length does');
+  const rest = 'x'.repeat(TEXT_MAX - 5);
+  assert.deepEqual(cards.fitTyped('Hi yz ' + rest, 5), { text: 'Hi y ' + rest, at: 4 }, 'typed in the middle: there');
+  assert.deepEqual(cards.fitTyped(room, 3), { text: room, at: 3 }, 'a text that fits stays');
+  const before = 'x'.repeat(TEXT_MAX - 3);
+  assert.deepEqual(cards.fitTyped(before + '{1}ab', null), { text: before + '{1}', at: null }, 'no caret: the end');
+});
+
+test('typing past the text\'s room: a chip never goes, an emoji or a doubled brace goes whole', () => {
+  const rest = 'x'.repeat(TEXT_MAX - 4);
+  assert.deepEqual(cards.fitTyped('ab{1}' + rest, 5), { text: 'a{1}' + rest, at: 4 }, 'the words before it');
+  assert.deepEqual(cards.fitTyped('{1}{2}{3}{4}' + 'x'.repeat(TEXT_MAX - 11), 12),
+    { text: '{1}{2}{3}{4}' + 'x'.repeat(TEXT_MAX - 12), at: 12 }, 'past the chips: the end');
+  const full = 'x'.repeat(TEXT_MAX - 1);
+  assert.deepEqual(cards.fitTyped(full + '{{', TEXT_MAX + 1), { text: full, at: TEXT_MAX - 1 });
+  assert.deepEqual(cards.fitTyped(full + '\ud83d\ude00', TEXT_MAX + 1), { text: full, at: TEXT_MAX - 1 });
+});
+
+test('a field drawn anew: its text from the card, its caret where the count of its text\'s characters falls', () => {
+  const words = textNode('Hi ');
+  const room = textNode(ROOM);
+  const after = textNode(' now');
+  const field = element('DIV', { 'data-vf': 'statusTopMid' }, [words, chipNode(1), room, chipNode(2), after]);
+  assert.deepEqual(cards.spotOf(field, 2), { node: words, offset: 2 });
+  assert.deepEqual(cards.spotOf(field, 6), { node: room, offset: 0 }, 'right after a chip');
+  assert.deepEqual(cards.spotOf(field, 10), { node: after, offset: 1 });
+  assert.deepEqual(cards.spotOf(field, 99), { node: field, offset: 5 }, 'past its end: the end');
+  const braces = textNode('{x}');
+  assert.deepEqual(cards.spotOf(element('DIV', {}, [braces]), 3), { node: braces, offset: 2 }, 'a brace counts two');
+  const calls = [];
+  const range = { setStart: (node, offset) => calls.push(['start', node, offset]),
+    collapse: () => calls.push(['collapse']) };
+  field.ownerDocument = { createRange: () => range, getSelection: () => ({ removeAllRanges: () => calls.push(['clear']),
+    addRange: (r) => calls.push(['add', r === range]) }) };
+  const host = { querySelector: (sel) => (sel === '[data-vf="statusTopMid"]' ? field : null) };
+  cards.writeField(host, cardFor('Hi {1}{2} now', [chip('A'), chip('B')]), 10);
+  assert.ok(field.innerHTML.indexOf('Hi <span class="vchip"') === 0, 'drawn from the card');
+  assert.deepEqual(calls, [['start', after, 1], ['collapse'], ['clear'], ['add', true]]);
+});
+
 test('Take out: the value, its tokens and one of the blanks that met there; the rest count one less', () => {
   assert.deepEqual(cards.takeOut('{1} {2} {3}', [A, B, C], 2), { text: '{1} {2}', values: [A, C], at: null });
   assert.deepEqual(cards.takeOut('{2}: {1} ({2})', [A, B], 2), { text: ': {1} ()', values: [A], at: null });
@@ -298,6 +347,26 @@ test('the fields: typing hands the field\'s text on; Enter is refused, a paste g
   listeners.paste({ target: inField, clipboardData: { getData: () => 'a\nb' }, preventDefault: () => { prevented = true; } });
   assert.ok(prevented);
   assert.deepEqual(doc.inserted, ['insertText', 'a b']);
+});
+
+test('the fields: an edit hands on its caret and whether the keyboard writes a word; the word\'s end, again', () => {
+  const listeners = {};
+  let range = null;
+  const doc = { addEventListener: (type, fn) => { listeners[type] = fn; },
+    getSelection: () => ({ rangeCount: range ? 1 : 0, getRangeAt: () => range }) };
+  const words = textNode('Hi there');
+  const field = element('DIV', { 'data-vf': 'statusTopMid' }, [words]);
+  words.parentNode = field;
+  const inField = { closest: (sel) => (sel === '[data-vf]' ? field : null) };
+  const edits = [];
+  cards.wireFields(doc, (...args) => edits.push(args));
+  range = { endContainer: words, endOffset: 5 };
+  listeners.input({ type: 'input', target: inField, isComposing: true });
+  listeners.compositionend({ type: 'compositionend', target: inField });
+  range = null;
+  listeners.keyup({ type: 'keyup', target: inField, isComposing: false });
+  assert.deepEqual(edits, [['statusTopMid', 'Hi there', 5, true], ['statusTopMid', 'Hi there', 5, false],
+    ['statusTopMid', 'Hi there', null, false]], 'no caret where the selection is in no field');
 });
 
 test('the Values head\'s Add a value opens the holder\'s list and marks its field; greyed out, it opens nothing', () => {

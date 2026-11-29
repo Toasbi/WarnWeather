@@ -1046,31 +1046,41 @@
 
     /**
      * The field of a slot's text card was typed in: the slot's text and values as the edit leaves
-     * them (value-cards.js afterEdit; a value goes where its chips went), a Look and an icon that
-     * fit the values left (fitSlot), and the card's rows, its watch line, its chips' numbers and
-     * the dialog's bars drawn again in place, the field left as it is (a render would take it, its
-     * caret and the phone's keyboard away).
+     * them (value-cards.js afterEdit; a value goes where its chips went), within the text's
+     * characters (fitTyped: what is typed past them goes), a Look and an icon that fit the values
+     * left (fitSlot), and the card's rows, its watch line, its chips' numbers and the dialog's bars
+     * drawn again in place, the field left as it is (a render would take it, its caret and the
+     * phone's keyboard away). Only a field that took more than the text keeps is drawn anew, once
+     * the keyboard has written its word (composing).
      * @param {Object} ctx The page's ready context (engine.js runReady): S, repaintPin.
      * @param {Object} host The element the card is in.
      * @param {string} slotKey The slot's settings key (the field's id).
      * @param {string} typed The field's text (value-cards.js textOfNodes).
+     * @param {?number} [caret] Where its caret is, a count of the text's characters before it
+     *   (null or none: not known).
+     * @param {boolean} [composing] Whether the phone's keyboard is still writing a word.
      * @returns {void}
      */
-    function textTyped(ctx, host, slotKey, typed) {
+    function textTyped(ctx, host, slotKey, typed, caret, composing) {
         var S = ctx.S;
         var keys = catalog.pluginValueKeys(slotKey);
         var slot;
+        var fit;
         var next;
+        var card;
         if (catalog.everySlotKey().indexOf(slotKey) === -1) { return; }
         slot = pluginSlots.slotOf(S, slotKey);
-        next = valueCards.afterEdit(slot.text, typed, slot.values);
+        fit = valueCards.fitTyped(typed, typeof caret === 'number' ? caret : null);
+        next = valueCards.afterEdit(slot.text, fit.text, slot.values);
         S[keys.text] = next.text;
         if (next.values.length !== slot.values.length) {
             S[keys.values] = pluginSlots.formatValues(next.values);
             valueCards.renumberChips(host, slotKey, next.renumbered);
             fitSlot(S, slotKey);
         }
-        valueCards.refresh(host, cardOf(S, slotKey));
+        card = cardOf(S, slotKey);
+        if (fit.text !== typed && !composing) { valueCards.writeField(host, card, fit.at); }
+        valueCards.refresh(host, card);
         ctx.repaintPin();
     }
 
@@ -2599,7 +2609,9 @@
         PConf.hooks.onReady(function (ctx) {
             redraw = ctx.render;
             if (typeof document === 'undefined' || !document.addEventListener) { return; }
-            valueCards.wireFields(document, function (slotKey, typed) { textTyped(ctx, document, slotKey, typed); });
+            valueCards.wireFields(document, function (slotKey, typed, caret, composing) {
+                textTyped(ctx, document, slotKey, typed, caret, composing);
+            });
         });
     }
 

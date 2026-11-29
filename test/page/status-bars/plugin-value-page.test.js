@@ -921,6 +921,24 @@ test('typing in the slot text: the text and the values it leaves, and the card a
   assert.equal(pins, 2, 'nor a key that is no slot\'s');
 });
 
+test('typing past the slot text\'s room: what was typed goes, every chip stays; the field drawn anew', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: READ });
+  const S = onValues([PRICE, BATTERY], '{1} {2}');
+  const field = { innerHTML: 'as typed' };
+  const host = { querySelector: (sel) => (sel === '[data-vf="' + MID + '"]' ? field : null) };
+  const ctx = { S, repaintPin: () => {} };
+  const room = pluginSlots.TEXT_MAX;
+  const typed = '{1} ' + 'x'.repeat(room - 6) + ' {2}';
+  page.textTyped(ctx, host, MID, typed, room - 2, true);
+  const kept = '{1} ' + 'x'.repeat(room - 8) + ' {2}';
+  assert.deepEqual([S[MID_KEYS.text], S[MID_KEYS.values]], [kept, PRICE + '~' + BATTERY], 'the last chip stays, and its value');
+  assert.equal(field.innerHTML, 'as typed', 'not while the keyboard writes its word');
+  page.textTyped(ctx, host, MID, typed, room - 2, false);
+  assert.ok(field.innerHTML.indexOf('</span> ' + 'x'.repeat(room - 8) + ' <span class="vchip"') !== -1);
+  assert.equal(field.innerHTML.split('data-vt=').length, 3, 'with both chips');
+});
+
 test('Take out: the value goes with its tokens, the Look fits the values left; one that is not there, nothing', (t) => {
   userData(t, { plugins: LISTED });
   const S = onValues([WIFI_VALUE, BATTERY], '{1} {2}', { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' });
