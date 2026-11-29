@@ -28,7 +28,9 @@
      * mean nothing beside the other slots ('On', 'Yes') starts on an icon that turns. Each is a
      * preset of its own (presetsOf), with the digits after the point it shows (decimals, As sent
      * where none is given), but one that says little alone (alone: false, a ticker), which is
-     * offered in a pair only (PAIRS).
+     * offered in a pair only (PAIRS). A preset takes its value's name, but where it shows no place
+     * beside it (preset): the calendar's take the next event and say so ('Next event'), while the
+     * value's own name ('Name') goes with the event its row names ('Name, next event').
      */
     var SUPPORTED = {
         'phone/phone_state/wifi': { name: 'Wi-Fi', look: 'icon', icon: 'wifi' },
@@ -40,8 +42,8 @@
         'weather/location/precipitation': { name: 'Chance of precipitation' },
         'weather/location/cloud_cover': { name: 'Cloud cover' },
         'weather/location/precipitation_amount': { name: 'Precipitation amount' },
-        'calendar/event/name': { name: 'Next event', look: 'both', icon: 'calendar' },
-        'calendar/event/starts_at': { name: 'Next event\'s start', look: 'both', icon: 'calendar' },
+        'calendar/event/name': { name: 'Name', preset: 'Next event', look: 'both', icon: 'calendar' },
+        'calendar/event/starts_at': { name: 'Starts', preset: 'Next event\'s start', look: 'both', icon: 'calendar' },
         'muninn/stats/batteryLife': { name: 'Days per charge' },
         'muninn/stats/lastWeekRate': { name: 'Drain per day' },
         'home/home_lights/on': { name: 'Any light on', look: 'icon', icon: 'switch' },
@@ -82,9 +84,10 @@
 
     /**
      * The names of the raw values WarnWeather knows, by 'category/item/property', where the
-     * property's own says too little.
+     * property's own says too little, or reads unlike its neighbours ('Ends' beside 'Starts').
      */
     var RAW_NAMES = {
+        'calendar/event/ends_at': 'Ends',
         'muninn/stats/daysRemaining': 'Days left',
         'weather/netatmo/battery': 'Module battery',
         'weather/netatmo/reachable': 'Module online',
@@ -177,7 +180,7 @@
         Object.keys(SUPPORTED).forEach(function (key) {
             var property = key.slice(prefix.length);
             if (key.indexOf(prefix) === 0 && has(property) && SUPPORTED[key].alone !== false) {
-                out.push(presetOf(SUPPORTED[key].name, prefix, [property]));
+                out.push(presetOf(SUPPORTED[key].preset || SUPPORTED[key].name, prefix, [property]));
             }
         });
         return out;

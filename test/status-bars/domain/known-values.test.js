@@ -87,6 +87,13 @@ test('presetsOf: Stocks\' pairs, then its share price and its change, each shown
   assert.equal(known.supports('finance', 'stock', 'ticker'), true, 'a preset\'s value is a Quick setup one');
 });
 
+test('the calendar\'s values are named for what they show, their presets for the next event they take', () => {
+  assert.deepEqual(['name', 'starts_at', 'ends_at'].map((p) => known.nameOf('calendar', 'event', p)),
+    ['Name', 'Starts', 'Ends'], 'the event is the place\'s that the row names beside them');
+  assert.deepEqual(known.presetsOf('calendar', 'event', ['name', 'starts_at']).map((p) => p.name),
+    ['Next event and its start', 'Next event', 'Next event\'s start'], 'a preset shows no place beside it');
+});
+
 test('presetsOf: a pair only where the item has both values; a value it has not, never', () => {
   assert.deepEqual(known.presetsOf('finance', 'stock', ['ticker', 'price']).map((p) => p.id), ['ticker+price', 'price']);
   assert.deepEqual(known.presetsOf('calendar', 'event', ['name', 'starts_at']).map((p) => p.name),

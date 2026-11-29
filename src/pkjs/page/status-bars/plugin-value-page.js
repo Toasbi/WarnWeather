@@ -1016,7 +1016,8 @@
      * @returns {{name: string, place: string, row: string}} Its plugin's name and its own
      *   ('Stocks: Share price', 'Complication 2: Temperature'), its place where its item lists more
      *   than one entry ('1st', 'next' for the next event, an entry's name; '' for none), and its
-     *   row's name with the place ('Stocks: Share price, 1st', 'Calendar: Next event, next event').
+     *   row's name with the place as a sentence says it ('Stocks: Share price, 1st', 'Calendar:
+     *   Name, next event', 'Calendar: Starts, event after next').
      */
     function chipOf(value) {
         var source = pluginSlots.sourceOfValue(value);
@@ -1028,7 +1029,7 @@
             place = where = entryName(source, value);
         } else if (picksAnEntry(source, listedValueOf(value))) {
             place = isEvents(source) && source.position === 1 ? 'next' : ordinal(source.position);
-            where = place === 'next' ? 'next event' : place;
+            where = placeName(source, source.position).toLowerCase();
         }
         return { name: name, place: place, row: name + (where ? ', ' + where : '') };
     }

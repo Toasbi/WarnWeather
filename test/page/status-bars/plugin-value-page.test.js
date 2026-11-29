@@ -767,9 +767,11 @@ test('a value\'s chip and row: its plugin\'s name and its own, with its place wh
     { name: 'Stocks: Today\'s change in %', place: '3rd', row: 'Stocks: Today\'s change in %, 3rd' });
   assert.deepEqual(chipOf(BATTERY), { name: 'Phone: Battery level', place: '', row: 'Phone: Battery level' },
     'an item with one entry: no place');
-  assert.deepEqual(chipOf(NEXT_EVENT), { name: 'Calendar: Next event', place: 'next',
-    row: 'Calendar: Next event, next event' }, 'the first event is the next');
-  assert.deepEqual(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!2').place, '2nd');
+  assert.deepEqual(chipOf(NEXT_EVENT), { name: 'Calendar: Name', place: 'next',
+    row: 'Calendar: Name, next event' }, 'the first event is the next');
+  assert.deepEqual(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!2'), { name: 'Calendar: Starts', place: '2nd',
+    row: 'Calendar: Starts, event after next' }, 'its row names the event as the value\'s screen does');
+  assert.equal(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!3').row, 'Calendar: Starts, 3rd event');
   assert.deepEqual(chipOf('c1'), { name: 'Complication 2: Battery level', place: '', row: 'Complication 2: Battery level' });
   assert.deepEqual(chipOf(MUNINN + '!muninn/estimate/batteryLife!=w-2=Duo'),
     { name: 'Muninn: Estimate: battery life', place: 'Pebble 2 Duo', row: 'Muninn: Estimate: battery life, Pebble 2 Duo' },
@@ -1379,6 +1381,23 @@ test('the calendar\'s events: no Select by, places by their order, and a time\'s
     + 'long') === 0);
 });
 
+test('Add values names the calendar\'s values for what they show, under the event each place takes', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED });
+  const START = Date.UTC(2026, 10, 23, 13, 20);
+  phoneLine(t, () => ({ at: NOW, instances: ['Dentist', 'Team call'].map((name, i) => ({ id: null, name,
+    values: { name: reading({ short: name }), starts_at: reading({ time: START + i * 90 * MIN }) } })) }));
+  const S = openAdd(onValues([]), OWN_CALENDAR);
+  page.valuesCard(S, BASALT, {}, slotArgs);
+  await answered();
+  tap(S, 'fold', 'f0.p2');
+  const rows = valueRows(S);
+  assert.deepEqual(rows.filter((r) => r.kind === 'place').map((r) => [r.name, r.open]),
+    [['Next event', true], ['Event after next', true]]);
+  assert.deepEqual(rows.filter((r) => r.kind === 'tick').map((r) => r.name), ['Name', 'Starts', 'Name', 'Starts'],
+    'the event is its place\'s, so the values under Event after next are no next event\'s');
+});
+
 test('a complication\'s screen and a value WarnWeather cannot read: their names and their lines', (t) => {
   clock(t, NOW);
   userData(t, { plugins: LISTED.concat([{ uuid: PREFERENCES, name: 'Preferences', items: [],
@@ -1780,7 +1799,7 @@ test('Add values lists the complications by their places, each by what it shows,
   userData(t, { plugins: withPrefs(COMPLICATIONS) });
   const S = openAdd(onValues([], ''), PREFERENCES);
   assert.deepEqual(linesOf(valueRows(S)), ['1 · Temperature (weather)', '2 · Battery level (phone)',
-    '3 · Next event\'s start (calendar) (Requires the Calendar permission, which WarnWeather doesn\'t request) off',
+    '3 · Starts (calendar) (Requires the Calendar permission, which WarnWeather doesn\'t request) off',
     '4 · Days left (muninn)', '5 · Ringing (phone) (WarnWeather can\'t read this complication) off']);
   assert.deepEqual(presetRows(S), [], 'no presets');
   assert.equal(tap(S, 'tick', 'c2'), false, 'one it may not read');
