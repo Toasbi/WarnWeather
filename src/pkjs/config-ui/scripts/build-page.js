@@ -28,9 +28,13 @@ var LIB_PAGE_FILES = ['schema-walk.js', '../../lib/color.js', 'show-when.js', 'h
  *  - a line after one ending in a backslash (a string continued across lines) is
  *    kept verbatim, since its leading blanks are part of the string;
  *  - removing whole lines keeps a line break between the code on either side, so
- *    automatic semicolon insertion sees the same breaks.
+ *    automatic semicolon insertion sees the same breaks;
+ *  - a line of code goes onto the end of the one before it where that one ends with ';', '{'
+ *    or ',' (joins): no statement ends at such a break, so automatic semicolon insertion never
+ *    puts a ';' there.
  * test/page/settings/config-page-strip.test.js proves every shipped file tokenizes identically,
- * line breaks included, before and after.
+ * with a line break between the same pairs of tokens but those after a ';', '{' or ',', before
+ * and after.
  *
  * @param {string} src JavaScript source.
  * @returns {string} The same program without those comments, blank lines and blanks.
@@ -39,12 +43,15 @@ function stripJs(src) {
   var lines = src.split('\n');
   var out = [];
   var continued = false;
+  // Whether the last line out takes the next line of code onto its end (joins).
+  var open = false;
   for (var i = 0; i < lines.length; i += 1) {
     var line = lines[i];
     // A line after a backslash, and one that holds another line terminator (U+2028, U+2029, a CR
     // before its end: a '//' comment ends there, where this split sees none), stay as written.
     if (continued || /[\u2028\u2029]|\r[^]/.test(line)) {
       out.push(line);
+      open = false;
       continued = /\\\r?$/.test(line);
       continue;
     }
@@ -63,10 +70,28 @@ function stripJs(src) {
         continue;
       }
     }
-    out.push(compactLine(line.replace(/^[ \t]+/, '')));
+    var code = compactLine(line.replace(/^[ \t]+/, ''));
+    if (open && joins(code)) {
+      out[out.length - 1] += code;
+    } else {
+      out.push(code);
+    }
+    open = joins(out[out.length - 1]) && /[;{,]$/.test(out[out.length - 1]);
     continued = /\\\r?$/.test(line);
   }
   return out.join('\n');
+}
+
+/**
+ * Whether a line of code may join another (stripJs): it holds no '/' (so no comment, regex
+ * literal or comment marker, which could swallow or be split by a join) and no backtick, and it
+ * neither is empty (the file's last line break stays) nor starts with '-->' (which only at the
+ * start of a line reads as a comment).
+ * @param {string} code A line of code as compactLine left it.
+ * @returns {boolean} Whether it may join the line before it, or take the next one.
+ */
+function joins(code) {
+  return code !== '' && code.indexOf('/') === -1 && code.indexOf('`') === -1 && code.slice(0, 3) !== '-->';
 }
 
 // What a blank may go beside: no token runs on into a punctuator or a quote that starts or ends a

@@ -5,7 +5,9 @@
 // Android's WebView refuses past 2 MiB). That is only safe if the program is
 // untouched, so this proves it for every file that ships: the stripped source must
 // tokenize to the same tokens, with a line break between the same pairs of tokens
-// (automatic semicolon insertion depends on those), as the original.
+// (automatic semicolon insertion depends on those), as the original, but after a ';', '{' or
+// ',': the builder joins a line onto one that ends with one of those, where no statement ends
+// at the break and automatic semicolon insertion never puts a ';'.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,8 +19,12 @@ const { tokenize } = require('../../helpers/es5-lint.js');
 
 const LIB = path.join(__dirname, '..', '..', '..', 'src', 'pkjs', 'config-ui', 'lib');
 
+// The tokens a line may end after and the builder joins the next line onto.
+const JOINED_AFTER = [';', '{', ','];
+
 /**
- * Tokens of a source, each tagged with whether a line break precedes it.
+ * Tokens of a source, each tagged with whether a line break precedes it, where the break comes
+ * after a token other than a ';', '{' or ',' (JOINED_AFTER).
  * @param {string} src JavaScript source.
  * @returns {string[]} One 'type value' entry per token, prefixed '\n' after a break.
  */
@@ -29,7 +35,8 @@ function tokenLines(src) {
   return tokens.map((tok, k) => {
     // Before the first token a break means nothing: the builder puts each file
     // on a fresh line behind its marker comment anyway.
-    const brk = k > 0 && /[\n\r\u2028\u2029]/.test(src.slice(prevEnd, tok.pos));
+    const joined = k > 0 && tokens[k - 1].type === 'punct' && JOINED_AFTER.indexOf(tokens[k - 1].value) !== -1;
+    const brk = k > 0 && !joined && /[\n\r\u2028\u2029]/.test(src.slice(prevEnd, tok.pos));
     prevEnd = tok.pos + tok.value.length;
     return (brk ? '\n' : '') + tok.type + ' ' + tok.value;
   }).concat(problems.filter((m) => /unterminated/.test(m)).map((m) => 'problem ' + m));
@@ -37,7 +44,7 @@ function tokenLines(src) {
 
 const FILES = build.LIB_PAGE_FILES.map((f) => path.join(LIB, f)).concat(APP_FILES);
 
-test('every page file tokenizes identically, line breaks included, after stripping', () => {
+test('every page file tokenizes identically, line breaks included but after a ";", "{" or ",", after stripping', () => {
   assert.ok(FILES.length > 40, 'the lib and app file lists were found');
   let before = 0;
   let after = 0;
@@ -70,10 +77,21 @@ test('stripJs drops only what it can prove is a comment or a blank the program d
     // Removing a comment between two lines keeps a break between them (ASI).
     ['return\n// why\nx;', 'return\nx;'],
     // A blank line goes; one line break stays between the code on either side (ASI).
-    ['var a;\n\n  \nvar b;\n', 'var a;\nvar b;\n'],
+    ['var a\n\n  \nvar b\n', 'var a\nvar b\n'],
     ['return\n\nx;', 'return\nx;'],
     // A comment after code goes, with the blanks before it; the line break stays (ASI).
-    ['  var x = 1;   // why\nreturn\n', 'var x=1;\nreturn\n'],
+    ['  var x = 1   // why\nreturn\n', 'var x=1\nreturn\n'],
+    // A line of code goes onto one that ends with ';', '{' or ',', where no statement ends; the
+    // file's last line break stays.
+    ['if (a) {\n  b(1,\n    2);  // c\n  d();\n}\n', 'if(a){b(1,2);d();}\n'],
+    ['x = 1\ny = 2;\nz = [\n]\n', 'x=1\ny=2;z=[\n]\n'],
+    // A line with a '/' (a comment, regex literal or division the line keeps) or a backtick
+    // neither joins nor takes the next line, and one that starts with '-->' (a comment there)
+    // stays on its own.
+    ['a = 1;\nb = c / d;\ne = 2;\n', 'a=1;\nb = c / d;\ne=2;\n'],
+    ['a = 1;\nb = /x/;\n', 'a=1;\nb = /x/;\n'],
+    ['a;\nvar t = `x`;\nb;\n', 'a;\nvar t = `x`;\nb;\n'],
+    ['a;\n-->x\n', 'a;\n-->x\n'],
     ["f('http://a', \"b'//c\", 'd\\'//'); // e\n", "f('http://a',\"b'//c\",'d\\'//');\n"],
     // The blanks beside punctuation and quotes go, outside the strings and between names,
     // keywords and numbers; a blank stays where two tokens would run on into another, or a

@@ -2,9 +2,10 @@
 // On a real phone the settings page opens as ONE data: URL (config-ui/index.js
 // generateUrl), and Android's WebView refuses to navigate to a URL longer than
 // Chromium's 2 MiB url::kMaxURLChars -- the page just stays blank. The bare page is
-// ~1.55M characters once URI-encoded (build-page.js strips comments, blank lines and
-// indentation), the schema ~0.27M (index.js inlineScriptLiteral writes it, the stored values
-// and userData as JavaScript literals; as JSON the schema alone was ~0.34M), and everything
+// ~1.57M characters once URI-encoded (build-page.js strips comments, blank lines, indentation
+// and the line breaks after a ';', '{' or ','), the schema ~0.26M (index.js inlineScriptShared
+// writes it with each text it repeats once, and inlineScriptLiteral the stored values and
+// userData, as JavaScript literals; as JSON the schema alone would be ~0.41M), and everything
 // index.js adds as userData shares the rest. The raw 7-day dev-stats log used to ride
 // along as JSON-in-JSON (~240 URL characters per event): at a 5-10 min update
 // interval it crossed the cap within days, and the toggle that stops recording lived
