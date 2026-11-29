@@ -201,31 +201,49 @@ function oldValueOf(blob, keys) {
 }
 
 /**
+ * @param {Object} blob Stored settings. @param {Object} keys A slot's (catalog.pluginValueKeys).
+ * @param {?Object<string, Object>} kept The values the phone keeps, by their source's key
+ *   (migration ctx pluginValues), or none.
+ * @returns {string} The label the slot printed before 3.7.0 in place of a value that is on or off
+ *   (Icon + text with an icon that turns), the icon showing which: where the value it read last
+ *   is on or off, or none was read (its Label row was offered for a value not known to be
+ *   neither); '' where it printed none, or printed a value that is neither beside its icon.
+ */
+function printedLabel(blob, keys, kept) {
+    var pick = { look: blob[keys.look], icon: blob[keys.icon] };
+    var source = pluginValues.sourceOf({ plugin: blob[keys.plugin], id: blob[keys.id], instance: blob[keys.instance] });
+    var value = source && kept && Object.prototype.hasOwnProperty.call(kept, source.key) ? kept[source.key] : null;
+    var reading = value && typeof value === 'object' ? value.reading : null;
+    if (pluginValues.lookOf(pick) !== 'both' || !pluginValues.turns(pluginValues.iconName(pick))) { return ''; }
+    return reading && typeof reading.state !== 'boolean' ? '' : pluginValues.oneLine(blob[keys.label]);
+}
+
+/**
  * 3.7.0 gave each Plugin value slot values and a slot text (plugin-value-slots.js): up to four
  * values, each at a place in its plugin's list or one entry of it, among the user's own words. A
  * slot that kept the settings before them takes what it picked as its one value (oldValueOf), and
  * as its slot text that value alone, or the label alone where it printed the label in place of a
- * value that is on or off (Icon + text with an icon that turns), the icon showing which. Its Look
- * and icon stay. How often a plugin is read is the plugin's now, one setting for every slot
- * (plugin-value-slots.js EVERY_KEY): the shortest Updates of the slots that hold the item and read
- * it on a schedule, so none of them is read less often than it was. The old parts go.
+ * value that is on or off (printedLabel). Its Look and icon stay. How often a plugin is read is
+ * the plugin's now, one setting for every slot (plugin-value-slots.js EVERY_KEY): the shortest
+ * Updates of the slots that hold the item and read it on a schedule, so none of them is read less
+ * often than it was. The old parts go.
  *
  * No send: the lines bake to the bytes they had, and the Clay message carries none of them.
  *
  * @param {Object} blob Stored settings, mutated in place.
+ * @param {{pluginValues: Object<string, Object>}} [ctx] The migrations' ctx: the values the phone
+ *   keeps (clay-migrations.js runMigrations).
  * @returns {{changed: boolean, send: boolean}}
  */
-function movePluginValueOntoValues(blob) {
+function movePluginValueOntoValues(blob, ctx) {
     var everies = pluginSlots.everiesOf(blob[pluginSlots.EVERY_KEY]);
     var lowest = {};
     var changed = false;
     catalog.everySlotKey().forEach(function (key) {
         var keys = catalog.pluginValueKeys(key);
         var held = RETIRED_PLUGIN_VALUE_PARTS.filter(function (part) { return blob[keys[part]] !== undefined; });
-        var pick = { look: blob[keys.look], icon: blob[keys.icon] };
         var value = oldValueOf(blob, keys);
-        var label = pluginValues.lookOf(pick) === 'both' && pluginValues.turns(pluginValues.iconName(pick))
-            ? pluginValues.oneLine(blob[keys.label]) : '';
+        var label = printedLabel(blob, keys, ctx ? ctx.pluginValues : null);
         var plugin;
         var every;
         if (!held.length) { return; }

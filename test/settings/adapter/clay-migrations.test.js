@@ -193,6 +193,21 @@ test('status top-right battery: a custom top-right choice is preserved', () => {
   assert.equal(L.read().statusTopRight, 'uv');
 });
 
+test('3.7.0 Plugin value text: the move reads the values the phone keeps, to print what the slot printed', () => {
+  const HUE = 'aaaaaaaa-0000-0000-0000-000000000001';
+  const blob = { statusTopMid: 'pluginValue', statusTopMidPluginValuePlugin: HUE,
+    statusTopMidPluginValueId: 'home/room_lights/brightness', statusTopMidPluginValueLook: 'both',
+    statusTopMidPluginValueIcon: 'wifi', statusTopMidPluginValueLabel: 'Hall' };
+  const L = loadLedger(blob);
+  L.store[KEYS.PLUGIN_VALUES] = JSON.stringify({ [HUE + '/home/room_lights/brightness']: { reading: { number: 80 } } });
+  L.run(KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY);
+  assert.equal(L.read().statusTopMidPluginValueText, undefined, 'it printed the brightness, which it still does');
+  const unreadable = loadLedger(blob);
+  unreadable.store[KEYS.PLUGIN_VALUES] = '{not json';
+  unreadable.run(KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY);
+  assert.equal(unreadable.read().statusTopMidPluginValueText, 'Hall', 'none it can read: as none read');
+});
+
 test('radar provider -> mode: disabled provider -> radarMode off + real provider', () => {
   const L = loadLedger({ radarProvider: 'disabled' });
   L.run(KEYS.RADAR_VIEW_MODE_MIGRATION_KEY);

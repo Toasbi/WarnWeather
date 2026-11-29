@@ -85,6 +85,28 @@ test('a label printed beside an icon that turns becomes the slot\'s words, its v
   });
 });
 
+test('a label is the slot\'s words only where the value it read last was on or off, as it printed then', () => {
+  const key = pluginValues.sourceOf({ plugin: HUE, id: 'home/room_lights/on' }).key;
+  const parts = { plugin: HUE, id: 'home/room_lights/on', look: 'both', icon: 'wifi', label: 'Hall' };
+  const kept = (reading) => ({ pluginValues: { [key]: { source: key, reading: reading, at: 1, validUntil: 0 } } });
+  const on = holding('statusTopMid', parts);
+  move(on, kept({ state: true, short: 'On' }));
+  assert.equal(on.statusTopMidPluginValueText, 'Hall');
+  const number = holding('statusTopMid', parts);
+  move(number, kept({ number: 23, unit: '%' }));
+  assert.equal(number.statusTopMidPluginValueText, undefined, 'it printed the number, as its slot text does now');
+  assert.equal(number.statusTopMidPluginValueLabel, undefined, 'the label goes all the same');
+  const words = holding('statusTopMid', parts);
+  move(words, kept({ short: 'Away' }));
+  assert.equal(words.statusTopMidPluginValueText, undefined, 'nor words');
+  const unread = holding('statusTopMid', parts);
+  move(unread, { pluginValues: {} });
+  assert.equal(unread.statusTopMidPluginValueText, 'Hall', 'none read: its Label row was for a value on or off');
+  const other = holding('statusTopMid', parts);
+  move(other, { pluginValues: { [STOCKS + '/home/room_lights/on']: { reading: { number: 1 } } } });
+  assert.equal(other.statusTopMidPluginValueText, 'Hall', 'another source\'s value says nothing of it');
+});
+
 test('each plugin takes the shortest Updates of the slots that read it on a schedule', () => {
   const blob = Object.assign(
     holding('statusTopLeft', { plugin: HUE, id: 'home/room_lights/on', every: '180' }),
