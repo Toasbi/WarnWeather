@@ -1389,6 +1389,23 @@ test('a complication\'s screen and a value WarnWeather cannot read: their names 
   assert.equal(page.valueAt(S, 'statusTopLeft/1'), null, 'a slot on the settings it kept before has no screens');
 });
 
+test('a value the phone did not list: no longer offered where the list came, else why the page has none', async (t) => {
+  clock(t, NOW);
+  const foot = (S) => page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).foot;
+  userData(t, { plugins: LISTED });
+  assert.equal(foot(onValues(['aaaaaaaa-0000-4000-8000-0000000000f1!garden/pond/level!1'])),
+    'The plugin no longer offers this value. Until it does, the slot shows --.');
+  userData(t, {});
+  assert.equal(foot(onValues([PRICE])), 'This Pebble app does not send its plugins to the settings. Update the Pebble '
+    + 'app to add a value.', 'no line to ask over');
+  userData(t, {});
+  phoneLine(t, () => ({ error: 'NO_ANSWER' }));
+  const S = onValues([PRICE]);
+  PConf.hooks.runRender({ S, env: BASALT });
+  await answered();
+  assert.equal(foot(S), 'Your phone did not send its plugins. Close the settings and open them again.', 'no answer');
+});
+
 test('Remove value takes the value out with its tokens, and steps back', (t) => {
   userData(t, { plugins: LISTED });
   const S = onValues([PRICE, BATTERY], 'A {1} B {2}');

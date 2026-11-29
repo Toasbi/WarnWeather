@@ -1435,7 +1435,8 @@
 
     /**
      * The line under a value's screen, HTML: where it is the user's complication, or one the plugin
-     * offers no more (COMPLICATIONS_HINT, NOT_OFFERED); else for an item of several entries which
+     * offers no more (COMPLICATIONS_HINT, NOT_OFFERED; while the page has no list of the plugins,
+     * why: emptyWhy); else for an item of several entries which
      * of them the slot shows (the calendar's next, EVENTS_FOOT), then for a time or a date what
      * Time until counts (TIME_FOOT).
      * @param {Object} value The value. @param {Object} source Its source.
@@ -1447,7 +1448,7 @@
         var shape = valueFormat.shapeOf(reading);
         var out = [];
         if (source.complication !== null) { return COMPLICATIONS_HINT; }
-        if (!listedValue) { return NOT_OFFERED; }
+        if (!listedValue) { return Array.isArray(userData().plugins) ? NOT_OFFERED : emptyWhy(); }
         if (isEvents(source)) {
             out.push(EVENTS_FOOT);
         } else if (source.instance) {
