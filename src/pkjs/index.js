@@ -22,6 +22,7 @@ var locationLib = require('./weather/adapter/location.js');
 var SunCalc = require('suncalc');
 var claySettings = require('./settings/adapter/clay-settings.js');
 var clayMigrations = require('./settings/adapter/clay-migrations.js');
+var pageMessages = require('./settings/adapter/page-messages.js');
 var fixtureWeather = require('./weather/adapter/fixture-weather.js');
 var holidayMask = require('./calendar/domain/holiday-mask.js');
 var nagerSource = require('./calendar/adapter/nager-source.js');
@@ -42,6 +43,7 @@ var decideConfigClose = require('./settings/domain/config-close.js').decideConfi
 var phoneBattery = require('./status-bars/adapter/phone-battery.js');
 var batteryEstimate = require('./status-bars/adapter/battery-estimate.js');
 var pluginValueSource = require('./status-bars/adapter/plugin-value-source.js');
+var pluginValuePageRead = require('./status-bars/adapter/plugin-value-page-read.js');
 var complicationList = require('./status-bars/adapter/complication-list.js');
 var pluginReader = require('./status-bars/adapter/plugin-reader.js');
 var pluginValueList = require('./status-bars/domain/plugin-value-list.js');
@@ -407,6 +409,20 @@ Pebble.addEventListener('webviewclosed', function(e) {
     refreshHolidays();
     // app.settings was just reloaded from storage above; log it rather than re-reading.
     console.log('Closing clay: ' + JSON.stringify(claySettings.redactForLog(app.settings)));
+});
+
+// The settings page's questions while it is open (from Pebble app 2.0.0; the page's end is
+// page/settings/phone-messages.js): its ping, and a Plugin value dialog's read of one of a
+// plugin's items. Listened for from the start, so the page is answered as soon as this script
+// has run; a read before 'ready' has set the slots up fails as a plugin not there would.
+pageMessages.init(Pebble, {
+    pluginRead: pluginValuePageRead.create({
+        getSettings: function () { return app.settings; },
+        getComplications: complicationList.current,
+        permissions: declaredPermissions(),
+        ownUuid: pkg.pebble.uuid,
+        now: function () { return Date.now(); }
+    })
 });
 
 /**

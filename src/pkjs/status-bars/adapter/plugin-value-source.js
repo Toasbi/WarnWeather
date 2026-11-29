@@ -151,7 +151,8 @@ var lanes = {};
 var deps = null;
 // The reads the lanes made at a look or an answer ({request, done, item}, in the order they
 // came), made at the flush it ends with, so the reads of one plugin's item are one. Every read a
-// lane makes comes at a look, an answer or a flush (laneSpec readOnce).
+// lane makes comes at a look, an answer or a flush (laneSpec readOnce). The settings page's read
+// is held here too, marked `page` (readForPage).
 var pending = [];
 
 /**
@@ -295,13 +296,31 @@ function readTogether(reads) {
     var request = pluginReader.together(reads.map(function (read) { return read.request; }));
     pluginReader.readOnce(pluginReader.pebbleOf(deps), request, function (envelope, fail) {
         try {
-            if (envelope) { keepInstances(request, envelope); }
+            // The settings page's read alone keeps nothing: no slot reads the item.
+            if (envelope && reads.some(function (read) { return !read.page; })) { keepInstances(request, envelope); }
             callEach(reads, function (read) { read.done(envelope, fail); });
         }
         finally {
             flush();
         }
     }, deps.timers);
+}
+
+/**
+ * Read a plugin's item for the settings page (plugin-value-page-read.js), with the slots' reads
+ * of the item, which join it (flush): the plugin's script runs once for all of them, and the
+ * read counts in each slot's schedule. Before init there is nothing to read with.
+ * @param {Object} request The read (plugin-reader.js PluginRequest), naming its plugin.
+ * @param {function(?Object, ?{code: string}): void} done Handed the answer, or the failure.
+ * @returns {void}
+ */
+function readForPage(request, done) {
+    if (!deps) {
+        done(null, pluginReader.failure('PLUGIN_UNAVAILABLE'));
+        return;
+    }
+    pending.push({ request: request, done: done, item: pluginReader.itemOf(request), page: true });
+    flush();
 }
 
 /**
@@ -554,5 +573,6 @@ module.exports = {
     complicationsChanged: function () { sync(false); },
     bakeFacts: bakeFacts,
     forPage: forPage,
-    instancesForPage: instancesForPage
+    instancesForPage: instancesForPage,
+    readForPage: readForPage
 };

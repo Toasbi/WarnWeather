@@ -1,0 +1,170 @@
+'use strict';
+// The settings page's read of a plugin's item (plugin-value-page-read.js): only an item the
+// Plugin value dialog lists, every value it lists of it with the instances' names, one read
+// with the slots' reads of the item, which it counts for, and the answer as a value keeps each
+// reading. How the slots read is plugin-value-source.test.js'.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { withHost } = require('../../helpers/rebake-host.js');
+const { fakePebble, heldTimers, reading, preferencesPlugin } = require('../../helpers/plugin-host.js');
+const { pluginValueSlot } = require('../../helpers/status-slots.js');
+
+// AGENTS.md: a module that touches storage needs `global.localStorage` mocked BEFORE the
+// watch modules load. One store object, emptied in place.
+const storage = {};
+global.localStorage = {
+  getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+  setItem(k, v) { storage[k] = String(v); },
+  removeItem(k) { delete storage[k]; }
+};
+
+const pluginValueSource = require('../../../src/pkjs/status-bars/adapter/plugin-value-source.js');
+const pageRead = require('../../../src/pkjs/status-bars/adapter/plugin-value-page-read.js');
+const statusRebake = require('../../../src/pkjs/status-bars/application/status-rebake.js');
+const KEYS = require('../../../src/pkjs/settings/domain/storage-keys.js');
+
+// Every line logged, kept for the test that no value ever is.
+const logged = [];
+const realLog = console.log;
+test.before(() => { console.log = function () { logged.push(Array.prototype.join.call(arguments, ' ')); }; });
+test.after(() => { console.log = realLog; });
+
+const NOON = new Date(2026, 10, 21, 12, 0, 0).getTime();
+const OWN = 'aaaaaaaa-0000-4000-8000-000000000000';
+/** Another app's plugin with a list of stocks. */
+const STOCKS = 'a1b2c3d4-0000-4000-8000-000000000001';
+const PLUGINS = [
+  { uuid: STOCKS, name: 'Stocks', actions: [], sources: [{ category: 'stocks', items: ['watchlist'], supportsMultiple: true,
+    properties: { ticker: ['shortText'], name: ['shortText'], price: ['numericValue'], change_pct: ['numericValue'],
+      url: ['shortText'], chart: ['series'] } }] },
+  { uuid: 'b1b2c3d4-0000-4000-8000-000000000002', name: 'Alarm', actions: [],
+    sources: [{ category: 'alarm', items: ['ring'], properties: { ringing: ['boolean'] }, callerPermissions: ['Camera'] }] },
+  preferencesPlugin(),
+  { uuid: OWN, name: 'WarnWeather', actions: [], sources: [{ category: 'weather', items: ['now'], properties: { temp: ['numericValue'] } }] }
+];
+/** The Watch bar's left slot showing the first stock's price. */
+const PRICE = pluginValueSlot('statusTopLeft', { plugin: STOCKS, id: 'stocks/watchlist/price' });
+const PRICE_KEY = STOCKS + '/stocks/watchlist/price';
+
+/**
+ * One stock, as the plugin sends it.
+ * @param {string} ticker Its ticker, its instance's id.
+ * @param {string} name Its name.
+ * @param {number} price Its price.
+ * @returns {Object} The instance.
+ */
+function stock(ticker, name, price) {
+  return { instanceId: ticker, properties: { ticker: { shortText: { text: ' ' + ticker + ' ' } },
+    name: { shortText: { text: name } }, price: { numericValue: { value: price, unit: '$' } } } };
+}
+
+/** The plugin's answer: two stocks. */
+const ANSWER = { pluginUuid: STOCKS, instances: [stock('AAPL', 'Apple Inc.', 189.84), stock('MSFT', 'Microsoft', 412.5)] };
+
+/**
+ * Boot the slots' source and the page's read, every dependency injected: a PKJS start.
+ * @param {Object} settings The settings.
+ * @returns {Object} Handle: .pebble, .read(message) handing back the answers, .clock.
+ */
+function boot(settings) {
+  Object.keys(storage).forEach((k) => { delete storage[k]; });
+  const h = { clock: NOON, pebble: fakePebble(PLUGINS), timers: [], settings };
+  statusRebake.init(withHost({ getSettings: () => h.settings, getBakeFacts: () => ({}), sendWeather: () => {},
+    now: () => h.clock }));
+  pluginValueSource.init({ pebble: h.pebble, getSettings: () => h.settings, getWatchInfo: () => ({ platform: 'basalt' }),
+    now: () => h.clock, timers: heldTimers(h.timers), permissions: ['Location'], getComplications: () => null });
+  const handler = pageRead.create({ pebble: h.pebble, getSettings: () => h.settings, getComplications: () => null,
+    permissions: ['Location'], ownUuid: OWN, now: () => h.clock });
+  h.read = (message) => {
+    const answers = [];
+    handler(Object.assign({ type: 'pluginRead' }, message), (a) => answers.push(a));
+    return answers;
+  };
+  return h;
+}
+
+test('a read of a listed item asks for every value the dialog lists, with the names, of 16 stocks', () => {
+  const h = boot({});
+  const answers = h.read({ plugin: STOCKS.toUpperCase(), category: 'stocks', item: 'watchlist' });
+  assert.equal(h.pebble.subs.length, 1);
+  // Not the link, nor the chart (a series): the dialog lists neither.
+  assert.deepEqual(h.pebble.subs[0].request, { category: 'stocks', item: 'watchlist',
+    properties: ['ticker', 'name', 'price', 'change_pct'], plugin: STOCKS, limit: 16 });
+  assert.deepEqual(answers, []);
+  h.pebble.subs[0].push(ANSWER);
+  assert.deepEqual(answers, [{ at: NOON, instances: [
+    { id: 'AAPL', name: 'Apple Inc.', values: { ticker: reading({ short: 'AAPL' }), name: reading({ short: 'Apple Inc.' }),
+      price: reading({ number: 189.84, unit: '$' }), change_pct: null } },
+    { id: 'MSFT', name: 'Microsoft', values: { ticker: reading({ short: 'MSFT' }), name: reading({ short: 'Microsoft' }),
+      price: reading({ number: 412.5, unit: '$' }), change_pct: null } }] }]);
+  // No slot reads the item: nothing of it is kept.
+  assert.equal(storage[KEYS.PLUGIN_INSTANCES], undefined);
+  assert.equal(storage[KEYS.PLUGIN_VALUES], undefined);
+});
+
+test('a slot that reads the item reads with the page: one read, which counts in its schedule', () => {
+  const h = boot(PRICE);
+  // The start's read of the slot's value, answered.
+  assert.equal(h.pebble.subs.length, 1);
+  h.pebble.subs[0].push(ANSWER);
+  h.clock += 20 * 60 * 1000;
+  const answers = h.read({ plugin: STOCKS, category: 'stocks', item: 'watchlist' });
+  assert.equal(h.pebble.subs.length, 2);
+  h.pebble.subs[1].push({ pluginUuid: STOCKS, instances: [stock('AAPL', 'Apple Inc.', 190.1)] });
+  assert.equal(answers[0].instances[0].values.price.number, 190.1);
+  const value = pluginValueSource.bakeFacts().valueOf({ key: PRICE_KEY });
+  assert.equal(value.reading.number, 190.1);
+  assert.equal(value.at, h.clock);
+  assert.equal(JSON.parse(storage[KEYS.PLUGIN_VALUE_READS])[PRICE_KEY].at, h.clock);
+  // Read just now: the next minute reads nothing.
+  pluginValueSource.onTick();
+  assert.equal(h.pebble.subs.length, 2);
+});
+
+test('an item the dialog does not list is never read', () => {
+  const h = boot({});
+  [
+    { plugin: 'c0ffee00-0000-4000-8000-000000000009', category: 'stocks', item: 'watchlist' },
+    { plugin: STOCKS, category: 'stocks', item: 'portfolio' },
+    { plugin: STOCKS, category: 'shares', item: 'watchlist' },
+    // A permission this app never declared.
+    { plugin: 'b1b2c3d4-0000-4000-8000-000000000002', category: 'alarm', item: 'ring' },
+    // The Preferences plugin's complications are read by their place, and its own readings never.
+    { plugin: preferencesPlugin().uuid, category: 'preferences', item: 'complications' },
+    { plugin: OWN, category: 'weather', item: 'now' },
+    { category: 'stocks', item: 'watchlist' }
+  ].forEach((message) => {
+    assert.deepEqual(h.read(message), [{ error: 'NOT_LISTED' }], JSON.stringify(message));
+  });
+  assert.equal(h.pebble.subs.length, 0);
+});
+
+test('a read that fails is answered with its code, and the log names the code alone', () => {
+  const h = boot({});
+  const answers = h.read({ plugin: STOCKS, category: 'stocks', item: 'watchlist' });
+  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  assert.deepEqual(answers, [{ error: 'PERMISSION_DENIED' }]);
+  assert.ok(logged.includes('plugin-value: the settings page\'s read failed (PERMISSION_DENIED).'));
+  // The read's own timeout fires: TIMEOUT.
+  const later = h.read({ plugin: STOCKS, category: 'stocks', item: 'watchlist' });
+  h.timers.filter((t) => t.ms === 45000).pop().fn();
+  assert.deepEqual(later, [{ error: 'TIMEOUT' }]);
+});
+
+test('before the slots are set up, a read fails as a plugin not there would', () => {
+  // A fresh copy of the source, never init()ed.
+  delete require.cache[require.resolve('../../../src/pkjs/status-bars/adapter/plugin-value-source.js')];
+  delete require.cache[require.resolve('../../../src/pkjs/status-bars/adapter/plugin-value-page-read.js')];
+  const fresh = require('../../../src/pkjs/status-bars/adapter/plugin-value-page-read.js');
+  const answers = [];
+  fresh.create({ pebble: fakePebble(PLUGINS), getSettings: () => ({}), getComplications: () => null,
+    permissions: ['Location'], ownUuid: OWN, now: () => NOON })({ type: 'pluginRead', plugin: STOCKS, category: 'stocks',
+    item: 'watchlist' }, (a) => answers.push(a));
+  assert.deepEqual(answers, [{ error: 'PLUGIN_UNAVAILABLE' }]);
+});
+
+test('no value nor name of another app\'s is ever logged', () => {
+  ['AAPL', 'Apple', 'Microsoft', '189', '190', '412'].forEach((text) => {
+    assert.ok(!logged.some((line) => line.indexOf(text) !== -1), text);
+  });
+});
