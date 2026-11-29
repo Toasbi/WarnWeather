@@ -10245,7 +10245,8 @@
                   "args": {
                     "slotKey": "@"
                   }
-                }
+                },
+                "moreKey": "@PluginValueAddPlugin"
               },
               {
                 "type": "block",
