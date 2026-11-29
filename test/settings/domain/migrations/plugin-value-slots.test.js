@@ -2,14 +2,14 @@
 // 3.5.0 gave each Plugin value slot a value of its own (migrations/status-slots.js
 // movePluginValueIntoSlots): the one set of plugin, value, icon and Updates that every slot
 // holding the item showed becomes each such slot's own, so each shows what it showed, and the
-// set goes. An icon came before the value, which a slot's Look Icon + text draws.
+// set goes. An icon came before the value, which a slot's Look Icon + text draws. What it reads
+// after the 3.7.0 move too is plugin-value-values.test.js'.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const statusSlots = require('../../../../src/pkjs/settings/domain/migrations/status-slots.js');
 const registry = require('../../../../src/pkjs/settings/domain/migrations/registry.js');
 const KEYS = require('../../../../src/pkjs/settings/domain/storage-keys.js');
 const catalog = require('../../../../src/pkjs/status-bars/domain/status-line-catalog.js');
-const statusLines = require('../../../../src/pkjs/status-bars/domain/status-lines.js');
 const pluginValues = require('../../../../src/pkjs/status-bars/domain/plugin-values.js');
 
 const move = statusSlots.movePluginValueIntoSlots;
@@ -60,9 +60,7 @@ test('the set\'s icon None, the value alone, is the Text look a slot starts on; 
   move(blob);
   assert.deepEqual(blob, Object.assign({ statusTopLeft: 'pluginValue' }, own('statusTopLeft', { plugin: SET.plugin,
     id: SET.id, every: '30' })));
-  const level = statusLines.wantedPluginValues(blob, { platform: 'basalt' })[0];
-  assert.equal(level.slotKey, 'statusTopLeft');
-  assert.equal(pluginValues.iconId(pluginValues.pickOf(blob, level.slotKey), null), catalog.ICONS.PLUGIN_TEXT,
+  assert.equal(pluginValues.iconId({ look: blob.statusTopLeftPluginValueLook }, null), catalog.ICONS.PLUGIN_TEXT,
     'the Text look: no icon drawn');
   const wifi = Object.assign({ statusTopLeft: 'pluginValue' }, SHARED, { pluginValueIcon: 'wifi' });
   move(wifi);
@@ -96,19 +94,10 @@ test('with no set it changes nothing, and it runs once more to no effect', () =>
   assert.deepEqual(blob, once);
 });
 
-test('a migrated install reads what it read: each slot asks for the set\'s source', () => {
-  const blob = Object.assign({ statusTopLeft: 'pluginValue', statusTopRight: 'pluginValue' }, SHARED);
-  move(blob);
-  const wanted = statusLines.wantedPluginValues(blob, { platform: 'basalt' });
-  assert.deepEqual(wanted.map((slot) => [slot.slotKey, slot.source.key, pluginValues.pickOf(blob, slot.slotKey).look,
-    pluginValues.pickOf(blob, slot.slotKey).icon, slot.every]), [
-    ['statusTopLeft', SET.plugin + '/' + SET.id, 'both', 'plug', '30'],
-    ['statusTopRight', SET.plugin + '/' + SET.id, 'both', 'plug', '30']]);
-});
-
-test('the ledger runs it last, marks it at once and counts it reset-safe', () => {
-  const entry = registry[registry.length - 1];
-  assert.equal(entry.key, KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
+test('the ledger runs it after the 3.3.0 moves, marks it at once and counts it reset-safe', () => {
+  const at = registry.findIndex((one) => one.key === KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
+  const entry = registry[at];
+  assert.equal(registry[at - 1].key, KEYS.BATTERY_SLOTS_MERGE_MIGRATION_KEY);
   assert.equal(entry.key, 'v3.5.0_plugin_value_slots_migration');
   assert.equal(entry.run, statusSlots.movePluginValueIntoSlots);
   assert.equal(entry.markOn, 'now');

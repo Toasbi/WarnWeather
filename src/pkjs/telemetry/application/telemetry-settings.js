@@ -24,6 +24,7 @@ var statusLines = require('../../status-bars/domain/status-lines.js');
 // LOOKS, lookOf, drawsIcon, ICON_FORMS, iconName: the Looks those slots take and the icons they
 // draw.
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
+var pluginValueSlots = require('../../status-bars/domain/plugin-value-slots.js');
 var platforms = require('../../config-ui/lib/platform.js');
 var color = require('../../lib/color.js');
 // renderContextFor / graphColorKey / graphColorIsDefault — the module that resolves the
@@ -244,13 +245,24 @@ function takenInOrder(choices, taken) {
  * @param {Object} settings Settings.
  * @param {Array<{slotKey: string}>} reads The values the Plugin value slots read
  *   (status-lines.js wantedPluginValues).
- * @returns {Array<{pick: Object}>} Each slot that reads one, once, with its Look, icon and
- *   label (plugin-values.js pickOf), in the reads' order.
+ * @returns {Array<{pick: Object}>} Each slot that reads one, once, with its Look, icon and slot
+ *   text (plugin-value-slots.js slotOf), in the reads' order.
  */
 function readingSlots(settings, reads) {
     var keys = [];
     reads.forEach(function (read) { if (keys.indexOf(read.slotKey) === -1) { keys.push(read.slotKey); } });
-    return keys.map(function (slotKey) { return { pick: pluginValues.pickOf(settings, slotKey) }; });
+    return keys.map(function (slotKey) { return { pick: pluginValueSlots.slotOf(settings, slotKey) }; });
+}
+
+/**
+ * @param {{text: string, look: *}} slot A Plugin value slot (plugin-value-slots.js slotOf).
+ * @returns {boolean} Whether it prints words of the user's: its Look prints its slot text
+ *   (plugin-values.js printsText), which holds more than blanks between its values.
+ */
+function hasOwnWords(slot) {
+    return pluginValues.printsText(slot) && pluginValueSlots.piecesOf(slot.text).some(function (piece) {
+        return typeof piece.words === 'string' && piece.words.trim() !== '';
+    });
 }
 
 /**
@@ -474,20 +486,19 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         batterySlotLook: isAplite ? undefined : slotText.batteryLook(safe),
         batterySlotDisplay: isAplite ? undefined : batteryDays.display(safe),
         // The Plugin value slots: whether a bar the watch is sent shows one with a source picked
-        // (pluginSlots), how many do, their Looks, the icons they draw and whether one keeps a
-        // label of the user's for its Look (plugin-values.js labelText), which it prints while
-        // the value is on or off. The settings alone, as with the days left, whatever value was
-        // read: counted too on a Pebble app that cannot read plugins, which draws no such slot.
+        // (pluginSlots), how many do, their Looks, the icons they draw and whether one prints
+        // words of the user's in its slot text (hasOwnWords). The settings alone, as with the days
+        // left, whatever value was read: counted too on a Pebble app that cannot read plugins,
+        // which draws no such slot.
         // Never a plugin or what it serves: those are another app's and never leave the phone.
-        // Never a label either: it is free text. Absent on aplite, which has no such slot.
+        // Never the words either: they are free text. Absent on aplite, which has no such slot.
         // Lockstep with handler.ts -- deploy it first.
         pluginValue: pluginSlots ? pluginSlots.length > 0 : undefined,
         pluginValueSlots: pluginSlots ? pluginSlots.length : undefined,
         pluginValueLooks: pluginSlots ? pluginValueLooks(pluginSlots) : undefined,
         pluginValueIcons: pluginSlots ? pluginValueIcons(pluginSlots) : undefined,
-        pluginValueLabel: pluginSlots ? pluginSlots.some(function (slot) {
-            return pluginValues.labelText(slot.pick) !== '';
-        }) : undefined,
+        pluginValueLabel: pluginSlots ? pluginSlots.some(function (slot) { return hasOwnWords(slot.pick); })
+            : undefined,
         // The Battery item's warn level as STORED (5-30 in 5s from an emery page,
         // 10/20/30 elsewhere), not the level the watch rounds it to; and its look.
         batteryLowLevel: toIntOrUndefined(safe.batteryLowLevel),

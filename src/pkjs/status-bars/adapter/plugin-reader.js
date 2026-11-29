@@ -64,7 +64,7 @@ var FULLER_ANSWER_MS = 3000;
  *   (instanceFor): what makes an answer the one asked for (readOnce) and what a reading reads
  *   (readingOf). Never sent.
  * @property {string} [instanceId] The id of the instance the read is for, in place of
- *   `instance`, as the plugin names it (a slot's Which row picks it). An answer that brings the
+ *   `instance`, as the plugin names it (a value's Exact item picks it). An answer that brings the
  *   property in any instance is the one asked for: one without that instance says the plugin
  *   has it no more. Never sent.
  * @property {Array<{property: string, instance: (number|undefined), instanceId: (string|undefined)}>} [reads]
@@ -514,7 +514,7 @@ function readingIn(instance, property) {
 /**
  * The instances an update brings, as it names them: each one's id, as the plugin sent it, and
  * its name (the short text of plugin-values.js INSTANCE_NAME, on one line; '' for none), in the
- * plugin's order, unchecked: plugin-value-list.js instancesKept keeps those a slot's Which row
+ * plugin's order, unchecked: plugin-value-list.js instancesKept keeps those a value's screen
  * can list. Another app's data, never logged.
  * @param {?Object} envelope A source update.
  * @returns {Array<{id: *, name: string}>} The instances; [] for none.

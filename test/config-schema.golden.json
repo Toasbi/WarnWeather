@@ -9853,107 +9853,6 @@
                 }
               },
               {
-                "type": "select",
-                "messageKey": "@PluginValuePlugin",
-                "label": "Plugin",
-                "defaultValue": "",
-                "sticky": false,
-                "optionsFrom": {
-                  "resolver": "pluginValuePlugins",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                },
-                "hintFrom": {
-                  "resolver": "pluginValuePluginHint",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                },
-                "onChange": "pluginValuePluginPicked",
-                "onChangeArgs": {
-                  "slotKey": "@"
-                },
-                "showWhen": {
-                  "when": "pluginValueOnOldKeys",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                }
-              },
-              {
-                "type": "select",
-                "messageKey": "@PluginValueId",
-                "label": "Value",
-                "defaultValue": "",
-                "sticky": false,
-                "optionsFrom": {
-                  "resolver": "pluginValueIds",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                },
-                "hintFrom": {
-                  "resolver": "pluginValueIdHint",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                },
-                "onChange": "pluginValueIdPicked",
-                "onChangeArgs": {
-                  "slotKey": "@"
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "when": "pluginValueOnOldKeys",
-                      "args": {
-                        "slotKey": "@"
-                      }
-                    },
-                    {
-                      "key": "@PluginValuePlugin",
-                      "ne": ""
-                    }
-                  ]
-                }
-              },
-              {
-                "type": "select",
-                "messageKey": "@PluginValueInstance",
-                "label": "Which",
-                "defaultValue": "",
-                "sticky": false,
-                "optionsFrom": {
-                  "resolver": "pluginValueInstances",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                },
-                "hintFrom": {
-                  "resolver": "pluginValueInstanceHint",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "when": "pluginValueOnOldKeys",
-                      "args": {
-                        "slotKey": "@"
-                      }
-                    },
-                    {
-                      "when": "pluginValueWhichShown",
-                      "args": {
-                        "slotKey": "@"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
                 "type": "segmented",
                 "messageKey": "@PluginValueLook",
                 "label": "Look",
@@ -9979,20 +9878,6 @@
                 "onChange": "pluginValueFit",
                 "onChangeArgs": {
                   "slotKey": "@"
-                },
-                "showWhen": {
-                  "any": [
-                    {
-                      "when": "pluginValueOnNewKeys",
-                      "args": {
-                        "slotKey": "@"
-                      }
-                    },
-                    {
-                      "key": "@PluginValuePlugin",
-                      "ne": ""
-                    }
-                  ]
                 },
                 "more": {
                   "when": "pluginValueQuickSetup",
@@ -10024,26 +9909,8 @@
                   "glyph": true
                 },
                 "showWhen": {
-                  "all": [
-                    {
-                      "any": [
-                        {
-                          "when": "pluginValueOnNewKeys",
-                          "args": {
-                            "slotKey": "@"
-                          }
-                        },
-                        {
-                          "key": "@PluginValuePlugin",
-                          "ne": ""
-                        }
-                      ]
-                    },
-                    {
-                      "key": "@PluginValueLook",
-                      "ne": "text"
-                    }
-                  ]
+                  "key": "@PluginValueLook",
+                  "ne": "text"
                 },
                 "more": {
                   "when": "pluginValueQuickSetup",
@@ -10053,98 +9920,12 @@
                 }
               },
               {
-                "type": "text",
-                "messageKey": "@PluginValueLabel",
-                "label": "Label",
-                "defaultValue": "",
-                "sticky": false,
-                "attributes": {
-                  "maxlength": 19
-                },
-                "hintFrom": {
-                  "resolver": "pluginValueLabelHint"
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "when": "pluginValueOnOldKeys",
-                      "args": {
-                        "slotKey": "@"
-                      }
-                    },
-                    {
-                      "when": "pluginValueLabelShown",
-                      "args": {
-                        "slotKey": "@"
-                      }
-                    }
-                  ]
-                }
-              },
-              {
                 "type": "block",
                 "block": "pluginValueTextCard",
                 "blockArgs": {
                   "slotKey": "@"
                 },
-                "joinPrevious": "loose",
-                "showWhen": {
-                  "when": "pluginValueOnNewKeys",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                }
-              },
-              {
-                "type": "select",
-                "messageKey": "@PluginValueEvery",
-                "label": "Updates",
-                "defaultValue": "60",
-                "sticky": false,
-                "optionsFrom": {
-                  "resolver": "pluginValueEveries"
-                },
-                "hintFrom": {
-                  "resolver": "pluginValueEveryHint"
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "when": "pluginValueOnOldKeys",
-                      "args": {
-                        "slotKey": "@"
-                      }
-                    },
-                    {
-                      "key": "@PluginValuePlugin",
-                      "ne": ""
-                    }
-                  ]
-                }
-              },
-              {
-                "type": "readout",
-                "label": "Last value",
-                "hintFrom": {
-                  "resolver": "pluginValueLast",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "when": "pluginValueOnOldKeys",
-                      "args": {
-                        "slotKey": "@"
-                      }
-                    },
-                    {
-                      "key": "@PluginValuePlugin",
-                      "ne": ""
-                    }
-                  ]
-                }
+                "joinPrevious": "loose"
               },
               {
                 "type": "segmented",
@@ -10172,26 +9953,8 @@
                   ]
                 },
                 "showWhen": {
-                  "all": [
-                    {
-                      "any": [
-                        {
-                          "when": "pluginValueOnNewKeys",
-                          "args": {
-                            "slotKey": "@"
-                          }
-                        },
-                        {
-                          "key": "@PluginValuePlugin",
-                          "ne": ""
-                        }
-                      ]
-                    },
-                    {
-                      "key": "@PluginValueLook",
-                      "ne": "icon"
-                    }
-                  ]
+                  "key": "@PluginValueLook",
+                  "ne": "icon"
                 },
                 "more": {
                   "when": "pluginValueQuickSetup",

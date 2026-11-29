@@ -56,11 +56,11 @@ test('dedupeStatusSlot: countdown may appear more than once on the same bar', ()
 
 test('dedupeStatusSlot: the Plugin value may appear more than once on the same bar, each slot with its own', () => {
   const S = blob({ statusTopLeft: 'pluginValue', statusTopMid: 'date', statusTopRight: 'pluginValue',
-    statusTopLeftPluginValuePlugin: 'a', statusTopRightPluginValuePlugin: 'b' });
+    statusTopLeftPluginValueValues: 'a', statusTopRightPluginValueValues: 'b' });
   S.statusTopMid = 'pluginValue';
   dedupeStatusSlot(S, 'statusTopMid');
   assert.deepEqual([S.statusTopLeft, S.statusTopMid, S.statusTopRight], ['pluginValue', 'pluginValue', 'pluginValue']);
-  assert.deepEqual([S.statusTopLeftPluginValuePlugin, S.statusTopRightPluginValuePlugin], ['a', 'b'],
+  assert.deepEqual([S.statusTopLeftPluginValueValues, S.statusTopRightPluginValueValues], ['a', 'b'],
     'each keeps its own pick');
 });
 

@@ -100,7 +100,7 @@
     }
 
     /**
-     * Whether a value is one WarnWeather supports, which its Value row lists first.
+     * Whether a value is one WarnWeather supports, which Add a value lists first.
      * @param {string} category A value's source's category.
      * @param {string} item Its item.
      * @param {string} property Its property.

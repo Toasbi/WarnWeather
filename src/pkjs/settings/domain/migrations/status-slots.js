@@ -1,11 +1,13 @@
 // src/pkjs/settings/domain/migrations/status-slots.js
 //
-// The status-slot migrations (1.8.0, 3.0.0, 3.3.0). Registry bodies (settings/domain/migrations/registry.js):
+// The status-slot migrations (1.8.0, 3.0.0, 3.3.0, 3.5.0, 3.7.0). Registry bodies (settings/domain/migrations/registry.js):
 // run(blob, ctx) -> {changed, send}, mutating the blob in place; the runner in
 // clay-migrations.js owns the marker, the save and the send.
 
 var platformLib = require('../../../config-ui/lib/platform.js');   // isHrPlatform (emery + diorite)
 var catalog = require('../../../status-bars/domain/status-line-catalog.js');   // every bar's slot keys
+var pluginValues = require('../../../status-bars/domain/plugin-values.js');   // a Plugin value pick's source
+var pluginSlots = require('../../../status-bars/domain/plugin-value-slots.js');   // its values and slot text
 
 /**
  * Upgrade the seeded health-line defaults to the HR-capable triple (emery +
@@ -175,6 +177,85 @@ function movePluginValueIntoSlots(blob) {
     return { changed: true, send: false };
 }
 
+/**
+ * The parts of a slot's Plugin value settings (catalog pluginValueKeys) that its values and slot
+ * text took over in 3.7.0: the plugin, the value of it, which of the plugin's entries, the label it
+ * printed beside an icon that turns, and how often it was read.
+ */
+var RETIRED_PLUGIN_VALUE_PARTS = ['plugin', 'id', 'instance', 'label', 'every'];
+var MINUTE_MS = 60 * 1000;
+
+/**
+ * @param {Object} blob Stored settings. @param {Object} keys A slot's Plugin value keys.
+ * @returns {?Object} The slot's one value (plugin-value-slots.js SlotValue) from the settings it
+ *   kept before 3.7.0: the value it picked at the first place in its item's list, or the entry
+ *   it picked (Which), or the complication it picked; null where it picked none.
+ */
+function oldValueOf(blob, keys) {
+    var source = pluginValues.sourceOf({ plugin: blob[keys.plugin], id: blob[keys.id],
+        instance: blob[keys.instance] });
+    if (!source) { return null; }
+    return { source: source.complication !== null ? 'c' + source.complication : source.plugin.toLowerCase(),
+        path: source.complication !== null ? '' : source.id, position: source.instance ? 0 : 1,
+        id: source.instance, name: '', format: '', decimals: '', pluginName: '', valueName: '' };
+}
+
+/**
+ * 3.7.0 gave each Plugin value slot values and a slot text (plugin-value-slots.js): up to four
+ * values, each at a place in its plugin's list or one entry of it, among the user's own words. A
+ * slot that kept the settings before them takes what it picked as its one value (oldValueOf), and
+ * as its slot text that value alone, or the label alone where it printed the label in place of a
+ * value that is on or off (Icon + text with an icon that turns), the icon showing which. Its Look
+ * and icon stay. How often a plugin is read is the plugin's now, one setting for every slot
+ * (plugin-value-slots.js EVERY_KEY): the shortest Updates of the slots that hold the item and read
+ * it on a schedule, so none of them is read less often than it was. The old parts go.
+ *
+ * No send: the lines bake to the bytes they had, and the Clay message carries none of them.
+ *
+ * @param {Object} blob Stored settings, mutated in place.
+ * @returns {{changed: boolean, send: boolean}}
+ */
+function movePluginValueOntoValues(blob) {
+    var everies = pluginSlots.everiesOf(blob[pluginSlots.EVERY_KEY]);
+    var lowest = {};
+    var changed = false;
+    catalog.everySlotKey().forEach(function (key) {
+        var keys = catalog.pluginValueKeys(key);
+        var held = RETIRED_PLUGIN_VALUE_PARTS.filter(function (part) { return blob[keys[part]] !== undefined; });
+        var pick = { look: blob[keys.look], icon: blob[keys.icon] };
+        var value = oldValueOf(blob, keys);
+        var label = pluginValues.lookOf(pick) === 'both' && pluginValues.turns(pluginValues.iconName(pick))
+            ? pluginValues.oneLine(blob[keys.label]) : '';
+        var plugin;
+        var every;
+        if (!held.length) { return; }
+        changed = true;
+        // A slot already on its values keeps them: it read none of the old parts.
+        if (typeof blob[keys.values] !== 'string') {
+            blob[keys.values] = value ? pluginSlots.formatValues([value]) : '';
+            if (label) { blob[keys.text] = pluginSlots.asText(label).slice(0, pluginSlots.TEXT_MAX); }
+            else { delete blob[keys.text]; }
+            if (value && blob[key] === 'pluginValue' && !pluginValues.readsLive(pluginSlots.sourceOfValue(value))) {
+                plugin = pluginSlots.pluginOf(value).toLowerCase();
+                every = pluginValues.everyMs({ every: blob[keys.every] });
+                lowest[plugin] = plugin in lowest ? Math.min(lowest[plugin], every) : every;
+            }
+        }
+        held.forEach(function (part) { delete blob[keys[part]]; });
+    });
+    // A plugin a slot on its values set already keeps the shorter of the two.
+    Object.keys(lowest).forEach(function (plugin) {
+        var mine = everies[plugin];
+        var minutes = String((mine === undefined ? lowest[plugin]
+            : Math.min(lowest[plugin], pluginValues.everyMs({ every: mine }))) / MINUTE_MS);
+        if (mine !== undefined || minutes !== pluginValues.EVERY_DEFAULT) { everies[plugin] = minutes; }
+    });
+    if (!changed) { return { changed: false, send: false }; }
+    if (Object.keys(everies).length) { blob[pluginSlots.EVERY_KEY] = pluginSlots.formatEveries(everies); }
+    console.log('Migrated the Plugin value slots onto their values');
+    return { changed: true, send: false };
+}
+
 module.exports = {
     migrateStatusLineHealthDefaults: migrateStatusLineHealthDefaults,
     migrateStatusTopRightBattery: migrateStatusTopRightBattery,
@@ -182,5 +263,6 @@ module.exports = {
     migrateCitySlotIconOn: migrateCitySlotIconOn,
     mergeBatterySlots: mergeBatterySlots,
     movePluginValueIntoSlots: movePluginValueIntoSlots,
+    movePluginValueOntoValues: movePluginValueOntoValues,
     SLOT_DEFAULTS_BEFORE_2_7: SLOT_DEFAULTS_BEFORE_2_7
 };

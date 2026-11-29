@@ -21,13 +21,13 @@
 //                     before the plugin is read.
 //           Every free text in it (an id, a name) is URI-encoded, '!' and '~' too.
 //
-// A slot whose values setting is not set yet reads the settings it kept before
-// (fromOldKeys): one value, and the label it printed in place of a value that is on or off.
+// A slot that kept the settings before these (its plugin, value, Which, label and Updates) took
+// them as its one value and its words in 3.7.0 (settings/domain/migrations/status-slots.js
+// movePluginValueOntoValues).
 //
 // How often a plugin's values are read is the plugin's, one setting for every slot (EVERY_KEY:
 // 'uuid=15~uuid=60', each an Updates choice, plugin-values.js EVERY_CHOICES); a complication's
-// under the Preferences plugin's uuid, whose entry the list calls Complications. A slot that
-// reads the settings it kept before reads its own (everyFor).
+// under the Preferences plugin's uuid, whose entry the list calls Complications (everyFor).
 //
 // Pure. ES5 only (aplite PKJS); dual context, as plugin-values.js is, for the settings page
 // (window.PluginValueSlots).
@@ -92,8 +92,6 @@
      *   is not well-formed, so the tokens after it keep their values.
      * @property {*} look Its Look, as stored (plugin-values.js lookOf reads it).
      * @property {*} icon Its icon, as stored (plugin-values.js iconName reads it).
-     * @property {*} every How often its value is read, from the settings it kept before
-     *   (fromOldKeys); undefined for a slot of the values setting, whose plugins each have theirs.
      */
 
     /**
@@ -246,38 +244,15 @@
     }
 
     /**
-     * What a slot shows, from the settings it kept before it had a values setting: the source it
-     * picks as its one value (the first of the source's entries, or the one it picks: Which), and
-     * as its text that value alone, or the label alone where it printed the label in place of a
-     * value that is on or off (plugin-values.js labelText), its icon showing which.
-     * @param {?Object} pick What the slot picks (plugin-values.js pickOf).
-     * @returns {SlotModel}
-     */
-    function fromOldKeys(pick) {
-        var source = pluginValues.sourceOf(pick);
-        var label = pluginValues.labelText(pick);
-        var value = null;
-        if (source) {
-            value = { source: source.complication !== null ? 'c' + source.complication : source.plugin,
-                path: source.complication !== null ? '' : source.id, position: source.instance ? 0 : 1,
-                id: source.instance, name: '', format: '', decimals: '', pluginName: '', valueName: '' };
-        }
-        return { text: label ? asText(label).slice(0, TEXT_MAX) : TEXT_DEFAULT, values: value ? [value] : [],
-            look: pick && pick.look, icon: pick && pick.icon, every: pick && pick.every };
-    }
-
-    /**
      * @param {?Object} settings Settings.
      * @param {string} slotKey A slot's settings key, e.g. 'statusTopMid'.
-     * @returns {SlotModel} What the slot shows, from its values setting where it is set, else
-     *   from the settings it kept before (fromOldKeys).
+     * @returns {SlotModel} What the slot shows: none of a values setting not set.
      */
     function slotOf(settings, slotKey) {
         var keys = catalog.pluginValueKeys(slotKey);
         var s = settings || {};
-        if (typeof s[keys.values] !== 'string') { return fromOldKeys(pluginValues.pickOf(s, slotKey)); }
         return { text: textOf(s[keys.text]), values: valuesOf(s[keys.values]), look: s[keys.look],
-            icon: s[keys.icon], every: undefined };
+            icon: s[keys.icon] };
     }
 
     /**
@@ -333,14 +308,13 @@
     }
 
     /**
-     * How often a value of a slot is read (plugin-values.js everyMs reads it): the slot's own
-     * where it reads the settings it kept before (fromOldKeys), else its plugin's (EVERY_KEY).
+     * How often a value of a slot is read (plugin-values.js everyMs reads it): its plugin's
+     * (EVERY_KEY).
      * @param {?Object} settings Settings.
      * @param {SlotModel} slot The slot (slotOf). @param {SlotValue} value One of its values.
      * @returns {*} The Updates choice; undefined for none set, which everyMs reads as the default.
      */
     function everyFor(settings, slot, value) {
-        if (slot.every !== undefined) { return slot.every; }
         return everiesOf(settings && settings[EVERY_KEY])[pluginOf(value).toLowerCase()];
     }
 
@@ -355,7 +329,6 @@
         textOf: textOf,
         piecesOf: piecesOf,
         asText: asText,
-        fromOldKeys: fromOldKeys,
         slotOf: slotOf,
         sourceOfValue: sourceOfValue,
         EVERY_KEY: EVERY_KEY,

@@ -165,21 +165,29 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   assert.equal(forPage.find((tip) => tip.id === 'pluginValues').tab, 'watch', 'the same tab');
 });
 
-test('the complications tip names the page\'s own words: the slot\'s item, and the Plugin row\'s entry', (t) => {
+test('the complications tip names the page\'s own words: the slot\'s item, Add a value and its first plugin', (t) => {
   const tip = featureTips.TIPS.find((x) => x.id === 'complications');
   const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
   const { PREFERENCES } = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
-  // The Plugin row's entry for the Preferences plugin, as the phone lists it with the user's
-  // complications (plugin-value-list.js listOf).
+  // Add a value's entry for the Preferences plugin, as the phone lists it with the user's
+  // complications (plugin-value-list.js listOf): the first.
   global.INJECTED_USERDATA = { plugins: [{ uuid: PREFERENCES, name: 'Preferences', items: [], complications: [] }] };
   t.after(() => { delete global.INJECTED_USERDATA; });
-  const entry = page.pluginOptions({}, {}, { slotKey: 'statusTopLeft' })[1][0];
-  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('then pick ' + entry + ' and') !== -1, entry + ': ' + tip.html);
+  const entry = page.addPlugins({}, {}, { slotKey: 'statusTopLeft' })[0][0];
+  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, then '
+    + addLabel() + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('Pick ' + entry + ' and the one to show.') !== -1, entry + ': ' + tip.html);
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the icon tip names the page\'s own words: the Edit button, the Looks with an icon, the icons that turn, the Label and Updates\' new choice', (t) => {
+test('the first Plugin value tip names the page\'s own words: the slot\'s item and Add a value', () => {
+  const tip = featureTips.TIPS.find((x) => x.id === 'pluginValue');
+  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, then '
+    + addLabel() + '. Pick the plugin and its value.') !== -1, tip.html);
+  assert.equal(tip.since, '3.4.0');
+});
+
+test('the icon tip names the page\'s own words: the Edit button, the Looks with an icon, the icons that turn and Updates\' new choice', (t) => {
   const tip = featureTips.TIPS.find((x) => x.id === 'pluginValueIcon');
   const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
   global.INJECTED_USERDATA = { plugins: [] };
@@ -196,8 +204,8 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
   assert.ok(tip.html.indexOf('Edit button and pick ' + withIcon.join(' or ') + ' under ' + look.label + '.') !== -1,
     tip.html);
   assert.ok(tip.html.indexOf(turns.slice(0, 2).join(', ') + ' and ' + turns[2] + ' turn off') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('a ' + row('@PluginValueLabel').label + ' such as') !== -1, tip.html);
-  const every = row('@PluginValueEvery');
+  // The first of the slot's Updates rows, one for each plugin it reads on a schedule.
+  const every = row('@PluginValueUpdates1');
   assert.equal(every.optionsFrom.resolver, 'pluginValueEveries');
   const fifteen = page.everyOptions().find((o) => o[1] === '15');
   assert.ok(fifteen, 'Updates offers 15 minutes');
@@ -207,15 +215,42 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
     ['pluginValues', 'pluginValueIcon', 'complications'], 'its release\'s, in the card\'s order');
 });
 
-test('the several values tip names the page\'s own words: the item, and the Edit button that opens a slot\'s own dialog', () => {
+test('the several values tip names the page\'s own words: the item, the Edit button that opens a slot\'s own dialog, and a value that opens its screen', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'pluginValues');
   const label = catalog.byCode('pluginValue').label;
   assert.ok(tip.html.indexOf('Each ' + label + ' slot now shows a value of its own') === 0, tip.html);
   assert.ok(tip.html.indexOf('Set another slot to ' + label + ' and tap its Edit button') !== -1, tip.html);
   assert.equal(catalog.byCode('pluginValue').repeatsInBar, true, 'one bar can hold several, as the tip says');
-  assert.ok(tip.html.indexOf('pick one under ' + row('@PluginValueInstance').label + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('tap the value and pick one.') !== -1, tip.html);
+  // The value's row in the text card opens its screen, whose places list the things it is for.
+  assert.ok(textCard().indexOf('<div class="row vrow nav" data-edit-sheet="pluginValueValue:statusTopLeft/1"') !== -1);
   assert.equal(tip.since, '3.5.0');
 });
+
+/**
+ * The text card of a slot that holds one Plugin value, as its dialog draws it
+ * (plugin-value-page.js textCard), with no plugin on the phone.
+ * @returns {string} HTML.
+ */
+function textCard() {
+  const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
+  const S = { statusTopLeft: 'pluginValue',
+    statusTopLeftPluginValueValues: 'aaaaaaaa-0000-0000-0000-000000000001!home/room_lights/on!1' };
+  const before = global.INJECTED_USERDATA;
+  global.INJECTED_USERDATA = { plugins: [] };
+  try {
+    return page.textCard(S, BASALT, {}, { slotKey: 'statusTopLeft' });
+  } finally {
+    global.INJECTED_USERDATA = before;
+  }
+}
+
+/** @returns {string} The text card's Add a value, as its button reads. */
+function addLabel() {
+  const found = /<button type="button" class="thr-btn"[^>]*><span>([^<]+)<\/span>/.exec(textCard());
+  assert.ok(found, 'the card has its Add a value');
+  return found[1];
+}
 
 /**
  * The one schema row that writes a key, as the schema writes it: a dialog that each slot opens for

@@ -234,16 +234,18 @@ test('each slot shows its own value, and the icon its own dialog picks', () => {
   assert.deepEqual([slots[0], slots[2]], [{ kind: KIND, icon: I.PV_WIFI, text: 'Home' }, { kind: KIND, icon: ICON, text: 'LTE' }]);
 });
 
-test('a slot\'s value shows for that slot\'s own Updates: one value too old in one slot shows in another', () => {
+test('a value shows for its plugin\'s Updates, the same in every slot that holds it', () => {
   // Read 100 minutes ago: past three 30-minute Updates, within three hourly ones (three hours at least).
   const kept = value({ short: '87%' }, { at: NOW.getTime() - 100 * 60 * 1000 });
-  const settings = Object.assign(slot('statusTopLeft', { every: '30' }), slot('statusTopRight', { every: '360' }),
+  const every = (choice) => Object.assign(slot('statusTopLeft', { every: choice }), slot('statusTopRight'),
     { statusTopMid: 'empty' });
-  assert.deepEqual(bakeTop(settings, facts(kept)).slots.map((s) => s.text), ['87%', '', '87%'],
+  assert.deepEqual(bakeTop(every('30'), facts(kept)).slots.map((s) => s.text), ['87%', '', '87%'],
     'three hours at least, whatever the Updates');
   const older = value({ short: '87%' }, { at: NOW.getTime() - 4 * HOUR });
-  assert.deepEqual(bakeTop(settings, facts(older)).slots.map((s) => s.text), ['--', '', '87%'],
-    'past three hours: only the slot that updates every 6 hours shows it');
+  assert.deepEqual(bakeTop(every('30'), facts(older)).slots.map((s) => s.text), ['--', '', '--'],
+    'past three hours: neither slot');
+  assert.deepEqual(bakeTop(every('360'), facts(older)).slots.map((s) => s.text), ['87%', '', '87%'],
+    'a plugin read every 6 hours: both slots, 18 hours');
 });
 
 test('a slot without a source of its own shows --, beside one with', () => {
@@ -286,8 +288,8 @@ test('wantedPluginValues: the slots of the bars the watch is sent that hold it w
   const two = statusLines.wantedPluginValues(Object.assign(slot('statusForecastLeft', { every: '15' }),
     slot('statusTopRight', { id: 'phone/phone_state/cell' })), BASALT);
   assert.deepEqual(two.map((s) => [s.slotKey, s.source.key, s.every]),
-    [['statusForecastLeft', KEY, '15'], ['statusTopRight', PHONE + '/phone/phone_state/cell', undefined]],
-    'each with its source and its Updates, in the lines\' order');
+    [['statusForecastLeft', KEY, '15'], ['statusTopRight', PHONE + '/phone/phone_state/cell', '15']],
+    'each with its source and its plugin\'s Updates, in the lines\' order');
 });
 
 test('a slot with its values set: a read for each of its values, each at its plugin\'s Updates', () => {

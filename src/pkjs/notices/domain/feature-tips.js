@@ -126,12 +126,13 @@ var TIPS = [
         since: '3.5.0',
         title: 'More than one plugin value',
         // Each slot's Plugin value is its own, set in the slot's own dialog
-        // (page/status-bars/plugin-value-schema.js), a bar may hold the item in several slots
-        // (status-line-catalog.js repeatsInBar), and its Which row picks one of several things a
-        // plugin offers the value for (plugin-value-page.js whichShown).
+        // (page/status-bars/plugin-value-schema.js), and a bar may hold the item in several slots
+        // (status-line-catalog.js repeatsInBar). A tap on a value in the dialog's text card opens
+        // its screen, whose places list the things a plugin offers the value for
+        // (plugin-value-page.js screenCard).
         html: 'Each Plugin value slot now shows a value of its own, and one bar can hold several. Set ' +
             'another slot to Plugin value and tap its Edit button to pick what it shows. If a plugin has ' +
-            'the value for several things, such as rooms, pick one under Which.',
+            'the value for several things, such as rooms, tap the value and pick one.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },
@@ -140,11 +141,11 @@ var TIPS = [
         since: '3.5.0',
         title: 'An icon for a plugin value',
         // The Plugin value slot's dialog: its Look and Icon rows (page/status-bars/plugin-value-page.js),
-        // whose icons that turn are offered for a value that is on or off, its Label row beside one
-        // (plugin-values.js labelText), and its Updates row's new choice (EVERY_CHOICES).
+        // whose icons that turn are offered for a value that is on or off, and its Updates rows'
+        // new choice (EVERY_CHOICES).
         html: 'A Plugin value slot can show an icon. Tap its Edit button and pick Icon + text or Icon ' +
-            'under Look. Switch, Wi-Fi and Bluetooth turn off while the value is off, and can have a Label ' +
-            'such as Lamp beside them. Under Updates, you can now pick Every 15 minutes.',
+            'under Look. Switch, Wi-Fi and Bluetooth turn off while the value is off. Under Updates, you ' +
+            'can now pick Every 15 minutes.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },
@@ -152,10 +153,10 @@ var TIPS = [
         id: 'complications',
         since: '3.5.0',
         title: 'Your complications in a status bar',
-        // The Plugin value slot's dialog lists the complications the user picked in the Pebble
-        // app under Complications, right after None (page/status-bars/plugin-value-page.js).
+        // The Plugin value slot's Add a value lists the complications the user picked in the
+        // Pebble app under Complications, first (page/status-bars/plugin-value-page.js addPlugins).
         html: 'Status bar slots can show the complications you picked in the Pebble app. Set a slot ' +
-            'to Plugin value, tap Edit, then pick Complications and the one to show.',
+            'to Plugin value, tap Edit, then Add a value. Pick Complications and the one to show.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },
@@ -164,9 +165,9 @@ var TIPS = [
         since: '3.4.0',
         title: 'Plugin values',
         // The Plugin value slot (status-line-catalog.js 'pluginValue'), in any bar, so Show me
-        // opens the Status bars tab. Its dialog lists what the phone's plugins serve.
+        // opens the Status bars tab. Its dialog's Add a value lists what the phone's plugins serve.
         html: 'Status bar slots can show plugin values, such as your phone\'s network type. Set a slot ' +
-            'to Plugin value, tap Edit, then pick the plugin and its value.',
+            'to Plugin value, tap Edit, then Add a value. Pick the plugin and its value.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },

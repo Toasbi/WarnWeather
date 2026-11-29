@@ -251,7 +251,7 @@ Pebble.addEventListener('showConfiguration', function(e) {
     // lists offer the slot: the plugins on the phone with a value it can show (listing them runs
     // no plugin), the Pebble app's Preferences plugin with the user's complications, the
     // values read last, by their source, while a slot shows it, and the instances the reads
-    // brought of the plugins' items the slots pick, which their Which rows list.
+    // brought of the plugins' items the slots pick, which their values' screens list.
     if (pluginValueOffered(offer)) {
         userData.plugins = pluginValueList.listOf(pluginReader.plugins(Pebble), declaredPermissions(),
             pkg.pebble.uuid, complicationList.current(), values);

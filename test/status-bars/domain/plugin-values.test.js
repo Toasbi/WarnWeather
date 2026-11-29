@@ -1,8 +1,9 @@
 'use strict';
-// The Plugin value slot's rules (plugin-values.js): what a slot picks and the source it names, the
-// text the slot prints and the icon before it, how long a value shows, and a value's name. When it is read and what a read
-// keeps are plugin-value-reads.test.js'; the dialog's list, plugin-value-list.test.js'; the
-// reading and keeping, plugin-value-source.test.js'.
+// The Plugin value slot's rules (plugin-values.js): the source a value names, the text a value
+// prints and the icon before the slot's text, how long a value shows, and a value's name. The
+// slot text is plugin-value-text.test.js'; when a value is read and what a read keeps,
+// plugin-value-reads.test.js'; the dialog's list, plugin-value-list.test.js'; the reading and
+// keeping, plugin-value-source.test.js'.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const pv = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
@@ -14,37 +15,24 @@ const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const T0 = Date.UTC(2026, 10, 23, 12, 0, 0);
 const UUID = '6c7e0e4a-1b2c-4d5e-8f90-a1b2c3d4e5f6';
-// What a slot picks (pv.pickOf): Muninn's days left.
+// A value's source as a slot keeps it (plugin-value-slots.js sourceOfValue): Muninn's days left.
 const PICK = { plugin: UUID, id: 'muninn/stats/daysRemaining' };
 
-test('pickOf: a slot\'s own plugin, value, instance, Look, icon, label and Updates, each as stored', () => {
-  const settings = { statusTopRightPluginValuePlugin: UUID, statusTopRightPluginValueId: 'a/b/c',
-    statusTopRightPluginValueInstance: 'room-2', statusTopRightPluginValueLook: 'both',
-    statusTopRightPluginValueIcon: 'wifi', statusTopRightPluginValueLabel: 'Lamp', statusTopRightPluginValueEvery: '15',
-    statusTopLeftPluginValuePlugin: 'x' };
-  assert.deepEqual(pv.pickOf(settings, 'statusTopRight'),
-    { plugin: UUID, id: 'a/b/c', instance: 'room-2', look: 'both', icon: 'wifi', label: 'Lamp', every: '15' });
-  assert.deepEqual(pv.pickOf(settings, 'statusTopMid'), { plugin: undefined, id: undefined, instance: undefined,
-    look: undefined, icon: undefined, label: undefined, every: undefined }, 'a slot that keeps none');
-  assert.deepEqual(pv.pickOf(null, 'statusTopRight').plugin, undefined);
-  const keys = catalog.pluginValueKeys('statusBar5Mid');
-  assert.deepEqual(pv.pickOf({ [keys.plugin]: UUID, [keys.id]: 'a/b/c' }, 'statusBar5Mid'),
-    { plugin: UUID, id: 'a/b/c', instance: undefined, look: undefined, icon: undefined, label: undefined,
-      every: undefined }, 'bars 4 to 6 too');
-  assert.equal(pv.sourceOf(pv.pickOf(settings, 'statusTopMid')), null);
-  assert.equal(pv.everyMs(pv.pickOf(settings, 'statusTopMid')), HOUR);
-  assert.equal(pv.lookOf(pv.pickOf(settings, 'statusTopMid')), 'text');
-  assert.equal(pv.iconName(pv.pickOf(settings, 'statusTopMid')), 'switch');
-});
+/**
+ * @param {?Object} value A value kept. @param {Object} pick A source (PICK), with its Updates
+ *   choice (`every`). @param {number} at The instant.
+ * @returns {?Object} The reading the value shows then (pv.shownFrom).
+ */
+const shown = (value, pick, at) => pv.shownFrom(value, pv.sourceOf(pick), pick.every, at);
 
-test('PICK_DEFAULTS: what a slot that keeps none picks, as the rest of the rules read it', () => {
-  assert.deepEqual(pv.PICK_DEFAULTS,
-    { plugin: '', id: '', instance: '', look: 'text', icon: 'switch', label: '', every: '60' });
-  assert.equal(pv.labelText(pv.PICK_DEFAULTS), pv.labelText({}));
-  assert.equal(pv.sourceOf(pv.PICK_DEFAULTS), null);
-  assert.equal(pv.lookOf(pv.PICK_DEFAULTS), pv.lookOf({}));
-  assert.equal(pv.iconName(pv.PICK_DEFAULTS), pv.iconName({}));
-  assert.equal(pv.everyMs(pv.PICK_DEFAULTS), pv.everyMs({}));
+test('a slot that keeps no Look, icon or Updates: the text alone, the Switch and every hour', () => {
+  assert.deepEqual([pv.LOOK_DEFAULT, pv.ICON_DEFAULT, pv.EVERY_DEFAULT], ['text', 'switch', '60']);
+  [{}, null].forEach((none) => {
+    assert.equal(pv.lookOf(none), 'text');
+    assert.equal(pv.iconName(none), 'switch');
+    assert.equal(pv.everyMs(none), HOUR);
+    assert.equal(pv.sourceOf(none), null);
+  });
 });
 
 test('sourceOf: the plugin and the value a slot picks, null while either is missing', () => {
@@ -386,39 +374,6 @@ test('the icon: the Switch by default and for a choice it does not know, the Non
   });
 });
 
-test('the text: none in the Icon look, the value\'s in the others, -- in every Look while there is none', () => {
-  const r = reading({ short: '87%' });
-  assert.equal(pv.slotTextOf({ look: 'icon' }, r, 8, {}, T0), '');
-  assert.equal(pv.slotTextOf({ look: 'both' }, r, 8, {}, T0), '87%');
-  assert.equal(pv.slotTextOf({}, r, 8, {}, T0), '87%');
-  assert.equal(pv.slotTextOf({ look: 'text' }, null, 8, {}, T0), '--', 'not read: --');
-  assert.equal(pv.slotTextOf({ look: 'icon' }, null, 8, {}, T0), '--', 'not read: -- beside the icon, off');
-});
-
-test('the label: in place of a value that is on or off, beside an icon that turns, and nowhere else', () => {
-  const lamp = { look: 'both', icon: 'switch', label: 'Lamp' };
-  const ON = reading({ state: true });
-  // What a slot that picks the lamp, or the lamp with `more`, prints of a reading.
-  const text = (more, r, cap = 19) => pv.slotTextOf(Object.assign({}, lamp, more), r, cap, {}, T0);
-  [ON, reading({ state: false }), reading({ state: true, short: 'Charging' })].forEach((r) => {
-    assert.equal(text({}, r), 'Lamp', JSON.stringify(r));
-  });
-  assert.equal(text({}, null), '--', 'not read: --, so the icon off never passes for a value that is off');
-  assert.equal(text({}, reading({ short: 'Home' })), 'Home', 'a value with no state: its own text');
-  assert.equal(text({ look: 'text' }, ON), 'on', 'the Text look: the text is all that shows the value');
-  assert.equal(text({ look: 'icon' }, ON), '');
-  assert.equal(text({ icon: 'plug' }, ON), 'on', 'an icon that stays the same shows no state');
-  assert.equal(text({ label: ' \t ' }, reading({ state: false })), 'off', 'a label of blanks is none');
-  assert.equal(text({ label: 'Wohnzimmerlampe' }, ON, 8), 'Wohnzimm', 'cut to the slot, as any text');
-  assert.equal(text({ label: 'K\u00fcche\u00fc' }, ON, 6), 'K\u00fcche', 'at a character\'s edge');
-  assert.equal(text({ label: 'Kitchen lamp' }, ON, 8), 'Kitchen', 'no blank left where it is cut');
-  assert.equal(pv.labelText(Object.assign({}, lamp, { label: ' Garden\n lamp ' })), 'Garden lamp', 'on one line');
-  [null, {}, { look: 'both', icon: 'switch', label: 7 }].forEach((pick) => assert.equal(pv.labelText(pick), '', JSON.stringify(pick)));
-  assert.deepEqual([pv.showsLabel(lamp), pv.showsLabel({ look: 'both', icon: 'wifi' }), pv.showsLabel({ look: 'both' }),
-    pv.showsLabel({ look: 'both', icon: 'calendar' }), pv.showsLabel({ look: 'text', icon: 'switch' })],
-  [true, true, true, false, false], 'the Switch by default turns');
-});
-
 test('the icon: one that turns is on only while the value is on; off, too old or not read, it is off', () => {
   const I = catalog.ICONS;
   [['switch', I.PV_SWITCH, I.PV_SWITCH_OFF], ['wifi', I.PV_WIFI, I.PV_WIFI_OFF],
@@ -450,37 +405,37 @@ test('the icon: one that stays the same is the same whatever the value', () => {
 test('a value shows for three Updates intervals after it was read, three hours at least', () => {
   const r = reading({ number: 5 });
   const value = { source: pv.sourceOf(PICK).key, reading: r, at: T0, validUntil: null };
-  assert.equal(pv.shownReading(value, PICK, T0), r);
-  assert.equal(pv.shownReading(value, PICK, T0 + 3 * HOUR - 1), r, 'every hour: three hours');
-  assert.equal(pv.shownReading(value, PICK, T0 + 3 * HOUR), null);
+  assert.equal(shown(value, PICK, T0), r);
+  assert.equal(shown(value, PICK, T0 + 3 * HOUR - 1), r, 'every hour: three hours');
+  assert.equal(shown(value, PICK, T0 + 3 * HOUR), null);
   const half = Object.assign({ every: '30' }, PICK);
-  assert.equal(pv.shownReading(value, half, T0 + 3 * HOUR - 1), r, 'every 30 minutes: still three hours');
-  assert.equal(pv.shownReading(value, half, T0 + 3 * HOUR), null);
+  assert.equal(shown(value, half, T0 + 3 * HOUR - 1), r, 'every 30 minutes: still three hours');
+  assert.equal(shown(value, half, T0 + 3 * HOUR), null);
   const six = Object.assign({ every: '360' }, PICK);
-  assert.equal(pv.shownReading(value, six, T0 + 18 * HOUR - 1), r, 'every 6 hours: 18 hours');
-  assert.equal(pv.shownReading(value, six, T0 + 18 * HOUR), null);
-  assert.equal(pv.shownReading(value, PICK, T0 - HOUR), r, 'a clock that went back');
+  assert.equal(shown(value, six, T0 + 18 * HOUR - 1), r, 'every 6 hours: 18 hours');
+  assert.equal(shown(value, six, T0 + 18 * HOUR), null);
+  assert.equal(shown(value, PICK, T0 - HOUR), r, 'a clock that went back');
 });
 
 test('a value the plugin said holds longer shows until then, but no more than 12 hours on', () => {
   const r = reading({ number: 5 });
   const key = pv.sourceOf(PICK).key;
   const longer = { source: key, reading: r, at: T0, validUntil: T0 + 8 * HOUR };
-  assert.equal(pv.shownReading(longer, PICK, T0 + 8 * HOUR - 1), r);
-  assert.equal(pv.shownReading(longer, PICK, T0 + 8 * HOUR), null);
+  assert.equal(shown(longer, PICK, T0 + 8 * HOUR - 1), r);
+  assert.equal(shown(longer, PICK, T0 + 8 * HOUR), null);
   const far = { source: key, reading: r, at: T0, validUntil: T0 + 100 * HOUR };
-  assert.equal(pv.shownReading(far, PICK, T0 + 12 * HOUR - 1), r);
-  assert.equal(pv.shownReading(far, PICK, T0 + 12 * HOUR), null);
+  assert.equal(shown(far, PICK, T0 + 12 * HOUR - 1), r);
+  assert.equal(shown(far, PICK, T0 + 12 * HOUR), null);
   const shorter = { source: key, reading: r, at: T0, validUntil: T0 + MIN };
-  assert.equal(pv.shownReading(shorter, PICK, T0 + 3 * HOUR - 1), r, 'never shorter than the Updates rule');
+  assert.equal(shown(shorter, PICK, T0 + 3 * HOUR - 1), r, 'never shorter than the Updates rule');
 });
 
 test('a value shows only for the source it was read from', () => {
   const value = { source: pv.sourceOf(PICK).key, reading: reading({ number: 5 }), at: T0, validUntil: null };
-  assert.equal(pv.shownReading(value, Object.assign({}, PICK, { id: 'muninn/stats/batteryLife' }),
+  assert.equal(shown(value, Object.assign({}, PICK, { id: 'muninn/stats/batteryLife' }),
     T0), null, 'another value');
-  assert.equal(pv.shownReading(value, Object.assign({}, PICK, { plugin: 'other' }), T0), null,
+  assert.equal(shown(value, Object.assign({}, PICK, { plugin: 'other' }), T0), null,
     'another plugin');
-  assert.equal(pv.shownReading(value, {}, T0), null, 'none picked');
-  assert.equal(pv.shownReading(null, PICK, T0), null, 'none kept');
+  assert.equal(shown(value, {}, T0), null, 'none picked');
+  assert.equal(shown(null, PICK, T0), null, 'none kept');
 });

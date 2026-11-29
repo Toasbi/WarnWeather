@@ -245,18 +245,20 @@ test('slots of two values: each rides the page under its own source', (t) => {
   assert.deepEqual(ud.pluginValues, { [KEY]: VALUE, [second.source]: second });
 });
 
-test('an install from before 3.5.0: its one Plugin value moves into each slot that holds it, with the value read last', (t) => {
+test('an install from before 3.5.0: its one Plugin value moves into each slot that holds it, then onto its values, with the value read last', (t) => {
   const h = boot(t, 'basalt', true, { settings: { statusTopLeft: 'pluginValue', statusTopRight: 'pluginValue',
     pluginValuePlugin: WEATHER, pluginValueId: 'weather/now/level', pluginValueIcon: 'plug', pluginValueEvery: '30' },
   old: { value: VALUE, read: readOf(KEY) } });
   const KEYS = require('../../src/pkjs/settings/domain/storage-keys.js');
   const settings = JSON.parse(h.store['clay-settings']);
   ['statusTopLeft', 'statusTopRight'].forEach((key) => {
-    assert.deepEqual([settings[key + 'PluginValuePlugin'], settings[key + 'PluginValueId'], settings[key + 'PluginValueLook'],
-      settings[key + 'PluginValueIcon'], settings[key + 'PluginValueEvery']], [WEATHER, 'weather/now/level', 'both', 'plug',
-      '30'], key);
+    assert.deepEqual([settings[key + 'PluginValueValues'], settings[key + 'PluginValueText'], settings[key + 'PluginValueLook'],
+      settings[key + 'PluginValueIcon']], [WEATHER + '!weather/now/level!1', undefined, 'both', 'plug'], key);
+    ['Plugin', 'Id', 'Every'].forEach((part) => assert.equal(settings[key + 'PluginValue' + part], undefined,
+      key + part + ': 3.7.0 moved it onto the slot\'s values'));
   });
-  ['pluginValuePlugin', 'pluginValueId', 'pluginValueIcon', 'pluginValueEvery'].forEach((key) => {
+  assert.equal(settings.pluginValueEvery, WEATHER + '=30', 'the plugin\'s Updates, for every slot');
+  ['pluginValuePlugin', 'pluginValueId', 'pluginValueIcon'].forEach((key) => {
     assert.equal(Object.prototype.hasOwnProperty.call(settings, key), false, key + ' is gone');
   });
   assert.equal(h.store[KEYS.PLUGIN_VALUE], undefined);

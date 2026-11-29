@@ -1,7 +1,8 @@
 // src/pkjs/status-bars/adapter/plugin-value-source.js
 //
 // The values the Plugin value slots show: each one property of one plugin the user picks in the
-// slot's own dialog (plugin-values.js pickOf, sourceOf), read from that plugin of the Pebble app.
+// slot's own dialog (plugin-value-slots.js slotOf, sourceOfValue), read from that plugin of the
+// Pebble app.
 // Or one of the user's complications in the Pebble app, by its place (complications.js): the
 // reading the complication at that place names, read from whichever plugin the Pebble app picks
 // for its source. The value's key names that reading after the complication's own, so a change
@@ -61,17 +62,17 @@ var NAME = 'plugin-value';
 
 /**
  * What a lane reads for its source, whether a bar shows it or not: its property of the instance
- * it picks, and, where its dialog may offer the Which row (plugin-values.js whichMayOffer) or it
- * picks an instance, the names of the source's first instances, which the row lists
+ * it picks, and, where a value's screen may offer its Pick by (plugin-values.js whichMayOffer) or
+ * it picks an instance, the names of the source's first instances, which the screen lists
  * (keepInstances). Where it picks none, the first instance that brings the property, or the one
- * its value was read from last while the plugin lists it (heard, firstAt), where the Which row
- * may offer others; else the first instance alone, whatever it brings (the next event), even
+ * its value was read from last while the plugin lists it (heard, firstAt), where the screen may
+ * offer others; else the first instance alone, whatever it brings (the next event), even
  * where the plugin sends more. Nothing
  * of the Preferences plugin's but a complication: its own readings are the user's position and
  * plumbing, which this app never reads (plugin-reads.js neverRead), and a pick of one from before
  * the complications (3.4.0 listed them) shows nothing. Nor a value that is no value to show
- * (plugin-values.js notAValue: an id, a link, a code), which the Value row no longer lists; one
- * a slot picked before then shows nothing. The name of a source's one instance, which the row
+ * (plugin-values.js notAValue: an id, a link, a code), which Add a value does not list; one a
+ * slot picked before then shows nothing. The name of a source's one instance, which the list
  * leaves out too, is read where a slot holds it: the phone does not know how many it serves.
  * @param {Object} source The source (plugin-values.js sourceOf).
  * @param {?Array<Object>} list The user's complications as last heard, or null while none are
@@ -253,8 +254,8 @@ function callEach(list, fn) {
 }
 
 /**
- * Keep the instances an answer brings of a plugin's item, those a slot's dialog's Which row can
- * list (plugin-value-list.js instancesKept), for its slots' dialogs (instancesForPage), where its
+ * Keep the instances an answer brings of a plugin's item, those a value's screen can list
+ * (plugin-value-list.js instancesKept), for its slots' dialogs (instancesForPage), where its
  * read names the plugin and asks for more than one (readOf): a complication's names none, and
  * its place names its instance. Written only when they changed. Another app's data: never logged.
  * @param {Object} request The read (plugin-reader.js together).
@@ -533,8 +534,8 @@ function bakeFacts() {
  * The values last heard, for the settings page (userData.pluginValues), by their source's key:
  * each only while a slot shows its source, and for a complication only while its place names
  * the reading it was read from, so the page never prints another's as a slot's value, nor one
- * the slot no longer reads. The page judges each against the source a slot's rows pick right
- * then (plugin-values.js shownReading).
+ * the slot no longer reads. The page judges each against the source of each value of a slot, as
+ * a bake does (plugin-values.js shownFrom).
  * @param {?Array<Object>} list The user's complications as last heard (complication-list.js
  *   current), or null while none are known.
  * @returns {Object<string, Object>} The values ({source, reading, at, validUntil};
@@ -554,7 +555,7 @@ function forPage(list) {
 /**
  * The instances the reads brought last of the plugins' items the slots pick, for the settings
  * page (userData.pluginInstances): by the item (plugin-values.js itemKeyOf), each one's id and
- * name, which a slot's dialog's Which row lists.
+ * name, which a value's screen lists.
  * @returns {Object<string, Array<{id: string, name: string}>>} The instances; {} for none.
  */
 function instancesForPage() {

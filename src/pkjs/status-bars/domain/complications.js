@@ -203,7 +203,7 @@ function keyOf(c) {
  * after the complication's own, so a value is the place's only while the place names the
  * reading it was read from (plugin-values.js readFrom). The key is made here, beside keyOf,
  * since plugin-values.js rides the settings page's URL and the page never makes one. None that
- * is no value to show (plugin-values.js notAValue), which the Value row greys out.
+ * is no value to show (plugin-values.js notAValue), which Add a value greys out.
  * @param {{key: string, complication: number}} source The source a slot picks
  *   (plugin-values.js sourceOf), a complication's.
  * @param {?Complication[]} list The user's complications as last heard, or null while none

@@ -147,14 +147,13 @@ const EXPECTED_KEYS = [
   // percentage, the days left or both, and the pair's look: battery-days.js).
   'batterySlotLook', 'batterySlotDisplay', 'batterySlotOrder', 'batterySlotSeparator',
   'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced',
-  // Each slot's Plugin value: its source, which of its instances, its Look, its icon, its label
-  // and how often it is read, the slot's own like its countdown date (its dialog; phone-side only:
-  // the icon rides the bars as the slot's icon id, the label as its text). Then its values and the
-  // text around them (plugin-value-slots.js), and how often each plugin is read, one setting for
-  // every slot.
+  // Each slot's Plugin value: its Look, its icon, its values and the text around them
+  // (plugin-value-slots.js), the slot's own like its countdown date (its dialog; phone-side only:
+  // the icon rides the bars as the slot's icon id, the text as its text). Then how often each
+  // plugin is read, one setting for every slot.
   ...slotCatalog.everySlotKey().reduce((all, slot) =>
-    all.concat(['PluginValuePlugin', 'PluginValueId', 'PluginValueInstance', 'PluginValueLook', 'PluginValueIcon',
-      'PluginValueLabel', 'PluginValueEvery', 'PluginValueValues', 'PluginValueText'].map((part) => slot + part)), []),
+    all.concat(['PluginValueLook', 'PluginValueIcon', 'PluginValueValues', 'PluginValueText']
+      .map((part) => slot + part)), []),
   'pluginValueEvery'
 ].concat(THRESH_KEYS).concat(UNIT_KEYS).concat(GRAPH_COLOR_KEYS).concat(ALERT_KEYS);
 

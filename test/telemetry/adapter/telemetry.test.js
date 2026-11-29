@@ -386,13 +386,15 @@ test('snapshot reports how many Plugin value slots show a value, their Looks and
   });
 });
 
-test('snapshot reports whether a Plugin value slot prints a label of the user\'s, never the label', () => {
+test('snapshot reports whether a Plugin value slot prints words of the user\'s, never the words', () => {
   const label = (settings) => buildSettingsSnapshot(settings, { platform: 'basalt' }).pluginValueLabel;
   const lamp = (more) => pluginValueSlot('statusTopRight', Object.assign({ plugin: MUNINN, id: 'muninn/stats/daysRemaining',
-    look: 'both', icon: 'switch', label: 'Grandma\'s lamp' }, more));
+    look: 'both', icon: 'switch', text: 'Grandma\'s lamp {1}' }, more));
   assert.equal(label(lamp()), true);
-  assert.equal(label(lamp({ look: 'text' })), false, 'a label the Look does not print');
-  assert.equal(label(lamp({ label: '' })), false);
+  assert.equal(label(lamp({ look: 'text' })), true, 'the Text look prints them too');
+  assert.equal(label(lamp({ look: 'icon' })), false, 'words the Look does not print');
+  assert.equal(label(lamp({ text: '{1}' })), false, 'the value alone');
+  assert.equal(label(lamp({ text: ' {1} ' })), false, 'blanks are no words');
   assert.equal(label(lamp({ plugin: '' })), false, 'no source picked');
   assert.equal(buildSettingsSnapshot(lamp(), { platform: 'aplite' }).pluginValueLabel, undefined, 'aplite');
   assert.equal(JSON.stringify(buildSettingsSnapshot(lamp(), { platform: 'basalt' })).indexOf('Grandma'), -1,

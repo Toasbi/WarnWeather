@@ -1,14 +1,14 @@
 // src/pkjs/status-bars/domain/plugin-values.js
 //
-// The Plugin value status slot ('pluginValue', status-line-catalog.js): a value another app's
-// plugin serves, which the user picks in the slot's dialog. Each slot that holds it picks its own
-// (pickOf). Here: the source a slot picks, how often it is read, how long a value read from it
-// shows, and what the slot draws of it in its Look: the text it prints, the icon before it, or
-// either alone, and the user's label beside an icon that shows a value on or off.
+// The Plugin value status slot ('pluginValue', status-line-catalog.js): values other apps'
+// plugins serve, which the user picks in the slot's dialog. Each slot that holds it has values of
+// its own (plugin-value-slots.js slotOf). Here: the source a value is read from, how often it is
+// read, how long a value read from it shows, the text a value prints, and what the slot draws in
+// its Look: the text, the icon before it, or the icon alone.
 //
-// The settings page loads this file too (window.PluginValues): the dialog's last value and the
-// bars' pictures print the text the bake prints, and the dialog's rows store the ids valueId
-// makes. Every byte of it rides the page's URL, so what only one side needs is elsewhere: the
+// The settings page loads this file too (window.PluginValues): the dialog's values and the bars'
+// pictures print the text the bake prints, and the values keep the ids valueId makes. Every byte
+// of it rides the page's URL, so what only one side needs is elsewhere: the
 // reading is plugin-reader.js' (readingOf), when it is read again and the value a read keeps
 // plugin-value-reads.js', the dialog's list plugin-value-list.js', and its labels
 // page/status-bars/plugin-value-page.js'.
@@ -53,24 +53,15 @@
     var ICON_DEFAULT = 'switch';
 
     /**
-     * What a slot picks where it keeps no setting of its own (PluginValuePick): no plugin, the
-     * first of the source's instances (sourceOf), the text alone, the Switch for the Looks with an
-     * icon, no label and the Updates a slot starts on. Its dialog's rows show these and never
-     * store them (page/status-bars/plugin-value-schema.js).
-     */
-    var PICK_DEFAULTS = { plugin: '', id: '', instance: '', look: LOOK_DEFAULT, icon: ICON_DEFAULT, label: '',
-        every: EVERY_DEFAULT };
-
-    /**
      * The longest id kept of one of a source's instances (a Hue room, a Google Home device, a
-     * weather location), which a slot's dialog's Which row picks: longer than any real one.
+     * weather location), which a value's Exact item picks: longer than any real one.
      */
     var MAX_INSTANCE_ID = 64;
 
     /**
      * The property whose short text names one of a source's instances, as the plugin guide has
-     * every source name its instances, which a list of them shows: the Which row's names
-     * (plugin-reader.js instancesOf).
+     * every source name its instances, which a list of them shows: the names a value's
+     * screen lists (plugin-reader.js instancesOf).
      */
     var INSTANCE_NAME = 'name';
 
@@ -93,10 +84,10 @@
     /**
      * @param {{category: string, item: string, property: string}} source A source (sourceOf) of
      *   a plugin's own value.
-     * @returns {boolean} Whether its dialog may offer the Which row, where the plugin serves its
-     *   source for more than one thing: not for the instances' name, which labels them, nor for
+     * @returns {boolean} Whether a value's screen may offer its Pick by, where the plugin serves
+     *   its source for more than one thing: not for the instances' name, which labels them, nor for
      *   an item whose first instance is the one that matters (firstOnly). Only then do its reads
-     *   ask for the instances' names, which the row lists (plugin-value-source.js readOf): a
+     *   ask for the instances' names, which the screen lists (plugin-value-source.js readOf): a
      *   calendar names each event by its title.
      */
     function whichMayOffer(source) {
@@ -120,9 +111,9 @@
     }
 
     /**
-     * @param {*} one An instance as the phone keeps it for the Which row (plugin-value-list.js
+     * @param {*} one An instance as the phone keeps it for a value's screen (plugin-value-list.js
      *   instancesKept).
-     * @returns {boolean} Whether the row can list it: an id a slot can pick (instanceIdOk) and a
+     * @returns {boolean} Whether the screen can list it: an id a slot can pick (instanceIdOk) and a
      *   name.
      */
     function keptInstance(one) {
@@ -154,7 +145,7 @@
     var SPAN = { start: 'starts_at', end: 'ends_at' };
 
     /**
-     * Why the Value row greys out a complication (plugin-value-list.js complicationsFor), besides
+     * Why Add a value greys out a complication (plugin-value-list.js complicationsFor), besides
      * a permission's name: a permission another app's plugin defines (the Pebble app keys it
      * '<uuid>:<Name>', plugin-reads.js undeclared), which this app can never declare.
      */
@@ -231,44 +222,24 @@
     }
 
     /**
-     * What a slot picked for the Plugin value before it had values (plugin-value-slots.js
-     * fromOldKeys), and its Look and icon: those of its settings (status-line-catalog.js
-     * pluginValueKeys), each as stored, which the rest of this file reads.
-     * @typedef {Object} PluginValuePick
-     * @property {*} plugin The plugin's uuid ('' or absent for none).
-     * @property {*} id The value of it (valueId's, or complicationId's).
-     * @property {*} instance The id of the instance of its source it shows ('' or absent for the
-     *   first: sourceOf), as the plugin names it: the Which row's choice.
+     * A slot's Look and icon, each as stored (plugin-value-slots.js slotOf), which the Look and
+     * Icon rules below read.
+     * @typedef {Object} PluginValueLook
      * @property {*} look The Look row's choice (a LOOKS entry).
      * @property {*} icon The Icon row's choice (an ICON_FORMS name).
-     * @property {*} label The Label row's text, as the user typed it.
-     * @property {*} every The Updates row's choice (an EVERY_CHOICES entry).
      */
-
-    /**
-     * @param {?Object} settings Settings.
-     * @param {string} slotKey A slot's settings key, e.g. 'statusTopMid'.
-     * @returns {PluginValuePick} What the slot picks for the Plugin value.
-     */
-    function pickOf(settings, slotKey) {
-        var keys = catalog.pluginValueKeys(slotKey);
-        var s = settings || {};
-        var pick = {};
-        Object.keys(PICK_DEFAULTS).forEach(function (part) { pick[part] = s[keys[part]]; });
-        return pick;
-    }
 
     /**
      * The source a slot picks (its plugin, the value of it: valueId's, and which of the source's
      * instances: by its id, or by its place in the item's list).
-     * @param {?{plugin: *, id: *, instance: *, position: *}} pick What the slot picks (pickOf), or
-     *   a value of a slot's (plugin-value-slots.js sourceOfValue), which may name a place.
+     * @param {?{plugin: *, id: *, instance: *, position: *}} pick A value of a slot's
+     *   (plugin-value-slots.js sourceOfValue), which may name an instance or a place.
      * @returns {?{plugin: string, id: string, category: string, item: string, property: string,
      *   instance: string, position: number, key: string, complication: ?number}} The source, or
      *   null while none is picked. `instance` is the id of the instance it picks, '' for none, and
      *   for a complication, which names its own. `position` is the place in the item's list it
-     *   reads where it names no instance: 1 for the first (the first that has the value, where the
-     *   Which row offers others: whichMayOffer), up to MAX_POSITION. `key` names it whole, plugin,
+     *   reads where it names no instance: 1 for the first (the first that has the value, where a
+     *   value's screen offers others: whichMayOffer), up to MAX_POSITION. `key` names it whole, plugin,
      *   instance or place and value, for the records kept of it. `complication` is the place of
      *   the complication it picks (complicationId), or null for a value of a plugin's own.
      */
@@ -331,7 +302,7 @@
      * @param {string} name A property's name.
      * @returns {string[]} Its words as they are written: split at '_', '-', blanks and the
      *   capital of a camelCase word ('accuracyMeters' is 'accuracy', 'Meters'; 'UVIndex' is
-     *   'UV', 'Index'; '5G' stays whole). The Value row names a value by them
+     *   'UV', 'Index'; '5G' stays whole). Add a value names a value by them
      *   (plugin-value-page.js labelOf), and tells by them what is no value to show (notAValue).
      */
     function wordsOf(name) {
@@ -390,11 +361,13 @@
     }
 
     /**
-     * @param {?PluginValuePick} pick What a slot picks (pickOf).
-     * @returns {number} How often its value is read (the Updates row), in ms.
+     * @param {?{every: *}} choice A plugin's Updates choice (plugin-value-slots.js everyFor), as
+     *   stored.
+     * @returns {number} How often its values are read, in ms: the default for none or one it does
+     *   not know.
      */
-    function everyMs(pick) {
-        var every = pick && pick.every;
+    function everyMs(choice) {
+        var every = choice && choice.every;
         return Number(EVERY_CHOICES.indexOf(every) !== -1 ? every : EVERY_DEFAULT) * MINUTE_MS;
     }
 
@@ -655,7 +628,7 @@
     }
 
     /**
-     * @param {?PluginValuePick} pick What a slot picks (pickOf).
+     * @param {?PluginValueLook} pick A slot's Look and icon.
      * @returns {string} Its Look row's choice: a LOOKS entry, the text alone by default and for
      *   one it does not know.
      */
@@ -665,7 +638,7 @@
     }
 
     /**
-     * @param {?PluginValuePick} pick What a slot picks (pickOf).
+     * @param {?PluginValueLook} pick A slot's Look and icon.
      * @returns {boolean} Whether its Look draws an icon: Icon + text and Icon.
      */
     function drawsIcon(pick) {
@@ -673,7 +646,7 @@
     }
 
     /**
-     * @param {?PluginValuePick} pick What a slot picks (pickOf).
+     * @param {?PluginValueLook} pick A slot's Look and icon.
      * @returns {boolean} Whether its Look prints the value's text: Icon + text and Text.
      */
     function printsText(pick) {
@@ -708,7 +681,7 @@
     }
 
     /**
-     * @param {?PluginValuePick} pick What a slot picks (pickOf).
+     * @param {?PluginValueLook} pick A slot's Look and icon.
      * @returns {string} Its Icon row's choice: an ICON_FORMS name, the Switch by default and for
      *   one it does not know (formsOf).
      */
@@ -721,8 +694,9 @@
      * The icon the slot draws (iconName), in the Looks with one: one that turns in its on form
      * while the value is on, and in its off form while it is off, too old or not read; one that
      * stays the same as it is.
-     * @param {?PluginValuePick} pick What the slot picks (pickOf).
-     * @param {?{state: ?boolean}} reading The reading the slot shows (shownReading), or null.
+     * @param {?PluginValueLook} pick The slot's Look and icon.
+     * @param {?{state: ?boolean}} reading The reading of the value the icon shows (shownFrom; the
+     *   first that is on or off: plugin-value-text.js iconValue), or null.
      * @returns {number} The STATUS_ICON_* id the bake packs: the one that loads no drawing in the
      *   Text look.
      */
@@ -730,44 +704,6 @@
         if (!drawsIcon(pick)) { return ICONS.PLUGIN_TEXT; }
         var forms = ICON_FORMS[iconName(pick)];
         return forms[reading && reading.state === true ? 0 : forms.length - 1];
-    }
-
-    /**
-     * @param {?PluginValuePick} pick What a slot picks (pickOf).
-     * @returns {boolean} Whether its Look prints its label (the Label row) in place of a value
-     *   that is on or off: Icon + text with an icon that turns, which shows whether the value is
-     *   on. Anywhere else the text is all that shows it.
-     */
-    function showsLabel(pick) {
-        return lookOf(pick) === 'both' && turns(iconName(pick));
-    }
-
-    /**
-     * @param {?PluginValuePick} pick What a slot picks (pickOf).
-     * @returns {string} The label it prints in place of a value that is on or off (showsLabel),
-     *   on one line (oneLine); '' for none, or where it does not show.
-     */
-    function labelText(pick) {
-        return showsLabel(pick) ? oneLine(pick.label) : '';
-    }
-
-    /**
-     * The text the slot prints of the reading it shows (textFor): none in the Icon look, where
-     * the icon alone shows the value (the watch draws a glyph with no text by itself), and its
-     * label in place of a value that is on or off (labelText), cut as the bake cuts any text.
-     * While it shows none, '--' in every Look, so an icon in its off form never passes for a
-     * value that is off.
-     * @param {?PluginValuePick} pick What the slot picks (pickOf).
-     * @param {?Object} reading The reading the slot shows (shownReading), or null.
-     * @param {number} cap The slot's bytes. @param {?Object} settings Settings: the clock's format.
-     * @param {number} nowMs Now, in epoch milliseconds.
-     * @returns {string}
-     */
-    function slotTextOf(pick, reading, cap, settings, nowMs) {
-        var label = reading && typeof reading.state === 'boolean' ? labelText(pick) : '';
-        // Cut after a word: no blank left at the end.
-        if (label) { return oneLine(utf8.truncateToByteCap(label, cap).str); }
-        return printsText(pick) || !reading ? textFor(reading, cap, settings, nowMs) : '';
     }
 
     /**
@@ -785,24 +721,9 @@
     }
 
     /**
-     * The reading a slot shows of a value at an instant: the value of the source it picks
-     * (readFrom), until three of its Updates intervals (at least SHOWN_AT_LEAST_MS) after it was
-     * read, or until the plugin said it holds, whichever is later, but no more than
-     * LONGEST_WAIT_MS on.
-     * @param {?Object} value The value kept (plugin-value-reads.js valueOf), or null.
-     * @param {?PluginValuePick} pick What the slot picks (pickOf).
-     * @param {number} nowMs The instant, in epoch milliseconds.
-     * @returns {?Object} The reading, or null: none kept, another source's, or too old.
-     */
-    function shownReading(value, pick, nowMs) {
-        return shownFrom(value, sourceOf(pick), pick && pick.every, nowMs);
-    }
-
-    /**
-     * The reading a value shows at an instant (shownReading's rule): the value of the source it
-     * is read from, until three of its Updates intervals (at least SHOWN_AT_LEAST_MS) after it was
-     * read, or until the plugin said it holds, whichever is later, but no more than
-     * LONGEST_WAIT_MS on.
+     * The reading a value shows at an instant: the value of the source it is read from, until
+     * three of its Updates intervals (at least SHOWN_AT_LEAST_MS) after it was read, or until the
+     * plugin said it holds, whichever is later, but no more than LONGEST_WAIT_MS on.
      * @param {?Object} value The value kept (plugin-value-reads.js valueOf), or null.
      * @param {?Object} source The source it is read from (sourceOf), or null.
      * @param {*} every Its Updates choice (an EVERY_CHOICES entry; the default for any other).
@@ -822,7 +743,6 @@
         LOOK_DEFAULT: LOOK_DEFAULT,
         ICON_FORMS: ICON_FORMS,
         ICON_DEFAULT: ICON_DEFAULT,
-        PICK_DEFAULTS: PICK_DEFAULTS,
         MAX_INSTANCE_ID: MAX_INSTANCE_ID,
         INSTANCE_NAME: INSTANCE_NAME,
         PREFERENCES: PREFERENCES,
@@ -832,7 +752,6 @@
         UNPRINTABLE: UNPRINTABLE,
         valueId: valueId,
         complicationId: complicationId,
-        pickOf: pickOf,
         sourceOf: sourceOf,
         whichMayOffer: whichMayOffer,
         instanceIdOk: instanceIdOk,
@@ -857,13 +776,9 @@
         formsOf: formsOf,
         iconName: iconName,
         iconId: iconId,
-        showsLabel: showsLabel,
-        labelText: labelText,
-        slotTextOf: slotTextOf,
         MAX_POSITION: MAX_POSITION,
         SPAN: SPAN,
         heldUntil: heldUntil,
-        shownReading: shownReading,
         shownFrom: shownFrom
     };
 

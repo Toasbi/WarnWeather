@@ -877,7 +877,8 @@ if (typeof require !== 'undefined') {
      */
     function iconAlone(S, env, code, slotKey) {
         if (code === 'battery') { return slotText.batteryLook(S, env) === 'icon'; }
-        return code === 'pluginValue' && !pluginValues.printsText(pluginValues.pickOf(S, slotKey));
+        return code === 'pluginValue'
+            && !pluginValues.printsText({ look: S[statusLineCatalog.pluginValueKeys(slotKey).look] });
     }
 
     // Edit-button badge (engine item.editBadgeFrom): when the slot's current value is an

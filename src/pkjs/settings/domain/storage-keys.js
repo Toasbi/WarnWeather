@@ -58,6 +58,9 @@ module.exports = {
     // 3.5.0: the Plugin value's one set of settings into each slot that holds it
     // (settings/domain/migrations/status-slots.js movePluginValueIntoSlots).
     PLUGIN_VALUE_SLOTS_MIGRATION_KEY: 'v3.5.0_plugin_value_slots_migration',
+    // 3.7.0: each Plugin value slot's settings onto its values and slot text
+    // (settings/domain/migrations/status-slots.js movePluginValueOntoValues).
+    PLUGIN_VALUE_TEXT_MIGRATION_KEY: 'v3.7.0_plugin_value_text_migration',
     FETCH_ATTEMPT_KEY: 'weather_fetch_attempt',
     LAST_FETCH_SUCCESS_KEY: 'lastFetchSuccess',
     LAST_FETCH_ATTEMPT_KEY: 'lastFetchAttempt',
@@ -170,7 +173,7 @@ module.exports = {
     PLUGIN_VALUE_READS: 'pluginValueReads',
     // The instances the last read of each plugin's item a Plugin value slot picks brought, by the
     // item (plugin-values.js itemKeyOf: 'plugin/category/item'): {<item>: [{id, name}]}
-    // (plugin-value-list.js instancesKept), for the slot's dialog's Which row, where a read asks
+    // (plugin-value-list.js instancesKept), for a value's screen, where a read asks
     // for them (plugin-value-source.js readOf). Another app's data. An entry goes at a start or a
     // save once no slot picks a value of its item.
     PLUGIN_INSTANCES: 'pluginInstances',

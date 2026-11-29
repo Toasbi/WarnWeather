@@ -33,6 +33,7 @@ var pluginReads = require('./plugin-reads.js');
 var utf8 = require('../../lib/utf8.js');
 var pluginValueReads = require('./plugin-value-reads.js');
 var pluginValues = require('./plugin-values.js');
+var pluginSlots = require('./plugin-value-slots.js');
 
 /**
  * The dialog's caps: the plugins it lists, the values of each, a name's length, and the
@@ -51,8 +52,8 @@ var MAX_ID = 64;
 var LIST_COST = 4000;
 
 /**
- * The instances kept of a source that serves more than one, whose ids and names a slot's
- * dialog's Which row lists (instancesKept): the first sixteen, each name as long as a plugin's
+ * The instances kept of a source that serves more than one, whose ids and names a value's
+ * screen lists (instancesKept): the first sixteen, each name as long as a plugin's
  * at most, while they cost the settings page's URL no more than MAX_INSTANCES_COST characters
  * (urlCost), each slot's item at most once. More than sixteen rooms with uuids for ids and names
  * of a dozen letters cost (1,600), and the whole page's share stays bounded, whatever another
@@ -264,20 +265,20 @@ function keptValues(found, held) {
 /**
  * The values the settings' Plugin value slots hold, by plugin: the list keeps them past its cap
  * (keptValues). Every slot's, whether or not a bar the watch is sent shows it: its dialog lists
- * the plugin's values all the same.
+ * the plugin's values all the same. A complication is the user's list's, which the list keeps whole.
  * @param {?Object} settings Clay settings.
- * @returns {Object<string, string[]>} Value ids (a pick's id), each once, by the plugin's uuid in
+ * @returns {Object<string, string[]>} Value ids (a value's path), each once, by the plugin's uuid in
  *   lower case.
  */
 function heldOf(settings) {
     var held = {};
     catalog.everySlotKey().forEach(function (slotKey) {
-        var pick = settings && settings[slotKey] === 'pluginValue' ? pluginValues.pickOf(settings, slotKey) : null;
-        if (pick && typeof pick.plugin === 'string' && typeof pick.id === 'string' && pick.id) {
-            var uuid = pick.plugin.toLowerCase();
-            held[uuid] = held[uuid] || [];
-            if (held[uuid].indexOf(pick.id) === -1) { held[uuid].push(pick.id); }
-        }
+        var values = settings && settings[slotKey] === 'pluginValue' ? pluginSlots.slotOf(settings, slotKey).values : [];
+        values.forEach(function (value) {
+            if (!value || !value.path) { return; }
+            held[value.source] = held[value.source] || [];
+            if (held[value.source].indexOf(value.path) === -1) { held[value.source].push(value.path); }
+        });
     });
     return held;
 }
@@ -293,8 +294,8 @@ function urlCost(entry) {
 }
 
 /**
- * The instances an answer brings, as the phone keeps them for a slot's dialog's Which row
- * (plugin-value-source.js keepInstances): in the plugin's order, each one the row can list
+ * The instances an answer brings, as the phone keeps them for a value's screen
+ * (plugin-value-source.js keepInstances): in the plugin's order, each one the screen can list
  * (plugin-values.js keptInstance) with its name capped, the first MAX_INSTANCES, while they
  * cost no more than MAX_INSTANCES_COST; one that would cost more is left out. Another app's
  * data, never logged.

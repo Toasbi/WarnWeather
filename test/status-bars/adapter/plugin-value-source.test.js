@@ -45,8 +45,8 @@ const ID = 'phone/phone_state/battery_level';
  * The settings of a slot that holds the Plugin value and picks the plugin's battery level,
  * or what `more` says.
  * @param {string} slotKey The slot.
- * @param {Object} [more] The pick's other parts, by their names (catalog.pluginValueKeys):
- *   {plugin, id, look, icon, label, every}.
+ * @param {Object} [more] The pick's other parts, by their names (test/helpers/status-slots.js
+ *   pluginValuePick): {plugin, id, instance, position, text, look, icon, every}.
  * @returns {Object} Settings.
  */
 function slot(slotKey, more) {
@@ -417,9 +417,11 @@ test('in the Icon look a new text with the same state owes the watch nothing; an
   assert.equal(h.sends.length, 2, 'off: the icon\'s off form is owed');
 });
 
-test('a label reaches the watch in place of the value\'s text, the icon turning with it; a new text with the same state owes nothing', () => {
+test('the slot\'s own words reach the watch in place of the value\'s text, the icon turning with it; a new text with the same state owes nothing', () => {
+  // A slot text with no value in it: the words alone, the value's state turning the icon, as the
+  // 3.7.0 move keeps a label of before (migrations/status-slots.js movePluginValueOntoValues).
   const h = boot({ settings: slot('statusTopLeft', { id: 'phone/phone_state/wifi', look: 'both', icon: 'wifi',
-    label: 'Lamp' }) });
+    text: 'Lamp' }) });
   const wifi = (on, name) => answer({ wifi: { boolean: { value: on }, shortText: { text: name } } });
   h.pebble.subs[0].push(wifi(true, 'Home'));
   minute();
@@ -429,13 +431,13 @@ test('a label reaches the watch in place of the value\'s text, the icon turning 
   minute();
   h.pebble.subs[1].push(wifi(true, 'Work'));
   minute();
-  assert.equal(h.sends.length, 1, 'the watch shows the label: nothing owed');
+  assert.equal(h.sends.length, 1, 'the watch shows the words: nothing owed');
   h.clock += HOUR;
   minute();
   h.pebble.subs[2].push(wifi(false, 'Work'));
   minute();
   const off = decodeLine(h.sends[1].STATUS_LINE_3_UINT8)[0];
-  assert.equal(off.text, 'Lamp', 'off: the label still');
+  assert.equal(off.text, 'Lamp', 'off: the words still');
   assert.notEqual(off.icon, on.icon, 'and the icon\'s off form');
 });
 
@@ -768,10 +770,11 @@ test('a slot on the first reads the instance that brings its value where two sha
   assert.equal(sentText(h), 'On');
 });
 
-test('a slot on the first shows what its dialog says: the first with the value where it offers Which, the first listed where it says so', (t) => {
-  // The dialog (plugin-value-page.js whichShown, valueHint) and the read (readOf) each decide
-  // whether a slot that picks no instance shows the first instance that has its value or the first
-  // the plugin lists. Each answer here lists one without the value, then one with it.
+test('a value at the first place shows what its screen says: the first with the value where it offers Pick by, the first listed where it does not', (t) => {
+  // The value's screen (plugin-value-page.js screenModel: its Pick by, plugin-values.js
+  // whichMayOffer) and the read (readOf) each decide whether a value at the first place shows the
+  // first instance that has it or the first the plugin lists. Each answer here lists one without
+  // the value, then one with it.
   const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
   const CALENDAR = 'cccccccc-0000-0000-0000-00000000000c';
   const held = global.INJECTED_USERDATA;
@@ -792,8 +795,7 @@ test('a slot on the first shows what its dialog says: the first with the value w
     .forEach(([what, pick, shows]) => {
       const settings = slot('statusTopLeft', pick);
       const property = pick.id.split('/')[2];
-      const which = page.whichShown(settings, {}, ARGS);
-      const hint = page.valueHint(settings, {}, ARGS);
+      const screen = page.screenModel(settings, page.valueAt(settings, ARGS.slotKey + '/1'), NOON);
       const h = boot({ settings: settings });
       h.pebble.subs[0].push({ pluginUuid: pick.plugin, instances: [
         { instanceId: 'a', properties: { other: { shortText: { text: 'A' } } } },
@@ -802,16 +804,16 @@ test('a slot on the first shows what its dialog says: the first with the value w
       const value = storedValue(pick.plugin + '/' + pick.id);
       const read = value ? value.reading.short : null;
       if (shows === 'its own') {
-        assert.deepEqual([which, hint, read], [false, null, 'B'], what + ': nothing to pick, nothing to say');
+        assert.deepEqual([screen.pickBy, screen.places, read], [null, [], 'B'], what + ': nothing to pick');
         return;
       }
-      assert.equal(which, shows === 'first with it', what + ': the Which row');
-      assert.equal(hint === page.FIRST_HINT, shows === 'first listed', what + ': the hint that it shows the first');
-      assert.equal(read, which ? 'B' : null, what + ': the read takes ' + shows);
+      assert.equal(Boolean(screen.pickBy), shows === 'first with it', what + ': Pick by');
+      assert.ok(screen.places.length > 0, what + ': its places');
+      assert.equal(read, screen.pickBy ? 'B' : null, what + ': the read takes ' + shows);
     });
 });
 
-test('the names kept are those the Which row can list: an instance without an id a slot can pick, or a name, is left out', () => {
+test('the names kept are those a value\'s screen can list: an instance without an id a slot can pick, or a name, is left out', () => {
   const h = boot({ settings: slot('statusTopLeft', LIGHTS) });
   h.pebble.subs[0].push(ROOMS([['kitchen', 'Kitchen', true], ['', 'Nowhere', true], ['hall', '', false],
     ['x'.repeat(65), 'Long', true], ['attic', 'Attic', false]]));

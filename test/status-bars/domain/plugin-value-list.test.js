@@ -10,6 +10,7 @@ const list = require('../../../src/pkjs/status-bars/domain/plugin-value-list.js'
 const reads = require('../../../src/pkjs/status-bars/domain/plugin-reads.js');
 const { PREFERENCES, UNPRINTABLE } = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { PERMS, COMPLICATIONS_SOURCE, preferencesPlugin } = require('../../helpers/plugin-host.js');
+const { pluginValueSlot, pluginValuePick } = require('../../helpers/status-slots.js');
 
 /**
  * @param {string} uuid The plugin's uuid.
@@ -256,14 +257,14 @@ test('a value a slot holds stays listed past the cap: its dialog never calls it 
   const props = {};
   for (let i = 0; i < 30; i++) { props['v' + String(i).padStart(2, '0')] = ['shortText']; }
   props.on = ['boolean'];
-  const lamp = plugin('L-1', 'Lamp', [{ category: 'home', items: ['light'], properties: props }]);
+  const uuid = 'AAAAAAAA-0000-0000-0000-0000000000A1';
+  const lamp = plugin(uuid, 'Lamp', [{ category: 'home', items: ['light'], properties: props }]);
   // Two slots, one of them in a bar no screen may show: each holds a raw value past the room the
-  // supported 'on' leaves, the uuid as the slot stored it.
-  const settings = { statusForecastLeft: 'pluginValue', statusForecastLeftPluginValuePlugin: 'l-1',
-    statusForecastLeftPluginValueId: 'home/light/v27', statusRadarLeft: 'pluginValue',
-    statusRadarLeftPluginValuePlugin: 'L-1', statusRadarLeftPluginValueId: 'home/light/v29',
+  // supported 'on' leaves, the uuid in lower case as a slot's values keep it.
+  const settings = Object.assign(pluginValueSlot('statusForecastLeft', { plugin: uuid, id: 'home/light/v27' }),
+    pluginValueSlot('statusRadarLeft', { plugin: uuid, id: 'home/light/v29' }),
     // A slot set to another item keeps its Plugin value settings, which hold nothing then.
-    statusForecastMid: 'temp', statusForecastMidPluginValuePlugin: 'L-1', statusForecastMidPluginValueId: 'home/light/v28' };
+    { statusForecastMid: 'temp' }, pluginValuePick('statusForecastMid', { plugin: uuid, id: 'home/light/v28' }));
   const item = list.listOf([lamp], PERMS, 'own', null, settings)[0].items[0];
   assert.equal(item.properties.length, 24);
   assert.deepEqual(item.properties.slice(20), ['v20', 'v27', 'v29', 'on'], 'in the plugin\'s order');

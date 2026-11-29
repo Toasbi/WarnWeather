@@ -945,13 +945,10 @@ test('the Plugin value slot\'s rules and dialog reach the page ahead of the Stat
   assert.ok(page().indexOf(code('window.PreviewStatusBars = api')) !== -1, 'the page carries the preview\'s api');
   [code('window.PluginValues = api'), code('window.ValueFormat = api'), code('window.PluginValueSlots = api'),
     code('window.PluginValueText = api'), code('window.ValueCards = api'), code('window.PluginValuePage = api'),
-    "register('pluginValuePlugins'", "register('pluginValueTextCard'", "register('pluginValueUpdatesPicked'",
-    "register('pluginValueIds'", "register('pluginValuePluginHint'", "register('pluginValueIdHint'",
-    "register('pluginValueLast'", "register('pluginValuePluginPicked'", "register('pluginValueIcons'",
-    "register('pluginValueIconHint'", "register('pluginValueIconPicture'", "register('pluginValueFit'",
-    "register('pluginValueIdPicked'",
-    "register('pluginValueNeither'", "register('pluginValueLookHint'", "register('pluginValueLabelShown'",
-    "register('pluginValueLabelHint'"
+    "register('pluginValueTextCard'", "register('pluginValueValueCard'", "register('pluginValueUpdatesPicked'",
+    "register('pluginValueAddPlugins'", "register('pluginValueAddValues'", "register('pluginValueAddPicked'",
+    "register('pluginValueIcons'", "register('pluginValueIconHint'", "register('pluginValueIconPicture'",
+    "register('pluginValueFit'", "register('pluginValueNeither'", "register('pluginValueLookHint'"
   ].forEach((s) => {
     assert.ok(page().indexOf(s) !== -1, s + ' is not in the generated page');
   });

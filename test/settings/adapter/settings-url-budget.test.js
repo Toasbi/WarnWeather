@@ -140,17 +140,20 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   const instances = {};
   const slotKeys = slotCatalog.everySlotKey();
   const dear = (n) => '\u{1F4A1}"'.repeat(n);
+  // Another app's plugin, whose values the slots show.
+  const app = 'aaaaaaaa-0000-0000-0000-000000000001';
   slotKeys.forEach((slotKey, i) => {
-    Object.assign(settings, pluginValueSlot(slotKey, { plugin: 'x', id: 'cat/item' + i + '/v' }));
-    values['x/cat/item' + i + '/v'] = { source: 'x/cat/item' + i + '/v', at: now, validUntil: null,
+    const source = app + '/cat/item' + i + '/v';
+    Object.assign(settings, pluginValueSlot(slotKey, { plugin: app, id: 'cat/item' + i + '/v' }));
+    values[source] = { source, at: now, validUntil: null,
       reading: { short: 's'.repeat(5000), long: 'l'.repeat(5000), unit: 'u'.repeat(5000), number: 1 } };
-    reads['x/cat/item' + i + '/v'] = { source: 'x/cat/item' + i + '/v', at: now, failures: 0, validUntil: null };
-    instances['x/cat/item' + i] = pluginValueList.instancesKept(pluginReader.instancesOf({
+    reads[source] = { source, at: now, failures: 0, validUntil: null };
+    instances[app + '/cat/item' + i] = pluginValueList.instancesKept(pluginReader.instancesOf({
       instances: Array.from({ length: 20 }, (_, n) => ({ instanceId: String(n).padStart(4, '0') + dear(20),
         properties: { name: { shortText: { text: dear(40) } } } })) }));
   });
-  assert.equal(instances['x/cat/item0'][0].id.length, pluginValues.MAX_INSTANCE_ID, 'the longest id kept');
-  assert.ok(instances['x/cat/item0'].length < pluginValueList.MAX_INSTANCES, 'the cost cuts the list short');
+  assert.equal(instances[app + '/cat/item0'][0].id.length, pluginValues.MAX_INSTANCE_ID, 'the longest id kept');
+  assert.ok(instances[app + '/cat/item0'].length < pluginValueList.MAX_INSTANCES, 'the cost cuts the list short');
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);
   store[KEYS.PLUGIN_VALUE_READS] = JSON.stringify(reads);
   store[KEYS.PLUGIN_INSTANCES] = JSON.stringify(instances);
@@ -208,9 +211,9 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     + c.position) !== -1 && decoded.indexOf("why:'A_permission_with_a_long_name_" + c.position) !== -1,
   'complication ' + c.position + ' really rode along, with why'));
   assert.equal(slotKeys.length, 21);
-  slotKeys.forEach((slotKey, i) => assert.ok(decoded.indexOf("'x/cat/item" + i + "/v':{source:'x/cat/item" + i + "/v'") !== -1,
-    'the value ' + slotKey + ' shows really rode along'));
-  slotKeys.forEach((slotKey, i) => assert.ok(decoded.indexOf("'x/cat/item" + i + "':[{id:") !== -1,
+  slotKeys.forEach((slotKey, i) => assert.ok(decoded.indexOf("'" + app + '/cat/item' + i + "/v':{source:'" + app
+    + '/cat/item' + i + "/v'") !== -1, 'the value ' + slotKey + ' shows really rode along'));
+  slotKeys.forEach((slotKey, i) => assert.ok(decoded.indexOf("'" + app + '/cat/item' + i + "':[{id:") !== -1,
     'the instances of the item ' + slotKey + ' picks really rode along'));
   assert.ok(url.length <= URL_CAP - HEADROOM,
     'settings URL is ' + url.length + ' chars; Android WebView refuses more than ' + URL_CAP

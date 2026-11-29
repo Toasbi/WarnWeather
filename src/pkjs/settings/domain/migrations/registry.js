@@ -155,5 +155,12 @@ module.exports = [
     // one. Before plugin-value-source.js init, which moves the value read for that set into
     // the slots' own reads.
     { key: KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
-      run: statusSlots.movePluginValueIntoSlots }
+      run: statusSlots.movePluginValueIntoSlots },
+    // 3.7.0: a Plugin value slot's values and slot text. Each slot that kept the settings before
+    // them takes its pick as its one value and its label as its words, and each plugin the
+    // shortest Updates of its slots. After the 3.5.0 move, which writes the slots' settings this
+    // one reads. Asks for no send: the lines bake as they did. Reset-safe: the blob a reset seeds
+    // holds none of the old settings, and the page no longer saves them.
+    { key: KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: statusSlots.movePluginValueOntoValues }
 ];

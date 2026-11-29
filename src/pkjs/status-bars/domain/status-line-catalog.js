@@ -631,10 +631,11 @@
 
   // The settings a slot keeps for the Plugin value, by part, each the slot's key with this after
   // it: its slot text and its values (plugin-value-slots.js), its Look and its icon; and those it
-  // kept before it had values, which plugin-value-slots.js fromOldKeys reads where the values are
-  // not set: the plugin, the value of it, which of its source's instances, the label it printed
-  // for a value that is on or off, and how often it is read (plugin-values.js pickOf). ONE table
-  // for each slot's keys (pluginValueKeys) and the list of them (pluginValueKeyList).
+  // kept before it had values, which only the 3.7.0 move reads (settings/domain/migrations/
+  // status-slots.js movePluginValueOntoValues): the plugin, the value of it, which of its source's
+  // instances, the label it printed for a value that is on or off, and how often it was read.
+  // Reset and a bar made or deleted clear them with the rest. ONE table for each slot's keys
+  // (pluginValueKeys) and the list of them (pluginValueKeyList).
   var PLUGIN_VALUE_PARTS = { text: 'PluginValueText', values: 'PluginValueValues', plugin: 'PluginValuePlugin',
     id: 'PluginValueId', instance: 'PluginValueInstance', look: 'PluginValueLook', icon: 'PluginValueIcon',
     label: 'PluginValueLabel', every: 'PluginValueEvery' };
