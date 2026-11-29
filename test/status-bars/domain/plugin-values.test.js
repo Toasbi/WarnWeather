@@ -35,6 +35,21 @@ test('a slot that keeps no Look, icon or Updates: the text alone, the Switch and
   });
 });
 
+test('the Pebble app\'s own plugins are read live, by their uuids alone', () => {
+  for (let n = 1; n <= 9; n++) {
+    const uuid = '00000000-0000-0000-0001-00000000000' + n;
+    assert.equal(pv.isBuiltIn(uuid), true, uuid);
+    assert.equal(pv.isBuiltIn(uuid.toUpperCase()), true, 'in either case');
+  }
+  ['00000000-0000-0000-0001-000000000000', '00000000-0000-0000-0001-00000000000a', '00000000-0000-0000-0001-000000000010',
+    '00000000-0000-0000-0001-1234567890ab', '10000000-0000-0000-0001-000000000001', null, 7].forEach((uuid) => {
+    assert.equal(pv.isBuiltIn(uuid), false, 'another app\'s plugin in the prefix, or none: ' + uuid);
+  });
+  const source = (plugin) => pv.sourceOf({ plugin: plugin, id: 'phone/phone_state/battery_level' });
+  assert.equal(pv.readsLive(source('00000000-0000-0000-0001-000000000001')), true);
+  assert.equal(pv.readsLive(source('00000000-0000-0000-0001-0000000000a1')), false, 'read once, at its Updates');
+});
+
 test('sourceOf: the plugin and the value a slot picks, null while either is missing', () => {
   assert.deepEqual(pv.sourceOf(PICK), { plugin: UUID, id: 'muninn/stats/daysRemaining', category: 'muninn',
     item: 'stats', property: 'daysRemaining', instance: '', position: 1, key: UUID + '/muninn/stats/daysRemaining',

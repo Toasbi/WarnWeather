@@ -211,12 +211,14 @@
     var PREFERENCES = '00000000-0000-0000-0001-000000000009';
 
     /**
-     * The uuids the Pebble app keeps for its own plugins (the Phone's, the Calendar's, Music's,
-     * the watch's, Preferences): its built-in prefix and a number. Such a plugin pushes what it
-     * serves by itself whenever that changes (plugin-reader.js watch), and reading it runs no
-     * other app's script.
+     * The uuids of the Pebble app's own plugins (the phone's state, weather, music, the calendar,
+     * notifications, the watch's settings and state, Find My Phone, Preferences): its built-in
+     * prefix and the numbers 1 to 9 it has given out. Such a plugin pushes what it serves by
+     * itself whenever that changes (plugin-reader.js watch), and reading it runs no other app's
+     * script. These alone: the Pebble app keeps the prefix for itself, but lets another app's
+     * plugin take a uuid in it, which is read as another app's is (plugin-reader.js readOnce).
      */
-    var BUILT_IN = /^00000000-0000-0000-0001-[0-9a-f]{12}$/;
+    var BUILT_IN = /^00000000-0000-0000-0001-00000000000[1-9]$/;
 
     /**
      * @param {*} plugin A plugin's uuid.
