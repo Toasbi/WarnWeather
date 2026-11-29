@@ -506,6 +506,16 @@
   .vchip { display: inline-flex; align-items: center; gap: 5px; padding: 0 2px 0 8px; border-radius: 999px; white-space: nowrap; background: rgba(250,74,53,0.14); border: 1px solid rgba(250,74,53,0.5); color: var(--lbl); font: 600 12.5px/1.7 'Inter', sans-serif; }
   .vchip .vp { color: var(--muted); font-weight: 600; }
   .vchip .vx { border: none; background: none; color: var(--muted); font: 700 14px/1 'Inter', sans-serif; padding: 0 5px; cursor: pointer; }
+  /* A value's row, and its chip's name, open the value's screen: Pick by, the line about the
+     plugin's read with Read again, a row for each place (its name, the entry there now, what the
+     value shows of it), then Format and Decimals as chips. */
+  .vchip .vo, .row.vrow.nav { cursor: pointer; }
+  .row.vread { flex-wrap: nowrap; justify-content: space-between; gap: 10px; padding: 9px 16px; }
+  .vplaces .vpl { flex: 1; min-width: 0; color: var(--lbl); }
+  .vplaces .vnow { margin-left: 6px; color: var(--hint); font-weight: 400; font-size: 12.5px; }
+  .vplaces .vpv { white-space: nowrap; }
+  .vfmt .ui-chips { margin-top: 8px; }
+  .vfmt .ui-chips + .lbl { margin-top: 14px; }
   .row .hint.ow { margin-top: 8px; }
   .hint.ow b { color: var(--static-strong); font-weight: 600; }
   /* inline tap-to-copy button embedded in hint/static HTML (data-copy) — a small icon chip */

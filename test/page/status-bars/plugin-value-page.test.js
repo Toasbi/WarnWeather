@@ -1207,9 +1207,13 @@ test('a slot on its values setting: its text card in place of the Plugin, Value,
     assert.equal(html.indexOf('data-select="' + key + '"'), -1, key + ': no row of a slot on its values setting'));
   assert.equal(html.indexOf('>Last value<'), -1, 'each value\'s row says what it shows now');
   inOrder(html, ['data-k="' + MID_KEYS.look + '"', '<span>Values</span>',
+    'data-edit-sheet="pluginValueValue:' + MID + '/1" role="button"',
     '<span class="vn">Stocks: Share price, 1st</span><span class="vv">$190</span>',
+    'data-edit-sheet="pluginValueValue:' + MID + '/2" role="button"',
     '<span class="vn">Phone: Battery level</span><span class="vv">87%</span>', 'data-vf="' + MID + '"',
-    'data-vt="1">Stocks: Share price<span class="vp">1st</span>', ' · ', 'data-vt="2">Phone: Battery level<button',
+    'data-vt="1"><span class="vo" data-edit-sheet="pluginValueValue:' + MID + '/1">Stocks: Share price</span>'
+      + '<span class="vp">1st</span>', ' · ',
+    'data-vt="2"><span class="vo" data-edit-sheet="pluginValueValue:' + MID + '/2">Phone: Battery level</span><button',
     'On the watch: <b>$190 · 87%</b>, 11 of 19 letters.', 'Type your own words around the values.',
     'data-k="threshPluginValueBoldMode"', 'data-select="' + MID + 'PluginValueUpdates1"',
     'How often Stocks is read. Phone tells WarnWeather itself as soon as it changes.']);
@@ -1590,4 +1594,256 @@ test('the lists let go of the plugin kept once neither is open, and a save store
   assert.equal(Object.keys(blob).filter((key) => /PluginValueAdd/.test(key)).length, 0, 'the lists are the page\'s');
   page.syncAdd({ S, expanded: null });
   assert.equal(S[ADD_PLUGIN], '');
+});
+
+// --- a value's screen (screenModel; the canvas's AltValue) ---------------------------------------
+
+/** The stocks the page's read of Stocks brings: each one's symbol, name, price and day change. */
+const QUOTES = [['AAPL', 'Apple Inc.', '$189.84', '+1.23%'], ['MSFT', 'Microsoft', '$402.10', '-2.87%'],
+  ['GOOGL', 'Alphabet', '$171.05', '+0.42%']];
+/** The phone side's answer to the page's read of Stocks (plugin-value-page-read.js answerOf). */
+const QUOTES_READ = { at: NOW, instances: QUOTES.map(([id, name, price, change]) => ({ id, name,
+  values: { price: reading({ short: price }), day_change_percent: reading({ short: change }) } })) };
+const CHANGE = STOCKS + '!finance/stock/day_change_percent!1';
+
+/**
+ * The page's line to the phone side, for one test (page/settings/phone-messages.js reads the
+ * page's Pebble object at each question): a ping is answered, and each pluginRead with what
+ * answer gives for it.
+ * @param {Object} t The test context (its after hook takes the line away).
+ * @param {function(Object): Object} answer The answer to a pluginRead message.
+ * @returns {Object[]} The pluginRead messages the page sends, as it sends them.
+ */
+function phoneLine(t, answer) {
+  const asked = [];
+  global.window = { Pebble: { sendMessage: (target, message) => {
+    if (message.type === 'ping') { return Promise.resolve({}); }
+    asked.push(message);
+    return Promise.resolve(answer(message));
+  } } };
+  t.after(() => { delete global.window; });
+  return asked;
+}
+
+/** @returns {Promise<void>} Once the line's answers so far are in. */
+const answered = () => new Promise((resolve) => setImmediate(resolve));
+
+/**
+ * A value's screen as the engine draws it open over the slot's dialog.
+ * @param {Object} S Settings. @param {string} value The value's argument ('statusTopMid/1').
+ * @returns {string} The dialog's HTML.
+ */
+function screenHtml(S, value) {
+  return PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: page.SCREEN + ':' + value, selectQuery: '', collapsed: {}, editKicker: 'Plugin value slot',
+    editNested: true, evalCtx: Object.assign({}, S, { env: BASALT }) });
+}
+
+/**
+ * @param {Object} S Settings. @param {string} [slotKey] The slot (MID).
+ * @returns {Array<Object>} The slot's values as its settings hold them (plugin-value-slots.js slotOf).
+ */
+const valuesIn = (S, slotKey = MID) => pluginSlots.slotOf(S, slotKey).values;
+
+test('a value\'s screen: its title and kicker, then Pick by, the read, a row for each place, Format, Decimals', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: READ });
+  const asked = phoneLine(t, () => QUOTES_READ);
+  const S = onValues([PRICE, CHANGE], '{1} {2}');
+  let html = screenHtml(S, MID + '/2');
+  screenHtml(S, MID + '/2');
+  assert.deepEqual(asked, [], 'the read waits for the line\'s ping');
+  inOrder(html, ['<span class="dlg-kick">Plugin value slot · Stocks</span>', 's change in %</',
+    '<div class="lbl">Pick by</div>', 'Reading Stocks on your phone…',
+    '<span class="vpl">1st</span><span class="vpv">…</span>']);
+  await answered();
+  assert.deepEqual(asked, [{ type: 'pluginRead', plugin: STOCKS, category: 'finance', item: 'stock' }],
+    'the item read once, by its plugin, category and item, a draw while it is asked asking nothing more');
+  html = screenHtml(S, MID + '/2');
+  inOrder(html, ['class="on" data-action="pluginValuePickBy" data-action-arg="' + MID + '/2/list">List position',
+    '3 stocks, read on your phone just now', 'data-action="pluginValueReadAgain" data-action-arg="' + MID + '/2">',
+    '<span class="vpl">1st<span class="vnow">now Apple Inc.</span></span><span class="vpv">+1.23%</span>',
+    '<span class="vpl">2nd<span class="vnow">now Microsoft</span></span><span class="vpv">-2.87%</span>',
+    '<span class="vpl">3rd<span class="vnow">now Alphabet</span></span><span class="vpv">+0.42%</span>',
+    '<div class="lbl">Format</div><div class="hint">With or without the % sign.</div>',
+    'data-action-arg="' + MID + '/2/" aria-pressed="true">+1.23%', 'data-action-arg="' + MID + '/2/bare" aria-pressed="false">+1.23',
+    '<div class="lbl">Decimals</div>', 'As sent keeps the ones Stocks sends, today +1.23%.',
+    'aria-pressed="true">As sent', '>+1%<', '>+1.2%<', '>+1.23%<',
+    'The slot shows this value of whichever stock is 1st in your list in Stocks.', '>Remove value<']);
+  assert.equal(html.split('role="radio"').length - 1, 3, 'a row for each stock the read brought');
+  assert.ok(html.indexOf('aria-checked="true" data-action="pluginValuePlace" data-action-arg="' + MID + '/2/p1"') !== -1,
+    'the 1st, where the value is');
+  screenHtml(S, MID + '/1');
+  await answered();
+  assert.equal(asked.length, 1, 'another value of the item shows from the same read');
+  assert.deepEqual(page.cardOf(S, MID).rows.map((row) => row.shown), ['$189.84', '+1.23%'],
+    'the text card\'s rows show the read too');
+});
+
+test('a value\'s screen: Read again reads the item anew; a read that fails says why', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: READ });
+  let answer = { error: 'PERMISSION_DENIED' };
+  const asked = phoneLine(t, () => answer);
+  const S = onValues([PRICE]);
+  const drawn = [];
+  PConf.hooks.runReady({ render: () => drawn.push('render'), S, repaintPin: () => {} });
+  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
+  await answered();
+  assert.deepEqual(drawn, ['render'], 'the answer draws the page again');
+  let model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.deepEqual(model.read, { text: 'Stocks did not let WarnWeather read it. If your phone asks, allow it there, '
+    + 'then read again.', again: true });
+  assert.deepEqual(model.places.map((p) => [p.name, p.now, p.shown, p.on]), [['1st', '', '$190', true]],
+    'the place the value takes, with the value read last');
+  answer = QUOTES_READ;
+  assert.equal(page.readAgain(MID + '/1', S), true);
+  assert.equal(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).read.again, false, 'no Read again while it reads');
+  page.readAgain(MID + '/1', S);
+  await answered();
+  assert.equal(asked.length, 2, 'a second tap while it reads asks nothing more');
+  model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.equal(model.read.text, '3 stocks, read on your phone just now');
+  answer = { error: 'TIMEOUT' };
+  page.readAgain(MID + '/1', S);
+  await answered();
+  assert.equal(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).read.text,
+    'Stocks did not answer. Read again in a moment.');
+});
+
+test('a value\'s screen without the line: the places by the names the item\'s last read brought, no read', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: READ, pluginInstances: { [STOCKS + '/finance/stock']:
+    [{ id: 'AAPL', name: 'Apple Inc.' }, { id: 'MSFT', name: 'Microsoft' }] } });
+  const S = onValues([PRICE]);
+  const model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.equal(model.read, null, 'no line: no read, nor its line');
+  assert.deepEqual(model.places.map((p) => [p.name, p.now, p.shown]), [['1st', 'now Apple Inc.', '$190'],
+    ['2nd', 'now Microsoft', '']], 'the value read last on its own place; nothing known of the others');
+  assert.deepEqual(model.pickBy, { exact: false, off: false });
+  assert.equal(page.screenCard(S, BASALT, {}, { value: MID + '/1' }).indexOf('vread'), -1);
+  global.INJECTED_USERDATA = { plugins: LISTED, pluginValues: READ };
+  assert.deepEqual(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).pickBy, { exact: false, off: true },
+    'no names to pick a stock by: Exact item greyed out');
+});
+
+test('Pick by and the places: a list position, an exact item by its name, and back', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: READ });
+  phoneLine(t, () => QUOTES_READ);
+  const S = onValues([PRICE]);
+  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
+  await answered();
+  assert.equal(page.placePicked(MID + '/1/p3', S), true);
+  assert.deepEqual([valuesIn(S)[0].position, valuesIn(S)[0].id], [3, '']);
+  assert.equal(page.pickByPicked(MID + '/1/item', S), true, 'Exact item takes the stock at the place');
+  assert.deepEqual([valuesIn(S)[0].position, valuesIn(S)[0].id, valuesIn(S)[0].name], [0, 'GOOGL', 'Alphabet']);
+  let model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.deepEqual(model.places.map((p) => [p.name, p.shown, p.on, p.pick]), [['Apple Inc.', '$189.84', false, 'iAAPL'],
+    ['Microsoft', '$402.10', false, 'iMSFT'], ['Alphabet', '$171.05', true, 'iGOOGL']], 'the stocks by their names');
+  assert.equal(model.foot, 'The slot shows this value of Alphabet, wherever it is in your list in Stocks.');
+  assert.equal(page.placePicked(MID + '/1/iMSFT', S), true);
+  assert.deepEqual([valuesIn(S)[0].id, valuesIn(S)[0].name], ['MSFT', 'Microsoft']);
+  assert.equal(page.placePicked(MID + '/1/iNOPE', S), false, 'an id the read did not bring picks nothing');
+  assert.equal(page.pickByPicked(MID + '/1/list', S), true, 'List position takes the stock\'s place now');
+  assert.deepEqual([valuesIn(S)[0].position, valuesIn(S)[0].id], [2, '']);
+  assert.equal(page.placePicked(MID + '/1/p17', S), false, 'past MAX_POSITION');
+  model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.equal(model.foot, 'The slot shows this value of whichever stock is 2nd in your list in Stocks.');
+});
+
+test('an exact item the read no longer brings stays picked, by the name the value keeps', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED });
+  phoneLine(t, () => QUOTES_READ);
+  const S = onValues([STOCKS + '!finance/stock/price!=TSLA=Tesla']);
+  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
+  await answered();
+  const places = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).places;
+  assert.deepEqual(places.slice(-1).map((p) => [p.name, p.shown, p.on]), [['Tesla', '--', true]]);
+  assert.equal(places.length, 4);
+});
+
+test('Format and Decimals: each chip the reading written so; a pick the reading does not offer changes nothing', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: handed(kept({ number: 6012.28, unit: 'USD', short: '$6012.28' },
+    { source: STOCKS + '/finance/stock/price' })) });
+  const S = onValues([PRICE]);
+  let model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.deepEqual(model.format.chips.map((c) => [c.label, c.on, c.pick]), [['$6012.28', true, ''],
+    ['6012.28', false, 'bare'], ['6k', false, 'short']]);
+  assert.equal(model.format.hint, 'With or without the currency, or short from 1,000 up, like 1.2k.');
+  assert.deepEqual(model.decimals.chips.map((c) => c.label), ['As sent', '$6012', '$6012.3', '$6012.28']);
+  assert.equal(page.formatPicked(MID + '/1/short', S), true);
+  model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.equal(model.decimals.hint, 'Digits after the point, for the short form.');
+  assert.deepEqual(model.decimals.chips.map((c) => [c.label, c.on]), [['6k', true], ['6.0k', false], ['6.01k', false]],
+    'no As sent in the short form: its digits on the chip that writes the same');
+  assert.equal(page.decimalsPicked(MID + '/1/2', S), true);
+  assert.deepEqual([valuesIn(S)[0].format, valuesIn(S)[0].decimals], ['short', '2']);
+  assert.equal(page.formatPicked(MID + '/1/until', S), false, 'a price has no Time until');
+  assert.equal(page.decimalsPicked(MID + '/1/4', S), false);
+  assert.deepEqual([valuesIn(S)[0].format, valuesIn(S)[0].decimals], ['short', '2']);
+});
+
+test('the calendar\'s events: no Pick by, places by their order, and a time\'s formats by name', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED });
+  const START = Date.UTC(2026, 10, 23, 13, 20);
+  phoneLine(t, () => ({ at: NOW, instances: ['Dentist', 'Team call', 'Gym'].map((name, i) => ({ id: null, name,
+    values: { starts_at: reading({ time: START + i * 90 * MIN }) } })) }));
+  const S = onValues([OWN_CALENDAR + '!calendar/event/starts_at!1!until']);
+  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
+  await answered();
+  const model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.equal(model.pickBy, null, 'events come in time order');
+  assert.equal(model.read.text, '3 events, read on your phone just now');
+  assert.deepEqual(model.places.map((p) => [p.name, p.now, p.shown]), [['Next event', 'now Dentist', '1h20\''],
+    ['After that', 'now Team call', '2h50\''], ['3rd event', 'now Gym', '4h20\'']]);
+  assert.deepEqual(model.format.chips.map((c) => [c.label, c.on]).filter((c, i) => i === 0 || i === 5),
+    [['Auto', false], ['Time until', true]]);
+  assert.equal(model.decimals, null);
+  assert.ok(model.foot.indexOf('Events come in time order, so the next one is always 1st. Any time or date') === 0);
+});
+
+test('a complication\'s screen and a value WarnWeather cannot read: their names and their lines', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED.concat([{ uuid: PREFERENCES, name: 'Preferences', items: [],
+    complications: COMPLICATIONS }]) });
+  const S = onValues(['c1', 'nonsense'], '{1} {2}');
+  const args = (n) => ({ value: MID + '/' + n });
+  assert.deepEqual([page.screenTitle(S, BASALT, args(1)), page.screenKicker(S, BASALT, args(1))],
+    ['Complication 2: Battery level', 'Plugin value slot · Complications']);
+  let model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.deepEqual([model.pickBy, model.read, model.places], [null, null, []]);
+  assert.ok(model.foot.indexOf('Your complications in the Pebble app') === 0);
+  assert.deepEqual([page.screenTitle(S, BASALT, args(2)), page.screenKicker(S, BASALT, args(2))], ['Unknown value', '']);
+  model = page.screenModel(S, page.valueAt(S, MID + '/2'), NOW);
+  assert.equal(model.foot, 'WarnWeather can\'t read this value. Remove it here, or take its chip out of the slot text.');
+  assert.ok(screenHtml(S, MID + '/2').indexOf('<span class="dlg-kick">Plugin value slot</span>') !== -1,
+    'the kicker where the screen opened from');
+  assert.equal(page.screenTitle(S, BASALT, args(3)), '', 'no third value');
+  assert.equal(page.valueAt(S, 'statusTopLeft/1'), null, 'a slot on the settings it kept before has no screens');
+});
+
+test('Remove value takes the value out with its tokens, and steps back', (t) => {
+  userData(t, { plugins: LISTED });
+  const S = onValues([PRICE, BATTERY], 'A {1} B {2}');
+  assert.deepEqual(page.removePicked(MID + '/1', S), { back: true });
+  assert.deepEqual([S[MID_KEYS.text], valuesIn(S).length, valuesIn(S)[0].source], ['A B {1}', 1, PHONE]);
+  assert.equal(page.removePicked(MID + '/2', S), false, 'no second value now');
+  const blob = PConf.engine.serialize(schema, S, BASALT);
+  assert.equal(blob[MID_KEYS.values], BATTERY, 'a save stores the values left');
+});
+
+test('a value\'s screen escapes the names another app sends in the line under it', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED.map((p) => (p.uuid !== STOCKS ? p : Object.assign({}, p, { name: '<i>Stocks</i>' }))) });
+  phoneLine(t, () => ({ at: NOW, instances: [{ id: 'X', name: '<b>Evil</b>', values: {} }] }));
+  const S = onValues([STOCKS + '!finance/stock/price!=X=x']);
+  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
+  await answered();
+  const foot = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).foot;
+  assert.equal(foot, 'The slot shows this value of &lt;b&gt;Evil&lt;/b&gt;, wherever it is in your list in '
+    + '&lt;i&gt;Stocks&lt;/i&gt;.');
 });

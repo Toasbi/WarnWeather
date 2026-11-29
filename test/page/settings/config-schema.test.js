@@ -2552,9 +2552,10 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   const watch = schema.tabs.find((t) => t.id === 'watch');
   // Bars 4 to 6's made flags and the bars' names ride a sheetOnly section of their own, never
   // opened as a sheet of its own (schema.js barKeysSection), and so do how often each plugin is
-  // read and Add a value's lists, which have no rows (plugin-value-schema.js); each bar's dialog
-  // is a sheet that holds slots, not levels (barDialog).
-  const KEYS_ONLY = ['barKeys', 'pluginValueEvery', 'pluginValueAdd'];
+  // read and Add a value's lists, which have no rows (plugin-value-schema.js); a value's screen
+  // opens over the Plugin value's dialog and holds no levels either, nor does each bar's dialog,
+  // a sheet that holds slots (barDialog).
+  const KEYS_ONLY = ['barKeys', 'pluginValueEvery', 'pluginValueAdd', 'pluginValueValue'];
   const sheets = watch.sections.filter((s) => s.sheetOnly && KEYS_ONLY.indexOf(s.sheetId) === -1
     && !/^bar-/.test(s.sheetId));
   // The weather condition slot's dialog comes last: its Look, then Bold like every text slot.

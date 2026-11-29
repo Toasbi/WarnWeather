@@ -6,7 +6,11 @@
 //   - the text in a field where each value is a chip (its name, its place in its plugin's list,
 //     and × to take it out) among the user's own words, and under it what the watch shows of it
 //     and how many of the slot's letters that takes, then the help.
-// The holder (plugin-value-page.js) says what each part holds (CardModel) and writes the settings.
+// A tap on a value's row, or on its chip's name, opens the value's screen (the canvas's
+// AltValue), which screenHtml draws: how it picks its entry, the plugin's read, a row for each
+// place in the plugin's list, its Format and Decimals as chips, and a line under them.
+// The holder (plugin-value-page.js) says what each part holds (CardModel, ScreenModel) and writes
+// the settings.
 //
 // The field is a contenteditable box: the user types around the chips, and a chip goes as one
 // piece. It writes the text with a token for each chip ('{1}' for the first value), the user's
@@ -48,6 +52,9 @@
      * @property {string} help The help line, HTML.
      * @property {string} takeOut The action a chip's × runs (PConf.actions), its argument the id,
      *   '/' and the value's number.
+     * @property {string} [screen] The sheet id of a value's screen: a tap on a value's row or on
+     *   its chip's name opens it for the value (data-edit-sheet, its argument the id, '/' and the
+     *   value's number); none, and neither opens anything.
      * @property {{key: string, off: boolean}} [add] The Values head's Add a value: the list it
      *   opens (the engine's data-select), and whether it is greyed out (the help says why).
      */
@@ -71,16 +78,27 @@
     }
 
     /**
-     * @param {string} id What the card writes for. @param {Object} piece A token's piece.
-     * @param {string} takeOut Take out's action.
-     * @returns {string} Its chip: the value's name, its place, and × to take it out.
+     * @param {CardModel} model The card. @param {number} n A value's number, 1 for the first.
+     * @returns {string} The sheet id of the value's screen (model.screen), '' for none.
      */
-    function chipHtml(id, piece, takeOut) {
-        return '<span class="vchip" contenteditable="false" data-vt="' + piece.token + '">' + html.esc(piece.name)
+    function screenOf(model, n) {
+        return model.screen ? model.screen + ':' + model.id + '/' + n : '';
+    }
+
+    /**
+     * @param {CardModel} model The card. @param {Object} piece A token's piece.
+     * @returns {string} Its chip: the value's name, which opens its screen (screenOf), its place,
+     *   and × to take it out.
+     */
+    function chipHtml(model, piece) {
+        var name = html.esc(piece.name);
+        var screen = screenOf(model, piece.token);
+        return '<span class="vchip" contenteditable="false" data-vt="' + piece.token + '">'
+            + (screen ? '<span class="vo" data-edit-sheet="' + html.esc(screen) + '">' + name + '</span>' : name)
             + (piece.place ? '<span class="vp">' + html.esc(piece.place) + '</span>' : '')
-            + '<button type="button" class="vx" tabindex="-1" data-action="' + html.esc(takeOut)
-            + '" data-action-arg="' + html.esc(id + '/' + piece.token) + '" aria-label="Take out '
-            + html.esc(piece.name) + '">\u00d7</button></span>';
+            + '<button type="button" class="vx" tabindex="-1" data-action="' + html.esc(model.takeOut)
+            + '" data-action-arg="' + html.esc(model.id + '/' + piece.token) + '" aria-label="Take out '
+            + name + '">\u00d7</button></span>';
     }
 
     /**
@@ -95,7 +113,7 @@
         var lastChip = true;
         model.pieces.forEach(function (piece) {
             if (piece.token) {
-                inner += (lastChip ? CARET_ROOM : '') + chipHtml(model.id, piece, model.takeOut);
+                inner += (lastChip ? CARET_ROOM : '') + chipHtml(model, piece);
             } else {
                 inner += html.esc(piece.words);
             }
@@ -108,14 +126,18 @@
 
     /**
      * @param {CardModel} model The card.
-     * @returns {string} Its value rows: each one's name and what it shows now; a line that there is
-     *   none for a card without one.
+     * @returns {string} Its value rows: each one's name and what it shows now, and the red arrow
+     *   of one that opens the value's screen (screenOf); a line that there is none for a card
+     *   without one.
      */
     function rowsHtml(model) {
         if (!model.rows.length) { return '<div class="row vrow nbl"><span class="vv">None yet.</span></div>'; }
         return model.rows.map(function (row, i) {
-            return '<div class="row vrow' + (i < model.rows.length - 1 ? ' nbl' : '') + '"><span class="vn">'
-                + html.esc(row.name) + '</span><span class="vv">' + html.esc(row.shown) + '</span></div>';
+            var screen = screenOf(model, i + 1);
+            return '<div class="row vrow' + (screen ? ' nav' : '') + (i < model.rows.length - 1 ? ' nbl' : '') + '"'
+                + (screen ? ' data-edit-sheet="' + html.esc(screen) + '" role="button" tabindex="0"' : '') + '>'
+                + '<span class="vn">' + html.esc(row.name) + '</span><span class="vv">' + html.esc(row.shown) + '</span>'
+                + (screen ? kit.navArrow() : '') + '</div>';
         }).join('');
     }
 
@@ -249,7 +271,8 @@
 
     /**
      * Number a card's chips again in place once a value went (afterEdit), so the field writes
-     * each value's token as the settings number it now: each chip's token and its ×'s argument.
+     * each value's token as the settings number it now: each chip's token, its ×'s argument and
+     * the screen its name opens.
      * @param {Object} host The element the card is in (the dialog).
      * @param {string} id What the card writes for.
      * @param {Object<string, number>} renumbered Each value's number now, by its number before.
@@ -261,9 +284,11 @@
         for (var i = 0; i < chips.length; i++) {
             var n = renumbered[chips[i].getAttribute('data-vt')];
             var x = chips[i].querySelector('[data-action-arg]');
+            var screen = chips[i].querySelector('[data-edit-sheet]');
             if (!n) { continue; }
             chips[i].setAttribute('data-vt', String(n));
             if (x) { x.setAttribute('data-action-arg', id + '/' + n); }
+            if (screen) { screen.setAttribute('data-edit-sheet', screen.getAttribute('data-edit-sheet').replace(/\/\d+$/, '/' + n)); }
         }
     }
 
@@ -530,10 +555,94 @@
         if (watch) { watch.innerHTML = model.watch; }
     }
 
+    /**
+     * A value's screen, as the holder says it (the canvas's AltValue). Each of its taps runs one
+     * of the holder's actions (act), its argument the value's (arg), '/' and what it picks.
+     * @typedef {Object} ScreenModel
+     * @property {string} arg The value's argument: its card's id, '/' and its number.
+     * @property {{pickBy: string, read: string, place: string, format: string, decimals: string}} act
+     *   The actions: Pick by's ('list' or 'item'), Read again's (no pick), a place row's, a
+     *   Format chip's and a Decimals chip's (each its own pick).
+     * @property {?{exact: boolean, off: boolean}} pickBy The Pick by row: whether the value picks
+     *   an exact item, and whether Exact item is greyed out; null for none.
+     * @property {?{text: string, again: boolean}} read The line about the plugin's read, and
+     *   whether it offers Read again; null for none.
+     * @property {Array<{name: string, now: string, shown: string, on: boolean, pick: string}>} places
+     *   A row for each place: its name ('1st', an entry's), what it holds now ('' for none), what
+     *   the value shows there ('' for nothing yet), whether the value takes it, and its pick.
+     * @property {?{hint: string, chips: Array<{label: string, on: boolean, pick: string}>}} format
+     *   The Format chips, each the value written that way, and the hint over them; null for none.
+     * @property {?{hint: string, chips: Array<{label: string, on: boolean, pick: string}>}} decimals
+     *   The Decimals chips, likewise; null for none.
+     * @property {string} foot The line under it all, HTML ('' for none).
+     */
+
+    /**
+     * @param {string} act An action. @param {string} arg Its argument.
+     * @param {Object} [more] More attributes.
+     * @returns {string} The attributes of a tap that runs it.
+     */
+    function actAttrs(act, arg, more) {
+        return kit.attrs(Object.assign({ 'data-action': act, 'data-action-arg': arg }, more || {}));
+    }
+
+    /**
+     * @param {string} label The chips' name. @param {Object} part The part (ScreenModel format or decimals).
+     * @param {string} act The action a chip runs. @param {string} arg The value's argument.
+     * @returns {string} The part: its label, its hint and its chips, the picked one tinted.
+     */
+    function chipsHtml(label, part, act, arg) {
+        return '<div class="lbl">' + label + '</div>' + (part.hint ? '<div class="hint">' + html.esc(part.hint) + '</div>' : '')
+            + '<div class="ui-chips" role="group" aria-label="' + label + '">' + part.chips.map(function (c) {
+                return kit.chip(c.label, { 'data-action': act, 'data-action-arg': arg + '/' + c.pick,
+                    'aria-pressed': c.on ? 'true' : 'false' }, { on: c.on });
+            }).join('') + '</div>';
+    }
+
+    /**
+     * @param {ScreenModel} model The screen.
+     * @returns {string} Its card's rows, HTML.
+     */
+    function screenHtml(model) {
+        var act = model.act;
+        var arg = model.arg;
+        var pickBy = model.pickBy;
+        var out = '';
+        if (pickBy) {
+            out += '<div class="row"><div class="lft"><div class="lbl">Pick by</div></div><div class="rgt"><div class="seg">'
+                + '<button type="button" class="' + (pickBy.exact ? '' : 'on') + '"' + actAttrs(act.pickBy, arg + '/list')
+                + '>List position</button><button type="button" class="' + (pickBy.exact ? 'on' : '') + '"'
+                + actAttrs(act.pickBy, arg + '/item', { disabled: pickBy.off && !pickBy.exact }) + '>Exact item</button>'
+                + '</div></div></div>';
+        }
+        if (model.read) {
+            out += '<div class="row vread' + (model.places.length ? ' nbl' : '') + '"><span class="hint">'
+                + html.esc(model.read.text) + '</span>'
+                + (model.read.again ? '<button type="button" class="txt-link"' + actAttrs(act.read, arg) + '>Read again</button>' : '')
+                + '</div>';
+        }
+        if (model.places.length) {
+            out += '<div class="row stack"><div class="radio vplaces" role="radiogroup" aria-label="Where it is">'
+                + model.places.map(function (place) {
+                    return '<button type="button" class="' + (place.on ? 'on' : '') + '" role="radio" aria-checked="'
+                        + (place.on ? 'true' : 'false') + '"' + actAttrs(act.place, arg + '/' + place.pick) + '>'
+                        + '<span class="vpl">' + html.esc(place.name)
+                        + (place.now ? '<span class="vnow">' + html.esc(place.now) + '</span>' : '') + '</span>'
+                        + (place.shown ? '<span class="vpv">' + html.esc(place.shown) + '</span>' : '')
+                        + '<span class="dot"></span></button>';
+                }).join('') + '</div></div>';
+        }
+        if (model.format || model.decimals) {
+            out += '<div class="row stack vfmt">' + (model.format ? chipsHtml('Format', model.format, act.format, arg) : '')
+                + (model.decimals ? chipsHtml('Decimals', model.decimals, act.decimals, arg) : '') + '</div>';
+        }
+        return out + (model.foot ? '<div class="static hinted">' + model.foot + '</div>' : '');
+    }
+
     var api = { fieldPieces: fieldPieces, cardHtml: cardHtml, watchLine: watchLine, textOfNodes: textOfNodes,
         afterEdit: afterEdit, renumberChips: renumberChips, takeOut: takeOut, addValue: addValue,
         writtenBefore: writtenBefore, takeCaret: takeCaret, placeCaret: placeCaret, wireFields: wireFields,
-        refresh: refresh };
+        refresh: refresh, screenHtml: screenHtml };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ValueCards = api; }
 })();

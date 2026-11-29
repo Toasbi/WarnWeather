@@ -10486,6 +10486,125 @@
               }
             ],
             "pinBlock": "statusBarsPreview"
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "pluginValueValue",
+            "sheetArgs": [
+              "statusForecastLeft/1",
+              "statusForecastLeft/2",
+              "statusForecastLeft/3",
+              "statusForecastLeft/4",
+              "statusForecastMid/1",
+              "statusForecastMid/2",
+              "statusForecastMid/3",
+              "statusForecastMid/4",
+              "statusForecastRight/1",
+              "statusForecastRight/2",
+              "statusForecastRight/3",
+              "statusForecastRight/4",
+              "statusRadarLeft/1",
+              "statusRadarLeft/2",
+              "statusRadarLeft/3",
+              "statusRadarLeft/4",
+              "statusRadarMid/1",
+              "statusRadarMid/2",
+              "statusRadarMid/3",
+              "statusRadarMid/4",
+              "statusRadarRight/1",
+              "statusRadarRight/2",
+              "statusRadarRight/3",
+              "statusRadarRight/4",
+              "statusTopLeft/1",
+              "statusTopLeft/2",
+              "statusTopLeft/3",
+              "statusTopLeft/4",
+              "statusTopMid/1",
+              "statusTopMid/2",
+              "statusTopMid/3",
+              "statusTopMid/4",
+              "statusTopRight/1",
+              "statusTopRight/2",
+              "statusTopRight/3",
+              "statusTopRight/4",
+              "statusHealthLeft/1",
+              "statusHealthLeft/2",
+              "statusHealthLeft/3",
+              "statusHealthLeft/4",
+              "statusHealthMid/1",
+              "statusHealthMid/2",
+              "statusHealthMid/3",
+              "statusHealthMid/4",
+              "statusHealthRight/1",
+              "statusHealthRight/2",
+              "statusHealthRight/3",
+              "statusHealthRight/4",
+              "statusBar4Left/1",
+              "statusBar4Left/2",
+              "statusBar4Left/3",
+              "statusBar4Left/4",
+              "statusBar4Mid/1",
+              "statusBar4Mid/2",
+              "statusBar4Mid/3",
+              "statusBar4Mid/4",
+              "statusBar4Right/1",
+              "statusBar4Right/2",
+              "statusBar4Right/3",
+              "statusBar4Right/4",
+              "statusBar5Left/1",
+              "statusBar5Left/2",
+              "statusBar5Left/3",
+              "statusBar5Left/4",
+              "statusBar5Mid/1",
+              "statusBar5Mid/2",
+              "statusBar5Mid/3",
+              "statusBar5Mid/4",
+              "statusBar5Right/1",
+              "statusBar5Right/2",
+              "statusBar5Right/3",
+              "statusBar5Right/4",
+              "statusBar6Left/1",
+              "statusBar6Left/2",
+              "statusBar6Left/3",
+              "statusBar6Left/4",
+              "statusBar6Mid/1",
+              "statusBar6Mid/2",
+              "statusBar6Mid/3",
+              "statusBar6Mid/4",
+              "statusBar6Right/1",
+              "statusBar6Right/2",
+              "statusBar6Right/3",
+              "statusBar6Right/4"
+            ],
+            "titleBy": {
+              "resolver": "pluginValueValueTitle",
+              "args": {
+                "value": "@"
+              }
+            },
+            "kickerBy": {
+              "resolver": "pluginValueValueKicker",
+              "args": {
+                "value": "@"
+              }
+            },
+            "items": [
+              {
+                "type": "block",
+                "block": "pluginValueValueCard",
+                "blockArgs": {
+                  "value": "@"
+                }
+              },
+              {
+                "type": "button",
+                "style": "delete",
+                "label": "Remove value",
+                "action": "pluginValueRemove",
+                "actionArg": "@"
+              }
+            ],
+            "pinBlock": "statusBarsPreview"
           }
         ]
       },

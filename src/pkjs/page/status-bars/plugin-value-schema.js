@@ -28,7 +28,7 @@
 // text and values, and the plugins' Updates, are stored through hidden items: the page writes
 // them, and only a schema item reaches the saved settings. The card's Add a value opens two lists
 // that have no rows, each slot's own too (addSection): the plugins, then the values of the one
-// picked.
+// picked. A tap on a value opens its screen, one for each of a slot's values (valueSection).
 
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
@@ -262,8 +262,42 @@ function addSection() {
 }
 
 /**
+ * A value's screen (the canvas's AltValue), over its slot's dialog: a tap on the value's row in
+ * the text card, or on its chip's name, opens it for 'slotKey/n' (value-cards.js screenOf). Its
+ * title is the value's name and its kicker the slot's dialog and the plugin; its card is
+ * plugin-value-page.js screenCard (Pick by, the read, the places, Format and Decimals), each tap an
+ * action of its own; Remove value takes the value out and steps back.
+ * @returns {Object} Schema section (sheetOnly) with each slot's values as its arguments.
+ */
+function valueSection() {
+    var args = [];
+    catalog.everySlotKey().forEach(function (slotKey) {
+        for (var n = 1; n <= pluginSlots.MAX_VALUES; n++) { args.push(slotKey + '/' + n); }
+    });
+    return {
+        sheetOnly: true,
+        sheetId: 'pluginValueValue',
+        sheetArgs: args,
+        titleBy: {resolver: 'pluginValueValueTitle', args: {value: '@'}},
+        kickerBy: {resolver: 'pluginValueValueKicker', args: {value: '@'}},
+        items: [{
+            type: 'block',
+            block: 'pluginValueValueCard',
+            blockArgs: {value: '@'}
+        }, {
+            type: 'button',
+            style: 'delete',
+            label: 'Remove value',
+            action: 'pluginValueRemove',
+            actionArg: '@'
+        }]
+    };
+}
+
+/**
  * The Plugin value's dialog (slotDialog), the one section every slot opens: the four bars' and
- * bars 4 to 6's, in the catalog's line order, and the lists of its Add a value (addSection).
+ * bars 4 to 6's, in the catalog's line order, the lists of its Add a value (addSection) and its
+ * values' screens (valueSection).
  * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf.
  * @returns {Object[]} Schema sections (sheetOnly).
  */
@@ -275,7 +309,7 @@ function dialogSections(sheetOf) {
         sheetOnly: true,
         sheetId: 'pluginValueEvery',
         items: [{type: 'hidden', messageKey: pluginSlots.EVERY_KEY, defaultValue: '', sticky: false}]
-    }, addSection()];
+    }, addSection(), valueSection()];
 }
 
 module.exports = {

@@ -60,6 +60,15 @@
 // Quick setup plugins, those with a value WarnWeather supports, then the others), whose pick opens
 // that plugin's values (addValues); the value picked goes into the slot where the caret was in its
 // text (addPicked). The two lists are page-only settings, each slot's own.
+//
+// A tap on a value's row, or on its chip's name, opens the value's screen (screenModel, drawn by
+// value-cards.js screenHtml; the canvas's AltValue), a dialog over the slot's for 'slotKey/n':
+// for an item of several entries, Pick by (List position or Exact item) and a row for each place,
+// with the entry there now and what the value shows of it; its Format and Decimals as chips,
+// each the reading written that way; and Remove value. As it opens for such an item, the page
+// reads the item on the phone over its line (readItem; page/settings/phone-messages.js, where
+// the Pebble app gives the page one), and every value of the item shows its reading from that
+// read on: in the screen, in the card's rows and in the bars' pictures (readingsOf).
 /* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
@@ -75,6 +84,8 @@
     var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
     var valueCards = node ? require('./value-cards.js') : window.ValueCards;
+    var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
+    var phoneMessages = node ? require('../settings/phone-messages.js') : window.PhoneMessages;
     // What the slot shows while it has no value to show (status-lines.js formatValue).
     var NONE_SHOWN = pluginValues.textFor(null, catalog.CAPS.MID_TEXT_MAX);
     // The Value row's hint while the Preferences plugin is picked: where the complications are
@@ -170,6 +181,34 @@
     var NO_PLUGINS = 'No app on this phone offers a value this slot can show.';
     var FULL_VALUES = 'A slot shows four values at most.';
     var FULL_TEXT = 'The slot text has no room for another value.';
+    // A value's screen (screenModel; plugin-value-schema.js valueSection), the canvas's AltValue:
+    // its sheet id, the actions its taps run (value-cards.js ScreenModel act), the kicker over its
+    // title, and the Preferences plugin's name there, as the plugin list calls it.
+    var SCREEN = 'pluginValueValue';
+    var SCREEN_ACTS = { pickBy: 'pluginValuePickBy', read: 'pluginValueReadAgain', place: 'pluginValuePlace',
+        format: 'pluginValueFormat', decimals: 'pluginValueDecimals' };
+    var SCREEN_KICKER = 'Plugin value slot \u00b7 ';
+    var COMPLICATIONS_NAME = 'Complications';
+    // Its Format hints, by the reading's shape (value-format.js shapeOf; 'unit' for a number with
+    // one), and its Decimals hint in the short form, which As sent has no digits for.
+    var FORMAT_HINTS = { percent: 'With or without the % sign.',
+        currency: 'With or without the currency, or short from 1,000 up, like 1.2k.',
+        unit: 'With or without the unit, or short from 1,000 up, like 1.2k.',
+        number: 'Short from 1,000 up, like 1.2k.' };
+    var SHORT_DECIMALS_HINT = 'Digits after the point, for the short form.';
+    // The lines under it: the calendar's events, a time's Time until (the watch counts it,
+    // time_until.h), and a value the settings hold that WarnWeather cannot read.
+    var EVENTS_FOOT = 'Events come in time order, so the next one is always 1st.';
+    var TIME_FOOT = 'Any time or date from a plugin can show the time until it. Your watch counts it down each '
+        + 'minute: <b>2d</b>, <b>1h20\'</b>, <b>25\'</b>, <b>now</b>, then <b>done</b> until the plugin sends its next '
+        + 'time. A date shows <b>today</b>, <b>tomorrow</b> or <b>3d</b>.';
+    var UNKNOWN_FOOT = 'WarnWeather can\'t read this value. Remove it here, or take its chip out of the slot text.';
+    // What its read line says after a read of the plugin that failed, after the plugin's name, by
+    // the phone side's code (plugin-value-page-read.js); READ_SILENT for any other.
+    var READ_FAILED = { PERMISSION_DENIED: ' did not let WarnWeather read it. If your phone asks, allow it there, '
+        + 'then read again.', PLUGIN_UNAVAILABLE: ' is not on your phone now.',
+        NOT_LISTED: ' does not offer this value now.' };
+    var READ_SILENT = ' did not answer. Read again in a moment.';
 
     /**
      * @returns {Object} The page's userData (INJECTED_USERDATA), read at call time.
@@ -209,11 +248,20 @@
      * @returns {string}
      */
     function labelOf(name) {
-        var text = pluginValues.wordsOf(name).map(function (w) {
+        var text = wordsIn(name);
+        return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
+    /**
+     * @param {string} name A name ('room_lights', 'uv_index').
+     * @returns {string} Its words in lower case, as a sentence has them ('room lights'): a word in
+     *   capitals stays as it is, and so does an acronym ('UV index').
+     */
+    function wordsIn(name) {
+        return pluginValues.wordsOf(name).map(function (w) {
             return (w.length > 1 && w === w.toUpperCase()) || ACRONYMS.indexOf(w.toLowerCase()) !== -1
                 ? w.toUpperCase() : w.toLowerCase();
         }).join(' ');
-        return text.charAt(0).toUpperCase() + text.slice(1);
     }
 
     /**
@@ -948,20 +996,124 @@
         return pluginText.bakeSlot(slot, readingsOf(S, slot, now), cap, S, now);
     }
 
+    // The page's own reads of a plugin's item (readItem), by the item's key (plugin-values.js
+    // itemKeyOf), for the userData they came beside: a value's screen reads its item over the
+    // phone line as it opens, so its places show what each entry holds now, and every value of the
+    // item shows its reading from that read on (readingsOf). Each is {reading: true} while it is
+    // asked, then {at, instances} (plugin-value-page-read.js) or {error: code}.
+    var reads = { ud: null, items: {} };
+    // Draws the page again (the ready context's render), for an answer that comes later.
+    var redraw = null;
+
+    /** @returns {Object<string, Object>} The page's reads (reads), for the userData now. */
+    function pageReads() {
+        if (reads.ud !== userData()) { reads = { ud: userData(), items: {} }; }
+        return reads.items;
+    }
+
+    /**
+     * @param {*} map An object, or anything else. @param {string} key A key.
+     * @returns {*} Its own value under the key, null for none.
+     */
+    function ownValue(map, key) {
+        return map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, key) && map[key] != null
+            ? map[key] : null;
+    }
+
+    /**
+     * @param {?Object} source A source (plugin-values.js sourceOf), or null.
+     * @returns {?Object} The page's read of its item (reads), or null: none yet, or a
+     *   complication's, which the page never reads.
+     */
+    function pageRead(source) {
+        return source && source.complication === null ? ownValue(pageReads(), pluginValues.itemKeyOf(source)) : null;
+    }
+
+    /**
+     * @param {*} one An instance as the phone side's answer brings it.
+     * @returns {{id: ?string, name: string, values: Object}} It, each part of the form the page reads.
+     */
+    function instanceIn(one) {
+        var it = one && typeof one === 'object' ? one : {};
+        return { id: typeof it.id === 'string' ? it.id : null, name: typeof it.name === 'string' ? it.name : '',
+            values: it.values && typeof it.values === 'object' ? it.values : {} };
+    }
+
+    /**
+     * Read a plugin's item now, over the phone line (page/settings/phone-messages.js; the phone
+     * side's pluginRead, plugin-value-page-read.js): its first instances, each with every value the
+     * dialog lists of it. Only where the page has a line, and not while the item is asked already.
+     * The answer draws the page again (redraw), unless it comes while it is asked.
+     * @param {Object} source A source of the item (plugin-values.js sourceOf), not a complication's.
+     * @returns {void}
+     */
+    function readItem(source) {
+        var line = phoneMessages.shared();
+        var items = pageReads();
+        var key = pluginValues.itemKeyOf(source);
+        var asking = true;
+        var read = ownValue(items, key);
+        if (!line.available() || (read && read.reading)) { return; }
+        items[key] = { reading: true };
+        line.ask({ type: 'pluginRead', plugin: source.plugin, category: source.category, item: source.item },
+            function (answer) {
+                items[key] = Array.isArray(answer.instances)
+                    ? { at: typeof answer.at === 'number' ? answer.at : Date.now(),
+                        instances: answer.instances.slice(0, pluginValues.MAX_POSITION).map(instanceIn) }
+                    : { error: typeof answer.error === 'string' ? answer.error : 'NO_ANSWER' };
+                if (!asking && redraw) { redraw(); }
+            });
+        asking = false;
+    }
+
+    /**
+     * @param {Object} source A source that picks one of its item's entries (plugin-values.js sourceOf).
+     * @returns {?Array<{id: ?string, name: string, reading: ?Object}>} The item's entries in the
+     *   plugin's order, each with the source's value: from the page's read of the item (pageRead),
+     *   else by their names alone, as the item's last read brought them (instancesOf); null where
+     *   neither has any.
+     */
+    function entriesOf(source) {
+        var read = pageRead(source);
+        var named = read && read.instances ? read.instances : instancesOf(source);
+        return named ? named.map(function (one) {
+            return { id: one.id, name: one.name, reading: ownValue(one.values, source.property) };
+        }) : null;
+    }
+
+    /**
+     * @param {Object} source A source (plugin-values.js sourceOf).
+     * @param {?Array<{id: ?string}>} entries Its item's entries (entriesOf).
+     * @returns {?Object} The one it takes now: its instance's, else the one at its list position;
+     *   null for none.
+     */
+    function takenEntry(source, entries) {
+        if (!entries) { return null; }
+        if (source.instance) { return entries.filter(function (one) { return one.id === source.instance; })[0] || null; }
+        return entries[source.position - 1] || null;
+    }
+
     /**
      * @param {Object} S Settings.
      * @param {Object} slot A slot (plugin-value-slots.js slotOf).
      * @param {number} now Now, in epoch milliseconds.
-     * @returns {Array<?Object>} The reading each of its values shows now: of the value read last of
-     *   its source (userData.pluginValues), while it shows (plugin-values.js shownFrom); null for none.
+     * @returns {Array<?Object>} The reading each of its values shows now: of the entry it takes in
+     *   the page's read of its item where there is one (pageRead, takenEntry), else of the value
+     *   read last of its source (userData.pluginValues) while it shows (plugin-values.js
+     *   shownFrom); null for none.
      */
     function readingsOf(S, slot, now) {
         var values = userData().pluginValues;
         return slot.values.map(function (value) {
             var source = pluginSlots.sourceOfValue(value);
-            var kept = source && values && Object.prototype.hasOwnProperty.call(values, source.key)
-                ? values[source.key] : null;
-            return source ? pluginValues.shownFrom(kept, source, pluginSlots.everyFor(S, slot, value), now) : null;
+            var read = pageRead(source);
+            var entry;
+            if (read && read.instances) {
+                entry = takenEntry(source, entriesOf(source));
+                return entry ? entry.reading : null;
+            }
+            return source ? pluginValues.shownFrom(ownValue(values, source.key), source,
+                pluginSlots.everyFor(S, slot, value), now) : null;
         });
     }
 
@@ -1024,12 +1176,53 @@
      * @param {Object} source A slot value's source (plugin-value-slots.js sourceOfValue) that picks
      *   one entry.
      * @param {Object} value The value.
-     * @returns {string} The entry's name: as the item's last read brought it (instancesOf), else as
-     *   the value keeps it.
+     * @returns {string} The entry's name: as the page's read of the item or its last read brought
+     *   it (entriesOf), else as the value keeps it.
      */
     function entryName(source, value) {
-        var named = (instancesOf(source) || []).filter(function (one) { return one.id === source.instance; })[0];
+        var named = takenEntry(source, entriesOf(source));
         return (named && named.name) || value.name || HELD_LABEL;
+    }
+
+    /**
+     * @param {?Object} source A source (plugin-values.js sourceOf), or null.
+     * @returns {boolean} Whether it is of the calendar's events, whose list is in time order.
+     */
+    function isEvents(source) {
+        return Boolean(source) && source.category === 'calendar' && source.item === 'event';
+    }
+
+    /**
+     * @param {?Object} value A slot's value (plugin-value-slots.js SlotValue), or null.
+     * @returns {{plugin: string, name: string, full: string}} Its plugin's name ('Stocks',
+     *   Complications for a complication, '' for a value WarnWeather cannot read), its own name as
+     *   its screen's title shows it ('Share price', 'Complication 2: Temperature'), and both as its
+     *   chip names it ('Stocks: Share price').
+     */
+    function valueNames(value) {
+        var source = pluginSlots.sourceOfValue(value);
+        var listedValue = listedValueOf(value);
+        var plugin;
+        var name;
+        if (!source) { return { plugin: '', name: UNKNOWN_VALUE, full: UNKNOWN_VALUE }; }
+        if (source.complication !== null) {
+            name = 'Complication ' + (source.complication + 1) + (listedValue ? ': ' + listedValue.name : '');
+            return { plugin: COMPLICATIONS_NAME, name: name, full: name };
+        }
+        plugin = pluginOf(source.plugin);
+        plugin = (plugin && plugin.name) || value.pluginName || 'A plugin';
+        name = listedValue ? listedValue.label : value.valueName || labelOf(source.property);
+        return { plugin: plugin, name: name, full: plugin + ': ' + name };
+    }
+
+    /**
+     * @param {Object} source A source (plugin-values.js sourceOf).
+     * @param {?Object} listedValue Its value as the phone lists it (listedValueOf), or null.
+     * @returns {boolean} Whether its item lists more than one entry: as the phone lists it, or as
+     *   the value picks one of them beyond the first.
+     */
+    function picksAnEntry(source, listedValue) {
+        return Boolean(listedValue && listedValue.multiple) || source.position > 1 || Boolean(source.instance);
     }
 
     /**
@@ -1043,24 +1236,14 @@
      */
     function chipOf(value) {
         var source = pluginSlots.sourceOfValue(value);
-        var listedValue = listedValueOf(value);
-        var plugin;
-        var name;
+        var name = valueNames(value).full;
         var place = '';
         var where = '';
-        if (!source) { return { name: UNKNOWN_VALUE, place: '', row: UNKNOWN_VALUE }; }
-        if (source.complication !== null) {
-            name = 'Complication ' + (source.complication + 1) + (listedValue ? ': ' + listedValue.name : '');
-            return { name: name, place: '', row: name };
-        }
-        plugin = pluginOf(source.plugin);
-        name = ((plugin && plugin.name) || value.pluginName || 'A plugin') + ': '
-            + (listedValue ? listedValue.label : value.valueName || labelOf(source.property));
+        if (!source || source.complication !== null) { return { name: name, place: '', row: name }; }
         if (source.instance) {
             place = where = entryName(source, value);
-        } else if (listedValue ? listedValue.multiple : source.position > 1) {
-            place = source.category === 'calendar' && source.item === 'event' && source.position === 1 ? 'next'
-                : ordinal(source.position);
+        } else if (picksAnEntry(source, listedValueOf(value))) {
+            place = isEvents(source) && source.position === 1 ? 'next' : ordinal(source.position);
             where = place === 'next' ? 'next event' : place;
         }
         return { name: name, place: place, row: name + (where ? ', ' + where : '') };
@@ -1139,6 +1322,7 @@
             watch: watchOf(S, slot, readings, slotKey, now),
             help: [full, prints ? TEXT_HELP : ''].filter(Boolean).join(' '),
             takeOut: 'pluginValueTakeOut',
+            screen: SCREEN,
             add: { key: slotKey + ADD_PLUGIN_PART, off: Boolean(full) }
         };
     }
@@ -1191,21 +1375,435 @@
      * @returns {boolean} Whether a value went: the page is drawn again.
      */
     function takeOutPicked(arg, S) {
-        var text = String(arg);
-        var at = text.lastIndexOf('/');
-        var slotKey = text.slice(0, at);
-        var n = Number(text.slice(at + 1));
-        var keys = catalog.pluginValueKeys(slotKey);
+        var at = valueAt(S, arg);
+        if (at) { takeOut(S, at); }
+        return Boolean(at);
+    }
+
+    /**
+     * A value of a slot, as a value's argument names it: its slot's settings key, '/' and its
+     * number, 1 for the first (value-cards.js screenOf), and what a tap on its screen picks after
+     * a second '/' ('statusTopMid/2/p3').
+     * @typedef {Object} ValueAt
+     * @property {string} slotKey The slot's settings key.
+     * @property {number} n The value's number.
+     * @property {Object} slot The slot (plugin-value-slots.js slotOf).
+     * @property {?Object} value The value (plugin-value-slots.js SlotValue), null for one the
+     *   settings hold that WarnWeather cannot read.
+     * @property {string} pick What the tap picks, '' for none.
+     */
+
+    /**
+     * @param {Object} S Settings.
+     * @param {*} arg A value's argument.
+     * @returns {?ValueAt} The value it names, null where its slot keeps no values of this form
+     *   (onNewKeys) or has no such value.
+     */
+    function valueAt(S, arg) {
+        var parts = String(arg).split('/');
+        var n = Number(parts[1]);
         var slot;
-        var next;
-        if (catalog.everySlotKey().indexOf(slotKey) === -1 || !onNewKeys(S, slotKey)) { return false; }
-        slot = pluginSlots.slotOf(S, slotKey);
-        if (!(n >= 1 && n <= slot.values.length && n % 1 === 0)) { return false; }
-        next = valueCards.takeOut(slot.text, slot.values, n);
+        if (catalog.everySlotKey().indexOf(parts[0]) === -1 || !onNewKeys(S, parts[0])) { return null; }
+        slot = pluginSlots.slotOf(S, parts[0]);
+        return n >= 1 && n <= slot.values.length && n % 1 === 0
+            ? { slotKey: parts[0], n: n, slot: slot, value: slot.values[n - 1], pick: parts.slice(2).join('/') } : null;
+    }
+
+    /**
+     * Take a value out of its slot with its tokens (value-cards.js takeOut), and fit the Look and
+     * the icon to the values left (fitSlot).
+     * @param {Object} S Settings (mutated). @param {ValueAt} at The value.
+     * @returns {void}
+     */
+    function takeOut(S, at) {
+        var keys = catalog.pluginValueKeys(at.slotKey);
+        var next = valueCards.takeOut(at.slot.text, at.slot.values, at.n);
         S[keys.text] = next.text;
         S[keys.values] = pluginSlots.formatValues(next.values);
-        fitSlot(S, slotKey);
+        fitSlot(S, at.slotKey);
+    }
+
+    /**
+     * @param {Object} S Settings (mutated). @param {ValueAt} at A value.
+     * @param {Object} change The fields it takes (plugin-value-slots.js SlotValue).
+     * @returns {boolean} true: the value is stored with them, the page drawn again.
+     */
+    function changeValue(S, at, change) {
+        var values = at.slot.values.slice();
+        values[at.n - 1] = Object.assign({}, at.value, change);
+        S[catalog.pluginValueKeys(at.slotKey).values] = pluginSlots.formatValues(values);
         return true;
+    }
+
+    /**
+     * @param {Object} value A value. @param {Object} change Fields it takes for a sample.
+     * @param {?Object} reading A reading. @param {Object} S Settings. @param {number} now Now.
+     * @returns {string} What the value would show of the reading with those fields (shownText).
+     */
+    function sampleOf(value, change, reading, S, now) {
+        return shownText(Object.assign({}, value, change), reading, S, now);
+    }
+
+    /**
+     * @param {?Object} read The page's read of the item (pageRead), or null.
+     * @param {?Object} reading A row's reading, or null.
+     * @param {Object} value The value. @param {Object} S Settings. @param {number} now Now.
+     * @returns {string} What a row of the value's screen shows of it: the value written as the slot
+     *   does (shownText), '…' while the item is read, NONE_SHOWN where the read brought none, '' where
+     *   nothing is known.
+     */
+    function rowShown(read, reading, value, S, now) {
+        if (reading) { return shownText(value, reading, S, now); }
+        if (read && read.reading) { return '\u2026'; }
+        return read && read.instances ? NONE_SHOWN : '';
+    }
+
+    /**
+     * @param {Object} source A value's source. @param {number} p A list position.
+     * @returns {string} The place's name on the value's screen: '1st', or the calendar's 'Next
+     *   event', 'After that', '3rd event'.
+     */
+    function placeName(source, p) {
+        if (!isEvents(source)) { return ordinal(p); }
+        return p === 1 ? 'Next event' : p === 2 ? 'After that' : ordinal(p) + ' event';
+    }
+
+    /**
+     * The places a value's screen lists: by list position, each place up to the item's last entry
+     * or the value's own (MAX_POSITION at most), with the entry there now; or by the exact item,
+     * each entry it may pick (plugin-values.js keptInstance) by its name (namesOf), and the one the
+     * value picks where the item's list has it no more.
+     * @param {Object} value The value. @param {Object} source Its source.
+     * @param {?Array<Object>} entries Its item's entries (entriesOf).
+     * @param {?Object} reading The value's reading now (readingsOf).
+     * @param {Object} S Settings. @param {number} now Now.
+     * @returns {Array<Object>} value-cards.js ScreenModel places.
+     */
+    function placesOf(value, source, entries, reading, S, now) {
+        var read = pageRead(source);
+        var count = Math.min(pluginValues.MAX_POSITION, Math.max(entries ? entries.length : 0, source.position));
+        var kept = (entries || []).filter(pluginValues.keptInstance);
+        var names = namesOf(kept);
+        var out = [];
+        var p;
+        /**
+         * @param {?Object} entry An entry, or null. @param {boolean} taken Whether the value takes it.
+         * @returns {string} What its row shows (rowShown): of the page's read where there is one,
+         *   else the value's reading on the row it takes.
+         */
+        function shown(entry, taken) {
+            var fresh = Boolean(read && read.instances);
+            return rowShown(read, fresh ? entry && entry.reading : taken ? reading : null, value, S, now);
+        }
+        if (!source.instance) {
+            for (p = 1; p <= count; p++) {
+                out.push({ name: placeName(source, p), now: entries && entries[p - 1] && entries[p - 1].name
+                    ? 'now ' + entries[p - 1].name : '', shown: shown(entries && entries[p - 1], p === source.position),
+                    on: p === source.position, pick: 'p' + p });
+            }
+            return out;
+        }
+        out = kept.map(function (one, i) {
+            var on = one.id === source.instance;
+            return { name: names[i], now: '', shown: shown(one, on), on: on, pick: 'i' + one.id };
+        });
+        if (!kept.some(function (one) { return one.id === source.instance; })) {
+            out.push({ name: value.name || HELD_LABEL, now: '', shown: shown(null, true), on: true,
+                pick: 'i' + source.instance });
+        }
+        return out;
+    }
+
+    /**
+     * @param {Object} source A value's source. @param {string} plugin Its plugin's name.
+     * @param {number} now Now.
+     * @returns {?{text: string, again: boolean}} Its screen's read line (value-cards.js ScreenModel
+     *   read): the item is read on the phone, how many entries the read brought and when, or why
+     *   it brought none, each but the first with Read again; null where the page has no read of
+     *   the item, nor a line to ask for one.
+     */
+    function readLine(source, plugin, now) {
+        var read = pageRead(source);
+        var count;
+        var noun;
+        if (!read) { return null; }
+        if (read.reading) { return { text: 'Reading ' + plugin + ' on your phone\u2026', again: false }; }
+        if (!read.instances) { return { text: plugin + (ownValue(READ_FAILED, read.error) || READ_SILENT), again: true }; }
+        count = read.instances.length;
+        noun = wordsIn(source.item);
+        return { text: count + ' ' + (count === 1 || /s$/.test(noun) ? noun : noun + 's') + ', read on your phone '
+            + agoText(read.at, now), again: true };
+    }
+
+    /**
+     * @param {?Object} reading A reading, or null.
+     * @returns {string} The Format hint for its shape (FORMAT_HINTS), '' for a time's or a date's.
+     */
+    function formatHint(reading) {
+        var shape = valueFormat.shapeOf(reading);
+        if (shape === 'number' && valueFormat.numberIn(reading).trail) { return FORMAT_HINTS.unit; }
+        return ownValue(FORMAT_HINTS, shape) || '';
+    }
+
+    /**
+     * A value's Format chips, where its reading's shape offers more than Auto: each the reading
+     * written so (sampleOf), a time's and a date's Auto and Time until by their names.
+     * @param {Object} value The value. @param {?Object} reading Its reading now.
+     * @param {Object} S Settings. @param {number} now Now.
+     * @returns {?Object} value-cards.js ScreenModel format, or null for none.
+     */
+    function formatPart(value, reading, S, now) {
+        var formats = valueFormat.formatsOf(reading);
+        var on = valueFormat.formatFor(reading, value.format);
+        var shape = valueFormat.shapeOf(reading);
+        var moment = shape === 'time' || shape === 'day';
+        if (formats.length < 2) { return null; }
+        return { hint: formatHint(reading), chips: formats.map(function (format) {
+            var named = moment && (format === '' || format === 'until');
+            return { label: named ? (format ? 'Time until' : 'Auto') : sampleOf(value, { format: format }, reading, S, now),
+                on: format === on, pick: format };
+        }) };
+    }
+
+    /**
+     * @param {Object} number A number with its marks (value-format.js numberIn).
+     * @returns {number} How many digits it has after its point as sent.
+     */
+    function sentDecimals(number) {
+        var at = number.digits.lastIndexOf(number.point);
+        return at === -1 ? 0 : number.digits.length - at - 1;
+    }
+
+    /**
+     * A number's Decimals chips: As sent, then 0 up to the digits it is sent with (2 at least, 3 at
+     * most), each the reading written so; in the short form 0 to 2 alone, As sent's digits on the
+     * chip that writes the same. None where the value writes the plugin's words in place of the
+     * number (value-format.js numberParts).
+     * @param {Object} value The value. @param {?Object} reading Its reading now.
+     * @param {string} plugin Its plugin's name. @param {Object} S Settings. @param {number} now Now.
+     * @returns {?Object} value-cards.js ScreenModel decimals, or null for none.
+     */
+    function decimalsPart(value, reading, plugin, S, now) {
+        var format = valueFormat.formatFor(reading, value.format);
+        var short = format === 'short';
+        var sent = '';
+        var chips = [];
+        var most;
+        var d;
+        if (!valueFormat.takesDecimals(reading) || !valueFormat.numberParts(reading, format, '')) { return null; }
+        sent = sampleOf(value, { decimals: '' }, reading, S, now);
+        most = short ? 2 : Math.min(3, Math.max(2, sentDecimals(valueFormat.numberIn(reading))));
+        if (!short) { chips.push({ label: 'As sent', on: value.decimals === '', pick: '' }); }
+        for (d = 0; d <= most; d++) {
+            chips.push({ label: sampleOf(value, { decimals: String(d) }, reading, S, now), on: value.decimals === String(d),
+                pick: String(d) });
+        }
+        if (short && value.decimals === '') {
+            (chips.filter(function (c) { return c.label === sent; })[0] || {}).on = true;
+        }
+        return { hint: short ? SHORT_DECIMALS_HINT : 'Digits after the point. As sent keeps the ones ' + plugin
+            + ' sends, today ' + sent + '.', chips: chips };
+    }
+
+    /**
+     * The line under a value's screen, HTML: where it is the user's complication, or one the plugin
+     * offers no more (COMPLICATIONS_HINT, NOT_OFFERED); else for an item of several entries which
+     * of them the slot shows (the calendar's next, EVENTS_FOOT), then for a time or a date what
+     * Time until counts (TIME_FOOT).
+     * @param {Object} value The value. @param {Object} source Its source.
+     * @param {?Object} listedValue It as the phone lists it, or null. @param {?Object} reading Its
+     *   reading now. @param {string} plugin Its plugin's name.
+     * @returns {string}
+     */
+    function footOf(value, source, listedValue, reading, plugin) {
+        var shape = valueFormat.shapeOf(reading);
+        var out = [];
+        if (source.complication !== null) { return COMPLICATIONS_HINT; }
+        if (!listedValue) { return NOT_OFFERED; }
+        if (isEvents(source)) {
+            out.push(EVENTS_FOOT);
+        } else if (source.instance) {
+            out.push('The slot shows this value of ' + html.esc(entryName(source, value)) + ', wherever it is in your '
+                + 'list in ' + html.esc(plugin) + '.');
+        } else if (picksAnEntry(source, listedValue)) {
+            out.push('The slot shows this value of whichever ' + html.esc(wordsIn(source.item)) + ' is '
+                + ordinal(source.position) + ' in your list in ' + html.esc(plugin) + '.');
+        }
+        if (shape === 'time' || shape === 'day') { out.push(TIME_FOOT); }
+        return out.join(' ');
+    }
+
+    /**
+     * A value's screen as value-cards.js draws it (the canvas's AltValue), for a slot on the new
+     * keys: for an item of several entries, its Pick by (list position or exact item; none where
+     * the plugin's item takes its first alone, plugin-values.js whichMayOffer), the line about the
+     * page's read of the item, and its places; then its Format and Decimals, and the line under
+     * them (footOf). For a value WarnWeather cannot read, that line alone.
+     * @param {Object} S Settings. @param {ValueAt} at The value.
+     * @param {number} now Now, in epoch ms.
+     * @returns {Object} The screen (value-cards.js ScreenModel).
+     */
+    function screenModel(S, at, now) {
+        var value = at.value;
+        var source = pluginSlots.sourceOfValue(value);
+        var listedValue = listedValueOf(value);
+        var plugin = valueNames(value).plugin;
+        var model = { arg: at.slotKey + '/' + at.n, act: SCREEN_ACTS, pickBy: null, read: null, places: [], format: null,
+            decimals: null, foot: UNKNOWN_FOOT };
+        var reading;
+        var entries;
+        if (!source) { return model; }
+        reading = readingsOf(S, at.slot, now)[at.n - 1];
+        if (source.complication === null && picksAnEntry(source, listedValue)) {
+            entries = entriesOf(source);
+            model.pickBy = pluginValues.whichMayOffer(source)
+                ? { exact: Boolean(source.instance), off: !(entries || []).some(pluginValues.keptInstance) } : null;
+            model.read = readLine(source, plugin, now);
+            model.places = placesOf(value, source, entries, reading, S, now);
+        }
+        model.format = formatPart(value, reading, S, now);
+        model.decimals = decimalsPart(value, reading, plugin, S, now);
+        model.foot = footOf(value, source, listedValue, reading, plugin);
+        return model;
+    }
+
+    /**
+     * A value's screen's card (PConf.blocks 'pluginValueValueCard'). Its first draw for an item of
+     * several entries reads the item on the phone (readItem), where the page has a line.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {Object} ud userData.
+     * @param {{value: string}} args The value (valueAt).
+     * @returns {string} HTML ('' for no such value).
+     */
+    function screenCard(S, env, ud, args) {
+        var at = valueAt(S, args.value);
+        var source = at ? pluginSlots.sourceOfValue(at.value) : null;
+        if (!at) { return ''; }
+        if (source && source.complication === null && !pageRead(source)
+                && picksAnEntry(source, listedValueOf(at.value))) {
+            readItem(source);
+        }
+        return valueCards.screenHtml(screenModel(S, at, Date.now()));
+    }
+
+    /**
+     * A value's screen's title (display resolver 'pluginValueValueTitle'): the value's name.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{value: string}} args The value.
+     * @returns {string} '' for no such value.
+     */
+    function screenTitle(S, env, args) {
+        var at = valueAt(S, args.value);
+        return at ? valueNames(at.value).name : '';
+    }
+
+    /**
+     * A value's screen's kicker (display resolver 'pluginValueValueKicker'): its slot's dialog and
+     * its plugin ('Plugin value slot · Stocks').
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{value: string}} args The value.
+     * @returns {string} '' for no such value, or one WarnWeather cannot read.
+     */
+    function screenKicker(S, env, args) {
+        var at = valueAt(S, args.value);
+        var plugin = at ? valueNames(at.value).plugin : '';
+        return plugin ? SCREEN_KICKER + plugin : '';
+    }
+
+    /**
+     * Pick by (action 'pluginValuePickBy'): 'list' takes the list position of the entry the value
+     * picks now (its place in the item's list, else the first); 'item' the entry at its list
+     * position, where it may pick it (plugin-values.js keptInstance), else the first that it may.
+     * @param {string} arg The value's argument, '/' and 'list' or 'item'. @param {Object} S Settings.
+     * @returns {boolean} Whether the value changed.
+     */
+    function pickByPicked(arg, S) {
+        var at = valueAt(S, arg);
+        var source = at ? pluginSlots.sourceOfValue(at.value) : null;
+        var entries = source ? entriesOf(source) || [] : [];
+        var entry;
+        var p;
+        if (!source || source.complication !== null) { return false; }
+        if (at.pick === 'list' && source.instance) {
+            p = entries.map(function (one) { return one.id; }).indexOf(source.instance) + 1;
+            return changeValue(S, at, { position: Math.min(Math.max(p, 1), pluginValues.MAX_POSITION), id: '', name: '' });
+        }
+        if (at.pick !== 'item' || source.instance || !pluginValues.whichMayOffer(source)) { return false; }
+        entry = pluginValues.keptInstance(entries[source.position - 1] || {}) ? entries[source.position - 1]
+            : entries.filter(pluginValues.keptInstance)[0];
+        return entry ? changeValue(S, at, { position: 0, id: entry.id, name: entry.name.slice(0, pluginSlots.NAME_MAX) })
+            : false;
+    }
+
+    /**
+     * A place picked (action 'pluginValuePlace'): 'p<n>' the list position n; 'i<id>' the entry
+     * with that id, by the name the item's list gives it, or the value keeps for it.
+     * @param {string} arg The value's argument, '/' and the place's pick. @param {Object} S Settings.
+     * @returns {boolean} Whether the value changed.
+     */
+    function placePicked(arg, S) {
+        var at = valueAt(S, arg);
+        var source = at ? pluginSlots.sourceOfValue(at.value) : null;
+        var p = at ? Number(at.pick.slice(1)) : 0;
+        var id = at ? at.pick.slice(1) : '';
+        var entry;
+        if (!source || source.complication !== null) { return false; }
+        if (at.pick.charAt(0) === 'p' && p >= 1 && p <= pluginValues.MAX_POSITION && p % 1 === 0) {
+            return changeValue(S, at, { position: p, id: '', name: '' });
+        }
+        if (at.pick.charAt(0) !== 'i' || !pluginValues.whichMayOffer(source)) { return false; }
+        entry = (entriesOf(source) || []).filter(function (one) {
+            return one.id === id && pluginValues.keptInstance(one);
+        })[0];
+        if (entry) { return changeValue(S, at, { position: 0, id: id, name: entry.name.slice(0, pluginSlots.NAME_MAX) }); }
+        return id === source.instance;
+    }
+
+    /**
+     * A Format chip (action 'pluginValueFormat'): the format, where the value's reading offers it
+     * (value-format.js formatFor); Auto ('') too.
+     * @param {string} arg The value's argument, '/' and the format's code. @param {Object} S Settings.
+     * @returns {boolean} Whether the value changed.
+     */
+    function formatPicked(arg, S) {
+        var at = valueAt(S, arg);
+        var reading = at && at.value ? readingsOf(S, at.slot, Date.now())[at.n - 1] : null;
+        return Boolean(at && at.value) && valueFormat.formatFor(reading, at.pick) === at.pick
+            && changeValue(S, at, { format: at.pick });
+    }
+
+    /**
+     * A Decimals chip (action 'pluginValueDecimals'): As sent ('') or 0 to 3 (value-format.js DECIMALS).
+     * @param {string} arg The value's argument, '/' and the choice. @param {Object} S Settings.
+     * @returns {boolean} Whether the value changed.
+     */
+    function decimalsPicked(arg, S) {
+        var at = valueAt(S, arg);
+        return Boolean(at && at.value) && valueFormat.DECIMALS.indexOf(at.pick) !== -1
+            && changeValue(S, at, { decimals: at.pick });
+    }
+
+    /**
+     * Read again (action 'pluginValueReadAgain'): the value's item read on the phone (readItem).
+     * @param {string} arg The value's argument. @param {Object} S Settings.
+     * @returns {boolean} true: the screen says it reads.
+     */
+    function readAgain(arg, S) {
+        var at = valueAt(S, arg);
+        var source = at ? pluginSlots.sourceOfValue(at.value) : null;
+        if (!source || source.complication !== null) { return false; }
+        readItem(source);
+        return true;
+    }
+
+    /**
+     * Remove value (action 'pluginValueRemove'): the value goes from its slot with its tokens
+     * (takeOut), and its screen closes.
+     * @param {string} arg The value's argument. @param {Object} S Settings (mutated).
+     * @returns {(boolean|{back: boolean})} {back: true} once it went, else false.
+     */
+    function removePicked(arg, S) {
+        var at = valueAt(S, arg);
+        if (!at) { return false; }
+        takeOut(S, at);
+        return { back: true };
     }
 
     /**
@@ -1645,14 +2243,29 @@
         PConf.optionsResolvers.register('pluginValueAddValues', addValues);
         PConf.displayResolvers.register('pluginValueAddTitle', addTitle);
         PConf.onChange.register('pluginValueAddPicked', addPicked);
+        PConf.displayResolvers.register('pluginValueValueTitle', screenTitle);
+        PConf.displayResolvers.register('pluginValueValueKicker', screenKicker);
     }
-    if (PConf && PConf.blocks) { PConf.blocks.register('pluginValueTextCard', textCard); }
-    if (PConf && PConf.actions) { PConf.actions.pluginValueTakeOut = takeOutPicked; }
+    if (PConf && PConf.blocks) {
+        PConf.blocks.register('pluginValueTextCard', textCard);
+        PConf.blocks.register('pluginValueValueCard', screenCard);
+    }
+    if (PConf && PConf.actions) {
+        PConf.actions.pluginValueTakeOut = takeOutPicked;
+        PConf.actions[SCREEN_ACTS.pickBy] = pickByPicked;
+        PConf.actions[SCREEN_ACTS.read] = readAgain;
+        PConf.actions[SCREEN_ACTS.place] = placePicked;
+        PConf.actions[SCREEN_ACTS.format] = formatPicked;
+        PConf.actions[SCREEN_ACTS.decimals] = decimalsPicked;
+        PConf.actions.pluginValueRemove = removePicked;
+    }
     if (PConf && PConf.hooks) {
         PConf.hooks.onRender(syncUpdates);
         PConf.hooks.onRender(syncAdd);
         // The text cards' fields, wherever a dialog draws one: their typing writes the slot's text.
+        // A read of a plugin's item that answers later draws the page again (readItem).
         PConf.hooks.onReady(function (ctx) {
+            redraw = ctx.render;
             if (typeof document === 'undefined' || !document.addEventListener) { return; }
             valueCards.wireFields(document, function (slotKey, typed) { textTyped(ctx, document, slotKey, typed); });
         });
@@ -1668,7 +2281,10 @@
         syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,
         updatesPicked: updatesPicked, updatesNoted: updatesNoted, updatesNote: updatesNote, UPDATES_PART: UPDATES_PART,
         addPlugins: addPlugins, addValues: addValues, addTitle: addTitle, addPicked: addPicked, syncAdd: syncAdd,
-        ADD_PLUGIN_PART: ADD_PLUGIN_PART, ADD_VALUE_PART: ADD_VALUE_PART, barText: barText, barIcon: barIcon };
+        ADD_PLUGIN_PART: ADD_PLUGIN_PART, ADD_VALUE_PART: ADD_VALUE_PART, barText: barText, barIcon: barIcon,
+        SCREEN: SCREEN, screenModel: screenModel, valueAt: valueAt, screenCard: screenCard, screenTitle: screenTitle,
+        screenKicker: screenKicker, pickByPicked: pickByPicked, placePicked: placePicked, formatPicked: formatPicked,
+        decimalsPicked: decimalsPicked, readAgain: readAgain, removePicked: removePicked };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.PluginValuePage = api; }
 })();

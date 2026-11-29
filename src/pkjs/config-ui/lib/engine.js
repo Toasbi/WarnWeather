@@ -1352,8 +1352,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * The open dialog: a sheetOnly section rendered full-screen into the shared <dialog> —
-   * the dialog header (× or ‹, the kicker cx.editKicker, the section title with its '?'
-   * and reset, Done), the section's pinBlock, its intro while open, then its cards
+   * the dialog header (× or ‹, the kicker: the section's kickerBy answer, else cx.editKicker;
+   * the section title with its '?' and reset, Done), the section's pinBlock, its intro while
+   * open, then its cards
    * (buildCards, untitled first card) through the same item renderer the tab body uses,
    * so showWhen/joins/hints and the color-palette state all behave identically.
    * '' when nothing is open, the sheetId is unknown, or the section is gated off.
@@ -1403,7 +1404,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var rename = rn ? { key: rn.key, label: rn.label || 'Name', title: title,
       maxlength: Number(rn.maxlength) || 40, placeholder: resolvedTitle(rn.placeholderBy, cx) || rn.placeholder || '',
       value: title, editing: cx.renaming === cx.openEdit } : null;
-    return dialogHeader(titleId, title, cx.editKicker || '', Boolean(cx.editNested),
+    // The kicker: where the dialog opened from, or its kickerBy answer, which names what it is
+    // part of (a value's screen: its slot's dialog and its plugin).
+    return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
         introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec), rename)
       + '<div class="ssel-list esheet">' + pin
       + (introOpen ? dialogIntroHtml(sec, cx) : '')
@@ -3778,11 +3781,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       if ((t = e.target.closest('[data-action]'))) {
         var act = t.getAttribute('data-action');
         // Actions receive (arg, S, ENV, defaultAsStored); returning true asks for
-        // a re-render (e.g. resetThresholds rewrites several keys), and {focus: [selectors]}
+        // a re-render (e.g. resetThresholds rewrites several keys), {focus: [selectors]}
         // for one with focus on the first match (refocus): the stand-in for the button the
-        // re-render took away. Legacy actions ignore all of it.
+        // re-render took away, and {back: true} for one that ends what the dialog on top is
+        // about (a value's Remove value): that dialog steps back, as its ‹ does. Legacy
+        // actions ignore all of it.
         var done = PConf.actions[act]
           ? PConf.actions[act](t.getAttribute('data-action-arg'), S, ENV, defaultAsStored) : null;
+        if (done && done.back && sheetIs('edit')) {
+          popDialog();
+          return true;
+        }
         if (done === true || (done && done.focus)) {
           render();
           if (done.focus) { refocus(done.focus); }

@@ -401,6 +401,17 @@ test('renderEditModal: the dialog header (× or ‹, kicker, title with its ?, D
   assert.ok(nested.indexOf('<div class="card nohdr dlg-intro"><div class="intro">What it is.</div></div>') !== -1);
 });
 
+test('renderEditModal: a dialog\'s kickerBy names what it is part of, else where it opened from', () => {
+  global.PConf.displayResolvers.register('discKick', (S, env, args) => (S.part ? args.of + ' \u00b7 ' + S.part : ''));
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [
+    { sheetOnly: true, sheetId: 'd1', title: 'Value', kickerBy: { resolver: 'discKick', args: { of: 'Plugin value' } },
+      items: [{ type: 'toggle', messageKey: 'k', label: 'K' }] }] }] };
+  const kicker = (S) => /<span class="dlg-kick">([^<]*)<\/span>/.exec(E.renderEditModal(schema,
+    cxFor(S, { openEdit: 'd1', editKicker: 'Parent', editNested: true })))[1];
+  assert.equal(kicker({ part: 'Stocks' }), 'Plugin value \u00b7 Stocks');
+  assert.equal(kicker({}), 'Parent', 'no answer: where it opened from');
+});
+
 test('a checklist with captionsOnly heads its grid with the captions alone', () => {
   global.PConf.optionsResolvers.register('discBars', () => [['Watch bar', 'top', { keys: ['l', 'r'] }],
     ['Radar bar', 'radar', { keys: ['rl', 'rr'], disabled: true, desc: 'Radar view is off' }]]);

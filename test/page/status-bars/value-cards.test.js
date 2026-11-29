@@ -44,14 +44,21 @@ function element(tag, attrs, children = []) {
   const el = { nodeType: 1, tagName: tag, attrs: Object.assign({}, attrs), childNodes: children,
     getAttribute: (k) => (Object.prototype.hasOwnProperty.call(el.attrs, k) ? el.attrs[k] : null),
     setAttribute: (k, v) => { el.attrs[k] = v; },
-    querySelector: (sel) => (sel === '[data-action-arg]' ? children.find((c) => c.attrs && 'data-action-arg' in c.attrs)
-      || null : null) };
+    querySelector: (sel) => {
+      const attr = sel.slice(1, -1);
+      return children.find((c) => c.attrs && attr in c.attrs) || null;
+    } };
   return el;
 }
 
 /** @param {number} n A value's number. @returns {Object} Its chip in the field, with its ×. */
 const chipNode = (n) => element('SPAN', { 'data-vt': String(n) },
   [textNode('Stocks: Share price'), element('BUTTON', { 'data-action-arg': 'statusTopMid/' + n })]);
+
+/** @param {number} n A value's number. @returns {Object} Its chip, its name opening its screen. */
+const screenChipNode = (n) => element('SPAN', { 'data-vt': String(n) },
+  [element('SPAN', { 'data-edit-sheet': 'pluginValueValue:statusTopMid/' + n }, [textNode('Stocks: Share price')]),
+    element('BUTTON', { 'data-action-arg': 'statusTopMid/' + n })]);
 
 test('the field draws a chip for each token that names a value, and nothing for one past them', () => {
   const pieces = cards.fieldPieces('{1} at {3} {{x}}', 2, (n) => chip('V' + n, n === 1 ? '1st' : ''));
@@ -143,6 +150,108 @@ test('the chips are numbered again in place: each one\'s token and its ×', () =
   assert.equal(second.getAttribute('data-vt'), '2');
   assert.equal(second.childNodes[1].getAttribute('data-action-arg'), 'statusTopMid/2');
   assert.equal(field.childNodes[0].getAttribute('data-vt'), '1');
+});
+
+test('a card with a screen: each row and each chip\'s name opens its value\'s screen; without, neither', () => {
+  const html = cards.cardHtml(Object.assign(cardFor('{1} {2}', [chip('Stocks: Share price', '1st'), chip('B')]),
+    { screen: 'pluginValueValue' }));
+  assert.ok(html.indexOf('<div class="row vrow nav nbl" data-edit-sheet="pluginValueValue:statusTopMid/1" '
+    + 'role="button" tabindex="0"><span class="vn">Stocks: Share price</span>') !== -1, 'the first row, a tap target');
+  assert.ok(html.indexOf('data-edit-sheet="pluginValueValue:statusTopMid/2" role="button" tabindex="0">') !== -1);
+  assert.equal(html.split('<span class="chev nav" aria-hidden="true">').length - 1, 2,
+    'each row with the red arrow of a row that opens something');
+  assert.ok(html.indexOf('data-vt="1"><span class="vo" data-edit-sheet="pluginValueValue:statusTopMid/1">'
+    + 'Stocks: Share price</span><span class="vp">1st</span>') !== -1, 'the chip\'s name opens it too');
+  const plain = cards.cardHtml(cardFor('{1}', [chip('A')]));
+  assert.equal(plain.indexOf('data-edit-sheet'), -1, 'no screen: nothing opens');
+  assert.ok(plain.indexOf('<div class="row vrow nbl"><span class="vn">A</span>') === -1
+    && plain.indexOf('<div class="row vrow"><span class="vn">A</span>') !== -1);
+});
+
+test('the chips are numbered again in place: the screen each one\'s name opens too', () => {
+  const second = screenChipNode(3);
+  const field = element('DIV', { 'data-vf': 'statusTopMid' }, [screenChipNode(1), second]);
+  field.querySelectorAll = () => field.childNodes;
+  const host = { querySelector: (sel) => (sel === '[data-vf="statusTopMid"]' ? field : null) };
+  cards.renumberChips(host, 'statusTopMid', { 1: 1, 3: 2 });
+  assert.equal(second.childNodes[0].getAttribute('data-edit-sheet'), 'pluginValueValue:statusTopMid/2');
+  assert.equal(second.childNodes[1].getAttribute('data-action-arg'), 'statusTopMid/2');
+  assert.equal(field.childNodes[0].childNodes[0].getAttribute('data-edit-sheet'), 'pluginValueValue:statusTopMid/1');
+});
+
+/** The actions a value's screen runs, as a holder names them. */
+const ACT = { pickBy: 'pvPickBy', read: 'pvRead', place: 'pvPlace', format: 'pvFormat', decimals: 'pvDecimals' };
+
+/**
+ * @param {Object} [more] Parts in place of the plain screen's.
+ * @returns {Object} A value's screen (value-cards.js ScreenModel): Stocks' day change by list position.
+ */
+function screenFor(more) {
+  return Object.assign({ arg: 'statusTopMid/1', act: ACT, pickBy: { exact: false, off: false },
+    read: { text: '3 stocks, read on your phone just now', again: true },
+    places: [{ name: '1st', now: 'now Apple Inc.', shown: '+1.23%', on: true, pick: 'p1' },
+      { name: '2nd', now: 'now Microsoft', shown: '-2.87%', on: false, pick: 'p2' }],
+    format: { hint: 'With or without the % sign.', chips: [{ label: '+1.2%', on: true, pick: '' },
+      { label: '+1.2', on: false, pick: 'bare' }] },
+    decimals: { hint: 'Digits after the point.', chips: [{ label: 'As sent', on: false, pick: '' },
+      { label: '+1.2%', on: true, pick: '1' }] },
+    foot: 'The slot shows <b>it</b>.' }, more);
+}
+
+test('a value\'s screen: Pick by, the read with Read again, a row for each place, Format, Decimals, its line', () => {
+  const html = cards.screenHtml(screenFor());
+  const order = ['<div class="lbl">Pick by</div>', '<div class="seg">',
+    '<button type="button" class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/list">List position',
+    '<button type="button" class="" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item',
+    '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>',
+    '<button type="button" class="txt-link" data-action="pvRead" data-action-arg="statusTopMid/1">Read again',
+    'role="radiogroup" aria-label="Where it is"',
+    '<button type="button" class="on" role="radio" aria-checked="true" data-action="pvPlace" '
+      + 'data-action-arg="statusTopMid/1/p1"><span class="vpl">1st<span class="vnow">now Apple Inc.</span></span>'
+      + '<span class="vpv">+1.23%</span><span class="dot"></span></button>',
+    'aria-checked="false" data-action="pvPlace" data-action-arg="statusTopMid/1/p2"',
+    '<div class="row stack vfmt"><div class="lbl">Format</div><div class="hint">With or without the % sign.</div>',
+    'role="group" aria-label="Format"', 'data-action="pvFormat" data-action-arg="statusTopMid/1/" aria-pressed="true"',
+    'data-action="pvFormat" data-action-arg="statusTopMid/1/bare" aria-pressed="false"',
+    '<div class="lbl">Decimals</div>', 'data-action="pvDecimals" data-action-arg="statusTopMid/1/1" aria-pressed="true"',
+    '<div class="static hinted">The slot shows <b>it</b>.</div>'];
+  let at = 0;
+  order.forEach((part) => {
+    const found = html.indexOf(part, at);
+    assert.ok(found !== -1, 'in its place: ' + part);
+    at = found + part.length;
+  });
+  assert.ok(html.indexOf('class="ui-chip on"') !== -1, 'the picked chip tinted');
+});
+
+test('a value\'s screen: Exact item greyed out with nothing to pick; no Read again while it reads', () => {
+  const off = cards.screenHtml(screenFor({ pickBy: { exact: false, off: true },
+    read: { text: 'Reading Stocks on your phone\u2026', again: false } }));
+  assert.ok(off.indexOf('data-action-arg="statusTopMid/1/item" disabled>Exact item') !== -1);
+  assert.equal(off.indexOf('Read again'), -1);
+  const exact = cards.screenHtml(screenFor({ pickBy: { exact: true, off: true } }));
+  assert.ok(exact.indexOf('class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item') !== -1,
+    'an exact pick stays on, to be picked again');
+});
+
+test('a value\'s screen without an item of several: no Pick by, read or places; nothing but its line', () => {
+  const html = cards.screenHtml(screenFor({ pickBy: null, read: null, places: [], decimals: null }));
+  assert.equal(html.indexOf('Pick by'), -1);
+  assert.equal(html.indexOf('vread'), -1);
+  assert.equal(html.indexOf('radiogroup'), -1);
+  assert.equal(html.indexOf('Decimals'), -1);
+  assert.ok(html.indexOf('<div class="row stack vfmt"><div class="lbl">Format</div>') === 0, 'Format first');
+  const bare = cards.screenHtml(screenFor({ pickBy: null, read: null, places: [], format: null, decimals: null,
+    foot: 'Only this.' }));
+  assert.equal(bare, '<div class="static hinted">Only this.</div>');
+});
+
+test('a value\'s screen escapes another app\'s names and readings', () => {
+  const html = cards.screenHtml(screenFor({ read: { text: '<b>3</b>', again: true },
+    places: [{ name: '1st', now: 'now <i>x</i>', shown: '<s>', on: true, pick: 'p1' }],
+    format: { hint: '', chips: [{ label: '<u>', on: true, pick: '' }, { label: 'b', on: false, pick: 'bare' }] } }));
+  ['<b>3', '<i>x', '<s>', '<u>'].forEach((raw) => assert.equal(html.indexOf(raw), -1, raw));
+  assert.ok(html.indexOf('&lt;i&gt;x&lt;/i&gt;') !== -1 && html.indexOf('&lt;u&gt;') !== -1);
 });
 
 test('the card\'s rows and watch line are drawn again in place, its field left as it is', () => {

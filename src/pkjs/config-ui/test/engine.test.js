@@ -2511,6 +2511,30 @@ test('boot(): an action that names its focus re-renders, then focuses the first 
   assert.deepEqual(focused, ['.there'], 'the first selector that matches');
 });
 
+// {back: true} ends what the dialog on top is about (a value's Remove value): it steps back as
+// its ‹ does, onto the dialog under it, or out to the page from the first.
+test('boot(): an action that answers back steps back out of the dialog it ran in', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'sheet', sheetId: 'outer', label: 'Outer' }] },
+    { sheetOnly: true, sheetId: 'outer', title: 'Outer', items: [
+      { type: 'sheet', sheetId: 'inner', label: 'Inner' },
+      { type: 'button', action: 'dropIt', label: 'Drop here' }] },
+    { sheetOnly: true, sheetId: 'inner', title: 'Inner', items: [
+      { type: 'toggle', messageKey: 'k', label: 'K' },
+      { type: 'button', style: 'delete', action: 'dropIt', label: 'Remove it' }] }] }] };
+  const r = bootWithCapturedListeners(schema, {}, {
+    prelude: 'PConf.actions.dropIt = function (arg, S) { S.dropped = (S.dropped || 0) + 1; return { back: true }; };' });
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'outer' });
+  clickMatching(r.modalListeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'inner' });
+  assert.ok(r.modal.innerHTML.indexOf('Remove it') !== -1, 'premise: the inner dialog is open');
+  clickMatching(r.modalListeners.click, '[data-action]', { 'data-action': 'dropIt' });
+  assert.equal(r.getValue('dropped'), 1);
+  assert.ok(r.modal.innerHTML.indexOf('Drop here') !== -1 && r.modal.innerHTML.indexOf('Remove it') === -1,
+    'back on the dialog under it');
+  clickMatching(r.modalListeners.click, '[data-action]', { 'data-action': 'dropIt' });
+  assert.equal(r.modal.innerHTML, '', 'out of the first, onto the page');
+});
+
 // Edit sheets are full-screen dialogs now: × and Done are the ways out (Escape too, see
 // above). The bottom-sheet dismissals are gone by design — a full-screen dialog has no
 // backdrop to tap, and a downward drag is no way to throw away (or keep) its changes.

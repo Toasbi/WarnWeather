@@ -216,11 +216,14 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/status-bars/status-slot-icons.js'),
   // The plugin values WarnWeather knows (window.KnownValues, a leaf): their names. The text card
   // of a dialog that writes a text with values in it (window.ValueCards, which binds
-  // PluginValueSlots while its body runs). The Plugin value slot's dialog (window.PluginValuePage),
-  // its rows' lists and texts, binds both, and PluginValues, StatusLineCatalog and
-  // StatusSlotIcons, while its body runs, and preview-status-bars.js binds that.
+  // PluginValueSlots while its body runs). The page's line to the phone side
+  // (window.PhoneMessages, a leaf), which a value's screen reads its plugin over. The Plugin value
+  // slot's dialog (window.PluginValuePage), its rows' lists and texts, binds the three, and
+  // PluginValues, ValueFormat, StatusLineCatalog and StatusSlotIcons, while its body runs, and
+  // preview-status-bars.js binds that.
   path.join(ROOT, 'src/pkjs/status-bars/domain/known-values.js'),
   path.join(ROOT, 'src/pkjs/page/status-bars/value-cards.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/phone-messages.js'),
   path.join(ROOT, 'src/pkjs/page/status-bars/plugin-value-page.js'),
   // The Status bars tab's pinned preview (binds PixelIcon, StatusSlotIcons and PluginValuePage
   // while its body runs; reads StatusLineCatalog, OnDemand, VIEW_CYCLE, PreviewSvg and the
