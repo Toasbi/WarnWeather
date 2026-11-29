@@ -537,6 +537,13 @@ rows come first and a "Fewer options" row closes the card. A card opens with the
 of its `more` items (for a nav row, one of its dialog's) held a non-default value as the page
 opened, so a customised setting is never tucked away.
 
+A card's `moreOpenWhen` (its subheader's, or for the first card its section's), a show-when
+condition, decides instead whether it opens with them out: a fold whose rows start on picks of
+their own (a Plugin value slot's Quick setup values). Its `moreKey` names a setting the fold is
+kept by, so the fold starts anew for each value that setting takes (Add values' Values card, for
+each plugin its Plugin row picks). Each fold is otherwise kept as the user left it for the
+page's life.
+
 #### Panes
 
 A tab with `panes` shows a segmented switcher at its top. A section with `pane` renders only

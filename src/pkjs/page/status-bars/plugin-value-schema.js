@@ -181,10 +181,12 @@ function addSection() {
             onChangeArgs: slot
         }, {
             // The Values card: its More options open by themselves where the slot holds a value of
-            // the plugin that its presets don't show (plugin-value-page.js addOwn).
+            // the plugin that its presets don't show (plugin-value-page.js addOwn), judged anew for
+            // each plugin the Plugin row picks.
             type: 'subheader',
             text: 'Values',
-            moreOpenWhen: {when: 'pluginValueAddOwn', args: slot}
+            moreOpenWhen: {when: 'pluginValueAddOwn', args: slot},
+            moreKey: '@PluginValueAddPlugin'
         }, {
             type: 'block',
             block: 'pluginValueAddPresets',

@@ -2594,11 +2594,15 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         toggle: head.toggle, titleFrom: sec.titleFrom, titleBy: Boolean(sec.titleBy && !g.head && !untitled) }, cx);
       var body = intro + mainR.html + blockHtml;
       if (moreCount) {
-        var mId = cardId + '#more';
         // The card's moreOpenWhen (its subheader's, or for the first card its section's) says
         // whether it opens with them out, in place of moreDiffers: a fold whose rows start on
-        // picks of their own (a Plugin value slot's Quick setup values).
+        // picks of their own (a Plugin value slot's Quick setup values). Its moreKey names a
+        // setting the fold is kept by, so it starts anew for each value the setting takes (Add
+        // values' Values card, for each plugin).
         var openWhen = g.head ? g.head.moreOpenWhen : sec.moreOpenWhen;
+        var moreKey = g.head ? g.head.moreKey : sec.moreKey;
+        var keptBy = moreKey && cx.S[moreKey] != null ? String(cx.S[moreKey]) : '';
+        var mId = cardId + '#more' + (moreKey ? '=' + encodeURIComponent(keptBy) : '');
         if (typeof moreOpen[mId] === 'undefined') {
           moreOpen[mId] = openWhen ? PConf.showWhen.evaluate(openWhen, cx.evalCtx) : moreDiffers(more, cx);
         }

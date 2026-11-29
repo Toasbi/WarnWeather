@@ -119,6 +119,22 @@ test('moreOpenWhen: a card\'s More options open by themselves where it says so, 
     'the right slot\'s dialog reads its own');
 });
 
+test('moreKey: a card\'s More options start anew for each value of the setting it names', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { sheetOnly: true, sheetId: 'add', sheetArgs: ['left'], title: 'Add', items: [
+      { type: 'toggle', messageKey: '@Own', label: 'Own', defaultValue: false },
+      { type: 'subheader', text: 'Values', moreOpenWhen: { key: '@Own', eq: true }, moreKey: '@Plugin' },
+      { type: 'toggle', messageKey: '@Extra', label: 'Extra', defaultValue: false, more: true }] }] }] };
+  const moreOpen = {};
+  const drawn = (S) => E.renderEditModal(schema, cxFor(Object.assign(E.hydrate(schema, {}), S),
+    { openEdit: 'add:left', moreOpen: moreOpen }));
+  assert.match(drawn({ leftPlugin: 'a b', leftOwn: false }), /data-more="dlg:add:left\/1#more=a%20b" aria-expanded="false"/);
+  assert.match(drawn({ leftPlugin: 'c', leftOwn: true }), /data-more="dlg:add:left\/1#more=c" aria-expanded="true"/,
+    'another value: judged anew');
+  assert.match(drawn({ leftPlugin: 'a b', leftOwn: true }), /aria-expanded="false"/, 'the first as it was left');
+  assert.match(drawn({ leftOwn: true }), /data-more="dlg:add:left\/1#more=" aria-expanded="true"/, 'none set');
+});
+
 test('labelFrom on a control row: its label from the live settings, else its own', () => {
   const cx = (S) => cxFor(S, { openEdit: 'pv:left', moreOpen: { 'dlg:pv:left/1#more': true } });
   const S = E.hydrate(PARTS, { leftEvery: 'b' });

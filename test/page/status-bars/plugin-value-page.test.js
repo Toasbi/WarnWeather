@@ -1514,12 +1514,14 @@ function linesOf(rows) {
 
 /**
  * MID's Add values as the engine draws it open over the slot's dialog.
- * @param {Object} S Settings. @returns {string} The dialog's HTML.
+ * @param {Object} S Settings.
+ * @param {Object} [moreOpen] The page's folds, kept from one draw to the next (a fresh map if none).
+ * @returns {string} The dialog's HTML.
  */
-function addHtml(S) {
+function addHtml(S, moreOpen) {
   return PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
     openEdit: ADD_SHEET, selectQuery: '', collapsed: {}, editKicker: 'Plugin value', editNested: true,
-    evalCtx: Object.assign({}, S, { env: BASALT }) });
+    evalCtx: Object.assign({}, S, { env: BASALT }), moreOpen });
 }
 
 test('Add a value lists the complications, then the plugins with presets under Quick setup, then the others', (t) => {
@@ -1838,6 +1840,18 @@ test('Add values over the slot\'s dialog: its kicker and title, the Plugin row, 
   inOrder(html, ['<span class="ttl">Values</span>', '>Title<', 'Tick or untick values and pick their format.']);
   assert.equal(html.indexOf('More options'), -1, 'a plugin with no presets lists its values right away');
   assert.equal(html.indexOf('Quick setup lists'), -1);
+});
+
+test('Add values\' More options are judged anew for each plugin the Plugin row picks', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS.concat(LISTED.filter((p) => p.uuid === OWN_CALENDAR)), pluginInstances: TICKERS_NAMED });
+  const moreOpen = {};
+  const S = openAdd(onValues([NAME_VALUE]), OWN_CALENDAR);
+  assert.match(addHtml(S, moreOpen), /aria-expanded="false"><span class="more-lbl">More options/,
+    'the slot holds nothing of the calendar\'s that its presets don\'t show');
+  openAdd(S, STOCKS, OWN_CALENDAR);
+  inOrder(addHtml(S, moreOpen), ['<span class="ttl">Values</span>', 'Pick by', 'Name', 'Fewer options'],
+    'Stocks: a value of the slot no preset shows opens them');
 });
 
 test('the same plugin picked again in Add values keeps its ticks, another starts anew; a save stores none of it', (t) => {
