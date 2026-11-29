@@ -1,7 +1,7 @@
 # Countdown alerts show by the watch's clock
 
 A countdown alert counts down to a time a plugin on the phone serves: a timer's end, an event's
-start, a train's departure. The phone sends each countdown as a window and a text with ADR 0009's
+start, a train's departure. The phone sends each countdown as a window and a text with ADR 0011's
 marks, in a message of its own, and the watch shows it, counts it down and takes it away by its own
 clock. Countdown alerts are for emery for now, and for diorite and flint once they fit (the
 amendment below). Show seconds is an app timer that runs only while a shown countdown counts in
@@ -32,14 +32,14 @@ seconds.
   firmware draws the whole window whenever any layer is marked dirty (PebbleOS `layer_mark_dirty`
   calls `window_schedule_render`, and `window_render` walks the whole layer tree), so a redraw
   each second costs a minute tick's redraw each second.
-- The Plugin value's slot kind 11 already writes a text with ADR 0009's marks (`time_until.h`),
+- The Plugin value's slot kind 11 already writes a text with ADR 0011's marks (`time_until.h`),
   and a row that holds a mark refreshes each minute (`status_row_ticks`).
 
 ## Decision
 
 - **The phone sends windows, the watch shows them.** Each countdown is one or more entries: where
   it shows, a window (`from`, `until`) and a text. The watch shows an entry from `from` to `until`
-  by its own clock (`time()`, UTC), counts its marks down (ADR 0009) and takes it away at `until`,
+  by its own clock (`time()`, UTC), counts its marks down (ADR 0011) and takes it away at `until`,
   with the phone in reach or not. A countdown with two phases is two entries: Calendar's before
   the start (from 30 min before it, counting to the start) and while it's on (counting to the
   end). One countdown's entries never overlap: the phone starts the next where the one before
@@ -59,7 +59,7 @@ seconds.
   - byte 2: the icon (`StatusIconId`; the text-only id for the Text look).
   - bytes 3-6 `from` and 7-10 `until`: seconds since the epoch, UTC, little-endian. `until` is
     also the second Show seconds counts to.
-  - byte 11: the text's length, at most 32, then the text: UTF-8 with ADR 0009's marks, each
+  - byte 11: the text's length, at most 32, then the text: UTF-8 with ADR 0011's marks, each
     counted at its widest text, seconds included; its elastic part (a value's Name) between two
     0x1F bytes.
 
@@ -114,7 +114,7 @@ Considered and not chosen:
 
 - **Bake the countdown into the bar's line on the phone**, at the window's start and each
   minute: a send and a flash write a minute, a phone side that must run at the window's start,
-  and a bar that stands still with the phone away (ADR 0009).
+  and a bar that stands still with the phone away (ADR 0011).
 - **The entries in the weather message's status category.** 35 B left on the 640 B watches, and
   every countdown change a weather send.
 - **The Clay message.** It carries settings, and is sized at aplite's floor with 15 B left.

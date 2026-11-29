@@ -9,22 +9,15 @@
  * keyed `<family>-<box>`: basalt for the 144 px watches, emery for the Pebble Time 2; the box is
  * the rows a bar's icon height paints). A drawing is its box: the watch centres it on the text, so
  * its blank rows above and below its ink are its seat, and how tall its ink is, its size.
- *   resources/data/PX_<KEY>_<FAMILY>_<box>.pdc   each drawing in its version (VERSIONS): by
- *                                        default the pixel drawing as 1 px lines through pixel
- *                                        centres (level, upright and 45-degree runs and single
- *                                        dots, in as few bytes as pixel-paths.js finds), which the
- *                                        watch draws exactly, smoothing on or off; or 3.1.1's icon
- *                                        scaled the old way (old), or a drawing in lines (drawing),
- *                                        by their kept lines, written as their pixels where those
- *                                        light exact pixels; its view box as tall as the drawing's
- *                                        box, as wide as its ink; with its faded pixels
- *                                        (FADED_STROKE), which the colour watches shade between the
- *                                        ink and what is behind it;
- *   resources/data/PX_<KEY>_<FAMILY>_<box>_BW.pdc   the drawing for the black and white watches
- *                                        (Pebble 2, Pebble 2 Duo), where theirs differs: without its
- *                                        faded pixels, which they cannot shade, and a line
- *                                        drawing's pixels, as they have no grey pixels to smooth
- *                                        its lines with;
+ *   resources/data/PX_<KEY>_<FAMILY>_<box>.grid  each drawing as the colour watches draw it,
+ *                                        pixel by pixel (gridFile): its pixels, and its faded
+ *                                        pixels, which the colour watches shade between the ink
+ *                                        and what is behind it; its box as tall as the drawing's,
+ *                                        as wide as its ink;
+ *   resources/data/PX_<KEY>_<FAMILY>_<box>_BW.grid   the drawing for the black and white watches
+ *                                        (Pebble 2, Pebble 2 Duo), where theirs differs: they draw
+ *                                        a file's ink alone, so this one where a faded pixel lies
+ *                                        on an ink pixel, which they draw as ink;
  *   package.template.json                one raw resource per drawing, on its family's watches;
  *   src/c/layers/status_pixel_icons.generated.h   which drawing each icon id uses at each box
  *                                        (the rain alert's too: status_rain_glyph);
@@ -39,7 +32,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { commands, classesOf, exactPixels } = require('./pixel-paths.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const PIXELS = path.join(ROOT, 'resources', 'pixel-icons.json');
@@ -54,18 +46,12 @@ const SIZE_KEY = /^(basalt|emery)-(\d+)$/;
 // tallest box, its blank rows seating the ink.
 const MASK_INK_ROWS = 13;
 const MASK_BOX_ROWS = 17;
-// The versions a size is built in: its pixel drawing; 3.1.1's icon scaled the old way (old), which
-// the black and white watches draw too, as they did before the pixel drawings; or a drawing in
-// lines (drawing). The last two keep their lines in the file, under their name.
-const VERSIONS = ['pixel', 'old', 'drawing'];
-const PU = 8;
-// A faded pixel's stroke, by its thirds of the ink. A faded pixel is a 1 px line or dot whose fill
-// marks it: a colour with no alpha, which draws nothing, its thirds in the low two bits (0x01,
-// 0x02; src/c/layers/faded_pixel.h). Its stroke is the shade the dark theme draws it in, as the
-// drawing's own are its white ink; the watch paints both for its theme and for what is behind the
-// icon. A pixel drawing's commands come in the order that costs least (pixel-paths.js); a kept
-// drawing with a sloped line has its faded pixels after its lines, which they go over.
-const FADED_STROKE = { 1: 0xD5, 2: 0xEA };   // GColorDarkGray, GColorLightGray
+// What a size's entry once kept besides its pixels: 3.1.1's icon (old) or a drawing in lines
+// (drawing), built from its lines. Every size is its pixels now, its smoothed lines faded pixels
+// (ADR 0009); an entry with any of these is refused, so nothing is drawn otherwise than it says.
+const GONE = ['version', 'old', 'drawing'];
+// A drawing file's head (gridFile), in bytes.
+const GRID_HEAD = 7;
 
 // The icon catalogue: the watch's icon ids each drawing serves
 // (status_line.h, status_row_icons.h), by the icon's key.
@@ -119,37 +105,11 @@ function rowBits(px, h) {
 }
 
 /**
- * A size's kept lines (an old or drawing version's), a dot as a line of one point twice.
- * @param {string} version 'old' or 'drawing'.
- * @param {?{lines: !Array<!Array<!Array<number>>>, w: number, h: number}} kept The lines the file keeps.
- * @returns {{lines: !Array<!Array<!Array<number>>>, w: number, h: number}}
- */
-function keptLines(version, kept) {
-    if (!kept) throw new Error('no ' + version + ' version for this size');
-    return { lines: kept.lines.map((p) => (p.length === 1 ? [p[0], p[0]] : p)), w: kept.w, h: kept.h };
-}
-
-/**
- * A size's kept lines, in the same box as its pixels: the box seats both alike.
- * @param {string} where The icon and size, for the error.
- * @param {string} version 'old' or 'drawing'.
- * @param {!Object} s The size's entry.
- * @returns {{lines: !Array<!Array<!Array<number>>>, w: number, h: number}}
- */
-function keptInBox(where, version, s) {
-    const v = keptLines(version, s[version]);
-    if (v.h !== s.pixels.length) throw new Error(where + ': its ' + version + ' lines are ' + v.h + ' rows tall, its box ' + s.pixels.length);
-    return v;
-}
-
-/**
- * A size's faded pixels in its drawing's view box. The file keeps them as rows over the ink the
- * colour watches draw, its kept lines' or else its pixels', and a pixel round it, where the
- * creator works them out: '1' a third of the ink, '2' two thirds, '.' none.
+ * A size's faded pixels in its drawing's box. The file keeps them as rows over its ink and a pixel
+ * round it, where the creator works them out: '1' a third of the ink, '2' two thirds, '.' none.
  * @param {string} where The icon and size, for the error.
  * @param {*} faded The size's `faded` rows; none when undefined.
- * @param {!Array<!Array<number>>} ink The colour watches' ink in the view box: the pixels, or the
- *     kept lines' points, [x, y] each.
+ * @param {!Array<!Array<number>>} ink The ink in the box, [x, y] each.
  * @returns {!Array<!Array<number>>} [x, y, thirds] each, in the view box.
  */
 function fadedInBox(where, faded, ink) {
@@ -168,46 +128,75 @@ function fadedInBox(where, faded, ink) {
 }
 
 /**
- * A PDC image of 1 px open precise paths, its points in pixels (on the 1/8 px grid), pixel (x, y)'s
- * centre at (x + 1/2, y + 1/2): the commands in their order, the drawing's own in white ink, a faded
- * pixel's in its shade (FADED_STROKE) and marked by its fill.
- * @param {!Array<{thirds: number, pts: !Array<!Array<number>>}>} cmds The commands: thirds 0 for
- *     the drawing's own, 1 or 2 for a faded pixel's (pixel-paths.js commands()), points [x, y].
- * @param {number} w The image's width in pixels, its view box.
+ * A drawing's file: its box, and how much of the ink each pixel of the smallest grid round what it
+ * lights takes, which the watch reads straight from the resource as it draws (status_row_icons.c):
+ *   byte 0, 1   the box: as wide as the ink, as tall as the drawing's box (its blank rows its seat)
+ *   byte 2, 3   the grid's left column and top row in the box, signed (a faded pixel may lie a
+ *               pixel left of the ink, at -1)
+ *   byte 4, 5   the grid's width and height
+ *   byte 6      bits a pixel: 1 when every pixel is ink or blank, else 2
+ *   then        the grid's pixels row by row, each its bits, the first pixel in a byte's low bits:
+ *               0 blank, 3 (or 1 at one bit) the ink, 1 and 2 a third or two thirds of the way from
+ *               what is behind the icon to the ink.
+ * @param {!Map<string, number>} levels Each lit pixel by "x,y" in the box: its thirds of the ink, 1 to 3.
+ * @param {number} w The box's width.
  * @param {number} h Its height.
- * @returns {!Buffer} The .pdc file.
+ * @param {string} where The icon and size, for the error.
+ * @returns {!Buffer} The file.
  */
-function pdc(cmds, w, h) {
-    /**
-     * One 1 px open path command.
-     * @param {{thirds: number, pts: !Array<!Array<number>>}} cmd Its class and points, in pixels.
-     * @returns {!Buffer} The command's bytes.
-     */
-    const command = ({ thirds, pts }) => {
-        const b = Buffer.alloc(9 + 4 * pts.length);
-        b.writeUInt8(3, 0);        // precise path
-        b.writeUInt8(0, 1);        // not hidden
-        b.writeUInt8(thirds ? FADED_STROKE[thirds] : 0xFF, 2);   // stroke colour, painted on load
-        b.writeUInt8(1, 3);        // stroke width
-        b.writeUInt8(thirds, 4);   // fill: none, or a faded pixel's mark
-        b.writeUInt16LE(1, 5);     // open
-        b.writeUInt16LE(pts.length, 7);
-        pts.forEach(([x, y], k) => {
-            b.writeInt16LE(Math.round(x * PU + PU / 2), 9 + 4 * k);
-            b.writeInt16LE(Math.round(y * PU + PU / 2), 11 + 4 * k);
-        });
-        return b;
-    };
-    const head = Buffer.alloc(8);
-    head.writeUInt8(1, 0);         // version
-    head.writeUInt8(0, 1);
-    head.writeInt16LE(w, 2);
-    head.writeInt16LE(h, 4);
-    head.writeUInt16LE(cmds.length, 6);
-    const body = Buffer.concat([head, ...cmds.map(command)]);
-    const size = Buffer.alloc(4);
-    size.writeUInt32LE(body.length, 0);
-    return Buffer.concat([Buffer.from('PDCI'), size, body]);
+function gridFile(levels, w, h, where) {
+    const lit = [...levels.keys()].map((k) => k.split(',').map(Number));
+    if (!lit.length) throw new Error(where + ': nothing to draw');
+    const gx = Math.min(...lit.map((p) => p[0])), gy = Math.min(...lit.map((p) => p[1]));
+    const gw = Math.max(...lit.map((p) => p[0])) - gx + 1, gh = Math.max(...lit.map((p) => p[1])) - gy + 1;
+    if (w > 255 || h > 255 || gw > 255 || gh > 255 || gx < -128 || gy < -128 || gx > 127 || gy > 127) {
+        throw new Error(where + ': a drawing larger than its file can say');
+    }
+    const bits = [...levels.values()].every((v) => v === 3) ? 1 : 2;
+    const out = Buffer.alloc(GRID_HEAD + Math.ceil((gw * gh * bits) / 8));
+    [w, h, gx & 0xFF, gy & 0xFF, gw, gh, bits].forEach((v, i) => out.writeUInt8(v, i));
+    for (let i = 0; i < gw * gh; i++) {
+        const v = levels.get((gx + (i % gw)) + ',' + (gy + Math.floor(i / gw))) || 0;
+        const at = i * bits;
+        out[GRID_HEAD + (at >> 3)] |= (bits === 1 ? v >> 1 : v) << (at & 7);
+    }
+    return out;
+}
+
+/**
+ * A drawing file read back: its box, and each lit pixel's thirds of the ink, by "x,y" in the box.
+ * @param {!Buffer} buf A file gridFile wrote.
+ * @returns {{w: number, h: number, bits: number, levels: !Map<string, number>}}
+ */
+function readGrid(buf) {
+    const [w, h, gx, gy, gw, gh, bits] = [0, 1, 2, 3, 4, 5, 6].map((i) => (i === 2 || i === 3 ? buf.readInt8(i) : buf.readUInt8(i)));
+    if (bits !== 1 && bits !== 2) throw new Error('a drawing file of ' + bits + ' bits a pixel');
+    if (buf.length !== GRID_HEAD + Math.ceil((gw * gh * bits) / 8)) throw new Error('a drawing file of the wrong length');
+    const levels = new Map();
+    for (let i = 0; i < gw * gh; i++) {
+        const at = i * bits;
+        const v = (buf[GRID_HEAD + (at >> 3)] >> (at & 7)) & ((1 << bits) - 1);
+        if (v) levels.set((gx + (i % gw)) + ',' + (gy + Math.floor(i / gw)), bits === 1 ? 3 : v);
+    }
+    return { w, h, bits, levels };
+}
+
+/**
+ * Pixels as levels: each at the ink's, 3.
+ * @param {!Array<!Array<number>>} px [x, y] each.
+ * @returns {!Map<string, number>}
+ */
+function asInk(px) {
+    return new Map(px.map(([x, y]) => [x + ',' + y, 3]));
+}
+
+/**
+ * The ink of a drawing's levels: the pixels a black and white watch draws of it.
+ * @param {!Map<string, number>} levels By "x,y".
+ * @returns {string} Its ink pixels' keys, sorted, joined: one string to compare.
+ */
+function inkOf(levels) {
+    return [...levels].filter(([, v]) => v === 3).map(([k]) => k).sort().join(' ');
 }
 
 /**
@@ -226,6 +215,7 @@ function outputs(doc = JSON.parse(fs.readFileSync(PIXELS, 'utf8'))) {
         for (const id of Object.keys(sizes).sort()) {
             const s = sizes[id];
             if (id === 'A' && s.faded !== undefined) throw new Error(key + ': the Pebble Classic/Steel mask has no faded pixels');
+            if (id === 'A' && 'smoothed' in s) throw new Error(key + ': the Pebble Classic/Steel mask is its pixels alone, not smoothed');
             // A Pebble Classic/Steel mask kept as 3.1.1 drew it ('mask': its rows and width, blank
             // columns included), so the text beside it sits where it did.
             if (id === 'A' && s.mask) {
@@ -251,44 +241,30 @@ function outputs(doc = JSON.parse(fs.readFileSync(PIXELS, 'utf8'))) {
             if (!m) throw new Error(key + ' ' + id + ': a size is keyed <basalt|emery>-<box>, or A');
             const plat = m[1], rows = Number(m[2]);
             if (h % 2 !== 1) throw new Error(key + ' ' + id + ': a drawing\'s box has an odd number of rows, centred on the text');
-            const version = s.version || 'pixel';
-            if (!VERSIONS.includes(version)) throw new Error(key + ' ' + id + ': unknown version ' + version);
             const name = 'PX_' + key + '_' + plat.toUpperCase() + '_' + rows;
             const where = key + ' ' + id;
-            // The pixels alone: what the black and white watches draw of a pixel or line drawing.
-            const pixels = () => pdc(commands(classesOf(px), where), w, h);
-            // The colour watches' drawing: the pixel drawing, its faded pixels among its own in
-            // the order that costs least; or the old icon's or the line drawing's kept lines. Lines
-            // all level, upright or at 45 degrees light exact pixels, smoothing on or off, and are
-            // written as those pixels like a pixel drawing; others stay as they are, their faded
-            // pixels after them. The black and white watches' (a family's other watches): the
-            // drawing without its faded pixels, which they cannot shade; a line drawing's pixels, as
-            // they have no grey pixels to smooth its lines with; the old icon's lines as they drew
-            // it before the pixel drawings, unsmoothed, exactly as these lines draw there.
-            let colour, bw;
-            if (version === 'pixel') {
-                colour = pdc(commands(classesOf(px, fadedInBox(where, s.faded, px)), where), w, h);
-                bw = pixels;
-            } else {
-                const v = keptInBox(where, version, s);
-                const own = v.lines.map((pts) => ({ thirds: 0, pts }));
-                const faded = fadedInBox(where, s.faded, v.lines.flat());
-                const lit = exactPixels(v.lines);
-                colour = lit ? pdc(commands(classesOf(lit, faded), where), v.w, v.h)
-                    : pdc(own.concat(commands(classesOf([], faded), where)), v.w, v.h);
-                bw = version !== 'old' ? pixels
-                    : () => pdc(lit ? commands(classesOf(lit), where) : own, v.w, v.h);
-            }
+            const gone = GONE.filter((k) => k in s);
+            if (gone.length) throw new Error(where + ': ' + gone.join(', ') + ': a size is its pixels and faded pixels now; export it from the icon creator again');
+            // The icon creator's mark of a size drawn in lines the colour watches smoothed: its faded
+            // pixels are its own (README, What became of the old icons). The watch draws it as any.
+            if ('smoothed' in s && s.smoothed !== true) throw new Error(where + ': smoothed is true or left out');
+            // The colour watches' drawing, pixel by pixel: its pixels, its faded pixels over them.
+            // The black and white watches': its pixels.
+            const colour = asInk(px);
+            fadedInBox(where, s.faded, px).forEach(([x, y, t]) => colour.set(x + ',' + y, t));
+            const bw = asInk(px);
             const others = TARGETS[plat].filter((t) => !COLOUR_TARGETS[plat].includes(t));
-            const theirs = others.length ? bw() : colour;
             // [resource name, its file's content, its watches, its header families]: one file when
-            // all the family's watches draw the same, else the colour watches' and theirs (_BW).
-            const drawn = colour.equals(theirs)
-                ? [[name, colour, TARGETS[plat], FAMILIES[plat]]]
-                : [[name, colour, COLOUR_TARGETS[plat], [plat]], [name + '_BW', theirs, others, ['bw']]];
+            // the family's other watches draw its ink as theirs, else the colour watches' and theirs
+            // (_BW).
+            const shared = !others.length || inkOf(colour) === inkOf(bw);
+            const drawn = shared
+                ? [[name, gridFile(colour, w, h, where), TARGETS[plat], FAMILIES[plat]]]
+                : [[name, gridFile(colour, w, h, where), COLOUR_TARGETS[plat], [plat]],
+                    [name + '_BW', gridFile(bw, w, h, where), others, ['bw']]];
             for (const [res, buf, targets, fams] of drawn) {
-                files[path.join(DATA_DIR, res + '.pdc')] = buf;
-                media.push({ type: 'raw', name: res, file: 'data/' + res + '.pdc', targetPlatforms: targets.slice().sort() });
+                files[path.join(DATA_DIR, res + '.grid')] = buf;
+                media.push({ type: 'raw', name: res, file: 'data/' + res + '.grid', targetPlatforms: targets.slice().sort() });
                 ICON_IDS[key].forEach(icon => table.push([icon, rows, 'RESOURCE_ID_' + res, fams]));
             }
         }
@@ -423,8 +399,8 @@ ${rows(icons)}
 // emery: the Pebble Time 2's sizes (13, 15 and 17 rows for a weather icon).
 ${section('emery')}
 #elif defined(PBL_BW)
-// The black and white watches (Pebble 2, Pebble 2 Duo): every size's pixel drawing, as they have
-// no grey pixels to smooth a slanted line with.
+// The black and white watches (Pebble 2, Pebble 2 Duo): each drawing's ink, which they draw
+// without its faded pixels; a file of their own where a faded pixel lies on the ink.
 ${section('bw')}
 #else
 ${section('basalt')}
@@ -464,7 +440,7 @@ function main() {
     const check = process.argv.includes('--check');
     const files = outputs();
     // Drawings no longer built (a size or an icon taken out of the file) leave resources/data.
-    const stale = fs.readdirSync(DATA_DIR).filter(f => /^PX_.*\.pdc$/.test(f))
+    const stale = fs.readdirSync(DATA_DIR).filter(f => /^PX_.*\.(pdc|grid)$/.test(f))
         .map(f => path.join(DATA_DIR, f)).filter(f => !(f in files));
     const changed = Object.keys(files).filter(f => !fs.existsSync(f)
         || !Buffer.from(files[f]).equals(fs.readFileSync(f)));
@@ -478,10 +454,10 @@ function main() {
     }
     changed.forEach(f => fs.writeFileSync(f, files[f]));
     stale.forEach(f => fs.unlinkSync(f));
-    const n = Object.keys(files).filter(f => f.endsWith('.pdc')).length;
+    const n = Object.keys(files).filter(f => f.endsWith('.grid')).length;
     console.log('pixel icons: ' + n + ' drawings; wrote ' + changed.length + ' files, removed ' + stale.length);
 }
 
 if (require.main === module) main();
-module.exports = { outputs, header, apliteSource, pagePixels, pdc, keptLines, fadedInBox, inkPixels, boxPixels, VERSIONS, ICON_IDS, TARGETS, COLOUR_TARGETS,
-    SIZE_KEY, PACKAGE, HEADER, APLITE_C, PAGE_PIXELS, DATA_DIR };
+module.exports = { outputs, header, apliteSource, pagePixels, gridFile, readGrid, fadedInBox, inkPixels, boxPixels, ICON_IDS,
+    TARGETS, COLOUR_TARGETS, SIZE_KEY, GRID_HEAD, GONE, PACKAGE, HEADER, APLITE_C, PAGE_PIXELS, DATA_DIR };

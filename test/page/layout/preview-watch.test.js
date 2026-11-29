@@ -432,7 +432,7 @@ test('a drawing sits as the watch seats it: its box\'s middle row on the cap cen
   const fs = require('node:fs');
   const path = require('node:path');
   const C = (f) => fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'c', 'layers', f), 'utf8');
-  // The rules the picture follows, as the watch has them: a PDC's bounds are its box less a row.
+  // The rules the picture follows, as the watch has them: a drawing is laid out a row short of its box.
   assert.match(C('status_icon_size.h'), /status_icon_painted_rows\(int h\) \{ return \(h & 1\) \? h \+ 2 : h \+ 1; \}/);
   assert.match(C('status_icon_size.h'), /status_icon_top_y\(int cap_cy, int bounds_h\) \{ return cap_cy - bounds_h \/ 2; \}/);
   assert.match(C('status_row_aplite.c'), /int y0 = cy - m->n \/ 2 \+ 1;/);

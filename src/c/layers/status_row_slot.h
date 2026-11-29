@@ -25,7 +25,7 @@
 //
 // NO measurement here, deliberately: status_row.c measure_slot() reads the row's
 // glyphs, which are only valid after its ensure_glyphs(), and a resolver that measured
-// would drag PDC glyph loads onto every minute tick's refresh. The draw measures and
+// would drag glyph loads onto every minute tick's refresh. The draw measures and
 // draws each slot in the one of the row's two fonts its look picks (`look.bold`).
 typedef struct {
     StatusSlotView slot;                       // the packed slot

@@ -377,7 +377,7 @@ percentage without its sign; a moment as a clock time (14:30), a weekday and tim
 a date (28 Nov), a date and time, or Time until; an all-day date as a date or Time until. A state
 and a text have Auto alone. Time until is counted on the watch each minute from the moment the
 phone sends ('2d', '1h20'', '25'', 'now' while an event is on, then 'done' until the plugin sends
-its next time; a date 'today', 'tomorrow', '3d': `time_until.h`, ADR 0009), not on aplite.
+its next time; a date 'today', 'tomorrow', '3d': `time_until.h`, ADR 0011), not on aplite.
 _Avoid_: unit, style.
 
 **Decimals**:

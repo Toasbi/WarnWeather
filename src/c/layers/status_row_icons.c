@@ -7,64 +7,80 @@
 #include "status_pixel_icons.generated.h"
 
 // Every status icon is drawn once for every height a bar draws it at (scripts/pixel-icons/README.md),
-// and built in its version: the pixel drawing, 1 px lines through pixel centres that stay crisp
-// under antialiasing, or the old icon or a line drawing, whose slanted lines antialiasing smooths
-// with grey pixels on the colour watches (the black and white ones draw the old icon as it is and
-// a line drawing's pixels). Drawn 1:1, nothing is scaled; each drawing carries its size and seat
-// (status_icon_size.h). Its faded pixels are commands marked by their fill (faded_pixel.h), in
-// whatever order costs the file fewest bytes: each command is painted by its own mark.
+// pixel by pixel: its pixels and its faded pixels (the black and white watches get a file of their
+// own where they draw it otherwise). Drawn 1:1, nothing is scaled; each drawing carries its size
+// and seat (status_icon_size.h).
+//
+// A drawing's file (gen_watch_icons.js gridFile): its box's width and rows; the grid's left column
+// and top row in the box, signed; the grid's width and rows; its bits a pixel, 1 or 2; then the
+// grid's pixels row by row, the first in a byte's low bits: 0 blank, 1 and 2 a third and two
+// thirds of the way from the paper to the ink, 3 (or 1 at one bit) the ink. It is read a few
+// bytes at a time as it is drawn, so a drawing on the screen holds no heap.
+#define GRID_HEAD 7
+#define GRID_CHUNK 32
 
-// The drawing's own lines in the ink; a faded pixel shaded between the paper and the ink on the
-// colour watches, hidden on the black and white ones.
-static bool paint_cb(GDrawCommand *command, uint32_t index, void *context) {
-    (void) index;
-    const StatusPaint *paint = context;
-    const int thirds = faded_pixel_thirds(gdraw_command_get_fill_color(command));
-#if defined(PBL_COLOR)
-    gdraw_command_set_stroke_color(command,
-        thirds ? faded_pixel_shade(paint->ink, paint->paper, thirds) : paint->ink);
-#else
-    gdraw_command_set_stroke_color(command, paint->ink);
-    if (thirds) { gdraw_command_set_hidden(command, true); }
-#endif
-    return true;
+StatusIcon status_row_icons_load(uint8_t icon_id, int target_h) {
+    StatusIcon icon = { 0, 0, 0 };
+    if (target_h <= 0) { return icon; }
+    const uint16_t resource = status_icon_drawing(s_status_pixel_icons, STATUS_PIXEL_ICON_COUNT,
+                                                  icon_id, status_icon_rows(target_h));
+    if (resource == 0) { return icon; }
+    uint8_t box[2];
+    if (resource_load_byte_range(resource_get_handle(resource), 0, box, sizeof(box)) != sizeof(box)) {
+        return icon;
+    }
+    icon.resource = resource;
+    icon.w = box[0];
+    icon.h = box[1];
+    return icon;
 }
 
-static void paint_drawing(GDrawCommandImage *image, StatusPaint paint) {
-    gdraw_command_list_iterate(gdraw_command_image_get_command_list(image), paint_cb, &paint);
-}
-
-// A pixel drawing painted in the theme's paint. Its bounds are one less than its box, the
-// convention the seat (status_icon_size.h status_icon_top_y) and the text gap are built on; the
-// generator writes the box, as wide as the ink, as the image's own bounds.
-static GDrawCommandImage *icon_load_pixels(uint16_t resource_id) {
-    if (resource_id == 0) { return NULL; }
-    GDrawCommandImage *image = gdraw_command_image_create_with_resource(resource_id);
-    if (!image) { return NULL; }
-    paint_drawing(image, status_paint_theme());
-    GSize size = gdraw_command_image_get_bounds_size(image);
-    gdraw_command_image_set_bounds_size(image, GSize(size.w - 1, size.h - 1));
-    return image;
-}
-
-GDrawCommandImage *status_row_icons_load(uint8_t icon_id, int target_h) {
-    if (target_h <= 0) { return NULL; }
-    return icon_load_pixels(status_icon_drawing(s_status_pixel_icons, STATUS_PIXEL_ICON_COUNT, icon_id,
-                                                status_icon_rows(target_h)));
-}
-
-void status_row_icons_draw(GContext *ctx, GDrawCommandImage *image, int16_t x, int16_t cap_cy,
+void status_row_icons_draw(GContext *ctx, StatusIcon icon, int16_t x, int16_t cap_cy,
                            StatusPaint paint) {
-    const StatusPaint theme = status_paint_theme();
-    const bool repaint = !gcolor_equal(paint.ink, theme.ink) || !gcolor_equal(paint.paper, theme.paper);
-    if (repaint) { paint_drawing(image, paint); }
-    GSize size = gdraw_command_image_get_bounds_size(image);
-    gdraw_command_image_draw(ctx, image, GPoint(x, status_icon_top_y(cap_cy, size.h)));
-    if (repaint) { paint_drawing(image, theme); }
-}
-
-void status_row_icons_destroy(GDrawCommandImage *image) {
-    if (image) { gdraw_command_image_destroy(image); }
+    if (!icon.resource) { return; }
+    const ResHandle res = resource_get_handle(icon.resource);
+    uint8_t buf[GRID_CHUNK];
+    if (resource_load_byte_range(res, 0, buf, GRID_HEAD) != GRID_HEAD) { return; }
+    const int gw = buf[4];
+    const int bits = buf[6];
+    const int n = gw * buf[5];
+    // The box's top, its middle row on the cap centre: one row short of the box, as the seat
+    // is built (status_row_icons_width).
+    const int16_t left = (int16_t)(x + (int8_t)buf[2]);
+    const int16_t top = (int16_t)(status_icon_top_y(cap_cy, icon.h - 1) + (int8_t)buf[3]);
+#if defined(PBL_COLOR)
+    const GColor shades[4] = { paint.paper, faded_pixel_shade(paint.ink, paint.paper, 1),
+                               faded_pixel_shade(paint.ink, paint.paper, 2), paint.ink };
+#endif
+    uint32_t from = 0;   // the offset buf holds, `held` bytes of it
+    size_t held = 0;
+    int stroke = -1;
+    for (int i = 0; i < n; i++) {
+        const uint32_t bit = (uint32_t)(i * bits);
+        const uint32_t at = GRID_HEAD + (bit >> 3);
+        if (at >= from + held) {
+            from = at;
+            held = resource_load_byte_range(res, from, buf, GRID_CHUNK);
+            if (held == 0) { return; }
+        }
+        int thirds = (buf[at - from] >> (bit & 7)) & ((1 << bits) - 1);
+        if (bits == 1) { thirds *= 3; }
+#if defined(PBL_COLOR)
+        if (thirds == 0) { continue; }
+        if (thirds != stroke) {
+            graphics_context_set_stroke_color(ctx, shades[thirds]);
+            stroke = thirds;
+        }
+#else
+        // The black and white watches have no shade between the paper and the ink.
+        if (thirds != 3) { continue; }
+        if (stroke < 0) {
+            graphics_context_set_stroke_color(ctx, paint.ink);
+            stroke = thirds;
+        }
+#endif
+        graphics_draw_pixel(ctx, GPoint(left + i % gw, top + i / gw));
+    }
 }
 
 #endif

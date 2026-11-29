@@ -35,7 +35,7 @@
 _Static_assert(GLYPH_SLOTS == OD_ITEM_COUNT - 2, "one glyph slot per item with a glyph");
 
 struct StatusOnDemandCache {
-    GDrawCommandImage *images[GLYPH_SLOTS];
+    StatusIcon images[GLYPH_SLOTS];
     uint8_t keys[GLYPH_SLOTS];   // 0 = free
     int16_t target_h;
     GColor fg;
@@ -50,8 +50,7 @@ static StatusOnDemandCache *cache_create(void) {
 }
 
 static void evict(StatusOnDemandCache *cache, int slot) {
-    status_row_icons_destroy(cache->images[slot]);
-    cache->images[slot] = NULL;
+    cache->images[slot] = (StatusIcon){ 0, 0, 0 };
     cache->keys[slot] = 0;
 }
 
@@ -101,18 +100,19 @@ static void ensure(StatusOnDemandCache *cache, const uint8_t *keys, int n, int t
         if (key == 0 || find_key(cache, key) >= 0) { continue; }
         int slot = find_key(cache, 0);
         if (slot < 0) { break; }   // unreachable: at most GLYPH_SLOTS distinct keys
-        // A failed load (OOM) leaves the slot free, so the next draw — the minute's
-        // redraw at the latest — tries again, as the old strip's indicator icons did;
-        // until then the item measures text-only, or not at all (Bluetooth, Quiet time).
+        // A load that finds no drawing leaves the slot free, so the next draw — the
+        // minute's redraw at the latest — tries again; until then the item measures
+        // text-only, or not at all (Bluetooth, Quiet time).
         cache->images[slot] = status_row_icons_load(key, target_h);
-        if (cache->images[slot]) { cache->keys[slot] = key; }
+        if (cache->images[slot].resource) { cache->keys[slot] = key; }
     }
 }
 
-static GDrawCommandImage *image_for(const StatusOnDemandCache *cache, uint8_t key) {
-    if (!cache || key == 0) { return NULL; }
+static StatusIcon image_for(const StatusOnDemandCache *cache, uint8_t key) {
+    const StatusIcon none = { 0, 0, 0 };
+    if (!cache || key == 0) { return none; }
     int slot = find_key(cache, key);
-    return slot >= 0 ? cache->images[slot] : NULL;
+    return slot >= 0 ? cache->images[slot] : none;
 }
 
 // Everything that decides what the bar's items draw: which item sits on which side
@@ -239,8 +239,7 @@ static int16_t item_icon_w(const StatusOnDemandRow *row, const StatusOnDemandSta
                            const StatusOnDemandEnv *env, int item) {
     if (item == OD_BATTERY) { return battery_item_width(env->icon_h, s->charging); }
     if (item == OD_SLEEP) { return env->icon_h; }
-    GDrawCommandImage *image = image_for(row->cache, s->key[item]);
-    return image ? gdraw_command_image_get_bounds_size(image).w : 0;
+    return status_row_icons_width(image_for(row->cache, s->key[item]));
 }
 
 // The width of a lane's text `buf` in `font`. A lane's text is never cut: measured in a
@@ -489,8 +488,8 @@ static void paint_item(GContext *ctx, const StatusOnDemandRow *row,
         snooze_draw(ctx, GRect(icon_x, icon_top, env->icon_h, env->icon_h), paint.ink);
     } else {
         const uint8_t key = s->key[item];
-        GDrawCommandImage *image = image_for(row->cache, key);
-        if (image) {
+        const StatusIcon image = image_for(row->cache, key);
+        if (image.resource) {
             StatusPaint glyph = paint;
             if (item == OD_BLUETOOTH) {
                 glyph.ink = bt_ink(key == STATUS_ROW_ICON_BT ? GColorPictonBlue : GColorRed);

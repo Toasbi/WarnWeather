@@ -9,10 +9,9 @@ creator (WarnWeatherTools) draws and tunes them, and exports them here.
 
 | File | What it does |
 |---|---|
-| `resources/pixel-icons.json` | The source of truth: every drawing of every icon, its size and seat drawn in, and the version each is built in. The watch draws these and nothing else |
+| `resources/pixel-icons.json` | The source of truth: every drawing of every icon, its pixels and faded pixels, its size and seat drawn in. The watch draws these and nothing else |
 | `icons.json` | The icons: each one's key and the watch icon ids its drawings serve |
 | `gen_watch_icons.js` | Builds the drawings into the watch |
-| `pixel-paths.js` | Writes a drawing's pixels as PDC paths, in as few bytes as it finds |
 | `THIRD_PARTY.md` | The licences of the two icon libraries some drawings started from, and where the tide icon's came from |
 
 ## Changing an icon
@@ -23,8 +22,9 @@ creator (WarnWeatherTools) draws and tunes them, and exports them here.
    lit pixel and `.` for a blank one: how tall the ink is, is the icon's size; the blank rows above
    and below it are its seat. The box has an odd number of rows, so it has a middle row the watch
    puts on the text's cap centre; it may be taller than the bar's box, to sit the ink higher or
-   lower. A drawing in another version is built from its kept lines (Versions, below), in the same
-   box: take out its `version` and its lines to build it from its pixels.
+   lower. A size is its pixels and its faded pixels (below) alone: the build refuses an entry that
+   keeps lines or a version, as the icons from before the pixel drawings and drawings in lines
+   once did; the icon creator exports a line drawing as the pixels the watch draws of it.
 2. **Build.** `node scripts/pixel-icons/gen_watch_icons.js` builds the drawings into the watch
    (below).
 3. **Check and commit.** `mise build`, check the icons in the emulator, and commit
@@ -38,20 +38,19 @@ has no drawing. `scripts/check-icon-sizes.js` (run by `scripts/test-c.sh`) holds
 watch asks for (`status_icon_size.h`) to the drawings `resources/pixel-icons.json` has, both ways,
 so neither a box without its drawing nor a drawing no box asks for gets built.
 
-## Versions
+## What became of the old icons and the line drawings
 
-Each size is built in its version (`version` in the size's entry, pixel when there is none):
+Sizes were once built in a version: 3.1.1's icons scaled the old way (old), kept as their lines,
+and drawings in lines (drawing), whose lines the colour watches smoothed and whose pixels the
+black and white watches drew. Every one of them is its pixels now, drawn as the watch drew it:
+its ink the black and white watches' ink, its smoothing faded pixels, a third or two thirds
+([ADR 0009](../../docs/adr/0009-status-icons-as-pixel-grids.md)). A slanted line's look is in its
+faded pixels, which the icon creator works out as the watch smooths a 1 px line.
 
-| Version | What the watch draws |
-|---|---|
-| Pixel | The size's pixels, exactly: level, upright and 45-degree runs, no grey pixel |
-| Old | The icon from before the pixel drawings, scaled to the size the way the watch scaled it, as 3.1.1 drew it. Its lines are kept in the size's entry (`old`), and the black and white watches draw them too, as they did then |
-| Drawing | A drawing in lines, kept in the size's entry (`drawing`). Its pixels are the same drawing as the black and white watches draw it |
-
-Smoothing needs grey pixels, which only the colour watches have: on the black and white ones
-(Pebble 2, Pebble 2 Duo) a size in the Drawing version draws its pixels, built as a resource of
-its own (`PX_<ICON>_<size>_BW`). A size in the old version keeps the pixels redrawn for it under
-that version (`pixels`), which the pixel version would draw.
+`"smoothed": true` in a size's entry is the icon creator's: the size was drawn in lines the colour
+watches smoothed, so its faded pixels are its own, and the creator's Fade adds none to them, as it
+added none to the lines (the creator's ADR 0035). The watch draws a size the same with it or
+without; the build refuses any other value, and the mark on a Pebble Classic and Steel mask.
 
 ## Faded pixels
 
@@ -61,25 +60,15 @@ They soften an outline's steps and its small dots as smoothing softens a slanted
 creator's Fade and touch-ups set them, and its export brings them
 ([ADR 0007](../../docs/adr/0007-status-icons-draw-faded-pixels.md)).
 
-`faded` is rows over the ink the colour watches draw (an Old or Drawing size's kept lines, else
-its pixels) and a pixel round it: `1` a third, `2` two thirds, `.` none. The first row and column
+`faded` is rows over the ink and a pixel round it: `1` a third, `2` two thirds, `.` none. The first row and column
 are the pixels above and left of the ink. The build refuses rows of another size, and faded
 pixels on a mask.
 
-`gen_watch_icons.js` writes each shade's pixels as 1 px paths and marks each path by its fill: a
-colour with no alpha, which draws nothing, `0x01` for a third and `0x02` for two thirds. A pixel
-drawing's faded pixels come among its own lines, in the order that costs fewest bytes (What the
-watch does with a drawing, below), and so do an Old or Drawing size's whose lines light exact
-pixels; a size with a sloped line has them after its kept lines, which they go over. The watch strokes them in their shade whenever it paints the drawing
+`gen_watch_icons.js` writes each faded pixel into the drawing's grid as its thirds, over its
+pixels (What the watch does with a drawing, below). The watch paints them in their shade whenever it draws the drawing
 (`src/c/layers/faded_pixel.h`): on the bar, in a filled highlight box, and in the Bluetooth icon's
-blue or red. The black and white watches cannot shade them, and get the drawing without them in
-a file of their own (`_BW`).
-
-A Drawing size's pixels hold the touch-ups the black and white watches ink (the creator's Black
-and white inks), and the colour watches draw each such touch-up as a faded pixel. So
-`test/pixel-icons.test.js` fails on a Drawing size with black and white ink the colour watches
-draw nothing at: not on its lines, in any shade, and without a faded pixel. Exporting the icons
-again brings the missing faded pixels.
+blue or red. The black and white watches cannot shade them and draw a file's ink alone; where a
+faded pixel lies on an ink pixel, which they draw as ink, they get a file of their own (`_BW`).
 
 ## The Pebble Classic and Steel masks
 
@@ -102,8 +91,8 @@ its pixels; take out `mask` to build it from its pixels.
 
 | File | What |
 |---|---|
-| `resources/data/PX_<ICON>_<FAMILY>_<box>.pdc` | Each drawing in its version (Versions, above), its view box as tall as its box and as wide as its ink. The pixel version is 1 px lines through pixel centres: level, upright and 45-degree runs, and single dots, which the watch draws exactly, with smoothing on or off. A shown icon's file sits on the watch's heap, so `pixel-paths.js` writes it in as few bytes as it finds: each class of pixel (the ink, each shade of faded pixel) in the order that costs least, a path crossing the pixels a later class paints over, and paths merged where a straight run or a corner or two joins them. It checks that the paths paint exactly the drawing ([ADR 0008](../../docs/adr/0008-status-icons-in-fewer-bytes.md)). An Old or Drawing size whose lines are all level, upright or at 45 degrees lights exact pixels too, and is written the same way; one with a sloped line keeps its lines as they are |
-| `resources/data/PX_<ICON>_<FAMILY>_<box>_BW.pdc` | The drawing for the black and white watches where theirs differs: a Drawing size's pixels, and a size with faded pixels without them. Any other drawing is one file for all three 144 px watches |
+| `resources/data/PX_<ICON>_<FAMILY>_<box>.grid` | Each drawing as the colour watches draw it, pixel by pixel: its pixels, its faded pixels over them. The file is its box (as tall as the drawing's, as wide as its ink), and the smallest grid round what it lights, each pixel 2 bits (blank, a third, two thirds, the ink), or 1 bit when the drawing is all ink. The watch reads it from the resource as it draws, a few bytes at a time, so a shown icon holds no heap ([ADR 0009](../../docs/adr/0009-status-icons-as-pixel-grids.md)) |
+| `resources/data/PX_<ICON>_<FAMILY>_<box>_BW.grid` | The drawing for the black and white watches where theirs differs: they draw a file's ink, so this one where a faded pixel lies on an ink pixel, which they draw as ink. Any other drawing is one file for all three 144 px watches |
 | `package.template.json` | One resource per drawing, only on its family's watches |
 | `src/c/layers/status_pixel_icons.generated.h` | Which drawing each icon uses at each box, one table per watch family: the Pebble Time 2, the colour 144 px watch and the black and white ones |
 | `src/c/layers/status_row_aplite.c` | The Pebble Classic and Steel bit mask, for the seven icons that have one |

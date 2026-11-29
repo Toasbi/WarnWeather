@@ -71,7 +71,7 @@ struct StatusRow {
     uint8_t tier;
     GRect bounds;
     bool full_date;
-    GDrawCommandImage *glyphs[ROW_GLYPHS];
+    StatusIcon glyphs[ROW_GLYPHS];
     uint8_t glyph_icons[ROW_GLYPHS];
     int16_t glyph_h;
     GColor glyph_fg;
@@ -585,9 +585,6 @@ StatusRow *status_row_create(uint8_t line_id) {
 
 void status_row_destroy(StatusRow *row) {
     if (!row) { return; }
-    for (int i = 0; i < ROW_GLYPHS; i++) {
-        status_row_icons_destroy(row->glyphs[i]);
-    }
     status_on_demand_release(&row->od);
     free(row);
 }
@@ -795,11 +792,10 @@ static void ensure_glyphs(StatusRow *row, const StatusSlotView *views, int16_t t
     bool env_changed = target_h != row->glyph_h || !gcolor_equal(fg, row->glyph_fg);
     for (int i = 0; i < ROW_GLYPHS; i++) {
         // An id with no glyph (NONE, the drawn sun arrow and battery, the text-only ids
-        // such as PRESSURE) has no drawing and loads as NULL (status_row_icons.c), so its
+        // such as PRESSURE) has no drawing and loads as none (status_row_icons.c), so its
         // slot reserves no icon width for it: the drawn ones measure their own.
         uint8_t wanted = glyph_wanted(views, i);
         if (!env_changed && wanted == row->glyph_icons[i]) { continue; }
-        status_row_icons_destroy(row->glyphs[i]);
         // The city's weather glyph loads as that glyph (status_line.h STATUS_ICON_CITY_GLYPH).
         row->glyphs[i] = status_row_icons_load(status_icon_glyph(wanted), target_h);
         row->glyph_icons[i] = wanted;
@@ -815,7 +811,7 @@ int16_t status_row_text_w(const char *text, GFont font, int16_t content_w, int16
 }
 
 // Measured footprint of slot `i`: icon width (status_row_layout.h status_slot_icon_w: the
-// battery glyph, alone or before the Watch battery's text, a loaded PDC, or the drawn-sun
+// battery glyph, alone or before the Watch battery's text, a loaded drawing, or the drawn-sun
 // arrow) + text width + the trailing wind-direction arrow's lane. The text measures in
 // the font the slot is drawn in, of the row's `fonts` (a bold slot's glyphs are wider),
 // and `charging` says whether the battery glyph keeps its bolt lane.
@@ -825,8 +821,7 @@ static StatusSlotMeasure measure_slot(StatusRow *row, int i, const StatusRowSlot
     // Zero-init, not field-by-field: an unassigned field here is indeterminate
     // stack memory that status_row_layout would read as a real reserve.
     StatusSlotMeasure m = {0};
-    const int16_t drawing_w = row->glyphs[i]
-        ? gdraw_command_image_get_bounds_size(row->glyphs[i]).w : 0;
+    const int16_t drawing_w = status_row_icons_width(row->glyphs[i]);
     const int16_t icon_w = status_slot_icon_w(s->slot.kind, s->slot.icon, charging,
                                               drawing_w, ARROW_W);
     int16_t text_w = status_row_text_w(s->text, fonts[s->look.bold], content_w,
@@ -922,8 +917,7 @@ static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
         if (name == 0 && s_cd.chars[i] > 0) { s->cd_floor_w = w; }
         return;
     }
-    GDrawCommandImage *glyph = f->row->glyphs[STATUS_SLOT_COUNT + i];
-    const int16_t icon_w = glyph ? gdraw_command_image_get_bounds_size(glyph).w : 0;
+    const int16_t icon_w = status_row_icons_width(f->row->glyphs[STATUS_SLOT_COUNT + i]);
     const int lead = s->dir >= 0 ? ARROW_H + STATUS_ROW_ICON_TEXT_GAP
         : m->text_w == 0 && m->icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0;
     s->tail_w = status_group_w(icon_w, w, 0);
@@ -938,10 +932,10 @@ static void draw_tail(GContext *ctx, const StatusRow *row, int i, const StatusRo
     CountdownEntry e;
     if (!cd_entry(i, &e)) { return; }
     const int16_t end = (int16_t)(x + s->tail_w);
-    GDrawCommandImage *glyph = row->glyphs[STATUS_SLOT_COUNT + i];
-    if (glyph) {
+    const StatusIcon glyph = row->glyphs[STATUS_SLOT_COUNT + i];
+    if (glyph.resource) {
         status_row_icons_draw(ctx, glyph, x, glyph_cy, paint);
-        x = (int16_t)(x + gdraw_command_image_get_bounds_size(glyph).w + STATUS_ROW_ICON_TEXT_GAP);
+        x = (int16_t)(x + status_row_icons_width(glyph) + STATUS_ROW_ICON_TEXT_GAP);
     }
     if (x >= end) { return; }
     char text[COUNTDOWN_SHOWN_MAX + 1];
@@ -1093,7 +1087,7 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
         if (lane >= 0) {
             battery_draw(ctx, GRect(icon_x - lane, glyph_cy - BATTERY_GLYPH_H / 2,
                                     BATTERY_GLYPH_W, BATTERY_GLYPH_H), ink);
-        } else if (row->glyphs[i]) {
+        } else if (row->glyphs[i].resource) {
             // Its box centred on the cap centre: the drawing carries its seat
             // (status_icon_size.h status_icon_top_y).
             status_row_icons_draw(ctx, row->glyphs[i], icon_x, glyph_cy, paints[i]);

@@ -6,7 +6,7 @@
 #include "status_row_layout.h"
 
 // Countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md): the entries the
-// phone sends in COUNTDOWN_ENTRIES_UINT8, each a window and a text with ADR 0009's time marks
+// phone sends in COUNTDOWN_ENTRIES_UINT8, each a window and a text with ADR 0011's time marks
 // (time_until.h), which the watch shows in a bar's slots, counts down and takes away by its own
 // clock, phone or no phone.
 //

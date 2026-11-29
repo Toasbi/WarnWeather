@@ -19,18 +19,31 @@ static inline StatusPaint status_paint_theme(void) {
     return (StatusPaint){ theme_fg(), theme_bg() };
 }
 
+// A status icon's drawing: its resource, a grid of pixels (scripts/pixel-icons/README.md), and
+// its box as the file's head gives it. It holds no heap: the drawing is read from the resource
+// as it is drawn. A resource of 0 is no drawing.
+typedef struct {
+    uint16_t resource;
+    uint8_t w;   // the box's width: as wide as the ink
+    uint8_t h;   // the box's rows: the blank ones above and below the ink seat it
+} StatusIcon;
+
 // Icon id → its drawing for the box a bar's icon height `target_h` paints (status_icon_size.h),
-// painted in the theme's paint, or NULL when the id has no drawing (NONE, the DRAWN_* sentinels,
-// the text-only ids, a load failure). A NULL degrades the slot to text only; never suppress the
-// value for it. The drawing carries its own size and seat.
-GDrawCommandImage *status_row_icons_load(uint8_t icon_id, int target_h);
+// or no drawing when the id has none (NONE, the DRAWN_* sentinels, the text-only ids, a resource
+// that does not read). No drawing degrades the slot to text only; never suppress the value for
+// it. The drawing carries its own size and seat.
+StatusIcon status_row_icons_load(uint8_t icon_id, int target_h);
 
-// Draw a loaded drawing `paint`ed, its left edge at `x`, its box centred on the digits' cap
-// centre `cap_cy` as its seat says (status_icon_size.h): its own pixels in the ink, its faded
-// pixels shaded between the paper and the ink on the colour watches (faded_pixel.h). Any other
-// paint than the theme's is painted in for the draw and the theme's put back after, so the
-// glyph caches keep every drawing as loaded.
-void status_row_icons_draw(GContext *ctx, GDrawCommandImage *image, int16_t x, int16_t cap_cy,
+// The width the row lays a drawing out at: a column less than its box, the convention the seat
+// (status_icon_top_y) and the text gap are built on; 0 for no drawing.
+static inline int16_t status_row_icons_width(StatusIcon icon) {
+    return icon.resource ? (int16_t)(icon.w - 1) : 0;
+}
+
+// Draw a drawing `paint`ed, its left edge at `x`, its box centred on the digits' cap centre
+// `cap_cy` as its seat says (status_icon_size.h): its ink pixels in the ink, and on the colour
+// watches its other pixels shaded a third or two thirds of the way from the paper to the ink
+// (faded_pixel.h), where its faded pixels lie. The black and white
+// watches draw its ink alone.
+void status_row_icons_draw(GContext *ctx, StatusIcon icon, int16_t x, int16_t cap_cy,
                            StatusPaint paint);
-
-void status_row_icons_destroy(GDrawCommandImage *image);

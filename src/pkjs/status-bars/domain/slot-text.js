@@ -578,7 +578,7 @@
     /**
      * @param {Object} [env] Platform env.
      * @returns {boolean} Whether the watch is known to count a Plugin value's time marks (the
-     *   Plugin value's own kind, docs/adr/0009-time-until-counts-on-the-watch.md): any but aplite,
+     *   Plugin value's own kind, docs/adr/0011-time-until-counts-on-the-watch.md): any but aplite,
      *   whose lean row has no such kind; none while the watch did not say which it is.
      */
     function countsMarks(env) {

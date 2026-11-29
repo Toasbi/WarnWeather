@@ -4,7 +4,7 @@
 // value's token written in the value's Format and Decimals (value-format.js valueText), fit to
 // the slot's bytes (fitPieces), and the icon its Look draws (plugin-values.js iconId). A value in
 // Time until goes as a time mark, which the watch writes as its countdown each minute
-// (src/c/appendix/time_until.h, docs/adr/0009-time-until-counts-on-the-watch.md):
+// (src/c/appendix/time_until.h, docs/adr/0011-time-until-counts-on-the-watch.md):
 //
 //   MARK       then DIGITS digits: a moment, its minute since the epoch (UTC).
 //   SPAN_MARK  then DIGITS digits and SPAN_DIGITS more: a start, and the minutes it stays "now"

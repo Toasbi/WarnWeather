@@ -1,5 +1,9 @@
 # Status icons in fewer bytes
 
+[ADR 0009](0009-status-icons-as-pixel-grids.md) replaces the files this one writes: a status icon is
+now a grid of its pixels, which the watch reads from its resource as it draws, holding no heap.
+The black and white watches still get a file of their own where they draw a drawing otherwise.
+
 The watch holds a shown status icon's PDC file on its heap, so the build writes every drawing in as
 few bytes as it finds. The black and white watches get files without the faded pixels they cannot
 draw. This replaces two parts of [ADR 0007](0007-status-icons-draw-faded-pixels.md): a pixel

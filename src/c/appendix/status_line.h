@@ -145,7 +145,7 @@ typedef enum {
     STATUS_ICON_AQI = 11,       // air quality (leaf); weather metric, not health-gated
     STATUS_ICON_POLLEN = 12,
     STATUS_ICON_COUNTDOWN = 13,
-    STATUS_ICON_PRESSURE = 14,  // TEXT-ONLY: no PDC/bit-mask glyph exists and none
+    STATUS_ICON_PRESSURE = 14,  // TEXT-ONLY: no drawing or bit-mask glyph exists and none
                                 // may load — the id only discriminates pressure
                                 // from city (both SLOT_TEXT) on the wire, for the
                                 // per-kind bold mode (status_threshold.h)
@@ -158,7 +158,7 @@ typedef enum {
                                          // as "NN%" text by the phone (SLOT_TEXT)
     STATUS_ICON_PHONE_BATTERY_PLAIN = 18,
                                 // TEXT-ONLY: the phone battery's Text look, for
-                                // which no PDC/bit-mask glyph exists and none may
+                                // which no drawing or bit-mask glyph exists and none may
                                 // load — exactly like STATUS_ICON_PRESSURE above.
                                 // The id is what stops the Text look from
                                 // arriving as SLOT_TEXT + STATUS_ICON_NONE, falling

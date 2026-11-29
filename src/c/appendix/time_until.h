@@ -2,7 +2,7 @@
 
 // Time until: the countdown a Plugin value slot (SLOT_PLUGIN_TEXT, status_line.h) shows for a
 // time or a day, which the watch writes each minute from the moment the phone sends as a mark in
-// the slot's text (docs/adr/0009-time-until-counts-on-the-watch.md).
+// the slot's text (docs/adr/0011-time-until-counts-on-the-watch.md).
 //
 // LOCKSTEP: src/pkjs/status-bars/domain/value-format.js untilText and dayUntilText write the same
 // texts for the settings page and the phone's own sums; test/c/time_until_test.c's tables hold
