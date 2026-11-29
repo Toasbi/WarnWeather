@@ -1,0 +1,139 @@
+# Countdown alerts show by the watch's clock
+
+A countdown alert counts down to a time a plugin on the phone serves: a timer's end, an event's
+start, a train's departure. The phone sends each countdown as a window and a text with ADR 0009's
+marks, in a message of its own, and the watch shows it, counts it down and takes it away by its own
+clock. Countdown alerts are for emery, diorite and flint. Show seconds is an app timer that runs
+only while a shown countdown counts in seconds.
+
+## Context
+
+- The settings design: each countdown has a Show when (While it's active for Timer, from 30 min
+  before the next event for Calendar), the slots ticked in order under Show in, Replace slot text
+  (on for the countdowns), Show seconds (Never, Last minute by default, Always) and Check when
+  (Automatic, On a schedule, All the time).
+- A countdown appears and leaves at its own times: 30 minutes before an event, at a timer's end.
+  The phone side (PKJS) runs only while the watchface is on screen and the phone is in reach, and
+  stops when another app opens: opening the Timer app closes the watchface. A countdown that
+  waits for the phone to show it shows late or not at all.
+- Plugins serve times as epoch seconds (`timestamp`). A pause or a stop reaches a reader at the
+  plugin's next run: Timer every 30 s, Pomodoro 60 s, Swiss Trains 180 s, Flights 300 s,
+  Countdowns 900 s. The Pebble app's own Calendar pushes its changes.
+- The heaviest weather bundle is 605 B of the 640 B inbox on basalt, diorite and flint (35 B
+  left) and 1,097 B of 1,280 B on emery; the Clay bundle is 521 B of aplite's 536 B
+  (`test/repo/inbox-size.test.js`). One countdown's text is up to 32 B.
+- Room under each 64 KB watch's image ceiling (`mise check-64k-size`), measured at 3762e69a:
+  basalt 444 B (54,357 of 54,801), diorite 1,116 B (52,141 of 53,257), flint 1,116 B (52,249 of
+  53,365). The lowest free heap measured in November: basalt 5,264 B, diorite 7,340 B, flint
+  7,300 B, against the 4.5 KB gate. Emery has 128 KB of app RAM for its 63,249 B image. Aplite is
+  frozen (ADR 0001).
+- The watch ticks each minute (`MINUTE_UNIT`), which AGENTS.md keeps for battery life. The
+  firmware draws the whole window whenever any layer is marked dirty (PebbleOS `layer_mark_dirty`
+  calls `window_schedule_render`, and `window_render` walks the whole layer tree), so a redraw
+  each second costs a minute tick's redraw each second.
+- The Plugin value's slot kind 11 already writes a text with ADR 0009's marks (`time_until.h`),
+  and a row that holds a mark refreshes each minute (`status_row_ticks`).
+
+## Decision
+
+- **The phone sends windows, the watch shows them.** Each countdown is one or more entries: where
+  it shows, a window (`from`, `until`) and a text. The watch shows an entry from `from` to `until`
+  by its own clock (`time()`, UTC), counts its marks down (ADR 0009) and takes it away at `until`,
+  with the phone in reach or not. A countdown with two phases is two entries: Calendar's before
+  the start (from 30 min before it, counting to the start) and while it's on (counting to the
+  end). One countdown's entries never overlap: the phone starts the next where the one before
+  ends.
+- **A message of its own.** `COUNTDOWN_ENTRIES_UINT8` goes alone, as the outbox's third message
+  kind beside weather and Clay, through the same channel scheduler. It never rides a weather or
+  Clay bundle, so it costs their headroom nothing, and a timer's stop goes out at once with no
+  weather send. The watch keeps it in persist slot 68 (`COUNTDOWN_ENTRIES`, appended), written
+  only when it changed, so the countdowns survive the watchface closing and show with the phone
+  away.
+- **The entries**, back to back, at most 256 B in all (one persist slot); an absent or empty tuple
+  holds none. Each entry:
+  - byte 0: the bar (bits 0-2, its `StatusLineId`), Replace slot text (bit 3), Show seconds
+    (bits 4-5: 0 Never, 1 Last minute, 2 Always), Bold (bit 6).
+  - byte 1: the slots in the order ticked, 2 bits each from bit 0 (1 left, 2 middle, 3 right; 0
+    ends the list).
+  - byte 2: the icon (`StatusIconId`; the text-only id for the Text look).
+  - bytes 3-6 `from` and 7-10 `until`: seconds since the epoch, UTC, little-endian. `until` is
+    also the second Show seconds counts to.
+  - byte 11: the text's length, at most 32, then the text: UTF-8 with ADR 0009's marks, each
+    counted at its widest text, seconds included; its elastic part (a value's Name) between two
+    0x1F bytes.
+
+  The phone sends the entries in the Alerts tab's order and leaves out the last ones that don't
+  fit.
+- **Where it shows.** An entry that shows takes the first slot ticked for it that no earlier entry
+  holds; with none free it waits. With Replace slot text on, it stands in for that slot, as a kind
+  11 slot with its icon and text, and where its text needs more room it takes the room of its next
+  ticked slots in order, which hide their own text while it does. With it off, it sits beside the
+  slot's text: at an edge slot as the first item of that side's On demand run, in the middle after
+  the middle's text. The elastic part gives way first, shortened with "…" and then left out; the
+  rest of the text never does: "Dentist appo… 25'", then "25'". An On demand item sits beside a
+  countdown as beside any slot, and the rain alert's Replace slot text never takes a countdown's
+  slot, since it covers a slot's own text.
+- **Show seconds is an app timer, never `SECOND_UNIT`.** While a shown entry is in its seconds
+  phase (the last 60 s before `until` for Last minute, the whole window for Always), a one-shot
+  `AppTimer` refreshes each second the bars that hold one and marks them dirty. The minute tick
+  arms it for the phase's start; it stops when no shown entry is in its phase, while the watchface
+  is out of focus (a notification over it, which `night_light.c` already tracks) and at unload. In
+  the phase the text's marks of `until`'s minute write the seconds left: "42s" in the last minute,
+  and with Always "24'30s" and "1h40'12s" before it.
+- **On emery, diorite and flint.** The phone sends entries only to a watch known to be one of
+  them (`env.platform`), as kind 11 goes only to a known watch other than aplite. Basalt's 444 B
+  can't hold the feature, and aplite is frozen: neither compiles it (`WW_COUNTDOWNS` in
+  `wscript`), and the settings page says which watches show countdowns. Should diorite or flint
+  pass its ceiling, the ceiling moves only after a new low-point measurement
+  (`scripts/check-64k-size.sh`); November's 7,340 B and 7,300 B leave about 2.7 KB above the gate.
+- **The phone checks; the watch never asks.** Each countdown's plugin is a reader on the one read
+  schedule (`plugin-read-schedule.js`), read once at a time (`plugin-reader.js` readOnce) and never
+  subscribed, except the Pebble app's own Calendar, which pushes its changes (`watch()`). Its Check
+  when sets its rhythm:
+  - Automatic: the next check at a quarter of the time left, at most 6 h apart, twice a day with
+    nothing coming, every 15 min while it shows (Flights every 5 min at most). Timer and Pomodoro
+    every 30 s while one is active; with none, one check at each start of the phone side (the
+    watchface back on screen) and one every 15 min.
+  - On a schedule: the user's days and hours, at the user's interval.
+  - All the time: the user's interval.
+
+  No check in the Battery saver hours unless the countdown shows then, and none while it is Off
+  for now or has no slot ticked. A read that changes the entries sends them at once, through the
+  outbox's dedupe and the channel's one message in flight.
+
+Considered and not chosen:
+
+- **Bake the countdown into the bar's line on the phone**, at the window's start and each
+  minute: a send and a flash write a minute, a phone side that must run at the window's start,
+  and a bar that stands still with the phone away (ADR 0009).
+- **The entries in the weather message's status category.** 35 B left on the 640 B watches, and
+  every countdown change a weather send.
+- **The Clay message.** It carries settings, and is sized at aplite's floor with 15 B left.
+- **The watch asks the phone at the window's start.** The phone may be away and its PKJS stopped,
+  and the entry already holds what the watch needs.
+- **`SECOND_UNIT` ticks.** The tick handler would wake each second all day; the app timer runs
+  only in a seconds phase.
+- **The countdowns as On demand items only**, at a bar's edges: the design puts Calendar and the
+  travel countdowns in the middle, and a name needs a slot's room.
+- **A seconds mark in the text** (`0x1A` and 5 digits): `until` already is the second Show seconds
+  counts to.
+- **Countdowns on basalt.** 444 B under its ceiling, less than the feature's estimated 1 KB.
+
+## Consequences
+
+- A countdown shows, counts and goes with the phone out of reach. A pause or a stop reaches the
+  watch with the next check that sees it, about 30 s for Timer while one runs; until then the
+  watch counts on, and it ends the countdown at `until` by itself.
+- The checks run only while the phone side does. With the watchface off screen nothing new
+  arrives, and the watchface's start checks at once: leaving the Timer app brings it back.
+- Flash: one persist slot, written when the entries change. Inbox: at most 7 + 256 B, alone, under
+  every inbox that gets it (640 B, 1,280 B); the weather and Clay bundles don't change.
+- Image: diorite and flint hold the feature in their 1,116 B or move their ceilings by a
+  measurement; basalt and aplite don't change.
+- Show seconds: each second is a full redraw of the watchface, like the minute tick's. Last minute
+  costs 60 a countdown, Always one a second while it shows, and Show seconds' hint says so.
+- Each check runs the plugin's script on the phone, and the permission prompts that app's user
+  hasn't answered come back with it (`plugin-reader.js`), one more reason the checks keep to the
+  rhythm above.
+- The other alerts keep their sides until the next step gives every alert a Show in grid and
+  Replace slot text; this ADR's placement is their model.

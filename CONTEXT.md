@@ -441,6 +441,16 @@ also shows on the day before such a moon, with Tomorrow's mark left of the moon 
 The phone sends the day's picture and mark in the levels word (`status-wire.js`
 packWeatherLevels), and the watch draws them (`on_demand.h` od_moon_of). Not on aplite.
 
+**Countdown alert**:
+An alert that counts down to a time a plugin on the phone serves: a timer's end, an event's
+start, a train's departure. It shows only while its Show when holds, in the first free slot of
+those ticked for it under Show in, and covers that slot's text (Replace slot text) or sits beside
+it. The watch shows it, counts it down and takes it away by its own clock, in seconds at the end
+where Show seconds says so; the phone checks the plugin at the rhythm its Check when sets
+(`docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md`). On emery, diorite and flint only.
+_Avoid_: countdown slot (the Date countdown is a status slot of its own), timer (one of the
+plugins it counts from).
+
 **Sky turn**:
 The next instant a bake's sun and moon slots, or the On demand Moon phase, change by
 themselves: a dawn or dusk coming, the day before it leaving the text, or local midnight
