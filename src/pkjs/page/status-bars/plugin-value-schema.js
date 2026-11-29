@@ -6,12 +6,12 @@
 // the value read last. The rows' lists, their hints, the icons' pictures and that line are
 // plugin-value-page.js'. Plain CommonJS: the schema is built in PKJS and reaches the page as data.
 //
-// A dialog for each slot, as the phone battery's (schema.js phoneBatterySlotSheet): a slot's
-// plugin, value, instance, Look, icon, label and Updates are its own (status-line-catalog.js
-// pluginValueKeys), so each slot that holds the item shows a value of its own. The engine hands a
-// dialog's rows no word of the slot that opened it, so each names its slot to its resolvers and
-// its change's hooks (args.slotKey, onChangeArgs), and the slot's Edit button opens its own
-// (status-line-catalog.js editSheet). No row stores its default (sticky: false): a slot
+// One dialog that each slot opens for itself (the engine's sheetArgs, config-ui/lib/schema-walk.js):
+// a slot's plugin, value, instance, Look, icon, label and Updates are its own (status-line-catalog.js
+// pluginValueKeys), so each slot that holds the item shows a value of its own. The dialog is written
+// once with '@' for the slot: '@PluginValueLook' is the slot's Look, and '@' alone names the slot to
+// the rows' resolvers and their change's hooks (args.slotKey, onChangeArgs). The slot's Edit button
+// opens it for that slot (status-line-catalog.js editSheet). No row stores its default (sticky: false): a slot
 // without a pick keeps no setting of it, which plugin-values.js reads as none (PICK_DEFAULTS).
 // Bold closes the dialog as in every slot's: the item's, one setting for every slot that holds it
 // (status-thresholds.js KINDS 'pluginValue', kind 21), as the phone battery's is, so its hint says
@@ -24,18 +24,18 @@ var gates = require('../settings/schema-gates.js');
 var boldOnlyRow = require('../alerts/level-rows-schema.js').boldOnlyRow;
 
 /**
- * One slot's Plugin value dialog: the note while Muninn is picked, then the Plugin, the Value of
- * it, Which, its Look, Icon, Label and Updates, the value read last, and Bold. Each list opens over the
- * dialog (engine renderPickSheet): a phone can list a dozen plugins and each up to 24 values
- * (plugin-value-list.js).
+ * The Plugin value dialog, which each slot opens for itself: the note while Muninn is picked, then
+ * the Plugin, the Value of it, Which, its Look, Icon, Label and Updates, the value read last, and
+ * Bold. Each list opens over the dialog (engine renderPickSheet): a phone can list a dozen plugins
+ * and each up to 24 values (plugin-value-list.js).
  * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf: a slot
  *   dialog's envelope (gated where the watch has slot dialogs).
- * @param {string} slotKey The slot's settings key, e.g. 'statusTopRight'.
- * @returns {Object} Schema section (sheetOnly), the slot's (catalog editSheet).
+ * @returns {Object} Schema section (sheetOnly) with every slot as its arguments (catalog
+ *   everySlotKey; its sheet id catalog editSheet's before the slot).
  */
-function slotDialog(sheetOf, slotKey) {
-    var keys = catalog.pluginValueKeys(slotKey);
-    var slot = {slotKey: slotKey};
+function slotDialog(sheetOf) {
+    var keys = catalog.pluginValueKeys('@');
+    var slot = {slotKey: '@'};
     // The rows after Plugin, while one is picked.
     var picked = {key: keys.plugin, ne: ''};
     // The Icon row, in a Look with an icon; Bold, in one with text.
@@ -49,7 +49,7 @@ function slotDialog(sheetOf, slotKey) {
     // Bold, in a Look with text: its hints say that it sets every slot's (plugin-value-page.js
     // boldHint).
     var bold = gates.alsoWhen([boldOnlyRow('PluginValue', {hintFrom: {resolver: 'pluginValueBoldHint'}})], withText);
-    return sheetOf('PluginValue', 'Plugin value', note.concat([{
+    var dialog = sheetOf('PluginValue', 'Plugin value', note.concat([{
         type: 'select',
         messageKey: keys.plugin,
         label: 'Plugin',
@@ -116,13 +116,14 @@ function slotDialog(sheetOf, slotKey) {
     }, {
         // The user's word for a value that is on or off, which the slot prints beside an icon
         // that turns in place of the value's text (plugin-values.js labelText): the row shows
-        // only there (plugin-value-page.js labelShown), and takes no more than the slot prints.
+        // only there (plugin-value-page.js labelShown), and takes no more than a middle slot
+        // prints; a side slot prints what fits (slotTextOf).
         type: 'text',
         messageKey: keys.label,
         label: 'Label',
         defaultValue: DEFAULTS.label,
         sticky: false,
-        attributes: {maxlength: catalog.textCapOf(slotKey)},
+        attributes: {maxlength: catalog.textCapAt(1)},
         hintFrom: {resolver: 'pluginValueLabelHint'},
         showWhen: {when: 'pluginValueLabelShown', args: slot}
     }, {
@@ -141,17 +142,19 @@ function slotDialog(sheetOf, slotKey) {
         label: 'Last value',
         hintFrom: {resolver: 'pluginValueLast', args: slot},
         showWhen: picked
-    }].concat(bold)), catalog.editSheet('pluginValue', slotKey));
+    }].concat(bold)), catalog.editSheet('pluginValue'));
+    dialog.sheetArgs = catalog.everySlotKey();
+    return dialog;
 }
 
 /**
- * Every slot's Plugin value dialog (slotDialog), the four bars' and bars 4 to 6's, in the
- * catalog's line order.
+ * The Plugin value's dialog (slotDialog), the one section every slot opens: the four bars' and
+ * bars 4 to 6's, in the catalog's line order.
  * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf.
  * @returns {Object[]} Schema sections (sheetOnly).
  */
 function dialogSections(sheetOf) {
-    return catalog.everySlotKey().map(function (slotKey) { return slotDialog(sheetOf, slotKey); });
+    return [slotDialog(sheetOf)];
 }
 
 module.exports = {

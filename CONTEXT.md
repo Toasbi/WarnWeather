@@ -254,8 +254,9 @@ estimate is owed to the watch, not sent at once: the re-bake's next tick sends i
 
 **Plugin value (status slot)**:
 A slot item that shows one value another app's plugin serves, such as the Phone plugin's
-network type. Each slot that holds it has a dialog of its own, which picks the plugin, which of
-its values and how often it is read (`plugin-values.js` pickOf, sourceOf, everyMs), so each slot
+network type. Each slot that holds it opens the one Plugin value dialog for itself (the slot is
+the dialog's argument, `config-ui/lib/schema-walk.js`), which picks the plugin, which of its
+values and how often it is read (`plugin-values.js` pickOf, sourceOf, everyMs), so each slot
 can show another value; the slots that pick one source share its read, and the values of one
 plugin's item are read in one read, so its plugin runs once for them all. A value picked while
 that read is under way is read beside it (`plugin-value-source.js`). The dialog lists what the

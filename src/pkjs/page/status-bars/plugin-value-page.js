@@ -1,6 +1,6 @@
 // src/pkjs/page/status-bars/plugin-value-page.js — ES5. The Plugin value slots' dialogs on the
-// settings page (plugin-value-schema.js), one per slot, each naming its slot to these resolvers
-// and hooks (args.slotKey): the Plugin, Value, Which, Look, Icon, Label and Updates rows' lists
+// settings page (plugin-value-schema.js), one that each slot opens for itself, naming the slot to
+// these resolvers and hooks (args.slotKey): the Plugin, Value, Which, Look, Icon, Label and Updates rows' lists
 // and hints, Bold's hints, the Icon row's pictures, the line with the value read last, the Muninn
 // note, and the rows' changes: the Plugin row's starts a new plugin on its first value, each fits
 // the Look and the icon to the value (fitSlot), and another value takes no label typed for the one

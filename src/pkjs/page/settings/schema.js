@@ -87,8 +87,8 @@ var forecastLines = require('../forecast-graphs/forecast-lines-schema.js');
 // Where the weather comes from: the Weather row of Setup › Data sources, the Provider's
 // options and the notes under it, and the pickers of the Weather dialog's Other sources.
 var weatherSources = require('../weather/weather-sources-schema.js');
-// The Plugin value slots' dialogs, one per slot (their rows' lists and texts are
-// plugin-value-page.js').
+// The Plugin value slots' dialog, one that each slot opens for itself (its rows' lists and texts
+// are plugin-value-page.js').
 var pluginValueSchema = require('../status-bars/plugin-value-schema.js');
 var METRIC_HINT_FROM = forecastLines.METRIC_HINT_FROM;
 var STRIPE_STYLES = forecastLines.STRIPE_STYLES;
@@ -2386,8 +2386,8 @@ module.exports = {
             type: 'staticText',
             textFrom: {resolver: 'conditionList'}
         }])
-        // The Plugin value's dialogs, one per slot like the phone battery's: the plugin, its
-        // value, its Look, its icon, how often it is read and Bold (plugin-value-schema.js).
+        // The Plugin value's dialog, which each slot opens for itself (sheetArgs): the plugin,
+        // its value, its Look, its icon, how often it is read and Bold (plugin-value-schema.js).
         // Last, as its kind is (status-thresholds.js KINDS).
         ].concat(pluginValueSchema.dialogSections(sheetOf))).map(function (sec) {
             // Every slot dialog keeps the bars pinned above its rows: the bar it was opened

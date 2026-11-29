@@ -1288,7 +1288,8 @@ test('the real generated page: threshold pencils + sheet on basalt, nothing on a
 /** @returns {Object[]} Every threshold sheet section, in schema order. */
 function sheetSections() {
   const out = [];
-  schema.tabs.forEach(t => (t.sections || []).forEach(s => {
+  // As the engine walks them: a dialog with an argument once per argument (schema-walk.js).
+  schema.tabs.forEach(t => require('../../../src/pkjs/config-ui/lib/schema-walk.js').sectionsOf(t).forEach(s => {
     if (s.sheetOnly && /^thresh/.test(s.sheetId || '')) { out.push(s); }
   }));
   return out;

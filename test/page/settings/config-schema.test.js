@@ -15,7 +15,8 @@ require('../../../src/pkjs/lib/color.js');
 require('../../../src/pkjs/config-ui/lib/engine.js');
 require('../../../src/pkjs/page/settings/blocks.js');
 
-function allItems(s) { const out = []; s.tabs.forEach((t) => t.sections.forEach((sec) => sec.items.forEach((it) => out.push(it)))); return out; }
+// Every row as the engine walks them: a dialog with an argument's once per argument, bound (schema-walk.js).
+function allItems(s) { const out = []; require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(s, (it) => out.push(it)); return out; }
 const items = allItems(schema);
 const byKey = (k) => items.filter((i) => i.messageKey === k)[0];
 // The forecast lines' rows: each line's own dialog (Graphs › Forecast › Lines opens them),
@@ -2120,17 +2121,19 @@ test('Status bars tab (id watch): Your status bars, the All status bars card, th
   // slot', kind 16) serves both of its looks. The phone battery has one 'Phone battery
   // slot' per slot instead of one per kind, since its Look is each slot's own; each serves
   // BOTH phone-battery kinds (18 and 19, the Icon + text and the Text look), which share
-  // key 'PhoneBattery'. The weather condition slot's dialog follows, and the Plugin value's,
-  // one per slot as its source is each slot's own, close the tab.
+  // key 'PhoneBattery'. The weather condition slot's dialog follows, and the Plugin value's
+  // closes the tab: one that each slot opens for itself (sheetArgs), as its source is each
+  // slot's own.
   const SLOT_DIALOGS = slotCatalog.ALL_LINES.reduce((n, line) => n + line.slots.length, 0);
   assert.equal(SLOT_DIALOGS, 21, 'the four bars\' slots and bars 4 to 6\'s');
   assert.deepEqual(titles.slice(17),
     ['Temperature slot', 'Air pressure (hPa) slot', 'Sun slot', 'Moon phase slot',
       'Date slot', 'Calendar week slot', 'City slot', 'Date countdown slot',
       'Heart rate slot', 'Watch battery slot', 'Dew point slot']
-      .concat(Array(SLOT_DIALOGS).fill('Phone battery slot'), ['Weather condition slot'],
-        Array(SLOT_DIALOGS).fill('Plugin value slot')),
-    'bold-only slot sheets follow, in wire-id order, then the condition slot\'s and each slot\'s Plugin value dialog, which has no kind');
+      .concat(Array(SLOT_DIALOGS).fill('Phone battery slot'), ['Weather condition slot', 'Plugin value slot']),
+    'bold-only slot sheets follow, in wire-id order, then the condition slot\'s and the Plugin value\'s, which has no kind');
+  assert.deepEqual(watch.sections.find((s) => s.sheetId === 'threshPluginValue').sheetArgs, slotCatalog.everySlotKey(),
+    'every slot opens the Plugin value\'s dialog for itself');
   // Every slot sheet previews the bars while it is open (the bar it came from, when it came
   // from a bar's dialog: preview-status-bars.js statusBarsPreview).
   watch.sections.filter((s) => /^thresh/.test(s.sheetId || '')).forEach((s) =>
@@ -2549,17 +2552,17 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   // holds slots, not levels (barDialog).
   const sheets = watch.sections.filter((s) => s.sheetOnly && s.sheetId !== 'barKeys' && !/^bar-/.test(s.sheetId));
   // The weather condition slot's dialog comes last: its Look, then Bold like every text slot.
-  // The phone battery has one dialog per slot (its Look is each slot's own), the others one per
-  // kind.
+  // The phone battery has one dialog per slot (its Look is each slot's own), the Plugin value one
+  // that each slot opens for itself (sheetArgs), the others one per kind.
   const SLOT_KEYS = slotCatalog.everySlotKey();
-  assert.equal(sheets.length, 20 + 2 * SLOT_KEYS.length,
-    'one edit sheet per boldable slot kind (8 threshold + 11 bold-only), the Moon phase\'s, and the phone battery\'s and the Plugin value\'s one per slot');
+  assert.equal(sheets.length, 21 + SLOT_KEYS.length,
+    'one edit sheet per boldable slot kind (8 threshold + 11 bold-only), the Moon phase\'s, the phone battery\'s one per slot and the Plugin value\'s');
   assert.deepEqual(sheets.map((s) => s.sheetId),
     ['threshAqi', 'threshPollen', 'threshWind', 'threshGust', 'threshUv',
       'threshSteps', 'threshSleep', 'threshDistance',
       'threshTemp', 'threshPressure', 'threshSun', 'threshMoon', 'threshDate', 'threshWeek',
       'threshCity', 'threshCountdown', 'threshHr', 'threshBatteryPct', 'threshDew']
-      .concat(SLOT_KEYS.map((k) => slotCatalog.editSheet('phoneBattery', k)), ['threshCondition'], SLOT_KEYS.map((k) => slotCatalog.editSheet('pluginValue', k))),
+      .concat(SLOT_KEYS.map((k) => slotCatalog.editSheet('phoneBattery', k)), ['threshCondition', slotCatalog.editSheet('pluginValue')]),
     'sheet ids follow the thresh<Stem> convention the slot resolver derives, a slot\'s own after it');
   // The On demand sheets (the side lists' section + 10 item sheets) moved with the alerts
   // to the Alerts tab, and carry the On demand gate (aplite has no On demand).

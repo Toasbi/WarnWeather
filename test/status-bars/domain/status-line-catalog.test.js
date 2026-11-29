@@ -579,18 +579,19 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
   });
   assert.equal(new Set(keys).size, 147, 'no slot shares a key with another');
   assert.equal(new Set(sheets).size, 21, 'nor a dialog');
-  assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValueTopRight');
-  assert.equal(catalog.editSheet('pluginValue', 'statusBar4Left'), 'threshPluginValueBar4Left');
+  assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValue:statusTopRight');
+  assert.equal(catalog.editSheet('pluginValue', 'statusBar4Left'), 'threshPluginValue:statusBar4Left');
 });
 
 // What a slot's Edit button opens for an item with a dialog of its own (blocks.js
 // statusSlotEditSheet): the Moon phase's one dialog, and a dialog per slot for the items whose
 // settings are each slot's. Every other item opens its kind's, or none.
-test('editSheet: the Moon phase\'s own dialog, one per slot for the phone battery and the Plugin value', () => {
+test('editSheet: the Moon phase\'s own dialog, one per slot for the phone battery, one each slot opens for the Plugin value', () => {
   assert.equal(catalog.editSheet('moon'), 'threshMoon');
   assert.equal(catalog.editSheet('moon', 'statusTopLeft'), 'threshMoon', 'the same from every slot');
   assert.equal(catalog.editSheet('phoneBattery', 'statusForecastLeft'), 'threshPhoneBatteryForecastLeft');
-  assert.equal(catalog.editSheet('pluginValue', 'statusBar6Right'), 'threshPluginValueBar6Right');
+  assert.equal(catalog.editSheet('pluginValue', 'statusBar6Right'), 'threshPluginValue:statusBar6Right');
+  assert.equal(catalog.editSheet('pluginValue'), 'threshPluginValue', 'the dialog as written, without a slot');
   ['sun', 'twilight', 'dayLength', 'wind', 'battery', 'countdown', 'empty', 'nope', 'constructor', undefined]
     .forEach((code) => assert.equal(catalog.editSheet(code, 'statusTopLeft'), null, String(code)));
 });

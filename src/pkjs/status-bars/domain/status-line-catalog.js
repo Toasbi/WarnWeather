@@ -170,14 +170,14 @@
       icon: ICONS.PHONE_BATTERY, needsPhoneBattery: true, notAplite: true, category: 'battery',
       sheet: 'PhoneBattery', sheetPerSlot: true },
     // A value another app's plugin serves (plugin-values.js), its source, Look and icon each
-    // slot's own (pluginValueKeys), so each slot that holds it shows a value of its own and has a
-    // dialog of its own (sheet, sheetPerSlot: editSheet). Its
+    // slot's own (pluginValueKeys), so each slot that holds it shows a value of its own, in the
+    // one dialog that each slot opens for itself (sheet, sheetArg: editSheet). Its
     // icon is one of the watch's own, picked for it (plugin-values.js iconId): the watch draws
     // no plugin's picture. Only where the Pebble app reads plugins (needsPlugins), and never
     // on aplite, whose feature set is frozen.
     { code: 'pluginValue', label: 'Plugin value', kind: KINDS.TEXT, icon: ICONS.PLUGIN_TEXT,
       needsPlugins: true, notAplite: true, category: 'plugin', repeatsInBar: true,
-      sheet: 'PluginValue', sheetPerSlot: true }
+      sheet: 'PluginValue', sheetArg: true }
   ];
 
   // Dropdown grouping order + header labels (Part F). A category with no
@@ -662,18 +662,21 @@
   /**
    * The settings page's dialog a slot's Edit button opens for an item with a dialog of its own
    * (its entry's sheet), in place of its kind's (blocks.js statusSlotEditSheet; schema.js builds
-   * each under this id). An item whose settings are each slot's own (sheetPerSlot: the phone
-   * battery's Look, phoneBatteryLookKey; the Plugin value's, pluginValueKeys) has one per slot,
-   * since a dialog cannot tell which slot opened it.
+   * each under this id). An item whose settings are each slot's own has one per slot
+   * (sheetPerSlot: the phone battery's Look, phoneBatteryLookKey), or one dialog that each slot
+   * opens for itself, the slot as its argument (sheetArg: the Plugin value's, pluginValueKeys;
+   * config-ui/lib/schema-walk.js).
    * @param {*} code A slot's item code.
    * @param {string} [slotKey] The slot's settings key, e.g. 'statusForecastLeft': needed for an
-   *   item with a dialog per slot (sheetPerSlot), unread for any other.
-   * @returns {?string} The dialog's sheet id, e.g. 'threshMoon' or 'threshPluginValueForecastLeft';
-   *   null for an item that opens its kind's dialog, or none.
+   *   item with a dialog per slot (sheetPerSlot); for one with an argument, the dialog the slot
+   *   opens, and without it the dialog as written (sheetArgs); unread for any other.
+   * @returns {?string} The dialog's sheet id, e.g. 'threshMoon', 'threshPhoneBatteryForecastLeft' or
+   *   'threshPluginValue:statusForecastLeft'; null for an item that opens its kind's dialog, or none.
    */
   function editSheet(code, slotKey) {
     var item = byCode(code);
     if (!item || !item.sheet) { return null; }
+    if (item.sheetArg) { return 'thresh' + item.sheet + (slotKey ? ':' + slotKey : ''); }
     return 'thresh' + item.sheet + (item.sheetPerSlot ? slotKey.replace(/^status/, '') : '');
   }
 

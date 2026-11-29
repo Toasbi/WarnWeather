@@ -6,7 +6,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 require('../../../src/pkjs/lib/color.js');
 require('../../../src/pkjs/config-ui/lib/show-when.js');
 require('../../../src/pkjs/config-ui/lib/engine.js');
@@ -662,15 +662,15 @@ test('the Edit button opens each slot\'s own dialog, in every bar, not on aplite
     const S = { [slotKey]: 'pluginValue' };
     const sheet = resolve(S, { thresholds: true }, { messageKey: slotKey });
     assert.equal(sheet, catalog.editSheet('pluginValue', slotKey), slotKey);
-    const dialog = schema.tabs.find((tab) => tab.id === 'watch').sections.find((sec) => sec.sheetId === sheet);
+    const dialog = walk.sectionsOf(schema.tabs.find((tab) => tab.id === 'watch')).find((sec) => sec.sheetId === sheet);
     assert.ok(dialog, slotKey + ': its dialog is in the schema');
     assert.ok(dialog.items.some((it) => it.messageKey === catalog.pluginValueKeys(slotKey).plugin),
       slotKey + ': its Plugin row is the slot\'s');
     sheets.add(sheet);
     assert.equal(resolve(S, { thresholds: false }, { messageKey: slotKey }), null, slotKey + ' on aplite');
   });
-  assert.equal(sheets.size, 21, 'a dialog of its own for each slot');
-  assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValueTopRight');
+  assert.equal(sheets.size, 21, 'the dialog opened for each slot, each slot\'s own');
+  assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValue:statusTopRight');
 });
 
 test('the Edit button\'s B lights on every Plugin value slot while the item prints bold, but in the Icon look', () => {
@@ -1071,7 +1071,8 @@ test('the Label row shows where the slot prints it: Icon + text with an icon tha
   assert.deepEqual([rowOf(KEYS.label).attributes.maxlength,
     rowOf(catalog.pluginValueKeys('statusTopMid').label).attributes.maxlength,
     rowOf(catalog.pluginValueKeys('statusBar6Right').label).attributes.maxlength],
-  [catalog.CAPS.EDGE_TEXT_MAX, catalog.CAPS.MID_TEXT_MAX, catalog.CAPS.EDGE_TEXT_MAX], 'no longer than its slot prints');
+  Array(3).fill(catalog.CAPS.MID_TEXT_MAX),
+  'no longer than a middle slot prints: the one dialog serves every slot, and a side slot prints what fits of it');
 });
 
 test('another value or plugin takes no label typed for the one before; another Look keeps it', (t) => {

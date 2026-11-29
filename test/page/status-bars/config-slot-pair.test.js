@@ -475,9 +475,10 @@ test('Both and the degree sign are independent: neither pick moves the other', (
 
 test('Reset status bars puts every pair row and the tomorrow mark back to its default', () => {
   const byKey = {};
-  schema.tabs.forEach(t => t.sections.forEach(s => s.items.forEach((it) => {
+  // As the engine walks the rows: the Plugin value dialog once per slot (schema-walk.js).
+  require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(schema, (it) => {
     if (it.messageKey) { byKey[it.messageKey] = it; }
-  })));
+  });
   const defaultOf = key => PC.engine.resolveDefaultFrom(byKey[key], ENV);
   const S = {
     tempSlotSeparator: 'custom', tempSlotSeparatorCustom: '~', tempSlotSeparatorSpaced: true,

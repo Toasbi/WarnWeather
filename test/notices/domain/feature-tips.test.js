@@ -189,15 +189,15 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
     options.findIndex((o) => o[1] === '__hdr_same')).map((o) => o[0]);
   assert.deepEqual(turns, ['Switch', 'Wi-Fi', 'Bluetooth']);
   assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot') === 0, tip.html);
-  const look = row('statusTopLeftPluginValueLook');
+  const look = row('@PluginValueLook');
   assert.equal(look.optionsFrom.resolver, 'pluginValueLooks');
   const withIcon = page.lookOptions().filter((o) => o[1] !== 'text').map((o) => o[0]);
   assert.deepEqual(withIcon, ['Icon + text', 'Icon']);
   assert.ok(tip.html.indexOf('Edit button and pick ' + withIcon.join(' or ') + ' under ' + look.label + '.') !== -1,
     tip.html);
   assert.ok(tip.html.indexOf(turns.slice(0, 2).join(', ') + ' and ' + turns[2] + ' turn off') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('a ' + row('statusTopLeftPluginValueLabel').label + ' such as') !== -1, tip.html);
-  const every = row('statusTopLeftPluginValueEvery');
+  assert.ok(tip.html.indexOf('a ' + row('@PluginValueLabel').label + ' such as') !== -1, tip.html);
+  const every = row('@PluginValueEvery');
   assert.equal(every.optionsFrom.resolver, 'pluginValueEveries');
   const fifteen = page.everyOptions().find((o) => o[1] === '15');
   assert.ok(fifteen, 'Updates offers 15 minutes');
@@ -213,12 +213,13 @@ test('the several values tip names the page\'s own words: the item, and the Edit
   assert.ok(tip.html.indexOf('Each ' + label + ' slot now shows a value of its own') === 0, tip.html);
   assert.ok(tip.html.indexOf('Set another slot to ' + label + ' and tap its Edit button') !== -1, tip.html);
   assert.equal(catalog.byCode('pluginValue').repeatsInBar, true, 'one bar can hold several, as the tip says');
-  assert.ok(tip.html.indexOf('pick one under ' + row('statusTopLeftPluginValueInstance').label + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('pick one under ' + row('@PluginValueInstance').label + '.') !== -1, tip.html);
   assert.equal(tip.since, '3.5.0');
 });
 
 /**
- * The one schema row that writes a key.
+ * The one schema row that writes a key, as the schema writes it: a dialog that each slot opens for
+ * itself names a slot's key with '@' for the slot ('@PluginValueLook', config-ui/lib/schema-walk.js).
  * @param {string} key Its messageKey.
  * @returns {Object}
  */

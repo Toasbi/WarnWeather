@@ -204,11 +204,11 @@ test('the steps every how-to for the days ends on name this dialog\'s rows and t
   assert.equal(batteryDays.DAYS_STEPS, 'set ' + look.label + ' to ' + choice(look, 'both') + ' or ' + choice(look, 'text')
     + ', then set ' + display.label + ' to ' + choice(display, 'days') + ' or ' + choice(display, 'both') + '.');
   const tip = require('../../../src/pkjs/notices/domain/feature-tips.js').TIPS.find((t) => t.id === 'batteryDays');
-  // The Plugin value dialogs' note, one per slot, takes its words from the page, once
+  // The Plugin value dialog's note, written once for every slot, takes its words from the page
   // (plugin-value-page.js MUNINN_NOTE).
   const notes = nodes((node) => node.type === 'staticText' && Boolean(node.showWhen)
     && node.showWhen.when === 'pluginValueFromMuninn');
-  assert.equal(notes.length, SLOT_KEYS.length, 'one Muninn note per Plugin value dialog');
+  assert.equal(notes.length, 1, 'one Muninn note, in the Plugin value dialog every slot opens');
   notes.forEach((note) => assert.deepEqual(note.textFrom, { resolver: 'pluginValueMuninnNote' }));
   const pluginValuePage = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
   [tip.html, pluginValuePage.MUNINN_NOTE, MUNINN_NOTE[1].text].forEach((howTo) =>
