@@ -227,15 +227,19 @@ in this update") follow the content style of PatternFly, Red Hat's open source d
 - Sentence case for every label, title and button: "Add value", "Slot text".
 - Write to the user as "you", in the active voice, with the goal first: "To insert a preset,
   select it and tap Done."
-- "Select" an option, "tap" a button or a link, "enter" text in a field, each named as the page
-  labels it.
+- "Select" an option, "tap" a button or a link (PatternFly's "click", on a phone), "enter" text
+  in a field, each named as the page labels it.
 - Numerals for numbers ("up to 4 values"), contractions ("can't", "doesn't") and "for example"
   in place of "e.g.".
 - A comma before the "and" or "or" that ends a list of three or more: "Calendar, Phone, and
   Music". `config-ui/lib/html.js` `andList` writes a list built from names that way.
-- An error says what happened and how to fix it: "WarnWeather couldn't load your plugins. To
-  try again, close the settings and open them again."
-- Bold marks what the watch shows ("On the watch: **AAPL $190**"), never a label or a button.
+- An error says what happened, why where that helps, and how to fix it, and never blames the
+  user: "WarnWeather couldn't load your plugins. To try again, close the settings and open them
+  again."
+- Bold departs from PatternFly, which bolds the labels a text names. Here it marks only what the
+  watch shows ("On the watch: **AAPL $190**", "The **Forecast bar** shows the temperature"), and
+  a label or a button a text names stays plain: "tap Done". The news rows' bold section headers
+  are a format of their own (`RELEASE.md`).
 
 ## Weather plugins (`plugins/`)
 
