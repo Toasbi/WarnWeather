@@ -2353,7 +2353,7 @@ test('resetStatusSlots restores every slot default (hr and non-hr) and the bold 
     const S = scrambledSlotState();
     // The same stored-shape resolver the engine hands actions (defaultAsStored),
     // rebuilt from the real schema so the assertions stay end-to-end honest.
-    const defaultOf = (key) => PC.engine.resolveDefaultFrom(map[key][0], env);
+    const defaultOf = (key) => (map[key] ? PC.engine.resolveDefaultFrom(map[key][0], env) : undefined);
     assert.equal(PC.actions.resetStatusSlots(null, S, env, defaultOf), true,
       name + ': returns true so the engine re-renders');
     catalog.everySlotKey().forEach(k => {
@@ -2382,8 +2382,7 @@ test('resetStatusSlots restores every slot default (hr and non-hr) and the bold 
 });
 
 test('resetStatusSlots reverts every bar\'s On demand ticks, and leaves the items\' settings to their card', () => {
-  const map = itemsByKey();
-  const defaultOf = (key) => PC.engine.resolveDefaultFrom(map[key][0], ENV);
+  const defaultOf = SCHEMA_DEFAULT_OF;
   const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
   const S = scrambledSlotState();
   S.statusTopOnDemandLeftItems = 'uv';
@@ -2417,8 +2416,7 @@ test('resetStatusSlots reverts every bar\'s On demand ticks, and leaves the item
 });
 
 test('resetOnDemand reverts the items\' settings and where each shows — not the levels or the colours', () => {
-  const map = itemsByKey();
-  const defaultOf = (key) => PC.engine.resolveDefaultFrom(map[key][0], ENV);
+  const defaultOf = SCHEMA_DEFAULT_OF;
   const S = { threshUvWarn: '7', threshUvDanger: '9', threshUvOn: true, rainCountdownHorizon: '120',
     statusTopOnDemandRightItems: 'rain', rainAlertDisplay: 'icon', uvSlotNextDayMark: 'star',
     batteryLowLevel: '25', batteryLowDisplay: 'value', btIcons: 'none', vibe: false,

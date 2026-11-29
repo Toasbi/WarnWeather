@@ -172,13 +172,15 @@
     { code: 'phoneBattery', label: 'Phone battery', kind: KINDS.TEXT,
       icon: ICONS.PHONE_BATTERY, needsPhoneBattery: true, notAplite: true, category: 'battery',
       sheet: 'PhoneBattery', sheetPerSlot: true },
-    // A value another app's plugin serves (plugin-values.js), its source, Look and icon each
-    // slot's own (pluginValueKeys), so each slot that holds it shows a value of its own, in the
-    // one dialog that each slot opens for itself (sheet, sheetArg: editSheet). Its
-    // icon is one of the watch's own, picked for it (plugin-values.js iconId): the watch draws
-    // no plugin's picture. Only where the Pebble app reads plugins (needsPlugins), and never
-    // on aplite, whose feature set is frozen.
-    { code: 'pluginValue', label: 'Plugin value', kind: KINDS.TEXT, icon: ICONS.PLUGIN_TEXT,
+    // Values other apps' plugins serve (plugin-value-slots.js), its values, slot text, Look and
+    // icon each slot's own (pluginValueKeys), so each slot that holds it shows values of its own,
+    // in the one dialog that each slot opens for itself (sheet, sheetArg: editSheet). Its own
+    // kind (PLUGIN_TEXT): its icon is any of the watch's own drawings, picked for it
+    // (plugin-values.js iconId), whose bold stays the Plugin value's, and its text may carry time
+    // marks the watch counts down (plugin-value-text.js). The watch draws no plugin's picture.
+    // Only where the Pebble app reads plugins (needsPlugins), and never on aplite, whose feature
+    // set is frozen.
+    { code: 'pluginValue', label: 'Plugin value', kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT,
       needsPlugins: true, notAplite: true, category: 'plugin', repeatsInBar: true,
       sheet: 'PluginValue', sheetArg: true }
   ];
@@ -628,12 +630,14 @@
   }
 
   // The settings a slot keeps for the Plugin value, by part, each the slot's key with this after
-  // it: the plugin, the value of it, which of its source's instances, its Look, its icon, the
-  // label it prints for a value that is on or off, and how often it is read (plugin-values.js
-  // pickOf). ONE table for each slot's keys (pluginValueKeys) and the list of them
-  // (pluginValueKeyList).
-  var PLUGIN_VALUE_PARTS = { plugin: 'PluginValuePlugin', id: 'PluginValueId', instance: 'PluginValueInstance',
-    look: 'PluginValueLook', icon: 'PluginValueIcon', label: 'PluginValueLabel', every: 'PluginValueEvery' };
+  // it: its slot text and its values (plugin-value-slots.js), its Look and its icon; and those it
+  // kept before it had values, which plugin-value-slots.js fromOldKeys reads where the values are
+  // not set: the plugin, the value of it, which of its source's instances, the label it printed
+  // for a value that is on or off, and how often it is read (plugin-values.js pickOf). ONE table
+  // for each slot's keys (pluginValueKeys) and the list of them (pluginValueKeyList).
+  var PLUGIN_VALUE_PARTS = { text: 'PluginValueText', values: 'PluginValueValues', plugin: 'PluginValuePlugin',
+    id: 'PluginValueId', instance: 'PluginValueInstance', look: 'PluginValueLook', icon: 'PluginValueIcon',
+    label: 'PluginValueLabel', every: 'PluginValueEvery' };
 
   /**
    * The settings a slot keeps for the Plugin value (PLUGIN_VALUE_PARTS), which the slot's own
@@ -643,8 +647,9 @@
    * refresh), and no weather fetch; every close of the settings sends the bars again
    * (channel-scheduler.js onConfigClosed), the icon with them.
    * @param {string} slotKey A slot's settings key, e.g. 'statusForecastLeft'.
-   * @returns {{plugin: string, id: string, instance: string, look: string, icon: string,
-   *   label: string, every: string}} Each one's key, e.g. 'statusForecastLeftPluginValuePlugin'.
+   * @returns {{text: string, values: string, plugin: string, id: string, instance: string,
+   *   look: string, icon: string, label: string, every: string}} Each one's key, e.g.
+   *   'statusForecastLeftPluginValueValues'.
    */
   function pluginValueKeys(slotKey) {
     var keys = {};

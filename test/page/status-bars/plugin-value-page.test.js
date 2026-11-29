@@ -46,7 +46,8 @@ const SLOT = 'statusTopLeft';
 const KEYS = catalog.pluginValueKeys(SLOT);
 /** A pick's parts, in the catalog's order, and what each is on where the slot starts. */
 const PARTS = Object.keys(KEYS);
-const PARTS_AT_START = ['', '', '', 'text', 'switch', '', '60'];
+// The slot text and the values first, which no row of the dialog writes yet: they read as not set.
+const PARTS_AT_START = [undefined, undefined, '', '', '', 'text', 'switch', '', '60'];
 /** The Phone plugin's Wi-Fi, a value that is on or off, with the Switch beside its text. */
 const WIFI_BOTH = { plugin: PHONE, id: 'phone/phone_state/wifi', look: 'both', icon: 'switch' };
 
@@ -823,8 +824,10 @@ test('Reset status bars puts bars 4 to 6 back too, the bars staying with their n
 test('a save stores a slot\'s picks alone: never a row\'s default, and nothing of a slot without one', () => {
   const S = slotSettings(LEVEL);
   const stored = (state) => PConf.engine.serialize(schema, state, BASALT);
-  const keys = catalog.everySlotKey().reduce((all, slotKey) => all.concat(catalog.pluginValueKeyList(slotKey)), []);
-  assert.equal(keys.length, 147, 'seven for each of the 21 slots');
+  const all = catalog.everySlotKey().reduce((keys, slotKey) => keys.concat(catalog.pluginValueKeyList(slotKey)), []);
+  assert.equal(all.length, 189, 'nine for each of the 21 slots');
+  // The slot text and the values, which no row of the dialog writes yet, are the page's to leave alone.
+  const keys = all.filter((key) => !/PluginValue(Text|Values)$/.test(key));
   keys.forEach((key) => assert.ok(key in S, key + ': the page holds every row\'s value'));
   const blob = stored(S);
   assert.deepEqual(keys.filter((key) => key in blob), [KEYS.plugin, KEYS.id], 'the slot\'s plugin and value');

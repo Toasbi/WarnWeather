@@ -56,6 +56,16 @@ test('redactForLog masks each slot\'s Plugin value label: the user\'s own words'
   assert.equal(blob.statusTopLeftPluginValueLabel, 'Living room', 'the real blob keeps the label');
 });
 
+test('redactForLog masks each slot\'s Plugin value values and slot text: another app\'s data, the user\'s words', () => {
+  const claySettings = loadClaySettings();
+  const values = '00000000-0000-0000-0001-000000000001!home/room_lights/on!=hue%2Froom%203=Kitchen';
+  const blob = { statusTopLeftPluginValueValues: values, statusTopLeftPluginValueText: 'Kitchen {1}',
+    statusBar6RightPluginValueValues: '', statusTopLeftPluginValueIcon: 'wifi' };
+  assert.deepEqual(claySettings.redactForLog(blob), { statusTopLeftPluginValueValues: '<set>',
+    statusTopLeftPluginValueText: '<set>', statusBar6RightPluginValueValues: '', statusTopLeftPluginValueIcon: 'wifi' });
+  assert.equal(blob.statusTopLeftPluginValueValues, values, 'the real blob keeps the values');
+});
+
 test('redactForLog hides each place the user typed, as it does the keys', () => {
   const claySettings = loadClaySettings();
   const blob = { location: '52.55,13.40', savedLocation1: 'Some Street 1, Berlin', savedLocation2: '',

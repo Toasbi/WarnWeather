@@ -188,7 +188,8 @@
     }
 
     /**
-     * What a slot picks for the Plugin value: its settings (status-line-catalog.js
+     * What a slot picked for the Plugin value before it had values (plugin-value-slots.js
+     * fromOldKeys), and its Look and icon: those of its settings (status-line-catalog.js
      * pluginValueKeys), each as stored, which the rest of this file reads.
      * @typedef {Object} PluginValuePick
      * @property {*} plugin The plugin's uuid ('' or absent for none).
@@ -210,7 +211,7 @@
         var keys = catalog.pluginValueKeys(slotKey);
         var s = settings || {};
         var pick = {};
-        Object.keys(keys).forEach(function (part) { pick[part] = s[keys[part]]; });
+        Object.keys(PICK_DEFAULTS).forEach(function (part) { pick[part] = s[keys[part]]; });
         return pick;
     }
 
@@ -738,8 +739,23 @@
      * @returns {?Object} The reading, or null: none kept, another source's, or too old.
      */
     function shownReading(value, pick, nowMs) {
-        if (!readFrom(value, sourceOf(pick))) { return null; }
-        return nowMs < heldUntil(value.at, Math.max(3 * everyMs(pick), SHOWN_AT_LEAST_MS),
+        return shownFrom(value, sourceOf(pick), pick && pick.every, nowMs);
+    }
+
+    /**
+     * The reading a value shows at an instant (shownReading's rule): the value of the source it
+     * is read from, until three of its Updates intervals (at least SHOWN_AT_LEAST_MS) after it was
+     * read, or until the plugin said it holds, whichever is later, but no more than
+     * LONGEST_WAIT_MS on.
+     * @param {?Object} value The value kept (plugin-value-reads.js valueOf), or null.
+     * @param {?Object} source The source it is read from (sourceOf), or null.
+     * @param {*} every Its Updates choice (an EVERY_CHOICES entry; the default for any other).
+     * @param {number} nowMs The instant, in epoch milliseconds.
+     * @returns {?Object} The reading, or null: none kept, another source's, or too old.
+     */
+    function shownFrom(value, source, every, nowMs) {
+        if (!readFrom(value, source)) { return null; }
+        return nowMs < heldUntil(value.at, Math.max(3 * everyMs({ every: every }), SHOWN_AT_LEAST_MS),
             value.validUntil) ? value.reading : null;
     }
 
@@ -786,7 +802,8 @@
         labelText: labelText,
         slotTextOf: slotTextOf,
         heldUntil: heldUntil,
-        shownReading: shownReading
+        shownReading: shownReading,
+        shownFrom: shownFrom
     };
 
     // Dual-context export, the tail of status-line-catalog.js.

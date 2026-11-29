@@ -55,9 +55,10 @@ draw any drawing as their icon.
 - **The phone writes no control byte of its own text.** The marks are the only bytes below 0x20 in
   the slot: the phone removes any a plugin's text or the user's words hold.
 - **A slot kind of its own: `SLOT_PLUGIN_TEXT = 11`.** The kind says the slot is the Plugin
-  value's, so its icon is any drawing (NONE for the Text look), its bold kind is the Plugin value's
-  whatever it draws (`LIVE_KIND`), it has no short form, and only it reads marks: a `SLOT_TEXT`
-  never does. Kind 11 was the Alerts slot on the unreleased 1.24 branch, which no install holds.
+  value's, so its icon is any drawing (its text-only id, `STATUS_ICON_PLUGIN_TEXT`, for the Text
+  look), its bold kind is the Plugin value's whatever it draws (`LIVE_KIND`), it has no short
+  form, and only it reads marks: a `SLOT_TEXT` never does. Kind 11 was the Alerts slot on the
+  unreleased 1.24 branch, which no install holds.
 - **The row ticks while it holds a mark.** `status_row_refresh` notes it (`counts_down`), and
   `status_row_ticks` (renamed from `status_row_ticks_on_demand`) answers true, so
   `status_bar_tick` (renamed from `status_bar_tick_on_demand`) refreshes the band bar each minute.

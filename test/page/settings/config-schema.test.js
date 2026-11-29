@@ -2903,7 +2903,7 @@ test('resetStatusSlots restores each Show unit toggle to its schema default', ()
   const env = { thresholds: true, color: true, health: true };
   // The engine hands actions its defaultAsStored resolver; the tests rebuild the
   // same thing from the real schema, so the assertions stay end-to-end honest.
-  const defaultOf = (key) => PConf.engine.resolveDefaultFrom(byKey(key), env);
+  const defaultOf = (key) => (byKey(key) ? PConf.engine.resolveDefaultFrom(byKey(key), env) : undefined);
   const S = {};
   // Start from the opposite of every default, so a reset that skipped a key or wrote a
   // blanket value would show up either way.
@@ -2921,7 +2921,7 @@ test('resetStatusSlots restores each Show unit toggle to its schema default', ()
 test('resetStatusSlots restores the Moon phase slot\'s Look, Shows and Name', () => {
   const PConf = global.PConf;
   const env = { thresholds: true, color: true, health: true };
-  const defaultOf = (key) => PConf.engine.resolveDefaultFrom(byKey(key), env);
+  const defaultOf = (key) => (byKey(key) ? PConf.engine.resolveDefaultFrom(byKey(key), env) : undefined);
   const S = { moonSlotLook: 'text', moonSlotShows: 'full', moonSlotName: 'full' };
   assert.equal(PConf.actions.resetStatusSlots(null, S, env, defaultOf), true);
   assert.deepEqual([S.moonSlotLook, S.moonSlotShows, S.moonSlotName], ['both', 'phase', 'short']);
@@ -2981,7 +2981,7 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
 test('resetStatusSlots restores the date formats country-aware, like the wizard', () => {
   const PConf = global.PConf;
   const env = { thresholds: true, color: true, health: true };
-  const defaultOf = (key) => PConf.engine.resolveDefaultFrom(byKey(key), env);
+  const defaultOf = (key) => (byKey(key) ? PConf.engine.resolveDefaultFrom(byKey(key), env) : undefined);
   const us = { holidayCountry: 'US', dateSlotFullFormat: 'iso', dateSlotMonthFormat: 'name' };
   PConf.actions.resetStatusSlots(null, us, env, defaultOf);
   assert.equal(us.dateSlotFullFormat, 'slash', 'US resets to the wizard-derived 9/7/26');
@@ -2998,7 +2998,7 @@ test('resetStatusSlots restores the date formats country-aware, like the wizard'
 test('resetStatusSlots restores each direction arrow to its schema default', () => {
   const PConf = global.PConf;
   const env = { thresholds: true, color: true, health: true };
-  const defaultOf = (key) => PConf.engine.resolveDefaultFrom(byKey(key), env);
+  const defaultOf = (key) => (byKey(key) ? PConf.engine.resolveDefaultFrom(byKey(key), env) : undefined);
   const S = { windSlotDirection: !byKey('windSlotDirection').defaultValue,
     gustSlotDirection: !byKey('gustSlotDirection').defaultValue };
   PConf.actions.resetStatusSlots(null, S, env, defaultOf);

@@ -1,0 +1,97 @@
+'use strict';
+// What a Plugin value slot shows (plugin-value-slots.js): its values and its slot text as the
+// slot's settings keep them, and, where the values are not set yet, the settings it kept before.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const slots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const { pluginValuePick } = require('../../helpers/status-slots.js');
+
+const HUE = '0d1f5c4e-2b3a-4c5d-8e9f-a0b1c2d3e4f5';
+const PHONE = '00000000-0000-0000-0001-000000000001';
+const SLOT = 'statusTopMid';
+const KEYS = catalog.pluginValueKeys(SLOT);
+
+/**
+ * @param {Object} fields A value's fields that are not where a value starts.
+ * @returns {Object} The value (plugin-value-slots.js SlotValue).
+ */
+function value(fields) {
+  return Object.assign({ source: HUE, path: 'home/room_lights/on', position: 1, id: '', name: '', format: '',
+    decimals: '', pluginName: '', valueName: '' }, fields);
+}
+
+test('the values setting writes each value\'s fields and reads them back', () => {
+  const values = [value({ pluginName: 'Hue', valueName: 'Room lights on' }),
+    value({ position: 0, id: 'room/3!~', name: 'Kitchen & hall', format: 'short', decimals: '1' }),
+    value({ source: 'c2', path: '' }), value({ position: 3, format: 'until' })];
+  const text = slots.formatValues(values);
+  assert.equal(text.split('~').length, 4, 'a ~ between the values, and none inside one');
+  assert.equal(text.split('~')[1], HUE + '!home/room_lights/on!=room%2F3%21%7E=Kitchen%20%26%20hall!short!1',
+    'an exact item: its id and its name URI-encoded, ! and ~ too');
+  assert.equal(text.split('~')[2], 'c2', 'a complication: its place alone');
+  assert.deepEqual(slots.valuesOf(text), values);
+});
+
+test('a value that is not well-formed reads as none, and the tokens after it keep their values', () => {
+  const good = slots.formatValues([value({})]);
+  const read = slots.valuesOf(['not-a-uuid!home/room_lights/on!1', HUE + '!home/room_lights!1', good,
+    HUE + '!home/room_lights/on!17', HUE + '!home/room_lights/on!=%E0%A4%A=x', good].join('~'));
+  assert.deepEqual(read.map(Boolean), [false, false, true, false], 'four values at most');
+  assert.deepEqual(slots.valuesOf(''), []);
+  assert.deepEqual(slots.valuesOf(undefined), []);
+  assert.equal(slots.valuesOf(HUE.toUpperCase() + '!home/room_lights/on!1')[0].source, HUE, 'a uuid in lower case');
+  assert.equal(slots.valuesOf(HUE + '!home/room_lights/on!2!x!7')[0].format, '', 'no format of any shape: Auto');
+  assert.equal(slots.valuesOf(HUE + '!home/room_lights/on!2!!7')[0].decimals, '', 'decimals past 3: As sent');
+  const long = 'n'.repeat(40);
+  assert.equal(slots.valuesOf(HUE + '!home/room_lights/on!=a=' + long)[0].name, long.slice(0, slots.NAME_MAX));
+});
+
+test('the slot text: its words and a token for each value, two braces writing one', () => {
+  assert.deepEqual(slots.piecesOf('Tide {1} at {2}'), [{ words: 'Tide ' }, { token: 1 }, { words: ' at ' }, { token: 2 }]);
+  assert.deepEqual(slots.piecesOf('{{1}} {5} {x}{4}'), [{ words: '{1} {5} {x}' }, { token: 4 }]);
+  assert.deepEqual(slots.piecesOf('{1}{2}'), [{ token: 1 }, { token: 2 }]);
+  assert.equal(slots.textOf(undefined), '{1}', 'none set: the first value alone');
+  assert.equal(slots.textOf(''), '{1}');
+  assert.equal(slots.textOf('x'.repeat(60)).length, slots.TEXT_MAX);
+  assert.equal(slots.asText('a {b}'), 'a {{b}}');
+  assert.deepEqual(slots.piecesOf(slots.asText('a {b}')), [{ words: 'a {b}' }]);
+});
+
+test('a slot with its values set shows them, its text, Look and icon', () => {
+  const S = { [KEYS.values]: slots.formatValues([value({})]), [KEYS.text]: 'Lights {1}', [KEYS.look]: 'both',
+    [KEYS.icon]: 'switch', [KEYS.plugin]: PHONE, [KEYS.id]: 'phone/phone_state/wifi' };
+  assert.deepEqual(slots.slotOf(S, SLOT), { text: 'Lights {1}', values: [value({})], look: 'both', icon: 'switch',
+    every: undefined }, 'the settings kept before go unread');
+  assert.deepEqual(slots.slotOf({ [KEYS.values]: '' }, SLOT).values, [], 'none: the slot shows --');
+});
+
+test('a slot without its values set reads the settings it kept before: one value', () => {
+  const old = (pick) => slots.slotOf(pluginValuePick(SLOT, pick), SLOT);
+  assert.deepEqual(old({ plugin: HUE, id: 'home/room_lights/on', every: '15' }), { text: '{1}', values: [value({})],
+    look: undefined, icon: undefined, every: '15' });
+  assert.deepEqual(old({ plugin: HUE, id: 'home/room_lights/on', instance: 'room/3' }).values,
+    [value({ position: 0, id: 'room/3' })], 'Which: the entry it picks');
+  assert.deepEqual(old({ plugin: pluginValues.PREFERENCES, id: pluginValues.complicationId(2) }).values,
+    [value({ source: 'c2', path: '' })], 'a complication: its place');
+  assert.deepEqual(old({ plugin: HUE, id: '' }).values, [], 'a plugin and no value of it: none');
+  assert.deepEqual(slots.slotOf({}, SLOT).values, []);
+});
+
+test('a slot that printed its label in place of a value on or off keeps the label alone as its text', () => {
+  const old = (pick) => slots.slotOf(pluginValuePick(SLOT, Object.assign({ plugin: HUE, id: 'home/room_lights/on' },
+    pick)), SLOT).text;
+  assert.equal(old({ look: 'both', icon: 'switch', label: 'Kitchen {x}' }), 'Kitchen {{x}}', 'its braces as words');
+  assert.equal(old({ look: 'both', icon: 'plug', label: 'Kitchen' }), '{1}', 'an icon that stays the same showed no label');
+  assert.equal(old({ look: 'text', icon: 'switch', label: 'Kitchen' }), '{1}', 'nor did the Text look');
+});
+
+test('the source a value is read from: the first entry, the one it names, or a complication', () => {
+  assert.equal(slots.sourceOfValue(value({})).key, HUE + '/home/room_lights/on');
+  assert.equal(slots.sourceOfValue(value({ position: 0, id: 'room/3' })).key,
+    HUE + '#' + encodeURIComponent('room/3') + '/home/room_lights/on');
+  assert.equal(slots.sourceOfValue(value({ source: 'c4', path: '' })).complication, 4);
+  assert.equal(slots.sourceOfValue(value({ position: 2 })), null, 'a later list position is not read yet');
+  assert.equal(slots.sourceOfValue(null), null);
+});

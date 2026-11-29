@@ -31,7 +31,7 @@
 // watch's, or one no screen shows), so shown again the value shows at once and is read when due;
 // at a start and at a save, what storage keeps of a source no slot picks goes, so a value picked
 // again is read at once (keepPicked). A bake shows a value only in a slot whose source it was
-// read from, and drops it once it is too old for that slot (plugin-values.js shownReading); when
+// read from, and drops it once it is too old for that slot (plugin-values.js shownFrom); when
 // what the slots show changes, with a read or with the time (that, a midnight, which can change
 // how a moment's day prints, its weekday in the coming week or its date beyond, or an icon
 // turning: shownSlots), the watch is owed the status that shows it. The settings page gets each
@@ -43,6 +43,8 @@
 var KEYS = require('../../settings/domain/storage-keys.js');
 var statusLines = require('../domain/status-lines.js');
 var pluginValues = require('../domain/plugin-values.js');
+var pluginSlots = require('../domain/plugin-value-slots.js');
+var pluginText = require('../domain/plugin-value-text.js');
 var pluginValueList = require('../domain/plugin-value-list.js');
 var pluginValueReads = require('../domain/plugin-value-reads.js');
 var catalog = require('../domain/status-line-catalog.js');
@@ -96,24 +98,30 @@ function readOf(source, list, permissions) {
 }
 
 /**
- * What the slots that show a source show of its value at an instant, each in its Look: the text
- * it prints at the widest a Plugin value slot is (status-lines.js textCap; slotTextOf) and the
- * icon, which turns with a value that is on or off (plugin-values.js iconId). A value grown too old for a
- * slot shows nothing there (plugin-values.js shownReading), and a moment prints its day once it
- * is on another (slot-text.js momentText). Never logged: it is another app's data.
+ * What the slots that show a source show of its value at an instant, each as a bake sends it at
+ * the widest a Plugin value slot is (plugin-value-text.js bakeSlot): its slot text with the value
+ * in each token of this source's, and its icon, which turns with a value that is on or off. A
+ * value grown too old for a slot shows nothing there (plugin-values.js shownFrom), and a moment
+ * prints its day once it is on another (slot-text.js momentText). Never logged: it is another
+ * app's data.
  * @param {?Object} value The value kept, or null.
- * @param {Array<{pick: Object}>} slots The slots that show its source (status-lines.js
- *   wantedPluginValues), in their order.
- * @param {?Object} settings Settings: the clock's format.
+ * @param {Array<{slotKey: string, source: Object}>} slots The slots that show its source
+ *   (status-lines.js wantedPluginValues), in their order.
+ * @param {?Object} settings Settings: each slot's values and slot text, and the clock's format.
  * @param {number} nowMs The instant, in epoch milliseconds.
  * @returns {?Array<?{text: string, icon: number}>} What each slot shows, or null for nothing
  *   in any (a start with empty slots owes nothing).
  */
 function shownSlots(value, slots, settings, nowMs) {
     var shown = slots.map(function (slot) {
-        var reading = pluginValues.shownReading(value, slot.pick, nowMs);
-        return reading ? { text: pluginValues.slotTextOf(slot.pick, reading, catalog.CAPS.MID_TEXT_MAX, settings,
-            nowMs), icon: pluginValues.iconId(slot.pick, reading) } : null;
+        var model = pluginSlots.slotOf(settings, slot.slotKey);
+        var readings = model.values.map(function (one) {
+            var source = pluginSlots.sourceOfValue(one);
+            return source && source.key === slot.source.key ? pluginValues.shownFrom(value, source, model.every, nowMs)
+                : null;
+        });
+        return readings.some(Boolean) ? pluginText.bakeSlot(model, readings, catalog.CAPS.MID_TEXT_MAX, settings, nowMs)
+            : null;
     });
     return shown.some(Boolean) ? shown : null;
 }

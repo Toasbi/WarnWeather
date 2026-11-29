@@ -915,8 +915,9 @@ test('where the weather comes from: each module is bundled ahead of the ones tha
   });
 });
 
-// plugin-value-page.js binds PluginValues, StatusLineCatalog and StatusSlotIcons while its body
-// runs (StatusSlotIcons binds StatusLineCatalog and ConditionIcons while its own does), and
+// plugin-value-page.js binds PluginValues, PluginValueSlots, PluginValueText, StatusLineCatalog and
+// StatusSlotIcons while its body runs (PluginValueText binds ValueFormat and PluginValueSlots,
+// StatusSlotIcons binds StatusLineCatalog and ConditionIcons while their own do), and
 // preview-status-bars.js binds window.PluginValuePage, StatusSlotIcons and PixelIcon while its own
 // does (PixelIcon binds StatusPixels and StatusLineCatalog), and blocks.js binds StatusSlotIcons
 // (the Moon phase's list of every phase): out of order, or missing, the Status bars tab throws on
@@ -926,7 +927,9 @@ test('the Plugin value slot\'s rules and dialog reach the page ahead of the Stat
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => appFiles.findIndex((f) => f.endsWith('/' + suffix));
   const order = ['status-bars/domain/status-line-catalog.js', 'status-bars/domain/slot-text.js',
-    'status-bars/domain/plugin-values.js', 'settings/status-pixels.generated.js', 'page/weather/pixel-icon.js',
+    'status-bars/domain/plugin-values.js', 'status-bars/domain/value-format.js',
+    'status-bars/domain/plugin-value-slots.js', 'status-bars/domain/plugin-value-text.js',
+    'settings/status-pixels.generated.js', 'page/weather/pixel-icon.js',
     'page/weather/condition-icons.js', 'page/status-bars/status-slot-icons.js',
     'page/status-bars/plugin-value-page.js', 'page/status-bars/preview-status-bars.js'];
   order.forEach((file) => assert.notEqual(idx(file), -1, file + ' is not in APP_FILES at all'));
@@ -938,7 +941,8 @@ test('the Plugin value slot\'s rules and dialog reach the page ahead of the Stat
     'status-slot-icons.js must precede blocks.js');
   assert.ok(page().indexOf(code('window.StatusSlotIcons = api')) !== -1, 'the page carries the outlines\' api');
   assert.ok(page().indexOf(code('window.PreviewStatusBars = api')) !== -1, 'the page carries the preview\'s api');
-  [code('window.PluginValues = api'), code('window.PluginValuePage = api'), "register('pluginValuePlugins'",
+  [code('window.PluginValues = api'), code('window.ValueFormat = api'), code('window.PluginValueSlots = api'),
+    code('window.PluginValueText = api'), code('window.PluginValuePage = api'), "register('pluginValuePlugins'",
     "register('pluginValueIds'", "register('pluginValuePluginHint'", "register('pluginValueIdHint'",
     "register('pluginValueLast'", "register('pluginValuePluginPicked'", "register('pluginValueIcons'",
     "register('pluginValueIconHint'", "register('pluginValueIconPicture'", "register('pluginValueFit'",

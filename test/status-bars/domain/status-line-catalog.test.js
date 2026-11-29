@@ -538,7 +538,7 @@ test('the Plugin value is offered only where the Pebble app reads plugins, never
   // env.plugins: plugin-reader.js available, the page's from index.js, the bake's from its facts.
   const s = {};
   const item = catalog.byCode('pluginValue');
-  assert.equal(item.kind, catalog.KINDS.TEXT);
+  assert.equal(item.kind, catalog.KINDS.PLUGIN_TEXT, 'a kind of its own: any drawing as its icon, and time marks');
   assert.equal(item.icon, catalog.ICONS.PLUGIN_TEXT, 'the value alone until an icon is picked for it');
   [ENV_BASALT, ENV_EMERY, ENV_DIORITE].forEach((env) => {
     const withPlugins = Object.assign({ plugins: true }, env);
@@ -566,7 +566,8 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
   const sheets = [];
   slots.forEach((slotKey) => {
     const own = catalog.pluginValueKeys(slotKey);
-    assert.deepEqual(own, { plugin: slotKey + 'PluginValuePlugin', id: slotKey + 'PluginValueId',
+    assert.deepEqual(own, { text: slotKey + 'PluginValueText', values: slotKey + 'PluginValueValues',
+      plugin: slotKey + 'PluginValuePlugin', id: slotKey + 'PluginValueId',
       instance: slotKey + 'PluginValueInstance', look: slotKey + 'PluginValueLook', icon: slotKey + 'PluginValueIcon',
       label: slotKey + 'PluginValueLabel', every: slotKey + 'PluginValueEvery' });
     Object.keys(own).forEach((name) => keys.push(own[name]));
@@ -577,7 +578,7 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
     assert.deepEqual(catalog.slotCompanions(slotKey).filter((c) => c.code === 'pluginValue'),
       Object.keys(own).map((name) => ({ code: 'pluginValue', key: own[name], defaultValue: undefined, signed: false })));
   });
-  assert.equal(new Set(keys).size, 147, 'no slot shares a key with another');
+  assert.equal(new Set(keys).size, 189, 'no slot shares a key with another');
   assert.equal(new Set(sheets).size, 21, 'nor a dialog');
   assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValue:statusTopRight');
   assert.equal(catalog.editSheet('pluginValue', 'statusBar4Left'), 'threshPluginValue:statusBar4Left');

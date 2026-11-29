@@ -479,7 +479,8 @@ test('Reset status bars puts every pair row and the tomorrow mark back to its de
   require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(schema, (it) => {
     if (it.messageKey) { byKey[it.messageKey] = it; }
   });
-  const defaultOf = key => PC.engine.resolveDefaultFrom(byKey[key], ENV);
+  // As the engine's defaultAsStored: none for a key without a row.
+  const defaultOf = key => (byKey[key] ? PC.engine.resolveDefaultFrom(byKey[key], ENV) : undefined);
   const S = {
     tempSlotSeparator: 'custom', tempSlotSeparatorCustom: '~', tempSlotSeparatorSpaced: true,
     tempSlotOrder: 'feels',

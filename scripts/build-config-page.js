@@ -184,6 +184,13 @@ var APP_FILES = [
   // slot-text.js. What only the phone needs (plugin-value-list.js, plugin-value-reads.js) stays
   // off the page, whose URL every byte rides.
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-values.js'),
+  // How a Plugin value slot writes its values (window.ValueFormat: their Formats and Decimals),
+  // what it shows (window.PluginValueSlots: its values and slot text) and what it sends the watch
+  // (window.PluginValueText: its text, with the countdowns' marks, and its icon), each binding the
+  // ones before it while its body runs; plugin-value-page.js binds the last two while its runs.
+  path.join(ROOT, 'src/pkjs/status-bars/domain/value-format.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-slots.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-text.js'),
   path.join(ROOT, 'src/pkjs/calendar/domain/date-format.js'),
   // The weather condition slot's vocabulary (window.Condition, a leaf): the Status bars tab's
   // sample reads it while preview-status-bars.js' body runs, and blocks.js' list of every

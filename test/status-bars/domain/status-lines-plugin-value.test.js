@@ -1,13 +1,14 @@
 'use strict';
-// The Plugin value slots in a bake: each slot's own value another app's plugin serves, its text
-// (plugin-values.js textFor) on the text kind, after the icon its dialog picks (iconId), or with
-// its own icon id, which loads no drawing. Offered only where the Pebble app reads plugins, and
-// never on aplite.
+// The Plugin value slots in a bake: each slot's own values other apps' plugins serve, in its slot
+// text (plugin-value-text.js bakeSlot) on the Plugin value's own kind, after the icon its dialog
+// picks (iconId), or with its own icon id, which loads no drawing. Offered only where the Pebble
+// app reads plugins, and never on aplite.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const statusLines = require('../../../src/pkjs/status-bars/domain/status-lines.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { decodeLine } = require('../../helpers/status-line-bytes.js');
+const pluginText = require('../../../src/pkjs/status-bars/domain/plugin-value-text.js');
 const { reading } = require('../../helpers/plugin-host.js');
 const { pluginValueSlot } = require('../../helpers/status-slots.js');
 
@@ -39,7 +40,7 @@ function everywhere(more) {
   return Object.assign({}, ...TOP.map((key) => slot(key, more)));
 }
 const EVERYWHERE = everywhere();
-const TEXT = catalog.KINDS.TEXT;
+const KIND = catalog.KINDS.PLUGIN_TEXT;
 const ICON = catalog.ICONS.PLUGIN_TEXT;
 
 /** A payload the bake can read every slot from. */
@@ -87,10 +88,10 @@ function bakeTop(settings, plugin, watchInfo, now) {
   return { bytes: p.STATUS_LINE_3_UINT8, slots: decodeLine(p.STATUS_LINE_3_UINT8) };
 }
 
-test('the value on the text kind, with the icon id that loads no drawing, in every place of a bar', () => {
+test('the value on the Plugin value\'s own kind, with the icon id that loads no drawing, in every place of a bar', () => {
   const { slots } = bakeTop(EVERYWHERE, facts(value({ short: '87%', number: 87, unit: '%' })));
-  assert.deepEqual(slots, [{ kind: TEXT, icon: ICON, text: '87%' }, { kind: TEXT, icon: ICON, text: '87%' },
-    { kind: TEXT, icon: ICON, text: '87%' }]);
+  assert.deepEqual(slots, [{ kind: KIND, icon: ICON, text: '87%' }, { kind: KIND, icon: ICON, text: '87%' },
+    { kind: KIND, icon: ICON, text: '87%' }]);
 });
 
 test('the icon the Icon row picks, before the text in every place: one that turns in the form the value has', () => {
@@ -100,7 +101,7 @@ test('the icon the Icon row picks, before the text in every place: one that turn
   assert.deepEqual(icons(wifi, value({ short: 'Home', state: true })), [I.PV_WIFI, I.PV_WIFI, I.PV_WIFI]);
   assert.deepEqual(icons(wifi, value({ short: 'Home', state: false })), [I.PV_WIFI_OFF, I.PV_WIFI_OFF, I.PV_WIFI_OFF]);
   assert.deepEqual(bakeTop(wifi, facts(value({ short: 'Home', state: true }))).slots[0],
-    { kind: TEXT, icon: I.PV_WIFI, text: 'Home' }, 'on the text kind, its text as before');
+    { kind: KIND, icon: I.PV_WIFI, text: 'Home' }, 'on its own kind, its text as before');
   const later = new Date(NOW.getTime() + 13 * HOUR);
   assert.deepEqual(icons(wifi, value({ short: 'Home', state: true }), later), [I.PV_WIFI_OFF, I.PV_WIFI_OFF, I.PV_WIFI_OFF],
     'a value grown too old: off, beside --');
@@ -110,21 +111,21 @@ test('the icon the Icon row picks, before the text in every place: one that turn
   assert.deepEqual(icons(plug, null), [I.PV_PLUG, I.PV_PLUG, I.PV_PLUG], 'one that stays the same, read or not');
 });
 
-test('the Look: the text alone by default, the icon alone in the Icon look (-- beside it while there is no value), on the text kind either way', () => {
+test('the Look: the text alone by default, the icon alone in the Icon look (-- beside it while there is no value), on its own kind either way', () => {
   const I = catalog.ICONS;
   const on = value({ short: 'Home', state: true });
-  assert.deepEqual(bakeTop(everywhere({ icon: 'wifi' }), facts(on)).slots[0], { kind: TEXT, icon: ICON, text: 'Home' },
+  assert.deepEqual(bakeTop(everywhere({ icon: 'wifi' }), facts(on)).slots[0], { kind: KIND, icon: ICON, text: 'Home' },
     'an icon picked shows in no other Look than its own');
   assert.deepEqual(bakeTop(everywhere({ look: 'text', icon: 'wifi' }), facts(on)).slots[1],
-    { kind: TEXT, icon: ICON, text: 'Home' });
+    { kind: KIND, icon: ICON, text: 'Home' });
   const alone = everywhere({ look: 'icon', icon: 'wifi' });
-  assert.deepEqual(bakeTop(alone, facts(on)).slots, [0, 1, 2].map(() => ({ kind: TEXT, icon: I.PV_WIFI, text: '' })),
+  assert.deepEqual(bakeTop(alone, facts(on)).slots, [0, 1, 2].map(() => ({ kind: KIND, icon: I.PV_WIFI, text: '' })),
     'the icon alone: no text, in every place');
-  assert.deepEqual(bakeTop(alone, facts(null)).slots[0], { kind: TEXT, icon: I.PV_WIFI_OFF, text: '--' },
+  assert.deepEqual(bakeTop(alone, facts(null)).slots[0], { kind: KIND, icon: I.PV_WIFI_OFF, text: '--' },
     'not read: --, so the icon off is not a value that is off');
   assert.deepEqual(bakeTop(alone, facts(on), BASALT, new Date(NOW.getTime() + 13 * HOUR)).slots[0],
-    { kind: TEXT, icon: I.PV_WIFI_OFF, text: '--' }, 'grown too old: the same');
-  assert.deepEqual(bakeTop(everywhere({ look: 'icon' }), facts(on)).slots[0], { kind: TEXT, icon: I.PV_SWITCH, text: '' },
+    { kind: KIND, icon: I.PV_WIFI_OFF, text: '--' }, 'grown too old: the same');
+  assert.deepEqual(bakeTop(everywhere({ look: 'icon' }), facts(on)).slots[0], { kind: KIND, icon: I.PV_SWITCH, text: '' },
     'no icon picked: the Switch');
 });
 
@@ -135,16 +136,31 @@ test('each slot draws its value in its own Look; one with a plugin and no value 
     slot('statusTopRight', { id: WIFI, look: 'icon', icon: 'wifi' }));
   const kept = { [KEY]: value({ short: '87%' }), [PHONE + '/' + WIFI]: value({ short: 'Home', state: true },
     { source: PHONE + '/' + WIFI }) };
-  assert.deepEqual(bakeTop(S, facts(kept)).slots, [{ kind: TEXT, icon: ICON, text: '87%' },
-    { kind: TEXT, icon: I.PV_PLUG, text: '87%' }, { kind: TEXT, icon: I.PV_WIFI, text: '' }]);
+  assert.deepEqual(bakeTop(S, facts(kept)).slots, [{ kind: KIND, icon: ICON, text: '87%' },
+    { kind: KIND, icon: I.PV_PLUG, text: '87%' }, { kind: KIND, icon: I.PV_WIFI, text: '' }]);
   // A plugin none of whose values can be read leaves the Value on None: nothing is read for it.
   const none = Object.assign(pluginValueSlot('statusTopLeft', { plugin: PHONE, id: '', look: 'icon', icon: 'wifi' }),
     pluginValueSlot('statusTopMid', { plugin: PHONE, id: '', look: 'both', icon: 'plug' }),
     pluginValueSlot('statusTopRight', { plugin: PHONE, id: '' }));
   const asked = facts(null);
-  assert.deepEqual(bakeTop(none, asked).slots, [{ kind: TEXT, icon: I.PV_WIFI_OFF, text: '--' },
-    { kind: TEXT, icon: I.PV_PLUG, text: '--' }, { kind: TEXT, icon: ICON, text: '--' }]);
+  assert.deepEqual(bakeTop(none, asked).slots, [{ kind: KIND, icon: I.PV_WIFI_OFF, text: '--' },
+    { kind: KIND, icon: I.PV_PLUG, text: '--' }, { kind: KIND, icon: ICON, text: '--' }]);
   assert.deepEqual(asked.asked, [], 'no source to ask for');
+});
+
+test('a slot with its values set shows each in its Format in its slot text; a Time until goes as the mark the watch counts', () => {
+  const TIDE = '5a1d3c2e-9b8f-4e7d-a6c5-b4a3f2e1d0c9';
+  const TIDE_KEY = TIDE + '/tide/next_high/time';
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const at = NOW.getTime() + 80 * 60 * 1000;
+  const settings = { statusTopLeft: 'empty', statusTopRight: 'empty', statusTopMid: 'pluginValue',
+    [keys.values]: [PHONE + '!' + ID + '!1', TIDE + '!tide/next_high/time!1!until'].join('~'), [keys.text]: '{1} tide {2}' };
+  const f = facts({ [KEY]: value({ short: '87%', number: 87, unit: '%' }),
+    [TIDE_KEY]: value({ time: at, short: '13:20' }, { source: TIDE_KEY }) });
+  const { slots } = bakeTop(settings, f);
+  assert.deepEqual(slots[1], { kind: KIND, icon: ICON, text: '87% tide ' + pluginText.momentMark(at) });
+  assert.equal(pluginText.expandMarks(slots[1].text, NOW.getTime()), '87% tide 1h20\'', 'as the watch writes it');
+  assert.deepEqual(f.asked, [KEY, TIDE_KEY], 'each value\'s own source');
 });
 
 test('each place prints the value at its own room: a unit an edge has no room for is left off there', () => {
@@ -192,7 +208,7 @@ test('-- for no value, another source\'s, one too old, and one with nothing to p
   [null, value({ short: '87%' }, { source: PHONE + '/phone/phone_state/cell' }),
     value({ short: '87%' }, { at: NOW.getTime() - 3 * HOUR }), value({})].forEach((kept) => {
     const { slots } = bakeTop(EVERYWHERE, facts(kept));
-    assert.deepEqual(slots[0], { kind: TEXT, icon: ICON, text: '--' }, JSON.stringify(kept));
+    assert.deepEqual(slots[0], { kind: KIND, icon: ICON, text: '--' }, JSON.stringify(kept));
   });
   const { slots } = bakeTop(EVERYWHERE, facts(value({ short: '87%' }, { at: NOW.getTime() - 3 * HOUR + 1 })));
   assert.equal(slots[0].text, '87%', 'one just young enough');
@@ -215,7 +231,7 @@ test('each slot shows its own value, and the icon its own dialog picks', () => {
     slot('statusTopRight', { id: 'phone/phone_state/cell' }), { statusTopMid: 'date' });
   const { slots } = bakeTop(settings, facts({ [KEY]: value({ short: 'Home', state: true }),
     [CELL]: value({ short: 'LTE' }, { source: CELL }) }));
-  assert.deepEqual([slots[0], slots[2]], [{ kind: TEXT, icon: I.PV_WIFI, text: 'Home' }, { kind: TEXT, icon: ICON, text: 'LTE' }]);
+  assert.deepEqual([slots[0], slots[2]], [{ kind: KIND, icon: I.PV_WIFI, text: 'Home' }, { kind: KIND, icon: ICON, text: 'LTE' }]);
 });
 
 test('a slot\'s value shows for that slot\'s own Updates: one value too old in one slot shows in another', () => {

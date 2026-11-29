@@ -986,16 +986,16 @@ test('an answer that throws for one value still makes at once the reads the othe
   const h = bootTwoPlaces();
   h.complications = [FIRST_PLACE, Object.assign({}, TEMPERATURE, { property: 'humidity' })];
   pluginValueSource.complicationsChanged();
-  const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
-  const real = pluginValues.slotTextOf;
-  pluginValues.slotTextOf = function (pick) {
-    if (pick.id === 'preferences/complications/0') { throw new Error('a mishap'); }
+  const pluginText = require('../../../src/pkjs/status-bars/domain/plugin-value-text.js');
+  const real = pluginText.bakeSlot;
+  pluginText.bakeSlot = function (slot) {
+    if (slot.values[0].source === 'c0') { throw new Error('a mishap'); }
     return real.apply(this, arguments);
   };
   try {
     assert.throws(() => h.pebble.subs[0].push(weather(['21\u00b0', '4\u00b0'])), /a mishap/);
   } finally {
-    pluginValues.slotTextOf = real;
+    pluginText.bakeSlot = real;
   }
   assert.equal(h.pebble.subs.length, 2, 'not a minute later');
   assert.ok(h.pebble.subs[1].request.properties.includes('humidity'), 'the second place\'s new reading');

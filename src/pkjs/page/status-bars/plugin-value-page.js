@@ -58,6 +58,8 @@
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var slotIcons = node ? require('./status-slot-icons.js') : window.StatusSlotIcons;
     var knownValues = node ? require('../../status-bars/domain/known-values.js') : window.KnownValues;
+    var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
+    var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
     // What the slot shows while it has no value to show (status-lines.js formatValue).
     var NONE_SHOWN = pluginValues.textFor(null, catalog.CAPS.MID_TEXT_MAX);
     // The Value row's hint while the Preferences plugin is picked: where the complications are
@@ -862,19 +864,31 @@
     }
 
     /**
-     * @param {Object} pick What a slot picks (plugin-values.js pickOf).
+     * What a Plugin value slot sends the watch now, as the bake writes it (plugin-value-text.js
+     * bakeSlot): its values (plugin-value-slots.js slotOf), each with the reading of the value
+     * read last that it shows now (plugin-values.js shownFrom).
+     * @param {Object} S Settings.
+     * @param {number} cap The slot's byte cap.
+     * @param {string} slotKey The slot's settings key.
      * @param {number} now Now, in epoch milliseconds.
-     * @returns {?Object} The reading of the value read last that the slot shows now
-     *   (plugin-values.js shownReading), or null.
+     * @returns {{text: string, icon: number}} Its text, with its time marks, and its icon id.
      */
-    function shownNow(pick, now) {
-        return pluginValues.shownReading(lastValue(pick), pick, now);
+    function bakedNow(S, cap, slotKey, now) {
+        var slot = pluginSlots.slotOf(S, slotKey);
+        var values = userData().pluginValues;
+        var readings = slot.values.map(function (value) {
+            var source = pluginSlots.sourceOfValue(value);
+            var kept = source && values && Object.prototype.hasOwnProperty.call(values, source.key)
+                ? values[source.key] : null;
+            return source ? pluginValues.shownFrom(kept, source, slot.every, now) : null;
+        });
+        return pluginText.bakeSlot(slot, readings, cap, S, now);
     }
 
     /**
-     * A Plugin value slot's text in the bars' pictures (preview-status-bars.js): the value read
-     * last of its source at the slot's bytes, as the bake prints it in the slot's Look while the
-     * watch shows it (plugin-values.js slotTextOf); else what the slot shows without one.
+     * A Plugin value slot's text in the bars' pictures (preview-status-bars.js): as the watch
+     * shows it now (bakedNow), its countdowns written as the watch writes them
+     * (plugin-value-text.js expandMarks); '--' while none of its values is read.
      * @param {Object} S Settings.
      * @param {number} cap The slot's byte cap.
      * @param {string} slotKey The slot's settings key.
@@ -882,12 +896,11 @@
      */
     function barText(S, cap, slotKey) {
         var now = Date.now();
-        var pick = pluginValues.pickOf(S, slotKey);
-        return pluginValues.slotTextOf(pick, shownNow(pick, now), cap, S, now);
+        return pluginText.expandMarks(bakedNow(S, cap, slotKey, now).text, now);
     }
 
     /**
-     * A Plugin value slot's icon in the bars' pictures: the form its icon takes for the value
+     * A Plugin value slot's icon in the bars' pictures: the form its icon takes for the values
      * barText prints, as the bake picks it.
      * @param {Object} S Settings.
      * @param {string} slotKey The slot's settings key.
@@ -895,8 +908,7 @@
      *   drawing in the Text look.
      */
     function barIcon(S, slotKey) {
-        var pick = pluginValues.pickOf(S, slotKey);
-        return pluginValues.iconId(pick, shownNow(pick, Date.now()));
+        return bakedNow(S, catalog.CAPS.MID_TEXT_MAX, slotKey, Date.now()).icon;
     }
 
     /**

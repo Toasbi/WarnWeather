@@ -310,21 +310,54 @@
     }
 
     /**
+     * A number's text in a format, in its parts, which a slot's text fits apart
+     * (plugin-value-text.js: a decimal less, then the unit left off).
+     * @typedef {Object} NumberParts
+     * @property {string} lead What comes before its digits: its sign, and in Auto its currency.
+     * @property {string} digits Its digits with its decimals and separators ('1,234.5', '1.2k').
+     * @property {string} trail What comes after them: its unit in Auto, '' for none.
+     * @property {string} point Its decimal point, '.' or ','.
+     */
+
+    /**
+     * @param {?Object} reading A reading, or null for none.
+     * @param {string} format A format code (FORMATS), '' for Auto.
+     * @returns {string} The format it is written in: the one asked for where its shape offers it
+     *   (formatsOf), else Auto.
+     */
+    function formatFor(reading, format) {
+        return formatsOf(reading).indexOf(format) !== -1 ? format : '';
+    }
+
+    /**
+     * @param {Object} reading A reading whose shape is a number's (takesDecimals).
+     * @param {string} format '', bare or short (formatFor). @param {string} dec A Decimals choice.
+     * @returns {?NumberParts} Its number in that format: Auto with its marks, bare and short with
+     *   its sign alone; null in Auto where its short text is words beside the number, which it
+     *   is written as (numberText).
+     */
+    function numberParts(reading, format, dec) {
+        var number = numberIn(reading);
+        var sign = number.lead.replace(/[^+\-−]/g, '');
+        if (format === 'short') {
+            return {lead: sign, digits: shortNumber(Math.abs(number.value), dec, number.point), trail: '',
+                point: number.point};
+        }
+        if (format === 'bare') { return {lead: sign, digits: digitsOf(number, dec), trail: '', point: number.point}; }
+        if (!number.fromText && pluginValues.oneLine(reading.short)) { return null; }
+        return {lead: number.lead, digits: digitsOf(number, dec), trail: number.trail, point: number.point};
+    }
+
+    /**
      * @param {Object} reading A reading whose shape is a number's. @param {string} format '', bare
      *   or short. @param {string} dec A Decimals choice. @param {number} cap The slot's bytes.
      * @param {?Object} settings Settings. @param {number} nowMs Now.
-     * @returns {string} Its number in that format: Auto with its marks, or the plugin's words
-     *   where its short text is words beside the number; bare and short with its sign alone.
+     * @returns {string} Its number in that format (numberParts), or the plugin's words where its
+     *   short text is words beside the number.
      */
     function numberText(reading, format, dec, cap, settings, nowMs) {
-        var number = numberIn(reading);
-        var sign = number.lead.replace(/[^+\-−]/g, '');
-        if (format === 'short') { return sign + shortNumber(Math.abs(number.value), dec, number.point); }
-        if (format === 'bare') { return sign + digitsOf(number, dec); }
-        if (!number.fromText && pluginValues.oneLine(reading.short)) {
-            return pluginValues.unfitText(reading, cap, settings, nowMs);
-        }
-        return number.lead + digitsOf(number, dec) + number.trail;
+        var parts = numberParts(reading, format, dec);
+        return parts ? parts.lead + parts.digits + parts.trail : pluginValues.unfitText(reading, cap, settings, nowMs);
     }
 
     /**
@@ -342,7 +375,7 @@
      */
     function valueText(reading, format, dec, cap, settings, nowMs) {
         var shape = shapeOf(reading);
-        var picked = formatsOf(reading).indexOf(format) !== -1 ? format : '';
+        var picked = formatFor(reading, format);
         var at;
         if (!shape) { return '--'; }
         if (takesDecimals(reading)) { return numberText(reading, picked, dec, cap, settings, nowMs); }
@@ -363,6 +396,8 @@
         shapeOf: shapeOf,
         formatsOf: formatsOf,
         takesDecimals: takesDecimals,
+        formatFor: formatFor,
+        numberParts: numberParts,
         shortNumber: shortNumber,
         untilText: untilText,
         untilMinutes: untilMinutes,

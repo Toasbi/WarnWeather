@@ -29,14 +29,14 @@ var PRESERVED_SETTING_KEYS = ['owmApiKey', 'yandexApiKey', 'tomorrowioApiKey', '
 /**
  * The settings a log line hides (redactForLog): the credentials, each place the user typed, the
  * watch's location and the Weather tab's saved places, since a log never says where the user is,
- * and of each slot's Plugin value (status-line-catalog.js pluginValueKeys) the instance it picks,
- * the id of another app's room, device or place, which is its data, and the label, the user's own
- * words.
+ * and of each slot's Plugin value (status-line-catalog.js pluginValueKeys) the values, which name
+ * another app's rooms, devices or places, its data, and the slot text, the user's own words; and of
+ * the settings a slot kept before it had values, the instance it picks and the label.
  */
 var LOG_HIDDEN_KEYS = PRESERVED_SETTING_KEYS.concat(['location'], weatherTabModel.SLOT_KEYS,
     statusCatalog.everySlotKey().reduce(function (hidden, slotKey) {
         var keys = statusCatalog.pluginValueKeys(slotKey);
-        return hidden.concat([keys.instance, keys.label]);
+        return hidden.concat([keys.values, keys.text, keys.instance, keys.label]);
     }, []));
 
 /**

@@ -16,6 +16,8 @@ var onDemand = require('./on-demand.js');
 var condition = require('../../weather/domain/condition.js');
 var batteryDays = require('./battery-days.js');
 var pluginValues = require('./plugin-values.js');
+var pluginSlots = require('./plugin-value-slots.js');
+var pluginText = require('./plugin-value-text.js');
 var skySlots = require('./sky-slots.js');
 var moonItem = require('./moon-item.js');
 
@@ -182,8 +184,9 @@ var isoWeek = slotText.isoWeek;
  * @property {?number} batteryDays The whole days the watch battery's text shows (its Text
  *   and Icon + text looks), in place of the percentage or beside it (battery-days.js
  *   daysLeft); null when it shows the percentage alone.
- * @property {Object<string, ?Object>} pluginReadings The reading each Plugin value slot shows
- *   (plugin-values.js shownReading), by its settings key; a slot without one shows none.
+ * @property {Object<string, {slot: Object, readings: Array<?Object>}>} pluginSlots What each
+ *   Plugin value slot shows (plugin-value-slots.js slotOf) and the reading each of its values
+ *   shows (plugin-values.js shownFrom), by its settings key; a slot without them shows none.
  * @property {?Object} sky What the sun and moon slots the bake shows read (sky-slots.js
  *   readingsAt); null while it shows none.
  */
@@ -193,24 +196,30 @@ var isoWeek = slotText.isoWeek;
  * @param {Date} now The current time.
  * @param {?Object} phone The phone's battery reading, or null.
  * @param {?number} [days] The watch battery's days left to show, or null.
- * @param {?Object<string, ?Object>} [pluginReadings] Each Plugin value slot's reading, by its
- *   settings key, or none.
+ * @param {?Object<string, {slot: Object, readings: Array<?Object>}>} [pluginSlots] Each Plugin
+ *   value slot's values and their readings, by its settings key, or none.
  * @param {?Object} [sky] The sun and moon slots' readings (sky-slots.js readingsAt), or null.
  * @returns {BakeEnv}
  */
-function bakeEnv(now, phone, days, pluginReadings, sky) {
+function bakeEnv(now, phone, days, pluginSlots, sky) {
   return { now: now, nowSec: now.getTime() / 1000, phone: phone || null,
-    batteryDays: typeof days === 'number' ? days : null, pluginReadings: pluginReadings || {},
+    batteryDays: typeof days === 'number' ? days : null, pluginSlots: pluginSlots || {},
     sky: sky || null };
 }
 
 /**
+ * What a Plugin value slot sends the watch (plugin-value-text.js bakeSlot), from its values and
+ * the readings the bake read for them; with no reading where it read none.
  * @param {BakeEnv} bake The bake's environment.
+ * @param {Object} settings Clay settings blob
  * @param {string} slotKey A Plugin value slot's settings key.
- * @returns {?Object} The reading the slot shows, or null for none.
+ * @param {number} cap The slot's bytes.
+ * @returns {{text: string, icon: number}} Its text, with its time marks, and its icon id.
  */
-function pluginReadingOf(bake, slotKey) {
-  return Object.prototype.hasOwnProperty.call(bake.pluginReadings, slotKey) ? bake.pluginReadings[slotKey] : null;
+function pluginValueBaked(bake, settings, slotKey, cap) {
+  var shown = Object.prototype.hasOwnProperty.call(bake.pluginSlots, slotKey) ? bake.pluginSlots[slotKey] : null;
+  return pluginText.bakeSlot(shown ? shown.slot : pluginSlots.slotOf(settings, slotKey), shown ? shown.readings : [],
+    cap, settings, bake.now.getTime());
 }
 
 /**
@@ -363,14 +372,11 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   }
   // The ISO week, where the phone bakes it (slot-text.js wireKind: aplite).
   if (code === 'week') { return 'W' + isoWeek(bake.now); }
-  // A value another app's plugin serves, the slot's own, as the slot prints it in its Look
-  // (plugin-values.js slotTextOf, textFor): a moment in the user's clock format, as the sun slot,
-  // with its day on another day than the bake's; '--' until it is read, and once it is too old,
-  // in every Look; else none in the Icon look, whose icon alone shows it.
-  if (code === 'pluginValue') {
-    return pluginValues.slotTextOf(pluginValues.pickOf(settings, slotKey), pluginReadingOf(bake, slotKey), cap,
-      settings, bake.now.getTime());
-  }
+  // Values other apps' plugins serve, the slot's own, in its slot text as its Look prints it
+  // (plugin-value-text.js bakeSlot): each in its Format, a Time until as a mark the watch counts
+  // down; '--' until they are read, and once they are too old; none in the Icon look, whose icon
+  // alone shows them.
+  if (code === 'pluginValue') { return pluginValueBaked(bake, settings, slotKey, cap).text; }
   return '--';
 }
 
@@ -508,11 +514,9 @@ function iconFor(code, item, payload, settings, env, bake, slotKey) {
   if (code === 'battery' && slotText.batteryLook(settings, env) === 'both') {
     return catalog.ICONS.DRAWN_BATTERY;
   }
-  // The Plugin value's icon (the slot's dialog's Icon row), in the form the value shows: the
-  // Text look loads no drawing.
-  if (code === 'pluginValue') {
-    return pluginValues.iconId(pluginValues.pickOf(settings, slotKey), pluginReadingOf(bake, slotKey));
-  }
+  // The Plugin value's icon (the slot's dialog's Icon row), in the form its first value that is
+  // on or off shows: the Text look loads no drawing.
+  if (code === 'pluginValue') { return pluginValueBaked(bake, settings, slotKey, catalog.CAPS.MID_TEXT_MAX).icon; }
   if (skySlots.isSky(code)) { return skySlots.iconOf(code, bake.sky, settings); }
   return item.icon;
 }
@@ -717,6 +721,26 @@ function pluginValueSlots(lines, settings, env) {
 }
 
 /**
+ * The slots of the given lines that show the Plugin value, each with what it shows
+ * (plugin-value-slots.js slotOf), whether it has values or not.
+ * @param {Array<Object>} lines catalog line definitions
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment
+ * @returns {Array<{slotKey: string, slot: Object}>} In the lines' order.
+ */
+function pluginValueModels(lines, settings, env) {
+  var out = [];
+  for (var l = 0; l < lines.length; l++) {
+    for (var s = 0; s < 3; s++) {
+      if (slotCode(lines[l], s, settings, env) === 'pluginValue') {
+        out.push({ slotKey: lines[l].slots[s], slot: pluginSlots.slotOf(settings, lines[l].slots[s]) });
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * @param {Object} settings Clay settings blob
  * @param {string} slotKey A slot that holds the Plugin value.
  * @returns {?{slotKey: string, pick: Object, source: Object}} What it picks (plugin-values.js
@@ -910,18 +934,22 @@ function buildStatusLines(payload, settings, watchInfo, now, facts) {
   // Likewise the estimate of the days the watch has left: none once it is too old at this instant.
   var estimate = watch && watch.estimate && showsBatteryDays(lines, settings, env)
     ? watch.estimate() : null;
-  // And each Plugin value slot's value: none once it is too old at this instant for the slot,
-  // or another source's.
-  var readings = {};
+  // And each Plugin value slot's values, each with its reading: none once it is too old at this
+  // instant, or another source's.
+  var shownSlots = {};
   if (env.plugins && plugin.valueOf) {
-    pluginValueSlots(lines, settings, env).forEach(function (slot) {
-      readings[slot.slotKey] = pluginValues.shownReading(plugin.valueOf(slot.source), slot.pick, now.getTime());
+    pluginValueModels(lines, settings, env).forEach(function (shown) {
+      shown.readings = shown.slot.values.map(function (value) {
+        var source = pluginSlots.sourceOfValue(value);
+        return source ? pluginValues.shownFrom(plugin.valueOf(source), source, shown.slot.every, now.getTime()) : null;
+      });
+      shownSlots[shown.slotKey] = shown;
     });
   }
   // And the sun and moon slots' readings, each worked out once for every slot that shows it,
   // from the place read at most once for the bake.
   var place = placeOnce(facts);
-  var bake = bakeEnv(now, reading, batteryDays.daysLeft(estimate, now.getTime()), readings,
+  var bake = bakeEnv(now, reading, batteryDays.daysLeft(estimate, now.getTime()), shownSlots,
     skyReadings(lines, settings, env, now, place));
   for (var l = 0; l < lines.length; l++) {
     var line = lines[l];
