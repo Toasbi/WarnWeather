@@ -1155,8 +1155,8 @@ const HEIGHT = {
 // 1-10 / 11-30 / 31-60 / 61-100 %, cloud 10-29 / 30-59 / 60-89 / 90-100 %, and wind,
 // gusts and UV from 1, 30, 60 and 90 % up their scale (UV 11: 3.3, 6.6, 9.9).
 const STRIPE = {
-  precip_prob: 'The color gets stronger in four steps: 1–10%, 11–30%, 31–60% and 61–100% chance of rain.',
-  cloud: 'The color gets stronger in four steps: 10–29%, 30–59%, 60–89% and 90–100% of the sky covered.',
+  precip_prob: 'The color gets stronger in four steps: 1–10%, 11–30%, 31–60%, and 61–100% chance of rain.',
+  cloud: 'The color gets stronger in four steps: 10–29%, 30–59%, 60–89%, and 90–100% of the sky covered.',
   wind: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
   gust: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
   uv: 'The color steps up at UV 3.3 and 6.6, with full color from UV 9.9.'
@@ -1254,7 +1254,7 @@ test('line-style hint: every metric x style reads height for curves and marks, c
   // Spelled out once, so the composed copy reads as written.
   const S = { secondaryLine: 'precip_prob', secondaryLineStyle: 'stripeBottom' };
   assert.equal(hintOf('secondaryLineStyle', S, STYLED_ENV), 'The color gets stronger in four steps: 1–10%, 11–30%, '
-    + '31–60% and 61–100% chance of rain. The stripe has one cell per hour. It sits under the zero line, where bars '
+    + '31–60%, and 61–100% chance of rain. The stripe has one cell per hour. It sits under the zero line, where bars '
     + 'and lines never cover it.');
   assert.equal(hintOf('secondaryLineStyle', { secondaryLine: 'uv', secondaryLineStyle: 'x' }, STYLED_ENV),
     'Half height is UV 5.5, full height is UV 11 (extreme). The marks line up with the rain bars.');
@@ -2284,7 +2284,7 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
     + ' active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is'
     + ' disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose'
     + ' which status bars show it, on the left or the right.'
-    + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust or UV'
+    + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV'
     + ' line to Alert (<button type="button" class="txt-link" data-goto-tab="graphs" data-goto-pane="forecast">'
     + 'Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>');
   assert.equal(sec.intro.indexOf('data-action'), -1, 'no inline reset in the intro any more');

@@ -85,8 +85,9 @@ function swatchReadout(hex, live) {
 function nbClass(mode) { return mode === 'loose' ? ' nbl' : (mode ? ' nb' : ''); }
 
 /**
- * Names as a sentence lists them: "Default", "Default and Flick 1", "Default, Flick 1 and
+ * Names as a sentence lists them: "Default", "Default and Flick 1", "Default, Flick 1, and
  * Flick 2" ('' for none), or with another word before the last ("the calendar or the clock").
+ * Three names or more take a comma before the last word too, as PatternFly writes a list.
  * Plain text, as given: escape the result where it goes into HTML.
  *
  * @param {string[]} names The names.
@@ -94,8 +95,9 @@ function nbClass(mode) { return mode === 'loose' ? ' nbl' : (mode ? ' nb' : '');
  * @returns {string}
  */
 function andList(names, word) {
-  return names.length > 1
-    ? names.slice(0, -1).join(', ') + ' ' + (word || 'and') + ' ' + names[names.length - 1] : names.join('');
+  var last = names.length - 1;
+  if (last < 1) { return names.join(''); }
+  return names.slice(0, last).join(', ') + (last > 1 ? ',' : '') + ' ' + (word || 'and') + ' ' + names[last];
 }
 
 /**

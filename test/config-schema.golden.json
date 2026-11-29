@@ -625,7 +625,7 @@
                   }
                 },
                 "onChange": "nightHoursSync",
-                "hint": "Used by Dim backlight, Night theme and Battery saver.",
+                "hint": "Used by Dim backlight, Night theme, and Battery saver.",
                 "hintFrom": {
                   "resolver": "nightHoursHint"
                 },
@@ -3543,7 +3543,7 @@
           {
             "id": "yourBars",
             "title": "Your status bars",
-            "intro": "Each status bar has a left, middle and right slot. Tap a bar to change its slots and the rest of its settings.",
+            "intro": "Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of its settings.",
             "block": "barsList",
             "items": []
           },
@@ -8235,7 +8235,7 @@
               },
               {
                 "type": "staticText",
-                "text": "The slot can show how many days your watch has left. The estimate comes from the Muninn plugin, part of the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch. To show the days, set Look to Icon + text or Text, then set Value selection to Days left or Both.",
+                "text": "The slot can show how many days your watch has left. The estimate comes from the Muninn plugin, part of the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch. To show the days, set Look to Icon + text or Text, and then set Value selection to Days left or Both.",
                 "showWhen": {
                   "all": [
                     {
@@ -10388,7 +10388,7 @@
             "showWhen": {
               "env": "onDemand"
             },
-            "intro": "An alert shows at the edge of a status bar only when it reaches its warn level or is active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars show it, on the left or the right.<p class=\"intro-more\">The warn level works on the graph too. Set the Visible values of a wind, gust or UV line to Alert (<button type=\"button\" class=\"txt-link\" data-goto-tab=\"graphs\" data-goto-pane=\"forecast\">Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>",
+            "intro": "An alert shows at the edge of a status bar only when it reaches its warn level or is active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars show it, on the left or the right.<p class=\"intro-more\">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV line to Alert (<button type=\"button\" class=\"txt-link\" data-goto-tab=\"graphs\" data-goto-pane=\"forecast\">Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>",
             "items": [
               {
                 "type": "button",
@@ -11872,7 +11872,7 @@
                     ]
                   }
                 },
-                "text": "By default, warn is at 100, the level of the <a target='_blank' href='https://www.airnow.gov/aqi/aqi-basics/'>US health standard for short-term exposure</a>. Above it, the US EPA rates the air unhealthy for sensitive groups, such as children, older adults and people with heart or lung disease. Danger is at 150. Above it, the air is rated unhealthy and the general public can be affected too."
+                "text": "By default, warn is at 100, the level of the <a target='_blank' href='https://www.airnow.gov/aqi/aqi-basics/'>US health standard for short-term exposure</a>. Above it, the US EPA rates the air unhealthy for sensitive groups, such as children, older adults, and people with heart or lung disease. Danger is at 150. Above it, the air is rated unhealthy and the general public can be affected too."
               },
               {
                 "showWhen": {
@@ -12963,7 +12963,7 @@
               {
                 "type": "subheader",
                 "text": "Lines",
-                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24 or up to 66 hours under Forecast length. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
+                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to 66 hours under Forecast length. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
               },
               {
                 "type": "sheet",
@@ -13058,8 +13058,8 @@
                 "hintFrom": {
                   "resolver": "colorNoteHint",
                   "args": {
-                    "colorNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10 and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow.",
-                    "bwNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10 and 40 mm/h."
+                    "colorNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow.",
+                    "bwNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h."
                   }
                 },
                 "hintTailFrom": {
@@ -17074,7 +17074,7 @@
                 "hintFrom": {
                   "resolver": "radarColorHint",
                   "args": {
-                    "note": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10 and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow."
+                    "note": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow."
                   }
                 },
                 "capabilities": [
@@ -17108,7 +17108,7 @@
               },
               {
                 "type": "staticText",
-                "text": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10 and 40 mm/h.",
+                "text": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h.",
                 "hinted": true,
                 "showWhen": {
                   "all": [
@@ -17880,7 +17880,7 @@
                 "defaultValue": "",
                 "suffixAction": "testTomorrowioKey",
                 "suffixLabel": "Test",
-                "hint": "<a target='_blank' href='https://app.tomorrow.io/signup'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b><button type=\"button\" class=\"copybtn\" data-copy=\"https://app.tomorrow.io/development/keys\" title=\"Copy the API-keys page link\" aria-label=\"Copy the API-keys page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy your key, paste it here and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io's mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser's desktop-site mode.</b>",
+                "hint": "<a target='_blank' href='https://app.tomorrow.io/signup'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b><button type=\"button\" class=\"copybtn\" data-copy=\"https://app.tomorrow.io/development/keys\" title=\"Copy the API-keys page link\" aria-label=\"Copy the API-keys page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy your key, paste it here, and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io's mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser's desktop-site mode.</b>",
                 "showWhen": {
                   "key": "provider",
                   "eq": "tomorrowio"
@@ -17947,7 +17947,7 @@
                 "defaultValue": "",
                 "suffixAction": "testRainbowKey",
                 "suffixLabel": "Test",
-                "hint": "<b>How to get a key:</b><br>1. <a target='_blank' href='https://developer.rainbow.ai/signup/'>Sign up at developer.rainbow.ai</a>. Rainbow asks for a credit card, but the first 5,000 calls each month are free.<br>2. Open your <a target='_blank' href='https://developer.rainbow.ai/profile'>profile page</a><button type=\"button\" class=\"copybtn\" data-copy=\"https://developer.rainbow.ai/profile\" title=\"Copy the profile page link\" aria-label=\"Copy the profile page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy the API key and paste it here.<br>3. Tap Test.<br>Keep \"Fit update interval to rate limit\" on and the watch stays within the free 5,000 calls.",
+                "hint": "<b>How to get a key:</b><br>1. <a target='_blank' href='https://developer.rainbow.ai/signup/'>Sign up at developer.rainbow.ai</a>. Rainbow asks for a credit card, but the first 5,000 calls each month are free.<br>2. Open your <a target='_blank' href='https://developer.rainbow.ai/profile'>profile page</a><button type=\"button\" class=\"copybtn\" data-copy=\"https://developer.rainbow.ai/profile\" title=\"Copy the profile page link\" aria-label=\"Copy the profile page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy the API key, and paste it here.<br>3. Tap Test.<br>Keep \"Fit update interval to rate limit\" on and the watch stays within the free 5,000 calls.",
                 "showWhen": {
                   "all": [
                     {
@@ -18012,7 +18012,7 @@
                 "defaultValue": "",
                 "suffixAction": "testTomorrowioKey",
                 "suffixLabel": "Test",
-                "hint": "<a target='_blank' href='https://app.tomorrow.io/signup'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b><button type=\"button\" class=\"copybtn\" data-copy=\"https://app.tomorrow.io/development/keys\" title=\"Copy the API-keys page link\" aria-label=\"Copy the API-keys page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy your key, paste it here and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io's mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser's desktop-site mode.</b>",
+                "hint": "<a target='_blank' href='https://app.tomorrow.io/signup'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b><button type=\"button\" class=\"copybtn\" data-copy=\"https://app.tomorrow.io/development/keys\" title=\"Copy the API-keys page link\" aria-label=\"Copy the API-keys page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy your key, paste it here, and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io's mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser's desktop-site mode.</b>",
                 "showWhen": {
                   "all": [
                     {
@@ -18155,7 +18155,7 @@
                 "more": true,
                 "hintByValue": {
                   "provider": "Uses the feels-like value your weather service reports. For some services it equals the air temperature in mild weather. Services without one use Steadman.",
-                  "steadman": "Calculates feels-like from air temperature, humidity and wind, the same way on every provider, so it differs from the temperature all year round."
+                  "steadman": "Calculates feels-like from air temperature, humidity, and wind, the same way on every provider, so it differs from the temperature all year round."
                 }
               }
             ]
@@ -18214,12 +18214,12 @@
               {
                 "type": "readout",
                 "label": "Privacy",
-                "hint": "While Share anonymous telemetry is on, WarnWeather sends: whether each weather update worked and how long it took, the weather provider, a rough country, the app and watch versions, and which settings are used. It never sends your location, the places you type, your API keys or any health data: steps, sleep and heart rate stay on the watch. Your account and watch are stored only as one-way hashes."
+                "hint": "While Share anonymous telemetry is on, WarnWeather sends: whether each weather update worked and how long it took, the weather provider, a rough country, the app and watch versions, and which settings are used. It never sends your location, the places you type, your API keys, or any health data: steps, sleep, and heart rate stay on the watch. Your account and watch are stored only as one-way hashes."
               },
               {
                 "type": "readout",
                 "label": "Data sources",
-                "hint": "Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdienst (via Bright Sky), OpenWeather, Tomorrow.io, Weather Underground, Yandex Weather.<br>Rain radar: Deutscher Wetterdienst, MET Norway, Rainbow.ai, Tomorrow.io.<br>Air quality: Open-Meteo.com with Copernicus Atmosphere Monitoring Service data, and the World Air Quality Index Project with the environmental agencies of its stations.<br>Pollen: Deutscher Wetterdienst, and Open-Meteo.com with Copernicus Atmosphere Monitoring Service data.<br>Places: town names powered by Esri, place search by Open-Meteo.com (GeoNames) and LocationIQ.com.<br>Public holidays: Nager.Date.<br>Data from Open-Meteo.com, MET Norway and the Copernicus Atmosphere Monitoring Service is licensed under <a target='_blank' href='https://creativecommons.org/licenses/by/4.0/'>CC BY 4.0</a>, GeoNames data too. Weather data &copy; OpenWeather."
+                "hint": "Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdienst (via Bright Sky), OpenWeather, Tomorrow.io, Weather Underground, Yandex Weather.<br>Rain radar: Deutscher Wetterdienst, MET Norway, Rainbow.ai, Tomorrow.io.<br>Air quality: Open-Meteo.com with Copernicus Atmosphere Monitoring Service data, and the World Air Quality Index Project with the environmental agencies of its stations.<br>Pollen: Deutscher Wetterdienst, and Open-Meteo.com with Copernicus Atmosphere Monitoring Service data.<br>Places: town names powered by Esri, place search by Open-Meteo.com (GeoNames) and LocationIQ.com.<br>Public holidays: Nager.Date.<br>Data from Open-Meteo.com, MET Norway, and the Copernicus Atmosphere Monitoring Service is licensed under <a target='_blank' href='https://creativecommons.org/licenses/by/4.0/'>CC BY 4.0</a>, GeoNames data too. Weather data &copy; OpenWeather."
               }
             ]
           },

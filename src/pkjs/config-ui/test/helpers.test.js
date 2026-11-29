@@ -109,3 +109,13 @@ test('deriveDefaults never seeds a sticky:false item, which a save never stores 
   ] }] }] };
   assert.deepEqual(defaults.deriveDefaults(SCH), { plain: 'a' });
 });
+
+test('andList: names as a sentence lists them, with a comma before the last word from three names on', () => {
+  const html = require('../lib/html.js');
+  assert.equal(html.andList([]), '');
+  assert.equal(html.andList(['Default']), 'Default');
+  assert.equal(html.andList(['Default', 'Flick 1']), 'Default and Flick 1');
+  assert.equal(html.andList(['Default', 'Flick 1', 'Flick 2']), 'Default, Flick 1, and Flick 2');
+  assert.equal(html.andList(['the calendar', 'the clock'], 'or'), 'the calendar or the clock');
+  assert.equal(html.andList(['UV', 'gusts', 'pollen'], 'or'), 'UV, gusts, or pollen');
+});

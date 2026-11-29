@@ -365,7 +365,7 @@ test('the sun and moon tip names the three slots and what the Moon phase dialog 
   const tip = featureTips.TIPS.find((t) => t.id === 'sunAndMoon');
   assert.equal(featureTips.TIPS.find((t) => t.since === tip.since), tip, 'the first of its release\'s');
   const [moon, twilight, dayLength] = ['moon', 'twilight', 'dayLength'].map((code) => catalog.byCode(code).label);
-  assert.ok(tip.html.indexOf('Set a slot to ' + moon + ', ' + twilight + ' or ' + dayLength + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('Set a slot to ' + moon + ', ' + twilight + ', or ' + dayLength + '.') !== -1, tip.html);
   assert.ok(tip.html.indexOf('Tap Edit beside ' + moon + ' to show how much of the moon is lit or the day of '
     + 'the next full moon.') !== -1, tip.html);
   // The Moon phase dialog's Shows row offers the two the tip names, beside the phase's name.
@@ -394,7 +394,7 @@ test('the moon item tip names the Alerts tab, its Sky card and the dialog\'s row
   const row = (key) => dialog.items.find((i) => i.messageKey === key);
   assert.deepEqual(row('moonItemShow').options.map((o) => o[0]),
     ['Always', 'At full moon', 'At new moon', 'At new and full moon']);
-  assert.match(tip.html, /at full moon, at new moon or every day/);
+  assert.match(tip.html, /at full moon, at new moon, or every day/);
   assert.deepEqual(row('moonItemDays').options.find((o) => o[1] === 'tomorrow'), ['Today + tomorrow', 'tomorrow']);
   assert.match(tip.html, /Pick Today \+ tomorrow under Days/);
   assert.deepEqual(tip.open, { sheet: 'odMoon' }, 'Show me opens the dialog');

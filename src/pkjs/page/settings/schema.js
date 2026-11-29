@@ -898,10 +898,10 @@ var MULTICOLOR_HINT = 'Colors each part of a bar by how heavy the rain is:' + SW
 var WHITE_HINT = 'Shows every bar in a single color.';
 // Full-width note between the Bars and Bar color controls (its own staticText) so the prose isn't
 // cramped in a control's left column. Color watches only; B/W uses BW_LEGEND.
-var SCALE_NOTE = 'The bars don\'t scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10 and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow.';
+var SCALE_NOTE = 'The bars don\'t scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow.';
 // B/W watches hide the color picker (no colors to choose), so this stands in for COLOR_LEGEND
 // there: text-only, since height is the only encoding (no color steps to show).
-var BW_LEGEND = 'The bars don\'t scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10 and 40 mm/h.';
+var BW_LEGEND = 'The bars don\'t scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h.';
 // The data sources' credits their terms ask for where their data is picked: Tomorrow.io a
 // linked "Powered by Tomorrow.io" (weather-sources-schema.js, beside the Provider's rationale
 // that carries it too), the air quality sources theirs (Open-Meteo's model runs on
@@ -912,8 +912,8 @@ var OPENMETEO_AQI_CREDIT = 'Data from Open-Meteo.com and the Copernicus Atmosphe
 var WAQI_CREDIT = 'Data from the World Air Quality Index Project and the environmental agencies of its stations.';
 var PRIVACY_TEXT = 'While Share anonymous telemetry is on, WarnWeather sends: whether each '
     + 'weather update worked and how long it took, the weather provider, a rough country, the app and watch '
-    + 'versions, and which settings are used. It never sends your location, the places you type, your API keys '
-    + 'or any health data: steps, sleep and heart rate stay on the watch. Your account and watch are stored only '
+    + 'versions, and which settings are used. It never sends your location, the places you type, your API keys, '
+    + 'or any health data: steps, sleep, and heart rate stay on the watch. Your account and watch are stored only '
     + 'as one-way hashes.';
 var CC_BY = '<a target=\'_blank\' href=\'https://creativecommons.org/licenses/by/4.0/\'>CC BY 4.0</a>';
 var DATA_SOURCES_TEXT = 'Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdienst (via Bright Sky), OpenWeather, Tomorrow.io, '
@@ -924,7 +924,7 @@ var DATA_SOURCES_TEXT = 'Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdi
     + 'Pollen: Deutscher Wetterdienst, and Open-Meteo.com with Copernicus Atmosphere Monitoring Service data.<br>'
     + 'Places: town names powered by Esri, place search by Open-Meteo.com (GeoNames) and LocationIQ.com.<br>'
     + 'Public holidays: Nager.Date.<br>'
-    + 'Data from Open-Meteo.com, MET Norway and the Copernicus Atmosphere Monitoring Service is licensed under '
+    + 'Data from Open-Meteo.com, MET Norway, and the Copernicus Atmosphere Monitoring Service is licensed under '
     + CC_BY + ', GeoNames data too. Weather data &copy; OpenWeather.';
 // The radar picker's options in order. desc (3rd tuple slot) = the short "what it's best at"
 // tag under each name in the dropdown, mirroring the weather picker. DWD/Met.no are real
@@ -1135,7 +1135,7 @@ function barKeysSection() {
 // The signup link opens in an external browser (target=_blank). The Development > API Keys page 404s on
 // tomorrow.io's MOBILE site, so it gets a copy button instead of a (useless-on-mobile) link — users copy
 // the URL and open it in desktop-site mode. See copyBtn() + the engine's [data-copy] handler.
-var TOMORROWIO_KEY_HINT = '<a target=\'_blank\' href=\'https://app.tomorrow.io/signup\'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b>' + copyBtn('https://app.tomorrow.io/development/keys', 'Copy the API-keys page link') + ', copy your key, paste it here and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io\'s mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser\'s desktop-site mode.</b>';
+var TOMORROWIO_KEY_HINT = '<a target=\'_blank\' href=\'https://app.tomorrow.io/signup\'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b>' + copyBtn('https://app.tomorrow.io/development/keys', 'Copy the API-keys page link') + ', copy your key, paste it here, and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io\'s mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser\'s desktop-site mode.</b>';
 var TOMORROWIO_BUDGET_HINT = 'Offers only the update intervals that fit the free plan. Turn it off to pick any interval. Tomorrow.io then rejects the calls over the limit until it resets, and the watch keeps its last data.';
 // The rows of both Tomorrow.io key sheets, the weather provider's (Setup › Data sources) and
 // the radar-only one (Graphs › Rain radar): the key field with its Test button, then the
@@ -1162,7 +1162,7 @@ var TOMORROWIO_KEY_ROWS = [{
 }];
 // Rainbow's terms (developer.rainbow.ai, checked 2026-09-25): signup takes payment details, the
 // Nowcast API's first 5,000 calls each calendar month are free, then $0.10 per 1,000.
-var RAINBOW_KEY_HINT = '<b>How to get a key:</b><br>1. <a target=\'_blank\' href=\'https://developer.rainbow.ai/signup/\'>Sign up at developer.rainbow.ai</a>. Rainbow asks for a credit card, but the first 5,000 calls each month are free.<br>2. Open your <a target=\'_blank\' href=\'https://developer.rainbow.ai/profile\'>profile page</a>' + copyBtn('https://developer.rainbow.ai/profile', 'Copy the profile page link') + ', copy the API key and paste it here.<br>3. Tap Test.<br>Keep "Fit update interval to rate limit" on and the watch stays within the free 5,000 calls.';
+var RAINBOW_KEY_HINT = '<b>How to get a key:</b><br>1. <a target=\'_blank\' href=\'https://developer.rainbow.ai/signup/\'>Sign up at developer.rainbow.ai</a>. Rainbow asks for a credit card, but the first 5,000 calls each month are free.<br>2. Open your <a target=\'_blank\' href=\'https://developer.rainbow.ai/profile\'>profile page</a>' + copyBtn('https://developer.rainbow.ai/profile', 'Copy the profile page link') + ', copy the API key, and paste it here.<br>3. Tap Test.<br>Keep "Fit update interval to rate limit" on and the watch stays within the free 5,000 calls.';
 var RAINBOW_BUDGET_HINT = 'Offers only the update intervals that fit the free 5,000 calls a month. Turn it off to pick any interval. Rainbow bills calls past 5,000 to your card at $0.10 per 1,000.';
 
 /**
@@ -1274,10 +1274,10 @@ var VIEW_FLICK_WHEN = {env: 'platform', ne: 'aplite'};
 var FORECAST_SPAN_WHEN = {env: 'forecastSpan'};
 // The owner's text (2026-11-06), the tap rewritten (2026-11-14): a tap anywhere on a bar opens
 // all its settings, its slots among them (screens-page.js barsCard).
-var STATUS_INTRO = 'Each status bar has a left, middle and right slot. Tap a bar to change its slots and the rest of '
+var STATUS_INTRO = 'Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of '
     + 'its settings.';
 // "up to 66": a full feed on the whole screen (the Left axis values On graph or Off).
-var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24 or up to '
+var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to '
     + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W)) + ' hours under Forecast length. '
     + 'Temperature is always drawn, and the metrics and rain bars you pick below are added to it.';
 var GRAPH_COLORS_INTRO = 'There is a row for each metric and one for the night shading. Each row keeps '
@@ -1815,7 +1815,7 @@ module.exports = {
                 inline: 'nightHours',
                 initFrom: {resolver: 'nightHoursValue', args: {end: false}},
                 onChange: 'nightHoursSync',
-                hint: 'Used by Dim backlight, Night theme and Battery saver.',
+                hint: 'Used by Dim backlight, Night theme, and Battery saver.',
                 hintFrom: {resolver: 'nightHoursHint'},
                 showWhen: NIGHT_SHARED_ROW_WHEN
             }, {
@@ -2922,7 +2922,7 @@ module.exports = {
                 hintByValue: {
                     provider: 'Uses the feels-like value your weather service reports. For some services it '
                         + 'equals the air temperature in mild weather. Services without one use Steadman.',
-                    steadman: 'Calculates feels-like from air temperature, humidity and wind, the same '
+                    steadman: 'Calculates feels-like from air temperature, humidity, and wind, the same '
                         + 'way on every provider, so it differs from the temperature all year round.'
                 }
             }]

@@ -636,7 +636,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 + '<p class="intro-more">' + esc('The graphs on your screens can show ' + GS.ROWS + ' metrics between'
                 + ' them, up to ' + GS.TRENDS + ' in one graph. A metric in two graphs counts once, or twice when they'
                 + ' draw it differently: as a line and as a stripe, or with all values and with alerts only.'
-                + ' Temperature, the rain bars and a graph no screen shows don\'t count.') + '</p>'
+                + ' Temperature, the rain bars, and a graph no screen shows don\'t count.') + '</p>'
         };
     }
 

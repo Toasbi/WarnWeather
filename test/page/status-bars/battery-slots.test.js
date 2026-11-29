@@ -202,7 +202,7 @@ test('the steps every how-to for the days ends on name this dialog\'s rows and t
   const display = row('batterySlotDisplay');
   const choice = (r, value) => r.options.find((o) => o[1] === value)[0];
   assert.equal(batteryDays.DAYS_STEPS, 'set ' + look.label + ' to ' + choice(look, 'both') + ' or ' + choice(look, 'text')
-    + ', then set ' + display.label + ' to ' + choice(display, 'days') + ' or ' + choice(display, 'both') + '.');
+    + ', and then set ' + display.label + ' to ' + choice(display, 'days') + ' or ' + choice(display, 'both') + '.');
   const tip = require('../../../src/pkjs/notices/domain/feature-tips.js').TIPS.find((t) => t.id === 'batteryDays');
   // The Plugin value dialog's note, written once for every slot, takes its words from the page
   // (plugin-value-page.js MUNINN_NOTE).

@@ -566,7 +566,7 @@ const ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it
   + ' right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected,'
   + ' rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars'
   + ' show it, on the left or the right.<p class="intro-more">The warn level works on the graph too. Set the Visible'
-  + ' values of a wind, gust or UV line to Alert (<button type="button" class="txt-link"'
+  + ' values of a wind, gust, or UV line to Alert (<button type="button" class="txt-link"'
   + ' data-goto-tab="graphs" data-goto-pane="forecast">Graphs › Forecast › a graph</button>), and the line shows only in the'
   + ' hours that reach the warn level.</p>';
 

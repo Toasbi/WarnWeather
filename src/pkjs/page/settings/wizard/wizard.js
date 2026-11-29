@@ -848,7 +848,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function stepWelcome() {
         // aplite has no radar: no promise of one there.
         var radar = Boolean(run.env.radar);
-        var lead = radar ? 'This watchface shows the forecast, the rain radar and your calendar.'
+        var lead = radar ? 'This watchface shows the forecast, the rain radar, and your calendar.'
             : 'This watchface shows the forecast and your calendar.';
         var region = FINISH.findItem(run.ctx.schema, 'holidayRegion');
         var h = '<div class="wiz-stage">' + watchHtml('WarnWeather on your watch') + '</div>'
@@ -858,13 +858,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + selectRow('holidayCountry');
         if (region && PConf.engine.resolveOptionsFrom(region, run.ctx.S).length) { h += selectRow('holidayRegion'); }
         return h + '<p class="wiz-note">Your country sets the ' + (radar ? 'weather and radar service' : 'weather service')
-            + ' for your area, your units, the holidays and the first day of the week.</p></div>';
+            + ' for your area, your units, the holidays, and the first day of the week.</p></div>';
     }
     function stepLayout() {
         return stepHead('layout') + pickerHtml('layoutPreset')
             + '<div class="wiz-legend">'
-            + '<p>The <b>Forecast bar</b> shows the temperature, your location and the next sunset or sunrise.</p>'
-            + '<p>The <b>Forecast</b> graph shows the temperature, rain and more, hour by hour.</p></div>';
+            + '<p>The <b>Forecast bar</b> shows the temperature, your location, and the next sunset or sunrise.</p>'
+            + '<p>The <b>Forecast</b> graph shows the temperature, rain, and more, hour by hour.</p></div>';
     }
     /**
      * The Screens step: the screen shown big, the flick, then every screen small and the ones setup

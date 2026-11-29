@@ -333,9 +333,9 @@ test('the stripe hints name where the bake\'s colour steps start', () => {
   const hint = (metric, S) => FH.lineStyleHint(metric, 'stripeTop', S, env);
   // Rain chance and cloud: the scale's ranges, as the bake steps.
   assert.equal(hint('precip_prob', { secondaryLine: 'precip_prob' }),
-    'The color gets stronger in four steps: 1–10%, 11–30%, 31–60% and 61–100% chance of rain. The stripe has one cell per hour.');
+    'The color gets stronger in four steps: 1–10%, 11–30%, 31–60%, and 61–100% chance of rain. The stripe has one cell per hour.');
   assert.equal(hint('cloud', { secondaryLine: 'cloud' }),
-    'The color gets stronger in four steps: 10–29%, 30–59%, 60–89% and 90–100% of the sky covered. The stripe has one cell per hour.');
+    'The color gets stronger in four steps: 10–29%, 30–59%, 60–89%, and 90–100% of the sky covered. The stripe has one cell per hour.');
   // UV drawn All: 3.3, 6.6 and 9.9 are where the bake's level 2, 3 and 4 start.
   assert.equal(hint('uv', { secondaryLine: 'uv' }),
     'The color steps up at UV 3.3 and 6.6, with full color from UV 9.9. The stripe has one cell per hour.');

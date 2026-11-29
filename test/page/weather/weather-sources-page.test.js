@@ -193,7 +193,7 @@ test('the Weather row\'s line: the Provider, then the values from other sources,
   assert.equal(at({ weatherSourceFeels: 'metno', weatherSourceRainAmount: 'openmeteo' }),
     'DWD, feels-like from Met.no and precipitation amount from Open-Meteo');
   assert.equal(at({ weatherSourceFeels: 'metno', weatherSourceDew: 'metno', weatherSourceRainAmount: 'metno' }),
-    'DWD, feels-like, dew point and precipitation amount from Met.no', 'three from one provider');
+    'DWD, feels-like, dew point, and precipitation amount from Met.no', 'three from one provider');
   assert.equal(at({ weatherSourceFeels: 'metno', weatherSourceDew: 'metno', weatherSourceRainAmount: 'openmeteo' }),
     'DWD, 3 values from Met.no and Open-Meteo', 'three from two: counted');
   assert.equal(at({ weatherSourceCurrentTemp: 'metno', weatherSourceFeels: 'metno', weatherSourceDew: 'metno',
@@ -486,7 +486,7 @@ test('the calls line counts what a weather model asks', () => {
 
 test('the calls line counts every provider a reading in use comes from', () => {
   assert.equal(calls({ provider: 'metno', weatherSourceTemperature: 'dwd',
-    weatherSourceRainAmount: 'openmeteo' }), 'About 480 weather calls a day: 96 to Met.no, 192 to DWD and 192 to Open-Meteo.',
+    weatherSourceRainAmount: 'openmeteo' }), 'About 480 weather calls a day: 96 to Met.no, 192 to DWD, and 192 to Open-Meteo.',
   'the Provider first, then the parts in the readings\' order');
   assert.equal(calls({ provider: 'metno', weatherSourceWind: 'tomorrowio' }),
     'About 96 weather calls a day.', 'a keyed pick without its key follows the Provider');

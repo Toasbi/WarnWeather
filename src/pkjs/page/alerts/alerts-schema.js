@@ -395,7 +395,7 @@ var ALERT_LEVEL_CARDS = {
         text: 'By default, warn is at 100, the level of the '
             + refLink('https://www.airnow.gov/aqi/aqi-basics/', 'US health standard for short-term exposure')
             + '. Above it, the US EPA rates the air unhealthy for sensitive groups, such as children, older '
-            + 'adults and people with heart or lung disease. Danger is at 150. Above it, the air is rated '
+            + 'adults, and people with heart or lung disease. Danger is at 150. Above it, the air is rated '
             + 'unhealthy and the general public can be affected too.'
     }, {
         showWhen: scaleVariantWhen('eu'),
@@ -781,7 +781,7 @@ var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it r
     + 'active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is '
     + 'disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose '
     + 'which status bars show it, on the left or the right.'
-    + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust or UV '
+    + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV '
     + 'line to Alert (' + tabLink('graphs', 'Graphs › Forecast › a graph', 'forecast') + '), and the line shows only in the '
     + 'hours that reach the warn level.</p>';
 /**

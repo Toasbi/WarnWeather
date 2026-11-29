@@ -92,7 +92,7 @@ var TIPS = [
         // whose Shows row picks how much of the moon is lit or the next full moon's day
         // (page/settings/schema.js moonSlotSheet). Show me opens the Status bars tab.
         html: 'Status bar slots can now show the moon\'s phase, the next dawn or dusk, and how long the ' +
-            'day is. Set a slot to Moon phase, Dawn/dusk or Day length. Tap Edit beside Moon phase to show ' +
+            'day is. Set a slot to Moon phase, Dawn/dusk, or Day length. Tap Edit beside Moon phase to show ' +
             'how much of the moon is lit or the day of the next full moon.',
         open: { tab: 'watch' },
         when: skySlotsOffered
@@ -131,7 +131,7 @@ var TIPS = [
         // user places it, in the Alerts tab's Sky card: its dialog's Shows on grid, its Show row
         // (at full moon by default) and Days' Today + tomorrow, which shows the moon the day
         // before too, with a mark (page/alerts/alerts-schema.js moonSheet). Show me opens it.
-        html: 'A status bar can show the moon at its edge: at full moon, at new moon or every day. ' +
+        html: 'A status bar can show the moon at its edge: at full moon, at new moon, or every day. ' +
             'On the Alerts tab, open Moon phase under Sky and choose which status bars show it. ' +
             'Pick Today + tomorrow under Days to see it the day before too.',
         open: { sheet: 'odMoon' },
