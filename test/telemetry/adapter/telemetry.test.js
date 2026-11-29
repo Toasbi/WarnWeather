@@ -414,6 +414,41 @@ test('snapshot reports the Plugin value slots\' Looks and icons by their choice,
     'the heaviest header draws an icon in each of its slots but the one in the Text look');
 });
 
+// The values those slots read (plugin-value-slots.js valuesOf): how many, from how many plugins
+// (the user's complications from one, the Complications entry, as its Updates row counts them)
+// and the formats they keep but Auto, each once, in value-format.js FORMATS' order. Counts and the
+// app's own codes only: no uuid, path, entry or name the values setting keeps leaves the phone.
+test('snapshot reports how many values the Plugin value slots read, from how many plugins, and their formats', () => {
+  const TIDE = '4b0c8f8e-1d1a-4c55-9a43-0c8f0e2b7d10';
+  const slot = (key, values) => ({ [key]: 'pluginValue', [pluginValueKeys(key).values]: values.join('~') });
+  const report = (settings, platform) => {
+    const snap = buildSettingsSnapshot(settings, { platform: platform || 'basalt' });
+    return [snap.pluginValueValues, snap.pluginValuePlugins, snap.pluginValueFormats];
+  };
+  const read = Object.assign(
+    slot('statusTopLeft', [TIDE + '!tide/next/time!1!until', TIDE + '!tide/next/height!=h1=High%20tide!bare!1!Tide/Height',
+      'c0!!!hm']),
+    slot('statusTopRight', [MUNINN + '!muninn/stats/daysRemaining!1!short', 'not a value', 'c1']),
+    slot('statusHealthLeft', [MUNINN + '!muninn/stats/daysRemaining!1!dhm']));
+  assert.deepEqual(report(read), [5, 3, 'bare,short,hm,until'],
+    'Tide\'s two, Muninn\'s and two complications; none that is not well-formed, none of a bar no screen shows');
+  assert.deepEqual(report(slot('statusTopRight', [MUNINN + '!muninn/stats/daysRemaining!1', 'c0!!!d',
+    TIDE + '!tide/next/day!2!d'])), [3, 3, 'd'], 'Auto is no format; a time\'s and a day\'s d are one code');
+  assert.deepEqual(report({ statusTopRight: 'pluginValue' }), [0, 0, ''], 'a slot with no value');
+  assert.deepEqual(report(read, 'aplite'), [undefined, undefined, undefined], 'aplite has no such slot');
+  const sent = JSON.stringify(buildSettingsSnapshot(read, { platform: 'basalt' }));
+  ['4b0c8f8e', 'd008a08a', 'tide/', 'Tide', 'High', 'Height', 'muninn', 'daysRemaining', 'c0', 'c1'].forEach((part) => {
+    assert.equal(sent.indexOf(part), -1, part + ' stays on the phone');
+  });
+  const handler = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', '..',
+    'supabase', 'functions', 'telemetry-ingest', 'handler.ts'), 'utf8');
+  ['    pluginValueValues: z.number().int().min(0).max(84).optional(),',
+    '    pluginValuePlugins: z.number().int().min(0).max(84).optional(),',
+    '    pluginValueFormats: z.string().optional(),'].forEach((line) => {
+    assert.ok(handler.indexOf(line) !== -1, line.trim() + ' is in handler.ts');
+  });
+});
+
 test('buildSettingsSnapshot includes radarMode (default graph)', () => {
   assert.strictEqual(buildSettingsSnapshot({ radarMode: 'status' }).radarMode, 'status');
   assert.strictEqual(buildSettingsSnapshot({}).radarMode, 'graph');
@@ -683,6 +718,18 @@ const HEAVIEST_ICONS = longestFirst(PLUGIN_VALUES.iconsThat(true)).slice(0, 1)
   .concat(longestFirst(PLUGIN_VALUES.iconsThat(false)).slice(0, HEAVIEST_PLUGIN_SLOTS.length - 2));
 HEAVIEST_PLUGIN_SLOTS.forEach((slot, i) => {
   Object.assign(HEAVIEST_SETTINGS, pluginSlot(slot, HEAVIEST_ICONS[i], i ? null : 'icon'));
+});
+// The formats a value keeps but Auto, each once, in value-format.js FORMATS' order.
+const FORMAT_CODES = [...new Set(Object.values(require('../../../src/pkjs/status-bars/domain/value-format.js').FORMATS)
+  .flat())].filter(Boolean);
+const { pluginValueKeys } = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+// Each of those slots on four values, each of a plugin of its own, so both counts take two digits,
+// and between them every format, so the formats field is as long as it gets.
+const HEAVIEST_VALUES = 4;
+HEAVIEST_PLUGIN_SLOTS.forEach((slot, i) => {
+  HEAVIEST_SETTINGS[pluginValueKeys(slot).values] = Array.from({ length: HEAVIEST_VALUES }, (_, n) => i * HEAVIEST_VALUES + n)
+    .map((at) => '00000000-0000-4000-8000-' + String(at).padStart(12, '0') + '!plugin/item/value!1!'
+      + FORMAT_CODES[at % FORMAT_CODES.length]).join('~');
 });
 // The same watch on a custom layout: the six custom fields report too, each on its
 // widest realistic number (three views, every one with a stacked order and a non-zero
@@ -1156,6 +1203,8 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // Tide icon made it 3497 of 4096, headroom 599. Open-Meteo's weather model made it 3541 of 4096,
 // headroom 555. Later fields made it 3694 of 4096, headroom 402. The Icon row's 41 icons (the
 // fixture's eight slots on the longest names they can draw) made it 3740 of 4096, headroom 356.
+// The values those slots read, the plugins and the formats (four values in each slot, each of its
+// own plugin, every format between them) made it 3841 of 4096, headroom 255.
 test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYTES', () => {
   const cap = Number(/const MAX_SETTINGS_BYTES = (\d+)/.exec(ingestSettingsSchema().ts)[1]);
   assert.equal(cap, 4096, 'read the cap from the function, do not pin a stale copy here');
@@ -1179,6 +1228,9 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   [HEAVIEST_PLUGIN_SLOTS.length, 'both,text,icon', ICON_NAMES.filter((name) => HEAVIEST_ICONS.includes(name)).join(','),
     false],
   'every Plugin value slot of the fixture reports, with every Look and the icons it draws, and no label: false is longer');
+  assert.deepEqual([settings.pluginValueValues, settings.pluginValuePlugins, settings.pluginValueFormats],
+    [HEAVIEST_PLUGIN_SLOTS.length * HEAVIEST_VALUES, HEAVIEST_PLUGIN_SLOTS.length * HEAVIEST_VALUES,
+      FORMAT_CODES.join(',')], 'every value reports, each of its own plugin, with every format but Auto');
 
   // Measured as the ingest measures it: JSON.stringify(batch.settings).length.
   const header = JSON.stringify(settings).length;

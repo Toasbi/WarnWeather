@@ -24,7 +24,10 @@ var statusLines = require('../../status-bars/domain/status-lines.js');
 // LOOKS, lookOf, drawsIcon, ICON_FORMS, iconName: the Looks those slots take and the icons they
 // draw.
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
+// sourceOfValue, pluginOf: the values those slots read, and the plugins they read them from.
 var pluginValueSlots = require('../../status-bars/domain/plugin-value-slots.js');
+// FORMATS: the format codes a value keeps.
+var valueFormat = require('../../status-bars/domain/value-format.js');
 var platforms = require('../../config-ui/lib/platform.js');
 var color = require('../../lib/color.js');
 // renderContextFor / graphColorKey / graphColorIsDefault — the module that resolves the
@@ -52,6 +55,14 @@ var weatherTabModel = require('../../weather/domain/weather-tab-model.js');
 var sourcePlan = require('../../weather/domain/source-plan.js');
 // Open-Meteo's weather model, while it is the Provider (openMeteoModel below).
 var openMeteoModels = require('../../weather/domain/open-meteo-models.js');
+
+// The format codes a Plugin value keeps but Auto (''), each once, in value-format.js FORMATS'
+// order (a time's 'd' and a day's are one code): this app's own choices.
+var PLUGIN_VALUE_FORMATS = Object.keys(valueFormat.FORMATS).reduce(function (codes, shape) {
+    return codes.concat(valueFormat.FORMATS[shape].filter(function (code) {
+        return code !== '' && codes.indexOf(code) === -1;
+    }));
+}, []);
 
 // The Show unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has three more:
 // pressure, rain countdown and dew point read the same on every 2.6 watch).
@@ -287,6 +298,34 @@ function pluginValueIcons(slots) {
 }
 
 /**
+ * The values Plugin value slots read: each well-formed one with a source, as the bake reads them
+ * (status-lines.js readsOfSlot).
+ * @param {Array<{pick: Object}>} slots The slots (readingSlots).
+ * @returns {Array<Object>} Their values (plugin-value-slots.js SlotValue), in the slots' order.
+ */
+function readValues(slots) {
+    return slots.reduce(function (values, slot) {
+        return values.concat(slot.pick.values.filter(function (value) {
+            return Boolean(pluginValueSlots.sourceOfValue(value));
+        }));
+    }, []);
+}
+
+/**
+ * @param {Array<Object>} values Values the slots read (readValues).
+ * @returns {number} How many plugins they are read from (plugin-value-slots.js pluginOf): the
+ *   user's complications all from one, the Complications entry, as its Updates row counts them.
+ */
+function pluginCount(values) {
+    var plugins = [];
+    values.forEach(function (value) {
+        var plugin = pluginValueSlots.pluginOf(value).toLowerCase();
+        if (plugins.indexOf(plugin) === -1) { plugins.push(plugin); }
+    });
+    return plugins.length;
+}
+
+/**
  * Build a compact, allowlisted settings snapshot for telemetry.
  *
  * @param {Object} settings Clay settings object.
@@ -312,6 +351,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // The Plugin value slots a bar the watch is sent shows with a value read
     // (status-lines.js wantedPluginValues), on every watch but aplite, which has no such slot.
     var pluginSlots = isAplite ? null : readingSlots(safe, statusLines.wantedPluginValues(safe, watchInfo));
+    var pluginRead = pluginSlots ? readValues(pluginSlots) : null;
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
     var onDemandCode = onDemand.telemetryCode(safe, env);
@@ -487,17 +527,24 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         batterySlotDisplay: isAplite ? undefined : batteryDays.display(safe),
         // The Plugin value slots: whether a bar the watch is sent shows one with a source picked
         // (pluginSlots), how many do, their Looks, the icons they draw and whether one prints
-        // words of the user's in its slot text (hasOwnWords). The settings alone, as with the days
-        // left, whatever value was read: counted too on a Pebble app that cannot read plugins,
-        // which draws no such slot.
-        // Never a plugin or what it serves: those are another app's and never leave the phone.
-        // Never the words either: they are free text. Absent on aplite, which has no such slot.
+        // words of the user's in its slot text (hasOwnWords). Then how many values they read
+        // (pluginRead), from how many plugins (pluginCount) and the formats those keep but Auto
+        // (PLUGIN_VALUE_FORMATS). The settings alone, as with the days left, whatever value was
+        // read: counted too on a Pebble app that cannot read plugins, which draws no such slot.
+        // Counts and this app's own codes only: never a plugin, a value, its path, an entry or a
+        // name, which are another app's and never leave the phone, and never the words, which
+        // are free text. Absent on aplite, which has no such slot.
         // Lockstep with handler.ts -- deploy it first.
         pluginValue: pluginSlots ? pluginSlots.length > 0 : undefined,
         pluginValueSlots: pluginSlots ? pluginSlots.length : undefined,
         pluginValueLooks: pluginSlots ? pluginValueLooks(pluginSlots) : undefined,
         pluginValueIcons: pluginSlots ? pluginValueIcons(pluginSlots) : undefined,
         pluginValueLabel: pluginSlots ? pluginSlots.some(function (slot) { return hasOwnWords(slot.pick); })
+            : undefined,
+        pluginValueValues: pluginRead ? pluginRead.length : undefined,
+        pluginValuePlugins: pluginRead ? pluginCount(pluginRead) : undefined,
+        pluginValueFormats: pluginRead
+            ? takenInOrder(PLUGIN_VALUE_FORMATS, pluginRead.map(function (value) { return value.format; }))
             : undefined,
         // The Battery item's warn level as STORED (5-30 in 5s from an emery page,
         // 10/20/30 elsewhere), not the level the watch rounds it to; and its look.

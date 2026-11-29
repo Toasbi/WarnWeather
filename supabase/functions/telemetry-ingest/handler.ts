@@ -193,17 +193,24 @@ const settingsSchema = z
     // Whether a bar the watch is sent shows a Plugin value slot with a source picked, how many
     // slots do, the Looks they take ('both', 'text', 'icon') and the icons they draw in the Looks
     // with one ('switch', 'wifi', ...), each once, comma separated: the app's own choices, and
-    // whether one keeps a label of the user's for its Look, printed while the value is on or off
-    // (never the label: it is free text).
-    // Never which plugin or what it serves: those are another app's. Absent on aplite.
-    // z.string() per threshPhoneBatteryBoldMode's rule above, so a Look or an icon added later
-    // passes. 21 slots: seven bars of three.
+    // whether one prints words of the user's in its slot text (never the words: they are free
+    // text). Then how many values those slots read (at most four a slot), from how many plugins
+    // (the user's complications count as one, the Complications entry) and the formats the
+    // values keep but Auto ('bare', 'short', 'hm', 'dhm', 'd', 'dmhm', 'until'), each once,
+    // comma separated: the app's own codes.
+    // Never which plugin, value, entry or name: those are another app's. Absent on aplite.
+    // z.string() per threshPhoneBatteryBoldMode's rule above, so a Look, an icon or a format
+    // added later passes. 21 slots: seven bars of three; 84 values: four in each; as many
+    // plugins at most as values.
     // DEPLOY-ORDERING: ship this function before the app release that sends them.
     pluginValue: z.boolean().optional(),
     pluginValueSlots: z.number().int().min(0).max(21).optional(),
     pluginValueLooks: z.string().optional(),
     pluginValueIcons: z.string().optional(),
     pluginValueLabel: z.boolean().optional(),
+    pluginValueValues: z.number().int().min(0).max(84).optional(),
+    pluginValuePlugins: z.number().int().min(0).max(84).optional(),
+    pluginValueFormats: z.string().optional(),
     // The Battery item's warn level as stored (a percentage) and its look ('icon' /
     // 'value'); z.string() per threshPhoneBatteryBoldMode's rule above.
     batteryLowLevel: z.number().int().min(0).max(100).optional(),

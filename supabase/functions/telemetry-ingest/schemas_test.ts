@@ -104,6 +104,26 @@ Deno.test("the Moon phase slot's and item's settings are accepted and kept", () 
   assertEquals(storedSettings({ moonItemShow: 3 }), null, "a number is no Show");
 });
 
+// The Plugin value slots' fields: counts, the app's own codes and two booleans, never another
+// app's names. The counts refuse what no phone sends (more slots than seven bars of three hold,
+// more values than four in each, more plugins than values); the codes are strings, so a Look, an
+// icon or a format added later passes.
+Deno.test("the Plugin value fields are accepted and kept", () => {
+  const plugin = {
+    pluginValue: true, pluginValueSlots: 21, pluginValueLooks: "both,text,icon", pluginValueIcons: "switch,wifi",
+    pluginValueLabel: false, pluginValueValues: 84, pluginValuePlugins: 84,
+    pluginValueFormats: "bare,short,hm,dhm,d,dmhm,until",
+  };
+  assertEquals(storedSettings(plugin), plugin);
+  assertEquals(storedSettings({ pluginValueValues: 0, pluginValuePlugins: 0, pluginValueFormats: "" }),
+    { pluginValueValues: 0, pluginValuePlugins: 0, pluginValueFormats: "" });
+  assertEquals(storedSettings({ pluginValueFormats: "later" }), { pluginValueFormats: "later" });
+  for (const settings of [{ pluginValueSlots: 22 }, { pluginValueValues: 85 }, { pluginValuePlugins: 85 },
+    { pluginValueValues: -1 }, { pluginValuePlugins: 1.5 }, { pluginValueFormats: 3 }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // The Weather tab fields: a toggle, an age in whole days and a count of saved places. The
 // count has no max, so a page that saves more places is no 400; what no phone sends is.
 Deno.test("the Weather tab fields are accepted and kept", () => {
