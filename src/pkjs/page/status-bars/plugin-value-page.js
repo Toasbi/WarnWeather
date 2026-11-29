@@ -628,8 +628,15 @@
     // item shows its reading from that read on (readingsOf). Each is {reading: true} while it is
     // asked, then {at, instances} (plugin-value-page-read.js) or {error: code}.
     var reads = { ud: null, items: {} };
-    // Draws the page again (the ready context's render), for an answer that comes later.
+    // Draws the page again (the ready context's render), for an answer that comes later
+    // (drawAgain).
     var redraw = null;
+    // Whether an answer that came while the user typed in a field owes the page a render
+    // (drawAgain): the next render pays it, else the field's leaving (wireOwed).
+    var owed = false;
+    // How long the page waits, once a field is left, for the tap that left it, before it draws the
+    // render it owes (wireOwed).
+    var LEFT_WAIT_MS = 500;
     // The page's ask for the plugins as it opens (loadPlugins), for the userData it came beside:
     // 'idle' until it asks, 'asking' while the answer is on its way, 'done' once the answer is in
     // userData, 'failed' where none came.
@@ -640,6 +647,59 @@
     // (exact: by the exact item), the places folded open or shut (by their folds' keys), and the
     // caret Add a value was pressed with (value-cards.js takeCaret; null for none).
     var held = heldAnew(null, null, null, null);
+
+    /**
+     * @param {?Object} el The element with the focus (document.activeElement).
+     * @returns {boolean} Whether the user types in it: a text field, a search box or a text card's
+     *   field, whose caret and keyboard a render would take away.
+     */
+    function typesIn(el) {
+        var type = el && el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
+        return Boolean(el) && (el.isContentEditable === true || el.tagName === 'TEXTAREA'
+            || /^(text|search|number|email|url|tel|password)$/.test(type));
+    }
+
+    /**
+     * Draw the page again for an answer that came later (loadPlugins, readItem), unless the user
+     * types in a field (typesIn): a render would take it, its caret and the phone's keyboard away.
+     * Then the page owes the render (owed): the next render pays it, else the field's leaving
+     * (wireOwed).
+     * @returns {void}
+     */
+    function drawAgain() {
+        if (!redraw) { return; }
+        if (typeof document !== 'undefined' && typesIn(document.activeElement)) {
+            owed = true;
+            return;
+        }
+        redraw();
+    }
+
+    /**
+     * Draw the render the page owes (drawAgain) once the user leaves the field: after the tap that
+     * left it has landed (its click, else LEFT_WAIT_MS on), as a render under the tap would swallow
+     * it, and only where the focus went to no other field.
+     * @param {Object} doc The document.
+     * @returns {void}
+     */
+    function wireOwed(doc) {
+        var timer = null;
+        /** @returns {void} The render owed, where no field holds the focus now. */
+        function pay() {
+            if (timer !== null) { clearTimeout(timer); }
+            timer = null;
+            if (owed && redraw && !typesIn(doc.activeElement)) {
+                owed = false;
+                redraw();
+            }
+        }
+        doc.addEventListener('focusout', function () {
+            if (owed && timer === null) { timer = setTimeout(pay, LEFT_WAIT_MS); }
+        }, true);
+        doc.addEventListener('click', function () {
+            if (timer !== null) { setTimeout(pay, 0); }
+        }, true);
+    }
 
     /** @returns {Object<string, Object>} The page's reads (reads), for the userData now. */
     function pageReads() {
@@ -688,7 +748,7 @@
                 ud.pluginValues = mapIn(answer.values);
                 ud.pluginInstances = mapIn(answer.instances);
             }
-            if (redraw) { redraw(); }
+            drawAgain();
         });
     }
 
@@ -743,7 +803,7 @@
      * Read a plugin's item now, over the phone line (page/settings/phone-messages.js; the phone
      * side's pluginRead, plugin-value-page-read.js): its first instances, each with every value the
      * dialog lists of it. Only where the page has a line, and not while the item is asked already.
-     * The answer draws the page again (redraw), unless it comes while it is asked.
+     * The answer draws the page again (drawAgain), unless it comes while it is asked.
      * @param {Object} source A source of the item (plugin-values.js sourceOf), not a complication's.
      * @returns {void}
      */
@@ -761,7 +821,7 @@
                     ? { at: typeof answer.at === 'number' ? answer.at : Date.now(),
                         instances: answer.instances.slice(0, pluginValues.MAX_POSITION).map(instanceIn) }
                     : { error: typeof answer.error === 'string' ? answer.error : 'NO_ANSWER' };
-                if (!asking && redraw) { redraw(); }
+                if (!asking) { drawAgain(); }
             });
         asking = false;
     }
@@ -2604,14 +2664,17 @@
     if (PConf && PConf.hooks) {
         PConf.hooks.onRender(syncUpdates);
         PConf.hooks.onRender(loadPlugins);
+        PConf.hooks.onRender(function () { owed = false; });
         // The text cards' fields, wherever a dialog draws one: their typing writes the slot's text.
-        // A read of a plugin's item that answers later draws the page again (readItem).
+        // An answer that comes later draws the page again (drawAgain), once no field is typed in.
         PConf.hooks.onReady(function (ctx) {
             redraw = ctx.render;
+            owed = false;
             if (typeof document === 'undefined' || !document.addEventListener) { return; }
             valueCards.wireFields(document, function (slotKey, typed, caret, composing) {
                 textTyped(ctx, document, slotKey, typed, caret, composing);
             });
+            wireOwed(document);
         });
     }
 

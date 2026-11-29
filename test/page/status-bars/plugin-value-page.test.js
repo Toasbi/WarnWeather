@@ -1155,6 +1155,59 @@ test('as the page opens it asks the phone for the plugins, once; meanwhile the P
   assert.equal(asked.length, 1, 'a draw after the answer asks nothing more');
 });
 
+/**
+ * A document whose listeners the page wires as it is ready, with the element that has the focus.
+ * @param {Object} t The test. @param {Object} focus The element with the focus first.
+ * @returns {{doc: Object, fire: function(string): void}} It, and a way to fire an event at it.
+ */
+function focusDoc(t, focus) {
+  const listeners = {};
+  const doc = { activeElement: focus,
+    addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); } };
+  global.document = doc;
+  t.after(() => { delete global.document; });
+  return { doc, fire: (type) => (listeners[type] || []).forEach((fn) => fn({ type })) };
+}
+
+test('an answer while a field is typed in waits for the next render, or for the field left and its tap', async (t) => {
+  clock(t, NOW);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  userData(t, {});
+  phoneLine(t, () => LIST_ANSWER);
+  const { doc, fire } = focusDoc(t, { tagName: 'DIV', isContentEditable: true });
+  const S = onValues([PRICE]);
+  const drawn = [];
+  PConf.hooks.runReady({ render: () => drawn.push('render'), S, repaintPin: () => {} });
+  PConf.hooks.runRender({ S, env: BASALT });
+  await answered();
+  assert.deepEqual(drawn, [], 'not while the slot text is typed in');
+  doc.activeElement = { tagName: 'INPUT', type: 'search' };
+  fire('focusout');
+  fire('click');
+  t.mock.timers.tick(0);
+  assert.deepEqual(drawn, [], 'nor in the search box the tap went to');
+  doc.activeElement = { tagName: 'BUTTON' };
+  fire('focusout');
+  t.mock.timers.tick(499);
+  assert.deepEqual(drawn, [], 'not before the tap lands');
+  fire('click');
+  t.mock.timers.tick(0);
+  assert.deepEqual(drawn, ['render'], 'once it has');
+  t.mock.timers.tick(1000);
+  assert.deepEqual(drawn, ['render'], 'once');
+  page.readAgain(MID + '/1', S);
+  doc.activeElement = { tagName: 'INPUT', type: 'text' };
+  await answered();
+  PConf.hooks.runRender({ S, env: BASALT });
+  doc.activeElement = null;
+  fire('focusout');
+  t.mock.timers.tick(1000);
+  assert.deepEqual(drawn, ['render'], 'a render in the meantime drew it');
+  page.readAgain(MID + '/1', S);
+  await answered();
+  assert.deepEqual(drawn, ['render', 'render'], 'and with no field typed in, at once');
+});
+
 test('an ask with no answer: the Edit button opens, and Add a value says why it is greyed out', async (t) => {
   clock(t, NOW);
   userData(t, {});
