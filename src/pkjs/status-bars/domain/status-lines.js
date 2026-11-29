@@ -374,9 +374,13 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   if (code === 'week') { return 'W' + isoWeek(bake.now); }
   // Values other apps' plugins serve, the slot's own, in its slot text as its Look prints it
   // (plugin-value-text.js bakeSlot): each in its Format, a Time until as a mark the watch counts
-  // down; '--' until they are read, and once they are too old; none in the Icon look, whose icon
-  // alone shows them.
-  if (code === 'pluginValue') { return pluginValueBaked(bake, settings, slotKey, cap).text; }
+  // down, or written now for a watch not known to count it (slot-text.js countsMarks: then it
+  // goes as plain text); '--' until they are read, and once they are too old; none in the Icon
+  // look, whose icon alone shows them.
+  if (code === 'pluginValue') {
+    var baked = pluginValueBaked(bake, settings, slotKey, cap).text;
+    return slotText.countsMarks(env) ? baked : pluginText.expandMarks(baked, bake.now.getTime());
+  }
   return '--';
 }
 

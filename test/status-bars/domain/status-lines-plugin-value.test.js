@@ -163,6 +163,24 @@ test('a slot with its values set shows each in its Format in its slot text; a Ti
   assert.deepEqual(f.asked, [KEY, TIDE_KEY], 'each value\'s own source');
 });
 
+test('a watch that did not say which it is takes plain text, its countdown written at the bake: aplite prints that too', () => {
+  const TIDE = '5a1d3c2e-9b8f-4e7d-a6c5-b4a3f2e1d0c9';
+  const TIDE_KEY = TIDE + '/tide/next_high/time';
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const at = NOW.getTime() + 80 * 60 * 1000;
+  const settings = { statusTopLeft: 'empty', statusTopRight: 'empty', statusTopMid: 'pluginValue',
+    [keys.values]: TIDE + '!tide/next_high/time!1!until', [keys.text]: 'tide {1}', [keys.look]: 'both',
+    [keys.icon]: 'plug' };
+  const f = facts({ [TIDE_KEY]: value({ time: at, short: '13:20' }, { source: TIDE_KEY }) });
+  [null, {}, { platform: '' }].forEach((watchInfo) => {
+    const p = statusLines.buildStatusLines(payload(), settings, watchInfo, NOW, { plugin: f });
+    assert.deepEqual(decodeLine(p.STATUS_LINE_3_UINT8)[1], { kind: catalog.KINDS.TEXT, icon: catalog.ICONS.PV_PLUG,
+      text: 'tide 1h20\'' }, JSON.stringify(watchInfo));
+  });
+  assert.deepEqual(bakeTop(settings, f).slots[1], { kind: KIND, icon: catalog.ICONS.PV_PLUG,
+    text: 'tide ' + pluginText.momentMark(at) }, 'a watch known to count it: the mark');
+});
+
 test('each place prints the value at its own room: a unit an edge has no room for is left off there', () => {
   const { slots } = bakeTop(EVERYWHERE, facts(value({ number: 12345, unit: 'kWh' })));
   assert.deepEqual(slots.map((s) => s.text), ['12345', '12345 kWh', '12345']);

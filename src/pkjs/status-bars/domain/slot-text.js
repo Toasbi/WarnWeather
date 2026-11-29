@@ -566,7 +566,23 @@
         if (item.kind === catalog.KINDS.LIVE_WEEK && env && env.platform === 'aplite') {
             return catalog.KINDS.TEXT;
         }
+        // The Plugin value's own kind only for a watch known to count its marks: with no word
+        // from the watch (PKJS started without it), plain text, its countdowns written at the bake
+        // (status-lines.js formatValue), which every watch prints, aplite too.
+        if (item.kind === catalog.KINDS.PLUGIN_TEXT && !countsMarks(env)) {
+            return catalog.KINDS.TEXT;
+        }
         return item.kind;
+    }
+
+    /**
+     * @param {Object} [env] Platform env.
+     * @returns {boolean} Whether the watch is known to count a Plugin value's time marks (the
+     *   Plugin value's own kind, docs/adr/0009-time-until-counts-on-the-watch.md): any but aplite,
+     *   whose lean row has no such kind; none while the watch did not say which it is.
+     */
+    function countsMarks(env) {
+        return Boolean(env && env.platform) && env.platform !== 'aplite';
     }
 
     /**
@@ -652,6 +668,7 @@
         cityIcon: cityIcon,
         batteryLook: batteryLook,
         wireKind: wireKind,
+        countsMarks: countsMarks,
         phoneBatteryLook: phoneBatteryLook,
         conditionText: conditionText
     };

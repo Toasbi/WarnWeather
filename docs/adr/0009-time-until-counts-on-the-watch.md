@@ -69,8 +69,10 @@ draw any drawing as their icon.
   signature, so the bar repaints only when the countdown moved.
 - **Not on aplite.** Its lean row (`status_row_aplite.c`) knows no kind 11 and draws no countdown,
   and the phone never sends one there: aplite's Plugin value stays `SLOT_TEXT` with the Plugin
-  value's own ids, baked on the phone. The header costs aplite nothing, since nothing it compiles
-  includes it.
+  value's own ids, baked on the phone. Kind 11 goes only to a watch known to be another
+  (`slot-text.js` `countsMarks`): while PKJS has no word from the watch of which it is, the slot
+  goes as `SLOT_TEXT` with its countdowns written at the bake. The header costs aplite nothing,
+  since nothing it compiles includes it.
 
 Considered and not chosen:
 
