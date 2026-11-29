@@ -7,6 +7,17 @@ const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const slots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+
+/**
+ * @param {Object} card A text card (plugin-value-slots.js SlotModel).
+ * @returns {Object} What it shows: its text, each value's source, path, format and place, its
+ *   Look and its icon, as the bake reads them.
+ */
+function shown(card) {
+  return { text: card.text, values: card.values.map((v) => [v.source, v.path, v.format, v.position]),
+    look: pluginValues.lookOf(card), icon: pluginValues.iconName(card) };
+}
 
 /**
  * @param {string} id A kind's id. @param {string} fields Its fields as stored.
@@ -66,7 +77,7 @@ test('a countdown with nothing stored is its kind\'s defaults', () => {
   assert.equal(timer.every, 30);
   assert.deepEqual(timer.days, [true, true, true, true, true, false, false]);
   assert.deepEqual(timer.hours, [[420, 510], [1020, 1110]]);
-  assert.deepEqual(timer.text, settingsLib.presetSlot(plugins.kindOf('timer'), 0));
+  assert.deepEqual(shown(timer.text), shown(settingsLib.presetSlot(plugins.kindOf('timer'), 0)));
 
   const calendar = settingsLib.countdownOf(null, 'calendar');
   assert.equal(calendar.lead, 30);
@@ -174,19 +185,42 @@ test('fields past the last one are not read', () => {
   assert.deepEqual(read('tide', '!!!!!!!!!!!!extra!more'), settingsLib.countdownOf({}, 'tide'));
 });
 
-test('the text card is the kind\'s first preset until values are set', () => {
-  const kind = plugins.kindOf('pomodoro');
+test('each of the text card\'s settings not set is the kind\'s first preset\'s', () => {
+  const kind = plugins.kindOf('calendar');
+  const first = shown(settingsLib.presetSlot(kind, 0));
   const s = {};
-  const keys = catalog.pluginValueKeys(settingsLib.keyOf('pomodoro'));
-  assert.deepEqual(settingsLib.countdownOf(s, 'pomodoro').text, settingsLib.presetSlot(kind, 0));
-  s[keys.text] = 'Ends {1}';
-  assert.deepEqual(settingsLib.countdownOf(s, 'pomodoro').text, settingsLib.presetSlot(kind, 0));
-  s[keys.values] = slots.formatValues(settingsLib.presetSlot(kind, 2).values);
+  const keys = catalog.pluginValueKeys(settingsLib.keyOf('calendar'));
+  assert.deepEqual(shown(settingsLib.countdownOf(s, 'calendar').text), first);
+  s[keys.text] = 'At {1}';
+  assert.deepEqual(shown(settingsLib.countdownOf(s, 'calendar').text), Object.assign({}, first, { text: 'At {1}' }));
+  s[keys.values] = slots.formatValues(settingsLib.presetSlot(kind, 1).values);
+  let card = shown(settingsLib.countdownOf(s, 'calendar').text);
+  assert.deepEqual(card.values.map((v) => [v[1], v[2]]), [['calendar/event/name', ''], ['calendar/event/starts_at', 'hm']]);
+  assert.equal(card.look, 'both');
+  assert.equal(card.icon, 'calendar');
   s[keys.look] = 'text';
-  const card = settingsLib.countdownOf(s, 'pomodoro').text;
-  assert.equal(card.text, 'Ends {1}');
+  s[keys.icon] = 'wifi';
+  card = shown(settingsLib.countdownOf(s, 'calendar').text);
+  assert.equal(card.text, 'At {1}');
   assert.equal(card.look, 'text');
-  assert.deepEqual(card.values.map((v) => [v.path, v.format]), [['focus/pomodoro/ends_at', 'hm']]);
+  assert.equal(card.icon, 'wifi');
+  // Every value taken out is a card without values, not the preset again.
+  s[keys.values] = '';
+  assert.deepEqual(settingsLib.countdownOf(s, 'calendar').text.values, []);
+});
+
+test('a preset\'s stored settings are its text card as the settings keep it', () => {
+  for (const kind of plugins.KINDS) {
+    kind.presets.forEach((preset, i) => {
+      const stored = settingsLib.storedPreset(kind, i);
+      const keys = catalog.pluginValueKeys(settingsLib.keyOf(kind.id));
+      const s = {};
+      settingsLib.CARD_PARTS.forEach((part) => { s[keys[part]] = stored[part]; });
+      assert.deepEqual(shown(settingsLib.countdownOf(s, kind.id).text), shown(settingsLib.presetSlot(kind, i)),
+        kind.id + ' ' + i);
+      assert.ok(pluginValues.formsOf(stored.icon).length > 0, kind.id + ' ' + i + ': an icon the Icon row offers');
+    });
+  }
 });
 
 test('a preset\'s values are the kind\'s plugin, its item, or another item where it names one', () => {

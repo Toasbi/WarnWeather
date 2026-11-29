@@ -24,7 +24,8 @@
 //   countdown<Kind>PluginValueText, …Values, …Look, …Icon
 //                       Its text card, in the Plugin value slot's own settings for the pseudo slot
 //                       countdown<Kind> (plugin-value-slots.js slotOf), so the page's text card,
-//                       values and formats edit both. No values set: the kind's first preset.
+//                       values and formats edit both. Each one not set: the kind's first
+//                       preset's (storedPreset), which the page's rows start on too.
 //
 // A field that is not well-formed reads as its default, so one bad field costs the countdown
 // nothing else.
@@ -193,6 +194,40 @@
         };
     }
 
+    /** A text card's settings, by their part of status-line-catalog.js pluginValueKeys. */
+    var CARD_PARTS = ['text', 'values', 'look', 'icon'];
+
+    /**
+     * A preset's text card as its settings keep it, which the settings page's rows start on.
+     * @param {Object} kind A kind (countdown-plugins.js).
+     * @param {number} [index] Which preset (0 for the first, where none is given).
+     * @returns {{text: string, values: string, look: string, icon: string}} By CARD_PARTS: its
+     *   text, its values as plugin-value-slots.js formatValues writes them, its Look, and its icon
+     *   (the Switch, plugin-values.js ICON_DEFAULT, for a kind whose icon the watch doesn't draw).
+     */
+    function storedPreset(kind, index) {
+        var preset = presetSlot(kind, index);
+        return { text: preset.text, values: slots.formatValues(preset.values), look: preset.look,
+            icon: preset.icon || pluginValues.ICON_DEFAULT };
+    }
+
+    /**
+     * @param {?Object} settings Settings. @param {Object} kind A kind.
+     * @returns {Object} Its countdown's text card (plugin-value-slots.js SlotModel): each of its
+     *   settings that is not set the first preset's (storedPreset).
+     */
+    function cardOf(settings, kind) {
+        var key = keyOf(kind.id);
+        var keys = catalog.pluginValueKeys(key);
+        var start = storedPreset(kind, 0);
+        var card = {};
+        CARD_PARTS.forEach(function (part) {
+            var stored = settings ? settings[keys[part]] : undefined;
+            card[keys[part]] = stored === undefined ? start[part] : stored;
+        });
+        return slots.slotOf(card, key);
+    }
+
     /**
      * A countdown the user keeps, its defaults filled in.
      * @typedef {Object} Countdown
@@ -226,14 +261,12 @@
         var check = kind && kind.check;
         var showIn;
         var hours;
-        var card;
         if (!kind) { return null; }
         (typeof stored === 'string' ? stored.split(FIELD_SEP) : []).forEach(function (field, at) {
             if (at < FIELDS.length) { f[FIELDS[at]] = field; }
         });
         showIn = f.showIn === NONE ? [] : f.showIn ? showInOf(f.showIn) : null;
         hours = f.hours ? hoursOf(f.hours) : null;
-        card = slots.slotOf(settings, keyOf(id));
         return {
             kind: kind,
             off: f.off === '1',
@@ -250,7 +283,7 @@
             days: /^[01]{7}$/.test(f.days || '') ? f.days.split('').map(function (d) { return d === '1'; })
                 : DAYS_DEFAULT.slice(),
             hours: hours || HOURS_DEFAULT.map(function (range) { return range.slice(); }),
-            text: card.values.length ? card : presetSlot(kind, 0)
+            text: cardOf(settings, kind)
         };
     }
 
@@ -305,10 +338,12 @@
         DAYS_DEFAULT: DAYS_DEFAULT,
         HOURS_DEFAULT: HOURS_DEFAULT,
         HOURS_MAX: HOURS_MAX,
+        CARD_PARTS: CARD_PARTS,
         keyOf: keyOf,
         listOf: listOf,
         formatList: formatList,
         presetSlot: presetSlot,
+        storedPreset: storedPreset,
         countdownOf: countdownOf,
         countdownsOf: countdownsOf,
         formatFields: formatFields,
