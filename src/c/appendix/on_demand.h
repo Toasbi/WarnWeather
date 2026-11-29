@@ -89,7 +89,7 @@ static inline bool od_item_text_first(int item) {
     return item == OD_MOON;
 }
 
-// Whether a bar holding `item` is refreshed on the minute tick (status_row_ticks_on_demand):
+// Whether a bar holding `item` is refreshed on the minute tick (status_row_ticks):
 // every item but the Moon phase, whose moon changes only with the levels word, which
 // refreshes every bar as it arrives (app_message.c).
 static inline bool od_item_ticks(int item) {

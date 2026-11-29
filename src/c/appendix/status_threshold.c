@@ -28,6 +28,8 @@ static const uint8_t LIVE_KIND[] = {
     [SLOT_LIVE_WEEK]        = THRESH_WEEK + 1,
     [SLOT_LIVE_HR]          = THRESH_HR + 1,
     [SLOT_LIVE_BATTERY_PCT] = THRESH_BATTERY_PCT + 1,
+    // The Plugin value whatever drawing it shows: its kind is what makes the slot its own.
+    [SLOT_PLUGIN_TEXT]      = THRESH_PLUGIN_VALUE + 1,
     // SLOT_LIVE_BATTERY has none: the glyph battery slot draws no text run, so a bold mode
     // could never render. SLOT_EMPTY likewise.
 };

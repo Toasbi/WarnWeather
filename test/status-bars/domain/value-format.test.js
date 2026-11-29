@@ -3,6 +3,8 @@
 // offers, its decimals, the short form of a number, a moment's formats and Time until.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const vf = require('../../../src/pkjs/status-bars/domain/value-format.js');
 const pv = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { reading } = require('../../helpers/plugin-host.js');
@@ -12,6 +14,24 @@ const MIN = 60 * 1000;
 // Saturday 28 November 2026, noon on the phone's clock.
 const NOW = new Date(2026, 10, 28, 12, 0).getTime();
 const H12 = { axisTimeFormat: '12h', timeShowAmPm: true };
+// The watch's countdown (src/c/appendix/time_until.h) and its host test, whose tables the page's
+// twin is held to: what the settings page shows is what the watch writes.
+const ROOT = path.join(__dirname, '..', '..', '..');
+const C_HEADER = fs.readFileSync(path.join(ROOT, 'src', 'c', 'appendix', 'time_until.h'), 'utf8');
+const C_TEST = fs.readFileSync(path.join(ROOT, 'test', 'c', 'time_until_test.c'), 'utf8');
+
+/**
+ * @param {string} name A table of test/c/time_until_test.c: MINUTES or DAYS.
+ * @returns {Array<Array>} Its rows: the count, and the text the watch writes for it.
+ */
+function watchTable(name) {
+  const body = new RegExp(name + '\\[\\] = \\{([\\s\\S]*?)\\};').exec(C_TEST);
+  assert.ok(body, name + ' missing from time_until_test.c');
+  const rows = Array.from(body[1].matchAll(/\{\s*([-\d\s*+]+?),\s*"([^"]*)"\s*\}/g));
+  assert.ok(rows.length > 3, name + ' has no rows');
+  return rows.map(([, sum, text]) => [sum.split('+').reduce((total, term) =>
+    total + term.split('*').reduce((product, factor) => product * Number(factor), 1), 0), text]);
+}
 
 /**
  * @param {Object} fields A reading's fields. @param {string} format A format code.
@@ -178,11 +198,7 @@ test('a day in its formats: its date, and Time until by the calendar', () => {
 });
 
 test('Time until counts whole minutes as the watch ticks them', () => {
-  const rows = [
-    [3 * 1440 + 5, '3d'], [2 * 1440 + 59, '2d'], [1440, '1d'], [1439, '23h59\''], [80, '1h20\''], [65, '1h05\''],
-    [60, '1h00\''], [59, '59\''], [25, '25\''], [1, '1\''], [0, 'now'], [-1, 'done'], [-500, 'done']
-  ];
-  rows.forEach(([minutes, text]) => assert.equal(vf.untilText(minutes), text, String(minutes)));
+  watchTable('MINUTES').forEach(([minutes, text]) => assert.equal(vf.untilText(minutes), text, String(minutes)));
   assert.equal(vf.untilText(-30, 60), 'now', 'within its now window');
   assert.equal(vf.untilText(-60, 60), 'done', 'after it');
   // The minutes from now's minute to the moment's.
@@ -191,11 +207,14 @@ test('Time until counts whole minutes as the watch ticks them', () => {
   assert.equal(vf.untilMinutes(at, at + 20 * 1000), 0, 'within its minute');
   assert.equal(vf.untilMinutes(at + 30 * 1000, at - 20 * 1000), 1, 'half a minute in is still its minute');
   assert.equal(vf.untilMinutes(at, at - 80 * MIN), 80);
-  [[0, 'today'], [1, 'tomorrow'], [2, '2d'], [-1, 'done']]
-    .forEach(([days, text]) => assert.equal(vf.dayUntilText(days), text, String(days)));
+  watchTable('DAYS').forEach(([days, text]) => assert.equal(vf.dayUntilText(days), text, String(days)));
 });
 
 test('the widest Time until texts are the widest each counts to', () => {
+  // The watch keeps room for the widest a mark writes (TIME_UNTIL_TEXT_MAX), a day's.
+  const max = Number(/#define TIME_UNTIL_TEXT_MAX (\d+)/.exec(C_HEADER)[1]);
+  assert.equal(vf.WIDEST_UNTIL.day.length, max);
+  assert.ok(vf.WIDEST_UNTIL.time.length <= max);
   for (let minutes = -2; minutes <= 400 * 1440; minutes += minutes < 3000 ? 1 : 997) {
     assert.ok(vf.untilText(minutes).length <= vf.WIDEST_UNTIL.time.length, String(minutes));
   }

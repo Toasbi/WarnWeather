@@ -7,8 +7,9 @@
 // map hashes to the pin before it, 1676948356. Its Tide icon (id 45) changed only its own
 // pair: with it read as -1, the map hashes to the pin before, 4211972008. The sun and moon
 // slots' ids (64 to 75) changed only their own pairs: with them read as -1, the map hashes to
-// the pin before this one, 365000138.
-#define KIND_MAP_PIN 2073076158u
+// the pin before, 365000138. The Plugin value's slot kind (11) changed only its own pairs: with
+// them read as -1, the map hashes to the pin before this one, 2073076158.
+#define KIND_MAP_PIN 522604990u
 
 static void kind_tests(void) {
     expect("kind.aqi", status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_AQI), THRESH_AQI);
@@ -117,6 +118,14 @@ static void kind_tests(void) {
            status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_PV_TIDE + 1), -1);
     expect("kind.plugin_value_needs_text",
            status_threshold_kind_for_slot(SLOT_EMPTY, STATUS_ICON_PV_WIFI), -1);
+    // Its own slot kind is the Plugin value's with any drawing, another slot's too: the kind,
+    // not the drawing, says whose slot it is.
+    for (int id = 0; id < 256; id++) {
+        if (status_threshold_kind_for_slot(SLOT_PLUGIN_TEXT, (uint8_t)id) != THRESH_PLUGIN_VALUE) {
+            printf("kind.plugin_kind id %d\n", id);
+            expect("kind.plugin_kind", 0, 1);
+        }
+    }
     // The sun and moon slots share the Sun slot's Bold row: the Moon phase in every look,
     // Dawn/dusk and Day length. The ids between the Plugin value's and theirs are no slot's.
     for (int id = STATUS_ICON_MOON_NEW; id <= STATUS_ICON_DAY_LENGTH; id++) {

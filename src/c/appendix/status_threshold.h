@@ -190,9 +190,11 @@ typedef enum {
     // full, so its cell sits at bits 3-4 of the alerts byte (see the layout above).
     THRESH_CONDITION = 20,
     // The Plugin value (kind 21, appended): bold-only, one mode for every slot that holds
-    // it, whatever value each shows. Its text-only id and every icon of its own map here
-    // (status_line.h status_icon_is_plugin_value), the icon alone too, which has no
-    // text to print bold. Its cell sits right above the condition's.
+    // it, whatever value each shows. Its slot kind (SLOT_PLUGIN_TEXT) maps here with any
+    // drawing, and so do a text slot's Plugin value ids (status_line.h
+    // status_icon_is_plugin_value), the form a line stored before that kind still has; the
+    // icon alone too, which has no text to print bold. Its cell sits right above the
+    // condition's.
     THRESH_PLUGIN_VALUE = 21,
 } ThreshKind;
 #define THRESH_WEATHER_KIND_MAX THRESH_GUST

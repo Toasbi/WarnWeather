@@ -20,8 +20,8 @@
 // unrepresentable.
 //
 // THE TOP STRIP IS DELIBERATELY NOT HERE. top_status_layer.c owns two service
-// subscriptions, whose handlers also tick these bars' On demand items
-// (status_bar_tick_on_demand); aplite's twin adds three lazily-loaded indicator
+// subscriptions, whose handlers also refresh these bars' On demand items
+// (status_bar_system_changed); aplite's twin adds three lazily-loaded indicator
 // bitmaps and the low-battery override. The strip carves its own content rect
 // instead of taking the band's full bounds, has no render tier, no band assignment
 // and no visibility toggle, ticks on the minute, and has a full aplite lean twin.
@@ -115,17 +115,16 @@ void status_bar_refresh_live_health(void);
 #endif
 
 #if defined(WW_ON_DEMAND)
-// Re-resolve the VISIBLE bars that carry On demand items that tick
-// (status_row_ticks_on_demand) — Quiet time has no event and the rain alert is
-// derived from the radar cache on every refresh, so only a refresh notices that
-// either moved on. Called on the minute tick (beside top_status_layer_tick), after a
-// radar rescan (app_message's radar_dirty block) and on a Bluetooth or battery
-// change (the strip's event handlers, top_status_layer.c), so a band bar's items
-// keep pace with the strip's. Visible is the bar's layer not hidden, as
+// Re-resolve the VISIBLE bars that tick (status_row_ticks): those with On demand items
+// that tick and those whose Plugin value counts down. Quiet time has no event, the rain
+// alert is derived from the radar cache on every refresh and a countdown's text from the
+// clock, so only a refresh notices that one moved on. Called on the minute tick (beside
+// top_status_layer_tick) and after a radar rescan (app_message's radar_dirty block), so
+// a band bar keeps pace with the strip. Visible is the bar's layer not hidden, as
 // status_bar_apply_view last set it for the view on screen, so no caller passes a
 // ViewSpec. Hidden bars are skipped for the live-health reason above: the
 // refresh_all that unhides one re-resolves it. Absent on aplite (no On demand).
-void status_bar_tick_on_demand(void);
+void status_bar_tick(void);
 
 // A Bluetooth or battery change (the strip's event handlers, top_status_layer.c): re-resolve
 // every visible bar, those with On demand items and those whose slots show a battery, the

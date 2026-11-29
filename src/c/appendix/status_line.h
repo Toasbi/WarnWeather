@@ -59,16 +59,25 @@ typedef enum {
                                 // (STATUS_BATTERY_PCT_MARK), which the watch shows in
                                 // place of the percentage while they can be current
                                 // (status_slot_kind_has_text)
+    // The Plugin value slot: values other apps' plugins serve, in the user's words, baked as
+    // text by the phone. The kind says whose slot it is, so its icon is any drawing (NONE for
+    // the Text look) and takes no other slot's bold kind or short form. Its text may hold time
+    // marks the watch writes as countdowns each minute (time_until.h). The phone never sends it
+    // to aplite, whose lean row has no countdown: there the slot stays SLOT_TEXT with the
+    // Plugin value's own icon ids (status_icon_is_plugin_value).
+    SLOT_PLUGIN_TEXT = 11,
 } StatusSlotKind;
-#define STATUS_SLOT_KIND_MAX SLOT_LIVE_BATTERY_PCT
+// Kind 11 was the Alerts slot on the unreleased 1.24 branch, which never shipped: no install
+// holds a line with it.
+#define STATUS_SLOT_KIND_MAX SLOT_PLUGIN_TEXT
 
-// Whether a kind's slot carries value bytes: a text slot, and the watch battery as text
-// (SLOT_LIVE_BATTERY_PCT). Into that one the phone may bake the days the watch has left,
-// another app's estimate (src/pkjs/status-bars/domain/battery-days.js); zero bytes there
-// is the percentage alone, as every watch before knew the kind. Every other kind carries
-// none, and a line that gives it some is malformed.
+// Whether a kind's slot carries value bytes: a text slot, the Plugin value's, and the watch
+// battery as text (SLOT_LIVE_BATTERY_PCT). Into that one the phone may bake the days the
+// watch has left, another app's estimate (src/pkjs/status-bars/domain/battery-days.js); zero
+// bytes there is the percentage alone, as every watch before knew the kind. Every other kind
+// carries none, and a line that gives it some is malformed.
 static inline bool status_slot_kind_has_text(uint8_t kind) {
-    return kind == SLOT_TEXT || kind == SLOT_LIVE_BATTERY_PCT;
+    return kind == SLOT_TEXT || kind == SLOT_PLUGIN_TEXT || kind == SLOT_LIVE_BATTERY_PCT;
 }
 
 // In a SLOT_LIVE_BATTERY_PCT value: where the watch prints its own percentage, for a slot

@@ -328,7 +328,7 @@ def build(ctx):
         # inbox handler and its persist accessors (app_message.c, persist.c), and the
         # bar and window hooks (status_bar.c, main_window.c), ride this macro too, so
         # aplite's image does not grow by a byte; the strip's Bluetooth and battery
-        # handlers call status_bar_tick_on_demand from layers/top_status_layer.c,
+        # handlers call status_bar_system_changed from layers/top_status_layer.c,
         # which aplite replaces with its twin. The feature's own code lives in four leaf files whose bodies sit
         # behind the macro, so aplite compiles each to an empty object and pays zero
         # bytes: appendix/on_demand.c (the pure two-side layout and its make-room

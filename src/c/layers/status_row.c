@@ -10,6 +10,7 @@
 #include "../appendix/date_format.h"
 #include "../appendix/theme.h"
 #include "../appendix/status_threshold.h"
+#include "../appendix/time_until.h"
 #include "../appendix/view_spec.h"   // LayoutTier (row_font)
 #include "../services/watch_services.h"
 #include "status_on_demand.h"
@@ -69,6 +70,9 @@ struct StatusRow {
     // The health readings its slots show (health_summary.h HEALTH_SUMMARY_*), as of the
     // last refresh: what the minute handler reads for this row (status_row_live_health).
     uint8_t live_health;
+    // Whether a slot holds a countdown (time_until.h), as of the last refresh: while one
+    // does, the row is refreshed on the minute tick (status_row_ticks).
+    bool counts_down;
     // On demand: the items' glyph cache, and whether any item sits on this row's
     // bar, which every refresh reads from the blob (status_on_demand_fold).
     StatusOnDemandRow od;
@@ -304,6 +308,15 @@ static bool shows_battery_days(const StatusSlotView *slot) {
         && connection_service_peek_pebble_app_connection();
 }
 
+// A Plugin value's text (SLOT_PLUGIN_TEXT) into `buf`: its bytes, each time mark written as
+// its countdown at this minute and on today's date (time_until.h): "Tide 1h20'".
+static void plugin_value_text(char *buf, size_t cap, const StatusSlotView *slot) {
+    const struct tm today = watch_services_localtime();
+    time_until_expand(buf, cap, slot->value, slot->value_len,
+                      (int32_t)(watch_services_now() / 60),
+                      time_until_day_of(today.tm_year + 1900, today.tm_yday));
+}
+
 // Materialise one slot's display text, and report the wind-direction sector
 // (0..15, -1 = none) the phone baked into its trailing byte. A short form the phone
 // baked after STATUS_TEXT_ALT_SEP (the weather condition's "PCLDY") goes into `alt`,
@@ -343,6 +356,8 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
         }
         copy_text(buf, cap, slot->value, full);
         return dir;
+    } else if (slot->kind == SLOT_PLUGIN_TEXT) {
+        plugin_value_text(buf, cap, slot);
     } else if (slot->kind == SLOT_EMPTY || slot->kind == SLOT_LIVE_BATTERY) {
         // Glyph battery is icon-only; SLOT_LIVE_BATTERY_PCT must NOT join this
         // arm — it renders its charge as text via format_live_value below.
@@ -516,8 +531,8 @@ uint8_t status_row_live_health(const StatusRow *row) {
 }
 #endif
 
-bool status_row_ticks_on_demand(const StatusRow *row) {
-    return row && row->od.ticks;
+bool status_row_ticks(const StatusRow *row) {
+    return row && (row->od.ticks || row->counts_down);
 }
 
 // The health reading a slot kind shows (health_summary.h HEALTH_SUMMARY_*), 0 for a
@@ -549,6 +564,7 @@ bool status_row_refresh(StatusRow *row) {
     uint16_t sig = 5381;
     bool has_drawn_sun = false;
     row->live_health = 0;
+    row->counts_down = false;
     // The pass load comes first: it reads the thresholds whatever the line holds, so
     // the bar's On demand items are current even when the line has nothing to render
     // — a fresh install with no phone yet still shows Bluetooth disconnected.
@@ -620,6 +636,12 @@ bool status_row_refresh(StatusRow *row) {
             // Off the FULLY resolved slot and blind to displacement like the folds
             // above: this gates whether health updates reach the row at all.
             row->live_health |= live_health_bit(slot->kind);
+            // Likewise whether the minute tick reaches it: a countdown moves each minute
+            // (its text, folded above, is this minute's).
+            if (slot->kind == SLOT_PLUGIN_TEXT
+                    && time_until_has_mark(slot->value, slot->value_len)) {
+                row->counts_down = true;
+            }
         }
     }
     if (has_drawn_sun) {

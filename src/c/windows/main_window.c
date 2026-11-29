@@ -564,10 +564,10 @@ static void minute_handler(struct tm *tick_time, TimeUnits units_changed) {
     }
     top_status_layer_tick();
 #if defined(WW_ON_DEMAND)
-    // The strip's tick re-derives its own On demand items; a band bar with items
-    // needs the same per-minute pass, or its rain countdown and Quiet time would
-    // stand still.
-    status_bar_tick_on_demand();
+    // The strip's tick re-derives its own On demand items and countdowns; a band bar
+    // with them needs the same per-minute pass, or its rain countdown, Quiet time and
+    // Plugin value countdown would stand still.
+    status_bar_tick();
 #endif
     loading_layer_refresh();
 #if defined(PBL_HEALTH)

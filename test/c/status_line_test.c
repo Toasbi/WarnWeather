@@ -74,14 +74,11 @@ static void validate_tests(void) {
     n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
     expect("kind.reject", status_line_validate(b, n), 0);
 
-    // Kind 11 was the Alerts slot on the unreleased 1.24 branch; the weather alerts
-    // are On demand items now, their entries riding ALERT_ENTRIES_UINT8, so the
-    // ceiling is battery % again and kind 11 is rejected like any kind past it.
-    expect("kind.max_is_battery_pct", STATUS_SLOT_KIND_MAX, SLOT_LIVE_BATTERY_PCT);
-    n = put_slot(b, 0, 11, STATUS_ICON_NONE, NULL);
-    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
-    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
-    expect("kind11.reject", status_line_validate(b, n), 0);
+    // Kind 11 was the Alerts slot on the unreleased 1.24 branch, which never shipped (the
+    // weather alerts are On demand items, their entries riding ALERT_ENTRIES_UINT8). The
+    // Plugin value's own kind took the number, and is the ceiling now.
+    expect("kind.max_is_plugin_text", STATUS_SLOT_KIND_MAX, SLOT_PLUGIN_TEXT);
+    expect("kind.plugin_text_is_11", SLOT_PLUGIN_TEXT, 11);
 
     n = put_slot(b, 0, SLOT_EMPTY, (uint8_t)(STATUS_ICON_MAX + 1), NULL);
     n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
@@ -99,6 +96,7 @@ static void validate_tests(void) {
     // and the watch shows in place of its percentage while they can be current
     // (status_slot_kind_has_text). With none it is the percentage alone, as before.
     expect("kind-text.text", status_slot_kind_has_text(SLOT_TEXT), 1);
+    expect("kind-text.plugin", status_slot_kind_has_text(SLOT_PLUGIN_TEXT), 1);
     expect("kind-text.battery-pct", status_slot_kind_has_text(SLOT_LIVE_BATTERY_PCT), 1);
     expect("kind-text.battery", status_slot_kind_has_text(SLOT_LIVE_BATTERY), 0);
     expect("kind-text.steps", status_slot_kind_has_text(SLOT_LIVE_STEPS), 0);
@@ -602,6 +600,45 @@ static void plugin_text_tests(void) {
     expect("plugin.no-battery", status_slot_draws_battery(SLOT_TEXT, STATUS_ICON_PLUGIN_TEXT), 0);
 }
 
+// The Plugin value's own slot kind (SLOT_PLUGIN_TEXT): any drawing for its icon, its text the
+// caps any slot has, time marks in it (time_until.h).
+static void plugin_kind_tests(void) {
+    uint8_t b[64];
+    StatusSlotView v[STATUS_SLOT_COUNT];
+    // A weather drawing, the Text look (no drawing), and the Icon look (no text).
+    const char tide[] = { 'T', 'i', 'd', 'e', ' ', 0x1D, '!', '"', '#', '$', '\0' };
+    size_t n = put_slot(b, 0, SLOT_PLUGIN_TEXT, STATUS_ICON_COND_RAIN, "4mm");
+    n = put_slot(b, n, SLOT_PLUGIN_TEXT, STATUS_ICON_NONE, tide);
+    n = put_slot(b, n, SLOT_PLUGIN_TEXT, STATUS_ICON_PV_PLUG, NULL);
+    expect("plugin-kind.valid", status_line_validate(b, n), 1);
+    expect("plugin-kind.slots", status_line_slots(b, n, v), STATUS_SLOT_COUNT);
+    expect("plugin-kind.kind", v[1].kind, SLOT_PLUGIN_TEXT);
+    expect("plugin-kind.weather-icon", v[0].icon, STATUS_ICON_COND_RAIN);
+    expect("plugin-kind.mark-len", v[1].value_len, 10);
+    expect("plugin-kind.mark-bytes", memcmp(v[1].value, tide, 10), 0);
+    expect("plugin-kind.icon-look", v[2].value_len, 0);
+    // A weather drawing makes no condition of it: an edge keeps the edge's cap.
+    n = put_slot(b, 0, SLOT_PLUGIN_TEXT, STATUS_ICON_COND_RAIN, "123456789");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("plugin-kind.edge-past-cap", status_line_validate(b, n), 0);
+    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_RAIN, "123456789");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("plugin-kind.condition-wider", status_line_validate(b, n), 1);
+    // Nor a city: the city's glyph bit is a text slot's only.
+    n = put_slot(b, 0, SLOT_PLUGIN_TEXT, STATUS_ICON_COND_RAIN | STATUS_ICON_CITY_GLYPH, "4mm");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("plugin-kind.no-city-bit", status_line_validate(b, n), 0);
+    // A last byte in the wind arrow's range is no heading on it.
+    n = put_slot(b, 0, SLOT_PLUGIN_TEXT, STATUS_ICON_WIND, "5\x03");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("plugin-kind.slots-dir", status_line_slots(b, n, v), STATUS_SLOT_COUNT);
+    expect("plugin-kind.no-direction", status_slot_direction(&v[0]), -1);
+}
+
 // The Plugin value slot's icons (status_line.h STATUS_ICON_PV_*): wire values appended after
 // the slot's text-only id, each a text slot's id like any other, drawn before the value's text.
 static void plugin_icon_tests(void) {
@@ -676,6 +713,7 @@ int main(void) {
     iso_week_tests();
     alt_tests();
     plugin_text_tests();
+    plugin_kind_tests();
     plugin_icon_tests();
     sky_icon_tests();
     if (s_failures) { printf("%d status_line failure(s)\n", s_failures); return 1; }

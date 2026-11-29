@@ -45,10 +45,12 @@ static bool utf8_complete(const uint8_t *s, size_t len) {
 }
 
 // A slot's text cap: the middle's, or an edge's, which a weather condition may exceed up to
-// STATUS_TEXT_EDGE_COND_MAX (the line's own cap still holds the whole).
-static size_t slot_text_cap(int slot_index, uint8_t icon) {
+// STATUS_TEXT_EDGE_COND_MAX (the line's own cap still holds the whole). A Plugin value that
+// draws a weather glyph is no condition: its kind says whose slot it is.
+static size_t slot_text_cap(int slot_index, uint8_t kind, uint8_t icon) {
     if (slot_index == 1) { return STATUS_TEXT_MID_MAX; }
-    return status_icon_is_condition(icon) ? STATUS_TEXT_EDGE_COND_MAX : STATUS_TEXT_EDGE_MAX;
+    return kind == SLOT_TEXT && status_icon_is_condition(icon) ? STATUS_TEXT_EDGE_COND_MAX
+                                                               : STATUS_TEXT_EDGE_MAX;
 }
 
 // Advance *off past the slot at slot_index; optionally fill out.
@@ -71,7 +73,7 @@ static bool walk_slot(const uint8_t *blob, size_t len, int slot_index,
     const bool has_text = status_slot_kind_has_text(kind);
     if (has_text) {
         // Zero bytes is a glyph alone: the weather condition slot's Icon look bakes no text.
-        if (value_len > slot_text_cap(slot_index, icon)) { return false; }
+        if (value_len > slot_text_cap(slot_index, kind, icon)) { return false; }
         if (*off + value_len > len) { return false; }
         if (!utf8_complete(blob + *off, value_len)) { return false; }
     } else if (value_len != 0) {
