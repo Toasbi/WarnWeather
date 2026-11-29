@@ -468,15 +468,26 @@
     var DAY_MS = 24 * HOUR_MS;
 
     /**
+     * @param {string} short A reading's short text, on one line (oneLine).
+     * @param {number} ms Its moment, in epoch milliseconds.
+     * @returns {boolean} Whether the moment is a day's: at 00:00 UTC beside words that are no
+     *   clock time (CLOCK_ONLY), as the Pebble app sends an all-day event ('All day'). It sends
+     *   a timed event with its clock time, also one that starts at 00:00 UTC (16:00 in Los
+     *   Angeles, 09:00 in Tokyo).
+     */
+    function isDayMoment(short, ms) {
+        return ms % DAY_MS === 0 && Boolean(short) && !CLOCK_ONLY.test(short);
+    }
+
+    /**
      * What the slot prints of a reading's short text beside its moment (textFor): the moment
      * itself where the text is only its clock time here (clockHere), so it is in the user's
      * clock format and carries its day on another (slot-text.js momentText), where the
      * Calendar's '09:15' would pass for today's; a clock time of another place as the plugin
      * wrote it ('06:30', Tokyo's sunrise); the words on the moment's own day, and its day on any
      * other (slot-text.js dayText: 'Sat', '30 Nov'), where they would say the same of every day
-     * ('All day'). A moment at 00:00 UTC beside words is a day's, as the Pebble app sends an
-     * all-day event's: its day is the one in UTC, which in local time would be the evening
-     * before, west of it.
+     * ('All day'). A day's moment (isDayMoment) is the day in UTC, which in local time would be
+     * the evening before, west of it.
      * @param {string} short The short text, on one line (oneLine). @param {number} ms The moment,
      *   in epoch milliseconds. @param {number} cap The slot's byte cap.
      * @param {Object} settings Settings: the clock's format. @param {number} nowMs Now, in epoch
@@ -490,7 +501,7 @@
             return clockHere(short, at) ? slotText.momentText(ms, nowMs, settings, cap) : short;
         }
         now = new Date(nowMs);
-        if (ms % DAY_MS !== 0) {
+        if (!isDayMoment(short, ms)) {
             return at.toDateString() === now.toDateString() ? short : slotText.momentText(ms, nowMs, settings, cap);
         }
         return at.getUTCFullYear() === now.getFullYear() && at.getUTCMonth() === now.getMonth()
@@ -798,6 +809,7 @@
         readFrom: readFrom,
         everyMs: everyMs,
         oneLine: oneLine,
+        isDayMoment: isDayMoment,
         unitAfter: unitAfter,
         sureDecimals: sureDecimals,
         wordsOf: wordsOf,

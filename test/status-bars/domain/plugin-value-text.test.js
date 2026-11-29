@@ -10,6 +10,7 @@ const pluginText = require('../../../src/pkjs/status-bars/domain/plugin-value-te
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const utf8 = require('../../../src/pkjs/lib/utf8.js');
 const { reading } = require('../../helpers/plugin-host.js');
+const { inZone } = require('../../helpers/in-zone.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const C_HEADER = fs.readFileSync(path.join(ROOT, 'src', 'c', 'appendix', 'time_until.h'), 'utf8');
@@ -123,6 +124,22 @@ test('Time until sends a mark for a time, a span for an event that has its end, 
   assert.equal(pluginText.bakeSlot(slot('{1}', until), [reading({ time: day, short: 'All day' })], EDGE, {}, NOW).text,
     pluginText.dayMark(day));
   assert.equal(shown(slot('{1}', until), [reading({ number: 12 })]), '12', 'a number has no Time until: Auto');
+});
+
+test('a timed event at 00:00 UTC counts down to its start, and its date is the local one', () => {
+  // The Calendar sends a timed event's start beside its clock time, an all-day one beside
+  // 'All day'; this one starts on Tue 1 Dec at 16:00 in Los Angeles, 00:00 UTC on 2 Dec.
+  const got = inZone('America/Los_Angeles', {
+    text: require.resolve('../../../src/pkjs/status-bars/domain/plugin-value-text.js'),
+    vf: require.resolve('../../../src/pkjs/status-bars/domain/value-format.js')
+  }, ({ text, vf }, { starts, until }) => {
+    const now = new Date(2026, 11, 1, 12, 0).getTime();
+    const event = { short: '16:00', time: starts, number: null, unit: null, state: null, long: null };
+    const slot = { text: '{1}', values: [until], look: 'text' };
+    return { shape: vf.shapeOf(event), shown: text.expandMarks(text.bakeSlot(slot, [event], 19, {}, now).text, now),
+      date: vf.valueText(event, 'd', '', 19, {}, now) };
+  }, { starts: Date.UTC(2026, 11, 2), until: value({ format: 'until' }) });
+  assert.deepEqual(got, { shape: 'time', shown: '4h00\'', date: '1 Dec' });
 });
 
 test('each value in its Format and Decimals, beside the user\'s words', () => {

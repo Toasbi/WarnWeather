@@ -143,11 +143,11 @@
 
     /**
      * @param {Object} reading A reading with a moment.
-     * @returns {boolean} Whether its moment is a day's: at 00:00 UTC beside words, as the Pebble
-     *   app sends an all-day event (plugin-values.js shortBesideMoment reads it so).
+     * @returns {boolean} Whether its moment is a day's (plugin-values.js isDayMoment), as the
+     *   slot's Auto reads it too.
      */
     function isDay(reading) {
-        return reading.time % DAY_MS === 0 && Boolean(pluginValues.oneLine(reading.short));
+        return pluginValues.isDayMoment(pluginValues.oneLine(reading.short), reading.time);
     }
 
     /**

@@ -58,6 +58,8 @@ test('a reading\'s shape and the formats its value offers, Auto first', () => {
     [{ short: '09:15', time: new Date(2026, 10, 29, 9, 15).getTime() }, 'time', vf.FORMATS.time],
     [{ short: 'All day', time: Date.UTC(2026, 10, 30) }, 'day', ['', 'd', 'until'], 'a day: 00:00 UTC beside words'],
     [{ time: Date.UTC(2026, 10, 30) }, 'time', vf.FORMATS.time, 'midnight UTC alone is a moment'],
+    [{ short: '16:00', time: Date.UTC(2026, 11, 2) }, 'time', vf.FORMATS.time,
+      'midnight UTC beside a clock time: a timed event, as the Calendar sends one starting at 16:00 in Los Angeles'],
     [{ short: 'Off', state: false }, 'state', ['']],
     [{ state: true }, 'state', ['']],
     [{ short: 'Partly cloudy' }, 'text', ['']],
