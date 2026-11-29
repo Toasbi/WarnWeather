@@ -77,9 +77,9 @@ var TIPS = [
         // Format chips write it as the reading shows (plugin-value-page.js FORMAT_NAMES: Time until,
         // which the watch counts down, status-bars/domain/value-format.js). Show me opens the
         // Status bars tab: any bar.
-        html: 'A Plugin value slot can now show up to 4 values, with your own text around them. Tap the ' +
-            'slot\'s Edit button, tap Add value, and enter your text in the Slot text field. To change a ' +
-            'value\'s format, tap it. For example, Time until counts down on the watch.',
+        html: 'A Plugin value slot can now show up to 4 values, with your own text around them. Tap Edit ' +
+            'beside the slot, tap Add value, and enter your text in the Slot text field. To make a time count ' +
+            'down on the watch, tap the value and select Time until.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },
@@ -146,8 +146,8 @@ var TIPS = [
         // (status-line-catalog.js repeatsInBar). A tap on a value in the dialog's text card opens
         // its screen, whose places list the things a plugin offers the value for
         // (plugin-value-page.js screenCard).
-        html: 'Each Plugin value slot now shows its own values, and one bar can have several Plugin value ' +
-            'slots. To add another, set a slot to Plugin value and tap its Edit button. If a plugin offers ' +
+        html: 'Each Plugin value slot now shows its own values, and a bar can have several. To add another, ' +
+            'set a slot to Plugin value, and then tap Edit to add its values. If a plugin offers ' +
             'a value for several things, such as rooms, tap the value and select one.',
         open: { tab: 'watch' },
         when: pluginValueOffered
@@ -159,7 +159,7 @@ var TIPS = [
         // The Plugin value slot's dialog: its Look and Icon rows (page/status-bars/plugin-value-page.js),
         // whose icons that turn are offered for a value that is on or off, and its Updates rows'
         // new choice (EVERY_CHOICES).
-        html: 'A Plugin value slot can show an icon. Tap the slot\'s Edit button, and under Look, select ' +
+        html: 'A Plugin value slot can show an icon. Tap Edit beside the slot, and under Look, select ' +
             'Icon + text or Icon. The Switch, Wi-Fi, and Bluetooth icons turn off when the value is off. ' +
             'Under Updates, you can now select Every 15 minutes.',
         open: { tab: 'watch' },

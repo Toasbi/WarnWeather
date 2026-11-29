@@ -799,7 +799,7 @@
         if (model.pickBy) { out += pickByHtml(act.pickBy, arg, model.pickBy); }
         if (model.read) { out += readHtml(act.read, arg, model.read, model.places.length > 0); }
         if (model.places.length) {
-            out += '<div class="row stack"><div class="radio vplaces" role="radiogroup" aria-label="Item">'
+            out += '<div class="row stack"><div class="radio vplaces" role="radiogroup" aria-label="Item to show">'
                 + model.places.map(function (place) {
                     return '<button type="button" class="' + (place.on ? 'on' : '') + '" role="radio" aria-checked="'
                         + (place.on ? 'true' : 'false') + '"' + actAttrs(act.place, arg + '/' + place.pick,

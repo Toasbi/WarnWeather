@@ -269,7 +269,7 @@ test('a value\'s screen: Select by, the read with Refresh, a row for each place,
     '<button type="button" class="" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item',
     '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>',
     '<button type="button" class="txt-link" data-action="pvRead" data-action-arg="statusTopMid/1">Refresh',
-    'role="radiogroup" aria-label="Item"',
+    'role="radiogroup" aria-label="Item to show"',
     '<button type="button" class="on" role="radio" aria-checked="true" data-action="pvPlace" '
       + 'data-action-arg="statusTopMid/1/p1"><span class="vpl">1st<span class="vnow">now Apple Inc.</span></span>'
       + '<span class="vpv">+1.23%</span><span class="dot"></span></button>',

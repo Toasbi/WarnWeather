@@ -206,7 +206,8 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
   assert.equal(look.optionsFrom.resolver, 'pluginValueLooks');
   const withIcon = page.lookOptions().filter((o) => o[1] !== 'text').map((o) => o[0]);
   assert.deepEqual(withIcon, ['Icon + text', 'Icon']);
-  assert.ok(tip.html.indexOf('Edit button, and under ' + look.label + ', select ' + withIcon.join(' or ') + '.') !== -1,
+  assert.ok(tip.html.indexOf('Tap Edit beside the slot, and under ' + look.label + ', select ' + withIcon.join(' or ')
+    + '.') !== -1,
     tip.html);
   assert.ok(tip.html.indexOf('The ' + turns.slice(0, 2).join(', ') + ', and ' + turns[2] + ' icons turn off') !== -1,
     tip.html);
@@ -225,7 +226,7 @@ test('the several values tip names the page\'s own words: the item, the Edit but
   const tip = featureTips.TIPS.find((x) => x.id === 'pluginValues');
   const label = catalog.byCode('pluginValue').label;
   assert.ok(tip.html.indexOf('Each ' + label + ' slot now shows its own values') === 0, tip.html);
-  assert.ok(tip.html.indexOf('set a slot to ' + label + ' and tap its Edit button') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('set a slot to ' + label + ', and then tap Edit to add its values') !== -1, tip.html);
   assert.equal(catalog.byCode('pluginValue').repeatsInBar, true, 'one bar can hold several, as the tip says');
   assert.ok(tip.html.indexOf('tap the value and select one.') !== -1, tip.html);
   // The value's row in the text card opens its screen, whose places list the things it is for.
@@ -241,9 +242,10 @@ test('the slot text tip names the page\'s own words: the item, Add value, the Sl
   assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot can now show up to ' + MAX_VALUES
     + ' values') === 0, tip.html);
   assert.ok(textCard().indexOf('<div class="lbl">' + page.TEXT_LABEL + '</div>') !== -1, 'the text card\'s field');
-  assert.ok(tip.html.indexOf('Tap the slot\'s Edit button, tap ' + addLabel() + ', and enter your text in the '
+  assert.ok(tip.html.indexOf('Tap Edit beside the slot, tap ' + addLabel() + ', and enter your text in the '
     + page.TEXT_LABEL + ' field.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('For example, ' + page.FORMAT_NAMES.until + ' counts down on the watch.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('To make a time count down on the watch, tap the value and select '
+    + page.FORMAT_NAMES.until + '.') !== -1, tip.html);
   assert.equal(tip.since, '3.7.0');
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['pluginValueText'],
     'its release\'s');

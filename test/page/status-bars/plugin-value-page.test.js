@@ -743,7 +743,7 @@ test('the dialog: Look, the text card, Bold, then Updates; the Icon row in a Loo
     'the text alone, and the Switch for a Look with an icon');
   const html = dialogHtml(S, MID);
   inOrder(html, ['data-k="' + MID_KEYS.look + '"', 'Icon + text', '>Text<', '>Icon<', '<span>Values</span>',
-    '<span>Add value</span>', '<span class="vn">Lights: ', 'data-vf="' + MID + '"', '>Bold<', 'Applies to all Plugin value slots.',
+    '<span>Add value</span>', '<span class="vn">Lights: ', 'data-vf="' + MID + '"', '>Bold<', 'Applies to every Plugin value slot.',
     'data-k="threshPluginValueBoldMode"', 'data-select="' + MID + 'PluginValueUpdates1"', 'Every hour']);
   assert.ok(html.indexOf('data-k="' + MID_KEYS.look + '" data-v="text"') !== -1, 'the Look picks the slot\'s own');
   assert.equal(html.indexOf('data-select="' + MID_KEYS.icon + '"'), -1, 'no Icon row in the Text look');
@@ -774,6 +774,9 @@ test('a value\'s chip and row: its plugin\'s name and its own, with its place wh
   assert.deepEqual(chipOf(MUNINN + '!muninn/estimate/batteryLife!=w-2=Duo'),
     { name: 'Muninn: Estimate: battery life', place: 'Pebble 2 Duo', row: 'Muninn: Estimate: battery life, Pebble 2 Duo' },
     'an exact item by the name its last read brought');
+  assert.deepEqual(chipOf(MUNINN + '!muninn/estimate/batteryLife!=w-9='), { name: 'Muninn: Estimate: battery life',
+    place: 'your selection', row: 'Muninn: Estimate: battery life, your selection' },
+  'one that neither the read nor the value names, in lower case as inside a sentence');
   assert.deepEqual(chipOf('9a9a9a9a-0000-4000-8000-000000000001!garden/bed/soil_moisture!2!!!Garden/Soil'),
     { name: 'Garden: Soil', place: '2nd', row: 'Garden: Soil, 2nd' }, 'a plugin not on this phone: the names it kept');
   assert.deepEqual(chipOf('9a9a9a9a-0000-4000-8000-000000000001!garden/bed/soil_moisture!1'),
@@ -795,7 +798,7 @@ test('the line under the slot text: what the watch shows, of how many of the slo
   assert.equal(card([UNTIL], 'in {1}').watch, 'On the watch: <b>in 25&#39;</b> (9 of 19 characters).',
     'a countdown as the watch writes it now, in the room its longest form takes');
   assert.equal(card([UNTIL], 'Meeting in {1}', SLOT).watch, 'On the watch: <b>M 25&#39;</b> (8 of 8 characters). '
-    + 'Shortened to fit the slot. Countdowns are never shortened.');
+    + 'Shortened to fit the slot. Countdowns always stay whole.');
   const icon = { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' };
   const waits = card([WIFI_VALUE], '{1}', MID, icon);
   assert.deepEqual([waits.watch, waits.pieces, waits.help],
@@ -846,6 +849,10 @@ test('Updates: a row for each plugin the slot reads on a schedule, named once th
   const gone = onValues(['9a9a9a9a-0000-4000-8000-000000000001!garden/bed/soil!1!!!Garden/Soil']);
   assert.equal(page.updatesHint(gone, BASALT, updatesRow(gone, 1)), 'How often WarnWeather reads Garden.',
     'a plugin not on this phone, by the name its value kept');
+  const unnamed = onValues(['9a9a9a9a-0000-4000-8000-000000000001!garden/bed/soil!1', PRICE], '{1} {2}');
+  assert.deepEqual([page.updatesHint(unnamed, BASALT, updatesRow(unnamed, 1)), page.updatesLabel(unnamed, BASALT,
+    updatesRow(unnamed, 1))], ['How often WarnWeather reads this plugin.', 'Updates: This plugin'],
+  'nor a name kept: lower case inside the sentence, capitalized on the label');
   const html = dialogHtml(S, MID);
   inOrder(html, ['data-select="' + MID + 'PluginValueUpdates1"', 'Updates: Stocks', 'data-select="' + MID
     + 'PluginValueUpdates2"', 'Updates: Muninn']);
@@ -980,9 +987,11 @@ test('Add value on the Values head, greyed out with why where nothing can be add
   const html = dialogHtml(onValues([PRICE]), MID);
   assert.ok(html.indexOf('<span>Values</span><button type="button" class="thr-btn" data-select="' + ADD_PLUGIN
     + '" data-vadd="' + MID + '"><span>Add value</span></button>') !== -1);
-  const off = (S) => { const card = page.cardOf(S, MID); return [card.add.off, card.help.split(/[.\u2026] /)[0]]; };
+  const off = (S) => { const card = page.cardOf(S, MID); return [card.add.off, card.help.split(/[.\u2026](?: |$)/)[0]]; };
   assert.deepEqual(off(onValues([PRICE])), [false, 'To insert values from your plugins at the cursor, tap Add value']);
   assert.deepEqual(off(onValues([PRICE, PRICE, PRICE, PRICE], '{1}{2}{3}{4}')), [true, 'A slot can show up to 4 values']);
+  assert.equal(page.cardOf(onValues([PRICE, PRICE, PRICE, PRICE], '{1}{2}{3}{4}'), MID).help,
+    'A slot can show up to 4 values. To add another, remove one.', 'greyed out, the help says only why and how to fix it');
   assert.deepEqual(off(onValues([PRICE], 'x'.repeat(46) + '{1}')), [true, 'The slot text has no room for another value']);
   userData(t, { plugins: [] });
   assert.deepEqual(off(onValues([])), [true, 'No app on your phone offers a value that this slot can show']);
@@ -1059,7 +1068,7 @@ test('a value\'s screen: its title and kicker, then Select by, the read, a row f
     '<span class="vpl">3rd<span class="vnow">now Alphabet</span></span><span class="vpv">+0.42%</span>',
     '<div class="lbl">Format</div><div class="hint">Show the value with or without the % sign.</div>',
     'data-action-arg="' + MID + '/2/" aria-pressed="true">+1.23%', 'data-action-arg="' + MID + '/2/bare" aria-pressed="false">+1.23',
-    '<div class="lbl">Decimals</div>', 'As sent keeps the decimal places that Stocks sends, currently +1.23%.',
+    '<div class="lbl">Decimals</div>', 'As sent shows the value as the plugin sends it, currently +1.23%.',
     'aria-pressed="true">As sent', '>+1%<', '>+1.2%<', '>+1.23%<',
     'The slot shows this value for whichever stock is 1st in your Stocks list.', '>Remove value<']);
   assert.equal(html.split('role="radio"').length - 1, 3, 'a row for each stock the read brought');
@@ -1115,6 +1124,11 @@ test('a value\'s screen while its item is read: the read line with a spinner, no
     + '</span>Reading values from Stocks\u2026</span></div>']);
 });
 
+test('the read line counts the entries in the plural of the item\'s noun', () => {
+  assert.deepEqual(['stock', 'battery', 'day', 'switch', 'box', 'room lights'].map(page.pluralOf),
+    ['stocks', 'batteries', 'days', 'switches', 'boxes', 'room lights'], 'one that ends in s is plural already');
+});
+
 // --- the plugins, asked for as the page opens (loadPlugins) ----------------------------------------
 
 /**
@@ -1129,7 +1143,7 @@ const LIST_ANSWER = { plugins: LISTED, values: READ,
  * @param {Object} S Settings. @returns {string} The first of the help's lines under MID's text card:
  *   why Add value is greyed out, where it is.
  */
-const whyOff = (S) => page.cardOf(S, MID).help.split(/[.\u2026] /)[0];
+const whyOff = (S) => page.cardOf(S, MID).help.split(/[.\u2026](?: |$)/)[0];
 
 test('as the page opens it asks the phone for the plugins, once; meanwhile the Plugin value slots\' Edit buttons wait', async (t) => {
   clock(t, NOW);
@@ -1305,7 +1319,7 @@ test('an exact item the slot has no room for is greyed out, and picking it chang
   const S = onValues([STOCKS + '!finance/stock/price!=AAPL=Apple Inc.']);
   let model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
   assert.deepEqual(model.places.map((p) => [p.name, p.off]), [['Apple Inc.', false], ['Microsoft', false], ['Long', true]]);
-  assert.ok(/ This slot doesn't have enough space left to save some of these items\.$/.test(model.foot), model.foot);
+  assert.ok(/ Some options are unavailable because there isn't enough space left in this slot\. To make space, remove another value\.$/.test(model.foot), model.foot);
   assert.ok(page.screenCard(S, BASALT, {}, { value: MID + '/1' }).indexOf('data-action-arg="' + MID + '/1/i' + long
     + '" disabled>') !== -1, 'its row drawn greyed out');
   const before = S[MID_KEYS.values];
@@ -1361,7 +1375,8 @@ test('the calendar\'s events: no Select by, places by their order, and a time\'s
   assert.deepEqual(model.format.chips.map((c) => [c.label, c.on]).filter((c, i) => i === 0 || i === 5),
     [['Auto', false], ['Time until', true]]);
   assert.equal(model.decimals, null);
-  assert.ok(model.foot.indexOf('Events are in time order, so the next event is always 1st. Time until shows how long') === 0);
+  assert.ok(model.foot.indexOf('Events are in time order, so Next event is always the soonest one. Time until shows how '
+    + 'long') === 0);
 });
 
 test('a complication\'s screen and a value WarnWeather cannot read: their names and their lines', (t) => {
@@ -1374,7 +1389,8 @@ test('a complication\'s screen and a value WarnWeather cannot read: their names 
     ['Complication 2: Battery level', 'Plugin value slot · Complications']);
   let model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
   assert.deepEqual([model.pickBy, model.read, model.places], [null, null, []]);
-  assert.ok(model.foot.indexOf('You set up complications in the Pebble app') === 0);
+  assert.equal(model.foot, 'You set up complications in the Pebble app, in Settings \u203a Plugins \u203a Complications. '
+    + 'The slot shows whatever Complication 2 is set to there.', 'the complication at its place, by its number');
   assert.deepEqual([page.screenTitle(S, BASALT, args(2)), page.screenKicker(S, BASALT, args(2))], ['Unknown value', '']);
   model = page.screenModel(S, page.valueAt(S, MID + '/2'), NOW);
   assert.equal(model.foot, 'WarnWeather can\'t read this value. To remove it, tap Remove value, or delete it from '
@@ -1390,7 +1406,7 @@ test('a value the phone did not list: no longer offered where the list came, els
   const foot = (S) => page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).foot;
   userData(t, { plugins: LISTED });
   assert.equal(foot(onValues(['aaaaaaaa-0000-4000-8000-0000000000f1!garden/pond/level!1'])),
-    'The plugin no longer offers this value. Until it offers it again, the slot shows <b>--</b>.');
+    'The plugin no longer offers this value. Until it does again, the slot shows <b>--</b>.');
   userData(t, {});
   assert.equal(foot(onValues([PRICE])), 'This version of the Pebble app can\'t list your plugins here. To add values, update '
     + 'the Pebble app to version 2.0.0 or later.', 'no line to ask over');
@@ -1572,8 +1588,8 @@ test('Add values: the presets at each place in the plugin\'s list, the slot\'s t
     '# 3rd · Alphabet',
     '  Ticker and today\'s change = GOOGL +0.4%', '  Ticker and share price = GOOGL $171', '  Share price = $171',
     '  Today\'s change in % = +0.4%']);
-  assert.equal(page.presetsModel(S, MID, NOW).foot, 'Presets use the position in your Stocks list, so 1st always shows '
-    + 'whichever stock is first. To insert a preset at the cursor, select it and tap Done. Presets that are already in '
+  assert.equal(page.presetsModel(S, MID, NOW).foot, 'Presets follow the order of your Stocks list, so the presets under '
+    + '1st always show whichever stock is first. To insert a preset at the cursor, select it and tap Done. Presets that are already in '
     + 'the slot text are selected. To remove one, deselect it and tap Done.');
   inOrder(page.presetsCard(S, BASALT, {}, slotArgs), ['<div class="vplace"><span class="vpl">1st</span>',
     'class="vtick on in" role="checkbox" aria-checked="true" data-action="pluginValueAddTick" data-action-arg="'
@@ -1590,13 +1606,13 @@ test('Add values while the phone reads the plugin: the read line with a spinner 
   assert.deepEqual(linesOf(model.rows).slice(0, 3), ['[Reading values from Stocks\u2026]', '# 1st',
     '  Ticker and today\'s change = \u2026']);
   assert.equal(model.rows[0].wait, true);
-  assert.equal(model.foot, 'This usually takes a few seconds. If your phone asks for permission to read Stocks, '
-    + 'answer the prompt.');
+  assert.equal(model.foot, 'Reading values from Stocks usually takes a few seconds. If your phone asks for permission '
+    + 'to read Stocks, answer the prompt.');
   inOrder(page.presetsCard(S, BASALT, {}, slotArgs), ['<div class="row vread nbl"><span class="hint"><span class="spin" '
     + 'aria-hidden="true"></span>Reading values from Stocks\u2026</span></div>', '<div class="vplace">']);
   await answered();
   assert.equal(linesOf(presetRows(S))[0], '# 1st \u00b7 Apple Inc.', 'the read line goes once the read is in');
-  assert.equal(page.presetsModel(S, MID, NOW).foot.indexOf('Presets use the position'), 0);
+  assert.equal(page.presetsModel(S, MID, NOW).foot.indexOf('Presets follow the order'), 0);
 });
 
 test('a tick refused where the slot\'s values would cost the settings more than they may; Done drops names first', (t) => {
@@ -1606,7 +1622,7 @@ test('a tick refused where the slot\'s values would cost the settings more than 
   const heavy = openAdd(onValues([exact(1), exact(2), exact(3)], '{1}{2}{3}'), STOCKS);
   const lines = linesOf(presetRows(heavy));
   assert.equal(lines.slice(lines.indexOf('# 2nd \u00b7 Microsoft')).find((l) => l.indexOf('  Share price') === 0),
-    '  Share price (This slot doesn\'t have enough space left to save this value.) off');
+    '  Share price (There isn\'t enough space left in this slot. To make space, remove a value.) off');
   assert.equal(tap(heavy, 'tick', 'P0.2.p2'), false);
   const n = (k) => 'n'.repeat(pluginSlots.NAME_MAX - 1) + k;
   const named = (k) => STOCKS + '!finance/stock/price!=s' + k + '=' + n(k) + '!!!' + n(k) + '/' + n(k);
@@ -1628,7 +1644,7 @@ test('a tick refused: past four values, or past the room in the slot text; one t
     return lines.slice(lines.findIndex((l) => l.indexOf('# ' + place) === 0)).filter((l) => l.indexOf('  ' + name) === 0)[0];
   };
   assert.equal(line(three, '1st', 'Ticker and share price'), '  Ticker and share price ✓ (Already in this slot)');
-  assert.equal(line(three, '2nd', 'Ticker and share price'), '  Ticker and share price (A slot can show up to 4 values.) off');
+  assert.equal(line(three, '2nd', 'Ticker and share price'), '  Ticker and share price (A slot can show up to 4 values. To add another, remove one.) off');
   assert.equal(line(three, '2nd', 'Share price'), '  Share price', 'one more is the fourth');
   assert.equal(tap(three, 'tick', 'P0.1.p2'), false, 'two more would be five');
   assert.equal(tap(three, 'tick', 'P0.2.p2'), true);
@@ -1833,7 +1849,7 @@ test('Add values over the slot\'s dialog: its kicker and title, the Plugin row, 
   inOrder(html, ['<span class="ttl">Values</span>', 'Share price', 'Select by', 'Name', 'Fewer options'],
     'a value of the slot no preset shows opens them by itself');
   html = addHtml(openAdd(onValues([]), MUSIC));
-  inOrder(html, ['<span class="ttl">Values</span>', '>Title<', 'Select the values to show and a format for each.']);
+  inOrder(html, ['<span class="ttl">Values</span>', '>Title<', 'Select the values to show. For some values, you can also select a format.']);
   assert.equal(html.indexOf('More options'), -1, 'a plugin with no presets lists its values right away');
   assert.equal(html.indexOf('Quick setup lists'), -1);
 });
