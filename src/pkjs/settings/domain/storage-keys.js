@@ -186,6 +186,16 @@ module.exports = {
     // right now shows --, never the next one's reading (plugin-reader.js firstOf). Another app's
     // data. An entry goes at a start or a save once no slot picks its source.
     PLUGIN_FIRSTS: 'pluginFirsts',
+    // What each countdown alert last heard of its plugin, by its kind (countdown-plugins.js):
+    // {<kind>: {source, at, validUntil, items: [{id, to, end, left, since, readings}]}}
+    // (countdown-reads.js heard, valueOf), so the watch is sent its entries again right after a
+    // PKJS start. Another app's data, never logged. An entry goes once its countdown is no
+    // longer kept (countdown-source.js keepKept).
+    COUNTDOWN_VALUES: 'countdownValues',
+    // When each countdown's plugin was last read, by its kind: {<kind>: {source, at, failures,
+    // validUntil}} (plugin-reads.js recordOf, plugin-read-schedule.js), so a PKJS restart checks
+    // it only when its Check when says (countdown-reads.js nextCheckAt).
+    COUNTDOWN_READS: 'countdownReads',
     // Until 3.5.0, when the item had one source for every slot: its value as last heard, and
     // when it was last read. plugin-value-source.js moves them into the maps above at its start
     // and removes them.

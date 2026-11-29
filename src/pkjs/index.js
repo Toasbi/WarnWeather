@@ -46,6 +46,9 @@ var pluginValueSource = require('./status-bars/adapter/plugin-value-source.js');
 var pluginValuePageList = require('./status-bars/adapter/plugin-value-page-list.js');
 var pluginValuePageRead = require('./status-bars/adapter/plugin-value-page-read.js');
 var complicationList = require('./status-bars/adapter/complication-list.js');
+var countdownSource = require('./alerts/adapter/countdown-source.js');
+var countdownWire = require('./alerts/domain/countdown-wire.js');
+var platformLib = require('./config-ui/lib/platform.js');
 var pluginReader = require('./status-bars/adapter/plugin-reader.js');
 var pluginReads = require('./status-bars/domain/plugin-reads.js');
 var statusLineCatalog = require('./status-bars/domain/status-line-catalog.js');
@@ -154,6 +157,15 @@ var scheduler = createChannelScheduler({
         if (!app.settings || !app.settings.themeAuto) { return null; }
         return themeSchedule.effectiveThemeId(app.settings, isNightForTheme());
     },
+    // The countdown alerts' entries (docs/adr/0010): their own message, for a watch that shows
+    // them; any other is sent none, and its send counts as done.
+    sendCountdowns: function (onSuccess, onFailure) {
+        var payload = countdownWire.payloadFor(countdownSource.entriesNow(), platformLib.computeEnv(app.watchInfo));
+        if (payload) { outbox.sendCountdowns(payload, onSuccess, onFailure); }
+        else if (onSuccess) { onSuccess(); }
+    },
+    clearCountdownCache: outbox.clearCountdownCache,
+    sendsInFlight: outbox.sendsInFlight,
     setTimeout: hostSetTimeout,
     now: function () { return new Date(); }
 });
@@ -355,6 +367,8 @@ Pebble.addEventListener('webviewclosed', function(e) {
     // Plugin value slot just given a source its value.
     batteryEstimate.refresh();
     pluginValueSource.refresh();
+    // A countdown just turned on, or reading something else, is read at once.
+    countdownSource.refresh();
     var providerOrLocationChanged = refreshProvider();
     // The new-features card's Got it: the tips it showed are seen.
     if (app.settings.featureTipsAck === true) { featureTipsSeen.acknowledge(offerEnv()); }
@@ -531,6 +545,16 @@ Pebble.addEventListener('ready',
             permissions: declaredPermissions(),
             getComplications: complicationList.current
         });
+        // The countdown alerts' plugins, each read while its countdown may show, on a watch that
+        // shows countdowns; what they send changing, the scheduler sends the entries.
+        countdownSource.init({
+            getSettings: function () { return app.settings; },
+            getWatchInfo: function () { return app.watchInfo; },
+            now: function () { return Date.now(); },
+            permissions: declaredPermissions(),
+            setTimeout: hostSetTimeout,
+            onChange: function () { scheduler.onCountdownsChanged(); }
+        });
         refreshProvider();
         // 7-day localStorage cache GC: caches are re-derivable, so entries older
         // than a week are dropped instead of building up (stale notices, the
@@ -705,6 +729,7 @@ function maybeShowReleaseNotification(hadExistingInstall, forceVersionSpec) {
 function onSchedulerTick() {
     runTickJob('battery-estimate', function () { batteryEstimate.onTick(); });
     runTickJob('plugin-value', function () { pluginValueSource.onTick(); });
+    runTickJob('countdown', function () { countdownSource.onTick(); });
     runTickJob('status-rebake', function () { statusRebake.onTick(fetchCycle.isInFlight()); });
     runTickJob('update-check', function () {
         updateCheckRunner.runDailyUpdateCheck({

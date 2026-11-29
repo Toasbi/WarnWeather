@@ -1,0 +1,310 @@
+'use strict';
+// The countdown alerts' plugins, read (countdown-source.js, docs/adr/0010): which countdowns read,
+// what is kept of an answer, what the watch is sent, the timer's own checks, and the Pebble app's
+// Calendar, which pushes its changes. When a check is due is countdown-reads.test.js'; what an
+// entry holds, countdown-entries.test.js'; how a read runs, plugin-read-schedule.test.js'.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { fakePebble, heldTimers } = require('../../helpers/plugin-host.js');
+
+// AGENTS.md: a module that touches storage needs `global.localStorage` mocked BEFORE the
+// watch modules load. One store object, emptied in place.
+const storage = {};
+global.localStorage = {
+  getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
+  setItem(k, v) { storage[k] = String(v); },
+  removeItem(k) { delete storage[k]; }
+};
+
+const countdownSource = require('../../../src/pkjs/alerts/adapter/countdown-source.js');
+const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+const KEYS = require('../../../src/pkjs/settings/domain/storage-keys.js');
+
+// Every line logged, kept for the test that no answer is.
+const logged = [];
+const realLog = console.log;
+test.before(() => { console.log = function () { logged.push(Array.prototype.join.call(arguments, ' ')); }; });
+test.after(() => { console.log = realLog; });
+
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+/** Monday 30 November 2026, 12:00 on the phone's calendar: outside the Night battery saver's hours. */
+const NOON = new Date(2026, 10, 30, 12, 0).getTime();
+const FLIGHTS = plugins.kindOf('flights').plugin;
+const TIMER = plugins.kindOf('timer').plugin;
+const CALENDAR = plugins.OWN_CALENDAR;
+
+const at = (ms) => ({ timestamp: { value: ms / 1000 } });
+const text = (s) => ({ shortText: { text: s } });
+const flag = (b) => ({ boolean: { value: b } });
+
+/**
+ * @param {string} plugin Its plugin. @param {Array<Object>} instances Each {id, properties}.
+ * @returns {Object} An answer, as the Pebble app sends it.
+ */
+function answer(plugin, instances) {
+  return { pluginUuid: plugin, validUntilMs: null,
+    instances: instances.map((one) => ({ instanceId: one.id, properties: one.properties })) };
+}
+
+/** @param {number} departs Its take-off. @returns {Object} A flight's answer. */
+function flight(departs) {
+  return answer(FLIGHTS, [{ id: 'LX318', properties: { departs_at: at(departs), status: text('On time'),
+    name: text('LX318 to London') } }]);
+}
+
+/** @param {string} state Its state. @param {number} [deadline] Its end. @returns {Object} A timer's answer. */
+function timer(state, deadline) {
+  return answer(TIMER, [{ id: 't1', properties: Object.assign({ state: text(state) },
+    deadline ? { deadline: at(deadline) } : { duration: { numericValue: { value: 300 } } }) }]);
+}
+
+/**
+ * @param {Array<Array>} events [id, name, start, end] each.
+ * @returns {Object} The Calendar's update.
+ */
+function calendar(events) {
+  return answer(CALENDAR, events.map((e) => ({ id: e[0], properties: { starts_at: at(e[2]), ends_at: at(e[3]),
+    name: text(e[1]), all_day: flag(false) } })));
+}
+
+/**
+ * Start the source, every dependency injected: a PKJS start.
+ * @param {Object} [opts] {settings, clock, keepStorage, watchInfo, pebble}.
+ * @returns {Object} Handle: mutable .clock/.settings/.watchInfo, .pebble, .changes (the scheduler
+ *   told), .reads (a read's timeouts) and .own (the source's own timers).
+ */
+function boot(opts) {
+  opts = opts || {};
+  if (!opts.keepStorage) { Object.keys(storage).forEach((k) => { delete storage[k]; }); }
+  const h = {
+    clock: opts.clock || NOON,
+    settings: opts.settings || {},
+    watchInfo: opts.watchInfo || { platform: 'emery' },
+    pebble: Object.prototype.hasOwnProperty.call(opts, 'pebble') ? opts.pebble : fakePebble(),
+    changes: 0,
+    reads: [],
+    own: []
+  };
+  countdownSource.init({
+    pebble: h.pebble,
+    getSettings: () => h.settings,
+    getWatchInfo: () => h.watchInfo,
+    now: () => h.clock,
+    timers: heldTimers(h.reads),
+    permissions: [],
+    setTimeout: (fn, ms) => { h.own.push({ fn: fn, ms: ms }); return h.own.length; },
+    onChange: () => { h.changes += 1; }
+  });
+  return h;
+}
+
+/** @param {Object} h A handle. @param {string} plugin A plugin. @returns {Array<Object>} Its subscriptions. */
+function subsOf(h, plugin) {
+  return h.pebble.subs.filter((sub) => sub.request.plugin === plugin);
+}
+
+/** @param {string} id A kind. @returns {Object} Settings that keep that countdown alone. */
+function only(id) {
+  return { countdownList: id };
+}
+
+test('a watch that shows no countdowns, or a Pebble app without plugins, reads nothing', () => {
+  const basalt = boot({ watchInfo: { platform: 'basalt' } });
+  assert.equal(basalt.pebble.subs.length, 0);
+  assert.deepEqual(countdownSource.entriesNow(), []);
+  const old = boot({ pebble: {} });
+  assert.equal(old.changes, 0);
+  assert.deepEqual(countdownSource.entriesNow(), []);
+  const h = boot({ settings: only('flights') });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  boot({ settings: only('flights'), pebble: {}, keepStorage: true, clock: NOON + MIN });
+  assert.deepEqual(countdownSource.entriesNow(), [], 'nor sends what storage keeps');
+});
+
+test('at the first start: each starting countdown reads its plugin once, the Calendar is subscribed', () => {
+  const h = boot();
+  const read = h.pebble.subs.map((sub) => sub.request.plugin).sort();
+  const starting = plugins.startingIds().map((id) => plugins.kindOf(id).plugin).sort();
+  assert.deepEqual(read, starting);
+  assert.deepEqual(subsOf(h, CALENDAR)[0].request.properties, ['starts_at', 'ends_at', 'all_day', 'name']);
+  assert.equal(subsOf(h, CALENDAR)[0].request.limit, 8);
+});
+
+test('an answer is kept, the scheduler told, and its entries are the ones the watch is sent', () => {
+  const h = boot({ settings: only('flights') });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  assert.equal(h.changes, 1);
+  const entries = countdownSource.entriesNow();
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].until, (NOON + 2 * HOUR) / 1000);
+  assert.ok(entries[0].text.indexOf('LX318') !== -1);
+  assert.ok(JSON.parse(storage[KEYS.COUNTDOWN_VALUES]).flights, 'kept by the kind');
+  assert.ok(JSON.parse(storage[KEYS.COUNTDOWN_READS]).flights);
+});
+
+test('a restart sends what storage keeps at once and reads only when a check is due', () => {
+  const h = boot({ settings: only('flights') });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  const sent = countdownSource.entriesNow();
+  const again = boot({ settings: only('flights'), keepStorage: true, clock: NOON + MIN });
+  assert.equal(again.pebble.subs.length, 0, 'the next check is 15 minutes after the last');
+  assert.deepEqual(countdownSource.entriesNow(), sent);
+  assert.equal(again.changes, 1, 'the scheduler is told what storage kept');
+  again.clock = NOON + 15 * MIN;
+  countdownSource.onTick();
+  assert.equal(subsOf(again, FLIGHTS).length, 1);
+});
+
+test('an entry that is over is not sent, while its check is under way', () => {
+  const h = boot({ settings: only('flights') });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 10 * MIN));
+  h.clock = NOON + 11 * MIN;
+  countdownSource.onTick();
+  assert.equal(subsOf(h, FLIGHTS).length, 2, 'checked a minute after its time');
+  assert.deepEqual(countdownSource.entriesNow(), []);
+});
+
+test('Off for now, or no slot ticked: the countdown reads nothing and sends nothing', () => {
+  const settings = only('flights');
+  const h = boot({ settings: settings });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  settings[settingsLib.keyOf('flights')] = '1';
+  countdownSource.refresh();
+  assert.deepEqual(countdownSource.entriesNow(), []);
+  h.clock = NOON + HOUR;
+  countdownSource.onTick();
+  assert.equal(subsOf(h, FLIGHTS).length, 1, 'no check');
+  settings[settingsLib.keyOf('flights')] = '!-';
+  countdownSource.refresh();
+  assert.equal(subsOf(h, FLIGHTS).length, 1, 'none with no slot ticked either');
+  settings[settingsLib.keyOf('flights')] = '';
+  countdownSource.refresh();
+  assert.equal(subsOf(h, FLIGHTS).length, 2, 'on again: read at once');
+  const told = h.changes;
+  settings[settingsLib.keyOf('flights')] = '1';
+  countdownSource.refresh();
+  subsOf(h, FLIGHTS)[1].push(flight(NOON + 3 * HOUR));
+  assert.equal(h.changes, told, 'an answer under way when it went off goes nowhere');
+  assert.deepEqual(countdownSource.entriesNow(), []);
+});
+
+test('the Calendar off for now: its subscription ends, and is made again once it is on', () => {
+  const settings = only('calendar');
+  const h = boot({ settings: settings });
+  settings[settingsLib.keyOf('calendar')] = '1';
+  countdownSource.refresh();
+  assert.equal(subsOf(h, CALENDAR)[0].unsubscribed, 1);
+  settings[settingsLib.keyOf('calendar')] = '';
+  countdownSource.refresh();
+  assert.equal(subsOf(h, CALENDAR).length, 2);
+});
+
+test('a running timer is checked every 30 seconds on the source\'s own timer; none while none runs', () => {
+  const h = boot({ settings: only('timer') });
+  assert.equal(h.own.length, 0, 'no timer heard yet');
+  subsOf(h, TIMER)[0].push(timer('active', NOON + 10 * MIN));
+  assert.deepEqual(h.own.map((t) => t.ms), [30 * 1000], 'set once the timer is heard');
+  h.clock = NOON + 30 * 1000;
+  h.own[0].fn();
+  assert.equal(subsOf(h, TIMER).length, 2, 'checked');
+  assert.equal(h.own.length, 2, 'and set again while it runs');
+  subsOf(h, TIMER)[1].push(timer('active', NOON + 10 * MIN));
+  assert.equal(countdownSource.entriesNow()[0].from, NOON / 1000, 'its window stays where it started');
+  h.clock = NOON + 60 * 1000;
+  h.own[1].fn();
+  subsOf(h, TIMER)[2].push(timer('completed', NOON + 10 * MIN));
+  assert.deepEqual(countdownSource.entriesNow(), []);
+  const set = h.own.length;
+  h.clock = NOON + 90 * 1000;
+  h.own[set - 1].fn();
+  assert.equal(h.own.length, set, 'none runs: no timer of its own');
+  assert.equal(subsOf(h, TIMER).length, 3, 'and no check until 15 minutes on');
+});
+
+test('a timer with none running is checked at each start of the phone side', () => {
+  const h = boot({ settings: only('timer') });
+  subsOf(h, TIMER)[0].push(timer('completed', NOON - MIN));
+  const again = boot({ settings: only('timer'), keepStorage: true, clock: NOON + 2 * MIN });
+  assert.equal(subsOf(again, TIMER).length, 1);
+});
+
+test('a paused timer is sent with its time left and checked on', () => {
+  const h = boot({ settings: only('timer') });
+  subsOf(h, TIMER)[0].push(timer('paused'));
+  const entries = countdownSource.entriesNow();
+  assert.deepEqual(entries.map((e) => [e.text, e.seconds]), [['5\'', 'never']]);
+  assert.equal(h.own.length, 1);
+});
+
+test('in the Night battery saver\'s hours: no check unless the countdown shows then', () => {
+  const night = new Date(2026, 10, 30, 23, 0).getTime();
+  const settings = Object.assign({ sleepNightEnabled: true }, only('flights'));
+  const h = boot({ settings: settings, clock: night });
+  assert.equal(subsOf(h, FLIGHTS).length, 0, 'nothing kept: nothing shows');
+  const day = boot({ settings: only('flights'), clock: night - HOUR });
+  subsOf(day, FLIGHTS)[0].push(flight(night + HOUR));
+  const later = boot({ settings: settings, keepStorage: true, clock: night + 15 * MIN });
+  assert.equal(subsOf(later, FLIGHTS).length, 1, 'it shows: checked');
+  const far = boot({ settings: only('flights'), clock: night - HOUR });
+  subsOf(far, FLIGHTS)[0].push(flight(night + 13 * HOUR));
+  const quiet = boot({ settings: settings, keepStorage: true, clock: night + 6 * HOUR });
+  assert.equal(subsOf(quiet, FLIGHTS).length, 0, 'it shows only after the night: not checked');
+});
+
+test('the Calendar: one subscription while it may show; the next event shows once the first is over', () => {
+  const h = boot({ settings: only('calendar') });
+  const sub = subsOf(h, CALENDAR)[0];
+  sub.push(calendar([['a', 'Dentist', NOON + 10 * MIN, NOON + 20 * MIN], ['b', 'Lunch', NOON + 60 * MIN, NOON + 70 * MIN]]));
+  assert.deepEqual(countdownSource.entriesNow().map((e) => e.until), [(NOON + 10 * MIN) / 1000, (NOON + 20 * MIN) / 1000]);
+  const told = h.changes;
+  h.clock = NOON + 21 * MIN;
+  countdownSource.onTick();
+  assert.deepEqual(countdownSource.entriesNow().map((e) => e.until), [(NOON + 60 * MIN) / 1000, (NOON + 70 * MIN) / 1000]);
+  assert.equal(h.changes, told + 1);
+  assert.equal(h.pebble.subs.length, 1, 'no other subscription');
+  assert.equal(sub.unsubscribed, 0);
+});
+
+test('the Calendar: gone, its value goes and it is subscribed again at a save; refused, it stays', () => {
+  const h = boot({ settings: only('calendar') });
+  const sub = subsOf(h, CALENDAR)[0];
+  sub.push(calendar([['a', 'Dentist', NOON + 10 * MIN, NOON + 20 * MIN]]));
+  sub.fail('PERMISSION_DENIED');
+  assert.deepEqual(countdownSource.entriesNow(), []);
+  assert.equal(sub.unsubscribed, 0, 'the Pebble app answers once the user allows it');
+  sub.push(calendar([['a', 'Dentist', NOON + 10 * MIN, NOON + 20 * MIN]]));
+  sub.fail('PLUGIN_UNAVAILABLE');
+  assert.deepEqual(countdownSource.entriesNow(), []);
+  assert.equal(sub.unsubscribed, 1);
+  countdownSource.onTick();
+  assert.equal(h.pebble.subs.length, 1, 'not at a tick');
+  countdownSource.refresh();
+  assert.equal(h.pebble.subs.length, 2, 'at a save');
+});
+
+test('a countdown taken out of the list stops; a save keeps in storage only those kept', () => {
+  const settings = { countdownList: 'flights~timer' };
+  const h = boot({ settings: settings });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  subsOf(h, TIMER)[0].push(timer('active', NOON + 10 * MIN));
+  assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_VALUES])).sort(), ['flights', 'timer']);
+  settings.countdownList = 'flights';
+  countdownSource.refresh();
+  assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_VALUES])), ['flights']);
+  assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_READS])), ['flights']);
+  assert.deepEqual(countdownSource.entriesNow().map((e) => e.text.indexOf('LX318') !== -1), [true]);
+  boot({ settings: { countdownList: 'timer' }, keepStorage: true, clock: NOON + MIN });
+  assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_VALUES] || '{}')), [], 'and so does a start');
+});
+
+test('nothing of a plugin\'s answer is logged', () => {
+  const h = boot({ settings: { countdownList: 'flights~calendar' } });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  subsOf(h, CALENDAR)[0].push(calendar([['a', 'Dentist', NOON + 10 * MIN, NOON + 20 * MIN]]));
+  assert.ok(logged.length > 0);
+  for (const line of logged) {
+    assert.ok(!/LX318|London|Dentist/.test(line), line);
+  }
+});

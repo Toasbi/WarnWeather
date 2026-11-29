@@ -104,8 +104,9 @@ seconds.
   - On a schedule: the user's days and hours, at the user's interval.
   - All the time: the user's interval.
 
-  No check in the Battery saver hours unless the countdown shows then, and none while it is Off
-  for now or has no slot ticked. A read that changes the entries sends them once the channel is free,
+  No check in the Battery saver hours unless the countdown shows then, or it is a timer's first
+  check after a start of the phone side (leaving the Timer app starts it again), and none while
+  it is Off for now or has no slot ticked. A read that changes the entries sends them once the channel is free,
   2 s after it at the soonest, through the outbox's dedupe and the channel's one message in
   flight (`channel-scheduler.js` onCountdownsChanged).
 

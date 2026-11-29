@@ -1,0 +1,397 @@
+// src/pkjs/alerts/adapter/countdown-source.js
+//
+// The countdown alerts' plugins, read (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md):
+// a lane for each countdown the user keeps that may show (countdown-settings.js wanted: on, with
+// a slot ticked), on a watch that shows countdowns, in a Pebble app that reads plugins. Each lane
+// reads its plugin when its Check when says (countdown-reads.js nextCheckAt), on a read schedule
+// of its own (plugin-read-schedule.js), which keeps the record of the last read and what it
+// heard (countdown-reads.js heard) in storage, by the kind (KEYS.COUNTDOWN_READS,
+// COUNTDOWN_VALUES): a PKJS restart sends the entries again at once, and checks only when due.
+//
+// The Pebble app's own Calendar pushes its changes instead (liveLane): a subscription stays while
+// its countdown may show (plugin-reader.js watch), and runs no other app's script. Its last update
+// is held here, so the next event shows once the one before is over, with no update between.
+//
+// When what a countdown sends the watch changes, with a read or with the time, the scheduler is
+// told (onChange: channel-scheduler.js onCountdownsChanged), which sends every countdown's entries
+// (entriesNow) in one message once the channel is free; every close of the settings sends them too.
+// A countdown that is off, in no slot or no longer kept reads nothing: its lane stops, and sends
+// nothing. What storage keeps of a kind no longer kept goes at a start and a save (keepKept).
+//
+// A check faster than the scheduler's minute tick (Timer's 30 s while one runs) runs on a timer of
+// the source's own, armed only while such a lane reads (armTimer). Its reads are its own, never
+// joined with a Plugin value slot's read of the same plugin. Nothing of a plugin's answer is
+// logged: it is another app's data.
+//
+// ES5 only (aplite's JavaScriptCore): var + function, and never *construct* a Promise.
+
+var KEYS = require('../../settings/domain/storage-keys.js');
+var platform = require('../../config-ui/lib/platform.js');
+var countdownSettings = require('../domain/countdown-settings.js');
+var countdownReads = require('../domain/countdown-reads.js');
+var countdownEntries = require('../domain/countdown-entries.js');
+var pluginReadSchedule = require('../../status-bars/adapter/plugin-read-schedule.js');
+var pluginReader = require('../../status-bars/adapter/plugin-reader.js');
+var storedJson = require('../../status-bars/adapter/stored-json.js');
+
+/** What the log calls the reads and their storage (never a value: it is another app's data). */
+var NAME = 'countdown';
+
+/** The scheduler's tick: a check that comes sooner needs the source's own timer. */
+var TICK_MS = 60 * 1000;
+
+/** The failures after which the Calendar's subscription reads nothing more until a save. */
+var ENDS = { PLUGIN_UNAVAILABLE: true, INVALID_REQUEST: true };
+
+/** The failure that drops what the Calendar's subscription heard while it stays. */
+var REFUSED = 'PERMISSION_DENIED';
+
+// init's options: the environment every lane is handed.
+var deps = null;
+// The lanes, by the countdown's kind: {countdown (as of the last look), schedule}.
+var lanes = {};
+// When this phone side started: a timer's check with none running is due then.
+var startedAt = 0;
+// The source's own timer (armTimer), or null while none is set.
+var timer = null;
+
+/**
+ * @returns {number} Now, in epoch milliseconds (the injected clock).
+ */
+function nowMs() {
+    return +deps.now();
+}
+
+/**
+ * @returns {string[]} What this app declares, as the Pebble app keys it (plugin-reads.js
+ *   declaredKeys); none where init was handed none, so a plugin that names a permission is not read.
+ */
+function permissions() {
+    return Array.isArray(deps.permissions) ? deps.permissions : [];
+}
+
+/**
+ * @returns {Array<Object>} The countdowns that may show now (countdown-settings.js wanted), in the
+ *   Alerts tab's order: none on a watch that shows no countdowns, or in a Pebble app without
+ *   plugins.
+ */
+function wanted() {
+    var info = deps.getWatchInfo();
+    if (!platform.isCountdownPlatform(info && info.platform) || !pluginReader.available(pluginReader.pebbleOf(deps))) {
+        return [];
+    }
+    return countdownSettings.countdownsOf(deps.getSettings()).filter(countdownSettings.wanted);
+}
+
+/**
+ * @param {{countdown: Object}} lane A lane.
+ * @returns {{key: string, request: Object}} What it reads now (countdown-reads.js requestOf, keyOf).
+ */
+function wantOf(lane) {
+    var request = countdownReads.requestOf(lane.countdown, permissions());
+    return { key: countdownReads.keyOf(lane.countdown, request), request: request };
+}
+
+/**
+ * @param {Object} envelope An answer of a countdown's plugin.
+ * @param {Object} request The read it answers.
+ * @returns {Array<{id: *, readings: Object}>} Its entries in the plugin's order, each with its
+ *   reading of every property the read asks for (plugin-reader.js readingOf), as the plugin sent
+ *   them: countdown-reads.js heard checks them.
+ */
+function instancesOf(envelope, request) {
+    return pluginReader.instancesOf(envelope).map(function (one, i) {
+        var readings = {};
+        request.properties.forEach(function (property) {
+            readings[property] = pluginReader.readingOf(envelope, property, i);
+        });
+        return { id: one.id, readings: readings };
+    });
+}
+
+/**
+ * @param {*} a What a countdown sent (shown). @param {*} b What it sends now.
+ * @returns {boolean} Whether the two are the same.
+ */
+function sameShown(a, b) {
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * Tell the scheduler the entries may have changed (init's onChange), and set the source's own
+ * timer where the change starts a lane's checks sooner than a minute (a timer heard running).
+ * @returns {void}
+ */
+function owe() {
+    if (typeof deps.onChange === 'function') { deps.onChange(); }
+    armTimer();
+}
+
+/**
+ * A lane's rules (plugin-read-schedule.js PluginReadSpec), the countdown as of the last look.
+ * @param {{countdown: Object, schedule: ?Object}} lane The lane.
+ * @returns {Object} The spec.
+ */
+function laneSpec(lane) {
+    var id = lane.countdown.kind.id;
+    return {
+        name: NAME,
+        recordAt: storedJson.entryOf(KEYS.COUNTDOWN_READS, id),
+        valueAt: storedJson.entryOf(KEYS.COUNTDOWN_VALUES, id),
+        // Until when the plugin said its last answer holds; Check when goes by its own rules.
+        timeField: 'validUntil',
+        wanted: function () { return wantOf(lane); },
+        nextReadAt: function (record, value) {
+            return countdownReads.nextCheckAt(lane.countdown, record, value, startedAt);
+        },
+        heard: function (envelope, want, at) {
+            var until = pluginReader.validUntilOf(envelope);
+            return { time: until, value: countdownReads.heard(lane.countdown, want.request,
+                instancesOf(envelope, want.request), at, until, lane.schedule ? lane.schedule.value() : null) };
+        },
+        valueOf: function (stored) { return countdownReads.valueOf(stored, lane.countdown); },
+        // What the countdown sends the watch: its entries, ended or not (the watch drops those
+        // itself), so only a read or a text that changes with the day owes a send.
+        shown: function (value, settings, at) {
+            var entries = countdownEntries.entriesOf(lane.countdown, value, settings, at);
+            return entries.length ? entries : null;
+        },
+        sameShown: sameShown,
+        owe: owe,
+        readsInSleep: function (record, value, settings, at) {
+            return countdownReads.readsInSleep(lane.countdown, record, value, at, startedAt);
+        }
+    };
+}
+
+/**
+ * The lane of a countdown the Pebble app's own plugin pushes (its Calendar's), in
+ * plugin-read-schedule.js create's shape (load, onTick, refresh, join, stop, value): a
+ * subscription that stays while the countdown may show, made again where what it reads changes,
+ * and after it ended at a save only. Each update is the value (countdown-reads.js heard); the last
+ * is held, and heard again when the entry kept first is over. A plugin that is gone drops the
+ * value and ends the subscription; a refused permission drops the value and keeps it, as the
+ * Pebble app answers once the user allows it; any other failure keeps the value.
+ * @param {{countdown: Object, schedule: ?Object}} lane The lane.
+ * @returns {Object} The lane's schedule.
+ */
+function liveLane(lane) {
+    var spec = laneSpec(lane);
+    var value = null;
+    var shown = null;
+    var subscription = null;
+    // The key the subscription was made for, and whether it reads nothing more.
+    var made = null;
+    var ended = false;
+    // Its last update, while it stands.
+    var last = null;
+    var stopped = false;
+
+    /**
+     * @param {?Object} next The value heard (countdown-reads.js valueOf's), or null for none.
+     * @returns {void}
+     */
+    function keep(next) {
+        var at = nowMs();
+        var after;
+        if (spec.valueAt.write(next, value, NAME + ': the value')) { value = next; }
+        after = spec.shown(value, deps.getSettings(), at);
+        if (sameShown(shown, after)) { return; }
+        shown = after;
+        console.log(NAME + ': ' + (after === null ? 'nothing to show' : 'a new value to show') + '.');
+        owe();
+    }
+
+    /** @returns {void} The subscription ended, if there is one. */
+    function end() {
+        var held = subscription;
+        subscription = null;
+        if (held) { held.unsubscribe(); }
+    }
+
+    /**
+     * @param {{key: string, request: Object}} want What the lane reads.
+     * @returns {void}
+     */
+    function subscribe(want) {
+        end();
+        made = want.key;
+        ended = false;
+        last = null;
+        subscription = pluginReader.watch(pluginReader.pebbleOf(deps), want.request, function (envelope) {
+            if (stopped) { return; }
+            last = envelope;
+            keep(spec.heard(envelope, want, nowMs()).value);
+        }, function (fail, held) {
+            var gone = ENDS[fail.code] === true || !held.live();
+            if (stopped) { return; }
+            console.log(NAME + ': the plugin failed (' + fail.code + ')' + (gone ? '; read again at the next save.' : '.'));
+            if (gone) {
+                ended = true;
+                held.unsubscribe();
+            }
+            if (gone || fail.code === REFUSED) {
+                last = null;
+                keep(null);
+            }
+        });
+    }
+
+    /**
+     * A look, a tick's or a save's: the subscription in line with what the lane reads, the last
+     * update heard again once the entry kept first is over, and what changed with the time owed.
+     * @param {boolean} fromSave Whether the settings were just saved.
+     * @returns {void}
+     */
+    function look(fromSave) {
+        var want = wantOf(lane);
+        var at;
+        var now;
+        if (stopped) { return; }
+        if (value && value.source !== want.key) { keep(null); }
+        if (made !== want.key || (ended && fromSave)) { subscribe(want); }
+        at = nowMs();
+        if (last && value && countdownReads.showsUntil(value.items[0]) <= at) {
+            keep(spec.heard(last, want, at).value);
+        }
+        now = spec.shown(value, deps.getSettings(), at);
+        if (!fromSave && !sameShown(shown, now)) { owe(); }
+        shown = now;
+    }
+
+    return {
+        // The environment is the source's own (init): nothing of it is the lane's.
+        load: function () {
+            value = spec.valueOf(spec.valueAt.read());
+            shown = null;
+            stopped = false;
+        },
+        onTick: function () { look(false); },
+        refresh: function () { look(true); },
+        join: function () {},
+        stop: function () {
+            stopped = true;
+            end();
+        },
+        value: function () { return value; }
+    };
+}
+
+/**
+ * Keep in storage only what the countdowns the user keeps read (countdown-settings.js listOf),
+ * shown or not: one added again reads at once.
+ * @param {?Object} settings Settings.
+ * @returns {void}
+ */
+function keepKept(settings) {
+    var kept = countdownSettings.listOf(settings);
+    storedJson.keepOnly(KEYS.COUNTDOWN_VALUES, kept, NAME + ': the values');
+    storedJson.keepOnly(KEYS.COUNTDOWN_READS, kept, NAME + ': the times of the reads');
+}
+
+/**
+ * Set the source's own timer where a lane reads sooner than the scheduler's tick: a lane checked
+ * more often than a minute (Timer's 30 s) while it checks that often (countdown-reads.js
+ * nextCheckAt: a timer with none running waits for the tick). Each firing is a look; one timer at
+ * a time, so a look while it is set leaves it.
+ * @returns {void}
+ */
+function armTimer() {
+    var soonest = null;
+    if (timer !== null || typeof deps.setTimeout !== 'function') { return; }
+    Object.keys(lanes).forEach(function (id) {
+        var c = lanes[id].countdown;
+        var every = c.every * 1000;
+        if (c.kind.live || every >= TICK_MS) { return; }
+        if (c.check === 'auto' && c.kind.show === 'active' && !lanes[id].schedule.value()) { return; }
+        soonest = soonest === null ? every : Math.min(soonest, every);
+    });
+    if (soonest === null) { return; }
+    timer = deps.setTimeout(function () {
+        timer = null;
+        look(false);
+    }, soonest);
+}
+
+/**
+ * A look: bring the lanes in line with the countdowns that may show now. A lane whose countdown no
+ * longer may stops, what storage keeps of it left (a save takes out what is no longer kept:
+ * keepKept); one is made for a countdown that may show now, with what storage keeps of it; each
+ * takes its countdown as the settings have it now and reads when a read is due.
+ * @param {boolean} fromSave Whether the settings were just saved.
+ * @returns {void}
+ */
+function look(fromSave) {
+    var now = wanted();
+    var ids = now.map(function (countdown) { return countdown.kind.id; });
+    Object.keys(lanes).forEach(function (id) {
+        if (ids.indexOf(id) !== -1) { return; }
+        lanes[id].schedule.stop();
+        delete lanes[id];
+    });
+    if (fromSave) { keepKept(deps.getSettings()); }
+    now.forEach(function (countdown) {
+        var id = countdown.kind.id;
+        var lane = lanes[id];
+        if (!lane) {
+            lane = lanes[id] = { countdown: countdown, schedule: null };
+            lane.schedule = countdown.kind.live ? liveLane(lane) : pluginReadSchedule.create(laneSpec(lane));
+            lane.schedule.load(deps);
+        }
+        lane.countdown = countdown;
+        if (fromSave) { lane.schedule.refresh(); } else { lane.schedule.onTick(); }
+    });
+    armTimer();
+}
+
+/**
+ * Wire the source up and take the first look: a lane for each countdown that may show, with what
+ * storage keeps of it. Call once, from the 'ready' handler. Re-calling starts afresh from storage,
+ * which is what the tests rely on.
+ * @param {Object} options plugin-read-schedule.js init's options (getSettings, getWatchInfo, now,
+ *   and the Pebble object and a read's timers for the tests), with what this app declares
+ *   (permissions: plugin-reads.js declaredKeys), the host's timer for the checks sooner than a
+ *   minute (setTimeout), and what to tell when the entries may have changed (onChange).
+ * @returns {void}
+ */
+function init(options) {
+    pluginReadSchedule.checkOptions(options, NAME);
+    Object.keys(lanes).forEach(function (id) { lanes[id].schedule.stop(); });
+    deps = options;
+    lanes = {};
+    timer = null;
+    startedAt = nowMs();
+    keepKept(deps.getSettings());
+    look(false);
+}
+
+/**
+ * The entries the watch should hold now (countdown-wire.js payloadFor): each countdown's that may
+ * show (countdown-entries.js entriesOf), in the Alerts tab's order, those that have not ended.
+ * @returns {Array<Object>} The entries; none before init.
+ */
+function entriesNow() {
+    var at;
+    var settings;
+    var out = [];
+    if (!deps) { return out; }
+    at = nowMs();
+    settings = deps.getSettings();
+    wanted().forEach(function (countdown) {
+        var lane = Object.prototype.hasOwnProperty.call(lanes, countdown.kind.id) ? lanes[countdown.kind.id] : null;
+        if (!lane) { return; }
+        countdownEntries.entriesOf(countdown, lane.schedule.value(), settings, at).forEach(function (entry) {
+            if (entry.until * 1000 > at) { out.push(entry); }
+        });
+    });
+    return out;
+}
+
+module.exports = {
+    init: init,
+    // Per-minute hook, driven by the channel scheduler's tick: reads a plugin once its check is due.
+    onTick: function () { if (deps) { look(false); } },
+    // The settings were saved: a countdown just turned on or changed is read at once.
+    refresh: function () { if (deps) { look(true); } },
+    entriesNow: entriesNow
+};
