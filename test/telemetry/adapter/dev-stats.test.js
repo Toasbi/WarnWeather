@@ -58,6 +58,15 @@ test('setting events use sent instead of c', () => {
   assert.equal(Object.prototype.hasOwnProperty.call(events[4], 'ok'), false);
 });
 
+test('countdown events, a message of their own, use sent like a setting\'s', () => {
+  const before = store[KEYS.DEV_STATS_KEY];
+  devStats.record({ type: 'countdown', outcome: 'nack', categories: { countdown: 'updated' } });
+  const last = devStats.read().pop();
+  assert.deepEqual({ k: last.k, sent: last.sent, ok: last.ok }, { k: 'countdown', sent: 1, ok: 0 });
+  assert.equal(Object.prototype.hasOwnProperty.call(last, 'c'), false);
+  store[KEYS.DEV_STATS_KEY] = before;   // the log the tests below count on
+});
+
 test('setEnabled(false) re-gates recording', () => {
   devStats.setEnabled(false);
   const countBefore = devStats.read().length;
@@ -123,10 +132,13 @@ test('summarize() rolls the whole window up per local day and hands over only th
   events.push({ k: 'weather', t: today + 1000, c: { forecast: 0 } });
   events.push({ k: 'weather', t: today + 2000, c: { notice: 1 }, ok: 1 });
   events.push({ k: 'setting', t: today + 3000, sent: 1, ok: 1 });
+  // And the countdown alerts' message: sent, then unchanged. Neither counts as a settings send.
+  events.push({ k: 'countdown', t: today + 4000, sent: 1, ok: 1 });
+  events.push({ k: 'countdown', t: today + 5000, sent: 0 });
   store[KEYS.DEV_STATS_KEY] = JSON.stringify(events);
 
   const s = devStats.summarize();
-  assert.equal(s.total, 154);
+  assert.equal(s.total, 156);
   assert.equal(s.events.length, 100, 'raw events capped');
   assert.deepEqual(s.events[s.events.length - 1], events[events.length - 1], 'the newest are kept');
   assert.equal(s.days.length, 2);
@@ -136,12 +148,14 @@ test('summarize() rolls the whole window up per local day and hands over only th
     d: key(yesterday),
     weather: { ack: 150, nack: 0, skip: 0 },
     setting: { ack: 0, nack: 0, skip: 0 },
+    countdown: { ack: 0, nack: 0, skip: 0 },
     cats: { forecast: { sent: 150, cached: 0 }, sun: { sent: 0, cached: 150 } }
   }, 'the day total counts all 150, not just the raw events the page lists');
   assert.deepEqual(s.days[1], {
     d: key(today),
     weather: { ack: 1, nack: 1, skip: 1 },
     setting: { ack: 1, nack: 0, skip: 0 },
+    countdown: { ack: 1, nack: 0, skip: 1 },
     cats: { forecast: { sent: 0, cached: 1 }, notice: { sent: 1, cached: 0 } }
   });
 });

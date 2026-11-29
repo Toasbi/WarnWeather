@@ -183,12 +183,14 @@
 
     /**
      * @param {string} text A text that may hold marks.
+     * @param {function(string): number} [markRoom] The bytes a mark, with its digits, counts as:
+     *   its ROOM where this is omitted (a countdown alert's seconds take more, countdown-wire.js).
      * @returns {number} Its bytes in its slot: each mark at its ROOM.
      */
-    function roomOf(text) {
+    function roomOf(text, markRoom) {
         var marks = 0;
         var plain = text.replace(MARKS, function (mark) {
-            marks += ROOM[mark.charCodeAt(0)];
+            marks += markRoom ? markRoom(mark) : ROOM[mark.charCodeAt(0)];
             return '';
         });
         return utf8.byteLength(plain) + marks;

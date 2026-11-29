@@ -52,11 +52,14 @@ var awaiting = 0;
 
 var WEATHER_CATEGORIES = require('../domain/weather-categories.js');
 
-// The two kinds of message, and what sets them apart: the label a send logs, the type
+// The three kinds of message, and what sets them apart: the label a send logs, the type
 // dev-stats records it as, and the ride-along a weather message asks (setRideAlong) and
-// a settings message never takes.
+// the others never take. The countdown alerts' entries go in a message of their own
+// (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md), never in a weather or a settings
+// bundle, so they cost those bundles' inbox budgets nothing.
 var WEATHER = { label: 'weather', statsType: 'weather', rideAlong: null };
 var CLAY = { label: 'clay', statsType: 'setting', rideAlong: null };
+var COUNTDOWN = { label: 'countdown', statsType: 'countdown', rideAlong: null };
 
 /**
  * Distill a comparison result into the dev-stats descriptor.
@@ -79,7 +82,7 @@ function statsDescriptor(type, result, outcome) {
  *
  * @param {Object} payload Full candidate payload.
  * @param {Array} categories Category descriptors to dedupe against.
- * @param {{label: string, statsType: string, rideAlong: ?Function}} kind WEATHER or CLAY.
+ * @param {{label: string, statsType: string, rideAlong: ?Function}} kind WEATHER, CLAY or COUNTDOWN.
  * @param {Function} [onSuccess] Called after ACK, or immediately when nothing changed.
  * @param {Function} [onFailure] Called on NACK.
  * @returns {void}
@@ -251,6 +254,24 @@ function sendClay(payload, onSuccess, onFailure) {
 }
 
 /**
+ * Send the countdown alerts' entries (countdown-wire.js payloadFor), skipping the send when they
+ * match the last ACKed ones.
+ *
+ * @param {Object} payload The countdown message: COUNTDOWN_ENTRIES_UINT8 alone.
+ * @param {Function} [onSuccess] Called after ACK, or immediately when nothing changed.
+ * @param {Function} [onFailure] Called on NACK.
+ * @returns {void}
+ */
+function sendCountdowns(payload, onSuccess, onFailure) {
+    var countdownCategory = {
+        name: 'countdown',
+        cacheKey: KEYS.LAST_SENT_COUNTDOWN_KEY,
+        keys: Object.keys(payload)
+    };
+    sendChangedCategories(payload, [countdownCategory], COUNTDOWN, onSuccess, onFailure);
+}
+
+/**
  * Forget all last-sent weather categories so the next fetch resends
  * everything. Used when the watch reports it has no (or stale) forecast data.
  *
@@ -273,6 +294,16 @@ function clearClayCache() {
 }
 
 /**
+ * Forget the last-sent countdown entries so the next countdown send goes through. Used when
+ * the watch reports it has no persisted config: its store is new, with no entries either.
+ *
+ * @returns {void}
+ */
+function clearCountdownCache() {
+    localStorage.removeItem(KEYS.LAST_SENT_COUNTDOWN_KEY);
+}
+
+/**
  * Forget the last-sent notice so the next notice send goes through even when its
  * text is unchanged (a recurring identical error after a success must re-notify).
  *
@@ -289,9 +320,11 @@ module.exports = {
     WEATHER_CATEGORIES: WEATHER_CATEGORIES,
     sendWeather: sendWeather,
     sendClay: sendClay,
+    sendCountdowns: sendCountdowns,
     sendsInFlight: sendsInFlight,
     setRideAlong: setRideAlong,
     clearWeatherCaches: clearWeatherCaches,
     clearClayCache: clearClayCache,
+    clearCountdownCache: clearCountdownCache,
     clearNoticeCache: clearNoticeCache
 };

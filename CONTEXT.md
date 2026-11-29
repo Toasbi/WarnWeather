@@ -444,10 +444,11 @@ packWeatherLevels), and the watch draws them (`on_demand.h` od_moon_of). Not on 
 **Countdown alert**:
 An alert that counts down to a time a plugin on the phone serves: a timer's end, an event's
 start, a train's departure. It shows only while its Show when holds, in the first free slot of
-those ticked for it under Show in, and covers that slot's text (Replace slot text) or sits beside
+those ticked for it under Show in, and covers that slot's text (Replace slot text) or sits after
 it. The watch shows it, counts it down and takes it away by its own clock, in seconds at the end
 where Show seconds says so; the phone checks the plugin at the rhythm its Check when sets
-(`docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md`). On emery, diorite and flint only.
+(`docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md`). On emery for now (the ADR's
+amendment).
 _Avoid_: countdown slot (the Date countdown is a status slot of its own), timer (one of the
 plugins it counts from).
 

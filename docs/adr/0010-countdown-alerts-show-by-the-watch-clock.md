@@ -64,7 +64,9 @@ seconds.
     0x1F bytes.
 
   The phone sends the entries in the Alerts tab's order and leaves out the last ones that don't
-  fit.
+  fit, and every entry the watch would refuse: it drops the whole tuple for one malformed entry.
+  The phone packs them in `alerts/domain/countdown-wire.js`, and
+  `scripts/check-countdown-wire-lockstep.js` has the watch's parser read what it packs.
 - **Where it shows.** An entry that shows takes the first slot ticked for it that no earlier entry
   holds; with none free it waits. With Replace slot text on, it stands in for that slot, with its
   icon and text. With it off, it sits after the slot's text, at the end of the slot's suffix lane
@@ -85,7 +87,8 @@ seconds.
   phase the text's marks of `until`'s minute write the seconds left: "42s" in the last minute, and
   with Always "24'30s" and "1h40'12s" before it.
 - **On emery for now** (the amendment below). The phone sends entries only to a watch known to be
-  one that shows them (`env.platform`), as kind 11 goes only to a known watch other than aplite.
+  one that shows them (`env.countdowns`, from `env.platform`), as kind 11 goes only to a known
+  watch other than aplite.
   The watches that don't, compile none of it (`WW_COUNTDOWNS` in `wscript`), and the settings page
   says which watches show countdowns. A 64 KB watch's ceiling moves only after a new low-point
   measurement (`scripts/check-64k-size.sh`); November's 7,340 B and 7,300 B leave about 2.7 KB
@@ -102,8 +105,9 @@ seconds.
   - All the time: the user's interval.
 
   No check in the Battery saver hours unless the countdown shows then, and none while it is Off
-  for now or has no slot ticked. A read that changes the entries sends them at once, through the
-  outbox's dedupe and the channel's one message in flight.
+  for now or has no slot ticked. A read that changes the entries sends them once the channel is free,
+  2 s after it at the soonest, through the outbox's dedupe and the channel's one message in
+  flight (`channel-scheduler.js` onCountdownsChanged).
 
 Considered and not chosen:
 

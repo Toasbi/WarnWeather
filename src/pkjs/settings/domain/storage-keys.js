@@ -87,6 +87,9 @@ module.exports = {
     LAST_SENT_SKY_KEY: 'lastSentSky',
     LAST_SENT_SLEEP_KEY: 'lastSentSleep',
     LAST_SENT_CLAY_KEY: 'lastSentClaySettings',
+    // The countdown entries last ACKed (outbox.js sendCountdowns): the countdown message's dedupe,
+    // forgotten while a send of them waits for its answer and when the watch's store is new.
+    LAST_SENT_COUNTDOWN_KEY: 'lastSentCountdowns',
     DEV_STATS_KEY: 'devStats',
     HOLIDAY_CACHE_PREFIX: 'holidays_',
     HOLIDAY_BACKOFF_PREFIX: 'holidaysBackoff_',

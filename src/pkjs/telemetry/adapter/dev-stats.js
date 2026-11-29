@@ -5,8 +5,10 @@
  * (see record()) and never construct or read the compact storage form.
  *
  * Stored event shapes:
- *   weather: { k: 'weather', t: <epoch ms>, c: {forecast: 1, sun: 0, ...}, ok: 1|0 }
- *   setting: { k: 'setting', t: <epoch ms>, sent: 1|0, ok: 1|0 }
+ *   weather:   { k: 'weather', t: <epoch ms>, c: {forecast: 1, sun: 0, ...}, ok: 1|0 }
+ *   setting:   { k: 'setting', t: <epoch ms>, sent: 1|0, ok: 1|0 }
+ *   countdown: { k: 'countdown', t: <epoch ms>, sent: 1|0, ok: 1|0 }, the countdown alerts'
+ *              entries, a message of their own (outbox.js sendCountdowns)
  * `ok` is omitted when nothing was transmitted (full skip). `c` lists only
  * categories present in that payload: 1 = updated (transmitted), 0 = cached.
  *
@@ -75,7 +77,7 @@ function setEnabled(value) {
  * Record one outbox send/skip event.
  *
  * @param {Object} info Event descriptor.
- * @param {string} info.type 'weather' or 'setting'.
+ * @param {string} info.type 'weather', 'setting' or 'countdown'.
  * @param {string} info.outcome 'ack', 'nack', or 'skip' (nothing transmitted).
  * @param {Object} info.categories Map of category name to 'updated'|'cached',
  *     covering only the categories present in the payload.
@@ -159,8 +161,8 @@ function pad2(value) {
  * Days are keyed in this phone's local time, the zone the webview renders in too.
  *
  * Day shape: { d: 'MM-DD', weather: {ack, nack, skip}, setting: {ack, nack, skip},
- * cats: { <category>: {sent, cached} } }. `cats` counts every category the weather
- * events carry, leaving out rejected (nack) sends, which delivered nothing.
+ * countdown: {ack, nack, skip}, cats: { <category>: {sent, cached} } }. `cats` counts every
+ * category the weather events carry, leaving out rejected (nack) sends, which delivered nothing.
  *
  * @returns {{days: Object[], events: Object[], total: number}} Days and events
  *     oldest first; total is the number of events in the window.
@@ -183,13 +185,14 @@ function summarize() {
                 d: key,
                 weather: { ack: 0, nack: 0, skip: 0 },
                 setting: { ack: 0, nack: 0, skip: 0 },
+                countdown: { ack: 0, nack: 0, skip: 0 },
                 cats: {}
             };
             byDay[key] = bucket;
             days.push(bucket);
         }
         if (ev.k !== 'weather') {
-            bucket.setting[outcome] += 1;
+            bucket[ev.k === 'countdown' ? 'countdown' : 'setting'][outcome] += 1;
             return;
         }
         bucket.weather[outcome] += 1;

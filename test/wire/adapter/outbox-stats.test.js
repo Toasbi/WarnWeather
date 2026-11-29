@@ -110,3 +110,13 @@ test('clay: first send transmits (setting/ack), identical second send skips', ()
   assert.equal(events[4].sent, 0);
   assert.equal(Object.prototype.hasOwnProperty.call(events[4], 'ok'), false);
 });
+
+test('countdown: its own message and its own event, never a setting\'s', () => {
+  nextSendOutcome = 'ack';
+  outbox.sendCountdowns({ COUNTDOWN_ENTRIES_UINT8: [] });
+  outbox.sendCountdowns({ COUNTDOWN_ENTRIES_UINT8: [] });
+  assert.equal(transmitted.length, 4, 'the second, unchanged, is skipped');
+  assert.deepEqual(transmitted[3], { COUNTDOWN_ENTRIES_UINT8: [] });
+  const events = devStats.read();
+  assert.deepEqual(events.slice(5).map((e) => [e.k, e.sent, e.ok]), [['countdown', 1, 1], ['countdown', 0, undefined]]);
+});

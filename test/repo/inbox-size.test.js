@@ -672,3 +672,52 @@ test('a custom layout with a non-zero ext word costs no Clay bytes and keeps bit
     assert.notEqual(v >>> 16, 0, k + ' carries a non-zero ext word here');
   });
 });
+
+// ── The countdown alerts' message (docs/adr/0010) ─────────────────────────────────
+// It rides alone, a message of its own (outbox.sendCountdowns): one tuple, the entries packed
+// to at most countdown-wire.js ENTRIES_MAX_BYTES, so its heaviest form is 1 + 7 + 256 = 264 B.
+// Only a watch env.countdowns names is sent it (emery for now).
+const countdownWire = require('../../src/pkjs/alerts/domain/countdown-wire');
+const statusCatalog = require('../../src/pkjs/status-bars/domain/status-line-catalog');
+
+/**
+ * Entries that fill the countdown tuple to its cap: five with a full text (44 B each), then
+ * one of 36 B.
+ * @returns {Array<Object>} The entries.
+ */
+function heaviestCountdownEntries() {
+  const entry = (n) => ({
+    bar: statusCatalog.ALL_LINES[0].id, slots: [0, 1, 2], replace: true, seconds: 'always',
+    bold: true, icon: countdownWire.ICON_MAX, from: 1, until: 0xFFFFFFFF, text: 'x'.repeat(n)
+  });
+  return [32, 32, 32, 32, 32, 24].map(entry);
+}
+
+test('the countdown message at its cap fits every inbox it is sent to, with the 10 B floor', () => {
+  const entries = heaviestCountdownEntries();
+  assert.equal(countdownWire.packEntries(entries).length, countdownWire.ENTRIES_MAX_BYTES, 'the entries fill the cap');
+  let sent = 0;
+  ['emery', 'basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
+    const env = platformLib.computeEnv(platform ? { platform } : null);
+    const payload = countdownWire.payloadFor(entries, env);
+    if (!env.countdowns) {
+      assert.equal(payload, null, (platform || 'unknown') + ': sent no countdowns');
+      return;
+    }
+    sent++;
+    assert.equal(dictSize(payload), 264, platform + ': the heaviest countdown message');
+    assert.ok(readInboxSize(platform) - dictSize(payload) >= 10, platform + ': the 10 B floor');
+  });
+  assert.ok(sent > 0, 'some watch is sent countdowns');
+});
+
+test('the countdown tuple rides no weather category and no Clay message', () => {
+  WEATHER_CATEGORIES.forEach((category) => {
+    assert.equal(category.keys.indexOf(countdownWire.KEY), -1, category.name + ' leaves the countdowns out');
+  });
+  ['emery', 'basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
+    const payload = buildHeaviestClayMessage(platform ? { platform } : null);
+    assert.equal(Object.prototype.hasOwnProperty.call(payload, countdownWire.KEY), false,
+      (platform || 'unknown') + ': no countdowns on the Clay message');
+  });
+});

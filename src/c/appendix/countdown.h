@@ -29,8 +29,8 @@
 //  - byte 11: the text's length, then the text.
 #define COUNTDOWN_HEAD_BYTES 12
 #define COUNTDOWN_TEXT_MAX 32
-#define COUNTDOWN_REPLACE 0x08u
-#define COUNTDOWN_BOLD 0x40u
+#define COUNTDOWN_REPLACE 0x08
+#define COUNTDOWN_BOLD 0x40
 // The text is UTF-8 with time marks. Its elastic part, a value's Name, sits between two of these
 // bytes: it gives way first where the text needs more room than it has ("Dentist appo… 25'"),
 // and goes, with the space beside it, where even its first letter does not fit ("25'").

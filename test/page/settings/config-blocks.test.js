@@ -96,6 +96,22 @@ test('devStats: a notice-only weather send shows in its own column, not as an em
   assert.equal(cells[cells.length - 2], '●', 'the notice was sent');
   assert.ok(ds.indexOf('1●<br>0–</td><td') >= 0, 'the day row counts it too');
 });
+test('devStats: the countdown alerts\' message gets a column of its own once the window holds one', () => {
+  const headersOf = (ds) => (ds.match(/<tr><th[\s\S]*?<\/tr>/g) || [])
+    .map((row) => (row.match(/<th[^>]*>([^<]*)<\/th>/g) || []).map((th) => th.replace(/<[^>]*>/g, '')));
+  const plain = DG.devStats({ devStatsEnabled: true }, {}, { devStats: dsSummary(
+    [dsDay('09-23', { ack: 1, nack: 0, skip: 0 }, {})], [{ t: Date.now(), k: 'setting', ok: 1, sent: 1 }]) });
+  headersOf(plain).forEach((h) => assert.equal(h[h.length - 1], 'setting', 'no countdown column without one'));
+  const day = Object.assign(dsDay('09-23', { ack: 0, nack: 0, skip: 0 }, {}), { countdown: { ack: 2, nack: 1, skip: 0 } });
+  const ev = { t: Date.now(), k: 'countdown', ok: 0, sent: 1 };
+  const ds = DG.devStats({ devStatsEnabled: true }, {}, { devStats: dsSummary([day], [ev]) });
+  headersOf(ds).forEach((h) => assert.deepEqual(h.slice(-2), ['setting', 'countdown']));
+  assert.ok(ds.indexOf('2✓<br>1✗') >= 0, 'the day row counts the countdown sends');
+  const eventRow = ds.slice(ds.lastIndexOf('<tr>'));
+  const cells = (eventRow.match(/<td[^>]*>([^<]*)<\/td>/g) || []).map((td) => td.replace(/<[^>]*>/g, ''));
+  assert.deepEqual(cells.slice(-2), ['', '●'], 'the event is a countdown send, not a settings one');
+  assert.equal(cells[1], '✗');
+});
 test('devStats: the panel shows every weather category the outbox sends', () => {
   const outbox = require('../../../src/pkjs/wire/adapter/outbox.js');
   assert.deepEqual(DG.CATEGORIES, outbox.WEATHER_CATEGORIES.map((c) => c.name));
