@@ -139,6 +139,51 @@ test('a slot that reads the item reads with the page: one read, which counts in 
   assert.equal(h.pebble.subs.length, 2);
 });
 
+test('the page\'s read of an item while a slot\'s read of it is out waits for that answer: never two reads at once', () => {
+  const h = boot(PRICE);
+  assert.equal(h.pebble.subs.length, 1, 'the start\'s read of the slot\'s value, out');
+  const answers = h.read({ plugin: STOCKS, category: 'stocks', item: 'watchlist' });
+  assert.equal(h.pebble.subs.length, 1, 'held');
+  h.pebble.subs[0].push(ANSWER);
+  assert.deepEqual(answers, [], 'that answer brings the price alone, and the page lists more');
+  assert.equal(h.pebble.subs.length, 2, 'read once it came');
+  h.pebble.subs[1].push(ANSWER);
+  assert.equal(answers[0].instances[1].values.name.short, 'Microsoft');
+});
+
+test('a failure of the slot\'s read out is the page\'s too: the plugin is not run again at once', () => {
+  const h = boot(PRICE);
+  const answers = h.read({ plugin: STOCKS, category: 'stocks', item: 'watchlist' });
+  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  assert.deepEqual(answers, [{ error: 'PERMISSION_DENIED' }]);
+  assert.equal(h.pebble.subs.length, 1);
+});
+
+test('a slot\'s read made while the page\'s read of the item is out takes its answer: the plugin runs once', () => {
+  const h = boot({});
+  const answers = h.read({ plugin: STOCKS, category: 'stocks', item: 'watchlist' });
+  h.settings = PRICE;
+  pluginValueSource.refresh();
+  assert.equal(h.pebble.subs.length, 1, 'held behind the page\'s');
+  h.pebble.subs[0].push(ANSWER);
+  assert.equal(answers.length, 1);
+  assert.equal(pluginValueSource.bakeFacts().valueOf({ key: PRICE_KEY }).reading.number, 189.84);
+  assert.equal(JSON.parse(storage[KEYS.PLUGIN_VALUE_READS])[PRICE_KEY].at, NOON, 'a read in its schedule');
+  assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.PLUGIN_INSTANCES])), [STOCKS + '/stocks/watchlist'],
+    'its instances kept, as a slot\'s read keeps them');
+  assert.equal(h.pebble.subs.length, 1);
+  // A failure is each one's: none reads again at once.
+  h.clock += 20 * 60 * 1000;
+  const later = h.read({ plugin: STOCKS, category: 'stocks', item: 'watchlist' });
+  h.clock += 60 * 60 * 1000;
+  pluginValueSource.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'the slot\'s read, due, held behind the page\'s');
+  h.pebble.subs[1].fail('TIMEOUT');
+  assert.deepEqual(later, [{ error: 'TIMEOUT' }]);
+  assert.equal(JSON.parse(storage[KEYS.PLUGIN_VALUE_READS])[PRICE_KEY].failures, 1);
+  assert.equal(h.pebble.subs.length, 2);
+});
+
 test('an item the dialog does not list is never read', () => {
   const h = boot({});
   [

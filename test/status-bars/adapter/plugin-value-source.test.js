@@ -947,13 +947,18 @@ test('a value of the item read now is read with it, though its own read is not d
   assert.deepEqual(h.pebble.subs[2].request.properties, ['battery_level', 'name', 'cell'], 'together again');
 });
 
-test('a value of the item whose read is under way does not join another: it is not read twice at once', () => {
+test('a value of the item whose read is under way waits for its answer: never two reads of it at once', () => {
   const h = boot();
   h.clock = NOON + 20 * MIN;
   h.settings = LEVEL_AND_CELL;
   pluginValueSource.refresh();
-  assert.equal(h.pebble.subs.length, 2);
-  assert.deepEqual(h.pebble.subs[1].request.properties, ['cell', 'name'], 'the battery level is read already');
+  assert.equal(h.pebble.subs.length, 1, 'held while the battery level is read');
+  h.pebble.subs[0].push(answer());
+  assert.equal(h.pebble.subs.length, 2, 'read once that answer came, which brings no network type');
+  assert.deepEqual(h.pebble.subs[1].request.properties, ['cell', 'name', 'battery_level'],
+    'the battery level joins it, as an idle value of the item does');
+  h.pebble.subs[1].push(answer(BOTH));
+  assert.equal(storedValue(CELL_KEY).reading.short, 'LTE');
 });
 
 test('one read waits for the answer that brings every value asked for: the network type a moment after the battery level', () => {

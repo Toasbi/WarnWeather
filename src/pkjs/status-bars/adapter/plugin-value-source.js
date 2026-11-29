@@ -155,6 +155,10 @@ var deps = null;
 // lane makes comes at a look, an answer or a flush (laneSpec readOnce). The settings page's read
 // is held here too, marked `page` (readForPage).
 var pending = [];
+// The reads out, by their plugin's item (plugin-reader.js itemOf): {request, held}. A read of an
+// item made while one is out waits for its answer, so the plugin's script runs once at a time
+// (flush, readTogether).
+var out = {};
 
 /**
  * @returns {boolean} Whether this Pebble app can read plugins at all: before init, as the global
@@ -286,20 +290,38 @@ function firstAt(key, request) {
 }
 
 /**
+ * @param {Object} request A read out (plugin-reader.js together).
+ * @param {{request: Object}} read A read held while it was out.
+ * @returns {boolean} Whether the answer to the one is the other's too: it asks for every property
+ *   the other does, of at least as many instances.
+ */
+function covers(request, read) {
+    var asked = read.request;
+    return asked.properties.every(function (property) { return request.properties.indexOf(property) !== -1; })
+        && (asked.limit || 1) <= request.limit && !(asked.instance >= request.limit);
+}
+
+/**
  * Make the reads of one plugin's item as one read (plugin-reader.js together), keep the
- * instances its answer brings (keepInstances), and hand the answer to each (callEach); the reads
- * the answer makes go at the flush after it, whatever another value did with it.
+ * instances its answer brings (keepInstances), and hand the answer to each (callEach), and to each
+ * read held while it was out that it answers too (covers), a failure to every one; the others,
+ * and the reads the answer makes, go at the flush after it, whatever another value did with it.
+ * @param {string} item The plugin's item (plugin-reader.js itemOf).
  * @param {Array<{request: Object, done: function(?Object, ?Object): void}>} reads Reads held
- *   (pending), of one item.
+ *   (pending), of that item.
  * @returns {void}
  */
-function readTogether(reads) {
+function readTogether(item, reads) {
     var request = pluginReader.together(reads.map(function (read) { return read.request; }));
+    var made = out[item] = { request: request, held: [] };
     pluginReader.readOnce(pluginReader.pebbleOf(deps), request, function (envelope, fail) {
+        var answered = reads.concat(made.held.filter(function (read) { return !envelope || covers(request, read); }));
+        if (out[item] === made) { delete out[item]; }
+        pending = pending.concat(made.held.filter(function (read) { return answered.indexOf(read) === -1; }));
         try {
             // The settings page's read alone keeps nothing: no slot reads the item.
-            if (envelope && reads.some(function (read) { return !read.page; })) { keepInstances(request, envelope); }
-            callEach(reads, function (read) { read.done(envelope, fail); });
+            if (envelope && answered.some(function (read) { return !read.page; })) { keepInstances(request, envelope); }
+            callEach(answered, function (read) { read.done(envelope, fail); });
         }
         finally {
             flush();
@@ -310,7 +332,9 @@ function readTogether(reads) {
 /**
  * Read a plugin's item for the settings page (plugin-value-page-read.js), with the slots' reads
  * of the item, which join it (flush): the plugin's script runs once for all of them, and the
- * read counts in each slot's schedule. Before init there is nothing to read with.
+ * read counts in each slot's schedule. While a read of the item is out, it waits for that answer,
+ * and takes it where it asks for nothing more (readTogether). Before init there is nothing to
+ * read with.
  * @param {Object} request The read (plugin-reader.js PluginRequest), naming its plugin.
  * @param {function(?Object, ?{code: string}): void} done Handed the answer, or the failure.
  * @returns {void}
@@ -326,8 +350,9 @@ function readForPage(request, done) {
 
 /**
  * Make the reads held: with the other values of each plugin's item read with them (joinIdle), one
- * read for each item (readTogether, callEach). An answer that comes at once (a read that may not
- * start) makes no read: its record is the one its read stamped (plugin-read-schedule.js read).
+ * read for each item (readTogether, callEach), and for an item read now, none till its answer
+ * comes (out). An answer that comes at once (a read that may not start) makes no read: its record
+ * is the one its read stamped (plugin-read-schedule.js read).
  * @returns {void}
  */
 function flush() {
@@ -336,7 +361,13 @@ function flush() {
     joinIdle();
     items = groupBy(pending, itemOfRead);
     pending = [];
-    callEach(Object.keys(items), function (item) { readTogether(items[item]); });
+    callEach(Object.keys(items), function (item) {
+        if (out[item]) {
+            out[item].held = out[item].held.concat(items[item]);
+        } else {
+            readTogether(item, items[item]);
+        }
+    });
 }
 
 /**
@@ -508,6 +539,7 @@ function init(options) {
     deps = options;
     lanes = {};
     pending = [];
+    out = {};
     picked = statusLines.pickedPluginValues(deps.getSettings());
     moveSingleValue(picked);
     keepPicked(picked);
