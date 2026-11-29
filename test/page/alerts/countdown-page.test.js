@@ -3,8 +3,8 @@
 // countdowns and the Pebble app reads plugins, with a row for each countdown kept and what it
 // shows when and where; Add a plugin countdown, whose pick keeps the kind and opens its dialog;
 // and each countdown's dialog: Off for now, Show in's numbered ticks, Replace slot text, Show
-// when, While it's on, Check when and its interval, On a schedule's days and time ranges, and
-// Remove countdown. Every row writes the countdown's one packed setting (countdown-settings.js),
+// when, While it's on, Check when and its interval, Automatic's plan, On a schedule's days and
+// time ranges, how often it checks, and Remove countdown. Every row writes the countdown's one packed setting (countdown-settings.js),
 // and a countdown at its defaults is stored as nothing.
 'use strict';
 const test = require('node:test');
@@ -291,6 +291,130 @@ test('Check when and its interval: from the plugin\'s fastest, the label by what
   assert.deepEqual(S, {});
 });
 
+/**
+ * @param {string} html A dialog's markup.
+ * @returns {string} Its plan of Automatic's checks ('' for none).
+ */
+const planOf = (html) => {
+  const at = html.indexOf('<div class="cd-plan">');
+  return at === -1 ? '' : html.slice(at, html.indexOf('</dl></div>', at) + 11);
+};
+
+/**
+ * @param {string} key A countdown's setting. @param {Object} fields Its fields to set.
+ * @returns {Object} Settings that keep the countdown with those fields, the Battery saver on
+ *   from 00:00 to 07:00.
+ */
+function withFields(key, fields) {
+  const S = { sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '7' };
+  Object.keys(fields).forEach((field) => {
+    page.fieldPicked(S, '', String(fields[field]), EMERY, key + field, { key: key, field: field.toLowerCase() });
+  });
+  return S;
+}
+
+test('Automatic\'s plan: its checks in the 24 h before a take-off at 18:00, and how often it checks', () => {
+  const html = openDialog(alertsTab(), 'flights');
+  const plan = planOf(html);
+  const cap = 'Checks in the 24 h before take-off at 18:00';
+  assert.ok(plan.startsWith('<div class="cd-plan"><div class="cd-cap">' + cap + '</div><svg class="cd-strip"'));
+  assert.equal((plan.match(/class="cd-check"/g) || []).length, 17, 'the canvas\'s 17 checks');
+  assert.ok(plan.includes('aria-label="' + cap + ': 17 checks"'));
+  assert.ok(plan.includes('>Take-off</text>') && plan.includes('>24 h before</text>'));
+  assert.equal((plan.match(/class="cd-saver"/g) || []).length, 1, 'the saver\'s hours, 00:00 to 07:00');
+  assert.ok(plan.includes('>Battery saver</text>') && plan.includes('>Shows on the watch</text>'));
+  assert.ok(plan.includes('<dt>Nothing coming</dt><dd>Twice a day</dd>'));
+  assert.ok(plan.includes('<dt>Before it shows</dt><dd>More often as it comes nearer, from every 6\u00a0h down to '
+    + 'every 15\u00a0min</dd>'), 'each number with its unit');
+  assert.ok(plan.includes('<dt>Battery saver hours</dt><dd>None from 00:00 to 07:00 unless it shows then</dd>'));
+  const at = (text) => html.indexOf(text);
+  assert.ok(at('data-select="countdownFlightsEvery"') < at('<div class="cd-plan">'), 'below the interval');
+  assert.ok(at('<div class="cd-plan">') < at('At each check, Flights asks its server.'), 'above the foot');
+});
+
+test('the plan without the Battery saver, with a long interval, and with a saver over its time', () => {
+  const off = page.planBlock({ sleepNightEnabled: false }, EMERY, {}, { key: 'countdownFlights' });
+  assert.ok(!off.includes('cd-saver') && !off.includes('Battery saver hours'));
+  assert.equal((off.match(/class="cd-check"/g) || []).length, 18, 'one more in the night');
+  const long = page.planBlock(withFields('countdownFlights', { Every: 21600 }), EMERY, {}, { key: 'countdownFlights' });
+  assert.ok(long.includes('<dt>Before it shows</dt><dd>Every 6\u00a0h</dd>'));
+  // A saver from 22:00 to 07:00 holds the time at 18:00 of neither day, but the night between.
+  const night = page.planBlock({ sleepNightEnabled: true, sleepStartHour: '16', sleepEndHour: '7' }, EMERY, {},
+    { key: 'countdownFlights' });
+  assert.equal((night.match(/class="cd-saver"/g) || []).length, 2, 'from 16:00 the day before, and 16:00 to 18:00');
+});
+
+test('only Automatic plans, and only for a countdown that shows from a time before', () => {
+  assert.equal(planOf(openDialog(alertsTab(), 'timer')), '', 'a timer shows while it is active');
+  assert.equal(planOf(openDialog(alertsTab({ countdownList: 'swissTrains' }), 'swissTrains')), '', 'a train in its hours');
+  assert.equal(planOf(openDialog(alertsTab({ countdownList: 'tide' }), 'tide')), '', 'Tide all the time');
+  assert.equal(planOf(openDialog(alertsTab(), 'calendar')), '', 'Calendar tells WarnWeather itself');
+  const p = alertsTab();
+  openDialog(p, 'flights');
+  p.openModalSelect('countdownFlightsCheck');
+  p.pickOption('countdownFlightsCheck', 'schedule');
+  assert.equal(planOf(p.modal.innerHTML), '', 'On a schedule');
+});
+
+test('the foot: what a check does, how many it makes by Check when, and that the watch counts down', () => {
+  const foot = (S, id) => page.updatesFoot(S, EMERY, { key: settings.keyOf(id) });
+  const saver = { sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '7' };
+  const COUNTS = 'Your watch counts the minutes down itself.';
+  assert.equal(foot(saver, 'flights'), 'At each check, Flights asks its server. It checks twice a day with nothing '
+    + 'coming, and about 17 times in the 24 h before take-off. ' + COUNTS);
+  assert.equal(foot(saver, 'timer'), 'When you start a timer in the Timer app, it shows as soon as your watchface '
+    + 'comes back. One started another way shows within 15 min. ' + COUNTS);
+  // All the time: its interval through the hours out of the saver's (17 h at 15 min).
+  assert.equal(foot(saver, 'tide'), 'It checks about 68 times a day, and not in your Battery saver hours unless it '
+    + 'shows then. ' + COUNTS);
+  assert.equal(foot({ sleepNightEnabled: false }, 'tide'), 'It checks about 96 times a day. ' + COUNTS);
+  // On a schedule: its interval through each range, 07:00 to 08:30 and 17:00 to 18:30 at 5 min.
+  assert.equal(foot(saver, 'swissTrains'), 'At each check, Swiss Trains finds your position and asks its server. It '
+    + 'checks about 36 times on each day you set, only in these hours. ' + COUNTS);
+  // A train on Automatic checks all day.
+  assert.equal(foot(withFields('countdownSwissTrains', { Check: 'auto' }), 'swissTrains'), 'At each check, Swiss '
+    + 'Trains finds your position and asks its server. There’s always a next one, so Automatic checks all day: about '
+    + '204 times a day. To check only on the days and in the hours you set, select On a schedule. ' + COUNTS);
+  assert.equal(foot(saver, 'laLiga').split(' It checks')[0], 'At each check, La Liga Scores reads the matches its app '
+    + 'saved last.');
+  assert.equal(foot(saver, 'calendar'), '', 'Calendar tells WarnWeather itself');
+});
+
+test('On a schedule\'s count: each run of its hours from its start, past midnight as one, none in the saver\'s', () => {
+  const at = (hours, every, sleep) => page.scheduleChecks({ hours: hours, every: every }, sleep);
+  assert.equal(at([[420, 510], [1020, 1110]], 900, null), 12);
+  assert.equal(at([[1320, 120]], 900, null), 16, '22:00 to 02:00');
+  assert.equal(at([[1350, 30]], 3600, null), 2, '22:30 to 00:30 at 1 h: one run, from 22:30');
+  assert.equal(at([[1320, 120]], 900, [0, 420]), 8, 'to midnight, the saver from then');
+  assert.equal(at([[0, 1440]], 900, null), 96, 'all day');
+  assert.equal(at([[420, 465], [465, 510]], 1800, null), 3, 'two ranges end to end are one run');
+  assert.equal(at([[360, 480]], 900, [0, 420]), 4, 'from the saver\'s end');
+  assert.equal(at([[60, 120]], 900, [0, 420]), 0);
+});
+
+test('the foot of a schedule the saver cuts, or holds whole', () => {
+  const S = withFields('countdownSwissTrains', {});
+  const cut = Object.assign({}, S);
+  page.timePicked(cut, '', '360', EMERY, 'countdownSwissTrainsFrom1', { key: 'countdownSwissTrains', n: 1, end: false });
+  assert.deepEqual(kept(cut, 'swissTrains').hours[0], [360, 510]);
+  assert.match(page.updatesFoot(cut, EMERY, { key: 'countdownSwissTrains' }), /It checks about 36 times on each day you set, only in these hours and not in your Battery saver hours unless it shows then\./);
+  const whole = Object.assign({}, S);
+  page.timePicked(whole, '', '360', EMERY, 'countdownSwissTrainsFrom1', { key: 'countdownSwissTrains', n: 1, end: false });
+  page.timePicked(whole, '', '390', EMERY, 'countdownSwissTrainsTo1', { key: 'countdownSwissTrains', n: 1, end: true });
+  page.rangeRemoved('countdownSwissTrains/2', whole);
+  assert.match(page.updatesFoot(whole, EMERY, { key: 'countdownSwissTrains' }), /These hours are all in your Battery saver hours, so it checks only while it shows\. To check in them, change your Battery saver hours \(Watchface › Theme &amp; night\)\./);
+});
+
+test('Check when\'s hint: next to no phone battery for a plugin that reads only what it keeps', () => {
+  const hint = (id) => page.checkHint({}, EMERY, { key: settings.keyOf(id) });
+  ['timer', 'pomodoro', 'countdowns', 'laLiga', 'tide'].forEach((id) => {
+    assert.match(hint(id), /^Checking .+ uses next to no phone battery\.$/, id);
+  });
+  assert.equal(hint('flights'), 'Each check runs Flights on your phone and uses its battery.');
+  assert.equal(hint('swissTrains'), 'Each check runs Swiss Trains on your phone and uses its battery, so it checks only '
+    + 'on the days and in the hours you set.');
+});
+
 test('On a schedule\'s days: a chip each, Monday first; the last day on stays on', () => {
   const p = alertsTab({ countdownList: 'swissTrains' });
   openDialog(p, 'swissTrains');
@@ -427,6 +551,7 @@ test('every resolver, block and action the countdown schema names is the page\'s
   assert.ok(names.when.has('countdownHas') && names.block.has('countdownShowIn'), 'the walk found them');
   assert.ok(names.when.has('countdownOwn') && names.defaults.has('countdownCard') && names.block.has('countdownPresets'),
     'the Values card\'s too');
+  assert.ok(names.block.has('countdownPlan') && names.hint.has('countdownUpdatesFoot'), 'and Updates\' plan and foot');
 });
 
 test('the countdowns\' own settings are the schema\'s: the list and each kind\'s, never their page-only rows', () => {

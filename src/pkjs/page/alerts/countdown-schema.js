@@ -13,9 +13,10 @@
 // Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems),
 // Show seconds and Bold under More options; Show in, the bars and their slots in the order
 // ticked, with Replace slot text under More options; Show when; then Updates: Check when, the
-// interval, and the days and time ranges of On a schedule (and of a countdown that shows only in
-// its hours), or the note for a plugin of the Pebble app's own; Remove countdown. The dialog's
-// words are countdown-page.js's (its intro, hints and lists), written there once.
+// interval, Automatic's plan (its checks in the day before a time it shows before), the days and
+// time ranges of On a schedule (and of a countdown that shows only in its hours) and how often it
+// checks, or the note for a plugin of the Pebble app's own; Remove countdown. The dialog's words
+// are countdown-page.js's (its intro, hints, lists and plan), written there once.
 //
 // The text card is kept in the Plugin value parts of the countdown's setting
 // (status-line-catalog.js pluginValueKeys: 'countdownTimerPluginValueText'), each not set its
@@ -50,8 +51,8 @@ var ADD_KEY = 'countdownAddKind';
 var KEY = {key: '@'};
 
 /**
- * @param {string} what What the countdown has (countdown-page.js has): 'lead', 'active', 'end',
- *   'checks', 'live', 'hours'.
+ * @param {string} what What the countdown has (countdown-page.js has): 'tos', 'lead', 'active',
+ *   'end', 'checks', 'live', 'plan', 'hours'.
  * @returns {Object} The showWhen leaf "the dialog's countdown has it".
  */
 function has(what) {
@@ -268,10 +269,14 @@ function dialogSection() {
                 onChangeArgs: {key: '@', field: 'every'},
                 showWhen: has('checks')
             },
+            {type: 'block', block: 'countdownPlan', blockArgs: KEY, showWhen: has('plan')},
             // On a schedule's days and time ranges, which a countdown that shows only in its
             // hours keeps whatever its Check when.
             {type: 'block', block: 'countdownDays', blockArgs: KEY, showWhen: has('hours')},
             {type: 'block', block: 'countdownHours', blockArgs: KEY, showWhen: has('hours')},
+            // What a check does and how many it makes.
+            {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownUpdatesFoot', args: KEY},
+                showWhen: has('checks')},
             {
                 // A plugin of the Pebble app's own tells WarnWeather itself (Calendar).
                 type: 'readout',

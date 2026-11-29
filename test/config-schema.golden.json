@@ -13684,6 +13684,20 @@
               },
               {
                 "type": "block",
+                "block": "countdownPlan",
+                "blockArgs": {
+                  "key": "@"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "plan"
+                  }
+                }
+              },
+              {
+                "type": "block",
                 "block": "countdownDays",
                 "blockArgs": {
                   "key": "@"
@@ -13707,6 +13721,23 @@
                   "args": {
                     "key": "@",
                     "what": "hours"
+                  }
+                }
+              },
+              {
+                "type": "staticText",
+                "hinted": true,
+                "textFrom": {
+                  "resolver": "countdownUpdatesFoot",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "checks"
                   }
                 }
               },

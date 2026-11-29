@@ -34,6 +34,7 @@
         : (typeof window !== 'undefined' && window.PConf) ? window.PConf
         : null;
     var plugins = node ? require('../../alerts/domain/countdown-plugins.js') : window.CountdownPlugins;
+    var checks = node ? require('../../alerts/domain/countdown-checks.js') : window.CountdownChecks;
     var settings = node ? require('../../alerts/domain/countdown-settings.js') : window.CountdownSettings;
     var onDemand = node ? require('../../status-bars/domain/on-demand.js') : window.OnDemand;
     var screens = node ? require('../../layout/domain/screens.js') : window.Screens;
@@ -143,6 +144,27 @@
         pomodoro: 'Catches a pause, a stop, or the next phase.',
         flights: 'Catches a delay or a new gate.'
     };
+
+    // Updates: the plugins whose check reads only what they keep on the phone (the survey,
+    // warnweathertools settings-mockups/notes/countdown-sources.md), what a check of the others
+    // does where the survey says, and the strip's last label, by the time counted down to.
+    var CHEAP = { timer: true, pomodoro: true, countdowns: true, laLiga: true, tide: true };
+    var DOES = {
+        calendarEnhanced: 'At each check, Calendar Enhanced reads your calendars and your iCal links.',
+        flights: 'At each check, Flights asks its server.',
+        swissTrains: 'At each check, Swiss Trains finds your position and asks its server.',
+        stroyCommute: 'At each check, StroyCommute asks its server. Its app and its plugin can make 1,000 '
+            + 'requests a day between them.',
+        laLiga: 'At each check, La Liga Scores reads the matches its app saved last.'
+    };
+    var STRIP_ENDS = {
+        departs_at: 'Take-off', arrives_at: 'Landing', starts_at: 'Starts', date: 'Your date', kickoff: 'Kick-off',
+        next_high: 'High water', next_low: 'Low water', cheapest_time: 'Cheapest', greenest_time: 'Greenest',
+        expires: 'Deadline'
+    };
+    // The time the strip counts down to, as minutes of the day: 18:00.
+    var STRIP_AT = 18 * 60;
+    var WATCH_COUNTS = 'Your watch counts the minutes down itself.';
 
     // The card's last line, and Show in's note.
     var FOOT = 'Countdowns come from plugins on your phone. Each one shows the time left until something its '
@@ -399,9 +421,10 @@
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{key: string, what: string}} args The dialog's countdown, and what: 'lead' (Show
      *   when from a time before), 'active' (while it's active), 'end' (While it's on), 'checks'
-     *   (Check when and its interval), 'live' (a plugin of the Pebble app's own), 'hours' (days
-     *   and time ranges: On a schedule, or a countdown that shows only in its hours), 'tos' (more
-     *   than one time to count down to).
+     *   (Check when and its interval), 'live' (a plugin of the Pebble app's own), 'plan'
+     *   (Automatic's plan, for a countdown that shows from a time before), 'hours' (days and time
+     *   ranges: On a schedule, or a countdown that shows only in its hours), 'tos' (more than one
+     *   time to count down to).
      * @returns {boolean}
      */
     function has(S, env, args) {
@@ -414,6 +437,7 @@
         case 'end': return kind.end !== null;
         case 'checks': return kind.check !== null;
         case 'live': return kind.live;
+        case 'plan': return kind.show === 'before' && kind.check !== null && countdownAt(S, args.key).check === 'auto';
         case 'hours': return kind.show === 'hours' || (kind.check !== null && countdownAt(S, args.key).check === 'schedule');
         default: return false;
         }
@@ -1178,7 +1202,8 @@
     }
 
     /**
-     * Check when's hint (hint resolver 'countdownCheckHint'): what a check costs.
+     * Check when's hint (hint resolver 'countdownCheckHint'): what a check costs, next to nothing
+     * for a plugin that reads only what it keeps on the phone (CHEAP).
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
      *   dialog's countdown.
      * @returns {string} HTML.
@@ -1188,7 +1213,7 @@
         var name;
         if (!countdown || countdown.check === null) { return ''; }
         name = html.esc(countdown.kind.name);
-        if (countdown.kind.show === 'active') { return 'Checking ' + name + ' uses next to no phone battery.'; }
+        if (CHEAP[countdown.kind.id]) { return 'Checking ' + name + ' uses next to no phone battery.'; }
         return 'Each check runs ' + name + ' on your phone and uses its battery'
             + (countdown.check === 'schedule' ? ', so it checks only on the days and in the hours you set.' : '.');
     }
@@ -1239,6 +1264,196 @@
             + ' lets the Pebble app ask.';
     }
 
+    /**
+     * @param {number} n A number of checks.
+     * @returns {string} 'once', 'twice', 'about 17 times'.
+     */
+    function timesText(n) {
+        return n === 1 ? 'once' : n === 2 ? 'twice' : 'about ' + n + ' times';
+    }
+
+    /**
+     * @param {number} minutes Minutes before the strip's time, 0 to DAY_MIN.
+     * @returns {string} The strip's x for them, from 8 (24 h before) to 340 (the time).
+     */
+    function stripX(minutes) {
+        return (340 - minutes * 332 / DAY_MIN).toFixed(1);
+    }
+
+    /**
+     * The Battery saver's hours on the strip, as minutes before its time: one span, or two where
+     * they hold its time.
+     * @param {Array<number>} sleep The saver's hours (countdown-checks.js sleepWindow).
+     * @returns {Array<Array<number>>} The spans, each [from, to] minutes before the time, from > to.
+     */
+    function sleepSpans(sleep) {
+        var len = (sleep[1] - sleep[0] + DAY_MIN) % DAY_MIN;
+        var start = (STRIP_AT - sleep[0] + DAY_MIN) % DAY_MIN || DAY_MIN;
+        var spans = [[start, Math.max(start - len, 0)]];
+        if (start - len < 0) { spans.push([DAY_MIN, DAY_MIN + start - len]); }
+        return spans;
+    }
+
+    /**
+     * The strip of Automatic's checks in the 24 h before a countdown's time (countdown-checks.js
+     * dayBefore), as the canvas draws it: the day on a line from 24 h before to the time, the
+     * Battery saver's hours and the time it shows as boxes, each check a dot.
+     * @param {Object} countdown A countdown that shows from a time before (its lead and Count down to).
+     * @param {number[]} list Its checks, milliseconds before the time (dayBefore).
+     * @param {?Array<number>} sleep The saver's hours (sleepWindow), or null.
+     * @param {string} label What the picture shows, for a screen reader (plain text).
+     * @returns {string} SVG.
+     */
+    function stripSvg(countdown, list, sleep, label) {
+        var out = '<svg class="cd-strip" viewBox="0 0 348 58" role="img" aria-label="' + html.esc(label) + '">';
+        var widest = null;
+        if (sleep) {
+            sleepSpans(sleep).forEach(function (span) {
+                var x = Number(stripX(span[0]));
+                var w = Number(stripX(span[1])) - x;
+                out += '<rect class="cd-saver" x="' + x.toFixed(1) + '" y="14" width="' + w.toFixed(1)
+                    + '" height="24" rx="5"/>';
+                if (!widest || w > widest.w) { widest = { x: x, w: w }; }
+            });
+            // Its name over the wider box, where it fits and keeps clear of the time it shows's.
+            if (widest.w >= 74 && widest.x + widest.w / 2 + 37 < 245) {
+                out += '<text class="cd-saver-t" x="' + (widest.x + widest.w / 2).toFixed(1)
+                    + '" y="10" text-anchor="middle">Battery saver</text>';
+            }
+        }
+        out += '<rect class="cd-shows" x="' + stripX(Math.min(countdown.lead, DAY_MIN)) + '" y="14" width="'
+            + (346 - Number(stripX(Math.min(countdown.lead, DAY_MIN)))).toFixed(1) + '" height="24" rx="5"/>'
+            + '<text class="cd-shows-t" x="346" y="10" text-anchor="end">Shows on the watch</text>'
+            + '<line class="cd-axis" x1="8" y1="26" x2="340" y2="26"/><line class="cd-axis" x1="340" y1="18" x2="340" y2="34"/>';
+        list.forEach(function (ms) {
+            out += '<circle class="cd-check" cx="' + stripX(ms / 60000) + '" cy="26" r="2.6"/>';
+        });
+        return out + '<g class="cd-ticks"><text x="8" y="52">24 h before</text>'
+            + '<text x="' + stripX(720) + '" y="52" text-anchor="middle">12 h</text>'
+            + '<text x="' + stripX(360) + '" y="52" text-anchor="middle">6 h</text>'
+            + '<text x="340" y="52" text-anchor="end">' + html.esc(STRIP_ENDS[countdown.to.id] || 'Its time') + '</text>'
+            + '</g></svg>';
+    }
+
+    /**
+     * Automatic's plan (block 'countdownPlan'), for a countdown that shows from a time before:
+     * its checks in the 24 h before such a time at 18:00 (stripSvg), and how often it checks with
+     * nothing coming, before it shows and in the Battery saver's hours.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {Object} userData Page userData.
+     * @param {{key: string}} args The dialog's countdown.
+     * @returns {string} HTML.
+     */
+    function planBlock(S, env, userData, args) {
+        var countdown = countdownAt(S, args.key);
+        var sleep;
+        var list;
+        var every;
+        var rows;
+        var cap;
+        if (!countdown || countdown.kind.show !== 'before' || countdown.check !== 'auto') { return ''; }
+        sleep = checks.sleepWindow(S);
+        list = checks.dayBefore({ every: countdown.every * 1000, lead: countdown.lead * 60000, at: STRIP_AT,
+            sleep: sleep });
+        // Each number stays with its unit: 'every 15 min', not 'every 15' and 'min' a line below.
+        every = everyText(countdown.every).toLowerCase().replace(/ (?=\S+$)/, '\u00a0');
+        cap = 'Checks in the 24 h before ' + wordsOf(countdown, BEFORE) + ' at ' + clockText(STRIP_AT);
+        rows = [['Nothing coming', html.capitalize(timesText(checks.quietChecks(sleep))) + ' a day'],
+            ['Before it shows', countdown.every * 1000 >= checks.MOST_MS ? html.capitalize(every)
+                : 'More often as it comes nearer, from every ' + spanText(checks.MOST_MS / 60000).replace(' ', '\u00a0')
+                    + ' down to ' + every]];
+        if (sleep) {
+            rows.push(['Battery saver hours', 'None from ' + clockText(sleep[0]) + ' to ' + clockText(sleep[1])
+                + ' unless it shows then']);
+        }
+        return '<div class="cd-plan"><div class="cd-cap">' + html.esc(cap) + '</div>'
+            + stripSvg(countdown, list, sleep, cap + ': ' + list.length + ' checks') + '<dl>'
+            + rows.map(function (row) { return '<dt>' + row[0] + '</dt><dd>' + row[1] + '</dd>'; }).join('')
+            + '</dl></div>';
+    }
+
+    /**
+     * @param {Object} countdown A countdown on a schedule (its hours, its interval).
+     * @param {?Array<number>} sleep The saver's hours (countdown-checks.js sleepWindow), or null.
+     * @returns {number} The checks it makes on one of its days: its interval through each run of
+     *   its hours outside the saver's, from the run's start (countdown-reads.js nextInHours).
+     */
+    function scheduleChecks(countdown, sleep) {
+        var held = [];
+        var n = 0;
+        var run = 0;
+        var start = -1;
+        var m;
+        var k;
+        countdown.hours.forEach(function (range) {
+            var len = (range[1] - range[0] + DAY_MIN) % DAY_MIN || DAY_MIN;
+            for (k = 0; k < len; k++) { held[(range[0] + k) % DAY_MIN] = true; }
+        });
+        if (sleep) {
+            for (k = 0; k < (sleep[1] - sleep[0] + DAY_MIN) % DAY_MIN; k++) { held[(sleep[0] + k) % DAY_MIN] = false; }
+        }
+        for (m = 0; m < DAY_MIN && start === -1; m++) {
+            if (!held[m]) { start = m; }
+        }
+        if (start === -1) { return Math.ceil(DAY_MIN * 60 / countdown.every); }
+        // From a minute out of its hours round the day, so a run past midnight is one run.
+        for (k = 1; k <= DAY_MIN; k++) {
+            m = (start + k) % DAY_MIN;
+            if (held[m]) {
+                run++;
+            } else if (run) {
+                n += Math.ceil(run * 60 / countdown.every);
+                run = 0;
+            }
+        }
+        return n;
+    }
+
+    /**
+     * The line under a countdown's Updates (hint resolver 'countdownUpdatesFoot'): what a check of
+     * its plugin does (DOES), how many it makes with its Check when, and that the watch counts down
+     * by itself.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
+     *   dialog's countdown.
+     * @returns {string} HTML.
+     */
+    function updatesFoot(S, env, args) {
+        var countdown = countdownAt(S, args.key);
+        var kind;
+        var sleep;
+        var allDay;
+        var words;
+        var n;
+        if (!countdown || countdown.check === null) { return ''; }
+        kind = countdown.kind;
+        sleep = checks.sleepWindow(S);
+        allDay = Math.ceil(checks.awakeMinutes(sleep) * 60 / countdown.every);
+        if (countdown.check === 'schedule') {
+            n = scheduleChecks(countdown, sleep);
+            words = !countdown.days.some(Boolean) ? 'To check on a schedule, select at least 1 day. Until then, it '
+                + 'checks ' + timesText(checks.quietChecks(sleep)) + ' a day.'
+                : n === 0 ? 'These hours are all in your Battery saver hours, so it checks only while it shows. To '
+                    + 'check in them, change your Battery saver hours (Watchface › Theme &amp; night).'
+                : 'It checks ' + timesText(n) + (countdown.days.every(Boolean) ? ' a day' : ' on each day you set')
+                    + ', only in these hours' + (n !== scheduleChecks(countdown, null)
+                        ? ' and not in your Battery saver hours unless it shows then.' : '.');
+        } else if (countdown.check === 'always') {
+            words = 'It checks ' + timesText(allDay) + ' a day'
+                + (sleep ? ', and not in your Battery saver hours unless it shows then.' : '.');
+        } else if (kind.show === 'active') {
+            words = 'When you start ' + ACTIVE[kind.id] + ' in the ' + html.esc(kind.name) + ' app, it shows as soon as '
+                + 'your watchface comes back. One started another way shows within '
+                + spanText(checks.IDLE_MS / 60000) + '.';
+        } else if (kind.show === 'hours') {
+            words = 'There’s always a next one, so Automatic checks all day: ' + timesText(allDay) + ' a day. To '
+                + 'check only on the days and in the hours you set, select On a schedule.';
+        } else {
+            words = 'It checks ' + timesText(checks.quietChecks(sleep)) + ' a day with nothing coming, and '
+                + timesText(checks.dayBefore({ every: countdown.every * 1000, lead: countdown.lead * 60000,
+                    at: STRIP_AT, sleep: sleep }).length) + ' in the 24 h before ' + wordsOf(countdown, BEFORE) + '.';
+        }
+        return [DOES[kind.id] || '', words, WATCH_COUNTS].filter(Boolean).join(' ');
+    }
+
     if (PConf && PConf.optionsResolvers) {
         PConf.hintResolvers.register('countdownSummary', summary);
         PConf.whenResolvers.register('countdownListed', listed);
@@ -1264,6 +1479,7 @@
         PConf.hintResolvers.register('countdownToHint', toHint);
         PConf.hintResolvers.register('countdownSecondsHint', secondsHint);
         PConf.hintResolvers.register('countdownBoldHint', boldHint);
+        PConf.hintResolvers.register('countdownUpdatesFoot', updatesFoot);
         PConf.whenResolvers.register('countdownOwn', own);
         PConf.defaultsResolvers.register('countdownCard', cardDefault);
         PConf.onChange.register('countdownField', fieldPicked);
@@ -1277,6 +1493,7 @@
         PConf.blocks.register('countdownHours', hoursBlock);
         PConf.blocks.register('countdownAddRow', addRowBlock);
         PConf.blocks.register('countdownPresets', presetsBlock);
+        PConf.blocks.register('countdownPlan', planBlock);
     }
     if (PConf && PConf.actions) {
         PConf.actions[ACTS.off] = offPicked;
@@ -1304,7 +1521,8 @@
         CARD_WORDS: CARD_WORDS, TIME_LEFT: TIME_LEFT, SECONDS_HINTS: SECONDS_HINTS, presetsBlock: presetsBlock,
         presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
         toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, cardCap: cardCap, cardName: cardName,
-        cardFoot: cardFoot
+        cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
+        updatesFoot: updatesFoot
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.CountdownPage = api; }
