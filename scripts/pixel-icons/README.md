@@ -47,6 +47,11 @@ its ink the black and white watches' ink, its smoothing faded pixels, a third or
 ([ADR 0009](../../docs/adr/0009-status-icons-as-pixel-grids.md)). A slanted line's look is in its
 faded pixels, which the icon creator works out as the watch smooths a 1 px line.
 
+`"smoothed": true` in a size's entry is the icon creator's: the size was drawn in lines the colour
+watches smoothed, so its faded pixels are its own, and the creator's Fade adds none to them, as it
+added none to the lines (the creator's ADR 0035). The watch draws a size the same with it or
+without; the build refuses any other value, and the mark on a Pebble Classic and Steel mask.
+
 ## Faded pixels
 
 A size may carry faded pixels (`faded` in its entry): single pixels the colour watches draw a

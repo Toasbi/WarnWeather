@@ -227,6 +227,21 @@ test('a size is its pixels and faded pixels: an entry that keeps lines or a vers
   assert.deepEqual(gen.readGrid(plain[path.join(gen.DATA_DIR, 'PX_SUN_BASALT_11.grid')]).levels, levels(gen.boxPixels(art)), 'its pixels alone: built');
 });
 
+test('the icon creator\'s smoothed mark: true or left out, never on a mask, and the watch draws the size as it would without it', () => {
+  const art = drawing(9, 11, (x, y) => y > 1 && y < 9 && x === 4);
+  const faded = ['.1.', '.2.', '...', '...', '...', '...', '...', '...', '...'];
+  const files = (s) => gen.outputs({ icons: { SUN: { sizes: { 'basalt-11': s } } } });
+  const marked = files({ pixels: art, smoothed: true, faded });
+  const bare = files({ pixels: art, faded });
+  for (const name of Object.keys(bare).filter((f) => f.endsWith('.grid'))) {
+    assert.deepEqual(marked[name], bare[name], path.basename(name) + ': the same file');
+  }
+  for (const bad of [false, 'yes', 1]) {
+    assert.throws(() => files({ pixels: art, smoothed: bad }), /SUN basalt-11: smoothed is true or left out/);
+  }
+  assert.throws(() => gen.outputs({ icons: { SUN: { sizes: { A: { pixels: art, smoothed: true } } } } }), /SUN: the Pebble Classic\/Steel mask is its pixels alone, not smoothed/);
+});
+
 test('a size\'s faded pixels go in the colour watches\' drawing, from the top left of its ink; the black and white watches draw its ink alone', () => {
   // An L in an 11-row box, its ink in columns 3 to 5 and rows 2 to 6: the box starts at its ink's
   // left, so the ink's top left is (0, 2) there.

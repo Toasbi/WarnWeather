@@ -203,6 +203,7 @@ function outputs(doc = JSON.parse(fs.readFileSync(PIXELS, 'utf8'))) {
         for (const id of Object.keys(sizes).sort()) {
             const s = sizes[id];
             if (id === 'A' && s.faded !== undefined) throw new Error(key + ': the Pebble Classic/Steel mask has no faded pixels');
+            if (id === 'A' && 'smoothed' in s) throw new Error(key + ': the Pebble Classic/Steel mask is its pixels alone, not smoothed');
             // A Pebble Classic/Steel mask kept as 3.1.1 drew it ('mask': its rows and width, blank
             // columns included), so the text beside it sits where it did.
             if (id === 'A' && s.mask) {
@@ -238,6 +239,9 @@ function outputs(doc = JSON.parse(fs.readFileSync(PIXELS, 'utf8'))) {
             const where = key + ' ' + id;
             const gone = GONE.filter((k) => k in s);
             if (gone.length) throw new Error(where + ': ' + gone.join(', ') + ': a size is its pixels and faded pixels now; export it from the icon creator again');
+            // The icon creator's mark of a size drawn in lines the colour watches smoothed: its faded
+            // pixels are its own (README, What became of the old icons). The watch draws it as any.
+            if ('smoothed' in s && s.smoothed !== true) throw new Error(where + ': smoothed is true or left out');
             // The colour watches' drawing, pixel by pixel: its pixels, its faded pixels over them.
             // The black and white watches': its pixels.
             const colour = asInk(px);

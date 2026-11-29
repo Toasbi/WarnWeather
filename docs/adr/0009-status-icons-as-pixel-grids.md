@@ -24,8 +24,9 @@ resource a few bytes at a time as it draws. A shown icon holds no heap. This rep
   a port of PebbleOS' 1 px line drawing that matched the Pebble Time 2 emulator pixel for pixel:
   their pixels became what the black and white watches drew (an old size's lines by Bresenham's
   line, a drawing's pixels), their smoothing faded pixels (Wu's line, its faded pixels over it).
-  The versions, the lines and that port went with it (the port is in the history, as of
-  b5e892f3^, with its emulator test); the build refuses an entry that keeps any
+  The 43 of them the colour watches smoothed carry `"smoothed": true`, the icon creator's mark
+  that their faded pixels are their own, which the watch ignores. The versions, the lines and
+  that port went with it (the port is in the history, as of b5e892f3^, with its emulator test); the build refuses an entry that keeps any
   of them, and the icon creator exports a line drawing as the pixels and faded pixels the watch
   draws of it.
 - **Each drawing is built as the watch draws it, pixel by pixel** (`gen_watch_icons.js`): its
