@@ -297,7 +297,7 @@ build/host/night_light_wire_test_emery
 # host-compiled, and this is the only executable check the apply path gets. Built
 # TWICE: without the gate (every platform but emery, where the header must still
 # compile down to just these two helpers) and with -DWW_COLOR_BACKLIGHT, the flag
-# wscript sets for emery, which additionally declares night_light_init/refresh/deinit.
+# wscript sets for emery, which additionally declares night_light_init/focus/refresh/deinit.
 # The runtime assertions are identical — the window arithmetic is not platform-bound.
 cc $CFLAGS test/c/night_light_window_test.c -o build/host/night_light_window_test
 build/host/night_light_window_test

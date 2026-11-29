@@ -83,6 +83,11 @@ struct StatusRow {
     // ended (countdown.h), as of the last refresh: while one does, the row is refreshed on the
     // minute tick (status_row_ticks).
     bool counts_down;
+#if defined(WW_COUNTDOWNS)
+    // Whether a countdown alert the row shows counts in seconds, as of the last refresh
+    // (status_row_counts_seconds).
+    bool in_seconds;
+#endif
     // On demand: the items' glyph cache, and whether any item sits on this row's
     // bar, which every refresh reads from the blob (status_on_demand_fold).
     StatusOnDemandRow od;
@@ -604,6 +609,12 @@ bool status_row_ticks(const StatusRow *row) {
     return row && (row->od.ticks || row->counts_down);
 }
 
+#if defined(WW_COUNTDOWNS)
+bool status_row_counts_seconds(const StatusRow *row) {
+    return row && row->in_seconds;
+}
+#endif
+
 // The health reading a slot kind shows (health_summary.h HEALTH_SUMMARY_*), 0 for a
 // kind whose value HealthService does not give — the bits put a row into the minute
 // handler's health work, for exactly the readings it shows. A POSITIVE list on
@@ -615,11 +626,12 @@ bool status_row_ticks(const StatusRow *row) {
 #if defined(WW_COUNTDOWNS)
 // Fold the countdowns the row shows into its signature: each slot's entry, its bytes (its
 // window, look and slots), and its text at the pass's moment, which moves each minute, and
-// each second while it counts in seconds.
-static uint16_t cd_fold(uint16_t sig) {
+// each second while it counts in seconds, which sets `*seconds`.
+static uint16_t cd_fold(uint16_t sig, bool *seconds) {
     for (uint8_t i = 0; i < STATUS_SLOT_COUNT; i++) {
         CountdownEntry e;
         if (!cd_entry(i, &e)) { continue; }
+        *seconds = *seconds || countdown_in_seconds(&e, s_cd_now);
         char text[COUNTDOWN_SHOWN_MAX + 1];
         countdown_text(text, sizeof(text), &e, s_cd_now, s_cd_today, COUNTDOWN_NAME_WHOLE);
         sig = sig_fold(sig, &i, 1);
@@ -653,6 +665,9 @@ bool status_row_refresh(StatusRow *row) {
     bool has_drawn_sun = false;
     row->live_health = 0;
     row->counts_down = false;
+#if defined(WW_COUNTDOWNS)
+    row->in_seconds = false;
+#endif
     // The pass load comes first: it reads the thresholds whatever the line holds, so
     // the bar's On demand items are current even when the line has nothing to render
     // — a fresh install with no phone yet still shows Bluetooth disconnected.
@@ -732,7 +747,7 @@ bool status_row_refresh(StatusRow *row) {
             }
         }
 #if defined(WW_COUNTDOWNS)
-        sig = cd_fold(sig);
+        sig = cd_fold(sig, &row->in_seconds);
         row->counts_down |= countdown_ahead(s_cd_blob, (size_t)s_cd_len, row->line_id, s_cd_now);
 #endif
     }

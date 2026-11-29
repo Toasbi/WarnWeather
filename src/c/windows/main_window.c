@@ -23,6 +23,7 @@
 #include "c/appendix/theme.h"
 #include "c/appendix/bottom_view.h"
 #include "c/appendix/night_light.h"
+#include "countdown_clock.h"
 #include "c/appendix/radar_limit.h"
 
 static Window *s_main_window;
@@ -401,6 +402,20 @@ static void tap_follow_cycle(const uint32_t *words) {
 }
 #endif
 
+#if defined(WW_COLOR_BACKLIGHT) || defined(WW_COUNTDOWNS)
+// The app's focus, did_focus only (night_light.c night_light_focus says why), for each part
+// that follows it: the night light, which hands the LED to a notification, and the countdowns'
+// clock, which stops while the watchface is covered.
+static void focus_handler(bool in_focus) {
+#if defined(WW_COLOR_BACKLIGHT)
+    night_light_focus(in_focus);
+#endif
+#if defined(WW_COUNTDOWNS)
+    countdown_clock_focus(in_focus);
+#endif
+}
+#endif
+
 static void main_window_load(Window *window) {
     Layer *window_layer = window_get_root_layer(window);
     GRect bounds = layer_get_bounds(window_layer);
@@ -503,6 +518,15 @@ static void main_window_load(Window *window) {
     // has a colour backlight, so this is compiled out everywhere else (night_light.h).
     night_light_init();
 #endif
+#if defined(WW_COLOR_BACKLIGHT) || defined(WW_COUNTDOWNS)
+    // The app has one set of focus handlers (the SDK keeps the last subscription), so the parts
+    // that follow focus share this one (focus_handler).
+    app_focus_service_subscribe_handlers((AppFocusHandlers) { .did_focus = focus_handler });
+#endif
+#if defined(WW_COUNTDOWNS)
+    // A countdown in seconds at launch counts from the first second, not the first minute tick.
+    countdown_clock_arm();
+#endif
     MEMORY_LOG_HEAP("after_window_load");
 }
 
@@ -513,11 +537,17 @@ static void main_window_unload(Window *window) {
 #if defined(WW_QUICK_VIEW)
     quick_view_unsubscribe();
 #endif
+#if defined(WW_COLOR_BACKLIGHT) || defined(WW_COUNTDOWNS)
+    app_focus_service_unsubscribe();
+#endif
 #if defined(WW_COLOR_BACKLIGHT)
-    // Unsubscribe from focus and hand the LED back before anything else is torn down.
-    // Safe this late in the lifecycle: it reads no config (already unloaded by now —
-    // see the note below) and touches no layer, only the subscription and the LED.
+    // Hand the LED back before anything else is torn down. Safe this late in the lifecycle:
+    // it reads no config (already unloaded by now — see the note below) and touches no
+    // layer, only the LED.
     night_light_deinit();
+#endif
+#if defined(WW_COUNTDOWNS)
+    countdown_clock_stop();   // before the bars it ticks go
 #endif
     // Snapshot session state for a possible relaunch (see main_window_load's
     // restore logic above). config is already unloaded by this point
@@ -609,6 +639,11 @@ static void minute_handler(struct tm *tick_time, TimeUnits units_changed) {
         main_window_apply_top_view();
     }
 #endif
+#if defined(WW_COUNTDOWNS)
+    // Last, once the bars above are this minute's: a countdown that starts, ends or counts in
+    // seconds before the next tick wakes the watch then.
+    countdown_clock_arm();
+#endif
 }
 
 /*----------------------------
@@ -695,7 +730,17 @@ void main_window_refresh() {
     // strip a Quick View peek brings back): read it now, not at the next tick.
     main_window_sync_health();
 #endif
+#if defined(WW_COUNTDOWNS)
+    // A flick or a peek can bring a countdown in seconds on screen, or take it off.
+    countdown_clock_arm();
+#endif
 }
+
+#if defined(WW_COUNTDOWNS)
+void main_window_bars_changed(void) {
+    countdown_clock_arm();
+}
+#endif
 
 void main_window_destroy() {
     tick_timer_service_unsubscribe();

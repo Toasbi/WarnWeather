@@ -344,6 +344,39 @@ static void seconds(void) {
     expect("Never", countdown_in_seconds(&e, NOW), 0);
 }
 
+// When the watch wakes between the minute ticks: NOW is a whole minute, the next tick 60 s on.
+static void wakes(void) {
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES] = { 0 };
+    expect("no countdowns, no wake", countdown_wake_in(blob, 0, NOW + 20, false), 0);
+    expect("in seconds: the next second", countdown_wake_in(blob, 0, NOW + 20, true), 1);
+    expect("but not at the minute tick", countdown_wake_in(blob, 0, NOW + 59, true), 0);
+    struct { const char *why; uint8_t secs; uint32_t from, until, now; long in; } CASES[] = {
+        { "it starts mid-minute", 0, NOW + 30, NOW + 600, NOW, 30 },
+        { "it starts on the tick", 0, NOW + 60, NOW + 600, NOW, 0 },
+        { "it ends mid-minute", 0, NOW - 60, NOW + 45, NOW + 10, 35 },
+        { "it ends on the tick", 0, NOW - 60, NOW + 120, NOW + 10, 0 },
+        { "Last minute: its 59 s left", 1, NOW - 60, NOW + 600 + 30, NOW + 9 * 60, 31 },
+        { "Last minute: not this minute", 1, NOW - 60, NOW + 600 + 30, NOW, 0 },
+        { "Always: its last day", 2, NOW - 60, NOW + 86400 + 30, NOW, 31 },
+        { "Always: from its start, a day or less away", 2, NOW + 10, NOW + 40, NOW, 10 },
+        { "Last minute: not before its start", 1, NOW + 40, NOW + 80, NOW, 40 },
+        { "Never: only its edges", 0, NOW - 60, NOW + 600 + 30, NOW + 9 * 60, 0 },
+        { "a window that never shows", 1, NOW + 40, NOW + 40, NOW, 0 },
+        { "one that ended", 1, NOW - 60, NOW + 5, NOW + 5, 0 },
+    };
+    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++) {
+        uint8_t *end = put_entry(blob, (uint8_t)(STATUS_LINE_TOP | (CASES[i].secs << 4)),
+                                 ticks(1, 0, 0), 0, CASES[i].from, CASES[i].until, "", 0);
+        expect(CASES[i].why, countdown_wake_in(blob, (size_t)(end - blob), CASES[i].now, false),
+               CASES[i].in);
+    }
+    // The earliest of the entries', on any bar.
+    uint8_t *p = put_entry(blob, STATUS_LINE_TOP, ticks(1, 0, 0), 0, NOW + 40, NOW + 600, "", 0);
+    p = put_entry(p, STATUS_LINE_FORECAST, ticks(3, 0, 0), 0, NOW - 60, NOW + 25, "", 0);
+    expect("the earliest edge", countdown_wake_in(blob, (size_t)(p - blob), NOW, false), 25);
+    expect("the next second before it", countdown_wake_in(blob, (size_t)(p - blob), NOW, true), 1);
+}
+
 // A countdown with `text`'s bytes (len), showing until `until` with Show seconds `secs`.
 static CountdownEntry entry(const char *text, size_t len, uint32_t until, uint8_t secs) {
     return (CountdownEntry) { .flags = (uint8_t)(secs << 4), .from = NOW - 3600, .until = until,
@@ -417,6 +450,7 @@ int main(void) {
     fit();
     fit_room();
     seconds();
+    wakes();
     texts();
     if (s_failures) {
         printf("countdown_test: %d failure(s)\n", s_failures);

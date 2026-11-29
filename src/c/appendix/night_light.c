@@ -49,14 +49,25 @@ static uint32_t s_applied_rgb;   // meaningful only while s_applied == NIGHT_LIG
 // its state.
 static bool s_focused = true;
 
-/**
- * App-focus callback, wired to did_focus only. See night_light_init() for why that
- * is the half of AppFocusHandlers this feature wants.
- *
- * @param in_focus True once the watchface is fully in focus again, false once
- *                 something (a notification) has finished covering it.
- */
-static void focus_handler(bool in_focus) {
+// night_light.h. The window's did_focus handler calls it (main_window.c focus_handler).
+//
+// did_focus, NOT will_focus — the two differ in exactly the way that matters here
+// (applib/app_focus_service.h enumerates the five events):
+//  - will_focus(true) fires when the covering window is only ABOUT to close, so
+//    the notification still holds the LED and still has its own teardown to run;
+//    a tint issued there is one the modal's exit path may still take back.
+//    did_focus(true) fires after the animation completes, once nothing is left to
+//    undo it.
+//  - will_focus(true) also fires for a return that never completes (a second
+//    notification arrives mid-animation), which would tint the LED while the face
+//    is still covered.
+//  - did_focus(true) additionally fires at app LAUNCH, where will_focus does not,
+//    so this one handler covers "we just became visible" as well as "we are
+//    visible again" — no second code path.
+// The un-focus side is handled by the same callback (did_focus(false)); losing
+// focus needs no SDK call at all, only forgetting our cached state, so the
+// slightly earlier will_focus(false) would buy nothing.
+void night_light_focus(bool in_focus) {
     s_focused = in_focus;
     if (!in_focus) {
         // Covered: the system owns the LED and our override is documented as reset.
@@ -104,26 +115,6 @@ void night_light_init(void) {
     s_focused = true;    // the window is being loaded to be shown
     s_applied = NIGHT_LIGHT_UNAPPLIED;
 
-    // did_focus, NOT will_focus — the two differ in exactly the way that matters here
-    // (applib/app_focus_service.h enumerates the five events):
-    //  - will_focus(true) fires when the covering window is only ABOUT to close, so
-    //    the notification still holds the LED and still has its own teardown to run;
-    //    a tint issued there is one the modal's exit path may still take back.
-    //    did_focus(true) fires after the animation completes, once nothing is left to
-    //    undo it.
-    //  - will_focus(true) also fires for a return that never completes (a second
-    //    notification arrives mid-animation), which would tint the LED while the face
-    //    is still covered.
-    //  - did_focus(true) additionally fires at app LAUNCH, where will_focus does not,
-    //    so this one handler covers "we just became visible" as well as "we are
-    //    visible again" — no second code path.
-    // The un-focus side is handled by the same callback (did_focus(false)); losing
-    // focus needs no SDK call at all, only forgetting our cached state, so the
-    // slightly earlier will_focus(false) would buy nothing.
-    app_focus_service_subscribe_handlers((AppFocusHandlers) {
-        .did_focus = focus_handler,
-    });
-
     // Apply straight away: did_focus(true) only arrives once the launch animation
     // finishes, and the backlight may well be lit for the wrist-raise that started
     // the app. That later event then finds the state already applied and does
@@ -132,7 +123,6 @@ void night_light_init(void) {
 }
 
 void night_light_deinit(void) {
-    app_focus_service_unsubscribe();
     // Unconditional, NOT gated on s_applied == NIGHT_LIGHT_TINTED, which is the one
     // place that shortcut would be wrong: losing focus clears s_applied while the
     // override may well still be live in the light service, so a window unloaded

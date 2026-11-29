@@ -133,3 +133,9 @@ void status_bar_tick(void);
 // refresh. Absent on aplite, like the tick: its twin keeps the watch battery in the strip.
 void status_bar_system_changed(void);
 #endif
+
+#if defined(WW_COUNTDOWNS)
+// Whether a VISIBLE bar shows a countdown alert that counts in seconds, as of its last refresh
+// (status_row_counts_seconds): windows/countdown_clock.c then ticks the bars each second.
+bool status_bar_counts_seconds(void);
+#endif

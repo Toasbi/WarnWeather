@@ -139,6 +139,13 @@ bool countdown_at(const uint8_t *blob, size_t len, int index, CountdownEntry *ou
 // or more away it counts in days, as without.
 bool countdown_in_seconds(const CountdownEntry *e, uint32_t now);
 
+// The seconds from `now` to the next change of the countdowns that the minute tick doesn't bring
+// (ADR 0010, Show seconds), 1 to 59, or 0 for none before the next whole minute, the tick's own:
+// the next second while a countdown the bars show counts in seconds (`seconds`), else the next
+// second at which an entry starts, ends or starts to count in seconds, whichever bar it is for.
+// windows/countdown_clock.c arms its timer by it.
+uint8_t countdown_wake_in(const uint8_t *blob, size_t len, uint32_t now, bool seconds);
+
 // The time left in seconds, `secs` (1 or more), into `out` (COUNTDOWN_SECONDS_TEXT_MAX + 1
 // bytes): "42s", "24'30s", "1h40'12s".
 void countdown_seconds_text(char *out, uint32_t secs);

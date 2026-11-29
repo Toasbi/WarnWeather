@@ -76,11 +76,14 @@ seconds.
   slot's own text.
 - **Show seconds is an app timer, never `SECOND_UNIT`.** While a shown entry is in its seconds
   phase (the last 60 s before `until` for Last minute, the whole window for Always), a one-shot
-  `AppTimer` refreshes each second the bars that hold one and marks them dirty. The minute tick
-  arms it for the phase's start; it stops when no shown entry is in its phase, while the watchface
-  is out of focus (a notification over it, which `night_light.c` already tracks) and at unload. In
-  the phase the text's marks of `until`'s minute write the seconds left: "42s" in the last minute,
-  and with Always "24'30s" and "1h40'12s" before it.
+  `AppTimer` (`windows/countdown_clock.c`) refreshes each second the bars that hold one and marks
+  them dirty. The same timer wakes the watch at the second an entry starts, ends or starts its
+  phase between two minute ticks, so a countdown shows and goes on its second. The minute tick, a
+  message that changes the bars and a flick arm it (`countdown.h` `countdown_wake_in`); it stops
+  when no shown entry is in its phase, while the watchface is out of focus (a notification over
+  it: the window's one focus subscription, which the night light shares) and at unload. In the
+  phase the text's marks of `until`'s minute write the seconds left: "42s" in the last minute, and
+  with Always "24'30s" and "1h40'12s" before it.
 - **On emery for now** (the amendment below). The phone sends entries only to a watch known to be
   one that shows them (`env.platform`), as kind 11 goes only to a known watch other than aplite.
   The watches that don't, compile none of it (`WW_COUNTDOWNS` in `wscript`), and the settings page

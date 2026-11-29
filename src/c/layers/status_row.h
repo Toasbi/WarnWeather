@@ -53,6 +53,13 @@ void status_row_set_battery_override(StatusRow *row, bool active);
 // (app_message.c).
 bool status_row_ticks(const StatusRow *row);
 
+#if defined(WW_COUNTDOWNS)
+// True while the row (as of its last refresh) shows a countdown alert that counts in seconds
+// (countdown.h countdown_in_seconds): its owner then refreshes it each second, through
+// windows/countdown_clock.c.
+bool status_row_counts_seconds(const StatusRow *row);
+#endif
+
 // A slot text's width in `font`, measured as the row measures its slots: in a
 // content_w x h box with the trailing ellipsis; 0 for "" or an empty box. On demand
 // measures the slots' short members through it, so a member and the full form

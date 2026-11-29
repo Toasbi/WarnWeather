@@ -172,6 +172,31 @@ bool countdown_in_seconds(const CountdownEntry *e, uint32_t now) {
         : s == COUNTDOWN_SECONDS_LAST_MINUTE && left < 60;
 }
 
+// The first second `e` counts in seconds (countdown_in_seconds), its last minute's or its last
+// day's, and its `from` where that is later; 0 for Never.
+static uint32_t seconds_from(const CountdownEntry *e) {
+    const uint8_t s = countdown_seconds(e);
+    if (s == COUNTDOWN_SECONDS_NEVER) { return 0; }
+    const uint32_t span = s == COUNTDOWN_SECONDS_ALWAYS ? SECONDS_PER_DAY - 1 : 59;
+    const uint32_t at = e->until > span ? e->until - span : 0;
+    return at > e->from ? at : e->from;
+}
+
+uint8_t countdown_wake_in(const uint8_t *blob, size_t len, uint32_t now, bool seconds) {
+    const uint32_t tick = now - now % 60 + 60;
+    uint32_t next = seconds ? now + 1 : tick;
+    size_t off = 0;
+    CountdownEntry e;
+    while (countdown_next(blob, len, &off, &e)) {
+        if (e.from >= e.until) { continue; }   // it never shows
+        const uint32_t edges[3] = { e.from, e.until, seconds_from(&e) };
+        for (int i = 0; i < 3; i++) {
+            if (edges[i] > now && edges[i] < next) { next = edges[i]; }
+        }
+    }
+    return (uint8_t)(next < tick ? next - now : 0);
+}
+
 // One snprintf for the three forms: each prints the numbers it names, from the first, and the
 // rest are ignored.
 void countdown_seconds_text(char *out, uint32_t secs) {

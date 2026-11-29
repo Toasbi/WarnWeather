@@ -257,6 +257,19 @@ void status_bar_system_changed(void) {
 }
 #endif
 
+#if defined(WW_COUNTDOWNS)
+// Visible = not hidden, as in status_bar_tick, the refresh the countdown clock calls.
+bool status_bar_counts_seconds(void) {
+    for (int i = 0; i < STATUS_BAR_COUNT; i++) {
+        const StatusBar *b = &s_bars[i];
+        if (b->row && !layer_get_hidden(b->layer) && status_row_counts_seconds(b->row)) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 void status_bar_destroy_all(void) {
     for (int i = 0; i < STATUS_BAR_COUNT; i++) {
         StatusBar *b = &s_bars[i];

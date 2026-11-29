@@ -848,6 +848,10 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
         // A new line can show a health reading no row showed before: read it now.
         main_window_sync_health();
 #endif
+#if defined(WW_COUNTDOWNS)
+        // New entries, or bars that show others: the countdowns' next change is another.
+        main_window_bars_changed();
+#endif
     }
     if (radar_dirty) {
 #if defined(WW_RAIN_RADAR)

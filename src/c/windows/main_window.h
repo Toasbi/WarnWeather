@@ -41,4 +41,11 @@ void main_window_sync_health(void);
 void main_window_refresh_health_graph(void);
 #endif
 
+#if defined(WW_COUNTDOWNS)
+// The bars changed outside the window's own refreshes: app_message.c's status block, after it
+// refreshed them, a countdown message among its causes. The window arms the countdowns' clock
+// again for their next change (countdown_clock.h).
+void main_window_bars_changed(void);
+#endif
+
 void main_window_destroy();

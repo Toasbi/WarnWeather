@@ -84,10 +84,15 @@ static inline uint32_t night_light_rgb888(uint8_t r, uint8_t g, uint8_t b) {
 
 #if defined(WW_COLOR_BACKLIGHT)
 
-// Start driving the backlight and apply the current state immediately. Subscribes to
-// the app focus service, so call once from the window's _load; pairs with
-// night_light_deinit() in _unload.
+// Start driving the backlight and apply the current state immediately. Call once from the
+// window's _load; pairs with night_light_deinit() in _unload.
 void night_light_init(void);
+
+// The app's focus changed (the window's did_focus handler: the app has one set of focus
+// handlers, which main_window.c shares among the parts that follow focus). While a
+// notification covers the watchface the system owns the LED; once uncovered, the tint comes
+// back at once.
+void night_light_focus(bool in_focus);
 
 // Re-evaluate the window against the clock and the persisted settings, and move the
 // LED only if the answer actually changed. Idempotent and cheap (one 5-byte persist
@@ -95,8 +100,8 @@ void night_light_init(void);
 // settings/repaint checkpoint can both call it unconditionally.
 void night_light_refresh(void);
 
-// Stop driving the backlight: unsubscribe from focus and hand the LED back to the
-// user's own colour if we had tinted it. Call from the window's _unload.
+// Stop driving the backlight: hand the LED back to the user's own colour if we had tinted
+// it. Call from the window's _unload.
 void night_light_deinit(void);
 
 #endif  // WW_COLOR_BACKLIGHT
