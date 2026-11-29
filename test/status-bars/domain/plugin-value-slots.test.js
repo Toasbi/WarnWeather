@@ -28,10 +28,40 @@ test('the values setting writes each value\'s fields and reads them back', () =>
     value({ source: 'c2', path: '' }), value({ position: 3, format: 'until' })];
   const text = slots.formatValues(values);
   assert.equal(text.split('~').length, 4, 'a ~ between the values, and none inside one');
-  assert.equal(text.split('~')[1], HUE + '!home/room_lights/on!=room%2F3%21%7E=Kitchen%20%26%20hall!short!1',
-    'an exact item: its id and its name URI-encoded, ! and ~ too');
+  assert.equal(text.split('~')[1], HUE + '!home/room_lights/on!=room%2F3%21%7E=Kitchen & hall!short!1',
+    'an exact item: its id and its name, each separator in them URI-encoded');
   assert.equal(text.split('~')[2], 'c2', 'a complication: its place alone');
   assert.deepEqual(slots.valuesOf(text), values);
+  assert.deepEqual(slots.valuesOf(HUE + '!home/room_lights/on!=room%2F3%21%7E=Kitchen%20%26%20hall!short!1')[0],
+    values[1], 'a name URI-encoded whole, as 3.7.0\'s first builds wrote it, reads the same');
+});
+
+test('another app\'s names cost the settings page\'s URL once: written as they are, but for what would break them', () => {
+  const named = value({ position: 0, id: 'Wohnzimmer 1', name: 'K\u00fcche \u2615', pluginName: '50% \u00e9t\u00e9',
+    valueName: 'a\tb\u2028' });
+  const text = slots.formatValues([named]);
+  assert.equal(text, HUE + '!home/room_lights/on!=Wohnzimmer 1=K\u00fcche \u2615!!!50%25 \u00e9t\u00e9/a%09b\u2028');
+  assert.deepEqual(slots.valuesOf(text), [named]);
+  assert.equal(slots.costOf([named]), encodeURIComponent(text).length);
+  // What the page's script would write escaped, and so pay for twice, goes URI-encoded.
+  const quoted = value({ position: 0, id: 'a"b', name: '<b> \\ \'c\'' });
+  assert.equal(slots.formatValues([quoted]), HUE + '!home/room_lights/on!=a%22b=%3Cb> %5C \'c\'');
+  assert.deepEqual(slots.valuesOf(slots.formatValues([quoted])), [quoted]);
+});
+
+test('a slot\'s values cost the URL VALUES_COST at most: the names go first, the last value\'s first', () => {
+  const named = (n) => value({ position: 0, id: 'room ' + n, name: 'n'.repeat(slots.NAME_MAX),
+    pluginName: 'p'.repeat(slots.NAME_MAX), valueName: 'v'.repeat(slots.NAME_MAX) });
+  const four = [named(1), named(2), named(3), named(4)];
+  assert.ok(slots.costOf(four) > slots.VALUES_COST, 'four values with long names cost more');
+  const kept = slots.fitValues(four);
+  assert.ok(slots.costOf(kept) <= slots.VALUES_COST);
+  assert.deepEqual(kept.map((v) => v.pluginName.length), [slots.NAME_MAX, slots.NAME_MAX, 0, 0], 'the last ones\' names');
+  assert.deepEqual(kept.map((v) => v.id), ['room 1', 'room 2', 'room 3', 'room 4'], 'every value stays');
+  assert.deepEqual(slots.fitValues([named(1)]), [named(1)], 'values that fit stay as they are');
+  const long = value({ position: 0, id: '\u20ac'.repeat(pluginValues.MAX_INSTANCE_ID) });
+  assert.equal(slots.fitValues([long]), null, 'an id that costs more than the slot has: none');
+  assert.deepEqual(slots.fitValues([null, named(1)]).map(Boolean), [false, true], 'a value not well-formed keeps its place');
 });
 
 test('another app\'s names keep their value whole, whatever they hold', () => {

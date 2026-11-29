@@ -898,6 +898,14 @@ test('the Updates rows start on their plugins\' choices, and a pick sets it for 
   assert.equal(S[pluginSlots.EVERY_KEY], '', 'a row with no plugin sets nothing');
 });
 
+test('an Updates pick drops the choices of plugins no slot reads at their Updates', (t) => {
+  userData(t, { plugins: LISTED });
+  const S = onValues([PRICE], '{1}', { [pluginSlots.EVERY_KEY]: LIGHTS.uuid + '=180~' + MUNINN + '=15' });
+  page.syncUpdates({ S });
+  page.updatesPicked(S, '60', '15', BASALT, MID + 'PluginValueUpdates1', updatesRow(S, 1));
+  assert.equal(S[pluginSlots.EVERY_KEY], STOCKS + '=15', 'Lights and Muninn, which no slot reads, go');
+});
+
 test('typing in the slot text: the text and the values it leaves, and the card and the bars drawn again in place', (t) => {
   clock(t, NOW);
   userData(t, { plugins: LISTED, pluginValues: READ });
@@ -1295,6 +1303,30 @@ test('an exact item the read no longer brings stays picked, by the name the valu
   assert.equal(places.length, 4);
 });
 
+test('an exact item the slot has no room for is greyed out, and picking it changes nothing', (t) => {
+  clock(t, NOW);
+  const long = '\u20ac'.repeat(60);
+  userData(t, { plugins: LISTED, pluginValues: READ, pluginInstances: { [STOCKS + '/finance/stock']:
+    [{ id: 'AAPL', name: 'Apple Inc.' }, { id: 'MSFT', name: 'Microsoft' }, { id: long, name: 'Long' }] } });
+  const S = onValues([STOCKS + '!finance/stock/price!=AAPL=Apple Inc.']);
+  let model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.deepEqual(model.places.map((p) => [p.name, p.off]), [['Apple Inc.', false], ['Microsoft', false], ['Long', true]]);
+  assert.ok(/ The slot has no room left for an entry with names this long\.$/.test(model.foot), model.foot);
+  assert.ok(page.screenCard(S, BASALT, {}, { value: MID + '/1' }).indexOf('data-action-arg="' + MID + '/1/i' + long
+    + '" disabled>') !== -1, 'its row drawn greyed out');
+  const before = S[MID_KEYS.values];
+  assert.equal(page.placePicked(MID + '/1/i' + long, S), false);
+  assert.equal(S[MID_KEYS.values], before);
+  assert.equal(page.placePicked(MID + '/1/iMSFT', S), true, 'another that fits');
+  const third = onValues([STOCKS + '!finance/stock/price!3']);
+  model = page.screenModel(third, page.valueAt(third, MID + '/1'), NOW);
+  assert.deepEqual(model.pickBy, { exact: false, off: true }, 'Exact item would take the one at 3rd: greyed out');
+  assert.ok(/no room left/.test(model.foot));
+  assert.equal(page.pickByPicked(MID + '/1/item', third), false);
+  assert.equal(page.screenModel(onValues([PRICE]), page.valueAt(onValues([PRICE]), MID + '/1'), NOW).foot
+    .indexOf('no room'), -1, 'room enough: no word of it');
+});
+
 test('Format and Decimals: each chip the reading written so; a pick the reading does not offer changes nothing', (t) => {
   clock(t, NOW);
   userData(t, { plugins: LISTED, pluginValues: handed(kept({ number: 6012.28, unit: 'USD', short: '$6012.28' },
@@ -1550,6 +1582,25 @@ test('Add values while the phone reads the plugin: the read line with a spinner 
   await answered();
   assert.equal(linesOf(presetRows(S))[0], '# 1st \u00b7 Apple Inc.', 'the read line goes once the read is in');
   assert.equal(page.presetsModel(S, MID, NOW).foot.indexOf('The presets go by place'), 0);
+});
+
+test('a tick refused where the slot\'s values would cost the settings more than they may; Done drops names first', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: TICKERS, pluginInstances: TICKERS_NAMED });
+  const exact = (n) => STOCKS + '!finance/stock/price!=' + '\u20ac'.repeat(10) + n + '=x';
+  const heavy = openAdd(onValues([exact(1), exact(2), exact(3)], '{1}{2}{3}'), STOCKS);
+  const lines = linesOf(presetRows(heavy));
+  assert.equal(lines.slice(lines.indexOf('# 2nd \u00b7 Microsoft')).find((l) => l.indexOf('  Share price') === 0),
+    '  Share price (Its names are too long for the room left in this slot.) off');
+  assert.equal(tap(heavy, 'tick', 'P0.2.p2'), false);
+  const n = (k) => 'n'.repeat(pluginSlots.NAME_MAX - 1) + k;
+  const named = (k) => STOCKS + '!finance/stock/price!=s' + k + '=' + n(k) + '!!!' + n(k) + '/' + n(k);
+  const S = openAdd(onValues([named(1), named(2), named(3)], '{1}{2}{3}'), STOCKS);
+  assert.equal(tap(S, 'tick', 'P0.2.p2'), true, 'room for it once the names the page keeps go');
+  page.addDone(MID, S);
+  assert.deepEqual(valuesIn(S).map((v) => [v.id, Boolean(v.pluginName)]), [['s1', true], ['s2', true], ['s3', false],
+    ['', false]], 'the last values\' names went');
+  assert.ok(pluginSlots.costOf(valuesIn(S)) <= pluginSlots.VALUES_COST);
 });
 
 test('a tick refused: past four values, or past the room in the slot text; one the slot holds counts once', (t) => {

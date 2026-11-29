@@ -175,6 +175,10 @@
     var EDIT_WAITS = 'Edit, loading your plugins';
     var FULL_VALUES = 'A slot shows four values at most.';
     var FULL_TEXT = 'The slot text has no room for another value.';
+    // Where the slot's values would cost the settings more than they may (plugin-value-slots.js
+    // fitValues): a box to tick, and on a value's screen an exact item greyed out.
+    var FULL_ROOM = 'Its names are too long for the room left in this slot.';
+    var ROOM_FOOT = 'The slot has no room left for an entry with names this long.';
     // A value's screen (screenModel; plugin-value-schema.js valueSection), the canvas's AltValue:
     // its sheet id, the actions its taps run (value-cards.js ScreenModel act), the kicker over its
     // title and Add values', and the Preferences plugin's name there, as the plugin list calls it.
@@ -1200,14 +1204,54 @@
     }
 
     /**
-     * @param {Object} S Settings (mutated). @param {ValueAt} at A value.
-     * @param {Object} change The fields it takes (plugin-value-slots.js SlotValue).
-     * @returns {boolean} true: the value is stored with them, the page drawn again.
+     * @param {ValueAt} at A value. @param {Object} change Fields it takes (plugin-value-slots.js SlotValue).
+     * @returns {?Array<?Object>} The slot's values with them, as the slot may keep them
+     *   (plugin-value-slots.js fitValues: the names kept for the page go first); null where they
+     *   cost the settings more than they may.
      */
-    function changeValue(S, at, change) {
+    function changedValues(at, change) {
         var values = at.slot.values.slice();
         values[at.n - 1] = Object.assign({}, at.value, change);
-        S[catalog.pluginValueKeys(at.slotKey).values] = pluginSlots.formatValues(values);
+        return pluginSlots.fitValues(values);
+    }
+
+    /**
+     * @param {ValueAt} at A value. @param {Object} change Fields it would take.
+     * @returns {boolean} Whether the slot has room for them (changedValues).
+     */
+    function fitsWith(at, change) {
+        return changedValues(at, change) !== null;
+    }
+
+    /**
+     * @param {{id: string, name: string}} entry An entry of a value's item (entriesOf).
+     * @returns {Object} The fields of a value that picks it as its exact item.
+     */
+    function exactOf(entry) {
+        return { position: 0, id: entry.id, name: pluginSlots.cutText(entry.name, pluginSlots.NAME_MAX) };
+    }
+
+    /**
+     * @param {Object} source A value's source, by its list position. @param {Array<Object>} entries
+     *   Its item's entries (entriesOf).
+     * @returns {?Object} The entry Pick by's Exact item takes: the one at its list position where
+     *   it may pick it (plugin-values.js keptInstance), else the first that it may; null for none.
+     */
+    function exactEntry(source, entries) {
+        var there = entries[source.position - 1];
+        return there && pluginValues.keptInstance(there) ? there : entries.filter(pluginValues.keptInstance)[0] || null;
+    }
+
+    /**
+     * @param {Object} S Settings (mutated). @param {ValueAt} at A value.
+     * @param {Object} change The fields it takes (plugin-value-slots.js SlotValue).
+     * @returns {boolean} Whether the value is stored with them, the page drawn again: not where
+     *   the slot has no room for them (changedValues; the screen greys such a pick out).
+     */
+    function changeValue(S, at, change) {
+        var kept = changedValues(at, change);
+        if (!kept) { return false; }
+        S[catalog.pluginValueKeys(at.slotKey).values] = pluginSlots.formatValues(kept);
         return true;
     }
 
@@ -1249,13 +1293,15 @@
      * or the value's own (MAX_POSITION at most), with the entry there now; or by the exact item,
      * each entry it may pick (plugin-values.js keptInstance) by its name (namesOf), and the one the
      * value picks where the item's list has it no more.
-     * @param {Object} value The value. @param {Object} source Its source.
+     * An entry the slot has no room for is greyed out (fitsWith).
+     * @param {ValueAt} at The value. @param {Object} source Its source.
      * @param {?Array<Object>} entries Its item's entries (entriesOf).
      * @param {?Object} reading The value's reading now (readingsOf).
      * @param {Object} S Settings. @param {number} now Now.
      * @returns {Array<Object>} value-cards.js ScreenModel places.
      */
-    function placesOf(value, source, entries, reading, S, now) {
+    function placesOf(at, source, entries, reading, S, now) {
+        var value = at.value;
         var read = pageRead(source);
         var count = Math.min(pluginValues.MAX_POSITION, Math.max(entries ? entries.length : 0, source.position));
         var kept = (entries || []).filter(pluginValues.keptInstance);
@@ -1281,7 +1327,8 @@
         }
         out = kept.map(function (one, i) {
             var on = one.id === source.instance;
-            return { name: names[i], now: '', shown: shown(one, on), on: on, pick: 'i' + one.id };
+            return { name: names[i], now: '', shown: shown(one, on), on: on, pick: 'i' + one.id,
+                off: !on && !fitsWith(at, exactOf(one)) };
         });
         if (!kept.some(function (one) { return one.id === source.instance; })) {
             out.push({ name: value.name || HELD_LABEL, now: '', shown: shown(null, true), on: true,
@@ -1433,18 +1480,24 @@
             decimals: null, foot: UNKNOWN_FOOT };
         var reading;
         var entries;
+        var exact;
+        var roomless = false;
         if (!source) { return model; }
         reading = readingsOf(S, at.slot, now)[at.n - 1];
         if (source.complication === null && picksAnEntry(source, listedValue)) {
             entries = entriesOf(source);
+            exact = source.instance ? null : exactEntry(source, entries || []);
+            roomless = Boolean(exact) && !fitsWith(at, exactOf(exact));
             model.pickBy = pluginValues.whichMayOffer(source)
-                ? { exact: Boolean(source.instance), off: !(entries || []).some(pluginValues.keptInstance) } : null;
+                ? { exact: Boolean(source.instance), off: !source.instance && (!exact || roomless) } : null;
             model.read = readLine(source, plugin, now);
-            model.places = placesOf(value, source, entries, reading, S, now);
+            model.places = placesOf(at, source, entries, reading, S, now);
+            roomless = (roomless && Boolean(model.pickBy)) || model.places.some(function (place) { return place.off; });
         }
         model.format = formatPart(value, reading, S, now);
         model.decimals = decimalsPart(value, reading, plugin, S, now);
-        model.foot = footOf(value, source, listedValue, reading, plugin);
+        model.foot = [footOf(value, source, listedValue, reading, plugin), roomless ? ROOM_FOOT : '']
+            .filter(Boolean).join(' ');
         return model;
     }
 
@@ -1507,10 +1560,8 @@
             return changeValue(S, at, { position: Math.min(Math.max(p, 1), pluginValues.MAX_POSITION), id: '', name: '' });
         }
         if (at.pick !== 'item' || source.instance || !pluginValues.whichMayOffer(source)) { return false; }
-        entry = pluginValues.keptInstance(entries[source.position - 1] || {}) ? entries[source.position - 1]
-            : entries.filter(pluginValues.keptInstance)[0];
-        return entry ? changeValue(S, at, { position: 0, id: entry.id,
-            name: pluginSlots.cutText(entry.name, pluginSlots.NAME_MAX) }) : false;
+        entry = exactEntry(source, entries);
+        return entry ? changeValue(S, at, exactOf(entry)) : false;
     }
 
     /**
@@ -1533,9 +1584,7 @@
         entry = (entriesOf(source) || []).filter(function (one) {
             return one.id === id && pluginValues.keptInstance(one);
         })[0];
-        if (entry) {
-            return changeValue(S, at, { position: 0, id: id, name: pluginSlots.cutText(entry.name, pluginSlots.NAME_MAX) });
-        }
+        if (entry) { return changeValue(S, at, exactOf(entry)); }
         return id === source.instance;
     }
 
@@ -1862,7 +1911,7 @@
      * @param {{unticked: number[], added: Object[], at: ?number}} ticks The ticks.
      * @returns {?{text: string, values: Array<?Object>, at: ?number}} null where one does not fit.
      */
-    function afterTicks(slot, ticks) {
+    function placedTicks(slot, ticks) {
         var out = { text: slot.text, values: slot.values, at: ticks.at };
         var i;
         ticks.unticked.slice().sort(function (a, b) { return b - a; }).forEach(function (n) {
@@ -1870,6 +1919,20 @@
         });
         for (i = 0; i < ticks.added.length && out; i++) { out = valueCards.addValue(out.text, out.values, ticks.added[i], out.at); }
         return out;
+    }
+
+    /**
+     * The slot as Done leaves it (placedTicks), its values as the slot may keep them
+     * (plugin-value-slots.js fitValues: the names kept for the page go first).
+     * @param {Object} slot The slot.
+     * @param {{unticked: number[], added: Object[], at: ?number}} ticks The ticks.
+     * @returns {?{text: string, values: Array<?Object>, at: ?number}} null where one does not fit,
+     *   or the values cost the settings more than they may.
+     */
+    function afterTicks(slot, ticks) {
+        var out = placedTicks(slot, ticks);
+        var kept = out ? pluginSlots.fitValues(out.values) : null;
+        return kept ? { text: out.text, values: kept, at: out.at } : null;
     }
 
     /**
@@ -1907,11 +1970,13 @@
     /**
      * @param {Object} slot The slot. @param {Object} ticks The ticks. @param {Object[]} values Values.
      * @returns {string} Why they cannot be ticked, '' where they can: the slot would hold more
-     *   than four values, or its text has no room for them (afterTicks).
+     *   than four values, its text has no room for them (placedTicks), or the slot's values would
+     *   cost the settings more than they may (afterTicks).
      */
     function whyNot(slot, ticks, values) {
         var next = withTicked(slot, ticks, values);
         if (afterTicks(slot, next)) { return ''; }
+        if (placedTicks(slot, next)) { return FULL_ROOM; }
         return slot.values.length - next.unticked.length + next.added.length > pluginSlots.MAX_VALUES ? FULL_VALUES : FULL_TEXT;
     }
 
@@ -2540,7 +2605,8 @@
 
     /**
      * onChange of an Updates row: its plugin's choice for every slot (EVERY_KEY), the default
-     * kept as none.
+     * kept as none, and the choices of plugins no slot reads at their Updates dropped, so the
+     * setting holds one for each plugin the slots read at most.
      * @param {Object} S Settings (mutated).
      * @param {string} oldV The choice before. @param {string} newV The choice now.
      * @param {Object} env Platform env. @param {string} key The row's key.
@@ -2550,7 +2616,14 @@
     function updatesPicked(S, oldV, newV, env, key, args) {
         var uuid = updatesPlugin(S, args);
         var everies = pluginSlots.everiesOf(S[pluginSlots.EVERY_KEY]);
+        var read = {};
         if (!uuid) { return; }
+        catalog.everySlotKey().forEach(function (slotKey) {
+            pluginsOf(pluginSlots.slotOf(S, slotKey)).scheduled.forEach(function (one) { read[one] = true; });
+        });
+        Object.keys(everies).forEach(function (one) {
+            if (!read[one]) { delete everies[one]; }
+        });
         if (newV === pluginValues.EVERY_DEFAULT || pluginValues.EVERY_CHOICES.indexOf(newV) === -1) {
             delete everies[uuid];
         } else {

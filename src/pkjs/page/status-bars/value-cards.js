@@ -713,9 +713,10 @@
      *   an exact item, and whether Exact item is greyed out; null for none.
      * @property {?{text: string, again: boolean}} read The line about the plugin's read, and
      *   whether it offers Read again; null for none.
-     * @property {Array<{name: string, now: string, shown: string, on: boolean, pick: string}>} places
-     *   A row for each place: its name ('1st', an entry's), what it holds now ('' for none), what
-     *   the value shows there ('' for nothing yet), whether the value takes it, and its pick.
+     * @property {Array<{name: string, now: string, shown: string, on: boolean, pick: string,
+     *   off: (boolean|undefined)}>} places A row for each place: its name ('1st', an entry's),
+     *   what it holds now ('' for none), what the value shows there ('' for nothing yet), whether
+     *   the value takes it, its pick, and whether it is greyed out (the slot has no room for it).
      * @property {?{hint: string, chips: Array<{label: string, on: boolean, pick: string}>}} format
      *   The Format chips, each the value written that way, and the hint over them; null for none.
      * @property {?{hint: string, chips: Array<{label: string, on: boolean, pick: string}>}} decimals
@@ -801,7 +802,8 @@
             out += '<div class="row stack"><div class="radio vplaces" role="radiogroup" aria-label="Where it is">'
                 + model.places.map(function (place) {
                     return '<button type="button" class="' + (place.on ? 'on' : '') + '" role="radio" aria-checked="'
-                        + (place.on ? 'true' : 'false') + '"' + actAttrs(act.place, arg + '/' + place.pick) + '>'
+                        + (place.on ? 'true' : 'false') + '"' + actAttrs(act.place, arg + '/' + place.pick,
+                            { disabled: Boolean(place.off) }) + '>'
                         + '<span class="vpl">' + html.esc(place.name)
                         + (place.now ? '<span class="vnow">' + html.esc(place.now) + '</span>' : '') + '</span>'
                         + (place.shown ? '<span class="vpv">' + html.esc(place.shown) + '</span>' : '')

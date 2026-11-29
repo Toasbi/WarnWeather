@@ -19,8 +19,13 @@
 //           decimals  '' for As sent, or '0' to '3'.
 //           names     The plugin's name and the value's, '/' between them, which the page shows
 //                     before the plugin is read.
-//           Every free text in it (each part of the path, an id, a name) is URI-encoded, '!'
-//           and '~' too, which another app's names may hold.
+//           Every free text in it (each part of the path, an id, a name) is written as it is,
+//           but for '%', the separators, control characters and the three the page's script
+//           escapes ('<', '\', '"'), each URI-encoded as decodeURIComponent reads it (enc): the
+//           settings ride the settings page's URL, where a character URI-encoded twice costs it
+//           twice. A slot's values cost VALUES_COST of that URL at most (costOf, fitValues):
+//           where they would cost more, the names kept for the page go first, the last value's
+//           first.
 //
 // A slot that kept the settings before these (its plugin, value, Which, label and Updates) took
 // them as its one value and its words in 3.7.0 (settings/domain/migrations/status-slots.js
@@ -45,6 +50,14 @@
     /** The longest slot text, in characters, and the longest exact item's name kept. */
     var TEXT_MAX = 48;
     var NAME_MAX = 32;
+
+    /**
+     * The most a slot's values may cost in the settings page's URL, in its characters (costOf):
+     * the page opens as one data: URL, which Android's WebView refuses past 2 MiB, and the
+     * settings ride it (test/settings/adapter/settings-url-budget.test.js holds every slot at
+     * this). Four values that each pick an exact item, with their names, cost about 450.
+     */
+    var VALUES_COST = 512;
 
     /** The slot text where none is set: the first value alone. */
     var TEXT_DEFAULT = '{1}';
@@ -108,15 +121,19 @@
 
     /**
      * @param {string} text A free text.
-     * @returns {string} It URI-encoded, with the two separators too, which encodeURIComponent
-     *   leaves as they are; a half character another app sent is a U+FFFD, where
-     *   encodeURIComponent would throw.
+     * @returns {string} It as the values setting writes it (dec reads it back): each '%', each of
+     *   the separators ('~', '!', '/', '='), each control character and each character the page's
+     *   script writes escaped ('<', '\\', '"': config-ui/index.js inlineScriptLiteral) URI-encoded,
+     *   so that costOf counts every character at what it costs the page's URL; the rest as it is.
+     *   A half character another app sent is a U+FFFD, which decodeURIComponent would refuse.
      */
     function enc(text) {
-        var whole = text.replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, function (c) {
+        return text.replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, function (c) {
             return c.length === 2 ? c : '\ufffd';
+        }).replace(/[%~!\/=<\\"\u0000-\u001f\u007f]/g, function (c) {
+            var code = c.charCodeAt(0);
+            return (code < 16 ? '%0' : '%') + code.toString(16).toUpperCase();
         });
-        return encodeURIComponent(whole).replace(/!/g, '%21').replace(/~/g, '%7E');
     }
 
     /**
@@ -213,6 +230,31 @@
     function formatValues(values) {
         return values.slice(0, MAX_VALUES).map(function (value) { return value ? formatValue(value) : ''; })
             .join(VALUE_SEP);
+    }
+
+    /**
+     * @param {Array<?SlotValue>} values Values.
+     * @returns {number} What their setting (formatValues) costs in the settings page's URL, in its
+     *   characters: URI-encoded, as the page's URL writes it (enc leaves nothing in it that the
+     *   page's script would write escaped, which would cost more).
+     */
+    function costOf(values) {
+        return encodeURIComponent(formatValues(values)).length;
+    }
+
+    /**
+     * Values as a slot may keep them (VALUES_COST): where they cost more, the names kept for the
+     * page (an exact item's, the plugin's and the value's) go, the last value's first; the page
+     * then names each value as the phone lists it.
+     * @param {Array<?SlotValue>} values Values.
+     * @returns {?Array<?SlotValue>} The values; null where they cost more even without their names.
+     */
+    function fitValues(values) {
+        var out = values.slice(0, MAX_VALUES);
+        for (var i = out.length - 1; i >= 0 && costOf(out) > VALUES_COST; i--) {
+            if (out[i]) { out[i] = Object.assign({}, out[i], { name: '', pluginName: '', valueName: '' }); }
+        }
+        return costOf(out) <= VALUES_COST ? out : null;
     }
 
     /**
@@ -342,6 +384,9 @@
     var api = {
         MAX_VALUES: MAX_VALUES,
         TEXT_MAX: TEXT_MAX,
+        VALUES_COST: VALUES_COST,
+        costOf: costOf,
+        fitValues: fitValues,
         NAME_MAX: NAME_MAX,
         TEXT_DEFAULT: TEXT_DEFAULT,
         cutText: cutText,

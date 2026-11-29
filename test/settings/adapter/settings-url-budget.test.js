@@ -17,7 +17,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { preferencesPlugin } = require('../../helpers/plugin-host.js');
-const { pluginValueSlot } = require('../../helpers/status-slots.js');
 
 const URL_CAP = 2 * 1024 * 1024;  // Chromium url::kMaxURLChars
 // Margin for what the worst case below can't foresee (longer news bodies, a host
@@ -135,25 +134,50 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     viewUpper2: 'bar5', viewLower2: 'bar6', statusBar4Made: true, statusBar5Made: true, statusBar6Made: true };
   const pluginReader = require('../../../src/pkjs/status-bars/adapter/plugin-reader.js');
   const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+  const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
   const values = {};
   const reads = {};
   const instances = {};
+  const everies = {};
   const slotKeys = slotCatalog.everySlotKey();
   const dear = (n) => '\u{1F4A1}"'.repeat(n);
-  // Another app's plugin, whose values the slots show.
-  const app = 'aaaaaaaa-0000-0000-0000-000000000001';
+  // Another app's plugins, whose values the slots show: four in each slot, each value of a plugin
+  // of its own.
+  const uuidOf = (n) => 'aaaaaaaa-0000-0000-0000-' + String(n + 1).padStart(12, '0');
+  // A character that costs the URL the most a character can (nine: its three bytes URI-encoded).
+  const costly = (n) => '\u20ac'.repeat(n);
   slotKeys.forEach((slotKey, i) => {
-    const source = app + '/cat/item' + i + '/v';
-    Object.assign(settings, pluginValueSlot(slotKey, { plugin: app, id: 'cat/item' + i + '/v' }));
+    // Each slot's values at the most they may cost (plugin-value-slots.js VALUES_COST): the first
+    // at its list position, the others each an exact item with the longest id that fits, in such
+    // characters, and every name the page keeps as long, where it fits; the slot text at the most
+    // it can cost, all of it such characters; and each plugin's Updates picked (EVERY_KEY).
+    const keys = slotCatalog.pluginValueKeys(slotKey);
+    let kept = null;
+    for (let k = 1; k < pluginValues.MAX_INSTANCE_ID; k += 1) {
+      const next = pluginSlots.fitValues([0, 1, 2, 3].map((v) => ({ source: uuidOf(i * 4 + v),
+        path: 'cat/item' + i + '/v', position: v === 0 ? 1 : 0, id: v === 0 ? '' : costly(k) + v,
+        name: v === 0 ? '' : costly(pluginSlots.NAME_MAX), format: '', decimals: '',
+        pluginName: costly(pluginSlots.NAME_MAX), valueName: costly(pluginSlots.NAME_MAX) })));
+      if (!next) { break; }
+      kept = next;
+    }
+    assert.ok(pluginSlots.costOf(kept) > pluginSlots.VALUES_COST - 3 * 9, 'the slot\'s values at their most');
+    Object.assign(settings, { [slotKey]: 'pluginValue', [keys.values]: pluginSlots.formatValues(kept),
+      [keys.text]: costly(pluginSlots.TEXT_MAX) });
+    kept.forEach((value) => { everies[value.source] = '360'; });
+    const first = uuidOf(i * 4);
+    const source = first + '/cat/item' + i + '/v';
     values[source] = { source, at: now, validUntil: null,
       reading: { short: 's'.repeat(5000), long: 'l'.repeat(5000), unit: 'u'.repeat(5000), number: 1 } };
     reads[source] = { source, at: now, failures: 0, validUntil: null };
-    instances[app + '/cat/item' + i] = pluginValueList.instancesKept(pluginReader.instancesOf({
+    instances[first + '/cat/item' + i] = pluginValueList.instancesKept(pluginReader.instancesOf({
       instances: Array.from({ length: 20 }, (_, n) => ({ instanceId: String(n).padStart(4, '0') + dear(20),
         properties: { name: { shortText: { text: dear(40) } } } })) }));
   });
-  assert.equal(instances[app + '/cat/item0'][0].id.length, pluginValues.MAX_INSTANCE_ID, 'the longest id kept');
-  assert.ok(instances[app + '/cat/item0'].length < pluginValueList.MAX_INSTANCES, 'the cost cuts the list short');
+  settings[pluginSlots.EVERY_KEY] = pluginSlots.formatEveries(everies);
+  assert.equal(Object.keys(everies).length, 4 * slotKeys.length, 'a plugin\'s Updates for each value');
+  assert.equal(instances[uuidOf(0) + '/cat/item0'][0].id.length, pluginValues.MAX_INSTANCE_ID, 'the longest id kept');
+  assert.ok(instances[uuidOf(0) + '/cat/item0'].length < pluginValueList.MAX_INSTANCES, 'the cost cuts the list short');
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);
   store[KEYS.PLUGIN_VALUE_READS] = JSON.stringify(reads);
   store[KEYS.PLUGIN_INSTANCES] = JSON.stringify(instances);
@@ -207,11 +231,32 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   places.forEach((c) => assert.equal(decoded.indexOf("why:'A_permission_with_a_long_name_" + c.position), -1,
     'complication ' + c.position + ' stays off the URL'));
   assert.equal(slotKeys.length, 21);
-  slotKeys.forEach((slotKey, i) => assert.equal(decoded.indexOf("'" + app + '/cat/item' + i + "/v':{source:"), -1,
-    'the value ' + slotKey + ' shows stays off the URL'));
-  slotKeys.forEach((slotKey, i) => assert.equal(decoded.indexOf("'" + app + '/cat/item' + i + "':[{id:"), -1,
+  slotKeys.forEach((slotKey, i) => assert.equal(decoded.indexOf("'" + uuidOf(i * 4) + '/cat/item' + i + "/v':{source:"),
+    -1, 'the value ' + slotKey + ' shows stays off the URL'));
+  slotKeys.forEach((slotKey, i) => assert.equal(decoded.indexOf("'" + uuidOf(i * 4) + '/cat/item' + i + "':[{id:"), -1,
     'the instances of the item ' + slotKey + ' picks stay off the URL'));
+  assert.ok(decoded.indexOf(pluginSlots.formatValues(pluginSlots.valuesOf(settings[slotCatalog.pluginValueKeys(
+    slotKeys[20]).values]))) !== -1, 'the slots\' values really rode along');
   assert.ok(url.length <= URL_CAP - HEADROOM,
     'settings URL is ' + url.length + ' chars; Android WebView refuses more than ' + URL_CAP
     + ' (keep ' + HEADROOM + ' spare)');
+});
+
+test('a Plugin value slot\'s values cost the page\'s URL what costOf counts, whatever they hold', () => {
+  const { inlineScriptLiteral } = require('../../../src/pkjs/config-ui/index.js');
+  const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+  const uuid = 'aaaaaaaa-0000-0000-0000-000000000001';
+  // What the page's script writes escaped ('<' as \u003c, a backslash doubled, a quote where
+  // the literal needs one), what it writes as it is, and what the URL pays for most.
+  const texts = ['<'.repeat(30), '\\'.repeat(30), '"'.repeat(30), "'".repeat(30), "a'b", '\u2028\u2029',
+    '\u20ac'.repeat(30), '\u{1F4A1}'.repeat(15), 'a\tb\u007f', '50% ~!/=', '</script>'];
+  texts.forEach((text) => {
+    const values = [{ source: uuid, path: 'cat/item/v', position: 0, id: text, name: text, format: '', decimals: '',
+      pluginName: text, valueName: text }];
+    const paid = encodeURIComponent(inlineScriptLiteral(pluginSlots.formatValues(values))).length;
+    // The literal's two quotes (three URL characters each where the literal takes double ones),
+    // and a backslash before a lone apostrophe.
+    assert.ok(paid <= pluginSlots.costOf(values) + 6 + 3, JSON.stringify(text) + ': ' + paid + ' > '
+      + pluginSlots.costOf(values));
+  });
 });
