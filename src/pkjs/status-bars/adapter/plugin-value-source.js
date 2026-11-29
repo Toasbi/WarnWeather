@@ -12,10 +12,12 @@
 // Each value is read in a lane of its own (a read schedule, plugin-read-schedule.js), once
 // however many slots show it: its source is the lane's key, and the lane keeps its read and its
 // value under that key (storage-keys.js PLUGIN_VALUE_READS, PLUGIN_VALUES). A value is read once
-// at a time, when its Updates setting and the plugin's own word say
-// (domain/plugin-value-reads.js), the shortest Updates where the slots that show it differ;
-// picking a source reads at once. How a read goes, and what is kept of it, is every plugin
-// read's (plugin-read-schedule.js).
+// at a time, when its plugin's Updates setting and the plugin's own word say
+// (domain/plugin-value-reads.js); picking a source reads at once. How a read goes, and what is
+// kept of it, is every plugin read's (plugin-read-schedule.js). A value of one of the Pebble
+// app's own plugins is read live instead: a subscription for each of the plugin's items stays
+// while a slot shows one of its values, and each update the Pebble app pushes is the value
+// (plugin-value-live.js).
 //
 // The values of one plugin's item are read together, so its script runs once for them, and asks
 // once for any permission of its app's that the user has not answered: the reads that come at
@@ -50,6 +52,7 @@ var pluginValueReads = require('../domain/plugin-value-reads.js');
 var catalog = require('../domain/status-line-catalog.js');
 var complications = require('../domain/complications.js');
 var pluginReadSchedule = require('./plugin-read-schedule.js');
+var pluginValueLive = require('./plugin-value-live.js');
 var pluginReader = require('./plugin-reader.js');
 var storedJson = require('./stored-json.js');
 
@@ -412,12 +415,23 @@ function look(slots, fromSave) {
             lane.slots = groups[key];
         } else {
             lane = lanes[key] = { slots: groups[key], schedule: null };
-            lane.schedule = pluginReadSchedule.create(laneSpec(lane));
+            lane.schedule = (pluginValueLive.isLive(lane.slots[0].source) ? pluginValueLive.create
+                : pluginReadSchedule.create)(laneSpec(lane));
             lane.schedule.load(deps);
         }
         if (fromSave) { lane.schedule.refresh(); } else { lane.schedule.onTick(); }
     });
+    pluginValueLive.sync(liveReads(), fromSave, deps);
     flush();
+}
+
+/**
+ * @returns {Array<{schedule: Object, want: {key: string, request: ?Object}}>} The lanes read live
+ *   (plugin-value-live.js isLive) and what each reads now (wantOf), for their subscriptions.
+ */
+function liveReads() {
+    return Object.keys(lanes).filter(function (key) { return pluginValueLive.isLive(lanes[key].slots[0].source); })
+        .map(function (key) { return { schedule: lanes[key].schedule, want: wantOf(lanes[key]) }; });
 }
 
 /**
@@ -470,6 +484,7 @@ function moveSingleValue(slots) {
 function init(options) {
     var picked;
     pluginReadSchedule.checkOptions(options, NAME);
+    pluginValueLive.reset();
     deps = options;
     lanes = {};
     pending = [];

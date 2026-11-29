@@ -183,6 +183,22 @@
     var PREFERENCES = '00000000-0000-0000-0001-000000000009';
 
     /**
+     * The uuids the Pebble app keeps for its own plugins (the Phone's, the Calendar's, Music's,
+     * the watch's, Preferences): its built-in prefix and a number. Such a plugin pushes what it
+     * serves by itself whenever that changes (plugin-reader.js watch), and reading it runs no
+     * other app's script.
+     */
+    var BUILT_IN = /^00000000-0000-0000-0001-[0-9a-f]{12}$/;
+
+    /**
+     * @param {*} plugin A plugin's uuid.
+     * @returns {boolean} Whether it is one of the Pebble app's own plugins (BUILT_IN), in either case.
+     */
+    function isBuiltIn(plugin) {
+        return typeof plugin === 'string' && BUILT_IN.test(plugin.toLowerCase());
+    }
+
+    /**
      * A value's id, as a slot's settings keep it (a pick's id) and sourceOf takes it apart.
      * @param {string} category Its source's category. @param {string} item Its item.
      * @param {string} property Its property.
@@ -799,6 +815,7 @@
         MAX_INSTANCE_ID: MAX_INSTANCE_ID,
         INSTANCE_NAME: INSTANCE_NAME,
         PREFERENCES: PREFERENCES,
+        isBuiltIn: isBuiltIn,
         ANOTHER_APPS: ANOTHER_APPS,
         UNPRINTABLE: UNPRINTABLE,
         valueId: valueId,

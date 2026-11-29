@@ -36,11 +36,13 @@ test.after(() => { console.log = realLog; });
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
-const PHONE = '00000000-0000-0000-0001-000000000001';
+// Another app's plugin that serves the phone's state, read once at a time. The Pebble app's own
+// Phone plugin is read live (the live lanes' tests, below, and plugin-value-live.js).
+const PHONE = 'f0e1d2c3-b4a5-4968-8776-655443322110';
 const ID = 'phone/phone_state/battery_level';
 
 /**
- * The settings of a slot that holds the Plugin value and picks the Phone plugin's battery level,
+ * The settings of a slot that holds the Plugin value and picks the plugin's battery level,
  * or what `more` says.
  * @param {string} slotKey The slot.
  * @param {Object} [more] The pick's other parts, by their names (catalog.pluginValueKeys):
@@ -51,7 +53,7 @@ function slot(slotKey, more) {
   return pluginValueSlot(slotKey, { plugin: PHONE, id: ID, ...more });
 }
 
-/** The Watch bar's left slot showing the Phone plugin's battery level, read every hour. */
+/** The Watch bar's left slot showing the plugin's battery level, read every hour. */
 const SLOT = slot('statusTopLeft');
 const KEY = PHONE + '/' + ID;
 /** The same plugin's network type. */
@@ -61,11 +63,11 @@ const CELL_KEY = PHONE + '/phone/phone_state/cell';
 const LEVEL_AND_CELL = Object.assign({}, SLOT, slot('statusTopRight', { id: 'phone/phone_state/cell' }));
 /** Midday: outside the Night battery saver's window. */
 const NOON = new Date(2026, 10, 21, 12, 0, 0).getTime();
-/** The Phone plugin's battery level, as it sends it. */
+/** The plugin's battery level, as it sends it. */
 const LEVEL = { battery_level: { numericValue: { value: 87, unit: '%' }, shortText: { text: '87%' } } };
 
 /**
- * The Phone plugin's answer.
+ * The plugin's answer.
  * @param {Object} [properties] Its instance's properties (default: the battery level).
  * @param {Object} [extra] Fields of the envelope (validUntilMs, pluginUuid).
  * @returns {Object} The envelope.
@@ -75,7 +77,7 @@ function answer(properties, extra) {
     extra || {});
 }
 
-/** The Phone plugin's battery level and network type, in one answer. */
+/** The plugin's battery level and network type, in one answer. */
 const BOTH = Object.assign({ cell: { shortText: { text: 'LTE' } } }, LEVEL);
 
 /**
@@ -365,7 +367,7 @@ test('a value that turns off with the same text is sent again, with the icon\'s 
   const WIFI = 'phone/phone_state/wifi';
   const h = boot({ settings: slot('statusTopLeft', { id: WIFI, look: 'both', icon: 'wifi' }) });
   /**
-   * The Phone plugin's Wi-Fi, as a boolean with words of its own.
+   * The plugin's Wi-Fi, as a boolean with words of its own.
    * @param {boolean} on Whether it is on.
    * @returns {Object} The answer.
    */
@@ -396,7 +398,7 @@ test('in the Icon look a new text with the same state owes the watch nothing; an
   const h = boot({ settings: slot('statusTopLeft', { id: WIFI, look: 'icon', icon: 'wifi' }) });
   /**
    * @param {boolean} on Whether the Wi-Fi is on. @param {string} name Its network's name.
-   * @returns {Object} The Phone plugin's answer.
+   * @returns {Object} The plugin's answer.
    */
   const wifi = (on, name) => answer({ wifi: { boolean: { value: on }, shortText: { text: name } } });
   h.pebble.subs[0].push(wifi(true, 'Home'));
@@ -504,11 +506,11 @@ test('an answer without the value, or with none the slot can print, shows -- and
   });
 });
 
-test('the Phone plugin\'s network type, sent a moment after its first answer, is the value: not --', () => {
+test('the plugin\'s network type, sent a moment after its first answer, is the value: not --', () => {
   const h = boot({ settings: {} });
   h.settings = CELL;
   pluginValueSource.refresh();
-  // The Phone plugin answers with what the phone knows at once, then again with the network type.
+  // The plugin answers with what the phone knows at once, then again with the network type.
   h.pebble.subs[0].push(answer());
   assert.equal(h.pebble.subs[0].unsubscribed, 0, 'still listening');
   h.pebble.subs[0].push(answer(Object.assign({ cell: { shortText: { text: '5G' } } }, LEVEL)));
@@ -1404,4 +1406,140 @@ test('a value of a plugin\'s own that asks for a permission this app never decla
   const h = boot({ permissions: PERMS, pebble: fakePebble([{ uuid: PHONE, name: 'Phone', sources: [{ category: 'phone',
     items: ['phone_state'], callerPermissions: ['Contacts'] }] }]) });
   assert.equal(h.pebble.subs.length, 0);
+});
+
+// --- The Pebble app's own plugins, read live --------------------------------
+
+const OWN_PHONE = '00000000-0000-0000-0001-000000000001';
+const OWN_CALENDAR = '00000000-0000-0000-0001-000000000004';
+const OWN_KEY = OWN_PHONE + '/' + ID;
+/** The Watch bar's left slot showing the battery level of the Pebble app's own Phone plugin. */
+const OWN = slot('statusTopLeft', { plugin: OWN_PHONE });
+
+/**
+ * An update of the Pebble app's own Phone plugin.
+ * @param {number} percent The battery level it brings.
+ * @param {Object} [more] Its other properties.
+ * @returns {Object} The envelope.
+ */
+function ownUpdate(percent, more) {
+  return answer(Object.assign({ battery_level: { numericValue: { value: percent, unit: '%' },
+    shortText: { text: percent + '%' } } }, more || {}), { pluginUuid: OWN_PHONE });
+}
+
+test('a value of the Pebble app\'s own plugin is subscribed to while a slot shows it: each update is the value, which never grows old', () => {
+  logged.length = 0;
+  const h = boot({ settings: OWN });
+  assert.equal(h.pebble.subs.length, 1);
+  assert.deepEqual(h.pebble.subs[0].request, { category: 'phone', item: 'phone_state',
+    properties: ['battery_level', 'name'], plugin: OWN_PHONE, limit: 16 });
+  h.pebble.subs[0].push(ownUpdate(87));
+  assert.equal(h.pebble.subs[0].unsubscribed, 0, 'it stays');
+  assert.equal(storedValue(OWN_KEY).reading.short, '87%', 'kept in storage too');
+  minute();
+  assert.equal(sentText(h), '87%');
+  h.pebble.subs[0].push(ownUpdate(86));
+  minute();
+  assert.equal(sentText(h), '86%', 'the next update, at the next tick');
+  const sent = h.sends.length;
+  h.clock += 5 * HOUR;
+  minute();
+  assert.equal(h.sends.length, sent, 'five hours with no update owe nothing');
+  statusRebake.resendStatus('fetch');
+  assert.equal(sentText(h), '86%', 'and a bake still shows it: the plugin pushes when it changes');
+  assert.equal(h.pebble.subs.length, 1, 'never read again');
+  assert.equal(storedRead(OWN_KEY), null, 'no read to keep');
+  assert.deepEqual(logged.filter((line) => /8[67]/.test(line)), [], 'nor is the value logged');
+});
+
+test('the same reading again writes nothing until an hour on, so a start finds it new enough to show at once', () => {
+  const h = boot({ settings: OWN });
+  h.pebble.subs[0].push(ownUpdate(87));
+  assert.equal(storedValue(OWN_KEY).at, NOON);
+  h.clock = NOON + 30 * MIN;
+  h.pebble.subs[0].push(ownUpdate(87, { cell: { shortText: { text: 'LTE' } } }));
+  assert.equal(storedValue(OWN_KEY).at, NOON, 'the network changed, the battery level not');
+  h.clock = NOON + 61 * MIN;
+  h.pebble.subs[0].push(ownUpdate(87));
+  assert.equal(storedValue(OWN_KEY).at, NOON + 61 * MIN, 'an hour on: written again');
+  // A start three hours on: the value kept is two hours old, and shows before the plugin answers.
+  const next = boot({ settings: OWN, keepStorage: true, clock: NOON + 3 * HOUR });
+  minute();
+  assert.equal(sentText(next), '87%');
+});
+
+test('the values of one item are one subscription: made again for one it does not ask for yet, and one it does shows the last update at once', () => {
+  const keys = (slotKey) => catalog.pluginValueKeys(slotKey);
+  const event = (id, properties) => ({ instanceId: id, properties: properties });
+  const name = (text) => ({ name: { shortText: { text: text } } });
+  const second = { statusTopLeft: 'pluginValue', [keys('statusTopLeft').values]: OWN_CALENDAR + '!calendar/event/name!2' };
+  const h = boot({ settings: second });
+  assert.deepEqual(h.pebble.subs[0].request, { category: 'calendar', item: 'event', properties: ['name'],
+    plugin: OWN_CALENDAR, limit: 2 }, 'the second event: the first two');
+  h.pebble.subs[0].push({ pluginUuid: OWN_CALENDAR, instances: [event('0', name('Standup')), event('1', name('Lunch'))] });
+  assert.equal(storedValue(OWN_CALENDAR + '@2/calendar/event/name').reading.short, 'Lunch');
+  h.settings = Object.assign({ statusTopRight: 'pluginValue',
+    [keys('statusTopRight').values]: OWN_CALENDAR + '!calendar/event/name!1' }, second);
+  pluginValueSource.refresh();
+  assert.equal(h.pebble.subs.length, 1, 'the next event\'s name: asked for already');
+  assert.equal(storedValue(OWN_CALENDAR + '/calendar/event/name').reading.short, 'Standup', 'from the last update');
+  h.settings = Object.assign({ statusTopMid: 'pluginValue',
+    [keys('statusTopMid').values]: OWN_CALENDAR + '!calendar/event/location!1' }, h.settings);
+  pluginValueSource.refresh();
+  assert.equal(h.pebble.subs[0].unsubscribed, 1, 'its location: not asked for yet');
+  assert.equal(h.pebble.subs.length, 2);
+  assert.deepEqual([h.pebble.subs[1].request.properties.slice().sort(), h.pebble.subs[1].request.limit],
+    [['location', 'name'], 2], 'one subscription for all three');
+  h.pebble.subs[1].push({ pluginUuid: OWN_CALENDAR, instances: [event('0', Object.assign(name('Standup'),
+    { location: { shortText: { text: 'Room 4' } } })), event('1', name('Lunch'))] });
+  minute();
+  assert.deepEqual(decodeLine(h.sends[h.sends.length - 1].STATUS_LINE_3_UINT8).map((s) => s.text),
+    ['Lunch', 'Room 4', 'Standup']);
+});
+
+test('a plugin of its own that is not there drops the value and is asked again only at a save; no slot showing it ends the subscription', () => {
+  const h = boot({ settings: OWN });
+  h.pebble.subs[0].push(ownUpdate(87));
+  h.pebble.subs[0].fail('PLUGIN_UNAVAILABLE');
+  assert.equal(h.pebble.subs[0].unsubscribed, 1);
+  assert.equal(storedValue(OWN_KEY), null, 'the value goes');
+  minute();
+  h.clock += HOUR;
+  minute();
+  assert.equal(h.pebble.subs.length, 1, 'never asked again at a tick');
+  assert.equal(sentText(h), '--');
+  pluginValueSource.refresh();
+  assert.equal(h.pebble.subs.length, 2, 'a save asks again');
+  h.settings = Object.assign({}, OWN, { statusTopLeft: 'empty' });
+  pluginValueSource.refresh();
+  assert.equal(h.pebble.subs[1].unsubscribed, 1, 'no slot shows it: the subscription ends');
+});
+
+test('a refused permission drops the value and keeps the subscription, which brings it back once the user allows it', () => {
+  const h = boot({ settings: OWN });
+  h.pebble.subs[0].push(ownUpdate(87));
+  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  assert.equal(storedValue(OWN_KEY), null);
+  assert.equal(h.pebble.subs[0].unsubscribed, 0);
+  h.pebble.subs[0].push(ownUpdate(85));
+  minute();
+  assert.equal(sentText(h), '85%');
+});
+
+test('any other failure of a plugin of its own keeps the value, as new as ever', () => {
+  const h = boot({ settings: OWN });
+  h.pebble.subs[0].push(ownUpdate(87));
+  h.pebble.subs[0].fail('UNKNOWN');
+  h.clock += 5 * HOUR;
+  minute();
+  assert.equal(sentText(h), '87%');
+  assert.equal(h.pebble.subs[0].unsubscribed, 0);
+});
+
+test('a source of its own that acts when it is read is never subscribed to: Find My Phone would ring the phone', () => {
+  const FIND = '00000000-0000-0000-0001-000000000008';
+  const h = boot({ settings: slot('statusTopLeft', { plugin: FIND, id: 'phone/find_my_phone/ringing' }) });
+  assert.equal(h.pebble.subs.length, 0);
+  statusRebake.resendStatus('fetch');
+  assert.equal(sentText(h), '--');
 });
