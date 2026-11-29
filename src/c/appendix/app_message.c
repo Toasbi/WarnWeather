@@ -22,6 +22,7 @@
 // scanner cannot see an include inside a -D guard (night_light.c). Only the
 // handler below is WW_ON_DEMAND-guarded.
 #include "alert_set.h"
+#include "countdown.h"
 #if defined(WW_THRESHOLD_HIGHLIGHT)
 #include "status_threshold.h"
 #endif
@@ -60,6 +61,7 @@ typedef enum {
     BAD_NIGHT_LIGHT,     // bytes
     BAD_GRAPH_STYLE,     // style (1-3), bytes
     BAD_OD_EXTRA,        // bytes
+    BAD_COUNTDOWNS,      // bytes
 } BadTuple;
 
 // One log call and one format string for every skip below. noinline: aplite has only
@@ -249,6 +251,23 @@ static bool handle_alert_entries(DictionaryIterator *iterator, bool *status_dirt
     *status_dirty |= persist_set_alert_entries(tuple->value->data, tuple->length);
     return true;
 }
+
+#if defined(WW_COUNTDOWNS)
+// The countdown alerts' entries (countdown.h), a message of their own (ADR 0010). An empty array
+// means no countdown and clears the stored entries; a malformed one is dropped and the last good
+// entries stay.
+static bool handle_countdowns(DictionaryIterator *iterator, bool *status_dirty) {
+    Tuple *tuple = dict_find(iterator, MESSAGE_KEY_COUNTDOWN_ENTRIES_UINT8);
+    if (!tuple) { return false; }
+    if (tuple->type != TUPLE_BYTE_ARRAY
+            || !countdown_bytes_ok(tuple->value->data, tuple->length)) {
+        warn_bad(BAD_COUNTDOWNS, tuple->length, 0, 0);
+        return true;
+    }
+    *status_dirty |= persist_set_countdown_entries(tuple->value->data, tuple->length);
+    return true;
+}
+#endif
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: bars 4 to 6's On demand cells (status_threshold.h THRESH_OD_EXTRA_BYTES), on the
@@ -711,6 +730,10 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
     // aplite has no On demand (the lean status-row twin draws none) and the phone
     // never sends it the tuple.
     handled |= handle_alert_entries(iterator, &status_dirty);
+#if defined(WW_COUNTDOWNS)
+    // Only emery, diorite and flint show countdowns; the phone sends the tuple to no other watch.
+    handled |= handle_countdowns(iterator, &status_dirty);
+#endif
 #if defined(PBL_PLATFORM_EMERY)
     // emery: bars 4 to 6's On demand cells.
     handled |= handle_od_extra(iterator, &status_dirty);

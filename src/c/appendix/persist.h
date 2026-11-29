@@ -122,6 +122,14 @@ bool persist_set_threshold_settings(const uint8_t *data, size_t len);
 int persist_get_alert_entries(uint8_t *out, size_t cap);
 bool persist_set_alert_entries(const uint8_t *data, size_t len);
 
+#if defined(WW_COUNTDOWNS)
+// The countdown alerts' entries (COUNTDOWN_ENTRIES_UINT8 tuple, layout in countdown.h), stored as
+// sent. Get returns the byte count, 0 when none is stored. Set with len 0 deletes the slot;
+// returns whether the stored value actually changed.
+int persist_get_countdown_entries(uint8_t *out, size_t cap);
+bool persist_set_countdown_entries(const uint8_t *data, size_t len);
+#endif
+
 #if defined(PBL_PLATFORM_EMERY)
 // emery: bars 4 to 6's On demand cells (CLAY_OD_EXTRA_UINT8 tuple, layout in
 // status_threshold.h), stored as sent. Get returns the byte count, 0 when none is stored

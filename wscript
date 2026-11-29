@@ -339,6 +339,17 @@ def build(ctx):
         # WW_THRESHOLD_HIGHLIGHT above.
         if platform != 'aplite':
             ctx.env.CFLAGS += ['-DWW_ON_DEMAND=1']
+        # The countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md): the
+        # entries the phone sends in COUNTDOWN_ENTRIES_UINT8, which the watch shows in the bars'
+        # slots and counts down by its own clock, in seconds where Show seconds says so. Defined
+        # by inclusion, like WW_COLOR_BACKLIGHT below: emery, diorite and flint only. basalt has
+        # 444 B under its image ceiling (scripts/check-64k-size.sh), less than the feature
+        # takes, and aplite is frozen (docs/adr/0001). The phone sends the tuple to no other
+        # watch, and appendix/countdown.c's body, the inbox handler, the persist accessors and
+        # the bars' and window's hooks ride this macro, so basalt's and aplite's images do not
+        # grow by a byte. Needs WW_ON_DEMAND: the countdowns lay out with the On demand items.
+        if platform in ('emery', 'diorite', 'flint'):
+            ctx.env.CFLAGS += ['-DWW_COUNTDOWNS=1']
         # Configurable forecast curve insets (CLAY_CURVE_INSET_UINT8): the phone
         # sends render-ready per-series vertical insets (one byte per Series,
         # FIRST..FIFTH) so temperature and a temperature-axis metric line

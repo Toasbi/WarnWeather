@@ -7,6 +7,7 @@
 #include "status_threshold.h"   // THRESH_SETTINGS_BYTES, the compare buffer's longest blob
 #include "graph_style.h"
 #include "theme.h"
+#include "countdown.h"   // COUNTDOWN_ENTRIES_MAX_BYTES
 
 #define TREND_ENCODING_VERSION_CURRENT 2
 #define STATUS_LINE_ENCODING_VERSION_CURRENT 1
@@ -150,7 +151,12 @@ enum key {
     // on the charger (status_line.h StatusBatteryDaysMark), so they stay hidden after the
     // watchface was left and opened again. No aplite caller (its lean row
     // draws no such slot), listed everywhere (append-only).
-    BATTERY_DAYS_MARK             // 67 — a StatusBatteryDaysMark's text, absent = none yet
+    BATTERY_DAYS_MARK,            // 67 — a StatusBatteryDaysMark's text, absent = none yet
+    // Appended: the countdown alerts' entries (COUNTDOWN_ENTRIES_UINT8, layout in countdown.h),
+    // stored as sent, so the countdowns show, count down and go with the watchface closed in
+    // between and the phone away. emery, diorite and flint only (WW_COUNTDOWNS), listed
+    // everywhere (append-only).
+    COUNTDOWN_ENTRIES             // 68 — <= COUNTDOWN_ENTRIES_MAX_BYTES, absent = none
 };
 
 // Setters report whether the stored value actually changed so callers can
@@ -846,6 +852,25 @@ bool persist_set_alert_entries(const uint8_t *data, size_t len) {
     // No alert active = no slot (the radar-sky convention): an empty send deletes.
     return write_present_blob(ALERT_ENTRIES, data, len);
 }
+
+#if defined(WW_COUNTDOWNS)
+int persist_get_countdown_entries(uint8_t *out, size_t cap) {
+    return out ? read_present_blob(COUNTDOWN_ENTRIES, out, cap) : 0;
+}
+
+// Longer than the sized compare buffer (SIZED_COMPARE_BYTES), so with a compare of its own: the
+// phone sends the entries again whenever a read changes one, and most of them change nothing here.
+bool persist_set_countdown_entries(const uint8_t *data, size_t len) {
+    if (len == 0) { return delete_if_present(COUNTDOWN_ENTRIES); }
+    uint8_t current[COUNTDOWN_ENTRIES_MAX_BYTES];
+    if (len <= sizeof(current) && read_present_blob(COUNTDOWN_ENTRIES, current, sizeof(current))
+            == (int)len && memcmp(current, data, len) == 0) {
+        return false;
+    }
+    store_write_data(COUNTDOWN_ENTRIES, data, len);
+    return true;
+}
+#endif
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: bars 4 to 6's On demand cells (status_threshold.h THRESH_OD_EXTRA_BYTES).

@@ -42,7 +42,9 @@ function emeryOnly(src, needle) {
 test('the four keys are appended after SPARE_LINE_TREND_UINT8: the three lines, then the cells', () => {
   const keys = template.pebble.messageKeys;
   const at = keys.indexOf('SPARE_LINE_TREND_UINT8');
-  assert.deepEqual(keys.slice(at + 1), LINE_KEYS.concat('CLAY_OD_EXTRA_UINT8'), 'the last keys, in order');
+  // Appended since: the countdown alerts' entries (ADR 0010).
+  assert.deepEqual(keys.slice(at + 1), LINE_KEYS.concat('CLAY_OD_EXTRA_UINT8', 'COUNTDOWN_ENTRIES_UINT8'),
+    'the last keys, in order');
   keys.slice(at + 1).forEach((k) => assert.equal(keys.indexOf(k), keys.lastIndexOf(k), k + ' declared once'));
   // The phone's catalog names the same keys for the same bars.
   assert.deepEqual(catalog.EXTRA_LINES.map((l) => l.wireKey), LINE_KEYS);
@@ -56,7 +58,7 @@ test('PERSIST STATUS_LINE_5..7 and OD_EXTRA_CELLS are appended after SPARE_LINE_
   assert.deepEqual(names.slice(63, 67), ['STATUS_LINE_5', 'STATUS_LINE_6', 'STATUS_LINE_7', 'OD_EXTRA_CELLS'],
     'slots 63 to 66, in order');
   // Appended since, each on the slot after: the numbers are the on-flash slots.
-  assert.deepEqual(names.slice(67), ['BATTERY_DAYS_MARK'], 'the slots appended after them, in order');
+  assert.deepEqual(names.slice(67), ['BATTERY_DAYS_MARK', 'COUNTDOWN_ENTRIES'], 'the slots appended after them, in order');
   // A bar 4 to 6's line id maps onto its own slot; the first four keep theirs.
   assert.match(persistC, /if \(line_id >= STATUS_LINE_BAR4\) \{ return STATUS_LINE_5 \+ \(line_id - STATUS_LINE_BAR4\); \}/);
   assert.ok(emeryOnly(persistC, 'return STATUS_LINE_5 + (line_id - STATUS_LINE_BAR4)'), 'behind PBL_PLATFORM_EMERY');

@@ -341,6 +341,10 @@ typedef struct {
 int status_line_slots(const uint8_t *blob, size_t len,
                       StatusSlotView out[STATUS_SLOT_COUNT]);
 
+// Whether the `len` bytes at `s` are well-formed UTF-8, every byte of them, in shortest form and
+// of Unicode scalar values only: a slot's text, and a countdown alert's (countdown.c).
+bool status_text_utf8_ok(const uint8_t *s, size_t len);
+
 // Wire-check only: true when the blob is a well-formed line. For a caller that
 // judges bytes it is not going to read (app_message.c, before persisting).
 bool status_line_validate(const uint8_t *blob, size_t len);

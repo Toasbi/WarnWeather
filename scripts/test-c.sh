@@ -218,12 +218,17 @@ build/host/status_row_alloc_test
 # never compiles the caller (its status_row twin keeps the hardcoded formats).
 cc $CFLAGS test/c/date_format_test.c -o build/host/date_format_test
 build/host/date_format_test
-# Time until (time_until.h, header-only like date_format.h): the countdowns a Plugin value
-# slot's time marks write, the marks' bytes and the day a day mark counts from, over the
-# table test/status-bars/domain/value-format.test.js holds the settings page's twin to.
-# Only status_row.c includes it, so aplite never does.
-cc $CFLAGS test/c/time_until_test.c -o build/host/time_until_test
+# Time until (appendix/time_until.c): the countdowns a Plugin value slot's time marks write, the
+# marks' bytes and the day a day mark counts from, over the table
+# test/status-bars/domain/value-format.test.js holds the settings page's twin to. Only
+# status_row.c and countdown.c call it, so aplite never links it.
+cc $CFLAGS test/c/time_until_test.c src/c/appendix/time_until.c -o build/host/time_until_test
 build/host/time_until_test
+# The countdown alerts (appendix/countdown.c, behind WW_COUNTDOWNS like alert_set.c's body behind
+# WW_ON_DEMAND): the entries, the slots they take and the texts they show.
+cc $CFLAGS -DWW_COUNTDOWNS test/c/countdown_test.c src/c/appendix/countdown.c \
+   src/c/appendix/time_until.c src/c/appendix/status_line.c -o build/host/countdown_test
+build/host/countdown_test
 # The Sleep item's two Z's (appendix/snooze.c), every area up to 40 x 25 as drawn.
 cc $CFLAGS test/c/snooze_test.c -o build/host/snooze_test
 build/host/snooze_test

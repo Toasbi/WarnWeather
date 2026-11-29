@@ -17,9 +17,7 @@ int iso_week(int year, int yday, int wday) {
     return week;
 }
 
-// Well-formed UTF-8 over exactly len bytes, including shortest-form and Unicode
-// scalar-value constraints.
-static bool utf8_complete(const uint8_t *s, size_t len) {
+bool status_text_utf8_ok(const uint8_t *s, size_t len) {
     size_t i = 0;
     while (i < len) {
         uint8_t b = s[i];
@@ -75,7 +73,7 @@ static bool walk_slot(const uint8_t *blob, size_t len, int slot_index,
         // Zero bytes is a glyph alone: the weather condition slot's Icon look bakes no text.
         if (value_len > slot_text_cap(slot_index, kind, icon)) { return false; }
         if (*off + value_len > len) { return false; }
-        if (!utf8_complete(blob + *off, value_len)) { return false; }
+        if (!status_text_utf8_ok(blob + *off, value_len)) { return false; }
     } else if (value_len != 0) {
         return false;
     }

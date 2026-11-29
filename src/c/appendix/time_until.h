@@ -9,10 +9,11 @@
 // this header to them, and test/status-bars/domain/value-format.test.js the phone's twin.
 //
 // Pure integer code with no <pebble.h>, so scripts/test-c.sh host-compiles it, as
-// status_row_direction.h. Its one caller is status_row.c, which aplite replaces with its lean twin:
-// aplite never sees a mark, and a header of static inlines nothing there includes costs it nothing.
-// snprintf, strcpy, strlen and memcpy are the firmware's own (libpebble), so they cost the image
-// a call each.
+// status_row_direction.h. A mark's text is written in time_until.c, whose callers are
+// time_until_expand here, which only status_row.c calls (the Plugin value), and countdown.c (the
+// countdown alerts): one copy for both. aplite replaces status_row.c with its lean twin and has no
+// countdowns, so nothing there calls it and --gc-sections drops it. snprintf, strcpy, strlen and memcpy are the firmware's own (libpebble),
+// so they cost the image a call each.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -57,8 +58,7 @@ static inline int32_t time_until_digits(const char *p, int n) {
 // Time until a moment `minutes_left` minutes away (its minute less now's minute), into `out`
 // (TIME_UNTIL_TEXT_MAX + 1 bytes, with its NUL): whole days from a day ("2d"), hours and minutes
 // from an hour ("1h20'", "23h59'"), minutes ("25'"); "now" while it is now, its own minute and the
-// `now_for` - 1 after it (1 or more); then "done". One snprintf for every form, a word too: it
-// bounds the text and ignores the numbers a form does not print.
+// `now_for` - 1 after it (1 or more); then "done".
 static inline void time_until_text(char *out, int32_t minutes_left, int32_t now_for) {
     const int m = (int)minutes_left;
     const char *format = "%d'";
@@ -72,6 +72,8 @@ static inline void time_until_text(char *out, int32_t minutes_left, int32_t now_
         format = "%dh%02d'";
         count = m / 60;
     }
+    // One snprintf for every form, a word too: it bounds the text and ignores the numbers a
+    // form does not print.
     snprintf(out, TIME_UNTIL_TEXT_MAX + 1, format, count, m % 60);
 }
 
@@ -109,19 +111,7 @@ static inline bool time_until_has_mark(const char *value, size_t len) {
 // A mark's text, into `out` (TIME_UNTIL_TEXT_MAX + 1 bytes): its `len` bytes at `mark`
 // (time_until_mark_len) counted at `now_min`, now's minute since the epoch, and `today`, today's
 // day (time_until_day_of); "--" for one whose digits are no number.
-static inline void time_until_mark_text(char *out, const char *mark, size_t len, int32_t now_min,
-                                        int32_t today) {
-    const int32_t at = time_until_digits(mark + 1, TIME_UNTIL_DIGITS);
-    const int32_t lasts = len > 1 + TIME_UNTIL_DIGITS
-        ? time_until_digits(mark + 1 + TIME_UNTIL_DIGITS, 2) : 1;
-    if (at < 0 || lasts < 0) {
-        strcpy(out, "--");
-    } else if ((uint8_t)mark[0] == TIME_UNTIL_DAY_MARK) {
-        time_until_day_text(out, at - today);
-    } else {
-        time_until_text(out, at - now_min, lasts > 0 ? lasts : 1);
-    }
-}
+void time_until_mark_text(char *out, const char *mark, size_t len, int32_t now_min, int32_t today);
 
 // The bytes of the UTF-8 character that starts with `b` (1 for any byte that starts none).
 static inline size_t time_until_char_len(uint8_t b) {
