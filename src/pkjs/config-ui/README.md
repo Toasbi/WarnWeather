@@ -1124,7 +1124,10 @@ file.
    (`lib/fonts`, from `@fontsource-variable/inter` 5.3.0) as a base64 data URI in its
    `@font-face`, with its licence (SIL OFL 1.1, `lib/fonts/OFL.txt`) as a comment beside it. The
    page requests no font, so it needs no font host in the app's permissions and draws the same
-   offline. A letter outside the Latin range falls back to the system font.
+   offline. A letter outside the Latin range falls back to the system font. Before that,
+   `compactCss` takes the comments (except the markers) and the blanks the CSS doesn't need out
+   of its style sheet: each blank costs the page's data: URL three characters. Strings, the blanks
+   in `calc()` and the selectors' combinators stay as written.
 2. At the `/*__PCONF_CONCAT__*/` marker, concatenates in order:
    - `lib/schema-walk.js`: single-source schema traversal (`PConf.schemaWalk`)
    - `src/pkjs/lib/color.js` (the phone app's shared library): int↔hex color conversion (`PConf.color`)

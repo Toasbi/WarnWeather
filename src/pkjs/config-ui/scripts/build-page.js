@@ -144,6 +144,71 @@ function compactLine(line) {
   return out;
 }
 
+// The characters a blank may go beside in a style sheet (compactCss): after any of them, and
+// before any but ':' (a blank before it starts a descendant's pseudo-class: '.a :hover').
+var CSS_TIGHT = '{};:,';
+
+/**
+ * Compact a style sheet: drop its comments (except the page's markers, '__PCONF_'), turn each
+ * run of blanks into one, and drop it beside braces, ';' and ',', after ':', and at either end;
+ * drop the ';' before a '}'. The strings stay as written, and so does every other blank: in calc()
+ * and the like around '+' and '-', and the selectors' combinators. A comment counts as a blank.
+ *
+ * The page reaches a real phone as ONE data: URL (stripJs), where a blank encodes as '%20', a line
+ * break as '%0A' and a ';' as '%3B'. src/pkjs/config-ui/test/build-page.test.js holds the rules,
+ * and that the shell's comments all stand between blanks, so dropping them joins no two tokens.
+ *
+ * @param {string} css A style sheet.
+ * @returns {string} The same style sheet without those comments, blanks and semicolons.
+ */
+function compactCss(css) {
+  var out = '';
+  var blank = false;
+  var i = 0;
+  var c;
+  var end;
+  var prev;
+  while (i < css.length) {
+    c = css.charAt(i);
+    if (c === '/' && css.charAt(i + 1) === '*') {
+      end = css.indexOf('*/', i + 2);
+      end = end === -1 ? css.length : end + 2;
+      if (css.slice(i, end).indexOf('__PCONF_') === -1) {
+        blank = true;
+        i = end;
+        continue;
+      }
+    } else if (/\s/.test(c)) {
+      blank = true;
+      i += 1;
+      continue;
+    } else if (c === '"' || c === '\'') {
+      end = i + 1;
+      while (end < css.length && css.charAt(end) !== c) { end += css.charAt(end) === '\\' ? 2 : 1; }
+      end = Math.min(end + 1, css.length);
+    } else {
+      end = i + 1;
+    }
+    prev = out.charAt(out.length - 1);
+    if (blank && out !== '' && CSS_TIGHT.indexOf(prev) === -1 && (c === ':' || CSS_TIGHT.indexOf(c) === -1)) { out += ' '; }
+    if (c === '}' && prev === ';') { out = out.slice(0, -1); }
+    blank = false;
+    out += css.slice(i, end);
+    i = end;
+  }
+  return out;
+}
+
+/**
+ * @param {string} html A page.
+ * @returns {string} It with each of its style sheets compacted (compactCss).
+ */
+function compactStyles(html) {
+  return html.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, function (all, open, css, close) {
+    return open + compactCss(css) + close;
+  });
+}
+
 /**
  * Fill the shell's own font in: Inter's Latin variable face (lib/fonts, from
  * @fontsource-variable/inter 5.3.0) as a base64 data URI in its @font-face, and the font's
@@ -165,7 +230,7 @@ function inlineFont(shell) {
 
 function buildPage(opts) {
   opts = opts || {};
-  var shell = inlineFont(fs.readFileSync(path.join(LIB, 'shell.html'), 'utf8'));
+  var shell = inlineFont(compactStyles(fs.readFileSync(path.join(LIB, 'shell.html'), 'utf8')));
   if (shell.indexOf('/*__PCONF_CONCAT__*/') === -1) { throw new Error('shell.html missing /*__PCONF_CONCAT__*/'); }
   var parts = LIB_PAGE_FILES.map(function (f) { return '/* ' + f + ' */\n' + stripJs(fs.readFileSync(path.join(LIB, f), 'utf8')); });
   (opts.appFiles || []).forEach(function (f) {
@@ -207,4 +272,4 @@ if (require.main === module) {
   console.log('wrote ' + writeGenerated({ out: out, appFiles: appFiles }));
 }
 module.exports = { buildPage: buildPage, writeGenerated: writeGenerated, previewPage: previewPage,
-  stripJs: stripJs, LIB_PAGE_FILES: LIB_PAGE_FILES };
+  stripJs: stripJs, compactCss: compactCss, LIB_PAGE_FILES: LIB_PAGE_FILES };

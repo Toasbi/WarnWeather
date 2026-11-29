@@ -14,9 +14,9 @@ const FONTS = path.join(__dirname, '..', 'lib', 'fonts');
 test('the page bundles Inter and requests no font', () => {
   const page = build.buildPage({});
   const font = fs.readFileSync(path.join(FONTS, 'inter-latin-wght-normal.woff2'));
-  assert.ok(page.indexOf("src: url(data:font/woff2;base64," + font.toString('base64') + ") format('woff2');") !== -1,
+  assert.ok(page.indexOf("src:url(data:font/woff2;base64," + font.toString('base64') + ") format('woff2');") !== -1,
     'the vendored face, inlined whole');
-  assert.match(page, /font-family: 'Inter';\s*font-style: normal;\s*font-weight: 100 900;/, 'one face for every weight');
+  assert.ok(page.indexOf("font-family:'Inter';font-style:normal;font-weight:100 900;") !== -1, 'one face for every weight');
   assert.doesNotMatch(page, /fonts\.(googleapis|gstatic)\.com/, 'no Google Fonts');
   assert.doesNotMatch(page, /<link[^>]+rel="(stylesheet|preconnect)"/, 'no external stylesheet or preconnect');
   assert.doesNotMatch(page, /__PCONF_FONT_/, 'both markers are filled');
