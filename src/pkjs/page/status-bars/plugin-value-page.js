@@ -1015,7 +1015,9 @@
      *   settings hold that WarnWeather cannot read.
      * @returns {{name: string, place: string, row: string}} Its plugin's name and its own
      *   ('Stocks: Share price', 'Complication 2: Temperature'), its place where its item lists more
-     *   than one entry ('1st', 'next' for the next event, an entry's name; '' for none), and its
+     *   than one entry ('1st', an entry's name; '' for none), and always for the calendar's events,
+     *   since their list moves on with the time and the place says which event the value is of
+     *   whether or not the phone listed its plugins (placePill: 'next', 'after next'), and its
      *   row's name with the place as a sentence says it ('Stocks: Share price, 1st', 'Calendar:
      *   Name, next event', 'Calendar: Starts, event after next').
      */
@@ -1027,8 +1029,8 @@
         if (!source || source.complication !== null) { return { name: name, place: '', row: name }; }
         if (source.instance) {
             place = where = entryName(source, value);
-        } else if (picksAnEntry(source, listedValueOf(value))) {
-            place = isEvents(source) && source.position === 1 ? 'next' : ordinal(source.position);
+        } else if (isEvents(source) || picksAnEntry(source, listedValueOf(value))) {
+            place = placePill(source, source.position);
             where = placeName(source, source.position).toLowerCase();
         }
         return { name: name, place: place, row: name + (where ? ', ' + where : '') };
@@ -1312,6 +1314,17 @@
     function placeName(source, p) {
         if (!isEvents(source)) { return ordinal(p); }
         return p === 1 ? 'Next event' : p === 2 ? 'Event after next' : ordinal(p) + ' event';
+    }
+
+    /**
+     * @param {Object} source A value's source. @param {number} p A list position.
+     * @returns {string} The place as the value's chip names it after the value's own name: '1st',
+     *   or the calendar's 'next', 'after next', '3rd event', since '3rd' alone beside Starts would
+     *   read as a date.
+     */
+    function placePill(source, p) {
+        if (!isEvents(source)) { return ordinal(p); }
+        return p === 1 ? 'next' : p === 2 ? 'after next' : ordinal(p) + ' event';
     }
 
     /**

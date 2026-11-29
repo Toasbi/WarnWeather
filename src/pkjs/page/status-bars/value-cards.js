@@ -73,16 +73,17 @@
      * that names one of the values. A token past the values names none, and draws nothing.
      * @param {string} text A text (plugin-value-slots.js textOf).
      * @param {number} count How many values there are.
-     * @param {function(number): {name: string, place: string}} chipOf A token's chip: its value's
-     *   name and its place in its plugin's list ('' for none), by the value's number.
-     * @returns {Array<{words: string}|{token: number, name: string, place: string}>}
+     * @param {function(number): {name: string, place: string, row: (string|undefined)}} chipOf A
+     *   token's chip, by the value's number: its value's name, its place in its plugin's list ('' for
+     *   none), and its row's name, which says both (its name where it brings none).
+     * @returns {Array<{words: string}|{token: number, name: string, place: string, row: string}>}
      */
     function fieldPieces(text, count, chipOf) {
         return slots.piecesOf(text).filter(function (piece) {
             return !piece.token || piece.token <= count;
         }).map(function (piece) {
             var chip = piece.token ? chipOf(piece.token) : null;
-            return chip ? { token: piece.token, name: chip.name, place: chip.place } : piece;
+            return chip ? { token: piece.token, name: chip.name, place: chip.place, row: chip.row || chip.name } : piece;
         });
     }
 
@@ -97,7 +98,8 @@
     /**
      * @param {CardModel} model The card. @param {Object} piece A token's piece.
      * @returns {string} Its chip: the value's name, which opens its screen (screenOf), its place,
-     *   and × to take it out.
+     *   and × to take it out, which a screen reader names by the value's row, place and all: two
+     *   values of one plugin may differ only by their places.
      */
     function chipHtml(model, piece) {
         var name = html.esc(piece.name);
@@ -107,7 +109,7 @@
             + (piece.place ? '<span class="vp">' + html.esc(piece.place) + '</span>' : '')
             + '<button type="button" class="vx" tabindex="-1" data-action="' + html.esc(model.takeOut)
             + '" data-action-arg="' + html.esc(model.id + '/' + piece.token) + '" aria-label="Remove '
-            + name + '">\u00d7</button></span>';
+            + html.esc(piece.row || piece.name) + '">\u00d7</button></span>';
     }
 
     /**

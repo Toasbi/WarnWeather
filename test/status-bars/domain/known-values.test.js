@@ -88,8 +88,9 @@ test('presetsOf: Stocks\' pairs, then its share price and its change, each shown
 });
 
 test('the calendar\'s values are named for what they show, their presets for the next event they take', () => {
-  assert.deepEqual(['name', 'starts_at', 'ends_at'].map((p) => known.nameOf('calendar', 'event', p)),
-    ['Name', 'Starts', 'Ends'], 'the event is the place\'s that the row names beside them');
+  assert.deepEqual(['name', 'starts_at', 'ends_at', 'calendar'].map((p) => known.nameOf('calendar', 'event', p)),
+    ['Name', 'Starts', 'Ends', 'Calendar name'], 'the event is the place\'s that the row names beside them, and '
+      + 'the calendar the event is in says so beside the event\'s Name');
   assert.deepEqual(known.presetsOf('calendar', 'event', ['name', 'starts_at']).map((p) => p.name),
     ['Next event and its start', 'Next event', 'Next event\'s start'], 'a preset shows no place beside it');
 });

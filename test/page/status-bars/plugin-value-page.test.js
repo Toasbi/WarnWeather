@@ -769,9 +769,10 @@ test('a value\'s chip and row: its plugin\'s name and its own, with its place wh
     'an item with one entry: no place');
   assert.deepEqual(chipOf(NEXT_EVENT), { name: 'Calendar: Name', place: 'next',
     row: 'Calendar: Name, next event' }, 'the first event is the next');
-  assert.deepEqual(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!2'), { name: 'Calendar: Starts', place: '2nd',
-    row: 'Calendar: Starts, event after next' }, 'its row names the event as the value\'s screen does');
-  assert.equal(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!3').row, 'Calendar: Starts, 3rd event');
+  assert.deepEqual(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!2'), { name: 'Calendar: Starts', place: 'after next',
+    row: 'Calendar: Starts, event after next' }, 'its row and its chip name the event as the value\'s screen does');
+  assert.deepEqual(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!3'), { name: 'Calendar: Starts', place: '3rd event',
+    row: 'Calendar: Starts, 3rd event' }, '"3rd" alone beside Starts would read as a date');
   assert.deepEqual(chipOf('c1'), { name: 'Complication 2: Battery level', place: '', row: 'Complication 2: Battery level' });
   assert.deepEqual(chipOf(MUNINN + '!muninn/estimate/batteryLife!=w-2=Duo'),
     { name: 'Muninn: Estimate: battery life', place: 'Pebble 2 Duo', row: 'Muninn: Estimate: battery life, Pebble 2 Duo' },
@@ -784,6 +785,18 @@ test('a value\'s chip and row: its plugin\'s name and its own, with its place wh
   assert.deepEqual(chipOf('9a9a9a9a-0000-4000-8000-000000000001!garden/bed/soil_moisture!1'),
     { name: 'A plugin: Soil moisture', place: '', row: 'A plugin: Soil moisture' }, 'and without them');
   assert.deepEqual(page.chipOf(null), { name: 'Unknown value', place: '', row: 'Unknown value' });
+});
+
+test('a calendar value names its event even while the phone has not listed its plugins', (t) => {
+  userData(t, { plugins: null });
+  // As Add values stores them: with the names the plugin list gave them then.
+  const chipOf = (stored) => page.chipOf(pluginSlots.valuesOf(stored)[0]);
+  assert.deepEqual(chipOf(NEXT_EVENT + '!!!Calendar/Name'), { name: 'Calendar: Name', place: 'next',
+    row: 'Calendar: Name, next event' }, 'the event\'s Name says which event without the list');
+  assert.deepEqual(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!2!!!Calendar/Starts'), { name: 'Calendar: Starts',
+    place: 'after next', row: 'Calendar: Starts, event after next' });
+  assert.deepEqual(chipOf(PRICE + '!!!Stocks/Share price'), { name: 'Stocks: Share price', place: '',
+    row: 'Stocks: Share price' }, 'another plugin\'s first entry has no place without the list that says it lists several');
 });
 
 test('the line under the slot text: what the watch shows, of how many of the slot\'s characters, and a cut', (t) => {

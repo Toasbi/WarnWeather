@@ -63,7 +63,17 @@ const screenChipNode = (n) => element('SPAN', { 'data-vt': String(n) },
 
 test('the field draws a chip for each token that names a value, and nothing for one past them', () => {
   const pieces = cards.fieldPieces('{1} at {3} {{x}}', 2, (n) => chip('V' + n, n === 1 ? '1st' : ''));
-  assert.deepEqual(pieces, [{ token: 1, name: 'V1', place: '1st' }, { words: ' at ' }, { words: ' {x}' }]);
+  assert.deepEqual(pieces, [{ token: 1, name: 'V1', place: '1st', row: 'V1' }, { words: ' at ' }, { words: ' {x}' }],
+    'a chip that brings no row is named by its name');
+});
+
+test('a chip\'s × names the value by its row, so two values of one plugin are told apart by their places', () => {
+  const next = { name: 'Calendar: Name', place: 'next', row: 'Calendar: Name, next event' };
+  const after = { name: 'Calendar: Name', place: 'after next', row: 'Calendar: Name, event after next' };
+  const html = cards.cardHtml(cardFor('{1} {2}', [next, after]));
+  assert.ok(html.indexOf('aria-label="Remove Calendar: Name, next event"') !== -1);
+  assert.ok(html.indexOf('aria-label="Remove Calendar: Name, event after next"') !== -1);
+  assert.ok(html.indexOf('Calendar: Name<span class="vp">after next</span>') !== -1, 'the chip keeps its name and pill');
 });
 
 test('the card: the Values head, a row per value, the field with its chips, the watch line and the help', () => {
@@ -98,9 +108,12 @@ test('a card with no value says so, and one that prints no text draws no field',
 });
 
 test('another app\'s names are escaped', () => {
-  const html = cards.cardHtml(cardFor('{1}', [chip('<b>App</b>: "x"', '<i>')]));
+  const html = cards.cardHtml(cardFor('{1} {2}', [chip('<b>App</b>: "x"', '<i>'),
+    { name: 'App: y', place: '', row: 'App: y, <s>Row</s>' }]));
   assert.equal(html.indexOf('<b>App'), -1);
   assert.ok(html.indexOf('&lt;b&gt;App&lt;/b&gt;') !== -1 && html.indexOf('&lt;i&gt;') !== -1);
+  assert.equal(html.indexOf('<s>Row'), -1, 'and so is the row a × is named by');
+  assert.ok(html.indexOf('aria-label="Remove App: y, &lt;s&gt;Row&lt;/s&gt;"') !== -1);
 });
 
 test('the watch line: what the watch shows, and how many of the slot\'s characters it takes', () => {

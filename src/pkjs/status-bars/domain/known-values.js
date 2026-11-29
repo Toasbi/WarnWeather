@@ -84,10 +84,12 @@
 
     /**
      * The names of the raw values WarnWeather knows, by 'category/item/property', where the
-     * property's own says too little, or reads unlike its neighbours ('Ends' beside 'Starts').
+     * property's own says too little, or reads unlike its neighbours ('Ends' beside 'Starts';
+     * 'Calendar name' beside the event's Name, which 'Calendar' alone would read as).
      */
     var RAW_NAMES = {
         'calendar/event/ends_at': 'Ends',
+        'calendar/event/calendar': 'Calendar name',
         'muninn/stats/daysRemaining': 'Days left',
         'weather/netatmo/battery': 'Module battery',
         'weather/netatmo/reachable': 'Module online',
