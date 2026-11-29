@@ -59,6 +59,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // file in the page, and required first by the Node tests. No local re-implementation.
   var intToHex = PConf.color.intToHex;
   var eachItem = PConf.schemaWalk.eachItem;
+  // A tab's sections with each dialog with an argument once per argument (schema-walk.js).
+  var sectionsOf = PConf.schemaWalk.sectionsOf;
 
   /**
    * One register/get pair backed by a private map — the shape every extension
@@ -903,7 +905,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     for (ti = 0; ti < tabs.length; ti++) {
       tab = tabs[ti];
       if ((tabId && tab.id !== tabId) || !PConf.showWhen.isVisible(tab, cx.evalCtx)) { continue; }
-      secs = tab.sections || [];
+      secs = sectionsOf(tab);
       for (si = 0; si < secs.length; si++) {
         sec = secs[si];
         if (sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx)) { continue; }
@@ -1410,7 +1412,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function findSection(schema, pred) {
     var ti, si, tabs = schema.tabs || [], secs;
     for (ti = 0; ti < tabs.length; ti++) {
-      secs = tabs[ti].sections || [];
+      secs = sectionsOf(tabs[ti]);
       for (si = 0; si < secs.length; si++) {
         if (pred(secs[si])) { return secs[si]; }
       }
@@ -1430,7 +1432,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The sheetOnly section a sheet id names, on any tab; null when none does.
+   * The sheetOnly section a sheet id names, on any tab; null when none does. A dialog with an
+   * argument's id names the section bound to that argument (schema-walk.js boundSections).
    * @param {Object} schema Config schema.
    * @param {string} id The sheetId.
    * @returns {?Object} The section.
@@ -1773,7 +1776,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       if (!sw.isVisible(tab, ctx)) { return; }
       var paneShown = {};
       (tab.panes || []).forEach(function (p) { paneShown[p.id] = sw.isVisible(p, ctx); });
-      (tab.sections || []).forEach(function (sec) {
+      sectionsOf(tab).forEach(function (sec) {
         if (sec.showWhen && !sw.isVisible(sec, ctx)) { return; }
         if (sec.pane && tab.panes && !paneShown[sec.pane]) { return; }
         (sec.items || []).forEach(function (item) {

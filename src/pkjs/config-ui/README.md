@@ -259,6 +259,7 @@ Schema
             ├─ pane         string  (renders only while its tab shows that pane)
             ├─ beforePin    boolean (renders first in the tab, above its pinned header; scrolls away)
             ├─ sheetOnly / sheetId  (a full-screen dialog, not a card; see Dialogs)
+            ├─ sheetArgs    string[] (sheetOnly only: the arguments one dialog opens with; see Dialogs)
             ├─ pinBlock     string  (sheetOnly only: block pinned under the dialog's header)
             ├─ rename       {key, label, placeholder?, placeholderBy?, maxlength?, showWhen?} (sheetOnly only: the title renames a setting; see Dialogs)
             └─ items[]
@@ -552,6 +553,16 @@ the main Save. Select pickers, the date wheel and the Save confirm stay bottom s
 whose section renders nothing (its `showWhen` turned false, e.g. after a Delete inside it)
 closes itself, and the focus goes to the Undo the Delete left in the tab body (`kit.undoToast`),
 if one shows.
+
+A dialog that several things open, each for itself (a status slot's dialog, for each slot), is
+one `sheetOnly` section with `sheetArgs`, the arguments it opens with. Each opens it under its
+own sheet id, the section's, a colon and the argument (`data-edit-sheet="pv:statusTopLeft"`).
+Every string in the section that starts with `@` takes the argument in the mark's place: a
+`messageKey` of `'@PluginValueLook'` is `statusTopLeftPluginValueLook` in that slot's dialog, a
+`showWhen` key the same, and `'@'` alone in a resolver's or hook's `args` is the argument
+itself. The section is written once, and every walk over the schema (`schemaWalk.sectionsOf`,
+`eachItem`: hydrate, serialize, the snaps) sees it once per argument, so each argument's
+settings load and save as their own.
 
 A section with `rename` titles its dialog by a setting (`titleBy`) and lets the title rename it.
 The pencil opens a text field in the title's place and an OK button in Done's. OK, Enter or
