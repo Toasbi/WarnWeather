@@ -222,6 +222,8 @@
      * @typedef {Object} TextPiece
      * @property {string} text Its text.
      * @property {boolean} token Whether it is a value's.
+     * @property {number} at The value's place among the slot's values (token {1} is 0); -1 for
+     *   the user's words.
      * @property {boolean} mark Whether its text is a time mark, which is never cut.
      * @property {?Object} number A number's: its reading, format, parts and whether its unit is
      *   kept; null for any other.
@@ -232,20 +234,21 @@
      * @returns {TextPiece} Them, without a control byte: the marks are the only ones the slot sends.
      */
     function wordsPiece(words) {
-        return { text: words.replace(/[\u0000-\u001f\u007f]/g, ''), token: false, mark: false, number: null };
+        return { text: words.replace(/[\u0000-\u001f\u007f]/g, ''), token: false, at: -1, mark: false, number: null };
     }
 
     /**
      * A value's token as its slot text writes it.
      * @param {?Object} value Its value (plugin-value-slots.js SlotValue), or null for none.
      * @param {?Object} reading The reading it shows, or null for none.
+     * @param {number} at The value's place among the slot's values.
      * @param {number} cap The slot's bytes. @param {?Object} settings Settings: the clock's format.
      * @param {number} nowMs The instant the slot is baked for.
      * @returns {TextPiece} '--' for no reading; a mark for Time until; else the value's text in its
      *   Format and Decimals, a number in its parts.
      */
-    function tokenPiece(value, reading, cap, settings, nowMs) {
-        var piece = { text: '--', token: true, mark: false, number: null };
+    function tokenPiece(value, reading, at, cap, settings, nowMs) {
+        var piece = { text: '--', token: true, at: at, mark: false, number: null };
         var format = value && reading ? valueFormat.formatFor(reading, value.format) : '';
         var mark = format === 'until' ? untilMark(reading, nowMs) : null;
         var parts = value && reading && valueFormat.takesDecimals(reading)
@@ -433,7 +436,16 @@
     }
 
     /**
-     * The text and the icon a Plugin value slot sends the watch.
+     * @param {string} text A text that is no value's.
+     * @returns {TextPiece} It as a piece of its own: no token, nothing to fit.
+     */
+    function plainPiece(text) {
+        return { text: text, token: false, at: -1, mark: false, number: null };
+    }
+
+    /**
+     * The pieces and the icon a Plugin value slot sends the watch (bakeSlot), each piece as it is
+     * fit: a countdown marks one of them as the part the watch may shorten (countdown-entries.js).
      *   - The icon its Look draws (plugin-values.js iconId): one that turns, in the form of the
      *     first value that is on or off (iconValue); the text-only id in the Text look.
      *   - In the Icon look no text while the icon's value has a reading, '--' while it has none,
@@ -446,20 +458,35 @@
      * @param {number} cap The slot's bytes.
      * @param {?Object} settings Settings: the clock's format.
      * @param {number} nowMs The instant the slot is baked for, in epoch milliseconds.
-     * @returns {{text: string, icon: number}} The text, with its time marks, and the icon id.
+     * @returns {{pieces: TextPiece[], icon: number}} The pieces in their order, the time marks in
+     *   them, and the icon id.
      */
-    function bakeSlot(slot, readings, cap, settings, nowMs) {
+    function bakePieces(slot, readings, cap, settings, nowMs) {
         var shown = slot.values.map(function (value, i) { return value ? readings[i] || null : null; });
         var at = iconValue(shown);
         var icon = pluginValues.iconId(slot, shown[at] || null);
-        var pieces;
-        if (!pluginValues.printsText(slot)) { return { text: shown[at] ? '' : '--', icon: icon }; }
-        if (!shown.some(Boolean)) { return { text: '--', icon: icon }; }
-        pieces = fitPieces(slots.piecesOf(slot.text), function (piece) {
-            return piece.token ? tokenPiece(slot.values[piece.token - 1] || null, shown[piece.token - 1] || null, cap,
-                settings, nowMs) : wordsPiece(piece.words);
-        }, cap);
-        return { text: pieces.map(function (piece) { return piece.text; }).join(''), icon: icon };
+        if (!pluginValues.printsText(slot)) { return { pieces: [plainPiece(shown[at] ? '' : '--')], icon: icon }; }
+        if (!shown.some(Boolean)) { return { pieces: [plainPiece('--')], icon: icon }; }
+        return {
+            pieces: fitPieces(slots.piecesOf(slot.text), function (piece) {
+                var place = piece.token ? piece.token - 1 : -1;
+                return place >= 0 ? tokenPiece(slot.values[place] || null, shown[place] || null, place, cap, settings,
+                    nowMs) : wordsPiece(piece.words);
+            }, cap),
+            icon: icon
+        };
+    }
+
+    /**
+     * The text and the icon a Plugin value slot sends the watch: its pieces (bakePieces) joined.
+     * @param {Object} slot bakePieces'. @param {Array<?Object>} readings bakePieces'.
+     * @param {number} cap bakePieces'. @param {?Object} settings bakePieces'.
+     * @param {number} nowMs bakePieces'.
+     * @returns {{text: string, icon: number}} The text, with its time marks, and the icon id.
+     */
+    function bakeSlot(slot, readings, cap, settings, nowMs) {
+        var baked = bakePieces(slot, readings, cap, settings, nowMs);
+        return { text: baked.pieces.map(function (piece) { return piece.text; }).join(''), icon: baked.icon };
     }
 
     var api = {
@@ -475,6 +502,7 @@
         dayMark: dayMark,
         expandMarks: expandMarks,
         roomOf: roomOf,
+        bakePieces: bakePieces,
         bakeSlot: bakeSlot
     };
 
