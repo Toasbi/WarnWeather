@@ -1,9 +1,8 @@
 // test/pixel-icons.test.js — the pixel icons' watch build step (scripts/pixel-icons/
 // gen_watch_icons.js; scripts/pixel-icons/README.md): every drawing in resources/pixel-icons.json
-// becomes a grid of its pixels as the watch draws it (a kept line drawing's lines smoothed as the
-// watch smooths them, pebble-draw.js), a resource on the watches that draw that size, an entry in
-// the lookup table of each watch family that draws it, and on Pebble Classic and Steel the icon's
-// bit mask in status_row_aplite.c.
+// becomes a grid of its pixels and faded pixels as the watch draws them, a resource on the watches
+// that draw that size, an entry in the lookup table of each watch family that draws it, and on
+// Pebble Classic and Steel the icon's bit mask in status_row_aplite.c.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,18 +40,6 @@ function drawing(w, h, on) {
  */
 function levels(ink, faded = []) {
   const out = new Map(ink.map(([x, y]) => [x + ',' + y, 3]));
-  faded.forEach(([x, y, thirds]) => out.set(x + ',' + y, thirds));
-  return out;
-}
-
-/**
- * Lines as the colour watches draw them (smoothed), their faded pixels over them.
- * @param {!Array<!Array<!Array<number>>>} lines The kept lines.
- * @param {!Array<!Array<number>>=} faded [x, y, thirds] each.
- * @returns {!Map<string, number>}
- */
-function smoothed(lines, faded = []) {
-  const out = gen.stroked(lines, true);
   faded.forEach(([x, y, thirds]) => out.set(x + ',' + y, thirds));
   return out;
 }
@@ -127,27 +114,6 @@ test('a drawing\'s file holds its box and each pixel\'s thirds of the ink, in th
   }
   assert.throws(() => gen.gridFile(new Map(), 3, 3, 'blank'), /blank: nothing to draw/);
   assert.throws(() => gen.gridFile(levels([[0, 0], [300, 0]]), 301, 3, 'wide'), /larger than its file can say/);
-});
-
-test('kept lines are drawn as the watch draws them: smoothed on the colour watches, Bresenham\'s on the black and white ones', () => {
-  // Level, upright and 45-degree runs and a dot light their pixels exactly, either way.
-  const straight = [[[0, 0], [4, 0], [4, 3]], [[0, 1], [2, 3]], [[6, 6], [6, 6]]];
-  const exact = new Set(['0,0', '1,0', '2,0', '3,0', '4,0', '4,1', '4,2', '4,3', '0,1', '1,2', '2,3', '6,6']);
-  for (const smooth of [true, false]) {
-    const m = gen.stroked(straight, smooth);
-    assert.deepEqual(new Set(m.keys()), exact, 'smooth ' + smooth);
-    assert.ok([...m.values()].every((v) => v === 3), 'no shade: smooth ' + smooth);
-  }
-  // A slope of a half: greys beside the line when smoothed, one pixel a column when not.
-  const slope = [[[0, 0], [8, 4]]];
-  assert.ok([...gen.stroked(slope, true).values()].some((v) => v === 1 || v === 2), 'smoothed: greys');
-  const hard = gen.stroked(slope, false);
-  assert.equal(hard.size, 9, 'Bresenham: one pixel a column');
-  assert.ok([...hard.values()].every((v) => v === 3));
-  // A point lands on the pixel its 1/8 px point falls in: half a pixel on is the next one.
-  assert.deepEqual([...gen.stroked([[[0.4, 0], [0.4, 0]]], true).keys()], ['0,0']);
-  assert.deepEqual([...gen.stroked([[[0.5, 0], [0.5, 0]]], true).keys()], ['1,0']);
-  assert.deepEqual([...gen.stroked([[[-1, -1], [-1, -1]]], true).keys()], ['-1,-1'], 'left of and above the box too');
 });
 
 /**
@@ -246,64 +212,19 @@ test('every drawing becomes a resource and a table entry per family and box, key
   assert.throws(() => gen.outputs({ icons: { SUN: { sizes: { 'basalt-11': { pixels: art(19, 12) } } } } }), /odd number of rows/);
 });
 
-test('a size in another version: its kept lines in the same box, smoothed; the black and white watches draw old\'s unsmoothed, and a line drawing\'s pixels', () => {
-  // A drawing with a staircase, so its lines differ from its pixel drawing; its box 11 rows, the
-  // ink in rows 1 to 9.
-  const stairs = drawing(9, 11, (x, y) => y > 0 && y < 10 && (y === Math.floor(x / 2) + 3 || x === 0));
-  const old = { lines: [[[0, 1], [6, 4]], [[2, 6]]], w: 7, h: 11 };
-  const made = { lines: [[[0, 1], [8, 5], [0, 9]]], w: 9, h: 11 };
-  const doc = { icons: {
-    SUN: { sizes: {
-      'basalt-11': { pixels: stairs, version: 'old', old },
-      'basalt-13': { pixels: stairs, version: 'drawing', drawing: made },
-      'emery-13': { pixels: stairs, version: 'drawing', drawing: made },
-      'emery-15': { pixels: stairs, version: 'old', old },
-      'emery-17': { pixels: stairs },
-    } },
-  } };
-  const files = gen.outputs(doc);
-  const at = (name) => files[path.join(gen.DATA_DIR, name + '.grid')];
-  const grid = (name) => gen.readGrid(at(name));
-  const px = gen.boxPixels(stairs);
-  const oldLines = [[[0, 1], [6, 4]], [[2, 6], [2, 6]]];
-  assert.deepEqual(grid('PX_SUN_BASALT_11').levels, smoothed(oldLines), 'old: its kept lines smoothed, a dot as a point twice');
-  assert.deepEqual([grid('PX_SUN_BASALT_11').w, grid('PX_SUN_BASALT_11').h], [7, 11], 'in the kept lines\' box');
-  assert.ok([...grid('PX_SUN_BASALT_11').levels.values()].some((v) => v < 3), 'premise: a smoothed line has greys');
-  assert.deepEqual(grid('PX_SUN_BASALT_11_BW').levels, levels(points(gen.stroked(oldLines, false))),
-    'old\'s lines on the black and white watches, unsmoothed, as they drew them before the pixel drawings');
-  assert.deepEqual(grid('PX_SUN_BASALT_13').levels, smoothed(made.lines), 'drawing: its kept lines smoothed');
-  assert.deepEqual(grid('PX_SUN_BASALT_13_BW').levels, levels(px), 'the black and white watches: its pixels');
-  assert.deepEqual([grid('PX_SUN_BASALT_13_BW').w, grid('PX_SUN_BASALT_13_BW').bits], [9, 1], 'in the pixels\' box, a bit a pixel');
-  assert.equal(at('PX_SUN_EMERY_13_BW'), undefined, 'the Pebble Time 2 needs none');
-  assert.deepEqual(grid('PX_SUN_EMERY_17').levels, levels(px), 'no version: the pixel drawing');
-  const media = JSON.parse(files[gen.PACKAGE]).pebble.resources.media.filter(m => /^PX_/.test(m.name));
-  assert.deepEqual(media.map(m => [m.name, m.targetPlatforms]), [
-    ['PX_SUN_BASALT_11', ['basalt']], ['PX_SUN_BASALT_11_BW', ['diorite', 'flint']],
-    ['PX_SUN_BASALT_13', ['basalt']], ['PX_SUN_BASALT_13_BW', ['diorite', 'flint']],
-    ['PX_SUN_EMERY_13', ['emery']], ['PX_SUN_EMERY_15', ['emery']], ['PX_SUN_EMERY_17', ['emery']],
-  ]);
-  const { emery, bw, colour } = sections(files[gen.HEADER]);
-  assert.match(colour, /\{ STATUS_ICON_COND_SUN, 11, PX_RES\(PX_SUN_BASALT_11\) \}/);
-  assert.match(bw, /\{ STATUS_ICON_COND_SUN, 11, PX_RES\(PX_SUN_BASALT_11_BW\) \}/);
-  assert.match(colour, /\{ STATUS_ICON_COND_SUN, 13, PX_RES\(PX_SUN_BASALT_13\) \}/);
-  assert.match(bw, /\{ STATUS_ICON_COND_SUN, 13, PX_RES\(PX_SUN_BASALT_13_BW\) \}/);
-  assert.match(emery, /\{ STATUS_ICON_COND_SUN, 13, PX_RES\(PX_SUN_EMERY_13\) \}/);
-  assert.match(emery, /\{ STATUS_ICON_COND_SUN, 15, PX_RES\(PX_SUN_EMERY_15\) \}/);
-  assert.doesNotMatch(emery, /_BW/);
-  assert.deepEqual(gen.VERSIONS, ['pixel', 'old', 'drawing']);
-  for (const [version, message] of [['half', /unknown version half/], ['old', /no old version/], ['drawing', /no drawing version/]]) {
-    assert.throws(() => gen.outputs({ icons: { SUN: { sizes: { 'basalt-11': { pixels: stairs, version } } } } }), message);
+test('a size is its pixels and faded pixels: an entry that keeps lines or a version is refused', () => {
+  const art = drawing(9, 11, (x, y) => y > 1 && y < 9 && x === 4);
+  assert.deepEqual(gen.GONE, ['version', 'old', 'drawing']);
+  for (const [extra, said] of [
+    [{ version: 'old', old: { lines: [[[0, 2], [0, 8]]], w: 1, h: 11 } }, /SUN basalt-11: version, old: a size is its pixels and faded pixels now/],
+    [{ version: 'drawing', drawing: { lines: [[[0, 2], [0, 8]]], w: 1, h: 11 } }, /version, drawing:/],
+    [{ version: 'pixel' }, /SUN basalt-11: version:/],
+    [{ drawing: { lines: [[[0, 2], [0, 8]]], w: 1, h: 11 } }, /SUN basalt-11: drawing: .*export it from the icon creator again/],
+  ]) {
+    assert.throws(() => gen.outputs({ icons: { SUN: { sizes: { 'basalt-11': { pixels: art, ...extra } } } } }), said);
   }
-  // Kept lines that light exact pixels draw them with smoothing on or off: one file for all three,
-  // a bit a pixel.
-  const pieces = { lines: [[[0, 1], [1, 1]], [[1, 1], [2, 1]], [[2, 1], [3, 1]]], w: 4, h: 3 };
-  const bits = gen.outputs({ icons: { SUN: { sizes: { 'basalt-11': { pixels: ['....', '####', '....'], version: 'old', old: pieces } } } } });
-  const row = gen.readGrid(bits[path.join(gen.DATA_DIR, 'PX_SUN_BASALT_11.grid')]);
-  assert.deepEqual([row.levels, row.bits], [levels([[0, 1], [1, 1], [2, 1], [3, 1]]), 1]);
-  assert.equal(bits[path.join(gen.DATA_DIR, 'PX_SUN_BASALT_11_BW.grid')], undefined, 'drawn alike: no file of their own');
-  // Kept lines in a box of their own would seat apart from the pixels: refused.
-  assert.throws(() => gen.outputs({ icons: { SUN: { sizes: { 'basalt-11': { pixels: stairs, version: 'old', old: { ...old, h: 9 } } } } } }),
-    /old lines are 9 rows tall, its box 11/);
+  const plain = gen.outputs({ icons: { SUN: { sizes: { 'basalt-11': { pixels: art } } } } });
+  assert.deepEqual(gen.readGrid(plain[path.join(gen.DATA_DIR, 'PX_SUN_BASALT_11.grid')]).levels, levels(gen.boxPixels(art)), 'its pixels alone: built');
 });
 
 test('a size\'s faded pixels go in the colour watches\' drawing, from the top left of its ink; the black and white watches draw its ink alone', () => {
@@ -314,44 +235,28 @@ test('a size\'s faded pixels go in the colour watches\' drawing, from the top le
   // box, two thirds right of it and on its corner pixel.
   const faded = ['1....', '..1..', '.....', '.....', '.....', '.2..2', '.....'];
   const inBox = [[-1, 1, 1], [1, 2, 1], [3, 6, 2], [0, 6, 2]];
-  // Lines level and upright light exact pixels, the L's; a slope of two is smoothed. Both in the
-  // L's box, so the same faded rows lie over them.
-  const lines = { lines: [[[0, 2], [0, 6], [2, 6]]], w: 3, h: 11 };
-  const sloped = { lines: [[[0, 2], [2, 6]]], w: 3, h: 11 };
   const doc = { icons: { SUN: { sizes: {
     'basalt-11': { pixels: ell, faded },
-    'basalt-13': { pixels: ell, version: 'drawing', drawing: lines, faded },
-    'basalt-15': { pixels: ell, version: 'old', old: lines, faded },
-    'basalt-17': { pixels: ell, version: 'old', old: sloped, faded },
-    'emery-13': { pixels: ell, version: 'drawing', drawing: sloped, faded },
+    'emery-13': { pixels: ell, faded },
     'emery-15': { pixels: ell },
   } } } };
   const files = gen.outputs(doc);
   const at = (name) => gen.readGrid(files[path.join(gen.DATA_DIR, name + '.grid')]);
   const px = gen.boxPixels(ell);
-  // The pixel drawing, and kept lines that light exact pixels: its ink, its faded pixels over it,
-  // the one on the corner pixel too.
-  for (const name of ['PX_SUN_BASALT_11', 'PX_SUN_BASALT_13', 'PX_SUN_BASALT_15']) {
+  // Its ink, its faded pixels over it, the one on the corner pixel too.
+  for (const name of ['PX_SUN_BASALT_11', 'PX_SUN_EMERY_13']) {
     assert.deepEqual(at(name).levels, levels(px, inBox), name + ': its pixels and its faded pixels over them');
     assert.equal(at(name).bits, 2, name + ': two bits a pixel');
   }
-  // Smoothed kept lines, its faded pixels over them.
-  for (const name of ['PX_SUN_BASALT_17', 'PX_SUN_EMERY_13']) {
-    assert.deepEqual(at(name).levels, smoothed(sloped.lines, inBox), name + ': its lines smoothed, its faded pixels over them');
-  }
   // The black and white watches: the ink alone, in a file of its own, as the corner pixel a faded
   // pixel shades is ink to them.
-  for (const [name, want] of [['PX_SUN_BASALT_11_BW', px], ['PX_SUN_BASALT_13_BW', px], ['PX_SUN_BASALT_15_BW', px],
-    ['PX_SUN_BASALT_17_BW', points(gen.stroked(sloped.lines, false))]]) {
-    assert.deepEqual(at(name).levels, levels(want), name + ': its ink');
-    assert.equal(at(name).bits, 1, name + ': a bit a pixel');
-  }
+  assert.deepEqual(at('PX_SUN_BASALT_11_BW').levels, levels(px), 'its ink');
+  assert.equal(at('PX_SUN_BASALT_11_BW').bits, 1, 'a bit a pixel');
+  assert.equal(files[path.join(gen.DATA_DIR, 'PX_SUN_EMERY_13_BW.grid')], undefined, 'the Pebble Time 2 needs none');
   assert.deepEqual([at('PX_SUN_EMERY_15').levels, at('PX_SUN_EMERY_15').bits], [levels(px), 1], 'a size without faded pixels: its ink, a bit a pixel');
-  const media = JSON.parse(files[gen.PACKAGE]).pebble.resources.media.filter((m) => /^PX_SUN_BASALT_1[157]/.test(m.name));
+  const media = JSON.parse(files[gen.PACKAGE]).pebble.resources.media.filter((m) => /^PX_SUN_BASALT/.test(m.name));
   assert.deepEqual(media.map((m) => [m.name, m.targetPlatforms]), [
     ['PX_SUN_BASALT_11', ['basalt']], ['PX_SUN_BASALT_11_BW', ['diorite', 'flint']],
-    ['PX_SUN_BASALT_15', ['basalt']], ['PX_SUN_BASALT_15_BW', ['diorite', 'flint']],
-    ['PX_SUN_BASALT_17', ['basalt']], ['PX_SUN_BASALT_17_BW', ['diorite', 'flint']],
   ], 'a drawing whose ink the black and white watches draw otherwise: the colour watch\'s and theirs apart');
   const { bw, colour } = sections(files[gen.HEADER]);
   assert.match(colour, /\{ STATUS_ICON_COND_SUN, 11, PX_RES\(PX_SUN_BASALT_11\) \}/);
@@ -373,13 +278,13 @@ test('a size\'s faded pixels go in the colour watches\' drawing, from the top le
 });
 
 // The files the watches load, as committed (the first test holds them to the generator): the
-// colour watches' holds a drawing's pixels and faded pixels (a kept drawing's lines smoothed, its
-// faded pixels over them); the black and white watches draw a file's ink, its pixels (the old
-// icon's lines unsmoothed).
+// colour watches' holds a drawing's pixels and faded pixels; the black and white watches draw a
+// file's ink, its pixels.
 test('every saved drawing\'s files hold exactly what the watches draw of it: the colour watches\' with its faded pixels, the black and white watches\' ink without', () => {
   const media = JSON.parse(fs.readFileSync(gen.PACKAGE, 'utf8')).pebble.resources.media;
   const on = (name) => (media.find((m) => m.name === name) || {}).targetPlatforms;
   const file = (name) => gen.readGrid(fs.readFileSync(path.join(gen.DATA_DIR, name + '.grid')));
+  assert.equal(PIXELS.format, 3, 'format 3, sizes their pixels and faded pixels alone: the format the icon creator imports into');
   let n = 0, split = 0, shaded = 0;
   for (const [key, icon] of Object.entries(PIXELS.icons)) {
     for (const [id, s] of Object.entries(icon.sizes)) {
@@ -387,15 +292,14 @@ test('every saved drawing\'s files hold exactly what the watches draw of it: the
       if (!m) { continue; }
       const what = key + ' ' + id;
       const name = 'PX_' + key + '_' + m[1].toUpperCase() + '_' + m[2];
-      const version = s.version || 'pixel';
+      assert.deepEqual(gen.GONE.filter((k) => k in s), [], what + ': its pixels and faded pixels alone');
       const px = gen.boxPixels(s.pixels);
-      const kept = version === 'pixel' ? null : gen.keptLines(version, s[version]).lines;
-      const faded = gen.fadedInBox(what, s.faded, kept ? kept.flat() : px);
+      const faded = gen.fadedInBox(what, s.faded, px);
       const colour = file(name);
-      assert.deepEqual(colour.levels, kept ? smoothed(kept, faded) : levels(px, faded), what + ': its pixels and faded pixels');
+      assert.deepEqual(colour.levels, levels(px, faded), what + ': its pixels and faded pixels');
       if ([...colour.levels.values()].some((v) => v < 3)) shaded++;
       if (m[1] === 'basalt') {
-        const theirs = version === 'old' ? ink(levels(points(gen.stroked(kept, false)))) : ink(levels(px));
+        const theirs = ink(levels(px));
         const own = on(name + '_BW') !== undefined;
         assert.deepEqual(on(name), own ? ['basalt'] : ['basalt', 'diorite', 'flint'], what + ': the colour watch\'s file');
         if (own) { assert.deepEqual(on(name + '_BW'), ['diorite', 'flint'], what + ': the black and white watches\' file'); split++; }
@@ -405,88 +309,6 @@ test('every saved drawing\'s files hold exactly what the watches draw of it: the
     }
   }
   assert.ok(n >= 150 && split >= 15 && shaded >= 40, 'premise: every size, the black and white watches\' own files, shaded drawings (' + n + ', ' + split + ', ' + shaded + ')');
-});
-
-/**
- * Adds to `lit` the pixels the watch's own 1 px line between two whole pixels lights, in any
- * shade, as "x,y" keys: graphics_line_draw_1px_non_aa, Bresenham's, as the black and white
- * watches draw it, and graphics_line_draw_1px_aa, Wu-Xiang's, as the colour ones do. The icon
- * creator mirrors both (server/domain/drawing/pebble-renderer.ts).
- * @param {!Array<number>} a One end, [x, y].
- * @param {!Array<number>} b The other end.
- * @param {!Set<string>} lit Where the pixels go.
- */
-function lineLights(a, b, lit) {
-  let [x0, y0, x1, y1] = [a[0], a[1], b[0], b[1]];
-  const steep = Math.abs(y1 - y0) > Math.abs(x1 - x0);
-  if (steep) { [x0, y0, x1, y1] = [y0, x0, y1, x1]; }
-  if (x0 > x1) { [x0, x1, y0, y1] = [x1, x0, y1, y0]; }
-  const ystep = y0 < y1 ? 1 : -1;
-  let err = Math.trunc((x1 - x0) / 2);
-  for (let x = x0, y = y0; x <= x1; x++) {
-    lit.add(steep ? y + ',' + x : x + ',' + y);
-    err -= Math.abs(y1 - y0);
-    if (err < 0) { y += ystep; err += x1 - x0; }
-  }
-  // Wu-Xiang's: a level, upright or 45-degree line lights Bresenham's pixels; any other, two
-  // pixels a step, each at an opacity of 0 (the line's colour) to 3 (nothing).
-  let [x, y, xEnd, yEnd] = a[1] > b[1] ? [b[0], b[1], a[0], a[1]] : [a[0], a[1], b[0], b[1]];
-  let dx = Math.abs(xEnd - x), dy = yEnd - y;
-  const xi = xEnd < x ? -1 : 1;
-  if (dx === 0 || dy === 0 || dx === dy) { return; }
-  const plot = (px, py, opacity) => { if (opacity < 3) { lit.add(px + ',' + py); } };
-  let acc = 0;
-  if (dy > dx) {
-    const adj = Math.floor((dx * 65536) / dy) & 0xffff;
-    while (--dy) {
-      const before = acc;
-      acc = (acc + adj) & 0xffff;
-      if (acc <= before) { x += xi; }
-      y++;
-      plot(x, y, acc >> 14);
-      plot(x + xi, y, (acc >> 14) ^ 3);
-    }
-  } else {
-    const adj = Math.floor((dy * 65536) / dx) & 0xffff;
-    while (--dx) {
-      const before = acc;
-      acc = (acc + adj) & 0xffff;
-      if (acc <= before) { y++; }
-      x += xi;
-      plot(x, y, acc >> 14);
-      plot(x, y + 1, (acc >> 14) ^ 3);
-    }
-  }
-}
-
-// A line drawing's pixels are what the black and white watches draw, the touch-ups they ink
-// included (the icon creator's Black and white inks); the colour watches draw its lines and a
-// faded pixel at each such touch-up. A touch-up without its faded pixel is not drawn there at
-// all: 3.2.5's first moon and thermometer drew half their outline on the colour watches.
-test('a line drawing\'s black and white ink is drawn on the colour watches: by its lines, in any shade, or by a faded pixel', () => {
-  const undrawn = [];
-  for (const [key, icon] of Object.entries(PIXELS.icons)) {
-    for (const [id, s] of Object.entries(icon.sizes)) {
-      if (s.version !== 'drawing') { continue; }
-      const { lines } = gen.keptLines('drawing', s.drawing);
-      const lit = new Set();
-      lines.forEach((line) => line.slice(1).forEach((p, i) => lineLights(line[i], p, lit)));
-      // The faded rows lie over the lines' box and a pixel round it (gen_watch_icons.js fadedInBox).
-      const x0 = Math.min(...lines.flat().map((p) => p[0]));
-      const y0 = Math.min(...lines.flat().map((p) => p[1]));
-      (s.faded || []).forEach((row, y) => [...row].forEach((c, x) => {
-        if (c !== '.') { lit.add((x0 + x - 1) + ',' + (y0 + y - 1)); }
-      }));
-      // The ink's left is the lines' box's left; the rows are the same box's.
-      const left = Math.min(...s.pixels.map((row) => row.indexOf('#')).filter((x) => x >= 0));
-      let n = 0;
-      s.pixels.forEach((row, y) => [...row].forEach((c, x) => {
-        if (c === '#' && !lit.has((x - left + x0) + ',' + y)) { n++; }
-      }));
-      if (n > 0) { undrawn.push(key + ' ' + id + ': ' + n + ' px'); }
-    }
-  }
-  assert.deepEqual(undrawn, [], 'the colour watches draw nothing at these black and white pixels: export the icons from the icon creator again');
 });
 
 // The settings page's pictures of the watch draw the status icons from the watch's own drawings

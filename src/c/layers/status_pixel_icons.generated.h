@@ -111,8 +111,8 @@ static const StatusPixelIcon s_status_pixel_icons[] = {
     { STATUS_ROW_ICON_BT_OFF, 17, PX_RES(PX_BT_OFF_EMERY_17) },
 };
 #elif defined(PBL_BW)
-// The black and white watches (Pebble 2, Pebble 2 Duo): every size's pixel drawing, as they have
-// no grey pixels to smooth a slanted line with.
+// The black and white watches (Pebble 2, Pebble 2 Duo): each drawing's ink, which they draw
+// without its faded pixels; a file of their own where a faded pixel lies on the ink.
 #define STATUS_PIXEL_ICON_COUNT 60
 static const StatusPixelIcon s_status_pixel_icons[] = {
     { STATUS_ICON_COND_SUN, 11, PX_RES(PX_SUN_BASALT_11) },

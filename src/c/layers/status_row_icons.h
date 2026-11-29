@@ -43,7 +43,7 @@ static inline int16_t status_row_icons_width(StatusIcon icon) {
 // Draw a drawing `paint`ed, its left edge at `x`, its box centred on the digits' cap centre
 // `cap_cy` as its seat says (status_icon_size.h): its ink pixels in the ink, and on the colour
 // watches its other pixels shaded a third or two thirds of the way from the paper to the ink
-// (faded_pixel.h), where its faded pixels and its smoothed lines lie. The black and white
+// (faded_pixel.h), where its faded pixels lie. The black and white
 // watches draw its ink alone.
 void status_row_icons_draw(GContext *ctx, StatusIcon icon, int16_t x, int16_t cap_cy,
                            StatusPaint paint);

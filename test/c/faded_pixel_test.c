@@ -1,7 +1,6 @@
-// Host tests for layers/faded_pixel.h: a status icon's faded pixel is read off the mark
-// gen_watch_icons.js puts in its fill, and shaded its thirds of the way from the paper to the
-// ink, each channel rounded to the nearest, as the icon creator's watch test shades it. Built
-// with PBL_COLOR: the black and white watches draw no faded pixel.
+// Host tests for layers/faded_pixel.h: a status icon's faded pixel is shaded its thirds of the
+// way from the paper to the ink, each channel rounded to the nearest, as the icon creator's watch
+// test shades it. Built with PBL_COLOR: the black and white watches draw no faded pixel.
 #include <stdio.h>
 
 #include "c/layers/faded_pixel.h"
@@ -16,13 +15,7 @@ static long shade(uint8_t ink, uint8_t paper, int thirds) {
 }
 
 int main(void) {
-    // The marks: a fill with no alpha, the thirds in its low bits; the drawing's own fill is clear.
-    expect_int("mark.own_clear", faded_pixel_thirds((GColor){ .argb = 0x00 }), 0);
-    expect_int("mark.a_third", faded_pixel_thirds((GColor){ .argb = 0x01 }), 1);
-    expect_int("mark.two_thirds", faded_pixel_thirds((GColor){ .argb = 0x02 }), 2);
-    expect_int("mark.an_opaque_fill_is_none", faded_pixel_thirds((GColor){ .argb = 0xC1 }), 0);
-
-    // The dark theme: white ink on black, as gen_watch_icons.js strokes them (FADED_STROKE).
+    // The dark theme: white ink on black.
     expect_int("dark.third_dark_grey", shade(0xFF, 0xC0, 1), 0xD5);
     expect_int("dark.two_thirds_light_grey", shade(0xFF, 0xC0, 2), 0xEA);
     // The light theme: black ink on white, a third of the way from the white.

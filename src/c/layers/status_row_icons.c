@@ -6,11 +6,10 @@
 
 #include "status_pixel_icons.generated.h"
 
-// Every status icon is drawn once for every height a bar draws it at (scripts/pixel-icons/README.md)
-// and built as the watch draws it, pixel by pixel: its pixel drawing, or the old icon or a line
-// drawing with its lines smoothed (the black and white watches get a file of their own where
-// they draw it otherwise). Drawn 1:1, nothing is scaled; each drawing carries its size and seat
-// (status_icon_size.h).
+// Every status icon is drawn once for every height a bar draws it at (scripts/pixel-icons/README.md),
+// pixel by pixel: its pixels and its faded pixels (the black and white watches get a file of their
+// own where they draw it otherwise). Drawn 1:1, nothing is scaled; each drawing carries its size
+// and seat (status_icon_size.h).
 //
 // A drawing's file (gen_watch_icons.js gridFile): its box's width and rows; the grid's left column
 // and top row in the box, signed; the grid's width and rows; its bits a pixel, 1 or 2; then the

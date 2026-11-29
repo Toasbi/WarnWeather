@@ -13,32 +13,38 @@ resource a few bytes at a time as it draws. A shown icon holds no heap. This rep
 - ADR 0008 packed those runs as tightly as it found, and the icon creator's Fitted strokes, which
   draws a size with wider lines and fixes, saved 3.5 % over all sizes at best (measured
   2026-11-29). A pixel drawing's file is smaller as its pixels.
-- 43 of the 153 sizes are kept lines the colour watches smooth: their look is the firmware's
-  line drawing, not their points. `scripts/pixel-icons/pebble-draw.js`, a port of PebbleOS'
-  1 px line drawing that matched the Pebble Time 2 emulator pixel for pixel (its test), was
-  taken out of the repo in b5e892f3 and comes back for this.
+- 82 of the 153 sizes were kept as lines: 3.1.1's icons scaled the old way (version old) and the
+  icon creator's drawings in lines (version drawing). The colour watches smoothed them, 43 with
+  grey pixels, so their look was the firmware's line drawing, not their points.
 
 ## Decision
 
-- **Each drawing is built as the watch draws it, pixel by pixel** (`gen_watch_icons.js`): a pixel
-  drawing's pixels, or an Old or Drawing size's kept lines drawn as the colour watches draw them
-  (Wu's line, smoothed), its faded pixels over either. The black and white watches' drawing: the
-  pixels, or an Old size's lines as they draw them (Bresenham's line).
+- **Every size is its pixels and its faded pixels** (`resources/pixel-icons.json`, format 3). The
+  82 line sizes were drawn once as the watch drew them, by `scripts/pixel-icons/pebble-draw.js`,
+  a port of PebbleOS' 1 px line drawing that matched the Pebble Time 2 emulator pixel for pixel:
+  their pixels became what the black and white watches drew (an old size's lines by Bresenham's
+  line, a drawing's pixels), their smoothing faded pixels (Wu's line, its faded pixels over it).
+  The versions, the lines and that port went with it (the port is in the history, as of
+  b5e892f3^, with its emulator test); the build refuses an entry that keeps any
+  of them, and the icon creator exports a line drawing as the pixels and faded pixels the watch
+  draws of it.
+- **Each drawing is built as the watch draws it, pixel by pixel** (`gen_watch_icons.js`): its
+  pixels, its faded pixels over them. The black and white watches' drawing: its pixels.
 - **The file** (`PX_*.grid`, a raw resource): the box's width and rows, the smallest grid round
   what the drawing lights (its left and top in the box, signed, as a faded pixel may lie at -1;
   its width and rows), the bits a pixel, then the grid's pixels row by row: 2 bits each (blank, a
   third, two thirds, the ink), or 1 when the drawing is all ink.
 - **The black and white watches draw a file's ink alone.** One file serves all three 144 px
-  watches where that is their drawing; where it is not (a Drawing size's pixels, an Old size's
-  lines unsmoothed, a faded pixel on an ink pixel, which they draw as ink) they get a file of
-  their own (`_BW`, 1 bit a pixel).
+  watches where that is their drawing; where it is not (a faded pixel on an ink pixel, which they
+  draw as ink) they get a file of their own (`_BW`, 1 bit a pixel).
 - **The watch reads the drawing as it draws it** (`status_row_icons.c`): a drawing is its
   resource and its box (`StatusIcon`, 4 bytes, held by value where a PDC pointer was), and each
   draw reads the file 32 bytes at a time and paints each pixel: the ink, or on the colour watches
   a third or two thirds of the way from the paper to the ink (`faded_pixel_shade`), as the
-  firmware blends a smoothed line and as faded pixels were painted. The layout keeps its
+  firmware blended a smoothed line and as faded pixels were painted. The layout keeps its
   convention: an icon is laid out a column and a row short of its box.
-- `pixel-paths.js`, which wrote a drawing's pixels as PDC paths in as few bytes as it found, goes.
+- `pixel-paths.js`, which wrote a drawing's pixels as PDC paths in as few bytes as it found, goes,
+  and so does `faded_pixel_thirds`, the mark a faded pixel's PDC path carried in its fill.
 
 Considered and not chosen:
 
@@ -50,6 +56,12 @@ Considered and not chosen:
   a time on the stack.
 - **Keeping PDCs for the 43 smoothed sizes**: two formats and two draw paths on the watch for a
   look the build can draw itself.
+- **Keeping the line sizes as lines, smoothed by the build**: the same files, with a port of the
+  firmware's line drawing to keep in step with it and three versions to keep apart; as pixels,
+  a size says what the watch draws.
+- **The old sizes' pixel redraws** (the `pixels` each old size carried, which the black and white
+  watches did not draw): 1,201 B less on basalt for the 59 old sizes, no heap, but another look on
+  every watch.
 - **Runs instead of single pixels** (graphics_draw_line per run of one shade): fewer calls, more
   code; an icon is 50 to 200 pixels.
 
@@ -75,11 +87,14 @@ Considered and not chosen:
   ink instead, the same basalt and emery screens differ in 39 and 64 pixels.
 
 - `test/pixel-icons.test.js` holds every committed file to its size: the colour watches' to its
-  pixels and faded pixels (or its kept lines smoothed, its faded pixels over them), the black and
-  white watches' ink to their drawing. `test/pixel-draw.test.js` holds the line drawing to the
-  emulator's.
+  pixels and faded pixels, the black and white watches' ink to their drawing; and refuses a size
+  that keeps lines or a version.
+- The 82 line sizes turned pixels left all 175 files as they were, byte for byte. The settings
+  page's pictures of the watch, which draw a size's pixels, now draw 33 old sizes as the watches
+  do, where they drew the old size's unused redraw.
 - Painted at draw time, a drawing no longer needs reloading for another paint; the caches still
   reload on a theme change, which is cheap now.
 - In a paint other than the theme's (a highlight box, the Bluetooth icon's blue or red), a pixel
-  where two smoothed lines overlap is shaded from the paper once, where the firmware blended the
-  second line over the first: a channel may differ by a step there. Both themes come out alike.
+  where two smoothed lines overlapped is shaded from the paper once, where the firmware blended
+  the second line over the first: a channel may differ by a step there. Both themes come out
+  alike.
