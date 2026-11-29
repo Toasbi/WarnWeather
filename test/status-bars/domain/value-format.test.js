@@ -96,6 +96,35 @@ test('a number keeps the marks the plugin writes it with', () => {
   assert.equal(vf.numberIn(reading({ number: Infinity })), null);
 });
 
+test('the reading\'s number says what separators its text leaves open', () => {
+  // '21.45' may be a clock time, '1.234' 1234 or 1.234: the number beside the text settles it.
+  assert.deepEqual(vf.numberIn(reading({ short: '21.45 kg', number: 21.45 })),
+    { value: 21.45, lead: '', trail: ' kg', digits: '21.45', point: '.', group: '', fromText: true });
+  assert.deepEqual(vf.numberIn(reading({ short: '1.234', number: 1234 })),
+    { value: 1234, lead: '', trail: '', digits: '1.234', point: ',', group: '.', fromText: true });
+  assert.deepEqual(vf.numberIn(reading({ short: '-12,345', number: -12.345 })),
+    { value: -12.345, lead: '-', trail: '', digits: '12,345', point: ',', group: '', fromText: true });
+  assert.equal(vf.numberIn(reading({ short: '1.234', number: 12.34 })).fromText, false,
+    'a number neither reading writes: the number with its unit');
+  assert.equal(vf.numberIn(reading({ short: '21.45', number: -21.45 })).fromText, false, 'nor one of the other sign');
+  assert.equal(vf.numberIn(reading({ short: '21.45 kg' })), null, 'no number: words');
+  const rows = [
+    [{ short: '21.45 kg', number: 21.45 }, '', '1', '21.5 kg'],
+    [{ short: '21.45 kg', number: 21.45 }, 'bare', '0', '21'],
+    [{ short: '1.234', number: 1.234 }, '', '2', '1.23'],
+    [{ short: '1.234', number: 1234 }, '', '0', '1.234', 'its thousands set off as it sets them'],
+    [{ short: '1.234', number: 1234 }, '', '1', '1.234,0'],
+    [{ short: '19.45', number: 1945 }, '', '0', '19.45', 'neither: the text as sent'],
+    [{ short: '21.45 kg' }, '', '1', '21.45 kg', 'no number: the text as sent']
+  ];
+  rows.forEach(([fields, format, dec, text, why]) => {
+    assert.equal(written(fields, format, dec), text, JSON.stringify(fields) + ' ' + (format || 'Auto') + ' '
+      + (dec || 'As sent') + (why ? ': ' + why : ''));
+  });
+  assert.deepEqual(vf.formatsOf(reading({ short: '21.45 kg', number: 21.45 })), ['', 'bare', 'short'],
+    'its unit from the text');
+});
+
 test('Format and Decimals write a number, its marks and sign kept', () => {
   const rows = [
     // Auto with each Decimals: As sent is the plugin's digits (canvas round 33's chips).

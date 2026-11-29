@@ -122,16 +122,44 @@
     }
 
     /**
+     * @param {string} digits A number's digits with their separators, whose point digitsValue is
+     *   not sure of ('21.45', '1.234'). @param {boolean} negative Whether a minus comes before them.
+     * @param {*} n The reading's number beside them.
+     * @returns {?{value: number, point: string, group: string}} What they say where that number
+     *   settles it: read with their last separator as the point, or as a whole number in groups
+     *   of three, whichever writes the number; else null.
+     */
+    function settledDigits(digits, negative, n) {
+        var dot = Math.max(digits.lastIndexOf('.'), digits.lastIndexOf(','));
+        var point = digits.charAt(dot);
+        var whole = digits.slice(0, dot);
+        var readings = [];
+        if (typeof n !== 'number' || !isFinite(n)) { return null; }
+        if (whole.indexOf(point) < 0 && /^\d+$|^\d{1,3}(?:[.,]\d{3})+$/.test(whole)) {
+            readings.push({value: Number(whole.replace(/\D/g, '') + '.' + digits.slice(dot + 1)), point: point,
+                group: whole.replace(/\d/g, '').charAt(0)});
+        }
+        if (digits.replace(/\d/g, '').split(point).join('') === '' && /^\d{1,3}(?:[.,]\d{3})+$/.test(digits)) {
+            readings.push({value: Number(digits.replace(/\D/g, '')), point: point === '.' ? ',' : '.', group: point});
+        }
+        return readings.filter(function (read) {
+            return sentText(negative ? -read.value : read.value) === sentText(n);
+        })[0] || null;
+    }
+
+    /**
      * @param {?Object} reading A reading (plugin-value-reads.js valueOf), or null for none.
      * @returns {?MarkedNumber} The number it shows, with its marks: its short text's where that
-     *   is one number (TEXT_NUMBER, digitsValue), else its number's with its unit
-     *   (plugin-values.js unitAfter) and the digits as sent; null where it carries none.
+     *   is one number (TEXT_NUMBER, digitsValue, or settledDigits where the reading's number says
+     *   what its separators are), else its number's with its unit (plugin-values.js unitAfter)
+     *   and the digits as sent; null where it carries none.
      */
     function numberIn(reading) {
         var short = reading ? pluginValues.oneLine(reading.short) : '';
         var match = TEXT_NUMBER.exec(short);
-        var parsed = match ? digitsValue(match[2], match[1], match[3]) : null;
         var n = reading ? reading.number : null;
+        var parsed = match ? digitsValue(match[2], match[1], match[3])
+            || settledDigits(match[2], /[\-−]/.test(match[1]), n) : null;
         if (parsed) {
             return {value: /[\-−]/.test(match[1]) ? -parsed.value : parsed.value, lead: match[1],
                 trail: match[3], digits: match[2], point: parsed.point, group: parsed.group, fromText: true};
