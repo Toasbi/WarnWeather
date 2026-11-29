@@ -1439,8 +1439,8 @@
         if (at.pick !== 'item' || source.instance || !pluginValues.whichMayOffer(source)) { return false; }
         entry = pluginValues.keptInstance(entries[source.position - 1] || {}) ? entries[source.position - 1]
             : entries.filter(pluginValues.keptInstance)[0];
-        return entry ? changeValue(S, at, { position: 0, id: entry.id, name: entry.name.slice(0, pluginSlots.NAME_MAX) })
-            : false;
+        return entry ? changeValue(S, at, { position: 0, id: entry.id,
+            name: pluginSlots.cutText(entry.name, pluginSlots.NAME_MAX) }) : false;
     }
 
     /**
@@ -1463,7 +1463,9 @@
         entry = (entriesOf(source) || []).filter(function (one) {
             return one.id === id && pluginValues.keptInstance(one);
         })[0];
-        if (entry) { return changeValue(S, at, { position: 0, id: id, name: entry.name.slice(0, pluginSlots.NAME_MAX) }); }
+        if (entry) {
+            return changeValue(S, at, { position: 0, id: id, name: pluginSlots.cutText(entry.name, pluginSlots.NAME_MAX) });
+        }
         return id === source.instance;
     }
 
@@ -1740,9 +1742,9 @@
         var id = pluginValues.valueId(it.category, it.item, property);
         var listedValue = valueIn(plugin, id);
         return { source: plugin.uuid.toLowerCase(), path: id, position: place.position, id: place.instance,
-            name: place.entry.slice(0, pluginSlots.NAME_MAX), format: '', decimals: decimals || '',
-            pluginName: String(plugin.name).slice(0, pluginSlots.NAME_MAX),
-            valueName: (listedValue ? listedValue.label : labelOf(property)).slice(0, pluginSlots.NAME_MAX) };
+            name: pluginSlots.cutText(place.entry, pluginSlots.NAME_MAX), format: '', decimals: decimals || '',
+            pluginName: pluginSlots.cutText(plugin.name, pluginSlots.NAME_MAX),
+            valueName: pluginSlots.cutText(listedValue ? listedValue.label : labelOf(property), pluginSlots.NAME_MAX) };
     }
 
     /**

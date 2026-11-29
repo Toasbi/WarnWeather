@@ -34,6 +34,33 @@ test('the values setting writes each value\'s fields and reads them back', () =>
   assert.deepEqual(slots.valuesOf(text), values);
 });
 
+test('another app\'s names keep their value whole, whatever they hold', () => {
+  // A value's fields are joined with '!' and the values with '~', which another app's names may
+  // hold: each part of the path is URI-encoded, as an id and a name are.
+  const odd = value({ path: 'kwh~today/now!/min%max', pluginName: 'Strom ~!', valueName: '50%' });
+  const text = slots.formatValues([odd, value({ position: 2 })]);
+  assert.equal(text.split('~').length, 2, 'two values, a ~ between them alone');
+  assert.equal(text.split('~')[0].split('!')[1], 'kwh%7Etoday/now%21/min%25max');
+  assert.deepEqual(slots.valuesOf(text), [odd, value({ position: 2 })]);
+  // A plugin that names its category to look like a second value of another plugin's reads
+  // its own value, and no other.
+  const posing = value({ path: 'x~' + PHONE + '!calendar/event/title' });
+  assert.deepEqual(slots.valuesOf(slots.formatValues([posing])), [posing]);
+  assert.equal(slots.valuesOf(HUE + '!home%2Fx/room_lights/on!1')[0], null, 'a part that holds a / is no part');
+});
+
+test('a name cut to its room keeps its characters whole, and a half one another app sent goes', () => {
+  const name = 'a'.repeat(slots.NAME_MAX - 1) + '\ud83c\udf82 im Garten';
+  const exact = value({ position: 0, id: 'room 3', name: name, pluginName: 'Lamp \ud83d', valueName: '\udca1 on' });
+  const read = slots.valuesOf(slots.formatValues([exact]))[0];
+  assert.equal(read.name, 'a'.repeat(slots.NAME_MAX - 1), 'the emoji that does not fit goes whole');
+  assert.equal(read.pluginName, 'Lamp \ufffd');
+  assert.equal(read.valueName, '\ufffd on');
+  assert.equal(slots.cutText('ab\ud83c\udf82', 3), 'ab');
+  assert.equal(slots.cutText('ab\ud83c\udf82', 4), 'ab\ud83c\udf82');
+  assert.equal(slots.textOf('x'.repeat(slots.TEXT_MAX - 1) + '\ud83c\udf82'), 'x'.repeat(slots.TEXT_MAX - 1));
+});
+
 test('a value that is not well-formed reads as none, and the tokens after it keep their values', () => {
   const good = slots.formatValues([value({})]);
   const read = slots.valuesOf(['not-a-uuid!home/room_lights/on!1', HUE + '!home/room_lights!1', good,

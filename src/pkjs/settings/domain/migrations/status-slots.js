@@ -233,7 +233,7 @@ function movePluginValueOntoValues(blob) {
         // A slot already on its values keeps them: it read none of the old parts.
         if (typeof blob[keys.values] !== 'string') {
             blob[keys.values] = value ? pluginSlots.formatValues([value]) : '';
-            if (label) { blob[keys.text] = pluginSlots.asText(label).slice(0, pluginSlots.TEXT_MAX); }
+            if (label) { blob[keys.text] = pluginSlots.cutText(pluginSlots.asText(label), pluginSlots.TEXT_MAX); }
             else { delete blob[keys.text]; }
             if (value && blob[key] === 'pluginValue' && !pluginValues.readsLive(pluginSlots.sourceOfValue(value))) {
                 plugin = pluginSlots.pluginOf(value).toLowerCase();

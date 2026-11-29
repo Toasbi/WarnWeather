@@ -19,7 +19,8 @@
 //           decimals  '' for As sent, or '0' to '3'.
 //           names     The plugin's name and the value's, '/' between them, which the page shows
 //                     before the plugin is read.
-//           Every free text in it (an id, a name) is URI-encoded, '!' and '~' too.
+//           Every free text in it (each part of the path, an id, a name) is URI-encoded, '!'
+//           and '~' too, which another app's names may hold.
 //
 // A slot that kept the settings before these (its plugin, value, Which, label and Updates) took
 // them as its one value and its words in 3.7.0 (settings/domain/migrations/status-slots.js
@@ -95,12 +96,27 @@
      */
 
     /**
+     * @param {string} text A text, another app's or the user's.
+     * @param {number} max The most characters (UTF-16 units) it keeps.
+     * @returns {string} Its first max characters, less half of a character that would not fit
+     *   whole (an emoji's first unit), which encodeURIComponent refuses.
+     */
+    function cutText(text, max) {
+        var out = String(text).slice(0, max);
+        return /[\ud800-\udbff]$/.test(out) ? out.slice(0, -1) : out;
+    }
+
+    /**
      * @param {string} text A free text.
      * @returns {string} It URI-encoded, with the two separators too, which encodeURIComponent
-     *   leaves as they are.
+     *   leaves as they are; a half character another app sent is a U+FFFD, where
+     *   encodeURIComponent would throw.
      */
     function enc(text) {
-        return encodeURIComponent(text).replace(/!/g, '%21').replace(/~/g, '%7E');
+        var whole = text.replace(/[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g, function (c) {
+            return c.length === 2 ? c : '\ufffd';
+        });
+        return encodeURIComponent(whole).replace(/!/g, '%21').replace(/~/g, '%7E');
     }
 
     /**
@@ -125,12 +141,16 @@
     }
 
     /**
-     * @param {*} path A value's path as stored.
-     * @returns {boolean} Whether it is 'category/item/property', each part there.
+     * @param {*} path A value's path as stored: its parts URI-encoded (formatValue).
+     * @returns {?string} The path, 'category/item/property' with each part there; null where it
+     *   is not one.
      */
-    function pathOk(path) {
-        var parts = typeof path === 'string' ? path.split('/') : [];
-        return parts.length === 3 && Boolean(parts[0]) && Boolean(parts[1]) && Boolean(parts[2]);
+    function pathOf(path) {
+        var parts = typeof path === 'string' ? path.split('/').map(dec) : [];
+        var ok = parts.length === 3 && parts.every(function (part) {
+            return Boolean(part) && part.indexOf('/') === -1;
+        });
+        return ok ? parts.join('/') : null;
     }
 
     /**
@@ -149,8 +169,8 @@
             pluginName: dec(names[0] || '') || '', valueName: dec(names[1] || '') || '' };
         var exact;
         if (complication !== null) { return value; }
-        if (!UUID.test(source) || !pathOk(fields[1])) { return null; }
-        value.path = fields[1];
+        value.path = pathOf(fields[1]);
+        if (!UUID.test(source) || value.path === null) { return null; }
         if (POSITION.test(place)) {
             value.position = Number(place);
             return value;
@@ -159,7 +179,7 @@
         value.id = exact.length === 2 ? dec(exact[0]) : null;
         if (!pluginValues.instanceIdOk(value.id)) { return null; }
         value.position = 0;
-        value.name = (dec(exact[1]) || '').slice(0, NAME_MAX);
+        value.name = cutText(dec(exact[1]) || '', NAME_MAX);
         return value;
     }
 
@@ -169,10 +189,11 @@
      */
     function formatValue(value) {
         var place = value.position > 0 ? String(value.position) : EXACT + enc(value.id) + EXACT
-            + enc(value.name.slice(0, NAME_MAX));
+            + enc(cutText(value.name, NAME_MAX));
         var names = value.pluginName || value.valueName ? enc(value.pluginName) + NAMES_SEP + enc(value.valueName) : '';
-        return [value.source, value.path, complicationOf(value.source) === null ? place : '', value.format,
-            value.decimals, names].join(FIELD_SEP).replace(/!+$/, '');
+        var plugin = complicationOf(value.source) === null;
+        return [value.source, plugin ? value.path.split('/').map(enc).join('/') : '', plugin ? place : '',
+            value.format, value.decimals, names].join(FIELD_SEP).replace(/!+$/, '');
     }
 
     /**
@@ -199,7 +220,7 @@
      * @returns {string} The slot text: at most TEXT_MAX characters; TEXT_DEFAULT where none is set.
      */
     function textOf(text) {
-        return typeof text === 'string' && text !== '' ? text.slice(0, TEXT_MAX) : TEXT_DEFAULT;
+        return typeof text === 'string' && text !== '' ? cutText(text, TEXT_MAX) : TEXT_DEFAULT;
     }
 
     /**
@@ -323,6 +344,7 @@
         TEXT_MAX: TEXT_MAX,
         NAME_MAX: NAME_MAX,
         TEXT_DEFAULT: TEXT_DEFAULT,
+        cutText: cutText,
         enc: enc,
         valuesOf: valuesOf,
         formatValues: formatValues,
