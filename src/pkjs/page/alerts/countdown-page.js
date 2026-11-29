@@ -16,9 +16,18 @@
 // The words are written here once for every countdown: what each kind shows (SHOWS, the canvas's
 // words for Add a plugin countdown), each dialog's intro (INTROS) and its hints, verb first.
 //
+// Its Values card: the kind's presets, a radio button each (presetsBlock), then under More
+// options Count down to, the text card, Show seconds and Bold. The text card is the Plugin value
+// page's (plugin-value-page.js addOwner: CARD_OWNER), kept in the Plugin value parts of the
+// countdown's setting, each not set its kind's first preset's (countdown-settings.js
+// storedPreset). A preset takes the card's text and values, keeping its Look and icon; one of
+// another item counts down to that item's first time. Another time to count down to takes the
+// card along (retarget).
+//
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings page
-// (scripts/build-config-page.js APP_FILES, after countdown-settings.js, on-demand.js, screens.js
-// and alerts-page.js, which it binds while its body runs; window.CountdownPage).
+// (scripts/build-config-page.js APP_FILES, after countdown-settings.js, countdown-text.js,
+// on-demand.js, screens.js, value-cards.js, plugin-value-page.js and alerts-page.js, which it
+// binds while its body runs; window.CountdownPage).
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
@@ -30,6 +39,11 @@
     var screens = node ? require('../../layout/domain/screens.js') : window.Screens;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
+    var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
+    var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
+    var countdownText = node ? require('../../alerts/domain/countdown-text.js') : window.CountdownText;
+    var valueCards = node ? require('../status-bars/value-cards.js') : window.ValueCards;
+    var pluginValuePage = node ? require('../status-bars/plugin-value-page.js') : window.PluginValuePage;
 
     var KINDS = plugins.KINDS;
     var keyOf = settings.keyOf;
@@ -150,6 +164,44 @@
         hide: 'It goes when the event starts.'
     };
 
+    // Count down to's hint: which entries it skips, by kind.
+    var TO_NOTES = {
+        calendar: 'Skips all-day events.',
+        calendarEnhanced: 'Skips all-day events.',
+        flights: 'Skips cancelled flights.',
+        inpostor: 'Counts only parcels that are ready to collect.'
+    };
+
+    // Show seconds' hint for each choice, and Bold's for Always.
+    var SECONDS_HINTS = {
+        never: 'Counts down in minutes only, like <b>25\'</b>.',
+        lastMinute: 'Only the last minute counts down in seconds, like <b>42s</b>. Your watch wakes every second '
+            + 'only then.',
+        always: 'Counts down in seconds the whole time it shows, like <b>24\'30s</b>. Your watch wakes every '
+            + 'second while it shows, which uses more battery.'
+    };
+    var BOLD_HINT = 'The alert text shows in bold.';
+    var SECONDS_CHOICES = Object.keys(settings.SECONDS).map(function (code) { return settings.SECONDS[code]; });
+
+    // The text card's words (plugin-value-page.js CardWords), the name of the value of the time it
+    // counts down to as Time until, and what each kind's values are of, for a value's screen
+    // (cardFoot).
+    var CARD_WORDS = {
+        label: 'Alert text',
+        help: 'To insert a value at the cursor, tap Add value. To change a value\'s format, tap it above or in '
+            + 'the alert text. In a narrow slot, the watch shortens a long name so that the time fits.',
+        fullValues: 'An alert can show up to 4 values. To add another, remove one.',
+        fullText: 'The alert text has no room for another value. To add one, shorten the text.',
+        fullRoom: 'There isn\'t enough space left in the alert text. To make space, remove a value.',
+        shown: 'Already in the alert text'
+    };
+    var TIME_LEFT = 'Time left';
+    var ENTRIES = {
+        timer: 'timer', pomodoro: 'focus or break', calendar: 'event', calendarEnhanced: 'event',
+        countdowns: 'date', flights: 'flight', swissTrains: 'train', stroyCommute: 'departure', laLiga: 'match',
+        tide: 'tide', ukGrid: 'half-hour', inpostor: 'parcel'
+    };
+
     // Show when's choices (minutes before), and the intervals offered, from a kind's fastest.
     var LEADS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 720, 1440];
     var EVERIES = [30, 60, 120, 180, 300, 600, 900, 1800, 3600, 7200, 10800, 21600];
@@ -164,7 +216,7 @@
 
     var ACTS = {
         off: 'countdownOff', tick: 'countdownTick', day: 'countdownDay', addRange: 'countdownHoursAdd',
-        removeRange: 'countdownHoursRemove', remove: 'countdownRemove'
+        removeRange: 'countdownHoursRemove', remove: 'countdownRemove', preset: 'countdownPreset'
     };
 
     /**
@@ -348,13 +400,15 @@
      * @param {{key: string, what: string}} args The dialog's countdown, and what: 'lead' (Show
      *   when from a time before), 'active' (while it's active), 'end' (While it's on), 'checks'
      *   (Check when and its interval), 'live' (a plugin of the Pebble app's own), 'hours' (days
-     *   and time ranges: On a schedule, or a countdown that shows only in its hours).
+     *   and time ranges: On a schedule, or a countdown that shows only in its hours), 'tos' (more
+     *   than one time to count down to).
      * @returns {boolean}
      */
     function has(S, env, args) {
         var kind = kindByKey(args.key);
         if (!kind) { return false; }
         switch (args.what) {
+        case 'tos': return kind.to.length > 1;
         case 'lead': return kind.lead !== null;
         case 'active': return kind.show === 'active';
         case 'end': return kind.end !== null;
@@ -382,6 +436,9 @@
             S[key + 'WhileOn'] = countdown.whileOn || plugins.WHILE_ON[0];
             S[key + 'Check'] = countdown.check || '';
             S[key + 'Every'] = String(countdown.every);
+            S[key + 'CountTo'] = countdown.to.id;
+            S[key + 'Seconds'] = countdown.seconds;
+            S[key + 'Bold'] = countdown.bold ? 'always' : 'off';
             for (var n = 1; n <= HOURS_MAX; n++) {
                 var range = countdown.hours[n - 1];
                 S[key + 'From' + n] = range ? String(range[0]) : '';
@@ -392,7 +449,8 @@
 
     /**
      * A change of one of a dialog's page-only rows (onChange 'countdownField'): its field, packed.
-     * A value the field can't hold changes nothing.
+     * A value the field can't hold changes nothing. Another time to count down to takes the text
+     * card along (retarget).
      * @param {Object} S Settings. @param {*} oldV Before. @param {*} newV The value picked.
      * @param {Object} env Platform env. @param {string} key The row's key.
      * @param {{key: string, field: string}} args The countdown and the field.
@@ -401,8 +459,15 @@
     function fieldPicked(S, oldV, newV, env, key, args) {
         var countdown = countdownAt(S, args.key);
         var n = Number(newV);
+        var to = countdown ? plugins.toOf(countdown.kind, newV) : null;
         if (!countdown) { return; }
-        if (args.field === 'replace') {
+        if (args.field === 'to' && to && to.id !== countdown.to.id) {
+            retarget(S, countdown, to);
+        } else if (args.field === 'seconds' && SECONDS_CHOICES.indexOf(newV) !== -1) {
+            countdown.seconds = newV;
+        } else if (args.field === 'bold' && (newV === 'off' || newV === 'always')) {
+            countdown.bold = newV === 'always';
+        } else if (args.field === 'replace') {
             countdown.replace = Boolean(newV);
         } else if (args.field === 'lead' && countdown.lead !== null && n >= 1 && n <= plugins.LEAD_MAX) {
             countdown.lead = n;
@@ -418,6 +483,325 @@
         }
         store(S, countdown);
     }
+
+    /**
+     * @param {Object} kind A kind. @param {number} i One of its presets.
+     * @returns {string} The item the preset's values are of: its own, else the kind's.
+     */
+    function presetItem(kind, i) {
+        var first = kind.presets[i].values[0];
+        return (first && first[2]) || kind.item;
+    }
+
+    /**
+     * @param {Object} kind A kind. @param {string} item One of the items it reads.
+     * @returns {?Object} The first Count down to choice read from that item; null for none.
+     */
+    function firstTo(kind, item) {
+        return kind.to.filter(function (to) { return plugins.itemOf(kind, to) === item; })[0] || null;
+    }
+
+    /**
+     * @param {Object} kind A kind. @param {Object} to One of its Count down to choices.
+     * @returns {string} The path of the time it counts down to ('category/item/property').
+     */
+    function timePath(kind, to) {
+        return kind.category + '/' + plugins.itemOf(kind, to) + '/' + to.id;
+    }
+
+    /**
+     * @param {Object} kind A kind. @param {Array<?Object>} values Values of a text card.
+     * @param {Object} from A Count down to choice. @param {Object} to Another of the same item.
+     * @returns {Array<?Object>} The values, each of `from`'s time now of `to`'s (and named as the
+     *   phone lists it again).
+     */
+    function moveTime(kind, values, from, to) {
+        var was = timePath(kind, from);
+        return values.map(function (v) {
+            return v && v.source === kind.plugin && v.path === was
+                ? Object.assign({}, v, { path: timePath(kind, to), valueName: '' }) : v;
+        });
+    }
+
+    /**
+     * A preset as a countdown that counts down to `to` takes it: one that names no time of its own
+     * (countdown-plugins.js presets `to`) and is of `to`'s item counts down to `to` too, wherever
+     * it counts down to its item's first time; any other is as the kind sets it.
+     * @param {Object} kind A kind. @param {number} i One of its presets.
+     * @param {Object} to The countdown's Count down to.
+     * @returns {Object} Its text card (plugin-value-slots.js SlotModel).
+     */
+    function presetOf(kind, i, to) {
+        var preset = settings.presetSlot(kind, i);
+        var own = firstTo(kind, presetItem(kind, i));
+        if (!kind.presets[i].to && own && own !== to && plugins.itemOf(kind, own) === plugins.itemOf(kind, to)) {
+            preset.values = moveTime(kind, preset.values, own, to);
+        }
+        return preset;
+    }
+
+    /**
+     * @param {Object} kind A kind. @param {number} i One of its presets.
+     * @param {Object} to The countdown's Count down to.
+     * @returns {?Object} The Count down to choice picking the preset sets: the time it names, else
+     *   `to` where the preset is of its item, else its item's first; null for none.
+     */
+    function presetTo(kind, i, to) {
+        var item = presetItem(kind, i);
+        if (kind.presets[i].to) { return plugins.toOf(kind, kind.presets[i].to); }
+        return item === plugins.itemOf(kind, to) ? to : firstTo(kind, item);
+    }
+
+    /**
+     * @param {Object} kind A kind. @param {Object} to One of its Count down to choices.
+     * @returns {number} The preset a text card takes for `to` where it takes another: the first that
+     *   names it, else the first that names no time and is of its item; -1 for none.
+     */
+    function presetFor(kind, to) {
+        var named = -1;
+        var first = -1;
+        kind.presets.forEach(function (preset, i) {
+            if (named === -1 && preset.to === to.id) { named = i; }
+            if (first === -1 && !preset.to && presetItem(kind, i) === plugins.itemOf(kind, to)) { first = i; }
+        });
+        return named !== -1 ? named : first;
+    }
+
+    /**
+     * Write a preset's text and values into a countdown's text card; its Look and icon stay.
+     * @param {Object} S Settings (written). @param {Object} kind The countdown's kind.
+     * @param {number} i The preset. @param {Object} to The Count down to it takes it for (presetOf).
+     * @returns {void}
+     */
+    function writePreset(S, kind, i, to) {
+        var keys = catalog.pluginValueKeys(keyOf(kind.id));
+        var preset = presetOf(kind, i, to);
+        S[keys.text] = preset.text;
+        S[keys.values] = pluginSlots.formatValues(preset.values);
+    }
+
+    /**
+     * Count down to another time, the text card along: a card that is a preset naming the time it
+     * counted down to, or one of another item, takes the new time's preset (presetFor); any other
+     * keeps its text, its values of the old time now of the new, where it shows the new time
+     * nowhere yet.
+     * @param {Object} S Settings (written). @param {Object} countdown The countdown (its `to` moves).
+     * @param {Object} to One of its kind's times.
+     * @returns {void}
+     */
+    function retarget(S, countdown, to) {
+        var kind = countdown.kind;
+        var at = presetAt(countdown);
+        var fresh;
+        var shows = countdown.text.values.some(function (v) {
+            return v && v.source === kind.plugin && v.path === timePath(kind, to);
+        });
+        if ((at !== -1 && kind.presets[at].to) || plugins.itemOf(kind, to) !== plugins.itemOf(kind, countdown.to)) {
+            fresh = presetFor(kind, to);
+            if (fresh !== -1) { writePreset(S, kind, fresh, to); }
+        } else if (!shows) {
+            S[catalog.pluginValueKeys(keyOf(kind.id)).values] = pluginSlots.formatValues(
+                moveTime(kind, countdown.text.values, countdown.to, to));
+        }
+        countdown.to = to;
+    }
+
+    /**
+     * @param {Object} card A text card (plugin-value-slots.js SlotModel).
+     * @param {Object} preset A preset's (presetOf).
+     * @returns {boolean} Whether the card is the preset: the same text, and the same values, each
+     *   read the same way (its source, path, Format and Decimals).
+     */
+    function samePreset(card, preset) {
+        return card.text === preset.text && card.values.length === preset.values.length
+            && card.values.every(function (v, i) {
+                var p = preset.values[i];
+                return Boolean(v) && v.source === p.source && v.path === p.path && v.format === p.format
+                    && v.decimals === p.decimals;
+            });
+    }
+
+    /**
+     * @param {Object} countdown A countdown.
+     * @returns {number} The preset its text card is (samePreset, presetOf its Count down to), -1
+     *   for none.
+     */
+    function presetAt(countdown) {
+        var at = -1;
+        countdown.kind.presets.forEach(function (preset, i) {
+            if (at === -1 && samePreset(countdown.text, presetOf(countdown.kind, i, countdown.to))) { at = i; }
+        });
+        return at;
+    }
+
+    /**
+     * The Values card's presets (block 'countdownPresets'): a radio button for each of the kind's,
+     * the one the text card is selected (none for a card of the user's own).
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {Object} userData Page userData.
+     * @param {{key: string}} args The dialog's countdown.
+     * @returns {string} HTML.
+     */
+    function presetsBlock(S, env, userData, args) {
+        var countdown = countdownAt(S, args.key);
+        var on;
+        if (!countdown) { return ''; }
+        on = presetAt(countdown);
+        return valueCards.ticksHtml({ arg: args.key, act: { tick: ACTS.preset }, radio: 'Presets', foot: '',
+            rows: countdown.kind.presets.map(function (preset, i) {
+                return { kind: 'tick', name: preset.name, shown: '', on: i === on, note: '', off: false, under: false,
+                    pick: String(i), format: null, decimals: null };
+            }) });
+    }
+
+    /**
+     * A preset picked (action 'countdownPreset'): the text card takes it (presetOf), and Count down
+     * to the time it counts down to (presetTo).
+     * @param {string} arg 'key/n', the first preset 0. @param {Object} S Settings.
+     * @returns {?{focus: string[]}} The preset to focus again; null for none.
+     */
+    function presetPicked(arg, S) {
+        var parts = String(arg).split('/');
+        var countdown = countdownAt(S, parts[0]);
+        var i = Number(parts[1]);
+        var kind = countdown ? countdown.kind : null;
+        var to;
+        if (!kind || !(i >= 0 && i < kind.presets.length) || i % 1) { return null; }
+        to = presetTo(kind, i, countdown.to);
+        if (!to) { return null; }
+        writePreset(S, kind, i, to);
+        countdown.to = to;
+        store(S, countdown);
+        return { focus: ['[data-action="' + ACTS.preset + '"][data-action-arg="' + arg + '"]'] };
+    }
+
+    /**
+     * A part of a countdown's text card not set (defaults resolver 'countdownCard'): its kind's
+     * first preset's (countdown-settings.js storedPreset).
+     * @param {Object} env Platform env. @param {{key: string, part: string}} args The countdown and
+     *   the part (countdown-settings.js CARD_PARTS).
+     * @returns {(string|undefined)} The part; undefined for no countdown.
+     */
+    function cardDefault(env, args) {
+        var kind = kindByKey(args.key);
+        return kind ? settings.storedPreset(kind, 0)[args.part] : undefined;
+    }
+
+    /**
+     * Whether a card of a countdown's dialog opens with its More options out (when resolver
+     * 'countdownOwn'): Values while the text card is none of the kind's presets, its Look or icon
+     * is not the kind's, or it counts down to another time, or shows seconds or bold, otherwise
+     * than the kind starts; Show in while Replace slot text is off.
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{key: string, card: string}} args The countdown, and the card: 'values' or 'showIn'.
+     * @returns {boolean}
+     */
+    function own(S, env, args) {
+        var countdown = countdownAt(S, args.key);
+        var start;
+        if (!countdown) { return false; }
+        if (args.card === 'showIn') { return !countdown.replace; }
+        start = settings.storedPreset(countdown.kind, 0);
+        return presetAt(countdown) === -1 || countdown.text.look !== start.look || countdown.text.icon !== start.icon
+            || countdown.to.id !== countdown.kind.to[0].id || countdown.seconds !== settings.SECONDS_DEFAULT
+            || countdown.bold;
+    }
+
+    /**
+     * Count down to's list (options resolver 'countdownTos'): the kind's times.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
+     *   dialog's countdown.
+     * @returns {Array<Array>} [label, value] options.
+     */
+    function toOptions(S, env, args) {
+        var kind = kindByKey(args.key);
+        return kind ? kind.to.map(function (to) { return [to.name, to.id]; }) : [];
+    }
+
+    /**
+     * Count down to's hint (hint resolver 'countdownToHint'): which entries it skips (TO_NOTES);
+     * where the kind has one time, which, first.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
+     *   dialog's countdown.
+     * @returns {?string} HTML, or null for none.
+     */
+    function toHint(S, env, args) {
+        var countdown = countdownAt(S, args.key);
+        var note;
+        if (!countdown) { return null; }
+        note = TO_NOTES[countdown.kind.id] || '';
+        if (countdown.kind.to.length > 1) { return note ? html.esc(note) : null; }
+        return html.esc(countdown.to.name + (note ? '. ' + note : ''));
+    }
+
+    /**
+     * Show seconds' hint for the choice it shows (hint resolver 'countdownSecondsHint').
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{value: string}} args The row's value.
+     * @returns {?string} HTML, or null for none.
+     */
+    function secondsHint(S, env, args) {
+        return Object.prototype.hasOwnProperty.call(SECONDS_HINTS, args.value) ? SECONDS_HINTS[args.value] : null;
+    }
+
+    /**
+     * Bold's hint for the choice it shows (hint resolver 'countdownBoldHint'): Always's.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{value: string}} args The row's value.
+     * @returns {?string} HTML, or null for none.
+     */
+    function boldHint(S, env, args) {
+        return args.value === 'always' ? BOLD_HINT : null;
+    }
+
+    /**
+     * The bytes the watch fits a countdown's text to (CardOwner capOf): countdown-text.js capOf, by
+     * its Show seconds.
+     * @param {Object} S Settings. @param {string} key The countdown's setting.
+     * @returns {number}
+     */
+    function cardCap(S, key) {
+        return countdownText.capOf(countdownAt(S, key).seconds);
+    }
+
+    /**
+     * The item a countdown's text card's values are of (CardOwner itemOf): its Count down to's.
+     * @param {Object} S Settings. @param {string} key The countdown's setting.
+     * @returns {{plugin: string, category: string, item: string, name: string}}
+     */
+    function cardItem(S, key) {
+        var countdown = countdownAt(S, key);
+        var kind = countdown.kind;
+        return { plugin: kind.plugin, category: kind.category, item: plugins.itemOf(kind, countdown.to),
+            name: kind.name };
+    }
+
+    /**
+     * A countdown's value as its text card names it (CardOwner nameOf): the time it counts down to,
+     * as Time until, is Time left (TIME_LEFT); any other by its name.
+     * @param {Object} S Settings. @param {string} key The countdown's setting.
+     * @param {?Object} value The value. @param {string} name Its name as a slot's card gives it.
+     * @returns {string}
+     */
+    function cardName(S, key, value, name) {
+        var countdown = countdownAt(S, key);
+        var kind = countdown.kind;
+        var path = kind.category + '/' + plugins.itemOf(kind, countdown.to) + '/' + countdown.to.id;
+        return value && value.source === kind.plugin && value.path === path && value.format === 'until' ? TIME_LEFT : name;
+    }
+
+    /**
+     * A countdown's value's screen's foot (CardOwner footOf): which entry the value is of.
+     * @param {Object} S Settings. @param {string} key The countdown's setting.
+     * @returns {string} HTML.
+     */
+    function cardFoot(S, key) {
+        var kind = countdownAt(S, key).kind;
+        var entry = ENTRIES[kind.id] || 'entry';
+        return html.esc('The countdown shows this value for ' + (kind.show === 'active' ? 'the active ' + entry
+            : 'the ' + entry + ' it counts down to') + '.');
+    }
+
+    /** Every countdown's text card (plugin-value-page.js addOwner). */
+    var CARD_OWNER = { words: CARD_WORDS, capOf: cardCap, itemOf: cardItem, nameOf: cardName, footOf: cardFoot };
+    KINDS.forEach(function (kind) { pluginValuePage.addOwner(keyOf(kind.id), CARD_OWNER); });
 
     /**
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
@@ -591,15 +975,19 @@
 
     /**
      * Remove countdown (action 'countdownRemove'): out of the list, its settings back to its
-     * kind's, and its dialog closes.
+     * kind's, its text card too, and its dialog closes.
      * @param {string} key The countdown's setting. @param {Object} S Settings.
      * @returns {?{back: boolean}} Step back from the dialog; null for no countdown.
      */
     function removePicked(key, S) {
         var kind = kindByKey(key);
+        var keys = catalog.pluginValueKeys(key);
+        var start;
         if (!kind) { return null; }
+        start = settings.storedPreset(kind, 0);
         storeList(S, settings.listOf(S).filter(function (id) { return id !== kind.id; }));
         S[key] = undefined;
+        settings.CARD_PARTS.forEach(function (part) { S[keys[part]] = start[part]; });
         return { back: true };
     }
 
@@ -872,6 +1260,12 @@
         PConf.hintResolvers.register('countdownEveryHint', everyHint);
         PConf.optionsResolvers.register('countdownTimes', timeOptions);
         PConf.optionsResolvers.register('countdownAddKinds', addOptions);
+        PConf.optionsResolvers.register('countdownTos', toOptions);
+        PConf.hintResolvers.register('countdownToHint', toHint);
+        PConf.hintResolvers.register('countdownSecondsHint', secondsHint);
+        PConf.hintResolvers.register('countdownBoldHint', boldHint);
+        PConf.whenResolvers.register('countdownOwn', own);
+        PConf.defaultsResolvers.register('countdownCard', cardDefault);
         PConf.onChange.register('countdownField', fieldPicked);
         PConf.onChange.register('countdownTimePicked', timePicked);
         PConf.onChange.register('countdownAdded', addPicked);
@@ -882,6 +1276,7 @@
         PConf.blocks.register('countdownDays', daysBlock);
         PConf.blocks.register('countdownHours', hoursBlock);
         PConf.blocks.register('countdownAddRow', addRowBlock);
+        PConf.blocks.register('countdownPresets', presetsBlock);
     }
     if (PConf && PConf.actions) {
         PConf.actions[ACTS.off] = offPicked;
@@ -890,6 +1285,7 @@
         PConf.actions[ACTS.addRange] = rangeAdded;
         PConf.actions[ACTS.removeRange] = rangeRemoved;
         PConf.actions[ACTS.remove] = removePicked;
+        PConf.actions[ACTS.preset] = presetPicked;
     }
     if (PConf && PConf.hooks) {
         PConf.hooks.onRender(syncMirrors);
@@ -904,7 +1300,11 @@
         removePicked: removePicked, offPicked: offPicked, tickPicked: tickPicked, dayPicked: dayPicked,
         rangeAdded: rangeAdded, rangeRemoved: rangeRemoved, timeOptions: timeOptions, timePicked: timePicked,
         leadOptions: leadOptions, showWhenHint: showWhenHint, whileOnHint: whileOnHint, checkOptions: checkOptions,
-        checkHint: checkHint, everyLabel: everyLabel, everyOptions: everyOptions, everyHint: everyHint
+        checkHint: checkHint, everyLabel: everyLabel, everyOptions: everyOptions, everyHint: everyHint,
+        CARD_WORDS: CARD_WORDS, TIME_LEFT: TIME_LEFT, SECONDS_HINTS: SECONDS_HINTS, presetsBlock: presetsBlock,
+        presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
+        toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, cardCap: cardCap, cardName: cardName,
+        cardFoot: cardFoot
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.CountdownPage = api; }

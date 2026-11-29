@@ -10191,7 +10191,10 @@
             ],
             "title": "Add values",
             "kickerBy": {
-              "resolver": "pluginValueAddKicker"
+              "resolver": "pluginValueAddKicker",
+              "args": {
+                "slotKey": "@"
+              }
             },
             "onDone": "pluginValueAddDone",
             "onDoneArg": "@",
@@ -10217,6 +10220,14 @@
                 "onChange": "pluginValueAddPlugin",
                 "onChangeArgs": {
                   "slotKey": "@"
+                },
+                "showWhen": {
+                  "not": {
+                    "when": "pluginValueOwned",
+                    "args": {
+                      "slotKey": "@"
+                    }
+                  }
                 }
               },
               {
@@ -13273,7 +13284,223 @@
               },
               {
                 "type": "subheader",
-                "text": "Show in"
+                "text": "Values",
+                "moreOpenWhen": {
+                  "when": "countdownOwn",
+                  "args": {
+                    "key": "@",
+                    "card": "values"
+                  }
+                }
+              },
+              {
+                "type": "block",
+                "block": "countdownPresets",
+                "blockArgs": {
+                  "key": "@"
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@CountTo",
+                "label": "Count down to",
+                "defaultValue": "",
+                "more": true,
+                "optionsFrom": {
+                  "resolver": "countdownTos",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "countdownToHint",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "to"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "tos"
+                  }
+                }
+              },
+              {
+                "type": "readout",
+                "label": "Count down to",
+                "more": true,
+                "hintFrom": {
+                  "resolver": "countdownToHint",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "showWhen": {
+                  "not": {
+                    "when": "countdownHas",
+                    "args": {
+                      "key": "@",
+                      "what": "tos"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "@PluginValueLook",
+                "label": "Look",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "pluginValueLooks"
+                },
+                "optionDisabledWhen": {
+                  "icon": {
+                    "when": "pluginValueNeither",
+                    "args": {
+                      "slotKey": "@"
+                    }
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "pluginValueLookHint",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "onChange": "pluginValueFit",
+                "onChangeArgs": {
+                  "slotKey": "@"
+                },
+                "more": true,
+                "defaultFrom": {
+                  "resolver": "countdownCard",
+                  "args": {
+                    "key": "@",
+                    "part": "look"
+                  }
+                }
+              },
+              {
+                "type": "select",
+                "messageKey": "@PluginValueIcon",
+                "label": "Icon",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "pluginValueIcons",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "pluginValueIconHint",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "pictureFrom": {
+                  "resolver": "pluginValueIconPicture",
+                  "glyph": true
+                },
+                "pickGrid": true,
+                "onChange": "pluginValueIconPicked",
+                "onChangeArgs": {
+                  "slotKey": "@"
+                },
+                "showWhen": {
+                  "key": "@PluginValueLook",
+                  "ne": "text"
+                },
+                "more": true,
+                "defaultFrom": {
+                  "resolver": "countdownCard",
+                  "args": {
+                    "key": "@",
+                    "part": "icon"
+                  }
+                }
+              },
+              {
+                "type": "block",
+                "block": "pluginValueTextCard",
+                "blockArgs": {
+                  "slotKey": "@"
+                },
+                "joinPrevious": "loose",
+                "more": true
+              },
+              {
+                "type": "segmented",
+                "uiOnly": true,
+                "messageKey": "@Seconds",
+                "label": "Show seconds",
+                "defaultValue": "lastMinute",
+                "more": true,
+                "options": [
+                  [
+                    "Never",
+                    "never"
+                  ],
+                  [
+                    "Last minute",
+                    "lastMinute"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "hintFrom": {
+                  "resolver": "countdownSecondsHint"
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "seconds"
+                }
+              },
+              {
+                "type": "segmented",
+                "uiOnly": true,
+                "messageKey": "@Bold",
+                "label": "Bold",
+                "defaultValue": "off",
+                "more": true,
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "hintFrom": {
+                  "resolver": "countdownBoldHint"
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "bold"
+                }
+              },
+              {
+                "type": "subheader",
+                "text": "Show in",
+                "moreOpenWhen": {
+                  "when": "countdownOwn",
+                  "args": {
+                    "key": "@",
+                    "card": "showIn"
+                  }
+                }
               },
               {
                 "type": "block",
@@ -13511,8 +13738,225 @@
                 "type": "hidden",
                 "messageKey": "@",
                 "sticky": false
+              },
+              {
+                "type": "hidden",
+                "messageKey": "@PluginValueText",
+                "sticky": false,
+                "defaultFrom": {
+                  "resolver": "countdownCard",
+                  "args": {
+                    "key": "@",
+                    "part": "text"
+                  }
+                }
+              },
+              {
+                "type": "hidden",
+                "messageKey": "@PluginValueValues",
+                "sticky": false,
+                "defaultFrom": {
+                  "resolver": "countdownCard",
+                  "args": {
+                    "key": "@",
+                    "part": "values"
+                  }
+                }
               }
             ]
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "pluginValueAdd",
+            "sheetArgs": [
+              "countdownTimer",
+              "countdownPomodoro",
+              "countdownCalendar",
+              "countdownCalendarEnhanced",
+              "countdownCountdowns",
+              "countdownFlights",
+              "countdownSwissTrains",
+              "countdownStroyCommute",
+              "countdownLaLiga",
+              "countdownTide",
+              "countdownUkGrid",
+              "countdownInpostor"
+            ],
+            "title": "Add values",
+            "kickerBy": {
+              "resolver": "pluginValueAddKicker",
+              "args": {
+                "slotKey": "@"
+              }
+            },
+            "onDone": "pluginValueAddDone",
+            "onDoneArg": "@",
+            "items": [
+              {
+                "type": "searchSelect",
+                "uiOnly": true,
+                "messageKey": "@PluginValueAddPlugin",
+                "label": "Plugin",
+                "hint": "Select a plugin to see its values.",
+                "sheetLead": "Select a plugin, and then select its values. Plugins under Quick setup come with presets.",
+                "searchNames": true,
+                "defaultValue": "",
+                "dormantValues": [
+                  ""
+                ],
+                "optionsFrom": {
+                  "resolver": "pluginValueAddPlugins",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "onChange": "pluginValueAddPlugin",
+                "onChangeArgs": {
+                  "slotKey": "@"
+                },
+                "showWhen": {
+                  "not": {
+                    "when": "pluginValueOwned",
+                    "args": {
+                      "slotKey": "@"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "subheader",
+                "text": "Values",
+                "moreOpenWhen": {
+                  "when": "pluginValueAddOwn",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "moreKey": "@PluginValueAddPlugin"
+              },
+              {
+                "type": "block",
+                "block": "pluginValueAddPresets",
+                "blockArgs": {
+                  "slotKey": "@"
+                }
+              },
+              {
+                "type": "block",
+                "block": "pluginValueAddValues",
+                "blockArgs": {
+                  "slotKey": "@"
+                },
+                "more": {
+                  "when": "pluginValueAddQuick",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                }
+              }
+            ],
+            "showWhen": {
+              "all": [
+                {
+                  "env": "countdowns"
+                },
+                {
+                  "env": "plugins"
+                }
+              ]
+            }
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "pluginValueValue",
+            "sheetArgs": [
+              "countdownTimer/1",
+              "countdownTimer/2",
+              "countdownTimer/3",
+              "countdownTimer/4",
+              "countdownPomodoro/1",
+              "countdownPomodoro/2",
+              "countdownPomodoro/3",
+              "countdownPomodoro/4",
+              "countdownCalendar/1",
+              "countdownCalendar/2",
+              "countdownCalendar/3",
+              "countdownCalendar/4",
+              "countdownCalendarEnhanced/1",
+              "countdownCalendarEnhanced/2",
+              "countdownCalendarEnhanced/3",
+              "countdownCalendarEnhanced/4",
+              "countdownCountdowns/1",
+              "countdownCountdowns/2",
+              "countdownCountdowns/3",
+              "countdownCountdowns/4",
+              "countdownFlights/1",
+              "countdownFlights/2",
+              "countdownFlights/3",
+              "countdownFlights/4",
+              "countdownSwissTrains/1",
+              "countdownSwissTrains/2",
+              "countdownSwissTrains/3",
+              "countdownSwissTrains/4",
+              "countdownStroyCommute/1",
+              "countdownStroyCommute/2",
+              "countdownStroyCommute/3",
+              "countdownStroyCommute/4",
+              "countdownLaLiga/1",
+              "countdownLaLiga/2",
+              "countdownLaLiga/3",
+              "countdownLaLiga/4",
+              "countdownTide/1",
+              "countdownTide/2",
+              "countdownTide/3",
+              "countdownTide/4",
+              "countdownUkGrid/1",
+              "countdownUkGrid/2",
+              "countdownUkGrid/3",
+              "countdownUkGrid/4",
+              "countdownInpostor/1",
+              "countdownInpostor/2",
+              "countdownInpostor/3",
+              "countdownInpostor/4"
+            ],
+            "titleBy": {
+              "resolver": "pluginValueValueTitle",
+              "args": {
+                "value": "@"
+              }
+            },
+            "kickerBy": {
+              "resolver": "pluginValueValueKicker",
+              "args": {
+                "value": "@"
+              }
+            },
+            "items": [
+              {
+                "type": "block",
+                "block": "pluginValueValueCard",
+                "blockArgs": {
+                  "value": "@"
+                }
+              },
+              {
+                "type": "button",
+                "style": "delete",
+                "label": "Remove value",
+                "action": "pluginValueRemove",
+                "actionArg": "@"
+              }
+            ],
+            "showWhen": {
+              "all": [
+                {
+                  "env": "countdowns"
+                },
+                {
+                  "env": "plugins"
+                }
+              ]
+            }
           },
           {
             "sheetOnly": true,

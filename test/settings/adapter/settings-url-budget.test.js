@@ -177,6 +177,33 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   });
   settings[pluginSlots.EVERY_KEY] = pluginSlots.formatEveries(everies);
   assert.equal(Object.keys(everies).length, 4 * slotKeys.length, 'a plugin\'s Updates for each value');
+  // Every countdown kept, each with its fields at their longest (Count down to, four time ranges)
+  // and its text card at the most it may cost, as a slot's: its values of its kind's plugin
+  // (countdown-plugins.js), its text all such characters.
+  const countdownPlugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+  const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+  settings[countdownSettings.LIST_KEY] = countdownSettings.formatList(countdownPlugins.KINDS.map((kind) => kind.id));
+  countdownPlugins.KINDS.forEach((kind) => {
+    const key = countdownSettings.keyOf(kind.id);
+    const keys = slotCatalog.pluginValueKeys(key);
+    const countdown = countdownSettings.countdownOf({}, kind.id);
+    countdown.off = true;
+    countdown.to = kind.to[kind.to.length - 1];
+    countdown.hours = [[0, 615], [630, 1245], [1260, 1395], [1410, 1425]];
+    countdown.days = [true, false, true, false, true, false, true];
+    let kept = null;
+    for (let k = 1; k < pluginValues.MAX_INSTANCE_ID; k += 1) {
+      const next = pluginSlots.fitValues([0, 1, 2, 3].map((v) => ({ source: kind.plugin,
+        path: kind.category + '/' + kind.item + '/v' + v, position: v === 0 ? 1 : 0, id: v === 0 ? '' : costly(k) + v,
+        name: v === 0 ? '' : costly(pluginSlots.NAME_MAX), format: '', decimals: '',
+        pluginName: costly(pluginSlots.NAME_MAX), valueName: costly(pluginSlots.NAME_MAX) })));
+      if (!next) { break; }
+      kept = next;
+    }
+    assert.ok(pluginSlots.costOf(kept) > pluginSlots.VALUES_COST - 3 * 9, kind.id + '\'s values at their most');
+    Object.assign(settings, { [key]: countdownSettings.formatFields(countdown), [keys.values]: pluginSlots.formatValues(kept),
+      [keys.text]: costly(pluginSlots.TEXT_MAX), [keys.look]: 'icon', [keys.icon]: 'wifi' });
+  });
   assert.equal(instances[uuidOf(0) + '/cat/item0'][0].id.length, pluginValues.MAX_INSTANCE_ID, 'the longest id kept');
   assert.ok(instances[uuidOf(0) + '/cat/item0'].length < pluginValueList.MAX_INSTANCES, 'the cost cuts the list short');
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);
@@ -238,6 +265,9 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     'the instances of the item ' + slotKey + ' picks stay off the URL'));
   assert.ok(decoded.indexOf(pluginSlots.formatValues(pluginSlots.valuesOf(settings[slotCatalog.pluginValueKeys(
     slotKeys[20]).values]))) !== -1, 'the slots\' values really rode along');
+  assert.ok(decoded.indexOf(settings[slotCatalog.pluginValueKeys('countdownInpostor').values]) !== -1,
+    'the countdowns\' values really rode along');
+  if (process.env.URL_BUDGET_PRINT) { console.log('settings URL: ' + url.length + ' of ' + (URL_CAP - HEADROOM)); }
   assert.ok(url.length <= URL_CAP - HEADROOM,
     'settings URL is ' + url.length + ' chars; Android WebView refuses more than ' + URL_CAP
     + ' (keep ' + HEADROOM + ' spare)');

@@ -96,6 +96,25 @@ test('each preset names each of its values in its text, each in a format the slo
   }
 });
 
+test('a preset that names its time counts down to it; each time has a preset of its own or of its item', () => {
+  for (const kind of plugins.KINDS) {
+    for (const preset of kind.presets.filter((one) => one.to)) {
+      const to = plugins.toOf(kind, preset.to);
+      assert.ok(to, kind.id + ' ' + preset.name + ' names a Count down to choice');
+      assert.ok(preset.values.some((v) => v[0] === to.id && (v[2] || kind.item) === plugins.itemOf(kind, to)),
+        kind.id + ' ' + preset.name + ' shows the time it names');
+    }
+    for (const to of kind.to) {
+      // What the page's Count down to writes for a card that can't keep its values (page/alerts/
+      // countdown-page.js presetFor).
+      assert.ok(kind.presets.some((preset) => preset.to === to.id
+        || (!preset.to && ((preset.values[0] && preset.values[0][2]) || kind.item) === plugins.itemOf(kind, to))),
+      kind.id + ' ' + to.id + ' has a preset');
+    }
+  }
+  assert.deepEqual(plugins.kindOf('tide').presets.map((preset) => preset.to || null), ['next_high', 'next_low', null]);
+});
+
 test('each kind\'s first preset counts down to its first Count down to', () => {
   for (const kind of plugins.KINDS) {
     const counts = kind.presets[0].values.filter((v) => v[1] === 'until').map((v) => v[0]);

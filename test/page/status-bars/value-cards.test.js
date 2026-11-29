@@ -389,6 +389,11 @@ test('the Values head\'s Add value opens the holder\'s list and marks its field;
   const off = cards.cardHtml(Object.assign(cardFor('{1}', [chip('A')]), { add: { key: 'statusTopMidPluginValueAddPlugin', off: true } }));
   assert.ok(off.indexOf('<button type="button" class="thr-btn" disabled aria-disabled="true"><span>Add value</span>') !== -1);
   assert.equal(off.indexOf('data-select='), -1);
+  // A card another part of the page owns (a countdown's) opens its own Add values at once.
+  const owned = cards.cardHtml(Object.assign(cardFor('{1}', [chip('A')]), { add: { sheet: 'pluginValueAdd:statusTopMid', off: false } }));
+  assert.ok(owned.indexOf('<button type="button" class="thr-btn" data-edit-sheet="pluginValueAdd:statusTopMid" '
+    + 'data-vadd="statusTopMid"><span>Add value</span></button>') !== -1, owned);
+  assert.equal(owned.indexOf('data-select='), -1);
 });
 
 test('Add: the value goes last, its token where the caret was, a blank only where words would run into it', () => {
@@ -452,7 +457,9 @@ test('Add value takes the caret of its field as it is pressed, once for a tap; a
   w.select(null, 0);
   w.listeners.mousedown({ type: 'mousedown', target: onAdd });
   w.listeners.click({ type: 'click', target: onAdd });
+  assert.equal(cards.caretTaken('statusTopMid'), true, 'Add value was pressed');
   assert.equal(cards.takeCaret('statusTopMid'), 5, 'the caret as the tap began');
+  assert.equal(cards.caretTaken('statusTopMid'), false);
   assert.equal(cards.takeCaret('statusTopMid'), null, 'taken once');
   w.select(words, 2);
   w.listeners.selectionchange({});
@@ -480,6 +487,16 @@ const TICK_ACTS = { tick: 'tk', fold: 'fd', pickBy: 'pb', read: 'rd', format: 'f
 /** @param {Object} over The fields that differ. @returns {Object} A tick row. */
 const tickRow = (over) => Object.assign({ kind: 'tick', name: 'Share price', shown: '$190', on: false, note: '', off: false,
   under: false, pick: 'v0.0.p1', format: null, decimals: null }, over);
+
+test('rows of which one is picked are radio buttons in a group of their name', () => {
+  const html = cards.ticksHtml({ arg: 'countdownTimer', act: TICK_ACTS, radio: 'Presets', foot: '', rows: [
+    tickRow({ name: 'Time left', shown: '', on: true, pick: '0' }), tickRow({ name: 'End time', shown: '', pick: '1' })] });
+  assert.equal(html, '<div role="radiogroup" aria-label="Presets"><button type="button" class="vtick rad on" role="radio" '
+    + 'aria-checked="true" data-action="tk" data-action-arg="countdownTimer/0"><span class="chk-box"></span>'
+    + '<span class="vtn">Time left</span></button><button type="button" class="vtick rad" role="radio" '
+    + 'aria-checked="false" data-action="tk" data-action-arg="countdownTimer/1"><span class="chk-box"></span>'
+    + '<span class="vtn">End time</span></button></div>');
+});
 
 test('Add values\' rows: Select by, an item\'s name, its read, a place\'s head or fold, each tick, then the foot', () => {
   const html = cards.ticksHtml({ arg: 'statusTopMid', act: TICK_ACTS, foot: 'Tick <b>one</b>.', rows: [

@@ -59,6 +59,13 @@
 // reads the item on the phone over its line (readItem; page/settings/phone-messages.js, where
 // the Pebble app gives the page one), and every value of the item shows its reading from that
 // read on: in the screen, in the card's rows and in the bars' pictures (readingsOf).
+//
+// Another setting can hold a text card too (addOwner: a countdown alert's, countdown-page.js),
+// kept in its own Plugin value parts and drawn, added to and changed by the same parts, with its
+// owner's words, room on the watch and value names (CardOwner). Its values are all of one item
+// and read from the entry its owner picks: its Add value opens Add values for that item at once,
+// with no Plugin row and no presets of its own (the owner has its own), each value flat, and its
+// values' screens have no places.
 /* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
@@ -221,6 +228,79 @@
             + 'installed, and then tap Refresh.',
         NOT_LISTED: PLUGIN + ' doesn\'t offer this value right now.' };
     var READ_SILENT = PLUGIN + ' didn\'t respond. Wait a moment, and then tap Refresh.';
+    // Why an owner's Add value is greyed out where the phone lists no plugin with the item its
+    // values are of (cardOf).
+    var MISSING = 'WarnWeather can\'t find ' + PLUGIN + ' on your phone. To add values, install or update it, '
+        + 'and then open the settings again.';
+
+    /**
+     * The words of a text card: its label and help, why Add value or a box to tick is greyed out
+     * (the card holds 4 values, its text has no room for another, its values cost the settings
+     * more than they may), and the line under a box whose value the card holds.
+     * @typedef {Object} CardWords
+     * @property {string} label @property {string} help HTML. @property {string} fullValues
+     * @property {string} fullText @property {string} fullRoom @property {string} shown
+     */
+
+    /** A slot's (CardWords). */
+    var SLOT_WORDS = { label: TEXT_LABEL, help: TEXT_HELP, fullValues: FULL_VALUES, fullText: FULL_TEXT,
+        fullRoom: FULL_ROOM, shown: SHOWN_DESC };
+
+    /**
+     * A text card that hangs off another setting than a slot's (addOwner): its values, its text,
+     * its Look and its icon are kept in that setting's Plugin value parts (status-line-catalog.js
+     * pluginValueKeys), and the page draws it, adds to it and changes its values as it does a
+     * slot's, with the owner's words and limits. Its values are all of one item, each read from
+     * the entry the owner picks, so they have no place in the item's list.
+     * @typedef {Object} CardOwner
+     * @property {CardWords} words Its words.
+     * @property {function(Object, string): number} capOf The bytes the watch fits its text to
+     *   (the settings, the card's key).
+     * @property {function(Object, string): {plugin: string, category: string, item: string, name: string}}
+     *   itemOf The item its values are of: its plugin's uuid in lower case, its category and item,
+     *   and the plugin's name where the phone lists none.
+     * @property {function(Object, string, Object, string): string} nameOf A value's name on the
+     *   card (the settings, the card's key, the value, its name as a slot's card gives it).
+     * @property {function(Object, string, Object): string} footOf A value's screen's foot, HTML
+     *   (the settings, the card's key, the value).
+     */
+
+    // The owners of the text cards that are not a slot's, by their settings keys (addOwner).
+    var owners = {};
+
+    /**
+     * Hang a text card off a setting that is not a slot's (CardOwner).
+     * @param {string} key The setting. @param {CardOwner} owner What the card says and holds.
+     * @returns {void}
+     */
+    function addOwner(key, owner) {
+        owners[key] = owner;
+    }
+
+    /**
+     * @param {*} key A text card's key.
+     * @returns {?CardOwner} Its owner; null for a slot's card, or none.
+     */
+    function ownerOf(key) {
+        return typeof key === 'string' && Object.prototype.hasOwnProperty.call(owners, key) ? owners[key] : null;
+    }
+
+    /**
+     * @param {*} key A settings key.
+     * @returns {boolean} Whether a text card hangs off it: a slot's, or an owner's (addOwner).
+     */
+    function holdsCard(key) {
+        return catalog.everySlotKey().indexOf(key) !== -1 || ownerOf(key) !== null;
+    }
+
+    /**
+     * @param {string} key A text card's key.
+     * @returns {CardWords} Its words: its owner's, else a slot's.
+     */
+    function wordsFor(key) {
+        var owner = ownerOf(key);
+        return owner ? owner.words : SLOT_WORDS;
+    }
 
     /**
      * @returns {Object} The page's userData (INJECTED_USERDATA), read at call time.
@@ -883,18 +963,29 @@
     }
 
     /**
+     * @param {Object} S Settings. @param {string} key A text card's key.
+     * @returns {Object} The card (plugin-value-slots.js slotOf), with its key, by which its
+     *   values' readings know an owner's card (readingOf).
+     */
+    function cardSlot(S, key) {
+        return Object.assign(pluginSlots.slotOf(S, key), { key: key });
+    }
+
+    /**
      * @param {Object} S Settings.
-     * @param {Object} slot A slot (plugin-value-slots.js slotOf).
+     * @param {Object} slot A slot (plugin-value-slots.js slotOf), or an owner's card (cardSlot).
      * @param {?Object} value A value of it, or one to add to it (plugin-value-slots.js SlotValue).
      * @param {number} now Now, in epoch milliseconds.
      * @returns {?Object} The reading it shows now: of the entry it takes in the page's read of its
      *   item where there is one (pageRead, takenEntry), else of the value read last of its source
-     *   (userData.pluginValues) while it shows (plugin-values.js shownFrom); null for none.
+     *   (userData.pluginValues) while it shows (plugin-values.js shownFrom); null for none, and for
+     *   an owner's value, which reads the entry its owner picks, not one at a place in the list.
      */
     function readingOf(S, slot, value, now) {
         var source = pluginSlots.sourceOfValue(value);
         var read = pageRead(source);
         var entry;
+        if (ownerOf(slot.key)) { return null; }
         if (read && read.instances) {
             entry = takenEntry(source, entriesOf(source));
             return entry ? entry.reading : null;
@@ -1081,10 +1172,11 @@
      * @param {Object} S Settings. @param {Object} slot The slot (plugin-value-slots.js slotOf).
      * @param {Array<?Object>} readings Its values' readings (readingsOf).
      * @param {string} slotKey Its settings key. @param {number} now Now, in epoch ms.
-     * @returns {string} HTML.
+     * @returns {string} HTML. An owner's card's at the bytes its owner gives (CardOwner capOf).
      */
     function watchOf(S, slot, readings, slotKey, now) {
-        var cap = catalog.textCapOf(slotKey);
+        var owner = ownerOf(slotKey);
+        var cap = owner ? owner.capOf(S, slotKey) : catalog.textCapOf(slotKey);
         var baked = pluginText.bakeSlot(slot, readings, cap, S, now);
         var cut;
         if (!pluginValues.printsText(slot)) { return baked.text ? ICON_WAITS : ICON_ALONE; }
@@ -1094,35 +1186,83 @@
     }
 
     /**
-     * A slot's text card as value-cards.js draws it: a row for each value with what it shows now,
-     * the Slot text field with a chip for each value (none in the Icon look, which prints no
-     * text), the line with what the watch shows of it, and the help, which says first why Add a
-     * value is greyed out: the phone lists no plugin, or the slot or its text is full.
+     * The item an owner's card's values are of (CardOwner itemOf), as the phone lists it.
+     * @param {Object} S Settings. @param {string} key An owner's card's key.
+     * @returns {{plugin: ?Object, at: number, name: string}} The plugin the phone lists for it
+     *   (null for none), the item's place among the plugin's items (-1 where it lists none), and
+     *   the plugin's name.
+     */
+    function ownedItem(S, key) {
+        var item = ownerOf(key).itemOf(S, key);
+        var plugin = pluginOf(item.plugin);
+        var at = -1;
+        (plugin ? plugin.items : []).forEach(function (it, i) {
+            if (at === -1 && it.category === item.category && it.item === item.item) { at = i; }
+        });
+        return { plugin: plugin, at: at, name: (plugin && plugin.name) || item.name };
+    }
+
+    /**
+     * Why a text card's Add value is greyed out: the phone lists no plugin (emptyWhy), or, once
+     * it has listed them, none with the item an owner's values are of (MISSING); the card holds 4
+     * values, or its text has no room for another.
+     * @param {Object} S Settings. @param {string} key The card's key.
+     * @param {Object} slot The card (cardSlot).
+     * @returns {string} HTML; '' where it isn't greyed out.
+     */
+    function addWhy(S, key, slot) {
+        var words = wordsFor(key);
+        var owned = ownerOf(key) && Array.isArray(userData().plugins) ? ownedItem(S, key) : null;
+        if (owned && owned.at === -1) { return MISSING.split(PLUGIN).join(html.esc(owned.name)); }
+        if (!listed().length) { return emptyWhy(); }
+        if (valueCards.addValue(slot.text, slot.values, null, null)) { return ''; }
+        return slot.values.length >= pluginSlots.MAX_VALUES ? words.fullValues : words.fullText;
+    }
+
+    /**
+     * @param {Object} S Settings. @param {string} key A text card's key.
+     * @param {?Object} value One of its values, or null for one WarnWeather cannot read.
+     * @returns {{name: string, place: string, row: string}} The value as its chip and its row name
+     *   it (chipOf); on an owner's card by the owner's name for it (CardOwner nameOf), with no place.
+     */
+    function chipIn(S, key, value) {
+        var owner = ownerOf(key);
+        var name = owner ? owner.nameOf(S, key, value, valueNames(value).name) : '';
+        return owner ? { name: name, place: '', row: name } : chipOf(value);
+    }
+
+    /**
+     * A text card as value-cards.js draws it, a slot's or an owner's: a row for each value with
+     * what it shows now, the text field with a chip for each value (none in the Icon look, which
+     * prints no text), the line with what the watch shows of it, and the help, which says first
+     * why Add value is greyed out (addWhy). A slot's Add value opens the list of the plugins, an
+     * owner's Add values for its item at once.
      * @param {Object} S Settings.
-     * @param {string} slotKey The slot's settings key.
+     * @param {string} slotKey The card's key: a slot's settings key, or an owner's (addOwner).
      * @returns {Object} The card (value-cards.js CardModel).
      */
     function cardOf(S, slotKey) {
-        var slot = pluginSlots.slotOf(S, slotKey);
+        var words = wordsFor(slotKey);
+        var slot = cardSlot(S, slotKey);
         var now = Date.now();
         var readings = readingsOf(S, slot, now);
-        var chips = slot.values.map(chipOf);
+        var chips = slot.values.map(function (value) { return chipIn(S, slotKey, value); });
         var prints = pluginValues.printsText(slot);
-        var full = !listed().length ? emptyWhy() : valueCards.addValue(slot.text, slot.values, null, null) ? ''
-            : slot.values.length >= pluginSlots.MAX_VALUES ? FULL_VALUES : FULL_TEXT;
+        var full = addWhy(S, slotKey, slot);
         return {
             id: slotKey,
-            label: TEXT_LABEL,
+            label: words.label,
             rows: slot.values.map(function (value, i) {
                 return { name: chips[i].row, shown: shownText(value, readings[i], S, now) };
             }),
             pieces: prints ? valueCards.fieldPieces(slot.text, slot.values.length, function (n) { return chips[n - 1]; })
                 : null,
             watch: watchOf(S, slot, readings, slotKey, now),
-            help: full || (prints ? TEXT_HELP : ''),
+            help: full || (prints ? words.help : ''),
             takeOut: 'pluginValueTakeOut',
             screen: SCREEN,
-            add: { key: slotKey + ADD_PLUGIN_PART, off: Boolean(full) }
+            add: ownerOf(slotKey) ? { sheet: ADD + ':' + slotKey, off: Boolean(full) }
+                : { key: slotKey + ADD_PLUGIN_PART, off: Boolean(full) }
         };
     }
 
@@ -1160,7 +1300,7 @@
         var fit;
         var next;
         var card;
-        if (catalog.everySlotKey().indexOf(slotKey) === -1) { return; }
+        if (!holdsCard(slotKey)) { return; }
         slot = pluginSlots.slotOf(S, slotKey);
         fit = valueCards.fitTyped(typed, typeof caret === 'number' ? caret : null);
         next = valueCards.afterEdit(slot.text, fit.text, slot.values);
@@ -1194,9 +1334,9 @@
      * number, 1 for the first (value-cards.js screenOf), and what a tap on its screen picks after
      * a second '/' ('statusTopMid/2/p3').
      * @typedef {Object} ValueAt
-     * @property {string} slotKey The slot's settings key.
+     * @property {string} slotKey The card's key: a slot's settings key, or an owner's (addOwner).
      * @property {number} n The value's number.
-     * @property {Object} slot The slot (plugin-value-slots.js slotOf).
+     * @property {Object} slot The card (cardSlot).
      * @property {?Object} value The value (plugin-value-slots.js SlotValue), null for one the
      *   settings hold that WarnWeather cannot read.
      * @property {string} pick What the tap picks, '' for none.
@@ -1211,8 +1351,8 @@
         var parts = String(arg).split('/');
         var n = Number(parts[1]);
         var slot;
-        if (catalog.everySlotKey().indexOf(parts[0]) === -1) { return null; }
-        slot = pluginSlots.slotOf(S, parts[0]);
+        if (!holdsCard(parts[0])) { return null; }
+        slot = cardSlot(S, parts[0]);
         return n >= 1 && n <= slot.values.length && n % 1 === 0
             ? { slotKey: parts[0], n: n, slot: slot, value: slot.values[n - 1], pick: parts.slice(2).join('/') } : null;
     }
@@ -1510,7 +1650,8 @@
      * entries, its Select by (list position or exact item; none where the plugin's item takes its
      * first alone, plugin-values.js whichMayOffer), the line about the page's read of the item,
      * and its places; then its Format and Decimals, and the line under
-     * them (footOf). For a value WarnWeather cannot read, that line alone.
+     * them (footOf). For a value WarnWeather cannot read, that line alone. An owner's value has
+     * no places, and its foot is its owner's (CardOwner footOf).
      * @param {Object} S Settings. @param {ValueAt} at The value.
      * @param {number} now Now, in epoch ms.
      * @returns {Object} The screen (value-cards.js ScreenModel).
@@ -1520,6 +1661,7 @@
         var source = pluginSlots.sourceOfValue(value);
         var listedValue = listedValueOf(value);
         var plugin = valueNames(value).plugin;
+        var owner = ownerOf(at.slotKey);
         var model = { arg: at.slotKey + '/' + at.n, act: SCREEN_ACTS, pickBy: null, read: null, places: [], format: null,
             decimals: null, foot: UNKNOWN_FOOT };
         var reading;
@@ -1528,7 +1670,7 @@
         var roomless = false;
         if (!source) { return model; }
         reading = readingsOf(S, at.slot, now)[at.n - 1];
-        if (source.complication === null && picksAnEntry(source, listedValue)) {
+        if (!owner && source.complication === null && picksAnEntry(source, listedValue)) {
             entries = entriesOf(source);
             exact = source.instance ? null : exactEntry(source, entries || []);
             roomless = Boolean(exact) && !fitsWith(at, exactOf(exact));
@@ -1540,14 +1682,15 @@
         }
         model.format = formatPart(value, reading, S, now);
         model.decimals = decimalsPart(value, reading, S, now);
-        model.foot = [footOf(value, source, listedValue, reading, plugin), roomless ? ROOM_FOOT : '']
-            .filter(Boolean).join(' ');
+        model.foot = [owner ? owner.footOf(S, at.slotKey, value) : footOf(value, source, listedValue, reading, plugin),
+            roomless ? ROOM_FOOT : ''].filter(Boolean).join(' ');
         return model;
     }
 
     /**
      * A value's screen's card (PConf.blocks 'pluginValueValueCard'). Its first draw for an item of
-     * several entries reads the item on the phone (readItem), where the page has a line.
+     * several entries reads the item on the phone (readItem), where the page has a line; never an
+     * owner's, whose value has no places.
      * @param {Object} S Settings. @param {Object} env Platform env. @param {Object} ud userData.
      * @param {{value: string}} args The value (valueAt).
      * @returns {string} HTML ('' for no such value).
@@ -1556,7 +1699,7 @@
         var at = valueAt(S, args.value);
         var source = at ? pluginSlots.sourceOfValue(at.value) : null;
         if (!at) { return ''; }
-        if (source && source.complication === null && !pageRead(source)
+        if (source && source.complication === null && !pageRead(source) && !ownerOf(at.slotKey)
                 && picksAnEntry(source, listedValueOf(at.value))) {
             readItem(source);
         }
@@ -1564,24 +1707,28 @@
     }
 
     /**
-     * A value's screen's title (display resolver 'pluginValueValueTitle'): the value's name.
+     * A value's screen's title (display resolver 'pluginValueValueTitle'): the value's name, as
+     * its card names it (chipIn).
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{value: string}} args The value.
      * @returns {string} '' for no such value.
      */
     function screenTitle(S, env, args) {
         var at = valueAt(S, args.value);
-        return at ? valueNames(at.value).name : '';
+        var owner = at ? ownerOf(at.slotKey) : null;
+        if (!at) { return ''; }
+        return owner ? chipIn(S, at.slotKey, at.value).name : valueNames(at.value).name;
     }
 
     /**
      * A value's screen's kicker (display resolver 'pluginValueValueKicker'): its slot's dialog and
      * its plugin ('Plugin value slot · Stocks').
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{value: string}} args The value.
-     * @returns {string} '' for no such value, or one WarnWeather cannot read.
+     * @returns {string} '' for no such value, one WarnWeather cannot read, and an owner's, which
+     *   the dialog under it names (the engine's kicker).
      */
     function screenKicker(S, env, args) {
         var at = valueAt(S, args.value);
-        var plugin = at ? valueNames(at.value).plugin : '';
+        var plugin = at && !ownerOf(at.slotKey) ? valueNames(at.value).plugin : '';
         return plugin ? SCREEN_KICKER + plugin : '';
     }
 
@@ -1739,13 +1886,20 @@
     }
 
     /**
-     * Add values' ticks for its slot and the plugin its Plugin row holds: the ones the user left
-     * there (held), else ticks as they start (heldAnew), which a tap keeps (addTap).
-     * @param {Object} S Settings. @param {string} slotKey The slot's settings key.
+     * Add values' ticks for its card and the plugin its Plugin row holds, or an owner's plugin:
+     * the ones the user left there (held), else ticks as they start (heldAnew), which a tap keeps
+     * (addTap). An owner's Add value opens Add values at once, so its ticks start anew from the
+     * caret it was pressed with (value-cards.js caretTaken), as the Plugin row's pick starts a
+     * slot's (addPluginPicked).
+     * @param {Object} S Settings. @param {string} slotKey The card's key.
      * @returns {Object} The ticks.
      */
     function heldFor(S, slotKey) {
-        var plugin = S[slotKey + ADD_PLUGIN_PART] || '';
+        var owner = ownerOf(slotKey);
+        var plugin = owner ? owner.itemOf(S, slotKey).plugin : S[slotKey + ADD_PLUGIN_PART] || '';
+        if (owner && valueCards.caretTaken(slotKey)) {
+            held = heldAnew(S, slotKey, plugin, valueCards.takeCaret(slotKey));
+        }
         return held.slotKey === slotKey && held.plugin === plugin ? held : heldAnew(S, slotKey, plugin, null);
     }
 
@@ -1782,27 +1936,54 @@
     }
 
     /**
-     * What Add values draws from: the settings, the slot, its ticks, and the plugin they are for.
+     * What Add values draws from: the settings, the card, its ticks, and the plugin they are for.
      * @typedef {Object} AddContext
-     * @property {Object} S Settings. @property {string} slotKey The slot's settings key.
+     * @property {Object} S Settings. @property {string} slotKey The card's key.
      * @property {number} now Now, in epoch ms. @property {Object} h The ticks (heldFor).
-     * @property {Object} slot The slot (plugin-value-slots.js slotOf).
+     * @property {Object} slot The card (cardSlot).
      * @property {?Object} plugin The listed plugin, or null.
      * @property {string} pluginName Its name, Complications for the Preferences plugin's.
-     * @property {Array<?Object>} values The slot's values and the ones ticked to add.
+     * @property {Array<?Object>} values The card's values and the ones ticked to add.
+     * @property {number} only For an owner's card, the place among the plugin's items of the one
+     *   its values are of (ownedItem; -1 where the phone lists none); -2 for a slot's, whose
+     *   values may be of any of them.
      */
 
+    /** AddContext only for a slot's card. */
+    var EVERY_ITEM = -2;
+
     /**
-     * @param {Object} S Settings. @param {string} slotKey The slot's settings key. @param {number} now Now.
+     * @param {Object} S Settings. @param {string} slotKey The card's key. @param {number} now Now.
      * @returns {AddContext}
      */
     function addContext(S, slotKey, now) {
         var h = heldFor(S, slotKey);
-        var slot = pluginSlots.slotOf(S, slotKey);
+        var slot = cardSlot(S, slotKey);
         var plugin = pluginOf(h.plugin);
         return { S: S, slotKey: slotKey, now: now, h: h, slot: slot, plugin: plugin,
             pluginName: !plugin ? '' : offersComplications(plugin) ? COMPLICATIONS_NAME : plugin.name,
-            values: slot.values.concat(h.added) };
+            values: slot.values.concat(h.added), only: ownerOf(slotKey) ? ownedItem(S, slotKey).at : EVERY_ITEM };
+    }
+
+    /**
+     * @param {AddContext} cx The draw. @param {number} i A place among its plugin's items.
+     * @returns {?Object} The item there as Add values offers it: on a slot's card as the phone lists
+     *   it; on an owner's only the one its values are of, as an item of one entry, since each of
+     *   its values reads the entry the owner picks (CardOwner); null for none.
+     */
+    function addItem(cx, i) {
+        var it = cx.plugin && !offersComplications(cx.plugin) ? cx.plugin.items[i] || null : null;
+        if (!it || cx.only === EVERY_ITEM) { return it; }
+        return i === cx.only ? Object.assign({}, it, { multiple: false }) : null;
+    }
+
+    /**
+     * @param {AddContext} cx The draw.
+     * @returns {Array<{at: number, it: Object, presets: Array<Object>}>} The plugin's presets that
+     *   Add values offers (presetItems): none on an owner's card, whose own presets are its owner's.
+     */
+    function presetsIn(cx) {
+        return cx.only === EVERY_ITEM ? presetItems(cx.plugin) : [];
     }
 
     /**
@@ -2046,16 +2227,18 @@
     }
 
     /**
-     * @param {Object} slot The slot. @param {Object} ticks The ticks. @param {Object[]} values Values.
-     * @returns {string} Why they cannot be ticked, '' where they can: the slot would hold more
-     *   than four values, its text has no room for them (placedTicks), or the slot's values would
-     *   cost the settings more than they may (afterTicks).
+     * @param {AddContext} cx The draw. @param {Object[]} values Values.
+     * @returns {string} Why they cannot be ticked, in the card's words (wordsFor), '' where they
+     *   can: the card would hold more than four values, its text has no room for them
+     *   (placedTicks), or its values would cost the settings more than they may (afterTicks).
      */
-    function whyNot(slot, ticks, values) {
-        var next = withTicked(slot, ticks, values);
-        if (afterTicks(slot, next)) { return ''; }
-        if (placedTicks(slot, next)) { return FULL_ROOM; }
-        return slot.values.length - next.unticked.length + next.added.length > pluginSlots.MAX_VALUES ? FULL_VALUES : FULL_TEXT;
+    function whyNot(cx, values) {
+        var words = wordsFor(cx.slotKey);
+        var next = withTicked(cx.slot, cx.h, values);
+        if (afterTicks(cx.slot, next)) { return ''; }
+        if (placedTicks(cx.slot, next)) { return words.fullRoom; }
+        return cx.slot.values.length - next.unticked.length + next.added.length > pluginSlots.MAX_VALUES
+            ? words.fullValues : words.fullText;
     }
 
     /**
@@ -2072,9 +2255,10 @@
         var state = tickOf(cx.slot, cx.h, value);
         var shown = state.n ? cx.slot.values[state.n - 1] : state.k !== -1 ? cx.h.added[state.k] : value;
         var reading = readingOf(cx.S, cx.slot, shown, cx.now);
-        var why = state.on ? '' : unreadable || whyNot(cx.slot, cx.h, [value]);
+        var why = state.on ? '' : unreadable || whyNot(cx, [value]);
         var adding = state.k !== -1;
-        return { kind: 'tick', name: name, on: state.on, note: why || (state.n ? SHOWN_DESC : ''), off: Boolean(why),
+        return { kind: 'tick', name: name, on: state.on, note: why || (state.n ? wordsFor(cx.slotKey).shown : ''),
+            off: Boolean(why),
             shown: rowShown(pageRead(pluginSlots.sourceOfValue(value)), [reading], [shown], cx.S, cx.now), under: under,
             pick: pick, format: adding ? formatPart(shown, reading, cx.S, cx.now) : null,
             decimals: adding ? decimalsPart(shown, reading, cx.S, cx.now) : null };
@@ -2091,10 +2275,10 @@
     function presetRow(cx, values, name, pick, under) {
         var states = values.map(function (v) { return tickOf(cx.slot, cx.h, v); });
         var on = states.every(function (state) { return state.on; });
-        var why = on ? '' : whyNot(cx.slot, cx.h, values);
+        var why = on ? '' : whyNot(cx, values);
         var readings = values.map(function (v) { return readingOf(cx.S, cx.slot, v, cx.now); });
         return { kind: 'tick', name: name, on: on, off: Boolean(why), under: under, pick: pick, format: null, decimals: null,
-            note: why || (states.every(function (state) { return state.n > 0; }) ? SHOWN_DESC : ''),
+            note: why || (states.every(function (state) { return state.n > 0; }) ? wordsFor(cx.slotKey).shown : ''),
             shown: rowShown(pageRead(pluginSlots.sourceOfValue(values[0])), readings, values, cx.S, cx.now) };
     }
 
@@ -2110,7 +2294,7 @@
      */
     function presetsModel(S, slotKey, now) {
         var cx = addContext(S, slotKey, now);
-        var items = presetItems(cx.plugin);
+        var items = presetsIn(cx);
         var name = html.esc(cx.pluginName);
         var rows = [];
         var byPlace = null;
@@ -2179,8 +2363,9 @@
      * name where the plugin has several: for one of several entries the line about the page's read
      * of it and its places (placesFor), each a fold over the item's values there (placeOpen); else
      * its values flat. The Preferences plugin's are the user's complications, flat, one WarnWeather
-     * may not read greyed out with why.
-     * @param {Object} S Settings. @param {string} slotKey The slot's settings key. @param {number} now Now.
+     * may not read greyed out with why. An owner's card offers its item's values alone, flat
+     * (addItem).
+     * @param {Object} S Settings. @param {string} slotKey The card's key. @param {number} now Now.
      * @returns {{model: Object, count: number}} value-cards.js TicksModel, and the rows its card's
      *   More options counts: Select by, the places and the flat values.
      */
@@ -2189,6 +2374,7 @@
         var plugin = cx.plugin;
         var rows = [];
         var count = 0;
+        var offered;
         var exacts;
         if (plugin && offersComplications(plugin)) {
             valuesOf(plugin).forEach(function (listedValue, k) {
@@ -2197,16 +2383,21 @@
             });
             count = rows.length;
         } else if (plugin) {
-            exacts = plugin.items.filter(byExact);
+            offered = plugin.items.map(function (it, i) { return addItem(cx, i); });
+            exacts = offered.filter(function (it) { return Boolean(it) && byExact(it); });
             if (exacts.length) {
                 rows.push({ kind: 'pickBy', exact: cx.h.exact, off: !exacts.some(function (it) { return keptIn(plugin, it); }) });
                 count++;
             }
-            plugin.items.forEach(function (it, i) {
-                var source = itemSource(plugin, it, it.properties[0]);
-                var read = it.multiple && source ? readLine(source, plugin.name, now) : null;
-                var places = placesShown(plugin, it, cx.values, cx.h.exact);
-                if (plugin.items.length > 1) { rows.push({ kind: 'title', text: labelOf(it.item) }); }
+            offered.forEach(function (it, i) {
+                var source;
+                var read;
+                var places;
+                if (!it) { return; }
+                source = itemSource(plugin, it, it.properties[0]);
+                read = it.multiple && source ? readLine(source, plugin.name, now) : null;
+                places = placesShown(plugin, it, cx.values, cx.h.exact);
+                if (offered.filter(Boolean).length > 1) { rows.push({ kind: 'title', text: labelOf(it.item) }); }
                 if (read) { rows.push({ kind: 'read', text: read.text, again: read.again, wait: read.wait, pick: 'r' + i }); }
                 places.forEach(function (place, p) {
                     var key = i + '.' + place.code;
@@ -2224,19 +2415,20 @@
             });
         }
         return { model: { arg: slotKey, act: ADD_ACTS, rows: rows,
-            foot: rows.length ? VALUES_FOOT + (presetItems(plugin).length ? QUICK_FOOT : '') : '' }, count: count };
+            foot: rows.length ? VALUES_FOOT + (presetsIn(cx).length ? QUICK_FOOT : '') : '' }, count: count };
     }
 
     /**
      * Read the items of the plugin Add values is for whose rows show their entries or presets, each
      * once (readItem): their places then name the entry there now, and each box shows what it
-     * shows. Never the Preferences plugin's.
-     * @param {Object} S Settings. @param {string} slotKey The slot's settings key.
+     * shows. Never the Preferences plugin's, nor an owner's, whose values read the entry the
+     * owner picks (readingOf).
+     * @param {Object} S Settings. @param {string} slotKey The card's key.
      * @returns {void}
      */
     function readsFor(S, slotKey) {
         var plugin = pluginOf(heldFor(S, slotKey).plugin);
-        if (!plugin || offersComplications(plugin)) { return; }
+        if (!plugin || offersComplications(plugin) || ownerOf(slotKey)) { return; }
         plugin.items.forEach(function (it) {
             var source = itemSource(plugin, it, it.properties[0]);
             if (source && !pageRead(source) && (it.multiple || knownValues.presetsOf(it.category, it.item, it.properties).length)) {
@@ -2274,14 +2466,14 @@
     }
 
     /**
-     * Whether the plugin Add values is for has presets (when resolver 'pluginValueAddQuick'): its
-     * values then wait under More options.
+     * Whether Add values offers presets of the plugin it is for (when resolver
+     * 'pluginValueAddQuick', presetsIn): its values then wait under More options.
      * @param {Object} S Settings. @param {Object} env Platform env.
-     * @param {{slotKey: string}} args The dialog's slot.
+     * @param {{slotKey: string}} args The dialog's card.
      * @returns {boolean}
      */
     function addQuick(S, env, args) {
-        return presetItems(pluginOf(heldFor(S, args.slotKey).plugin)).length > 0;
+        return presetsIn(addContext(S, args.slotKey, Date.now())).length > 0;
     }
 
     /**
@@ -2294,7 +2486,7 @@
      */
     function addOwn(S, env, args) {
         var cx = addContext(S, args.slotKey, Date.now());
-        return presetItems(cx.plugin).some(function (one) {
+        return presetsIn(cx).some(function (one) {
             return cx.values.some(function (v) {
                 var own = v && v.source === cx.h.plugin ? pluginSlots.sourceOfValue(v) : null;
                 if (!own || own.category !== one.it.category || own.item !== one.it.item) { return false; }
@@ -2307,11 +2499,14 @@
     }
 
     /**
-     * Add values' kicker (display resolver 'pluginValueAddKicker').
+     * Add values' kicker (display resolver 'pluginValueAddKicker'): the slot's dialog; '' for an
+     * owner's card, whose dialog under it names it (the engine's kicker).
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's card.
      * @returns {string}
      */
-    function addKicker() {
-        return SLOT_KICKER;
+    function addKicker(S, env, args) {
+        return ownerOf(args.slotKey) ? '' : SLOT_KICKER;
     }
 
     /**
@@ -2323,7 +2518,7 @@
     function addTap(S, arg) {
         var parts = String(arg).split('/');
         var cx;
-        if (catalog.everySlotKey().indexOf(parts[0]) === -1) { return null; }
+        if (!holdsCard(parts[0])) { return null; }
         cx = addContext(S, parts[0], Date.now());
         if (!cx.plugin) { return null; }
         held = cx.h;
@@ -2359,10 +2554,11 @@
     function tickedBy(cx) {
         var m = TICK_PICK.exec(cx.pick);
         var own = !offersComplications(cx.plugin);
-        var it = m && own ? cx.plugin.items[Number(m[2])] : null;
+        var it = m && own ? addItem(cx, Number(m[2])) : null;
         var place = it ? placeFor(cx, it, m[4]) : null;
         var listedValue;
         var preset;
+        var presets;
         if (!own && /^c\d+$/.test(cx.pick)) {
             listedValue = valuesOf(cx.plugin)[Number(cx.pick.slice(1))];
             return listedValue ? { values: [complicationValueOf(listedValue)], unreadable: listedValue.unreadable || '' } : null;
@@ -2372,7 +2568,8 @@
             return Number(m[3]) < it.properties.length
                 ? { values: [ownValueOf(cx.plugin, it, it.properties[Number(m[3])], place)], unreadable: '' } : null;
         }
-        preset = knownValues.presetsOf(it.category, it.item, it.properties)[Number(m[3])];
+        presets = presetsIn(cx).filter(function (one) { return one.at === Number(m[2]); })[0];
+        preset = presets ? presets.presets[Number(m[3])] : null;
         return preset ? { unreadable: '', values: preset.values.map(function (v) {
             return ownValueOf(cx.plugin, it, v.property, place, v.decimals);
         }) } : null;
@@ -2448,7 +2645,7 @@
     function addFold(arg, S) {
         var cx = addTap(S, arg);
         var m = cx ? /^f(\d+)\.([pi].*)$/.exec(cx.pick) : null;
-        var it = m && !offersComplications(cx.plugin) ? cx.plugin.items[Number(m[1])] : null;
+        var it = m ? addItem(cx, Number(m[1])) : null;
         var places = it && it.multiple ? placesShown(cx.plugin, it, cx.values, cx.h.exact) : [];
         var p = places.map(function (place) { return place.code; }).indexOf(m ? m[2] : '');
         if (p === -1) { return false; }
@@ -2467,7 +2664,10 @@
         var exact = Boolean(cx) && cx.pick === 'item';
         if (!cx || (cx.pick !== 'list' && !exact) || cx.h.exact === exact) { return false; }
         if (exact && offersComplications(cx.plugin)) { return false; }
-        if (exact && !cx.plugin.items.some(function (it) { return byExact(it) && keptIn(cx.plugin, it); })) { return false; }
+        if (exact && !cx.plugin.items.some(function (listedItem, i) {
+            var it = addItem(cx, i);
+            return Boolean(it) && byExact(it) && keptIn(cx.plugin, it);
+        })) { return false; }
         cx.h.exact = exact;
         return true;
     }
@@ -2481,7 +2681,7 @@
     function addRead(arg, S) {
         var cx = addTap(S, arg);
         var m = cx ? /^r(\d+)$/.exec(cx.pick) : null;
-        var it = m && !offersComplications(cx.plugin) ? cx.plugin.items[Number(m[1])] : null;
+        var it = m ? addItem(cx, Number(m[1])) : null;
         var source = it ? itemSource(cx.plugin, it, it.properties[0]) : null;
         if (!source) { return false; }
         readItem(source);
@@ -2490,11 +2690,11 @@
 
     /**
      * Done on Add values (its section's onDone 'pluginValueAddDone': Done, ‹, Escape or the
-     * phone's Back, never ×): its ticks go into the slot (afterTicks), and the caret goes after the
+     * phone's Back, never ×): its ticks go into the card (afterTicks), and the caret goes after the
      * last value added, for the next. The first value of an empty slot starts it on its own Look and
-     * icon where it holds those a slot starts on (startOf), and they fit its values (fitSlot).
-     * Add values lets go of its plugin and its ticks.
-     * @param {string} slotKey The slot's settings key (the dialog's argument).
+     * icon where it holds those a slot starts on (startOf), and they fit its values (fitSlot); an
+     * owner's card keeps its own. Add values lets go of its plugin and its ticks.
+     * @param {string} slotKey The card's key (the dialog's argument).
      * @param {Object} S Settings (mutated).
      * @returns {void}
      */
@@ -2503,14 +2703,15 @@
         var keys;
         var cx;
         var done;
-        if (catalog.everySlotKey().indexOf(slotKey) === -1) { return; }
+        if (!holdsCard(slotKey)) { return; }
         cx = addContext(S, slotKey, Date.now());
         done = afterTicks(cx.slot, cx.h);
         S[slotKey + ADD_PLUGIN_PART] = '';
         held = heldAnew(S, null, null, null);
         if (!done || (!cx.h.unticked.length && !cx.h.added.length)) { return; }
         keys = catalog.pluginValueKeys(slotKey);
-        if (!cx.slot.values.length && pluginValues.lookOf(cx.slot) === empty.look && pluginValues.iconName(cx.slot) === empty.icon) {
+        if (!ownerOf(slotKey) && !cx.slot.values.length && pluginValues.lookOf(cx.slot) === empty.look
+                && pluginValues.iconName(cx.slot) === empty.icon) {
             S[keys.look] = startOf(listedValueOf(done.values[0])).look;
             S[keys.icon] = startOf(listedValueOf(done.values[0])).icon;
         }
@@ -2735,6 +2936,17 @@
     }
 
     /**
+     * Whether a dialog's card is an owner's (when resolver 'pluginValueOwned'): Add values then has
+     * no Plugin row, since all of the card's values are of its owner's item.
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's card.
+     * @returns {boolean}
+     */
+    function owned(S, env, args) {
+        return ownerOf(args.slotKey) !== null;
+    }
+
+    /**
      * The Updates row's list (plugin-values.js EVERY_CHOICES).
      * @returns {Array<Array>} [label, value] options.
      */
@@ -2766,6 +2978,7 @@
         PConf.onChange.register('pluginValueAddPlugin', addPluginPicked);
         PConf.whenResolvers.register('pluginValueAddQuick', addQuick);
         PConf.whenResolvers.register('pluginValueAddOwn', addOwn);
+        PConf.whenResolvers.register('pluginValueOwned', owned);
         PConf.displayResolvers.register('pluginValueAddKicker', addKicker);
         PConf.displayResolvers.register('pluginValueValueTitle', screenTitle);
         PConf.displayResolvers.register('pluginValueValueKicker', screenKicker);
@@ -2809,7 +3022,8 @@
         });
     }
 
-    var api = { MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
+    var api = { addOwner: addOwner, holdsCard: holdsCard, owned: owned, MISSING: MISSING,
+        MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
         lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked,
         NO_ICON: NO_ICON, boldHint: boldHint,

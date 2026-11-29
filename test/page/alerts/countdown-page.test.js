@@ -391,7 +391,7 @@ test('every render fills the dialog\'s rows from the packed setting, only on a w
 
 test('every resolver, block and action the countdown schema names is the page\'s', () => {
   const names = { hint: new Set(), when: new Set(), options: new Set(), display: new Set(), change: new Set(),
-    block: new Set(), action: new Set() };
+    block: new Set(), action: new Set(), defaults: new Set() };
   const sections = countdownSchema.cardSections().concat(countdownSchema.sheetSections());
   const leafWhens = (cond) => {
     if (!cond || typeof cond !== 'object') { return; }
@@ -402,8 +402,12 @@ test('every resolver, block and action the countdown schema names is the page\'s
   for (const sec of sections) {
     if (sec.titleBy) { names.display.add(sec.titleBy.resolver); }
     if (sec.introBy) { names.display.add(sec.introBy.resolver); }
+    if (sec.kickerBy) { names.display.add(sec.kickerBy.resolver); }
+    leafWhens(sec.moreOpenWhen);
     for (const it of sec.items) {
       ['hintFrom', 'textFrom', 'labelFrom'].forEach((k) => it[k] && names.hint.add(it[k].resolver));
+      if (it.defaultFrom) { names.defaults.add(it.defaultFrom.resolver); }
+      leafWhens(it.moreOpenWhen);
       if (it.optionsFrom) { names.options.add(it.optionsFrom.resolver); }
       if (it.onChange) { names.change.add(it.onChange); }
       if (it.block) { names.block.add(it.block); }
@@ -419,7 +423,10 @@ test('every resolver, block and action the countdown schema names is the page\'s
   names.change.forEach((n) => assert.equal(typeof PConf.onChange.get(n), 'function', 'onChange ' + n));
   names.block.forEach((n) => assert.equal(typeof PConf.blocks.get(n), 'function', 'block ' + n));
   names.action.forEach((n) => assert.equal(typeof PConf.actions[n], 'function', 'action ' + n));
+  names.defaults.forEach((n) => assert.equal(typeof PConf.defaultsResolvers.get(n), 'function', 'defaults ' + n));
   assert.ok(names.when.has('countdownHas') && names.block.has('countdownShowIn'), 'the walk found them');
+  assert.ok(names.when.has('countdownOwn') && names.defaults.has('countdownCard') && names.block.has('countdownPresets'),
+    'the Values card\'s too');
 });
 
 test('the countdowns\' own settings are the schema\'s: the list and each kind\'s, never their page-only rows', () => {
@@ -428,7 +435,8 @@ test('the countdowns\' own settings are the schema\'s: the list and each kind\'s
   assert.ok(stored.has(settings.LIST_KEY));
   for (const kind of plugins.KINDS) { assert.ok(stored.has(settings.keyOf(kind.id)), kind.id); }
   for (const key of stored) {
-    assert.ok(!/^countdown[A-Z]\w*(Replace|Lead|WhileOn|Check|Every|From\d|To\d)$/.test(key), key + ' is page-only');
+    assert.ok(!/^countdown[A-Z]\w*(Replace|Lead|WhileOn|Check|Every|From\d|To\d|CountTo|Seconds|Bold)$/.test(key),
+      key + ' is page-only');
   }
   assert.ok(!stored.has(countdownSchema.ADD_KEY));
 });

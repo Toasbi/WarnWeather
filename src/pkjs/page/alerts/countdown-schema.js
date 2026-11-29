@@ -9,11 +9,20 @@
 // 'countdownTimer'). The countdown keeps its fields packed in that one setting (a hidden item
 // here, so it reaches the saved settings); the dialog's rows are page-only (uiOnly) mirrors of
 // them, which countdown-page.js fills from the packed fields at every render and whose change it
-// packs back. Its rows, in the canvas's order: Off for now; Show in, the bars and their slots in
-// the order ticked, with Replace slot text under More options; Show when; then Updates: Check
-// when, the interval, and the days and time ranges of On a schedule (and of a countdown that
-// shows only in its hours), or the note for a plugin of the Pebble app's own; Remove countdown.
-// The dialog's words are countdown-page.js's (its intro, hints and lists), written there once.
+// packs back. Its rows, in the canvas's order: Off for now; Values, its kind's presets, with
+// Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems),
+// Show seconds and Bold under More options; Show in, the bars and their slots in the order
+// ticked, with Replace slot text under More options; Show when; then Updates: Check when, the
+// interval, and the days and time ranges of On a schedule (and of a countdown that shows only in
+// its hours), or the note for a plugin of the Pebble app's own; Remove countdown. The dialog's
+// words are countdown-page.js's (its intro, hints and lists), written there once.
+//
+// The text card is kept in the Plugin value parts of the countdown's setting
+// (status-line-catalog.js pluginValueKeys: 'countdownTimerPluginValueText'), each not set its
+// kind's first preset's (countdown-settings.js storedPreset): its rows and hidden items take that
+// default (defaultFrom 'countdownCard') and store nothing while they hold it (sticky: false). Its
+// Add value and values open the Plugin value page's dialogs for the countdown's setting
+// (plugin-value-schema.js ownerSections), on this tab.
 //
 // Add a plugin countdown is a list with no row of its own (a page-only searchSelect in a section
 // never opened, as the Weather dialog's pickers are), opened by the card's add row; each kind's
@@ -24,7 +33,9 @@
 // schema.js. Plain CommonJS: the schema is built in PKJS and reaches the page as data.
 var countdownPlugins = require('../../alerts/domain/countdown-plugins.js');
 var countdownSettings = require('../../alerts/domain/countdown-settings.js');
+var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var gates = require('../settings/schema-gates.js');
+var pluginValueSchema = require('../status-bars/plugin-value-schema.js');
 
 var COUNTDOWNS_WHEN = gates.COUNTDOWNS_WHEN;
 
@@ -45,6 +56,82 @@ var KEY = {key: '@'};
  */
 function has(what) {
     return {when: 'countdownHas', args: {key: '@', what: what}};
+}
+
+/**
+ * @param {string} part A text card's part (countdown-settings.js CARD_PARTS).
+ * @returns {Object} Its default: the dialog's kind's first preset's (countdown-page.js
+ *   'countdownCard').
+ */
+function presetPart(part) {
+    return {resolver: 'countdownCard', args: {key: '@', part: part}};
+}
+
+/**
+ * The Values card: the kind's presets, then under More options what it counts down to (a list
+ * where its kind has more than one time, else the one), the text card's rows
+ * (plugin-value-schema.js cardItems), Show seconds and Bold. Its More options open by themselves
+ * while the countdown's text card or these rows hold anything but what the kind starts with
+ * (countdown-page.js 'countdownOwn').
+ * @returns {Object[]} Schema items.
+ */
+function valuesCard() {
+    var keys = catalog.pluginValueKeys('@');
+    var card = pluginValueSchema.cardItems().map(function (item) {
+        var part = item.messageKey === keys.look ? 'look' : item.messageKey === keys.icon ? 'icon' : null;
+        var row = Object.assign({}, item, {more: true});
+        if (part) {
+            delete row.defaultValue;
+            row.defaultFrom = presetPart(part);
+        }
+        return row;
+    });
+    return [{
+        type: 'subheader',
+        text: 'Values',
+        moreOpenWhen: {when: 'countdownOwn', args: {key: '@', card: 'values'}}
+    }, {type: 'block', block: 'countdownPresets', blockArgs: KEY}, {
+        type: 'select',
+        uiOnly: true,
+        messageKey: '@CountTo',
+        label: 'Count down to',
+        defaultValue: '',
+        more: true,
+        optionsFrom: {resolver: 'countdownTos', args: KEY},
+        hintFrom: {resolver: 'countdownToHint', args: KEY},
+        onChange: 'countdownField',
+        onChangeArgs: {key: '@', field: 'to'},
+        showWhen: has('tos')
+    }, {
+        // A kind with one time to count down to says which.
+        type: 'readout',
+        label: 'Count down to',
+        more: true,
+        hintFrom: {resolver: 'countdownToHint', args: KEY},
+        showWhen: {not: has('tos')}
+    }].concat(card, [{
+        type: 'segmented',
+        uiOnly: true,
+        messageKey: '@Seconds',
+        label: 'Show seconds',
+        defaultValue: countdownSettings.SECONDS_DEFAULT,
+        more: true,
+        options: [['Never', 'never'], ['Last minute', 'lastMinute'], ['Always', 'always']],
+        hintFrom: {resolver: 'countdownSecondsHint'},
+        onChange: 'countdownField',
+        onChangeArgs: {key: '@', field: 'seconds'}
+    }, {
+        type: 'segmented',
+        uiOnly: true,
+        messageKey: '@Bold',
+        label: 'Bold',
+        defaultValue: 'off',
+        more: true,
+        options: [['Off', 'off'], ['Always', 'always']],
+        hintFrom: {resolver: 'countdownBoldHint'},
+        onChange: 'countdownField',
+        onChangeArgs: {key: '@', field: 'bold'}
+    }]);
 }
 
 /**
@@ -101,8 +188,10 @@ function dialogSection() {
         introBy: {resolver: 'countdownIntro', args: KEY},
         items: [
             // Off for now, a tick under the dialog's intro (the canvas, round 38).
-            {type: 'block', block: 'countdownOff', blockArgs: KEY},
-            {type: 'subheader', text: 'Show in'},
+            {type: 'block', block: 'countdownOff', blockArgs: KEY}
+        ].concat(valuesCard(), [
+            // Its More options open by themselves while Replace slot text is off.
+            {type: 'subheader', text: 'Show in', moreOpenWhen: {when: 'countdownOwn', args: {key: '@', card: 'showIn'}}},
             // The bars the watch draws, each a Left, Middle and Right tick numbered in the order
             // ticked, then the note on what the order does and what no tick means.
             {type: 'block', block: 'countdownShowIn', blockArgs: KEY},
@@ -191,8 +280,11 @@ function dialogSection() {
                 showWhen: has('live')
             },
             {type: 'button', style: 'delete', label: 'Remove countdown', action: 'countdownRemove', actionArg: '@'},
-            {type: 'hidden', messageKey: '@', sticky: false}
-        ]
+            {type: 'hidden', messageKey: '@', sticky: false},
+            {type: 'hidden', messageKey: catalog.pluginValueKeys('@').text, sticky: false, defaultFrom: presetPart('text')},
+            {type: 'hidden', messageKey: catalog.pluginValueKeys('@').values, sticky: false,
+                defaultFrom: presetPart('values')}
+        ])
     };
 }
 
@@ -252,16 +344,21 @@ function cardSections() {
 }
 
 /**
- * @returns {Object[]} The countdown dialog and the pickers without rows (sheetOnly sections, after
- *   the Alerts tab's cards).
+ * @returns {Object[]} The countdown dialog, its text card's Add values and value screens
+ *   (plugin-value-schema.js ownerSections), and the pickers without rows (sheetOnly sections,
+ *   after the Alerts tab's cards).
  */
 function sheetSections() {
-    return [dialogSection()].concat(pickerSections());
+    return [dialogSection()].concat(pluginValueSchema.ownerSections(KEYS).map(function (sec) {
+        sec.showWhen = COUNTDOWNS_WHEN;
+        return sec;
+    }), pickerSections());
 }
 
 module.exports = {
     DIALOG: DIALOG,
     ADD_KEY: ADD_KEY,
+    KEYS: KEYS,
     cardSections: cardSections,
     sheetSections: sheetSections
 };

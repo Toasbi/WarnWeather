@@ -202,7 +202,7 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
     .map((o) => o[0]);
   assert.deepEqual(turns, ['Switch', 'Wi-Fi', 'Bluetooth']);
   assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot') === 0, tip.html);
-  const look = row('@PluginValueLook');
+  const look = row('@PluginValueLook', schema.tabs.find((tab) => tab.id === 'watch'));
   assert.equal(look.optionsFrom.resolver, 'pluginValueLooks');
   const withIcon = page.lookOptions().filter((o) => o[1] !== 'text').map((o) => o[0]);
   assert.deepEqual(withIcon, ['Icon + text', 'Icon']);
@@ -280,16 +280,18 @@ function addLabel() {
  * The one schema row that writes a key, as the schema writes it: a dialog that each slot opens for
  * itself names a slot's key with '@' for the slot ('@PluginValueLook', config-ui/lib/schema-walk.js).
  * @param {string} key Its messageKey.
+ * @param {Object} [within] Where to look: the whole schema where none is given (a countdown's
+ *   dialog has the Plugin value slot's text card rows too, so the slot's are the Status bars tab's).
  * @returns {Object}
  */
-function row(key) {
+function row(key, within) {
   const found = [];
   (function walk(node) {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (!node || typeof node !== 'object') { return; }
     if (node.messageKey === key) { found.push(node); }
     Object.keys(node).forEach((k) => walk(node[k]));
-  })(schema);
+  })(within || schema);
   assert.equal(found.length, 1, 'one row for ' + key);
   return found[0];
 }

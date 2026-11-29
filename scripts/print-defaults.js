@@ -367,7 +367,8 @@ function renderComparison() {
 // prints without a note — it can never be hidden from the list, only under-explained.
 const RESOLVER_PROSE = {
   statusSlotDefault: 'status-line-catalog.js slotDefault(), which picks the hrDefaults flavour on an HR watch',
-  todayDate: 'today, resolved when the settings page opens'
+  todayDate: 'today, resolved when the settings page opens',
+  countdownCard: 'the countdown\'s kind\'s first preset (countdown-settings.js storedPreset)'
 };
 
 /**
@@ -406,7 +407,8 @@ function renderUnseeded() {
     if (same.length) {
       if (varies.length) { out.push(''); }
       out.push('    same on every watch:');
-      out.push(...table(same.map((r) => [r[0], r[1]]), '      ', 40));
+      // 44 columns hold the longest key whole (a countdown's text card's, countdownCalendarEnhanced…).
+      out.push(...table(same.map((r) => [r[0], r[1]]), '      ', 44));
     }
   });
   return out;

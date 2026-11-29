@@ -25,6 +25,10 @@
 // tap on a value opens its screen, one for each of a slot's values (valueSection). The dialogs' words are the page's, written there
 // once for all of them, the Look's and Bold's too: they ride the page's URL
 // (test/settings/adapter/settings-url-budget.test.js).
+//
+// A setting other than a slot's can hold a text card too (a countdown alert's): its dialog takes
+// the card's rows (cardItems), and its tab the Add values and value screens bound to it
+// (ownerSections).
 
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
@@ -43,8 +47,7 @@ var boldOnlyRow = require('../alerts/level-rows-schema.js').boldOnlyRow;
 function slotDialog(sheetOf) {
     var keys = catalog.pluginValueKeys('@');
     var slot = {slotKey: '@'};
-    // The Icon row, in a Look with an icon; Bold, in one with text.
-    var withIcon = {key: keys.look, ne: 'text'};
+    // Bold, in a Look with text.
     var withText = {key: keys.look, ne: 'icon'};
     // Bold waits under More options while all of the slot's values are Quick setup ones
     // (plugin-value-page.js quickSetup), and its card opens with it out while Bold is on, as any
@@ -61,7 +64,24 @@ function slotDialog(sheetOf) {
     var bold = gates.alsoWhen([boldOnlyRow('PluginValue', {hintFrom: {resolver: 'pluginValueBoldHint'}})], withText);
     var dialog;
     bold[0].more = quick;
-    dialog = sheetOf('PluginValue', 'Plugin value', note.concat([{
+    dialog = sheetOf('PluginValue', 'Plugin value', note.concat(cardItems(), bold, updatesCard(slot), [
+        {type: 'hidden', messageKey: keys.text, sticky: false},
+        {type: 'hidden', messageKey: keys.values, sticky: false}
+    ]), catalog.editSheet('pluginValue'));
+    dialog.sheetArgs = catalog.everySlotKey();
+    return dialog;
+}
+
+/**
+ * A text card's rows, written with '@' for its key: its Look, its Icon, and the card itself, a
+ * slot's (slotDialog) or another setting's that holds one (countdown-schema.js, a countdown
+ * alert's: plugin-value-page.js addOwner). No row stores its default (sticky: false).
+ * @returns {Object[]} Schema items: Look, Icon and the card's block.
+ */
+function cardItems() {
+    var keys = catalog.pluginValueKeys('@');
+    var slot = {slotKey: '@'};
+    return [{
         // As the other slots' Look rows offer it (plugin-values.js LOOKS). The icon alone is for
         // a value that is on or off, which an icon that turns shows by itself.
         type: 'segmented',
@@ -90,21 +110,16 @@ function slotDialog(sheetOf) {
         pickGrid: true,
         onChange: 'pluginValueIconPicked',
         onChangeArgs: slot,
-        showWhen: withIcon
+        showWhen: {key: keys.look, ne: 'text'}
     }, {
-        // The text card (plugin-value-page.js textCard): the slot's values with what each shows,
-        // and its text, its values as chips among the user's own words, with what the watch
-        // shows of it. The row above draws no line of its own: the card's head does.
+        // The text card (plugin-value-page.js textCard): the values with what each shows, and the
+        // text, its values as chips among the user's own words, with what the watch shows of it.
+        // The row above draws no line of its own: the card's head does.
         type: 'block',
         block: 'pluginValueTextCard',
         blockArgs: slot,
         joinPrevious: 'loose'
-    }].concat(bold, updatesCard(slot), [
-        {type: 'hidden', messageKey: keys.text, sticky: false},
-        {type: 'hidden', messageKey: keys.values, sticky: false}
-    ])), catalog.editSheet('pluginValue'));
-    dialog.sheetArgs = catalog.everySlotKey();
-    return dialog;
+    }];
 }
 
 /**
@@ -149,18 +164,21 @@ function updatesCard(slot) {
  * under More options while it has some, each of its values (valuesCard), each a box to tick, the
  * ones the slot holds ticked. Done, ‹, Escape and the phone's Back put the ticks into the slot
  * (onDone, addDone); × on the slot's dialog puts everything back. The Plugin row is page-only and
- * each slot's own: nothing is ticked as its list opens from the text card ('' is dormant).
- * @returns {Object} Schema section (sheetOnly) with every slot as its arguments (catalog everySlotKey).
+ * each slot's own: nothing is ticked as its list opens from the text card ('' is dormant). The
+ * text card of another setting (ownerSections) opens it at once for its own item, with no Plugin
+ * row.
+ * @param {string[]} keys The cards it opens for: every slot's settings key, or the other settings'.
+ * @returns {Object} Schema section (sheetOnly) with the cards as its arguments.
  */
-function addSection() {
+function addSection(keys) {
     var slot = {slotKey: '@'};
     var quick = {when: 'pluginValueAddQuick', args: slot};
     return {
         sheetOnly: true,
         sheetId: 'pluginValueAdd',
-        sheetArgs: catalog.everySlotKey(),
+        sheetArgs: keys,
         title: 'Add values',
-        kickerBy: {resolver: 'pluginValueAddKicker'},
+        kickerBy: {resolver: 'pluginValueAddKicker', args: slot},
         onDone: 'pluginValueAddDone',
         onDoneArg: '@',
         items: [{
@@ -175,7 +193,8 @@ function addSection() {
             dormantValues: [''],
             optionsFrom: {resolver: 'pluginValueAddPlugins', args: slot},
             onChange: 'pluginValueAddPlugin',
-            onChangeArgs: slot
+            onChangeArgs: slot,
+            showWhen: {not: {when: 'pluginValueOwned', args: slot}}
         }, {
             // The Values card: its More options open by themselves where the slot holds a value of
             // the plugin that its presets don't show (plugin-value-page.js addOwn), judged anew for
@@ -203,11 +222,12 @@ function addSection() {
  * title is the value's name and its kicker the slot's dialog and the plugin; its card is
  * plugin-value-page.js screenCard (Select by, the read, the places, Format and Decimals), each tap an
  * action of its own; Remove value takes the value out and steps back.
- * @returns {Object} Schema section (sheetOnly) with each slot's values as its arguments.
+ * @param {string[]} keys The cards whose values it opens for (addSection).
+ * @returns {Object} Schema section (sheetOnly) with each card's values as its arguments.
  */
-function valueSection() {
+function valueSection(keys) {
     var args = [];
-    catalog.everySlotKey().forEach(function (slotKey) {
+    keys.forEach(function (slotKey) {
         for (var n = 1; n <= pluginSlots.MAX_VALUES; n++) { args.push(slotKey + '/' + n); }
     });
     return {
@@ -245,9 +265,22 @@ function dialogSections(sheetOf) {
         sheetOnly: true,
         sheetId: 'pluginValueEvery',
         items: [{type: 'hidden', messageKey: pluginSlots.EVERY_KEY, defaultValue: '', sticky: false}]
-    }, addSection(), valueSection()];
+    }, addSection(catalog.everySlotKey()), valueSection(catalog.everySlotKey())];
+}
+
+/**
+ * Add values and the values' screens of the text cards that other settings hold (cardItems; a
+ * countdown alert's, countdown-schema.js), for the tab their dialogs are on: the same dialogs
+ * as a slot's (addSection, valueSection), bound to those settings.
+ * @param {string[]} keys The settings.
+ * @returns {Object[]} Schema sections (sheetOnly).
+ */
+function ownerSections(keys) {
+    return [addSection(keys), valueSection(keys)];
 }
 
 module.exports = {
-    dialogSections: dialogSections
+    cardItems: cardItems,
+    dialogSections: dialogSections,
+    ownerSections: ownerSections
 };

@@ -619,6 +619,7 @@
   .chk-tick[disabled] { cursor: not-allowed; }
   .chk-box { flex: none; position: relative; width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid var(--ctl-line); background: var(--ctl); box-sizing: border-box; }
   .chk-tick.on .chk-box, .vtick.on .chk-box { border-color: transparent; background: linear-gradient(135deg, #FA4A35, #D93A24); }
+  .vtick.rad .chk-box { border-radius: 50%; }
   .chk-tick.on .chk-box::after, .vtick.on .chk-box::after { content: ''; position: absolute; left: 7.5px; top: 3.5px; width: 5px; height: 10px; border: solid #FFFFFF; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
   /* a numbered tick (a countdown's Show in, countdown-page.js): ticked, its place in the order
      ticked in the box, in place of the tick mark */

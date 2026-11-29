@@ -64,8 +64,9 @@
      * @property {string} [screen] The sheet id of a value's screen: a tap on a value's row or on
      *   its chip's name opens it for the value (data-edit-sheet, its argument the id, '/' and the
      *   value's number); none, and neither opens anything.
-     * @property {{key: string, off: boolean}} [add] The Values head's Add value: the list it
-     *   opens (the engine's data-select), and whether it is greyed out (the help says why).
+     * @property {{key: (string|undefined), sheet: (string|undefined), off: boolean}} [add] The
+     *   Values head's Add value: the list it opens (key, the engine's data-select), or the dialog
+     *   (sheet, its data-edit-sheet), and whether it is greyed out (the help says why).
      */
 
     /**
@@ -162,12 +163,13 @@
     /**
      * @param {CardModel} model A card with an Add value (model.add).
      * @returns {string} Its button, an Edit button (ui.js editButton): it opens the holder's list
-     *   (data-select), and marks the field it adds to (data-vadd: the caret is taken as it is
-     *   pressed, wireFields); greyed out, it opens nothing.
+     *   (data-select) or dialog (data-edit-sheet), and marks the field it adds to (data-vadd: the
+     *   caret is taken as it is pressed, wireFields); greyed out, it opens nothing.
      */
     function addHtml(model) {
+        var opens = model.add.sheet ? { 'data-edit-sheet': model.add.sheet } : { 'data-select': model.add.key };
         return kit.editButton('Add value', model.add.off ? { disabled: true, 'aria-disabled': 'true' }
-            : { 'data-select': model.add.key, 'data-vadd': model.id });
+            : Object.assign(opens, { 'data-vadd': model.id }));
     }
 
     /**
@@ -547,6 +549,15 @@
     }
 
     /**
+     * @param {string} id A field's id.
+     * @returns {boolean} Whether its Add value was pressed since the caret was last taken
+     *   (takeCaret): a holder whose Add value opens a dialog at once starts it anew then.
+     */
+    function caretTaken(id) {
+        return Object.prototype.hasOwnProperty.call(taken, id);
+    }
+
+    /**
      * Put a field's caret after a value just added (addValue's at), for the next one: the field is
      * drawn anew without it.
      * @param {string} id The field's id. @param {number} at The count of the text's characters
@@ -838,6 +849,8 @@
      *     is of the place above it, and a new value's Format and Decimals chips (ScreenModel
      *     format, decimals; null for none).
      * @property {string} foot The line under them, HTML ('' for none).
+     * @property {string} [radio] For rows of which one alone is ticked, the group's name: each
+     *   tick a radio button, round, in a radio group of that name.
      */
 
     /**
@@ -847,6 +860,7 @@
     function ticksHtml(model) {
         var act = model.act;
         var arg = model.arg;
+        var radio = Boolean(model.radio);
         var out = model.rows.map(function (row, i) {
             var next = model.rows[i + 1];
             var place = '<span class="vpl">' + html.esc(row.name) + '</span><span class="vnow">'
@@ -861,19 +875,22 @@
                 return '<button type="button" class="vplace vfold" aria-expanded="' + (row.open ? 'true' : 'false') + '"'
                     + actAttrs(act.fold, arg + '/' + row.pick) + '>' + place + kit.foldChev(row.open) + '</button>';
             }
-            return '<button type="button" class="vtick' + (row.on ? ' on' : '') + (row.under ? ' in' : '')
-                + '" role="checkbox" aria-checked="' + (row.on ? 'true' : 'false') + '"'
+            return '<button type="button" class="vtick' + (radio ? ' rad' : '') + (row.on ? ' on' : '')
+                + (row.under ? ' in' : '') + '" role="' + (radio ? 'radio' : 'checkbox') + '" aria-checked="'
+                + (row.on ? 'true' : 'false') + '"'
                 + actAttrs(act.tick, arg + '/' + row.pick, { disabled: row.off }) + '><span class="chk-box"></span>'
                 + '<span class="vtn">' + html.esc(row.name) + (row.note ? '<span class="vts">' + html.esc(row.note) + '</span>' : '')
                 + '</span>' + (row.shown ? '<span class="vtv">' + html.esc(row.shown) + '</span>' : '') + '</button>'
                 + formatHtml(row.format, row.decimals, act, arg + '/' + row.pick, row.under ? ' in' : '');
         }).join('');
-        return out + (model.foot ? '<div class="static hinted">' + model.foot + '</div>' : '');
+        return (radio ? '<div role="radiogroup" aria-label="' + html.esc(model.radio) + '">' + out + '</div>' : out)
+            + (model.foot ? '<div class="static hinted">' + model.foot + '</div>' : '');
     }
 
     var api = { fieldPieces: fieldPieces, cardHtml: cardHtml, watchLine: watchLine, textOfNodes: textOfNodes,
         afterEdit: afterEdit, fitTyped: fitTyped, renumberChips: renumberChips, takeOut: takeOut, addValue: addValue,
-        writtenBefore: writtenBefore, takeCaret: takeCaret, placeCaret: placeCaret, wireFields: wireFields,
+        writtenBefore: writtenBefore, takeCaret: takeCaret, caretTaken: caretTaken, placeCaret: placeCaret,
+        wireFields: wireFields,
         spotOf: spotOf, writeField: writeField, refresh: refresh, screenHtml: screenHtml, ticksHtml: ticksHtml };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ValueCards = api; }

@@ -25,7 +25,10 @@
 //   presets  Its text card's presets (the Values card), each a slot text and its values (a
 //            property, its Format, value-format.js FORMATS, and its item where it is not the
 //            kind's), the first the default. A countdown reads one item, its Count down to's, so
-//            a value of another item shows --; the page offers the values of the item read.
+//            a value of another item shows --; the page offers the values of the item read. A
+//            preset whose words name a time it counts down to (High water, take-off) names its
+//            Count down to choice (`to`), which picking it sets; the others count down to whatever
+//            Count down to holds.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.CountdownPlugins).
 (function () {
@@ -118,7 +121,8 @@
             icon: 'plane', pausedIcon: null,
             presets: [
                 { name: 'Flight and time left', text: '{1} {2}', values: [['name', ''], ['departs_at', 'until']] },
-                { name: 'Flight and take-off time', text: '{1} {2}', values: [['name', ''], ['departs_at', 'hm']] },
+                { name: 'Flight and take-off time', text: '{1} {2}', values: [['name', ''], ['departs_at', 'hm']],
+                    to: 'departs_at' },
                 { name: 'Flight and delay', text: '{1} +{2}', values: [['name', ''], ['delay', '']] },
                 { name: 'Gate and time left', text: '{1} {2}', values: [['gate', ''], ['departs_at', 'until']] }
             ]
@@ -166,7 +170,8 @@
             check: { mode: 'always', every: 900, fastest: 300 }, live: false, starts: false, showIn: MIDDLE_FIRST,
             icon: 'tide', pausedIcon: null,
             presets: [
-                { name: 'High water and time left', text: 'High {1}', values: [['next_high', 'until']] },
+                { name: 'High water and time left', text: 'High {1}', values: [['next_high', 'until']], to: 'next_high' },
+                { name: 'Low water and time left', text: 'Low {1}', values: [['next_low', 'until']], to: 'next_low' },
                 { name: 'Time left', text: '{1}', values: [['next_high', 'until']] }
             ]
         },
@@ -179,8 +184,10 @@
             check: { mode: 'auto', every: 1800, fastest: 1800 }, live: false, starts: false, showIn: MIDDLE_FIRST,
             icon: 'plug', pausedIcon: null,
             presets: [
-                { name: 'Cheapest and time left', text: 'Cheap {1}', values: [['cheapest_time', 'until']] },
-                { name: 'Greenest and time left', text: 'Green {1}', values: [['greenest_time', 'until', 'grid']] },
+                { name: 'Cheapest and time left', text: 'Cheap {1}', values: [['cheapest_time', 'until']],
+                    to: 'cheapest_time' },
+                { name: 'Greenest and time left', text: 'Green {1}', values: [['greenest_time', 'until', 'grid']],
+                    to: 'greenest_time' },
                 { name: 'Time left', text: '{1}', values: [['cheapest_time', 'until']] }
             ]
         },
