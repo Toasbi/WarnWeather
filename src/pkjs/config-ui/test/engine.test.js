@@ -2536,6 +2536,55 @@ test('boot(): an option that names a dialog stores its pick and opens that dialo
   assert.ok(r.modal.innerHTML.indexOf('data-k="flag"') >= 0, 'one dialog deep: ‹ goes back to D');
 });
 
+// From a tab's list (a select with no row of its own, opened by a button's data-select), an
+// option that names a dialog stores its pick and opens that dialog in the list's place, as its
+// root: a plugin countdown added, then its dialog. Its × puts back what was before the pick.
+const TAB_LIST_OPENS = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+  { title: 'S', items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'adds', title: 'Adds', items: [
+    { type: 'searchSelect', messageKey: 'kinds', label: 'Kind', defaultValue: '',
+      options: [['Timer', 'timer', { sheet: 'kind:timer' }], ['Tide', 'tide', { sheet: 'kind:tide' }]] }] },
+  { sheetOnly: true, sheetId: 'kind', sheetArgs: ['timer', 'tide'], title: 'Kind', items: [
+    { type: 'toggle', messageKey: '@Bold', label: 'Bold', defaultValue: false }] }] }] };
+
+test('boot(): from a tab\'s list, an option that names a dialog opens it; its × takes the pick back', () => {
+  const r = bootWithCapturedListeners(TAB_LIST_OPENS, {});
+  clickMatching(r.listeners.click, '[data-select]', { 'data-select': 'kinds' });
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="tide" data-k="kinds" data-select-sheet="kind:tide"') >= 0,
+    'the list names each option\'s dialog');
+  clickMatching(r.modalListeners.click, '[data-select-pick]',
+    { 'data-k': 'kinds', 'data-select-pick': 'tide', 'data-select-sheet': 'kind:tide' });
+  assert.equal(r.getValue('kinds'), 'tide', 'the pick is stored');
+  const html = r.modal.innerHTML;
+  assert.ok(html.indexOf('id="esheet-ttl-kind:tide"') >= 0 && html.indexOf('data-k="tideBold"') >= 0, 'its dialog');
+  assert.equal(html.indexOf('data-dlg-back'), -1, 'the root: × closes it');
+  assert.ok(html.indexOf('<span class="dlg-kick">T</span>') >= 0, 'opened from the tab');
+  clickMatching(r.modalListeners.click, '[data-dlg-close]', {});
+  assert.equal(r.modal.innerHTML, '', 'closed');
+  assert.equal(r.getValue('kinds'), '', '× put the pick back');
+  clickMatching(r.listeners.click, '[data-select]', { 'data-select': 'kinds' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]',
+    { 'data-k': 'kinds', 'data-select-pick': 'timer', 'data-select-sheet': 'kind:timer' });
+  clickMatching(r.modalListeners.click, '[data-dlg-done]', {});
+  assert.equal(r.getValue('kinds'), 'timer', 'Done keeps it');
+});
+
+// A dialog's intro that follows the settings (introBy): a display resolver's HTML, so one dialog
+// written once for several things has words of its own for each (a countdown's, by its plugin).
+test('renderEditModal(): a dialog\'s introBy answers its intro, bound to its argument', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'sheet', sheetId: 'kind:tide', label: 'Tide' }] },
+    { sheetOnly: true, sheetId: 'kind', sheetArgs: ['timer', 'tide'], title: 'Kind', intro: 'Static.',
+      introBy: { resolver: 'kindIntro', args: { kind: '@' } },
+      items: [{ type: 'toggle', messageKey: '@Bold', label: 'Bold', defaultValue: false }] }] }] };
+  const r = bootWithCapturedListeners(schema, {}, { prelude: "PConf.displayResolvers.register('kindIntro',"
+    + " function (S, env, args) { return args.kind === 'tide' ? 'Shows the <b>tide</b>.' : ''; });" });
+  r.page.openDialog('kind:tide');
+  assert.ok(r.modal.innerHTML.indexOf('<div class="intro">Shows the <b>tide</b>.</div>') >= 0, 'its answer');
+  r.page.openDialog('kind:timer');
+  assert.ok(r.modal.innerHTML.indexOf('<div class="intro">Static.</div>') >= 0, 'no answer: its intro');
+});
+
 // A dialog's onDone (an action, handed its onDoneArg bound to the dialog's argument): it runs as
 // the dialog closes keeping its changes (Done, ‹, Escape), never on ×, which discards them.
 test('boot(): a dialog\'s onDone runs as Done, ‹ or Escape close it, with its argument; never on ×', () => {

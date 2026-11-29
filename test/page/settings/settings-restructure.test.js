@@ -38,10 +38,15 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // The Plugin value dialog's Updates rows, one per plugin its slot reads, write pluginValueEvery
   // (plugin-value-page.js updatesPicked), and Add values' Plugin row only names the plugin whose
   // values it lists: its ticks stay the page's until its Done writes the slot's text and values
-  // (addDone).
-  assert.deepEqual(uiOnly.sort(), ['@PluginValueAddPlugin',
+  // (addDone). A countdown's dialog rows mirror the fields packed in its one setting
+  // (countdown-page.js syncMirrors fills them at every render, and countdownField and
+  // countdownTimePicked pack a change back), and Add a plugin countdown's list only names the
+  // countdown it adds (addPicked).
+  assert.deepEqual(uiOnly.sort(), ['@Check', '@Every', '@From1', '@From2', '@From3', '@From4', '@Lead',
+    '@PluginValueAddPlugin',
     '@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
-    '@PluginValueUpdates4', 'graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
+    '@PluginValueUpdates4', '@Replace', '@To1', '@To2', '@To3', '@To4', '@WhileOn', 'countdownAddKind',
+    'graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
     'nightHoursSeparate', 'nightHoursTo', 'radarSource', 'screenRowSize', 'weatherOtherSourceFor']);
   const S = E.hydrate(schema, {}, platformLib.computeEnv({ platform: 'emery' }));
   const blob = E.serialize(schema, S);

@@ -641,7 +641,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // with meta.keep its own value first (a plugin, then which of its values to add, whose
       // list the plugin stored makes). meta.sheet names a dialog the pick opens over the one
       // open, its value stored first (a plugin, then its values' dialog), unless that dialog is
-      // the one open: there the pick only closes the list.
+      // the one open: there the pick only closes the list. From a tab's list, the pick opens that
+      // dialog over the tab (a plugin countdown added, then its dialog).
       gated = meta.disabled || offVals.indexOf(o[1]) !== -1;
       act = ' role="option" aria-selected="' + (value === o[1] ? 'true' : 'false') + '"'
         + (gated
@@ -1418,7 +1419,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * The open dialog: a sheetOnly section rendered full-screen into the shared <dialog> —
    * the dialog header (× or ‹, the kicker: the section's kickerBy answer, else cx.editKicker;
    * the section title with its '?' and reset, Done), the section's pinBlock, its intro while
-   * open, then its cards
+   * open (dialogIntro: its introBy answer, else its intro), then its cards
    * (buildCards, untitled first card) through the same item renderer the tab body uses,
    * so showWhen/joins/hints and the color-palette state all behave identically.
    * '' when nothing is open, the sheetId is unknown, or the section is gated off.
@@ -1440,12 +1441,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx)) { return ''; }
     var cards = buildCards(sec, cx, 'dlg:' + cx.openEdit, true);
     var body = cards.map(function (c) { return c.html; }).join('');
-    if (!body && !sec.intro) { return ''; }
+    var intro = dialogIntro(sec, cx);
+    if (!body && !intro) { return ''; }
     var titleId = 'esheet-ttl-' + esc(String(cx.openEdit));
     // The dialog's intro is its info text: under the header, or behind the '?' beside the
     // title while the page's '?' buttons are on.
-    var introId = sec.intro && cx.infoIcons ? 'd:' + cx.openEdit : null;
-    var introOpen = Boolean(sec.intro) && (!introId || Boolean(cx.infoOpen && cx.infoOpen[introId]));
+    var introId = intro && cx.infoIcons ? 'd:' + cx.openEdit : null;
+    var introOpen = Boolean(intro) && (!introId || Boolean(cx.infoOpen && cx.infoOpen[introId]));
     var pin = '';
     if (sec.pinBlock) {
       // { dialog: true }: a block whose parts open sheets (the status bars' slots) draws
@@ -1473,8 +1475,20 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
         introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec), rename)
       + '<div class="ssel-list esheet">' + pin
-      + (introOpen ? dialogIntroHtml(sec, cx) : '')
+      + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
       + body + '</div>' + renderPickSheet(schema, cx);
+  }
+
+  /**
+   * A dialog's intro: its introBy answer, a display resolver's HTML for an intro that follows the
+   * settings (one dialog written once for several things, each with words of its own: a
+   * countdown's, by its plugin), else its intro.
+   * @param {Object} sec The dialog's sheetOnly section.
+   * @param {Object} cx Render context.
+   * @returns {string} HTML ('' for none).
+   */
+  function dialogIntro(sec, cx) {
+    return resolvedTitle(sec.introBy, cx) || sec.intro || '';
   }
 
   /**
@@ -1482,15 +1496,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * dialog): the section's intro, then each of its introNotes ({text, showWhen?}) whose
    * showWhen holds, as a paragraph of its own — e.g. an alert dialog's note on its default
    * levels for the unit in effect. The notes go behind the title's '?' with the intro.
-   * @param {Object} sec The dialog's sheetOnly section (intro, optional introNotes).
+   * @param {Object} sec The dialog's sheetOnly section (optional introNotes).
    * @param {Object} cx Render context (evalCtx).
+   * @param {string} intro Its intro's HTML (dialogIntro).
    * @returns {string} The card HTML.
    */
-  function dialogIntroHtml(sec, cx) {
+  function dialogIntroHtml(sec, cx, intro) {
     var notes = (sec.introNotes || []).filter(function (n) {
       return !n.showWhen || PConf.showWhen.isVisible(n, cx.evalCtx);
     }).map(function (n) { return '<p class="intro-more">' + n.text + '</p>'; }).join('');
-    return '<div class="card nohdr dlg-intro"><div class="intro">' + sec.intro + notes + '</div></div>';
+    return '<div class="card nohdr dlg-intro"><div class="intro">' + intro + notes + '</div></div>';
   }
 
   /**
@@ -3303,9 +3318,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
      * @param {?{onClose: ?function(), focusTo: (?string|undefined)}} [close] A root's close
      *   record (the sheet model), in place before its first render; a nested one shares its
      *   root's.
+     * @param {Object} [snap] What a root's × puts back: a copy of the settings, taken now where
+     *   none is given.
      * @returns {void}
      */
-    function openDialog(id, kicker, nested, close) {
+    function openDialog(id, kicker, nested, close, snap) {
       dateWiring.flushPending();
       // The dialog opens with nothing expanded. A palette left open in the tab body would
       // otherwise count as the dialog's own (it closes with it anyway, see closeModal):
@@ -3319,7 +3336,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         editStack[editStack.length - 1].scrollTop = list ? list.scrollTop : 0;
         editStack.push({ id: id, kicker: kicker });
       } else {
-        editStack = [{ id: id, kicker: kicker, snap: Object.assign({}, S) }];
+        editStack = [{ id: id, kicker: kicker, snap: snap || Object.assign({}, S) }];
       }
       sheet = { kind: 'edit', key: id, close: stacked ? sheet.close : close };
       nextEditScroll = 0;
@@ -4225,8 +4242,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           // select to pick next (meta.next) opens that select's list in its place, its search
           // empty, and stores nothing, or its own value first where it keeps it (meta.keep). One
           // that names a dialog (meta.sheet) stores its value and opens that dialog over this
-          // one, unless it is this one. Anywhere else a pick closes the select sheet, and leaves
-          // alone a palette open in the tab body, which `expanded` may also hold.
+          // one, unless it is this one. In a tab's list, such an option stores its value and opens
+          // that dialog in the list's place (a plugin countdown added, then its dialog), whose ×
+          // puts back the settings as they were before the pick, the pick too; focus then goes to
+          // the dialog's row where there is one, else to the list's own row. Anywhere else a pick
+          // closes the select sheet, and leaves alone a palette open in the tab body, which
+          // `expanded` may also hold.
           if (sheetIs('edit') && expanded) {
             if (opens && opens !== sheet.key) {
               setValue(k, v);
@@ -4249,6 +4270,14 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
             expanded = null;
             render();
             focusInModal(back);
+            return;
+          }
+          if (opens && sheetIs('select')) {
+            var before = Object.assign({}, S);
+            var from = document.querySelector ? document.querySelector('[data-select="' + k + '"]') : null;
+            setValue(k, v);
+            openDialog(opens, kickerFrom(from, false), false,
+              { focusTo: '[data-edit-sheet="' + opens + '"], [data-select="' + k + '"]' }, before);
             return;
           }
           setValue(k, v);

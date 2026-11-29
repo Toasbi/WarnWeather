@@ -10407,6 +10407,350 @@
             ]
           },
           {
+            "id": "countdowns",
+            "title": "Countdowns",
+            "showWhen": {
+              "all": [
+                {
+                  "env": "countdowns"
+                },
+                {
+                  "env": "plugins"
+                }
+              ]
+            },
+            "items": [
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownTimer",
+                "label": "Timer",
+                "icon": "timer",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "timer"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "timer"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "timer"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownPomodoro",
+                "label": "Pomodoro",
+                "icon": "pomodoro",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "pomodoro"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "pomodoro"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "pomodoro"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownCalendar",
+                "label": "Calendar",
+                "icon": "calendar",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "calendar"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "calendar"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "calendar"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownCalendarEnhanced",
+                "label": "Calendar Enhanced",
+                "icon": "calendar",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "calendarEnhanced"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "calendarEnhanced"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "calendarEnhanced"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownCountdowns",
+                "label": "Countdowns",
+                "icon": "flag",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "countdowns"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "countdowns"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "countdowns"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownFlights",
+                "label": "Flights",
+                "icon": "plane",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "flights"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "flights"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "flights"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownSwissTrains",
+                "label": "Swiss Trains",
+                "icon": "train",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "swissTrains"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "swissTrains"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "swissTrains"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownStroyCommute",
+                "label": "StroyCommute",
+                "icon": "train",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "stroyCommute"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "stroyCommute"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "stroyCommute"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownLaLiga",
+                "label": "La Liga Scores",
+                "icon": "ball",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "laLiga"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "laLiga"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "laLiga"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownTide",
+                "label": "Tide",
+                "icon": "tide",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "tide"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "tide"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "tide"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownUkGrid",
+                "label": "UK Grid",
+                "icon": "plug",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "ukGrid"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "ukGrid"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "ukGrid"
+                  }
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "countdown:countdownInpostor",
+                "label": "Inpostor",
+                "icon": "parcel",
+                "hintFrom": {
+                  "resolver": "countdownSummary",
+                  "args": {
+                    "id": "inpostor"
+                  }
+                },
+                "summaryFaintFrom": {
+                  "not": {
+                    "when": "countdownWanted",
+                    "args": {
+                      "id": "inpostor"
+                    }
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownListed",
+                  "args": {
+                    "id": "inpostor"
+                  }
+                }
+              },
+              {
+                "type": "block",
+                "block": "countdownAddRow"
+              },
+              {
+                "type": "staticText",
+                "hinted": true,
+                "textFrom": {
+                  "resolver": "countdownFoot"
+                }
+              },
+              {
+                "type": "hidden",
+                "messageKey": "countdownList",
+                "sticky": false
+              }
+            ]
+          },
+          {
             "id": "onDemandItems",
             "showWhen": {
               "env": "onDemand"
@@ -12875,6 +13219,527 @@
                 "showWhen": {
                   "key": "moonItemDays",
                   "eq": "tomorrow"
+                }
+              }
+            ]
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "countdown",
+            "sheetArgs": [
+              "countdownTimer",
+              "countdownPomodoro",
+              "countdownCalendar",
+              "countdownCalendarEnhanced",
+              "countdownCountdowns",
+              "countdownFlights",
+              "countdownSwissTrains",
+              "countdownStroyCommute",
+              "countdownLaLiga",
+              "countdownTide",
+              "countdownUkGrid",
+              "countdownInpostor"
+            ],
+            "showWhen": {
+              "all": [
+                {
+                  "env": "countdowns"
+                },
+                {
+                  "env": "plugins"
+                }
+              ]
+            },
+            "title": "Countdown",
+            "titleBy": {
+              "resolver": "countdownTitle",
+              "args": {
+                "key": "@"
+              }
+            },
+            "introBy": {
+              "resolver": "countdownIntro",
+              "args": {
+                "key": "@"
+              }
+            },
+            "items": [
+              {
+                "type": "block",
+                "block": "countdownOff",
+                "blockArgs": {
+                  "key": "@"
+                }
+              },
+              {
+                "type": "subheader",
+                "text": "Show in"
+              },
+              {
+                "type": "block",
+                "block": "countdownShowIn",
+                "blockArgs": {
+                  "key": "@"
+                }
+              },
+              {
+                "type": "staticText",
+                "hinted": true,
+                "textFrom": {
+                  "resolver": "countdownShowInNote"
+                }
+              },
+              {
+                "type": "toggle",
+                "uiOnly": true,
+                "messageKey": "@Replace",
+                "label": "Replace slot text",
+                "hint": "On: while it shows, it covers the slot’s own text. Off: it sits beside that text.",
+                "defaultValue": true,
+                "more": true,
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "replace"
+                }
+              },
+              {
+                "type": "subheader",
+                "text": "Show when"
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@Lead",
+                "label": "Show when",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownLeads",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "countdownShowWhenHint",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "lead"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "lead"
+                  }
+                }
+              },
+              {
+                "type": "readout",
+                "label": "Show when",
+                "hintFrom": {
+                  "resolver": "countdownShowWhenHint",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "active"
+                  }
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@WhileOn",
+                "label": "While it’s on",
+                "defaultValue": "left",
+                "optionsFrom": {
+                  "resolver": "countdownWhileOns"
+                },
+                "hintFrom": {
+                  "resolver": "countdownWhileOnHint",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "whileOn"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "end"
+                  }
+                }
+              },
+              {
+                "type": "subheader",
+                "text": "Updates"
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@Check",
+                "label": "Check when",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownChecks",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "countdownCheckHint",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "check"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "checks"
+                  }
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@Every",
+                "label": "Check interval",
+                "labelFrom": {
+                  "resolver": "countdownEveryLabel",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownEveries",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "countdownEveryHint",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "every"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "checks"
+                  }
+                }
+              },
+              {
+                "type": "block",
+                "block": "countdownDays",
+                "blockArgs": {
+                  "key": "@"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "hours"
+                  }
+                }
+              },
+              {
+                "type": "block",
+                "block": "countdownHours",
+                "blockArgs": {
+                  "key": "@"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "hours"
+                  }
+                }
+              },
+              {
+                "type": "readout",
+                "label": "Updates",
+                "hintFrom": {
+                  "resolver": "countdownLiveNote",
+                  "args": {
+                    "key": "@"
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "live"
+                  }
+                }
+              },
+              {
+                "type": "button",
+                "style": "delete",
+                "label": "Remove countdown",
+                "action": "countdownRemove",
+                "actionArg": "@"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "@",
+                "sticky": false
+              }
+            ]
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "countdownAdd",
+            "showWhen": {
+              "all": [
+                {
+                  "env": "countdowns"
+                },
+                {
+                  "env": "plugins"
+                }
+              ]
+            },
+            "items": [
+              {
+                "type": "searchSelect",
+                "uiOnly": true,
+                "messageKey": "countdownAddKind",
+                "label": "Plugin",
+                "sheetLead": "Countdowns come from plugins on your phone. Each line says what it shows on the watch.",
+                "searchNames": true,
+                "defaultValue": "",
+                "dormantValues": [
+                  ""
+                ],
+                "optionsFrom": {
+                  "resolver": "countdownAddKinds"
+                },
+                "onChange": "countdownAdded"
+              }
+            ]
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "countdownTimes",
+            "sheetArgs": [
+              "countdownTimer",
+              "countdownPomodoro",
+              "countdownCalendar",
+              "countdownCalendarEnhanced",
+              "countdownCountdowns",
+              "countdownFlights",
+              "countdownSwissTrains",
+              "countdownStroyCommute",
+              "countdownLaLiga",
+              "countdownTide",
+              "countdownUkGrid",
+              "countdownInpostor"
+            ],
+            "showWhen": {
+              "all": [
+                {
+                  "env": "countdowns"
+                },
+                {
+                  "env": "plugins"
+                }
+              ]
+            },
+            "items": [
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@From1",
+                "label": "From",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownTimes",
+                  "args": {
+                    "key": "@",
+                    "n": 1,
+                    "end": false
+                  }
+                },
+                "onChange": "countdownTimePicked",
+                "onChangeArgs": {
+                  "key": "@",
+                  "n": 1,
+                  "end": false
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@To1",
+                "label": "To",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownTimes",
+                  "args": {
+                    "key": "@",
+                    "n": 1,
+                    "end": true
+                  }
+                },
+                "onChange": "countdownTimePicked",
+                "onChangeArgs": {
+                  "key": "@",
+                  "n": 1,
+                  "end": true
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@From2",
+                "label": "From",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownTimes",
+                  "args": {
+                    "key": "@",
+                    "n": 2,
+                    "end": false
+                  }
+                },
+                "onChange": "countdownTimePicked",
+                "onChangeArgs": {
+                  "key": "@",
+                  "n": 2,
+                  "end": false
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@To2",
+                "label": "To",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownTimes",
+                  "args": {
+                    "key": "@",
+                    "n": 2,
+                    "end": true
+                  }
+                },
+                "onChange": "countdownTimePicked",
+                "onChangeArgs": {
+                  "key": "@",
+                  "n": 2,
+                  "end": true
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@From3",
+                "label": "From",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownTimes",
+                  "args": {
+                    "key": "@",
+                    "n": 3,
+                    "end": false
+                  }
+                },
+                "onChange": "countdownTimePicked",
+                "onChangeArgs": {
+                  "key": "@",
+                  "n": 3,
+                  "end": false
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@To3",
+                "label": "To",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownTimes",
+                  "args": {
+                    "key": "@",
+                    "n": 3,
+                    "end": true
+                  }
+                },
+                "onChange": "countdownTimePicked",
+                "onChangeArgs": {
+                  "key": "@",
+                  "n": 3,
+                  "end": true
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@From4",
+                "label": "From",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownTimes",
+                  "args": {
+                    "key": "@",
+                    "n": 4,
+                    "end": false
+                  }
+                },
+                "onChange": "countdownTimePicked",
+                "onChangeArgs": {
+                  "key": "@",
+                  "n": 4,
+                  "end": false
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@To4",
+                "label": "To",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "countdownTimes",
+                  "args": {
+                    "key": "@",
+                    "n": 4,
+                    "end": true
+                  }
+                },
+                "onChange": "countdownTimePicked",
+                "onChangeArgs": {
+                  "key": "@",
+                  "n": 4,
+                  "end": true
                 }
               }
             ]

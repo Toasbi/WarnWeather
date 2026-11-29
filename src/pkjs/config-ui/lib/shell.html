@@ -620,6 +620,15 @@
   .chk-box { flex: none; position: relative; width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid var(--ctl-line); background: var(--ctl); box-sizing: border-box; }
   .chk-tick.on .chk-box, .vtick.on .chk-box { border-color: transparent; background: linear-gradient(135deg, #FA4A35, #D93A24); }
   .chk-tick.on .chk-box::after, .vtick.on .chk-box::after { content: ''; position: absolute; left: 7.5px; top: 3.5px; width: 5px; height: 10px; border: solid #FFFFFF; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+  /* a numbered tick (a countdown's Show in, countdown-page.js): ticked, its place in the order
+     ticked in the box, in place of the tick mark */
+  .chk-tick.num .chk-box { display: flex; align-items: center; justify-content: center; font: 700 13px/1 'Inter', sans-serif; color: #FFFFFF; }
+  .chk-tick.num .chk-box::after { content: none; }
+  /* a countdown's time range (countdown-page.js hoursBlock): its two times, each opening its
+     picker, "to" between them, and the × that takes it out while another is left */
+  .row.cd-range { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; padding-top: 6px; padding-bottom: 6px; }
+  .cd-range .cd-to { color: var(--hint); font-size: 13px; }
+  .cd-range .ui-x { margin: -6px -12px -6px auto; }
   /* select/searchSelect popup — dim overlay + centered card, matching the News popup */
   /* select/searchSelect popup as a native <dialog> shaped like a bottom sheet. HTML can't paint
      over the host app's native bar, so instead of a full-screen overlay the sheet sits at the

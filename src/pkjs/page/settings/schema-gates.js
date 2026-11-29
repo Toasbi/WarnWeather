@@ -191,9 +191,14 @@ function pollenSourceWhen(source) {
 // reading (index.js passes env.plugins; plugin-reader.js available). An older Pebble app
 // has no plugins, and the setting would change nothing there.
 var PLUGINS_WHEN = {env: 'plugins'};
+// "This watch shows countdowns, and this Pebble app reads the plugins they come from"
+// (platform.js env.countdowns: emery for now, docs/adr/0010-countdown-alerts-show-by-the-watch-
+// clock.md): the Alerts tab's Countdowns card and its dialogs (countdown-schema.js).
+var COUNTDOWNS_WHEN = bothWhen({env: 'countdowns'}, PLUGINS_WHEN);
 
 module.exports = {
     PLUGINS_WHEN: PLUGINS_WHEN,
+    COUNTDOWNS_WHEN: COUNTDOWNS_WHEN,
     HEALTH_SLOT_WHEN: HEALTH_SLOT_WHEN,
     HR_SLOT_WHEN: HR_SLOT_WHEN,
     THRESHOLD_WHEN: THRESHOLD_WHEN,

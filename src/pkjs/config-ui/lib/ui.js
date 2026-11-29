@@ -126,8 +126,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return '<div class="ui-row ui-item" role="listitem"><button type="button" class="ui-open"' + attrs(o.at) + '>'
       + '<span class="ui-txt"><span class="ui-n">' + esc(o.name) + '</span>'
       + (o.line ? '<span class="ui-d' + (o.accent ? ' txt-acc' : '') + '">' + esc(o.line) + '</span>' : '') + '</span>'
-      + navArrow() + '</button>'
-      + (o.x ? '<button type="button" class="ui-x"' + attrs(o.x) + '>' + icon('x') + '</button>' : '') + '</div>';
+      + navArrow() + '</button>' + (o.x ? xButton(o.x) : '') + '</div>';
+  }
+
+  /**
+   * The × that takes a row out of its list, at the row's end: a list row's (listRow) and a row of
+   * pickers' (a plugin countdown's time range).
+   * @param {Object} at Its attributes, its aria-label among them (what it removes).
+   * @returns {string} Markup
+   */
+  function xButton(at) {
+    return '<button type="button" class="ui-x"' + attrs(at) + '>' + icon('x') + '</button>';
   }
 
   /**
@@ -303,7 +312,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   PConf.ui = {
     attrs: attrs, icon: icon, navArrow: navArrow, foldChev: foldChev, deleteButton: deleteButton,
-    undoToast: undoToast, newRow: newRow, listRow: listRow, chip: chip, dropdown: dropdown, editButton: editButton,
+    undoToast: undoToast, newRow: newRow, listRow: listRow, xButton: xButton, chip: chip, dropdown: dropdown, editButton: editButton,
     spinner: spinner, waitButton: waitButton, penButton: penButton,
     renameField: renameField, note: note, header: header, popupHeader: popupHeader, flash: flash, unflash: unflash
   };

@@ -191,6 +191,12 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/status-bars/domain/value-format.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-slots.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-text.js'),
+  // The countdown alerts' catalog (window.CountdownPlugins, a leaf) and the countdowns the user
+  // keeps (window.CountdownSettings), which binds the catalog, StatusLineCatalog,
+  // PluginValueSlots and PluginValues while its body runs, so both follow plugin-value-slots.js;
+  // countdown-page.js binds them while its body runs.
+  path.join(ROOT, 'src/pkjs/alerts/domain/countdown-plugins.js'),
+  path.join(ROOT, 'src/pkjs/alerts/domain/countdown-settings.js'),
   path.join(ROOT, 'src/pkjs/calendar/domain/date-format.js'),
   // The weather condition slot's vocabulary (window.Condition, a leaf): the Status bars tab's
   // sample reads it while preview-status-bars.js' body runs, and blocks.js' list of every
@@ -281,6 +287,10 @@ var APP_FILES = [
   // test/page/settings/config-page-bundle.test.js pins the file after blocks.js and its registrations
   // into the page.
   path.join(ROOT, 'src/pkjs/page/alerts/alerts-page.js'),
+  // The Alerts tab's Countdowns (window.CountdownPage: the card's rows, Add a plugin countdown and
+  // each countdown's dialog). It binds CountdownPlugins, CountdownSettings, OnDemand, Screens and
+  // the kit while its body runs, all above.
+  path.join(ROOT, 'src/pkjs/page/alerts/countdown-page.js'),
   // The Watchface tab's shared Night hours (its resolvers, onChange hooks and onSubmit).
   path.join(ROOT, 'src/pkjs/page/theme/night-hours.js'),
   // defaults-policy.js assigns window.DefaultsPolicy, which wizard-finish.js binds while its

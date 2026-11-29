@@ -35,6 +35,17 @@ test('the list: the starting kinds while not set, none when emptied, else each k
   assert.deepEqual(settingsLib.listOf({ countdownList: 'tide~timer~nope~timer~toString' }), ['tide', 'timer']);
 });
 
+test('the list as written: the catalog\'s order, each kind once, nothing while it is the starting kinds', () => {
+  assert.equal(settingsLib.formatList(plugins.startingIds()), null);
+  assert.equal(settingsLib.formatList(plugins.startingIds().slice().reverse()), null);
+  assert.equal(settingsLib.formatList([]), '');
+  assert.equal(settingsLib.formatList(['tide', 'timer', 'nope', 'timer']), 'timer~tide');
+  const added = plugins.startingIds().concat(['tide']);
+  const stored = settingsLib.formatList(added);
+  assert.deepEqual(settingsLib.listOf({ countdownList: stored }).slice().sort(), added.slice().sort());
+  assert.deepEqual(settingsLib.listOf({ countdownList: settingsLib.formatList(['flights']) }), ['flights']);
+});
+
 test('countdownsOf reads the list\'s countdowns in its order', () => {
   const list = settingsLib.countdownsOf({ countdownList: 'flights~timer' });
   assert.deepEqual(list.map((c) => c.kind.id), ['flights', 'timer']);
@@ -87,6 +98,17 @@ test('every field written and read back gives the same countdown', () => {
   const fields = settingsLib.formatFields(c);
   assert.equal(fields, '1!bar4.2,top.102!0!a!1!arrives_at!45!!schedule!600!0101011!0000-2400.2300-0100');
   assert.deepEqual(read('flights', fields), c);
+});
+
+test('every Show seconds is written as its own code and read back', () => {
+  for (const seconds of ['never', 'lastMinute', 'always']) {
+    const c = settingsLib.countdownOf({}, 'timer');
+    c.seconds = seconds;
+    assert.equal(read('timer', settingsLib.formatFields(c)).seconds, seconds, seconds);
+  }
+  const c = settingsLib.countdownOf({}, 'timer');
+  c.seconds = 'never';
+  assert.equal(settingsLib.formatFields(c), '!!!n');
 });
 
 test('a countdown at its defaults is written as nothing, and the empty fields at the end go', () => {

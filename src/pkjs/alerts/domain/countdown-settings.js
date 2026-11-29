@@ -46,6 +46,10 @@
     /** Show seconds, as the field keeps it and as countdown-wire.js SECONDS names it. */
     var SECONDS = { n: 'never', m: 'lastMinute', a: 'always' };
     var SECONDS_DEFAULT = 'lastMinute';
+    var SECONDS_CODES = Object.keys(SECONDS).reduce(function (out, code) {
+        out[SECONDS[code]] = code;
+        return out;
+    }, {});
 
     /** Show in with no slot ticked (the field's '-'). */
     var NONE = '-';
@@ -76,6 +80,18 @@
         var stored = settings ? settings[LIST_KEY] : undefined;
         var ids = typeof stored === 'string' ? (stored ? stored.split(LIST_SEP) : []) : plugins.startingIds();
         return ids.filter(function (id, at) { return plugins.kindOf(id) !== null && ids.indexOf(id) === at; });
+    }
+
+    /**
+     * @param {string[]} ids Kinds' ids.
+     * @returns {?string} countdownList for those of them in the catalog, in its order, each once
+     *   ('' for none); null while they are the kinds a new install starts with, which the setting
+     *   not set stands for.
+     */
+    function formatList(ids) {
+        var list = plugins.KINDS.map(function (kind) { return kind.id; })
+            .filter(function (id) { return ids.indexOf(id) !== -1; }).join(LIST_SEP);
+        return list === plugins.startingIds().join(LIST_SEP) ? null : list;
     }
 
     /**
@@ -258,7 +274,7 @@
             countdown.off ? '1' : '',
             formatShowIn(countdown.showIn) === formatShowIn(defaults.showIn) ? '' : formatShowIn(countdown.showIn),
             countdown.replace ? '' : '0',
-            countdown.seconds === SECONDS_DEFAULT ? '' : countdown.seconds.charAt(0),
+            countdown.seconds === SECONDS_DEFAULT ? '' : SECONDS_CODES[countdown.seconds],
             countdown.bold ? '1' : '',
             countdown.to.id === defaults.to.id ? '' : countdown.to.id,
             countdown.lead === defaults.lead ? '' : String(countdown.lead),
@@ -291,6 +307,7 @@
         HOURS_MAX: HOURS_MAX,
         keyOf: keyOf,
         listOf: listOf,
+        formatList: formatList,
         presetSlot: presetSlot,
         countdownOf: countdownOf,
         countdownsOf: countdownsOf,

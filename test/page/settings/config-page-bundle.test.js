@@ -956,3 +956,30 @@ test('the Plugin value slot\'s rules and dialog reach the page ahead of the Stat
     'status-bars/domain/complications.js'].forEach((file) =>
     assert.equal(idx(file), -1, file + ' is the phone\'s alone'));
 });
+
+// countdown-page.js binds window.CountdownPlugins and window.CountdownSettings (CountdownSettings
+// binds CountdownPlugins while its own body runs), window.OnDemand and window.Screens while its body
+// runs: out of order, or missing, the Alerts tab throws on a real phone while every Node test passes
+// through require(). The phone's own parts (reading the plugins, packing and sending the entries)
+// stay off the page, whose URL every byte rides.
+test('the countdowns reach the page ahead of the Alerts tab\'s Countdowns, and their reading stays off it', () => {
+  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
+  const idx = (suffix) => appFiles.findIndex((f) => f.endsWith('/' + suffix));
+  const order = ['alerts/domain/countdown-plugins.js', 'alerts/domain/countdown-settings.js',
+    'page/alerts/countdown-page.js'];
+  order.forEach((file) => assert.notEqual(idx(file), -1, file + ' is not in APP_FILES at all'));
+  order.slice(1).forEach((file, i) => assert.ok(idx(order[i]) < idx(file), order[i] + ' must precede ' + file));
+  ['status-bars/domain/on-demand.js', 'layout/domain/screens.js'].forEach((file) =>
+    assert.ok(idx(file) !== -1 && idx(file) < idx('page/alerts/countdown-page.js'),
+      file + ' must precede countdown-page.js'));
+  [code('window.CountdownPlugins = api'), code('window.CountdownSettings = api'), code('window.CountdownPage = api'),
+    "register('countdownSummary'", "register('countdownShowIn'", "register('countdownAddKinds'",
+    "register('countdownTimes'", "register('countdownHas'", code('PConf.actions[ACTS.remove] = removePicked'),
+    code('PConf.hooks.onRender(syncMirrors)')
+  ].forEach((s) => {
+    assert.ok(page().indexOf(s) !== -1, s + ' is not in the generated page');
+  });
+  ['alerts/domain/countdown-reads.js', 'alerts/domain/countdown-entries.js', 'alerts/domain/countdown-wire.js',
+    'alerts/adapter/countdown-source.js'].forEach((file) =>
+    assert.equal(idx(file), -1, file + ' is the phone\'s alone'));
+});

@@ -224,8 +224,10 @@ function makeNode(tag) {
 /** Boot the real generated page in a vm sandbox with a fake DOM.
  * @param {Object} [cfg] stored settings to hydrate from (onboardingDone defaults to true)
  * @param {string} [platformName] Pebble platform for the injected env (default basalt)
- * @param {{userData: (Object|undefined), dialog: (boolean|undefined), history: (boolean|Object|undefined)}} [opts]
- *   `userData`: what the phone injects (default {}); `dialog`: give #modal a native <dialog>'s
+ * @param {{userData: (Object|undefined), dialog: (boolean|undefined), history: (boolean|Object|undefined),
+ *   env: (Object|undefined)}} [opts]
+ *   `userData`: what the phone injects (default {}); `env`: what the phone adds to the platform's
+ *   env (index.js: `plugins` where the Pebble app reads plugins); `dialog`: give #modal a native <dialog>'s
  *   showModal()/close()/open, so the Save button's confirm dialog can open (without it
  *   the page behaves like a webview with no <dialog>, and Save saves at once); `history`: give
  *   the page a history as the Pebble app's WebView keeps it, and the phone's Back over it
@@ -245,7 +247,7 @@ function bootGeneratedPage(cfg, platformName, opts) {
   opts = opts || {};
   const html = require('../../src/pkjs/config-ui/scripts/build-page.js').previewPage({
     appFiles: require('../../scripts/build-config-page.js').APP_FILES,
-    schema, env: platformLib.computeEnv({ platform: platformName || 'basalt' }),
+    schema, env: Object.assign(platformLib.computeEnv({ platform: platformName || 'basalt' }), opts.env || {}),
     // An installed, already-onboarded config: the real boot injects a seeded blob,
     // and without onboardingDone the first-run wizard would auto-open over the page
     // (wizard.js shouldShow). A caller can still pass onboardingDone: false.
@@ -467,13 +469,17 @@ function bootGeneratedPage(cfg, platformName, opts) {
     },
     // Pick an option in a select sheet — the engine's #modal pick handler (sets the value,
     // runs the item's onChange, closes the sheet). An option the open list draws with the
-    // select to pick next (data-select-next: engine.js renderSelectOptions) carries it too.
+    // select to pick next (data-select-next, data-select-keep) or a dialog to open
+    // (data-select-sheet: engine.js renderSelectOptions) carries them too.
     pickOption(key, value) {
       const lit = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const drawn = new RegExp('data-select-pick="' + lit(value) + '" data-k="' + lit(key)
-        + '"(?: data-select-next="([^"]*)")?').exec(els.modal.innerHTML);
+        + '"(?: data-select-next="([^"]*)")?( data-select-keep="1")?(?: data-select-sheet="([^"]*)")?')
+        .exec(els.modal.innerHTML);
       const attrs = { 'data-k': key, 'data-select-pick': value,
-        'data-select-next': drawn && drawn[1] !== undefined ? drawn[1] : null };
+        'data-select-next': drawn && drawn[1] !== undefined ? drawn[1] : null,
+        'data-select-keep': drawn && drawn[2] ? '1' : null,
+        'data-select-sheet': drawn && drawn[3] !== undefined ? unescHtml(drawn[3]) : null };
       const t = {
         getAttribute: n => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null),
         closest: sel => (sel === '[data-select-pick]' ? t : null)

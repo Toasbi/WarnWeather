@@ -82,6 +82,8 @@ const ALERT_KEYS = ALERT_STEMS.reduce((acc, stem) => acc.concat(['alert' + stem 
 const lineStyle = require('../../../src/pkjs/forecast-graphs/domain/line-style.js');
 const GRAPH_COLOR_KEYS = lineStyle.graphColorKeys();
 
+const COUNTDOWN_PLUGINS = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+const COUNTDOWN_SETTINGS = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const EXPECTED_KEYS = [
   'theme','themeAuto','themeNight','themeAutoMode','themeAutoStartHour','themeAutoEndHour',
   'graphsProvider','graphsLocation','savedLocation1','savedLocation2','savedLocation3','weatherTabSeenAt',
@@ -154,7 +156,11 @@ const EXPECTED_KEYS = [
   ...slotCatalog.everySlotKey().reduce((all, slot) =>
     all.concat(['PluginValueLook', 'PluginValueIcon', 'PluginValueValues', 'PluginValueText']
       .map((part) => slot + part)), []),
-  'pluginValueEvery'
+  'pluginValueEvery',
+  // The countdown alerts the user keeps, and each kind's own fields packed in one setting
+  // (countdown-settings.js; the dialog's rows are page-only mirrors of them).
+  COUNTDOWN_SETTINGS.LIST_KEY,
+  ...COUNTDOWN_PLUGINS.KINDS.map((kind) => COUNTDOWN_SETTINGS.keyOf(kind.id))
 ].concat(THRESH_KEYS).concat(UNIT_KEYS).concat(GRAPH_COLOR_KEYS).concat(ALERT_KEYS);
 
 test('every Clay messageKey present; theme/windScale/colorUSFederal are the only duplicates (contextual slots)', () => {
@@ -591,14 +597,18 @@ test('the Alerts tab: between Status bars and Graphs, hidden on aplite, holding 
     assert.equal(showWhen.isVisible(tab, ctx(p)), true, 'shown on ' + p));
   assert.equal(showWhen.isVisible(tab, { env: platform.computeEnv(null) }), true, 'an unknown watch reads as capable');
   const cards = tab.sections.filter((s) => !s.sheetOnly);
-  assert.deepEqual(cards.map((s) => s.id), ['onDemand', 'onDemandItems'],
-    'the About alerts card and the alert items\' card, and no other card');
+  assert.deepEqual(cards.map((s) => s.id), ['onDemand', 'countdowns', 'onDemandItems'],
+    'the About alerts card, the Countdowns card and the alert items\' card, and no other card');
   assert.equal(cards[0].title, 'About alerts');
-  cards.forEach((c) => assert.ok(!c.items.some((i) => i.messageKey), c.id + ' stores nothing itself'));
-  // Everything else on the tab is a dialog the items' rows open.
+  assert.equal(cards[1].title, 'Countdowns');
+  // The Countdowns card keeps the list of the countdowns kept, hidden; the others store nothing.
+  cards.forEach((c) => assert.deepEqual(c.items.filter((i) => i.messageKey).map((i) => i.messageKey),
+    c.id === 'countdowns' ? [COUNTDOWN_SETTINGS.LIST_KEY] : [], c.id + ' stores nothing else itself'));
+  // Everything else on the tab is a dialog the items' rows open, then a countdown's, Add a plugin
+  // countdown's list and the time ranges' pickers.
   assert.deepEqual(tab.sections.filter((s) => s.sheetOnly).map((s) => s.sheetId),
     ['odLists', 'odBattery', 'odBluetooth', 'odQuiet', 'odSleep', 'alertRain']
-      .concat(ALERT_STEMS.map((stem) => 'alert' + stem), ['odMoon']));
+      .concat(ALERT_STEMS.map((stem) => 'alert' + stem), ['odMoon', 'countdown', 'countdownAdd', 'countdownTimes']));
 });
 
 test('the Theme & night card sits between the screens\' cards and Time, and opens on the theme pickers', () => {
@@ -2148,8 +2158,8 @@ test('Status bars tab (id watch): Your status bars, the All status bars card, th
     .map((s) => s.title).filter(Boolean);
   assert.deepEqual(alertTitles,
     ['Battery', 'Bluetooth', 'Quiet time', 'Battery saver', 'Rain alert', 'Wind gusts alert', 'UV index alert',
-      'Air quality (AQI) alert', 'Pollen alert', 'Wind speed alert', 'Moon phase'],
-    'the item sheets close the Alerts tab, in the card\'s order');
+      'Air quality (AQI) alert', 'Pollen alert', 'Wind speed alert', 'Moon phase', 'Countdown'],
+    'the item sheets close the Alerts tab, in the card\'s order, then a countdown\'s dialog');
   // Time and Calendar close the Watchface tab (order Time, Calendar) — the Status bars
   // tab holds nothing but slot config.
   const wfTitles = schema.tabs.find((t) => t.id === 'watchface')
@@ -2573,8 +2583,10 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
       .concat(SLOT_KEYS.map((k) => slotCatalog.editSheet('phoneBattery', k)), ['threshCondition', slotCatalog.editSheet('pluginValue')]),
     'sheet ids follow the thresh<Stem> convention the slot resolver derives, a slot\'s own after it');
   // The On demand sheets (the side lists' section + 10 item sheets) moved with the alerts
-  // to the Alerts tab, and carry the On demand gate (aplite has no On demand).
-  const odSheets = schema.tabs.find((t) => t.id === 'alerts').sections.filter((s) => s.sheetOnly);
+  // to the Alerts tab, and carry the On demand gate (aplite has no On demand). The countdowns'
+  // carry their own (countdown-page.test.js): only a watch that shows countdowns has them.
+  const odSheets = schema.tabs.find((t) => t.id === 'alerts').sections
+    .filter((s) => s.sheetOnly && !/^countdown/.test(s.sheetId));
   assert.deepEqual(odSheets.map((s) => s.sheetId),
     ['odLists', 'odBattery', 'odBluetooth', 'odQuiet', 'odSleep',
       'alertRain', 'alertGust', 'alertUv', 'alertAqi', 'alertPollen', 'alertWind', 'odMoon']);
@@ -3539,16 +3551,17 @@ test('the day-max sheets\' keys are exactly the catalog\'s dayMaxSettingKeys', (
   assert.deepEqual([...new Set(fromSheets)].sort(), catalog.dayMaxSettingKeys().slice().sort());
 });
 
-test('a dialog\'s lists are plain selects, but Add value\'s plugins, which a phone can list a dozen of', () => {
+test('a dialog\'s lists are plain selects, but the lists of plugins, which a phone can list a dozen of', () => {
   // Inside a sheetOnly section a `select` lists its options in a sheet over the dialog
   // (config-ui engine renderPickSheet), and a searchSelect its options with its search box over
-  // them: the plugins a Plugin value slot's Add value lists (plugin-value-page.test.js draws it).
+  // them: the plugins a Plugin value slot's Add value lists (plugin-value-page.test.js draws it),
+  // and the dozen Add a plugin countdown lists (countdown-page.test.js).
   const inSheets = [];
   schema.tabs.forEach((t) => t.sections.forEach((sec) => {
     if (sec.sheetOnly) { sec.items.forEach((it) => inSheets.push({ sheet: sec.sheetId, item: it })); }
   }));
   assert.deepEqual(inSheets.filter((e) => e.item.type === 'searchSelect')
-    .map((e) => e.sheet + ':' + e.item.messageKey), ['pluginValueAdd:@PluginValueAddPlugin']);
+    .map((e) => e.sheet + ':' + e.item.messageKey), ['pluginValueAdd:@PluginValueAddPlugin', 'countdownAdd:countdownAddKind']);
   // The rule has something to hold: the slot and alert sheets carry plain selects.
   const selects = inSheets.filter((e) => e.item.type === 'select').map((e) => e.item.messageKey);
   assert.ok(selects.indexOf('uvSlotSeparator') !== -1 && selects.indexOf('alertUvNextDayMark') !== -1,

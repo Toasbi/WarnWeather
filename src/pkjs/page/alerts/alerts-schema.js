@@ -21,6 +21,8 @@ var tabLink = gates.tabLink;
 var linkRow = gates.linkRow;
 var pollenSourceWhen = gates.pollenSourceWhen;
 var levelRowsSchema = require('./level-rows-schema.js');
+// The Countdowns card and its dialogs (countdown alerts from plugins).
+var countdownSchema = require('./countdown-schema.js');
 var ALERT_VOICE = levelRowsSchema.ALERT_VOICE;
 var nextDayMarkOptions = levelRowsSchema.nextDayMarkOptions;
 var levelLead = levelRowsSchema.levelLead;
@@ -787,9 +789,10 @@ var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it r
 /**
  * The Alerts tab's cards: About alerts (the intro behind its '?', the card's reset — the
  * items' settings and where each shows, blocks.js resetOnDemand — and the note while the
- * Default view shows no bar with Alerts on it), then the rows (onDemandCardItems), each
- * subheader a card of its own (System info, Weather alerts, Sky). They store nothing; the
- * rows open the sheets sheetSections builds.
+ * Default view shows no bar with Alerts on it), the Countdowns card (countdown-schema.js), then
+ * the rows (onDemandCardItems), each subheader a card of its own (System info, Weather alerts,
+ * Sky). They store nothing but the countdowns kept; the rows open the sheets sheetSections
+ * builds.
  * @returns {Object[]} Schema sections.
  */
 function cardSections() {
@@ -809,19 +812,20 @@ function cardSections() {
                 + 'under Shows on, pick another status bar that screen shows.',
             showWhen: {when: 'defaultViewLacksOnDemand'}
         }]
-    }, {
+    }].concat(countdownSchema.cardSections(), [{
         // System info, Weather alerts, then Sky: each subheader opens a card of its own.
         id: 'onDemandItems',
         showWhen: ON_DEMAND_WHEN,
         items: onDemandCardItems()
-    }];
+    }]);
 }
 /**
  * The sections behind the card's rows, in the card's order: every bar's side lists' hidden
  * items (onDemandListsSection), then one sheet per item: Battery, Bluetooth, Quiet time,
  * Sleep, Rain, then one per metric alert kind (ALERT_KINDS) holding its Shows on grid,
- * levels, Look and Days (the levels' one home), then the Moon phase. schema.js ends the
- * Alerts tab's section list with them, after the cards (cardSections).
+ * levels, Look and Days (the levels' one home), then the Moon phase, then the countdown dialog
+ * and its pickers (countdown-schema.js). schema.js ends the Alerts tab's section list with them,
+ * after the cards (cardSections).
  * @returns {Object[]} Schema sections (sheetOnly).
  */
 function sheetSections() {
@@ -832,7 +836,7 @@ function sheetSections() {
             'Shows the sleep icon at the edge of a status bar during the Battery saver hours (Watchface › Theme & night).'),
         rainAlertSheet()].concat(ALERT_KINDS.map(function (k) {
         return alertSheet(k);
-    }), [moonSheet()]);
+    }), [moonSheet()], countdownSchema.sheetSections());
 }
 
 module.exports = {
