@@ -2551,10 +2551,10 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   // gate and the color pickers' COLOR-capability + non-B&W-theme rules.
   const watch = schema.tabs.find((t) => t.id === 'watch');
   // Bars 4 to 6's made flags and the bars' names ride a sheetOnly section of their own, never
-  // opened as a sheet of its own (schema.js barKeysSection), and so does how often each plugin is
-  // read (plugin-value-schema.js); each bar's dialog is a sheet that holds slots, not levels
-  // (barDialog).
-  const KEYS_ONLY = ['barKeys', 'pluginValueEvery'];
+  // opened as a sheet of its own (schema.js barKeysSection), and so do how often each plugin is
+  // read and Add a value's lists, which have no rows (plugin-value-schema.js); each bar's dialog
+  // is a sheet that holds slots, not levels (barDialog).
+  const KEYS_ONLY = ['barKeys', 'pluginValueEvery', 'pluginValueAdd'];
   const sheets = watch.sections.filter((s) => s.sheetOnly && KEYS_ONLY.indexOf(s.sheetId) === -1
     && !/^bar-/.test(s.sheetId));
   // The weather condition slot's dialog comes last: its Look, then Bold like every text slot.
@@ -3537,16 +3537,16 @@ test('the day-max sheets\' keys are exactly the catalog\'s dayMaxSettingKeys', (
   assert.deepEqual([...new Set(fromSheets)].sort(), catalog.dayMaxSettingKeys().slice().sort());
 });
 
-test('no searchSelect sits in a dialog: a select there opens its list over the dialog, with no search box', () => {
+test('a dialog\'s lists are plain selects, but Add a value\'s plugins, which a phone can list a dozen of', () => {
   // Inside a sheetOnly section a `select` lists its options in a sheet over the dialog
-  // (config-ui engine renderPickSheet). That list has no search field, and no select
-  // modal opens over a dialog, so a searchSelect belongs in a tab body.
+  // (config-ui engine renderPickSheet), and a searchSelect its options with its search box over
+  // them: the plugins a Plugin value slot's Add a value lists (plugin-value-page.test.js draws it).
   const inSheets = [];
   schema.tabs.forEach((t) => t.sections.forEach((sec) => {
     if (sec.sheetOnly) { sec.items.forEach((it) => inSheets.push({ sheet: sec.sheetId, item: it })); }
   }));
   assert.deepEqual(inSheets.filter((e) => e.item.type === 'searchSelect')
-    .map((e) => e.sheet + ':' + e.item.messageKey), []);
+    .map((e) => e.sheet + ':' + e.item.messageKey), ['pluginValueAdd:@PluginValueAddPlugin']);
   // The rule has something to hold: the slot and alert sheets carry plain selects.
   const selects = inSheets.filter((e) => e.item.type === 'select').map((e) => e.item.messageKey);
   assert.ok(selects.indexOf('uvSlotSeparator') !== -1 && selects.indexOf('alertUvNextDayMark') !== -1,

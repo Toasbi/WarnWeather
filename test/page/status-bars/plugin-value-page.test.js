@@ -1412,3 +1412,182 @@ test('a save stores a slot\'s values and text, and each plugin\'s Updates, never
   assert.equal(pluginSlots.EVERY_KEY in stored(onValues([PRICE])), false, 'no plugin\'s pick: none stored');
   assert.equal(KEYS.values in stored(slotSettings(LEVEL)), false, 'a slot on the settings it kept before: no values');
 });
+
+/** The keys of MID's Add a value lists: its plugins, then the values of the one picked. */
+const ADD_PLUGIN = MID + page.ADD_PLUGIN_PART;
+const ADD_VALUE = MID + page.ADD_VALUE_PART;
+/** What the phone lists, with the Preferences plugin's complications and a plugin with no Quick setup value. */
+const MUSIC = '3c0a0000-0000-4000-8000-00000000000a';
+const ALL_LISTED = LISTED.concat([{ uuid: PREFERENCES, name: 'Preferences', items: [], complications: COMPLICATIONS },
+  { uuid: MUSIC, name: 'music', items: [{ category: 'music', item: 'now_playing', multiple: false,
+    properties: ['title'] }] }]);
+/**
+ * Settings with MID's Add a value lists as a pick left them (page-only: hydrate seeds them empty).
+ * @param {Object} S Settings (onValues). @param {string} plugin The plugin kept. @param {string} [value] The value picked.
+ * @returns {Object} The settings.
+ */
+function withAdd(S, plugin, value = '') {
+  return Object.assign(S, { [ADD_PLUGIN]: plugin, [ADD_VALUE]: value });
+}
+/** Each plugin's option hands on to MID's value list, its pick kept. */
+const HANDS_ON = { next: ADD_VALUE, keep: true };
+const IN_GROUP = (end) => Object.assign({ groupChild: true, groupEnd: end }, HANDS_ON);
+
+/** A document the text cards' fields listen to, as the page's onReady wires them (wireFields). */
+const fieldsDoc = (() => {
+  const listeners = {};
+  require('../../../src/pkjs/page/status-bars/value-cards.js').wireFields({
+    addEventListener: (type, fn) => { listeners[type] = fn; }, getSelection: () => null }, () => {});
+  return listeners;
+})();
+
+/**
+ * Press a slot's Add a value, its field's caret where the value added last left it, or at `at`.
+ * @param {string} slotKey The slot. @param {number} [at] The count of its text's characters before the caret.
+ * @returns {void}
+ */
+function pressAdd(slotKey, at) {
+  const add = { getAttribute: (k) => (k === 'data-vadd' ? slotKey : null) };
+  if (at !== undefined) { require('../../../src/pkjs/page/status-bars/value-cards.js').placeCaret(slotKey, at); }
+  fieldsDoc.click({ type: 'click', target: { closest: (sel) => (sel === '[data-vadd]' ? add : null) } });
+}
+
+test('Add a value lists the complications, then the Quick setup plugins and the others by name, the slot\'s saying so', (t) => {
+  userData(t, { plugins: ALL_LISTED });
+  assert.deepEqual(page.addPlugins(onValues([PRICE]), BASALT, slotArgs), [
+    ['Complications', PREFERENCES, Object.assign({ desc: 'The ones you set in the Pebble app' }, HANDS_ON)],
+    ['Quick setup', '__hdr_quick', { disabled: true, groupHeader: true }],
+    ['Calendar', OWN_CALENDAR, IN_GROUP(false)],
+    ['Phone', PHONE, IN_GROUP(false)],
+    ['Stocks', STOCKS, Object.assign({ desc: 'Already shown in this slot' }, IN_GROUP(true))],
+    ['Other plugins', '__hdr_other', { disabled: true, groupHeader: true }],
+    ['Muninn', MUNINN, IN_GROUP(false)],
+    ['music', MUSIC, IN_GROUP(true)]], 'by name, in any case');
+  userData(t, { plugins: WITH_WIFI.slice(0, 1) });
+  assert.deepEqual(page.addPlugins(onValues([]), BASALT, slotArgs).map((o) => o[0]), ['Quick setup', 'Phone'],
+    'a group with no plugin is left out');
+});
+
+test('a plugin picked in Add a value lists its values, the slot\'s saying so, under the plugin\'s name', (t) => {
+  userData(t, { plugins: ALL_LISTED });
+  const S = withAdd(onValues([PRICE]), STOCKS);
+  assert.deepEqual(page.addValues(S, BASALT, slotArgs), [
+    ['Supported', '__hdr_supported', { disabled: true, groupHeader: true }],
+    ['Share price', 'finance/stock/price', { groupChild: true, groupEnd: false, desc: 'Already shown in this slot' }],
+    ['Today\'s change in %', 'finance/stock/day_change_percent', { groupChild: true, groupEnd: true }],
+    ['Raw values', '__hdr_raw', { disabled: true, groupHeader: true }],
+    ['Symbol', 'finance/stock/symbol', { groupChild: true, groupEnd: true }]]);
+  assert.equal(page.addTitle(S, BASALT, slotArgs), 'Stocks');
+  S[ADD_PLUGIN] = PREFERENCES;
+  assert.equal(page.addTitle(S, BASALT, slotArgs), 'Complications');
+  assert.deepEqual(greyed(page.addValues(S, BASALT, slotArgs)), greyed(valueOptions(slotSettings(PLACE(0)))),
+    'the complications as the Value row lists them, one WarnWeather may not read greyed out');
+  S[ADD_PLUGIN] = '';
+  assert.deepEqual([page.addValues(S, BASALT, slotArgs), page.addTitle(S, BASALT, slotArgs)], [[], '']);
+});
+
+test('the value picked goes in last, its token where the caret was, else at the end; both lists start empty', (t) => {
+  userData(t, { plugins: ALL_LISTED });
+  const S = withAdd(onValues([PRICE], 'AAPL {1}'), PHONE, 'phone/phone_state/battery_level');
+  page.addPicked(S, '', 'phone/phone_state/battery_level', BASALT, ADD_VALUE, slotArgs);
+  assert.deepEqual([S[MID_KEYS.text], S[MID_KEYS.values]],
+    ['AAPL {1} {2}', PRICE + '~' + PHONE + '!phone/phone_state/battery_level!1!!!Phone/Battery%20level']);
+  assert.deepEqual([S[ADD_PLUGIN], S[ADD_VALUE]], ['', '']);
+  pressAdd(MID, 4);
+  S[ADD_PLUGIN] = PREFERENCES;
+  page.addPicked(S, '', 'preferences/complications/0', BASALT, ADD_VALUE, slotArgs);
+  assert.equal(S[MID_KEYS.text], 'AAPL {3} {1} {2}', 'where the caret was');
+  assert.equal(S[MID_KEYS.values].split('~')[2], 'c0', 'a complication by its place alone');
+  assert.equal(page.chipOf(pluginSlots.valuesOf(S[MID_KEYS.values])[2]).name, 'Complication 1: Temperature');
+  pressAdd(MID);
+  S[ADD_PLUGIN] = PHONE;
+  page.addPicked(S, '', 'phone/phone_state/wifi', BASALT, ADD_VALUE, slotArgs);
+  assert.equal(S[MID_KEYS.text], 'AAPL {3} {4} {1} {2}', 'the next one after the one just added');
+});
+
+test('a value added carries its plugin\'s name and its own for the chip, each cut to NAME_MAX', (t) => {
+  const LONG = '3c0a0000-0000-4000-8000-00000000000b';
+  userData(t, { plugins: [{ uuid: LONG, name: 'Long '.repeat(10), items: [{ category: 'music',
+    item: 'now_playing', multiple: false, properties: ['title'] }] }] });
+  const S = withAdd(onValues([], ''), LONG);
+  page.addPicked(S, '', 'music/now_playing/title', BASALT, ADD_VALUE, slotArgs);
+  const added = pluginSlots.valuesOf(S[MID_KEYS.values])[0];
+  assert.equal(added.pluginName, 'Long '.repeat(10).slice(0, pluginSlots.NAME_MAX));
+  assert.ok(added.valueName && added.valueName.length <= pluginSlots.NAME_MAX, added.valueName);
+});
+
+test('a value the slot cannot take goes nowhere: a fifth, one greyed out, one the plugin does not offer', (t) => {
+  userData(t, { plugins: ALL_LISTED });
+  const full = withAdd(onValues([PRICE, PRICE, PRICE, PRICE], '{1}{2}{3}{4}'), PHONE);
+  page.addPicked(full, '', 'phone/phone_state/wifi', BASALT, ADD_VALUE, slotArgs);
+  assert.equal(full[MID_KEYS.values].split('~').length, 4);
+  const unread = COMPLICATIONS.findIndex((c) => typeof c.why === 'string');
+  ['preferences/complications/' + unread, 'phone/phone_state/nope'].forEach((id) => {
+    const S = withAdd(onValues([PRICE]), id.indexOf('preferences') === 0 ? PREFERENCES : PHONE);
+    page.addPicked(S, '', id, BASALT, ADD_VALUE, slotArgs);
+    assert.deepEqual([S[MID_KEYS.values], S[MID_KEYS.text], S[ADD_PLUGIN]], [PRICE, '{1}', ''], id);
+  });
+});
+
+test('the first value starts an empty slot on its own Look and icon; a later one, or the user\'s own, keeps them', (t) => {
+  userData(t, { plugins: ALL_LISTED });
+  const S = withAdd(onValues([], ''), PHONE);
+  page.addPicked(S, '', 'phone/phone_state/wifi', BASALT, ADD_VALUE, slotArgs);
+  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon], S[MID_KEYS.text]], ['icon', 'wifi', '{1}']);
+  S[ADD_PLUGIN] = OWN_CALENDAR;
+  page.addPicked(S, '', 'calendar/event/name', BASALT, ADD_VALUE, slotArgs);
+  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon]], ['icon', 'wifi'], 'the second keeps the first one\'s');
+  const own = withAdd(onValues([], '', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'plug' }), PHONE);
+  page.addPicked(own, '', 'phone/phone_state/wifi', BASALT, ADD_VALUE, slotArgs);
+  assert.deepEqual([own[MID_KEYS.look], own[MID_KEYS.icon]], ['both', 'plug'], 'the user\'s own picks stay');
+  const lit = withAdd(onValues([], '', { [MID_KEYS.look]: 'icon' }), STOCKS);
+  page.addPicked(lit, '', 'finance/stock/price', BASALT, ADD_VALUE, slotArgs);
+  assert.equal(lit[MID_KEYS.look], 'text', 'an icon that turns would stay off for a price: Text (fitSlot)');
+});
+
+test('Add a value on the Values head, greyed out with why where nothing can be added', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: ALL_LISTED });
+  const html = dialogHtml(onValues([PRICE]), MID);
+  assert.ok(html.indexOf('<span>Values</span><button type="button" class="thr-btn" data-select="' + ADD_PLUGIN
+    + '" data-vadd="' + MID + '"><span>Add a value</span></button>') !== -1);
+  const off = (S) => { const card = page.cardOf(S, MID); return [card.add.off, card.help.split('. ')[0]]; };
+  assert.deepEqual(off(onValues([PRICE])), [false, 'Add a value picks a plugin, then one of its values, and puts it '
+    + 'where the cursor is']);
+  assert.deepEqual(off(onValues([PRICE, PRICE, PRICE, PRICE], '{1}{2}{3}{4}')), [true, 'A slot shows four values at most']);
+  assert.deepEqual(off(onValues([PRICE], 'x'.repeat(46) + '{1}')), [true, 'The slot text has no room for another value']);
+  userData(t, { plugins: [] });
+  assert.deepEqual(off(onValues([])), [true, 'No app on this phone offers a value this slot can show']);
+});
+
+test('the lists open over the slot\'s dialog: the plugins with their lead and search, then the values of the one kept', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: ALL_LISTED });
+  const S = onValues([PRICE]);
+  const open = (pick) => PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null,
+    openSelect: null, openEdit: catalog.editSheet('pluginValue', MID), openPick: pick, selectQuery: '', collapsed: {},
+    evalCtx: Object.assign({}, S, { env: BASALT }) });
+  let html = open(ADD_PLUGIN);
+  inOrder(html, ['aria-labelledby="psheet-ttl-' + ADD_PLUGIN + '"', '>Plugin</span>',
+    '<div class="ssel-lead">Pick a plugin, then its value. Quick setup ones come first.</div>',
+    'data-select-search="' + ADD_PLUGIN + '"', 'data-ssel-list="' + ADD_PLUGIN + '"',
+    'data-select-pick="' + PREFERENCES + '" data-k="' + ADD_PLUGIN + '" data-select-next="' + ADD_VALUE
+      + '" data-select-keep="1"', 'Quick setup', '>Stocks<']);
+  assert.equal(html.indexOf('ssel-opt on'), -1, 'nothing ticked');
+  assert.equal(S[ADD_PLUGIN], '', 'and nothing picked by the drawing');
+  S[ADD_PLUGIN] = STOCKS;
+  html = open(ADD_VALUE);
+  inOrder(html, ['aria-labelledby="psheet-ttl-' + ADD_VALUE + '"', '>Stocks</span>', 'data-select-pick="finance/stock/price"']);
+  assert.equal(html.indexOf('data-select-search'), -1, 'a plugin\'s values need no search');
+});
+
+test('the lists let go of the plugin kept once neither is open, and a save stores neither', (t) => {
+  userData(t, { plugins: ALL_LISTED });
+  const S = withAdd(onValues([PRICE]), STOCKS);
+  page.syncAdd({ S, expanded: ADD_VALUE });
+  assert.equal(S[ADD_PLUGIN], STOCKS, 'while its values are open');
+  const blob = PConf.engine.serialize(schema, S, BASALT);
+  assert.equal(Object.keys(blob).filter((key) => /PluginValueAdd/.test(key)).length, 0, 'the lists are the page\'s');
+  page.syncAdd({ S, expanded: null });
+  assert.equal(S[ADD_PLUGIN], '');
+});

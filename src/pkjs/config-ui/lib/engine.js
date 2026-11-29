@@ -221,11 +221,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // into the visible form or save-and-close.
     onReady: function (fn) { readyFns.push(fn); },
     // onRender runs at the top of every render(), before anything reads the settings, with
-    // {S, env, tab, pane, dialog}: the tab on screen, its shown pane's id (null without panes)
-    // and the root of the dialogs open (null for none). Every way to a tab, a pane or a dialog
+    // {S, env, tab, pane, dialog, expanded}: the tab on screen, its shown pane's id (null without
+    // panes), the root of the dialogs open (null for none) and the key of the list, date or
+    // palette open in the dialog (null for none). Every way to a tab, a pane, a dialog or a list
     // ends in a render(), so a page module that holds some settings elsewhere while one shows
     // (graph-styles-page.js: a graph style's values in the flat keys while its dialog is open)
-    // moves them here, for every path at once.
+    // moves them here, for every path at once; and one whose list hands a pick on to the next
+    // (plugin-value-page.js: Add a value's plugin) lets go of it once neither is open.
     onRender: function (fn) { renderFns.push(fn); },
     // onNormalize: fn(state, env) returns the settings as Save stores them: the state itself
     // when nothing is held elsewhere, else a copy (never the state changed). Save and Revert
@@ -591,7 +593,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     for (i = 0; i < item.options.length; i++) {
       o = item.options[i];
       lo = o[0].toLowerCase(); vo = o[1].toLowerCase();
-      if (q && lo.indexOf(q) === -1 && vo.indexOf(q) === -1) { continue; }
+      // A query finds an option by its name or its value (a country by its code), or by its name
+      // alone where the values mean nothing to the user (item.searchNames: a plugin's uuid, which
+      // nearly any letter from a to f would find).
+      if (q && lo.indexOf(q) === -1 && (item.searchNames || vo.indexOf(q) === -1)) { continue; }
       meta = o[2] || {};
       if (meta.groupHeader) {
         if (q) { continue; }
@@ -623,8 +628,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // no data-select-pick, so the delegated pick handler can never match, plus
       // the disabled attribute against taps/keyboard. Muted inline — .ssel-opt
       // has no [disabled] rule of its own — mirroring .seg button[disabled].
-      // meta.next names a select to pick next: in a dialog the option stores nothing and opens
-      // that select's list instead (a value, then its provider: the dialog's pick handler).
+      // meta.next names a select to pick next: in a dialog the option opens that select's list
+      // instead (a value, then its provider: the dialog's pick handler), and stores nothing, or
+      // with meta.keep its own value first (a plugin, then which of its values to add, whose
+      // list the plugin stored makes).
       gated = meta.disabled || offVals.indexOf(o[1]) !== -1;
       pic = pictures && (pictures[o[1]] || glyph) ? '<span class="ssel-pic' + (glyph ? ' glyph' : '')
         + '" aria-hidden="true">' + pictures[o[1]] + '</span>' : '';
@@ -634,7 +641,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         + (gated
           ? ' disabled aria-disabled="true" style="opacity:.38;cursor:not-allowed"'
           : ' data-select-pick="' + esc(o[1]) + '" data-k="' + esc(item.messageKey) + '"'
-            + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' : ''))
+            + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' + (meta.keep ? ' data-select-keep="1"' : '') : ''))
         + '>' + pic + labelCell
         + (value === o[1] ? '<span class="ssel-chk">&#10003;</span>' : '') + '</button>';
       shown++;
@@ -1187,9 +1194,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * The item whose list or wheels a dialog's open key raises over it (renderPickSheet): a
-   * select or a date its showWhen shows and its disabledWhen leaves live. A select with no row
-   * of its own qualifies all the same (a list's next one, meta.next; the Weather dialog's Other
-   * sources rows).
+   * select, a searchSelect or a date its showWhen shows and its disabledWhen leaves live. A
+   * select with no row of its own qualifies all the same (a list's next one, meta.next; the
+   * Weather dialog's Other sources rows; a Plugin value slot's Add a value).
    *
    * @param {Object} schema Config schema.
    * @param {?string} key The dialog's open key.
@@ -1198,8 +1205,32 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    */
   function pickSheetItem(schema, key, ctx) {
     var found = key ? findShownItem(schema, key, ctx) : null;
-    return found && (found.type === 'date' || found.type === 'select')
+    return found && (found.type === 'date' || found.type === 'select' || found.type === 'searchSelect')
       && PConf.showWhen.isVisible(found, ctx) && !isMuted(found, ctx) ? found : null;
+  }
+
+  /**
+   * What a list shows above its options, on a tab's sheet (renderSelectModal) and over a dialog
+   * (renderPickSheet) alike: item.sheetLead, one plain line under the title that says what the
+   * picker does (New graph: what a template is), then a searchSelect's search box, which
+   * filters the list as it is typed in (wireModal's input listener: the list's data-ssel-list).
+   * The spacing is each wrapper's padding: a margin on the input exposed the dialog's own box in
+   * the strips beside and under it, and a tap there targets the <dialog>, which the click
+   * handler reads as a ::backdrop tap and closes the sheet (dropping the query). No sheet child
+   * may carry an outer margin.
+   *
+   * @param {Object} item The list's item.
+   * @param {string} listId The list's id, which the search box controls.
+   * @param {?string} query What the search box holds.
+   * @returns {string} HTML ('' for neither).
+   */
+  function listTop(item, listId, query) {
+    var key = esc(item.messageKey);
+    return (item.sheetLead ? '<div class="ssel-lead">' + esc(String(item.sheetLead)) + '</div>' : '')
+      + (item.type === 'searchSelect'
+        ? '<div class="ssel-search-wrap"><input type="text" class="ssel-search" data-select-search="'
+          + key + '" aria-controls="' + listId + '" placeholder="Search…" value="' + esc(query || '') + '"></div>'
+        : '');
   }
 
   /**
@@ -1226,24 +1257,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // item.sheetTitle names the picker where the row's label alone would not: a slot row
     // reads "Middle slot" under its bar's card, and its picker also opens from a preview.
     var title = esc(pickerTitle(item, cx));
-    // The search box sits in a wrapper that owns the spacing as PADDING. A margin on the
-    // input itself exposed the dialog's own box in the strips beside/under it, and a tap
-    // there targets the <dialog> — which the click handler reads as a ::backdrop tap and
-    // closes the sheet (dropping the query). No sheet child may carry an outer margin.
-    var search = item.type === 'searchSelect'
-      ? '<div class="ssel-search-wrap"><input type="text" class="ssel-search" data-select-search="'
-        + key + '" aria-controls="' + listId + '" placeholder="Search…" value="'
-        + esc(cx.selectQuery || '') + '"></div>'
-      : '';
-    // item.sheetLead: one plain line under the title that says what the picker does (New
-    // graph: what a template is). Padding only, like the search box's wrapper above.
-    var lead = item.sheetLead ? '<div class="ssel-lead">' + esc(String(item.sheetLead)) + '</div>' : '';
     // Inner content only — the host <dialog id="modal"> is the sheet, and its ::backdrop
     // replaces the old dim overlay. The dialog carries role/modal semantics natively;
     // boot() copies titleId onto the dialog's aria-labelledby when it opens.
     return sheetHeader(titleId, title)
-      + lead
-      + search
+      + listTop(item, listId, cx.selectQuery)
       + '<div id="' + listId + '" class="ssel-list" role="listbox" aria-label="' + title
       + ' options" data-ssel-list="' + key + '">'
       + renderSelectOptions(item, value, cx.selectQuery, resolveRecommended(item, cx.S, cx.ENV),
@@ -1262,31 +1280,35 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The option list of a `select` row in a dialog, in the sheet that rises over the dialog
-   * (renderPickSheet). The rows are the select modal's own (renderSelectOptions: .on with a
-   * check, the recommended marker, gated options inert), under the id the trigger's
-   * aria-controls already names. The class is isel-list, never ssel-list: render(),
-   * fitSelectPeek and the swipe handler all query .ssel-list for the dialog's own scroll
-   * container.
+   * The option list of a `select` or `searchSelect` in a dialog, in the sheet that rises over
+   * the dialog (renderPickSheet). The rows are the select modal's own (renderSelectOptions: .on
+   * with a check, the recommended marker, gated options inert), under the id the trigger's
+   * aria-controls already names, a searchSelect's filtered by its search box (its data-ssel-list,
+   * which wireModal's input listener draws again as it is typed in). The class is isel-list,
+   * never ssel-list: render(), fitSelectPeek and the swipe handler all query .ssel-list for the
+   * dialog's own scroll container.
    *
    * @param {Object} item The row's item with its options materialized (resolveRowItem).
    * @param {*} value The value the row shows.
-   * @param {{S: Object, ENV: Object, evalCtx: Object}} cx Render context.
+   * @param {{S: Object, ENV: Object, evalCtx: Object, selectQuery: ?string}} cx Render context.
    * @param {string} titleHtml The sheet's escaped title, for the list's aria-label.
    * @returns {string} The list HTML.
    */
   function renderPickList(item, value, cx, titleHtml) {
-    return '<div id="ssel-list-' + esc(item.messageKey) + '" class="isel-list" role="listbox" aria-label="'
-      + titleHtml + ' options">'
-      + renderSelectOptions(item, value, '', resolveRecommended(item, cx.S, cx.ENV),
-          disabledOptionValues(item, cx.evalCtx), resolvePictures(item, cx.S, cx.ENV, cx.USERDATA))
+    var key = esc(item.messageKey), search = item.type === 'searchSelect';
+    return '<div id="ssel-list-' + key + '" class="isel-list" role="listbox" aria-label="'
+      + titleHtml + ' options"' + (search ? ' data-ssel-list="' + key + '"' : '') + '>'
+      + renderSelectOptions(item, value, search ? cx.selectQuery : '',
+          resolveRecommended(item, cx.S, cx.ENV), disabledOptionValues(item, cx.evalCtx),
+          resolvePictures(item, cx.S, cx.ENV, cx.USERDATA))
       + '</div>';
   }
 
   /**
    * The list of a select opened in a dialog: a sheet that rises from the bottom over the
-   * dialog, as a select opens on a tab (renderSelectModal: its title, its ×, its option rows;
-   * renderPickList). A list opened in place under its row pushed the rest of the dialog away
+   * dialog, as a select opens on a tab (renderSelectModal: its title, its ×, its lead and a
+   * searchSelect's search box, listTop; its option rows, renderPickList). A list opened in
+   * place under its row pushed the rest of the dialog away
    * (the owner's, 2026-11-14 for a status bar's slots, 2026-11-23 for every dialog). Its state
    * is the dialog's open key (cx.openPick), with the picks, Escape and focus that key
    * drives. A tap on the dim layer or the × closes it (data-psheet-close). A date in a dialog
@@ -1307,7 +1329,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     }
     var item = resolveRowItem(found, { value: cx.S[found.messageKey] }, cx);
     var title = esc(pickerTitle(item, cx));
-    return pickSheet(titleId, title, renderPickList(item, cx.S[item.messageKey], cx, title));
+    return pickSheet(titleId, title, listTop(item, 'ssel-list-' + esc(item.messageKey), cx.selectQuery)
+      + renderPickList(item, cx.S[item.messageKey], cx, title));
   }
 
   /**
@@ -3335,7 +3358,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // (PConf.hooks.onRender; dialog: the root of the dialogs open, null for none), and
       // everything below reads them.
       PConf.hooks.runRender({ S: S, env: ENV, tab: activeTab, pane: shownPaneId(activeTab),
-        dialog: sheetIs('edit') && editStack.length ? editStack[0].id : null });
+        dialog: sheetIs('edit') && editStack.length ? editStack[0].id : null,
+        expanded: sheetIs('edit') ? expanded : null });
       snapShownOptions(SCHEMA, S, ENV, INITIAL);
       // A dialog's open list or date wheels (renderPickSheet) live only while their row is live:
       // a key whose row its showWhen hides or its disabledWhen mutes, or one with no dialog open,
@@ -4101,13 +4125,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           // A pick in a list expanded inside an edit sheet collapses that list and
           // leaves the sheet open, focus back on the row's trigger (the node render()
           // just rebuilt), or the trigger that handed the list on. An option that names a
-          // select to pick next (meta.next) stores nothing and opens that select's list in
-          // its place. Anywhere else a pick closes the select sheet, and leaves alone a
-          // palette open in the tab body, which `expanded` may also hold.
+          // select to pick next (meta.next) opens that select's list in its place, its search
+          // empty, and stores nothing, or its own value first where it keeps it (meta.keep).
+          // Anywhere else a pick closes the select sheet, and leaves alone a palette open in
+          // the tab body, which `expanded` may also hold.
           if (sheetIs('edit') && expanded) {
             if (next) {
               handedFrom = { key: next, back: backTo() };
+              if (t.getAttribute('data-select-keep')) { setValue(k, v); }
               expanded = next;
+              selectQuery = '';
               render();
               focusExpanded();
               return;
@@ -4135,6 +4162,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           var sk = t.getAttribute('data-select');
           handedFrom = null;
           expanded = (expanded === sk ? null : sk);
+          selectQuery = '';
           render();
           // A tap that opened nothing (render() dropped the key) lands back on the trigger.
           if (expanded) { focusExpanded(); } else { focusInModal(['[data-select="' + sk + '"]']); }

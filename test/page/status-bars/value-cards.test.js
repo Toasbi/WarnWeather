@@ -175,3 +175,94 @@ test('the fields: typing hands the field\'s text on; Enter is refused, a paste g
   assert.ok(prevented);
   assert.deepEqual(doc.inserted, ['insertText', 'a b']);
 });
+
+test('the Values head\'s Add a value opens the holder\'s list and marks its field; greyed out, it opens nothing', () => {
+  const on = cards.cardHtml(Object.assign(cardFor('{1}', [chip('A')]), { add: { key: 'statusTopMidPluginValueAddPlugin', off: false } }));
+  assert.ok(on.indexOf('<div class="subhdr grp vhead"><span>Values</span><button type="button" class="thr-btn" '
+    + 'data-select="statusTopMidPluginValueAddPlugin" data-vadd="statusTopMid"><span>Add a value</span></button></div>') === 0);
+  const off = cards.cardHtml(Object.assign(cardFor('{1}', [chip('A')]), { add: { key: 'statusTopMidPluginValueAddPlugin', off: true } }));
+  assert.ok(off.indexOf('<button type="button" class="thr-btn" disabled aria-disabled="true"><span>Add a value</span>') !== -1);
+  assert.equal(off.indexOf('data-select='), -1);
+});
+
+test('Add: the value goes last, its token where the caret was, a blank only where words would run into it', () => {
+  assert.deepEqual(cards.addValue('{1}', [A], B, null), { text: '{1} {2}', values: [A, B], at: 7 }, 'no caret: the end');
+  assert.deepEqual(cards.addValue('Price now', [], A, 5), { text: 'Price {1} now', values: [A], at: 9 });
+  assert.equal(cards.addValue('()', [], A, 1).text, '({1})', 'brackets hug it');
+  assert.equal(cards.addValue('{1}%', [A], B, 3).text, '{1} {2}%', 'a sign hugs it');
+  assert.deepEqual(cards.addValue('{1}', [A], B, 0), { text: '{2} {1}', values: [A, B], at: 3 }, 'before the first chip');
+  assert.equal(cards.addValue('', [], A, 0).text, '{1}');
+});
+
+test('Add: a caret inside a token or a doubled brace goes after it; a token past the values goes', () => {
+  assert.equal(cards.addValue('{1}x', [A], B, 1).text, '{1} {2} x');
+  assert.equal(cards.addValue('{{x', [], A, 1).text, '{{{1} x', 'the literal brace stays whole');
+  assert.equal(cards.addValue('{1} {3}', [A], B, null).text, '{1} {2}');
+});
+
+test('Add: nothing past MAX_VALUES or TEXT_MAX; the blanks go first where only the token has room', () => {
+  assert.equal(cards.addValue('{1}{2}{3}{4}', [A, B, C, A], B, null), null);
+  assert.equal(cards.addValue('x'.repeat(TEXT_MAX - 2), [], A, null), null);
+  assert.equal(cards.addValue('x'.repeat(TEXT_MAX - 3), [], A, null).text, 'x'.repeat(TEXT_MAX - 3) + '{1}');
+});
+
+test('where a spot in the field falls in its text: its words written, a chip whole, a box\'s words in it', () => {
+  const words = textNode(' in {x} ');
+  const second = chipNode(2);
+  const field = element('DIV', { 'data-vf': 'statusTopMid' }, [textNode(ROOM), chipNode(1), words, second]);
+  assert.equal(cards.writtenBefore(field, words, 5), 9, '{1} and " in {{"');
+  assert.equal(cards.writtenBefore(field, field, 2), 3, 'after the field\'s first two nodes');
+  assert.equal(cards.writtenBefore(field, second.childNodes[0], 4), 16, 'in a chip: after it');
+  assert.equal(cards.writtenBefore(field, textNode('elsewhere'), 1), null);
+  const typed = textNode('there');
+  const boxed = element('DIV', { 'data-vf': 'statusTopMid' }, [textNode('Hi '), element('DIV', {}, [typed])]);
+  assert.equal(cards.writtenBefore(boxed, typed, 2), 5);
+});
+
+/**
+ * A document whose listeners the fields wire, with the selection a test sets.
+ * @returns {{doc: Object, listeners: Object, select: function(Object, number): void}}
+ */
+function wiredDoc() {
+  const listeners = {};
+  let range = null;
+  const doc = { addEventListener: (type, fn) => { listeners[type] = fn; },
+    getSelection: () => ({ rangeCount: range ? 1 : 0, getRangeAt: () => range }) };
+  cards.wireFields(doc, () => {});
+  return { doc, listeners, select: (node, offset) => { range = { endContainer: node, endOffset: offset }; } };
+}
+
+test('Add a value takes the caret of its field as it is pressed, once for a tap; a press elsewhere forgets it', () => {
+  const words = textNode('Price now');
+  const field = element('DIV', { 'data-vf': 'statusTopMid' }, [words]);
+  words.parentNode = field;
+  const add = element('BUTTON', { 'data-vadd': 'statusTopMid' });
+  const onAdd = { closest: (sel) => (sel === '[data-vadd]' ? add : null) };
+  const elsewhere = { closest: () => null };
+  const w = wiredDoc();
+  w.select(words, 5);
+  w.listeners.selectionchange({});
+  w.listeners.touchstart({ type: 'touchstart', target: onAdd });
+  w.select(null, 0);
+  w.listeners.mousedown({ type: 'mousedown', target: onAdd });
+  w.listeners.click({ type: 'click', target: onAdd });
+  assert.equal(cards.takeCaret('statusTopMid'), 5, 'the caret as the tap began');
+  assert.equal(cards.takeCaret('statusTopMid'), null, 'taken once');
+  w.select(words, 2);
+  w.listeners.selectionchange({});
+  w.listeners.mousedown({ type: 'mousedown', target: elsewhere });
+  w.listeners.click({ type: 'click', target: onAdd });
+  assert.equal(cards.takeCaret('statusTopMid'), null, 'a press elsewhere forgot it');
+  w.select(words, 4);
+  w.listeners.selectionchange({});
+  w.listeners.mousedown({ type: 'mousedown', target: { closest: (sel) => (sel === '[data-vf]' ? field : null) } });
+  w.listeners.click({ type: 'click', target: onAdd });
+  assert.equal(cards.takeCaret('statusTopMid'), 4, 'a press in the field keeps it');
+  w.select(words, 3);
+  w.listeners.keyup({ target: { closest: (sel) => (sel === '[data-vf]' ? field : null) } });
+  w.listeners.click({ type: 'click', target: onAdd });
+  assert.equal(cards.takeCaret('statusTopMid'), 3, 'a key press on the button: its click takes it');
+  cards.placeCaret('statusTopMid', 7);
+  w.listeners.click({ type: 'click', target: onAdd });
+  assert.equal(cards.takeCaret('statusTopMid'), 7, 'after a value just added');
+});

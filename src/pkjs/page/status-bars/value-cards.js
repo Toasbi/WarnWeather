@@ -12,6 +12,10 @@
 // piece. It writes the text with a token for each chip ('{1}' for the first value), the user's
 // braces doubled, as plugin-value-slots.js piecesOf reads it (textOfNodes). A value goes only
 // where the user takes its chip out (× or deleting it: afterEdit); a value no token names stays.
+// The Values head's Add a value opens the holder's list of plugins (its data-select), and a value
+// picked there goes in where the caret was in the field as the button was pressed (takeCaret,
+// addValue), else at the end: the press takes the focus from the field, and the field is drawn
+// anew while the lists are open.
 // While the user types, the page is never drawn again: that would take the field, its caret and
 // the phone's keyboard away. The holder draws the rows and the watch line again in place
 // (refresh), and the dialog's pinned bars (the engine's repaintPin).
@@ -24,6 +28,7 @@
         : (typeof window !== 'undefined' && window.PConf) ? window.PConf
         : null;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
+    var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
     var slots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
 
     /** What the field puts between two chips, and before or after one at either end: room for the caret. */
@@ -43,6 +48,8 @@
      * @property {string} help The help line, HTML.
      * @property {string} takeOut The action a chip's × runs (PConf.actions), its argument the id,
      *   '/' and the value's number.
+     * @property {{key: string, off: boolean}} [add] The Values head's Add a value: the list it
+     *   opens (the engine's data-select), and whether it is greyed out (the help says why).
      */
 
     /**
@@ -113,6 +120,17 @@
     }
 
     /**
+     * @param {CardModel} model A card with an Add a value (model.add).
+     * @returns {string} Its button, an Edit button (ui.js editButton): it opens the holder's list
+     *   (data-select), and marks the field it adds to (data-vadd: the caret is taken as it is
+     *   pressed, wireFields); greyed out, it opens nothing.
+     */
+    function addHtml(model) {
+        return kit.editButton('Add a value', model.add.off ? { disabled: true, 'aria-disabled': 'true' }
+            : { 'data-select': model.add.key, 'data-vadd': model.id });
+    }
+
+    /**
      * The card's rows: the Values head, the value rows, then the text: its label, the field, the
      * watch line and the help; without a field, the watch line alone.
      * @param {CardModel} model The card.
@@ -122,7 +140,7 @@
         var id = html.esc(model.id);
         var text = '<div class="hint ow" data-vw="' + id + '">' + model.watch + '</div>'
             + (model.help ? '<div class="hint">' + model.help + '</div>' : '');
-        return '<div class="subhdr grp vhead"><span>Values</span></div>'
+        return '<div class="subhdr grp vhead"><span>Values</span>' + (model.add ? addHtml(model) : '') + '</div>'
             + '<div data-vr="' + id + '">' + rowsHtml(model) + '</div>'
             + (model.pieces ? '<div class="row stack vtext"><div class="lbl">' + html.esc(model.label) + '</div>'
                 + '<div>' + fieldHtml(model) + text + '</div></div>'
@@ -277,6 +295,161 @@
         return { text: capped(out), values: values.slice(0, n - 1).concat(values.slice(n)) };
     }
 
+    /** What may come right before a value's token without a blank: a blank, an opening bracket or quote. */
+    var HUGS_AFTER = /[\s(\[{"'\u00ab\u201c\u201e\u2018\/-]$/;
+    /** And right after it: a blank, a closing bracket or quote, a stop, a unit sign. */
+    var HUGS_BEFORE = /^[\s)\]}"'\u00bb\u201d\u2019.,;:!?%\/-]/;
+
+    /**
+     * A text and its values with one more value: last among the values, its token where the caret
+     * was (at: a count of the text's characters, as writtenBefore counts them; null for the end),
+     * moved to the end of a token or a doubled brace it falls in. A blank goes between the token
+     * and the words beside it where they would otherwise run into it ('Price{1}' reads
+     * 'Price {1}', '({1})' stays), and the blanks go first where the text has no room for them. A
+     * token past the values names none, and goes.
+     * @param {string} text The text (plugin-value-slots.js textOf). @param {Array<?Object>} values Its values.
+     * @param {Object} value The value to add (plugin-value-slots.js SlotValue).
+     * @param {?number} at Where its token goes.
+     * @returns {?{text: string, values: Array<?Object>, at: number}} The text, the values, and the
+     *   count of characters before the end of the new token (where the next goes); null where the
+     *   slot holds MAX_VALUES already, or the text has no room for a token (TEXT_MAX).
+     */
+    function addValue(text, values, value, at) {
+        var n = values.length + 1;
+        var atoms = [];
+        var written = 0;
+        var cut = null;
+        var token = '{' + n + '}';
+        var before;
+        var after;
+        var gapBefore;
+        var gapAfter;
+        /**
+         * @param {Object} atom A token, or one character of the words.
+         * @param {number} length The characters it writes.
+         * @returns {void}
+         */
+        function push(atom, length) {
+            if (cut === null && at !== null && written >= at) { cut = atoms.length; }
+            atoms.push(atom);
+            written += length;
+        }
+        if (n > slots.MAX_VALUES) { return null; }
+        // The text in atoms (the field draws no chip for a token past the values), and where the
+        // new token goes among them: before the first that starts at or after the caret.
+        slots.piecesOf(text).forEach(function (piece) {
+            if (piece.token) {
+                if (piece.token <= values.length) { push({ token: piece.token }, ('{' + piece.token + '}').length); }
+                return;
+            }
+            piece.words.split('').forEach(function (c) { push({ words: c }, slots.asText(c).length); });
+        });
+        if (cut === null) { cut = atoms.length; }
+        before = capped(atoms.slice(0, cut));
+        after = capped(atoms.slice(cut));
+        if (before.length + token.length + after.length > slots.TEXT_MAX) { return null; }
+        gapBefore = before !== '' && !HUGS_AFTER.test(before) ? ' ' : '';
+        gapAfter = after !== '' && !HUGS_BEFORE.test(after) ? ' ' : '';
+        if (before.length + gapBefore.length + token.length + gapAfter.length + after.length > slots.TEXT_MAX) {
+            gapBefore = gapAfter = '';
+        }
+        return { text: before + gapBefore + token + gapAfter + after, values: values.concat([value]),
+            at: before.length + gapBefore.length + token.length };
+    }
+
+    /**
+     * @param {Object} el A node. @param {Object} node Another.
+     * @returns {boolean} Whether node is el or one of its nodes.
+     */
+    function holds(el, node) {
+        var nodes = el.childNodes || [];
+        if (el === node) { return true; }
+        for (var i = 0; i < nodes.length; i++) {
+            if (holds(nodes[i], node)) { return true; }
+        }
+        return false;
+    }
+
+    /**
+     * Where a spot in a field falls in the text it writes (textOfNodes): how many of the text's
+     * characters come before it. A spot in a chip is after it.
+     * @param {Object} field The field (data-vf).
+     * @param {Object} node The spot's node: a text node, or an element.
+     * @param {number} offset Its offset in it: characters in a text node, its nodes in an element.
+     * @returns {?number} The count; null for a spot outside the field.
+     */
+    function writtenBefore(field, node, offset) {
+        var count = 0;
+        /** @param {Object} one A node. @returns {number} The characters it writes. */
+        function lengthOf(one) {
+            return textOfNodes({ childNodes: [one] }).length;
+        }
+        /** @param {Object} el An element of the field. @returns {boolean} Whether the spot is in it. */
+        function walk(el) {
+            var nodes = el.childNodes || [];
+            var i;
+            if (el === node) {
+                for (i = 0; i < offset && i < nodes.length; i++) { count += lengthOf(nodes[i]); }
+                return true;
+            }
+            for (i = 0; i < nodes.length; i++) {
+                if (nodes[i] === node && nodes[i].nodeType === 3) {
+                    count += lengthOf({ nodeType: 3, nodeValue: String(nodes[i].nodeValue).slice(0, offset) });
+                    return true;
+                }
+                if (nodes[i].nodeType === 1 && !nodes[i].getAttribute('data-vt') && nodes[i].tagName !== 'BR') {
+                    if (walk(nodes[i])) { return true; }
+                } else {
+                    count += lengthOf(nodes[i]);
+                    if (holds(nodes[i], node)) { return true; }
+                }
+            }
+            return false;
+        }
+        return walk(field) ? count : null;
+    }
+
+    /**
+     * @param {?Object} node A node.
+     * @returns {?Object} The field it is in (data-vf), or null.
+     */
+    function fieldAround(node) {
+        for (var at = node; at; at = at.parentNode) {
+            if (at.nodeType === 1 && at.getAttribute && at.getAttribute('data-vf')) { return at; }
+        }
+        return null;
+    }
+
+    // Where each field's caret is while the user is in it (wireFields), by the field's id, as a
+    // count of the text's characters before it (writtenBefore); a press anywhere else forgets
+    // it. And where it was as each field's Add a value was pressed, which the value picked next
+    // takes (takeCaret).
+    var carets = {};
+    var taken = {};
+
+    /**
+     * Where a field's caret was as its Add a value was pressed, once: the value picked takes it.
+     * @param {string} id The field's id.
+     * @returns {?number} The count of the text's characters before it (addValue's at); null where
+     *   the caret was not in the field.
+     */
+    function takeCaret(id) {
+        var at = Object.prototype.hasOwnProperty.call(taken, id) ? taken[id] : null;
+        delete taken[id];
+        return at;
+    }
+
+    /**
+     * Put a field's caret after a value just added (addValue's at), for the next one: the field is
+     * drawn anew without it.
+     * @param {string} id The field's id. @param {number} at The count of the text's characters
+     *   before it.
+     * @returns {void}
+     */
+    function placeCaret(id, at) {
+        carets[id] = at;
+    }
+
     /**
      * Listen to every card's field on the page, once: a change of its text goes to onEdit as it is
      * typed (input; keyup too, for an old WebView without input on a contenteditable box). The
@@ -290,11 +463,46 @@
         function fieldOf(e) {
             return e.target && e.target.closest ? e.target.closest('[data-vf]') : null;
         }
+        /** @returns {void} Where the caret is, kept where it is in a field (carets). */
+        function noteCaret() {
+            var sel = doc.getSelection ? doc.getSelection() : null;
+            var range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+            var field = range ? fieldAround(range.endContainer) : null;
+            var at = field ? writtenBefore(field, range.endContainer, range.endOffset) : null;
+            if (at !== null) { carets[field.getAttribute('data-vf')] = at; }
+        }
         /** @param {Object} e An input or keyup. @returns {void} */
         function edited(e) {
             var field = fieldOf(e);
-            if (field) { onEdit(field.getAttribute('data-vf'), textOfNodes(field)); }
+            if (field) {
+                noteCaret();
+                onEdit(field.getAttribute('data-vf'), textOfNodes(field));
+            }
         }
+        // A press: in a field it moves the caret; on an Add a value it takes the caret of its
+        // field before the focus leaves it, once for the touch, the mouse press and the click a
+        // tap makes (pressed: the tap's touch or mouse press took it); anywhere else the carets
+        // are forgotten.
+        var pressed = false;
+        /** @param {Object} e A press, or a click. @returns {void} */
+        function press(e) {
+            var add = e.target && e.target.closest ? e.target.closest('[data-vadd]') : null;
+            var id = add ? add.getAttribute('data-vadd') : null;
+            var again = pressed && Boolean(add);
+            pressed = Boolean(add) && e.type !== 'click';
+            if (fieldOf(e)) { return; }
+            if (add && !again) {
+                taken[id] = Object.prototype.hasOwnProperty.call(carets, id) ? carets[id] : null;
+            }
+            carets = {};
+        }
+        doc.addEventListener('selectionchange', noteCaret);
+        doc.addEventListener('mouseup', noteCaret, true);
+        doc.addEventListener('touchstart', press, true);
+        doc.addEventListener('mousedown', press, true);
+        doc.addEventListener('click', function (e) {
+            if (fieldOf(e)) { noteCaret(); } else { press(e); }
+        }, true);
         doc.addEventListener('input', edited, true);
         doc.addEventListener('keyup', edited, true);
         doc.addEventListener('keydown', function (e) {
@@ -323,7 +531,8 @@
     }
 
     var api = { fieldPieces: fieldPieces, cardHtml: cardHtml, watchLine: watchLine, textOfNodes: textOfNodes,
-        afterEdit: afterEdit, renumberChips: renumberChips, takeOut: takeOut, wireFields: wireFields,
+        afterEdit: afterEdit, renumberChips: renumberChips, takeOut: takeOut, addValue: addValue,
+        writtenBefore: writtenBefore, takeCaret: takeCaret, placeCaret: placeCaret, wireFields: wireFields,
         refresh: refresh };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ValueCards = api; }

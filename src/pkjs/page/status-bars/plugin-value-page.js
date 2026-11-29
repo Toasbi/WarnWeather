@@ -56,6 +56,10 @@
 // or a note where all of them tell WarnWeather themselves. Where all of its values are Quick setup
 // ones (known-values.js SUPPORTED), its Look, Icon and Bold wait under More options, which opens
 // by itself where they hold picks of the user's own or the text holds words of the user's own.
+// The card's Add a value opens a list of the plugins (addPlugins: the complications, then the
+// Quick setup plugins, those with a value WarnWeather supports, then the others), whose pick opens
+// that plugin's values (addValues); the value picked goes into the slot where the caret was in its
+// text (addPicked). The two lists are page-only settings, each slot's own.
 /* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
@@ -140,7 +144,8 @@
     // settings hold that WarnWeather cannot read, and the watch line's words where the slot cuts
     // the text, or where the Icon look prints none.
     var TEXT_LABEL = 'Slot text';
-    var TEXT_HELP = 'Type your own words around the values.';
+    var TEXT_HELP = 'Add a value picks a plugin, then one of its values, and puts it where the cursor is. '
+        + 'Type your own words around the values.';
     var UNKNOWN_VALUE = 'Unknown value';
     var CUT = 'Cut to fit the slot.';
     var CUT_COUNTDOWN = 'Cut to fit the slot. A countdown always stays whole.';
@@ -151,6 +156,20 @@
     // The page-only rows of a slot's Updates, one for each plugin the slot reads on a schedule
     // ('statusTopMidPluginValueUpdates1'; plugin-value-schema.js writes the same part).
     var UPDATES_PART = 'PluginValueUpdates';
+    // Add a value's two page-only lists, each slot's own ('statusTopMidPluginValueAddPlugin';
+    // plugin-value-schema.js writes the same parts): the plugins, then the picked one's values.
+    var ADD_PLUGIN_PART = 'PluginValueAddPlugin';
+    var ADD_VALUE_PART = 'PluginValueAddValue';
+    // The plugin list's groups after the complications, with their headers' values, and the lines
+    // under a plugin's name: what Complications are, and a plugin or a value the slot shows.
+    var QUICK_GROUP = {label: 'Quick setup', value: '__hdr_quick'};
+    var OTHER_GROUP = {label: 'Other plugins', value: '__hdr_other'};
+    var COMPLICATIONS_DESC = 'The ones you set in the Pebble app';
+    var SHOWN_DESC = 'Already shown in this slot';
+    // Why Add a value is greyed out, the first of the help's lines.
+    var NO_PLUGINS = 'No app on this phone offers a value this slot can show.';
+    var FULL_VALUES = 'A slot shows four values at most.';
+    var FULL_TEXT = 'The slot text has no room for another value.';
 
     /**
      * @returns {Object} The page's userData (INJECTED_USERDATA), read at call time.
@@ -424,7 +443,7 @@
         if (plugin && !pluginOf(plugin)) {
             return 'This plugin is not on this phone. Until it is, the slot shows ' + NONE_SHOWN + '.';
         }
-        return listed().length ? null : 'No app on this phone offers a value this slot can show.';
+        return listed().length ? null : NO_PLUGINS;
     }
 
     /**
@@ -1095,7 +1114,8 @@
     /**
      * A slot's text card as value-cards.js draws it: a row for each value with what it shows now,
      * the Slot text field with a chip for each value (none in the Icon look, which prints no
-     * text), the line with what the watch shows of it, and the help.
+     * text), the line with what the watch shows of it, and the help, which says first why Add a
+     * value is greyed out: the phone lists no plugin, or the slot or its text is full.
      * @param {Object} S Settings.
      * @param {string} slotKey The slot's settings key.
      * @returns {Object} The card (value-cards.js CardModel).
@@ -1106,6 +1126,8 @@
         var readings = readingsOf(S, slot, now);
         var chips = slot.values.map(chipOf);
         var prints = pluginValues.printsText(slot);
+        var full = !listed().length ? NO_PLUGINS : valueCards.addValue(slot.text, slot.values, null, null) ? ''
+            : slot.values.length >= pluginSlots.MAX_VALUES ? FULL_VALUES : FULL_TEXT;
         return {
             id: slotKey,
             label: TEXT_LABEL,
@@ -1115,8 +1137,9 @@
             pieces: prints ? valueCards.fieldPieces(slot.text, slot.values.length, function (n) { return chips[n - 1]; })
                 : null,
             watch: watchOf(S, slot, readings, slotKey, now),
-            help: prints ? TEXT_HELP : '',
-            takeOut: 'pluginValueTakeOut'
+            help: [full, prints ? TEXT_HELP : ''].filter(Boolean).join(' '),
+            takeOut: 'pluginValueTakeOut',
+            add: { key: slotKey + ADD_PLUGIN_PART, off: Boolean(full) }
         };
     }
 
@@ -1183,6 +1206,168 @@
         S[keys.values] = pluginSlots.formatValues(next.values);
         fitSlot(S, slotKey);
         return true;
+    }
+
+    /**
+     * @param {Array} a An option. @param {Array} b Another.
+     * @returns {number} Their order by their names, in any case.
+     */
+    function byName(a, b) {
+        var x = a[0].toLowerCase();
+        var y = b[0].toLowerCase();
+        return x < y ? -1 : x > y ? 1 : 0;
+    }
+
+    /**
+     * Add a value's plugin list (options resolver 'pluginValueAddPlugins'): the user's
+     * complications first (the Preferences plugin, as the Plugin row names it), then under their
+     * headers the Quick setup plugins, those with a value WarnWeather supports (known-values.js),
+     * and the others, each group by name. A plugin a value of the slot is read from says so. Each
+     * option keeps its pick and opens the plugin's values (the engine's meta.keep and meta.next).
+     * @param {Object} S Settings.
+     * @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {Array<Array>} [label, value, meta?] options.
+     */
+    function addPlugins(S, env, args) {
+        var held = onNewKeys(S, args.slotKey) ? pluginsOf(pluginSlots.slotOf(S, args.slotKey))
+            : { scheduled: [], live: [] };
+        var shown = held.scheduled.concat(held.live);
+        var first = [];
+        var quick = [];
+        var other = [];
+        listed().forEach(function (p) {
+            var uuid = p.uuid.toLowerCase();
+            var meta = { next: args.slotKey + ADD_VALUE_PART, keep: true };
+            if (offersComplications(p)) {
+                first.push(['Complications', uuid, Object.assign(meta, { desc: COMPLICATIONS_DESC })]);
+                return;
+            }
+            if (shown.indexOf(uuid) !== -1) { meta.desc = SHOWN_DESC; }
+            (valuesOf(p).some(supported) ? quick : other).push([p.name, uuid, meta]);
+        });
+        return first.concat(quick.length ? underHeader(QUICK_GROUP, quick.sort(byName)) : [],
+            other.length ? underHeader(OTHER_GROUP, other.sort(byName)) : []);
+    }
+
+    /**
+     * @param {Object} S Settings.
+     * @param {string} slotKey A slot's settings key.
+     * @param {?Object} plugin A listed plugin, or null.
+     * @returns {string[]} The ids of the plugin's values the slot shows (plugin-values.js sourceOf),
+     *   as its value list names them: 'category/item/property', or a complication's place's.
+     */
+    function shownIds(S, slotKey, plugin) {
+        var uuid = plugin ? plugin.uuid.toLowerCase() : null;
+        if (!uuid || !onNewKeys(S, slotKey)) { return []; }
+        return pluginSlots.slotOf(S, slotKey).values.map(function (value) {
+            var source = pluginSlots.sourceOfValue(value);
+            return source && pluginSlots.pluginOf(value).toLowerCase() === uuid ? source.id : null;
+        }).filter(Boolean);
+    }
+
+    /**
+     * Add a value's value list (options resolver 'pluginValueAddValues'): the values of the plugin
+     * its plugin list keeps, as the Value row lists them (groupedOptions: those WarnWeather supports
+     * first; the complications by their places, one WarnWeather may not read greyed out with why),
+     * a value the slot shows already saying so.
+     * @param {Object} S Settings.
+     * @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {Array<Array>} [label, value, meta?] options.
+     */
+    function addValues(S, env, args) {
+        var plugin = pluginOf(S[args.slotKey + ADD_PLUGIN_PART]);
+        var shown = shownIds(S, args.slotKey, plugin);
+        return groupedOptions(plugin).map(function (o) {
+            var meta = o[2] || {};
+            return shown.indexOf(o[1]) !== -1 && !meta.groupHeader && !meta.desc
+                ? [o[0], o[1], Object.assign({}, meta, { desc: SHOWN_DESC })] : o;
+        });
+    }
+
+    /**
+     * The value list's title (display resolver 'pluginValueAddTitle'): the plugin its plugin list
+     * keeps, as that list names it.
+     * @param {Object} S Settings.
+     * @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {string} The name; '' for none.
+     */
+    function addTitle(S, env, args) {
+        var plugin = pluginOf(S[args.slotKey + ADD_PLUGIN_PART]);
+        return !plugin ? '' : offersComplications(plugin) ? 'Complications' : plugin.name;
+    }
+
+    /**
+     * @param {Object} plugin A listed plugin.
+     * @param {Object} listedValue One of its values (valuesOf).
+     * @returns {Object} The value as a slot keeps it (plugin-value-slots.js SlotValue): at the
+     *   first place in its item's list, with its plugin's name and its own, which the page shows
+     *   while the phone lists neither; a complication by its place alone, which the Pebble app
+     *   may fill with another.
+     */
+    function slotValueOf(plugin, listedValue) {
+        var source = pluginValues.sourceOf({ plugin: plugin.uuid, id: listedValue.id });
+        var complication = source ? source.complication : null;
+        var own = complication === null;
+        return { source: own ? plugin.uuid.toLowerCase() : 'c' + complication, path: own ? listedValue.id : '',
+            position: 1, id: '', name: '', format: '', decimals: '',
+            pluginName: own ? String(plugin.name).slice(0, pluginSlots.NAME_MAX) : '',
+            valueName: own ? listedValue.label.slice(0, pluginSlots.NAME_MAX) : '' };
+    }
+
+    /**
+     * A value picked in Add a value's value list (onChange 'pluginValueAddPicked'): it goes into its
+     * slot last, its token into the slot's text where the caret was (value-cards.js takeCaret and
+     * addValue; at the end where it was in no field), and the caret after it for the next. The
+     * slot's first value starts it on its own Look and icon where the slot holds those a slot
+     * starts on (startOf), and they fit its values (fitSlot). Both lists start empty again.
+     * @param {Object} S Settings (mutated).
+     * @param {string} oldV The pick before. @param {string} newV The value's id.
+     * @param {Object} env Platform env.
+     * @param {string} key The value list's key.
+     * @param {{slotKey: string}} args The list's slot (its onChangeArgs).
+     * @returns {void}
+     */
+    function addPicked(S, oldV, newV, env, key, args) {
+        var slotKey = args.slotKey;
+        var keys = catalog.pluginValueKeys(slotKey);
+        var plugin = pluginOf(S[slotKey + ADD_PLUGIN_PART]);
+        var listedValue = valueIn(plugin, newV);
+        var at = valueCards.takeCaret(slotKey);
+        var empty = startOf(null);
+        var slot;
+        var added;
+        S[slotKey + ADD_PLUGIN_PART] = '';
+        S[key] = '';
+        if (!listedValue || listedValue.unreadable || !onNewKeys(S, slotKey)) { return; }
+        slot = pluginSlots.slotOf(S, slotKey);
+        added = valueCards.addValue(slot.text, slot.values, slotValueOf(plugin, listedValue), at);
+        if (!added) { return; }
+        if (!slot.values.length && pluginValues.lookOf(slot) === empty.look && pluginValues.iconName(slot) === empty.icon) {
+            S[keys.look] = startOf(listedValue).look;
+            S[keys.icon] = startOf(listedValue).icon;
+        }
+        S[keys.text] = added.text;
+        S[keys.values] = pluginSlots.formatValues(added.values);
+        valueCards.placeCaret(slotKey, added.at);
+        fitSlot(S, slotKey);
+    }
+
+    /**
+     * Let go of the plugin Add a value's plugin list keeps (its value list is made from it) once
+     * neither list is open, as each render begins (PConf.hooks.onRender: the dialog's open list),
+     * so the plugin list opens with nothing ticked.
+     * @param {{S: Object, expanded: ?string}} ctx The render's context.
+     * @returns {void}
+     */
+    function syncAdd(ctx) {
+        catalog.everySlotKey().forEach(function (slotKey) {
+            if (ctx.expanded !== slotKey + ADD_VALUE_PART && ctx.S[slotKey + ADD_PLUGIN_PART]) {
+                ctx.S[slotKey + ADD_PLUGIN_PART] = '';
+            }
+        });
     }
 
     /**
@@ -1456,11 +1641,16 @@
         PConf.hintResolvers.register('pluginValueUpdatesHint', updatesHint);
         PConf.hintResolvers.register('pluginValueUpdatesNote', updatesNote);
         PConf.onChange.register('pluginValueUpdatesPicked', updatesPicked);
+        PConf.optionsResolvers.register('pluginValueAddPlugins', addPlugins);
+        PConf.optionsResolvers.register('pluginValueAddValues', addValues);
+        PConf.displayResolvers.register('pluginValueAddTitle', addTitle);
+        PConf.onChange.register('pluginValueAddPicked', addPicked);
     }
     if (PConf && PConf.blocks) { PConf.blocks.register('pluginValueTextCard', textCard); }
     if (PConf && PConf.actions) { PConf.actions.pluginValueTakeOut = takeOutPicked; }
     if (PConf && PConf.hooks) {
         PConf.hooks.onRender(syncUpdates);
+        PConf.hooks.onRender(syncAdd);
         // The text cards' fields, wherever a dialog draws one: their typing writes the slot's text.
         PConf.hooks.onReady(function (ctx) {
             if (typeof document === 'undefined' || !document.addEventListener) { return; }
@@ -1477,7 +1667,8 @@
         textTyped: textTyped, takeOutPicked: takeOutPicked, quickSetup: quickSetup, ownPicks: ownPicks,
         syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,
         updatesPicked: updatesPicked, updatesNoted: updatesNoted, updatesNote: updatesNote, UPDATES_PART: UPDATES_PART,
-        barText: barText, barIcon: barIcon };
+        addPlugins: addPlugins, addValues: addValues, addTitle: addTitle, addPicked: addPicked, syncAdd: syncAdd,
+        ADD_PLUGIN_PART: ADD_PLUGIN_PART, ADD_VALUE_PART: ADD_VALUE_PART, barText: barText, barIcon: barIcon };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.PluginValuePage = api; }
 })();

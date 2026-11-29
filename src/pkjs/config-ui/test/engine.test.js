@@ -2384,6 +2384,113 @@ test('boot(): a pick in the next list stores it, and focus lands on the row it m
   assert.deepEqual(focused, ['[data-select="side"]']);
 });
 
+// A searchSelect opens over a dialog too (a Plugin value slot's Add a value: a plugin, then which
+// of its values): with its lead and its search box, which filters the list as it is typed in. Its
+// options keep their pick (meta.keep) before handing on, so the next list is made from it.
+const SEARCH_IN_DIALOG = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+  { title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
+  { sheetOnly: true, sheetId: 'd', title: 'D', items: [
+    { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'pickers', items: [
+    { type: 'searchSelect', uiOnly: true, messageKey: 'plugin', label: 'Plugin', sheetLead: 'Pick a plugin.',
+      defaultValue: '', dormantValues: [''], options: [['Stocks', 'stocks', { next: 'value', keep: true }],
+        ['Tide', 'tide', { next: 'value', keep: true }]] },
+    { type: 'searchSelect', uiOnly: true, messageKey: 'value', label: 'Value', defaultValue: '', dormantValues: [''],
+      optionsFrom: { resolver: 'valuesOfPlugin' } }] }] }] };
+// The values of the plugin the first list stored.
+const VALUES_OF_PLUGIN = "PConf.optionsResolvers.register('valuesOfPlugin', function (S) {"
+  + " return S.plugin === 'tide' ? [['Height', 'height']] : [['Price', 'price']]; });";
+// A tap on Tide, which keeps its pick and hands on to the values.
+const KEEPING = { 'data-k': 'plugin', 'data-select-pick': 'tide', 'data-select-next': 'value', 'data-select-keep': '1' };
+
+/**
+ * Boot SEARCH_IN_DIALOG, open its dialog and the plugin list over it (a button's data-select).
+ * @returns {Object} The harness.
+ */
+function bootWithSearchInDialog() {
+  const r = bootWithCapturedListeners(SEARCH_IN_DIALOG, {}, { prelude: VALUES_OF_PLUGIN });
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'd' });
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  return r;
+}
+
+/**
+ * Type into the open list's search box.
+ * @param {Object} r The harness. @param {string} key The list's key. @param {string} value What it holds.
+ * @returns {void}
+ */
+function typeSearch(r, key, value) {
+  const box = { getAttribute: (a) => (a === 'data-select-search' ? key : null), value };
+  box.closest = (sel) => (sel === '[data-select-search]' ? box : null);
+  r.modalListeners.input({ target: box });
+}
+
+test('boot(): a searchSelect opens over a dialog with its lead and its search box, which filters it', () => {
+  const r = bootWithSearchInDialog();
+  const html = r.modal.innerHTML;
+  assert.ok(html.indexOf('aria-labelledby="psheet-ttl-plugin"') >= 0, 'its list rises over the dialog');
+  assert.ok(html.indexOf('<div class="ssel-lead">Pick a plugin.</div>') >= 0, 'its lead');
+  assert.ok(html.indexOf('<input type="text" class="ssel-search" data-select-search="plugin" '
+    + 'aria-controls="ssel-list-plugin" placeholder="Search…" value="">') >= 0, 'its search box, empty');
+  assert.ok(html.indexOf('<div id="ssel-list-plugin" class="isel-list" role="listbox" aria-label="Plugin options" '
+    + 'data-ssel-list="plugin">') >= 0, 'the list the box filters');
+  assert.ok(html.indexOf('data-select-pick="stocks"') >= 0 && html.indexOf('ssel-opt on') === -1,
+    'every plugin, none ticked');
+  assert.ok(html.indexOf('data-k="flag"') >= 0, 'the dialog stays under it');
+  typeSearch(r, 'plugin', 'ti');
+  assert.ok(r.sselList.innerHTML.indexOf('data-select-pick="tide"') >= 0, 'the one that matches');
+  assert.equal(r.sselList.innerHTML.indexOf('data-select-pick="stocks"'), -1, 'and only it');
+});
+
+test('renderSelectOptions: a search finds an option by its value too, or by its name alone (searchNames)', () => {
+  const item = { type: 'searchSelect', messageKey: 'plugin', options: [['Stocks', '5a0c4e11'], ['Tide', '9ab']] };
+  const found = (it, q) => E.renderSelectOptions(it, '', q, null, [], null).match(/data-select-pick="[^"]+"/g) || [];
+  assert.deepEqual(found(item, 'a'), ['data-select-pick="5a0c4e11"', 'data-select-pick="9ab"']);
+  assert.deepEqual(found(Object.assign({ searchNames: true }, item), 'a'), [], 'no name holds an a');
+  assert.deepEqual(found(Object.assign({ searchNames: true }, item), 'ti'), ['data-select-pick="9ab"']);
+});
+
+test('boot(): an option that keeps its pick stores it before the next list is made', () => {
+  const r = bootWithSearchInDialog();
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="tide" data-k="plugin" data-select-next="value" '
+    + 'data-select-keep="1"') >= 0, 'the option says it keeps its pick');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', KEEPING);
+  assert.equal(r.getValue('plugin'), 'tide', 'the pick is stored');
+  const html = r.modal.innerHTML;
+  assert.ok(html.indexOf('aria-labelledby="psheet-ttl-value"') >= 0, 'the next list rises in its place');
+  assert.ok(html.indexOf('data-select-pick="height"') >= 0, 'made from the pick');
+  assert.equal(html.indexOf('data-select-pick="price"'), -1);
+});
+
+test('boot(): each list a dialog opens starts with its search empty', () => {
+  const r = bootWithSearchInDialog();
+  typeSearch(r, 'plugin', 'zz');
+  clickMatching(r.modalListeners.click, '[data-psheet-close]', {});
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  assert.ok(r.modal.innerHTML.indexOf('data-select-search="plugin" aria-controls="ssel-list-plugin" '
+    + 'placeholder="Search…" value="">') >= 0, 'opened again');
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="stocks"') >= 0);
+  typeSearch(r, 'plugin', 'ti');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', KEEPING);
+  assert.ok(r.modal.innerHTML.indexOf('data-select-search="value" aria-controls="ssel-list-value" '
+    + 'placeholder="Search…" value="">') >= 0, 'handed on');
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="height"') >= 0, 'nothing filtered out');
+});
+
+test('boot(): the render hook hears which list is open in the dialog', () => {
+  const r = bootWithCapturedListeners(SEARCH_IN_DIALOG, {}, { prelude: VALUES_OF_PLUGIN
+    + ' PConf.hooks.onRender(function (c) { (module.exports.open = module.exports.open || []).push(c.expanded); });' });
+  const last = () => r.page.open[r.page.open.length - 1];
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'd' });
+  assert.equal(last(), null, 'the dialog alone');
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  assert.equal(last(), 'plugin');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', KEEPING);
+  assert.equal(last(), 'value', 'the list it handed on to');
+  clickMatching(r.modalListeners.click, '[data-psheet-close]', {});
+  assert.equal(last(), null);
+});
+
 // An action may say where focus goes after the re-render it asks for ({focus: [selectors]}):
 // the button it was may be gone (a list row's ×), so the first selector that matches stands in.
 test('boot(): an action that names its focus re-renders, then focuses the first match in the dialog', () => {

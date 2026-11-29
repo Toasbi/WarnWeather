@@ -223,6 +223,8 @@
   .subhdr.grp > span:first-child { min-width: 0; }
   .subhdr.grp .sw { flex: none; margin-left: auto; }
   .subhdr.grp .lbl-act { flex: none; }
+  /* A group's button (a text card's Add a value) at the head's right end, as its switch would be. */
+  .subhdr.grp .thr-btn { margin-left: auto; }
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 14px 16px; border-bottom: 1px solid var(--row-line); }
   /* stacked rows are a column, so the .row flex `gap` would space label/hint/control far apart;
      zero it and let the hint's own margin-top own the label→hint gap (matching non-stacked rows).
@@ -745,6 +747,7 @@
      status slots'. */
   .thr-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 33px; border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--lbl); cursor: pointer; padding: 0 10px; border-radius: 9px; font: 600 12px 'Inter', sans-serif; transition: color .15s, background .15s, border-color .15s; }
   .thr-btn:active { color: var(--link); border-color: var(--link); background: rgba(250,74,53,0.12); }
+  .thr-btn[disabled] { opacity: .38; cursor: not-allowed; }
   /* Badge colour preview, LEFT of the control: one dot per colour the row's badge
      reports, hollow (.ring) or filled (.fill) — the watch's own outline/fill language,
      so the shape carries meaning and not just the hue. It is a preview, not a control —

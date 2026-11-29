@@ -26,7 +26,9 @@
 // every slot) or a note where the Pebble app's own plugins tell WarnWeather themselves. Where all
 // of its values are Quick setup ones, Look, Icon and Bold wait under More options. The slot's
 // text and values, and the plugins' Updates, are stored through hidden items: the page writes
-// them, and only a schema item reaches the saved settings.
+// them, and only a schema item reaches the saved settings. The card's Add a value opens two lists
+// that have no rows, each slot's own too (addSection): the plugins, then the values of the one
+// picked.
 
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
@@ -221,8 +223,47 @@ function updatesCard(slot) {
 }
 
 /**
+ * Add a value's two lists, page-only and each slot's own, in a section never opened: they have no
+ * rows. The text card's Add a value opens the plugins (plugin-value-page.js addPlugins), whose
+ * search finds a plugin by its name, and a plugin picked is kept while its values' list opens in
+ * its place (addValues, titled with the plugin's name); the value picked goes into the slot
+ * (addPicked). Nothing is ticked as either opens: '' is dormant.
+ * @returns {Object} Schema section (sheetOnly) with every slot as its arguments (catalog everySlotKey).
+ */
+function addSection() {
+    var slot = {slotKey: '@'};
+    return {
+        sheetOnly: true,
+        sheetId: 'pluginValueAdd',
+        sheetArgs: catalog.everySlotKey(),
+        items: [{
+            type: 'searchSelect',
+            uiOnly: true,
+            messageKey: '@PluginValueAddPlugin',
+            label: 'Plugin',
+            sheetLead: 'Pick a plugin, then its value. Quick setup ones come first.',
+            searchNames: true,
+            defaultValue: '',
+            dormantValues: [''],
+            optionsFrom: {resolver: 'pluginValueAddPlugins', args: slot}
+        }, {
+            type: 'select',
+            uiOnly: true,
+            messageKey: '@PluginValueAddValue',
+            label: 'Value',
+            sheetTitleBy: {resolver: 'pluginValueAddTitle', args: slot},
+            defaultValue: '',
+            dormantValues: [''],
+            optionsFrom: {resolver: 'pluginValueAddValues', args: slot},
+            onChange: 'pluginValueAddPicked',
+            onChangeArgs: slot
+        }]
+    };
+}
+
+/**
  * The Plugin value's dialog (slotDialog), the one section every slot opens: the four bars' and
- * bars 4 to 6's, in the catalog's line order.
+ * bars 4 to 6's, in the catalog's line order, and the lists of its Add a value (addSection).
  * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf.
  * @returns {Object[]} Schema sections (sheetOnly).
  */
@@ -234,7 +275,7 @@ function dialogSections(sheetOf) {
         sheetOnly: true,
         sheetId: 'pluginValueEvery',
         items: [{type: 'hidden', messageKey: pluginSlots.EVERY_KEY, defaultValue: '', sticky: false}]
-    }];
+    }, addSection()];
 }
 
 module.exports = {

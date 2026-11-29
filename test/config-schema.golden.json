@@ -10412,6 +10412,80 @@
               }
             ],
             "pinBlock": "statusBarsPreview"
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "pluginValueAdd",
+            "sheetArgs": [
+              "statusForecastLeft",
+              "statusForecastMid",
+              "statusForecastRight",
+              "statusRadarLeft",
+              "statusRadarMid",
+              "statusRadarRight",
+              "statusTopLeft",
+              "statusTopMid",
+              "statusTopRight",
+              "statusHealthLeft",
+              "statusHealthMid",
+              "statusHealthRight",
+              "statusBar4Left",
+              "statusBar4Mid",
+              "statusBar4Right",
+              "statusBar5Left",
+              "statusBar5Mid",
+              "statusBar5Right",
+              "statusBar6Left",
+              "statusBar6Mid",
+              "statusBar6Right"
+            ],
+            "items": [
+              {
+                "type": "searchSelect",
+                "uiOnly": true,
+                "messageKey": "@PluginValueAddPlugin",
+                "label": "Plugin",
+                "sheetLead": "Pick a plugin, then its value. Quick setup ones come first.",
+                "searchNames": true,
+                "defaultValue": "",
+                "dormantValues": [
+                  ""
+                ],
+                "optionsFrom": {
+                  "resolver": "pluginValueAddPlugins",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@PluginValueAddValue",
+                "label": "Value",
+                "sheetTitleBy": {
+                  "resolver": "pluginValueAddTitle",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "defaultValue": "",
+                "dormantValues": [
+                  ""
+                ],
+                "optionsFrom": {
+                  "resolver": "pluginValueAddValues",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "onChange": "pluginValueAddPicked",
+                "onChangeArgs": {
+                  "slotKey": "@"
+                }
+              }
+            ],
+            "pinBlock": "statusBarsPreview"
           }
         ]
       },
