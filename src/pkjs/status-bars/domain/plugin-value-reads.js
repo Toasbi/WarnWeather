@@ -16,7 +16,10 @@
 //   - No record: the source was just picked, or has not been read yet. Read now.
 //   - The last read was answered: read again after the Updates interval, or once the plugin's
 //     answer no longer holds, whichever is later (the plugin's own word on when it has
-//     something new), but no more than 12 hours after the last read.
+//     something new), but no more than 12 hours after the last read. A time the value shows
+//     that passes sooner (a tide, a departure, an event's end) reads it a minute after it
+//     passes, once, so the next one shows then, as the sun's next rise or set does: the owner
+//     (2026-11-29), such times come seldom (passedReadAt).
 //   - The last read failed: read again an hour later, doubling with each failure in a row, up
 //     to the Updates interval.
 //   - A record later than now (the clock went back): the wait starts again from now
@@ -31,15 +34,43 @@ var pluginValues = require('./plugin-values.js');
 var slotText = require('./slot-text.js');
 
 /**
- * When the next read is due.
+ * How long after a time the value shows has passed its plugin is read again: a minute, which
+ * leaves the plugin time to move on to the next (StroyCommute moves its following train up a
+ * minute after a departure).
+ */
+var PASSED_READ_MS = 60 * 1000;
+
+/**
+ * When the value's plugin is read because the time it shows has passed: a minute after it, or
+ * after a span's end (an event shows its end while it is on), where that time was still to come
+ * when the read that brought it started. The read then starts after it, so a plugin that sends
+ * the same time again is not read for it twice, and a time already past when it was read (an
+ * "updated at") never is.
+ * @param {{at: number}} record The last read (plugin-reads.js recordOf).
+ * @param {?Object} value The value last heard (valueOf), or null for none.
+ * @returns {?number} The time of that read, in epoch milliseconds, or null for none.
+ */
+function passedReadAt(record, value) {
+    var passes = value ? value.reading.endTime || value.reading.time : null;
+    return typeof passes === 'number' && passes > record.at ? passes + PASSED_READ_MS : null;
+}
+
+/**
+ * When the next read is due: the Updates rhythm's, or sooner where the time the value shows
+ * passes first (passedReadAt). A failed read keeps its wait (plugin-reads.js retryWait).
  * @param {{at: number, failures: number, validUntil: ?number}} record The last read
  *   (plugin-reads.js recordOf, its time `validUntil`).
  * @param {number} everyMs How often the value is read (plugin-values.js everyMs).
+ * @param {?Object} [value] The value last heard (valueOf), or null for none.
  * @returns {number} The time of the next read, in epoch milliseconds.
  */
-function nextReadAt(record, everyMs) {
+function nextReadAt(record, everyMs, value) {
+    var due;
+    var passed;
     if (record.failures > 0) { return record.at + pluginReads.retryWait(record.failures, everyMs); }
-    return pluginValues.heldUntil(record.at, everyMs, record.validUntil);
+    due = pluginValues.heldUntil(record.at, everyMs, record.validUntil);
+    passed = passedReadAt(record, value || null);
+    return passed !== null && passed < due ? passed : due;
 }
 
 /**
@@ -251,6 +282,7 @@ module.exports = {
     SHAPES: SHAPES,
     epochMs: epochMs,
     namesMoment: namesMoment,
+    PASSED_READ_MS: PASSED_READ_MS,
     nextReadAt: nextReadAt,
     valueOf: valueOf,
     sameReading: sameReading

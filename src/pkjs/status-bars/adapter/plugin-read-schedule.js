@@ -79,8 +79,9 @@ var pluginReader = require('./plugin-reader.js');
  *   only). Null while nothing is wanted. A request of null wants a key with nothing to read
  *   under it (a complication's place left empty): each read of it is an answer of nothing, at
  *   once.
- * @property {function(Object): number} nextReadAt When the read after a record is due, in
- *   epoch milliseconds.
+ * @property {function(Object, ?Object): number} nextReadAt When the read after a record is due,
+ *   in epoch milliseconds, with the value last heard (as valueOf hands it back), or null for
+ *   none: a time it shows may bring the read forward (plugin-value-reads.js passedReadAt).
  * @property {function(Object, {key: ?string, request: Object}, number): {time: ?number,
  *   value: ?Object}} heard What an answer to the wanted read says, heard at an instant: the time
  *   the record keeps, and the value to keep (as valueOf hands it back), or null for none.
@@ -345,7 +346,7 @@ function create(spec) {
         // Neither the wait after a failure nor the Night battery saver's window holds it.
         asked = againAtTick || (joined === true && Boolean(want.request))
             || (fromSave && (!record || record.failures === 1));
-        if (record && !asked && at < spec.nextReadAt(record)) { return; }
+        if (record && !asked && at < spec.nextReadAt(record, value)) { return; }
         if (!asked && batterySaver.isWithinSleepWindow(new Date(at), settings)) { return; }
         read(want, at, fromSave || againAtTick || renewed);
     }

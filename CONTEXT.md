@@ -275,7 +275,9 @@ code, the name of a source's one instance, the Index's note, reminder and chat p
 plugin runs once for every slot that shows them, after each of the plugin's Updates intervals
 (15 minutes to 6 hours, one setting per plugin for every slot: `plugin-value-slots.js` EVERY_KEY)
 or once the plugin's own word on when it has something new runs out (`plugin-value-source.js`,
-`plugin-value-reads.js`); adding a value reads at once. A value of the Pebble app's own plugins
+`plugin-value-reads.js`), and once a minute after a time a value shows passes (a tide, a
+departure, an event's end), so the next one shows then (`plugin-value-reads.js` passedReadAt);
+adding a value reads at once. A value of the Pebble app's own plugins
 (its calendar, the phone's state) is read live instead, each change the Pebble app pushes
 (`plugin-value-live.js`), and the dialog shows a note in place of their Updates. What a read
 brings is the value's reading: a short text, a moment, a number with its unit, a state and a

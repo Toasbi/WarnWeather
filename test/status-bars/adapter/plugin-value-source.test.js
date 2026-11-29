@@ -310,6 +310,41 @@ test('an answer the plugin says holds longer is read again once it no longer doe
   assert.equal(h.pebble.subs.length, 2);
 });
 
+test('a time the slot shows that passes reads its plugin a minute later, once: the next one shows', () => {
+  // A tide plugin's next high water, read every 6 hours: the owner (2026-11-29), such times come
+  // seldom, so the slot changes when one passes, as the sun's next rise or set does.
+  const TIDE = 'dddddddd-0000-0000-0000-00000000000d';
+  const TIDE_KEY = TIDE + '/tide/spot/next_high';
+  const high = (ms) => ({ pluginUuid: TIDE, instances: [{ instanceId: '0',
+    properties: { next_high: { timestamp: { value: ms / 1000 } } } }] });
+  const first = NOON + 2 * HOUR;
+  const second = NOON + 4 * HOUR;
+  const h = boot({ settings: slot('statusTopLeft', { plugin: TIDE, id: 'tide/spot/next_high', every: '360' }) });
+  h.pebble.subs[0].push(high(first));
+  h.clock = first;
+  minute();
+  assert.equal(h.pebble.subs.length, 1, 'not as it passes');
+  h.clock = first + MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 2, 'a minute after');
+  h.pebble.subs[1].push(high(second));
+  assert.equal(storedValue(TIDE_KEY).reading.time, second, 'the next high water');
+  const sent = h.sends.length;
+  minute();
+  assert.ok(h.sends.length > sent, 'and the watch is sent it');
+  // A plugin that sends the time again once it has passed is read at its Updates, not for it again.
+  h.clock = second + MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 3);
+  h.pebble.subs[2].push(high(second));
+  h.clock = second + 2 * HOUR;
+  minute();
+  assert.equal(h.pebble.subs.length, 3, 'the same time again: not read for it twice');
+  h.clock = second + MIN + 6 * HOUR;
+  minute();
+  assert.equal(h.pebble.subs.length, 4, 'its Updates read');
+});
+
 test('a value not heard again for three Updates intervals shows as -- at the next bake', () => {
   const h = boot();
   h.pebble.subs[0].push(answer());

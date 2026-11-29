@@ -13,12 +13,12 @@
 // Each value is read in a lane of its own (a read schedule, plugin-read-schedule.js), once
 // however many slots show it: its source is the lane's key, and the lane keeps its read and its
 // value under that key (storage-keys.js PLUGIN_VALUE_READS, PLUGIN_VALUES). A value is read once
-// at a time, when its plugin's Updates setting and the plugin's own word say
-// (domain/plugin-value-reads.js); picking a source reads at once. How a read goes, and what is
-// kept of it, is every plugin read's (plugin-read-schedule.js). A value of one of the Pebble
-// app's own plugins is read live instead: a subscription for each of the plugin's items stays
-// while a slot shows one of its values, and each update the Pebble app pushes is the value
-// (plugin-value-live.js).
+// at a time, when its plugin's Updates setting and the plugin's own word say, and a minute after
+// a time it shows passes (domain/plugin-value-reads.js); picking a source reads at once. How a
+// read goes, and what is kept of it, is every plugin read's (plugin-read-schedule.js). A value
+// of one of the Pebble app's own plugins is read live instead: a subscription for each of the
+// plugin's items stays while a slot shows one of its values, and each update the Pebble app
+// pushes is the value (plugin-value-live.js).
 //
 // The values of one plugin's item are read together, so its script runs once for them, and asks
 // once for any permission of its app's that the user has not answered: the reads that come at
@@ -391,10 +391,10 @@ function laneSpec(lane) {
         readOnce: function (request, done) {
             pending.push({ request: request, done: done, item: pluginReader.itemOf(request) });
         },
-        nextReadAt: function (record) {
+        nextReadAt: function (record, value) {
             return pluginValueReads.nextReadAt(record, Math.min.apply(Math, lane.slots.map(function (slot) {
                 return pluginValues.everyMs({ every: slot.every });
-            })));
+            })), value);
         },
         heard: function (envelope, want, nowMs) {
             var until = pluginReader.validUntilOf(envelope);

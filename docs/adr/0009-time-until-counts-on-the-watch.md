@@ -90,6 +90,8 @@ Considered and not chosen:
 
 - A Plugin value can count down to a time or a day with no message and no flash write after the
   first; the countdown keeps moving with the phone out of reach, and reads "done" once it passed.
+  The phone reads the value's plugin once a minute after the time passes (an event's end where it
+  has one), so the next one replaces "done" then (`plugin-value-reads.js` `passedReadAt`).
 - Flash: `time_until.h` adds about 610 B to `status_row.c` on every platform but aplite, and each
   byte of the image is a byte less of the app's heap. Measured at this change: basalt keeps 444 B
   under its ceiling (`mise check-64k-size`), diorite and flint 1,116 B; aplite is unchanged. No

@@ -50,6 +50,32 @@ test('a failed read is tried again an hour later, doubling, up to the Updates in
     'what the plugin said last does not keep a retry away');
 });
 
+test('a time the value shows reads it a minute after it passes, once: a tide, a departure, an event\'s end', () => {
+  const S = 1000;
+  const tide = (ms) => answer({ time: ms / S }, 'u/tide/spot/next_high');
+  /**
+   * @param {?Object} value The value last heard. @param {Object} [record] The last read (T0's).
+   * @returns {number} When the next read is due, read every 6 hours.
+   */
+  const due = (value, record) => reads.nextReadAt(record || readAt(0, null), 6 * HOUR, value);
+  assert.equal(reads.PASSED_READ_MS, MIN);
+  assert.equal(due(tide(T0 + 2 * HOUR)), T0 + 2 * HOUR + MIN, 'a minute after it passes');
+  assert.equal(due(tide(T0 + 7 * HOUR)), T0 + 6 * HOUR, 'the Updates read first');
+  assert.equal(due(tide(T0 - 5 * MIN)), T0 + 6 * HOUR, 'one already past when it was read (an "updated at"): never');
+  assert.equal(due(tide(T0)), T0 + 6 * HOUR, 'one that passed as the read started');
+  assert.equal(due(tide(T0 + 2 * HOUR), { at: T0 + 2 * HOUR + MIN, failures: 0, validUntil: null }),
+    T0 + 8 * HOUR + MIN, 'the read a minute after brings the same time: not read for it twice');
+  assert.equal(due(answer({ time: T0 / S + 3600, endTime: T0 / S + 3 * 3600 }, 'u/calendar/event/starts_at')),
+    T0 + 3 * HOUR + MIN, 'an event: a minute after its end, as it shows its end while it is on');
+  assert.equal(due(answer({ number: 5 })), T0 + 6 * HOUR, 'no time: the Updates read');
+  assert.equal(due(null), T0 + 6 * HOUR, 'no value');
+  assert.equal(due(undefined), T0 + 6 * HOUR, 'a reader that hands no value');
+  assert.equal(reads.nextReadAt(readAt(2, null), 6 * HOUR, tide(T0 + 10 * MIN)), T0 + 2 * HOUR,
+    'a failed read keeps its wait');
+  assert.equal(reads.nextReadAt(readAt(0, T0 + 30 * MIN), 15 * MIN, tide(T0 + 2 * HOUR)), T0 + 30 * MIN,
+    'what the plugin says holds comes first');
+});
+
 test('valueOf: a stored value, checked', () => {
   const value = { source: 's', reading: reading({ number: 5, unit: 'days' }), at: T0, validUntil: T0 + HOUR };
   assert.deepEqual(reads.valueOf(value), value);
