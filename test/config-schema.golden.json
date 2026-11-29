@@ -9844,7 +9844,13 @@
               },
               {
                 "type": "subheader",
-                "text": ""
+                "text": "",
+                "moreOpenWhen": {
+                  "when": "pluginValueOwnPicks",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                }
               },
               {
                 "type": "select",
@@ -9867,6 +9873,12 @@
                 "onChange": "pluginValuePluginPicked",
                 "onChangeArgs": {
                   "slotKey": "@"
+                },
+                "showWhen": {
+                  "when": "pluginValueOnOldKeys",
+                  "args": {
+                    "slotKey": "@"
+                  }
                 }
               },
               {
@@ -9892,8 +9904,18 @@
                   "slotKey": "@"
                 },
                 "showWhen": {
-                  "key": "@PluginValuePlugin",
-                  "ne": ""
+                  "all": [
+                    {
+                      "when": "pluginValueOnOldKeys",
+                      "args": {
+                        "slotKey": "@"
+                      }
+                    },
+                    {
+                      "key": "@PluginValuePlugin",
+                      "ne": ""
+                    }
+                  ]
                 }
               },
               {
@@ -9915,10 +9937,20 @@
                   }
                 },
                 "showWhen": {
-                  "when": "pluginValueWhichShown",
-                  "args": {
-                    "slotKey": "@"
-                  }
+                  "all": [
+                    {
+                      "when": "pluginValueOnOldKeys",
+                      "args": {
+                        "slotKey": "@"
+                      }
+                    },
+                    {
+                      "when": "pluginValueWhichShown",
+                      "args": {
+                        "slotKey": "@"
+                      }
+                    }
+                  ]
                 }
               },
               {
@@ -9949,8 +9981,24 @@
                   "slotKey": "@"
                 },
                 "showWhen": {
-                  "key": "@PluginValuePlugin",
-                  "ne": ""
+                  "any": [
+                    {
+                      "when": "pluginValueOnNewKeys",
+                      "args": {
+                        "slotKey": "@"
+                      }
+                    },
+                    {
+                      "key": "@PluginValuePlugin",
+                      "ne": ""
+                    }
+                  ]
+                },
+                "more": {
+                  "when": "pluginValueQuickSetup",
+                  "args": {
+                    "slotKey": "@"
+                  }
                 }
               },
               {
@@ -9978,14 +10026,30 @@
                 "showWhen": {
                   "all": [
                     {
-                      "key": "@PluginValuePlugin",
-                      "ne": ""
+                      "any": [
+                        {
+                          "when": "pluginValueOnNewKeys",
+                          "args": {
+                            "slotKey": "@"
+                          }
+                        },
+                        {
+                          "key": "@PluginValuePlugin",
+                          "ne": ""
+                        }
+                      ]
                     },
                     {
                       "key": "@PluginValueLook",
                       "ne": "text"
                     }
                   ]
+                },
+                "more": {
+                  "when": "pluginValueQuickSetup",
+                  "args": {
+                    "slotKey": "@"
+                  }
                 }
               },
               {
@@ -10001,7 +10065,31 @@
                   "resolver": "pluginValueLabelHint"
                 },
                 "showWhen": {
-                  "when": "pluginValueLabelShown",
+                  "all": [
+                    {
+                      "when": "pluginValueOnOldKeys",
+                      "args": {
+                        "slotKey": "@"
+                      }
+                    },
+                    {
+                      "when": "pluginValueLabelShown",
+                      "args": {
+                        "slotKey": "@"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "block",
+                "block": "pluginValueTextCard",
+                "blockArgs": {
+                  "slotKey": "@"
+                },
+                "joinPrevious": "loose",
+                "showWhen": {
+                  "when": "pluginValueOnNewKeys",
                   "args": {
                     "slotKey": "@"
                   }
@@ -10020,8 +10108,18 @@
                   "resolver": "pluginValueEveryHint"
                 },
                 "showWhen": {
-                  "key": "@PluginValuePlugin",
-                  "ne": ""
+                  "all": [
+                    {
+                      "when": "pluginValueOnOldKeys",
+                      "args": {
+                        "slotKey": "@"
+                      }
+                    },
+                    {
+                      "key": "@PluginValuePlugin",
+                      "ne": ""
+                    }
+                  ]
                 }
               },
               {
@@ -10034,8 +10132,18 @@
                   }
                 },
                 "showWhen": {
-                  "key": "@PluginValuePlugin",
-                  "ne": ""
+                  "all": [
+                    {
+                      "when": "pluginValueOnOldKeys",
+                      "args": {
+                        "slotKey": "@"
+                      }
+                    },
+                    {
+                      "key": "@PluginValuePlugin",
+                      "ne": ""
+                    }
+                  ]
                 }
               },
               {
@@ -10066,15 +10174,205 @@
                 "showWhen": {
                   "all": [
                     {
-                      "key": "@PluginValuePlugin",
-                      "ne": ""
+                      "any": [
+                        {
+                          "when": "pluginValueOnNewKeys",
+                          "args": {
+                            "slotKey": "@"
+                          }
+                        },
+                        {
+                          "key": "@PluginValuePlugin",
+                          "ne": ""
+                        }
+                      ]
                     },
                     {
                       "key": "@PluginValueLook",
                       "ne": "icon"
                     }
                   ]
+                },
+                "more": {
+                  "when": "pluginValueQuickSetup",
+                  "args": {
+                    "slotKey": "@"
+                  }
                 }
+              },
+              {
+                "type": "subheader",
+                "text": ""
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@PluginValueUpdates1",
+                "label": "Updates",
+                "labelFrom": {
+                  "resolver": "pluginValueUpdatesLabel",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 1
+                  }
+                },
+                "defaultValue": "60",
+                "optionsFrom": {
+                  "resolver": "pluginValueEveries"
+                },
+                "hintFrom": {
+                  "resolver": "pluginValueUpdatesHint",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 1
+                  }
+                },
+                "onChange": "pluginValueUpdatesPicked",
+                "onChangeArgs": {
+                  "slotKey": "@",
+                  "n": 1
+                },
+                "showWhen": {
+                  "when": "pluginValueUpdatesShown",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 1
+                  }
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@PluginValueUpdates2",
+                "label": "Updates",
+                "labelFrom": {
+                  "resolver": "pluginValueUpdatesLabel",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 2
+                  }
+                },
+                "defaultValue": "60",
+                "optionsFrom": {
+                  "resolver": "pluginValueEveries"
+                },
+                "hintFrom": {
+                  "resolver": "pluginValueUpdatesHint",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 2
+                  }
+                },
+                "onChange": "pluginValueUpdatesPicked",
+                "onChangeArgs": {
+                  "slotKey": "@",
+                  "n": 2
+                },
+                "showWhen": {
+                  "when": "pluginValueUpdatesShown",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 2
+                  }
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@PluginValueUpdates3",
+                "label": "Updates",
+                "labelFrom": {
+                  "resolver": "pluginValueUpdatesLabel",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 3
+                  }
+                },
+                "defaultValue": "60",
+                "optionsFrom": {
+                  "resolver": "pluginValueEveries"
+                },
+                "hintFrom": {
+                  "resolver": "pluginValueUpdatesHint",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 3
+                  }
+                },
+                "onChange": "pluginValueUpdatesPicked",
+                "onChangeArgs": {
+                  "slotKey": "@",
+                  "n": 3
+                },
+                "showWhen": {
+                  "when": "pluginValueUpdatesShown",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 3
+                  }
+                }
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@PluginValueUpdates4",
+                "label": "Updates",
+                "labelFrom": {
+                  "resolver": "pluginValueUpdatesLabel",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 4
+                  }
+                },
+                "defaultValue": "60",
+                "optionsFrom": {
+                  "resolver": "pluginValueEveries"
+                },
+                "hintFrom": {
+                  "resolver": "pluginValueUpdatesHint",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 4
+                  }
+                },
+                "onChange": "pluginValueUpdatesPicked",
+                "onChangeArgs": {
+                  "slotKey": "@",
+                  "n": 4
+                },
+                "showWhen": {
+                  "when": "pluginValueUpdatesShown",
+                  "args": {
+                    "slotKey": "@",
+                    "n": 4
+                  }
+                }
+              },
+              {
+                "type": "readout",
+                "label": "Updates",
+                "hintFrom": {
+                  "resolver": "pluginValueUpdatesNote",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "showWhen": {
+                  "when": "pluginValueUpdatesNoted",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                }
+              },
+              {
+                "type": "hidden",
+                "messageKey": "@PluginValueText",
+                "sticky": false
+              },
+              {
+                "type": "hidden",
+                "messageKey": "@PluginValueValues",
+                "sticky": false
               }
             ],
             "sheetArgs": [
@@ -10099,6 +10397,19 @@
               "statusBar6Left",
               "statusBar6Mid",
               "statusBar6Right"
+            ],
+            "pinBlock": "statusBarsPreview"
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "pluginValueEvery",
+            "items": [
+              {
+                "type": "hidden",
+                "messageKey": "pluginValueEvery",
+                "defaultValue": "",
+                "sticky": false
+              }
             ],
             "pinBlock": "statusBarsPreview"
           }

@@ -493,6 +493,19 @@
   .txt-act-btn { flex: 0 0 auto; cursor: pointer; padding: 0 15px; border-radius: 9px; border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--lbl); font: 600 13px 'Inter', sans-serif; white-space: nowrap; transition: background .15s, border-color .15s; }
   .txt-act-btn:active { border-color: #FA4A35; background: rgba(250,74,53,0.12); }
   .txt-act-result:empty { display: none; }
+  /* A Plugin value slot's text card (value-cards.js): a row for each value with what it shows
+     now, then the Slot text field, its values as chips among the user's words, each chip its
+     value's name, its place and × to take it out, and under it what the watch shows of it. */
+  .row.vrow { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; padding: 9px 16px; }
+  .vrow .vn { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--lbl); }
+  .vrow .vv { color: var(--hint); font-size: 12.5px; white-space: nowrap; }
+  .value-field { min-height: 42px; padding: 6px 13px; background: var(--ctl); border: 1px solid var(--ctl-line); border-radius: 9px; color: var(--lbl); font: 400 14px/1.9 'Inter', sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; outline: none; transition: border-color .15s; }
+  .value-field:focus { border-color: #FA4A35; }
+  .vchip { display: inline-flex; align-items: center; gap: 5px; padding: 0 2px 0 8px; border-radius: 999px; white-space: nowrap; background: rgba(250,74,53,0.14); border: 1px solid rgba(250,74,53,0.5); color: var(--lbl); font: 600 12.5px/1.7 'Inter', sans-serif; }
+  .vchip .vp { color: var(--muted); font-weight: 600; }
+  .vchip .vx { border: none; background: none; color: var(--muted); font: 700 14px/1 'Inter', sans-serif; padding: 0 5px; cursor: pointer; }
+  .row .hint.ow { margin-top: 8px; }
+  .hint.ow b { color: var(--static-strong); font-weight: 600; }
   /* inline tap-to-copy button embedded in hint/static HTML (data-copy) — a small icon chip */
   .copybtn { display: inline-flex; align-items: center; justify-content: center; vertical-align: -3px; margin-left: 5px; padding: 3px; border: 1px solid var(--ctl-line); border-radius: 6px; background: var(--ctl); color: var(--link); cursor: pointer; line-height: 0; transition: background .15s, border-color .15s; }
   .copybtn:active { border-color: #FA4A35; background: rgba(250,74,53,0.12); }

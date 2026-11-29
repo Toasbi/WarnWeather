@@ -1640,7 +1640,8 @@ const BOLD_SHEET_EXTRA_ROWS = {
 // the Alert highlighting card, the goal ones, where it sits right above the Goals
 // card, and the weather condition's, where it sits above its Every condition card. Asserted across all of them at once rather than per kind, so a sheet added later
 // cannot quietly become an exception. The Plugin value's dialogs, one per slot, are among them:
-// their Bold is the item's (kind 21), after the value read last.
+// their Bold is the item's (kind 21), after the value read last, above the card of their Updates
+// (untitled, a row per plugin the slot reads and the Pebble app's own plugins' note).
 test('Bold is the last row before any Goals or Alert highlighting group on every slot sheet', () => {
   const sheets = sheetSections();
   const plugins = sheets.filter((s) => /^threshPluginValue/.test(s.sheetId));
@@ -1649,10 +1650,12 @@ test('Bold is the last row before any Goals or Alert highlighting group on every
   sheets.forEach((s) => {
     const rows = rowsOf(s);
     const group = rows.findIndex(it => it.type === 'subheader');
-    if (group !== -1) {
+    const updates = group !== -1 && /^threshPluginValue/.test(s.sheetId) && rows[group].text === ''
+      && rows.slice(group + 1).filter((it) => it.type !== 'hidden').every((it) => it.label === 'Updates');
+    if (group !== -1 && !updates) {
       assert.ok(['Goals', 'Alert highlighting', 'Every condition', 'Moon phases'].includes(rows[group].text),
         s.title + ': the only group a slot sheet opens is its Goals, Alert highlighting, Every condition or Moon '
-          + 'phases card');
+          + 'phases card, or the Plugin value\'s Updates');
     }
     const end = group === -1 ? rows.length : group;
     const last = rows[end - 1];

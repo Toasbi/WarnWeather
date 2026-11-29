@@ -23,6 +23,7 @@ const { pluginValuePick } = require('../../helpers/status-slots.js');
 const { PREFERENCES, PICK_DEFAULTS, UNPRINTABLE, ICON_FORMS, iconsThat } =
   require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { reading } = require('../../helpers/plugin-host.js');
+const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 
 // The Which row's first choice, as it describes itself.
 const FIRST_DESC = 'The first the plugin lists with this value. If that one stops sending it, the slot shows --.';
@@ -417,7 +418,8 @@ test('the Which row sits right below the Value row and keeps nothing it does not
   assert.equal(row.label, 'Which');
   assert.equal(row.sticky, false);
   assert.equal(row.defaultValue, '');
-  assert.deepEqual(row.showWhen, { when: 'pluginValueWhichShown', args: { slotKey: SLOT } });
+  assert.deepEqual(row.showWhen, { all: [{ when: 'pluginValueOnOldKeys', args: { slotKey: SLOT } },
+    { when: 'pluginValueWhichShown', args: { slotKey: SLOT } }] }, 'on the old keys alone');
   const rows = [];
   PConf.schemaWalk.eachItem(schema, (it) => { if (it.messageKey) { rows.push(it.messageKey); } });
   assert.equal(rows.indexOf(KEYS.instance), rows.indexOf(KEYS.id) + 1);
@@ -1152,4 +1154,261 @@ test('a row\'s change touches its own slot alone', (t) => {
   valuePicked(S, 'statusTopRight');
   assert.deepEqual([S[RIGHT.icon], S[KEYS.icon]], ['plug', 'switch'],
     'the right slot\'s icon fits its value; the left slot\'s, on Wi-Fi, stays');
+});
+
+// --- a slot on its values setting (plugin-value-slots.js): its text card and its Updates -------
+
+/** Stocks, another app's plugin, whose stocks come by their place in the user's list. */
+const STOCKS = '5a0c4e11-0000-4000-8000-000000000001';
+/** The Pebble app's own calendar, which tells WarnWeather itself (plugin-values.js readsLive). */
+const OWN_CALENDAR = '00000000-0000-0000-0001-000000000004';
+/** What the phone lists: the Phone plugin with Wi-Fi, Muninn, Stocks and the Pebble app's calendar. */
+const LISTED = WITH_WIFI.concat([
+  { uuid: STOCKS, name: 'Stocks', items: [{ category: 'finance', item: 'stock', multiple: true,
+    properties: ['symbol', 'price', 'day_change_percent'] }] },
+  { uuid: OWN_CALENDAR, name: 'Calendar', items: [{ category: 'calendar', item: 'event', multiple: true,
+    properties: ['name', 'starts_at'] }] }]);
+/** Values, as the values setting stores each (plugin-value-slots.js formatValue). */
+const PRICE = STOCKS + '!finance/stock/price!1';
+const BATTERY = PHONE + '!phone/phone_state/battery_level!1';
+const WIFI_VALUE = PHONE + '!phone/phone_state/wifi!1';
+const DAYS_LEFT = MUNINN + '!muninn/stats/daysRemaining!1';
+const NEXT_EVENT = OWN_CALENDAR + '!calendar/event/name!1';
+/** The Watch bar's middle slot, whose 19 letters hold two values side by side. */
+const MID = 'statusTopMid';
+const MID_KEYS = catalog.pluginValueKeys(MID);
+/** The values read last of the share price and the phone's battery, as the phone hands them. */
+const READ = Object.assign(handed(kept({ short: '$190' }, { source: STOCKS + '/finance/stock/price' })),
+  handed(kept({ short: '87%' })));
+
+/**
+ * Settings whose slot keeps its values and its text in the values setting.
+ * @param {string[]} values Its values, as the setting stores each.
+ * @param {string} [text] Its slot text ('{1}').
+ * @param {Object} [over] Settings over them.
+ * @param {string} [slotKey] The slot (MID).
+ * @returns {Object} The settings, hydrated as the page holds them.
+ */
+function onValues(values, text = '{1}', over = {}, slotKey = MID) {
+  const keys = catalog.pluginValueKeys(slotKey);
+  return slotSettings(Object.assign({ [slotKey]: 'pluginValue', [keys.values]: values.join('~'), [keys.text]: text },
+    over));
+}
+
+/** @param {Object} S Settings. @param {number} n A row. @returns {{slotKey: string, n: number}} MID's n-th Updates row. */
+const updatesRow = (S, n) => ({ slotKey: MID, n });
+const slotArgs = { slotKey: MID };
+
+test('a slot on its values setting: its text card in place of the Plugin, Value, Which, Label and Last value rows', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: READ });
+  const html = dialogHtml(onValues([PRICE, BATTERY], '{1} · {2}'), MID);
+  [MID_KEYS.plugin, MID_KEYS.id, MID_KEYS.instance, MID_KEYS.label, MID_KEYS.every].forEach((key) =>
+    assert.equal(html.indexOf('data-select="' + key + '"'), -1, key + ': no row of a slot on its values setting'));
+  assert.equal(html.indexOf('>Last value<'), -1, 'each value\'s row says what it shows now');
+  inOrder(html, ['data-k="' + MID_KEYS.look + '"', '<span>Values</span>',
+    '<span class="vn">Stocks: Share price, 1st</span><span class="vv">$190</span>',
+    '<span class="vn">Phone: Battery level</span><span class="vv">87%</span>', 'data-vf="' + MID + '"',
+    'data-vt="1">Stocks: Share price<span class="vp">1st</span>', ' · ', 'data-vt="2">Phone: Battery level<button',
+    'On the watch: <b>$190 · 87%</b>, 11 of 19 letters.', 'Type your own words around the values.',
+    'data-k="threshPluginValueBoldMode"', 'data-select="' + MID + 'PluginValueUpdates1"',
+    'How often Stocks is read. Phone tells WarnWeather itself as soon as it changes.']);
+  assert.equal(html.indexOf('More options'), -1, 'a share price is no Quick setup value: its Look and Bold in view');
+  const old = dialogHtml(slotSettings(LEVEL));
+  assert.equal(old.indexOf('data-vf='), -1, 'a slot on the settings it kept before keeps its rows, without the card');
+  assert.ok(old.indexOf('data-select="' + KEYS.plugin + '"') !== -1);
+});
+
+test('a value\'s chip and row: its plugin\'s name and its own, with its place where its item lists several', (t) => {
+  userData(t, { plugins: LISTED.concat([{ uuid: PREFERENCES, name: 'Preferences', items: [],
+    complications: COMPLICATIONS }]), pluginInstances: NAMED });
+  const chipOf = (stored) => page.chipOf(pluginSlots.valuesOf(stored)[0]);
+  assert.deepEqual(chipOf(PRICE), { name: 'Stocks: Share price', place: '1st', row: 'Stocks: Share price, 1st' });
+  assert.deepEqual(chipOf(STOCKS + '!finance/stock/day_change_percent!3'),
+    { name: 'Stocks: Today\'s change in %', place: '3rd', row: 'Stocks: Today\'s change in %, 3rd' });
+  assert.deepEqual(chipOf(BATTERY), { name: 'Phone: Battery level', place: '', row: 'Phone: Battery level' },
+    'an item with one entry: no place');
+  assert.deepEqual(chipOf(NEXT_EVENT), { name: 'Calendar: Next event', place: 'next',
+    row: 'Calendar: Next event, next event' }, 'the first event is the next');
+  assert.deepEqual(chipOf(OWN_CALENDAR + '!calendar/event/starts_at!2').place, '2nd');
+  assert.deepEqual(chipOf('c1'), { name: 'Complication 2: Battery level', place: '', row: 'Complication 2: Battery level' });
+  assert.deepEqual(chipOf(MUNINN + '!muninn/estimate/batteryLife!=w-2=Duo'),
+    { name: 'Muninn: Estimate: battery life', place: 'Pebble 2 Duo', row: 'Muninn: Estimate: battery life, Pebble 2 Duo' },
+    'an exact item by the name its last read brought');
+  assert.deepEqual(chipOf('9a9a9a9a-0000-4000-8000-000000000001!garden/bed/soil_moisture!2!!!Garden/Soil'),
+    { name: 'Garden: Soil', place: '2nd', row: 'Garden: Soil, 2nd' }, 'a plugin not on this phone: the names it kept');
+  assert.deepEqual(chipOf('9a9a9a9a-0000-4000-8000-000000000001!garden/bed/soil_moisture!1'),
+    { name: 'A plugin: Soil moisture', place: '', row: 'A plugin: Soil moisture' }, 'and without them');
+  assert.deepEqual(page.chipOf(null), { name: 'Unknown value', place: '', row: 'Unknown value' });
+});
+
+test('the line under the slot text: what the watch shows, of how many of the slot\'s letters, and a cut', (t) => {
+  clock(t, NOW);
+  const STARTS = OWN_CALENDAR + '/calendar/event/starts_at';
+  const WIFI_READ = handed(kept({ state: true, short: 'On' }, { source: WIFI_KEY }));
+  userData(t, { plugins: LISTED, pluginValues: Object.assign({}, READ, handed(kept({ time: NOW + 25 * MIN },
+    { source: STARTS }))) });
+  const card = (values, text, slotKey = MID, over = {}) => page.cardOf(onValues(values, text, over, slotKey), slotKey);
+  assert.equal(card([PRICE], 'AAPL {1}').watch, 'On the watch: <b>AAPL $190</b>, 9 of 19 letters.');
+  assert.equal(card([PRICE], 'AAPL {1}', SLOT).watch,
+    'On the watch: <b>AAP $190</b>, 8 of 8 letters. Cut to fit the slot.', 'a side slot\'s 8 letters');
+  const UNTIL = OWN_CALENDAR + '!calendar/event/starts_at!1!until';
+  assert.equal(card([UNTIL], 'in {1}').watch, 'On the watch: <b>in 25&#39;</b>, 9 of 19 letters.',
+    'a countdown as the watch writes it now, in the room its longest form takes');
+  assert.equal(card([UNTIL], 'Meeting in {1}', SLOT).watch, 'On the watch: <b>M 25&#39;</b>, 8 of 8 letters. '
+    + 'Cut to fit the slot. A countdown always stays whole.');
+  const icon = { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' };
+  const waits = card([WIFI_VALUE], '{1}', MID, icon);
+  assert.deepEqual([waits.watch, waits.pieces, waits.help],
+    ['On the watch: <b>--</b> beside the icon until a value is read.', null, ''], 'the Icon look: no field, no help');
+  global.INJECTED_USERDATA.pluginValues = WIFI_READ;
+  assert.equal(card([WIFI_VALUE], '{1}', MID, icon).watch, 'On the watch: the icon alone.');
+});
+
+test('Quick setup: values WarnWeather supports keep the Look, the Icon and Bold under More options', (t) => {
+  userData(t, { plugins: LISTED });
+  const quick = (S) => page.quickSetup(S, BASALT, slotArgs);
+  const own = (S) => page.ownPicks(S, BASALT, slotArgs);
+  const icon = { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' };
+  const wifi = onValues([WIFI_VALUE], '{1}', icon);
+  assert.equal(quick(wifi), true, 'Wi-Fi is a Quick setup value');
+  assert.equal(quick(onValues([WIFI_VALUE, PRICE, NEXT_EVENT], '{1} {2} {3}')), true, 'a share price and the next event too');
+  assert.equal(quick(onValues([WIFI_VALUE, BATTERY], '{1} {2}')), false, 'the phone\'s battery is not');
+  assert.equal(quick(onValues(['c1'])), false, 'nor a complication');
+  assert.equal(quick(onValues([])), false, 'nor no value');
+  assert.equal(quick(slotSettings(pickIn({ plugin: PHONE, id: 'phone/phone_state/wifi' }, MID))), false,
+    'nor a slot on the settings it kept before');
+  assert.equal(own(wifi), false, 'Wi-Fi\'s own Look and icon, the value alone');
+  assert.equal(own(onValues([WIFI_VALUE, NEXT_EVENT], '{1} {2}', icon)), false, 'a blank between the values is no word');
+  assert.equal(own(onValues([WIFI_VALUE], '{1}')), true, 'a Look other than the one Wi-Fi starts on');
+  assert.equal(own(onValues([WIFI_VALUE], '{1}', { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'switch' })), true,
+    'an icon other than its own');
+  assert.equal(own(onValues([WIFI_VALUE], 'Wi-Fi {1}', icon)), true, 'words of the user\'s own');
+  assert.equal(own(Object.assign({}, wifi, { threshPluginValueBoldMode: 'always' })), true, 'Bold on');
+  const folded = dialogHtml(wifi, MID);
+  inOrder(folded, ['<span>Values</span>', 'data-vw="' + MID + '"', 'More options', '2 more']);
+  assert.equal(folded.indexOf('data-k="' + MID_KEYS.look + '"'), -1, 'the Look waits behind More options');
+  const opened = dialogHtml(onValues([WIFI_VALUE], 'Wi-Fi {1}', icon), MID);
+  inOrder(opened, ['<span>Values</span>', 'data-k="' + MID_KEYS.look + '"', 'data-select="' + MID_KEYS.icon + '"',
+    'Fewer options']);
+  const text = dialogHtml(onValues([NEXT_EVENT], '{1}', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'calendar' }), MID);
+  inOrder(text, ['<span>Values</span>', 'data-vf="' + MID + '"', 'More options', '3 more']);
+  assert.equal(text.indexOf('data-k="threshPluginValueBoldMode"'), -1, 'and Bold, where the slot prints text');
+});
+
+test('Updates: a row for each plugin the slot reads on a schedule, named once there are several', (t) => {
+  userData(t, { plugins: LISTED });
+  const S = onValues([PRICE, DAYS_LEFT, BATTERY], '{1} {2} {3}');
+  assert.deepEqual([1, 2, 3, 4].map((n) => page.updatesShown(S, BASALT, updatesRow(S, n))), [true, true, false, false]);
+  assert.deepEqual([1, 2].map((n) => page.updatesLabel(S, BASALT, updatesRow(S, n))), ['Updates: Stocks', 'Updates: Muninn']);
+  assert.deepEqual([1, 2].map((n) => page.updatesHint(S, BASALT, updatesRow(S, n))), ['How often Stocks is read.',
+    'How often Muninn is read. Phone tells WarnWeather itself as soon as it changes.'],
+  'the Pebble app\'s own plugins under the last row');
+  assert.equal(page.updatesNoted(S, BASALT, slotArgs), false, 'a row to pick: no note');
+  const one = onValues([PRICE, STOCKS + '!finance/stock/day_change_percent!2'], '{1} {2}');
+  assert.deepEqual([page.updatesShown(one, BASALT, updatesRow(one, 2)), page.updatesLabel(one, BASALT, updatesRow(one, 1))],
+    [false, 'Updates'], 'two values of one plugin: one row');
+  const complications = onValues(['c0', 'c1'], '{1} {2}');
+  assert.equal(page.updatesHint(complications, BASALT, updatesRow(complications, 1)),
+    'How often your complications are read.');
+  const gone = onValues(['9a9a9a9a-0000-4000-8000-000000000001!garden/bed/soil!1!!!Garden/Soil']);
+  assert.equal(page.updatesHint(gone, BASALT, updatesRow(gone, 1)), 'How often Garden is read.',
+    'a plugin not on this phone, by the name its value kept');
+  const html = dialogHtml(S, MID);
+  inOrder(html, ['data-select="' + MID + 'PluginValueUpdates1"', 'Updates: Stocks', 'data-select="' + MID
+    + 'PluginValueUpdates2"', 'Updates: Muninn']);
+  assert.equal(html.indexOf('data-select="' + MID + 'PluginValueUpdates3"'), -1);
+});
+
+test('Updates for the Pebble app\'s own plugins alone: a note in place of the rows', (t) => {
+  userData(t, { plugins: LISTED });
+  const phone = onValues([BATTERY]);
+  assert.deepEqual([page.updatesShown(phone, BASALT, updatesRow(phone, 1)), page.updatesNoted(phone, BASALT, slotArgs)],
+    [false, true]);
+  assert.equal(page.updatesNote(phone, BASALT, slotArgs),
+    'As soon as it changes. Phone is part of the Pebble app and tells WarnWeather itself, at next to no battery cost.');
+  const calendar = onValues([NEXT_EVENT]);
+  assert.equal(page.updatesNote(calendar, BASALT, slotArgs), 'As soon as an event starts, ends or moves. Calendar is '
+    + 'part of the Pebble app and tells WarnWeather itself, at next to no battery cost.');
+  assert.equal(page.updatesNote(onValues([NEXT_EVENT, BATTERY], '{1} {2}'), BASALT, slotArgs), 'As soon as it changes. '
+    + 'Calendar and Phone are part of the Pebble app and tell WarnWeather themselves, at next to no battery cost.');
+  const html = dialogHtml(calendar, MID);
+  assert.ok(html.indexOf('<div class="lbl">Updates</div><div class="rgt"></div><div class="hint">As soon as an event '
+    + 'starts') !== -1, 'a row like the others, its line in the hint\'s grey');
+  assert.equal(html.indexOf('data-select="' + MID + 'PluginValueUpdates'), -1, 'nothing to pick');
+  assert.equal(page.updatesNoted(onValues([]), BASALT, slotArgs), false, 'no value, no note');
+});
+
+test('the Updates rows start on their plugins\' choices, and a pick sets it for every slot that reads the plugin', (t) => {
+  userData(t, { plugins: LISTED });
+  const RIGHT = catalog.pluginValueKeys('statusTopRight');
+  const S = onValues([PRICE, DAYS_LEFT], '{1} {2}', { statusTopRight: 'pluginValue', [RIGHT.values]: DAYS_LEFT,
+    [RIGHT.text]: '{1}', [pluginSlots.EVERY_KEY]: MUNINN.toUpperCase() + '=180' });
+  page.syncUpdates({ S });
+  assert.deepEqual([1, 2].map((n) => S[MID + 'PluginValueUpdates' + n]), ['60', '180'],
+    'Stocks on the default, Muninn on its pick');
+  assert.equal(S.statusTopRightPluginValueUpdates1, '180', 'the other slot\'s row for Muninn too');
+  page.updatesPicked(S, '60', '15', BASALT, MID + 'PluginValueUpdates1', updatesRow(S, 1));
+  assert.equal(S[pluginSlots.EVERY_KEY], STOCKS + '=15~' + MUNINN + '=180');
+  page.updatesPicked(S, '180', '60', BASALT, 'statusTopRightPluginValueUpdates1', { slotKey: 'statusTopRight', n: 1 });
+  assert.equal(S[pluginSlots.EVERY_KEY], STOCKS + '=15', 'the default is no pick');
+  page.syncUpdates({ S });
+  assert.deepEqual([S[MID + 'PluginValueUpdates1'], S[MID + 'PluginValueUpdates2'], S.statusTopRightPluginValueUpdates1],
+    ['15', '60', '60']);
+  page.updatesPicked(S, '15', '45', BASALT, MID + 'PluginValueUpdates1', updatesRow(S, 1));
+  assert.equal(S[pluginSlots.EVERY_KEY], '', 'a choice the row never lists is none');
+  page.updatesPicked(S, '60', '15', BASALT, MID + 'PluginValueUpdates3', updatesRow(S, 3));
+  assert.equal(S[pluginSlots.EVERY_KEY], '', 'a row with no plugin sets nothing');
+});
+
+test('typing in the slot text: the text and the values it leaves, and the card and the bars drawn again in place', (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED, pluginValues: READ });
+  const S = onValues([PRICE, BATTERY], '{1} · {2}');
+  const rows = { innerHTML: '' };
+  const watch = { innerHTML: '' };
+  const host = { querySelector: (sel) => ({ ['[data-vr="' + MID + '"]']: rows, ['[data-vw="' + MID + '"]']: watch })[sel]
+    || null };
+  let pins = 0;
+  const ctx = { S, repaintPin: () => { pins += 1; } };
+  page.textTyped(ctx, host, MID, '{1} at {2}');
+  assert.deepEqual([S[MID_KEYS.text], S[MID_KEYS.values]], ['{1} at {2}', PRICE + '~' + BATTERY], 'the values stay');
+  assert.equal(watch.innerHTML, 'On the watch: <b>$190 at 87%</b>, 11 of 19 letters.', 'the watch line drawn again');
+  assert.equal(barSlots(S, BASALT, 'top', true, new Date(NOW))[1].text, '$190 at 87%', 'the bars\' pictures follow');
+  assert.equal(pins, 1, 'and drawn again');
+  page.textTyped(ctx, host, MID, 'at {2}');
+  assert.deepEqual([S[MID_KEYS.text], S[MID_KEYS.values]], ['at {1}', BATTERY], 'a chip taken out takes its value');
+  assert.ok(rows.innerHTML.indexOf('Stocks') === -1 && rows.innerHTML.indexOf('Phone: Battery level') !== -1,
+    'the rows drawn again');
+  const old = slotSettings(LEVEL);
+  page.textTyped({ S: old, repaintPin: () => { pins += 1; } }, host, SLOT, 'x {1}');
+  assert.equal(old[KEYS.text], undefined, 'a slot on the settings it kept before has no field');
+  page.textTyped(ctx, host, 'nope', '{1}');
+  assert.equal(pins, 2, 'nor a key that is no slot\'s');
+});
+
+test('Take out: the value goes with its tokens, the Look fits the values left; one that is not there, nothing', (t) => {
+  userData(t, { plugins: LISTED });
+  const S = onValues([WIFI_VALUE, BATTERY], '{1} {2}', { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' });
+  const takeOut = PConf.actions.pluginValueTakeOut;
+  assert.equal(takeOut(MID + '/1', S), true, 'the page is drawn again');
+  assert.deepEqual([S[MID_KEYS.values], S[MID_KEYS.text]], [BATTERY, '{1}']);
+  assert.equal(S[MID_KEYS.look], 'text', 'the Icon look is for a value that is on or off');
+  [MID + '/2', MID + '/0', MID + '/1.5', 'nope/1', MID].forEach((arg) => assert.equal(takeOut(arg, S), false, arg));
+  assert.deepEqual([S[MID_KEYS.values], S[MID_KEYS.text]], [BATTERY, '{1}'], 'nothing else went');
+  assert.equal(takeOut(SLOT + '/1', slotSettings(LEVEL)), false, 'a slot on the settings it kept before has no chips');
+});
+
+test('a save stores a slot\'s values and text, and each plugin\'s Updates, never the Updates rows', (t) => {
+  userData(t, { plugins: LISTED });
+  const stored = (state) => PConf.engine.serialize(schema, state, BASALT);
+  const S = onValues([PRICE], 'AAPL {1}');
+  page.syncUpdates({ S });
+  page.updatesPicked(S, '60', '15', BASALT, MID + 'PluginValueUpdates1', updatesRow(S, 1));
+  const blob = stored(S);
+  assert.deepEqual([blob[MID_KEYS.values], blob[MID_KEYS.text], blob[pluginSlots.EVERY_KEY]],
+    [PRICE, 'AAPL {1}', STOCKS + '=15']);
+  assert.deepEqual(Object.keys(blob).filter((key) => /PluginValueUpdates\d$/.test(key)), [], 'the rows are the page\'s');
+  assert.equal(pluginSlots.EVERY_KEY in stored(onValues([PRICE])), false, 'no plugin\'s pick: none stored');
+  assert.equal(KEYS.values in stored(slotSettings(LEVEL)), false, 'a slot on the settings it kept before: no values');
 });

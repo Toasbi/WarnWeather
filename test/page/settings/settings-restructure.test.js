@@ -35,11 +35,16 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // (graph-styles-page.js) write graphStyles and the screens' viewStyle keys; the screen
   // editor's Rows and Size picker (screens-page.js) writes the screen's rows. The Weather
   // dialog's Use another source only names the picker that opens next (weather-sources-page.js).
-  assert.deepEqual(uiOnly.sort(), ['graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
+  // The Plugin value dialog's Updates rows, one per plugin its slot reads, write pluginValueEvery
+  // (plugin-value-page.js updatesPicked).
+  assert.deepEqual(uiOnly.sort(), ['@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
+    '@PluginValueUpdates4', 'graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
     'nightHoursSeparate', 'nightHoursTo', 'radarSource', 'screenRowSize', 'weatherOtherSourceFor']);
   const S = E.hydrate(schema, {}, platformLib.computeEnv({ platform: 'emery' }));
   const blob = E.serialize(schema, S);
   uiOnly.forEach(k => assert.equal(Object.prototype.hasOwnProperty.call(blob, k), false, k));
+  assert.deepEqual(Object.keys(blob).filter((k) => /PluginValueUpdates\d$/.test(k)), [],
+    'nor each slot\'s Updates rows, as its dialog binds them');
 });
 
 test('the info text shows by default; Misc\'s Hide info text puts it behind ? buttons, page-only', async () => {

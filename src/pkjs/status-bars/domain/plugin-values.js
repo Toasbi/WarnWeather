@@ -199,6 +199,16 @@
     }
 
     /**
+     * @param {?Object} source A source (sourceOf), or null.
+     * @returns {boolean} Whether it is read live: a value of one of the Pebble app's own plugins
+     *   (isBuiltIn), which pushes it by itself, and no complication, whose plugin the Pebble app
+     *   picks. A slot has no Updates choice for it.
+     */
+    function readsLive(source) {
+        return Boolean(source) && source.complication === null && isBuiltIn(source.plugin);
+    }
+
+    /**
      * A value's id, as a slot's settings keep it (a pick's id) and sourceOf takes it apart.
      * @param {string} category Its source's category. @param {string} item Its item.
      * @param {string} property Its property.
@@ -807,6 +817,7 @@
 
     var api = {
         EVERY_CHOICES: EVERY_CHOICES,
+        EVERY_DEFAULT: EVERY_DEFAULT,
         LOOKS: LOOKS,
         LOOK_DEFAULT: LOOK_DEFAULT,
         ICON_FORMS: ICON_FORMS,
@@ -816,6 +827,7 @@
         INSTANCE_NAME: INSTANCE_NAME,
         PREFERENCES: PREFERENCES,
         isBuiltIn: isBuiltIn,
+        readsLive: readsLive,
         ANOTHER_APPS: ANOTHER_APPS,
         UNPRINTABLE: UNPRINTABLE,
         valueId: valueId,

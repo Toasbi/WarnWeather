@@ -1881,6 +1881,14 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (!PConf.showWhen.isVisible(item, cx.evalCtx)) { return { html: '', kind: 'hidden' }; }
     // A persisted-but-invisible key (hydrated + serialized, never drawn) — e.g. onboardingDone.
     if (item.type === 'hidden') { return { html: '', kind: 'hidden' }; }
+    // A block in the rows' place: a page module's own rows (PConf.blocks fn(S, ENV, USERDATA,
+    // blockArgs), the args bound to a dialog's argument as every '@' string is), drawn as they
+    // come, with no .blockrow around them. Nothing drawn: no row.
+    if (item.type === 'block') {
+      var blockFn = PConf.blocks.get(item.block);
+      var blockHtml = blockFn ? blockFn(cx.S, cx.ENV, cx.USERDATA, item.blockArgs || {}) || '' : '';
+      return blockHtml ? { html: blockHtml, kind: 'static' } : { html: '', kind: 'hidden' };
+    }
     // A Delete (style 'delete'): buildCards draws it under its card; anywhere else in place.
     if (item.type === 'button' && item.style === 'delete') { return { kind: 'control', html: deleteItemHtml(item, cx) }; }
     // A tappable action row: dispatches to PConf.actions[item.action] via the scroll click handler.
@@ -1942,6 +1950,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // generic path below too: it has no CONTROLS entry, so its control cell stays empty,
     // and with no messageKey hydrate/serialize never see it.
     var rowItem = resolveRowItem(item, view, cx);
+    // labelFrom: a label from the live settings (itemLabel), as a nav row's: a Plugin value
+    // slot's Updates row names the plugin it sets once the slot reads several.
+    if (item.labelFrom) { rowItem = Object.assign({}, rowItem, { label: itemLabel(item, cx) }); }
     // After resolveRowItem: an invalid stored value has been snapped into cx.S, so the
     // pencil reflects the value the row actually shows.
     if (item.editSheetFrom) {
@@ -2393,6 +2404,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * Whether an item waits behind its card's More options: `more: true`, or a `more` that is a
+   * condition (the showWhen shape) holding now, for an item that folds away only sometimes (a
+   * Plugin value slot's Look while all of its values are Quick setup ones).
+   * @param {Object} it Schema item.
+   * @param {Object} cx Render context (evalCtx).
+   * @returns {boolean}
+   */
+  function isMoreItem(it, cx) {
+    if (!it.more) { return false; }
+    return it.more === true || PConf.showWhen.evaluate(it.more, cx.evalCtx);
+  }
+
+  /**
    * A section split into its cards: the items up to the first visible subheader form the
    * first card (titled by the section, unless `untitled` — a dialog's title sits in its
    * header), and every visible subheader opens a card of its own, its text the card's
@@ -2431,7 +2455,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       for (i = 0; i < g.items.length; i++) {
         it = g.items[i];
         if (it.type === 'button' && it.style === 'delete') { dels.push(it); continue; }
-        (it.more ? more : main).push(it);
+        (isMoreItem(it, cx) ? more : main).push(it);
       }
       cardId = secKey + '/' + gi;
       mainR = renderItemRun(main, cx, hosted);
@@ -2475,7 +2499,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       var body = intro + mainR.html + blockHtml;
       if (moreCount) {
         var mId = cardId + '#more';
-        if (typeof moreOpen[mId] === 'undefined') { moreOpen[mId] = moreDiffers(more, cx); }
+        // The card's moreOpenWhen (its subheader's, or for the first card its section's) says
+        // whether it opens with them out, in place of moreDiffers: a fold whose rows start on
+        // picks of their own (a Plugin value slot's Quick setup values).
+        var openWhen = g.head ? g.head.moreOpenWhen : sec.moreOpenWhen;
+        if (typeof moreOpen[mId] === 'undefined') {
+          moreOpen[mId] = openWhen ? PConf.showWhen.evaluate(openWhen, cx.evalCtx) : moreDiffers(more, cx);
+        }
         var mOpen = Boolean(moreOpen[mId]);
         body += (mOpen ? moreR.html : '') + '<button type="button" class="row more-row" data-more="' + esc(mId)
           + '" aria-expanded="' + (mOpen ? 'true' : 'false') + '"><span class="more-lbl">'
@@ -4453,6 +4483,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           var inp = document.getElementById('modal').querySelector('[data-dlg-rename-in]');
           if (inp && inp.focus) { inp.focus(); if (inp.select) { inp.select(); } }
         }
+      },
+      // Draw the open dialog's pinned block again in place (renderEditModal's pin), for a page
+      // module's own field whose typing changes what the pin shows: a render would take the
+      // field, its caret and the phone's keyboard away. No dialog with a pin open: nothing.
+      repaintPin: function () {
+        var id = openKey('edit');
+        var sec = id ? findSheetSection(SCHEMA, id) : null;
+        var fn = sec && sec.pinBlock ? PConf.blocks.get(sec.pinBlock) : null;
+        var host = fn ? document.getElementById('modal').querySelector('.pin-blk') : null;
+        if (!host) { return; }
+        host.innerHTML = fn(S, ENV, USERDATA, { dialog: true, sheet: id,
+          from: editStack.length > 1 ? editStack[editStack.length - 2].id : null }) || '';
       }
     });
     // The page is ready: what it holds now is where Revert goes back to.

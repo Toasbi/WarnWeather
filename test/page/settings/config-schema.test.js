@@ -149,10 +149,13 @@ const EXPECTED_KEYS = [
   'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced',
   // Each slot's Plugin value: its source, which of its instances, its Look, its icon, its label
   // and how often it is read, the slot's own like its countdown date (its dialog; phone-side only:
-  // the icon rides the bars as the slot's icon id, the label as its text).
+  // the icon rides the bars as the slot's icon id, the label as its text). Then its values and the
+  // text around them (plugin-value-slots.js), and how often each plugin is read, one setting for
+  // every slot.
   ...slotCatalog.everySlotKey().reduce((all, slot) =>
     all.concat(['PluginValuePlugin', 'PluginValueId', 'PluginValueInstance', 'PluginValueLook', 'PluginValueIcon',
-      'PluginValueLabel', 'PluginValueEvery'].map((part) => slot + part)), [])
+      'PluginValueLabel', 'PluginValueEvery', 'PluginValueValues', 'PluginValueText'].map((part) => slot + part)), []),
+  'pluginValueEvery'
 ].concat(THRESH_KEYS).concat(UNIT_KEYS).concat(GRAPH_COLOR_KEYS).concat(ALERT_KEYS);
 
 test('every Clay messageKey present; theme/windScale/colorUSFederal are the only duplicates (contextual slots)', () => {
@@ -2548,9 +2551,12 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   // gate and the color pickers' COLOR-capability + non-B&W-theme rules.
   const watch = schema.tabs.find((t) => t.id === 'watch');
   // Bars 4 to 6's made flags and the bars' names ride a sheetOnly section of their own, never
-  // opened as a sheet of its own (schema.js barKeysSection); each bar's dialog is a sheet that
-  // holds slots, not levels (barDialog).
-  const sheets = watch.sections.filter((s) => s.sheetOnly && s.sheetId !== 'barKeys' && !/^bar-/.test(s.sheetId));
+  // opened as a sheet of its own (schema.js barKeysSection), and so does how often each plugin is
+  // read (plugin-value-schema.js); each bar's dialog is a sheet that holds slots, not levels
+  // (barDialog).
+  const KEYS_ONLY = ['barKeys', 'pluginValueEvery'];
+  const sheets = watch.sections.filter((s) => s.sheetOnly && KEYS_ONLY.indexOf(s.sheetId) === -1
+    && !/^bar-/.test(s.sheetId));
   // The weather condition slot's dialog comes last: its Look, then Bold like every text slot.
   // The phone battery has one dialog per slot (its Look is each slot's own), the Plugin value one
   // that each slot opens for itself (sheetArgs), the others one per kind.

@@ -46,6 +46,16 @@
 // offered only for a value the phone lists as on or off (plugin-value-list.js onOff). A change
 // to a value that is neither takes the Text look for the Icon look, and an icon that stays the
 // same for one that turns, which would stay off (fitSlot).
+//
+// A slot that keeps its values in the form plugin-value-slots.js reads (onNewKeys: its Values
+// setting is text) gets the text card in place of the Plugin, Value, Which, Label, Updates and
+// Last value rows (value-cards.js, cardOf): a row for each value with what it shows now, and the
+// Slot text field, each value a chip among the user's words, with what the watch shows of it.
+// Its Updates are a row for each plugin read on a schedule (scheduled; one setting per plugin,
+// plugin-value-slots.js EVERY_KEY, shown in page-only rows that every render fills: syncUpdates),
+// or a note where all of them tell WarnWeather themselves. Where all of its values are Quick setup
+// ones (known-values.js SUPPORTED), its Look, Icon and Bold wait under More options, which opens
+// by itself where they hold picks of the user's own or the text holds words of the user's own.
 /* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
@@ -60,6 +70,7 @@
     var knownValues = node ? require('../../status-bars/domain/known-values.js') : window.KnownValues;
     var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
+    var valueCards = node ? require('./value-cards.js') : window.ValueCards;
     // What the slot shows while it has no value to show (status-lines.js formatValue).
     var NONE_SHOWN = pluginValues.textFor(null, catalog.CAPS.MID_TEXT_MAX);
     // The Value row's hint while the Preferences plugin is picked: where the complications are
@@ -123,6 +134,23 @@
     // The Bold row's hints, by its mode: the row sits in each slot's dialog and sets every slot's
     // (status-thresholds.js KINDS 'pluginValue').
     var BOLD_HINTS = {off: 'For every Plugin value slot.', always: 'Every Plugin value slot prints its value in bold.'};
+    // The Icon row's hint for an icon that turns, where none of a slot's values is on or off.
+    var NONE_TURNS_HINT = 'None of the values is on or off, so the icon stays off.';
+    // The text card (cardOf): its field's label and the help under it, the name of a value the
+    // settings hold that WarnWeather cannot read, and the watch line's words where the slot cuts
+    // the text, or where the Icon look prints none.
+    var TEXT_LABEL = 'Slot text';
+    var TEXT_HELP = 'Type your own words around the values.';
+    var UNKNOWN_VALUE = 'Unknown value';
+    var CUT = 'Cut to fit the slot.';
+    var CUT_COUNTDOWN = 'Cut to fit the slot. A countdown always stays whole.';
+    var ICON_ALONE = 'On the watch: the icon alone.';
+    var ICON_WAITS = 'On the watch: <b>' + NONE_SHOWN + '</b> beside the icon until a value is read.';
+    // A place in an item's list as a chip names it (ordinal): 1st, 2nd, 3rd, then 4th to 16th.
+    var ORDINAL_ENDS = ['st', 'nd', 'rd'];
+    // The page-only rows of a slot's Updates, one for each plugin the slot reads on a schedule
+    // ('statusTopMidPluginValueUpdates1'; plugin-value-schema.js writes the same part).
+    var UPDATES_PART = 'PluginValueUpdates';
 
     /**
      * @returns {Object} The page's userData (INJECTED_USERDATA), read at call time.
@@ -141,11 +169,12 @@
     }
 
     /**
-     * @param {*} uuid A plugin's uuid.
+     * @param {*} uuid A plugin's uuid, in either case: a slot's values keep it in lower case.
      * @returns {?Object} The plugin the phone listed under it, or null.
      */
     function pluginOf(uuid) {
-        return listed().filter(function (p) { return p.uuid === uuid; })[0] || null;
+        var low = typeof uuid === 'string' && uuid ? uuid.toLowerCase() : null;
+        return low ? listed().filter(function (p) { return p.uuid.toLowerCase() === low; })[0] || null : null;
     }
 
     // The words labelOf writes in capitals, as their own names have them ('uv_index' reads
@@ -214,15 +243,16 @@
      * read (whyText), whether it is on or off, and the Look and the icon a slot starts on for
      * what it shows (known-values.js startOf).
      * @param {Array<Object>} list The complications (plugin-value-list.js complicationsFor).
-     * @returns {Array<{id: string, label: string, unreadable: ?string, onOff: boolean, start: ?Object}>}
+     * @returns {Array<{id: string, label: string, name: string, unreadable: ?string, onOff: boolean,
+     *   start: ?Object}>} Each with what it shows as its name, too (a text card's chip).
      */
     function complicationValues(list) {
         return list.map(function (c) {
             var why = typeof c.why === 'string' ? whyText(c.why) : null;
+            var name = valueName(c.category, c.item, c.property);
             return { id: pluginValues.complicationId(c.position), unreadable: why, onOff: c.onOff === true,
-                start: knownValues.startOf(c.category, c.item, c.property),
-                label: (c.position + 1) + ' \u00b7 ' + valueName(c.category, c.item, c.property)
-                    + ' (' + labelOf(c.category).toLowerCase() + ')' };
+                start: knownValues.startOf(c.category, c.item, c.property), name: name,
+                label: (c.position + 1) + ' \u00b7 ' + name + ' (' + labelOf(c.category).toLowerCase() + ')' };
         });
     }
 
@@ -600,14 +630,20 @@
 
     /**
      * Whether the plugin a slot picks is Muninn (battery-days.js isMuninn), whose estimate the
-     * Watch battery slot shows by itself. The dialog then says so in a note (MUNINN_NOTE).
+     * Watch battery slot shows by itself; for a slot on the new keys (onNewKeys), whether one of
+     * its values is Muninn's. The dialog then says so in a note (MUNINN_NOTE).
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
      * @returns {boolean}
      */
     function fromMuninn(S, env, args) {
-        return batteryDays.isMuninn(pluginOf(pluginValues.pickOf(S, args.slotKey).plugin));
+        if (!onNewKeys(S, args.slotKey)) {
+            return batteryDays.isMuninn(pluginOf(pluginValues.pickOf(S, args.slotKey).plugin));
+        }
+        return pluginSlots.slotOf(S, args.slotKey).values.some(function (value) {
+            return Boolean(value) && batteryDays.isMuninn(pluginOf(pluginSlots.pluginOf(value)));
+        });
     }
 
     /**
@@ -618,6 +654,20 @@
     function listedNeither(pick) {
         var value = valueIn(pluginOf(pick.plugin), pick.id);
         return Boolean(value) && !value.onOff;
+    }
+
+    /**
+     * @param {Object} S Settings.
+     * @param {string} slotKey A slot's settings key.
+     * @returns {boolean} Whether an icon that turns would stay off in the slot: the phone lists the
+     *   value it picks as neither on nor off (listedNeither); on the new keys (onNewKeys), each of
+     *   its values the phone lists, one at least.
+     */
+    function slotNeither(S, slotKey) {
+        var listedValues;
+        if (!onNewKeys(S, slotKey)) { return listedNeither(pluginValues.pickOf(S, slotKey)); }
+        listedValues = pluginSlots.slotOf(S, slotKey).values.map(listedValueOf).filter(Boolean);
+        return listedValues.length > 0 && !listedValues.some(function (value) { return value.onOff; });
     }
 
     /**
@@ -633,7 +683,7 @@
     function fitSlot(S, slotKey) {
         var pick = pluginValues.pickOf(S, slotKey);
         var keys = catalog.pluginValueKeys(slotKey);
-        if (!pluginValues.drawsIcon(pick) || !listedNeither(pick)) { return; }
+        if (!pluginValues.drawsIcon(pick) || !slotNeither(S, slotKey)) { return; }
         if (!pluginValues.printsText(pick)) {
             S[keys.look] = pluginValues.LOOK_DEFAULT;
         } else if (pluginValues.turns(pluginValues.iconName(pick))) {
@@ -776,7 +826,7 @@
      * @returns {boolean}
      */
     function neitherPicked(S, env, args) {
-        return listedNeither(pluginValues.pickOf(S, args.slotKey));
+        return slotNeither(S, args.slotKey);
     }
 
     /**
@@ -825,7 +875,7 @@
      */
     function iconOptions(S, env, args) {
         var pick = pluginValues.pickOf(S, args.slotKey);
-        var neither = listedNeither(pick);
+        var neither = slotNeither(S, args.slotKey);
         var held = pluginValues.iconName(pick);
         var out = [];
         (pluginValues.printsText(pick) ? ICON_GROUPS : ICON_GROUPS.slice(0, 1)).forEach(function (group) {
@@ -847,8 +897,9 @@
     function iconHint(S, env, args) {
         var pick = pluginValues.pickOf(S, args.slotKey);
         if (!pluginValues.turns(pluginValues.iconName(pick))) { return null; }
-        return listedNeither(pick) ? 'This value is neither on nor off, so the icon stays off.'
-            : 'On while the value is on, off while it is off.';
+        if (!slotNeither(S, args.slotKey)) { return 'On while the value is on, off while it is off.'; }
+        return onNewKeys(S, args.slotKey) && pluginSlots.slotOf(S, args.slotKey).values.length > 1 ? NONE_TURNS_HINT
+            : 'This value is neither on nor off, so the icon stays off.';
     }
 
     /**
@@ -875,14 +926,24 @@
      */
     function bakedNow(S, cap, slotKey, now) {
         var slot = pluginSlots.slotOf(S, slotKey);
+        return pluginText.bakeSlot(slot, readingsOf(S, slot, now), cap, S, now);
+    }
+
+    /**
+     * @param {Object} S Settings.
+     * @param {Object} slot A slot (plugin-value-slots.js slotOf).
+     * @param {number} now Now, in epoch milliseconds.
+     * @returns {Array<?Object>} The reading each of its values shows now: of the value read last of
+     *   its source (userData.pluginValues), while it shows (plugin-values.js shownFrom); null for none.
+     */
+    function readingsOf(S, slot, now) {
         var values = userData().pluginValues;
-        var readings = slot.values.map(function (value) {
+        return slot.values.map(function (value) {
             var source = pluginSlots.sourceOfValue(value);
             var kept = source && values && Object.prototype.hasOwnProperty.call(values, source.key)
                 ? values[source.key] : null;
             return source ? pluginValues.shownFrom(kept, source, pluginSlots.everyFor(S, slot, value), now) : null;
         });
-        return pluginText.bakeSlot(slot, readings, cap, S, now);
     }
 
     /**
@@ -909,6 +970,436 @@
      */
     function barIcon(S, slotKey) {
         return bakedNow(S, catalog.CAPS.MID_TEXT_MAX, slotKey, Date.now()).icon;
+    }
+
+    /**
+     * @param {Object} S Settings.
+     * @param {string} slotKey A slot's settings key.
+     * @returns {boolean} Whether the slot keeps its values in the form plugin-value-slots.js reads
+     *   (slotOf): its Values setting is text, as the text card and the migration write it. Its
+     *   dialog then draws the text card and an Updates row for each plugin.
+     */
+    function onNewKeys(S, slotKey) {
+        return typeof S[catalog.pluginValueKeys(slotKey).values] === 'string';
+    }
+
+    /**
+     * @param {?Object} value A slot's value (plugin-value-slots.js SlotValue), or null.
+     * @returns {?Object} It as the Value row lists it (valuesOf), from the plugin the phone listed
+     *   for it, a complication's from the Preferences plugin; null where the phone lists neither.
+     */
+    function listedValueOf(value) {
+        var source = pluginSlots.sourceOfValue(value);
+        return source ? valueIn(pluginOf(source.plugin), source.id) : null;
+    }
+
+    /**
+     * @param {number} n A place in an item's list, 1 for the first.
+     * @returns {string} It as a chip names it: '1st', '2nd', '3rd', '4th'.
+     */
+    function ordinal(n) {
+        return n + (n <= ORDINAL_ENDS.length ? ORDINAL_ENDS[n - 1] : 'th');
+    }
+
+    /**
+     * @param {Object} source A slot value's source (plugin-value-slots.js sourceOfValue) that picks
+     *   one entry.
+     * @param {Object} value The value.
+     * @returns {string} The entry's name: as the item's last read brought it (instancesOf), else as
+     *   the value keeps it.
+     */
+    function entryName(source, value) {
+        var named = (instancesOf(source) || []).filter(function (one) { return one.id === source.instance; })[0];
+        return (named && named.name) || value.name || HELD_LABEL;
+    }
+
+    /**
+     * A slot's value as its chip and its row name it.
+     * @param {?Object} value A slot's value (plugin-value-slots.js SlotValue), or null for one the
+     *   settings hold that WarnWeather cannot read.
+     * @returns {{name: string, place: string, row: string}} Its plugin's name and its own
+     *   ('Stocks: Share price', 'Complication 2: Temperature'), its place where its item lists more
+     *   than one entry ('1st', 'next' for the next event, an entry's name; '' for none), and its
+     *   row's name with the place ('Stocks: Share price, 1st', 'Calendar: Next event, next event').
+     */
+    function chipOf(value) {
+        var source = pluginSlots.sourceOfValue(value);
+        var listedValue = listedValueOf(value);
+        var plugin;
+        var name;
+        var place = '';
+        var where = '';
+        if (!source) { return { name: UNKNOWN_VALUE, place: '', row: UNKNOWN_VALUE }; }
+        if (source.complication !== null) {
+            name = 'Complication ' + (source.complication + 1) + (listedValue ? ': ' + listedValue.name : '');
+            return { name: name, place: '', row: name };
+        }
+        plugin = pluginOf(source.plugin);
+        name = ((plugin && plugin.name) || value.pluginName || 'A plugin') + ': '
+            + (listedValue ? listedValue.label : value.valueName || labelOf(source.property));
+        if (source.instance) {
+            place = where = entryName(source, value);
+        } else if (listedValue ? listedValue.multiple : source.position > 1) {
+            place = source.category === 'calendar' && source.item === 'event' && source.position === 1 ? 'next'
+                : ordinal(source.position);
+            where = place === 'next' ? 'next event' : place;
+        }
+        return { name: name, place: place, row: name + (where ? ', ' + where : '') };
+    }
+
+    /**
+     * What a slot's value shows now, as its row says it: as a middle slot prints it alone
+     * (plugin-value-text.js bakeSlot), a countdown as the watch writes it; NONE_SHOWN while it has
+     * no reading.
+     * @param {?Object} value The value. @param {?Object} reading Its reading now (readingsOf).
+     * @param {Object} S Settings: the clock's format. @param {number} now Now, in epoch ms.
+     * @returns {string}
+     */
+    function shownText(value, reading, S, now) {
+        var alone = { text: pluginSlots.TEXT_DEFAULT, values: [value], look: pluginValues.LOOK_DEFAULT };
+        return value && reading
+            ? pluginText.expandMarks(pluginText.bakeSlot(alone, [reading], catalog.CAPS.MID_TEXT_MAX, S, now).text, now)
+            : NONE_SHOWN;
+    }
+
+    /**
+     * @param {string} text A slot's text as the bake writes it.
+     * @returns {boolean} Whether it holds a countdown (plugin-value-text.js MARK, SPAN_MARK, DAY_MARK).
+     */
+    function holdsMark(text) {
+        return [pluginText.MARK, pluginText.SPAN_MARK, pluginText.DAY_MARK].some(function (mark) {
+            return text.indexOf(String.fromCharCode(mark)) !== -1;
+        });
+    }
+
+    /**
+     * The line under a slot's text: what the watch shows of it now, at the slot's bytes
+     * (status-line-catalog.js textCapOf), how many of them it takes, and whether the slot cuts it
+     * (it differs from the text at a whole line's bytes); in the Icon look, that the icon shows
+     * alone, or '--' beside it while its value has no reading.
+     * @param {Object} S Settings. @param {Object} slot The slot (plugin-value-slots.js slotOf).
+     * @param {Array<?Object>} readings Its values' readings (readingsOf).
+     * @param {string} slotKey Its settings key. @param {number} now Now, in epoch ms.
+     * @returns {string} HTML.
+     */
+    function watchOf(S, slot, readings, slotKey, now) {
+        var cap = catalog.textCapOf(slotKey);
+        var baked = pluginText.bakeSlot(slot, readings, cap, S, now);
+        var cut;
+        if (!pluginValues.printsText(slot)) { return baked.text ? ICON_WAITS : ICON_ALONE; }
+        cut = baked.text !== pluginText.bakeSlot(slot, readings, catalog.CAPS.LINE_MAX, S, now).text;
+        return valueCards.watchLine(pluginText.expandMarks(baked.text, now), pluginText.roomOf(baked.text), cap,
+            !cut ? '' : holdsMark(baked.text) ? CUT_COUNTDOWN : CUT);
+    }
+
+    /**
+     * A slot's text card as value-cards.js draws it: a row for each value with what it shows now,
+     * the Slot text field with a chip for each value (none in the Icon look, which prints no
+     * text), the line with what the watch shows of it, and the help.
+     * @param {Object} S Settings.
+     * @param {string} slotKey The slot's settings key.
+     * @returns {Object} The card (value-cards.js CardModel).
+     */
+    function cardOf(S, slotKey) {
+        var slot = pluginSlots.slotOf(S, slotKey);
+        var now = Date.now();
+        var readings = readingsOf(S, slot, now);
+        var chips = slot.values.map(chipOf);
+        var prints = pluginValues.printsText(slot);
+        return {
+            id: slotKey,
+            label: TEXT_LABEL,
+            rows: slot.values.map(function (value, i) {
+                return { name: chips[i].row, shown: shownText(value, readings[i], S, now) };
+            }),
+            pieces: prints ? valueCards.fieldPieces(slot.text, slot.values.length, function (n) { return chips[n - 1]; })
+                : null,
+            watch: watchOf(S, slot, readings, slotKey, now),
+            help: prints ? TEXT_HELP : '',
+            takeOut: 'pluginValueTakeOut'
+        };
+    }
+
+    /**
+     * The text card's block (PConf.blocks 'pluginValueTextCard'), for a slot on the new keys.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {Object} ud userData.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {string} HTML ('' for a slot on the old keys).
+     */
+    function textCard(S, env, ud, args) {
+        return onNewKeys(S, args.slotKey) ? valueCards.cardHtml(cardOf(S, args.slotKey)) : '';
+    }
+
+    /**
+     * The field of a slot's text card was typed in: the slot's text and values as the edit leaves
+     * them (value-cards.js afterEdit; a value goes where its chips went), a Look and an icon that
+     * fit the values left (fitSlot), and the card's rows, its watch line, its chips' numbers and
+     * the dialog's bars drawn again in place, the field left as it is (a render would take it, its
+     * caret and the phone's keyboard away).
+     * @param {Object} ctx The page's ready context (engine.js runReady): S, repaintPin.
+     * @param {Object} host The element the card is in.
+     * @param {string} slotKey The slot's settings key (the field's id).
+     * @param {string} typed The field's text (value-cards.js textOfNodes).
+     * @returns {void}
+     */
+    function textTyped(ctx, host, slotKey, typed) {
+        var S = ctx.S;
+        var keys = catalog.pluginValueKeys(slotKey);
+        var slot;
+        var next;
+        if (catalog.everySlotKey().indexOf(slotKey) === -1 || !onNewKeys(S, slotKey)) { return; }
+        slot = pluginSlots.slotOf(S, slotKey);
+        next = valueCards.afterEdit(slot.text, typed, slot.values);
+        S[keys.text] = next.text;
+        if (next.values.length !== slot.values.length) {
+            S[keys.values] = pluginSlots.formatValues(next.values);
+            valueCards.renumberChips(host, slotKey, next.renumbered);
+            fitSlot(S, slotKey);
+        }
+        valueCards.refresh(host, cardOf(S, slotKey));
+        ctx.repaintPin();
+    }
+
+    /**
+     * Take out (action 'pluginValueTakeOut', a chip's ×): the value goes from its slot with its
+     * tokens (value-cards.js takeOut), and the Look and the icon fit the values left (fitSlot).
+     * @param {string} arg The slot's settings key, '/' and the value's number, 1 for the first.
+     * @param {Object} S Settings (mutated).
+     * @returns {boolean} Whether a value went: the page is drawn again.
+     */
+    function takeOutPicked(arg, S) {
+        var text = String(arg);
+        var at = text.lastIndexOf('/');
+        var slotKey = text.slice(0, at);
+        var n = Number(text.slice(at + 1));
+        var keys = catalog.pluginValueKeys(slotKey);
+        var slot;
+        var next;
+        if (catalog.everySlotKey().indexOf(slotKey) === -1 || !onNewKeys(S, slotKey)) { return false; }
+        slot = pluginSlots.slotOf(S, slotKey);
+        if (!(n >= 1 && n <= slot.values.length && n % 1 === 0)) { return false; }
+        next = valueCards.takeOut(slot.text, slot.values, n);
+        S[keys.text] = next.text;
+        S[keys.values] = pluginSlots.formatValues(next.values);
+        fitSlot(S, slotKey);
+        return true;
+    }
+
+    /**
+     * Whether a slot's Look, Icon and Bold wait under More options (when resolver
+     * 'pluginValueQuickSetup'): it is on the new keys, and each of its values is a Quick setup
+     * one (known-values.js supports), whose Look and icon WarnWeather picks.
+     * @param {Object} S Settings.
+     * @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {boolean}
+     */
+    function quickSetup(S, env, args) {
+        var values = onNewKeys(S, args.slotKey) ? pluginSlots.slotOf(S, args.slotKey).values : [];
+        return values.length > 0 && values.every(function (value) {
+            var source = pluginSlots.sourceOfValue(value);
+            return Boolean(source) && source.complication === null
+                && knownValues.supports(source.category, source.item, source.property);
+        });
+    }
+
+    /**
+     * Whether a slot's More options open by themselves (when resolver 'pluginValueOwnPicks'): its
+     * Look or its icon is not the one Quick setup picks for its first value (known-values.js
+     * startOf), Bold is on, or its text holds words of the user's own, more than blanks between
+     * the values.
+     * @param {Object} S Settings.
+     * @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {boolean}
+     */
+    function ownPicks(S, env, args) {
+        var slot = pluginSlots.slotOf(S, args.slotKey);
+        var first = pluginSlots.sourceOfValue(slot.values[0] || null);
+        var start = first ? knownValues.startOf(first.category, first.item, first.property) : null;
+        var words = pluginSlots.piecesOf(slot.text).some(function (piece) {
+            return Boolean(piece.words) && /\S/.test(piece.words);
+        });
+        return words || S.threshPluginValueBoldMode === 'always' || pluginValues.lookOf(slot) !== pluginValues.lookOf(start)
+            || pluginValues.iconName(slot) !== pluginValues.iconName(start);
+    }
+
+    /**
+     * @param {string} slotKey A slot's settings key. @param {number} n A row, 1 for the first.
+     * @returns {string} The page-only key of the slot's n-th Updates row (UPDATES_PART).
+     */
+    function updatesKey(slotKey, n) {
+        return slotKey + UPDATES_PART + n;
+    }
+
+    /**
+     * The plugins a slot's values are read from, each once, in the order of its first value, by
+     * uuid in lower case: those read at their Updates (plugin-value-slots.js EVERY_KEY; a
+     * complication's under the Preferences plugin), and the Pebble app's own, which tell
+     * WarnWeather themselves (plugin-values.js readsLive).
+     * @param {Object} slot A slot (plugin-value-slots.js slotOf).
+     * @returns {{scheduled: string[], live: string[]}}
+     */
+    function pluginsOf(slot) {
+        var out = { scheduled: [], live: [] };
+        slot.values.forEach(function (value) {
+            var source = pluginSlots.sourceOfValue(value);
+            var list = pluginValues.readsLive(source) ? out.live : out.scheduled;
+            var uuid = source ? pluginSlots.pluginOf(value).toLowerCase() : null;
+            if (uuid && list.indexOf(uuid) === -1) { list.push(uuid); }
+        });
+        return out;
+    }
+
+    /**
+     * @param {Object} slot A slot (plugin-value-slots.js slotOf).
+     * @param {string} uuid One of the plugins its values are read from (pluginsOf).
+     * @returns {string} Its name: Complications for the Preferences plugin, the one the phone
+     *   listed, else one a value of it keeps (plugin-value-slots.js names), else 'This plugin'.
+     */
+    function namedPlugin(slot, uuid) {
+        var plugin = pluginOf(uuid);
+        var kept = slot.values.filter(function (value) {
+            return Boolean(value) && value.source.toLowerCase() === uuid && Boolean(value.pluginName);
+        })[0];
+        if (uuid === pluginValues.PREFERENCES) { return 'Complications'; }
+        return (plugin && plugin.name) || (kept && kept.pluginName) || 'This plugin';
+    }
+
+    /**
+     * Fill each slot's page-only Updates rows (updatesKey) with the choice of the plugin each one
+     * sets (pluginsOf scheduled, EVERY_KEY), at every render (PConf.hooks.onRender): its plugin
+     * changes as values come and go, and another slot's dialog may set it.
+     * @param {{S: Object}} ctx The render's context.
+     * @returns {void}
+     */
+    function syncUpdates(ctx) {
+        var S = ctx.S;
+        var everies = pluginSlots.everiesOf(S[pluginSlots.EVERY_KEY]);
+        catalog.everySlotKey().forEach(function (slotKey) {
+            var scheduled;
+            if (!onNewKeys(S, slotKey)) { return; }
+            scheduled = pluginsOf(pluginSlots.slotOf(S, slotKey)).scheduled;
+            for (var n = 1; n <= pluginSlots.MAX_VALUES; n++) {
+                S[updatesKey(slotKey, n)] = everies[scheduled[n - 1]] || pluginValues.EVERY_DEFAULT;
+            }
+        });
+    }
+
+    /**
+     * @param {Object} S Settings.
+     * @param {{slotKey: string, n: number}} args A slot's Updates row.
+     * @returns {?string} The plugin it sets (pluginsOf scheduled), or null for none.
+     */
+    function updatesPlugin(S, args) {
+        return onNewKeys(S, args.slotKey) ? pluginsOf(pluginSlots.slotOf(S, args.slotKey)).scheduled[args.n - 1] || null
+            : null;
+    }
+
+    /**
+     * Whether a slot's dialog shows its n-th Updates row (when resolver 'pluginValueUpdatesShown').
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string, n: number}} args The row.
+     * @returns {boolean}
+     */
+    function updatesShown(S, env, args) {
+        return updatesPlugin(S, args) !== null;
+    }
+
+    /**
+     * An Updates row's label (labelFrom 'pluginValueUpdatesLabel'): Updates, and the plugin it
+     * sets where the slot reads several on a schedule.
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string, n: number}} args The row.
+     * @returns {string} Plain text.
+     */
+    function updatesLabel(S, env, args) {
+        var slot = pluginSlots.slotOf(S, args.slotKey);
+        var uuid = updatesPlugin(S, args);
+        return uuid && pluginsOf(slot).scheduled.length > 1 ? 'Updates: ' + namedPlugin(slot, uuid) : 'Updates';
+    }
+
+    /**
+     * @param {Object} slot A slot. @param {string[]} live The Pebble app's own plugins it reads
+     *   (pluginsOf live).
+     * @returns {string} That they tell WarnWeather themselves, by name.
+     */
+    function liveWords(slot, live) {
+        var names = html.andList(live.map(function (uuid) { return namedPlugin(slot, uuid); }));
+        return live.length > 1 ? names + ' tell WarnWeather themselves as soon as they change.'
+            : names + ' tells WarnWeather itself as soon as it changes.';
+    }
+
+    /**
+     * An Updates row's hint (hint resolver 'pluginValueUpdatesHint'): how often its plugin is read,
+     * and on the last row which of the slot's plugins tell WarnWeather themselves.
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string, n: number}} args The row.
+     * @returns {?string} HTML, or null for none.
+     */
+    function updatesHint(S, env, args) {
+        var slot = pluginSlots.slotOf(S, args.slotKey);
+        var plugins = pluginsOf(slot);
+        var uuid = updatesPlugin(S, args);
+        var text;
+        if (!uuid) { return null; }
+        text = uuid === pluginValues.PREFERENCES ? 'How often your complications are read.'
+            : 'How often ' + namedPlugin(slot, uuid) + ' is read.';
+        if (args.n === plugins.scheduled.length && plugins.live.length) { text += ' ' + liveWords(slot, plugins.live); }
+        return html.esc(text);
+    }
+
+    /**
+     * onChange of an Updates row: its plugin's choice for every slot (EVERY_KEY), the default
+     * kept as none.
+     * @param {Object} S Settings (mutated).
+     * @param {string} oldV The choice before. @param {string} newV The choice now.
+     * @param {Object} env Platform env. @param {string} key The row's key.
+     * @param {{slotKey: string, n: number}} args The row (its onChangeArgs).
+     * @returns {void}
+     */
+    function updatesPicked(S, oldV, newV, env, key, args) {
+        var uuid = updatesPlugin(S, args);
+        var everies = pluginSlots.everiesOf(S[pluginSlots.EVERY_KEY]);
+        if (!uuid) { return; }
+        if (newV === pluginValues.EVERY_DEFAULT || pluginValues.EVERY_CHOICES.indexOf(newV) === -1) {
+            delete everies[uuid];
+        } else {
+            everies[uuid] = newV;
+        }
+        S[pluginSlots.EVERY_KEY] = pluginSlots.formatEveries(everies);
+    }
+
+    /**
+     * Whether a slot's dialog notes that its plugins tell WarnWeather themselves (when resolver
+     * 'pluginValueUpdatesNoted'): it reads only the Pebble app's own (pluginsOf live).
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {boolean}
+     */
+    function updatesNoted(S, env, args) {
+        var plugins = onNewKeys(S, args.slotKey) ? pluginsOf(pluginSlots.slotOf(S, args.slotKey)) : null;
+        return Boolean(plugins) && plugins.live.length > 0 && !plugins.scheduled.length;
+    }
+
+    /**
+     * The Updates note's line (hint resolver 'pluginValueUpdatesNote'), for a slot that reads only
+     * the Pebble app's own plugins: when they tell WarnWeather, and that it costs next to nothing.
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {string} HTML.
+     */
+    function updatesNote(S, env, args) {
+        var slot = pluginSlots.slotOf(S, args.slotKey);
+        var live = pluginsOf(slot).live;
+        var names = html.andList(live.map(function (uuid) { return namedPlugin(slot, uuid); }));
+        var calendar = slot.values.every(function (value) {
+            var source = pluginSlots.sourceOfValue(value);
+            return !source || source.category === 'calendar';
+        });
+        return html.esc((calendar ? 'As soon as an event starts, ends or moves. ' : 'As soon as it changes. ')
+            + (live.length > 1 ? names + ' are part of the Pebble app and tell WarnWeather themselves'
+                : names + ' is part of the Pebble app and tells WarnWeather itself') + ', at next to no battery cost.');
     }
 
     /**
@@ -955,6 +1446,26 @@
         PConf.optionsResolvers.register('pluginValueInstances', instanceOptions);
         PConf.hintResolvers.register('pluginValueInstanceHint', instanceHint);
         PConf.whenResolvers.register('pluginValueWhichShown', whichShown);
+        PConf.whenResolvers.register('pluginValueOnOldKeys', function (S, env, args) { return !onNewKeys(S, args.slotKey); });
+        PConf.whenResolvers.register('pluginValueOnNewKeys', function (S, env, args) { return onNewKeys(S, args.slotKey); });
+        PConf.whenResolvers.register('pluginValueQuickSetup', quickSetup);
+        PConf.whenResolvers.register('pluginValueOwnPicks', ownPicks);
+        PConf.whenResolvers.register('pluginValueUpdatesShown', updatesShown);
+        PConf.whenResolvers.register('pluginValueUpdatesNoted', updatesNoted);
+        PConf.hintResolvers.register('pluginValueUpdatesLabel', updatesLabel);
+        PConf.hintResolvers.register('pluginValueUpdatesHint', updatesHint);
+        PConf.hintResolvers.register('pluginValueUpdatesNote', updatesNote);
+        PConf.onChange.register('pluginValueUpdatesPicked', updatesPicked);
+    }
+    if (PConf && PConf.blocks) { PConf.blocks.register('pluginValueTextCard', textCard); }
+    if (PConf && PConf.actions) { PConf.actions.pluginValueTakeOut = takeOutPicked; }
+    if (PConf && PConf.hooks) {
+        PConf.hooks.onRender(syncUpdates);
+        // The text cards' fields, wherever a dialog draws one: their typing writes the slot's text.
+        PConf.hooks.onReady(function (ctx) {
+            if (typeof document === 'undefined' || !document.addEventListener) { return; }
+            valueCards.wireFields(document, function (slotKey, typed) { textTyped(ctx, document, slotKey, typed); });
+        });
     }
 
     var api = { MUNINN_NOTE: MUNINN_NOTE, FIRST_HINT: FIRST_HINT, labelOf: labelOf, pluginOptions: pluginOptions,
@@ -962,7 +1473,10 @@
         fromMuninn: fromMuninn, pluginPicked: pluginPicked, labelShown: labelShown, iconOptions: iconOptions,
         lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, boldHint: boldHint,
         everyOptions: everyOptions, whichShown: whichShown, instanceOptions: instanceOptions,
-        instanceHint: instanceHint,
+        instanceHint: instanceHint, onNewKeys: onNewKeys, chipOf: chipOf, cardOf: cardOf, textCard: textCard,
+        textTyped: textTyped, takeOutPicked: takeOutPicked, quickSetup: quickSetup, ownPicks: ownPicks,
+        syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,
+        updatesPicked: updatesPicked, updatesNoted: updatesNoted, updatesNote: updatesNote, UPDATES_PART: UPDATES_PART,
         barText: barText, barIcon: barIcon };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.PluginValuePage = api; }

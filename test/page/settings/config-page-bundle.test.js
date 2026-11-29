@@ -915,8 +915,9 @@ test('where the weather comes from: each module is bundled ahead of the ones tha
   });
 });
 
-// plugin-value-page.js binds PluginValues, PluginValueSlots, PluginValueText, StatusLineCatalog and
-// StatusSlotIcons while its body runs (PluginValueText binds ValueFormat and PluginValueSlots,
+// plugin-value-page.js binds PluginValues, PluginValueSlots, PluginValueText, ValueCards,
+// StatusLineCatalog and StatusSlotIcons while its body runs (PluginValueText binds ValueFormat and
+// PluginValueSlots, ValueCards binds PluginValueSlots,
 // StatusSlotIcons binds StatusLineCatalog and ConditionIcons while their own do), and
 // preview-status-bars.js binds window.PluginValuePage, StatusSlotIcons and PixelIcon while its own
 // does (PixelIcon binds StatusPixels and StatusLineCatalog), and blocks.js binds StatusSlotIcons
@@ -931,7 +932,8 @@ test('the Plugin value slot\'s rules and dialog reach the page ahead of the Stat
     'status-bars/domain/plugin-value-slots.js', 'status-bars/domain/plugin-value-text.js',
     'settings/status-pixels.generated.js', 'page/weather/pixel-icon.js',
     'page/weather/condition-icons.js', 'page/status-bars/status-slot-icons.js',
-    'page/status-bars/plugin-value-page.js', 'page/status-bars/preview-status-bars.js'];
+    'page/status-bars/value-cards.js', 'page/status-bars/plugin-value-page.js',
+    'page/status-bars/preview-status-bars.js'];
   order.forEach((file) => assert.notEqual(idx(file), -1, file + ' is not in APP_FILES at all'));
   order.slice(1).forEach((file, i) => assert.ok(idx(order[i]) < idx(file), order[i] + ' must precede ' + file));
   // blocks.js binds window.PluginValues as it loads too: the Edit button's badge reads the Look.
@@ -942,7 +944,8 @@ test('the Plugin value slot\'s rules and dialog reach the page ahead of the Stat
   assert.ok(page().indexOf(code('window.StatusSlotIcons = api')) !== -1, 'the page carries the outlines\' api');
   assert.ok(page().indexOf(code('window.PreviewStatusBars = api')) !== -1, 'the page carries the preview\'s api');
   [code('window.PluginValues = api'), code('window.ValueFormat = api'), code('window.PluginValueSlots = api'),
-    code('window.PluginValueText = api'), code('window.PluginValuePage = api'), "register('pluginValuePlugins'",
+    code('window.PluginValueText = api'), code('window.ValueCards = api'), code('window.PluginValuePage = api'),
+    "register('pluginValuePlugins'", "register('pluginValueTextCard'", "register('pluginValueUpdatesPicked'",
     "register('pluginValueIds'", "register('pluginValuePluginHint'", "register('pluginValueIdHint'",
     "register('pluginValueLast'", "register('pluginValuePluginPicked'", "register('pluginValueIcons'",
     "register('pluginValueIconHint'", "register('pluginValueIconPicture'", "register('pluginValueFit'",

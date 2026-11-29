@@ -54,11 +54,11 @@ var watches = {};
 
 /**
  * @param {Object} source A lane's source (plugin-values.js sourceOf).
- * @returns {boolean} Whether it is read live: a value of one of the Pebble app's own plugins
- *   (plugin-values.js isBuiltIn), and no complication, whose plugin the Pebble app picks.
+ * @returns {boolean} Whether it is read live (plugin-values.js readsLive), as the settings page
+ *   tells it: a value of one of the Pebble app's own plugins, and no complication.
  */
 function isLive(source) {
-    return source.complication === null && pluginValues.isBuiltIn(source.plugin);
+    return pluginValues.readsLive(source);
 }
 
 /**

@@ -3625,3 +3625,32 @@ test('boot(): Revert drops a value held for the screen with the rest', () => {
   assert.equal(r.getValue('size'), 's');
   assert.ok(r.save.classes.has('idle'));
 });
+
+test('repaintPin: the open dialog\'s pinned block drawn again in place, over the settings as they are', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+    { sheetOnly: true, sheetId: 'pinned', title: 'Pinned', pinBlock: 'showWord', items: [
+      { type: 'text', messageKey: 'word', label: 'Word', defaultValue: 'one' }] },
+    { sheetOnly: true, sheetId: 'bare', title: 'Bare', items: [
+      { type: 'toggle', messageKey: 'other', label: 'Other', defaultValue: false }] }] }] };
+  const boot = (pin) => bootWithCapturedListeners(schema, {}, { dialog: true,
+    modalQuery: (sel) => (sel === '.pin-blk' ? pin : null),
+    prelude: "PConf.blocks.register('showWord', function (S, env, ud, o) { return 'PIN ' + S.word + ' ' + o.sheet; });"
+      + ' PConf.hooks.onReady(function (ctx) { module.exports.repaintPin = ctx.repaintPin; });' });
+  const pin = { innerHTML: 'before' };
+  const r = boot(pin);
+  r.page.repaintPin();
+  assert.equal(pin.innerHTML, 'before', 'no dialog open: nothing');
+  r.page.openDialog('pinned');
+  assert.match(r.modal.innerHTML, /PIN one pinned/, 'the dialog opens with its pin');
+  const drawn = r.modal.innerHTML;
+  r.S.word = 'two';
+  r.page.repaintPin();
+  assert.equal(pin.innerHTML, 'PIN two pinned', 'the pin over the settings as they are now');
+  assert.equal(r.modal.innerHTML, drawn, 'and nothing else of the dialog');
+  const bare = { innerHTML: 'before' };
+  const other = boot(bare);
+  other.page.openDialog('bare');
+  other.page.repaintPin();
+  assert.equal(bare.innerHTML, 'before', 'a dialog with no pin: nothing');
+});
