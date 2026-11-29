@@ -154,7 +154,7 @@ enum key {
     BATTERY_DAYS_MARK,            // 67 — a StatusBatteryDaysMark's text, absent = none yet
     // Appended: the countdown alerts' entries (COUNTDOWN_ENTRIES_UINT8, layout in countdown.h),
     // stored as sent, so the countdowns show, count down and go with the watchface closed in
-    // between and the phone away. emery, diorite and flint only (WW_COUNTDOWNS), listed
+    // between and the phone away. emery only for now (WW_COUNTDOWNS), listed
     // everywhere (append-only).
     COUNTDOWN_ENTRIES             // 68 — <= COUNTDOWN_ENTRIES_MAX_BYTES, absent = none
 };

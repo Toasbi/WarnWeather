@@ -3,8 +3,9 @@
 A countdown alert counts down to a time a plugin on the phone serves: a timer's end, an event's
 start, a train's departure. The phone sends each countdown as a window and a text with ADR 0009's
 marks, in a message of its own, and the watch shows it, counts it down and takes it away by its own
-clock. Countdown alerts are for emery, diorite and flint. Show seconds is an app timer that runs
-only while a shown countdown counts in seconds.
+clock. Countdown alerts are for emery for now, and for diorite and flint once they fit (the
+amendment below). Show seconds is an app timer that runs only while a shown countdown counts in
+seconds.
 
 ## Context
 
@@ -65,14 +66,14 @@ only while a shown countdown counts in seconds.
   The phone sends the entries in the Alerts tab's order and leaves out the last ones that don't
   fit.
 - **Where it shows.** An entry that shows takes the first slot ticked for it that no earlier entry
-  holds; with none free it waits. With Replace slot text on, it stands in for that slot, as a kind
-  11 slot with its icon and text, and where its text needs more room it takes the room of its next
-  ticked slots in order, which hide their own text while it does. With it off, it sits beside the
-  slot's text: at an edge slot as the first item of that side's On demand run, in the middle after
-  the middle's text. The elastic part gives way first, shortened with "…" and then left out; the
-  rest of the text never does: "Dentist appo… 25'", then "25'". An On demand item sits beside a
-  countdown as beside any slot, and the rain alert's Replace slot text never takes a countdown's
-  slot, since it covers a slot's own text.
+  holds; with none free it waits. With Replace slot text on, it stands in for that slot, with its
+  icon and text. With it off, it sits after the slot's text, at the end of the slot's suffix lane
+  like the wind arrow (the amendment below). Where its text needs more room than its slot has, it
+  takes the room of its next ticked slots in order, which show nothing while it does. The elastic
+  part gives way first, shortened with "…" and then left out; the rest of the text gives way
+  last: "Dentist appo… 25'", then "25'". An On demand item sits beside a countdown as beside any
+  slot, and the rain alert's Replace slot text never takes a countdown's slot, since it covers a
+  slot's own text.
 - **Show seconds is an app timer, never `SECOND_UNIT`.** While a shown entry is in its seconds
   phase (the last 60 s before `until` for Last minute, the whole window for Always), a one-shot
   `AppTimer` refreshes each second the bars that hold one and marks them dirty. The minute tick
@@ -80,12 +81,12 @@ only while a shown countdown counts in seconds.
   is out of focus (a notification over it, which `night_light.c` already tracks) and at unload. In
   the phase the text's marks of `until`'s minute write the seconds left: "42s" in the last minute,
   and with Always "24'30s" and "1h40'12s" before it.
-- **On emery, diorite and flint.** The phone sends entries only to a watch known to be one of
-  them (`env.platform`), as kind 11 goes only to a known watch other than aplite. Basalt's 444 B
-  can't hold the feature, and aplite is frozen: neither compiles it (`WW_COUNTDOWNS` in
-  `wscript`), and the settings page says which watches show countdowns. Should diorite or flint
-  pass its ceiling, the ceiling moves only after a new low-point measurement
-  (`scripts/check-64k-size.sh`); November's 7,340 B and 7,300 B leave about 2.7 KB above the gate.
+- **On emery for now** (the amendment below). The phone sends entries only to a watch known to be
+  one that shows them (`env.platform`), as kind 11 goes only to a known watch other than aplite.
+  The watches that don't, compile none of it (`WW_COUNTDOWNS` in `wscript`), and the settings page
+  says which watches show countdowns. A 64 KB watch's ceiling moves only after a new low-point
+  measurement (`scripts/check-64k-size.sh`); November's 7,340 B and 7,300 B leave about 2.7 KB
+  above the gate on diorite and flint.
 - **The phone checks; the watch never asks.** Each countdown's plugin is a reader on the one read
   schedule (`plugin-read-schedule.js`), read once at a time (`plugin-reader.js` readOnce) and never
   subscribed, except the Pebble app's own Calendar, which pushes its changes (`watch()`). Its Check
@@ -118,6 +119,9 @@ Considered and not chosen:
 - **A seconds mark in the text** (`0x1A` and 5 digits): `until` already is the second Show seconds
   counts to.
 - **Countdowns on basalt.** 444 B under its ceiling, less than the feature's estimated 1 KB.
+- **Beside as the first item of an edge's On demand run** (the decision as first written): the
+  middle slot has no run, and the countdown would then fit by On demand's ladder and its short
+  forms, apart from the slot it sits beside.
 
 ## Consequences
 
@@ -128,8 +132,8 @@ Considered and not chosen:
   arrives, and the watchface's start checks at once: leaving the Timer app brings it back.
 - Flash: one persist slot, written when the entries change. Inbox: at most 7 + 256 B, alone, under
   every inbox that gets it (640 B, 1,280 B); the weather and Clay bundles don't change.
-- Image: diorite and flint hold the feature in their 1,116 B or move their ceilings by a
-  measurement; basalt and aplite don't change.
+- Image: emery takes the feature in its 128 KB; basalt, diorite, flint and aplite don't change
+  until diorite and flint get it (the amendment below).
 - Show seconds: each second is a full redraw of the watchface, like the minute tick's. Last minute
   costs 60 a countdown, Always one a second while it shows, and Show seconds' hint says so.
 - Each check runs the plugin's script on the phone, and the permission prompts that app's user
@@ -137,3 +141,32 @@ Considered and not chosen:
   rhythm above.
 - The other alerts keep their sides until the next step gives every alert a Show in grid and
   Replace slot text; this ADR's placement is their model.
+
+## Amendment, 2026-11-29: emery only for now, and a countdown beside a text is its tail
+
+Building the bars showed that the feature costs more than the 64 KB watches have, and that a
+countdown beside a slot's text fits better as the slot's own tail than as an On demand item.
+
+- **Emery only for now.** Countdowns cost diorite and flint about 3.1 KB of image: 0.4 KB for the
+  wire and the parser (ffbc8c62) and 2.7 KB for the bars, by their symbols' sizes against that
+  commit's build. Every image byte is a heap byte (`scripts/check-64k-size.sh`), so that is more
+  than the 1.1 KB under their ceilings and more than the 2.7 KB November's lowest free heap left
+  above the 4.5 KB gate, before Show seconds' timer adds its own. The owner's rule for this step:
+  build everything, leave out the older watches where it doesn't fit, and slim it down after. So
+  only emery compiles the feature (`WW_COUNTDOWNS`), the phone sends entries only to a known emery,
+  and diorite and flint get countdowns once the code is slimmer or a new low-point measurement
+  moves their ceilings.
+- **A countdown beside a text is the slot's tail.** With Replace slot text off, the countdown's
+  icon and text sit after the slot's own text, at the end of its suffix lane, after the wind arrow
+  where the slot has one, in each of the three slots alike. The row keeps a suffix lane while a
+  text shrinks (`status_row_layout.h`), so where the row is short the slot's own text gives way
+  after the countdown's name and before its count. An On demand short form that drops the wind
+  arrow keeps the countdown.
+- **How a countdown fits** (`countdown.h` `countdown_fit`, host-tested in
+  `test/c/countdown_test.c`). Every countdown starts at its shortest text. Then the first entry
+  takes its whole text, then the room of its next ticked slots that no countdown holds, while
+  its slot doesn't get its whole width or another slot gets less than beside the countdown at its
+  shortest, and last shortens its name; then the next entry does the same beside it. On demand
+  then lays the row out as for any slot: a countdown that stands in for a slot is a member that
+  On demand may shorten down to its text without the name, and its name shortens again to the
+  width it gets.

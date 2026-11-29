@@ -43,9 +43,10 @@ void status_row_set_battery_override(StatusRow *row, bool active);
 // finds nothing assigned frees the glyph cache.
 //
 // True while the row (as of its last refresh) shows what moves with the clock: an item on
-// its bar that is refreshed on the minute tick (every item but the Moon phase), or a
-// Plugin value with a countdown (time_until.h). The items' states — Quiet time, the rain
-// countdown — and the countdown's text are re-derived on every refresh and have no event
+// its bar that is refreshed on the minute tick (every item but the Moon phase), a Plugin
+// value with a countdown (time_until.h), or a countdown alert on its bar that hasn't ended,
+// shown or still to come (countdown.h countdown_ahead). The items' states — Quiet time, the
+// rain countdown — and the countdowns' texts are re-derived on every refresh and have no event
 // of their own, so the owner of a row that answers true refreshes it on the minute tick
 // and after a radar rescan (status_bar_tick; the top strip's own tick). The Moon phase's
 // moon changes only with the levels word, which refreshes every bar as it arrives

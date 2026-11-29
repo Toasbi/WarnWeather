@@ -2,6 +2,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "status_line.h"
+#include "status_row_layout.h"
 
 // Countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md): the entries the
 // phone sends in COUNTDOWN_ENTRIES_UINT8, each a window and a text with ADR 0009's time marks
@@ -12,8 +14,8 @@
 // test/alerts/domain/countdown-wire.test.js holds it to the layout below.
 //
 // Pure, with no <pebble.h>, so scripts/test-c.sh host-compiles it (test/c/countdown_test.c). The
-// body (countdown.c) sits behind WW_COUNTDOWNS, which only emery, diorite and flint define
-// (wscript): basalt has no room under its image ceiling and aplite is frozen.
+// body (countdown.c) sits behind WW_COUNTDOWNS, which only emery defines for now (wscript): the
+// feature doesn't fit under the image ceilings of the 64 KB watches, and aplite is frozen.
 
 // The entries, back to back, at most one persist slot's worth; none in an empty or absent tuple.
 #define COUNTDOWN_ENTRIES_MAX_BYTES 256
@@ -41,6 +43,11 @@
 #define COUNTDOWN_SECONDS_TEXT_MAX 9
 // countdown_text's `name`: the elastic part whole.
 #define COUNTDOWN_NAME_WHOLE (-1)
+// The kind a slot's view takes while a countdown stands in for it (Replace slot text, or a slot
+// with nothing of its own; status_row.c), its value the entry's bytes, head and text. Never on
+// the wire: the line's parser takes no kind past STATUS_SLOT_KIND_MAX, and no ThreshKind is
+// this kind's (status_threshold_kind_for_slot answers -1), so the look is the entry's Bold.
+#define COUNTDOWN_SLOT_KIND (STATUS_SLOT_KIND_MAX + 1)
 
 // When the countdown counts in seconds (Show seconds).
 typedef enum {
@@ -75,9 +82,10 @@ static inline uint8_t countdown_seconds(const CountdownEntry *e) {
     return (uint8_t)((e->flags >> 4) & 3u);
 }
 
-// The slot (0 left, 1 middle, 2 right) ticked `k`-th for `e`, or -1 past the last.
-static inline int countdown_slot(const CountdownEntry *e, int k) {
-    const int code = k < 3 ? (e->slots >> (2 * k)) & 3 : 0;
+// The slot (0 left, 1 middle, 2 right) ticked `k`-th in an entry's `slots` (its byte 1), or -1
+// past the last.
+static inline int countdown_slot(uint8_t slots, int k) {
+    const int code = k < 3 ? (slots >> (2 * k)) & 3 : 0;
     return code - 1;
 }
 
@@ -86,11 +94,43 @@ static inline bool countdown_shows(const CountdownEntry *e, uint32_t now) {
     return e->from <= now && now < e->until;
 }
 
-// The countdowns bar `bar` shows at `now`, slot by slot, into `held`: 1 + the index of the entry
-// each of its three slots holds, 0 for none. An entry takes the first of its ticked slots that no
-// earlier entry holds (the entries come in the Alerts tab's order), and waits while none is free.
+// The countdowns a bar shows, slot by slot (0 left, 1 middle, 2 right).
+typedef struct {
+    uint8_t held[3];    // 1 + the index of the entry the slot holds, 0 for none
+    uint8_t slots[3];   // the slots that entry is ticked for, in order (its byte 1)
+    uint8_t chars[3];   // the characters of its name (countdown_name_chars)
+} CountdownRow;
+
+// The countdowns bar `bar` shows at `now`, into `out`. An entry takes the first of its ticked
+// slots that no earlier entry holds (the entries come in the Alerts tab's order), and waits while
+// none is free.
 void countdown_place(const uint8_t *blob, size_t len, uint8_t bar, uint32_t now,
-                     uint8_t held[3]);
+                     CountdownRow *out);
+
+// Writes slot `slot`'s countdown at `name` characters of its name (countdown_text's `name`) into
+// the slot's measure `m`: the text width of a countdown that stands in for the slot, or the suffix
+// lane of one beside the slot's own text. status_row.c's, which measures with the SDK.
+typedef void (*CountdownSetName)(void *ctx, int slot, int name, StatusSlotMeasure *m);
+
+// Fit the countdowns of `row` into the plain status row (status_row_layout), `m` its slots'
+// measures, in `content_w` px (ADR 0010, Where it shows): the first entry first, beside the
+// others at their shortest. Where its whole text needs more room than its slot has, a countdown
+// takes the room of the next slots ticked for it that no countdown holds, which then show
+// nothing, and then shortens its name, with "…" and then without it, until it gets its whole
+// width and leaves every other slot the width it has beside the countdown's shortest text
+// (status_row_widths). Returns the slots it took the room of, bit i for slot i.
+uint8_t countdown_fit(const CountdownRow *row, int16_t content_w, StatusSlotMeasure m[3],
+                      CountdownSetName set_name, void *ctx);
+
+// Slot `slot`'s countdown, at `most` characters of its name, shortened to the most characters
+// below `most` at which its text is no wider than `room`; without its name where even one is too
+// many. For a countdown standing in for a slot that On demand shortened (status_on_demand.c).
+void countdown_fit_room(int slot, int most, int16_t room, StatusSlotMeasure m[3],
+                        CountdownSetName set_name, void *ctx);
+
+// Whether bar `bar` has an entry that hasn't ended at `now`, shown or still to come: its row
+// ticks while it does (status_row.c status_row_ticks), so an entry shows from its first minute.
+bool countdown_ahead(const uint8_t *blob, size_t len, uint8_t bar, uint32_t now);
 
 // Entry `index` (0 for the first) of the `len` bytes at `blob`, into `out`; false past the last.
 bool countdown_at(const uint8_t *blob, size_t len, int index, CountdownEntry *out);

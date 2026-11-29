@@ -204,6 +204,14 @@ uint8_t status_row_swap_short_forms(int16_t content_w, StatusSlotMeasure m[3],
     return swapped;
 }
 
+void status_row_widths(int16_t content_w, const StatusSlotMeasure m[3], int16_t out[3]) {
+    StatusSlotPlace p[3];
+    status_row_layout(content_w, m, p);
+    for (int i = 0; i < 3; i++) {
+        out[i] = status_slot_placed_w(&p[i], &m[i]);
+    }
+}
+
 int16_t status_slot_place_at(const StatusSlotMeasure *m, int16_t x, int16_t max_w,
                              StatusSlotPlace *out) {
     *out = (StatusSlotPlace) { false, false, 0, 0, 0, 0 };

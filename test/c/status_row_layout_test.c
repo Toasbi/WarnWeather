@@ -813,6 +813,21 @@ static void placed_w_pins(void) {
     expect("placed_w.text_only", status_slot_placed_w(&p[1], &text[1]), 40);
 }
 
+// Each slot's placed width in one call (status_row_widths), which the countdown alerts fit by
+// (countdown.c): typical_row's edges whole, its middle cut to the 50 px it has, and 0 for a slot
+// that doesn't show.
+static void row_widths_pins(void) {
+    StatusSlotMeasure m[3] = { { true, 10, 30, 0 }, { true, 0, 200, 0 }, { true, 10, 20, 0 } };
+    int16_t w[3];
+    status_row_widths(138, m, w);
+    expect("widths.l", w[0], 43);
+    expect("widths.m", w[1], 50);
+    expect("widths.r", w[2], 33);
+    m[1].present = false;
+    status_row_widths(138, m, w);
+    expect("widths.m_absent", w[1], 0);
+}
+
 // The short forms the slots brought (status_row_swap_short_forms), content_w 138: a
 // slot swaps where the plain row cuts or hides a text, the edges first, the wider name
 // first, the middle only where its own text is cut, each swap laid out again.
@@ -1003,6 +1018,7 @@ int main(void) {
     default_bar_date_short_form();
     place_at_matches_the_row_layout();
     placed_w_pins();
+    row_widths_pins();
     empty_row();
     typical_row();
     lone_edge_uses_full_width();

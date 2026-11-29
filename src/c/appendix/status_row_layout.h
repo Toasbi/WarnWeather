@@ -98,6 +98,10 @@ uint8_t status_row_swap_short_forms(int16_t content_w, StatusSlotMeasure m[3],
                                     const int16_t alt_w[3], uint8_t own,
                                     StatusSlotPlace plain[3]);
 
+// Each slot's width in status_row_layout() of `m` (status_slot_placed_w), into `out`: 0 for a
+// slot it doesn't show. The countdown alerts fit by it (countdown.h countdown_fit).
+void status_row_widths(int16_t content_w, const StatusSlotMeasure m[3], int16_t out[3]);
+
 // Place ONE slot's group with its left edge at content x `x`, inside a budget of
 // `max_w` px: the same fit (the text shrinks first, the suffix and the icon stay)
 // and the same placement status_row_layout() gives each of its three slots, so a

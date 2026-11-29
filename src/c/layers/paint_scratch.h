@@ -4,6 +4,7 @@
 #include "c/appendix/series.h"
 #include "c/appendix/palette.h"
 #include "c/appendix/radar_sky.h"
+#include "c/appendix/countdown.h"
 #include "c/appendix/status_line.h"
 #include "c/appendix/status_threshold.h"
 #include "c/services/health.h"
@@ -85,11 +86,14 @@ typedef struct {
 } RadarPaint;
 
 // status_row.c's refresh and draw passes: the line's packed blob and the thresholds
-// settings blob (load_pass; on emery bars 4 to 6's On demand cells behind it), and a
-// draw's On demand pass.
+// settings blob (load_pass; on emery bars 4 to 6's On demand cells behind it), the countdown
+// alerts' entries, and a draw's On demand pass.
 typedef struct {
     uint8_t            blob[STATUS_LINE_MAX_BYTES];
     uint8_t            thresh[THRESH_SCRATCH_BYTES];
+#if defined(WW_COUNTDOWNS)
+    uint8_t            countdowns[COUNTDOWN_ENTRIES_MAX_BYTES];
+#endif
     StatusOnDemandPass od;
 } StatusRowPass;
 

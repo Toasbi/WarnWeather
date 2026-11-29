@@ -225,9 +225,10 @@ build/host/date_format_test
 cc $CFLAGS test/c/time_until_test.c src/c/appendix/time_until.c -o build/host/time_until_test
 build/host/time_until_test
 # The countdown alerts (appendix/countdown.c, behind WW_COUNTDOWNS like alert_set.c's body behind
-# WW_ON_DEMAND): the entries, the slots they take and the texts they show.
+# WW_ON_DEMAND): the entries, the slots they take and how they fit there, and the texts they show.
 cc $CFLAGS -DWW_COUNTDOWNS test/c/countdown_test.c src/c/appendix/countdown.c \
-   src/c/appendix/time_until.c src/c/appendix/status_line.c -o build/host/countdown_test
+   src/c/appendix/time_until.c src/c/appendix/status_line.c src/c/appendix/status_row_layout.c \
+   -o build/host/countdown_test
 build/host/countdown_test
 # The Sleep item's two Z's (appendix/snooze.c), every area up to 40 x 25 as drawn.
 cc $CFLAGS test/c/snooze_test.c -o build/host/snooze_test

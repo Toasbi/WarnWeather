@@ -731,7 +731,8 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
     // never sends it the tuple.
     handled |= handle_alert_entries(iterator, &status_dirty);
 #if defined(WW_COUNTDOWNS)
-    // Only emery, diorite and flint show countdowns; the phone sends the tuple to no other watch.
+    // Only emery shows countdowns for now (WW_COUNTDOWNS); the phone sends the tuple to no other
+    // watch.
     handled |= handle_countdowns(iterator, &status_dirty);
 #endif
 #if defined(PBL_PLATFORM_EMERY)

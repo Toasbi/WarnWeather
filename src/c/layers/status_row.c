@@ -11,6 +11,7 @@
 #include "../appendix/theme.h"
 #include "../appendix/status_threshold.h"
 #include "../appendix/time_until.h"
+#include "../appendix/countdown.h"
 #include "../appendix/view_spec.h"   // LayoutTier (row_font)
 #include "../services/watch_services.h"
 #include "status_on_demand.h"
@@ -57,21 +58,30 @@
 #define ARROW_W 6
 #endif
 
+// The row's glyphs: each slot's, and with the countdown alerts each slot's countdown's that
+// sits after its text (glyphs[STATUS_SLOT_COUNT + i]).
+#if defined(WW_COUNTDOWNS)
+#define ROW_GLYPHS (2 * STATUS_SLOT_COUNT)
+#else
+#define ROW_GLYPHS STATUS_SLOT_COUNT
+#endif
+
 struct StatusRow {
     uint8_t line_id;
     uint8_t tier;
     GRect bounds;
     bool full_date;
-    GDrawCommandImage *glyphs[STATUS_SLOT_COUNT];
-    uint8_t glyph_icons[STATUS_SLOT_COUNT];
+    GDrawCommandImage *glyphs[ROW_GLYPHS];
+    uint8_t glyph_icons[ROW_GLYPHS];
     int16_t glyph_h;
     GColor glyph_fg;
     uint16_t content_sig;
     // The health readings its slots show (health_summary.h HEALTH_SUMMARY_*), as of the
     // last refresh: what the minute handler reads for this row (status_row_live_health).
     uint8_t live_health;
-    // Whether a slot holds a countdown (time_until.h), as of the last refresh: while one
-    // does, the row is refreshed on the minute tick (status_row_ticks).
+    // Whether a slot holds a countdown (time_until.h), or a countdown alert of its bar has not
+    // ended (countdown.h), as of the last refresh: while one does, the row is refreshed on the
+    // minute tick (status_row_ticks).
     bool counts_down;
     // On demand: the items' glyph cache, and whether any item sits on this row's
     // bar, which every refresh reads from the blob (status_on_demand_fold).
@@ -101,6 +111,40 @@ struct StatusRow {
 // reading it once per pass instead of once per weather slot avoids redundant
 // flash-backed reads across a row).
 static int s_levels_word;
+
+#if defined(WW_COUNTDOWNS)
+// The countdown alerts of a pass's bar (countdown.h), loaded with its line (load_pass): the
+// stored entries, in the scratch beside the line; the moment every text of the pass is
+// written at, and its day; and the ones the bar shows (countdown_place), none on a row
+// without a line.
+#define s_cd_blob (g_paint_scratch.row.countdowns)
+static int s_cd_len;
+static uint32_t s_cd_now;
+static int32_t s_cd_today;
+static CountdownRow s_cd;
+
+// The countdown slot `i` holds this pass, into `e`; false for none.
+static bool cd_entry(int i, CountdownEntry *e) {
+    return s_cd.held[i] && countdown_at(s_cd_blob, (size_t)s_cd_len, s_cd.held[i] - 1, e);
+}
+
+// Place the bar's countdowns, and stand each in for its slot, as a view of COUNTDOWN_SLOT_KIND,
+// where it replaces the slot's text or the slot has none.
+static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_COUNT]) {
+    s_cd_now = (uint32_t)watch_services_now();
+    const struct tm today = watch_services_localtime();
+    s_cd_today = time_until_day_of(today.tm_year + 1900, today.tm_yday);
+    s_cd_len = persist_get_countdown_entries(s_cd_blob, sizeof(s_cd_blob));
+    countdown_place(s_cd_blob, (size_t)s_cd_len, line_id, s_cd_now, &s_cd);
+    for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
+        CountdownEntry e;
+        if (cd_entry(i, &e) && ((e.flags & COUNTDOWN_REPLACE) || views[i].kind == SLOT_EMPTY)) {
+            views[i] = (StatusSlotView) { COUNTDOWN_SLOT_KIND, e.icon,
+                (uint8_t)(COUNTDOWN_HEAD_BYTES + e.len), e.text - COUNTDOWN_HEAD_BYTES };
+        }
+    }
+}
+#endif
 
 // The sunrise/sunset arrow, turned for the wind-direction arrow too: one GPath every
 // row shares. It is a static value, never allocated: draw_arrow sets its rotation and
@@ -358,6 +402,15 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
         return dir;
     } else if (slot->kind == SLOT_PLUGIN_TEXT) {
         plugin_value_text(buf, cap, slot);
+#if defined(WW_COUNTDOWNS)
+    } else if (slot->kind == COUNTDOWN_SLOT_KIND) {
+        // A countdown alert standing in (load_countdowns): its text at the pass's moment, its
+        // name whole until the draw fits it (countdown.h countdown_fit).
+        CountdownEntry e = {0};
+        size_t off = 0;
+        countdown_next((const uint8_t *)slot->value, slot->value_len, &off, &e);
+        countdown_text(buf, cap, &e, s_cd_now, s_cd_today, COUNTDOWN_NAME_WHOLE);
+#endif
     } else if (slot->kind == SLOT_EMPTY || slot->kind == SLOT_LIVE_BATTERY) {
         // Glyph battery is icon-only; SLOT_LIVE_BATTERY_PCT must NOT join this
         // arm — it renders its charge as text via format_live_value below.
@@ -424,11 +477,17 @@ static void load_thresholds(uint8_t line_id) {
 // even for a line with nothing to render.
 static int load_pass(uint8_t line_id, StatusSlotView out[STATUS_SLOT_COUNT]) {
     load_thresholds(line_id);
+#if defined(WW_COUNTDOWNS)
+    memset(&s_cd, 0, sizeof(s_cd));
+#endif
     int len = persist_get_status_line(line_id, s_blob_scratch, sizeof(s_blob_scratch));
     if (len <= 0) { return 0; }
     if (status_line_slots(s_blob_scratch, (size_t)len, out) != STATUS_SLOT_COUNT) {
         return 0;
     }
+#if defined(WW_COUNTDOWNS)
+    load_countdowns(line_id, out);
+#endif
     return len;
 }
 
@@ -488,6 +547,16 @@ static void resolve_slot(const StatusRow *row, const StatusSlotView *view,
     // blob read, while one left unwritten on some paths is the uninitialised-read
     // bug this struct exists to make impossible.
     out->look = status_threshold_look(s_thresh_scratch, thresh_kind, out->level);
+#if defined(WW_COUNTDOWNS)
+    out->cd_name = COUNTDOWN_NAME_WHOLE;
+    out->cd_floor_w = 0;
+    out->tail_w = 0;
+    // A countdown alert's stand-in has no ThreshKind, so no box, and is bold by its own Bold
+    // (countdown.h, byte 0 of its entry).
+    if (view->kind == COUNTDOWN_SLOT_KIND) {
+        out->look.bold = ((uint8_t)view->value[0] & COUNTDOWN_BOLD) != 0;
+    }
+#endif
 }
 
 // Resolve all three slots of an already-loaded pass (load_pass filled `views`). The
@@ -511,7 +580,7 @@ StatusRow *status_row_create(uint8_t line_id) {
 
 void status_row_destroy(StatusRow *row) {
     if (!row) { return; }
-    for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
+    for (int i = 0; i < ROW_GLYPHS; i++) {
         status_row_icons_destroy(row->glyphs[i]);
     }
     status_on_demand_release(&row->od);
@@ -543,6 +612,25 @@ bool status_row_ticks(const StatusRow *row) {
 // week did, putting HealthService reads back on every tick of the strip for every
 // health-enabled user. A health slot's threshold is judged on its own reading
 // (status_threshold_kind_for_slot), so these bits cover that too.
+#if defined(WW_COUNTDOWNS)
+// Fold the countdowns the row shows into its signature: each slot's entry, its bytes (its
+// window, look and slots), and its text at the pass's moment, which moves each minute, and
+// each second while it counts in seconds.
+static uint16_t cd_fold(uint16_t sig) {
+    for (uint8_t i = 0; i < STATUS_SLOT_COUNT; i++) {
+        CountdownEntry e;
+        if (!cd_entry(i, &e)) { continue; }
+        char text[COUNTDOWN_SHOWN_MAX + 1];
+        countdown_text(text, sizeof(text), &e, s_cd_now, s_cd_today, COUNTDOWN_NAME_WHOLE);
+        sig = sig_fold(sig, &i, 1);
+        sig = sig_fold(sig, (const uint8_t *)e.text - COUNTDOWN_HEAD_BYTES,
+                       COUNTDOWN_HEAD_BYTES + e.len);
+        sig = sig_fold(sig, (const uint8_t *)text, strlen(text));
+    }
+    return sig;
+}
+#endif
+
 static uint8_t live_health_bit(uint8_t kind) {
 #if defined(PBL_HEALTH)
     switch (kind) {
@@ -643,6 +731,10 @@ bool status_row_refresh(StatusRow *row) {
                 row->counts_down = true;
             }
         }
+#if defined(WW_COUNTDOWNS)
+        sig = cd_fold(sig);
+        row->counts_down |= countdown_ahead(s_cd_blob, (size_t)s_cd_len, row->line_id, s_cd_now);
+#endif
     }
     if (has_drawn_sun) {
         uint8_t sun_event_start_type = (uint8_t)persist_get_sun_event_start_type();
@@ -667,16 +759,30 @@ static int16_t icon_target_h(const StatusRow *row, int content_h) {
     return target_h;
 }
 
+// The icon glyph `i` of the row draws (ROW_GLYPHS): slot i's, or a countdown's after the text
+// of slot i - STATUS_SLOT_COUNT.
+static uint8_t glyph_wanted(const StatusSlotView *views, int i) {
+#if defined(WW_COUNTDOWNS)
+    if (i >= STATUS_SLOT_COUNT) {
+        CountdownEntry e;
+        i -= STATUS_SLOT_COUNT;
+        return views[i].kind != COUNTDOWN_SLOT_KIND && cd_entry(i, &e) ? e.icon
+            : STATUS_ICON_NONE;
+    }
+#endif
+    return views[i].kind != SLOT_EMPTY ? views[i].icon : STATUS_ICON_NONE;
+}
+
 // `views` are the caller's already-walked slots (load_pass filled them), `target_h`
 // the row's icon tier (icon_target_h); glyph_icons[] tracks the PACKED icon.
 static void ensure_glyphs(StatusRow *row, const StatusSlotView *views, int16_t target_h) {
     GColor fg = theme_fg();
     bool env_changed = target_h != row->glyph_h || !gcolor_equal(fg, row->glyph_fg);
-    for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
+    for (int i = 0; i < ROW_GLYPHS; i++) {
         // An id with no glyph (NONE, the drawn sun arrow and battery, the text-only ids
         // such as PRESSURE) has no drawing and loads as NULL (status_row_icons.c), so its
         // slot reserves no icon width for it: the drawn ones measure their own.
-        uint8_t wanted = views[i].kind != SLOT_EMPTY ? views[i].icon : STATUS_ICON_NONE;
+        uint8_t wanted = glyph_wanted(views, i);
         if (!env_changed && wanted == row->glyph_icons[i]) { continue; }
         status_row_icons_destroy(row->glyphs[i]);
         // The city's weather glyph loads as that glyph (status_line.h STATUS_ICON_CITY_GLYPH).
@@ -770,6 +876,67 @@ static void swap_in_short_forms(const StatusRow *row, StatusRowSlot slots[STATUS
     }
 }
 
+#if defined(WW_COUNTDOWNS)
+// What cd_set_name measures with: a draw's slots, the row's fonts and its content width.
+typedef struct {
+    const StatusRow *row;
+    StatusRowSlot *slots;
+    const GFont *fonts;
+    int16_t content_w;
+} CdFit;
+
+// countdown.h CountdownSetName: slot i's countdown at `name` characters of its name. A stand-in's
+// text and its width, and without its name its floor, which On demand may shorten it to; or the
+// countdown after the slot's text, at the end of its suffix lane: its icon, then its text, after
+// the wind arrow, or after an icon with no text beside it.
+static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
+    const CdFit *f = ctx;
+    CountdownEntry e;
+    if (!cd_entry(i, &e)) { return; }
+    StatusRowSlot *s = &f->slots[i];
+    char tail[COUNTDOWN_SHOWN_MAX + 1];
+    const bool stands_in = s->slot.kind == COUNTDOWN_SLOT_KIND;
+    char *text = stands_in ? s->text : tail;
+    countdown_text(text, sizeof(tail), &e, s_cd_now, s_cd_today, name);
+    const int16_t w = status_row_text_w(text, f->fonts[(e.flags & COUNTDOWN_BOLD) != 0],
+                                        f->content_w, f->row->bounds.size.h);
+    s->cd_name = (int8_t)name;
+    if (stands_in) {
+        m->text_w = w;
+        m->present = m->icon_w > 0 || w > 0;
+        if (name == 0 && s_cd.chars[i] > 0) { s->cd_floor_w = w; }
+        return;
+    }
+    GDrawCommandImage *glyph = f->row->glyphs[STATUS_SLOT_COUNT + i];
+    const int16_t icon_w = glyph ? gdraw_command_image_get_bounds_size(glyph).w : 0;
+    const int lead = s->dir >= 0 ? ARROW_H + STATUS_ROW_ICON_TEXT_GAP
+        : m->text_w == 0 && m->icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0;
+    s->tail_w = status_group_w(icon_w, w, 0);
+    m->suffix_w = (int16_t)(lead + s->tail_w);
+}
+
+// Slot i's countdown after its text, its `s->tail_w` from `x`: its icon, then its text, in the
+// slot's ink (the caller set the text colour).
+static void draw_tail(GContext *ctx, const StatusRow *row, int i, const StatusRowSlot *s,
+                      int16_t x, int glyph_cy, int text_y, int16_t text_h, const GFont fonts[2],
+                      StatusPaint paint) {
+    CountdownEntry e;
+    if (!cd_entry(i, &e)) { return; }
+    const int16_t end = (int16_t)(x + s->tail_w);
+    GDrawCommandImage *glyph = row->glyphs[STATUS_SLOT_COUNT + i];
+    if (glyph) {
+        status_row_icons_draw(ctx, glyph, x, glyph_cy, paint);
+        x = (int16_t)(x + gdraw_command_image_get_bounds_size(glyph).w + STATUS_ROW_ICON_TEXT_GAP);
+    }
+    if (x >= end) { return; }
+    char text[COUNTDOWN_SHOWN_MAX + 1];
+    countdown_text(text, sizeof(text), &e, s_cd_now, s_cd_today, s->cd_name);
+    graphics_draw_text(ctx, text, fonts[(e.flags & COUNTDOWN_BOLD) != 0],
+                       GRect(x, text_y, end - x, text_h), GTextOverflowModeTrailingEllipsis,
+                       GTextAlignmentLeft, NULL);
+}
+#endif
+
 // The shared arrow (s_arrow), turned to `angle`, centred on `at` and drawn in `ink`,
 // outline and fill: the sunrise/sunset arrow and the wind-direction arrow.
 static void draw_arrow(GContext *ctx, int32_t angle, GPoint at, GColor ink) {
@@ -816,6 +983,15 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
         resolve_slot(row, &views[i], &slots[i], i);
         measures[i] = measure_slot(row, i, &slots[i], fonts, content_w, charging);
     }
+#if defined(WW_COUNTDOWNS)
+    // The countdowns first: their names give way before any other slot's text does, and a
+    // slot a countdown takes the room of shows nothing, not even its short form.
+    CdFit cd_fit = { row, slots, fonts, content_w };
+    const uint8_t took = countdown_fit(&s_cd, content_w, measures, cd_set_name, &cd_fit);
+    for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
+        if ((took >> i) & 1u) { slots[i].alt[0] = '\0'; }
+    }
+#endif
     // Its scratch is the layout's own places, which status_on_demand_layout overwrites.
     StatusSlotPlace places[STATUS_SLOT_COUNT];
     swap_in_short_forms(row, slots, fonts, measures, places, content_w);
@@ -854,6 +1030,17 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
     };
     status_on_demand_layout(&row->od, &s_od_pass, &od_env, slots, measures, places,
                             content_w);
+#if defined(WW_COUNTDOWNS)
+    // A countdown standing in for a slot On demand shortened (its elastic member) shortens its
+    // name again, to the width the layout gives its text.
+    for (int c = 0; c < STATUS_SLOT_COUNT; c++) {
+        if (slots[c].slot.kind == COUNTDOWN_SLOT_KIND && places[c].text_visible
+                && places[c].text_w < measures[c].text_w) {
+            countdown_fit_room(c, slots[c].cd_name, places[c].text_w, measures, cd_set_name,
+                               &cd_fit);
+        }
+    }
+#endif
 
     // Threshold-highlight pass: paint each crossed slot's box — an outline, or a
     // filled box + outline — UNDER its icon + text (calendar today-box precedent),
@@ -919,14 +1106,23 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
         // text and its glyph legible OVER the fill, and an arrow in the foreground
         // colour would disappear into it. The measure has the final say: a wind slot
         // in its last short form (On demand) drops the arrow's lane. A lane is
-        // reserved only for a slot with a heading (measure_slot: dir >= 0), so
-        // suffix_w > 0 says there is one.
-        if (places[i].text_visible && measures[i].suffix_w > 0) {
+        // reserved only for a slot with a heading (measure_slot: dir >= 0), so a suffix
+        // wider than the countdown after the text says there is one.
+        if (places[i].text_visible && measures[i].suffix_w > STATUS_ROW_TAIL_W(&slots[i])) {
             // Centred in its ARROW_H-square lane, seated on the same cap centre the
             // icons, the battery glyph and the sun arrow all co-centre on.
             draw_arrow(ctx, (int32_t)((TRIG_MAX_ANGLE
                            * status_dir_turn_sixteenths(slots[i].dir)) / 16),
                        GPoint(x0 + places[i].suffix_x + ARROW_H / 2, glyph_cy), ink);
         }
+#if defined(WW_COUNTDOWNS)
+        // A countdown beside the slot's text (Replace slot text off) ends the suffix lane.
+        if (slots[i].tail_w > 0) {
+            draw_tail(ctx, row, i, &slots[i], (int16_t)(x0 + places[i].suffix_x
+                          + measures[i].suffix_w - slots[i].tail_w),
+                      glyph_cy, text_y, (int16_t)(row->bounds.size.h - text_y_rel), fonts,
+                      paints[i]);
+        }
+#endif
     }
 }

@@ -1,5 +1,4 @@
 #include "countdown.h"
-#include "status_line.h"
 #include "time_until.h"
 
 // Only the body is guarded, the includes stay above it: waf's dependency scanner does not
@@ -71,19 +70,98 @@ bool countdown_at(const uint8_t *blob, size_t len, int index, CountdownEntry *ou
 }
 
 void countdown_place(const uint8_t *blob, size_t len, uint8_t bar, uint32_t now,
-                     uint8_t held[3]) {
-    held[0] = held[1] = held[2] = 0;
+                     CountdownRow *out) {
+    memset(out, 0, sizeof(*out));
     size_t off = 0;
     CountdownEntry e;
     for (int i = 1; countdown_next(blob, len, &off, &e); i++) {
         if (countdown_bar(&e) != bar || !countdown_shows(&e, now)) { continue; }
-        for (int k = 0, s; (s = countdown_slot(&e, k)) >= 0; k++) {
-            if (!held[s]) {
-                held[s] = (uint8_t)i;
+        for (int k = 0, s; (s = countdown_slot(e.slots, k)) >= 0; k++) {
+            if (!out->held[s]) {
+                out->held[s] = (uint8_t)i;
+                out->slots[s] = e.slots;
+                out->chars[s] = (uint8_t)countdown_name_chars(&e);
                 break;
             }
         }
     }
+}
+
+// Whether slot c's countdown crowds the row: its slot doesn't get its whole width, or another
+// slot gets less than `base` (its width beside the countdown at its shortest).
+static bool crowds(int16_t content_w, const StatusSlotMeasure m[3], int c,
+                   const int16_t base[3]) {
+    int16_t w[3];
+    status_row_widths(content_w, m, w);
+    for (int i = 0; i < 3; i++) {
+        const int16_t want = i == c ? status_group_w(m[c].icon_w, m[c].text_w, m[c].suffix_w)
+            : base[i];
+        if (w[i] < want) { return true; }
+    }
+    return false;
+}
+
+// Slot c's countdown at the most characters of its name below `most` at which it fits: its text
+// no wider than `room` where that is 0 or more, else crowding the row no more than `base` lets
+// it; without its name where not even one character fits.
+static void shorten(int c, int most, int16_t room, const int16_t *base, int16_t content_w,
+                    StatusSlotMeasure m[3], CountdownSetName set_name, void *ctx) {
+    int best = 0;
+    for (int lo = 1, hi = most - 1; lo <= hi;) {
+        const int mid = (lo + hi) >> 1;
+        set_name(ctx, c, mid, &m[c]);
+        if (room >= 0 ? m[c].text_w > room : crowds(content_w, m, c, base)) {
+            hi = mid - 1;
+        } else {
+            best = mid;
+            lo = mid + 1;
+        }
+    }
+    set_name(ctx, c, best, &m[c]);
+}
+
+uint8_t countdown_fit(const CountdownRow *row, int16_t content_w, StatusSlotMeasure m[3],
+                      CountdownSetName set_name, void *ctx) {
+    uint8_t took = 0;
+    for (int i = 0; i < 3; i++) {
+        if (row->held[i]) { set_name(ctx, i, 0, &m[i]); }
+    }
+    for (uint8_t done = 0;;) {
+        int c = -1;
+        for (int i = 0; i < 3; i++) {
+            if (row->held[i] > done && (c < 0 || row->held[i] < row->held[c])) { c = i; }
+        }
+        if (c < 0) { return took; }
+        done = row->held[c];
+        int16_t base[3];
+        status_row_widths(content_w, m, base);
+        set_name(ctx, c, row->chars[c], &m[c]);
+        for (int k = 0, t; (t = countdown_slot(row->slots[c], k)) >= 0
+                 && crowds(content_w, m, c, base); k++) {
+            if (!row->held[t]) {
+                m[t] = (StatusSlotMeasure) {0};
+                base[t] = 0;
+                took |= (uint8_t)(1u << t);
+            }
+        }
+        if (crowds(content_w, m, c, base)) {
+            shorten(c, row->chars[c], -1, base, content_w, m, set_name, ctx);
+        }
+    }
+}
+
+void countdown_fit_room(int slot, int most, int16_t room, StatusSlotMeasure m[3],
+                        CountdownSetName set_name, void *ctx) {
+    shorten(slot, most, room, NULL, 0, m, set_name, ctx);
+}
+
+bool countdown_ahead(const uint8_t *blob, size_t len, uint8_t bar, uint32_t now) {
+    size_t off = 0;
+    CountdownEntry e;
+    while (countdown_next(blob, len, &off, &e)) {
+        if (countdown_bar(&e) == bar && now < e.until) { return true; }
+    }
+    return false;
 }
 
 bool countdown_in_seconds(const CountdownEntry *e, uint32_t now) {

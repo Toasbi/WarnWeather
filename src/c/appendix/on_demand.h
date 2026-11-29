@@ -273,7 +273,8 @@ void od_layout(int16_t content_w, const OdSlotIn slots[3], const OdSideIn sides[
 // every weather alert take it). Rain never merges into a slot, but an item its slot merged
 // would take nothing: that slot already shows it. Where a side's slot is taken, od_layout()
 // stands its merged alert in for it, and the Battery item for a battery slot, as for any
-// slot it hides.
+// slot it hides. Nor does rain take a slot that holds a countdown alert: it covers a slot's
+// own text, and a countdown is an alert of its own (docs/adr/0010).
 static inline bool od_side_replaces(const OdSideIn *side) {
     for (int i = 0; i < side->n; i++) {
         if (side->rank[i] == OD_RAIN && i + 1 != side->merged) { return true; }
@@ -282,9 +283,14 @@ static inline bool od_side_replaces(const OdSideIn *side) {
 }
 
 // Empty the own slot (0 left, 2 right) of each side od_side_replaces() names, in
-// `slots`, od_layout()'s input.
-static inline void od_replace_slots(OdSlotIn slots[3], const OdSideIn sides[2]) {
+// `slots`, od_layout()'s input, but a slot in `keep` (bit i for slot i): one that holds a
+// countdown alert.
+static inline void od_replace_slots(OdSlotIn slots[3], const OdSideIn sides[2],
+                                    uint8_t keep) {
     for (int d = 0; d < 2; d++) {
-        if (od_side_replaces(&sides[d])) { slots[d ? 2 : 0] = (OdSlotIn) { .n = 0 }; }
+        const int own = d ? 2 : 0;
+        if (!((keep >> own) & 1u) && od_side_replaces(&sides[d])) {
+            slots[own] = (OdSlotIn) { .n = 0 };
+        }
     }
 }
