@@ -333,19 +333,26 @@
      * @param {Object} reading A reading whose shape is a number's (takesDecimals).
      * @param {string} format '', bare or short (formatFor). @param {string} dec A Decimals choice.
      * @returns {?NumberParts} Its number in that format: Auto with its marks, bare and short with
-     *   its sign alone; null in Auto where its short text is words beside the number, which it
-     *   is written as (numberText).
+     *   its sign alone, and no sign where its digits write a zero ('-0.3°C' with no decimals is
+     *   '0°C'); null in Auto where its short text is words beside the number, which it is written
+     *   as (numberText).
      */
     function numberParts(reading, format, dec) {
         var number = numberIn(reading);
         var sign = number.lead.replace(/[^+\-−]/g, '');
+        var parts;
         if (format === 'short') {
-            return {lead: sign, digits: shortNumber(Math.abs(number.value), dec, number.point), trail: '',
+            parts = {lead: sign, digits: shortNumber(Math.abs(number.value), dec, number.point), trail: '',
                 point: number.point};
+        } else if (format === 'bare') {
+            parts = {lead: sign, digits: digitsOf(number, dec), trail: '', point: number.point};
+        } else if (!number.fromText && pluginValues.oneLine(reading.short)) {
+            return null;
+        } else {
+            parts = {lead: number.lead, digits: digitsOf(number, dec), trail: number.trail, point: number.point};
         }
-        if (format === 'bare') { return {lead: sign, digits: digitsOf(number, dec), trail: '', point: number.point}; }
-        if (!number.fromText && pluginValues.oneLine(reading.short)) { return null; }
-        return {lead: number.lead, digits: digitsOf(number, dec), trail: number.trail, point: number.point};
+        if (!/[1-9]/.test(parts.digits)) { parts.lead = parts.lead.replace(/[+\-−]/g, ''); }
+        return parts;
     }
 
     /**

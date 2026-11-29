@@ -117,6 +117,13 @@ test('Format and Decimals write a number, its marks and sign kept', () => {
     [{ number: -2.345 }, '', '2', '-2.35'],
     [{ number: 1.005 }, '', '2', '1.01'],
     [{ number: 0.125 }, '', '2', '0.13'],
+    // No sign where the digits write a zero.
+    [{ number: -0.3, unit: '°C' }, '', '0', '0°C'],
+    [{ short: '+0.04%' }, '', '1', '0.0%', 'nor a plus'],
+    [{ short: '-€0.004' }, '', '2', '€0.00', 'a currency kept'],
+    [{ short: '-0.04%' }, 'bare', '1', '0.0'],
+    [{ number: -0.3 }, 'short', '0', '0'],
+    [{ number: -0.3 }, '', '', '-0.3', 'As sent: its sign kept'],
     // Bare: the number alone, its sign kept.
     [{ short: '+0.39%' }, 'bare', '', '+0.39'],
     [{ short: '-€2.31' }, 'bare', '', '-2.31'],
