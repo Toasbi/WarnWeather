@@ -218,6 +218,25 @@ README.md.
 - Put JSDoc (`@param`/`@returns`) on new JS functions; this project has no TypeScript.
 - Prefer `Boolean(value)` over `!!value`.
 
+### Settings page texts
+
+New and changed texts on the settings page (labels, hints, notes, errors and the tips on "New
+in this update") follow the content style of PatternFly, Red Hat's open source design system
+(https://www.patternfly.org/content-design/overview/). The rules that come up most:
+
+- Sentence case for every label, title and button: "Add value", "Slot text".
+- Write to the user as "you", in the active voice, with the goal first: "To insert a preset,
+  select it and tap Done."
+- "Select" an option, "tap" a button or a link, "enter" text in a field, each named as the page
+  labels it.
+- Numerals for numbers ("up to 4 values"), contractions ("can't", "doesn't") and "for example"
+  in place of "e.g.".
+- A comma before the "and" or "or" that ends a list of three or more: "Calendar, Phone, and
+  Music". `config-ui/lib/html.js` `andList` writes a list built from names that way.
+- An error says what happened and how to fix it: "WarnWeather couldn't load your plugins. To
+  try again, close the settings and open them again."
+- Bold marks what the watch shows ("On the watch: **AAPL $190**"), never a label or a button.
+
 ## Weather plugins (`plugins/`)
 
 The weather plugins are plugin-only pbws for the Pebble app's plugin system, which is on for
