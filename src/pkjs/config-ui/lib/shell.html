@@ -558,6 +558,21 @@
   /* "(Recommended)" marker appended to a select option's name (recommendFrom resolver) */
   .ssel-rec { color: var(--link); font-weight: 800; white-space: nowrap; }
   .ssel-none { padding: 14px 13px; font: 600 13px 'Inter', sans-serif; color: var(--faint); }
+  /* A select of pictures in a grid (engine item.pickGrid: the Plugin value's Icon row): each
+     option a tile, its picture over its name, as many to a row as fit at 66px (four on a phone,
+     five on a wider one), each group's tiles under its header and its note under them. The
+     tile picked takes the accent's frame. */
+  dialog#modal .psheet .isel-list.ssel-gridlist { background: var(--card); padding-bottom: 8px; }
+  .ssel-gridlist .ssel-group { border-top: none; padding: 14px 20px 4px; font: 800 11.5px 'Inter', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  .ssel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; padding: 6px 16px 10px; }
+  .ssel-opt.ssel-tile, .ssel-opt.ssel-tile:last-child { flex-direction: column; justify-content: flex-start; gap: 6px; width: auto; min-width: 0; min-height: 62px; padding: 10px 3px 8px; border: 1px solid var(--ctl-line); border-radius: 10px; background: var(--ctl); color: var(--lbl); font: 400 10.5px/1.2 'Inter', sans-serif; text-align: center; }
+  .ssel-opt.ssel-tile.on { background: var(--ctl); border-color: #FA4A35; box-shadow: inset 0 0 0 1px #FA4A35; }
+  .ssel-tile-pic { display: flex; align-items: center; justify-content: center; height: 26px; font-size: 16px; color: var(--hint); }
+  .ssel-tile-pic svg { width: 26px; height: 26px; color: var(--lbl); }
+  .ssel-tile-name { max-width: 100%; overflow-wrap: break-word; word-wrap: break-word; }
+  .ssel-grid-note { padding: 0 20px 6px; font: 500 12px/1.35 'Inter', sans-serif; color: var(--hint); }
+  .sel-wrap .sel-pic { flex: none; display: inline-flex; width: 18px; height: 18px; }
+  .sel-wrap .sel-pic svg { width: 18px; height: 18px; color: var(--lbl); }
   /* checklist control (lib/checklist.js renderChecklist): plain rows, no cards, under one
      .subhdr.grp sub-header that also carries the columns' captions (.chk-caps) right over
      their ticks: a caption and a tick share one fixed width, and the header and the rows

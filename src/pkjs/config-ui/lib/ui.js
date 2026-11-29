@@ -154,10 +154,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * trigger; the screen editor's Rows and Size).
    * @param {string} label What it shows.
    * @param {Object} at Its attributes (what a tap does, its accessible name, aria-haspopup).
+   * @param {string} [picture] Its picture's markup, before the label (the icon a select of
+   *   pictures shows); an <i>, so the engine's relabel finds the label as the button's first span.
    * @returns {string} Markup
    */
-  function dropdown(label, at) {
-    return '<button type="button" class="sel-wrap"' + attrs(at) + '><span>' + esc(label)
+  function dropdown(label, at, picture) {
+    return '<button type="button" class="sel-wrap"' + attrs(at) + '>'
+      + (picture ? '<i class="sel-pic" aria-hidden="true">' + picture + '</i>' : '') + '<span>' + esc(label)
       + '</span><i class="sel-chev"></i></button>';
   }
 

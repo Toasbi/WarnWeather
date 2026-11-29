@@ -410,8 +410,8 @@ test('snapshot reports the Plugin value slots\' Looks and icons by their choice,
   pv.LOOKS.forEach((look) => assert.strictEqual(snap('plug', look).pluginValueLooks, look));
   assert.deepEqual([snap('Grandma\'s lamp').pluginValueIcons, snap('plug', 'Grandma\'s lamp').pluginValueLooks],
     ['switch', 'text'], 'never a text of the user\'s');
-  assert.strictEqual(HEAVIEST_PLUGIN_SLOTS.length, Object.keys(pv.ICON_FORMS).length + 1,
-    'the heaviest header has a slot for each icon, and one in the Text look');
+  assert.strictEqual(HEAVIEST_ICONS.length, HEAVIEST_PLUGIN_SLOTS.length - 1,
+    'the heaviest header draws an icon in each of its slots but the one in the Text look');
 });
 
 test('buildSettingsSnapshot includes radarMode (default graph)', () => {
@@ -665,15 +665,24 @@ const HEAVIEST_SETTINGS = {
   savedLocation1: PLACE('Sydney'), savedLocation2: PLACE('Perth'), savedLocation3: PLACE('Hobart')
 };
 // The Plugin value's icons, in the Icon row's order (plugin-values.js ICON_FORMS).
-const ICON_NAMES = Object.keys(require('../../../src/pkjs/status-bars/domain/plugin-values.js').ICON_FORMS);
-// A slot on the Plugin value for each icon, each with a source and that icon, and one in the
-// Text look, so the icons field reports every name: each slot's code is two letters shorter
-// than phone_battery's, and the names outweigh that.
+const PLUGIN_VALUES = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+const ICON_NAMES = Object.keys(PLUGIN_VALUES.ICON_FORMS);
+// Eight slots on the Plugin value, each with a source: each slot's code is two letters shorter
+// than phone_battery's, and an icon's name outweighs that.
 const HEAVIEST_PLUGIN_SLOTS = ['statusForecastLeft', 'statusForecastMid', 'statusForecastRight',
   'statusTopLeft', 'statusTopMid', 'statusTopRight', 'statusHealthLeft', 'statusHealthMid'];
-// Each icon in a Look with one, the first alone; the last slot in the Text look.
+/**
+ * @param {string[]} names Icons' names.
+ * @returns {string[]} The same, longest first.
+ */
+const longestFirst = (names) => names.slice().sort((a, b) => b.length - a.length);
+// The icons the slots draw: the first alone, in the Icon look, which takes an icon that turns, so
+// the longest of those; the next six the longest of the rest; the last slot in the Text look. So
+// every Look reports, and the icons field is as long as eight slots make it.
+const HEAVIEST_ICONS = longestFirst(PLUGIN_VALUES.iconsThat(true)).slice(0, 1)
+  .concat(longestFirst(PLUGIN_VALUES.iconsThat(false)).slice(0, HEAVIEST_PLUGIN_SLOTS.length - 2));
 HEAVIEST_PLUGIN_SLOTS.forEach((slot, i) => {
-  Object.assign(HEAVIEST_SETTINGS, pluginSlot(slot, ICON_NAMES[i], i ? null : 'icon'));
+  Object.assign(HEAVIEST_SETTINGS, pluginSlot(slot, HEAVIEST_ICONS[i], i ? null : 'icon'));
 });
 // The same watch on a custom layout: the six custom fields report too, each on its
 // widest realistic number (three views, every one with a stacked order and a non-zero
@@ -1145,7 +1154,8 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // icons (seven slots, one with each icon, in place of one icon) made it 3438 of 4096,
 // headroom 658. Their Looks made it 3469 of 4096, headroom 627. Their Label's field and the
 // Tide icon made it 3497 of 4096, headroom 599. Open-Meteo's weather model made it 3541 of 4096,
-// headroom 555.
+// headroom 555. Later fields made it 3694 of 4096, headroom 402. The Icon row's 41 icons (the
+// fixture's eight slots on the longest names they can draw) made it 3740 of 4096, headroom 356.
 test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYTES', () => {
   const cap = Number(/const MAX_SETTINGS_BYTES = (\d+)/.exec(ingestSettingsSchema().ts)[1]);
   assert.equal(cap, 4096, 'read the cap from the function, do not pin a stale copy here');
@@ -1166,8 +1176,9 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
     [3, 48, 48], 'the graph styles report');
   assert.deepEqual([settings.pluginValueSlots, settings.pluginValueLooks, settings.pluginValueIcons,
     settings.pluginValueLabel],
-  [HEAVIEST_PLUGIN_SLOTS.length, 'both,text,icon', ICON_NAMES.join(','), false],
-  'every Plugin value slot of the fixture reports, with every Look and every icon, and no label: false is longer');
+  [HEAVIEST_PLUGIN_SLOTS.length, 'both,text,icon', ICON_NAMES.filter((name) => HEAVIEST_ICONS.includes(name)).join(','),
+    false],
+  'every Plugin value slot of the fixture reports, with every Look and the icons it draws, and no label: false is longer');
 
   // Measured as the ingest measures it: JSON.stringify(batch.settings).length.
   const header = JSON.stringify(settings).length;

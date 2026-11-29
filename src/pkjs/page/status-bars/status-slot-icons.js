@@ -40,7 +40,9 @@
 // and the sun and moon slots (sky-slots.js iconOf), which the watch draws from drawings made for
 // them (scripts/pixel-icons/THIRD_PARTY.md):
 //   twilight     -> Lucide's sunset (DUSK: a half sun over the horizon, an arrow down; the
-//                   samples read a dusk; the watch draws DAWN, Lucide's sunrise, before a dawn)
+//                   samples read a dusk)
+//   dawn         -> Lucide's sunrise (DAWN, the watch's before a dawn: the arrow up; the Plugin
+//                   value's Dawn icon)
 //   dayLength    -> condition-icons.js' Clear sun (DAY_LENGTH draws the Clear sun's drawing)
 //   moonNew .. moonWanCres -> the Moon phase's eight phases as the north sees them (MOON_NEW ..
 //                   MOON_WAN_CRES), drawn as the watch draws them: the moon's outline with its lit
@@ -54,7 +56,7 @@
 //   bluetoothOff        -> Tabler's bluetooth-off: the rune above, struck through (BT_OFF)
 //   plug                -> Lucide's plug (PLUG): Lucide (https://lucide.dev), ISC License,
 //                          Copyright (c) 2026 Lucide Icons and Contributors (and twilight's
-//                          sunset above)
+//                          sunset and dawn's sunrise above)
 //   tide                -> drawn after the watch's own drawing (TIDE): a wave curling over,
 //                          a ripple under it
 // The other outlines follow Tabler Icons (https://tabler.io/icons), MIT License,
@@ -209,6 +211,10 @@
             '<path d="M12 10V2"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/>'
             + '<path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m16 6-4 4-4-4"/>'
             + '<path d="M16 18a4 4 0 0 0-8 0"/>'),
+        dawn: svg24(OUTLINE,
+            '<path d="M12 2v8"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/>'
+            + '<path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m8 6 4-4 4 4"/>'
+            + '<path d="M16 18a4 4 0 0 0-8 0"/>'),
         dayLength: CONDITION.svg('SUN'),
         moonNew: svg24(OUTLINE, '<circle cx="12" cy="12" r="8.5" stroke-dasharray="1.6 2.4"/>'),
         moonWaxCres: moonLit('M12 3.5A8.5 8.5 0 0 1 12 20.5A4.25 8.5 0 0 0 12 3.5Z'),
@@ -256,15 +262,22 @@
 
     // The outline of each status icon a slot draws by the id its bake packs, by the icon's name
     // (status-line-catalog.js ICONS): the Moon phase's phases (slot-text.js moonIcon) and the Plugin
-    // value's forms (plugin-values.js iconId), whose Bluetooth on, Phone and Calendar are the slots'
-    // own. The same by the id, as the bake packs it.
+    // value's icons (plugin-values.js iconId), its own forms and the other slots' drawings it can
+    // take. The same by the id, as the bake packs it, with the weather condition's glyphs
+    // (condition-icons.js, the COND_ ids).
     var OUTLINE_NAMES = {MOON_NEW: 'moonNew', MOON_WAX_CRES: 'moonWaxCres', MOON_FIRST_QTR: 'moonFirstQtr',
         MOON_WAX_GIB: 'moonWaxGib', MOON_FULL: 'moonFull', MOON_WAN_GIB: 'moonWanGib', MOON_LAST_QTR: 'moonLastQtr',
         MOON_WAN_CRES: 'moonWanCres', PV_SWITCH: 'switchOn', PV_SWITCH_OFF: 'switchOff', PV_WIFI: 'wifi',
         PV_WIFI_OFF: 'wifiOff', PV_BT: 'bluetooth', PV_BT_OFF: 'bluetoothOff', PV_PLUG: 'plug', PV_PHONE: 'phoneBattery',
-        PV_CALENDAR: 'countdown', PV_TIDE: 'tide'};
+        PV_CALENDAR: 'countdown', PV_TIDE: 'tide', TEMP: 'temp', DEWPOINT: 'dew', UV: 'uv', WIND: 'wind', GUST: 'gust',
+        AQI: 'aqi', POLLEN: 'pollen', DAWN: 'dawn', DUSK: 'twilight', STEPS: 'steps', DISTANCE: 'distance',
+        SLEEP: 'sleep', HR: 'hr'};
     var OUTLINE_OF_ICON = {};
-    Object.keys(OUTLINE_NAMES).forEach(function (name) { OUTLINE_OF_ICON[STATUS_ICONS[name]] = OUTLINE_NAMES[name]; });
+    Object.keys(OUTLINE_NAMES).forEach(function (name) { OUTLINE_OF_ICON[STATUS_ICONS[name]] = ICONS[OUTLINE_NAMES[name]]; });
+    CONDITION.KEYS.forEach(function (key) {
+        var id = STATUS_ICONS['COND_' + key];
+        if (id !== undefined) { OUTLINE_OF_ICON[id] = CONDITION.svg(key); }
+    });
 
     /**
      * The page's outline of a status icon a slot draws by the id its bake packs (OUTLINE_OF_ICON):
@@ -273,8 +286,7 @@
      * @returns {?string} Its <svg>; null for an id with none here (a text-only look's).
      */
     function outlineOfIcon(id) {
-        var key = OUTLINE_OF_ICON[id];
-        return key ? ICONS[key] : null;
+        return OUTLINE_OF_ICON[id] || null;
     }
 
     // Register into the engine's icon registry when it is there: always on the page
@@ -314,6 +326,7 @@
         P.icons.register('plug', ICONS.plug);
         P.icons.register('tide', ICONS.tide);
         P.icons.register('twilight', ICONS.twilight);
+        P.icons.register('dawn', ICONS.dawn);
         P.icons.register('dayLength', ICONS.dayLength);
         P.icons.register('moonNew', ICONS.moonNew);
         P.icons.register('moonWaxCres', ICONS.moonWaxCres);

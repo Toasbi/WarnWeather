@@ -193,8 +193,10 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
   global.INJECTED_USERDATA = { plugins: [] };
   t.after(() => { delete global.INJECTED_USERDATA; });
   const options = page.iconOptions({}, {}, { slotKey: 'statusTopLeft' });
-  const turns = options.slice(options.findIndex((o) => o[1] === '__hdr_turns') + 1,
-    options.findIndex((o) => o[1] === '__hdr_same')).map((o) => o[0]);
+  // The icons under the first header, the ones that turn, up to the next.
+  const first = options.findIndex((o) => o[1] === '__hdr_turns') + 1;
+  const turns = options.slice(first, first + options.slice(first).findIndex((o) => o[2] && o[2].groupHeader))
+    .map((o) => o[0]);
   assert.deepEqual(turns, ['Switch', 'Wi-Fi', 'Bluetooth']);
   assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot') === 0, tip.html);
   const look = row('@PluginValueLook');

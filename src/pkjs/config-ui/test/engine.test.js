@@ -963,6 +963,47 @@ test('renderSelectModal: a glyph picture is small and unframed, and an option wi
   assert.equal(html.split('ssel-pic').length - 1, 2, 'none on the group\'s header');
 });
 
+test('renderSelectOptions: pickGrid draws tiles, each group\'s in a grid under its header, its note under them', () => {
+  const pics = { none: '-', on: '<svg data-g="on"></svg>', off: '<svg data-g="off"></svg>', far: '<svg data-g="far"></svg>' };
+  const item = { messageKey: 'i', pickGrid: true, options: [['None', 'none'],
+    ['Turns', '__hdr_a', { disabled: true, groupHeader: true, desc: 'Off <while> off.' }],
+    ['On', 'on', { groupChild: true }], ['Off', 'off', { groupChild: true, groupEnd: true }],
+    ['Other', '__hdr_b', { disabled: true, groupHeader: true }], ['Far', 'far', { disabled: true, groupChild: true }]] };
+  const html = E.renderSelectOptions(item, 'off', '', null, [], pics);
+  const tile = (v, on, name) => '<button type="button" class="ssel-opt ssel-tile' + (on ? ' on' : '') + '" role="option" aria-selected="'
+    + (on ? 'true' : 'false') + '" data-select-pick="' + v + '" data-k="i"><span class="ssel-tile-pic" aria-hidden="true">'
+    + pics[v] + '</span><span class="ssel-tile-name">' + name + '</span></button>';
+  assert.equal(html, '<div class="ssel-grid" role="presentation">' + tile('none', false, 'None') + '</div>'
+    + '<div class="ssel-group" role="presentation"><span>Turns</span></div>'
+    + '<div class="ssel-grid" role="presentation">' + tile('on', false, 'On') + tile('off', true, 'Off') + '</div>'
+    + '<div class="ssel-grid-note">Off &lt;while&gt; off.</div>'
+    + '<div class="ssel-group" role="presentation"><span>Other</span></div>'
+    + '<div class="ssel-grid" role="presentation"><button type="button" class="ssel-opt ssel-tile" role="option"'
+    + ' aria-selected="false" disabled aria-disabled="true" style="opacity:.38;cursor:not-allowed">'
+    + '<span class="ssel-tile-pic" aria-hidden="true">' + pics.far + '</span><span class="ssel-tile-name">Far</span></button></div>',
+  'no check mark: the tile picked takes the frame');
+  assert.equal(E.renderSelectOptions(Object.assign({}, item, { pickGrid: false }), 'off', '', null, [], pics)
+    .indexOf('ssel-grid'), -1, 'a list without pickGrid stays a list, its headers\' notes unread');
+});
+
+test('a select of glyph pictures shows the one picked on its trigger; a grid\'s list carries its class', () => {
+  E.pictureResolvers.register('testTriggerGlyphs', (S, env, args) => '<svg data-t="' + args.value + '"></svg>');
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+    { type: 'select', messageKey: 'i', label: 'Icon', defaultValue: 'on', pickGrid: true,
+      options: [['On', 'on'], ['Off', 'off']], pictureFrom: { resolver: 'testTriggerGlyphs', glyph: true } },
+    { type: 'select', messageKey: 'g', label: 'Graph', defaultValue: 'a', options: [['A', 'a']],
+      pictureFrom: { resolver: 'testTriggerGlyphs' } }
+  ] } ] } ] };
+  const S = { i: 'off', g: 'a' };
+  const html = E.renderBody(schema, 't', { S: S, ENV: {}, USERDATA: {}, collapsed: {}, evalCtx: Object.assign({ env: {} }, S) });
+  assert.ok(html.indexOf('<i class="sel-pic" aria-hidden="true"><svg data-t="off"></svg></i><span>Off</span>') !== -1,
+    'the picture, then the name: the first span stays the name the relabel finds');
+  assert.equal(html.split('sel-pic').length - 1, 1, 'a select of large pictures keeps its plain trigger');
+  const sheet = E.renderSelectModal(schema, { S: S, ENV: {}, USERDATA: {}, openColor: null, openSelect: 'i',
+    selectQuery: '', collapsed: {}, evalCtx: Object.assign({ env: {} }, S) });
+  assert.ok(sheet.indexOf('class="ssel-list ssel-gridlist"') !== -1, 'the grid\'s list');
+});
+
 test('select trigger uses meta.short for the collapsed label; the sheet keeps the full name', () => {
   const item = { type: 'select', messageKey: 'p', label: 'Provider',
     options: [['Deutscher Wetterdienst', 'dwd', { short: 'DWD' }], ['Met.no', 'metno']] };

@@ -494,7 +494,8 @@ Item fields:
 | `sheetTitle` | string | `select`/`searchSelect` only: the picker sheet's title, where the row's label alone would not name it (a row whose picker also opens from a preview). Default: the label. |
 | `sheetTitleBy` | `{resolver, args?}` | `select` only: a `PConf.displayResolvers` id whose answer titles the picker sheet instead of `sheetTitle` (a slot picker named by its bar's name); `''` keeps `sheetTitle`. |
 | `sheetLead` | string | `select`/`searchSelect` only: one plain line under the picker sheet's title that says what the picker does (escaped). |
-| `pictureFrom` | `{ resolver, args, glyph? }` | `radio`: each option drawn as a card of its picture (from a named [picture resolver](#picture-resolver-registry-pconfpictureresolvers)) over its name, three to a line, the picked option's hint under them (the setup's pickers in pictures). `select`/`searchSelect`: each option's picture at the start of its row in the picker sheet; with `glyph: true` small and unframed (an icon or two). |
+| `pictureFrom` | `{ resolver, args, glyph? }` | `radio`: each option drawn as a card of its picture (from a named [picture resolver](#picture-resolver-registry-pconfpictureresolvers)) over its name, three to a line, the picked option's hint under them (the setup's pickers in pictures). `select`/`searchSelect`: each option's picture at the start of its row in the picker sheet; with `glyph: true` small and unframed (an icon or two), and a `select`'s trigger shows the picture of the option it shows before its name. |
+| `pickGrid` | boolean | `select` with `pictureFrom` only: the picker draws each option as a tile, its picture over its name, as many to a row as fit; each group's tiles (`groupHeader` options start a group) sit in a grid under its header, and a header's `desc` is the group's note under its tiles. The tile picked is framed in the accent; there is no check mark. |
 | `initFrom` | `{resolver, args?}` | `uiOnly` only: a display resolver `fn(S, env, args)` giving the value the page opens on (else `defaultValue`). |
 | `groupLabel` | string | On the first member of an `inline` group: renders the group as one labelled row, the members side by side joined by a dash (a From/To row). |
 | `gotoTab` | string | `button` only: the row brings that tab to the front. |
@@ -872,8 +873,9 @@ A `select` with `pictureFrom` keeps its trigger and its sheet; the sheet draws e
 picture at the start of its row, with its name and `desc` beside it (WarnWeather's graph
 pickers: each graph and template as it draws). An option whose picture is `''` keeps the plain
 row. With `glyph: true` the pictures are icons, small and unframed, and an option without one
-keeps their room, so the names line up (WarnWeather's Plugin value Icon row: each icon's forms
-as the watch draws them).
+keeps their room, so the names line up; a `select`'s trigger then shows the shown option's
+picture before its name. With `pickGrid: true` the sheet is a grid of tiles in groups
+(WarnWeather's Plugin value Icon row: every icon the slot can draw, as the watch draws it on).
 
 The resolver runs once per option the row offers (an `optionsFrom` list is resolved first), at
 render time, like the hint resolver. Its markup is printed unescaped inside the card, so only

@@ -391,15 +391,26 @@ test('the icon: one that turns is on only while the value is on; off, too old or
 
 test('the icon: one that stays the same is the same whatever the value', () => {
   const I = catalog.ICONS;
-  const same = [['plug', I.PV_PLUG], ['phone', I.PV_PHONE], ['calendar', I.PV_CALENDAR], ['tide', I.PV_TIDE]];
+  const same = [['plug', I.PV_PLUG], ['phone', I.PV_PHONE], ['calendar', I.PV_CALENDAR], ['tide', I.PV_TIDE],
+    ['temperature', I.TEMP], ['dewPoint', I.DEWPOINT], ['uv', I.UV], ['wind', I.WIND], ['gust', I.GUST],
+    ['airQuality', I.AQI], ['pollen', I.POLLEN], ['sun', I.COND_SUN], ['clearNight', I.COND_MOON],
+    ['sunCloud', I.COND_SUN_CLOUD], ['moonCloud', I.COND_MOON_CLOUD], ['cloud', I.COND_CLOUD], ['fog', I.COND_FOG],
+    ['haze', I.COND_HAZE], ['drizzle', I.COND_DRIZZLE], ['rain', I.COND_RAIN], ['sleet', I.COND_SLEET],
+    ['snow', I.COND_SNOW], ['hail', I.COND_HAIL], ['thunder', I.COND_THUNDER], ['dawn', I.DAWN], ['dusk', I.DUSK],
+    ['newMoon', I.MOON_NEW], ['waxingCrescent', I.MOON_WAX_CRES], ['firstQuarter', I.MOON_FIRST_QTR],
+    ['waxingGibbous', I.MOON_WAX_GIB], ['fullMoon', I.MOON_FULL], ['waningGibbous', I.MOON_WAN_GIB],
+    ['lastQuarter', I.MOON_LAST_QTR], ['waningCrescent', I.MOON_WAN_CRES], ['steps', I.STEPS],
+    ['distance', I.DISTANCE], ['sleep', I.SLEEP], ['heartRate', I.HR]];
   same.forEach(([name, id]) => {
+    assert.ok(Number.isInteger(id), name + ': a drawing the watch has');
     const s = { look: 'both', icon: name };
     [reading({ state: true }), reading({ state: false }), reading({ number: 87 }), null].forEach((r) => {
       assert.equal(pv.iconId(s, r), id, name);
     });
   });
-  assert.deepEqual(Object.keys(pv.ICON_FORMS), ['switch', 'wifi', 'bluetooth', 'plug', 'phone', 'calendar', 'tide'],
-    'the Icon row\'s choices, in its order');
+  assert.deepEqual(Object.keys(pv.ICON_FORMS), ['switch', 'wifi', 'bluetooth'].concat(same.map(([name]) => name)),
+    'the Icon row\'s choices, in its order: the three that turn, then the rest');
+  assert.equal(pv.iconsThat(false)[0], 'plug', 'the first that stays the same, which a value neither on nor off takes');
 });
 
 test('a value shows for three Updates intervals after it was read, three hours at least', () => {

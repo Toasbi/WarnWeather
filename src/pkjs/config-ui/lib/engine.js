@@ -587,9 +587,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // one as it draws (the graph styles' pickers). The picture is decoration; the name says it.
   // A glyph picture (pictureFrom.glyph: an icon or two, the Plugin value's Icon row) is small
   // and unframed, and an option without one keeps its room, so the names line up.
+  // A select of pictures in a grid (item.pickGrid: the Plugin value's Icon row) draws each option
+  // as a tile, its picture over its name, the tiles of each group in a grid under its header, and
+  // the group's note (its header's meta.desc) under them.
   function renderSelectOptions(item, value, query, recommended, off, pictures) {
-    var q = String(query || '').toLowerCase(), h = '', i, o, lo, vo, meta, gated, classes, labelCell, rec, recLead, shown = 0;
+    var q = String(query || '').toLowerCase(), h = '', i, o, lo, vo, meta, gated, act, classes, labelCell, rec, recLead, shown = 0;
     var offVals = off || [], pic, glyph = Boolean(pictures && item.pictureFrom && item.pictureFrom.glyph);
+    var grid = Boolean(item.pickGrid), gridOpen = false, gridNote = '';
     for (i = 0; i < item.options.length; i++) {
       o = item.options[i];
       lo = o[0].toLowerCase(); vo = o[1].toLowerCase();
@@ -600,7 +604,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       meta = o[2] || {};
       if (meta.groupHeader) {
         if (q) { continue; }
+        if (gridOpen) { h += gridEnd(gridNote); gridOpen = false; }
         h += '<div class="ssel-group" role="presentation"><span>' + esc(o[0]) + '</span></div>';
+        gridNote = grid && meta.desc ? meta.desc : '';
         shown++;
         continue;
       }
@@ -633,20 +639,37 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // with meta.keep its own value first (a plugin, then which of its values to add, whose
       // list the plugin stored makes).
       gated = meta.disabled || offVals.indexOf(o[1]) !== -1;
-      pic = pictures && (pictures[o[1]] || glyph) ? '<span class="ssel-pic' + (glyph ? ' glyph' : '')
-        + '" aria-hidden="true">' + pictures[o[1]] + '</span>' : '';
-      if (pic) { classes += ' has-pic'; }
-      h += '<button type="button" class="' + classes + '" role="option" aria-selected="'
-        + (value === o[1] ? 'true' : 'false') + '"'
+      act = ' role="option" aria-selected="' + (value === o[1] ? 'true' : 'false') + '"'
         + (gated
           ? ' disabled aria-disabled="true" style="opacity:.38;cursor:not-allowed"'
           : ' data-select-pick="' + esc(o[1]) + '" data-k="' + esc(item.messageKey) + '"'
-            + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' + (meta.keep ? ' data-select-keep="1"' : '') : ''))
-        + '>' + pic + labelCell
-        + (value === o[1] ? '<span class="ssel-chk">&#10003;</span>' : '') + '</button>';
+            + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' + (meta.keep ? ' data-select-keep="1"' : '') : ''));
       shown++;
+      if (grid) {
+        if (!gridOpen) { h += '<div class="ssel-grid" role="presentation">'; gridOpen = true; }
+        h += '<button type="button" class="ssel-opt ssel-tile' + (value === o[1] ? ' on' : '') + '"' + act + '>'
+          + '<span class="ssel-tile-pic" aria-hidden="true">' + (pictures ? pictures[o[1]] : '') + '</span>'
+          + '<span class="ssel-tile-name">' + esc(o[0]) + '</span></button>';
+        continue;
+      }
+      pic = pictures && (pictures[o[1]] || glyph) ? '<span class="ssel-pic' + (glyph ? ' glyph' : '')
+        + '" aria-hidden="true">' + pictures[o[1]] + '</span>' : '';
+      if (pic) { classes += ' has-pic'; }
+      h += '<button type="button" class="' + classes + '"' + act + '>' + pic + labelCell
+        + (value === o[1] ? '<span class="ssel-chk">&#10003;</span>' : '') + '</button>';
     }
+    if (gridOpen) { h += gridEnd(gridNote); }
     return shown ? h : '<div class="ssel-none">No matches</div>';
+  }
+
+  /**
+   * The end of a group's tiles in a select drawn as a grid (renderSelectOptions, item.pickGrid):
+   * the grid's close, then the group's note under it.
+   * @param {string} note The group's note (its header's meta.desc), or '' for none.
+   * @returns {string} HTML.
+   */
+  function gridEnd(note) {
+    return '</div>' + (note ? '<div class="ssel-grid-note">' + esc(note) + '</div>' : '');
   }
   // Current option's display label for the collapsed trigger; falls back to the raw value.
   // Honors an optional meta.short (o[2].short) so a long full name (shown in the bottom sheet)
@@ -823,10 +846,39 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var out = {}, i, v;
     for (i = 0; i < item.options.length; i++) {
       v = item.options[i][1];
-      out[v] = String(fn(S, env, Object.assign({ messageKey: item.messageKey, value: v }, spec.args || {}),
-        userData || {}) || '');
+      out[v] = pictureBy(fn, item, S, env, userData, v);
     }
     return out;
+  }
+
+  /**
+   * One option's picture (item.pictureFrom): the picture resolver's markup for its value.
+   * @param {Function} fn The picture resolver.
+   * @param {Object} item Radio or select item.
+   * @param {Object} S Live settings state.
+   * @param {Object} env Platform env.
+   * @param {Object} userData Page userData.
+   * @param {*} value The option's value.
+   * @returns {string} Its markup, '' for none.
+   */
+  function pictureBy(fn, item, S, env, userData, value) {
+    return String(fn(S, env, Object.assign({ messageKey: item.messageKey, value: value }, item.pictureFrom.args || {}),
+      userData || {}) || '');
+  }
+
+  /**
+   * The picture a select of small pictures (pictureFrom.glyph: the Plugin value's Icon row)
+   * shows on its trigger, before the name of the option it shows.
+   * @param {Object} item Select item, its options resolved (resolveRowItem).
+   * @param {Object} S Live settings state.
+   * @param {Object} env Platform env.
+   * @param {Object} userData Page userData.
+   * @param {*} value The value the row shows.
+   * @returns {string} The picture's markup, '' for none (or while its resolver is unregistered).
+   */
+  function triggerPicture(item, S, env, userData, value) {
+    var fn = PConf.pictureResolvers.get(item.pictureFrom.resolver);
+    return fn ? pictureBy(fn, item, S, env, userData, value) : '';
   }
 
   /**
@@ -1118,14 +1170,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * surface renders; both use the same id.
    *
    * @param {Object} item Schema item (select or searchSelect).
-   * @param {{value: *, openSelect: ?string, openPick: ?string}} view Render view state.
+   * @param {{value: *, openSelect: ?string, openPick: ?string, picture: ?string}} view Render view
+   *   state; picture, the shown option's picture for a select of small pictures (triggerPicture).
    * @returns {string} Trigger button HTML.
    */
   function renderSelectTrigger(item, view) {
     var label = currentLabel(item, view.value);
     var open = view.openSelect === item.messageKey || view.openPick === item.messageKey;
     return ui.dropdown(label, { 'data-select': item.messageKey, 'aria-label': selectTriggerAria(item, label),
-      'aria-haspopup': 'listbox', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'ssel-list-' + item.messageKey });
+      'aria-haspopup': 'listbox', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'ssel-list-' + item.messageKey },
+      view.picture);
   }
 
   /**
@@ -1262,8 +1316,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // boot() copies titleId onto the dialog's aria-labelledby when it opens.
     return sheetHeader(titleId, title)
       + listTop(item, listId, cx.selectQuery)
-      + '<div id="' + listId + '" class="ssel-list" role="listbox" aria-label="' + title
-      + ' options" data-ssel-list="' + key + '">'
+      + '<div id="' + listId + '" class="ssel-list' + (item.pickGrid ? ' ssel-gridlist' : '')
+      + '" role="listbox" aria-label="' + title + ' options" data-ssel-list="' + key + '">'
       + renderSelectOptions(item, value, cx.selectQuery, resolveRecommended(item, cx.S, cx.ENV),
           disabledOptionValues(item, cx.evalCtx), resolvePictures(item, cx.S, cx.ENV, cx.USERDATA)) + '</div>';
   }
@@ -1296,7 +1350,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    */
   function renderPickList(item, value, cx, titleHtml) {
     var key = esc(item.messageKey), search = item.type === 'searchSelect';
-    return '<div id="ssel-list-' + key + '" class="isel-list" role="listbox" aria-label="'
+    return '<div id="ssel-list-' + key + '" class="isel-list' + (item.pickGrid ? ' ssel-gridlist' : '')
+      + '" role="listbox" aria-label="'
       + titleHtml + ' options"' + (search ? ' data-ssel-list="' + key + '"' : '') + '>'
       + renderSelectOptions(item, value, search ? cx.selectQuery : '',
           resolveRecommended(item, cx.S, cx.ENV), disabledOptionValues(item, cx.evalCtx),
@@ -2007,6 +2062,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // list gets a picture per option it actually offers.
     if (item.pictureFrom && item.type === 'radio') {
       view.pictures = resolvePictures(rowItem, cx.S, cx.ENV, cx.USERDATA);
+    }
+    if (item.pictureFrom && item.pictureFrom.glyph && item.type === 'select') {
+      view.picture = triggerPicture(rowItem, cx.S, cx.ENV, cx.USERDATA, view.value);
     }
     // A readout's hint IS the row (a live summary with no control), so it stays in view;
     // with the page's '?' buttons on, every other row's hint is info text behind its '?',

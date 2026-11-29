@@ -444,6 +444,15 @@ const WITH_WIFI = [{ uuid: PHONE, name: 'Phone', items: [{ category: 'phone', it
 const WIFI = pickIn({ plugin: PHONE, id: 'phone/phone_state/wifi' });
 const WIFI_KEY = PHONE + '/phone/phone_state/wifi';
 const TURNS = ['switch', 'wifi', 'bluetooth'];
+// The Icon row's groups and the icons in each, as its list holds them.
+const ICON_GROUPS = [
+  ['On or off', TURNS],
+  ['Phone and home', ['plug', 'phone', 'calendar', 'tide']],
+  ['Weather', ['temperature', 'dewPoint', 'uv', 'wind', 'gust', 'airQuality', 'pollen', 'sun', 'clearNight',
+    'sunCloud', 'moonCloud', 'cloud', 'fog', 'haze', 'drizzle', 'rain', 'sleet', 'snow', 'hail', 'thunder']],
+  ['Sun and moon', ['dawn', 'dusk', 'newMoon', 'waxingCrescent', 'firstQuarter', 'waxingGibbous', 'fullMoon',
+    'waningGibbous', 'lastQuarter', 'waningCrescent']],
+  ['Health', ['steps', 'distance', 'sleep', 'heartRate']]];
 
 /**
  * @param {Array<Array>} options An Icon row's list.
@@ -451,22 +460,68 @@ const TURNS = ['switch', 'wifi', 'bluetooth'];
  */
 const greyed = (options) => options.filter((o) => o[2] && o[2].disabled && !o[2].groupHeader).map((o) => o[1]);
 
-const TURNING_OPTIONS = [
-  ['Turns with a value that is on or off', '__hdr_turns', { disabled: true, groupHeader: true }],
-  ['Switch', 'switch', { groupChild: true, groupEnd: false }],
-  ['Wi-Fi', 'wifi', { groupChild: true, groupEnd: false }],
-  ['Bluetooth', 'bluetooth', { groupChild: true, groupEnd: true }]];
+/**
+ * @param {Array<Array>} options An Icon row's list.
+ * @returns {Array<Array>} Its groups: each header's label and the icons under it.
+ */
+const groupsOf = (options) => options.reduce((groups, o) => {
+  if (o[2] && o[2].groupHeader) {
+    groups.push([o[0], []]);
+  } else if (groups.length) {
+    groups[groups.length - 1][1].push(o[1]);
+  }
+  return groups;
+}, []);
 
-test('the Icon row lists the icons that turn, then those that stay the same; the Icon look, those that turn', (t) => {
+test('the Icon row lists None, then every icon in its group, those that turn first; the Icon look, those alone', (t) => {
   userData(t, { plugins: WITH_WIFI });
-  assert.deepEqual(iconOptions(Object.assign(pickIn({ look: 'both' }), WIFI)), TURNING_OPTIONS.concat([
-    ['Always the same', '__hdr_same', { disabled: true, groupHeader: true }],
-    ['Plug', 'plug', { groupChild: true, groupEnd: false }],
-    ['Phone', 'phone', { groupChild: true, groupEnd: false }],
-    ['Calendar', 'calendar', { groupChild: true, groupEnd: false }],
-    ['Tide', 'tide', { groupChild: true, groupEnd: true }]]));
-  assert.deepEqual(iconOptions(Object.assign(pickIn({ look: 'icon' }), WIFI)), TURNING_OPTIONS,
-    'alone, an icon that stays the same would show nothing of the value');
+  const both = iconOptions(Object.assign(pickIn({ look: 'both' }), WIFI));
+  assert.deepEqual(both[0], ['None', page.NO_ICON], 'None first, in no group');
+  assert.deepEqual(groupsOf(both), ICON_GROUPS);
+  assert.deepEqual([].concat(...ICON_GROUPS.map(([, names]) => names)), Object.keys(ICON_FORMS),
+    'every icon once, in the order of the Icon row\'s choices');
+  assert.deepEqual(TURNS, iconsThat(true), 'the first group: the icons that turn');
+  assert.deepEqual(both.slice(1, 5), [
+    ['On or off', '__hdr_turns', { disabled: true, groupHeader: true, desc: 'On while the value is on, off while it is off.' }],
+    ['Switch', 'switch', { groupChild: true, groupEnd: false }],
+    ['Wi-Fi', 'wifi', { groupChild: true, groupEnd: false }],
+    ['Bluetooth', 'bluetooth', { groupChild: true, groupEnd: true }]], 'with a note on how they turn');
+  assert.equal(both.filter((o) => o[2] && o[2].desc).length, 1, 'the other groups need none');
+  both.slice(1).filter((o) => !o[2] || !o[2].groupHeader).forEach((o) =>
+    assert.ok(typeof o[0] === 'string' && /^[A-Z]/.test(o[0]), o[1] + ': named'));
+  const alone = iconOptions(Object.assign(pickIn({ look: 'icon' }), WIFI));
+  assert.deepEqual(alone[0], ['None', page.NO_ICON]);
+  assert.deepEqual(groupsOf(alone), ICON_GROUPS.slice(0, 1), 'alone, an icon that stays the same would show nothing of the value');
+});
+
+test('None turns the Look to Text and keeps the icon the slot holds for a Look that draws one again', (t) => {
+  userData(t, { plugins: WITH_WIFI });
+  const S = Object.assign(pickIn({ look: 'both', icon: 'tide' }), WIFI);
+  rowPicked(S, 'icon', page.NO_ICON);
+  assert.deepEqual([S[KEYS.look], S[KEYS.icon]], ['text', 'tide']);
+  rowPicked(S, 'icon', 'rain');
+  assert.deepEqual([S[KEYS.look], S[KEYS.icon]], ['text', 'rain'], 'an icon picked is stored, its Look left alone');
+  const start = Object.assign(pickIn({ look: 'icon' }), WIFI);
+  rowPicked(start, 'icon', page.NO_ICON);
+  assert.deepEqual([start[KEYS.look], start[KEYS.icon]], ['text', undefined], 'the Switch a slot starts on, kept as it was');
+});
+
+test('the Icon row opens a grid of the pictures; its button shows the icon picked', (t) => {
+  userData(t, { plugins: WITH_WIFI });
+  const S = slotSettings(Object.assign(pickIn({ look: 'both', icon: 'rain' }), WIFI));
+  const row = dialogHtml(S);
+  assert.ok(row.indexOf('<i class="sel-pic" aria-hidden="true">' + page.iconPicture(S, BASALT, { value: 'rain' })
+    + '</i><span>Rain</span>') !== -1, 'the picture before the name');
+  const html = PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: catalog.editSheet('pluginValue', SLOT), openPick: KEYS.icon, selectQuery: '', collapsed: {},
+    evalCtx: Object.assign({}, S, { env: BASALT }) });
+  assert.ok(html.indexOf('class="isel-list ssel-gridlist"') !== -1, 'a grid');
+  inOrder(html, ['data-select-pick="' + page.NO_ICON + '"', '>None<', '<span>On or off</span>',
+    '<div class="ssel-grid-note">On while the value is on, off while it is off.</div>', '<span>Phone and home</span>',
+    '<span>Weather</span>', 'class="ssel-opt ssel-tile on" role="option" aria-selected="true" data-select-pick="rain"',
+    '<span>Sun and moon</span>', '<span>Health</span>', '>Heart rate<']);
+  assert.equal(html.split('class="ssel-opt ssel-tile').length - 1, Object.keys(ICON_FORMS).length + 1,
+    'a tile for each icon and None');
 });
 
 test('the icons that turn are greyed out for a value that is neither on nor off, but the one the settings hold', (t) => {
@@ -572,23 +627,32 @@ test('the Icon look takes an icon that turns, and goes back to Text for a value 
   assert.deepEqual([gone[KEYS.look], gone[KEYS.icon]], ['icon', 'switch'], 'a value the phone no longer lists');
 });
 
-test('an Icon option\'s picture: the page\'s outline of each form it takes, on before off', () => {
+test('an Icon option\'s picture: the page\'s outline of the icon as it is while the value is on', () => {
   const picture = (value) => page.iconPicture({}, BASALT, { value });
-  assert.equal(picture('switch'), OUTLINES.switchOn + OUTLINES.switchOff);
-  assert.equal(picture('wifi'), OUTLINES.wifi + OUTLINES.wifiOff);
-  assert.equal(picture('bluetooth'), OUTLINES.bluetooth + OUTLINES.bluetoothOff, 'the Alerts rows\' rune, then struck');
+  assert.equal(picture('switch'), OUTLINES.switchOn);
+  assert.equal(picture('wifi'), OUTLINES.wifi);
+  assert.equal(picture('bluetooth'), OUTLINES.bluetooth, 'the Alerts rows\' rune');
   assert.equal(picture('plug'), OUTLINES.plug);
   assert.equal(picture('phone'), OUTLINES.phoneBattery, 'the Phone battery slot\'s');
   assert.equal(picture('calendar'), OUTLINES.countdown, 'the Countdown slot\'s');
   assert.equal(picture('tide'), OUTLINES.tide);
-  // Every icon the row offers has an outline of each of its forms, so a new one needs its own.
-  Object.keys(ICON_FORMS).forEach((name) => {
-    const svgs = picture(name).split('</svg>').filter(Boolean);
-    assert.equal(svgs.length, ICON_FORMS[name].length, name + ': an outline of each form');
-    svgs.forEach((svg) => assert.ok(svg.indexOf('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"') === 0,
-      name + ': an outline, as the rows\' other icons are'));
+  assert.equal(picture('temperature'), OUTLINES.temp, 'the Temperature slot\'s');
+  assert.equal(picture('heartRate'), OUTLINES.hr, 'the Heart rate slot\'s');
+  assert.equal(picture('dusk'), OUTLINES.twilight, 'Dawn/dusk\'s sample');
+  assert.equal(picture('dawn'), OUTLINES.dawn);
+  assert.equal(picture('fullMoon'), OUTLINES.moonFull, 'the Moon phase\'s');
+  assert.equal(picture('rain'), require('../../../src/pkjs/page/weather/condition-icons.js').svg('RAIN'),
+    'the weather condition\'s');
+  // Every icon the row offers has an outline, so a new one needs its own.
+  const all = Object.keys(ICON_FORMS).map(picture);
+  all.forEach((svg, i) => {
+    assert.ok(svg.indexOf('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"') === 0,
+      Object.keys(ICON_FORMS)[i] + ': an outline, as the rows\' other icons are');
+    assert.equal(svg.split('</svg>').length, 2, Object.keys(ICON_FORMS)[i] + ': one');
   });
-  ['__hdr_turns', '__hdr_same', 'none', 'toString'].forEach((v) => assert.equal(picture(v), '', v));
+  assert.equal(new Set(all).size, all.length, 'each its own');
+  assert.equal(picture(page.NO_ICON), '—', 'None: a dash');
+  ['__hdr_turns', '__hdr_home', 'none', 'toString'].forEach((v) => assert.equal(picture(v), '', v));
 });
 
 test('the bars\' pictures draw the icon picked, in the form the value read last takes', (t) => {

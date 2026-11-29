@@ -77,9 +77,10 @@ function slotDialog(sheetOf) {
         onChangeArgs: slot,
         more: quick
     }, {
-        // The icon (plugin-values.js ICON_FORMS), each choice drawn as its outlines
-        // (plugin-value-page.js iconPicture); one that turns is for a value that is on or off,
-        // and the only kind the Icon look offers.
+        // The icon (plugin-values.js ICON_FORMS): its list a grid of pictures in groups, each
+        // drawn as its outline (plugin-value-page.js iconPicture), and the one picked on the
+        // row's button; one that turns is for a value that is on or off, and the only kind the
+        // Icon look offers. None turns the Look to Text (iconPicked).
         type: 'select',
         messageKey: keys.icon,
         label: 'Icon',
@@ -88,6 +89,9 @@ function slotDialog(sheetOf) {
         optionsFrom: {resolver: 'pluginValueIcons', args: slot},
         hintFrom: {resolver: 'pluginValueIconHint', args: slot},
         pictureFrom: {resolver: 'pluginValueIconPicture', glyph: true},
+        pickGrid: true,
+        onChange: 'pluginValueIconPicked',
+        onChangeArgs: slot,
         showWhen: withIcon,
         more: quick
     }, {

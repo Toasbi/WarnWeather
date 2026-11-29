@@ -758,7 +758,7 @@ test('status-slot-icons.js reaches the generated page and registers every glyph'
   const src = page();
   const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetooth', 'quiet', 'snooze', 'moon',
     'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'condition',
-    'switchOn', 'switchOff', 'wifi', 'wifiOff', 'bluetoothOff', 'plug', 'tide', 'twilight', 'dayLength',
+    'switchOn', 'switchOff', 'wifi', 'wifiOff', 'bluetoothOff', 'plug', 'tide', 'twilight', 'dawn', 'dayLength',
     'moonNew', 'moonWaxCres', 'moonFirstQtr', 'moonWaxGib', 'moonFull', 'moonWanGib', 'moonLastQtr', 'moonWanCres'];
   IDS.forEach((id) => {
     assert.ok(src.indexOf("icons.register('" + id + "'") !== -1,

@@ -36,9 +36,12 @@
     var LOOK_DEFAULT = 'text';
 
     /**
-     * The Icon row's choices (a pick's icon), in its order, and the icon each draws: one that
-     * turns with a value that is on or off has its on form and its off form, one that stays the
-     * same its one form. The Switch is where a slot starts: it turns, so it shows in every Look.
+     * The Icon row's choices (a pick's icon) and the icon each draws: one that turns with a value
+     * that is on or off has its on form and its off form, one that stays the same its one form.
+     * The Switch is where a slot starts: it turns, so it shows in every Look. Plug is the first
+     * that stays the same (plugin-value-page.js fitSlot). Besides the Plugin value's own icons,
+     * any other slot's drawing: the weather's, the sun's and the moon's, and Health's (each has a
+     * drawing at every box a bar asks for; the watch takes any of them on the Plugin value's kind).
      */
     var ICONS = catalog.ICONS;
     var ICON_FORMS = {
@@ -48,7 +51,41 @@
         plug: [ICONS.PV_PLUG],
         phone: [ICONS.PV_PHONE],
         calendar: [ICONS.PV_CALENDAR],
-        tide: [ICONS.PV_TIDE]
+        tide: [ICONS.PV_TIDE],
+        temperature: [ICONS.TEMP],
+        dewPoint: [ICONS.DEWPOINT],
+        uv: [ICONS.UV],
+        wind: [ICONS.WIND],
+        gust: [ICONS.GUST],
+        airQuality: [ICONS.AQI],
+        pollen: [ICONS.POLLEN],
+        sun: [ICONS.COND_SUN],
+        clearNight: [ICONS.COND_MOON],
+        sunCloud: [ICONS.COND_SUN_CLOUD],
+        moonCloud: [ICONS.COND_MOON_CLOUD],
+        cloud: [ICONS.COND_CLOUD],
+        fog: [ICONS.COND_FOG],
+        haze: [ICONS.COND_HAZE],
+        drizzle: [ICONS.COND_DRIZZLE],
+        rain: [ICONS.COND_RAIN],
+        sleet: [ICONS.COND_SLEET],
+        snow: [ICONS.COND_SNOW],
+        hail: [ICONS.COND_HAIL],
+        thunder: [ICONS.COND_THUNDER],
+        dawn: [ICONS.DAWN],
+        dusk: [ICONS.DUSK],
+        newMoon: [ICONS.MOON_NEW],
+        waxingCrescent: [ICONS.MOON_WAX_CRES],
+        firstQuarter: [ICONS.MOON_FIRST_QTR],
+        waxingGibbous: [ICONS.MOON_WAX_GIB],
+        fullMoon: [ICONS.MOON_FULL],
+        waningGibbous: [ICONS.MOON_WAN_GIB],
+        lastQuarter: [ICONS.MOON_LAST_QTR],
+        waningCrescent: [ICONS.MOON_WAN_CRES],
+        steps: [ICONS.STEPS],
+        distance: [ICONS.DISTANCE],
+        sleep: [ICONS.SLEEP],
+        heartRate: [ICONS.HR]
     };
     var ICON_DEFAULT = 'switch';
 

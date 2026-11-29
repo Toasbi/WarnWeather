@@ -89,13 +89,29 @@
     // (battery-days.js DAYS_STEPS).
     var MUNINN_NOTE = 'The Watch battery slot can show Muninn\'s estimate by itself: the days your watch has left, '
         + 'alone or beside its charge. Put the Watch battery in any slot, tap its Edit button, ' + batteryDays.DAYS_STEPS;
-    // The Icon row's choices (plugin-values.js ICON_FORMS, in its order), by name.
+    // The Icon row's choices (plugin-values.js ICON_FORMS), by name.
     var ICON_LABELS = {'switch': 'Switch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', plug: 'Plug', phone: 'Phone',
-        calendar: 'Calendar', tide: 'Tide'};
-    // The Icon row's groups, by whether their icons turn (plugin-values.js iconsThat), with their
-    // headers' values; the Icon look offers only the first.
-    var ICON_GROUPS = [{label: 'Turns with a value that is on or off', value: '__hdr_turns', turns: true},
-        {label: 'Always the same', value: '__hdr_same', turns: false}];
+        calendar: 'Calendar', tide: 'Tide', temperature: 'Temperature', dewPoint: 'Dew point', uv: 'UV', wind: 'Wind',
+        gust: 'Gust', airQuality: 'Air quality', pollen: 'Pollen', sun: 'Sun', clearNight: 'Moon',
+        sunCloud: 'Sun + cloud', moonCloud: 'Moon + cloud', cloud: 'Cloud', fog: 'Fog', haze: 'Haze',
+        drizzle: 'Drizzle', rain: 'Rain', sleet: 'Sleet', snow: 'Snow', hail: 'Hail', thunder: 'Thunder', dawn: 'Dawn',
+        dusk: 'Dusk', newMoon: 'New moon', waxingCrescent: 'Waxing crescent', firstQuarter: 'First quarter',
+        waxingGibbous: 'Waxing gibbous', fullMoon: 'Full moon', waningGibbous: 'Waning gibbous',
+        lastQuarter: 'Last quarter', waningCrescent: 'Waning crescent', steps: 'Steps', distance: 'Distance',
+        sleep: 'Sleep', heartRate: 'Heart rate'};
+    // The Icon row's groups, with their headers' values, each from its first icon up to the next
+    // group's (plugin-values.js ICON_FORMS, in its order): first the icons that turn with a value
+    // that is on or off (iconsThat), the only ones the Icon look offers, with a note on how they
+    // turn.
+    var ICON_GROUPS = [{label: 'On or off', value: '__hdr_turns', first: 'switch',
+        desc: 'On while the value is on, off while it is off.'},
+        {label: 'Phone and home', value: '__hdr_home', first: 'plug'},
+        {label: 'Weather', value: '__hdr_weather', first: 'temperature'},
+        {label: 'Sun and moon', value: '__hdr_sky', first: 'dawn'},
+        {label: 'Health', value: '__hdr_health', first: 'steps'}];
+    // The Icon row's first choice, no icon at all: it turns the Look to Text (iconPicked), so the
+    // Icon row never holds it.
+    var NO_ICON = '__none';
     // Add a value's value list's groups (readValues' supported), with their headers' values: the
     // values WarnWeather supports (known-values.js), then the plugin's others, as it sends them.
     var VALUE_GROUPS = [{label: 'Supported', value: '__hdr_supported', supported: true},
@@ -361,14 +377,18 @@
     }
 
     /**
-     * A group of a row's list: its header, greyed out, then its options, each marked as under it
-     * and the last as its end.
-     * @param {{label: string, value: string}} group The group: its header's label and value.
+     * A group of a row's list: its header, greyed out, with the group's note where it has one (a
+     * grid of pictures draws it under the group's tiles), then its options, each marked as under
+     * it and the last as its end.
+     * @param {{label: string, value: string, desc: ?string}} group The group: its header's label
+     *   and value, and its note.
      * @param {Array<Array>} options Its options, [label, value, meta?].
      * @returns {Array<Array>} [label, value, meta?] options.
      */
     function underHeader(group, options) {
-        return [[group.label, group.value, {disabled: true, groupHeader: true}]].concat(options.map(function (o, i) {
+        var header = {disabled: true, groupHeader: true};
+        if (group.desc) { header.desc = group.desc; }
+        return [[group.label, group.value, header]].concat(options.map(function (o, i) {
             return [o[0], o[1], Object.assign({groupChild: true, groupEnd: i === options.length - 1}, o[2])];
         }));
     }
@@ -537,10 +557,10 @@
     }
 
     /**
-     * The Icon row's list: the icons that turn, offered only for a value that is on or off
-     * (greyed out for one the phone lists as neither, but the one the slot holds), then the icons
-     * that stay the same, which the Icon look leaves out: alone, they would show nothing of the
-     * value.
+     * The Icon row's list, a grid of pictures: None, then the icons in their groups (ICON_GROUPS).
+     * The icons that turn come first, offered only for a value that is on or off (greyed out for
+     * one the phone lists as neither, but the one the slot holds); the Icon look leaves out the
+     * rest, which alone would show nothing of the value.
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
@@ -550,13 +570,32 @@
         var slot = pluginSlots.slotOf(S, args.slotKey);
         var neither = slotNeither(S, args.slotKey);
         var held = pluginValues.iconName(slot);
-        var out = [];
-        (pluginValues.printsText(slot) ? ICON_GROUPS : ICON_GROUPS.slice(0, 1)).forEach(function (group) {
-            out = out.concat(underHeader(group, pluginValues.iconsThat(group.turns).map(function (name) {
-                return [ICON_LABELS[name], name, group.turns && neither && name !== held ? {disabled: true} : null];
+        var names = Object.keys(pluginValues.ICON_FORMS);
+        var out = [['None', NO_ICON]];
+        (pluginValues.printsText(slot) ? ICON_GROUPS : ICON_GROUPS.slice(0, 1)).forEach(function (group, i) {
+            var next = ICON_GROUPS[i + 1];
+            var members = names.slice(names.indexOf(group.first), next ? names.indexOf(next.first) : names.length);
+            out = out.concat(underHeader(group, members.map(function (name) {
+                return [ICON_LABELS[name], name, neither && name !== held && pluginValues.turns(name) ? {disabled: true} : null];
             })));
         });
         return out;
+    }
+
+    /**
+     * onChange of the Icon row: None turns the slot's Look to Text, which draws no icon, and keeps
+     * the icon it held for a Look that draws one again.
+     * @param {Object} S Settings (mutated).
+     * @param {*} oldV The icon before. @param {string} newV The choice now.
+     * @param {Object} env Platform env.
+     * @param {string} key The row's key.
+     * @param {{slotKey: string}} args The row's slot (its onChangeArgs).
+     * @returns {void}
+     */
+    function iconPicked(S, oldV, newV, env, key, args) {
+        if (newV !== NO_ICON) { return; }
+        S[key] = oldV;
+        S[catalog.pluginValueKeys(args.slotKey).look] = 'text';
     }
 
     /**
@@ -575,15 +614,17 @@
     }
 
     /**
-     * An Icon option's picture (picture resolver 'pluginValueIconPicture'): the outline of each
-     * form the icon takes, on before off; none for a group's header.
+     * An Icon option's picture (picture resolver 'pluginValueIconPicture'): the outline of the
+     * icon, as it is while the value is on; a dash for None, none for a group's header.
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {{value: string}} args The option.
      * @returns {string} HTML.
      */
     function iconPicture(S, env, args) {
-        return pluginValues.formsOf(args.value).map(slotIcons.outlineOfIcon).join('');
+        if (args.value === NO_ICON) { return '—'; }
+        var forms = pluginValues.formsOf(args.value);
+        return forms.length ? slotIcons.outlineOfIcon(forms[0]) : '';
     }
 
     /**
@@ -1798,6 +1839,7 @@
         PConf.hintResolvers.register('pluginValueIconHint', iconHint);
         PConf.optionsResolvers.register('pluginValueIcons', iconOptions);
         PConf.pictureResolvers.register('pluginValueIconPicture', iconPicture);
+        PConf.onChange.register('pluginValueIconPicked', iconPicked);
         PConf.optionsResolvers.register('pluginValueEveries', everyOptions);
         PConf.hintResolvers.register('pluginValueMuninnNote', function () { return MUNINN_NOTE; });
         PConf.onChange.register('pluginValueFit', fitPicked);
@@ -1847,7 +1889,8 @@
     }
 
     var api = { MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
-        lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, boldHint: boldHint,
+        lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked,
+        NO_ICON: NO_ICON, boldHint: boldHint,
         everyOptions: everyOptions, chipOf: chipOf, cardOf: cardOf, textCard: textCard,
         textTyped: textTyped, takeOutPicked: takeOutPicked, quickSetup: quickSetup, ownPicks: ownPicks,
         syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,

@@ -9908,6 +9908,11 @@
                   "resolver": "pluginValueIconPicture",
                   "glyph": true
                 },
+                "pickGrid": true,
+                "onChange": "pluginValueIconPicked",
+                "onChangeArgs": {
+                  "slotKey": "@"
+                },
                 "showWhen": {
                   "key": "@PluginValueLook",
                   "ne": "text"
