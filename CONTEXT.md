@@ -359,7 +359,7 @@ _Avoid_: Which (the row before 3.7.0).
 A value's entry by its place in its item's list, 1st to 16th: whichever entry is there at each
 read. The 1st is the first entry the plugin sends that has the value, and then that one while
 the plugin lists it, so a module off the air shows -- (`plugin-reader.js` instanceFor, firstOf);
-the calendar's 1st is always the next event. A value that names no place reads the 1st.
+the calendar's 1st is always the next event.
 _Avoid_: index, slot (a slot is a status bar's).
 
 **Exact item**:

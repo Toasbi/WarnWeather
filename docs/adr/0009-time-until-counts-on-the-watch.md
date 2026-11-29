@@ -40,8 +40,8 @@ draw any drawing as their icon.
     so the slot is baked again with 3 days to spare.
   - `0x1B` + 4 digits: a day, as days since the epoch of the date on the phone's calendar.
     "today", "tomorrow", "3d", then "done", by the watch's own calendar (`time_until_day_of`,
-    from `localtime()`'s year and day of the year). 3 digits would do until 2201, but the slot
-    keeps 8 B for a day mark's "tomorrow" anyway, and one width for every mark keeps the
+    from `localtime()`'s year and day of the year). 3 digits would do until about 4317, but the
+    slot keeps 8 B for a day mark's "tomorrow" anyway, and one width for every mark keeps the
     reader short.
   Minutes count on the minute grid (the moment's minute less now's), so the text turns on the
   minute tick and the settings page shows what the watch does.

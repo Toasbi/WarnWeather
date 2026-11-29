@@ -306,8 +306,10 @@ from `editSheetFrom` (a sheet resolver; the row hides itself while it answers no
 
 A row can also have `editBadgeFrom: { resolver, args }`, a named resolver `fn(S, env, args)`
 registered on `PConf.badgeResolvers` that returns `null` or
-`{label?, ariaNote?, chip?, dots: [{color, ring?}]}`; the badge's colour preview then leads the
-chevron. Because the row has no `messageKey`, whatever a resolver needs to identify the
+`{label?, ariaNote?, chip?, dots: [{color, ring?}], waits?}`; the badge's colour preview then leads the
+chevron. While it holds `waits` (what the dialog waits for, said to a screen reader), a spinner
+that can't be pressed stands in the Edit button's place (`ui.js` `waitButton`), until a render
+finds the dialog ready (a Plugin value slot's, while the page asks for the plugin list). Because the row has no `messageKey`, whatever a resolver needs to identify the
 row must be passed in its args. A summary is not repainted in place after a range nudge (it has no key to be
 found by); the dialog the nudge happens in re-renders the page when it closes.
 
@@ -343,7 +345,8 @@ current value's check, a recommended option and gated (`meta.disabled` / `option
 options look and behave the same. A pick stores the value, fires the item's `onChange` once and
 closes the list, leaving the dialog open with focus back on the trigger; a second tap on the
 trigger, a tap beside the list's sheet and its × close it without a pick. An option
-whose meta names `next`, another select's `messageKey`, stores nothing: its pick opens that
+whose meta names `next`, another select's `messageKey`, stores nothing (with `meta.keep`, its
+own value first: a plugin, then which of its values to add): its pick opens that
 select's list in its place, as a tap on its row would, even while the select has no row (a
 value, then its provider: WarnWeather's Use another source). Closed without a pick, that list
 hands focus back to the first one's trigger. An option whose meta names `sheet`, a dialog's
@@ -488,7 +491,7 @@ Item fields:
 | `textFrom` | `{ resolver, args }` | `staticText` only: the body derived by a named hint resolver; `''` renders nothing (see above) |
 | `style` | `'info'` \| `'error'` | `staticText`: `'info'` renders the note as a boxed info note (see above). `subheader`: `'info'` or `'error'` makes its card a note card in that look (see above). |
 | `compact` | boolean | Gives any row the tight vertical rhythm of the status-slot rows (`.slot`). |
-| `more` | boolean | The row renders behind its card's "More options · N more" row (see Progressive disclosure). |
+| `more` | boolean \| showWhen | The row renders behind its card's "More options · N more" row (see Progressive disclosure); a show-when condition puts it there only while it holds. |
 | `indent` | boolean | Indents the row (32px), as a child of the row above. |
 | `hintShown` | boolean | Keeps the row's hint in view even in the '?' mode (for a live summary, not info text). |
 | `infoId` | string | The id the row's '?' is remembered under (default: `k:<messageKey>`, `s:<sheetId>`, `a:<action>`, `l:<label>`). |
@@ -504,7 +507,9 @@ Item fields:
 | `groupLabel` | string | On the first member of an `inline` group: renders the group as one labelled row, the members side by side joined by a dash (a From/To row). |
 | `gotoTab` | string | `button` only: the row brings that tab to the front. |
 | `style` | `'link'` \| `'delete'` | `button` only: a line of link text instead of a nav row (`'link'`), or Delete under its card (`'delete'`, see the `button` type above). |
-| `navNote`, `labelFrom`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
+| `navNote`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
+| `labelFrom` | `{ resolver, args }` | Any row: its label from a named hint resolver, read off the settings (see the `sheet` type above); none from it keeps `label`. |
+| `searchNames` | boolean | `searchSelect` only: its search finds an option by its name alone, where the values mean nothing to the user (a plugin's uuid, which nearly any letter from a to f would find). |
 | `captionsOnly` | boolean | `checklist` only: its header row shows only the column captions (the card's title already names the grid). |
 | `columns` | `[{label}]` | `checklist` only: the columns' captions, left to right (see above). |
 | `check` | string | `checklist` only: the one code the grid ticks in its rows' lists (`meta.keys`; see above). |
@@ -591,7 +596,10 @@ between. `openSheet(key, onClose, focusSel)` opens a select's options the same w
 focus going back to `focusSel` when given. An action that removes what a dialog is about (a
 graph's Delete) turns its section's `showWhen` false, and the dialog closes itself. The render
 hook (`PConf.hooks.onRender`) is told the dialog on screen (`dialog`: the root of the open
-dialogs, null for none) along with the tab and the pane.
+dialogs, null for none) along with the tab, the pane and the list open in a dialog (`expanded`:
+its row's key, null for none). `repaintPin()` draws the open dialog's pinned block again in
+place, for a module's own field whose typing changes what the pin shows: a render would take the
+field, its caret and the phone's keyboard away.
 
 ### showWhen predicate grammar
 
@@ -980,7 +988,9 @@ PConf.actions.resetThresholds = function (arg, state, env, defaultOf) {
 
 An action whose button the re-render takes away (a list row's ×) returns
 `{focus: [selector, …]}` instead of `true`: the page re-renders, and focus lands on the first
-element that matches, in the open dialog first, then in the tab body.
+element that matches, in the open dialog first, then in the tab body. One that ends what the
+dialog on top is about (a value's Remove value) returns `{back: true}`: that dialog steps back,
+as its ‹ does.
 
 Copy can carry the same dispatch inline: a section `intro`, a hint or a `staticText` may hold
 `<button type="button" class="txt-link" data-action="resetThresholds">…</button>`, drawn as a
@@ -1065,8 +1075,9 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 | `newRow(label, note, at)` | A list's New row at its foot: the plus and what it makes in the accent, how many there are on the right. A note too long for the row wraps there; the words stay on one line. |
 | `listRow(o)` | A list's row that opens something of its own (a picker, a dialog): its name, the line under it and the red arrow, then the × that takes it out where it can go (`o.x`, its attributes with its `aria-label`; `null` for none). The rows' wrapper carries `role="list"`. |
 | `chip(label, at, {icon, on})` | A chip: an Add chip (the plus first) or a toggle chip (tinted and ticked while on). |
-| `dropdown(label, at)` | A dropdown: what is picked, then the ▾ that opens its picker. A `select` row's trigger is this, and so is a value an app's own view picks through a sheet (`ctx.openSheet`). |
+| `dropdown(label, at, picture)` | A dropdown: its picture (`picture`, optional markup: the icon a select of pictures shows), what is picked, then the ▾ that opens its picker. A `select` row's trigger is this, and so is a value an app's own view picks through a sheet (`ctx.openSheet`). |
 | `editButton(label, at)` | An Edit button: the outlined text button beside a value that opens what changes it (a row's edit sheet, a dialog an app's own view opens). |
+| `spinner()`, `waitButton(name)` | A ring that turns while something loads (a fade with reduced motion), silent to a screen reader; and an Edit button that waits: the spinner in its place, which can't be pressed, `name` its accessible name. |
 | `penButton(name, at)`, `renameField(o)` | The pencil after a name that renames it, and the name field with OK beside it. |
 | `header(o)` | A full-screen view's header: the way out (× or ‹), the kicker over the title with its pencil, Done; while renaming, the name field with OK. |
 | `popupHeader(title, closeAt)` | A popup over the page: its title and the × that closes it, in a `.ui-pop` holding a `.ui-pop-card`. |
