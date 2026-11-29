@@ -20,7 +20,7 @@
 // plugins tell WarnWeather themselves. Where all of the slot's values are Quick setup ones, Look,
 // Icon and Bold wait under More options. The slot's text and values, and the plugins' Updates,
 // are stored through hidden items: the page writes them, and only a schema item reaches the saved
-// settings. The card's Add a value opens the list of the plugins, and the one picked opens Add
+// settings. The card's Add value opens the list of the plugins, and the one picked opens Add
 // values over the dialog, each slot's own too (addSection): its presets and its values to tick. A
 // tap on a value opens its screen, one for each of a slot's values (valueSection). The dialogs' words are the page's, written there
 // once for all of them, the Look's and Bold's too: they ride the page's URL
@@ -146,7 +146,7 @@ function updatesCard(slot) {
 
 /**
  * Add values (the canvas's AltAddValues), a dialog over the slot's that each slot opens for
- * itself: the text card's Add a value opens its Plugin row's list (plugin-value-page.js
+ * itself: the text card's Add value opens its Plugin row's list (plugin-value-page.js
  * addPlugins), whose search finds a plugin by its name, and a plugin picked opens the dialog for
  * it (the engine's meta.sheet). Then its Values card: the plugin's presets (presetsCard) and,
  * under More options while it has some, each of its values (valuesCard), each a box to tick, the
@@ -171,8 +171,8 @@ function addSection() {
             uiOnly: true,
             messageKey: '@PluginValueAddPlugin',
             label: 'Plugin',
-            hint: 'Opens your plugins with a search.',
-            sheetLead: 'Pick a plugin, then its values. Quick setup ones come first, with values ready to pick.',
+            hint: 'Select a plugin to see its values.',
+            sheetLead: 'Select a plugin, and then select its values. Plugins under Quick setup come with presets.',
             searchNames: true,
             defaultValue: '',
             dormantValues: [''],
@@ -204,7 +204,7 @@ function addSection() {
  * A value's screen (the canvas's AltValue), over its slot's dialog: a tap on the value's row in
  * the text card, or on its chip's name, opens it for 'slotKey/n' (value-cards.js screenOf). Its
  * title is the value's name and its kicker the slot's dialog and the plugin; its card is
- * plugin-value-page.js screenCard (Pick by, the read, the places, Format and Decimals), each tap an
+ * plugin-value-page.js screenCard (Select by, the read, the places, Format and Decimals), each tap an
  * action of its own; Remove value takes the value out and steps back.
  * @returns {Object} Schema section (sheetOnly) with each slot's values as its arguments.
  */

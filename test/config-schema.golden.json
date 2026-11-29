@@ -10219,8 +10219,8 @@
                 "uiOnly": true,
                 "messageKey": "@PluginValueAddPlugin",
                 "label": "Plugin",
-                "hint": "Opens your plugins with a search.",
-                "sheetLead": "Pick a plugin, then its values. Quick setup ones come first, with values ready to pick.",
+                "hint": "Select a plugin to see its values.",
+                "sheetLead": "Select a plugin, and then select its values. Plugins under Quick setup come with presets.",
                 "searchNames": true,
                 "defaultValue": "",
                 "dormantValues": [

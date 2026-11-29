@@ -1,7 +1,7 @@
 // src/pkjs/page/status-bars/plugin-value-page.js — ES5. The Plugin value slots' dialogs on the
 // settings page (plugin-value-schema.js), one that each slot opens for itself, naming the slot to
 // these resolvers and hooks (args.slotKey): the Look and Icon rows' lists and hints, Bold's hints,
-// the Icon row's pictures, the Muninn note, the text card, the Updates rows, Add a value's lists
+// the Icon row's pictures, the Muninn note, the text card, the Updates rows, Add value's lists
 // and each value's screen. A change of the Look fits it and the icon to the slot's values
 // (fitSlot). The lists are the plugins the phone lists when the page asks as it opens
 // (loadPlugins; the answer joins userData as userData.plugins, plugin-value-list.js listOf), and
@@ -17,7 +17,7 @@
 //
 // The Pebble app's Preferences plugin offers the user's complications in the Pebble app in
 // place of values of its own (its entry's complications, plugin-value-list.js complicationsFor).
-// Add a value lists it as Complications, first, and its values by their places and what each
+// Add value lists it as Complications, first, and its values by their places and what each
 // shows ('1 · Temperature (weather)'). One that WarnWeather may not read, or cannot show (a series
 // or a picture), stays in the list, greyed out with the reason (whyText), so the places keep the
 // numbers the Pebble app gives them.
@@ -44,7 +44,7 @@
 // or a note where all of them tell WarnWeather themselves. Where all of its values are Quick setup
 // ones (known-values.js SUPPORTED), its Look, Icon and Bold wait under More options, which opens
 // by itself where they hold picks of the user's own or the text holds words of the user's own.
-// The card's Add a value opens a list of the plugins (addPlugins: the complications, then the
+// The card's Add value opens a list of the plugins (addPlugins: the complications, then the
 // Quick setup plugins, those with a preset, known-values.js presetsOf, then the others), whose pick
 // opens Add values over the slot's dialog for that plugin (presetsCard, valuesCard; the canvas's
 // AltAddValues): its presets, then under More options each of its values at each place in its
@@ -54,7 +54,7 @@
 //
 // A tap on a value's row, or on its chip's name, opens the value's screen (screenModel, drawn by
 // value-cards.js screenHtml; the canvas's AltValue), a dialog over the slot's for 'slotKey/n':
-// for an item of several entries, Pick by (List position or Exact item) and a row for each place,
+// for an item of several entries, Select by (List position or Exact item) and a row for each place,
 // with the entry there now and what the value shows of it; its Format and Decimals as chips,
 // each the reading written that way; and Remove value. As it opens for such an item, the page
 // reads the item on the phone over its line (readItem; page/settings/phone-messages.js, where
@@ -81,18 +81,20 @@
     var NONE_SHOWN = pluginValues.textFor(null, catalog.CAPS.MID_TEXT_MAX);
     // A complication's screen's foot (footOf): where the complications are set, and that the slot
     // shows the one at its place, whatever it is set to there.
-    var COMPLICATIONS_HINT = 'Your complications in the Pebble app (Settings \u203a Plugins \u203a Complications). '
-        + 'The slot follows the one you pick when you change it there.';
+    var COMPLICATIONS_HINT = 'You set up complications in the Pebble app, in Settings \u203a Plugins \u203a '
+        + 'Complications. If you change this complication there, the slot changes with it.';
     // A value's screen's foot while its plugin no longer offers it.
-    var NOT_OFFERED = 'The plugin no longer offers this value. Until it does, the slot shows ' + NONE_SHOWN + '.';
+    var NOT_OFFERED = 'The plugin no longer offers this value. Until it offers it again, the slot shows <b>'
+        + NONE_SHOWN + '</b>.';
     // The Updates rows' choices (plugin-values.js EVERY_CHOICES, in minutes).
     var EVERY_LABELS = {'15': 'Every 15 minutes', '30': 'Every 30 minutes', '60': 'Every hour', '180': 'Every 3 hours',
         '360': 'Every 6 hours'};
     // The note while one of the slot's values is Muninn's (fromMuninn): the Watch battery slot
     // shows its estimate by itself, ending on the steps every how-to for it ends on
     // (battery-days.js DAYS_STEPS).
-    var MUNINN_NOTE = 'The Watch battery slot can show Muninn\'s estimate by itself: the days your watch has left, '
-        + 'alone or beside its charge. Put the Watch battery in any slot, tap its Edit button, ' + batteryDays.DAYS_STEPS;
+    var MUNINN_NOTE = 'The Watch battery slot can show Muninn\'s estimate of the days your watch has left, on its '
+        + 'own or next to the charge level. To set it up, add Watch battery to any slot, tap its Edit button, '
+        + batteryDays.DAYS_STEPS;
     // The Icon row's choices (plugin-values.js ICON_FORMS), by name.
     var ICON_LABELS = {'switch': 'Switch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', plug: 'Plug', phone: 'Phone',
         calendar: 'Calendar', tide: 'Tide', temperature: 'Temperature', dewPoint: 'Dew point', uv: 'UV', wind: 'Wind',
@@ -108,7 +110,7 @@
     // that is on or off (iconsThat), the only ones the Icon look offers, with a note on how they
     // turn.
     var ICON_GROUPS = [{label: 'On or off', value: '__hdr_turns', first: 'switch',
-        desc: 'On while the value is on, off while it is off.'},
+        desc: 'These icons turn on and off with the value.'},
         {label: 'Phone and home', value: '__hdr_home', first: 'plug'},
         {label: 'Weather', value: '__hdr_weather', first: 'temperature'},
         {label: 'Sun and moon', value: '__hdr_sky', first: 'dawn'},
@@ -117,34 +119,35 @@
     // Icon row never holds it.
     var NO_ICON = '__none';
     // The name of the entry a value holds where neither the plugin nor the value names it.
-    var HELD_LABEL = 'Your pick';
+    var HELD_LABEL = 'Your selection';
     // The Look row's choices (plugin-values.js LOOKS, in its order), by name, as the other slots
     // name theirs.
     var LOOK_LABELS = {both: 'Icon + text', text: 'Text', icon: 'Icon'};
     // The Look row's hint while none of the slot's values is on or off, which greys out its Icon.
-    var LOOK_NEITHER_HINT = 'The Icon look is for a value that is on or off.';
+    var LOOK_NEITHER_HINT = 'The Icon look is available only for values that can be on or off.';
     // The Bold row's hints, by its mode: the row sits in each slot's dialog and sets every slot's
     // (status-thresholds.js KINDS 'pluginValue').
-    var BOLD_HINTS = {off: 'For every Plugin value slot.', always: 'Every Plugin value slot prints its value in bold.'};
+    var BOLD_HINTS = {off: 'Applies to all Plugin value slots.',
+        always: 'All Plugin value slots show their values in bold.'};
     // The Icon row's hint for an icon that turns, where none of a slot's values is on or off.
-    var NONE_TURNS_HINT = 'None of the values is on or off, so the icon stays off.';
+    var NONE_TURNS_HINT = 'None of the values can be on or off, so the icon always shows as off.';
     // The text card (cardOf): its field's label and the help under it, the name of a value the
     // settings hold that WarnWeather cannot read, and the watch line's words where the slot cuts
     // the text, or where the Icon look prints none.
     var TEXT_LABEL = 'Slot text';
-    var TEXT_HELP = 'Add a value picks a plugin, then one or more of its values, and puts them where the cursor is. '
-        + 'Type your own words around the values.';
+    var TEXT_HELP = 'To insert values from your plugins at the cursor, tap Add value. You can enter your own text '
+        + 'around them.';
     var UNKNOWN_VALUE = 'Unknown value';
-    var CUT = 'Cut to fit the slot.';
-    var CUT_COUNTDOWN = 'Cut to fit the slot. A countdown always stays whole.';
-    var ICON_ALONE = 'On the watch: the icon alone.';
-    var ICON_WAITS = 'On the watch: <b>' + NONE_SHOWN + '</b> beside the icon until a value is read.';
+    var CUT = 'Shortened to fit the slot.';
+    var CUT_COUNTDOWN = 'Shortened to fit the slot. Countdowns are never shortened.';
+    var ICON_ALONE = 'On the watch: icon only.';
+    var ICON_WAITS = 'On the watch: <b>' + NONE_SHOWN + '</b> next to the icon until WarnWeather reads a value.';
     // A place in an item's list as a chip names it (ordinal): 1st, 2nd, 3rd, then 4th to 16th.
     var ORDINAL_ENDS = ['st', 'nd', 'rd'];
     // The page-only rows of a slot's Updates, one for each plugin the slot reads on a schedule
     // ('statusTopMidPluginValueUpdates1'; plugin-value-schema.js writes the same part).
     var UPDATES_PART = 'PluginValueUpdates';
-    // Add a value's page-only list of plugins, each slot's own ('statusTopMidPluginValueAddPlugin';
+    // Add value's page-only list of plugins, each slot's own ('statusTopMidPluginValueAddPlugin';
     // plugin-value-schema.js writes the same part), which Add values' Plugin row shows.
     var ADD_PLUGIN_PART = 'PluginValueAddPlugin';
     // Add values (plugin-value-schema.js addSection), a dialog over the slot's for
@@ -153,32 +156,33 @@
     var ADD = 'pluginValueAdd';
     var ADD_ACTS = { tick: 'pluginValueAddTick', fold: 'pluginValueAddFold', pickBy: 'pluginValueAddPickBy',
         read: 'pluginValueAddRead', format: 'pluginValueAddFormat', decimals: 'pluginValueAddDecimals' };
-    var PRESETS_FOOT = 'Tick one, then Done, and it goes into the slot text where the cursor was. One already in '
-        + 'the slot text starts ticked: untick it, and Done takes it out.';
-    var VALUES_FOOT = 'Tick or untick values and pick their format. Done puts the new ones in the slot text where '
-        + 'the cursor was and takes out the ones you unticked.';
-    var QUICK_FOOT = ' A plugin outside Quick setup lists its values right away.';
+    var PRESETS_FOOT = 'To insert a preset at the cursor, select it and tap Done. Presets that are already in the '
+        + 'slot text are selected. To remove one, deselect it and tap Done.';
+    var VALUES_FOOT = 'Select the values to show and a format for each. When you tap Done, WarnWeather inserts the '
+        + 'new values at the cursor and removes the ones you deselected.';
+    var QUICK_FOOT = ' For plugins outside Quick setup, this list appears right away.';
     // The plugin list's groups after the complications, with their headers' values, and the lines
     // under a plugin's name: what Complications are, and a plugin or a value the slot shows.
     var QUICK_GROUP = {label: 'Quick setup', value: '__hdr_quick'};
     var OTHER_GROUP = {label: 'Other plugins', value: '__hdr_other'};
-    var COMPLICATIONS_DESC = 'The ones you set in the Pebble app';
-    var SHOWN_DESC = 'Already shown in this slot';
-    // Why Add a value is greyed out, the first of the help's lines (emptyWhy): while the page asks
+    var COMPLICATIONS_DESC = 'Your complications from the Pebble app';
+    var SHOWN_DESC = 'Already in this slot';
+    // Why Add value is greyed out, the first of the help's lines (emptyWhy): while the page asks
     // the phone for the plugins, where its ask got no answer (loadPlugins), where the Pebble app
     // gives the page no line to ask over (before 2.0.0), and where the phone lists none.
-    var LOADING_PLUGINS = 'Your phone is sending its plugins.';
-    var NO_LIST = 'Your phone did not send its plugins. Close the settings and open them again.';
-    var NO_LINE = 'This Pebble app does not send its plugins to the settings. Update the Pebble app to add a value.';
-    var NO_PLUGINS = 'No app on this phone offers a value this slot can show.';
+    var LOADING_PLUGINS = 'Loading your plugins\u2026';
+    var NO_LIST = 'WarnWeather couldn\'t load your plugins. To try again, close the settings and open them again.';
+    var NO_LINE = 'This version of the Pebble app can\'t list your plugins here. To add values, update the Pebble app '
+        + 'to version 2.0.0 or later.';
+    var NO_PLUGINS = 'No app on your phone offers a value that this slot can show.';
     // The name of a Plugin value slot's Edit button while it waits for them (pluginsLoading).
     var EDIT_WAITS = 'Edit, loading your plugins';
-    var FULL_VALUES = 'A slot shows four values at most.';
-    var FULL_TEXT = 'The slot text has no room for another value.';
+    var FULL_VALUES = 'A slot can show up to 4 values.';
+    var FULL_TEXT = 'The slot text has no room for another value. To add one, shorten the text.';
     // Where the slot's values would cost the settings more than they may (plugin-value-slots.js
     // fitValues): a box to tick, and on a value's screen an exact item greyed out.
-    var FULL_ROOM = 'Its names are too long for the room left in this slot.';
-    var ROOM_FOOT = 'The slot has no room left for an entry with names this long.';
+    var FULL_ROOM = 'This slot doesn\'t have enough space left to save this value.';
+    var ROOM_FOOT = 'This slot doesn\'t have enough space left to save some of these items.';
     // A value's screen (screenModel; plugin-value-schema.js valueSection), the canvas's AltValue:
     // its sheet id, the actions its taps run (value-cards.js ScreenModel act), the kicker over its
     // title and Add values', and the Preferences plugin's name there, as the plugin list calls it.
@@ -189,25 +193,31 @@
     var SCREEN_KICKER = SLOT_KICKER + ' \u00b7 ';
     var COMPLICATIONS_NAME = 'Complications';
     // Its Format hints, by the reading's shape (value-format.js shapeOf; 'unit' for a number with
-    // one), and its Decimals hint in the short form, which As sent has no digits for.
-    var FORMAT_HINTS = { percent: 'With or without the % sign.',
-        currency: 'With or without the currency, or short from 1,000 up, like 1.2k.',
-        unit: 'With or without the unit, or short from 1,000 up, like 1.2k.',
-        number: 'Short from 1,000 up, like 1.2k.' };
-    var SHORT_DECIMALS_HINT = 'Digits after the point, for the short form.';
+    // one), each ending on the short number where the shape has one, and its Decimals hint in the
+    // short form, which As sent has no digits for.
+    var SHORT_HINT = 'Values of 1,000 or more can show as short numbers, for example 1.2k.';
+    var FORMAT_HINTS = { percent: 'Show the value with or without the % sign.',
+        currency: 'Show the value with or without the currency. ' + SHORT_HINT,
+        unit: 'Show the value with or without the unit. ' + SHORT_HINT,
+        number: SHORT_HINT };
+    var SHORT_DECIMALS_HINT = 'The number of decimal places in the short number.';
     // The lines under it: the calendar's events, a time's Time until (the watch counts it,
     // time_until.h), and a value the settings hold that WarnWeather cannot read.
-    var EVENTS_FOOT = 'Events come in time order, so the next one is always 1st.';
-    var TIME_FOOT = 'Any time or date from a plugin can show the time until it. Your watch counts it down each '
-        + 'minute: <b>2d</b>, <b>1h20\'</b>, <b>25\'</b>, <b>now</b>, then <b>done</b> until the plugin sends its next '
-        + 'time. A date shows <b>today</b>, <b>tomorrow</b> or <b>3d</b>.';
-    var UNKNOWN_FOOT = 'WarnWeather can\'t read this value. Remove it here, or take its chip out of the slot text.';
-    // What its read line says after a read of the plugin that failed, after the plugin's name, by
-    // the phone side's code (plugin-value-page-read.js); READ_SILENT for any other.
-    var READ_FAILED = { PERMISSION_DENIED: ' did not let WarnWeather read it. If your phone asks, allow it there, '
-        + 'then read again.', PLUGIN_UNAVAILABLE: ' is not on your phone now.',
-        NOT_LISTED: ' does not offer this value now.' };
-    var READ_SILENT = ' did not answer. Read again in a moment.';
+    var EVENTS_FOOT = 'Events are in time order, so the next event is always 1st.';
+    var TIME_FOOT = 'Time until shows how long until a time or date. Your watch counts down every minute: '
+        + '<b>2d</b>, <b>1h20\'</b>, <b>25\'</b>, <b>now</b>, and then <b>done</b> until the plugin sends the next '
+        + 'time. For a date, it shows <b>today</b>, <b>tomorrow</b>, or <b>3d</b>.';
+    var UNKNOWN_FOOT = 'WarnWeather can\'t read this value. To remove it, tap Remove value, or delete it from the '
+        + 'slot text.';
+    // What its read line says after a read of the plugin that failed, with the plugin's name for
+    // PLUGIN (readLine), by the phone side's code (plugin-value-page-read.js); READ_SILENT for any
+    // other.
+    var PLUGIN = '{plugin}';
+    var READ_FAILED = { PERMISSION_DENIED: 'WarnWeather doesn\'t have permission to read ' + PLUGIN + '. If your '
+        + 'phone asks for permission, allow it, and then tap Refresh.',
+        PLUGIN_UNAVAILABLE: PLUGIN + ' isn\'t available on your phone right now.',
+        NOT_LISTED: PLUGIN + ' doesn\'t offer this value right now.' };
+    var READ_SILENT = PLUGIN + ' didn\'t respond. Wait a moment, and then tap Refresh.';
 
     /**
      * @returns {Object} The page's userData (INJECTED_USERDATA), read at call time.
@@ -292,18 +302,18 @@
      *   pluginValues.ANOTHER_APPS for one another app's plugin defines; pluginValues.UNPRINTABLE
      *   for one the slot cannot print, such as a series or a picture; '' where nothing on the
      *   phone lets it read it.
-     * @returns {string} The reason Add a value greys it out with.
+     * @returns {string} The reason Add value greys it out with.
      */
     function whyText(why) {
-        if (why === pluginValues.ANOTHER_APPS) { return 'Needs a permission of another app'; }
-        if (why === 'Internet') { return 'Needs internet access WarnWeather doesn\'t have'; }
-        if (why === pluginValues.UNPRINTABLE) { return 'WarnWeather can\'t show this kind of value'; }
-        return why ? 'Needs the ' + labelOf(why) + ' permission, which WarnWeather never asks for'
-            : 'WarnWeather cannot read it here';
+        if (why === pluginValues.ANOTHER_APPS) { return 'Requires a permission from another app'; }
+        if (why === 'Internet') { return 'Requires internet access that WarnWeather doesn\'t have'; }
+        if (why === pluginValues.UNPRINTABLE) { return 'WarnWeather can\'t show this type of value'; }
+        return why ? 'Requires the ' + labelOf(why) + ' permission, which WarnWeather doesn\'t request'
+            : 'WarnWeather can\'t read this complication';
     }
 
     /**
-     * The user's complications as Add a value lists them, as the phone listed them under the
+     * The user's complications as Add value lists them, as the phone listed them under the
      * Preferences plugin: each by its place, as the Pebble app numbers it, with what it shows and
      * its source's category ('1 · Temperature (weather)'), and why for one WarnWeather may not
      * read (whyText), whether it is on or off, and the Look and the icon a slot starts on for
@@ -485,7 +495,7 @@
     }
 
     /**
-     * @param {?Object} value A value as Add a value lists it (valuesOf), or null for none.
+     * @param {?Object} value A value as Add value lists it (valuesOf), or null for none.
      * @returns {{look: string, icon: string}} The Look and the icon a slot starts on for it: the
      *   ones WarnWeather picks for a value it supports (known-values.js startOf), else where any
      *   slot starts (plugin-values.js LOOK_DEFAULT, ICON_DEFAULT).
@@ -593,8 +603,9 @@
     function iconHint(S, env, args) {
         var slot = pluginSlots.slotOf(S, args.slotKey);
         if (!pluginValues.turns(pluginValues.iconName(slot))) { return null; }
-        if (!slotNeither(S, args.slotKey)) { return 'On while the value is on, off while it is off.'; }
-        return slot.values.length > 1 ? NONE_TURNS_HINT : 'This value is neither on nor off, so the icon stays off.';
+        if (!slotNeither(S, args.slotKey)) { return 'The icon turns on and off with the value.'; }
+        return slot.values.length > 1 ? NONE_TURNS_HINT
+            : 'This value can\'t be on or off, so the icon always shows as off.';
     }
 
     /**
@@ -647,9 +658,9 @@
     var listLoad = { ud: null, state: 'idle' };
     // Add values' ticks while it is open (heldFor; addPluginPicked starts them anew as a plugin is
     // picked): the slot and the plugin they are for, the numbers of the slot's values unticked, the
-    // values ticked to add (plugin-value-slots.js SlotValue, in the order they were ticked), Pick by
+    // values ticked to add (plugin-value-slots.js SlotValue, in the order they were ticked), Select by
     // (exact: by the exact item), the places folded open or shut (by their folds' keys), and the
-    // caret Add a value was pressed with (value-cards.js takeCaret; null for none).
+    // caret Add value was pressed with (value-cards.js takeCaret; null for none).
     var held = heldAnew(null, null, null, null);
 
     /**
@@ -765,7 +776,7 @@
     }
 
     /**
-     * @returns {string} Why the dialog lists no plugin (cardOf: Add a value greyed out): the phone
+     * @returns {string} Why the dialog lists no plugin (cardOf: Add value greyed out): the phone
      *   lists none, the page's ask got no answer, the page is asking (or about to), or it has no
      *   line to ask over.
      */
@@ -915,7 +926,7 @@
 
     /**
      * @param {?Object} value A slot's value (plugin-value-slots.js SlotValue), or null.
-     * @returns {?Object} It as Add a value lists it (valuesOf), from the plugin the phone listed
+     * @returns {?Object} It as Add value lists it (valuesOf), from the plugin the phone listed
      *   for it, a complication's from the Preferences plugin; null where the phone lists neither.
      */
     function listedValueOf(value) {
@@ -1234,7 +1245,7 @@
     /**
      * @param {Object} source A value's source, by its list position. @param {Array<Object>} entries
      *   Its item's entries (entriesOf).
-     * @returns {?Object} The entry Pick by's Exact item takes: the one at its list position where
+     * @returns {?Object} The entry Select by's Exact item takes: the one at its list position where
      *   it may pick it (plugin-values.js keptInstance), else the first that it may; null for none.
      */
     function exactEntry(source, entries) {
@@ -1281,11 +1292,11 @@
     /**
      * @param {Object} source A value's source. @param {number} p A list position.
      * @returns {string} The place's name on the value's screen: '1st', or the calendar's 'Next
-     *   event', 'After that', '3rd event'.
+     *   event', 'Event after next', '3rd event'.
      */
     function placeName(source, p) {
         if (!isEvents(source)) { return ordinal(p); }
-        return p === 1 ? 'Next event' : p === 2 ? 'After that' : ordinal(p) + ' event';
+        return p === 1 ? 'Next event' : p === 2 ? 'Event after next' : ordinal(p) + ' event';
     }
 
     /**
@@ -1343,20 +1354,21 @@
      * @returns {?{text: string, again: boolean, wait: boolean}} Its screen's read line
      *   (value-cards.js ScreenModel read): the item is read on the phone (with a spinner), how
      *   many entries the read brought and when, or why it brought none, each but the first with
-     *   Read again; null where the page has no read of the item, nor a line to ask for one.
+     *   Refresh; null where the page has no read of the item, nor a line to ask for one.
      */
     function readLine(source, plugin, now) {
         var read = pageRead(source);
         var count;
         var noun;
         if (!read) { return null; }
-        if (read.reading) { return { text: 'Reading ' + plugin + ' on your phone\u2026', again: false, wait: true }; }
+        if (read.reading) { return { text: 'Reading values from ' + plugin + '\u2026', again: false, wait: true }; }
         if (!read.instances) {
-            return { text: plugin + (ownValue(READ_FAILED, read.error) || READ_SILENT), again: true, wait: false };
+            return { text: (ownValue(READ_FAILED, read.error) || READ_SILENT).split(PLUGIN).join(plugin), again: true,
+                wait: false };
         }
         count = read.instances.length;
         noun = wordsIn(source.item);
-        return { text: count + ' ' + (count === 1 || /s$/.test(noun) ? noun : noun + 's') + ', read on your phone '
+        return { text: count + ' ' + (count === 1 || /s$/.test(noun) ? noun : noun + 's') + ', updated '
             + agoText(read.at, now), again: true, wait: false };
     }
 
@@ -1429,8 +1441,8 @@
         if (short && value.decimals === '') {
             (chips.filter(function (c) { return c.label === sent; })[0] || {}).on = true;
         }
-        return { hint: short ? SHORT_DECIMALS_HINT : 'Digits after the point. As sent keeps the ones ' + plugin
-            + ' sends, today ' + sent + '.', chips: chips };
+        return { hint: short ? SHORT_DECIMALS_HINT : 'The number of decimal places. As sent keeps the decimal places '
+            + 'that ' + plugin + ' sends, currently ' + sent + '.', chips: chips };
     }
 
     /**
@@ -1452,11 +1464,11 @@
         if (isEvents(source)) {
             out.push(EVENTS_FOOT);
         } else if (source.instance) {
-            out.push('The slot shows this value of ' + html.esc(entryName(source, value)) + ', wherever it is in your '
-                + 'list in ' + html.esc(plugin) + '.');
+            out.push('The slot shows this value for ' + html.esc(entryName(source, value)) + ', wherever it is in '
+                + 'your ' + html.esc(plugin) + ' list.');
         } else if (picksAnEntry(source, listedValue)) {
-            out.push('The slot shows this value of whichever ' + html.esc(wordsIn(source.item)) + ' is '
-                + ordinal(source.position) + ' in your list in ' + html.esc(plugin) + '.');
+            out.push('The slot shows this value for whichever ' + html.esc(wordsIn(source.item)) + ' is '
+                + ordinal(source.position) + ' in your ' + html.esc(plugin) + ' list.');
         }
         if (shape === 'time' || shape === 'day') { out.push(TIME_FOOT); }
         return out.join(' ');
@@ -1464,7 +1476,7 @@
 
     /**
      * A value's screen as value-cards.js draws it (the canvas's AltValue): for an item of several
-     * entries, its Pick by (list position or exact item; none where the plugin's item takes its
+     * entries, its Select by (list position or exact item; none where the plugin's item takes its
      * first alone, plugin-values.js whichMayOffer), the line about the page's read of the item,
      * and its places; then its Format and Decimals, and the line under
      * them (footOf). For a value WarnWeather cannot read, that line alone.
@@ -1543,7 +1555,7 @@
     }
 
     /**
-     * Pick by (action 'pluginValuePickBy'): 'list' takes the list position of the entry the value
+     * Select by (action 'pluginValuePickBy'): 'list' takes the list position of the entry the value
      * picks now (its place in the item's list, else the first); 'item' the entry at its list
      * position, where it may pick it (plugin-values.js keptInstance), else the first that it may.
      * @param {string} arg The value's argument, '/' and 'list' or 'item'. @param {Object} S Settings.
@@ -1614,7 +1626,7 @@
     }
 
     /**
-     * Read again (action 'pluginValueReadAgain'): the value's item read on the phone (readItem).
+     * Refresh (action 'pluginValueReadAgain'): the value's item read on the phone (readItem).
      * @param {string} arg The value's argument. @param {Object} S Settings.
      * @returns {boolean} true: the screen says it reads.
      */
@@ -1664,7 +1676,7 @@
     }
 
     /**
-     * Add a value's plugin list (options resolver 'pluginValueAddPlugins'): the user's
+     * Add value's plugin list (options resolver 'pluginValueAddPlugins'): the user's
      * complications first (the Preferences plugin, as the plugin list names it), then under their
      * headers the Quick setup plugins, those with a preset (presetItems), and the others, each
      * group by name. A plugin a value of the slot is read from says so. A pick keeps the plugin
@@ -1708,11 +1720,11 @@
 
     /**
      * Add values' ticks as they start: none unticked, none to add, the places folded as they
-     * open by themselves (placeOpen), and Pick by on Exact item where the slot holds an exact
+     * open by themselves (placeOpen), and Select by on Exact item where the slot holds an exact
      * item of the plugin's.
      * @param {Object} S Settings. @param {?string} slotKey The slot's settings key, null for none.
      * @param {?string} plugin The plugin's uuid in lower case, null for none.
-     * @param {?number} at The caret Add a value was pressed with (value-cards.js takeCaret).
+     * @param {?number} at The caret Add value was pressed with (value-cards.js takeCaret).
      * @returns {Object} The ticks (held).
      */
     function heldAnew(S, slotKey, plugin, at) {
@@ -1722,11 +1734,11 @@
     }
 
     /**
-     * onChange of Add values' Plugin row: a plugin picked from the slot's Add a value starts its
+     * onChange of Add values' Plugin row: a plugin picked from the slot's Add value starts its
      * ticks anew with the caret the button was pressed with (value-cards.js takeCaret); another
      * plugin picked in Add values starts them anew at the same caret; the same one keeps them.
      * @param {Object} S Settings.
-     * @param {string} oldV The plugin before ('' from the slot's Add a value). @param {string} newV The one picked.
+     * @param {string} oldV The plugin before ('' from the slot's Add value). @param {string} newV The one picked.
      * @param {Object} env Platform env. @param {string} key The row's key.
      * @param {{slotKey: string}} args The row's slot (its onChangeArgs).
      * @returns {void}
@@ -1795,7 +1807,7 @@
      * @property {number} position Its list position, 0 for an exact item.
      * @property {string} instance The exact item's id ('' for a list position).
      * @property {string} entry The exact item's name, as a value keeps it.
-     * @property {boolean} [other] Whether it is listed for the other Pick by (placesShown).
+     * @property {boolean} [other] Whether it is listed for the other Select by (placesShown).
      */
 
     // The place of an item of one entry.
@@ -1809,7 +1821,7 @@
      * of it pick that the item's list has no more.
      * @param {Object} plugin A listed plugin. @param {Object} it One of its items.
      * @param {Array<?Object>} values The values the slot holds and ticks (AddContext values).
-     * @param {boolean} exact Whether Pick by is Exact item.
+     * @param {boolean} exact Whether Select by is Exact item.
      * @returns {AddPlace[]}
      */
     function placesFor(plugin, it, values, exact) {
@@ -1861,12 +1873,12 @@
     }
 
     /**
-     * The places Add values' values block lists an item's values at: those of its Pick by
-     * (placesFor), then each place of the other Pick by that one of the item's values is held or
+     * The places Add values' values block lists an item's values at: those of its Select by
+     * (placesFor), then each place of the other Select by that one of the item's values is held or
      * ticked at, marked other. Done so takes out or puts in nothing the dialog does not show.
      * @param {Object} plugin A listed plugin. @param {Object} it One of its items.
      * @param {Array<?Object>} values The values the slot holds and ticks (AddContext values).
-     * @param {boolean} exact Whether Pick by is Exact item.
+     * @param {boolean} exact Whether Select by is Exact item.
      * @returns {AddPlace[]}
      */
     function placesShown(plugin, it, values, exact) {
@@ -1902,7 +1914,7 @@
     }
 
     /**
-     * @param {Object} listedValue A complication as Add a value lists it (complicationValues).
+     * @param {Object} listedValue A complication as Add value lists it (complicationValues).
      * @returns {Object} It as a slot keeps it (plugin-value-slots.js SlotValue): by its place alone,
      *   which the Pebble app may fill with another.
      */
@@ -2093,10 +2105,10 @@
             });
         });
         return { arg: slotKey, act: ADD_ACTS, rows: rows, foot: !rows.length ? ''
-            : reading ? 'Your phone reads ' + name + ', usually within a few seconds. If it asks you to allow ' + name
-                + ', answer there.'
-            : (byPlace ? 'The presets go by place in your list in ' + name + ', so 1st always shows whichever '
-                + html.esc(wordsIn(byPlace.item)) + ' is first there. ' : '') + PRESETS_FOOT };
+            : reading ? 'This usually takes a few seconds. If your phone asks for permission to read ' + name
+                + ', answer the prompt.'
+            : (byPlace ? 'Presets use the position in your ' + name + ' list, so 1st always shows whichever '
+                + html.esc(wordsIn(byPlace.item)) + ' is first. ' : '') + PRESETS_FOOT };
     }
 
     /**
@@ -2111,7 +2123,7 @@
      * @param {AddContext} cx The draw. @param {Object} it An item. @param {AddPlace[]} places Its places.
      * @param {number} p One of them. @param {string} key Its fold's key (the item's place, '.', its code).
      * @returns {boolean} Whether it is folded open: as the user left it, else where one of the
-     *   item's values is ticked there, or the first where none is ticked at a place of the Pick by
+     *   item's values is ticked there, or the first where none is ticked at a place of the Select by
      *   (placesShown: not one of the other's).
      */
     function placeOpen(cx, it, places, p, key) {
@@ -2132,14 +2144,14 @@
 
     /**
      * Add values' values (the canvas's ValuesCard, under More options while the plugin has
-     * presets): Pick by where an item offers the exact item (byExact); then each item's, under its
+     * presets): Select by where an item offers the exact item (byExact); then each item's, under its
      * name where the plugin has several: for one of several entries the line about the page's read
      * of it and its places (placesFor), each a fold over the item's values there (placeOpen); else
      * its values flat. The Preferences plugin's are the user's complications, flat, one WarnWeather
      * may not read greyed out with why.
      * @param {Object} S Settings. @param {string} slotKey The slot's settings key. @param {number} now Now.
      * @returns {{model: Object, count: number}} value-cards.js TicksModel, and the rows its card's
-     *   More options counts: Pick by, the places and the flat values.
+     *   More options counts: Select by, the places and the flat values.
      */
     function valuesModel(S, slotKey, now) {
         var cx = addContext(S, slotKey, now);
@@ -2414,7 +2426,7 @@
     }
 
     /**
-     * Pick by (action 'pluginValueAddPickBy'): 'list' lists the places by list position, 'item' by
+     * Select by (action 'pluginValueAddPickBy'): 'list' lists the places by list position, 'item' by
      * exact item, where an item's list has an entry one may name (keptIn).
      * @param {string} arg The tap's argument. @param {Object} S Settings.
      * @returns {boolean} Whether it changed.
@@ -2430,7 +2442,7 @@
     }
 
     /**
-     * Read again (action 'pluginValueAddRead'): 'r' and the item's place among the plugin's items;
+     * Refresh (action 'pluginValueAddRead'): 'r' and the item's place among the plugin's items;
      * the item read on the phone (readItem).
      * @param {string} arg The tap's argument. @param {Object} S Settings.
      * @returns {boolean} true: the line says it reads.
@@ -2616,8 +2628,8 @@
      */
     function liveWords(slot, live) {
         var names = html.andList(live.map(function (uuid) { return namedPlugin(slot, uuid); }));
-        return live.length > 1 ? names + ' tell WarnWeather themselves as soon as they change.'
-            : names + ' tells WarnWeather itself as soon as it changes.';
+        return live.length > 1 ? names + ' send changes to WarnWeather as they happen.'
+            : names + ' sends changes to WarnWeather as they happen.';
     }
 
     /**
@@ -2633,8 +2645,8 @@
         var uuid = updatesPlugin(S, args);
         var text;
         if (!uuid) { return null; }
-        text = uuid === pluginValues.PREFERENCES ? 'How often your complications are read.'
-            : 'How often ' + namedPlugin(slot, uuid) + ' is read.';
+        text = uuid === pluginValues.PREFERENCES ? 'How often WarnWeather reads your complications.'
+            : 'How often WarnWeather reads ' + namedPlugin(slot, uuid) + '.';
         if (args.n === plugins.scheduled.length && plugins.live.length) { text += ' ' + liveWords(slot, plugins.live); }
         return html.esc(text);
     }
@@ -2695,9 +2707,9 @@
             var source = pluginSlots.sourceOfValue(value);
             return !source || source.category === 'calendar';
         });
-        return html.esc((calendar ? 'As soon as an event starts, ends or moves. ' : 'As soon as it changes. ')
-            + (live.length > 1 ? names + ' are part of the Pebble app and tell WarnWeather themselves'
-                : names + ' is part of the Pebble app and tells WarnWeather itself') + ', at next to no battery cost.');
+        return html.esc((calendar ? 'As soon as an event starts, ends, or moves. ' : 'As soon as a value changes. ')
+            + (live.length > 1 ? names + ' are part of the Pebble app and send changes directly'
+                : names + ' is part of the Pebble app and sends changes directly') + ', which uses almost no battery.');
     }
 
     /**

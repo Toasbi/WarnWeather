@@ -70,16 +70,16 @@ var TIPS = [
     {
         id: 'pluginValueText',
         since: '3.7.0',
-        title: 'Several values in your own words',
+        title: 'Several values with your own text',
         // A Plugin value slot's values (plugin-value-slots.js MAX_VALUES) and its Slot text, the
         // user's words with a chip for each value (page/status-bars/plugin-value-page.js textCard),
-        // whose Add a value picks a plugin and its values. A tap on a value opens its screen, whose
+        // whose Add value picks a plugin and its values. A tap on a value opens its screen, whose
         // Format chips write it as the reading shows (plugin-value-page.js FORMAT_NAMES: Time until,
         // which the watch counts down, status-bars/domain/value-format.js). Show me opens the
         // Status bars tab: any bar.
-        html: 'A Plugin value slot can now show up to four values, with your own words around them. Tap ' +
-            'its Edit button, then Add a value, and type your words under Slot text. Tap a value to pick ' +
-            'its format, such as Time until, which counts down on the watch.',
+        html: 'A Plugin value slot can now show up to 4 values, with your own text around them. Tap the ' +
+            'slot\'s Edit button, tap Add value, and enter your text in the Slot text field. To change a ' +
+            'value\'s format, tap it. For example, Time until counts down on the watch.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },
@@ -146,9 +146,9 @@ var TIPS = [
         // (status-line-catalog.js repeatsInBar). A tap on a value in the dialog's text card opens
         // its screen, whose places list the things a plugin offers the value for
         // (plugin-value-page.js screenCard).
-        html: 'Each Plugin value slot now shows a value of its own, and one bar can hold several. Set ' +
-            'another slot to Plugin value and tap its Edit button to pick what it shows. If a plugin has ' +
-            'the value for several things, such as rooms, tap the value and pick one.',
+        html: 'Each Plugin value slot now shows its own values, and one bar can have several Plugin value ' +
+            'slots. To add another, set a slot to Plugin value and tap its Edit button. If a plugin offers ' +
+            'a value for several things, such as rooms, tap the value and select one.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },
@@ -159,9 +159,9 @@ var TIPS = [
         // The Plugin value slot's dialog: its Look and Icon rows (page/status-bars/plugin-value-page.js),
         // whose icons that turn are offered for a value that is on or off, and its Updates rows'
         // new choice (EVERY_CHOICES).
-        html: 'A Plugin value slot can show an icon. Tap its Edit button and pick Icon + text or Icon ' +
-            'under Look. Switch, Wi-Fi and Bluetooth turn off while the value is off. Under Updates, you ' +
-            'can now pick Every 15 minutes.',
+        html: 'A Plugin value slot can show an icon. Tap the slot\'s Edit button, and under Look, select ' +
+            'Icon + text or Icon. The Switch, Wi-Fi, and Bluetooth icons turn off when the value is off. ' +
+            'Under Updates, you can now select Every 15 minutes.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },
@@ -169,10 +169,11 @@ var TIPS = [
         id: 'complications',
         since: '3.5.0',
         title: 'Your complications in a status bar',
-        // The Plugin value slot's Add a value lists the complications the user picked in the
+        // The Plugin value slot's Add value lists the complications the user picked in the
         // Pebble app under Complications, first (page/status-bars/plugin-value-page.js addPlugins).
-        html: 'Status bar slots can show the complications you picked in the Pebble app. Set a slot ' +
-            'to Plugin value, tap Edit, then Add a value. Pick Complications and the one to show.',
+        html: 'Status bar slots can show the complications you set up in the Pebble app. Set a slot ' +
+            'to Plugin value, tap Edit, and then tap Add value. Select Complications, and then select the ' +
+            'complication to show.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },
@@ -181,9 +182,9 @@ var TIPS = [
         since: '3.4.0',
         title: 'Plugin values',
         // The Plugin value slot (status-line-catalog.js 'pluginValue'), in any bar, so Show me
-        // opens the Status bars tab. Its dialog's Add a value lists what the phone's plugins serve.
+        // opens the Status bars tab. Its dialog's Add value lists what the phone's plugins serve.
         html: 'Status bar slots can show plugin values, such as your phone\'s network type. Set a slot ' +
-            'to Plugin value, tap Edit, then Add a value. Pick the plugin and its value.',
+            'to Plugin value, tap Edit, and then tap Add value. Select a plugin, and then select its value.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },

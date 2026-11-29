@@ -229,7 +229,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // ends in a render(), so a page module that holds some settings elsewhere while one shows
     // (graph-styles-page.js: a graph style's values in the flat keys while its dialog is open)
     // moves them here, for every path at once; and one whose list hands a pick on to the next
-    // (plugin-value-page.js: Add a value's plugin) lets go of it once neither is open.
+    // (plugin-value-page.js: Add value's plugin) lets go of it once neither is open.
     onRender: function (fn) { renderFns.push(fn); },
     // onNormalize: fn(state, env) returns the settings as Save stores them: the state itself
     // when nothing is held elsewhere, else a copy (never the state changed). Save and Revert
@@ -1259,7 +1259,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * The item whose list or wheels a dialog's open key raises over it (renderPickSheet): a
    * select, a searchSelect or a date its showWhen shows and its disabledWhen leaves live. A
    * select with no row of its own qualifies all the same (a list's next one, meta.next; the
-   * Weather dialog's Other sources rows; a Plugin value slot's Add a value).
+   * Weather dialog's Other sources rows; a Plugin value slot's Add value).
    *
    * @param {Object} schema Config schema.
    * @param {?string} key The dialog's open key.

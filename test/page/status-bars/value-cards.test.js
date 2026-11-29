@@ -29,7 +29,7 @@ const chip = (name, place = '') => ({ name, place });
  */
 function cardFor(text, chips) {
   return { id: 'statusTopMid', label: 'Slot text', takeOut: 'pluginValueTakeOut', help: 'Type around them.',
-    rows: chips.map((c) => ({ name: c.name, shown: '42' })), watch: 'On the watch: <b>42</b>, 2 of 19 letters.',
+    rows: chips.map((c) => ({ name: c.name, shown: '42' })), watch: 'On the watch: <b>42</b> (2 of 19 characters).',
     pieces: cards.fieldPieces(text, chips.length, (n) => chips[n - 1]) };
 }
 
@@ -75,7 +75,7 @@ test('the card: the Values head, a row per value, the field with its chips, the 
   assert.ok(html.indexOf('contenteditable="true"') !== -1 && html.indexOf('data-vf="statusTopMid"') !== -1);
   assert.ok(html.indexOf('data-vt="1">Stocks: Share price<span class="vp">1st</span>') !== -1, 'a chip, its place');
   assert.ok(html.indexOf('data-action="pluginValueTakeOut" data-action-arg="statusTopMid/2"') !== -1, 'its ×');
-  assert.ok(html.indexOf('aria-label="Take out Phone: Battery level"') !== -1);
+  assert.ok(html.indexOf('aria-label="Remove Phone: Battery level"') !== -1);
   assert.ok(html.indexOf('</span> · ' + ROOM) === -1, 'words between two chips need no room for the caret');
   assert.ok(html.indexOf('</span>' + ROOM + '</div>') !== -1, 'room for the caret after the last chip');
   assert.ok(html.indexOf('data-vw="statusTopMid">On the watch: <b>42</b>') !== -1, 'the watch line');
@@ -91,7 +91,7 @@ test('room for the caret before a chip at the start and between two chips', () =
 
 test('a card with no value says so, and one that prints no text draws no field', () => {
   const none = cards.cardHtml(cardFor('', []));
-  assert.ok(none.indexOf('<span class="vv">None yet.</span>') !== -1);
+  assert.ok(none.indexOf('<span class="vv">No values yet</span>') !== -1);
   const icon = cards.cardHtml(Object.assign(cardFor('{1}', [chip('A')]), { pieces: null, help: '' }));
   assert.equal(icon.indexOf('value-field'), -1, 'no field');
   assert.ok(icon.indexOf('<div class="row vtext"><div class="hint ow"') !== -1, 'the watch line alone');
@@ -103,10 +103,10 @@ test('another app\'s names are escaped', () => {
   assert.ok(html.indexOf('&lt;b&gt;App&lt;/b&gt;') !== -1 && html.indexOf('&lt;i&gt;') !== -1);
 });
 
-test('the watch line: what the watch shows, and how many of the slot\'s letters it takes', () => {
-  assert.equal(cards.watchLine('AAPL <1%', 8, 19, ''), 'On the watch: <b>AAPL &lt;1%</b>, 8 of 19 letters.');
-  assert.equal(cards.watchLine('AAPL', 4, 8, 'Cut to fit the slot.'),
-    'On the watch: <b>AAPL</b>, 4 of 8 letters. Cut to fit the slot.');
+test('the watch line: what the watch shows, and how many of the slot\'s characters it takes', () => {
+  assert.equal(cards.watchLine('AAPL <1%', 8, 19, ''), 'On the watch: <b>AAPL &lt;1%</b> (8 of 19 characters).');
+  assert.equal(cards.watchLine('AAPL', 4, 8, 'Shortened to fit the slot.'),
+    'On the watch: <b>AAPL</b> (4 of 8 characters). Shortened to fit the slot.');
 });
 
 test('the field\'s text: its words with braces doubled, a token for each chip, a blank for a break', () => {
@@ -262,14 +262,14 @@ function screenFor(more) {
     foot: 'The slot shows <b>it</b>.' }, more);
 }
 
-test('a value\'s screen: Pick by, the read with Read again, a row for each place, Format, Decimals, its line', () => {
+test('a value\'s screen: Select by, the read with Refresh, a row for each place, Format, Decimals, its line', () => {
   const html = cards.screenHtml(screenFor());
-  const order = ['<div class="lbl">Pick by</div>', '<div class="seg">',
+  const order = ['<div class="lbl">Select by</div>', '<div class="seg">',
     '<button type="button" class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/list">List position',
     '<button type="button" class="" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item',
     '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>',
-    '<button type="button" class="txt-link" data-action="pvRead" data-action-arg="statusTopMid/1">Read again',
-    'role="radiogroup" aria-label="Where it is"',
+    '<button type="button" class="txt-link" data-action="pvRead" data-action-arg="statusTopMid/1">Refresh',
+    'role="radiogroup" aria-label="Item"',
     '<button type="button" class="on" role="radio" aria-checked="true" data-action="pvPlace" '
       + 'data-action-arg="statusTopMid/1/p1"><span class="vpl">1st<span class="vnow">now Apple Inc.</span></span>'
       + '<span class="vpv">+1.23%</span><span class="dot"></span></button>',
@@ -288,19 +288,19 @@ test('a value\'s screen: Pick by, the read with Read again, a row for each place
   assert.ok(html.indexOf('class="ui-chip on"') !== -1, 'the picked chip tinted');
 });
 
-test('a value\'s screen: Exact item greyed out with nothing to pick; no Read again while it reads', () => {
+test('a value\'s screen: Exact item greyed out with nothing to pick; no Refresh while it reads', () => {
   const off = cards.screenHtml(screenFor({ pickBy: { exact: false, off: true },
     read: { text: 'Reading Stocks on your phone\u2026', again: false } }));
   assert.ok(off.indexOf('data-action-arg="statusTopMid/1/item" disabled>Exact item') !== -1);
-  assert.equal(off.indexOf('Read again'), -1);
+  assert.equal(off.indexOf('Refresh'), -1);
   const exact = cards.screenHtml(screenFor({ pickBy: { exact: true, off: true } }));
   assert.ok(exact.indexOf('class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item') !== -1,
     'an exact pick stays on, to be picked again');
 });
 
-test('a value\'s screen without an item of several: no Pick by, read or places; nothing but its line', () => {
+test('a value\'s screen without an item of several: no Select by, read or places; nothing but its line', () => {
   const html = cards.screenHtml(screenFor({ pickBy: null, read: null, places: [], decimals: null }));
-  assert.equal(html.indexOf('Pick by'), -1);
+  assert.equal(html.indexOf('Select by'), -1);
   assert.equal(html.indexOf('vread'), -1);
   assert.equal(html.indexOf('radiogroup'), -1);
   assert.equal(html.indexOf('Decimals'), -1);
@@ -324,7 +324,7 @@ test('the card\'s rows and watch line are drawn again in place, its field left a
   const host = { querySelector: (sel) => ({ '[data-vr="statusTopMid"]': rows, '[data-vw="statusTopMid"]': watch })[sel] || null };
   cards.refresh(host, cardFor('{1}', [chip('A')]));
   assert.ok(rows.innerHTML.indexOf('<span class="vn">A</span><span class="vv">42</span>') !== -1);
-  assert.equal(watch.innerHTML, 'On the watch: <b>42</b>, 2 of 19 letters.');
+  assert.equal(watch.innerHTML, 'On the watch: <b>42</b> (2 of 19 characters).');
 });
 
 test('the fields: typing hands the field\'s text on; Enter is refused, a paste goes in as plain text', () => {
@@ -369,12 +369,12 @@ test('the fields: an edit hands on its caret and whether the keyboard writes a w
     ['statusTopMid', 'Hi there', null, false]], 'no caret where the selection is in no field');
 });
 
-test('the Values head\'s Add a value opens the holder\'s list and marks its field; greyed out, it opens nothing', () => {
+test('the Values head\'s Add value opens the holder\'s list and marks its field; greyed out, it opens nothing', () => {
   const on = cards.cardHtml(Object.assign(cardFor('{1}', [chip('A')]), { add: { key: 'statusTopMidPluginValueAddPlugin', off: false } }));
   assert.ok(on.indexOf('<div class="subhdr grp vhead"><span>Values</span><button type="button" class="thr-btn" '
-    + 'data-select="statusTopMidPluginValueAddPlugin" data-vadd="statusTopMid"><span>Add a value</span></button></div>') === 0);
+    + 'data-select="statusTopMidPluginValueAddPlugin" data-vadd="statusTopMid"><span>Add value</span></button></div>') === 0);
   const off = cards.cardHtml(Object.assign(cardFor('{1}', [chip('A')]), { add: { key: 'statusTopMidPluginValueAddPlugin', off: true } }));
-  assert.ok(off.indexOf('<button type="button" class="thr-btn" disabled aria-disabled="true"><span>Add a value</span>') !== -1);
+  assert.ok(off.indexOf('<button type="button" class="thr-btn" disabled aria-disabled="true"><span>Add value</span>') !== -1);
   assert.equal(off.indexOf('data-select='), -1);
 });
 
@@ -425,7 +425,7 @@ function wiredDoc() {
   return { doc, listeners, select: (node, offset) => { range = { endContainer: node, endOffset: offset }; } };
 }
 
-test('Add a value takes the caret of its field as it is pressed, once for a tap; a press elsewhere forgets it', () => {
+test('Add value takes the caret of its field as it is pressed, once for a tap; a press elsewhere forgets it', () => {
   const words = textNode('Price now');
   const field = element('DIV', { 'data-vf': 'statusTopMid' }, [words]);
   words.parentNode = field;
@@ -460,7 +460,7 @@ test('Add a value takes the caret of its field as it is pressed, once for a tap;
   assert.equal(cards.takeCaret('statusTopMid'), 7, 'after a value just added');
 });
 
-// Add values' rows (ticksHtml), as the holder says them: Pick by, an item's name, the line about
+// Add values' rows (ticksHtml), as the holder says them: Select by, an item's name, the line about
 // its read, a place's head over its presets or its fold over its values, and the ticks, each a
 // checkbox with what it shows now, a new value's Format chips under it, then the foot.
 const TICK_ACTS = { tick: 'tk', fold: 'fd', pickBy: 'pb', read: 'rd', format: 'fm', decimals: 'dc' };
@@ -468,7 +468,7 @@ const TICK_ACTS = { tick: 'tk', fold: 'fd', pickBy: 'pb', read: 'rd', format: 'f
 const tickRow = (over) => Object.assign({ kind: 'tick', name: 'Share price', shown: '$190', on: false, note: '', off: false,
   under: false, pick: 'v0.0.p1', format: null, decimals: null }, over);
 
-test('Add values\' rows: Pick by, an item\'s name, its read, a place\'s head or fold, each tick, then the foot', () => {
+test('Add values\' rows: Select by, an item\'s name, its read, a place\'s head or fold, each tick, then the foot', () => {
   const html = cards.ticksHtml({ arg: 'statusTopMid', act: TICK_ACTS, foot: 'Tick <b>one</b>.', rows: [
     { kind: 'pickBy', exact: false, off: true },
     { kind: 'title', text: 'Room lights' },
@@ -484,7 +484,7 @@ test('Add values\' rows: Pick by, an item\'s name, its read, a place\'s head or 
     'data-action="pb" data-action-arg="statusTopMid/item" disabled>Exact item</button>',
     '<div class="vgroup">Room lights</div>',
     '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>'
-      + '<button type="button" class="txt-link" data-action="rd" data-action-arg="statusTopMid/r0">Read again</button></div>',
+      + '<button type="button" class="txt-link" data-action="rd" data-action-arg="statusTopMid/r0">Refresh</button></div>',
     '<div class="vplace"><span class="vpl">1st</span><span class="vnow">now <b>Apple Inc.</b></span></div>',
     '<button type="button" class="vtick on in" role="checkbox" aria-checked="true" data-action="tk" '
       + 'data-action-arg="statusTopMid/P0.2.p1"><span class="chk-box"></span><span class="vtn">Share price'

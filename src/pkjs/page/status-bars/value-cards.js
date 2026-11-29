@@ -5,7 +5,7 @@
 //   - a row for each value, with what it shows now;
 //   - the text in a field where each value is a chip (its name, its place in its plugin's list,
 //     and × to take it out) among the user's own words, and under it what the watch shows of it
-//     and how many of the slot's letters that takes, then the help.
+//     and how many of the slot's characters that takes, then the help.
 // A tap on a value's row, or on its chip's name, opens the value's screen (the canvas's
 // AltValue), which screenHtml draws: how it picks its entry, the plugin's read, a row for each
 // place in the plugin's list, its Format and Decimals as chips, and a line under them.
@@ -16,7 +16,7 @@
 // piece. It writes the text with a token for each chip ('{1}' for the first value), the user's
 // braces doubled, as plugin-value-slots.js piecesOf reads it (textOfNodes). A value goes only
 // where the user takes its chip out (× or deleting it: afterEdit); a value no token names stays.
-// The Values head's Add a value opens the holder's list of plugins (its data-select), and a value
+// The Values head's Add value opens the holder's list of plugins (its data-select), and a value
 // picked there goes in where the caret was in the field as the button was pressed (takeCaret,
 // addValue), else at the end: the press takes the focus from the field, and the field is drawn
 // anew while the lists are open.
@@ -64,7 +64,7 @@
      * @property {string} [screen] The sheet id of a value's screen: a tap on a value's row or on
      *   its chip's name opens it for the value (data-edit-sheet, its argument the id, '/' and the
      *   value's number); none, and neither opens anything.
-     * @property {{key: string, off: boolean}} [add] The Values head's Add a value: the list it
+     * @property {{key: string, off: boolean}} [add] The Values head's Add value: the list it
      *   opens (the engine's data-select), and whether it is greyed out (the help says why).
      */
 
@@ -106,7 +106,7 @@
             + (screen ? '<span class="vo" data-edit-sheet="' + html.esc(screen) + '">' + name + '</span>' : name)
             + (piece.place ? '<span class="vp">' + html.esc(piece.place) + '</span>' : '')
             + '<button type="button" class="vx" tabindex="-1" data-action="' + html.esc(model.takeOut)
-            + '" data-action-arg="' + html.esc(model.id + '/' + piece.token) + '" aria-label="Take out '
+            + '" data-action-arg="' + html.esc(model.id + '/' + piece.token) + '" aria-label="Remove '
             + name + '">\u00d7</button></span>';
     }
 
@@ -147,7 +147,7 @@
      *   without one.
      */
     function rowsHtml(model) {
-        if (!model.rows.length) { return '<div class="row vrow nbl"><span class="vv">None yet.</span></div>'; }
+        if (!model.rows.length) { return '<div class="row vrow nbl"><span class="vv">No values yet</span></div>'; }
         return model.rows.map(function (row, i) {
             var screen = screenOf(model, i + 1);
             return '<div class="row vrow' + (screen ? ' nav' : '') + (i < model.rows.length - 1 ? ' nbl' : '') + '"'
@@ -158,13 +158,13 @@
     }
 
     /**
-     * @param {CardModel} model A card with an Add a value (model.add).
+     * @param {CardModel} model A card with an Add value (model.add).
      * @returns {string} Its button, an Edit button (ui.js editButton): it opens the holder's list
      *   (data-select), and marks the field it adds to (data-vadd: the caret is taken as it is
      *   pressed, wireFields); greyed out, it opens nothing.
      */
     function addHtml(model) {
-        return kit.editButton('Add a value', model.add.off ? { disabled: true, 'aria-disabled': 'true' }
+        return kit.editButton('Add value', model.add.off ? { disabled: true, 'aria-disabled': 'true' }
             : { 'data-select': model.add.key, 'data-vadd': model.id });
     }
 
@@ -186,7 +186,7 @@
     }
 
     /**
-     * The line under the field: what the watch shows, and how many of the slot's letters (its
+     * The line under the field: what the watch shows, and how many of the slot's characters (its
      * bytes) that takes.
      * @param {string} shown What the watch shows now, as it writes it.
      * @param {number} room The bytes it takes in the slot (plugin-value-text.js roomOf).
@@ -195,7 +195,7 @@
      * @returns {string} HTML.
      */
     function watchLine(shown, room, cap, after) {
-        return 'On the watch: <b>' + html.esc(shown) + '</b>, ' + room + ' of ' + cap + ' letters.'
+        return 'On the watch: <b>' + html.esc(shown) + '</b> (' + room + ' of ' + cap + ' characters).'
             + (after ? ' ' + after : '');
     }
 
@@ -527,13 +527,13 @@
 
     // Where each field's caret is while the user is in it (wireFields), by the field's id, as a
     // count of the text's characters before it (writtenBefore); a press anywhere else forgets
-    // it. And where it was as each field's Add a value was pressed, which the value picked next
+    // it. And where it was as each field's Add value was pressed, which the value picked next
     // takes (takeCaret).
     var carets = {};
     var taken = {};
 
     /**
-     * Where a field's caret was as its Add a value was pressed, once: the value picked takes it.
+     * Where a field's caret was as its Add value was pressed, once: the value picked takes it.
      * @param {string} id The field's id.
      * @returns {?number} The count of the text's characters before it (addValue's at); null where
      *   the caret was not in the field.
@@ -597,7 +597,7 @@
                     e.type !== 'compositionend' && Boolean(e.isComposing));
             }
         }
-        // A press: in a field it moves the caret; on an Add a value it takes the caret of its
+        // A press: in a field it moves the caret; on an Add value it takes the caret of its
         // field before the focus leaves it, once for the touch, the mouse press and the click a
         // tap makes (pressed: the tap's touch or mouse press took it); anywhere else the carets
         // are forgotten.
@@ -707,12 +707,12 @@
      * @typedef {Object} ScreenModel
      * @property {string} arg The value's argument: its card's id, '/' and its number.
      * @property {{pickBy: string, read: string, place: string, format: string, decimals: string}} act
-     *   The actions: Pick by's ('list' or 'item'), Read again's (no pick), a place row's, a
+     *   The actions: Select by's ('list' or 'item'), Refresh's (no pick), a place row's, a
      *   Format chip's and a Decimals chip's (each its own pick).
-     * @property {?{exact: boolean, off: boolean}} pickBy The Pick by row: whether the value picks
+     * @property {?{exact: boolean, off: boolean}} pickBy The Select by row: whether the value picks
      *   an exact item, and whether Exact item is greyed out; null for none.
      * @property {?{text: string, again: boolean}} read The line about the plugin's read, and
-     *   whether it offers Read again; null for none.
+     *   whether it offers Refresh; null for none.
      * @property {Array<{name: string, now: string, shown: string, on: boolean, pick: string,
      *   off: (boolean|undefined)}>} places A row for each place: its name ('1st', an entry's),
      *   what it holds now ('' for none), what the value shows there ('' for nothing yet), whether
@@ -750,11 +750,11 @@
      * @param {string} act Its action. @param {string} arg Its argument.
      * @param {{exact: boolean, off: boolean}} pickBy Whether an exact item is picked, and whether
      *   Exact item is greyed out.
-     * @returns {string} The Pick by row: List position or Exact item, each a tap of the action
+     * @returns {string} The Select by row: List position or Exact item, each a tap of the action
      *   ('list', 'item').
      */
     function pickByHtml(act, arg, pickBy) {
-        return '<div class="row"><div class="lft"><div class="lbl">Pick by</div></div><div class="rgt"><div class="seg">'
+        return '<div class="row"><div class="lft"><div class="lbl">Select by</div></div><div class="rgt"><div class="seg">'
             + '<button type="button" class="' + (pickBy.exact ? '' : 'on') + '"' + actAttrs(act, arg + '/list')
             + '>List position</button><button type="button" class="' + (pickBy.exact ? 'on' : '') + '"'
             + actAttrs(act, arg + '/item', { disabled: pickBy.off && !pickBy.exact }) + '>Exact item</button>'
@@ -762,7 +762,7 @@
     }
 
     /**
-     * @param {string} act Read again's action. @param {string} arg Its argument.
+     * @param {string} act Refresh's action. @param {string} arg Its argument.
      * @param {{text: string, again: boolean, wait: boolean}} read The line, whether it offers Read
      *   again, and whether the read is on its way (a spinner before the line).
      * @param {boolean} joined Whether the row under it joins it (no line between).
@@ -771,7 +771,7 @@
     function readHtml(act, arg, read, joined) {
         return '<div class="row vread' + (joined ? ' nbl' : '') + '"><span class="hint">'
             + (read.wait ? kit.spinner() : '') + html.esc(read.text) + '</span>'
-            + (read.again ? '<button type="button" class="txt-link"' + actAttrs(act, arg) + '>Read again</button>' : '')
+            + (read.again ? '<button type="button" class="txt-link"' + actAttrs(act, arg) + '>Refresh</button>' : '')
             + '</div>';
     }
 
@@ -799,7 +799,7 @@
         if (model.pickBy) { out += pickByHtml(act.pickBy, arg, model.pickBy); }
         if (model.read) { out += readHtml(act.read, arg, model.read, model.places.length > 0); }
         if (model.places.length) {
-            out += '<div class="row stack"><div class="radio vplaces" role="radiogroup" aria-label="Where it is">'
+            out += '<div class="row stack"><div class="radio vplaces" role="radiogroup" aria-label="Item">'
                 + model.places.map(function (place) {
                     return '<button type="button" class="' + (place.on ? 'on' : '') + '" role="radio" aria-checked="'
                         + (place.on ? 'true' : 'false') + '"' + actAttrs(act.place, arg + '/' + place.pick,
@@ -821,10 +821,10 @@
      * @typedef {Object} TicksModel
      * @property {string} arg The dialog's argument (a slot's settings key).
      * @property {{tick: string, fold: string, pickBy: string, read: string, format: string,
-     *   decimals: string}} act The actions: a tick's, a place's fold, Pick by's ('list' or 'item'),
-     *   Read again's, and a new value's Format and Decimals chips (each its own pick).
+     *   decimals: string}} act The actions: a tick's, a place's fold, Select by's ('list' or 'item'),
+     *   Refresh's, and a new value's Format and Decimals chips (each its own pick).
      * @property {Array<Object>} rows Its rows in order, each of a kind:
-     *   - {kind: 'pickBy', exact, off}: Pick by (pickByHtml);
+     *   - {kind: 'pickBy', exact, off}: Select by (pickByHtml);
      *   - {kind: 'title', text}: the name of the item the rows after it are of;
      *   - {kind: 'read', text, again, pick}: the line about the item's read (readHtml);
      *   - {kind: 'head', name, now}: a place in the item's list, over the presets of it, with the

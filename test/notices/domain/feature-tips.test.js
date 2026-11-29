@@ -167,25 +167,26 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   assert.equal(forPage.find((tip) => tip.id === 'pluginValueText').tab, 'watch', 'the same tab');
 });
 
-test('the complications tip names the page\'s own words: the slot\'s item, Add a value and its first plugin', (t) => {
+test('the complications tip names the page\'s own words: the slot\'s item, Add value and its first plugin', (t) => {
   const tip = featureTips.TIPS.find((x) => x.id === 'complications');
   const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
   const { PREFERENCES } = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
-  // Add a value's entry for the Preferences plugin, as the phone lists it with the user's
+  // Add value's entry for the Preferences plugin, as the phone lists it with the user's
   // complications (plugin-value-list.js listOf): the first.
   global.INJECTED_USERDATA = { plugins: [{ uuid: PREFERENCES, name: 'Preferences', items: [], complications: [] }] };
   t.after(() => { delete global.INJECTED_USERDATA; });
   const entry = page.addPlugins({}, {}, { slotKey: 'statusTopLeft' })[0][0];
-  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, then '
+  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, and then tap '
     + addLabel() + '.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('Pick ' + entry + ' and the one to show.') !== -1, entry + ': ' + tip.html);
+  assert.ok(tip.html.indexOf('Select ' + entry + ', and then select the complication to show.') !== -1,
+    entry + ': ' + tip.html);
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the first Plugin value tip names the page\'s own words: the slot\'s item and Add a value', () => {
+test('the first Plugin value tip names the page\'s own words: the slot\'s item and Add value', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'pluginValue');
-  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, then '
-    + addLabel() + '. Pick the plugin and its value.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, and then tap '
+    + addLabel() + '. Select a plugin, and then select its value.') !== -1, tip.html);
   assert.equal(tip.since, '3.4.0');
 });
 
@@ -205,15 +206,16 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
   assert.equal(look.optionsFrom.resolver, 'pluginValueLooks');
   const withIcon = page.lookOptions().filter((o) => o[1] !== 'text').map((o) => o[0]);
   assert.deepEqual(withIcon, ['Icon + text', 'Icon']);
-  assert.ok(tip.html.indexOf('Edit button and pick ' + withIcon.join(' or ') + ' under ' + look.label + '.') !== -1,
+  assert.ok(tip.html.indexOf('Edit button, and under ' + look.label + ', select ' + withIcon.join(' or ') + '.') !== -1,
     tip.html);
-  assert.ok(tip.html.indexOf(turns.slice(0, 2).join(', ') + ' and ' + turns[2] + ' turn off') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('The ' + turns.slice(0, 2).join(', ') + ', and ' + turns[2] + ' icons turn off') !== -1,
+    tip.html);
   // The first of the slot's Updates rows, one for each plugin it reads on a schedule.
   const every = row('@PluginValueUpdates1');
   assert.equal(every.optionsFrom.resolver, 'pluginValueEveries');
   const fifteen = page.everyOptions().find((o) => o[1] === '15');
   assert.ok(fifteen, 'Updates offers 15 minutes');
-  assert.ok(tip.html.indexOf('Under ' + every.label + ', you can now pick ' + fifteen[0] + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('Under ' + every.label + ', you can now select ' + fifteen[0] + '.') !== -1, tip.html);
   assert.equal(tip.since, '3.5.0');
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.5.0').map((x) => x.id),
     ['pluginValues', 'pluginValueIcon', 'complications'], 'its release\'s, in the card\'s order');
@@ -222,27 +224,26 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
 test('the several values tip names the page\'s own words: the item, the Edit button that opens a slot\'s own dialog, and a value that opens its screen', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'pluginValues');
   const label = catalog.byCode('pluginValue').label;
-  assert.ok(tip.html.indexOf('Each ' + label + ' slot now shows a value of its own') === 0, tip.html);
-  assert.ok(tip.html.indexOf('Set another slot to ' + label + ' and tap its Edit button') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('Each ' + label + ' slot now shows its own values') === 0, tip.html);
+  assert.ok(tip.html.indexOf('set a slot to ' + label + ' and tap its Edit button') !== -1, tip.html);
   assert.equal(catalog.byCode('pluginValue').repeatsInBar, true, 'one bar can hold several, as the tip says');
-  assert.ok(tip.html.indexOf('tap the value and pick one.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('tap the value and select one.') !== -1, tip.html);
   // The value's row in the text card opens its screen, whose places list the things it is for.
   assert.ok(textCard().indexOf('<div class="row vrow nav" data-edit-sheet="pluginValueValue:statusTopLeft/1"') !== -1);
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the slot text tip names the page\'s own words: the item, Add a value, the Slot text field and Time until', () => {
+test('the slot text tip names the page\'s own words: the item, Add value, the Slot text field and Time until', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'pluginValueText');
   const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
   const { MAX_VALUES } = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
   assert.equal(MAX_VALUES, 4, 'up to four values, as the tip says');
-  assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot can now show up to four values') === 0,
-    tip.html);
+  assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot can now show up to ' + MAX_VALUES
+    + ' values') === 0, tip.html);
   assert.ok(textCard().indexOf('<div class="lbl">' + page.TEXT_LABEL + '</div>') !== -1, 'the text card\'s field');
-  assert.ok(tip.html.indexOf('Tap its Edit button, then ' + addLabel() + ', and type your words under '
-    + page.TEXT_LABEL + '.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('pick its format, such as ' + page.FORMAT_NAMES.until + ', which counts down on the watch.')
-    !== -1, tip.html);
+  assert.ok(tip.html.indexOf('Tap the slot\'s Edit button, tap ' + addLabel() + ', and enter your text in the '
+    + page.TEXT_LABEL + ' field.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('For example, ' + page.FORMAT_NAMES.until + ' counts down on the watch.') !== -1, tip.html);
   assert.equal(tip.since, '3.7.0');
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['pluginValueText'],
     'its release\'s');
@@ -266,10 +267,10 @@ function textCard() {
   }
 }
 
-/** @returns {string} The text card's Add a value, as its button reads. */
+/** @returns {string} The text card's Add value, as its button reads. */
 function addLabel() {
   const found = /<button type="button" class="thr-btn"[^>]*><span>([^<]+)<\/span>/.exec(textCard());
-  assert.ok(found, 'the card has its Add a value');
+  assert.ok(found, 'the card has its Add value');
   return found[1];
 }
 

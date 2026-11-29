@@ -121,7 +121,7 @@
     /**
      * @param {{category: string, item: string, property: string}} source A source (sourceOf) of
      *   a plugin's own value.
-     * @returns {boolean} Whether a value's screen may offer its Pick by, where the plugin serves
+     * @returns {boolean} Whether a value's screen may offer its Select by, where the plugin serves
      *   its source for more than one thing: not for the instances' name, which labels them, nor for
      *   an item whose first instance is the one that matters (firstOnly). Only then do its reads
      *   ask for the instances' names, which the screen lists (plugin-value-source.js readOf): a
@@ -182,7 +182,7 @@
     var SPAN = { start: 'starts_at', end: 'ends_at' };
 
     /**
-     * Why Add a value greys out a complication (plugin-value-list.js complicationsFor), besides
+     * Why Add value greys out a complication (plugin-value-list.js complicationsFor), besides
      * a permission's name: a permission another app's plugin defines (the Pebble app keys it
      * '<uuid>:<Name>', plugin-reads.js undeclared), which this app can never declare.
      */
@@ -341,7 +341,7 @@
      * @param {string} name A property's name.
      * @returns {string[]} Its words as they are written: split at '_', '-', blanks and the
      *   capital of a camelCase word ('accuracyMeters' is 'accuracy', 'Meters'; 'UVIndex' is
-     *   'UV', 'Index'; '5G' stays whole). Add a value names a value by them
+     *   'UV', 'Index'; '5G' stays whole). Add value names a value by them
      *   (plugin-value-page.js labelOf), and tells by them what is no value to show (notAValue).
      */
     function wordsOf(name) {

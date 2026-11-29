@@ -2425,7 +2425,7 @@ test('boot(): a pick in the next list stores it, and focus lands on the row it m
   assert.deepEqual(focused, ['[data-select="side"]']);
 });
 
-// A searchSelect opens over a dialog too (a Plugin value slot's Add a value: a plugin, then which
+// A searchSelect opens over a dialog too (a Plugin value slot's Add value: a plugin, then which
 // of its values): with its lead and its search box, which filters the list as it is typed in. Its
 // options keep their pick (meta.keep) before handing on, so the next list is made from it.
 const SEARCH_IN_DIALOG = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [

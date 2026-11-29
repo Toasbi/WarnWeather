@@ -62,7 +62,7 @@ var NAME = 'plugin-value';
 
 /**
  * What a lane reads for its source, whether a bar shows it or not: its property of the instance
- * it picks, and, where a value's screen may offer its Pick by (plugin-values.js whichMayOffer) or
+ * it picks, and, where a value's screen may offer its Select by (plugin-values.js whichMayOffer) or
  * it picks an instance, the names of the source's first instances, which the screen lists
  * (keepInstances). Where it picks none, the first instance that brings the property, or the one
  * its value was read from last while the plugin lists it (heard, firstAt), where the screen may
@@ -71,7 +71,7 @@ var NAME = 'plugin-value';
  * of the Preferences plugin's but a complication: its own readings are the user's position and
  * plumbing, which this app never reads (plugin-reads.js neverRead), and a pick of one from before
  * the complications (3.4.0 listed them) shows nothing. Nor a value that is no value to show
- * (plugin-values.js notAValue: an id, a link, a code), which Add a value does not list; one a
+ * (plugin-values.js notAValue: an id, a link, a code), which Add value does not list; one a
  * slot picked before then shows nothing. The name of a source's one instance, which the list
  * leaves out too, is read where a slot holds it: the phone does not know how many it serves.
  * @param {Object} source The source (plugin-values.js sourceOf).

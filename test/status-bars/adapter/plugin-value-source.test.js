@@ -829,8 +829,8 @@ test('a slot on the first reads the instance that brings its value where two sha
   assert.equal(sentText(h), 'On');
 });
 
-test('a value at the first place shows what its screen says: the first with the value where it offers Pick by, the first listed where it does not', (t) => {
-  // The value's screen (plugin-value-page.js screenModel: its Pick by, plugin-values.js
+test('a value at the first place shows what its screen says: the first with the value where it offers Select by, the first listed where it does not', (t) => {
+  // The value's screen (plugin-value-page.js screenModel: its Select by, plugin-values.js
   // whichMayOffer) and the read (readOf) each decide whether a value at the first place shows the
   // first instance that has it or the first the plugin lists. Each answer here lists one without
   // the value, then one with it.
@@ -866,7 +866,7 @@ test('a value at the first place shows what its screen says: the first with the 
         assert.deepEqual([screen.pickBy, screen.places, read], [null, [], 'B'], what + ': nothing to pick');
         return;
       }
-      assert.equal(Boolean(screen.pickBy), shows === 'first with it', what + ': Pick by');
+      assert.equal(Boolean(screen.pickBy), shows === 'first with it', what + ': Select by');
       assert.ok(screen.places.length > 0, what + ': its places');
       assert.equal(read, screen.pickBy ? 'B' : null, what + ': the read takes ' + shows);
     });

@@ -258,12 +258,12 @@ room's lights, and the user's complications (Complication). Each slot that holds
 four values of its own in its Slot text, and opens the one Plugin value dialog for itself (the
 slot is the dialog's argument, `config-ui/lib/schema-walk.js`; `plugin-value-slots.js` slotOf).
 A value is one property of one of a plugin's items, at a List position or an Exact item (Pick
-by), written in its Format and Decimals. The dialog's Add a value lists the phone's plugins:
+by), written in its Format and Decimals. The dialog's Add value lists the phone's plugins:
 the complications first, then the Quick setup plugins, then the others (`plugin-value-page.js`
 addPlugins), from `Pebble.enumeratePlugins()`, which runs no plugin (`plugin-value-list.js`
 listOf), at most 64 plugins of 24 values each. The page asks the phone for that list over its
 line as it opens, so the slot's Edit button waits until it is in (`plugin-value-page-list.js`,
-`plugin-value-page.js` loadPlugins); where the page has no line to the phone, Add a value is
+`plugin-value-page.js` loadPlugins); where the page has no line to the phone, Add value is
 greyed out. Listed is each property a source declares as a text, a timestamp, a number or a
 boolean, of a source this app may read without being asked for a permission it never declared
 (judged by the Pebble app's keys: Internet for each domain on its own, and never a permission
@@ -319,7 +319,7 @@ One of the readings the user picks in the Pebble app for every watchface to show
 › Plugins › Complications), in five places, which the Pebble app's Preferences plugin serves
 (`preferences/complications`): each place that holds one names a property of a source, and
 which of its instances, read from whichever plugin the Pebble app picks for that source
-(`complications.js`). The Plugin value can show one by its place. Its Add a value lists the
+(`complications.js`). The Plugin value can show one by its place. Its Add value lists the
 Preferences plugin first, as Complications, with the complications in place of values of its
 own, each by its place and what it shows ("1 · Temperature (weather)"), and one this app may
 not read or show greyed out with why
@@ -339,8 +339,8 @@ _Avoid_: slot, for a complication's place (a slot is a status bar's).
 A Plugin value slot's text: the user's words with a token for each of its values, '{1}' to
 '{4}', which the settings page shows as a chip with the value's name; '{{' and '}}' write a
 brace. At most 48 characters; where none is set, '{1}', the first value alone
-(`plugin-value-slots.js` textOf). Add a value puts the values it adds where the cursor is, and
-the line under the field says what the watch shows and how many of the slot's letters it takes
+(`plugin-value-slots.js` textOf). Add value puts the values it adds where the cursor is, and
+the line under the field says what the watch shows and how many of the slot's characters it takes
 (`value-cards.js`). The phone writes each token in
 its value's Format and Decimals and fits the text to the slot's room, one rule after another
 while it is still too long: the numbers drop decimals, then units; the longest text value is
@@ -349,11 +349,11 @@ words before it, down to the first. A Time until is never cut (`plugin-value-tex
 fitPieces). Telemetry records only whether the text holds words of the user's.
 _Avoid_: template, label, Shows.
 
-**Pick by**:
+**Select by**:
 A Plugin value's choice on its screen, for an item of several entries (a room's lights, a
 stock, the modules of a weather station): by List position or by Exact item
 (`value-cards.js` pickByHtml). The screen lists the item's entries as the page last read them on
-the phone (Read again reads them once more), each with what the value shows of it. An item whose
+the phone (Refresh reads them once more), each with what the value shows of it. An item whose
 entries come in their own order, the calendar's events, has none: its entries are by position.
 _Avoid_: Which (the row before 3.7.0).
 
@@ -387,7 +387,7 @@ number form 0 to 2.
 _Avoid_: precision.
 
 **Quick setup**:
-Add a value's group of the plugins with a Preset, after the complications and before the other
+Add value's group of the plugins with a Preset, after the complications and before the other
 plugins; Add values opens on their presets, with each value at each place under More options.
 A slot whose values are all Supported values keeps its Look, Icon and Bold under More options
 too, since WarnWeather picked them; More options opens by itself where those hold picks of the

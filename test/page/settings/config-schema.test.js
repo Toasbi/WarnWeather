@@ -2553,7 +2553,7 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   const watch = schema.tabs.find((t) => t.id === 'watch');
   // Bars 4 to 6's made flags and the bars' names ride a sheetOnly section of their own, never
   // opened as a sheet of its own (schema.js barKeysSection), and so do how often each plugin is
-  // read and Add a value's lists, which have no rows (plugin-value-schema.js); a value's screen
+  // read and Add value's lists, which have no rows (plugin-value-schema.js); a value's screen
   // opens over the Plugin value's dialog and holds no levels either, nor does each bar's dialog,
   // a sheet that holds slots (barDialog).
   const KEYS_ONLY = ['barKeys', 'pluginValueEvery', 'pluginValueAdd', 'pluginValueValue'];
@@ -3539,10 +3539,10 @@ test('the day-max sheets\' keys are exactly the catalog\'s dayMaxSettingKeys', (
   assert.deepEqual([...new Set(fromSheets)].sort(), catalog.dayMaxSettingKeys().slice().sort());
 });
 
-test('a dialog\'s lists are plain selects, but Add a value\'s plugins, which a phone can list a dozen of', () => {
+test('a dialog\'s lists are plain selects, but Add value\'s plugins, which a phone can list a dozen of', () => {
   // Inside a sheetOnly section a `select` lists its options in a sheet over the dialog
   // (config-ui engine renderPickSheet), and a searchSelect its options with its search box over
-  // them: the plugins a Plugin value slot's Add a value lists (plugin-value-page.test.js draws it).
+  // them: the plugins a Plugin value slot's Add value lists (plugin-value-page.test.js draws it).
   const inSheets = [];
   schema.tabs.forEach((t) => t.sections.forEach((sec) => {
     if (sec.sheetOnly) { sec.items.forEach((it) => inSheets.push({ sheet: sec.sheetId, item: it })); }

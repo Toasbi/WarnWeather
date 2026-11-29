@@ -116,7 +116,7 @@
     }
 
     /**
-     * Whether a value is one WarnWeather supports, which Add a value lists first.
+     * Whether a value is one WarnWeather supports, which Add value lists first.
      * @param {string} category A value's source's category.
      * @param {string} item Its item.
      * @param {string} property Its property.
