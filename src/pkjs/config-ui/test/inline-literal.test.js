@@ -177,3 +177,71 @@ test('generateUrl writes the page its values as literals, and its return target 
   assert.ok(html.indexOf("INJECTED_USERDATA={appVersion:'3.3.0'};") !== -1);
   assert.ok(html.indexOf('INJECTED_RETURN="pebblejs://close#";') !== -1, 'the emulator helper reads this one as JSON');
 });
+
+// The schema holds a few hundred texts many times over (each slot's, each bar's and each
+// dialog's), so generateUrl writes it through inlineScriptShared: each string that pays for it
+// once, as an argument of a function whose literal names it by a parameter.
+const shared = configUi.inlineScriptShared;
+const HINT = 'Every status slot that shows this value prints it in bold.';
+
+test('a shared literal is the same value, with each repeated text written once', () => {
+  const value = { items: [1, 2, 3, 4].map((n) => ({ type: 'toggle', messageKey: 'k' + n, hint: HINT, label: 'Bold' })) };
+  const text = shared(value);
+  assert.deepEqual(evaluate(text), asJson(value));
+  assert.equal(text.split(HINT).length - 1, 1, 'the hint is written once');
+  assert.ok(text.indexOf('(function(_0') === 0, 'the text that saves the most takes the first name');
+  assert.ok(text.indexOf('hint:_0') !== -1, 'the literal names it');
+  // A key is a name of its own, never shared; a string too short to pay for its name stays.
+  assert.equal(text.split('messageKey:').length - 1, 4);
+  assert.equal(text.split("label:'Bold'").length - 1, 4, 'four copies of a short text cost less than its name');
+  assert.ok(cost(text) < cost(literal(value)), cost(text) + ' < ' + cost(literal(value)));
+});
+
+test('a shared literal with nothing worth sharing is the plain literal', () => {
+  [{ a: 'x', b: 'x' }, { a: HINT }, [HINT], 'text', 12, null, [], {}].forEach((value) => {
+    assert.equal(shared(value), literal(value), JSON.stringify(value));
+  });
+});
+
+test('a shared text round-trips whatever it holds, and stays safe in the page script', () => {
+  const texts = [HINT + ' <b>bold</b>', HINT + BS + "'" + '"', HINT + LS + PS, '__proto__' + HINT, 'hasOwnProperty',
+    '__proto__', 'constructor', '</script><!--' + HINT, '€'.repeat(30)];
+  const value = { a: texts, b: texts, c: { d: texts, __proto__x: texts } };
+  const text = shared(value);
+  assert.deepEqual(evaluate(text), asJson(value));
+  assert.equal(text.indexOf('<'), -1, "no raw '<'");
+  assert.equal(text.indexOf(LS), -1, 'no raw U+2028');
+  assert.equal(text.indexOf(PS), -1, 'no raw U+2029');
+  assert.doesNotThrow(() => new vm.Script('V=' + text + ';'));
+});
+
+test('a shared literal names past the first 36 texts with two characters', () => {
+  const texts = Array.from({ length: 40 }, (_, n) => 'A text long enough to share, number ' + n + '.');
+  const value = texts.concat(texts);
+  const text = shared(value);
+  assert.deepEqual(evaluate(text), asJson(value));
+  assert.ok(text.indexOf(',_z,_10,') !== -1, 'the 37th name follows the 36th');
+  assert.equal(text.split('number 39.').length - 1, 1);
+});
+
+test('generateUrl shares the schema\'s repeated texts, and only the schema\'s', () => {
+  const page = '<html><script>var INJECTED_SCHEMA=null,INJECTED_CFG=null,INJECTED_ENV=null,INJECTED_USERDATA=null,'
+    + 'INJECTED_RETURN=null;/*__PCONF_INJECT__*/\n/*__PCONF_CONCAT__*/</script></html>';
+  const items = [1, 2, 3].map((n) => ({ type: 'toggle', messageKey: 'bold' + n, label: 'Bold', hint: HINT }));
+  const schema = { appName: 'X', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: items }] }] };
+  const store = { getItem: () => JSON.stringify({ a: HINT, b: HINT }), setItem: () => {} };
+  const config = configUi.createConfig({ schema: schema, page: page, options: { storage: store } });
+  global.Pebble = { platform: 'basalt' };
+  let html;
+  try {
+    html = decodeURIComponent(config.generateUrl({ watchInfo: { platform: 'basalt' }, userData: { c: HINT, d: HINT } })
+      .slice('data:text/html;charset=utf-8,'.length));
+  } finally { delete global.Pebble; }
+  const line = html.split('\n').filter((l) => l.indexOf('INJECTED_SCHEMA=') !== -1)[0];
+  assert.ok(line.indexOf('INJECTED_SCHEMA=(function(_0){return {') !== -1);
+  assert.ok(line.indexOf("INJECTED_CFG={a:'" + HINT + "',b:'" + HINT + "'};") !== -1, 'the stored values as they are');
+  assert.ok(line.indexOf("INJECTED_USERDATA={c:'" + HINT + "',d:'" + HINT + "'};") !== -1, 'userData as it is');
+  const ctx = {};
+  vm.runInNewContext(line.slice(line.indexOf('INJECTED_SCHEMA=')), ctx);
+  assert.deepEqual(asJson(ctx.INJECTED_SCHEMA), asJson(schema));
+});

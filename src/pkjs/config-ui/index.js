@@ -89,19 +89,27 @@ function leanKey(body) {
  * 28,000 of them. This is JSON.stringify's own text (so what it leaves out, how it prints a
  * number and what toJSON answers are all its doing) with only its string tokens rewritten:
  * a key becomes a bare name, a string takes single quotes. The page assigns the text to a
- * variable and never parses it as JSON, and it evaluates to the same value.
- *
- * The scan is by indexOf, not by a regex over each token: a stored string can be tens of
- * thousands of characters long (the news cache), which a repeated group does not survive on
- * every engine. '<' and U+2028/2029 are escaped as inlineScriptJson escapes them
- * (scriptSafe).
+ * variable and never parses it as JSON, and it evaluates to the same value. '<' and
+ * U+2028/2029 are escaped as inlineScriptJson escapes them (scriptSafe).
  *
  * @param {*} value Any JSON-serialisable value.
  * @returns {string} JavaScript source for the value, safe inside an HTML <script> element.
  */
 function inlineScriptLiteral(value) {
-  var json = String(JSON.stringify(value));
-  var out = [];
+  return writeLiteral(String(JSON.stringify(value)), null);
+}
+
+/**
+ * Walk the string tokens of JSON.stringify's text. The scan is by indexOf, not by a regex over
+ * each token: a stored string can be tens of thousands of characters long (the news cache),
+ * which a repeated group does not survive on every engine.
+ *
+ * @param {string} json JSON.stringify's text.
+ * @param {function(number, number, number)} visit Called for each token in order, with where
+ *   the text since the last token starts, the token's opening quote and its closing quote.
+ * @returns {number} Where the text after the last token starts.
+ */
+function scanStrings(json, visit) {
   var at = 0;
   var open = json.indexOf('"');
   // The next backslash from where the scan stands (-1: none is left). Looked up again only
@@ -119,15 +127,92 @@ function inlineScriptLiteral(value) {
     }
     close = quote;
     if (close === -1) { break; }                          // not JSON.stringify's text: left as it is
-    out.push(json.slice(at, open));
-    // JSON.stringify writes no blanks, so a key is the string a ':' follows.
-    out.push(json.charAt(close + 1) === ':' ? leanKey(json.slice(open + 1, close))
-      : leanString(json.slice(open + 1, close)));
+    visit(at, open, close);
     at = close + 1;
     open = json.indexOf('"', at);
   }
-  out.push(json.slice(at));
+  return at;
+}
+
+/**
+ * JSON.stringify's text with its string tokens rewritten (inlineScriptLiteral): a key as a bare
+ * name where it can be one, a string in the quotes that cost the fewest URL characters, or by the
+ * name it was given.
+ *
+ * @param {string} json JSON.stringify's text.
+ * @param {?Object<string, string>} names The name of each string written by one, by '$' and its
+ *   text between its quotes, still JSON-escaped; null for none.
+ * @returns {string} JavaScript source for the value, safe inside an HTML <script> element.
+ */
+function writeLiteral(json, names) {
+  var out = [];
+  var rest = scanStrings(json, function (at, open, close) {
+    var body = json.slice(open + 1, close);
+    out.push(json.slice(at, open));
+    // JSON.stringify writes no blanks, so a key is the string a ':' follows.
+    if (json.charAt(close + 1) === ':') {
+      out.push(leanKey(body));
+    } else {
+      out.push(names !== null && names.hasOwnProperty('$' + body) ? names['$' + body] : leanString(body));
+    }
+  });
+  out.push(json.slice(rest));
   return scriptSafe(out.join(''));
+}
+
+// What a name costs the URL where a string is shared (inlineScriptShared): '_' and up to two
+// more characters, none of which the URL escapes, for the first 1,332 strings.
+var SHARED_NAME_COST = 3;
+
+/**
+ * A value as JavaScript source for the page's inline <script>, as inlineScriptLiteral writes it
+ * but with each string it repeats written once: the source calls a function with those strings
+ * as its arguments, and the literal the function returns names them by its parameters ('_0',
+ * '_1', ...), which only that literal reads. A string is shared where its copies cost the URL
+ * more than a name in each of them and the string once in the call, with the two commas (three
+ * characters each) its parameter and its argument take. Where nothing is worth sharing, the
+ * source is inlineScriptLiteral's. The schema holds a few hundred texts many times over (each
+ * slot's, each bar's and each dialog's), which this writes once each.
+ *
+ * @param {*} value Any JSON-serialisable value.
+ * @returns {string} JavaScript source for an expression of the same value, safe inside an HTML
+ *   <script> element.
+ */
+function inlineScriptShared(value) {
+  var json = String(JSON.stringify(value));
+  var counts = {};
+  var bodies = [];
+  scanStrings(json, function (at, open, close) {
+    if (json.charAt(close + 1) === ':') { return; }
+    var body = json.slice(open + 1, close);
+    if (!counts.hasOwnProperty('$' + body)) {
+      counts['$' + body] = 0;
+      bodies.push(body);
+    }
+    counts['$' + body] += 1;
+  });
+  var shared = [];
+  bodies.forEach(function (body, at) {
+    var copies = counts['$' + body];
+    if (copies < 2) { return; }
+    var cost = encodeURIComponent(scriptSafe(leanString(body))).length;
+    var gain = (copies - 1) * cost - (copies + 1) * SHARED_NAME_COST - 6;
+    if (gain > 0) { shared.push({ body: body, gain: gain, at: at }); }
+  });
+  if (shared.length === 0) { return writeLiteral(json, null); }
+  // The strings that save the most take the shortest names; the first seen goes first on a tie.
+  shared.sort(function (a, b) { return b.gain - a.gain || a.at - b.at; });
+  var names = {};
+  var params = [];
+  var args = [];
+  shared.forEach(function (string, n) {
+    var name = '_' + n.toString(36);
+    names['$' + string.body] = name;
+    params.push(name);
+    args.push(leanString(string.body));
+  });
+  return '(function(' + params.join(',') + '){return ' + writeLiteral(json, names) + ';}('
+    + scriptSafe(args.join(',')) + '))';
 }
 
 /**
@@ -144,7 +229,7 @@ function inlineScriptLiteral(value) {
  */
 function injectPage(pageStr, parts) {
   var snippet =
-    'INJECTED_SCHEMA='   + inlineScriptLiteral(parts.schema)   + ';' +
+    'INJECTED_SCHEMA='   + inlineScriptShared(parts.schema)    + ';' +
     'INJECTED_CFG='      + inlineScriptLiteral(parts.cfg)      + ';' +
     'INJECTED_ENV='      + inlineScriptLiteral(parts.env)      + ';' +
     'INJECTED_USERDATA=' + inlineScriptLiteral(parts.userData) + ';' +
@@ -254,5 +339,6 @@ module.exports = {                                        // factory + reusable 
   deriveDefaults: defaults.deriveDefaults, deriveColorKeys: defaults.deriveColorKeys,
   // scripts/build-page.js previewPage fills the same marker for the dev preview.
   injectPage: injectPage,
-  inlineScriptJson: inlineScriptJson, inlineScriptLiteral: inlineScriptLiteral
+  inlineScriptJson: inlineScriptJson, inlineScriptLiteral: inlineScriptLiteral,
+  inlineScriptShared: inlineScriptShared
 };

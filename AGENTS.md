@@ -210,7 +210,8 @@ README.md.
   past 2 MiB: page code, schema text and anything added to `userData` all cost that budget
   (`test/settings/adapter/settings-url-budget.test.js`). A `"` costs three URL characters, so
   the schema, the stored values and `userData` are written into the page as JavaScript
-  literals, not JSON (`config-ui/index.js` `inlineScriptLiteral`).
+  literals, not JSON (`config-ui/index.js` `inlineScriptLiteral`), the schema with each text it
+  repeats written once (`inlineScriptShared`).
 - Add a new telemetry setting in two places, or it is silently dropped: the watch-side
   snapshot (`buildSettingsSnapshot` in `src/pkjs/telemetry/application/telemetry-settings.js`)
   and the Deno `.strip()` schema in
