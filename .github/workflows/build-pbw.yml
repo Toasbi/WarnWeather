@@ -25,10 +25,7 @@ jobs:
       - name: Install Pebble SDK
         run: scripts/ensure-pebble-sdk.sh
 
-      - name: Run tests
-        run: mise test
-
-      - name: Build dev .pbw
+      - name: Build dev .pbw (runs tests)
         shell: bash
         run: |
           set -euo pipefail
