@@ -32,8 +32,8 @@ var MAX_ID = 64;
  */
 var LIST_COST = 4000;
 
-/** The shapes the slot prints. A property needs one of them to be listed. */
-var TEXT_SHAPES = ['shortText', 'numericValue', 'longText'];
+/** The shapes the slot prints or formats as a countdown. A property needs one of them to be listed. */
+var TEXT_SHAPES = ['shortText', 'numericValue', 'longText', 'timestamp'];
 
 /**
  * @param {*} name A category's, item's or property's name.

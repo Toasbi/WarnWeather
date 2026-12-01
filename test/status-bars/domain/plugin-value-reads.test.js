@@ -65,8 +65,10 @@ test('valueOf: a plugin\'s answer, checked as it comes in: texts trimmed, a fini
     reading({ short: '5G', number: 0, unit: 'kWh' }), 'trimmed; zero is a number');
   assert.deepEqual(answer({ short: 87, number: '87', unit: 3, long: 'ok' }).reading, reading({ long: 'ok' }),
     'fields of the wrong type');
+  assert.deepEqual(answer({ short: null, number: null, unit: null, long: null, timestamp: 1700000000 }).reading,
+    reading({ timestamp: 1700000000 }), 'timestamp alone is kept');
   [{ short: null, number: null, unit: null, long: null }, { short: '   ', long: '' },
-    { number: NaN, unit: '%' }, { number: Infinity }].forEach((r) =>
+    { number: NaN, unit: '%' }, { number: Infinity }, { timestamp: 'nope' }].forEach((r) =>
     assert.equal(answer(r), null, JSON.stringify(r) + ': no text and no number; a unit alone says nothing'));
 });
 
@@ -88,7 +90,7 @@ test('sameReading: the same four fields, in whatever order they come', () => {
   const r = reading({ short: '87%', number: 87, unit: '%' });
   assert.equal(reads.sameReading(r, { long: null, unit: '%', number: 87, short: '87%' }), true);
   assert.equal(reads.sameReading(r, reads.valueOf({ source: 's', reading: r, at: T0 }).reading), true, 'through storage');
-  [{ short: '86%' }, { number: 86 }, { unit: 'pct' }, { long: 'x' }].forEach((change) =>
+  [{ short: '86%' }, { number: 86 }, { unit: 'pct' }, { long: 'x' }, { timestamp: 1700000000 }].forEach((change) =>
     assert.equal(reads.sameReading(r, Object.assign({}, r, change)), false, JSON.stringify(change)));
   assert.equal(reads.sameReading(null, null), true);
   assert.equal(reads.sameReading(r, null), false);

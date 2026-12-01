@@ -38,13 +38,16 @@ test('valueId: the id the settings keep a value under, which sourceOf takes apar
 });
 
 test('everyMs: the Updates row, every hour by default', () => {
+  assert.equal(pv.everyMs({ pluginValueEvery: '1' }), MIN);
+  assert.equal(pv.everyMs({ pluginValueEvery: '5' }), 5 * MIN);
+  assert.equal(pv.everyMs({ pluginValueEvery: '15' }), 15 * MIN);
   assert.equal(pv.everyMs({ pluginValueEvery: '30' }), 30 * MIN);
   assert.equal(pv.everyMs({ pluginValueEvery: '180' }), 3 * HOUR);
   assert.equal(pv.everyMs({ pluginValueEvery: '360' }), 6 * HOUR);
   [undefined, null, '', '45', 60, '60'].forEach((v) =>
     assert.equal(pv.everyMs({ pluginValueEvery: v }), HOUR, String(v)));
   assert.equal(pv.everyMs(null), HOUR);
-  assert.deepEqual(pv.EVERY_CHOICES, ['30', '60', '180', '360']);
+  assert.deepEqual(pv.EVERY_CHOICES, ['1', '5', '15', '30', '60', '180', '360']);
   assert.equal(pv.EVERY_DEFAULT, '60');
 });
 
@@ -77,7 +80,14 @@ test('the text: a unit the slot has no room for is left off', () => {
   assert.equal(pv.textFor(reading({ number: 123456, unit: '\u00b0C' }), 8), '123456');
 });
 
-test('the text: else the long text, else --', () => {
+test('the text: else the timestamp as a countdown, else the long text, else --', () => {
+  const nowSec = Math.floor(T0 / 1000);
+  assert.equal(pv.textFor(reading({ timestamp: nowSec + 102 * 60 }), 19, T0), '1h 42m');
+  assert.equal(pv.textFor(reading({ timestamp: nowSec + 42 * 60 }), 8, T0), '42m');
+  assert.equal(pv.textFor(reading({ timestamp: nowSec }), 8, T0), '0m');
+  assert.equal(pv.textFor(reading({ timestamp: nowSec - 5 * 60 - 10 }), 8, T0), '+5m');
+  assert.equal(pv.textFor(reading({ timestamp: nowSec + 51 * 3600 }), 8, T0), '2d 3h');
+  assert.equal(pv.textFor(reading({ short: '2:30 PM', timestamp: nowSec + 3600 }), 19, T0), '2:30 PM');
   assert.equal(pv.textFor(reading({ long: 'Next: Design review' }), 19), 'Next: Design review');
   assert.equal(pv.textFor(reading({}), 19), '--');
   assert.equal(pv.textFor(null, 19), '--');

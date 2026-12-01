@@ -1,0 +1,47 @@
+name: Build Pebble PBW
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-pbw:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Set up mise toolchain
+        uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # v4.0.1
+        with:
+          install: true
+          cache: true
+
+      - name: Install Pebble SDK
+        run: scripts/ensure-pebble-sdk.sh
+
+      - name: Run tests
+        run: mise test
+
+      - name: Build dev .pbw
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          mise build dev
+
+      - name: Verify artifact exists
+        run: test -f build/warnweather-dev.pbw
+
+      - name: Upload .pbw artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: WarnWeather-PBW
+          path: build/warnweather-dev.pbw
+          if-no-files-found: error
+          retention-days: 30

@@ -65,13 +65,16 @@ function keptText(v) {
 function valueOf(value) {
     var r = value && value.reading;
     var at = pluginReads.timeOf(value && value.at);
+    var ts;
     var reading;
     if (!value || typeof value.source !== 'string' || !r || typeof r !== 'object' || at === null) {
         return null;
     }
+    ts = typeof r.timestamp === 'number' && isFinite(r.timestamp) ? r.timestamp : null;
     reading = { short: keptText(r.short), long: keptText(r.long), unit: keptText(r.unit),
         number: typeof r.number === 'number' && isFinite(r.number) ? r.number : null };
-    if (reading.short === null && reading.number === null && reading.long === null) { return null; }
+    if (ts !== null) { reading.timestamp = ts; }
+    if (reading.short === null && reading.number === null && reading.long === null && ts === null) { return null; }
     return { source: value.source, reading: reading, at: at, validUntil: pluginReads.timeOf(value.validUntil) };
 }
 
@@ -82,8 +85,12 @@ function valueOf(value) {
  *   another order once it has been through storage.
  */
 function sameReading(a, b) {
+    var tsA;
+    var tsB;
     if (!a || !b) { return !a && !b; }
-    return a.short === b.short && a.number === b.number && a.unit === b.unit && a.long === b.long;
+    tsA = typeof a.timestamp === 'number' && isFinite(a.timestamp) ? a.timestamp : null;
+    tsB = typeof b.timestamp === 'number' && isFinite(b.timestamp) ? b.timestamp : null;
+    return a.short === b.short && a.number === b.number && a.unit === b.unit && a.long === b.long && tsA === tsB;
 }
 
 module.exports = {

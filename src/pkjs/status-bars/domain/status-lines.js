@@ -336,7 +336,7 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   if (code === 'week') { return 'W' + isoWeek(bake.now); }
   // A value another app's plugin serves, as the slot prints it (plugin-values.js textFor):
   // '--' until it is read, and once it is too old.
-  if (code === 'pluginValue') { return pluginValues.textFor(bake.pluginReading, cap); }
+  if (code === 'pluginValue') { return pluginValues.textFor(bake.pluginReading, cap, bake.now.getTime()); }
   return '--';
 }
 
