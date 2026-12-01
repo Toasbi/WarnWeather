@@ -9720,6 +9720,18 @@
                 "defaultValue": "60",
                 "options": [
                   [
+                    "Every minute",
+                    "1"
+                  ],
+                  [
+                    "Every 5 minutes",
+                    "5"
+                  ],
+                  [
+                    "Every 15 minutes",
+                    "15"
+                  ],
+                  [
                     "Every 30 minutes",
                     "30"
                   ],

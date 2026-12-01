@@ -33,12 +33,12 @@ jobs:
           mise build dev
 
       - name: Verify artifact exists
-        run: test -f build/warnweather-dev.pbw
+        run: test -f build/warnweather.pbw
 
       - name: Upload .pbw artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: WarnWeather-PBW
-          path: build/warnweather-dev.pbw
+          path: build/warnweather.pbw
           if-no-files-found: error
           retention-days: 30
