@@ -13,18 +13,17 @@
   var KINDS = {
     EMPTY: 0, TEXT: 1, LIVE_DATE: 2,
     LIVE_STEPS: 3, LIVE_HR: 4, LIVE_SLEEP: 5, LIVE_DISTANCE: 6, LIVE_WEEK: 7,
-    LIVE_DISTANCE_MI: 8, LIVE_BATTERY: 9, LIVE_BATTERY_PCT: 10
+    LIVE_DISTANCE_MI: 8, LIVE_BATTERY: 9, LIVE_BATTERY_PCT: 10, LIVE_PLUGIN_DUE: 11
   };
   /**
-   * Whether a kind's slot carries value bytes: a text slot, and the watch battery as text,
-   * into which the phone may bake the days the watch has left. Every other kind carries
-   * none (status_line.h status_slot_kind_has_text, kept in lockstep by
+   * Whether a kind's slot carries value bytes: a text slot, the watch battery as text,
+   * and a live plugin countdown (status_line.h status_slot_kind_has_text, kept in lockstep by
    * test/status-bars/domain/status-line-contract.test.js).
    * @param {number} kind A KINDS value.
    * @returns {boolean}
    */
   function kindHasText(kind) {
-    return kind === KINDS.TEXT || kind === KINDS.LIVE_BATTERY_PCT;
+    return kind === KINDS.TEXT || kind === KINDS.LIVE_BATTERY_PCT || kind === KINDS.LIVE_PLUGIN_DUE;
   }
   var ICONS = {
     NONE: 0, DRAWN_SUN: 1, TEMP: 2, UV: 3, WIND: 4, GUST: 5,

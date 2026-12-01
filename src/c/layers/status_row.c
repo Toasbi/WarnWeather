@@ -354,6 +354,8 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
         // phone left its place ("83%|5d").
         status_battery_text(buf, cap, slot->value, slot->value_len,
                             watch_services_battery_state().charge_percent);
+    } else if (slot->kind == SLOT_LIVE_PLUGIN_DUE) {
+        status_plugin_due_text(buf, cap, slot->value, slot->value_len, (uint32_t)time(NULL));
     } else {
         format_live_value(slot->kind, buf, cap);
     }

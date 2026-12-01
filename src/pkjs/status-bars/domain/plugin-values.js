@@ -180,6 +180,29 @@
             value.validUntil) ? value.reading : null;
     }
 
+    /**
+     * Whether a reading formats as a live timestamp countdown (no shortText or numericValue,
+     * with a finite timestamp).
+     * @param {?Object} reading The reading (plugin-value-reads.js valueOf), or null.
+     * @returns {boolean}
+     */
+    function isTimestampOnly(reading) {
+        return Boolean(reading) && !oneLine(reading.short) && reading.number === null
+            && typeof reading.timestamp === 'number' && isFinite(reading.timestamp);
+    }
+
+    /**
+     * Encode an epoch-seconds timestamp as 8 lowercase hex characters for SLOT_LIVE_PLUGIN_DUE
+     * (fits within STATUS_TEXT_EDGE_MAX = 8 bytes).
+     * @param {number} tsSeconds Target timestamp in epoch seconds.
+     * @returns {string}
+     */
+    function dueHex(tsSeconds) {
+        var u = (Math.round(tsSeconds) >>> 0).toString(16);
+        while (u.length < 8) { u = '0' + u; }
+        return u;
+    }
+
     var api = {
         EVERY_CHOICES: EVERY_CHOICES,
         EVERY_DEFAULT: EVERY_DEFAULT,
@@ -187,6 +210,8 @@
         sourceOf: sourceOf,
         everyMs: everyMs,
         oneLine: oneLine,
+        isTimestampOnly: isTimestampOnly,
+        dueHex: dueHex,
         textFor: textFor,
         heldUntil: heldUntil,
         shownReading: shownReading

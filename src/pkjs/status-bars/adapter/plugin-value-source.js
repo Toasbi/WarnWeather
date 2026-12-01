@@ -47,19 +47,8 @@ var schedule = pluginReadSchedule.create({
             validUntil: until }) };
     },
     valueOf: pluginValueReads.valueOf,
-    shown: function (value, settings, nowMs) {
-        var r = pluginValues.shownReading(value, settings, nowMs);
-        if (!r) { return null; }
-        // Timestamp-only readings count down with the clock, so include the rendered text to
-        // trigger a status rebake on each minute change without re-reading the plugin.
-        return r.short === null && r.number === null && typeof r.timestamp === 'number'
-            ? { reading: r, text: pluginValues.textFor(r, 19, nowMs) }
-            : { reading: r, text: null };
-    },
-    sameShown: function (a, b) {
-        if (!a || !b) { return !a && !b; }
-        return pluginValueReads.sameReading(a.reading, b.reading) && a.text === b.text;
-    }
+    shown: pluginValues.shownReading,
+    sameShown: pluginValueReads.sameReading
 });
 
 /**

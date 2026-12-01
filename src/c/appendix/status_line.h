@@ -59,16 +59,19 @@ typedef enum {
                                 // (STATUS_BATTERY_PCT_MARK), which the watch shows in
                                 // place of the percentage while they can be current
                                 // (status_slot_kind_has_text)
+    SLOT_LIVE_PLUGIN_DUE = 11,  // watch formats a countdown to a target epoch timestamp
+                                // carried as 8 hex chars (status_plugin_due_text)
 } StatusSlotKind;
-#define STATUS_SLOT_KIND_MAX SLOT_LIVE_BATTERY_PCT
+#define STATUS_SLOT_KIND_MAX SLOT_LIVE_PLUGIN_DUE
 
-// Whether a kind's slot carries value bytes: a text slot, and the watch battery as text
-// (SLOT_LIVE_BATTERY_PCT). Into that one the phone may bake the days the watch has left,
-// another app's estimate (src/pkjs/status-bars/domain/battery-days.js); zero bytes there
-// is the percentage alone, as every watch before knew the kind. Every other kind carries
-// none, and a line that gives it some is malformed.
+// Whether a kind's slot carries value bytes: a text slot, the watch battery as text
+// (SLOT_LIVE_BATTERY_PCT), and a live plugin countdown (SLOT_LIVE_PLUGIN_DUE). Into
+// SLOT_LIVE_BATTERY_PCT the phone may bake the days the watch has left, another app's
+// estimate (src/pkjs/status-bars/domain/battery-days.js); zero bytes there is the percentage
+// alone, as every watch before knew the kind. Every other kind carries none, and a line that
+// gives it some is malformed.
 static inline bool status_slot_kind_has_text(uint8_t kind) {
-    return kind == SLOT_TEXT || kind == SLOT_LIVE_BATTERY_PCT;
+    return kind == SLOT_TEXT || kind == SLOT_LIVE_BATTERY_PCT || kind == SLOT_LIVE_PLUGIN_DUE;
 }
 
 // In a SLOT_LIVE_BATTERY_PCT value: where the watch prints its own percentage, for a slot
@@ -98,6 +101,72 @@ static inline void status_battery_text(char *buf, size_t cap, const char *value,
         } while (p > 0);
         while (n > 0 && o + 1 < cap) { buf[o++] = digits[--n]; }
         if (o + 1 < cap) { buf[o++] = '%'; }
+    }
+    buf[o] = '\0';
+}
+
+static inline size_t status_append_uint(char *buf, size_t o, size_t cap, uint32_t v) {
+    char digits[10];
+    int n = 0;
+    do {
+        digits[n++] = (char)('0' + (v % 10u));
+        v /= 10u;
+    } while (v > 0);
+    while (n > 0 && o + 1 < cap) { buf[o++] = digits[--n]; }
+    return o;
+}
+
+// Format a SLOT_LIVE_PLUGIN_DUE countdown from an 8-char hex epoch timestamp relative to
+// `now_sec` (e.g. "1h 42m", "42m", "0m", "+5m", "2d 3h"), or "--" on invalid input.
+static inline void status_plugin_due_text(char *buf, size_t cap, const char *value, size_t len,
+                                          uint32_t now_sec) {
+    if (cap == 0) { return; }
+    if (!value || len == 0 || len > 8) {
+        size_t o = 0;
+        if (o + 1 < cap) { buf[o++] = '-'; }
+        if (o + 1 < cap) { buf[o++] = '-'; }
+        buf[o] = '\0';
+        return;
+    }
+    uint32_t due = 0;
+    for (size_t i = 0; i < len; i++) {
+        char c = value[i];
+        uint32_t d;
+        if (c >= '0' && c <= '9') { d = (uint32_t)(c - '0'); }
+        else if (c >= 'a' && c <= 'f') { d = (uint32_t)(c - 'a' + 10); }
+        else if (c >= 'A' && c <= 'F') { d = (uint32_t)(c - 'A' + 10); }
+        else {
+            size_t o = 0;
+            if (o + 1 < cap) { buf[o++] = '-'; }
+            if (o + 1 < cap) { buf[o++] = '-'; }
+            buf[o] = '\0';
+            return;
+        }
+        due = (due << 4) | d;
+    }
+    int32_t diff = (int32_t)(due - now_sec);
+    bool overdue = diff < 0;
+    uint32_t abs_s = overdue ? (uint32_t)(-diff) : (uint32_t)diff;
+    uint32_t mins_total = overdue ? (abs_s / 60u) : ((abs_s + 59u) / 60u);
+    uint32_t days = mins_total / (24u * 60u);
+    uint32_t hours = (mins_total / 60u) % 24u;
+    uint32_t mins = mins_total % 60u;
+    size_t o = 0;
+    if (overdue && o + 1 < cap) { buf[o++] = '+'; }
+    if (days > 0) {
+        o = status_append_uint(buf, o, cap, days);
+        if (o + 1 < cap) { buf[o++] = 'd'; }
+        if (o + 1 < cap) { buf[o++] = ' '; }
+        o = status_append_uint(buf, o, cap, hours);
+        if (o + 1 < cap) { buf[o++] = 'h'; }
+    } else {
+        if (hours > 0) {
+            o = status_append_uint(buf, o, cap, hours);
+            if (o + 1 < cap) { buf[o++] = 'h'; }
+            if (o + 1 < cap) { buf[o++] = ' '; }
+        }
+        o = status_append_uint(buf, o, cap, mins);
+        if (o + 1 < cap) { buf[o++] = 'm'; }
     }
     buf[o] = '\0';
 }
