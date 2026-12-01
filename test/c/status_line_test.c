@@ -74,14 +74,16 @@ static void validate_tests(void) {
     n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
     expect("kind.reject", status_line_validate(b, n), 0);
 
-    // Kind 11 was the Alerts slot on the unreleased 1.24 branch; the weather alerts
-    // are On demand items now, their entries riding ALERT_ENTRIES_UINT8, so the
-    // ceiling is battery % again and kind 11 is rejected like any kind past it.
-    expect("kind.max_is_battery_pct", STATUS_SLOT_KIND_MAX, SLOT_LIVE_BATTERY_PCT);
-    n = put_slot(b, 0, 11, STATUS_ICON_NONE, NULL);
+    expect("kind.max_is_plugin_due", STATUS_SLOT_KIND_MAX, SLOT_LIVE_PLUGIN_DUE);
+    n = put_slot(b, 0, SLOT_LIVE_PLUGIN_DUE, STATUS_ICON_PLUGIN_TEXT, "6b0f8bb9");
     n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
     n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
-    expect("kind11.reject", status_line_validate(b, n), 0);
+    expect("kind11.accept", status_line_validate(b, n), 1);
+
+    n = put_slot(b, 0, 12, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("kind12.reject", status_line_validate(b, n), 0);
 
     n = put_slot(b, 0, SLOT_EMPTY, (uint8_t)(STATUS_ICON_MAX + 1), NULL);
     n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
@@ -100,6 +102,7 @@ static void validate_tests(void) {
     // (status_slot_kind_has_text). With none it is the percentage alone, as before.
     expect("kind-text.text", status_slot_kind_has_text(SLOT_TEXT), 1);
     expect("kind-text.battery-pct", status_slot_kind_has_text(SLOT_LIVE_BATTERY_PCT), 1);
+    expect("kind-text.plugin-due", status_slot_kind_has_text(SLOT_LIVE_PLUGIN_DUE), 1);
     expect("kind-text.battery", status_slot_kind_has_text(SLOT_LIVE_BATTERY), 0);
     expect("kind-text.steps", status_slot_kind_has_text(SLOT_LIVE_STEPS), 0);
     expect("kind-text.empty", status_slot_kind_has_text(SLOT_EMPTY), 0);
