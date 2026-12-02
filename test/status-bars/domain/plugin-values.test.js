@@ -38,16 +38,13 @@ test('valueId: the id the settings keep a value under, which sourceOf takes apar
 });
 
 test('everyMs: the Updates row, every hour by default', () => {
-  assert.equal(pv.everyMs({ pluginValueEvery: '1' }), MIN);
-  assert.equal(pv.everyMs({ pluginValueEvery: '5' }), 5 * MIN);
-  assert.equal(pv.everyMs({ pluginValueEvery: '15' }), 15 * MIN);
   assert.equal(pv.everyMs({ pluginValueEvery: '30' }), 30 * MIN);
   assert.equal(pv.everyMs({ pluginValueEvery: '180' }), 3 * HOUR);
   assert.equal(pv.everyMs({ pluginValueEvery: '360' }), 6 * HOUR);
   [undefined, null, '', '45', 60, '60'].forEach((v) =>
     assert.equal(pv.everyMs({ pluginValueEvery: v }), HOUR, String(v)));
   assert.equal(pv.everyMs(null), HOUR);
-  assert.deepEqual(pv.EVERY_CHOICES, ['1', '5', '15', '30', '60', '180', '360']);
+  assert.deepEqual(pv.EVERY_CHOICES, ['30', '60', '180', '360']);
   assert.equal(pv.EVERY_DEFAULT, '60');
 });
 
