@@ -460,6 +460,8 @@ test('readingOf: each text shape and the number with its unit, as the plugin sen
   assert.deepEqual(pluginReader.readingOf(withShapes({ shortText: { text: '  5G \n' },
     numericValue: { value: 0, unit: ' kWh ' } }), 'v'),
   { short: '  5G \n', number: 0, unit: ' kWh ', long: null }, 'as sent: what is kept of it is valueOf\'s to check');
+  assert.deepEqual(pluginReader.readingOf(withShapes({ timestamp: { value: 1700000000 } }), 'v'),
+    { short: null, number: null, unit: null, long: null, timestamp: 1700000000 }, 'timestamp shape');
 });
 
 test('readingOf: the first instance only', () => {

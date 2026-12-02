@@ -336,7 +336,7 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   if (code === 'week') { return 'W' + isoWeek(bake.now); }
   // A value another app's plugin serves, as the slot prints it (plugin-values.js textFor):
   // '--' until it is read, and once it is too old.
-  if (code === 'pluginValue') { return pluginValues.textFor(bake.pluginReading, cap); }
+  if (code === 'pluginValue') { return pluginValues.textFor(bake.pluginReading, cap, bake.now.getTime()); }
   return '--';
 }
 
@@ -630,7 +630,9 @@ function packLine(line, payload, settings, env, alerts, bake) {
     var item = catalog.byCode(code) || catalog.byCode('empty');
     // Both resolved per bake rather than read straight off the entry: the kind the item
     // packs as (slot-text.js wireKind) and its glyph (iconFor).
-    var kind = slotText.wireKind(code, item, settings, env);
+    var liveDue = code === 'pluginValue' && env && env.platform !== 'aplite'
+      && pluginValues.isTimestampOnly(bake && bake.pluginReading);
+    var kind = liveDue ? catalog.KINDS.LIVE_PLUGIN_DUE : slotText.wireKind(code, item, settings, env);
     var icon = iconFor(code, item, payload, settings, env, bake, key);
     if (!catalog.kindHasText(kind)) {
       // The watch draws a live kind from its own readings: no bytes.
@@ -648,7 +650,8 @@ function packLine(line, payload, settings, env, alerts, bake) {
       // The cap goes DOWN into formatValue so a per-kind unit can decline to
       // append itself rather than be silently chopped off again by utf8Truncate
       // below (see withUnit). The truncation still guards the value itself.
-      var text = formatValue(code, payload, settings, key, textCap(s), dayMax, alert, env, bake);
+      var text = liveDue ? pluginValues.dueHex(bake.pluginReading.timestamp)
+        : formatValue(code, payload, settings, key, textCap(s), dayMax, alert, env, bake);
       // An edge slot's city walks the watch's word ladder before the cap cuts it: the
       // first form that fits ('B. Soden', not 'Bad Sode'), whose words the watch can
       // still shorten from there. A name no form fits whole is cut as before ('New

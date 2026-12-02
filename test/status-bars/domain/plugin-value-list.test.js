@@ -21,12 +21,12 @@ function plugin(uuid, name, sources) {
 
 const PHONE = plugin('00000000-0000-0000-0001-000000000001', 'Phone', [{ category: 'phone', items: ['phone_state'],
   properties: { battery_level: ['numericValue', 'shortText'], cell: ['shortText'], wifi: ['boolean', 'shortText'],
-    charging: ['boolean'] }, suggestedRefreshIntervalSec: 60 }]);
+    charging: ['boolean'], dueAt: ['timestamp'] }, suggestedRefreshIntervalSec: 60 }]);
 
 test('each plugin with its items and the properties of them the slot can print', () => {
   assert.deepEqual(list.listOf([PHONE], PERMS, 'own'), [{ uuid: PHONE.uuid, name: 'Phone', items: [
-    { category: 'phone', item: 'phone_state', multiple: false, properties: ['battery_level', 'cell', 'wifi'] }] }],
-  'a boolean alone is left out');
+    { category: 'phone', item: 'phone_state', multiple: false, properties: ['battery_level', 'cell', 'wifi', 'dueAt'] }] }],
+  'a boolean alone is left out, timestamp is included');
 });
 
 test('every item of every source, each value once, in the order the plugin declares them', () => {

@@ -94,16 +94,44 @@
     }
 
     /**
+     * Format a target epoch timestamp (in seconds) as a compact countdown/overdue string
+     * relative to nowMs (e.g. '1h 42m', '42m', '0m', '+5m', '2d 3h').
+     * @param {number} tsSeconds Target timestamp in epoch seconds.
+     * @param {number} nowMs Current time in epoch milliseconds.
+     * @returns {string}
+     */
+    function countdownText(tsSeconds, nowMs) {
+        var diff = tsSeconds - Math.floor(nowMs / 1000);
+        var overdue = diff < 0;
+        var abs = Math.abs(diff);
+        var minsTotal = overdue ? Math.floor(abs / 60) : Math.ceil(abs / 60);
+        var days = Math.floor(minsTotal / (24 * 60));
+        var hours = Math.floor(minsTotal / 60) % 24;
+        var mins = minsTotal % 60;
+        var str;
+        if (days > 0) {
+            str = days + 'd ' + hours + 'h';
+        } else {
+            str = (hours > 0 ? hours + 'h ' : '') + mins + 'm';
+        }
+        return (overdue ? '+' : '') + str;
+    }
+
+    /**
      * The text the slot prints of a reading: its short text; else its number, with its unit
      * where the slot has the room ('%' and a unit that starts with the degree sign attach, any
-     * other follows a space); else its long text. Cut to the slot's cap at a character's
-     * edge, as the bake cuts any text, so the settings page prints what the watch does.
-     * @param {?{short: ?string, number: ?number, unit: ?string, long: ?string}} reading The
-     *   reading of a value kept (plugin-value-reads.js valueOf), or null for none.
+     * other follows a space); else its timestamp formatted as a countdown relative to nowMs;
+     * else its long text. Cut to the slot's cap at a character's edge, as the bake cuts any
+     * text, so the settings page prints what the watch does.
+     * @param {?{short: ?string, number: ?number, unit: ?string, long: ?string,
+     *   timestamp: ?number}} reading The reading of a value kept (plugin-value-reads.js valueOf),
+     *   or null for none.
      * @param {number} cap The slot's byte cap.
+     * @param {number} [nowMs] Reference time in epoch milliseconds for timestamp countdowns
+     *   (defaults to Date.now()).
      * @returns {string} The text; '--' for none.
      */
-    function textFor(reading, cap) {
+    function textFor(reading, cap, nowMs) {
         var short = oneLine(reading && reading.short);
         var unit;
         var text;
@@ -113,6 +141,9 @@
             unit = oneLine(reading.unit);
             text = slotText.withUnit(numberText(reading.number),
                 unit && unit !== '%' && unit.charAt(0) !== '\u00b0' ? ' ' + unit : unit, cap);
+        } else if (reading && typeof reading.timestamp === 'number' && isFinite(reading.timestamp)
+                && typeof nowMs === 'number' && isFinite(nowMs)) {
+            text = countdownText(reading.timestamp, nowMs);
         } else {
             text = oneLine(reading && reading.long) || '--';
         }
@@ -149,6 +180,29 @@
             value.validUntil) ? value.reading : null;
     }
 
+    /**
+     * Whether a reading formats as a live timestamp countdown (no shortText or numericValue,
+     * with a finite timestamp).
+     * @param {?Object} reading The reading (plugin-value-reads.js valueOf), or null.
+     * @returns {boolean}
+     */
+    function isTimestampOnly(reading) {
+        return Boolean(reading) && !oneLine(reading.short) && reading.number === null
+            && typeof reading.timestamp === 'number' && isFinite(reading.timestamp);
+    }
+
+    /**
+     * Encode an epoch-seconds timestamp as 8 lowercase hex characters for SLOT_LIVE_PLUGIN_DUE
+     * (fits within STATUS_TEXT_EDGE_MAX = 8 bytes).
+     * @param {number} tsSeconds Target timestamp in epoch seconds.
+     * @returns {string}
+     */
+    function dueHex(tsSeconds) {
+        var u = (Math.round(tsSeconds) >>> 0).toString(16);
+        while (u.length < 8) { u = '0' + u; }
+        return u;
+    }
+
     var api = {
         EVERY_CHOICES: EVERY_CHOICES,
         EVERY_DEFAULT: EVERY_DEFAULT,
@@ -156,6 +210,8 @@
         sourceOf: sourceOf,
         everyMs: everyMs,
         oneLine: oneLine,
+        isTimestampOnly: isTimestampOnly,
+        dueHex: dueHex,
         textFor: textFor,
         heldUntil: heldUntil,
         shownReading: shownReading

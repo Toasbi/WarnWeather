@@ -330,12 +330,16 @@ function numberOf(envelope, property) {
 function readingOf(envelope, property) {
     var shapes = shapesOf(envelope, property);
     var numeric = shapes && shapes.numericValue;
-    return shapes ? {
+    var reading;
+    if (!shapes) { return null; }
+    reading = {
         short: shapes.shortText ? shapes.shortText.text : null,
         number: numeric ? numeric.value : null,
         unit: numeric ? numeric.unit : null,
         long: shapes.longText ? shapes.longText.text : null
-    } : null;
+    };
+    if (shapes.timestamp) { reading.timestamp = shapes.timestamp.value; }
+    return reading;
 }
 
 /**

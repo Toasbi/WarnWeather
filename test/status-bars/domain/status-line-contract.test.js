@@ -38,6 +38,7 @@ test('slot kinds are in lockstep with status_line.h', () => {
   assert.equal(catalog.KINDS.LIVE_DISTANCE_MI, cEnum('SLOT_LIVE_DISTANCE_MI'));
   assert.equal(catalog.KINDS.LIVE_BATTERY, cEnum('SLOT_LIVE_BATTERY'));
   assert.equal(catalog.KINDS.LIVE_BATTERY_PCT, cEnum('SLOT_LIVE_BATTERY_PCT'));
+  assert.equal(catalog.KINDS.LIVE_PLUGIN_DUE, cEnum('SLOT_LIVE_PLUGIN_DUE'));
 });
 
 test('the kinds whose slot carries text are in lockstep with status_slot_kind_has_text', () => {
@@ -53,7 +54,8 @@ test('the kinds whose slot carries text are in lockstep with status_slot_kind_ha
     const kind = catalog.KINDS[name];
     assert.equal(catalog.kindHasText(kind), named.indexOf(kind) !== -1, name);
   });
-  assert.deepEqual(named.slice().sort((a, b) => a - b), [catalog.KINDS.TEXT, catalog.KINDS.LIVE_BATTERY_PCT]);
+  assert.deepEqual(named.slice().sort((a, b) => a - b), [catalog.KINDS.TEXT, catalog.KINDS.LIVE_BATTERY_PCT,
+    catalog.KINDS.LIVE_PLUGIN_DUE]);
 });
 
 test('icon ids are in lockstep with status_line.h', () => {
@@ -200,11 +202,11 @@ test('STATUS_ICON_MAX names the highest icon id in the enum', () => {
 // that is the whole reason it costs zero watch-side plumbing and zero aplite
 // bytes. A new kind would need a walk_slot arm, a persist path and a lean-twin
 // port; pin that the ceiling did not move.
-test('STATUS_SLOT_KIND_MAX is unchanged — the phone battery adds no slot kind', () => {
+test('STATUS_SLOT_KIND_MAX matches the highest slot kind in status_line.h and catalog', () => {
   const m = header.match(/#define\s+STATUS_SLOT_KIND_MAX\s+(SLOT_[A-Z_]+)/);
   assert.ok(m, 'STATUS_SLOT_KIND_MAX missing from status_line.h');
-  assert.equal(m[1], 'SLOT_LIVE_BATTERY_PCT', 'the phone battery must not add a slot kind');
-  assert.equal(cEnum('SLOT_LIVE_BATTERY_PCT'), 10);
+  assert.equal(m[1], 'SLOT_LIVE_PLUGIN_DUE');
+  assert.equal(cEnum('SLOT_LIVE_PLUGIN_DUE'), 11);
   // The JS mirror agrees: no catalog kind exceeds the C ceiling.
   const kinds = Object.keys(catalog.KINDS).map(k => catalog.KINDS[k]);
   assert.equal(Math.max.apply(null, kinds), cEnum(m[1]),
