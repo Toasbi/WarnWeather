@@ -40,15 +40,15 @@ test('an event shows while it\'s on with Time left or End time; not with Hide, n
 
 test('an event while it\'s on: its name and the time left to its end, or its end\'s time; without a name, that alone', () => {
   const end = new Date(2026, 11, 4, 14, 30).getTime();
-  const c = settingsLib.countdownOf({}, 'calendarEnhanced');
+  const c = settingsLib.countdownOf({}, 'calendar');
   const card = settingsLib.presetSlot(c.kind, 1);
   const name = reading({ short: 'Dentist' });
   const start = reading({ time: end - 60 * 60 * 1000 });
   const left = countdownText.onCard(c, card, [name, start], end);
   assert.equal(left.slot.text, '{1} {2} left');
   assert.deepEqual(left.slot.values.map((v) => [v.source, v.path, v.format]), [
-    [plugins.kindOf('calendarEnhanced').plugin, 'calendar/event/name', ''],
-    [plugins.kindOf('calendarEnhanced').plugin, 'calendar/event/ends_at', 'until']]);
+    [plugins.kindOf('calendar').plugin, 'calendar/event/name', ''],
+    [plugins.kindOf('calendar').plugin, 'calendar/event/ends_at', 'until']]);
   assert.deepEqual(left.readings, [name, reading({ time: end })]);
   assert.equal(left.name, 0);
   assert.deepEqual([left.slot.look, left.slot.icon], [card.look, card.icon], 'the card\'s Look and icon');
@@ -76,7 +76,7 @@ test('an event shows while it\'s on until its end, where the countdown shows it 
 test('an entry\'s card in each of its windows, the watch\'s and the settings page\'s alike', () => {
   const start = new Date(2026, 11, 4, 14, 0).getTime();
   const end = start + 30 * 60 * 1000;
-  const c = settingsLib.countdownOf({}, 'calendarEnhanced');
+  const c = settingsLib.countdownOf({}, 'calendar');
   const card = settingsLib.presetSlot(c.kind, 0);
   const name = reading({ short: 'Dentist' });
   const starts = reading({ time: start });

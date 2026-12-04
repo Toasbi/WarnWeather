@@ -35,8 +35,8 @@ const PConf = global.PConf;
 const kept = (S, id) => settings.countdownOf(S, id);
 
 test('the Countdowns card is there only where the watch shows countdowns and the Pebble app reads plugins', () => {
-  const card = 'data-edit-sheet="countdown:countdownTimer"';
-  assert.ok(alertsTab().scroll.innerHTML.includes(card));
+  const card = 'data-edit-sheet="countdown:countdownCalendar"';
+  assert.ok(alertsTab().scroll.innerHTML.includes(card), 'the Calendar\'s row, the countdown a new install starts with');
   const noPlugins = bootGeneratedPage({ provider: 'dwd' }, 'emery');
   noPlugins.clickTab('alerts');
   assert.ok(!noPlugins.scroll.innerHTML.includes(card), 'a Pebble app without plugins');
@@ -54,7 +54,8 @@ test('the card: a row for each countdown kept, after About alerts, with Add a pl
   assert.deepEqual(rows, plugins.startingIds());
   const at = (text) => html.indexOf(text);
   assert.ok(at('Reset alert settings to defaults') < at('>Countdowns<'), 'after About alerts');
-  assert.ok(at('countdown:countdownInpostor') < at('Add a plugin countdown'));
+  assert.ok(at('>Countdowns<') < at('countdown:countdownCalendar'));
+  assert.ok(at('countdown:countdownCalendar') < at('Add a plugin countdown'));
   assert.ok(at('Add a plugin countdown') < at('Countdowns come from plugins on your phone.'));
   const withTide = alertsTab({ countdownList: 'tide~timer' }).scroll.innerHTML;
   assert.ok(withTide.includes('countdown:countdownTide') && withTide.includes('countdown:countdownTimer'));
@@ -69,7 +70,7 @@ test('each row leads with its kind\'s icon, the outline of the icon its card sta
     assert.ok(outline, kind.id + ': an outline');
     assert.equal(PConf.icons.get(kind.icon), outline, kind.id);
   }
-  const html = alertsTab().scroll.innerHTML;
+  const html = alertsTab({ countdownList: 'timer' }).scroll.innerHTML;
   assert.ok(html.includes('<span class="lbl-ico" aria-hidden="true">' + slotIcons.ICONS.timer + '</span>'),
     'the Timer\'s row: the Stopwatch');
 });
@@ -139,8 +140,8 @@ test('a kind picked in Add a plugin countdown is kept and its dialog opens; its 
   // A kind kept already: its dialog opens and the list stays as it is.
   const before = p.S.countdownList;
   p.openSelect(countdownSchema.ADD_KEY);
-  p.pickOption(countdownSchema.ADD_KEY, 'timer');
-  assert.ok(p.modal.innerHTML.includes('id="esheet-ttl-countdown:countdownTimer"'));
+  p.pickOption(countdownSchema.ADD_KEY, 'calendar');
+  assert.ok(p.modal.innerHTML.includes('id="esheet-ttl-countdown:countdownCalendar"'));
   assert.equal(p.S.countdownList, before);
 });
 
@@ -151,13 +152,17 @@ test('Remove countdown takes it out of the list, puts its settings back and clos
   assert.deepEqual(settings.listOf(S), ['timer']);
   assert.equal(S[settings.keyOf('tide')], undefined);
   assert.equal(page.removePicked('nope', S), null);
-  const p = alertsTab();
+  const p = alertsTab({ countdownList: 'calendar~flights~tide' });
   openDialog(p, 'flights');
   p.tapAction(page.ACTS.remove, settings.keyOf('flights'), 'modal');
   assert.equal(p.modal.innerHTML, '', 'the dialog closes');
-  assert.ok(!settings.listOf(p.S).includes('flights'));
+  assert.deepEqual(settings.listOf(p.S), ['calendar', 'tide']);
   assert.ok(!p.scroll.innerHTML.includes('countdown:countdownFlights"'));
-  assert.equal(p.stored().countdownList, settings.formatList(plugins.startingIds().filter((id) => id !== 'flights')));
+  assert.equal(p.stored().countdownList, 'calendar~tide');
+  openDialog(p, 'tide');
+  p.tapAction(page.ACTS.remove, settings.keyOf('tide'), 'modal');
+  assert.deepEqual(settings.listOf(p.S), plugins.startingIds());
+  assert.equal(p.stored().countdownList, undefined, 'the starting kinds are stored as nothing');
 });
 
 test('the dialog: its title, its intro and its rows in the canvas\'s order', () => {
@@ -174,7 +179,7 @@ test('the dialog: its title, its intro and its rows in the canvas\'s order', () 
 });
 
 test('Disable: a tick that keeps the slots and settings, stored in the countdown', () => {
-  const p = alertsTab();
+  const p = alertsTab({ countdownList: 'timer' });
   openDialog(p, 'timer');
   assert.ok(p.modal.innerHTML.includes('<span class="lbl">Disable</span><span class="hint">Its slots and settings stay '
     + 'as they are. WarnWeather doesn’t check its app while it’s disabled.</span>'));
@@ -189,7 +194,7 @@ test('Disable: a tick that keeps the slots and settings, stored in the countdown
 });
 
 test('Show in: a row for each bar the watch draws, the slots numbered in the order ticked', () => {
-  const p = alertsTab();
+  const p = alertsTab({ countdownList: 'timer' });
   const html = openDialog(p, 'timer');
   assert.ok(html.includes('aria-label="Watch bar, Left, first"') && html.includes('aria-label="Watch bar, Middle, second"'));
   assert.match(html, /chk-tick on num"[^>]*aria-label="Watch bar, Left, first"[^>]*><span class="chk-box" aria-hidden="true">1</);
@@ -227,7 +232,7 @@ test('Replace slot text, under More options, is the countdown\'s', () => {
 });
 
 test('Show when: from a time before, or while a timer is active; a train only in the hours below', () => {
-  const p = alertsTab();
+  const p = alertsTab({ countdownList: 'flights' });
   const html = openDialog(p, 'flights');
   assert.ok(html.includes('From 3 h before'));
   const leads = page.leadOptions(p.S, EMERY, { key: 'countdownFlights' });
@@ -240,7 +245,7 @@ test('Show when: from a time before, or while a timer is active; a train only in
   const odd = { countdownFlights: '!!!!!!50' };
   assert.ok(page.leadOptions(odd, EMERY, { key: 'countdownFlights' }).some((o) => o[1] === '50'));
   assert.equal(page.showWhenHint({}, EMERY, { key: 'countdownFlights' }), page.SHOW_WHEN['flights.departs_at']);
-  const timer = openDialog(alertsTab(), 'timer');
+  const timer = openDialog(alertsTab({ countdownList: 'timer' }), 'timer');
   assert.ok(!timer.includes('data-select="countdownTimerLead"'));
   assert.ok(timer.includes('While it’s active: until the timer ends'));
   const train = openDialog(alertsTab({ countdownList: 'swissTrains' }), 'swissTrains');
@@ -255,11 +260,11 @@ test('While it\'s on is Calendar\'s: the time left, the end time, or nothing', (
   p.pickOption('countdownCalendarWhileOn', 'end');
   assert.equal(kept(p.S, 'calendar').whileOn, 'end');
   assert.ok(p.modal.innerHTML.includes('like <b>Dentist to 14:30</b>'));
-  assert.ok(!openDialog(alertsTab(), 'flights').includes('While it’s on'));
+  assert.ok(!openDialog(alertsTab({ countdownList: 'flights' }), 'flights').includes('While it’s on'));
 });
 
 test('Check when and its interval: from the plugin\'s fastest, the label by what it checks', () => {
-  const p = alertsTab();
+  const p = alertsTab({ countdownList: 'flights' });
   openDialog(p, 'flights');
   assert.equal(page.everyLabel(p.S, EMERY, { key: 'countdownFlights' }), 'Interval while shown');
   const everies = page.everyOptions(p.S, EMERY, { key: 'countdownFlights' }).map((o) => o[0]);
@@ -292,7 +297,7 @@ test('Check when and its interval: from the plugin\'s fastest, the label by what
 
 test('Timer, Pomodoro and Calendar have no Updates: they always check by themselves', () => {
   for (const id of ['timer', 'pomodoro', 'calendar']) {
-    const html = openDialog(alertsTab(), id);
+    const html = openDialog(alertsTab({ countdownList: id }), id);
     const key = settings.keyOf(id);
     assert.ok(!html.includes('>Updates<'), id);
     assert.ok(!html.includes('data-select="' + key + 'Check"') && !html.includes('data-select="' + key + 'Every"'), id);
@@ -334,7 +339,7 @@ function withFields(key, fields) {
 }
 
 test('Automatic\'s plan: its checks in the 24 h before a take-off at 18:00, and how often it checks', () => {
-  const html = openDialog(alertsTab(), 'flights');
+  const html = openDialog(alertsTab({ countdownList: 'flights' }), 'flights');
   const plan = planOf(html);
   const cap = 'Checks in the 24 h before take-off at 18:00';
   assert.ok(plan.startsWith('<div class="cd-plan"><div class="cd-cap">' + cap + '</div><svg class="cd-strip"'));
@@ -365,11 +370,11 @@ test('the plan without the Battery saver, with a long interval, and with a saver
 });
 
 test('only Automatic plans, and only for a countdown that shows from a time before', () => {
-  assert.equal(planOf(openDialog(alertsTab(), 'timer')), '', 'a timer shows while it is active');
+  assert.equal(planOf(openDialog(alertsTab({ countdownList: 'timer' }), 'timer')), '', 'a timer shows while it is active');
   assert.equal(planOf(openDialog(alertsTab({ countdownList: 'swissTrains' }), 'swissTrains')), '', 'a train in its hours');
   assert.equal(planOf(openDialog(alertsTab({ countdownList: 'tide' }), 'tide')), '', 'Tide all the time');
   assert.equal(planOf(openDialog(alertsTab(), 'calendar')), '', 'Calendar tells WarnWeather itself');
-  const p = alertsTab();
+  const p = alertsTab({ countdownList: 'flights' });
   openDialog(p, 'flights');
   p.openModalSelect('countdownFlightsCheck');
   p.pickOption('countdownFlightsCheck', 'schedule');
@@ -524,9 +529,9 @@ test('a range\'s times: every 15 min, the other end not pickable, a pick stored'
 
 test('a countdown at its defaults is stored as nothing, and its page-only rows never', () => {
   const p = alertsTab();
-  openDialog(p, 'timer');
-  p.tapAction(page.ACTS.off, settings.keyOf('timer'), 'modal');
-  p.tapAction(page.ACTS.off, settings.keyOf('timer'), 'modal');
+  openDialog(p, 'calendar');
+  p.tapAction(page.ACTS.off, settings.keyOf('calendar'), 'modal');
+  p.tapAction(page.ACTS.off, settings.keyOf('calendar'), 'modal');
   p.doneDialog();
   const stored = p.stored();
   const own = [settings.LIST_KEY, countdownSchema.ADD_KEY].concat(plugins.KINDS.map((kind) => settings.keyOf(kind.id)));

@@ -158,36 +158,32 @@ test('each preset shows what it writes of the entry shown now or next; nothing w
 test('an event that\'s on reads as the watch draws it: its name and the time left to its end, or its end\'s time', (t) => {
   onPage(t);
   // Dentist from 11:48 to 12:12, then Lunch at 13:00.
-  const events = [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN), event('Lunch', NOW + 60 * MIN, NOW + 90 * MIN)];
-  hear({ calendar: value('calendar', events), calendarEnhanced: value('calendarEnhanced', events) });
-  for (const id of ['calendar', 'calendarEnhanced']) {
-    const left = whileOnSet(id, 'left');
-    assert.match(watchLine(left, id), /<b>Dentist 12&#39; left<\/b>/, id + ': Time left, not "Dentist done"');
-    assert.deepEqual(shown(left, id), ['Dentist', 'now'], id + ': its values\' rows, its start now till its end');
-    assert.deepEqual(presets(id, left).map((preset) => preset[1]),
-      ['Dentist 12&#39; left', 'Dentist 12&#39; left', '12&#39; left'], id + ': each preset as the watch draws it');
-    const end = whileOnSet(id, 'end');
-    assert.match(watchLine(end, id), /<b>Dentist to 12:12<\/b>/, id + ': End time');
-    assert.deepEqual(presets(id, end).map((preset) => preset[1]), ['Dentist to 12:12', 'Dentist to 12:12', 'to 12:12'],
-      id + ': End time');
-  }
+  hear({ calendar: value('calendar', [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN),
+    event('Lunch', NOW + 60 * MIN, NOW + 90 * MIN)]) });
+  const left = whileOnSet('calendar', 'left');
+  assert.match(watchLine(left, 'calendar'), /<b>Dentist 12&#39; left<\/b>/, 'Time left, not "Dentist done"');
+  assert.deepEqual(shown(left, 'calendar'), ['Dentist', 'now'], 'its values\' rows, its start now till its end');
+  assert.deepEqual(presets('calendar', left).map((preset) => preset[1]),
+    ['Dentist 12&#39; left', 'Dentist 12&#39; left', '12&#39; left'], 'each preset as the watch draws it');
+  const end = whileOnSet('calendar', 'end');
+  assert.match(watchLine(end, 'calendar'), /<b>Dentist to 12:12<\/b>/, 'End time');
+  assert.deepEqual(presets('calendar', end).map((preset) => preset[1]), ['Dentist to 12:12', 'Dentist to 12:12', 'to 12:12'],
+    'End time');
   assert.deepEqual(presets('calendar', Object.assign(whileOnSet('calendar', 'end'),
     { axisTimeFormat: '12h', timeShowAmPm: true }))[2], ['Time left', 'to 12:12p'], 'in the watch\'s clock');
 });
 
 test('with Hide, an event that\'s on gives way to the next, though the phone heard its end before Hide was picked', (t) => {
   onPage(t);
-  hear({ calendarEnhanced: value('calendarEnhanced', [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN),
+  hear({ calendar: value('calendar', [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN),
     event('Lunch', NOW + 60 * MIN, NOW + 90 * MIN)]) });
-  const S = whileOnSet('calendarEnhanced', 'hide');
-  assert.match(watchLine(S, 'calendarEnhanced'), /<b>Lunch 1h00&#39;<\/b>/);
-  assert.deepEqual(presets('calendarEnhanced', S).map((preset) => preset[1]),
+  const S = whileOnSet('calendar', 'hide');
+  assert.match(watchLine(S, 'calendar'), /<b>Lunch 1h00&#39;<\/b>/);
+  assert.deepEqual(presets('calendar', S).map((preset) => preset[1]),
     ['Lunch 1h00&#39;', 'Lunch 13:00', '1h00&#39;']);
-  assert.deepEqual(shown(S, 'calendarEnhanced'), ['Lunch', '1h00\''], 'its values\' readings too');
-  assert.equal(readLine('calendarEnhanced', S), 'Next: Lunch at 13:00, read on your phone 12 min ago');
-  hear({ calendarEnhanced: value('calendarEnhanced', [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN)]) });
-  assert.equal(readLine('calendarEnhanced', S), '', 'nothing still to come');
-  assert.deepEqual(presets('calendarEnhanced', S).map((preset) => preset[1]), ['', '', '']);
+  assert.deepEqual(shown(S, 'calendar'), ['Lunch', '1h00\''], 'its values\' readings too');
+  hear({ calendar: value('calendar', [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN)]) });
+  assert.deepEqual(presets('calendar', S).map((preset) => preset[1]), ['', '', ''], 'nothing still to come');
 });
 
 test('the read line says what comes next and when, and how long ago the phone heard it', (t) => {
@@ -202,12 +198,6 @@ test('the read line says what comes next and when, and how long ago the phone he
   assert.equal(readLine('flights'), 'Next at 18:40, read on your phone 12 min ago', 'a flight without its name');
   hear({ flights: value('flights', [flight('<b>LX & co</b>', EVENING)]) });
   assert.equal(readLine('flights'), 'Next: &lt;b&gt;LX &amp; co&lt;/b&gt; at 18:40, read on your phone 12 min ago');
-  hear({ calendarEnhanced: value('calendarEnhanced', [event('Dentist', NOW - 30 * MIN, NOW + 150 * MIN)]) });
-  assert.equal(readLine('calendarEnhanced'), 'Now: Dentist, ends at 14:30, read on your phone 12 min ago',
-    'an event that\'s on');
-  hear({ calendarEnhanced: value('calendarEnhanced', [{ id: 'x', to: NOW - 30 * MIN, end: NOW + 150 * MIN, left: null,
-    since: HEARD, readings: { starts_at: reading({ time: NOW - 30 * MIN }) } }]) });
-  assert.equal(readLine('calendarEnhanced'), 'Ends at 14:30, read on your phone 12 min ago', 'one without its name');
 });
 
 test('the read line says how long ago under a day, and past it when, each time in the watch\'s clock', (t) => {
@@ -266,8 +256,6 @@ test('no read line while the phone has heard nothing still to come', (t) => {
   assert.equal(readLine('flights'), '', 'no flight');
   hear({ flights: value('flights', [flight('LX300', NOW - 60 * MIN)]) });
   assert.equal(readLine('flights'), '', 'every flight gone');
-  hear({ calendarEnhanced: value('calendarEnhanced', [event('Dentist', NOW - 90 * MIN, NOW - 30 * MIN)]) });
-  assert.equal(readLine('calendarEnhanced'), '', 'an event that has ended');
   assert.equal(page.readLine({}, EMERY, { key: 'countdownNone' }), '', 'no countdown');
 });
 
@@ -277,7 +265,7 @@ test('in the dialog, the read line is right under Updates\' head, and the preset
   const heardNow = { countdownValues: { flights: value('flights', [flight('LX318', to)], now - 12 * MIN),
     timer: value('timer', [{ id: 's', to: to, end: null, left: null, since: now - 12 * MIN,
       readings: { deadline: reading({ time: to }) } }], now - 12 * MIN) } };
-  const p = alertsTab({}, heardNow);
+  const p = alertsTab({ countdownList: 'timer~flights' }, heardNow);
   openDialog(p, 'flights');
   assert.match(p.modal.innerHTML, new RegExp('<span class="ttl">Updates</span></span></div><div>'
     + '<div class="static hinted">Next: LX318 at [^<]+, read on your phone 12 min ago</div>'
@@ -287,7 +275,7 @@ test('in the dialog, the read line is right under Updates\' head, and the preset
   assert.ok(!p.modal.innerHTML.includes('read on your phone'), 'a timer has no Updates');
   assert.match(p.modal.innerHTML, /<span class="vtn">Time left<\/span><span class="vtv">\dh\d\d&#39;<\/span>/,
     'its presets show the reading');
-  const none = alertsTab();
+  const none = alertsTab({ countdownList: 'flights' });
   openDialog(none, 'flights');
   assert.ok(none.modal.innerHTML.includes('<span class="ttl">Updates</span></span></div><div><div class="row">'),
     'nothing heard: no read line');

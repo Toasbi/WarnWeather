@@ -10511,32 +10511,6 @@
               },
               {
                 "type": "sheet",
-                "sheetId": "countdown:countdownCalendarEnhanced",
-                "label": "Calendar Enhanced",
-                "icon": "calendar",
-                "hintFrom": {
-                  "resolver": "countdownSummary",
-                  "args": {
-                    "id": "calendarEnhanced"
-                  }
-                },
-                "summaryFaintFrom": {
-                  "not": {
-                    "when": "countdownWanted",
-                    "args": {
-                      "id": "calendarEnhanced"
-                    }
-                  }
-                },
-                "showWhen": {
-                  "when": "countdownListed",
-                  "args": {
-                    "id": "calendarEnhanced"
-                  }
-                }
-              },
-              {
-                "type": "sheet",
                 "sheetId": "countdown:countdownCountdowns",
                 "label": "Countdowns",
                 "icon": "flag",
@@ -13241,7 +13215,6 @@
               "countdownTimer",
               "countdownPomodoro",
               "countdownCalendar",
-              "countdownCalendarEnhanced",
               "countdownCountdowns",
               "countdownFlights",
               "countdownSwissTrains",
@@ -13806,7 +13779,6 @@
               "countdownTimer",
               "countdownPomodoro",
               "countdownCalendar",
-              "countdownCalendarEnhanced",
               "countdownCountdowns",
               "countdownFlights",
               "countdownSwissTrains",
@@ -13916,10 +13888,6 @@
               "countdownCalendar/2",
               "countdownCalendar/3",
               "countdownCalendar/4",
-              "countdownCalendarEnhanced/1",
-              "countdownCalendarEnhanced/2",
-              "countdownCalendarEnhanced/3",
-              "countdownCalendarEnhanced/4",
               "countdownCountdowns/1",
               "countdownCountdowns/2",
               "countdownCountdowns/3",
@@ -14031,7 +13999,6 @@
               "countdownTimer",
               "countdownPomodoro",
               "countdownCalendar",
-              "countdownCalendarEnhanced",
               "countdownCountdowns",
               "countdownFlights",
               "countdownSwissTrains",

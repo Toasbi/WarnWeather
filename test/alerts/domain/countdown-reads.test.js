@@ -11,9 +11,9 @@ const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalo
 const { MIN, HOUR, AT, EVERY_DAY, S, countdown, hear, event, phoneChecks } = require('../../helpers/countdown-fixtures.js');
 
 test('a read asks for the time counted to, the end, the rules\' and the pause\'s properties, and the card\'s', () => {
-  assert.deepEqual(reads.requestOf(countdown('calendarEnhanced'), ['Calendar']), {
+  assert.deepEqual(reads.requestOf(countdown('calendar'), ['Calendar']), {
     category: 'calendar', item: 'event', properties: ['starts_at', 'ends_at', 'all_day', 'name'],
-    plugin: plugins.kindOf('calendarEnhanced').plugin, limit: reads.MAX_INSTANCES, permissions: ['Calendar']
+    plugin: plugins.kindOf('calendar').plugin, limit: reads.MAX_INSTANCES, permissions: ['Calendar']
   });
   assert.deepEqual(reads.requestOf(countdown('timer'), []).properties, ['deadline', 'state', 'duration']);
   assert.deepEqual(reads.requestOf(countdown('flights'), []).properties, ['departs_at', 'status', 'name']);
@@ -39,11 +39,11 @@ test('the key changes with what is read, so a card with another value reads at o
 });
 
 test('an event keeps its time, its end and the card\'s readings, the soonest first, at most two', () => {
-  const v = hear(countdown('calendarEnhanced'), [
+  const v = hear(countdown('calendar'), [
     event('c', 'Event c', AT + 3 * HOUR, AT + 4 * HOUR), event('a', 'Event a', AT + HOUR, AT + 2 * HOUR),
     event('b', 'Event b', AT + 2 * HOUR, AT + 3 * HOUR)]);
   assert.deepEqual(v.items.map((item) => item.id), ['a', 'b']);
-  assert.equal(v.source, 'calendarEnhanced/event/starts_at,ends_at,all_day,name');
+  assert.equal(v.source, 'calendar/event/starts_at,ends_at,all_day,name');
   const a = v.items[0];
   assert.deepEqual([a.to, a.end, a.left, a.since], [AT + HOUR, AT + 2 * HOUR, null, AT]);
   assert.deepEqual(Object.keys(a.readings).sort(), ['name', 'starts_at'], 'only the card\'s');
@@ -51,13 +51,13 @@ test('an event keeps its time, its end and the card\'s readings, the soonest fir
 });
 
 test('an all-day event, one that is over and one without a start do not count', () => {
-  const v = hear(countdown('calendarEnhanced'), [
+  const v = hear(countdown('calendar'), [
     event('day', 'Event day', AT + HOUR, AT + 25 * HOUR, { all_day: { state: true } }),
     event('over', 'Event over', AT - 2 * HOUR, AT - HOUR),
     { id: 'nostart', readings: { name: { short: 'x' } } },
     event('on', 'Event on', AT - HOUR, AT + HOUR)]);
   assert.deepEqual(v.items.map((item) => item.id), ['on'], 'an event that is on counts, While it\'s on');
-  assert.equal(hear(countdown('calendarEnhanced', { whileOn: 'hide' }), [event('on', 'Event on', AT - HOUR, AT + HOUR)]),
+  assert.equal(hear(countdown('calendar', { whileOn: 'hide' }), [event('on', 'Event on', AT - HOUR, AT + HOUR)]),
     null, 'with Hide it is over at its start');
 });
 
@@ -105,7 +105,7 @@ test('a read of the same entry keeps since when it is heard', () => {
 });
 
 test('a value kept goes through storage whole, and one not well-formed is none', () => {
-  const c = countdown('calendarEnhanced');
+  const c = countdown('calendar');
   const v = hear(c, [event('a', 'Event a', AT + HOUR, AT + 2 * HOUR)], { validUntil: AT + 5 * MIN });
   assert.deepEqual(reads.valueOf(JSON.parse(JSON.stringify(v)), c), v);
   const three = Object.assign({}, v, { items: [v.items[0], v.items[0], v.items[0]] });
@@ -119,7 +119,7 @@ test('a value kept goes through storage whole, and one not well-formed is none',
 });
 
 test('a value kept holds only the card\'s readings, and no end before its time', () => {
-  const c = countdown('calendarEnhanced');
+  const c = countdown('calendar');
   const stored = JSON.parse('{"source":"k","at":' + AT + ',"items":[{"id":"a","to":' + (AT + HOUR) + ',"end":' + AT
     + ',"since":' + AT + ',"readings":{"__proto__":{"short":"x"},"location":{"short":"Room 4"},"name":{"short":"A"}}}]}');
   const item = reads.valueOf(stored, c).items[0];
@@ -129,7 +129,7 @@ test('a value kept holds only the card\'s readings, and no end before its time',
 });
 
 test('a card value under a name every Object has is no property: it is not asked for or kept', () => {
-  const c = countdown('calendarEnhanced');
+  const c = countdown('calendar');
   const name = c.text.values[0];
   c.text = Object.assign({}, c.text, { text: '{1} {2} {3} {4}', values: [name,
     Object.assign({}, name, { path: 'calendar/event/__proto__' }), Object.assign({}, name, { path: 'calendar/event/toString' }),
@@ -314,7 +314,9 @@ test('Automatic\'s checks before a flight never bunch: none closer than 15 min i
 });
 
 test('Automatic for an event that is on: a minute after its end, for the next', () => {
-  const c = countdown('calendarEnhanced');
+  // The Calendar is pushed and never checks: its events, checked Automatic here, stand in for those
+  // of a kind with an end that does.
+  const c = countdown('calendar', { check: 'auto', every: 900 });
   const v = hear(c, [event('on', 'Event on', AT - HOUR, AT + 10 * MIN)]);
   assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, v, 0), AT + 11 * MIN);
 });

@@ -43,9 +43,10 @@ test('Updates only where you choose when your phone checks: not the timers, nor 
   for (const kind of plugins.KINDS) {
     assert.equal(typeof kind.updates, 'boolean', kind.id);
     if (kind.updates) {
-      // A Check when to choose, and something to come for its read line: it never pauses.
+      // A Check when to choose, and something to come for its read line (countdown-page.js
+      // readLine): it never pauses, and has no end to be on till.
       assert.ok(kind.check !== null && !kind.live, kind.id);
-      assert.ok(kind.show !== 'active' && kind.paused === null, kind.id);
+      assert.ok(kind.show !== 'active' && kind.paused === null && kind.end === null, kind.id);
     } else {
       assert.ok(kind.check === null || kind.check.mode === 'auto', kind.id + ' checks by itself, Automatic');
     }
@@ -151,9 +152,11 @@ test('each kind\'s first preset counts down to its first Count down to', () => {
   }
 });
 
-test('a new install starts with the timers, the events, Flights and Inpostor', () => {
-  assert.deepEqual(plugins.startingIds(),
-    ['timer', 'pomodoro', 'calendar', 'calendarEnhanced', 'countdowns', 'flights', 'inpostor']);
+test('a new install starts with the Pebble app\'s own Calendar alone', () => {
+  // The owner, 2026-12-04: "By default only the Pebble calendar is enabled." The timers,
+  // Countdowns, Flights and Inpostor wait under Add a plugin countdown like the others.
+  assert.deepEqual(plugins.startingIds(), ['calendar']);
+  assert.equal(plugins.kindOf('calendar').plugin, plugins.OWN_CALENDAR);
 });
 
 test('kindOf knows only the catalog\'s kinds', () => {

@@ -104,7 +104,7 @@ test('a read that fails answers its code, and the log names the code alone', () 
 
 test('no other kind\'s plugin is read so: its app\'s own permissions would come up as notifications', () => {
   const h = boot({ settings: { countdownList: '' } });
-  for (const kind of ['calendarEnhanced', 'flights', 'timer', 'countdowns', 'nope', 'toString', undefined]) {
+  for (const kind of ['flights', 'timer', 'countdowns', 'nope', 'toString', undefined]) {
     assert.deepEqual(ask({ kind: kind, settings: {} }), [{ error: 'NOT_READ' }], String(kind));
   }
   assert.equal(h.pebble.subs.length, 0, 'nothing read');

@@ -26,7 +26,7 @@ function entries(c, value, now) {
 test('an event: before its start with its name and the time left, then while it\'s on, the time left to its end', () => {
   const start = AT + 20 * MIN;
   const end = AT + 80 * MIN;
-  const c = countdown('calendarEnhanced');
+  const c = countdown('calendar');
   const out = entries(c, hear(c, [event('a', 'Dentist', start, end)]));
   assert.deepEqual(out, [
     { bar: 'top', slots: [1, 0], replace: true, seconds: 'lastMinute', bold: false, icon: catalog.ICONS.PV_CALENDAR,
@@ -40,11 +40,11 @@ test('an event: before its start with its name and the time left, then while it\
 test('While it\'s on, End time: the name and the end\'s time, with no seconds; Hide: nothing while it\'s on', () => {
   const start = AT + 20 * MIN;
   const end = new Date(2026, 10, 30, 10, 20).getTime();
-  const ends = countdown('calendarEnhanced', { whileOn: 'end' });
+  const ends = countdown('calendar', { whileOn: 'end' });
   const on = entries(ends, hear(ends, [event('a', 'Dentist', start, end)]))[1];
   assert.equal(on.text, E + 'Dentist' + E + ' to 10:20');
   assert.equal(on.seconds, 'never');
-  const hide = countdown('calendarEnhanced', { whileOn: 'hide' });
+  const hide = countdown('calendar', { whileOn: 'hide' });
   assert.deepEqual(entries(hide, hear(hide, [event('a', 'Dentist', start, end)])).map((e) => e.until), [S(start)]);
   assert.deepEqual(entries(hide, hear(ends, [event('a', 'Dentist', start, end)])).map((e) => e.until), [S(start)],
     'Hide picked after the read');
@@ -53,24 +53,24 @@ test('While it\'s on, End time: the name and the end\'s time, with no seconds; H
 test('an event with no name of words: the time left alone while it\'s on', () => {
   const start = AT + 20 * MIN;
   const end = AT + 80 * MIN;
-  const c = countdown('calendarEnhanced');
+  const c = countdown('calendar');
   c.text = settingsLib.presetSlot(c.kind, 2);
   const out = entries(c, hear(c, [event('a', 'Dentist', start, end)]));
   assert.deepEqual(out.map((e) => e.text), [mark(start), mark(end) + ' left']);
 });
 
 test('the windows never overlap, at most two, so a countdown never fills two slots of a bar at once', () => {
-  const c = countdown('calendarEnhanced', { whileOn: 'hide' });
+  const c = countdown('calendar', { whileOn: 'hide' });
   const out = entries(c, hear(c, [event('a', 'A', AT + 20 * MIN, AT + HOUR), event('b', 'B', AT + 30 * MIN, AT + HOUR)]));
   assert.deepEqual(out.map((e) => [e.from, e.until]), [[S(AT - 10 * MIN), S(AT + 20 * MIN)], [S(AT + 20 * MIN), S(AT + 30 * MIN)]]);
-  const on = countdown('calendarEnhanced');
+  const on = countdown('calendar');
   const both = entries(on, hear(on, [event('a', 'A', AT + 20 * MIN, AT + HOUR), event('b', 'B', AT + 90 * MIN, AT + 2 * HOUR)]));
   assert.equal(both.length, 2, 'the first event\'s two windows; the second\'s wait');
   assert.deepEqual(both.map((e) => e.text.indexOf('A') !== -1), [true, true]);
 });
 
 test('each window goes to each bar Show in ticks slots of, window by window', () => {
-  const c = countdown('calendarEnhanced', { showIn: [{ bar: 'top', slots: [1] }, { bar: 'bar4', slots: [] },
+  const c = countdown('calendar', { showIn: [{ bar: 'top', slots: [1] }, { bar: 'bar4', slots: [] },
     { bar: 'bottom', slots: [0, 2] }] });
   const out = entries(c, hear(c, [event('a', 'A', AT + 20 * MIN, AT + HOUR)]));
   assert.deepEqual(out.map((e) => [e.bar, e.slots, e.until]), [['top', [1], S(AT + 20 * MIN)],

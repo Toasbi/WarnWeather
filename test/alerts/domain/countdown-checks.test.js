@@ -65,9 +65,10 @@ function dayBeforeChecks(countdown, at, sleep) {
 }
 
 test('the checks in the day before a countdown\'s time are the phone\'s own', () => {
-  [['flights', 1080, [0, 420]], ['flights', 1120, null], ['calendarEnhanced', 870, [1320, 420]],
-    ['laLiga', 1260, [0, 420]], ['inpostor', 360, [0, 420]], ['ukGrid', 180, [0, 420]]].forEach(([id, at, sleep]) => {
-    const countdown = settings.countdownOf({}, id);
+  // A short lead too: the flight shown from 30 min before.
+  [['flights', 1080, [0, 420]], ['flights', 1120, null], ['flights', 870, [1320, 420], { lead: 30 }],
+    ['laLiga', 1260, [0, 420]], ['inpostor', 360, [0, 420]], ['ukGrid', 180, [0, 420]]].forEach(([id, at, sleep, over]) => {
+    const countdown = Object.assign(settings.countdownOf({}, id), over);
     const page = checks.dayBefore({ every: countdown.every * 1000, lead: countdown.lead * MIN, at: at, sleep: sleep });
     const phone = dayBeforeChecks(countdown, at, sleep);
     assert.equal(page.length, phone.length, id + ' at ' + at + ': ' + page.map((ms) => ms / MIN) + ' / '

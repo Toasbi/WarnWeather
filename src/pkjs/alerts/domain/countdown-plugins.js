@@ -28,9 +28,9 @@
 //            null for none, which a kind that needs none doesn't set. The settings page has such a
 //            plugin read while it is open (countdown-page-read.js), so the Pebble app asks there as
 //            the user enables the countdown, not with a notification later.
-//   starts   In the countdowns a new install starts with (the canvas's On when installed and On if
-//            it has data): one whose plugin isn't installed is never run, and one with nothing to
-//            count down to shows nothing. The others wait until the user adds them.
+//   starts   The countdown a new install starts with: the Pebble app's own Calendar alone (the
+//            owner, 2026-12-04: "By default only the Pebble calendar is enabled"). The others wait
+//            under Add a plugin countdown until the user adds them.
 //   showIn   The slots it starts in: a bar and its slots in order (0 left, 1 middle, 2 right).
 //   icon     The icon its text card starts on, an Icon row's choice (plugin-values.js ICON_FORMS;
 //            countdown-settings.js presetSlot), which its row on the Alerts tab shows too. An icon
@@ -71,6 +71,8 @@
 
     /**
      * The kinds, in Add a plugin countdown's order (and the default list's: countdown-settings.js).
+     * Calendar Enhanced's is out until a later release (the owner, 2026-12-04): a stored list or
+     * setting that names it reads as if it weren't there (kindOf).
      * @type {Array<Object>}
      */
     var KINDS = [
@@ -80,7 +82,7 @@
             need: [{ property: 'state', is: ['active', 'paused'] }],
             paused: { property: 'state', is: 'paused', left: 'duration', unit: 's' },
             show: 'active', lead: null, end: null,
-            check: { mode: 'auto', every: 30, fastest: 30 }, live: false, starts: true, showIn: LEFT_FIRST,
+            check: { mode: 'auto', every: 30, fastest: 30 }, live: false, starts: false, showIn: LEFT_FIRST,
             icon: 'timer', updates: false,
             presets: [
                 { name: 'Time left', text: '{1}', values: [['deadline', 'until']] },
@@ -93,7 +95,7 @@
             category: 'focus', item: 'pomodoro', to: [{ id: 'ends_at', name: 'Focus or break ends' }],
             need: [], paused: { property: 'paused', is: true, left: 'remaining', unit: 'min' },
             show: 'active', lead: null, end: null,
-            check: { mode: 'auto', every: 60, fastest: 60 }, live: false, starts: true, showIn: LEFT_FIRST,
+            check: { mode: 'auto', every: 60, fastest: 60 }, live: false, starts: false, showIn: LEFT_FIRST,
             icon: 'pomodoro', updates: false,
             presets: [
                 { name: 'Phase and time left', text: '{1} {2}', values: [['phase', ''], ['ends_at', 'until']] },
@@ -109,18 +111,10 @@
             updates: false, permission: 'Calendar', presets: EVENT_PRESETS
         },
         {
-            id: 'calendarEnhanced', name: 'Calendar Enhanced', group: 'Events',
-            plugin: 'c6b7d0a7-32b5-47f2-9839-becd04965da2',
-            category: 'calendar', item: 'event', to: EVENT_TO, need: NO_ALL_DAY, paused: null,
-            show: 'before', lead: 30, end: 'ends_at',
-            check: { mode: 'auto', every: 900, fastest: 300 }, live: false, starts: true, showIn: MIDDLE_FIRST,
-            icon: 'calendar', presets: EVENT_PRESETS
-        },
-        {
             id: 'countdowns', name: 'Countdowns', group: 'Events', plugin: 'f12931ba-f160-4367-9753-89d9361ce564',
             category: 'calendar', item: 'countdown', to: [{ id: 'date', name: 'The date you set' }],
             need: [], paused: null, show: 'before', lead: 60, end: null,
-            check: { mode: 'always', every: 900, fastest: 900 }, live: false, starts: true, showIn: MIDDLE_FIRST,
+            check: { mode: 'always', every: 900, fastest: 900 }, live: false, starts: false, showIn: MIDDLE_FIRST,
             icon: 'flag',
             presets: [
                 { name: 'Name and time left', text: '{1} {2}', values: [['name', ''], ['date', 'until']] },
@@ -132,7 +126,7 @@
             category: 'travel', item: 'flight',
             to: [{ id: 'departs_at', name: 'Take-off' }, { id: 'arrives_at', name: 'Landing' }],
             need: [{ property: 'status', notLike: 'cancel' }], paused: null, show: 'before', lead: 180, end: null,
-            check: { mode: 'auto', every: 900, fastest: 300 }, live: false, starts: true, showIn: MIDDLE_FIRST,
+            check: { mode: 'auto', every: 900, fastest: 300 }, live: false, starts: false, showIn: MIDDLE_FIRST,
             icon: 'plane',
             presets: [
                 { name: 'Flight and time left', text: '{1} {2}', values: [['name', ''], ['departs_at', 'until']] },
@@ -210,7 +204,7 @@
             id: 'inpostor', name: 'Inpostor', group: 'Other', plugin: '4078952d-77a4-4479-bdbc-7ee2783d5526',
             category: 'parcels', item: 'parcel', to: [{ id: 'expires', name: 'Collect by' }],
             need: [{ property: 'ready', is: [true] }], paused: null, show: 'before', lead: 180, end: null,
-            check: { mode: 'auto', every: 900, fastest: 900 }, live: false, starts: true, showIn: MIDDLE_FIRST,
+            check: { mode: 'auto', every: 900, fastest: 900 }, live: false, starts: false, showIn: MIDDLE_FIRST,
             icon: 'parcel',
             presets: [
                 { name: 'Parcel and time left', text: 'Parcel {1}', values: [['expires', 'until']] },

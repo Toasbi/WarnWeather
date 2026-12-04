@@ -124,8 +124,8 @@ test('the Calendar added in Add a plugin countdown: the read as its dialog opens
 });
 
 test('no read for a countdown whose source asks no permission, nor without a line', async () => {
-  const { p, asked } = alertsTab();
-  for (const kind of plugins.KINDS.filter((one) => !one.permission && settings.listOf(p.S).includes(one.id))) {
+  const { p, asked } = alertsTab({ countdownList: settings.formatList(plugins.KINDS.map((kind) => kind.id)) });
+  for (const kind of plugins.KINDS.filter((one) => !one.permission)) {
     openDialog(p, kind.id);
     p.cancelDialog();
   }

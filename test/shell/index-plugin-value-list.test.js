@@ -42,14 +42,16 @@ const FLIGHTS_KEY = 'flights/flight/departs_at,status,name';
 /** The flight's name, which nothing but the plugin's answer holds. */
 const FLIGHT = 'QQ4711 to Nowhere';
 /**
- * The Flights countdown heard a minute ago, its flight taking off in an hour (countdown-reads.js
- * valueOf's shape), and the record of that read, so none is due (boot's seed).
+ * The Flights countdown kept beside the Calendar, which alone a new install starts with, and heard
+ * a minute ago, its flight taking off in an hour (countdown-reads.js valueOf's shape), with the
+ * record of that read, so none is due (boot's seed).
  */
 const FLIGHT_HEARD = (() => {
   const at = Date.now() - 60 * 1000;
-  return { countdowns: { values: { flights: { source: FLIGHTS_KEY, at: at, validUntil: null, items: [{ id: 'qq4711',
-    to: at + 60 * 60 * 1000, end: null, left: null, since: at, readings: { name: reading({ short: FLIGHT }) } }] } },
-  reads: { flights: { source: FLIGHTS_KEY, at: at, failures: 0, validUntil: null } } } };
+  return { settings: Object.assign({ countdownList: 'calendar~flights' }, PICKED),
+    countdowns: { values: { flights: { source: FLIGHTS_KEY, at: at, validUntil: null, items: [{ id: 'qq4711',
+      to: at + 60 * 60 * 1000, end: null, left: null, since: at, readings: { name: reading({ short: FLIGHT }) } }] } },
+    reads: { flights: { source: FLIGHTS_KEY, at: at, failures: 0, validUntil: null } } } };
 })();
 
 /**
@@ -227,8 +229,8 @@ test('the page\'s ask brings the plugins the slots can read, the user\'s complic
 
 test('the page\'s URL carries none of the list, the values read last, the entries or the countdowns\' readings',
   (t) => {
-    const h = boot(t, 'emery', true, { instances: { [WEATHER + '/weather/now']: [{ id: 'bonn', name: 'Bonn' }] },
-      countdowns: FLIGHT_HEARD });
+    const h = boot(t, 'emery', true, Object.assign({ instances: { [WEATHER + '/weather/now']: [{ id: 'bonn', name: 'Bonn' }] } },
+      FLIGHT_HEARD));
     h.listeners.showConfiguration({});
     const ud = userDataOf(h.opened[0]);
     ['plugins', 'pluginValues', 'pluginInstances', 'countdownValues'].forEach((key) => assert.equal(ud[key], undefined, key));

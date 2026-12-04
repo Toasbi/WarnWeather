@@ -407,7 +407,8 @@ function renderUnseeded() {
     if (same.length) {
       if (varies.length) { out.push(''); }
       out.push('    same on every watch:');
-      // 44 columns hold the longest key whole (a countdown's text card's, countdownCalendarEnhanced…).
+      // 44 columns hold the longest key whole (a countdown's text card's, countdownStroyCommute…), and
+      // a longer kind's.
       out.push(...table(same.map((r) => [r[0], r[1]]), '      ', 44));
     }
   });

@@ -97,7 +97,6 @@
         timer: 'Shows the time left on your timer',
         pomodoro: 'Shows the time left in your focus or break',
         calendar: 'Shows your next event and the time until it starts or ends',
-        calendarEnhanced: 'Shows your next event, from your iCal links too',
         countdowns: 'Counts down to a date and time you set in the Countdowns app',
         flights: 'Shows when your flight takes off or lands, and any delay',
         swissTrains: 'Shows Swiss train departures and delays',
@@ -108,9 +107,9 @@
         inpostor: 'Shows the last hours to collect a parcel from its locker'
     };
     var SAMPLES = {
-        timer: '24\'', pomodoro: 'Focus 12\'', calendar: 'Dentist 25\'', calendarEnhanced: 'Dentist 25\'',
-        countdowns: 'Party 2h10\'', flights: 'LX318 1h40\'', swissTrains: 'Bern 12\'', stroyCommute: 'M4 3\'',
-        laLiga: 'BAR-RMA 45\'', tide: 'High 1h20\'', ukGrid: 'Cheap 35\'', inpostor: 'Parcel 2h05\''
+        timer: '24\'', pomodoro: 'Focus 12\'', calendar: 'Dentist 25\'', countdowns: 'Party 2h10\'',
+        flights: 'LX318 1h40\'', swissTrains: 'Bern 12\'', stroyCommute: 'M4 3\'', laLiga: 'BAR-RMA 45\'',
+        tide: 'High 1h20\'', ukGrid: 'Cheap 35\'', inpostor: 'Parcel 2h05\''
     };
 
     // Each dialog's intro: what it shows, where and when.
@@ -119,8 +118,6 @@
         pomodoro: 'Shows the time left in your focus or break in a status bar while one is active.',
         calendar: 'Shows your next event and the time until it starts, in a status bar, from a time you set. '
             + 'While it’s on, the time until it ends.',
-        calendarEnhanced: 'Shows your next event from Calendar Enhanced, which reads your iCal links too, and the '
-            + 'time until it starts, in a status bar, from a time you set. While it’s on, the time until it ends.',
         countdowns: 'Shows the time until a date you set in the Countdowns app, in a status bar, from a time you set.',
         flights: 'Shows the time until your flight takes off or lands, in a status bar, from a time you set.',
         swissTrains: 'Shows the time until your next train leaves, in a status bar, in the hours you set.',
@@ -141,7 +138,6 @@
         pomodoro: 'While it’s active: until the focus or the break ends, or you stop it. A paused one stays, and its '
             + 'time stands still.',
         calendar: 'Before your next event starts. All-day events don’t count.',
-        calendarEnhanced: 'Before your next event starts. All-day events don’t count.',
         countdowns: 'It goes at the date and time you set.',
         'flights.departs_at': 'It goes when the plane takes off. After a delay, it counts to the new take-off time.',
         'flights.arrives_at': 'It goes when the plane lands. After a delay, it counts to the new landing time.',
@@ -158,7 +154,7 @@
     // What the row's summary says a countdown shows before ('From 30 min before take-off'), and
     // what is active while a timer's shows.
     var BEFORE = {
-        calendar: 'your next event', calendarEnhanced: 'your next event', countdowns: 'the date you set',
+        calendar: 'your next event', countdowns: 'the date you set',
         'flights.departs_at': 'take-off', 'flights.arrives_at': 'landing', laLiga: 'kick-off',
         'tide.next_high': 'high water', 'tide.next_low': 'low water',
         'ukGrid.cheapest_time': 'the cheapest half-hour', 'ukGrid.greenest_time': 'the greenest half-hour',
@@ -174,7 +170,6 @@
     // does where the survey says, and the strip's last label, by the time counted down to.
     var CHEAP = { countdowns: true, laLiga: true, tide: true };
     var DOES = {
-        calendarEnhanced: 'At each check, Calendar Enhanced reads your calendars and your iCal links.',
         flights: 'At each check, Flights asks its server.',
         swissTrains: 'At each check, Swiss Trains finds your position and asks its server.',
         stroyCommute: 'At each check, StroyCommute asks its server. Its app and its plugin can make 1,000 '
@@ -222,7 +217,6 @@
     // Count down to's hint: which entries it skips, by kind.
     var TO_NOTES = {
         calendar: 'Skips all-day events.',
-        calendarEnhanced: 'Skips all-day events.',
         flights: 'Skips cancelled flights.',
         inpostor: 'Counts only parcels that are ready to collect.'
     };
@@ -262,9 +256,9 @@
     };
     var TIME_LEFT = 'Time left';
     var ENTRIES = {
-        timer: 'timer', pomodoro: 'focus or break', calendar: 'event', calendarEnhanced: 'event',
-        countdowns: 'date', flights: 'flight', swissTrains: 'train', stroyCommute: 'departure', laLiga: 'match',
-        tide: 'tide', ukGrid: 'half-hour', inpostor: 'parcel'
+        timer: 'timer', pomodoro: 'focus or break', calendar: 'event', countdowns: 'date', flights: 'flight',
+        swissTrains: 'train', stroyCommute: 'departure', laLiga: 'match', tide: 'tide', ukGrid: 'half-hour',
+        inpostor: 'parcel'
     };
 
     // Show when's choices (minutes before), and the intervals offered, from a kind's fastest.
@@ -1827,13 +1821,13 @@
 
     /**
      * The read line under Updates' head (hint resolver 'countdownReadLine'): the entry the countdown
-     * shows now or next, as its plugin was last heard on the phone (heardOf, entryNow), and when:
-     * 'Next: LX318 at 18:40, read on your phone 12 min ago'; for an event that's on 'Now: Dentist,
-     * ends at 14:30', each with its name where the entry keeps it (nameIn), and without one 'Ends at
-     * 14:30'. How long ago under a day (plugin-value-page.js agoText), else when, its times all in
-     * the watch's clock (momentText). Nothing while the phone has heard of nothing still to come, nor
-     * of what the countdown reads now (sameRead), nor for a countdown without Updates (the timers,
-     * Calendar).
+     * shows next, as its plugin was last heard on the phone (heardOf, entryNow), and when: 'Next:
+     * LX318 at 18:40, read on your phone 12 min ago', with its name where the entry keeps it
+     * (nameIn), and without one 'Next at 18:40'. How long ago under a day (plugin-value-page.js
+     * agoText), else when, its times all in the watch's clock (momentText). Nothing while the phone
+     * has heard of nothing still to come, nor of what the countdown reads now (sameRead), nor for a
+     * countdown without Updates (the timers, Calendar). A kind with Updates never pauses and has no
+     * end (countdown-plugins.js), so its entry is always one still to come.
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
      *   dialog's countdown.
      * @returns {string} HTML; '' for none.
@@ -1844,16 +1838,11 @@
         var now = Date.now();
         var entry = value && sameRead(countdown, value) ? entryNow(countdown, value, now) : null;
         var name;
-        var what;
         if (!entry) { return ''; }
         name = nameIn(countdown, entry, S, now);
-        if (isOn(countdown, entry, now)) {
-            what = (name ? 'Now: ' + name + ', ends at ' : 'Ends at ') + momentText(entry.end, S, now);
-        } else {
-            what = (name ? 'Next: ' + name + ' at ' : 'Next at ') + momentText(entry.to, S, now);
-        }
-        return html.esc(what + ', read on your phone ' + (now - value.at < DAY_MS
-            ? pluginValuePage.agoText(value.at, now) : momentText(value.at, S, now)));
+        return html.esc((name ? 'Next: ' + name + ' at ' : 'Next at ') + momentText(entry.to, S, now)
+            + ', read on your phone ' + (now - value.at < DAY_MS
+                ? pluginValuePage.agoText(value.at, now) : momentText(value.at, S, now)));
     }
 
     if (PConf && PConf.optionsResolvers) {

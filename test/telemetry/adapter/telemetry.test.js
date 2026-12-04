@@ -479,7 +479,7 @@ test('snapshot reports the countdowns the watch is sent, the Calendar among them
     const snap = buildSettingsSnapshot(settings, watchInfo || { platform: 'emery' });
     return COUNTDOWN_FIELDS.map((key) => snap[key]);
   };
-  assert.deepEqual(report({}), [7, true, 'both', 'lastMinute', 'auto,always'], 'the seven a new install starts with');
+  assert.deepEqual(report({}), [1, true, 'both', 'lastMinute', ''], 'the Calendar alone, which a new install starts with');
   const kept = countdownsKept({ timer: { seconds: 'never' }, calendar: { look: 'icon' }, flights: { look: 'text' },
     swissTrains: {}, tide: { off: true, seconds: 'always' }, ukGrid: { showIn: [], seconds: 'always' } });
   assert.deepEqual(report(kept), [4, true, 'both,text,icon', 'lastMinute', 'auto,schedule'],
@@ -505,9 +505,12 @@ test('snapshot reports the countdowns the watch is sent, the Calendar among them
   });
   assert.equal(sent.indexOf('Grandma'), -1, 'nothing typed leaves the phone');
   const fields = ingestSettingsSchema().fields;
-  assert.deepEqual(COUNTDOWN_FIELDS.map((key) => fields[key]), ['z.number().int().min(0).max('
-    + countdownPlugins.KINDS.length + ').optional()', 'z.boolean().optional()', 'z.string().optional()',
-  'z.string().optional()', 'z.string().optional()'], 'in handler.ts, at most one of each kind');
+  // handler.ts takes a count of up to 12, the kinds with Calendar Enhanced, which is out until a
+  // later release: every count a build sends passes, and its return needs no deploy of the ingest.
+  const most = /^z\.number\(\)\.int\(\)\.min\(0\)\.max\((\d+)\)\.optional\(\)$/.exec(fields.countdowns);
+  assert.ok(most && Number(most[1]) >= countdownPlugins.KINDS.length, 'in handler.ts, a count of every kind at once');
+  assert.deepEqual(COUNTDOWN_FIELDS.slice(1).map((key) => fields[key]), ['z.boolean().optional()',
+    'z.string().optional()', 'z.string().optional()', 'z.string().optional()'], 'in handler.ts');
 });
 
 test('buildSettingsSnapshot includes radarMode (default graph)', () => {

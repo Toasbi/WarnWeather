@@ -275,6 +275,22 @@ test('a countdown taken out of the list stops; a save keeps in storage only thos
   assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_VALUES] || '{}')), [], 'and so does a start');
 });
 
+test('a list and a storage that name Calendar Enhanced, out until a later release, read as if it weren\'t there', () => {
+  const h = boot({ settings: only('flights') });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  // As a build that had it left them: its id in the list, its value and the record of its read.
+  [KEYS.COUNTDOWN_VALUES, KEYS.COUNTDOWN_READS].forEach((key) => {
+    storage[key] = JSON.stringify(Object.assign({ calendarEnhanced: JSON.parse(storage[key]).flights },
+      JSON.parse(storage[key])));
+  });
+  const again = boot({ settings: { countdownList: 'calendarEnhanced~flights' }, keepStorage: true, clock: NOON + MIN });
+  assert.equal(again.pebble.subs.length, 0, 'nothing read: the flight\'s next check is 15 minutes after the last');
+  assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_VALUES])), ['flights']);
+  assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_READS])), ['flights']);
+  assert.deepEqual(Object.keys(countdownSource.forPage()), ['flights'], 'nor does the settings page get it');
+  assert.equal(countdownSource.entriesNow().length, 1, 'the flight alone');
+});
+
 test('the settings page gets each countdown\'s value last heard, by kind; none of a disabled countdown', () => {
   const settings = { countdownList: 'flights~calendar' };
   const h = boot({ settings: settings });

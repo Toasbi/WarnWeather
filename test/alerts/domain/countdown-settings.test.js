@@ -31,7 +31,7 @@ function read(id, fields) {
 
 test('each kind keeps its fields under its own key, which its text card hangs off', () => {
   assert.equal(settingsLib.keyOf('timer'), 'countdownTimer');
-  assert.equal(settingsLib.keyOf('calendarEnhanced'), 'countdownCalendarEnhanced');
+  assert.equal(settingsLib.keyOf('swissTrains'), 'countdownSwissTrains');
   assert.equal(catalog.pluginValueKeys(settingsLib.keyOf('tide')).text, 'countdownTidePluginValueText');
   const keys = plugins.KINDS.map((kind) => settingsLib.keyOf(kind.id));
   assert.equal(new Set(keys).size, keys.length);
@@ -44,6 +44,18 @@ test('the list: the starting kinds while not set, none when emptied, else each k
   assert.deepEqual(settingsLib.listOf({ countdownList: 7 }), plugins.startingIds());
   assert.deepEqual(settingsLib.listOf({ countdownList: '' }), []);
   assert.deepEqual(settingsLib.listOf({ countdownList: 'tide~timer~nope~timer~toString' }), ['tide', 'timer']);
+});
+
+test('a list that names Calendar Enhanced, out until a later release, reads as if it weren\'t there', () => {
+  // The owner, 2026-12-04: its kind left the catalog, while an install may have stored it in its
+  // list and kept its own fields and text card.
+  const S = { countdownList: 'timer~calendarEnhanced~flights', countdownCalendarEnhanced: '!top.1',
+    countdownCalendarEnhancedPluginValueText: '{1}' };
+  assert.deepEqual(settingsLib.listOf(S), ['timer', 'flights']);
+  assert.deepEqual(settingsLib.countdownsOf(S).map((c) => c.kind.id), ['timer', 'flights']);
+  assert.equal(settingsLib.countdownOf(S, 'calendarEnhanced'), null);
+  assert.equal(settingsLib.formatList(['calendarEnhanced', 'flights']), 'flights', 'written without it');
+  assert.equal(settingsLib.formatList(['calendarEnhanced', 'calendar']), null, 'the starting list, which is not set');
 });
 
 test('the list as written: the catalog\'s order, each kind once, nothing while it is the starting kinds', () => {
