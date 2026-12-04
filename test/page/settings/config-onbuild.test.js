@@ -170,27 +170,26 @@ test('onSubmit leaves an interval alone when it fits, the guard is off, or no to
 });
 
 // --- the own-key Rainbow budget guard at save time ------------------------------------
-// Same trap as tomorrow.io: "Rainbow (own key)" is picked on the Radar tab, the
-// interval lives on General. 5000 calls/month over a 31-day month: 5 min needs an
-// 11 h pause.
+// "Rainbow (own key)" is picked on the Radar tab, the interval lives on General. Its free
+// plan's 10,000 calls a month cover 5-minute updates with no night pause (8,928 in a
+// 31-day month), so Save keeps every step of the ladder.
 function rainbowCtx(over) {
     return budgetCtx(Object.assign({
         provider: 'openmeteo', radarProvider: 'rainbowkey', rainbowFitBudget: true
     }, over || {}));
 }
 
-test('onSubmit fits an interval the own-key Rainbow free plan no longer affords', function () {
-    // No night pause: 5 min = 24 * 12 * 31 = 8928 calls/month > 5000.
+test('onSubmit keeps 5 min on the own-key Rainbow free plan, which affords it', function () {
+    // No night pause: 5 min = 24 * 12 * 31 = 8928 calls/month <= 10,000.
     var b = rainbowCtx();
     OB.onSubmit(b.ctx);
-    assert.equal(b.store.fetchIntervalMin, '15', 'the item default, which fits');
-    assert.equal(b.store.gpsCacheMin, '15', 'and the GPS cache raise sees the fitted interval');
+    assert.equal(b.store.fetchIntervalMin, '5', 'every step fits the month');
 });
 
 test('onSubmit leaves the interval alone when the Rainbow guard is off, it fits, or no Rainbow key call is made', function () {
     var off = rainbowCtx({ rainbowFitBudget: false });
     OB.onSubmit(off.ctx);
-    assert.equal(off.store.fetchIntervalMin, '5', 'guard off: the page only warns');
+    assert.equal(off.store.fetchIntervalMin, '5', 'guard off');
 
     var ten = rainbowCtx({ fetchIntervalMin: '10' });     // 4464/month
     OB.onSubmit(ten.ctx);
@@ -209,15 +208,16 @@ test('onSubmit leaves the interval alone when the Rainbow guard is off, it fits,
     assert.equal(shared.store.fetchIntervalMin, '5', '"Rainbow (limited)": the shared radar bills the user nothing');
 });
 
-test('onSubmit fits to every active guard: the tomorrow.io toggle does not switch off Rainbow\'s', function () {
-    // Weather on tomorrow.io (5 min fits its 500/day) with radar on the Rainbow key.
+test('onSubmit fits to every active guard: weather on tomorrow.io beside the Rainbow key keeps 5 min', function () {
+    // Weather on tomorrow.io (5 min fits its 500/day) with radar on the Rainbow key (5 min
+    // fits its month): both guards are on and neither drops a step.
     var both = rainbowCtx({ provider: 'tomorrowio' });
     OB.onSubmit(both.ctx);
-    assert.equal(both.store.fetchIntervalMin, '15', 'Rainbow binds when both guards are on');
+    assert.equal(both.store.fetchIntervalMin, '5', 'both guards on, each fits 5 min');
 
     var tioOff = rainbowCtx({ provider: 'tomorrowio', tomorrowioFitBudget: false });
     OB.onSubmit(tioOff.ctx);
-    assert.equal(tioOff.store.fetchIntervalMin, '15', 'Rainbow\'s guard still binds');
+    assert.equal(tioOff.store.fetchIntervalMin, '5', 'Rainbow\'s guard alone');
 
     var rbOff = rainbowCtx({ provider: 'tomorrowio', rainbowFitBudget: false });
     OB.onSubmit(rbOff.ctx);

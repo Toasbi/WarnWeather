@@ -1033,7 +1033,7 @@ if (typeof require !== 'undefined') {
         var monthly = Math.round(B.monthlyCalls(state, interval));
         var settingsBits = 'every ' + interval + ' min, '
             + (sleep > 0 ? 'night pause ' + sleep + ' h' : 'no night pause');
-        // "5,000" like the hints around this read-out (RAINBOW_KEY_HINT, RAINBOW_BUDGET_HINT).
+        // "10,000" like the hints around this read-out (RAINBOW_KEY_HINT, RAINBOW_BUDGET_HINT).
         var verdict = B.fits(state, interval)
             ? '<b>~' + withThousands(monthly) + ' calls/month ✓</b>'
             : '<b style="color:#FF6A52">~' + withThousands(monthly) + ' calls/month ✗ over budget</b>';
@@ -1048,7 +1048,7 @@ if (typeof require !== 'undefined') {
      * Rainbow's usage on the key status line under the Radar provider row (key-status.js,
      * the "Rainbow (own key)" source's `usage`): the calls a month the current settings
      * come to, the read-out's own figure, against the free plan's monthly limit — "~2,976
-     * of 5,000 calls a month". A projection: the phone does not count the calls it makes.
+     * of 10,000 calls a month". A projection: the phone does not count the calls it makes.
      * @param {Object} state Settings state.
      * @param {?Object} env Platform env.
      * @returns {?string} The line, or null when no call is billed to the user's key.

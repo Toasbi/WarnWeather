@@ -118,7 +118,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Keep the saved update interval inside every free-tier budget whose "Fit update
      * interval to rate limit" guard is on — tomorrow.io's (500 calls/day, 25/hour) and
-     * own-key Rainbow's (5000 calls/month). The page enforces it by snapping
+     * own-key Rainbow's (10,000 calls/month). The page enforces it by snapping
      * fetchIntervalMin into its fetchIntervalBudget option list (blocks.js), but only when
      * that row RENDERS — and the row lives on the General tab while what it depends on
      * (the radar provider and the mode) is edited on the Radar tab. Picking a keyed radar

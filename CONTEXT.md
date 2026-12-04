@@ -681,8 +681,8 @@ on the project's key and its monthly allowance, so it refreshes at most every
 30 minutes. That is one request per UTC-aligned half-hour slot, wherever the watch is:
 after a move within the slot, the watch keeps the slot's answer until the next slot. "Rainbow
 (own key)" (id `rainbowkey`) fetches the same nowcast directly on the user's
-own key at every update. On that key the first 5,000 calls a month are free
-(Rainbow asks for a credit card and bills calls past that). Both ids are
+own key at every update. On that key Rainbow's free plan covers 10,000 calls a month
+and pauses at the limit; it needs no credit card. Both ids are
 stored `radarProvider` values; a settings migration turns a stored `rainbow` plus a
 `rainbowOwnKey` switch into `rainbowkey`.
 Picked without a key, the own-key source clears the radar. Where the own key

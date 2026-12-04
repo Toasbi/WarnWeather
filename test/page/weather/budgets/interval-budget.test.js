@@ -37,18 +37,19 @@ test('tomorrow.io only: exactly tomorrow.io\'s own list', () => {
   assert.deepEqual(ib.activeGuards(s).map((g) => g.toggleKey), ['tomorrowioFitBudget']);
 });
 
-test('Rainbow on the user\'s own key only, no pause: 5 min drops out', () => {
+test('Rainbow on the user\'s own key only, no pause: 10,000 calls a month fit every step', () => {
   const s = S(OWN_KEY);
-  assert.deepEqual(values(ib.fittingOptions(s)), ['10', '15', '30', '60']);
+  assert.deepEqual(values(ib.fittingOptions(s)), FULL);
   assert.deepEqual(ib.fittingOptions(s), rb.fittingOptions(s));
   assert.deepEqual(ib.activeGuards(s).map((g) => g.toggleKey), ['rainbowFitBudget']);
 });
 
-test('both guards active: the intersection', () => {
-  // Weather on tomorrow.io (1 call/cycle, fits 5 min) with radar on Rainbow's own key.
+test('both guards active: the intersection, the full ladder while each fits every step', () => {
+  // Weather on tomorrow.io (1 call/cycle, fits 5 min) with radar on Rainbow's own key (fits
+  // 5 min too). The stub guards below test an intersection that drops a step.
   const s = S({ provider: 'tomorrowio', radarProvider: 'rainbowkey' });
   assert.deepEqual(ib.activeGuards(s).map((g) => g.toggleKey), ['tomorrowioFitBudget', 'rainbowFitBudget']);
-  assert.deepEqual(values(ib.fittingOptions(s)), ['10', '15', '30', '60']);
+  assert.deepEqual(values(ib.fittingOptions(s)), FULL);
 });
 
 test('the two toggles are independent', () => {
@@ -56,7 +57,7 @@ test('the two toggles are independent', () => {
   // tomorrow.io's guard off: Rainbow's list alone.
   const tioOff = S(Object.assign({ tomorrowioFitBudget: false }, both));
   assert.deepEqual(values(ib.fittingOptions(tioOff)), values(rb.fittingOptions(tioOff)));
-  assert.deepEqual(values(ib.fittingOptions(tioOff)), ['10', '15', '30', '60']);
+  assert.deepEqual(values(ib.fittingOptions(tioOff)), FULL);
   // Rainbow's guard off: tomorrow.io's list alone (weather only fits every step).
   const rbOff = S(Object.assign({ rainbowFitBudget: false }, both));
   assert.deepEqual(values(ib.fittingOptions(rbOff)), values(tio.fittingOptions(rbOff)));
@@ -120,7 +121,7 @@ test('activeGuards treats a toggle stored as undefined as on (its default)', () 
   const missing = S(OWN_KEY);
   delete missing.rainbowFitBudget;
   assert.deepEqual(ib.activeGuards(missing).map((g) => g.toggleKey), ['rainbowFitBudget']);
-  assert.deepEqual(values(ib.fittingOptions(missing)), ['10', '15', '30', '60']);
+  assert.deepEqual(values(ib.fittingOptions(missing)), FULL);
 });
 
 test('GUARDS wires each budget module to its own toggle', () => {
@@ -132,19 +133,20 @@ test('GUARDS wires each budget module to its own toggle', () => {
 // fitInterval: the interval Save stores (onbuild.js fitIntervalToBudget) and the budget
 // read-outs show (blocks.js), so the page never warns about an interval Save replaces.
 test('fitInterval: kept when the list offers it, else the item default 15', () => {
-  const rbk = S(OWN_KEY);
-  assert.equal(ib.fitInterval(rbk, '10'), '10', 'offered: kept');
-  assert.equal(ib.fitInterval(rbk, '5'), '15', 'dropped out: the item default, which fits');
-  assert.equal(ib.fitInterval(rbk, 10), '10', 'a number reads as its string');
-  const both = S({ provider: 'tomorrowio', radarProvider: 'rainbowkey', tomorrowioFitBudget: false });
-  assert.equal(ib.fitInterval(both, '5'), '15', 'Rainbow\'s guard binds with tomorrow.io\'s off');
+  // Weather and radar on tomorrow.io: 2 calls a cycle, so 5 min drops out of its 500 a day.
+  const tioBoth = S({ provider: 'tomorrowio', radarProvider: 'tomorrowio' });
+  assert.equal(ib.fitInterval(tioBoth, '10'), '10', 'offered: kept');
+  assert.equal(ib.fitInterval(tioBoth, '5'), '15', 'dropped out: the item default, which fits');
+  assert.equal(ib.fitInterval(tioBoth, 10), '10', 'a number reads as its string');
+  const rbk = S({ provider: 'tomorrowio', radarProvider: 'rainbowkey' });
+  assert.equal(ib.fitInterval(rbk, '5'), '5', 'Rainbow\'s 10,000 calls a month fit 5 min');
 });
 
 test('fitInterval: no active guard keeps the stored value, even one off the ladder', () => {
   assert.equal(ib.fitInterval(S(), '5'), '5', 'no guarded call');
   assert.equal(ib.fitInterval(S(), '20'), '20');
-  assert.equal(ib.fitInterval(S({ radarProvider: 'rainbowkey', rainbowFitBudget: false }), '5'), '5',
-    'the guard is off: the read-out warns instead');
+  assert.equal(ib.fitInterval(S({ provider: 'tomorrowio', radarProvider: 'tomorrowio', tomorrowioFitBudget: false }), '5'),
+    '5', 'the guard is off: the read-out warns instead');
   assert.equal(ib.fitInterval(undefined, '5'), '5', 'no state');
 });
 

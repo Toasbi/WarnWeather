@@ -1905,7 +1905,7 @@ test('each weather + radar provider has a per-value "why" hint on its picker', (
   // "Rainbow (own key)"'s note, verbatim: what the own key gets, and what it costs.
   assert.equal(whyNote('radarSource', 'rainbowkey'),
     'A worldwide nowcast from satellite and radar data. It uses your own Rainbow key, so it refreshes at every update. '
-    + 'A key is free: Rainbow\'s free plan covers 5,000 calls a month. Powered by '
+    + 'A key is free: Rainbow\'s free plan covers 10,000 calls a month. Powered by '
     + '<a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
   // Rainbow's terms ask for a "Powered by Rainbow.ai" link, under both Rainbow options.
   ['rainbow', 'rainbowkey'].forEach((v) => assert.match(whyNote('radarSource', v),

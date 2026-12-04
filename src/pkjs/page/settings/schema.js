@@ -983,7 +983,7 @@ var RADAR_SOURCE_HINTS = {
     rainbow: 'Refreshes at most every 30 minutes. ' + RAINBOW_LINK,
     // "Rainbow (own key)": the same nowcast on the user's own Rainbow account.
     rainbowkey: 'A worldwide nowcast from satellite and radar data. It uses your own Rainbow key, so it refreshes at '
-        + 'every update. A key is free: Rainbow\'s free plan covers 5,000 calls a month. ' + RAINBOW_LINK,
+        + 'every update. A key is free: Rainbow\'s free plan covers 10,000 calls a month. ' + RAINBOW_LINK,
     // Without a key the amber note under the row says what goes missing, so the hint here
     // only says whose key and whose budget.
     tomorrowio: 'A precise rain nowcast from machine-learning models, worldwide. It uses your tomorrow.io API key '
@@ -1165,10 +1165,10 @@ var TOMORROWIO_KEY_ROWS = [{
     blockBefore: 'tomorrowioBudget',
     hint: TOMORROWIO_BUDGET_HINT
 }];
-// Rainbow's terms (developer.rainbow.ai, checked 2026-09-25): signup takes payment details, the
-// Nowcast API's first 5,000 calls each calendar month are free, then $0.10 per 1,000.
-var RAINBOW_KEY_HINT = '<b>How to get a key:</b><br>1. <a target=\'_blank\' href=\'https://developer.rainbow.ai/signup/\'>Sign up at developer.rainbow.ai</a>. Rainbow asks for a credit card, but the first 5,000 calls each month are free.<br>2. Open your <a target=\'_blank\' href=\'https://developer.rainbow.ai/profile\'>profile page</a>' + copyBtn('https://developer.rainbow.ai/profile', 'Copy the profile page link') + ', copy the API key, and paste it here.<br>3. Tap Test.<br>Keep "Fit update interval to rate limit" on and the watch stays within the free 5,000 calls.';
-var RAINBOW_BUDGET_HINT = 'Offers only the update intervals that fit the free 5,000 calls a month. Turn it off to pick any interval. Rainbow bills calls past 5,000 to your card at $0.10 per 1,000.';
+// Rainbow's terms (developer.rainbow.ai, checked 2026-12-04): the free plan needs no credit card and
+// covers 10,000 calls a month, which its APIs share; at the limit it pauses until the calls renew.
+var RAINBOW_KEY_HINT = '<b>How to get a key:</b><br>1. <a target=\'_blank\' href=\'https://developer.rainbow.ai/signup/\'>Sign up at developer.rainbow.ai</a>. The free plan covers 10,000 calls a month and needs no credit card.<br>2. Open your <a target=\'_blank\' href=\'https://developer.rainbow.ai/profile\'>profile page</a>' + copyBtn('https://developer.rainbow.ai/profile', 'Copy the profile page link') + ', copy the API key, and paste it here.<br>3. Tap Test.<br>Keep "Fit update interval to rate limit" on and the watch stays within the free 10,000 calls.';
+var RAINBOW_BUDGET_HINT = 'Offers only the update intervals that fit the free 10,000 calls a month. Turn it off to pick any interval. At the limit, Rainbow pauses your key, and the rain radar stops updating until your calls renew.';
 
 /**
  * A keyed source's key sheet (sheetOnly; the sheet its key-sources.js entry names for

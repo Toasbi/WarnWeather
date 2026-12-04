@@ -1,6 +1,6 @@
 // test/page/weather/config-radar-key-status.test.js — "Rainbow (own key)" on the Radar provider row has the
 // key status a keyed weather provider has (page/weather/keys/key-status.js, key-sources.js): the key row
-// under the dropdown ("Rainbow API key"; its summary "Key ••••1234 · ✓ works · ~2,976 of 5,000
+// under the dropdown ("Rainbow API key"; its summary "Key ••••1234 · ✓ works · ~2,976 of 10,000
 // calls a month", or a dimmed "No key"), the amber note while the key is missing, the dot on the
 // Setup tab (its Data sources card holds the row) and the Save dialog while it is missing or known
 // to be rejected. Its key never rides a weather update, so the evidence is the Test button's
@@ -166,9 +166,9 @@ test('a Test answer this page open wins over the phone\'s answer, for the key it
 
 test('the summary adds the month\'s calls the settings come to, unless the key is refused', () => {
   const S = Object.assign({ rainbowApiKey: RBW_KEY }, OWN);
-  assert.equal(keyStatus.summaryLine(SOURCE, stateOf(S), S), 'Key ••••wxyz · not tested yet · ~2,976 of 5,000 calls a month');
+  assert.equal(keyStatus.summaryLine(SOURCE, stateOf(S), S), 'Key ••••wxyz · not tested yet · ~2,976 of 10,000 calls a month');
   global.INJECTED_USERDATA = { keyResults: radarRecord(RBW_KEY, 200) };
-  assert.equal(keyStatus.summaryLine(SOURCE, stateOf(S), S), 'Key ••••wxyz · ✓ works · ~2,976 of 5,000 calls a month');
+  assert.equal(keyStatus.summaryLine(SOURCE, stateOf(S), S), 'Key ••••wxyz · ✓ works · ~2,976 of 10,000 calls a month');
   global.INJECTED_USERDATA = { keyResults: radarRecord(RBW_KEY, 401) };
   assert.equal(keyStatus.summaryLine(SOURCE, stateOf(S), S), 'Key ••••wxyz · ✗ rejected: invalid key (401)');
 });
@@ -195,7 +195,7 @@ test('the key row\'s summary, through the engine: the summary line, or "No key"'
   const resolveHint = global.PConf.engine.resolveHint;
   const S = Object.assign({ rainbowApiKey: RBW_KEY }, OWN);
   assert.equal(resolveHint(radarKeyRow, S, {}),
-    'Key ••••wxyz · not tested yet · ~2,976 of 5,000 calls a month');
+    'Key ••••wxyz · not tested yet · ~2,976 of 10,000 calls a month');
   assert.equal(resolveHint(radarKeyRow, Object.assign({}, S, { rainbowApiKey: '' }), {}),
     '<span class="hint-faint">No key</span>');
   assert.equal(keyStatus.keySheet(S, {}, Object.assign({ messageKey: undefined }, radarKeyRow.editSheetFrom.args)),
@@ -298,7 +298,7 @@ test('page: a key typed into the sheet is untested, needs no dialog and saves as
   ['focusin', 'input', 'change'].forEach((type) => page.modal.dispatch(type, { target: inp }));
   page.doneDialog();   // Done keeps the key (× would put the empty one back)
   assert.match(keyRowHtml(page, 'radarKeyRainbow'),
-    /<div class="lbl">Rainbow API key<\/div><div class="hint">Key ••••wxyz · not tested yet · ~2,976 of 5,000 calls a month<\/div>/);
+    /<div class="lbl">Rainbow API key<\/div><div class="hint">Key ••••wxyz · not tested yet · ~2,976 of 10,000 calls a month<\/div>/);
   assert.doesNotMatch(page.scroll.innerHTML, /Needs an API key/);
   assert.doesNotMatch(page.tabs.innerHTML, /tab-dot/);
   page.tapSave();
@@ -334,7 +334,7 @@ test('page: a key the radar last went through with reads "✓ works" and saves w
   const userData = { keyResults: radarRecord(RBW_KEY, 200) };
   const page = bootGeneratedPage(Object.assign({ rainbowApiKey: RBW_KEY }, STORED_OWN), 'basalt', { userData, dialog: true });
   openRadarPane(page);
-  assert.match(keyRowHtml(page, 'radarKeyRainbow'), /<div class="hint">Key ••••wxyz · ✓ works · ~2,976 of 5,000 calls a month<\/div>/);
+  assert.match(keyRowHtml(page, 'radarKeyRainbow'), /<div class="hint">Key ••••wxyz · ✓ works · ~2,976 of 10,000 calls a month<\/div>/);
   assert.doesNotMatch(page.tabs.innerHTML, /tab-dot/);
   page.tapSave();
   assert.equal(page.modal.innerHTML, '', 'no dialog');

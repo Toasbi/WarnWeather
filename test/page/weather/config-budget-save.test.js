@@ -52,9 +52,9 @@ test('with the guard off the page keeps the interval (it only warns)', async () 
   assert.equal(saved.fetchIntervalMin, '5');
 });
 
-// The same trap for "Rainbow (own key)", whose 5000 calls/month the radar alone spends: the
-// shared "Rainbow (limited)" radar at 5 min with no night pause costs the user nothing,
-// picking the own key does.
+// "Rainbow (own key)" bills its radar to the user's key, the shared "Rainbow (limited)"
+// radar costs the user nothing. The free plan's 10,000 calls a month hold 5-minute updates
+// with no night pause, so picking the own key keeps the interval.
 const rainbowBudget = require('../../../src/pkjs/page/weather/budgets/rainbow-budget.js');
 const STORED_RB = {
   provider: 'openmeteo', radarProvider: 'rainbow', radarMode: 'graph',
@@ -91,18 +91,18 @@ test('picking "Rainbow (own key)" in Setup and saving stays within the free plan
   openRadarPane(page);
   page.openSelect('radarSource');
   page.pickOption('radarSource', 'rainbowkey');
-  // The read-out in the key sheet shows what Save will store (Fit is on), not a red
-  // "over budget" for the 5 min Save replaces.
+  // The read-out in the key sheet shows what Save will store (Fit is on): the 5 min, which
+  // fits the month.
   page.openEditSheet('radarKeyRainbow');
   const sheet = page.modal.innerHTML;
-  assert.ok(sheet.indexOf('every 15 min, no night pause → <b>~2,976 calls/month ✓</b>') !== -1,
-    'the key sheet reads the fitted interval');
+  assert.ok(sheet.indexOf('every 5 min, no night pause → <b>~8,928 calls/month ✓</b>') !== -1,
+    'the key sheet reads the stored interval');
   assert.equal(sheet.indexOf('over budget'), -1);
 
   const saved = await page.save();
   assert.equal(saved.radarProvider, 'rainbowkey');
-  assert.equal(saved.fetchIntervalMin, '15', 'the default interval, which fits the month');
-  assert.ok(rainbowBudget.fits(saved, 15), 'the saved settings fit');
+  assert.equal(saved.fetchIntervalMin, '5', 'the stored interval, which fits the month');
+  assert.ok(rainbowBudget.fits(saved, 5), 'the saved settings fit');
 });
 
 test('saving the shared Rainbow radar keeps it and leaves the interval alone', async () => {
@@ -112,14 +112,3 @@ test('saving the shared Rainbow radar keeps it and leaves the interval alone', a
   assert.equal(saved.fetchIntervalMin, '5', 'no own-key budget in play');
 });
 
-test('with the Rainbow guard off the page keeps the interval (it only warns)', async () => {
-  const page = bootGeneratedPage(Object.assign({}, STORED_RB, { rainbowFitBudget: false }));
-  openRadarPane(page);
-  page.openSelect('radarSource');
-  page.pickOption('radarSource', 'rainbowkey');
-  page.openEditSheet('radarKeyRainbow');
-  assert.ok(page.modal.innerHTML.indexOf('every 5 min, no night pause → '
-    + '<b style="color:#FF6A52">~8,928 calls/month ✗ over budget</b>') !== -1, 'the page warns instead');
-  const saved = await page.save();
-  assert.equal(saved.fetchIntervalMin, '5');
-});
