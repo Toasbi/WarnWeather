@@ -10,14 +10,15 @@
 //   - before  Show when's minutes before the time it counts to, until that time; for one that
 //             shows While it's active (a timer), from since when it is heard. In the hours set
 //             only, for one that shows so (Swiss Trains): the window ends with them.
-//   - on      An event while it's on (Calendar's While it's on, not Hide), from its start to its
-//             end: the name and Time left to the end ("Dentist 12' left") or the End time
-//             ("Dentist to 14:30"), as countdown-text.js onCard writes it.
+//   - on      An event while it's on (Calendar's While it's on, not Hide: countdown-text.js
+//             endOf), from its start to its end: the name and Time left to the end ("Dentist 12'
+//             left") or the End time ("Dentist to 14:30"), as countdown-text.js onCard writes it.
 //   - paused  A timer that is paused: the time left as words, from since when it is heard, held a
 //             quarter hour at a time past two of its checks (HOLD_MS), so it is sent again only
 //             that often, and goes when the phone side no longer checks it.
 //
-// The text: the text card baked as a Plugin value slot's (plugin-value-text.js bakePieces), at
+// The text: the window's text card and its readings (countdown-text.js cardOf, which the settings
+// page's previews share) baked as a Plugin value slot's (plugin-value-text.js bakePieces), at
 // countdown-text.js TEXT_MAX less the two ELASTIC bytes, and less what Always takes more for the
 // count to until (capOf); its first value of words (a name, never a paused timer's time left)
 // between the ELASTIC bytes, the part the watch shortens where the slot is narrow. Show seconds
@@ -26,14 +27,12 @@
 //
 // Pure. ES5 (PKJS).
 
-var plugins = require('./countdown-plugins.js');
 var reads = require('./countdown-reads.js');
 var wire = require('./countdown-wire.js');
 var countdownText = require('./countdown-text.js');
 var pluginText = require('../../status-bars/domain/plugin-value-text.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
-var valueFormat = require('../../status-bars/domain/value-format.js');
 
 var SECOND_MS = 1000;
 var MINUTE_MS = 60 * SECOND_MS;
@@ -71,11 +70,11 @@ function holdUntil(countdown, at) {
  */
 function partsOf(countdown, item, at) {
     var out;
+    var end;
     if (item.to === null) { return [{ from: item.since, until: holdUntil(countdown, at), part: 'paused' }]; }
     out = [{ from: reads.showsFrom(countdown, item), until: item.to, part: 'before' }];
-    if (item.end !== null && countdownText.showsWhileOn(countdown)) {
-        out.push({ from: item.to, until: item.end, part: 'on' });
-    }
+    end = countdownText.endOf(countdown, item);
+    if (end !== null) { out.push({ from: item.to, until: end, part: 'on' }); }
     return out;
 }
 
@@ -115,54 +114,8 @@ function windowsOf(countdown, value) {
 }
 
 /**
- * @param {string} text Words.
- * @returns {Object} A reading of them alone (plugin-value-reads.js FIELDS), which a token prints
- *   as they are.
- */
-function wordsReading(text) {
-    return { short: text, time: null, number: null, unit: null, state: null, long: null };
-}
-
-/**
- * @param {Object} item An entry kept.
- * @param {?string} property A property (countdown-plugins.js propertyOf), or null.
- * @returns {?Object} The entry's reading of it; null for none.
- */
-function readingIn(item, property) {
-    return property !== null ? item.readings[property] || null : null;
-}
-
-/**
- * The text card a window shows, the reading of each of its values, and its name.
- * @param {Object} countdown A countdown.
- * @param {{part: string, item: Object}} w One of its windows.
- * @returns {{slot: Object, readings: Array<?Object>, name: number}} The card (plugin-value-slots.js
- *   SlotModel) and its readings: the countdown's own card, the time counted to as the time left
- *   in words while paused; for an event while it's on, its name and its end (countdown-text.js
- *   onCard). Its name is the place of its first value of words, a paused time left aside; -1 for
- *   none.
- */
-function cardOf(countdown, w) {
-    var card = countdown.text;
-    var item = w.item;
-    var name = -1;
-    var readings = card.values.map(function (value, i) {
-        var property = plugins.propertyOf(countdown, value);
-        var reading;
-        if (w.part === 'paused' && property === countdown.to.id) {
-            return wordsReading(valueFormat.untilText(Math.ceil(item.left / MINUTE_MS)));
-        }
-        reading = readingIn(item, property);
-        if (name === -1 && valueFormat.shapeOf(reading) === 'text') { name = i; }
-        return reading;
-    });
-    return w.part === 'on' ? countdownText.onCard(countdown, card, readings, item.end)
-        : { slot: card, readings: readings, name: name };
-}
-
-/**
  * @param {Array<Object>} pieces A text's pieces as fit (plugin-value-text.js bakePieces).
- * @param {number} name The place of the value that is its name (cardOf), or -1.
+ * @param {number} name The place of the value that is its name (countdown-text.js cardOf), or -1.
  * @returns {string} The text, the name's first piece between the ELASTIC bytes.
  */
 function joinWithName(pieces, name) {
@@ -199,7 +152,7 @@ function pausedIcon(countdown, icon) {
 function entriesOf(countdown, value, settings, nowMs) {
     var out = [];
     windowsOf(countdown, value).forEach(function (w) {
-        var card = cardOf(countdown, w);
+        var card = countdownText.cardOf(countdown, countdown.text, w.item, w.part);
         var baked = pluginText.bakePieces(card.slot, card.readings, capOf(countdown), settings, nowMs);
         var text = joinWithName(baked.pieces, card.name);
         var from = Math.floor(w.from / SECOND_MS);

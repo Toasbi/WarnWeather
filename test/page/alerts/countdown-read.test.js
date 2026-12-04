@@ -66,15 +66,15 @@ const openDialog = (p, id) => p.openEditSheet(countdownSchema.DIALOG + ':' + set
 const calendarRead = (S) => ({ type: 'countdownRead', kind: 'calendar', settings: settings.ownSettings(S, 'calendar') });
 
 /**
- * @param {string} name An event's name.
+ * @param {string} name An event's name. @param {number} [at] When the phone heard it (now).
  * @returns {Object} The Calendar countdown's value with that event, half an hour from now, to come
  *   (countdown-reads.js valueOf's).
  */
-function heard(name) {
+function heard(name, at) {
   const now = Date.now();
-  return { source: 'calendar/event/starts_at', at: now, validUntil: null, items: [{ id: name, to: now + 30 * MIN,
-    end: now + 60 * MIN, left: null, since: now, readings: { name: reading({ short: name }),
-      starts_at: reading({ time: now + 30 * MIN }) } }] };
+  return { source: 'calendar/event/starts_at', at: at === undefined ? now : at, validUntil: null,
+    items: [{ id: name, to: now + 30 * MIN, end: now + 60 * MIN, left: null, since: now,
+      readings: { name: reading({ short: name }), starts_at: reading({ time: now + 30 * MIN }) } }] };
 }
 
 test('the Calendar\'s dialog opened while it is on: its plugin read once a page visit, as the page has it', async () => {
@@ -158,7 +158,7 @@ test('the answer is the countdown\'s last reading: its presets show it; a failur
   assert.ok(!refused.p.modal.innerHTML.includes('class="vtv"'), 'refused: nothing to show');
 });
 
-test('the page\'s own read stays where the phone\'s list of the plugins comes after it', async () => {
+test('the newer of the countdown\'s readings shows: the page\'s own read, or the phone\'s last as the page opened', async () => {
   let list = null;
   const { p, asked } = alertsTab({}, (message) => (message.type === 'pluginList'
     ? new Promise((resolve) => { list = resolve; }) : heard('Dentist')), {});
@@ -166,8 +166,16 @@ test('the page\'s own read stays where the phone\'s list of the plugins comes af
   await answered();
   assert.deepEqual(asked.map((message) => message.type), ['pluginList', 'countdownRead']);
   assert.match(p.modal.innerHTML, /<span class="vtv">Dentist \d+&#39;<\/span>/);
-  list({ plugins: [], values: {}, instances: {}, countdowns: { calendar: heard('Lunch') } });
+  list({ plugins: [], values: {}, instances: {}, countdowns: { calendar: heard('Lunch', Date.now() - 5 * MIN) } });
   await answered();
-  assert.match(p.modal.innerHTML, /<span class="vtv">Dentist \d+&#39;<\/span>/, 'the newer reading');
+  assert.match(p.modal.innerHTML, /<span class="vtv">Dentist \d+&#39;<\/span>/,
+    'the page\'s read, newer than the phone\'s last that the list of the plugins brought after it');
   assert.ok(!p.modal.innerHTML.includes('Lunch'));
+  const older = alertsTab({}, () => heard('Dentist', Date.now() - 5 * MIN),
+    { plugins: [], countdownValues: { calendar: heard('Lunch') } });
+  openDialog(older.p, 'calendar');
+  await answered();
+  assert.equal(older.asked.length, 1);
+  assert.match(older.p.modal.innerHTML, /<span class="vtv">Lunch \d+&#39;<\/span>/, 'the phone\'s, newer than the page\'s read');
+  assert.ok(!older.p.modal.innerHTML.includes('<span class="vtv">Dentist'));
 });

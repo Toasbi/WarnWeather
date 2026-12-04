@@ -13629,13 +13629,6 @@
                   "args": {
                     "key": "@"
                   }
-                },
-                "showWhen": {
-                  "when": "countdownHas",
-                  "args": {
-                    "key": "@",
-                    "what": "updates"
-                  }
                 }
               },
               {
@@ -13755,13 +13748,6 @@
                   "resolver": "countdownUpdatesFoot",
                   "args": {
                     "key": "@"
-                  }
-                },
-                "showWhen": {
-                  "when": "countdownHas",
-                  "args": {
-                    "key": "@",
-                    "what": "updates"
                   }
                 }
               },

@@ -1,6 +1,8 @@
 // The room a countdown alert's text has on the watch (countdown-text.js), which the wire packs to
-// and the settings page measures the Alert text with: one set of limits for both. And the text an
-// event shows while it's on, which the watch's entries and the settings page's previews share.
+// and the settings page measures the Alert text with: one set of limits for both. And what an
+// entry shows in each of its windows: until when an event shows while it's on, each value's
+// reading and the card (While it's on's for an event that's on), which the watch's entries and the
+// settings page's previews share.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const countdownText = require('../../../src/pkjs/alerts/domain/countdown-text.js');
@@ -55,4 +57,42 @@ test('an event while it\'s on: its name and the time left to its end, or its end
   const alone = countdownText.onCard(c, settingsLib.presetSlot(c.kind, 2), [start], end);
   assert.deepEqual([alone.slot.text, alone.slot.values.length, alone.readings, alone.name],
     ['{1} left', 1, [reading({ time: end })], -1]);
+});
+
+test('an event shows while it\'s on until its end, where the countdown shows it then; not with Hide, nor paused', () => {
+  const start = new Date(2026, 11, 4, 14, 0).getTime();
+  const end = start + 30 * 60 * 1000;
+  const c = settingsLib.countdownOf({}, 'calendar');
+  const event = { to: start, end: end };
+  assert.equal(countdownText.endOf(c, event), end, 'Time left');
+  assert.equal(countdownText.endOf(Object.assign({}, c, { whileOn: 'end' }), event), end, 'End time');
+  assert.equal(countdownText.endOf(Object.assign({}, c, { whileOn: 'hide' }), event), null,
+    'Hide, even with an end heard before Hide was picked');
+  assert.equal(countdownText.endOf(c, { to: start, end: null }), null, 'no end heard');
+  assert.equal(countdownText.endOf(c, { to: null, end: end, left: 60000 }), null, 'paused');
+  assert.equal(countdownText.endOf(settingsLib.countdownOf({}, 'flights'), event), null, 'a kind without an end');
+});
+
+test('an entry\'s card in each of its windows, the watch\'s and the settings page\'s alike', () => {
+  const start = new Date(2026, 11, 4, 14, 0).getTime();
+  const end = start + 30 * 60 * 1000;
+  const c = settingsLib.countdownOf({}, 'calendarEnhanced');
+  const card = settingsLib.presetSlot(c.kind, 0);
+  const name = reading({ short: 'Dentist' });
+  const starts = reading({ time: start });
+  const event = { to: start, end: end, left: null, readings: { name: name, starts_at: starts } };
+  assert.deepEqual(card.values.map((v) => countdownText.readingIn(c, event, v, 'before')), [name, starts]);
+  assert.deepEqual(countdownText.cardOf(c, card, event, 'before'), { slot: card, readings: [name, starts], name: 0 });
+  assert.deepEqual(countdownText.cardOf(c, card, event, 'on'), countdownText.onCard(c, card, [name, starts], end),
+    'while it\'s on, While it\'s on\'s card');
+  assert.equal(countdownText.readingIn(c, { to: start, end: end, readings: {} }, card.values[0], 'before'), null,
+    'a value the entry kept no reading of');
+  const timer = settingsLib.countdownOf({}, 'pomodoro');
+  const phase = reading({ short: 'Focus' });
+  const paused = { to: null, end: null, left: 25 * 60 * 1000, readings: { phase: phase } };
+  const left = settingsLib.presetSlot(timer.kind, 0);
+  assert.deepEqual(countdownText.cardOf(timer, left, paused, 'paused'), { slot: left,
+    readings: [phase, reading({ short: '25\'' })], name: 0 }, 'paused: its time left in words, its phase the name');
+  const alone = settingsLib.presetSlot(timer.kind, 1);
+  assert.equal(countdownText.cardOf(timer, alone, paused, 'paused').name, -1, 'the time left is never the name');
 });

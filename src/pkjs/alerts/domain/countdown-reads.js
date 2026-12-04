@@ -37,6 +37,7 @@
 
 var plugins = require('./countdown-plugins.js');
 var checks = require('./countdown-checks.js');
+var countdownText = require('./countdown-text.js');
 var pluginValueReads = require('../../status-bars/domain/plugin-value-reads.js');
 var pluginReads = require('../../status-bars/domain/plugin-reads.js');
 
@@ -212,7 +213,7 @@ function sinceOf(before, id) {
 function heard(countdown, request, instances, at, validUntil, before) {
     var kind = countdown.kind;
     var shown = cardProperties(countdown);
-    var end = kind.end && countdown.whileOn !== 'hide' ? kind.end : null;
+    var end = countdownText.showsWhileOn(countdown) ? kind.end : null;
     var items = [];
     instances.forEach(function (one) {
         var raw = one && one.readings ? one.readings : {};
@@ -437,7 +438,6 @@ module.exports = {
     IDLE_MS: checks.IDLE_MS,
     MOST_MS: checks.MOST_MS,
     NOTHING_MS: checks.NOTHING_MS,
-    itemOf: itemOf,
     cardProperties: cardProperties,
     requestOf: requestOf,
     keyOf: keyOf,

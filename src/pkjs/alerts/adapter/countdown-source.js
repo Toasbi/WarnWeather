@@ -86,7 +86,7 @@ function wanted() {
 }
 
 /**
- * @param {{countdown: Object}} lane A lane.
+ * @param {{countdown: Object}} lane A lane, or a countdown in its place (readForPage).
  * @returns {{key: string, request: Object}} What it reads now (countdown-reads.js requestOf, keyOf).
  */
 function wantOf(lane) {
@@ -109,6 +109,19 @@ function instancesOf(envelope, request) {
         });
         return { id: one.id, readings: readings };
     });
+}
+
+/**
+ * What a countdown keeps of an answer of its plugin (countdown-reads.js heard), its lane's and the
+ * settings page's read alike.
+ * @param {Object} countdown The countdown. @param {Object} envelope The answer.
+ * @param {{key: string, request: Object}} want The read it answers (wantOf).
+ * @param {number} at When it was heard. @param {?Object} before The value kept before, or null.
+ * @returns {?Object} The value (countdown-reads.js valueOf's); null where no entry counts.
+ */
+function valueHeard(countdown, envelope, want, at, before) {
+    return countdownReads.heard(countdown, want.request, instancesOf(envelope, want.request), at,
+        pluginReader.validUntilOf(envelope), before);
 }
 
 /**
@@ -147,9 +160,8 @@ function laneSpec(lane) {
             return countdownReads.nextCheckAt(lane.countdown, record, value, startedAt);
         },
         heard: function (envelope, want, at) {
-            var until = pluginReader.validUntilOf(envelope);
-            return { time: until, value: countdownReads.heard(lane.countdown, want.request,
-                instancesOf(envelope, want.request), at, until, lane.schedule ? lane.schedule.value() : null) };
+            return { time: pluginReader.validUntilOf(envelope),
+                value: valueHeard(lane.countdown, envelope, want, at, lane.schedule ? lane.schedule.value() : null) };
         },
         valueOf: function (stored) { return countdownReads.valueOf(stored, lane.countdown); },
         // What the countdown sends the watch: its entries, ended or not (the watch drops those
@@ -417,22 +429,20 @@ function forPage() {
  * @returns {void}
  */
 function readForPage(countdown, done) {
-    var request;
+    var want;
     if (!deps) {
         done(null, 'PLUGIN_UNAVAILABLE');
         return;
     }
-    request = countdownReads.requestOf(countdown, permissions());
-    pluginReader.readOnce(pluginReader.pebbleOf(deps), request, function (envelope, fail) {
+    want = wantOf({ countdown: countdown });
+    pluginReader.readOnce(pluginReader.pebbleOf(deps), want.request, function (envelope, fail) {
         var at = nowMs();
-        var until;
         if (!envelope) {
             done(null, fail.code);
             return;
         }
-        until = pluginReader.validUntilOf(envelope);
-        done(countdownReads.heard(countdown, request, instancesOf(envelope, request), at, until, null)
-            || { source: countdownReads.keyOf(countdown, request), at: at, validUntil: until, items: [] }, null);
+        done(valueHeard(countdown, envelope, want, at, null)
+            || { source: want.key, at: at, validUntil: pluginReader.validUntilOf(envelope), items: [] }, null);
     }, deps.timers);
 }
 

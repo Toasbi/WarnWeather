@@ -247,9 +247,9 @@ function dialogSection() {
             // Only where you choose when your phone checks: hidden, every row below it is too, so
             // the card goes and Remove countdown follows Show when.
             {type: 'subheader', text: 'Updates', showWhen: has('updates')},
-            // What its plugin was last heard with on the phone, and when; nothing before it is.
-            {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownReadLine', args: KEY},
-                showWhen: has('updates')},
+            // What its plugin was last heard with on the phone, and when; nothing before it is, nor
+            // without Updates (its resolver says nothing then).
+            {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownReadLine', args: KEY}},
             {
                 type: 'select',
                 uiOnly: true,
@@ -281,9 +281,8 @@ function dialogSection() {
             // hours keeps whatever its Check when.
             {type: 'block', block: 'countdownDays', blockArgs: KEY, showWhen: has('hours')},
             {type: 'block', block: 'countdownHours', blockArgs: KEY, showWhen: has('hours')},
-            // What a check does and how many it makes.
-            {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownUpdatesFoot', args: KEY},
-                showWhen: has('updates')},
+            // What a check does and how many it makes; nothing without Updates.
+            {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownUpdatesFoot', args: KEY}},
             {type: 'button', style: 'delete', label: 'Remove countdown', action: 'countdownRemove', actionArg: '@'},
             {type: 'hidden', messageKey: '@', sticky: false},
             {type: 'hidden', messageKey: catalog.pluginValueKeys('@').text, sticky: false, defaultFrom: presetPart('text')},

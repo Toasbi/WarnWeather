@@ -2,7 +2,7 @@
 // (countdown-page.js; docs/adr/0010): the value its plugin was last heard with on the phone, which
 // the page's ask brings (userData.countdownValues: plugin-value-page.js loadPlugins). Of it, the
 // entry the countdown shows now or next gives its text card's values their readings (the
-// CardOwner's readingOf), each preset what it shows beside its name, and the read line right under
+// CardOwner's shownOf), each preset what it shows beside its name, and the read line right under
 // Updates' head says what comes next and how long ago the phone heard it (none for the timers and
 // Calendar, which have no Updates). Nothing shows while the phone has heard nothing still to come.
 // An event that's on reads as the watch draws it, by While it's on: the presets and the text card's

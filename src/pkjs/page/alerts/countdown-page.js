@@ -25,12 +25,15 @@
 // card along (retarget).
 //
 // A countdown's last reading: the value its plugin was last heard with on the phone, handed over
-// as the page opens (userData.countdownValues, read at call time: heardOf), and of it the entry
-// the countdown shows now or next (entryNow). Its readings are what the text card's values show
-// (CARD_OWNER readingOf), what each preset shows beside its name (presetShown), and the read line
-// under Updates' head says what comes next and how long ago the phone heard it (readLine). While
-// the entry is an event that's on, the presets and the text card's line of what the watch shows
-// read as the watch draws it: While it's on's card in their place (drawnFor, CARD_OWNER drawnOf).
+// as the page opens (userData.countdownValues) or brought by the page's own read (askRead), the
+// newer of the two, read at call time (heardOf), and of it the entry the countdown shows now or
+// next (entryNow). Its readings are what the text card's values show, what each preset shows
+// beside its name (presetShown), and the read line under Updates' head says what comes next and
+// how long ago the phone heard it (readLine). The window the entry shows in, the reading of each
+// value and the card the watch draws are countdown-text.js's (endOf, readingIn, cardOf), as the
+// watch's entries have them: while the entry is an event that's on, the presets and the text
+// card's line of what the watch shows read as the watch draws it, While it's on's card in their
+// place (drawnFor; CARD_OWNER shownOf).
 //
 // A countdown whose source the Pebble app asks a permission for (countdown-plugins.js permission:
 // its Calendar's) has its plugin read over the page's line while its dialog is open and it is on
@@ -71,7 +74,6 @@
     var ADD_KEY = 'countdownAddKind';
     var HOURS_MAX = settings.HOURS_MAX;
     var DAY_MIN = 24 * 60;
-    var MINUTE_MS = 60 * 1000;
 
     /** The kinds by their setting ('countdownTimer'). */
     var BY_KEY = {};
@@ -661,32 +663,48 @@
 
     /**
      * @param {Object} countdown A countdown.
-     * @returns {number} The preset its text card is (samePreset, presetOf its Count down to), -1
-     *   for none.
+     * @returns {Array<Object>} Its kind's presets as it takes them (presetOf its Count down to).
      */
-    function presetAt(countdown) {
+    function presetSlots(countdown) {
+        return countdown.kind.presets.map(function (preset, i) { return presetOf(countdown.kind, i, countdown.to); });
+    }
+
+    /**
+     * @param {Object} card A text card. @param {Array<Object>} slots A countdown's presets as it
+     *   takes them (presetSlots).
+     * @returns {number} The preset the card is (samePreset), -1 for none.
+     */
+    function presetIn(card, slots) {
         var at = -1;
-        countdown.kind.presets.forEach(function (preset, i) {
-            if (at === -1 && samePreset(countdown.text, presetOf(countdown.kind, i, countdown.to))) { at = i; }
+        slots.forEach(function (slot, i) {
+            if (at === -1 && samePreset(card, slot)) { at = i; }
         });
         return at;
     }
 
     /**
+     * @param {Object} countdown A countdown.
+     * @returns {number} The preset its text card is (presetIn), -1 for none.
+     */
+    function presetAt(countdown) {
+        return presetIn(countdown.text, presetSlots(countdown));
+    }
+
+    /**
      * What a preset shows of the countdown's entry shown now or next, as the watch writes it: the
-     * preset as the countdown takes it (presetOf), baked with the entry's readings (readingIn,
-     * plugin-value-text.js bakeSlot), or for an event that's on, the card While it's on shows in
-     * its place (drawnFor); nothing while one of its values has no reading.
+     * preset as the countdown takes it (presetSlots), as the watch draws it for the entry
+     * (drawnFor, plugin-value-text.js bakeSlot): the preset with the entry's readings, or for an
+     * event that's on, the card While it's on shows in its place; nothing while one of its values
+     * has no reading.
      * @param {Object} S Settings. @param {Object} countdown The countdown.
      * @param {?Object} entry Its entry shown now or next (entryNow), or null for none.
-     * @param {number} i The preset. @param {number} now Now, in epoch milliseconds.
+     * @param {Object} slot The preset, as the countdown takes it. @param {number} now Now, in epoch
+     *   milliseconds.
      * @returns {string} Plain text; '' for nothing.
      */
-    function presetShown(S, countdown, entry, i, now) {
-        var slot = presetOf(countdown.kind, i, countdown.to);
-        var readings = entry ? slot.values.map(function (v) { return readingIn(countdown, entry, v); }) : [null];
-        var drawn = readings.every(Boolean)
-            ? drawnFor(countdown, entry, slot, readings, now) || { slot: slot, readings: readings } : null;
+    function presetShown(S, countdown, entry, slot, now) {
+        var drawn = entry && readingsFor(countdown, entry, slot, now).every(Boolean)
+            ? drawnFor(countdown, entry, slot, now) : null;
         return drawn ? pluginText.expandMarks(pluginText.bakeSlot(drawn.slot, drawn.readings,
             countdownText.capOf(countdown.seconds), S, now).text, now) : '';
     }
@@ -702,15 +720,17 @@
     function presetsBlock(S, env, userData, args) {
         var countdown = countdownAt(S, args.key);
         var now = Date.now();
+        var slots;
         var entry;
         var on;
         if (!countdown) { return ''; }
-        on = presetAt(countdown);
+        slots = presetSlots(countdown);
+        on = presetIn(countdown.text, slots);
         entry = entryNow(countdown, heardOf(countdown.kind), now);
         return valueCards.ticksHtml({ arg: args.key, act: { tick: ACTS.preset }, radio: 'Presets', foot: '',
             rows: countdown.kind.presets.map(function (preset, i) {
-                return { kind: 'tick', name: preset.name, shown: presetShown(S, countdown, entry, i, now), on: i === on,
-                    note: '', off: false, under: false, pick: String(i), format: null, decimals: null };
+                return { kind: 'tick', name: preset.name, shown: presetShown(S, countdown, entry, slots[i], now),
+                    on: i === on, note: '', off: false, under: false, pick: String(i), format: null, decimals: null };
             }) });
     }
 
@@ -863,22 +883,47 @@
     /**
      * @returns {?Object} The page's userData (INJECTED_USERDATA), read at call time; null for none.
      */
-    function userData() {
+    function pageUserData() {
         return (typeof INJECTED_USERDATA !== 'undefined' && INJECTED_USERDATA) || null;
     }
 
+    // The page's reads of a countdown's plugin (askRead), for the userData they came beside: the
+    // kinds asked, so each is read once a page visit, and the values the reads brought, by kind.
+    var asks = { ud: null, kinds: {}, values: {} };
+
+    /** @returns {{ud: ?Object, kinds: Object, values: Object}} The page's reads (asks), for the userData now. */
+    function pageAsks() {
+        var ud = pageUserData();
+        if (asks.ud !== ud) { asks = { ud: ud, kinds: {}, values: {} }; }
+        return asks;
+    }
+
     /**
-     * A countdown's value as its plugin was last heard on the phone (countdown-reads.js valueOf's:
-     * {source, at, validUntil, items}), handed over as the page opened (userData.countdownValues:
-     * plugin-value-page.js loadPlugins, countdown-source.js forPage), read at call time.
+     * @param {*} v A countdown's value as the page got it.
+     * @returns {boolean} Whether it is one (countdown-reads.js valueOf's {source, at, validUntil,
+     *   items}): an instant it was heard at, and its entries.
+     */
+    function heardIn(v) {
+        return Boolean(v) && typeof v === 'object' && typeof v.at === 'number' && Array.isArray(v.items);
+    }
+
+    /**
+     * A countdown's value as its plugin was last heard on the phone (countdown-reads.js valueOf's),
+     * read at call time: the newer of the one handed over as the page opened (userData.
+     * countdownValues: plugin-value-page.js loadPlugins, countdown-source.js forPage) and the one
+     * the page's own read brought (askRead).
      * @param {Object} kind The countdown's kind.
      * @returns {?Object} The value; null for none.
      */
     function heardOf(kind) {
-        var values = (userData() || {}).countdownValues;
-        var value = values && typeof values === 'object' && Object.prototype.hasOwnProperty.call(values, kind.id)
+        var values = (pageUserData() || {}).countdownValues;
+        var own = pageAsks().values;
+        var listed = values && typeof values === 'object' && Object.prototype.hasOwnProperty.call(values, kind.id)
             ? values[kind.id] : null;
-        return value && typeof value.at === 'number' && Array.isArray(value.items) ? value : null;
+        var read = Object.prototype.hasOwnProperty.call(own, kind.id) ? own[kind.id] : null;
+        listed = heardIn(listed) ? listed : null;
+        read = heardIn(read) ? read : null;
+        return read && (!listed || read.at >= listed.at) ? read : listed;
     }
 
     /**
@@ -886,15 +931,16 @@
      * @param {?Object} value Its value last heard (heardOf), or null.
      * @param {number} now Now, in epoch milliseconds.
      * @returns {?Object} Its entry shown now or next: the first kept that hasn't ended, by its end
-     *   while it's on where the countdown shows it then (countdown-text.js showsWhileOn: not
-     *   Hide, even with an end heard before Hide was picked), else its time; a paused one never
-     *   does (countdown-reads.js showsUntil). Null for none.
+     *   while it's on where the countdown shows it then (countdown-text.js endOf: not Hide, even
+     *   with an end heard before Hide was picked), else its time; a paused one never does
+     *   (countdown-reads.js showsUntil). Null for none.
      */
     function entryNow(countdown, value, now) {
-        var whileOn = countdownText.showsWhileOn(countdown);
         return (value ? value.items : []).filter(function (item) {
-            return Boolean(item) && typeof item === 'object'
-                && (item.to === null || (whileOn && typeof item.end === 'number' ? item.end : item.to) > now);
+            var end;
+            if (!item || typeof item !== 'object') { return false; }
+            end = countdownText.endOf(countdown, item);
+            return item.to === null || (end !== null ? end : item.to) > now;
         })[0] || null;
     }
 
@@ -902,82 +948,75 @@
      * @param {Object} countdown A countdown. @param {Object} entry Its entry shown now or next
      *   (entryNow). @param {number} now Now, in epoch milliseconds.
      * @returns {boolean} Whether the entry is an event that's on, which the countdown shows while
-     *   it's on (countdown-entries.js windowsOf: from its start to its end).
+     *   it's on (countdown-text.js endOf; countdown-entries.js windowsOf: from its start to its end).
      */
     function isOn(countdown, entry, now) {
-        return typeof entry.end === 'number' && entry.to !== null && entry.to <= now && entry.end > now
-            && countdownText.showsWhileOn(countdown);
+        var end = countdownText.endOf(countdown, entry);
+        return end !== null && entry.to <= now && now < end;
     }
 
     /**
-     * The text card the watch shows in a card's place for a countdown's entry now, where it shows
-     * another (countdown-entries.js cardOf): for an event that's on, While it's on's
-     * (countdown-text.js onCard).
+     * @param {Object} countdown A countdown. @param {Object} entry Its entry shown now or next.
+     * @param {number} now Now, in epoch milliseconds.
+     * @returns {string} The window the entry shows in now, or shows in next (countdown-entries.js
+     *   partsOf): 'paused', 'on' for an event that's on (isOn), else 'before'.
+     */
+    function partOf(countdown, entry, now) {
+        if (entry.to === null) { return 'paused'; }
+        return isOn(countdown, entry, now) ? 'on' : 'before';
+    }
+
+    /**
+     * @param {Object} countdown A countdown. @param {?Object} entry Its entry shown now or next, or
+     *   null for none.
+     * @param {Object} card A text card of its (plugin-value-slots.js SlotModel).
+     * @param {number} now Now, in epoch milliseconds.
+     * @returns {Array<?Object>} The entry's reading of each of the card's values, as the phone kept it
+     *   (countdown-text.js readingIn, in the window it shows in: partOf); none for no entry.
+     */
+    function readingsFor(countdown, entry, card, now) {
+        var part = entry ? partOf(countdown, entry, now) : null;
+        return card.values.map(function (value) {
+            return entry ? countdownText.readingIn(countdown, entry, value, part) : null;
+        });
+    }
+
+    /**
+     * What the watch shows of a text card of a countdown's for its entry now (countdown-text.js
+     * cardOf, as countdown-entries.js bakes it): the card with the entry's readings, or for an event
+     * that's on, While it's on's card in its place.
      * @param {Object} countdown A countdown. @param {Object} entry Its entry shown now or next.
      * @param {Object} card A text card of its (plugin-value-slots.js SlotModel).
-     * @param {Array<?Object>} readings The entry's reading of each of the card's values.
      * @param {number} now Now, in epoch milliseconds.
-     * @returns {?{slot: Object, readings: Array<?Object>}} That card and the reading of each of its
-     *   values; null where the watch shows the card itself.
+     * @returns {{slot: Object, readings: Array<?Object>}} That card and the reading of each of its
+     *   values.
      */
-    function drawnFor(countdown, entry, card, readings, now) {
-        return isOn(countdown, entry, now) ? countdownText.onCard(countdown, card, readings, entry.end) : null;
+    function drawnFor(countdown, entry, card, now) {
+        return countdownText.cardOf(countdown, card, entry, partOf(countdown, entry, now));
     }
 
     /**
-     * @param {Object} countdown A countdown. @param {Object} entry One of its entries kept.
-     * @param {?Object} value A value of a text card of its (plugin-value-slots.js SlotValue).
-     * @returns {?Object} The entry's reading of the property the value reads (countdown-plugins.js
-     *   propertyOf), as the phone kept it; while the entry is paused, the time it counts down to as
-     *   the time left in words, as the watch shows it (countdown-entries.js cardOf). Null for none.
-     */
-    function readingIn(countdown, entry, value) {
-        var property = plugins.propertyOf(countdown, value);
-        var readings = entry.readings && typeof entry.readings === 'object' ? entry.readings : {};
-        if (property === null) { return null; }
-        if (entry.to === null && property === countdown.to.id) {
-            return { short: valueFormat.untilText(Math.ceil(entry.left / MINUTE_MS)), time: null, number: null,
-                unit: null, state: null, long: null };
-        }
-        return Object.prototype.hasOwnProperty.call(readings, property) ? readings[property] || null : null;
-    }
-
-    /**
-     * The reading a value of a countdown's text card shows now (CardOwner readingOf): the entry's
-     * it shows now or next (entryNow, readingIn), as its plugin was last heard on the phone.
+     * What a countdown's text card shows now (CardOwner shownOf), of the entry it shows now or next
+     * as its plugin was last heard on the phone (entryNow): the reading of each of its values
+     * (readingsFor), and what the watch shows in its place (drawnFor): for an event that's on,
+     * While it's on's card, "Dentist 12' left".
      * @param {Object} S Settings. @param {string} key The countdown's setting.
-     * @param {?Object} value The value. @param {number} now Now, in epoch milliseconds.
-     * @returns {?Object} The reading; null for none.
+     * @param {Object} card Its text card, or one like it. @param {number} now Now, in epoch
+     *   milliseconds.
+     * @returns {{readings: Array<?Object>, drawn: {slot: Object, readings: Array<?Object>}}}
      */
-    function cardReading(S, key, value, now) {
+    function cardShown(S, key, card, now) {
         var countdown = countdownAt(S, key);
-        var entry = countdown ? entryNow(countdown, heardOf(countdown.kind), now) : null;
-        return entry ? readingIn(countdown, entry, value) : null;
-    }
-
-    /**
-     * What the watch shows of a countdown's text card now where it shows another card (CardOwner
-     * drawnOf): for an event that's on, While it's on's (drawnFor), "Dentist 12' left".
-     * @param {Object} S Settings. @param {string} key The countdown's setting.
-     * @param {Object} card Its text card. @param {Array<?Object>} readings Its values' readings
-     *   (cardReading). @param {number} now Now, in epoch milliseconds.
-     * @returns {?{slot: Object, readings: Array<?Object>}} That card and its readings; null while
-     *   the watch shows the card itself.
-     */
-    function cardDrawn(S, key, card, readings, now) {
-        var countdown = countdownAt(S, key);
-        var entry = countdown ? entryNow(countdown, heardOf(countdown.kind), now) : null;
-        return entry ? drawnFor(countdown, entry, card, readings, now) : null;
+        var entry = entryNow(countdown, heardOf(countdown.kind), now);
+        var readings = readingsFor(countdown, entry, card, now);
+        return { readings: readings,
+            drawn: entry ? drawnFor(countdown, entry, card, now) : { slot: card, readings: readings } };
     }
 
     /** Every countdown's text card (plugin-value-page.js addOwner). */
     var CARD_OWNER = { words: CARD_WORDS, capOf: cardCap, itemOf: cardItem, nameOf: cardName, footOf: cardFoot,
-        readingOf: cardReading, drawnOf: cardDrawn };
+        shownOf: cardShown };
     KINDS.forEach(function (kind) { pluginValuePage.addOwner(keyOf(kind.id), CARD_OWNER); });
-
-    // The page's reads of a countdown's plugin (askRead), for the userData they came beside: the
-    // kinds asked, so each is read once a page visit.
-    var asks = { ud: null, kinds: {} };
 
     /**
      * Have the phone read a countdown's plugin now (page-messages.js countdownRead,
@@ -987,31 +1026,29 @@
      * while the countdown's dialog is open and it is on (countdown-settings.js wanted: enabled,
      * with a slot ticked): as its dialog opens, and as the user turns it on there (its first slot
      * ticked, Disable cleared, or as it is added). Once a page visit for each kind, only where the
-     * page has a line to the phone. The answer is the countdown's last reading
-     * (userData.countdownValues) and the page draws again; a failure leaves the reading it had.
+     * page has a line to the phone. The answer is the countdown's last reading (heardOf) and the
+     * page draws again; a failure leaves the reading it had.
      * @param {{S: Object, env: Object, dialog: ?string}} ctx The render (PConf.hooks.onRender):
      *   dialog, the root of the dialogs open ('countdown:countdownCalendar').
      * @returns {void}
      */
     function askRead(ctx) {
-        var ud = userData();
         var key = typeof ctx.dialog === 'string' && ctx.dialog.indexOf(DIALOG + ':') === 0
             ? ctx.dialog.slice(DIALOG.length + 1) : null;
-        var countdown = key ? countdownAt(ctx.S, key) : null;
-        var kind = countdown ? countdown.kind : null;
+        var kind = kindByKey(key);
+        var record;
         var line;
-        if (!ud || !kind || !kind.permission || !settings.wanted(countdown)) { return; }
-        if (asks.ud !== ud) { asks = { ud: ud, kinds: {} }; }
+        if (!kind || !kind.permission || !pageUserData() || !settings.wanted(settings.countdownOf(ctx.S, kind.id))) {
+            return;
+        }
+        record = pageAsks();
         line = phoneMessages.shared();
-        if (asks.kinds[kind.id] || !line.available()) { return; }
-        asks.kinds[kind.id] = true;
+        if (record.kinds[kind.id] || !line.available()) { return; }
+        record.kinds[kind.id] = true;
         line.ask({ type: 'countdownRead', kind: kind.id, settings: settings.ownSettings(ctx.S, kind.id) },
             function (answer) {
-                var values;
-                if (typeof answer.at !== 'number' || !Array.isArray(answer.items)) { return; }
-                values = ud.countdownValues && typeof ud.countdownValues === 'object' ? ud.countdownValues : {};
-                values[kind.id] = answer;
-                ud.countdownValues = values;
+                if (!heardIn(answer)) { return; }
+                record.values[kind.id] = answer;
                 pluginValuePage.drawAgain();
             });
     }
@@ -1654,7 +1691,7 @@
      */
     function nameIn(countdown, entry, S, now) {
         var plain = settings.presetSlot(countdown.kind, 0).values.filter(function (v) { return !v.format; })[0];
-        var reading = plain ? readingIn(countdown, entry, plain) : null;
+        var reading = plain ? countdownText.readingIn(countdown, entry, plain, partOf(countdown, entry, now)) : null;
         return reading ? valueFormat.valueText(reading, '', '', catalog.CAPS.LINE_MAX, S, now) : '';
     }
 
@@ -1754,7 +1791,7 @@
         presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
         toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, cardCap: cardCap, cardName: cardName,
         cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
-        updatesFoot: updatesFoot, cardReading: cardReading, readLine: readLine, askRead: askRead
+        updatesFoot: updatesFoot, readLine: readLine
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.CountdownPage = api; }

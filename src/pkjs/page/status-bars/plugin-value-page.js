@@ -264,14 +264,17 @@
      *   card (the settings, the card's key, the value, its name as a slot's card gives it).
      * @property {function(Object, string, Object): string} footOf A value's screen's foot, HTML
      *   (the settings, the card's key, the value).
-     * @property {function(Object, string, ?Object, number): ?Object} [readingOf] The reading a value
-     *   of the card shows now (the settings, the card's key, the value, now in epoch ms); null for
-     *   none. Without it, its values show none.
-     * @property {function(Object, string, Object, Array<?Object>, number): ?{slot: Object, readings: Array<?Object>}}
-     *   [drawnOf] What the watch shows in the card's place now, where it shows another card (the
-     *   settings, the card's key, the card, its values' readings, now in epoch ms): that card and
-     *   its readings, which the card's watch line bakes; null while it shows the card. Without it,
-     *   always the card.
+     * @property {function(Object, string, Object, number): CardShown} shownOf What the card shows
+     *   now (the settings, the card's key, the card or one like it, now in epoch ms).
+     */
+
+    /**
+     * What a text card shows now: the reading each of its values shows (null for none), and what
+     * the watch shows in its place, which the card's watch line bakes: the card with them, or for
+     * an owner's card another card the watch shows in its place, with its readings.
+     * @typedef {Object} CardShown
+     * @property {Array<?Object>} readings
+     * @property {{slot: Object, readings: Array<?Object>}} drawn
      */
 
     // The owners of the text cards that are not a slot's, by their settings keys (addOwner).
@@ -844,7 +847,7 @@
      * brought none: the phone puts none there (a preview's or a test's userData may). The answer
      * is the plugins the dialogs list (userData.plugins), the values read last (pluginValues), the
      * entries the reads brought (pluginInstances) and the countdowns' last readings by kind
-     * (countdownValues, which a countdown's owner reads: CardOwner readingOf): it joins the page's
+     * (countdownValues, which a countdown's owner reads: CardOwner shownOf): it joins the page's
      * userData, beside what the URL brought, and the page draws again. Meanwhile the Plugin value
      * slots' Edit buttons wait (pluginsLoading). At every render (PConf.hooks.onRender), so a line
      * the Pebble app hands over after the page's scripts ran is asked as soon as it is there; once
@@ -867,9 +870,7 @@
                 ud.plugins = answer.plugins;
                 ud.pluginValues = mapIn(answer.values);
                 ud.pluginInstances = mapIn(answer.instances);
-                // A countdown's reading the page has already (its own read: countdown-page.js
-                // askRead) is newer than the phone's last, and stays.
-                ud.countdownValues = Object.assign(mapIn(answer.countdowns), mapIn(ud.countdownValues));
+                ud.countdownValues = mapIn(answer.countdowns);
             }
             drawAgain();
         });
@@ -994,14 +995,14 @@
      *   item where there is one (pageRead, takenEntry), else of the value read last of its source
      *   (userData.pluginValues) while it shows (plugin-values.js shownFrom); null for none. An
      *   owner's value reads the entry its owner picks, not one at a place in the list: its owner
-     *   says its reading (CardOwner readingOf), none where it doesn't.
+     *   says its reading, as the card's with that value alone shows it (CardOwner shownOf).
      */
     function readingOf(S, slot, value, now) {
         var owner = ownerOf(slot.key);
         var source;
         var read;
         var entry;
-        if (owner) { return owner.readingOf ? owner.readingOf(S, slot.key, value, now) : null; }
+        if (owner) { return owner.shownOf(S, slot.key, Object.assign({}, slot, { values: [value] }), now).readings[0]; }
         source = pluginSlots.sourceOfValue(value);
         read = pageRead(source);
         if (read && read.instances) {
@@ -1013,12 +1014,28 @@
     }
 
     /**
-     * @param {Object} S Settings. @param {Object} slot A slot (plugin-value-slots.js slotOf).
+     * @param {Object} S Settings.
+     * @param {Object} slot A slot (plugin-value-slots.js slotOf), or an owner's card (cardSlot).
      * @param {number} now Now, in epoch milliseconds.
-     * @returns {Array<?Object>} The reading each of its values shows now (readingOf).
+     * @returns {CardShown} What it shows now: the reading each of its values shows (readingOf), and
+     *   it with them in its place; an owner's card, what its owner says (CardOwner shownOf).
+     */
+    function shownNow(S, slot, now) {
+        var owner = ownerOf(slot.key);
+        var readings;
+        if (owner) { return owner.shownOf(S, slot.key, slot, now); }
+        readings = slot.values.map(function (value) { return readingOf(S, slot, value, now); });
+        return { readings: readings, drawn: { slot: slot, readings: readings } };
+    }
+
+    /**
+     * @param {Object} S Settings.
+     * @param {Object} slot A slot (plugin-value-slots.js slotOf), or an owner's card (cardSlot).
+     * @param {number} now Now, in epoch milliseconds.
+     * @returns {Array<?Object>} The reading each of its values shows now (shownNow).
      */
     function readingsOf(S, slot, now) {
-        return slot.values.map(function (value) { return readingOf(S, slot, value, now); });
+        return shownNow(S, slot, now).readings;
     }
 
     /**
@@ -1187,17 +1204,16 @@
      * (status-line-catalog.js textCapOf), how many of them it takes, and whether the slot cuts it
      * (it differs from the text at a whole line's bytes); in the Icon look, that the icon shows
      * alone, or '--' beside it while its value has no reading.
-     * @param {Object} S Settings. @param {Object} slot The slot (plugin-value-slots.js slotOf).
-     * @param {Array<?Object>} readings Its values' readings (readingsOf).
+     * @param {Object} S Settings.
+     * @param {{slot: Object, readings: Array<?Object>}} drawn What the watch shows in the slot's
+     *   place (CardShown drawn): the slot (plugin-value-slots.js slotOf) and its values' readings,
+     *   or for an owner's card the card the watch shows in its place where it shows another.
      * @param {string} slotKey Its settings key. @param {number} now Now, in epoch ms.
-     * @returns {string} HTML. An owner's card's at the bytes its owner gives (CardOwner capOf), of
-     *   the card the watch shows in its place where it shows another (CardOwner drawnOf).
+     * @returns {string} HTML. An owner's card's at the bytes its owner gives (CardOwner capOf).
      */
-    function watchOf(S, slot, readings, slotKey, now) {
+    function watchOf(S, drawn, slotKey, now) {
         var owner = ownerOf(slotKey);
         var cap = owner ? owner.capOf(S, slotKey) : catalog.textCapOf(slotKey);
-        var drawn = (owner && owner.drawnOf && owner.drawnOf(S, slotKey, slot, readings, now))
-            || { slot: slot, readings: readings };
         var baked = pluginText.bakeSlot(drawn.slot, drawn.readings, cap, S, now);
         var cut;
         if (!pluginValues.printsText(drawn.slot)) { return baked.text ? ICON_WAITS : ICON_ALONE; }
@@ -1266,7 +1282,8 @@
         var words = wordsFor(slotKey);
         var slot = cardSlot(S, slotKey);
         var now = Date.now();
-        var readings = readingsOf(S, slot, now);
+        var shown = shownNow(S, slot, now);
+        var readings = shown.readings;
         var chips = slot.values.map(function (value) { return chipIn(S, slotKey, value); });
         var prints = pluginValues.printsText(slot);
         var full = addWhy(S, slotKey, slot);
@@ -1278,7 +1295,7 @@
             }),
             pieces: prints ? valueCards.fieldPieces(slot.text, slot.values.length, function (n) { return chips[n - 1]; })
                 : null,
-            watch: watchOf(S, slot, readings, slotKey, now),
+            watch: watchOf(S, shown.drawn, slotKey, now),
             help: full || (prints ? words.help : ''),
             takeOut: 'pluginValueTakeOut',
             screen: SCREEN,

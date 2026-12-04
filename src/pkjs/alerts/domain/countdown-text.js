@@ -6,8 +6,12 @@
 // seconds the watch writes (SECONDS_TEXT_MAX). countdown-wire.js packs the entries with them, and
 // the settings page's Alert text measures its text with capOf as countdown-entries.js bakes it.
 //
-// And the text an event shows while it's on (onCard: While it's on's Time left or End time), which
-// countdown-entries.js bakes for the watch and the settings page's previews show in its place.
+// And what an entry of a countdown shows in each of its windows (countdown-entries.js partsOf),
+// which countdown-entries.js bakes for the watch and the settings page's previews show as the
+// watch draws it: until when an event shows while it's on (endOf), the reading of each value of a
+// text card (readingIn: a paused timer's time left in words), and the card itself (cardOf), or
+// for an event while it's on the text While it's on shows in its place (onCard: Time left or End
+// time).
 //
 // LOCKSTEP: src/c/appendix/countdown.h (COUNTDOWN_TEXT_MAX, COUNTDOWN_ELASTIC,
 // COUNTDOWN_SECONDS_TEXT_MAX), which test/alerts/domain/countdown-wire.test.js reads through
@@ -19,6 +23,8 @@
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
     var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
     var plugins = node ? require('./countdown-plugins.js') : window.CountdownPlugins;
+
+    var MINUTE_MS = 60 * 1000;
 
     /** The most bytes a countdown's text takes, on the wire and as the watch shows it. */
     var TEXT_MAX = 32;
@@ -57,6 +63,58 @@
     }
 
     /**
+     * @param {Object} countdown A countdown (its While it's on).
+     * @param {Object} item One of its entries kept (countdown-reads.js heard), or as the settings
+     *   page has it.
+     * @returns {?number} When the entry's event ends, where the countdown shows it while it's on
+     *   (showsWhileOn: not with Hide, even for an end heard before Hide was picked); null for none,
+     *   and for a paused one.
+     */
+    function endOf(countdown, item) {
+        return showsWhileOn(countdown) && item.to !== null && typeof item.end === 'number' ? item.end : null;
+    }
+
+    /**
+     * @param {string} text Words.
+     * @returns {Object} A reading of them alone (plugin-value-reads.js FIELDS), which a token prints
+     *   as they are.
+     */
+    function wordsReading(text) {
+        return { short: text, time: null, number: null, unit: null, state: null, long: null };
+    }
+
+    /**
+     * @param {Object} countdown A countdown: its kind and Count down to.
+     * @param {?Object} value A value of a text card of its (plugin-value-slots.js SlotValue), or null.
+     * @param {string} part The window the entry shows in (countdown-entries.js partsOf): 'before',
+     *   'on' or 'paused'.
+     * @returns {boolean} Whether the value is a paused entry's time left: the time counted to, while
+     *   the entry is paused.
+     */
+    function isTimeLeft(countdown, value, part) {
+        return part === 'paused' && plugins.propertyOf(countdown, value) === countdown.to.id;
+    }
+
+    /**
+     * @param {Object} countdown A countdown: its kind and Count down to.
+     * @param {Object} item One of its entries kept, or as the settings page has it.
+     * @param {?Object} value A value of a text card of its (plugin-value-slots.js SlotValue), or null.
+     * @param {string} part The window the entry shows in: 'before', 'on' or 'paused'.
+     * @returns {?Object} The entry's reading of the property the value reads (countdown-plugins.js
+     *   propertyOf); while the entry is paused, the time it counts down to as the time left in
+     *   words, as the watch shows it (isTimeLeft). Null for none.
+     */
+    function readingIn(countdown, item, value, part) {
+        var property = plugins.propertyOf(countdown, value);
+        var readings = item.readings && typeof item.readings === 'object' ? item.readings : {};
+        if (property === null) { return null; }
+        if (isTimeLeft(countdown, value, part)) {
+            return wordsReading(valueFormat.untilText(Math.ceil(item.left / MINUTE_MS)));
+        }
+        return Object.prototype.hasOwnProperty.call(readings, property) ? readings[property] || null : null;
+    }
+
+    /**
      * The text card an event shows while it's on: its name, the card's first value of words, and
      * the time left to its end (Time left: "Dentist 12' left") or its end's time (End time:
      * "Dentist to 14:30"); without a name, that alone ("12' left").
@@ -88,6 +146,30 @@
         };
     }
 
+    /**
+     * The text card an entry of a countdown shows in one of its windows, the reading of each of its
+     * values, and its name: the card itself (readingIn: the time counted to as the time left in
+     * words while paused); for an event while it's on, the card While it's on shows in its place
+     * (onCard).
+     * @param {Object} countdown A countdown.
+     * @param {Object} card A text card of its (plugin-value-slots.js SlotModel): its own, or one of
+     *   its kind's presets.
+     * @param {Object} item One of its entries kept, or as the settings page has it.
+     * @param {string} part The window it shows in (countdown-entries.js partsOf): 'before', 'on' or
+     *   'paused'.
+     * @returns {{slot: Object, readings: Array<?Object>, name: number}} The card and its readings.
+     *   Its name is the place of its first value of words, a paused time left aside; -1 for none.
+     */
+    function cardOf(countdown, card, item, part) {
+        var name = -1;
+        var readings = card.values.map(function (value, i) {
+            var reading = readingIn(countdown, item, value, part);
+            if (name === -1 && !isTimeLeft(countdown, value, part) && valueFormat.shapeOf(reading) === 'text') { name = i; }
+            return reading;
+        });
+        return part === 'on' ? onCard(countdown, card, readings, item.end) : { slot: card, readings: readings, name: name };
+    }
+
     var api = {
         TEXT_MAX: TEXT_MAX,
         ELASTIC: ELASTIC,
@@ -95,7 +177,10 @@
         ALWAYS_ROOM: ALWAYS_ROOM,
         capOf: capOf,
         showsWhileOn: showsWhileOn,
-        onCard: onCard
+        endOf: endOf,
+        readingIn: readingIn,
+        onCard: onCard,
+        cardOf: cardOf
     };
 
     if (typeof module !== 'undefined' && module.exports) {
