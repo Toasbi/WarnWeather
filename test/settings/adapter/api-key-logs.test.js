@@ -66,6 +66,24 @@ test('redactForLog masks each slot\'s Plugin value values and slot text: another
   assert.equal(blob.statusTopLeftPluginValueValues, values, 'the real blob keeps the values');
 });
 
+test('redactForLog masks each countdown\'s text card: the user\'s words and what it reads', () => {
+  const claySettings = loadClaySettings();
+  const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+  const countdowns = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+  const blob = { countdownCalendarPluginValueText: 'Dentist in {1}',
+    countdownCalendarPluginValueValues: countdowns.storedPreset(plugins.kindOf('calendar')).values,
+    countdownFlightsPluginValueText: '', countdownCalendarPluginValueLook: 'both', countdownCalendar: '!top.1' };
+  assert.deepEqual(claySettings.redactForLog(blob), { countdownCalendarPluginValueText: '<set>',
+    countdownCalendarPluginValueValues: '<set>', countdownFlightsPluginValueText: '',
+    countdownCalendarPluginValueLook: 'both', countdownCalendar: '!top.1' });
+  assert.equal(blob.countdownCalendarPluginValueText, 'Dentist in {1}', 'the real blob keeps the text');
+  plugins.KINDS.forEach((kind) => {
+    const key = countdowns.keyOf(kind.id);
+    const out = claySettings.redactForLog({ [key + 'PluginValueText']: 'x', [key + 'PluginValueValues']: 'y' });
+    assert.deepEqual(out, { [key + 'PluginValueText']: '<set>', [key + 'PluginValueValues']: '<set>' }, kind.id);
+  });
+});
+
 test('redactForLog masks the plugins\' Updates: which other apps\' plugins the slots read', () => {
   const claySettings = loadClaySettings();
   const every = '6f1b8c2e-1d2a-4c3b-9e8f-0a1b2c3d4e5f=15~a4b3c2d1-0000-4000-8000-123456789abc=60';
