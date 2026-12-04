@@ -1,7 +1,8 @@
 'use strict';
 // plugin-reader.js: the wrapper over Pebble.subscribeToSource. Its failures are values,
 // never throws; readOnce ends on the first answer that brings what it asks for (or a moment
-// after one that does not), a failure or the timeout, exactly once.
+// after one that does not), a failure or the timeout, exactly once. And permissionOf, the
+// Pebble app's word on a permission (Pebble.permissions.query), once, null where it has none.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const pluginReader = require('../../../src/pkjs/status-bars/adapter/plugin-reader.js');
@@ -789,4 +790,54 @@ test('plugins: the Pebble app\'s list of the plugins on the phone; [] where it h
   assert.deepEqual(pluginReader.plugins({ enumeratePlugins: () => { throw new Error('bridge'); } }), []);
   ['[]', null, undefined, {}].forEach((bad) =>
     assert.deepEqual(pluginReader.plugins({ enumeratePlugins: () => bad }), [], JSON.stringify(bad)));
+});
+
+/**
+ * Ask permissionOf, and wait for what it hands over.
+ * @param {?Object} pebble The Pebble object.
+ * @returns {Promise<{answers: Array<?string>, now: Array<?string>, asked: Array<string>}>} Its
+ *   answers, those it gave at once, and the permissions the Pebble app was asked about.
+ */
+async function permissionOf(pebble) {
+  const answers = [];
+  pluginReader.permissionOf(pebble, 'Calendar', (state) => { answers.push(state); });
+  const now = answers.slice();
+  await new Promise((resolve) => setImmediate(resolve));
+  return { answers: answers, now: now, asked: pebble && pebble.asked ? pebble.asked : [] };
+}
+
+/**
+ * @param {function(string): *} query What Pebble.permissions.query does.
+ * @returns {Object} A Pebble object with that query, which records each permission it is asked about.
+ */
+function asking(query) {
+  const pebble = { asked: [] };
+  pebble.permissions = { query: (name) => { pebble.asked.push(name); return query(name); } };
+  return pebble;
+}
+
+test('permissionOf: the Pebble app\'s word on a permission, once, as it comes', async () => {
+  for (const state of ['granted', 'prompt', 'denied']) {
+    const got = await permissionOf(asking(() => Promise.resolve(state)));
+    assert.deepEqual([got.now, got.answers, got.asked], [[], [state], ['Calendar']], state);
+  }
+});
+
+test('permissionOf: null, as a Pebble app without the query: at once where it has none, else as its query fails',
+  async () => {
+    for (const pebble of [null, {}, { permissions: {} }, { permissions: { query: 'no' } }]) {
+      const got = await permissionOf(pebble);
+      assert.deepEqual([got.now, got.answers], [[null], [null]], JSON.stringify(pebble));
+    }
+    assert.deepEqual((await permissionOf(asking(() => Promise.reject(new Error('no'))))).answers, [null], 'rejected');
+    assert.deepEqual((await permissionOf(asking(() => { throw new Error('no'); }))).answers, [null], 'thrown');
+    assert.deepEqual((await permissionOf(asking(() => 'granted'))).answers, [null], 'no promise');
+    for (const state of ['allowed', '', null, 'constructor']) {
+      assert.deepEqual((await permissionOf(asking(() => Promise.resolve(state)))).answers, [null], String(state));
+    }
+  });
+
+test('permissionOf: a thenable that answers twice hands over its first answer alone', async () => {
+  const twice = { then: (ok, no) => { ok('prompt'); ok('granted'); no(new Error('late')); } };
+  assert.deepEqual((await permissionOf(asking(() => twice))).answers, ['prompt']);
 });

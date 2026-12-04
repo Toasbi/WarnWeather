@@ -1,11 +1,12 @@
 'use strict';
 // The countdown alerts' plugins, read (countdown-source.js, docs/adr/0010): which countdowns read,
 // what is kept of an answer, what the watch is sent, the timer's own checks, and the Pebble app's
-// Calendar, which pushes its changes. When a check is due is countdown-reads.test.js'; what an
-// entry holds, countdown-entries.test.js'; how a read runs, plugin-read-schedule.test.js'.
+// Calendar, which pushes its changes once the Pebble app says the permission is granted. When a
+// check is due is countdown-reads.test.js'; what an entry holds, countdown-entries.test.js'; how a
+// read runs, plugin-read-schedule.test.js'.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fakePebble, heldTimers } = require('../../helpers/plugin-host.js');
+const { fakePebble, permissionQueries, heldTimers } = require('../../helpers/plugin-host.js');
 
 // AGENTS.md: a module that touches storage needs `global.localStorage` mocked BEFORE the
 // watch modules load. One store object, emptied in place.
@@ -20,6 +21,7 @@ const countdownSource = require('../../../src/pkjs/alerts/adapter/countdown-sour
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const KEYS = require('../../../src/pkjs/settings/domain/storage-keys.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 
 // Every line logged, kept for the test that no answer is.
 const logged = [];
@@ -327,3 +329,129 @@ test('nothing of a plugin\'s answer is logged', () => {
     assert.ok(!/LX318|London|Dentist/.test(line), line);
   }
 });
+
+/**
+ * Start the source in a Pebble app that says what a permission would get (permissionQueries).
+ * @param {Object} [opts] boot's options.
+ * @returns {Object} boot's handle, with .queries: the Pebble app's queries, as they are made.
+ */
+function bootAsking(opts) {
+  const pebble = fakePebble();
+  const queries = permissionQueries(pebble);
+  const h = boot(Object.assign({ settings: only('calendar') }, opts || {}, { pebble: pebble }));
+  h.queries = queries;
+  return h;
+}
+
+/**
+ * The settings page's read of the Calendar countdown as the settings have it (readForPage).
+ * @param {Object} settings Settings.
+ * @returns {Array<Array>} Its answers, as they come: [value, code] each.
+ */
+function pageRead(settings) {
+  const answers = [];
+  countdownSource.readForPage(settingsLib.countdownOf(settings, 'calendar'), (value, code) => {
+    answers.push([value, code]);
+  });
+  return answers;
+}
+
+test('the Calendar asks the Pebble app first, and subscribes once the permission is granted', () => {
+  const h = bootAsking();
+  assert.deepEqual(h.queries.map((q) => q.permission), ['Calendar'], 'asked at the start');
+  assert.equal(subsOf(h, CALENDAR).length, 0, 'not before the answer');
+  h.queries[0].answer('granted');
+  assert.equal(subsOf(h, CALENDAR).length, 1);
+  assert.deepEqual(countdownSource.waitsForPage(), {});
+  countdownSource.onTick();
+  countdownSource.refresh();
+  assert.equal(h.queries.length, 1, 'granted: not asked again');
+  assert.equal(subsOf(h, CALENDAR).length, 1);
+  const flights = bootAsking({ settings: only('flights') });
+  assert.equal(flights.queries.length, 0, 'a source that asks for no permission: no query');
+});
+
+test('the Calendar while the Pebble app would ask: it waits, and after a read of the settings page it asks again',
+  () => {
+    const h = bootAsking();
+    h.queries[0].answer('prompt');
+    assert.equal(subsOf(h, CALENDAR).length, 0, 'no subscription: the Pebble app would ask with a notification');
+    assert.deepEqual(countdownSource.waitsForPage(), { calendar: 'prompt' });
+    countdownSource.onTick();
+    h.clock += 60 * MIN;
+    countdownSource.onTick();
+    assert.equal(h.queries.length, 1, 'not at a tick');
+    const answers = pageRead(h.settings);
+    assert.equal(subsOf(h, CALENDAR).length, 1, 'the page\'s read, under which the Pebble app asks');
+    assert.equal(h.queries.length, 1, 'while it reads');
+    subsOf(h, CALENDAR)[0].push(calendar([['a', 'Dentist', NOON + 70 * MIN, NOON + 80 * MIN]]));
+    assert.equal(answers[0][0].items[0].id, 'a', 'allowed: the page has its value');
+    assert.equal(h.queries.length, 2, 'asked again after the read');
+    h.queries[1].answer('granted');
+    assert.equal(subsOf(h, CALENDAR).length, 2, 'subscribed');
+    assert.deepEqual(countdownSource.waitsForPage(), {});
+    const refused = bootAsking();
+    refused.queries[0].answer('prompt');
+    pageRead(refused.settings);
+    subsOf(refused, CALENDAR)[0].fail('PERMISSION_DENIED');
+    assert.equal(refused.queries.length, 2, 'asked again after a read that failed too');
+    refused.queries[1].answer('denied');
+    assert.deepEqual(countdownSource.waitsForPage(), { calendar: 'denied' });
+    assert.equal(subsOf(refused, CALENDAR).length, 1, 'the page\'s read alone');
+  });
+
+test('the Calendar refused: it waits and drops what it heard, and asks again at a save', () => {
+  const h = bootAsking();
+  h.queries[0].answer('granted');
+  subsOf(h, CALENDAR)[0].push(calendar([['a', 'Dentist', NOON + 10 * MIN, NOON + 20 * MIN]]));
+  assert.equal(countdownSource.entriesNow().length, 2);
+  const later = bootAsking({ keepStorage: true, clock: NOON + MIN });
+  assert.equal(countdownSource.entriesNow().length, 2, 'what storage keeps, until the Pebble app answers');
+  const told = later.changes;
+  later.queries[0].answer('denied');
+  assert.deepEqual(countdownSource.entriesNow(), [], 'its value dropped, as a refused one is');
+  assert.equal(later.changes, told + 1, 'and the watch told');
+  assert.equal(JSON.parse(storage[KEYS.COUNTDOWN_VALUES] || '{}').calendar, undefined, 'storage keeps none');
+  assert.equal(subsOf(later, CALENDAR).length, 0);
+  assert.deepEqual(countdownSource.waitsForPage(), { calendar: 'denied' });
+  countdownSource.refresh();
+  assert.equal(later.queries.length, 2, 'asked again at a save');
+  later.queries[1].answer('granted');
+  assert.equal(subsOf(later, CALENDAR).length, 1);
+});
+
+test('a Pebble app that can\'t say subscribes the Calendar at once, as it did before it could; so does a failed query',
+  () => {
+    const h = boot({ settings: only('calendar') });
+    assert.equal(subsOf(h, CALENDAR).length, 1);
+    assert.deepEqual(countdownSource.waitsForPage(), {});
+    const failed = bootAsking();
+    failed.queries[0].fail();
+    assert.equal(subsOf(failed, CALENDAR).length, 1);
+    assert.deepEqual(countdownSource.waitsForPage(), {});
+  });
+
+test('an answer the Calendar\'s lane no longer waits for is ignored: stopped, another read, or asked again since',
+  () => {
+    const settings = only('calendar');
+    const h = bootAsking({ settings: settings });
+    settings[settingsLib.keyOf('calendar')] = '1';
+    countdownSource.refresh();
+    h.queries[0].answer('granted');
+    assert.equal(subsOf(h, CALENDAR).length, 0, 'disabled before the answer');
+    const again = bootAsking();
+    countdownSource.refresh();
+    assert.equal(again.queries.length, 2, 'asked again at a save while its first query is out');
+    again.queries[0].answer('granted');
+    assert.equal(subsOf(again, CALENDAR).length, 0, 'an older query\'s answer');
+    again.queries[1].answer('prompt');
+    assert.deepEqual(countdownSource.waitsForPage(), { calendar: 'prompt' });
+    const other = bootAsking();
+    const keys = catalog.pluginValueKeys(settingsLib.keyOf('calendar'));
+    const alone = settingsLib.storedPreset(plugins.kindOf('calendar'), 2);
+    other.settings[keys.text] = alone.text;
+    other.settings[keys.values] = alone.values;
+    countdownSource.onTick();
+    other.queries[0].answer('granted');
+    assert.equal(subsOf(other, CALENDAR).length, 0, 'an answer for what the lane read before its card changed');
+  });

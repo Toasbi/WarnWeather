@@ -7,6 +7,7 @@
 //     lists the plugins it is given, and holds a read's timeout for the test to fire. The fake
 //     for a reader that stays subscribed, which answers the latest request, is fake-battery.js
 //     fakePluginPebble.
+//   - The Pebble app's permission query, answered by the test (permissionQueries).
 //   - A plugin's reading as the reader hands it over (reading), and the Pebble app's
 //     Preferences plugin with the user's complications: its source's declaration, its answer,
 //     the plugins the complications' readings come from and the permissions an app declares.
@@ -38,6 +39,26 @@ function fakePebble(plugins) {
     return { unsubscribe: () => { sub.unsubscribed += 1; } };
   };
   return pebble;
+}
+
+/**
+ * Give a fake Pebble object the Pebble app's permission query (Pebble.permissions.query), each
+ * answer given by the test, when it likes and in any order.
+ * @param {Object} pebble A fake Pebble object (fakePebble).
+ * @returns {Array<{permission: string, answer: function(string): void, fail: function(): void}>}
+ *   The queries, as they are made: the permission asked about, and its answer or its failure.
+ */
+function permissionQueries(pebble) {
+  const queries = [];
+  pebble.permissions = { query: (permission) => {
+    const query = { permission: permission, answer: null, fail: null };
+    queries.push(query);
+    return { then: (ok, no) => {
+      query.answer = ok;
+      query.fail = () => no(new Error('The query failed'));
+    } };
+  } };
+  return queries;
 }
 
 /**
@@ -117,6 +138,6 @@ const PLUGINS = [
   { uuid: 'c', name: 'Calendar', sources: [{ category: 'calendar', items: ['event'], callerPermissions: ['Calendar'] }] }];
 
 module.exports = {
-  fakePebble, heldTimers, reading, PERMS, COMPLICATIONS_SOURCE, preferencesPlugin, complicationPlace,
-  complicationsAnswer, PLUGINS
+  fakePebble, permissionQueries, heldTimers, reading, PERMS, COMPLICATIONS_SOURCE, preferencesPlugin,
+  complicationPlace, complicationsAnswer, PLUGINS
 };

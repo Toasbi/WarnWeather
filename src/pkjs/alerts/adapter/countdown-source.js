@@ -10,7 +10,12 @@
 //
 // The Pebble app's own Calendar pushes its changes instead (liveLane): a subscription stays while
 // its countdown may show (plugin-reader.js watch), and runs no other app's script. Its last update
-// is held here, so the next event shows once the one before is over, with no update between.
+// is held here, so the next event shows once the one before is over, with no update between. It
+// subscribes only once the Pebble app says the Calendar permission is granted (plugin-reader.js
+// permissionOf, which asks the user nothing), or in a Pebble app that can't say: a subscription
+// the user hasn't allowed has the Pebble app ask with a notification on the phone and the watch.
+// The settings ask for it while they're open (readForPage), and a lane that waits asks the Pebble
+// app again after their read, at a save and at a start, never at a tick.
 //
 // When what a countdown sends the watch changes, with a read or with the time, the scheduler is
 // told (onChange: channel-scheduler.js onCountdownsChanged), which sends every countdown's entries
@@ -21,10 +26,11 @@
 // A check faster than the scheduler's minute tick (Timer's 30 s while one runs) runs on a timer of
 // the source's own, armed only while such a lane reads (armTimer). Its reads are its own, never
 // joined with a Plugin value slot's read of the same plugin. The settings page shows each
-// countdown's last reading, the lanes' values handed over as it opens (forPage), and has a
-// countdown whose plugin asks for a permission read while it is open (readForPage: its lane's
-// value where the lane holds one of the same read, else a read of its own, in time for the page's
-// question). Nothing of a plugin's answer is logged: it is another app's data.
+// countdown's last reading, the lanes' values handed over as it opens (forPage) with which lanes
+// wait for the Pebble app's OK and why (waitsForPage), and has a countdown whose plugin asks for a
+// permission read while it is open (readForPage: its lane's value where the lane holds one of the
+// same read, else a read of its own, in time for the page's question). Nothing of a plugin's
+// answer is logged: it is another app's data.
 //
 // ES5 only (aplite's JavaScriptCore): var + function, and never *construct* a Promise.
 
@@ -48,6 +54,17 @@ var ENDS = { PLUGIN_UNAVAILABLE: true, INVALID_REQUEST: true };
 
 /** The failure that drops what the Calendar's subscription heard while it stays. */
 var REFUSED = 'PERMISSION_DENIED';
+
+/**
+ * What a lane whose source asks for a permission knows of it (liveLane): nothing yet, and a query
+ * out (plugin-reader.js permissionOf). Its other words are the Pebble app's: 'granted', and
+ * 'prompt' or 'denied' (WAITS), or null where the Pebble app has no query.
+ */
+var NOT_ASKED = 'notAsked';
+var ASKING = 'asking';
+
+/** The Pebble app's words on the permission that keep a lane waiting, unsubscribed. */
+var WAITS = { prompt: true, denied: true };
 
 /**
  * How long the settings page's read waits for the plugin (readForPage): the page's question is
@@ -188,12 +205,24 @@ function laneSpec(lane) {
 
 /**
  * The lane of a countdown the Pebble app's own plugin pushes (its Calendar's), in
- * plugin-read-schedule.js create's shape (load, onTick, refresh, join, stop, value): a
- * subscription that stays while the countdown may show, made again where what it reads changes,
- * and after it ended at a save only. Each update is the value (countdown-reads.js heard); the last
- * is held, and heard again when the entry kept first is over. A plugin that is gone drops the
- * value and ends the subscription; a refused permission drops the value and keeps it, as the
- * Pebble app answers once the user allows it; any other failure keeps the value.
+ * plugin-read-schedule.js create's shape (load, onTick, refresh, join, stop, value), with
+ * askAgain and waits: a subscription that stays while the countdown may show, made again where
+ * what it reads changes, and after it ended at a save only. Each update is the value
+ * (countdown-reads.js heard); the last is held, and heard again when the entry kept first is over.
+ * A plugin that is gone drops the value and ends the subscription; a refused permission drops the
+ * value and keeps it, as the Pebble app answers once the user allows it; any other failure keeps
+ * the value.
+ *
+ * Where its source asks for a permission (countdown-plugins.js permission), the lane first asks
+ * the Pebble app what reading it would get (plugin-reader.js permissionOf), which asks the user
+ * nothing: it subscribes once the answer is 'granted', or null (a Pebble app with no query, as
+ * before it had one). While the Pebble app would ask the user ('prompt'), or the user refused it
+ * ('denied'), it waits (WAITS): no subscription, which would have the Pebble app ask with a
+ * notification on the phone and the watch, and no value, as a refused one has none. The settings
+ * ask for the OK while they're open (countdown-page-read.js). The lane asks at its first look (a
+ * start, or the save that made it), and while it waits, again at a save and after a read of the
+ * settings page (askAgain), never at a tick; an answer comes too late once the lane stopped, reads
+ * another key, or asked again since.
  * @param {{countdown: Object, schedule: ?Object}} lane The lane.
  * @returns {Object} The lane's schedule.
  */
@@ -208,6 +237,11 @@ function liveLane(lane) {
     // Its last update, while it stands.
     var last = null;
     var stopped = false;
+    // What the lane knows of the permission its source asks for (NOT_ASKED, ASKING, or the Pebble
+    // app's answer); null for a source that asks for none, as for a Pebble app with no query.
+    var permission = lane.countdown.kind.permission ? NOT_ASKED : null;
+    // The queries sent: only the last one's answer is heard.
+    var queries = 0;
 
     /**
      * @param {?Object} next The value heard (countdown-reads.js valueOf's), or null for none.
@@ -260,7 +294,54 @@ function liveLane(lane) {
     }
 
     /**
-     * A look, a tick's or a save's: the subscription in line with what the lane reads, the last
+     * @returns {boolean} Whether the lane may subscribe: its source asks for no permission, or the
+     *   Pebble app granted it, or has no query (null).
+     */
+    function allowed() {
+        return permission === null || permission === 'granted';
+    }
+
+    /**
+     * The subscription in line with the permission: made where the lane may read and has none of
+     * what it reads (or one that ended, at a save), else none; while it waits (WAITS), no value.
+     * @param {{key: string, request: Object}} want What the lane reads.
+     * @param {boolean} fromSave Whether the settings were just saved.
+     * @returns {void}
+     */
+    function follow(want, fromSave) {
+        if (allowed()) {
+            if (made !== want.key || (ended && fromSave)) { subscribe(want); }
+            return;
+        }
+        end();
+        made = null;
+        if (WAITS[permission] === true) {
+            last = null;
+            keep(null);
+        }
+    }
+
+    /**
+     * Ask the Pebble app what reading the lane's source would get (plugin-reader.js
+     * permissionOf), and follow its answer, unless the lane stopped, reads another key or asked
+     * again before it came.
+     * @param {{key: string, request: Object}} want What the lane reads.
+     * @returns {void}
+     */
+    function query(want) {
+        var sent = ++queries;
+        permission = ASKING;
+        pluginReader.permissionOf(pluginReader.pebbleOf(deps), lane.countdown.kind.permission, function (state) {
+            if (stopped || sent !== queries || wantOf(lane).key !== want.key) { return; }
+            permission = state;
+            console.log(NAME + ': the permission is ' + (state === null ? 'not known' : state) + '.');
+            follow(want, false);
+        });
+    }
+
+    /**
+     * A look, a tick's or a save's: the subscription in line with what the lane reads and with
+     * the permission (asked at the first look, and again at a save while it waits), the last
      * update heard again once the entry kept first is over, and what changed with the time owed.
      * @param {boolean} fromSave Whether the settings were just saved.
      * @returns {void}
@@ -271,7 +352,8 @@ function liveLane(lane) {
         var now;
         if (stopped) { return; }
         if (value && value.source !== want.key) { keep(null); }
-        if (made !== want.key || (ended && fromSave)) { subscribe(want); }
+        if (permission === NOT_ASKED || (fromSave && !allowed())) { query(want); }
+        follow(want, fromSave);
         at = nowMs();
         if (last && value && countdownReads.showsUntil(value.items[0]) <= at) {
             keep(spec.heard(last, want, at).value);
@@ -295,7 +377,13 @@ function liveLane(lane) {
             stopped = true;
             end();
         },
-        value: function () { return value; }
+        value: function () { return value; },
+        // After a read of the settings page: a waiting lane asks the Pebble app again.
+        askAgain: function () {
+            if (!stopped && permission !== NOT_ASKED && !allowed()) { query(wantOf(lane)); }
+        },
+        // Why it waits: 'prompt' or 'denied' (WAITS); null where it doesn't.
+        waits: function () { return WAITS[permission] === true ? permission : null; }
     };
 }
 
@@ -426,11 +514,39 @@ function forPage() {
 }
 
 /**
+ * Which countdowns wait for the Pebble app's OK to read their source (liveLane), for the settings
+ * page as it asks for its plugins (status-bars/adapter/plugin-value-page-list.js; the page keeps
+ * them as userData.countdownWaits): 'prompt' where reading would have the Pebble app ask the user,
+ * 'denied' where the user refused it, by the countdown's kind.
+ * @returns {Object<string, string>} The waits; {} for none, and before init.
+ */
+function waitsForPage() {
+    var out = {};
+    Object.keys(lanes).forEach(function (id) {
+        var why = typeof lanes[id].schedule.waits === 'function' ? lanes[id].schedule.waits() : null;
+        if (why) { out[id] = why; }
+    });
+    return out;
+}
+
+/**
+ * After a read of the settings page, a countdown's lane that waits for the Pebble app's OK asks
+ * it again (liveLane askAgain): the Pebble app may just have asked the user for it.
+ * @param {string} id The countdown's kind.
+ * @returns {void}
+ */
+function askAgain(id) {
+    var lane = Object.prototype.hasOwnProperty.call(lanes, id) ? lanes[id] : null;
+    if (lane && typeof lane.schedule.askAgain === 'function') { lane.schedule.askAgain(); }
+}
+
+/**
  * A countdown's value for the settings page (countdown-page-read.js): its lane's, where its lane
  * holds one of what the page's countdown reads (countdown-reads.js keyOf); else its plugin read now,
  * once (plugin-reader.js readOnce), with the read its lane makes (countdown-reads.js requestOf),
- * heard as its lane hears it, PAGE_READ_MS at most. Its lane, if it has one, is left as it is.
- * Another app's data: never logged.
+ * heard as its lane hears it, PAGE_READ_MS at most. Its lane, if it has one, is left as it is,
+ * but one that waits for the Pebble app's OK asks again after the read, whatever its outcome
+ * (askAgain). Another app's data: never logged.
  * @param {Object} countdown The countdown as the page has it (countdown-settings.js Countdown).
  * @param {function(?Object, ?string): void} done Called once: with its value (countdown-reads.js
  *   valueOf's; no entry where none counts) and null, or with null and the failure's code
@@ -455,10 +571,11 @@ function readForPage(countdown, done) {
         var at = nowMs();
         if (!envelope) {
             done(null, fail.code);
-            return;
+        } else {
+            done(valueHeard(countdown, envelope, want, at, null)
+                || { source: want.key, at: at, validUntil: pluginReader.validUntilOf(envelope), items: [] }, null);
         }
-        done(valueHeard(countdown, envelope, want, at, null)
-            || { source: want.key, at: at, validUntil: pluginReader.validUntilOf(envelope), items: [] }, null);
+        askAgain(countdown.kind.id);
     }, Object.assign({}, deps.timers, { timeoutMs: PAGE_READ_MS }));
 }
 
@@ -471,5 +588,6 @@ module.exports = {
     refresh: function () { if (deps) { look(true); } },
     entriesNow: entriesNow,
     forPage: forPage,
+    waitsForPage: waitsForPage,
     readForPage: readForPage
 };

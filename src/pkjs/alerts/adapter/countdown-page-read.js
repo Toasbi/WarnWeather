@@ -5,8 +5,10 @@
 // kind whose source the Pebble app asks the user for a permission to read (countdown-plugins.js
 // permission: its own Calendar's). The Pebble app asks at the read, and while the page is open it
 // asks under the page ("WarnWeather wants to read your calendar", with Review), as the user turns
-// the countdown on, not with a notification on the phone and the watch at the read after Save.
-// A permission the user refused is not asked again: the read fails with PERMISSION_DENIED. Never
+// the countdown on, or as the page opens where the countdown's lane waits for that OK
+// (countdown-source.js waitsForPage), not with a notification on the phone and the watch. After
+// the read, a lane that waits asks the Pebble app again, and subscribes once it is granted. A
+// permission the user refused is not asked again: the read fails with PERMISSION_DENIED. Never
 // another kind's plugin: a read of another app's plugin runs its script, and that app's own
 // permissions the user hasn't answered come up as notifications.
 //

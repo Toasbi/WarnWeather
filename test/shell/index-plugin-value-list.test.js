@@ -153,7 +153,7 @@ function boot(t, platform, plugins, seed) {
   }, plugins ? { subscribeToSource: (config) => {
     subs.push(config);
     return { unsubscribe: () => {} };
-  } } : {});
+  } } : {}, seed && seed.permission ? { permissions: { query: () => Promise.resolve(seed.permission) } } : {});
   global.XMLHttpRequest = function () {
     this.open = () => {};
     this.setRequestHeader = () => {};
@@ -245,6 +245,36 @@ test('the page\'s ask brings the countdowns\' values last heard, by kind, on a w
 
 test('the page\'s ask brings no countdown\'s value on a watch that shows none', (t) => {
   assert.deepEqual(listAnswer(t, 'basalt', true, FLIGHT_HEARD).countdowns, {});
+});
+
+/**
+ * Boot index.js in a Pebble app that says what the Calendar permission would get, open the
+ * settings page and ask for the plugins as the page does.
+ * @param {Object} t The test context. @param {string} why The Pebble app's word on it.
+ * @returns {Promise<{answer: Object, calendar: number}>} The answer (askList) and the
+ *   subscriptions to the Calendar's events.
+ */
+async function waitsAnswer(t, why) {
+  const calendar = { uuid: OWN_CALENDAR, name: 'Calendar', sources: [{ category: 'calendar', items: ['event'],
+    properties: {}, callerPermissions: ['Calendar'] }] };
+  const h = boot(t, 'emery', true, { permission: why, more: [calendar] });
+  await new Promise((resolve) => setImmediate(resolve));
+  h.listeners.showConfiguration({});
+  return { answer: askList(h), calendar: h.subs.filter((c) => c.plugin === OWN_CALENDAR && c.item === 'event').length };
+}
+
+for (const why of ['prompt', 'denied']) {
+  test('the page\'s ask brings the Calendar that waits for the Pebble app\'s OK (' + why + '), unread', async (t) => {
+    const got = await waitsAnswer(t, why);
+    assert.deepEqual(got.answer.countdownWaits, { calendar: why });
+    assert.equal(got.calendar, 0, 'no subscription, which would have the Pebble app ask with a notification');
+  });
+}
+
+test('the page\'s ask brings no wait for a Calendar the Pebble app granted, which is subscribed', async (t) => {
+  const got = await waitsAnswer(t, 'granted');
+  assert.deepEqual(got.answer.countdownWaits, {});
+  assert.equal(got.calendar, 1);
 });
 
 test('a countdown dialog\'s read of the Calendar is read now and answered with its value; no other kind\'s', (t) => {

@@ -846,8 +846,9 @@
      * plugin-value-page-list.js), where the status lists offer the Plugin value slot and the URL
      * brought none: the phone puts none there (a preview's or a test's userData may). The answer
      * is the plugins the dialogs list (userData.plugins), the values read last (pluginValues), the
-     * entries the reads brought (pluginInstances) and the countdowns' last readings by kind
-     * (countdownValues, which a countdown's owner reads: CardOwner shownOf): it joins the page's
+     * entries the reads brought (pluginInstances), the countdowns' last readings by kind
+     * (countdownValues, which a countdown's owner reads: CardOwner shownOf) and which of them wait
+     * for the Pebble app's OK (countdownWaits, countdown-page.js askRead): it joins the page's
      * userData, beside what the URL brought, and the page draws again. Meanwhile the Plugin value
      * slots' Edit buttons wait (pluginsLoading). At every render (PConf.hooks.onRender), so a line
      * the Pebble app hands over after the page's scripts ran is asked as soon as it is there; once
@@ -871,6 +872,7 @@
                 ud.pluginValues = mapIn(answer.values);
                 ud.pluginInstances = mapIn(answer.instances);
                 ud.countdownValues = mapIn(answer.countdowns);
+                ud.countdownWaits = mapIn(answer.countdownWaits);
             }
             drawAgain();
         });

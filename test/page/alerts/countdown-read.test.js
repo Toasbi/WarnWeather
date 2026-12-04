@@ -2,10 +2,12 @@
 // it is open (countdown-page.js askRead; the phone's end is alerts/adapter/countdown-page-read.js),
 // where the Pebble app asks the user for a permission to read its source (the Calendar's), so it
 // asks under the page as the user turns the countdown on: as its dialog opens while it is on, its
-// first slot ticked, Disable cleared, or as it is added. Once a page visit, never for another
-// kind, nor at the page's opening, nor at another edit, nor while it is disabled or in no slot,
+// first slot ticked, Disable cleared, or as it is added; and as the page opens, on any tab, where
+// its lane on the phone waits for the Pebble app to ask (countdownWaits 'prompt'). Once a page
+// visit, never for another kind, nor at another edit, nor while it is disabled or in no slot,
 // unless its answer came too late: then at the next render. The answer is the countdown's last
-// reading, which its presets show; a refused permission, where the dialog says to allow it.
+// reading, which its presets show; a refused permission, where the dialog says to allow it, as it
+// does with no read where the lane waits because the user refused it (countdownWaits 'denied').
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -230,3 +232,41 @@ test('a read answered too late is asked again at the next render; once brought o
   await answered();
   assert.equal(asked.length, 3, 'brought: not again');
 });
+
+/**
+ * @param {Object<string, string>} waits The countdowns that wait for the Pebble app's OK, and why.
+ * @returns {function(Object): Object} The phone's answers: the list of the plugins with the waits,
+ *   and every read refused.
+ */
+const withWaits = (waits) => (message) => (message.type === 'pluginList'
+  ? { plugins: [], values: {}, instances: {}, countdowns: {}, countdownWaits: waits }
+  : { error: 'PERMISSION_DENIED' });
+
+test('a Calendar whose lane waits for the Pebble app to ask is read as the settings open, on any tab', async () => {
+  const { p, asked } = alertsTab({}, withWaits({ calendar: 'prompt' }), {});
+  p.clickTab('watch');
+  await answered();
+  assert.deepEqual(asked.map((message) => message.type), ['pluginList', 'countdownRead']);
+  assert.deepEqual(asked[1], calendarRead(p.S), 'the countdown as the page has it');
+  p.clickTab('alerts');
+  openDialog(p, 'calendar');
+  await answered();
+  assert.equal(asked.length, 2, 'once a page visit');
+  const none = alertsTab({}, withWaits({}), {});
+  await answered();
+  assert.deepEqual(none.asked.map((message) => message.type), ['pluginList'], 'nothing waits: not as it opens');
+  const off = alertsTab({ [CALENDAR]: '1' }, withWaits({ calendar: 'prompt' }), {});
+  await answered();
+  assert.deepEqual(off.asked.map((message) => message.type), ['pluginList'], 'disabled on the page');
+});
+
+test('a Calendar whose lane waits because the user refused it: no read, and the dialog says where to allow it',
+  async () => {
+    const { p, asked } = alertsTab({}, withWaits({ calendar: 'denied' }), {});
+    await answered();
+    openDialog(p, 'calendar');
+    await answered();
+    assert.deepEqual(asked.map((message) => message.type), ['pluginList'], 'nor as its dialog opens');
+    inOrder(p.modal.innerHTML, ['>Values<',
+      '<div class="static info"><div class="info-box">' + REFUSED + '</div></div>', 'aria-label="Presets"']);
+  });

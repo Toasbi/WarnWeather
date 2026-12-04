@@ -6,6 +6,10 @@
 // numericValue ({value: 84, unit: '%'}). And lists the plugins on the phone and what they
 // serve (Pebble.enumeratePlugins), which reads nothing and runs no plugin.
 //
+// And says what using a permission would get this app now (permissionOf: Pebble.permissions.query),
+// which asks the user nothing and counts as no use, so a reader can wait for the user's OK before
+// a read that would have the Pebble app ask with a notification.
+//
 // Every Pebble app from 2.0.0 runs plugins. One from before 1.11.0 has no subscribeToSource
 // (available() is false there), and every reader here then fails as a plugin that is not
 // installed does, so a caller has one failure path. From 1.11.0 to 1.18.0.3 the app has the
@@ -554,6 +558,53 @@ function plugins(pebble) {
     return Array.isArray(list) ? list : [];
 }
 
+/** What permissionOf hands over: the Pebble app's words, after the browser's PermissionState. */
+var PERMISSION_STATES = { granted: true, denied: true, prompt: true };
+
+/**
+ * What using a permission would get this app now, as the Pebble app says it
+ * (Pebble.permissions.query): 'granted'; 'prompt' where the Pebble app would ask the user; 'denied'
+ * where the user refused it. The query asks the user nothing and doesn't count as a use. A Pebble
+ * app without the query answers null at once, and so does one whose query fails or says something
+ * else: the caller then goes on as it would without the query.
+ *
+ * @param {?Object} pebble The Pebble object.
+ * @param {string} permission The permission, as the Pebble app names it ('Calendar').
+ * @param {function(?string): void} done Called once: with 'granted', 'prompt' or 'denied', or null.
+ * @returns {void}
+ */
+function permissionOf(pebble, permission, done) {
+    var answered = false;
+    var asked;
+
+    /**
+     * @param {*} state The Pebble app's answer, or null for none.
+     * @returns {void}
+     */
+    function settle(state) {
+        if (answered) { return; }
+        answered = true;
+        done(typeof state === 'string' && PERMISSION_STATES[state] === true ? state : null);
+    }
+
+    if (!pebble || !pebble.permissions || typeof pebble.permissions.query !== 'function') {
+        settle(null);
+        return;
+    }
+    try {
+        asked = pebble.permissions.query(permission);
+    }
+    catch (ex) {
+        settle(null);
+        return;
+    }
+    if (!asked || typeof asked.then !== 'function') {
+        settle(null);
+        return;
+    }
+    asked.then(settle, function () { settle(null); });
+}
+
 /**
  * Until when the plugin says its update holds (the envelope's validUntilMs): the plugin's
  * own word on when it has something new.
@@ -581,5 +632,6 @@ module.exports = {
     firstOf: firstOf,
     instancesOf: instancesOf,
     validUntilOf: validUntilOf,
-    plugins: plugins
+    plugins: plugins,
+    permissionOf: permissionOf
 };

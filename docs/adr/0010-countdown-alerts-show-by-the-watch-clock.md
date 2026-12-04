@@ -151,6 +151,17 @@ Considered and not chosen:
   has it read while it is open, as the user turns the Calendar countdown on
   (`countdown-page-read.js`), so the Pebble app asks there, not with a notification on the phone
   and the watch after Save. No other kind's plugin is read so.
+- The Calendar countdown waits for that OK. Before it subscribes, its lane asks the Pebble app what
+  reading would get (`plugin-reader.js` permissionOf, `Pebble.permissions.query`), which asks the
+  user nothing and doesn't count as a use. It subscribes on `granted`, and where the Pebble app has
+  no query or the query fails, as before. On `prompt` (the Pebble app would ask) or `denied` (the
+  user refused it) it waits: no subscription and no value. It asks again at each start of the
+  phone side, at each save and after each read of the settings page, never at the minute tick,
+  and an answer that comes after the lane stopped, changed what it reads or asked again is
+  ignored. The settings page's list of the plugins says which countdowns wait and why
+  (`countdownWaits`). Where one waits on `prompt`, the page has it read as it opens, on any tab,
+  so the Calendar countdown, which is on from the start, gets its OK the first time the settings
+  open. Where it waits on `denied`, the dialog says where to allow it, with no read.
 - The other alerts keep their sides until the next step gives every alert a Show in grid and
   Replace slot text; this ADR's placement is their model.
 
