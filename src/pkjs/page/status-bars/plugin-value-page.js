@@ -62,10 +62,11 @@
 //
 // Another setting can hold a text card too (addOwner: a countdown alert's, countdown-page.js),
 // kept in its own Plugin value parts and drawn, added to and changed by the same parts, with its
-// owner's words, room on the watch, value names and readings (CardOwner). Its values are all of
-// one item and read from the entry its owner picks: its Add value opens Add values for that item
-// at once, with no Plugin row and no presets of its own (the owner has its own), each value flat,
-// and its values' screens have no places.
+// owner's words, room on the watch, value names and readings, and the card the watch shows in its
+// place where it shows another (CardOwner). Its values are all of one item and read from the entry
+// its owner picks: its Add value opens Add values for that item at once, with no Plugin row and no
+// presets of its own (the owner has its own), each value flat, and its values' screens have no
+// places.
 /* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
@@ -266,6 +267,11 @@
      * @property {function(Object, string, ?Object, number): ?Object} [readingOf] The reading a value
      *   of the card shows now (the settings, the card's key, the value, now in epoch ms); null for
      *   none. Without it, its values show none.
+     * @property {function(Object, string, Object, Array<?Object>, number): ?{slot: Object, readings: Array<?Object>}}
+     *   [drawnOf] What the watch shows in the card's place now, where it shows another card (the
+     *   settings, the card's key, the card, its values' readings, now in epoch ms): that card and
+     *   its readings, which the card's watch line bakes; null while it shows the card. Without it,
+     *   always the card.
      */
 
     // The owners of the text cards that are not a slot's, by their settings keys (addOwner).
@@ -1182,15 +1188,18 @@
      * @param {Object} S Settings. @param {Object} slot The slot (plugin-value-slots.js slotOf).
      * @param {Array<?Object>} readings Its values' readings (readingsOf).
      * @param {string} slotKey Its settings key. @param {number} now Now, in epoch ms.
-     * @returns {string} HTML. An owner's card's at the bytes its owner gives (CardOwner capOf).
+     * @returns {string} HTML. An owner's card's at the bytes its owner gives (CardOwner capOf), of
+     *   the card the watch shows in its place where it shows another (CardOwner drawnOf).
      */
     function watchOf(S, slot, readings, slotKey, now) {
         var owner = ownerOf(slotKey);
         var cap = owner ? owner.capOf(S, slotKey) : catalog.textCapOf(slotKey);
-        var baked = pluginText.bakeSlot(slot, readings, cap, S, now);
+        var drawn = (owner && owner.drawnOf && owner.drawnOf(S, slotKey, slot, readings, now))
+            || { slot: slot, readings: readings };
+        var baked = pluginText.bakeSlot(drawn.slot, drawn.readings, cap, S, now);
         var cut;
-        if (!pluginValues.printsText(slot)) { return baked.text ? ICON_WAITS : ICON_ALONE; }
-        cut = baked.text !== pluginText.bakeSlot(slot, readings, catalog.CAPS.LINE_MAX, S, now).text;
+        if (!pluginValues.printsText(drawn.slot)) { return baked.text ? ICON_WAITS : ICON_ALONE; }
+        cut = baked.text !== pluginText.bakeSlot(drawn.slot, drawn.readings, catalog.CAPS.LINE_MAX, S, now).text;
         return valueCards.watchLine(pluginText.expandMarks(baked.text, now), pluginText.roomOf(baked.text), cap,
             !cut ? '' : holdsMark(baked.text) ? CUT_COUNTDOWN : CUT);
     }

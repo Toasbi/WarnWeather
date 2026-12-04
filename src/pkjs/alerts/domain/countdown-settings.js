@@ -17,8 +17,10 @@
 //                       to        Count down to: the property counted to (the kind's `to`).
 //                       lead      Show when: the minutes before the time it shows from.
 //                       whileOn   While it's on, for a kind with an end: 'left', 'end', 'hide'.
-//                       check     Check when: 'auto', 'schedule', 'always'.
-//                       every     The interval (Interval while shown for Automatic), in seconds.
+//                       check     Check when: 'auto', 'schedule', 'always'. Read only for a
+//                                 kind with Updates: the others always check as they start.
+//                       every     The interval (Interval while shown for Automatic), in seconds;
+//                                 as check, read only for a kind with Updates.
 //                       days      On a schedule's days: seven '0' or '1', Monday first.
 //                       hours     Its hours: 'HHMM-HHMM' for each range, '.' between them.
 //   countdown<Kind>PluginValueText, …Values, …Look, …Icon
@@ -241,8 +243,11 @@
      * @property {Object} to Count down to: one of the kind's `to`.
      * @property {?number} lead Show when's minutes before; null for While it's active.
      * @property {?string} whileOn While it's on, for a kind with an end; null for none.
-     * @property {?string} check Check when; null for a kind the Pebble app pushes (live).
-     * @property {number} every Its interval, in seconds.
+     * @property {?string} check Check when; null for a kind the Pebble app pushes (live). A kind
+     *   without Updates (countdown-plugins.js updates: the timers) always its kind's own,
+     *   whatever is stored: it has no row to change it.
+     * @property {number} every Its interval, in seconds: as Check when, its kind's own for a kind
+     *   without Updates.
      * @property {boolean[]} days On a schedule's days, Monday first.
      * @property {Array<number[]>} hours Its hours: [from, to] in minutes of the day.
      * @property {Object} text Its text card (plugin-value-slots.js SlotModel).
@@ -259,6 +264,7 @@
         var stored = kind && settings ? settings[keyOf(id)] : undefined;
         var f = {};
         var check = kind && kind.check;
+        var chosen = Boolean(kind && kind.updates);
         var showIn;
         var hours;
         if (!kind) { return null; }
@@ -277,9 +283,9 @@
             to: plugins.toOf(kind, f.to) || kind.to[0],
             lead: kind.lead === null ? null : f.lead ? numberIn(f.lead, 1, plugins.LEAD_MAX) || kind.lead : kind.lead,
             whileOn: kind.end ? (plugins.WHILE_ON.indexOf(f.whileOn) !== -1 ? f.whileOn : plugins.WHILE_ON[0]) : null,
-            check: check ? (plugins.CHECKS.indexOf(f.check) !== -1 ? f.check : check.mode) : null,
-            every: check ? (f.every ? numberIn(f.every, check.fastest, plugins.EVERY_MAX) || check.every : check.every)
-                : plugins.fastestOf(kind),
+            check: check ? (chosen && plugins.CHECKS.indexOf(f.check) !== -1 ? f.check : check.mode) : null,
+            every: check ? (chosen && f.every ? numberIn(f.every, check.fastest, plugins.EVERY_MAX) || check.every
+                : check.every) : plugins.fastestOf(kind),
             days: /^[01]{7}$/.test(f.days || '') ? f.days.split('').map(function (d) { return d === '1'; })
                 : DAYS_DEFAULT.slice(),
             hours: hours || HOURS_DEFAULT.map(function (range) { return range.slice(); }),
@@ -324,7 +330,7 @@
 
     /**
      * @param {Countdown} countdown A countdown.
-     * @returns {boolean} Whether it may show anywhere: on, with a slot ticked. Only then is its
+     * @returns {boolean} Whether it may show anywhere: enabled, with a slot ticked. Only then is its
      *   plugin read (the canvas, round 36 and 38).
      */
     function wanted(countdown) {

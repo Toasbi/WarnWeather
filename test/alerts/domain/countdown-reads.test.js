@@ -218,6 +218,15 @@ test('Automatic for a timer: every Interval while active while one runs, else at
   assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, null, AT + MIN), AT + MIN, 'a start after the read');
 });
 
+test('a timer stored with another Check when still checks Automatic: a kind without Updates has no row for it', () => {
+  const stored = {};
+  stored[settingsLib.keyOf('timer')] = settingsLib.formatFields(countdown('timer', { check: 'always', every: 600 }));
+  const c = settingsLib.countdownOf(stored, 'timer');
+  const running = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + HOUR) } } }]);
+  assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, running, AT - HOUR), AT + 30 * 1000, 'while one runs');
+  assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, null, AT - HOUR), AT + reads.IDLE_MS, 'while none runs');
+});
+
 test('Automatic for the others: a quarter of the time left, the interval while shown, the time passing', () => {
   const c = countdown('flights');
   const at = (departs) => hear(c, [{ id: 'f', readings: { departs_at: { time: S(departs) } } }]);

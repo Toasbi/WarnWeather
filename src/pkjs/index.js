@@ -367,7 +367,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
     // Plugin value slot just given a source its value.
     batteryEstimate.refresh();
     pluginValueSource.refresh();
-    // A countdown just turned on, or reading something else, is read at once.
+    // A countdown just enabled, or reading something else, is read at once.
     countdownSource.refresh();
     var providerOrLocationChanged = refreshProvider();
     // The new-features card's Got it: the tips it showed are seen.

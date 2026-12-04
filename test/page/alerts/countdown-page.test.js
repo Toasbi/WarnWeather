@@ -200,6 +200,8 @@ test('Show in: a row for each bar the watch draws, the slots numbered in the ord
   assert.match(html, /chk-tick on num"[^>]*aria-label="Watch bar, Left, first"[^>]*><span class="chk-box" aria-hidden="true">1</);
   assert.ok(html.includes('aria-label="Forecast bar, Right"'));
   assert.ok(!html.includes('aria-label="Radar bar,'), 'no Radar bar on the screens');
+  assert.ok(html.includes('With none ticked, it shows nowhere and WarnWeather stops checking its app.</div>'),
+    'the note ends with what none ticked does');
   const tick = (bar, slot) => p.tapAction(page.ACTS.tick, settings.keyOf('timer') + '/' + bar + '/' + slot, 'modal');
   tick('top', 0);
   assert.deepEqual(kept(p.S, 'timer').showIn, [{ bar: 'top', slots: [1] }], 'the rest moves up');

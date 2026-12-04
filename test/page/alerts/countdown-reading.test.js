@@ -5,6 +5,9 @@
 // CardOwner's readingOf), each preset what it shows beside its name, and the read line right under
 // Updates' head says what comes next and how long ago the phone heard it (none for the timers and
 // Calendar, which have no Updates). Nothing shows while the phone has heard nothing still to come.
+// An event that's on reads as the watch draws it, by While it's on: the presets and the text card's
+// line of what the watch shows have its name and the time left to its end, or its end's time, and
+// with Hide the next event's.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -119,6 +122,23 @@ function presets(id, S) {
  */
 const readLine = (id, S) => page.readLine(S || {}, EMERY, { key: settings.keyOf(id) });
 
+/**
+ * @param {string} id A kind's id with an end. @param {string} whileOn While it's on: 'left', 'end' or 'hide'.
+ * @returns {Object} Settings whose countdown of that kind shows so while an event is on, its text
+ *   card its kind's first preset.
+ */
+function whileOnSet(id, whileOn) {
+  const S = presetCard(id, 0);
+  S[settings.keyOf(id)] = settings.formatFields(Object.assign(settings.countdownOf({}, id), { whileOn: whileOn }));
+  return S;
+}
+
+/**
+ * @param {Object} S Settings. @param {string} id A kind's id.
+ * @returns {string} The line of what the watch shows of its text card.
+ */
+const watchLine = (S, id) => valuePage.cardOf(S, settings.keyOf(id)).watch;
+
 test('a countdown\'s text card shows the readings of the entry it shows now or next, as the phone heard them last', (t) => {
   onPage(t);
   hear({ flights: value('flights', [flight('LX300', NOW - 60 * MIN), flight('LX318', EVENING)]) });
@@ -155,6 +175,40 @@ test('each preset shows what it writes of the entry shown now or next; nothing w
     readings: { deadline: reading({ time: NOW + 60 * MIN }) } }]) });
   assert.deepEqual(presets('timer').map((preset) => preset[1]), ['25&#39;', '25&#39;', '25&#39; 25&#39;'],
     'a paused timer: its time left, as the watch writes it');
+});
+
+test('an event that\'s on reads as the watch draws it: its name and the time left to its end, or its end\'s time', (t) => {
+  onPage(t);
+  // Dentist from 11:48 to 12:12, then Lunch at 13:00.
+  const events = [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN), event('Lunch', NOW + 60 * MIN, NOW + 90 * MIN)];
+  hear({ calendar: value('calendar', events), calendarEnhanced: value('calendarEnhanced', events) });
+  for (const id of ['calendar', 'calendarEnhanced']) {
+    const left = whileOnSet(id, 'left');
+    assert.match(watchLine(left, id), /<b>Dentist 12&#39; left<\/b>/, id + ': Time left, not "Dentist done"');
+    assert.deepEqual(presets(id, left).map((preset) => preset[1]),
+      ['Dentist 12&#39; left', 'Dentist 12&#39; left', '12&#39; left'], id + ': each preset as the watch draws it');
+    const end = whileOnSet(id, 'end');
+    assert.match(watchLine(end, id), /<b>Dentist to 12:12<\/b>/, id + ': End time');
+    assert.deepEqual(presets(id, end).map((preset) => preset[1]), ['Dentist to 12:12', 'Dentist to 12:12', 'to 12:12'],
+      id + ': End time');
+  }
+  assert.deepEqual(presets('calendar', Object.assign(whileOnSet('calendar', 'end'),
+    { axisTimeFormat: '12h', timeShowAmPm: true }))[2], ['Time left', 'to 12:12p'], 'in the watch\'s clock');
+});
+
+test('with Hide, an event that\'s on gives way to the next, though the phone heard its end before Hide was picked', (t) => {
+  onPage(t);
+  hear({ calendarEnhanced: value('calendarEnhanced', [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN),
+    event('Lunch', NOW + 60 * MIN, NOW + 90 * MIN)]) });
+  const S = whileOnSet('calendarEnhanced', 'hide');
+  assert.match(watchLine(S, 'calendarEnhanced'), /<b>Lunch 1h00&#39;<\/b>/);
+  assert.deepEqual(presets('calendarEnhanced', S).map((preset) => preset[1]),
+    ['Lunch 1h00&#39;', 'Lunch 13:00', '1h00&#39;']);
+  assert.deepEqual(shown(S, 'calendarEnhanced'), ['Lunch', '1h00\''], 'its values\' readings too');
+  assert.equal(readLine('calendarEnhanced', S), 'Next: Lunch at 13:00, read on your phone 12 min ago');
+  hear({ calendarEnhanced: value('calendarEnhanced', [event('Dentist', NOW - 12 * MIN, NOW + 12 * MIN)]) });
+  assert.equal(readLine('calendarEnhanced', S), '', 'nothing still to come');
+  assert.deepEqual(presets('calendarEnhanced', S).map((preset) => preset[1]), ['', '', '']);
 });
 
 test('the read line says what comes next and when, and how long ago the phone heard it', (t) => {
@@ -222,4 +276,17 @@ test('in the dialog, the read line is right under Updates\' head, and the preset
   assert.ok(none.modal.innerHTML.includes('<span class="ttl">Updates</span></span></div><div><div class="row">'),
     'nothing heard: no read line');
   assert.ok(!none.modal.innerHTML.includes('class="vtv"'), 'nor a preset\'s reading');
+});
+
+test('in the dialog, an event that\'s on reads as the watch draws it, in the presets and the text card', () => {
+  const now = Date.now();
+  const heardNow = { countdownValues: { calendar: value('calendar',
+    [event('Dentist', now - 12 * MIN, now + 40 * MIN)], now - MIN) } };
+  const p = bootGeneratedPage({ provider: 'dwd' }, 'emery', { env: { plugins: true }, userData: heardNow });
+  p.clickTab('alerts');
+  p.openEditSheet('countdown:' + settings.keyOf('calendar'));
+  assert.match(p.modal.innerHTML, /<span class="vtn">Name and time left<\/span><span class="vtv">Dentist \d+&#39; left<\/span>/);
+  assert.match(p.modal.innerHTML, /<span class="vtn">Time left<\/span><span class="vtv">\d+&#39; left<\/span>/);
+  p.openAllMore('modal');
+  assert.match(p.modal.innerHTML, /On the watch: <b>Dentist \d+&#39; left<\/b>/);
 });

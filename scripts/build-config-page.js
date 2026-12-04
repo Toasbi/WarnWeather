@@ -192,11 +192,12 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-slots.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-text.js'),
   // The countdown alerts' catalog (window.CountdownPlugins, a leaf), Check when's waits and the
-  // checks they make (window.CountdownChecks, a leaf), the room their text has on the watch
-  // (window.CountdownText, which binds PluginValueText while its body runs) and the countdowns the
-  // user keeps (window.CountdownSettings), which binds the catalog, StatusLineCatalog,
-  // PluginValueSlots and PluginValues while its body runs, so all of them follow
-  // plugin-value-text.js; countdown-page.js binds them while its body runs.
+  // checks they make (window.CountdownChecks, a leaf), the room their text has on the watch and
+  // an event's text while it's on (window.CountdownText, which binds ValueFormat, PluginValueText
+  // and the catalog while its body runs) and the countdowns the user keeps
+  // (window.CountdownSettings), which binds the catalog, StatusLineCatalog, PluginValueSlots and
+  // PluginValues while its body runs, so all of them follow plugin-value-text.js;
+  // countdown-page.js binds them while its body runs.
   path.join(ROOT, 'src/pkjs/alerts/domain/countdown-plugins.js'),
   path.join(ROOT, 'src/pkjs/alerts/domain/countdown-checks.js'),
   path.join(ROOT, 'src/pkjs/alerts/domain/countdown-text.js'),

@@ -181,7 +181,7 @@ test('Disabled, or no slot ticked: the countdown reads nothing and sends nothing
   assert.equal(subsOf(h, FLIGHTS).length, 1, 'none with no slot ticked either');
   settings[settingsLib.keyOf('flights')] = '';
   countdownSource.refresh();
-  assert.equal(subsOf(h, FLIGHTS).length, 2, 'on again: read at once');
+  assert.equal(subsOf(h, FLIGHTS).length, 2, 'enabled again: read at once');
   const told = h.changes;
   settings[settingsLib.keyOf('flights')] = '1';
   countdownSource.refresh();
@@ -190,7 +190,7 @@ test('Disabled, or no slot ticked: the countdown reads nothing and sends nothing
   assert.deepEqual(countdownSource.entriesNow(), []);
 });
 
-test('the Calendar disabled: its subscription ends, and is made again once it is on', () => {
+test('the Calendar disabled: its subscription ends, and is made again once it is enabled', () => {
   const settings = only('calendar');
   const h = boot({ settings: settings });
   settings[settingsLib.keyOf('calendar')] = '1';
@@ -299,7 +299,7 @@ test('a countdown taken out of the list stops; a save keeps in storage only thos
   assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_VALUES] || '{}')), [], 'and so does a start');
 });
 
-test('the settings page gets each countdown\'s value last heard, by kind; none of a countdown that is off', () => {
+test('the settings page gets each countdown\'s value last heard, by kind; none of a disabled countdown', () => {
   const settings = { countdownList: 'flights~calendar' };
   const h = boot({ settings: settings });
   assert.deepEqual(countdownSource.forPage(), {}, 'nothing heard yet');

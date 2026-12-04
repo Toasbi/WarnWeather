@@ -12,7 +12,7 @@
 //             only, for one that shows so (Swiss Trains): the window ends with them.
 //   - on      An event while it's on (Calendar's While it's on, not Hide), from its start to its
 //             end: the name and Time left to the end ("Dentist 12' left") or the End time
-//             ("Dentist to 14:30").
+//             ("Dentist to 14:30"), as countdown-text.js onCard writes it.
 //   - paused  A timer that is paused: the time left as words, from since when it is heard, held a
 //             quarter hour at a time past two of its checks (HOLD_MS), so it is sent again only
 //             that often, and goes when the phone side no longer checks it.
@@ -73,7 +73,7 @@ function partsOf(countdown, item, at) {
     var out;
     if (item.to === null) { return [{ from: item.since, until: holdUntil(countdown, at), part: 'paused' }]; }
     out = [{ from: reads.showsFrom(countdown, item), until: item.to, part: 'before' }];
-    if (item.end !== null && countdown.whileOn !== null && countdown.whileOn !== 'hide') {
+    if (item.end !== null && countdownText.showsWhileOn(countdown)) {
         out.push({ from: item.to, until: item.end, part: 'on' });
     }
     return out;
@@ -124,14 +124,6 @@ function wordsReading(text) {
 }
 
 /**
- * @param {number} ms An instant.
- * @returns {Object} A reading of it alone.
- */
-function momentReading(ms) {
-    return { short: null, time: ms, number: null, unit: null, state: null, long: null };
-}
-
-/**
  * @param {Object} item An entry kept.
  * @param {?string} property A property (countdown-plugins.js propertyOf), or null.
  * @returns {?Object} The entry's reading of it; null for none.
@@ -140,26 +132,19 @@ function readingIn(item, property) {
     return property !== null ? item.readings[property] || null : null;
 }
 
-/** An event while it's on: its text, with its name ({1}) and without, by While it's on. */
-var ON_TEXT = {
-    left: { named: '{1} {2} left', alone: '{1} left', format: 'until' },
-    end: { named: '{1} to {2}', alone: 'to {1}', format: 'hm' }
-};
-
 /**
  * The text card a window shows, the reading of each of its values, and its name.
  * @param {Object} countdown A countdown.
  * @param {{part: string, item: Object}} w One of its windows.
  * @returns {{slot: Object, readings: Array<?Object>, name: number}} The card (plugin-value-slots.js
  *   SlotModel) and its readings: the countdown's own card, the time counted to as the time left
- *   in words while paused; for an event while it's on, its name and its end (the header). Its
- *   name is the place of its first value of words, a paused time left aside; -1 for none.
+ *   in words while paused; for an event while it's on, its name and its end (countdown-text.js
+ *   onCard). Its name is the place of its first value of words, a paused time left aside; -1 for
+ *   none.
  */
 function cardOf(countdown, w) {
     var card = countdown.text;
     var item = w.item;
-    var kind = countdown.kind;
-    var on = w.part === 'on' ? ON_TEXT[countdown.whileOn] : null;
     var name = -1;
     var readings = card.values.map(function (value, i) {
         var property = plugins.propertyOf(countdown, value);
@@ -171,16 +156,8 @@ function cardOf(countdown, w) {
         if (name === -1 && valueFormat.shapeOf(reading) === 'text') { name = i; }
         return reading;
     });
-    var end;
-    if (!on) { return { slot: card, readings: readings, name: name }; }
-    end = { source: kind.plugin, path: kind.category + '/' + reads.itemOf(countdown) + '/' + kind.end,
-        position: 1, id: '', name: '', format: on.format, decimals: '', pluginName: kind.name, valueName: '' };
-    return {
-        slot: { text: name === -1 ? on.alone : on.named, values: name === -1 ? [end] : [card.values[name], end],
-            look: card.look, icon: card.icon },
-        readings: name === -1 ? [momentReading(item.end)] : [readings[name], momentReading(item.end)],
-        name: name === -1 ? -1 : 0
-    };
+    return w.part === 'on' ? countdownText.onCard(countdown, card, readings, item.end)
+        : { slot: card, readings: readings, name: name };
 }
 
 /**

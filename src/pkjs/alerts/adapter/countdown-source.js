@@ -1,8 +1,8 @@
 // src/pkjs/alerts/adapter/countdown-source.js
 //
 // The countdown alerts' plugins, read (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md):
-// a lane for each countdown the user keeps that may show (countdown-settings.js wanted: on, with
-// a slot ticked), on a watch that shows countdowns, in a Pebble app that reads plugins. Each lane
+// a lane for each countdown the user keeps that may show (countdown-settings.js wanted: enabled,
+// with a slot ticked), on a watch that shows countdowns, in a Pebble app that reads plugins. Each lane
 // reads its plugin when its Check when says (countdown-reads.js nextCheckAt), on a read schedule
 // of its own (plugin-read-schedule.js), which keeps the record of the last read and what it
 // heard (countdown-reads.js heard) in storage, by the kind (KEYS.COUNTDOWN_READS,
@@ -15,8 +15,8 @@
 // When what a countdown sends the watch changes, with a read or with the time, the scheduler is
 // told (onChange: channel-scheduler.js onCountdownsChanged), which sends every countdown's entries
 // (entriesNow) in one message once the channel is free; every close of the settings sends them too.
-// A countdown that is off, in no slot or no longer kept reads nothing: its lane stops, and sends
-// nothing. What storage keeps of a kind no longer kept goes at a start and a save (keepKept).
+// A disabled countdown, one in no slot or one no longer kept reads nothing: its lane stops, and
+// sends nothing. What storage keeps of a kind no longer kept goes at a start and a save (keepKept).
 //
 // A check faster than the scheduler's minute tick (Timer's 30 s while one runs) runs on a timer of
 // the source's own, armed only while such a lane reads (armTimer). Its reads are its own, never
@@ -408,7 +408,7 @@ module.exports = {
     init: init,
     // Per-minute hook, driven by the channel scheduler's tick: reads a plugin once its check is due.
     onTick: function () { if (deps) { look(false); } },
-    // The settings were saved: a countdown just turned on or changed is read at once.
+    // The settings were saved: a countdown just enabled or changed is read at once.
     refresh: function () { if (deps) { look(true); } },
     entriesNow: entriesNow,
     forPage: forPage

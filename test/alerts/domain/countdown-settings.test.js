@@ -181,6 +181,18 @@ test('a kind without a lead, an end or a Check when keeps none, whatever is stor
   assert.equal(calendar.every, 60);
 });
 
+test('a kind without Updates checks as it starts, whatever Check when and interval are stored', () => {
+  for (const id of ['timer', 'pomodoro']) {
+    const kind = plugins.kindOf(id);
+    const c = read(id, '!!!!!!!!always!600');
+    assert.deepEqual([c.check, c.every], [kind.check.mode, kind.check.every], id);
+    assert.deepEqual([read(id, '!!!!!!!!schedule!3600').check, read(id, '!!!!!!!!!7200').every],
+      [kind.check.mode, kind.check.every], id);
+  }
+  const flights = read('flights', '!!!!!!!!always!600');
+  assert.deepEqual([flights.check, flights.every], ['always', 600], 'a kind with Updates keeps its own');
+});
+
 test('fields past the last one are not read', () => {
   assert.deepEqual(read('tide', '!!!!!!!!!!!!extra!more'), settingsLib.countdownOf({}, 'tide'));
 });
@@ -244,7 +256,7 @@ test('a preset shows the kind\'s icon where the watch draws it, else the text al
   assert.equal(timer.icon, '');
 });
 
-test('a countdown is read only while it may show: on, with a slot ticked', () => {
+test('a countdown is read only while it may show: enabled, with a slot ticked', () => {
   const c = settingsLib.countdownOf({}, 'timer');
   assert.equal(settingsLib.wanted(c), true);
   assert.equal(settingsLib.wanted(Object.assign({}, c, { off: true })), false);
