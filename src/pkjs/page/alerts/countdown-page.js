@@ -151,16 +151,12 @@
     var ACTIVE = { timer: 'a timer', pomodoro: 'a focus or a break' };
 
     // What a check while it shows catches, for Automatic's interval.
-    var CATCHES = {
-        timer: 'Catches a pause, a stop, or another timer.',
-        pomodoro: 'Catches a pause, a stop, or the next phase.',
-        flights: 'Catches a delay or a new gate.'
-    };
+    var CATCHES = { flights: 'Catches a delay or a new gate.' };
 
     // Updates: the plugins whose check reads only what they keep on the phone (the survey,
     // warnweathertools settings-mockups/notes/countdown-sources.md), what a check of the others
     // does where the survey says, and the strip's last label, by the time counted down to.
-    var CHEAP = { timer: true, pomodoro: true, countdowns: true, laLiga: true, tide: true };
+    var CHEAP = { countdowns: true, laLiga: true, tide: true };
     var DOES = {
         calendarEnhanced: 'At each check, Calendar Enhanced reads your calendars and your iCal links.',
         flights: 'At each check, Flights asks its server.',
@@ -185,8 +181,6 @@
         + 'the next when its text needs more room. With all 3 selected, it can fill the bar. With none selected, '
         + 'it shows nowhere and WarnWeather doesn’t read its plugin.';
     var OFF_HINT = 'Its slots and settings stay as they are. WarnWeather doesn’t read its plugin meanwhile.';
-    var LIVE_NOTE = 'When you add, move, or delete an event, your watch knows within a minute. It counts the '
-        + 'minutes down itself.';
     var NOT_PLACED = 'Not in any status bar';
     var PLACE = 'in the slot’s place';
 
@@ -432,11 +426,12 @@
      * What a countdown's dialog has (when resolver 'countdownHas').
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{key: string, what: string}} args The dialog's countdown, and what: 'lead' (Show
-     *   when from a time before), 'active' (while it's active), 'end' (While it's on), 'checks'
-     *   (Check when and its interval), 'live' (a plugin of the Pebble app's own), 'plan'
-     *   (Automatic's plan, for a countdown that shows from a time before), 'hours' (days and time
-     *   ranges: On a schedule, or a countdown that shows only in its hours), 'tos' (more than one
-     *   time to count down to).
+     *   when from a time before), 'active' (while it's active), 'end' (While it's on), 'updates'
+     *   (Updates: its read line, Check when and its interval, and how often it checks, where you
+     *   choose when your phone checks it: countdown-plugins.js updates), 'plan' (Automatic's plan,
+     *   for a countdown that shows from a time before), 'hours' (days and time ranges: On a
+     *   schedule, or a countdown that shows only in its hours), 'tos' (more than one time to count
+     *   down to).
      * @returns {boolean}
      */
     function has(S, env, args) {
@@ -447,10 +442,9 @@
         case 'lead': return kind.lead !== null;
         case 'active': return kind.show === 'active';
         case 'end': return kind.end !== null;
-        case 'checks': return kind.check !== null;
-        case 'live': return kind.live;
-        case 'plan': return kind.show === 'before' && kind.check !== null && countdownAt(S, args.key).check === 'auto';
-        case 'hours': return kind.show === 'hours' || (kind.check !== null && countdownAt(S, args.key).check === 'schedule');
+        case 'updates': return kind.updates;
+        case 'plan': return kind.updates && kind.show === 'before' && countdownAt(S, args.key).check === 'auto';
+        case 'hours': return kind.updates && (kind.show === 'hours' || countdownAt(S, args.key).check === 'schedule');
         default: return false;
         }
     }
@@ -509,9 +503,9 @@
             countdown.lead = n;
         } else if (args.field === 'whileOn' && countdown.whileOn !== null && plugins.WHILE_ON.indexOf(newV) !== -1) {
             countdown.whileOn = newV;
-        } else if (args.field === 'check' && countdown.check !== null && plugins.CHECKS.indexOf(newV) !== -1) {
+        } else if (args.field === 'check' && countdown.kind.updates && plugins.CHECKS.indexOf(newV) !== -1) {
             countdown.check = newV;
-        } else if (args.field === 'every' && countdown.check !== null && n >= plugins.fastestOf(countdown.kind)
+        } else if (args.field === 'every' && countdown.kind.updates && n >= plugins.fastestOf(countdown.kind)
             && n <= plugins.EVERY_MAX) {
             countdown.every = n;
         } else {
@@ -1272,21 +1266,17 @@
      * Check when's list (options resolver 'countdownChecks'), each with what it does for the kind.
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
      *   dialog's countdown.
-     * @returns {Array<Array>} [label, value, meta] options.
+     * @returns {Array<Array>} [label, value, meta] options; none for a countdown without Updates.
      */
     function checkOptions(S, env, args) {
         var countdown = countdownAt(S, args.key);
         var every;
-        var active;
-        if (!countdown || countdown.check === null) { return []; }
+        if (!countdown || !countdown.kind.updates) { return []; }
         every = everyText(countdown.every).toLowerCase();
-        active = countdown.kind.show === 'active';
         return [
-            ['Automatic', 'auto', { desc: active
-                ? 'While ' + ACTIVE[countdown.kind.id] + ' is active, ' + every + '. With none, when your watchface '
-                    + 'comes back on screen, and every 15 min.'
-                : 'More often as it comes nearer: twice a day with nothing coming, at most 6 h apart once something '
-                    + 'is, and ' + every + ' while it shows. None in your Battery saver hours unless it shows then.' }],
+            ['Automatic', 'auto', { desc: 'More often as it comes nearer: twice a day with nothing coming, at most 6 h '
+                + 'apart once something is, and ' + every + ' while it shows. None in your Battery saver hours unless it '
+                + 'shows then.' }],
             ['On a schedule', 'schedule', { desc: 'Only on the days and in the hours you set, ' + every + '. For a '
                 + 'train or tram you take at set times.' }],
             ['All the time', 'always', { desc: html.capitalize(every) + ', all day. Uses the most phone battery.' }]
@@ -1303,7 +1293,7 @@
     function checkHint(S, env, args) {
         var countdown = countdownAt(S, args.key);
         var name;
-        if (!countdown || countdown.check === null) { return ''; }
+        if (!countdown || !countdown.kind.updates) { return ''; }
         name = html.esc(countdown.kind.name);
         if (CHEAP[countdown.kind.id]) { return 'Checking ' + name + ' uses next to no phone battery.'; }
         return 'Each check runs ' + name + ' on your phone and uses its battery'
@@ -1312,15 +1302,14 @@
 
     /**
      * The interval's label (labelFrom 'countdownEveryLabel'): Check interval, or for Automatic the
-     * interval while it shows (while a timer is active).
+     * interval while it shows.
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
      *   dialog's countdown.
      * @returns {string} Plain text.
      */
     function everyLabel(S, env, args) {
         var countdown = countdownAt(S, args.key);
-        if (!countdown || countdown.check !== 'auto') { return 'Check interval'; }
-        return countdown.kind.show === 'active' ? 'Interval while active' : 'Interval while shown';
+        return countdown && countdown.check === 'auto' ? 'Interval while shown' : 'Check interval';
     }
 
     /**
@@ -1333,7 +1322,7 @@
     function everyOptions(S, env, args) {
         var countdown = countdownAt(S, args.key);
         var fastest;
-        if (!countdown || countdown.check === null) { return []; }
+        if (!countdown || !countdown.kind.updates) { return []; }
         fastest = plugins.fastestOf(countdown.kind);
         return withValue(EVERIES.filter(function (s) { return s >= fastest && s <= plugins.EVERY_MAX; }), countdown.every)
             .map(function (s) { return [everyText(s), String(s)]; });
@@ -1349,7 +1338,7 @@
     function everyHint(S, env, args) {
         var countdown = countdownAt(S, args.key);
         var kind;
-        if (!countdown || countdown.check === null) { return ''; }
+        if (!countdown || !countdown.kind.updates) { return ''; }
         kind = countdown.kind;
         return (countdown.check === 'auto' && CATCHES[kind.id] ? CATCHES[kind.id] + ' ' : '')
             + everyText(plugins.fastestOf(kind)) + ' at most, as often as ' + html.esc(kind.name)
@@ -1506,7 +1495,7 @@
      * by itself.
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
      *   dialog's countdown.
-     * @returns {string} HTML.
+     * @returns {string} HTML; '' for a countdown without Updates.
      */
     function updatesFoot(S, env, args) {
         var countdown = countdownAt(S, args.key);
@@ -1515,7 +1504,7 @@
         var allDay;
         var words;
         var n;
-        if (!countdown || countdown.check === null) { return ''; }
+        if (!countdown || !countdown.kind.updates) { return ''; }
         kind = countdown.kind;
         sleep = checks.sleepWindow(S);
         allDay = Math.ceil(checks.awakeMinutes(sleep) * 60 / countdown.every);
@@ -1531,10 +1520,6 @@
         } else if (countdown.check === 'always') {
             words = 'It checks ' + timesText(allDay) + ' a day'
                 + (sleep ? ', and not in your Battery saver hours unless it shows then.' : '.');
-        } else if (kind.show === 'active') {
-            words = 'When you start ' + ACTIVE[kind.id] + ' in the ' + html.esc(kind.name) + ' app, it shows as soon as '
-                + 'your watchface comes back. One started another way shows within '
-                + spanText(checks.IDLE_MS / 60000) + '.';
         } else if (kind.show === 'hours') {
             words = 'There’s always a next one, so Automatic checks all day: ' + timesText(allDay) + ' a day. To '
                 + 'check only on the days and in the hours you set, select On a schedule.';
@@ -1573,30 +1558,24 @@
     /**
      * The read line under Updates' head (hint resolver 'countdownReadLine'): the entry the countdown
      * shows now or next, as its plugin was last heard on the phone (heardOf, entryNow), and how long
-     * ago: 'Next: LX318 at 18:40', for an event that's on 'Now: Dentist, ends at 14:30', for a timer
-     * its time left or that it's paused, each with its name where the entry keeps it (nameIn).
-     * Nothing while the phone has heard of nothing still to come.
+     * ago: 'Next: LX318 at 18:40', for an event that's on 'Now: Dentist, ends at 14:30', each with
+     * its name where the entry keeps it (nameIn). Nothing while the phone has heard of nothing still
+     * to come, nor for a countdown without Updates (the timers, Calendar).
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
      *   dialog's countdown.
      * @returns {string} HTML; '' for none.
      */
     function readLine(S, env, args) {
         var countdown = countdownAt(S, args.key);
-        var value = countdown ? heardOf(countdown.kind) : null;
+        var value = countdown && countdown.kind.updates ? heardOf(countdown.kind) : null;
         var now = Date.now();
         var entry = entryNow(value, now);
         var name;
-        var lead;
         var what;
         if (!entry) { return ''; }
         name = nameIn(countdown, entry, S, now);
-        lead = 'Now: ' + (name ? name + ', ' : '');
-        if (entry.to === null) {
-            what = lead + 'paused, ' + spanText(Math.ceil(entry.left / MINUTE_MS)) + ' left';
-        } else if (countdown.kind.show === 'active') {
-            what = lead + spanText(Math.max(1, valueFormat.untilMinutes(entry.to, now))) + ' left';
-        } else if (typeof entry.end === 'number' && entry.to <= now) {
-            what = lead + 'ends at ' + momentText(entry.end, S, now);
+        if (typeof entry.end === 'number' && entry.to <= now) {
+            what = 'Now: ' + (name ? name + ', ' : '') + 'ends at ' + momentText(entry.end, S, now);
         } else {
             what = (name ? 'Next: ' + name + ' at ' : 'Next at ') + momentText(entry.to, S, now);
         }
@@ -1610,7 +1589,6 @@
         PConf.whenResolvers.register('countdownHas', has);
         PConf.hintResolvers.register('countdownFoot', function () { return html.esc(FOOT); });
         PConf.hintResolvers.register('countdownShowInNote', function () { return html.esc(SHOW_IN_NOTE); });
-        PConf.hintResolvers.register('countdownLiveNote', function () { return html.esc(LIVE_NOTE); });
         PConf.displayResolvers.register('countdownTitle', title);
         PConf.displayResolvers.register('countdownIntro', intro);
         PConf.optionsResolvers.register('countdownLeads', leadOptions);

@@ -12,12 +12,13 @@
 // packs back. Its rows, in the canvas's order: Off for now; Values, its kind's presets, with
 // Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems),
 // Show seconds and Bold under More options; Show in, the bars and their slots in the order
-// ticked, with Replace slot text under More options; Show when; then Updates: the read line (what
-// its plugin was last heard with on the phone), Check when, the interval, Automatic's plan (its
-// checks in the day before a time it shows before), the days and time ranges of On a schedule
-// (and of a countdown that shows only in its hours) and how often it checks, or the note for a
-// plugin of the Pebble app's own; Remove countdown. The dialog's words are countdown-page.js's
-// (its intro, hints, lists, plan and read line), written there once.
+// ticked, with Replace slot text under More options; Show when; then Updates, only where you
+// choose when your phone checks (countdown-plugins.js updates: not the timers, which always check
+// by themselves, nor Calendar, which is always up to date): the read line (what its plugin was
+// last heard with on the phone), Check when, the interval, Automatic's plan (its checks in the day
+// before a time it shows before), the days and time ranges of On a schedule (and of a countdown
+// that shows only in its hours) and how often it checks; Remove countdown. The dialog's words are
+// countdown-page.js's (its intro, hints, lists, plan and read line), written there once.
 //
 // The text card is kept in the Plugin value parts of the countdown's setting
 // (status-line-catalog.js pluginValueKeys: 'countdownTimerPluginValueText'), each not set its
@@ -53,7 +54,7 @@ var KEY = {key: '@'};
 
 /**
  * @param {string} what What the countdown has (countdown-page.js has): 'tos', 'lead', 'active',
- *   'end', 'checks', 'live', 'plan', 'hours'.
+ *   'end', 'updates', 'plan', 'hours'.
  * @returns {Object} The showWhen leaf "the dialog's countdown has it".
  */
 function has(what) {
@@ -243,9 +244,12 @@ function dialogSection() {
                 onChangeArgs: {key: '@', field: 'whileOn'},
                 showWhen: has('end')
             },
-            {type: 'subheader', text: 'Updates'},
+            // Only where you choose when your phone checks: hidden, every row below it is too, so
+            // the card goes and Remove countdown follows Show when.
+            {type: 'subheader', text: 'Updates', showWhen: has('updates')},
             // What its plugin was last heard with on the phone, and when; nothing before it is.
-            {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownReadLine', args: KEY}},
+            {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownReadLine', args: KEY},
+                showWhen: has('updates')},
             {
                 type: 'select',
                 uiOnly: true,
@@ -256,7 +260,7 @@ function dialogSection() {
                 hintFrom: {resolver: 'countdownCheckHint', args: KEY},
                 onChange: 'countdownField',
                 onChangeArgs: {key: '@', field: 'check'},
-                showWhen: has('checks')
+                showWhen: has('updates')
             },
             {
                 // Check interval, or the interval while it shows (Automatic).
@@ -270,7 +274,7 @@ function dialogSection() {
                 hintFrom: {resolver: 'countdownEveryHint', args: KEY},
                 onChange: 'countdownField',
                 onChangeArgs: {key: '@', field: 'every'},
-                showWhen: has('checks')
+                showWhen: has('updates')
             },
             {type: 'block', block: 'countdownPlan', blockArgs: KEY, showWhen: has('plan')},
             // On a schedule's days and time ranges, which a countdown that shows only in its
@@ -279,14 +283,7 @@ function dialogSection() {
             {type: 'block', block: 'countdownHours', blockArgs: KEY, showWhen: has('hours')},
             // What a check does and how many it makes.
             {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownUpdatesFoot', args: KEY},
-                showWhen: has('checks')},
-            {
-                // A plugin of the Pebble app's own tells WarnWeather itself (Calendar).
-                type: 'readout',
-                label: 'Updates',
-                hintFrom: {resolver: 'countdownLiveNote', args: KEY},
-                showWhen: has('live')
-            },
+                showWhen: has('updates')},
             {type: 'button', style: 'delete', label: 'Remove countdown', action: 'countdownRemove', actionArg: '@'},
             {type: 'hidden', messageKey: '@', sticky: false},
             {type: 'hidden', messageKey: catalog.pluginValueKeys('@').text, sticky: false, defaultFrom: presetPart('text')},

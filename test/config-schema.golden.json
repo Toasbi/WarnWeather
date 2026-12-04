@@ -13612,7 +13612,14 @@
               },
               {
                 "type": "subheader",
-                "text": "Updates"
+                "text": "Updates",
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "updates"
+                  }
+                }
               },
               {
                 "type": "staticText",
@@ -13621,6 +13628,13 @@
                   "resolver": "countdownReadLine",
                   "args": {
                     "key": "@"
+                  }
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "updates"
                   }
                 }
               },
@@ -13651,7 +13665,7 @@
                   "when": "countdownHas",
                   "args": {
                     "key": "@",
-                    "what": "checks"
+                    "what": "updates"
                   }
                 }
               },
@@ -13688,7 +13702,7 @@
                   "when": "countdownHas",
                   "args": {
                     "key": "@",
-                    "what": "checks"
+                    "what": "updates"
                   }
                 }
               },
@@ -13747,24 +13761,7 @@
                   "when": "countdownHas",
                   "args": {
                     "key": "@",
-                    "what": "checks"
-                  }
-                }
-              },
-              {
-                "type": "readout",
-                "label": "Updates",
-                "hintFrom": {
-                  "resolver": "countdownLiveNote",
-                  "args": {
-                    "key": "@"
-                  }
-                },
-                "showWhen": {
-                  "when": "countdownHas",
-                  "args": {
-                    "key": "@",
-                    "what": "live"
+                    "what": "updates"
                   }
                 }
               },

@@ -37,6 +37,20 @@ test('only the Pebble app\'s own Calendar is pushed, and it alone has no Check w
   assert.equal(plugins.kindOf('calendar').plugin, plugins.OWN_CALENDAR);
 });
 
+test('Updates only where you choose when your phone checks: not the timers, nor the pushed Calendar', () => {
+  for (const kind of plugins.KINDS) {
+    assert.equal(typeof kind.updates, 'boolean', kind.id);
+    if (kind.updates) {
+      // A Check when to choose, and something to come for its read line: it never pauses.
+      assert.ok(kind.check !== null && !kind.live, kind.id);
+      assert.ok(kind.show !== 'active' && kind.paused === null, kind.id);
+    } else {
+      assert.ok(kind.check === null || kind.check.mode === 'auto', kind.id + ' checks by itself, Automatic');
+    }
+  }
+  assert.deepEqual(plugins.KINDS.filter((kind) => !kind.updates).map((kind) => kind.id), ['timer', 'pomodoro', 'calendar']);
+});
+
 test('each Check when starts within its plugin\'s own refresh and the longest wait', () => {
   for (const kind of plugins.KINDS.filter((k) => k.check)) {
     assert.ok(plugins.CHECKS.includes(kind.check.mode), kind.id);

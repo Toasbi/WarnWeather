@@ -3,9 +3,10 @@
 // countdowns and the Pebble app reads plugins, with a row for each countdown kept and what it
 // shows when and where; Add a plugin countdown, whose pick keeps the kind and opens its dialog;
 // and each countdown's dialog: Off for now, Show in's numbered ticks, Replace slot text, Show
-// when, While it's on, Check when and its interval, Automatic's plan, On a schedule's days and
-// time ranges, how often it checks, and Remove countdown. Every row writes the countdown's one packed setting (countdown-settings.js),
-// and a countdown at its defaults is stored as nothing.
+// when, While it's on, Updates (none for the timers and Calendar, which always check by
+// themselves): Check when and its interval, Automatic's plan, On a schedule's days and time
+// ranges and how often it checks; and Remove countdown. Every row writes the countdown's one
+// packed setting (countdown-settings.js), and a countdown at its defaults is stored as nothing.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -169,7 +170,7 @@ test('the dialog: its title, its intro and its rows in the canvas\'s order', () 
   assert.ok(html.includes('id="esheet-ttl-countdown:countdownCalendar">Calendar<'));
   assert.ok(html.includes('<div class="intro">' + page.INTROS.calendar + '</div>'));
   const order = ['Off for now', '>Show in<', 'Select the slots in the order', '>Show when<',
-    '<div class="lbl">While it’s on</div>', '>Updates<', 'Remove countdown'];
+    '<div class="lbl">While it’s on</div>', 'Remove countdown'];
   order.slice(1).forEach((text, i) => assert.ok(html.indexOf(order[i]) < html.indexOf(text), order[i] + ' before ' + text));
   for (const kind of plugins.KINDS) {
     assert.ok(page.INTROS[kind.id] && page.SHOWS[kind.id], kind.id + ' has its words');
@@ -261,12 +262,11 @@ test('Check when and its interval: from the plugin\'s fastest, the label by what
   const p = alertsTab();
   openDialog(p, 'flights');
   assert.equal(page.everyLabel(p.S, EMERY, { key: 'countdownFlights' }), 'Interval while shown');
-  assert.equal(page.everyLabel({}, EMERY, { key: 'countdownTimer' }), 'Interval while active');
   const everies = page.everyOptions(p.S, EMERY, { key: 'countdownFlights' }).map((o) => o[0]);
   assert.equal(everies[0], 'Every 5 min');
   assert.equal(everies[everies.length - 1], 'Every 6 h');
-  assert.deepEqual(page.everyOptions({}, EMERY, { key: 'countdownTimer' }).slice(0, 2).map((o) => o[0]),
-    ['Every 30 s', 'Every minute']);
+  assert.deepEqual(page.everyOptions({}, EMERY, { key: 'countdownStroyCommute' }).slice(0, 2).map((o) => o[0]),
+    ['Every 2 min', 'Every 3 min']);
   assert.equal(page.everyHint(p.S, EMERY, { key: 'countdownFlights' }),
     'Catches a delay or a new gate. Every 5 min at most, as often as Flights lets the Pebble app ask.');
   assert.deepEqual(page.checkOptions(p.S, EMERY, { key: 'countdownFlights' }).map((o) => o[1]), plugins.CHECKS);
@@ -279,16 +279,36 @@ test('Check when and its interval: from the plugin\'s fastest, the label by what
   assert.equal(kept(p.S, 'flights').check, 'schedule');
   assert.equal(page.everyLabel(p.S, EMERY, { key: 'countdownFlights' }), 'Check interval');
   assert.ok(p.modal.innerHTML.includes('>Days<') && p.modal.innerHTML.includes('Add time range'), 'On a schedule');
-  // Calendar tells WarnWeather itself: a note in place of the rows.
-  const cal = openDialog(alertsTab(), 'calendar');
-  assert.ok(!cal.includes('data-select="countdownCalendarCheck"'));
-  assert.ok(cal.includes('your watch knows within a minute'));
-  // An interval faster than the plugin allows, or a check it has none of, changes nothing.
+  // An interval faster than the plugin allows, a check it has none of, or either of a countdown
+  // without Updates, changes nothing.
   const S = {};
   page.fieldPicked(S, '', '60', EMERY, 'countdownFlightsEvery', { key: 'countdownFlights', field: 'every' });
   page.fieldPicked(S, '', 'never', EMERY, 'countdownFlightsCheck', { key: 'countdownFlights', field: 'check' });
   page.fieldPicked(S, '', 'auto', EMERY, 'countdownCalendarCheck', { key: 'countdownCalendar', field: 'check' });
+  page.fieldPicked(S, '', 'always', EMERY, 'countdownTimerCheck', { key: 'countdownTimer', field: 'check' });
+  page.fieldPicked(S, '', '600', EMERY, 'countdownTimerEvery', { key: 'countdownTimer', field: 'every' });
   assert.deepEqual(S, {});
+});
+
+test('Timer, Pomodoro and Calendar have no Updates: they always check by themselves', () => {
+  for (const id of ['timer', 'pomodoro', 'calendar']) {
+    const html = openDialog(alertsTab(), id);
+    const key = settings.keyOf(id);
+    assert.ok(!html.includes('>Updates<'), id);
+    assert.ok(!html.includes('data-select="' + key + 'Check"') && !html.includes('data-select="' + key + 'Every"'), id);
+    assert.ok(!html.includes('Check interval') && !html.includes('Interval while'), id);
+    assert.ok(!html.includes('your watch knows within a minute'), id + ': no note in their place');
+    assert.ok(html.indexOf('>Show when<') < html.indexOf('Remove countdown'), id + ': Remove countdown after Show when');
+    assert.equal(kept({}, id).check, id === 'calendar' ? null : 'auto', id + ': Automatic, or none for Calendar');
+    assert.equal(page.checkOptions({}, EMERY, { key: key }).length, 0, id);
+  }
+  // Every other countdown keeps Updates, where you choose when your phone checks.
+  for (const kind of plugins.KINDS.filter((k) => !['timer', 'pomodoro', 'calendar'].includes(k.id))) {
+    const html = openDialog(alertsTab({ countdownList: kind.id }), kind.id);
+    const at = (text) => html.indexOf(text);
+    assert.ok(at('>Show when<') < at('>Updates<') && at('>Updates<') < at('data-select="' + settings.keyOf(kind.id)
+      + 'Check"') && at('data-select="' + settings.keyOf(kind.id) + 'Check"') < at('Remove countdown'), kind.id);
+  }
 });
 
 /**
@@ -362,8 +382,6 @@ test('the foot: what a check does, how many it makes by Check when, and that the
   const COUNTS = 'Your watch counts the minutes down itself.';
   assert.equal(foot(saver, 'flights'), 'At each check, Flights asks its server. It checks twice a day with nothing '
     + 'coming, and about 17 times in the 24 h before take-off. ' + COUNTS);
-  assert.equal(foot(saver, 'timer'), 'When you start a timer in the Timer app, it shows as soon as your watchface '
-    + 'comes back. One started another way shows within 15 min. ' + COUNTS);
   // All the time: its interval through the hours out of the saver's (17 h at 15 min).
   assert.equal(foot(saver, 'tide'), 'It checks about 68 times a day, and not in your Battery saver hours unless it '
     + 'shows then. ' + COUNTS);
@@ -377,7 +395,7 @@ test('the foot: what a check does, how many it makes by Check when, and that the
     + '204 times a day. To check only on the days and in the hours you set, select On a schedule. ' + COUNTS);
   assert.equal(foot(saver, 'laLiga').split(' It checks')[0], 'At each check, La Liga Scores reads the matches its app '
     + 'saved last.');
-  assert.equal(foot(saver, 'calendar'), '', 'Calendar tells WarnWeather itself');
+  for (const id of ['timer', 'pomodoro', 'calendar']) { assert.equal(foot(saver, id), '', id + ' has no Updates'); }
 });
 
 test('On a schedule\'s count: each run of its hours from its start, past midnight as one, none in the saver\'s', () => {
@@ -407,9 +425,10 @@ test('the foot of a schedule the saver cuts, or holds whole', () => {
 
 test('Check when\'s hint: next to no phone battery for a plugin that reads only what it keeps', () => {
   const hint = (id) => page.checkHint({}, EMERY, { key: settings.keyOf(id) });
-  ['timer', 'pomodoro', 'countdowns', 'laLiga', 'tide'].forEach((id) => {
+  ['countdowns', 'laLiga', 'tide'].forEach((id) => {
     assert.match(hint(id), /^Checking .+ uses next to no phone battery\.$/, id);
   });
+  assert.equal(hint('timer'), '', 'no Updates');
   assert.equal(hint('flights'), 'Each check runs Flights on your phone and uses its battery.');
   assert.equal(hint('swissTrains'), 'Each check runs Swiss Trains on your phone and uses its battery, so it checks only '
     + 'on the days and in the hours you set.');

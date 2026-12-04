@@ -3,8 +3,8 @@
 // the page's ask brings (userData.countdownValues: plugin-value-page.js loadPlugins). Of it, the
 // entry the countdown shows now or next gives its text card's values their readings (the
 // CardOwner's readingOf), each preset what it shows beside its name, and the read line right under
-// Updates' head says what comes next and how long ago the phone heard it. Nothing shows while the
-// phone has heard nothing still to come.
+// Updates' head says what comes next and how long ago the phone heard it (none for the timers and
+// Calendar, which have no Updates). Nothing shows while the phone has heard nothing still to come.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -174,19 +174,17 @@ test('the read line says what comes next and when, and how long ago the phone he
     'an event that\'s on');
 });
 
-test('the read line of a timer: its time left, or that it\'s paused', (t) => {
+test('no read line for the timers and Calendar, which have no Updates; their cards read it all the same', (t) => {
   onPage(t);
   hear({ timer: value('timer', [{ id: 's', to: NOW + 25 * MIN, end: null, left: null, since: HEARD,
-    readings: { deadline: reading({ time: NOW + 25 * MIN }) } }]) });
-  assert.equal(readLine('timer'), 'Now: 25 min left, read on your phone 12 min ago');
-  hear({ timer: value('timer', [{ id: 's', to: NOW + 20 * 1000, end: null, left: null, since: HEARD,
-    readings: {} }]) });
-  assert.equal(readLine('timer'), 'Now: 1 min left, read on your phone 12 min ago', 'never none left while it runs');
-  hear({ timer: value('timer', [{ id: 's', to: null, end: null, left: 90 * MIN, since: HEARD, readings: {} }]) });
-  assert.equal(readLine('timer'), 'Now: paused, 1 h 30 min left, read on your phone 12 min ago');
-  hear({ pomodoro: value('pomodoro', [{ id: 'p', to: NOW + 20 * MIN, end: null, left: null, since: HEARD,
-    readings: { phase: reading({ short: 'Focus' }), ends_at: reading({ time: NOW + 20 * MIN }) } }]) });
-  assert.equal(readLine('pomodoro'), 'Now: Focus, 20 min left, read on your phone 12 min ago', 'with its phase');
+    readings: { deadline: reading({ time: NOW + 25 * MIN }) } }]),
+  pomodoro: value('pomodoro', [{ id: 'p', to: null, end: null, left: 20 * MIN, since: HEARD,
+    readings: { phase: reading({ short: 'Focus' }) } }]),
+  calendar: value('calendar', [event('Dentist', EVENING, EVENING + 30 * MIN)]) });
+  for (const id of ['timer', 'pomodoro', 'calendar']) { assert.equal(readLine(id), '', id); }
+  assert.deepEqual(shown(presetCard('timer', 0), 'timer'), ['25\'']);
+  assert.deepEqual(shown(presetCard('pomodoro', 0), 'pomodoro'), ['Focus', '20\''], 'paused');
+  assert.deepEqual(shown(presetCard('calendar', 1), 'calendar'), ['Dentist', '18:40']);
 });
 
 test('no read line while the phone has heard nothing still to come', (t) => {
@@ -204,7 +202,9 @@ test('no read line while the phone has heard nothing still to come', (t) => {
 test('in the dialog, the read line is right under Updates\' head, and the presets show the reading', () => {
   const now = Date.now();
   const to = now + 2 * 60 * MIN;
-  const heardNow = { countdownValues: { flights: value('flights', [flight('LX318', to)], now - 12 * MIN) } };
+  const heardNow = { countdownValues: { flights: value('flights', [flight('LX318', to)], now - 12 * MIN),
+    timer: value('timer', [{ id: 's', to: to, end: null, left: null, since: now - 12 * MIN,
+      readings: { deadline: reading({ time: to }) } }], now - 12 * MIN) } };
   const p = bootGeneratedPage({ provider: 'dwd' }, 'emery', { env: { plugins: true }, userData: heardNow });
   p.clickTab('alerts');
   p.openEditSheet('countdown:' + settings.keyOf('flights'));
@@ -212,6 +212,10 @@ test('in the dialog, the read line is right under Updates\' head, and the preset
     + '<div class="static hinted">Next: LX318 at [^<]+, read on your phone 12 min ago</div>'
     + '<div class="row"><div class="lft"><div class="lbl">Check when</div>'));
   assert.match(p.modal.innerHTML, /<span class="vtn">Flight and time left<\/span><span class="vtv">LX318 [^<]+<\/span>/);
+  p.openEditSheet('countdown:' + settings.keyOf('timer'));
+  assert.ok(!p.modal.innerHTML.includes('read on your phone'), 'a timer has no Updates');
+  assert.match(p.modal.innerHTML, /<span class="vtn">Time left<\/span><span class="vtv">\dh\d\d&#39;<\/span>/,
+    'its presets show the reading');
   const none = bootGeneratedPage({ provider: 'dwd' }, 'emery', { env: { plugins: true } });
   none.clickTab('alerts');
   none.openEditSheet('countdown:' + settings.keyOf('flights'));
