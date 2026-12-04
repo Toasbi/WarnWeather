@@ -21,7 +21,8 @@
 // told (onChange: channel-scheduler.js onCountdownsChanged), which sends every countdown's entries
 // (entriesNow) in one message once the channel is free; every close of the settings sends them too.
 // A disabled countdown, one in no slot or one no longer kept reads nothing: its lane stops, and
-// sends nothing. What storage keeps of a kind no longer kept goes at a start and a save (keepKept).
+// sends nothing. What storage keeps of a kind no longer kept goes at a start and a save (keepKept);
+// a start that takes a value out tells the scheduler too, so the watch loses its entries.
 //
 // A check faster than the scheduler's minute tick (Timer's 30 s while one runs) runs on a timer of
 // the source's own, armed only while such a lane reads (armTimer). Its reads are its own, never
@@ -395,12 +396,13 @@ function liveLane(lane) {
  * Keep in storage only what the countdowns the user keeps read (countdown-settings.js listOf),
  * shown or not: one added again reads at once.
  * @param {?Object} settings Settings.
- * @returns {void}
+ * @returns {boolean} Whether a value went, whose entries the watch may still hold.
  */
 function keepKept(settings) {
     var kept = countdownSettings.listOf(settings);
-    storedJson.keepOnly(KEYS.COUNTDOWN_VALUES, kept, NAME + ': the values');
+    var gone = storedJson.keepOnly(KEYS.COUNTDOWN_VALUES, kept, NAME + ': the values');
     storedJson.keepOnly(KEYS.COUNTDOWN_READS, kept, NAME + ': the times of the reads');
+    return gone;
 }
 
 /**
@@ -469,14 +471,18 @@ function look(fromSave) {
  * @returns {void}
  */
 function init(options) {
+    var dropped;
     pluginReadSchedule.checkOptions(options, NAME);
     Object.keys(lanes).forEach(function (id) { lanes[id].schedule.stop(); });
     deps = options;
     lanes = {};
     timer = null;
     startedAt = nowMs();
-    keepKept(deps.getSettings());
+    dropped = keepKept(deps.getSettings());
     look(false);
+    // A countdown no longer kept (an update took it off the list) left its entries on the watch: a
+    // save sends the entries, a start only where something is owed.
+    if (dropped) { owe(); }
 }
 
 /**

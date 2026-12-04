@@ -101,6 +101,19 @@ test('a restart sends what storage keeps at once and reads only when a check is 
   assert.equal(subsOf(again, FLIGHTS).length, 1);
 });
 
+test('a start that drops a countdown no longer kept tells the scheduler, so the watch loses its entries', () => {
+  const h = boot({ settings: only('flights') });
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  assert.equal(countdownSource.entriesNow().length, 1, 'the watch is sent the flight');
+  // An update leaves Flights off the list, as 3.5.0 did Calendar Enhanced: the watch still holds it.
+  const again = boot({ settings: only('calendar'), keepStorage: true, clock: NOON + MIN });
+  assert.equal(again.changes, 1, 'told, so the watch is sent the entries without the flight');
+  assert.deepEqual(countdownSource.entriesNow(), []);
+  assert.ok(!(storage[KEYS.COUNTDOWN_VALUES] || '').includes('LX318'), 'its value goes');
+  const later = boot({ settings: only('calendar'), keepStorage: true, clock: NOON + 2 * MIN });
+  assert.equal(later.changes, 0, 'nothing dropped, nothing told');
+});
+
 test('an entry that is over is not sent, while its check is under way', () => {
   const h = boot({ settings: only('flights') });
   subsOf(h, FLIGHTS)[0].push(flight(NOON + 10 * MIN));

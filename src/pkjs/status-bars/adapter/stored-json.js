@@ -134,14 +134,15 @@ function entryOf(key, name) {
  * @param {string} key The storage key of the map.
  * @param {string[]} names The entries to keep.
  * @param {string} what What the map holds, for the log.
- * @returns {void}
+ * @returns {boolean} Whether an entry went.
  */
 function keepOnly(key, names, what) {
     var map = mapAt(key);
     var gone = Object.keys(map).filter(function (name) { return names.indexOf(name) === -1; });
-    if (!gone.length) { return; }
+    if (!gone.length) { return false; }
     gone.forEach(function (name) { delete map[name]; });
     putMap(key, map, what);
+    return true;
 }
 
 module.exports = {
