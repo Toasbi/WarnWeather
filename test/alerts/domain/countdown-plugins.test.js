@@ -54,13 +54,16 @@ test('Updates only where you choose when your phone checks: not the timers, nor 
 });
 
 test('only the Calendar\'s source asks a permission, one this app declares, so the settings page has it read', () => {
-  const declared = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.template.json'), 'utf8'))
-    .pebble.usesPermissions.map((p) => p.name);
+  const uses = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.template.json'), 'utf8'))
+    .pebble.usesPermissions;
+  const declared = uses.map((p) => p.name);
   for (const kind of plugins.KINDS) {
     assert.ok(kind.permission === null || declared.indexOf(kind.permission) !== -1, kind.id);
   }
   assert.deepEqual(plugins.KINDS.filter((kind) => kind.permission).map((kind) => [kind.id, kind.permission]),
     [['calendar', 'Calendar']]);
+  assert.equal(uses.filter((p) => p.name === 'Calendar')[0].reason, 'Calendar events in your status bars',
+    'its reason names what the Calendar countdown shows too, not the complications alone');
 });
 
 test('each Check when starts within its plugin\'s own refresh and the longest wait', () => {

@@ -3,8 +3,9 @@
 // where the Pebble app asks the user for a permission to read its source (the Calendar's), so it
 // asks under the page as the user turns the countdown on: as its dialog opens while it is on, its
 // first slot ticked, Disable cleared, or as it is added. Once a page visit, never for another
-// kind, nor at the page's opening, nor at another edit, nor while it is disabled or in no slot. The
-// answer is the countdown's last reading, which its presets show.
+// kind, nor at the page's opening, nor at another edit, nor while it is disabled or in no slot,
+// unless its answer came too late: then at the next render. The answer is the countdown's last
+// reading, which its presets show; a refused permission, where the dialog says to allow it.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,6 +19,7 @@ const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { inOrder } = require('../../helpers/page-rows.js');
 const { reading } = require('../../helpers/plugin-host.js');
 
 const MIN = 60 * 1000;
@@ -178,4 +180,53 @@ test('the newer of the countdown\'s readings shows: the page\'s own read, or the
   assert.equal(older.asked.length, 1);
   assert.match(older.p.modal.innerHTML, /<span class="vtv">Lunch \d+&#39;<\/span>/, 'the phone\'s, newer than the page\'s read');
   assert.ok(!older.p.modal.innerHTML.includes('<span class="vtv">Dentist'));
+});
+
+/** What the Calendar's dialog says where the user refused the permission to read the calendar. */
+const REFUSED = 'WarnWeather doesn’t have permission to read your calendar. To allow it, tap Permissions (the shield '
+  + 'icon) at the top of the screen, select Allow next to Read your calendar, and then tap Save.';
+
+test('a read refused the permission: the dialog says where to allow it, under Values\' head; no other failure does',
+  async () => {
+    const { p, asked } = alertsTab();
+    openDialog(p, 'calendar');
+    assert.ok(!p.modal.innerHTML.includes(REFUSED), 'not before the answer');
+    await answered();
+    assert.equal(asked.length, 1);
+    inOrder(p.modal.innerHTML, ['>Values<',
+      '<div class="static info"><div class="info-box">' + REFUSED + '</div></div>', 'aria-label="Presets"']);
+    p.tapAction(page.ACTS.off, CALENDAR, 'modal');
+    assert.ok(!p.modal.innerHTML.includes(REFUSED), 'not while it is disabled');
+    p.tapAction(page.ACTS.off, CALENDAR, 'modal');
+    await answered();
+    assert.ok(p.modal.innerHTML.includes(REFUSED), 'and again as it is turned on');
+    assert.equal(asked.length, 1, 'with no read: refused, it isn\'t asked again this visit');
+    for (const code of ['PLUGIN_UNAVAILABLE', 'NOT_READ']) {
+      const other = alertsTab({}, () => ({ error: code }));
+      openDialog(other.p, 'calendar');
+      await answered();
+      assert.equal(other.asked.length, 1, code);
+      assert.ok(!other.p.modal.innerHTML.includes('class="static info"'), code);
+    }
+  });
+
+test('a read answered too late is asked again at the next render; once brought or refused, never again', async () => {
+  const answers = [() => Promise.reject(new Error('The app did not answer')), () => ({ error: 'TIMEOUT' }),
+    () => heard('Dentist')];
+  const { p, asked } = alertsTab({}, () => answers.shift()());
+  const edit = () => p.tapAction(page.ACTS.tick, CALENDAR + '/forecast/0', 'modal');
+  openDialog(p, 'calendar');
+  await answered();
+  assert.equal(asked.length, 1);
+  assert.ok(!p.modal.innerHTML.includes('class="vtv"'), 'no answer: nothing to show');
+  edit();
+  await answered();
+  assert.equal(asked.length, 2, 'the Pebble app\'s "did not answer": asked again');
+  edit();
+  await answered();
+  assert.equal(asked.length, 3, 'the plugin\'s TIMEOUT: asked again');
+  assert.match(p.modal.innerHTML, /<span class="vtv">Dentist \d+&#39;<\/span>/);
+  edit();
+  await answered();
+  assert.equal(asked.length, 3, 'brought: not again');
 });

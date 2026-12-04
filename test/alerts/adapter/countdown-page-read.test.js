@@ -1,9 +1,10 @@
 'use strict';
 // The settings page's read of a countdown's plugin while it is open (countdown-page-read.js,
 // countdown-source.js readForPage): only a kind whose source the Pebble app asks a permission for
-// (its Calendar), and only while it is on, read once with the countdown as the page has it, and
-// answered with its value or the failure's code, which is all the log says. Its lane is left as it
-// is.
+// (its Calendar), and only while it is on, read once with the countdown as the page has it, in
+// time for the page's question, and answered with its value or the failure's code, which is all
+// the log says. Its lane is left as it is, and where it holds a value of the same read, that is the
+// answer, with no read.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { fakePebble, heldTimers } = require('../../helpers/plugin-host.js');
@@ -134,6 +135,9 @@ test('a read that fails answers its code, and the log names the code alone', () 
   h.pebble.subs[0].fail('PERMISSION_DENIED');
   assert.deepEqual(refused, [{ error: 'PERMISSION_DENIED' }], 'refused, or not answered in time');
   const slow = ask({ kind: 'calendar', settings: pageSettings(0) });
+  assert.equal(h.reads[h.reads.length - 1].ms, 25 * 1000,
+    'it gives up within the 30 s the page waits for its answer');
+  assert.equal(countdownSource.PAGE_READ_MS, 25 * 1000);
   h.reads[h.reads.length - 1].fn();
   assert.deepEqual(slow, [{ error: 'TIMEOUT' }]);
   assert.deepEqual(logged, ['countdown: the settings page\'s read failed (PERMISSION_DENIED).',
@@ -158,12 +162,16 @@ test('nor a countdown that is disabled or in no slot as the page has it, as no l
   assert.equal(h.pebble.subs.length, 0, 'nothing read');
 });
 
-test('the Calendar\'s lane is left as it is: its subscription stays, and its value', () => {
+test('the Calendar\'s lane is left as it is; its value of the same read is the answer, with no read', () => {
   const h = boot({ settings: { countdownList: 'calendar' } });
   const lane = h.pebble.subs[0];
   lane.push(calendar([['a', 'Dentist', NOON + 10 * MIN, NOON + 40 * MIN]]));
   const before = countdownSource.forPage();
-  const answers = ask({ kind: 'calendar', settings: pageSettings(0) });
+  assert.deepEqual(ask({ kind: 'calendar', settings: pageSettings(0) }), [before.calendar],
+    'the page\'s countdown reads what the lane reads');
+  assert.equal(h.pebble.subs.length, 1, 'no read of its own');
+  const answers = ask({ kind: 'calendar', settings: pageSettings(2) });
+  assert.equal(h.pebble.subs.length, 2, 'another read: the page\'s card asks for other properties');
   h.pebble.subs[1].push(calendar([['b', 'Lunch', NOON + 60 * MIN, NOON + 90 * MIN]]));
   assert.deepEqual(answers[0].items.map((item) => item.id), ['b']);
   assert.equal(lane.unsubscribed, 0, 'the lane\'s subscription stays');

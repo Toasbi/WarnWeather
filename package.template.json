@@ -2750,7 +2750,7 @@
       },
       {
         "name": "Calendar",
-        "reason": "Calendar complications in your status bars",
+        "reason": "Calendar events in your status bars",
         "required": false
       }
     ],

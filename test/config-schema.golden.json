@@ -13294,6 +13294,16 @@
                 }
               },
               {
+                "type": "staticText",
+                "style": "info",
+                "textFrom": {
+                  "resolver": "countdownReadFailed",
+                  "args": {
+                    "key": "@"
+                  }
+                }
+              },
+              {
                 "type": "block",
                 "block": "countdownPresets",
                 "blockArgs": {

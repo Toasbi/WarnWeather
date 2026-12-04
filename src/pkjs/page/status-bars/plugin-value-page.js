@@ -1689,7 +1689,8 @@
      * first alone, plugin-values.js whichMayOffer), the line about the page's read of the item,
      * and its places; then its Format and Decimals, and the line under
      * them (footOf). For a value WarnWeather cannot read, that line alone. An owner's value has
-     * no places, and its foot is its owner's (CardOwner footOf).
+     * no places, nor Format and Decimals, which would come and go with the reading its owner
+     * has now; its foot is its owner's (CardOwner footOf).
      * @param {Object} S Settings. @param {ValueAt} at The value.
      * @param {number} now Now, in epoch ms.
      * @returns {Object} The screen (value-cards.js ScreenModel).
@@ -1718,8 +1719,10 @@
             model.places = placesOf(at, source, entries, reading, S, now);
             roomless = (roomless && Boolean(model.pickBy)) || model.places.some(function (place) { return place.off; });
         }
-        model.format = formatPart(value, reading, S, now);
-        model.decimals = decimalsPart(value, reading, S, now);
+        if (!owner) {
+            model.format = formatPart(value, reading, S, now);
+            model.decimals = decimalsPart(value, reading, S, now);
+        }
         model.foot = [owner ? owner.footOf(S, at.slotKey, value) : footOf(value, source, listedValue, reading, plugin),
             roomless ? ROOM_FOOT : ''].filter(Boolean).join(' ');
         return model;
@@ -2282,7 +2285,8 @@
     /**
      * A value's box to tick (value-cards.js TicksModel rows, kind 'tick'): what it shows now, as
      * the slot holds it, as it is ticked to add, or as it would show; that the slot shows it
-     * already, or why it cannot be ticked; and, ticked to add, its Format and Decimals.
+     * already, or why it cannot be ticked; and, ticked to add, its Format and Decimals (not on an
+     * owner's card).
      * @param {AddContext} cx The draw. @param {Object} value The value at its place.
      * @param {string} name Its name. @param {string} pick What a tap on it picks (tickedBy).
      * @param {boolean} under Whether it is of the place above it.
@@ -2294,12 +2298,13 @@
         var shown = state.n ? cx.slot.values[state.n - 1] : state.k !== -1 ? cx.h.added[state.k] : value;
         var reading = readingOf(cx.S, cx.slot, shown, cx.now);
         var why = state.on ? '' : unreadable || whyNot(cx, [value]);
-        var adding = state.k !== -1;
+        // Ticked to add, its Format and Decimals; an owner's value has none, as on its screen (screenModel).
+        var chips = state.k !== -1 && ownerOf(cx.slotKey) === null;
         return { kind: 'tick', name: name, on: state.on, note: why || (state.n ? wordsFor(cx.slotKey).shown : ''),
             off: Boolean(why),
             shown: rowShown(pageRead(pluginSlots.sourceOfValue(value)), [reading], [shown], cx.S, cx.now), under: under,
-            pick: pick, format: adding ? formatPart(shown, reading, cx.S, cx.now) : null,
-            decimals: adding ? decimalsPart(shown, reading, cx.S, cx.now) : null };
+            pick: pick, format: chips ? formatPart(shown, reading, cx.S, cx.now) : null,
+            decimals: chips ? decimalsPart(shown, reading, cx.S, cx.now) : null };
     }
 
     /**

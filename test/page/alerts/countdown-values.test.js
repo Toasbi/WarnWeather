@@ -356,6 +356,29 @@ test('a countdown\'s value: its time as Time until is Time left, its screen says
     'The countdown shows this value for the event it counts down to.', 'Remove value']);
 });
 
+test('a countdown\'s value has no Format and Decimals, on its screen nor ticked to add, though it has a reading',
+  () => {
+    const now = Date.now();
+    const hour = 60 * 60 * 1000;
+    const heard = { calendar: { source: 'calendar/event/starts_at,ends_at,all_day,name', at: now, validUntil: null,
+      items: [{ id: 'a', to: now + hour, end: now + 2 * hour, left: null, since: now, readings: {
+        name: reading({ short: 'Dentist' }), starts_at: reading({ time: now + hour }),
+        ends_at: reading({ time: now + 2 * hour }) } }] } };
+    const p = dialog('calendar', {}, { plugins: [CALENDAR], countdownValues: heard });
+    p.openAllMore('modal');
+    assert.match(p.modal.innerHTML, /<span class="vn">Time left<\/span><span class="vv">1h00&#39;<\/span>/, 'read');
+    p.openNestedSheet('pluginValueValue:countdownCalendar/2');
+    assert.ok(p.modal.innerHTML.includes('>Time left</span>'), 'its screen');
+    assert.ok(!p.modal.innerHTML.includes('aria-label="Format"'));
+    assert.ok(!p.modal.innerHTML.includes('aria-label="Decimals"'));
+    p.backDialog();
+    p.openNestedSheet(valuePage.ADD + ':countdownCalendar');
+    p.tapAction('pluginValueAddTick', 'countdownCalendar/v0.2.p1', 'modal');
+    assert.match(p.modal.innerHTML, /aria-checked="true"[^>]*data-action-arg="countdownCalendar\/v0\.2\.p1"/,
+      'Ends ticked to add');
+    assert.ok(!p.modal.innerHTML.includes('aria-label="Format"'));
+  });
+
 test('a countdown\'s values show none of what a Plugin value slot read: the countdown reads its own entry', () => {
   const name = kept({}, 'calendar').text.values[0];
   const source = pluginSlots.sourceOfValue(name);

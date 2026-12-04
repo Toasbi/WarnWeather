@@ -102,16 +102,21 @@
      * @param {string} part The window the entry shows in: 'before', 'on' or 'paused'.
      * @returns {?Object} The entry's reading of the property the value reads (countdown-plugins.js
      *   propertyOf); while the entry is paused, the time it counts down to as the time left in
-     *   words, as the watch shows it (isTimeLeft). Null for none.
+     *   words, as the watch shows it (isTimeLeft); while it's on, that time with the event's end
+     *   (its endTime), so Time until says now until the end, not done (plugin-value-text.js
+     *   untilMark). Null for none.
      */
     function readingIn(countdown, item, value, part) {
         var property = plugins.propertyOf(countdown, value);
         var readings = item.readings && typeof item.readings === 'object' ? item.readings : {};
+        var reading;
         if (property === null) { return null; }
         if (isTimeLeft(countdown, value, part)) {
             return wordsReading(valueFormat.untilText(Math.ceil(item.left / MINUTE_MS)));
         }
-        return Object.prototype.hasOwnProperty.call(readings, property) ? readings[property] || null : null;
+        reading = Object.prototype.hasOwnProperty.call(readings, property) ? readings[property] || null : null;
+        return reading && part === 'on' && property === countdown.to.id
+            ? Object.assign({}, reading, { endTime: item.end }) : reading;
     }
 
     /**

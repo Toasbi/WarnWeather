@@ -85,6 +85,9 @@ test('an entry\'s card in each of its windows, the watch\'s and the settings pag
   assert.deepEqual(countdownText.cardOf(c, card, event, 'before'), { slot: card, readings: [name, starts], name: 0 });
   assert.deepEqual(countdownText.cardOf(c, card, event, 'on'), countdownText.onCard(c, card, [name, starts], end),
     'while it\'s on, While it\'s on\'s card');
+  assert.deepEqual(card.values.map((v) => countdownText.readingIn(c, event, v, 'on')),
+    [name, Object.assign({}, starts, { endTime: end })], 'while it\'s on, its start with its end: now till then');
+  assert.equal(starts.endTime, undefined, 'the reading kept is left as it is');
   assert.equal(countdownText.readingIn(c, { to: start, end: end, readings: {} }, card.values[0], 'before'), null,
     'a value the entry kept no reading of');
   const timer = settingsLib.countdownOf({}, 'pomodoro');

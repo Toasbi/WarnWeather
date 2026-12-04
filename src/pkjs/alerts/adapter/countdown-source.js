@@ -22,8 +22,9 @@
 // the source's own, armed only while such a lane reads (armTimer). Its reads are its own, never
 // joined with a Plugin value slot's read of the same plugin. The settings page shows each
 // countdown's last reading, the lanes' values handed over as it opens (forPage), and has a
-// countdown whose plugin asks for a permission read while it is open (readForPage). Nothing of a
-// plugin's answer is logged: it is another app's data.
+// countdown whose plugin asks for a permission read while it is open (readForPage: its lane's
+// value where the lane holds one of the same read, else a read of its own, in time for the page's
+// question). Nothing of a plugin's answer is logged: it is another app's data.
 //
 // ES5 only (aplite's JavaScriptCore): var + function, and never *construct* a Promise.
 
@@ -47,6 +48,13 @@ var ENDS = { PLUGIN_UNAVAILABLE: true, INVALID_REQUEST: true };
 
 /** The failure that drops what the Calendar's subscription heard while it stays. */
 var REFUSED = 'PERMISSION_DENIED';
+
+/**
+ * How long the settings page's read waits for the plugin (readForPage): the page's question is
+ * answered "did not answer" after 30 s (page/settings/phone-messages.js), and a read answered after
+ * it is lost, so it gives up first.
+ */
+var PAGE_READ_MS = 25 * 1000;
 
 // init's options: the environment every lane is handed.
 var deps = null;
@@ -418,10 +426,11 @@ function forPage() {
 }
 
 /**
- * Read a countdown's plugin now for the settings page (countdown-page-read.js): once
- * (plugin-reader.js readOnce), with the read its lane makes (countdown-reads.js requestOf), and
- * heard as its lane hears it (countdown-reads.js heard). Its lane, if it has one, is left as it
- * is. Another app's data: never logged.
+ * A countdown's value for the settings page (countdown-page-read.js): its lane's, where its lane
+ * holds one of what the page's countdown reads (countdown-reads.js keyOf); else its plugin read now,
+ * once (plugin-reader.js readOnce), with the read its lane makes (countdown-reads.js requestOf),
+ * heard as its lane hears it, PAGE_READ_MS at most. Its lane, if it has one, is left as it is.
+ * Another app's data: never logged.
  * @param {Object} countdown The countdown as the page has it (countdown-settings.js Countdown).
  * @param {function(?Object, ?string): void} done Called once: with its value (countdown-reads.js
  *   valueOf's; no entry where none counts) and null, or with null and the failure's code
@@ -430,11 +439,18 @@ function forPage() {
  */
 function readForPage(countdown, done) {
     var want;
+    var held;
     if (!deps) {
         done(null, 'PLUGIN_UNAVAILABLE');
         return;
     }
     want = wantOf({ countdown: countdown });
+    held = Object.prototype.hasOwnProperty.call(lanes, countdown.kind.id)
+        ? lanes[countdown.kind.id].schedule.value() : null;
+    if (held && held.source === want.key) {
+        done(held, null);
+        return;
+    }
     pluginReader.readOnce(pluginReader.pebbleOf(deps), want.request, function (envelope, fail) {
         var at = nowMs();
         if (!envelope) {
@@ -443,10 +459,11 @@ function readForPage(countdown, done) {
         }
         done(valueHeard(countdown, envelope, want, at, null)
             || { source: want.key, at: at, validUntil: pluginReader.validUntilOf(envelope), items: [] }, null);
-    }, deps.timers);
+    }, Object.assign({}, deps.timers, { timeoutMs: PAGE_READ_MS }));
 }
 
 module.exports = {
+    PAGE_READ_MS: PAGE_READ_MS,
     init: init,
     // Per-minute hook, driven by the channel scheduler's tick: reads a plugin once its check is due.
     onTick: function () { if (deps) { look(false); } },

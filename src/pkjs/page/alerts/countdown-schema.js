@@ -9,7 +9,8 @@
 // 'countdownTimer'). The countdown keeps its fields packed in that one setting (a hidden item
 // here, so it reaches the saved settings); the dialog's rows are page-only (uiOnly) mirrors of
 // them, which countdown-page.js fills from the packed fields at every render and whose change it
-// packs back. Its rows, in the canvas's order: Disable; Values, its kind's presets, with
+// packs back. Its rows, in the canvas's order: Disable; Values (under its head, where the user
+// refused the permission its plugin's read asks for, where to allow it), its kind's presets, with
 // Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems),
 // Show seconds and Bold under More options; Show in, the bars and their slots in the order
 // ticked, with Replace slot text under More options; Show when; then Updates, only where you
@@ -93,6 +94,12 @@ function valuesCard() {
         type: 'subheader',
         text: 'Values',
         moreOpenWhen: {when: 'countdownOwn', args: {key: '@', card: 'values'}}
+    }, {
+        // Where the page's read of its plugin was refused the permission the Pebble app asks for,
+        // where to allow it; nothing else.
+        type: 'staticText',
+        style: 'info',
+        textFrom: {resolver: 'countdownReadFailed', args: KEY}
     }, {type: 'block', block: 'countdownPresets', blockArgs: KEY}, {
         type: 'select',
         uiOnly: true,

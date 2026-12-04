@@ -29,16 +29,18 @@
 // newer of the two, read at call time (heardOf), and of it the entry the countdown shows now or
 // next (entryNow). Its readings are what the text card's values show, what each preset shows
 // beside its name (presetShown), and the read line under Updates' head says what comes next and
-// how long ago the phone heard it (readLine). The window the entry shows in, the reading of each
-// value and the card the watch draws are countdown-text.js's (endOf, readingIn, cardOf), as the
-// watch's entries have them: while the entry is an event that's on, the presets and the text
-// card's line of what the watch shows read as the watch draws it, While it's on's card in their
-// place (drawnFor; CARD_OWNER shownOf).
+// when the phone heard it, while the value is of what the countdown reads now (readLine,
+// sameRead). The window the entry shows in, the reading of each value and the card the watch
+// draws are countdown-text.js's (endOf, readingIn, cardOf), as the watch's entries have them:
+// while the entry is an event that's on, the presets and the text card's line of what the watch
+// shows read as the watch draws it, While it's on's card in their place (drawnFor; CARD_OWNER
+// shownOf).
 //
 // A countdown whose source the Pebble app asks a permission for (countdown-plugins.js permission:
 // its Calendar's) has its plugin read over the page's line while its dialog is open and it is on
 // (askRead): the Pebble app asks for the permission under the page, as the user turns it on, and
-// the read is the countdown's last reading.
+// the read is the countdown's last reading. Where the user refused it, the dialog says where to
+// allow it (readFailed); a read that answered too late is asked again at a later render.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings page
 // (scripts/build-config-page.js APP_FILES, after countdown-settings.js, countdown-text.js,
@@ -74,6 +76,7 @@
     var ADD_KEY = 'countdownAddKind';
     var HOURS_MAX = settings.HOURS_MAX;
     var DAY_MIN = 24 * 60;
+    var DAY_MS = DAY_MIN * 60 * 1000;
 
     /** The kinds by their setting ('countdownTimer'). */
     var BY_KEY = {};
@@ -188,9 +191,20 @@
     var FOOT = 'Countdowns come from plugins on your phone. Each one shows the time left until something its '
         + 'plugin tracks, like a timer ending or your next train.';
     var SHOW_IN_NOTE = 'Select the slots in the order it should use them. It shows in the first and spreads into '
-        + 'the next when its text needs more room. With all 3 selected, it can fill the bar. With none ticked, '
+        + 'the next when its text needs more room. With all 3 selected, it can fill the bar. With none selected, '
         + 'it shows nowhere and WarnWeather stops checking its app.';
     var OFF_HINT = 'Its slots and settings stay as they are. WarnWeather doesn’t check its app while it’s disabled.';
+    // What the dialog says under Values' head where the user refused the permission the Pebble app
+    // asks for to read the countdown's source (countdown-plugins.js permission), by that permission:
+    // where to allow it, as the Pebble app labels it (the shield in the top bar of its App Settings
+    // screen, which holds this page, and the permission's row there).
+    var REFUSED = { Calendar: 'WarnWeather doesn’t have permission to read your calendar. To allow it, tap '
+        + 'Permissions (the shield icon) at the top of the screen, select Allow next to Read your calendar, and '
+        + 'then tap Save.' };
+    // The page's read's failure (countdown-page-read.js) after which the dialog says so (REFUSED), and
+    // the failures after which a later render may ask again: the phone side's answer came too late.
+    var REFUSED_CODE = 'PERMISSION_DENIED';
+    var ASK_AGAIN = { NO_ANSWER: true, TIMEOUT: true };
     var NOT_PLACED = 'Not in any status bar';
     var PLACE = 'in the slot’s place';
 
@@ -888,13 +902,17 @@
     }
 
     // The page's reads of a countdown's plugin (askRead), for the userData they came beside: the
-    // kinds asked, so each is read once a page visit, and the values the reads brought, by kind.
-    var asks = { ud: null, kinds: {}, values: {} };
+    // kinds asked, so each is read once a page visit, the values the reads brought, and the kinds
+    // whose read the user refused the permission for (readFailed), by kind.
+    var asks = { ud: null, kinds: {}, values: {}, refused: {} };
 
-    /** @returns {{ud: ?Object, kinds: Object, values: Object}} The page's reads (asks), for the userData now. */
+    /**
+     * @returns {{ud: ?Object, kinds: Object, values: Object, refused: Object}} The page's reads
+     *   (asks), for the userData now.
+     */
     function pageAsks() {
         var ud = pageUserData();
-        if (asks.ud !== ud) { asks = { ud: ud, kinds: {}, values: {} }; }
+        if (asks.ud !== ud) { asks = { ud: ud, kinds: {}, values: {}, refused: {} }; }
         return asks;
     }
 
@@ -1026,8 +1044,10 @@
      * while the countdown's dialog is open and it is on (countdown-settings.js wanted: enabled,
      * with a slot ticked): as its dialog opens, and as the user turns it on there (its first slot
      * ticked, Disable cleared, or as it is added). Once a page visit for each kind, only where the
-     * page has a line to the phone. The answer is the countdown's last reading (heardOf) and the
-     * page draws again; a failure leaves the reading it had.
+     * page has a line to the phone, but asked again at a later render where the answer came too late
+     * (ASK_AGAIN). The answer is the countdown's last reading (heardOf) and the page draws again,
+     * as it does for a refused permission, with where to allow it (readFailed); any failure leaves
+     * the reading it had.
      * @param {{S: Object, env: Object, dialog: ?string}} ctx The render (PConf.hooks.onRender):
      *   dialog, the root of the dialogs open ('countdown:countdownCalendar').
      * @returns {void}
@@ -1047,10 +1067,39 @@
         record.kinds[kind.id] = true;
         line.ask({ type: 'countdownRead', kind: kind.id, settings: settings.ownSettings(ctx.S, kind.id) },
             function (answer) {
+                var code = answer && typeof answer === 'object' ? answer.error : null;
+                if (typeof code === 'string' && Object.prototype.hasOwnProperty.call(ASK_AGAIN, code)) {
+                    delete record.kinds[kind.id];
+                    return;
+                }
+                if (code === REFUSED_CODE) {
+                    record.refused[kind.id] = true;
+                    pluginValuePage.drawAgain();
+                    return;
+                }
                 if (!heardIn(answer)) { return; }
+                delete record.refused[kind.id];
                 record.values[kind.id] = answer;
                 pluginValuePage.drawAgain();
             });
+    }
+
+    /**
+     * Where the page's read of a countdown's plugin was refused the permission the Pebble app asks
+     * for (askRead), what its dialog says under Values' head (hint resolver 'countdownReadFailed'):
+     * where to allow it (REFUSED), while the countdown is on (countdown-settings.js wanted).
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
+     *   dialog's countdown.
+     * @returns {string} HTML; '' for none.
+     */
+    function readFailed(S, env, args) {
+        var countdown = countdownAt(S, args.key);
+        var kind = countdown ? countdown.kind : null;
+        if (!kind || !kind.permission || !settings.wanted(countdown)
+            || !Object.prototype.hasOwnProperty.call(pageAsks().refused, kind.id)) {
+            return '';
+        }
+        return html.esc(Object.prototype.hasOwnProperty.call(REFUSED, kind.permission) ? REFUSED[kind.permission] : '');
     }
 
     /**
@@ -1696,11 +1745,28 @@
     }
 
     /**
+     * @param {Object} countdown A countdown, as the page has it now.
+     * @param {Object} value Its value last heard (heardOf).
+     * @returns {boolean} Whether the value is of what the countdown reads now: its source
+     *   (countdown-reads.js keyOf: the kind, the item and the properties read, the time counted to
+     *   first) names the item and the time of its Count down to. Not after a change to them that
+     *   isn't saved yet: the phone heard another read.
+     */
+    function sameRead(countdown, value) {
+        var parts = typeof value.source === 'string' ? value.source.split('/') : [];
+        return parts.length === 3 && parts[0] === countdown.kind.id
+            && parts[1] === plugins.itemOf(countdown.kind, countdown.to) && parts[2].split(',')[0] === countdown.to.id;
+    }
+
+    /**
      * The read line under Updates' head (hint resolver 'countdownReadLine'): the entry the countdown
-     * shows now or next, as its plugin was last heard on the phone (heardOf, entryNow), and how long
-     * ago: 'Next: LX318 at 18:40', for an event that's on 'Now: Dentist, ends at 14:30', each with
-     * its name where the entry keeps it (nameIn). Nothing while the phone has heard of nothing still
-     * to come, nor for a countdown without Updates (the timers, Calendar).
+     * shows now or next, as its plugin was last heard on the phone (heardOf, entryNow), and when:
+     * 'Next: LX318 at 18:40, read on your phone 12 min ago'; for an event that's on 'Now: Dentist,
+     * ends at 14:30', each with its name where the entry keeps it (nameIn), and without one 'Ends at
+     * 14:30'. How long ago under a day (plugin-value-page.js agoText), else when, its times all in
+     * the watch's clock (momentText). Nothing while the phone has heard of nothing still to come, nor
+     * of what the countdown reads now (sameRead), nor for a countdown without Updates (the timers,
+     * Calendar).
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
      *   dialog's countdown.
      * @returns {string} HTML; '' for none.
@@ -1709,17 +1775,18 @@
         var countdown = countdownAt(S, args.key);
         var value = countdown && countdown.kind.updates ? heardOf(countdown.kind) : null;
         var now = Date.now();
-        var entry = value ? entryNow(countdown, value, now) : null;
+        var entry = value && sameRead(countdown, value) ? entryNow(countdown, value, now) : null;
         var name;
         var what;
         if (!entry) { return ''; }
         name = nameIn(countdown, entry, S, now);
         if (isOn(countdown, entry, now)) {
-            what = 'Now: ' + (name ? name + ', ' : '') + 'ends at ' + momentText(entry.end, S, now);
+            what = (name ? 'Now: ' + name + ', ends at ' : 'Ends at ') + momentText(entry.end, S, now);
         } else {
             what = (name ? 'Next: ' + name + ' at ' : 'Next at ') + momentText(entry.to, S, now);
         }
-        return html.esc(what + ', read on your phone ' + pluginValuePage.agoText(value.at, now));
+        return html.esc(what + ', read on your phone ' + (now - value.at < DAY_MS
+            ? pluginValuePage.agoText(value.at, now) : momentText(value.at, S, now)));
     }
 
     if (PConf && PConf.optionsResolvers) {
@@ -1748,6 +1815,7 @@
         PConf.hintResolvers.register('countdownBoldHint', boldHint);
         PConf.hintResolvers.register('countdownUpdatesFoot', updatesFoot);
         PConf.hintResolvers.register('countdownReadLine', readLine);
+        PConf.hintResolvers.register('countdownReadFailed', readFailed);
         PConf.whenResolvers.register('countdownOwn', own);
         PConf.defaultsResolvers.register('countdownCard', cardDefault);
         PConf.onChange.register('countdownField', fieldPicked);

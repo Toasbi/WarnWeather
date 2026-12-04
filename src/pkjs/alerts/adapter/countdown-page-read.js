@@ -11,9 +11,10 @@
 // permissions the user hasn't answered come up as notifications.
 //
 // The countdown is the page's, as its settings stand (settings: its own setting and its text
-// card's, countdown-settings.js ownSettings), read now with the read its lane makes
-// (countdown-source.js readForPage), only while it is on (countdown-settings.js wanted: enabled,
-// with a slot ticked), as a lane reads.
+// card's, countdown-settings.js ownSettings), only while it is on (countdown-settings.js wanted:
+// enabled, with a slot ticked), as a lane reads. Its value is its lane's where the lane holds one
+// of the same read (the permission was given); else its plugin is read now with the read its lane
+// makes, 25 s at most (countdown-source.js readForPage).
 //
 // The answer: the countdown's value (countdown-reads.js valueOf's {source, at, validUntil, items};
 // no entry where none counts), which its dialog shows (userData.countdownValues). Or {error: code}:

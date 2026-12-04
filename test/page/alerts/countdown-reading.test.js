@@ -185,6 +185,7 @@ test('an event that\'s on reads as the watch draws it: its name and the time lef
   for (const id of ['calendar', 'calendarEnhanced']) {
     const left = whileOnSet(id, 'left');
     assert.match(watchLine(left, id), /<b>Dentist 12&#39; left<\/b>/, id + ': Time left, not "Dentist done"');
+    assert.deepEqual(shown(left, id), ['Dentist', 'now'], id + ': its values\' rows, its start now till its end');
     assert.deepEqual(presets(id, left).map((preset) => preset[1]),
       ['Dentist 12&#39; left', 'Dentist 12&#39; left', '12&#39; left'], id + ': each preset as the watch draws it');
     const end = whileOnSet(id, 'end');
@@ -226,6 +227,45 @@ test('the read line says what comes next and when, and how long ago the phone he
   hear({ calendarEnhanced: value('calendarEnhanced', [event('Dentist', NOW - 30 * MIN, NOW + 150 * MIN)]) });
   assert.equal(readLine('calendarEnhanced'), 'Now: Dentist, ends at 14:30, read on your phone 12 min ago',
     'an event that\'s on');
+  hear({ calendarEnhanced: value('calendarEnhanced', [{ id: 'x', to: NOW - 30 * MIN, end: NOW + 150 * MIN, left: null,
+    since: HEARD, readings: { starts_at: reading({ time: NOW - 30 * MIN }) } }]) });
+  assert.equal(readLine('calendarEnhanced'), 'Ends at 14:30, read on your phone 12 min ago', 'one without its name');
+});
+
+test('the read line says how long ago under a day, and past it when, each time in the watch\'s clock', (t) => {
+  onPage(t);
+  const H12 = { axisTimeFormat: '12h', timeShowAmPm: true };
+  hear({ flights: value('flights', [flight('LX318', EVENING)], NOW - 23 * 60 * MIN) });
+  assert.equal(readLine('flights'), 'Next: LX318 at 18:40, read on your phone 23 h ago');
+  hear({ flights: value('flights', [flight('LX318', EVENING)], NOW - 26 * 60 * MIN) });
+  assert.equal(readLine('flights'), 'Next: LX318 at 18:40, read on your phone 3 Dec 10:00');
+  assert.equal(readLine('flights', H12), 'Next: LX318 at 6:40p, read on your phone 3 Dec 10:00a',
+    'one clock throughout');
+});
+
+test('no read line for what the phone read before an unsaved change to Count down to or to its item', (t) => {
+  onPage(t);
+  /**
+   * @param {string} id A kind's id. @param {string} to A time of its.
+   * @returns {Object} Settings whose countdown of that kind counts down to that time.
+   */
+  const countingTo = (id, to) => ({ [settings.keyOf(id)]: settings.formatFields(Object.assign(
+    settings.countdownOf({}, id), { to: plugins.toOf(plugins.kindOf(id), to) })) });
+  hear({ flights: value('flights', [flight('LX318', EVENING)]) });
+  assert.equal(readLine('flights', countingTo('flights', 'arrives_at')), '', 'Landing: the phone read the take-offs');
+  hear({ flights: Object.assign(value('flights', [flight('LX318', EVENING)]),
+    { source: 'flights/flight/arrives_at,departs_at,status,name' }) });
+  assert.equal(readLine('flights', countingTo('flights', 'arrives_at')),
+    'Next: LX318 at 18:40, read on your phone 12 min ago', 'saved: the landings read');
+  assert.equal(readLine('flights'), '', 'and Take-off, back before a save');
+  const grid = (item, first) => ({ ukGrid: { source: 'ukGrid/' + item + '/' + first + ',carbon', at: HEARD,
+    validUntil: null, items: [{ id: 'g', to: EVENING, end: null, left: null, since: HEARD,
+      readings: { [first]: reading({ time: EVENING }) } }] } });
+  hear(grid('grid', 'greenest_time'));
+  assert.equal(readLine('ukGrid', countingTo('ukGrid', 'greenest_time')),
+    'Next at 18:40, read on your phone 12 min ago');
+  hear(grid('tariff', 'greenest_time'));
+  assert.equal(readLine('ukGrid', countingTo('ukGrid', 'greenest_time')), '', 'another item');
 });
 
 test('no read line for the timers and Calendar, which have no Updates; their cards read it all the same', (t) => {
