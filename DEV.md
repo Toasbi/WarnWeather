@@ -696,7 +696,7 @@ supabase functions serve rainbow-nowcast --env-file .env
 Set the Rainbow proxy secrets (hosted):
 ```bash
 supabase secrets set RAINBOW_API_KEY=<key from https://developer.rainbow.ai/profile>
-supabase secrets set RAINBOW_MONTHLY_BUDGET=5000   # optional; default 5000 upstream calls per UTC month (raise to accept paid overage — no redeploy needed)
+supabase secrets set RAINBOW_MONTHLY_BUDGET=5000   # optional; default 5000 upstream calls per UTC month. Rainbow's free plan has 10,000 and pauses the key at its limit; no redeploy needed
 supabase secrets set RAINBOW_IP_HOURLY_CAP=30      # optional; default 30 cache-miss requests per IP per hour
 supabase secrets set RAINBOW_IP_HASH_KEY=$(openssl rand -hex 32)   # optional; pepper for the stored keys (below), else the service-role key
 ```
