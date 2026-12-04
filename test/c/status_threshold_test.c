@@ -399,7 +399,7 @@ static void bold_tests(void) {
 
     // The blob width is pinned: byte 33's four cells cover kinds 16..19, and
     // the widenings since are 1.24.0's 34 -> 48 (the rain look, the Battery
-    // item byte, the two warn-look bytes and the ten On demand cells) and 3.6.0's
+    // item byte, the two warn-look bytes and the ten On demand cells) and 3.5.0's
     // 48 -> 49 (the Moon phase's cell byte) — every extra byte rides the Clay message
     // on every settings send (see test/repo/inbox-size.test.js).
     expect("bold.blob_width_pinned", THRESH_SETTINGS_BYTES, 49);

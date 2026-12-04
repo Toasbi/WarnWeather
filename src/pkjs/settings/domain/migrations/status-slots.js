@@ -1,6 +1,6 @@
 // src/pkjs/settings/domain/migrations/status-slots.js
 //
-// The status-slot migrations (1.8.0, 3.0.0, 3.3.0, 3.5.0, 3.7.0). Registry bodies (settings/domain/migrations/registry.js):
+// The status-slot migrations (1.8.0, 3.0.0, 3.3.0, and two in 3.5.0). Registry bodies (settings/domain/migrations/registry.js):
 // run(blob, ctx) -> {changed, send}, mutating the blob in place; the runner in
 // clay-migrations.js owns the marker, the save and the send.
 
@@ -179,7 +179,7 @@ function movePluginValueIntoSlots(blob) {
 
 /**
  * The parts of a slot's Plugin value settings (catalog pluginValueKeys) that its values and slot
- * text took over in 3.7.0: the plugin, the value of it, which of the plugin's entries, the label it
+ * text took over in 3.5.0: the plugin, the value of it, which of the plugin's entries, the label it
  * printed beside an icon that turns, and how often it was read.
  */
 var RETIRED_PLUGIN_VALUE_PARTS = ['plugin', 'id', 'instance', 'label', 'every'];
@@ -188,7 +188,7 @@ var MINUTE_MS = 60 * 1000;
 /**
  * @param {Object} blob Stored settings. @param {Object} keys A slot's Plugin value keys.
  * @returns {?Object} The slot's one value (plugin-value-slots.js SlotValue) from the settings it
- *   kept before 3.7.0: the value it picked at the first place in its item's list, or the entry
+ *   kept before 3.5.0: the value it picked at the first place in its item's list, or the entry
  *   it picked (Which), or the complication it picked; null where it picked none.
  */
 function oldValueOf(blob, keys) {
@@ -204,7 +204,7 @@ function oldValueOf(blob, keys) {
  * @param {Object} blob Stored settings. @param {Object} keys A slot's (catalog.pluginValueKeys).
  * @param {?Object<string, Object>} kept The values the phone keeps, by their source's key
  *   (migration ctx pluginValues), or none.
- * @returns {string} The label the slot printed before 3.7.0 in place of a value that is on or off
+ * @returns {string} The label the slot printed before 3.5.0 in place of a value that is on or off
  *   (Icon + text with an icon that turns), the icon showing which: where the value it read last
  *   is on or off, or none was read (its Label row was offered for a value not known to be
  *   neither); '' where it printed none, or printed a value that is neither beside its icon.
@@ -219,7 +219,7 @@ function printedLabel(blob, keys, kept) {
 }
 
 /**
- * 3.7.0 gave each Plugin value slot values and a slot text (plugin-value-slots.js): up to four
+ * 3.5.0 gave each Plugin value slot values and a slot text (plugin-value-slots.js): up to four
  * values, each at a place in its plugin's list or one entry of it, among the user's own words. A
  * slot that kept the settings before them takes what it picked as its one value (oldValueOf), and
  * as its slot text that value alone, or the label alone where it printed the label in place of a

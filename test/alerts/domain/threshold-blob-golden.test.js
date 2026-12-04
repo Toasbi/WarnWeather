@@ -31,7 +31,7 @@
 // blob equals the previous digest. Re-recorded when the Plugin value got its Bold (kind 21,
 // bits 5-6 of byte 34) the same way: the generator skips its bold mode too, the same 1322
 // blobs moved by Always in those two bits, and with them masked every blob equals the
-// previous digest. Re-recorded for 3.6.0's Moon phase cell byte (49 B, byte 48): no list
+// previous digest. Re-recorded for 3.5.0's Moon phase cell byte (49 B, byte 48): no list
 // the generator draws ticks the moon and its default is no side, so every blob is the
 // previous packer's 48 bytes and a 0, and its first 48 bytes give the previous digest.
 'use strict';

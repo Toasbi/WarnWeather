@@ -1,6 +1,6 @@
 'use strict';
 // What a Plugin value slot shows (plugin-value-slots.js): its values and its slot text as the
-// slot's settings keep them. The settings a slot kept before them moved onto them in 3.7.0
+// slot's settings keep them. The settings a slot kept before them moved onto them in 3.5.0
 // (test/settings/domain/migrations/plugin-value-values.test.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,7 +33,7 @@ test('the values setting writes each value\'s fields and reads them back', () =>
   assert.equal(text.split('~')[2], 'c2', 'a complication: its place alone');
   assert.deepEqual(slots.valuesOf(text), values);
   assert.deepEqual(slots.valuesOf(HUE + '!home/room_lights/on!=room%2F3%21%7E=Kitchen%20%26%20hall!short!1')[0],
-    values[1], 'a name URI-encoded whole, as 3.7.0\'s first builds wrote it, reads the same');
+    values[1], 'a name URI-encoded whole, as the slot text\'s first dev builds wrote it, reads the same');
 });
 
 test('another app\'s names cost the settings page\'s URL once: written as they are, but for what would break them', () => {

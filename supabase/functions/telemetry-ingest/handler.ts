@@ -147,9 +147,9 @@ const settingsSchema = z
     batteryLowOnly: z.boolean().optional(),
     // On demand (src/pkjs/status-bars/domain/on-demand.js telemetryCode): 44 letters, the ten items of
     // each bar (top, forecast, radar, health) in the On demand order (battery, bt, qt,
-    // snooze, rain, gust, uv, aqi, pollen, wind), then the Moon phase's four bars (3.6.0) —
+    // snooze, rain, gust, uv, aqi, pollen, wind), then the Moon phase's four bars (3.5.0) —
     // L/R ticked on a side of a bar that shows, l/r ticked on a hidden bar, '-' not ticked
-    // (e.g. 'RLLLLRRR-R' + 34 '-', an untouched install; 40 letters before 3.6.0). Absent on aplite, whose
+    // (e.g. 'RLLLLRRR-R' + 34 '-', an untouched install; 40 letters before 3.5.0). Absent on aplite, whose
     // showQt/batteryLowOnly above say what it draws. z.string() with no length bound, like
     // alerts and warnLooks: a future item lengthens the code and must not 400 the batch.
     // DEPLOY-ORDERING: ship this function before the app release that sends these, or
@@ -211,7 +211,7 @@ const settingsSchema = z
     pluginValueValues: z.number().int().min(0).max(84).optional(),
     pluginValuePlugins: z.number().int().min(0).max(84).optional(),
     pluginValueFormats: z.string().optional(),
-    // The countdown alerts the watch is sent (3.7.0, src/pkjs/alerts/domain/countdown-settings.js):
+    // The countdown alerts the watch is sent (3.5.0, src/pkjs/alerts/domain/countdown-settings.js):
     // how many are on with a slot ticked (one of each kind at most: 12), whether the Calendar
     // countdown is one (the Pebble app's own calendar, the one kind named), and the Looks they
     // take ('both', 'text', 'icon'), the Show seconds they count in seconds with ('lastMinute',

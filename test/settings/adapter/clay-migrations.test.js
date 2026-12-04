@@ -193,7 +193,7 @@ test('status top-right battery: a custom top-right choice is preserved', () => {
   assert.equal(L.read().statusTopRight, 'uv');
 });
 
-test('3.7.0 Plugin value text: the move reads the values the phone keeps, to print what the slot printed', () => {
+test('3.5.0 Plugin value text: the move reads the values the phone keeps, to print what the slot printed', () => {
   const HUE = 'aaaaaaaa-0000-0000-0000-000000000001';
   const blob = { statusTopMid: 'pluginValue', statusTopMidPluginValuePlugin: HUE,
     statusTopMidPluginValueId: 'home/room_lights/brightness', statusTopMidPluginValueLook: 'both',

@@ -585,7 +585,7 @@ test('Clay settings message keeps its recorded size (and headroom)', () => {
   // went with the dusk/dawn lines, and the night-fill flag had no reader.
   // 520 unchanged when the graph styles joined (3.0.0): their records ride a known emery's
   // bundle alone (below).
-  // 520 -> 521 in 3.6.0 when the threshold blob widened 48 -> 49: the Moon phase item's cell
+  // 520 -> 521 in 3.5.0 when the threshold blob widened 48 -> 49: the Moon phase item's cell
   // byte. The moon it shows rides the weather message's levels word (0 B). Headroom (vs
   // aplite's 536 B) 16 -> 15 B.
   assert.equal(size, 521,'update the recorded Clay message size when its wire contract changes');

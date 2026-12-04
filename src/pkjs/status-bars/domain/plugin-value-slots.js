@@ -28,7 +28,7 @@
 //           first.
 //
 // A slot that kept the settings before these (its plugin, value, Which, label and Updates) took
-// them as its one value and its words in 3.7.0 (settings/domain/migrations/status-slots.js
+// them as its one value and its words in 3.5.0 (settings/domain/migrations/status-slots.js
 // movePluginValueOntoValues).
 //
 // How often a plugin's values are read is the plugin's, one setting for every slot (EVERY_KEY:

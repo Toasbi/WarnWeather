@@ -43,7 +43,7 @@ var weatherKindOf = thresholds.weatherKindOf;
 // 29-byte pre-bold layout: 1.11.0 shipped 33 (the bold area for kinds 0..15);
 // 1.12.0 shipped 34 (battery %, kind 16, opened byte 33); 1.24.0 shipped 48 (the
 // rain look, the On demand Battery item, the two warn-look bytes and the ten On
-// demand cells); 3.6.0 ships 49 (the Moon phase item's cell byte, the eleventh). The
+// demand cells); 3.5.0 ships 49 (the Moon phase item's cell byte, the eleventh). The
 // watch also accepts 48, 34, 33 and 29; the interim 31-, 35-, 36-
 // and 38-byte formats never shipped — they existed only on feature branches — so
 // they validate as garbage, not as legacy (see status_threshold.h). Byte 33

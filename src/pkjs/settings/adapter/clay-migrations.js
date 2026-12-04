@@ -65,7 +65,7 @@ function keptPluginValues() {
  *   fallback; hadExistingInstall: whether a settings blob was stored BEFORE this
  *   boot's seedDefaults (claySettings.hasStored()), the fresh-vs-existing signal. The ctx
  *   also holds pluginValues: the Plugin values the phone keeps (keptPluginValues), which the
- *   3.7.0 move reads.
+ *   move onto values reads (migrations/status-slots.js movePluginValueOntoValues).
  * @param {{only: string}} [filter] Tests: run just the entry with this marker key.
  * @returns {{clayRequired: boolean, commitDeferredMarkers: Function}} clayRequired: an
  *   entry asked for a Clay send. commitDeferredMarkers sets the markers of the 'ack'

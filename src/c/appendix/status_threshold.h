@@ -85,7 +85,7 @@
 //      - 1.24.0: 48 B, the rain look, the Battery item byte, the two warn-look
 //        bytes, which cover the 8 PAIRED kinds only (a ninth paired kind would
 //        need a third byte — asserted below), and the ten On demand cells.
-//      - 3.6.0: 49 B, the Moon phase item's cell byte (OD_MOON), the eleventh.
+//      - 3.5.0: 49 B, the Moon phase item's cell byte (OD_MOON), the eleventh.
 //    The alert bytes sit right behind the full bold area, so kinds 20 and 21 (the
 //    weather condition, the Plugin value) each took two spare bits of the alerts
 //    byte instead of a sixth bold byte, and the blob kept its 48 B. A kind 22 has no
@@ -140,8 +140,8 @@
 // The length before the alert, Battery, warn-look and On demand bytes were
 // appended — still accepted (every install at upgrade time).
 #define THRESH_SETTINGS_BYTES_PRE_ALERTS 34
-// The length before the Moon phase item's cell byte was appended (3.6.0): every 1.24.0
-// to 3.5.x install at upgrade time.
+// The length before the Moon phase item's cell byte was appended (3.5.0): every 1.24.0
+// to 3.4.x install at upgrade time.
 #define THRESH_SETTINGS_BYTES_PRE_MOON 48
 
 typedef enum {

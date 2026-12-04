@@ -3,7 +3,7 @@
 // movePluginValueIntoSlots): the one set of plugin, value, icon and Updates that every slot
 // holding the item showed becomes each such slot's own, so each shows what it showed, and the
 // set goes. An icon came before the value, which a slot's Look Icon + text draws. What it reads
-// after the 3.7.0 move too is plugin-value-values.test.js'.
+// after the move onto values too is plugin-value-values.test.js'.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const statusSlots = require('../../../../src/pkjs/settings/domain/migrations/status-slots.js');

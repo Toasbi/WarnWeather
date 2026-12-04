@@ -1,5 +1,5 @@
 'use strict';
-// 3.7.0 gave each Plugin value slot values and a slot text (migrations/status-slots.js
+// 3.5.0 gave each Plugin value slot values and a slot text (migrations/status-slots.js
 // movePluginValueOntoValues): a slot that kept the settings before them (its plugin, value, Which,
 // label and Updates) takes its pick as its one value, its label as its words where it printed
 // one, and each plugin the shortest Updates of the slots that read it. The old settings go.

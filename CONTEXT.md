@@ -359,7 +359,7 @@ stock, the modules of a weather station): by List position or by Exact item
 (`value-cards.js` pickByHtml). The screen lists the item's entries as the page last read them on
 the phone (Refresh reads them once more), each with what the value shows of it. An item whose
 entries come in their own order, the calendar's events, has none: its entries are by position.
-_Avoid_: Which (the row before 3.7.0).
+_Avoid_: Which (the row before 3.5.0).
 
 **List position**:
 A value's entry by its place in its item's list, 1st to 16th: whichever entry is there at each

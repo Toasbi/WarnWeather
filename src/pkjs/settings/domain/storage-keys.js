@@ -58,8 +58,9 @@ module.exports = {
     // 3.5.0: the Plugin value's one set of settings into each slot that holds it
     // (settings/domain/migrations/status-slots.js movePluginValueIntoSlots).
     PLUGIN_VALUE_SLOTS_MIGRATION_KEY: 'v3.5.0_plugin_value_slots_migration',
-    // 3.7.0: each Plugin value slot's settings onto its values and slot text
-    // (settings/domain/migrations/status-slots.js movePluginValueOntoValues).
+    // 3.5.0 too: each Plugin value slot's settings onto its values and slot text
+    // (settings/domain/migrations/status-slots.js movePluginValueOntoValues). Named for 3.7.0,
+    // the release first planned for it: a marker keeps its name, since a renamed one runs again.
     PLUGIN_VALUE_TEXT_MIGRATION_KEY: 'v3.7.0_plugin_value_text_migration',
     FETCH_ATTEMPT_KEY: 'weather_fetch_attempt',
     LAST_FETCH_SUCCESS_KEY: 'lastFetchSuccess',

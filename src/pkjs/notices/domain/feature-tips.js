@@ -81,7 +81,7 @@ function countdownsOffered(env) {
 var TIPS = [
     {
         id: 'countdowns',
-        since: '3.7.0',
+        since: '3.5.0',
         title: 'Countdowns in your status bars',
         // The countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md), on the
         // Alerts tab's Countdowns card (page/alerts/countdown-schema.js): a row for each countdown
@@ -95,24 +95,8 @@ var TIPS = [
         when: countdownsOffered
     },
     {
-        id: 'pluginValueText',
-        since: '3.7.0',
-        title: 'Several values with your own text',
-        // A Plugin value slot's values (plugin-value-slots.js MAX_VALUES) and its Slot text, the
-        // user's words with a chip for each value (page/status-bars/plugin-value-page.js textCard),
-        // whose Add value picks a plugin and its values. A tap on a value opens its screen, whose
-        // Format chips write it as the reading shows (plugin-value-page.js FORMAT_NAMES: Time until,
-        // which the watch counts down, status-bars/domain/value-format.js). Show me opens the
-        // Status bars tab: any bar.
-        html: 'A Plugin value slot can now show up to 4 values, with your own text around them. Tap Edit ' +
-            'beside the slot, tap Add value, and enter your text in the Slot text field. To make a time count ' +
-            'down on the watch, tap the value and select Time until.',
-        open: { tab: 'watch' },
-        when: pluginValueOffered
-    },
-    {
         id: 'sunAndMoon',
-        since: '3.6.0',
+        since: '3.5.0',
         title: 'Moon phase, dawn and dusk, day length',
         // The three slots the phone works out from the clock and the place (status-bars/domain/
         // sky-slots.js), in the slot lists' Sun and moon group, and the Moon phase slot's dialog,
@@ -125,44 +109,20 @@ var TIPS = [
         when: skySlotsOffered
     },
     {
-        id: 'openMeteoModel',
-        since: '3.6.0',
-        title: 'Pick Open-Meteo\'s weather model',
-        // The Weather dialog's Model row, under the Provider while it is Open-Meteo
-        // (page/weather/weather-sources-schema.js), and the precipitation amount a model
-        // goes without, which the dialog's Other sources list asks a source for
-        // (weather-sources-page.js missingAmount). Every watch: the phone fetches.
-        html: 'With Open-Meteo as the Provider, you can pick the weather model it uses, such as your ' +
-            'country\'s own. On the Setup tab, open Weather under Data sources and pick one under Model. ' +
-            'Some bring no precipitation amount: pick a source for it under Other sources.',
-        open: { sheet: 'weatherSources' }
-    },
-    {
-        id: 'pollenEveryProvider',
-        since: '3.6.0',
-        title: 'Pollen with every weather provider',
-        // The Pollen slot (status-line-catalog.js 'pollen'), offered with every Provider now: its
-        // level comes from the pollen source the Provider reads (weather/domain/pollen-days.js
-        // sourceOf), the CAMS forecast for Europe with all but the DWD. The tip shows under every
-        // Provider, so it names no source or area: the slot's dialog names the one in use. Every
-        // watch: the phone fetches it. Show me opens the Status bars tab.
-        html: 'The Pollen slot now works with every weather provider. Set a slot to Pollen ' +
-            'to see today\'s level.',
-        open: { tab: 'watch' }
-    },
-    {
-        id: 'moonOnDemand',
-        since: '3.6.0',
-        title: 'The moon at the edge of a status bar',
-        // The On demand Moon phase item (status-bars/domain/moon-item.js), on no bar until the
-        // user places it, in the Alerts tab's Sky card: its dialog's Shows on grid, its Show row
-        // (at full moon by default) and Days' Today + tomorrow, which shows the moon the day
-        // before too, with a mark (page/alerts/alerts-schema.js moonSheet). Show me opens it.
-        html: 'A status bar can show the moon at its edge: at full moon, at new moon, or every day. ' +
-            'On the Alerts tab, open Moon phase under Sky and choose which status bars show it. ' +
-            'Pick Today + tomorrow under Days to see it the day before too.',
-        open: { sheet: 'odMoon' },
-        when: onDemandOffered
+        id: 'pluginValueText',
+        since: '3.5.0',
+        title: 'Several values with your own text',
+        // A Plugin value slot's values (plugin-value-slots.js MAX_VALUES) and its Slot text, the
+        // user's words with a chip for each value (page/status-bars/plugin-value-page.js textCard),
+        // whose Add value picks a plugin and its values. A tap on a value opens its screen, whose
+        // Format chips write it as the reading shows (plugin-value-page.js FORMAT_NAMES: Time until,
+        // which the watch counts down, status-bars/domain/value-format.js). Show me opens the
+        // Status bars tab: any bar.
+        html: 'A Plugin value slot can now show up to 4 values, with your own text around them. Tap Edit ' +
+            'beside the slot, tap Add value, and enter your text in the Slot text field. To make a time count ' +
+            'down on the watch, tap the value and select Time until.',
+        open: { tab: 'watch' },
+        when: pluginValueOffered
     },
     {
         id: 'pluginValues',
@@ -180,6 +140,18 @@ var TIPS = [
         when: pluginValueOffered
     },
     {
+        id: 'complications',
+        since: '3.5.0',
+        title: 'Your complications in a status bar',
+        // The Plugin value slot's Add value lists the complications the user picked in the
+        // Pebble app under Complications, first (page/status-bars/plugin-value-page.js addPlugins).
+        html: 'Status bar slots can show the complications you set up in the Pebble app. Set a slot ' +
+            'to Plugin value, tap Edit, and then tap Add value. Select Complications, and then select the ' +
+            'complication to show.',
+        open: { tab: 'watch' },
+        when: pluginValueOffered
+    },
+    {
         id: 'pluginValueIcon',
         since: '3.5.0',
         title: 'An icon for a plugin value',
@@ -193,16 +165,44 @@ var TIPS = [
         when: pluginValueOffered
     },
     {
-        id: 'complications',
+        id: 'moonOnDemand',
         since: '3.5.0',
-        title: 'Your complications in a status bar',
-        // The Plugin value slot's Add value lists the complications the user picked in the
-        // Pebble app under Complications, first (page/status-bars/plugin-value-page.js addPlugins).
-        html: 'Status bar slots can show the complications you set up in the Pebble app. Set a slot ' +
-            'to Plugin value, tap Edit, and then tap Add value. Select Complications, and then select the ' +
-            'complication to show.',
-        open: { tab: 'watch' },
-        when: pluginValueOffered
+        title: 'The moon at the edge of a status bar',
+        // The On demand Moon phase item (status-bars/domain/moon-item.js), on no bar until the
+        // user places it, in the Alerts tab's Sky card: its dialog's Shows on grid, its Show row
+        // (at full moon by default) and Days' Today + tomorrow, which shows the moon the day
+        // before too, with a mark (page/alerts/alerts-schema.js moonSheet). Show me opens it.
+        html: 'A status bar can show the moon at its edge: at full moon, at new moon, or every day. ' +
+            'On the Alerts tab, open Moon phase under Sky and choose which status bars show it. ' +
+            'Pick Today + tomorrow under Days to see it the day before too.',
+        open: { sheet: 'odMoon' },
+        when: onDemandOffered
+    },
+    {
+        id: 'pollenEveryProvider',
+        since: '3.5.0',
+        title: 'Pollen with every weather provider',
+        // The Pollen slot (status-line-catalog.js 'pollen'), offered with every Provider now: its
+        // level comes from the pollen source the Provider reads (weather/domain/pollen-days.js
+        // sourceOf), the CAMS forecast for Europe with all but the DWD. The tip shows under every
+        // Provider, so it names no source or area: the slot's dialog names the one in use. Every
+        // watch: the phone fetches it. Show me opens the Status bars tab.
+        html: 'The Pollen slot now works with every weather provider. Set a slot to Pollen ' +
+            'to see today\'s level.',
+        open: { tab: 'watch' }
+    },
+    {
+        id: 'openMeteoModel',
+        since: '3.5.0',
+        title: 'Pick Open-Meteo\'s weather model',
+        // The Weather dialog's Model row, under the Provider while it is Open-Meteo
+        // (page/weather/weather-sources-schema.js), and the precipitation amount a model
+        // goes without, which the dialog's Other sources list asks a source for
+        // (weather-sources-page.js missingAmount). Every watch: the phone fetches.
+        html: 'With Open-Meteo as the Provider, you can pick the weather model it uses, such as your ' +
+            'country\'s own. On the Setup tab, open Weather under Data sources and pick one under Model. ' +
+            'Some bring no precipitation amount: pick a source for it under Other sources.',
+        open: { sheet: 'weatherSources' }
     },
     {
         id: 'pluginValue',

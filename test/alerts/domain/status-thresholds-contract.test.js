@@ -58,7 +58,7 @@ test('kind count and blob layout are in lockstep with status_threshold.h', () =>
 // SETTINGS_BYTES, recorded in test/repo/inbox-size.test.js). The widenings since are
 // 1.24.0's 34 -> 48: the rain-look byte and the Battery item byte, appended right
 // AFTER the bold area — so the bold area now ends where they begin — the two warn-look
-// bytes and the ten On demand cells; and 3.6.0's 48 -> 49, the Moon phase item's cell.
+// bytes and the ten On demand cells; and 3.5.0's 48 -> 49, the Moon phase item's cell.
 test('the bold-only kinds sharing byte 33 never widen the blob', () => {
   assert.equal(cEnum('THRESH_DEW'), 17, 'dew is the second cell of byte 33');
   assert.equal(wire.BOLD_OFFSET + (cEnum('THRESH_DEW') >> 2), 33,
@@ -246,10 +246,10 @@ test('the phone-battery kinds are 18/19 and share one settings key', () => {
 
 // Kinds 18 and 19 took byte 33's LAST two 2-bit cells without widening the blob;
 // the widenings since are 1.24.0's 34 -> 48 (the two alert bytes, the two warn-look
-// bytes and the On demand cells) and 3.6.0's 48 -> 49 (the Moon phase's cell), each of
+// bytes and the On demand cells) and 3.5.0's 48 -> 49 (the Moon phase's cell), each of
 // which added exactly one accepted length for upgrading watches: 34, pre-alerts, and 48,
 // pre-moon. 1.24.0's interim 35-, 36- and 38-byte steps never shipped.
-test('kinds 18/19 fill byte 33; 1.24.0 and 3.6.0 add one accepted length each', () => {
+test('kinds 18/19 fill byte 33; 1.24.0 and 3.5.0 add one accepted length each', () => {
   assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_MOON'), wire.SETTINGS_BYTES - 1, 'the Moon phase\'s cell');
   assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_ALERTS'), 34);
   assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_KIND16'), 33);

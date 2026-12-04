@@ -367,7 +367,7 @@ test('an install from before 3.5.0: its one Plugin value moves into each slot th
     assert.deepEqual([settings[key + 'PluginValueValues'], settings[key + 'PluginValueText'], settings[key + 'PluginValueLook'],
       settings[key + 'PluginValueIcon']], [WEATHER + '!weather/now/level!1', undefined, 'both', 'plug'], key);
     ['Plugin', 'Id', 'Every'].forEach((part) => assert.equal(settings[key + 'PluginValue' + part], undefined,
-      key + part + ': 3.7.0 moved it onto the slot\'s values'));
+      key + part + ': 3.5.0 moved it onto the slot\'s values'));
   });
   assert.equal(settings.pluginValueEvery, WEATHER + '=30', 'the plugin\'s Updates, for every slot');
   ['pluginValuePlugin', 'pluginValueId', 'pluginValueIcon'].forEach((key) => {

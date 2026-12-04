@@ -470,7 +470,7 @@ test('in the Icon look a new text with the same state owes the watch nothing; an
 
 test('the slot\'s own words reach the watch in place of the value\'s text, the icon turning with it; a new text with the same state owes nothing', () => {
   // A slot text with no value in it: the words alone, the value's state turning the icon, as the
-  // 3.7.0 move keeps a label of before (migrations/status-slots.js movePluginValueOntoValues).
+  // 3.5.0 move onto values keeps a label of before (migrations/status-slots.js movePluginValueOntoValues).
   const h = boot({ settings: slot('statusTopLeft', { id: 'phone/phone_state/wifi', look: 'both', icon: 'wifi',
     text: 'Lamp' }) });
   const wifi = (on, name) => answer({ wifi: { boolean: { value: on }, shortText: { text: name } } });

@@ -193,7 +193,7 @@
   // exists only where the phone can report its charge (needsPhoneBattery) and never on
   // aplite. The labels carry the Watch/Phone qualifier because both otherwise read as
   // "battery". Plugin comes first, right under Empty (the owner's, 2026-11-23). Sun and moon
-  // follows Weather, with Sunrise/sunset in it (3.6.0); on aplite it holds Sunrise/sunset alone.
+  // follows Weather, with Sunrise/sunset in it (3.5.0); on aplite it holds Sunrise/sunset alone.
   var CATEGORIES = [
     ['plugin', 'Plugin'], ['weather', 'Weather'], ['sky', 'Sun and moon'], ['datelocation', 'Date and location'],
     ['health', 'Health'], ['battery', 'Battery']
@@ -633,7 +633,7 @@
 
   // The settings a slot keeps for the Plugin value, by part, each the slot's key with this after
   // it: its slot text and its values (plugin-value-slots.js), its Look and its icon; and those it
-  // kept before it had values, which only the 3.7.0 move reads (settings/domain/migrations/
+  // kept before it had values, which only the move onto values reads (settings/domain/migrations/
   // status-slots.js movePluginValueOntoValues): the plugin, the value of it, which of its source's
   // instances, the label it printed for a value that is on or off, and how often it was read.
   // Reset and a bar made or deleted clear them with the rest. ONE table for each slot's keys

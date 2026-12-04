@@ -47,7 +47,7 @@ const KEYS = catalog.pluginValueKeys(SLOT);
 /** A slot's Plugin value settings, in the catalog's order, and what each is on where the slot starts. */
 const PARTS = Object.keys(KEYS);
 // No value and no text, the Look and icon a slot starts on, and none of what a slot kept before
-// 3.7.0, which only the 3.7.0 move reads (migrations/status-slots.js movePluginValueOntoValues).
+// 3.5.0, which only the move onto values reads (migrations/status-slots.js movePluginValueOntoValues).
 const PARTS_AT_START = PARTS.map((part) => ({ look: 'text', icon: 'switch' })[part]);
 
 /**
@@ -333,7 +333,7 @@ function defaultOf(key) {
 test('Reset status bars puts each slot\'s Plugin value back: no value, no text, the Look and icon a slot starts on', () => {
   const S = Object.assign(pickIn({ look: 'both', icon: 'wifi', text: 'Lamp {1}' }), LEVEL,
     pickIn({ plugin: MUNINN, id: 'muninn/stats/daysRemaining', look: 'icon', icon: 'plug' }, 'statusHealthRight'),
-    // What a slot kept before 3.7.0, which only the 3.7.0 move reads.
+    // What a slot kept before 3.5.0, which only the move onto values reads.
     { [KEYS.plugin]: PHONE, [KEYS.id]: 'phone/phone_state/cell', [KEYS.label]: 'Lamp', [KEYS.every]: '15' });
   PConf.actions.resetStatusSlots(null, S, BASALT, defaultOf);
   ['statusTopLeft', 'statusHealthRight'].forEach((slotKey) => {
@@ -360,7 +360,7 @@ test('Reset status bars puts bars 4 to 6 back too, the bars staying with their n
   assert.equal(S.statusBar6RightCountdown, '2026-12-24', 'a countdown date stays, as in the other bars');
 });
 
-test('a save stores a slot\'s Look and icon only off their defaults, and never what a slot kept before 3.7.0', () => {
+test('a save stores a slot\'s Look and icon only off their defaults, and never what a slot kept before 3.5.0', () => {
   const S = slotSettings(LEVEL);
   const stored = (state) => PConf.engine.serialize(schema, state, BASALT);
   const all = catalog.everySlotKey().reduce((keys, slotKey) => keys.concat(catalog.pluginValueKeyList(slotKey)), []);
@@ -731,7 +731,7 @@ test('the text card: each value\'s row with what it shows now, the slot text wit
   userData(t, { plugins: LISTED, pluginValues: READ });
   const html = dialogHtml(onValues([PRICE, BATTERY], '{1} · {2}'), MID);
   [MID_KEYS.plugin, MID_KEYS.id, MID_KEYS.instance, MID_KEYS.label, MID_KEYS.every].forEach((key) =>
-    assert.equal(html.indexOf('data-select="' + key + '"'), -1, key + ': no row writes what a slot kept before 3.7.0'));
+    assert.equal(html.indexOf('data-select="' + key + '"'), -1, key + ': no row writes what a slot kept before 3.5.0'));
   assert.equal(html.indexOf('>Last value<'), -1, 'each value\'s row says what it shows now');
   inOrder(html, ['data-k="' + MID_KEYS.look + '"', '<span>Values</span>',
     'data-edit-sheet="pluginValueValue:' + MID + '/1" role="button"',

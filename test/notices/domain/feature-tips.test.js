@@ -239,8 +239,14 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
   assert.ok(fifteen, 'Updates offers 15 minutes');
   assert.ok(tip.html.indexOf('Under ' + every.label + ', you can now select ' + fifteen[0] + '.') !== -1, tip.html);
   assert.equal(tip.since, '3.5.0');
+});
+
+test('3.5.0\'s tips, in the card\'s order: the countdowns and the sky slots first, then the Plugin value\'s, then the rest', () => {
+  // 3.5.0 brings what was built for 3.5.0, 3.6.0 and 3.7.0 as one release (the store has 3.4.1),
+  // so its tips show three at a time in this order.
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.5.0').map((x) => x.id),
-    ['pluginValues', 'pluginValueIcon', 'complications'], 'its release\'s, in the card\'s order');
+    ['countdowns', 'sunAndMoon', 'pluginValueText', 'pluginValues', 'complications', 'pluginValueIcon',
+      'moonOnDemand', 'pollenEveryProvider', 'openMeteoModel']);
 });
 
 test('the several values tip names the page\'s own words: the item, the Edit button that opens a slot\'s own dialog, and a value that opens its screen', () => {
@@ -267,9 +273,7 @@ test('the slot text tip names the page\'s own words: the item, Add value, the Sl
     + page.TEXT_LABEL + ' field.') !== -1, tip.html);
   assert.ok(tip.html.indexOf('To make a time count down on the watch, tap the value and select '
     + page.FORMAT_NAMES.until + '.') !== -1, tip.html);
-  assert.equal(tip.since, '3.7.0');
-  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['countdowns', 'pluginValueText'],
-    'its release\'s, in the card\'s order');
+  assert.equal(tip.since, '3.5.0');
 });
 
 test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and Add a plugin countdown, as the page shows them', () => {
@@ -289,7 +293,7 @@ test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and 
   assert.ok(dialog.includes('Select the slots in the order'), 'Show in\'s own verb for its slots');
   assert.deepEqual(tip.open, { tab: 'alerts' }, 'Show me opens the Alerts tab');
   assert.equal(featureTips.allIds()[0], 'countdowns', 'on top: the newest');
-  assert.equal(tip.since, '3.7.0');
+  assert.equal(tip.since, '3.5.0');
 });
 
 /**
@@ -399,14 +403,12 @@ test('the pollen tip names the page\'s own words for the slot, on every watch', 
   assert.doesNotMatch(tip.html, /DWD|CAMS|Open-Meteo|Europe|German/, 'no source or area');
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.when, undefined, 'every watch: the phone fetches');
-  assert.equal(tip.since, '3.6.0');
-  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.6.0').map((x) => x.id),
-    ['sunAndMoon', 'openMeteoModel', 'pollenEveryProvider', 'moonOnDemand'], 'its release\'s, in the card\'s order');
+  assert.equal(tip.since, '3.5.0');
 });
 
 test('the sun and moon tip names the three slots and what the Moon phase dialog shows, in the page\'s words', () => {
   const tip = featureTips.TIPS.find((t) => t.id === 'sunAndMoon');
-  assert.equal(featureTips.TIPS.find((t) => t.since === tip.since), tip, 'the first of its release\'s');
+  assert.equal(featureTips.allIds()[1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
   const [moon, twilight, dayLength] = ['moon', 'twilight', 'dayLength'].map((code) => catalog.byCode(code).label);
   assert.ok(tip.html.indexOf('Set a slot to ' + moon + ', ' + twilight + ', or ' + dayLength + '.') !== -1, tip.html);
   assert.ok(tip.html.indexOf('Tap Edit beside ' + moon + ' to show how much of the moon is lit or the day of '
@@ -416,7 +418,7 @@ test('the sun and moon tip names the three slots and what the Moon phase dialog 
   const shows = watch.sections.find((s) => s.sheetId === 'threshMoon').items.find((i) => i.messageKey === 'moonSlotShows');
   assert.deepEqual(shows.options.map((o) => o[1]), ['phase', 'lit', 'full']);
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
-  assert.equal(tip.since, '3.6.0');
+  assert.equal(tip.since, '3.5.0');
 });
 
 test('the moon item tip names the Alerts tab, its Sky card and the dialog\'s rows, in the page\'s words', () => {
@@ -441,5 +443,5 @@ test('the moon item tip names the Alerts tab, its Sky card and the dialog\'s row
   assert.deepEqual(row('moonItemDays').options.find((o) => o[1] === 'tomorrow'), ['Today + tomorrow', 'tomorrow']);
   assert.match(tip.html, /Pick Today \+ tomorrow under Days/);
   assert.deepEqual(tip.open, { sheet: 'odMoon' }, 'Show me opens the dialog');
-  assert.equal(tip.since, '3.6.0');
+  assert.equal(tip.since, '3.5.0');
 });
