@@ -125,8 +125,9 @@ Deno.test("the Plugin value fields are accepted and kept", () => {
 });
 
 // The countdown alerts' fields: a count, a boolean and the app's own codes, never another kind,
-// plugin or name. The count refuses what no phone sends (more countdowns than kinds, one of each);
-// the codes are strings, so a Look, a Show seconds or a Check when added later passes.
+// plugin or name. The count refuses more than 12, one of each kind with Calendar Enhanced, which
+// waits for a later release (11 kinds until then); the codes are strings, so a Look, a Show seconds
+// or a Check when added later passes.
 Deno.test("the countdown fields are accepted and kept", () => {
   const countdowns = {
     countdowns: 12, countdownCalendar: false, countdownLooks: "both,text,icon",

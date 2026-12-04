@@ -212,7 +212,8 @@ const settingsSchema = z
     pluginValuePlugins: z.number().int().min(0).max(84).optional(),
     pluginValueFormats: z.string().optional(),
     // The countdown alerts the watch is sent (3.5.0, src/pkjs/alerts/domain/countdown-settings.js):
-    // how many are on with a slot ticked (one of each kind at most: 12), whether the Calendar
+    // how many are on with a slot ticked (one of each kind at most: 11, and 12 passes so Calendar
+    // Enhanced can come back without a deploy), whether the Calendar
     // countdown is one (the Pebble app's own calendar, the one kind named), and the Looks they
     // take ('both', 'text', 'icon'), the Show seconds they count in seconds with ('lastMinute',
     // 'always') and the Check when of those that have one ('auto', 'schedule', 'always'), each
