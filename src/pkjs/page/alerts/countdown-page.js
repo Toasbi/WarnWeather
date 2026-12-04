@@ -177,7 +177,7 @@
         laLiga: 'At each check, La Liga Scores reads the matches its app saved last.'
     };
     var STRIP_ENDS = {
-        departs_at: 'Take-off', arrives_at: 'Landing', starts_at: 'Starts', date: 'Your date', kickoff: 'Kick-off',
+        departs_at: 'Take-off', arrives_at: 'Landing', date: 'Your date', kickoff: 'Kick-off',
         next_high: 'High water', next_low: 'Low water', cheapest_time: 'Cheapest', greenest_time: 'Greenest',
         expires: 'Deadline'
     };
