@@ -926,6 +926,9 @@ var DATA_SOURCES_TEXT = 'Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdi
     + 'Public holidays: Nager.Date.<br>'
     + 'Data from Open-Meteo.com, MET Norway, and the Copernicus Atmosphere Monitoring Service is licensed under '
     + CC_BY + ', GeoNames data too. Weather data &copy; OpenWeather.';
+// The icon libraries many of the watch's and the page's icons are adapted from
+// (scripts/pixel-icons/THIRD_PARTY.md, page/status-bars/status-slot-icons.js).
+var ICONS_TEXT = 'Many icons are adapted from Tabler Icons (MIT License) and Lucide (ISC License).';
 // The radar picker's options in order. desc (3rd tuple slot) = the short "what it's best at"
 // tag under each name in the dropdown, mirroring the weather picker. DWD/Met.no are real
 // radar; Rainbow/Tomorrow.io are model nowcasts (Tomorrow.io is the precise, worldwide one).
@@ -2965,10 +2968,10 @@ module.exports = {
                 text: '<div style="display:flex;justify-content:space-between;align-items:center;gap:18px;">' + '<span style="font-size:14.5px;font-weight:600;color:var(--lbl);">Support me <3</span>' + '<a href="https://buymeacoffee.com/toaster2"><img alt="Buy me a coffee" style="height:40px;width:auto;display:block;" src="' + BMC_BADGE + '"></a></div>'
             }]
         }, {
-            // What the app sends and whose data it shows: the telemetry switch and its summary, and every data
+            // What the app sends and whose data it shows: the telemetry switch and its summary, every data
             // source with the credit and licence its terms ask for (CC BY 4.0: Open-Meteo, MET
-            // Norway, Copernicus; OpenWeather: a visible credit; Esri: "Powered by Esri"). The
-            // store listing points here instead of listing them.
+            // Norway, Copernicus; OpenWeather: a visible credit; Esri: "Powered by Esri"), and the
+            // icon libraries. The store listing points here instead of listing them.
             id: 'privacy',
             title: 'Privacy & data sources', collapsible: true, items: [{
                 type: 'toggle',
@@ -2985,6 +2988,10 @@ module.exports = {
                 type: 'readout',
                 label: 'Data sources',
                 hint: DATA_SOURCES_TEXT
+            }, {
+                type: 'readout',
+                label: 'Icons',
+                hint: ICONS_TEXT
             }]
         }, {
             title: 'Advanced', collapsible: true, items: [{

@@ -28,17 +28,20 @@ test('the air quality sources and the place search name their data', () => {
   assert.match(byKey('location').hint, /Search by <a [^>]*locationiq\.com[^>]*>LocationIQ\.com<\/a>/);
 });
 
-test('Setup lists the privacy summary and every data source with its licence', () => {
+test('Setup lists the privacy summary, every data source with its licence and the icon libraries', () => {
   const setup = schema.tabs.find((t) => t.id === 'setup');
   const privacy = setup.sections.find((s) => s.id === 'privacy');
   // Read-only rows: a label over grey text, as the telemetry switch above them reads.
   const rows = privacy.items.filter((i) => i.type === 'readout');
-  assert.deepEqual(rows.map((i) => i.label), ['Privacy', 'Data sources']);
+  assert.deepEqual(rows.map((i) => i.label), ['Privacy', 'Data sources', 'Icons']);
   const texts = rows.map((i) => i.hint).join('\n');
   ['Open-Meteo.com', 'MET Norway', 'Deutscher Wetterdienst', 'OpenWeather', 'Tomorrow.io', 'Weather Underground',
     'Yandex Weather', 'Rainbow.ai', 'Copernicus Atmosphere Monitoring Service', 'World Air Quality Index Project',
     'powered by Esri', 'LocationIQ.com', 'GeoNames', 'Nager.Date', 'CC BY 4.0', '&copy; OpenWeather',
     'never sends your location'].forEach((name) => assert.ok(texts.indexOf(name) !== -1, name));
+  // The libraries the watch's drawings and the page's outlines are adapted from
+  // (scripts/pixel-icons/THIRD_PARTY.md), with their licences.
+  assert.equal(rows[2].hint, 'Many icons are adapted from Tabler Icons (MIT License) and Lucide (ISC License).');
 });
 
 test('the telemetry switch sits in Setup › Privacy & data sources, above what it sends, not in Misc', () => {

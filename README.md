@@ -112,6 +112,10 @@ WarnWeather sends anonymous usage data: whether weather updates work, the weathe
 
 Setup › Privacy & data sources in the settings lists every data source and its license. Data from [Open-Meteo.com](https://open-meteo.com/), [MET Norway](https://www.met.no/) and the Copernicus Atmosphere Monitoring Service is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+## Credits
+
+Many of the icons on the watch and in the settings are adapted from [Tabler Icons](https://tabler.io/icons) (MIT License) and [Lucide](https://lucide.dev) (ISC License). Their licenses are in [scripts/pixel-icons/THIRD_PARTY.md](scripts/pixel-icons/THIRD_PARTY.md).
+
 ## Developers
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and workflow.
