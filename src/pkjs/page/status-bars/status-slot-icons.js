@@ -56,7 +56,7 @@
 //   bluetoothOff        -> Tabler's bluetooth-off: the rune above, struck through (BT_OFF)
 //   plug                -> Lucide's plug (PLUG): Lucide (https://lucide.dev), ISC License,
 //                          Copyright (c) 2026 Lucide Icons and Contributors (and twilight's
-//                          sunset and dawn's sunrise above)
+//                          sunset and dawn's sunrise above, and train's tram-front below)
 //   tide                -> drawn after the watch's own drawing (TIDE): a wave curling over,
 //                          a ripple under it
 //   timer, timerPaused  -> Tabler's stopwatch, its button on a stem; paused, two bars in place

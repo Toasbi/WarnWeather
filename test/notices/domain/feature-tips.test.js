@@ -278,13 +278,15 @@ test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and 
   const alerts = schema.tabs.find((tab) => tab.id === 'alerts');
   const card = alerts.sections.find((section) => section.id === 'countdowns');
   const [showIn, add] = ['Show in', 'Add a plugin countdown'];
-  assert.ok(tip.html.indexOf('On the ' + alerts.label + ' tab, open a countdown under ' + card.title
-    + ' and select its slots under ' + showIn + '.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('To add one, tap ' + add + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('To add a countdown, on the ' + alerts.label + ' tab, tap ' + add + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('To choose its slots, tap it under ' + card.title + ' and select them under ' + showIn + '.')
+    !== -1, tip.html);
   const p = alertsTab();
   assert.ok(p.scroll.innerHTML.includes('<span class="ttl">' + card.title + '</span>'), 'the card');
   assert.ok(p.scroll.innerHTML.includes('<span class="ui-n">' + add + '</span>'), 'its last row');
-  assert.ok(openDialog(p, 'calendar').includes('<span class="ttl">' + showIn + '</span>'), 'a countdown\'s dialog');
+  const dialog = openDialog(p, 'calendar');
+  assert.ok(dialog.includes('<span class="ttl">' + showIn + '</span>'), 'a countdown\'s dialog');
+  assert.ok(dialog.includes('Select the slots in the order'), 'Show in\'s own verb for its slots');
   assert.deepEqual(tip.open, { tab: 'alerts' }, 'Show me opens the Alerts tab');
   assert.equal(featureTips.allIds()[0], 'countdowns', 'on top: the newest');
   assert.equal(tip.since, '3.7.0');

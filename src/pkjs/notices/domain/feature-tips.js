@@ -89,8 +89,8 @@ var TIPS = [
         // which lists the plugins they come from. What they count down to is what the release's
         // toast names. Show me opens the Alerts tab, the card near its top.
         html: 'Status bars can now count down to your next calendar event, flight, train, match, tide, or ' +
-            'parcel, or show a running timer. On the Alerts tab, open a countdown under Countdowns and select ' +
-            'its slots under Show in. To add one, tap Add a plugin countdown.',
+            'parcel, or show a timer. To add a countdown, on the Alerts tab, tap Add a plugin countdown. To ' +
+            'choose its slots, tap it under Countdowns and select them under Show in.',
         open: { tab: 'alerts' },
         when: countdownsOffered
     },

@@ -19567,7 +19567,7 @@
               {
                 "type": "readout",
                 "label": "Icons",
-                "hint": "Many icons are adapted from Tabler Icons (MIT License) and Lucide (ISC License)."
+                "hint": "Many icons are adapted from Tabler Icons &copy; Paweł Kuna (MIT License) and Lucide &copy; Lucide Icons and Contributors (ISC License)."
               }
             ]
           },

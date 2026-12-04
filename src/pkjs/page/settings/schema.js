@@ -926,9 +926,11 @@ var DATA_SOURCES_TEXT = 'Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdi
     + 'Public holidays: Nager.Date.<br>'
     + 'Data from Open-Meteo.com, MET Norway, and the Copernicus Atmosphere Monitoring Service is licensed under '
     + CC_BY + ', GeoNames data too. Weather data &copy; OpenWeather.';
-// The icon libraries many of the watch's and the page's icons are adapted from
-// (scripts/pixel-icons/THIRD_PARTY.md, page/status-bars/status-slot-icons.js).
-var ICONS_TEXT = 'Many icons are adapted from Tabler Icons (MIT License) and Lucide (ISC License).';
+// The icon libraries many of the watch's and the page's icons are adapted from, each with its
+// copyright holder and licence as scripts/pixel-icons/THIRD_PARTY.md gives them
+// (page/status-bars/status-slot-icons.js).
+var ICONS_TEXT = 'Many icons are adapted from Tabler Icons &copy; Paweł Kuna (MIT License) and Lucide &copy; '
+    + 'Lucide Icons and Contributors (ISC License).';
 // The radar picker's options in order. desc (3rd tuple slot) = the short "what it's best at"
 // tag under each name in the dropdown, mirroring the weather picker. DWD/Met.no are real
 // radar; Rainbow/Tomorrow.io are model nowcasts (Tomorrow.io is the precise, worldwide one).

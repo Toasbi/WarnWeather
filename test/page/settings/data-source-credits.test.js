@@ -3,6 +3,8 @@
 // Setup › Privacy & data sources (the store listing points there).
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 
@@ -39,9 +41,17 @@ test('Setup lists the privacy summary, every data source with its licence and th
     'Yandex Weather', 'Rainbow.ai', 'Copernicus Atmosphere Monitoring Service', 'World Air Quality Index Project',
     'powered by Esri', 'LocationIQ.com', 'GeoNames', 'Nager.Date', 'CC BY 4.0', '&copy; OpenWeather',
     'never sends your location'].forEach((name) => assert.ok(texts.indexOf(name) !== -1, name));
-  // The libraries the watch's drawings and the page's outlines are adapted from
-  // (scripts/pixel-icons/THIRD_PARTY.md), with their licences.
-  assert.equal(rows[2].hint, 'Many icons are adapted from Tabler Icons (MIT License) and Lucide (ISC License).');
+  // The libraries the watch's drawings and the page's outlines are adapted from, each with its
+  // holder and licence as scripts/pixel-icons/THIRD_PARTY.md gives them.
+  assert.equal(rows[2].hint, 'Many icons are adapted from Tabler Icons &copy; Paweł Kuna (MIT License) and Lucide '
+    + '&copy; Lucide Icons and Contributors (ISC License).');
+  const notes = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'scripts', 'pixel-icons', 'THIRD_PARTY.md'), 'utf8');
+  [['Tabler Icons', 'MIT License'], ['Lucide', 'ISC License']].forEach(([library, licence]) => {
+    const section = notes.split('\n## ').find((part) => part.indexOf(library + ' (') === 0);
+    const holder = /Copyright \(c\) [0-9-]+(?:present)? (.+)/.exec(section)[1];
+    assert.ok(section.indexOf(licence) !== -1, library + ': ' + licence);
+    assert.ok(rows[2].hint.indexOf(library + ' &copy; ' + holder + ' (' + licence + ')') !== -1, library + ': ' + holder);
+  });
 });
 
 test('the telemetry switch sits in Setup › Privacy & data sources, above what it sends, not in Misc', () => {
