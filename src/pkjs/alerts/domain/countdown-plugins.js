@@ -27,7 +27,7 @@
 //            answer, as this app declares it (package.template.json usesPermissions: Calendar's);
 //            null for none, which a kind that needs none doesn't set. The settings page has such a
 //            plugin read while it is open (countdown-page-read.js), so the Pebble app asks there as
-//            the user turns the countdown on, not with a notification later.
+//            the user enables the countdown, not with a notification later.
 //   starts   In the countdowns a new install starts with (the canvas's On when installed and On if
 //            it has data): one whose plugin isn't installed is never run, and one with nothing to
 //            count down to shows nothing. The others wait until the user adds them.

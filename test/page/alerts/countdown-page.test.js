@@ -22,29 +22,9 @@ const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { EMERY, alertsTab, openDialog } = require('../../helpers/countdown-page.js');
 
 const PConf = global.PConf;
-const EMERY = Object.assign(platform.computeEnv({ platform: 'emery' }), { plugins: true });
-
-/**
- * The real settings page on an emery whose Pebble app reads plugins, the Alerts tab in front.
- * @param {Object} [cfg] Stored settings.
- * @returns {Object} The harness's page (test/helpers/page-harness.js).
- */
-function alertsTab(cfg) {
-  const p = bootGeneratedPage(Object.assign({ provider: 'dwd' }, cfg || {}), 'emery', { env: { plugins: true } });
-  p.clickTab('alerts');
-  return p;
-}
-
-/**
- * @param {Object} p A booted page. @param {string} id A kind's id.
- * @returns {string} Its dialog's markup, opened from its row on the Countdowns card.
- */
-function openDialog(p, id) {
-  p.openEditSheet(countdownSchema.DIALOG + ':' + settings.keyOf(id));
-  return p.modal.innerHTML;
-}
 
 /**
  * @param {Object} S Settings. @param {string} id A kind's id.

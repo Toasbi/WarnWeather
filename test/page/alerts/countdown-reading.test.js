@@ -19,13 +19,10 @@ const page = require('../../../src/pkjs/page/alerts/countdown-page.js');
 const valuePage = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
-const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
-const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
-const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { EMERY, alertsTab, openDialog } = require('../../helpers/countdown-page.js');
+const { MIN, keptValue, keptEvent, presetSettings } = require('../../helpers/countdown-fixtures.js');
 const { reading } = require('../../helpers/plugin-host.js');
 
-const EMERY = Object.assign(platform.computeEnv({ platform: 'emery' }), { plugins: true });
-const MIN = 60 * 1000;
 /** Now, and the times below, on the host's clock: they read the same in every zone. */
 const NOW = new Date(2026, 11, 4, 12, 0).getTime();
 /** 18:40 today, and 9:05 tomorrow. */
@@ -55,16 +52,12 @@ function hear(values) {
 }
 
 /**
- * A countdown's value as the phone keeps it (countdown-reads.js valueOf).
+ * A countdown's value as the phone keeps it (countdown-fixtures.js keptValue).
  * @param {string} id A kind's id. @param {Array<Object>} items Its entries kept.
  * @param {number} [at] When it was heard (HEARD).
  * @returns {Object} The value.
  */
-function value(id, items, at) {
-  const kind = plugins.kindOf(id);
-  return { source: id + '/' + kind.item + '/' + kind.to[0].id, at: at === undefined ? HEARD : at, validUntil: null,
-    items: items };
-}
+const value = (id, items, at) => keptValue(id, items, at === undefined ? HEARD : at);
 
 /**
  * @param {?string} name The flight's name; null for none. @param {number} to Its take-off.
@@ -80,25 +73,10 @@ function flight(name, to, more) {
 
 /**
  * @param {string} name The event's name. @param {number} to Its start. @param {number} end Its end.
- * @returns {Object} An event as a calendar countdown keeps it.
+ * @returns {Object} An event as a calendar countdown keeps it, heard since HEARD
+ *   (countdown-fixtures.js keptEvent).
  */
-function event(name, to, end) {
-  return { id: name, to: to, end: end, left: null, since: HEARD,
-    readings: { name: reading({ short: name }), starts_at: reading({ time: to }) } };
-}
-
-/**
- * Settings whose countdown's text card is one of its kind's presets, as the page stores it.
- * @param {string} id A kind's id. @param {number} index The preset.
- * @returns {Object} The settings.
- */
-function presetCard(id, index) {
-  const keys = catalog.pluginValueKeys(settings.keyOf(id));
-  const stored = settings.storedPreset(plugins.kindOf(id), index);
-  const S = {};
-  Object.keys(stored).forEach((part) => { S[keys[part]] = stored[part]; });
-  return S;
-}
+const event = (name, to, end) => keptEvent(name, to, end, HEARD);
 
 /**
  * @param {Object} S Settings. @param {string} id A kind's id.
@@ -128,7 +106,7 @@ const readLine = (id, S) => page.readLine(S || {}, EMERY, { key: settings.keyOf(
  *   card its kind's first preset.
  */
 function whileOnSet(id, whileOn) {
-  const S = presetCard(id, 0);
+  const S = presetSettings(id, 0);
   S[settings.keyOf(id)] = settings.formatFields(Object.assign(settings.countdownOf({}, id), { whileOn: whileOn }));
   return S;
 }
@@ -142,18 +120,18 @@ const watchLine = (S, id) => valuePage.cardOf(S, settings.keyOf(id)).watch;
 test('a countdown\'s text card shows the readings of the entry it shows now or next, as the phone heard them last', (t) => {
   onPage(t);
   hear({ flights: value('flights', [flight('LX300', NOW - 60 * MIN), flight('LX318', EVENING)]) });
-  const S = presetCard('flights', 0);
+  const S = presetSettings('flights', 0);
   assert.deepEqual(shown(S, 'flights'), ['LX318', '6h40\''], 'the flight still to come, not the one gone');
   assert.match(valuePage.cardOf(S, 'countdownFlights').watch, /<b>LX318 6h40&#39;<\/b>/);
   // A paused timer's time counted to reads as its time left, as the watch shows it.
   hear({ timer: value('timer', [{ id: 's', to: null, end: null, left: 25 * MIN, since: HEARD,
     readings: { deadline: reading({ time: NOW + 60 * MIN }) } }]) });
-  assert.deepEqual(shown(presetCard('timer', 0), 'timer'), ['25\'']);
+  assert.deepEqual(shown(presetSettings('timer', 0), 'timer'), ['25\'']);
 });
 
 test('a countdown\'s text card shows no reading while the phone has heard nothing of its plugin still to come', (t) => {
   onPage(t);
-  const S = presetCard('flights', 0);
+  const S = presetSettings('flights', 0);
   assert.deepEqual(shown(S, 'flights'), ['--', '--'], 'nothing heard');
   hear({ calendar: value('calendar', [event('Dentist', NOW + 60 * MIN, NOW + 90 * MIN)]) });
   assert.deepEqual(shown(S, 'flights'), ['--', '--'], 'another countdown\'s');
@@ -276,9 +254,9 @@ test('no read line for the timers and Calendar, which have no Updates; their car
     readings: { phase: reading({ short: 'Focus' }) } }]),
   calendar: value('calendar', [event('Dentist', EVENING, EVENING + 30 * MIN)]) });
   for (const id of ['timer', 'pomodoro', 'calendar']) { assert.equal(readLine(id), '', id); }
-  assert.deepEqual(shown(presetCard('timer', 0), 'timer'), ['25\'']);
-  assert.deepEqual(shown(presetCard('pomodoro', 0), 'pomodoro'), ['Focus', '20\''], 'paused');
-  assert.deepEqual(shown(presetCard('calendar', 1), 'calendar'), ['Dentist', '18:40']);
+  assert.deepEqual(shown(presetSettings('timer', 0), 'timer'), ['25\'']);
+  assert.deepEqual(shown(presetSettings('pomodoro', 0), 'pomodoro'), ['Focus', '20\''], 'paused');
+  assert.deepEqual(shown(presetSettings('calendar', 1), 'calendar'), ['Dentist', '18:40']);
 });
 
 test('no read line while the phone has heard nothing still to come', (t) => {
@@ -299,20 +277,18 @@ test('in the dialog, the read line is right under Updates\' head, and the preset
   const heardNow = { countdownValues: { flights: value('flights', [flight('LX318', to)], now - 12 * MIN),
     timer: value('timer', [{ id: 's', to: to, end: null, left: null, since: now - 12 * MIN,
       readings: { deadline: reading({ time: to }) } }], now - 12 * MIN) } };
-  const p = bootGeneratedPage({ provider: 'dwd' }, 'emery', { env: { plugins: true }, userData: heardNow });
-  p.clickTab('alerts');
-  p.openEditSheet('countdown:' + settings.keyOf('flights'));
+  const p = alertsTab({}, heardNow);
+  openDialog(p, 'flights');
   assert.match(p.modal.innerHTML, new RegExp('<span class="ttl">Updates</span></span></div><div>'
     + '<div class="static hinted">Next: LX318 at [^<]+, read on your phone 12 min ago</div>'
     + '<div class="row"><div class="lft"><div class="lbl">Check when</div>'));
   assert.match(p.modal.innerHTML, /<span class="vtn">Flight and time left<\/span><span class="vtv">LX318 [^<]+<\/span>/);
-  p.openEditSheet('countdown:' + settings.keyOf('timer'));
+  openDialog(p, 'timer');
   assert.ok(!p.modal.innerHTML.includes('read on your phone'), 'a timer has no Updates');
   assert.match(p.modal.innerHTML, /<span class="vtn">Time left<\/span><span class="vtv">\dh\d\d&#39;<\/span>/,
     'its presets show the reading');
-  const none = bootGeneratedPage({ provider: 'dwd' }, 'emery', { env: { plugins: true } });
-  none.clickTab('alerts');
-  none.openEditSheet('countdown:' + settings.keyOf('flights'));
+  const none = alertsTab();
+  openDialog(none, 'flights');
   assert.ok(none.modal.innerHTML.includes('<span class="ttl">Updates</span></span></div><div><div class="row">'),
     'nothing heard: no read line');
   assert.ok(!none.modal.innerHTML.includes('class="vtv"'), 'nor a preset\'s reading');
@@ -322,9 +298,8 @@ test('in the dialog, an event that\'s on reads as the watch draws it, in the pre
   const now = Date.now();
   const heardNow = { countdownValues: { calendar: value('calendar',
     [event('Dentist', now - 12 * MIN, now + 40 * MIN)], now - MIN) } };
-  const p = bootGeneratedPage({ provider: 'dwd' }, 'emery', { env: { plugins: true }, userData: heardNow });
-  p.clickTab('alerts');
-  p.openEditSheet('countdown:' + settings.keyOf('calendar'));
+  const p = alertsTab({}, heardNow);
+  openDialog(p, 'calendar');
   assert.match(p.modal.innerHTML, /<span class="vtn">Name and time left<\/span><span class="vtv">Dentist \d+&#39; left<\/span>/);
   assert.match(p.modal.innerHTML, /<span class="vtn">Time left<\/span><span class="vtv">\d+&#39; left<\/span>/);
   p.openAllMore('modal');

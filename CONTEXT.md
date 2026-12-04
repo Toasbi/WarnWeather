@@ -446,7 +446,9 @@ An alert that counts down to a time a plugin on the phone serves: a timer's end,
 start, a train's departure. It shows only while its Show when holds, in the first free slot of
 those ticked for it under Show in, and covers that slot's text (Replace slot text) or sits after
 it. The watch shows it, counts it down and takes it away by its own clock, in seconds at the end
-where Show seconds says so; the phone checks the plugin at the rhythm its Check when sets
+where Show seconds says so; the phone checks the plugin at the rhythm its Check when sets. Timer,
+Pomodoro and Calendar have no Check when: the timers keep a rhythm of their own, and the Pebble
+app's Calendar sends its changes as they come
 (`docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md`). On emery for now (the ADR's
 amendment).
 _Avoid_: countdown slot (the Date countdown is a status slot of its own), timer (one of the

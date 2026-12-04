@@ -10,22 +10,27 @@
 // the properties its rules and its pause read, and the values of its text card (Countdown text)
 // that read that item. A value of another item shows -- (countdown-plugins.js presets).
 //
-// What it keeps: the entries that count (the kind's `need` rules) and are still to come, the
-// soonest first, at most KEEP of them (one for a timer: the one that ends first), each with its
-// time, its end, the time left while it is paused, the readings its text card shows, and since
-// when it is heard (`since`, which a read of the same entry keeps, so its window does not move
-// at every read: countdown-entries.js).
+// What it keeps: the entries that count (the kind's `need` rules) and still show (showsUntil:
+// one to come, or an event that's on where the countdown shows it then), the soonest first, at
+// most KEEP of them (one for a timer: the one that ends first), each with its time, its end where
+// the countdown shows it while it's on (countdown-text.js showsWhileOn: Time left or End time, not
+// Hide), the time left while it is paused, the readings its text card shows, and since when it is
+// heard (`since`, which a read of the same entry keeps, so its window does not move at every
+// read: countdown-entries.js).
 //
 // Check when (countdown-settings.js `check`), from the record of the last read
 // ({at, failures, validUntil}, plugin-reads.js recordOf), with the waits countdown-checks.js
-// keeps:
-//   - Automatic: for a timer (Show when While it's active), every Interval while active while
-//     one runs or is paused, else at each start of the phone side and every IDLE_MS. For the
-//     others, every Interval while shown while it shows; before, a quarter of the time left until
-//     its time, from that interval up to MOST_MS (approachWait); NOTHING_MS with nothing coming
-//     (twice a day); and a minute after the time it counts to passes, or the end of an event that
-//     is on, for the next one (plugin-value-reads.js PASSED_READ_MS). Never sooner than its
-//     plugin's own refresh after the last check (countdown-plugins.js fastestOf).
+// keeps. Timer, Pomodoro and Calendar have no Check when (countdown-plugins.js updates): the
+// timers always check Automatic at their kind's own interval, and the Pebble app's Calendar
+// pushes its changes (`live`), so it is never checked.
+//   - Automatic: for a timer (Show when While it's active), at its kind's interval while one runs
+//     or is paused (Timer every 30 s, Pomodoro every 60 s), else at each start of the phone side
+//     and every IDLE_MS. For the others, every Interval while shown while it shows; before, a
+//     quarter of the time left until its time, from that interval up to MOST_MS (approachWait);
+//     NOTHING_MS with nothing coming (twice a day); and a minute after the time it counts to
+//     passes, or the end of an event that is on, for the next one (plugin-value-reads.js
+//     PASSED_READ_MS). Never sooner than its plugin's own refresh after the last check
+//     (countdown-plugins.js fastestOf).
 //   - On a schedule: every Check interval, only on its days and in its hours.
 //   - All the time: every Check interval.
 //   - A failed read waits plugin-reads.js retryWait, at most the interval.

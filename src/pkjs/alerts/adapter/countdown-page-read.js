@@ -4,8 +4,8 @@
 // countdownRead message (settings/adapter/page-messages.js), {type, kind, settings}. Only for a
 // kind whose source the Pebble app asks the user for a permission to read (countdown-plugins.js
 // permission: its own Calendar's). The Pebble app asks at the read, and while the page is open it
-// asks under the page ("WarnWeather wants to read your calendar", with Review), as the user turns
-// the countdown on, or as the page opens where the countdown's lane waits for that OK
+// asks under the page ("WarnWeather wants to read your calendar", with Review), as the user enables
+// the countdown, or as the page opens where the countdown's lane waits for that OK
 // (countdown-source.js waitsForPage), not with a notification on the phone and the watch. After
 // the read, a lane that waits asks the Pebble app again, and subscribes once it is granted. A
 // permission the user refused is not asked again: the read fails with PERMISSION_DENIED. Never
@@ -13,8 +13,8 @@
 // permissions the user hasn't answered come up as notifications.
 //
 // The countdown is the page's, as its settings stand (settings: its own setting and its text
-// card's, countdown-settings.js ownSettings), only while it is on (countdown-settings.js wanted:
-// enabled, with a slot ticked), as a lane reads. Its value is its lane's where the lane holds one
+// card's, countdown-settings.js ownSettings), only while it is enabled with a slot ticked
+// (countdown-settings.js wanted), as a lane reads. Its value is its lane's where the lane holds one
 // of the same read (the permission was given); else its plugin is read now with the read its lane
 // makes, 25 s at most (countdown-source.js readForPage).
 //

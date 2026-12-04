@@ -1,8 +1,8 @@
 // test/page/alerts/countdown-read.test.js — the settings page has a countdown's plugin read while
 // it is open (countdown-page.js askRead; the phone's end is alerts/adapter/countdown-page-read.js),
 // where the Pebble app asks the user for a permission to read its source (the Calendar's), so it
-// asks under the page as the user turns the countdown on: as its dialog opens while it is on, its
-// first slot ticked, Disable cleared, or as it is added; and as the page opens, on any tab, where
+// asks under the page as the user enables the countdown: as its dialog opens while it is enabled,
+// its first slot ticked, Disable cleared, or as it is added; and as the page opens, on any tab, where
 // its lane on the phone waits for the Pebble app to ask (countdownWaits 'prompt'). Once a page
 // visit, never for another kind, nor at another edit, nor while it is disabled or in no slot,
 // unless its answer came too late: then at the next render. The answer is the countdown's last
@@ -20,11 +20,10 @@ const countdownSchema = require('../../../src/pkjs/page/alerts/countdown-schema.
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
-const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { bootPage, openDialog } = require('../../helpers/countdown-page.js');
+const { MIN, keptValue, keptEvent } = require('../../helpers/countdown-fixtures.js');
 const { inOrder } = require('../../helpers/page-rows.js');
-const { reading } = require('../../helpers/plugin-host.js');
 
-const MIN = 60 * 1000;
 const CALENDAR = settings.keyOf('calendar');
 
 /**
@@ -40,8 +39,7 @@ const CALENDAR = settings.keyOf('calendar');
  *   messages it sends, as the phone side gets them (JSON).
  */
 function alertsTab(cfg, answer, userData) {
-  const p = bootGeneratedPage(Object.assign({ provider: 'dwd' }, cfg || {}), 'emery',
-    { env: { plugins: true }, userData: userData || { plugins: [] } });
+  const p = bootPage(cfg, userData || { plugins: [] });
   const asked = [];
   p.window.setInterval = setInterval;
   p.window.clearInterval = clearInterval;
@@ -58,12 +56,6 @@ function alertsTab(cfg, answer, userData) {
 const answered = () => new Promise((resolve) => setImmediate(resolve));
 
 /**
- * @param {Object} p A booted page. @param {string} id A kind's id.
- * @returns {void} Its dialog opened from its row on the Countdowns card.
- */
-const openDialog = (p, id) => p.openEditSheet(countdownSchema.DIALOG + ':' + settings.keyOf(id));
-
-/**
  * @param {Object} S The page's settings.
  * @returns {Object} The message that asks for the Calendar countdown's read, as the page has it.
  */
@@ -76,12 +68,10 @@ const calendarRead = (S) => ({ type: 'countdownRead', kind: 'calendar', settings
  */
 function heard(name, at) {
   const now = Date.now();
-  return { source: 'calendar/event/starts_at', at: at === undefined ? now : at, validUntil: null,
-    items: [{ id: name, to: now + 30 * MIN, end: now + 60 * MIN, left: null, since: now,
-      readings: { name: reading({ short: name }), starts_at: reading({ time: now + 30 * MIN }) } }] };
+  return keptValue('calendar', [keptEvent(name, now + 30 * MIN, now + 60 * MIN, now)], at === undefined ? now : at);
 }
 
-test('the Calendar\'s dialog opened while it is on: its plugin read once a page visit, as the page has it', async () => {
+test('the Calendar\'s dialog opened while it is enabled: its plugin read once a page visit, as the page has it', async () => {
   const { p, asked } = alertsTab();
   await answered();
   assert.deepEqual(asked, [], 'not as the page opens');
@@ -141,7 +131,7 @@ test('no read for a countdown whose source asks no permission, nor without a lin
   }
   await answered();
   assert.deepEqual(asked, []);
-  const none = bootGeneratedPage({ provider: 'dwd' }, 'emery', { env: { plugins: true } });
+  const none = bootPage();
   none.clickTab('alerts');
   openDialog(none, 'calendar');
   assert.ok(none.modal.innerHTML.includes('id="esheet-ttl-countdown:countdownCalendar"'), 'the dialog all the same');
@@ -155,11 +145,22 @@ test('the answer is the countdown\'s last reading: its presets show it; a failur
   assert.equal(asked.length, 1);
   assert.match(p.modal.innerHTML, /<span class="vtn">Name and time left<\/span><span class="vtv">Dentist \d+&#39;<\/span>/,
     'drawn again with the reading');
-  const refused = alertsTab();
+  const lunch = /<span class="vtn">Name and time left<\/span><span class="vtv">Lunch \d+&#39;<\/span>/;
+  const heardLunch = () => ({ plugins: [], countdownValues: { calendar: heard('Lunch') } });
+  const refused = alertsTab({}, () => ({ error: 'PERMISSION_DENIED' }), heardLunch());
   openDialog(refused.p, 'calendar');
+  assert.match(refused.p.modal.innerHTML, lunch, 'the phone\'s last, as the page opened');
   await answered();
   assert.equal(refused.asked.length, 1);
-  assert.ok(!refused.p.modal.innerHTML.includes('class="vtv"'), 'refused: nothing to show');
+  assert.ok(refused.p.modal.innerHTML.includes('class="static info"'), 'refused: drawn again, with where to allow it');
+  assert.match(refused.p.modal.innerHTML, lunch, 'refused: the one it had stays');
+  const late = alertsTab({}, () => ({ error: 'TIMEOUT' }), heardLunch());
+  openDialog(late.p, 'calendar');
+  await answered();
+  late.p.tapAction(page.ACTS.tick, CALENDAR + '/forecast/0', 'modal');
+  await answered();
+  assert.equal(late.asked.length, 2, 'too late: asked again at the next render');
+  assert.match(late.p.modal.innerHTML, lunch, 'too late: the one it had stays');
 });
 
 test('the newer of the countdown\'s readings shows: the page\'s own read, or the phone\'s last as the page opened', async () => {
@@ -201,7 +202,7 @@ test('a read refused the permission: the dialog says where to allow it, under Va
     assert.ok(!p.modal.innerHTML.includes(REFUSED), 'not while it is disabled');
     p.tapAction(page.ACTS.off, CALENDAR, 'modal');
     await answered();
-    assert.ok(p.modal.innerHTML.includes(REFUSED), 'and again as it is turned on');
+    assert.ok(p.modal.innerHTML.includes(REFUSED), 'and again as it is enabled');
     assert.equal(asked.length, 1, 'with no read: refused, it isn\'t asked again this visit');
     for (const code of ['PLUGIN_UNAVAILABLE', 'NOT_READ']) {
       const other = alertsTab({}, () => ({ error: code }));

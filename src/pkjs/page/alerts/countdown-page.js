@@ -37,13 +37,13 @@
 // shownOf).
 //
 // A countdown whose source the Pebble app asks a permission for (countdown-plugins.js permission:
-// its Calendar's) has its plugin read over the page's line while its dialog is open and it is on
-// (askRead): the Pebble app asks for the permission under the page, as the user turns it on, and
-// the read is the countdown's last reading. Where its lane on the phone waits for the Pebble app
-// to ask the user (userData.countdownWaits), the page has it read as it opens, on any tab, so a
-// countdown that is on from the start gets its OK the first time the settings open. Where the
-// user refused it, the dialog says where to allow it, with no read (readFailed); a read that
-// answered too late is asked again at a later render.
+// its Calendar's) has its plugin read over the page's line while its dialog is open and it is
+// enabled with a slot ticked (askRead): the Pebble app asks for the permission under the page, as
+// the user enables it, and the read is the countdown's last reading. Where its lane on the phone
+// waits for the Pebble app to ask the user (userData.countdownWaits), the page has it read as it
+// opens, on any tab, so a countdown enabled from the start gets its OK the first time the
+// settings open. Where the user refused it, the dialog says where to allow it, with no read
+// (readFailed); a read that answered too late is asked again at a later render.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings page
 // (scripts/build-config-page.js APP_FILES, after countdown-settings.js, countdown-text.js,
@@ -379,7 +379,7 @@
 
     /**
      * @param {Object} S Settings. @param {Object} env Platform env. @param {Object} countdown It.
-     * @returns {boolean} Whether it shows anywhere: on, in a slot of a bar the watch draws.
+     * @returns {boolean} Whether it shows anywhere: enabled, in a slot of a bar the watch draws.
      */
     function shows(S, env, countdown) {
         return !countdown.off && placedIn(S, env, countdown).length > 0;
@@ -1058,10 +1058,10 @@
      * countdown-page-read.js), where the Pebble app asks the user for a permission to read its
      * source (countdown-plugins.js permission: its Calendar's): it asks at that read, under this
      * page, not with a notification on the phone and the watch. At a render while the countdown is
-     * on (countdown-settings.js wanted: enabled, with a slot ticked) and its dialog is open: as its
-     * dialog opens, and as the user turns it on there (its first slot ticked, Disable cleared, or as
+     * enabled with a slot ticked (countdown-settings.js wanted) and its dialog is open: as its
+     * dialog opens, and as the user enables it there (its first slot ticked, Disable cleared, or as
      * it is added). And at the first render on any tab once the page knows the countdown's lane
-     * waits for the Pebble app to ask the user (waitOf 'prompt'), so a countdown that is on from the
+     * waits for the Pebble app to ask the user (waitOf 'prompt'), so a countdown enabled from the
      * start gets its OK the first time the settings open. Never where the user refused it (waitOf
      * 'denied'): the dialog says where to allow it (readFailed). Once a page visit for each kind,
      * only where the page has a line to the phone, but asked again at a later render where the
@@ -1134,7 +1134,8 @@
     /**
      * Where the user refused the permission the Pebble app asks for to read a countdown's source
      * (refusedNow), what its dialog says under Values' head (hint resolver 'countdownReadFailed'):
-     * where to allow it (REFUSED), while the countdown is on (countdown-settings.js wanted).
+     * where to allow it (REFUSED), while the countdown is enabled with a slot ticked
+     * (countdown-settings.js wanted).
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
      *   dialog's countdown.
      * @returns {string} HTML; '' for none.

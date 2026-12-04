@@ -8,40 +8,7 @@ const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const slots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
-
-const MIN = 60 * 1000;
-const HOUR = 60 * MIN;
-/** Monday 30 November 2026, 9:00 on the phone's calendar. */
-const AT = new Date(2026, 10, 30, 9, 0).getTime();
-const S = (ms) => ms / 1000;
-
-/**
- * @param {string} id A kind's id. @param {Object} [over] Fields to change.
- * @returns {Object} The countdown with its defaults, changed so.
- */
-function countdown(id, over) {
-  return Object.assign(settingsLib.countdownOf({}, id), over);
-}
-
-/**
- * @param {Object} c A countdown. @param {Array<Object>} instances The answer's entries.
- * @param {Object} [opts] {at, before, validUntil}.
- * @returns {?Object} What it keeps of them.
- */
-function hear(c, instances, opts) {
-  const o = Object.assign({ at: AT, before: null, validUntil: null }, opts);
-  return reads.heard(c, reads.requestOf(c, []), instances, o.at, o.validUntil, o.before);
-}
-
-/**
- * @param {string} id An entry's id. @param {number} start Its start. @param {number} end Its end.
- * @param {Object} [more] More readings.
- * @returns {Object} A calendar event, as the adapter hands it over.
- */
-function event(id, start, end, more) {
-  return { id: id, readings: Object.assign({ starts_at: { time: S(start) }, ends_at: { time: S(end) },
-    name: { short: 'Event ' + id }, all_day: { state: false } }, more) };
-}
+const { MIN, HOUR, AT, S, countdown, hear, event } = require('../../helpers/countdown-fixtures.js');
 
 test('a read asks for the time counted to, the end, the rules\' and the pause\'s properties, and the card\'s', () => {
   assert.deepEqual(reads.requestOf(countdown('calendarEnhanced'), ['Calendar']), {
@@ -73,7 +40,8 @@ test('the key changes with what is read, so a card with another value reads at o
 
 test('an event keeps its time, its end and the card\'s readings, the soonest first, at most two', () => {
   const v = hear(countdown('calendarEnhanced'), [
-    event('c', AT + 3 * HOUR, AT + 4 * HOUR), event('a', AT + HOUR, AT + 2 * HOUR), event('b', AT + 2 * HOUR, AT + 3 * HOUR)]);
+    event('c', 'Event c', AT + 3 * HOUR, AT + 4 * HOUR), event('a', 'Event a', AT + HOUR, AT + 2 * HOUR),
+    event('b', 'Event b', AT + 2 * HOUR, AT + 3 * HOUR)]);
   assert.deepEqual(v.items.map((item) => item.id), ['a', 'b']);
   assert.equal(v.source, 'calendarEnhanced/event/starts_at,ends_at,all_day,name');
   const a = v.items[0];
@@ -84,13 +52,13 @@ test('an event keeps its time, its end and the card\'s readings, the soonest fir
 
 test('an all-day event, one that is over and one without a start do not count', () => {
   const v = hear(countdown('calendarEnhanced'), [
-    event('day', AT + HOUR, AT + 25 * HOUR, { all_day: { state: true } }),
-    event('over', AT - 2 * HOUR, AT - HOUR),
+    event('day', 'Event day', AT + HOUR, AT + 25 * HOUR, { all_day: { state: true } }),
+    event('over', 'Event over', AT - 2 * HOUR, AT - HOUR),
     { id: 'nostart', readings: { name: { short: 'x' } } },
-    event('on', AT - HOUR, AT + HOUR)]);
+    event('on', 'Event on', AT - HOUR, AT + HOUR)]);
   assert.deepEqual(v.items.map((item) => item.id), ['on'], 'an event that is on counts, While it\'s on');
-  assert.equal(hear(countdown('calendarEnhanced', { whileOn: 'hide' }), [event('on', AT - HOUR, AT + HOUR)]), null,
-    'with Hide it is over at its start');
+  assert.equal(hear(countdown('calendarEnhanced', { whileOn: 'hide' }), [event('on', 'Event on', AT - HOUR, AT + HOUR)]),
+    null, 'with Hide it is over at its start');
 });
 
 test('a timer that runs or is paused counts; the one that ends first shows alone', () => {
@@ -138,7 +106,7 @@ test('a read of the same entry keeps since when it is heard', () => {
 
 test('a value kept goes through storage whole, and one not well-formed is none', () => {
   const c = countdown('calendarEnhanced');
-  const v = hear(c, [event('a', AT + HOUR, AT + 2 * HOUR)], { validUntil: AT + 5 * MIN });
+  const v = hear(c, [event('a', 'Event a', AT + HOUR, AT + 2 * HOUR)], { validUntil: AT + 5 * MIN });
   assert.deepEqual(reads.valueOf(JSON.parse(JSON.stringify(v)), c), v);
   const three = Object.assign({}, v, { items: [v.items[0], v.items[0], v.items[0]] });
   assert.equal(reads.valueOf(three, c).items.length, reads.KEEP, 'at most two');
@@ -210,12 +178,17 @@ test('the hours: a range past midnight counts as its start\'s day; its end is fo
   assert.equal(reads.nextInHours(c, friday(12, 0)), friday(23, 0));
 });
 
-test('Automatic for a timer: every Interval while active while one runs, else at a start and every 15 minutes', () => {
+test('a timer checks by itself: at its kind\'s interval while one runs, else at a start and every 15 minutes', () => {
   const c = countdown('timer');
   const running = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + HOUR) } } }]);
-  assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, running, AT - HOUR), AT + 30 * 1000);
+  assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, running, AT - HOUR), AT + 30 * 1000, 'Timer: every 30 s');
   assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, null, AT - HOUR), AT + reads.IDLE_MS);
   assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, null, AT + MIN), AT + MIN, 'a start after the read');
+  const pomodoro = countdown('pomodoro');
+  const focus = hear(pomodoro, [{ id: 'p', readings: { paused: { state: false }, ends_at: { time: S(AT + HOUR) } } }]);
+  assert.equal(reads.nextCheckAt(pomodoro, { at: AT, failures: 0 }, focus, AT - HOUR), AT + 60 * 1000,
+    'Pomodoro: every 60 s');
+  assert.equal(reads.nextCheckAt(pomodoro, { at: AT, failures: 0 }, null, AT - HOUR), AT + reads.IDLE_MS);
 });
 
 test('a timer stored with another Check when still checks Automatic: a kind without Updates has no row for it', () => {
@@ -260,7 +233,7 @@ test('Automatic\'s checks before a flight never bunch: none closer than 15 min i
 
 test('Automatic for an event that is on: a minute after its end, for the next', () => {
   const c = countdown('calendarEnhanced');
-  const v = hear(c, [event('on', AT - HOUR, AT + 10 * MIN)]);
+  const v = hear(c, [event('on', 'Event on', AT - HOUR, AT + 10 * MIN)]);
   assert.equal(reads.nextCheckAt(c, { at: AT, failures: 0 }, v, 0), AT + 11 * MIN);
 });
 

@@ -1,75 +1,33 @@
 'use strict';
 // The settings page's read of a countdown's plugin while it is open (countdown-page-read.js,
 // countdown-source.js readForPage): only a kind whose source the Pebble app asks a permission for
-// (its Calendar), and only while it is on, read once with the countdown as the page has it, in
-// time for the page's question, and answered with its value or the failure's code, which is all
-// the log says. Its lane is left as it is, and where it holds a value of the same read, that is the
-// answer, with no read.
+// (its Calendar), and only while it is enabled with a slot ticked, read once with the countdown as
+// the page has it, in time for the page's question, and answered with its value or the failure's
+// code, which is all the log says. Its lane is left as it is, and where it holds a value of the
+// same read, that is the answer, with no read.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fakePebble, heldTimers } = require('../../helpers/plugin-host.js');
-
-// AGENTS.md: a module that touches storage needs `global.localStorage` mocked BEFORE the
-// watch modules load. One store object, emptied in place.
-const storage = {};
-global.localStorage = {
-  getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
-  setItem(k, v) { storage[k] = String(v); },
-  removeItem(k) { delete storage[k]; }
-};
+// countdown-host.js mocks localStorage before it loads the source, so it comes first.
+const { MIN, NOON, CALENDAR, calendar, captureLog, boot: bootSource } = require('../../helpers/countdown-host.js');
+const { presetSettings } = require('../../helpers/countdown-fixtures.js');
 
 const countdownSource = require('../../../src/pkjs/alerts/adapter/countdown-source.js');
 const countdownPageRead = require('../../../src/pkjs/alerts/adapter/countdown-page-read.js');
-const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
-const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 
 // Every line logged, kept for the tests that no answer is.
-const logged = [];
-const realLog = console.log;
-test.before(() => { console.log = function () { logged.push(Array.prototype.join.call(arguments, ' ')); }; });
-test.after(() => { console.log = realLog; });
+const logged = captureLog(test);
 
-const MIN = 60 * 1000;
-/** Monday 30 November 2026, 12:00 on the phone's calendar. */
-const NOON = new Date(2026, 10, 30, 12, 0).getTime();
-const CALENDAR = plugins.OWN_CALENDAR;
 const KEY = settingsLib.keyOf('calendar');
-
-const at = (ms) => ({ timestamp: { value: ms / 1000 } });
-const text = (s) => ({ shortText: { text: s } });
-const flag = (b) => ({ boolean: { value: b } });
-
-/**
- * @param {Array<Array>} events [id, name, start, end] each.
- * @returns {Object} The Calendar's answer, as the Pebble app sends it.
- */
-function calendar(events) {
-  return { pluginUuid: CALENDAR, validUntilMs: null, instances: events.map((e) => ({ instanceId: e[0],
-    properties: { starts_at: at(e[2]), ends_at: at(e[3]), name: text(e[1]), all_day: flag(false) } })) };
-}
 
 /**
  * Start the countdowns' source, every dependency injected: a PKJS start.
- * @param {Object} [opts] {settings, pebble}: the settings stored (the Calendar alone, disabled, so
- *   it has no lane), and the Pebble object.
- * @returns {{pebble: Object, reads: Array<Object>}} The Pebble object and a read's timeouts.
+ * @param {Object} [opts] countdown-host.js boot's: its settings stored the Calendar alone,
+ *   disabled, so it has no lane, unless they say otherwise.
+ * @returns {Object} countdown-host.js boot's handle: .pebble, and .reads, a read's timeouts.
  */
 function boot(opts) {
-  opts = opts || {};
-  Object.keys(storage).forEach((k) => { delete storage[k]; });
-  const h = { pebble: Object.prototype.hasOwnProperty.call(opts, 'pebble') ? opts.pebble : fakePebble(), reads: [] };
-  countdownSource.init({
-    pebble: h.pebble,
-    getSettings: () => opts.settings || { countdownList: 'calendar', [KEY]: '1' },
-    getWatchInfo: () => ({ platform: 'emery' }),
-    now: () => NOON,
-    timers: heldTimers(h.reads),
-    permissions: [],
-    setTimeout: () => 0,
-    onChange: () => {}
-  });
-  return h;
+  return bootSource(Object.assign({ settings: { countdownList: 'calendar', [KEY]: '1' } }, opts));
 }
 
 /**
@@ -89,10 +47,7 @@ function ask(message) {
  * @returns {Object} The page's settings of the Calendar countdown, its text card that preset.
  */
 function pageSettings(preset, fields) {
-  const keys = catalog.pluginValueKeys(KEY);
-  const stored = settingsLib.storedPreset(plugins.kindOf('calendar'), preset);
-  return { [KEY]: fields || '', [keys.text]: stored.text, [keys.values]: stored.values, [keys.look]: stored.look,
-    [keys.icon]: stored.icon, statusTopLeft: 'battery' };
+  return Object.assign(presetSettings('calendar', preset), { [KEY]: fields || '', statusTopLeft: 'battery' });
 }
 
 test('before the countdowns are set up, a read fails as a plugin not there would', () => {

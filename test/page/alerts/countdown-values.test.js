@@ -19,13 +19,12 @@ const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js'
 const countdownText = require('../../../src/pkjs/alerts/domain/countdown-text.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
-const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { EMERY, alertsTab, openDialog } = require('../../helpers/countdown-page.js');
 const { inOrder } = require('../../helpers/page-rows.js');
 const { pluginValuePick } = require('../../helpers/status-slots.js');
 const { reading } = require('../../helpers/plugin-host.js');
 
-const EMERY = Object.assign(platform.computeEnv({ platform: 'emery' }), { plugins: true });
 /** The Pebble app's own Calendar, as the phone lists it. */
 const CALENDAR = { uuid: plugins.kindOf('calendar').plugin, name: 'Calendar', items: [{ category: 'calendar',
   item: 'event', multiple: true, properties: ['name', 'starts_at', 'ends_at', 'location'] }] };
@@ -42,10 +41,8 @@ const UK_GRID = { uuid: plugins.kindOf('ukGrid').plugin, name: 'UK Grid', items:
  */
 function dialog(id, cfg, userData) {
   const list = plugins.startingIds().includes(id) ? {} : { countdownList: id };
-  const p = bootGeneratedPage(Object.assign({ provider: 'dwd' }, list, cfg || {}), 'emery',
-    { env: { plugins: true }, userData: userData || {} });
-  p.clickTab('alerts');
-  p.openEditSheet('countdown:' + settings.keyOf(id));
+  const p = alertsTab(Object.assign(list, cfg || {}), userData);
+  openDialog(p, id);
   return p;
 }
 

@@ -96,11 +96,12 @@ seconds.
 - **The phone checks; the watch never asks.** Each countdown's plugin is a reader on the one read
   schedule (`plugin-read-schedule.js`), read once at a time (`plugin-reader.js` readOnce) and never
   subscribed, except the Pebble app's own Calendar, which pushes its changes (`watch()`). Its Check
-  when sets its rhythm:
+  when sets its rhythm. Timer, Pomodoro and Calendar have no Check when (their dialogs have no
+  Updates): the timers always check as Automatic does, and the Calendar pushes.
   - Automatic: the next check at a quarter of the time left, at most 6 h apart, twice a day with
-    nothing coming, every 15 min while it shows (Flights every 5 min at most). Timer and Pomodoro
-    every 30 s while one is active; with none, one check at each start of the phone side (the
-    watchface back on screen) and one every 15 min.
+    nothing coming, every 15 min while it shows (Flights every 5 min at most). Timer every 30 s and
+    Pomodoro every 60 s while one is active; with none, one check at each start of the phone side
+    (the watchface back on screen) and one every 15 min.
   - On a schedule: the user's days and hours, at the user's interval.
   - All the time: the user's interval.
 
@@ -148,7 +149,7 @@ Considered and not chosen:
   hasn't answered come back with it (`plugin-reader.js`), one more reason the checks keep to the
   rhythm above.
 - The Pebble app asks for the Calendar permission when its own Calendar is read. The settings page
-  has it read while it is open, as the user turns the Calendar countdown on
+  has it read while it is open, as the user enables the Calendar countdown
   (`countdown-page-read.js`), so the Pebble app asks there, not with a notification on the phone
   and the watch after Save. No other kind's plugin is read so.
 - The Calendar countdown waits for that OK. Before it subscribes, its lane asks the Pebble app what
@@ -160,8 +161,8 @@ Considered and not chosen:
   and an answer that comes after the lane stopped, changed what it reads or asked again is
   ignored. The settings page's list of the plugins says which countdowns wait and why
   (`countdownWaits`). Where one waits on `prompt`, the page has it read as it opens, on any tab,
-  so the Calendar countdown, which is on from the start, gets its OK the first time the settings
-  open. Where it waits on `denied`, the dialog says where to allow it, with no read.
+  so the Calendar countdown, which is enabled from the start, gets its OK the first time the
+  settings open. Where it waits on `denied`, the dialog says where to allow it, with no read.
 - The other alerts keep their sides until the next step gives every alert a Show in grid and
   Replace slot text; this ADR's placement is their model.
 

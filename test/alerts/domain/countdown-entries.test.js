@@ -11,41 +11,10 @@ const wire = require('../../../src/pkjs/alerts/domain/countdown-wire.js');
 const pluginText = require('../../../src/pkjs/status-bars/domain/plugin-value-text.js');
 const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const { MIN, HOUR, AT, S, countdown, hear, event } = require('../../helpers/countdown-fixtures.js');
 
-const MIN = 60 * 1000;
-const HOUR = 60 * MIN;
-/** Monday 30 November 2026, 9:00 on the phone's calendar. */
-const AT = new Date(2026, 10, 30, 9, 0).getTime();
-const S = (ms) => ms / 1000;
 const E = String.fromCharCode(wire.ELASTIC);
 const mark = (ms) => pluginText.momentMark(ms);
-
-/**
- * @param {string} id A kind's id. @param {Object} [over] Fields to change.
- * @returns {Object} The countdown with its defaults, changed so.
- */
-function countdown(id, over) {
-  return Object.assign(settingsLib.countdownOf({}, id), over);
-}
-
-/**
- * @param {Object} c A countdown. @param {Array<Object>} instances The answer's entries.
- * @param {number} [at] When it was heard.
- * @returns {?Object} What the countdown keeps of them.
- */
-function hear(c, instances, at) {
-  return reads.heard(c, reads.requestOf(c, []), instances, at || AT, null, null);
-}
-
-/**
- * @param {string} id Its id. @param {string} name Its name. @param {number} start Its start.
- * @param {number} end Its end.
- * @returns {Object} A calendar event, as the adapter hands it over.
- */
-function event(id, name, start, end) {
-  return { id: id, readings: { starts_at: { time: S(start) }, ends_at: { time: S(end) }, name: { short: name },
-    all_day: { state: false } } };
-}
 
 /**
  * @param {Object} c A countdown. @param {?Object} value Its value. @param {number} [now] The instant.
@@ -114,12 +83,14 @@ test('each window goes to each bar Show in ticks slots of, window by window', ()
 test('a running timer: from when it is heard to its end, counting in seconds in the last minute', () => {
   const c = countdown('timer');
   const v = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + 10 * MIN) } } }]);
-  const later = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + 10 * MIN) } } }], AT + MIN);
+  const later = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + 10 * MIN) } } }],
+    { at: AT + MIN });
   later.items[0].since = v.items[0].since;
   assert.deepEqual(entries(c, v), [{ bar: 'top', slots: [0, 1], replace: true, seconds: 'lastMinute', bold: false,
     icon: catalog.ICONS.PLUGIN_TEXT, from: S(AT), until: S(AT + 10 * MIN), text: mark(AT + 10 * MIN) }]);
   assert.equal(entries(c, later, AT + MIN)[0].from, S(AT), 'its window does not move at a read');
-  const odd = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + 10 * MIN) } } }], AT + 1500);
+  const odd = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + 10 * MIN) } } }],
+    { at: AT + 1500 });
   assert.equal(entries(c, odd)[0].from, S(AT) + 1, 'in whole seconds');
 });
 
@@ -157,12 +128,12 @@ test('a kind that shows in its hours: a window cut to them, none outside them', 
   const c = countdown('swissTrains');
   const train = (departs) => ({ id: 't', readings: { departs_at: { time: S(departs) }, destination: { short: 'Bern' } } });
   const at = (h, m) => new Date(2026, 10, 30, h, m).getTime();
-  assert.deepEqual(entries(c, hear(c, [train(at(8, 10))], at(7, 50)), at(7, 50)).map((e) => [e.from, e.until]),
+  assert.deepEqual(entries(c, hear(c, [train(at(8, 10))], { at: at(7, 50) }), at(7, 50)).map((e) => [e.from, e.until]),
     [[S(at(7, 40)), S(at(8, 10))]]);
-  assert.deepEqual(entries(c, hear(c, [train(at(8, 40))], at(8, 15)), at(8, 15)).map((e) => [e.from, e.until]),
+  assert.deepEqual(entries(c, hear(c, [train(at(8, 40))], { at: at(8, 15) }), at(8, 15)).map((e) => [e.from, e.until]),
     [[S(at(8, 10)), S(at(8, 30))]], 'to the end of its hours');
-  assert.deepEqual(entries(c, hear(c, [train(at(9, 10))], at(8, 15)), at(8, 15)), []);
-  assert.deepEqual(entries(c, hear(c, [train(at(7, 10))], at(6, 50)), at(6, 50)).map((e) => [e.from, e.until]),
+  assert.deepEqual(entries(c, hear(c, [train(at(9, 10))], { at: at(8, 15) }), at(8, 15)), []);
+  assert.deepEqual(entries(c, hear(c, [train(at(7, 10))], { at: at(6, 50) }), at(6, 50)).map((e) => [e.from, e.until]),
     [[S(at(7, 0)), S(at(7, 10))]], 'from their start');
 });
 
@@ -218,7 +189,7 @@ test('every kind\'s presets, with long names and every Show seconds, make entrie
       for (const seconds of Object.keys(wire.SECONDS)) {
         const c = countdown(kind.id, { seconds: seconds });
         c.text = settingsLib.presetSlot(kind, i);
-        const value = hear(c, [busyInstance(c, at)], at);
+        const value = hear(c, [busyInstance(c, at)], { at: at });
         const out = entries(c, value, at);
         const label = kind.id + ' ' + preset.name + ' ' + seconds;
         assert.ok(out.length > 0, label);

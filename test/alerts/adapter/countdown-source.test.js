@@ -6,16 +6,11 @@
 // read runs, plugin-read-schedule.test.js'.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fakePebble, permissionQueries, heldTimers } = require('../../helpers/plugin-host.js');
-
-// AGENTS.md: a module that touches storage needs `global.localStorage` mocked BEFORE the
-// watch modules load. One store object, emptied in place.
-const storage = {};
-global.localStorage = {
-  getItem(k) { return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null; },
-  setItem(k, v) { storage[k] = String(v); },
-  removeItem(k) { delete storage[k]; }
-};
+// countdown-host.js mocks localStorage before it loads the source, so it comes first.
+const {
+  storage, MIN, HOUR, NOON, CALENDAR, at, text, answer, calendar, captureLog, boot
+} = require('../../helpers/countdown-host.js');
+const { fakePebble, permissionQueries } = require('../../helpers/plugin-host.js');
 
 const countdownSource = require('../../../src/pkjs/alerts/adapter/countdown-source.js');
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
@@ -24,31 +19,10 @@ const KEYS = require('../../../src/pkjs/settings/domain/storage-keys.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 
 // Every line logged, kept for the test that no answer is.
-const logged = [];
-const realLog = console.log;
-test.before(() => { console.log = function () { logged.push(Array.prototype.join.call(arguments, ' ')); }; });
-test.after(() => { console.log = realLog; });
+const logged = captureLog(test);
 
-const MIN = 60 * 1000;
-const HOUR = 60 * MIN;
-/** Monday 30 November 2026, 12:00 on the phone's calendar: outside the Night battery saver's hours. */
-const NOON = new Date(2026, 10, 30, 12, 0).getTime();
 const FLIGHTS = plugins.kindOf('flights').plugin;
 const TIMER = plugins.kindOf('timer').plugin;
-const CALENDAR = plugins.OWN_CALENDAR;
-
-const at = (ms) => ({ timestamp: { value: ms / 1000 } });
-const text = (s) => ({ shortText: { text: s } });
-const flag = (b) => ({ boolean: { value: b } });
-
-/**
- * @param {string} plugin Its plugin. @param {Array<Object>} instances Each {id, properties}.
- * @returns {Object} An answer, as the Pebble app sends it.
- */
-function answer(plugin, instances) {
-  return { pluginUuid: plugin, validUntilMs: null,
-    instances: instances.map((one) => ({ instanceId: one.id, properties: one.properties })) };
-}
 
 /** @param {number} departs Its take-off. @returns {Object} A flight's answer. */
 function flight(departs) {
@@ -60,46 +34,6 @@ function flight(departs) {
 function timer(state, deadline) {
   return answer(TIMER, [{ id: 't1', properties: Object.assign({ state: text(state) },
     deadline ? { deadline: at(deadline) } : { duration: { numericValue: { value: 300 } } }) }]);
-}
-
-/**
- * @param {Array<Array>} events [id, name, start, end] each.
- * @returns {Object} The Calendar's update.
- */
-function calendar(events) {
-  return answer(CALENDAR, events.map((e) => ({ id: e[0], properties: { starts_at: at(e[2]), ends_at: at(e[3]),
-    name: text(e[1]), all_day: flag(false) } })));
-}
-
-/**
- * Start the source, every dependency injected: a PKJS start.
- * @param {Object} [opts] {settings, clock, keepStorage, watchInfo, pebble}.
- * @returns {Object} Handle: mutable .clock/.settings/.watchInfo, .pebble, .changes (the scheduler
- *   told), .reads (a read's timeouts) and .own (the source's own timers).
- */
-function boot(opts) {
-  opts = opts || {};
-  if (!opts.keepStorage) { Object.keys(storage).forEach((k) => { delete storage[k]; }); }
-  const h = {
-    clock: opts.clock || NOON,
-    settings: opts.settings || {},
-    watchInfo: opts.watchInfo || { platform: 'emery' },
-    pebble: Object.prototype.hasOwnProperty.call(opts, 'pebble') ? opts.pebble : fakePebble(),
-    changes: 0,
-    reads: [],
-    own: []
-  };
-  countdownSource.init({
-    pebble: h.pebble,
-    getSettings: () => h.settings,
-    getWatchInfo: () => h.watchInfo,
-    now: () => h.clock,
-    timers: heldTimers(h.reads),
-    permissions: [],
-    setTimeout: (fn, ms) => { h.own.push({ fn: fn, ms: ms }); return h.own.length; },
-    onChange: () => { h.changes += 1; }
-  });
-  return h;
 }
 
 /** @param {Object} h A handle. @param {string} plugin A plugin. @returns {Array<Object>} Its subscriptions. */
