@@ -11,7 +11,8 @@
 //   - Automatic for a timer with none running: IDLE_MS.
 //   - None in the Night battery saver's hours unless the countdown shows then: a check due in
 //     them waits for their end (status-bars/adapter/plugin-read-schedule.js consider), and On a
-//     schedule for the first moment of its hours after them (countdown-reads.js nextCheckAt).
+//     schedule for the first moment of its hours outside them, or in them while it shows
+//     (countdown-reads.js nextCheckAt).
 //
 // Pure. ES5; dual context: the settings page loads it too (window.CountdownChecks).
 (function () {

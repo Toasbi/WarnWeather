@@ -37,9 +37,13 @@
 // None in the Night battery saver's hours unless it shows then (showsAt; the canvas: "if you set
 // it then probably you want it"), or for a timer, the first check after a start: leaving the
 // Timer app is what starts the phone side again (plugin-read-schedule.js readsInSleep). There, a
-// check due in them waits for their end; On a schedule, nextCheckAt moves it to the first moment
-// of its own hours outside them (nextAwakeInHours), so it never checks outside its hours; with
-// none in the coming week, NOTHING_MS after the last, as with no day picked.
+// check due in them waits for their end. On a schedule, nextCheckAt moves such a check to the first
+// moment of its own hours outside them (nextAwakeInHours) or the first in them while it shows
+// (nextShownInHours), whichever comes first, never to the saver's end outside its hours. With
+// neither in the coming week, it checks NOTHING_MS after the last, as with no day picked, and the
+// saver holds that check as any other. On a schedule plans from the look that asks where that
+// comes later than its interval after the last check (a phone side that was off), so a check that
+// a gap left due waits for its hours too.
 //
 // Pure. ES5 (PKJS), though only a watch that shows countdowns has any read.
 
@@ -371,16 +375,37 @@ function nextAwakeInHours(countdown, ms, sleep) {
     var d = new Date(ms);
     var end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + WEEK_DAYS + 1).getTime();
     var due = nextInHours(countdown, ms);
-    var woke;
-    // Each turn steps past one night of the saver's, so the nights in those days bound the turns.
-    for (var n = 0; n <= WEEK_DAYS + 1 && due !== null && due < end; n++) {
-        woke = awakeFrom(sleep, due);
+    // Each turn moves due on to a range's start or the saver's end, later than the last: there are
+    // only so many of them before end.
+    while (due !== null && due < end) {
+        var woke = awakeFrom(sleep, due);
         if (woke === due) { return due; }
-        if (woke >= end) { return null; }
-        if (inHours(countdown, woke)) { return woke; }
         due = nextInHours(countdown, woke);
     }
     return null;
+}
+
+/**
+ * @param {Object} countdown A countdown (its days and hours).
+ * @param {?Object} value Its value kept (valueOf), or null.
+ * @param {number} ms An instant.
+ * @returns {?number} The first instant from it, and from when its first entry kept starts to show
+ *   (showsFrom), that falls in its hours (nextInHours) while the countdown shows (showsAt), on the
+ *   phone's calendar; null where it doesn't show in them before that entry ends, or none of its
+ *   hours comes in the days nextInHours searches.
+ */
+function nextShownInHours(countdown, value, ms) {
+    var item = value ? value.items[0] : null;
+    var due = item ? nextInHours(countdown, Math.max(ms, showsFrom(countdown, item))) : null;
+    return due !== null && showsAt(countdown, value, due) ? due : null;
+}
+
+/**
+ * @param {?number} a An instant, or null. @param {?number} b Another, or null.
+ * @returns {?number} The earlier of the two, or the one there is; null for neither.
+ */
+function earlier(a, b) {
+    return a === null ? b : b === null ? a : Math.min(a, b);
 }
 
 /**
@@ -440,10 +465,14 @@ function showsAt(countdown, value, at) {
  *   check with none running is due at a start.
  * @param {?Array<number>} sleep The Night battery saver's hours (countdown-checks.js sleepWindow),
  *   or null while it is off: a check On a schedule that they would hold back is due at the first
- *   moment of its hours outside them.
+ *   moment of its hours outside them, or in them while it shows, whichever comes first.
+ * @param {number} [at] The instant of the look that asks (plugin-read-schedule.js consider), where
+ *   there is one: a check On a schedule is planned from it where it comes later than the interval
+ *   after the last check (a phone side that was off), so a check that a gap left due waits for its
+ *   hours. Without it, from the last check alone.
  * @returns {number} The instant, in epoch milliseconds.
  */
-function nextCheckAt(countdown, record, value, startedAt, sleep) {
+function nextCheckAt(countdown, record, value, startedAt, sleep, at) {
     var every = countdown.every * SECOND_MS;
     var fastest = plugins.fastestOf(countdown.kind) * SECOND_MS;
     var item = value ? value.items[0] : null;
@@ -453,12 +482,13 @@ function nextCheckAt(countdown, record, value, startedAt, sleep) {
     if (record.failures > 0) { return record.at + pluginReads.retryWait(record.failures, every); }
     if (countdown.check === 'always') { return record.at + every; }
     if (countdown.check === 'schedule') {
-        from = record.at + every;
+        from = typeof at === 'number' ? Math.max(record.at + every, at) : record.at + every;
         due = nextInHours(countdown, from);
-        // Where the saver's hours would hold it back (plugin-read-schedule.js), it is due at the
-        // first moment of its own hours outside them, never at their end outside its own.
-        if (due !== null && !readsInSleep(countdown, record, value, due, startedAt)) {
-            due = nextAwakeInHours(countdown, from, sleep);
+        // Where the saver's hours hold it back (plugin-read-schedule.js consider), it is due at the
+        // first moment of its own hours outside them, or in them while it shows, whichever comes
+        // first: never at their end outside its own.
+        if (due !== null && awakeFrom(sleep, due) !== due && !readsInSleep(countdown, record, value, due, startedAt)) {
+            due = earlier(nextAwakeInHours(countdown, from, sleep), nextShownInHours(countdown, value, due));
         }
         return due === null ? record.at + checks.NOTHING_MS : due;
     }

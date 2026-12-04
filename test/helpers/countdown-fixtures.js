@@ -88,9 +88,10 @@ function presetSettings(id, index) {
 
 /**
  * The checks the phone makes of a countdown in a span: each when the one before says
- * (countdown-reads.js nextCheckAt, with the Night battery saver's hours), and one due in the saver's
- * hours held to the first minute out of them, unless it reads in them then (readsInSleep), as the
- * read schedule's tick holds it (plugin-read-schedule.js consider).
+ * (countdown-reads.js nextCheckAt, with the Night battery saver's hours), as the read schedule's
+ * tick lets it through (plugin-read-schedule.js consider): planned again from each tick's time once
+ * it is due (a check On a schedule waits for its hours), and held in the saver's hours to the first
+ * minute out of them, unless it reads in them then (readsInSleep).
  * @param {Object} c A countdown. @param {?Object} value Its value kept, or null.
  * @param {?Array<number>} sleep The saver's hours (countdown-checks.js sleepWindow), or null.
  * @param {number} from The first check. @param {number} to The span's end, not in it.
@@ -107,7 +108,16 @@ function phoneChecks(c, value, sleep, from, to) {
     const record = { at: at, failures: 0 };
     let due = reads.nextCheckAt(c, record, value, 0, sleep);
     out.push(at);
-    while (asleep(due) && !reads.readsInSleep(c, record, value, due, 0)) { due = (Math.floor(due / MIN) + 1) * MIN; }
+    for (;;) {
+      const planned = reads.nextCheckAt(c, record, value, 0, sleep, due);
+      if (planned > due) {
+        due = planned;
+      } else if (asleep(due) && !reads.readsInSleep(c, record, value, due, 0)) {
+        due = (Math.floor(due / MIN) + 1) * MIN;
+      } else {
+        break;
+      }
+    }
     at = due;
   }
   return out;

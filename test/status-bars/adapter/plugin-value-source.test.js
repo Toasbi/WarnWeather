@@ -290,6 +290,22 @@ test('the Updates setting says how often: the tick reads again after it, and not
   });
 });
 
+test('the Night battery saver: a read that a gap left due waits for the end of its window, then reads', () => {
+  const settings = Object.assign({ sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '7' }, SLOT);
+  const h = boot({ settings: settings, clock: new Date(2026, 11, 1, 18, 45).getTime() });
+  h.pebble.subs[0].push(answer());
+  // The phone side starts again two days later, at 03:00: only a countdown On a schedule plans
+  // its read again from then.
+  const again = boot({ settings: settings, keepStorage: true, clock: new Date(2026, 11, 3, 3, 0).getTime() });
+  assert.equal(again.pebble.subs.length, 0, 'none in the window');
+  again.clock = new Date(2026, 11, 3, 6, 59).getTime();
+  minute();
+  assert.equal(again.pebble.subs.length, 0);
+  again.clock = new Date(2026, 11, 3, 7, 0).getTime();
+  minute();
+  assert.equal(again.pebble.subs.length, 1, 'at the first tick after it');
+});
+
 test('an answer the plugin says holds longer is read again once it no longer does, 12 hours on at most', () => {
   let h = boot();
   h.pebble.subs[0].push(answer(null, { validUntilMs: NOON + 5 * HOUR }));

@@ -1693,7 +1693,8 @@
      * @returns {number} The checks it makes on one of its days: its interval through each run of
      *   its hours outside the saver's, from the run's start (countdown-reads.js nextInHours and
      *   nextAwakeInHours); 0 where the saver holds all its hours, where the phone checks
-     *   countdown-checks.js quietChecks' times a day instead.
+     *   countdown-checks.js quietChecks' times a day at other times instead, and in its hours only
+     *   while the countdown shows.
      */
     function scheduleChecks(countdown, sleep) {
         var held = [];
@@ -1749,9 +1750,10 @@
             n = scheduleChecks(countdown, sleep);
             words = !countdown.days.some(Boolean) ? 'To check on a schedule, select at least 1 day. Until then, it '
                 + 'checks ' + timesText(checks.quietChecks(sleep)) + ' a day.'
-                : n === 0 ? 'These hours are all in your Battery saver hours, so it checks '
-                    + timesText(checks.quietChecks(sleep)) + ' a day, and in these hours only while it shows. To '
-                    + 'check in them, change your Battery saver hours (Watchface › Theme &amp; night).'
+                : n === 0 ? 'These hours are all in your Battery saver hours, so your phone checks '
+                    + timesText(checks.quietChecks(sleep)) + ' a day at other times, and in these hours only while '
+                    + 'the countdown shows. To check in these hours, change your Battery saver hours (Watchface › '
+                    + 'Theme &amp; night).'
                 : 'It checks ' + timesText(n) + (countdown.days.every(Boolean) ? ' a day' : ' on each day you set')
                     + ', only in these hours' + (n !== scheduleChecks(countdown, null)
                         ? ' and not in your Battery saver hours unless it shows then.' : '.');

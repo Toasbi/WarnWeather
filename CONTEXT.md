@@ -473,7 +473,8 @@ The night window (`sleepStartHour` to `sleepEndHour`) in which the phone fetches
 sends the watch no phone-battery updates and no sunrise or sunset re-bakes, so the Bluetooth
 link stays quiet; what it held back goes out once the window ends, with the fetch due then
 when there is one. A countdown alert's check On a schedule waits instead for the first moment of
-its own hours outside the window. The watch is told through `IS_SLEEPING`. It shares the Nighttime card's hours with the night theme and the
+its own hours that is outside the window or at which the countdown shows. The watch is told
+through `IS_SLEEPING`. It shares the Nighttime card's hours with the night theme and the
 backlight dim, but owns its own pair.
 _Avoid_: sleep window, sleep mode (the stored keys keep the sleep names).
 

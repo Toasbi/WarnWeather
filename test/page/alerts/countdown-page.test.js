@@ -417,7 +417,8 @@ test('On a schedule\'s count is the phone\'s own: its checks a day, or Automatic
   [[[[420, 510], [1020, 1110]], 900, null], [[[1320, 120]], 900, null], [[[1350, 30]], 3600, null],
     [[[1320, 120]], 900, [0, 420]], [[[360, 480]], 900, [0, 420]], [[[300, 360], [1080, 1140]], 900, [0, 420]],
     [[[1320, 120]], 900, [1380, 420]], [[[1200, 600]], 1200, [0, 420]], [[[300, 360]], 900, [0, 420]],
-    [[[300, 360]], 900, [1080, 420]]].forEach(([hours, every, sleep]) => {
+    [[[300, 360]], 900, [1080, 420]], [[[360, 540]], 900, [0, 420]], [[[300, 600]], 900, [1320, 420]],
+    [[[300, 360], [1080, 1140]], 900, [1320, 420]]].forEach(([hours, every, sleep]) => {
     const c = countdown('swissTrains', { hours: hours, every: every, days: everyDay });
     const phone = phoneChecks(c, null, sleep, day - 3 * DAY, day + DAY).filter((at) => at >= day).length;
     const n = page.scheduleChecks(c, sleep);
@@ -435,10 +436,10 @@ test('the foot of a schedule the saver cuts, or holds whole', () => {
   page.timePicked(whole, '', '360', EMERY, 'countdownSwissTrainsFrom1', { key: 'countdownSwissTrains', n: 1, end: false });
   page.timePicked(whole, '', '390', EMERY, 'countdownSwissTrainsTo1', { key: 'countdownSwissTrains', n: 1, end: true });
   page.rangeRemoved('countdownSwissTrains/2', whole);
-  assert.match(page.updatesFoot(whole, EMERY, { key: 'countdownSwissTrains' }), /These hours are all in your Battery saver hours, so it checks twice a day, and in these hours only while it shows\. To check in them, change your Battery saver hours \(Watchface › Theme &amp; night\)\./);
+  assert.match(page.updatesFoot(whole, EMERY, { key: 'countdownSwissTrains' }), /These hours are all in your Battery saver hours, so your phone checks twice a day at other times, and in these hours only while the countdown shows\. To check in these hours, change your Battery saver hours \(Watchface › Theme &amp; night\)\./);
   const longNight = Object.assign({}, whole, { sleepStartHour: '18' });
-  assert.match(page.updatesFoot(longNight, EMERY, { key: 'countdownSwissTrains' }), /so it checks once a day, and in these hours/,
-    'a saver that leaves less than 12 h');
+  assert.match(page.updatesFoot(longNight, EMERY, { key: 'countdownSwissTrains' }),
+    /so your phone checks once a day at other times, and in these hours/, 'a saver that leaves less than 12 h');
 });
 
 test('Check when\'s hint: next to no phone battery for a plugin that reads only what it keeps', () => {

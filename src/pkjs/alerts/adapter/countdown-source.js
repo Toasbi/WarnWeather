@@ -182,10 +182,11 @@ function laneSpec(lane) {
         // Until when the plugin said its last answer holds; Check when goes by its own rules.
         timeField: 'validUntil',
         wanted: function () { return wantOf(lane); },
-        // With the Night battery saver's hours, which a check On a schedule waits past in its own.
-        nextReadAt: function (record, value) {
+        // With the Night battery saver's hours, which a check On a schedule waits past in its own,
+        // and the look's time, which it plans from after a gap.
+        nextReadAt: function (record, value, at) {
             return countdownReads.nextCheckAt(lane.countdown, record, value, startedAt,
-                countdownChecks.sleepWindow(deps.getSettings()));
+                countdownChecks.sleepWindow(deps.getSettings()), at);
         },
         heard: function (envelope, want, at) {
             return { time: pluginReader.validUntilOf(envelope),

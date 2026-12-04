@@ -208,6 +208,43 @@ test('On a schedule, a check the Night battery saver holds back is due at the fi
   assert.equal(due(early, dec(1, 19), null, SAVER), dec(1, 19) + reads.NOTHING_MS);
 });
 
+test('On a schedule, a check the Night battery saver holds back is due where the countdown shows in its hours, if that comes first', () => {
+  const due = (c, at, value, sleep) => reads.nextCheckAt(c, { at: at, failures: 0 }, value, 0, sleep);
+  // Tide, 06:00 to 09:00 every 15 min: high water at 07:20 shows from 06:20, in the saver's hours.
+  const tide = countdown('tide', { check: 'schedule', every: 900, days: EVERY_DAY, hours: [[360, 540]] });
+  const high = (h, m) => hear(tide, [{ id: 'h', readings: { next_high: { time: S(dec(2, h, m)) } } }], { at: dec(1, 8, 45) });
+  assert.equal(due(tide, dec(1, 8, 45), high(7, 20), SAVER), dec(2, 6, 20), 'as it shows, not at 07:00');
+  assert.equal(due(tide, dec(1, 8, 45), high(8, 30), SAVER), dec(2, 7), 'it shows from 07:30: the saver\'s end comes first');
+  // Flights, 05:00 to 10:00 and the saver from 22:00: Thursday's last check kept Friday's 08:30 flight.
+  const flights = countdown('flights', { check: 'schedule', every: 900, days: EVERY_DAY, hours: [[300, 600]] });
+  const friday = hear(flights, [{ id: 'f', readings: { departs_at: { time: S(dec(4, 8, 30)) } } }], { at: dec(3, 9, 45) });
+  assert.equal(due(flights, dec(3, 9, 45), friday, [1320, 420]), dec(4, 5, 30), 'as it shows, from 05:30');
+  // All of its hours in the saver's: checked while it shows, then NOTHING_MS after the last check.
+  const early = countdown('swissTrains', { every: 900, days: EVERY_DAY, hours: [[300, 360]] });
+  const train = hear(early, [{ id: 't', readings: { departs_at: { time: S(dec(2, 5, 40)) } } }], { at: dec(1, 19) });
+  assert.equal(due(early, dec(1, 19), train, SAVER), dec(2, 5, 10), 'the train shows from 05:10');
+  assert.equal(due(early, dec(2, 5, 10), train, SAVER), dec(2, 5, 25), 'every 15 min while it shows');
+  assert.equal(due(early, dec(2, 5, 25), train, SAVER), dec(2, 5, 25) + reads.NOTHING_MS, 'gone at 05:40');
+});
+
+test('On a schedule, a check that a gap left due is planned again from the look that asks', () => {
+  // 05:00 to 06:00 and 18:00 to 19:00, the last check Tuesday 18:45.
+  const twice = countdown('swissTrains', { every: 900, days: EVERY_DAY, hours: [[300, 360], [1080, 1140]] });
+  const due = (c, value, at) => reads.nextCheckAt(c, { at: dec(1, 18, 45), failures: 0 }, value, 0, SAVER, at);
+  assert.equal(due(twice, null), dec(2, 18), 'no look: from the last check alone');
+  assert.equal(due(twice, null, dec(1, 18, 50)), dec(2, 18), 'a look before it is due changes nothing');
+  // The phone side starts again on Thursday at 03:00.
+  assert.equal(due(twice, null, dec(3, 3)), dec(3, 18), 'its hours outside the saver\'s, not the saver\'s end');
+  const train = hear(twice, [{ id: 't', readings: { departs_at: { time: S(dec(3, 5, 40)) } } }], { at: dec(1, 18, 45) });
+  assert.equal(due(twice, train, dec(3, 3)), dec(3, 5, 10), 'or where it shows in them');
+  assert.equal(due(twice, null, dec(3, 18, 30)), dec(3, 18, 30), 'a look in its hours: at once');
+  // Without the saver too: a look outside its hours waits for them.
+  assert.equal(reads.nextCheckAt(twice, { at: dec(1, 18, 45), failures: 0 }, null, 0, null, dec(3, 8)), dec(3, 18));
+  // The other Check whens go by the last check alone.
+  assert.equal(reads.nextCheckAt(countdown('flights'), { at: dec(1, 18, 45), failures: 0 }, null, 0, SAVER, dec(3, 3)),
+    dec(1, 18, 45) + reads.NOTHING_MS);
+});
+
 test('On a schedule, the phone checks only in its hours, never in the Night battery saver\'s unless it shows then', () => {
   [[[[300, 360], [1080, 1140]], SAVER], [[[360, 480]], SAVER], [[[1320, 120]], [1380, 420]], [[[1200, 600]], SAVER],
     [[[420, 510], [1020, 1110]], [1320, 480]]].forEach(([hours, sleep]) => {

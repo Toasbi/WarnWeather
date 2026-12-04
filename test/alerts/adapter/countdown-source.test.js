@@ -206,6 +206,28 @@ test('On a schedule, a check the Night battery saver holds back waits for its ho
   });
 });
 
+test('On a schedule, a phone side that starts again after a gap checks in its hours, or as the countdown shows in them', () => {
+  const SWISS = plugins.kindOf('swissTrains').plugin;
+  const trains = Object.assign(settingsLib.countdownOf({}, 'swissTrains'), { every: 900,
+    days: [true, true, true, true, true, true, true], hours: [[300, 360], [1080, 1140]] });
+  const settings = Object.assign({ sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '7',
+    [settingsLib.keyOf('swissTrains')]: settingsLib.formatFields(trains) }, only('swissTrains'));
+  const thursday = (h, m) => new Date(2026, 11, 3, h, m || 0).getTime();
+  [[new Date(2026, 11, 1, 19, 20).getTime(), [[5, 0, 0], [5, 10, 0], [7, 0, 0], [18, 0, 1]], 'its hours outside the saver\'s'],
+    [thursday(5, 40), [[5, 0, 0], [5, 10, 1]], 'where it shows in them']].forEach(([departs, ticks, why]) => {
+    // The last check Tuesday at 18:45; the phone side starts again on Thursday at 03:00.
+    const h = boot({ settings: settings, clock: new Date(2026, 11, 1, 18, 45).getTime() });
+    subsOf(h, SWISS)[0].push(answer(SWISS, [{ id: 'IC1', properties: { departs_at: at(departs), destination: text('Bern') } }]));
+    const again = boot({ settings: settings, keepStorage: true, clock: thursday(3) });
+    assert.equal(subsOf(again, SWISS).length, 0, why + ': no check at the start');
+    ticks.forEach(([hour, minute, read]) => {
+      again.clock = thursday(hour, minute);
+      countdownSource.onTick();
+      assert.equal(subsOf(again, SWISS).length, read, why + ' at ' + hour + ':' + minute);
+    });
+  });
+});
+
 test('the Calendar: one subscription while it may show; the next event shows once the first is over', () => {
   const h = boot({ settings: only('calendar') });
   const sub = subsOf(h, CALENDAR)[0];

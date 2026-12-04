@@ -617,6 +617,28 @@ test('a clock that went back starts the wait again from now, and never reads ear
   assert.equal(h.pebble.subs.length, 2, 'not once the old time comes round');
 });
 
+test('the reader\'s nextReadAt is asked with the record, the value and the look\'s instant, which it may plan from', () => {
+  const asked = [];
+  let wait = 0;
+  const FROM_LOOK = pluginReadSchedule.create(Object.assign({}, SPEC, {
+    nextReadAt: (record, value, at) => {
+      asked.push([record.at, value && value.text, at]);
+      return at + wait;
+    }
+  }));
+  const h = boot({ schedule: FROM_LOOK });
+  h.pebble.subs[0].push({ text: '87%' });
+  wait = HOUR;
+  h.clock = NOON + 3 * HOUR;
+  FROM_LOOK.onTick();
+  assert.equal(h.pebble.subs.length, 1, 'due an hour after the look: not read');
+  assert.deepEqual(asked, [[NOON, '87%', NOON + 3 * HOUR]]);
+  wait = 0;
+  h.clock += MIN;
+  FROM_LOOK.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'due at the look: read');
+});
+
 test('the Night battery saver: a read due in its window waits for the window to close, a save\'s too', () => {
   const h = boot({ settings: Object.assign({}, WANT_A, SAVER_ON), clock: new Date(2026, 10, 21, 23, 0, 0).getTime() });
   h.pebble.subs[0].push({ text: '87%' });
