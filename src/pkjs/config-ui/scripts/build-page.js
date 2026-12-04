@@ -13,7 +13,8 @@ var LIB_PAGE_FILES = ['schema-walk.js', '../../lib/color.js', 'show-when.js', 'h
 
 /**
  * Drop the whole-line comments, the blank lines, the leading indentation and the blanks
- * beside punctuation of one JS file.
+ * beside punctuation of one JS file: what the page carries of it under PCONF_MINIFY=0
+ * (minifies), which leaves the page's names as the source spells them.
  *
  * The page reaches a real phone as ONE data: URL, which Android's WebView refuses past
  * 2 MiB, and every comment character, indentation space and line break costs URL budget
@@ -244,6 +245,16 @@ var TERSER_OPTIONS = {
 };
 
 /**
+ * Whether the build minifies the page's script (minifyJs). PCONF_MINIFY=0 leaves each file as
+ * stripJs compacts it, with the names its source gives, to read the page in a browser's developer
+ * tools; never for a build that ships.
+ * @returns {boolean} False under PCONF_MINIFY=0.
+ */
+function minifies() {
+  return process.env.PCONF_MINIFY !== '0';
+}
+
+/**
  * terser, from the node_modules of the app that builds the page.
  * @returns {Object} The terser module.
  */
@@ -252,7 +263,7 @@ function terser() {
     return require('terser');
   } catch (e) {
     throw new Error('build-page: terser is not installed, so the settings page cannot be minified. '
-      + 'Run npm ci. (' + e.message + ')');
+      + 'Run npm ci, or build with PCONF_MINIFY=0 for a page that is not minified. (' + e.message + ')');
   }
 }
 
@@ -373,15 +384,16 @@ function buildPage(opts) {
   opts = opts || {};
   var shell = inlineFont(compactStyles(fs.readFileSync(path.join(LIB, 'shell.html'), 'utf8')));
   if (shell.indexOf('/*__PCONF_CONCAT__*/') === -1) { throw new Error('shell.html missing /*__PCONF_CONCAT__*/'); }
-  // Each file is minified on its own and goes in behind the marker comment that names it (tests
-  // split the page on them).
+  // Each file is minified on its own (or compacted, minifies) and goes in behind the marker comment
+  // that names it (tests split the page on them).
+  var js = minifies() ? minifyJs : stripJs;
   var parts = LIB_PAGE_FILES.map(function (f) {
     var file = path.join(LIB, f);
-    return '/* ' + f + ' */\n' + minifyJs(fs.readFileSync(file, 'utf8'), file);
+    return '/* ' + f + ' */\n' + js(fs.readFileSync(file, 'utf8'), file);
   });
   (opts.appFiles || []).forEach(function (f) {
     var abs = path.isAbsolute(f) ? f : path.resolve(process.cwd(), f);
-    parts.push('/* app: ' + path.basename(f) + ' */\n' + minifyJs(fs.readFileSync(abs, 'utf8'), abs));
+    parts.push('/* app: ' + path.basename(f) + ' */\n' + js(fs.readFileSync(abs, 'utf8'), abs));
   });
   parts.push('\nPConf.engine.boot();');
   return shell.replace('/*__PCONF_CONCAT__*/', function () { return parts.join('\n'); });
@@ -418,4 +430,4 @@ if (require.main === module) {
   console.log('wrote ' + writeGenerated({ out: out, appFiles: appFiles }));
 }
 module.exports = { buildPage: buildPage, writeGenerated: writeGenerated, previewPage: previewPage,
-  stripJs: stripJs, compactCss: compactCss, minifyJs: minifyJs, LIB_PAGE_FILES: LIB_PAGE_FILES };
+  stripJs: stripJs, compactCss: compactCss, minifyJs: minifyJs, minifies: minifies, LIB_PAGE_FILES: LIB_PAGE_FILES };

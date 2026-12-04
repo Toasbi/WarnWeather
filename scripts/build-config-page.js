@@ -364,7 +364,7 @@ function run() {
 }
 
 if (require.main === module) {
-  console.log('wrote ' + run());
+  console.log('wrote ' + run() + (build.minifies() ? '' : ' (PCONF_MINIFY=0: the page\'s script is not minified)'));
 }
 
 module.exports = { run: run, APP_FILES: APP_FILES };

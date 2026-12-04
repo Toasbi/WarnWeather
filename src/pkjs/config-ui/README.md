@@ -1164,7 +1164,9 @@ file.
    other by them. So page code reads nothing by a local's or a function's name (no
    `Function.prototype.name`, no `eval`). Each file's result is kept in
    `node_modules/.cache/pebble-config-ui/` against a hash of the file, terser's version and the
-   build script, so a build minifies only the files that changed.
+   build script, so a build minifies only the files that changed. `PCONF_MINIFY=0` leaves each
+   file as `stripJs` compacts it instead, with the names its source gives, to read the page in a
+   browser's developer tools; never for a build that ships.
 4. Keeps the `/*__PCONF_INJECT__*/` marker for runtime injection inside `generateUrl`.
 
 Run this step (wired into `scripts/build.sh` before `pebble build`) whenever `blocks.js`,

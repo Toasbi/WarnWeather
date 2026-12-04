@@ -300,6 +300,16 @@ Explicit output path and platform:
 mise preview-config -- preview.html aplite
 ```
 
+The build minifies the page's script with terser (`src/pkjs/config-ui/README.md`, Build step),
+so a browser's developer tools show it with short names. To read it with the names its source
+gives, build it with `PCONF_MINIFY=0`; it works for every build of the page, but never ship one:
+```bash
+PCONF_MINIFY=0 mise preview-config
+```
+
+Each file's minified script is kept in `node_modules/.cache/pebble-config-ui/`, so a build
+minifies only the files that changed. `npm ci`, which `mise build` runs, clears it.
+
 ### Kill emulator
 
 Stop the running emulator and phone simulator:

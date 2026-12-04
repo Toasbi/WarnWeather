@@ -193,7 +193,8 @@ if (require.main === module) {
   var parsed = parseArgs(process.argv.slice(2));
   fs.mkdirSync(path.dirname(parsed.out), { recursive: true });
   fs.writeFileSync(parsed.out, run({ platform: parsed.platform }));
-  console.log('wrote ' + parsed.out + ' (' + parsed.platform + ')');
+  console.log('wrote ' + parsed.out + ' (' + parsed.platform + ')'
+    + (build.minifies() ? '' : ' (PCONF_MINIFY=0: the page\'s script is not minified)'));
 }
 
 module.exports = { run: run, parseArgs: parseArgs, envFor: envFor, previewPlugins: previewPlugins,
