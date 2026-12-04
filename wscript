@@ -30,7 +30,7 @@ class strip_js_comments(Task.Task):
 # task still writes, and the appstore reads appinfo.json), and bundled it took the 2.0.0 .pbw to
 # 5.5 MB, past the appstore upload's 4.5 MB request limit (FUNCTION_PAYLOAD_TOO_LARGE), so it
 # stays out. The bundle itself goes in as build/pbw/pebble-js-app.js, the same without its
-# comments (1.5 MB of 4 MB at 3.7.0; the pbw stores its files uncompressed): every token keeps
+# comments (1.5 MB of 4 MB at 3.5.0; the pbw stores its files uncompressed): every token keeps
 # its line and column there, so the map still fits it. The pbw names the file by its base name.
 @feature('js')
 @after_method('process_js')

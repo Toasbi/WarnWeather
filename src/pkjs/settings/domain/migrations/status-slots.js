@@ -142,13 +142,13 @@ var SHARED_PLUGIN_VALUE_KEYS = { plugin: 'pluginValuePlugin', id: 'pluginValueId
     icon: 'pluginValueIcon', every: 'pluginValueEvery' };
 
 /**
- * 3.5.0 gave each Plugin value slot a value of its own: its plugin, value, Look, icon and Updates
- * are the slot's (catalog pluginValueKeys), where the item had one set that every slot holding it
- * showed. Each slot holding the item takes that set, so it shows what it showed, and the set
- * goes. The set's icon None was the value alone, which the Look's Text is, where a slot starts;
- * any other icon showed before the value, so the slot taking it takes the Look Icon + text. A slot
- * with a pick of its own, which only a blob the 3.5.0 page saved can hold, keeps it whole: what
- * it does not hold, the page left on its default. Where no slot holds the item the set goes too:
+ * The first of 3.5.0's two Plugin value steps: each slot gets a value of its own, its plugin,
+ * value, Look, icon and Updates the slot's (catalog pluginValueKeys), where the item had one set
+ * that every slot holding it showed. Each slot holding the item takes that set, so it shows what
+ * it showed, and the set goes. The set's icon None was the value alone, which the Look's Text is,
+ * where a slot starts; any other icon showed before the value, so the slot taking it takes the
+ * Look Icon + text. A slot with a pick of its own, which only a blob a test build of 3.5.0 saved
+ * can hold, keeps it whole: what it does not hold, the page left on its default. Where no slot holds the item the set goes too:
  * a slot that takes the item later starts on None, as a new one does.
  *
  * No send: the lines bake to the bytes they had, and the Clay message carries none of them.
@@ -219,8 +219,9 @@ function printedLabel(blob, keys, kept) {
 }
 
 /**
- * 3.5.0 gave each Plugin value slot values and a slot text (plugin-value-slots.js): up to four
- * values, each at a place in its plugin's list or one entry of it, among the user's own words. A
+ * The second of 3.5.0's two Plugin value steps: each slot gets values and a slot text
+ * (plugin-value-slots.js): up to four values, each at a place in its plugin's list or one entry
+ * of it, among the user's own words. A
  * slot that kept the settings before them takes what it picked as its one value (oldValueOf), and
  * as its slot text that value alone, or the label alone where it printed the label in place of a
  * value that is on or off (printedLabel). Its Look and icon stay. How often a plugin is read is
