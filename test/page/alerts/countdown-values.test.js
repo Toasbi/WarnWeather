@@ -261,21 +261,28 @@ test('the Look and Icon start at the kind\'s: its icon where the watch draws it,
 /** Timer's plugin as the phone lists it: its time, its state and its time left, none on or off. */
 const TIMER = { uuid: plugins.kindOf('timer').plugin, name: 'Timer', items: [{ category: 'activity', item: 'session',
   multiple: false, properties: ['deadline', 'state', 'duration'] }] };
+/** The Look row's hint where its Icon is greyed out (plugin-value-page.js LOOK_NEITHER_HINT). */
+const LOOK_NEITHER = 'The Icon look is available only for values that can be on or off.';
+
+/**
+ * Hold the Timer's card as it starts, in a countdown's settings or a Plugin value slot's alike.
+ * @param {Object} S Settings (written). @param {string} key The card's key.
+ * @returns {{slotKey: string}} Its dialog's args.
+ */
+function timerCard(S, key) {
+  const keys = catalog.pluginValueKeys(key);
+  const start = settings.storedPreset(plugins.kindOf('timer'), 0);
+  settings.CARD_PARTS.forEach((part) => { S[keys[part]] = start[part]; });
+  return { slotKey: key };
+}
 
 test('a countdown\'s icon that turns is never held off: it is on while the countdown runs, off while it is paused',
   (t) => {
     global.INJECTED_USERDATA = { plugins: [TIMER] };
     t.after(() => { delete global.INJECTED_USERDATA; });
     const S = {};
-    // The Timer's card as it starts, in the countdown and in a Plugin value slot alike.
-    const holding = (key) => {
-      const keys = catalog.pluginValueKeys(key);
-      const start = settings.storedPreset(plugins.kindOf('timer'), 0);
-      settings.CARD_PARTS.forEach((part) => { S[keys[part]] = start[part]; });
-      return { slotKey: key };
-    };
-    const timer = holding('countdownTimer');
-    const slot = holding('statusTopLeft');
+    const timer = timerCard(S, 'countdownTimer');
+    const slot = timerCard(S, 'statusTopLeft');
     const greyed = (args) => valuePage.iconOptions(S, EMERY, args)
       .filter((o) => o[2] && o[2].disabled && !o[2].groupHeader).map((o) => o[1]);
     assert.deepEqual(greyed(slot), ['switch', 'wifi', 'bluetooth'], 'a slot: its time is neither on nor off');
@@ -286,6 +293,65 @@ test('a countdown\'s icon that turns is never held off: it is on while the count
     [slot, timer].forEach((args) => fit(S, 'text', 'both', EMERY, catalog.pluginValueKeys(args.slotKey).look, args));
     assert.deepEqual([S[catalog.pluginValueKeys('statusTopLeft').icon], S[catalog.pluginValueKeys('countdownTimer').icon]],
       ['plug', 'timer'], 'as the Look turns to Icon + text, a slot takes Plug; the countdown keeps the Stopwatch');
+  });
+
+test('a countdown\'s card says how an icon that turns shows: off while it is paused, or always on where it can\'t be',
+  (t) => {
+    global.INJECTED_USERDATA = { plugins: [TIMER] };
+    t.after(() => { delete global.INJECTED_USERDATA; });
+    /**
+     * @param {string} key A card's key. @param {string} icon The icon it holds.
+     * @returns {Array} Its Icon row's hint, and the notes in its list: the one under the icons that turn.
+     */
+    const words = (key, icon) => {
+      const keys = catalog.pluginValueKeys(key);
+      const S = { [keys.look]: 'both', [keys.icon]: icon };
+      return [valuePage.iconHint(S, EMERY, { slotKey: key }),
+        valuePage.iconOptions(S, EMERY, { slotKey: key }).filter((o) => o[2] && o[2].desc).map((o) => o[2].desc)];
+    };
+    const PAUSES = ['The icon shows as off while the countdown is paused.',
+      ['These icons show as off while the countdown is paused.']];
+    const RUNS = ['This countdown can\'t be paused, so the icon always shows as on.',
+      ['This countdown can\'t be paused, so these icons always show as on.']];
+    assert.deepEqual(plugins.KINDS.filter((kind) => kind.paused).map((kind) => kind.id), ['timer', 'pomodoro']);
+    plugins.KINDS.forEach((kind) =>
+      assert.deepEqual(words(settings.keyOf(kind.id), 'switch'), kind.paused ? PAUSES : RUNS, kind.id));
+    assert.equal(words('countdownFlights', 'plane')[0], null, 'an icon that stays the same: no hint');
+    assert.deepEqual(words('statusTopLeft', 'wifi'), ['The icon turns on and off with the value.',
+      ['These icons turn on and off with the value.']], 'a Plugin value slot\'s, as before');
+  });
+
+test('a countdown\'s card offers every Look whatever its values are; a slot with the same values greys out Icon, as before',
+  (t) => {
+    global.INJECTED_USERDATA = { plugins: [TIMER] };
+    t.after(() => { delete global.INJECTED_USERDATA; });
+    const neither = global.PConf.whenResolvers.get('pluginValueNeither');
+    const hint = global.PConf.hintResolvers.get('pluginValueLookHint');
+    const fit = global.PConf.onChange.get('pluginValueFit');
+    const S = {};
+    const timer = timerCard(S, 'countdownTimer');
+    const slot = timerCard(S, 'statusTopLeft');
+    assert.deepEqual([neither(S, EMERY, timer), hint(S, EMERY, timer)], [false, null], 'the countdown\'s Icon look');
+    assert.deepEqual([neither(S, EMERY, slot), hint(S, EMERY, slot)], [true, LOOK_NEITHER], 'the slot\'s');
+    // The Icon look picked: the countdown keeps it, the slot goes back to Text.
+    [timer, slot].forEach((args) => {
+      const keys = catalog.pluginValueKeys(args.slotKey);
+      S[keys.look] = 'icon';
+      fit(S, 'both', 'icon', EMERY, keys.look, args);
+    });
+    assert.deepEqual([S[catalog.pluginValueKeys('countdownTimer').look], S[catalog.pluginValueKeys('statusTopLeft').look]],
+      ['icon', 'text']);
+    // In the Timer's dialog: Icon + text, Text and Icon, none greyed out and no hint, and Icon picked stays.
+    const p = dialog('timer', {}, { plugins: [TIMER] });
+    p.openAllMore('modal');
+    const html = p.modal.innerHTML;
+    ['both', 'text', 'icon'].forEach((look) =>
+      assert.ok(html.includes('data-k="countdownTimerPluginValueLook" data-v="' + look + '"'), look));
+    assert.ok(!html.includes('data-k="countdownTimerPluginValueLook" data-v="icon" disabled'), 'Icon not greyed out');
+    assert.ok(!html.includes(LOOK_NEITHER), 'no hint');
+    p.tapSegment('countdownTimerPluginValueLook', 'icon', 'modal');
+    assert.equal(p.S.countdownTimerPluginValueLook, 'icon');
+    assert.equal(p.S.countdownTimerPluginValueIcon, 'timer', 'the Stopwatch, which turns with the countdown');
   });
 
 test('More options open by themselves for a countdown of your own; Show in\'s while Replace slot text is off', () => {

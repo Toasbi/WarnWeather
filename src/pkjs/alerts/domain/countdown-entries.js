@@ -127,16 +127,13 @@ function joinWithName(pieces, name) {
 }
 
 /**
- * @param {Object} countdown A countdown (its kind's paused icon).
  * @param {Object} slot The card a window shows (cardOf): its Look and icon.
  * @param {boolean} paused Whether the window is its paused part.
- * @returns {number} The icon it draws (plugin-values.js iconId): one that turns on while the
- *   countdown runs and off while it is paused, and while it is paused its kind's paused icon,
- *   where the card draws one.
+ * @returns {number} The icon it draws (plugin-values.js iconId): the card's, one that turns on
+ *   while the countdown runs and off while it is paused (the Stopwatch, the paused stopwatch).
  */
-function windowIcon(countdown, slot, paused) {
-    var name = paused ? countdown.kind.pausedIcon : null;
-    return pluginValues.iconId(name ? { look: slot.look, icon: name } : slot, { state: !paused });
+function windowIcon(slot, paused) {
+    return pluginValues.iconId(slot, { state: !paused });
 }
 
 /**
@@ -159,7 +156,7 @@ function entriesOf(countdown, value, settings, nowMs) {
         var until = Math.floor(w.until / SECOND_MS);
         var mark = pluginText.momentMark(until * SECOND_MS);
         var counts = mark !== null && text.indexOf(mark) !== -1;
-        var icon = windowIcon(countdown, card.slot, w.part === 'paused');
+        var icon = windowIcon(card.slot, w.part === 'paused');
         countdown.showIn.forEach(function (one) {
             if (!one.slots.length) { return; }
             out.push({ bar: one.bar, slots: one.slots.slice(), replace: countdown.replace,

@@ -20,7 +20,8 @@ const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetoot
 const MOON_PHASES = ['moonNew', 'moonWaxCres', 'moonFirstQtr', 'moonWaxGib', 'moonFull', 'moonWanGib', 'moonLastQtr',
   'moonWanCres'];
 // The Plugin value's icons the slots above have none of (plugin-value-page.js OUTLINE_NAMES).
-const PLUGIN_VALUE = ['switchOn', 'switchOff', 'wifi', 'wifiOff', 'bluetoothOff', 'plug', 'tide'];
+const PLUGIN_VALUE = ['switchOn', 'switchOff', 'wifi', 'wifiOff', 'bluetoothOff', 'plug', 'tide', 'timer', 'timerPaused',
+  'pomodoro', 'flag', 'plane', 'train', 'ball', 'parcel'];
 
 // The weather icons are condition-icons.js'; every glyph is a 24x24 outline.
 const WEATHER = ['rain', 'condition'];

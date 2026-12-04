@@ -248,8 +248,17 @@
         fullValues: 'An alert can show up to 4 values. To add another, remove one.',
         fullText: 'The alert text has no room for another value. To add one, shorten the text.',
         fullRoom: 'There isn\'t enough space left in the alert text. To make space, remove a value.',
-        shown: 'Already in the alert text',
-        turns: 'The icon shows as off while the countdown is paused.'
+        shown: 'Already in the alert text'
+    };
+    // How an icon that turns shows on a countdown's card, which follows the countdown, not a value
+    // (countdown-entries.js): the Icon row's hint and the note under such icons in its list
+    // (CardWords turns, iconsTurn). Off while it is paused, for a kind that can be (one with a
+    // paused rule: Timer, Pomodoro), and always on for the others.
+    var TURNS_WORDS = {
+        pauses: { turns: 'The icon shows as off while the countdown is paused.',
+            iconsTurn: 'These icons show as off while the countdown is paused.' },
+        runs: { turns: 'This countdown can\'t be paused, so the icon always shows as on.',
+            iconsTurn: 'This countdown can\'t be paused, so these icons always show as on.' }
     };
     var TIME_LEFT = 'Time left';
     var ENTRIES = {
@@ -1035,10 +1044,17 @@
             drawn: entry ? drawnFor(countdown, entry, card, now) : { slot: card, readings: readings } };
     }
 
-    /** Every countdown's text card (plugin-value-page.js addOwner). */
+    /**
+     * Every countdown's text card (plugin-value-page.js addOwner), whose icon that turns follows the
+     * countdown, not a value: every Look and icon is offered whatever its values are.
+     */
     var CARD_OWNER = { words: CARD_WORDS, capOf: cardCap, itemOf: cardItem, nameOf: cardName, footOf: cardFoot,
-        shownOf: cardShown };
-    KINDS.forEach(function (kind) { pluginValuePage.addOwner(keyOf(kind.id), CARD_OWNER); });
+        shownOf: cardShown, iconFollowsOwner: true };
+    // Each kind's card says how such an icon shows for it: off while it is paused, or always on.
+    KINDS.forEach(function (kind) {
+        pluginValuePage.addOwner(keyOf(kind.id), Object.assign({}, CARD_OWNER, {
+            words: Object.assign({}, CARD_WORDS, kind.paused ? TURNS_WORDS.pauses : TURNS_WORDS.runs) }));
+    });
 
     /**
      * @param {Object} kind A countdown's kind.

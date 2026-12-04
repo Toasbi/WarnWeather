@@ -83,7 +83,9 @@ function cardItems() {
     var slot = {slotKey: '@'};
     return [{
         // As the other slots' Look rows offer it (plugin-values.js LOOKS). The icon alone is for
-        // a value that is on or off, which an icon that turns shows by itself.
+        // a value that is on or off, which an icon that turns shows by itself; a countdown's card
+        // offers it whatever its values are, its icon following the countdown
+        // (plugin-value-page.js staysOff).
         type: 'segmented',
         messageKey: keys.look,
         label: 'Look',

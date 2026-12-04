@@ -432,6 +432,9 @@ test('the Icon row lists None, then every icon in its group, those that turn fir
   assert.equal(both.filter((o) => o[2] && o[2].desc).length, 1, 'the other groups need none');
   both.slice(1).filter((o) => !o[2] || !o[2].groupHeader).forEach((o) =>
     assert.ok(typeof o[0] === 'string' && /^[A-Z]/.test(o[0]), o[1] + ': named'));
+  const labelOf = (name) => both.filter((o) => o[1] === name)[0][0];
+  assert.deepEqual(ICON_GROUPS[2][1].map(labelOf), ['Pomodoro', 'Flag', 'Plane', 'Train', 'Football', 'Parcel'],
+    'the countdown icons, each named after its picture');
   const alone = iconOptions(Object.assign(pickIn({ look: 'icon' }), WIFI));
   assert.deepEqual(alone[0], ['None', page.NO_ICON]);
   assert.deepEqual(groupsOf(alone), ICON_GROUPS.slice(0, 1), 'alone, an icon that stays the same would show nothing of the value');

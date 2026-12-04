@@ -9,7 +9,6 @@ const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const wire = require('../../../src/pkjs/alerts/domain/countdown-wire.js');
 const pluginText = require('../../../src/pkjs/status-bars/domain/plugin-value-text.js');
-const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { MIN, HOUR, AT, S, countdown, hear, event } = require('../../helpers/countdown-fixtures.js');
 
@@ -107,7 +106,7 @@ test('a paused timer: its time left in words, no seconds, held to a quarter hour
   assert.equal(entries(pomodoro, paused)[0].text, E + 'Focus' + E + ' 1h15\'', 'the name stays the name');
 });
 
-test('a timer\'s icon is on while it runs and off while it is paused: the Stopwatch, then the paused one', () => {
+test('a timer\'s icon is the card\'s, on while it runs and off while it is paused: the Stopwatch, then the paused one', () => {
   const I = catalog.ICONS;
   const c = countdown('timer');
   const paused = hear(c, [{ id: 'p', readings: { state: { short: 'paused' }, duration: { number: 60 } } }]);
@@ -115,8 +114,9 @@ test('a timer\'s icon is on while it runs and off while it is paused: the Stopwa
   const icons = (one) => [entries(one, running)[0].icon, entries(one, paused)[0].icon];
   assert.deepEqual(icons(c), [I.PV_TIMER, I.PV_TIMER_PAUSED], 'the card the Timer starts with');
   c.text = Object.assign({}, c.text, { icon: 'calendar' });
-  assert.deepEqual(icons(c), [I.PV_CALENDAR, I.PV_TIMER_PAUSED],
-    'another icon: the card\'s while it runs, the kind\'s paused one while it is paused');
+  assert.deepEqual(icons(c), [I.PV_CALENDAR, I.PV_CALENDAR], 'another icon, one that stays the same: never a stopwatch');
+  c.text = Object.assign({}, c.text, { icon: 'switch' });
+  assert.deepEqual(icons(c), [I.PV_SWITCH, I.PV_SWITCH_OFF], 'one that turns: its own forms');
   c.text = Object.assign({}, c.text, { look: 'text' });
   assert.deepEqual(icons(c), [I.PLUGIN_TEXT, I.PLUGIN_TEXT], 'a card of text alone');
   const pomodoro = countdown('pomodoro');
@@ -126,10 +126,7 @@ test('a timer\'s icon is on while it runs and off while it is paused: the Stopwa
   const rest = hear(pomodoro, [{ id: 'f', readings: { paused: { state: true }, remaining: { number: 20 },
     phase: { short: 'Focus' } } }]);
   assert.deepEqual([entries(pomodoro, focus)[0].icon, entries(pomodoro, rest)[0].icon], [I.PV_SWITCH, I.PV_SWITCH_OFF],
-    'one that turns, of a kind with no paused icon: on, then off');
-  for (const kind of plugins.KINDS) {
-    assert.ok(kind.pausedIcon === null || pluginValues.turns(kind.pausedIcon), kind.id + ': a paused icon turns');
-  }
+    'Pomodoro: on, then off');
 });
 
 test('a kind that shows in its hours: a window cut to them, none outside them', () => {

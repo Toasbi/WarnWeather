@@ -32,6 +32,11 @@
 //            it has data): one whose plugin isn't installed is never run, and one with nothing to
 //            count down to shows nothing. The others wait until the user adds them.
 //   showIn   The slots it starts in: a bar and its slots in order (0 left, 1 middle, 2 right).
+//   icon     The icon its text card starts on, an Icon row's choice (plugin-values.js ICON_FORMS;
+//            countdown-settings.js presetSlot), which its row on the Alerts tab shows too. An icon
+//            that turns follows the countdown, whichever the card holds: on while it runs, off
+//            while it is paused (countdown-entries.js). The Timer starts on the Stopwatch, whose off
+//            form is the paused stopwatch.
 //   presets  Its text card's presets (the Values card), each a slot text and its values (a
 //            property, its Format, value-format.js FORMATS, and its item where it is not the
 //            kind's), the first the default. A countdown reads one item, its Count down to's, so
@@ -76,7 +81,7 @@
             paused: { property: 'state', is: 'paused', left: 'duration', unit: 's' },
             show: 'active', lead: null, end: null,
             check: { mode: 'auto', every: 30, fastest: 30 }, live: false, starts: true, showIn: LEFT_FIRST,
-            icon: 'timer', pausedIcon: 'timer', updates: false,
+            icon: 'timer', updates: false,
             presets: [
                 { name: 'Time left', text: '{1}', values: [['deadline', 'until']] },
                 { name: 'End time', text: '{1}', values: [['deadline', 'hm']] },
@@ -89,7 +94,7 @@
             need: [], paused: { property: 'paused', is: true, left: 'remaining', unit: 'min' },
             show: 'active', lead: null, end: null,
             check: { mode: 'auto', every: 60, fastest: 60 }, live: false, starts: true, showIn: LEFT_FIRST,
-            icon: 'pomodoro', pausedIcon: null, updates: false,
+            icon: 'pomodoro', updates: false,
             presets: [
                 { name: 'Phase and time left', text: '{1} {2}', values: [['phase', ''], ['ends_at', 'until']] },
                 { name: 'Time left', text: '{1}', values: [['ends_at', 'until']] },
@@ -100,7 +105,7 @@
             id: 'calendar', name: 'Calendar', group: 'Events', plugin: OWN_CALENDAR,
             category: 'calendar', item: 'event', to: EVENT_TO, need: NO_ALL_DAY, paused: null,
             show: 'before', lead: 30, end: 'ends_at',
-            check: null, live: true, starts: true, showIn: MIDDLE_FIRST, icon: 'calendar', pausedIcon: null,
+            check: null, live: true, starts: true, showIn: MIDDLE_FIRST, icon: 'calendar',
             updates: false, permission: 'Calendar', presets: EVENT_PRESETS
         },
         {
@@ -109,14 +114,14 @@
             category: 'calendar', item: 'event', to: EVENT_TO, need: NO_ALL_DAY, paused: null,
             show: 'before', lead: 30, end: 'ends_at',
             check: { mode: 'auto', every: 900, fastest: 300 }, live: false, starts: true, showIn: MIDDLE_FIRST,
-            icon: 'calendar', pausedIcon: null, presets: EVENT_PRESETS
+            icon: 'calendar', presets: EVENT_PRESETS
         },
         {
             id: 'countdowns', name: 'Countdowns', group: 'Events', plugin: 'f12931ba-f160-4367-9753-89d9361ce564',
             category: 'calendar', item: 'countdown', to: [{ id: 'date', name: 'The date you set' }],
             need: [], paused: null, show: 'before', lead: 60, end: null,
             check: { mode: 'always', every: 900, fastest: 900 }, live: false, starts: true, showIn: MIDDLE_FIRST,
-            icon: 'flag', pausedIcon: null,
+            icon: 'flag',
             presets: [
                 { name: 'Name and time left', text: '{1} {2}', values: [['name', ''], ['date', 'until']] },
                 { name: 'Time left', text: '{1}', values: [['date', 'until']] }
@@ -128,7 +133,7 @@
             to: [{ id: 'departs_at', name: 'Take-off' }, { id: 'arrives_at', name: 'Landing' }],
             need: [{ property: 'status', notLike: 'cancel' }], paused: null, show: 'before', lead: 180, end: null,
             check: { mode: 'auto', every: 900, fastest: 300 }, live: false, starts: true, showIn: MIDDLE_FIRST,
-            icon: 'plane', pausedIcon: null,
+            icon: 'plane',
             presets: [
                 { name: 'Flight and time left', text: '{1} {2}', values: [['name', ''], ['departs_at', 'until']] },
                 { name: 'Flight and take-off time', text: '{1} {2}', values: [['name', ''], ['departs_at', 'hm']],
@@ -142,7 +147,7 @@
             category: 'travel', item: 'train', to: [{ id: 'departs_at', name: 'Next train leaves' }],
             need: [], paused: null, show: 'hours', lead: 30, end: null,
             check: { mode: 'schedule', every: 300, fastest: 180 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'train', pausedIcon: null,
+            icon: 'train',
             presets: [
                 { name: 'Destination and time left', text: '{1} {2}', values: [['destination', ''], ['departs_at', 'until']] },
                 { name: 'Destination and departure', text: '{1} {2}', values: [['destination', ''], ['departs_at', 'hm']] },
@@ -154,7 +159,7 @@
             category: 'transit', item: 'departure', to: [{ id: 'next_time', name: 'Next one leaves' }],
             need: [], paused: null, show: 'hours', lead: 20, end: null,
             check: { mode: 'schedule', every: 300, fastest: 120 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'train', pausedIcon: null,
+            icon: 'train',
             presets: [
                 { name: 'Line and time left', text: '{1} {2}', values: [['line', ''], ['next_time', 'until']] },
                 { name: 'Line and departure', text: '{1} {2}', values: [['line', ''], ['next_time', 'hm']] },
@@ -166,7 +171,7 @@
             category: 'sports', item: 'match', to: [{ id: 'kickoff', name: 'Next kick-off' }],
             need: [{ property: 'status', is: ['NEXT'] }], paused: null, show: 'before', lead: 60, end: null,
             check: { mode: 'auto', every: 900, fastest: 120 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'ball', pausedIcon: null,
+            icon: 'ball',
             presets: [
                 { name: 'Match and time left', text: '{1} {2}', values: [['name', ''], ['kickoff', 'until']] },
                 { name: 'Match and kick-off time', text: '{1} {2}', values: [['name', ''], ['kickoff', 'hm']] }
@@ -178,7 +183,7 @@
             to: [{ id: 'next_high', name: 'High water' }, { id: 'next_low', name: 'Low water' }],
             need: [], paused: null, show: 'before', lead: 60, end: null,
             check: { mode: 'always', every: 900, fastest: 300 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'tide', pausedIcon: null,
+            icon: 'tide',
             presets: [
                 { name: 'High water and time left', text: 'High {1}', values: [['next_high', 'until']], to: 'next_high' },
                 { name: 'Low water and time left', text: 'Low {1}', values: [['next_low', 'until']], to: 'next_low' },
@@ -192,7 +197,7 @@
                 { id: 'greenest_time', item: 'grid', name: 'Greenest half-hour' }],
             need: [], paused: null, show: 'before', lead: 60, end: null,
             check: { mode: 'auto', every: 1800, fastest: 1800 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'plug', pausedIcon: null,
+            icon: 'plug',
             presets: [
                 { name: 'Cheapest and time left', text: 'Cheap {1}', values: [['cheapest_time', 'until']],
                     to: 'cheapest_time' },
@@ -206,7 +211,7 @@
             category: 'parcels', item: 'parcel', to: [{ id: 'expires', name: 'Collect by' }],
             need: [{ property: 'ready', is: [true] }], paused: null, show: 'before', lead: 180, end: null,
             check: { mode: 'auto', every: 900, fastest: 900 }, live: false, starts: true, showIn: MIDDLE_FIRST,
-            icon: 'parcel', pausedIcon: null,
+            icon: 'parcel',
             presets: [
                 { name: 'Parcel and time left', text: 'Parcel {1}', values: [['expires', 'until']] },
                 { name: 'Sender and time left', text: '{1} {2}', values: [['sender', ''], ['expires', 'until']] }
