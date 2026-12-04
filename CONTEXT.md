@@ -295,7 +295,8 @@ their off form while it is off, too old or not read (the Stopwatch's is a paused
 Plug, Phone, Calendar, Tide, the six countdown icons (Pomodoro, Flag, Plane, Train, Football,
 Parcel) and the other slots' own drawings (the weather's, the sun's and the moon's, Health's)
 stay the same (`plugin-values.js` ICON_FORMS, iconId). On a countdown alert's card, an icon that
-turns follows the countdown rather than a value: on while it runs, off while it is paused. The
+turns follows the countdown rather than a value: on while it runs, off while it is paused. Its
+Icon look takes any of the 48 icons, which shows alone while the countdown does. The
 first value of an empty slot starts it on the Look and the icon
 WarnWeather picks for that value (Supported value), and where all of a slot's values are
 Supported values, its Bold waits under More options (Quick setup). Telemetry

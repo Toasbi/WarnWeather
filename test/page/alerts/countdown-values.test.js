@@ -354,6 +354,30 @@ test('a countdown\'s card offers every Look whatever its values are; a slot with
     assert.equal(p.S.countdownTimerPluginValueIcon, 'timer', 'the Stopwatch, which turns with the countdown');
   });
 
+test('a countdown\'s card offers every icon in the Icon look, and keeps one that stays the same; a slot offers the icons that turn, as before',
+  (t) => {
+    global.INJECTED_USERDATA = { plugins: [TIMER] };
+    t.after(() => { delete global.INJECTED_USERDATA; });
+    const S = {};
+    const timer = timerCard(S, 'countdownTimer');
+    const slot = timerCard(S, 'statusTopLeft');
+    [timer, slot].forEach((args) => { S[catalog.pluginValueKeys(args.slotKey).look] = 'icon'; });
+    /**
+     * @param {{slotKey: string}} args A card's dialog args.
+     * @returns {string[]} The groups its Icon row lists.
+     */
+    const groups = (args) => valuePage.iconOptions(S, EMERY, args).filter((o) => o[2] && o[2].groupHeader)
+      .map((o) => o[0]);
+    assert.deepEqual(groups(timer), ['On or off', 'Phone and home', 'Countdowns', 'Weather', 'Sun and moon', 'Health'],
+      'the countdown\'s: its icon alone shows while the countdown does');
+    assert.deepEqual(groups(slot), ['On or off'], 'the slot\'s: an icon that stays the same would show nothing of the value');
+    // In the Flights dialog, the Icon look keeps the Plane, which stays the same.
+    const p = dialog('flights');
+    p.openAllMore('modal');
+    p.tapSegment('countdownFlightsPluginValueLook', 'icon', 'modal');
+    assert.deepEqual([p.S.countdownFlightsPluginValueLook, p.S.countdownFlightsPluginValueIcon], ['icon', 'plane']);
+  });
+
 test('More options open by themselves for a countdown of your own; Show in\'s while Replace slot text is off', () => {
   const values = { key: 'countdownFlights', card: 'values' };
   assert.equal(page.own({}, EMERY, values), false, 'as the kind starts');

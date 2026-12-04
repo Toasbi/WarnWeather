@@ -616,9 +616,9 @@
     /**
      * Fit a card's Look and icon where an icon that turns would stay off (staysOff: a value the
      * phone lists as neither on nor off): the Icon look goes back to Text, and Icon + text takes the
-     * first icon that stays the same for one that turns. The Icon look's other rule, an icon that
-     * turns, needs no move here: its Icon row offers no other (iconOptions), so the engine moves the
-     * row onto its default, the Switch (engine.js snapShownOptions).
+     * first icon that stays the same for one that turns. On a slot, the Icon look's other rule, an
+     * icon that turns, needs no move here: its Icon row offers no other (iconOptions), so the engine
+     * moves the row onto its default, the Switch (engine.js snapShownOptions).
      * @param {Object} S Settings (mutated).
      * @param {string} slotKey The card's settings key.
      * @returns {void}
@@ -695,8 +695,9 @@
      * The Icon row's list, a grid of pictures: None, then the icons in their groups (ICON_GROUPS).
      * The icons that turn come first, with the card's note on how they turn (CardWords iconsTurn),
      * offered only where they wouldn't stay off (greyed out where they would, staysOff, but the
-     * one the slot holds); the Icon look leaves out the rest, which alone would show nothing of
-     * the value.
+     * one the slot holds). A slot's Icon look leaves out the rest, which alone would show nothing
+     * of the value; a card whose icon follows its owner offers them all there (followsOwner: a
+     * countdown's icon alone shows while the countdown does).
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
@@ -709,7 +710,9 @@
         var names = Object.keys(pluginValues.ICON_FORMS);
         var turns = wordsFor(args.slotKey).iconsTurn;
         var out = [['None', NO_ICON]];
-        (pluginValues.printsText(slot) ? ICON_GROUPS : ICON_GROUPS.slice(0, 1)).forEach(function (group, i) {
+        var groups = pluginValues.printsText(slot) || followsOwner(args.slotKey) ? ICON_GROUPS
+            : ICON_GROUPS.slice(0, 1);
+        groups.forEach(function (group, i) {
             var next = ICON_GROUPS[i + 1];
             var members = names.slice(names.indexOf(group.first), next ? names.indexOf(next.first) : names.length);
             var header = group.turns ? {label: group.label, value: group.value, desc: turns} : group;
