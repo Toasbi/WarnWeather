@@ -396,6 +396,8 @@ static void texts(void) {
     expect_str("the name whole", out, "Dentist appointment 25'");
     countdown_text(out, sizeof(out), &e, NOW, TODAY, 12);
     expect_str("the name shortened", out, "Dentist appo\xE2\x80\xA6 25'");
+    countdown_text(out, sizeof(out), &e, NOW, TODAY, 8);
+    expect_str("a cut that ends on a space drops it", out, "Dentist\xE2\x80\xA6 25'");
     countdown_text(out, sizeof(out), &e, NOW, TODAY, 19);
     expect_str("as many as it has: whole, without the …", out, "Dentist appointment 25'");
     countdown_text(out, sizeof(out), &e, NOW, TODAY, 0);
@@ -404,6 +406,11 @@ static void texts(void) {
     expect_str("within its cap", out, "25'");
     countdown_text(out, 8, &e, NOW, TODAY, COUNTDOWN_NAME_WHOLE);
     expect_str("stops before what does not fit", out, "Dentist");
+    // Only the name's own spaces go at a cut: the text's space before the name stays.
+    p = put_text(raw, "Go " "\x1F" " Big day" "\x1F");
+    CountdownEntry g = entry(raw, (size_t)(p - raw), (uint32_t)in_25 * 60, 1);
+    countdown_text(out, sizeof(out), &g, NOW, TODAY, 1);
+    expect_str("the space before the name stays", out, "Go \xE2\x80\xA6");
     // The last minute in seconds: the mark of until's minute.
     const uint32_t until = NOW + 600 + 30;   // 14:10:30
     p = put_text(raw, "\x1F" "Tea" "\x1F" " ");

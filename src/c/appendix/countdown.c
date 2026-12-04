@@ -236,6 +236,7 @@ void countdown_text(char *buf, size_t cap, const CountdownEntry *e, uint32_t now
     size_t o = 0;
     size_t i = 0;
     bool in_name = false;
+    size_t name_at = 0;   // where the name starts in buf
     int keep = name;   // the name's characters still to copy
     while (i < e->len) {
         const uint8_t b = (uint8_t)e->text[i];
@@ -251,6 +252,7 @@ void countdown_text(char *buf, size_t cap, const CountdownEntry *e, uint32_t now
                 }
             }
             in_name = !in_name;
+            if (in_name) { name_at = o; }
             continue;
         }
         bool mark = time_until_mark_len(b) > 0;
@@ -264,6 +266,8 @@ void countdown_text(char *buf, size_t cap, const CountdownEntry *e, uint32_t now
             } else if (keep < 0 || name == 0) {
                 continue;   // past what is kept, and its "…" written
             } else {
+                // A cut that ends on a space drops it: "Design…", never "Design …".
+                while (o > name_at && buf[o - 1] == ' ') { o--; }
                 from = ELLIPSIS;
                 n = ELLIPSIS_BYTES;
                 mark = false;
