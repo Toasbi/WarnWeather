@@ -70,8 +70,9 @@ test('minifying takes at least ' + Math.round((1 - MOST) * 100) + '% off the pag
     + (minified / compacted).toFixed(3) + ' of what stripJs leaves of its files');
 });
 
-// acorn is the parser terser itself reads with; ecmaVersion 5 refuses ES2015 syntax, and under the
-// page's "use strict" a duplicate key, a duplicate parameter, `with` and an octal literal.
+// acorn, which comes with terser (terser parses with its own parser), reads the minified script:
+// ecmaVersion 5 refuses ES2015 syntax, and under the page's "use strict" a duplicate key, a
+// duplicate parameter, `with` and an octal literal.
 // es5-lint.js adds a function declaration inside a block, which acorn lets through, and the
 // ES2015 built-ins nothing polyfills (test/repo/config-es5.test.js holds the sources to the same).
 test('the page\'s minified script parses as ES5, strict mode\'s early errors included', () => {

@@ -263,7 +263,8 @@ function terser() {
     return require('terser');
   } catch (e) {
     throw new Error('build-page: terser is not installed, so the settings page cannot be minified. '
-      + 'Run npm ci, or build with PCONF_MINIFY=0 for a page that is not minified. (' + e.message + ')');
+      + 'Run mise build, which installs it, or build with PCONF_MINIFY=0 for a page that is not minified. ('
+      + e.message + ')');
   }
 }
 
