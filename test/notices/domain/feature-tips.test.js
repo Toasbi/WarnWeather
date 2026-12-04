@@ -10,6 +10,8 @@ const schema = require('../../../src/pkjs/page/settings/schema.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 
 const BASALT = { platform: 'basalt', plugins: true };
+// A watch and phone every tip is for: a Pebble Time 2 whose Pebble app reads plugins.
+const EVERY = { platform: 'emery', plugins: true };
 const ids = (tips) => tips.map((tip) => tip.id);
 
 /**
@@ -53,13 +55,13 @@ test('a newer release\'s tips are above an older one\'s', () => {
 });
 
 test('an install from before the tips is shown them; one that has seen them is shown none', () => {
-  assert.deepEqual(ids(featureTips.pending([], BASALT)), featureTips.allIds().slice(0, featureTips.MAX_SHOWN));
-  assert.deepEqual(ids(featureTips.pending(null, BASALT)), ids(featureTips.pending([], BASALT)), 'no list reads as none seen');
-  assert.deepEqual(featureTips.pending(featureTips.allIds(), BASALT), []);
+  assert.deepEqual(ids(featureTips.pending([], EVERY)), featureTips.allIds().slice(0, featureTips.MAX_SHOWN));
+  assert.deepEqual(ids(featureTips.pending(null, EVERY)), ids(featureTips.pending([], EVERY)), 'no list reads as none seen');
+  assert.deepEqual(featureTips.pending(featureTips.allIds(), EVERY), []);
   const first = featureTips.allIds()[0];
-  assert.equal(ids(featureTips.pending([first], BASALT)).indexOf(first), -1, 'a seen tip is not shown again');
+  assert.equal(ids(featureTips.pending([first], EVERY)).indexOf(first), -1, 'a seen tip is not shown again');
   // An id it no longer knows (a tip dropped since) changes nothing.
-  assert.deepEqual(ids(featureTips.pending(['goneSince'], BASALT)), ids(featureTips.pending([], BASALT)));
+  assert.deepEqual(ids(featureTips.pending(['goneSince'], EVERY)), ids(featureTips.pending([], EVERY)));
 });
 
 /**
@@ -123,6 +125,24 @@ test('a tip shows only where its feature can be used', () => {
     assert.equal(moonItem(env), true, JSON.stringify(env)));
   assert.equal(moonItem({ platform: 'aplite', plugins: true }), false, 'aplite has no Alerts tab');
   assert.equal(moonItem(null), false);
+  // The countdowns: where the Alerts tab has its Countdowns card, a watch that shows them (emery for
+  // now) with a Pebble app that reads plugins, as the page reads its env (schema-gates.js
+  // COUNTDOWNS_WHEN on platform.js computeEnv, plus the plugins).
+  const countdowns = (env) => shows('countdowns', env);
+  const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
+  const { COUNTDOWNS_WHEN } = require('../../../src/pkjs/page/settings/schema-gates.js');
+  const { computeEnv } = require('../../../src/pkjs/config-ui/lib/platform.js');
+  ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', ''].forEach((platform) => {
+    [true, false, undefined].forEach((plugins) => {
+      const card = showWhen.evaluate(COUNTDOWNS_WHEN, { env: Object.assign(computeEnv({ platform }), { plugins }) });
+      assert.equal(countdowns({ platform, plugins }), card, platform + ', plugins ' + plugins);
+    });
+  });
+  assert.equal(countdowns({ platform: 'emery', plugins: true }), true);
+  assert.equal(countdowns({ platform: 'emery', plugins: false }), false, 'a Pebble app without plugins');
+  assert.equal(countdowns({ platform: 'basalt', plugins: true }), false, 'basalt shows no countdowns');
+  assert.equal(countdowns({}), false, 'a watch the page cannot name shows none');
+  assert.equal(countdowns(null), false);
   // A tip without a rule is for every watch.
   [{ platform: 'aplite', plugins: false }, null, {}].forEach((env) =>
     assert.ok(shows('blackTheme', env), JSON.stringify(env)));
@@ -130,13 +150,13 @@ test('a tip shows only where its feature can be used', () => {
 
 test('the card shows a few at once, the rest once those are seen', () => {
   assert.ok(featureTips.MAX_SHOWN >= 1);
-  const shown = featureTips.pending([], BASALT);
+  const shown = featureTips.pending([], EVERY);
   assert.ok(shown.length <= featureTips.MAX_SHOWN);
   // Seeing the shown ones brings the next ones, until none are left.
   let seen = [];
   const all = [];
   for (let round = 0; round < featureTips.TIPS.length + 1; round += 1) {
-    const next = ids(featureTips.pending(seen, BASALT));
+    const next = ids(featureTips.pending(seen, EVERY));
     if (!next.length) { break; }
     assert.ok(next.length <= featureTips.MAX_SHOWN);
     all.push(...next);
@@ -165,6 +185,7 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   assert.equal(forPage.find((tip) => tip.id === 'pluginValueIcon').tab, 'watch', 'the same tab');
   assert.equal(forPage.find((tip) => tip.id === 'pluginValues').tab, 'watch', 'the same tab');
   assert.equal(forPage.find((tip) => tip.id === 'pluginValueText').tab, 'watch', 'the same tab');
+  assert.equal(forPage.find((tip) => tip.id === 'countdowns').tab, 'alerts', 'the Alerts tab, its Countdowns card');
 });
 
 test('the complications tip names the page\'s own words: the slot\'s item, Add value and its first plugin', (t) => {
@@ -247,8 +268,26 @@ test('the slot text tip names the page\'s own words: the item, Add value, the Sl
   assert.ok(tip.html.indexOf('To make a time count down on the watch, tap the value and select '
     + page.FORMAT_NAMES.until + '.') !== -1, tip.html);
   assert.equal(tip.since, '3.7.0');
-  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['pluginValueText'],
-    'its release\'s');
+  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['countdowns', 'pluginValueText'],
+    'its release\'s, in the card\'s order');
+});
+
+test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and Add a plugin countdown, as the page shows them', () => {
+  const tip = featureTips.TIPS.find((x) => x.id === 'countdowns');
+  const { alertsTab, openDialog } = require('../../helpers/countdown-page.js');
+  const alerts = schema.tabs.find((tab) => tab.id === 'alerts');
+  const card = alerts.sections.find((section) => section.id === 'countdowns');
+  const [showIn, add] = ['Show in', 'Add a plugin countdown'];
+  assert.ok(tip.html.indexOf('On the ' + alerts.label + ' tab, open a countdown under ' + card.title
+    + ' and select its slots under ' + showIn + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('To add one, tap ' + add + '.') !== -1, tip.html);
+  const p = alertsTab();
+  assert.ok(p.scroll.innerHTML.includes('<span class="ttl">' + card.title + '</span>'), 'the card');
+  assert.ok(p.scroll.innerHTML.includes('<span class="ui-n">' + add + '</span>'), 'its last row');
+  assert.ok(openDialog(p, 'calendar').includes('<span class="ttl">' + showIn + '</span>'), 'a countdown\'s dialog');
+  assert.deepEqual(tip.open, { tab: 'alerts' }, 'Show me opens the Alerts tab');
+  assert.equal(featureTips.allIds()[0], 'countdowns', 'on top: the newest');
+  assert.equal(tip.since, '3.7.0');
 });
 
 /**

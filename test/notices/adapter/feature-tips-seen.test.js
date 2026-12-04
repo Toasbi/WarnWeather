@@ -16,6 +16,8 @@ const seen = require('../../../src/pkjs/notices/adapter/feature-tips-seen.js');
 
 const KEY = KEYS.FEATURE_TIPS_SEEN_KEY;
 const BASALT = { platform: 'basalt', plugins: true };
+// A watch and phone every tip is for: a Pebble Time 2 whose Pebble app reads plugins.
+const EVERY = { platform: 'emery', plugins: true };
 const ids = (tips) => tips.map((tip) => tip.id);
 
 test.beforeEach(() => { Object.keys(store).forEach((k) => { delete store[k]; }); });
@@ -55,17 +57,17 @@ test('before any boot wrote a list, and with an unreadable one, every tip counts
 
 test('Got it: the tips the card showed are seen, and it shows them no more', () => {
   seen.init(true);
-  const shown = ids(seen.pending(BASALT));
+  const shown = ids(seen.pending(EVERY));
   assert.ok(shown.length > 0);
-  seen.acknowledge(BASALT);
+  seen.acknowledge(EVERY);
   assert.deepEqual(JSON.parse(store[KEY]), shown);
-  shown.forEach((id) => assert.equal(ids(seen.pending(BASALT)).indexOf(id), -1, id));
+  shown.forEach((id) => assert.equal(ids(seen.pending(EVERY)).indexOf(id), -1, id));
   // Each Got it brings the tips past the card's limit, until none is left.
-  while (seen.pending(BASALT).length) { seen.acknowledge(BASALT); }
+  while (seen.pending(EVERY).length) { seen.acknowledge(EVERY); }
   assert.deepEqual(JSON.parse(store[KEY]), featureTips.allIds());
   // A Got it with nothing shown changes nothing.
   const before = store[KEY];
-  seen.acknowledge(BASALT);
+  seen.acknowledge(EVERY);
   assert.equal(store[KEY], before);
 });
 

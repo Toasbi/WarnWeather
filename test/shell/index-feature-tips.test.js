@@ -110,7 +110,8 @@ function save(h, changed) {
 }
 
 test('an install from before the tips is handed them on settings open, until Got it is saved', (t) => {
-  const h = boot(t, Object.assign({}, EXISTING), PLUGINS);
+  // A Pebble Time 2: the watch every tip is for.
+  const h = boot(t, Object.assign({}, EXISTING), PLUGINS, 'emery');
   assert.equal(h.store[h.KEYS.FEATURE_TIPS_SEEN_KEY], '[]', 'the boot starts its list: none seen');
   h.listeners.showConfiguration({});
   const tips = userDataOf(h.opened[0]).featureTips;

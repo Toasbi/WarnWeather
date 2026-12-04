@@ -64,9 +64,36 @@ function onDemandOffered(env) {
     return Boolean(env) && platformLib.isOnDemandPlatform(env.platform);
 }
 
+/**
+ * Where the Alerts tab has its Countdowns card (schema-gates.js COUNTDOWNS_WHEN): a watch that
+ * shows countdowns (platform.js isCountdownPlatform: emery for now) and a Pebble app that reads
+ * plugins. Read off the platform, since the tips' env names only the platform and the plugins
+ * (index.js offerEnv); a watch the page cannot name shows none, as on the page.
+ * @param {?Object} env The tips' env.
+ * @returns {boolean}
+ */
+function countdownsOffered(env) {
+    return Boolean(env) && platformLib.isCountdownPlatform(env.platform) && Boolean(env.plugins);
+}
+
 // In the card's order: a new release's tips go on top.
 /** @type {FeatureTip[]} */
 var TIPS = [
+    {
+        id: 'countdowns',
+        since: '3.7.0',
+        title: 'Countdowns in your status bars',
+        // The countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md), on the
+        // Alerts tab's Countdowns card (page/alerts/countdown-schema.js): a row for each countdown
+        // kept, whose dialog's Show in picks the slots it shows in, and Add a plugin countdown,
+        // which lists the plugins they come from. What they count down to is what the release's
+        // toast names. Show me opens the Alerts tab, the card near its top.
+        html: 'Status bars can now count down to your next calendar event, flight, train, match, tide, or ' +
+            'parcel, or show a running timer. On the Alerts tab, open a countdown under Countdowns and select ' +
+            'its slots under Show in. To add one, tap Add a plugin countdown.',
+        open: { tab: 'alerts' },
+        when: countdownsOffered
+    },
     {
         id: 'pluginValueText',
         since: '3.7.0',
