@@ -9,7 +9,7 @@
 // when, the interval, the time ranges' pickers) are page-only mirrors of them: every render
 // fills them from the packed fields (syncMirrors), and each one's change packs the countdown
 // again (fieldPicked). The rest the dialog's blocks draw from the packed fields themselves, each
-// tap an action: Off for now, Show in (the bars and their slots, numbered in the order ticked),
+// tap an action: Disable, Show in (the bars and their slots, numbered in the order ticked),
 // On a schedule's days and time ranges. A field left at its default is stored as nothing, and so
 // is the list of the countdowns kept while it is the one a new install starts with.
 //
@@ -180,7 +180,7 @@
     var SHOW_IN_NOTE = 'Select the slots in the order it should use them. It shows in the first and spreads into '
         + 'the next when its text needs more room. With all 3 selected, it can fill the bar. With none selected, '
         + 'it shows nowhere and WarnWeather doesn’t read its plugin.';
-    var OFF_HINT = 'Its slots and settings stay as they are. WarnWeather doesn’t read its plugin meanwhile.';
+    var OFF_HINT = 'Its slots and settings stay as they are. WarnWeather doesn’t check its app while it’s disabled.';
     var NOT_PLACED = 'Not in any status bar';
     var PLACE = 'in the slot’s place';
 
@@ -391,7 +391,7 @@
 
     /**
      * A countdown's row on the Countdowns card (hint resolver 'countdownSummary'): when and where
-     * it shows; Off for now, or that it is in no status bar.
+     * it shows; Disabled, or that it is in no status bar.
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{id: string}} args The row's kind.
      * @returns {string} HTML.
@@ -400,7 +400,7 @@
         var countdown = settings.countdownOf(S, args.id);
         if (!countdown) { return ''; }
         if (!placedIn(S, env, countdown).length) { return NOT_PLACED; }
-        if (countdown.off) { return 'Off for now · ' + whereText(S, env, countdown, false); }
+        if (countdown.off) { return 'Disabled · ' + whereText(S, env, countdown, false); }
         return html.esc(whenText(countdown)) + ' · ' + whereText(S, env, countdown, true);
     }
 
@@ -934,8 +934,8 @@
     }
 
     /**
-     * Off for now (block 'countdownOff'): a tick under the intro; ticked, the countdown shows
-     * nowhere and keeps its slots and settings.
+     * Disable (block 'countdownOff'): a tick under the intro; ticked, the countdown is disabled: it
+     * shows nowhere and keeps its slots and settings (its stored field 'off').
      * @param {Object} S Settings. @param {Object} env Platform env. @param {Object} userData Page userData.
      * @param {{key: string}} args The dialog's countdown.
      * @returns {string} HTML.
@@ -943,9 +943,9 @@
     function offBlock(S, env, userData, args) {
         var countdown = countdownAt(S, args.key);
         if (!countdown) { return ''; }
-        return '<div class="row chk-opt"><span class="lft"><span class="lbl">Off for now</span><span class="hint">'
+        return '<div class="row chk-opt"><span class="lft"><span class="lbl">Disable</span><span class="hint">'
             + html.esc(OFF_HINT) + '</span></span><span class="chk-ticks">' + tickButton({
-                on: countdown.off, label: 'Off for now', act: ACTS.off, arg: args.key, number: 0
+                on: countdown.off, label: 'Disable', act: ACTS.off, arg: args.key, number: 0
             }) + '</span></div>';
     }
 
@@ -1102,7 +1102,7 @@
     }
 
     /**
-     * Off for now's tick (action 'countdownOff').
+     * Disable's tick (action 'countdownOff').
      * @param {string} key The countdown's setting. @param {Object} S Settings.
      * @returns {?{focus: string[]}} The tick to focus again; null for no countdown.
      */

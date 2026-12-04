@@ -2,7 +2,7 @@
 // (countdown-schema.js, countdown-page.js; docs/adr/0010): the card, only where the watch shows
 // countdowns and the Pebble app reads plugins, with a row for each countdown kept and what it
 // shows when and where; Add a plugin countdown, whose pick keeps the kind and opens its dialog;
-// and each countdown's dialog: Off for now, Show in's numbered ticks, Replace slot text, Show
+// and each countdown's dialog: Disable, Show in's numbered ticks, Replace slot text, Show
 // when, While it's on, Updates (none for the timers and Calendar, which always check by
 // themselves): Check when and its interval, Automatic's plan, On a schedule's days and time
 // ranges and how often it checks; and Remove countdown. Every row writes the countdown's one
@@ -79,7 +79,7 @@ test('the card: a row for each countdown kept, after About alerts, with Add a pl
   assert.ok(!withTide.includes('countdown:countdownCalendar"'));
 });
 
-test('a row says when and where its countdown shows, Off for now and in no bar dimmed', () => {
+test('a row says when and where its countdown shows, Disabled and in no bar dimmed', () => {
   const summary = (S, id) => page.summary(S, EMERY, { id: id });
   assert.equal(summary({}, 'timer'), 'While a timer is active · Watch bar, left, then middle, in the slot’s place');
   assert.equal(summary({}, 'calendar'),
@@ -96,7 +96,7 @@ test('a row says when and where its countdown shows, Off for now and in no bar d
     'From 30 min before your next event · Watch bar, right; Forecast bar, left, then middle');
   c.off = true;
   S[settings.keyOf('calendar')] = settings.formatFields(c);
-  assert.equal(summary(S, 'calendar'), 'Off for now · Watch bar, right; Forecast bar, left, then middle');
+  assert.equal(summary(S, 'calendar'), 'Disabled · Watch bar, right; Forecast bar, left, then middle');
   assert.equal(page.wanted(S, EMERY, { id: 'calendar' }), false);
   c.off = false;
   c.showIn = [];
@@ -169,25 +169,28 @@ test('the dialog: its title, its intro and its rows in the canvas\'s order', () 
   const html = openDialog(alertsTab(), 'calendar');
   assert.ok(html.includes('id="esheet-ttl-countdown:countdownCalendar">Calendar<'));
   assert.ok(html.includes('<div class="intro">' + page.INTROS.calendar + '</div>'));
-  const order = ['Off for now', '>Show in<', 'Select the slots in the order', '>Show when<',
+  const order = ['>Disable<', '>Show in<', 'Select the slots in the order', '>Show when<',
     '<div class="lbl">While it’s on</div>', 'Remove countdown'];
+  order.forEach((text) => assert.ok(html.includes(text), text));
   order.slice(1).forEach((text, i) => assert.ok(html.indexOf(order[i]) < html.indexOf(text), order[i] + ' before ' + text));
   for (const kind of plugins.KINDS) {
     assert.ok(page.INTROS[kind.id] && page.SHOWS[kind.id], kind.id + ' has its words');
   }
 });
 
-test('Off for now: a tick that keeps the slots and settings, stored in the countdown', () => {
+test('Disable: a tick that keeps the slots and settings, stored in the countdown', () => {
   const p = alertsTab();
   openDialog(p, 'timer');
-  assert.ok(p.modal.innerHTML.includes('aria-checked="false" aria-label="Off for now"'));
+  assert.ok(p.modal.innerHTML.includes('<span class="lbl">Disable</span><span class="hint">Its slots and settings stay '
+    + 'as they are. WarnWeather doesn’t check its app while it’s disabled.</span>'));
+  assert.ok(p.modal.innerHTML.includes('aria-checked="false" aria-label="Disable"'));
   p.tapAction(page.ACTS.off, settings.keyOf('timer'), 'modal');
-  assert.ok(p.modal.innerHTML.includes('aria-checked="true" aria-label="Off for now"'));
+  assert.ok(p.modal.innerHTML.includes('aria-checked="true" aria-label="Disable"'));
   assert.equal(kept(p.S, 'timer').off, true);
   assert.deepEqual(kept(p.S, 'timer').showIn, kept({}, 'timer').showIn);
   p.doneDialog();
   assert.equal(p.stored().countdownTimer, '1');
-  assert.ok(p.scroll.innerHTML.includes('Off for now · Watch bar, left, then middle'));
+  assert.ok(p.scroll.innerHTML.includes('Disabled · Watch bar, left, then middle'));
 });
 
 test('Show in: a row for each bar the watch draws, the slots numbered in the order ticked', () => {

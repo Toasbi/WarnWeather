@@ -9,7 +9,7 @@
 // 'countdownTimer'). The countdown keeps its fields packed in that one setting (a hidden item
 // here, so it reaches the saved settings); the dialog's rows are page-only (uiOnly) mirrors of
 // them, which countdown-page.js fills from the packed fields at every render and whose change it
-// packs back. Its rows, in the canvas's order: Off for now; Values, its kind's presets, with
+// packs back. Its rows, in the canvas's order: Disable; Values, its kind's presets, with
 // Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems),
 // Show seconds and Bold under More options; Show in, the bars and their slots in the order
 // ticked, with Replace slot text under More options; Show when; then Updates, only where you
@@ -190,7 +190,7 @@ function dialogSection() {
         titleBy: {resolver: 'countdownTitle', args: KEY},
         introBy: {resolver: 'countdownIntro', args: KEY},
         items: [
-            // Off for now, a tick under the dialog's intro (the canvas, round 38).
+            // Disable, a tick under the dialog's intro (the canvas, rounds 38 and 41).
             {type: 'block', block: 'countdownOff', blockArgs: KEY}
         ].concat(valuesCard(), [
             // Its More options open by themselves while Replace slot text is off.

@@ -166,7 +166,7 @@ test('an entry that is over is not sent, while its check is under way', () => {
   assert.deepEqual(countdownSource.entriesNow(), []);
 });
 
-test('Off for now, or no slot ticked: the countdown reads nothing and sends nothing', () => {
+test('Disabled, or no slot ticked: the countdown reads nothing and sends nothing', () => {
   const settings = only('flights');
   const h = boot({ settings: settings });
   subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
@@ -186,11 +186,11 @@ test('Off for now, or no slot ticked: the countdown reads nothing and sends noth
   settings[settingsLib.keyOf('flights')] = '1';
   countdownSource.refresh();
   subsOf(h, FLIGHTS)[1].push(flight(NOON + 3 * HOUR));
-  assert.equal(h.changes, told, 'an answer under way when it went off goes nowhere');
+  assert.equal(h.changes, told, 'an answer under way when it was disabled goes nowhere');
   assert.deepEqual(countdownSource.entriesNow(), []);
 });
 
-test('the Calendar off for now: its subscription ends, and is made again once it is on', () => {
+test('the Calendar disabled: its subscription ends, and is made again once it is on', () => {
   const settings = only('calendar');
   const h = boot({ settings: settings });
   settings[settingsLib.keyOf('calendar')] = '1';
@@ -313,7 +313,7 @@ test('the settings page gets each countdown\'s value last heard, by kind; none o
   assert.deepEqual(values.calendar.items.map((item) => [item.to, item.end]), [[NOON + 10 * MIN, NOON + 20 * MIN]]);
   settings[settingsLib.keyOf('flights')] = '1';
   countdownSource.refresh();
-  assert.deepEqual(Object.keys(countdownSource.forPage()), ['calendar'], 'off for now: its plugin isn\'t read');
+  assert.deepEqual(Object.keys(countdownSource.forPage()), ['calendar'], 'disabled: its plugin isn\'t read');
   boot({ settings: settings, keepStorage: true, watchInfo: { platform: 'basalt' } });
   assert.deepEqual(countdownSource.forPage(), {}, 'none on a watch that shows no countdowns');
 });

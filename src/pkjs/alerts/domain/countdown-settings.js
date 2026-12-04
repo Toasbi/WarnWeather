@@ -7,7 +7,7 @@
 //                       starts with (countdown-plugins.js startingIds); '' for none.
 //   countdown<Kind>     Each kind's own fields, '!' between them, each '' for its default:
 //                         off!showIn!replace!seconds!bold!to!lead!whileOn!check!every!days!hours
-//                       off       '1': Off for now.
+//                       off       '1': disabled (Disable ticked).
 //                       showIn    Show in: '<bar>.<slots>' for each bar, ',' between them, the
 //                                 slots as digits in the order ticked ('top.01': the Watch bar's
 //                                 left and then its middle); '-' for none ticked.
@@ -232,7 +232,7 @@
      * A countdown the user keeps, its defaults filled in.
      * @typedef {Object} Countdown
      * @property {Object} kind Its kind (countdown-plugins.js).
-     * @property {boolean} off Off for now.
+     * @property {boolean} off Disabled (Disable ticked): it shows nowhere, and its plugin isn't read.
      * @property {Array<{bar: string, slots: number[]}>} showIn Show in: the bars and their slots in
      *   the order ticked; none for no slot ticked.
      * @property {boolean} replace Replace slot text.

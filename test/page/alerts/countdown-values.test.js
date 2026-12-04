@@ -119,7 +119,7 @@ test('the Values card: the presets as radio buttons, then under More options Cou
   + 'Show seconds and Bold', () => {
   const p = dialog('calendar');
   let html = p.modal.innerHTML;
-  inOrder(html, ['>Off for now<', '>Values<', '<div role="radiogroup" aria-label="Presets">',
+  inOrder(html, ['>Disable<', '>Values<', '<div role="radiogroup" aria-label="Presets">',
     'class="vtick rad on" role="radio" aria-checked="true"', '>Name and time left<', '>Name and start time<',
     '>Time left<', 'More options', '>Show in<']);
   assert.ok(!html.includes('>Count down to<'), 'folded under More options');
