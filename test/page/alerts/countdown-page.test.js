@@ -24,7 +24,7 @@ const checks = require('../../../src/pkjs/alerts/domain/countdown-checks.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { EMERY, alertsTab, openDialog } = require('../../helpers/countdown-page.js');
-const { HOUR, countdown, phoneChecks } = require('../../helpers/countdown-fixtures.js');
+const { HOUR, EVERY_DAY, countdown, phoneChecks } = require('../../helpers/countdown-fixtures.js');
 
 const PConf = global.PConf;
 
@@ -413,13 +413,12 @@ test('On a schedule\'s count: each run of its hours from its start, past midnigh
 test('On a schedule\'s count is the phone\'s own: its checks a day, or Automatic\'s with nothing coming where the saver holds its hours', () => {
   const DAY = 24 * HOUR;
   const day = new Date(2026, 11, 2).getTime();
-  const everyDay = [true, true, true, true, true, true, true];
   [[[[420, 510], [1020, 1110]], 900, null], [[[1320, 120]], 900, null], [[[1350, 30]], 3600, null],
     [[[1320, 120]], 900, [0, 420]], [[[360, 480]], 900, [0, 420]], [[[300, 360], [1080, 1140]], 900, [0, 420]],
     [[[1320, 120]], 900, [1380, 420]], [[[1200, 600]], 1200, [0, 420]], [[[300, 360]], 900, [0, 420]],
     [[[300, 360]], 900, [1080, 420]], [[[360, 540]], 900, [0, 420]], [[[300, 600]], 900, [1320, 420]],
     [[[300, 360], [1080, 1140]], 900, [1320, 420]]].forEach(([hours, every, sleep]) => {
-    const c = countdown('swissTrains', { hours: hours, every: every, days: everyDay });
+    const c = countdown('swissTrains', { hours: hours, every: every, days: EVERY_DAY });
     const phone = phoneChecks(c, null, sleep, day - 3 * DAY, day + DAY).filter((at) => at >= day).length;
     const n = page.scheduleChecks(c, sleep);
     assert.equal(phone, n || checks.quietChecks(sleep), JSON.stringify([hours, every, sleep]) + ': ' + n);

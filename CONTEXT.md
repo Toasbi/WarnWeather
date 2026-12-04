@@ -289,11 +289,14 @@ twelve hours at most; then its place in the text prints -- (`plugin-values.js` s
 slot's Look (its dialog's Look row) prints the Slot text alone, where a slot starts, with an icon
 id that loads no drawing (`status_line.h` STATUS_ICON_PLUGIN_TEXT); the text after the icon its
 Icon row picks (Icon + text); or that icon alone (Icon), which only a slot with a value the phone
-lists as on or off can take (`plugin-value-list.js` onOff). The Icon row is a grid of 41
-pictures: Switch, Wi-Fi and Bluetooth turn with the slot's first such value and show their off
-form while it is off, too old or not read; Plug, Phone, Calendar, Tide and the other slots' own
-drawings (the weather's, the sun's and the moon's, Health's) stay the same (`plugin-values.js`
-ICON_FORMS, iconId). The first value of an empty slot starts it on the Look and the icon
+lists as on or off can take (`plugin-value-list.js` onOff). The Icon row is a grid of 48
+pictures: Switch, Wi-Fi, Bluetooth and Stopwatch turn with the slot's first such value and show
+their off form while it is off, too old or not read (the Stopwatch's is a paused stopwatch);
+Plug, Phone, Calendar, Tide, the six countdown icons (Pomodoro, Flag, Plane, Train, Football,
+Parcel) and the other slots' own drawings (the weather's, the sun's and the moon's, Health's)
+stay the same (`plugin-values.js` ICON_FORMS, iconId). On a countdown alert's card, an icon that
+turns follows the countdown rather than a value: on while it runs, off while it is paused. The
+first value of an empty slot starts it on the Look and the icon
 WarnWeather picks for that value (Supported value), and where all of a slot's values are
 Supported values, its Bold waits under More options (Quick setup). Telemetry
 records how many slots, values and plugins, the Looks, the icons and the formats, never a

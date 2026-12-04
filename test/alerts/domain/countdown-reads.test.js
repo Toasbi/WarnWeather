@@ -8,7 +8,7 @@ const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const slots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
-const { MIN, HOUR, AT, S, countdown, hear, event, phoneChecks } = require('../../helpers/countdown-fixtures.js');
+const { MIN, HOUR, AT, EVERY_DAY, S, countdown, hear, event, phoneChecks } = require('../../helpers/countdown-fixtures.js');
 
 test('a read asks for the time counted to, the end, the rules\' and the pause\'s properties, and the card\'s', () => {
   assert.deepEqual(reads.requestOf(countdown('calendarEnhanced'), ['Calendar']), {
@@ -178,9 +178,8 @@ test('the hours: a range past midnight counts as its start\'s day; its end is fo
   assert.equal(reads.nextInHours(c, friday(12, 0)), friday(23, 0));
 });
 
-/** The Night battery saver's hours, 00:00 to 07:00, and every day of the week. */
+/** The Night battery saver's hours, 00:00 to 07:00. */
 const SAVER = [0, 420];
-const EVERY_DAY = [true, true, true, true, true, true, true];
 /** @param {number} d A day of December 2026. @param {number} h Its hour. @param {number} [m] Its minute. @returns {number} The instant. */
 const dec = (d, h, m) => new Date(2026, 11, d, h, m || 0).getTime();
 

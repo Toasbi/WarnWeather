@@ -4,9 +4,10 @@
 // the settings page (docs/adr/0010): a countdown at its defaults (countdown), an event of an answer
 // as the adapter hands it over (event), what a countdown keeps of an answer (hear), a value as the
 // phone keeps it and the settings page gets it (keptValue, keptEvent), the settings whose
-// countdown's text card is one of its kind's presets (presetSettings), and the checks the phone
-// makes of a countdown in a span (phoneChecks). Times are built on the phone's calendar
-// (new Date(y, m, d, h, min)), as a countdown's days and hours are.
+// countdown's text card is one of its kind's presets (presetSettings), the checks the phone
+// makes of a countdown in a span (phoneChecks), and On a schedule's days all picked (EVERY_DAY).
+// Times are built on the phone's calendar (new Date(y, m, d, h, min)), as a countdown's days and
+// hours are.
 'use strict';
 const reads = require('../../src/pkjs/alerts/domain/countdown-reads.js');
 const settingsLib = require('../../src/pkjs/alerts/domain/countdown-settings.js');
@@ -18,6 +19,8 @@ const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 /** Monday 30 November 2026, 9:00 on the phone's calendar. */
 const AT = new Date(2026, 10, 30, 9, 0).getTime();
+/** On a schedule's days, every day of the week picked (countdown-settings.js days). */
+const EVERY_DAY = Object.freeze([true, true, true, true, true, true, true]);
 
 /** @param {number} ms An instant. @returns {number} It in seconds, as a plugin's time reading holds it. */
 const S = (ms) => ms / 1000;
@@ -123,4 +126,5 @@ function phoneChecks(c, value, sleep, from, to) {
   return out;
 }
 
-module.exports = { MIN, HOUR, AT, S, countdown, hear, event, keptValue, keptEvent, presetSettings, phoneChecks };
+module.exports = { MIN, HOUR, AT, EVERY_DAY, S, countdown, hear, event, keptValue, keptEvent, presetSettings,
+  phoneChecks };

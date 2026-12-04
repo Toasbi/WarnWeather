@@ -56,13 +56,11 @@ var sourcePlan = require('../../weather/domain/source-plan.js');
 // Open-Meteo's weather model, while it is the Provider (openMeteoModel below).
 var openMeteoModels = require('../../weather/domain/open-meteo-models.js');
 // countdownsOf / wanted — the countdown alerts the user keeps, and those the phone reads and
-// sends (on, with a slot ticked), read as the phone reads them.
+// sends (on, with a slot ticked), read as the phone reads them; SECONDS — Show seconds' values.
 var countdownSettings = require('../../alerts/domain/countdown-settings.js');
 // OWN_CALENDAR and CHECKS — the Pebble app's own calendar, the one kind reported, and Check
 // when's modes.
 var countdownPlugins = require('../../alerts/domain/countdown-plugins.js');
-// SECONDS — Show seconds' codes, as the wire names them.
-var countdownWire = require('../../alerts/domain/countdown-wire.js');
 
 // The format codes a Plugin value keeps but Auto (''), each once, in value-format.js FORMATS'
 // order (a time's 'd' and a day's are one code): this app's own choices.
@@ -72,10 +70,12 @@ var PLUGIN_VALUE_FORMATS = Object.keys(valueFormat.FORMATS).reduce(function (cod
     }));
 }, []);
 
-// Show seconds' codes but Never, in the row's order (countdown-wire.js SECONDS): the ones that
-// count in seconds, this app's own words.
-var COUNTDOWN_SECONDS = Object.keys(countdownWire.SECONDS).filter(function (code) {
-    return code !== 'never';
+// Show seconds' values but Never, in the row's order (countdown-settings.js SECONDS): the ones
+// that count in seconds, this app's own words.
+var COUNTDOWN_SECONDS = Object.keys(countdownSettings.SECONDS).map(function (code) {
+    return countdownSettings.SECONDS[code];
+}).filter(function (seconds) {
+    return seconds !== 'never';
 });
 
 // The Show unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has three more:

@@ -11,6 +11,7 @@ const {
   storage, MIN, HOUR, NOON, CALENDAR, at, text, answer, calendar, captureLog, boot
 } = require('../../helpers/countdown-host.js');
 const { fakePebble, permissionQueries } = require('../../helpers/plugin-host.js');
+const { EVERY_DAY } = require('../../helpers/countdown-fixtures.js');
 
 const countdownSource = require('../../../src/pkjs/alerts/adapter/countdown-source.js');
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
@@ -192,7 +193,7 @@ test('in the Night battery saver\'s hours: no check unless the countdown shows t
 test('On a schedule, a check the Night battery saver holds back waits for its hours outside the saver\'s', () => {
   const SWISS = plugins.kindOf('swissTrains').plugin;
   const trains = Object.assign(settingsLib.countdownOf({}, 'swissTrains'), { every: 900,
-    days: [true, true, true, true, true, true, true], hours: [[300, 360], [1080, 1140]] });
+    days: EVERY_DAY, hours: [[300, 360], [1080, 1140]] });
   const settings = Object.assign({ sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '7',
     [settingsLib.keyOf('swissTrains')]: settingsLib.formatFields(trains) }, only('swissTrains'));
   const h = boot({ settings: settings, clock: new Date(2026, 10, 30, 18, 50).getTime() });
@@ -209,7 +210,7 @@ test('On a schedule, a check the Night battery saver holds back waits for its ho
 test('On a schedule, a phone side that starts again after a gap checks in its hours, or as the countdown shows in them', () => {
   const SWISS = plugins.kindOf('swissTrains').plugin;
   const trains = Object.assign(settingsLib.countdownOf({}, 'swissTrains'), { every: 900,
-    days: [true, true, true, true, true, true, true], hours: [[300, 360], [1080, 1140]] });
+    days: EVERY_DAY, hours: [[300, 360], [1080, 1140]] });
   const settings = Object.assign({ sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '7',
     [settingsLib.keyOf('swissTrains')]: settingsLib.formatFields(trains) }, only('swissTrains'));
   const thursday = (h, m) => new Date(2026, 11, 3, h, m || 0).getTime();
