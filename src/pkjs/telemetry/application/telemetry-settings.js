@@ -55,6 +55,14 @@ var weatherTabModel = require('../../weather/domain/weather-tab-model.js');
 var sourcePlan = require('../../weather/domain/source-plan.js');
 // Open-Meteo's weather model, while it is the Provider (openMeteoModel below).
 var openMeteoModels = require('../../weather/domain/open-meteo-models.js');
+// countdownsOf / wanted — the countdown alerts the user keeps, and those the phone reads and
+// sends (on, with a slot ticked), read as the phone reads them.
+var countdownSettings = require('../../alerts/domain/countdown-settings.js');
+// OWN_CALENDAR and CHECKS — the Pebble app's own calendar, the one kind reported, and Check
+// when's modes.
+var countdownPlugins = require('../../alerts/domain/countdown-plugins.js');
+// SECONDS — Show seconds' codes, as the wire names them.
+var countdownWire = require('../../alerts/domain/countdown-wire.js');
 
 // The format codes a Plugin value keeps but Auto (''), each once, in value-format.js FORMATS'
 // order (a time's 'd' and a day's are one code): this app's own choices.
@@ -63,6 +71,12 @@ var PLUGIN_VALUE_FORMATS = Object.keys(valueFormat.FORMATS).reduce(function (cod
         return code !== '' && codes.indexOf(code) === -1;
     }));
 }, []);
+
+// Show seconds' codes but Never, in the row's order (countdown-wire.js SECONDS): the ones that
+// count in seconds, this app's own words.
+var COUNTDOWN_SECONDS = Object.keys(countdownWire.SECONDS).filter(function (code) {
+    return code !== 'never';
+});
 
 // The Show unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has three more:
 // pressure, rain countdown and dew point read the same on every 2.6 watch).
@@ -326,6 +340,60 @@ function pluginCount(values) {
 }
 
 /**
+ * The countdown alerts the watch is sent, on a watch that shows them: each the user keeps that is
+ * on with a slot ticked (countdown-settings.js wanted), as the phone reads them
+ * (countdown-source.js wanted). The settings alone, whatever the Pebble app can read.
+ * @param {Object} settings Settings.
+ * @param {{countdowns: boolean}} env What the watch can show (platform.js computeEnv).
+ * @returns {?Array<Object>} The countdowns (countdown-settings.js Countdown), in the Alerts tab's
+ *   order; null on a watch that shows none.
+ */
+function shownCountdowns(settings, env) {
+    return env.countdowns ? countdownSettings.countdownsOf(settings).filter(countdownSettings.wanted) : null;
+}
+
+/**
+ * @param {Object} countdown A countdown.
+ * @returns {boolean} Whether it is the Calendar countdown: the Pebble app's own calendar, which
+ *   names no other app.
+ */
+function isOwnCalendar(countdown) {
+    return countdown.kind.plugin === countdownPlugins.OWN_CALENDAR;
+}
+
+/**
+ * The Looks the countdowns take (each text card's Look row: plugin-values.js lookOf).
+ * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
+ * @returns {string} takenInOrder's.
+ */
+function countdownLooks(countdowns) {
+    return takenInOrder(pluginValues.LOOKS, countdowns.map(function (countdown) {
+        return pluginValues.lookOf(countdown.text);
+    }));
+}
+
+/**
+ * The Show seconds the countdowns count in seconds with (COUNTDOWN_SECONDS: all but Never).
+ * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
+ * @returns {string} takenInOrder's.
+ */
+function countdownSeconds(countdowns) {
+    return takenInOrder(COUNTDOWN_SECONDS, countdowns.map(function (countdown) { return countdown.seconds; }));
+}
+
+/**
+ * The Check when the countdowns that have one take (countdown-plugins.js CHECKS): not the
+ * timers', which always check by themselves, nor the Calendar's, which the Pebble app pushes.
+ * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
+ * @returns {string} takenInOrder's.
+ */
+function countdownChecks(countdowns) {
+    return takenInOrder(countdownPlugins.CHECKS, countdowns.filter(function (countdown) {
+        return countdown.kind.updates;
+    }).map(function (countdown) { return countdown.check; }));
+}
+
+/**
  * Build a compact, allowlisted settings snapshot for telemetry.
  *
  * @param {Object} settings Clay settings object.
@@ -352,6 +420,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // (status-lines.js wantedPluginValues), on every watch but aplite, which has no such slot.
     var pluginSlots = isAplite ? null : readingSlots(safe, statusLines.wantedPluginValues(safe, watchInfo));
     var pluginRead = pluginSlots ? readValues(pluginSlots) : null;
+    // The countdown alerts the watch is sent, on a watch that shows them (platform.js
+    // isCountdownPlatform: emery for now); null on every other.
+    var countdowns = shownCountdowns(safe, env);
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
     var onDemandCode = onDemand.telemetryCode(safe, env);
@@ -546,6 +617,19 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         pluginValueFormats: pluginRead
             ? takenInOrder(PLUGIN_VALUE_FORMATS, pluginRead.map(function (value) { return value.format; }))
             : undefined,
+        // The countdown alerts the watch is sent (shownCountdowns: on, with a slot ticked): how
+        // many, whether the Calendar countdown is one (the Pebble app's own calendar, the one kind
+        // reported), and the Looks they take, the Show seconds they count in seconds with and the
+        // Check when of those that have one, each once. The settings alone, as with the Plugin
+        // value slots. Counts and this app's own codes only: never another kind, since which apps
+        // a user has is theirs, nor a plugin, a value, an entry, an event's name or the words of a
+        // text card. Absent on a watch that shows no countdowns (all but emery for now).
+        // Lockstep with handler.ts -- deploy it first.
+        countdowns: countdowns ? countdowns.length : undefined,
+        countdownCalendar: countdowns ? countdowns.some(isOwnCalendar) : undefined,
+        countdownLooks: countdowns ? countdownLooks(countdowns) : undefined,
+        countdownSeconds: countdowns ? countdownSeconds(countdowns) : undefined,
+        countdownChecks: countdowns ? countdownChecks(countdowns) : undefined,
         // The Battery item's warn level as STORED (5-30 in 5s from an emery page,
         // 10/20/30 elsewhere), not the level the watch rounds it to; and its look.
         batteryLowLevel: toIntOrUndefined(safe.batteryLowLevel),

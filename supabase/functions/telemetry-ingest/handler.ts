@@ -211,6 +211,21 @@ const settingsSchema = z
     pluginValueValues: z.number().int().min(0).max(84).optional(),
     pluginValuePlugins: z.number().int().min(0).max(84).optional(),
     pluginValueFormats: z.string().optional(),
+    // The countdown alerts the watch is sent (3.7.0, src/pkjs/alerts/domain/countdown-settings.js):
+    // how many are on with a slot ticked (one of each kind at most: 12), whether the Calendar
+    // countdown is one (the Pebble app's own calendar, the one kind named), and the Looks they
+    // take ('both', 'text', 'icon'), the Show seconds they count in seconds with ('lastMinute',
+    // 'always') and the Check when of those that have one ('auto', 'schedule', 'always'), each
+    // once, comma separated: the app's own codes. Never another kind, plugin, value, entry or
+    // name: which apps a user has is theirs. Absent on every watch but emery for now. z.string()
+    // per threshPhoneBatteryBoldMode's rule above, so a code added later passes.
+    // DEPLOY-ORDERING: ship this function before the app release that sends them, or the strip
+    // step drops them silently.
+    countdowns: z.number().int().min(0).max(12).optional(),
+    countdownCalendar: z.boolean().optional(),
+    countdownLooks: z.string().optional(),
+    countdownSeconds: z.string().optional(),
+    countdownChecks: z.string().optional(),
     // The Battery item's warn level as stored (a percentage) and its look ('icon' /
     // 'value'); z.string() per threshPhoneBatteryBoldMode's rule above.
     batteryLowLevel: z.number().int().min(0).max(100).optional(),

@@ -449,6 +449,67 @@ test('snapshot reports how many values the Plugin value slots read, from how man
   });
 });
 
+// The countdown alerts the watch is sent (countdown-settings.js wanted: on, with a slot ticked),
+// on a watch that shows them (platform.js isCountdownPlatform: emery for now): how many, whether
+// the Calendar countdown is one, and the Looks, Show seconds and Check when they take. Counts and
+// the app's own codes: no other kind, plugin, value or word of a text card leaves the phone.
+// Lockstep with the Deno .strip() schema.
+const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+const countdownPlugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+const { countdown } = require('../../helpers/countdown-fixtures.js');
+const COUNTDOWN_FIELDS = ['countdowns', 'countdownCalendar', 'countdownLooks', 'countdownSeconds', 'countdownChecks'];
+/**
+ * @param {Object<string, Object>} kept The countdowns kept, by their kinds' ids: each the fields
+ *   that change it (countdown-settings.js Countdown), and `look`, its text card's Look row.
+ * @returns {Object} The settings that keep them so, as the settings page stores them.
+ */
+function countdownsKept(kept) {
+  const settings = { [countdownSettings.LIST_KEY]: countdownSettings.formatList(Object.keys(kept)) };
+  Object.keys(kept).forEach((id) => {
+    const { look, ...fields } = kept[id];
+    const key = countdownSettings.keyOf(id);
+    settings[key] = countdownSettings.formatFields(countdown(id, fields));
+    if (look) { settings[pluginValueKeys(key).look] = look; }
+  });
+  return settings;
+}
+
+test('snapshot reports the countdowns the watch is sent, the Calendar among them, their Looks, seconds and checks', () => {
+  const report = (settings, watchInfo) => {
+    const snap = buildSettingsSnapshot(settings, watchInfo || { platform: 'emery' });
+    return COUNTDOWN_FIELDS.map((key) => snap[key]);
+  };
+  assert.deepEqual(report({}), [7, true, 'both', 'lastMinute', 'auto,always'], 'the seven a new install starts with');
+  const kept = countdownsKept({ timer: { seconds: 'never' }, calendar: { look: 'icon' }, flights: { look: 'text' },
+    swissTrains: {}, tide: { off: true, seconds: 'always' }, ukGrid: { showIn: [], seconds: 'always' } });
+  assert.deepEqual(report(kept), [4, true, 'both,text,icon', 'lastMinute', 'auto,schedule'],
+    'none disabled or with no slot ticked; Never counts in no seconds');
+  assert.deepEqual(report(countdownsKept({ calendar: { off: true }, flights: { seconds: 'always' } })),
+    [1, false, 'both', 'always', 'auto'], 'the Calendar disabled');
+  assert.deepEqual(report(countdownsKept({ timer: { check: 'always' }, pomodoro: {}, calendar: {} })),
+    [3, true, 'both', 'lastMinute', ''], 'the timers check by themselves and the Pebble app pushes the Calendar');
+  assert.deepEqual(report(countdownsKept({})), [0, false, '', '', ''], 'none kept');
+  [{ platform: 'aplite' }, { platform: 'basalt' }, { platform: 'chalk' }, { platform: 'diorite' },
+    { platform: 'flint' }, {}].forEach((watchInfo) => {
+    assert.deepEqual(report(kept, watchInfo), COUNTDOWN_FIELDS.map(() => undefined),
+      (watchInfo.platform || 'an unknown watch') + ' shows no countdowns');
+  });
+  const all = {};
+  countdownPlugins.KINDS.forEach((kind) => { all[kind.id] = {}; });
+  const sent = JSON.stringify(buildSettingsSnapshot(Object.assign(countdownsKept(all),
+    { [pluginValueKeys(countdownSettings.keyOf('flights')).text]: 'Grandma\'s flight {1}' }), { platform: 'emery' }));
+  countdownPlugins.KINDS.forEach((kind) => {
+    [kind.plugin, kind.id, kind.name].filter((part) => COUNTDOWN_FIELDS.join().indexOf(part) === -1).forEach((part) => {
+      assert.equal(sent.indexOf(part), -1, part + ' stays on the phone');
+    });
+  });
+  assert.equal(sent.indexOf('Grandma'), -1, 'nothing typed leaves the phone');
+  const fields = ingestSettingsSchema().fields;
+  assert.deepEqual(COUNTDOWN_FIELDS.map((key) => fields[key]), ['z.number().int().min(0).max('
+    + countdownPlugins.KINDS.length + ').optional()', 'z.boolean().optional()', 'z.string().optional()',
+  'z.string().optional()', 'z.string().optional()'], 'in handler.ts, at most one of each kind');
+});
+
 test('buildSettingsSnapshot includes radarMode (default graph)', () => {
   assert.strictEqual(buildSettingsSnapshot({ radarMode: 'status' }).radarMode, 'status');
   assert.strictEqual(buildSettingsSnapshot({}).radarMode, 'graph');
@@ -731,6 +792,14 @@ HEAVIEST_PLUGIN_SLOTS.forEach((slot, i) => {
     .map((at) => '00000000-0000-4000-8000-' + String(at).padStart(12, '0') + '!plugin/item/value!1!'
       + FORMAT_CODES[at % FORMAT_CODES.length]).join('~');
 });
+// Every countdown kept and on but the Calendar, so their count takes two digits and the Calendar's
+// field its longer false; between them every Look, both Show seconds that count in seconds, and
+// every Check when (their kinds' own).
+const HEAVIEST_COUNTDOWNS = {};
+countdownPlugins.KINDS.forEach((kind) => { HEAVIEST_COUNTDOWNS[kind.id] = {}; });
+Object.assign(HEAVIEST_COUNTDOWNS, { calendar: { off: true }, flights: { look: 'text' }, tide: { look: 'icon' },
+  laLiga: { seconds: 'always' } });
+Object.assign(HEAVIEST_SETTINGS, countdownsKept(HEAVIEST_COUNTDOWNS));
 // The same watch on a custom layout: the six custom fields report too, each on its
 // widest realistic number (three views, every one with a stacked order and a non-zero
 // ext). This is the snapshot with a value in every field but aplite's three.
@@ -1204,7 +1273,9 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // headroom 555. Later fields made it 3694 of 4096, headroom 402. The Icon row's 41 icons (the
 // fixture's eight slots on the longest names they can draw) made it 3740 of 4096, headroom 356.
 // The values those slots read, the plugins and the formats (four values in each slot, each of its
-// own plugin, every format between them) made it 3841 of 4096, headroom 255.
+// own plugin, every format between them) made it 3841 of 4096, headroom 255. The countdowns (every
+// kind kept and on but the Calendar, every Look, both Show seconds that count and every Check when
+// between them) made it 3997 of 4096, headroom 99.
 test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYTES', () => {
   const cap = Number(/const MAX_SETTINGS_BYTES = (\d+)/.exec(ingestSettingsSchema().ts)[1]);
   assert.equal(cap, 4096, 'read the cap from the function, do not pin a stale copy here');
@@ -1231,6 +1302,9 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   assert.deepEqual([settings.pluginValueValues, settings.pluginValuePlugins, settings.pluginValueFormats],
     [HEAVIEST_PLUGIN_SLOTS.length * HEAVIEST_VALUES, HEAVIEST_PLUGIN_SLOTS.length * HEAVIEST_VALUES,
       FORMAT_CODES.join(',')], 'every value reports, each of its own plugin, with every format but Auto');
+  assert.deepEqual(COUNTDOWN_FIELDS.map((key) => settings[key]),
+    [countdownPlugins.KINDS.length - 1, false, 'both,text,icon', 'lastMinute,always', 'auto,schedule,always'],
+    'every countdown but the Calendar reports, with every Look, both Show seconds that count and every Check when');
 
   // Measured as the ingest measures it: JSON.stringify(batch.settings).length.
   const header = JSON.stringify(settings).length;

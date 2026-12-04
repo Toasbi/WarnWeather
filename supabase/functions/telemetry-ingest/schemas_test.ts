@@ -124,6 +124,24 @@ Deno.test("the Plugin value fields are accepted and kept", () => {
   }
 });
 
+// The countdown alerts' fields: a count, a boolean and the app's own codes, never another kind,
+// plugin or name. The count refuses what no phone sends (more countdowns than kinds, one of each);
+// the codes are strings, so a Look, a Show seconds or a Check when added later passes.
+Deno.test("the countdown fields are accepted and kept", () => {
+  const countdowns = {
+    countdowns: 12, countdownCalendar: false, countdownLooks: "both,text,icon",
+    countdownSeconds: "lastMinute,always", countdownChecks: "auto,schedule,always",
+  };
+  assertEquals(storedSettings(countdowns), countdowns);
+  assertEquals(storedSettings({ countdowns: 0, countdownLooks: "", countdownSeconds: "", countdownChecks: "" }),
+    { countdowns: 0, countdownLooks: "", countdownSeconds: "", countdownChecks: "" });
+  assertEquals(storedSettings({ countdownChecks: "later" }), { countdownChecks: "later" });
+  for (const settings of [{ countdowns: 13 }, { countdowns: -1 }, { countdowns: 1.5 },
+    { countdownCalendar: "true" }, { countdownLooks: 3 }, { countdownSeconds: ["always"] }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // The Weather tab fields: a toggle, an age in whole days and a count of saved places. The
 // count has no max, so a page that saves more places is no 400; what no phone sends is.
 Deno.test("the Weather tab fields are accepted and kept", () => {
