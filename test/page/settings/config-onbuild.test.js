@@ -15,7 +15,7 @@ function loadContext(store, platform) {
 }
 
 test('onLoad resets transient toggles to false', function () {
-    var store = { fetch: true, devStatsClear: true, reset: true, fetchNoticeAck: true };
+    var store = { fetch: true, devStatsClear: true, reset: true, fetchNoticeAck: true, featureTipsAck: true };
     var ctx = { get: function (k) { return store[k]; }, set: function (k, v) { store[k] = v; }, getInitial: function (k) { return store[k]; } };
     OB.onLoad(ctx);
     assert.equal(store.fetch, false);
@@ -25,6 +25,8 @@ test('onLoad resets transient toggles to false', function () {
     // fetchNoticeAck is a one-shot dismiss signal; a stale true must never survive
     // to the next open (would auto-dismiss the notice panel on load).
     assert.equal(store.fetchNoticeAck, false);
+    // Likewise the new-features card's Got it: a stale true would mark the tips seen at the next close.
+    assert.equal(store.featureTipsAck, false);
 });
 
 test('onLoad derives locationMode from the stored location', function () {
@@ -206,6 +208,17 @@ test('onSubmit leaves the interval alone when the Rainbow guard is off, it fits,
     var shared = rainbowCtx({ radarProvider: 'rainbow' });
     OB.onSubmit(shared.ctx);
     assert.equal(shared.store.fetchIntervalMin, '5', '"Rainbow (limited)": the shared radar bills the user nothing');
+});
+
+test('onSubmit snaps an interval off the ladder while the Rainbow guard is on, and keeps it while it is off', function () {
+    // 4 min is no step of the ladder (an old or hand-edited setting): 11,160 calls a month, over
+    // the plan. With the guard on Save stores the item default; with it off the page only warns.
+    var on = rainbowCtx({ fetchIntervalMin: '4' });
+    OB.onSubmit(on.ctx);
+    assert.equal(on.store.fetchIntervalMin, '15', 'guard on');
+    var off = rainbowCtx({ fetchIntervalMin: '4', rainbowFitBudget: false });
+    OB.onSubmit(off.ctx);
+    assert.equal(off.store.fetchIntervalMin, '4', 'guard off');
 });
 
 test('onSubmit fits to every active guard: weather on tomorrow.io beside the Rainbow key keeps 5 min', function () {

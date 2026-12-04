@@ -690,7 +690,7 @@ test('the Status bars preview and the Night hours reach the page, in dependency 
   [".displayResolvers.register('nightHoursValue'", ".displayResolvers.register('nightHoursSeparate'",
     ".onChange.register('nightHoursSync'", ".onChange.register('nightHoursMode'",
     ".hintResolvers.register('nightHoursHint'", ".hintResolvers.register('nightFeatureHint'",
-    '.hooks.onSubmit('].forEach((needle) =>
+    '.hooks.onSubmit(' + localName(part, 'onSubmit') + ')'].forEach((needle) =>
     assert.ok(part.indexOf(needle) !== -1, 'night-hours.js\'s part of the generated page lacks ' + needle));
 });
 
