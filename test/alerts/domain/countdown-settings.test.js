@@ -256,6 +256,21 @@ test('a preset shows the kind\'s icon where the watch draws it, else the text al
   assert.equal(timer.icon, '');
 });
 
+test('a countdown\'s own settings: its setting and its text card\'s, each set, which it is read from as it is', () => {
+  const keys = catalog.pluginValueKeys(settingsLib.keyOf('calendar'));
+  const S = { countdownCalendar: '!top.2', countdownTimer: '1', countdownList: 'calendar', statusTopLeft: 'battery' };
+  S[keys.text] = '{1}';
+  S[keys.values] = slots.formatValues(settingsLib.presetSlot(plugins.kindOf('calendar'), 2).values);
+  S[keys.look] = undefined;
+  S[keys.every] = '60';
+  assert.deepEqual(settingsLib.ownSettings(S, 'calendar'),
+    { countdownCalendar: '!top.2', [keys.text]: '{1}', [keys.values]: S[keys.values] });
+  assert.deepEqual(settingsLib.countdownOf(settingsLib.ownSettings(S, 'calendar'), 'calendar'),
+    settingsLib.countdownOf(S, 'calendar'));
+  assert.deepEqual(settingsLib.ownSettings(null, 'calendar'), {});
+  assert.deepEqual(settingsLib.ownSettings({}, 'tide'), {});
+});
+
 test('a countdown is read only while it may show: enabled, with a slot ticked', () => {
   const c = settingsLib.countdownOf({}, 'timer');
   assert.equal(settingsLib.wanted(c), true);

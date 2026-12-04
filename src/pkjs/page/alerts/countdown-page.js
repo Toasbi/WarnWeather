@@ -32,10 +32,15 @@
 // the entry is an event that's on, the presets and the text card's line of what the watch shows
 // read as the watch draws it: While it's on's card in their place (drawnFor, CARD_OWNER drawnOf).
 //
+// A countdown whose source the Pebble app asks a permission for (countdown-plugins.js permission:
+// its Calendar's) has its plugin read over the page's line while its dialog is open and it is on
+// (askRead): the Pebble app asks for the permission under the page, as the user turns it on, and
+// the read is the countdown's last reading.
+//
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings page
 // (scripts/build-config-page.js APP_FILES, after countdown-settings.js, countdown-text.js,
 // value-format.js, plugin-value-text.js, on-demand.js, screens.js, value-cards.js,
-// plugin-value-page.js and alerts-page.js, which it binds while its body runs;
+// phone-messages.js, plugin-value-page.js and alerts-page.js, which it binds while its body runs;
 // window.CountdownPage). INJECTED_USERDATA is the page's global, set before the scripts run (Node
 // tests set global.INJECTED_USERDATA).
 /* global INJECTED_USERDATA */
@@ -58,6 +63,7 @@
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
     var valueCards = node ? require('../status-bars/value-cards.js') : window.ValueCards;
     var pluginValuePage = node ? require('../status-bars/plugin-value-page.js') : window.PluginValuePage;
+    var phoneMessages = node ? require('../settings/phone-messages.js') : window.PhoneMessages;
 
     var KINDS = plugins.KINDS;
     var keyOf = settings.keyOf;
@@ -855,6 +861,13 @@
     }
 
     /**
+     * @returns {?Object} The page's userData (INJECTED_USERDATA), read at call time; null for none.
+     */
+    function userData() {
+        return (typeof INJECTED_USERDATA !== 'undefined' && INJECTED_USERDATA) || null;
+    }
+
+    /**
      * A countdown's value as its plugin was last heard on the phone (countdown-reads.js valueOf's:
      * {source, at, validUntil, items}), handed over as the page opened (userData.countdownValues:
      * plugin-value-page.js loadPlugins, countdown-source.js forPage), read at call time.
@@ -862,7 +875,7 @@
      * @returns {?Object} The value; null for none.
      */
     function heardOf(kind) {
-        var values = ((typeof INJECTED_USERDATA !== 'undefined' && INJECTED_USERDATA) || {}).countdownValues;
+        var values = (userData() || {}).countdownValues;
         var value = values && typeof values === 'object' && Object.prototype.hasOwnProperty.call(values, kind.id)
             ? values[kind.id] : null;
         return value && typeof value.at === 'number' && Array.isArray(value.items) ? value : null;
@@ -961,6 +974,47 @@
     var CARD_OWNER = { words: CARD_WORDS, capOf: cardCap, itemOf: cardItem, nameOf: cardName, footOf: cardFoot,
         readingOf: cardReading, drawnOf: cardDrawn };
     KINDS.forEach(function (kind) { pluginValuePage.addOwner(keyOf(kind.id), CARD_OWNER); });
+
+    // The page's reads of a countdown's plugin (askRead), for the userData they came beside: the
+    // kinds asked, so each is read once a page visit.
+    var asks = { ud: null, kinds: {} };
+
+    /**
+     * Have the phone read a countdown's plugin now (page-messages.js countdownRead,
+     * countdown-page-read.js), where the Pebble app asks the user for a permission to read its
+     * source (countdown-plugins.js permission: its Calendar's): it asks at that read, under this
+     * page, not with a notification on the phone and the watch at the read after Save. At a render
+     * while the countdown's dialog is open and it is on (countdown-settings.js wanted: enabled,
+     * with a slot ticked): as its dialog opens, and as the user turns it on there (its first slot
+     * ticked, Disable cleared, or as it is added). Once a page visit for each kind, only where the
+     * page has a line to the phone. The answer is the countdown's last reading
+     * (userData.countdownValues) and the page draws again; a failure leaves the reading it had.
+     * @param {{S: Object, env: Object, dialog: ?string}} ctx The render (PConf.hooks.onRender):
+     *   dialog, the root of the dialogs open ('countdown:countdownCalendar').
+     * @returns {void}
+     */
+    function askRead(ctx) {
+        var ud = userData();
+        var key = typeof ctx.dialog === 'string' && ctx.dialog.indexOf(DIALOG + ':') === 0
+            ? ctx.dialog.slice(DIALOG.length + 1) : null;
+        var countdown = key ? countdownAt(ctx.S, key) : null;
+        var kind = countdown ? countdown.kind : null;
+        var line;
+        if (!ud || !kind || !kind.permission || !settings.wanted(countdown)) { return; }
+        if (asks.ud !== ud) { asks = { ud: ud, kinds: {} }; }
+        line = phoneMessages.shared();
+        if (asks.kinds[kind.id] || !line.available()) { return; }
+        asks.kinds[kind.id] = true;
+        line.ask({ type: 'countdownRead', kind: kind.id, settings: settings.ownSettings(ctx.S, kind.id) },
+            function (answer) {
+                var values;
+                if (typeof answer.at !== 'number' || !Array.isArray(answer.items)) { return; }
+                values = ud.countdownValues && typeof ud.countdownValues === 'object' ? ud.countdownValues : {};
+                values[kind.id] = answer;
+                ud.countdownValues = values;
+                pluginValuePage.drawAgain();
+            });
+    }
 
     /**
      * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
@@ -1683,6 +1737,7 @@
     }
     if (PConf && PConf.hooks) {
         PConf.hooks.onRender(syncMirrors);
+        PConf.hooks.onRender(askRead);
     }
 
     var api = {
@@ -1699,7 +1754,7 @@
         presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
         toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, cardCap: cardCap, cardName: cardName,
         cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
-        updatesFoot: updatesFoot, cardReading: cardReading, readLine: readLine
+        updatesFoot: updatesFoot, cardReading: cardReading, readLine: readLine, askRead: askRead
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.CountdownPage = api; }

@@ -1,0 +1,173 @@
+// test/page/alerts/countdown-read.test.js — the settings page has a countdown's plugin read while
+// it is open (countdown-page.js askRead; the phone's end is alerts/adapter/countdown-page-read.js),
+// where the Pebble app asks the user for a permission to read its source (the Calendar's), so it
+// asks under the page as the user turns the countdown on: as its dialog opens while it is on, its
+// first slot ticked, Disable cleared, or as it is added. Once a page visit, never for another
+// kind, nor at the page's opening, nor at another edit, nor while it is disabled or in no slot. The
+// answer is the countdown's last reading, which its presets show.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../../../src/pkjs/lib/color.js');
+require('../../../src/pkjs/config-ui/lib/show-when.js');
+require('../../../src/pkjs/config-ui/lib/engine.js');
+require('../../../src/pkjs/config-ui/lib/ui.js');
+const page = require('../../../src/pkjs/page/alerts/countdown-page.js');
+const countdownSchema = require('../../../src/pkjs/page/alerts/countdown-schema.js');
+const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { reading } = require('../../helpers/plugin-host.js');
+
+const MIN = 60 * 1000;
+const CALENDAR = settings.keyOf('calendar');
+
+/**
+ * The real settings page on an emery whose Pebble app reads plugins, the Alerts tab in front, with
+ * a line to the phone side (page/settings/phone-messages.js reads the page's Pebble object at each
+ * question): a ping is answered, and each other message with what answer gives for it. The
+ * plugins are in its userData, so the page asks for no list, unless userData says otherwise.
+ * @param {Object} [cfg] Stored settings.
+ * @param {function(Object): (Object|Promise<Object>)} [answer] The answer to a message;
+ *   PERMISSION_DENIED where none.
+ * @param {Object} [userData] The page's userData ({plugins: []}).
+ * @returns {{p: Object, asked: Array<Object>}} The page (test/helpers/page-harness.js) and the
+ *   messages it sends, as the phone side gets them (JSON).
+ */
+function alertsTab(cfg, answer, userData) {
+  const p = bootGeneratedPage(Object.assign({ provider: 'dwd' }, cfg || {}), 'emery',
+    { env: { plugins: true }, userData: userData || { plugins: [] } });
+  const asked = [];
+  p.window.setInterval = setInterval;
+  p.window.clearInterval = clearInterval;
+  p.window.Pebble = { sendMessage: (target, message) => {
+    if (message.type === 'ping') { return Promise.resolve({ ok: true }); }
+    asked.push(JSON.parse(JSON.stringify(message)));
+    return Promise.resolve(answer ? answer(message) : { error: 'PERMISSION_DENIED' });
+  } };
+  p.clickTab('alerts');
+  return { p, asked };
+}
+
+/** @returns {Promise<void>} Once the line's answers so far are in. */
+const answered = () => new Promise((resolve) => setImmediate(resolve));
+
+/**
+ * @param {Object} p A booted page. @param {string} id A kind's id.
+ * @returns {void} Its dialog opened from its row on the Countdowns card.
+ */
+const openDialog = (p, id) => p.openEditSheet(countdownSchema.DIALOG + ':' + settings.keyOf(id));
+
+/**
+ * @param {Object} S The page's settings.
+ * @returns {Object} The message that asks for the Calendar countdown's read, as the page has it.
+ */
+const calendarRead = (S) => ({ type: 'countdownRead', kind: 'calendar', settings: settings.ownSettings(S, 'calendar') });
+
+/**
+ * @param {string} name An event's name.
+ * @returns {Object} The Calendar countdown's value with that event, half an hour from now, to come
+ *   (countdown-reads.js valueOf's).
+ */
+function heard(name) {
+  const now = Date.now();
+  return { source: 'calendar/event/starts_at', at: now, validUntil: null, items: [{ id: name, to: now + 30 * MIN,
+    end: now + 60 * MIN, left: null, since: now, readings: { name: reading({ short: name }),
+      starts_at: reading({ time: now + 30 * MIN }) } }] };
+}
+
+test('the Calendar\'s dialog opened while it is on: its plugin read once a page visit, as the page has it', async () => {
+  const { p, asked } = alertsTab();
+  await answered();
+  assert.deepEqual(asked, [], 'not as the page opens');
+  openDialog(p, 'calendar');
+  await answered();
+  assert.deepEqual(asked, [calendarRead(p.S)]);
+  const keys = catalog.pluginValueKeys(CALENDAR);
+  assert.deepEqual(Object.keys(asked[0].settings).sort(), [keys.icon, keys.look, keys.text, keys.values].sort(),
+    'its own settings: its text card\'s, and its setting while it holds anything');
+  p.openModalSelect(CALENDAR + 'WhileOn');
+  p.pickOption(CALENDAR + 'WhileOn', 'end');
+  p.tapAction(page.ACTS.tick, CALENDAR + '/forecast/0', 'modal');
+  p.doneDialog();
+  openDialog(p, 'calendar');
+  await answered();
+  assert.equal(asked.length, 1, 'once a page visit: not at another edit, nor as it opens again');
+});
+
+test('Disable cleared in the dialog: the read then, none while it is disabled', async () => {
+  const { p, asked } = alertsTab({ [CALENDAR]: '1' });
+  openDialog(p, 'calendar');
+  p.openModalSelect(CALENDAR + 'WhileOn');
+  p.pickOption(CALENDAR + 'WhileOn', 'end');
+  await answered();
+  assert.deepEqual(asked, [], 'disabled: not as its dialog opens, nor at another edit');
+  p.tapAction(page.ACTS.off, CALENDAR, 'modal');
+  await answered();
+  assert.deepEqual(asked, [calendarRead(p.S)]);
+  assert.equal(settings.countdownOf(asked[0].settings, 'calendar').whileOn, 'end', 'as the page has it now');
+});
+
+test('the first slot ticked in Show in: the read then, none while it is in no slot', async () => {
+  const { p, asked } = alertsTab({ [CALENDAR]: '!-' });
+  openDialog(p, 'calendar');
+  await answered();
+  assert.deepEqual(asked, [], 'in no slot');
+  p.tapAction(page.ACTS.tick, CALENDAR + '/top/2', 'modal');
+  await answered();
+  assert.deepEqual(asked, [calendarRead(p.S)]);
+  assert.deepEqual(settings.countdownOf(asked[0].settings, 'calendar').showIn, [{ bar: 'top', slots: [2] }]);
+});
+
+test('the Calendar added in Add a plugin countdown: the read as its dialog opens', async () => {
+  const { p, asked } = alertsTab({ countdownList: 'timer' });
+  p.openSelect(countdownSchema.ADD_KEY);
+  p.pickOption(countdownSchema.ADD_KEY, 'calendar');
+  assert.ok(p.modal.innerHTML.includes('id="esheet-ttl-countdown:countdownCalendar"'));
+  await answered();
+  assert.deepEqual(asked, [calendarRead(p.S)]);
+});
+
+test('no read for a countdown whose source asks no permission, nor without a line', async () => {
+  const { p, asked } = alertsTab();
+  for (const kind of plugins.KINDS.filter((one) => !one.permission && settings.listOf(p.S).includes(one.id))) {
+    openDialog(p, kind.id);
+    p.cancelDialog();
+  }
+  await answered();
+  assert.deepEqual(asked, []);
+  const none = bootGeneratedPage({ provider: 'dwd' }, 'emery', { env: { plugins: true } });
+  none.clickTab('alerts');
+  openDialog(none, 'calendar');
+  assert.ok(none.modal.innerHTML.includes('id="esheet-ttl-countdown:countdownCalendar"'), 'the dialog all the same');
+});
+
+test('the answer is the countdown\'s last reading: its presets show it; a failure leaves the one it had', async () => {
+  const { p, asked } = alertsTab({}, () => heard('Dentist'));
+  openDialog(p, 'calendar');
+  assert.ok(!p.modal.innerHTML.includes('class="vtv"'), 'nothing heard yet');
+  await answered();
+  assert.equal(asked.length, 1);
+  assert.match(p.modal.innerHTML, /<span class="vtn">Name and time left<\/span><span class="vtv">Dentist \d+&#39;<\/span>/,
+    'drawn again with the reading');
+  const refused = alertsTab();
+  openDialog(refused.p, 'calendar');
+  await answered();
+  assert.equal(refused.asked.length, 1);
+  assert.ok(!refused.p.modal.innerHTML.includes('class="vtv"'), 'refused: nothing to show');
+});
+
+test('the page\'s own read stays where the phone\'s list of the plugins comes after it', async () => {
+  let list = null;
+  const { p, asked } = alertsTab({}, (message) => (message.type === 'pluginList'
+    ? new Promise((resolve) => { list = resolve; }) : heard('Dentist')), {});
+  openDialog(p, 'calendar');
+  await answered();
+  assert.deepEqual(asked.map((message) => message.type), ['pluginList', 'countdownRead']);
+  assert.match(p.modal.innerHTML, /<span class="vtv">Dentist \d+&#39;<\/span>/);
+  list({ plugins: [], values: {}, instances: {}, countdowns: { calendar: heard('Lunch') } });
+  await answered();
+  assert.match(p.modal.innerHTML, /<span class="vtv">Dentist \d+&#39;<\/span>/, 'the newer reading');
+  assert.ok(!p.modal.innerHTML.includes('Lunch'));
+});

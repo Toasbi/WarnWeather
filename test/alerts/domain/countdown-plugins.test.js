@@ -3,6 +3,8 @@
 // the rules the reads, the entries and the page take for granted.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
@@ -49,6 +51,16 @@ test('Updates only where you choose when your phone checks: not the timers, nor 
     }
   }
   assert.deepEqual(plugins.KINDS.filter((kind) => !kind.updates).map((kind) => kind.id), ['timer', 'pomodoro', 'calendar']);
+});
+
+test('only the Calendar\'s source asks a permission, one this app declares, so the settings page has it read', () => {
+  const declared = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.template.json'), 'utf8'))
+    .pebble.usesPermissions.map((p) => p.name);
+  for (const kind of plugins.KINDS) {
+    assert.ok(kind.permission === null || declared.indexOf(kind.permission) !== -1, kind.id);
+  }
+  assert.deepEqual(plugins.KINDS.filter((kind) => kind.permission).map((kind) => [kind.id, kind.permission]),
+    [['calendar', 'Calendar']]);
 });
 
 test('each Check when starts within its plugin\'s own refresh and the longest wait', () => {

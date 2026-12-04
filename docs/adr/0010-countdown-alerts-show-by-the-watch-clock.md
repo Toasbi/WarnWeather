@@ -147,6 +147,10 @@ Considered and not chosen:
 - Each check runs the plugin's script on the phone, and the permission prompts that app's user
   hasn't answered come back with it (`plugin-reader.js`), one more reason the checks keep to the
   rhythm above.
+- The Pebble app asks for the Calendar permission when its own Calendar is read. The settings page
+  has it read while it is open, as the user turns the Calendar countdown on
+  (`countdown-page-read.js`), so the Pebble app asks there, not with a notification on the phone
+  and the watch after Save. No other kind's plugin is read so.
 - The other alerts keep their sides until the next step gives every alert a Show in grid and
   Replace slot text; this ADR's placement is their model.
 

@@ -867,7 +867,9 @@
                 ud.plugins = answer.plugins;
                 ud.pluginValues = mapIn(answer.values);
                 ud.pluginInstances = mapIn(answer.instances);
-                ud.countdownValues = mapIn(answer.countdowns);
+                // A countdown's reading the page has already (its own read: countdown-page.js
+                // askRead) is newer than the phone's last, and stays.
+                ud.countdownValues = Object.assign(mapIn(answer.countdowns), mapIn(ud.countdownValues));
             }
             drawAgain();
         });
@@ -3042,6 +3044,7 @@
     }
 
     var api = { addOwner: addOwner, holdsCard: holdsCard, owned: owned, MISSING: MISSING, agoText: agoText,
+        drawAgain: drawAgain,
         MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
         lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked,

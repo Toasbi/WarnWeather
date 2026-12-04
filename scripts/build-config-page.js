@@ -293,8 +293,8 @@ var APP_FILES = [
   // into the page.
   path.join(ROOT, 'src/pkjs/page/alerts/alerts-page.js'),
   // The Alerts tab's Countdowns (window.CountdownPage: the card's rows, Add a plugin countdown and
-  // each countdown's dialog). It binds CountdownPlugins, CountdownSettings, OnDemand, Screens and
-  // the kit while its body runs, all above.
+  // each countdown's dialog). It binds CountdownPlugins, CountdownSettings, OnDemand, Screens,
+  // PhoneMessages, PluginValuePage and the kit while its body runs, all above.
   path.join(ROOT, 'src/pkjs/page/alerts/countdown-page.js'),
   // The Watchface tab's shared Night hours (its resolvers, onChange hooks and onSubmit).
   path.join(ROOT, 'src/pkjs/page/theme/night-hours.js'),

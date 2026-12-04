@@ -9,7 +9,10 @@
 // Boots the REAL index.js (as index-feature-tips.test.js does), opens settings and asks for the
 // list as the page does. And the one wire between the user's complications and a slot's value: a
 // change of the list reads the slot's place again at once. And an install from before 3.5.0,
-// whose one Plugin value moves into each slot that holds it, with its value.
+// whose one Plugin value moves into each slot that holds it, with its value. And a countdown
+// dialog's read of the Calendar (its countdownRead message: alerts/adapter/countdown-page-read.js),
+// which index.js answers with the countdown's value, so the Pebble app asks for its permission
+// while the page is open.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -17,6 +20,7 @@ const { userDataOf } = require('../helpers/settings-url.js');
 const { reading, preferencesPlugin, complicationsAnswer } = require('../helpers/plugin-host.js');
 const { PREFERENCES } = require('../../src/pkjs/status-bars/domain/plugin-values.js');
 const { pluginValueSlot } = require('../helpers/status-slots.js');
+const { OWN_CALENDAR } = require('../../src/pkjs/alerts/domain/countdown-plugins.js');
 
 const PKJS_DIR = path.resolve(__dirname, '..', '..', 'src', 'pkjs') + path.sep;
 const WEATHER = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -241,6 +245,29 @@ test('the page\'s ask brings the countdowns\' values last heard, by kind, on a w
 
 test('the page\'s ask brings no countdown\'s value on a watch that shows none', (t) => {
   assert.deepEqual(listAnswer(t, 'basalt', true, FLIGHT_HEARD).countdowns, {});
+});
+
+test('a countdown dialog\'s read of the Calendar is read now and answered with its value; no other kind\'s', (t) => {
+  const calendar = { uuid: OWN_CALENDAR, name: 'Calendar', sources: [{ category: 'calendar', items: ['event'],
+    properties: {}, callerPermissions: ['Calendar'] }] };
+  const h = boot(t, 'emery', true, { more: [calendar] });
+  h.listeners.showConfiguration({});
+  /** @returns {Array<Object>} Each subscription to the Calendar's events. */
+  const reads = () => h.subs.filter((c) => c.plugin === OWN_CALENDAR && c.item === 'event');
+  const before = reads().length;
+  let answer = null;
+  h.listeners.configmessage({ data: { type: 'countdownRead', kind: 'calendar', settings: {} },
+    respond: (reply) => { answer = reply; } });
+  assert.equal(reads().length, before + 1, 'read now');
+  const start = Date.now() + 30 * 60 * 1000;
+  reads()[before].onData({ pluginUuid: OWN_CALENDAR, instances: [{ instanceId: 'a', properties: {
+    starts_at: { timestamp: { value: start / 1000 } }, ends_at: { timestamp: { value: start / 1000 + 1800 } },
+    name: { shortText: { text: 'Dentist' } }, all_day: { boolean: { value: false } } } }] });
+  assert.deepEqual(answer.items.map((item) => [item.to, item.readings.name.short]), [[start, 'Dentist']]);
+  let other = null;
+  h.listeners.configmessage({ data: { type: 'countdownRead', kind: 'flights', settings: {} },
+    respond: (reply) => { other = reply; } });
+  assert.deepEqual(other, { error: 'NOT_READ' });
 });
 
 test('the list keeps the value a slot holds, past the 24 values a plugin lists', (t) => {

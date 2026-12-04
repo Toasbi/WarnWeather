@@ -47,6 +47,7 @@ var pluginValuePageList = require('./status-bars/adapter/plugin-value-page-list.
 var pluginValuePageRead = require('./status-bars/adapter/plugin-value-page-read.js');
 var complicationList = require('./status-bars/adapter/complication-list.js');
 var countdownSource = require('./alerts/adapter/countdown-source.js');
+var countdownPageRead = require('./alerts/adapter/countdown-page-read.js');
 var countdownWire = require('./alerts/domain/countdown-wire.js');
 var platformLib = require('./config-ui/lib/platform.js');
 var pluginReader = require('./status-bars/adapter/plugin-reader.js');
@@ -418,9 +419,10 @@ Pebble.addEventListener('webviewclosed', function(e) {
 
 // The settings page's questions while it is open (from Pebble app 2.0.0; the page's end is
 // page/settings/phone-messages.js): its ping, the Plugin value slots' list of the plugins as it
-// opens (with the countdowns' last readings), and a Plugin value dialog's read of one of a
-// plugin's items. Listened for from the start, so the page is answered as soon as this script has
-// run; a read before 'ready' has set the slots up fails as a plugin not there would.
+// opens (with the countdowns' last readings), a Plugin value dialog's read of one of a plugin's
+// items, and a countdown dialog's read of the Calendar, so the Pebble app asks for its permission
+// there. Listened for from the start, so the page is answered as soon as this script has run; a
+// read before 'ready' has set the slots and countdowns up fails as a plugin not there would.
 pageMessages.init(Pebble, {
     pluginList: pluginValuePageList.create({
         offered: function () { return pluginValueOffered(offerEnv()); },
@@ -438,7 +440,8 @@ pageMessages.init(Pebble, {
         permissions: declaredPermissions(),
         ownUuid: pkg.pebble.uuid,
         now: function () { return Date.now(); }
-    })
+    }),
+    countdownRead: countdownPageRead.answer
 });
 
 /**

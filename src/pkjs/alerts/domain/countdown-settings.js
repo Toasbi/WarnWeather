@@ -294,6 +294,24 @@
     }
 
     /**
+     * @param {?Object} settings Settings. @param {string} id A kind's id.
+     * @returns {Object} Of them, those its countdown is read from (countdownOf): its own setting
+     *   and its text card's, each that is set. The settings page sends the phone these, for a read
+     *   of the countdown as the page has it (countdown-page-read.js).
+     */
+    function ownSettings(settings, id) {
+        var key = keyOf(id);
+        var keys = catalog.pluginValueKeys(key);
+        var out = {};
+        [key].concat(CARD_PARTS.map(function (part) { return keys[part]; })).forEach(function (one) {
+            if (settings && Object.prototype.hasOwnProperty.call(settings, one) && typeof settings[one] === 'string') {
+                out[one] = settings[one];
+            }
+        });
+        return out;
+    }
+
+    /**
      * @param {?Object} settings Settings.
      * @returns {Countdown[]} The countdowns the user keeps, in the Alerts tab's order (listOf).
      */
@@ -352,6 +370,7 @@
         storedPreset: storedPreset,
         countdownOf: countdownOf,
         countdownsOf: countdownsOf,
+        ownSettings: ownSettings,
         formatFields: formatFields,
         wanted: wanted
     };

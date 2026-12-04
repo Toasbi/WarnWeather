@@ -21,7 +21,8 @@
 // A check faster than the scheduler's minute tick (Timer's 30 s while one runs) runs on a timer of
 // the source's own, armed only while such a lane reads (armTimer). Its reads are its own, never
 // joined with a Plugin value slot's read of the same plugin. The settings page shows each
-// countdown's last reading, the lanes' values handed over as it opens (forPage). Nothing of a
+// countdown's last reading, the lanes' values handed over as it opens (forPage), and has a
+// countdown whose plugin asks for a permission read while it is open (readForPage). Nothing of a
 // plugin's answer is logged: it is another app's data.
 //
 // ES5 only (aplite's JavaScriptCore): var + function, and never *construct* a Promise.
@@ -404,6 +405,37 @@ function forPage() {
     return out;
 }
 
+/**
+ * Read a countdown's plugin now for the settings page (countdown-page-read.js): once
+ * (plugin-reader.js readOnce), with the read its lane makes (countdown-reads.js requestOf), and
+ * heard as its lane hears it (countdown-reads.js heard). Its lane, if it has one, is left as it
+ * is. Another app's data: never logged.
+ * @param {Object} countdown The countdown as the page has it (countdown-settings.js Countdown).
+ * @param {function(?Object, ?string): void} done Called once: with its value (countdown-reads.js
+ *   valueOf's; no entry where none counts) and null, or with null and the failure's code
+ *   (plugin-reader.js; PLUGIN_UNAVAILABLE before init).
+ * @returns {void}
+ */
+function readForPage(countdown, done) {
+    var request;
+    if (!deps) {
+        done(null, 'PLUGIN_UNAVAILABLE');
+        return;
+    }
+    request = countdownReads.requestOf(countdown, permissions());
+    pluginReader.readOnce(pluginReader.pebbleOf(deps), request, function (envelope, fail) {
+        var at = nowMs();
+        var until;
+        if (!envelope) {
+            done(null, fail.code);
+            return;
+        }
+        until = pluginReader.validUntilOf(envelope);
+        done(countdownReads.heard(countdown, request, instancesOf(envelope, request), at, until, null)
+            || { source: countdownReads.keyOf(countdown, request), at: at, validUntil: until, items: [] }, null);
+    }, deps.timers);
+}
+
 module.exports = {
     init: init,
     // Per-minute hook, driven by the channel scheduler's tick: reads a plugin once its check is due.
@@ -411,5 +443,6 @@ module.exports = {
     // The settings were saved: a countdown just enabled or changed is read at once.
     refresh: function () { if (deps) { look(true); } },
     entriesNow: entriesNow,
-    forPage: forPage
+    forPage: forPage,
+    readForPage: readForPage
 };
