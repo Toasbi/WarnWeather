@@ -8,7 +8,7 @@ const settingsLib = require('../../../src/pkjs/alerts/domain/countdown-settings.
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const slots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
-const { MIN, HOUR, AT, S, countdown, hear, event } = require('../../helpers/countdown-fixtures.js');
+const { MIN, HOUR, AT, S, countdown, hear, event, phoneChecks } = require('../../helpers/countdown-fixtures.js');
 
 test('a read asks for the time counted to, the end, the rules\' and the pause\'s properties, and the card\'s', () => {
   assert.deepEqual(reads.requestOf(countdown('calendarEnhanced'), ['Calendar']), {
@@ -176,6 +176,52 @@ test('the hours: a range past midnight counts as its start\'s day; its end is fo
   assert.equal(reads.hoursEndAt(c, friday(23, 30)), saturday(1, 0));
   assert.equal(reads.hoursEndAt(c, saturday(0, 30)), saturday(1, 0));
   assert.equal(reads.nextInHours(c, friday(12, 0)), friday(23, 0));
+});
+
+/** The Night battery saver's hours, 00:00 to 07:00, and every day of the week. */
+const SAVER = [0, 420];
+const EVERY_DAY = [true, true, true, true, true, true, true];
+/** @param {number} d A day of December 2026. @param {number} h Its hour. @param {number} [m] Its minute. @returns {number} The instant. */
+const dec = (d, h, m) => new Date(2026, 11, d, h, m || 0).getTime();
+
+test('On a schedule, a check the Night battery saver holds back is due at the first moment of its hours outside the saver\'s', () => {
+  const due = (c, at, value, sleep) => reads.nextCheckAt(c, { at: at, failures: 0 }, value, 0, sleep);
+  // 05:00 to 06:00 and 18:00 to 19:00 every 15 min: the next check, 05:00, is in the saver's hours.
+  const twice = countdown('swissTrains', { every: 900, days: EVERY_DAY, hours: [[300, 360], [1080, 1140]] });
+  assert.equal(due(twice, dec(1, 18, 45), null, null), dec(2, 5), 'no saver: at 05:00');
+  assert.equal(due(twice, dec(1, 18, 45), null, SAVER), dec(2, 18), 'at 18:00, never at 07:00 outside its hours');
+  // 06:00 to 08:00: from the saver's end, in its hours.
+  const cut = countdown('swissTrains', { every: 900, days: EVERY_DAY, hours: [[360, 480]] });
+  assert.equal(due(cut, dec(1, 7, 45), null, SAVER), dec(2, 7));
+  // 22:00 to 02:00 and a saver from 23:00: the rest of the range is in it, so the next range's start.
+  const late = countdown('swissTrains', { every: 900, days: EVERY_DAY, hours: [[1320, 120]] });
+  assert.equal(due(late, dec(1, 22, 45), null, [1380, 420]), dec(2, 22));
+  // The working week: from Friday's last, Monday's first outside the saver's hours.
+  const weekdays = countdown('swissTrains', { every: 900, hours: [[300, 360], [1080, 1140]] });
+  assert.equal(due(weekdays, dec(4, 18, 45), null, SAVER), dec(7, 18));
+  // Where the countdown shows then, the saver lets the check through: it stays.
+  const train = hear(twice, [{ id: 't', readings: { departs_at: { time: S(dec(2, 5, 20)) } } }], { at: dec(1, 18, 45) });
+  assert.equal(due(twice, dec(1, 18, 45), train, SAVER), dec(2, 5), 'the train shows from 04:50');
+  // All of its hours in the saver's: none comes in the week, so NOTHING_MS later, as with no day picked.
+  const early = countdown('swissTrains', { every: 900, days: EVERY_DAY, hours: [[300, 360]] });
+  assert.equal(reads.nextAwakeInHours(early, dec(1, 19), SAVER), null);
+  assert.equal(due(early, dec(1, 19), null, SAVER), dec(1, 19) + reads.NOTHING_MS);
+});
+
+test('On a schedule, the phone checks only in its hours, never in the Night battery saver\'s unless it shows then', () => {
+  [[[[300, 360], [1080, 1140]], SAVER], [[[360, 480]], SAVER], [[[1320, 120]], [1380, 420]], [[[1200, 600]], SAVER],
+    [[[420, 510], [1020, 1110]], [1320, 480]]].forEach(([hours, sleep]) => {
+    const c = countdown('swissTrains', { every: 900, hours: hours });
+    const made = phoneChecks(c, null, sleep, AT, AT + 7 * 24 * HOUR).slice(1);
+    assert.ok(made.length > 0, JSON.stringify(hours));
+    made.forEach((at) => {
+      const d = new Date(at);
+      const m = d.getHours() * 60 + d.getMinutes();
+      assert.ok(reads.inHours(c, at), JSON.stringify(hours) + ': ' + d.toString() + ' is in its hours');
+      assert.ok(sleep[0] < sleep[1] ? m < sleep[0] || m >= sleep[1] : m < sleep[0] && m >= sleep[1],
+        JSON.stringify(sleep) + ': ' + d.toString() + ' is out of the saver\'s');
+    });
+  });
 });
 
 test('a timer checks by itself: at its kind\'s interval while one runs, else at a start and every 15 minutes', () => {

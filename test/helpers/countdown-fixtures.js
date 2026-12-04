@@ -3,9 +3,10 @@
 // A countdown alert and what it keeps of its plugin, for the tests of its reads and entries and of
 // the settings page (docs/adr/0010): a countdown at its defaults (countdown), an event of an answer
 // as the adapter hands it over (event), what a countdown keeps of an answer (hear), a value as the
-// phone keeps it and the settings page gets it (keptValue, keptEvent), and the settings whose
-// countdown's text card is one of its kind's presets (presetSettings). Times are built on the
-// phone's calendar (new Date(y, m, d, h, min)), as a countdown's days and hours are.
+// phone keeps it and the settings page gets it (keptValue, keptEvent), the settings whose
+// countdown's text card is one of its kind's presets (presetSettings), and the checks the phone
+// makes of a countdown in a span (phoneChecks). Times are built on the phone's calendar
+// (new Date(y, m, d, h, min)), as a countdown's days and hours are.
 'use strict';
 const reads = require('../../src/pkjs/alerts/domain/countdown-reads.js');
 const settingsLib = require('../../src/pkjs/alerts/domain/countdown-settings.js');
@@ -85,4 +86,31 @@ function presetSettings(id, index) {
   return settings;
 }
 
-module.exports = { MIN, HOUR, AT, S, countdown, hear, event, keptValue, keptEvent, presetSettings };
+/**
+ * The checks the phone makes of a countdown in a span: each when the one before says
+ * (countdown-reads.js nextCheckAt, with the Night battery saver's hours), and one due in the saver's
+ * hours held to the first minute out of them, unless it reads in them then (readsInSleep), as the
+ * read schedule's tick holds it (plugin-read-schedule.js consider).
+ * @param {Object} c A countdown. @param {?Object} value Its value kept, or null.
+ * @param {?Array<number>} sleep The saver's hours (countdown-checks.js sleepWindow), or null.
+ * @param {number} from The first check. @param {number} to The span's end, not in it.
+ * @returns {number[]} The checks, the first one first.
+ */
+function phoneChecks(c, value, sleep, from, to) {
+  const asleep = (ms) => {
+    const d = new Date(ms);
+    const m = d.getHours() * 60 + d.getMinutes();
+    return Boolean(sleep) && (sleep[0] < sleep[1] ? m >= sleep[0] && m < sleep[1] : m >= sleep[0] || m < sleep[1]);
+  };
+  const out = [];
+  for (let at = from; at < to;) {
+    const record = { at: at, failures: 0 };
+    let due = reads.nextCheckAt(c, record, value, 0, sleep);
+    out.push(at);
+    while (asleep(due) && !reads.readsInSleep(c, record, value, due, 0)) { due = (Math.floor(due / MIN) + 1) * MIN; }
+    at = due;
+  }
+  return out;
+}
+
+module.exports = { MIN, HOUR, AT, S, countdown, hear, event, keptValue, keptEvent, presetSettings, phoneChecks };

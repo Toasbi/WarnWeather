@@ -107,7 +107,11 @@ seconds.
 
   No check in the Battery saver hours unless the countdown shows then, or it is a timer's first
   check after a start of the phone side (leaving the Timer app starts it again), and none while
-  it is disabled or has no slot ticked. A read that changes the entries sends them once the channel is free,
+  it is disabled or has no slot ticked. A check the saver holds back waits for the end of its
+  hours, except On a schedule: there it waits for the first moment of the user's hours outside the
+  saver's (`countdown-reads.js` nextCheckAt), never for the saver's end outside them, and with
+  none in the coming week it checks as Automatic does with nothing coming. A read that changes
+  the entries sends them once the channel is free,
   2 s after it at the soonest, through the outbox's dedupe and the channel's one message in
   flight (`channel-scheduler.js` onCountdownsChanged).
 

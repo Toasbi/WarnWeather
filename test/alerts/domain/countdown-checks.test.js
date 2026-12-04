@@ -4,9 +4,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const checks = require('../../../src/pkjs/alerts/domain/countdown-checks.js');
-const reads = require('../../../src/pkjs/alerts/domain/countdown-reads.js');
 const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const batterySaver = require('../../../src/pkjs/wire/domain/battery-saver.js');
+const { phoneChecks } = require('../../helpers/countdown-fixtures.js');
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -50,32 +50,18 @@ test('the Battery saver\'s hours are read as the phone reads them', () => {
 });
 
 /**
- * The checks the phone makes of a countdown in the 24 h before its time, by its own schedule
- * (countdown-reads.js nextCheckAt) and the read schedule's rule for the saver's hours: a check due
- * in them waits for the first minute out of them, or for the countdown to show.
+ * The checks the phone makes of a countdown in the 24 h before its time, from checks that began two
+ * days before (countdown-fixtures.js phoneChecks).
  * @param {Object} countdown A countdown. @param {number} at Its time as minutes of the day.
  * @param {?Array<number>} sleep The saver's hours, minutes of the day.
  * @returns {number[]} The checks, as ms before its time.
  */
-function phoneChecks(countdown, at, sleep) {
+function dayBeforeChecks(countdown, at, sleep) {
   const day = new Date(2026, 11, 2).getTime();
   const to = day + at * MIN;
   const value = { source: 'k', at: 0, validUntil: null,
     items: [{ id: 'a', to: to, end: null, left: null, since: to - 10 * DAY, readings: {} }] };
-  const asleep = (ms) => {
-    const d = new Date(ms);
-    const m = d.getHours() * 60 + d.getMinutes();
-    return Boolean(sleep) && (sleep[0] < sleep[1] ? m >= sleep[0] && m < sleep[1] : m >= sleep[0] || m < sleep[1]);
-  };
-  const out = [];
-  let t = to - 2 * DAY;
-  for (;;) {
-    let due = reads.nextCheckAt(countdown, { at: t, failures: 0 }, value, 0);
-    while (asleep(due) && !reads.showsAt(countdown, value, due)) { due = (Math.floor(due / MIN) + 1) * MIN; }
-    if (due >= to) { return out; }
-    t = due;
-    if (t >= to - DAY) { out.push(to - t); }
-  }
+  return phoneChecks(countdown, value, sleep, to - 2 * DAY, to).filter((t) => t >= to - DAY).map((t) => to - t);
 }
 
 test('the checks in the day before a countdown\'s time are the phone\'s own', () => {
@@ -83,7 +69,7 @@ test('the checks in the day before a countdown\'s time are the phone\'s own', ()
     ['laLiga', 1260, [0, 420]], ['inpostor', 360, [0, 420]], ['ukGrid', 180, [0, 420]]].forEach(([id, at, sleep]) => {
     const countdown = settings.countdownOf({}, id);
     const page = checks.dayBefore({ every: countdown.every * 1000, lead: countdown.lead * MIN, at: at, sleep: sleep });
-    const phone = phoneChecks(countdown, at, sleep);
+    const phone = dayBeforeChecks(countdown, at, sleep);
     assert.equal(page.length, phone.length, id + ' at ' + at + ': ' + page.map((ms) => ms / MIN) + ' / '
       + phone.map((ms) => ms / MIN));
     page.forEach((ms, i) => assert.ok(Math.abs(ms - phone[i]) < MIN, id + ' check ' + i));

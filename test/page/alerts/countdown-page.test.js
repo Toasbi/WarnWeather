@@ -20,9 +20,11 @@ const schema = require('../../../src/pkjs/page/settings/schema.js');
 const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
 const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+const checks = require('../../../src/pkjs/alerts/domain/countdown-checks.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { EMERY, alertsTab, openDialog } = require('../../helpers/countdown-page.js');
+const { HOUR, countdown, phoneChecks } = require('../../helpers/countdown-fixtures.js');
 
 const PConf = global.PConf;
 
@@ -408,6 +410,21 @@ test('On a schedule\'s count: each run of its hours from its start, past midnigh
   assert.equal(at([[60, 120]], 900, [0, 420]), 0);
 });
 
+test('On a schedule\'s count is the phone\'s own: its checks a day, or Automatic\'s with nothing coming where the saver holds its hours', () => {
+  const DAY = 24 * HOUR;
+  const day = new Date(2026, 11, 2).getTime();
+  const everyDay = [true, true, true, true, true, true, true];
+  [[[[420, 510], [1020, 1110]], 900, null], [[[1320, 120]], 900, null], [[[1350, 30]], 3600, null],
+    [[[1320, 120]], 900, [0, 420]], [[[360, 480]], 900, [0, 420]], [[[300, 360], [1080, 1140]], 900, [0, 420]],
+    [[[1320, 120]], 900, [1380, 420]], [[[1200, 600]], 1200, [0, 420]], [[[300, 360]], 900, [0, 420]],
+    [[[300, 360]], 900, [1080, 420]]].forEach(([hours, every, sleep]) => {
+    const c = countdown('swissTrains', { hours: hours, every: every, days: everyDay });
+    const phone = phoneChecks(c, null, sleep, day - 3 * DAY, day + DAY).filter((at) => at >= day).length;
+    const n = page.scheduleChecks(c, sleep);
+    assert.equal(phone, n || checks.quietChecks(sleep), JSON.stringify([hours, every, sleep]) + ': ' + n);
+  });
+});
+
 test('the foot of a schedule the saver cuts, or holds whole', () => {
   const S = withFields('countdownSwissTrains', {});
   const cut = Object.assign({}, S);
@@ -418,7 +435,10 @@ test('the foot of a schedule the saver cuts, or holds whole', () => {
   page.timePicked(whole, '', '360', EMERY, 'countdownSwissTrainsFrom1', { key: 'countdownSwissTrains', n: 1, end: false });
   page.timePicked(whole, '', '390', EMERY, 'countdownSwissTrainsTo1', { key: 'countdownSwissTrains', n: 1, end: true });
   page.rangeRemoved('countdownSwissTrains/2', whole);
-  assert.match(page.updatesFoot(whole, EMERY, { key: 'countdownSwissTrains' }), /These hours are all in your Battery saver hours, so it checks only while it shows\. To check in them, change your Battery saver hours \(Watchface › Theme &amp; night\)\./);
+  assert.match(page.updatesFoot(whole, EMERY, { key: 'countdownSwissTrains' }), /These hours are all in your Battery saver hours, so it checks twice a day, and in these hours only while it shows\. To check in them, change your Battery saver hours \(Watchface › Theme &amp; night\)\./);
+  const longNight = Object.assign({}, whole, { sleepStartHour: '18' });
+  assert.match(page.updatesFoot(longNight, EMERY, { key: 'countdownSwissTrains' }), /so it checks once a day, and in these hours/,
+    'a saver that leaves less than 12 h');
 });
 
 test('Check when\'s hint: next to no phone battery for a plugin that reads only what it keeps', () => {

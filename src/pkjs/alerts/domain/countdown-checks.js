@@ -10,7 +10,8 @@
 //   - Automatic, with nothing coming: NOTHING_MS, twice a day.
 //   - Automatic for a timer with none running: IDLE_MS.
 //   - None in the Night battery saver's hours unless the countdown shows then: a check due in
-//     them waits for their end (status-bars/adapter/plugin-read-schedule.js consider).
+//     them waits for their end (status-bars/adapter/plugin-read-schedule.js consider), and On a
+//     schedule for the first moment of its hours after them (countdown-reads.js nextCheckAt).
 //
 // Pure. ES5; dual context: the settings page loads it too (window.CountdownChecks).
 (function () {
@@ -136,6 +137,7 @@
         NOTHING_MS: NOTHING_MS,
         approachWait: approachWait,
         sleepWindow: sleepWindow,
+        awakeAt: awakeAt,
         dayBefore: dayBefore,
         quietChecks: quietChecks,
         awakeMinutes: awakeMinutes

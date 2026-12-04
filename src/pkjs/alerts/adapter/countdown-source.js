@@ -38,6 +38,7 @@ var KEYS = require('../../settings/domain/storage-keys.js');
 var platform = require('../../config-ui/lib/platform.js');
 var countdownSettings = require('../domain/countdown-settings.js');
 var countdownReads = require('../domain/countdown-reads.js');
+var countdownChecks = require('../domain/countdown-checks.js');
 var countdownEntries = require('../domain/countdown-entries.js');
 var pluginReadSchedule = require('../../status-bars/adapter/plugin-read-schedule.js');
 var pluginReader = require('../../status-bars/adapter/plugin-reader.js');
@@ -181,8 +182,10 @@ function laneSpec(lane) {
         // Until when the plugin said its last answer holds; Check when goes by its own rules.
         timeField: 'validUntil',
         wanted: function () { return wantOf(lane); },
+        // With the Night battery saver's hours, which a check On a schedule waits past in its own.
         nextReadAt: function (record, value) {
-            return countdownReads.nextCheckAt(lane.countdown, record, value, startedAt);
+            return countdownReads.nextCheckAt(lane.countdown, record, value, startedAt,
+                countdownChecks.sleepWindow(deps.getSettings()));
         },
         heard: function (envelope, want, at) {
             return { time: pluginReader.validUntilOf(envelope),

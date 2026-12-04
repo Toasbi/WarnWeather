@@ -36,7 +36,10 @@
 //   - A failed read waits plugin-reads.js retryWait, at most the interval.
 // None in the Night battery saver's hours unless it shows then (showsAt; the canvas: "if you set
 // it then probably you want it"), or for a timer, the first check after a start: leaving the
-// Timer app is what starts the phone side again (plugin-read-schedule.js readsInSleep).
+// Timer app is what starts the phone side again (plugin-read-schedule.js readsInSleep). There, a
+// check due in them waits for their end; On a schedule, nextCheckAt moves it to the first moment
+// of its own hours outside them (nextAwakeInHours), so it never checks outside its hours; with
+// none in the coming week, NOTHING_MS after the last, as with no day picked.
 //
 // Pure. ES5 (PKJS), though only a watch that shows countdowns has any read.
 
@@ -51,6 +54,9 @@ var MAX_INSTANCES = 8;
 
 /** The most entries a countdown keeps: the next and the one after it (countdown-entries.js). */
 var KEEP = 2;
+
+/** The days after an instant's own that its hours are searched in (nextInHours): a week. */
+var WEEK_DAYS = 7;
 
 var SECOND_MS = 1000;
 var MINUTE_MS = 60 * SECOND_MS;
@@ -321,13 +327,13 @@ function inHours(countdown, ms) {
  * @param {number} ms An instant.
  * @returns {?number} The first instant from it that falls in its hours (inHours): it, or else the
  *   soonest start of one of its ranges on one of its days, on the phone's calendar; null where
- *   none comes in the coming week.
+ *   none comes in the coming week (its day and WEEK_DAYS more).
  */
 function nextInHours(countdown, ms) {
     var d = new Date(ms);
     var best = null;
     if (inHours(countdown, ms)) { return ms; }
-    for (var k = 0; k <= 7 && best === null; k++) {
+    for (var k = 0; k <= WEEK_DAYS && best === null; k++) {
         var day = new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
         if (!countdown.days[(day.getDay() + 6) % 7]) { continue; }
         countdown.hours.forEach(function (range) {
@@ -336,6 +342,45 @@ function nextInHours(countdown, ms) {
         });
     }
     return best;
+}
+
+/**
+ * @param {?Array<number>} sleep The Night battery saver's hours (countdown-checks.js sleepWindow),
+ *   or null while it is off.
+ * @param {number} ms An instant.
+ * @returns {number} It where it falls outside the saver's hours, else the end of the hours that
+ *   hold it, on the phone's calendar (countdown-checks.js awakeAt).
+ */
+function awakeFrom(sleep, ms) {
+    var d = new Date(ms);
+    var ofDay = ((d.getHours() * 60 + d.getMinutes()) * 60 + d.getSeconds()) * SECOND_MS + d.getMilliseconds();
+    var woke = checks.awakeAt(sleep, ofDay);
+    return woke === ofDay ? ms : new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, woke).getTime();
+}
+
+/**
+ * @param {Object} countdown A countdown (its days and hours).
+ * @param {number} ms An instant.
+ * @param {?Array<number>} sleep The Night battery saver's hours (countdown-checks.js sleepWindow),
+ *   or null while it is off.
+ * @returns {?number} The first instant from it that falls in its hours (nextInHours) and outside
+ *   the saver's (awakeFrom), on the phone's calendar; null where none comes in the days
+ *   nextInHours searches from it.
+ */
+function nextAwakeInHours(countdown, ms, sleep) {
+    var d = new Date(ms);
+    var end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + WEEK_DAYS + 1).getTime();
+    var due = nextInHours(countdown, ms);
+    var woke;
+    // Each turn steps past one night of the saver's, so the nights in those days bound the turns.
+    for (var n = 0; n <= WEEK_DAYS + 1 && due !== null && due < end; n++) {
+        woke = awakeFrom(sleep, due);
+        if (woke === due) { return due; }
+        if (woke >= end) { return null; }
+        if (inHours(countdown, woke)) { return woke; }
+        due = nextInHours(countdown, woke);
+    }
+    return null;
 }
 
 /**
@@ -393,9 +438,12 @@ function showsAt(countdown, value, at) {
  * @param {?Object} value Its value kept (valueOf), or null.
  * @param {number} startedAt When this phone side started, in epoch milliseconds: a timer's
  *   check with none running is due at a start.
+ * @param {?Array<number>} sleep The Night battery saver's hours (countdown-checks.js sleepWindow),
+ *   or null while it is off: a check On a schedule that they would hold back is due at the first
+ *   moment of its hours outside them.
  * @returns {number} The instant, in epoch milliseconds.
  */
-function nextCheckAt(countdown, record, value, startedAt) {
+function nextCheckAt(countdown, record, value, startedAt, sleep) {
     var every = countdown.every * SECOND_MS;
     var fastest = plugins.fastestOf(countdown.kind) * SECOND_MS;
     var item = value ? value.items[0] : null;
@@ -405,7 +453,13 @@ function nextCheckAt(countdown, record, value, startedAt) {
     if (record.failures > 0) { return record.at + pluginReads.retryWait(record.failures, every); }
     if (countdown.check === 'always') { return record.at + every; }
     if (countdown.check === 'schedule') {
-        due = nextInHours(countdown, record.at + every);
+        from = record.at + every;
+        due = nextInHours(countdown, from);
+        // Where the saver's hours would hold it back (plugin-read-schedule.js), it is due at the
+        // first moment of its own hours outside them, never at their end outside its own.
+        if (due !== null && !readsInSleep(countdown, record, value, due, startedAt)) {
+            due = nextAwakeInHours(countdown, from, sleep);
+        }
         return due === null ? record.at + checks.NOTHING_MS : due;
     }
     if (countdown.kind.show === 'active') {
@@ -452,6 +506,7 @@ module.exports = {
     showsFrom: showsFrom,
     inHours: inHours,
     nextInHours: nextInHours,
+    nextAwakeInHours: nextAwakeInHours,
     hoursEndAt: hoursEndAt,
     showsAt: showsAt,
     nextCheckAt: nextCheckAt,

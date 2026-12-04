@@ -189,6 +189,23 @@ test('in the Night battery saver\'s hours: no check unless the countdown shows t
   assert.equal(subsOf(quiet, FLIGHTS).length, 0, 'it shows only after the night: not checked');
 });
 
+test('On a schedule, a check the Night battery saver holds back waits for its hours outside the saver\'s', () => {
+  const SWISS = plugins.kindOf('swissTrains').plugin;
+  const trains = Object.assign(settingsLib.countdownOf({}, 'swissTrains'), { every: 900,
+    days: [true, true, true, true, true, true, true], hours: [[300, 360], [1080, 1140]] });
+  const settings = Object.assign({ sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '7',
+    [settingsLib.keyOf('swissTrains')]: settingsLib.formatFields(trains) }, only('swissTrains'));
+  const h = boot({ settings: settings, clock: new Date(2026, 10, 30, 18, 50).getTime() });
+  subsOf(h, SWISS)[0].push(answer(SWISS, [{ id: 'IC1', properties: { departs_at: at(new Date(2026, 10, 30, 19, 20).getTime()),
+    destination: text('Bern') } }]));
+  [[5, 1, 'its 05:00 check, in the saver\'s hours, waits'], [7, 1, 'and not for the saver\'s end, out of its hours'],
+    [18, 2, 'but for its hours outside the saver\'s']].forEach(([hour, read, why]) => {
+    h.clock = new Date(2026, 11, 1, hour, 0).getTime();
+    countdownSource.onTick();
+    assert.equal(subsOf(h, SWISS).length, read, why);
+  });
+});
+
 test('the Calendar: one subscription while it may show; the next event shows once the first is over', () => {
   const h = boot({ settings: only('calendar') });
   const sub = subsOf(h, CALENDAR)[0];
