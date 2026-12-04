@@ -33,6 +33,21 @@ function slot(slotKey, plugin, id) {
 /** The Watch bar's left slot picking the source VALUE was read from. */
 const PICKED = slot('statusTopLeft', WEATHER, 'weather/now/level');
 
+/** What the Flights countdown keeps its value and the record of its read under (countdown-reads.js keyOf). */
+const FLIGHTS_KEY = 'flights/flight/departs_at,status,name';
+/** The flight's name, which nothing but the plugin's answer holds. */
+const FLIGHT = 'QQ4711 to Nowhere';
+/**
+ * The Flights countdown heard a minute ago, its flight taking off in an hour (countdown-reads.js
+ * valueOf's shape), and the record of that read, so none is due (boot's seed).
+ */
+const FLIGHT_HEARD = (() => {
+  const at = Date.now() - 60 * 1000;
+  return { countdowns: { values: { flights: { source: FLIGHTS_KEY, at: at, validUntil: null, items: [{ id: 'qq4711',
+    to: at + 60 * 60 * 1000, end: null, left: null, since: at, readings: { name: reading({ short: FLIGHT }) } }] } },
+  reads: { flights: { source: FLIGHTS_KEY, at: at, failures: 0, validUntil: null } } } };
+})();
+
 /**
  * @param {string} source A source's key. @returns {Object} A read of it a minute ago, so none is due.
  */
@@ -68,11 +83,12 @@ function source(category, permissions) {
  * @param {Object} t The test context.
  * @param {string} platform The watch.
  * @param {boolean} plugins Whether the Pebble app reads plugins (subscribeToSource).
- * @param {Object} [seed] {settings, values, reads, old, instances, more}: the settings stored
- *   (default PICKED), the values read last by their slots' source (default VALUE, under KEY), the
- *   records of their reads (default a read of each a minute ago, so none is due), the one value
- *   and read kept before 3.5.0 ({value, read}; default none), the instances the reads brought, by
- *   their item (default none), and more plugins on the phone (default none).
+ * @param {Object} [seed] {settings, values, reads, old, instances, more, countdowns}: the settings
+ *   stored (default PICKED), the values read last by their slots' source (default VALUE, under
+ *   KEY), the records of their reads (default a read of each a minute ago, so none is due), the one
+ *   value and read kept before 3.5.0 ({value, read}; default none), the instances the reads
+ *   brought, by their item (default none), more plugins on the phone (default none), and the
+ *   countdowns' values and the records of their reads, by kind ({values, reads}; default none).
  * @returns {{listeners: Object, opened: Array<string>, store: Object, subs: Array<Object>}} The
  *   handlers index.js added, the URLs it opened, the storage and each subscribeToSource config.
  */
@@ -106,6 +122,10 @@ function boot(t, platform, plugins, seed) {
     store[KEYS.PLUGIN_VALUE_READ] = JSON.stringify(seed.old.read);
   }
   if (seed && seed.instances) { store[KEYS.PLUGIN_INSTANCES] = JSON.stringify(seed.instances); }
+  if (seed && seed.countdowns) {
+    store[KEYS.COUNTDOWN_VALUES] = JSON.stringify(seed.countdowns.values);
+    store[KEYS.COUNTDOWN_READS] = JSON.stringify(seed.countdowns.reads);
+  }
   store[KEYS.COMPLICATIONS] = JSON.stringify(COMPLICATIONS);
   const listeners = {};
   const opened = [];
@@ -201,11 +221,26 @@ test('the page\'s ask brings the plugins the slots can read, the user\'s complic
   assert.deepEqual(ud.values, { [KEY]: VALUE }, 'the value read last, by the source a slot shows');
 });
 
-test('the page\'s URL carries none of the list, the values read last or the entries', (t) => {
-  const h = boot(t, 'basalt', true, { instances: { [WEATHER + '/weather/now']: [{ id: 'bonn', name: 'Bonn' }] } });
-  h.listeners.showConfiguration({});
-  const ud = userDataOf(h.opened[0]);
-  ['plugins', 'pluginValues', 'pluginInstances'].forEach((key) => assert.equal(ud[key], undefined, key));
+test('the page\'s URL carries none of the list, the values read last, the entries or the countdowns\' readings',
+  (t) => {
+    const h = boot(t, 'emery', true, { instances: { [WEATHER + '/weather/now']: [{ id: 'bonn', name: 'Bonn' }] },
+      countdowns: FLIGHT_HEARD });
+    h.listeners.showConfiguration({});
+    const ud = userDataOf(h.opened[0]);
+    ['plugins', 'pluginValues', 'pluginInstances', 'countdownValues'].forEach((key) => assert.equal(ud[key], undefined, key));
+    assert.ok(!decodeURIComponent(h.opened[0]).includes(FLIGHT), 'nor anywhere else');
+  });
+
+test('the page\'s ask brings the countdowns\' values last heard, by kind, on a watch that shows countdowns', (t) => {
+  const ud = listAnswer(t, 'emery', true, FLIGHT_HEARD);
+  assert.deepEqual(Object.keys(ud.countdowns), ['flights'], 'the one heard; the others read nothing yet');
+  assert.equal(ud.countdowns.flights.source, FLIGHTS_KEY);
+  assert.deepEqual(ud.countdowns.flights.items.map((item) => [item.id, item.to, item.readings.name.short]),
+    [['qq4711', FLIGHT_HEARD.countdowns.values.flights.items[0].to, FLIGHT]]);
+});
+
+test('the page\'s ask brings no countdown\'s value on a watch that shows none', (t) => {
+  assert.deepEqual(listAnswer(t, 'basalt', true, FLIGHT_HEARD).countdowns, {});
 });
 
 test('the list keeps the value a slot holds, past the 24 values a plugin lists', (t) => {

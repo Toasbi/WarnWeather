@@ -24,10 +24,19 @@
 // another item counts down to that item's first time. Another time to count down to takes the
 // card along (retarget).
 //
+// A countdown's last reading: the value its plugin was last heard with on the phone, handed over
+// as the page opens (userData.countdownValues, read at call time: heardOf), and of it the entry
+// the countdown shows now or next (entryNow). Its readings are what the text card's values show
+// (CARD_OWNER readingOf), what each preset shows beside its name (presetShown), and the read line
+// under Updates' head says what comes next and how long ago the phone heard it (readLine).
+//
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings page
 // (scripts/build-config-page.js APP_FILES, after countdown-settings.js, countdown-text.js,
-// on-demand.js, screens.js, value-cards.js, plugin-value-page.js and alerts-page.js, which it
-// binds while its body runs; window.CountdownPage).
+// value-format.js, plugin-value-text.js, on-demand.js, screens.js, value-cards.js,
+// plugin-value-page.js and alerts-page.js, which it binds while its body runs;
+// window.CountdownPage). INJECTED_USERDATA is the page's global, set before the scripts run (Node
+// tests set global.INJECTED_USERDATA).
+/* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
@@ -43,6 +52,8 @@
     var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
     var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
     var countdownText = node ? require('../../alerts/domain/countdown-text.js') : window.CountdownText;
+    var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
+    var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
     var valueCards = node ? require('../status-bars/value-cards.js') : window.ValueCards;
     var pluginValuePage = node ? require('../status-bars/plugin-value-page.js') : window.PluginValuePage;
 
@@ -52,6 +63,7 @@
     var ADD_KEY = 'countdownAddKind';
     var HOURS_MAX = settings.HOURS_MAX;
     var DAY_MIN = 24 * 60;
+    var MINUTE_MS = 60 * 1000;
 
     /** The kinds by their setting ('countdownTimer'). */
     var BY_KEY = {};
@@ -659,21 +671,41 @@
     }
 
     /**
+     * What a preset shows of the countdown's entry shown now or next, as the watch writes it: the
+     * preset as the countdown takes it (presetOf), baked with the entry's readings (readingIn,
+     * plugin-value-text.js bakeSlot); nothing while one of its values has no reading.
+     * @param {Object} S Settings. @param {Object} countdown The countdown.
+     * @param {?Object} entry Its entry shown now or next (entryNow), or null for none.
+     * @param {number} i The preset. @param {number} now Now, in epoch milliseconds.
+     * @returns {string} Plain text; '' for nothing.
+     */
+    function presetShown(S, countdown, entry, i, now) {
+        var slot = presetOf(countdown.kind, i, countdown.to);
+        var readings = entry ? slot.values.map(function (v) { return readingIn(countdown, entry, v); }) : [null];
+        return readings.every(Boolean) ? pluginText.expandMarks(pluginText.bakeSlot(slot, readings,
+            countdownText.capOf(countdown.seconds), S, now).text, now) : '';
+    }
+
+    /**
      * The Values card's presets (block 'countdownPresets'): a radio button for each of the kind's,
-     * the one the text card is selected (none for a card of the user's own).
+     * the one the text card is selected (none for a card of the user's own), each with what it
+     * shows of the countdown's last reading (presetShown).
      * @param {Object} S Settings. @param {Object} env Platform env. @param {Object} userData Page userData.
      * @param {{key: string}} args The dialog's countdown.
      * @returns {string} HTML.
      */
     function presetsBlock(S, env, userData, args) {
         var countdown = countdownAt(S, args.key);
+        var now = Date.now();
+        var entry;
         var on;
         if (!countdown) { return ''; }
         on = presetAt(countdown);
+        entry = entryNow(heardOf(countdown.kind), now);
         return valueCards.ticksHtml({ arg: args.key, act: { tick: ACTS.preset }, radio: 'Presets', foot: '',
             rows: countdown.kind.presets.map(function (preset, i) {
-                return { kind: 'tick', name: preset.name, shown: '', on: i === on, note: '', off: false, under: false,
-                    pick: String(i), format: null, decimals: null };
+                return { kind: 'tick', name: preset.name, shown: presetShown(S, countdown, entry, i, now), on: i === on,
+                    note: '', off: false, under: false, pick: String(i), format: null, decimals: null };
             }) });
     }
 
@@ -823,8 +855,68 @@
             : 'the ' + entry + ' it counts down to') + '.');
     }
 
+    /**
+     * A countdown's value as its plugin was last heard on the phone (countdown-reads.js valueOf's:
+     * {source, at, validUntil, items}), handed over as the page opened (userData.countdownValues:
+     * plugin-value-page.js loadPlugins, countdown-source.js forPage), read at call time.
+     * @param {Object} kind The countdown's kind.
+     * @returns {?Object} The value; null for none.
+     */
+    function heardOf(kind) {
+        var values = ((typeof INJECTED_USERDATA !== 'undefined' && INJECTED_USERDATA) || {}).countdownValues;
+        var value = values && typeof values === 'object' && Object.prototype.hasOwnProperty.call(values, kind.id)
+            ? values[kind.id] : null;
+        return value && typeof value.at === 'number' && Array.isArray(value.items) ? value : null;
+    }
+
+    /**
+     * @param {?Object} value A countdown's value last heard (heardOf), or null.
+     * @param {number} now Now, in epoch milliseconds.
+     * @returns {?Object} Its entry shown now or next: the first kept that hasn't ended, by its end
+     *   while it's on, else its time; a paused one never does (countdown-reads.js showsUntil).
+     *   Null for none.
+     */
+    function entryNow(value, now) {
+        return (value ? value.items : []).filter(function (item) {
+            return Boolean(item) && typeof item === 'object'
+                && (item.to === null || (typeof item.end === 'number' ? item.end : item.to) > now);
+        })[0] || null;
+    }
+
+    /**
+     * @param {Object} countdown A countdown. @param {Object} entry One of its entries kept.
+     * @param {?Object} value A value of a text card of its (plugin-value-slots.js SlotValue).
+     * @returns {?Object} The entry's reading of the property the value reads (countdown-plugins.js
+     *   propertyOf), as the phone kept it; while the entry is paused, the time it counts down to as
+     *   the time left in words, as the watch shows it (countdown-entries.js cardOf). Null for none.
+     */
+    function readingIn(countdown, entry, value) {
+        var property = plugins.propertyOf(countdown, value);
+        var readings = entry.readings && typeof entry.readings === 'object' ? entry.readings : {};
+        if (property === null) { return null; }
+        if (entry.to === null && property === countdown.to.id) {
+            return { short: valueFormat.untilText(Math.ceil(entry.left / MINUTE_MS)), time: null, number: null,
+                unit: null, state: null, long: null };
+        }
+        return Object.prototype.hasOwnProperty.call(readings, property) ? readings[property] || null : null;
+    }
+
+    /**
+     * The reading a value of a countdown's text card shows now (CardOwner readingOf): the entry's
+     * it shows now or next (entryNow, readingIn), as its plugin was last heard on the phone.
+     * @param {Object} S Settings. @param {string} key The countdown's setting.
+     * @param {?Object} value The value. @param {number} now Now, in epoch milliseconds.
+     * @returns {?Object} The reading; null for none.
+     */
+    function cardReading(S, key, value, now) {
+        var countdown = countdownAt(S, key);
+        var entry = countdown ? entryNow(heardOf(countdown.kind), now) : null;
+        return entry ? readingIn(countdown, entry, value) : null;
+    }
+
     /** Every countdown's text card (plugin-value-page.js addOwner). */
-    var CARD_OWNER = { words: CARD_WORDS, capOf: cardCap, itemOf: cardItem, nameOf: cardName, footOf: cardFoot };
+    var CARD_OWNER = { words: CARD_WORDS, capOf: cardCap, itemOf: cardItem, nameOf: cardName, footOf: cardFoot,
+        readingOf: cardReading };
     KINDS.forEach(function (kind) { pluginValuePage.addOwner(keyOf(kind.id), CARD_OWNER); });
 
     /**
@@ -1454,6 +1546,63 @@
         return [DOES[kind.id] || '', words, WATCH_COUNTS].filter(Boolean).join(' ');
     }
 
+    /**
+     * @param {number} ms A moment. @param {Object} S Settings: the clock's format.
+     * @param {number} now Now, in epoch milliseconds.
+     * @returns {string} Its time as the watch writes it, with its date where it isn't today
+     *   (value-format.js momentIn): '18:40', '5 Dec 18:40'.
+     */
+    function momentText(ms, S, now) {
+        return valueFormat.momentIn(ms, new Date(ms).toDateString() === new Date(now).toDateString() ? 'hm' : 'dmhm',
+            S, now);
+    }
+
+    /**
+     * @param {Object} countdown A countdown. @param {Object} entry Its entry shown now or next.
+     * @param {Object} S Settings. @param {number} now Now, in epoch milliseconds.
+     * @returns {string} The entry's name in the read line: the first value its kind's first preset
+     *   writes as it is (a flight, a train's destination), where the entry keeps its reading (while
+     *   the text card shows it); '' for none.
+     */
+    function nameIn(countdown, entry, S, now) {
+        var plain = settings.presetSlot(countdown.kind, 0).values.filter(function (v) { return !v.format; })[0];
+        var reading = plain ? readingIn(countdown, entry, plain) : null;
+        return reading ? valueFormat.valueText(reading, '', '', catalog.CAPS.LINE_MAX, S, now) : '';
+    }
+
+    /**
+     * The read line under Updates' head (hint resolver 'countdownReadLine'): the entry the countdown
+     * shows now or next, as its plugin was last heard on the phone (heardOf, entryNow), and how long
+     * ago: 'Next: LX318 at 18:40', for an event that's on 'Now: Dentist, ends at 14:30', for a timer
+     * its time left or that it's paused, each with its name where the entry keeps it (nameIn).
+     * Nothing while the phone has heard of nothing still to come.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {{key: string}} args The
+     *   dialog's countdown.
+     * @returns {string} HTML; '' for none.
+     */
+    function readLine(S, env, args) {
+        var countdown = countdownAt(S, args.key);
+        var value = countdown ? heardOf(countdown.kind) : null;
+        var now = Date.now();
+        var entry = entryNow(value, now);
+        var name;
+        var lead;
+        var what;
+        if (!entry) { return ''; }
+        name = nameIn(countdown, entry, S, now);
+        lead = 'Now: ' + (name ? name + ', ' : '');
+        if (entry.to === null) {
+            what = lead + 'paused, ' + spanText(Math.ceil(entry.left / MINUTE_MS)) + ' left';
+        } else if (countdown.kind.show === 'active') {
+            what = lead + spanText(Math.max(1, valueFormat.untilMinutes(entry.to, now))) + ' left';
+        } else if (typeof entry.end === 'number' && entry.to <= now) {
+            what = lead + 'ends at ' + momentText(entry.end, S, now);
+        } else {
+            what = (name ? 'Next: ' + name + ' at ' : 'Next at ') + momentText(entry.to, S, now);
+        }
+        return html.esc(what + ', read on your phone ' + pluginValuePage.agoText(value.at, now));
+    }
+
     if (PConf && PConf.optionsResolvers) {
         PConf.hintResolvers.register('countdownSummary', summary);
         PConf.whenResolvers.register('countdownListed', listed);
@@ -1480,6 +1629,7 @@
         PConf.hintResolvers.register('countdownSecondsHint', secondsHint);
         PConf.hintResolvers.register('countdownBoldHint', boldHint);
         PConf.hintResolvers.register('countdownUpdatesFoot', updatesFoot);
+        PConf.hintResolvers.register('countdownReadLine', readLine);
         PConf.whenResolvers.register('countdownOwn', own);
         PConf.defaultsResolvers.register('countdownCard', cardDefault);
         PConf.onChange.register('countdownField', fieldPicked);
@@ -1522,7 +1672,7 @@
         presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
         toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, cardCap: cardCap, cardName: cardName,
         cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
-        updatesFoot: updatesFoot
+        updatesFoot: updatesFoot, cardReading: cardReading, readLine: readLine
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.CountdownPage = api; }

@@ -20,8 +20,9 @@
 //
 // A check faster than the scheduler's minute tick (Timer's 30 s while one runs) runs on a timer of
 // the source's own, armed only while such a lane reads (armTimer). Its reads are its own, never
-// joined with a Plugin value slot's read of the same plugin. Nothing of a plugin's answer is
-// logged: it is another app's data.
+// joined with a Plugin value slot's read of the same plugin. The settings page shows each
+// countdown's last reading, the lanes' values handed over as it opens (forPage). Nothing of a
+// plugin's answer is logged: it is another app's data.
 //
 // ES5 only (aplite's JavaScriptCore): var + function, and never *construct* a Promise.
 
@@ -387,11 +388,28 @@ function entriesNow() {
     return out;
 }
 
+/**
+ * The values last heard of the countdowns that may show, for the settings page as it asks for its
+ * plugins (status-bars/adapter/plugin-value-page-list.js; the page keeps them as
+ * userData.countdownValues and shows each countdown's last reading): each lane's value
+ * (countdown-reads.js valueOf's), by the countdown's kind. Another app's data: never logged.
+ * @returns {Object<string, Object>} The values; {} for none, and before init.
+ */
+function forPage() {
+    var out = {};
+    Object.keys(lanes).forEach(function (id) {
+        var value = lanes[id].schedule.value();
+        if (value) { out[id] = value; }
+    });
+    return out;
+}
+
 module.exports = {
     init: init,
     // Per-minute hook, driven by the channel scheduler's tick: reads a plugin once its check is due.
     onTick: function () { if (deps) { look(false); } },
     // The settings were saved: a countdown just turned on or changed is read at once.
     refresh: function () { if (deps) { look(true); } },
-    entriesNow: entriesNow
+    entriesNow: entriesNow,
+    forPage: forPage
 };

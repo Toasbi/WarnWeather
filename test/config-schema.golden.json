@@ -13615,6 +13615,16 @@
                 "text": "Updates"
               },
               {
+                "type": "staticText",
+                "hinted": true,
+                "textFrom": {
+                  "resolver": "countdownReadLine",
+                  "args": {
+                    "key": "@"
+                  }
+                }
+              },
+              {
                 "type": "select",
                 "uiOnly": true,
                 "messageKey": "@Check",

@@ -299,6 +299,25 @@ test('a countdown taken out of the list stops; a save keeps in storage only thos
   assert.deepEqual(Object.keys(JSON.parse(storage[KEYS.COUNTDOWN_VALUES] || '{}')), [], 'and so does a start');
 });
 
+test('the settings page gets each countdown\'s value last heard, by kind; none of a countdown that is off', () => {
+  const settings = { countdownList: 'flights~calendar' };
+  const h = boot({ settings: settings });
+  assert.deepEqual(countdownSource.forPage(), {}, 'nothing heard yet');
+  subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));
+  subsOf(h, CALENDAR)[0].push(calendar([['a', 'Dentist', NOON + 10 * MIN, NOON + 20 * MIN]]));
+  const values = countdownSource.forPage();
+  assert.deepEqual(Object.keys(values).sort(), ['calendar', 'flights']);
+  assert.deepEqual(values.flights, JSON.parse(storage[KEYS.COUNTDOWN_VALUES]).flights, 'as storage keeps it');
+  assert.equal(values.flights.items[0].to, NOON + 2 * HOUR);
+  assert.equal(values.flights.items[0].readings.name.short, 'LX318 to London', 'with the readings its card shows');
+  assert.deepEqual(values.calendar.items.map((item) => [item.to, item.end]), [[NOON + 10 * MIN, NOON + 20 * MIN]]);
+  settings[settingsLib.keyOf('flights')] = '1';
+  countdownSource.refresh();
+  assert.deepEqual(Object.keys(countdownSource.forPage()), ['calendar'], 'off for now: its plugin isn\'t read');
+  boot({ settings: settings, keepStorage: true, watchInfo: { platform: 'basalt' } });
+  assert.deepEqual(countdownSource.forPage(), {}, 'none on a watch that shows no countdowns');
+});
+
 test('nothing of a plugin\'s answer is logged', () => {
   const h = boot({ settings: { countdownList: 'flights~calendar' } });
   subsOf(h, FLIGHTS)[0].push(flight(NOON + 2 * HOUR));

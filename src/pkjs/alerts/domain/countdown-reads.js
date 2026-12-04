@@ -59,28 +59,13 @@ function itemOf(countdown) {
 
 /**
  * @param {Object} countdown A countdown.
- * @param {?Object} value One of its text card's values (plugin-value-slots.js SlotValue), or null.
- * @returns {?string} The property of its item the value reads; null for one of another plugin or
- *   item, which shows --, and for a name every Object has (__proto__, toString), under which no
- *   reading is asked for or kept.
- */
-function propertyOf(countdown, value) {
-    var kind = countdown.kind;
-    var prefix = kind.category + '/' + itemOf(countdown) + '/';
-    var property = value && value.source === kind.plugin && value.path.indexOf(prefix) === 0
-        ? value.path.slice(prefix.length) : '';
-    return property && property.indexOf('/') === -1 && !(property in Object.prototype) ? property : null;
-}
-
-/**
- * @param {Object} countdown A countdown.
- * @returns {string[]} The properties its text card's values read (propertyOf), each once, in the
- *   card's order.
+ * @returns {string[]} The properties its text card's values read (countdown-plugins.js
+ *   propertyOf), each once, in the card's order.
  */
 function cardProperties(countdown) {
     var out = [];
     countdown.text.values.forEach(function (value) {
-        var property = propertyOf(countdown, value);
+        var property = plugins.propertyOf(countdown, value);
         if (property !== null && out.indexOf(property) === -1) { out.push(property); }
     });
     return out;
@@ -453,7 +438,6 @@ module.exports = {
     MOST_MS: checks.MOST_MS,
     NOTHING_MS: checks.NOTHING_MS,
     itemOf: itemOf,
-    propertyOf: propertyOf,
     cardProperties: cardProperties,
     requestOf: requestOf,
     keyOf: keyOf,

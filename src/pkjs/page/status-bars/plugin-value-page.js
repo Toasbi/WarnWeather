@@ -62,10 +62,10 @@
 //
 // Another setting can hold a text card too (addOwner: a countdown alert's, countdown-page.js),
 // kept in its own Plugin value parts and drawn, added to and changed by the same parts, with its
-// owner's words, room on the watch and value names (CardOwner). Its values are all of one item
-// and read from the entry its owner picks: its Add value opens Add values for that item at once,
-// with no Plugin row and no presets of its own (the owner has its own), each value flat, and its
-// values' screens have no places.
+// owner's words, room on the watch, value names and readings (CardOwner). Its values are all of
+// one item and read from the entry its owner picks: its Add value opens Add values for that item
+// at once, with no Plugin row and no presets of its own (the owner has its own), each value flat,
+// and its values' screens have no places.
 /* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
@@ -263,6 +263,9 @@
      *   card (the settings, the card's key, the value, its name as a slot's card gives it).
      * @property {function(Object, string, Object): string} footOf A value's screen's foot, HTML
      *   (the settings, the card's key, the value).
+     * @property {function(Object, string, ?Object, number): ?Object} [readingOf] The reading a value
+     *   of the card shows now (the settings, the card's key, the value, now in epoch ms); null for
+     *   none. Without it, its values show none.
      */
 
     // The owners of the text cards that are not a slot's, by their settings keys (addOwner).
@@ -532,8 +535,8 @@
 
     /**
      * How long ago an instant was, as the Weather tab says it ('just now', '5 min ago',
-     * '20 Sep 14:32'; weather-tab-readouts.js agoText). Bound at call time: in the page that
-     * file loads after this one.
+     * '20 Sep 14:32'; weather-tab-readouts.js agoText), here and in a countdown's read line
+     * (countdown-page.js). Bound at call time: in the page that file loads after this one.
      * @param {number} atMs The instant. @param {number} nowMs Now.
      * @returns {string}
      */
@@ -833,11 +836,13 @@
      * Ask the phone for the plugins as the page opens, over its line (page-messages.js pluginList,
      * plugin-value-page-list.js), where the status lists offer the Plugin value slot and the URL
      * brought none: the phone puts none there (a preview's or a test's userData may). The answer
-     * is the plugins the dialogs list (userData.plugins), the values read last (pluginValues) and
-     * the entries the reads brought (pluginInstances): it joins the page's userData, beside what
-     * the URL brought, and the page draws again. Meanwhile the Plugin value slots' Edit buttons
-     * wait (pluginsLoading). At every render (PConf.hooks.onRender), so a line the Pebble app hands
-     * over after the page's scripts ran is asked as soon as it is there; once a page life.
+     * is the plugins the dialogs list (userData.plugins), the values read last (pluginValues), the
+     * entries the reads brought (pluginInstances) and the countdowns' last readings by kind
+     * (countdownValues, which a countdown's owner reads: CardOwner readingOf): it joins the page's
+     * userData, beside what the URL brought, and the page draws again. Meanwhile the Plugin value
+     * slots' Edit buttons wait (pluginsLoading). At every render (PConf.hooks.onRender), so a line
+     * the Pebble app hands over after the page's scripts ran is asked as soon as it is there; once
+     * a page life.
      * @param {{S: Object, env: Object}} ctx The render.
      * @returns {void}
      */
@@ -856,6 +861,7 @@
                 ud.plugins = answer.plugins;
                 ud.pluginValues = mapIn(answer.values);
                 ud.pluginInstances = mapIn(answer.instances);
+                ud.countdownValues = mapIn(answer.countdowns);
             }
             drawAgain();
         });
@@ -978,14 +984,18 @@
      * @param {number} now Now, in epoch milliseconds.
      * @returns {?Object} The reading it shows now: of the entry it takes in the page's read of its
      *   item where there is one (pageRead, takenEntry), else of the value read last of its source
-     *   (userData.pluginValues) while it shows (plugin-values.js shownFrom); null for none, and for
-     *   an owner's value, which reads the entry its owner picks, not one at a place in the list.
+     *   (userData.pluginValues) while it shows (plugin-values.js shownFrom); null for none. An
+     *   owner's value reads the entry its owner picks, not one at a place in the list: its owner
+     *   says its reading (CardOwner readingOf), none where it doesn't.
      */
     function readingOf(S, slot, value, now) {
-        var source = pluginSlots.sourceOfValue(value);
-        var read = pageRead(source);
+        var owner = ownerOf(slot.key);
+        var source;
+        var read;
         var entry;
-        if (ownerOf(slot.key)) { return null; }
+        if (owner) { return owner.readingOf ? owner.readingOf(S, slot.key, value, now) : null; }
+        source = pluginSlots.sourceOfValue(value);
+        read = pageRead(source);
         if (read && read.instances) {
             entry = takenEntry(source, entriesOf(source));
             return entry ? entry.reading : null;
@@ -3022,7 +3032,7 @@
         });
     }
 
-    var api = { addOwner: addOwner, holdsCard: holdsCard, owned: owned, MISSING: MISSING,
+    var api = { addOwner: addOwner, holdsCard: holdsCard, owned: owned, MISSING: MISSING, agoText: agoText,
         MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
         lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked,

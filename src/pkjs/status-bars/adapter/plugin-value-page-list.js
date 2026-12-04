@@ -6,11 +6,13 @@
 // opens however many plugins the phone has. While the answer is on its way, the Plugin value
 // slots' Edit buttons wait (page/status-bars/plugin-value-page.js loadPlugins).
 //
-// The answer: {plugins, values, instances}. The plugins the Plugin value slots' dialogs list
-// (listOf; listing runs no plugin), the values read last of the sources the slots show
-// (plugin-value-source.js forPage) and the instances the reads brought of the items the slots
-// pick (instancesForPage). Or {error: 'NOT_OFFERED'} where the status lists leave the slot out
-// (on aplite, or a Pebble app that reads no plugins). Another app's data: never logged.
+// The answer: {plugins, values, instances, countdowns}. The plugins the Plugin value slots'
+// dialogs list (listOf; listing runs no plugin), the values read last of the sources the slots
+// show (plugin-value-source.js forPage), the instances the reads brought of the items the slots
+// pick (instancesForPage) and the values the countdown alerts' plugins were heard with last, by
+// kind (the injected countdowns: alerts/adapter/countdown-source.js forPage). Or {error:
+// 'NOT_OFFERED'} where the status lists leave the slot out (on aplite, or a Pebble app that reads
+// no plugins). Another app's data: never logged.
 //
 // ES5 only (aplite's JavaScriptCore): var + function.
 
@@ -30,6 +32,8 @@ var pluginValueList = require('../domain/plugin-value-list.js');
  *   (complication-list.js current).
  * @param {string[]} options.permissions What this app declares (plugin-reads.js declaredKeys).
  * @param {string} options.ownUuid This app's uuid, which the list leaves out.
+ * @param {function(): Object<string, Object>} options.countdowns The values the countdown alerts'
+ *   plugins were heard with last, by kind (countdown-source.js forPage).
  * @param {?Object} [options.pebble] The Pebble object (tests); else the global one
  *   (plugin-reader.js pebbleOf).
  * @returns {function(Object, function(Object): void): void} The handler.
@@ -46,7 +50,8 @@ function create(options) {
             plugins: pluginValueList.listOf(pluginReader.plugins(pluginReader.pebbleOf(options)), options.permissions,
                 options.ownUuid, known, options.getSettings()),
             values: pluginValueSource.forPage(known),
-            instances: pluginValueSource.instancesForPage()
+            instances: pluginValueSource.instancesForPage(),
+            countdowns: options.countdowns()
         });
     };
 }

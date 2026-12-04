@@ -25,10 +25,10 @@
 //   presets  Its text card's presets (the Values card), each a slot text and its values (a
 //            property, its Format, value-format.js FORMATS, and its item where it is not the
 //            kind's), the first the default. A countdown reads one item, its Count down to's, so
-//            a value of another item shows --; the page offers the values of the item read. A
-//            preset whose words name a time it counts down to (High water, take-off) names its
-//            Count down to choice (`to`), which picking it sets; the others count down to whatever
-//            Count down to holds.
+//            a value of another item shows -- (propertyOf); the page offers the values of the item
+//            read. A preset whose words name a time it counts down to (High water, take-off) names
+//            its Count down to choice (`to`), which picking it sets; the others count down to
+//            whatever Count down to holds.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.CountdownPlugins).
 (function () {
@@ -245,6 +245,22 @@
     }
 
     /**
+     * @param {{kind: Object, to: Object}} countdown A countdown (countdown-settings.js Countdown):
+     *   its kind and its Count down to.
+     * @param {?Object} value One of its text card's values (plugin-value-slots.js SlotValue), or null.
+     * @returns {?string} The property of its item the value reads; null for one of another plugin or
+     *   item, which shows --, and for a name every Object has (__proto__, toString), under which no
+     *   reading is asked for or kept.
+     */
+    function propertyOf(countdown, value) {
+        var kind = countdown.kind;
+        var prefix = kind.category + '/' + itemOf(kind, countdown.to) + '/';
+        var property = value && value.source === kind.plugin && value.path.indexOf(prefix) === 0
+            ? value.path.slice(prefix.length) : '';
+        return property && property.indexOf('/') === -1 && !(property in Object.prototype) ? property : null;
+    }
+
+    /**
      * @param {Object} kind A kind.
      * @returns {number} The fastest it may be checked, in seconds: its plugin's own refresh, or a
      *   minute for one the Pebble app pushes.
@@ -270,6 +286,7 @@
         kindOf: kindOf,
         toOf: toOf,
         itemOf: itemOf,
+        propertyOf: propertyOf,
         fastestOf: fastestOf,
         startingIds: startingIds
     };

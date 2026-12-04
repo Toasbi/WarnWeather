@@ -143,6 +143,23 @@ test('toOf finds a kind\'s Count down to choice; itemOf reads its item or the ki
   assert.equal(plugins.itemOf(grid, plugins.toOf(grid, 'cheapest_time')), 'tariff');
 });
 
+test('propertyOf: the property of the countdown\'s item a value reads; none of another plugin or item', () => {
+  const grid = plugins.kindOf('ukGrid');
+  const cheapest = { kind: grid, to: plugins.toOf(grid, 'cheapest_time') };
+  const greenest = { kind: grid, to: plugins.toOf(grid, 'greenest_time') };
+  const value = (path, source) => ({ source: source || grid.plugin, path: path, position: 1, id: '', name: '',
+    format: '', decimals: '', pluginName: '', valueName: '' });
+  assert.equal(plugins.propertyOf(cheapest, value('home/tariff/price')), 'price');
+  assert.equal(plugins.propertyOf(greenest, value('home/tariff/price')), null, 'the tariff\'s, while it reads the grid');
+  assert.equal(plugins.propertyOf(greenest, value('home/grid/carbon')), 'carbon');
+  assert.equal(plugins.propertyOf(cheapest, value('home/tariff/price', plugins.kindOf('tide').plugin)), null,
+    'another plugin\'s');
+  assert.equal(plugins.propertyOf(cheapest, value('home/tariff/a/b')), null, 'no property of the item');
+  assert.equal(plugins.propertyOf(cheapest, value('home/tariff/')), null);
+  assert.equal(plugins.propertyOf(cheapest, value('home/tariff/constructor')), null, 'a name every Object has');
+  assert.equal(plugins.propertyOf(cheapest, null), null);
+});
+
 test('fastestOf is the plugin\'s own refresh, a minute for the pushed Calendar', () => {
   assert.equal(plugins.fastestOf(plugins.kindOf('timer')), 30);
   assert.equal(plugins.fastestOf(plugins.kindOf('stroyCommute')), 120);

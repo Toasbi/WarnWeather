@@ -167,7 +167,7 @@ test('a card value under a name every Object has is no property: it is not asked
     Object.assign({}, name, { path: 'calendar/event/__proto__' }), Object.assign({}, name, { path: 'calendar/event/toString' }),
     name] });
   assert.deepEqual(reads.cardProperties(c), ['name']);
-  assert.equal(reads.propertyOf(c, c.text.values[1]), null);
+  assert.equal(plugins.propertyOf(c, c.text.values[1]), null);
   const stored = JSON.parse('{"source":"k","at":' + AT + ',"items":[{"id":"a","to":' + (AT + HOUR) + ',"since":' + AT
     + ',"readings":{"__proto__":{"short":"x"},"name":{"short":"A"}}}]}');
   const item = reads.valueOf(stored, c).items[0];

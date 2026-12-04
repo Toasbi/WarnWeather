@@ -418,9 +418,9 @@ Pebble.addEventListener('webviewclosed', function(e) {
 
 // The settings page's questions while it is open (from Pebble app 2.0.0; the page's end is
 // page/settings/phone-messages.js): its ping, the Plugin value slots' list of the plugins as it
-// opens, and a Plugin value dialog's read of one of a plugin's items. Listened for from the start,
-// so the page is answered as soon as this script has run; a read before 'ready' has set the slots
-// up fails as a plugin not there would.
+// opens (with the countdowns' last readings), and a Plugin value dialog's read of one of a
+// plugin's items. Listened for from the start, so the page is answered as soon as this script has
+// run; a read before 'ready' has set the slots up fails as a plugin not there would.
 pageMessages.init(Pebble, {
     pluginList: pluginValuePageList.create({
         offered: function () { return pluginValueOffered(offerEnv()); },
@@ -428,7 +428,9 @@ pageMessages.init(Pebble, {
         getSettings: function () { return claySettings.read(); },
         getComplications: complicationList.current,
         permissions: declaredPermissions(),
-        ownUuid: pkg.pebble.uuid
+        ownUuid: pkg.pebble.uuid,
+        // The countdowns' last readings, which their dialogs show.
+        countdowns: countdownSource.forPage
     }),
     pluginRead: pluginValuePageRead.create({
         getSettings: function () { return app.settings; },

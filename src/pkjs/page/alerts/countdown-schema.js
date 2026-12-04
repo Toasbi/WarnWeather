@@ -12,11 +12,12 @@
 // packs back. Its rows, in the canvas's order: Off for now; Values, its kind's presets, with
 // Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems),
 // Show seconds and Bold under More options; Show in, the bars and their slots in the order
-// ticked, with Replace slot text under More options; Show when; then Updates: Check when, the
-// interval, Automatic's plan (its checks in the day before a time it shows before), the days and
-// time ranges of On a schedule (and of a countdown that shows only in its hours) and how often it
-// checks, or the note for a plugin of the Pebble app's own; Remove countdown. The dialog's words
-// are countdown-page.js's (its intro, hints, lists and plan), written there once.
+// ticked, with Replace slot text under More options; Show when; then Updates: the read line (what
+// its plugin was last heard with on the phone), Check when, the interval, Automatic's plan (its
+// checks in the day before a time it shows before), the days and time ranges of On a schedule
+// (and of a countdown that shows only in its hours) and how often it checks, or the note for a
+// plugin of the Pebble app's own; Remove countdown. The dialog's words are countdown-page.js's
+// (its intro, hints, lists, plan and read line), written there once.
 //
 // The text card is kept in the Plugin value parts of the countdown's setting
 // (status-line-catalog.js pluginValueKeys: 'countdownTimerPluginValueText'), each not set its
@@ -243,6 +244,8 @@ function dialogSection() {
                 showWhen: has('end')
             },
             {type: 'subheader', text: 'Updates'},
+            // What its plugin was last heard with on the phone, and when; nothing before it is.
+            {type: 'staticText', hinted: true, textFrom: {resolver: 'countdownReadLine', args: KEY}},
             {
                 type: 'select',
                 uiOnly: true,

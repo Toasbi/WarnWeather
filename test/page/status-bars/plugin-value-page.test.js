@@ -1151,9 +1151,14 @@ test('the read line counts the entries in the plural of the item\'s noun', () =>
  * @returns {?Object} MID's Edit button's badge (blocks.js thresholdPenState).
  */
 const editBadge = (S, env = BASALT) => PConf.badgeResolvers.get('thresholdPenState')(S, env, { messageKey: MID });
-/** The page's answer from the phone side (plugin-value-page-list.js), with the entries Stocks brought last. */
+/**
+ * The page's answer from the phone side (plugin-value-page-list.js), with the entries Stocks
+ * brought last and the Flights countdown's value last heard (countdown-source.js forPage).
+ */
 const LIST_ANSWER = { plugins: LISTED, values: READ,
-  instances: { [STOCKS + '/finance/stock']: [{ id: 'AAPL', name: 'Apple Inc.' }] } };
+  instances: { [STOCKS + '/finance/stock']: [{ id: 'AAPL', name: 'Apple Inc.' }] },
+  countdowns: { flights: { source: 'flights/flight/departs_at,status,name', at: NOW - 60000, validUntil: null,
+    items: [{ id: 'lx318', to: NOW + 3600000, end: null, left: null, since: NOW - 60000, readings: {} }] } } };
 /**
  * @param {Object} S Settings. @returns {string} The first of the help's lines under MID's text card:
  *   why Add value is greyed out, where it is.
@@ -1178,7 +1183,8 @@ test('as the page opens it asks the phone for the plugins, once; meanwhile the P
   assert.deepEqual(drawn, ['render'], 'the answer draws the page again');
   assert.equal(page.pluginsLoading(), false);
   assert.deepEqual([global.INJECTED_USERDATA.plugins, global.INJECTED_USERDATA.pluginValues,
-    global.INJECTED_USERDATA.pluginInstances], [LISTED, READ, LIST_ANSWER.instances], 'the answer joins the page\'s userData');
+    global.INJECTED_USERDATA.pluginInstances, global.INJECTED_USERDATA.countdownValues],
+  [LISTED, READ, LIST_ANSWER.instances, LIST_ANSWER.countdowns], 'the answer joins the page\'s userData');
   assert.equal(editBadge(S).waits, undefined, 'the Edit button opens the dialog now');
   assert.equal(page.cardOf(S, MID).add.off, false);
   PConf.hooks.runRender({ S, env: BASALT });

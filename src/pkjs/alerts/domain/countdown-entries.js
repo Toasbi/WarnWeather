@@ -26,6 +26,7 @@
 //
 // Pure. ES5 (PKJS).
 
+var plugins = require('./countdown-plugins.js');
 var reads = require('./countdown-reads.js');
 var wire = require('./countdown-wire.js');
 var countdownText = require('./countdown-text.js');
@@ -132,7 +133,7 @@ function momentReading(ms) {
 
 /**
  * @param {Object} item An entry kept.
- * @param {?string} property A property (countdown-reads.js propertyOf), or null.
+ * @param {?string} property A property (countdown-plugins.js propertyOf), or null.
  * @returns {?Object} The entry's reading of it; null for none.
  */
 function readingIn(item, property) {
@@ -161,7 +162,7 @@ function cardOf(countdown, w) {
     var on = w.part === 'on' ? ON_TEXT[countdown.whileOn] : null;
     var name = -1;
     var readings = card.values.map(function (value, i) {
-        var property = reads.propertyOf(countdown, value);
+        var property = plugins.propertyOf(countdown, value);
         var reading;
         if (w.part === 'paused' && property === countdown.to.id) {
             return wordsReading(valueFormat.untilText(Math.ceil(item.left / MINUTE_MS)));
