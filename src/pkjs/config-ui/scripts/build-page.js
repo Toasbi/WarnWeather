@@ -1,4 +1,6 @@
-// src/pkjs/config-ui/scripts/build-page.js — plain node, no deps.
+// src/pkjs/config-ui/scripts/build-page.js — plain node; minifies the page's script with terser
+// (a dev dependency of the app that builds the page).
+var crypto = require('crypto');
 var fs = require('fs');
 var path = require('path');
 var configUi = require('../index.js');
@@ -209,6 +211,145 @@ function compactStyles(html) {
   });
 }
 
+// What terser does to a page file (minifyJs). Every file is one part of the page's one "use
+// strict" script, and the parts, the shell and the line generateUrl writes find each other by
+// their top-level names (PConf, the INJECTED_* variables, the files' globals), so those stay as
+// written (toplevel: false): only the names inside functions get shorter. Property names and
+// strings keep their spelling, and the output is ES5 for old Android WebViews (README, ES5
+// constraint).
+var TERSER_OPTIONS = {
+  ecma: 5,
+  module: false,
+  toplevel: false,
+  compress: {
+    // Reading a property can do something (reading offsetWidth lays the page out), so no read
+    // goes as unused.
+    pure_getters: false,
+    // x['in'] stays as the source spells it.
+    properties: false
+  },
+  mangle: true,
+  format: {
+    comments: false,
+    // A "'" costs the page's data: URL one character, a '"' three ('%22').
+    quote_style: 1,
+    // A control character, or a letter beyond ASCII, goes as its escape, as the page's other
+    // strings are written.
+    ascii_only: true,
+    // '</script' or '<!--' in a string can't end or derail the page's inline <script>.
+    inline_script: true,
+    // No brackets around a function passed as an argument (a hint for V8's parser).
+    wrap_func_args: false
+  }
+};
+
+/**
+ * terser, from the node_modules of the app that builds the page.
+ * @returns {Object} The terser module.
+ */
+function terser() {
+  try {
+    return require('terser');
+  } catch (e) {
+    throw new Error('build-page: terser is not installed, so the settings page cannot be minified. '
+      + 'Run npm ci. (' + e.message + ')');
+  }
+}
+
+var buildKey = null;
+
+/**
+ * What every cached output was made under besides its file's text: this script (the options and
+ * the way minifyJs calls terser) and terser's version.
+ * @returns {string} The key's prefix.
+ */
+function minifyKey() {
+  if (buildKey === null) {
+    buildKey = fs.readFileSync(__filename, 'utf8') + '\0' + require('terser/package.json').version + '\0';
+  }
+  return buildKey;
+}
+
+/**
+ * Where minifyJs keeps the output for one file between builds: node_modules/.cache beside terser,
+ * so npm ci clears it with the rest. Only for the app's own files, where one entry per file is
+ * kept; a file outside the app (a test's fixture in the system's temp folder) is not kept.
+ * @param {string} file The page file's path.
+ * @returns {?string} The cache file's path, or null for none.
+ */
+function cachePath(file) {
+  var modules = path.dirname(path.dirname(require.resolve('terser/package.json')));
+  if (path.basename(modules) !== 'node_modules') { return null; }
+  var rel = path.relative(path.dirname(modules), path.resolve(file));
+  if (rel === '' || rel.split(path.sep)[0] === '..' || path.isAbsolute(rel)) { return null; }
+  return path.join(modules, '.cache', 'pebble-config-ui', rel.split(path.sep).join('__') + '.min');
+}
+
+/**
+ * @param {string} file The page file's path.
+ * @param {string} key The key its output was made under (minifyJs).
+ * @returns {?string} The kept output, or null when none was kept under that key.
+ */
+function readCache(file, key) {
+  var at = cachePath(file);
+  var text;
+  if (!at) { return null; }
+  try { text = fs.readFileSync(at, 'utf8'); } catch (e) { return null; }
+  return text.slice(0, key.length + 1) === key + '\n' ? text.slice(key.length + 1) : null;
+}
+
+/**
+ * Keep one file's output (minifyJs), through a temp file and a rename like writeGenerated, since
+ * test processes build the page side by side. A cache that can't be written only costs time.
+ * @param {string} file The page file's path.
+ * @param {string} key The key the output was made under.
+ * @param {string} code The output.
+ * @returns {void}
+ */
+function writeCache(file, key, code) {
+  var at = cachePath(file);
+  var tmp;
+  if (!at) { return; }
+  try {
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    tmp = at + '.' + process.pid + '.tmp';
+    fs.writeFileSync(tmp, key + '\n' + code);
+    fs.renameSync(tmp, at);
+  } catch (e) { /* not kept */ }
+}
+
+/**
+ * One page file minified by terser (TERSER_OPTIONS): what the page carries of it. terser reads
+ * the file as the part of the page's "use strict" script it is, since strict code may be
+ * rewritten differently (arguments no longer follows a parameter), and the directive is left out
+ * again: the shell opens the script with it.
+ *
+ * Each output is kept (cachePath) under a key of the file's text, this script and terser's
+ * version, so a build minifies only the files that changed, and the tests, which build the page
+ * over and over, minify each file once.
+ * @param {string} src JavaScript source of one page file.
+ * @param {string} file Its path, for the cache and for an error.
+ * @returns {string} The same program, minified onto one line.
+ */
+function minifyJs(src, file) {
+  var minifier = terser();
+  var key = crypto.createHash('sha256').update(minifyKey() + src).digest('hex');
+  var code = readCache(file, key);
+  var directive;
+  if (code !== null) { return code; }
+  try {
+    code = minifier.minify_sync('"use strict";\n' + src, TERSER_OPTIONS).code;
+  } catch (e) {
+    throw new Error('build-page: terser could not minify ' + file
+      + (e.line ? ' (line ' + (e.line - 1) + ', column ' + e.col + ')' : '') + ': ' + e.message);
+  }
+  directive = /^(['"])use strict\1;/.exec(code);
+  if (!directive) { throw new Error('build-page: terser\'s output for ' + file + ' does not start with "use strict"'); }
+  code = code.slice(directive[0].length);
+  writeCache(file, key, code);
+  return code;
+}
+
 /**
  * Fill the shell's own font in: Inter's Latin variable face (lib/fonts, from
  * @fontsource-variable/inter 5.3.0) as a base64 data URI in its @font-face, and the font's
@@ -232,10 +373,15 @@ function buildPage(opts) {
   opts = opts || {};
   var shell = inlineFont(compactStyles(fs.readFileSync(path.join(LIB, 'shell.html'), 'utf8')));
   if (shell.indexOf('/*__PCONF_CONCAT__*/') === -1) { throw new Error('shell.html missing /*__PCONF_CONCAT__*/'); }
-  var parts = LIB_PAGE_FILES.map(function (f) { return '/* ' + f + ' */\n' + stripJs(fs.readFileSync(path.join(LIB, f), 'utf8')); });
+  // Each file is minified on its own and goes in behind the marker comment that names it (tests
+  // split the page on them).
+  var parts = LIB_PAGE_FILES.map(function (f) {
+    var file = path.join(LIB, f);
+    return '/* ' + f + ' */\n' + minifyJs(fs.readFileSync(file, 'utf8'), file);
+  });
   (opts.appFiles || []).forEach(function (f) {
     var abs = path.isAbsolute(f) ? f : path.resolve(process.cwd(), f);
-    parts.push('/* app: ' + path.basename(f) + ' */\n' + stripJs(fs.readFileSync(abs, 'utf8')));
+    parts.push('/* app: ' + path.basename(f) + ' */\n' + minifyJs(fs.readFileSync(abs, 'utf8'), abs));
   });
   parts.push('\nPConf.engine.boot();');
   return shell.replace('/*__PCONF_CONCAT__*/', function () { return parts.join('\n'); });
@@ -272,4 +418,4 @@ if (require.main === module) {
   console.log('wrote ' + writeGenerated({ out: out, appFiles: appFiles }));
 }
 module.exports = { buildPage: buildPage, writeGenerated: writeGenerated, previewPage: previewPage,
-  stripJs: stripJs, compactCss: compactCss, LIB_PAGE_FILES: LIB_PAGE_FILES };
+  stripJs: stripJs, compactCss: compactCss, minifyJs: minifyJs, LIB_PAGE_FILES: LIB_PAGE_FILES };

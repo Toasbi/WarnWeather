@@ -1094,11 +1094,11 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 ## Build step (buildPage)
 
 The page is a self-contained HTML string built once, before `pebble build`. The build step
-concatenates the library's WebView files and the app's own browser-side files into
+minifies the library's WebView files and the app's own browser-side files, concatenates them into
 `lib/shell.html`, then emits the result as a `module.exports` string.
 
 ```js
-// scripts/build-config-page.js  (app-side wrapper; no new dependencies)
+// scripts/build-config-page.js  (app-side wrapper)
 var build = require('../src/pkjs/config-ui/scripts/build-page.js');
 
 function run() {
@@ -1128,7 +1128,8 @@ file.
    `compactCss` takes the comments (except the markers) and the blanks the CSS doesn't need out
    of its style sheet: each blank costs the page's data: URL three characters. Strings, the blanks
    in `calc()` and the selectors' combinators stay as written.
-2. At the `/*__PCONF_CONCAT__*/` marker, concatenates in order:
+2. At the `/*__PCONF_CONCAT__*/` marker, concatenates in order, each file minified (step 3)
+   behind a comment that names it (`/* html.js */`, `/* app: blocks.js */`):
    - `lib/schema-walk.js`: single-source schema traversal (`PConf.schemaWalk`)
    - `src/pkjs/lib/color.js` (the phone app's shared library): int↔hex color conversion (`PConf.color`)
    - `lib/show-when.js`: predicate evaluator (`PConf.showWhen`)
@@ -1156,7 +1157,15 @@ file.
    - `lib/engine.js`: render engine, registries, hooks, modal shell, event wiring
    - each file in `appFiles`: the app's blocks and hooks
    - `PConf.engine.boot();`, which runs last, after all registrations
-3. Keeps the `/*__PCONF_INJECT__*/` marker for runtime injection inside `generateUrl`.
+3. Minifies each file on its own with terser (`minifyJs`), which the app installs as a dev
+   dependency: ES5 out, comments dropped, and every name declared inside a function shortened.
+   Top-level names (`PConf`, the `INJECTED_*` variables, each file's globals), property names
+   and strings keep their spelling, because the files, the shell and `generateUrl` find each
+   other by them. So page code reads nothing by a local's or a function's name (no
+   `Function.prototype.name`, no `eval`). Each file's result is kept in
+   `node_modules/.cache/pebble-config-ui/` against a hash of the file, terser's version and the
+   build script, so a build minifies only the files that changed.
+4. Keeps the `/*__PCONF_INJECT__*/` marker for runtime injection inside `generateUrl`.
 
 Run this step (wired into `scripts/build.sh` before `pebble build`) whenever `blocks.js`,
 `onbuild.js` or any library WebView file changes. `page.generated.js` is a build artifact;
@@ -1251,7 +1260,10 @@ and hook callbacks.
   built page as arguments.
 - The library uses `../polyfills.js`, the repo's shared `Object.assign` /
   `Array.find/findIndex/includes` guards. On extraction, inline those guards into the library's
-  own `index.js` or a `lib/polyfills.js`, so the package has no dependencies.
+  own `index.js` or a `lib/polyfills.js`, so the package needs nothing outside its folder.
+- `scripts/build-page.js` minifies the page with terser, which it requires from the app's
+  `node_modules` (WarnWeather lists it in `package.template.json`'s `devDependencies`). The
+  package would list it in its own `dependencies`, as the tool its build step runs.
 - `"private": true` is set, because the package is not published. The publish step removes it
   and sets the npm org/scope.
 
