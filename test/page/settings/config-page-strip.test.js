@@ -1,8 +1,8 @@
 // test/page/settings/config-page-strip.test.js
-// build-page.js drops whole-line comments, blank lines, indentation and the blanks beside
-// punctuation from every JS file it concatenates into the settings page (the page travels as one
-// data: URL that
-// Android's WebView refuses past 2 MiB). That is only safe if the program is
+// build-page.js stripJs drops whole-line comments, blank lines, indentation and the blanks beside
+// punctuation from every JS file it concatenates into the settings page where the build doesn't
+// minify it (PCONF_MINIFY=0, DEV.md; the page travels as one data: URL that Android's WebView
+// refuses past 2 MiB). That is only safe if the program is
 // untouched, so this proves it for every file that ships: the stripped source must
 // tokenize to the same tokens, with a line break between the same pairs of tokens
 // (automatic semicolon insertion depends on those), as the original, but after a ';', '{' or

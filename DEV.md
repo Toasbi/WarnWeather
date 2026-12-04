@@ -307,6 +307,12 @@ gives, build it with `PCONF_MINIFY=0`; it works for every build of the page, but
 PCONF_MINIFY=0 mise preview-config
 ```
 
+The tests fail on such a page (`test/page/settings/config-page-minify.test.js`), so a build of it
+for the emulator skips them:
+```bash
+PCONF_MINIFY=0 WW_SKIP_TESTS=1 mise install-emulator
+```
+
 Each file's minified script is kept in `node_modules/.cache/pebble-config-ui/`, so a build
 minifies only the files that changed. `npm ci`, which `mise build` runs, clears it.
 
