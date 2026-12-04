@@ -60,13 +60,20 @@ test('a watch that shows no countdowns, or a Pebble app without plugins, reads n
   assert.deepEqual(countdownSource.entriesNow(), [], 'nor sends what storage keeps');
 });
 
-test('at the first start: each starting countdown reads its plugin once, the Calendar is subscribed', () => {
+test('at the first start: the starting countdowns read their plugins, the Calendar subscribed', () => {
   const h = boot();
   const read = h.pebble.subs.map((sub) => sub.request.plugin).sort();
   const starting = plugins.startingIds().map((id) => plugins.kindOf(id).plugin).sort();
   assert.deepEqual(read, starting);
   assert.deepEqual(subsOf(h, CALENDAR)[0].request.properties, ['starts_at', 'ends_at', 'all_day', 'name']);
   assert.equal(subsOf(h, CALENDAR)[0].request.limit, 8);
+});
+
+test('at the first start: each countdown on the list reads its plugin once', () => {
+  const ids = plugins.KINDS.map((kind) => kind.id);
+  const h = boot({ settings: { countdownList: ids.join('~') } });
+  const read = h.pebble.subs.map((sub) => sub.request.plugin).sort();
+  assert.deepEqual(read, ids.map((id) => plugins.kindOf(id).plugin).sort());
 });
 
 test('an answer is kept, the scheduler told, and its entries are the ones the watch is sent', () => {
