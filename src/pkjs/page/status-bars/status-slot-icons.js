@@ -59,6 +59,16 @@
 //                          sunset and dawn's sunrise above)
 //   tide                -> drawn after the watch's own drawing (TIDE): a wave curling over,
 //                          a ripple under it
+//   timer, timerPaused  -> Tabler's stopwatch, its button on a stem; paused, two bars in place
+//                          of the hand (TIMER, TIMER_PAUSED)
+//   pomodoro            -> drawn: a tomato, its stalk and two leaves (POMODORO)
+//   flag                -> Tabler's flag-3 (FLAG)
+//   plane               -> Tabler's plane (PLANE)
+//   train               -> Lucide's tram-front, without its middle bar (TRAIN)
+//   ball                -> Tabler's ball-football (BALL)
+//   parcel              -> Tabler's package (PARCEL)
+// The Countdowns card's rows on the Alerts tab draw these by the Plugin value's icon names
+// (countdown-plugins.js icon; calendar is the countdown above).
 // The other outlines follow Tabler Icons (https://tabler.io/icons), MIT License,
 // Copyright (c) 2020-2024 Pawel Kuna — the same family the watch glyphs were
 // converted from. Everything is drawn in
@@ -111,6 +121,9 @@
     function moonLit(d) {
         return svg24(OUTLINE, MOON_RIM + '<path d="' + d + '" fill="currentColor" stroke="none"/>');
     }
+
+    // The stopwatch's button on its stem and its side button, which the Timer's two forms share.
+    var STOPWATCH_TOP = '<path d="M10 2.5h4"/><path d="M12 2.5v3.5"/><path d="M18.2 6.8l1.4-1.4"/>';
 
     var ICONS = {
         // The rain alert's icon: the watch draws the rain cloud of the weather condition
@@ -257,7 +270,27 @@
             '<path d="M2 15.5C2 8.5 6.5 2.5 13.1 2.5C17 2.5 19.8 4.5 19.8 6.8C19.8 8.4 18.8 9.5 17.5 10.1'
             + 'C17 8.2 15.3 6.8 13.1 6.8C11.7 6.8 10.9 7.9 10.9 9.8L15.9 15.5L20.9 15.5"/>'
             + '<path d="M2 20.4C2.8 19.4 3.4 18.8 4.2 18.8C5.8 18.8 6.5 21.2 8.1 21.2S10.4 18.8 12 18.8'
-            + 'S14.3 21.2 15.9 21.2S18.2 18.8 19.8 18.8S21.2 19.4 22 20.4"/>')
+            + 'S14.3 21.2 15.9 21.2S18.2 18.8 19.8 18.8S21.2 19.4 22 20.4"/>'),
+        timer: svg24(OUTLINE,
+            '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5l2.9-2.9"/>' + STOPWATCH_TOP),
+        timerPaused: svg24(OUTLINE,
+            '<circle cx="12" cy="13.5" r="7.5"/><path d="M10.2 11v5"/><path d="M13.8 11v5"/>' + STOPWATCH_TOP),
+        pomodoro: svg24(OUTLINE,
+            '<path d="M12 7.5c-4.4 0-8 2.9-8 6.8S7.6 21 12 21s8-2.8 8-6.7s-3.6-6.8-8-6.8"/>'
+            + '<path d="M12 7.5V3.5"/><path d="M12 7.5c-1.2-1.7-2.8-2.3-4.5-2"/><path d="M12 7.5c1.2-1.7 2.8-2.3 4.5-2"/>'),
+        flag: svg24(OUTLINE, '<path d="M5.5 21V3.5"/><path d="M5.5 4h12l-2.5 4.5l2.5 4.5h-12"/>'),
+        plane: svg24(OUTLINE,
+            '<path d="M16 10h4a2 2 0 0 1 0 4h-4l-4 7h-3l2-7h-4l-2 2h-3l2-4l-2-4h3l2 2h4l-2-7h3z"/>'),
+        train: svg24(OUTLINE,
+            '<path d="M7 3.5h10a2 2 0 0 1 2 2v9.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 15V5.5a2 2 0 0 1 2-2"/>'
+            + '<path d="M5 10.5h14"/><path d="M8.5 14h.01"/><path d="M15.5 14h.01"/><path d="M8 17.5l-2 3.5"/>'
+            + '<path d="M16 17.5l2 3.5"/>'),
+        ball: svg24(OUTLINE,
+            '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 3l-1.5 4.5h-5L8 10.5z"/><path d="M12 3.5v4"/>'
+            + '<path d="M16 10.5l4-1.5"/><path d="M14.5 15l2.5 3.5"/><path d="M9.5 15L7 18.5"/><path d="M8 10.5L4 9"/>'),
+        parcel: svg24(OUTLINE,
+            '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5l8-4.5"/><path d="M12 12v9"/>'
+            + '<path d="M8 5.2l8 4.6"/>')
     };
 
     // The outline of each status icon a slot draws by the id its bake packs, by the icon's name
@@ -269,7 +302,9 @@
         MOON_WAX_GIB: 'moonWaxGib', MOON_FULL: 'moonFull', MOON_WAN_GIB: 'moonWanGib', MOON_LAST_QTR: 'moonLastQtr',
         MOON_WAN_CRES: 'moonWanCres', PV_SWITCH: 'switchOn', PV_SWITCH_OFF: 'switchOff', PV_WIFI: 'wifi',
         PV_WIFI_OFF: 'wifiOff', PV_BT: 'bluetooth', PV_BT_OFF: 'bluetoothOff', PV_PLUG: 'plug', PV_PHONE: 'phoneBattery',
-        PV_CALENDAR: 'countdown', PV_TIDE: 'tide', TEMP: 'temp', DEWPOINT: 'dew', UV: 'uv', WIND: 'wind', GUST: 'gust',
+        PV_CALENDAR: 'countdown', PV_TIDE: 'tide', PV_TIMER: 'timer', PV_TIMER_PAUSED: 'timerPaused',
+        PV_POMODORO: 'pomodoro', PV_FLAG: 'flag', PV_PLANE: 'plane', PV_TRAIN: 'train', PV_BALL: 'ball',
+        PV_PARCEL: 'parcel', TEMP: 'temp', DEWPOINT: 'dew', UV: 'uv', WIND: 'wind', GUST: 'gust',
         AQI: 'aqi', POLLEN: 'pollen', DAWN: 'dawn', DUSK: 'twilight', STEPS: 'steps', DISTANCE: 'distance',
         SLEEP: 'sleep', HR: 'hr'};
     var OUTLINE_OF_ICON = {};
@@ -325,6 +360,15 @@
         P.icons.register('bluetoothOff', ICONS.bluetoothOff);
         P.icons.register('plug', ICONS.plug);
         P.icons.register('tide', ICONS.tide);
+        P.icons.register('timer', ICONS.timer);
+        P.icons.register('timerPaused', ICONS.timerPaused);
+        P.icons.register('pomodoro', ICONS.pomodoro);
+        P.icons.register('flag', ICONS.flag);
+        P.icons.register('plane', ICONS.plane);
+        P.icons.register('train', ICONS.train);
+        P.icons.register('ball', ICONS.ball);
+        P.icons.register('parcel', ICONS.parcel);
+        P.icons.register('calendar', ICONS.countdown);
         P.icons.register('twilight', ICONS.twilight);
         P.icons.register('dawn', ICONS.dawn);
         P.icons.register('dayLength', ICONS.dayLength);

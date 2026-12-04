@@ -59,6 +59,19 @@ test('the card: a row for each countdown kept, after About alerts, with Add a pl
   assert.ok(!withTide.includes('countdown:countdownCalendar"'));
 });
 
+test('each row leads with its kind\'s icon, the outline of the icon its card starts with', () => {
+  const slotIcons = require('../../../src/pkjs/page/status-bars/status-slot-icons.js');
+  const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+  for (const kind of plugins.KINDS) {
+    const outline = slotIcons.outlineOfIcon(pluginValues.ICON_FORMS[kind.icon][0]);
+    assert.ok(outline, kind.id + ': an outline');
+    assert.equal(PConf.icons.get(kind.icon), outline, kind.id);
+  }
+  const html = alertsTab().scroll.innerHTML;
+  assert.ok(html.includes('<span class="lbl-ico" aria-hidden="true">' + slotIcons.ICONS.timer + '</span>'),
+    'the Timer\'s row: the Stopwatch');
+});
+
 test('a row says when and where its countdown shows, Disabled and in no bar dimmed', () => {
   const summary = (S, id) => page.summary(S, EMERY, { id: id });
   assert.equal(summary({}, 'timer'), 'While a timer is active · Watch bar, left, then middle, in the slot’s place');

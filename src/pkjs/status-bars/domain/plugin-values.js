@@ -38,20 +38,30 @@
     /**
      * The Icon row's choices (a pick's icon) and the icon each draws: one that turns with a value
      * that is on or off has its on form and its off form, one that stays the same its one form.
-     * The Switch is where a slot starts: it turns, so it shows in every Look. Plug is the first
-     * that stays the same (plugin-value-page.js fitSlot). Besides the Plugin value's own icons,
-     * any other slot's drawing: the weather's, the sun's and the moon's, and Health's (each has a
-     * drawing at every box a bar asks for; the watch takes any of them on the Plugin value's kind).
+     * The Switch is where a slot starts: it turns, so it shows in every Look. The Timer's off form
+     * is the paused stopwatch: a countdown's icon is on while it runs and off while it is paused
+     * (countdown-entries.js). Plug is the first that stays the same (plugin-value-page.js
+     * fitSlot). The countdowns' icons follow the Phone and home ones. Besides the Plugin value's
+     * own icons, any other slot's drawing: the weather's, the sun's and the moon's, and Health's
+     * (each has a drawing at every box a bar asks for; the watch takes any of them on the Plugin
+     * value's kind).
      */
     var ICONS = catalog.ICONS;
     var ICON_FORMS = {
         'switch': [ICONS.PV_SWITCH, ICONS.PV_SWITCH_OFF],
         wifi: [ICONS.PV_WIFI, ICONS.PV_WIFI_OFF],
         bluetooth: [ICONS.PV_BT, ICONS.PV_BT_OFF],
+        timer: [ICONS.PV_TIMER, ICONS.PV_TIMER_PAUSED],
         plug: [ICONS.PV_PLUG],
         phone: [ICONS.PV_PHONE],
         calendar: [ICONS.PV_CALENDAR],
         tide: [ICONS.PV_TIDE],
+        pomodoro: [ICONS.PV_POMODORO],
+        flag: [ICONS.PV_FLAG],
+        plane: [ICONS.PV_PLANE],
+        train: [ICONS.PV_TRAIN],
+        ball: [ICONS.PV_BALL],
+        parcel: [ICONS.PV_PARCEL],
         temperature: [ICONS.TEMP],
         dewPoint: [ICONS.DEWPOINT],
         uv: [ICONS.UV],

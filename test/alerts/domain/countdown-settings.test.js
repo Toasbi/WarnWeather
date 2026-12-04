@@ -248,12 +248,13 @@ test('a preset\'s values are the kind\'s plugin, its item, or another item where
 });
 
 test('a preset shows the kind\'s icon where the watch draws it, else the text alone', () => {
-  const calendar = settingsLib.presetSlot(plugins.kindOf('calendar'), 0);
-  assert.equal(calendar.look, 'both');
-  assert.equal(calendar.icon, 'calendar');
-  const timer = settingsLib.presetSlot(plugins.kindOf('timer'), 0);
-  assert.equal(timer.look, 'text');
-  assert.equal(timer.icon, '');
+  for (const kind of plugins.KINDS) {
+    const preset = settingsLib.presetSlot(kind, 0);
+    assert.deepEqual([preset.look, preset.icon], ['both', kind.icon], kind.id + ': the watch draws its icon');
+  }
+  const undrawn = settingsLib.presetSlot(Object.assign({}, plugins.kindOf('timer'), { icon: 'hourglass' }), 0);
+  assert.equal(undrawn.look, 'text');
+  assert.equal(undrawn.icon, '');
 });
 
 test('a countdown\'s own settings: its setting and its text card\'s, each set, which it is read from as it is', () => {

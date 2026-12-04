@@ -197,14 +197,16 @@ typedef enum {
     STATUS_ICON_PLUGIN_TEXT = 35,
     // The Plugin value slot's icons (its dialog's Icon row), drawn before the value's text, or
     // alone in the Icon look, which the phone sends with no text. The
-    // phone sends a pair's off form while the value is off, too old or not read: Switch, Wi-Fi
-    // and Bluetooth turn with a value that is on or off. Plug, Phone, Calendar and Tide stay the
-    // same.
+    // phone sends a pair's off form while the value is off, too old or not read: Switch, Wi-Fi,
+    // Bluetooth and the Stopwatch turn with a value that is on or off (the Stopwatch's off form
+    // is the paused one, which a paused Timer countdown draws too). Plug, Phone, Calendar, Tide
+    // and the countdowns' icons (Pomodoro, Countdowns' flag, Flights' plane, Train, Football,
+    // Parcel) stay the same.
     // Bluetooth, Phone and Calendar draw the watch's Bluetooth, phone and countdown drawings
     // under ids of their own (scripts/pixel-icons/icons.json), so the slot takes none of those
     // slots' bold kinds or short forms (status_short_text.h): every id here is the Plugin
     // value's, as PLUGIN_TEXT is (status_icon_is_plugin_value). An icon added later goes
-    // right after PV_TIDE, where that range ends: 46 to 63 are kept for them.
+    // right after PV_PARCEL, where that range ends: 54 to 63 are kept for them.
     STATUS_ICON_PV_SWITCH = 36,
     STATUS_ICON_PV_SWITCH_OFF = 37,
     STATUS_ICON_PV_WIFI = 38,
@@ -215,6 +217,14 @@ typedef enum {
     STATUS_ICON_PV_PHONE = 43,
     STATUS_ICON_PV_CALENDAR = 44,
     STATUS_ICON_PV_TIDE = 45,
+    STATUS_ICON_PV_TIMER = 46,
+    STATUS_ICON_PV_TIMER_PAUSED = 47,
+    STATUS_ICON_PV_POMODORO = 48,
+    STATUS_ICON_PV_FLAG = 49,
+    STATUS_ICON_PV_PLANE = 50,
+    STATUS_ICON_PV_TRAIN = 51,
+    STATUS_ICON_PV_BALL = 52,
+    STATUS_ICON_PV_PARCEL = 53,
     // The sun and moon slots (status-line-catalog.js 'moon', 'twilight', 'dayLength'):
     // phone-baked SLOT_TEXT, worked out on the phone at every bake. Each shares the Sun slot's
     // bold kind (status_icon_is_sky) and has no short form (status_short_text.h).
@@ -278,7 +288,7 @@ static inline bool status_icon_is_condition(uint8_t icon) {
 // Whether a SLOT_TEXT slot's icon byte is the Plugin value slot's: its text-only id or one of
 // its icons, which run on from it.
 static inline bool status_icon_is_plugin_value(uint8_t icon) {
-    return icon >= STATUS_ICON_PLUGIN_TEXT && icon <= STATUS_ICON_PV_TIDE;
+    return icon >= STATUS_ICON_PLUGIN_TEXT && icon <= STATUS_ICON_PV_PARCEL;
 }
 
 // Whether a SLOT_TEXT slot's icon byte is a sun or moon slot's: the Moon phase's, Dawn/dusk's or

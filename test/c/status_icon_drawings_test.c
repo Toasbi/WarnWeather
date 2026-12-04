@@ -55,7 +55,9 @@ static const Tier TIERS[] = { { 14 * 6 / 9, false }, { 18 * 5 / 9, true }, { 18 
     X(STATUS_ICON_COND_WIND) X(STATUS_ROW_ICON_QUIET) X(STATUS_ROW_ICON_BT) X(STATUS_ROW_ICON_BT_OFF) \
     X(STATUS_ICON_PV_SWITCH) X(STATUS_ICON_PV_SWITCH_OFF) X(STATUS_ICON_PV_WIFI) X(STATUS_ICON_PV_WIFI_OFF) \
     X(STATUS_ICON_PV_BT) X(STATUS_ICON_PV_BT_OFF) X(STATUS_ICON_PV_PLUG) X(STATUS_ICON_PV_PHONE) \
-    X(STATUS_ICON_PV_CALENDAR) X(STATUS_ICON_PV_TIDE) \
+    X(STATUS_ICON_PV_CALENDAR) X(STATUS_ICON_PV_TIDE) X(STATUS_ICON_PV_TIMER) X(STATUS_ICON_PV_TIMER_PAUSED) \
+    X(STATUS_ICON_PV_POMODORO) X(STATUS_ICON_PV_FLAG) X(STATUS_ICON_PV_PLANE) X(STATUS_ICON_PV_TRAIN) \
+    X(STATUS_ICON_PV_BALL) X(STATUS_ICON_PV_PARCEL) \
     X(STATUS_ICON_MOON_NEW) X(STATUS_ICON_MOON_WAX_CRES) X(STATUS_ICON_MOON_FIRST_QTR) \
     X(STATUS_ICON_MOON_WAX_GIB) X(STATUS_ICON_MOON_FULL) X(STATUS_ICON_MOON_WAN_GIB) \
     X(STATUS_ICON_MOON_LAST_QTR) X(STATUS_ICON_MOON_WAN_CRES) X(STATUS_ICON_DAWN) X(STATUS_ICON_DUSK) \
@@ -101,7 +103,7 @@ static void every_id_classified(void) {
     for (int id = 0; id <= STATUS_ROW_ICON_HEAVY_RAIN; id++) {
         if (id == RETIRED_ICON_ID || id == RETIRED_CHG_ICON_ID) { continue; }
         // Kept for the Plugin value's icons to come (status_line.h): no slot's yet.
-        if (id > STATUS_ICON_PV_TIDE && id < STATUS_ICON_MOON_NEW) { continue; }
+        if (id > STATUS_ICON_PV_PARCEL && id < STATUS_ICON_MOON_NEW) { continue; }
         char name[48];
         snprintf(name, sizeof(name), "classified.id%d", id);
         // Heavy rain is the rain alert's alone: the rain check below covers it.

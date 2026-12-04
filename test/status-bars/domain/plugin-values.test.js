@@ -392,7 +392,7 @@ test('the icon: the Switch by default and for a choice it does not know, the Non
 test('the icon: one that turns is on only while the value is on; off, too old or not read, it is off', () => {
   const I = catalog.ICONS;
   [['switch', I.PV_SWITCH, I.PV_SWITCH_OFF], ['wifi', I.PV_WIFI, I.PV_WIFI_OFF],
-    ['bluetooth', I.PV_BT, I.PV_BT_OFF]].forEach(([name, on, off]) => {
+    ['bluetooth', I.PV_BT, I.PV_BT_OFF], ['timer', I.PV_TIMER, I.PV_TIMER_PAUSED]].forEach(([name, on, off]) => {
     const s = { look: 'both', icon: name };
     assert.equal(pv.iconId({ look: 'icon', icon: name }, reading({ state: true })), on, name + ': the Icon look too');
     assert.equal(pv.iconName(s), name);
@@ -407,7 +407,8 @@ test('the icon: one that turns is on only while the value is on; off, too old or
 test('the icon: one that stays the same is the same whatever the value', () => {
   const I = catalog.ICONS;
   const same = [['plug', I.PV_PLUG], ['phone', I.PV_PHONE], ['calendar', I.PV_CALENDAR], ['tide', I.PV_TIDE],
-    ['temperature', I.TEMP], ['dewPoint', I.DEWPOINT], ['uv', I.UV], ['wind', I.WIND], ['gust', I.GUST],
+    ['pomodoro', I.PV_POMODORO], ['flag', I.PV_FLAG], ['plane', I.PV_PLANE], ['train', I.PV_TRAIN],
+    ['ball', I.PV_BALL], ['parcel', I.PV_PARCEL], ['temperature', I.TEMP], ['dewPoint', I.DEWPOINT], ['uv', I.UV], ['wind', I.WIND], ['gust', I.GUST],
     ['airQuality', I.AQI], ['pollen', I.POLLEN], ['sun', I.COND_SUN], ['clearNight', I.COND_MOON],
     ['sunCloud', I.COND_SUN_CLOUD], ['moonCloud', I.COND_MOON_CLOUD], ['cloud', I.COND_CLOUD], ['fog', I.COND_FOG],
     ['haze', I.COND_HAZE], ['drizzle', I.COND_DRIZZLE], ['rain', I.COND_RAIN], ['sleet', I.COND_SLEET],
@@ -423,8 +424,8 @@ test('the icon: one that stays the same is the same whatever the value', () => {
       assert.equal(pv.iconId(s, r), id, name);
     });
   });
-  assert.deepEqual(Object.keys(pv.ICON_FORMS), ['switch', 'wifi', 'bluetooth'].concat(same.map(([name]) => name)),
-    'the Icon row\'s choices, in its order: the three that turn, then the rest');
+  assert.deepEqual(Object.keys(pv.ICON_FORMS), ['switch', 'wifi', 'bluetooth', 'timer'].concat(same.map(([name]) => name)),
+    'the Icon row\'s choices, in its order: the four that turn, then the rest');
   assert.equal(pv.iconsThat(false)[0], 'plug', 'the first that stays the same, which a value neither on nor off takes');
 });
 

@@ -103,9 +103,10 @@
         + 'own or next to the percentage. To show it, set any slot to Watch battery, tap Edit, '
         + batteryDays.DAYS_STEPS;
     // The Icon row's choices (plugin-values.js ICON_FORMS), by name.
-    var ICON_LABELS = {'switch': 'Switch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', plug: 'Plug', phone: 'Phone',
-        calendar: 'Calendar', tide: 'Tide', temperature: 'Temperature', dewPoint: 'Dew point', uv: 'UV', wind: 'Wind',
-        gust: 'Gust', airQuality: 'Air quality', pollen: 'Pollen', sun: 'Sun', clearNight: 'Moon',
+    var ICON_LABELS = {'switch': 'Switch', wifi: 'Wi-Fi', bluetooth: 'Bluetooth', timer: 'Stopwatch', plug: 'Plug',
+        phone: 'Phone', calendar: 'Calendar', tide: 'Tide', pomodoro: 'Pomodoro', flag: 'Countdowns', plane: 'Flights',
+        train: 'Train', ball: 'Football', parcel: 'Parcel', temperature: 'Temperature', dewPoint: 'Dew point', uv: 'UV',
+        wind: 'Wind', gust: 'Gust', airQuality: 'Air quality', pollen: 'Pollen', sun: 'Sun', clearNight: 'Moon',
         sunCloud: 'Sun + cloud', moonCloud: 'Moon + cloud', cloud: 'Cloud', fog: 'Fog', haze: 'Haze',
         drizzle: 'Drizzle', rain: 'Rain', sleet: 'Sleet', snow: 'Snow', hail: 'Hail', thunder: 'Thunder', dawn: 'Dawn',
         dusk: 'Dusk', newMoon: 'New moon', waxingCrescent: 'Waxing crescent', firstQuarter: 'First quarter',
@@ -119,6 +120,7 @@
     var ICON_GROUPS = [{label: 'On or off', value: '__hdr_turns', first: 'switch',
         desc: 'These icons turn on and off with the value.'},
         {label: 'Phone and home', value: '__hdr_home', first: 'plug'},
+        {label: 'Countdowns', value: '__hdr_countdowns', first: 'pomodoro'},
         {label: 'Weather', value: '__hdr_weather', first: 'temperature'},
         {label: 'Sun and moon', value: '__hdr_sky', first: 'dawn'},
         {label: 'Health', value: '__hdr_health', first: 'steps'}];
@@ -138,7 +140,9 @@
     // (status-thresholds.js KINDS 'pluginValue').
     var BOLD_HINTS = {off: 'Applies to every Plugin value slot.',
         always: 'Every Plugin value slot shows its text in bold.'};
-    // The Icon row's hint for an icon that turns, where none of a slot's values is on or off.
+    // The Icon row's hints for an icon that turns: how it follows a slot's values, and where none
+    // of them is on or off.
+    var TURNS_HINT = 'The icon turns on and off with the value.';
     var NONE_TURNS_HINT = 'None of the values can be on or off, so the icon always shows as off.';
     // The text card (cardOf): its field's label and the help under it, the name of a value the
     // settings hold that WarnWeather cannot read, and the watch line's words where the slot cuts
@@ -237,15 +241,17 @@
     /**
      * The words of a text card: its label and help, why Add value or a box to tick is greyed out
      * (the card holds 4 values, its text has no room for another, its values cost the settings
-     * more than they may), and the line under a box whose value the card holds.
+     * more than they may), the line under a box whose value the card holds, and how an icon that
+     * turns follows what the card shows (the Icon row's hint).
      * @typedef {Object} CardWords
      * @property {string} label @property {string} help HTML. @property {string} fullValues
      * @property {string} fullText @property {string} fullRoom @property {string} shown
+     * @property {string} turns
      */
 
     /** A slot's (CardWords). */
     var SLOT_WORDS = { label: TEXT_LABEL, help: TEXT_HELP, fullValues: FULL_VALUES, fullText: FULL_TEXT,
-        fullRoom: FULL_ROOM, shown: SHOWN_DESC };
+        fullRoom: FULL_ROOM, shown: SHOWN_DESC, turns: TURNS_HINT };
 
     /**
      * A text card that hangs off another setting than a slot's (addOwner): its values, its text,
@@ -580,11 +586,23 @@
     }
 
     /**
+     * @param {Object} S Settings.
+     * @param {string} slotKey A text card's key.
+     * @returns {boolean} Whether an icon that turns would stay off on the card: a slot's whose values
+     *   are neither on nor off (slotNeither). Never an owner's card (addOwner), a countdown's, whose
+     *   icon turns with the countdown: on while it runs, off while it is paused (countdown-entries.js).
+     */
+    function staysOff(S, slotKey) {
+        return !ownerOf(slotKey) && slotNeither(S, slotKey);
+    }
+
+    /**
      * Fit a slot's Look and icon to a value the phone lists as neither on nor off, which an icon
      * that turns would show as off: the Icon look goes back to Text, and Icon + text takes the
-     * first icon that stays the same for one that turns. The Icon look's other rule, an icon that
-     * turns, needs no move here: its Icon row offers no other (iconOptions), so the engine moves
-     * the row onto its default, the Switch (engine.js snapShownOptions).
+     * first icon that stays the same for one that turns, where it would stay off (staysOff). The
+     * Icon look's other rule, an icon that turns, needs no move here: its Icon row offers no other
+     * (iconOptions), so the engine moves the row onto its default, the Switch (engine.js
+     * snapShownOptions).
      * @param {Object} S Settings (mutated).
      * @param {string} slotKey The slot's settings key.
      * @returns {void}
@@ -595,7 +613,7 @@
         if (!pluginValues.drawsIcon(slot) || !slotNeither(S, slotKey)) { return; }
         if (!pluginValues.printsText(slot)) {
             S[keys.look] = pluginValues.LOOK_DEFAULT;
-        } else if (pluginValues.turns(pluginValues.iconName(slot))) {
+        } else if (pluginValues.turns(pluginValues.iconName(slot)) && staysOff(S, slotKey)) {
             S[keys.icon] = pluginValues.iconsThat(false)[0];
         }
     }
@@ -658,8 +676,8 @@
 
     /**
      * The Icon row's list, a grid of pictures: None, then the icons in their groups (ICON_GROUPS).
-     * The icons that turn come first, offered only for a value that is on or off (greyed out for
-     * one the phone lists as neither, but the one the slot holds); the Icon look leaves out the
+     * The icons that turn come first, offered only for a value that is on or off (greyed out where
+     * they would stay off, staysOff, but the one the slot holds); the Icon look leaves out the
      * rest, which alone would show nothing of the value.
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
@@ -668,7 +686,7 @@
      */
     function iconOptions(S, env, args) {
         var slot = pluginSlots.slotOf(S, args.slotKey);
-        var neither = slotNeither(S, args.slotKey);
+        var neither = staysOff(S, args.slotKey);
         var held = pluginValues.iconName(slot);
         var names = Object.keys(pluginValues.ICON_FORMS);
         var out = [['None', NO_ICON]];
@@ -699,8 +717,8 @@
     }
 
     /**
-     * The Icon row's hint, for an icon that turns: how it follows the value, or that it stays off
-     * for a value that is neither on nor off. Else none.
+     * The Icon row's hint, for an icon that turns: how it follows what the card shows (its words),
+     * or that it stays off for a value that is neither on nor off (staysOff). Else none.
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
@@ -709,7 +727,7 @@
     function iconHint(S, env, args) {
         var slot = pluginSlots.slotOf(S, args.slotKey);
         if (!pluginValues.turns(pluginValues.iconName(slot))) { return null; }
-        if (!slotNeither(S, args.slotKey)) { return 'The icon turns on and off with the value.'; }
+        if (!staysOff(S, args.slotKey)) { return wordsFor(args.slotKey).turns; }
         return slot.values.length > 1 ? NONE_TURNS_HINT
             : 'This value can\'t be on or off, so the icon always shows as off.';
     }

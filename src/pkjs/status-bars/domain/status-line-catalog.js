@@ -63,12 +63,14 @@
     // plugin serves. It loads no glyph and keeps the slot off TEXT + NONE, City's.
     PLUGIN_TEXT: 35,
     // The Plugin value slot's icons, before its text or alone (its Look; status_line.h
-    // STATUS_ICON_PV_*). Each pair's off form while the value is off: Switch, Wi-Fi and
-    // Bluetooth. Plug, Phone, Calendar and Tide stay the same. Like PLUGIN_TEXT, each takes the
-    // Plugin value's bold kind and no other slot's short form.
+    // STATUS_ICON_PV_*). Each pair's off form while the value is off: Switch, Wi-Fi, Bluetooth
+    // and the Stopwatch (TIMER_PAUSED, which a paused Timer countdown draws too). Plug, Phone,
+    // Calendar, Tide and the countdowns' icons (POMODORO to PARCEL) stay the same. Like
+    // PLUGIN_TEXT, each takes the Plugin value's bold kind and no other slot's short form.
     PV_SWITCH: 36, PV_SWITCH_OFF: 37, PV_WIFI: 38, PV_WIFI_OFF: 39, PV_BT: 40, PV_BT_OFF: 41,
-    PV_PLUG: 42, PV_PHONE: 43, PV_CALENDAR: 44, PV_TIDE: 45,
-    // The sun and moon slots (status_line.h, from 64: 46 to 63 are kept for the Plugin value's
+    PV_PLUG: 42, PV_PHONE: 43, PV_CALENDAR: 44, PV_TIDE: 45, PV_TIMER: 46, PV_TIMER_PAUSED: 47,
+    PV_POMODORO: 48, PV_FLAG: 49, PV_PLANE: 50, PV_TRAIN: 51, PV_BALL: 52, PV_PARCEL: 53,
+    // The sun and moon slots (status_line.h, from 64: 54 to 63 are kept for the Plugin value's
     // icons). The Moon phase's eight phases as the user sees the moon, and MOON_TEXT, its Text
     // look, which loads no glyph; Dawn/dusk's two; Day length's, the Clear sun's drawing. Each
     // takes the Sun slot's bold kind and no short form.

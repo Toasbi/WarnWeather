@@ -248,7 +248,8 @@
         fullValues: 'An alert can show up to 4 values. To add another, remove one.',
         fullText: 'The alert text has no room for another value. To add one, shorten the text.',
         fullRoom: 'There isn\'t enough space left in the alert text. To make space, remove a value.',
-        shown: 'Already in the alert text'
+        shown: 'Already in the alert text',
+        turns: 'The icon shows as off while the countdown is paused.'
     };
     var TIME_LEFT = 'Time left';
     var ENTRIES = {

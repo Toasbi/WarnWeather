@@ -87,7 +87,7 @@ test('a running timer: from when it is heard to its end, counting in seconds in 
     { at: AT + MIN });
   later.items[0].since = v.items[0].since;
   assert.deepEqual(entries(c, v), [{ bar: 'top', slots: [0, 1], replace: true, seconds: 'lastMinute', bold: false,
-    icon: catalog.ICONS.PLUGIN_TEXT, from: S(AT), until: S(AT + 10 * MIN), text: mark(AT + 10 * MIN) }]);
+    icon: catalog.ICONS.PV_TIMER, from: S(AT), until: S(AT + 10 * MIN), text: mark(AT + 10 * MIN) }]);
   assert.equal(entries(c, later, AT + MIN)[0].from, S(AT), 'its window does not move at a read');
   const odd = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + 10 * MIN) } } }],
     { at: AT + 1500 });
@@ -107,20 +107,28 @@ test('a paused timer: its time left in words, no seconds, held to a quarter hour
   assert.equal(entries(pomodoro, paused)[0].text, E + 'Focus' + E + ' 1h15\'', 'the name stays the name');
 });
 
-test('a paused timer draws its kind\'s paused icon where its card draws one', () => {
+test('a timer\'s icon is on while it runs and off while it is paused: the Stopwatch, then the paused one', () => {
+  const I = catalog.ICONS;
   const c = countdown('timer');
-  const v = hear(c, [{ id: 'p', readings: { state: { short: 'paused' }, duration: { number: 60 } } }]);
-  const had = Object.prototype.hasOwnProperty.call(pluginValues.ICON_FORMS, 'timerPaused');
-  const saved = pluginValues.ICON_FORMS.timerPaused;
-  if (!had) { pluginValues.ICON_FORMS.timerPaused = [catalog.ICONS.PV_PLUG]; }
-  try {
-    assert.equal(entries(c, v)[0].icon, catalog.ICONS.PLUGIN_TEXT, 'a card of text alone');
-    c.text = Object.assign({}, c.text, { look: 'both', icon: 'calendar' });
-    assert.equal(entries(c, v)[0].icon, pluginValues.ICON_FORMS.timerPaused[0]);
-    const running = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + MIN) } } }]);
-    assert.equal(entries(c, running)[0].icon, catalog.ICONS.PV_CALENDAR, 'running: the card\'s');
-  } finally {
-    if (had) { pluginValues.ICON_FORMS.timerPaused = saved; } else { delete pluginValues.ICON_FORMS.timerPaused; }
+  const paused = hear(c, [{ id: 'p', readings: { state: { short: 'paused' }, duration: { number: 60 } } }]);
+  const running = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + MIN) } } }]);
+  const icons = (one) => [entries(one, running)[0].icon, entries(one, paused)[0].icon];
+  assert.deepEqual(icons(c), [I.PV_TIMER, I.PV_TIMER_PAUSED], 'the card the Timer starts with');
+  c.text = Object.assign({}, c.text, { icon: 'calendar' });
+  assert.deepEqual(icons(c), [I.PV_CALENDAR, I.PV_TIMER_PAUSED],
+    'another icon: the card\'s while it runs, the kind\'s paused one while it is paused');
+  c.text = Object.assign({}, c.text, { look: 'text' });
+  assert.deepEqual(icons(c), [I.PLUGIN_TEXT, I.PLUGIN_TEXT], 'a card of text alone');
+  const pomodoro = countdown('pomodoro');
+  pomodoro.text = Object.assign({}, pomodoro.text, { icon: 'switch' });
+  const focus = hear(pomodoro, [{ id: 'f', readings: { paused: { state: false }, ends_at: { time: S(AT + 20 * MIN) },
+    phase: { short: 'Focus' } } }]);
+  const rest = hear(pomodoro, [{ id: 'f', readings: { paused: { state: true }, remaining: { number: 20 },
+    phase: { short: 'Focus' } } }]);
+  assert.deepEqual([entries(pomodoro, focus)[0].icon, entries(pomodoro, rest)[0].icon], [I.PV_SWITCH, I.PV_SWITCH_OFF],
+    'one that turns, of a kind with no paused icon: on, then off');
+  for (const kind of plugins.KINDS) {
+    assert.ok(kind.pausedIcon === null || pluginValues.turns(kind.pausedIcon), kind.id + ': a paused icon turns');
   }
 });
 

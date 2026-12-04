@@ -160,8 +160,8 @@ var TIPS = [
         // whose icons that turn are offered for a value that is on or off, and its Updates rows'
         // new choice (EVERY_CHOICES).
         html: 'A Plugin value slot can show an icon. Tap Edit beside the slot, and under Look, select ' +
-            'Icon + text or Icon. The Switch, Wi-Fi, and Bluetooth icons turn off when the value is off. ' +
-            'Under Updates, you can now select Every 15 minutes.',
+            'Icon + text or Icon. The Switch, Wi-Fi, Bluetooth, and Stopwatch icons turn off when the value is ' +
+            'off. Under Updates, you can now select Every 15 minutes.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },

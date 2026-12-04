@@ -652,9 +652,17 @@ static void plugin_icon_tests(void) {
     expect("pv.phone", STATUS_ICON_PV_PHONE, 43);
     expect("pv.calendar", STATUS_ICON_PV_CALENDAR, 44);
     expect("pv.tide", STATUS_ICON_PV_TIDE, 45);
+    expect("pv.timer", STATUS_ICON_PV_TIMER, 46);
+    expect("pv.timer-paused", STATUS_ICON_PV_TIMER_PAUSED, 47);
+    expect("pv.pomodoro", STATUS_ICON_PV_POMODORO, 48);
+    expect("pv.flag", STATUS_ICON_PV_FLAG, 49);
+    expect("pv.plane", STATUS_ICON_PV_PLANE, 50);
+    expect("pv.train", STATUS_ICON_PV_TRAIN, 51);
+    expect("pv.ball", STATUS_ICON_PV_BALL, 52);
+    expect("pv.parcel", STATUS_ICON_PV_PARCEL, 53);
     uint8_t b[64];
     StatusSlotView v[STATUS_SLOT_COUNT];
-    for (int id = STATUS_ICON_PV_SWITCH; id <= STATUS_ICON_PV_TIDE; id++) {
+    for (int id = STATUS_ICON_PV_SWITCH; id <= STATUS_ICON_PV_PARCEL; id++) {
         char name[32];
         size_t n = put_slot(b, 0, SLOT_TEXT, (uint8_t)id, "Lamp");
         n = put_slot(b, n, SLOT_TEXT, (uint8_t)id, "Off");

@@ -258,14 +258,44 @@ test('the Look and Icon start at the kind\'s: its icon where the watch draws it,
   assert.equal(page.cardDefault(EMERY, { key: 'nope', part: 'look' }), undefined);
 });
 
+/** Timer's plugin as the phone lists it: its time, its state and its time left, none on or off. */
+const TIMER = { uuid: plugins.kindOf('timer').plugin, name: 'Timer', items: [{ category: 'activity', item: 'session',
+  multiple: false, properties: ['deadline', 'state', 'duration'] }] };
+
+test('a countdown\'s icon that turns is never held off: it is on while the countdown runs, off while it is paused',
+  (t) => {
+    global.INJECTED_USERDATA = { plugins: [TIMER] };
+    t.after(() => { delete global.INJECTED_USERDATA; });
+    const S = {};
+    // The Timer's card as it starts, in the countdown and in a Plugin value slot alike.
+    const holding = (key) => {
+      const keys = catalog.pluginValueKeys(key);
+      const start = settings.storedPreset(plugins.kindOf('timer'), 0);
+      settings.CARD_PARTS.forEach((part) => { S[keys[part]] = start[part]; });
+      return { slotKey: key };
+    };
+    const timer = holding('countdownTimer');
+    const slot = holding('statusTopLeft');
+    const greyed = (args) => valuePage.iconOptions(S, EMERY, args)
+      .filter((o) => o[2] && o[2].disabled && !o[2].groupHeader).map((o) => o[1]);
+    assert.deepEqual(greyed(slot), ['switch', 'wifi', 'bluetooth'], 'a slot: its time is neither on nor off');
+    assert.deepEqual(greyed(timer), [], 'the countdown\'s: none');
+    assert.equal(valuePage.iconHint(S, EMERY, slot), 'This value can\'t be on or off, so the icon always shows as off.');
+    assert.equal(valuePage.iconHint(S, EMERY, timer), 'The icon shows as off while the countdown is paused.');
+    const fit = global.PConf.onChange.get('pluginValueFit');
+    [slot, timer].forEach((args) => fit(S, 'text', 'both', EMERY, catalog.pluginValueKeys(args.slotKey).look, args));
+    assert.deepEqual([S[catalog.pluginValueKeys('statusTopLeft').icon], S[catalog.pluginValueKeys('countdownTimer').icon]],
+      ['plug', 'timer'], 'as the Look turns to Icon + text, a slot takes Plug; the countdown keeps the Stopwatch');
+  });
+
 test('More options open by themselves for a countdown of your own; Show in\'s while Replace slot text is off', () => {
   const values = { key: 'countdownFlights', card: 'values' };
   assert.equal(page.own({}, EMERY, values), false, 'as the kind starts');
   const keys = catalog.pluginValueKeys('countdownFlights');
   const own = (over) => page.own(Object.assign({}, over), EMERY, values);
   assert.equal(own({ [keys.text]: 'Flight {1} {2}' }), true, 'its own text');
-  assert.equal(own({ [keys.look]: 'both' }), true, 'its own Look');
-  assert.equal(own({ [keys.icon]: 'plane' }), true, 'its own icon');
+  assert.equal(own({ [keys.look]: 'text' }), true, 'its own Look');
+  assert.equal(own({ [keys.icon]: 'train' }), true, 'its own icon');
   const flights = plugins.kindOf('flights');
   assert.equal(own(packed('flights', (c) => { c.to = plugins.toOf(flights, 'arrives_at'); })), true, 'another time');
   assert.equal(own(packed('flights', (c) => { c.seconds = 'always'; })), true, 'Show seconds');

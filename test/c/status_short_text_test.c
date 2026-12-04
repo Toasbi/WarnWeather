@@ -176,6 +176,9 @@ static void other_readings(void) {
     no_family("plugin value calendar", SLOT_TEXT, STATUS_ICON_PV_CALENDAR, "12d");
     no_family("plugin value wifi", SLOT_TEXT, STATUS_ICON_PV_WIFI, "12 / 30kph");
     no_family("plugin value tide", SLOT_TEXT, STATUS_ICON_PV_TIDE, "1.8 m");
+    // Nor a countdown's: a Timer's or a parcel's text is the plugin's own, whole or hidden.
+    no_family("plugin value timer", SLOT_TEXT, STATUS_ICON_PV_TIMER, "24:10");
+    no_family("plugin value parcel", SLOT_TEXT, STATUS_ICON_PV_PARCEL, "2d");
     // The sun and moon slots stay whole: a time, a length or a phase's name.
     no_family("dawn", SLOT_TEXT, STATUS_ICON_DAWN, "6:52p");
     no_family("dusk", SLOT_TEXT, STATUS_ICON_DUSK, "18:52");

@@ -384,11 +384,12 @@ const WITH_WIFI = [{ uuid: PHONE, name: 'Phone', items: [{ category: 'phone', it
   properties: ['battery_level', 'wifi'], onOff: 2 }] }].concat(PLUGINS.slice(1));
 const WIFI = pickIn({ plugin: PHONE, id: 'phone/phone_state/wifi' });
 const WIFI_KEY = PHONE + '/phone/phone_state/wifi';
-const TURNS = ['switch', 'wifi', 'bluetooth'];
+const TURNS = ['switch', 'wifi', 'bluetooth', 'timer'];
 // The Icon row's groups and the icons in each, as its list holds them.
 const ICON_GROUPS = [
   ['On or off', TURNS],
   ['Phone and home', ['plug', 'phone', 'calendar', 'tide']],
+  ['Countdowns', ['pomodoro', 'flag', 'plane', 'train', 'ball', 'parcel']],
   ['Weather', ['temperature', 'dewPoint', 'uv', 'wind', 'gust', 'airQuality', 'pollen', 'sun', 'clearNight',
     'sunCloud', 'moonCloud', 'cloud', 'fog', 'haze', 'drizzle', 'rain', 'sleet', 'snow', 'hail', 'thunder']],
   ['Sun and moon', ['dawn', 'dusk', 'newMoon', 'waxingCrescent', 'firstQuarter', 'waxingGibbous', 'fullMoon',
@@ -422,11 +423,12 @@ test('the Icon row lists None, then every icon in its group, those that turn fir
   assert.deepEqual([].concat(...ICON_GROUPS.map(([, names]) => names)), Object.keys(ICON_FORMS),
     'every icon once, in the order of the Icon row\'s choices');
   assert.deepEqual(TURNS, iconsThat(true), 'the first group: the icons that turn');
-  assert.deepEqual(both.slice(1, 5), [
+  assert.deepEqual(both.slice(1, 6), [
     ['On or off', '__hdr_turns', { disabled: true, groupHeader: true, desc: 'These icons turn on and off with the value.' }],
     ['Switch', 'switch', { groupChild: true, groupEnd: false }],
     ['Wi-Fi', 'wifi', { groupChild: true, groupEnd: false }],
-    ['Bluetooth', 'bluetooth', { groupChild: true, groupEnd: true }]], 'with a note on how they turn');
+    ['Bluetooth', 'bluetooth', { groupChild: true, groupEnd: false }],
+    ['Stopwatch', 'timer', { groupChild: true, groupEnd: true }]], 'with a note on how they turn');
   assert.equal(both.filter((o) => o[2] && o[2].desc).length, 1, 'the other groups need none');
   both.slice(1).filter((o) => !o[2] || !o[2].groupHeader).forEach((o) =>
     assert.ok(typeof o[0] === 'string' && /^[A-Z]/.test(o[0]), o[1] + ': named'));
@@ -459,7 +461,7 @@ test('the Icon row opens a grid of the pictures; its button shows the icon picke
   assert.ok(html.indexOf('class="isel-list ssel-gridlist"') !== -1, 'a grid');
   inOrder(html, ['data-select-pick="' + page.NO_ICON + '"', '>None<', '<span>On or off</span>',
     '<div class="ssel-grid-note">These icons turn on and off with the value.</div>', '<span>Phone and home</span>',
-    '<span>Weather</span>', 'class="ssel-opt ssel-tile on" role="option" aria-selected="true" data-select-pick="rain"',
+    '<span>Countdowns</span>', '<span>Weather</span>', 'class="ssel-opt ssel-tile on" role="option" aria-selected="true" data-select-pick="rain"',
     '<span>Sun and moon</span>', '<span>Health</span>', '>Heart rate<']);
   assert.equal(html.split('class="ssel-opt ssel-tile').length - 1, Object.keys(ICON_FORMS).length + 1,
     'a tile for each icon and None');
@@ -472,10 +474,10 @@ test('the icons that turn are greyed out for a value that is neither on nor off,
   const plug = pickIn({ look: 'both', icon: 'plug' });
   const level = Object.assign({}, plug, LEVEL);
   assert.deepEqual(greyed(iconOptions(level)), TURNS, 'a number: such an icon would stay off');
-  assert.deepEqual(greyed(iconOptions(Object.assign({}, level, { [KEYS.icon]: 'wifi' }))), ['switch', 'bluetooth'],
-    'the one the settings hold stays pickable');
-  assert.deepEqual(greyed(iconOptions(Object.assign({}, level, { [KEYS.icon]: undefined }))), ['wifi', 'bluetooth'],
-    'the Switch a slot starts on is the one it holds');
+  assert.deepEqual(greyed(iconOptions(Object.assign({}, level, { [KEYS.icon]: 'wifi' }))),
+    ['switch', 'bluetooth', 'timer'], 'the one the settings hold stays pickable');
+  assert.deepEqual(greyed(iconOptions(Object.assign({}, level, { [KEYS.icon]: undefined }))),
+    ['wifi', 'bluetooth', 'timer'], 'the Switch a slot starts on is the one it holds');
   assert.deepEqual(greyed(iconOptions(Object.assign({}, plug, WIFI))), [], 'Wi-Fi is on or off');
   assert.deepEqual(greyed(iconOptions(Object.assign({}, plug, pickIn({ plugin: PHONE, id: 'phone/phone_state/gone' })))),
     [], 'a value the phone no longer lists: not known, so nothing is held back');
@@ -577,6 +579,8 @@ test('an Icon option\'s picture: the page\'s outline of the icon as it is while 
   assert.equal(picture('phone'), OUTLINES.phoneBattery, 'the Phone battery slot\'s');
   assert.equal(picture('calendar'), OUTLINES.countdown, 'the Countdown slot\'s');
   assert.equal(picture('tide'), OUTLINES.tide);
+  assert.equal(picture('timer'), OUTLINES.timer, 'the Stopwatch running');
+  ['pomodoro', 'flag', 'plane', 'train', 'ball', 'parcel'].forEach((name) => assert.equal(picture(name), OUTLINES[name], name));
   assert.equal(picture('temperature'), OUTLINES.temp, 'the Temperature slot\'s');
   assert.equal(picture('heartRate'), OUTLINES.hr, 'the Heart rate slot\'s');
   assert.equal(picture('dusk'), OUTLINES.twilight, 'Dawn/dusk\'s sample');
@@ -593,7 +597,7 @@ test('an Icon option\'s picture: the page\'s outline of the icon as it is while 
   });
   assert.equal(new Set(all).size, all.length, 'each its own');
   assert.equal(picture(page.NO_ICON), '—', 'None: a dash');
-  ['__hdr_turns', '__hdr_home', 'none', 'toString'].forEach((v) => assert.equal(picture(v), '', v));
+  ['__hdr_turns', '__hdr_home', '__hdr_countdowns', 'none', 'toString'].forEach((v) => assert.equal(picture(v), '', v));
 });
 
 test('the bars\' pictures draw the icon picked, in the form the value read last takes', (t) => {
@@ -608,9 +612,14 @@ test('the bars\' pictures draw the icon picked, in the form the value read last 
   const slot = barSlots(S, BASALT, 'top', true, new Date(NOW))[1];
   assert.deepEqual([slot.code, slot.text, slot.drawing], ['pluginValue', 'Home', 'WIFI'], 'the watch pictures\' drawing');
   assert.equal(slot.icon, OUTLINES.wifi, 'the Status bars tab\'s glyph: its outline');
+  const timer = Object.assign({}, S, { [MID.icon]: 'timer' });
+  const timerSlot = () => barSlots(timer, BASALT, 'top', true, new Date(NOW))[1];
+  assert.deepEqual([timerSlot().drawing, timerSlot().icon], ['TIMER', OUTLINES.timer], 'the Stopwatch on');
   global.INJECTED_USERDATA.pluginValues = handed(kept({ state: false, short: 'Home' }, { source: WIFI_KEY }));
   assert.equal(drawingOf(S), 'WIFI_OFF', 'off');
   assert.equal(barSlots(S, BASALT, 'top', true, new Date(NOW))[1].icon, OUTLINES.wifiOff, 'its outline off');
+  assert.deepEqual([timerSlot().drawing, timerSlot().icon], ['TIMER_PAUSED', OUTLINES.timerPaused],
+    'the Stopwatch off: paused, as the Switch is off');
   global.INJECTED_USERDATA.pluginValues = handed(kept({ state: true }, { source: WIFI_KEY, at: NOW - 3 * HOUR }));
   assert.equal(drawingOf(S), 'WIFI_OFF', 'too old to show: off, as the watch shows it');
   global.INJECTED_USERDATA = { plugins: WITH_WIFI };

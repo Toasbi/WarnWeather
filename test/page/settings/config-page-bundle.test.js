@@ -758,9 +758,11 @@ test('status-slot-icons.js reaches the generated page and registers every glyph'
   const src = page();
   const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetooth', 'quiet', 'snooze', 'moon',
     'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'condition',
-    'switchOn', 'switchOff', 'wifi', 'wifiOff', 'bluetoothOff', 'plug', 'tide', 'twilight', 'dawn', 'dayLength',
+    'switchOn', 'switchOff', 'wifi', 'wifiOff', 'bluetoothOff', 'plug', 'tide', 'timer', 'timerPaused', 'pomodoro',
+    'flag', 'plane', 'train', 'ball', 'parcel', 'twilight', 'dawn', 'dayLength',
     'moonNew', 'moonWaxCres', 'moonFirstQtr', 'moonWaxGib', 'moonFull', 'moonWanGib', 'moonLastQtr', 'moonWanCres'];
-  IDS.forEach((id) => {
+  // And the Calendar's, the countdown's, by the name its Countdowns row asks for (countdown-plugins.js icon).
+  IDS.concat(['calendar']).forEach((id) => {
     assert.ok(src.indexOf("icons.register('" + id + "'") !== -1,
       'no register(\'' + id + '\' in page.generated.js — status-slot-icons.js did not reach the page');
   });

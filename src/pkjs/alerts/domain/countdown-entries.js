@@ -32,7 +32,6 @@ var wire = require('./countdown-wire.js');
 var countdownText = require('./countdown-text.js');
 var pluginText = require('../../status-bars/domain/plugin-value-text.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
-var catalog = require('../../status-bars/domain/status-line-catalog.js');
 
 var SECOND_MS = 1000;
 var MINUTE_MS = 60 * SECOND_MS;
@@ -129,14 +128,15 @@ function joinWithName(pieces, name) {
 
 /**
  * @param {Object} countdown A countdown (its kind's paused icon).
- * @param {number} icon The icon its card draws.
- * @returns {number} The paused form where the card draws an icon and the watch draws that form,
- *   else the card's.
+ * @param {Object} slot The card a window shows (cardOf): its Look and icon.
+ * @param {boolean} paused Whether the window is its paused part.
+ * @returns {number} The icon it draws (plugin-values.js iconId): one that turns on while the
+ *   countdown runs and off while it is paused, and while it is paused its kind's paused icon,
+ *   where the card draws one.
  */
-function pausedIcon(countdown, icon) {
-    var name = countdown.kind.pausedIcon;
-    return name && icon !== catalog.ICONS.PLUGIN_TEXT && Object.prototype.hasOwnProperty.call(pluginValues.ICON_FORMS, name)
-        ? pluginValues.ICON_FORMS[name][0] : icon;
+function windowIcon(countdown, slot, paused) {
+    var name = paused ? countdown.kind.pausedIcon : null;
+    return pluginValues.iconId(name ? { look: slot.look, icon: name } : slot, { state: !paused });
 }
 
 /**
@@ -159,7 +159,7 @@ function entriesOf(countdown, value, settings, nowMs) {
         var until = Math.floor(w.until / SECOND_MS);
         var mark = pluginText.momentMark(until * SECOND_MS);
         var counts = mark !== null && text.indexOf(mark) !== -1;
-        var icon = w.part === 'paused' ? pausedIcon(countdown, baked.icon) : baked.icon;
+        var icon = windowIcon(countdown, card.slot, w.part === 'paused');
         countdown.showIn.forEach(function (one) {
             if (!one.slots.length) { return; }
             out.push({ bar: one.bar, slots: one.slots.slice(), replace: countdown.replace,

@@ -118,15 +118,17 @@ test('the sun and moon icons are ids 64 to 75 on both sides of the wire, each dr
   });
   // Nothing between the Plugin value's last icon and the sky's first.
   Object.keys(catalog.ICONS).forEach((k) => {
-    assert.ok(catalog.ICONS[k] <= 45 || catalog.ICONS[k] >= 64, k + ' is outside the kept ids');
+    assert.ok(catalog.ICONS[k] <= 53 || catalog.ICONS[k] >= 64, k + ' is outside the kept ids');
   });
 });
 
 // Appended after the Plugin value's text-only id: the icons its dialog offers, each the same
 // number on both sides, each loading a drawing (Bluetooth, Phone and Calendar the watch's own).
-test('the Plugin value icons are ids 36 to 45 on both sides of the wire, each with a drawing', () => {
+// The countdowns' icons follow the Tide's, from 46, in the room kept for them.
+test('the Plugin value icons are ids 36 to 53 on both sides of the wire, each with a drawing', () => {
   const gen = require('../../../scripts/pixel-icons/gen_watch_icons.js');
-  const names = ['SWITCH', 'SWITCH_OFF', 'WIFI', 'WIFI_OFF', 'BT', 'BT_OFF', 'PLUG', 'PHONE', 'CALENDAR', 'TIDE'];
+  const names = ['SWITCH', 'SWITCH_OFF', 'WIFI', 'WIFI_OFF', 'BT', 'BT_OFF', 'PLUG', 'PHONE', 'CALENDAR', 'TIDE',
+    'TIMER', 'TIMER_PAUSED', 'POMODORO', 'FLAG', 'PLANE', 'TRAIN', 'BALL', 'PARCEL'];
   const drawn = { BT: 'BT', BT_OFF: 'BT_OFF', PHONE: 'PHONE_BATTERY', CALENDAR: 'COUNTDOWN' };
   names.forEach((name, i) => {
     assert.equal(cEnum('STATUS_ICON_PV_' + name), 36 + i, name + ' in the C enum');

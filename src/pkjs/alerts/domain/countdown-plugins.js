@@ -76,7 +76,7 @@
             paused: { property: 'state', is: 'paused', left: 'duration', unit: 's' },
             show: 'active', lead: null, end: null,
             check: { mode: 'auto', every: 30, fastest: 30 }, live: false, starts: true, showIn: LEFT_FIRST,
-            icon: 'timer', pausedIcon: 'timerPaused', updates: false,
+            icon: 'timer', pausedIcon: 'timer', updates: false,
             presets: [
                 { name: 'Time left', text: '{1}', values: [['deadline', 'until']] },
                 { name: 'End time', text: '{1}', values: [['deadline', 'hm']] },

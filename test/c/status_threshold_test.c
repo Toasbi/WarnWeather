@@ -8,8 +8,10 @@
 // pair: with it read as -1, the map hashes to the pin before, 4211972008. The sun and moon
 // slots' ids (64 to 75) changed only their own pairs: with them read as -1, the map hashes to
 // the pin before, 365000138. The Plugin value's slot kind (11) changed only its own pairs: with
-// them read as -1, the map hashes to the pin before this one, 2073076158.
-#define KIND_MAP_PIN 522604990u
+// them read as -1, the map hashes to the pin before, 2073076158. The Plugin value's countdown
+// icons (ids 46 to 53) changed only their own pairs: with them read as -1, the map hashes to
+// the pin before this one, 522604990.
+#define KIND_MAP_PIN 400352606u
 
 static void kind_tests(void) {
     expect("kind.aqi", status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_AQI), THRESH_AQI);
@@ -108,14 +110,14 @@ static void kind_tests(void) {
     // row, and its id is what keeps it off TEXT + NONE, the city's. Bluetooth, Phone and
     // Calendar draw the Bluetooth, phone battery and countdown drawings without those slots'
     // bold kinds.
-    for (int id = STATUS_ICON_PLUGIN_TEXT; id <= STATUS_ICON_PV_TIDE; id++) {
+    for (int id = STATUS_ICON_PLUGIN_TEXT; id <= STATUS_ICON_PV_PARCEL; id++) {
         expect("kind.plugin_value", status_threshold_kind_for_slot(SLOT_TEXT, (uint8_t)id),
                THRESH_PLUGIN_VALUE);
     }
     // The range ends at the last icon: the id after it is no slot's, and only a text slot
     // carries the value.
     expect("kind.plugin_value_range_ends",
-           status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_PV_TIDE + 1), -1);
+           status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_PV_PARCEL + 1), -1);
     expect("kind.plugin_value_needs_text",
            status_threshold_kind_for_slot(SLOT_EMPTY, STATUS_ICON_PV_WIFI), -1);
     // Its own slot kind is the Plugin value's with any drawing, another slot's too: the kind,

@@ -200,7 +200,7 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
   const first = options.findIndex((o) => o[1] === '__hdr_turns') + 1;
   const turns = options.slice(first, first + options.slice(first).findIndex((o) => o[2] && o[2].groupHeader))
     .map((o) => o[0]);
-  assert.deepEqual(turns, ['Switch', 'Wi-Fi', 'Bluetooth']);
+  assert.deepEqual(turns, ['Switch', 'Wi-Fi', 'Bluetooth', 'Stopwatch']);
   assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot') === 0, tip.html);
   const look = row('@PluginValueLook', schema.tabs.find((tab) => tab.id === 'watch'));
   assert.equal(look.optionsFrom.resolver, 'pluginValueLooks');
@@ -209,8 +209,8 @@ test('the icon tip names the page\'s own words: the Edit button, the Looks with 
   assert.ok(tip.html.indexOf('Tap Edit beside the slot, and under ' + look.label + ', select ' + withIcon.join(' or ')
     + '.') !== -1,
     tip.html);
-  assert.ok(tip.html.indexOf('The ' + turns.slice(0, 2).join(', ') + ', and ' + turns[2] + ' icons turn off') !== -1,
-    tip.html);
+  assert.ok(tip.html.indexOf('The ' + turns.slice(0, -1).join(', ') + ', and ' + turns[turns.length - 1]
+    + ' icons turn off') !== -1, tip.html);
   // The first of the slot's Updates rows, one for each plugin it reads on a schedule.
   const every = row('@PluginValueUpdates1');
   assert.equal(every.optionsFrom.resolver, 'pluginValueEveries');
