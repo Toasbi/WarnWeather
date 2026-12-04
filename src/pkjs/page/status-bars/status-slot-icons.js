@@ -70,7 +70,7 @@
 // The Countdowns card's rows on the Alerts tab draw these by the Plugin value's icon names
 // (countdown-plugins.js icon; calendar is the countdown above).
 // The other outlines follow Tabler Icons (https://tabler.io/icons), MIT License,
-// Copyright (c) 2020-2024 Pawel Kuna — the same family the watch glyphs were
+// Copyright (c) 2020-2024 Paweł Kuna — the same family the watch glyphs were
 // converted from. Everything is drawn in
 // currentColor, so the .lbl-ico rule colours the glyph and the theme flip follows.
 //
