@@ -61,6 +61,7 @@ Icons at the edge of a status bar that appear only when something needs your att
 - Watch battery as an icon, as text or both, with the days it has left from the Muninn app*
 - Phone battery as text, with or without its icon*
 - Plugin values, such as your phone's Wi-Fi, today's high, your next event, your Netatmo station's readings, a share price, the next high tide, one of the complications you set in the Pebble app or any other value a plugin offers, in as many slots as you like. Each slot shows up to four values with your own words around them, such as "High tide 14:30": a time as a clock time, a date or a countdown the watch keeps up to date, a number short (12.3k) or with the decimals you like, for the room, module or stock you pick or by its place in the plugin's list. As text, with an icon or as the icon alone, from 48 icons for the weather, the sun and moon, health, the phone and the home, timers, travel, sport and parcels; one such as Wi-Fi or the stopwatch turns off while the value is off*
+- Countdowns from plugins on your phone: the time until your next event, a date you set in the Countdowns app, your flight takes off or lands, your next Swiss train or Paris metro, RER or tram, a La Liga kick-off, high or low water or the cheapest or greenest half-hour of electricity, and the time left to collect a parcel, on your timer or in a focus or break. On the Pebble Time 2 for now*
 - Short forms when a bar runs out of room (Partly cloudy becomes PCLDY, Nov 2026 becomes Nov)
 - Name your own bars and place them on any screen*
 

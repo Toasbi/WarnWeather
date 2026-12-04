@@ -226,5 +226,9 @@
   "3.6.0": {
     "title": "Moon phase, dawn and dusk",
     "body": "Status bar slots can show the moon's phase, the next dawn or dusk and the day's length (not on Pebble Classic or Steel). Pollen now works with every weather provider, and you can pick Open-Meteo's weather model. Open the settings to see what's new."
+  },
+  "3.7.0": {
+    "title": "Countdowns and several plugin values",
+    "body": "On the Pebble Time 2, your status bars can count down to your next calendar event, flight, train, match, tide, or parcel, or show a running timer. A Plugin value slot can show up to 4 values with your own text (not on Pebble Classic or Steel). Open the settings to see what's new."
   }
 }
