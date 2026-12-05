@@ -356,7 +356,8 @@
     // What each kind says (TEXTS), under the settings the page has now: null where it no longer
     // holds. Each is handed the warning, the settings, and the context (present).
     var LOCATION = {
-        refused: { title: 'Location isn’t allowed', fix: shieldFix('it') + ' Or enter a place instead.' },
+        refused: { title: 'Location isn’t allowed', fix: shieldFix('it') + ' Also, in your phone’s settings, set '
+            + 'the Pebble app’s location access to Allow all the time. Or enter a place instead.' },
         off: { title: 'Your phone has no location', fix: 'Turn on location, and in your phone’s settings, set the '
             + 'Pebble app’s location access to Allow all the time. Or enter a place instead.' },
         timeout: { title: 'Your phone couldn’t find its location', fix: 'WarnWeather tries again at the next '
@@ -475,10 +476,10 @@
      * @returns {?Object} Its text, or null where it no longer holds.
      */
     function keyText(w, S, c, state) {
-        var keyed = keyedSource(c.keySources, w.picker, w.source);
+        var keyed = keyUser(w, S, c);
         var now;
-        if (!keyed || (S || {})[w.picker] !== w.source || (w.picker === 'radarProvider' && !radarOn(S))) { return null; }
-        now = c.keyState ? c.keyState(keyed.source, w.source, S) : keyState(keyed.source, w.source, S, c.keyResults);
+        if (!keyed) { return null; }
+        now = c.keyState ? c.keyState(keyed.source, keyed.id, S) : keyState(keyed.source, keyed.id, S, c.keyResults);
         if (now !== state) { return null; }
         if (state === 'missing') {
             return { title: esc(keyed.source.name) + ' has no API key', body: 'Without one, ' + keyed.table.outcome + '.'
@@ -487,6 +488,29 @@
         return { title: esc(keyed.source.name) + ' rejected the API key', body: 'Until it accepts a key, '
             + keyed.table.outcome + '.' + (w.watch ? ' ' + watchLine(w) : ''),
             fix: { label: 'Edit key', sheet: keySheetOf(keyed.source, S) } };
+    }
+
+    /**
+     * The keyed source that uses a key's warning's key under the settings now: the warning's own
+     * picker's while it still picks a source with that key, else the other picker's (Tomorrow.io's
+     * key serves the forecast and the radar), the radar's only while it is on.
+     * @param {{picker: string, source: string}} w A key's warning. @param {?Object} S Settings.
+     * @param {Object} c The context: keySources (page/weather/keys/key-sources.js).
+     * @returns {?{id: string, table: Object, source: Object}} The source, its id (the picker's
+     *   value) and its picker's table; null where no picker uses the key now.
+     */
+    function keyUser(w, S, c) {
+        var own = keyedSource(c.keySources, w.picker, w.source);
+        var found = null;
+        if (!own) { return null; }
+        [w.picker, w.picker === 'provider' ? 'radarProvider' : 'provider'].forEach(function (picker) {
+            var id = (S || {})[picker];
+            var keyed = found ? null : keyedSource(c.keySources, picker, id);
+            if (keyed && keyed.source.keyField === own.source.keyField && (picker !== 'radarProvider' || radarOn(S))) {
+                found = { id: id, table: keyed.table, source: keyed.source };
+            }
+        });
+        return found;
     }
 
     /**

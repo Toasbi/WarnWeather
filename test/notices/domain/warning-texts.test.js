@@ -99,13 +99,33 @@ test('the radar\'s key holds while the radar is on; a shared key opens the sheet
   assert.equal(present(t, { radarProvider: 'tomorrowio', provider: 'tomorrowio' }).fix.sheet, 'providerKeyTomorrowio');
 });
 
+test('a key two pickers share holds while either uses it', () => {
+  const both = { provider: 'tomorrowio', radarProvider: 'tomorrowio', tomorrowioApiKey: '' };
+  const w = { id: 'keyMissing:tomorrowioApiKey', kind: 'keyMissing', picker: 'provider', source: 'tomorrowio' };
+  const radarOnly = present(w, Object.assign({}, both, { provider: 'openmeteo' }));
+  assert.deepEqual([radarOnly.title, radarOnly.body, radarOnly.fix], ['Tomorrow.io has no API key',
+    'Without one, the watch gets no rain radar.', { label: 'Add key', sheet: 'radarKeyTomorrowio' }],
+  'another weather provider picked: the radar\'s words and its sheet');
+  assert.equal(present(w, Object.assign({}, both, { provider: 'openmeteo', radarMode: 'off' })), null,
+    'and the radar off: no picker uses it');
+  assert.equal(present(w, Object.assign({}, both, { radarProvider: 'rainbow' })).body,
+    'Without one, the watch gets no forecast.', 'another radar picked');
+  const radar = { id: 'keyMissing:tomorrowioApiKey', kind: 'keyMissing', picker: 'radarProvider', source: 'tomorrowio' };
+  assert.equal(present(radar, Object.assign({}, both, { radarProvider: 'rainbow' })).body,
+    'Without one, the watch gets no forecast.', 'the radar\'s warning, the weather provider still on it');
+  const refused = JSON.stringify(keyResult.withAnswer({}, 'tomorrowio', 'abc', 401));
+  assert.equal(present({ id: 'keyRejected:tomorrowioApiKey', kind: 'keyRejected', picker: 'provider',
+    source: 'tomorrowio' }, Object.assign({}, both, { provider: 'openmeteo', tomorrowioApiKey: 'abc' }),
+  { keyResults: refused }).title, 'Tomorrow.io rejected the API key');
+});
+
 test('the notices\' warnings: the watch line in bold, the provider\'s name, the fix', () => {
   const S = { provider: 'dwd' };
   const loc = present({ id: 'location', kind: 'location', reason: 'refused', watch: 'No location access', stale: true }, S);
   assert.equal(loc.title, 'Location isn’t allowed');
   assert.equal(loc.body, 'The weather can’t update. Your watch keeps its last forecast, and then shows <b>No location '
-    + 'access</b>. To allow it, tap ' + texts.SHIELD + ' at the top of this screen, and then select Allow. Or enter a '
-    + 'place instead.');
+    + 'access</b>. To allow it, tap ' + texts.SHIELD + ' at the top of this screen, and then select Allow. Also, in '
+    + 'your phone’s settings, set the Pebble app’s location access to Allow all the time. Or enter a place instead.');
   assert.deepEqual(loc.fix, { label: 'Enter a place', tab: 'setup' });
   assert.equal(present({ id: 'location', kind: 'location', reason: 'off' }, { locationMode: 'manual', location: 'Bonn' }),
     null, 'a place typed in instead');
