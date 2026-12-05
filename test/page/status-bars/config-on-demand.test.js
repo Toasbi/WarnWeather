@@ -244,14 +244,13 @@ test('Your status bars shows the alerts on each bar\'s row, the icons its dialog
   ['health', 'radar'].forEach((bar) => assert.equal(nameOf(bar).indexOf('bl-al'), -1, bar + ': none placed, no line'));
 });
 
-test('the Status bars tab: Your status bars in the owner\'s order, each row opening the bar\'s dialog, then the reset as a link row', () => {
+const RESET_BUTTON = '<button type="button" class="lbl-act" data-action="resetStatusSlots" data-action-arg=""'
+  + ' aria-label="Reset status bars to defaults">';
+
+test('the Status bars tab: Your status bars in the owner\'s order, each row opening the bar\'s dialog, the reset beside the title', () => {
   // The owner, 2026-10-01: "1: watch status bar 2 weather 3 health 4 radar" (the page only;
   // the wire keeps its order). The health bar needs a health mode with a status bar.
-  const closed = watchTab({ healthMode: 'status' });
-  assert.equal(closed.scroll.innerHTML.indexOf('data-action="resetStatusSlots"'), -1,
-    'the reset waits under the All status bars card\'s More options (owner, 2026-10-04)');
   const page = watchTab({ healthMode: 'status' });
-  page.openAllMore('scroll');
   const html = page.scroll.innerHTML;
   const at = (bar) => html.indexOf('<button type="button" class="bl-open" data-edit-sheet="bar-' + bar + '"');
   PAGE_BARS.forEach((bar) => assert.ok(at(bar) !== -1, bar + ': its row opens its dialog'));
@@ -259,12 +258,34 @@ test('the Status bars tab: Your status bars in the owner\'s order, each row open
   PAGE_BARS.forEach((bar) => assert.ok(at(bar) > titleAt(html, 'Your status bars'), bar + ': in the Your status bars card'));
   PAGE_BARS.forEach((bar) => assert.ok(barRow(page, BAR_NAMES[bar]) !== '', bar + ': its dialog\'s Alerts row'));
   assert.equal(html.indexOf('<div class="lbl">Alerts</div>'), -1, 'no Alerts row on the tab itself');
-  const reset = html.indexOf('<div class="row linkrow"><button type="button" class="txt-link" '
-    + 'data-action="resetStatusSlots">Reset status bars to defaults</button></div>');
-  assert.ok(reset > titleAt(html, 'All status bars') && titleAt(html, 'All status bars') > at('radar'),
-    'the reset: a text-link row in the All status bars card, below Your status bars');
-  assert.ok(reset > html.indexOf('data-k="statusBoldAll"'), 'after Bold values, the last of the More options');
+  // The reset is the rotate-ccw button beside the card's title, in view (it was a link row under
+  // the All status bars card's More options): after the title, before the first bar.
+  const reset = html.indexOf(RESET_BUTTON);
+  assert.ok(reset > titleAt(html, 'Your status bars') && reset < at('top'), 'the reset: in the card\'s title line');
+  assert.equal(html.split('data-action="resetStatusSlots"').length, 2, 'one reset, no link row besides');
   assert.equal(html.indexOf('txt-act-btn'), -1, 'no boxed chip on the tab');
+});
+
+test('the status bars reset asks first: Cancel keeps every slot, Reset puts them back', () => {
+  const page = bootGeneratedPage(Object.assign({ provider: 'dwd' }, THREE_SCREENS,
+    { statusTopOnDemandLeftItems: 'uv', statusBoldAll: 'all' }), undefined, { dialog: true });
+  page.clickTab('watch');
+  act(page, 'resetStatusSlots');
+  assert.match(page.modal.innerHTML, /Reset status bars to defaults\?/, 'a tap asks');
+  assert.ok(page.modal.innerHTML.indexOf('<p class="cfm-body">Every status slot goes back to its default item and'
+    + ' settings, including Bold, and each alert goes back to its default side. Alert levels and colors don’t'
+    + ' change.</p>') !== -1, 'and says what changes and what stays');
+  assert.match(page.modal.innerHTML, /data-confirm="action">Reset</);
+  assert.match(page.modal.innerHTML, /data-confirm="save">Cancel</);
+  page.tapModal('[data-confirm]', 'data-confirm', 'save');
+  assert.equal(page.modal.innerHTML, '', 'Cancel closes it');
+  assert.equal(page.S.statusTopOnDemandLeftItems, 'uv', 'and keeps the alerts where they were');
+  assert.equal(page.S.statusBoldAll, 'all', 'and Bold values');
+  act(page, 'resetStatusSlots');
+  page.tapModal('[data-confirm]', 'data-confirm', 'action');
+  assert.equal(page.modal.innerHTML, '', 'Reset closes it');
+  assert.equal(page.S.statusTopOnDemandLeftItems, OD.DEFAULTS.statusTopOnDemandLeftItems, 'and puts the alerts back');
+  assert.equal(page.S.statusBoldAll, 'perSlot', 'and Bold values');
 });
 
 /**

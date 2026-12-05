@@ -2125,10 +2125,13 @@ module.exports = {
             // Your status bars (screens-page.js barsCard, the owner's pick, 2026-11-09): every bar the
             // watch has, a bar no screen shows too, so any bar can go onto any screen. Each is
             // its name, the screens that show it and its picture, a tap anywhere on it opening the
-            // bar's dialog (barDialog below); then New status bar.
+            // bar's dialog (barDialog below); then New status bar. The reset beside the title puts
+            // every slot back (blocks.js resetStatusSlots, which asks first): in view, on every
+            // watch, aplite too, which has slots but no Bold.
             id: 'yourBars',
             title: 'Your status bars',
             intro: STATUS_INTRO,
+            labelAction: {action: 'resetStatusSlots', label: 'Reset status bars to defaults'},
             block: 'barsList',
             items: []
         }, {
@@ -2157,12 +2160,7 @@ module.exports = {
                     defaultValue: 'perSlot',
                     options: [['Off', 'off'], ['Per slot', 'perSlot'], ['All', 'all']],
                     showWhen: THRESHOLD_WHEN
-                },
-                // The reset reverts every slot AND the bold settings in one tap (blocks.js
-                // resetStatusSlots); last under More options (owner, 2026-10-04). Deliberately
-                // NOT thresholds-gated: aplite has slots but no bold machinery, and "status
-                // bars" stays truthful there either way.
-                linkRow('resetStatusSlots', 'Reset status bars to defaults', true)
+                }
             ]
         },
         // The bars' dialogs in the page's order (on-demand.js PAGE_BARS): Watch, Forecast,

@@ -2519,18 +2519,17 @@ test('resetOnDemand reverts the items\' settings and where each shows — not th
     assert.equal(S['status' + bar + 'OnDemand' + side + 'Items'], '', bar + side + ': empty again')));
 });
 
-test('the All status bars reset link resets a live page (slots + bold) on click', () => {
+test('the status bars reset resets a live page (slots + bold) on click', () => {
   const page = bootGeneratedPage({
     provider: 'dwd',
     statusForecastLeft: 'uv', statusTopMid: 'week', statusHealthRight: 'steps',
     statusBoldAll: 'all', threshCityBoldMode: 'always', threshWindBoldMode: 'off'
   });
   page.clickTab('watch');
-  page.openAllMore('scroll');   // the reset waits under the card's More options
-  assert.ok(/<div class="row linkrow[^"]*"><button type="button" class="txt-link" data-action="resetStatusSlots">Reset status bars to defaults<\/button><\/div>/
-    .test(page.scroll.innerHTML), 'the All status bars card renders the reset link');
-  assert.ok(page.scroll.innerHTML.indexOf('data-action="resetStatusSlots"')
-    > page.scroll.innerHTML.indexOf(cardTitle('All status bars')), 'inside that card');
+  // The reset button beside the Your status bars title (on a page without <dialog> it runs at
+  // once; config-on-demand.test.js has it asking first).
+  assert.ok(page.scroll.innerHTML.indexOf('<button type="button" class="lbl-act" data-action="resetStatusSlots"')
+    > page.scroll.innerHTML.indexOf(cardTitle('Your status bars')), 'the Your status bars card renders the reset');
   const t = {
     getAttribute: n => (n === 'data-action' ? 'resetStatusSlots' : null),
     closest: sel => (sel === '[data-action]' ? t : null)

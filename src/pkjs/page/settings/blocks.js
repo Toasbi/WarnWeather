@@ -650,8 +650,8 @@ if (typeof require !== 'undefined') {
         return {label: 'Edit', ariaNote: hex, chip: hex};
     });
 
-    // Reset-to-defaults for every status bar (the "Reset status bars to defaults" link
-    // row in the Status bars tab's All status bars card — schema-gates.js linkRow): every slot
+    // Reset-to-defaults for every status bar (the "Reset status bars to defaults" button
+    // beside the Your status bars card's title, which asks first: .ask below): every slot
     // of every bar back to its platform-aware default (the same statusSlotDefault seed a fresh
     // install gets, hrDefaults flavor included; catalog everySlotKey: bars 4 to 6's slots go
     // back to empty, as New status bar makes them, and the bars themselves stay, with their
@@ -744,6 +744,15 @@ if (typeof require !== 'undefined') {
             S[schemaKeys[n]] = defaultOf(schemaKeys[n]);
         }
         return true;
+    };
+    // A tap asks first (engine askAction): the reset can't be taken back but by Revert, and it
+    // reaches every bar at once. What it leaves alone, the dialog says too.
+    PConf.actions.resetStatusSlots.ask = {
+        title: 'Reset status bars to defaults?',
+        body: 'Every status slot goes back to its default item and settings, including Bold, and each'
+            + ' alert goes back to its default side. Alert levels and colors don’t change.',
+        actionLabel: 'Reset',
+        confirmLabel: 'Cancel'
     };
 
     /**

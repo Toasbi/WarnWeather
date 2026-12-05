@@ -2515,29 +2515,23 @@ test('the Days and tomorrow-mark rows agree with the contract, each alert\'s and
   });
 });
 
-test('the All status bars card carries the reset-status-bars link row, ungated', () => {
+test('the reset-status-bars button sits beside the Your status bars title, ungated', () => {
   const watch = schema.tabs.find((t) => t.id === 'watch');
-  const intro = watch.sections.find((s) => s.id === 'statusAll');
-  // A text-link row of its own (it was an inline text button at the end of the intro —
-  // owner, 2026-10-01: "the reset to default button should be an inline text button, like
-  // the telemetry section"), dispatching blocks.js resetStatusSlots through the engine's
-  // [data-action] handler. Its label covers slots + Bold and stays truthful on aplite.
-  // The tab's intro moved to the Your status bars card above it, still without a button.
-  assert.equal(intro.intro, undefined, 'no intro of its own');
   const list = watch.sections.find((s) => s.id === 'yourBars');
+  // The rotate-ccw button beside the card's title (engine cardHeaderHtml), in view: it was a
+  // text-link row under the All status bars card's More options (owner, 2026-10-04). It
+  // dispatches blocks.js resetStatusSlots through the engine's [data-action] handler, which
+  // asks first. Its label covers slots + Bold and stays truthful on aplite.
+  assert.deepEqual(list.labelAction, { action: 'resetStatusSlots', label: 'Reset status bars to defaults' });
   assert.equal(list.intro.indexOf('<button'), -1, 'no inline reset in the tab\'s intro');
-  assert.equal(list.intro.indexOf('txt-act-btn'), -1, 'not the boxed chip either');
-  // Owner, 2026-10-04: the reset moves under the card's More options, after Bold values.
-  const reset = intro.items[intro.items.length - 1];
-  assert.deepEqual(reset, { type: 'button', style: 'link', action: 'resetStatusSlots',
-    label: 'Reset status bars to defaults', more: true }, 'the card ends on the reset link, under More options');
   // The button resets slots too, which every platform has — so unlike the Bold
-  // machinery it must NOT be thresholds-gated (neither the section nor the row).
-  assert.equal(intro.showWhen, undefined, 'the card carries no platform gate');
-  assert.equal(reset.showWhen, undefined, 'the reset row carries no platform gate');
-  // Bold values (thresholds-gated, in view: the owner, 2026-11-06) is the card's other row:
+  // machinery it must NOT be thresholds-gated.
+  assert.equal(list.showWhen, undefined, 'the card carries no platform gate');
+  const all = watch.sections.find((s) => s.id === 'statusAll');
+  assert.equal(all.intro, undefined, 'no intro of its own');
+  // Bold values (thresholds-gated, in view: the owner, 2026-11-06) is the card's one row:
   // 3.2.0's Weather alerts replace slots moved into the Rain alert dialog (below).
-  assert.deepEqual(intro.items.slice(0, -1).map((i) => i.messageKey), ['statusBoldAll']);
+  assert.deepEqual(all.items.map((i) => i.messageKey), ['statusBoldAll']);
   assert.equal(byKey('statusBoldAll').more, undefined, 'Bold values is not tucked under More options');
   assert.deepEqual(byKey('statusBoldAll').showWhen, { env: 'thresholds' });
 });

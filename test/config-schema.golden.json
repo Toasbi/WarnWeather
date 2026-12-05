@@ -3544,6 +3544,10 @@
             "id": "yourBars",
             "title": "Your status bars",
             "intro": "Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of its settings.",
+            "labelAction": {
+              "action": "resetStatusSlots",
+              "label": "Reset status bars to defaults"
+            },
             "block": "barsList",
             "items": []
           },
@@ -3578,13 +3582,6 @@
                 "showWhen": {
                   "env": "thresholds"
                 }
-              },
-              {
-                "type": "button",
-                "style": "link",
-                "action": "resetStatusSlots",
-                "label": "Reset status bars to defaults",
-                "more": true
               }
             ]
           },
