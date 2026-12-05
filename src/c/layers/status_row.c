@@ -905,8 +905,10 @@ typedef struct {
 } MarkedText;
 
 // emery: a triangle, its pad's left at `x` in a text box whose top is `y`, filled row by row from
-// its tip.
-static void fill_mark(GContext *ctx, int x, int y, int content_h, bool up, GColor ink) {
+// its tip. noinline: its rows' rectangles stay off marked_piece's frame, under which the firmware
+// draws the runs.
+static __attribute__((noinline)) void fill_mark(GContext *ctx, int x, int y, int content_h,
+                                                bool up, GColor ink) {
     graphics_context_set_fill_color(ctx, ink);
     x += STATUS_MARK_PAD;
     y += status_mark_top(content_h, up);
@@ -920,8 +922,9 @@ static void fill_mark(GContext *ctx, int x, int y, int content_h, bool up, GColo
 // emery: one piece of a marked text at pen `x` (status_text_marks.h StatusMarkedPiece): a run of
 // text, as the firmware measures and draws any text, or a mark's triangle. Drawn, a piece that runs
 // past the box's right edge is the last: a run cut short with the firmware's ellipsis, or the
-// ellipsis alone in a triangle's place.
-static int marked_piece(void *ctx, int mark, const char *run, int x) {
+// ellipsis alone in a triangle's place. noinline: inlined into marked_walk, it would make a frame
+// larger than the two make apart.
+static __attribute__((noinline)) int marked_piece(void *ctx, int mark, const char *run, int x) {
     const MarkedText *t = ctx;
     const int w = mark ? status_mark_advance(t->content_h)
         : graphics_text_layout_get_content_size(run, t->font, GRect(0, 0, 1000, t->box.size.h),
@@ -939,20 +942,30 @@ static int marked_piece(void *ctx, int mark, const char *run, int x) {
     return fits ? w : -1;
 }
 
+// emery: walks a marked text in `box` (status_marked_walk), drawn in `ink` where `ctx` is set and
+// only measured where it is NULL, and returns how far the pen went. A marked text is Today's high
+// and low's own, STATUS_TEXT_MID_MAX bytes at most, so its runs fit the buffer (a longer one would
+// be cut to it: status_text_piece). noinline: the buffer stays off the frames of status_row_draw
+// and status_row_text_w, held only while a marked text is walked.
+static __attribute__((noinline)) int marked_walk(GContext *ctx, const char *text, GFont font,
+                                                 GRect box, int content_h, GColor ink) {
+    MarkedText t = { ctx, font, box, ink, content_h };
+    char run[STATUS_TEXT_MID_MAX + 1];
+    return status_marked_walk(text, run, sizeof(run), marked_piece, &t);
+}
+
 // emery: a slot's text in its box, with a triangle in the slot's `ink` at each of Today's high and
 // low's marks (the high alone where the bar is too narrow for the pair came in as the slot's short
 // form, swap_in_short_forms); any other text as graphics_draw_text draws it, as on every other
 // watch.
 static void draw_slot_text(GContext *ctx, const char *text, GFont font, GRect box, int content_h,
                            GColor ink) {
-    if (!status_text_has_mark(text)) {
-        graphics_draw_text(ctx, text, font, box, GTextOverflowModeTrailingEllipsis,
-                           GTextAlignmentLeft, NULL);
+    if (status_text_has_mark(text)) {
+        marked_walk(ctx, text, font, box, content_h, ink);
         return;
     }
-    MarkedText t = { ctx, font, box, ink, content_h };
-    char run[STATUS_ROW_TEXT_MAX + 1];
-    status_marked_walk(text, run, sizeof(run), marked_piece, &t);
+    graphics_draw_text(ctx, text, font, box, GTextOverflowModeTrailingEllipsis,
+                       GTextAlignmentLeft, NULL);
 }
 #endif
 
@@ -962,10 +975,8 @@ int16_t status_row_text_w(const char *text, GFont font, int16_t content_w, int16
     // emery: Today's high and low's triangles take their room (status_text_marks.h), and the text
     // no more than the room there is, as the firmware measures a text it cuts.
     if (status_text_has_mark(text)) {
-        MarkedText t = { .font = font, .box = GRect(0, 0, content_w, h),
-                         .content_h = status_content_h(font) };
-        char run[STATUS_ROW_TEXT_MAX + 1];
-        const int w = status_marked_walk(text, run, sizeof(run), marked_piece, &t);
+        const int w = marked_walk(NULL, text, font, GRect(0, 0, content_w, h),
+                                  status_content_h(font), GColorClear);
         return (int16_t)(w < content_w ? w : content_w);
     }
 #endif
