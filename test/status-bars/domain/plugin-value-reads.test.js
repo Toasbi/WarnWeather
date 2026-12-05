@@ -231,15 +231,15 @@ test('valueOf: a span\'s start keeps its end, in epoch milliseconds, where it co
     { endTime: undefined })), true, 'no end either way');
 });
 
-test('valueOf: a list source\'s reading keeps its entries, ten at most, each value as a value keeps it, and nothing else', () => {
+test('valueOf: a list source\'s reading keeps its entries, 30 at most, each value as a value keeps it, and nothing else', () => {
   const entry = (id, values) => ({ id, values });
   const raw = { list: [
     entry('e1', { starts_at: { time: MOMENT_S }, name: { short: ' Standup ' }, all_day: { state: false },
       'bad name': { short: 'x' }, location: null }),
     entry(7, { name: { short: 'Lunch' } }),
-    null].concat(Array.from({ length: 10 }, (_, i) => entry('x' + i, {}))), short: 'ignored' };
+    null].concat(Array.from({ length: 30 }, (_, i) => entry('x' + i, {}))), short: 'ignored' };
   const kept = answer(raw, 'u*/calendar/event/name');
-  assert.deepEqual(kept.reading.list.length, 10, 'the first ten');
+  assert.deepEqual(kept.reading.list.length, 30, 'the first 30 (plugin-values.js LIST_MOST)');
   assert.deepEqual(kept.reading.list[0], { id: 'e1', values: { all_day: reading({ state: false }), location: null,
     name: reading({ short: 'Standup' }), starts_at: reading({ time: MOMENT_MS }) } },
   'its properties in one order, a moment in epoch milliseconds, a text trimmed; no property of another name');

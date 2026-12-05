@@ -50,31 +50,63 @@ test('a Plugin value slot of one supported app moves to its slot, keeping its va
   });
 });
 
+/**
+ * @param {Object} settings Settings.
+ * @returns {Array<Array>} What the slots read, each [slot, source, Updates], as the phone reads it.
+ */
+const reads = (settings) => statusLines.wantedPluginValues(settings, { platform: 'basalt' })
+  .map((slot) => [slot.slotKey, slot.source.key, slot.every]);
+
 test('a moved slot reads what it read: the same values, of the same plugins, as often', () => {
-  const blob = holding([STOCKS + '!finance/stock/ticker!1', STOCKS + '!finance/stock/day_change_percent!1!!1'],
-    { pluginValueEvery: STOCKS.toLowerCase() + '=60' });
-  const reads = (settings) => statusLines.wantedPluginValues(settings, { platform: 'basalt' })
-    .map((slot) => [slot.slotKey, slot.source.key, slot.every]);
+  const blob = holding([STOCKS + '!finance/stock/ticker!1', STOCKS + '!finance/stock/day_change_percent!1!!1']);
   const before = reads(blob);
   move(blob);
   assert.equal(blob[SLOT], 'stock');
   assert.deepEqual(reads(blob), before);
 });
 
-test('a calendar slot moves to the Next event where it shows the next event, which it then shows at any time', () => {
+test('a slot that read an app\'s plugin hourly before 3.5.0 still does, moved or not', () => {
+  // 3.4's Plugin value: one set for every slot, read hourly where its Updates was not set
+  // (plugin-values.js EVERY_DEFAULT), though Stocks is read every 15 minutes by default now.
+  [{}, { pluginValueEvery: '60' }].forEach((every) => {
+    [['finance/stock/price', 'stock'], ['finance/index/price', 'pluginValue']].forEach(([id, code]) => {
+      const blob = Object.assign({ statusTopLeft: 'pluginValue', pluginValuePlugin: STOCKS, pluginValueId: id }, every);
+      registry.slice(-3).forEach((entry) => entry.run(blob, {}));
+      assert.equal(blob.statusTopLeft, code, id);
+      assert.deepEqual(reads(blob), [['statusTopLeft', STOCKS + '/' + id, '60']], JSON.stringify(every) + ': ' + id);
+    });
+  });
+});
+
+test('a Tide slot that moves reads Tide as the Tide slot does, so the Updates Tide had goes', () => {
+  const blob = holding([TIDE + '!tide/spot/next_high!1!until'], { pluginValueEvery: TIDE + '=15~' + STOCKS + '=30' });
+  move(blob);
+  assert.equal(blob[SLOT], 'tide');
+  assert.equal(blob.pluginValueEvery, STOCKS + '=30', 'another plugin\'s Updates stays');
+  assert.deepEqual(reads(blob), [[SLOT, TIDE + '/tide/spot/next_high', '360']], 'every 6 hours, as a tide passes too');
+  const stays = holding([TIDE + '!tide/spot/next_high!1', STOCKS + '!finance/stock/price!1'],
+    { pluginValueEvery: TIDE + '=15' });
+  move(stays);
+  assert.deepEqual([stays[SLOT], stays.pluginValueEvery], ['pluginValue', TIDE + '=15'], 'no move, no change');
+});
+
+test('a calendar slot moves to the Next event where it shows the next event, which it then shows as it did', () => {
   let blob = holding([CALENDAR + '!calendar/event/name!1', CALENDAR + '!calendar/event/starts_at!1!hm']);
   move(blob);
-  assert.deepEqual([blob[SLOT], blob.nextEventWindow], ['nextEvent', 'any'],
-    'the next event however far off, as the Plugin value slot showed it');
-  blob = holding([CALENDAR + '!calendar/event/name!1'], { nextEventWindow: '60' });
+  assert.deepEqual([blob[SLOT], blob.nextEventWindow, blob.nextEventAllDay], ['nextEvent', 'any', 'show'],
+    'the first event however far off, all day or not, as the Plugin value slot showed it');
+  blob = holding([CALENDAR + '!calendar/event/name!1'], { nextEventWindow: '60', nextEventAllDay: 'skip' });
   move(blob);
-  assert.deepEqual([blob[SLOT], blob.nextEventWindow], ['nextEvent', '60'], 'a window set stays');
-  [holding([CALENDAR + '!calendar/event/name!2']), holding([CALENDAR + '!calendar/event/name!=e-7=Dentist'])]
-    .forEach((stored) => {
-      const kept = Object.assign({}, stored);
-      assert.deepEqual(move(stored), { changed: false, send: false }, 'the event after next, or one exact event');
-      assert.deepEqual(stored, kept);
-    });
+  assert.deepEqual([blob[SLOT], blob.nextEventWindow, blob.nextEventAllDay], ['nextEvent', '60', 'skip'],
+    'the rows set stay');
+  [holding([CALENDAR + '!calendar/event/name!2']), holding([CALENDAR + '!calendar/event/name!=e-7=Dentist']),
+    holding([CALENDAR + '!calendar/event/location!1']),
+    holding([CALENDAR + '!calendar/event/name!1', CALENDAR + '!calendar/event/location!1'])].forEach((stored) => {
+    const kept = Object.assign({}, stored);
+    assert.deepEqual(move(stored), { changed: false, send: false },
+      'the event after next, one exact event, or a property the Next event doesn\'t read: ' + stored[KEYS_OF.values]);
+    assert.deepEqual(stored, kept);
+  });
 });
 
 test('a slot stays a Plugin value slot where its values are mixed, none, or no supported app\'s', () => {

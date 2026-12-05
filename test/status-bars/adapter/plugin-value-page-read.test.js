@@ -35,9 +35,14 @@ const OWN = 'aaaaaaaa-0000-4000-8000-000000000000';
 const STOCKS = 'a1b2c3d4-0000-4000-8000-000000000001';
 /** Another app's calendar, whose events start and end. */
 const CALENDAR = 'c1b2c3d4-0000-4000-8000-000000000003';
+/** The Pebble app's own Calendar, whose events the Next event slot reads whole (app-slots.js readsWhole). */
+const OWN_CALENDAR = '00000000-0000-0000-0001-000000000004';
 const PLUGINS = [
   { uuid: CALENDAR, name: 'Calendar', actions: [], sources: [{ category: 'calendar', items: ['event'], supportsMultiple: true,
     properties: { title: ['shortText'], starts_at: ['timestamp'], ends_at: ['timestamp'] } }] },
+  { uuid: OWN_CALENDAR, name: 'Calendar', actions: [], sources: [{ category: 'calendar', items: ['event'],
+    supportsMultiple: true, properties: { name: ['shortText'], starts_at: ['timestamp'], ends_at: ['timestamp'],
+      calendar: ['shortText'] } }] },
   { uuid: STOCKS, name: 'Stocks', actions: [], sources: [{ category: 'stocks', items: ['watchlist'], supportsMultiple: true,
     properties: { ticker: ['shortText'], name: ['shortText'], price: ['numericValue'], change_pct: ['numericValue'],
       url: ['shortText'], chart: ['series'] } }] },
@@ -118,6 +123,18 @@ test('an event\'s start is read with its end, from the same event, as the slots 
   const starts = answers[0].instances.map((one) => one.values.starts_at);
   assert.deepEqual([starts[0].time, starts[0].endTime], [start, start + 60 * 60 * 1000]);
   assert.equal('endTime' in starts[1], false, 'an event without an end: never the next one\'s');
+});
+
+test('the Calendar\'s events, which the Next event slot reads whole, are read as it reads them: the first 30', () => {
+  const h = boot({});
+  h.read({ plugin: CALENDAR, category: 'calendar', item: 'event' });
+  assert.equal(h.pebble.subs[0].request.limit, 16, 'another app\'s calendar: as many as the dialog lists');
+  const answers = h.read({ plugin: OWN_CALENDAR, category: 'calendar', item: 'event' });
+  assert.equal(h.pebble.subs[1].request.limit, 30);
+  const at = (ms) => ({ timestamp: { value: ms / 1000 } });
+  h.pebble.subs[1].push({ pluginUuid: OWN_CALENDAR, instances: Array.from({ length: 35 }, (_, i) => ({
+    instanceId: 'e' + i, properties: { name: { shortText: { text: 'Event ' + i } }, starts_at: at(NOON + (i + 1) * 3600000) } })) });
+  assert.deepEqual([answers[0].instances.length, answers[0].instances[29].values.name.short], [30, 'Event 29']);
 });
 
 test('a slot that reads the item reads with the page: one read, which counts in its schedule', () => {

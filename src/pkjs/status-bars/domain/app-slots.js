@@ -18,7 +18,8 @@
 //
 // How often an app's plugin is read is the plugin's Updates, one setting for every slot, as a
 // Plugin value's (plugin-value-slots.js EVERY_KEY); where none is set, at its app's, in its slot and
-// in a Plugin value slot alike (everyDefault, everyFor).
+// in a Plugin value slot alike (everyDefault, everyFor). An app whose slot has no Updates row (APPS
+// updates false: the Tide) has its plugin read at its own, whatever Updates is set (fixedEvery).
 //
 // An app may read its item's whole list rather than each value's entry (APPS list: the Next event,
 // whose slot picks its event among the Calendar's by the time and its rows, next-event.js), and draw
@@ -54,8 +55,9 @@
      *            (plugin-values.js ICON_FORMS), where it draws one.
      *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES); none for an app
      *            the Pebble app pushes by itself (its plugin is one of the Pebble app's own).
-     *   updates  false where its dialog has no Updates card: its plugin is read at `every`, and
-     *            again as a time it shows passes (plugin-value-reads.js passedReadAt).
+     *   updates  false where its dialog has no Updates card: its plugin is read at `every` in every
+     *            slot, whatever Updates is set (fixedEvery), and again as a time it shows passes
+     *            (plugin-value-reads.js passedReadAt).
      *   pickBy   Whether its dialog picks the entry the slot shows (Select by and the places).
      *   shows    Its Show choices, the first the start: each an id, its name (what the dialog's chip
      *            says while the app is not read), its slot text and its values, each a property of
@@ -105,8 +107,9 @@
             items: [nextEvent.ITEM],
             look: 'both', icon: 'calendar', every: undefined, pickBy: false, noun: 'event',
             list: nextEvent.PROPERTIES,
+            // A slot of its own words (one moved from a Plugin value slot) keeps them (ownWords).
             draw: function (slot, readings, settings, nowMs) {
-                return nextEvent.drawn(slot, readings[0] || null, settings, nowMs);
+                return nextEvent.drawn(slot, readings[0] || null, settings, nowMs, ownWords(APPS.nextEvent, slot));
             },
             // Each choice with the event still to start, whatever its time window (next-event.js).
             sample: function (slot, readings, settings, nowMs) {
@@ -317,6 +320,11 @@
     function choiceOf(app, slot) {
         var place = placeOf(slot.values[0] || null);
         var decimals = decimalsOf(app, slot.values);
+        /**
+         * @param {Object} show One of the app's Show choices.
+         * @returns {boolean} Whether the slot shows it: its text and values, at the slot's entry and
+         *   with its digits, whatever names its values keep.
+         */
         var same = function (show) {
             var built = build(app, { show: show.id, place: place, decimals: decimals });
             return built.text === slot.text && pluginSlots.formatValues(built.values) === pluginSlots.formatValues(
@@ -326,6 +334,16 @@
         };
         var show = app.shows.filter(same)[0];
         return { show: show ? show.id : '', place: place, decimals: decimals };
+    }
+
+    /**
+     * @param {Object} app An app (APPS).
+     * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
+     * @returns {boolean} Whether its text and values are its own, none of the app's Show choices'
+     *   (choiceOf): one moved from a Plugin value slot, which shows them as it did.
+     */
+    function ownWords(app, slot) {
+        return choiceOf(app, slot).show === '';
     }
 
     /**
@@ -339,24 +357,26 @@
     /**
      * The lead row's choice a slot shows (APPS lead): its Show choice's, else the one whose values
      * read the slot's values' properties (a slot's own text, moved from a Plugin value slot), else
-     * the first.
+     * none: values no choice reads, which the slot keeps until one is picked.
      * @param {Object} app An app (APPS).
      * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
-     * @returns {string} The choice's id; '' for an app without a lead row.
+     * @returns {string} The choice's id; '' for none, and for an app without a lead row.
      */
     function leadOf(app, slot) {
         var show;
         var properties;
+        var lead;
         if (!app.lead) { return ''; }
         show = showOf(app, choiceOf(app, slot).show);
         if (show) { return show.lead; }
         properties = slot.values.map(propertyOfValue).sort().join(',');
-        return (app.lead.choices.filter(function (lead) {
-            return lead.properties.slice().sort().join(',') === properties && (!lead.item
+        lead = app.lead.choices.filter(function (one) {
+            return one.properties.slice().sort().join(',') === properties && (!one.item
                 || slot.values.every(function (value) {
-                    return Boolean(value) && value.path.indexOf(lead.item + '/') === 0;
+                    return Boolean(value) && value.path.indexOf(one.item + '/') === 0;
                 }));
-        })[0] || app.lead.choices[0]).id;
+        })[0];
+        return lead ? lead.id : '';
     }
 
     /**
@@ -369,9 +389,28 @@
     }
 
     /**
+     * @param {Object} app An app (APPS). @param {Object} show One of its Show choices.
+     * @returns {string} The plugin and the item its values read, 'uuid/category/item'.
+     */
+    function itemOfShow(app, show) {
+        return (show.plugin || app.plugins[0].uuid) + '/' + (show.item || app.items[0]);
+    }
+
+    /**
+     * @param {?Object} value A slot's value, or null.
+     * @returns {string} The plugin and the item it reads, as itemOfShow writes them; '' for none.
+     */
+    function itemOfValue(value) {
+        return value && typeof value.path === 'string'
+            ? String(value.source).toLowerCase() + '/' + value.path.split('/').slice(0, 2).join('/') : '';
+    }
+
+    /**
      * What a slot shows once its lead row picks a choice: the Show choice of the same kind among
      * the choice's (its first where the slot's is none of them; the choice's own start where it has
-     * one: the Weather station's air pressure starts whole), at the slot's entry, with its digits.
+     * one: the Weather station's air pressure starts whole), with the slot's digits, at the slot's
+     * entry where the new choice reads the same plugin's item, else at the first: a room's place or
+     * id is no light's, nor a device's, and Any light on is one for the whole home (single).
      * @param {Object} app An app with a lead row (APPS lead).
      * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
      * @param {string} lead The choice.
@@ -384,7 +423,8 @@
         var picked = app.lead.choices.filter(function (one) { return one.id === lead; })[0];
         var kind = picked && picked.start ? picked.start : held ? held.kind : null;
         var show = shows.filter(function (one) { return one.kind === kind; })[0] || shows[0];
-        return { show: show ? show.id : '', place: choice.place, decimals: choice.decimals };
+        var keeps = Boolean(show) && !show.single && itemOfShow(app, show) === itemOfValue(slot.values[0] || null);
+        return { show: show ? show.id : '', place: keeps ? choice.place : FIRST, decimals: choice.decimals };
     }
 
     /**
@@ -491,15 +531,28 @@
     }
 
     /**
+     * @param {*} uuid A plugin's uuid, in either case.
+     * @returns {?string} How often its app reads it whatever Updates is set, for an app whose slot
+     *   has no Updates row (APPS updates false: the Tide, every 6 hours and as a tide passes); null
+     *   for a plugin read at its Updates.
+     */
+    function fixedEvery(uuid) {
+        var app = appOfPlugin(uuid);
+        return app && app.updates === false && app.every ? app.every : null;
+    }
+
+    /**
      * How often a value of a slot is read: its plugin's Updates (plugin-value-slots.js everyFor),
-     * or where none is set, an app's plugin's default (everyDefault).
+     * or where none is set, an app's plugin's default (everyDefault); an app's own where its slot
+     * has no Updates row (fixedEvery), in any slot.
      * @param {?Object} settings Settings.
      * @param {Object} slot The slot (slotOf). @param {Object} value One of its values.
      * @returns {*} The Updates choice; undefined for none, which plugin-values.js everyMs reads as
      *   the default.
      */
     function everyFor(settings, slot, value) {
-        var every = pluginSlots.everyFor(settings, slot, value);
+        var fixed = fixedEvery(pluginSlots.pluginOf(value));
+        var every = fixed || pluginSlots.everyFor(settings, slot, value);
         var app = every === undefined ? appOfPlugin(pluginSlots.pluginOf(value)) : null;
         return app && app.every ? app.every : every;
     }
@@ -512,6 +565,17 @@
     function listSourceOf(app) {
         return pluginValues.sourceOf({ plugin: app.plugins[0].uuid, id: app.items[0] + '/' + app.list[0],
             list: app.list });
+    }
+
+    /**
+     * @param {*} uuid A plugin's uuid, in either case.
+     * @param {string} category An item's category. @param {string} item The item.
+     * @returns {boolean} Whether an app reads the plugin's item whole (APPS list: the Calendar's
+     *   events), so a read of it brings its first plugin-values.js LIST_MOST entries.
+     */
+    function readsWhole(uuid, category, item) {
+        var app = appOfPlugin(uuid);
+        return Boolean(app && app.list) && app.items.indexOf(category + '/' + item) !== -1;
     }
 
     /**
@@ -575,8 +639,10 @@
         appOfPlugin: appOfPlugin,
         ownSlotOf: ownSlotOf,
         everyDefault: everyDefault,
+        fixedEvery: fixedEvery,
         everyFor: everyFor,
         listSourceOf: listSourceOf,
+        readsWhole: readsWhole,
         readsOf: readsOf,
         drawnOf: drawnOf
     };
