@@ -88,7 +88,9 @@
   // EDGE_COND_TEXT_MAX: an edge slot's weather condition may take the middle slot's room, its
   // name with the short form after it, while the whole line still fits LINE_MAX
   // (widenEdges), so a side slot shows the whole name beside an empty or a short middle.
-  var CAPS = { LINE_MAX: 48, EDGE_TEXT_MAX: 8, MID_TEXT_MAX: 19, EDGE_COND_TEXT_MAX: 19 };
+  // ALT_TEXT_MAX: the longest short form the watch keeps whole (status_line.h
+  // STATUS_TEXT_ALT_MAX).
+  var CAPS = { LINE_MAX: 48, EDGE_TEXT_MAX: 8, MID_TEXT_MAX: 19, EDGE_COND_TEXT_MAX: 19, ALT_TEXT_MAX: 5 };
 
   var ITEMS = [
     { code: 'empty', label: 'Empty', kind: KINDS.EMPTY, icon: ICONS.NONE },

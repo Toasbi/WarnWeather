@@ -691,8 +691,11 @@ test('Today\'s high and low: high first, a degree on each where the pair fits, e
     undefined, undefined, undefined, bakeEnv(NOW));
   const edge = (payload, settings) => statusLines.formatValue('highLow', payload, settings, 'statusForecastLeft', 8,
     undefined, undefined, undefined, bakeEnv(NOW));
-  assert.equal(mid(p, WX_C), '21' + WX_DEG + '/11' + WX_DEG);
-  assert.equal(mid(p, { temperatureUnits: 'f' }), '70' + WX_DEG + '/52' + WX_DEG);
+  assert.equal(mid(p, WX_C), '21' + WX_DEG + '/11' + WX_DEG + catalog.ALT_SEP + '21/11',
+    'the bare pair rides after it as the short form: both degrees go');
+  assert.equal(mid(p, { temperatureUnits: 'f' }), '70' + WX_DEG + '/52' + WX_DEG + catalog.ALT_SEP + '70/52');
+  assert.equal(mid({ TEMP_DAY_RANGE: wxDays([23, 10.4]) }, WX_C), '-5' + WX_DEG + '/-12' + WX_DEG,
+    'none longer than the watch keeps whole (STATUS_TEXT_ALT_MAX): -5/-12 is 6 bytes');
   assert.equal(edge(p, WX_C), '21/11', 'an edge slot\'s 8 bytes hold no 9-byte pair: bare');
   assert.equal(edge({ TEMP_DAY_RANGE: wxDays([46.4, 35.6]) }, WX_C), '8' + WX_DEG + '/2' + WX_DEG,
     'a short pair keeps its degrees');
@@ -704,8 +707,9 @@ test('Today\'s high and low: high first, a degree on each where the pair fits, e
 
 test('Today\'s high and low shows the pair of the bake\'s own day, tomorrow\'s marked inside a night past midnight', () => {
   const p = { TEMP_DAY_RANGE: wxDays([69.8, 51.8], [64.4, 42.8]) }; // today 21 / 11 °C, tomorrow 18 / 6
+  // The full form: the short form after it is the bare pair.
   const at = (when, settings, cap) => statusLines.formatValue('highLow', p, Object.assign({}, WX_C, settings),
-    'statusForecastMid', cap || 19, undefined, undefined, undefined, bakeEnv(when));
+    'statusForecastMid', cap || 19, undefined, undefined, undefined, bakeEnv(when)).split(catalog.ALT_SEP)[0];
   const d = (day, hour) => new Date(2026, 5, day, hour, 0, 0);
   const pair = (high, low) => high + WX_DEG + '/' + low + WX_DEG;
   assert.equal(at(new Date(2026, 5, 15, 23, 59, 59)), pair(21, 11), 'today\'s until midnight');
@@ -723,8 +727,8 @@ test('Today\'s high and low shows the pair of the bake\'s own day, tomorrow\'s m
     'nor one from midnight on: the fetch that opens it brings the new day');
   assert.equal(at(d(15, 22), Object.assign({}, saver, { sleepNightEnabled: false })), pair(21, 11), 'saver off');
   assert.equal(statusLines.formatValue('highLow', { TEMP_DAY_RANGE: wxDays([69.8, 51.8]) }, Object.assign({}, WX_C, saver),
-    'statusForecastMid', 19, undefined, undefined, undefined, bakeEnv(d(15, 22))), pair(21, 11),
-    'without tomorrow\'s pair, today\'s');
+    'statusForecastMid', 19, undefined, undefined, undefined, bakeEnv(d(15, 22))).split(catalog.ALT_SEP)[0],
+    pair(21, 11), 'without tomorrow\'s pair, today\'s');
   assert.equal(statusLines.formatValue('highLow', { TEMP_DAY_RANGE: wxDays([69.8, 51.8], [10.4, -4]) },
     Object.assign({}, WX_C, saver), 'statusForecastLeft', 8, undefined, undefined, undefined, bakeEnv(d(15, 22))),
     '-12/-20', 'a pair too long for the mark shows bare');

@@ -324,7 +324,7 @@ test('Today\'s high and low re-bakes to the new day\'s pair at midnight; a night
   // Today 21 / 11 °C, tomorrow 18 / 6, as day-peaks.js sends them.
   const payload = { CITY: 'Bonn', TEMP_DAY_RANGE: { today: [69.8, 51.8], tomorrow: [64.4, 42.8],
     ends: [nov(29, 0, 0) / 1000, nov(30, 0, 0) / 1000] } };
-  const shown = (status) => decodeLine(status.STATUS_LINE_3_UINT8)[1].text;
+  const shown = (status) => decodeLine(status.STATUS_LINE_3_UINT8)[1].text.split('\u001f')[0];
   statusRebake.init(withHost({ getSettings: () => settings, sendWeather: (p) => sends.push(p), now: () => now }));
   statusRebake.rememberBakeInputs(payload, BASALT);
   assert.equal(shown(statusRebake.bakeStatus()), '21°/11°');

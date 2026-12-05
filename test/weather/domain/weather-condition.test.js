@@ -35,7 +35,7 @@ test('every name fits the middle slot with its short form, and every short form 
     assert.ok(Buffer.byteLength(n.full + catalog.ALT_SEP + n.short) <= catalog.CAPS.MID_TEXT_MAX, id + ' fits the middle slot');
     // At most five capitals (status_line.h STATUS_TEXT_ALT_MAX: PCLDY, MCLDY), which an edge
     // slot's 8 bytes hold too.
-    assert.ok(n.short.length <= 5 && /^[A-Z]+$/.test(n.short), id + ': ' + n.short);
+    assert.ok(n.short.length <= catalog.CAPS.ALT_TEXT_MAX && /^[A-Z]+$/.test(n.short), id + ': ' + n.short);
   }));
 });
 
