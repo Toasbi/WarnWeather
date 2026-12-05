@@ -1689,12 +1689,12 @@ function midOnWatch(h) {
   return pluginText.expandMarks(decodeLine(h.sends[h.sends.length - 1].STATUS_LINE_3_UINT8)[1].text, h.clock);
 }
 
-test('a Next event slot subscribes to the Calendar\'s first ten events and shows the next, as the watch counts it', () => {
+test('a Next event slot subscribes to the Calendar\'s first 30 events and shows the next, as the watch counts it', () => {
   logged.length = 0;
   const h = boot({ settings: { statusTopMid: 'nextEvent' } });
   assert.equal(h.pebble.subs.length, 1);
   assert.deepEqual(h.pebble.subs[0].request, { category: 'calendar', item: 'event',
-    properties: ['name', 'starts_at', 'ends_at', 'all_day', 'calendar'], plugin: OWN_CALENDAR, limit: 10 });
+    properties: ['name', 'starts_at', 'ends_at', 'all_day', 'calendar'], plugin: OWN_CALENDAR, limit: 30 });
   h.pebble.subs[0].push(eventsUpdate([{ name: 'Dentist', start: NOON + 30 * MIN, end: NOON + 90 * MIN },
     { name: 'Trip', start: NOON + 50 * HOUR }]));
   assert.equal(h.pebble.subs[0].unsubscribed, 0, 'it stays: the Pebble app pushes each change');

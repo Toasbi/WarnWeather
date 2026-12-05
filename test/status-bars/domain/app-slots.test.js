@@ -164,6 +164,10 @@ test('the Next event slot: the Calendar\'s item, read whole once for the slot, i
     [[SLOT, CALENDAR + '*/calendar/event/name', ['name', 'starts_at', 'ends_at', 'all_day', 'calendar'], undefined]],
     'one read of the whole list, whatever the slot shows of it');
   assert.equal(appSlots.listSourceOf(app).key, readsOfIt[0].source.key);
+  assert.deepEqual([appSlots.readsWhole(CALENDAR, 'calendar', 'event'),
+    appSlots.readsWhole(CALENDAR.toUpperCase(), 'calendar', 'event'), appSlots.readsWhole(CALENDAR, 'calendar', 'task'),
+    appSlots.readsWhole(STOCKS, 'finance', 'stock'), appSlots.readsWhole(PHONE, 'calendar', 'event')],
+  [true, true, false, false, false], 'its item, read whole, in either case; no other item, nor another app\'s');
   const now = Date.UTC(2026, 11, 5, 12, 0);
   const list = { list: [{ id: '0', values: { name: { short: 'Dentist', time: null, number: null, unit: null,
     state: null, long: null }, starts_at: { short: '12:30', time: now + 30 * 60000, number: null, unit: null,

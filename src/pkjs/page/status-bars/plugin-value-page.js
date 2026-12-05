@@ -1021,9 +1021,11 @@
 
     /**
      * Read a plugin's item now, over the phone line (page/settings/phone-messages.js; the phone
-     * side's pluginRead, plugin-value-page-read.js): its first instances, each with every value the
-     * dialog lists of it. Only where the page has a line, and not while the item is asked already.
-     * The answer draws the page again (drawAgain), unless it comes while it is asked.
+     * side's pluginRead, plugin-value-page-read.js): its first instances (MAX_POSITION; of an item
+     * an app slot reads whole, the Calendar's events, its first LIST_MOST: app-slots.js
+     * readsWhole), each with every value the dialog lists of it. Only where the page has a line, and
+     * not while the item is asked already. The answer draws the page again (drawAgain), unless it
+     * comes while it is asked.
      * @param {Object} source A source of the item (plugin-values.js sourceOf), not a complication's.
      * @returns {void}
      */
@@ -1033,13 +1035,15 @@
         var key = pluginValues.itemKeyOf(source);
         var asking = true;
         var read = ownValue(items, key);
+        var most = appSlots.readsWhole(source.plugin, source.category, source.item) ? pluginValues.LIST_MOST
+            : pluginValues.MAX_POSITION;
         if (!line.available() || (read && read.reading)) { return; }
         items[key] = { reading: true };
         line.ask({ type: 'pluginRead', plugin: source.plugin, category: source.category, item: source.item },
             function (answer) {
                 items[key] = Array.isArray(answer.instances)
                     ? { at: typeof answer.at === 'number' ? answer.at : Date.now(),
-                        instances: answer.instances.slice(0, pluginValues.MAX_POSITION).map(instanceIn) }
+                        instances: answer.instances.slice(0, most).map(instanceIn) }
                     : { error: typeof answer.error === 'string' ? answer.error : 'NO_ANSWER' };
                 if (!asking) { drawAgain(); }
             });
@@ -1048,15 +1052,15 @@
 
     /**
      * @param {Object} source A source that picks one of its item's entries (plugin-values.js sourceOf).
-     * @returns {?Array<{id: ?string, name: string, reading: ?Object}>} The item's entries in the
-     *   plugin's order, each with the source's value: from the page's read of the item (pageRead),
-     *   else by their names alone, as the item's last read brought them (instancesOf); null where
-     *   neither has any.
+     * @returns {?Array<{id: ?string, name: string, reading: ?Object}>} The item's first entries
+     *   (MAX_POSITION) in the plugin's order, each with the source's value: from the page's read of
+     *   the item (pageRead), else by their names alone, as the item's last read brought them
+     *   (instancesOf); null where neither has any.
      */
     function entriesOf(source) {
         var read = pageRead(source);
         var named = read && read.instances ? read.instances : instancesOf(source);
-        return named ? named.map(function (one) {
+        return named ? named.slice(0, pluginValues.MAX_POSITION).map(function (one) {
             return { id: one.id, name: one.name, reading: ownValue(one.values, source.property) };
         }) : null;
     }

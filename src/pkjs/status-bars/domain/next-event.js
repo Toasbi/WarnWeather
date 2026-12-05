@@ -120,7 +120,7 @@
      * @param {*} list A list source's entries (plugin-value-reads.js keptList, or the settings page's
      *   read of the item: its instances, each with its values).
      * @returns {Array<CalendarEvent>} The events that have a start, in the list's order (soonest
-     *   first), as many as the slot reads (plugin-values.js LIST_MOST: the Calendar sends ten).
+     *   first), as many as the slot reads (plugin-values.js LIST_MOST, which it asks the Calendar for).
      */
     function eventsOf(list) {
         var out = [];

@@ -88,7 +88,7 @@ test('the rows: each its start where none is set; a choice it does not know read
     'the canvas\'s eleven, in their order');
 });
 
-test('the events: those with a start, in the list\'s order, ten at most, each with an end only after its start', () => {
+test('the events: those with a start, in the list\'s order, 30 at most, each with an end only after its start', () => {
   const events = nextEvent.eventsOf([
     event('Standup', at(13), { end: at(13, 15), calendar: 'Work' }),
     { id: 'none', values: { name: reading({ short: 'No start' }) } },
@@ -102,9 +102,9 @@ test('the events: those with a start, in the list\'s order, ten at most, each wi
   const span = { id: 's', values: { name: reading({ short: 'Span' }),
     starts_at: Object.assign(reading({ time: at(15) }), { endTime: at(16) }) } };
   assert.equal(nextEvent.eventsOf([span])[0].end, at(16), 'an end kept with the start, as a value keeps it');
-  const many = Array.from({ length: 12 }, (_, i) => event('E' + i, at(13 + i / 2)));
-  assert.equal(pluginValues.LIST_MOST, 10, 'the Calendar sends ten');
-  assert.equal(nextEvent.eventsOf(many).length, 10);
+  const many = Array.from({ length: 35 }, (_, i) => event('E' + i, at(13, i)));
+  assert.equal(pluginValues.LIST_MOST, 30, 'as many as the slot asks the Calendar for');
+  assert.equal(nextEvent.eventsOf(many).length, 30);
   assert.deepEqual(nextEvent.eventsOf(undefined), []);
 });
 
@@ -168,6 +168,11 @@ test('Calendars: only the events of the calendar it names; the calendars listed 
   assert.deepEqual(nextEvent.calendarsOf(listOf(home, work, event('Gym', NOW + 3 * HOUR, { calendar: 'Home' }))),
     ['Home', 'Work']);
   assert.deepEqual(nextEvent.calendarsOf(null), []);
+  const shifts = Array.from({ length: 12 }, (_, i) => event('Shift ' + i, NOW + (i + 1) * 10 * MIN, { calendar: 'Work' }));
+  const gym = event('Gym', NOW + 3 * HOUR, { calendar: 'Home' });
+  assert.equal(picked(shifts.concat([gym]), { calendars: 'Home' }), 'Gym before',
+    'Home\'s next event, after 12 of Work\'s');
+  assert.deepEqual(nextEvent.calendarsOf(listOf(...shifts, gym)), ['Work', 'Home'], 'listed too');
 });
 
 test('the slot as the watch writes it: the event before it starts, its While it\'s on while it\'s on, an all-day event\'s name, else nothing', () => {

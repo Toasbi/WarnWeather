@@ -191,8 +191,12 @@
      */
     var LIST_MARK = '*';
 
-    /** The most entries a source that reads its item's whole list reads: the Calendar sends 10. */
-    var LIST_MOST = 10;
+    /**
+     * The most entries a source that reads its item's whole list reads (the Next event's events),
+     * which its reads ask for: the Calendar sends 10 where a read names no limit, and 30 lets the
+     * next event of a calendar picked in Calendars show while other calendars' events come first.
+     */
+    var LIST_MOST = 30;
 
     /**
      * The two properties of an item that make a span of time (the Calendar's event): a value of

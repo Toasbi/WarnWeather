@@ -568,6 +568,17 @@
     }
 
     /**
+     * @param {*} uuid A plugin's uuid, in either case.
+     * @param {string} category An item's category. @param {string} item The item.
+     * @returns {boolean} Whether an app reads the plugin's item whole (APPS list: the Calendar's
+     *   events), so a read of it brings its first plugin-values.js LIST_MOST entries.
+     */
+    function readsWhole(uuid, category, item) {
+        var app = appOfPlugin(uuid);
+        return Boolean(app && app.list) && app.items.indexOf(category + '/' + item) !== -1;
+    }
+
+    /**
      * What a slot reads (status-lines.js wantedPluginValues): a read for each of its values, its
      * source (plugin-value-slots.js sourceOfValue) and how often (everyFor); for an app that reads
      * its item's whole list, that list alone (listSourceOf).
@@ -631,6 +642,7 @@
         fixedEvery: fixedEvery,
         everyFor: everyFor,
         listSourceOf: listSourceOf,
+        readsWhole: readsWhole,
         readsOf: readsOf,
         drawnOf: drawnOf
     };

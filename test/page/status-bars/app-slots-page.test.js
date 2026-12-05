@@ -408,6 +408,25 @@ test('Calendars lists All, then the calendars the events come from, and the one 
   assert.equal(page.eventOptions(S, BASALT, { slotKey: SLOT, part: 'calendars' }).length, 4);
 });
 
+test('the page reads the Calendar\'s first 30 events, as the slot does: a calendar whose event comes after 20 others shows', async (t) => {
+  t.mock.method(Date, 'now', () => NOON);
+  userData(t, {});
+  const shifts = Array.from({ length: 20 }, (_, i) => calendarEvent('Shift ' + i, NOON + (i + 1) * 10 * MIN,
+    NOON + (i + 2) * 10 * MIN, 'Work'));
+  const asked = phoneLine(t, () => ({ at: NOON, instances: shifts.concat([calendarEvent('Gym', NOON + 5 * 60 * MIN,
+    NOON + 6 * 60 * MIN, 'Home')]) }));
+  const S = eventSettings({ nextEventCalendars: 'Home' });
+  eventDialog(S);
+  await answered();
+  assert.equal(asked.length, 1);
+  assert.deepEqual(page.eventOptions(S, BASALT, { slotKey: SLOT, part: 'calendars' }),
+    [['All', ''], ['Work', 'Work'], ['Home', 'Home']], 'Home\'s event, the 21st, names it');
+  assert.ok(eventDialog(S).indexOf('Gym') !== -1, 'the chips show Home\'s next event');
+  const value = require('../../../src/pkjs/status-bars/domain/plugin-values.js').sourceOf({ plugin: CALENDAR,
+    id: 'calendar/event/name' });
+  assert.equal(pvPage.entriesOf(value).length, 16, 'a Plugin value slot of the same item: its 16 places still');
+});
+
 test('the Next event\'s card when the Calendar can\'t be read, and when no event is coming up', async (t) => {
   t.mock.method(Date, 'now', () => NOON);
   userData(t, { plugins: LISTED });
