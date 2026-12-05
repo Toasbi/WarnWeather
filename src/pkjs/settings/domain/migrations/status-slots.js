@@ -229,7 +229,9 @@ function printedLabel(blob, keys, kept) {
  * value that is on or off (printedLabel). Its Look and icon stay. How often a plugin is read is
  * the plugin's now, one setting for every slot (plugin-value-slots.js EVERY_KEY): the shortest
  * Updates of the slots that hold the item and read it on a schedule, so none of them is read less
- * often than it was. The old parts go.
+ * often than it was, nor more: it is stored unless it is the plugin's default now
+ * (app-slots.js everyDefault), so a slot that read Stocks hourly, as every slot did where none was
+ * set, still does, though an app's plugin is read every 15 minutes by default. The old parts go.
  *
  * No send: the lines bake to the bytes they had, and the Clay message carries none of them.
  *
@@ -269,7 +271,7 @@ function movePluginValueOntoValues(blob, ctx) {
         var mine = everies[plugin];
         var minutes = String((mine === undefined ? lowest[plugin]
             : Math.min(lowest[plugin], pluginValues.everyMs({ every: mine }))) / MINUTE_MS);
-        if (mine !== undefined || minutes !== pluginValues.EVERY_DEFAULT) { everies[plugin] = minutes; }
+        if (mine !== undefined || minutes !== appSlots.everyDefault(plugin)) { everies[plugin] = minutes; }
     });
     if (!changed) { return { changed: false, send: false }; }
     if (Object.keys(everies).length) { blob[pluginSlots.EVERY_KEY] = pluginSlots.formatEveries(everies); }

@@ -50,15 +50,32 @@ test('a Plugin value slot of one supported app moves to its slot, keeping its va
   });
 });
 
+/**
+ * @param {Object} settings Settings.
+ * @returns {Array<Array>} What the slots read, each [slot, source, Updates], as the phone reads it.
+ */
+const reads = (settings) => statusLines.wantedPluginValues(settings, { platform: 'basalt' })
+  .map((slot) => [slot.slotKey, slot.source.key, slot.every]);
+
 test('a moved slot reads what it read: the same values, of the same plugins, as often', () => {
-  const blob = holding([STOCKS + '!finance/stock/ticker!1', STOCKS + '!finance/stock/day_change_percent!1!!1'],
-    { pluginValueEvery: STOCKS.toLowerCase() + '=60' });
-  const reads = (settings) => statusLines.wantedPluginValues(settings, { platform: 'basalt' })
-    .map((slot) => [slot.slotKey, slot.source.key, slot.every]);
+  const blob = holding([STOCKS + '!finance/stock/ticker!1', STOCKS + '!finance/stock/day_change_percent!1!!1']);
   const before = reads(blob);
   move(blob);
   assert.equal(blob[SLOT], 'stock');
   assert.deepEqual(reads(blob), before);
+});
+
+test('a slot that read an app\'s plugin hourly before 3.5.0 still does, moved or not', () => {
+  // 3.4's Plugin value: one set for every slot, read hourly where its Updates was not set
+  // (plugin-values.js EVERY_DEFAULT), though Stocks is read every 15 minutes by default now.
+  [{}, { pluginValueEvery: '60' }].forEach((every) => {
+    [['finance/stock/price', 'stock'], ['finance/index/price', 'pluginValue']].forEach(([id, code]) => {
+      const blob = Object.assign({ statusTopLeft: 'pluginValue', pluginValuePlugin: STOCKS, pluginValueId: id }, every);
+      registry.slice(-3).forEach((entry) => entry.run(blob, {}));
+      assert.equal(blob.statusTopLeft, code, id);
+      assert.deepEqual(reads(blob), [['statusTopLeft', STOCKS + '/' + id, '60']], JSON.stringify(every) + ': ' + id);
+    });
+  });
 });
 
 test('a calendar slot moves to the Next event where it shows the next event, which it then shows at any time', () => {
