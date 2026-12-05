@@ -882,7 +882,6 @@ _Static_assert(ALERT_FLICK_STORE_BYTES <= PERSIST_COMPARE_BYTES,
                "the store must fit write_data_if_changed's compare buffer");
 
 bool persist_get_alert_flick(AlertFlickStore *out) {
-    memset(out, 0, sizeof(*out));
     // A slot of another size (none, or a later version's) reads as nothing left.
     if (store_get_size(ALERT_FLICK) != (int)sizeof(*out)
             || store_read_data(ALERT_FLICK, out, sizeof(*out)) != (int)sizeof(*out)) {
