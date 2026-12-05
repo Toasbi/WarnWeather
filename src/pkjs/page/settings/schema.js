@@ -741,25 +741,22 @@ function chanceGapNotes() {
  */
 function sharingSlotSheets() {
     return [
-        sharingSlotSheet('highLow', 'Shows today\'s high and low temperature, like 21°/11°: the hours that '
-            + 'have passed and the forecast until midnight. In a left or right slot, it shows the degree signs '
-            + 'only if they fit, like 8°/2°.', [{
-            text: 'Your phone keeps the hours that have passed, so on the day you install WarnWeather or travel, '
-                + 'the high and low count only the hours from then on.'
+        sharingSlotSheet('highLow', 'Shows today\'s high and low temperature, like <b>21°/11°</b>. It covers '
+            + 'the whole day, including the hours that have passed.', [{
+            text: 'On the day you add this slot, install WarnWeather, or travel, the high and low cover only the '
+                + 'hours since then.'
         }]),
-        sharingSlotSheet('humidity', 'Shows the relative humidity now, like 56%.', [{
-            showWhen: feedWhen('humidity', 'dwd'),
-            text: 'DWD sends it from a weather station near you. Where none is near, the slot shows --. To show '
-                + 'it anyway, select another source for it in ' + DATA_SOURCES_LINK + '.'
-        }]),
-        sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like 30%.',
-            chanceGapNotes()),
-        sharingSlotSheet('rainAmount', 'Shows how much precipitation falls this hour, in millimeters, like 1.2mm.', [{
+        sharingSlotSheet('humidity', 'Shows the relative humidity now, like <b>56%</b>.'),
+        sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like '
+            + '<b>30%</b>.', chanceGapNotes()),
+        sharingSlotSheet('rainAmount', 'Shows the precipitation forecast for this hour, in millimeters, like '
+            + '<b>0.2mm</b>.', [{
             showWhen: feedWhen('rainAmount', ''),
-            text: 'Your weather model doesn\'t send it, so the slot shows --. To show it, select a source for it '
-                + 'in ' + DATA_SOURCES_LINK + '.'
+            text: 'The Open-Meteo weather model you selected doesn\'t send the precipitation amount, so the slot '
+                + 'shows <b>--</b>. To show it, select a source for Precipitation amount in ' + DATA_SOURCES_LINK
+                + '.'
         }]),
-        sharingSlotSheet('cloud', 'Shows how much of the sky clouds cover now, like 60%.')
+        sharingSlotSheet('cloud', 'Shows how much of the sky is cloudy now, like <b>60%</b>.')
     ];
 }
 

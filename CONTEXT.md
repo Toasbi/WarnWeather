@@ -634,11 +634,11 @@ _Avoid_: normalized provider fields, provider instance shape.
 One of the fifteen parts a forecast is made of, each the mapped key one provider fills (the cloud
 cover two: its hours and the whole sky's cover now): the four of the moment (the temperature,
 the feels-like, the weather condition and the humidity now), then the hourly temperature,
-feels-like, dew point, precipitation chance, precipitation amount, wind speed, wind gusts, wind
+feels-like, dew point, chance of precipitation, precipitation amount, wind speed, wind gusts, wind
 direction, UV, cloud cover and air pressure. Each provider
 computes its own feels-like from its own hours. `src/pkjs/weather/domain/provider-readings.js`
 lists them, and per provider which readings it sends (Yandex sends no humidity, dew point, wind
-direction, cloud cover or air pressure; DWD no UV, and no humidity without a station near;
+direction, cloud cover or air pressure; DWD no UV;
 Open-Meteo no precipitation amount with some weather models),
 the setting that holds its key, the area it covers and the requests one fetch makes. Air
 quality, pollen and the rain radar are no readings: each has its own source.
@@ -650,7 +650,7 @@ row under the Provider; `src/pkjs/weather/domain/open-meteo-models.js`): ECMWF I
 default, two other worldwide models, or a national one. It applies only while Open-Meteo is the
 Provider: for a reading pick Open-Meteo answers with the default, and its fills, UV and gusts
 keep their own models. A model's
-precipitation chance is its own, ECMWF's or a coarser model's, and only a model whose chance is
+chance of precipitation is its own, ECMWF's or a coarser model's, and only a model whose chance is
 its own brings a precipitation amount, since an amount beside another model's chance does not
 match it. A model with no chance at all (Météo-France AROME, JMA MSM) takes ECMWF's, asked
 first. A national model blends into a wider one beyond its area, but ČHMÚ ALADIN and MeteoSwiss

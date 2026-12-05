@@ -3046,15 +3046,16 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
     + 'amount, or Cloud cover.';
   const DIALOGS = {
     highLow: ['threshHighLow', 'Today\'s high and low slot', 'threshTempBoldMode', TEMP,
-      'Shows today\'s high and low temperature, like 21°/11°: the hours that have passed and the forecast until '
-      + 'midnight. In a left or right slot, it shows the degree signs only if they fit, like 8°/2°.'],
-    humidity: ['threshHumidity', 'Humidity slot', 'threshDewBoldMode', DEW, 'Shows the relative humidity now, like 56%.'],
+      'Shows today\'s high and low temperature, like <b>21°/11°</b>. It covers the whole day, including the hours '
+      + 'that have passed.'],
+    humidity: ['threshHumidity', 'Humidity slot', 'threshDewBoldMode', DEW,
+      'Shows the relative humidity now, like <b>56%</b>.'],
     rainChance: ['threshRainChance', 'Chance of precipitation slot', 'threshConditionBoldMode', CONDITION,
-      'Shows the chance of rain, snow, or other precipitation this hour, like 30%.'],
+      'Shows the chance of rain, snow, or other precipitation this hour, like <b>30%</b>.'],
     rainAmount: ['threshRainAmount', 'Precipitation amount slot', 'threshConditionBoldMode', CONDITION,
-      'Shows how much precipitation falls this hour, in millimeters, like 1.2mm.'],
+      'Shows the precipitation forecast for this hour, in millimeters, like <b>0.2mm</b>.'],
     cloud: ['threshCloud', 'Cloud cover slot', 'threshConditionBoldMode', CONDITION,
-      'Shows how much of the sky clouds cover now, like 60%.']
+      'Shows how much of the sky is cloudy now, like <b>60%</b>.']
   };
   const resolve = PConf.sheetResolvers.get('statusSlotEditSheet');
   const basalt = platform.computeEnv({ platform: 'basalt' });
@@ -3072,15 +3073,15 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
       ['Bold', [['Off', 'off'], ['Always', 'always']], 'off', hint, undefined], code + ': its hint names every slot');
   });
   // The notes on where a reading can be missing, each only while it is (weather-sources-page.js
-  // weatherFeed): Humidity's where DWD sends it, the chance's where Met.no sends it, the graph's
-  // chance line's note (forecast-metrics.js GAPS), the amount's where the weather model has none
-  // (weather-sources-page.test.js shows them). A provider without humidity has none: Open-Meteo
-  // fills it, as it fills DWD's UV.
+  // weatherFeed): the chance's where Met.no sends it, the graph's chance line's note
+  // (forecast-metrics.js GAPS), the amount's where the weather model has none
+  // (weather-sources-page.test.js shows them). Humidity has none: Open-Meteo fills it where the
+  // Provider has none, as it fills DWD's UV.
   const notes = (code) => (sheetById(DIALOGS[code][0]).introNotes || []).map((n) => n.showWhen || null);
   assert.deepEqual(notes('highLow'), [null], 'the high and low\'s one note, always');
-  assert.equal(sheetById('threshHighLow').introNotes[0].text, 'Your phone keeps the hours that have passed, so on '
-    + 'the day you install WarnWeather or travel, the high and low count only the hours from then on.');
-  assert.deepEqual(notes('humidity'), [{ when: 'weatherFeed', args: { reading: 'humidity', provider: 'dwd' } }]);
+  assert.equal(sheetById('threshHighLow').introNotes[0].text, 'On the day you add this slot, install WarnWeather, '
+    + 'or travel, the high and low cover only the hours since then.');
+  assert.deepEqual(notes('humidity'), []);
   assert.deepEqual(notes('rainAmount'), [{ when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } }]);
   assert.deepEqual(notes('rainChance'), [{ when: 'weatherFeed', args: { reading: 'rainChance', provider: 'metno' } }]);
   assert.equal(sheetById('threshRainChance').introNotes[0].text,
