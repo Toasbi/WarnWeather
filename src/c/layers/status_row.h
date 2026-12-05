@@ -60,6 +60,16 @@ bool status_row_ticks(const StatusRow *row);
 bool status_row_counts_seconds(const StatusRow *row);
 #endif
 
+#if defined(WW_ALERT_FLICK)
+// The big alerts the row showed at its last refresh, in full or shrunk to their icon
+// (appendix/alert_flick.h), which a flick shrinks or dismisses (windows/main_window.c): bit i for
+// countdown entry i (countdown.h, the entries in the order the phone sends them), and the rain
+// alert's bits below.
+#define STATUS_ROW_FLICK_RAIN (1u << 30)           // the rain alert, in its Text look
+#define STATUS_ROW_FLICK_RAIN_SHRINKS (1u << 31)   // it shows in full, its After a flick Icon
+uint32_t status_row_flick_shown(const StatusRow *row);
+#endif
+
 // A slot text's width in `font`, measured as the row measures its slots: in a
 // content_w x h box with the trailing ellipsis; 0 for "" or an empty box. On demand
 // measures the slots' short members through it, so a member and the full form

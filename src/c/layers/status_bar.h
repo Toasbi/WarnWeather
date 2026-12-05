@@ -139,3 +139,9 @@ void status_bar_system_changed(void);
 // (status_row_counts_seconds): windows/countdown_clock.c then ticks the bars each second.
 bool status_bar_counts_seconds(void);
 #endif
+
+#if defined(WW_ALERT_FLICK)
+// The big alerts the VISIBLE bars show, as of their last refresh (status_row_flick_shown): what a
+// flick shrinks or dismisses (windows/main_window.c).
+uint32_t status_bar_flick_shown(void);
+#endif

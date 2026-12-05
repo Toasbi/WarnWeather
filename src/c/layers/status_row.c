@@ -12,6 +12,7 @@
 #include "../appendix/status_threshold.h"
 #include "../appendix/time_until.h"
 #include "../appendix/countdown.h"
+#include "../appendix/alert_flick.h"
 #include "../appendix/view_spec.h"   // LayoutTier (row_font)
 #include "../services/watch_services.h"
 #include "status_on_demand.h"
@@ -88,6 +89,10 @@ struct StatusRow {
     // (status_row_counts_seconds).
     bool in_seconds;
 #endif
+#if defined(WW_ALERT_FLICK)
+    // The big alerts the row shows, as of the last refresh (status_row_flick_shown).
+    uint32_t flick;
+#endif
     // On demand: the items' glyph cache, and whether any item sits on this row's
     // bar, which every refresh reads from the blob (status_on_demand_fold).
     StatusOnDemandRow od;
@@ -127,6 +132,9 @@ static int s_cd_len;
 static uint32_t s_cd_now;
 static int32_t s_cd_today;
 static CountdownRow s_cd;
+// The slots whose countdown a flick shrank to its icon (s_cd.shrunk) where it would stand in for
+// the slot: its icon leads the slot's own content (cd_lead_w), which shows again.
+static uint8_t s_cd_lead;
 
 // The countdown slot `i` holds this pass, into `e`; false for none.
 static bool cd_entry(int i, CountdownEntry *e) {
@@ -140,15 +148,50 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
     const struct tm today = watch_services_localtime();
     s_cd_today = time_until_day_of(today.tm_year + 1900, today.tm_yday);
     s_cd_len = persist_get_countdown_entries(s_cd_blob, sizeof(s_cd_blob));
-    countdown_place(s_cd_blob, (size_t)s_cd_len, line_id, s_cd_now, &s_cd);
+#if defined(WW_ALERT_FLICK)
+    // emery: the big alerts as a flick left them (alert_flick.h): a dismissed one is left out, so
+    // its slot shows its own text or an entry that waited, and a shrunk one shows its icon alone.
+    const AlertFlickStore *flicked = alert_flick_live();
+    countdown_place(s_cd_blob, (size_t)s_cd_len, line_id, s_cd_now,
+                    alert_flick_skip(flicked, s_cd_blob, (size_t)s_cd_len), &s_cd);
+#else
+    countdown_place(s_cd_blob, (size_t)s_cd_len, line_id, s_cd_now, 0, &s_cd);
+#endif
     for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
         CountdownEntry e;
-        if (cd_entry(i, &e) && ((e.flags & COUNTDOWN_REPLACE) || views[i].kind == SLOT_EMPTY)) {
+        if (!cd_entry(i, &e)) { continue; }
+        const bool replaces = (e.flags & COUNTDOWN_REPLACE) || views[i].kind == SLOT_EMPTY;
+#if defined(WW_ALERT_FLICK)
+        if (alert_flick_countdown(flicked, &e) == ALERT_ICON) {
+            s_cd.shrunk |= (uint8_t)(1u << i);
+            s_cd_lead |= (uint8_t)(replaces << i);
+            continue;
+        }
+#endif
+        if (replaces) {
             views[i] = (StatusSlotView) { COUNTDOWN_SLOT_KIND, e.icon,
                 (uint8_t)(COUNTDOWN_HEAD_BYTES + e.len), e.text - COUNTDOWN_HEAD_BYTES };
         }
     }
 }
+
+#if defined(WW_ALERT_FLICK)
+_Static_assert(COUNTDOWN_ENTRIES_MAX_BYTES / COUNTDOWN_HEAD_BYTES < 30,
+               "an entry's bit in status_row_flick_shown sits below the rain alert's");
+
+// The pass's countdowns that are big alerts (countdown_flick), shown in full or shrunk: bit i for
+// entry i, as status_row_flick_shown reports them.
+static uint32_t cd_flick_shown(void) {
+    uint32_t shown = 0;
+    for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
+        CountdownEntry e;
+        if (cd_entry(i, &e) && countdown_flick(&e) != COUNTDOWN_FLICK_NONE) {
+            shown |= 1u << (s_cd.held[i] - 1);
+        }
+    }
+    return shown;
+}
+#endif
 #endif
 
 // The sunrise/sunset arrow, turned for the wind-direction arrow too: one GPath every
@@ -434,9 +477,14 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
 }
 
 // How many bytes of the scratch a row of `line_id` reads, and so signs: the blob, plus on
-// emery bars 4 to 6's cells behind it for those bars' rows.
+// emery the cells behind it: bars 4 to 6's, and the rain alert's After a flick.
 static size_t thresh_bytes_of(uint8_t line_id) {
-#if defined(PBL_PLATFORM_EMERY)
+#if defined(WW_ALERT_FLICK)
+    // emery: every bar reads the rain alert's After a flick behind the blob
+    // (status_threshold_rain_flick_icon), wherever its On demand item sits.
+    (void)line_id;
+    return THRESH_SCRATCH_BYTES;
+#elif defined(PBL_PLATFORM_EMERY)
     // emery: only bars 4 to 6 read the cells behind the blob.
     if (status_threshold_bar_of_line(line_id) >= THRESH_BAR_4) { return THRESH_SCRATCH_BYTES; }
 #else
@@ -452,8 +500,8 @@ static void load_thresholds(uint8_t line_id) {
         persist_get_threshold_settings(s_thresh_scratch, THRESH_SETTINGS_BYTES));
 #if defined(PBL_PLATFORM_EMERY)
     // emery: bars 4 to 6's On demand cells, right behind the blob (THRESH_SCRATCH_BYTES),
-    // zeros (nothing ticked) for any byte not stored. Only their rows read them, so the
-    // other rows skip the flash read.
+    // zeros (nothing ticked) for any byte not stored. Only the rows that read them
+    // (thresh_bytes_of) load them, so the others skip the flash read.
     if (thresh_bytes_of(line_id) > THRESH_SETTINGS_BYTES) {
         uint8_t *extra = s_thresh_scratch + THRESH_SETTINGS_BYTES;
         const int n = persist_get_od_extra_cells(extra, THRESH_OD_EXTRA_BYTES);
@@ -484,6 +532,7 @@ static int load_pass(uint8_t line_id, StatusSlotView out[STATUS_SLOT_COUNT]) {
     load_thresholds(line_id);
 #if defined(WW_COUNTDOWNS)
     memset(&s_cd, 0, sizeof(s_cd));
+    s_cd_lead = 0;
 #endif
     int len = persist_get_status_line(line_id, s_blob_scratch, sizeof(s_blob_scratch));
     if (len <= 0) { return 0; }
@@ -556,6 +605,7 @@ static void resolve_slot(const StatusRow *row, const StatusSlotView *view,
     out->cd_name = COUNTDOWN_NAME_WHOLE;
     out->cd_floor_w = 0;
     out->tail_w = 0;
+    out->cd_lead_w = 0;
     // A countdown alert's stand-in has no ThreshKind, so no box, and is bold by its own Bold
     // (countdown.h, byte 0 of its entry).
     if (view->kind == COUNTDOWN_SLOT_KIND) {
@@ -612,6 +662,12 @@ bool status_row_counts_seconds(const StatusRow *row) {
 }
 #endif
 
+#if defined(WW_ALERT_FLICK)
+uint32_t status_row_flick_shown(const StatusRow *row) {
+    return row ? row->flick : 0;
+}
+#endif
+
 // The health reading a slot kind shows (health_summary.h HEALTH_SUMMARY_*), 0 for a
 // kind whose value HealthService does not give — the bits put a row into the minute
 // handler's health work, for exactly the readings it shows. A POSITIVE list on
@@ -621,19 +677,22 @@ bool status_row_counts_seconds(const StatusRow *row) {
 // health-enabled user. A health slot's threshold is judged on its own reading
 // (status_threshold_kind_for_slot), so these bits cover that too.
 #if defined(WW_COUNTDOWNS)
-// Fold the countdowns the row shows into its signature: each slot's entry, its bytes (its
-// window, look and slots), and its text at the pass's moment, which moves each minute, and
-// each second while it counts in seconds, which sets `*seconds`.
+// Fold the countdowns the row shows into its signature: each slot's entry, whether a flick
+// shrank it, its bytes (its window, look and slots), and its text at the pass's moment, which
+// moves each minute, and each second while it counts in seconds, which sets `*seconds`. A shrunk
+// one shows its icon alone, so neither moves it.
 static uint16_t cd_fold(uint16_t sig, bool *seconds) {
     for (uint8_t i = 0; i < STATUS_SLOT_COUNT; i++) {
         CountdownEntry e;
         if (!cd_entry(i, &e)) { continue; }
+        const uint8_t held[2] = { i, (uint8_t)((s_cd.shrunk >> i) & 1u) };
+        sig = sig_fold(sig, held, sizeof(held));
+        sig = sig_fold(sig, (const uint8_t *)e.text - COUNTDOWN_HEAD_BYTES,
+                       COUNTDOWN_HEAD_BYTES + e.len);
+        if (held[1]) { continue; }
         *seconds = *seconds || countdown_in_seconds(&e, s_cd_now);
         char text[COUNTDOWN_SHOWN_MAX + 1];
         countdown_text(text, sizeof(text), &e, s_cd_now, s_cd_today, COUNTDOWN_NAME_WHOLE);
-        sig = sig_fold(sig, &i, 1);
-        sig = sig_fold(sig, (const uint8_t *)e.text - COUNTDOWN_HEAD_BYTES,
-                       COUNTDOWN_HEAD_BYTES + e.len);
         sig = sig_fold(sig, (const uint8_t *)text, strlen(text));
     }
     return sig;
@@ -676,6 +735,13 @@ bool status_row_refresh(StatusRow *row) {
     // The items' entries tuple and live state. Also where row->od.assigned is derived.
     sig = status_on_demand_fold(&row->od, sig, status_threshold_bar_of_line(row->line_id),
                                 s_thresh_scratch, s_levels_word);
+#if defined(WW_ALERT_FLICK)
+    // emery: the big alerts the pass shows, the countdowns' and the rain alert's (the fold
+    // above read it), which a flick shrinks or dismisses (status_row_flick_shown).
+    row->flick = cd_flick_shown()
+        | ((row->od.flick_rain & STATUS_OD_FLICK_RAIN) ? STATUS_ROW_FLICK_RAIN : 0)
+        | ((row->od.flick_rain & STATUS_OD_FLICK_RAIN_SHRINKS) ? STATUS_ROW_FLICK_RAIN_SHRINKS : 0);
+#endif
     // All three slots, always — including the ones On demand may move, shorten or
     // hide at paint time: how the slots make room is a paint decision (it depends on
     // measured widths), not a content rule, and a signature describing only part of
@@ -898,18 +964,23 @@ typedef struct {
 // countdown.h CountdownSetName: slot i's countdown at `name` characters of its name. A stand-in's
 // text and its width, and without its name its floor, which On demand may shorten it to; or the
 // countdown after the slot's text, at the end of its suffix lane: its icon, then its text, after
-// the wind arrow, or after an icon with no text beside it.
+// the wind arrow, or after an icon with no text beside it. A countdown a flick shrank has no
+// text: its icon alone at the lane's end, or before the slot's own content, where status_row_draw
+// measured it in already.
 static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
     const CdFit *f = ctx;
     CountdownEntry e;
-    if (!cd_entry(i, &e)) { return; }
+    if (!cd_entry(i, &e) || ((s_cd_lead >> i) & 1u)) { return; }
     StatusRowSlot *s = &f->slots[i];
     char tail[COUNTDOWN_SHOWN_MAX + 1];
     const bool stands_in = s->slot.kind == COUNTDOWN_SLOT_KIND;
     char *text = stands_in ? s->text : tail;
-    countdown_text(text, sizeof(tail), &e, s_cd_now, s_cd_today, name);
-    const int16_t w = status_row_text_w(text, f->fonts[(e.flags & COUNTDOWN_BOLD) != 0],
-                                        f->content_w, f->row->bounds.size.h);
+    int16_t w = 0;
+    if (!((s_cd.shrunk >> i) & 1u)) {
+        countdown_text(text, sizeof(tail), &e, s_cd_now, s_cd_today, name);
+        w = status_row_text_w(text, f->fonts[(e.flags & COUNTDOWN_BOLD) != 0], f->content_w,
+                              f->row->bounds.size.h);
+    }
     s->cd_name = (int8_t)name;
     if (stands_in) {
         m->text_w = w;
@@ -991,6 +1062,16 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
     for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
         resolve_slot(row, &views[i], &slots[i], i);
         measures[i] = measure_slot(row, i, &slots[i], fonts, content_w, charging);
+#if defined(WW_COUNTDOWNS)
+        // A countdown a flick shrank where it would stand in for the slot: its icon leads the
+        // slot's own content, in the slot's icon lane, so it stays as the text gives way.
+        if ((s_cd_lead >> i) & 1u) {
+            slots[i].cd_lead_w = status_slot_lead_w(
+                status_row_icons_width(row->glyphs[STATUS_SLOT_COUNT + i]), measures[i].icon_w);
+            measures[i].icon_w = (int16_t)(measures[i].icon_w + slots[i].cd_lead_w);
+            measures[i].present = measures[i].present || slots[i].cd_lead_w > 0;
+        }
+#endif
     }
 #if defined(WW_COUNTDOWNS)
     // The countdowns first: their names give way before any other slot's text does, and a
@@ -1049,6 +1130,21 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
                                &cd_fit);
         }
     }
+    // A shrunk countdown that leads its slot (cd_lead_w) draws at the slot's place; from here on
+    // the slot is its own content alone, after it (status_slot_own_part), so its box and its
+    // paint leave the lead out. A slot that shows nothing of its own gets no box.
+    int16_t lead_x[STATUS_SLOT_COUNT];
+    for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
+        lead_x[i] = places[i].icon_x;
+        if (!places[i].visible || slots[i].cd_lead_w <= 0) { continue; }
+        StatusSlotPlace own;
+        StatusSlotMeasure own_m;
+        if (!status_slot_own_part(&places[i], &measures[i], slots[i].cd_lead_w, &own, &own_m)) {
+            slots[i].look.box = THRESH_BOX_NONE;
+        }
+        places[i] = own;
+        measures[i] = own_m;
+    }
 #endif
 
     // Threshold-highlight pass: paint each crossed slot's box — an outline, or a
@@ -1078,6 +1174,14 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
         const GColor ink = paints[i].ink;
         graphics_context_set_text_color(ctx, ink);
         int16_t icon_x = (int16_t)(x0 + places[i].icon_x);
+#if defined(WW_COUNTDOWNS)
+        // A shrunk countdown that leads the slot: its icon, outside the slot's box, in the
+        // theme's ink.
+        if (slots[i].cd_lead_w > 0) {
+            status_row_icons_draw(ctx, row->glyphs[STATUS_SLOT_COUNT + i],
+                                  (int16_t)(x0 + lead_x[i]), glyph_cy, status_paint_theme());
+        }
+#endif
         // The battery glyph, alone or before the charge (the Icon + text look). Where it is
         // measured without its bolt lane, which is empty while the watch is not charging (the
         // Icon + text look, and On demand's short battery), the glyph draws that much further

@@ -25,6 +25,12 @@ void top_status_layer_tick();
 bool top_status_layer_counts_seconds(void);
 #endif
 
+#if defined(WW_ALERT_FLICK)
+// The big alerts the strip shows while it is on screen, as of its last refresh
+// (status_row_flick_shown), as status_bar_flick_shown asks of the bars.
+uint32_t top_status_layer_flick_shown(void);
+#endif
+
 void top_status_layer_refresh();
 
 void top_status_layer_destroy();

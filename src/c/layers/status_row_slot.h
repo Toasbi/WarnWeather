@@ -39,22 +39,27 @@ typedef struct {
     ThreshLook look;                           // box, bold bit, RAW accent byte at `level`
 #if defined(WW_COUNTDOWNS)
     // The countdown alert the slot holds (status_row.c), which stands in for it (its kind is
-    // COUNTDOWN_SLOT_KIND) or sits after its text, in the suffix lane after the wind arrow:
+    // COUNTDOWN_SLOT_KIND) or sits after its text, in the suffix lane after the wind arrow, or,
+    // shrunk to its icon by a flick (emery), leads the slot's own content:
     int8_t  cd_name;                           // the name's characters it shows
                                                // (countdown_text's `name`)
     int16_t cd_floor_w;                        // a stand-in's text width without its name,
                                                // which On demand may shorten it to; 0 none
     int16_t tail_w;                            // the countdown beside the text: its width at
                                                // the suffix lane's end; 0 none
+    int16_t cd_lead_w;                         // a countdown a flick shrank to its icon where
+                                               // it would stand in: the width it leads the
+                                               // slot's icon by (status_slot_lead_w); 0 none
 #endif
 } StatusRowSlot;
 
 // The width of the countdown after slot `s`'s text, at its suffix lane's end (0 for none): the
 // lane holds the wind arrow only while it is wider. And whether `s` holds a countdown alert, in
-// its place or after its text.
+// its place, after its text, or shrunk to its icon before its own content.
 #if defined(WW_COUNTDOWNS)
 #define STATUS_ROW_TAIL_W(s) ((s)->tail_w)
-#define STATUS_ROW_HOLDS_COUNTDOWN(s) ((s)->slot.kind == COUNTDOWN_SLOT_KIND || (s)->tail_w > 0)
+#define STATUS_ROW_HOLDS_COUNTDOWN(s) \
+    ((s)->slot.kind == COUNTDOWN_SLOT_KIND || (s)->tail_w > 0 || (s)->cd_lead_w > 0)
 #else
 #define STATUS_ROW_TAIL_W(s) 0
 #define STATUS_ROW_HOLDS_COUNTDOWN(s) false

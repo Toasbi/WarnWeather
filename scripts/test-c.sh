@@ -279,9 +279,10 @@ build/host/hatch_seam_test
 # force -DPBL_HEALTH everywhere else.
 cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test
 build/host/status_bar_test
-# emery: bars 4 to 6 are three more of them (STATUS_BAR_COUNT == 6).
-cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DPBL_PLATFORM_EMERY test/c/status_bar_test.c \
-   src/c/layers/status_bar.c -o build/host/status_bar_test_emery
+# emery: bars 4 to 6 are three more of them (STATUS_BAR_COUNT == 6), and a flick reaches the big
+# alerts the visible ones show (WW_ALERT_FLICK, with the countdowns it needs).
+cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DPBL_PLATFORM_EMERY -DWW_COUNTDOWNS \
+   -DWW_ALERT_FLICK test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_emery
 build/host/status_bar_test_emery
 cc -std=c11 -Wall -Wextra -Werror -Itest/c/stub -Isrc -DPBL_PLATFORM_APLITE \
    test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_aplite

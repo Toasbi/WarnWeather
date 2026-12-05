@@ -270,6 +270,18 @@ bool status_bar_counts_seconds(void) {
 }
 #endif
 
+#if defined(WW_ALERT_FLICK)
+// Visible = not hidden, as in status_bar_counts_seconds.
+uint32_t status_bar_flick_shown(void) {
+    uint32_t shown = 0;
+    for (int i = 0; i < STATUS_BAR_COUNT; i++) {
+        const StatusBar *b = &s_bars[i];
+        if (b->row && !layer_get_hidden(b->layer)) { shown |= status_row_flick_shown(b->row); }
+    }
+    return shown;
+}
+#endif
+
 void status_bar_destroy_all(void) {
     for (int i = 0; i < STATUS_BAR_COUNT; i++) {
         StatusBar *b = &s_bars[i];

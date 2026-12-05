@@ -30,7 +30,8 @@
 //  - Quiet time   quiet_time_is_active(): the muted speaker.
 //  - Sleep        the phone's Battery saver hours (IS_SLEEPING): the Z's.
 //  - Rain         the watch-resolved rain countdown: the drops of its bucket (drizzle,
-//                 rain or downpour), the text per the rain look.
+//                 rain or downpour), the text per the rain look. On emery, in the Text
+//                 look, as a flick left it (STATUS_OD_FLICK_RAIN*).
 //  - the metric alerts (gust, UV, AQI, pollen, wind): an ALERT_ENTRIES entry of the
 //                 kind, drawn as a mini status slot at its real level. Where the
 //                 status slot on its side of the bar shows the same metric, that
@@ -70,7 +71,21 @@ typedef struct {
     bool assigned;   // an item sits on a side of this bar, as of the last refresh
     bool ticks;      // one of them is refreshed on the minute tick (on_demand.h
                      // od_item_ticks: every item but the Moon phase)
+#if defined(WW_ALERT_FLICK)
+    uint8_t flick_rain;   // the rain alert as a big alert, as of the last refresh
+                          // (STATUS_OD_FLICK_RAIN*)
+#endif
 } StatusOnDemandRow;
+
+#if defined(WW_ALERT_FLICK)
+// emery: what a flick left of the rain alert, while it is a big alert (its Text look;
+// appendix/alert_flick.h): it shows, in full or as its icon alone; in full with its After a flick
+// Icon, so a flick shrinks it; and shrunk, which gives its side's slot back. Dismissed, the item
+// is not active.
+#define STATUS_OD_FLICK_RAIN 1
+#define STATUS_OD_FLICK_RAIN_SHRINKS 2
+#define STATUS_OD_FLICK_RAIN_SHRUNK 4
+#endif
 
 // Free the glyph cache and every glyph it holds; a row without one is left as is.
 void status_on_demand_release(StatusOnDemandRow *row);
@@ -121,6 +136,10 @@ typedef struct {
                                                // shows (on_demand.h od_moon_of)
     bool ticks;                                // an item that ticks sits on this bar
                                                // (StatusOnDemandRow.ticks)
+#if defined(WW_ALERT_FLICK)
+    uint8_t rain_flick;                        // the rain alert as a flick left it
+                                               // (STATUS_OD_FLICK_RAIN*)
+#endif
 } StatusOnDemandState;
 
 // One draw's On demand pass, filled by status_on_demand_layout() and read by
