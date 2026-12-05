@@ -782,9 +782,9 @@ test('the five weather slots pack as TEXT under the glyph whose Bold they take; 
     temperatureUnits: 'c' };
   const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, CURRENT_RAIN_CHANCE: 30,
     CURRENT_RAIN_AMOUNT: 2, CURRENT_CLOUD: 60 };
-  const env = { platform: 'basalt', color: true, health: true, radar: true };
-  const line = (s) => {
-    const bytes = statusLines.packLine(catalog.LINES[1], payload, s, env, null, bakeEnv(NOW));
+  const env = { platform: 'emery', color: true, health: true, radar: true, highLow: true };
+  const line = (s, onWatch) => {
+    const bytes = statusLines.packLine(catalog.LINES[1], payload, s, onWatch || env, null, bakeEnv(NOW));
     return [0, 1, 2].map((i) => slotOfLine(bytes, i));
   };
   assert.deepEqual(line(settings), [{ kind: K.TEXT, icon: I.TEMP, text: '21/11' },
@@ -792,6 +792,11 @@ test('the five weather slots pack as TEXT under the glyph whose Bold they take; 
   assert.deepEqual(line(Object.assign({}, settings, { statusRadarLeft: 'rainAmount', statusRadarMid: 'cloud',
     statusRadarRight: 'highLow' })), [{ kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' },
     { kind: K.TEXT, icon: I.COND_CLOUD, text: '60%' }, { kind: K.TEXT, icon: I.TEMP, text: '21/11' }]);
+  // Today's high and low only on the Pebble Time 2: elsewhere its slot packs empty.
+  const basalt = line(settings, { platform: 'basalt', color: true, health: true, radar: true, highLow: false });
+  assert.deepEqual(basalt[0], { kind: K.EMPTY, icon: I.NONE, text: '' });
+  assert.deepEqual(basalt.slice(1), [{ kind: K.TEXT, icon: I.DEWPOINT, text: '56%' },
+    { kind: K.TEXT, icon: I.COND_RAIN, text: '30%' }]);
   const aplite = statusLines.packLine(catalog.LINES[1], payload, settings,
     { platform: 'aplite', color: false, health: false }, null, bakeEnv(NOW));
   assert.deepEqual(aplite, [K.EMPTY, I.NONE, 0, K.EMPTY, I.NONE, 0, K.EMPTY, I.NONE, 0]);

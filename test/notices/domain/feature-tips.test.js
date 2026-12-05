@@ -123,8 +123,9 @@ test('a tip shows only where its feature can be used', () => {
   [{ platform: 'basalt', plugins: false }, { platform: 'chalk' }, { platform: 'diorite' },
     { platform: 'emery', plugins: true }, { platform: 'flint' }, {}].forEach((env) => {
     assert.equal(sky(env), true, JSON.stringify(env));
-    SLOTS.forEach((code) => assert.equal(catalog.itemAvailable(catalog.byCode(code), null, env), true,
-      code + ': ' + JSON.stringify(env)));
+    // Today's high and low only where the watch draws its triangles (platform.js env.highLow).
+    SLOTS.forEach((code) => assert.equal(catalog.itemAvailable(catalog.byCode(code), null, env),
+      code !== 'highLow', code + ': ' + JSON.stringify(env)));
     assert.equal(isOnDemandPlatform(env.platform), true, 'the Alerts tab: ' + JSON.stringify(env));
   });
   assert.equal(sky({ platform: 'aplite', plugins: true }), false, 'aplite has none of the slots and no Alerts tab');

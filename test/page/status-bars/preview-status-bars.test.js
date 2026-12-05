@@ -399,10 +399,13 @@ test('the five weather slots print their samples as the phone prints the real on
   assert.equal(sample('rainChance', {}), '30%');
   assert.equal(sample('rainAmount', {}), '0.2mm');
   assert.equal(sample('cloud', {}), '60%');
-  const basalt = { platform: 'basalt' };
+  const emery = { platform: 'emery', highLow: true };
   const S = { statusForecastLeft: 'highLow', statusForecastMid: 'highLow', statusForecastRight: 'rainAmount' };
-  assert.deepEqual(preview.barSlots(S, basalt, 'forecast').map((c) => [c.text, c.alt]),
+  assert.deepEqual(preview.barSlots(S, emery, 'forecast').map((c) => [c.text, c.alt]),
     [['21/11', ''], ['21' + DEG + '/11' + DEG, '21/11'], ['0.2mm', '']], 'each slot at its own room');
   assert.deepEqual(preview.barSlots(S, { platform: 'aplite' }, 'forecast').map((c) => c.code), ['empty', 'empty', 'empty'],
     'not on aplite');
+  // Today's high and low only where the watch draws its triangles: the Pebble Time 2.
+  assert.deepEqual(preview.barSlots(S, { platform: 'basalt', highLow: false }, 'forecast').map((c) => c.code),
+    ['empty', 'empty', 'rainAmount'], 'not on the Pebble Time');
 });

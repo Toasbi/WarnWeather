@@ -110,9 +110,10 @@
     // watch follow the glyph too (status_short_text.h): the high and low drops its last degree, the
     // humidity has none, and the other three keep the glyph alone. Each has a dialog of its own
     // (sheet), which says what it shows and holds the Bold row it shares. Not on aplite, whose
-    // feature set is frozen.
+    // feature set is frozen; the high and low only on a watch that draws its triangles
+    // (needsHighLow: platform.js isHighLowPlatform, the Pebble Time 2).
     { code: 'highLow', label: 'Today\'s high and low', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',
-      notAplite: true, boldKind: 'temp', sheet: 'HighLow' },
+      needsHighLow: true, boldKind: 'temp', sheet: 'HighLow' },
     { code: 'humidity', label: 'Humidity', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather',
       notAplite: true, boldKind: 'dew', sheet: 'Humidity' },
     // No notAplite gate: the slot is plain phone-baked text everywhere, and the
@@ -328,7 +329,7 @@
    * Phone-side availability gate. The watch never gates.
    * @param {Object} item catalog entry
    * @param {Object} settings Clay settings blob
-   * @param {Object} env {color, platform, health, radar, hr, phoneBattery, plugins}
+   * @param {Object} env {color, platform, health, radar, hr, phoneBattery, plugins, highLow}
    * @param {Object} [slotCtx] {slotKey, position: 'left'|'mid'|'right'} of the
    *   slot being resolved; position-gated items are unavailable without it
    * @returns {boolean}
@@ -362,6 +363,10 @@
     // aplite-excluded — but the phone now bakes that slot as phone-side TEXT
     // for aplite instead; status-lines.js.)
     if (item.notAplite && env && env.platform === 'aplite') { return false; }
+    // Today's high and low: only where the watch draws its triangles (env.highLow, platform.js
+    // isHighLowPlatform: the Pebble Time 2). Fail closed, like the phone battery: an unknown watch,
+    // or no env at all, is offered none, and a slot stored on another watch shows empty there.
+    if (item.needsHighLow && (!env || !env.highLow)) { return false; }
     // No catalog item sets needsRadarOff today; gate kept correct (radarMode-based) for when one does.
     if (item.needsRadarOff && (!settings || (settings.radarMode || 'graph') !== 'off')) {
       return false;

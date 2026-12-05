@@ -1,8 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 
-const ENV_EMERY = { color: true, platform: 'emery', health: true, radar: true, hr: true };
+const ENV_EMERY = { color: true, platform: 'emery', health: true, radar: true, hr: true, highLow: true };
 const ENV_DIORITE = { color: false, platform: 'diorite', health: true, radar: true, hr: true };
 const ENV_BASALT = { color: true, platform: 'basalt', health: true, radar: true, hr: false };
 const ENV_APLITE = { color: false, platform: 'aplite', health: false, radar: false, hr: false };
@@ -122,6 +125,41 @@ test('availability gating', () => {
   assert.ok(!catalog.itemAvailable(catalog.byCode('hr'), s, ENV_BASALT));
 });
 
+// Today's high and low draws a triangle before each value, which only the Pebble Time 2's
+// image has room for (platform.js isHighLowPlatform). The owner: a setting shows only on the
+// watches that can draw it in full, so every other watch, and one that didn't say, has no slot.
+test('Today\'s high and low is offered on the Pebble Time 2 only, in every slot of its bars', () => {
+  const item = catalog.byCode('highLow');
+  ['emery', 'basalt', 'diorite', 'flint', 'aplite'].forEach((p) => {
+    const env = platform.computeEnv({ platform: p });
+    ALL_SLOT_CTXS.forEach((ctx) => {
+      assert.equal(catalog.itemAvailable(item, {}, env, ctx), p === 'emery', p + ' ' + ctx.slotKey);
+      assert.equal(catalog.slotOptions({}, env, ctx).some((o) => o[1] === 'highLow'), p === 'emery',
+        p + ' ' + ctx.slotKey + ' lists it');
+    });
+  });
+  assert.equal(catalog.itemAvailable(item, {}, platform.computeEnv(null)), false, 'a watch that didn\'t say');
+  assert.equal(catalog.itemAvailable(item, {}, undefined), false, 'no env at all');
+  // A slot stored on the Pebble Time 2 and read on another watch shows empty there.
+  assert.equal(catalog.resolveSelection('highLow', {}, ENV_BASALT, ALL_SLOT_CTXS[0]), 'empty');
+  assert.equal(catalog.resolveSelection('highLow', {}, ENV_EMERY, ALL_SLOT_CTXS[0]), 'highLow');
+});
+
+// The phone offers the slot exactly where the watch's image draws its triangles: wscript defines
+// WW_HIGH_LOW for the platforms whose C draws the marks (status_row.c), as WW_COUNTDOWNS.
+test('env.highLow holds exactly where wscript defines WW_HIGH_LOW', () => {
+  const wscript = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'wscript'), 'utf8');
+  const guard = /if platform (==|in) (\([^)]*\)|\[[^\]]*\]|'\w+'):\s*\n\s*ctx\.env\.CFLAGS \+= \['-DWW_HIGH_LOW=1'\]/
+    .exec(wscript);
+  assert.ok(guard, 'wscript defines WW_HIGH_LOW for a list of platforms');
+  const drawn = guard[2].match(/'(\w+)'/g).map((name) => name.slice(1, -1));
+  ['aplite', 'basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+    assert.equal(platform.computeEnv({ platform: p }).highLow, drawn.indexOf(p) !== -1, p);
+  });
+  assert.deepEqual(drawn, ['emery'], 'the Pebble Time 2 alone');
+  assert.equal(platform.computeEnv(null).highLow, false, 'an unknown watch draws none');
+});
+
 test('date is offered in EVERY slot position (custom layouts freed the calendar)', () => {
   const s = { healthMode: 'all', radarProvider: 'rainbow', radarMode: 'graph' };
   const date = catalog.byCode('date');
@@ -197,8 +235,10 @@ test('selectedCodes falls back to line defaults for missing keys, over the bars 
   const stored = { statusTopLeft: 'highLow', statusTopMid: 'cloud', statusTopRight: 'hr' };
   assert.deepEqual(catalog.selectedCodes(stored, ENV_APLITE).slice(3), ['empty', 'empty', 'empty'],
     'aplite: none of the three');
-  assert.deepEqual(catalog.selectedCodes(stored, ENV_BASALT).slice(6), ['highLow', 'cloud', 'empty'],
-    'basalt: no heart rate');
+  assert.deepEqual(catalog.selectedCodes(stored, ENV_BASALT).slice(6), ['empty', 'cloud', 'empty'],
+    'basalt: no high and low, no heart rate');
+  assert.deepEqual(catalog.selectedCodes(stored, ENV_EMERY).slice(6), ['highLow', 'cloud', 'hr'],
+    'emery: all three');
   assert.deepEqual(catalog.selectedCodes(stored).slice(6), ['highLow', 'cloud', 'hr'], 'no env: a capable watch');
 });
 
@@ -278,7 +318,8 @@ test('dew point works on aplite as plain text (no glyph, so no notAplite gate)',
 
 // The Weather group in the order the owner's canvas lists it: the temperature's, the humidity's
 // and the dew point's, the wind's and the air's, the precipitation's and the sky's, then UV, air
-// quality, pollen and the condition. Aplite keeps its own items in the same order.
+// quality, pollen and the condition. Aplite keeps its own items in the same order, and only the
+// Pebble Time 2 lists Today's high and low (platform.js isHighLowPlatform).
 test('the Weather group lists its slots in the canvas\'s order; aplite has none of the five new ones', () => {
   const weather = (env) => {
     const opts = catalog.slotOptions({}, env, { slotKey: 'statusRadarLeft', position: 'left' });
@@ -290,9 +331,9 @@ test('the Weather group lists its slots in the canvas\'s order; aplite has none 
     }
     return out;
   };
-  assert.deepEqual(weather(ENV_BASALT), ['temp', 'highLow', 'humidity', 'dew', 'wind', 'gust', 'pressure',
+  assert.deepEqual(weather(ENV_EMERY), ['temp', 'highLow', 'humidity', 'dew', 'wind', 'gust', 'pressure',
     'rainChance', 'rainAmount', 'cloud', 'uv', 'aqi', 'pollen', 'condition']);
-  assert.deepEqual(weather(ENV_EMERY), weather(ENV_BASALT));
+  assert.deepEqual(weather(ENV_BASALT), weather(ENV_EMERY).filter((code) => code !== 'highLow'));
   assert.deepEqual(weather(ENV_APLITE), ['temp', 'dew', 'wind', 'gust', 'pressure', 'uv', 'aqi', 'pollen',
     'condition']);
   assert.deepEqual(['highLow', 'humidity', 'rainChance', 'rainAmount', 'cloud'].map((c) => catalog.byCode(c).label),

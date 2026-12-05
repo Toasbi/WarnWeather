@@ -477,10 +477,16 @@ test('today\'s high and low keeps its record only while a slot shows it', () => 
   const forecastSeries = require('../../../src/pkjs/weather/domain/forecast-series.js');
   const { NOTHING_PLACED } = require('../../helpers/on-demand.js');
   const shows = Object.assign({ statusForecastMid: 'highLow' }, NOTHING_PLACED);
-  assert.deepEqual(forecastSeries.dayPeakCodes(shows), ['highLow']);
-  assert.deepEqual(forecastSeries.dayPeakCodes(Object.assign({}, NOTHING_PLACED)), [], 'no slot shows it');
+  const EMERY = { platform: 'emery' };
+  assert.deepEqual(forecastSeries.dayPeakCodes(shows, EMERY), ['highLow']);
+  assert.deepEqual(forecastSeries.dayPeakCodes(Object.assign({}, NOTHING_PLACED), EMERY), [], 'no slot shows it');
   const onTop = Object.assign({ statusTopMid: 'highLow' }, NOTHING_PLACED);
-  assert.deepEqual(forecastSeries.dayPeakCodes(onTop, { platform: 'basalt' }), ['highLow']);
+  assert.deepEqual(forecastSeries.dayPeakCodes(onTop, EMERY), ['highLow']);
+  // Only the Pebble Time 2 shows the slot (platform.js isHighLowPlatform); a watch that didn't
+  // say shows none either.
+  ['basalt', 'diorite', 'flint'].forEach((p) =>
+    assert.deepEqual(forecastSeries.dayPeakCodes(onTop, { platform: p }), [], p));
+  assert.deepEqual(forecastSeries.dayPeakCodes(shows), [], 'no watchInfo');
   assert.deepEqual(forecastSeries.dayPeakCodes(onTop, { platform: 'aplite' }), [],
     'aplite can\'t show the slot: a setting carried over from another watch keeps no record');
   const fetched = (codes) => {
@@ -489,10 +495,10 @@ test('today\'s high and low keeps its record only while a slot shows it', () => 
     p.options = fetchOptions.defaults({ dayPeakCodes: codes });
     return { payload: fetchAt(p, 12, { temps: TEMPS }), stored: store[KEYS.TEMP_DAY_RECORD_KEY] };
   };
-  const off = fetched(forecastSeries.dayPeakCodes(Object.assign({}, NOTHING_PLACED)));
+  const off = fetched(forecastSeries.dayPeakCodes(Object.assign({}, NOTHING_PLACED), EMERY));
   assert.equal(off.payload.TEMP_DAY_RANGE, undefined);
   assert.equal(off.stored, undefined, 'no record');
-  const on = fetched(forecastSeries.dayPeakCodes(shows));
+  const on = fetched(forecastSeries.dayPeakCodes(shows, EMERY));
   assert.deepEqual(on.payload.TEMP_DAY_RANGE.today, [21.2, 11]);
   assert.ok(on.stored);
   assert.equal(on.payload.UV_DAY_PEAKS, undefined, 'and no day max');
