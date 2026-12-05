@@ -3078,9 +3078,12 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
   // (weather-sources-page.test.js shows them). Humidity has none: Open-Meteo fills it where the
   // Provider has none, as it fills DWD's UV.
   const notes = (code) => (sheetById(DIALOGS[code][0]).introNotes || []).map((n) => n.showWhen || null);
-  assert.deepEqual(notes('highLow'), [null], 'the high and low\'s one note, always');
+  assert.deepEqual(notes('highLow'), [null, { when: 'saverPastMidnight' }],
+    'the high and low\'s note, always, and on tomorrow\'s pair while the Battery saver hours run past midnight');
   assert.equal(sheetById('threshHighLow').introNotes[0].text, 'On the day you add this slot, install WarnWeather, '
     + 'or travel, the high and low cover only the hours since then.');
+  assert.equal(sheetById('threshHighLow').introNotes[1].text, 'Your Battery saver hours run past midnight, so from '
+    + 'their start the slot shows tomorrow\'s high and low with <b>»</b>, like <b>»18°/6°</b>.');
   assert.deepEqual(notes('humidity'), []);
   assert.deepEqual(notes('rainAmount'), [{ when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } }]);
   assert.deepEqual(notes('rainChance'), [{ when: 'weatherFeed', args: { reading: 'rainChance', provider: 'metno' } }]);

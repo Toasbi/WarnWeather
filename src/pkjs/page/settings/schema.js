@@ -705,8 +705,9 @@ function sharedBoldRow(code) {
 // The dialogs of the five weather slots that take another kind's Bold, each its own (the catalog's
 // sheet, which blocks.js statusSlotEditSheet opens): what the slot shows, a note on where its
 // reading can be missing, each only while it is (schema-gates.js feedWhen: where the reading comes
-// from with the settings), then the Bold row it shares (sharedBoldRow). The phone bakes each from
-// the forecast (status-lines.js formatValue), so they have no other row.
+// from with the settings), and the high and low's on what it covers and, while the Battery saver
+// hours run past midnight, on tomorrow's pair; then the Bold row it shares (sharedBoldRow). The
+// phone bakes each from the forecast (status-lines.js formatValue), so they have no other row.
 // The link to Setup › Data sources: its Weather dialog takes a source for a reading a slot or the
 // graph's bars go without, and its Rain radar row turns the radar back on.
 var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
@@ -747,6 +748,13 @@ function sharingSlotSheets() {
             + 'the whole day, including the hours that have passed.', [{
             text: 'On the day you add this slot, install WarnWeather, or travel, the high and low cover only the '
                 + 'hours since then.'
+        }, {
+            // The watch is sent nothing in those hours, so the pair it is sent as they start
+            // is tomorrow's (status-lines.js highLowPair), marked as the day-max slots mark
+            // tomorrow's peak.
+            showWhen: {when: 'saverPastMidnight'},
+            text: 'Your Battery saver hours run past midnight, so from their start the slot shows tomorrow\'s '
+                + 'high and low with <b>»</b>, like <b>»18°/6°</b>.'
         }]),
         sharingSlotSheet('humidity', 'Shows the relative humidity now, like <b>56%</b>.'),
         sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like '
