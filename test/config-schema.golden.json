@@ -5646,8 +5646,7 @@
                 "pickGrid": true,
                 "showWhen": {
                   "env": "slotIcons"
-                },
-                "more": true
+                }
               },
               {
                 "type": "subheader",

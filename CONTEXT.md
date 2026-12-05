@@ -496,7 +496,7 @@ of its own, Precipitation amount, UV index, Air quality, Pollen, Day length, Ste
 Heart rate and Sleep (`status-line-catalog.js` iconPick). Not the items whose drawing shows the
 reading (Weather condition, Moon phase, Sunrise/sunset), City, the batteries, the countdown, or a
 slot with values, which has an Icon row of its own. The row is under its card's More options, but in
-view where it is the dialog's only row. The phone bakes the pick into the slot's line at no byte
+view where it is its card's only row. The phone bakes the pick into the slot's line at no byte
 (`slot-icons.js` packed, `status_line.h` STATUS_KIND_DRAWN): the slot keeps its item's own id, which
 says whose slot it is, so its bold, its short forms and a merged alert don't change. Not on aplite.
 _Avoid_: custom icon.

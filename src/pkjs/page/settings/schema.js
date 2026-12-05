@@ -136,13 +136,13 @@ function sheetOf(keyStem, title, items, sheetId) {
  * A slot item's Icon row (status-line-catalog.js iconPick, slot-icons.js): the drawing every slot
  * set to the item draws in place of its own. Default first, then the Plugin value's icons with one
  * form in their groups, a grid of pictures (slot-icon-page.js). Under its card's More options (the
- * owner, 5 Dec: "visible when click show more option"), in view where it is the dialog's only row.
+ * owner, 5 Dec: "visible when click show more option"), in view where it is its card's only row.
  * Only on a watch that draws a pick (SLOT_ICONS_WHEN: every watch but aplite). The phone bakes the
  * pick into the slot's line, so a change reaches the watch when the page closes (status-rebake.js
  * resendStatus).
  * @param {string} code The item's code, e.g. 'temp'.
  * @param {string} name The item as the dialog's title names it, e.g. 'Temperature'.
- * @param {boolean} inView Whether the row is the dialog's only one, so in view.
+ * @param {boolean} inView Whether the row is its card's only one, so in view.
  * @param {Object} [gate] A showWhen the row needs besides SLOT_ICONS_WHEN.
  * @returns {Object} The row.
  */
@@ -624,9 +624,11 @@ function alertSlotSheet(keyStem, extraItems) {
     // here rather than shipping a sheet titled 'null slot'.
     if (title === null) { throw new Error('alertSlotSheet: no ALERT_KINDS entry for ' + keyStem); }
     // Two cards: the slot's own rows (the kind's display rows, then its Icon row under More
-    // options), then Alert highlighting — its switch, and the row that opens the kind's alert
-    // dialog, where the levels and colours the highlight uses are set.
-    return sheetOf(keyStem, title, (extraItems || []).concat([slotIconRow(keyStem.toLowerCase(), title, false),
+    // options, in view where it is the card's only row: Pollen's), then Alert highlighting — its
+    // switch, and the row that opens the kind's alert dialog, where the levels and colours the
+    // highlight uses are set.
+    var own = extraItems || [];
+    return sheetOf(keyStem, title, own.concat([slotIconRow(keyStem.toLowerCase(), title, own.length === 0),
         {type: 'subheader', text: 'Alert highlighting'},
         highlightToggle(keyStem), alertLevelsRow(keyStem)]));
 }

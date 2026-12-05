@@ -25,9 +25,10 @@ const PConf = global.PConf;
 const I = catalog.ICONS;
 const BASALT = platform.computeEnv({ platform: 'basalt' });
 const EMERY = platform.computeEnv({ platform: 'emery' });
-// The dialogs whose only row is the Icon row, so it shows in view: Humidity's, Precipitation
-// amount's, the Sun's while a Day length slot opens it, and Heart rate's.
-const IN_VIEW = ['humidity', 'rainAmount', 'dayLength', 'hr'];
+// The Icon rows that are their card's only row, so they show in view: Humidity's, Precipitation
+// amount's, the Sun's while a Day length slot opens it and Heart rate's, each its dialog's only row,
+// and Pollen's, above its Alert highlighting.
+const IN_VIEW = ['humidity', 'rainAmount', 'dayLength', 'hr', 'pollen'];
 
 /**
  * @param {string} code A slot item.
@@ -50,7 +51,7 @@ function rowsOf(key) {
   return out;
 }
 
-test('each item with one fixed drawing has one Icon row, in its dialog: in view where it is the only row', () => {
+test('each item with one fixed drawing has one Icon row, in its dialog: in view where it is its card\'s only row', () => {
   catalog.slotIconKeys().forEach((key) => {
     const code = key.replace(/SlotIcon$/, '');
     const found = rowsOf(key);
@@ -65,7 +66,7 @@ test('each item with one fixed drawing has one Icon row, in its dialog: in view 
     assert.equal(row.hint, 'The icon shows in every slot set to ' + (code === 'dayLength' ? 'Day length' : title) + '.',
       key + ': its hint names the item as its dialog does');
     assert.equal(row.more, IN_VIEW.includes(code) ? undefined : true,
-      key + (IN_VIEW.includes(code) ? ': in view, its dialog\'s only row' : ': under More options'));
+      key + (IN_VIEW.includes(code) ? ': in view, its card\'s only row' : ': under More options'));
     assert.equal(editSheet(code).split(':')[0], sheet.sheetId, key + ': in the dialog its slot\'s Edit button opens');
   });
   // The dialogs it closes: a goal kind's opens on its Goals, whose More options end with it; an alert
@@ -80,6 +81,14 @@ test('each item with one fixed drawing has one Icon row, in its dialog: in view 
     const hdr = items.findIndex((it) => it.text === 'Alert highlighting');
     assert.equal(items[hdr - 1].messageKey, stem.toLowerCase() + 'SlotIcon', stem + ': above Alert highlighting');
   });
+});
+
+test('Pollen\'s dialog opens on its Icon row, not on a More options with nothing above it', () => {
+  const S = PConf.engine.hydrate(schema, { statusTopLeft: 'pollen' }, BASALT);
+  const html = PConf.engine.renderEditModal(schema, { S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: editSheet('pollen'), selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
+  inOrder(html, ['data-select="pollenSlotIcon"', '>Alert highlighting<']);
+  assert.equal(html.indexOf('<div><button type="button" class="row more-row"'), -1, 'no card opens on its More options');
 });
 
 test('the Icon rows show only on a watch that draws a pick, Day length\'s only for a Day length slot', () => {
