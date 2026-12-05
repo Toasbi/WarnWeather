@@ -1,6 +1,6 @@
 // src/pkjs/weather/domain/provider-readings.js — ES5, watch runtime and settings page.
 //
-// What each weather provider serves, in one table. A forecast is made of fourteen readings,
+// What each weather provider serves, in one table. A forecast is made of fifteen readings,
 // each the mapped key (forecast-model.js MAPPED_KEYS) that one provider fills; per provider the
 // table says which readings it sends, which setting holds its API key, the area it covers and
 // how many requests one of its fetches makes. test/weather/domain/provider-readings.test.js
@@ -12,10 +12,11 @@
 (function () {
     var openMeteoModels = typeof require !== 'undefined' ? require('./open-meteo-models.js') : window.OpenMeteoModels;
     // The readings, in the order the settings list them, each with the mapped key one provider
-    // fills for it: first the three of the moment, then the forecast's hourly series.
+    // fills for it: first the four of the moment, then the forecast's hourly series.
     // Each provider computes its own feels-like from its own hours' temperature, humidity and
-    // wind (forecast-model.js adoptMapped), so the feels-like inputs, which no forecast keeps,
-    // belong to none. Neither do startTime and sunTimes: a forecast starts where the Provider's
+    // wind (forecast-model.js adoptMapped), so the feels-like inputs no forecast keeps (the
+    // hourly humidity and the wind now) belong to none; the humidity now is kept, for the
+    // Humidity slot. Neither do startTime and sunTimes: a forecast starts where the Provider's
     // does, and the sun times ride with it.
     // `now`: a value of the moment, which has no hours (forecast-model.js HOURLY_KEYS holds the
     // others' keys). `drawnOnly`: a reading only some screens draw, which a fetch asks for and
@@ -25,6 +26,7 @@
         { id: 'currentTemp', key: 'currentTemp', now: true },
         { id: 'currentFeels', key: 'currentFeels', now: true },
         { id: 'condition', key: 'currentCondition', now: true },
+        { id: 'humidity', key: 'currentHumidity', now: true },
         { id: 'temperature', key: 'tempTrend' },
         { id: 'feels', key: 'feelsTrend' },
         { id: 'dew', key: 'dewTrend', drawnOnly: true },
@@ -73,9 +75,9 @@
         openweathermap: { readings: ALL, key: 'owmApiKey', area: null, requests: 1, hours: 48 },
         tomorrowio: { readings: ALL, key: 'tomorrowioApiKey', area: null, requests: 1 },
         wunderground: { readings: ALL, key: null, area: null, requests: 2, hours: 49 },
-        // Yandex's query asks for no dew point, wind direction, cloud cover or air pressure:
-        // a wrong GraphQL field fails the whole query (yandex.js buildQuery).
-        yandex: { readings: without(ALL, ['dew', 'windDir', 'cloud', 'pressure']), key: 'yandexApiKey',
+        // Yandex's query asks for no humidity, dew point, wind direction, cloud cover or air
+        // pressure: a wrong GraphQL field fails the whole query (yandex.js buildQuery).
+        yandex: { readings: without(ALL, ['humidity', 'dew', 'windDir', 'cloud', 'pressure']), key: 'yandexApiKey',
             area: null, requests: 1 }
     };
 

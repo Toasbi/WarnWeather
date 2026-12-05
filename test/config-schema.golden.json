@@ -19442,6 +19442,18 @@
               },
               {
                 "type": "select",
+                "messageKey": "weatherSourceHumidity",
+                "label": "Humidity",
+                "defaultValue": "",
+                "optionsFrom": {
+                  "resolver": "weatherValueSources",
+                  "args": {
+                    "reading": "humidity"
+                  }
+                }
+              },
+              {
+                "type": "select",
                 "messageKey": "weatherSourceTemperature",
                 "label": "Temperature",
                 "defaultValue": "",

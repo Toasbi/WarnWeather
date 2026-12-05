@@ -155,6 +155,9 @@ function buildPayload(forecast, nowEpoch) {
  *            stays off, the dew slot shows '--', the wind slots draw no arrow).
  *   feels  — apparent temperature plus the inputs the feelsFormula resolvers
  *            need (humidity + wind); only feelsTrend/currentFeels are stored.
+ *   humidity — the relative humidity now, in percent (the Humidity slot); the
+ *            feelsFormula resolvers read it too. null when the response names
+ *            none (Yandex's query asks for none).
  *   uv     — the UV series, adopted only when options.fetchUv is on.
  *   condition — the weather condition now (a condition.js id), read off the
  *            moment currentTemp describes; null when the response names none.
@@ -162,13 +165,15 @@ function buildPayload(forecast, nowEpoch) {
  *            in epoch seconds (OpenWeatherMap's daily), which the sun events use
  *            in place of SunCalc's; null when the response names none.
  */
-// The feels-like resolvers' inputs: adoptMapped reads them and never keeps them.
-var FEELS_INPUTS = ['humidityTrend', 'currentHumidity', 'currentWindKmh'];
+// The feels-like resolvers' inputs that adoptMapped reads and never keeps. (The humidity
+// now, which they read too, is kept: its own group.)
+var FEELS_INPUTS = ['humidityTrend', 'currentWindKmh'];
 var MAPPED_KEYS = {
     core: ['tempTrend', 'precipTrend', 'startTime', 'currentTemp'],
     zeroed: ['rainTrend', 'windTrend', 'gustTrend'],
     empty: ['pressureTrend', 'cloudTrend', 'dewTrend', 'windDirTrend'],
     feels: ['feelsTrend', 'currentFeels'].concat(FEELS_INPUTS),
+    humidity: ['currentHumidity'],
     uv: ['uvTrend'],
     condition: ['currentCondition'],
     sun: ['sunTimes']
@@ -178,6 +183,7 @@ MAPPED_KEYS.all = [].concat(
     MAPPED_KEYS.zeroed,
     MAPPED_KEYS.empty,
     MAPPED_KEYS.feels,
+    MAPPED_KEYS.humidity,
     MAPPED_KEYS.uv,
     MAPPED_KEYS.condition,
     MAPPED_KEYS.sun
@@ -218,6 +224,7 @@ function hasKey(obj, key) {
  *            adapter computed Steadman itself, or its API sources no humidity),
  *            with currentFeels copied when present, null when not.
  *            Else feelsTrend [], currentFeels null.
+ *   humidity — a finite number → copied; absent, null or any other value → null.
  *   uv     — options.fetchUv on and uvTrend present → copied; else [].
  *   condition — present and a condition.js id → copied; absent, null or any
  *            other value → null.
@@ -227,8 +234,8 @@ function hasKey(obj, key) {
  * adapter may still skip computing a feels series when options.fetchFeels is
  * off (a pure compute-skip), and Open-Meteo's aux writers (adoptFeels,
  * adoptDewAndDirection, fetchUvInto) run after this and fill in what its main
- * response lacks. humidityTrend/currentHumidity/currentWindKmh are resolver
- * inputs only and are never stored on the instance.
+ * response lacks. humidityTrend/currentWindKmh are resolver inputs only and are
+ * never stored on the instance; currentHumidity is an input and a kept field.
  *
  * @param {Object} target The provider the forecast lands on (reads options and numEntries).
  * @param {Object} mapped An adapter's mapped forecast (keys from MAPPED_KEYS.all).
@@ -283,6 +290,8 @@ function adoptMapped(target, mapped) {
         target.feelsTrend = [];
         target.currentFeels = null;
     }
+    target.currentHumidity = typeof mapped.currentHumidity === 'number' && isFinite(mapped.currentHumidity)
+        ? mapped.currentHumidity : null;
     target.uvTrend = (options.fetchUv && hasKey(mapped, 'uvTrend')) ? mapped.uvTrend : [];
     target.currentCondition = condition.isCondition(mapped.currentCondition) ? mapped.currentCondition : null;
     target.sunTimes = Array.isArray(mapped.sunTimes) ? mapped.sunTimes : null;

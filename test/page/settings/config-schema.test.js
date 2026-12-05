@@ -107,9 +107,10 @@ const EXPECTED_KEYS = [
   'moonSlotLook', 'moonSlotShows', 'moonSlotName',
   // The reading picks (the Weather dialog's Other sources): a provider of its own for each
   // reading; phone-side only.
-  'weatherSourceCurrentTemp', 'weatherSourceCurrentFeels', 'weatherSourceCondition', 'weatherSourceTemperature',
-  'weatherSourceFeels', 'weatherSourceDew', 'weatherSourceRainChance', 'weatherSourceRainAmount', 'weatherSourceWind',
-  'weatherSourceGust', 'weatherSourceWindDir', 'weatherSourceUv', 'weatherSourceCloud', 'weatherSourcePressure',
+  'weatherSourceCurrentTemp', 'weatherSourceCurrentFeels', 'weatherSourceCondition', 'weatherSourceHumidity',
+  'weatherSourceTemperature', 'weatherSourceFeels', 'weatherSourceDew', 'weatherSourceRainChance',
+  'weatherSourceRainAmount', 'weatherSourceWind', 'weatherSourceGust', 'weatherSourceWindDir', 'weatherSourceUv',
+  'weatherSourceCloud', 'weatherSourcePressure',
   'barSource','rainBarColor','provider','openMeteoModel','owmApiKey','yandexApiKey','tomorrowioApiKey','tomorrowioFitBudget','rainbowApiKey','rainbowFitBudget','radarMode','radarProvider','radarColor','radarSky','radarNoRainText','rainCountdownHorizon',
   'layoutPreset','largeGraphFont','forecastHours',
   'forecastAxisNumbers','forecastAxisScale','doubleFlick','viewResetMin','swapClockStatus','configTheme','showQt','vibe','btIcons','telemetryEnabled','onboardingDone','startOnWeatherTab',
