@@ -1,0 +1,67 @@
+'use strict';
+// 3.5.0's test builds offered the Chance of precipitation and the Cloud cover as slots, which went
+// before the release (the owner, 5 Dec: the radar tells the rain better). A slot that holds one is
+// Empty (migrations/status-slots.js emptyRetiredWeatherSlots), as the watch already shows it: without
+// the move the settings page would put the slot's default in its place at the next Save.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const statusSlots = require('../../../../src/pkjs/settings/domain/migrations/status-slots.js');
+const registry = require('../../../../src/pkjs/settings/domain/migrations/registry.js');
+const KEYS = require('../../../../src/pkjs/settings/domain/storage-keys.js');
+const catalog = require('../../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const statusLines = require('../../../../src/pkjs/status-bars/domain/status-lines.js');
+const { decodeLine } = require('../../../helpers/status-line-bytes.js');
+
+const empty = statusSlots.emptyRetiredWeatherSlots;
+
+test.beforeEach((t) => { t.mock.method(console, 'log', () => {}); });
+
+test('a slot that holds the Chance of precipitation or the Cloud cover is Empty, in every bar', () => {
+  assert.deepEqual(statusSlots.RETIRED_SLOT_ITEMS, ['rainChance', 'cloud']);
+  assert.equal(catalog.everySlotKey().length, 21, 'the four bars and bars 4 to 6');
+  catalog.everySlotKey().forEach((key) => {
+    ['rainChance', 'cloud'].forEach((code) => {
+      const blob = { [key]: code };
+      assert.deepEqual(empty(blob), { changed: true, send: false }, key + ' ' + code);
+      assert.deepEqual(blob, { [key]: 'empty' }, key + ' ' + code);
+    });
+  });
+});
+
+test('every other item, the readings\' own settings and every other key stay as they are', () => {
+  const stored = { statusForecastLeft: 'rainAmount', statusForecastMid: 'humidity', statusForecastRight: 'highLow',
+    statusTopLeft: 'empty', secondaryLine: 'cloud', thirdLine: 'precip_prob', weatherSourceCloud: 'metno',
+    weatherSourceRainChance: 'openmeteo', provider: 'rainChance', statusTopRightCountdown: 'cloud' };
+  const blob = Object.assign({}, stored);
+  assert.deepEqual(empty(blob), { changed: false, send: false });
+  assert.deepEqual(blob, stored, 'the graph keeps its lines and their sources');
+});
+
+test('it runs once more to no effect, and never trips over an odd value', () => {
+  const blob = { statusTopLeft: 'cloud', statusRadarMid: 'rainChance', statusBar5Right: 'cloud' };
+  empty(blob);
+  assert.deepEqual(blob, { statusTopLeft: 'empty', statusRadarMid: 'empty', statusBar5Right: 'empty' });
+  assert.deepEqual(empty(blob), { changed: false, send: false });
+  assert.deepEqual(empty({ statusTopRight: null, statusTopMid: 7, statusTopLeft: 'constructor' }),
+    { changed: false, send: false });
+});
+
+test('the line bakes as it did: the watch already showed the slot empty', () => {
+  const before = { statusTopLeft: 'cloud', statusTopMid: 'date', statusTopRight: 'rainChance' };
+  const after = Object.assign({}, before);
+  empty(after);
+  const bake = (settings) => statusLines.buildStatusLines({ CITY: 'Bonn', SUN_EVENTS: [1, 0, 0, 0, 0],
+    CURRENT_CLOUD: 60, CURRENT_RAIN_CHANCE: 30 }, settings, { platform: 'basalt' },
+  new Date(2026, 11, 5, 12, 0, 0), {}).STATUS_LINE_3_UINT8;
+  assert.deepEqual(bake(after), bake(before));
+  assert.deepEqual([decodeLine(bake(after))[0].kind, decodeLine(bake(after))[2].kind],
+    [catalog.KINDS.EMPTY, catalog.KINDS.EMPTY]);
+});
+
+test('the ledger runs it after the app slots\' move, marks it at once and counts it reset-safe', () => {
+  const at = registry.findIndex((entry) => entry.key === KEYS.RETIRED_WEATHER_SLOTS_MIGRATION_KEY);
+  assert.equal(registry[at].key, 'v3.5.0_retired_weather_slots_migration');
+  assert.equal(registry[at - 1].key, KEYS.APP_SLOTS_MIGRATION_KEY);
+  assert.equal(registry[at].run, empty);
+  assert.deepEqual([registry[at].markOn, registry[at].markOnReset], ['now', true]);
+});

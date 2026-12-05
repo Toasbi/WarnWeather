@@ -212,7 +212,7 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   // phase slot's dialog. statusBoldAll: Bold values, the first card on the Status bars and the
   // Alerts tabs (one builder). The five alert kinds' Bold: in the slot's dialog and the alert's,
   // one ladder for both (one builder, alerts-schema.js kindBoldRow). threshTempBoldMode,
-  // threshDewBoldMode and threshConditionBoldMode: the Bold the five weather slots take with
+  // threshDewBoldMode and threshConditionBoldMode: the Bold the three weather slots take with
   // their glyph, in the kind's dialog and in each of theirs (schema.js sharedBoldRow).
   const ALERT_BOLD = ALERT_STEMS.map((stem) => 'thresh' + stem + 'BoldMode');
   const LOOK_ICON = slotCatalog.everySlotKey().reduce((keys, slotKey) => {
@@ -229,9 +229,9 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
     'unexpected duplicates: ' + dups.join(','));
   LOOK_ICON.forEach((k) => assert.equal(counts[k], 1 + appSlots.codes().length,
     k + ': in the slot\'s Plugin value dialog and in its dialog of each app slot'));
-  assert.deepEqual([counts.threshTempBoldMode, counts.threshDewBoldMode, counts.threshConditionBoldMode], [2, 2, 4],
+  assert.deepEqual([counts.threshTempBoldMode, counts.threshDewBoldMode, counts.threshConditionBoldMode], [2, 2, 2],
     'the Temperature\'s Bold with Today\'s high and low, the Dew point\'s with Humidity, the Weather condition\'s with '
-    + 'the precipitation\'s chance and amount and the Cloud cover');
+    + 'Precipitation amount');
   assert.equal(counts.statusBoldAll, 2, 'Bold values, on the Status bars and Alerts tabs');
   ALERT_BOLD.forEach((k) => assert.equal(counts[k], 2, k + ': in the slot\'s dialog and the alert\'s'));
   const slotCount = slotCatalog.ALL_LINES.reduce((n, line) => n + line.slots.length, 0);
@@ -2174,7 +2174,7 @@ test('Status bars tab (id watch): the Bold card, Your status bars, then each bar
   // slot', kind 16) serves both of its looks. The phone battery has one 'Phone battery
   // slot' per slot instead of one per kind, since its Look is each slot's own; each serves
   // BOTH phone-battery kinds (18 and 19, the Icon + text and the Text look), which share
-  // key 'PhoneBattery'. The weather condition slot's dialog follows, then the five weather slots
+  // key 'PhoneBattery'. The weather condition slot's dialog follows, then the three weather slots
   // that take another kind's Bold, in the slot list's order (schema.js sharingSlotSheets), then
   // the Plugin value's: one that each slot opens for itself (sheetArgs), as its source is each
   // slot's own. Its Add values, which opens over it, follows; then the app slots' dialogs, each a
@@ -2186,10 +2186,10 @@ test('Status bars tab (id watch): the Bold card, Your status bars, then each bar
       'Date slot', 'Calendar week slot', 'City slot', 'Date countdown slot',
       'Heart rate slot', 'Watch battery slot', 'Dew point slot']
       .concat(Array(SLOT_DIALOGS).fill('Phone battery slot'), ['Weather condition slot',
-        'Today\'s high and low slot', 'Humidity slot', 'Chance of precipitation slot', 'Precipitation amount slot',
-        'Cloud cover slot', 'Plugin value slot', 'Add values'],
+        'Today\'s high and low slot', 'Humidity slot', 'Precipitation amount slot', 'Plugin value slot',
+        'Add values'],
       appSlots.codes().map((code) => slotCatalog.byCode(code).label + ' slot')),
-    'bold-only slot sheets follow, in wire-id order, then the condition slot\'s, the five that share a Bold, the '
+    'bold-only slot sheets follow, in wire-id order, then the condition slot\'s, the three that share a Bold, the '
     + 'Plugin value\'s, which has no kind, and its Add values, then the app slots\'');
   assert.deepEqual(appSlots.codes().map((code) => slotCatalog.byCode(code).label), ['Weather station', 'Tide', 'Next event', 'Smart home',
     'Stock'],
@@ -2621,8 +2621,8 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   // that each slot opens for itself (sheetArgs), the others one per kind.
   const SLOT_KEYS = slotCatalog.everySlotKey();
   const APP_SHEETS = appSlots.codes().map((code) => slotCatalog.editSheet(code));
-  assert.equal(sheets.length, 26 + SLOT_KEYS.length + APP_SHEETS.length,
-    'one edit sheet per boldable slot kind (8 threshold + 11 bold-only), the Moon phase\'s, the five weather slots\' '
+  assert.equal(sheets.length, 24 + SLOT_KEYS.length + APP_SHEETS.length,
+    'one edit sheet per boldable slot kind (8 threshold + 11 bold-only), the Moon phase\'s, the three weather slots\' '
     + 'that share a Bold, the phone battery\'s one per slot, the Plugin value\'s and each app slot\'s');
   assert.deepEqual(sheets.map((s) => s.sheetId),
     ['threshAqi', 'threshPollen', 'threshWind', 'threshGust', 'threshUv',
@@ -2630,7 +2630,7 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
       'threshTemp', 'threshPressure', 'threshSun', 'threshMoon', 'threshDate', 'threshWeek',
       'threshCity', 'threshCountdown', 'threshHr', 'threshBatteryPct', 'threshDew']
       .concat(SLOT_KEYS.map((k) => slotCatalog.editSheet('phoneBattery', k)), ['threshCondition', 'threshHighLow',
-        'threshHumidity', 'threshRainChance', 'threshRainAmount', 'threshCloud', slotCatalog.editSheet('pluginValue')],
+        'threshHumidity', 'threshRainAmount', slotCatalog.editSheet('pluginValue')],
         APP_SHEETS),
     'sheet ids follow the thresh<Stem> convention the slot resolver derives, a slot\'s own after it');
   // The On demand sheets (the side lists' section + 10 item sheets) moved with the alerts
@@ -3060,26 +3060,21 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
   [true, true, false, false, false, true]);
 });
 
-// The five weather slots from the Provider's other readings take the Bold of the item whose glyph
+// The three weather slots from the Provider's other readings take the Bold of the item whose glyph
 // they draw (the catalog's boldKind): each has a dialog of its own, which says what it shows and
 // holds that Bold row alone, whose hint names every slot it applies to, in the kind's dialog too.
-test('the five weather slots\' dialogs: what each shows, then the Bold it shares with its glyph\'s kind', () => {
+test('the three weather slots\' dialogs: what each shows, then the Bold it shares with its glyph\'s kind', () => {
   const TEMP = 'Applies to every slot that shows Temperature/feels like or Today\'s high and low.';
   const DEW = 'Applies to every slot that shows Dew point or Humidity.';
-  const CONDITION = 'Applies to every slot that shows Weather condition, Chance of precipitation, Precipitation '
-    + 'amount, or Cloud cover.';
+  const CONDITION = 'Applies to every slot that shows Weather condition or Precipitation amount.';
   const DIALOGS = {
     highLow: ['threshHighLow', 'Today\'s high and low slot', 'threshTempBoldMode', TEMP,
       'Shows today\'s high and low temperature, like <b>21°/11°</b>. It covers the whole day, including the hours '
       + 'that have passed.'],
     humidity: ['threshHumidity', 'Humidity slot', 'threshDewBoldMode', DEW,
       'Shows the relative humidity now, like <b>56%</b>.'],
-    rainChance: ['threshRainChance', 'Chance of precipitation slot', 'threshConditionBoldMode', CONDITION,
-      'Shows the chance of rain, snow, or other precipitation this hour, like <b>30%</b>.'],
     rainAmount: ['threshRainAmount', 'Precipitation amount slot', 'threshConditionBoldMode', CONDITION,
-      'Shows the precipitation forecast for this hour, in millimeters, like <b>0.2mm</b>.'],
-    cloud: ['threshCloud', 'Cloud cover slot', 'threshConditionBoldMode', CONDITION,
-      'Shows how much of the sky is cloudy now, like <b>60%</b>.']
+      'Shows the precipitation forecast for this hour, in millimeters, like <b>0.2mm</b>.']
   };
   const resolve = PConf.sheetResolvers.get('statusSlotEditSheet');
   const basalt = platform.computeEnv({ platform: 'basalt' });
@@ -3097,10 +3092,8 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
       ['Bold', [['Off', 'off'], ['Always', 'always']], 'off', hint, undefined], code + ': its hint names every slot');
   });
   // The notes on where a reading can be missing, each only while it is (weather-sources-page.js
-  // weatherFeed): the chance's where Met.no sends it, the graph's chance line's note
-  // (forecast-metrics.js GAPS), the amount's where the weather model has none
-  // (weather-sources-page.test.js shows them). Humidity has none: Open-Meteo fills it where the
-  // Provider has none, as it fills DWD's UV.
+  // weatherFeed): the amount's where the weather model has none (weather-sources-page.test.js shows
+  // it). Humidity has none: Open-Meteo fills it where the Provider has none, as it fills DWD's UV.
   const notes = (code) => (sheetById(DIALOGS[code][0]).introNotes || []).map((n) => n.showWhen || null);
   assert.deepEqual(notes('highLow'), [null, { when: 'saverPastMidnight' }],
     'the high and low\'s note, always, and on tomorrow\'s pair while the Battery saver hours run past midnight');
@@ -3110,11 +3103,8 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
     + 'their start the slot shows tomorrow\'s high and low with <b>»</b>, like <b>»18°/6°</b>.');
   assert.deepEqual(notes('humidity'), []);
   assert.deepEqual(notes('rainAmount'), [{ when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } }]);
-  assert.deepEqual(notes('rainChance'), [{ when: 'weatherFeed', args: { reading: 'rainChance', provider: 'metno' } }]);
-  assert.equal(sheetById('threshRainChance').introNotes[0].text,
-    require('../../../src/pkjs/page/forecast-graphs/forecast-metrics.js').gapOf('metno').note);
-  assert.equal(sheetById('threshRainChance').introNotes[0].text, 'Not available with Met.no outside the Nordics.');
-  assert.deepEqual(notes('cloud'), [], 'every Provider sends it, or Open-Meteo fills it');
+  // The Chance of precipitation and the Cloud cover were slots in 3.5.0's test builds: no dialog is left of them.
+  ['threshRainChance', 'threshCloud'].forEach((id) => assert.equal(sheetById(id), undefined, id));
   // The kinds' own dialogs: the same row, the same hint.
   [['threshTemp', 'threshTempBoldMode', TEMP], ['threshDew', 'threshDewBoldMode', DEW],
     ['threshCondition', 'threshConditionBoldMode', CONDITION]].forEach(([id, key, hint]) => {

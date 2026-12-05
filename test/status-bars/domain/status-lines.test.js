@@ -777,8 +777,8 @@ function slotOfLine(bytes, index) {
     text: Buffer.from(bytes.slice(off + 3, off + 3 + bytes[off + 2])).toString('utf8') };
 }
 
-test('the five weather slots pack as TEXT under the glyph whose Bold they take; none on aplite', () => {
-  const settings = { statusRadarLeft: 'highLow', statusRadarMid: 'humidity', statusRadarRight: 'rainChance',
+test('the three weather slots pack as TEXT under the glyph whose Bold they take; none on aplite', () => {
+  const settings = { statusRadarLeft: 'highLow', statusRadarMid: 'humidity', statusRadarRight: 'rainAmount',
     temperatureUnits: 'c' };
   const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, CURRENT_RAIN_CHANCE: 30,
     CURRENT_RAIN_AMOUNT: 2, CURRENT_CLOUD: 60 };
@@ -788,10 +788,12 @@ test('the five weather slots pack as TEXT under the glyph whose Bold they take; 
     return [0, 1, 2].map((i) => slotOfLine(bytes, i));
   };
   assert.deepEqual(line(settings), [{ kind: K.TEXT, icon: I.TEMP, text: '21/11' },
-    { kind: K.TEXT, icon: I.DEWPOINT, text: '56%' }, { kind: K.TEXT, icon: I.COND_RAIN, text: '30%' }]);
-  assert.deepEqual(line(Object.assign({}, settings, { statusRadarLeft: 'rainAmount', statusRadarMid: 'cloud',
-    statusRadarRight: 'highLow' })), [{ kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' },
-    { kind: K.TEXT, icon: I.COND_CLOUD, text: '60%' }, { kind: K.TEXT, icon: I.TEMP, text: '21/11' }]);
+    { kind: K.TEXT, icon: I.DEWPOINT, text: '56%' }, { kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' }]);
+  // The Chance of precipitation and the Cloud cover are no slots: a slot that still holds one packs
+  // Empty, as the watch showed it before the migration emptied it.
+  assert.deepEqual(line(Object.assign({}, settings, { statusRadarLeft: 'rainChance', statusRadarMid: 'cloud' })),
+    [{ kind: K.EMPTY, icon: I.NONE, text: '' }, { kind: K.EMPTY, icon: I.NONE, text: '' },
+      { kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' }]);
   const aplite = statusLines.packLine(catalog.LINES[1], payload, settings,
     { platform: 'aplite', color: false, health: false }, null, bakeEnv(NOW));
   assert.deepEqual(aplite, [K.EMPTY, I.NONE, 0, K.EMPTY, I.NONE, 0, K.EMPTY, I.NONE, 0]);

@@ -686,8 +686,8 @@ function thresholdKind(field, value) {
 
 // The kinds whose Bold other items take (the catalog's boldKind), as the watch bolds a text slot
 // by its icon: Day length and the Moon phase take Sunrise/sunset's, Today's high and low the
-// Temperature's, Humidity the Dew point's, and the precipitation's chance and amount and the Cloud
-// cover the Weather condition's. One Bold row sets the kind and every item that takes it.
+// Temperature's, Humidity the Dew point's, and Precipitation amount the Weather condition's. One
+// Bold row sets the kind and every item that takes it.
 /**
  * The Bold row a kind shares with the items that take its Bold (the catalog's boldSharers), in
  * its own dialog and in theirs. One setting, so its hint names every slot it applies to by the
@@ -703,7 +703,7 @@ function sharedBoldRow(code) {
         {hint: 'Applies to every slot that shows ' + andList(names, 'or') + '.'});
 }
 
-// The dialogs of the five weather slots that take another kind's Bold, each its own (the catalog's
+// The dialogs of the three weather slots that take another kind's Bold, each its own (the catalog's
 // sheet, which blocks.js statusSlotEditSheet opens): what the slot shows, a note on where its
 // reading can be missing, each only while it is (schema-gates.js feedWhen: where the reading comes
 // from with the settings), and the high and low's on what it covers and, while the Battery saver
@@ -726,22 +726,7 @@ function sharingSlotSheet(code, intro, notes) {
     return dialog;
 }
 /**
- * The Chance of precipitation dialog's notes: where the chance comes from a weather service that
- * leaves it out in places (forecast-metrics.js GAPS: Met.no outside the Nordics), the note the
- * graph's chance line has there (forecast-hints.js forecastMetricHint).
- * @returns {Array<{text: string, showWhen: Object}>} One per such service.
- */
-function chanceGapNotes() {
-    return ['metno'].map(function (provider) {
-        var gap = FORECAST_METRICS.gapOf(provider);
-        if (!gap || gap.metrics.indexOf('precip_prob') === -1) {
-            throw new Error('schema: ' + provider + ' leaves out no chance of precipitation');
-        }
-        return {showWhen: feedWhen('rainChance', provider), text: gap.note};
-    });
-}
-/**
- * @returns {Object[]} The five sheets, in the slot list's order.
+ * @returns {Object[]} The three sheets, in the slot list's order.
  */
 function sharingSlotSheets() {
     return [
@@ -758,16 +743,13 @@ function sharingSlotSheets() {
                 + 'high and low with <b>»</b>, like <b>»18°/6°</b>.'
         }]),
         sharingSlotSheet('humidity', 'Shows the relative humidity now, like <b>56%</b>.'),
-        sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like '
-            + '<b>30%</b>.', chanceGapNotes()),
         sharingSlotSheet('rainAmount', 'Shows the precipitation forecast for this hour, in millimeters, like '
             + '<b>0.2mm</b>.', [{
             showWhen: feedWhen('rainAmount', ''),
             text: 'The Open-Meteo weather model you selected doesn\'t send the precipitation amount, so the slot '
                 + 'shows <b>--</b>. To show it, select a source for Precipitation amount in ' + DATA_SOURCES_LINK
                 + '.'
-        }]),
-        sharingSlotSheet('cloud', 'Shows how much of the sky is cloudy now, like <b>60%</b>.')
+        }])
     ];
 }
 
@@ -2458,7 +2440,7 @@ module.exports = {
             type: 'staticText',
             textFrom: {resolver: 'conditionList'}
         }])
-        // The five weather slots that take the Temperature's, the Dew point's or the Weather
+        // The three weather slots that take the Temperature's, the Dew point's or the Weather
         // condition's Bold, each with a dialog of its own (sharingSlotSheets).
         ], sharingSlotSheets(),
         // The Plugin value's dialog, which each slot opens for itself (sheetArgs): the plugin,

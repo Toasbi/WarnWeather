@@ -181,9 +181,8 @@
     }
 
     /**
-     * A percentage slot's text (Humidity, Chance of precipitation, Cloud cover): the whole
-     * number and its '%', which says what the number is, as the phone battery's does. At most
-     * '100%', 4 bytes, so it fits every slot.
+     * A percentage slot's text (Humidity, Phone battery): the whole number and its '%', which says
+     * what the number is. At most '100%', 4 bytes, so it fits every slot.
      * @param {number} v The percentage.
      * @returns {string} e.g. '83%'
      */
@@ -193,7 +192,7 @@
 
     /**
      * The Precipitation amount slot's text: this hour's millimetres to a tenth, and 'mm', which
-     * tells it from the chance beside the same rain cloud (the app has no precipitation unit).
+     * says what the number beside the rain cloud is (the app has no precipitation unit).
      * Glued to the number like '12kph' and '1013hPa'. At most '25.5mm' (the byte's cap), 6 bytes.
      * @param {number} tenths Tenths of a millimetre (a RAIN_TREND_UINT8 byte).
      * @returns {string} e.g. '1.2mm', '0mm' for none

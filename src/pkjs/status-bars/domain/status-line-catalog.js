@@ -101,16 +101,18 @@
     // parentheses mean a unit ('Air pressure (hPa)', 'Air quality (AQI)'), not a list of
     // modes.
     { code: 'temp', label: 'Temperature/feels like', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather' },
-    // Five weather slots from the Provider's own readings, in the order the Weather group lists
-    // them: today's high and low (day-peaks.js TEMP_DAY_RANGE), the humidity now, this
-    // hour's chance and amount of precipitation and the cloud cover now. Each takes the Bold of
-    // the item whose glyph it draws (boldKind), as the watch bolds a text slot by its icon
-    // (status_threshold.c): the thermometer the Temperature slot's, the droplets the Dew point
-    // slot's, the rain cloud and the cloud the Weather condition slot's. Their short forms on the
-    // watch follow the glyph too (status_short_text.h): the high and low drops its last degree, the
-    // humidity has none, and the other three keep the glyph alone. Each has a dialog of its own
-    // (sheet), which says what it shows and holds the Bold row it shares. Not on aplite, whose
-    // feature set is frozen.
+    // Three weather slots from the Provider's own readings, in the order the Weather group lists
+    // them: today's high and low (day-peaks.js TEMP_DAY_RANGE), the humidity now and this hour's
+    // amount of precipitation. Each takes the Bold of the item whose glyph it draws (boldKind),
+    // as the watch bolds a text slot by its icon (status_threshold.c): the thermometer the
+    // Temperature slot's, the droplets the Dew point slot's, the rain cloud the Weather condition
+    // slot's. Their short forms on the watch follow the glyph too (status_short_text.h): the high
+    // and low drops its last degree, the humidity has none, and the amount keeps the glyph alone.
+    // Each has a dialog of its own (sheet), which says what it shows and holds the Bold row it
+    // shares. Not on aplite, whose feature set is frozen. The chance of precipitation and the
+    // cloud cover were slots too in 3.5.0's test builds, and are no more (the owner, 5 Dec: the
+    // radar tells the rain better); a slot that held one is Empty
+    // (settings/domain/migrations/status-slots.js emptyRetiredWeatherSlots).
     { code: 'highLow', label: 'Today\'s high and low', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',
       notAplite: true, boldKind: 'temp', sheet: 'HighLow' },
     { code: 'humidity', label: 'Humidity', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather',
@@ -122,12 +124,8 @@
     { code: 'wind', label: 'Wind speed', kind: KINDS.TEXT, icon: ICONS.WIND, category: 'weather' },
     { code: 'gust', label: 'Wind gusts', kind: KINDS.TEXT, icon: ICONS.GUST, category: 'weather' },
     { code: 'pressure', label: 'Air pressure (hPa)', kind: KINDS.TEXT, icon: ICONS.PRESSURE, category: 'weather' },
-    { code: 'rainChance', label: 'Chance of precipitation', kind: KINDS.TEXT, icon: ICONS.COND_RAIN,
-      category: 'weather', notAplite: true, boldKind: 'condition', sheet: 'RainChance' },
     { code: 'rainAmount', label: 'Precipitation amount', kind: KINDS.TEXT, icon: ICONS.COND_RAIN,
       category: 'weather', notAplite: true, boldKind: 'condition', sheet: 'RainAmount' },
-    { code: 'cloud', label: 'Cloud cover', kind: KINDS.TEXT, icon: ICONS.COND_CLOUD, category: 'weather',
-      notAplite: true, boldKind: 'condition', sheet: 'Cloud' },
     // No '/day max' suffix any more: the edit sheet's Now / Day max / Both pills pick
     // what prints, and wind, gusts and AQI carry the same modes without one either.
     { code: 'uv', label: 'UV index', kind: KINDS.TEXT, icon: ICONS.UV, category: 'weather' },
@@ -435,7 +433,7 @@
    * drawn, forecast-series.js's needsAqi / needsPollen and dayPeakCodes, dayMaxInUse) asking
    * whether a code is on screen anywhere, and a flavor moves one of those: air quality sits in
    * the top row's corner on emery and in its left slot elsewhere. So a slot on a bar no screen
-   * shows, or one this watch can't show (a Cloud cover stored on aplite), fetches nothing, and
+   * shows, or one this watch can't show (a Humidity stored on aplite), fetches nothing, and
    * an unset slot fetches what the watch draws in it.
    * @param {Object} settings Clay settings blob
    * @param {?Object} [env] platform env (omitted: capable, the base flavor)

@@ -69,12 +69,10 @@
         dewF: 48.2,
         highF: 69.8,
         lowF: 51.8,
-        // The humidity now, this hour's chance of precipitation and its amount in tenths of a mm
-        // (0.2 mm), and the cloud cover now: a dry, partly cloudy afternoon.
+        // The humidity now and this hour's precipitation amount in tenths of a mm (0.2 mm): a dry,
+        // partly cloudy afternoon.
         humidity: 56,
-        rainChance: 30,
         rainAmount: 2,
-        cloud: 60,
         // A partly cloudy afternoon.
         condition: condition.names('partly', false),
         // The days the watch battery has left, as another app estimates them.
@@ -298,13 +296,10 @@
         case 'dew':
             return slotText.withUnit(slotText.formatTemp(SAMPLE.dewF, S),
                 slotText.unitEnabled(S, 'dewSlotUnit') ? slotText.DEGREE : '', cap);
-        // The five from the Provider's other readings, as status-lines.js formatValue prints them.
+        // The three from the Provider's other readings, as status-lines.js formatValue prints them.
         case 'highLow':
             return slotText.highLowText(slotText.formatTemp(SAMPLE.highF, S), slotText.formatTemp(SAMPLE.lowF, S), cap);
-        case 'humidity':
-        case 'rainChance':
-        case 'cloud':
-            return slotText.percentText(SAMPLE[code]);
+        case 'humidity': return slotText.percentText(SAMPLE.humidity);
         case 'rainAmount': return slotText.rainAmountText(SAMPLE.rainAmount);
         // By the slot's Shows, its evening's turn: the sunset, or the dusk after it (slot-text.js
         // sunEvening), today.
@@ -509,7 +504,7 @@
     /**
      * Whether a slot's glyph is one of the weather condition's (status_line.h
      * status_icon_is_weather_glyph): the condition's own, the city's weather icon, and the glyph
-     * an item draws from them (the catalog's icon: the rain cloud, the cloud).
+     * an item draws from them (the catalog's icon: the precipitation amount's rain cloud).
      * @param {string} code The slot's item.
      * @returns {boolean}
      */
@@ -529,9 +524,9 @@
     function slotCell(c) {
         // (c.text is the text the watch shows: watchSlots swapped in the short forms.)
         var arrow = c.arrow ? '<span class="sbp-arr" aria-hidden="true">↗</span>' : '';
-        // The weather icons (the condition's, the city's, and the condition's glyphs the
-        // precipitation and the cloud cover draw) are detailed: a size up from the other glyphs,
-        // so they read as well beside their text.
+        // The weather icons (the condition's, the city's, and the condition's rain cloud the
+        // precipitation amount draws) are detailed: a size up from the other glyphs, so they read
+        // as well beside their text.
         var wx = weatherIcon(c.code);
         var lead = c.icon ? '<span class="sbp-ico' + (wx ? ' sbp-wx' : '') + '" aria-hidden="true">' + c.icon
             + '</span>' : '';

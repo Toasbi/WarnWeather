@@ -119,7 +119,7 @@ test('a tip shows only where its feature can be used', () => {
   // Alerts tab (platform.js isOnDemandPlatform: a watch the page cannot name reads as capable).
   const sky = (env) => shows('skySlots', env);
   const { isOnDemandPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
-  const SLOTS = ['highLow', 'humidity', 'rainChance', 'rainAmount', 'cloud', 'dayLength', 'moon'];
+  const SLOTS = ['highLow', 'humidity', 'rainAmount', 'dayLength', 'moon'];
   [{ platform: 'basalt', plugins: false }, { platform: 'chalk' }, { platform: 'diorite' },
     { platform: 'emery', plugins: true }, { platform: 'flint' }, {}].forEach((env) => {
     assert.equal(sky(env), true, JSON.stringify(env));
@@ -338,12 +338,13 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.title, 'New weather, sun, and moon slots');
   const label = (code) => catalog.byCode(code).label;
   const named = (code) => label(code).charAt(0).toLowerCase() + label(code).slice(1);
-  // The slots of their own, as the slot lists name them, the chance and the amount of
-  // precipitation as one.
-  assert.deepEqual([label('rainChance'), label('rainAmount')], ['Chance of precipitation', 'Precipitation amount']);
+  // The slots of their own, as the slot lists name them; the Chance of precipitation and the Cloud
+  // cover are no slots, so the tip names neither.
+  assert.equal(label('rainAmount'), 'Precipitation amount');
   assert.equal(tip.html.indexOf('Status bars can show ' + named('highLow') + ', ' + named('humidity')
-    + ', chance and amount of precipitation, ' + named('cloud') + ', ' + named('moon') + ', and '
-    + named('dayLength') + '.'), 0, tip.html);
+    + ', ' + named('rainAmount') + ', ' + named('moon') + ', and ' + named('dayLength') + '.'), 0, tip.html);
+  assert.deepEqual([catalog.byCode('rainChance'), catalog.byCode('cloud')], [null, null]);
+  assert.deepEqual([/chance/i.test(tip.html), /cloud/i.test(tip.html)], [false, false], tip.html);
   // The Sun dialog's Shows row names dawn and dusk, which a Sunrise/sunset slot's Edit opens.
   const [showsRow] = nodes((node) => node.messageKey === catalog.sunShowsKey('@'), schema.tabs.find((t) => t.id === 'watch'));
   const twilight = showsRow.options.find((option) => option[1] === 'twilight')[0];

@@ -169,5 +169,10 @@ module.exports = [
     // Plugin value slot did. Reset-safe: the blob a reset seeds holds no Plugin value slot, and one
     // the page saves before the next boot is the user's pick.
     { key: KEYS.APP_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
-      run: statusSlots.moveAppValuesIntoAppSlots }
+      run: statusSlots.moveAppValuesIntoAppSlots },
+    // 3.5.0 too: a slot that holds the Chance of precipitation or the Cloud cover, which the
+    // release's test builds offered, is Empty. Asks for no send: the watch already shows it empty.
+    // Reset-safe: the blob a reset seeds holds neither, and the page no longer offers them.
+    { key: KEYS.RETIRED_WEATHER_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: statusSlots.emptyRetiredWeatherSlots }
 ];

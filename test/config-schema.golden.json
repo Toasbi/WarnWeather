@@ -9831,7 +9831,7 @@
                 "type": "segmented",
                 "messageKey": "threshConditionBoldMode",
                 "label": "Bold",
-                "hint": "Applies to every slot that shows Weather condition, Chance of precipitation, Precipitation amount, or Cloud cover.",
+                "hint": "Applies to every slot that shows Weather condition or Precipitation amount.",
                 "defaultValue": "off",
                 "options": [
                   [
@@ -9949,54 +9949,6 @@
           },
           {
             "sheetOnly": true,
-            "sheetId": "threshRainChance",
-            "showWhen": {
-              "env": "thresholds"
-            },
-            "title": "Chance of precipitation slot",
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshConditionBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Weather condition, Chance of precipitation, Precipitation amount, or Cloud cover.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              }
-            ],
-            "intro": "Shows the chance of rain, snow, or other precipitation this hour, like <b>30%</b>.",
-            "introNotes": [
-              {
-                "showWhen": {
-                  "when": "weatherFeed",
-                  "args": {
-                    "reading": "rainChance",
-                    "provider": "metno"
-                  }
-                },
-                "text": "Not available with Met.no outside the Nordics."
-              }
-            ],
-            "pinBlock": "statusBarsPreview"
-          },
-          {
-            "sheetOnly": true,
             "sheetId": "threshRainAmount",
             "showWhen": {
               "env": "thresholds"
@@ -10007,7 +9959,7 @@
                 "type": "segmented",
                 "messageKey": "threshConditionBoldMode",
                 "label": "Bold",
-                "hint": "Applies to every slot that shows Weather condition, Chance of precipitation, Precipitation amount, or Cloud cover.",
+                "hint": "Applies to every slot that shows Weather condition or Precipitation amount.",
                 "defaultValue": "off",
                 "options": [
                   [
@@ -10041,42 +9993,6 @@
                 "text": "The Open-Meteo weather model you selected doesn't send the precipitation amount, so the slot shows <b>--</b>. To show it, select a source for Precipitation amount in <button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\">Setup › Data sources</button>."
               }
             ],
-            "pinBlock": "statusBarsPreview"
-          },
-          {
-            "sheetOnly": true,
-            "sheetId": "threshCloud",
-            "showWhen": {
-              "env": "thresholds"
-            },
-            "title": "Cloud cover slot",
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshConditionBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Weather condition, Chance of precipitation, Precipitation amount, or Cloud cover.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              }
-            ],
-            "intro": "Shows how much of the sky is cloudy now, like <b>60%</b>.",
             "pinBlock": "statusBarsPreview"
           },
           {

@@ -577,8 +577,10 @@ test('where a reading comes from: its pick, the Provider, Open-Meteo\'s fill, or
   assert.equal(feed(ALADIN, 'rainAmount'), '', 'a weather model without an amount');
   assert.equal(feed(Object.assign({ weatherSourceRainAmount: 'metno' }, ALADIN), 'rainAmount'), 'metno');
   assert.equal(feed({ provider: 'yandex' }, 'cloud'), '', 'a cloud cover nothing draws is not filled');
-  assert.equal(feed({ provider: 'yandex', statusForecastMid: 'cloud' }, 'cloud'), 'openmeteo',
-    'the Cloud cover slot draws it, so Open-Meteo fills it');
+  assert.equal(feed({ provider: 'yandex', statusForecastMid: 'cloud' }, 'cloud'), '',
+    'nor one a slot holds: the Cloud cover slot is no more');
+  assert.equal(feed({ provider: 'yandex', secondaryLine: 'cloud' }, 'cloud'), 'openmeteo',
+    'the line draws it, so Open-Meteo fills it');
   assert.equal(page.readingFeed({ provider: 'constructor' }, BASALT, 'humidity'), null, 'a Provider the page doesn\'t know');
   assert.deepEqual([page.feedIs({ provider: 'yandex' }, BASALT, { reading: 'humidity', provider: '' }),
     page.feedIs({ provider: 'yandex' }, BASALT, { reading: 'humidity', provider: 'yandex' })], [true, false]);
@@ -601,11 +603,4 @@ test('the Precipitation amount dialog says where to pick a source while the weat
   assert.deepEqual(notes(Object.assign({ weatherSourceRainAmount: 'metno' }, ALADIN), 'threshRainAmount'),
     [false, false], 'a pick brings it');
   assert.deepEqual(notes({ provider: 'openmeteo' }, 'threshRainAmount'), [false, false]);
-  // The chance from Met.no: the graph's chance line's note (forecast-metrics.js GAPS).
-  const GAP_NOTE = 'Not available with Met.no outside the Nordics.';
-  const gap = (over) => bootGeneratedPage(Object.assign({}, NONE, over), 'basalt').openTabSheet('watch', 'threshRainChance')
-    .indexOf(GAP_NOTE) !== -1;
-  assert.deepEqual([gap({ provider: 'metno' }), gap({ provider: 'openmeteo' }),
-    gap({ provider: 'metno', weatherSourceRainChance: 'openmeteo' })], [true, false, false],
-    'Met.no\'s chance, not another\'s, nor a pick\'s');
 });
