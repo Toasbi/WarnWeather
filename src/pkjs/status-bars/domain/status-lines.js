@@ -578,18 +578,32 @@ function slotCode(line, s, settings, env) {
 }
 
 /**
- * What every slot of the given lines shows, each slot resolved once.
+ * Every slot of the given lines with what it shows, each slot resolved once.
  * @param {Array<Object>} lines catalog line definitions
  * @param {Object} settings Clay settings blob
  * @param {Object} env platform environment
- * @returns {string[]} The slots' item codes, in line and slot order.
+ * @returns {Array<{key: string, code: string}>} Each slot's settings key and item code
+ *   (slotCode), in line and slot order.
  */
-function shownCodes(lines, settings, env) {
-  var codes = [];
+function shownSlots(lines, settings, env) {
+  var slots = [];
   for (var l = 0; l < lines.length; l++) {
-    for (var s = 0; s < 3; s++) { codes.push(slotCode(lines[l], s, settings, env)); }
+    for (var s = 0; s < 3; s++) { slots.push({ key: lines[l].slots[s], code: slotCode(lines[l], s, settings, env) }); }
   }
-  return codes;
+  return slots;
+}
+
+/**
+ * The slots of the given lines that show an item.
+ * @param {Array<Object>} lines catalog line definitions
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment
+ * @param {string} code the item's catalog code
+ * @returns {string[]} The slots' settings keys, in line and slot order.
+ */
+function slotsShowing(lines, settings, env, code) {
+  return shownSlots(lines, settings, env).filter(function (slot) { return slot.code === code; })
+    .map(function (slot) { return slot.key; });
 }
 
 /**
@@ -601,7 +615,7 @@ function shownCodes(lines, settings, env) {
  * @returns {boolean}
  */
 function showsItem(lines, settings, env, code) {
-  return shownCodes(lines, settings, env).indexOf(code) !== -1;
+  return slotsShowing(lines, settings, env, code).length > 0;
 }
 
 /**
@@ -625,13 +639,7 @@ function sendsItem(settings, env, code) {
  * @returns {string[]} The slots' settings keys, in line and slot order.
  */
 function sentSlotsShowing(settings, env, code) {
-  var keys = [];
-  catalog.bakedLines(settings, env).forEach(function (line) {
-    for (var s = 0; s < 3; s++) {
-      if (slotCode(line, s, settings, env) === code) { keys.push(line.slots[s]); }
-    }
-  });
-  return keys;
+  return slotsShowing(catalog.bakedLines(settings, env), settings, env, code);
 }
 
 /**
@@ -659,11 +667,8 @@ function sendsOnDemandItem(settings, env, code) {
  * @returns {string[]} In CODES' order.
  */
 function shownSkyCodes(lines, settings, env) {
-  var shown = [];
-  lines.forEach(function (line) {
-    for (var s = 0; s < 3; s++) {
-      shown.push(skySlots.codeOf(slotCode(line, s, settings, env), settings, line.slots[s], env));
-    }
+  var shown = shownSlots(lines, settings, env).map(function (slot) {
+    return skySlots.codeOf(slot.code, settings, slot.key, env);
   });
   return skySlots.CODES.filter(function (code) { return shown.indexOf(code) !== -1; });
 }
@@ -791,15 +796,9 @@ function readsOfSlot(settings, slotKey, slot, out) {
  * @returns {Array<{slotKey: string, slot: Object}>} In the lines' order.
  */
 function pluginValueModels(lines, settings, env) {
-  var out = [];
-  for (var l = 0; l < lines.length; l++) {
-    for (var s = 0; s < 3; s++) {
-      if (slotCode(lines[l], s, settings, env) === 'pluginValue') {
-        out.push({ slotKey: lines[l].slots[s], slot: pluginSlots.slotOf(settings, lines[l].slots[s]) });
-      }
-    }
-  }
-  return out;
+  return slotsShowing(lines, settings, env, 'pluginValue').map(function (slotKey) {
+    return { slotKey: slotKey, slot: pluginSlots.slotOf(settings, slotKey) };
+  });
 }
 
 /**
