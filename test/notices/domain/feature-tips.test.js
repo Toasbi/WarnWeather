@@ -351,7 +351,7 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   // The Sun dialog's Shows row names dawn and dusk, which a Sunrise/sunset slot's Edit opens.
   const [showsRow] = nodes((node) => node.messageKey === catalog.sunShowsKey('@'), schema.tabs.find((t) => t.id === 'watch'));
   const twilight = showsRow.options.find((option) => option[1] === 'twilight')[0];
-  assert.ok(tip.html.indexOf('For ' + twilight.toLowerCase() + ', set a slot to ' + label('sun') + ' and tap Edit.')
+  assert.ok(tip.html.indexOf('For ' + twilight.toLowerCase() + ', set a slot to ' + label('sun') + ' and tap Edit,')
     !== -1, tip.html);
   // The Alerts tab's Moon phase row opens the dialog that places the moon on a bar's edge.
   const alertsTab = schema.tabs.find((t) => t.id === 'alerts');
@@ -365,8 +365,10 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   // slotIconRow), on the same watches as the slots (every one but aplite).
   const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', schema.tabs.find((t) => t.id === 'watch'));
   assert.deepEqual([icon.label, icon.more], ['Icon', true]);
-  assert.ok(tip.html.endsWith(' To change a slot\'s ' + icon.label.toLowerCase() + ', tap Edit and More options.'),
-    tip.html);
+  assert.ok(tip.html.indexOf(' and tap Edit, and for a slot\'s ' + icon.label.toLowerCase()
+    + ', tap Edit and More options.') !== -1, tip.html);
+  // RELEASE.md: a tip says in two or three sentences where the setting is and what to pick.
+  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   const { isSlotIconPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
   ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }),
     isSlotIconPlatform(p), p + ': the Icon rows are where the tip shows'));

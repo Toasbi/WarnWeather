@@ -101,8 +101,8 @@ var TIPS = [
         // under its More options but where it is the dialog's only row. Show me opens the Status bars
         // tab.
         html: 'Status bars can show humidity, precipitation amount, moon phase, and day length. For dawn ' +
-            'and dusk, set a slot to Sunrise/sunset and tap Edit. For the moon at a bar\'s edge, open Moon ' +
-            'phase on the Alerts tab. To change a slot\'s icon, tap Edit and More options.',
+            'and dusk, set a slot to Sunrise/sunset and tap Edit, and for a slot\'s icon, tap Edit and More ' +
+            'options. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
         open: { tab: 'watch' },
         when: skySlotsOffered
     },
