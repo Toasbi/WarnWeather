@@ -165,6 +165,11 @@ const settingsSchema = z
     // on aplite, like onDemand. DEPLOY-ORDERING: ship this function before the app release
     // that sends it, or the strip step drops it silently.
     rainReplacesSlot: z.boolean().optional(),
+    // The rain alert's After a flick ('keep' or 'icon'), sent only on emery while a bar shows the
+    // rain alert in its Text look (docs/adr/0012-big-alerts-answer-a-flick.md). z.string() per
+    // threshPhoneBatteryBoldMode's rule above. DEPLOY-ORDERING: ship this function before the app
+    // release that sends it, or the strip step drops it silently.
+    rainAlertFlick: z.string().optional(),
     // The On demand Moon phase item's Show ('always', 'full', 'new' or 'both'), Days ('today' or
     // 'tomorrow') and Tomorrow's mark (a mark's name, like 'raquo'), sent only while a bar shows
     // the item; onDemandMore says where it is ticked. Absent on aplite, like onDemand. z.string() per
@@ -239,6 +244,10 @@ const settingsSchema = z
     countdownLooks: z.string().optional(),
     countdownSeconds: z.string().optional(),
     countdownChecks: z.string().optional(),
+    // The After a flick of those that are big alerts ('keep', 'icon'), each once, comma separated,
+    // on emery; absent while none is one. z.string() per threshPhoneBatteryBoldMode's rule above.
+    // DEPLOY-ORDERING: ship this function before the app release that sends it.
+    countdownFlicks: z.string().optional(),
     // The Battery item's warn level as stored (a percentage) and its look ('icon' /
     // 'value'); z.string() per threshPhoneBatteryBoldMode's rule above.
     batteryLowLevel: z.number().int().min(0).max(100).optional(),

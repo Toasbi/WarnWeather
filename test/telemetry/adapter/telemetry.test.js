@@ -568,6 +568,35 @@ test('snapshot reports the countdowns the watch is sent, the Calendar among them
     'z.string().optional()', 'z.string().optional()', 'z.string().optional()'], 'in handler.ts');
 });
 
+// After a flick (docs/adr/0012-big-alerts-answer-a-flick.md), on the one watch whose big alerts
+// answer a flick (emery): the rain alert's while a bar the watch is sent shows it in its Text look,
+// and the countdowns' while one of those the watch is sent is a big alert, each choice once.
+test('snapshot reports After a flick of the big alerts the watch is sent, on emery alone', () => {
+  const EMERY_WATCH = { platform: 'emery' };
+  const rain = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH).rainAlertFlick;
+  assert.equal(rain({}), 'keep', 'the rain alert sits on the Watch bar, in its Text look, from the start');
+  assert.equal(rain({ rainAlertFlick: 'icon' }), 'icon');
+  assert.equal(rain({ rainAlertFlick: 'shrink' }), 'keep', 'read as the Clay message packs it');
+  assert.equal(rain({ rainAlertFlick: 'icon', rainAlertDisplay: 'minutes' }), undefined, 'no big alert');
+  assert.equal(rain({ rainAlertFlick: 'icon', statusTopOnDemandLeftItems: 'bt,qt,snooze' }), undefined,
+    'on no bar');
+  ['aplite', 'basalt', 'diorite', 'flint'].forEach((platform) => {
+    assert.equal(rain({ rainAlertFlick: 'icon' }, { platform }), undefined, platform);
+  });
+  const flicks = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH).countdownFlicks;
+  assert.equal(flicks({}), 'keep', 'the Calendar, which a new install starts with');
+  assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' }, flights: {}, timer: {} })), 'keep,icon');
+  assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' }, timer: {} })), 'icon');
+  assert.equal(flicks(countdownsKept({ timer: {}, tide: {} })), undefined, 'none is a big alert');
+  assert.equal(flicks(countdownsKept({ calendar: { look: 'icon', flick: 'icon' } })), undefined,
+    'a card of its icon alone is none');
+  assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon', off: true } })), undefined, 'none sent');
+  assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' } }), { platform: 'basalt' }), undefined);
+  const fields = ingestSettingsSchema().fields;
+  assert.deepEqual([fields.rainAlertFlick, fields.countdownFlicks], ['z.string().optional()', 'z.string().optional()'],
+    'in handler.ts');
+});
+
 test('buildSettingsSnapshot includes radarMode (default graph)', () => {
   assert.strictEqual(buildSettingsSnapshot({ radarMode: 'status' }).radarMode, 'status');
   assert.strictEqual(buildSettingsSnapshot({}).radarMode, 'graph');
@@ -747,12 +776,12 @@ const HEAVIEST_SETTINGS = {
   healthMode: 'status', fetchIntervalMin: '120',
   rainCountdownHorizon: '60', sleepNightEnabled: true, sleepStartHour: '23',
   // The weather alerts at their heaviest: every metric alert placed on a bar, every one
-  // printing its value and looking ahead with a mark, and the rain look on its longest
-  // option. (The alerts code is ten letters whatever they are; this sets every letter
-  // anyway.)
+  // printing its value and looking ahead with a mark, and the rain alert in its Text look,
+  // which reports its After a flick too (rainAlertFlick: longer than the Look's 'minutes' would
+  // be). (The alerts code is ten letters whatever they are; this sets every letter anyway.)
   statusTopOnDemandRightItems: 'battery,rain,gust,uv,aqi,pollen,wind,moon',
   alertUvDisplay: 'value', alertWindDisplay: 'value', alertGustDisplay: 'value',
-  alertAqiDisplay: 'value', alertPollenDisplay: 'value', rainAlertDisplay: 'minutes',
+  alertAqiDisplay: 'value', alertPollenDisplay: 'value', rainAlertDisplay: 'text', rainAlertFlick: 'icon',
   alertUvDays: 'tomorrow', alertWindDays: 'tomorrow', alertGustDays: 'tomorrow',
   alertAqiDays: 'tomorrow', alertPollenDays: 'tomorrow',
   alertUvNextDayMark: 'raquo', alertWindNextDayMark: 'gt', alertGustNextDayMark: 'plus',
@@ -855,12 +884,12 @@ HEAVIEST_PLUGIN_SLOTS.forEach((slot, i) => {
       + FORMAT_CODES[at % FORMAT_CODES.length]).join('~');
 });
 // Every countdown kept and on but the Calendar, so their count takes two digits and the Calendar's
-// field its longer false; between them every Look, both Show seconds that count in seconds, and
-// every Check when (their kinds' own).
+// field its longer false; between them every Look, both Show seconds that count in seconds, every
+// Check when (their kinds' own) and both After a flick.
 const HEAVIEST_COUNTDOWNS = {};
 countdownPlugins.KINDS.forEach((kind) => { HEAVIEST_COUNTDOWNS[kind.id] = {}; });
 Object.assign(HEAVIEST_COUNTDOWNS, { calendar: { off: true }, flights: { look: 'text' }, tide: { look: 'icon' },
-  laLiga: { seconds: 'always' } });
+  laLiga: { seconds: 'always' }, inpostor: { flick: 'icon' } });
 Object.assign(HEAVIEST_SETTINGS, countdownsKept(HEAVIEST_COUNTDOWNS));
 // The same watch on a custom layout: the six custom fields report too, each on its
 // widest realistic number (three views, every one with a stacked order and a non-zero
@@ -1416,6 +1445,8 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   assert.deepEqual(COUNTDOWN_FIELDS.map((key) => settings[key]),
     [countdownPlugins.KINDS.length - 1, false, 'both,text,icon', 'lastMinute,always', 'auto,schedule,always'],
     'every countdown but the Calendar reports, with every Look, both Show seconds that count and every Check when');
+  assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick], ['keep,icon', 'icon'],
+    'and both After a flick, and the rain alert\'s');
 
   // Measured as the ingest measures it: JSON.stringify(batch.settings).length.
   const header = JSON.stringify(settings).length;

@@ -72,6 +72,8 @@ var countdownSettings = require('../../alerts/domain/countdown-settings.js');
 // OWN_CALENDAR and CHECKS — the Pebble app's own calendar, the one kind reported, and Check
 // when's modes.
 var countdownPlugins = require('../../alerts/domain/countdown-plugins.js');
+// FLICKS — After a flick's values, in its row's order (docs/adr/0012-big-alerts-answer-a-flick.md).
+var countdownWire = require('../../alerts/domain/countdown-wire.js');
 
 // The format codes a Plugin value keeps but Auto (''), each once, in value-format.js FORMATS'
 // order (a time's 'd' and a day's are one code): this app's own choices.
@@ -420,6 +422,22 @@ function countdownSeconds(countdowns) {
 }
 
 /**
+ * The After a flick the countdowns that are big alerts take (countdown-settings.js flick), each
+ * once: those of a kind that is one whose card prints its text, as the settings page offers the
+ * row (countdown-page.js has 'flick').
+ * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
+ * @returns {(string|undefined)} takenInOrder's; undefined while none is a big alert.
+ */
+function countdownFlicks(countdowns) {
+    var big = countdowns.filter(function (countdown) {
+        return countdown.flick !== null && pluginValues.printsText(countdown.text);
+    });
+    return big.length ? takenInOrder(Object.keys(countdownWire.FLICKS), big.map(function (countdown) {
+        return countdown.flick;
+    })) : undefined;
+}
+
+/**
  * The Check when the countdowns that have one take (countdown-plugins.js CHECKS): not the
  * timers', which always check by themselves, nor the Calendar's, which the Pebble app pushes.
  * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
@@ -465,6 +483,12 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // isCountdownPlatform: emery for now); null on every other.
     var countdowns = shownCountdowns(safe, env);
     var countdownsShown = Boolean(countdowns && countdowns.length);
+    // The rain alert's After a flick, while a bar the watch is sent shows the rain alert in its
+    // Text look, the one that answers a flick, on a watch whose big alerts answer one (platform.js
+    // env.alertFlick: emery).
+    var rainAlert = statusThresholds.rainAlert(safe);
+    var rainFlick = env.alertFlick && rainAlert.look === 'text' && statusLines.sendsOnDemandItem(safe, env, 'rain')
+        ? rainAlert.flick : undefined;
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
     var onDemandCode = onDemand.telemetryCode(safe, env);
@@ -617,6 +641,11 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // demand. Lockstep with handler.ts -- deploy it first.
         rainReplacesSlot: onDemandCode === undefined ? undefined
             : statusThresholds.rainAlert(safe).replacesSlot,
+        // The rain alert's After a flick ('keep' or 'icon', docs/adr/0012-big-alerts-answer-a-
+        // flick.md), read like the Clay message packs it (status-thresholds.js rainAlert), while
+        // a bar shows it in its Text look on emery (rainFlick above). Lockstep with handler.ts --
+        // deploy it first.
+        rainAlertFlick: rainFlick,
         // The On demand Moon phase item's Show ('always', 'full', 'new', 'both'), Days ('today',
         // 'tomorrow') and Tomorrow's mark (an on-demand.js NEXT_DAY_MARKS key), read as the bake
         // reads them (on-demand.js moonItem), while a bar the watch is sent shows the item
@@ -691,6 +720,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         countdownLooks: countdownsShown ? countdownLooks(countdowns) : undefined,
         countdownSeconds: countdownsShown ? countdownSeconds(countdowns) : undefined,
         countdownChecks: countdownsShown ? countdownChecks(countdowns) : undefined,
+        // And the After a flick of those that are big alerts ('keep', 'icon'), each once, on a watch
+        // whose big alerts answer a flick (platform.js env.alertFlick: emery); absent while none is
+        // one. Lockstep with handler.ts -- deploy it first.
+        countdownFlicks: countdownsShown && env.alertFlick ? countdownFlicks(countdowns) : undefined,
         // The Battery item's warn level as STORED (5-30 in 5s from an emery page,
         // 10/20/30 elsewhere), not the level the watch rounds it to; and its look.
         batteryLowLevel: toIntOrUndefined(safe.batteryLowLevel),
