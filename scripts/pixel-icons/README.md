@@ -12,7 +12,7 @@ creator (WarnWeatherTools) draws and tunes them, and exports them here.
 | `resources/pixel-icons.json` | The source of truth: every drawing of every icon, its pixels and faded pixels, its size and seat drawn in. The watch draws these and nothing else |
 | `icons.json` | The icons: each one's key and the watch icon ids its drawings serve |
 | `gen_watch_icons.js` | Builds the drawings into the watch |
-| `THIRD_PARTY.md` | The licences of the two icon libraries some drawings started from, and where the tide icon's came from |
+| `THIRD_PARTY.md` | The licences of the two icon libraries some drawings started from |
 
 ## Changing an icon
 

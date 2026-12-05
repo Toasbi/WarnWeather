@@ -57,8 +57,7 @@
 //   plug                -> Lucide's plug (PLUG): Lucide (https://lucide.dev), ISC License,
 //                          Copyright (c) 2026 Lucide Icons and Contributors (and twilight's
 //                          sunset and dawn's sunrise above, and train's tram-front below)
-//   tide                -> drawn after the watch's own drawing (TIDE): a wave curling over,
-//                          a ripple under it
+//   tide                -> drawn: an arrow up and an arrow down over a wave (TIDE)
 //   timer, timerPaused  -> Tabler's stopwatch, its button on a stem; paused, two bars in place
 //                          of the hand (TIMER, TIMER_PAUSED)
 //   pomodoro            -> drawn: a tomato, its stalk and two leaves (POMODORO)
@@ -263,14 +262,12 @@
             + '<path d="M15 8V2"/>'
             + '<path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/>'
             + '<path d="M9 8V2"/>'),
-        // The watch's drawing (19x17 on the Pebble Time 2) smoothed: the wave rising from the
-        // left, over its crest and down to where it curls in, the curl back up and down to the
-        // water, and the ripple, a little taller than the drawing's so the stroke keeps it a wave.
+        // The outline the watch's drawings were made from: the rising tide's arrow up on the
+        // left, the falling tide's arrow down on the right, and a wave under both.
         tide: svg24(OUTLINE,
-            '<path d="M2 15.5C2 8.5 6.5 2.5 13.1 2.5C17 2.5 19.8 4.5 19.8 6.8C19.8 8.4 18.8 9.5 17.5 10.1'
-            + 'C17 8.2 15.3 6.8 13.1 6.8C11.7 6.8 10.9 7.9 10.9 9.8L15.9 15.5L20.9 15.5"/>'
-            + '<path d="M2 20.4C2.8 19.4 3.4 18.8 4.2 18.8C5.8 18.8 6.5 21.2 8.1 21.2S10.4 18.8 12 18.8'
-            + 'S14.3 21.2 15.9 21.2S18.2 18.8 19.8 18.8S21.2 19.4 22 20.4"/>'),
+            '<path d="M7 3v11"/><path d="M4 6l3-3l3 3"/>'
+            + '<path d="M17 3v11"/><path d="M14 11l3 3l3-3"/>'
+            + '<path d="M2 19c2 0 2.5-2.5 5-2.5s3 2.5 5 2.5s2.5-2.5 5-2.5s3 2.5 5 2.5"/>'),
         timer: svg24(OUTLINE,
             '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5l2.9-2.9"/>' + STOPWATCH_TOP),
         timerPaused: svg24(OUTLINE,
