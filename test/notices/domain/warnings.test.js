@@ -8,6 +8,7 @@ const warnings = require('../../../src/pkjs/notices/domain/warnings.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
+const statusLines = require('../../../src/pkjs/status-bars/domain/status-lines.js');
 const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const keyResult = require('../../../src/pkjs/weather/domain/keys/key-result.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
@@ -18,6 +19,8 @@ const STOCKS = '0f0e0d0c-0000-4000-8000-00000000abcd';
 /** The Pebble app's own Weather plugin (plugin-values.js BUILT_IN). */
 const OWN = '00000000-0000-0000-0001-000000000002';
 const TIMER = '50e9ef12-a5ab-4369-a3b5-3447bfba5151';
+/** The Pebble app's own Calendar, which the Next event and the Calendar countdown read. */
+const CALENDAR = '00000000-0000-0000-0001-000000000004';
 
 /**
  * A slot's value (plugin-value-slots.js SlotValue): Apple Inc. in Stocks, or as `over` says.
@@ -237,10 +240,15 @@ test('the first in a list has no entry to lose, and each source of a slot warns 
     ['pluginRefused:statusTopMid:0']);
 });
 
-test('a slot of the Pebble app\'s own plugin, or of a complication, is read live: no record, no warning', () => {
+test('a slot of the Pebble app\'s own plugin, read live, warns of a refusal kept alone, and nothing of it waits', () => {
   const own = value({ source: OWN, path: 'weather/today/high', id: '', name: '', position: 1 });
-  assert.deepEqual(ids(warnings.derive(facts({ settings: slot('statusTopMid', [own]), pluginReads: readOf(own,
-    'PERMISSION_DENIED'), plugins: { available: true, list: [] } }))), []);
+  const settings = slot('statusTopMid', [own]);
+  const of = (reads) => warnings.assess(facts({ settings: settings, pluginReads: reads }));
+  assert.deepEqual(of(readOf(own, 'PERMISSION_DENIED')).warnings, [{ id: 'pluginRefused:statusTopMid:0',
+    kind: 'pluginRefused', slot: 'statusTopMid', value: 0, ref: fingerprint(OWN), from: 1000 }]);
+  assert.deepEqual(of({}), { warnings: [], carry: [] },
+    'none kept: not refused; and the phone lists plugins, its own not among them, as it is always there');
+  assert.deepEqual(of(readOf(own, 'TIMEOUT')), { warnings: [], carry: [] }, 'a live read keeps no other code');
 });
 
 /**
@@ -265,6 +273,19 @@ function readsOf(settings, slotKey, code) {
 
 /** Apple Inc., as the Stock slot's dialog picks it by the exact item. */
 const AAPL = { position: 0, id: 'AAPL', name: 'Apple Inc.' };
+
+/**
+ * @param {Object} settings Settings. @param {string} code The code a live read kept (plugin-value-live.js).
+ * @returns {Object} The read records: each source the slots read now (the Next event reads the
+ *   Calendar's list, one source for its values), refused at 1000.
+ */
+function liveReadsOf(settings, code) {
+  const out = {};
+  statusLines.wantedPluginValues(settings, { platform: 'basalt' }).forEach((read) => {
+    out[read.source.key] = { source: read.source.key, at: 1000, failures: 1, validUntil: null, code: code };
+  });
+  return out;
+}
 
 test('an app slot warns once of its app gone or refused, or its entry gone, however many of its values read it', () => {
   const stock = appSlot('statusTopMid', 'stock', { place: AAPL });
@@ -292,10 +313,28 @@ test('a Plugin value slot warns once of a plugin, and of each entry gone', () =>
   assert.deepEqual(of('NOT_LISTED'), ['itemGone:statusTopMid:0', 'itemGone:statusTopMid:1'], 'two stocks gone: two');
 });
 
-test('the Next event reads the Pebble app\'s own Calendar, live: no slot warning of its own', () => {
+test('the Next event\'s Calendar refused: its slot warns, from when the refusal came', () => {
   const event = appSlot('statusTopMid', 'nextEvent');
-  assert.deepEqual(ids(warnings.derive(facts({ settings: event, pluginReads: readsOf(event, 'statusTopMid',
-    'PERMISSION_DENIED'), plugins: { available: true, list: [STOCKS] } }))), []);
+  assert.deepEqual(warnings.derive(facts({ settings: event, pluginReads: liveReadsOf(event, 'PERMISSION_DENIED') })),
+    [{ id: 'pluginRefused:statusTopMid:0', kind: 'pluginRefused', slot: 'statusTopMid',
+    value: 0, ref: fingerprint(CALENDAR), from: 1000 }]);
+  assert.deepEqual(ids(warnings.derive(facts({ settings: event }))), [], 'no refusal kept');
+});
+
+test('on a watch with countdowns, the Calendar countdown\'s permission warning says the slot\'s refusal too: once', () => {
+  const emery = { platform: 'emery' };
+  const event = appSlot('statusTopMid', 'nextEvent');
+  const of = (over) => warnings.derive(facts(Object.assign({ watchInfo: emery, settings: Object.assign(countdowns(),
+    event), pluginReads: liveReadsOf(event, 'PERMISSION_DENIED'), plugins: { available: true, list: [TIMER] } },
+  over)));
+  assert.deepEqual(of({ countdownWaits: { calendar: 'denied' } }), [{ id: 'countdownPermission:calendar',
+    kind: 'countdownPermission', state: 'denied', countdown: 'calendar', slots: ['statusTopMid'] }]);
+  assert.deepEqual(ids(of({})), ['pluginRefused:statusTopMid:0'], 'the Calendar countdown found it granted');
+  assert.deepEqual(ids(of({ countdownWaits: { calendar: 'denied' }, settings: Object.assign(countdowns({
+    countdownCalendar: '1' }), event) })), ['pluginRefused:statusTopMid:0'], 'the Calendar countdown disabled');
+  assert.deepEqual(ids(of({ countdownReads: { timer: { source: 'timer', at: 1, failures: 1, validUntil: null,
+    code: 'PERMISSION_DENIED' } } })), ['pluginRefused:statusTopMid:0', 'countdownPermission:timer'],
+  'another countdown\'s refusal is another plugin\'s');
 });
 
 test('a Pebble app that can\'t read plugins warns once, for the slots and the countdowns', () => {

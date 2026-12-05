@@ -961,10 +961,16 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + 'background:none;color:var(--faint);cursor:grab;touch-action:none;-webkit-appearance:none;appearance:none}'
         + '.se-grip:focus-visible{outline:2px solid var(--link);outline-offset:-6px;border-radius:12px}'
         + '.se-grip.off{cursor:default}'
-        + '.se-mid{min-width:0;min-height:52px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0}'
-        + '.se-name{flex:1 1 auto;min-width:0;font:600 14px Inter,system-ui,sans-serif;color:var(--lbl);'
+        // The name and its controls are spaced by margins, as gap would space them, for the WebViews
+        // before Chrome 84 and iOS 14.5, whose flex boxes drop gap. A margin of 3px over and under
+        // each keeps 6px between the name and the controls that go under it; the first control
+        // keeps 10px from the name beside it, and the controls 6px from each other.
+        + '.se-mid{min-width:0;min-height:52px;display:flex;flex-wrap:wrap;align-items:center;padding:5px 0}'
+        + '.se-name{flex:1 1 auto;min-width:0;margin:3px 0;font:600 14px Inter,system-ui,sans-serif;color:var(--lbl);'
         + 'word-wrap:break-word;overflow-wrap:anywhere}'
-        + '.se-ctl{flex:0 1 auto;min-width:0;max-width:100%;display:flex;gap:6px;margin-left:auto}'
+        + '.se-ctl{flex:0 1 auto;min-width:0;max-width:100%;display:flex;margin:3px 0 3px auto}'
+        + '.se-ctl>*{margin-left:6px}'
+        + '.se-ctl>:first-child{margin-left:10px}'
         + '.se-ctl .sel-wrap{flex:0 1 auto;min-width:0}'
         + '.se-x{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:none;background:none;'
         + 'color:var(--muted);cursor:pointer}'

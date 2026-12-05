@@ -262,6 +262,29 @@ test('Calendar not answered yet offers Allow now where the page can have the Peb
   assert.equal(present(w, { [countdownSettings.LIST_KEY]: '' }), null, 'the countdown removed');
 });
 
+test('the Next event\'s Calendar refused: the Calendar named, the slot as the slot list names it, at its dialog', () => {
+  const refused = present(slotWarning('pluginRefused'), appSlotted('nextEvent'));
+  assert.equal(refused.title, 'WarnWeather can’t read Calendar');
+  assert.equal(refused.body, 'The Watch bar’s Next event slot shows <b>--</b>. To allow it, tap ' + texts.SHIELD
+    + ' at the top of this screen, and then select Allow.');
+  assert.equal(refused.fix, null);
+  assert.deepEqual(refused.at, { sheet: catalog.editSheet('nextEvent', 'statusTopMid') }, 'its tab gets the dot');
+});
+
+test('a countdown\'s permission warning names the slots whose refusal it says too, while they read its plugin', () => {
+  const S = Object.assign({ [countdownSettings.LIST_KEY]: 'calendar' }, appSlotted('nextEvent'));
+  const w = { id: 'countdownPermission:calendar', kind: 'countdownPermission', countdown: 'calendar', state: 'denied',
+    slots: ['statusTopMid'] };
+  assert.equal(present(w, S).body.indexOf('The Calendar countdown can’t read your events, so it doesn’t show, and '
+    + 'the Watch bar’s Next event slot shows <b>--</b>. You said no before. To allow it'), 0);
+  assert.equal(present(w, Object.assign({}, S, { statusTopMid: 'empty' })).body.indexOf('The Calendar countdown '
+    + 'can’t read your events, so it doesn’t show. You said no before.'), 0, 'the slot shows something else now');
+  const two = Object.assign({}, S, appSlotted('nextEvent', {}, 'statusTopLeft'));
+  assert.equal(present(Object.assign({}, w, { slots: ['statusTopLeft', 'statusTopMid'] }), two).body.indexOf(
+    'so it doesn’t show, and the Watch bar’s left Next event slot and the Watch bar’s middle Next event slot show '
+    + '<b>--</b>.') !== -1, true);
+});
+
 test('a countdown\'s plugin gone, and the Pebble app without plugins', () => {
   const S = { [countdownSettings.LIST_KEY]: 'timer~calendar' };
   const gone = present({ id: 'countdownGone:timer', kind: 'countdownGone', countdown: 'timer' }, S);

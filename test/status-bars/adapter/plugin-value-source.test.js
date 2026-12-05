@@ -1616,6 +1616,37 @@ test('a refused permission drops the value and keeps the subscription, which bri
   assert.equal(sentText(h), '85%');
 });
 
+test('a refusal of a plugin of its own is kept, a code and a time, until an update says it may be read', () => {
+  const h = boot({ settings: OWN });
+  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  const refused = { source: OWN_KEY, at: NOON, failures: 1, code: 'PERMISSION_DENIED', validUntil: null };
+  assert.deepEqual(storedRead(OWN_KEY), refused, 'for the settings page\'s warnings');
+  h.clock += HOUR;
+  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  h.pebble.subs[0].fail('UNKNOWN');
+  assert.deepEqual(storedRead(OWN_KEY), refused, 'kept from the first: another refusal, or another failure, '
+    + 'changes nothing');
+  const next = boot({ settings: OWN, keepStorage: true, clock: NOON + 2 * HOUR });
+  assert.deepEqual(storedRead(OWN_KEY), refused, 'a start keeps it');
+  next.pebble.subs[0].fail('PERMISSION_DENIED');
+  assert.deepEqual(storedRead(OWN_KEY), refused, 'and its subscription\'s refusal writes nothing again');
+  next.pebble.subs[0].push(ownUpdate(85));
+  assert.equal(storedRead(OWN_KEY), null, 'allowed: it goes');
+});
+
+test('a lane that comes to a subscription that stands refused keeps the refusal too', () => {
+  const keys = (slotKey) => catalog.pluginValueKeys(slotKey);
+  const second = { statusTopLeft: 'pluginValue', [keys('statusTopLeft').values]: OWN_CALENDAR + '!calendar/event/name!2' };
+  const h = boot({ settings: second });
+  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  assert.equal(storedRead(OWN_CALENDAR + '@2/calendar/event/name').code, 'PERMISSION_DENIED');
+  h.settings = Object.assign({ statusTopRight: 'pluginValue',
+    [keys('statusTopRight').values]: OWN_CALENDAR + '!calendar/event/name!1' }, second);
+  pluginValueSource.refresh();
+  assert.equal(h.pebble.subs.length, 1, 'the next event\'s name: asked for already');
+  assert.equal(storedRead(OWN_CALENDAR + '/calendar/event/name').code, 'PERMISSION_DENIED');
+});
+
 test('any other failure of a plugin of its own keeps the value, as new as ever', () => {
   const h = boot({ settings: OWN });
   h.pebble.subs[0].push(ownUpdate(87));

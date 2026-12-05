@@ -10,6 +10,10 @@ const assert = require('node:assert/strict');
 const { HARNESS_NOW, HOUR, bootIndex } = require('../helpers/index-harness.js');
 const { userDataOf } = require('../helpers/settings-url.js');
 const KEYS = require('../../src/pkjs/settings/domain/storage-keys.js');
+const catalog = require('../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const pluginSlots = require('../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const appSlots = require('../../src/pkjs/status-bars/domain/app-slots.js');
+const nextEvent = require('../../src/pkjs/status-bars/domain/next-event.js');
 
 /** Open-Meteo not answering, with its line on the watch: a notice from an hour ago. */
 const SERVER = { key: 'server', type: 'error', html: '', watch: 'Open-Meteo down', provider: 'Open-Meteo',
@@ -145,6 +149,28 @@ test('on a Pebble app with the page\'s line, OK reaches the phone at once: the l
     assert.deepEqual(JSON.parse(h.store[KEYS.NOTICES_KEY]).map((n) => n.watch), [SERVER.watch],
       'the line that came back stays');
   });
+
+test('a Next event slot whose Calendar is refused warns on the page, until an update says it may be read', (t) => {
+  const app = appSlots.appOf('nextEvent');
+  const built = appSlots.build(app, appSlots.startChoice(app));
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const h = bootIndex(t, { settings: { statusTopMid: 'nextEvent', [keys.text]: built.text,
+    [keys.values]: pluginSlots.formatValues(built.values) } });
+  const subs = [];
+  const opened = [];
+  global.Pebble.subscribeToSource = (config) => { subs.push(config); return { unsubscribe: () => {} }; };
+  global.Pebble.openURL = (url) => { opened.push(url); };
+  h.start();
+  const calendar = subs.filter((config) => config.plugin === nextEvent.CALENDAR);
+  assert.equal(calendar.length, 1, 'subscribed at the start');
+  calendar[0].onError({ code: 'PERMISSION_DENIED' });
+  h.listeners.showConfiguration({});
+  assert.deepEqual(userDataOf(opened[0]).warnings.map((w) => [w.id, w.slot]),
+    [['pluginRefused:statusTopMid:0', 'statusTopMid']]);
+  calendar[0].onData({ pluginUuid: nextEvent.CALENDAR, instances: [] });
+  h.listeners.showConfiguration({});
+  assert.deepEqual(userDataOf(opened[1]).warnings, [], 'allowed since');
+});
 
 test('an OK the page\'s line took is the close\'s OK too: its Save forces no fetch the auth backoff would fail', (t) => {
   // The provider refused the key: no fetch until the user acts. A Save forces one, but not a pure OK.
