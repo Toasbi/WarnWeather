@@ -316,6 +316,29 @@ test('snapshot reports the watch battery\'s Look and what its text shows', () =>
 // bar the watch is sent shows the slot, and the On demand Moon phase item's Show, Days and
 // Tomorrow's mark (on-demand.js moonItem) while a bar shows the item, read as the bake reads them.
 // Absent on aplite, which has neither. Lockstep with the Deno .strip() schema.
+// The Shows the Sunrise/sunset slots take (slot-text.js sunShows), each once in the row's order,
+// while a bar the watch is sent shows such a slot; absent on aplite, which has no Shows.
+test('snapshot reports the Shows the Sunrise/sunset slots the watch is sent take', () => {
+  // The Forecast bar's right slot holds Sunrise/sunset by default: NONE takes it out.
+  const NONE = { statusForecastRight: 'wind' };
+  const at = (settings, platform) => buildSettingsSnapshot(Object.assign({}, NONE, settings),
+    { platform: platform || 'basalt' }).sunSlotShows;
+  assert.equal(buildSettingsSnapshot({}, { platform: 'basalt' }).sunSlotShows, 'sun', 'the default layout\'s');
+  assert.strictEqual(at({}), undefined, 'no Sunrise/sunset slot on a bar the watch is sent');
+  assert.equal(at({ statusTopLeft: 'sun' }), 'sun', 'the default');
+  assert.equal(at({ statusTopLeft: 'sun', statusTopLeftSunShows: 'both', statusTopRight: 'sun',
+    statusTopRightSunShows: 'twilight', statusTopMid: 'sun', statusTopMidSunShows: 'both' }), 'twilight,both',
+  'each once, in the row\'s order');
+  assert.equal(at({ statusTopLeft: 'sun', statusTopLeftSunShows: 'dusk' }), 'sun', 'junk reads as the default');
+  assert.strictEqual(at({ statusTopLeft: 'wind', statusTopLeftSunShows: 'both' }), undefined,
+    'a Shows left behind by a slot that holds something else');
+  assert.strictEqual(at({ statusHealthLeft: 'sun', statusHealthLeftSunShows: 'both' }), undefined,
+    'a bar no screen shows');
+  const aplite = buildSettingsSnapshot({ statusTopLeft: 'sun', statusTopLeftSunShows: 'both' }, { platform: 'aplite' });
+  assert.strictEqual(aplite.sunSlotShows, undefined, 'aplite has no Shows');
+  assert.ok(Object.prototype.hasOwnProperty.call(aplite, 'sunSlotShows'), 'still emitted as a key');
+});
+
 test('snapshot reports the Moon phase slot\'s and the Moon phase item\'s settings while the watch shows them', () => {
   const SLOT = ['moonSlotLook', 'moonSlotShows', 'moonSlotName'];
   const ITEM = ['moonItemShow', 'moonItemDays', 'moonItemNextDayMark'];
@@ -777,10 +800,13 @@ const HEAVIEST_SETTINGS = {
   radarColor: 'multicolor', devStatsEnabled: true, theme: 'light',
   statusForecastLeft: 'phone_battery', statusForecastMid: 'phone_battery',
   statusForecastRight: 'phone_battery', statusRadarLeft: 'phone_battery',
-  statusRadarMid: 'phone_battery', statusRadarRight: 'phone_battery',
+  statusRadarMid: 'phone_battery',
   statusTopLeft: 'phone_battery', statusTopMid: 'phone_battery',
-  statusTopRight: 'phone_battery', statusHealthLeft: 'phone_battery',
-  statusHealthMid: 'phone_battery', statusHealthRight: 'moon',
+  statusTopRight: 'phone_battery',
+  // Sunrise/sunset in three slots, one on each Shows ('sun' by default), so sunSlotShows names all
+  // three: its 35 B outweigh the 30 B the three short codes give up against the phone battery's.
+  statusHealthLeft: 'sun', statusHealthLeftSunShows: 'twilight',
+  statusHealthMid: 'sun', statusHealthMidSunShows: 'both', statusRadarRight: 'sun', statusHealthRight: 'moon',
   colorTime: 0xFFFFFF, colorToday: 0xFF0000, colorSunday: 0xFF0000,
   colorSaturday: 0xFF0000, colorUSFederal: 0xFF0000,
   // The light-polarity colours for the four metrics selected above (precip_prob as

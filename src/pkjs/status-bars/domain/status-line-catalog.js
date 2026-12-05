@@ -735,6 +735,9 @@
   // Sunrise/sunset's Shows in a slot that has none set: the next sunrise or sunset (the Shows
   // row's default; slot-text.js sunShows reads anything unknown as it too).
   var SUN_SHOWS_DEFAULT = 'sun';
+  // What a Sunrise/sunset slot's Shows can hold, in its row's order: the forecast's sunrise and
+  // sunset (the default), the civil dawn and dusk, or all four in turn (slot-text.js sunShows).
+  var SUN_SHOWS = ['sun', 'twilight', 'both'];
 
   /**
    * What a slot keeps beside its item: a setting of the slot's own that one item reads, its
@@ -823,7 +826,7 @@
     countdownKey: countdownKey,
     phoneBatteryLookKey: phoneBatteryLookKey,
     PHONE_BATTERY_LOOK_DEFAULT: PHONE_BATTERY_LOOK_DEFAULT, sunShowsKey: sunShowsKey,
-    SUN_SHOWS_DEFAULT: SUN_SHOWS_DEFAULT, slotCompanions: slotCompanions
+    SUN_SHOWS_DEFAULT: SUN_SHOWS_DEFAULT, SUN_SHOWS: SUN_SHOWS, slotCompanions: slotCompanions
   };
 
   // Dual-context export - mirror the exact tail of src/pkjs/layout/domain/view-cycle.js.

@@ -611,7 +611,7 @@
     function sunShows(settings, slotKey, env) {
         if (env && env.platform === 'aplite') { return 'sun'; }
         var shows = settings && settings[catalog.sunShowsKey(slotKey)];
-        return shows === 'twilight' || shows === 'both' ? shows : 'sun';
+        return catalog.SUN_SHOWS.indexOf(shows) !== -1 ? shows : catalog.SUN_SHOWS_DEFAULT;
     }
 
     /**

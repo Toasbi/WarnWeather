@@ -191,6 +191,10 @@ const settingsSchema = z
     moonSlotLook: z.string().optional(),
     moonSlotShows: z.string().optional(),
     moonSlotName: z.string().optional(),
+    // The Shows the Sunrise/sunset slots take, each once in the row's order, comma-joined ('sun',
+    // 'twilight', 'both'), sent only while a bar the watch is sent shows the slot. Absent on aplite.
+    // DEPLOY-ORDERING: ship this function before the app release that sends it.
+    sunSlotShows: z.string().optional(),
     // The watch battery's Look ('icon', 'text' or 'both') and what its text shows
     // ('percent', 'days' or 'both'). Absent on aplite. z.string() per
     // threshPhoneBatteryBoldMode's rule above, so a look added later passes as it is.

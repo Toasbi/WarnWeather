@@ -617,6 +617,24 @@ function sendsItem(settings, env, code) {
 }
 
 /**
+ * The slots of the bars the bake sends (catalog.bakedLines) that show an item: whose own settings
+ * telemetry reports, such as each Sunrise/sunset slot's Shows.
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment (platform.js computeEnv)
+ * @param {string} code the item's catalog code
+ * @returns {string[]} The slots' settings keys, in line and slot order.
+ */
+function sentSlotsShowing(settings, env, code) {
+  var keys = [];
+  catalog.bakedLines(settings, env).forEach(function (line) {
+    for (var s = 0; s < 3; s++) {
+      if (slotCode(line, s, settings, env) === code) { keys.push(line.slots[s]); }
+    }
+  });
+  return keys;
+}
+
+/**
  * Whether a bar the bake sends shows an On demand item (catalog.bakedLines, on-demand.js sideOf):
  * what telemetry reports the item's own settings for, such as the Moon phase item's. on-demand.js
  * placedAnywhere also counts the Forecast bar while no screen shows it, a bar the bake sends no
@@ -1054,6 +1072,7 @@ module.exports = {
   wantedPluginValues: wantedPluginValues,
   pickedPluginValues: pickedPluginValues,
   sendsItem: sendsItem,
+  sentSlotsShowing: sentSlotsShowing,
   sendsOnDemandItem: sendsOnDemandItem,
   skyTurnAt: skyTurnAt,
   isNightNow: isNightNow,

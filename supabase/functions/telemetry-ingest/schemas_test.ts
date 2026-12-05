@@ -104,6 +104,14 @@ Deno.test("the Moon phase slot's and item's settings are accepted and kept", () 
   assertEquals(storedSettings({ moonItemShow: 3 }), null, "a number is no Show");
 });
 
+// The Shows the Sunrise/sunset slots take: the app's own codes, comma-joined, kept as a string,
+// so a Shows added later passes.
+Deno.test("the Sunrise/sunset slots' Shows are accepted and kept", () => {
+  assertEquals(storedSettings({ sunSlotShows: "sun,twilight,both" }), { sunSlotShows: "sun,twilight,both" });
+  assertEquals(storedSettings({ sunSlotShows: "noon" }), { sunSlotShows: "noon" });
+  assertEquals(storedSettings({ sunSlotShows: 2 }), null, "a number is no Shows");
+});
+
 // The Plugin value slots' fields: counts, the app's own codes and two booleans, never another
 // app's names. The counts refuse what no phone sends (more slots than seven bars of three hold,
 // more values than four in each, more plugins than values); the codes are strings, so a Look, an

@@ -30,6 +30,8 @@ var slotText = require('../../status-bars/domain/slot-text.js');
 var batteryDays = require('../../status-bars/domain/battery-days.js');
 // wantedPluginValues: the values the Plugin value slots shown read.
 var statusLines = require('../../status-bars/domain/status-lines.js');
+// SUN_SHOWS: the Shows a Sunrise/sunset slot can hold, in its row's order.
+var catalog = require('../../status-bars/domain/status-line-catalog.js');
 // LOOKS, lookOf, drawsIcon, ICON_FORMS, iconName: the Looks those slots take and the icons they
 // draw.
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
@@ -468,6 +470,8 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     var onDemandCode = onDemand.telemetryCode(safe, env);
     var moonItem = statusLines.sendsOnDemandItem(safe, env, 'moon') ? onDemand.moonItem(safe) : null;
     var moonSlotShown = statusLines.sendsItem(safe, env, 'moon');
+    // The Sunrise/sunset slots the watch is sent, each with its own Shows; aplite has no Shows.
+    var sunSlots = isAplite ? [] : statusLines.sentSlotsShowing(safe, env, 'sun');
     // Custom-layout usage: the three packed CLAY_VIEW values fully describe what a
     // custom user built (elements, seats, order, clock/strip omissions) in 3 ints.
     // null (-> absent fields) unless custom is active, so preset rows stay unchanged.
@@ -636,6 +640,14 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         moonSlotLook: moonSlotShown ? slotText.moonLook(safe) : undefined,
         moonSlotShows: moonSlotShown ? slotText.moonShows(safe) : undefined,
         moonSlotName: moonSlotShown ? slotText.moonName(safe) : undefined,
+        // The Shows the Sunrise/sunset slots take ('sun' the forecast's sunrise and sunset, the
+        // default, 'twilight' the dawn and dusk, 'both' all four in turn), each once, in the row's
+        // order, read as the bake reads each slot's (slot-text.js sunShows), while a bar the watch
+        // is sent shows the slot. Absent on aplite, which has no Shows. Lockstep with handler.ts --
+        // deploy it first.
+        sunSlotShows: sunSlots.length ? takenInOrder(catalog.SUN_SHOWS, sunSlots.map(function (slotKey) {
+            return slotText.sunShows(safe, slotKey, env);
+        })) : undefined,
         // The watch battery's Look ('icon' the drawn battery, 'text', 'both' the battery and
         // its text) and what its text shows ('percent', 'days' left from another app's
         // estimate, 'both'). Absent on

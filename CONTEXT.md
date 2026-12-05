@@ -430,13 +430,20 @@ the condition's code alone, and it cuts the date.
 _Avoid_: abbreviation.
 
 **Sun and moon slots**:
-The three status slots the phone works out from the clock and the place, with no weather
-fetch (`sky-slots.js`): Dawn/dusk, the next civil dawn or dusk; Day length, today's time from
-sunrise to sunset; and Moon phase, tonight's phase by its name, how much of the moon is lit or
-the day of the next full moon, from the date alone. South of the equator the moon's picture is
-mirrored, as the moon looks there. They take the Sunrise/sunset slot's Bold, though Sunrise/sunset
-is not one of them: it prints the forecast's sun events. Not on aplite.
-_Avoid_: sky slots, in what users read; twilight, the code's name for Dawn/dusk.
+The status slots the phone works out from the clock and the place, with no weather fetch
+(`sky-slots.js`): Sunrise/sunset whose Shows is Dawn and dusk (the next civil dawn or dusk) or
+Both (dawn, sunrise, sunset and dusk in turn, each until it passes); Day length, today's time
+from sunrise to sunset; and Moon phase, tonight's phase by its name, how much of the moon is lit
+or the day of the next full moon, from the date alone. South of the equator the moon's picture is
+mirrored, as the moon looks there. They share the Sunrise/sunset slot's Bold. Not on aplite, where
+Sunrise/sunset has no Shows.
+_Avoid_: sky slots, in what users read; twilight, the code's name for Dawn and dusk.
+
+**Shows (Sunrise/sunset)**:
+Which turns of the sun a Sunrise/sunset slot shows, each slot its own: Sunrise and sunset (the
+default, the forecast's sun events), Dawn and dusk, or Both. Set in the Sun dialog, which each
+slot's Edit opens for that slot. There is no Dawn/dusk slot of its own.
+_Avoid_: Dawn/dusk slot; twilight slot.
 
 **Moon phase (On demand item)**:
 The moon at a bar's edge on the days its Show names: every day, at full moon (the default), at
