@@ -161,6 +161,109 @@ test('the cards take the page\'s note colours for every theme, and none of their
 });
 
 /**
+ * The rules of a style sheet that hold at a screen width, in their order: those outside any
+ * @media and those of each `@media (max-width: Npx)` the width is under.
+ * @param {string} css The style sheet. @param {number} width The screen's width.
+ * @returns {Array<{sel: string[], decls: Object<string, string>}>} Each rule's selectors and
+ *   declarations.
+ */
+function rulesAt(css, width) {
+  const out = [];
+  const body = (text) => {
+    let at = 0;
+    while (at < text.length) {
+      const open = text.indexOf('{', at);
+      if (open === -1) { return; }
+      const head = text.slice(at, open).trim();
+      let depth = 1;
+      let end = open + 1;
+      while (depth) { depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0; end++; }
+      const inner = text.slice(open + 1, end - 1);
+      const media = /^@media \(max-width: ?(\d+)px\)$/.exec(head);
+      if (media) { if (width <= Number(media[1])) { body(inner); } }
+      else if (head.charAt(0) !== '@') {
+        const decls = {};
+        inner.split(';').forEach((d) => {
+          const c = d.indexOf(':');
+          if (c > 0) { decls[d.slice(0, c).trim()] = d.slice(c + 1).trim(); }
+        });
+        out.push({ sel: head.replace(/\/\*[\s\S]*?\*\//g, '').split(',').map((s) => s.trim()), decls: decls });
+      }
+      at = end;
+    }
+  };
+  body(css.replace(/\/\*[\s\S]*?\*\//g, ''));
+  return out;
+}
+
+/**
+ * @param {Array<Object>} rules rulesAt's. @param {string} sel A selector. @param {string} prop A property.
+ * @returns {?string} The last value the rules give it there, or null.
+ */
+function declOf(rules, sel, prop) {
+  let value = null;
+  rules.forEach((r) => { if (r.sel.indexOf(sel) !== -1 && r.decls[prop] !== undefined) { value = r.decls[prop]; } });
+  return value;
+}
+
+/**
+ * @param {?string} value A length, or a box shorthand. @param {number} side Its side (0 top, 1 right, 3 left).
+ * @returns {number} The side's pixels.
+ */
+function px(value, side) {
+  const parts = String(value).split(/\s+/).map(parseFloat);
+  const four = [parts[0], parts[1] === undefined ? parts[0] : parts[1], parts[2] === undefined ? parts[0] : parts[2],
+    parts[3] === undefined ? (parts[1] === undefined ? parts[0] : parts[1]) : parts[3]];
+  return four[side];
+}
+
+test('the header holds the title, the bell, the mug, the warnings icon, Revert and Save, from 320 px', () => {
+  const root = path.join(__dirname, '..', '..', '..', 'src', 'pkjs');
+  const shell = fs.readFileSync(path.join(root, 'config-ui', 'lib', 'shell.html'), 'utf8');
+  const css = /<style>([\s\S]*?)<\/style>/.exec(shell)[1];
+  const bell = Number(/#newsHint \{[^}]*width: (\d+)px/.exec(fs.readFileSync(path.join(root, 'page', 'notices',
+    'news.js'), 'utf8'))[1]);
+  const mug = Number(/#bmcHint \{[^}]*width: (\d+)px/.exec(fs.readFileSync(path.join(root, 'page', 'settings',
+    'support.js'), 'utf8'))[1]);
+  // Measured in Chromium: "WarnWeather" in the title's face is 6.56 times its font size wide, and
+  // Save's label 34 px. Each icon's own rule says 10 px from the one before, unless shell.html's
+  // narrower screens say less.
+  const TITLE_PER_PX = 6.56;
+  const SAVE_LABEL = 34;
+  [320, 340, 349, 350, 360, 374, 375, 390, 393, 412, 419, 420, 430].forEach((width) => {
+    const rules = rulesAt(css, width);
+    const own = rulesAt(panel.WARN_CSS.replace(/\{/g, ' {').replace(/@media \(max-width:(\d+)px\) \{/g,
+      '@media (max-width: $1px) {'), width);
+    const gap = (sel) => {
+      const narrow = declOf(rules, '.hdr ' + sel, 'margin-left');
+      return narrow === null ? 10 : px(narrow, 0);
+    };
+    const pad = declOf(rules, '.hdr', 'padding-left') !== null ? px(declOf(rules, '.hdr', 'padding-left'), 0)
+      : px(declOf(rules, '.hdr', 'padding'), 3);
+    const title = TITLE_PER_PX * px(declOf(rules, '.hdr h1', 'font-size'), 0);
+    const icons = bell + gap('#newsHint') + mug + gap('#bmcHint') + px(declOf(own, '#warnHint', 'width'), 0)
+      + gap('#warnHint');
+    const room = px(declOf(rules, '.hdr-acts', 'margin-left'), 0);
+    const revert = px(declOf(rules, '.revertBtn', 'width'), 0) + px(declOf(rules, '.revertBtn', 'margin-right'), 0);
+    const save = 2 * px(declOf(rules, '.saveBtn', 'padding'), 1) + SAVE_LABEL;
+    const need = 2 * pad + title + icons + room + revert + save;
+    assert.ok(need <= width, width + ' px: ' + Math.ceil(need) + ' px needed');
+    // The count reaches past the icon by its offset and its 2 px ring: never onto Revert.
+    assert.ok(-px(declOf(own, '#warnHint .warn-cnt', 'right'), 0) + 2 <= room, width + ' px: the count clears Revert');
+  });
+  assert.match(declOf(rulesAt(css, 320), '.hdr h1', 'text-overflow'), /ellipsis/, 'a font wider than measured: the title gives way');
+});
+
+test('a card\'s title breaks a long name without spaces, so its time stays in the card', () => {
+  const own = rulesAt(panel.WARN_CSS.replace(/\{/g, ' {'), 320);
+  assert.equal(declOf(own, '.warn-ttl', 'min-width'), '0', 'it may grow narrower than its longest word');
+  assert.equal(declOf(own, '.warn-ttl', 'overflow-wrap'), 'anywhere', 'and breaks inside it');
+  assert.equal(declOf(own, '.warn-head', 'display'), 'flex');
+  assert.equal(declOf(own, '.warn-time', 'margin-left'), '10px', 'the time keeps apart from it');
+  assert.equal(/[{;]gap:/.test(panel.WARN_CSS), false, 'margins, not flex gap, which old Android WebViews don\'t lay out');
+});
+
+/**
  * The real settings page with its header, handed the warnings.
  * @param {Array<Object>} warnings userData.warnings. @param {Object} [cfg] Stored settings.
  * @param {Object} [opts] The harness's options, and platform.

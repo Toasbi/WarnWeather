@@ -81,8 +81,16 @@
   /* the header stays put while the body scrolls */
   .topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); flex: none; }
   .hdr { flex: none; padding: 8px 18px 10px; display: flex; align-items: center; justify-content: space-between; }
-  .hdr h1 { font-size: 21px; font-weight: 800; letter-spacing: -.025em; margin: 0; color: #FA4A35; }
-  .hdr-acts { flex: none; display: flex; align-items: center; }
+  .hdr h1 { font-size: 21px; font-weight: 800; letter-spacing: -.025em; margin: 0; color: #FA4A35; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Room for the warnings icon's count (warnings-panel.js), which reaches past the icon's right
+     edge, before Revert. */
+  .hdr-acts { flex: none; display: flex; align-items: center; margin-left: 8px; }
+  /* The title's group with the header icons beside it (news.js, support.js, warnings-panel.js):
+     the icons keep their size, and on a screen too narrow for them all the title gives way last,
+     with an ellipsis. The narrower screens' rules below keep it whole down to 320 px with Revert
+     showing. */
+  .news-hdr-left, .bmc-hdr-left { min-width: 0; }
+  .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { flex: none; }
   /* Save is quiet (.idle) while it would send nothing new, and the accent once a setting
      has changed; Revert shows only then. An inset ring, not a border, so the two looks
      are the same size. */
@@ -111,6 +119,13 @@
   /* the label alone (a tab the app gives no icon): it still centres in its slot */
   .tab-dot.solo { position: static; display: inline-block; margin-left: 4px; vertical-align: 1px; }
   .tab-short { display: none; }
+  /* Below 420 px the header's three icons, Revert and Save don't fit at full size beside the
+     title: the icons close up and the title shrinks a step at each width. */
+  @media (max-width: 419px) {
+    .hdr { padding-left: 16px; padding-right: 16px; }
+    .hdr h1 { font-size: 19px; }
+    .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { margin-left: 6px; }
+  }
   /* Narrow phones (320–374 px): the header makes room for Revert beside Save, and the bar's
      labels shrink — a tab with a short label (tab.short) shows it below 341 px. */
   @media (max-width: 374px) {
@@ -119,6 +134,14 @@
     .saveBtn { padding: 9px 15px; }
     .revertBtn { width: 34px; margin-right: 6px; }
     .tab { font-size: 10px; }
+  }
+  @media (max-width: 349px) {
+    .hdr { padding-left: 12px; padding-right: 12px; }
+    .hdr h1 { font-size: 16px; }
+    .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { margin-left: 5px; }
+    .hdr-acts { margin-left: 6px; }
+    .saveBtn { padding: 9px 12px; }
+    .revertBtn { width: 32px; margin-right: 4px; }
   }
   @media (max-width: 340px) {
     .tab { padding-left: 0; padding-right: 0; font-size: 9.5px; letter-spacing: -.02em; }
