@@ -67,6 +67,8 @@ var boldValuesSection = levelRowsSchema.boldValuesSection;
 var GOAL_VOICE = levelRowsSchema.GOAL_VOICE;
 var nextDayMarkOptions = levelRowsSchema.nextDayMarkOptions;
 var levelRows = levelRowsSchema.levelRows;
+// The slot kinds with a Bold row (status-thresholds.js KINDS: each one's code and key stem).
+var THRESHOLD_KINDS = require('../../alerts/domain/status-thresholds.js').KINDS;
 // The Alerts tab's schema (page/alerts/alerts-schema.js): its card and sheets, plus what the
 // other tabs show of it (a bar's Alerts row, the rain alert's note, the Bluetooth icon's
 // choices) and what the alert slot sheets read (the kinds, their codes, the placement
@@ -655,39 +657,48 @@ function alertLevelsRow(keyStem) {
  *     extras lead.
  * @param {Object[]} [afterItems] Rows under the Bold row: a reference card, like the
  *     Weather condition's Every condition.
- * @param {Object} [bold] The Bold row in place of the kind's own: the one it shares with the
- *     items that take its Bold (sharedBoldRow).
  * @returns {Object} Schema section (sheetOnly).
  */
-function boldSection(title, keyStem, gate, extraItems, afterItems, bold) {
+function boldSection(title, keyStem, gate, extraItems, afterItems) {
     // Bold closes the sheet, as it does in the alert kinds' sheets: the rows that
-    // shape what the slot shows come first, then how boldly it prints.
-    var items = (extraItems || []).concat([bold || boldOnlyRow(keyStem)], afterItems || []);
+    // shape what the slot shows come first, then how boldly it prints. A kind whose Bold other
+    // items take has the row it shares with them (sharedBoldRow).
+    var code = thresholdKind('key', keyStem).code;
+    var bold = STATUS_LINE_CATALOG.boldSharers(code).length ? sharedBoldRow(code) : boldOnlyRow(keyStem);
+    var items = (extraItems || []).concat([bold], afterItems || []);
     return sheetOf(keyStem, title, gateAll(items, gate));
 }
 
-// The kinds whose Bold other weather items take (the catalog's boldKind), as the watch bolds a
-// text slot by its icon: Today's high and low takes the Temperature's, Humidity the Dew point's,
-// and the precipitation's chance and amount and the Cloud cover the Weather condition's. Each
-// kind's dialog title and key stem: one Bold row sets the kind and every item that takes it.
-var SHARED_BOLD = {
-    temp: {title: 'Temperature', stem: 'Temp'},
-    dew: {title: 'Dew point', stem: 'Dew'},
-    condition: {title: 'Weather condition', stem: 'Condition'}
-};
+/**
+ * A slot kind with a Bold row (status-thresholds.js KINDS), by its code or by its key stem.
+ * Runs at load: a kind the table does not know fails the tests here.
+ * @param {string} field 'code' or 'key'.
+ * @param {string} value Its code ('dew') or its key stem ('Dew').
+ * @returns {{code: string, key: string}} The first KINDS entry that matches.
+ */
+function thresholdKind(field, value) {
+    var kind = THRESHOLD_KINDS.filter(function (k) { return k[field] === value; })[0];
+    if (!kind) { throw new Error('schema: no slot kind with ' + field + ' ' + value); }
+    return kind;
+}
+
+// The kinds whose Bold other items take (the catalog's boldKind), as the watch bolds a text slot
+// by its icon: Day length and the Moon phase take Sunrise/sunset's, Today's high and low the
+// Temperature's, Humidity the Dew point's, and the precipitation's chance and amount and the Cloud
+// cover the Weather condition's. One Bold row sets the kind and every item that takes it.
 /**
  * The Bold row a kind shares with the items that take its Bold (the catalog's boldSharers), in
- * its own dialog and in theirs. One setting, so its hint names every slot it applies to, for
- * either value, as the sun and moon slots' does (skyBoldRow).
- * @param {string} code The kind's item code, a SHARED_BOLD key, e.g. 'dew'.
+ * its own dialog and in theirs. One setting, so its hint names every slot it applies to by the
+ * slot list's names, for either value.
+ * @param {string} code The kind's item code, e.g. 'dew'.
  * @returns {Object} The Bold row.
  */
 function sharedBoldRow(code) {
-    var kind = SHARED_BOLD[code];
-    var names = [kind.title].concat(STATUS_LINE_CATALOG.boldSharers(code).map(function (sharer) {
-        return STATUS_LINE_CATALOG.byCode(sharer).label;
-    }));
-    return boldOnlyRow(kind.stem, {hint: 'Applies to every slot that shows ' + andList(names, 'or') + '.'});
+    var names = [code].concat(STATUS_LINE_CATALOG.boldSharers(code)).map(function (item) {
+        return STATUS_LINE_CATALOG.byCode(item).label;
+    });
+    return boldOnlyRow(thresholdKind('code', code).key,
+        {hint: 'Applies to every slot that shows ' + andList(names, 'or') + '.'});
 }
 
 // The dialogs of the five weather slots that take another kind's Bold, each its own (the catalog's
@@ -760,15 +771,6 @@ function sharingSlotSheets() {
     ];
 }
 
-// The sun and moon slots' Bold: one setting, the Sunrise/sunset slot's kind, which Day length and
-// the Moon phase take too (their catalog entries' boldKind), so its hint says so for either value.
-/**
- * @returns {Object} The Bold row of the Sun and the Moon phase slots' dialogs.
- */
-function skyBoldRow() {
-    return boldOnlyRow('Sun', {hint: 'Applies to every sun and moon slot.'});
-}
-
 // The Sun slot's dialog, which Edit opens beside Sunrise/sunset and Day length (blocks.js
 // statusSlotEditSheet), each slot for itself (sheetArgs; the catalog's editSheet): what the two
 // show, Sunrise/sunset's Shows with a note that it is the slot's own, then Bold, which closes every
@@ -802,7 +804,7 @@ function sunSlotSheet() {
         hinted: true,
         showWhen: SUN_SHOWS_WHEN,
         text: 'Each slot has its own Shows, so 2 slots can show different times.'
-    }, skyBoldRow()], STATUS_LINE_CATALOG.editSheet('sun')), {
+    }, sharedBoldRow('sun')], STATUS_LINE_CATALOG.editSheet('sun')), {
         intro: 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select '
             + 'under Shows. Day length shows how long the sun is up today. Your phone works them out from your '
             + 'location.'
@@ -858,7 +860,7 @@ function moonSlotSheet() {
         },
         defaultValue: 'short',
         options: [['Short', 'short'], ['Full', 'full']]
-    }, skyBoldRow(), {type: 'subheader', text: 'Moon phases'}, {
+    }, sharedBoldRow('sun'), {type: 'subheader', text: 'Moon phases'}, {
         type: 'staticText',
         textFrom: {resolver: 'moonPhaseList'}
     }, {
@@ -2356,7 +2358,7 @@ module.exports = {
                     + 'fits the slot. It always fits in the middle slot. In a left or right '
                     + 'slot, only short pairs like 8°' + STATUS_PAIR.SEPARATORS[
                         STATUS_PAIR.defaultSeparator('temp')].mid + '6° fit.'
-            })]), null, sharedBoldRow('temp')),
+            })])),
         boldSection('Air pressure (hPa)', 'Pressure', null,
             [unitRow('pressureSlotUnit', '1013hPa', '1013')]),
         // The sun and moon slots' dialogs: the Sun's for Sunrise/sunset and Day length, each
@@ -2417,7 +2419,7 @@ module.exports = {
         // (batterySlotSheet).
         batterySlotSheet(),
         // Dew point shares temperature's degree sign and its reasoning, and its Bold with Humidity.
-        boldSection('Dew point', 'Dew', null, [unitRow('dewSlotUnit', '12°', '12')], null, sharedBoldRow('dew'))
+        boldSection('Dew point', 'Dew', null, [unitRow('dewSlotUnit', '12°', '12')])
         // The phone battery's dialogs, one per slot, in the place of the one dialog per item
         // the other kinds have: its Look is each slot's own (phoneBatterySlotSheet).
         ].concat(phoneBatterySheets(), [
@@ -2454,7 +2456,7 @@ module.exports = {
             // reference card under the settings (blocks.js conditionList draws it).
             type: 'staticText',
             textFrom: {resolver: 'conditionList'}
-        }], sharedBoldRow('condition'))
+        }])
         // The five weather slots that take the Temperature's, the Dew point's or the Weather
         // condition's Bold, each with a dialog of its own (sharingSlotSheets).
         ], sharingSlotSheets(),

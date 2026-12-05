@@ -3000,7 +3000,7 @@ test('the Sun slot\'s dialog: what the two sun slots show, Sunrise/sunset\'s Sho
   });
   assert.deepEqual([note.showWhen, note.hinted, note.text],
     [{ key: '@', eq: 'sun' }, true, 'Each slot has its own Shows, so 2 slots can show different times.']);
-  assert.equal(bold.hint, 'Applies to every sun and moon slot.');
+  assert.equal(bold.hint, 'Applies to every slot that shows Sunrise/sunset, Day length, or Moon phase.', 'the Bold that Day length and the Moon phase take too');
 });
 
 test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for the phase, Bold, every phase', () => {
@@ -3022,7 +3022,7 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
   assert.deepEqual(name.hintByValue, {
     'short': 'Short names, like Wan gib, in every slot. Full shows Waning gibbous in the middle slot.',
     full: 'Full names, like Waning gibbous, in the middle slot. A side slot shows Wan gib.' });
-  assert.deepEqual([bold.label, bold.hint], ['Bold', 'Applies to every sun and moon slot.']);
+  assert.deepEqual([bold.label, bold.hint], ['Bold', 'Applies to every slot that shows Sunrise/sunset, Day length, or Moon phase.']);
   assert.equal(header.text, 'Moon phases');
   assert.deepEqual(list.textFrom, { resolver: 'moonPhaseList' });
   assert.equal(note.text, 'Worked out on your phone from the date, with no internet. South of the equator the picture '
@@ -3040,7 +3040,7 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
 // they draw (the catalog's boldKind): each has a dialog of its own, which says what it shows and
 // holds that Bold row alone, whose hint names every slot it applies to, in the kind's dialog too.
 test('the five weather slots\' dialogs: what each shows, then the Bold it shares with its glyph\'s kind', () => {
-  const TEMP = 'Applies to every slot that shows Temperature or Today\'s high and low.';
+  const TEMP = 'Applies to every slot that shows Temperature/feels like or Today\'s high and low.';
   const DEW = 'Applies to every slot that shows Dew point or Humidity.';
   const CONDITION = 'Applies to every slot that shows Weather condition, Chance of precipitation, Precipitation '
     + 'amount, or Cloud cover.';
@@ -3093,6 +3093,28 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
     ['threshCondition', 'threshConditionBoldMode', CONDITION]].forEach(([id, key, hint]) => {
     const bold = sheetById(id).items.find((it) => it.messageKey === key);
     assert.deepEqual([bold.hint, bold.hintByValue], [hint, undefined], id + ': its Bold names the slots that take it');
+  });
+});
+
+// One builder for every Bold row a kind shares (schema.js sharedBoldRow): the kind's own dialog and
+// the dialog of each item that takes its Bold (the catalog's boldKind) hold the same row, whose
+// hint names them all as the slot list does.
+test('a kind\'s shared Bold row is the same in its own dialog and in each dialog of a slot that takes it', () => {
+  const resolve = PConf.sheetResolvers.get('statusSlotEditSheet');
+  const basalt = platform.computeEnv({ platform: 'basalt' });
+  const boldIn = (sheetId, key) => sheetById(sheetId.split(':')[0]).items.find((it) => it.messageKey === key);
+  const shared = require('../../../src/pkjs/alerts/domain/status-thresholds.js').KINDS
+    .filter((kind) => slotCatalog.boldSharers(kind.code).length);
+  assert.deepEqual(shared.map((kind) => kind.code), ['temp', 'sun', 'dew', 'condition']);
+  shared.forEach((kind) => {
+    const key = 'thresh' + kind.key + 'BoldMode';
+    const own = boldIn('thresh' + kind.key, key);
+    assert.ok(own, kind.code + ': its own dialog holds the row');
+    [kind.code].concat(slotCatalog.boldSharers(kind.code)).forEach((code) => {
+      assert.ok(own.hint.indexOf(slotCatalog.byCode(code).label) !== -1, kind.code + '\'s hint names ' + code);
+      const id = resolve({ statusForecastMid: code }, basalt, { messageKey: 'statusForecastMid' });
+      assert.deepEqual(boldIn(id, key), own, code + ': the row ' + kind.code + '\'s dialog holds');
+    });
   });
 });
 
