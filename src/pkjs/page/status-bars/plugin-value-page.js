@@ -1049,15 +1049,31 @@
     }
 
     /**
+     * @param {?Array<{reading: ?Object}>} entries An item's entries (entriesOf), or null.
+     * @param {number} position A place in its list, 1 up.
+     * @returns {?Object} The entry a value at that place reads, as the phone reads it
+     *   (plugin-reader.js instanceFor): the one at the place, but at the first, the first entry that
+     *   brings the value, else the first (a weather station lists its outdoor module first, and only
+     *   its indoor one measures CO₂); null for none.
+     */
+    function entryAt(entries, position) {
+        if (!entries) { return null; }
+        if (position === 1) {
+            return entries.filter(function (one) { return Boolean(one && one.reading); })[0] || entries[0] || null;
+        }
+        return entries[position - 1] || null;
+    }
+
+    /**
      * @param {Object} source A source (plugin-values.js sourceOf).
      * @param {?Array<{id: ?string}>} entries Its item's entries (entriesOf).
-     * @returns {?Object} The one it takes now: its instance's, else the one at its list position;
-     *   null for none.
+     * @returns {?Object} The one it takes now: its instance's, else the one at its list position
+     *   (entryAt); null for none.
      */
     function takenEntry(source, entries) {
         if (!entries) { return null; }
         if (source.instance) { return entries.filter(function (one) { return one.id === source.instance; })[0] || null; }
-        return entries[source.position - 1] || null;
+        return entryAt(entries, source.position);
     }
 
     /**
@@ -1590,9 +1606,10 @@
 
     /**
      * The places a value's screen lists: by list position, each place up to the item's last entry
-     * or the value's own (MAX_POSITION at most), with the entry there now; or by the exact item,
-     * each entry it may pick (plugin-values.js keptInstance) by its name (namesOf), and the one the
-     * value picks where the item's list has it no more.
+     * or the value's own (MAX_POSITION at most), with the entry it reads there now (entryAt: at the
+     * first, the first that brings the value); or by the exact item, each entry it may pick
+     * (plugin-values.js keptInstance) by its name (namesOf), and the one the value picks where the
+     * item's list has it no more.
      * An entry the slot has no room for is greyed out (fitsWith).
      * @param {ValueAt} at The value. @param {Object} source Its source.
      * @param {?Array<Object>} entries Its item's entries (entriesOf).
@@ -1607,6 +1624,7 @@
         var kept = (entries || []).filter(pluginValues.keptInstance);
         var names = namesOf(kept);
         var out = [];
+        var entry;
         var p;
         /**
          * @param {?Object} entry An entry, or null. @param {boolean} taken Whether the value takes it.
@@ -1619,9 +1637,9 @@
         }
         if (!source.instance) {
             for (p = 1; p <= count; p++) {
-                out.push({ name: placeName(source, p), now: entries && entries[p - 1] && entries[p - 1].name
-                    ? 'now ' + entries[p - 1].name : '', shown: shown(entries && entries[p - 1], p === source.position),
-                    on: p === source.position, pick: 'p' + p });
+                entry = entryAt(entries, p);
+                out.push({ name: placeName(source, p), now: entry && entry.name ? 'now ' + entry.name : '',
+                    shown: shown(entry, p === source.position), on: p === source.position, pick: 'p' + p });
             }
             return out;
         }

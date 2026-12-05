@@ -756,7 +756,7 @@ test('the dialog: Look, the text card, Bold, then Updates; the Icon row in a Loo
   const html = dialogHtml(S, MID);
   inOrder(html, ['data-k="' + MID_KEYS.look + '"', 'Icon + text', '>Text<', '>Icon<', '<span>Values</span>',
     '<span>Add value</span>', '<span class="vn">Lights: ', 'data-vf="' + MID + '"', '>Bold<',
-    'data-k="threshPluginValueBoldMode"', 'Applies to every slot that shows Plugin value, Tide, Next event, or Stock.',
+    'data-k="threshPluginValueBoldMode"', 'Applies to every slot that shows Plugin value, Weather station, Tide, Next event, or Stock.',
     'data-select="' + MID + 'PluginValueUpdates1"', 'Every hour']);
   assert.ok(html.indexOf('data-k="' + MID_KEYS.look + '" data-v="text"') !== -1, 'the Look picks the slot\'s own');
   assert.equal(html.indexOf('data-select="' + MID_KEYS.icon + '"'), -1, 'no Icon row in the Text look');
@@ -1138,6 +1138,27 @@ test('a value\'s screen: Refresh reads the item anew; a read that fails says why
   await answered();
   assert.equal(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).read.text,
     'Stocks didn\'t respond. Wait a moment, and then tap Refresh.');
+});
+
+test('the 1st place reads the first entry that brings the value, as the phone does: a station\'s CO₂ indoors', async (t) => {
+  clock(t, NOW);
+  const NETATMO = 'e85a04a2-6c15-4486-8ae3-2808fb447e3a';
+  userData(t, { plugins: LISTED.concat([{ uuid: NETATMO, name: 'Netatmo Weather', items: [{ category: 'weather',
+    item: 'netatmo', multiple: true, properties: ['temperature', 'co2'] }] }]) });
+  phoneLine(t, () => ({ at: NOW, instances: [
+    { id: 'garden', name: 'Garden', values: { temperature: reading({ short: '8.4°C' }) } },
+    { id: 'living', name: 'Living room', values: { temperature: reading({ short: '21.3°C' }),
+      co2: reading({ short: '1240 ppm' }) } }] }));
+  const S = onValues([NETATMO + '!weather/netatmo/co2!1']);
+  screenHtml(S, MID + '/1');
+  await answered();
+  assert.deepEqual(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).places.map((p) => [p.name, p.now, p.shown, p.on]),
+    [['1st', 'now Living room', '1240 ppm', true], ['2nd', 'now Living room', '1240 ppm', false]],
+    'the outdoor module, listed first, measures no CO₂');
+  assert.deepEqual(page.cardOf(S, MID).rows.map((row) => row.shown), ['1240 ppm']);
+  const temperature = onValues([NETATMO + '!weather/netatmo/temperature!1']);
+  assert.deepEqual(page.screenModel(temperature, page.valueAt(temperature, MID + '/1'), NOW).places.map((p) => p.now),
+    ['now Garden', 'now Living room'], 'a value the first entry brings: the first');
 });
 
 test('a value\'s screen while its item is read: the read line with a spinner, no Refresh', (t) => {

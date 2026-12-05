@@ -1773,3 +1773,27 @@ test('a Tide slot reads both tides in one read, every 6 hours, and moves on to t
   assert.ok(h.pebble.subs.length > reads + 1, 'read again');
   assert.equal(logged.filter((line) => /High|Low/.test(line)).length, 0, 'never logged');
 });
+
+// --- the Weather station slot (station.js): a reading from the first module that measures it ------
+
+const NETATMO = require('../../../src/pkjs/status-bars/domain/station.js').NETATMO;
+
+test('a Weather station slot reads Netatmo Weather every 15 minutes, its CO₂ from the indoor module, shown short', () => {
+  logged.length = 0;
+  const h = boot({ settings: { statusTopMid: 'station' } });
+  assert.equal(h.pebble.subs.length, 1);
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.category, h.pebble.subs[0].request.item],
+    [NETATMO, 'weather', 'netatmo']);
+  assert.ok(h.pebble.subs[0].request.properties.indexOf('co2') !== -1);
+  assert.equal(h.pebble.subs[0].request.instance, undefined, 'no module asked for: the first that measures it');
+  h.pebble.subs[0].push({ pluginUuid: NETATMO, instances: [
+    { instanceId: 'garden', properties: { temperature: { numericValue: { value: 8.4, unit: '°C' } } } },
+    { instanceId: 'living', properties: { temperature: { numericValue: { value: 21.3, unit: '°C' } },
+      co2: { numericValue: { value: 1240, unit: 'ppm' } } } }] });
+  minute();
+  assert.equal(midOnWatch(h), 'CO2 1.2k', 'the outdoor module, listed first, measures no CO₂');
+  h.clock = NOON + 15 * MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 2, 'read again after 15 minutes');
+  assert.equal(logged.filter((line) => /1240|21\.3/.test(line)).length, 0, 'never logged');
+});

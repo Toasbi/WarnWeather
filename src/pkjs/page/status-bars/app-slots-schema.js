@@ -135,7 +135,8 @@ function nextEventRows() {
         }, more || {});
     }
     return [
-        row('select', 'window', 'Time window', {sheetLead: 'Select how long before an event starts the slot shows it.'}),
+        row('select', 'window', 'Time window',
+            {sheetLead: 'Select how long before an event starts the slot shows it.'}),
         row('select', 'whileOn', 'While it\'s on'),
         row('select', 'calendars', 'Calendars'),
         // At the row's right end, as Look's are (canvas round 45).

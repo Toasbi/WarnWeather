@@ -246,9 +246,10 @@ test('Updates: the Stocks plugin\'s choice, one for every slot, every 15 minutes
 });
 
 test('the Bold the app slots share with the Plugin value names them all', () => {
-  assert.deepEqual(pvPage.BOLD_HINTS, { off: 'Applies to every slot that shows Plugin value, Tide, Next event, or Stock.',
-    always: 'Every slot that shows Plugin value, Tide, Next event, or Stock shows its text in bold.' });
-  assert.deepEqual(catalog.boldSharers('pluginValue'), ['tide', 'nextEvent', 'stock']);
+  assert.deepEqual(pvPage.BOLD_HINTS, { off: 'Applies to every slot that shows Plugin value, Weather station, Tide, '
+    + 'Next event, or Stock.',
+    always: 'Every slot that shows Plugin value, Weather station, Tide, Next event, or Stock shows its text in bold.' });
+  assert.deepEqual(catalog.boldSharers('pluginValue'), ['station', 'tide', 'nextEvent', 'stock']);
 });
 
 test('the Edit button opens each slot\'s own Stock dialog, and waits while the page asks for the plugins', async (t) => {
@@ -534,5 +535,106 @@ test('the Tide slot\'s dialog without Tide on the phone: where to get it', (t) =
   assert.ok(html.indexOf('Tide isn&#39;t on your phone. To show the next tide here, install Tide from the appstore in '
     + 'the Pebble app, then open these settings again.') !== -1);
   ['<div class="lbl">Next</div>', '<div class="lbl">Show</div>', 'More options']
+    .forEach((part) => assert.equal(html.indexOf(part), -1, part + ': gone'));
+});
+
+// --- the Weather station slot (station.js): Reading, then Show and Decimals -----------------------
+
+const NETATMO = require('../../../src/pkjs/status-bars/domain/station.js').NETATMO;
+/** What the phone lists: Netatmo Weather, one instance for each module, the outdoor one first. */
+const WITH_STATION = LISTED.concat([{ uuid: NETATMO, name: 'Netatmo Weather', items: [{ category: 'weather',
+  item: 'netatmo', multiple: true, properties: ['temperature', 'humidity', 'co2', 'pressure', 'rain_1h', 'rain_today',
+    'high', 'low'] }] }]);
+/** The page's read of Netatmo Weather: the outdoor module, which measures no CO₂, then the indoor one. */
+const STATION_READ = { at: NOW, instances: [{ id: 'garden', name: 'Garden', values: {
+  temperature: reading({ short: '8.4°C', number: 8.4, unit: '°C' }) } },
+{ id: 'living', name: 'Living room', values: { temperature: reading({ short: '21.3°C', number: 21.3, unit: '°C' }),
+  co2: reading({ short: '1240 ppm', number: 1240, unit: 'ppm' }),
+  pressure: reading({ short: '1013.2 hPa', number: 1013.2, unit: 'hPa' }) } }] };
+
+/**
+ * Settings with the Weather station slot in SLOT, hydrated and settled as the page holds them.
+ * @returns {Object} The settings.
+ */
+function stationSettings() {
+  const S = PConf.engine.hydrate(schema, { [SLOT]: 'station' }, BASALT);
+  page.settle({ S });
+  return S;
+}
+
+/** @param {Object} S Settings. @returns {string} The Weather station slot's dialog as the engine draws it open. */
+function stationDialog(S) {
+  return PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: catalog.editSheet('station', SLOT), selectQuery: '', collapsed: {},
+    evalCtx: Object.assign({}, S, { env: BASALT }) });
+}
+
+test('the Weather station slot\'s dialog: Look, then Reading, Show and Decimals in its card, its line, then Updates', async (t) => {
+  t.mock.method(Date, 'now', () => NOW);
+  userData(t, { plugins: WITH_STATION });
+  const asked = phoneLine(t, () => STATION_READ);
+  const S = stationSettings();
+  assert.deepEqual([S[KEYS.text], S[KEYS.look], S[SLOT + page.LEAD_PART], S[SLOT + page.UPDATES_PART]],
+    ['CO2 {1}', 'text', 'co2', '15'], 'its start: CO₂ shown short, as text, read every 15 minutes');
+  inOrder(stationDialog(S), ['<div class="lbl">Show</div>', 'Each choice as your watch shows it, once Netatmo Weather is read.',
+    '>With its unit<', '>Without its unit<', 'aria-pressed="true">Short<']);
+  await answered();
+  assert.deepEqual(asked, [{ type: 'pluginRead', plugin: NETATMO, category: 'weather', item: 'netatmo' }]);
+  const html = stationDialog(S);
+  inOrder(html, ['data-k="' + KEYS.look + '" data-v="text">Text<', '<span class="ttl">Weather station</span>',
+    '<div class="lbl">Reading</div>', 'From your station\'s indoor module.', 'aria-label="Reading: CO₂"',
+    '<div class="lbl">Show</div><div class="hint">Each choice as your watch shows it.</div>',
+    'data-action-arg="' + SLOT + '/co2Unit" aria-pressed="false">CO2 1240 ppm<',
+    'data-action-arg="' + SLOT + '/co2Bare" aria-pressed="false">CO2 1240<',
+    'data-action-arg="' + SLOT + '/co2Short" aria-pressed="true">CO2 1.2k<',
+    '<div class="lbl">Decimals</div><div class="hint">Digits after the point, for the short form.</div>',
+    'aria-pressed="false">1k<', 'aria-pressed="true">1.2k<', 'aria-pressed="false">1.24k<',
+    '<div class="static hinted">From 1,000 up a number can show short, the way the Steps slot writes 7.2k: <b>1.2k</b>, '
+      + '<b>12.3k</b>, <b>5k</b>. Air pressure reads better whole, like 1013 hPa, so it starts whole.',
+    'More options', 'How often WarnWeather reads Netatmo Weather on your phone.',
+    'data-select="' + SLOT + 'AppSlotUpdates"', 'Every 15 minutes']);
+  assert.equal(html.indexOf('appSlotPickBy'), -1, 'no Select by: each reading comes from the first module that has it');
+  assert.equal(html.indexOf('data-select="' + KEYS.icon + '"'), -1, 'no Icon row in the Text look');
+  assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }).map((option) => option[1]),
+    ['temperature', 'humidity', 'co2', 'pressure', 'rain_1h', 'rain_today', 'high', 'low']);
+});
+
+test('Reading writes the slot\'s values, each reading on its own way; Decimals only for the short form', async (t) => {
+  t.mock.method(Date, 'now', () => NOW);
+  userData(t, { plugins: WITH_STATION });
+  phoneLine(t, () => STATION_READ);
+  const S = stationSettings();
+  const N = NETATMO + '!weather/netatmo/';
+  stationDialog(S);
+  await answered();
+  page.leadPicked(S, 'co2', 'pressure', BASALT, SLOT + page.LEAD_PART, { slotKey: SLOT });
+  assert.deepEqual([S[KEYS.text], stored(S)], ['{1}', N + 'pressure!1'], 'air pressure with its unit');
+  page.settle({ S });
+  let html = stationDialog(S);
+  inOrder(html, ['aria-label="Reading: Air pressure"', 'aria-pressed="true">1013.2 hPa<', 'aria-pressed="false">1013.2<',
+    'aria-pressed="false">1.0k<']);
+  assert.equal(html.indexOf('<div class="lbl">Decimals</div>'), -1, 'with its unit: as Netatmo Weather sends it');
+  assert.equal(page.showPicked(SLOT + '/pressureShort', S), true);
+  assert.equal(stored(S), N + 'pressure!1!short!1', 'short, with the digits the slot had');
+  html = stationDialog(S);
+  assert.ok(html.indexOf('<div class="lbl">Decimals</div>') !== -1, 'short: Decimals');
+  assert.equal(page.decimalsPicked(SLOT + '/0', S), true);
+  assert.equal(stored(S), N + 'pressure!1!short!0');
+  page.leadPicked(S, 'pressure', 'temperature', BASALT, SLOT + page.LEAD_PART, { slotKey: SLOT });
+  assert.deepEqual([S[KEYS.text], stored(S)], ['{1}', N + 'temperature!1']);
+  page.settle({ S });
+  html = stationDialog(S);
+  inOrder(html, ['From your station\'s outdoor module, where it has one.', 'aria-pressed="true">8.4°C<',
+    'aria-pressed="false">8.4<']);
+  assert.equal(html.indexOf('>Short<'), -1, 'no short form for a reading under 1,000');
+});
+
+test('the Weather station slot\'s dialog without Netatmo Weather on the phone: where to get it', (t) => {
+  userData(t, { plugins: LISTED });
+  phoneLine(t, () => STATION_READ);
+  const html = stationDialog(stationSettings());
+  assert.ok(html.indexOf('Netatmo Weather isn&#39;t on your phone. To show your weather station&#39;s readings here, '
+    + 'install Netatmo Weather from the appstore in the Pebble app, then open these settings again.') !== -1, html);
+  ['<div class="lbl">Reading</div>', '<div class="lbl">Show</div>', 'More options', 'AppSlotUpdates']
     .forEach((part) => assert.equal(html.indexOf(part), -1, part + ': gone'));
 });

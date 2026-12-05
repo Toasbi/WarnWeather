@@ -23,8 +23,8 @@
 // An app may read its item's whole list rather than each value's entry (APPS list: the Next event,
 // whose slot picks its event among the Calendar's by the time and its rows, next-event.js), and draw
 // what it shows from what it reads (APPS draw, drawnOf). An app's dialog may pick what the slot
-// shows in two steps (APPS lead: the Tide's Next row, which tide; then Show, how), each pair a Show
-// choice of its own (leadOf, showsIn, choiceIn).
+// shows in two steps (APPS lead: the Tide's Next row, which tide, and the Weather station's Reading
+// row; then Show, how), each pair a Show choice of its own (leadOf, showsIn, choiceIn).
 //
 // Pure. ES5 only (aplite PKJS, though aplite never shows the slots); dual context, for the
 // settings page (window.AppSlots).
@@ -35,6 +35,7 @@
     var pluginSlots = node ? require('./plugin-value-slots.js') : window.PluginValueSlots;
     var nextEvent = node ? require('./next-event.js') : window.NextEvent;
     var tide = node ? require('./tide.js') : window.Tide;
+    var station = node ? require('./station.js') : window.Station;
 
     /** The Stocks app's plugin (its manifest: finance/stock, one instance a ticker). */
     var STOCKS = '2c4b7f10-9a3d-4e6b-8f21-5d0c7e9a1b34';
@@ -56,8 +57,11 @@
      *            digits after the point: a choice's own, or `true` for the Decimals row's. With a
      *            lead row, each is also of one of its choices (lead) and of a kind, which a Show
      *            choice of another lead shares (choiceIn).
+     *   start    Where a slot starts, where that is not its first Show choice: a Show choice's id.
      *   lead     Where its dialog picks what the slot shows before Show: the row's label and its
-     *            choices, each an id, its name and the properties its values read.
+     *            choices, each an id, its name, the properties its values read, its hint (HTML,
+     *            none for none) and, where a slot that picks it starts on a kind of its own, that
+     *            kind (start).
      *   decimals The Decimals row's choices and where it starts, for the values that take it.
      *   noun     What one entry of its item is, as the dialog counts them ('stock').
      *   list     Where its slot reads its item's whole list: the properties it reads of each entry
@@ -70,6 +74,15 @@
      * In the catalog's order (status-line-catalog.js ITEMS), which codes keeps.
      */
     var APPS = {
+        station: {
+            plugins: [{ uuid: station.NETATMO, name: 'Netatmo Weather' }],
+            items: [station.ITEM],
+            look: 'text', icon: undefined, every: '15', pickBy: false, noun: 'module',
+            lead: { label: 'Reading', choices: station.READINGS },
+            shows: station.SHOWS,
+            start: station.START,
+            decimals: { choices: ['0', '1', '2'], start: '1' }
+        },
         tide: {
             plugins: [{ uuid: tide.TIDE, name: 'Tide' }],
             items: [tide.ITEM],
@@ -195,10 +208,11 @@
 
     /**
      * @param {Object} app An app (APPS).
-     * @returns {Choice} What a slot of it starts on: its first Show, at the first entry.
+     * @returns {Choice} What a slot of it starts on: its first Show (its start, where it has one),
+     *   at the first entry.
      */
     function startChoice(app) {
-        return { show: app.shows[0].id, place: FIRST, decimals: app.decimals ? app.decimals.start : '' };
+        return { show: app.start || app.shows[0].id, place: FIRST, decimals: app.decimals ? app.decimals.start : '' };
     }
 
     /**
@@ -235,12 +249,15 @@
      * @param {Object} app An app (APPS).
      * @param {?Object} value A slot's value, or null.
      * @returns {boolean} Whether it takes the Decimals row's choice: the app's, of a property a
-     *   Show choice writes with the row's digits (APPS shows, decimals `true`).
+     *   Show choice writes with the row's digits (APPS shows, decimals `true`), in that choice's
+     *   format (the Weather station's short form takes them, the reading with its unit not).
      */
     function takesDecimals(app, value) {
         var property = value && ownsValue(app, value) ? value.path.split('/')[2] : null;
         return property !== null && app.shows.some(function (show) {
-            return show.values.some(function (v) { return v.property === property && v.decimals === true; });
+            return show.values.some(function (v) {
+                return v.property === property && v.decimals === true && (v.format || '') === (value.format || '');
+            });
         });
     }
 
@@ -317,7 +334,8 @@
 
     /**
      * What a slot shows once its lead row picks a choice: the Show choice of the same kind among
-     * the choice's (its first where the slot's is none of them), at the slot's entry, with its digits.
+     * the choice's (its first where the slot's is none of them; the choice's own start where it has
+     * one: the Weather station's air pressure starts whole), at the slot's entry, with its digits.
      * @param {Object} app An app with a lead row (APPS lead).
      * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
      * @param {string} lead The choice.
@@ -327,7 +345,9 @@
         var choice = choiceOf(app, slot);
         var held = showOf(app, choice.show);
         var shows = showsIn(app, lead);
-        var show = shows.filter(function (one) { return Boolean(held) && one.kind === held.kind; })[0] || shows[0];
+        var picked = app.lead.choices.filter(function (one) { return one.id === lead; })[0];
+        var kind = picked && picked.start ? picked.start : held ? held.kind : null;
+        var show = shows.filter(function (one) { return one.kind === kind; })[0] || shows[0];
         return { show: show ? show.id : '', place: choice.place, decimals: choice.decimals };
     }
 
@@ -349,8 +369,8 @@
             return one.properties.length === 1 && one.properties[0] === property;
         })[0];
         var built = lead ? build(app, choiceIn(app, slot, lead.id)) : null;
-        return built ? { slot: Object.assign({}, slot, { text: built.text, values: built.values }), readings: [readings[at]] }
-            : { slot: slot, readings: readings };
+        return built ? { slot: Object.assign({}, slot, { text: built.text, values: built.values }),
+            readings: [readings[at]] } : { slot: slot, readings: readings };
     }
 
     /**

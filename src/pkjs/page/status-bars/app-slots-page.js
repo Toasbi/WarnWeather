@@ -87,21 +87,26 @@
     /**
      * Each app's own words, by its slot's item code: what its slot is for, as the note without
      * the app says it (purpose), a sentence after its Updates hint (updates, '' for none), the
-     * value the Decimals hint names (decimals), a sentence after the Show row's hint (show), the
-     * Show row's hint while nothing it reads gives its chips a reading (none: the next event's), and
-     * the line under its card, HTML (end: '' for none).
-     * @type {Object<string, {purpose: string, updates: string, decimals: string, show: string,
-     *   none: string, end: string}>}
+     * value the Decimals hint names (decimals), or the Decimals hint whole where it names none
+     * (decimalsHint: '' for none), a sentence after the Show row's hint (show), the Show row's hint
+     * while nothing it reads gives its chips a reading (none: the next event's), and the line under
+     * its card, HTML (end: '' for none).
+     * @type {Object<string, {purpose: string, updates: string, decimals: string, decimalsHint: string,
+     *   show: string, none: string, end: string}>}
      */
     var WORDS = {
-        tide: { purpose: 'To show the next tide here', updates: '', decimals: '', show: '', none: '',
+        station: { purpose: 'To show your weather station\'s readings here', updates: '', decimals: '',
+            decimalsHint: 'Digits after the point, for the short form.', show: '', none: '',
+            end: 'From 1,000 up a number can show short, the way the Steps slot writes 7.2k: <b>1.2k</b>, '
+                + '<b>12.3k</b>, <b>5k</b>. Air pressure reads better whole, like 1013 hPa, so it starts whole.' },
+        tide: { purpose: 'To show the next tide here', updates: '', decimals: '', decimalsHint: '', show: '', none: '',
             end: 'Time until counts down on your watch each minute: <b>2h12\'</b>, <b>25\'</b>, <b>now</b>, then the '
                 + 'next tide. Tide works its times out from your spot and the date, so they\'re estimates.' },
-        nextEvent: { purpose: 'To show your next event here', updates: '', decimals: '',
+        nextEvent: { purpose: 'To show your next event here', updates: '', decimals: '', decimalsHint: '',
             show: ' A long name is cut, so the time stays whole as it counts down.',
             none: 'Each choice as your watch shows it, once an event is coming up.', end: '' },
         stock: { purpose: 'To show share prices here', updates: 'A price shows as of the last read.',
-            decimals: 'today\'s change', show: '', none: '', end: '' }
+            decimals: 'today\'s change', decimalsHint: '', show: '', none: '', end: '' }
     };
 
     // The Next event's rows (app-slots-schema.js nextEventRows; next-event.js): their choices by
@@ -109,7 +114,8 @@
     // events come from (calendarOptions).
     var EVENT_CHOICES = {
         window: [['30 minutes', '30'], ['1 hour', '60'], ['2 hours', '120'], ['3 hours', '180'], ['6 hours', '360'],
-            ['12 hours', '720'], ['Today', 'today', { desc: 'Events that start before midnight' }], ['24 hours', '1440'],
+            ['12 hours', '720'], ['Today', 'today', { desc: 'Events that start before midnight' }],
+            ['24 hours', '1440'],
             ['2 days', '2880'], ['1 week', '10080'], ['Any time', 'any', { desc: 'Your next event, however far off' }]],
         whileOn: [['Time left', 'left'], ['End time', 'end'], ['Next event', 'next']],
         allDay: [['Skip', 'skip'], ['Show', 'show']]
@@ -147,7 +153,8 @@
      */
     function wordsOf(code) {
         return Object.prototype.hasOwnProperty.call(WORDS, code) ? WORDS[code]
-            : { purpose: 'To show its values here', updates: '', decimals: 'the value', show: '', none: '', end: '' };
+            : { purpose: 'To show its values here', updates: '', decimals: 'the value', decimalsHint: '', show: '',
+                none: '', end: '' };
     }
 
     /**
@@ -265,8 +272,8 @@
          * @returns {string} The slot as it shows it there ('' for not known).
          */
         function shown(one, taken) {
-            return read ? slotText(S, slot, entryReadings(slot, one), cap, now) : taken ? slotText(S, slot, held, cap, now)
-                : '';
+            return read ? slotText(S, slot, entryReadings(slot, one), cap, now)
+                : taken ? slotText(S, slot, held, cap, now) : '';
         }
         if (!source.instance) {
             for (p = 1; p <= count; p++) {
@@ -351,8 +358,8 @@
         var reading = value && !waits ? pvPage.readingOf(S, slot, value, now) : null;
         if (!reading || !app.decimals || !valueFormat.takesDecimals(reading)) { return null; }
         return {
-            hint: DECIMALS_HINT + ' ' + nameOf(app) + ' sends ' + wordsOf(slot.app).decimals + ' as '
-                + valueText(S, value, { decimals: '' }, reading, now) + '.',
+            hint: wordsOf(slot.app).decimalsHint || DECIMALS_HINT + ' ' + nameOf(app) + ' sends '
+                + wordsOf(slot.app).decimals + ' as ' + valueText(S, value, { decimals: '' }, reading, now) + '.',
             chips: app.decimals.choices.map(function (d) {
                 return { label: valueText(S, value, { decimals: d }, reading, now), on: value.decimals === d, pick: d };
             })
@@ -622,7 +629,9 @@
             if (app.lead) { S[slotKey + LEAD_PART] = appSlots.leadOf(app, appSlots.slotOf(S, slotKey)); }
             if (S[slotKey] === 'nextEvent') {
                 prefs = prefs || nextEvent.prefsOf(S);
-                Object.keys(nextEvent.PARTS).forEach(function (part) { S[slotKey + nextEvent.PARTS[part]] = prefs[part]; });
+                Object.keys(nextEvent.PARTS).forEach(function (part) {
+                    S[slotKey + nextEvent.PARTS[part]] = prefs[part];
+                });
             }
         });
     }
@@ -791,8 +800,8 @@
         cardHtml: cardHtml, leadOptions: leadOptions, leadHint: leadHint, leadPicked: leadPicked,
         appCard: appCard, pickByPicked: pickByPicked, placePicked: placePicked, readAgain: readAgain,
         showPicked: showPicked, decimalsPicked: decimalsPicked, settle: settle, updatesHint: updatesHint,
-        updatesPicked: updatesPicked, EVENT_CHOICES: EVENT_CHOICES, EVENT_HINTS: EVENT_HINTS, eventOptions: eventOptions,
-        eventHint: eventHint, eventPicked: eventPicked };
+        updatesPicked: updatesPicked, EVENT_CHOICES: EVENT_CHOICES, EVENT_HINTS: EVENT_HINTS,
+        eventOptions: eventOptions, eventHint: eventHint, eventPicked: eventPicked };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.AppSlotsPage = api; }
 })();

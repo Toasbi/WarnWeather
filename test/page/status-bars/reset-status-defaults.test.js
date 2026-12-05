@@ -70,7 +70,7 @@ test('dedupeStatusSlot: only the countdown, the Plugin value and the app slots r
   const codes = catalog.slotOptions({ provider: 'dwd' }, env, { slotKey: 'statusTopLeft', position: 'left' })
     .filter((o) => !(o[2] && o[2].groupHeader) && o[1] !== 'empty').map((o) => o[1]);
   assert.ok(codes.length > 20, codes.length + ' items');
-  assert.deepEqual(codes.filter((code) => catalog.byCode(code).repeatsInBar).sort(), ['countdown', 'nextEvent', 'pluginValue', 'stock', 'tide'],
+  assert.deepEqual(codes.filter((code) => catalog.byCode(code).repeatsInBar).sort(), ['countdown', 'nextEvent', 'pluginValue', 'station', 'stock', 'tide'],
     'the items whose settings are each slot\'s own: an app slot keeps the slot\'s Plugin value settings');
   codes.filter((code) => !catalog.byCode(code).repeatsInBar).forEach((code) => {
     const S = blob({ statusTopLeft: code, statusTopMid: code });

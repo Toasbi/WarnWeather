@@ -191,13 +191,14 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/status-bars/domain/value-format.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-slots.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-text.js'),
-  // The Next event slot's events (window.NextEvent, which binds PluginValues while its body runs)
-  // and the Tide slot's tides (window.Tide, a leaf), then the app slots (window.AppSlots: what a
-  // slot of an app WarnWeather supports shows), which binds StatusLineCatalog, PluginValues,
-  // PluginValueSlots, NextEvent and Tide while its body runs; plugin-value-page.js and blocks.js
-  // bind it while theirs run.
+  // The Next event slot's events (window.NextEvent, which binds PluginValues while its body runs),
+  // the Tide slot's tides (window.Tide) and the Weather station slot's readings (window.Station,
+  // leaves both), then the app slots (window.AppSlots: what a slot of an app WarnWeather supports
+  // shows), which binds StatusLineCatalog, PluginValues, PluginValueSlots, NextEvent, Tide and
+  // Station while its body runs; plugin-value-page.js and blocks.js bind it while theirs run.
   path.join(ROOT, 'src/pkjs/status-bars/domain/next-event.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/tide.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/station.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/app-slots.js'),
   // The countdown alerts' catalog (window.CountdownPlugins, a leaf), Check when's waits and the
   // checks they make (window.CountdownChecks, a leaf), the room their text has on the watch and

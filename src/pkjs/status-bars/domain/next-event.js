@@ -125,13 +125,15 @@
     function eventsOf(list) {
         var out = [];
         (Array.isArray(list) ? list : []).forEach(function (one) {
-            var values = one && typeof one === 'object' && one.values && typeof one.values === 'object' ? one.values : {};
+            var values = one && typeof one === 'object' && one.values && typeof one.values === 'object'
+                ? one.values : {};
             var start = fieldOf(values.starts_at, 'time', 'number');
             var end = fieldOf(values.ends_at, 'time', 'number');
             if (end === null) { end = fieldOf(values.starts_at, 'endTime', 'number'); }
             if (start === null || out.length >= pluginValues.LIST_MOST) { return; }
             out.push({ name: fieldOf(values.name, 'short', 'string') || '', start: start,
-                end: end !== null && end > start ? end : null, allDay: fieldOf(values.all_day, 'state', 'boolean') === true,
+                end: end !== null && end > start ? end : null,
+                allDay: fieldOf(values.all_day, 'state', 'boolean') === true,
                 calendar: fieldOf(values.calendar, 'short', 'string') || '', values: values });
         });
         return out;

@@ -31,7 +31,7 @@ function holding(code, values, more) {
 }
 
 test('the apps: the Stock slot, Stocks\' item and its Show choices', () => {
-  assert.deepEqual(appSlots.codes(), ['tide', 'nextEvent', 'stock'], 'in the catalog\'s order');
+  assert.deepEqual(appSlots.codes(), ['station', 'tide', 'nextEvent', 'stock'], 'in the catalog\'s order');
   assert.equal(appSlots.appOf('pluginValue'), null, 'the Plugin value is no app\'s slot');
   assert.equal(appSlots.appOf('temp'), null);
   assert.equal(appSlots.appOf(undefined), null);

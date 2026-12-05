@@ -789,11 +789,22 @@ test('the slot list: each item in the group of what it shows, Other last with th
     assert.deepEqual(dates[dates.length - 1], ['Next event', 'nextEvent', { desc: 'From your phone\'s calendar',
       groupChild: true, groupEnd: true }], ctx.slotKey + ': the Next event ends Date and location');
     const weather = options.slice(1, options.findIndex((o) => o[1] === '__hdr_sky'));
-    assert.deepEqual(weather[weather.length - 1], ['Tide', 'tide', { desc: 'From Tide', groupChild: true, groupEnd: true }],
-      ctx.slotKey + ': the Tide ends Weather');
+    assert.deepEqual(weather.slice(-2), [['Weather station', 'station', { desc: 'From Netatmo Weather', groupChild: true,
+      groupEnd: false }], ['Tide', 'tide', { desc: 'From Tide', groupChild: true, groupEnd: true }]],
+    ctx.slotKey + ': the Weather station and the Tide end Weather');
   });
   assert.equal(catalog.slotOptions({}, ENV_BASALT_PHONE, ALL_SLOT_CTXS[0]).some((o) => o[1] === '__hdr_other'), false,
     'no Other where the Pebble app reads no plugins');
+});
+
+test('the Weather station slot: a Plugin value slot with Netatmo Weather fixed, its kind, its Bold and its dialog, never on aplite', () => {
+  const item = catalog.byCode('station');
+  assert.deepEqual([item.kind, item.icon, item.boldKind, item.app, item.needsPlugins, item.notAplite, item.repeatsInBar],
+    [catalog.KINDS.PLUGIN_TEXT, catalog.ICONS.PLUGIN_TEXT, 'pluginValue', true, true, true, true]);
+  assert.equal(catalog.editSheet('station', 'statusTopMid'), 'threshStation:statusTopMid');
+  assert.equal(catalog.holdsValues('station'), true);
+  ALL_SLOT_CTXS.forEach((ctx) => assert.ok(!catalog.itemAvailable(item, {}, Object.assign({ plugins: true }, ENV_APLITE),
+    ctx), ctx.slotKey + ' on aplite'));
 });
 
 test('the Tide slot: a Plugin value slot with Tide fixed, its kind, its Bold and its dialog, never on aplite', () => {
