@@ -388,20 +388,26 @@ function countdownWarnings(facts, off, carry) {
  * countdownPermission), so the page says it once. The countdown's names it the more usefully:
  * the permission as the Pebble app's shield lists it, Allow now while the Pebble app can still
  * ask, and it leaves the list as soon as the page sees the permission granted.
+ *
+ * What a countdown's permission warning is about (ref) is its slots too, none for the countdown's
+ * alone: one that takes a slot is a warning of its own (track), never hidden or Seen as the
+ * countdown's alone was, and the page offers it no Don't show again while it names a slot.
  * @param {Array<Object>} slotList slotWarnings'. @param {Array<Object>} countdownList
- *   countdownWarnings': a countdown's that takes a slot's gets its slot key in its `slots`.
+ *   countdownWarnings': a countdown's that takes a slot's gets its slot key in its `slots`, and
+ *   every permission warning its ref.
  * @param {Object} settings The settings.
  * @returns {Array<Object>} slotList without the slots' refusals a countdown's warning took.
  */
 function foldRefusals(slotList, countdownList, settings) {
     var byPlugin = {};
     var kept = countdownSettings.countdownsOf(settings);
+    var out;
     countdownList.forEach(function (w) {
         var countdown = w.kind === 'countdownPermission'
             ? kept.filter(function (c) { return c.kind.id === w.countdown; })[0] : null;
         if (countdown) { byPlugin[countdown.kind.plugin.toLowerCase()] = w; }
     });
-    return slotList.filter(function (w) {
+    out = slotList.filter(function (w) {
         var value = w.kind === 'pluginRefused' ? appSlots.slotOf(settings, w.slot).values[w.value] : null;
         var source = value ? pluginSlots.sourceOfValue(value) : null;
         var into = source && source.complication === null ? entryOf(byPlugin, source.plugin.toLowerCase()) : null;
@@ -409,6 +415,12 @@ function foldRefusals(slotList, countdownList, settings) {
         into.slots = (into.slots || []).concat(w.slot);
         return false;
     });
+    countdownList.forEach(function (w) {
+        if (w.kind === 'countdownPermission') {
+            w.ref = keyFingerprint.fingerprint([w.id].concat(w.slots || []).join('/'));
+        }
+    });
+    return out;
 }
 
 /**

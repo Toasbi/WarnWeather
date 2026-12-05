@@ -18,6 +18,7 @@ const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js')
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
+const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { MIN, keptValue, keptEvent } = require('../../helpers/countdown-fixtures.js');
 const { nextTap } = require('../../../src/pkjs/config-ui/test/fake-history.js');
@@ -668,6 +669,30 @@ test('the page: a Next event slot whose Calendar is refused names the Calendar, 
   icon.onclick();
   inOrder(list().children[0].innerHTML, ['WarnWeather can’t read Calendar',
     'The Watch bar’s Next event slot shows <b>--</b>. To allow it, tap <span class="warn-shield"']);
+});
+
+test('the page: the Calendar countdown\'s warning that names a slot offers no Don\'t show again, and stays as the '
+  + 'slot\'s refusal once the countdown is removed', () => {
+  const app = appSlots.appOf('nextEvent');
+  const built = appSlots.build(app, appSlots.startChoice(app));
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const cfg = { provider: 'dwd', statusTopMid: 'nextEvent', [keys.text]: built.text,
+    [keys.values]: pluginSlots.formatValues(built.values), [countdownSettings.LIST_KEY]: 'calendar' };
+  const cal = { id: 'countdownPermission:calendar', kind: 'countdownPermission', since: NOW, countdown: 'calendar',
+    state: 'denied', slots: ['statusTopMid'] };
+  const { p, icon, list } = page([cal], cfg, { platform: 'emery', harness: { env: { plugins: true } },
+    userData: { plugins: [], countdownWaits: { calendar: 'denied' } } });
+  const dot = () => /<button class="tab[^"]*" data-tab="watch"[^>]*>/.exec(p.tabs.innerHTML)[0];
+  icon.onclick();
+  inOrder(list().children[0].innerHTML, ['Calendar isn’t allowed',
+    'so it doesn’t show, and the Watch bar’s Next event slot shows <b>--</b>. You said no before.']);
+  assert.equal(list().children[0].innerHTML.indexOf('data-warn-do="h"'), -1, 'no Don\'t show again');
+  p.S[countdownSettings.LIST_KEY] = '';
+  p.clickTab('watch');
+  inOrder(list().children[0].innerHTML, ['WarnWeather can’t read Calendar',
+    'The Watch bar’s Next event slot shows <b>--</b>. To allow it, tap <span class="warn-shield"']);
+  assert.equal(list().children[0].innerHTML.indexOf('data-warn-do="h"'), -1, 'still none');
+  assert.ok(dot().indexOf('aria-label="Status bars (1 warning)"') !== -1, 'the dot on the slot\'s tab');
 });
 
 test('the page: Back closes the list, as its × does', async () => {

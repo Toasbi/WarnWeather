@@ -285,6 +285,35 @@ test('a countdown\'s permission warning names the slots whose refusal it says to
     + '<b>--</b>.') !== -1, true);
 });
 
+test('a countdown\'s permission warning that names a slot offers no Don\'t show again, and stays as the slot\'s '
+  + 'refusal once the countdown is off', () => {
+  const S = Object.assign({ [countdownSettings.LIST_KEY]: 'calendar' }, appSlotted('nextEvent'));
+  const alone = { id: 'countdownPermission:calendar', kind: 'countdownPermission', countdown: 'calendar',
+    state: 'denied' };
+  const w = Object.assign({}, alone, { slots: ['statusTopMid'] });
+  assert.equal(present(alone, S).hide, true, 'the countdown\'s alone: an optional permission');
+  assert.equal(present(w, S).hide, false, 'the slot shows --');
+  assert.equal(present(w, S, { canAsk: true, calendar: () => 'prompt' }).hide, false, 'with Allow now too');
+  assert.equal(present(w, Object.assign({}, S, { statusTopMid: 'empty' })).hide, false,
+    'the slot changed on the page: Don\'t show again waits for the next open, as the phone\'s record of it does');
+  const off = (over) => present(w, Object.assign({}, S, over));
+  [[{ [countdownSettings.LIST_KEY]: '' }, 'removed'], [{ countdownCalendar: '1' }, 'disabled']].forEach(([over, how]) => {
+    assert.deepEqual(off(over), { title: 'WarnWeather can’t read Calendar', body: 'The Watch bar’s Next event slot shows '
+      + '<b>--</b>. To allow it, tap ' + texts.SHIELD + ' at the top of this screen, and then select Allow.',
+    here: 'The Watch bar’s Next event slot shows <b>--</b>. To allow it, tap ' + texts.SHIELD + ' at the top of this '
+      + 'screen, and then select Allow.', tone: 'err', hide: false, fix: null, allow: false,
+    at: { sheet: catalog.editSheet('nextEvent', 'statusTopMid') } }, 'the countdown ' + how + ': the slot still shows --');
+  });
+  assert.equal(off({ [countdownSettings.LIST_KEY]: '', statusTopMid: 'empty' }), null, 'nor the slot now');
+  assert.equal(present(w, Object.assign({}, S, { [countdownSettings.LIST_KEY]: '' }), { calendar: () => 'granted' }),
+    null, 'allowed while the page is open');
+  assert.equal(present(alone, Object.assign({}, S, { [countdownSettings.LIST_KEY]: '' })), null,
+    'the countdown\'s alone leaves with it');
+  const two = Object.assign({}, S, appSlotted('nextEvent', {}, 'statusTopLeft'), { [countdownSettings.LIST_KEY]: '' });
+  assert.equal(present(Object.assign({}, w, { slots: ['statusTopLeft', 'statusTopMid'] }), two).body.indexOf(
+    'The Watch bar’s left Next event slot and the Watch bar’s middle Next event slot show <b>--</b>.'), 0);
+});
+
 test('a countdown\'s plugin gone, and the Pebble app without plugins', () => {
   const S = { [countdownSettings.LIST_KEY]: 'timer~calendar' };
   const gone = present({ id: 'countdownGone:timer', kind: 'countdownGone', countdown: 'timer' }, S);

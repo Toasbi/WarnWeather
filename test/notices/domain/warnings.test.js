@@ -328,13 +328,37 @@ test('on a watch with countdowns, the Calendar countdown\'s permission warning s
     event), pluginReads: liveReadsOf(event, 'PERMISSION_DENIED'), plugins: { available: true, list: [TIMER] } },
   over)));
   assert.deepEqual(of({ countdownWaits: { calendar: 'denied' } }), [{ id: 'countdownPermission:calendar',
-    kind: 'countdownPermission', state: 'denied', countdown: 'calendar', slots: ['statusTopMid'] }]);
+    kind: 'countdownPermission', state: 'denied', countdown: 'calendar', slots: ['statusTopMid'],
+    ref: fingerprint('countdownPermission:calendar/statusTopMid') }]);
   assert.deepEqual(ids(of({})), ['pluginRefused:statusTopMid:0'], 'the Calendar countdown found it granted');
   assert.deepEqual(ids(of({ countdownWaits: { calendar: 'denied' }, settings: Object.assign(countdowns({
     countdownCalendar: '1' }), event) })), ['pluginRefused:statusTopMid:0'], 'the Calendar countdown disabled');
   assert.deepEqual(ids(of({ countdownReads: { timer: { source: 'timer', at: 1, failures: 1, validUntil: null,
     code: 'PERMISSION_DENIED' } } })), ['pluginRefused:statusTopMid:0', 'countdownPermission:timer'],
   'another countdown\'s refusal is another plugin\'s');
+});
+
+test('a countdown\'s permission warning that takes a slot\'s refusal comes new, never hidden or Seen as the '
+  + 'countdown\'s alone was', () => {
+  const emery = { platform: 'emery' };
+  const event = appSlot('statusTopMid', 'nextEvent');
+  const open = (pluginReads) => warnings.assess(facts({ watchInfo: emery, settings: Object.assign(countdowns(), event),
+    countdownWaits: { calendar: 'denied' }, pluginReads: pluginReads, plugins: { available: true, list: [TIMER] } }));
+  const alone = open({});
+  const folded = open(liveReadsOf(event, 'PERMISSION_DENIED'));
+  const id = 'countdownPermission:calendar';
+  assert.deepEqual([ids(alone.warnings), ids(folded.warnings)], [[id], [id]], 'one id: the slot\'s refusal folds in');
+  [['h', 'Don\'t show again'], ['s', 'OK']].forEach(([word, what]) => {
+    const records = warnings.acknowledge(warnings.track(alone.warnings, {}, 1000, alone.carry).records,
+      id + '=' + word).records;
+    assert.equal(warnings.track(alone.warnings, records, 2000, alone.carry).list[0].seen, true,
+      what + ' on the countdown\'s alone stays while it is alone');
+    const now = warnings.track(folded.warnings, records, 3000, folded.carry);
+    assert.deepEqual(now.list.map((w) => [w.id, w.since, w.seen === true, w.hidden === true]), [[id, 3000, false, false]],
+      'the slot\'s refusal comes new, after ' + what + ' on the countdown\'s alone');
+    const seen = warnings.acknowledge(now.records, id + '=s').records;
+    assert.equal(warnings.track(folded.warnings, seen, 4000, folded.carry).list[0].seen, true, 'OK on it stays');
+  });
 });
 
 test('a Pebble app that can\'t read plugins warns once, for the slots and the countdowns', () => {
@@ -360,7 +384,8 @@ test('a countdown warns while the Pebble app waits for the user\'s OK, its plugi
   const emery = { platform: 'emery' };
   assert.deepEqual(warnings.derive(facts({ watchInfo: emery, settings: countdowns(), countdownWaits: { calendar: 'prompt' },
     plugins: { available: true, list: [TIMER] } })), [
-    { id: 'countdownPermission:calendar', kind: 'countdownPermission', state: 'prompt', countdown: 'calendar' }]);
+    { id: 'countdownPermission:calendar', kind: 'countdownPermission', state: 'prompt', countdown: 'calendar',
+      ref: fingerprint('countdownPermission:calendar') }]);
   assert.deepEqual(warnings.derive(facts({ watchInfo: emery, settings: countdowns(), countdownWaits: { calendar: 'denied' },
     plugins: { available: true, list: [TIMER] } }))[0].state, 'denied');
   assert.deepEqual(ids(warnings.derive(facts({ watchInfo: emery, settings: countdowns(),
@@ -383,7 +408,7 @@ test('a countdown read refused comes when it was read, and the Pebble app\'s plu
   const read = (code) => ({ timer: { source: 'timer', at: 70, failures: 1, validUntil: null, code: code } });
   assert.deepEqual(warnings.derive(facts({ watchInfo: emery, settings: countdowns(), countdownReads: read('PERMISSION_DENIED'),
     plugins: { available: true, list: [TIMER] } })), [{ kind: 'countdownPermission', state: 'denied', from: 70,
-    id: 'countdownPermission:timer', countdown: 'timer' }]);
+    id: 'countdownPermission:timer', countdown: 'timer', ref: fingerprint('countdownPermission:timer') }]);
   assert.deepEqual(warnings.derive(facts({ watchInfo: emery, settings: countdowns(), countdownReads: read('PLUGIN_UNAVAILABLE'),
     plugins: { available: true, list: [] } })), [{ id: 'pluginsOff', kind: 'pluginsOff', from: 70 }],
   'Pebble app 1.11 to 1.18 with plugins off: the phone lists none, and a read says so');
