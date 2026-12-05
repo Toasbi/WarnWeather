@@ -230,20 +230,65 @@ static void widths(void) {
     expect("nothing", width("", 18), 0);
 }
 
+// HIGH_ALONE_VECTORS: Today's high and low's texts and their high alone, one row per text: the
+// text; its high alone, the bytes status_text_high_len counts ("" for none); and the short form it
+// brings, status_text_high_alt's ("" for none). test/status-bars/domain/status-pair.test.js
+// parses this table and runs status-pair.js highAlone and highAloneForm over it: keep one row per
+// line, in this shape, each string plain UTF-8 between the marks' HI and LO.
+static const char *const HIGH_ALONE_VECTORS[][3] = {
+    { HI "21|" LO "12", HI "21", HI "21" },
+    { HI "-5|" LO "-12", HI "-5", HI "-5" },
+    { HI "-12" LO "-20", HI "-12", HI "-12" },
+    { HI "21° | " LO "12°", HI "21°", HI "21°" },
+    { HI "21(" LO "12)", HI "21", HI "21" },
+    // A middle dot starts with the degree's first byte, and stays out.
+    { HI "21·" LO "12", HI "21", HI "21" },
+    { HI "21-" LO "12", HI "21", HI "21" },
+    // A custom separator that starts with a digit reads as part of the high, as in the pair.
+    { HI "211" LO "12", HI "211", HI "211" },
+    { "»" HI "8|" LO "2", "»" HI "8", "»" HI "8" },
+    // Tomorrow's, spaced, with degrees: the longest, STATUS_TEXT_HIGH_MAX bytes.
+    { "»" HI "-12° | " LO "-20°", "»" HI "-12°", "»" HI "-12°" },
+    // A byte longer: no short form.
+    { "»" HI "-12345" LO "1", "»" HI "-12345", "" },
+    // The high alone already, with its degree or without: no short form.
+    { HI "21", HI "21", "" },
+    { HI "21°", HI "21°", "" },
+    { "12" LO, "", "" },
+    { "Frankfurt", "", "" },
+    { "", "", "" },
+};
+
 // The high alone: the next-day mark, the high's mark, its value and its degree, never the
-// separator, its spaces or the low.
+// separator, its spaces or the low; and the short form it makes, where it is shorter than the
+// text and fits the slot's short form (status_row_slot.h STATUS_ROW_ALT_MAX).
 static void high_alone(void) {
-    expect("a pair", (long)status_text_high_len(HI "21|" LO "12"), 3);
-    expect("below zero", (long)status_text_high_len(HI "-5|" LO "-12"), 3);
-    expect("no separator", (long)status_text_high_len(HI "-12" LO "-20"), 4);
-    expect("with degrees, spaced", (long)status_text_high_len(HI "21\xC2\xB0 | " LO "12\xC2\xB0"), 5);
-    expect("brackets", (long)status_text_high_len(HI "21(" LO "12)"), 3);
-    expect("a dot, a degree-like byte", (long)status_text_high_len(HI "21\xC2\xB7" LO "12"), 3);
-    expect("a custom '-'", (long)status_text_high_len(HI "21-" LO "12"), 3);
-    expect("tomorrow's", (long)status_text_high_len("\xC2\xBB" HI "8|" LO "2"), 4);
-    expect("no high", (long)status_text_high_len("12" LO), 0);
-    expect("no mark", (long)status_text_high_len("Frankfurt"), 0);
-    expect("nothing", (long)status_text_high_len(""), 0);
+    const size_t rows = sizeof(HIGH_ALONE_VECTORS) / sizeof(HIGH_ALONE_VECTORS[0]);
+    size_t longest = 0;
+    for (size_t r = 0; r < rows; r++) {
+        const char *text = HIGH_ALONE_VECTORS[r][0];
+        const char *form = HIGH_ALONE_VECTORS[r][2];
+        char name[64];
+        char got[32];
+        const size_t n = status_text_high_len(text);
+        snprintf(name, sizeof(name), "row %u: its high alone", (unsigned)r);
+        expect(name, n < sizeof(got), 1);
+        if (n >= sizeof(got)) { continue; }
+        memcpy(got, text, n);
+        got[n] = '\0';
+        expect_str(name, got, HIGH_ALONE_VECTORS[r][1]);
+        char alt[STATUS_TEXT_HIGH_MAX + 1] = "x";
+        const bool brought = status_text_high_alt(text, alt, sizeof(alt));
+        snprintf(name, sizeof(name), "row %u: its short form", (unsigned)r);
+        expect_str(name, brought ? alt : "", form);
+        if (!brought) {
+            snprintf(name, sizeof(name), "row %u: none, the short form left as it was", (unsigned)r);
+            expect_str(name, alt, "x");
+        }
+        if (strlen(form) > longest) { longest = strlen(form); }
+    }
+    expect("the table has its rows", rows >= 12, 1);
+    expect("the longest fills the short form's room", (long)longest, STATUS_TEXT_HIGH_MAX);
 }
 
 // Each piece at the pen the widths before it leave, and where the room ends, the piece past it
@@ -283,28 +328,12 @@ static void expect_places(const char *name, const StatusSlotPlace got[3],
 }
 
 // The high alone the pair brings as its short form (status_text_high_alt, which status_row.c
-// resolve_slot_text fills the slot's with), and that short form in a row: the row gives it the
-// `own` bit, as the date's (status_row.c swap_in_short_forms), so status_row_swap_short_forms
-// swaps it in only where the pair's own text is cut, and lays the row out again around it. Its
-// place is as wide as the high alone, centred in the middle or against the margin at an edge, with
-// no blank after it for a box or a countdown to span. The fake font as above, at Gothic 18.
+// resolve_slot_text fills the slot's with: high_alone) in a row: the row gives it the `own` bit,
+// as the date's (status_row.c swap_in_short_forms), so status_row_swap_short_forms swaps it in
+// only where the pair's own text is cut, and lays the row out again around it. Its place is as
+// wide as the high alone, centred in the middle or against the margin at an edge, with no blank
+// after it for a box or a countdown to span. The fake font as above, at Gothic 18.
 static void in_a_row(void) {
-    char alt[STATUS_TEXT_HIGH_MAX + 1];
-    expect("a pair brings its high alone", status_text_high_alt(HI "21|" LO "12", alt, sizeof(alt)), 1);
-    expect_str("a pair's high alone", alt, HI "21");
-    expect("tomorrow's, spaced, with degrees",
-           status_text_high_alt("\xC2\xBB" HI "-12\xC2\xB0 | " LO "-20\xC2\xB0", alt, sizeof(alt)), 1);
-    expect_str("tomorrow's high alone, the longest", alt, "\xC2\xBB" HI "-12\xC2\xB0");
-    expect("the longest fills the short form's room", (long)strlen(alt), STATUS_TEXT_HIGH_MAX);
-    strcpy(alt, "x");
-    expect("a byte longer: none",
-           status_text_high_alt("\xC2\xBB" HI "-12345" LO "1", alt, sizeof(alt)), 0);
-    expect_str("a byte longer: the short form left as it was", alt, "x");
-    expect("the high alone already: none", status_text_high_alt(HI "21", alt, sizeof(alt)), 0);
-    expect("its degree too: none", status_text_high_alt(HI "21\xC2\xB0", alt, sizeof(alt)), 0);
-    expect("no high: none", status_text_high_alt("12" LO, alt, sizeof(alt)), 0);
-    expect("no mark: none", status_text_high_alt("Frankfurt", alt, sizeof(alt)), 0);
-
     const int16_t pair = (int16_t)width(HI "21|" LO "12", 18);
     const int16_t high = (int16_t)width(HI "21", 18);
     StatusSlotPlace p[3];

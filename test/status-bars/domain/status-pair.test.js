@@ -4,6 +4,8 @@
 // UV next-day mark in 'max' mode, and Today's high and low. Node-only (ES6 allowed here; the module is ES5).
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const pair = require('../../../src/pkjs/status-bars/domain/status-pair.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
@@ -534,23 +536,61 @@ test('high and low: no form ever passes its cap or cuts a value, each mark once'
     }))))));
 });
 
-test('high and low: its short form is its high alone, where the pair holds more than that', () => {
-  // status_text_marks.h status_text_high_alt, the short form the watch swaps in where a bar
-  // would cut the pair's own text (preview-watch.js swapShortForms on the page).
-  const form = pair.highAloneForm;
-  assert.equal(form(H + '21|' + L + '11'), H + '21');
-  assert.equal(form(H + '21' + DEG + ' | ' + L + '11' + DEG), H + '21' + DEG, 'its degree as the pair has it, never the spaces');
-  assert.equal(form(H + '21(' + L + '11)'), H + '21', 'brackets');
-  assert.equal(form(H + '-12' + L + '-20'), H + '-12', 'no separator');
-  assert.equal(form(H + '21-' + L + '11'), H + '21', 'a custom hyphen stays out');
-  assert.equal(form(RAQUO + H + '-5|' + L + '-12'), RAQUO + H + '-5', 'tomorrow\'s keeps its mark');
-  assert.equal(form(RAQUO + H + '-12' + DEG + ' | ' + L + '-20' + DEG), RAQUO + H + '-12' + DEG,
-    'the longest, 8 bytes');
-  assert.equal(bytes(RAQUO + H + '-12' + DEG), pair.HIGH_ALONE_MAX);
-  assert.equal(form(RAQUO + H + '-12345' + L + '1'), '', 'a byte longer: none');
-  assert.equal(form(H + '21'), '', 'the high alone already: none');
-  assert.equal(form('12' + L), '', 'no high: none');
-  assert.equal(form('Berlin'), '', 'no mark: none');
+/**
+ * The HIGH_ALONE_VECTORS rows of the watch's test (test/c/status_text_marks_test.c), each string
+ * as C joins it: its plain UTF-8 literals and the marks' macros HI and LO.
+ * @returns {string[][]} One [text, its high alone, the short form it brings] per row.
+ */
+function highAloneVectors() {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'c', 'status_text_marks_test.c'), 'utf8');
+  const table = /HIGH_ALONE_VECTORS\[\]\[3\] = \{([\s\S]*?)\n\};/.exec(src);
+  assert.ok(table, 'HIGH_ALONE_VECTORS found in status_text_marks_test.c');
+  const rows = [];
+  table[1].split('\n').forEach((line) => {
+    if (!/^\s*\{/.test(line)) { return; }
+    const body = /^\s*\{ (.*) \},$/.exec(line);
+    assert.ok(body, 'one row per line: ' + line);
+    const cells = [''];
+    const token = /\s*(?:"((?:[^"\\]|\\.)*)"|(HI|LO)|(,))/y;
+    let at = 0;
+    while (at < body[1].length) {
+      token.lastIndex = at;
+      const t = token.exec(body[1]);
+      assert.ok(t, 'a string, HI, LO or a comma: ' + body[1].slice(at));
+      if (t[1] !== undefined) {
+        assert.ok(!t[1].includes('\\'), 'plain UTF-8, no escapes: ' + t[1]);
+        cells[cells.length - 1] += t[1];
+      } else if (t[2]) {
+        cells[cells.length - 1] += t[2] === 'HI' ? H : L;
+      } else {
+        cells.push('');
+      }
+      at = token.lastIndex;
+    }
+    assert.equal(cells.length, 3, 'three strings a row: ' + line);
+    rows.push(cells);
+  });
+  return rows;
+}
+
+test('high and low: its high alone and the short form it brings match the watch\'s, vector for vector', () => {
+  // status_text_marks.h status_text_high_len and status_text_high_alt: the short form the watch
+  // swaps in where a bar would cut the pair's own text (preview-watch.js swapShortForms on the
+  // page), and On demand's last member.
+  const rows = highAloneVectors();
+  assert.ok(rows.length >= 12, 'the table has its rows');
+  rows.forEach(([text, high, form]) => {
+    assert.equal(pair.highAlone(text), high, JSON.stringify(text) + ': its high alone');
+    assert.equal(pair.highAloneForm(text), form, JSON.stringify(text) + ': its short form');
+  });
+  // The longest short form the watch keeps, the same number on both sides.
+  const marks = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'c', 'appendix', 'status_text_marks.h'),
+    'utf8');
+  assert.equal(pair.HIGH_ALONE_MAX, Number(/#define STATUS_TEXT_HIGH_MAX (\d+)/.exec(marks)[1]));
+  assert.equal(Math.max(...rows.map((r) => bytes(r[2]))), pair.HIGH_ALONE_MAX, 'the longest row fills it');
+  // A pair formatted at every step brings the high alone its text starts with.
+  assert.equal(pair.highAloneForm(hl('-12', '-20', { highLowSlotSeparatorSpaced: true }, MID, DEG, true)),
+    RAQUO + H + '-12' + DEG);
 });
 
 // --- presentation never moves a highlight ------------------------------------------
