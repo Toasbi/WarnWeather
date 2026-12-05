@@ -56,7 +56,7 @@ Icons at the edge of a status bar that appear only when something needs your att
 ### Status bars
 
 - Weather condition with a sun or moon icon, temperature, air quality, wind, gusts, UV index, pollen, dew point, air pressure, sunrise and sunset
-- Today's high and low, humidity, the chance and amount of precipitation this hour and cloud cover, from your weather provider*
+- Today's high and low (Pebble Time 2), humidity, the chance and amount of precipitation this hour and cloud cover, from your weather provider*
 - Moon phase as a picture with its name, how much of the moon is lit or the day of the next full moon, dawn and dusk or all four turns of the sun in a Sunrise/sunset slot, and the day's length, worked out on your phone*
 - Date, calendar week, city with the current weather's icon, countdown to a date
 - Steps, sleep, distance, heart rate*

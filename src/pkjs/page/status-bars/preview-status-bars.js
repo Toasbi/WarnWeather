@@ -300,7 +300,8 @@
                 slotText.unitEnabled(S, 'dewSlotUnit') ? slotText.DEGREE : '', cap);
         // The five from the Provider's other readings, as status-lines.js formatValue prints them.
         case 'highLow':
-            return slotText.highLowText(slotText.formatTemp(SAMPLE.highF, S), slotText.formatTemp(SAMPLE.lowF, S), cap);
+            return slotText.highLowText(slotText.formatTemp(SAMPLE.highF, S), slotText.formatTemp(SAMPLE.lowF, S), S,
+                cap);
         case 'humidity':
         case 'rainChance':
         case 'cloud':
@@ -519,6 +520,33 @@
         return Boolean(item) && item.icon >= catalog.ICONS.COND_SUN && item.icon <= catalog.ICONS.COND_WIND;
     }
 
+    // Today's high and low's marks (the catalog's MARK_HIGH and MARK_LOW): the watch draws a
+    // triangle in each one's place, pointing up before the high and down before the low, as flat
+    // as these, a third of the digits' height (status_text_marks.h).
+    var MARK_PATHS = {};
+    MARK_PATHS[catalog.MARK_HIGH] = 'M4.5 0 9 5H0z';
+    MARK_PATHS[catalog.MARK_LOW] = 'M0 0h9L4.5 5z';
+
+    /**
+     * A slot's text as HTML: escaped, with its marks drawn as the watch draws them (MARK_PATHS).
+     * @param {string} text The text the watch shows.
+     * @returns {string} HTML.
+     */
+    function textHtml(text) {
+        var out = '', run = '', i, ch;
+        for (i = 0; i < text.length; i++) {
+            ch = text.charAt(i);
+            if (Object.prototype.hasOwnProperty.call(MARK_PATHS, ch)) {
+                out += esc(run) + '<svg class="sbp-mk" viewBox="0 0 9 5" aria-hidden="true"><path d="' + MARK_PATHS[ch]
+                    + '"></path></svg>';
+                run = '';
+            } else {
+                run += ch;
+            }
+        }
+        return out + esc(run);
+    }
+
     /**
      * One slot of a row, as the watch prints it: its icon, its text and the wind arrow; an
      * empty slot is blank, as on the watch.
@@ -535,7 +563,7 @@
         var wx = weatherIcon(c.code);
         var lead = c.icon ? '<span class="sbp-ico' + (wx ? ' sbp-wx' : '') + '" aria-hidden="true">' + c.icon
             + '</span>' : '';
-        var body = c.code === 'empty' ? '' : lead + esc(c.text) + arrow;
+        var body = c.code === 'empty' ? '' : lead + textHtml(c.text) + arrow;
         return '<span class="sbp-v sbp-' + c.pos + '">' + body + '</span>';
     }
 
@@ -656,6 +684,9 @@
         + '.sbp-ico svg{display:block;width:100%;height:100%}'
         + '.sbp-ico.sbp-wx{width:16px;height:16px;margin-right:3px;vertical-align:-3px}'
         + '.sbp-arr{margin-left:1px}'
+        // Today's high and low's triangles: their middle on the digits' (the cap's centre, about
+        // .36em up), a blank column's worth each side.
+        + '.sbp-mk{display:inline-block;width:.5em;height:.28em;margin:0 .07em;vertical-align:.22em;fill:currentColor}'
         // One bar's picture (barPicture): its own rounded strip, no name column; large in its
         // dialog; dimmed while no screen shows it.
         + '.sbp.one{margin:0;padding:0 10px;border-radius:9px}'

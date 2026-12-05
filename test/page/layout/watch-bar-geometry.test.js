@@ -133,3 +133,22 @@ test('the pictures put the Watch bar\'s left slot and right slot where the watch
       platform + ': the right slot ends on the row\'s last');
   });
 });
+
+// Today's high and low (the Pebble Time 2's): the watch draws a triangle in each of its marks'
+// places (status_row.c, status_text_marks.h), and the pictures draw them where it does, each run
+// of text where the pieces before it leave the pen.
+test('the pictures draw Today\'s high and low\'s triangles where the watch draws them', () => {
+  const svg = picture('emery', { statusTopLeft: 'highLow', statusTopMid: 'empty', statusTopRight: 'empty' });
+  assert.doesNotMatch(svg, /[\u0011\u0012]/, 'no mark reaches the picture');
+  const x = (label) => Number(new RegExp('<text x="(\\d+)"[^>]*>' + label + '</text>').exec(svg)[1]);
+  const step = WT.markShape(24).advance;
+  assert.equal(x('11'), x('21\\|') + WT.width(24, false, '21|') + step, 'the low after the high and its triangle');
+  const tips = [...svg.matchAll(/<path d="M(\d+) (\d+)h1v1h-1z(?:M\d+ \d+h\d+v1h-\d+z)+" fill/g)]
+    .map((m) => [Number(m[1]), Number(m[2])]);
+  assert.equal(tips.length, 2, 'two triangles, each filled row by row from its tip');
+  const h = WT.markShape(24).h;
+  assert.equal(tips[0][0], x('21\\|') - step + 1 + h - 1, 'the high\'s tip over its middle column');
+  assert.equal(tips[1][0], x('11') - step + 1 + h - 1, 'the low\'s');
+  assert.equal(tips[1][1] - tips[0][1], WT.markShape(24).topDown + h - 1 - WT.markShape(24).topUp,
+    'the high\'s tip on top, the low\'s at the bottom');
+});

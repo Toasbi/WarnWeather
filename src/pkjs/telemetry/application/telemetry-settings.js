@@ -93,8 +93,9 @@ var COUNTDOWN_SECONDS = Object.keys(countdownSettings.SECONDS).map(function (cod
     return seconds !== 'never';
 });
 
-// The Show unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has three more:
-// pressure, rain countdown and dew point read the same on every 2.6 watch).
+// The Show unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has four more:
+// pressure, rain countdown and dew point read the same on every 2.6 watch, and Today's high and
+// low's is the Pebble Time 2's alone).
 var REPORTED_UNIT_TOGGLES = ['windSlotUnit', 'gustSlotUnit', 'tempSlotUnit'];
 
 // radarProvider while Setup's Rain radar is Off: the value apps before 1.10 stored for an

@@ -331,11 +331,11 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   }
   // The five slots from the Provider's other readings, '--' where it sends none. Today's high
   // and low: the pair of the bake's own day (highLowPair), in °F, each through formatTemp like
-  // the temperature now.
+  // the temperature now, after the marks the watch draws as triangles (slot-text.js highLowText).
   if (code === 'highLow') {
     var pair = highLowPair(payload.TEMP_DAY_RANGE, bake.now, settings);
-    return pair ? slotText.highLowText(formatTemp(pair.high, settings), formatTemp(pair.low, settings), cap,
-      pair.nextDay) : '--';
+    return pair ? slotText.highLowText(formatTemp(pair.high, settings), formatTemp(pair.low, settings), settings,
+      cap, pair.nextDay) : '--';
   }
   // The relative humidity now (Yandex's comes from Open-Meteo while a slot shows it,
   // drawn-readings.js).

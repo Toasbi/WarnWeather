@@ -230,6 +230,12 @@ function renderSignature(settings, watchInfo) {
     for (var b = 0; b < batteryKeys.length; b++) {
         parts.push(settings[batteryKeys[b]]);
     }
+    // ...Today's high and low's separator, its custom text and its spaces (its Show unit is
+    // among the toggles above), from the catalog's list for the same reason...
+    var highLowKeys = statusCatalog.highLowSettingKeys();
+    for (var hl = 0; hl < highLowKeys.length; hl++) {
+        parts.push(settings[highLowKeys[hl]]);
+    }
     // ...and the slot selections of every line the bake sends (catalog bakedLines: the
     // Watch bar's and each bar a screen shows), each line's id and then its slots, each
     // slot followed by its countdown target date (status-lines.js bakes the day count

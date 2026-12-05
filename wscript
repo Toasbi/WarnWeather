@@ -385,6 +385,14 @@ def build(ctx):
         # the inbox ride this macro, so the other images do not grow by a byte.
         if platform == 'emery':
             ctx.env.CFLAGS += ['-DWW_ALERT_FLICK=1']
+        # Today's high and low status slot: the triangle the watch draws before the high and the one
+        # before the low, at the marks the phone puts in the slot's text. Defined by inclusion, like
+        # WW_COUNTDOWNS above: emery only (the owner: no setting on a watch that can't draw it in
+        # full; src/pkjs/config-ui/lib/platform.js HIGH_LOW_PLATFORMS). The phone offers the slot on
+        # no other watch, and the drawing rides this macro, so the other images do not grow by a
+        # byte.
+        if platform == 'emery':
+            ctx.env.CFLAGS += ['-DWW_HIGH_LOW=1']
         # Configurable forecast curve insets (CLAY_CURVE_INSET_UINT8): the phone
         # sends render-ready per-series vertical insets (one byte per Series,
         # FIRST..FIFTH) so temperature and a temperature-axis metric line

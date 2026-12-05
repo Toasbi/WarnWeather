@@ -23,6 +23,9 @@
 #include "../services/health_summary.h"
 #include "../services/health.h"
 #endif
+#if defined(WW_HIGH_LOW)
+#include "../appendix/status_text_marks.h"
+#endif
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -873,8 +876,81 @@ static void ensure_glyphs(StatusRow *row, const StatusSlotView *views, int16_t t
     row->glyph_fg = fg;
 }
 
+#if defined(WW_HIGH_LOW)
+// emery: a slot's text with Today's high and low's marks (status_text_marks.h), measured or drawn:
+// its font and the line's content height, its box (its width the room to draw in, its height the
+// line's), and to draw it the context and the slot's ink.
+typedef struct {
+    GContext *ctx;   // NULL: measure only
+    GFont font;
+    GRect box;
+    GColor ink;
+    int content_h;
+} MarkedText;
+
+// emery: a triangle, its pad's left at `x` in a text box whose top is `y`, filled row by row from
+// its tip.
+static void fill_mark(GContext *ctx, int x, int y, int content_h, bool up, GColor ink) {
+    graphics_context_set_fill_color(ctx, ink);
+    x += STATUS_MARK_PAD;
+    y += status_mark_top(content_h, up);
+    for (int k = 0; k < status_mark_h(content_h); k++) {
+        graphics_fill_rect(ctx, GRect(x + status_mark_row_x(content_h, k),
+                                      y + status_mark_row_y(content_h, up, k),
+                                      status_mark_row_w(k), 1), 0, GCornerNone);
+    }
+}
+
+// emery: one piece of a marked text at pen `x` (status_text_marks.h StatusMarkedPiece): a run of
+// text, as the firmware measures and draws any text, or a mark's triangle. Drawn, a piece that runs
+// past the box's right edge is the last: a run cut short with the firmware's ellipsis, or the
+// ellipsis alone in a triangle's place.
+static int marked_piece(void *ctx, int mark, const char *run, int x) {
+    const MarkedText *t = ctx;
+    const int w = mark ? status_mark_advance(t->content_h)
+        : graphics_text_layout_get_content_size(run, t->font, GRect(0, 0, 1000, t->box.size.h),
+              GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft).w;
+    if (!t->ctx) { return w; }
+    const GRect at = GRect(t->box.origin.x + x, t->box.origin.y, t->box.size.w - x, t->box.size.h);
+    const bool fits = w <= at.size.w;
+    if (mark && fits) {
+        fill_mark(t->ctx, at.origin.x, at.origin.y, t->content_h, mark == STATUS_TEXT_MARK_HIGH,
+                  t->ink);
+    } else {
+        graphics_draw_text(t->ctx, mark ? STATUS_MARK_CUT : run, t->font, at,
+                           GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+    }
+    return fits ? w : -1;
+}
+
+// emery: a slot's text in its box, with a triangle in the slot's `ink` at each of Today's high and
+// low's marks; any other text as graphics_draw_text draws it, as on every other watch.
+static void draw_slot_text(GContext *ctx, const char *text, GFont font, GRect box, int content_h,
+                           GColor ink) {
+    if (!status_text_has_mark(text)) {
+        graphics_draw_text(ctx, text, font, box, GTextOverflowModeTrailingEllipsis,
+                           GTextAlignmentLeft, NULL);
+        return;
+    }
+    MarkedText t = { ctx, font, box, ink, content_h };
+    char run[STATUS_ROW_TEXT_MAX + 1];
+    status_marked_walk(text, run, sizeof(run), marked_piece, &t);
+}
+#endif
+
 int16_t status_row_text_w(const char *text, GFont font, int16_t content_w, int16_t h) {
     if (text[0] == '\0' || content_w <= 0 || h <= 0) { return 0; }
+#if defined(WW_HIGH_LOW)
+    // emery: Today's high and low's triangles take their room (status_text_marks.h), and the text
+    // no more than the room there is, as the firmware measures a text it cuts.
+    if (status_text_has_mark(text)) {
+        MarkedText t = { .font = font, .box = GRect(0, 0, content_w, h),
+                         .content_h = status_content_h(font) };
+        char run[STATUS_ROW_TEXT_MAX + 1];
+        const int w = status_marked_walk(text, run, sizeof(run), marked_piece, &t);
+        return (int16_t)(w < content_w ? w : content_w);
+    }
+#endif
     return graphics_text_layout_get_content_size(text, font, GRect(0, 0, content_w, h),
         GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft).w;
 }
@@ -1203,10 +1279,17 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
                        GPoint(icon_x + ARROW_W / 2, glyph_cy), theme_fg());
         }
         if (places[i].text_visible) {
+#if defined(WW_HIGH_LOW)
+            // emery: with a triangle at each of Today's high and low's marks, in the slot's ink.
+            draw_slot_text(ctx, slots[i].text, fonts[slots[i].look.bold],
+                GRect(x0 + places[i].text_x, text_y, places[i].text_w,
+                      row->bounds.size.h - text_y_rel), content_h, ink);
+#else
             graphics_draw_text(ctx, slots[i].text, fonts[slots[i].look.bold],
                 GRect(x0 + places[i].text_x, text_y, places[i].text_w,
                       row->bounds.size.h - text_y_rel),
                 GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+#endif
         }
         // The wind-direction arrow — the first ink this watchface draws AFTER a
         // slot's text, which is the point: it reads as a modifier on the speed

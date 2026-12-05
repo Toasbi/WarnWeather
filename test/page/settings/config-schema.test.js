@@ -67,7 +67,7 @@ const THRESH_KEYS = threshKeys(['On', 'BoldMode', 'WarnLook', 'Warn', 'Danger', 
 // The "Show unit" toggles on the BOLD-ONLY sheets. Six kinds have one — the six whose
 // slot text the phone bakes; the watch-formatted kinds (distance, heart rate, sleep,
 // battery %) would need the flag on the wire and are deliberately absent.
-const UNIT_KEYS = ['tempSlotUnit', 'pressureSlotUnit', 'countdownSlotUnit', 'dewSlotUnit'];
+const UNIT_KEYS = ['tempSlotUnit', 'pressureSlotUnit', 'countdownSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
 // The weather alerts' own keys: each alert kind's Look, Days and tomorrow mark and the
 // rain alert's look, Replaces the slot, After a flick and Bold — and On demand's: each bar's two sides with their ticked items (the
 // side lists every alert sheet's Shows on grid writes, on the Alerts tab) and the Battery
@@ -101,6 +101,8 @@ const EXPECTED_KEYS = [
   'windLineShow','gustLineShow','uvLineShow',
   'precipLineFrom','cloudLineFrom','windLineFrom','uvLineFrom','rainBarFrom','radarBarFrom',
   'tempSlotSeparator','tempSlotSeparatorCustom','tempSlotSeparatorSpaced','tempSlotOrder',
+  // Today's high and low's separator rows (Pebble Time 2; its Show unit is in UNIT_KEYS).
+  'highLowSlotSeparator','highLowSlotSeparatorCustom','highLowSlotSeparatorSpaced',
   'dateSlotMonthFormat','dateSlotFullFormat',
   // The weather condition slot's Look (Icon + text / Text / Icon).
   'conditionSlotLook', 'conditionSlotName', 'citySlotIcon',
@@ -2860,7 +2862,8 @@ const UNIT_ROWS = [
   { sheetId: 'threshPressure', key: 'pressureSlotUnit', on: '1013hPa', off: '1013', def: true },
   { sheetId: 'threshCountdown', key: 'countdownSlotUnit', on: '5d', off: '5', def: true },
   { sheetId: 'threshTemp', key: 'tempSlotUnit', on: '12°', off: '12', def: false },
-  { sheetId: 'threshDew', key: 'dewSlotUnit', on: '12°', off: '12', def: false }
+  { sheetId: 'threshDew', key: 'dewSlotUnit', on: '12°', off: '12', def: false },
+  { sheetId: 'threshHighLow', key: 'highLowSlotUnit', on: '\u25B221°|\u25BC11°', off: '\u25B221|\u25BC11', def: false }
 ];
 const sheetById = (id) => schema.tabs.find((t) => t.id === 'watch').sections
   .filter((s) => s.sheetOnly).find((s) => s.sheetId === id);
@@ -2904,7 +2907,7 @@ test('the six phone-baked slot kinds each carry a Show unit toggle', () => {
     if (row.on) {
       assert.ok(String(item.hint).indexOf(row.on) !== -1,
         row.key + ' hint must show the unit rendering (' + row.on + ')');
-      assert.ok(new RegExp('instead of ' + row.off + '\\.').test(String(item.hint)),
+      assert.ok(String(item.hint).indexOf('instead of ' + row.off + '.') !== -1,
         row.key + ' hint must show the bare rendering (' + row.off + ')');
     } else {
       assert.ok(!/kph|mph|\bkn\b/.test(String(item.hint)),
@@ -2955,8 +2958,8 @@ test('the Show unit defaults: a fresh install\'s, and the legacy look an absent 
     ['pressureSlotUnit', 'countdownSlotUnit'],
     'pressure and the countdown print their unit out of the box');
   assert.deepEqual(UNIT_ROWS.filter((r) => !r.def).map((r) => r.key),
-    ['windSlotUnit', 'gustSlotUnit', 'tempSlotUnit', 'dewSlotUnit'],
-    'wind and gusts ship bare beside their Both pair (2.2.0); the degree kinds never printed one');
+    ['windSlotUnit', 'gustSlotUnit', 'tempSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'],
+    'wind and gusts ship bare beside their Both pair (2.2.0); the degree kinds ship bare');
   // A blob without the key keeps the look from before the toggle existed: the four
   // kinds that printed a unit then still print it, so no upgrade rearranges a watch.
   assert.deepEqual(UNIT_ROWS.filter((r) => catalog.unitToggleAbsent(r.key)).map((r) => r.key),
@@ -3062,7 +3065,8 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
 
 // The five weather slots from the Provider's other readings take the Bold of the item whose glyph
 // they draw (the catalog's boldKind): each has a dialog of its own, which says what it shows and
-// holds that Bold row alone, whose hint names every slot it applies to, in the kind's dialog too.
+// holds that Bold row, whose hint names every slot it applies to, in the kind's dialog too; the
+// high and low's its own rows above it (config-slot-pair.test.js), and nothing else.
 test('the five weather slots\' dialogs: what each shows, then the Bold it shares with its glyph\'s kind', () => {
   const TEMP = 'Applies to every slot that shows Temperature/feels like or Today\'s high and low.';
   const DEW = 'Applies to every slot that shows Dew point or Humidity.';
@@ -3070,8 +3074,7 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
     + 'amount, or Cloud cover.';
   const DIALOGS = {
     highLow: ['threshHighLow', 'Today\'s high and low slot', 'threshTempBoldMode', TEMP,
-      'Shows today\'s high and low temperature, like <b>21°/11°</b>. It covers the whole day, including the hours '
-      + 'that have passed.'],
+      'Shows today\'s high and low temperature.'],
     humidity: ['threshHumidity', 'Humidity slot', 'threshDewBoldMode', DEW,
       'Shows the relative humidity now, like <b>56%</b>.'],
     rainChance: ['threshRainChance', 'Chance of precipitation slot', 'threshConditionBoldMode', CONDITION,
@@ -3091,8 +3094,10 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
       { env: 'thresholds' }], code + ': its title and intro, the bars pinned above it, not on aplite');
     assert.equal(resolve({ statusForecastMid: code }, basalt, { messageKey: 'statusForecastMid' }), id,
       code + ': its slot\'s Edit button opens it');
-    assert.deepEqual(sheet.items.map((it) => it.messageKey), [key], code + ': one row, the Bold it shares');
-    const bold = sheet.items[0];
+    const own = code === 'highLow' ? ['highLowSlotSeparator', 'highLowSlotSeparatorCustom', 'highLowSlotSeparatorSpaced',
+      'highLowSlotUnit'] : [];
+    assert.deepEqual(sheet.items.map((it) => it.messageKey), own.concat([key]), code + ': its rows, then the Bold it shares');
+    const bold = sheet.items[own.length];
     assert.deepEqual([bold.label, bold.options, bold.defaultValue, bold.hint, bold.hintByValue],
       ['Bold', [['Off', 'off'], ['Always', 'always']], 'off', hint, undefined], code + ': its hint names every slot');
   });
@@ -3102,12 +3107,7 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
   // (weather-sources-page.test.js shows them). Humidity has none: Open-Meteo fills it where the
   // Provider has none, as it fills DWD's UV.
   const notes = (code) => (sheetById(DIALOGS[code][0]).introNotes || []).map((n) => n.showWhen || null);
-  assert.deepEqual(notes('highLow'), [null, { when: 'saverPastMidnight' }],
-    'the high and low\'s note, always, and on tomorrow\'s pair while the Battery saver hours run past midnight');
-  assert.equal(sheetById('threshHighLow').introNotes[0].text, 'On the day you add this slot, install WarnWeather, '
-    + 'or travel, the high and low cover only the hours since then.');
-  assert.equal(sheetById('threshHighLow').introNotes[1].text, 'Your Battery saver hours run past midnight, so from '
-    + 'their start the slot shows tomorrow\'s high and low with <b>»</b>, like <b>»18°/6°</b>.');
+  assert.deepEqual(notes('highLow'), [], 'the owner: "just say its daily high low, nothing more is needed"');
   assert.deepEqual(notes('humidity'), []);
   assert.deepEqual(notes('rainAmount'), [{ when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } }]);
   assert.deepEqual(notes('rainChance'), [{ when: 'weatherFeed', args: { reading: 'rainChance', provider: 'metno' } }]);

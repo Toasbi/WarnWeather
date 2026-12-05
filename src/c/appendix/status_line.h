@@ -347,6 +347,14 @@ static inline size_t status_text_full_len(const char *value, size_t len) {
     return len;
 }
 
+// Today's high and low (status-line-catalog.js 'highLow', on the Pebble Time 2 only): the marks
+// the phone puts before the high and before the low, in whose place the watch draws a triangle
+// pointing up and one pointing down (status_text_marks.h). Below 0x20 and clear of the wind
+// sentinel (0x01..0x10) and the time, battery and short-form marks (0x1B..0x1F), so the line
+// stays well-formed UTF-8 and no other reader takes them for its own.
+#define STATUS_TEXT_MARK_HIGH 0x11
+#define STATUS_TEXT_MARK_LOW 0x12
+
 typedef struct {
     uint8_t kind;
     uint8_t icon;
