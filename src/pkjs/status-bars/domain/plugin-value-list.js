@@ -33,7 +33,7 @@ var pluginReads = require('./plugin-reads.js');
 var utf8 = require('../../lib/utf8.js');
 var pluginValueReads = require('./plugin-value-reads.js');
 var pluginValues = require('./plugin-values.js');
-var pluginSlots = require('./plugin-value-slots.js');
+var appSlots = require('./app-slots.js');
 
 /**
  * The dialog's caps: the plugins it lists, the values of each, a name's length, and the
@@ -262,9 +262,10 @@ function keptValues(found, held) {
 }
 
 /**
- * The values the settings' Plugin value slots hold, by plugin: the list keeps them past its cap
- * (keptValues). Every slot's, whether or not a bar the watch is sent shows it: its dialog lists
- * the plugin's values all the same. A complication is the user's list's, which the list keeps whole.
+ * The values the settings' Plugin value slots and app slots hold, by plugin: the list keeps them
+ * past its cap (keptValues). Every slot's, whether or not a bar the watch is sent shows it: its
+ * dialog lists the plugin's values all the same. A complication is the user's list's, which the
+ * list keeps whole.
  * @param {?Object} settings Clay settings.
  * @returns {Object<string, string[]>} Value ids (a value's path), each once, by the plugin's uuid in
  *   lower case.
@@ -272,7 +273,7 @@ function keptValues(found, held) {
 function heldOf(settings) {
     var held = {};
     catalog.everySlotKey().forEach(function (slotKey) {
-        var values = settings && settings[slotKey] === 'pluginValue' ? pluginSlots.slotOf(settings, slotKey).values : [];
+        var values = settings && catalog.holdsValues(settings[slotKey]) ? appSlots.slotOf(settings, slotKey).values : [];
         values.forEach(function (value) {
             if (!value || !value.path) { return; }
             held[value.source] = held[value.source] || [];

@@ -1625,3 +1625,36 @@ test('a source of its own that acts when it is read is never subscribed to: Find
   statusRebake.resendStatus('fetch');
   assert.equal(sentText(h), '--');
 });
+
+// --- an app slot (app-slots.js): a Plugin value slot with its app fixed ----------------------------
+
+const STOCKS = require('../../../src/pkjs/status-bars/domain/app-slots.js').STOCKS;
+
+/**
+ * Stocks' answer: one instance for each stock, as its plugin sends them.
+ * @param {Array<Array<string>>} quotes Each stock's ticker and today's change.
+ * @returns {Object} The envelope.
+ */
+function quotesAnswer(quotes) {
+  return { pluginUuid: STOCKS, instances: quotes.map(([ticker, change]) => ({ instanceId: ticker, properties: {
+    ticker: { shortText: { text: ticker } }, day_change_percent: { shortText: { text: change } } } })) };
+}
+
+test('a Stock slot with none of its values reads its start, Stocks every 15 minutes, and shows it as the watch writes it', () => {
+  const h = boot({ settings: { statusTopMid: 'stock' } });
+  const midText = () => decodeLine(h.sends[h.sends.length - 1].STATUS_LINE_3_UINT8)[1].text;
+  assert.equal(h.pebble.subs.length, 1, 'one read of Stocks\' item for both of the slot\'s values');
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.category, h.pebble.subs[0].request.item],
+    [STOCKS, 'finance', 'stock']);
+  assert.deepEqual(h.pebble.subs[0].request.properties.slice().sort(), ['day_change_percent', 'name', 'ticker']);
+  h.pebble.subs[0].push(quotesAnswer([['AAPL', '+1.23%'], ['MSFT', '-2.87%']]));
+  minute();
+  assert.equal(midText(), 'AAPL +1.2%', 'the 1st stock\'s ticker and today\'s change, one digit after the point');
+  h.clock = NOON + 15 * MIN - MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 1, 'not before its 15 minutes');
+  h.clock = NOON + 15 * MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 2, 'read again after 15 minutes, its app\'s Updates');
+  assert.equal(logged.filter((line) => /AAPL|1\.23/.test(line)).length, 0, 'never logged');
+});

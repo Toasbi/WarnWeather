@@ -308,14 +308,17 @@ function takenInOrder(choices, taken) {
 
 /**
  * @param {Object} settings Settings.
- * @param {Array<{slotKey: string}>} reads The values the Plugin value slots read
+ * @param {Array<{slotKey: string}>} reads The values the slots that hold values read
  *   (status-lines.js wantedPluginValues).
- * @returns {Array<{pick: Object}>} Each slot that reads one, once, with its Look, icon and slot
- *   text (plugin-value-slots.js slotOf), in the reads' order.
+ * @returns {Array<{pick: Object}>} Each Plugin value slot that reads one, once, with its Look, icon
+ *   and slot text (plugin-value-slots.js slotOf), in the reads' order. Not an app slot's
+ *   (app-slots.js), whose slot code says it is used.
  */
 function readingSlots(settings, reads) {
     var keys = [];
-    reads.forEach(function (read) { if (keys.indexOf(read.slotKey) === -1) { keys.push(read.slotKey); } });
+    reads.forEach(function (read) {
+        if (settings[read.slotKey] === 'pluginValue' && keys.indexOf(read.slotKey) === -1) { keys.push(read.slotKey); }
+    });
     return keys.map(function (slotKey) { return { pick: pluginValueSlots.slotOf(settings, slotKey) }; });
 }
 

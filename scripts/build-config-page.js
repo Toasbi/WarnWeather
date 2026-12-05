@@ -191,6 +191,10 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/status-bars/domain/value-format.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-slots.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-text.js'),
+  // The app slots (window.AppSlots: what a slot of an app WarnWeather supports shows), which binds
+  // StatusLineCatalog, PluginValues and PluginValueSlots while its body runs; plugin-value-page.js
+  // and blocks.js bind it while theirs run.
+  path.join(ROOT, 'src/pkjs/status-bars/domain/app-slots.js'),
   // The countdown alerts' catalog (window.CountdownPlugins, a leaf), Check when's waits and the
   // checks they make (window.CountdownChecks, a leaf), the room their text has on the watch and
   // an event's text while it's on (window.CountdownText, which binds ValueFormat, PluginValueText
@@ -236,6 +240,9 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/status-bars/value-cards.js'),
   path.join(ROOT, 'src/pkjs/page/settings/phone-messages.js'),
   path.join(ROOT, 'src/pkjs/page/status-bars/plugin-value-page.js'),
+  // The app slots' dialogs (window.AppSlotsPage), which bind PluginValuePage, ValueCards, AppSlots
+  // and the Plugin value's domain files while their body runs.
+  path.join(ROOT, 'src/pkjs/page/status-bars/app-slots-page.js'),
   // The Status bars tab's pinned preview (binds PixelIcon, StatusSlotIcons and PluginValuePage
   // while its body runs; reads StatusLineCatalog, OnDemand, VIEW_CYCLE, PreviewSvg and the
   // slot-text chain above at render).

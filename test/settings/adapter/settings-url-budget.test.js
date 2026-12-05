@@ -256,7 +256,10 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   const list = pluginValueList.listOf(plugins, pluginReads.declaredKeys(pkg.pebble.usesPermissions), pkg.pebble.uuid,
     complications.storedListOf(places));
   assert.ok(list.length > complications.MAX_COMPLICATIONS, 'the phone has plugins to list');
-  assert.equal(decoded.indexOf('{uuid:'), -1, 'the plugin list stays off the URL');
+  // Each plugin the phone lists, by its uuid as a list entry holds it (the page's own code names
+  // the apps WarnWeather supports by theirs: app-slots.js APPS).
+  list.forEach((p) => assert.equal(decoded.indexOf("{uuid:'" + p.uuid), -1,
+    'the plugin list stays off the URL: ' + p.uuid));
   places.forEach((c) => assert.equal(decoded.indexOf("why:'A_permission_with_a_long_name_" + c.position), -1,
     'complication ' + c.position + ' stays off the URL'));
   assert.equal(slotKeys.length, 21);

@@ -83,6 +83,7 @@
     var knownValues = node ? require('../../status-bars/domain/known-values.js') : window.KnownValues;
     var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
+    var appSlots = node ? require('../../status-bars/domain/app-slots.js') : window.AppSlots;
     var valueCards = node ? require('./value-cards.js') : window.ValueCards;
     var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
     var phoneMessages = node ? require('../settings/phone-messages.js') : window.PhoneMessages;
@@ -138,9 +139,13 @@
     // The Look row's hint while none of the slot's values is on or off, which greys out its Icon.
     var LOOK_NEITHER_HINT = 'The Icon look is available only for values that can be on or off.';
     // The Bold row's hints, by its mode: the row sits in each slot's dialog and sets every slot's
-    // (status-thresholds.js KINDS 'pluginValue').
-    var BOLD_HINTS = {off: 'Applies to every Plugin value slot.',
-        always: 'Every Plugin value slot shows its text in bold.'};
+    // (status-thresholds.js KINDS 'pluginValue'), the app slots' too, which take its Bold
+    // (status-line-catalog.js boldSharers), so they name them all.
+    var BOLD_NAMES = html.andList(['Plugin value'].concat(catalog.boldSharers('pluginValue').map(function (code) {
+        return catalog.byCode(code).label;
+    })), 'or');
+    var BOLD_HINTS = {off: 'Applies to every slot that shows ' + BOLD_NAMES + '.',
+        always: 'Every slot that shows ' + BOLD_NAMES + ' shows its text in bold.'};
     // The Icon row's hints for an icon that turns: how it follows a slot's values, and where none
     // of them is on or off; and the note under the icons that turn, how they follow its values.
     var TURNS_HINT = 'The icon turns on and off with the value.';
@@ -770,9 +775,10 @@
     }
 
     /**
-     * What a Plugin value slot sends the watch now, as the bake writes it (plugin-value-text.js
-     * bakeSlot): its values (plugin-value-slots.js slotOf), each with the reading of the value
-     * read last that it shows now (plugin-values.js shownFrom).
+     * What a slot that holds values (a Plugin value slot, an app slot) sends the watch now, as the
+     * bake writes it (plugin-value-text.js bakeSlot): what it draws (app-slots.js slotOf, drawnOf)
+     * of the reading of the value read last that each of its values shows now (plugin-values.js
+     * shownFrom).
      * @param {Object} S Settings.
      * @param {number} cap The slot's byte cap.
      * @param {string} slotKey The slot's settings key.
@@ -780,8 +786,20 @@
      * @returns {{text: string, icon: number}} Its text, with its time marks, and its icon id.
      */
     function bakedNow(S, cap, slotKey, now) {
-        var slot = pluginSlots.slotOf(S, slotKey);
-        return pluginText.bakeSlot(slot, readingsOf(S, slot, now), cap, S, now);
+        var drawn = drawnNow(S, appSlots.slotOf(S, slotKey), now);
+        return pluginText.bakeSlot(drawn.slot, drawn.readings, cap, S, now);
+    }
+
+    /**
+     * What a slot that holds values draws now (app-slots.js drawnOf), of the reading each of its
+     * values shows now (readingsOf).
+     * @param {Object} S Settings.
+     * @param {Object} slot The slot (app-slots.js slotOf).
+     * @param {number} now Now, in epoch milliseconds.
+     * @returns {{slot: Object, readings: Array<?Object>}}
+     */
+    function drawnNow(S, slot, now) {
+        return appSlots.drawnOf(slot, readingsOf(S, slot, now));
     }
 
     // The page's own reads of a plugin's item (readItem), by the item's key (plugin-values.js
@@ -1053,7 +1071,7 @@
             return entry ? entry.reading : null;
         }
         return source ? pluginValues.shownFrom(ownValue(userData().pluginValues, source.key), source,
-            pluginSlots.everyFor(S, slot, value), now) : null;
+            appSlots.everyFor(S, slot, value), now) : null;
     }
 
     /**
@@ -1082,8 +1100,8 @@
     }
 
     /**
-     * A Plugin value slot's text in the bars' pictures (preview-status-bars.js): as the watch
-     * shows it now (bakedNow), its countdowns written as the watch writes them
+     * A Plugin value slot's text in the bars' pictures (preview-status-bars.js), an app slot's too:
+     * as the watch shows it now (bakedNow), its countdowns written as the watch writes them
      * (plugin-value-text.js expandMarks); '--' while none of its values is read.
      * @param {Object} S Settings.
      * @param {number} cap The slot's byte cap.
@@ -2869,8 +2887,9 @@
 
     /**
      * Fill each slot's page-only Updates rows (updatesKey) with the choice of the plugin each one
-     * sets (pluginsOf scheduled, EVERY_KEY), at every render (PConf.hooks.onRender): its plugin
-     * changes as values come and go, and another slot's dialog may set it.
+     * sets (pluginsOf scheduled, EVERY_KEY; where none is set, its default: app-slots.js
+     * everyDefault), at every render (PConf.hooks.onRender): its plugin changes as values come and
+     * go, and another slot's dialog may set it.
      * @param {{S: Object}} ctx The render's context.
      * @returns {void}
      */
@@ -2881,7 +2900,7 @@
             var scheduled;
             scheduled = pluginsOf(pluginSlots.slotOf(S, slotKey)).scheduled;
             for (var n = 1; n <= pluginSlots.MAX_VALUES; n++) {
-                S[updatesKey(slotKey, n)] = everies[scheduled[n - 1]] || pluginValues.EVERY_DEFAULT;
+                S[updatesKey(slotKey, n)] = everies[scheduled[n - 1]] || appSlots.everyDefault(scheduled[n - 1]);
             }
         });
     }
@@ -2951,8 +2970,9 @@
 
     /**
      * onChange of an Updates row: its plugin's choice for every slot (EVERY_KEY), the default
-     * kept as none, and the choices of plugins no slot reads at their Updates dropped, so the
-     * setting holds one for each plugin the slots read at most.
+     * kept as none (an app's plugin's is the app's: app-slots.js everyDefault), and the choices of
+     * plugins no slot reads at their Updates dropped, so the setting holds one for each plugin the
+     * slots read at most.
      * @param {Object} S Settings (mutated).
      * @param {string} oldV The choice before. @param {string} newV The choice now.
      * @param {Object} env Platform env. @param {string} key The row's key.
@@ -2970,7 +2990,7 @@
         Object.keys(everies).forEach(function (one) {
             if (!read[one]) { delete everies[one]; }
         });
-        if (newV === pluginValues.EVERY_DEFAULT || pluginValues.EVERY_CHOICES.indexOf(newV) === -1) {
+        if (newV === appSlots.everyDefault(uuid) || pluginValues.EVERY_CHOICES.indexOf(newV) === -1) {
             delete everies[uuid];
         } else {
             everies[uuid] = newV;
@@ -3109,8 +3129,11 @@
     }
 
     var api = { addOwner: addOwner, holdsCard: holdsCard, owned: owned, MISSING: MISSING, agoText: agoText,
-        drawAgain: drawAgain,
-        MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
+        drawAgain: drawAgain, userData: userData, listed: listed, pluginOf: pluginOf, emptyWhy: emptyWhy,
+        pageRead: pageRead, readItem: readItem, entriesOf: entriesOf, exactEntry: exactEntry, exactOf: exactOf,
+        namesOf: namesOf, readLine: readLine, readingOf: readingOf, drawnNow: drawnNow, ordinal: ordinal,
+        everyOptions: everyOptions, EVERY_LABELS: EVERY_LABELS, NONE_SHOWN: NONE_SHOWN, BOLD_HINTS: BOLD_HINTS,
+        fitSlot: fitSlot, MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
         iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked, NO_ICON: NO_ICON, boldHint: boldHint,
         chipOf: chipOf, cardOf: cardOf, textCard: textCard,

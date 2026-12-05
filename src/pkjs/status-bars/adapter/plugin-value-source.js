@@ -46,8 +46,8 @@
 var KEYS = require('../../settings/domain/storage-keys.js');
 var statusLines = require('../domain/status-lines.js');
 var pluginValues = require('../domain/plugin-values.js');
-var pluginSlots = require('../domain/plugin-value-slots.js');
 var pluginText = require('../domain/plugin-value-text.js');
+var appSlots = require('../domain/app-slots.js');
 var pluginValueList = require('../domain/plugin-value-list.js');
 var pluginValueReads = require('../domain/plugin-value-reads.js');
 var catalog = require('../domain/status-line-catalog.js');
@@ -109,10 +109,10 @@ function readOf(source, list, permissions) {
 /**
  * What the slots that show a source show of its value at an instant, each as a bake sends it at
  * the widest a Plugin value slot is (plugin-value-text.js bakeSlot): its slot text with the value
- * in each token of this source's, and its icon, which turns with a value that is on or off. A
- * value grown too old for a slot shows nothing there (plugin-values.js shownFrom), and a moment
- * prints its day once it is on another (slot-text.js momentText). Never logged: it is another
- * app's data.
+ * in each token of this source's, and its icon, which turns with a value that is on or off; an app
+ * slot what it draws of it (app-slots.js drawnOf). A value grown too old for a slot shows nothing
+ * there (plugin-values.js shownFrom), and a moment prints its day once it is on another
+ * (slot-text.js momentText). Never logged: it is another app's data.
  * @param {?Object} value The value kept, or null.
  * @param {Array<{slotKey: string, source: Object}>} slots The slots that show its source
  *   (status-lines.js wantedPluginValues), in their order.
@@ -123,14 +123,13 @@ function readOf(source, list, permissions) {
  */
 function shownSlots(value, slots, settings, nowMs) {
     var shown = slots.map(function (slot) {
-        var model = pluginSlots.slotOf(settings, slot.slotKey);
-        var readings = model.values.map(function (one) {
-            var source = pluginSlots.sourceOfValue(one);
-            return source && source.key === slot.source.key
-                ? pluginValues.shownFrom(value, source, pluginSlots.everyFor(settings, model, one), nowMs) : null;
-        });
-        return readings.some(Boolean) ? pluginText.bakeSlot(model, readings, catalog.CAPS.MID_TEXT_MAX, settings, nowMs)
-            : null;
+        var model = appSlots.slotOf(settings, slot.slotKey);
+        var drawn = appSlots.drawnOf(model, appSlots.readsOf(settings, slot.slotKey, model).map(function (read) {
+            return read.source && read.source.key === slot.source.key
+                ? pluginValues.shownFrom(value, read.source, read.every, nowMs) : null;
+        }));
+        return drawn.readings.some(Boolean)
+            ? pluginText.bakeSlot(drawn.slot, drawn.readings, catalog.CAPS.MID_TEXT_MAX, settings, nowMs) : null;
     });
     return shown.some(Boolean) ? shown : null;
 }

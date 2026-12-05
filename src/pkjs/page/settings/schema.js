@@ -90,6 +90,7 @@ var weatherSources = require('../weather/weather-sources-schema.js');
 // The Plugin value slots' dialog, one that each slot opens for itself (its rows' lists and texts
 // are plugin-value-page.js').
 var pluginValueSchema = require('../status-bars/plugin-value-schema.js');
+var appSlotsSchema = require('../status-bars/app-slots-schema.js');
 var METRIC_HINT_FROM = forecastLines.METRIC_HINT_FROM;
 var STRIPE_STYLES = forecastLines.STRIPE_STYLES;
 var lineStyleCopy = forecastLines.lineStyleCopy;
@@ -2450,8 +2451,10 @@ module.exports = {
         ], sharingSlotSheets(),
         // The Plugin value's dialog, which each slot opens for itself (sheetArgs): the plugin,
         // its value, its Look, its icon, how often it is read and Bold (plugin-value-schema.js).
-        // Last, as its kind is (status-thresholds.js KINDS).
-        pluginValueSchema.dialogSections(sheetOf)).map(function (sec) {
+        // Last, as its kind is (status-thresholds.js KINDS). Then the app slots' dialogs, each a
+        // Plugin value slot with its app fixed, which each slot opens for itself too
+        // (app-slots-schema.js).
+        pluginValueSchema.dialogSections(sheetOf), appSlotsSchema.dialogSections(sheetOf)).map(function (sec) {
             // Every slot dialog keeps the bars pinned above its rows: the bar it was opened
             // from, a bar's dialog (preview-status-bars.js statusBarsPreview). The bars' own
             // dialogs pin their bar (barDialog).

@@ -595,7 +595,7 @@ test('the phone battery is left out of the slot lists without env.phoneBattery',
   assert.equal(catalog.resolveSelection('phoneBattery', s, ENV_BASALT, ALL_SLOT_CTXS[0]), 'empty');
 });
 
-test('the Plugin value is offered only where the Pebble app reads plugins, never on aplite, in a group of its own', () => {
+test('the Plugin value is offered only where the Pebble app reads plugins, never on aplite, last under Other', () => {
   // env.plugins: plugin-reader.js available, the page's from index.js, the bake's from its facts.
   const s = {};
   const item = catalog.byCode('pluginValue');
@@ -610,8 +610,11 @@ test('the Plugin value is offered only where the Pebble app reads plugins, never
         'absent: ' + where);
       assert.ok(catalog.itemAvailable(item, s, withPlugins, ctx), where);
       const options = catalog.slotOptions(s, withPlugins, ctx);
-      assert.deepEqual(options.slice(0, 2), [['Empty', 'empty'], ['Plugin value', 'pluginValue']],
-        'right under Empty, alone: no header');
+      assert.deepEqual(options.slice(-3).map((o) => o[1]), ['__hdr_other', 'stock', 'pluginValue'],
+        'last of all, under Other, after the Stock slot (canvas round 45)');
+      assert.deepEqual(options[options.length - 1], ['Plugin value', 'pluginValue', { groupChild: true, groupEnd: true,
+        desc: 'A value from any other app\'s plugin, or a complication you set in the Pebble app' }],
+      'with the line under its name that says what it is for');
     });
   });
   ALL_SLOT_CTXS.forEach((ctx) => {
@@ -767,4 +770,32 @@ test('an edge condition takes the middle\'s room while the line fits, the left f
   assert.deepEqual(catalog.widenEdges([11, 3, 11], [MAX - 13, null, null]), [false, false, false], 'a byte over does not');
   assert.deepEqual(catalog.widenEdges([11, 3, 11], [null, 30, undefined]), [false, false, false],
     'no wide value, nothing grows; the middle never does');
+});
+
+test('the slot list: each item in the group of what it shows, Other last with the Stock slot, then the Plugin value (canvas round 45)', () => {
+  const env = Object.assign({ plugins: true }, ENV_BASALT_PHONE);
+  ALL_SLOT_CTXS.forEach((ctx) => {
+    const options = catalog.slotOptions({}, env, ctx);
+    assert.deepEqual(options.filter((o) => o[2] && o[2].groupHeader).map((o) => o[0]),
+      ['Weather', 'Sun and moon', 'Date and location', 'Health', 'Battery', 'Other'], ctx.slotKey + ': the groups');
+    const other = options.slice(options.findIndex((o) => o[1] === '__hdr_other') + 1);
+    assert.deepEqual(other, [['Stock', 'stock', { desc: 'From Stocks', groupChild: true, groupEnd: false }],
+      ['Plugin value', 'pluginValue', { desc: 'A value from any other app\'s plugin, or a complication you set in the '
+        + 'Pebble app', groupChild: true, groupEnd: true }]], ctx.slotKey + ': each with the line that names its app');
+    assert.deepEqual(options.find((o) => o[1] === 'battery')[2], { desc: 'With the days left from Muninn, if you have it',
+      groupChild: true, groupEnd: false }, ctx.slotKey + ': the Watch battery says where its days left come from');
+  });
+  assert.equal(catalog.slotOptions({}, ENV_BASALT_PHONE, ALL_SLOT_CTXS[0]).some((o) => o[1] === '__hdr_other'), false,
+    'no Other where the Pebble app reads no plugins');
+});
+
+test('the Stock slot: a Plugin value slot with Stocks fixed, its kind, its Bold and its dialog, never on aplite', () => {
+  const item = catalog.byCode('stock');
+  assert.deepEqual([item.kind, item.icon, item.boldKind, item.app, item.needsPlugins, item.notAplite, item.repeatsInBar],
+    [catalog.KINDS.PLUGIN_TEXT, catalog.ICONS.PLUGIN_TEXT, 'pluginValue', true, true, true, true]);
+  assert.equal(catalog.editSheet('stock', 'statusTopMid'), 'threshStock:statusTopMid', 'one dialog each slot opens for itself');
+  assert.deepEqual(['stock', 'pluginValue', 'battery', 'temp', undefined].map(catalog.holdsValues),
+    [true, true, false, false, false], 'the items whose slots hold values another app\'s plugin serves');
+  ALL_SLOT_CTXS.forEach((ctx) => assert.ok(!catalog.itemAvailable(item, {}, Object.assign({ plugins: true }, ENV_APLITE),
+    ctx), ctx.slotKey + ' on aplite'));
 });

@@ -428,6 +428,9 @@ test('snapshot reports how many Plugin value slots show a value, their Looks and
   assert.deepEqual(report(unheld), NONE, 'no slot holds it');
   assert.deepEqual(report(pluginSlot('statusHealthLeft')), NONE, 'a bar no screen shows');
   assert.deepEqual(report(shown, 'aplite'), [undefined, undefined, undefined, undefined], 'aplite has no such slot');
+  assert.deepEqual(report(Object.assign({}, shown, { statusTopMid: 'stock' })), [true, 2, 'both,text', 'wifi'],
+    'an app slot is not counted: its slot\'s item says it is used');
+  assert.deepEqual(report({ statusTopMid: 'stock' }), NONE, 'nor alone');
   const sent = JSON.stringify(buildSettingsSnapshot(shown, { platform: 'basalt' }));
   ['d008a08a', 'muninn', 'daysRemaining'].forEach((part) => assert.equal(sent.indexOf(part), -1, part + ' stays on the phone'));
   const handler = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', '..',

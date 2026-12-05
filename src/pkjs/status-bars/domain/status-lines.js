@@ -16,8 +16,8 @@ var onDemand = require('./on-demand.js');
 var condition = require('../../weather/domain/condition.js');
 var batteryDays = require('./battery-days.js');
 var pluginValues = require('./plugin-values.js');
-var pluginSlots = require('./plugin-value-slots.js');
 var pluginText = require('./plugin-value-text.js');
+var appSlots = require('./app-slots.js');
 var skySlots = require('./sky-slots.js');
 var moonItem = require('./moon-item.js');
 
@@ -185,8 +185,9 @@ var isoWeek = slotText.isoWeek;
  *   and Icon + text looks), in place of the percentage or beside it (battery-days.js
  *   daysLeft); null when it shows the percentage alone.
  * @property {Object<string, {slot: Object, readings: Array<?Object>}>} pluginSlots What each
- *   Plugin value slot shows (plugin-value-slots.js slotOf) and the reading each of its values
- *   shows (plugin-values.js shownFrom), by its settings key; a slot without them shows none.
+ *   slot that holds values draws (app-slots.js drawnOf: a Plugin value slot's or an app slot's)
+ *   and the reading each of its values shows (plugin-values.js shownFrom), by its settings key; a
+ *   slot without them shows none.
  * @property {?Object} sky What the sun and moon slots the bake shows read (sky-slots.js
  *   readingsAt); null while it shows none.
  */
@@ -208,18 +209,19 @@ function bakeEnv(now, phone, days, pluginSlots, sky) {
 }
 
 /**
- * What a Plugin value slot sends the watch (plugin-value-text.js bakeSlot), from its values and
- * the readings the bake read for them; with no reading where it read none.
+ * What a slot that holds values (a Plugin value slot, an app slot: catalog holdsValues) sends the
+ * watch (plugin-value-text.js bakeSlot), from what it draws of the readings the bake read for it
+ * (app-slots.js drawnOf); with no reading where it read none.
  * @param {BakeEnv} bake The bake's environment.
  * @param {Object} settings Clay settings blob
- * @param {string} slotKey A Plugin value slot's settings key.
+ * @param {string} slotKey The slot's settings key.
  * @param {number} cap The slot's bytes.
  * @returns {{text: string, icon: number}} Its text, with its time marks, and its icon id.
  */
 function pluginValueBaked(bake, settings, slotKey, cap) {
-  var shown = Object.prototype.hasOwnProperty.call(bake.pluginSlots, slotKey) ? bake.pluginSlots[slotKey] : null;
-  return pluginText.bakeSlot(shown ? shown.slot : pluginSlots.slotOf(settings, slotKey), shown ? shown.readings : [],
-    cap, settings, bake.now.getTime());
+  var shown = Object.prototype.hasOwnProperty.call(bake.pluginSlots, slotKey) ? bake.pluginSlots[slotKey]
+    : appSlots.drawnOf(appSlots.slotOf(settings, slotKey), []);
+  return pluginText.bakeSlot(shown.slot, shown.readings, cap, settings, bake.now.getTime());
 }
 
 /**
@@ -407,8 +409,9 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   // (plugin-value-text.js bakeSlot): each in its Format, a Time until as a mark the watch counts
   // down, or written now for a watch not known to count it (slot-text.js countsMarks: then it
   // goes as plain text); '--' until they are read, and once they are too old; none in the Icon
-  // look, whose icon alone shows them.
-  if (code === 'pluginValue') {
+  // look, whose icon alone shows them. An app slot's the same way: a Plugin value slot with its app
+  // fixed (app-slots.js).
+  if (catalog.holdsValues(code)) {
     var baked = pluginValueBaked(bake, settings, slotKey, cap).text;
     return slotText.countsMarks(env) ? baked : pluginText.expandMarks(baked, bake.now.getTime());
   }
@@ -559,8 +562,8 @@ function iconFor(code, item, payload, settings, env, bake, slotKey) {
     return catalog.ICONS.DRAWN_BATTERY;
   }
   // The Plugin value's icon (the slot's dialog's Icon row), in the form its first value that is
-  // on or off shows: the Text look loads no drawing.
-  if (code === 'pluginValue') { return pluginValueBaked(bake, settings, slotKey, catalog.CAPS.MID_TEXT_MAX).icon; }
+  // on or off shows: the Text look loads no drawing. An app slot's the same way.
+  if (catalog.holdsValues(code)) { return pluginValueBaked(bake, settings, slotKey, catalog.CAPS.MID_TEXT_MAX).icon; }
   var sky = skySlots.codeOf(code, settings, slotKey, env);
   if (sky) { return skySlots.iconOf(sky, bake.sky, settings); }
   return item.icon;
@@ -802,8 +805,8 @@ function wantsBatteryDays(settings, watchInfo) {
 }
 
 /**
- * A value a Plugin value slot reads: the slot, the value's source (plugin-value-slots.js
- * sourceOfValue) and how often it is read (everyFor).
+ * A value a Plugin value slot or an app slot reads: the slot, the value's source
+ * (plugin-value-slots.js sourceOfValue) and how often it is read (app-slots.js everyFor).
  * @typedef {Object} PluginValueRead
  * @property {string} slotKey The slot's settings key.
  * @property {Object} source The source (plugin-values.js sourceOf).
@@ -812,36 +815,35 @@ function wantsBatteryDays(settings, watchInfo) {
 
 /**
  * @param {Object} settings Clay settings blob
- * @param {string} slotKey A slot that holds the Plugin value.
- * @param {Object} slot What it shows (plugin-value-slots.js slotOf).
- * @param {Array<PluginValueRead>} out Where its values with a source go, in their order.
+ * @param {string} slotKey A slot that holds values (catalog holdsValues).
+ * @param {Object} slot What it shows (app-slots.js slotOf).
+ * @param {Array<PluginValueRead>} out Where its reads with a source go (app-slots.js readsOf), in
+ *   their order.
  * @returns {void}
  */
 function readsOfSlot(settings, slotKey, slot, out) {
-  slot.values.forEach(function (value) {
-    var source = pluginSlots.sourceOfValue(value);
-    if (source) { out.push({ slotKey: slotKey, source: source, every: pluginSlots.everyFor(settings, slot, value) }); }
+  appSlots.readsOf(settings, slotKey, slot).forEach(function (read) {
+    if (read.source) { out.push(read); }
   });
 }
 
 /**
- * The slots of the given lines that show the Plugin value, each with what it shows
- * (plugin-value-slots.js slotOf), whether it has values or not.
+ * The slots of the given lines that hold values (catalog holdsValues: the Plugin value, the app
+ * slots), each with what it shows (app-slots.js slotOf), whether it has values or not.
  * @param {Array<Object>} lines catalog line definitions
  * @param {Object} settings Clay settings blob
  * @param {Object} env platform environment
  * @returns {Array<{slotKey: string, slot: Object}>} In the lines' order.
  */
 function pluginValueModels(lines, settings, env) {
-  return slotsShowing(lines, settings, env, 'pluginValue').map(function (slotKey) {
-    return { slotKey: slotKey, slot: pluginSlots.slotOf(settings, slotKey) };
-  });
+  return shownSlots(lines, settings, env).filter(function (slot) { return catalog.holdsValues(slot.code); })
+    .map(function (slot) { return { slotKey: slot.key, slot: appSlots.slotOf(settings, slot.key) }; });
 }
 
 /**
- * Every value of every slot that holds the Plugin value, in every bar, whether the watch is sent
- * it or not (wantedPluginValues: those it is sent). What plugin-value-source.js keeps the values
- * and the reads of, so a value whose bar comes back shows at once.
+ * Every value of every slot that holds values (catalog holdsValues), in every bar, whether the
+ * watch is sent it or not (wantedPluginValues: those it is sent). What plugin-value-source.js
+ * keeps the values and the reads of, so a value whose bar comes back shows at once.
  * @param {?Object} settings Clay settings blob
  * @returns {Array<PluginValueRead>} In the bars' order, each slot's in its values' order.
  */
@@ -849,16 +851,17 @@ function pickedPluginValues(settings) {
   var out = [];
   if (!settings) { return out; }
   catalog.everySlotKey().forEach(function (slotKey) {
-    if (settings[slotKey] === 'pluginValue') { readsOfSlot(settings, slotKey, pluginSlots.slotOf(settings, slotKey), out); }
+    if (catalog.holdsValues(settings[slotKey])) { readsOfSlot(settings, slotKey, appSlots.slotOf(settings, slotKey), out); }
   });
   return out;
 }
 
 /**
- * The values the Plugin value slots read on this watch: those of the slots of the bars the bake
- * sends (pluginValueModels). What decides which values are worth reading (plugin-value-source.js)
- * and what telemetry reports. Whether this Pebble app reads plugins is a fact of the phone, its
- * callers' to add: the catalog's needsPlugins gate is taken as passed.
+ * The values the slots that hold values read on this watch (the Plugin value slots, the app
+ * slots): those of the slots of the bars the bake sends (pluginValueModels). What decides which
+ * values are worth reading (plugin-value-source.js) and what telemetry reports. Whether this
+ * Pebble app reads plugins is a fact of the phone, its callers' to add: the catalog's needsPlugins
+ * gate is taken as passed.
  * @param {Object} settings Clay settings blob
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result
  * @returns {Array<PluginValueRead>} In the lines' order, each slot's in its values' order.
@@ -866,9 +869,9 @@ function pickedPluginValues(settings) {
 function wantedPluginValues(settings, watchInfo) {
   var env;
   var out = [];
-  // Asked each minute (plugin-value-source.js): where no slot holds the item, no bake's walk. No
-  // slot's default is the item.
-  if (!settings || !catalog.everySlotKey().some(function (key) { return settings[key] === 'pluginValue'; })) {
+  // Asked each minute (plugin-value-source.js): where no slot holds values, no bake's walk. No
+  // slot's default holds any.
+  if (!settings || !catalog.everySlotKey().some(function (key) { return catalog.holdsValues(settings[key]); })) {
     return out;
   }
   env = platformLib.computeEnv(watchInfo);
@@ -1022,17 +1025,16 @@ function buildStatusLines(payload, settings, watchInfo, now, facts) {
   // Likewise the estimate of the days the watch has left: none once it is too old at this instant.
   var estimate = watch && watch.estimate && showsBatteryDays(lines, settings, env)
     ? watch.estimate() : null;
-  // And each Plugin value slot's values, each with its reading: none once it is too old at this
-  // instant, or another source's.
+  // And what each slot that holds values draws (a Plugin value slot's, an app slot's), from the
+  // reading each of its reads shows: none once it is too old at this instant, or another source's.
   var shownSlots = {};
   if (env.plugins && plugin.valueOf) {
     pluginValueModels(lines, settings, env).forEach(function (shown) {
-      shown.readings = shown.slot.values.map(function (value) {
-        var source = pluginSlots.sourceOfValue(value);
-        return source ? pluginValues.shownFrom(plugin.valueOf(source), source,
-          pluginSlots.everyFor(settings, shown.slot, value), now.getTime()) : null;
-      });
-      shownSlots[shown.slotKey] = shown;
+      shownSlots[shown.slotKey] = appSlots.drawnOf(shown.slot, appSlots.readsOf(settings, shown.slotKey, shown.slot)
+        .map(function (read) {
+          return read.source ? pluginValues.shownFrom(plugin.valueOf(read.source), read.source, read.every,
+            now.getTime()) : null;
+        }));
     });
   }
   // And the sun and moon slots' readings, each worked out once for every slot that shows it,

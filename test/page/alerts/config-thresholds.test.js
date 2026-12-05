@@ -9,6 +9,7 @@ const { eachItem } = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 const thresholds = require('../../../src/pkjs/alerts/domain/status-thresholds.js');
 const wire = require('../../../src/pkjs/alerts/domain/status-wire.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
 require('../../../src/pkjs/lib/color.js');
 require('../../../src/pkjs/config-ui/lib/show-when.js');
 require('../../../src/pkjs/config-ui/lib/engine.js');
@@ -1650,17 +1651,29 @@ const BOLD_SHEET_EXTRA_ROWS = {
 // card, and the weather condition's, where it sits above its Every condition card. Asserted across all of them at once rather than per kind, so a sheet added later
 // cannot quietly become an exception. The Plugin value's dialogs, one per slot, are among them:
 // their Bold is the item's (kind 21), after the value read last, above the card of their Updates
-// (untitled, a row per plugin the slot reads and the Pebble app's own plugins' note).
+// (untitled, a row per plugin the slot reads and the Pebble app's own plugins' note). So are the app
+// slots' (app-slots-schema.js), whose Look and Icon have a card of their own above the app's card,
+// which their Bold, the Plugin value's, closes above their Updates.
 test('Bold is the last row before any Goals or Alert highlighting group on every slot sheet', () => {
   const sheets = sheetSections();
   const plugins = sheets.filter((s) => /^threshPluginValue/.test(s.sheetId));
+  const appSheets = appSlots.codes().map((code) => catalog.editSheet(code));
+  const ofApp = (s) => appSheets.some((id) => s.sheetId.indexOf(id + ':') === 0);
   assert.equal(plugins.length, 21, 'the Plugin value\'s dialogs are slot sheets, one per slot');
+  assert.equal(sheets.filter(ofApp).length, 21 * appSheets.length, 'each app slot\'s too');
   assert.ok(sheets.length >= 17 + 21, 'found ' + sheets.length + ' slot sheets');
   sheets.forEach((s) => {
-    const rows = rowsOf(s);
+    const all = rowsOf(s);
+    const card = ofApp(s) ? all.findIndex((it) => it.type === 'subheader') : -1;
+    const rows = card === -1 ? all : all.slice(card + 1);
     const group = rows.findIndex(it => it.type === 'subheader');
-    const updates = group !== -1 && /^threshPluginValue/.test(s.sheetId) && rows[group].text === ''
+    const updates = group !== -1 && (/^threshPluginValue/.test(s.sheetId) || ofApp(s)) && rows[group].text === ''
       && rows.slice(group + 1).filter((it) => it.type !== 'hidden').every((it) => it.label === 'Updates');
+    if (ofApp(s)) {
+      assert.deepEqual(all.slice(0, card).map((it) => it.label), ['Look', 'Icon'],
+        s.title + ': its Look and Icon on a card of their own, then the app\'s card');
+      assert.equal(all[card].text, s.title.replace(/ slot$/, ''), s.title + ': the app\'s card is titled by the slot');
+    }
     if (group !== -1 && !updates) {
       assert.ok(['Goals', 'Alert highlighting', 'Every condition', 'Moon phases'].includes(rows[group].text),
         s.title + ': the only group a slot sheet opens is its Goals, Alert highlighting, Every condition or Moon '

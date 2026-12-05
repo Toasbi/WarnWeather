@@ -66,6 +66,18 @@ test('redactForLog masks each slot\'s Plugin value values and slot text: another
   assert.equal(blob.statusTopLeftPluginValueValues, values, 'the real blob keeps the values');
 });
 
+test('redactForLog masks an app slot\'s Exact item, kept in the slot\'s Plugin value values: another app\'s data', () => {
+  const claySettings = loadClaySettings();
+  const stocks = require('../../../src/pkjs/status-bars/domain/app-slots.js').STOCKS;
+  const values = stocks + '!finance/stock/ticker!=MSFT=Microsoft~' + stocks + '!finance/stock/price!=MSFT=Microsoft!!0';
+  const blob = { statusTopMid: 'stock', statusTopMidPluginValueValues: values, statusTopMidPluginValueText: '{1} {2}' };
+  const out = claySettings.redactForLog(blob);
+  assert.deepEqual(out, { statusTopMid: 'stock', statusTopMidPluginValueValues: '<set>',
+    statusTopMidPluginValueText: '<set>' });
+  assert.equal(JSON.stringify(out).indexOf('Microsoft'), -1, 'the stock\'s name never in the log');
+  assert.equal(blob.statusTopMidPluginValueValues, values, 'the real blob keeps the values');
+});
+
 test('redactForLog masks each countdown\'s text card: the user\'s words and what it reads', () => {
   const claySettings = loadClaySettings();
   const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');

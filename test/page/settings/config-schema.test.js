@@ -6,6 +6,7 @@ const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 // The status slots: every bar's slot keys and each slot's Phone battery dialog.
 const slotCatalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
 // The settings instance clay-settings.js seeds a fresh install from (getDefaults).
 const settings = require('../../../src/pkjs/page/settings/index');
 // Pulled in so PConf.optionsResolvers is populated (blocks.js registers layoutPresetOptions
@@ -201,7 +202,9 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   // threshPhoneBatteryBoldMode: the phone battery's Bold, the item's one setting, in each
   // slot's Phone battery dialog (one per slot, as its Look is the slot's own).
   // threshPluginValueBoldMode: the Plugin value's Bold the same way, in each slot's Plugin
-  // value dialog. threshSunBoldMode: the sun and moon slots' one Bold, in each slot's Sun dialog
+  // value dialog and in each slot's dialog of each app slot, which take it (app-slots-schema.js);
+  // so do each slot's Look and Icon of the Plugin value, which an app slot keeps (the slot's
+  // Plugin value settings: status-line-catalog.js pluginValueKeys). threshSunBoldMode: the sun and moon slots' one Bold, in each slot's Sun dialog
   // (one each slot opens for itself, as Sunrise/sunset's Shows is the slot's own) and the Moon
   // phase slot's dialog. statusBoldAll: Bold values, the first card on the Status bars and the
   // Alerts tabs (one builder). The five alert kinds' Bold: in the slot's dialog and the alert's,
@@ -209,14 +212,20 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   // threshDewBoldMode and threshConditionBoldMode: the Bold the five weather slots take with
   // their glyph, in the kind's dialog and in each of theirs (schema.js sharedBoldRow).
   const ALERT_BOLD = ALERT_STEMS.map((stem) => 'thresh' + stem + 'BoldMode');
+  const LOOK_ICON = slotCatalog.everySlotKey().reduce((keys, slotKey) => {
+    const pv = slotCatalog.pluginValueKeys(slotKey);
+    return keys.concat([pv.look, pv.icon]);
+  }, []);
   assert.deepEqual(dups.sort(),
     ['batteryLowLevel', 'btIcons', 'cloudLineFrom', 'colorUSFederal', 'gustLineShow',
       'precipLineFrom', 'pressureScale', 'statusBoldAll', 'theme', 'themeAutoMode', 'themeNight',
       'threshConditionBoldMode', 'threshDewBoldMode', 'threshPhoneBatteryBoldMode', 'threshPluginValueBoldMode',
       'threshSunBoldMode', 'threshTempBoldMode',
       'tomorrowioApiKey', 'tomorrowioFitBudget', 'uvLineFrom', 'uvLineShow', 'vibe',
-      'windLineFrom', 'windLineShow', 'windScale'].concat(ALERT_BOLD).sort(),
+      'windLineFrom', 'windLineShow', 'windScale'].concat(ALERT_BOLD, LOOK_ICON).sort(),
     'unexpected duplicates: ' + dups.join(','));
+  LOOK_ICON.forEach((k) => assert.equal(counts[k], 1 + appSlots.codes().length,
+    k + ': in the slot\'s Plugin value dialog and in its dialog of each app slot'));
   assert.deepEqual([counts.threshTempBoldMode, counts.threshDewBoldMode, counts.threshConditionBoldMode], [2, 2, 4],
     'the Temperature\'s Bold with Today\'s high and low, the Dew point\'s with Humidity, the Weather condition\'s with '
     + 'the precipitation\'s chance and amount and the Cloud cover');
@@ -225,8 +234,8 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   const slotCount = slotCatalog.ALL_LINES.reduce((n, line) => n + line.slots.length, 0);
   assert.equal(counts.threshPhoneBatteryBoldMode, slotCount,
     'the phone battery\'s Bold, in each slot\'s dialog (bars 4 to 6\'s too)');
-  assert.equal(counts.threshPluginValueBoldMode, slotCount,
-    'the Plugin value\'s Bold, in each slot\'s dialog (bars 4 to 6\'s too)');
+  assert.equal(counts.threshPluginValueBoldMode, slotCount * (1 + appSlots.codes().length),
+    'the Plugin value\'s Bold, in each slot\'s dialog (bars 4 to 6\'s too), and in its dialog of each app slot');
   assert.equal(counts.threshSunBoldMode, slotCount + 1,
     'the sun and moon slots\' Bold, in each slot\'s Sun dialog and the Moon phase\'s');
   ['windLineShow', 'gustLineShow', 'uvLineShow',
@@ -2163,7 +2172,8 @@ test('Status bars tab (id watch): the Bold card, Your status bars, then each bar
   // key 'PhoneBattery'. The weather condition slot's dialog follows, then the five weather slots
   // that take another kind's Bold, in the slot list's order (schema.js sharingSlotSheets), then
   // the Plugin value's: one that each slot opens for itself (sheetArgs), as its source is each
-  // slot's own. Its Add values, which opens over it, closes the tab.
+  // slot's own. Its Add values, which opens over it, follows; then the app slots' dialogs, each a
+  // Plugin value slot with its app fixed, in the catalog's order (app-slots-schema.js).
   const SLOT_DIALOGS = slotCatalog.ALL_LINES.reduce((n, line) => n + line.slots.length, 0);
   assert.equal(SLOT_DIALOGS, 21, 'the four bars\' slots and bars 4 to 6\'s');
   assert.deepEqual(titles.slice(17),
@@ -2172,9 +2182,15 @@ test('Status bars tab (id watch): the Bold card, Your status bars, then each bar
       'Heart rate slot', 'Watch battery slot', 'Dew point slot']
       .concat(Array(SLOT_DIALOGS).fill('Phone battery slot'), ['Weather condition slot',
         'Today\'s high and low slot', 'Humidity slot', 'Chance of precipitation slot', 'Precipitation amount slot',
-        'Cloud cover slot', 'Plugin value slot', 'Add values']),
-    'bold-only slot sheets follow, in wire-id order, then the condition slot\'s, the five that share a Bold, and the '
-    + 'Plugin value\'s, which has no kind, and its Add values');
+        'Cloud cover slot', 'Plugin value slot', 'Add values'],
+      appSlots.codes().map((code) => slotCatalog.byCode(code).label + ' slot')),
+    'bold-only slot sheets follow, in wire-id order, then the condition slot\'s, the five that share a Bold, the '
+    + 'Plugin value\'s, which has no kind, and its Add values, then the app slots\'');
+  assert.deepEqual(appSlots.codes().map((code) => slotCatalog.byCode(code).label), ['Stock'],
+    'the app slots, in the catalog\'s order');
+  appSlots.codes().forEach((code) => assert.deepEqual(
+    watch.sections.find((s) => s.sheetId === slotCatalog.editSheet(code)).sheetArgs, slotCatalog.everySlotKey(),
+    'every slot opens the ' + code + ' slot\'s dialog for itself'));
   assert.deepEqual(watch.sections.find((s) => s.sheetId === 'threshPluginValue').sheetArgs, slotCatalog.everySlotKey(),
     'every slot opens the Plugin value\'s dialog for itself');
   // Every slot sheet previews the bars while it is open (the bar it came from, when it came
@@ -2598,16 +2614,18 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   // The phone battery has one dialog per slot (its Look is each slot's own), the Plugin value one
   // that each slot opens for itself (sheetArgs), the others one per kind.
   const SLOT_KEYS = slotCatalog.everySlotKey();
-  assert.equal(sheets.length, 26 + SLOT_KEYS.length,
+  const APP_SHEETS = appSlots.codes().map((code) => slotCatalog.editSheet(code));
+  assert.equal(sheets.length, 26 + SLOT_KEYS.length + APP_SHEETS.length,
     'one edit sheet per boldable slot kind (8 threshold + 11 bold-only), the Moon phase\'s, the five weather slots\' '
-    + 'that share a Bold, the phone battery\'s one per slot and the Plugin value\'s');
+    + 'that share a Bold, the phone battery\'s one per slot, the Plugin value\'s and each app slot\'s');
   assert.deepEqual(sheets.map((s) => s.sheetId),
     ['threshAqi', 'threshPollen', 'threshWind', 'threshGust', 'threshUv',
       'threshSteps', 'threshSleep', 'threshDistance',
       'threshTemp', 'threshPressure', 'threshSun', 'threshMoon', 'threshDate', 'threshWeek',
       'threshCity', 'threshCountdown', 'threshHr', 'threshBatteryPct', 'threshDew']
       .concat(SLOT_KEYS.map((k) => slotCatalog.editSheet('phoneBattery', k)), ['threshCondition', 'threshHighLow',
-        'threshHumidity', 'threshRainChance', 'threshRainAmount', 'threshCloud', slotCatalog.editSheet('pluginValue')]),
+        'threshHumidity', 'threshRainChance', 'threshRainAmount', 'threshCloud', slotCatalog.editSheet('pluginValue')],
+        APP_SHEETS),
     'sheet ids follow the thresh<Stem> convention the slot resolver derives, a slot\'s own after it');
   // The On demand sheets (the side lists' section + 10 item sheets) moved with the alerts
   // to the Alerts tab, and carry the On demand gate (aplite has no On demand). The countdowns'

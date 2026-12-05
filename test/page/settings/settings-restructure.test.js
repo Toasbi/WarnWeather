@@ -38,12 +38,13 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // The Plugin value dialog's Updates rows, one per plugin its slot reads, write pluginValueEvery
   // (plugin-value-page.js updatesPicked), and Add values' Plugin row only names the plugin whose
   // values it lists: its ticks stay the page's until its Done writes the slot's text and values
-  // (addDone); a countdown's Add values has the row too, hidden. A countdown's dialog rows, its
+  // (addDone); a countdown's Add values has the row too, hidden. An app slot's Updates row writes
+  // pluginValueEvery the same way (app-slots-page.js updatesPicked). A countdown's dialog rows, its
   // Count down to, Show seconds, Bold and After a flick among them, mirror the fields packed in its one setting
   // (countdown-page.js syncMirrors fills them at every render, and countdownField and
   // countdownTimePicked pack a change back), and Add a plugin countdown's list only names the
   // countdown it adds (addPicked).
-  assert.deepEqual(uiOnly.sort(), ['@Bold', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
+  assert.deepEqual(uiOnly.sort(), ['@AppSlotUpdates', '@Bold', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
     '@Lead', '@PluginValueAddPlugin', '@PluginValueAddPlugin',
     '@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
     '@PluginValueUpdates4', '@Replace', '@Seconds', '@To1', '@To2', '@To3', '@To4', '@WhileOn', 'countdownAddKind',
@@ -52,7 +53,7 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   const S = E.hydrate(schema, {}, platformLib.computeEnv({ platform: 'emery' }));
   const blob = E.serialize(schema, S);
   uiOnly.forEach(k => assert.equal(Object.prototype.hasOwnProperty.call(blob, k), false, k));
-  assert.deepEqual(Object.keys(blob).filter((k) => /PluginValueUpdates\d$/.test(k)), [],
+  assert.deepEqual(Object.keys(blob).filter((k) => /PluginValueUpdates\d$|AppSlotUpdates$/.test(k)), [],
     'nor each slot\'s Updates rows, as its dialog binds them');
 });
 
