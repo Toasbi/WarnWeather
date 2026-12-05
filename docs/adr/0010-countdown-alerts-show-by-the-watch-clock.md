@@ -53,9 +53,10 @@ seconds.
 - **The entries**, back to back, at most 256 B in all (one persist slot); an absent or empty tuple
   holds none. Each entry:
   - byte 0: the bar (bits 0-2, its `StatusLineId`), Replace slot text (bit 3), Show seconds
-    (bits 4-5: 0 Never, 1 Last minute, 2 Always), Bold (bit 6).
+    (bits 4-5: 0 Never, 1 Last minute, 2 Always), Bold (bit 6), and an event's window while it's
+    on (bit 7, the 2026-12-05 amendment).
   - byte 1: the slots in the order ticked, 2 bits each from bit 0 (1 left, 2 middle, 3 right; 0
-    ends the list).
+    ends the list), and in bits 6-7 its After a flick (the 2026-12-05 amendment).
   - byte 2: the icon (`StatusIconId`; the text-only id for the Text look).
   - bytes 3-6 `from` and 7-10 `until`: seconds since the epoch, UTC, little-endian. `until` is
     also the second Show seconds counts to.
@@ -200,3 +201,16 @@ countdown beside a slot's text fits better as the slot's own tail than as an On 
   then lays the row out as for any slot: a countdown that stands in for a slot is a member that
   On demand may shorten down to its text without the name, and its name shortens again to the
   width it gets.
+
+## Amendment, 2026-12-05: big alerts answer a flick
+
+On emery a countdown whose text names something answers a wrist flick: with After a flick set to
+Icon a flick shrinks it to its icon, and two flicks in a row dismiss it until the next one
+([ADR 0012](./0012-big-alerts-answer-a-flick.md)). Each entry carries it in bits it already had,
+so the message keeps its size:
+
+- byte 0 bit 7: the entry is an event's window while it's on, whose `from` is the event's start.
+  The watch tells an event's two windows from the next event's by that start, or else by the
+  window's `until` (`countdown.h` `countdown_anchor`).
+- byte 1 bits 6-7, the fourth slot code, which the watch never read: After a flick, 0 for a
+  countdown that is no big alert, 1 Keep, 2 Icon. The watch refuses 3.
