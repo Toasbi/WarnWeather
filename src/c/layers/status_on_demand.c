@@ -399,6 +399,19 @@ void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
         if (od_slot_shows_battery(slots[i].slot.kind)) { battery_slots |= (uint8_t)(1 << i); }
     }
     od_layout(content_w, f.in, pass->sides, bleed, battery_slots, &pass->layout);
+#if defined(WW_COUNTDOWNS)
+    // emery: and again where the countdowns after the slots' texts give their names up for a slot
+    // the layout hid (status_od_nameless), kept where that gains a slot.
+    if (status_od_nameless(&f, slots, &pass->layout, content_w)) {
+        OdLayout again;
+        od_layout(content_w, f.in, pass->sides, bleed, battery_slots, &again);
+        if (status_od_gains(&pass->layout, &again)) {
+            pass->layout = again;
+        } else {
+            status_od_name_back(&f, slots);
+        }
+    }
+#endif
     // Each slot draws the member the layout picked: its measure (the boxes and the
     // paint read it) and its text, derived again as status_od_family() derived it and
     // written over the full one.

@@ -1,10 +1,11 @@
 #pragma once
 // The slots' side of a bar's On demand layout (status_on_demand.c status_on_demand_layout): the
 // short family each slot brings to the make-room ladder (appendix/on_demand.h OdSlotIn), measured
-// once a side has an item, and the member a slot takes once the layout has picked it, written
-// over its text and its measure. Defined here, static as they were in status_on_demand.c, its
-// one includer on the watch, so the draw compiles as it did; free of the SDK but for the text
-// widths, which they measure through status_row.c status_row_text_w, so
+// once a side has an item, on emery the member at which a countdown after a slot's text gives its
+// name up where the layout hid a slot, and the member a slot takes once the layout has picked it,
+// written over its text and its measure. Defined here, static as they were in
+// status_on_demand.c, its one includer on the watch, so the draw compiles as it did; free of the
+// SDK but for the text widths, which they measure through status_row.c status_row_text_w, so
 // test/c/status_on_demand_test.c host-builds them, with a font of its own, against the engine
 // their families feed.
 //
@@ -30,6 +31,12 @@
 typedef struct {
     OdSlotIn in[3];
     bool charging;   // the watch is charging: the battery glyph keeps its bolt lane
+#if defined(WW_COUNTDOWNS)
+    // emery: each slot's member at which the countdown after its text has no name (0: none),
+    // and the member whose text that one draws.
+    uint8_t nameless[3];
+    uint8_t nameless_text[3];
+#endif
 } StatusOdFamilies;
 
 // Member `v` of slot `slot`'s short family into `buf` (status_short_member: the short form
@@ -53,6 +60,9 @@ static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *sl
                              int16_t content_w) {
     OdSlotIn *in = &f->in[i];
     memset(in, 0, sizeof(*in));
+#if defined(WW_COUNTDOWNS)
+    f->nameless[i] = 0;
+#endif
     in->m[0] = *full;
     if (!full->present) { return; }
 #if defined(WW_COUNTDOWNS)
@@ -86,18 +96,109 @@ static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *sl
     in->n = v;
 }
 
+#if defined(WW_COUNTDOWNS)
+// emery: whether the countdowns after the slots' texts give their names up for `layout`, which
+// the families in `f` made, and if so the member each such slot gets without it (ADR 0010: the
+// name gives way first). They do where the layout hides a slot the plain row shows while a
+// countdown after a slot's text still shows its name; the caller then lays the bar out again and
+// keeps that layout where it gains a slot (status_od_gains), else gives the names back
+// (status_od_name_back), so a bar the names gain nothing for lays out as it did. The member is
+// the slot's narrowest member again with the countdown's time alone, after the others, the
+// narrowest of all; where the family has no room for one more (the wind pair's three members) or
+// ends in the city's elastic name, which stays last, its last member drops the name instead. The
+// full form keeps it.
+static bool status_od_nameless(StatusOdFamilies *f, const StatusRowSlot slots[3],
+                               const OdLayout *layout, int16_t content_w) {
+    uint8_t named = 0;   // bit i: slot i's countdown after its text shows its name
+    StatusSlotMeasure full[3];
+    for (int i = 0; i < 3; i++) {
+        const OdSlotIn *in = &f->in[i];
+        full[i] = in->n > 0 ? in->m[0] : (StatusSlotMeasure) { 0 };
+        if (in->n > 0 && slots[i].tail_w > slots[i].tail_floor_w) { named |= (uint8_t)(1u << i); }
+    }
+    if (!named) { return false; }
+    StatusSlotPlace plain[3];
+    status_row_layout(content_w, full, plain);
+    bool hid = false;
+    for (int i = 0; i < 3; i++) { hid = hid || (plain[i].visible && !layout->place[i].visible); }
+    if (!hid) { return false; }
+    for (int i = 0; i < 3; i++) {
+        if (!((named >> i) & 1u)) { continue; }
+        OdSlotIn *in = &f->in[i];
+        const int16_t name_w = (int16_t)(slots[i].tail_w - slots[i].tail_floor_w);
+        uint8_t u = (uint8_t)(in->n - 1);
+        f->nameless_text[i] = u;
+        if (in->n < OD_VARIANTS && in->floor_w == 0) {
+            in->m[in->n] = in->m[u];
+            u = in->n++;
+        }
+        in->m[u].suffix_w = (int16_t)(in->m[u].suffix_w - name_w);
+        f->nameless[i] = u;
+    }
+    return true;
+}
+
+// emery: whether `again`, the bar laid out again with the names given up, gains a slot on
+// `before` and loses nothing: every slot and item `before` shows still shows, each side's look is
+// as long (lane 0 the fullest: on_demand.h od_lane_look), and a slot more shows. Two items can
+// make a bar laid out again show another slot in place of one it showed: that bar keeps `before`.
+static bool status_od_gains(const OdLayout *before, const OdLayout *again) {
+    uint8_t b = 0;   // bit i: slot i shows in `before`
+    uint8_t a = 0;   // ... and in `again`
+    for (int i = 0; i < 3; i++) {
+        b |= (uint8_t)(before->place[i].visible << i);
+        a |= (uint8_t)(again->place[i].visible << i);
+    }
+    if ((b & ~a) || a == b) { return false; }
+    for (int d = 0; d < 2; d++) {
+        if (again->n[d] < before->n[d]) { return false; }
+        if (before->n[d] > 0 && again->lane[d] > before->lane[d]) { return false; }
+    }
+    return true;
+}
+
+// emery: the names back for a bar that keeps the layout before them (status_od_gains): a member
+// that gave its name up in place has its width back, and no member draws a countdown without its
+// name. A member added for it stays past the members that layout picks from.
+static void status_od_name_back(StatusOdFamilies *f, const StatusRowSlot slots[3]) {
+    for (int i = 0; i < 3; i++) {
+        const uint8_t u = f->nameless[i];
+        if (u != 0 && u == f->nameless_text[i]) {
+            OdSlotIn *in = &f->in[i];
+            in->m[u].suffix_w = (int16_t)(in->m[u].suffix_w + slots[i].tail_w
+                                          - slots[i].tail_floor_w);
+        }
+        f->nameless[i] = 0;
+    }
+}
+#endif
+
 // Slot i takes member `v` of its family in `f` (1 <= v < its n), the one the layout picked: its
 // measure into `m` (the boxes and the paint read it) and its text, derived again as
 // status_od_family() derived it, written over the full one. Always inlined: in a function of its
 // own it would cost status_on_demand_layout what a call costs.
 static inline __attribute__((always_inline)) void status_od_take(
         const StatusOdFamilies *f, int i, uint8_t v, StatusRowSlot *slot, StatusSlotMeasure *m) {
+    uint8_t t = v;   // the member whose text it draws
+#if defined(WW_COUNTDOWNS)
+    // emery: the member at which the countdown after the text has no name draws the text of the
+    // member it copies.
+    const bool nameless = v == f->nameless[i];
+    if (nameless) { t = f->nameless_text[i]; }
+#endif
     char buf[STATUS_SHORT_CAP];
     _Static_assert(sizeof(buf) <= sizeof(slot->text), "a member fits the slot's text");
-    if (status_od_member(f, slot, f->in[i].m[0].suffix_w > STATUS_ROW_TAIL_W(slot), v, buf)) {
+    if (status_od_member(f, slot, f->in[i].m[0].suffix_w > STATUS_ROW_TAIL_W(slot), t, buf)) {
         strcpy(slot->text, buf);
     }
     *m = f->in[i].m[v];
+#if defined(WW_COUNTDOWNS)
+    // And the countdown draws without its name (status_row.c draw_tail).
+    if (nameless) {
+        slot->cd_name = 0;
+        slot->tail_w = slot->tail_floor_w;
+    }
+#endif
 }
 
 #endif

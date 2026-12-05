@@ -47,6 +47,8 @@ typedef struct {
                                                // which On demand may shorten it to; 0 none
     int16_t tail_w;                            // the countdown beside the text: its width at
                                                // the suffix lane's end; 0 none
+    int16_t tail_floor_w;                      // ... and its width without its name, which
+                                               // On demand may take it to; 0 none
 #if defined(WW_ALERT_FLICK)
     int16_t cd_lead_w;                         // emery: a countdown a flick shrank to its icon
                                                // where it would stand in: the width it leads

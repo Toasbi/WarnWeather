@@ -2,7 +2,10 @@
 // status_on_demand.c status_on_demand_layout runs it once a side has an item: the short family
 // each slot brings to the make-room ladder (status_od_family), the layout the engine makes of
 // them (appendix/on_demand.c od_layout), and the member each slot then takes, its text and its
-// measure (status_od_take). The text is measured in a fake font, CHAR_W px a code point
+// measure (status_od_take). On emery, where that layout hides a slot, the countdowns after the
+// slots' texts give their names up and the bar is laid out again, kept where that brings a slot
+// back (status_od_nameless, status_od_gains; item J, ADR 0010's last amendment). The text is
+// measured in a fake font, CHAR_W px a code point
 // (status_row_text_w below, which the header measures with in place of status_row.c's).
 //
 // scripts/test-c.sh builds it twice: as the 64 KB watches have On demand, and as emery has it,
@@ -92,15 +95,27 @@ static void add_item(OdSideIn sides[2], int d, uint8_t rank, int16_t w) {
 }
 
 // The bar laid out as status_on_demand_layout lays it out once a side has an item: the slots'
-// families into `f`, the engine's layout into `out`, then each slot that draws a short member
-// takes it, its text and its measure written back over `slots` and `m`. No rain alert takes a
-// slot and no Battery item stands in here: the engine's own suites hold those.
+// families into `f`, the engine's layout into `out` (on emery once more where the countdowns
+// after the slots' texts give their names up, kept where that gains a slot), then each slot that
+// draws a short member takes it, its text and its measure written back over `slots` and `m`. No
+// rain alert takes a slot and no Battery item stands in here: the engine's own suites hold those.
 static void lay_out(StatusRowSlot slots[3], StatusSlotMeasure m[3], const OdSideIn sides[2],
                     bool charging, StatusOdFamilies *f, OdLayout *out) {
     f->charging = charging;
     for (int i = 0; i < 3; i++) { status_od_family(f, i, &slots[i], &m[i], &s_env, ROW_W); }
     const int8_t bleed[2] = { 0, 0 };
     od_layout(ROW_W, f->in, sides, bleed, 0, out);
+#if defined(WW_COUNTDOWNS)
+    if (status_od_nameless(f, slots, out, ROW_W)) {
+        OdLayout again;
+        od_layout(ROW_W, f->in, sides, bleed, 0, &again);
+        if (status_od_gains(out, &again)) {
+            *out = again;
+        } else {
+            status_od_name_back(f, slots);
+        }
+    }
+#endif
     for (int i = 0; i < 3; i++) {
         uint8_t v = out->variant[i];
         if (v == 0 || v >= f->in[i].n) { continue; }
@@ -236,7 +251,8 @@ static int16_t cd_text_w(const CdFake *f, int i, int name) {
 
 // countdown.h CountdownSetName, as status_row.c cd_set_name sets slot i: a stand-in's text and,
 // without its name, its floor; or the countdown after the slot's text, at the end of its suffix
-// lane, after the wind arrow or an icon with no text beside it.
+// lane, after the wind arrow or an icon with no text beside it, and without its name its width
+// there.
 static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
     CdFake *f = ctx;
     StatusRowSlot *s = &f->slots[i];
@@ -251,6 +267,7 @@ static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
     const int lead = s->dir >= 0 ? ARROW_H + STATUS_ROW_ICON_TEXT_GAP
         : m->text_w == 0 && m->icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0;
     s->tail_w = status_group_w(CD_ICON_W, w, 0);
+    if (name == 0) { s->tail_floor_w = s->tail_w; }
     m->suffix_w = (int16_t)(lead + s->tail_w);
 }
 
@@ -276,17 +293,19 @@ static void item_j_bar(StatusRowSlot slots[3], StatusSlotMeasure m[3], CdFake *f
     countdown_fit(&ITEM_J, ROW_W, m, cd_set_name, fake);
 }
 
-// A roomier bar: Calendar, its whole name 8 characters, after the middle slot's "2-3", and
-// nothing else.
+// A roomier bar: Calendar, its whole name 8 characters, after the middle slot's text (`icon`,
+// `text`, `dir` its wind direction or -1), and nothing else.
 static const CountdownRow CALENDAR = { .held = { 0, 1, 0 }, .slots = { 0, TICKS(2, 0, 0), 0 },
                                        .chars = { 0, 8, 0 } };
 
-static void calendar_bar(StatusRowSlot slots[3], StatusSlotMeasure m[3], CdFake *fake) {
+static void calendar_bar(StatusRowSlot slots[3], StatusSlotMeasure m[3], CdFake *fake,
+                         uint8_t icon, const char *text, int8_t dir) {
     slot(&slots[0], SLOT_EMPTY, STATUS_ICON_NONE, "");
-    slot(&slots[1], SLOT_TEXT, STATUS_ICON_POLLEN, "2-3");
+    slot(&slots[1], SLOT_TEXT, icon, text);
+    slots[1].dir = dir;
     slot(&slots[2], SLOT_EMPTY, STATUS_ICON_NONE, "");
     m[0] = full(&slots[0], 0);
-    m[1] = full(&slots[1], 16);
+    m[1] = full(&slots[1], icon == STATUS_ICON_NONE ? 0 : 16);
     m[2] = full(&slots[2], 0);
     *fake = (CdFake) { .row = &CALENDAR, .slots = slots, .rest = { 0, 18, 0 } };
     countdown_fit(&CALENDAR, ROW_W, m, cd_set_name, fake);
@@ -322,7 +341,7 @@ static void countdowns(void) {
     expect("quiet: and its width", slots[1].tail_w, calendar_w);
 
     // An item that fits beside a countdown after the slot's text: nothing gives way.
-    calendar_bar(slots, m, &fake);
+    calendar_bar(slots, m, &fake, STATUS_ICON_POLLEN, "2-3", -1);
     expect("roomy fit: Calendar's name whole", slots[1].cd_name, 8);
     no_items(sides);
     add_item(sides, 1, OD_UV, 14);
@@ -342,6 +361,309 @@ static void countdowns(void) {
     expect("left item: its text narrower", out.place[0].text_w < m[0].text_w, 1);
     expect("left item: the middle shows", out.place[1].visible, 1);
 }
+
+// --- a countdown after the text gives up its name before a slot hides (item J) --------------
+
+// The bar as it was laid out before the countdowns gave their names up for it: once, with the
+// families status_od_family builds.
+static void lay_out_once(StatusRowSlot slots[3], StatusSlotMeasure m[3], const OdSideIn sides[2],
+                         StatusOdFamilies *f, OdLayout *out) {
+    f->charging = false;
+    for (int i = 0; i < 3; i++) { status_od_family(f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    const int8_t bleed[2] = { 0, 0 };
+    od_layout(ROW_W, f->in, sides, bleed, 0, out);
+    for (int i = 0; i < 3; i++) {
+        uint8_t v = out->variant[i];
+        if (v == 0 || v >= f->in[i].n) { continue; }
+        status_od_take(f, i, v, &slots[i], &m[i]);
+    }
+}
+
+// A slot's countdown after its text took its member without the name: none drawn, the countdown
+// at its width without one, where its slot's measure ends (after `lead`, the wind arrow's lane).
+static void expect_nameless(const char *name, const StatusRowSlot *s, const StatusSlotMeasure *m,
+                            int16_t lead) {
+    char label[96];
+    snprintf(label, sizeof(label), "%s: the countdown draws no name", name);
+    expect(label, s->cd_name, 0);
+    snprintf(label, sizeof(label), "%s: at its width without one", name);
+    expect(label, s->tail_w, s->tail_floor_w);
+    snprintf(label, sizeof(label), "%s: its slot's measure ends with it", name);
+    expect(label, m->suffix_w, lead + s->tail_floor_w);
+}
+
+static void item_j(void) {
+    StatusRowSlot slots[3];
+    StatusSlotMeasure m[3];
+    CdFake fake;
+    OdSideIn sides[2];
+    StatusOdFamilies f;
+    OdLayout out;
+
+    // An item on the right: laid out once, the ladder hides the middle, its text and Calendar
+    // with it.
+    item_j_bar(slots, m, &fake);
+    no_items(sides);
+    add_item(sides, 1, OD_UV, 14);
+    lay_out_once(slots, m, sides, &f, &out);
+    expect("before: the middle hides", out.place[1].visible, 0);
+    // So Calendar gives its name up: the middle's family gets its text again, Calendar with its
+    // time alone.
+    item_j_bar(slots, m, &fake);
+    const int16_t name_w = (int16_t)(slots[1].tail_w - slots[1].tail_floor_w);
+    expect("fit: Calendar without its name is its time alone", slots[1].tail_floor_w,
+           status_group_w(CD_ICON_W, 18, 0));
+    lay_out_once(slots, m, sides, &f, &out);
+    item_j_bar(slots, m, &fake);
+    expect("the names give way", status_od_nameless(&f, slots, &out, ROW_W), 1);
+    expect("the middle's family: one member", f.in[1].n, 2);
+    expect("its full form keeps the name", f.in[1].m[0].suffix_w, m[1].suffix_w);
+    expect("then the same text", f.in[1].m[1].text_w, m[1].text_w);
+    expect("without the name", f.in[1].m[1].suffix_w, m[1].suffix_w - name_w);
+    expect("Timer's family as it was", f.in[0].n, 2);
+
+    // Laid out again with it, the middle shows, its own text whole, and Calendar its time.
+    item_j_bar(slots, m, &fake);
+    lay_out(slots, m, sides, false, &f, &out);
+    expect("right item: Timer shows", out.place[0].visible, 1);
+    expect("right item: the middle shows", out.place[1].visible, 1);
+    expect("right item: as its member without the name", out.variant[1], 1);
+    expect_str("right item: its own text", slots[1].text, "2-3");
+    expect_nameless("right item", &slots[1], &m[1], 0);
+
+    // An item on the left: laid out once, Timer hides, a countdown too, while Calendar keeps its
+    // name. With the name given up, the middle makes room for Timer.
+    item_j_bar(slots, m, &fake);
+    no_items(sides);
+    add_item(sides, 0, OD_QUIET_TIME, 40);
+    lay_out_once(slots, m, sides, &f, &out);
+    expect("before: Timer hides", out.place[0].visible, 0);
+    expect("before: Calendar keeps its name", slots[1].cd_name, 5);
+    item_j_bar(slots, m, &fake);
+    lay_out(slots, m, sides, false, &f, &out);
+    expect("left item: Timer shows", out.place[0].visible, 1);
+    expect("left item: the middle shows", out.place[1].visible, 1);
+    expect_str("left item: its own text", slots[1].text, "2-3");
+    expect_nameless("left item", &slots[1], &m[1], 0);
+    // A narrower item leaves Timer room as it is: laid out once, Calendar keeps its name.
+    item_j_bar(slots, m, &fake);
+    no_items(sides);
+    add_item(sides, 0, OD_QUIET_TIME, 30);
+    lay_out(slots, m, sides, false, &f, &out);
+    expect("narrower left item: Timer shows", out.place[0].visible, 1);
+    expect("narrower left item: Calendar keeps its name", slots[1].cd_name, 5);
+
+    // Too wide an item for the middle even so: it hides, Calendar with it.
+    item_j_bar(slots, m, &fake);
+    no_items(sides);
+    add_item(sides, 1, OD_UV, 100);
+    lay_out(slots, m, sides, false, &f, &out);
+    expect("wide item: Timer shows", out.place[0].visible, 1);
+    expect("wide item: the middle hides", out.place[1].visible, 0);
+
+    // Two items, one on each side: laid out once, the middle hides. With Calendar's name given
+    // up, it shows, Timer shortened beside it.
+    item_j_bar(slots, m, &fake);
+    no_items(sides);
+    add_item(sides, 0, OD_QUIET_TIME, 20);
+    add_item(sides, 1, OD_UV, 14);
+    lay_out_once(slots, m, sides, &f, &out);
+    expect("two items, before: Timer shows", out.place[0].visible, 1);
+    expect("two items, before: the middle hides", out.place[1].visible, 0);
+    item_j_bar(slots, m, &fake);
+    lay_out(slots, m, sides, false, &f, &out);
+    expect("two items: Timer shows", out.place[0].visible, 1);
+    expect("two items: the middle shows", out.place[1].visible, 1);
+    expect("two items: both items", out.n[0] + out.n[1], 2);
+    expect_str("two items: its own text", slots[1].text, "2-3");
+    expect_nameless("two items", &slots[1], &m[1], 0);
+    // Wider ones: laid out once, Timer hides and the middle shows. Without Calendar's name the
+    // bar would show Timer and hide the middle instead, which gains no slot, so it stays as it
+    // was, Calendar's name and all.
+    item_j_bar(slots, m, &fake);
+    no_items(sides);
+    add_item(sides, 0, OD_QUIET_TIME, 36);
+    add_item(sides, 1, OD_UV, 30);
+    lay_out_once(slots, m, sides, &f, &out);
+    expect("wider two items, before: Timer hides", out.place[0].visible, 0);
+    expect("wider two items, before: the middle shows", out.place[1].visible, 1);
+    item_j_bar(slots, m, &fake);
+    lay_out_once(slots, m, sides, &f, &out);
+    item_j_bar(slots, m, &fake);
+    expect("wider two items: the names would give way",
+           status_od_nameless(&f, slots, &out, ROW_W), 1);
+    OdLayout again;
+    const int8_t bleed[2] = { 0, 0 };
+    od_layout(ROW_W, f.in, sides, bleed, 0, &again);
+    expect("wider two items, again: Timer would show", again.place[0].visible, 1);
+    expect("wider two items, again: the middle would hide", again.place[1].visible, 0);
+    expect("wider two items: no slot gained", status_od_gains(&out, &again), 0);
+    item_j_bar(slots, m, &fake);
+    lay_out(slots, m, sides, false, &f, &out);
+    expect("wider two items: Timer hides", out.place[0].visible, 0);
+    expect("wider two items: the middle shows", out.place[1].visible, 1);
+    expect("wider two items: whole", out.variant[1], 0);
+    expect("wider two items: Calendar keeps its name", slots[1].cd_name, 5);
+
+    // The control: Calendar fitted without its name has none to give, so the bar is laid out
+    // once, as before.
+    item_j_bar(slots, m, &fake);
+    cd_set_name(&fake, 1, 0, &m[1]);
+    no_items(sides);
+    add_item(sides, 1, OD_UV, 14);
+    lay_out(slots, m, sides, false, &f, &out);
+    expect("control right: the middle shows", out.place[1].visible, 1);
+    expect("control right: whole", out.variant[1], 0);
+    item_j_bar(slots, m, &fake);
+    cd_set_name(&fake, 1, 0, &m[1]);
+    no_items(sides);
+    add_item(sides, 0, OD_QUIET_TIME, 30);
+    lay_out(slots, m, sides, false, &f, &out);
+    expect("control left: Timer shows", out.place[0].visible, 1);
+}
+
+// The member without the name, slot by slot: after the slot's own short members where its
+// family has room for one more, else its last member.
+static void nameless_members(void) {
+    StatusRowSlot slots[3];
+    StatusSlotMeasure m[3];
+    CdFake fake;
+    StatusOdFamilies f;
+    OdLayout hidden;   // a layout that hides every slot
+    memset(&hidden, 0, sizeof(hidden));
+
+    // A reading that drops its unit: "12", Calendar named, then "12" without the name.
+    calendar_bar(slots, m, &fake, STATUS_ICON_TEMP, "12\xC2\xB0", -1);
+    const int16_t named = slots[1].tail_w;
+    const int16_t nameless = slots[1].tail_floor_w;
+    f.charging = false;
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    expect("temp: \"12\" alone", f.in[1].n, 2);
+    expect("temp: the names give way", status_od_nameless(&f, slots, &hidden, ROW_W), 1);
+    expect("temp: then two members", f.in[1].n, 3);
+    expect("temp: \"12\" with the name", f.in[1].m[1].suffix_w, named);
+    expect("temp: then \"12\" again", f.in[1].m[2].text_w, 12);
+    expect("temp: without it", f.in[1].m[2].suffix_w, nameless);
+    // The slot that takes it draws "12" and Calendar's time alone.
+    status_od_take(&f, 1, 2, &slots[1], &m[1]);
+    expect_str("temp: takes \"12\"", slots[1].text, "12");
+    expect_nameless("temp", &slots[1], &m[1], 0);
+
+    // The wind pair with its arrow has no room left: its last member, which drops the arrow,
+    // drops Calendar's name as well; the others keep both.
+    calendar_bar(slots, m, &fake, STATUS_ICON_WIND, "12 / 30kph", 4);
+    const int16_t lead = ARROW_H + STATUS_ROW_ICON_TEXT_GAP;
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    expect("wind: the names give way", status_od_nameless(&f, slots, &hidden, ROW_W), 1);
+    expect("wind: three members", f.in[1].n, OD_VARIANTS);
+    expect("wind: \"12/30kph\" keeps the arrow and the name", f.in[1].m[1].suffix_w,
+           lead + slots[1].tail_w);
+    expect("wind: so does \"12/30\"", f.in[1].m[2].suffix_w, lead + slots[1].tail_w);
+    expect("wind: the last drops both", f.in[1].m[3].suffix_w, slots[1].tail_floor_w);
+    status_od_take(&f, 1, 3, &slots[1], &m[1]);
+    expect_str("wind: takes \"12/30\"", slots[1].text, "12/30");
+    expect_nameless("wind", &slots[1], &m[1], 0);
+    calendar_bar(slots, m, &fake, STATUS_ICON_WIND, "12 / 30kph", 4);
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    status_od_nameless(&f, slots, &hidden, ROW_W);
+    status_od_take(&f, 1, 2, &slots[1], &m[1]);
+    expect("wind: \"12/30\" with the arrow keeps the name", slots[1].cd_name, 8);
+
+    // The city's elastic name stays last, and drops the name itself; its floor stays.
+    calendar_bar(slots, m, &fake, STATUS_ICON_NONE, "Frankfurt am Main", -1);
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    expect("city: the names give way", status_od_nameless(&f, slots, &hidden, ROW_W), 1);
+    expect("city: three members", f.in[1].n, OD_VARIANTS);
+    expect("city: the rungs keep the name", f.in[1].m[2].suffix_w, slots[1].tail_w);
+    expect("city: the elastic name drops it", f.in[1].m[3].suffix_w, slots[1].tail_floor_w);
+    expect("city: its floor", f.in[1].floor_w, 4 * CHAR_W);
+
+    // None where no countdown after a slot's text has a name to give: a stand-in (Timer's), or
+    // one fitted without it.
+    item_j_bar(slots, m, &fake);
+    cd_set_name(&fake, 1, 0, &m[1]);
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    expect("no name to give: laid out once", status_od_nameless(&f, slots, &hidden, ROW_W), 0);
+    expect("no name to give: Timer's family", f.in[0].n, 2);
+    expect("no name to give: the middle's", f.in[1].n, 1);
+}
+
+// Item J's bar and the bars around it, under one item or two of every width: wherever the bar
+// laid out once shows every slot the plain row shows, it lays out the same; elsewhere it either
+// lays out the same or gains a slot and loses nothing (every slot and item it showed, each look as
+// long), and a countdown after a slot's text drops its name only in a slot that shows.
+typedef void (*Bar)(StatusRowSlot slots[3], StatusSlotMeasure m[3], CdFake *fake);
+
+static void bar_j(StatusRowSlot s[3], StatusSlotMeasure m[3], CdFake *f) { item_j_bar(s, m, f); }
+static void bar_temp(StatusRowSlot s[3], StatusSlotMeasure m[3], CdFake *f) {
+    calendar_bar(s, m, f, STATUS_ICON_TEMP, "12\xC2\xB0", -1);
+}
+static void bar_wind(StatusRowSlot s[3], StatusSlotMeasure m[3], CdFake *f) {
+    calendar_bar(s, m, f, STATUS_ICON_WIND, "12 / 30kph", 4);
+}
+static void bar_city(StatusRowSlot s[3], StatusSlotMeasure m[3], CdFake *f) {
+    calendar_bar(s, m, f, STATUS_ICON_NONE, "Frankfurt am Main", -1);
+}
+
+// One bar of the sweep, its items on the sides in `sides_mask` (bit 0 left, bit 1 right), each
+// `w` px wide: 0 where it lays out as laid out once, 1 where the names gave way for a slot that
+// laid out once hid, 2 where the bar laid out once hid one and still lays out the same.
+static int sweep_one(Bar bar, const char *name, int sides_mask, int16_t w) {
+    StatusRowSlot once_slots[3], slots[3];
+    StatusSlotMeasure once_m[3], m[3];
+    CdFake fake;
+    OdSideIn sides[2];
+    StatusOdFamilies f;
+    OdLayout once, out;
+    StatusSlotPlace plain[3];
+    no_items(sides);
+    if (sides_mask & 1) { add_item(sides, 0, OD_QUIET_TIME, w); }
+    if (sides_mask & 2) { add_item(sides, 1, OD_UV, w); }
+    bar(once_slots, once_m, &fake);
+    status_row_layout(ROW_W, once_m, plain);
+    lay_out_once(once_slots, once_m, sides, &f, &once);
+    bar(slots, m, &fake);
+    lay_out(slots, m, sides, false, &f, &out);
+    char label[96];
+    snprintf(label, sizeof(label), "%s, items %d of %d px", name, sides_mask, w);
+    bool hid = false;
+    for (int i = 0; i < 3; i++) { hid = hid || (plain[i].visible && !once.place[i].visible); }
+    const bool same = memcmp(&once, &out, sizeof(out)) == 0
+        && memcmp(once_slots, slots, sizeof(slots)) == 0 && memcmp(once_m, m, sizeof(m)) == 0;
+    if (!hid || same) {
+        expect(label, same, 1);
+        return same && hid ? 2 : 0;
+    }
+    int gained = 0;
+    for (int i = 0; i < 3; i++) {
+        if (once.place[i].visible) { expect(label, out.place[i].visible, 1); }
+        gained += out.place[i].visible && !once.place[i].visible;
+        const bool dropped = slots[i].tail_w > 0 && slots[i].cd_name == 0
+            && once_slots[i].cd_name != 0;
+        if (dropped) { expect(label, out.place[i].visible, 1); }
+    }
+    expect(label, gained > 0, 1);
+    for (int d = 0; d < 2; d++) {
+        expect(label, out.n[d] >= once.n[d], 1);
+        expect(label, once.n[d] == 0 || out.lane[d] <= once.lane[d], 1);
+    }
+    return 1;
+}
+
+static void sweep(void) {
+    static const Bar BARS[] = { bar_j, bar_temp, bar_wind, bar_city };
+    static const char *const NAMES[] = { "item J", "temp", "wind", "city" };
+    int outcomes[3] = { 0, 0, 0 };
+    for (int b = 0; b < 4; b++) {
+        for (int sides_mask = 1; sides_mask <= 3; sides_mask++) {
+            for (int16_t w = 2; w <= 140; w += 2) {
+                outcomes[sweep_one(BARS[b], NAMES[b], sides_mask, w)]++;
+            }
+        }
+    }
+    expect("the sweep: the names give way for some bars", outcomes[1] > 0, 1);
+    expect("the sweep: and gain nothing for others", outcomes[2] > 0, 1);
+}
 #endif
 
 int main(void) {
@@ -349,6 +671,9 @@ int main(void) {
     takes();
 #if defined(WW_COUNTDOWNS)
     countdowns();
+    item_j();
+    nameless_members();
+    sweep();
 #endif
     if (s_failures) {
         printf("status_on_demand_test: %d failure(s)\n", s_failures);
