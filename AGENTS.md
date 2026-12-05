@@ -321,6 +321,9 @@ build and release steps.
 - Derive geometry from `layer_get_bounds()`; never hardcode screen sizes.
 - When branching on `#ifdef PBL_PLATFORM_EMERY`, add a brief `emery:` comment explaining
   the Emery-specific behavior.
+- A setting shows only on the watches that can draw it in full. A feature that doesn't fit a
+  watch's memory is left off that watch's settings page, the way the countdowns are kept to
+  emery; it never shows there in a reduced form (the owner's call).
 
 ## Memory and heap (aplite)
 
