@@ -13586,6 +13586,13 @@
                 "hintFrom": {
                   "resolver": "countdownBoldHint"
                 },
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
                 "onChange": "countdownField",
                 "onChangeArgs": {
                   "key": "@",

@@ -139,6 +139,7 @@ function valuesCard() {
         more: true,
         options: [['Off', 'off'], ['Always', 'always']],
         hintFrom: {resolver: 'countdownBoldHint'},
+        disabledWhen: gates.BOLD_MASTER_WHEN,
         onChange: 'countdownField',
         onChangeArgs: {key: '@', field: 'bold'}
     }]);

@@ -23,7 +23,8 @@
 // count to until (capOf); its first value of words (a name, never a paused timer's time left)
 // between the ELASTIC bytes, the part the watch shortens where the slot is narrow. Show seconds
 // goes only with a text that counts to until: a paused timer, an End time or a text that counts to
-// nothing else never wakes the watch each second.
+// nothing else never wakes the watch each second. Its Bold is the countdown's own row under Bold
+// values (status-thresholds.js printsBold), so All and Off reach the countdowns as every other alert.
 //
 // Pure. ES5 (PKJS).
 
@@ -32,6 +33,7 @@ var wire = require('./countdown-wire.js');
 var countdownText = require('./countdown-text.js');
 var pluginText = require('../../status-bars/domain/plugin-value-text.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
+var statusThresholds = require('./status-thresholds.js');
 
 var SECOND_MS = 1000;
 var MINUTE_MS = 60 * SECOND_MS;
@@ -141,13 +143,14 @@ function windowIcon(slot, paused) {
  * those still to come (countdown-source.js entries).
  * @param {Object} countdown A countdown (countdown-settings.js Countdown).
  * @param {?Object} value Its value kept (countdown-reads.js valueOf), or null.
- * @param {?Object} settings Settings: the clock's format.
+ * @param {?Object} settings Settings: the clock's format, and Bold values over its Bold.
  * @param {number} nowMs The instant the texts are baked for.
  * @returns {Array<Object>} The entries (countdown-wire.js entryBytes), each window's in its bars'
  *   order, the windows in time order.
  */
 function entriesOf(countdown, value, settings, nowMs) {
     var out = [];
+    var bold = statusThresholds.printsBold(settings, countdown.bold);
     windowsOf(countdown, value).forEach(function (w) {
         var card = countdownText.cardOf(countdown, countdown.text, w.item, w.part);
         var baked = pluginText.bakePieces(card.slot, card.readings, capOf(countdown), settings, nowMs);
@@ -160,7 +163,7 @@ function entriesOf(countdown, value, settings, nowMs) {
         countdown.showIn.forEach(function (one) {
             if (!one.slots.length) { return; }
             out.push({ bar: one.bar, slots: one.slots.slice(), replace: countdown.replace,
-                seconds: counts ? countdown.seconds : 'never', bold: countdown.bold, icon: icon, from: from,
+                seconds: counts ? countdown.seconds : 'never', bold: bold, icon: icon, from: from,
                 until: until, text: text });
         });
     });

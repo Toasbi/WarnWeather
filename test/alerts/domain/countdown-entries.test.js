@@ -37,6 +37,22 @@ test('an event: before its start with its name and the time left, then while it\
   for (const one of out) { assert.notEqual(wire.entryBytes(one), null); }
 });
 
+test('Bold values decides over a countdown\'s own Bold: All bolds it, Off never, Each takes the row', () => {
+  const start = AT + 20 * MIN;
+  const boldOf = (over, settings) => {
+    const c = countdown('calendar', over);
+    const out = entriesLib.entriesOf(c, hear(c, [event('a', 'Dentist', start, start + HOUR)]), settings, AT);
+    assert.ok(out.length > 0);
+    return out.map((e) => e.bold);
+  };
+  assert.deepEqual(boldOf({}, {}), [false, false], 'Each and the row Off');
+  assert.deepEqual(boldOf({ bold: true }, {}), [true, true], 'Each and the row Always');
+  assert.deepEqual(boldOf({ bold: true }, null), [true, true], 'no settings read as Each');
+  assert.deepEqual(boldOf({}, { statusBoldAll: 'all' }), [true, true]);
+  assert.deepEqual(boldOf({ bold: true }, { statusBoldAll: 'off' }), [false, false]);
+  assert.deepEqual(boldOf({ bold: true }, { statusBoldAll: 'perSlot' }), [true, true]);
+});
+
 test('While it\'s on, End time: the name and the end\'s time, with no seconds; Hide: nothing while it\'s on', () => {
   const start = AT + 20 * MIN;
   const end = new Date(2026, 10, 30, 10, 20).getTime();

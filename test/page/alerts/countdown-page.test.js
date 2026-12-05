@@ -596,6 +596,17 @@ test('every resolver, block and action the countdown schema names is the page\'s
   assert.ok(names.block.has('countdownPlan') && names.hint.has('countdownUpdatesFoot'), 'and Updates\' plan and foot');
 });
 
+// Bold values decides for every alert: a countdown's own Bold mutes under All and Off, as the
+// slots' and the other alerts' do (countdown-entries.js sends what Bold values makes of it).
+test('a countdown\'s Bold row mutes while Bold values decides for every alert', () => {
+  const rows = countdownSchema.sheetSections().reduce((all, sec) => all.concat(sec.items), [])
+    .filter((it) => it.messageKey === '@Bold');
+  assert.ok(rows.length > 0, 'the dialogs have the row');
+  rows.forEach((row) => [['all', true], ['off', true], ['perSlot', false], [undefined, false]].forEach(
+    ([master, muted]) => assert.equal(PConf.showWhen.evaluate(row.disabledWhen, { statusBoldAll: master }), muted,
+      String(master))));
+});
+
 test('the countdowns\' own settings are the schema\'s: the list and each kind\'s, never their page-only rows', () => {
   const stored = new Set();
   walk.eachItem(schema, (it) => { if (it.messageKey && !it.uiOnly) { stored.add(it.messageKey); } });
