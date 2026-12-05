@@ -29,13 +29,21 @@ typedef enum {
 // The countdown alerts the store holds at once: the bars show few big alerts at a time.
 #define ALERT_FLICK_COUNTDOWNS 6
 
-// A countdown alert's state. An alert is its entries' countdown_anchor with their icon: the
-// event both its windows show (before it, and while it's on), told from the next one.
+// The bytes of an entry's name (the part of its text between the two COUNTDOWN_ELASTIC bytes) that
+// tell one alert from another: the phone fits a long name to each window's card, so an event's
+// name keeps fewer bytes while it's on (12 with Time left and Show seconds Always) than before it,
+// and its two windows agree only on the name's first bytes.
+#define ALERT_FLICK_NAME_BYTES 8
+
+// A countdown alert's state. An alert is its entries' countdown_anchor with their icon and their
+// name: the event both its windows show (before it, and while it's on), told from the next one,
+// and from another of the same start and icon (two trains that leave at the same minute).
 typedef struct {
     uint32_t anchor;   // countdown_anchor of its entries
     uint8_t icon;      // their icon (StatusIconId)
     uint8_t state;     // an AlertState; ALERT_FULL: the record is free
-    uint8_t pad[2];
+    uint8_t name;      // a checksum of their name's first ALERT_FLICK_NAME_BYTES bytes; 0 for none
+    uint8_t pad;
 } AlertFlickRecord;
 
 // The store, as the persist slot holds it.
@@ -79,6 +87,7 @@ typedef struct {
     struct {
         uint32_t anchor;   // countdown_anchor of its entries
         uint8_t icon;      // their icon
+        uint8_t name;      // their name's checksum, as AlertFlickRecord's
         bool shrinks;      // a flick shrinks it: its After a flick Icon, and it shows in full
     } cd[ALERT_FLICK_COUNTDOWNS];
     uint8_t n;             // the countdown alerts in cd, each once

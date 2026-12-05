@@ -61,9 +61,15 @@ left in one persist slot; the wire carries 0 B more.
 - **What a flick left** (`appendix/alert_flick.{h,c}`): a 56 B store, one copy in RAM, saved
   where it changed in persist slot 69 (`ALERT_FLICK`, appended) and read at launch, so a
   dismissed alert stays away through a relaunch.
-  - A countdown alert is its entries' anchor and icon: the event's start for its window while
-    it's on (byte 0 bit 7), else the window's `until`, so the event's two windows are one alert
-    and the next event another. Up to 6 records. A flick records only the alerts an unended
+  - A countdown alert is its entries' anchor, icon and name: the event's start for its window
+    while it's on (byte 0 bit 7), else the window's `until`, so the event's two windows are one
+    alert and the next event another; and a 1-byte checksum of the first 8 bytes of the name, the
+    text between the two ELASTIC bytes (0 without one), in the record's spare byte, so two alerts
+    of the same start and icon, Swiss Trains' and StroyCommute's trains leaving at the same
+    minute, stay apart. The first 8 bytes only: the phone fits a long name to each window's card,
+    shorter while it's on ("Quarterly pl…" against "Quarterly plannin…" before it, with Time
+    left and Show seconds Always), so the whole name would split the event's two windows. Up to
+    6 records. A flick records only the alerts an unended
     entry of the message still answers to, and where all are taken, the record of the earliest
     anchor among those the flick's snapshot doesn't name gives way, so a dismissal keeps every
     alert it dismisses. A record goes once no unended entry of the message answers to it. An Icon
@@ -100,7 +106,12 @@ Considered and not chosen:
   50th blob byte would cost every watch's Clay bundle a byte for a setting only emery reads, and
   `CLAY_VIEW_RESET_MIN`'s spare bit would put an alert's setting in the screens' word.
 - **Records by entry index**: the phone sends the entries again, in another order and with other
-  windows; the anchor and icon stay the same while the event does.
+  windows; the anchor, icon and name stay the same while the event does.
+- **A checksum of the whole name**: it would make an event two alerts wherever the phone cuts
+  its name differently in its two windows, which a name longer than about 12 bytes is.
+- **A record grown for the name** (the store past 56 B): a checksum fits the record's spare
+  byte, and two alerts it can't tell apart also share their start, their icon and the first 8
+  bytes of their name.
 - **The 64 KB watches now**: they show no countdowns yet, and the feature costs emery 2.3 KB of
   image.
 
@@ -110,6 +121,10 @@ Considered and not chosen:
   countdown that shows in seconds counts no seconds while shrunk, so its watch wakes less.
 - A delay is news: a train or flight whose time moves comes back in full, shrunk or dismissed
   before, because its new time is a new anchor.
+- Two alerts of the same start and icon whose names agree on their first 8 bytes, or whose
+  checksums meet (1 in 256), are one alert: a flick left on one holds for the other. And an
+  event whose card leaves its name fewer than 8 bytes in one window (a wordy text card) is two
+  alerts: dismissed before it starts, it shows again while it's on.
 - Two flicks in a row no longer switch screens twice while a big alert shows at the first: the
   second dismisses it (with Double flick on, the third no longer arms a new pair). The rain
   alert's Look is Text and After a flick is Keep by default, so this holds on emery with no

@@ -492,8 +492,9 @@ A big alert's setting, Keep (the default) or Icon: what the flick that would swi
 to it. Icon shrinks it to its icon and the screen stays; Keep lets that flick switch screens. The
 next flick in a row dismisses every big alert that showed at that flick, three flicks with
 *Double flick* on (layout.h `flick_route`). A shrunk or dismissed alert stays so until the next
-one, the next event for a countdown and the next spell of rain for the rain alert, through a
-relaunch too (`alert_flick.h`). Icon needs a card that draws an icon: on a card of text alone
+one, the next event for a countdown (another start, icon or name, of which the watch compares
+the first bytes) and the next spell of rain for the rain alert, through a relaunch too
+(`alert_flick.h`). Icon needs a card that draws an icon: on a card of text alone
 the watch gets Keep (`countdown-settings.js` flickOf). A crowded bar also takes an alert's
 shorter looks, down to its icon alone, but only while it lacks the room (`on_demand.c`, the
 make-room ladder); a flick's shrink is the user's and lasts until the next one.

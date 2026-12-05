@@ -224,6 +224,22 @@ static void put(uint8_t *out, size_t *n, uint8_t flick, bool on, uint8_t icon, u
     *n += COUNTDOWN_HEAD_BYTES;
 }
 
+// One entry as put, with a text: `name` between the ELASTIC bytes, then " 25'".
+static void put_named(uint8_t *out, size_t *n, uint8_t flick, bool on, uint8_t icon,
+                      uint32_t from, uint32_t until, const char *name) {
+    const size_t at = *n;
+    put(out, n, flick, on, icon, from, until);
+    uint8_t *t = out + *n;
+    size_t k = 0;
+    t[k++] = COUNTDOWN_ELASTIC;
+    for (const char *c = name; *c; c++) { t[k++] = (uint8_t)*c; }
+    t[k++] = COUNTDOWN_ELASTIC;
+    memcpy(t + k, " 25'", 4);
+    k += 4;
+    out[at + 11] = (uint8_t)k;
+    *n += k;
+}
+
 // Entry `i` of the `len` bytes at `blob`.
 static CountdownEntry entry(const uint8_t *blob, size_t len, int i) {
     CountdownEntry e;
@@ -392,6 +408,45 @@ static void countdown_store_room_tests(void) {
     expect("unsent.unrecorded", alert_flick_empty(&s), 1);
 }
 
+// An alert is its entries' anchor, their icon and their name's first bytes.
+static void identity_tests(void) {
+    AlertFlickStore s;
+    memset(&s, 0, sizeof(s));
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+    size_t n = 0;
+    // Two trains that leave at the same minute with the same icon (Swiss Trains' and
+    // StroyCommute's), then an event's two windows: the phone cuts its long name shorter while
+    // it's on (Time left, Show seconds Always).
+    put_named(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START, "Bern");
+    const size_t first = n;
+    put_named(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START, "S12");
+    put_named(blob, &n, COUNTDOWN_FLICK_ICON, false, 10, START, START + HOUR,
+              "Quarterly plannin\xE2\x80\xA6");
+    put_named(blob, &n, COUNTDOWN_FLICK_ICON, true, 10, START + HOUR, START + 2 * HOUR,
+              "Quarterly pl\xE2\x80\xA6");
+    const uint32_t now = START - 600;
+    CountdownEntry bern = entry(blob, n, 0);
+    CountdownEntry s12 = entry(blob, n, 1);
+    CountdownEntry on = entry(blob, n, 3);
+    AlertFlickSnap snap;
+    alert_flick_snap(&s, blob, n, 0x3, &snap);
+    expect("name.snap_two_trains", snap.n, 2);
+    alert_flick_snap(&s, blob, n, 0xC, &snap);
+    expect("name.snap_one_event", snap.n, 1);
+    flick_entry(&s, blob, n, now, 0, ALERT_DISMISSED);
+    expect("name.dismissed", alert_flick_countdown(&s, &bern), ALERT_DISMISSED);
+    expect("name.other_train_full", alert_flick_countdown(&s, &s12), ALERT_FULL);
+    expect("name.skip", (int)alert_flick_skip(&s, blob, n), 0x1);
+    // Dismissed before it starts, the event stays away while it's on.
+    flick_entry(&s, blob, n, now, 2, ALERT_DISMISSED);
+    expect("name.windows_one_alert", alert_flick_countdown(&s, &on), ALERT_DISMISSED);
+    expect("name.skip_event", (int)alert_flick_skip(&s, blob, n), 0xD);
+    // A record goes once no entry of its name is sent, though another of its anchor and icon is.
+    expect("name.prune_kept", alert_flick_prune(&s, blob, n, now), 0);
+    expect("name.prune_other_name", alert_flick_prune(&s, blob + first, n - first, now), 1);
+    expect("name.pruned", (int)alert_flick_skip(&s, blob, n), 0xC);
+}
+
 static void rain_store_tests(void) {
     AlertFlickStore s;
     memset(&s, 0, sizeof(s));
@@ -526,6 +581,7 @@ int main(void) {
     countdown_store_tests();
     countdown_store_full_tests();
     countdown_store_room_tests();
+    identity_tests();
     rain_store_tests();
     snapshot_tests();
     if (s_failures) { printf("alert_flick_test: %d failure(s)\n", s_failures); return 1; }
