@@ -141,6 +141,39 @@ test('Show brings each hidden one back under Seen: shown again where the phone h
   assert.deepEqual(panel.withAck({ a: 's' }, 'notifications', 'h'), { a: 's', notifications: 'h' });
 });
 
+test('a warning at the top of the dialog its fix opens, in the dialog\'s words, as long as it holds', () => {
+  const sheet = catalog.editSheet('pluginValue', 'statusTopMid');
+  const items = itemsOf([ITEM, NOTE, KEY]);
+  assert.equal(panel.dialogHtml(items, sheet), '<div class="warn-card warn-in" data-warning="itemGone:statusTopMid:0">'
+    + '<div class="warn-ttl">Apple Inc. isn’t in Stocks anymore</div><div class="warn-body">This slot shows <b>--</b> on '
+    + 'your watch until you select another stock.</div></div>', 'the canvas\'s warn_in_dialog');
+  assert.ok(panel.dialogHtml(items, 'providerKeyOwm').indexOf('data-warning="keyMissing:owmApiKey"') !== -1,
+    'seen ones too: OK only stops a warning counting');
+  assert.equal(panel.dialogHtml(items, 'weatherSources'), '', 'none for another dialog');
+  assert.equal(panel.dialogHtml(items, null), '');
+  const microsoft = Object.assign({}, S, { [catalog.pluginValueKeys('statusTopMid').values]:
+    pluginSlots.formatValues([Object.assign({}, APPLE, { id: 'MSFT', name: 'Microsoft' })]) });
+  assert.equal(panel.dialogHtml(panel.itemsOf([ITEM], microsoft, CTX, {}), sheet), '', 'another stock: it leaves');
+  const amber = panel.itemsOf([{ id: 'noAnswer:server', kind: 'noAnswer', since: at(9, 0), provider: 'DWD' }],
+    { provider: 'dwd' }, { opened: { provider: 'dwd' } }, {});
+  assert.ok(panel.dialogHtml(amber, 'weatherSources').indexOf('<div class="warn-card warn-in amber"') === 0,
+    'in its tone');
+});
+
+test('the tabs holding what the warnings are about get a dot, hidden ones aside', () => {
+  const tabOf = (sheet) => ({ [catalog.editSheet('pluginValue', 'statusTopMid')]: 'statusBars',
+    providerKeyOwm: 'setup' })[sheet] || null;
+  assert.deepEqual(panel.tabDots(itemsOf([ITEM, NOTE, KEY]), tabOf), { statusBars: '1 warning', setup: '1 warning' },
+    'notifications: nothing on the page to set up');
+  const place = { id: 'placeNotFound', kind: 'placeNotFound', since: at(9, 0) };
+  const typed = Object.assign({}, S, { location: 'Atlantis', locationMode: 'manual' });
+  assert.deepEqual(panel.tabDots(panel.itemsOf([place, KEY], typed, { opened: typed, keySources: keySources }, {}),
+    tabOf), { setup: '2 warnings' }, 'a fix on a tab, and one in a dialog of it');
+  assert.deepEqual(panel.tabDots(itemsOf([ITEM, KEY], { [ITEM.id]: 's' }), tabOf),
+    { statusBars: '1 warning', setup: '1 warning' }, 'OK\'d: the dot stays until it is fixed');
+  assert.deepEqual(panel.tabDots(itemsOf([Object.assign({}, NOTE, { hidden: true })]), tabOf), {});
+});
+
 test('the cards take the page\'s note colours for every theme, and none of their own', () => {
   const shell = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'pkjs', 'config-ui', 'lib',
     'shell.html'), 'utf8');
@@ -384,6 +417,36 @@ test('the page: Allow now has the Calendar read, so the Pebble app asks; its OK 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(list().children[0].innerHTML.indexOf('Calendar'), -1, 'allowed: it leaves');
   assert.ok(list().children[0].innerHTML.indexOf('Nothing needs fixing.') !== -1);
+});
+
+test('the page: the warning at the top of the dialog its fix opens, gone once fixed there', () => {
+  const { p, icon, list } = page([Object.assign({}, KEY, { seen: false })]);
+  icon.onclick();
+  tap(list(), { 'data-warn-sheet': 'providerKeyOwm' });
+  const html = p.modal.innerHTML;
+  const card = html.indexOf('<div class="warn-card warn-in" data-warning="keyMissing:owmApiKey"><div class="warn-ttl">'
+    + 'OpenWeatherMap has no API key</div><div class="warn-body">Without one, the watch gets no forecast.</div></div>');
+  assert.ok(card !== -1, 'at the dialog\'s top');
+  assert.ok(card > html.indexOf('<div class="ssel-list esheet">') && card < html.indexOf('<div class="card'),
+    'above its first card');
+  p.typeText('owmApiKey', 'abc123', 'modal');
+  p.doneDialog();
+  p.openEditSheet('providerKeyOwm');
+  assert.ok(p.modal.innerHTML.indexOf('id="esheet-ttl-providerKeyOwm"') !== -1);
+  assert.equal(p.modal.innerHTML.indexOf('warn-in'), -1, 'a key typed: it left by itself');
+});
+
+test('the page: the tab holding what to fix keeps its dot, OK\'d or not, until it is fixed', () => {
+  const { p, icon, list } = page([ITEM], { provider: 'dwd' });
+  const status = () => /<button class="tab[^"]*" data-tab="watch"[^>]*>[\s\S]*?<\/button>/.exec(p.tabs.innerHTML)[0];
+  assert.ok(status().indexOf('tab-dot') !== -1, 'the slot\'s tab');
+  assert.ok(status().indexOf('aria-label="Status bars (1 warning)"') !== -1, status());
+  assert.equal((p.tabs.innerHTML.match(/tab-dot/g) || []).length, 1, 'that tab only');
+  icon.onclick();
+  tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  assert.ok(status().indexOf('tab-dot') !== -1, 'OK\'d: still to fix');
+  assert.equal(page([ITEM], { provider: 'dwd', statusTopMid: 'empty' }).p.tabs.innerHTML.indexOf('tab-dot'), -1,
+    'the slot holds no value now: nothing to fix');
 });
 
 test('the page: Back closes the list, as its × does', async () => {

@@ -41,11 +41,13 @@ function present(warning, S, ctx) {
 test('an entry gone from its plugin\'s list is named from the slot\'s own settings', () => {
   const w = { id: 'itemGone:statusTopMid:0', kind: 'itemGone', slot: 'statusTopMid', value: 0 };
   const S = slotted([value()]);
+  const sheet = catalog.editSheet('pluginValue', 'statusTopMid');
   assert.deepEqual(present(w, S), {
     title: 'Apple Inc. isn’t in Stocks anymore',
     body: 'The Watch bar’s middle slot shows <b>--</b> until you select another stock.',
-    tone: 'err', hide: false, fix: { label: 'Select another stock', sheet: catalog.editSheet('pluginValue', 'statusTopMid') },
-    allow: false });
+    here: 'This slot shows <b>--</b> on your watch until you select another stock.',
+    tone: 'err', hide: false, fix: { label: 'Select another stock', sheet: sheet }, allow: false, at: { sheet: sheet } },
+  'in the slot\'s own dialog, it speaks of this slot (the canvas\'s warn_in_dialog)');
   assert.equal(present(w, S, { opened: S }).title.indexOf('<'), -1);
   const named = present(w, slotted([value({ name: '<b>x</b>', pluginName: '' })]));
   assert.equal(named.title, '&lt;b&gt;x&lt;/b&gt; isn’t in its plugin anymore', 'another app\'s words, escaped');
@@ -64,19 +66,23 @@ test('a plugin gone, or refused, says where the slot is and how to fix it', () =
   const gone = present({ id: 'pluginGone:statusTopMid:0', kind: 'pluginGone', slot: 'statusTopMid', value: 0 }, S);
   assert.equal(gone.title, 'Stocks isn’t on your phone anymore');
   assert.equal(gone.body, 'The Watch bar’s middle slot shows <b>--</b> until you install it again or remove its value.');
+  assert.equal(gone.here, 'This slot shows <b>--</b> on your watch until you install it again or remove its value.');
   assert.equal(gone.fix.label, 'Edit slot');
   const refused = present({ id: 'pluginRefused:statusTopMid:0', kind: 'pluginRefused', slot: 'statusTopMid',
     value: 0 }, S);
   assert.equal(refused.title, 'WarnWeather can’t read Stocks');
   assert.ok(refused.body.indexOf(texts.SHIELD) !== -1, 'the shield, where the page draws it');
   assert.equal(refused.fix, null);
+  assert.deepEqual(refused.at, { sheet: catalog.editSheet('pluginValue', 'statusTopMid') },
+    'no fix on the page, but the slot is set up in its dialog');
 });
 
 test('a key\'s warning says the key row\'s words, and leaves once a key is typed or another source picked', () => {
   const w = { id: 'keyMissing:owmApiKey', kind: 'keyMissing', picker: 'provider', source: 'openweathermap' };
   const S = { provider: 'openweathermap', owmApiKey: '' };
   assert.deepEqual(present(w, S), { title: 'OpenWeatherMap has no API key', body: 'Without one, the watch gets no forecast.',
-    tone: 'err', hide: false, fix: { label: 'Add key', sheet: 'providerKeyOwm' }, allow: false });
+    here: 'Without one, the watch gets no forecast.', tone: 'err', hide: false,
+    fix: { label: 'Add key', sheet: 'providerKeyOwm' }, allow: false, at: { sheet: 'providerKeyOwm' } });
   assert.equal(present(w, { provider: 'openweathermap', owmApiKey: 'abc' }), null);
   assert.equal(present(w, { provider: 'openmeteo', owmApiKey: '' }), null);
   const refused = JSON.stringify(keyResult.withAnswer({}, 'openweathermap', 'abc', 401));
@@ -127,6 +133,7 @@ test('the notices\' warnings: the watch line in bold, the provider\'s name, the 
     + 'access</b>. To allow it, tap ' + texts.SHIELD + ' at the top of this screen, and then select Allow. Also, in '
     + 'your phone’s settings, set the Pebble app’s location access to Allow all the time. Or enter a place instead.');
   assert.deepEqual(loc.fix, { label: 'Enter a place', tab: 'setup' });
+  assert.deepEqual(loc.at, { tab: 'setup' }, 'a fix on a tab: the tab');
   assert.equal(present({ id: 'location', kind: 'location', reason: 'off' }, { locationMode: 'manual', location: 'Bonn' }),
     null, 'a place typed in instead');
   const server = present({ id: 'noAnswer:server', kind: 'noAnswer', provider: 'DWD', watch: 'DWD down' }, S);
@@ -138,6 +145,8 @@ test('the notices\' warnings: the watch line in bold, the provider\'s name, the 
   const auth = present({ id: 'auth', kind: 'auth', provider: 'DWD' }, S);
   assert.deepEqual(auth.fix, { label: 'Select another provider', sheet: 'weatherSources' });
   assert.equal(present({ id: 'rateLimit', kind: 'rateLimit', provider: 'Tomorrow.io' }, S).fix, null);
+  assert.equal(present({ id: 'rateLimit', kind: 'rateLimit', provider: 'Tomorrow.io' }, S).at, null,
+    'nothing on the page to set up');
   assert.equal(present({ id: 'coverage', kind: 'coverage', provider: 'DWD' }, S).title, 'DWD has no weather data here');
 });
 
@@ -159,6 +168,11 @@ test('Calendar not answered yet offers Allow now where the page can have the Peb
   const old = present(w, S, { canAsk: false });
   assert.equal(old.allow, false, 'no line to the phone: the shield instead');
   assert.ok(old.body.indexOf(texts.SHIELD) !== -1);
+  assert.deepEqual([ask.at, old.at], [{ sheet: 'countdown:countdownCalendar' }, { sheet: 'countdown:countdownCalendar' }],
+    'no fix on the page, but the countdown is set up in its dialog');
+  const other = present({ id: 'countdownPermission:flights', kind: 'countdownPermission', countdown: 'flights',
+    state: 'denied' }, { [countdownSettings.LIST_KEY]: 'flights' });
+  assert.deepEqual(other && other.at, { sheet: 'countdown:countdownFlights' }, 'another app\'s permission too');
   assert.equal(present(w, S, { canAsk: true, calendar: () => 'granted' }), null, 'allowed while the page is open');
   assert.ok(present(w, S, { canAsk: true, calendar: () => 'denied' }).body.indexOf('You said no before.') !== -1);
   assert.equal(present(w, { [countdownSettings.LIST_KEY]: '' }), null, 'the countdown removed');
@@ -169,9 +183,12 @@ test('a countdown\'s plugin gone, and the Pebble app without plugins', () => {
   const gone = present({ id: 'countdownGone:timer', kind: 'countdownGone', countdown: 'timer' }, S);
   assert.equal(gone.title, 'Timer isn’t on your phone');
   assert.deepEqual(gone.fix, { label: 'Edit countdown', sheet: 'countdown:countdownTimer' });
+  assert.deepEqual(gone.at, { sheet: 'countdown:countdownTimer' });
+  assert.equal(gone.here, gone.body, 'the same words in its dialog');
   const off = present({ id: 'pluginsOff', kind: 'pluginsOff' }, S);
   assert.equal(off.hide, true);
   assert.equal(off.tone, 'amber');
+  assert.equal(off.at, null, 'the Pebble app\'s to fix');
 });
 
 test('a warning of a kind the page doesn\'t know, or whose id and kind disagree, shows nothing', () => {

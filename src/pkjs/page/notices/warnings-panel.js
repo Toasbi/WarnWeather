@@ -20,6 +20,10 @@
 // only, and the page opens on older ones too. So they stick once the page is saved; leaving
 // without Save, or Revert, takes them back with every other change.
 //
+// A warning also shows at the top of the dialog its fix opens (PConf.hooks.onDialogTop: "This
+// slot shows -- on your watch…" in a slot's), until it no longer holds, and the tab that holds
+// what it is about keeps a dot (PConf.hooks.onTabDots), as a tab does for a missing API key.
+//
 // Dual-context: a CommonJS module in the tests (the pure parts below), a plain concatenated
 // <script> in the settings page (scripts/build-config-page.js APP_FILES, after support.js, whose
 // mug it sits beside, and warning-texts.js); in the page it binds window.WarningTexts as it
@@ -187,6 +191,44 @@
         return out;
     }
 
+    /**
+     * The warnings at the top of a dialog: those its fix opens the dialog for, hidden ones aside,
+     * each a card in its tone with its title and what it means, as the dialog says it (present:
+     * here). Seen ones too: OK only stops a warning counting on the icon.
+     * @param {Array<WarningItem>} items itemsOf's. @param {?string} dialog The open dialog's id.
+     * @returns {string} HTML; '' for none.
+     */
+    function dialogHtml(items, dialog) {
+        return items.filter(function (it) {
+            return !it.hidden && Boolean(dialog) && Boolean(it.text.fix) && it.text.fix.sheet === dialog;
+        }).map(function (it) {
+            return '<div class="warn-card warn-in' + (it.text.tone === 'amber' ? ' amber' : '') + '" data-warning="'
+                + esc(it.w.id) + '"><div class="warn-ttl">' + it.text.title + '</div>'
+                + '<div class="warn-body">' + it.text.here.split(texts.SHIELD).join(SHIELD_HTML) + '</div></div>';
+        }).join('');
+    }
+
+    /**
+     * The tabs that hold what the warnings are about (present: at), hidden ones aside, each with
+     * its note for a screen reader.
+     * @param {Array<WarningItem>} items itemsOf's.
+     * @param {function(string): ?string} tabOf The tab whose sections hold a dialog.
+     * @returns {Object<string, string>} {<tab id>: '1 warning'}.
+     */
+    function tabDots(items, tabOf) {
+        var counts = {};
+        var out = {};
+        items.forEach(function (it) {
+            var at = it.hidden ? null : it.text.at;
+            var tab = at ? (at.sheet ? tabOf(at.sheet) : at.tab) : null;
+            if (tab) { counts[tab] = (counts[tab] || 0) + 1; }
+        });
+        Object.keys(counts).forEach(function (tab) {
+            out[tab] = counts[tab] + (counts[tab] === 1 ? ' warning' : ' warnings');
+        });
+        return out;
+    }
+
     // Scoped styles, injected once: the header icon beside the bell and the mug (news.js #newsHint,
     // support.js #bmcHint), and the list below the header, its cards in the page's note colours
     // (shell.html --err-*, --info-*) for every theme.
@@ -214,6 +256,8 @@
         + '.warn-card.amber{border-color:var(--info-line);background:linear-gradient(var(--info-tint),var(--info-tint)),'
         + 'var(--card)}'
         + '.warn-card.seen{border-color:var(--card-line);background:var(--card)}'
+        // At a dialog's top (dialogHtml): spaced as the dialog's cards are (shell.html .card).
+        + '.warn-card.warn-in{margin-bottom:14px}'
         // Margins, not flex gap, which old Android WebViews don't lay out (shell.html's tab bar).
         + '.warn-head{display:flex;align-items:baseline;justify-content:space-between}'
         + '.warn-ttl{min-width:0;overflow-wrap:anywhere;font:700 14px/1.35 \'Inter\',sans-serif;color:var(--err-rule)}'
@@ -277,6 +321,22 @@
         };
 
         /**
+         * @param {Object} S Settings.
+         * @returns {Object<string, string>} What the user did at this visit (warningsAck).
+         */
+        var acksNow = function (S) {
+            return texts.parseAck(S.warningsAck);
+        };
+
+        /**
+         * @param {Object} S Settings.
+         * @returns {Array<WarningItem>} The warnings the page shows now (itemsOf).
+         */
+        var itemsNow = function (S) {
+            return itemsOf(userData().warnings, S, contextOf(), acksNow(S));
+        };
+
+        /**
          * @returns {boolean} Whether the list is open.
          */
         var isOpen = function () { return Boolean(pop) && pop.style.display === 'block'; };
@@ -288,7 +348,7 @@
          */
         var paint = function (S) {
             var state;
-            items = itemsOf(userData().warnings, S, contextOf(), texts.parseAck(S.warningsAck));
+            items = itemsNow(S);
             state = iconOf(items);
             if (icon) {
                 icon.style.display = state.state || isOpen() ? '' : 'none';
@@ -333,11 +393,10 @@
             var hit;
             if (t === pop || t.closest('[data-warn-close]')) { close(true); return; }
             if ((hit = t.closest('[data-warn-ack]'))) {
-                writeAcks(withAck(texts.parseAck(S.warningsAck), hit.getAttribute('data-warn-ack'),
-                    hit.getAttribute('data-warn-do')));
+                writeAcks(withAck(acksNow(S), hit.getAttribute('data-warn-ack'), hit.getAttribute('data-warn-do')));
                 return;
             }
-            if (t.closest('[data-warn-show]')) { writeAcks(showAll(items, texts.parseAck(S.warningsAck))); return; }
+            if (t.closest('[data-warn-show]')) { writeAcks(showAll(items, acksNow(S))); return; }
             if ((hit = t.closest('[data-warn-sheet]'))) {
                 close(false);
                 ready.openDialog(hit.getAttribute('data-warn-sheet'), { kicker: 'Warnings', focusBack: '#warnHint' });
@@ -418,13 +477,23 @@
 
         PConf.hooks.onReady(function (ctx) {
             ready = ctx;
-            opened = Object.assign({}, ctx.S);
+            opened = opened || Object.assign({}, ctx.S);
             injectIcon();
             paint(ctx.S);
         });
-        // Every change on the page draws again: a warning fixed leaves the list and the count.
+        // Every change on the page draws again: a warning fixed leaves the list and the count. The
+        // first render is the page as it opened, which the tab dots below already read.
         PConf.hooks.onRender(function (ctx) {
+            if (!opened) { opened = Object.assign({}, ctx.S); }
             if (ready) { paint(ctx.S); }
+        });
+        // A warning at the top of the dialog its fix opens, and a dot on the tab holding what it is
+        // about, each from the settings now: one fixed leaves at once.
+        PConf.hooks.onDialogTop(function (ctx) {
+            return dialogHtml(itemsNow(ctx.S), ctx.dialog);
+        });
+        PConf.hooks.onTabDots(function (ctx) {
+            return tabDots(itemsNow(ctx.S), ctx.tabOf);
         });
     }
 
@@ -437,6 +506,8 @@
             listHtml: listHtml,
             withAck: withAck,
             showAll: showAll,
+            dialogHtml: dialogHtml,
+            tabDots: tabDots,
             SHIELD_HTML: SHIELD_HTML,
             WARN_CSS: WARN_CSS
         };
