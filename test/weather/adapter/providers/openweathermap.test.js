@@ -115,16 +115,14 @@ test('OWM maps One Call hourly clouds (%) into cloudTrend', () => {
   const p = new OpenWeatherMapProvider('test-key');
   p.withProviderData(0, 0, false, function() {}, function(f) { throw new Error('unexpected failure ' + JSON.stringify(f)); });
   assert.deepEqual(p.cloudTrend, [75, 0]);
-  assert.equal(p.currentCloud, 75, 'the Cloud cover slot\'s: the first hour\'s');
+  assert.equal('currentCloud' in p, false, 'the cloud cover is its hours alone');
 });
 
-test('OWM: a first hour without clouds is no cover now, though the line draws it as 0', () => {
+test('OWM: a first hour without clouds draws as 0', () => {
   const mapped = OpenWeatherMapProvider.mapOneCall({ current: { temp: 71 }, daily: [],
     hourly: [{ temp: 50, pop: 0, dt: 1700000000 }, { temp: 60, pop: 0, clouds: 40, dt: 1700003600 }] });
   assert.deepEqual(mapped.cloudTrend, [0, 40]);
-  const p = new OpenWeatherMapProvider('test-key');
-  p.adoptMapped(mapped);
-  assert.equal(p.currentCloud, null);
+  assert.equal('currentCloud' in mapped, false);
 });
 
 test('OWM maps One Call feels_like (already °F) into feelsTrend/currentFeels', () => {

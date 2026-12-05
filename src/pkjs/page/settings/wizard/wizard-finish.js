@@ -4,7 +4,7 @@
 // as an argument and touches no DOM.
 //
 // applyDerived in wizard.js answers "what suits this COUNTRY"; applyWizardDefaults answers "what
-// suits a watch whose owner just finished setup". The rules (which slots, which bold modes and why)
+// suits a watch whose owner just finished setup". The rules (which slots, which highlights and why)
 // live in the policy table, not here: this only decides whether a value may land on the live
 // state, and writes it the way the settings page would.
 //

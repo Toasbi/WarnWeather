@@ -59,7 +59,6 @@ function fullMapped() {
     currentFeels: 44,
     humidityTrend: series(24, () => 60),
     currentHumidity: 60,
-    currentCloud: 75,
     currentWindKmh: 20,
     uvTrend: series(24, () => 3),
     currentCondition: 'partly'
@@ -128,7 +127,6 @@ test('a reused instance: every optional key absent → each field gets its docum
   assert.deepEqual(p.uvTrend, [], 'uvTrend emptied');
   assert.equal(p.currentCondition, null, 'currentCondition nulled');
   assert.equal(p.currentHumidity, null, 'currentHumidity nulled');
-  assert.equal(p.currentCloud, null, 'currentCloud nulled');
   assert.equal(p.hasValidData(), true);
 });
 
@@ -163,17 +161,14 @@ test('the humidity now is kept: a number as it is, anything else none — fresh 
   assert.equal(p.currentHumidity, 83.5, 'kept whatever the feels-like gate says');
 });
 
-test('the cloud cover now is kept the same way, apart from the hours the line draws', () => {
+// The Cloud cover slot is no more: the cloud cover is the hours the line draws alone.
+test('the cloud cover is its hours alone: no cover now is kept', () => {
   const fresh = new WeatherProvider();
-  assert.equal(fresh.currentCloud, null, 'none before a forecast');
-  fresh.adoptMapped(fullMapped());
-  assert.equal(fresh.currentCloud, 75);
-  [undefined, null, '75', NaN, Infinity].forEach((value) => {
-    const reused = staleProvider();
-    reused.adoptMapped(Object.assign(fullMapped(), { currentCloud: value }));
-    assert.equal(reused.currentCloud, null, String(value));
-    assert.equal(reused.cloudTrend[0], 50, 'the line\'s hours stay: ' + String(value));
-  });
+  assert.equal(has(fresh, 'currentCloud'), false, 'no field for it');
+  fresh.adoptMapped(Object.assign(fullMapped(), { currentCloud: 75 }));
+  assert.equal(has(fresh, 'currentCloud'), false, 'a mapped one stays off the instance');
+  assert.equal(fresh.cloudTrend[0], 50, 'the line\'s hours');
+  assert.equal(KEYS.all.indexOf('currentCloud'), -1, 'no adapter maps one');
 });
 
 KEYS.core.forEach((key) => {

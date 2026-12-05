@@ -84,21 +84,20 @@ test('each two-value sheet leads with its Value selection group: order, then the
     });
   });
   assert.strictEqual(item('uvSlotNextDayMark').more, true, 'the tomorrow mark rides More options too');
-  // UV's tomorrow mark closes its Value selection group, and Bold closes the slot's own
-  // rows; the highlight group follows as a card of its own: its 'Alert highlighting'
+  // UV's tomorrow mark closes its Value selection group and the slot's own rows; the
+  // highlight group follows as a card of its own: its 'Alert highlighting'
   // header, the switch, then the row leading to UV's alert sheet on the Alerts tab (its
   // levels and colours live there).
   const uvItems = sheet('threshUv').items;
   const uvKeys = uvItems.map(it => it.messageKey || it.type);
   assert.deepEqual(uvKeys.slice(uvKeys.indexOf('uvSlotSeparatorSpaced') + 1),
-    ['uvSlotNextDayMark', 'threshUvBoldMode', 'subheader', 'threshUvOn', 'sheet']);
+    ['uvSlotNextDayMark', 'subheader', 'threshUvOn', 'sheet']);
   assert.equal(uvItems[uvKeys.indexOf('subheader')].text, 'Alert highlighting');
   assert.equal(uvItems[uvKeys.indexOf('sheet')].sheetId, 'alertUv');
-  // Temp's degree toggle answers to every mode, so it stays after the pair group, and
-  // Bold closes the sheet.
+  // Temp's degree toggle answers to every mode, so it stays after the pair group and
+  // closes the sheet.
   const tempKeys = sheet('threshTemp').items.map(it => it.messageKey);
-  assert.deepEqual(tempKeys.slice(tempKeys.indexOf('tempSlotSeparatorSpaced') + 1),
-    ['tempSlotUnit', 'threshTempBoldMode']);
+  assert.deepEqual(tempKeys.slice(tempKeys.indexOf('tempSlotSeparatorSpaced') + 1), ['tempSlotUnit']);
 });
 
 test('the separator is a dropdown of example-labelled presets plus Custom, each kind\'s default', () => {
@@ -305,7 +304,7 @@ test('fresh defaults ride the save blob and print exactly what an absent key pri
 // to whatever follows. Hidden rows are skipped by the join look-ahead, so a mode that
 // reveals nothing leaves the sheet exactly as it was. The pair rows ride the card's
 // More options, so they render after the card's main rows: the group joins inside
-// itself, but never reaches back across the More fold onto the Value selection or Bold.
+// itself, but never reaches back across the More fold onto the Value selection.
 
 /**
  * Class attribute of the row holding a control (data-k for pills/toggles/text,
@@ -352,16 +351,14 @@ test('Temp in Both: the pair rows join each other tight; the degree keeps its di
   const html = openSheet({ tempSlotDisplay: 'both' }, 'threshTemp', true).modal.innerHTML;
   assert.doesNotMatch(rowClass(html, 'tempSlotDisplay'), JOINED,
     'the display row keeps its divider: the pair rows sit after the main rows, under More options');
-  assert.ok(html.indexOf('data-k="threshTempBoldMode"') < html.indexOf('data-k="tempSlotOrder"'),
+  assert.ok(html.indexOf('data-k="tempSlotUnit"') < html.indexOf('data-k="tempSlotOrder"'),
     'the pair group follows the main rows');
-  assert.doesNotMatch(rowClass(html, 'threshTempBoldMode'), JOINED,
-    'Bold keeps its divider: the group opens below it, never joined back across the fold');
   assert.match(rowClass(html, 'tempSlotOrder'), TIGHT, 'Order tightens onto Separator');
   assert.match(rowClass(html, 'tempSlotSeparator'), TIGHT, 'Separator tightens onto Spacing');
   assert.doesNotMatch(rowClass(html, 'tempSlotSeparatorSpaced'), JOINED,
     'Spacing keeps its divider: it closes the pair group');
   assert.doesNotMatch(rowClass(html, 'tempSlotUnit'), JOINED,
-    'the degree keeps its divider above Bold, its own row');
+    'the degree keeps its divider: the group opens below it, never joined back across the fold');
   assert.equal(html.indexOf('data-k="tempSlotSeparatorCustom"'), -1, 'no custom field on a preset');
 });
 
@@ -394,8 +391,7 @@ test('UV: the mark shows in Day max, the pair rows join in Both, the highlight g
   assert.equal(max.indexOf('data-select="uvSlotSeparator"'), -1, 'Day max prints no pair');
   assert.ok(max.indexOf('data-select="uvSlotNextDayMark"') !== -1, 'Day max shows the mark');
   assert.doesNotMatch(rowClass(max, 'uvSlotDisplay'), JOINED,
-    'the display row keeps its divider: the mark sits under More options, after Bold');
-  assert.doesNotMatch(rowClass(max, 'threshUvBoldMode'), JOINED, 'Bold is not joined onto the mark');
+    'the display row keeps its divider: the mark sits under More options');
   assert.doesNotMatch(rowClass(max, 'uvSlotNextDayMark'), JOINED,
     'the mark closes the card with its divider');
 
@@ -404,17 +400,17 @@ test('UV: the mark shows in Day max, the pair rows join in Both, the highlight g
     assert.match(rowClass(both, key), TIGHT, key + ' tightens onto the next row of the group');
   });
   assert.doesNotMatch(rowClass(both, 'uvSlotNextDayMark'), JOINED, 'the mark closes the group');
-  assert.doesNotMatch(rowClass(both, 'threshUvBoldMode'), JOINED,
-    'Bold keeps its divider: the group opens below it');
+  assert.doesNotMatch(rowClass(both, 'uvSlotDisplay'), JOINED,
+    'the display row keeps its divider: the group opens below it');
 
   const now = openSheet({ uvSlotDisplay: 'current' }, 'threshUv', true).modal.innerHTML;
   assert.equal(now.indexOf('data-select="uvSlotNextDayMark"'), -1, 'Now prints no max to mark');
   assert.equal(now.indexOf('data-more='), -1, 'nothing left under More options in Now');
-  assert.doesNotMatch(rowClass(now, 'uvSlotDisplay'), JOINED, 'Bold follows directly');
-  // The highlight group is a card of its own after Bold: its header, the switch, then the
-  // row leading to the levels and colours in UV's alert sheet (Alerts tab).
+  assert.doesNotMatch(rowClass(now, 'uvSlotDisplay'), JOINED, 'the display row closes the slot\'s card');
+  // The highlight group is a card of its own after the slot's rows: its header, the switch, then
+  // the row leading to the levels and colours in UV's alert sheet (Alerts tab).
   const card = now.indexOf('<span class="ttl">Alert highlighting</span>');
-  assert.ok(card > now.indexOf('data-k="threshUvBoldMode"'), 'the Alert highlighting card follows Bold');
+  assert.ok(card > now.indexOf('uvSlotDisplay'), 'the Alert highlighting card follows the slot\'s rows');
   assert.ok(now.indexOf('data-k="threshUvOn"') > card, 'its switch inside it');
   assert.ok(/<div class="row nav[^"]*" data-edit-sheet="alertUv"[^>]*><div class="lft"><div class="lbl">Alert levels and colors<\/div>/
     .test(now.slice(card)), 'then the row into the alert sheet');
@@ -527,7 +523,8 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
   const s = sheet('threshHighLow');
   assert.equal(s.intro, 'Shows today\'s high and low temperature.');
   assert.equal(s.introNotes, undefined, 'no notes');
-  assert.deepEqual(s.items.map((it) => it.messageKey), HIGH_LOW_KEYS.concat(['threshTempBoldMode']));
+  assert.deepEqual(s.items.map((it) => it.messageKey), HIGH_LOW_KEYS,
+    'its own rows, and no Bold row: Bold is one setting, Bold all values');
   const sep = item('highLowSlotSeparator');
   assert.deepEqual([sep.type, sep.label, sep.defaultValue], ['select', 'Separator', 'bar']);
   assert.deepEqual(sep.options, [[UP + '21/' + DOWN + '11', 'slash'], [UP + '21(' + DOWN + '11)', 'brackets'],
@@ -569,8 +566,8 @@ test('Today\'s high and low\'s dialog: the separator rows join tight, the custom
   assert.equal(html.indexOf('data-more='), -1, 'nothing folded under More options');
   const at = (attr) => html.indexOf(attr);
   assert.ok(at('data-select="highLowSlotSeparator"') < at('data-k="highLowSlotSeparatorSpaced"')
-    && at('data-k="highLowSlotSeparatorSpaced"') < at('data-k="highLowSlotUnit"')
-    && at('data-k="highLowSlotUnit"') < at('data-k="threshTempBoldMode"'), 'in sheet order');
+    && at('data-k="highLowSlotSeparatorSpaced"') < at('data-k="highLowSlotUnit"'), 'in sheet order');
+  assert.equal(html.indexOf('BoldMode'), -1, 'no Bold row');
   assert.match(rowClass(html, 'highLowSlotSeparator'), TIGHT, 'the separator tightens onto the spaces');
   assert.doesNotMatch(rowClass(html, 'highLowSlotSeparatorSpaced'), JOINED, 'the spaces close the group');
   assert.doesNotMatch(rowClass(html, 'highLowSlotUnit'), JOINED, 'Show unit is its own row');

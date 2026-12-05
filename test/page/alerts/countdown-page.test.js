@@ -599,9 +599,8 @@ test('every resolver, block and action the countdown schema names is the page\'s
   assert.ok(names.block.has('countdownPlan') && names.hint.has('countdownUpdatesFoot'), 'and Updates\' plan and foot');
 });
 
-// A card of its icon alone prints no text: Show seconds and Bold would change nothing, so they
-// hide, as a slot's Bold row does for its icon look.
-test('Show seconds and Bold hide for a card of its icon alone', () => {
+// A card of its icon alone prints no text: Show seconds would change nothing, so it hides.
+test('Show seconds hides for a card of its icon alone, and no countdown has a Bold row', () => {
   const look = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js')
     .pluginValueKeys('countdownCalendar').look;
   const text = { key: 'countdownCalendar', what: 'text' };
@@ -614,19 +613,12 @@ test('Show seconds and Bold hide for a card of its icon alone', () => {
     p.openAllMore('modal');
     return ['countdownCalendarSeconds', 'countdownCalendarBold'].map((key) => p.modal.innerHTML.includes('data-k="' + key + '"'));
   };
-  assert.deepEqual(shown({}), [true, true]);
+  assert.deepEqual(shown({}), [true, false]);
   assert.deepEqual(shown({ [look]: 'icon' }), [false, false]);
-});
-
-// Bold values decides for every alert: a countdown's own Bold mutes under All and Off, as the
-// slots' and the other alerts' do (countdown-entries.js sends what Bold values makes of it).
-test('a countdown\'s Bold row mutes while Bold values decides for every alert', () => {
+  // Bold is one setting, Bold all values (countdown-entries.js bolds every countdown by it).
   const rows = countdownSchema.sheetSections().reduce((all, sec) => all.concat(sec.items), [])
     .filter((it) => it.messageKey === '@Bold');
-  assert.ok(rows.length > 0, 'the dialogs have the row');
-  rows.forEach((row) => [['all', true], ['off', true], ['perSlot', false], [undefined, false]].forEach(
-    ([boldValues, muted]) => assert.equal(PConf.showWhen.evaluate(row.disabledWhen, { statusBoldAll: boldValues }), muted,
-      String(boldValues))));
+  assert.equal(rows.length, 0);
 });
 
 test('the countdowns\' own settings are the schema\'s: the list and each kind\'s, never their page-only rows', () => {

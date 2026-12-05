@@ -253,24 +253,16 @@ test('the Edit button opens each slot\'s own dialog, in every bar, not on aplite
   assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValue:statusTopRight');
 });
 
-test('the Edit button\'s B lights on every Plugin value slot while the item prints bold, but in the Icon look', () => {
+test('every Plugin value slot\'s Edit button badges nothing: Bold all values says how its text prints', () => {
   const badge = PConf.badgeResolvers.get('thresholdPenState');
   const env = { thresholds: true };
   const state = (S, slotKey) => badge(Object.assign({ [slotKey]: 'pluginValue' }, S), env, { messageKey: slotKey });
   ['statusTopLeft', 'statusBar6Right'].forEach((slotKey) => {
     const look = catalog.pluginValueKeys(slotKey).look;
-    assert.equal(state({}, slotKey).bold, false, slotKey + ': Off by default');
-    assert.equal(state({ threshPluginValueBoldMode: 'always' }, slotKey).bold, true, slotKey + ': Always');
-    assert.equal(state({ statusBoldAll: 'all' }, slotKey).bold, true, slotKey + ': Bold values All');
-    assert.equal(state({ statusBoldAll: 'off', threshPluginValueBoldMode: 'always' }, slotKey).bold, false,
-      slotKey + ': Bold values Off');
-    assert.equal(state({ threshPluginValueBoldMode: 'always', [look]: 'both' }, slotKey).bold, true,
-      slotKey + ': Icon + text prints its text');
-    assert.equal(state({ threshPluginValueBoldMode: 'always', [look]: 'icon' }, slotKey), null,
-      slotKey + ': the icon alone has no text to print bold');
+    [{}, { statusBoldAll: true }, { statusBoldAll: true, [look]: 'both' }, { statusBoldAll: true, [look]: 'icon' }]
+      .forEach((S) => assert.deepEqual(state(S, slotKey), { label: 'Edit', ariaNote: '', dots: [] },
+        slotKey + ' ' + JSON.stringify(S)));
   });
-  assert.equal(state({ threshPluginValueBoldMode: 'always', statusTopRightPluginValueLook: 'icon' }, 'statusTopLeft').bold,
-    true, 'another slot\'s Look');
   assert.equal(badge({ statusTopLeft: 'pluginValue' }, { thresholds: false }, { messageKey: 'statusTopLeft' }), null,
     'aplite badges nothing');
 });
@@ -742,12 +734,13 @@ test('the text card: each value\'s row with what it shows now, the slot text wit
       + '<span class="vp">1st</span>', ' · ',
     'data-vt="2"><span class="vo" data-edit-sheet="pluginValueValue:' + MID + '/2">Phone: Battery level</span><button',
     'On the watch: <b>$190 · 87%</b> (11 of 19 characters).', 'You can enter your own text around them.',
-    'data-k="threshPluginValueBoldMode"', 'data-select="' + MID + 'PluginValueUpdates1"',
+    'data-select="' + MID + 'PluginValueUpdates1"',
     'How often WarnWeather reads Stocks. Phone sends changes to WarnWeather as they happen.']);
-  assert.equal(html.indexOf('More options'), -1, 'the phone\'s battery is no Quick setup value: the Look and Bold in view');
+  assert.equal(html.indexOf('More options'), -1, 'nothing waits under More options');
+  assert.equal(html.indexOf('threshPluginValueBoldMode'), -1, 'no Bold row: Bold is one setting, Bold all values');
 });
 
-test('the dialog: Look, the text card, Bold, then Updates; the Icon row in a Look with an icon, Bold in one with text', (t) => {
+test('the dialog: Look, the text card, then Updates; the Icon row in a Look with an icon', (t) => {
   clock(t, NOW);
   userData(t, { plugins: LISTED.concat([LIGHTS]), pluginValues: READ });
   const S = onValues([LAMP]);
@@ -755,21 +748,20 @@ test('the dialog: Look, the text card, Bold, then Updates; the Icon row in a Loo
     'the text alone, and the Switch for a Look with an icon');
   const html = dialogHtml(S, MID);
   inOrder(html, ['data-k="' + MID_KEYS.look + '"', 'Icon + text', '>Text<', '>Icon<', '<span>Values</span>',
-    '<span>Add value</span>', '<span class="vn">Lights: ', 'data-vf="' + MID + '"', '>Bold<',
-    'data-k="threshPluginValueBoldMode"', 'Applies to every slot that shows Plugin value, Weather station, Tide, Next event, Smart home, or '
-      + 'Stock.',
+    '<span>Add value</span>', '<span class="vn">Lights: ', 'data-vf="' + MID + '"',
     'data-select="' + MID + 'PluginValueUpdates1"', 'Every hour']);
   assert.ok(html.indexOf('data-k="' + MID_KEYS.look + '" data-v="text"') !== -1, 'the Look picks the slot\'s own');
   assert.equal(html.indexOf('data-select="' + MID_KEYS.icon + '"'), -1, 'no Icon row in the Text look');
   const both = dialogHtml(onValues([LAMP], '{1}', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'plug' }), MID);
   inOrder(both, ['data-k="' + MID_KEYS.look + '"', 'data-select="' + MID_KEYS.icon + '"', 'Plug', '<span>Values</span>',
-    'data-k="threshPluginValueBoldMode"', 'data-select="' + MID + 'PluginValueUpdates1"']);
+    'data-select="' + MID + 'PluginValueUpdates1"']);
   const alone = dialogHtml(onValues([LAMP], '{1}', { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'switch' }), MID);
   inOrder(alone, ['data-k="' + MID_KEYS.look + '"', 'data-select="' + MID_KEYS.icon + '"', 'Switch',
     '<span>Values</span>', 'data-select="' + MID + 'PluginValueUpdates1"']);
-  assert.equal(html.indexOf('More options') + alone.indexOf('More options'), -2,
-    'a lamp of the user\'s is no Quick setup value: the Look, the Icon and Bold in view');
-  assert.equal(alone.indexOf('data-k="threshPluginValueBoldMode"'), -1, 'no Bold in the Icon look: it prints no text');
+  assert.equal(html.indexOf('More options') + both.indexOf('More options') + alone.indexOf('More options'), -3,
+    'nothing waits under More options');
+  assert.equal(html.indexOf('>Bold<') + both.indexOf('>Bold<') + alone.indexOf('>Bold<'), -3,
+    'no Bold row in any Look: Bold is one setting, Bold all values');
 });
 
 test('a value\'s chip and row: its plugin\'s name and its own, with its place where its item lists several', (t) => {
@@ -836,28 +828,20 @@ test('the line under the slot text: what the watch shows, of how many of the slo
   assert.equal(card([WIFI_VALUE], '{1}', MID, icon).watch, 'On the watch: icon only.');
 });
 
-test('supported values: Bold waits under More options, the Look and the Icon stay in view above the values', (t) => {
+test('supported values: the Look, the Icon and the values in view, and nothing under More options', (t) => {
   userData(t, { plugins: LISTED });
-  const quick = (S) => page.quickSetup(S, BASALT, slotArgs);
-  const icon = { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' };
-  const wifi = onValues([WIFI_VALUE], '{1}', icon);
-  assert.equal(quick(onValues([PRICE, NEXT_EVENT], '{1} {2}')), true, 'a share price and the next event are supported');
-  assert.equal(quick(wifi), false, 'the phone\'s Wi-Fi no longer is: the Phone has a slot of its own');
-  assert.equal(quick(onValues([PRICE, BATTERY], '{1} {2}')), false, 'nor the phone\'s battery');
-  assert.equal(quick(onValues(['c1'])), false, 'nor a complication');
-  assert.equal(quick(onValues([])), false, 'nor no value');
   const both = { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'calendar' };
   const look = 'data-k="' + MID_KEYS.look + '"';
   const iconRow = 'data-select="' + MID_KEYS.icon + '"';
-  const bold = 'data-k="threshPluginValueBoldMode"';
-  const folded = dialogHtml(onValues([NEXT_EVENT], 'Dentist {1}', both), MID);
-  inOrder(folded, [look, iconRow, '<span>Values</span>', 'data-vf="' + MID + '"', 'More options', '1 more']);
-  assert.equal(folded.indexOf(bold), -1, 'Bold waits behind More options, with words of the user\'s own too');
-  const opened = dialogHtml(onValues([NEXT_EVENT], '{1}', Object.assign({ threshPluginValueBoldMode: 'always' }, both)), MID);
-  inOrder(opened, [look, iconRow, '<span>Values</span>', bold, 'Fewer options']);
-  const alone = dialogHtml(wifi, MID);
+  const supported = dialogHtml(onValues([NEXT_EVENT], 'Dentist {1}', both), MID);
+  inOrder(supported, [look, iconRow, '<span>Values</span>', 'data-vf="' + MID + '"']);
+  const alone = dialogHtml(onValues([WIFI_VALUE], '{1}', { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' }), MID);
   inOrder(alone, [look, iconRow, '<span>Values</span>', 'data-vw="' + MID + '"']);
-  assert.equal(alone.indexOf('More options'), -1, 'the Icon look prints no text: no Bold, so nothing to fold');
+  [supported, alone].forEach((html) => {
+    assert.equal(html.indexOf('More options'), -1, 'nothing to fold');
+    assert.equal(html.indexOf('threshPluginValueBoldMode'), -1, 'no Bold row: Bold all values');
+  });
+  assert.equal(page.quickSetup, undefined, 'the fold that held Bold is gone');
 });
 
 test('Updates: a row for each plugin the slot reads on a schedule, named once there are several', (t) => {

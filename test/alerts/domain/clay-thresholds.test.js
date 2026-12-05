@@ -108,67 +108,27 @@ test('aplite gets no threshold blob at all (it compiles the highlight out)', () 
   assert.equal(payload.CLAY_THEME, 0);
 });
 
-test('the dew bold cell fits byte 33 without widening the blob', () => {
-  // Byte 33 carries four 2-bit cells (kinds 16..19); battery % took the first and
-  // dew takes the second, so the blob — and with it the Clay message — must not
-  // grow by a byte. Assert on the REAL payload, not just buildSettingsBlob: what
-  // test/repo/inbox-size.test.js records is the tuple that actually rides the wire.
-  const s = Object.assign({}, BASE, { threshDewBoldMode: 'always' });
+test('every value bold fills every bold cell with Always without widening the Clay blob', () => {
+  // One mode for every kind's 2-bit cell (status-wire.js buildSettingsBlob). Byte 33 is full
+  // (battery %, dew and the phone battery's two cells) and the alerts byte right behind it
+  // holds the weather condition's and the Plugin value's, so the NEXT threshold kind is a
+  // layout change. Assert on the REAL payload, not just buildSettingsBlob: what
+  // test/repo/inbox-size.test.js records is the tuple that actually rides the Clay message.
+  const s = Object.assign({}, BASE, { statusBoldAll: true });
   const payload = buildClayPayload(s, { platform: 'basalt' },
     new Date('2026-07-22T00:00:00Z'));
-  assert.equal(payload.CLAY_THRESHOLDS_UINT8.length, wire.SETTINGS_BYTES,
-    'kinds 17-19 share byte 33 with kind 16 — no widening');
-  assert.deepEqual(payload.CLAY_THRESHOLDS_UINT8, wire.buildSettingsBlob(s));
-  // The cell lands where the contract says, and leaves its byte-mates alone.
-  const byte33 = payload.CLAY_THRESHOLDS_UINT8[33];
-  assert.equal((byte33 >> 2) & 3, thresholds.BOLD_MODES.always, 'dew cell (kind 17)');
-  assert.equal(byte33 & 3, thresholds.BOLD_MODES[thresholds.DEFAULT_BOLD_MODE],
-    'battery % (kind 16) untouched by its neighbour');
-});
-
-test('the dew slot packs its own cell, not the city cell it would otherwise share', () => {
-  // Dew is a TEXT slot; the only thing separating it from City (the TEXT+NONE
-  // catch-all on the watch) is its own icon and its own kind. Pinning that the
-  // two blobs differ catches a mis-indexed KINDS append that would silently make
-  // one slot's Bold setting drive the other's.
-  const dew = wire.buildSettingsBlob(
-    Object.assign({}, BASE, { threshDewBoldMode: 'always' }));
-  const city = wire.buildSettingsBlob(
-    Object.assign({}, BASE, { threshCityBoldMode: 'always' }));
-  assert.notDeepEqual(dew, city, 'dew and city must pack into different cells');
-  assert.equal(dew[33] >> 2 & 3, thresholds.BOLD_MODES.always);
-  assert.equal(city[33], 0, 'city lives in an earlier bold byte, not byte 33');
-});
-
-test('the two phone-battery cells fill byte 33 without widening the Clay blob', () => {
-  // Kinds 18/19 take byte 33's LAST two cells. One setting
-  // (threshPhoneBatteryBoldMode) feeds BOTH, because the two catalog items share
-  // the key 'PhoneBattery' and therefore one Bold sheet. Assert on the REAL
-  // payload, not just buildSettingsBlob: what test/repo/inbox-size.test.js records is
-  // the tuple that actually rides the Clay message.
-  const s = Object.assign({}, BASE, { threshPhoneBatteryBoldMode: 'always' });
-  const payload = buildClayPayload(s, { platform: 'basalt' },
-    new Date('2026-07-22T00:00:00Z'));
-  assert.equal(payload.CLAY_THRESHOLDS_UINT8.length, wire.SETTINGS_BYTES,
-    'the phone battery must not grow the Clay bundle by a byte');
-  assert.deepEqual(payload.CLAY_THRESHOLDS_UINT8, wire.buildSettingsBlob(s));
-  const byte33 = payload.CLAY_THRESHOLDS_UINT8[33];
-  assert.equal((byte33 >> 4) & 3, thresholds.BOLD_MODES.always, 'phoneBattery cell (kind 18)');
-  assert.equal((byte33 >> 6) & 3, thresholds.BOLD_MODES.always, 'phoneBatteryPlain cell (kind 19)');
-  // Its byte-mates (battery % and dew) keep the warn default.
-  assert.equal(byte33 & 0x0F, 0, 'kinds 16/17 untouched by their new neighbours');
-  // Byte 33 is now full: every one of its four cells is claimed, and the alert
-  // bytes sit right behind it — so the NEXT threshold kind is a layout change.
-  const full = Object.assign({}, BASE, {
-    threshBatteryPctBoldMode: 'always', threshDewBoldMode: 'always',
-    threshPhoneBatteryBoldMode: 'always'
-  });
-  const fullPayload = buildClayPayload(full, { platform: 'basalt' },
-    new Date('2026-07-22T00:00:00Z'));
-  assert.equal(fullPayload.CLAY_THRESHOLDS_UINT8.length, wire.SETTINGS_BYTES);
-  assert.equal(fullPayload.CLAY_THRESHOLDS_UINT8[33], 0xAA, 'all four cells = always');
-  assert.equal(fullPayload.CLAY_THRESHOLDS_UINT8[34], wire.RAIN_REPLACE_BIT,
-    'no bold cell spills into the alerts byte');
+  const blob = payload.CLAY_THRESHOLDS_UINT8;
+  assert.equal(blob.length, wire.SETTINGS_BYTES, 'the one setting grows the Clay bundle by no byte');
+  assert.deepEqual(blob, wire.buildSettingsBlob(s));
+  assert.deepEqual(blob.slice(wire.BOLD_OFFSET, wire.ALERTS_OFFSET), [0xAA, 0xAA, 0xAA, 0xAA, 0xAA],
+    'Always (2) in all four cells of bytes 29 to 33');
+  assert.equal(blob[wire.ALERTS_OFFSET], wire.RAIN_REPLACE_BIT
+    | (thresholds.BOLD_MODES.always << wire.CONDITION_BOLD_SHIFT)
+    | (thresholds.BOLD_MODES.always << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT,
+    'the condition\'s and the Plugin value\'s cells beside the rain look, and its text bold');
+  // Without it every cell packs warn (0), as the first test's payload shows.
+  const plain = buildClayPayload(BASE, { platform: 'basalt' }, new Date('2026-07-22T00:00:00Z'));
+  assert.deepEqual(plain.CLAY_THRESHOLDS_UINT8.slice(wire.BOLD_OFFSET, wire.ALERTS_OFFSET), [0, 0, 0, 0, 0]);
 });
 
 test('an unknown/absent watchInfo still gets the blob (never hide a real feature)', () => {

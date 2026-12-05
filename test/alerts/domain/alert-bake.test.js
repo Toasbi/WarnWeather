@@ -25,9 +25,9 @@ test('buildSettingsBlob: byte 34 carries the rain alert look in bits 0-1', () =>
   assert.equal(look({ rainAlertDisplay: 'minutes' }), 2);
   assert.equal(look({ rainAlertDisplay: 'bogus' }), 0, 'unknown = text');
   // Bit 2 is the rain alert's Replaces the slot (on by default), bits 3-4 the weather
-  // condition's bold cell and bits 5-6 the Plugin value's, bit 7 the rain text's bold: Bold
-  // values All reaches all three.
-  const busy = wire.buildSettingsBlob(placedOnly(['uv'], { rainAlertDisplay: 'minutes', statusBoldAll: 'all',
+  // condition's bold cell and bits 5-6 the Plugin value's, bit 7 the rain text's bold: Bold all
+  // values reaches all three.
+  const busy = wire.buildSettingsBlob(placedOnly(['uv'], { rainAlertDisplay: 'minutes', statusBoldAll: true,
     alertUvDisplay: 'value', threshUvOn: true }));
   assert.equal(busy[34], 2 | wire.RAIN_REPLACE_BIT | (2 << wire.CONDITION_BOLD_SHIFT)
     | (2 << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT);
@@ -57,7 +57,7 @@ test('buildSettingsBlob: byte 35 packs the Battery item — its warn level on th
   assert.equal(both[B], 20);
 });
 
-test('buildSettingsBlob: bit 7 of bytes 34 and 35 bolds the rain text and the Battery value, as Bold values decides', () => {
+test('buildSettingsBlob: bit 7 of bytes 34 and 35 bolds the rain text and the Battery value while every value prints bold', () => {
   const A = wire.ALERTS_OFFSET;
   const B = wire.BATTERY_OFFSET;
   assert.equal(wire.RAIN_BOLD_BIT, 0x80);
@@ -66,23 +66,23 @@ test('buildSettingsBlob: bit 7 of bytes 34 and 35 bolds the rain text and the Ba
     const blob = wire.buildSettingsBlob(s);
     return [Boolean(blob[A] & wire.RAIN_BOLD_BIT), Boolean(blob[B] & wire.BATTERY_BOLD_BIT)];
   };
-  assert.deepEqual(bits({}), [false, false], 'absent: Each, both own rows Off');
-  assert.deepEqual(bits({ rainAlertBold: 'always' }), [true, false]);
-  assert.deepEqual(bits({ batteryLowBold: 'always' }), [false, true]);
-  assert.deepEqual(bits({ statusBoldAll: 'perSlot', rainAlertBold: 'always', batteryLowBold: 'always' }),
-    [true, true]);
-  // All bolds both whatever their rows say, Off neither.
-  assert.deepEqual(bits({ statusBoldAll: 'all' }), [true, true]);
-  assert.deepEqual(bits({ statusBoldAll: 'off', rainAlertBold: 'always', batteryLowBold: 'always' }),
-    [false, false]);
-  // An unknown Bold values reads Each, and only 'always' turns an own row on.
-  assert.deepEqual(bits({ statusBoldAll: 'bogus', rainAlertBold: 'always' }), [true, false]);
-  assert.deepEqual(bits({ rainAlertBold: true, batteryLowBold: 'on' }), [false, false]);
-  // Only bit 7 of bytes 34 and 35 moves.
+  assert.deepEqual(bits({}), [false, false], 'absent: neither');
+  assert.deepEqual(bits({ statusBoldAll: true }), [true, true]);
+  // Only true is on: Bold values' old choices ('all' too, which the migration turns into true)
+  // read off.
+  [false, 'all', 'off', 'perSlot', 'bogus', 1, null].forEach((v) =>
+    assert.deepEqual(bits({ statusBoldAll: v }), [false, false], String(v)));
+  // The rain alert's and the Battery item's own Bold rows are gone: a stored one reads nothing.
+  assert.deepEqual(bits({ rainAlertBold: 'always', batteryLowBold: 'always' }), [false, false]);
+  // Beside every kind's bold cell, which takes Always too, only bit 7 of bytes 34 and 35 moves.
   const look = { rainAlertDisplay: 'minutes', batteryLowLevel: '20', batteryLowDisplay: 'value' };
   const plain = wire.buildSettingsBlob(look);
-  const bold = wire.buildSettingsBlob(Object.assign({ rainAlertBold: 'always', batteryLowBold: 'always' }, look));
+  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, look));
   const expected = plain.slice();
+  th.KINDS.forEach((k, i) => {
+    const cell = wire.boldCell(i);
+    expected[cell.byte] |= th.BOLD_MODES.always << cell.shift;
+  });
   expected[A] |= wire.RAIN_BOLD_BIT;
   expected[B] |= wire.BATTERY_BOLD_BIT;
   assert.deepEqual(bold, expected);
@@ -263,7 +263,7 @@ test('alertDays / alertNextDayMark: one reading each, with the defaults', () => 
 });
 
 test('rainAlert: owns the rain defaults — the text look, a 60 min window, replacing its slot', () => {
-  const dflt = { look: 'text', horizonMin: 60, replacesSlot: true, bold: false, flick: 'keep' };
+  const dflt = { look: 'text', horizonMin: 60, replacesSlot: true, flick: 'keep' };
   // After a flick: Icon only where stored so, else Keep, in the Text look; none in the others,
   // in which the rain alert is no big alert.
   assert.equal(th.rainAlert({ rainAlertFlick: 'icon' }).flick, 'icon');
@@ -278,10 +278,9 @@ test('rainAlert: owns the rain defaults — the text look, a 60 min window, repl
   assert.equal(th.rainAlert({ rainAlertReplacesSlot: false }).replacesSlot, false);
   [true, 'false', 0, null, 'x'].forEach(v =>
     assert.equal(th.rainAlert({ rainAlertReplacesSlot: v }).replacesSlot, true, String(v)));
-  // Its own Bold row: Off unless stored Always.
-  assert.equal(th.rainAlert({ rainAlertBold: 'always' }).bold, true);
-  ['off', true, 'Always', null].forEach(v =>
-    assert.equal(th.rainAlert({ rainAlertBold: v }).bold, false, String(v)));
+  // Its text prints bold while every value does (status-wire.js packs boldAll): its own Bold
+  // row is gone, and a stored rainAlertBold reads nothing.
+  assert.deepEqual(th.rainAlert({ rainAlertBold: 'always' }), dflt);
   assert.deepEqual(th.rainAlert({}), dflt);
   assert.deepEqual(th.rainAlert(null), dflt);
   assert.deepEqual(th.rainAlert(undefined), dflt);

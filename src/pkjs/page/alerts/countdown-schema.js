@@ -11,8 +11,8 @@
 // them, which countdown-page.js fills from the packed fields at every render and whose change it
 // packs back. Its rows, in the canvas's order: Disable; Values (under its head, where the user
 // refused the permission its plugin's read asks for, where to allow it), its kind's presets, with
-// Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems),
-// Show seconds and Bold under More options; Show in, the bars and their slots in the order
+// Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems)
+// and Show seconds under More options; Show in, the bars and their slots in the order
 // ticked, with Replace slot text under More options; Show when, with a big alert's After a flick
 // where the watch's big alerts answer a flick (docs/adr/0012); then Updates, only where you
 // choose when your phone checks (countdown-plugins.js updates: not the timers, which always check
@@ -41,7 +41,6 @@ var countdownSettings = require('../../alerts/domain/countdown-settings.js');
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var gates = require('../settings/schema-gates.js');
 var pluginValueSchema = require('../status-bars/plugin-value-schema.js');
-var offAlwaysBoldRow = require('./level-rows-schema.js').offAlwaysBoldRow;
 
 var COUNTDOWNS_WHEN = gates.COUNTDOWNS_WHEN;
 
@@ -76,7 +75,7 @@ function presetPart(part) {
 /**
  * The Values card: the kind's presets, then under More options what it counts down to (a list
  * where its kind has more than one time, else the one), the text card's rows
- * (plugin-value-schema.js cardItems), Show seconds and Bold. Its More options open by themselves
+ * (plugin-value-schema.js cardItems) and Show seconds. Its More options open by themselves
  * while the countdown's text card or these rows hold anything but what the kind starts with
  * (countdown-page.js 'countdownOwn').
  * @returns {Object[]} Schema items.
@@ -132,15 +131,9 @@ function valuesCard() {
         hintFrom: {resolver: 'countdownSecondsHint'},
         onChange: 'countdownField',
         onChangeArgs: {key: '@', field: 'seconds'},
-        // A card of its icon alone prints no text to count in or to bold, as a slot's Bold row.
+        // A card of its icon alone prints no text to count in.
         showWhen: has('text')
-    }, Object.assign(offAlwaysBoldRow('@Bold', {hintFrom: {resolver: 'countdownBoldHint'}}), {
-        uiOnly: true,
-        more: true,
-        onChange: 'countdownField',
-        onChangeArgs: {key: '@', field: 'bold'},
-        showWhen: has('text')
-    })]);
+    }]);
 }
 
 /**

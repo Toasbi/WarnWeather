@@ -32,20 +32,12 @@ test('DEFAULTS: the Watch bar carries the defaults, every other bar is empty', (
   }));
   assert.equal(OD.DEFAULTS.batteryLowLevel, '10');
   assert.equal(OD.DEFAULTS.batteryLowDisplay, 'icon');
-  assert.equal(OD.DEFAULTS.batteryLowBold, 'off');
   assert.equal(OD.DEFAULTS.moonItemShow, 'full');
   assert.equal(OD.DEFAULTS.moonItemDays, 'today');
   assert.equal(OD.DEFAULTS.moonItemNextDayMark, 'raquo');
-  assert.equal(Object.keys(OD.DEFAULTS).length, 20,
-    'the fourteen side lists + the three Battery keys + the three Moon phase keys');
-});
-
-test('batteryBold: the Battery item\'s own Bold row reads Always only when stored so', () => {
-  assert.equal(OD.batteryBold({}), false, 'absent: Off');
-  assert.equal(OD.batteryBold(null), false);
-  assert.equal(OD.batteryBold({ batteryLowBold: 'always' }), true);
-  ['off', 'on', true, 'Always', 1].forEach((v) =>
-    assert.equal(OD.batteryBold({ batteryLowBold: v }), false, String(v)));
+  assert.equal(Object.keys(OD.DEFAULTS).length, 19,
+    'the fourteen side lists + the two Battery keys + the three Moon phase keys');
+  assert.equal('batteryLowBold' in OD.DEFAULTS, false, 'Bold is one setting, Bold all values');
 });
 
 test('moonItem: Show, Days and Tomorrow\'s mark, each read the one way', () => {

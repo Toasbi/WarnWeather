@@ -385,11 +385,11 @@ test('the condition slot: the bake\'s forms, split, and one place for the glyph'
   assert.equal(preview.barSlots(Object.assign({ conditionSlotLook: 'text' }, S), basalt, 'forecast')[1].icon, null);
 });
 
-// The five weather slots from the Provider's other readings print their samples as the bake prints
+// The three weather slots from the Provider's other readings print their samples as the bake prints
 // the real ones (status-lines.js formatValue): today's high and low 21° and 11° C after their
 // marks, with degrees where Show unit asks and the pair fits the slot, and a dry, partly cloudy
-// afternoon's humidity, chance and amount of precipitation and cloud cover.
-test('the five weather slots print their samples as the phone prints the real ones', () => {
+// afternoon's humidity and amount of precipitation.
+test('the three weather slots print their samples as the phone prints the real ones', () => {
   const H = catalog.MARK_HIGH, L = catalog.MARK_LOW;
   assert.equal(sample('highLow', {}, { cap: MID }), H + '21|' + L + '11', 'its marks, the bar, no unit');
   assert.equal(sample('highLow', { highLowSlotUnit: true }, { cap: MID }), H + '21' + DEG + '|' + L + '11' + DEG,
@@ -398,9 +398,9 @@ test('the five weather slots print their samples as the phone prints the real on
   assert.equal(sample('highLow', { temperatureUnits: 'f', highLowSlotSeparator: 'brackets' }, { cap: MID }),
     H + '70(' + L + '52)', 'in °F, the separator selected');
   assert.equal(sample('humidity', {}), '56%');
-  assert.equal(sample('rainChance', {}), '30%');
   assert.equal(sample('rainAmount', {}), '0.2mm');
-  assert.equal(sample('cloud', {}), '60%');
+  assert.deepEqual([sample('rainChance', {}), sample('cloud', {})], ['', ''],
+    'the Chance of precipitation and the Cloud cover are no slots');
   const emery = { platform: 'emery', highLow: true };
   const S = { statusForecastLeft: 'highLow', statusForecastMid: 'highLow', statusForecastRight: 'rainAmount' };
   assert.deepEqual(preview.barSlots(Object.assign({ highLowSlotUnit: true }, S), emery, 'forecast')

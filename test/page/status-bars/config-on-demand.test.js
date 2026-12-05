@@ -268,25 +268,24 @@ test('the Status bars tab: Your status bars in the owner\'s order, each row open
 
 test('the status bars reset asks first: Cancel keeps every slot, Reset puts them back', () => {
   const page = bootGeneratedPage(Object.assign({ provider: 'dwd' }, THREE_SCREENS,
-    { statusTopOnDemandLeftItems: 'uv', statusBoldAll: 'all' }), undefined, { dialog: true });
+    { statusTopOnDemandLeftItems: 'uv', statusBoldAll: true }), undefined, { dialog: true });
   page.clickTab('watch');
   act(page, 'resetStatusSlots');
   assert.match(page.modal.innerHTML, /Reset status bars to defaults\?/, 'a tap asks');
   assert.ok(page.modal.innerHTML.indexOf('<p class="cfm-body">Every status slot goes back to its default item and'
-    + ' settings, and each alert goes back to its default side. Bold values and the weather alerts’ Bold rows go'
-    + ' back to their defaults too. Alert levels and colors don’t change.</p>') !== -1,
+    + ' settings, and each alert goes back to its default side. Alert levels and colors don’t change.</p>') !== -1,
   'and says what changes and what stays');
   assert.match(page.modal.innerHTML, /data-confirm="action">Reset</);
   assert.match(page.modal.innerHTML, /data-confirm="save">Cancel</);
   page.tapModal('[data-confirm]', 'data-confirm', 'save');
   assert.equal(page.modal.innerHTML, '', 'Cancel closes it');
   assert.equal(page.S.statusTopOnDemandLeftItems, 'uv', 'and keeps the alerts where they were');
-  assert.equal(page.S.statusBoldAll, 'all', 'and Bold values');
+  assert.equal(page.S.statusBoldAll, true, 'and Bold all values');
   act(page, 'resetStatusSlots');
   page.tapModal('[data-confirm]', 'data-confirm', 'action');
   assert.equal(page.modal.innerHTML, '', 'Reset closes it');
   assert.equal(page.S.statusTopOnDemandLeftItems, OD.DEFAULTS.statusTopOnDemandLeftItems, 'and puts the alerts back');
-  assert.equal(page.S.statusBoldAll, 'perSlot', 'and Bold values');
+  assert.equal(page.S.statusBoldAll, true, 'Bold all values stays: a Watchface setting');
 });
 
 // aplite has no alerts, no Bold and no levels: its dialog names what the reset does there, the
@@ -605,7 +604,7 @@ const ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it
   + ' data-goto-tab="graphs" data-goto-pane="forecast">Graphs › Forecast › a graph</button>), and the line shows only in the'
   + ' hours that reach the warn level.</p>';
 
-test('the Alerts tab sits between Status bars and Graphs: Bold, About alerts, then the System info, Weather alerts and Sky cards', () => {
+test('the Alerts tab sits between Status bars and Graphs: About alerts, then the System info, Weather alerts and Sky cards', () => {
   const page = alertsTab();
   assert.deepEqual((page.tabs.innerHTML.match(/data-tab="[^"]*"/g) || []).map((a) => a.slice(10, -1)),
     ['weather', 'watchface', 'watch', 'alerts', 'graphs', 'setup']);
@@ -613,13 +612,11 @@ test('the Alerts tab sits between Status bars and Graphs: Bold, About alerts, th
   const html = page.scroll.innerHTML;
   const about = html.indexOf('<span class="ttl">About alerts</span>');
   assert.ok(about !== -1, 'a titled card');
-  // The Bold card leads (Bold values; the owner, 4 Dec: "the same button also above the alerts").
-  const bold = html.indexOf('<span class="ttl">Bold</span>');
-  assert.equal(cardStarts(html).filter((s) => s < bold).length, 1, 'the Bold card leads the tab');
-  assert.ok(html.indexOf('data-k="statusBoldAll"') > bold && html.indexOf('data-k="statusBoldAll"') < about,
-    'Bold values in it');
-  assert.equal(cardStarts(html).filter((s) => s < about).length, 2, 'then About alerts');
-  assert.equal(cardStarts(html).length, 5, 'Bold, About alerts, System info, Weather alerts, Sky');
+  // Bold is one setting, on the Watchface tab (Bold all values): no Bold card here.
+  assert.equal(html.indexOf('<span class="ttl">Bold</span>'), -1, 'no Bold card');
+  assert.equal(html.indexOf('data-k="statusBoldAll"'), -1, 'nor Bold all values');
+  assert.equal(cardStarts(html).filter((s) => s < about).length, 1, 'About alerts leads the tab');
+  assert.equal(cardStarts(html).length, 4, 'About alerts, System info, Weather alerts, Sky');
   // The owner's text C, its last sentence the owner's of 2026-10-02, in view as the card's
   // intro; the reset a text-link row of the card, under it.
   assert.equal(html.indexOf('info-q'), -1, 'no \'?\' by default');

@@ -119,11 +119,6 @@ var WeatherProvider = function() {
     // shows it: source-plan.js fillSteps), and the Humidity slot shows '--'. Transient:
     // consumed by the Humidity slot, never wired.
     this.currentHumidity = null;
-    // The cloud cover now, the whole sky's in percent: the total for the forecast's first
-    // hour, where cloudTrend may weight the layers. null when the provider names none (Yandex,
-    // a gap in DWD's forecast), and the Cloud cover slot shows '--'. Transient: consumed by
-    // the Cloud cover slot, never wired.
-    this.currentCloud = null;
     // The provider's own sunrise and sunset times when its forecast carries them
     // (OpenWeatherMap's daily), [{type, at}] with `at` in epoch seconds: withSunEvents
     // prefers them to SunCalc's. Null for every other provider.

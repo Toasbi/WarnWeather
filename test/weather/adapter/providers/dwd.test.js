@@ -146,20 +146,18 @@ test('DWD reads the last slot\'s totals from the record after the window, and su
   assert.equal(short.ok, true, 'a missing trailing record must not fail the fetch');
   assert.equal(short.p.rainTrend.length, 24);
   assert.equal(short.p.rainTrend[23], 0);
-  assert.equal(short.p.precipTrend[23], null, 'no chance: the slot prints --, the graph draws 0');
+  assert.equal(short.p.precipTrend[23], null, 'no chance: none, which the graph draws as 0');
   assert.equal(short.p.gustTrend[23], 0);
   assert.equal(short.p.rainTrend[4], 3, 'earlier slots still pair normally');
 });
 
-test('DWD: an hour Brightsky names no chance for is null, not 0: the slot prints --, the graph draws 0', () => {
+test('DWD: an hour Brightsky names no chance for is null, not 0, which the graph draws as 0', () => {
   const records = stampedRecords(Array.from({ length: 25 }, (_, i) => i), 9);
   records[1].precipitation_probability = null; // slot 0's chance: Brightsky's null for none
   const { p, ok } = runAt0920(records);
   assert.equal(ok, true);
   assert.deepEqual(p.precipTrend.slice(0, 2), [null, 0.05]);
-  const payload = p.getPayload();
-  assert.equal(payload.CURRENT_RAIN_CHANCE, null, 'Chance of precipitation prints --, not 0%');
-  assert.equal(payload.PRECIP_TREND_UINT8[0], 0, 'the graph draws it as 0');
+  assert.equal(p.getPayload().PRECIP_TREND_UINT8[0], 0, 'the graph draws it as 0');
 });
 
 test('DWD pairs a slot with the record one hour later by timestamp, not by index', () => {
@@ -770,18 +768,17 @@ test('DWD keeps the observation\'s humidity now; without a station or a reading 
   assert.equal(runCurrent(recs, noStation).p.currentHumidity, 71, 'slot 0\'s own, where it has one');
 });
 
-test('DWD\'s cover now is slot 0\'s total; a gap in the forecast is none, not a clear sky', () => {
+test('DWD\'s cloud cover is its hours, slot 0\'s first; a gap in the forecast draws as clear', () => {
   const recs = mosmixRecords();
   recs.forEach((r) => { r.cloud_cover = 40; });
   recs[0].cloud_cover = 87;
   const covered = runCurrent(recs, noStation);
   assert.equal(covered.ok, true);
-  assert.equal(covered.p.currentCloud, 87, 'the hour the graph\'s first slot draws');
-  assert.equal(covered.p.cloudTrend[1], 40);
+  assert.deepEqual(covered.p.cloudTrend.slice(0, 2), [87, 40], 'the hour the graph\'s first slot draws first');
+  assert.equal('currentCloud' in covered.p, false, 'no cover now of its own');
   recs[0].cloud_cover = null;
   const gap = runCurrent(recs, noStation);
-  assert.equal(gap.p.currentCloud, null, 'the slot shows --');
-  assert.equal(gap.p.cloudTrend[0], 0, 'the line still draws the gap as clear');
+  assert.equal(gap.p.cloudTrend[0], 0, 'the line draws the gap as clear');
 });
 
 test('DWD: every other current-weather failure still fails the update', () => {

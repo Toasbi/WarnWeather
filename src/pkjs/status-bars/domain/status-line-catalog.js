@@ -106,17 +106,19 @@
     // parentheses mean a unit ('Air pressure (hPa)', 'Air quality (AQI)'), not a list of
     // modes.
     { code: 'temp', label: 'Temperature/feels like', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather' },
-    // Five weather slots from the Provider's own readings, in the order the Weather group lists
-    // them: today's high and low (day-peaks.js TEMP_DAY_RANGE), the humidity now, this
-    // hour's chance and amount of precipitation and the cloud cover now. Each takes the Bold of
-    // the item whose glyph it draws (boldKind), as the watch bolds a text slot by its icon
-    // (status_threshold.c): the thermometer the Temperature slot's, the droplets the Dew point
-    // slot's, the rain cloud and the cloud the Weather condition slot's. Their short forms on the
-    // watch follow the glyph too (status_short_text.h): the high and low drops its last degree, the
-    // humidity has none, and the other three keep the glyph alone. Each has a dialog of its own
-    // (sheet), which says what it shows and holds the Bold row it shares. Not on aplite, whose
+    // Three weather slots from the Provider's own readings, in the order the Weather group lists
+    // them: today's high and low (day-peaks.js TEMP_DAY_RANGE), the humidity now and this hour's
+    // amount of precipitation. Each takes the kind of the item whose glyph it draws (boldKind),
+    // as the watch bolds a text slot by its icon (status_threshold.c): the thermometer the
+    // Temperature slot's, the droplets the Dew point slot's, the rain cloud the Weather condition
+    // slot's. Their short forms on the watch follow the glyph too (status_short_text.h): the high
+    // and low drops its last degree, the humidity has none, and the amount keeps the glyph alone.
+    // Each has a dialog of its own (sheet), which says what it shows. Not on aplite, whose
     // feature set is frozen; the high and low only on a watch that draws its triangles
-    // (needsHighLow: platform.js isHighLowPlatform, the Pebble Time 2).
+    // (needsHighLow: platform.js isHighLowPlatform, the Pebble Time 2). The chance of
+    // precipitation and the cloud cover were slots too in 3.5.0's test builds, and are no more
+    // (the owner, 5 Dec: the radar tells the rain better); a slot that held one is Empty
+    // (settings/domain/migrations/status-slots.js emptyRetiredWeatherSlots).
     { code: 'highLow', label: 'Today\'s high and low', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',
       needsHighLow: true, boldKind: 'temp', sheet: 'HighLow' },
     { code: 'humidity', label: 'Humidity', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather',
@@ -128,12 +130,8 @@
     { code: 'wind', label: 'Wind speed', kind: KINDS.TEXT, icon: ICONS.WIND, category: 'weather' },
     { code: 'gust', label: 'Wind gusts', kind: KINDS.TEXT, icon: ICONS.GUST, category: 'weather' },
     { code: 'pressure', label: 'Air pressure (hPa)', kind: KINDS.TEXT, icon: ICONS.PRESSURE, category: 'weather' },
-    { code: 'rainChance', label: 'Chance of precipitation', kind: KINDS.TEXT, icon: ICONS.COND_RAIN,
-      category: 'weather', notAplite: true, boldKind: 'condition', sheet: 'RainChance' },
     { code: 'rainAmount', label: 'Precipitation amount', kind: KINDS.TEXT, icon: ICONS.COND_RAIN,
       category: 'weather', notAplite: true, boldKind: 'condition', sheet: 'RainAmount' },
-    { code: 'cloud', label: 'Cloud cover', kind: KINDS.TEXT, icon: ICONS.COND_CLOUD, category: 'weather',
-      notAplite: true, boldKind: 'condition', sheet: 'Cloud' },
     // No '/day max' suffix any more: the edit sheet's Now / Day max / Both pills pick
     // what prints, and wind, gusts and AQI carry the same modes without one either.
     { code: 'uv', label: 'UV index', kind: KINDS.TEXT, icon: ICONS.UV, category: 'weather' },
@@ -151,12 +149,11 @@
     // the phone from the clock and the place (sky-slots.js), so they need no weather fetch, and a
     // bake between fetches turns them at the sun's turns and midnight (status-rebake.js onTick).
     // Their baked icons vary (status-lines.js iconFor): these are the ones they start from. Day
-    // length and the Moon phase take the Sunrise/sunset slot's kind (boldKind), so the Sun
-    // slot's one Bold row sets all three, as the watch maps their icons to its kind
-    // (status_threshold.c status_icon_is_sky); the Moon phase's Look, Shows and Name are in a
-    // dialog of its own (sheet), Sunrise/sunset's Shows and the Bold all three share in the Sun
-    // dialog, which each slot opens for itself (sheetArg), as the Shows is each slot's own. Neither
-    // on aplite, whose feature set is frozen.
+    // length and the Moon phase take the Sunrise/sunset slot's kind (boldKind), as the watch maps
+    // their icons to its kind (status_threshold.c status_icon_is_sky); the Moon phase's Look, Shows
+    // and Name are in a dialog of its own (sheet), Sunrise/sunset's Shows in the Sun dialog, which
+    // each slot opens for itself (sheetArg), as the Shows is each slot's own. Neither on aplite,
+    // whose feature set is frozen.
     { code: 'sun', label: 'Sunrise/sunset', kind: KINDS.TEXT, icon: ICONS.DRAWN_SUN, category: 'sky',
       sheet: 'Sun', sheetArg: true },
     { code: 'dayLength', label: 'Day length', kind: KINDS.TEXT, icon: ICONS.DAY_LENGTH, notAplite: true,
@@ -219,8 +216,8 @@
     // set is frozen.
     // The app slots (app-slots.js): a slot of its own for each app WarnWeather supports, each a
     // Plugin value slot with its app fixed (canvas round 40). Each keeps the Plugin value's settings
-    // of the slot (pluginValueKeys), its kind and its Bold (boldKind: one Bold row sets all of them,
-    // as the watch bolds a PLUGIN_TEXT slot by its kind), and has a dialog of its own that each slot
+    // of the slot (pluginValueKeys) and its kind (boldKind, as the watch bolds a PLUGIN_TEXT slot by
+    // its kind), and has a dialog of its own that each slot
     // opens for itself (sheet, sheetArg). Each sits in the group of what it shows (round 45), with
     // the line that names its app under its name (listLine). Where the Plugin value is offered only.
     { code: 'station', label: 'Weather station', listLine: 'From Netatmo Weather', kind: KINDS.PLUGIN_TEXT,
@@ -445,7 +442,7 @@
    * drawn, forecast-series.js's needsAqi / needsPollen and dayPeakCodes, dayMaxInUse) asking
    * whether a code is on screen anywhere, and a flavor moves one of those: air quality sits in
    * the top row's corner on emery and in its left slot elsewhere. So a slot on a bar no screen
-   * shows, or one this watch can't show (a Cloud cover stored on aplite), fetches nothing, and
+   * shows, or one this watch can't show (a Humidity stored on aplite), fetches nothing, and
    * an unset slot fetches what the watch draws in it.
    * @param {Object} settings Clay settings blob
    * @param {?Object} [env] platform env (omitted: capable, the base flavor)
@@ -789,17 +786,6 @@
   }
 
   /**
-   * The items that take a kind's Bold (their entries' boldKind), in the catalog's order: one
-   * Bold row sets them all, so its hint names them (schema.js sharedBoldRow).
-   * @param {string} code A kind's item code, e.g. 'dew'.
-   * @returns {string[]} Their codes, e.g. ['humidity']; none for a kind no item shares.
-   */
-  function boldSharers(code) {
-    return ITEMS.filter(function (item) { return item.boldKind === code; })
-      .map(function (item) { return item.code; });
-  }
-
-  /**
    * The setting a slot keeps its countdown's target date in (status-lines.js): the slot's
    * own, so each countdown slot counts down to its own day.
    * @param {string} slotKey A slot's settings key, e.g. 'statusForecastLeft'.
@@ -927,7 +913,6 @@
     batterySettingKeys: batterySettingKeys, highLowSettingKeys: highLowSettingKeys, pluginValueKeys: pluginValueKeys,
     pluginValueKeyList: pluginValueKeyList,
     editSheet: editSheet,
-    boldSharers: boldSharers,
     countdownKey: countdownKey,
     phoneBatteryLookKey: phoneBatteryLookKey,
     PHONE_BATTERY_LOOK_DEFAULT: PHONE_BATTERY_LOOK_DEFAULT, sunShowsKey: sunShowsKey,

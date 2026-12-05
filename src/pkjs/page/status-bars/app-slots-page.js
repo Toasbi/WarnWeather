@@ -1,6 +1,6 @@
 // src/pkjs/page/status-bars/app-slots-page.js — ES5. The app slots' dialogs on the settings page
 // (app-slots-schema.js): a slot of its own for each app WarnWeather supports (status-bars/domain/
-// app-slots.js), each a Plugin value slot with its app fixed. Its Look, Icon and Bold are the
+// app-slots.js), each a Plugin value slot with its app fixed. Its Look and Icon are the
 // Plugin value's rows (plugin-value-page.js); this file draws the app's card (appCard) and keeps the
 // slot's settings in step with it.
 //

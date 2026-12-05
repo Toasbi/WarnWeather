@@ -34,7 +34,6 @@ var ALERT_NEXT_DAY_MARKS = thresholds.ALERT_NEXT_DAY_MARKS;
 var ALERT_NEXT_DAY_MARK_DEFAULT = thresholds.ALERT_NEXT_DAY_MARK_DEFAULT;
 var kindConfig = thresholds.kindConfig;
 var rainAlert = thresholds.rainAlert;
-var printsBold = thresholds.printsBold;
 var resolvedPair = thresholds.resolvedPair;
 var computeLevel = thresholds.computeLevel;
 var isWeatherKind = thresholds.isWeatherKind;
@@ -77,13 +76,13 @@ var PLUGIN_VALUE_BOLD_SHIFT = 5;
 // bars option); the metric alerts now always sit beside their slot.
 var RAIN_REPLACE_BIT = 4;
 // Bit 7 of the alerts byte: the rain alert's text prints bold (status_threshold.h
-// THRESH_RAIN_BOLD_BIT), as Bold values and the Rain alert's Bold row decide it
-// (status-thresholds.js printsBold). The watch never reads Bold values: the phone sends the result.
+// THRESH_RAIN_BOLD_BIT), set while every value does (status-thresholds.js boldAll). The watch
+// never reads that setting: the phone sends the result.
 var RAIN_BOLD_BIT = 0x80;
 // The On demand Battery item: bits 0-5 its warn level in % (on-demand.js
 // batteryLevel — already on the platform's step, the watch never rounds), bit 6
-// its Look (BATTERY_VALUE_BIT: Icon + value), bit 7 its value's bold (BATTERY_BOLD_BIT, as
-// Bold values and the Battery alert's Bold row decide it).
+// its Look (BATTERY_VALUE_BIT: Icon + value), bit 7 its value's bold (BATTERY_BOLD_BIT, set
+// while every value prints bold: boldAll).
 var BATTERY_OFFSET = 35;
 var BATTERY_VALUE_BIT = 0x40;
 var BATTERY_BOLD_BIT = 0x80;
@@ -137,21 +136,18 @@ function healthWire(kindIndex, v, settings) {
 
 /**
  * Build the CLAY_THRESHOLDS_UINT8 settings blob (layout: status_threshold.h).
- * Bold values (statusBoldAll, thresholds.boldValues) overrides the PACKED bold cell of every kind
- * at build time only — 'all' to BOLD_MODES.always, 'off' to BOLD_MODES.off
- * (bold at danger or a reached goal only, as a slot's own Off) — and the
- * stored thresh<Kind>BoldMode values are never modified, so 'perSlot'
- * restores them on the next build. Enable bits, colors, and health u16s are
- * untouched by Bold values.
+ * Every kind's bold cell holds the one mode (thresholds.boldAll): BOLD_MODES.always while
+ * every value prints bold, else BOLD_MODES.warn (bold at the warn or danger level alone).
+ * Enable bits, colors, and health u16s are untouched by it.
  * Byte ALERTS_OFFSET carries the rain alert's look, whether it takes the place of the
  * slot on its side (rainAlert's look and replacesSlot, RAIN_REPLACE_BIT) and whether its
- * text prints bold (RAIN_BOLD_BIT, printsBold over rainAlert's bold); which METRIC
+ * text prints bold (RAIN_BOLD_BIT, boldAll); which METRIC
  * alerts are active never rides here — the phone
  * bakes only the active ones into their own weather tuple (bakedAlerts, packAlerts). Byte
  * BATTERY_OFFSET carries the
  * On demand Battery item: its warn level (on-demand.js batteryLevel, on the
  * watch's step — hence env.fineBattery), its Look and its value's bold (BATTERY_BOLD_BIT,
- * printsBold over batteryBold). Bytes WARN_LOOK_OFFSET..
+ * boldAll). Bytes WARN_LOOK_OFFSET..
  * carry each paired kind's warn look (warnLookFor), whose default depends on the
  * watch's display — hence env.color. Bytes ON_DEMAND_OFFSET.. carry the On
  * demand cells: which side of which bar shows each item.
@@ -164,15 +160,14 @@ function healthWire(kindIndex, v, settings) {
 function buildSettingsBlob(settings, env) {
   var blob = [];
   var i;
-  var boldValues = thresholds.boldValues(settings);
-  var boldOver = (boldValues === 'all') ? BOLD_MODES.always
-    : (boldValues === 'off') ? BOLD_MODES.off : null;
+  var allBold = thresholds.boldAll(settings);
+  var boldMode = allBold ? BOLD_MODES.always : BOLD_MODES.warn;
   var isColor = !env || env.color !== false;
   for (i = 0; i < SETTINGS_BYTES; i++) { blob.push(0); }
   for (var k = 0; k < KINDS.length; k++) {
     var cfg = kindConfig(settings, k, isColor);
     var cell = boldCell(k);
-    blob[cell.byte] |= (boldOver !== null ? boldOver : BOLD_MODES[cfg.boldMode]) << cell.shift;
+    blob[cell.byte] |= boldMode << cell.shift;
     // Bold-only kinds pack ONLY their bold cell: blob[0]'s 8 enable bits and
     // the color/health offsets belong to the paired kinds (0..7) alone.
     if (KINDS[k].boldOnly) { continue; }
@@ -195,10 +190,10 @@ function buildSettingsBlob(settings, env) {
   // OR, not assign: the weather condition's and the Plugin value's bold cells already sit
   // in this byte.
   blob[ALERTS_OFFSET] |= RAIN_DISPLAY[rain.look] | (rain.replacesSlot ? RAIN_REPLACE_BIT : 0)
-    | (printsBold(settings, rain.bold) ? RAIN_BOLD_BIT : 0);
+    | (allBold ? RAIN_BOLD_BIT : 0);
   blob[BATTERY_OFFSET] = onDemand.batteryLevel(settings, env)
     | (onDemand.batteryShowsValue(settings) ? BATTERY_VALUE_BIT : 0)
-    | (printsBold(settings, onDemand.batteryBold(settings)) ? BATTERY_BOLD_BIT : 0);
+    | (allBold ? BATTERY_BOLD_BIT : 0);
   // The On demand cells: one byte per item in ITEMS order, 2 bits per bar at bits
   // 2 * bar (BLOB_BARS order) — 0 none, 1 left, 2 right (the SIDES index + 1). Effective
   // values only (sideOf), so a bar the modes remove and a watch without On demand are

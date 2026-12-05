@@ -219,8 +219,7 @@ test('a forecast is reused as it was kept; a UV fill drops the hours past, unles
 test('a readings fill keeps its readings, serves as a forecast does and only for the same readings', () => {
   const p = Object.assign(provider({ id: 'yandex', apiKey: '' }), { dewTrend: series(24, 30) });
   const e = kept(p, T0 + 2 * MIN_MS, 'readings');
-  assert.deepEqual(Object.keys(e.fields), ['dewTrend', 'cloudTrend', 'currentCloud'],
-    'the fields of its readings alone: the cloud cover\'s hours and its cover now');
+  assert.deepEqual(Object.keys(e.fields), ['dewTrend', 'cloudTrend'], 'the fields of its readings alone');
   assert.ok(reused([e], p, T0 + QUARTER - 1, { kind: 'readings' }), 'the rest of the slot');
   assert.equal(reused([e], p, T0 + QUARTER, { kind: 'readings' }), null, 'the next slot asks again');
   assert.equal(reused([e], p, T0 + HOUR * 1000, { kind: 'readings', refreshMs: 2 * HOUR * 1000 }), null,
@@ -229,6 +228,18 @@ test('a readings fill keeps its readings, serves as a forecast does and only for
   assert.equal(snap.reuse([e], dewOnly, T0 + 3 * MIN_MS, QUARTER, p), null, 'other readings are another request');
   assert.equal(reused([e], p, T0 + 3 * MIN_MS, { kind: 'readings', anchor: Object.assign({}, p, { startTime: START + HOUR }) }),
     null, 'a forecast an hour on would leave its 24 hours short');
+});
+
+// 3.5.0's test builds kept the cloud cover now beside its hours, for the Cloud cover slot, which is
+// no more: a fill such a build stored still restores and serves, the cover now unread.
+test('a readings fill an older build kept with the cloud cover now still restores and serves', () => {
+  const p = Object.assign(provider({ id: 'yandex', apiKey: '' }), { dewTrend: series(24, 30) });
+  const e = kept(p, T0 + 2 * MIN_MS, 'readings');
+  e.fields.currentCloud = 40;
+  const restored = snap.fromStored(JSON.parse(JSON.stringify(snap.toStored({ entries: [e], drops: 0 })))).entries;
+  assert.equal(restored.length, 1, 'it holds every field its readings are');
+  const fields = reused(restored, p, T0 + 3 * MIN_MS, { kind: 'readings' });
+  assert.deepEqual([fields.dewTrend, fields.cloudTrend], [p.dewTrend, p.cloudTrend]);
 });
 
 test('a new snapshot replaces its provider\'s and kind\'s; only those that can still serve stay, one per provider and fill at most', () => {

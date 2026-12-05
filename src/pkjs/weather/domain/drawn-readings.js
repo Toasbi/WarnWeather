@@ -5,9 +5,9 @@
 // (provider-readings.js READINGS). A forecast line draws a metric (line-style.js
 // firstDrawnLine, THE walk over the lines; on a watch sent graph styles' records, the union of
 // the shown styles' rows: graph-styles.js assign), a status slot or a placed alert shows one
-// (shown: the Cloud cover slot the cloud cover, the Humidity slot the humidity now, which
-// nothing else shows), and the wind and gust slots draw the wind's direction as an arrow where
-// it is on (status-lines.js arrowSector). The temperature, the rain, the wind and the condition are
+// (shown: the Humidity slot the humidity now, which nothing else shows; the cloud cover is drawn
+// on a line alone), and the wind and gust slots draw the wind's direction as an arrow where it
+// is on (status-lines.js arrowSector). The temperature, the rain, the wind and the condition are
 // in every forecast every provider sends.
 //
 // The fetch options carry the list (fetch-options.js drawn, and fetchUv: whether it holds UV).
@@ -78,11 +78,20 @@
 
     /**
      * The rule for a reading a forecast line draws, and a status slot or an alert shows.
-     * @param {string} metric Its metric and status item code ('dew', 'uv', 'cloud', 'pressure').
+     * @param {string} metric Its metric and status item code ('dew', 'uv', 'pressure').
      * @returns {function(Object, Object): boolean} Whether the watch draws it (settings, env).
      */
     function onLineOrShown(metric) {
         return function (settings, env) { return lineDraws(settings, env, metric) || shown(settings, metric, env); };
+    }
+
+    /**
+     * The rule for a reading only a forecast line draws.
+     * @param {string} metric Its metric ('cloud').
+     * @returns {function(Object, Object): boolean} Whether the watch draws it (settings, env).
+     */
+    function onLine(metric) {
+        return function (settings, env) { return lineDraws(settings, env, metric); };
     }
 
     /**
@@ -101,7 +110,7 @@
         { id: 'dew', drawn: onLineOrShown('dew') },
         { id: 'windDir', drawn: arrowDrawn },
         { id: 'uv', drawn: onLineOrShown('uv') },
-        { id: 'cloud', drawn: onLineOrShown('cloud') },
+        { id: 'cloud', drawn: onLine('cloud') },
         { id: 'pressure', drawn: onLineOrShown('pressure') }
     ];
 

@@ -18,7 +18,7 @@
 // words for Add a plugin countdown), each dialog's intro (INTROS) and its hints, verb first.
 //
 // Its Values card: the kind's presets, a radio button each (presetsBlock), then under More
-// options Count down to, the text card, Show seconds and Bold. The text card is the Plugin value
+// options Count down to, the text card and Show seconds. The text card is the Plugin value
 // page's (plugin-value-page.js addOwner: CARD_OWNER), kept in the Plugin value parts of the
 // countdown's setting, each not set its kind's first preset's (countdown-settings.js
 // storedPreset). A preset takes the card's text and values, keeping its Look and icon; one of
@@ -225,7 +225,7 @@
         inpostor: 'Counts only parcels that are ready to collect.'
     };
 
-    // Show seconds' hint for each choice, and Bold's for Always.
+    // Show seconds' hint for each choice.
     var SECONDS_HINTS = {
         never: 'Counts down in minutes only, like <b>25\'</b>.',
         lastMinute: 'Only the last minute counts down in seconds, like <b>42s</b>. Your watch wakes every second '
@@ -233,7 +233,6 @@
         always: 'Counts down in seconds the whole time it shows, like <b>24\'30s</b>. Your watch wakes every '
             + 'second while it shows, which uses more battery.'
     };
-    var BOLD_HINT = 'The alert text shows in bold.';
     // After a flick's Icon, greyed out while the text card draws no icon to shrink to (flickHint).
     var FLICK_NO_ICON_HINT = 'To shrink it to its icon, set Look to Icon + text.';
     var SECONDS_CHOICES = Object.keys(settings.SECONDS).map(function (code) { return settings.SECONDS[code]; });
@@ -468,7 +467,7 @@
      *   choose when your phone checks it: countdown-plugins.js updates), 'plan' (Automatic's plan,
      *   for a countdown that shows from a time before), 'hours' (days and time ranges: On a
      *   schedule, or a countdown that shows only in its hours), 'tos' (more than one time to count
-     *   down to), 'text' (Show seconds and Bold: a text card that prints its text), 'flick' (After
+     *   down to), 'text' (Show seconds: a text card that prints its text), 'flick' (After
      *   a flick: a big alert, countdown-settings.js isBigAlert), 'flickIcon' (After a flick's Icon:
      *   a text card that draws the icon a flick would shrink it to).
      * @returns {boolean}
@@ -510,7 +509,6 @@
             S[key + 'Every'] = String(countdown.every);
             S[key + 'CountTo'] = countdown.to.id;
             S[key + 'Seconds'] = countdown.seconds;
-            S[key + 'Bold'] = countdown.bold ? 'always' : 'off';
             S[key + 'Flick'] = settings.flickOf(countdown) || 'keep';
             for (var n = 1; n <= HOURS_MAX; n++) {
                 var range = countdown.hours[n - 1];
@@ -538,8 +536,6 @@
             retarget(S, countdown, to);
         } else if (args.field === 'seconds' && SECONDS_CHOICES.indexOf(newV) !== -1) {
             countdown.seconds = newV;
-        } else if (args.field === 'bold' && (newV === 'off' || newV === 'always')) {
-            countdown.bold = newV === 'always';
         } else if (args.field === 'flick' && countdown.flick !== null && (newV === 'keep' || newV === 'icon')) {
             countdown.flick = newV;
         } else if (args.field === 'replace') {
@@ -805,8 +801,8 @@
     /**
      * Whether a card of a countdown's dialog opens with its More options out (when resolver
      * 'countdownOwn'): Values while the text card is none of the kind's presets, its Look or icon
-     * is not the kind's, or it counts down to another time, or shows seconds or bold, otherwise
-     * than the kind starts; Show in while Replace slot text is off.
+     * is not the kind's, or it counts down to another time, or shows seconds otherwise than the
+     * kind starts; Show in while Replace slot text is off.
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{key: string, card: string}} args The countdown, and the card: 'values' or 'showIn'.
      * @returns {boolean}
@@ -818,8 +814,7 @@
         if (args.card === 'showIn') { return !countdown.replace; }
         start = settings.storedPreset(countdown.kind, 0);
         return presetAt(countdown) === -1 || countdown.text.look !== start.look || countdown.text.icon !== start.icon
-            || countdown.to.id !== countdown.kind.to[0].id || countdown.seconds !== settings.SECONDS_DEFAULT
-            || countdown.bold;
+            || countdown.to.id !== countdown.kind.to[0].id || countdown.seconds !== settings.SECONDS_DEFAULT;
     }
 
     /**
@@ -856,15 +851,6 @@
      */
     function secondsHint(S, env, args) {
         return Object.prototype.hasOwnProperty.call(SECONDS_HINTS, args.value) ? SECONDS_HINTS[args.value] : null;
-    }
-
-    /**
-     * Bold's hint for the choice it shows (hint resolver 'countdownBoldHint'): Always's.
-     * @param {Object} S Settings. @param {Object} env Platform env. @param {{value: string}} args The row's value.
-     * @returns {?string} HTML, or null for none.
-     */
-    function boldHint(S, env, args) {
-        return args.value === 'always' ? BOLD_HINT : null;
     }
 
     /**
@@ -1927,7 +1913,6 @@
         PConf.optionsResolvers.register('countdownTos', toOptions);
         PConf.hintResolvers.register('countdownToHint', toHint);
         PConf.hintResolvers.register('countdownSecondsHint', secondsHint);
-        PConf.hintResolvers.register('countdownBoldHint', boldHint);
         PConf.hintResolvers.register('countdownFlickHint', flickHint);
         PConf.hintResolvers.register('countdownUpdatesFoot', updatesFoot);
         PConf.hintResolvers.register('countdownReadLine', readLine);
@@ -1973,7 +1958,7 @@
         checkHint: checkHint, everyLabel: everyLabel, everyOptions: everyOptions, everyHint: everyHint,
         CARD_WORDS: CARD_WORDS, TIME_LEFT: TIME_LEFT, SECONDS_HINTS: SECONDS_HINTS, presetsBlock: presetsBlock,
         presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
-        toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, flickHint: flickHint, cardCap: cardCap,
+        toHint: toHint, secondsHint: secondsHint, flickHint: flickHint, cardCap: cardCap,
         cardName: cardName,
         cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
         updatesFoot: updatesFoot, readLine: readLine, permissionNow: permissionNow, allowNow: allowNow

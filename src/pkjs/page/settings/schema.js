@@ -36,10 +36,7 @@ var customLayout = require('../layout/custom-layout-schema.js');
 // named capability and setting gates, the one-pass gateAll, the link that brings a tab to
 // the front and the link row a reset rides.
 var gates = require('./schema-gates.js');
-// Names as a sentence lists them (config-ui/lib/html.js): the slots a shared Bold row applies to.
-var andList = require('../../config-ui/lib/html.js').andList;
 var HEALTH_SLOT_WHEN = gates.HEALTH_SLOT_WHEN;
-var HR_SLOT_WHEN = gates.HR_SLOT_WHEN;
 var PLUGINS_WHEN = gates.PLUGINS_WHEN;
 var THRESHOLD_WHEN = gates.THRESHOLD_WHEN;
 var pollenSourceWhen = gates.pollenSourceWhen;
@@ -58,18 +55,12 @@ var bothWhen = gates.bothWhen;
 var tabLink = gates.tabLink;
 var linkRow = gates.linkRow;
 // A kind's level group (its Alert levels or Goals: the header, the slider, the warn look
-// and the colours), the group's two voices, the next-day mark options and a level-less
-// kind's Bold row (page/alerts/level-rows-schema.js), shared with the Alerts tab's alert
-// sheets and the Plugin value's dialogs.
+// and the colours), the group's two voices and the next-day mark options
+// (page/alerts/level-rows-schema.js), shared with the Alerts tab's alert sheets.
 var levelRowsSchema = require('../alerts/level-rows-schema.js');
-var boldRow = levelRowsSchema.boldRow;
-var boldOnlyRow = levelRowsSchema.boldOnlyRow;
-var boldValuesSection = levelRowsSchema.boldValuesSection;
 var GOAL_VOICE = levelRowsSchema.GOAL_VOICE;
 var nextDayMarkOptions = levelRowsSchema.nextDayMarkOptions;
 var levelRows = levelRowsSchema.levelRows;
-// The slot kinds with a Bold row (status-thresholds.js KINDS: each one's code and key stem).
-var THRESHOLD_KINDS = require('../../alerts/domain/status-thresholds.js').KINDS;
 // The Alerts tab's schema (page/alerts/alerts-schema.js): its card and sheets, plus what the
 // other tabs show of it (a bar's Alerts row, the rain alert's note, the Bluetooth icon's
 // choices) and what the alert slot sheets read (the kinds, their codes, the placement
@@ -555,7 +546,7 @@ function unitRow(key, withUnit, without) {
     };
 }
 // A goal kind's level edit sheet (sheetOnly — opened from a status slot's Edit button,
-// never rendered as a card): the slot's Bold row, then its Goals group. sheetOf
+// never rendered as a card): its Goals group. sheetOf
 // carries the section-level THRESHOLD_WHEN gate: on a watch that can't render
 // highlighting the sheet must not exist (belt-and-braces behind the resolver's env
 // gate).
@@ -568,25 +559,22 @@ function unitRow(key, withUnit, without) {
  */
 function goalSlotSheet(title, keyStem, hint, gate) {
     // The Goals switch is the kind's one source of a level: the group's
-    // highlight-only rows and the Bold row's middle option both go inert with it.
+    // highlight-only rows go inert with it.
     var offWhen = {not: {key: 'thresh' + keyStem + 'On'}};
-    // The slot's rows carry the same gate as the group (gateAll, one pass).
-    return sheetOf(keyStem, title, gateAll([boldRow(keyStem, GOAL_VOICE, offWhen)], gate)
-        .concat(levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen)));
+    return sheetOf(keyStem, title, levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen));
 }
-// An alert kind's slot edit sheet, in two groups without headers. First the kind's own
-// display rows (the day-max kinds' Value selection group, the wind slots' direction
-// arrow and unit). Then the highlight group: the 'Alert highlighting' switch (a divider
-// above it), the pointer to the kind's alert sheet on the Alerts tab, where the levels and
-// colors it uses live, joined tight, and the Bold row, joined loose. Titled from
+// An alert kind's slot edit sheet, in two groups. First the kind's own display rows (the
+// day-max kinds' Value selection group, the wind slots' direction arrow and unit). Then the
+// highlight group under its header: the 'Alert highlighting' switch and the pointer to the
+// kind's alert sheet on the Alerts tab, where the levels and colors it uses live. Titled from
 // ALERT_KINDS, like that sheet. No gate: an alert kind's slot exists wherever the thresholds do (sheetOf's
 // THRESHOLD_WHEN).
 /**
  * @param {string} keyStem Alert kind key stem (an ALERT_KINDS entry), e.g. 'Uv'.
  * @param {Object[]} [extraItems] Kind-specific display rows, the sheet's first group,
  *     e.g. the day-max rows and the wind slots' direction arrow. They configure the
- *     SLOT's text, not the highlight — boldSection's extras play the same role on the
- *     level-less kinds.
+ *     SLOT's text, not the highlight — the level-less kinds' dialogs hold such rows
+ *     alone.
  * @returns {Object} Schema section (sheetOnly).
  */
 function alertSlotSheet(keyStem, extraItems) {
@@ -597,12 +585,10 @@ function alertSlotSheet(keyStem, extraItems) {
     // Runs once at load: a caller naming a kind ALERT_KINDS lacks fails the build/tests
     // here rather than shipping a sheet titled 'null slot'.
     if (title === null) { throw new Error('alertSlotSheet: no ALERT_KINDS entry for ' + keyStem); }
-    // The kind's Bold row, the same as in its alert's dialog (alerts-schema.js kindBoldRow).
-    var bold = alertsSchema.kindBoldRow(keyStem);
-    // Two cards: the slot's own rows (the kind's display rows, Bold), then Alert
+    // Two cards: the slot's own rows (the kind's display rows), then Alert
     // highlighting — its switch, and the row that opens the kind's alert dialog, where
     // the levels and colours the highlight uses are set.
-    return sheetOf(keyStem, title, (extraItems || []).concat([bold,
+    return sheetOf(keyStem, title, (extraItems || []).concat([
         {type: 'subheader', text: 'Alert highlighting'},
         highlightToggle(keyStem), alertLevelsRow(keyStem)]));
 }
@@ -651,75 +637,11 @@ function alertLevelsRow(keyStem) {
         showWhen: ON_DEMAND_WHEN
     };
 }
-// Bold-only edit sheet for a slot kind WITHOUT thresholds (temp, date, city, …):
-// the same Edit-button machinery — the contract's KINDS maps the slot code to this
-// sheetId — but the Bold row is the sheet's only standing control: no group
-// header, no slider, no colors. Two pills only: these kinds have no warn level,
-// so the threshold sheets' middle option would promise a trigger that can never
-// fire. 'off' (packs 1) and the unset default 'warn' (packs 0) both render
-// non-bold on a level-less kind — it resolves THRESH_LEVEL_NORMAL — so the
-// options-snapping of an unset store to 'off' is benign. A look that draws a glyph and
-// no text gets no Bold row, which would be a no-op there: the watch battery's dialog
-// hides it in the Icon look, the drawn battery alone (batterySlotSheet).
-/**
- * @param {string} title Catalog label of the slot kind, e.g. 'City'.
- * @param {string} keyStem Kind key stem, e.g. 'City' (thresh<Stem>BoldMode).
- * @param {Object} [gate] Extra showWhen mirroring the slot's own availability.
- * @param {Object[]} [extraItems] Kind-specific rows rendered ABOVE the Bold row,
- *     e.g. Temp's Value selection. Bold is the row every slot sheet has, and it
- *     comes last in all of them (the alert kinds' sheets too), so the kind-specific
- *     extras lead.
- * @param {Object[]} [afterItems] Rows under the Bold row: a reference card, like the
- *     Weather condition's Every condition.
- * @returns {Object} Schema section (sheetOnly).
- */
-function boldSection(title, keyStem, gate, extraItems, afterItems) {
-    // Bold closes the sheet, as it does in the alert kinds' sheets: the rows that
-    // shape what the slot shows come first, then how boldly it prints. A kind whose Bold other
-    // items take has the row it shares with them (sharedBoldRow).
-    var code = thresholdKind('key', keyStem).code;
-    var bold = STATUS_LINE_CATALOG.boldSharers(code).length ? sharedBoldRow(code) : boldOnlyRow(keyStem);
-    var items = (extraItems || []).concat([bold], afterItems || []);
-    return sheetOf(keyStem, title, gateAll(items, gate));
-}
-
-/**
- * A slot kind with a Bold row (status-thresholds.js KINDS), by its code or by its key stem.
- * Runs at load: a kind the table does not know fails the tests here.
- * @param {string} field 'code' or 'key'.
- * @param {string} value Its code ('dew') or its key stem ('Dew').
- * @returns {{code: string, key: string}} The first KINDS entry that matches.
- */
-function thresholdKind(field, value) {
-    var kind = THRESHOLD_KINDS.filter(function (k) { return k[field] === value; })[0];
-    if (!kind) { throw new Error('schema: no slot kind with ' + field + ' ' + value); }
-    return kind;
-}
-
-// The kinds whose Bold other items take (the catalog's boldKind), as the watch bolds a text slot
-// by its icon: Day length and the Moon phase take Sunrise/sunset's, Today's high and low the
-// Temperature's, Humidity the Dew point's, and the precipitation's chance and amount and the Cloud
-// cover the Weather condition's. One Bold row sets the kind and every item that takes it.
-/**
- * The Bold row a kind shares with the items that take its Bold (the catalog's boldSharers), in
- * its own dialog and in theirs. One setting, so its hint names every slot it applies to by the
- * slot list's names, for either value.
- * @param {string} code The kind's item code, e.g. 'dew'.
- * @returns {Object} The Bold row.
- */
-function sharedBoldRow(code) {
-    var names = [code].concat(STATUS_LINE_CATALOG.boldSharers(code)).map(function (item) {
-        return STATUS_LINE_CATALOG.byCode(item).label;
-    });
-    return boldOnlyRow(thresholdKind('code', code).key,
-        {hint: 'Applies to every slot that shows ' + andList(names, 'or') + '.'});
-}
-
-// The dialogs of the five weather slots that take another kind's Bold, each its own (the catalog's
-// sheet, which blocks.js statusSlotEditSheet opens): what the slot shows, a note on where its
-// reading can be missing, each only while it is (schema-gates.js feedWhen: where the reading comes
-// from with the settings), the high and low's rows (highLowRows), then the Bold row it shares
-// (sharedBoldRow). The phone bakes each from the forecast (status-lines.js formatValue).
+// The dialogs of the three weather slots that draw another kind's glyph, each its own (the
+// catalog's sheet, which blocks.js statusSlotEditSheet opens): what the slot shows, a note on where
+// its reading can be missing, each only while it is (schema-gates.js feedWhen: where the reading
+// comes from with the settings), and the high and low's rows (highLowRows). The phone bakes each
+// from the forecast (status-lines.js formatValue).
 // The link to Setup › Data sources: its Weather dialog takes a source for a reading a slot or the
 // graph's bars go without, and its Rain radar row turns the radar back on.
 var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
@@ -727,13 +649,13 @@ var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
  * @param {string} code The item's code, e.g. 'humidity'.
  * @param {string} intro What the slot shows (HTML).
  * @param {Array<{text: string, showWhen: (Object|undefined)}>} [notes] Its introNotes.
- * @param {Object[]} [rows] Its own rows, above the Bold row.
+ * @param {Object[]} [rows] Its own rows.
  * @returns {Object} The item's sheet (sheetOnly).
  */
 function sharingSlotSheet(code, intro, notes, rows) {
     var item = STATUS_LINE_CATALOG.byCode(code);
-    var dialog = Object.assign(sheetOf(item.sheet, item.label, (rows || []).concat([sharedBoldRow(item.boldKind)]),
-        STATUS_LINE_CATALOG.editSheet(code)), {intro: intro});
+    var dialog = Object.assign(sheetOf(item.sheet, item.label, rows || [], STATUS_LINE_CATALOG.editSheet(code)),
+        {intro: intro});
     if (notes) { dialog.introNotes = notes; }
     return dialog;
 }
@@ -764,45 +686,26 @@ function highLowRows() {
         })]);
 }
 /**
- * The Chance of precipitation dialog's notes: where the chance comes from a weather service that
- * leaves it out in places (forecast-metrics.js GAPS: Met.no outside the Nordics), the note the
- * graph's chance line has there (forecast-hints.js forecastMetricHint).
- * @returns {Array<{text: string, showWhen: Object}>} One per such service.
- */
-function chanceGapNotes() {
-    return ['metno'].map(function (provider) {
-        var gap = FORECAST_METRICS.gapOf(provider);
-        if (!gap || gap.metrics.indexOf('precip_prob') === -1) {
-            throw new Error('schema: ' + provider + ' leaves out no chance of precipitation');
-        }
-        return {showWhen: feedWhen('rainChance', provider), text: gap.note};
-    });
-}
-/**
- * @returns {Object[]} The five sheets, in the slot list's order.
+ * @returns {Object[]} The three sheets, in the slot list's order.
  */
 function sharingSlotSheets() {
     return [
         // The owner: "just say its daily high low, nothing more is needed".
         sharingSlotSheet('highLow', 'Shows today\'s high and low temperature.', null, highLowRows()),
         sharingSlotSheet('humidity', 'Shows the relative humidity now, like <b>56%</b>.'),
-        sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like '
-            + '<b>30%</b>.', chanceGapNotes()),
         sharingSlotSheet('rainAmount', 'Shows the precipitation forecast for this hour, in millimeters, like '
             + '<b>0.2mm</b>.', [{
             showWhen: feedWhen('rainAmount', ''),
             text: 'The Open-Meteo weather model you selected doesn\'t send the precipitation amount, so the slot '
                 + 'shows <b>--</b>. To show it, select a source for Precipitation amount in ' + DATA_SOURCES_LINK
                 + '.'
-        }]),
-        sharingSlotSheet('cloud', 'Shows how much of the sky is cloudy now, like <b>60%</b>.')
+        }])
     ];
 }
 
 // The Sun slot's dialog, which Edit opens beside Sunrise/sunset and Day length (blocks.js
 // statusSlotEditSheet), each slot for itself (sheetArgs; the catalog's editSheet): what the two
-// show, Sunrise/sunset's Shows with a note that it is the slot's own, then Bold, which closes every
-// slot dialog's own rows and is one for all the sun and moon slots. Shows is each slot's own (the
+// show, and Sunrise/sunset's Shows with a note that it is the slot's own. Shows is each slot's own (the
 // catalog's sunShowsKey, slot-text.js sunShows), so it shows only while the slot holds
 // Sunrise/sunset, and it stores nothing while it is on its default (sticky: false). The phone
 // bakes what it picks, so a change reaches the watch when the page closes (status-rebake.js
@@ -832,7 +735,7 @@ function sunSlotSheet() {
         hinted: true,
         showWhen: SUN_SHOWS_WHEN,
         text: 'Each slot has its own Shows, so 2 slots can show different times.'
-    }, sharedBoldRow('sun')], STATUS_LINE_CATALOG.editSheet('sun')), {
+    }], STATUS_LINE_CATALOG.editSheet('sun')), {
         intro: 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select '
             + 'under Shows. Day length shows how long the sun is up today. Your phone works them out from your '
             + 'location.'
@@ -847,8 +750,8 @@ function sunSlotSheet() {
 // moon alone (Icon; slot-text.js moonLook). Shows (moonShows) and Name (moonName, the phase's
 // name only) show while the Look prints text. Every Moon phase slot shows them alike, and the
 // phone bakes them (sky-slots.js), so a change reaches the watch when the page closes
-// (status-rebake.js resendStatus). Then Bold, the Sun's, and the Moon phases card: every phase with its
-// picture and both names (blocks.js moonPhaseList), and under them, as a hint, where the moon comes from.
+// (status-rebake.js resendStatus). Then the Moon phases card: every phase with its picture and both
+// names (blocks.js moonPhaseList), and under them, as a hint, where the moon comes from.
 var MOON_TEXT_WHEN = {key: 'moonSlotLook', ne: 'icon'};
 /**
  * @returns {Object} The Moon phase slot's sheet (sheetOnly).
@@ -888,7 +791,7 @@ function moonSlotSheet() {
         },
         defaultValue: 'short',
         options: [['Short', 'short'], ['Full', 'full']]
-    }, sharedBoldRow('sun'), {type: 'subheader', text: 'Moon phases'}, {
+    }, {type: 'subheader', text: 'Moon phases'}, {
         type: 'staticText',
         textFrom: {resolver: 'moonPhaseList'}
     }, {
@@ -904,7 +807,7 @@ function moonSlotSheet() {
 // the battery the watch draws and its charge as text after it (Icon + text), the text alone
 // (Text) or the battery alone (Icon; slot-text.js batteryLook). The item's setting: every slot
 // that holds the watch battery shows it alike. Every other row shows while text prints, in Text and Icon +
-// text: the drawn battery alone has no text to set or to print bold. The text shows the
+// text: the drawn battery alone has no text to set. The text shows the
 // percentage, which the watch reads itself, the days it has left, which the Muninn app
 // estimates and the phone bakes in (battery-days.js), or both as a pair shaped like the
 // temperature slot's (the Order and Separator rows, status-pair.js formatBatteryPair). The
@@ -943,9 +846,8 @@ var BATTERY_MUNINN_NOTE = 'The slot can show how many days your watch has left. 
     + batteryDays.DAYS_STEPS;
 /**
  * The watch battery slot's dialog: the Muninn note while the days do not show, then its Look
- * and the rows of the looks that print text (what the text shows, the pair's rows, Bold).
- * Built from sheetOf rather than boldSection, whose gate would cover the Look too: here only
- * the rows after it follow the Look.
+ * and the rows of the looks that print text (what the text shows, the pair's rows), which
+ * follow the Look.
  * @returns {Object} The watch battery slot's sheet (sheetOnly).
  */
 function batterySlotSheet() {
@@ -972,21 +874,17 @@ function batterySlotSheet() {
     }, orderRow('battery', [['Percentage first', 'percent'], ['Days left first', 'days']])]
         .concat(separatorRows('battery', '80%', '5d', BATTERY_FIT_HINTS)),
         bothWhen(BATTERY_TEXT_WHEN, PLUGINS_WHEN));
-    var bold = alsoWhen([boldOnlyRow('BatteryPct')], BATTERY_TEXT_WHEN);
-    return sheetOf('BatteryPct', 'Watch battery', note.concat([look], textRows, bold));
+    return sheetOf('BatteryPct', 'Watch battery', note.concat([look], textRows));
 }
 
 /**
  * One slot's Phone battery dialog: the slot's Look (slot-text.js phoneBatteryLook), the
- * phone's icon before its charge or the charge alone, then Bold. The Look is the slot's own
+ * phone's icon before its charge or the charge alone. The Look is the slot's own
  * setting, like its countdown date, so one slot can show the phone's icon and another the
  * charge alone. The engine hands a dialog no word of the slot that opened it, so each slot has
  * a dialog of its own (status-line-catalog.js editSheet), which its Edit button names
- * (blocks.js statusSlotEditSheet). Bold is the item's, one setting for every slot: the two
- * looks are separate wire kinds (18/19), so the Text look can't drive City's bold row, and
- * both KINDS entries share key 'PhoneBattery', so the one mode packs into both cells. Only
- * where the phone can tell its charge on the slot side; the dialog needs no extra gate,
- * because a slot that can't be chosen never opens it.
+ * (blocks.js statusSlotEditSheet). Only where the phone can tell its charge on the slot side;
+ * the dialog needs no extra gate, because a slot that can't be chosen never opens it.
  * @param {string} slotKey The slot's settings key, e.g. 'statusForecastLeft'.
  * @returns {Object} Schema section (sheetOnly).
  */
@@ -995,12 +893,12 @@ function phoneBatterySlotSheet(slotKey) {
         type: 'segmented',
         messageKey: STATUS_LINE_CATALOG.phoneBatteryLookKey(slotKey),
         label: 'Look',
-        // What the dialog does not show: Bold below is every phone battery slot's.
+        // Each slot's own, where most of a slot's settings are every slot's that holds the item.
         hint: 'For this slot only.',
         // 'both': the value a new or deleted bar's slot starts on too (screens.js makeBar).
         defaultValue: STATUS_LINE_CATALOG.PHONE_BATTERY_LOOK_DEFAULT,
         options: [['Icon + text', 'both'], ['Text', 'text']]
-    }, boldOnlyRow('PhoneBattery')], STATUS_LINE_CATALOG.editSheet('phoneBattery', slotKey));
+    }], STATUS_LINE_CATALOG.editSheet('phoneBattery', slotKey));
 }
 
 /**
@@ -1818,12 +1716,25 @@ module.exports = {
         }, {
             // The screens (screens-page.js): one row per screen, what it shows, a ✕ on each
             // flick screen and "+ Add screen". The pinned watch above draws them and opens
-            // each one's editor on a tap (preview-watch.js). aplite has no screens.
+            // each one's editor on a tap (preview-watch.js). aplite has no screens. The list is
+            // a block in the rows' place, so a row can follow it: Bold all values, the card's
+            // last row (the owner, 5 Dec: "there as last option it should enable all bold or
+            // off").
             id: 'screens',
             title: 'Screens',
-            block: 'screensCard',
             showWhen: VIEW_FLICK_WHEN,
-            items: []
+            items: [{type: 'block', block: 'screensCard'}, {
+                // Bold is one setting: every value the status bars and the alerts print shows in
+                // bold, or none but at its warn or danger level, as before (status-thresholds.js
+                // boldAll, which the phone packs into every kind's bold cell). Only where the
+                // watch bolds values (aplite compiles that out).
+                type: 'toggle',
+                messageKey: 'statusBoldAll',
+                label: 'Bold all values',
+                defaultValue: false,
+                hint: 'Values at a warn or danger level are bold either way.',
+                showWhen: THRESHOLD_WHEN
+            }]
         }, {
             // aplite keeps a plain Layout choice: its watch draws one screen, a preset (a
             // stored custom layout or another preset runs as Compact calendar there,
@@ -2217,16 +2128,13 @@ module.exports = {
         // Status bars — only the bars and their slots (the id stays 'watch': links and
         // tests key on it). Where alerts sit at a bar's edges is the Alerts tab's; each
         // bar's Alerts row shows them and opens it. All active bars stay pinned at the top.
-        // First the Bold card (level-rows-schema.js boldValuesSection, the Alerts tab leads with
-        // the same card).
-        id: 'watch', label: 'Status bars', short: 'Status', icon: 'tab-status', sections: [
-            boldValuesSection('statusBold'), {
+        id: 'watch', label: 'Status bars', short: 'Status', icon: 'tab-status', sections: [{
             // Your status bars (screens-page.js barsCard, the owner's pick, 2026-11-09): every bar the
             // watch has, a bar no screen shows too, so any bar can go onto any screen. Each is
             // its name, the screens that show it and its picture, a tap anywhere on it opening the
             // bar's dialog (barDialog below); then New status bar. The reset beside the title puts
             // every slot back (blocks.js resetStatusSlots, which asks first): in view, on every
-            // watch, aplite too, which has slots but no Bold.
+            // watch, aplite too, which has slots.
             id: 'yourBars',
             title: 'Your status bars',
             intro: STATUS_INTRO,
@@ -2344,16 +2252,16 @@ module.exports = {
         goalSlotSheet('Steps', 'Steps', 'Steps per day.', HEALTH_SLOT_WHEN),
         goalSlotSheet('Sleep', 'Sleep', 'Hours of sleep, e.g. 7.5.', HEALTH_SLOT_WHEN),
         goalSlotSheet('Walked distance', 'Distance', 'Distance walked per day.', HEALTH_SLOT_WHEN),
-        // Bold-only dialogs for the level-less slot kinds (one row — plus the display
-        // rows a few kinds add above it: Temp's mode and pair, the units, the date
-        // formats; the batteries lead with their Look). Order and labels mirror the
-        // contract's KINDS appendix (wire ids 8..20), and the phone battery has one dialog
-        // per slot (phoneBatterySheets).
+        // The level-less slot kinds' dialogs: their display rows (Temp's mode and pair, the
+        // units, the date formats; the batteries lead with their Look). Order and labels mirror
+        // the contract's KINDS appendix (wire ids 8..20), and the phone battery has one dialog
+        // per slot (phoneBatterySheets). Calendar week and Heart rate have nothing to set, so
+        // no dialog (blocks.js statusSlotEditSheet offers none).
         // "Temperature slot", not the catalog's "Temperature (actual/feels like)": the
         // parenthetical exists to advertise the choice from the dropdown, and repeating
         // it on the dialog that MAKES the choice is noise.
-        boldSection('Temperature', 'Temp', null, [{
-            // Global per-kind, like the bold modes: one choice covers every slot
+        sheetOf('Temp', 'Temperature', [{
+            // Global per-kind: one choice covers every slot
             // showing temp. The phone bakes the slot text from it (status-lines.js
             // formatValue) and it rides renderSignature(), so a change re-bakes
             // without waiting for the next fetch. 'both' prints the pair the rows
@@ -2388,7 +2296,7 @@ module.exports = {
                     + 'slot, only short pairs like 8°' + STATUS_PAIR.SEPARATORS[
                         STATUS_PAIR.defaultSeparator('temp')].mid + '6° fit.'
             })])),
-        boldSection('Air pressure (hPa)', 'Pressure', null,
+        sheetOf('Pressure', 'Air pressure (hPa)',
             [unitRow('pressureSlotUnit', '1013hPa', '1013')]),
         // The sun and moon slots' dialogs: the Sun's for Sunrise/sunset and Day length, each
         // slot's own, the Moon phase's its own (sunSlotSheet, moonSlotSheet).
@@ -2404,7 +2312,7 @@ module.exports = {
         // renderSignature entry. Option labels are fixed samples (7 Sep 2026),
         // not today's date: they are format examples, and static strings keep the
         // lists deterministic under test.
-        boldSection('Date', 'Date', null, [{
+        sheetOf('Date', 'Date', [{
             type: 'radio',
             messageKey: 'dateSlotMonthFormat',
             label: 'Date format with calendar',
@@ -2429,10 +2337,9 @@ module.exports = {
             // list shows exactly what the watch will print (blocks.js).
             optionsFrom: {resolver: 'dateFullFormatOptions'}
         }]),
-        boldSection('Calendar week', 'Week'),
         // The city's own row: the current weather's icon before its name (slot-text.js
         // cityIcon), on by default.
-        boldSection('City', 'City', null, [{
+        sheetOf('City', 'City', [{
             type: 'toggle',
             messageKey: 'citySlotIcon',
             label: 'Weather icon',
@@ -2441,23 +2348,21 @@ module.exports = {
         }]),
         // 'd' is a unit like any other here — the countdown reads '5d' today, and
         // dropping it buys a character back on a crowded bar.
-        boldSection('Date countdown', 'Countdown', null,
+        sheetOf('Countdown', 'Date countdown',
             [unitRow('countdownSlotUnit', '5d', '5')]),
-        boldSection('Heart rate', 'Hr', HR_SLOT_WHEN),
         // The watch battery's dialog: its Look, then what its text shows and how
         // (batterySlotSheet).
         batterySlotSheet(),
-        // Dew point shares temperature's degree sign and its reasoning, and its Bold with Humidity.
-        boldSection('Dew point', 'Dew', null, [unitRow('dewSlotUnit', '12°', '12')])
+        // Dew point shares temperature's degree sign and its reasoning.
+        sheetOf('Dew', 'Dew point', [unitRow('dewSlotUnit', '12°', '12')])
         // The phone battery's dialogs, one per slot, in the place of the one dialog per item
         // the other kinds have: its Look is each slot's own (phoneBatterySlotSheet).
         ].concat(phoneBatterySheets(), [
         // The weather condition slot's dialog: its Look (slot-text.js conditionLook) and the
         // length of its Name (conditionName, hidden while the Look shows no name), which every
-        // condition slot shares, then Bold like every text slot (kind 20, whose cell rides the
-        // alerts byte: status-wire.js boldCell). Opened by the slot's Edit button (blocks.js
-        // statusSlotEditSheet), not on aplite, which has no slot dialogs.
-        boldSection('Weather condition', 'Condition', null, [{
+        // condition slot shares, then the Every condition card. Opened by the slot's Edit button
+        // (blocks.js statusSlotEditSheet), not on aplite, which has no slot dialogs.
+        sheetOf('Condition', 'Weather condition', [{
             type: 'segmented',
             messageKey: 'conditionSlotLook',
             label: 'Look',
@@ -2480,17 +2385,17 @@ module.exports = {
             },
             defaultValue: 'auto',
             options: [['Auto', 'auto'], ['Full', 'full'], ['Short', 'short']]
-        }], [{type: 'subheader', text: 'Every condition'}, {
+        }, {type: 'subheader', text: 'Every condition'}, {
             // Every condition the slot shows, with its icon, full name and short form, as a
             // reference card under the settings (blocks.js conditionList draws it).
             type: 'staticText',
             textFrom: {resolver: 'conditionList'}
         }])
-        // The five weather slots that take the Temperature's, the Dew point's or the Weather
-        // condition's Bold, each with a dialog of its own (sharingSlotSheets).
+        // The three weather slots that draw the Temperature's, the Dew point's or the Weather
+        // condition's glyph, each with a dialog of its own (sharingSlotSheets).
         ], sharingSlotSheets(),
         // The Plugin value's dialog, which each slot opens for itself (sheetArgs): the plugin,
-        // its value, its Look, its icon, how often it is read and Bold (plugin-value-schema.js).
+        // its value, its Look, its icon and how often it is read (plugin-value-schema.js).
         // Last, as its kind is (status-thresholds.js KINDS). Then the app slots' dialogs, each a
         // Plugin value slot with its app fixed, which each slot opens for itself too
         // (app-slots-schema.js).
@@ -2506,18 +2411,16 @@ module.exports = {
         // edge shows it. Every row opens its alert's dialog, which leads with its Shows on
         // card (per bar, Left or Right). aplite has no Alerts (ON_DEMAND_WHEN), so the
         // whole tab is env-hidden there.
-        // The tab's cards and the dialogs behind them (alerts-schema.js): Bold, About alerts
+        // The tab's cards and the dialogs behind them (alerts-schema.js): About alerts
         // with its reset, System info and Weather alerts, then every bar's side lists' hidden
         // items and the alert dialogs, in the tab's order — Battery, Bluetooth, Quiet time,
         // Sleep, rain, then one per metric alert kind holding its Shows on grid, levels,
-        // Look, Bold and Days (the levels' one home). Some of their keys have an earlier copy
-        // on the Status bars tab: vibe and btIcons in aplite's Watch Status Bar, Bold values
-        // (statusBoldAll) in its Bold card, and each metric kind's Bold in its slot's dialog.
+        // Look and Days (the levels' one home). Two of their keys have an earlier copy
+        // on the Status bars tab: vibe and btIcons in aplite's Watch Status Bar.
         // For a key with two items the engine's findItem answers the LAST one in schema order:
         // its onChange (setValue, a text field's commit), its default for a reset
         // (defaultAsStored) and a searchSelect's options. So this tab's copies own those
-        // keys. The copies agree on all of them today (one builder makes both Bold copies:
-        // boldValuesSection, kindBoldRow), so the order binds nothing yet; check findItem's
+        // keys. The copies agree on both today, so the order binds nothing yet; check findItem's
         // readers before moving this tab ahead of the Status bars tab.
         id: 'alerts', label: 'Alerts', icon: 'tab-alerts', showWhen: ON_DEMAND_WHEN,
         sections: alertsSchema.cardSections().concat(alertsSchema.sheetSections())

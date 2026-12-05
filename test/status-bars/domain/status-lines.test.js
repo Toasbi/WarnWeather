@@ -676,9 +676,9 @@ test('dew point packs as TEXT under its own icon id, on aplite too', () => {
   }
 });
 
-// --- The five weather slots from the Provider's other readings ---------------
+// --- The three weather slots from the Provider's other readings --------------
 // Today's high and low (day-peaks.js TEMP_DAY_RANGE, °F), the humidity now, and this hour's
-// chance and amount of precipitation and cloud cover: '--' wherever the Provider sends none.
+// amount of precipitation: '--' wherever the Provider sends none.
 const WX_DEG = '\u00B0';
 const WX_C = { temperatureUnits: 'c' };
 // A TEMP_DAY_RANGE fetched on NOW's day: its pairs and the midnights that end them.
@@ -737,23 +737,19 @@ test('Today\'s high and low shows the pair of the bake\'s own day, tomorrow\'s m
     catalog.MARK_HIGH + '-12' + catalog.MARK_LOW + '-20', 'a pair too long for the mark even with no separator: without it');
 });
 
-test('Humidity, Chance of precipitation and Cloud cover print a whole percentage; -- without one', () => {
+test('Humidity prints a whole percentage; -- without one', () => {
   const at = (code, payload) => statusLines.formatValue(code, payload, WX_C, 'statusForecastLeft', 8);
   assert.equal(at('humidity', { CURRENT_HUMIDITY: 83.4 }), '83%');
   assert.equal(at('humidity', { CURRENT_HUMIDITY: 100 }), '100%');
-  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 40, PRECIP_TREND_UINT8: [90] }), '40%',
-    'this hour\'s (forecast-model.js), never the graph\'s series');
-  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 0 }), '0%');
-  assert.equal(at('cloud', { CURRENT_CLOUD: 74.6, CLOUD_TREND: [10] }), '75%');
   [{}, { CURRENT_HUMIDITY: null }, { CURRENT_HUMIDITY: NaN }].forEach((payload) => {
     assert.equal(at('humidity', payload), '--', 'Yandex sends none');
   });
-  [{}, { CURRENT_RAIN_CHANCE: null, PRECIP_TREND_UINT8: [0] }].forEach((payload) => {
-    assert.equal(at('rainChance', payload), '--', 'Met.no outside the Nordics sends none, which the graph draws as 0');
-  });
-  [{}, { CURRENT_CLOUD: null }].forEach((payload) => {
-    assert.equal(at('cloud', payload), '--', JSON.stringify(payload));
-  });
+  // The Chance of precipitation and the Cloud cover are no slots: their codes have no text of
+  // their own, whatever a payload holds.
+  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 40, PRECIP_TREND_UINT8: [90] }), '--');
+  assert.equal(at('cloud', { CURRENT_CLOUD: 74.6, CLOUD_TREND: [10] }), '--');
+  assert.deepEqual(['CURRENT_RAIN_CHANCE', 'CURRENT_CLOUD'].filter((key) => statusLines.SOURCE_KEYS.indexOf(key) !== -1),
+    [], 'nor does the status snapshot keep them');
 });
 
 test('Precipitation amount prints this hour\'s mm to a tenth; -- for a weather model with none', () => {
@@ -780,26 +776,31 @@ function slotOfLine(bytes, index) {
     text: Buffer.from(bytes.slice(off + 3, off + 3 + bytes[off + 2])).toString('utf8') };
 }
 
-test('the five weather slots pack as TEXT under the glyph whose Bold they take; none on aplite', () => {
-  const settings = { statusRadarLeft: 'highLow', statusRadarMid: 'humidity', statusRadarRight: 'rainChance',
+test('the three weather slots pack as TEXT under the glyph whose Bold they take; none on aplite', () => {
+  const settings = { statusRadarLeft: 'highLow', statusRadarMid: 'humidity', statusRadarRight: 'rainAmount',
     temperatureUnits: 'c' };
-  const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, CURRENT_RAIN_CHANCE: 30,
-    CURRENT_RAIN_AMOUNT: 2, CURRENT_CLOUD: 60 };
+  const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, CURRENT_RAIN_AMOUNT: 2 };
   const env = { platform: 'emery', color: true, health: true, radar: true, highLow: true };
   const line = (s, onWatch) => {
     const bytes = statusLines.packLine(catalog.LINES[1], payload, s, onWatch || env, null, bakeEnv(NOW));
     return [0, 1, 2].map((i) => slotOfLine(bytes, i));
   };
-  assert.deepEqual(line(settings), [{ kind: K.TEXT, icon: I.TEMP, text: catalog.MARK_HIGH + '21|' + catalog.MARK_LOW + '11' },
-    { kind: K.TEXT, icon: I.DEWPOINT, text: '56%' }, { kind: K.TEXT, icon: I.COND_RAIN, text: '30%' }]);
-  assert.deepEqual(line(Object.assign({}, settings, { statusRadarLeft: 'rainAmount', statusRadarMid: 'cloud',
+  const pair = catalog.MARK_HIGH + '21|' + catalog.MARK_LOW + '11';
+  assert.deepEqual(line(settings), [{ kind: K.TEXT, icon: I.TEMP, text: pair },
+    { kind: K.TEXT, icon: I.DEWPOINT, text: '56%' }, { kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' }]);
+  assert.deepEqual(line(Object.assign({}, settings, { statusRadarLeft: 'rainAmount', statusRadarMid: 'humidity',
     statusRadarRight: 'highLow' })), [{ kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' },
-    { kind: K.TEXT, icon: I.COND_CLOUD, text: '60%' }, { kind: K.TEXT, icon: I.TEMP, text: catalog.MARK_HIGH + '21|' + catalog.MARK_LOW + '11' }]);
+    { kind: K.TEXT, icon: I.DEWPOINT, text: '56%' }, { kind: K.TEXT, icon: I.TEMP, text: pair }]);
+  // The Chance of precipitation and the Cloud cover are no slots: a slot that still holds one packs
+  // Empty, as the watch showed it before the migration emptied it.
+  assert.deepEqual(line(Object.assign({}, settings, { statusRadarLeft: 'rainChance', statusRadarMid: 'cloud' })),
+    [{ kind: K.EMPTY, icon: I.NONE, text: '' }, { kind: K.EMPTY, icon: I.NONE, text: '' },
+      { kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' }]);
   // Today's high and low only on the Pebble Time 2: elsewhere its slot packs empty.
   const basalt = line(settings, { platform: 'basalt', color: true, health: true, radar: true, highLow: false });
   assert.deepEqual(basalt[0], { kind: K.EMPTY, icon: I.NONE, text: '' });
   assert.deepEqual(basalt.slice(1), [{ kind: K.TEXT, icon: I.DEWPOINT, text: '56%' },
-    { kind: K.TEXT, icon: I.COND_RAIN, text: '30%' }]);
+    { kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' }]);
   const aplite = statusLines.packLine(catalog.LINES[1], payload, settings,
     { platform: 'aplite', color: false, health: false }, null, bakeEnv(NOW));
   assert.deepEqual(aplite, [K.EMPTY, I.NONE, 0, K.EMPTY, I.NONE, 0, K.EMPTY, I.NONE, 0]);

@@ -91,10 +91,15 @@ const settingsSchema = z
     // missing here is stripped and silently lost). z.string(), not z.enum: an old or migrated
     // blob can hold a bold mode this build's picker no longer offers, and a stricter
     // type would reject the whole event over one cosmetic setting.
+    // The phone battery slot's Bold and the weather condition slot's (kind 20): only the apps
+    // before 3.5.0 send them. Bold all values took their place (statusBoldAll below), and the
+    // ingest keeps them so those apps' rows still carry them.
     threshPhoneBatteryBoldMode: z.string().optional(),
-    // The weather condition slot's Bold (kind 20). DEPLOY-ORDERING: ship this function
-    // before the app release that sends it, or the strip step drops it silently.
     threshConditionBoldMode: z.string().optional(),
+    // Bold all values (3.5.0): every value the status bars and the alerts print shows in bold,
+    // or only a value at its warn or danger level. Absent on aplite. DEPLOY-ORDERING: ship this
+    // function before the app release that sends it, or the strip step drops it silently.
+    statusBoldAll: z.boolean().optional(),
     dayNightShading: z.boolean().optional(),
     healthMode: z.enum(['off', 'status', 'all', 'slot']).optional(),
     fetchIntervalMin: z.number().int().positive().optional(),

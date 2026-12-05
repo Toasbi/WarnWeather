@@ -342,8 +342,8 @@ function mapForecast(provider, hourly, observed) {
     var current = observed || currentFromHour(slots[0], fetchFeels);
     var mapped = {
         tempTrend: slots.map(function(e) { return celsiusToFahrenheit(e.temperature); }),
-        // An hour Brightsky names no chance for is null, as Met.no's: the graph draws it as 0,
-        // the Chance of precipitation slot as unknown (buildPayload).
+        // An hour Brightsky names no chance for is null, as Met.no's: the graph draws it as 0
+        // (buildPayload).
         precipTrend: following.map(function(e) {
             return e && typeof e.precipitation_probability === 'number' ? e.precipitation_probability / 100 : null;
         }),
@@ -352,9 +352,6 @@ function mapForecast(provider, hourly, observed) {
         gustTrend: following.map(function(e) { return (e && e.wind_gust_speed) || 0; }), // Brightsky wind_gust_speed is km/h
         pressureTrend: slots.map(function(e) { return e.pressure_msl || 0; }), // Brightsky pressure_msl is sea-level hPa; 0 → forecast-series rejects the series
         cloudTrend: slots.map(function(e) { return e.cloud_cover || 0; }), // Brightsky cloud_cover is total %
-        // The Cloud cover slot's: slot 0's, the hour the graph's first slot draws; a gap in the
-        // forecast is none (adoptMapped), where the line draws a clear sky.
-        currentCloud: slots[0].cloud_cover,
         // Dew point rides along free: Brightsky returns the full field set, so
         // this is the same value hourFeels already reads. Ungated by fetchFeels
         // — the dew slot is independent of the feels curve and costs no math.

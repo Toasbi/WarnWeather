@@ -3,9 +3,8 @@
 // of schema.js like plugin-value-schema.js. Each app slot is a Plugin value slot with its app fixed,
 // so its dialog keeps the Plugin value's Look and Icon rows (plugin-value-schema.js cardItems), on
 // the same settings of the slot, first (canvas round 40). Then a card of the app's own: its rows and
-// a Show row whose chips are the slot as the watch writes it (app-slots-page.js appCard), and the
-// rest under More options: the Bold the app slots share with the Plugin value (status-thresholds.js
-// KINDS 'pluginValue'; status-line-catalog.js boldKind). Then, for an app WarnWeather reads on a
+// a Show row whose chips are the slot as the watch writes it (app-slots-page.js appCard). Then, for
+// an app WarnWeather reads on a
 // schedule, its Updates, the app's plugin's (plugin-value-slots.js EVERY_KEY; a page-only row that
 // app-slots-page.js fills at every render). While the phone lists its plugins without the app's, the
 // app's card says where to get it, and the rest goes (when resolver 'appSlotMissing'). An app with
@@ -27,12 +26,11 @@ var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var appSlots = require('../../status-bars/domain/app-slots.js');
 var nextEvent = require('../../status-bars/domain/next-event.js');
 var gates = require('../settings/schema-gates.js');
-var boldOnlyRow = require('../alerts/level-rows-schema.js').boldOnlyRow;
 var pluginValueSchema = require('./plugin-value-schema.js');
 
 /**
- * An app slot's dialog: Look and Icon, the app's card, Bold under More options, and its Updates
- * where WarnWeather reads its app on a schedule (APPS every).
+ * An app slot's dialog: Look and Icon, the app's card, and its Updates where WarnWeather reads its
+ * app on a schedule (APPS every).
  * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf: a slot
  *   dialog's envelope (gated where the watch has slot dialogs).
  * @param {string} code The app slot's item code (status-line-catalog.js), e.g. 'stock'.
@@ -42,22 +40,16 @@ var pluginValueSchema = require('./plugin-value-schema.js');
 function appDialog(sheetOf, code) {
     var item = catalog.byCode(code);
     var app = appSlots.appOf(code);
-    var keys = catalog.pluginValueKeys('@');
     var slot = {slotKey: '@'};
     // Everything but the app's card, while the phone lists its plugins without the app's.
     var there = {not: {when: 'appSlotMissing', args: slot}};
-    var bold = gates.alsoWhen([boldOnlyRow('PluginValue', {hintFrom: {resolver: 'pluginValueBoldHint'}})],
-        {key: keys.look, ne: 'icon'});
-    var items;
-    var dialog;
-    bold[0].more = true;
-    items = gates.alsoWhen(pluginValueSchema.cardItems().slice(0, 2), there).concat(
+    var items = gates.alsoWhen(pluginValueSchema.cardItems().slice(0, 2), there).concat(
         [{type: 'subheader', text: item.label}],
         gates.alsoWhen(app.lead ? [leadRow(slot, app.lead)] : [], there),
         [{type: 'block', block: 'appSlotCard', blockArgs: slot}],
-        gates.alsoWhen(ROWS[code] ? ROWS[code]() : [], there), gates.alsoWhen(bold, there),
+        gates.alsoWhen(ROWS[code] ? ROWS[code]() : [], there),
         app.every && app.updates !== false ? gates.alsoWhen(updatesCard(slot, app.every), there) : []);
-    dialog = sheetOf(item.sheet, item.label, items, catalog.editSheet(code));
+    var dialog = sheetOf(item.sheet, item.label, items, catalog.editSheet(code));
     dialog.sheetArgs = catalog.everySlotKey();
     return dialog;
 }

@@ -343,14 +343,12 @@
         P.icons.register('moon', ICONS.moon);
         P.icons.register('temp', ICONS.temp);
         P.icons.register('dew', ICONS.dew);
-        // The five weather slots draw the glyph of the item whose Bold they take
-        // (status-line-catalog.js boldKind): the thermometer, the droplets, the rain alert's
-        // rain cloud for the precipitation's chance and amount, and the cloud.
+        // The three weather slots draw the glyph of the item whose kind they take
+        // (status-line-catalog.js boldKind): the thermometer, the droplets, and the rain alert's
+        // rain cloud for the precipitation amount.
         P.icons.register('highLow', ICONS.temp);
         P.icons.register('humidity', ICONS.dew);
-        P.icons.register('rainChance', ICONS.rain);
         P.icons.register('rainAmount', ICONS.rain);
-        P.icons.register('cloud', CONDITION.svg('CLOUD'));
         P.icons.register('countdown', ICONS.countdown);
         P.icons.register('phoneBattery', ICONS.phoneBattery);
         P.icons.register('distance', ICONS.distance);

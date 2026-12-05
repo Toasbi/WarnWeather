@@ -13,7 +13,9 @@
 //                                 left and then its middle); '-' for none ticked.
 //                       replace   '0' or '1': Replace slot text (on by default).
 //                       seconds   Show seconds: 'n' Never, 'm' Last minute, 'a' Always.
-//                       bold      '1': Bold.
+//                       bold      Retired: Bold is one setting (status-thresholds.js boldAll).
+//                                 Kept empty: a '1' an earlier build stored reads nothing, and the
+//                                 settings migration empties it (withoutBold).
 //                       to        Count down to: the property counted to (the kind's `to`).
 //                       lead      Show when: the minutes before the time it shows from.
 //                       whileOn   While it's on, for a kind with an end: 'left', 'end', 'hide'.
@@ -48,6 +50,8 @@
     var FIELD_SEP = '!';
     var FIELDS = ['off', 'showIn', 'replace', 'seconds', 'bold', 'to', 'lead', 'whileOn', 'check', 'every', 'days',
         'hours', 'flick'];
+    /** The retired Bold field's place among them (withoutBold). */
+    var BOLD_AT = FIELDS.indexOf('bold');
 
     /** After a flick, as the field keeps it: Icon's code; anything else reads as Keep. */
     var FLICK_ICON = 'i';
@@ -245,7 +249,6 @@
      *   the order ticked; none for no slot ticked.
      * @property {boolean} replace Replace slot text.
      * @property {string} seconds Show seconds (countdown-wire.js SECONDS key).
-     * @property {boolean} bold Bold.
      * @property {Object} to Count down to: one of the kind's `to`.
      * @property {?number} lead Show when's minutes before; null for While it's active.
      * @property {?string} whileOn While it's on, for a kind with an end; null for none.
@@ -287,7 +290,6 @@
             showIn: showIn || kind.showIn.map(function (one) { return { bar: one.bar, slots: one.slots.slice() }; }),
             replace: f.replace !== '0',
             seconds: Object.prototype.hasOwnProperty.call(SECONDS, f.seconds) ? SECONDS[f.seconds] : SECONDS_DEFAULT,
-            bold: f.bold === '1',
             to: plugins.toOf(kind, f.to) || kind.to[0],
             lead: kind.lead === null ? null : f.lead ? numberIn(f.lead, 1, plugins.LEAD_MAX) || kind.lead : kind.lead,
             whileOn: kind.end ? (plugins.WHILE_ON.indexOf(f.whileOn) !== -1 ? f.whileOn : plugins.WHILE_ON[0]) : null,
@@ -341,7 +343,7 @@
             formatShowIn(countdown.showIn) === formatShowIn(defaults.showIn) ? '' : formatShowIn(countdown.showIn),
             countdown.replace ? '' : '0',
             countdown.seconds === SECONDS_DEFAULT ? '' : SECONDS_CODES[countdown.seconds],
-            countdown.bold ? '1' : '',
+            '',
             countdown.to.id === defaults.to.id ? '' : countdown.to.id,
             countdown.lead === defaults.lead ? '' : String(countdown.lead),
             countdown.whileOn === defaults.whileOn ? '' : countdown.whileOn,
@@ -352,6 +354,21 @@
                 : countdown.hours.map(function (r) { return hhmm(r[0]) + '-' + hhmm(r[1]); }).join('.'),
             countdown.flick === 'icon' && kind.flick ? FLICK_ICON : ''
         ];
+        while (fields.length && fields[fields.length - 1] === '') { fields.pop(); }
+        return fields.join(FIELD_SEP);
+    }
+
+    /**
+     * A countdown's setting without the Bold of its own an earlier build kept (the retired 'bold'
+     * field emptied, the empty fields at the end left out, as formatFields writes it).
+     * @param {*} stored Its setting (countdown<Kind>) as stored.
+     * @returns {*} The setting without it: the same string where it holds none, and anything but a
+     *   string as it is.
+     */
+    function withoutBold(stored) {
+        var fields = typeof stored === 'string' ? stored.split(FIELD_SEP) : [];
+        if (!fields[BOLD_AT]) { return stored; }
+        fields[BOLD_AT] = '';
         while (fields.length && fields[fields.length - 1] === '') { fields.pop(); }
         return fields.join(FIELD_SEP);
     }
@@ -410,6 +427,7 @@
         countdownsOf: countdownsOf,
         ownSettings: ownSettings,
         formatFields: formatFields,
+        withoutBold: withoutBold,
         wanted: wanted,
         isBigAlert: isBigAlert,
         flickOf: flickOf

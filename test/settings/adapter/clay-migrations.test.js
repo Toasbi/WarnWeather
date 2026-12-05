@@ -1995,7 +1995,9 @@ test('the ledger order and marker policies are pinned: a released entry never mo
     ['v3.3.0_battery_slots_merge_migration', 'now', true],
     ['v3.5.0_plugin_value_slots_migration', 'now', true],
     ['v3.7.0_plugin_value_text_migration', 'now', true],
-    ['v3.5.0_app_slots_migration', 'now', true]
+    ['v3.5.0_app_slots_migration', 'now', true],
+    ['v3.5.0_retired_weather_slots_migration', 'now', true],
+    ['v3.5.0_bold_all_values_migration', 'now', true]
   ]);
 });
 
@@ -2081,7 +2083,8 @@ test('every reset-safe entry, and no other, is marked by Reset watchface', () =>
     'v2.0.1_alert_defaults_migration', 'v2.7.0_slot_defaults_migration',
     'v3.3.0_city_slot_icon_migration', 'v3.3.0_battery_slots_merge_migration',
     'v3.5.0_plugin_value_slots_migration', 'v3.7.0_plugin_value_text_migration',
-    'v3.5.0_app_slots_migration']);
+    'v3.5.0_app_slots_migration', 'v3.5.0_retired_weather_slots_migration',
+    'v3.5.0_bold_all_values_migration']);
   const L = loadLedger({ theme: 'dark' });
   L.claySettings.resetAll(L.clayMigrations.RESET_SAFE_MARKERS);
   REGISTRY.forEach((e) => assert.equal(L.store[e.key], e.markOnReset ? '1' : undefined, e.key));

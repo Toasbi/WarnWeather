@@ -71,7 +71,8 @@ test('a slot that read an app\'s plugin hourly before 3.5.0 still does, moved or
   [{}, { pluginValueEvery: '60' }].forEach((every) => {
     [['finance/stock/price', 'stock'], ['finance/index/price', 'pluginValue']].forEach(([id, code]) => {
       const blob = Object.assign({ statusTopLeft: 'pluginValue', pluginValuePlugin: STOCKS, pluginValueId: id }, every);
-      registry.slice(-3).forEach((entry) => entry.run(blob, {}));
+      const from = registry.findIndex((entry) => entry.key === KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
+      registry.slice(from).forEach((entry) => entry.run(blob, {}));
       assert.equal(blob.statusTopLeft, code, id);
       assert.deepEqual(reads(blob), [['statusTopLeft', STOCKS + '/' + id, '60']], JSON.stringify(every) + ': ' + id);
     });
@@ -141,9 +142,8 @@ test('every slot of every bar moves, once', () => {
   assert.deepEqual(blob, once);
 });
 
-test('the ledger runs it last, after the move onto values, marks it at once and counts it reset-safe', () => {
+test('the ledger runs it right after the move onto values, marks it at once and counts it reset-safe', () => {
   const at = registry.findIndex((entry) => entry.key === KEYS.APP_SLOTS_MIGRATION_KEY);
-  assert.equal(at, registry.length - 1);
   assert.equal(registry[at].key, 'v3.5.0_app_slots_migration');
   assert.equal(registry[at - 1].key, KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY);
   assert.equal(registry[at].run, move);
@@ -153,7 +153,8 @@ test('the ledger runs it last, after the move onto values, marks it at once and 
 test('an install from before 3.5.0 whose Plugin value slot showed a share price shows it in a Stock slot', () => {
   const blob = { statusTopLeft: 'pluginValue', pluginValuePlugin: STOCKS, pluginValueId: 'finance/stock/price',
     pluginValueEvery: '30' };
-  registry.slice(-3).forEach((entry) => entry.run(blob, {}));
+  const from = registry.findIndex((entry) => entry.key === KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
+  registry.slice(from).forEach((entry) => entry.run(blob, {}));
   assert.equal(blob.statusTopLeft, 'stock');
   assert.deepEqual(statusLines.wantedPluginValues(blob, { platform: 'basalt' }).map((slot) => [slot.slotKey,
     slot.source.key, slot.every]), [['statusTopLeft', STOCKS + '/finance/stock/price', '30']]);

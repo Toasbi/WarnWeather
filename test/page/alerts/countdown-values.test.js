@@ -1,8 +1,8 @@
 // test/page/alerts/countdown-values.test.js — a countdown dialog's Values card on the settings page
 // (countdown-schema.js valuesCard, countdown-page.js): the kind's presets as radio buttons, and
 // under More options Count down to, the text card's Look, Icon and Alert text (the Plugin value
-// page's text card, which the countdown owns: plugin-value-page.js addOwner), Show seconds and
-// Bold. A preset that names its time sets Count down to; the others count down to what it holds,
+// page's text card, which the countdown owns: plugin-value-page.js addOwner) and Show seconds. A
+// preset that names its time sets Count down to; the others count down to what it holds,
 // and Count down to takes the text card along. The card's More options open by themselves for a
 // countdown of the user's own, and Remove countdown puts the card back.
 'use strict';
@@ -112,8 +112,8 @@ function countTo(S, id, to) {
   page.fieldPicked(S, '', to, EMERY, key + 'CountTo', { key: key, field: 'to' });
 }
 
-test('the Values card: the presets as radio buttons, then under More options Count down to, Look, Icon, Alert text, '
-  + 'Show seconds and Bold', () => {
+test('the Values card: the presets as radio buttons, then under More options Count down to, Look, Icon, Alert text '
+  + 'and Show seconds', () => {
   const p = dialog('calendar');
   let html = p.modal.innerHTML;
   inOrder(html, ['>Disable<', '>Values<', '<div role="radiogroup" aria-label="Presets">',
@@ -125,7 +125,8 @@ test('the Values card: the presets as radio buttons, then under More options Cou
   inOrder(html, ['aria-label="Presets"', '<div class="lbl">Count down to</div>',
     'Next event starts. Skips all-day events.', '<div class="lbl">Look</div>', '<div class="lbl">Icon</div>',
     'aria-label="Alert text"', '<div class="lbl">Show seconds</div>', page.SECONDS_HINTS.lastMinute,
-    '<div class="lbl">Bold</div>', 'Fewer options', '>Show in<']);
+    'Fewer options', '>Show in<']);
+  assert.ok(!html.includes('<div class="lbl">Bold</div>'), 'Bold is one setting, Bold all values');
   assert.ok(html.includes('data-k="countdownCalendarPluginValueLook" data-v="both"'));
   // A kind with several times lists them; its hint is what it skips, where it skips any.
   assert.deepEqual(page.toOptions({}, EMERY, { key: 'countdownFlights' }),
@@ -225,26 +226,22 @@ test('Count down to keeps a text of your own, its time moved to the new one unle
   assert.equal(JSON.stringify(both), before);
 });
 
-test('Show seconds and Bold are the countdown\'s, packed in its setting; each choice says what it does', () => {
+test('Show seconds is the countdown\'s, packed in its setting; each choice says what it does', () => {
   const p = dialog('timer');
   p.openAllMore('modal');
   p.tapSegment('countdownTimerSeconds', 'always', 'modal');
   assert.ok(p.modal.innerHTML.includes(page.SECONDS_HINTS.always));
-  p.tapSegment('countdownTimerBold', 'always', 'modal');
-  assert.ok(p.modal.innerHTML.includes('The alert text shows in bold.'));
   assert.equal(kept(p.S, 'timer').seconds, 'always');
-  assert.equal(kept(p.S, 'timer').bold, true);
   p.doneDialog();
   assert.equal(p.stored().countdownTimer, settings.formatFields(kept(p.S, 'timer')));
   assert.equal(p.stored().countdownTimerSeconds, undefined, 'the rows are the page\'s');
   ['never', 'lastMinute', 'always'].forEach((choice) =>
     assert.equal(page.secondsHint({}, EMERY, { value: choice }), page.SECONDS_HINTS[choice], choice));
   assert.equal(page.secondsHint({}, EMERY, { value: 'nope' }), null);
-  assert.equal(page.boldHint({}, EMERY, { value: 'off' }), null);
-  // A choice the rows don't offer changes nothing.
+  // A choice the rows don't offer changes nothing, nor a field the countdown no longer has.
   const S = {};
   page.fieldPicked(S, '', 'sometimes', EMERY, 'countdownTimerSeconds', { key: 'countdownTimer', field: 'seconds' });
-  page.fieldPicked(S, '', 'on', EMERY, 'countdownTimerBold', { key: 'countdownTimer', field: 'bold' });
+  page.fieldPicked(S, '', 'always', EMERY, 'countdownTimerBold', { key: 'countdownTimer', field: 'bold' });
   assert.deepEqual(S, {});
 });
 
@@ -389,7 +386,7 @@ test('More options open by themselves for a countdown of your own; Show in\'s wh
   const flights = plugins.kindOf('flights');
   assert.equal(own(packed('flights', (c) => { c.to = plugins.toOf(flights, 'arrives_at'); })), true, 'another time');
   assert.equal(own(packed('flights', (c) => { c.seconds = 'always'; })), true, 'Show seconds');
-  assert.equal(own(packed('flights', (c) => { c.bold = true; })), true, 'Bold');
+  assert.equal(own({ countdownFlights: '!!!!1' }), false, 'the Bold an earlier build kept reads nothing');
   assert.equal(own(packed('flights', (c) => { c.lead = 45; })), false, 'not Show when: its card is another');
   const preset = {};
   page.presetPicked('countdownFlights/2', preset);

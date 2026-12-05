@@ -97,13 +97,11 @@ test('the values of the moment are the readings whose key holds no hours', () =>
   });
 });
 
-test('the cloud cover carries its cover now beside its hours; every other reading is one key', () => {
-  assert.deepEqual(readings.keysOf('cloud'), ['cloudTrend', 'currentCloud']);
-  assert.equal(readings.keyOf('cloud'), 'cloudTrend', 'its hours, which a fill is held to');
-  assert.deepEqual(readings.keysOf(['dew', 'cloud', 'pressure']), ['dewTrend', 'cloudTrend', 'currentCloud',
-    'pressureTrend']);
-  assert.equal(forecastModel.HOURLY_KEYS.indexOf('currentCloud'), -1, 'a value of the moment');
-  readings.READINGS.filter((r) => r.id !== 'cloud').forEach((r) => {
+test('every reading is one key, the cloud cover its hours alone', () => {
+  assert.deepEqual(readings.keysOf('cloud'), ['cloudTrend']);
+  assert.equal(readings.keyOf('cloud'), 'cloudTrend');
+  assert.deepEqual(readings.keysOf(['dew', 'cloud', 'pressure']), ['dewTrend', 'cloudTrend', 'pressureTrend']);
+  readings.READINGS.forEach((r) => {
     assert.deepEqual(readings.keysOf(r.id), [r.key], r.id);
   });
 });

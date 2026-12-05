@@ -45,9 +45,8 @@ function pluginValueOffered(env) {
 /**
  * Where the status lists offer the sun and moon slots worked out on the phone (status-line-catalog.js
  * 'dayLength' and 'moon'), Sunrise/sunset's Shows and the weather slots from the Provider's
- * other readings ('humidity', 'rainChance', 'rainAmount' and 'cloud'), whose rule is the
- * same: every watch but aplite. Today's high and low ('highLow') is the Pebble Time 2's alone, so
- * the tip leaves it out.
+ * other readings ('humidity' and 'rainAmount'), whose rule is the same: every watch but aplite.
+ * Today's high and low ('highLow') is the Pebble Time 2's alone, so the tip leaves it out.
  * @param {?Object} env The page's env.
  * @returns {boolean}
  */
@@ -90,18 +89,17 @@ var TIPS = [
         since: '3.5.0',
         title: 'New weather, sun, and moon slots',
         // The weather slots from the Provider's other readings, in the slot lists' Weather
-        // group: Humidity, Chance of precipitation, Precipitation amount and
-        // Cloud cover (status-line-catalog.js), not Today's high and low, the Pebble Time 2's
-        // alone. The slots the phone works out from the clock and the
+        // group: Humidity and Precipitation amount (status-line-catalog.js), not Today's high and
+        // low, the Pebble Time 2's alone. The slots the phone works out from the clock and the
         // place (status-bars/domain/sky-slots.js), in the slot lists' Sun and moon group: Moon
         // phase, Day length, and Sunrise/sunset in its Shows Dawn and dusk or Both. And the On demand
         // Moon phase item (status-bars/domain/moon-item.js), on no bar until the user places it from
         // the Alerts tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the
         // Alerts tab is, which is where the slots are: every watch but aplite (platform.js
         // isOnDemandPlatform). Show me opens the Status bars tab.
-        html: 'Status bars can show humidity, chance and amount of precipitation, ' +
-            'cloud cover, moon phase, and day length. For dawn and dusk, set a slot to Sunrise/sunset and ' +
-            'tap Edit. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
+        html: 'Status bars can show humidity, precipitation amount, moon phase, and day length. For dawn ' +
+            'and dusk, set a slot to Sunrise/sunset and tap Edit. For the moon at a bar\'s edge, open Moon ' +
+            'phase on the Alerts tab.',
         open: { tab: 'watch' },
         when: skySlotsOffered
     },

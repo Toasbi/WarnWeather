@@ -1,6 +1,6 @@
 // src/pkjs/settings/domain/migrations/status-slots.js
 //
-// The status-slot migrations (1.8.0, 3.0.0, 3.3.0, and three in 3.5.0). Registry bodies (settings/domain/migrations/registry.js):
+// The status-slot migrations (1.8.0, 3.0.0, 3.3.0, and four in 3.5.0). Registry bodies (settings/domain/migrations/registry.js):
 // run(blob, ctx) -> {changed, send}, mutating the blob in place; the runner in
 // clay-migrations.js owns the marker, the save and the send.
 
@@ -312,7 +312,7 @@ function appSlotFor(values) {
  * them while its event is on (next-event.js drawn). A Tide slot reads Tide at the app's own rhythm,
  * which no row sets (app-slots.js fixedEvery), so the Updates the plugin had goes.
  *
- * No send: an app slot bakes as the Plugin value slot did, of the same kind and Bold.
+ * No send: an app slot bakes as the Plugin value slot did, of the same kind.
  *
  * @param {Object} blob Stored settings, mutated in place.
  * @returns {{changed: boolean, send: boolean}}
@@ -342,6 +342,35 @@ function moveAppValuesIntoAppSlots(blob) {
     return { changed: true, send: false };
 }
 
+/**
+ * The slot items that are no more: the Chance of precipitation and the Cloud cover, which 3.5.0's
+ * test builds offered (the owner, 5 Dec: the radar tells the rain better, and the cloud cover can
+ * go as well). The forecast graph keeps both readings.
+ */
+var RETIRED_SLOT_ITEMS = ['rainChance', 'cloud'];
+
+/**
+ * 3.5.0: a slot that holds a retired item (RETIRED_SLOT_ITEMS) is Empty, as the watch already shows
+ * it: the bake packs a code the catalog doesn't know as an empty slot (status-line-catalog.js
+ * resolveSelection). Without this the settings page would put the slot's default in its place and
+ * store it at the next Save.
+ *
+ * No send: the line bakes as it did.
+ *
+ * @param {Object} blob Stored settings, mutated in place.
+ * @returns {{changed: boolean, send: boolean}}
+ */
+function emptyRetiredWeatherSlots(blob) {
+    var changed = false;
+    catalog.everySlotKey().forEach(function (key) {
+        if (RETIRED_SLOT_ITEMS.indexOf(blob[key]) === -1) { return; }
+        blob[key] = 'empty';
+        changed = true;
+    });
+    if (changed) { console.log('Migrated the retired weather slots to Empty'); }
+    return { changed: changed, send: false };
+}
+
 module.exports = {
     migrateStatusLineHealthDefaults: migrateStatusLineHealthDefaults,
     migrateStatusTopRightBattery: migrateStatusTopRightBattery,
@@ -351,5 +380,7 @@ module.exports = {
     movePluginValueIntoSlots: movePluginValueIntoSlots,
     movePluginValueOntoValues: movePluginValueOntoValues,
     moveAppValuesIntoAppSlots: moveAppValuesIntoAppSlots,
+    emptyRetiredWeatherSlots: emptyRetiredWeatherSlots,
+    RETIRED_SLOT_ITEMS: RETIRED_SLOT_ITEMS,
     SLOT_DEFAULTS_BEFORE_2_7: SLOT_DEFAULTS_BEFORE_2_7
 };

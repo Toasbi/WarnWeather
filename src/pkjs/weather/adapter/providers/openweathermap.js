@@ -95,9 +95,6 @@ function mapOneCall(json) {
         cloudTrend: hourly.map(function(entry) {
             return typeof entry.clouds === 'number' ? entry.clouds : 0; // One Call hourly cloudiness, %
         }),
-        // The Cloud cover slot's: the first hour's, as the line's first point; a missing one is
-        // none (adoptMapped), never a clear sky.
-        currentCloud: hourly[0].clouds,
         // Dew point rides the same One Call response — no extra request,
         // and already °F because the call is units=imperial, which is exactly
         // the unit the normalized field wants. No conversion.

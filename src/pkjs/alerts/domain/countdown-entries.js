@@ -23,8 +23,8 @@
 // count to until (capOf); its first value of words (a name, never a paused timer's time left)
 // between the ELASTIC bytes, the part the watch shortens where the slot is narrow. Show seconds
 // goes only with a text that counts to until: a paused timer, an End time or a text that counts to
-// nothing else never wakes the watch each second. Its Bold is the countdown's own row under Bold
-// values (status-thresholds.js printsBold), so All and Off reach the countdowns as every other alert.
+// nothing else never wakes the watch each second. It prints bold while every value does
+// (status-thresholds.js boldAll), as every other alert.
 //
 // After a flick (docs/adr/0012-big-alerts-answer-a-flick.md) goes with every entry of a big alert
 // (countdown-settings.js isBigAlert), and the window while it's on says so (`on`): the watch names
@@ -149,14 +149,14 @@ function windowIcon(slot, paused) {
  * those still to come (countdown-source.js entries).
  * @param {Object} countdown A countdown (countdown-settings.js Countdown).
  * @param {?Object} value Its value kept (countdown-reads.js valueOf), or null.
- * @param {?Object} settings Settings: the clock's format, and Bold values over its Bold.
+ * @param {?Object} settings Settings: the clock's format, and whether every value prints bold.
  * @param {number} nowMs The instant the texts are baked for.
  * @returns {Array<Object>} The entries (countdown-wire.js entryBytes), each window's in its bars'
  *   order, the windows in time order.
  */
 function entriesOf(countdown, value, settings, nowMs) {
     var out = [];
-    var bold = statusThresholds.printsBold(settings, countdown.bold);
+    var bold = statusThresholds.boldAll(settings);
     var flick = countdownSettings.flickOf(countdown);
     windowsOf(countdown, value).forEach(function (w) {
         var card = countdownText.cardOf(countdown, countdown.text, w.item, w.part);

@@ -154,17 +154,17 @@ test('the status bake reads nothing the forecast series removes: baked after the
   const statusLines = require('../../../src/pkjs/status-bars/domain/status-lines.js');
   const forecastSeries = require('../../../src/pkjs/weather/domain/forecast-series.js');
   const settings = { secondaryLine: 'off', thirdLine: 'off', barSource: 'off', temperatureUnits: 'c',
-    statusForecastLeft: 'rainChance', statusForecastMid: 'rainAmount', statusForecastRight: 'cloud' };
+    statusForecastLeft: 'humidity', statusForecastMid: 'rainAmount', statusForecastRight: 'empty' };
   const watchInfo = { platform: 'basalt' };
   const payload = () => ({ CITY: 'Bonn', CURRENT_TEMP: 68, TEMP_RAW_TREND: [20], TEMP_MIN: 20, TEMP_MAX: 20,
-    PRECIP_TREND_UINT8: [70], RAIN_TREND_UINT8: [12], CLOUD_TREND: [40], CURRENT_RAIN_CHANCE: 70,
-    CURRENT_RAIN_AMOUNT: 12, CURRENT_CLOUD: 40, FORECAST_START: 1700000000, NUM_ENTRIES: 1 });
+    PRECIP_TREND_UINT8: [70], RAIN_TREND_UINT8: [12], CLOUD_TREND: [40], CURRENT_RAIN_AMOUNT: 12,
+    CURRENT_HUMIDITY: 56, FORECAST_START: 1700000000, NUM_ENTRIES: 1 });
   const before = payload();
   statusLines.buildStatusLines(before, settings, watchInfo, NOW);
   const after = payload();
   forecastSeries.applyForecastSeries(after, settings, watchInfo);
   assert.equal('PRECIP_TREND_UINT8' in after, false, 'guard: the series are gone');
   statusLines.buildStatusLines(after, settings, watchInfo, NOW);
-  assert.deepEqual(decodeStatusLine(before.STATUS_LINE_1_UINT8).map((s) => s.text), ['70%', '1.2mm', '40%']);
+  assert.deepEqual(decodeStatusLine(before.STATUS_LINE_1_UINT8).map((s) => s.text), ['56%', '1.2mm', '']);
   assert.deepEqual(after.STATUS_LINE_1_UINT8, before.STATUS_LINE_1_UINT8);
 });

@@ -66,8 +66,8 @@
         {
             id: 'wizard-aqi-keeps-a-warn-signal',
             when: {wizard: true},
-            // Setup sets no Bold mode at all (the owner, 2026-11-06: every slot keeps its
-            // own Bold row's default), so this is the one emphasis it adds.
+            // Setup leaves Bold all values off (the owner, 2026-11-06: setup sets no Bold),
+            // so this is the one emphasis it adds.
             why: 'Of the readings shown by default, air quality is the one that can turn '
                 + 'unhealthy on an ordinary day, so setup turns on its Alert highlighting. '
                 + 'From the warn level the slot gets a box, and at danger it is filled.',

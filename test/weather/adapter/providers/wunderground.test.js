@@ -188,9 +188,10 @@ test('wunderground maps v1 hourly clds (cloud cover %) into cloudTrend', () => {
   });
   assert.equal(p.cloudTrend[0], 64);
   assert.equal(p.cloudTrend[1], 0, 'missing clds zero-fills');
-  assert.equal(p.currentCloud, 64, 'the Cloud cover slot\'s: the current-hour bucket\'s');
+  assert.equal('currentCloud' in p, false, 'the cloud cover is its hours alone');
   const none = WundergroundProvider.mapForecast([{ temp: 50, pop: 0, fcst_valid: NOW_HOUR }], { temp: 71 });
-  assert.equal(none.currentCloud, undefined, 'none sent: adoptMapped reads it as none, never a clear sky');
+  assert.deepEqual(none.cloudTrend, [0], 'none sent: the line draws a clear sky');
+  assert.equal('currentCloud' in none, false);
 });
 
 test('WU maps v1 hourly feels_like and v3 current temperatureFeelsLike (both °F, units=e)', () => {

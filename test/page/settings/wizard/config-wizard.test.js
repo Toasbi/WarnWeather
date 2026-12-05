@@ -84,10 +84,9 @@ test('shouldShow: gated on onboardingDone, not on an empty config', () => {
 // The Forecast row is bolded everywhere; the strip beside the clock only on emery,
 // the one display whose strip ships three readings (status-line-catalog.js). The
 // table itself pins that split — here it decides which keys each context expects.
-// The headline rows' kinds. Setup sets none of their Bold modes (the owner, 2026-11-06: it
-// made the status bars bold), so each keeps its own Bold row's default.
-const BOLD_KEYS = ['threshTempBoldMode', 'threshCityBoldMode', 'threshAqiBoldMode',
-  'threshWeekBoldMode', 'threshDateBoldMode', 'threshSunBoldMode', 'threshStepsBoldMode'];
+// Bold is one setting, Bold all values. Setup leaves it as it is (the owner, 2026-11-06: it made
+// the status bars bold).
+const BOLD_KEYS = ['statusBoldAll'];
 
 /**
  * A stand-in for the engine's onReady ctx: the real schema, hydrated the way boot() does. Health
@@ -110,6 +109,7 @@ test('finishing the wizard on emery hands AQI a warn signal, moves no slot and l
   const written = FINISH.applyWizardDefaults(ctx, 'save');
 
   BOLD_KEYS.forEach((k) => assert.equal(ctx.S[k], before[k], k + ' keeps its own default'));
+  assert.equal(ctx.S.statusBoldAll, false, 'Bold all values stays off');
   assert.equal(ctx.S.threshAqiOn, true, 'AQI highlighting on');
   assert.equal(ctx.S.threshAqiWarnLook, 'fill', 'AQI warn box: the colour watch\'s default look');
   assert.equal(ctx.S.statusTopRight, 'aqi', 'the Watch bar keeps air quality in its corner');
@@ -126,6 +126,7 @@ test('finishing the wizard on a narrow watch moves no slot and leaves Bold alone
   const written = FINISH.applyWizardDefaults(ctx, 'save');
 
   BOLD_KEYS.forEach((k) => assert.equal(ctx.S[k], before[k], k + ' keeps its own default'));
+  assert.equal(ctx.S.statusBoldAll, false, 'Bold all values stays off');
   assert.equal(ctx.S.statusTopLeft, 'aqi');
   assert.equal(ctx.S.statusTopRight, 'battery', 'the battery keeps its corner');
   assert.equal(ctx.S.statusHealthLeft, 'steps');

@@ -1110,10 +1110,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * A `subheader` item: an in-body group header (the .subhdr the grouped cards
    * already use) that can host the group's master toggle and a labelAction. It
-   * lets ONE section hold more than one group — the threshold sheets keep a
-   * slot-level Bold row outside the threshold group, so the group needs a header
-   * of its own and the master switch belongs on it rather than in the sheet's
-   * title row.
+   * lets ONE section hold more than one group — a slot dialog keeps its slot-level
+   * rows outside the threshold group, so the group needs a header of its own and
+   * the master switch belongs on it rather than in the sheet's title row.
    *
    * The hosted toggle keeps its normal place in sec.items (hydrate, serialize,
    * findItem and its onChange hook all still see it); only its row is suppressed
@@ -1175,10 +1174,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * The badge's state preview — badge.chip first when the row previews ONE colour (the
    * full swatch+hex readout a colour sheet prints, built by html.js swatchReadout so the
-   * row and the sheet cannot drift), then a bold "B" when badge.bold is set (the slot's
-   * value renders always-bold on the watch), then one dot per entry in badge.dots,
-   * outlined when the entry sets `ring` and filled otherwise — or '' when the row has
-   * none of the three.
+   * row and the sheet cannot drift), then one dot per entry in badge.dots, outlined when
+   * the entry sets `ring` and filled otherwise — or '' when the row has neither.
    * It sits BEFORE the control as a passive preview, not inside the edit button:
    * carried inside, the swatches widened the button by ~29px exactly on the rows that
    * had them, so the Edit buttons could never line up down the right edge. Out here
@@ -1193,12 +1190,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function editSwatchHtml(view) {
     var badge = view.editBadge;
     var dots = (badge && badge.dots) || [];
-    var bold = Boolean(badge && badge.bold);
     var chip = (badge && badge.chip) ? String(badge.chip) : '';
-    if (!view.editSheet || (!dots.length && !bold && !chip)) { return ''; }
+    if (!view.editSheet || (!dots.length && !chip)) { return ''; }
     var h = '<span class="thr-swatch" aria-hidden="true">', i;
     if (chip) { h += swatchReadout(chip); }
-    if (bold) { h += '<span class="pen-b">B</span>'; }
     for (i = 0; i < dots.length; i++) {
       h += '<span class="pen-dot ' + (dots[i].ring ? 'ring' : 'fill')
         + '" style="--th-c:' + esc(String(dots[i].color)) + '"></span>';
@@ -2568,8 +2563,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * Whether an item waits behind its card's More options: `more: true`, or a `more` that is a
-   * condition (the showWhen shape) holding now, for an item that folds away only sometimes (a
-   * Plugin value slot's Bold while all of its values are Supported values).
+   * condition (the showWhen shape) holding now, for an item that folds away only sometimes (Add
+   * values' list of values while the plugin offers presets).
    * @param {Object} it Schema item.
    * @param {Object} cx Render context (evalCtx).
    * @returns {boolean}

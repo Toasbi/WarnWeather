@@ -343,7 +343,7 @@ test('Yandex\'s drawn readings come from one Open-Meteo request after its own, h
     assert.equal(p.cloudTrend[i], weightedCloudCover(h.cloudLow, h.cloudMid, h.cloudHigh, h.cloud), 'cloud, hour ' + i);
     assert.equal(p.pressureTrend[i], h.pressure, 'pressure, hour ' + i);
   }
-  assert.equal(p.currentCloud, world.hourAt(p.startTime).cloud, 'the cover now: the first hour\'s total');
+  assert.equal('currentCloud' in p, false, 'the cloud cover is its hours alone');
   assert.equal(p.currentHumidity, world.hourAt(p.startTime).humidity, 'the humidity now: the first hour\'s');
   assert.equal(p.feeds.humidity, 'openmeteo');
 });
@@ -372,7 +372,6 @@ test('a gap request that fails leaves its readings empty and fails nothing', () 
     { answers: (url) => url.indexOf('dew_point_2m') === -1 });
   assert.equal(outcome, 'ok');
   assert.deepEqual([p.dewTrend, p.windDirTrend, p.cloudTrend, p.pressureTrend], [[], [], [], []]);
-  assert.equal(p.currentCloud, null, 'no cover now either');
   assert.equal(p.currentHumidity, null, 'nor a humidity now');
 });
 
@@ -405,16 +404,16 @@ test('a gap fill that brings nothing leaves its readings empty, whatever the anc
       own.call(this, lat, lon, force, () => {
         this.dewTrend = [1, 2];
         this.cloudTrend = [3, 4];
-        this.currentCloud = 5;
+        this.currentHumidity = 5;
         onSuccess();
       }, onFailure);
     };
   };
-  const [{ p, outcome }] = fetchesOf('yandex', [{ before: stale, options: { drawn: ['dew', 'cloud'] } }],
+  const [{ p, outcome }] = fetchesOf('yandex', [{ before: stale, options: { drawn: ['humidity', 'dew', 'cloud'] } }],
     { answers: (url) => url.indexOf('dew_point_2m') === -1 });
   assert.equal(outcome, 'ok');
   assert.deepEqual([p.dewTrend, p.cloudTrend], [[], []]);
-  assert.equal(p.currentCloud, null, 'a value of the moment is cleared to none');
+  assert.equal(p.currentHumidity, null, 'a value of the moment is cleared to none');
 });
 
 const DWD_HOSTS = ['https://api.brightsky.dev/weather', 'https://api.brightsky.dev/current_weather'];
@@ -686,7 +685,7 @@ test('a value of the moment is laid on from a part whose hours start later; its 
   assert.equal(only.recoveredFailure, null, 'a part of values of the moment loses nothing');
 });
 
-test('a Cloud cover pick whose hours do not line up leaves all of the cloud cover the Provider\'s, now too', () => {
+test('a Cloud cover pick whose hours do not line up leaves the cloud cover the Provider\'s', () => {
   const WeatherProvider = require('../../../src/pkjs/weather/adapter/provider.js');
   const fetchOptions = require('../../../src/pkjs/weather/domain/fetch-options.js');
   const { testPorts } = require('../../helpers/source-ports.js');
@@ -694,18 +693,18 @@ test('a Cloud cover pick whose hours do not line up leaves all of the cloud cove
   const answering = (id, more) => Object.assign(new WeatherProvider(), { id: id,
     withProviderData(lat, lon, force, ok) {
       Object.assign(this, { tempTrend: hours(60), precipTrend: hours(0), windTrend: hours(9), startTime: 3600,
-        currentTemp: 60, cloudTrend: hours(40), currentCloud: 40 }, more);
+        currentTemp: 60, cloudTrend: hours(40) }, more);
       ok();
     } });
   const anchor = answering('metno', {});
   anchor.options = fetchOptions.defaults({ drawn: ['cloud'], sources: { choices: { cloud: 'openmeteo' } } });
-  const later = { startTime: 2 * 3600, cloudTrend: hours(90), currentCloud: 90 };
+  const later = { startTime: 2 * 3600, cloudTrend: hours(90) };
   const ports = Object.assign(testPorts(), {
     providerFor: (id) => Object.assign(answering(id, id === 'openmeteo' ? later : {}), { options: anchor.options }) });
   require('../../../src/pkjs/weather/application/fetch-sources.js').fetchSources(anchor, ports, 52.52, 13.405, false,
     () => {}, (f) => { throw new Error('the fetch failed: ' + JSON.stringify(f)); });
   assert.equal(anchor.feeds.cloud, 'metno', 'the cloud cover stays the Provider\'s');
-  assert.deepEqual([anchor.cloudTrend, anchor.currentCloud], [hours(40), 40], 'its hours and its value now alike');
+  assert.deepEqual(anchor.cloudTrend, hours(40), 'its hours');
   assert.deepEqual(anchor.recoveredFailure, { stage: 'provider_data', code: 'openmeteo_hours_misaligned' });
 });
 

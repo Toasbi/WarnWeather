@@ -38,7 +38,7 @@ test('an event: before its start with its name and the time left, then while it\
   for (const one of out) { assert.notEqual(wire.entryBytes(one), null); }
 });
 
-test('Bold values decides over a countdown\'s own Bold: All bolds it, Off never, Each takes the row', () => {
+test('a countdown prints bold while every value does', () => {
   const start = AT + 20 * MIN;
   const boldOf = (over, settings) => {
     const c = countdown('calendar', over);
@@ -46,12 +46,12 @@ test('Bold values decides over a countdown\'s own Bold: All bolds it, Off never,
     assert.ok(out.length > 0);
     return out.map((e) => e.bold);
   };
-  assert.deepEqual(boldOf({}, {}), [false, false], 'Each and the row Off');
-  assert.deepEqual(boldOf({ bold: true }, {}), [true, true], 'Each and the row Always');
-  assert.deepEqual(boldOf({ bold: true }, null), [true, true], 'no settings read as Each');
-  assert.deepEqual(boldOf({}, { statusBoldAll: 'all' }), [true, true]);
-  assert.deepEqual(boldOf({ bold: true }, { statusBoldAll: 'off' }), [false, false]);
-  assert.deepEqual(boldOf({ bold: true }, { statusBoldAll: 'perSlot' }), [true, true]);
+  assert.deepEqual(boldOf({}, {}), [false, false]);
+  assert.deepEqual(boldOf({}, null), [false, false], 'no settings: not bold');
+  assert.deepEqual(boldOf({}, { statusBoldAll: true }), [true, true]);
+  assert.deepEqual(boldOf({}, { statusBoldAll: false }), [false, false]);
+  // A countdown's own Bold is gone: a stored one reads nothing.
+  assert.deepEqual(boldOf({ bold: true }, {}), [false, false]);
 });
 
 test('After a flick goes with a big alert\'s windows: Icon only with a card that draws one, none for a small card', () => {
