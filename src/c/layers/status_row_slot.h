@@ -47,9 +47,11 @@ typedef struct {
                                                // which On demand may shorten it to; 0 none
     int16_t tail_w;                            // the countdown beside the text: its width at
                                                // the suffix lane's end; 0 none
-    int16_t cd_lead_w;                         // a countdown a flick shrank to its icon where
-                                               // it would stand in: the width it leads the
-                                               // slot's icon by (status_slot_lead_w); 0 none
+#if defined(WW_ALERT_FLICK)
+    int16_t cd_lead_w;                         // emery: a countdown a flick shrank to its icon
+                                               // where it would stand in: the width it leads
+                                               // the slot's icon by (status_slot_lead_w); 0 none
+#endif
 #endif
 } StatusRowSlot;
 
@@ -58,8 +60,13 @@ typedef struct {
 // its place, after its text, or shrunk to its icon before its own content.
 #if defined(WW_COUNTDOWNS)
 #define STATUS_ROW_TAIL_W(s) ((s)->tail_w)
+#if defined(WW_ALERT_FLICK)
+// emery: and the countdown a flick shrank, before the slot's own content.
 #define STATUS_ROW_HOLDS_COUNTDOWN(s) \
     ((s)->slot.kind == COUNTDOWN_SLOT_KIND || (s)->tail_w > 0 || (s)->cd_lead_w > 0)
+#else
+#define STATUS_ROW_HOLDS_COUNTDOWN(s) ((s)->slot.kind == COUNTDOWN_SLOT_KIND || (s)->tail_w > 0)
+#endif
 #else
 #define STATUS_ROW_TAIL_W(s) 0
 #define STATUS_ROW_HOLDS_COUNTDOWN(s) false

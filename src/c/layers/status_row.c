@@ -132,10 +132,10 @@ static int s_cd_len;
 static uint32_t s_cd_now;
 static int32_t s_cd_today;
 static CountdownRow s_cd;
-// The slots whose countdown a flick shrank to its icon (s_cd.shrunk) where it would stand in for
-// the slot: its icon leads the slot's own content (cd_lead_w), which shows again.
-static uint8_t s_cd_lead;
 #if defined(WW_ALERT_FLICK)
+// emery: the slots whose countdown a flick shrank to its icon (countdown_shrunk) where it would
+// stand in for the slot: its icon leads the slot's own content (cd_lead_w), which shows again.
+static uint8_t s_cd_lead;
 // emery: the pass's countdowns that are big alerts (countdown_flick), shown in full or shrunk:
 // bit i for entry i, as status_row_flick_shown reports them.
 static uint32_t s_cd_flick;
@@ -529,8 +529,8 @@ static int load_pass(uint8_t line_id, StatusSlotView out[STATUS_SLOT_COUNT]) {
     load_thresholds(line_id);
 #if defined(WW_COUNTDOWNS)
     memset(&s_cd, 0, sizeof(s_cd));
-    s_cd_lead = 0;
 #if defined(WW_ALERT_FLICK)
+    s_cd_lead = 0;
     s_cd_flick = 0;
 #endif
 #endif
@@ -605,7 +605,9 @@ static void resolve_slot(const StatusRow *row, const StatusSlotView *view,
     out->cd_name = COUNTDOWN_NAME_WHOLE;
     out->cd_floor_w = 0;
     out->tail_w = 0;
+#if defined(WW_ALERT_FLICK)
     out->cd_lead_w = 0;
+#endif
     // A countdown alert's stand-in has no ThreshKind, so no box, and is bold by its own Bold
     // (countdown.h, byte 0 of its entry).
     if (view->kind == COUNTDOWN_SLOT_KIND) {
@@ -685,7 +687,7 @@ static uint16_t cd_fold(uint16_t sig, bool *seconds) {
     for (uint8_t i = 0; i < STATUS_SLOT_COUNT; i++) {
         CountdownEntry e;
         if (!cd_entry(i, &e)) { continue; }
-        const uint8_t held[2] = { i, (uint8_t)((s_cd.shrunk >> i) & 1u) };
+        const uint8_t held[2] = { i, (uint8_t)countdown_shrunk(&s_cd, i) };
         sig = sig_fold(sig, held, sizeof(held));
         sig = sig_fold(sig, (const uint8_t *)e.text - COUNTDOWN_HEAD_BYTES,
                        COUNTDOWN_HEAD_BYTES + e.len);
@@ -970,13 +972,16 @@ typedef struct {
 static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
     const CdFit *f = ctx;
     CountdownEntry e;
-    if (!cd_entry(i, &e) || ((s_cd_lead >> i) & 1u)) { return; }
+    if (!cd_entry(i, &e)) { return; }
+#if defined(WW_ALERT_FLICK)
+    if ((s_cd_lead >> i) & 1u) { return; }   // emery: measured in by status_row_draw
+#endif
     StatusRowSlot *s = &f->slots[i];
     char tail[COUNTDOWN_SHOWN_MAX + 1];
     const bool stands_in = s->slot.kind == COUNTDOWN_SLOT_KIND;
     char *text = stands_in ? s->text : tail;
     int16_t w = 0;
-    if (!((s_cd.shrunk >> i) & 1u)) {
+    if (!countdown_shrunk(&s_cd, i)) {
         countdown_text(text, sizeof(tail), &e, s_cd_now, s_cd_today, name);
         w = status_row_text_w(text, f->fonts[(e.flags & COUNTDOWN_BOLD) != 0], f->content_w,
                               f->row->bounds.size.h);
@@ -1062,9 +1067,9 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
     for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
         resolve_slot(row, &views[i], &slots[i], i);
         measures[i] = measure_slot(row, i, &slots[i], fonts, content_w, charging);
-#if defined(WW_COUNTDOWNS)
-        // A countdown a flick shrank where it would stand in for the slot: its icon leads the
-        // slot's own content, in the slot's icon lane, so it stays as the text gives way.
+#if defined(WW_ALERT_FLICK)
+        // emery: a countdown a flick shrank where it would stand in for the slot: its icon leads
+        // the slot's own content, in the slot's icon lane, so it stays as the text gives way.
         if ((s_cd_lead >> i) & 1u) {
             slots[i].cd_lead_w = status_slot_lead_w(
                 status_row_icons_width(row->glyphs[STATUS_SLOT_COUNT + i]), measures[i].icon_w);
@@ -1130,9 +1135,11 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
                                &cd_fit);
         }
     }
-    // A shrunk countdown that leads its slot (cd_lead_w) draws at the slot's place; from here on
-    // the slot is its own content alone, after it (status_slot_own_part), so its box and its
-    // paint leave the lead out. A slot that shows nothing of its own gets no box.
+#endif
+#if defined(WW_ALERT_FLICK)
+    // emery: a shrunk countdown that leads its slot (cd_lead_w) draws at the slot's place; from
+    // here on the slot is its own content alone, after it (status_slot_own_part), so its box and
+    // its paint leave the lead out. A slot that shows nothing of its own gets no box.
     int16_t lead_x[STATUS_SLOT_COUNT];
     for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
         lead_x[i] = places[i].icon_x;
@@ -1174,8 +1181,8 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
         const GColor ink = paints[i].ink;
         graphics_context_set_text_color(ctx, ink);
         int16_t icon_x = (int16_t)(x0 + places[i].icon_x);
-#if defined(WW_COUNTDOWNS)
-        // A shrunk countdown that leads the slot: its icon, outside the slot's box, in the
+#if defined(WW_ALERT_FLICK)
+        // emery: a shrunk countdown that leads the slot: its icon, outside the slot's box, in the
         // theme's ink.
         if (slots[i].cd_lead_w > 0) {
             status_row_icons_draw(ctx, row->glyphs[STATUS_SLOT_COUNT + i],

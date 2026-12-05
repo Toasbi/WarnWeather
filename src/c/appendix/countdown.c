@@ -132,7 +132,7 @@ uint8_t countdown_fit(const CountdownRow *row, int16_t content_w, StatusSlotMeas
     for (uint8_t done = 0;;) {
         int c = -1;
         for (int i = 0; i < 3; i++) {
-            if (row->held[i] > done && !((row->shrunk >> i) & 1u)
+            if (row->held[i] > done && !countdown_shrunk(row, i)
                     && (c < 0 || row->held[i] < row->held[c])) {
                 c = i;
             }

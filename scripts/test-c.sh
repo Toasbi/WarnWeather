@@ -249,6 +249,11 @@ cc $CFLAGS -DWW_COUNTDOWNS test/c/countdown_test.c src/c/appendix/countdown.c \
    src/c/appendix/time_until.c src/c/appendix/status_line.c src/c/appendix/status_row_layout.c \
    -o build/host/countdown_test
 build/host/countdown_test
+# emery: and with the flick, whose shrunk countdowns fit as an icon alone (WW_ALERT_FLICK).
+cc $CFLAGS -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/countdown_test.c \
+   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
+   src/c/appendix/status_row_layout.c -o build/host/countdown_test_flick
+build/host/countdown_test_flick
 # The countdown entries the phone packs (src/pkjs/alerts/domain/countdown-wire.js) as the watch's
 # parser reads them: random lists packed on the phone, read back field by field, and the tuples
 # the phone never sends refused (scripts/check-countdown-wire-lockstep.js).
