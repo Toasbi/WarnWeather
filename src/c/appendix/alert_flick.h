@@ -73,11 +73,6 @@ uint32_t alert_flick_skip(const AlertFlickStore *s, const uint8_t *blob, size_t 
 // its event has gone, or the phone no longer sends it. Returns whether one went.
 bool alert_flick_prune(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now);
 
-// Records `state` for entry `e`'s alert, after a prune. Where every record is taken, the one of
-// the earliest anchor gives way. ALERT_FULL frees its record.
-void alert_flick_set(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
-                     const CountdownEntry *e, AlertState state);
-
 // The big alerts on screen when a flick acts (alert_flick_snap), which the next flick in a row
 // dismisses, whatever shows by then (windows/layout.h flick_route).
 typedef struct {
@@ -103,19 +98,16 @@ void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len,
 // Whether a flick shrinks an alert of the snapshot.
 bool alert_flick_snap_shrinks(const AlertFlickSnap *snap);
 
-// Records `state` for the snapshot's alerts, after a prune: ALERT_ICON for those a flick shrinks,
-// ALERT_DISMISSED for every one.
+// Records `state`, ALERT_ICON or ALERT_DISMISSED, for the snapshot's alerts, after a prune:
+// ALERT_ICON for those a flick shrinks, ALERT_DISMISSED for every one; the rain alert for its
+// spell from rain_start to rain_end, seen at `now`. Where every record is taken, the one of the
+// earliest anchor gives way.
 void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
                        const AlertFlickSnap *snap, AlertState state);
 
 // What a flick left of the rain alert, while it is a big alert (its Text look): ICON only while
 // its After a flick is Icon (`icon`), else ALERT_FULL, as for a countdown.
 AlertState alert_flick_rain(const AlertFlickStore *s, bool icon);
-
-// Records `state` for the rain alert of the spell from `start` to `end` (seconds since the
-// epoch, UTC), seen at `now`. ALERT_FULL clears it.
-void alert_flick_rain_set(AlertFlickStore *s, AlertState state, uint32_t now, uint32_t start,
-                          uint32_t end);
 
 // Follows the spell the rain state is for, as the rain countdown sees the rain at `now`: its
 // segment from `start` to `end`, or none (`valid` false). The same spell is one that starts

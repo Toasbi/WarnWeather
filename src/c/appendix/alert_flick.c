@@ -71,13 +71,10 @@ bool alert_flick_prune(AlertFlickStore *s, const uint8_t *blob, size_t len, uint
     return changed;
 }
 
-// Records `state` for the alert `anchor` and `icon` name, in a store already pruned.
+// Records `state` (ALERT_ICON or ALERT_DISMISSED) for the alert `anchor` and `icon` name, in a
+// store already pruned.
 static void record(AlertFlickStore *s, uint32_t anchor, uint8_t icon, AlertState state) {
     int at = find(s, anchor, icon);
-    if (state == ALERT_FULL) {
-        if (at >= 0) { memset(&s->cd[at], 0, sizeof(s->cd[at])); }
-        return;
-    }
     if (at < 0) {
         // A free record, else the one of the earliest anchor.
         at = 0;
@@ -92,10 +89,13 @@ static void record(AlertFlickStore *s, uint32_t anchor, uint8_t icon, AlertState
     s->cd[at] = (AlertFlickRecord) { .anchor = anchor, .icon = icon, .state = (uint8_t)state };
 }
 
-void alert_flick_set(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
-                     const CountdownEntry *e, AlertState state) {
-    alert_flick_prune(s, blob, len, now);
-    record(s, countdown_anchor(e), e->icon, state);
+// Records `state` (ALERT_ICON or ALERT_DISMISSED) for the rain alert of the spell from `start` to
+// `end` (seconds since the epoch, UTC), seen at `now`.
+static void rain_set(AlertFlickStore *s, AlertState state, uint32_t now, uint32_t start,
+                     uint32_t end) {
+    s->rain_until = end;
+    s->rain_state = (uint8_t)state;
+    s->rain_rained = now >= start;
 }
 
 void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t entries,
@@ -135,7 +135,7 @@ void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint
         if (all || snap->cd[k].shrinks) { record(s, snap->cd[k].anchor, snap->cd[k].icon, state); }
     }
     if (snap->rain && (all || snap->rain_shrinks)) {
-        alert_flick_rain_set(s, state, now, snap->rain_start, snap->rain_end);
+        rain_set(s, state, now, snap->rain_start, snap->rain_end);
     }
 }
 
@@ -148,17 +148,6 @@ static void rain_clear(AlertFlickStore *s) {
     s->rain_until = 0;
     s->rain_state = ALERT_FULL;
     s->rain_rained = 0;
-}
-
-void alert_flick_rain_set(AlertFlickStore *s, AlertState state, uint32_t now, uint32_t start,
-                          uint32_t end) {
-    if (state == ALERT_FULL) {
-        rain_clear(s);
-        return;
-    }
-    s->rain_until = end;
-    s->rain_state = (uint8_t)state;
-    s->rain_rained = now >= start;
 }
 
 bool alert_flick_rain_seen(AlertFlickStore *s, uint32_t now, bool valid, uint32_t start,
