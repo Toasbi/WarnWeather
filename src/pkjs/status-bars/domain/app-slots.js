@@ -40,6 +40,7 @@
     var tide = node ? require('./tide.js') : window.Tide;
     var station = node ? require('./station.js') : window.Station;
     var smartHome = node ? require('./smart-home.js') : window.SmartHome;
+    var batteryDays = node ? require('./battery-days.js') : window.BatteryDays;
 
     /** The Stocks app's plugin (its manifest: finance/stock, one instance a ticker). */
     var STOCKS = '2c4b7f10-9a3d-4e6b-8f21-5d0c7e9a1b34';
@@ -459,6 +460,25 @@
     }
 
     /**
+     * The slot of its own that a plugin's app has, which a Plugin value slot's Add value leads to in
+     * place of the plugin's values (plugin-value-page.js addPlugins): the app slot of an app that
+     * reads the plugin (appOfPlugin), the Watch battery for Muninn, whose estimate of the days left it
+     * shows (battery-days.js isMuninn), and the Phone battery for the phone's state, whose charge it
+     * shows (status-bars/adapter/phone-battery.js).
+     * @param {?{uuid: string, items: Array<{category: string, item: string}>}} plugin A plugin as the
+     *   phone lists it (plugin-value-list.js), or none.
+     * @returns {?string} The slot's item code (status-line-catalog.js), or null for none.
+     */
+    function ownSlotOf(plugin) {
+        var code = plugin ? codes().filter(function (one) { return pluginIn(APPS[one], plugin.uuid) !== null; })[0]
+            : null;
+        if (!plugin || code) { return code || null; }
+        if (batteryDays.isMuninn(plugin)) { return 'battery'; }
+        return plugin.items.some(function (it) { return it.category === 'phone' && it.item === 'phone_state'; })
+            ? 'phoneBattery' : null;
+    }
+
+    /**
      * A plugin's Updates where none is set (plugin-value-slots.js EVERY_KEY): an app's plugin's is the
      * app's (APPS every), in its slot and in a Plugin value slot alike, as the setting is the
      * plugin's, one for every slot; any other plugin's plugin-values.js EVERY_DEFAULT.
@@ -553,6 +573,7 @@
         slotOf: slotOf,
         needsStart: needsStart,
         appOfPlugin: appOfPlugin,
+        ownSlotOf: ownSlotOf,
         everyDefault: everyDefault,
         everyFor: everyFor,
         listSourceOf: listSourceOf,

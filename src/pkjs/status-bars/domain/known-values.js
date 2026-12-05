@@ -11,7 +11,10 @@
 // at most). So not the weather WarnWeather draws itself (the forecast's temperature, condition, UV
 // index, wind and sun; a weather station's own readings are not that), nor a value that changes
 // by the minute (the phone's battery, the song playing), nor Muninn's days left, which the Watch
-// battery slot shows. A share price is the owner's call: it shows as of the slot's last read.
+// battery slot shows. A share price is the owner's call: it shows as of the slot's last read. Nor,
+// since 3.5.0, the phone's Wi-Fi and mobile data: Add value leads the Phone to its slot of its own
+// (plugin-value-page.js addPlugins), so no preset of them is offered, and a slot that holds one
+// keeps it under its name (RAW_NAMES).
 //
 // Dual-context: a CommonJS module on the phone (plugin-value-list.js keeps the values it supports
 // ahead of the dialog's cap) and in the tests, a plain concatenated <script> in the settings page
@@ -33,8 +36,6 @@
      * value's own name ('Name') goes with the event its row names ('Name, next event').
      */
     var SUPPORTED = {
-        'phone/phone_state/wifi': { name: 'Wi-Fi', look: 'icon', icon: 'wifi' },
-        'phone/phone_state/mobile_data': { name: 'Mobile data', look: 'both', icon: 'phone' },
         'phone/phone_state/cell': { name: 'Network type' },
         'weather/location/high': { name: 'Today\'s high' },
         'weather/location/low': { name: 'Today\'s low' },
@@ -84,10 +85,12 @@
 
     /**
      * The names of the raw values WarnWeather knows, by 'category/item/property', where the
-     * property's own says too little, or reads unlike its neighbours ('Ends' beside 'Starts';
-     * 'Calendar name' beside the event's Name, which 'Calendar' alone would read as).
+     * property's own says too little, misspells it ('Wi-Fi' for wifi), or reads unlike its
+     * neighbours ('Ends' beside 'Starts'; 'Calendar name' beside the event's Name, which 'Calendar'
+     * alone would read as).
      */
     var RAW_NAMES = {
+        'phone/phone_state/wifi': 'Wi-Fi',
         'calendar/event/ends_at': 'Ends',
         'calendar/event/calendar': 'Calendar name',
         'muninn/stats/daysRemaining': 'Days left',
@@ -167,7 +170,7 @@
     /**
      * The presets Add values offers for one of a plugin's items: the pairs it has both values of
      * (PAIRS), then each value WarnWeather supports that it has and that stands alone, in
-     * SUPPORTED's order. An item with none: the plugin is no Quick setup one.
+     * SUPPORTED's order.
      * @param {string} category The item's category. @param {string} item The item.
      * @param {string[]} properties The properties the plugin gives it.
      * @returns {Preset[]}

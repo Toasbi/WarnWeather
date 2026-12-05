@@ -10480,7 +10480,7 @@
                 "messageKey": "@PluginValueAddPlugin",
                 "label": "Plugin",
                 "hint": "Select a plugin to see its values.",
-                "sheetLead": "Select a plugin, and then select its values. Plugins under Quick setup come with presets.",
+                "sheetLead": "Select a plugin, then its values. The apps WarnWeather supports have slots of their own, listed last: select one to use its slot here instead.",
                 "searchNames": true,
                 "defaultValue": "",
                 "dormantValues": [
@@ -15772,7 +15772,7 @@
                 "messageKey": "@PluginValueAddPlugin",
                 "label": "Plugin",
                 "hint": "Select a plugin to see its values.",
-                "sheetLead": "Select a plugin, and then select its values. Plugins under Quick setup come with presets.",
+                "sheetLead": "Select a plugin, then its values. The apps WarnWeather supports have slots of their own, listed last: select one to use its slot here instead.",
                 "searchNames": true,
                 "defaultValue": "",
                 "dormantValues": [

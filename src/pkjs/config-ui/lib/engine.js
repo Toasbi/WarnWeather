@@ -642,14 +642,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // list the plugin stored makes). meta.sheet names a dialog the pick opens over the one
       // open, its value stored first (a plugin, then its values' dialog), unless that dialog is
       // the one open: there the pick only closes the list. From a tab's list, the pick opens that
-      // dialog over the tab (a plugin countdown added, then its dialog).
+      // dialog over the tab (a plugin countdown added, then its dialog). With meta.replace, the
+      // id of an open dialog, the pick's dialog opens in that one's place (replaceDialog: an app
+      // picked in a Plugin value slot's list, then the dialog of the app's own slot).
       gated = meta.disabled || offVals.indexOf(o[1]) !== -1;
       act = ' role="option" aria-selected="' + (value === o[1] ? 'true' : 'false') + '"'
         + (gated
           ? ' disabled aria-disabled="true" style="opacity:.38;cursor:not-allowed"'
           : ' data-select-pick="' + esc(o[1]) + '" data-k="' + esc(item.messageKey) + '"'
             + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' + (meta.keep ? ' data-select-keep="1"' : '') : '')
-            + (meta.sheet ? ' data-select-sheet="' + esc(meta.sheet) + '"' : ''));
+            + (meta.sheet ? ' data-select-sheet="' + esc(meta.sheet) + '"'
+              + (meta.replace ? ' data-select-replace="' + esc(meta.replace) + '"' : '') : ''));
       shown++;
       if (grid) {
         if (!gridOpen) { h += '<div class="ssel-grid" role="presentation">'; gridOpen = true; }
@@ -3341,6 +3344,34 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       focusInModal(['.dlg-x']);
     }
     /**
+     * A pick that opens its dialog in place of an open one (meta.replace: a slot's Plugin value
+     * dialog, which the pick turned into an app's own slot): that dialog and every dialog over it
+     * close keeping their changes, as ‹ closes each, and the new one opens where it was, with its
+     * kicker. Its × still puts back the settings as they were before the first dialog opened.
+     * @param {string} id The dialog to open. @param {string} gone The open dialog it replaces.
+     * @returns {boolean} Whether it did: false where no open dialog is `gone`.
+     */
+    function replaceDialog(id, gone) {
+      var at = -1;
+      var j;
+      for (j = 0; j < editStack.length; j++) {
+        if (editStack[j].id === gone) { at = j; }
+      }
+      if (at === -1) { return false; }
+      dateWiring.flushPending();
+      for (j = editStack.length - 1; j >= at; j--) { doneHook(editStack[j]); }
+      var was = editStack[at];
+      editStack = editStack.slice(0, at).concat([{ id: id, kicker: was.kicker, snap: was.snap }]);
+      expanded = null;
+      handedFrom = null;
+      renaming = null;
+      sheet = { kind: 'edit', key: id, close: sheet.close };
+      nextEditScroll = 0;
+      render();
+      focusInModal(['.dlg-x']);
+      return true;
+    }
+    /**
      * Done (or ‹, or Escape): close the dialog on top, keeping its changes. Back on the
      * parent when it was nested, else the page.
      * @returns {void}
@@ -4270,14 +4301,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         if (e.target.closest && (t = e.target.closest('[data-select-pick]'))) {
           var k = t.getAttribute('data-k'), v = t.getAttribute('data-select-pick');
           var next = t.getAttribute('data-select-next'), opens = t.getAttribute('data-select-sheet');
+          var gone = t.getAttribute('data-select-replace');
           // A pick in a list expanded inside an edit sheet collapses that list and
           // leaves the sheet open, focus back on the row's trigger (the node render()
           // just rebuilt), or the trigger that handed the list on. An option that names a
           // select to pick next (meta.next) opens that select's list in its place, its search
           // empty, and stores nothing, or its own value first where it keeps it (meta.keep). One
           // that names a dialog (meta.sheet) stores its value and opens that dialog over this
-          // one, unless it is this one. In a tab's list, such an option stores its value and opens
-          // that dialog in the list's place (a plugin countdown added, then its dialog), whose ×
+          // one, unless it is this one; one that also names an open dialog (meta.replace) opens it
+          // in that one's place instead (replaceDialog). In a tab's list, such an option stores its
+          // value and opens that dialog in the list's place (a plugin countdown added, then its dialog), whose ×
           // puts back the settings as they were before the pick, the pick too; focus then goes to
           // the dialog's row where there is one, else to the list's own row. Anywhere else a pick
           // closes the select sheet, and leaves alone a palette open in the tab body, which
@@ -4286,7 +4319,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
             if (opens && opens !== sheet.key) {
               setValue(k, v);
               handedFrom = null;
-              openDialog(opens, kickerFrom(t, true), true);
+              if (!gone || !replaceDialog(opens, gone)) { openDialog(opens, kickerFrom(t, true), true); }
               return;
             }
             if (next) {

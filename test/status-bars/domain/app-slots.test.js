@@ -2,7 +2,7 @@
 // The app slots (app-slots.js): a slot of its own for each app WarnWeather supports, each a Plugin
 // value slot with its app fixed. What a slot that holds an app shows (slotOf: its values, else the
 // app's start), the choices its dialog writes and reads back (build, choiceOf), and how often its
-// app's plugin is read (everyFor, everyDefault).
+// app's plugin is read (everyFor, everyDefault), and the slot of its own a plugin's app has (ownSlotOf).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
@@ -156,4 +156,21 @@ test('the Next event slot: the Calendar\'s item, read whole once for the slot, i
   assert.deepEqual(appSlots.drawnOf(start, [list], {}, now).readings.map((r) => r.short), ['Dentist', '12:30'],
     'the event it picks, by the time');
   assert.deepEqual(appSlots.drawnOf(start, [list], {}, now + 31 * 60000).slot.text, '', 'once it is over: none');
+});
+
+test('the slot of its own a plugin\'s app has, which Add value leads to: an app slot, or a battery\'s', () => {
+  const listed = (uuid, category, item) => ({ uuid, name: 'x', items: [{ category, item, properties: ['p'] }] });
+  assert.deepEqual([listed(STOCKS.toUpperCase(), 'finance', 'stock'), listed(CALENDAR, 'calendar', 'event'),
+    listed('e85a04a2-6c15-4486-8ae3-2808fb447e3a', 'weather', 'netatmo'),
+    listed('6f9c1a44-3d1e-4b8a-9c2f-0d5e7a1b3c40', 'home', 'light'),
+    listed('d93ea4f2-6bb2-4f51-a766-29dbe481c170', 'home', 'device'),
+    listed('a3b7c9d1-4e5f-6a8b-9c0d-1e2f3a4b5c6d', 'tide', 'spot')].map(appSlots.ownSlotOf),
+  ['stock', 'nextEvent', 'station', 'smartHome', 'smartHome', 'tide'], 'an app slot\'s app, by its plugin, in either case');
+  assert.equal(appSlots.ownSlotOf(listed('d008a08a-6e34-4cc4-98dc-bae02ce5e087', 'muninn', 'stats')), 'battery',
+    'Muninn: the Watch battery, which shows its days left');
+  assert.equal(appSlots.ownSlotOf(listed(PHONE, 'phone', 'phone_state')), 'phoneBattery', 'the phone\'s state');
+  assert.deepEqual([listed('5a0c4e11-0000-4000-8000-000000000001', 'finance', 'stock'),
+    listed('00000000-0000-0000-0001-000000000002', 'weather', 'location'),
+    listed('50e9ef12-a5ab-4369-a3b5-3447bfba5151', 'activity', 'session'), null].map(appSlots.ownSlotOf),
+  [null, null, null, null], 'another app\'s stocks, a weather plugin, a countdown\'s app: none');
 });

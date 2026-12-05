@@ -43,15 +43,17 @@
 // among the user's words, with what the watch shows of it.
 // Its Updates are a row for each plugin read on a schedule (scheduled; one setting per plugin,
 // plugin-value-slots.js EVERY_KEY, shown in page-only rows that every render fills: syncUpdates),
-// or a note where all of them tell WarnWeather themselves. Where all of its values are Quick setup
-// ones (known-values.js SUPPORTED), its Bold waits under More options.
-// The card's Add value opens a list of the plugins (addPlugins: the complications, then the
-// Quick setup plugins, those with a preset, known-values.js presetsOf, then the others), whose pick
-// opens Add values over the slot's dialog for that plugin (presetsCard, valuesCard; the canvas's
-// AltAddValues): its presets, then under More options each of its values at each place in its
-// list, each a box to tick, the ones the slot holds ticked. Done puts the values ticked into the
-// slot text where the caret was, and takes out the ones unticked (addDone). The plugin picked is a
-// page-only setting, each slot's own; the ticks are the page's while Add values is open (held).
+// or a note where all of them tell WarnWeather themselves. Where all of its values are ones
+// WarnWeather supports (known-values.js SUPPORTED), its Bold waits under More options (quickSetup).
+// The card's Add value opens a list of the plugins (addPlugins: the complications, then the other
+// plugins, then the apps with slots of their own; the canvas's AltAdd). A plugin's pick opens Add
+// values over the slot's dialog for that plugin (presetsCard, valuesCard; the canvas's
+// AltAddValues): its presets where it has some (known-values.js presetsOf), then under More options
+// each of its values at each place in its list, each a box to tick, the ones the slot holds ticked.
+// Done puts the values ticked into the slot text where the caret was, and takes out the ones
+// unticked (addDone). The plugin picked is a page-only setting, each slot's own; the ticks are the
+// page's while Add values is open (held). An app's pick turns the slot into the app's own slot and
+// opens that slot's dialog in place of this one (ownSlotIn, useOwnSlot).
 //
 // A tap on a value's row, or on its chip's name, opens the value's screen (screenModel, drawn by
 // value-cards.js screenHtml; the canvas's AltValue), a dialog over the slot's for 'slotKey/n':
@@ -84,6 +86,7 @@
     var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
     var appSlots = node ? require('../../status-bars/domain/app-slots.js') : window.AppSlots;
+    var countdownPlugins = node ? require('../../alerts/domain/countdown-plugins.js') : window.CountdownPlugins;
     var valueCards = node ? require('./value-cards.js') : window.ValueCards;
     var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
     var phoneMessages = node ? require('../settings/phone-messages.js') : window.PhoneMessages;
@@ -180,13 +183,23 @@
         + 'slot text are selected. To remove one, deselect it and tap Done.';
     var VALUES_FOOT = 'Select the values to show. For some values, you can also select a format. When you tap Done, '
         + 'WarnWeather inserts the new values at the cursor and removes the ones you deselected.';
-    var QUICK_FOOT = ' For plugins outside Quick setup, this list appears right away.';
     // The plugin list's groups after the complications, with their headers' values, and the lines
-    // under a plugin's name: what Complications are, and a plugin or a value the slot shows.
-    var QUICK_GROUP = {label: 'Quick setup', value: '__hdr_quick'};
-    var OTHER_GROUP = {label: 'Other plugins', value: '__hdr_other'};
-    var COMPLICATIONS_DESC = 'Your complications from the Pebble app';
+    // under a name (the canvas's AltAdd): what Complications are, a plugin or a value the slot
+    // shows, what each of the Pebble app's own plugins the list may hold offers (by its uuid,
+    // plugin-values.js isBuiltIn), and an app's slot of its own (ownSlotIn: OWN_SLOT, and AND_COUNTDOWN
+    // where the app's plugin is also a countdown's).
+    var PLUGINS_GROUP = {label: 'Plugins', value: '__hdr_plugins'};
+    var OWN_GROUP = {label: 'With slots of their own', value: '__hdr_own'};
+    var COMPLICATIONS_DESC = 'The ones you set in the Pebble app';
     var SHOWN_DESC = 'Already in this slot';
+    var BUILT_IN_DESCS = {'00000000-0000-0000-0001-000000000003': 'What\'s playing on your phone',
+        '00000000-0000-0000-0001-000000000005': 'The notifications on your phone, newest first',
+        '00000000-0000-0000-0001-000000000006': 'Your watch\'s own settings'};
+    var OWN_SLOT = ' slot';
+    var AND_COUNTDOWN = ', and a countdown';
+    // An app's value in the list, before its plugin's uuid: its pick leads to the app's slot, never
+    // to Add values (addPluginPicked).
+    var OWN_PICK = 'slot:';
     // Why Add value is greyed out, the first of the help's lines (emptyWhy): while the page asks
     // the phone for the plugins, where its ask got no answer (loadPlugins), where the Pebble app
     // gives the page no line to ask over (before 2.0.0), and where the phone lists none.
@@ -1985,8 +1998,7 @@
      * @param {?Object} plugin A listed plugin, or null.
      * @returns {Array<{at: number, it: Object, presets: Array<Object>}>} Its items that Add values
      *   offers presets of (known-values.js presetsOf), each with its place among the plugin's
-     *   items; none for the Preferences plugin, whose complications have none. A plugin with one is
-     *   a Quick setup one.
+     *   items; none for the Preferences plugin, whose complications have none.
      */
     function presetItems(plugin) {
         if (!plugin || offersComplications(plugin)) { return []; }
@@ -1996,12 +2008,51 @@
     }
 
     /**
-     * Add value's plugin list (options resolver 'pluginValueAddPlugins'): the user's
-     * complications first (the Preferences plugin, as the plugin list names it), then under their
-     * headers the Quick setup plugins, those with a preset (presetItems), and the others, each
-     * group by name. A plugin a value of the slot is read from says so. A pick keeps the plugin
-     * and opens Add values over the slot's dialog (the engine's meta.sheet), or only closes the
-     * list where Add values is open.
+     * @param {string} uuid A plugin's uuid, in either case.
+     * @returns {boolean} Whether a countdown counts down from it (countdown-plugins.js KINDS).
+     */
+    function countsDown(uuid) {
+        var low = uuid.toLowerCase();
+        return countdownPlugins.KINDS.some(function (kind) { return kind.plugin === low; });
+    }
+
+    /**
+     * An app's slot of its own that a slot can turn into (app-slots.js ownSlotOf), which Add value
+     * lists its app under: one this slot may show (status-line-catalog.js itemAvailable: the Phone
+     * battery only where the phone reports its charge), whose dialog the slot's Edit button opens
+     * (blocks.js statusSlotEditSheet). Its line names it as the slot list does, and says where the
+     * app's plugin is also a countdown's, on a watch that shows countdowns.
+     * @param {Object} S Settings. @param {Object} env Platform env. @param {string} slotKey The slot.
+     * @param {?Object} plugin A listed plugin (listed), or null.
+     * @returns {?{code: string, line: string, sheet: string}} The slot's item code, its line and its
+     *   dialog's sheet id; null where the plugin's app has none this slot can turn into.
+     */
+    function ownSlotIn(S, env, slotKey, plugin) {
+        var code = appSlots.ownSlotOf(plugin);
+        var item = code ? catalog.byCode(code) : null;
+        var line = catalog.lineOf(slotKey);
+        var sheetOf = PConf && PConf.sheetResolvers ? PConf.sheetResolvers.get('statusSlotEditSheet') : null;
+        var probe = {};
+        var sheet;
+        if (!item || !line || !catalog.itemAvailable(item, S, env,
+                { slotKey: slotKey, position: catalog.SLOT_POSITIONS[line.slots.indexOf(slotKey)] })) {
+            return null;
+        }
+        probe[slotKey] = code;
+        sheet = sheetOf ? sheetOf(probe, env, { messageKey: slotKey }) : catalog.editSheet(code, slotKey);
+        return sheet ? { code: code, sheet: sheet,
+            line: item.label + OWN_SLOT + (env && env.countdowns && countsDown(plugin.uuid) ? AND_COUNTDOWN : '') } : null;
+    }
+
+    /**
+     * Add value's plugin list (options resolver 'pluginValueAddPlugins'; the canvas's AltAdd): the
+     * user's complications first (the Preferences plugin, as the plugin list names it), then under
+     * their headers the other plugins and the apps with slots of their own (ownSlotIn), each group
+     * by name. A plugin's pick keeps it and opens Add values over the slot's dialog (the engine's
+     * meta.sheet), or only closes the list where Add values is open; an app's turns the slot into
+     * its own (addPluginPicked) and opens that slot's dialog in place of the slot's (meta.replace),
+     * and of Add values where it is open over it. A plugin a value of the slot is read from says
+     * so, and one of the Pebble app's own says what it offers (BUILT_IN_DESCS); an app names its slot.
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
@@ -2011,20 +2062,46 @@
         var read = pluginsOf(pluginSlots.slotOf(S, args.slotKey));
         var shown = read.scheduled.concat(read.live);
         var first = [];
-        var quick = [];
-        var other = [];
+        var plugins = [];
+        var own = [];
         listed().forEach(function (p) {
             var uuid = p.uuid.toLowerCase();
             var meta = { sheet: ADD + ':' + args.slotKey };
+            var slot = ownSlotIn(S, env, args.slotKey, p);
             if (offersComplications(p)) {
                 first.push([COMPLICATIONS_NAME, uuid, Object.assign(meta, { desc: COMPLICATIONS_DESC })]);
                 return;
             }
-            if (shown.indexOf(uuid) !== -1) { meta.desc = SHOWN_DESC; }
-            (presetItems(p).length ? quick : other).push([p.name, uuid, meta]);
+            if (slot) {
+                own.push([p.name, OWN_PICK + uuid, { desc: slot.line, sheet: slot.sheet,
+                    replace: catalog.editSheet('pluginValue', args.slotKey) }]);
+                return;
+            }
+            if (shown.indexOf(uuid) !== -1) {
+                meta.desc = SHOWN_DESC;
+            } else if (Object.prototype.hasOwnProperty.call(BUILT_IN_DESCS, uuid)) {
+                meta.desc = BUILT_IN_DESCS[uuid];
+            }
+            plugins.push([p.name, uuid, meta]);
         });
-        return first.concat(quick.length ? underHeader(QUICK_GROUP, quick.sort(byName)) : [],
-            other.length ? underHeader(OTHER_GROUP, other.sort(byName)) : []);
+        return first.concat(plugins.length ? underHeader(PLUGINS_GROUP, plugins.sort(byName)) : [],
+            own.length ? underHeader(OWN_GROUP, own.sort(byName)) : []);
+    }
+
+    /**
+     * An app picked in Add value's list (addPluginPicked): the slot turns into its slot of its own,
+     * as a pick in the slot's own list would turn it (reset-status-defaults.js dedupeStatusSlot: an
+     * item a bar shows once leaves the slot that showed it), and an app slot whose values aren't the
+     * app's takes the app's start at the next render (app-slots-page.js settle).
+     * @param {Object} S Settings (mutated). @param {string} slotKey The slot.
+     * @param {string} code The slot's item code. @param {Object} env Platform env.
+     * @returns {void}
+     */
+    function useOwnSlot(S, slotKey, code, env) {
+        var before = S[slotKey];
+        var moved = PConf && PConf.onChange ? PConf.onChange.get('dedupeStatusSlot') : null;
+        S[slotKey] = code;
+        if (moved) { moved(S, before, code, env, slotKey); }
     }
 
     /**
@@ -2063,7 +2140,9 @@
     /**
      * onChange of Add values' Plugin row: a plugin picked from the slot's Add value starts its
      * ticks anew with the caret the button was pressed with (value-cards.js takeCaret); another
-     * plugin picked in Add values starts them anew at the same caret; the same one keeps them.
+     * plugin picked in Add values starts them anew at the same caret; the same one keeps them. An
+     * app with a slot of its own (OWN_PICK, ownSlotIn) turns the slot into it (useOwnSlot), and the
+     * row holds no plugin.
      * @param {Object} S Settings.
      * @param {string} oldV The plugin before ('' from the slot's Add value). @param {string} newV The one picked.
      * @param {Object} env Platform env. @param {string} key The row's key.
@@ -2073,6 +2152,13 @@
     function addPluginPicked(S, oldV, newV, env, key, args) {
         var slotKey = args.slotKey;
         var mine = held.slotKey === slotKey;
+        var own = typeof newV === 'string' && newV.indexOf(OWN_PICK) === 0
+            ? ownSlotIn(S, env, slotKey, pluginOf(newV.slice(OWN_PICK.length))) : null;
+        if (own || (typeof newV === 'string' && newV.indexOf(OWN_PICK) === 0)) {
+            if (own) { useOwnSlot(S, slotKey, own.code, env); }
+            S[key] = '';
+            return;
+        }
         if (mine && oldV === newV && held.plugin === newV) { return; }
         held = heldAnew(S, slotKey, newV, oldV ? (mine ? held.at : null) : valueCards.takeCaret(slotKey));
     }
@@ -2559,7 +2645,7 @@
             });
         }
         return { model: { arg: slotKey, act: ADD_ACTS, rows: rows,
-            foot: rows.length ? VALUES_FOOT + (presetsIn(cx).length ? QUICK_FOOT : '') : '' }, count: count };
+            foot: rows.length ? VALUES_FOOT : '' }, count: count };
     }
 
     /**
@@ -2867,7 +2953,7 @@
 
     /**
      * Whether a slot's Bold waits under More options (when resolver 'pluginValueQuickSetup'): it
-     * has values, and each of them is a Quick setup one (known-values.js supports).
+     * has values, and each of them is one WarnWeather supports (known-values.js supports).
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
@@ -3181,7 +3267,8 @@
         textTyped: textTyped, takeOutPicked: takeOutPicked, quickSetup: quickSetup, pluralOf: pluralOf,
         syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,
         updatesPicked: updatesPicked, updatesNoted: updatesNoted, updatesNote: updatesNote, UPDATES_PART: UPDATES_PART,
-        addPlugins: addPlugins, addPluginPicked: addPluginPicked, presetsModel: presetsModel, valuesModel: valuesModel,
+        addPlugins: addPlugins, addPluginPicked: addPluginPicked, ownSlotIn: ownSlotIn, presetsModel: presetsModel,
+        valuesModel: valuesModel,
         presetsCard: presetsCard, valuesCard: valuesCard, addQuick: addQuick, addOwn: addOwn, addTick: addTick,
         addFold: addFold, addPickBy: addPickBy, addRead: addRead, addFormat: addFormat, addDecimals: addDecimals,
         addDone: addDone, ADD: ADD, ADD_ACTS: ADD_ACTS, ADD_PLUGIN_PART: ADD_PLUGIN_PART, barText: barText, barIcon: barIcon,
