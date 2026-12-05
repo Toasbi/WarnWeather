@@ -228,16 +228,27 @@ Timer beside one on the left.
   `status_od_nameless`). Where the layout hides a slot the plain row shows while a countdown after
   a slot's text still shows its name, the countdowns give their names up and the bar is laid out
   again. Each such slot gets its narrowest member again with the countdown's time alone, after its
-  other members; where its family has no room for one more (the wind pair's three) or ends in the
-  city's elastic name, which stays last, its last member drops the name. The full form keeps it.
+  other members: on emery a slot brings one member more than any family has (`on_demand.h`
+  `OD_MEMBERS`), so even the wind pair's "12/30" without the arrow keeps the name. Where the family
+  ends in the city's elastic name, which stays last, that member drops the name, and the ladder
+  takes it only ellipsized, below every rung (`on_demand.c` `pick_short`): whole it measures under
+  the full form and would show before a rung that keeps the name. The full form keeps it. A
+  countdown gives up its name only, never its time: it counts as showing a name only where its
+  width without one was measured (`layers/status_row_slot.h` `status_row_cd_measure`).
 - **Only for a slot it brings back** (`status_od_gains`): the bar keeps the layout again where it
   shows a slot more and everything the first layout showed (every slot and item, each look as
   long), and else the first layout, names and all (`status_od_name_back`). With an item on each
   side, giving the name up can make the ladder show another slot in place of one it showed.
 - **A bar that hides no slot is laid out once**, as before: the name doesn't give way where the
-  ladder only shortens a slot or moves the middle.
-- `test/c/status_on_demand_test.c` holds the bar above with one item and two, the families around
-  it and a sweep of item widths: a bar lays out as it did unless a slot hid, and then either as it
-  did or with a slot more and nothing less.
-- Image: emery 69,893 B to 70,497 B (+604 B, text). Aplite, basalt, diorite and flint stay byte for
-  byte as they were.
+  ladder only shortens a slot or moves the middle. Nor where the only countdown with a name sits in
+  the left or the right slot while its side has no item: the ladder keeps that slot whole
+  (`on_demand.c` `conf_of`), so its name makes room for nothing.
+- `test/c/status_on_demand_test.c` lays its bars out through the watch's own code
+  (`status_od_lay_out`, `status_row_cd_measure`): the bar above with one item and two, the
+  families around it, and a sweep of nine bars under items of every width, held to what the user
+  sees. No countdown loses its time, nothing the bar showed is lost, a bar laid out otherwise shows
+  a slot more, and no slot shows a shorter form, or its countdown without its name, while a form
+  with the name fits.
+- Image: emery 69,893 B to 70,549 B (+656 B, text). `status_on_demand_layout`'s frame grows from
+  264 B to 304 B: the second layout sits beside the first in the paint scratch. Aplite, basalt,
+  diorite and flint stay byte for byte as they were.

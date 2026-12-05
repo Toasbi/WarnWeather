@@ -152,6 +152,11 @@ typedef struct {
     StatusOnDemandState state;
     OdSideIn sides[2];
     OdLayout layout;
+#if defined(WW_COUNTDOWNS)
+    OdLayout again;                            // emery: the bar laid out again with the
+                                               // countdowns' names given up
+                                               // (status_on_demand_slots.h)
+#endif
     bool any;                                  // items were laid out
 } StatusOnDemandPass;
 
@@ -176,8 +181,11 @@ static inline uint8_t status_on_demand_merge(const StatusOnDemandPass *pass, int
 // slots out into `places`. With an active item, through od_layout() — the slots make
 // room as the ladder says, a merged alert stands in only where its slot hides, and a
 // slot that takes a short form gets that member's measure in `m` (the wind arrow or
-// the battery's bolt lane dropped) and its text over `slots[i].text`. Without one,
-// exactly status_row_layout(content_w, m, places) with `m` and the texts untouched,
+// the battery's bolt lane dropped) and its text over `slots[i].text`. On emery, a slot
+// whose countdown after its text gives its name up for the layout (status_on_demand_slots.h
+// status_od_nameless) also gets `slots[i].cd_name` 0 and `slots[i].tail_w` the
+// countdown's width without the name, which status_row.c draws it at. Without an active
+// item, exactly status_row_layout(content_w, m, places) with `m` and the slots untouched,
 // so a quiet bar lays out as it would without the feature, and measures no short
 // form. Keeps the glyph cache holding exactly the glyphs the active items need.
 void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
