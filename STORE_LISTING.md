@@ -59,6 +59,7 @@ SETTINGS
 - 5-day forecast for your saved places
 - Light, dark or black theme
 - What's new after an update
+- Warnings when something needs fixing, like a missing API key or no location
 
 * Depends on your watch model.
 

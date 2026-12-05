@@ -300,6 +300,21 @@ Explicit output path and platform:
 mise preview-config -- preview.html aplite
 ```
 
+A few environment switches stand in for what the phone hands the page as it opens
+(`scripts/preview-config-page.js`):
+
+- `PREVIEW_NOTICES=1`: the warnings a failing install sees, as the header's circled "!" and its
+  list (OpenWeatherMap refusing its key, the phone not finding its location), and the Advanced
+  tab's last attempt with its error. They come from the phone's own code (`notices.js`,
+  `warnings.js`), so their words are the page's.
+- `PREVIEW_TIPS=1`: the "New in this update" card with every tip this watch and phone can use.
+- `PREVIEW_PLUGINS=0`: a Pebble app that can't read plugins.
+- `PREVIEW_PHONE_BATTERY=0`: a phone that can't tell its charge.
+
+```bash
+PREVIEW_NOTICES=1 mise preview-config -- emery
+```
+
 The build minifies the page's script with terser (`src/pkjs/config-ui/README.md`, Build step),
 so a browser's developer tools show it with short names. To read it with the names its source
 gives, build it with `PCONF_MINIFY=0`; it works for every build of the page, but never ship one:

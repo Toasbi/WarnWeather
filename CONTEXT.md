@@ -29,7 +29,7 @@ _Avoid_: module, feature (for the whole context).
 | Theme | palettes, night light | theme schedule | previews colours | – |
 | Settings | reads the settings message | stores, migrates, sends them | the schema and pages | – |
 | Wire transport | AppMessage inbox, persist | outbox, change detector, scheduler, battery saver | – | – |
-| App notices | release toast | news, update check, feature tips | news panel, new-features card | `news` |
+| App notices | release toast | news, update check, feature tips, warnings | news panel, new-features card, warnings list | `news` |
 | Health | reads the watch's health data | – | previews it | – |
 | Telemetry | – | snapshot and upload | – | `telemetry-ingest` |
 
@@ -552,6 +552,21 @@ id (`feature-tips-seen.js`), until the card's Got it is saved. A fresh install h
 all. A shipped tip that a later release drops keeps its id retired (`RETIRED_IDS`).
 _Avoid_: news (the server's changelog rows behind the bell), release toast (the watch's
 notification after an update).
+
+**Warning**:
+Something that keeps the watch from showing what the user set up, as the settings page lists it
+behind the circled "!" in its header: a failed weather fetch's notice (no location, a place outside
+the provider's area, the provider refusing or not answering), a key missing or refused, a typed place LocationIQ can't find, plugins
+off in the Pebble app, a plugin or an entry a slot or a countdown reads no longer on the phone, a
+plugin or a countdown that may not be read, and notifications refused. Each says what's wrong,
+what it means on the watch and how to fix it, and shows at the top of the dialog its fix opens
+too. The phone derives the warnings from what it knows as the page opens
+(`notices/domain/warnings.js`, their words in `warning-texts.js`) and keeps only a record of each:
+when it came, whether the user saw it (OK) or hid it (Don't show again, for a kind it is fair to
+live with). A warning whose fact is fixed leaves the list by itself. Telemetry counts them by kind,
+the hidden ones aside.
+_Avoid_: notice (the phone's record of a failed fetch, one source of warnings, and its line on
+the watch), alert (the watch's weather and countdown alerts), error (some warnings are amber).
 
 **Battery saver**:
 The night window (`sleepStartHour` to `sleepEndHour`) in which the phone fetches no weather and

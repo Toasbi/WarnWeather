@@ -93,6 +93,7 @@ Icons at the edge of a status bar that appear only when something needs your att
 - First-run setup with defaults for your country and watch
 - Light, dark or black theme
 - What's new after an update, with a Show me button that opens its settings
+- Warnings when something keeps your watch from showing what you set up, such as no location, a missing API key or a plugin gone from your phone, and how to fix it
 
 ## Platforms
 
