@@ -5,6 +5,9 @@
 #include "config.h"
 #include "series.h"
 #include "status_line.h"
+#if defined(WW_ALERT_FLICK)
+#include "alert_flick.h"   // AlertFlickStore
+#endif
 
 int persist_get_temp_trend(int16_t *buffer, const size_t buffer_size);
 
@@ -128,6 +131,15 @@ bool persist_set_alert_entries(const uint8_t *data, size_t len);
 // returns whether the stored value actually changed.
 int persist_get_countdown_entries(uint8_t *out, size_t cap);
 bool persist_set_countdown_entries(const uint8_t *data, size_t len);
+#endif
+
+#if defined(WW_ALERT_FLICK)
+// What a flick left of the big alerts (alert_flick.h), as stored. Get fills `out` and returns
+// true, or leaves it empty and returns false when nothing is stored, or a slot of another size.
+// Set deletes the slot for an empty store and writes only a change; returns whether flash
+// changed.
+bool persist_get_alert_flick(AlertFlickStore *out);
+bool persist_set_alert_flick(const AlertFlickStore *s);
 #endif
 
 #if defined(PBL_PLATFORM_EMERY)

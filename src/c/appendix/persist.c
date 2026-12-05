@@ -8,6 +8,7 @@
 #include "graph_style.h"
 #include "theme.h"
 #include "countdown.h"   // COUNTDOWN_ENTRIES_MAX_BYTES
+#include "alert_flick.h"
 
 #define TREND_ENCODING_VERSION_CURRENT 2
 #define STATUS_LINE_ENCODING_VERSION_CURRENT 1
@@ -156,7 +157,11 @@ enum key {
     // stored as sent, so the countdowns show, count down and go with the watchface closed in
     // between and the phone away. emery only for now (WW_COUNTDOWNS), listed
     // everywhere (append-only).
-    COUNTDOWN_ENTRIES             // 68 — <= COUNTDOWN_ENTRIES_MAX_BYTES, absent = none
+    COUNTDOWN_ENTRIES,            // 68 — <= COUNTDOWN_ENTRIES_MAX_BYTES, absent = none
+    // Appended: what a flick left of the big alerts (alert_flick.h AlertFlickStore), so a
+    // dismissed alert stays away through a relaunch. emery only (WW_ALERT_FLICK), listed
+    // everywhere (append-only).
+    ALERT_FLICK                   // 69 — ALERT_FLICK_STORE_BYTES, absent = nothing left
 };
 
 // Setters report whether the stored value actually changed so callers can
@@ -869,6 +874,27 @@ bool persist_set_countdown_entries(const uint8_t *data, size_t len) {
     }
     store_write_data(COUNTDOWN_ENTRIES, data, len);
     return true;
+}
+#endif
+
+#if defined(WW_ALERT_FLICK)
+_Static_assert(ALERT_FLICK_STORE_BYTES <= PERSIST_COMPARE_BYTES,
+               "the store must fit write_data_if_changed's compare buffer");
+
+bool persist_get_alert_flick(AlertFlickStore *out) {
+    memset(out, 0, sizeof(*out));
+    // A slot of another size (none, or a later version's) reads as nothing left.
+    if (store_get_size(ALERT_FLICK) != (int)sizeof(*out)
+            || store_read_data(ALERT_FLICK, out, sizeof(*out)) != (int)sizeof(*out)) {
+        memset(out, 0, sizeof(*out));
+        return false;
+    }
+    return true;
+}
+
+bool persist_set_alert_flick(const AlertFlickStore *s) {
+    if (alert_flick_empty(s)) { return delete_if_present(ALERT_FLICK); }
+    return write_data_if_changed(ALERT_FLICK, s, sizeof(*s));
 }
 #endif
 

@@ -377,6 +377,14 @@ def build(ctx):
         # On demand items.
         if platform == 'emery':
             ctx.env.CFLAGS += ['-DWW_COUNTDOWNS=1']
+        # The big alerts' flick (docs/adr/0012-big-alerts-answer-a-flick.md): a flick shrinks a
+        # big alert, a countdown's or the rain alert's text, to its icon, and two in a row dismiss
+        # it until the next one. emery only, with the countdowns it needs, and WW_VIEW_CYCLE and
+        # WW_ON_DEMAND (appendix/alert_flick.h stops the build without them). appendix/
+        # alert_flick.c's body, the persist accessors and the hooks of the bars, the window and
+        # the inbox ride this macro, so the other images do not grow by a byte.
+        if platform == 'emery':
+            ctx.env.CFLAGS += ['-DWW_ALERT_FLICK=1']
         # Configurable forecast curve insets (CLAY_CURVE_INSET_UINT8): the phone
         # sends render-ready per-series vertical insets (one byte per Series,
         # FIRST..FIFTH) so temperature and a temperature-axis metric line
