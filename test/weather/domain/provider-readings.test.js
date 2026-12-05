@@ -91,7 +91,7 @@ test('every key a forecast keeps belongs to exactly one reading; startTime and t
 });
 
 test('the values of the moment are the readings whose key holds no hours', () => {
-  assert.deepEqual(readings.NOW, ['currentTemp', 'currentFeels', 'condition']);
+  assert.deepEqual(readings.NOW, ['currentTemp', 'currentFeels', 'condition', 'humidity']);
   readings.READINGS.forEach((r) => {
     assert.equal(Boolean(r.now), forecastModel.HOURLY_KEYS.indexOf(r.key) === -1, r.id);
   });
@@ -166,7 +166,17 @@ test('a provider the table does not know serves nothing and covers nothing', () 
     assert.equal(readings.covers(id, 52.52, 13.405), false);
     assert.equal(readings.requests(id, true), 0);
   });
-  assert.deepEqual(readings.keysOf('humidity'), []);
-  assert.equal(readings.keyOf('humidity'), null);
+  assert.deepEqual(readings.keysOf('visibility'), []);
+  assert.equal(readings.keyOf('visibility'), null);
   assert.equal(readings.keyOf('condition'), 'currentCondition');
+});
+
+test('the humidity now comes from every provider but Yandex, whose query asks for none', () => {
+  assert.equal(readings.keyOf('humidity'), 'currentHumidity');
+  providerFactory.PROVIDER_IDS.forEach((id) => {
+    assert.equal(readings.serves(id, 'humidity'), id !== 'yandex', id);
+  });
+  openMeteoModels.IDS.forEach((model) => {
+    assert.equal(readings.serves('openmeteo', 'humidity', model), true, model);
+  });
 });

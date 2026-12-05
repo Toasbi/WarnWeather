@@ -122,7 +122,7 @@ test('the pickers: one per reading in the table\'s order, then Use another sourc
   const keys = providerReadings.READING_IDS.map(sourcePlan.choiceKey);
   assert.deepEqual(pickers.items.map((i) => i.messageKey), keys.concat([OTHER_FOR]));
   assert.deepEqual(pickers.items.slice(0, -1).map((r) => r.label), ['Current temperature', 'Current feels-like',
-    'Weather condition', 'Temperature', 'Feels-like', 'Dew point', 'Precipitation chance', 'Precipitation amount', 'Wind speed',
+    'Weather condition', 'Humidity', 'Temperature', 'Feels-like', 'Dew point', 'Precipitation chance', 'Precipitation amount', 'Wind speed',
     'Wind gusts', 'Wind direction', 'UV index', 'Cloud cover', 'Air pressure']);
   pickers.items.slice(0, -1).forEach((row, i) => {
     assert.equal(row.type, 'select');
@@ -225,16 +225,18 @@ test('the Weather row says a missing or refused key, as the tab\'s dot does', ()
 test('Use another source\'s list: the values that still come from the Provider, Right now then Forecast', () => {
   const free = page.freeValues(Object.assign({ provider: 'dwd' }, NONE), BASALT);
   const child = (id, end) => ({ groupChild: true, groupEnd: end, next: sourcePlan.choiceKey(id) });
-  assert.deepEqual(free.slice(0, 4), [['Right now', '', { groupHeader: true }],
+  assert.deepEqual(free.slice(0, 5), [['Right now', '', { groupHeader: true }],
     ['Current temperature', 'currentTemp', child('currentTemp', false)],
     ['Current feels-like', 'currentFeels', child('currentFeels', false)],
-    ['Weather condition', 'condition', child('condition', true)]], 'each opens its picker next');
-  assert.deepEqual(free[4], ['Forecast', '', { groupHeader: true }]);
+    ['Weather condition', 'condition', child('condition', false)],
+    ['Humidity', 'humidity', child('humidity', true)]], 'each opens its picker next');
+  assert.deepEqual(free[5], ['Forecast', '', { groupHeader: true }]);
   assert.equal(free.length, 2 + providerReadings.READING_IDS.length);
   assert.deepEqual(free[free.length - 1], ['Air pressure', 'pressure', child('pressure', true)]);
   const taken = page.freeValues(Object.assign({ provider: 'dwd', weatherSourceCurrentTemp: 'metno',
-    weatherSourceCurrentFeels: 'metno', weatherSourceCondition: 'metno', weatherSourcePressure: 'metno' }, NONE), BASALT);
-  assert.equal(taken[0][0], 'Forecast', 'no Right now while all three are picked');
+    weatherSourceCurrentFeels: 'metno', weatherSourceCondition: 'metno', weatherSourceHumidity: 'metno',
+    weatherSourcePressure: 'metno' }, NONE), BASALT);
+  assert.equal(taken[0][0], 'Forecast', 'no Right now while all four are picked');
   assert.equal(taken.some((o) => o[1] === 'pressure'), false);
   assert.deepEqual(taken[taken.length - 1], ['Cloud cover', 'cloud', child('cloud', true)]);
   const ids = (S) => page.freeValues(Object.assign({}, NONE, S), BASALT).map((o) => o[1]).filter(Boolean);
@@ -357,7 +359,7 @@ test('the list: a value the Provider sends none of names Open-Meteo, and has no 
   assert.ok(body.indexOf(ui.listRow({ name: 'UV index', line: 'Open-Meteo · DWD sends none',
     at: { 'data-select': 'weatherSourceUv', 'aria-haspopup': 'listbox' } })) !== -1, 'it opens its picker');
   assert.equal(body.indexOf('data-action="weatherPickRemove"'), -1, 'nothing to give back');
-  assert.ok(body.indexOf(useAnother('13 from DWD')) !== -1, 'and it does not come from DWD');
+  assert.ok(body.indexOf(useAnother('14 from DWD')) !== -1, 'and it does not come from DWD');
 });
 
 test('the list: the amount a weather model goes without, in the accent, until a source is picked for it', () => {
@@ -365,14 +367,14 @@ test('the list: the amount a weather model goes without, in the accent, until a 
   assert.ok(body.indexOf(ui.listRow({ name: 'Precipitation amount', line: 'None with ČHMÚ ALADIN · pick a source',
     at: { 'data-select': 'weatherSourceRainAmount', 'aria-haspopup': 'listbox' }, accent: true })) !== -1);
   assert.ok(body.indexOf('<span class="ui-d txt-acc">None with ČHMÚ ALADIN · pick a source</span>') !== -1);
-  assert.ok(body.indexOf(useAnother('13 from Open-Meteo')) !== -1);
+  assert.ok(body.indexOf(useAnother('14 from Open-Meteo')) !== -1);
   const picked = weatherDialog(Object.assign({ weatherSourceRainAmount: 'dwd' }, ALADIN)).modal.innerHTML;
   assert.ok(picked.indexOf(ui.listRow({ name: 'Precipitation amount', line: 'DWD',
     at: { 'data-select': 'weatherSourceRainAmount', 'aria-haspopup': 'listbox' },
     x: { 'data-action': 'weatherPickRemove', 'data-action-arg': 'rainAmount',
       'aria-label': 'Precipitation amount back to Open-Meteo' } })) !== -1, 'a pick, with its ×');
   assert.equal(picked.indexOf('txt-acc'), -1);
-  assert.ok(picked.indexOf(useAnother('13 from Open-Meteo')) !== -1);
+  assert.ok(picked.indexOf(useAnother('14 from Open-Meteo')) !== -1);
 });
 
 test('the list: a row for each value from another provider, which opens its picker, and its ×', () => {
@@ -386,8 +388,8 @@ test('the list: a row for each value from another provider, which opens its pick
   assert.ok(body.indexOf('Feels-like') < body.indexOf('Wind speed'), 'in the pickers\' order');
   const list = body.indexOf('<div class="ui-list"><div role="list" aria-label="Other sources">');
   assert.ok(list !== -1 && list < body.indexOf('Feels-like'), 'the rows in a list of their own');
-  assert.ok(body.indexOf('</div></div>' + useAnother('12 from DWD') + '</div>') > body.indexOf('Wind speed'),
-    'Use another source after it: the other 12 come from DWD');
+  assert.ok(body.indexOf('</div></div>' + useAnother('13 from DWD') + '</div>') > body.indexOf('Wind speed'),
+    'Use another source after it: the other 13 come from DWD');
 });
 
 test('Use another source: a value, then its provider; nothing changes until the provider is picked', () => {
@@ -407,7 +409,7 @@ test('Use another source: a value, then its provider; nothing changes until the 
   assert.equal(p.S.weatherSourceFeels, 'metno');
   assert.equal(body.indexOf('class="psheet"'), -1, 'the sheet closed');
   assert.ok(body.indexOf('data-select="weatherSourceFeels"') !== -1, 'the value has its row');
-  assert.ok(body.indexOf('>13 from DWD<') !== -1);
+  assert.ok(body.indexOf('>14 from DWD<') !== -1);
 });
 
 test('the ×: the value comes from the Provider again; the dialog\'s × puts every pick back', () => {
@@ -538,4 +540,50 @@ test('the Bars row says the bars stay empty while the weather model goes without
   assert.ok(p.modal.innerHTML.indexOf('ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Pick a source '
     + 'for it in <button type="button" class="txt-link" data-goto-tab="setup">Setup › Data sources</button>.') !== -1,
   'in the graph\'s dialog, after the row\'s own hint');
+});
+
+// A status slot that shows a reading the weather goes without shows --, so its dialog says where
+// to pick a source (schema.js sharingSlotSheets), by where the reading comes from with the
+// settings (readingFeed; the when resolver weatherFeed).
+test('where a reading comes from: its pick, the Provider, Open-Meteo\'s fill, or none', () => {
+  const feed = (over, reading) => page.readingFeed(Object.assign({}, NONE, over), BASALT, reading);
+  assert.equal(feed({ provider: 'yandex' }, 'humidity'), '', 'Yandex sends none, and no fill brings a reading of the moment');
+  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'metno' }, 'humidity'), 'metno', 'a pick brings it');
+  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'openweathermap' }, 'humidity'), '',
+    'a pick without its key is not asked');
+  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'openweathermap', owmApiKey: 'k' }, 'humidity'),
+    'openweathermap');
+  assert.equal(feed({ provider: 'dwd' }, 'humidity'), 'dwd');
+  assert.equal(feed({ provider: 'openmeteo' }, 'rainAmount'), 'openmeteo');
+  assert.equal(feed(ALADIN, 'rainAmount'), '', 'a weather model without an amount');
+  assert.equal(feed(Object.assign({ weatherSourceRainAmount: 'metno' }, ALADIN), 'rainAmount'), 'metno');
+  assert.equal(feed({ provider: 'yandex' }, 'cloud'), '', 'a cloud cover nothing draws is not filled');
+  assert.equal(feed({ provider: 'yandex', statusForecastMid: 'cloud' }, 'cloud'), 'openmeteo',
+    'the Cloud cover slot draws it, so Open-Meteo fills it');
+  assert.equal(page.readingFeed({ provider: 'constructor' }, BASALT, 'humidity'), null, 'a Provider the page doesn\'t know');
+  assert.deepEqual([page.feedIs({ provider: 'yandex' }, BASALT, { reading: 'humidity', provider: '' }),
+    page.feedIs({ provider: 'yandex' }, BASALT, { reading: 'humidity', provider: 'yandex' })], [true, false]);
+});
+
+test('the Humidity and Precipitation amount dialogs say where to pick a source while the weather has none', () => {
+  const LINK = '<button type="button" class="txt-link" data-goto-tab="setup">Setup › Data sources</button>';
+  const NONE_NOTE = 'Your weather provider doesn\'t send it, so the slot shows --. To show it, select a source for it '
+    + 'in ' + LINK + '.';
+  const DWD_NOTE = 'DWD sends it from a weather station near you. Where none is near, the slot shows --. To show it '
+    + 'anyway, select another source for it in ' + LINK + '.';
+  const MODEL_NOTE = 'Your weather model doesn\'t send it, so the slot shows --. To show it, select a source for it in '
+    + LINK + '.';
+  const notes = (over, id) => {
+    const html = bootGeneratedPage(Object.assign({}, NONE, over), 'basalt').openTabSheet('watch', id);
+    return [NONE_NOTE, DWD_NOTE, MODEL_NOTE].map((note) => html.indexOf(note) !== -1);
+  };
+  assert.deepEqual(notes({ provider: 'yandex' }, 'threshHumidity'), [true, false, false], 'Yandex sends none');
+  assert.deepEqual(notes({ provider: 'yandex', weatherSourceHumidity: 'metno' }, 'threshHumidity'), [false, false, false],
+    'a pick brings it');
+  assert.deepEqual(notes({ provider: 'dwd' }, 'threshHumidity'), [false, true, false], 'DWD, from a station');
+  assert.deepEqual(notes({ provider: 'metno' }, 'threshHumidity'), [false, false, false]);
+  assert.deepEqual(notes(ALADIN, 'threshRainAmount'), [false, false, true], 'a weather model without an amount');
+  assert.deepEqual(notes(Object.assign({ weatherSourceRainAmount: 'metno' }, ALADIN), 'threshRainAmount'),
+    [false, false, false], 'a pick brings it');
+  assert.deepEqual(notes({ provider: 'openmeteo' }, 'threshRainAmount'), [false, false, false]);
 });

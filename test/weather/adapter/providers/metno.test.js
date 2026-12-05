@@ -239,6 +239,15 @@ test('metno leaves currentFeels null when the anchor bucket lacks relative_humid
   assert.deepEqual(mapped.feelsTrend, mapped.tempTrend, 'trend degrades to the temp series');
 });
 
+test('metno reads the humidity now off the anchor bucket, as the temperature now; none where it has none', () => {
+  const stale = HOUR0 - HOUR;
+  const body = forecastBody(27, stale, { 0: { instant: { relative_humidity: 40 } }, 1: { instant: { relative_humidity: 83 } } });
+  assert.equal(metno.mapResponse(body, NOW).currentHumidity, 83, 'the anchor\'s, not the stale bucket\'s');
+  const p = new WeatherProvider();
+  p.adoptMapped(metno.mapResponse(forecastBody(26, HOUR0), NOW));
+  assert.equal(p.currentHumidity, null, 'no relative_humidity: none, the Humidity slot shows --');
+});
+
 test('metno maps air_pressure_at_sea_level into pressureTrend', () => {
   const body = forecastBody(26, HOUR0, { 0: { instant: { air_pressure_at_sea_level: 1008.3 } } });
   const mapped = metno.mapResponse(body, NOW);

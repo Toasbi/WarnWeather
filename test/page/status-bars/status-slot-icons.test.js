@@ -207,3 +207,34 @@ test('each slot item names the drawing the watch pictures draw at a bar\'s box, 
   assert.deepEqual(sky({ moonSlotLook: 'text' }), ['DUSK', null, 'SUN'], 'the Text look draws none');
   assert.deepEqual(sky({ statusTopLeftSunShows: 'both' }), [null, 'MOON_WAN_GIB', 'SUN'], 'the sun\'s arrow, in code');
 });
+
+// The five weather slots from the Provider's other readings draw the glyph of the item whose Bold
+// they take (status-line-catalog.js boldKind), on the watch and on the page alike: Today's high and
+// low the thermometer, Humidity the droplets, the precipitation's chance and amount the rain alert's
+// rain cloud, and the Cloud cover the condition slot's cloud.
+test('the five weather slots draw the thermometer, the droplets, the rain cloud and the cloud', () => {
+  const { slotIcon, barSlots } = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
+  const CONDITION = require('../../../src/pkjs/page/weather/condition-icons.js');
+  const basalt = { platform: 'basalt' };
+  const GLYPHS = { highLow: [ICONS.temp, 'TEMP'], humidity: [ICONS.dew, 'DEW'], rainChance: [ICONS.rain, 'RAIN'],
+    rainAmount: [ICONS.rain, 'RAIN'], cloud: [CONDITION.svg('CLOUD'), 'CLOUD'] };
+  Object.keys(GLYPHS).forEach((code) => {
+    const [svg, drawing] = GLYPHS[code];
+    assert.equal(global.PConf.icons.get(code), svg, code + ' is in PConf.icons');
+    assert.equal(slotIcon(code, basalt), svg, code + ': the glyph of the item whose Bold it takes');
+    assert.equal(barSlots({ statusTopMid: code }, basalt, 'top')[1].drawing, drawing, code + ': the watch\'s drawing of it');
+    assert.equal(slotIcon(code, { platform: 'aplite' }), null, code + ': none on aplite, which has no such slot');
+  });
+});
+
+test('the rain cloud and the cloud the five weather slots draw are a size up in the bars, as the condition\'s are', () => {
+  // The weather condition's glyphs are detailed, so the bars draw them a size up (sbp-wx); the
+  // precipitation's chance and amount and the Cloud cover draw two of them.
+  const preview = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
+  const basalt = { platform: 'basalt' };
+  const icons = (S) => preview.barPicture(S, basalt, 'forecast').match(/class="sbp-ico[^"]*"/g);
+  assert.deepEqual(icons({ statusForecastLeft: 'rainChance', statusForecastMid: 'cloud', statusForecastRight: 'rainAmount' }),
+    ['class="sbp-ico sbp-wx"', 'class="sbp-ico sbp-wx"', 'class="sbp-ico sbp-wx"']);
+  assert.deepEqual(icons({ statusForecastLeft: 'highLow', statusForecastMid: 'humidity', statusForecastRight: 'condition' }),
+    ['class="sbp-ico"', 'class="sbp-ico"', 'class="sbp-ico sbp-wx"'], 'the thermometer and the droplets as the others');
+});

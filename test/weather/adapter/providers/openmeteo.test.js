@@ -164,9 +164,9 @@ test('buildForecastUrl asks for three GMT days', () => {
   assert.match(openmeteo.buildForecastUrl(52.52, 13.41), /&forecast_days=3(&|$)/);
 });
 
-test('buildForecastUrl asks the pinned main call for the current weather_code beside the temperature', () => {
+test('buildForecastUrl asks the pinned main call for the current humidity and weather_code beside the temperature', () => {
   const url = openmeteo.buildForecastUrl(52.52, 13.41);
-  assert.match(url, /&current=temperature_2m,weather_code(&|$)/);
+  assert.match(url, /&current=temperature_2m,relative_humidity_2m,weather_code(&|$)/);
   assert.match(url, /&models=ecmwf_ifs025(&|$)/, 'the same model as the rain bars');
   assert.doesNotMatch(openmeteo.buildGustUrl(52.52, 13.41), /weather_code/, 'the aux call keeps its fields');
 });
@@ -188,6 +188,17 @@ test('mapResponse names no condition when the current block names none', () => {
     assert.equal(out.currentCondition, null, 'weather_code ' + JSON.stringify(code));
     assert.equal(out.tempTrend.length, 24, 'the rest maps as before');
   });
+});
+
+test('mapResponse keeps the current block\'s relative humidity as the humidity now, optional', () => {
+  const nowEpoch = BASE + 18 * 3600 + 600;
+  const json = sampleResponse();
+  json.current.relative_humidity_2m = 83;
+  assert.equal(mapResponse(json, nowEpoch).currentHumidity, 83);
+  const p = new (require('../../../../src/pkjs/weather/adapter/provider.js'))();
+  p.adoptMapped(mapResponse(sampleResponse(), nowEpoch));
+  assert.equal(p.currentHumidity, null, 'an answer without it is still a forecast, with no humidity');
+  assert.equal(p.tempTrend.length, 24);
 });
 
 test('mapResponse returns null when fewer than 24 buckets remain after the anchor', () => {

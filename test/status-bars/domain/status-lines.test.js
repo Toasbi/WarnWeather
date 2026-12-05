@@ -676,6 +676,84 @@ test('dew point packs as TEXT under its own icon id, on aplite too', () => {
   }
 });
 
+// --- The five weather slots from the Provider's other readings ---------------
+// Today's high and low (day-peaks.js TEMP_DAY_RANGE, °F), the humidity now, and this hour's
+// chance and amount of precipitation and cloud cover: '--' wherever the Provider sends none.
+const WX_DEG = '\u00B0';
+const WX_C = { temperatureUnits: 'c' };
+
+test('Today\'s high and low: high first, a degree on each where the pair fits, else bare', () => {
+  const p = { TEMP_DAY_RANGE: [69.8, 51.8] }; // 21 / 11 °C, 70 / 52 °F
+  const mid = (payload, settings) => statusLines.formatValue('highLow', payload, settings, 'statusForecastMid', 19);
+  const edge = (payload, settings) => statusLines.formatValue('highLow', payload, settings, 'statusForecastLeft', 8);
+  assert.equal(mid(p, WX_C), '21' + WX_DEG + '/11' + WX_DEG);
+  assert.equal(mid(p, { temperatureUnits: 'f' }), '70' + WX_DEG + '/52' + WX_DEG);
+  assert.equal(edge(p, WX_C), '21/11', 'an edge slot\'s 8 bytes hold no 9-byte pair: bare');
+  assert.equal(edge({ TEMP_DAY_RANGE: [46.4, 35.6] }, WX_C), '8' + WX_DEG + '/2' + WX_DEG, 'a short pair keeps its degrees');
+  assert.equal(edge({ TEMP_DAY_RANGE: [10.4, -4] }, WX_C), '-12/-20', 'rounded once, in the display unit');
+  [{}, { TEMP_DAY_RANGE: null }, { TEMP_DAY_RANGE: [70] }, { TEMP_DAY_RANGE: [70, null] }]
+    .forEach((payload) => assert.equal(mid(payload, WX_C), '--', JSON.stringify(payload)));
+});
+
+test('Humidity, Chance of precipitation and Cloud cover print a whole percentage; -- without one', () => {
+  const at = (code, payload) => statusLines.formatValue(code, payload, WX_C, 'statusForecastLeft', 8);
+  assert.equal(at('humidity', { CURRENT_HUMIDITY: 83.4 }), '83%');
+  assert.equal(at('humidity', { CURRENT_HUMIDITY: 100 }), '100%');
+  assert.equal(at('rainChance', { PRECIP_TREND_UINT8: [40, 90] }), '40%', 'this hour\'s, the series\' first');
+  assert.equal(at('rainChance', { PRECIP_TREND_UINT8: [0] }), '0%');
+  assert.equal(at('cloud', { CLOUD_TREND: [74.6, 10] }), '75%');
+  [{}, { CURRENT_HUMIDITY: null }, { CURRENT_HUMIDITY: NaN }].forEach((payload) => {
+    assert.equal(at('humidity', payload), '--', 'Yandex sends none');
+  });
+  [{}, { PRECIP_TREND_UINT8: [] }].forEach((payload) => assert.equal(at('rainChance', payload), '--'));
+  [{}, { CLOUD_TREND: [] }, { CLOUD_TREND: [null, 40] }].forEach((payload) => {
+    assert.equal(at('cloud', payload), '--', JSON.stringify(payload));
+  });
+});
+
+test('Precipitation amount prints this hour\'s mm to a tenth; -- for a weather model with none', () => {
+  const at = (payload) => statusLines.formatValue('rainAmount', payload, WX_C, 'statusForecastLeft', 8);
+  assert.equal(at({ RAIN_TREND_UINT8: [12, 40] }), '1.2mm', 'tenths of a mm');
+  assert.equal(at({ RAIN_TREND_UINT8: [3] }), '0.3mm');
+  assert.equal(at({ RAIN_TREND_UINT8: [0] }), '0mm', 'a dry hour');
+  assert.equal(at({ RAIN_TREND_UINT8: [100] }), '10.0mm');
+  assert.equal(at({ RAIN_TREND_UINT8: [255] }), '25.5mm', 'the byte\'s cap, 6 bytes');
+  assert.equal(at({ RAIN_TREND_UINT8: [] }), '--', 'an Open-Meteo weather model without an amount');
+  assert.equal(at({}), '--');
+});
+
+/**
+ * One slot of a packed line, walked as status_line.c walks it.
+ * @param {number[]} bytes A packed line. @param {number} index The slot, 0..2.
+ * @returns {{kind: number, icon: number, text: string}}
+ */
+function slotOfLine(bytes, index) {
+  let off = 0;
+  for (let i = 0; i < index; i++) { off += 3 + bytes[off + 2]; }
+  return { kind: bytes[off], icon: bytes[off + 1],
+    text: Buffer.from(bytes.slice(off + 3, off + 3 + bytes[off + 2])).toString('utf8') };
+}
+
+test('the five weather slots pack as TEXT under the glyph whose Bold they take; none on aplite', () => {
+  const settings = { statusRadarLeft: 'highLow', statusRadarMid: 'humidity', statusRadarRight: 'rainChance',
+    temperatureUnits: 'c' };
+  const payload = { TEMP_DAY_RANGE: [69.8, 51.8], CURRENT_HUMIDITY: 56, PRECIP_TREND_UINT8: [30],
+    RAIN_TREND_UINT8: [2], CLOUD_TREND: [60] };
+  const env = { platform: 'basalt', color: true, health: true, radar: true };
+  const line = (s) => {
+    const bytes = statusLines.packLine(catalog.LINES[1], payload, s, env, null, bakeEnv(NOW));
+    return [0, 1, 2].map((i) => slotOfLine(bytes, i));
+  };
+  assert.deepEqual(line(settings), [{ kind: K.TEXT, icon: I.TEMP, text: '21/11' },
+    { kind: K.TEXT, icon: I.DEWPOINT, text: '56%' }, { kind: K.TEXT, icon: I.COND_RAIN, text: '30%' }]);
+  assert.deepEqual(line(Object.assign({}, settings, { statusRadarLeft: 'rainAmount', statusRadarMid: 'cloud',
+    statusRadarRight: 'highLow' })), [{ kind: K.TEXT, icon: I.COND_RAIN, text: '0.2mm' },
+    { kind: K.TEXT, icon: I.COND_CLOUD, text: '60%' }, { kind: K.TEXT, icon: I.TEMP, text: '21/11' }]);
+  const aplite = statusLines.packLine(catalog.LINES[1], payload, settings,
+    { platform: 'aplite', color: false, health: false }, null, bakeEnv(NOW));
+  assert.deepEqual(aplite, [K.EMPTY, I.NONE, 0, K.EMPTY, I.NONE, 0, K.EMPTY, I.NONE, 0]);
+});
+
 // --- Wind-direction sentinel -------------------------------------------------
 // Wire contract: ONE trailing byte, 0x01 + sector, sector 0..15 = 16 compass
 // points of 22.5°, sector 0 = the arrow points NORTH (screen up), counted

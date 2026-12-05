@@ -744,6 +744,21 @@ test('DWD with no station near enough: fetchFeels off leaves no feels-like, and 
   assert.equal(p.windDirTrend[1], 225);
 });
 
+test('DWD keeps the observation\'s humidity now; without a station or a reading of its own, none', () => {
+  const observed = runCurrent(mosmixRecords(), (onSuccess) => onSuccess(JSON.stringify({
+    weather: { temperature: 20, relative_humidity: 83 } })));
+  assert.equal(observed.ok, true);
+  assert.equal(observed.p.currentHumidity, 83, 'the observation\'s');
+  const noReading = runCurrent(mosmixRecords(), (onSuccess) => onSuccess(JSON.stringify({ weather: { temperature: 20 } })));
+  assert.equal(noReading.p.currentHumidity, null, 'a station that reports none');
+  const away = runCurrent(mosmixRecords(), noStation);
+  assert.equal(away.ok, true);
+  assert.equal(away.p.currentHumidity, null, 'MOSMIX leaves slot 0\'s humidity null');
+  const recs = mosmixRecords();
+  recs[0].relative_humidity = 71;
+  assert.equal(runCurrent(recs, noStation).p.currentHumidity, 71, 'slot 0\'s own, where it has one');
+});
+
 test('DWD: every other current-weather failure still fails the update', () => {
   ['timeout', 'status_503', 'network_error', 'status_400'].forEach((code) => {
     const { ok, failures } = runCurrent(mosmixRecords(), (onSuccess, onError) => onError({ code: code }));

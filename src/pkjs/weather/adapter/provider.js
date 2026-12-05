@@ -114,6 +114,10 @@ var WeatherProvider = function() {
     // and the condition slot shows '--'. Transient: consumed by the condition
     // slot, never wired.
     this.currentCondition = null;
+    // The relative humidity now, in percent, read off the same moment as currentTemp. null
+    // when the provider names none (Yandex), and the Humidity slot shows '--'. Transient:
+    // consumed by the Humidity slot, never wired.
+    this.currentHumidity = null;
     // The provider's own sunrise and sunset times when its forecast carries them
     // (OpenWeatherMap's daily), [{type, at}] with `at` in epoch seconds: withSunEvents
     // prefers them to SunCalc's. Null for every other provider.

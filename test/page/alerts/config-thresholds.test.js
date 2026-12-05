@@ -1961,6 +1961,12 @@ test('every bold-only kind gets a sheet whose Bold row is its LAST control', () 
       // whatever its value.
       assert.equal(bold.hintByValue, undefined, 'Sun: no hint by value');
       assert.equal(bold.hint, 'Applies to every sun and moon slot.', 'Sun: one hint for both values');
+    } else if (stem === 'Temp') {
+      // Today's high and low takes it with the thermometer (its dialog has its copy), which it
+      // says whatever its value, as the Sun's does.
+      assert.equal(bold.hintByValue, undefined, 'Temp: no hint by value');
+      assert.equal(bold.hint, 'Applies to every slot that shows Temperature or Today\'s high and low.',
+        'Temp: one hint for both values');
     } else {
       assert.deepEqual(bold.hintByValue, { always: 'Every status slot that shows this value prints it in bold.' },
         stem + ' hint: Always only (Off, the default, needs none)');

@@ -102,7 +102,7 @@ var WEATHER_ROW = {
 // weatherOtherSources). One per value (provider-readings.js READINGS), its provider or '' for the
 // Provider's; the phone reads them through source-plan.js choicesOf. Their options come from the
 // page (weatherValueSources): the settings URL carries one short line per picker instead of
-// fourteen lists. Then Use another source's own (page-only): the values that still come from the
+// fifteen lists. Then Use another source's own (page-only): the values that still come from the
 // Provider, each opening that value's picker and storing nothing (its option's `next`:
 // weatherFreeValues), so nothing changes until a provider is picked. Its '' is dormant: the list
 // opens with nothing ticked.

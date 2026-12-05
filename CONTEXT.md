@@ -441,6 +441,16 @@ reached goal; both mute the Bold rows and change none of them (`status-threshold
 decides. Not on aplite.
 _Avoid_: master bold, Per slot (its old label), All status bars (its old card).
 
+**Shared Bold (status slot)**:
+The Bold row a slot kind shares with the items that take it (`status-line-catalog.js` boldKind,
+boldSharers). The watch picks a text slot's Bold by its glyph (`status_threshold.c`), so an item
+with no Bold of its own takes the Bold of the kind its glyph belongs to: Day length and the Moon
+phase take Sunrise/sunset's, Today's high and low the Temperature's (the thermometer), Humidity the
+Dew point's (the droplets), and the Chance of precipitation, the Precipitation amount and the Cloud
+cover the Weather condition's (its rain cloud and cloud). The row sits in each of their dialogs,
+one setting, and its hint names every slot it applies to. Not on aplite.
+_Avoid_: linked bold, bold group.
+
 **Sun and moon slots**:
 The status slots the phone works out from the clock and the place, with no weather fetch
 (`sky-slots.js`): Sunrise/sunset whose Shows is Dawn and dusk (the next civil dawn or dusk) or
@@ -546,6 +556,15 @@ span (hours, emery only). Every default lives there, and nothing downstream has
 a fallback of its own.
 _Avoid_: provider flags, per-fetch knobs.
 
+**Day record**:
+A reading's forecast for today's hours already begun, kept on the phone across fetches, one
+per reading, for one feed around one place (`src/pkjs/weather/domain/day-peaks.js`). UV's,
+the wind's, the gusts' and AQI's tell a slot's day max whether today's peak is ahead, running
+or behind. The temperature's gives today's high and low the hours the forecast no longer
+holds; a missing hour (install day, a move) narrows the range to the hours known. Each is kept
+only while a slot shows it or its alert is placed.
+_Avoid_: history, past weather.
+
 **Graph style**:
 A named set of the forecast graph's settings on emery: its four lines (metric,
 style, Draw from, Visible values), the main metric's fill, the rain bars, Day / night shading,
@@ -611,13 +630,14 @@ the instance. An adapter only maps; only adopt decides.
 _Avoid_: normalized provider fields, provider instance shape.
 
 **Reading**:
-One of the fourteen parts a forecast is made of, each the mapped key one provider fills: the
-three of the moment (the temperature, the feels-like and the weather condition now), then the
-hourly temperature, feels-like, dew point, precipitation chance, precipitation amount, wind
-speed, wind gusts, wind direction, UV, cloud cover and air pressure. Each provider computes its
-own feels-like from its own hours. `src/pkjs/weather/domain/provider-readings.js` lists them,
-and per provider which readings it sends (Yandex sends no dew point, wind direction, cloud
-cover or air pressure; DWD no UV; Open-Meteo no precipitation amount with some weather models),
+One of the fifteen parts a forecast is made of, each the mapped key one provider fills: the
+four of the moment (the temperature, the feels-like, the weather condition and the humidity
+now), then the hourly temperature, feels-like, dew point, precipitation chance, precipitation
+amount, wind speed, wind gusts, wind direction, UV, cloud cover and air pressure. Each provider
+computes its own feels-like from its own hours. `src/pkjs/weather/domain/provider-readings.js`
+lists them, and per provider which readings it sends (Yandex sends no humidity, dew point, wind
+direction, cloud cover or air pressure; DWD no UV, and no humidity without a station near;
+Open-Meteo no precipitation amount with some weather models),
 the setting that holds its key, the area it covers and the requests one fetch makes. Air
 quality, pollen and the rain radar are no readings: each has its own source.
 _Avoid_: metric (a metric is what a graph line or slot draws), field.
@@ -654,8 +674,9 @@ and the rest of the fetch (the sun events, air quality, pollen, the day records,
 reads it. Its own forecast is the first step, and a fetch without it fails; it serves the
 readings it sends, and a reading it lacks is a fill: it comes from Open-Meteo while the watch
 draws it (a drawn reading). The precipitation amount a weather model goes without is never a
-fill: only a reading pick brings it. DWD's UV comes by Open-Meteo's UV-only request, Yandex's dew point,
-wind direction, cloud cover and air pressure by one request for all four.
+fill, nor is Yandex's humidity: only a reading pick brings it. DWD's UV comes by Open-Meteo's
+UV-only request, Yandex's dew point, wind direction, cloud cover and air pressure by one request
+for all four.
 `src/pkjs/weather/application/fetch-sources.js` runs the steps through the source ports. The
 plan also counts the calls a day it comes to while no provider fails (`callsPerDay`: each
 update's requests, outside the Battery saver's window, and the UV-only fill once its answer

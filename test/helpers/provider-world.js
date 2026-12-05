@@ -224,16 +224,21 @@ const SERVICES = [
   {
     // Open-Meteo's main forecast (ECMWF IFS, which leaves the gusts null), from the model the
     // URL names: one with no chance of its own (open-meteo-models.js asksChance) leaves it null.
+    // Its current block holds the fields the URL asks for (the humidity only when asked).
     match: (url) => url.indexOf('https://api.open-meteo.com/v1/forecast?') === 0
       && query(url).get('hourly').indexOf('temperature_2m') === 0,
     answer: (url) => {
       const time = openMeteoTimes(url);
       const now = hourAt(HOUR0);
       const noChance = openMeteoModels.asksChance(query(url).get('models'));
+      const current = { time: NOW - 5 * 60, interval: 900, temperature_2m: fahrenheit(now.tempC),
+        weather_code: CODES.wmo[now.sky] };
+      if ((query(url).get('current') || '').split(',').indexOf('relative_humidity_2m') !== -1) {
+        current.relative_humidity_2m = now.humidity;
+      }
       return {
         latitude: 52.5, longitude: 13.4, utc_offset_seconds: 0, timezone: 'GMT',
-        current: { time: NOW - 5 * 60, interval: 900, temperature_2m: fahrenheit(now.tempC),
-          weather_code: CODES.wmo[now.sky] },
+        current: current,
         hourly: {
           time: time,
           temperature_2m: time.map((t) => fahrenheit(hourAt(t).tempC)),

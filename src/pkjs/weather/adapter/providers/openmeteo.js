@@ -189,7 +189,7 @@ function hasChanceArrays(hourly) {
  * day, or without a chance, is no forecast.
  *
  * The weather condition now is the current block's WMO weather_code, beside its
- * temperature_2m (currentTemp).
+ * temperature_2m (currentTemp) and its relative_humidity_2m (currentHumidity).
  *
  * @param {Object} json Parsed Open-Meteo /v1/forecast response.
  * @param {number} nowEpoch Current time in epoch seconds.
@@ -199,7 +199,7 @@ function hasChanceArrays(hourly) {
  * @param {{model: (string|undefined), chance: (?Object|undefined)}} [ask] What the request
  *   was for: `model`, the weather model (the default when absent); `chance`, the parsed
  *   answer of ECMWF's chance request, for a model that has no chance (asksChance).
- * @returns {{tempTrend: number[], precipTrend: number[], rainTrend: number[], windTrend: number[], gustTrend: number[], pressureTrend: number[], cloudTrend: number[], startTime: number, currentTemp: number, currentCondition: ?string}|null}
+ * @returns {{tempTrend: number[], precipTrend: number[], rainTrend: number[], windTrend: number[], gustTrend: number[], pressureTrend: number[], cloudTrend: number[], startTime: number, currentTemp: number, currentHumidity: ?number, currentCondition: ?string}|null}
  *   Mapped fields, or null when the response is malformed, has fewer than
  *   FORECAST_HOURS hours with a temperature at/after the current hour, or holds no
  *   chance for them. (The last slot's preceding-hour values sit in the bucket
@@ -271,6 +271,8 @@ function mapResponse(json, nowEpoch, hours, ask) {
         cloudTrend: holdsReading(cloud) ? cloudSlice(hourly, anchor, end) : [],
         startTime: times[anchor],
         currentTemp: current.temperature_2m,
+        // Optional like pressure: adoptMapped keeps a number and reads anything else as none.
+        currentHumidity: current.relative_humidity_2m,
         currentCondition: condition.fromWmo(current.weather_code)
     };
 }
@@ -310,7 +312,9 @@ OpenMeteoProvider.prototype._super = WeatherProvider;
  * The current block carries the WMO weather_code beside the temperature: the
  * condition slot's "now", from the same model as the rain bars and the cloud
  * line. The default model does answer it, current and hourly (verified
- * 2026-11-13), unlike the derived fields the aux call fetches.
+ * 2026-11-13), unlike the derived fields the aux call fetches. The relative
+ * humidity rides it too, the Humidity slot's "now" (the default model answers it
+ * current: plugins/test/fixtures/open-meteo-freiburg-forecast.json).
  *
  * @param {number} lat Latitude in decimal degrees.
  * @param {number} lon Longitude in decimal degrees.
@@ -325,7 +329,7 @@ function buildForecastUrl(lat, lon, hours, model) {
         + '&longitude=' + lon
         + '&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,windgusts_10m,pressure_msl,cloud_cover'
         + ',cloud_cover_low,cloud_cover_mid,cloud_cover_high'
-        + '&current=temperature_2m,weather_code'
+        + '&current=temperature_2m,relative_humidity_2m,weather_code'
         + '&temperature_unit=fahrenheit'
         + '&windspeed_unit=kmh'
         + '&precipitation_unit=mm'

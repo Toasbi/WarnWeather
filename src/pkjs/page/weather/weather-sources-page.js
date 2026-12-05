@@ -12,6 +12,8 @@
 // weatherAmountBarsTail). Then Use another source, whose list (weatherFreeValues) hands a picked
 // value on to its picker. A new Provider takes back the values picked to it or left at the old
 // one (weatherProviderPicked). The Model picker's list is the page's too (weatherModelOptions).
+// Where a reading comes from with the settings answers the status slot dialogs' notes on a
+// reading the weather goes without (when resolver weatherFeed, readingFeed).
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings
 // page (scripts/build-config-page.js APP_FILES, after open-meteo-models.js, provider-readings.js,
@@ -356,6 +358,38 @@
         return html.esc(text + '.');
     }
 
+    /**
+     * Where a reading comes from with the settings: its pick's provider or the Provider
+     * (source-plan.js feedsOf), Open-Meteo where it fills a reading the watch draws that the other
+     * sends none of (fillsOf), or none. The Provider's weather model counts (some of Open-Meteo's
+     * bring no precipitation amount), and a reading that is not filled comes only from a pick
+     * (Yandex's humidity). A status slot that shows a reading from none shows --, so its dialog
+     * says where to pick a source (schema.js sharingSlotSheets, the weatherFeed when resolver).
+     * @param {?Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {string} reading A provider-readings.js READINGS id.
+     * @returns {?string} The provider id; '' for none; null for a Provider the page doesn't know.
+     */
+    function readingFeed(S, env, reading) {
+        if (!S || !Object.prototype.hasOwnProperty.call(NAMES, S.provider)) { return null; }
+        var input = sourcePlan.inputOf(S), drawn = drawnReadings.drawn(S, env || {});
+        var feeds = sourcePlan.feedsOf(input, drawn), feed = feeds[reading];
+        if (providerReadings.serves(feed, reading, feed === input.provider ? input.model : undefined)) { return feed; }
+        return sourcePlan.fillsOf(feeds, drawn).indexOf(reading) !== -1 ? sourcePlan.FILL_PROVIDER : '';
+    }
+
+    /**
+     * weatherFeed: a reading comes from a provider, or from none ('') (readingFeed).
+     * @param {Object} S The showWhen context (the settings plus their env).
+     * @param {?Object} env Platform env.
+     * @param {{reading: string, provider: string}} args The reading and the provider.
+     * @returns {boolean}
+     */
+    function feedIs(S, env, args) {
+        return readingFeed(S, env, args.reading) === args.provider;
+    }
+
+    if (PConf && PConf.whenResolvers) { PConf.whenResolvers.register('weatherFeed', feedIs); }
     if (PConf && PConf.hintResolvers) {
         PConf.hintResolvers.register('weatherSourcesSummary', summary);
         PConf.hintResolvers.register('weatherAmountPickTail', amountPickTail);
@@ -372,7 +406,7 @@
     var api = { USE_ANOTHER: USE_ANOTHER, summary: summary, readingPicks: readingPicks, missingAmount: missingAmount,
         sourceRows: sourceRows, providerPicked: providerPicked, valueSources: valueSources, freeValues: freeValues,
         otherSourcesBlock: otherSourcesBlock, amountPickTail: amountPickTail, amountBarsTail: amountBarsTail,
-        modelOptions: modelOptions, callsLine: callsLine };
+        modelOptions: modelOptions, callsLine: callsLine, readingFeed: readingFeed, feedIs: feedIs };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.WeatherSourcesPage = api; }
 })();

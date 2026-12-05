@@ -242,3 +242,27 @@ test('the condition now rides the main call: kept through an aux failure, droppe
   assert.equal(p.currentCondition, null, 'not the previous cycle\'s');
   assert.equal('CURRENT_CONDITION' in p.getPayload(), false);
 });
+
+test('the humidity now rides the main call into the payload, and is gone when the next answer names none', () => {
+  const p = new OpenMeteoProvider();
+  p.options = fetchOptions.defaults({ fetchUv: false });
+  responder = function(url, onSuccess) {
+    if (url.indexOf('current=apparent_temperature') !== -1) { onSuccess(JSON.stringify(auxResponse())); return; }
+    const main = mainResponse();
+    main.current.relative_humidity_2m = 83;
+    onSuccess(JSON.stringify(main));
+  };
+  withMockedNow(BASE + 9 * HOUR + 300, function() {
+    p.withProviderData(0, 0, false, function() {},
+      function(f) { throw new Error('cycle 1 failed: ' + JSON.stringify(f)); });
+  });
+  assert.equal(p.getPayload().CURRENT_HUMIDITY, 83);
+  responder = function(url, onSuccess) {
+    onSuccess(JSON.stringify(url.indexOf('current=apparent_temperature') !== -1 ? auxResponse() : mainResponse()));
+  };
+  withMockedNow(BASE + 10 * HOUR + 300, function() {
+    p.withProviderData(0, 0, false, function() {},
+      function(f) { throw new Error('cycle 2 failed: ' + JSON.stringify(f)); });
+  });
+  assert.equal('CURRENT_HUMIDITY' in p.getPayload(), false, 'not the previous cycle\'s');
+});

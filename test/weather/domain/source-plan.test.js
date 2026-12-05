@@ -37,10 +37,13 @@ test('a provider the table does not know sends nothing it names, so its drawn UV
   assert.deepEqual(sourcePlan.fillSteps(allFrom('interface'), ['uv']), [UV_FILL]);
 });
 
-test('every reading a provider lacks is drawn-only, and Open-Meteo\'s request for the others brings each but UV', () => {
+test('every reading a provider lacks is drawn-only but Yandex\'s humidity, and Open-Meteo\'s request for the others brings each but UV', () => {
   providerFactory.PROVIDER_IDS.forEach((id) => {
     const lacks = providerReadings.READING_IDS.filter((r) => !providerReadings.serves(id, r));
-    assert.deepEqual(lacks.filter((r) => providerReadings.DRAWN_ONLY.indexOf(r) === -1), [], id);
+    // The humidity now is never a fill, as the precipitation amount a weather model goes without
+    // is not: only a reading pick brings it, and without one the Humidity slot shows '--'.
+    assert.deepEqual(lacks.filter((r) => providerReadings.DRAWN_ONLY.indexOf(r) === -1),
+      id === 'yandex' ? ['humidity'] : [], id);
   });
   const openmeteo = require('../../../src/pkjs/weather/adapter/providers/openmeteo.js');
   assert.deepEqual(Object.keys(openmeteo.FILL_FIELDS), providerReadings.DRAWN_ONLY.filter((r) => r !== 'uv'),
@@ -75,7 +78,8 @@ const PICKS = { provider: 'metno', keyed: [], lat: BERLIN.lat, lon: BERLIN.lon }
 
 test('each reading has its setting, and the stored picks name only the readings set to a provider', () => {
   assert.deepEqual(providerReadings.READING_IDS.map(sourcePlan.choiceKey), ['weatherSourceCurrentTemp',
-    'weatherSourceCurrentFeels', 'weatherSourceCondition', 'weatherSourceTemperature', 'weatherSourceFeels',
+    'weatherSourceCurrentFeels', 'weatherSourceCondition', 'weatherSourceHumidity', 'weatherSourceTemperature',
+    'weatherSourceFeels',
     'weatherSourceDew', 'weatherSourceRainChance', 'weatherSourceRainAmount', 'weatherSourceWind', 'weatherSourceGust',
     'weatherSourceWindDir', 'weatherSourceUv', 'weatherSourceCloud', 'weatherSourcePressure']);
   assert.deepEqual(sourcePlan.choicesOf({ weatherSourceWind: 'dwd', weatherSourceUv: '', weatherSourceDew: 7 }),
@@ -109,6 +113,16 @@ test('a precipitation amount the Provider\'s weather model leaves out comes from
   const dwdProvider = { provider: 'dwd', model: 'ecmwf_ifs025', keyed: [], choices: { rainAmount: 'openmeteo' } };
   assert.equal(sourcePlan.feedsOf(dwdProvider, []).rainAmount, 'openmeteo',
     'Open-Meteo as a pick answers with the default, which brings one');
+});
+
+test('Yandex\'s humidity now comes from its pick, or from nowhere: no fill brings it', () => {
+  const yandex = { provider: 'yandex', keyed: ['yandex'], choices: {} };
+  assert.equal(sourcePlan.feedsOf(yandex, ALL_DRAWN).humidity, 'yandex', 'no pick: the Provider\'s, none');
+  assert.deepEqual(sourcePlan.fillSteps(sourcePlan.feedsOf(yandex, ALL_DRAWN), ALL_DRAWN),
+    [GAP_FILL(['dew', 'windDir', 'cloud', 'pressure'])], 'the fill brings its drawn readings, no humidity');
+  const picked = Object.assign({}, yandex, BERLIN, { choices: { humidity: 'metno' } });
+  assert.equal(sourcePlan.feedsOf(picked, []).humidity, 'metno', 'a value of the moment, used whatever is drawn');
+  assert.deepEqual(partsOf(picked, []), [{ provider: 'metno', readings: ['humidity'] }]);
 });
 
 test('the settings the sources are read from are every key a read touches', () => {
@@ -184,8 +198,8 @@ const ON_PAGE = { provider: 'openmeteo', keyed: [] };
 const page = (over) => Object.assign({}, ON_PAGE, over);
 
 test('a fetch uses a drawn-only reading while the watch draws it, the others always', () => {
-  const always = ['currentTemp', 'currentFeels', 'condition', 'temperature', 'feels', 'rainChance', 'rainAmount', 'wind',
-    'gust'];
+  const always = ['currentTemp', 'currentFeels', 'condition', 'humidity', 'temperature', 'feels', 'rainChance',
+    'rainAmount', 'wind', 'gust'];
   // Every reading picked from Met.no under DWD: a reading in use follows its pick.
   const everyPick = page({ provider: 'dwd', choices: allFrom('metno') });
   const used = (drawn) => {

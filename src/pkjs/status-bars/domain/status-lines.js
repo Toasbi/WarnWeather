@@ -325,6 +325,35 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     return v === null ? '--' : withUnit(formatTemp(v, settings),
       unitEnabled(settings, 'dewSlotUnit') ? DEGREE : '', cap);
   }
+  // The five slots from the Provider's other readings, '--' where it sends none. Today's high
+  // and low: [high, low] in °F (day-peaks.js TEMP_DAY_RANGE), each through formatTemp like the
+  // temperature now.
+  if (code === 'highLow') {
+    var range = payload.TEMP_DAY_RANGE;
+    return Array.isArray(range) && isFiniteNumber(range[0]) && isFiniteNumber(range[1])
+      ? slotText.highLowText(formatTemp(range[0], settings), formatTemp(range[1], settings), cap) : '--';
+  }
+  // The relative humidity now (Yandex sends none).
+  if (code === 'humidity') {
+    return isFiniteNumber(payload.CURRENT_HUMIDITY) ? slotText.percentText(payload.CURRENT_HUMIDITY) : '--';
+  }
+  // This hour's chance of precipitation, 0..100: every Provider sends it.
+  if (code === 'rainChance') {
+    v = trendHead(payload.PRECIP_TREND_UINT8);
+    return isFiniteNumber(v) ? slotText.percentText(v) : '--';
+  }
+  // This hour's amount, in tenths of a mm (an empty series: an Open-Meteo weather model with
+  // none).
+  if (code === 'rainAmount') {
+    v = trendHead(payload.RAIN_TREND_UINT8);
+    return isFiniteNumber(v) ? slotText.rainAmountText(v) : '--';
+  }
+  // The cloud cover now, % (an empty series: none; Yandex's comes from Open-Meteo while a slot
+  // shows it, drawn-readings.js).
+  if (code === 'cloud') {
+    v = trendHead(payload.CLOUD_TREND);
+    return isFiniteNumber(v) ? slotText.percentText(v) : '--';
+  }
   if (code === 'pollen') {
     var band = payload.POLLEN_TODAY === null || typeof payload.POLLEN_TODAY === 'undefined'
       ? null : String(payload.POLLEN_TODAY);
@@ -384,6 +413,14 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     return slotText.countsMarks(env) ? baked : pluginText.expandMarks(baked, bake.now.getTime());
   }
   return '--';
+}
+
+/**
+ * @param {*} v A payload value.
+ * @returns {boolean} Whether it is a finite number (a reading, not a gap).
+ */
+function isFiniteNumber(v) {
+  return typeof v === 'number' && isFinite(v);
 }
 
 /**
@@ -1060,7 +1097,14 @@ var SOURCE_KEYS = [
   'POLLEN_TODAY',
   // Tomorrow's pollen band: read only by the pollen alert's look-ahead
   // (status-wire bakedAlerts), never by a slot.
-  'POLLEN_TOMORROW'
+  'POLLEN_TOMORROW',
+  // Today's high and low, the humidity now, and this hour's chance and amount of
+  // precipitation and cloud cover (their slots: the series' first hours).
+  'TEMP_DAY_RANGE',
+  'CURRENT_HUMIDITY',
+  'PRECIP_TREND_UINT8',
+  'RAIN_TREND_UINT8',
+  'CLOUD_TREND'
   // ...plus the day-max kinds' trends and *_DAY_PEAKS, read through wire-units'
   // dayMaxShown (UV, wind, gusts, AQI).
 ].concat(wireUnits.dayMaxPayloadKeys());
