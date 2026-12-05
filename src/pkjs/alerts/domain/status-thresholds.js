@@ -3,7 +3,8 @@
  * settings page (window.StatusThresholds), so both read the settings the same way:
  *  - the kinds, and the per-kind warn/danger pairs (stored, else the kind's SEED
  *    pair — one resolution for the phone bake and the settings page), with the
- *    highlight colours, warn look and bold mode each kind resolves to;
+ *    highlight colours and warn look each kind resolves to, and whether every
+ *    value prints bold (boldAll);
  *  - the level rule (computeLevel);
  *  - the weather alerts: which exist, their order, and how their settings read
  *    (alertOn, alertDays, alertNextDayMark, enabledAlerts), plus the rain alert's
@@ -46,17 +47,16 @@
   // pre-upgrade watch (no byte 34 at all) both keep that look.
   var RAIN_DISPLAY = {text: 0, icon: 1, minutes: 2};
 
-  // thresh<Kind>BoldMode -> ThreshBold (src/c/appendix/status_threshold.h). The
-  // ladder is monotone over the level: danger is bold under every mode, 'warn'
-  // adds the warn level, 'always' adds the normal zone too. 'warn' is 0 so a
-  // never-configured kind packs as the shipped behaviour.
+  // A kind's bold cell -> ThreshBold (src/c/appendix/status_threshold.h). The ladder is
+  // monotone over the level: danger is bold under every mode, 'warn' adds the warn level,
+  // 'always' adds the normal zone too ('off', danger alone, the phone no longer packs). The
+  // phone packs one mode into every kind's cell (status-wire.js buildSettingsBlob): 'always'
+  // while every value prints bold (boldAll), else 'warn', which is 0, the shipped behaviour.
   var BOLD_MODES = {warn: 0, off: 1, always: 2};
-  var DEFAULT_BOLD_MODE = 'warn';
 
-  // Bold values (statusBoldAll, the Bold card on the Status bars and Alerts tabs) over every
-  // slot's and alert's own Bold row: 'off' prints nothing bold but a danger level or a reached
-  // goal, 'all' prints every slot and every alert with text bold, and 'perSlot' (Each, the
-  // default) leaves it to each own row. Anything else reads 'perSlot'.
+  // Bold values (statusBoldAll, the Bold card on the Status bars and Alerts tabs): 'all' prints
+  // every slot and every alert with text bold (boldAll); 'off' and 'perSlot' (Each, the default)
+  // print a value bold at its warn or danger level alone. Anything else reads 'perSlot'.
   var BOLD_VALUES = ['off', 'perSlot', 'all'];
   var BOLD_VALUES_DEFAULT = 'perSlot';
 
@@ -130,11 +130,10 @@
     // Phone battery (kinds 18/19, appended): byte 33's THIRD and FOURTH cells —
     // the last two, so SETTINGS_BYTES still stays 34. TWO wire kinds because the
     // watch must tell its Text look apart from a plain TEXT+ICON_NONE city
-    // slot (status_threshold.h), but ONE settings key on purpose: both entries
-    // carry key 'PhoneBattery', so status-wire.js buildSettingsBlob reads the one
-    // threshPhoneBatteryBoldMode setting twice, writing the SAME mode into both
-    // cells. Nothing in the packer keys off `key` being unique — boldModeFor()
-    // is a plain per-entry lookup — so the duplicate is a share, not a clash.
+    // slot (status_threshold.h), but ONE key on purpose: both entries carry key
+    // 'PhoneBattery', the one dialog (threshPhoneBattery) of both looks, and the
+    // packer writes the one mode into both cells, as into every other kind's. Nothing
+    // in the packer keys off `key` being unique, so the duplicate is a share, not a clash.
     // 'phoneBatteryPlain' is the wire kind of the Text look alone: no catalog item
     // has the code since 3.3.0 (the look is the phone battery's own setting), so no
     // slot's Edit button resolves through it.
@@ -419,17 +418,6 @@
   }
 
   /**
-   * @param {Object} settings Clay settings blob
-   * @param {Object} k KINDS entry
-   * @returns {string} the kind's stored bold mode, DEFAULT_BOLD_MODE when unset
-   */
-  function boldModeFor(settings, k) {
-    var rawBold = settings && settings['thresh' + k.key + 'BoldMode'];
-    return Object.prototype.hasOwnProperty.call(BOLD_MODES, rawBold)
-      ? rawBold : DEFAULT_BOLD_MODE;
-  }
-
-  /**
    * Resolve one kind's stored settings. warn/danger are the RESOLVED pair
    * (resolvedPair: stored when usable, else the seed). enabled — the blob[0]
    * bit that tells the watch to highlight the slot — is the stored toggle
@@ -444,21 +432,18 @@
    * @param {boolean} [isColor] Whether the watch has a colour display (the warn
    *     look's default, see warnLookDefault); anything but false counts as colour.
    * @returns {{enabled: boolean, warn: ?number, danger: ?number,
-   *            warnLook: ?string, warnColor: ?number, dangerColor: ?number,
-   *            boldMode: string}}
+   *            warnLook: ?string, warnColor: ?number, dangerColor: ?number}}
    */
   function kindConfig(settings, kindIndex, isColor) {
     var k = KINDS[kindIndex];
     if (k.boldOnly) {
-      // Bold-only kinds own no thresholds, colors, or health pair — boldMode is
-      // the only meaningful field. The DEFAULT_BOLD_MODE 'warn' packs 0, and a
-      // level-less kind only ever resolves THRESH_LEVEL_NORMAL on the watch, so
-      // unset renders non-bold: unset == 'off' visually, only 'always' changes
-      // anything.
+      // Bold-only kinds own no thresholds, colors, or health pair: only their bold cell,
+      // which the packer fills from boldAll. A level-less kind only ever resolves
+      // THRESH_LEVEL_NORMAL on the watch, so 'warn' renders it non-bold and only 'always'
+      // bolds it.
       return {
         enabled: false, warn: null, danger: null,
-        warnLook: null, warnColor: null, dangerColor: null,
-        boldMode: boldModeFor(settings, k)
+        warnLook: null, warnColor: null, dangerColor: null
       };
     }
     var pair = resolvedPair(k.key, settings);
@@ -469,16 +454,13 @@
     // outline" — so any other look keeps a real colour in that byte and an older
     // watch still draws its outline.
     var warnLook = warnLookFor(settings, k.key, isColor);
-    // Bold mode is deliberately NOT gated on `enabled`: 'always' bolds a slot
-    // whose kind has its highlight off.
     return {
       enabled: on && pairOrdered(pair.warn, pair.danger),
       warn: pair.warn,
       danger: pair.danger,
       warnLook: warnLook,
       warnColor: warnLook === 'none' ? null : thresholdColor(settings, k.key, 'Warn'),
-      dangerColor: thresholdColor(settings, k.key, 'Danger'),
-      boldMode: boldModeFor(settings, k)
+      dangerColor: thresholdColor(settings, k.key, 'Danger')
     };
   }
 
@@ -665,15 +647,13 @@
    * alert replaces by default, and it is the only alert that can — the metric alerts
    * always sit beside their slot). Whether the rain alert shows at all is its On demand
    * tick (on-demand.js placedAnywhere(settings, 'rain', env)), and radar mode 'off'
-   * silencing it is the Clay packer's fold (clay-payload.js). Its own Bold row
-   * (rainAlertBold) is Off unless stored Always; whether the text prints bold is that row
-   * under Bold values (printsBold). Its After a flick (rainAlertFlick, Pebble Time 2) is
+   * silencing it is the Clay packer's fold (clay-payload.js). Whether its text prints bold
+   * is every value's (boldAll). Its After a flick (rainAlertFlick, Pebble Time 2) is
    * 'icon' only where stored so, else 'keep', while the look is Text, the look in which the
    * rain alert is a big alert (docs/adr/0012-big-alerts-answer-a-flick.md); null in the other
    * looks, which a flick never touches.
    * @param {Object} settings Clay settings blob
-   * @returns {{look: string, horizonMin: number, replacesSlot: boolean, bold: boolean,
-   *   flick: ?string}}
+   * @returns {{look: string, horizonMin: number, replacesSlot: boolean, flick: ?string}}
    */
   function rainAlert(settings) {
     var s = settings || {};
@@ -683,7 +663,6 @@
       look: look,
       horizonMin: isNaN(horizon) ? RAIN_HORIZON_DEFAULT_MIN : horizon,
       replacesSlot: s.rainAlertReplacesSlot !== false,
-      bold: s.rainAlertBold === 'always',
       flick: look !== 'text' ? null : s.rainAlertFlick === 'icon' ? 'icon' : 'keep'
     };
   }
@@ -699,15 +678,14 @@
   }
 
   /**
-   * Whether text with an Off or Always Bold row of its own prints bold: All bolds it, Off
-   * never does, and Each takes its own row.
+   * Whether every value prints bold, every slot's and every alert's that shows text (the rain
+   * alert's, the Battery item's and the countdowns' too): Bold values' All. Otherwise a value
+   * prints bold at its warn or danger level alone (BOLD_MODES.warn).
    * @param {Object} settings Clay settings blob
-   * @param {boolean} own Its own Bold row reads Always.
-   * @returns {boolean} The text prints bold.
+   * @returns {boolean} Every value prints bold.
    */
-  function printsBold(settings, own) {
-    var v = boldValues(settings);
-    return v === 'all' || (v === 'perSlot' && Boolean(own));
+  function boldAll(settings) {
+    return boldValues(settings) === 'all';
   }
 
   var api = {
@@ -728,11 +706,10 @@
     alertNextDayMark: alertNextDayMark,
     enabledAlerts: enabledAlerts,
     BOLD_MODES: BOLD_MODES,
-    DEFAULT_BOLD_MODE: DEFAULT_BOLD_MODE,
     BOLD_VALUES: BOLD_VALUES,
     BOLD_VALUES_DEFAULT: BOLD_VALUES_DEFAULT,
     boldValues: boldValues,
-    printsBold: printsBold,
+    boldAll: boldAll,
     parseThreshold: parseThreshold,
     pairOrdered: pairOrdered,
     scaleVariant: scaleVariant,

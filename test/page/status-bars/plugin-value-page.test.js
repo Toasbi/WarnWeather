@@ -259,17 +259,16 @@ test('the Edit button\'s B lights on every Plugin value slot while the item prin
   const state = (S, slotKey) => badge(Object.assign({ [slotKey]: 'pluginValue' }, S), env, { messageKey: slotKey });
   ['statusTopLeft', 'statusBar6Right'].forEach((slotKey) => {
     const look = catalog.pluginValueKeys(slotKey).look;
-    assert.equal(state({}, slotKey).bold, false, slotKey + ': Off by default');
-    assert.equal(state({ threshPluginValueBoldMode: 'always' }, slotKey).bold, true, slotKey + ': Always');
+    assert.equal(state({}, slotKey).bold, false, slotKey + ': not every value bold');
     assert.equal(state({ statusBoldAll: 'all' }, slotKey).bold, true, slotKey + ': Bold values All');
-    assert.equal(state({ statusBoldAll: 'off', threshPluginValueBoldMode: 'always' }, slotKey).bold, false,
-      slotKey + ': Bold values Off');
-    assert.equal(state({ threshPluginValueBoldMode: 'always', [look]: 'both' }, slotKey).bold, true,
+    assert.equal(state({ threshPluginValueBoldMode: 'always' }, slotKey).bold, false,
+      slotKey + ': its own Bold is gone, a stored Always reads nothing');
+    assert.equal(state({ statusBoldAll: 'all', [look]: 'both' }, slotKey).bold, true,
       slotKey + ': Icon + text prints its text');
-    assert.equal(state({ threshPluginValueBoldMode: 'always', [look]: 'icon' }, slotKey), null,
+    assert.equal(state({ statusBoldAll: 'all', [look]: 'icon' }, slotKey), null,
       slotKey + ': the icon alone has no text to print bold');
   });
-  assert.equal(state({ threshPluginValueBoldMode: 'always', statusTopRightPluginValueLook: 'icon' }, 'statusTopLeft').bold,
+  assert.equal(state({ statusBoldAll: 'all', statusTopRightPluginValueLook: 'icon' }, 'statusTopLeft').bold,
     true, 'another slot\'s Look');
   assert.equal(badge({ statusTopLeft: 'pluginValue' }, { thresholds: false }, { messageKey: 'statusTopLeft' }), null,
     'aplite badges nothing');

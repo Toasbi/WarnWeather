@@ -321,17 +321,14 @@ test('thresholdPenState reports EFFECTIVE always-bold via badge.bold', () => {
   const env = { thresholds: true };
   const args = { messageKey: 'statusTopMid' };
   const state = (S) => badge(Object.assign({ statusTopMid: 'date' }, S), env, args);
-  assert.equal(state({}).bold, false, 'default ladder (off) shows no B');
-  assert.equal(state({ threshDateBoldMode: 'always' }).bold, true,
-    'the slot kind\'s own Always lights the B');
-  assert.equal(state({ threshDateBoldMode: 'warn' }).bold, false,
-    'warn is conditional bold, not always — no B');
+  assert.equal(state({}).bold, false, 'bold at a warn or danger level alone: no B');
   assert.equal(state({ statusBoldAll: 'all' }).bold, true,
-    'Bold values All forces every kind at pack time, so the badge shows it');
+    'every value prints bold, so the badge shows it');
   assert.ok(state({ statusBoldAll: 'all' }).ariaNote.indexOf('always bold') !== -1,
     'the state is announced, not only drawn');
-  assert.equal(state({ statusBoldAll: 'off', threshDateBoldMode: 'always' }).bold, false,
-    'Bold values Off packs every kind as Off, the kind\'s own Always included, so no B');
+  assert.equal(state({ threshDateBoldMode: 'always' }).bold, false,
+    'a kind\'s own Bold is gone: a stored Always reads nothing');
+  ['off', 'perSlot'].forEach((v) => assert.equal(state({ statusBoldAll: v }).bold, false, v));
   assert.equal(badge({ statusTopMid: 'date' }, { thresholds: false }, args), null,
     'aplite (no thresholds env) badges nothing, B included');
 });

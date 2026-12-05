@@ -88,9 +88,10 @@ test('bold modes are in lockstep with the ThreshBold enum', () => {
   assert.equal(th.BOLD_MODES.warn, cEnum('THRESH_BOLD_WARN'));
   assert.equal(th.BOLD_MODES.off, cEnum('THRESH_BOLD_OFF'));
   assert.equal(th.BOLD_MODES.always, cEnum('THRESH_BOLD_ALWAYS'));
-  // 'warn' must stay the zero value: an all-zero (or never-configured) blob has
-  // to reproduce the shipped bold-from-warn behaviour, watch and phone alike.
-  assert.equal(th.BOLD_MODES[th.DEFAULT_BOLD_MODE], 0);
+  // 'warn' must stay the zero value: the phone packs it into every cell while not every value
+  // prints bold, and an all-zero blob has to reproduce the shipped bold-from-warn behaviour,
+  // watch and phone alike.
+  assert.equal(th.BOLD_MODES.warn, 0);
 });
 
 test('the bold bytes cover every kind at 2 bits each', () => {

@@ -37,7 +37,10 @@
 // Re-recorded when Bold values reached the rain alert's text and the Battery's value (bit 7
 // of bytes 34 and 35): the generator draws neither own Bold row, so only the same 1322 blobs
 // with statusBoldAll 'all' moved, each by both bits; with them masked, every blob equals the
-// previous digest.
+// previous digest. Re-recorded when Bold became one setting (every kind's cell packs Always
+// while statusBoldAll is 'all', else warn, and the kinds' own modes read nothing): the 1322
+// blobs with 'all' kept every byte, the other 2678 moved in their bold cells alone (bytes
+// 29-33, bits 3-6 of byte 34), and with those masked every blob equals the previous digest.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -47,7 +50,7 @@ const wire = require('../../../src/pkjs/alerts/domain/status-wire.js');
 const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
 
 const COMBOS = 4000;
-const GOLDEN_SHA256 = 'c6c24dfba4393e356ea0b4cdac247acdf1d539d28c2f762e15425a3fcc1f2429';
+const GOLDEN_SHA256 = '41341a0244711198a0ab9a5b6cc488174c1443c32b6853b81f7fe6b4bc6ff3c0';
 // The kinds there were at the recording: the generator draws the bold modes of these only, so
 // a kind appended since keeps the PRNG sequence (and the digest) as it was.
 const RECORDED_KINDS = 20;
@@ -124,6 +127,8 @@ function combo(rnd) {
     // have a test of their own below.
     if (kind >= RECORDED_KINDS) { return; }
     const stem = 'thresh' + k.key;
+    // A kind's own Bold mode, retired (Bold is one setting): still drawn, so the PRNG sequence
+    // is the recorded one; the packer ignores it.
     put(s, stem + 'BoldMode', pick(rnd, [ABSENT, 'warn', 'off', 'always', 'bogus']));
     if (k.boldOnly) { return; }
     put(s, stem + 'On', pick(rnd, [ABSENT, true, false, 'true']));
@@ -152,29 +157,24 @@ test('CLAY_THRESHOLDS_UINT8 is byte-identical to the recorded packer over 4000 g
 
 // The kinds past the full bold area keep their cells in the alerts byte, beside the rain look
 // and Replaces the slot: the weather condition's (kind 20) and right above it the Plugin
-// value's (kind 21, one mode for every Plugin value slot). Each moves nothing else, the other
-// kind's cell included, which its base sets to Always.
-[{ code: 'condition', shift: wire.CONDITION_BOLD_SHIFT, other: 'threshPluginValueBoldMode' },
-  { code: 'pluginValue', shift: wire.PLUGIN_VALUE_BOLD_SHIFT, other: 'threshConditionBoldMode' }]
-  .forEach((cell, i) => {
+// value's (kind 21, one mode for every Plugin value slot). Each takes the one mode, as every
+// kind's cell, and moves nothing else in the byte.
+test('the condition\'s and the Plugin value\'s cells in the alerts byte take the one mode, beside the rain look', () => {
+  [{ code: 'condition', shift: wire.CONDITION_BOLD_SHIFT },
+    { code: 'pluginValue', shift: wire.PLUGIN_VALUE_BOLD_SHIFT }].forEach((cell, i) => {
     const kind = RECORDED_KINDS + i;
-    test('the ' + cell.code + ' bold mode packs into its cell of the alerts byte alone', () => {
-      assert.equal(th.KINDS[kind].code, cell.code, cell.code + ' is kind ' + kind);
-      assert.deepEqual(wire.boldCell(kind), { byte: wire.ALERTS_OFFSET, shift: cell.shift });
-      const base = { rainAlertDisplay: 'minutes', [cell.other]: 'always' };
-      const plain = wire.buildSettingsBlob(base);
-      [['warn', 0], ['off', 1], ['always', 2], ['bogus', 0]].forEach(([mode, bits]) => {
-        const blob = wire.buildSettingsBlob(Object.assign({ ['thresh' + th.KINDS[kind].key + 'BoldMode']: mode }, base));
-        blob.forEach((b, at) => {
-          const want = at === wire.ALERTS_OFFSET ? plain[at] | (bits << cell.shift) : plain[at];
-          assert.equal(b, want, mode + ': byte ' + at);
-        });
-      });
-      assert.equal(plain[wire.ALERTS_OFFSET] & 3, 2, 'the rain look keeps bits 0-1');
-      assert.ok(plain[wire.ALERTS_OFFSET] & wire.RAIN_REPLACE_BIT, 'Replaces the slot keeps bit 2');
-      assert.equal(plain[wire.ALERTS_OFFSET] & wire.RAIN_BOLD_BIT, 0, 'the rain text\'s bold stays off');
-    });
+    assert.equal(th.KINDS[kind].code, cell.code, cell.code + ' is kind ' + kind);
+    assert.deepEqual(wire.boldCell(kind), { byte: wire.ALERTS_OFFSET, shift: cell.shift });
   });
+  const base = { rainAlertDisplay: 'minutes' };
+  const plain = wire.buildSettingsBlob(base);
+  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: 'all' }, base));
+  assert.equal(plain[wire.ALERTS_OFFSET], 2 | wire.RAIN_REPLACE_BIT,
+    'warn (0) in both cells: the rain look keeps bits 0-1, Replaces the slot bit 2, its text not bold');
+  assert.equal(bold[wire.ALERTS_OFFSET], plain[wire.ALERTS_OFFSET]
+    | (th.BOLD_MODES.always << wire.CONDITION_BOLD_SHIFT)
+    | (th.BOLD_MODES.always << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT);
+});
 
 test('boldCell: the bold area ends at kind 19, and a kind past the alerts byte\'s cells has none', () => {
   assert.deepEqual(wire.boldCell(RECORDED_KINDS - 1), { byte: 33, shift: 6 });

@@ -437,12 +437,11 @@ test('the Edit button opens the Watch battery\'s dialog in every look; the drawn
     assert.equal(sheetOf(S({ batterySlotLook: look }), env, args), 'threshBatteryPct', look);
     assert.equal(sheetOf(S({ batterySlotLook: look }), { thresholds: false }, args), null, look + ': aplite has no slot dialogs');
   });
-  // The drawn battery alone has no text to print bold: no B, not even when every slot prints bold.
-  assert.equal(badge(S({ threshBatteryPctBoldMode: 'always' }), env, args), null);
+  // The drawn battery alone has no text to print bold: no B, not even when every value prints bold.
+  assert.equal(badge(S({}), env, args), null);
   assert.equal(badge(S({ statusBoldAll: 'all' }), env, args), null, 'not even under Bold values All');
   // The looks that print text badge it as every text slot does.
   ['text', 'both'].forEach((look) => {
-    assert.equal(badge(S({ batterySlotLook: look, threshBatteryPctBoldMode: 'always' }), env, args).bold, true, look);
     assert.equal(badge(S({ batterySlotLook: look, statusBoldAll: 'all' }), env, args).bold, true, look);
     assert.equal(badge(S({ batterySlotLook: look }), env, args).bold, false, look);
   });
@@ -456,8 +455,8 @@ test('the Edit button opens the Watch battery\'s dialog in every look; the drawn
       assert.equal(sheetOf(state, { thresholds: false }, { messageKey: slotKey }), null, slotKey + ' on aplite');
     });
   });
-  assert.equal(badge({ statusForecastLeft: 'phoneBattery', threshPhoneBatteryBoldMode: 'always' }, env,
-    { messageKey: 'statusForecastLeft' }).bold, true, 'its Bold is badged as every text slot\'s');
+  assert.equal(badge({ statusForecastLeft: 'phoneBattery', statusBoldAll: 'all' }, env,
+    { messageKey: 'statusForecastLeft' }).bold, true, 'its bold is badged as every text slot\'s');
 });
 
 test('a bar that held the phone battery twice keeps each slot\'s Look, and each slot opens its own dialog', () => {

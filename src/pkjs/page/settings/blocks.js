@@ -871,13 +871,10 @@ if (typeof require !== 'undefined') {
     function penStateForKind(S, env, kindIndex) {
         var key = thresholds.KINDS[kindIndex].key;
         var enabled = thresholds.kindConfig(S, kindIndex).enabled;
-        // EFFECTIVE always-bold, not the stored ladder alone: Bold values (the
-        // Bold card) packs every kind's bold cell as always ('all') or as
-        // Off ('off') at wire time (status-wire.js buildSettingsBlob) without
-        // touching the stored per-kind values, and the badge previews what the
-        // watch will actually render — so All lights every slot's B and Off
-        // none (printsBold, the contract's one reading of it).
-        var boldAlways = thresholds.printsBold(S, S['thresh' + key + 'BoldMode'] === 'always');
+        // Every value prints bold, or none but at its warn or danger level (status-wire.js
+        // buildSettingsBlob packs every kind's bold cell from it): the badge previews what the
+        // watch renders, so All lights every slot's B (boldAll, the contract's one reading).
+        var boldAlways = thresholds.boldAll(S);
         var notes = [];
         if (enabled) { notes.push('highlighting on'); }
         if (boldAlways) { notes.push('always bold'); }

@@ -40,14 +40,6 @@ test('DEFAULTS: the Watch bar carries the defaults, every other bar is empty', (
     'the fourteen side lists + the three Battery keys + the three Moon phase keys');
 });
 
-test('batteryBold: the Battery item\'s own Bold row reads Always only when stored so', () => {
-  assert.equal(OD.batteryBold({}), false, 'absent: Off');
-  assert.equal(OD.batteryBold(null), false);
-  assert.equal(OD.batteryBold({ batteryLowBold: 'always' }), true);
-  ['off', 'on', true, 'Always', 1].forEach((v) =>
-    assert.equal(OD.batteryBold({ batteryLowBold: v }), false, String(v)));
-});
-
 test('moonItem: Show, Days and Tomorrow\'s mark, each read the one way', () => {
   assert.deepEqual(OD.moonItem({}), { show: 'full', days: 'today', mark: 'raquo' }, 'the defaults');
   assert.deepEqual(OD.moonItem(null), { show: 'full', days: 'today', mark: 'raquo' });
