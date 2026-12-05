@@ -1809,7 +1809,7 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
   ALERT_STEMS.forEach((stem) => assert.equal(itemsByKey()['thresh' + stem + 'Warn'][0].hint, '', stem));
 });
 
-test('the rain alert sheet: the Shows on card (note, radar-off and not-placed boxes, grid), then the time window, the look and Replaces the slot', () => {
+test('the rain alert sheet: the Shows on card (note, radar-off and not-placed boxes, grid), then the time window, the look, Replaces the slot and Bold', () => {
   const s = alertSheets().find(x => x.sheetId === 'alertRain');
   assert.ok(s, 'the rain sheet exists');
   assert.equal(s.title, 'Rain alert');
@@ -1868,10 +1868,35 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
         + ' shorten, then hide. Only then does the text shorten to the minutes, and then to the rain icon alone.'
     }
   });
-  // Last, whether it takes the place of the slot on its side (the owner's, 2026-11-14).
+  // Then whether it takes the place of the slot on its side (the owner's, 2026-11-14).
   assert.equal(s.items[8].messageKey, 'rainAlertReplacesSlot');
   assert.equal(s.items[8].type, 'toggle');
-  assert.equal(s.items.length, 9);
+  // Last, the text's own Bold, shown while the Look prints text and muted while Bold values
+  // decides for every alert.
+  assert.deepEqual(s.items[9], {
+    type: 'segmented', messageKey: 'rainAlertBold', label: 'Bold', hint: 'Applies to the rain alert’s text.',
+    defaultValue: 'off', options: [['Off', 'off'], ['Always', 'always']],
+    disabledWhen: { key: 'statusBoldAll', in: ['off', 'all'] }, showWhen: { key: 'rainAlertDisplay', ne: 'icon' }
+  });
+  assert.equal(s.items.length, 10);
+});
+
+// The rain alert's text and the Battery's value bold by their own rows, like a slot's Bold: the
+// row shows only while the Look prints text (an icon has nothing to bold), and it mutes while
+// Bold values decides for every slot and alert (All or Off).
+test('the rain and Battery alerts\' Bold rows show while the Look prints text, muted under Bold values', () => {
+  const sheets = {};
+  schema.tabs.forEach(t => (t.sections || []).forEach(sec => { sheets[sec.sheetId] = sec; }));
+  [{ sheet: 'alertRain', key: 'rainAlertBold', look: 'rainAlertDisplay', text: ['text', 'minutes'] },
+    { sheet: 'odBattery', key: 'batteryLowBold', look: 'batteryLowDisplay', text: ['value'] }].forEach((c) => {
+    const row = sheets[c.sheet].items.find(it => it.messageKey === c.key);
+    assert.ok(row, c.key + ' in ' + c.sheet);
+    assert.equal(sheets[c.sheet].items[sheets[c.sheet].items.length - 1], row, c.key + ' is the last row');
+    ['icon'].concat(c.text).forEach((look) =>
+      assert.equal(PC.showWhen.evaluate(row.showWhen, { [c.look]: look }), c.text.includes(look), c.key + ' ' + look));
+    [['all', true], ['off', true], ['perSlot', false], [undefined, false]].forEach(([master, muted]) =>
+      assert.equal(PC.showWhen.evaluate(row.disabledWhen, { statusBoldAll: master }), muted, c.key + ' ' + master));
+  });
 });
 
 test('alert sheets carry no slot rows (Bold, display mode, arrow, unit)', () => {

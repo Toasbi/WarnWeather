@@ -11339,6 +11339,34 @@
                 "hintByValue": {
                   "value": "Adds the charge after the icon, like 8%. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does it drop to the icon alone."
                 }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "batteryLowBold",
+                "label": "Bold",
+                "hint": "Applies to the battery alert’s value.",
+                "defaultValue": "off",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
+                "showWhen": {
+                  "key": "batteryLowDisplay",
+                  "eq": "value"
+                }
               }
             ]
           },
@@ -11653,6 +11681,34 @@
                 "hintByValue": {
                   "true": "The rain alert takes the place of the status slot on its side while it shows.",
                   "false": "The rain alert sits beside the status slot on its side, which makes room only when the bar is full."
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "rainAlertBold",
+                "label": "Bold",
+                "hint": "Applies to the rain alert’s text.",
+                "defaultValue": "off",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
+                "showWhen": {
+                  "key": "rainAlertDisplay",
+                  "ne": "icon"
                 }
               }
             ]

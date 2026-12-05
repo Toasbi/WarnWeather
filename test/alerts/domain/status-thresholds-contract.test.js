@@ -37,6 +37,12 @@ test('kind count and blob layout are in lockstep with status_threshold.h', () =>
   assert.equal(wire.BATTERY_OFFSET, cDefine('THRESH_BATTERY_OFFSET'));
   assert.match(header, new RegExp('#define THRESH_BATTERY_VALUE_BIT 0x' + wire.BATTERY_VALUE_BIT.toString(16) + '\\b'),
     'the Look bit');
+  assert.match(header, new RegExp('#define THRESH_BATTERY_BOLD_BIT 0x' + wire.BATTERY_BOLD_BIT.toString(16) + 'u\\b'),
+    'the Battery value\'s bold bit');
+  assert.match(header, new RegExp('#define THRESH_RAIN_BOLD_BIT 0x' + wire.RAIN_BOLD_BIT.toString(16) + 'u\\b'),
+    'the rain text\'s bold bit');
+  assert.match(header, new RegExp('#define THRESH_RAIN_REPLACE_BIT ' + wire.RAIN_REPLACE_BIT + 'u\\b'),
+    'the rain alert\'s Replaces the slot bit');
   assert.equal(wire.WARN_LOOK_OFFSET, cDefine('THRESH_WARN_LOOK_OFFSET'));
   assert.equal(wire.ON_DEMAND_OFFSET, cDefine('THRESH_ON_DEMAND_OFFSET'));
   // The paired kinds — the ones owning an enable bit, a color pair, and (for
@@ -114,7 +120,8 @@ test('the bold bytes cover every kind at 2 bits each', () => {
     /THRESH_KIND_COUNT == THRESH_BOLD_AREA_KINDS \+ 2/);
 });
 
-// Byte 34: bits 0-1 the rain alert's look, bits 2-7 reserved. 'text' is 0 so
+// Byte 34: bits 0-1 the rain alert's look (bit 2 Replaces the slot, bits 3-6 two bold cells,
+// bit 7 the rain text's bold: the lockstep test above). 'text' is 0 so
 // a pre-alerts blob (no byte 34) and an unset setting both read today's look.
 test('the rain look wire values are in lockstep with ThreshRainDisplay', () => {
   assert.equal(wire.ALERTS_OFFSET, 34);

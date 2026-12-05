@@ -124,6 +124,7 @@
     statusTopOnDemandRightItems: 'battery,gust,uv,aqi,wind',
     batteryLowLevel: '10',
     batteryLowDisplay: 'icon',
+    batteryLowBold: 'off',
     moonItemShow: 'full',
     moonItemDays: 'today',
     moonItemNextDayMark: 'raquo'
@@ -142,6 +143,9 @@
   var BATTERY_LEVEL_MAX = 30;
   var BATTERY_LEVEL_DEFAULT = 10;
   var BATTERY_DISPLAYS = ['icon', 'value'];
+  // The Battery item's own Bold row (batteryLowBold): its value prints bold with Always,
+  // under Bold values (status-thresholds.js printsBold).
+  var BATTERY_BOLDS = ['off', 'always'];
 
   // How an item that looks ahead marks tomorrow's (the metric alerts' alert<Key>NextDayMark
   // and the Moon phase's moonItemNextDayMark), the choices of the slot's "Tomorrow's peak
@@ -166,6 +170,7 @@
   // The settings read as one of a list of choices (read): anything else reads the default.
   var CHOICES = {
     batteryLowDisplay: BATTERY_DISPLAYS,
+    batteryLowBold: BATTERY_BOLDS,
     moonItemShow: MOON_SHOWS,
     moonItemDays: DAYS,
     moonItemNextDayMark: NEXT_DAY_MARKS
@@ -411,6 +416,13 @@
   function batteryShowsValue(S) { return read(S, 'batteryLowDisplay') === 'value'; }
 
   /**
+   * @param {Object} S Settings blob.
+   * @returns {boolean} whether the Battery item's own Bold row reads Always (Bold values
+   *     decides over it: status-thresholds.js printsBold)
+   */
+  function batteryBold(S) { return read(S, 'batteryLowBold') === 'always'; }
+
+  /**
    * The Moon phase item's settings, each read the one way (read).
    * @param {Object} S Settings blob.
    * @returns {{show: string, days: string, mark: string}} a MOON_SHOWS value, a DAYS value and
@@ -518,6 +530,7 @@
     placeRainForCountdown: placeRainForCountdown,
     batteryLevel: batteryLevel,
     batteryShowsValue: batteryShowsValue,
+    batteryBold: batteryBold,
     moonItem: moonItem,
     telemetryCode: telemetryCode,
     telemetryMoreCode: telemetryMoreCode

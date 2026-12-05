@@ -27,6 +27,7 @@ var ALERT_VOICE = levelRowsSchema.ALERT_VOICE;
 var nextDayMarkOptions = levelRowsSchema.nextDayMarkOptions;
 var levelLead = levelRowsSchema.levelLead;
 var levelLook = levelRowsSchema.levelLook;
+var alertBoldRow = levelRowsSchema.alertBoldRow;
 
 // The rain alert's two choices, named once: the Rain sheet's rows offer them and the
 // card row's hint (alerts-page.js rainAlertHint) prints the picked ones by these labels. The
@@ -129,7 +130,7 @@ function rainRadarOffNote() {
 /**
  * The rain alert's sheet (sheetId alertRain), opened from the Rain row in the Alerts tab's
  * Weather alerts card: its Shows on grid and notes, the radar-off box, then its Alert card:
- * the time window, then the Look. It has no switch: a tick in its Shows on grid is the
+ * the time window, the Look, Replaces the slot and the Bold row. It has no switch: a tick in its Shows on grid is the
  * switch. The time window is set here alone (the owner, 2026-10-02: the old Radar tab's
  * copy went, "Alerts is enough"). The look's
  * and the window's defaults are the contract's (status-thresholds.js rainAlert), so the
@@ -190,7 +191,8 @@ function rainAlertSheet() {
                 'true': 'The rain alert takes the place of the status slot on its side while it shows.',
                 'false': 'The rain alert sits beside the status slot on its side, which makes room only when the bar is full.'
             }
-        }])
+        }, alertBoldRow('rainAlertBold', STATUS_THRESHOLDS.rainAlert(null).bold ? 'always' : 'off',
+            'Applies to the rain alert’s text.', {key: 'rainAlertDisplay', ne: 'icon'})])
     };
 }
 /**
@@ -564,8 +566,8 @@ function valueLookRow(messageKey, dflt, valueHint) {
     };
 }
 /**
- * The Battery item's sheet (sheetId odBattery): its Shows on grid and note, its warn level
- * and its Look. No colours: the icon's fill follows the charge like the Watch battery
+ * The Battery item's sheet (sheetId odBattery): its Shows on grid and note, its warn level,
+ * its Look and its Bold row. No colours: the icon's fill follows the charge like the Watch battery
  * slot's.
  * @returns {Object} Schema section (sheetOnly).
  */
@@ -586,7 +588,9 @@ function batterySheet() {
             batteryLevelRow(5, FINE_BATTERY_WHEN),
             batteryLevelRow(10, {not: FINE_BATTERY_WHEN}),
             valueLookRow('batteryLowDisplay', ON_DEMAND.DEFAULTS.batteryLowDisplay,
-                'Adds the charge after the icon, like 8%.')
+                'Adds the charge after the icon, like 8%.'),
+            alertBoldRow('batteryLowBold', ON_DEMAND.DEFAULTS.batteryLowBold,
+                'Applies to the battery alert’s value.', {key: 'batteryLowDisplay', eq: 'value'})
         ])
     };
 }

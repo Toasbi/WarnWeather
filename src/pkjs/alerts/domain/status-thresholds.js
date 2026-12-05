@@ -53,6 +53,13 @@
   var BOLD_MODES = {warn: 0, off: 1, always: 2};
   var DEFAULT_BOLD_MODE = 'warn';
 
+  // Bold values (statusBoldAll, the Bold card on the Status bars and Alerts tabs) over every
+  // slot's and alert's own Bold row: 'off' prints nothing bold but a danger level or a reached
+  // goal, 'all' prints every slot and every alert with text bold, and 'perSlot' (Each, the
+  // default) leaves it to each own row. Anything else reads 'perSlot'.
+  var BOLD_VALUES = ['off', 'perSlot', 'all'];
+  var BOLD_VALUES_DEFAULT = 'perSlot';
+
   // A weather kind's danger colour while it is unset: red, on every theme, so a
   // warn FILL (the colour-watch default look, in the theme's text colour) and the
   // danger fill stay apart. The settings page's open writes it too (onbuild.js heal,
@@ -657,9 +664,11 @@
    * alert replaces by default, and it is the only alert that can — the metric alerts
    * always sit beside their slot). Whether the rain alert shows at all is its On demand
    * tick (on-demand.js placedAnywhere(settings, 'rain', env)), and radar mode 'off'
-   * silencing it is the Clay packer's fold (clay-payload.js).
+   * silencing it is the Clay packer's fold (clay-payload.js). Its own Bold row
+   * (rainAlertBold) is Off unless stored Always; whether the text prints bold is that row
+   * under Bold values (printsBold).
    * @param {Object} settings Clay settings blob
-   * @returns {{look: string, horizonMin: number, replacesSlot: boolean}}
+   * @returns {{look: string, horizonMin: number, replacesSlot: boolean, bold: boolean}}
    */
   function rainAlert(settings) {
     var s = settings || {};
@@ -668,8 +677,31 @@
     return {
       look: Object.prototype.hasOwnProperty.call(RAIN_DISPLAY, look) ? look : 'text',
       horizonMin: isNaN(horizon) ? RAIN_HORIZON_DEFAULT_MIN : horizon,
-      replacesSlot: s.rainAlertReplacesSlot !== false
+      replacesSlot: s.rainAlertReplacesSlot !== false,
+      bold: s.rainAlertBold === 'always'
     };
+  }
+
+  /**
+   * Bold values as stored (statusBoldAll), else its default.
+   * @param {Object} settings Clay settings blob
+   * @returns {string} a BOLD_VALUES entry
+   */
+  function boldValues(settings) {
+    var v = settings && settings.statusBoldAll;
+    return BOLD_VALUES.indexOf(v) !== -1 ? v : BOLD_VALUES_DEFAULT;
+  }
+
+  /**
+   * Whether text with an Off or Always Bold row of its own prints bold: All bolds it, Off
+   * never does, and Each takes its own row.
+   * @param {Object} settings Clay settings blob
+   * @param {boolean} own Its own Bold row reads Always.
+   * @returns {boolean} The text prints bold.
+   */
+  function printsBold(settings, own) {
+    var v = boldValues(settings);
+    return v === 'all' || (v === 'perSlot' && Boolean(own));
   }
 
   var api = {
@@ -691,6 +723,10 @@
     enabledAlerts: enabledAlerts,
     BOLD_MODES: BOLD_MODES,
     DEFAULT_BOLD_MODE: DEFAULT_BOLD_MODE,
+    BOLD_VALUES: BOLD_VALUES,
+    BOLD_VALUES_DEFAULT: BOLD_VALUES_DEFAULT,
+    boldValues: boldValues,
+    printsBold: printsBold,
     parseThreshold: parseThreshold,
     pairOrdered: pairOrdered,
     scaleVariant: scaleVariant,

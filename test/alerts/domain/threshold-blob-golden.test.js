@@ -34,6 +34,10 @@
 // previous digest. Re-recorded for 3.5.0's Moon phase cell byte (49 B, byte 48): no list
 // the generator draws ticks the moon and its default is no side, so every blob is the
 // previous packer's 48 bytes and a 0, and its first 48 bytes give the previous digest.
+// Re-recorded when Bold values reached the rain alert's text and the Battery's value (bit 7
+// of bytes 34 and 35): the generator draws neither own Bold row, so only the same 1322 blobs
+// with statusBoldAll 'all' moved, each by both bits; with them masked, every blob equals the
+// previous digest.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -43,7 +47,7 @@ const wire = require('../../../src/pkjs/alerts/domain/status-wire.js');
 const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
 
 const COMBOS = 4000;
-const GOLDEN_SHA256 = '6e9508e264d0d6a1dbdfe7d90cdd232023ca7bb4352d5c9e24f2f6c01ace43a8';
+const GOLDEN_SHA256 = 'c6c24dfba4393e356ea0b4cdac247acdf1d539d28c2f762e15425a3fcc1f2429';
 // The kinds there were at the recording: the generator draws the bold modes of these only, so
 // a kind appended since keeps the PRNG sequence (and the digest) as it was.
 const RECORDED_KINDS = 20;
@@ -168,7 +172,7 @@ test('CLAY_THRESHOLDS_UINT8 is byte-identical to the recorded packer over 4000 g
       });
       assert.equal(plain[wire.ALERTS_OFFSET] & 3, 2, 'the rain look keeps bits 0-1');
       assert.ok(plain[wire.ALERTS_OFFSET] & wire.RAIN_REPLACE_BIT, 'Replaces the slot keeps bit 2');
-      assert.equal(plain[wire.ALERTS_OFFSET] & 0x80, 0, 'bit 7 stays reserved');
+      assert.equal(plain[wire.ALERTS_OFFSET] & wire.RAIN_BOLD_BIT, 0, 'the rain text\'s bold stays off');
     });
   });
 

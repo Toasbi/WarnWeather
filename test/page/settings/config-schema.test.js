@@ -73,7 +73,7 @@ const UNIT_KEYS = ['tempSlotUnit', 'pressureSlotUnit', 'countdownSlotUnit', 'dew
 // item's warn level and Look (on-demand.js DEFAULTS, the one list of them).
 const ALERT_KEYS = ALERT_STEMS.reduce((acc, stem) => acc.concat(['alert' + stem + 'Display',
   'alert' + stem + 'Days', 'alert' + stem + 'NextDayMark']),
-  ['rainAlertDisplay', 'rainAlertReplacesSlot']).concat(Object.keys(require('../../../src/pkjs/status-bars/domain/on-demand.js').DEFAULTS));
+  ['rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertBold']).concat(Object.keys(require('../../../src/pkjs/status-bars/domain/on-demand.js').DEFAULTS));
 // The Graph-colors rows: every metric colour, with one picker per theme polarity so a
 // Dark and a Light pick never overwrite one another (the colorUSFederal idiom). The list
 // comes from line-style.js because the schema builds its rows from the same call — this
@@ -2397,7 +2397,7 @@ test('the Alerts tab\'s alert rows and the alert sheets follow the contract\'s A
     .map((s) => s.sheetId), ['alertRain'].concat(sheetIds), 'the sheets, rain first');
 });
 
-test('the Battery sheet: the warn level in the watch\'s charge steps, and the Look', () => {
+test('the Battery sheet: the warn level in the watch\'s charge steps, the Look and the Bold row', () => {
   const sheet = alertSheet('odBattery');
   assert.equal(sheet.title, 'Battery');
   assert.deepEqual(sheet.showWhen, ON_DEMAND_WHEN);
@@ -2419,7 +2419,15 @@ test('the Battery sheet: the warn level in the watch\'s charge steps, and the Lo
     hintByValue: { value: 'Adds the charge after the icon, like 8%. When the bar runs out of room, the status slot'
       + ' on the alert’s side and the middle slot first shorten, then hide. Only then does it drop to the icon alone.' }
   });
-  assert.equal(sheet.items.length, 7);
+  // Last, the value's own Bold, shown while the Look prints the value and muted while Bold
+  // values decides for every alert.
+  assert.deepEqual(sheet.items[7], {
+    type: 'segmented', messageKey: 'batteryLowBold', label: 'Bold', hint: 'Applies to the battery alert’s value.',
+    defaultValue: OD.DEFAULTS.batteryLowBold, options: [['Off', 'off'], ['Always', 'always']],
+    disabledWhen: { key: 'statusBoldAll', in: ['off', 'all'] }, showWhen: { key: 'batteryLowDisplay', eq: 'value' }
+  });
+  assert.equal(OD.DEFAULTS.batteryLowBold, 'off');
+  assert.equal(sheet.items.length, 8);
   // Exactly one Warn level row shows per platform; an unknown one reads the 10 % steps.
   const shown = (p) => sheet.items.slice(4, 6).filter((i) => showWhen.isVisible(i,
     { env: platform.computeEnv(p === null ? null : { platform: p }) }));

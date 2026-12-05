@@ -741,10 +741,12 @@ test('buildSettingsBlob: statusBoldAll "all" packs always into every bold cell',
   // The bold area itself must not shrink, or the assertion above goes vacuous.
   assert.equal(wire.ALERTS_OFFSET - wire.BOLD_OFFSET, 5, 'bold area is bytes 29..33');
   // ...and in the alerts byte it reaches the weather condition's and the Plugin value's
-  // cells (kinds 20 and 21) alone: the rain look is not a bold cell.
+  // cells (kinds 20 and 21) and the rain text's bold bit: the rain look is not a bold cell.
   assert.equal(blob[wire.ALERTS_OFFSET],
     wire.RAIN_REPLACE_BIT | (th.BOLD_MODES.always << wire.CONDITION_BOLD_SHIFT)
-      | (th.BOLD_MODES.always << wire.PLUGIN_VALUE_BOLD_SHIFT));
+      | (th.BOLD_MODES.always << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT);
+  // The Battery byte keeps its level and Look, its value bold too.
+  assert.equal(blob[wire.BATTERY_OFFSET], 10 | wire.BATTERY_BOLD_BIT);
 });
 
 // The master's Off is a slot's own Off in every cell: bold at danger or a reached goal only.

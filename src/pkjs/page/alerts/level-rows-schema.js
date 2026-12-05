@@ -2,8 +2,9 @@
 // group in the settings schema, split out of schema.js: the group's two halves (levelLead:
 // the header, the slider and its cards; levelLook: the warn look and the two colours),
 // levelRows (both back to back, a goal kind's whole group), the two voices every word of
-// the group comes from, the next-day mark options and a level-less kind's Bold row
-// (boldOnlyRow, the Plugin value's dialogs' too). Shared by schema.js (the goal
+// the group comes from, the next-day mark options, a level-less kind's Bold row
+// (boldOnlyRow, the Plugin value's dialogs' too) and the rain and Battery alerts' own
+// (alertBoldRow). Shared by schema.js (the goal
 // kinds' slot sheets, the day-max slots' Tomorrow's peak mark, the slot sheets' Bold row,
 // which speaks in the same voices) and the Alerts tab's alert sheets, so neither has to
 // require the other. Plain CommonJS with an unguarded require(), like schema.js itself:
@@ -374,7 +375,17 @@ function levelRows(keyStem, voice, hint, gate, offWhen) {
  * @returns {Object} The row.
  */
 function boldOnlyRow(keyStem, reach) {
-    var row = {type: 'segmented', messageKey: 'thresh' + keyStem + 'BoldMode', label: 'Bold'};
+    return offAlwaysBoldRow('thresh' + keyStem + 'BoldMode', reach);
+}
+/**
+ * An Off or Always Bold row of any setting (boldOnlyRow, alertBoldRow), muted while Bold values
+ * decides for every slot and alert (BOLD_MASTER_WHEN).
+ * @param {string} messageKey Its setting.
+ * @param {{hint: string}|{hintFrom: Object}} [reach] As boldOnlyRow's.
+ * @returns {Object} The row.
+ */
+function offAlwaysBoldRow(messageKey, reach) {
+    var row = {type: 'segmented', messageKey: messageKey, label: 'Bold'};
     if (reach && reach.hintFrom) {
         row.hintFrom = reach.hintFrom;
     } else if (reach) {
@@ -387,6 +398,23 @@ function boldOnlyRow(keyStem, reach) {
     row.disabledWhen = gates.BOLD_MASTER_WHEN;
     return row;
 }
+/**
+ * An On demand alert's own Bold row, for the rain alert's text and the Battery's value
+ * (status-thresholds.js rainAlert().bold, on-demand.js batteryBold): Off or Always, the last
+ * row of its Alert card. It shows only while the alert's Look prints text, as a slot's Bold row
+ * does.
+ * @param {string} messageKey Its setting, e.g. 'rainAlertBold'.
+ * @param {string} defaultValue The contract's default.
+ * @param {string} hint What it bolds, for every mode.
+ * @param {Object} textWhen showWhen-style predicate: the Look prints text.
+ * @returns {Object} The row.
+ */
+function alertBoldRow(messageKey, defaultValue, hint, textWhen) {
+    var row = offAlwaysBoldRow(messageKey, {hint: hint});
+    row.defaultValue = defaultValue;
+    row.showWhen = textWhen;
+    return row;
+}
 
 module.exports = {
     BOLD_ALWAYS_HINT: BOLD_ALWAYS_HINT,
@@ -396,5 +424,6 @@ module.exports = {
     levelLead: levelLead,
     levelLook: levelLook,
     levelRows: levelRows,
-    boldOnlyRow: boldOnlyRow
+    boldOnlyRow: boldOnlyRow,
+    alertBoldRow: alertBoldRow
 };
