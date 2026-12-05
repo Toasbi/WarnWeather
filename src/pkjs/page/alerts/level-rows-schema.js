@@ -89,7 +89,7 @@ var ALERT_VOICE = {
     chips: {warn: 'Warn', danger: 'Danger'},
     look: {
         base: {
-            none: 'Draws no box at the warn level. The Bold row in the slot’s dialog still decides when the text is bold.',
+            none: 'Draws no box at the warn level. The Bold row still decides when the value prints in bold.',
             outline: 'Draws a thin frame in the warn color.',
             fill: 'Draws a solid box in the warn color, with the value in a contrasting color.'
         },
@@ -432,11 +432,13 @@ function boldValuesSection(id) {
             messageKey: 'statusBoldAll',
             label: 'Bold values',
             // The selected option's meaning only. Off is a slot's own Off: the watch prints
-            // danger bold in its filled box.
+            // danger bold in its filled box. Each and All speak of what shows text: an alert of its
+            // icon alone, the Moon phase's with its tomorrow mark too, has no Bold row and never
+            // prints bold (status_on_demand.c).
             hintByValue: {
                 off: 'No slot or alert prints bold, except at its danger level or a reached goal.',
-                perSlot: 'Each slot and alert has its own Bold row.',
-                all: 'Every slot and alert prints in heavier text.'
+                perSlot: 'Each slot and alert that shows text has its own Bold row.',
+                all: 'Every slot and alert that shows text prints it in bold.'
             },
             defaultValue: STATUS_THRESHOLDS.BOLD_VALUES_DEFAULT,
             options: [['Off', 'off'], ['Each', 'perSlot'], ['All', 'all']],

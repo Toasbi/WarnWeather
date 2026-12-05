@@ -2317,22 +2317,22 @@ test('Bold values is the first card on the Status bars and Alerts tabs, apart fr
   assert.equal(watch.sections.find(s => (s.items || []).some(it => it.messageKey === 'statusTopLeft')).sheetId,
     'bar-top', 'the slots live in the bars\' dialogs');
   assert.deepEqual(card.items.map(it => it.messageKey), ['statusBoldAll'], 'a card that holds Bold values alone');
-  const master = card.items[0];
-  assert.strictEqual(master.more, undefined, 'in view, not under the card\'s More options (the owner, 2026-11-06)');
-  assert.equal(master.type, 'segmented');
-  assert.equal(master.label, 'Bold values');
-  assert.equal(master.defaultValue, 'perSlot');
-  assert.deepEqual(master.options, [['Off', 'off'], ['Each', 'perSlot'], ['All', 'all']],
+  const boldValues = card.items[0];
+  assert.strictEqual(boldValues.more, undefined, 'in view, not under the card\'s More options (the owner, 2026-11-06)');
+  assert.equal(boldValues.type, 'segmented');
+  assert.equal(boldValues.label, 'Bold values');
+  assert.equal(boldValues.defaultValue, 'perSlot');
+  assert.deepEqual(boldValues.options, [['Off', 'off'], ['Each', 'perSlot'], ['All', 'all']],
     'the slots\' own Bold ladder, Off first');
   // Same platform gate as the sheets: aplite compiles the bold machinery out.
-  assert.deepEqual(master.showWhen, { env: 'thresholds' }, 'the row must be hidden on aplite');
+  assert.deepEqual(boldValues.showWhen, { env: 'thresholds' }, 'the row must be hidden on aplite');
   // One hint per selected option, naming slots and alerts alike.
-  assert.deepEqual(master.hintByValue, {
+  assert.deepEqual(boldValues.hintByValue, {
     off: 'No slot or alert prints bold, except at its danger level or a reached goal.',
-    perSlot: 'Each slot and alert has its own Bold row.',
-    all: 'Every slot and alert prints in heavier text.'
+    perSlot: 'Each slot and alert that shows text has its own Bold row.',
+    all: 'Every slot and alert that shows text prints it in bold.'
   });
-  assert.equal(master.hint, undefined, 'no all-options hint');
+  assert.equal(boldValues.hint, undefined, 'no all-options hint');
 });
 
 test('Bold values is one setting on two tabs: All picked on Alerts shows on Status bars, and mutes the Bold rows', () => {
