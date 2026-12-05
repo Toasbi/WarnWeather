@@ -309,25 +309,39 @@ test('snapshot reports the watch battery\'s Look and what its text shows', () =>
   assert.equal(handler.indexOf('batteryPctSlotShow'), -1);
 });
 
-// The Moon phase slot's Look, Shows and Name (slot-text.js moonLook, moonShows, moonName) and the
-// On demand Moon phase item's Show, Days and Tomorrow's mark (on-demand.js moonItem), read as the
-// bake reads them. Absent on aplite, which has neither. Lockstep with the Deno .strip() schema.
-test('snapshot reports the Moon phase slot\'s and the Moon phase item\'s settings', () => {
+// The Moon phase slot's Look, Shows and Name (slot-text.js moonLook, moonShows, moonName) while a
+// bar the watch is sent shows the slot, and the On demand Moon phase item's Show, Days and
+// Tomorrow's mark (on-demand.js moonItem) while a bar shows the item, read as the bake reads them.
+// Absent on aplite, which has neither. Lockstep with the Deno .strip() schema.
+test('snapshot reports the Moon phase slot\'s and the Moon phase item\'s settings while the watch shows them', () => {
   const SLOT = ['moonSlotLook', 'moonSlotShows', 'moonSlotName'];
   const ITEM = ['moonItemShow', 'moonItemDays', 'moonItemNextDayMark'];
   const pick = (snap, keys) => keys.map((key) => snap[key]);
-  const fresh = buildSettingsSnapshot({}, { platform: 'basalt' });
+  // The Watch bar, which every watch is sent, with the slot on its right and the item on its right edge.
+  const SHOWN = { statusTopRight: 'moon', statusTopOnDemandRightItems: 'moon' };
+  const unused = buildSettingsSnapshot({ moonSlotLook: 'text', moonItemShow: 'always' }, { platform: 'basalt' });
+  SLOT.concat(ITEM).forEach((key) => {
+    assert.strictEqual(unused[key], undefined, key + ': neither shows, so neither reports');
+    assert.ok(Object.prototype.hasOwnProperty.call(unused, key), key + ' is still emitted as a key');
+  });
+  assert.equal(unused.onDemand.slice(-4), '----', 'the onDemand code says the item is on no bar');
+  const fresh = buildSettingsSnapshot(SHOWN, { platform: 'basalt' });
   assert.deepEqual(pick(fresh, SLOT), ['both', 'phase', 'short'], 'the defaults');
   assert.deepEqual(pick(fresh, ITEM), ['full', 'today', 'raquo'], 'the defaults');
-  const set = buildSettingsSnapshot({ moonSlotLook: 'text', moonSlotShows: 'full', moonSlotName: 'full',
-    moonItemShow: 'always', moonItemDays: 'tomorrow', moonItemNextDayMark: 'star' }, { platform: 'emery' });
+  assert.equal(fresh.statusTopRight, 'moon', 'the status slots\' field names the slot');
+  const set = buildSettingsSnapshot(Object.assign({ moonSlotLook: 'text', moonSlotShows: 'full', moonSlotName: 'full',
+    moonItemShow: 'always', moonItemDays: 'tomorrow', moonItemNextDayMark: 'star' }, SHOWN), { platform: 'emery' });
   assert.deepEqual(pick(set, SLOT), ['text', 'full', 'full']);
   assert.deepEqual(pick(set, ITEM), ['always', 'tomorrow', 'star']);
-  const junk = buildSettingsSnapshot({ moonSlotLook: 'big', moonSlotShows: 3, moonSlotName: 'long',
-    moonItemShow: 'blue', moonItemDays: 'week', moonItemNextDayMark: '!' }, { platform: 'basalt' });
+  const junk = buildSettingsSnapshot(Object.assign({ moonSlotLook: 'big', moonSlotShows: 3, moonSlotName: 'long',
+    moonItemShow: 'blue', moonItemDays: 'week', moonItemNextDayMark: '!' }, SHOWN), { platform: 'basalt' });
   assert.deepEqual(pick(junk, SLOT.concat(ITEM)), ['both', 'phase', 'short', 'full', 'today', 'raquo'],
     'anything unknown reads as the default, as the bake reads it');
-  const aplite = buildSettingsSnapshot({ moonSlotLook: 'text', moonItemShow: 'always' }, { platform: 'aplite' });
+  // A bar no screen shows sends no line: its slot does not count.
+  assert.deepEqual(pick(buildSettingsSnapshot({ statusHealthLeft: 'moon' }, { platform: 'basalt' }), SLOT),
+    [undefined, undefined, undefined], 'a bar no screen shows');
+  const aplite = buildSettingsSnapshot(Object.assign({ moonSlotLook: 'text', moonItemShow: 'always' }, SHOWN),
+    { platform: 'aplite' });
   SLOT.concat(ITEM).forEach((key) => {
     assert.strictEqual(aplite[key], undefined, key + ': aplite has no Moon phase');
     assert.ok(Object.prototype.hasOwnProperty.call(aplite, key), key + ' is still emitted as a key');
@@ -369,11 +383,12 @@ test('snapshot reports how many Plugin value slots show a value, their Looks and
     [true, 2, 'both,icon', 'wifi'], 'an icon once, in each Look with one');
   assert.deepEqual(report(Object.assign(pluginSlot('statusTopRight', 'wifi', 'text'), pluginSlot('statusTopLeft'))),
     [true, 2, 'text', ''], 'the Text look draws no icon: the one kept for another Look is not counted');
-  assert.deepEqual(report({ statusTopRight: 'pluginValue' }), [false, 0, '', ''], 'no source picked');
+  const NONE = [false, undefined, undefined, undefined];
+  assert.deepEqual(report({ statusTopRight: 'pluginValue' }), NONE, 'no source picked: pluginValue alone says so');
   const unheld = pluginSlot('statusTopRight');
   delete unheld.statusTopRight;
-  assert.deepEqual(report(unheld), [false, 0, '', ''], 'no slot holds it');
-  assert.deepEqual(report(pluginSlot('statusHealthLeft')), [false, 0, '', ''], 'a bar no screen shows');
+  assert.deepEqual(report(unheld), NONE, 'no slot holds it');
+  assert.deepEqual(report(pluginSlot('statusHealthLeft')), NONE, 'a bar no screen shows');
   assert.deepEqual(report(shown, 'aplite'), [undefined, undefined, undefined, undefined], 'aplite has no such slot');
   const sent = JSON.stringify(buildSettingsSnapshot(shown, { platform: 'basalt' }));
   ['d008a08a', 'muninn', 'daysRemaining'].forEach((part) => assert.equal(sent.indexOf(part), -1, part + ' stays on the phone'));
@@ -395,7 +410,7 @@ test('snapshot reports whether a Plugin value slot prints words of the user\'s, 
   assert.equal(label(lamp({ look: 'icon' })), false, 'words the Look does not print');
   assert.equal(label(lamp({ text: '{1}' })), false, 'the value alone');
   assert.equal(label(lamp({ text: ' {1} ' })), false, 'blanks are no words');
-  assert.equal(label(lamp({ plugin: '' })), false, 'no source picked');
+  assert.equal(label(lamp({ plugin: '' })), undefined, 'no source picked: no slot shows one');
   assert.equal(buildSettingsSnapshot(lamp(), { platform: 'aplite' }).pluginValueLabel, undefined, 'aplite');
   assert.equal(JSON.stringify(buildSettingsSnapshot(lamp(), { platform: 'basalt' })).indexOf('Grandma'), -1,
     'nothing typed leaves the phone');
@@ -434,7 +449,8 @@ test('snapshot reports how many values the Plugin value slots read, from how man
     'Tide\'s two, Muninn\'s and two complications; none that is not well-formed, none of a bar no screen shows');
   assert.deepEqual(report(slot('statusTopRight', [MUNINN + '!muninn/stats/daysRemaining!1', 'c0!!!d',
     TIDE + '!tide/next/day!2!d'])), [3, 3, 'd'], 'Auto is no format; a time\'s and a day\'s d are one code');
-  assert.deepEqual(report({ statusTopRight: 'pluginValue' }), [0, 0, ''], 'a slot with no value');
+  assert.deepEqual(report({ statusTopRight: 'pluginValue' }), [undefined, undefined, undefined],
+    'a slot with no value: no slot shows one');
   assert.deepEqual(report(read, 'aplite'), [undefined, undefined, undefined], 'aplite has no such slot');
   const sent = JSON.stringify(buildSettingsSnapshot(read, { platform: 'basalt' }));
   ['4b0c8f8e', 'd008a08a', 'tide/', 'Tide', 'High', 'Height', 'muninn', 'daysRemaining', 'c0', 'c1'].forEach((part) => {
@@ -488,7 +504,8 @@ test('snapshot reports the countdowns the watch is sent, the Calendar among them
     [1, false, 'both', 'always', 'auto'], 'the Calendar disabled');
   assert.deepEqual(report(countdownsKept({ timer: { check: 'always' }, pomodoro: {}, calendar: {} })),
     [3, true, 'both', 'lastMinute', ''], 'the timers check by themselves and the Pebble app pushes the Calendar');
-  assert.deepEqual(report(countdownsKept({})), [0, false, '', '', ''], 'none kept');
+  assert.deepEqual(report(countdownsKept({})), [0, undefined, undefined, undefined, undefined],
+    'none kept: the count alone says so');
   [{ platform: 'aplite' }, { platform: 'basalt' }, { platform: 'chalk' }, { platform: 'diorite' },
     { platform: 'flint' }, {}].forEach((watchInfo) => {
     assert.deepEqual(report(kept, watchInfo), COUNTDOWN_FIELDS.map(() => undefined),
@@ -695,7 +712,7 @@ const HEAVIEST_SETTINGS = {
   // printing its value and looking ahead with a mark, and the rain look on its longest
   // option. (The alerts code is ten letters whatever they are; this sets every letter
   // anyway.)
-  statusTopOnDemandRightItems: 'battery,rain,gust,uv,aqi,pollen,wind',
+  statusTopOnDemandRightItems: 'battery,rain,gust,uv,aqi,pollen,wind,moon',
   alertUvDisplay: 'value', alertWindDisplay: 'value', alertGustDisplay: 'value',
   alertAqiDisplay: 'value', alertPollenDisplay: 'value', rainAlertDisplay: 'minutes',
   alertUvDays: 'tomorrow', alertWindDays: 'tomorrow', alertGustDays: 'tomorrow',
@@ -705,7 +722,8 @@ const HEAVIEST_SETTINGS = {
   // The Battery item on its longest look (the onDemand code is 44 letters whatever is
   // ticked on this emery).
   batteryLowLevel: '25', batteryLowDisplay: 'value',
-  // The Moon phase item's and slot's settings on their longest options.
+  // The Moon phase item (on the Watch bar's right edge, above) and slot (statusHealthRight,
+  // below) on their longest options: each reports its settings only while the watch shows it.
   moonItemShow: 'always', moonItemDays: 'tomorrow', moonItemNextDayMark: 'raquo',
   moonSlotLook: 'both', moonSlotShows: 'phase', moonSlotName: 'short',
   sleepEndHour: '7',
@@ -747,7 +765,7 @@ const HEAVIEST_SETTINGS = {
   statusRadarMid: 'phone_battery', statusRadarRight: 'phone_battery',
   statusTopLeft: 'phone_battery', statusTopMid: 'phone_battery',
   statusTopRight: 'phone_battery', statusHealthLeft: 'phone_battery',
-  statusHealthMid: 'phone_battery', statusHealthRight: 'phone_battery',
+  statusHealthMid: 'phone_battery', statusHealthRight: 'moon',
   colorTime: 0xFFFFFF, colorToday: 0xFF0000, colorSunday: 0xFF0000,
   colorSaturday: 0xFF0000, colorUSFederal: 0xFF0000,
   // The light-polarity colours for the four metrics selected above (precip_prob as
@@ -1278,7 +1296,11 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // The values those slots read, the plugins and the formats (four values in each slot, each of its
 // own plugin, every format between them) made it 3841 of 4096, headroom 255. The countdowns (every
 // kind kept and on but the Calendar, every Look, both Show seconds that count and every Check when
-// between them) made it 3997 of 4096, headroom 99.
+// between them) made it 3997 of 4096, headroom 99. Sending a 3.5.0 feature's own settings only
+// while the watch shows it (the Moon phase slot's and item's, the Plugin value slots' and the
+// countdowns' but their counts) took 303 B off a new install's header (basalt 2247 to 1944, emery
+// 2581 to 2278); here, which shows them all, a Moon phase slot in place of a phone battery's made
+// it 3988 of 4096, headroom 108.
 test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYTES', () => {
   const cap = Number(/const MAX_SETTINGS_BYTES = (\d+)/.exec(ingestSettingsSchema().ts)[1]);
   assert.equal(cap, 4096, 'read the cap from the function, do not pin a stale copy here');

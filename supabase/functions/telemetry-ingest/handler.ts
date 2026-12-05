@@ -161,8 +161,8 @@ const settingsSchema = z
     // that sends it, or the strip step drops it silently.
     rainReplacesSlot: z.boolean().optional(),
     // The On demand Moon phase item's Show ('always', 'full', 'new' or 'both'), Days ('today' or
-    // 'tomorrow') and Tomorrow's mark (a mark's name, like 'raquo'); onDemand says where it is
-    // ticked. Absent on aplite, like onDemand. z.string() per threshPhoneBatteryBoldMode's rule
+    // 'tomorrow') and Tomorrow's mark (a mark's name, like 'raquo'), sent only while a bar shows
+    // the item; onDemand says where it is ticked. Absent on aplite, like onDemand. z.string() per threshPhoneBatteryBoldMode's rule
     // above. DEPLOY-ORDERING: ship this function before the app release that sends them.
     moonItemShow: z.string().optional(),
     moonItemDays: z.string().optional(),
@@ -178,7 +178,8 @@ const settingsSchema = z
     // DEPLOY-ORDERING: ship this function before the app release that sends it.
     citySlotIcon: z.boolean().optional(),
     // The Moon phase slot's Look ('both', 'text' or 'icon'), what its text shows ('phase', 'lit'
-    // or 'full', the day of the next full moon) and the phase's Name ('short' or 'full'). Absent
+    // or 'full', the day of the next full moon) and the phase's Name ('short' or 'full'), sent
+    // only while a bar the watch is sent shows the slot (the status slots' fields name it). Absent
     // on aplite. z.string() per threshPhoneBatteryBoldMode's rule above.
     // DEPLOY-ORDERING: ship this function before the app release that sends them.
     moonSlotLook: z.string().optional(),
@@ -198,7 +199,8 @@ const settingsSchema = z
     // (the user's complications count as one, the Complications entry) and the formats the
     // values keep but Auto ('bare', 'short', 'hm', 'dhm', 'd', 'dmhm', 'until'), each once,
     // comma separated: the app's own codes.
-    // Never which plugin, value, entry or name: those are another app's. Absent on aplite.
+    // Never which plugin, value, entry or name: those are another app's. Absent on aplite, and
+    // all but pluginValue while no slot shows one.
     // z.string() per threshPhoneBatteryBoldMode's rule above, so a Look, an icon or a format
     // added later passes. 21 slots: seven bars of three; 84 values: four in each; as many
     // plugins at most as values.
@@ -218,7 +220,8 @@ const settingsSchema = z
     // take ('both', 'text', 'icon'), the Show seconds they count in seconds with ('lastMinute',
     // 'always') and the Check when of those that have one ('auto', 'schedule', 'always'), each
     // once, comma separated: the app's own codes. Never another kind, plugin, value, entry or
-    // name: which apps a user has is theirs. Absent on every watch but emery for now. z.string()
+    // name: which apps a user has is theirs. Absent on every watch but emery for now, and all but
+    // the count while it is 0. z.string()
     // per threshPhoneBatteryBoldMode's rule above, so a code added later passes.
     // DEPLOY-ORDERING: ship this function before the app release that sends them, or the strip
     // step drops them silently.

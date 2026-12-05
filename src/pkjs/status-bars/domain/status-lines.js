@@ -748,6 +748,18 @@ function pluginValueModels(lines, settings, env) {
 }
 
 /**
+ * Whether a slot of the bars the bake sends shows an item (catalog.bakedLines): what telemetry
+ * reports an item's own settings for, such as the Moon phase slot's.
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment (platform.js computeEnv)
+ * @param {string} code the item's catalog code
+ * @returns {boolean}
+ */
+function sendsItem(settings, env, code) {
+  return showsItem(catalog.bakedLines(settings, env), settings, env, code);
+}
+
+/**
  * Every value of every slot that holds the Plugin value, in every bar, whether the watch is sent
  * it or not (wantedPluginValues: those it is sent). What plugin-value-source.js keeps the values
  * and the reads of, so a value whose bar comes back shows at once.
@@ -1016,6 +1028,7 @@ module.exports = {
   wantsBatteryDays: wantsBatteryDays,
   wantedPluginValues: wantedPluginValues,
   pickedPluginValues: pickedPluginValues,
+  sendsItem: sendsItem,
   skyTurnAt: skyTurnAt,
   isNightNow: isNightNow,
   SOURCE_KEYS: SOURCE_KEYS,

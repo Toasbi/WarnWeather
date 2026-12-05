@@ -419,14 +419,21 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // The Plugin value slots a bar the watch is sent shows with a value read
     // (status-lines.js wantedPluginValues), on every watch but aplite, which has no such slot.
     var pluginSlots = isAplite ? null : readingSlots(safe, statusLines.wantedPluginValues(safe, watchInfo));
-    var pluginRead = pluginSlots ? readValues(pluginSlots) : null;
+    // A feature this release brought reports its own settings only while the watch shows it, so
+    // an install that does not use it sends none of them: what it does use is reported by a
+    // field of its own (pluginValue, countdowns, the slots' and the onDemand code's).
+    var pluginShown = Boolean(pluginSlots && pluginSlots.length);
+    var pluginRead = pluginShown ? readValues(pluginSlots) : null;
     // The countdown alerts the watch is sent, on a watch that shows them (platform.js
     // isCountdownPlatform: emery for now); null on every other.
     var countdowns = shownCountdowns(safe, env);
+    var countdownsShown = Boolean(countdowns && countdowns.length);
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
     var onDemandCode = onDemand.telemetryCode(safe, env);
-    var moonItem = onDemandCode === undefined ? null : onDemand.moonItem(safe);
+    var moonItem = onDemandCode !== undefined && onDemand.placedAnywhere(safe, 'moon', env)
+        ? onDemand.moonItem(safe) : null;
+    var moonSlotShown = !isAplite && statusLines.sendsItem(safe, env, 'moon');
     // Custom-layout usage: the three packed CLAY_VIEW values fully describe what a
     // custom user built (elements, seats, order, clock/strip omissions) in 3 ints.
     // null (-> absent fields) unless custom is active, so preset rows stay unchanged.
@@ -570,8 +577,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
             : statusThresholds.rainAlert(safe).replacesSlot,
         // The On demand Moon phase item's Show ('always', 'full', 'new', 'both'), Days ('today',
         // 'tomorrow') and Tomorrow's mark (an on-demand.js NEXT_DAY_MARKS key), read as the bake
-        // reads them (on-demand.js moonItem); the onDemand code says where it is ticked. Absent
-        // where onDemand is. Lockstep with handler.ts -- deploy it first.
+        // reads them (on-demand.js moonItem), while a bar shows the item (on-demand.js
+        // placedAnywhere); the onDemand code says where it is ticked. Absent where onDemand is.
+        // Lockstep with handler.ts -- deploy it first.
         moonItemShow: moonItem ? moonItem.show : undefined,
         moonItemDays: moonItem ? moonItem.days : undefined,
         moonItemNextDayMark: moonItem ? moonItem.mark : undefined,
@@ -583,12 +591,12 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         citySlotIcon: isAplite ? undefined : slotText.cityIcon(safe),
         // The Moon phase slot's Look ('both', 'text', 'icon'), what its text shows ('phase',
         // 'lit', 'full': the day of the next full moon) and the phase's Name ('short', 'full'),
-        // read as the bake reads them (slot-text.js moonLook, moonShows, moonName), like the
-        // weather condition's whether or not a bar shows the slot. Absent on aplite, which has no
-        // such slot. Lockstep with handler.ts -- deploy it first.
-        moonSlotLook: isAplite ? undefined : slotText.moonLook(safe),
-        moonSlotShows: isAplite ? undefined : slotText.moonShows(safe),
-        moonSlotName: isAplite ? undefined : slotText.moonName(safe),
+        // read as the bake reads them (slot-text.js moonLook, moonShows, moonName), while a bar
+        // the watch is sent shows the slot (moonSlotShown), which the status slots' fields name.
+        // Absent on aplite, which has no such slot. Lockstep with handler.ts -- deploy it first.
+        moonSlotLook: moonSlotShown ? slotText.moonLook(safe) : undefined,
+        moonSlotShows: moonSlotShown ? slotText.moonShows(safe) : undefined,
+        moonSlotName: moonSlotShown ? slotText.moonName(safe) : undefined,
         // The watch battery's Look ('icon' the drawn battery, 'text', 'both' the battery and
         // its text) and what its text shows ('percent', 'days' left from another app's
         // estimate, 'both'). Absent on
@@ -604,13 +612,14 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // read: counted too on a Pebble app that cannot read plugins, which draws no such slot.
         // Counts and this app's own codes only: never a plugin, a value, its path, an entry or a
         // name, which are another app's and never leave the phone, and never the words, which
-        // are free text. Absent on aplite, which has no such slot.
+        // are free text. Absent on aplite, which has no such slot, and all but pluginValue while
+        // no slot shows one (pluginShown).
         // Lockstep with handler.ts -- deploy it first.
-        pluginValue: pluginSlots ? pluginSlots.length > 0 : undefined,
-        pluginValueSlots: pluginSlots ? pluginSlots.length : undefined,
-        pluginValueLooks: pluginSlots ? pluginValueLooks(pluginSlots) : undefined,
-        pluginValueIcons: pluginSlots ? pluginValueIcons(pluginSlots) : undefined,
-        pluginValueLabel: pluginSlots ? pluginSlots.some(function (slot) { return hasOwnWords(slot.pick); })
+        pluginValue: pluginSlots ? pluginShown : undefined,
+        pluginValueSlots: pluginShown ? pluginSlots.length : undefined,
+        pluginValueLooks: pluginShown ? pluginValueLooks(pluginSlots) : undefined,
+        pluginValueIcons: pluginShown ? pluginValueIcons(pluginSlots) : undefined,
+        pluginValueLabel: pluginShown ? pluginSlots.some(function (slot) { return hasOwnWords(slot.pick); })
             : undefined,
         pluginValueValues: pluginRead ? pluginRead.length : undefined,
         pluginValuePlugins: pluginRead ? pluginCount(pluginRead) : undefined,
@@ -623,13 +632,14 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // Check when of those that have one, each once. The settings alone, as with the Plugin
         // value slots. Counts and this app's own codes only: never another kind, since which apps
         // a user has is theirs, nor a plugin, a value, an entry, an event's name or the words of a
-        // text card. Absent on a watch that shows no countdowns (all but emery for now).
+        // text card. Absent on a watch that shows no countdowns (all but emery for now), and all
+        // but the count while it is 0 (countdownsShown).
         // Lockstep with handler.ts -- deploy it first.
         countdowns: countdowns ? countdowns.length : undefined,
-        countdownCalendar: countdowns ? countdowns.some(isOwnCalendar) : undefined,
-        countdownLooks: countdowns ? countdownLooks(countdowns) : undefined,
-        countdownSeconds: countdowns ? countdownSeconds(countdowns) : undefined,
-        countdownChecks: countdowns ? countdownChecks(countdowns) : undefined,
+        countdownCalendar: countdownsShown ? countdowns.some(isOwnCalendar) : undefined,
+        countdownLooks: countdownsShown ? countdownLooks(countdowns) : undefined,
+        countdownSeconds: countdownsShown ? countdownSeconds(countdowns) : undefined,
+        countdownChecks: countdownsShown ? countdownChecks(countdowns) : undefined,
         // The Battery item's warn level as STORED (5-30 in 5s from an emery page,
         // 10/20/30 elsewhere), not the level the watch rounds it to; and its look.
         batteryLowLevel: toIntOrUndefined(safe.batteryLowLevel),
