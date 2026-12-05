@@ -20,6 +20,8 @@
     // these are (test/page/layout/watch-text.test.js pins the numbers of
     // test/c/status_text_marks_test.c), and the blank column each side (STATUS_MARK_PAD).
     var MARK_HIGH = 0x11, MARK_LOW = 0x12, MARK_PAD = 1;
+    // Tomorrow's mark before the pair's high (status_text_marks.h STATUS_TEXT_NEXT_DAY).
+    var NEXT_DAY = '»';
 
     /**
      * @param {number} code A UTF-16 code unit.
@@ -123,10 +125,11 @@
     /**
      * The longest start of a line that fits a width, with the firmware's trailing ellipsis
      * (GTextOverflowModeTrailingEllipsis) where it had to cut. A text with marks is cut as the
-     * watch cuts it (status_row.c marked_piece, LOCKSTEP): its pieces up to the first that runs
-     * past the room, which is cut in the room left, a mark to an ellipsis where that fits. (A pair
-     * too wide for its room is cut only where its high alone is too: the row swaps that in first,
-     * preview-watch.js swapShortForms.)
+     * watch cuts it (status_text_marks.h status_marked_piece_fit, LOCKSTEP): its pieces up to the
+     * first that runs past the room, which ends it: a run cut in the room left, but nothing of a
+     * triangle, or of tomorrow's mark without room for the high's triangle after it (never a lone
+     * '»'). (A pair too wide for its room is cut only where its high alone is too: the row swaps
+     * that in first, preview-watch.js swapShortForms.)
      * @param {number} size 14 | 18 | 24.
      * @param {boolean} bold Bold face.
      * @param {string} s The text.
@@ -140,7 +143,9 @@
             for (p = 0; p < all.length; p++) {
                 var piece = all[p].mark ? String.fromCharCode(all[p].mark) : all[p].run;
                 var pw = width(size, bold, piece);
-                if (x + pw > maxW) { return out + fit(size, bold, all[p].mark ? '…' : piece, maxW - x); }
+                var whole = Boolean(all[p].mark) || piece === NEXT_DAY;
+                var need = piece === NEXT_DAY ? pw + markShape(size).advance : pw;
+                if (x + need > maxW) { return whole ? out : out + fit(size, bold, piece, maxW - x); }
                 out += piece;
                 x += pw;
             }

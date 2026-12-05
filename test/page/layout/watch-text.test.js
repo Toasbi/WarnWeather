@@ -173,16 +173,22 @@ test('a text with marks too wide for its room is cut where the watch cuts it: at
     'a pixel short: the pieces before the low\'s value whole, that one cut');
   assert.equal(WT.fit(18, false, s, highW - 1), HI + WT.fit(18, false, '21|', highW - 1 - step),
     'the high\'s value, cut in the room left with the firmware\'s ellipsis');
-  // A triangle that doesn't fit gives way to the ellipsis where that fits (status_row.c
-  // STATUS_MARK_CUT): never in the watch's fonts, whose ellipsis is as wide as a triangle with
-  // its blank columns, or wider, so the text ends before it.
-  [[14, 'GOTHIC_14'], [18, 'GOTHIC_18'], [24, 'GOTHIC_24'], [18, 'GOTHIC_18_BOLD'], [24, 'GOTHIC_24_BOLD']]
-    .forEach(([size, name]) => {
-      assert.ok(adv(name, 0x2026) >= WT.markShape(size).advance, name + ': its ellipsis is no narrower');
-    });
+  // A triangle that doesn't fit ends the text before it, drawing nothing of it
+  // (status_text_marks.h status_marked_piece_fit).
+  const lowAt = step + sum('GOTHIC_18', '21|');
+  assert.equal(WT.fit(18, false, s, lowAt + step - 1), HI + '21|', 'the low\'s triangle: the pair ends before it');
   assert.equal(WT.fit(18, false, s, step - 1), '', 'the high\'s triangle: nothing at all');
   for (let room = full; room >= 0; room--) {
     const cut = WT.fit(18, false, s, room);
     assert.ok(WT.width(18, false, cut) <= room, room + ': every cut fits its room');
   }
+});
+
+test('tomorrow\'s mark is drawn only with room for the high\'s triangle after it: never a lone »', () => {
+  // status_text_marks_test.c drawing(): the same rooms in its fake font.
+  const s = '»' + HI + '8' + LO + '2', step = WT.markShape(18).advance, mark = sum('GOTHIC_18', '»');
+  assert.equal(WT.fit(18, false, s, mark + step), '»' + HI, 'the mark and its triangle, no room for the value');
+  assert.equal(WT.fit(18, false, s, mark + step - 1), '', 'a pixel short of the triangle: nothing');
+  assert.equal(WT.fit(18, false, s, mark), '', 'room for the mark alone: nothing');
+  assert.equal(WT.fit(18, false, s, 0), '', 'no room');
 });

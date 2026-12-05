@@ -151,9 +151,9 @@ static void geometry(void) {
 
 // status_row.c marked_piece over a fake font, 7 px a code point (as Gothic 18's digits advance):
 // a run measures its code points, a mark its advance at `content_h`. With a `room` (>= 0) it
-// draws as the row does: each piece that fits is noted in `drawn` with its pen, "^12 " for the
-// high's triangle at 12, "[21|]0 " for a run at 0, and the first that runs past the room is the
-// last, cut ("…" in a triangle's place), which ends the walk.
+// draws as the row does, by status_marked_piece_fit: each piece drawn is noted in `drawn` with
+// its pen, "^12 " for the high's triangle at 12, "[21|]0 " for a run at 0, and a run cut short as
+// "cut[21]9", which ends the walk, as does a piece the row draws none of.
 typedef struct {
     int content_h;
     int room;          // -1: measure only
@@ -175,10 +175,12 @@ static int fake_piece(void *ctx, int mark, const char *run, int x) {
         t->measures++;
     }
     if (t->room < 0) { return w; }
-    const bool fits = x + w <= t->room;
+    const StatusPieceFit fit = status_marked_piece_fit(mark, run, w, t->room - x,
+                                                       status_mark_advance(t->content_h));
     size_t n = strlen(t->drawn);
-    if (!fits) {
-        snprintf(t->drawn + n, sizeof(t->drawn) - n, "cut[%s]%d", mark ? "\xE2\x80\xA6" : run, x);
+    if (fit == STATUS_PIECE_END) { return -1; }
+    if (fit == STATUS_PIECE_CUT) {
+        snprintf(t->drawn + n, sizeof(t->drawn) - n, "cut[%s]%d", run, x);
         return -1;
     }
     if (mark) {
@@ -244,9 +246,9 @@ static void high_alone(void) {
     expect("nothing", (long)status_text_high_len(""), 0);
 }
 
-// Each piece at the pen the widths before it leave, and where the room ends, the piece past it is
-// the last, cut. A pair too wide for its room never gets here: the row swapped its high alone in
-// before it laid the bar out (in_a_row).
+// Each piece at the pen the widths before it leave, and where the room ends, the piece past it
+// ends the text: a run cut short, never a triangle cut or a lone '»'. A pair too wide for its room
+// never gets here: the row swapped its high alone in before it laid the bar out (in_a_row).
 static void drawing(void) {
     expect_str("the whole pair", drawn(HI "21|" LO "12", 18, 53), "^0 [21|]9 v30 [12]39 ");
     expect_str("at Gothic 24", drawn(HI "21|" LO "12", 24, 57), "^0 [21|]11 v32 [12]43 ");
@@ -254,7 +256,15 @@ static void drawing(void) {
                "[\xC2\xBB]0 ^7 [-5]16 v30 [-12]39 ");
     expect_str("the high alone", drawn(HI "21", 18, 23), "^0 [21]9 ");
     expect_str("narrower than the high: cut", drawn(HI "21", 18, 22), "^0 cut[21]9");
-    expect_str("no room", drawn(HI "21", 18, 0), "cut[\xE2\x80\xA6]0");
+    expect_str("the low's triangle past the room: the pair ends before it",
+               drawn(HI "21|" LO "12", 18, 38), "^0 [21|]9 ");
+    expect_str("no room for the high's triangle: nothing", drawn(HI "21", 18, 8), "");
+    expect_str("no room", drawn(HI "21", 18, 0), "");
+    expect_str("tomorrow's mark with its triangle", drawn("\xC2\xBB" HI "8", 18, 16),
+               "[\xC2\xBB]0 ^7 cut[8]16");
+    expect_str("tomorrow's mark without room for its triangle: never a lone mark",
+               drawn("\xC2\xBB" HI "8", 18, 15), "");
+    expect_str("room for the mark alone", drawn("\xC2\xBB" HI "8", 18, 7), "");
     expect_str("a text without the high's mark", drawn("12" LO, 18, 10), "cut[12]0");
 }
 

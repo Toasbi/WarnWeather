@@ -68,9 +68,6 @@ static inline int status_mark_w(int content_h) {
 
 // The blank column each side of a triangle, as a glyph's own bearings leave beside its ink.
 #define STATUS_MARK_PAD 1
-// What the row draws in a triangle's place where it no longer fits: the ellipsis (U+2026) the
-// firmware ends a cut text with.
-#define STATUS_MARK_CUT "\xE2\x80\xA6"
 
 // How far a mark moves the pen: its triangle and the blank column each side.
 static inline int status_mark_advance(int content_h) {
@@ -120,6 +117,27 @@ static inline int status_marked_walk(const char *text, char *run, size_t cap,
         x += w;
     }
     return x;
+}
+
+// The next-day mark tomorrow's pair carries before its high (status-pair.js markNextDay, '»'), a
+// run of its own before the high's mark.
+#define STATUS_TEXT_NEXT_DAY "\xC2\xBB"
+
+// What the row does with a piece of a marked text, `w` wide, where `left` pixels of the text's room
+// are left (status_row.c marked_piece), a mark's advance being `mark_w` (status_mark_advance):
+// draws it (STATUS_PIECE_DRAW); draws a run cut short with the firmware's ellipsis, which ends the
+// text (STATUS_PIECE_CUT); or ends the text before the piece, drawing none of it
+// (STATUS_PIECE_END): a triangle that doesn't fit, or tomorrow's mark without room for the high's
+// triangle after it, so the row never draws a lone '»'.
+// LOCKSTEP: src/pkjs/page/layout/watch-text.js fit.
+typedef enum { STATUS_PIECE_DRAW, STATUS_PIECE_CUT, STATUS_PIECE_END } StatusPieceFit;
+
+static inline StatusPieceFit status_marked_piece_fit(int mark, const char *run, int w, int left,
+                                                     int mark_w) {
+    const bool next_day = !mark && run[0] == STATUS_TEXT_NEXT_DAY[0]
+        && run[1] == STATUS_TEXT_NEXT_DAY[1] && run[2] == '\0';
+    if (w + (next_day ? mark_w : 0) <= left) { return STATUS_PIECE_DRAW; }
+    return mark || next_day ? STATUS_PIECE_END : STATUS_PIECE_CUT;
 }
 
 // The longest high alone a slot brings as its short form (status_text_high_alt), the room of its

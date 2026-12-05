@@ -920,26 +920,28 @@ static __attribute__((noinline)) void fill_mark(GContext *ctx, int x, int y, int
 }
 
 // emery: one piece of a marked text at pen `x` (status_text_marks.h StatusMarkedPiece): a run of
-// text, as the firmware measures and draws any text, or a mark's triangle. Drawn, a piece that runs
-// past the box's right edge is the last: a run cut short with the firmware's ellipsis, or the
-// ellipsis alone in a triangle's place. noinline: inlined into marked_walk, it would make a frame
-// larger than the two make apart.
+// text, as the firmware measures and draws any text, or a mark's triangle. Drawn, the piece that
+// runs past the box's right edge ends the text (status_marked_piece_fit): a run cut short with the
+// firmware's ellipsis, or nothing for a triangle or tomorrow's mark before it. noinline: inlined
+// into marked_walk, it would make a frame larger than the two make apart.
 static __attribute__((noinline)) int marked_piece(void *ctx, int mark, const char *run, int x) {
     const MarkedText *t = ctx;
-    const int w = mark ? status_mark_advance(t->content_h)
+    const int mark_w = status_mark_advance(t->content_h);
+    const int w = mark ? mark_w
         : graphics_text_layout_get_content_size(run, t->font, GRect(0, 0, 1000, t->box.size.h),
               GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft).w;
     if (!t->ctx) { return w; }
     const GRect at = GRect(t->box.origin.x + x, t->box.origin.y, t->box.size.w - x, t->box.size.h);
-    const bool fits = w <= at.size.w;
-    if (mark && fits) {
+    const StatusPieceFit fit = status_marked_piece_fit(mark, run, w, at.size.w, mark_w);
+    if (fit == STATUS_PIECE_END) { return -1; }
+    if (mark) {
         fill_mark(t->ctx, at.origin.x, at.origin.y, t->content_h, mark == STATUS_TEXT_MARK_HIGH,
                   t->ink);
     } else {
-        graphics_draw_text(t->ctx, mark ? STATUS_MARK_CUT : run, t->font, at,
-                           GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+        graphics_draw_text(t->ctx, run, t->font, at, GTextOverflowModeTrailingEllipsis,
+                           GTextAlignmentLeft, NULL);
     }
-    return fits ? w : -1;
+    return fit == STATUS_PIECE_DRAW ? w : -1;
 }
 
 // emery: walks a marked text in `box` (status_marked_walk), drawn in `ink` where `ctx` is set and
