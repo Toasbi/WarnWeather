@@ -308,8 +308,10 @@ function appSlotFor(values) {
  * stays where it shows an event after the next, one exact event, or a property of an event the Next
  * event doesn't read (its location), which the Next event slot doesn't show. A calendar slot that
  * moves takes the Next event's Time window Any time and All-day events Show where none is set, so it
- * still shows the first event however far off, all day or not; and with its own words, it keeps
- * them while its event is on (next-event.js drawn). A Tide slot reads Tide at the app's own rhythm,
+ * still shows the first event however far off, all day or not; and it is marked as keeping its own
+ * words (status-line-catalog.js PLUGIN_VALUE_PARTS own), even those that read as a Show choice
+ * ("{1}", the name), so it keeps them while its event is on (next-event.js drawn), where the Next
+ * event's own choices show the time left. A Tide slot reads Tide at the app's own rhythm,
  * which no row sets (app-slots.js fixedEvery), so the Updates the plugin had goes.
  *
  * No send: an app slot bakes as the Plugin value slot did, of the same kind.
@@ -329,6 +331,7 @@ function moveAppValuesIntoAppSlots(blob) {
         blob[key] = code;
         if (code === 'nextEvent' && blob[nextEvent.KEYS.window] === undefined) { blob[nextEvent.KEYS.window] = 'any'; }
         if (code === 'nextEvent' && blob[nextEvent.KEYS.allDay] === undefined) { blob[nextEvent.KEYS.allDay] = 'show'; }
+        if (code === 'nextEvent') { blob[catalog.pluginValueKeys(key).own] = true; }
         plugin = pluginSlots.pluginOf(values[0]).toLowerCase();
         if (appSlots.fixedEvery(plugin) !== null && Object.prototype.hasOwnProperty.call(everies, plugin)) {
             delete everies[plugin];

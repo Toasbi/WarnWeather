@@ -96,6 +96,9 @@ test('a calendar slot moves to the Next event where it shows the next event, whi
   move(blob);
   assert.deepEqual([blob[SLOT], blob.nextEventWindow, blob.nextEventAllDay], ['nextEvent', 'any', 'show'],
     'the first event however far off, all day or not, as the Plugin value slot showed it');
+  assert.equal(blob[KEYS_OF.own], true, 'its words its own, though they read as the Name and start time choice');
+  assert.deepEqual([appSlots.choiceOf(appSlots.APPS.nextEvent, appSlots.slotOf(blob, SLOT)).show,
+    appSlots.slotOf(blob, SLOT).own], ['nameStart', true]);
   blob = holding([CALENDAR + '!calendar/event/name!1'], { nextEventWindow: '60', nextEventAllDay: 'skip' });
   move(blob);
   assert.deepEqual([blob[SLOT], blob.nextEventWindow, blob.nextEventAllDay], ['nextEvent', '60', 'skip'],

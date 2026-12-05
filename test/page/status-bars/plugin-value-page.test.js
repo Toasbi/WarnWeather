@@ -356,7 +356,7 @@ test('a save stores a slot\'s Look and icon only off their defaults, and never w
   const S = slotSettings(LEVEL);
   const stored = (state) => PConf.engine.serialize(schema, state, BASALT);
   const all = catalog.everySlotKey().reduce((keys, slotKey) => keys.concat(catalog.pluginValueKeyList(slotKey)), []);
-  assert.equal(all.length, 189, 'nine for each of the 21 slots');
+  assert.equal(all.length, 210, 'ten for each of the 21 slots');
   assert.deepEqual(all.filter((key) => key in stored(S)), [KEYS.values], 'the slot\'s values');
   S[KEYS.look] = 'both';
   S[KEYS.icon] = 'wifi';

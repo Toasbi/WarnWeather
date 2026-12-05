@@ -8934,6 +8934,11 @@
                 "type": "hidden",
                 "messageKey": "@PluginValueValues",
                 "sticky": false
+              },
+              {
+                "type": "hidden",
+                "messageKey": "@PluginValueOwn",
+                "sticky": false
               }
             ],
             "sheetArgs": [

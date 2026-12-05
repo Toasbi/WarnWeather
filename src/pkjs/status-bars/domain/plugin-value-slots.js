@@ -106,6 +106,9 @@
      *   is not well-formed, so the tokens after it keep their values.
      * @property {*} look Its Look, as stored (plugin-values.js lookOf reads it).
      * @property {*} icon Its icon, as stored (plugin-values.js iconName reads it).
+     * @property {boolean} [own] True where its text and values are its own, kept from a Plugin
+     *   value slot that moved to the Next event (status-line-catalog.js PLUGIN_VALUE_PARTS own);
+     *   none otherwise.
      */
 
     /**
@@ -314,8 +317,10 @@
     function slotOf(settings, slotKey) {
         var keys = catalog.pluginValueKeys(slotKey);
         var s = settings || {};
-        return { text: textOf(s[keys.text]), values: valuesOf(s[keys.values]), look: s[keys.look],
+        var slot = { text: textOf(s[keys.text]), values: valuesOf(s[keys.values]), look: s[keys.look],
             icon: s[keys.icon] };
+        if (s[keys.own] === true) { slot.own = true; }
+        return slot;
     }
 
     /**

@@ -210,6 +210,23 @@ test('a slot of its own words, moved from a Plugin value slot, keeps them while 
   assert.equal(onWatch(own, listOf(holiday)), '', 'none to show: empty, as any Next event slot');
 });
 
+test('a slot moved from a Plugin value slot keeps its words while its event is on, though they read as a Show choice',
+  () => {
+    const keys = catalog.pluginValueKeys(SLOT);
+    const slotOf = (text, values, own) => appSlots.slotOf(Object.assign({ [SLOT]: 'nextEvent', [keys.text]: text,
+      [keys.values]: values.map((v) => nextEvent.CALENDAR + '!calendar/event/' + v).join('~') },
+    own ? { [keys.own]: true } : {}), SLOT);
+    const dentist = event('Dentist', NOW + 30 * MIN, { end: NOW + HOUR });
+    const on = NOW + 45 * MIN;
+    assert.equal(onWatch(slotOf('{1}', ['name!1'], true), listOf(dentist), {}, on), 'Dentist',
+      'its name alone, as 3.4.1 showed it');
+    assert.equal(onWatch(slotOf('{1} {2}', ['name!1', 'starts_at!1!hm'], true), listOf(dentist), {}, on),
+      'Dentist 12:30', 'its name and its start time');
+    assert.equal(onWatch(slotOf('{1}', ['name!1']), listOf(dentist), {}, on), 'Dentist 15\' left',
+      'the Name choice its dialog picked: While it\'s on\'s time left');
+    assert.equal(onWatch(slotOf('{1}', ['name!1'], true), listOf(dentist)), 'Dentist', 'before it starts, the same');
+  });
+
 test('the event the Show chips show: the first still to start, of its calendar, whatever its window', () => {
   const on = event('Dentist', NOW - HOUR, { end: NOW + HOUR });
   const holiday = event('Holiday', Date.UTC(2026, 11, 5), { allDay: true });

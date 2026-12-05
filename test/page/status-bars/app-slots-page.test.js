@@ -351,6 +351,22 @@ test('the Next event slot\'s dialog: each choice with the coming event, then Tim
   assert.equal(html.indexOf('Review'), -1, 'the chips show the coming event');
 });
 
+test('a Next event slot moved from a Plugin value slot keeps the mark of its own words through a save, until its dialog '
+  + 'writes others', () => {
+  const S = eventSettings({ [KEYS.text]: '{1}', [KEYS.values]: CALENDAR + '!calendar/event/name!1', [KEYS.own]: true });
+  const saved = (state) => PConf.engine.serialize(schema, state, BASALT);
+  assert.equal(saved(S)[KEYS.own], true, 'a save keeps it');
+  assert.deepEqual([appSlots.slotOf(S, SLOT).own, appSlots.choiceOf(appSlots.APPS.nextEvent, appSlots.slotOf(S, SLOT))
+    .show], [true, 'name'], 'its words read as the Name choice');
+  assert.equal(page.showPicked(SLOT + '/name', S), true);
+  assert.equal(KEYS.own in saved(S), false, 'Name picked: the dialog\'s words now');
+  assert.equal(appSlots.slotOf(S, SLOT).own, undefined);
+  const elsewhere = eventSettings({ [KEYS.values]: STOCKS + '!finance/stock/price!1', [KEYS.own]: true });
+  assert.deepEqual([elsewhere[KEYS.text], KEYS.own in saved(elsewhere)], ['{1} {2}', false],
+    'values of another app: the slot takes the Next event\'s start, which is no slot\'s own words');
+  assert.equal(KEYS.own in saved(eventSettings()), false, 'a slot that never moved has none');
+});
+
 test('the Next event\'s rows: one setting for every Next event slot, which each slot\'s rows show', () => {
   const S = eventSettings({ statusTopLeft: 'nextEvent' });
   const row = (part) => ({ slotKey: SLOT, part });

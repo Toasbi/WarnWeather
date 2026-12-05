@@ -338,12 +338,15 @@
 
     /**
      * @param {Object} app An app (APPS).
-     * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
-     * @returns {boolean} Whether its text and values are its own, none of the app's Show choices'
-     *   (choiceOf): one moved from a Plugin value slot, which shows them as it did.
+     * @param {{text: string, values: Array<?Object>, own: (boolean|undefined)}} slot What the slot
+     *   shows (slotOf).
+     * @returns {boolean} Whether its text and values are its own: kept from a Plugin value slot
+     *   that moved here (own: the move marks it, and its dialog's choices clear the mark), though
+     *   they read as one of the app's Show choices ("{1}", the event's name), or none of them
+     *   (choiceOf). Such a slot shows them as the Plugin value slot did.
      */
     function ownWords(app, slot) {
-        return choiceOf(app, slot).show === '';
+        return slot.own === true || choiceOf(app, slot).show === '';
     }
 
     /**

@@ -557,7 +557,7 @@
 
     /**
      * Store a slot's text and values, where the values fit the settings (plugin-value-slots.js
-     * fitValues).
+     * fitValues): the dialog's, so no longer the words a moved slot kept (app-slots.js ownWords).
      * @param {Object} S Settings (mutated). @param {string} slotKey The slot's settings key.
      * @param {string} text Its slot text. @param {Array<?Object>} values Its values.
      * @returns {boolean} Whether they were stored.
@@ -568,6 +568,7 @@
         if (!fit) { return false; }
         S[keys.text] = text;
         S[keys.values] = pluginSlots.formatValues(fit);
+        delete S[keys.own];
         return true;
     }
 
@@ -744,6 +745,7 @@
                 S[keys.values] = pluginSlots.formatValues(start.values);
                 S[keys.look] = start.look || pluginValues.LOOK_DEFAULT;
                 S[keys.icon] = start.icon || pluginValues.ICON_DEFAULT;
+                delete S[keys.own];
                 if (!listed) { blindStarts.slots[slotKey] = startHeld(S, slotKey); }
             } else if (again) {
                 before = appSlots.slotOf(S, slotKey).values[0] || null;
