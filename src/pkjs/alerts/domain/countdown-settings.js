@@ -6,7 +6,7 @@
 //   countdownList       The kinds in order, '~' between them. Not set: the kinds a new install
 //                       starts with (countdown-plugins.js startingIds); '' for none.
 //   countdown<Kind>     Each kind's own fields, '!' between them, each '' for its default:
-//                         off!showIn!replace!seconds!bold!to!lead!whileOn!check!every!days!hours
+//                         off!showIn!replace!seconds!bold!to!lead!whileOn!check!every!days!hours!flick
 //                       off       '1': disabled (Disable ticked).
 //                       showIn    Show in: '<bar>.<slots>' for each bar, ',' between them, the
 //                                 slots as digits in the order ticked ('top.01': the Watch bar's
@@ -23,6 +23,8 @@
 //                                 as check, read only for a kind with Updates.
 //                       days      On a schedule's days: seven '0' or '1', Monday first.
 //                       hours     Its hours: 'HHMM-HHMM' for each range, '.' between them.
+//                       flick     After a flick, for a big alert (countdown-plugins.js flick):
+//                                 'i' Icon; '' Keep, the default.
 //   countdown<Kind>PluginValueText, …Values, …Look, …Icon
 //                       Its text card, in the Plugin value slot's own settings for the pseudo slot
 //                       countdown<Kind> (plugin-value-slots.js slotOf), so the page's text card,
@@ -44,7 +46,10 @@
     var LIST_SEP = '~';
     var FIELD_SEP = '!';
     var FIELDS = ['off', 'showIn', 'replace', 'seconds', 'bold', 'to', 'lead', 'whileOn', 'check', 'every', 'days',
-        'hours'];
+        'hours', 'flick'];
+
+    /** After a flick, as the field keeps it: Icon's code; anything else reads as Keep. */
+    var FLICK_ICON = 'i';
 
     /** Show seconds, as the field keeps it and as countdown-wire.js SECONDS names it. */
     var SECONDS = { n: 'never', m: 'lastMinute', a: 'always' };
@@ -250,6 +255,8 @@
      *   without Updates.
      * @property {boolean[]} days On a schedule's days, Monday first.
      * @property {Array<number[]>} hours Its hours: [from, to] in minutes of the day.
+     * @property {?string} flick After a flick, 'keep' or 'icon', for a big alert
+     *   (countdown-plugins.js flick); null for any other kind, which a flick never touches.
      * @property {Object} text Its text card (plugin-value-slots.js SlotModel).
      */
 
@@ -289,6 +296,7 @@
             days: /^[01]{7}$/.test(f.days || '') ? f.days.split('').map(function (d) { return d === '1'; })
                 : DAYS_DEFAULT.slice(),
             hours: hours || HOURS_DEFAULT.map(function (range) { return range.slice(); }),
+            flick: kind.flick ? (f.flick === FLICK_ICON ? 'icon' : 'keep') : null,
             text: cardOf(settings, kind)
         };
     }
@@ -340,7 +348,8 @@
             countdown.every === defaults.every ? '' : String(countdown.every),
             countdown.days.join() === defaults.days.join() ? '' : countdown.days.map(function (d) { return d ? '1' : '0'; }).join(''),
             JSON.stringify(countdown.hours) === JSON.stringify(defaults.hours) ? ''
-                : countdown.hours.map(function (r) { return hhmm(r[0]) + '-' + hhmm(r[1]); }).join('.')
+                : countdown.hours.map(function (r) { return hhmm(r[0]) + '-' + hhmm(r[1]); }).join('.'),
+            countdown.flick === 'icon' && kind.flick ? FLICK_ICON : ''
         ];
         while (fields.length && fields[fields.length - 1] === '') { fields.pop(); }
         return fields.join(FIELD_SEP);

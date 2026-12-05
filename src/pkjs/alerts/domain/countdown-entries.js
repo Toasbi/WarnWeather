@@ -25,6 +25,12 @@
 // goes only with a text that counts to until: a paused timer, an End time or a text that counts to
 // nothing else never wakes the watch each second.
 //
+// After a flick (docs/adr/0012-big-alerts-answer-a-flick.md) goes with every entry of a big alert
+// (countdown-plugins.js flick) whose card prints its text, and the window while it's on says so
+// (`on`): the watch names an event by the start both its windows share. A card of its icon alone
+// is no big alert, and Icon goes only with a card that draws an icon, so a card of text alone
+// keeps its text after a flick rather than shrinking to nothing (flickOf).
+//
 // Pure. ES5 (PKJS).
 
 var reads = require('./countdown-reads.js');
@@ -137,6 +143,18 @@ function windowIcon(slot, paused) {
 }
 
 /**
+ * @param {Object} countdown A countdown (its After a flick).
+ * @param {Object} slot The card a window shows (cardOf): its Look.
+ * @returns {?string} The window's After a flick (countdown-wire.js FLICKS): the countdown's, Keep
+ *   for Icon where the card draws no icon; null for a countdown that is no big alert, and for a
+ *   card that prints no text (its icon alone).
+ */
+function flickOf(countdown, slot) {
+    if (!countdown.flick || !pluginValues.printsText(slot)) { return null; }
+    return countdown.flick === 'icon' && pluginValues.drawsIcon(slot) ? 'icon' : 'keep';
+}
+
+/**
  * The entries a countdown sends (the header), all of its windows, ended or not: the source sends
  * those still to come (countdown-source.js entries).
  * @param {Object} countdown A countdown (countdown-settings.js Countdown).
@@ -157,11 +175,12 @@ function entriesOf(countdown, value, settings, nowMs) {
         var mark = pluginText.momentMark(until * SECOND_MS);
         var counts = mark !== null && text.indexOf(mark) !== -1;
         var icon = windowIcon(card.slot, w.part === 'paused');
+        var flick = flickOf(countdown, card.slot);
         countdown.showIn.forEach(function (one) {
             if (!one.slots.length) { return; }
             out.push({ bar: one.bar, slots: one.slots.slice(), replace: countdown.replace,
-                seconds: counts ? countdown.seconds : 'never', bold: countdown.bold, icon: icon, from: from,
-                until: until, text: text });
+                seconds: counts ? countdown.seconds : 'never', bold: countdown.bold, on: w.part === 'on',
+                flick: flick, icon: icon, from: from, until: until, text: text });
         });
     });
     return out;
@@ -172,6 +191,7 @@ module.exports = {
     HOLD_MS: HOLD_MS,
     capOf: capOf,
     holdUntil: holdUntil,
+    flickOf: flickOf,
     windowsOf: windowsOf,
     entriesOf: entriesOf
 };

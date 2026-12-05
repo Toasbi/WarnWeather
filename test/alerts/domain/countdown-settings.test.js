@@ -116,10 +116,10 @@ test('every field written and read back gives the same countdown', () => {
   Object.assign(c, {
     off: true, showIn: [{ bar: 'bar4', slots: [2] }, { bar: 'top', slots: [1, 0, 2] }], replace: false,
     seconds: 'always', bold: true, to: plugins.toOf(c.kind, 'arrives_at'), lead: 45, check: 'schedule',
-    every: 600, days: [false, true, false, true, false, true, true], hours: [[0, 1440], [1380, 60]]
+    every: 600, days: [false, true, false, true, false, true, true], hours: [[0, 1440], [1380, 60]], flick: 'icon'
   });
   const fields = settingsLib.formatFields(c);
-  assert.equal(fields, '1!bar4.2,top.102!0!a!1!arrives_at!45!!schedule!600!0101011!0000-2400.2300-0100');
+  assert.equal(fields, '1!bar4.2,top.102!0!a!1!arrives_at!45!!schedule!600!0101011!0000-2400.2300-0100!i');
   assert.deepEqual(read('flights', fields), c);
 });
 
@@ -157,9 +157,10 @@ test('a field that is not well-formed reads as its default and costs no other fi
     every: ['179', '21601', 'x', ''],
     days: ['111', '11111111', '1111102'],
     hours: ['0700-0700', '2500-0100', '0760-0800', '2400-0100', '0700', '0700-0800.', 'a',
-      '0100-0200.0300-0400.0500-0600.0700-0800.0900-1000']
+      '0100-0200.0300-0400.0500-0600.0700-0800.0900-1000'],
+    flick: ['I', 'icon', 'k', 'toString']
   };
-  const at = { showIn: 1, seconds: 3, to: 5, lead: 6, check: 8, every: 9, days: 10, hours: 11 };
+  const at = { showIn: 1, seconds: 3, to: 5, lead: 6, check: 8, every: 9, days: 10, hours: 11, flick: 12 };
   for (const field of Object.keys(cases)) {
     for (const bad of cases[field]) {
       const fields = ['1', '', '0', '', '1', '', '', '', '', '', '', ''];
@@ -182,6 +183,21 @@ test('the edges that are well-formed are kept', () => {
   assert.deepEqual(read('swissTrains', '!!!!!!!!!!!0000-2400').hours, [[0, 1440]]);
   assert.deepEqual(read('swissTrains', '!!!!!!!!!!!2330-0030').hours, [[1410, 30]]);
   assert.deepEqual(read('swissTrains', '!!!!!!!!!!!0100-0200.0300-0400.0500-0600.0700-0800').hours.length, 4);
+});
+
+test('After a flick: Keep by default and written as nothing, Icon as its code; none for a kind that is no big alert', () => {
+  const c = settingsLib.countdownOf({}, 'calendar');
+  assert.equal(c.flick, 'keep');
+  c.flick = 'icon';
+  assert.equal(settingsLib.formatFields(c), '!!!!!!!!!!!!i');
+  assert.equal(read('calendar', '!!!!!!!!!!!!i').flick, 'icon');
+  c.flick = 'keep';
+  assert.equal(settingsLib.formatFields(c), '');
+  for (const kind of plugins.KINDS) {
+    const one = read(kind.id, '!!!!!!!!!!!!i');
+    assert.equal(one.flick, kind.flick ? 'icon' : null, kind.id);
+    assert.equal(settingsLib.formatFields(one), kind.flick ? '!!!!!!!!!!!!i' : '', kind.id + ' writes back what it keeps');
+  }
 });
 
 test('a kind without a lead, an end or a Check when keeps none, whatever is stored', () => {

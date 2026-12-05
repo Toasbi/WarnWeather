@@ -3,8 +3,9 @@
 // tuple a line on stdin, in hex (an empty line for an empty tuple), and this prints a line for
 // each as the watch reads it: "bad" where app_message.c would drop the tuple
 // (countdown_bytes_ok), else "ok", the number of entries, and each entry as countdown_next reads
-// it, "bar:replace:seconds:bold:slot,slot,slot:icon:from:until:text", the slots as countdown_slot
-// names them (-1 past the last) and the text in hex.
+// it, "bar:replace:seconds:bold:on:slot,slot,slot:flick:icon:from:until:text", the slots as
+// countdown_slot names them (-1 past the last), After a flick as countdown_flick reads it and the
+// text in hex.
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -47,10 +48,11 @@ int main(void) {
         printf("ok %d", count);
         off = 0;
         while (countdown_next(blob, len, &off, &e)) {
-            printf(" %u:%d:%u:%d:%d,%d,%d:%u:%lu:%lu:", countdown_bar(&e),
+            printf(" %u:%d:%u:%d:%d:%d,%d,%d:%u:%u:%lu:%lu:", countdown_bar(&e),
                    (e.flags & COUNTDOWN_REPLACE) != 0, countdown_seconds(&e),
-                   (e.flags & COUNTDOWN_BOLD) != 0, countdown_slot(e.slots, 0),
-                   countdown_slot(e.slots, 1), countdown_slot(e.slots, 2), e.icon,
+                   (e.flags & COUNTDOWN_BOLD) != 0, (e.flags & COUNTDOWN_ON) != 0,
+                   countdown_slot(e.slots, 0), countdown_slot(e.slots, 1),
+                   countdown_slot(e.slots, 2), countdown_flick(&e), e.icon,
                    (unsigned long)e.from, (unsigned long)e.until);
             for (size_t i = 0; i < e.len; i++) { printf("%02x", (uint8_t)e.text[i]); }
         }

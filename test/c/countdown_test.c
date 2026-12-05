@@ -81,6 +81,9 @@ static void wire(void) {
     expect("from", (long)e.from, (long)(NOW - 60));
     expect("until", (long)e.until, (long)(NOW + 600));
     expect("the text", memcmp(e.text, "Bern", 4), 0);
+    expect("no After a flick: not a big alert", countdown_flick(&e), COUNTDOWN_FLICK_NONE);
+    expect("a window before: it names its event by until", (long)countdown_anchor(&e),
+           (long)(NOW + 600));
     expect("at the end", countdown_next(blob, (size_t)(end - blob), &off, &e), 0);
     expect("well-formed", countdown_bytes_ok(blob, (size_t)(end - blob)), 1);
     expect("none is well-formed", countdown_bytes_ok(blob, 0), 1);
@@ -88,13 +91,35 @@ static void wire(void) {
     expect("a text cut short", countdown_bytes_ok(blob, (size_t)(end - blob) - 1), 0);
     expect("a byte after the last", countdown_bytes_ok(blob, (size_t)(end - blob) + 1), 0);
 
+    // An event's window while it's on (bit 7), Keep and Icon: each reads, and names its event by
+    // from, the start a window before it counts to.
+    struct { uint8_t flags, flick; long anchor; } GOOD[] = {
+        { COUNTDOWN_ON, COUNTDOWN_FLICK_KEEP, (long)(NOW - 60) },
+        { 0, COUNTDOWN_FLICK_ICON, (long)(NOW + 600) },
+        { COUNTDOWN_ON | COUNTDOWN_BOLD, COUNTDOWN_FLICK_ICON, (long)(NOW - 60) },
+    };
+    for (size_t i = 0; i < sizeof(GOOD) / sizeof(GOOD[0]); i++) {
+        end = put_entry(blob, (uint8_t)(7u | GOOD[i].flags),
+                        (uint8_t)(ticks(3, 1, 2) | (GOOD[i].flick << COUNTDOWN_FLICK_SHIFT)),
+                        STATUS_ICON_MAX, NOW - 60, NOW + 600, "x", 1);
+        off = 0;
+        expect("a while-on or flick entry reads", countdown_next(blob, (size_t)(end - blob), &off, &e),
+               1);
+        expect("its After a flick", countdown_flick(&e), GOOD[i].flick);
+        expect("its anchor", (long)countdown_anchor(&e), GOOD[i].anchor);
+        expect("its bar's three bits, past bit 7", countdown_bar(&e), 7);
+        expect("its three slots, past bits 6-7", countdown_slot(e.slots, 2), 1);
+        expect("no fourth", countdown_slot(e.slots, 3), -1);
+        expect("Bold still", (e.flags & COUNTDOWN_BOLD) != 0, (GOOD[i].flags & COUNTDOWN_BOLD) != 0);
+    }
+
     // Each of these makes no entry.
     struct { const char *why; uint8_t flags, slots, icon; const char *text; size_t len; } BAD[] = {
-        { "bit 7", 0x80, ticks(1, 0, 0), 0, "x", 1 },
         { "Show seconds past Always", 3u << 4, ticks(1, 0, 0), 0, "x", 1 },
         { "a slot after the list ends", 0, ticks(1, 0, 2), 0, "x", 1 },
         { "a slot twice", 0, ticks(2, 2, 0), 0, "x", 1 },
-        { "a fourth slot", 0, (uint8_t)(ticks(1, 2, 3) | 0xC0), 0, "x", 1 },
+        { "an After a flick past Icon", 0, (uint8_t)(ticks(1, 2, 3) | 0xC0), 0, "x", 1 },
+        { "one past Icon, on one slot", COUNTDOWN_ON, (uint8_t)(ticks(1, 0, 0) | 0xC0), 0, "x", 1 },
         { "an icon past the last", 0, ticks(1, 0, 0), STATUS_ICON_MAX + 1, "x", 1 },
         { "no UTF-8", 0, ticks(1, 0, 0), 0, "\xC3", 1 },
         { "a text past its cap", 0, ticks(1, 0, 0), 0, "0123456789abcdef0123456789abcdef!", 33 },

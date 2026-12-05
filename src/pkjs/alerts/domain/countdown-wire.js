@@ -6,8 +6,10 @@
 //
 //   byte 0      the bar (bits 0-2: its line's place in status-line-catalog.js ALL_LINES, the
 //               watch's StatusLineId), Replace slot text (REPLACE), Show seconds (bits 4-5,
-//               SECONDS) and Bold (BOLD)
-//   byte 1      the slots in the order ticked, 2 bits each from bit 0: 1 left, 2 middle, 3 right
+//               SECONDS), Bold (BOLD) and ON: an event's window while it's on, whose from is the
+//               event's start (countdown-entries.js part 'on')
+//   byte 1      the slots in the order ticked, 2 bits each from bit 0: 1 left, 2 middle, 3 right;
+//               bits 6-7 After a flick (FLICKS; 0 for a countdown that is no big alert)
 //   byte 2      the icon, a StatusIconId (status-line-catalog.js ICONS)
 //   bytes 3-6   from, 7-10 until: seconds since the epoch, UTC, little-endian
 //   byte 11     the text's length, then the text: UTF-8 with time marks (plugin-value-text.js),
@@ -40,9 +42,16 @@ var TEXT_MAX = countdownText.TEXT_MAX;
 
 var REPLACE = 0x08;
 var BOLD = 0x40;
+var ON = 0x80;
 var SECONDS_SHIFT = 4;
 /** Show seconds' codes, by the setting's values (countdown.h CountdownSeconds). */
 var SECONDS = { never: 0, lastMinute: 1, always: 2 };
+/**
+ * After a flick's codes, by the setting's values (countdown.h CountdownFlick), in byte 1's bits
+ * 6-7; a countdown that is no big alert sends 0 (docs/adr/0012-big-alerts-answer-a-flick.md).
+ */
+var FLICK_SHIFT = 6;
+var FLICKS = { keep: 1, icon: 2 };
 
 /** The byte around a text's elastic part, and the same as a character. */
 var ELASTIC = countdownText.ELASTIC;
@@ -114,30 +123,43 @@ function elasticOk(text) {
 }
 
 /**
+ * @param {*} flick An entry's After a flick: a FLICKS key, or null for a countdown that is no big
+ *   alert.
+ * @returns {number} Its code; -1 for anything else.
+ */
+function flickCode(flick) {
+    if (flick === null || flick === undefined) { return 0; }
+    return Object.prototype.hasOwnProperty.call(FLICKS, flick) ? FLICKS[flick] : -1;
+}
+
+/**
  * One entry's bytes.
  * @param {Object} entry An entry the phone built: `bar` (a line id of status-line-catalog.js
  *   ALL_LINES), `slots` (the slots ticked under Show in, in order: 0 left, 1 middle, 2 right),
- *   `replace` (Replace slot text), `seconds` (Show seconds, a SECONDS key), `bold`, `icon` (a
- *   StatusIconId), `from` and `until` (seconds since the epoch, UTC) and `text`.
+ *   `replace` (Replace slot text), `seconds` (Show seconds, a SECONDS key), `bold`, `on` (an
+ *   event's window while it's on), `flick` (After a flick, a FLICKS key, or null for no big
+ *   alert), `icon` (a StatusIconId), `from` and `until` (seconds since the epoch, UTC) and `text`.
  * @returns {?number[]} Its head and its text; null for one the watch would refuse or never show:
- *   no bar or slot of the watch's, a window that ends before it starts, or a text past TEXT_MAX
- *   (textRoom included) or with an ELASTIC byte left alone.
+ *   no bar or slot of the watch's, no After a flick of the watch's, a window that ends before it
+ *   starts, or a text past TEXT_MAX (textRoom included) or with an ELASTIC byte left alone.
  */
 function entryBytes(entry) {
     var line = catalog.ALL_LINES.indexOf(catalog.lineById(entry.bar));
     var seconds = Object.prototype.hasOwnProperty.call(SECONDS, entry.seconds) ? SECONDS[entry.seconds] : -1;
     var slots = slotsByte(entry.slots);
+    var flick = flickCode(entry.flick);
     var icon = entry.icon;
     var text = typeof entry.text === 'string' ? entry.text : null;
-    if (line < 0 || seconds < 0 || slots === null || typeof icon !== 'number' || Math.floor(icon) !== icon
-            || icon < 0 || icon > ICON_MAX || !isSecond(entry.from) || !isSecond(entry.until)
-            || entry.from >= entry.until || text === null || !elasticOk(text)) {
+    if (line < 0 || seconds < 0 || slots === null || flick < 0 || typeof icon !== 'number'
+            || Math.floor(icon) !== icon || icon < 0 || icon > ICON_MAX || !isSecond(entry.from)
+            || !isSecond(entry.until) || entry.from >= entry.until || text === null || !elasticOk(text)) {
         return null;
     }
     var bytes = utf8.encode(text);
     if (bytes.length > TEXT_MAX || textRoom(text, entry.seconds, entry.until) > TEXT_MAX) { return null; }
-    return [line | (entry.replace ? REPLACE : 0) | (seconds << SECONDS_SHIFT) | (entry.bold ? BOLD : 0),
-        slots, icon].concat(le32(entry.from), le32(entry.until), [bytes.length], bytes);
+    return [line | (entry.replace ? REPLACE : 0) | (seconds << SECONDS_SHIFT) | (entry.bold ? BOLD : 0)
+        | (entry.on ? ON : 0), slots | (flick << FLICK_SHIFT), icon].concat(le32(entry.from), le32(entry.until),
+        [bytes.length], bytes);
 }
 
 /**
@@ -179,8 +201,11 @@ module.exports = {
     TEXT_MAX: TEXT_MAX,
     REPLACE: REPLACE,
     BOLD: BOLD,
+    ON: ON,
     SECONDS_SHIFT: SECONDS_SHIFT,
     SECONDS: SECONDS,
+    FLICK_SHIFT: FLICK_SHIFT,
+    FLICKS: FLICKS,
     ELASTIC: ELASTIC,
     SECONDS_TEXT_MAX: SECONDS_TEXT_MAX,
     ICON_MAX: ICON_MAX,

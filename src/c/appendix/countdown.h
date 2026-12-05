@@ -21,9 +21,10 @@
 #define COUNTDOWN_ENTRIES_MAX_BYTES 256
 // An entry's head, then its text:
 //  - byte 0: the bar (bits 0-2, its StatusLineId), Replace slot text (bit 3), Show seconds
-//    (bits 4-5, a CountdownSeconds), Bold (bit 6). Bit 7 is 0.
-//  - byte 1: the slots in the order ticked, 2 bits each from bit 0 (1 left, 2 middle, 3 right);
-//    0 ends the list.
+//    (bits 4-5, a CountdownSeconds), Bold (bit 6), and whether it is an event's window while
+//    it's on (bit 7, COUNTDOWN_ON), whose `from` is the event's start.
+//  - byte 1: the slots in the order ticked, 2 bits each from bits 0-5 (1 left, 2 middle, 3
+//    right); 0 ends the list. Bits 6-7: After a flick (a CountdownFlick; 3 is refused).
 //  - byte 2: the icon (StatusIconId; STATUS_ICON_PLUGIN_TEXT for the Text look).
 //  - bytes 3-6 `from`, 7-10 `until`: seconds since the epoch, UTC, little-endian.
 //  - byte 11: the text's length, then the text.
@@ -31,6 +32,8 @@
 #define COUNTDOWN_TEXT_MAX 32
 #define COUNTDOWN_REPLACE 0x08
 #define COUNTDOWN_BOLD 0x40
+#define COUNTDOWN_ON 0x80
+#define COUNTDOWN_FLICK_SHIFT 6
 // The text is UTF-8 with time marks. Its elastic part, a value's Name, sits between two of these
 // bytes: it gives way first where the text needs more room than it has ("Dentist appo… 25'"),
 // and goes, with the space beside it, where even its first letter does not fit ("25'").
@@ -56,9 +59,17 @@ typedef enum {
     COUNTDOWN_SECONDS_ALWAYS = 2,        // its whole window, from a day before `until`
 } CountdownSeconds;
 
+// What a flick does to the countdown (its After a flick; docs/adr/0012-big-alerts-answer-a-
+// flick.md). Only a big alert, one whose text takes a lot of room, answers a flick at all.
+typedef enum {
+    COUNTDOWN_FLICK_NONE = 0,   // not a big alert: a flick only switches screens
+    COUNTDOWN_FLICK_KEEP = 1,   // Keep: a flick switches screens, two in a row dismiss it
+    COUNTDOWN_FLICK_ICON = 2,   // Icon: a flick shrinks it to its icon, two in a row dismiss it
+} CountdownFlick;
+
 typedef struct {
-    uint8_t flags;      // byte 0: the bar, Replace slot text, Show seconds, Bold
-    uint8_t slots;      // byte 1
+    uint8_t flags;      // byte 0: the bar, Replace slot text, Show seconds, Bold, while it's on
+    uint8_t slots;      // byte 1: the slots, then After a flick
     uint8_t icon;
     uint8_t len;
     uint32_t from;
@@ -68,8 +79,8 @@ typedef struct {
 
 // The entry at `*off` of the `len` bytes at `blob`, into `out`, and `*off` moved past it. False
 // at the end, and on bytes that make no entry: too few for its head or its text, a text longer
-// than COUNTDOWN_TEXT_MAX or no well-formed UTF-8, bit 7 of byte 0 set, a Show seconds past
-// Always, or a slot list with a code after its end or a slot twice.
+// than COUNTDOWN_TEXT_MAX or no well-formed UTF-8, a Show seconds past Always, a slot list with a
+// code after its end or a slot twice, or an After a flick past Icon.
 bool countdown_next(const uint8_t *blob, size_t len, size_t *off, CountdownEntry *out);
 
 // Whether the `len` bytes at `blob` are entries, every byte of them: app_message.c's check before
@@ -80,6 +91,18 @@ static inline uint8_t countdown_bar(const CountdownEntry *e) { return e->flags &
 
 static inline uint8_t countdown_seconds(const CountdownEntry *e) {
     return (uint8_t)((e->flags >> 4) & 3u);
+}
+
+// Its After a flick (a CountdownFlick).
+static inline uint8_t countdown_flick(const CountdownEntry *e) {
+    return (uint8_t)(e->slots >> COUNTDOWN_FLICK_SHIFT);
+}
+
+// The moment that names the event an entry shows, the same for its two windows: the start an
+// event's window before it counts to (`until`), and the start its window while it's on begins at
+// (`from`). With the icon, it tells one alert from the next (alert_flick.h).
+static inline uint32_t countdown_anchor(const CountdownEntry *e) {
+    return (e->flags & COUNTDOWN_ON) ? e->from : e->until;
 }
 
 // The slot (0 left, 1 middle, 2 right) ticked `k`-th in an entry's `slots` (its byte 1), or -1

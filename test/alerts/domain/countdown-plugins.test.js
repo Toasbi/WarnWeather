@@ -54,6 +54,12 @@ test('Updates only where you choose when your phone checks: not the timers, nor 
   assert.deepEqual(plugins.KINDS.filter((kind) => !kind.updates).map((kind) => kind.id), ['timer', 'pomodoro', 'calendar']);
 });
 
+test('the big alerts, which answer a flick, are the kinds whose text takes a lot of room', () => {
+  assert.deepEqual(plugins.KINDS.filter((kind) => kind.flick).map((kind) => kind.id),
+    ['calendar', 'countdowns', 'flights', 'swissTrains', 'stroyCommute', 'laLiga', 'inpostor']);
+  for (const kind of plugins.KINDS) { assert.equal(typeof kind.flick, 'boolean', kind.id); }
+});
+
 test('only the Calendar\'s source asks a permission, one this app declares, so the settings page has it read', () => {
   const uses = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'package.template.json'), 'utf8'))
     .pebble.usesPermissions;

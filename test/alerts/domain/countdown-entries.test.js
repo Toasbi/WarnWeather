@@ -29,12 +29,33 @@ test('an event: before its start with its name and the time left, then while it\
   const c = countdown('calendar');
   const out = entries(c, hear(c, [event('a', 'Dentist', start, end)]));
   assert.deepEqual(out, [
-    { bar: 'top', slots: [1, 0], replace: true, seconds: 'lastMinute', bold: false, icon: catalog.ICONS.PV_CALENDAR,
-      from: S(start - 30 * MIN), until: S(start), text: E + 'Dentist' + E + ' ' + mark(start) },
-    { bar: 'top', slots: [1, 0], replace: true, seconds: 'lastMinute', bold: false, icon: catalog.ICONS.PV_CALENDAR,
-      from: S(start), until: S(end), text: E + 'Dentist' + E + ' ' + mark(end) + ' left' }
+    { bar: 'top', slots: [1, 0], replace: true, seconds: 'lastMinute', bold: false, on: false, flick: 'keep',
+      icon: catalog.ICONS.PV_CALENDAR, from: S(start - 30 * MIN), until: S(start),
+      text: E + 'Dentist' + E + ' ' + mark(start) },
+    { bar: 'top', slots: [1, 0], replace: true, seconds: 'lastMinute', bold: false, on: true, flick: 'keep',
+      icon: catalog.ICONS.PV_CALENDAR, from: S(start), until: S(end), text: E + 'Dentist' + E + ' ' + mark(end) + ' left' }
   ]);
   for (const one of out) { assert.notEqual(wire.entryBytes(one), null); }
+});
+
+test('After a flick goes with a big alert\'s windows: Icon only with a card that draws one, none for an icon alone', () => {
+  const start = AT + 20 * MIN;
+  const end = AT + 80 * MIN;
+  const flicks = (c) => entries(c, hear(c, [event('a', 'Dentist', start, end)])).map((e) => [e.on, e.flick]);
+  const icon = countdown('calendar', { flick: 'icon' });
+  icon.text = Object.assign({}, icon.text, { look: 'both' });
+  assert.deepEqual(flicks(icon), [[false, 'icon'], [true, 'icon']], 'Icon + text: both windows, the second while it\'s on');
+  icon.text = Object.assign({}, icon.text, { look: 'text' });
+  assert.deepEqual(flicks(icon), [[false, 'keep'], [true, 'keep']], 'text alone: no icon to shrink to');
+  icon.text = Object.assign({}, icon.text, { look: 'icon' });
+  assert.deepEqual(flicks(icon), [[false, null], [true, null]], 'its icon alone: no big alert');
+  const keep = countdown('calendar', { flick: 'keep' });
+  keep.text = Object.assign({}, keep.text, { look: 'both' });
+  assert.deepEqual(flicks(keep), [[false, 'keep'], [true, 'keep']]);
+  assert.equal(entriesLib.flickOf(countdown('timer'), { look: 'both' }), null, 'a timer is no big alert');
+  for (const one of entries(icon, hear(icon, [event('a', 'Dentist', start, end)]))) {
+    assert.notEqual(wire.entryBytes(one), null);
+  }
 });
 
 test('While it\'s on, End time: the name and the end\'s time, with no seconds; Hide: nothing while it\'s on', () => {
@@ -86,7 +107,8 @@ test('a running timer: from when it is heard to its end, counting in seconds in 
     { at: AT + MIN });
   later.items[0].since = v.items[0].since;
   assert.deepEqual(entries(c, v), [{ bar: 'top', slots: [0, 1], replace: true, seconds: 'lastMinute', bold: false,
-    icon: catalog.ICONS.PV_TIMER, from: S(AT), until: S(AT + 10 * MIN), text: mark(AT + 10 * MIN) }]);
+    on: false, flick: null, icon: catalog.ICONS.PV_TIMER, from: S(AT), until: S(AT + 10 * MIN),
+    text: mark(AT + 10 * MIN) }]);
   assert.equal(entries(c, later, AT + MIN)[0].from, S(AT), 'its window does not move at a read');
   const odd = hear(c, [{ id: 't', readings: { state: { short: 'active' }, deadline: { time: S(AT + 10 * MIN) } } }],
     { at: AT + 1500 });

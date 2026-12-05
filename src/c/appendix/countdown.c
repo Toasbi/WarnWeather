@@ -22,18 +22,18 @@ bool countdown_next(const uint8_t *blob, size_t len, size_t *off, CountdownEntry
     const uint8_t *p = blob + at;
     const uint8_t n = p[11];
     if (n > COUNTDOWN_TEXT_MAX || at + COUNTDOWN_HEAD_BYTES + n > len) { return false; }
-    if ((p[0] & 0x80u) || ((p[0] >> 4) & 3u) > COUNTDOWN_SECONDS_ALWAYS
-            || p[2] > STATUS_ICON_MAX) {
+    if (((p[0] >> 4) & 3u) > COUNTDOWN_SECONDS_ALWAYS || p[2] > STATUS_ICON_MAX
+            || (p[1] >> COUNTDOWN_FLICK_SHIFT) > COUNTDOWN_FLICK_ICON) {
         return false;
     }
-    // The slot list: codes, each slot once, then zeros. Bits 6-7 would be a fourth slot.
+    // The slot list: codes, each slot once, then zeros. Bits 6-7 are After a flick.
     uint8_t seen = 0;
     bool ended = false;
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 3; k++) {
         const int code = (p[1] >> (2 * k)) & 3;
         if (!code) {
             ended = true;
-        } else if (ended || k == 3 || ((seen >> code) & 1u)) {
+        } else if (ended || ((seen >> code) & 1u)) {
             return false;
         } else {
             seen |= (uint8_t)(1u << code);

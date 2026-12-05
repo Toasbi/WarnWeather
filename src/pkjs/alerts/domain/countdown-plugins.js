@@ -28,6 +28,11 @@
 //            null for none, which a kind that needs none doesn't set. The settings page has such a
 //            plugin read while it is open (countdown-page-read.js), so the Pebble app asks there as
 //            the user enables the countdown, not with a notification later.
+//   flick    Whether it is a big alert, whose text takes a lot of room (an event's name, a
+//            train's destination, a parcel's sender): on the Pebble Time 2, its After a flick
+//            row lets a flick shrink it to its icon, and two flicks in a row dismiss it until the
+//            next one (docs/adr/0012-big-alerts-answer-a-flick.md). Not the timers, nor Tide and
+//            UK Grid, whose texts name nothing. Set where it is one; the others don't set it.
 //   starts   The countdown a new install starts with: the Pebble app's own Calendar alone (the
 //            owner, 2026-12-04: "By default only the Pebble calendar is enabled"). The others wait
 //            under Add a plugin countdown until the user adds them.
@@ -108,14 +113,14 @@
             category: 'calendar', item: 'event', to: EVENT_TO, need: NO_ALL_DAY, paused: null,
             show: 'before', lead: 30, end: 'ends_at',
             check: null, live: true, starts: true, showIn: MIDDLE_FIRST, icon: 'calendar',
-            updates: false, permission: 'Calendar', presets: EVENT_PRESETS
+            updates: false, permission: 'Calendar', flick: true, presets: EVENT_PRESETS
         },
         {
             id: 'countdowns', name: 'Countdowns', group: 'Events', plugin: 'f12931ba-f160-4367-9753-89d9361ce564',
             category: 'calendar', item: 'countdown', to: [{ id: 'date', name: 'The date you set' }],
             need: [], paused: null, show: 'before', lead: 60, end: null,
             check: { mode: 'always', every: 900, fastest: 900 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'flag',
+            icon: 'flag', flick: true,
             presets: [
                 { name: 'Name and time left', text: '{1} {2}', values: [['name', ''], ['date', 'until']] },
                 { name: 'Time left', text: '{1}', values: [['date', 'until']] }
@@ -127,7 +132,7 @@
             to: [{ id: 'departs_at', name: 'Take-off' }, { id: 'arrives_at', name: 'Landing' }],
             need: [{ property: 'status', notLike: 'cancel' }], paused: null, show: 'before', lead: 180, end: null,
             check: { mode: 'auto', every: 900, fastest: 300 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'plane',
+            icon: 'plane', flick: true,
             presets: [
                 { name: 'Flight and time left', text: '{1} {2}', values: [['name', ''], ['departs_at', 'until']] },
                 { name: 'Flight and take-off time', text: '{1} {2}', values: [['name', ''], ['departs_at', 'hm']],
@@ -141,7 +146,7 @@
             category: 'travel', item: 'train', to: [{ id: 'departs_at', name: 'Next train leaves' }],
             need: [], paused: null, show: 'hours', lead: 30, end: null,
             check: { mode: 'schedule', every: 300, fastest: 180 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'train',
+            icon: 'train', flick: true,
             presets: [
                 { name: 'Destination and time left', text: '{1} {2}', values: [['destination', ''], ['departs_at', 'until']] },
                 { name: 'Destination and departure', text: '{1} {2}', values: [['destination', ''], ['departs_at', 'hm']] },
@@ -153,7 +158,7 @@
             category: 'transit', item: 'departure', to: [{ id: 'next_time', name: 'Next one leaves' }],
             need: [], paused: null, show: 'hours', lead: 20, end: null,
             check: { mode: 'schedule', every: 300, fastest: 120 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'train',
+            icon: 'train', flick: true,
             presets: [
                 { name: 'Line and time left', text: '{1} {2}', values: [['line', ''], ['next_time', 'until']] },
                 { name: 'Line and departure', text: '{1} {2}', values: [['line', ''], ['next_time', 'hm']] },
@@ -165,7 +170,7 @@
             category: 'sports', item: 'match', to: [{ id: 'kickoff', name: 'Next kick-off' }],
             need: [{ property: 'status', is: ['NEXT'] }], paused: null, show: 'before', lead: 60, end: null,
             check: { mode: 'auto', every: 900, fastest: 120 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'ball',
+            icon: 'ball', flick: true,
             presets: [
                 { name: 'Match and time left', text: '{1} {2}', values: [['name', ''], ['kickoff', 'until']] },
                 { name: 'Match and kick-off time', text: '{1} {2}', values: [['name', ''], ['kickoff', 'hm']] }
@@ -205,7 +210,7 @@
             category: 'parcels', item: 'parcel', to: [{ id: 'expires', name: 'Collect by' }],
             need: [{ property: 'ready', is: [true] }], paused: null, show: 'before', lead: 180, end: null,
             check: { mode: 'auto', every: 900, fastest: 900 }, live: false, starts: false, showIn: MIDDLE_FIRST,
-            icon: 'parcel',
+            icon: 'parcel', flick: true,
             presets: [
                 { name: 'Parcel and time left', text: 'Parcel {1}', values: [['expires', 'until']] },
                 { name: 'Sender and time left', text: '{1} {2}', values: [['sender', ''], ['expires', 'until']] }
@@ -213,11 +218,13 @@
         }
     ];
 
-    // Each kind's Updates and permission, where it sets none: Updates, and no permission.
+    // Each kind's Updates, permission and flick, where it sets none: Updates, no permission, and
+    // no big alert.
     var BY_ID = {};
     KINDS.forEach(function (kind) {
         if (kind.updates === undefined) { kind.updates = true; }
         if (kind.permission === undefined) { kind.permission = null; }
+        if (kind.flick === undefined) { kind.flick = false; }
         BY_ID[kind.id] = kind;
     });
 
