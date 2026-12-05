@@ -77,3 +77,108 @@ test('a line in a box: from its left edge, centred on the slack halved down, or 
   assert.equal(x(WT.inBox(18, false, box, 'right', '#FFFFFF', '25')), 10 + 41 - w);
   assert.match(WT.inBox(18, false, box, 'right', '#FFFFFF', '25'), / y="22" /, 'the box\'s top, the height down');
 });
+
+// --- Today's high and low's triangles ------------------------------------------------------
+// The watch draws a filled triangle in each mark's place (status_text_marks.h), pointing up
+// before the high and down before the low; the pictures draw the same pixels, by the numbers
+// test/c/status_text_marks_test.c pins on the watch's side.
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const HI = catalog.MARK_HIGH, LO = catalog.MARK_LOW;
+
+/**
+ * The pixels a line's triangles light, from its markup's paths: 'x,y' for each.
+ * @param {string} markup WT.line's.
+ * @returns {!Set<string>}
+ */
+function triangleInk(markup) {
+  const ink = new Set();
+  const paths = markup.match(/<path d="[^"]*"/g) || [];
+  paths.forEach((p) => {
+    const rows = /d="([^"]*)"/.exec(p)[1].match(/M-?\d+ -?\d+h\d+v1h-\d+z/g);
+    rows.forEach((r) => {
+      const [, x, y, w] = /M(-?\d+) (-?\d+)h(\d+)/.exec(r).map(Number);
+      for (let i = 0; i < w; i++) { ink.add((x + i) + ',' + y); }
+    });
+  });
+  return ink;
+}
+
+/**
+ * One triangle's pixels in its own box, as the C test draws them ('#' inked, rows joined by '/').
+ * @param {number} size The line's size. @param {boolean} up Which way it points.
+ * @returns {string}
+ */
+function art(size, up) {
+  const m = WT.markShape(size);
+  const top = up ? m.topUp : m.topDown;
+  const ink = triangleInk(WT.line(size, false, 0, 0, '#FFFFFF', up ? HI : LO));
+  const rows = [];
+  for (let r = 0; r < m.h; r++) {
+    let row = '';
+    for (let c = 0; c < m.w; c++) { row += ink.has((c + 1) + ',' + (top + r)) ? '#' : '.'; }
+    rows.push(row);
+  }
+  assert.equal(ink.size, m.h * m.h, size + ': no pixel outside its box');
+  return rows.join('/');
+}
+
+test('the marks are the catalog\'s: the high\'s 0x11, the low\'s 0x12', () => {
+  assert.deepEqual([HI, LO], ['\u0011', '\u0012']);
+});
+
+test('a triangle is a third of the digits\' cap high, its sides at 45 degrees, in the cap box\'s middle', () => {
+  // status_text_marks_test.c geometry(): rows, columns, advance, top pointing up, top pointing down.
+  assert.deepEqual(WT.markShape(18), { h: 4, w: 7, advance: 9, topUp: 10, topDown: 11 });
+  assert.deepEqual(WT.markShape(24), { h: 5, w: 9, advance: 11, topUp: 14, topDown: 15 });
+  assert.equal(art(18, true), '...#.../..###../.#####./#######');
+  assert.equal(art(18, false), '#######/.#####./..###../...#...');
+  assert.equal(art(24, true), '....#..../...###.../..#####../.#######./#########');
+  assert.equal(art(24, false), '#########/.#######./..#####../...###.../....#....');
+});
+
+test('a text with marks measures its runs as any text and each mark its triangle and a blank column each side', () => {
+  [[18, 'GOTHIC_18'], [24, 'GOTHIC_24']].forEach(([size, name]) => {
+    const step = WT.markShape(size).advance;
+    assert.equal(WT.width(size, false, HI + '21|' + LO + '11'), step + sum(name, '21|') + step + sum(name, '11'), name);
+    assert.equal(WT.width(size, false, '»' + HI + '-5' + LO + '-12'),
+      sum(name, '»') + step + sum(name, '-5') + step + sum(name, '-12'), name + ': tomorrow\'s, no separator');
+  });
+  assert.equal(WT.width(18, false, HI + LO), 18, 'marks alone');
+});
+
+test('a text with marks draws each run where the pieces before it leave the pen, each triangle after its blank column', () => {
+  const s = HI + '21|' + LO + '11', step = WT.markShape(18).advance;
+  const m = WT.line(18, false, 5, 30, '#FFFFFF', s);
+  const texts = m.match(/<text x="(-?\d+)"[^>]*>([^<]*)<\/text>/g).map((t) => {
+    const r = /<text x="(-?\d+)" y="(-?\d+)"[^>]*>([^<]*)</.exec(t);
+    return [Number(r[1]), Number(r[2]), r[3]];
+  });
+  assert.deepEqual(texts, [[5 + step, 48, '21|'], [5 + step + sum('GOTHIC_18', '21|') + step, 48, '11']]);
+  const ink = triangleInk(m);
+  assert.ok(ink.has((5 + 1 + 3) + ',' + (30 + 10)), 'the high\'s tip, on top');
+  const low = 5 + step + sum('GOTHIC_18', '21|');
+  assert.ok(ink.has((low + 1 + 3) + ',' + (30 + 11 + 3)), 'the low\'s tip, at the bottom');
+  assert.equal(ink.size, 32, 'two triangles of 16 pixels');
+  assert.doesNotMatch(m, /[\u0011\u0012]/, 'no mark reaches the markup');
+  assert.match(m, /fill="#FFFFFF" shape-rendering="crispEdges"/);
+});
+
+test('a text with marks is cut where the watch cuts it: at the first piece past the room', () => {
+  const s = HI + '21|' + LO + '11', full = WT.width(18, false, s), step = WT.markShape(18).advance;
+  const lowAt = step + sum('GOTHIC_18', '21|');
+  assert.equal(WT.fit(18, false, s, full), s, 'it fits');
+  assert.equal(WT.fit(18, false, s, full - 1), HI + '21|' + LO + WT.fit(18, false, '11', full - 1 - lowAt - step),
+    'the low\'s value, cut in the room left with the firmware\'s ellipsis');
+  // A triangle that doesn't fit gives way to the ellipsis where that fits (status_row.c
+  // STATUS_MARK_CUT): never in the watch's fonts, whose ellipsis is as wide as a triangle with
+  // its blank columns, or wider, so the text ends before it.
+  [[14, 'GOTHIC_14'], [18, 'GOTHIC_18'], [24, 'GOTHIC_24'], [18, 'GOTHIC_18_BOLD'], [24, 'GOTHIC_24_BOLD']]
+    .forEach(([size, name]) => {
+      assert.ok(adv(name, 0x2026) >= WT.markShape(size).advance, name + ': its ellipsis is no narrower');
+    });
+  assert.equal(WT.fit(18, false, s, lowAt + step - 1), HI + '21|', 'the low\'s triangle: the text ends before it');
+  assert.equal(WT.fit(18, false, s, step - 1), '', 'the high\'s: nothing at all');
+  for (let room = full; room >= 0; room--) {
+    assert.ok(WT.width(18, false, WT.fit(18, false, s, room)) <= room, room + ': every cut fits its room');
+  }
+});

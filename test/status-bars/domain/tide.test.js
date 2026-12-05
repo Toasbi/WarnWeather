@@ -116,6 +116,8 @@ test('Next: a slot\'s choice, read from its values where its own text makes none
   const both = appSlots.slotOf(holding([T + 'next_high!1!until', T + 'next_low!1!until'], '{2} {1}'), SLOT);
   assert.equal(appSlots.leadOf(app, both), 'either');
   assert.equal(onWatch(both, [HIGH, LOW]), '8h20\' 2h12\'', 'its own text shows both');
+  const named = appSlots.slotOf(holding([T + 'name!1', T + 'next_high!1!hm'], '{1} {2}'), SLOT);
+  assert.equal(appSlots.leadOf(app, named), '', 'the spot\'s name and the high tide: no Next reads them, none');
   const time = appSlots.slotOf(holding([T + 'next_high!1!hm'], 'High {1}'), SLOT);
   assert.equal(appSlots.choiceIn(app, time, 'low').show, 'lowWordTime', 'the same kind, of the low tide');
   assert.equal(appSlots.choiceIn(app, time, 'either').show, 'wordTime');

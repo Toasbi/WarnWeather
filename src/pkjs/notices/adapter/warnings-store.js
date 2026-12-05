@@ -3,21 +3,23 @@
 // The settings page's warnings (notices/domain/warnings.js) on the phone: as the page opens, the
 // warnings that hold now, from what the phone keeps (forPage), each with the record of it the
 // phone keeps (storage-keys.js WARNINGS_KEY: when it came, whether the user saw it, whether they
-// hid it); and at a save, what the user did on them, as the Save return brings it
-// (acknowledge: warningsAck). OK on a notice's warning takes its line off the watch (notices.js
-// clearWatch).
+// hid it); and what the user did on them, as the page's line to the phone brings it while the
+// page is open (from Pebble app 2.0.0: pageAckHandler) and the Save return again (acknowledge:
+// warningsAck). OK on a notice's warning takes its line off the watch (notices.js clearWatch).
 //
-// What it gathers: the notices, the keys' answers, the place LocationIQ didn't find, the plugins
-// this Pebble app lists (an install's list: nothing runs for it), the Plugin values' and the
-// countdowns' read records, which countdowns wait for the Pebble app's OK (the caller's:
-// countdown-source.js waitsForPage), and whether the user refused notifications, which the Pebble
-// app answers later (checkPermissions), kept in memory. Codes and references only: never a
-// plugin's name, an entry's id or name, or a value, in storage or in a log.
+// What it gathers: the notices, the keys' answers, the place typed in and what LocationIQ last
+// said of it, the plugins this Pebble app lists (an install's list: nothing runs for it), the
+// Plugin values' and the countdowns' read records, which countdowns wait for the Pebble app's OK
+// and which it hasn't answered on yet (the caller's: countdown-source.js waitsForPage,
+// unheardForPage), and whether the user refused notifications, which the Pebble app answers
+// later (checkPermissions), kept in memory. Codes, times and fingerprints only: never a plugin's
+// name, an entry's id or name, a place or a value, in the records or in a log.
 
 var storageKeys = require('../../settings/domain/storage-keys.js');
 var storedJson = require('../../status-bars/adapter/stored-json.js');
 var pluginReader = require('../../status-bars/adapter/plugin-reader.js');
 var locationLib = require('../../weather/adapter/location.js');
+var keyFingerprint = require('../../weather/domain/keys/key-fingerprint.js');
 var notices = require('./notices.js');
 var warnings = require('../domain/warnings.js');
 
@@ -26,6 +28,12 @@ var WHAT = 'warnings: the records';
 
 /** ShowNotifications as the Pebble app last said it (checkPermissions), or null. */
 var notificationsState = null;
+
+/**
+ * The keys of the notices OK'd or hidden over the page's line since the page opened
+ * (pageAckHandler), for its close (takeLineNotices): the Save return finds them counted already.
+ */
+var lineNotices = [];
 
 /**
  * @param {Array<Object>} list plugin-reader.js plugins'.
@@ -40,12 +48,16 @@ function uuidsOf(list) {
 }
 
 /**
- * @param {?Object} settings The settings.
- * @returns {boolean} Whether LocationIQ didn't find the place typed in, lately (location.js).
+ * @param {Object} settings The settings.
+ * @returns {?{ref: string, notFoundAt: ?number, found: boolean}} The place typed in, as
+ *   LocationIQ last answered on it (warnings.js WarningFacts place); null for the phone's
+ *   location or coordinates.
  */
-function placeNotFound(settings) {
-    var place = settings && typeof settings.location === 'string' ? settings.location.trim() : '';
-    return place !== '' && locationLib.isGeocodeNotFound(place);
+function placeOf(settings) {
+    var parsed = locationLib.parseLocationOverride(settings.location);
+    if (parsed.type !== 'manual_address') { return null; }
+    return { ref: keyFingerprint.fingerprint(parsed.query), notFoundAt: locationLib.geocodeNotFoundAt(parsed.query),
+        found: Boolean(locationLib.readGeocodeCache(parsed.query)) };
 }
 
 /**
@@ -63,6 +75,7 @@ function orNone(records) {
  * @property {?Object} keySources page/weather/keys/key-sources.js.
  * @property {string} providerName The weather provider's name.
  * @property {Object<string, string>} countdownWaits countdown-source.js waitsForPage().
+ * @property {string[]} countdownUnheard countdown-source.js unheardForPage().
  * @property {?Object} pebble The Pebble object.
  * @property {number} now Now, in epoch milliseconds.
  */
@@ -81,34 +94,39 @@ function factsOf(options) {
         providerName: options.providerName || '',
         keyResults: localStorage.getItem(storageKeys.KEY_RESULTS_KEY),
         keySources: options.keySources || null,
-        placeNotFound: placeNotFound(settings),
+        place: placeOf(settings),
         plugins: { available: available, list: available ? uuidsOf(pluginReader.plugins(options.pebble)) : [] },
         pluginReads: storedJson.mapAt(storageKeys.PLUGIN_VALUE_READS),
         countdownReads: storedJson.mapAt(storageKeys.COUNTDOWN_READS),
         countdownWaits: options.countdownWaits || {},
+        countdownUnheard: options.countdownUnheard || [],
         notifications: notificationsState
     };
 }
 
 /**
  * The warnings for the settings page as it opens (userData.warnings), newest first; the records
- * of those that hold kept, the others' gone.
+ * of those that hold kept, and of those whose fact isn't known now, the others' gone.
  * @param {WarningsPageOptions} options The page's options.
  * @returns {Array<Object>} warnings.js track's list.
  */
 function forPage(options) {
     var held = storedJson.mapAt(KEY);
-    var tracked = warnings.track(warnings.derive(factsOf(options)), held, options.now);
+    var found = warnings.assess(factsOf(options));
+    var tracked = warnings.track(found.warnings, held, options.now, found.carry);
     storedJson.write(KEY, orNone(tracked.records), orNone(held), WHAT);
+    // A page opens: nothing went over its line yet.
+    lineNotices = [];
     return tracked.list;
 }
 
 /**
- * What the user did on the page's warnings, as the Save return brings it: kept in the records,
- * and the line of each notice OK'd or hidden taken off the watch.
+ * What the user did on the page's warnings, as the page's line to the phone (pageAckHandler) or
+ * the Save return brings it: kept in the records, and the line of each notice OK'd or hidden taken
+ * off the watch. A word the records have already counts nothing (warnings.js acknowledge).
  * @param {*} ack warningsAck (warning-texts.js formatAck).
- * @returns {{notices: string[], hadWatchLine: boolean}} The keys of the notices OK'd or hidden,
- *   and whether one of them had a line on the watch, which the caller clears there.
+ * @returns {{notices: string[], hadWatchLine: boolean}} The keys of the notices OK'd or hidden
+ *   now, and whether one of them had a line on the watch, which the caller clears there.
  */
 function acknowledge(ack) {
     var held = storedJson.mapAt(KEY);
@@ -119,6 +137,44 @@ function acknowledge(ack) {
         if (notices.clearWatch(key)) { hadWatchLine = true; }
     });
     return { notices: done.notices, hadWatchLine: hadWatchLine };
+}
+
+/**
+ * The settings page's OK, Don't show again and Show as it taps them, over its line to the phone
+ * (from Pebble app 2.0.0: settings/adapter/page-messages.js, type 'warningsAck', {ack}: every
+ * word of the visit so far): kept at once (acknowledge), so leaving the page with Back keeps them.
+ * @param {function(): void} onWatchLine Called where a notice OK'd had a line on the watch, now
+ *   gone: the caller pushes the line still due.
+ * @returns {function(Object, function(*): void): void} The handler: {ok: true}, or
+ *   {error: 'BAD_MESSAGE'} for a message with no ack.
+ */
+function pageAckHandler(onWatchLine) {
+    return function (message, respond) {
+        var done;
+        if (typeof message.ack !== 'string') {
+            respond({ error: 'BAD_MESSAGE' });
+            return;
+        }
+        done = acknowledge(message.ack);
+        done.notices.forEach(function (key) {
+            if (lineNotices.indexOf(key) === -1) { lineNotices.push(key); }
+        });
+        if (done.hadWatchLine) { onWatchLine(); }
+        respond({ ok: true });
+    };
+}
+
+/**
+ * The notices OK'd or hidden over the page's line since the page opened (pageAckHandler), for its
+ * close: the Save return finds them counted already (acknowledge), yet the close counts them as
+ * OK'd at this visit all the same (settings/domain/config-close.js acked), so a pure OK forces no
+ * fetch that would bring the line back. Taken: a later close counts none of them again.
+ * @returns {string[]} Their keys.
+ */
+function takeLineNotices() {
+    var keys = lineNotices;
+    lineNotices = [];
+    return keys;
 }
 
 /**
@@ -136,5 +192,7 @@ function checkPermissions(pebble) {
 module.exports = {
     forPage: forPage,
     acknowledge: acknowledge,
+    pageAckHandler: pageAckHandler,
+    takeLineNotices: takeLineNotices,
     checkPermissions: checkPermissions
 };

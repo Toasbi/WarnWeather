@@ -7,9 +7,11 @@ const assert = require('node:assert/strict');
 const warnings = require('../../../src/pkjs/notices/domain/warnings.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
 const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const keyResult = require('../../../src/pkjs/weather/domain/keys/key-result.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
+const { fingerprint } = require('../../../src/pkjs/weather/domain/keys/key-fingerprint.js');
 
 /** Another app's plugin: Stocks, as a slot keeps its uuid (in lower case). */
 const STOCKS = '0f0e0d0c-0000-4000-8000-00000000abcd';
@@ -57,9 +59,9 @@ function readOf(v, code) {
  */
 function facts(over) {
   return Object.assign({ settings: { provider: 'openmeteo' }, watchInfo: { platform: 'basalt' }, notices: [],
-    providerName: 'Open-Meteo', keyResults: null, keySources: keySources, placeNotFound: false,
+    providerName: 'Open-Meteo', keyResults: null, keySources: keySources, place: null,
     plugins: { available: true, list: [STOCKS] }, pluginReads: {}, countdownReads: {}, countdownWaits: {},
-    notifications: null }, over || {});
+    countdownUnheard: [], notifications: 'granted' }, over || {});
 }
 
 /**
@@ -74,11 +76,11 @@ test('nothing to warn of derives no warning', () => {
 });
 
 test('the notices are warnings, each by its key, with its provider, its reason and its watch line', () => {
-  const list = warnings.derive(facts({ notices: [
+  const list = warnings.derive(facts({ providerName: 'DWD', notices: [
     { key: 'location', type: 'error', watch: 'No location access', whenStale: true, reason: 'refused', since: 1 },
     { key: 'server', type: 'error', watch: 'DWD down', provider: 'DWD', since: 2 },
     { key: 'unavailable', type: 'info', since: 3 },
-    { key: 'ratelimit', type: 'info', provider: 'Tomorrow.io', since: 4 },
+    { key: 'ratelimit', type: 'info', provider: 'DWD', since: 4 },
     { key: 'coverage', type: 'error', watch: 'No data here', provider: 'DWD', since: 5 },
     { key: 'somethingElse', type: 'info', since: 6 }
   ] }));
@@ -86,10 +88,22 @@ test('the notices are warnings, each by its key, with its provider, its reason a
     { id: 'location', kind: 'location', notice: 'location', since: 1, reason: 'refused', watch: 'No location access',
       stale: true },
     { id: 'noAnswer:server', kind: 'noAnswer', notice: 'server', since: 2, provider: 'DWD', watch: 'DWD down' },
-    { id: 'noAnswer:unavailable', kind: 'noAnswer', notice: 'unavailable', since: 3, provider: 'Open-Meteo' },
-    { id: 'rateLimit', kind: 'rateLimit', notice: 'ratelimit', since: 4, provider: 'Tomorrow.io' },
+    { id: 'noAnswer:unavailable', kind: 'noAnswer', notice: 'unavailable', since: 3, provider: 'DWD' },
+    { id: 'rateLimit', kind: 'rateLimit', notice: 'ratelimit', since: 4, provider: 'DWD' },
     { id: 'coverage', kind: 'coverage', notice: 'coverage', since: 5, provider: 'DWD', watch: 'No data here' }
   ], 'a notice of no warning\'s kind is left out; one without its provider names the weather provider now');
+});
+
+test('a provider\'s notice of another provider than the one picked waits, unlisted, until the user switches back', () => {
+  const of = (providerName) => warnings.assess(facts({ providerName: providerName, notices: [
+    { key: 'location', type: 'error', watch: 'No location access', reason: 'refused', since: 1 },
+    { key: 'server', type: 'error', watch: 'DWD down', provider: 'DWD', since: 2 },
+    { key: 'auth', type: 'error', watch: 'Key refused', provider: 'DWD', since: 3 }
+  ] }));
+  assert.deepEqual(ids(of('Open-Meteo').warnings), ['location'], 'the location is no provider\'s');
+  assert.deepEqual(of('Open-Meteo').carry, ['noAnswer:server', 'auth'], 'their records stay');
+  assert.deepEqual(ids(of('DWD').warnings), ['location', 'noAnswer:server', 'auth']);
+  assert.deepEqual(ids(of('').warnings), ['location', 'noAnswer:server', 'auth'], 'no provider known: all');
 });
 
 test('a location notice from before notices kept their reason reads it from its watch line', () => {
@@ -130,17 +144,53 @@ test('the radar\'s key warns only while a radar call is made, and a key two pick
 test('the provider\'s refusal joins its key\'s warning, which OK then takes off the watch', () => {
   const refused = JSON.stringify(keyResult.withAnswer({}, 'openweathermap', 'abc', 401));
   const auth = { key: 'auth', type: 'error', watch: 'Key refused', provider: 'OpenWeatherMap', since: 7 };
-  assert.deepEqual(warnings.derive(facts({ settings: { provider: 'openweathermap', owmApiKey: 'abc' },
-    keyResults: refused, notices: [auth] })), [
+  const owm = { settings: { provider: 'openweathermap', owmApiKey: 'abc' }, providerName: 'OpenWeatherMap',
+    notices: [auth] };
+  assert.deepEqual(warnings.derive(facts(Object.assign({ keyResults: refused }, owm))), [
     { id: 'keyRejected:owmApiKey', kind: 'keyRejected', picker: 'provider', source: 'openweathermap', notice: 'auth',
       since: 7, watch: 'Key refused' }]);
-  assert.deepEqual(warnings.derive(facts({ notices: [auth] })), [
-    { id: 'auth', kind: 'auth', notice: 'auth', since: 7, provider: 'OpenWeatherMap', watch: 'Key refused' }],
+  const dated = JSON.stringify(keyResult.withAnswer({}, 'openweathermap', 'abc', 401, 50));
+  assert.equal(warnings.derive(facts(Object.assign({ keyResults: dated }, owm)))[0].since, 50,
+    'it came when the key was refused: the notice\'s time is the first refusal\'s, of any key');
+  const own = Object.assign({}, auth, { provider: 'Open-Meteo' });
+  assert.deepEqual(warnings.derive(facts({ notices: [own] })), [
+    { id: 'auth', kind: 'auth', notice: 'auth', since: 7, provider: 'Open-Meteo', watch: 'Key refused' }],
     'a provider without a key: the refusal is its own warning');
 });
 
-test('the place typed in that can\'t be found', () => {
-  assert.deepEqual(warnings.derive(facts({ placeNotFound: true })), [{ id: 'placeNotFound', kind: 'placeNotFound' }]);
+test('a key refused comes when it was refused, and a key typed in that no answer came for yet waits', () => {
+  const settings = { provider: 'openweathermap', owmApiKey: 'abc' };
+  const refused = warnings.assess(facts({ settings: settings,
+    keyResults: JSON.stringify(keyResult.withAnswer({}, 'openweathermap', 'abc', 403, 50)) }));
+  assert.deepEqual(refused.warnings, [{ id: 'keyRejected:owmApiKey', kind: 'keyRejected', picker: 'provider',
+    source: 'openweathermap', since: 50 }]);
+  const typed = warnings.assess(facts({ settings: { provider: 'openweathermap', owmApiKey: 'abcd' },
+    keyResults: JSON.stringify(keyResult.withAnswer({}, 'openweathermap', 'abc', 403, 50)) }));
+  assert.deepEqual(typed.warnings, []);
+  assert.deepEqual(typed.carry, ['keyRejected:owmApiKey'], 'another key, untested: the refusal\'s record waits');
+  assert.deepEqual(warnings.assess(facts({ settings: settings,
+    keyResults: JSON.stringify(keyResult.withAnswer({}, 'openweathermap', 'abc', 200, 60)) })).carry, [],
+  'the key works: fixed');
+});
+
+test('the radar\'s key waits while the watch isn\'t known', () => {
+  const radar = { provider: 'openmeteo', radarProvider: 'rainbowkey', rainbowApiKey: '' };
+  const unknown = warnings.assess(facts({ settings: radar, watchInfo: null }));
+  assert.deepEqual(unknown.warnings, []);
+  assert.ok(unknown.carry.indexOf('keyMissing:rainbowApiKey') !== -1 && unknown.carry.indexOf('keyRejected:rainbowApiKey')
+    !== -1);
+  assert.equal(warnings.assess(facts({ settings: Object.assign({ radarMode: 'off' }, radar), watchInfo: null }))
+    .carry.indexOf('keyMissing:rainbowApiKey'), -1, 'the radar off: fixed, whatever the watch');
+});
+
+test('the place typed in that can\'t be found comes when LocationIQ said so, and waits while it isn\'t looked up', () => {
+  const of = (place) => warnings.assess(facts({ place: place }));
+  assert.deepEqual(of({ ref: 'r1', notFoundAt: 40, found: false }).warnings,
+    [{ id: 'placeNotFound', kind: 'placeNotFound', from: 40, ref: 'r1' }]);
+  assert.deepEqual(of({ ref: 'r1', notFoundAt: null, found: false }), { warnings: [], carry: ['placeNotFound'] },
+    'its answer went after a day, or the lookup failed: the record waits');
+  assert.deepEqual(of({ ref: 'r1', notFoundAt: null, found: true }), { warnings: [], carry: [] }, 'found: fixed');
+  assert.deepEqual(of(null), { warnings: [], carry: [] }, 'no place typed in: fixed');
 });
 
 test('a Plugin value slot warns of its entry gone from its plugin\'s list, its plugin gone, or refused', () => {
@@ -148,7 +198,8 @@ test('a Plugin value slot warns of its entry gone from its plugin\'s list, its p
   const of = (code, list) => warnings.derive(facts({ settings: settings, pluginReads: readOf(value(), code),
     plugins: { available: true, list: list || [STOCKS] } }));
   assert.deepEqual(of('NOT_LISTED'), [{ id: 'itemGone:statusTopMid:0', kind: 'itemGone', slot: 'statusTopMid',
-    value: 0 }]);
+    value: 0, ref: fingerprint(STOCKS + '/finance/stock/AAPL'), from: 1000 }],
+  'from the read that found it; the entry it is about, as a fingerprint');
   assert.deepEqual(ids(of('PERMISSION_DENIED')), ['pluginRefused:statusTopMid:0']);
   assert.deepEqual(ids(of(null, ['00000000-1111-2222-3333-444444444444'])), ['pluginGone:statusTopMid:0'],
     'the phone lists plugins, Stocks not among them');
@@ -157,6 +208,24 @@ test('a Plugin value slot warns of its entry gone from its plugin\'s list, its p
   assert.deepEqual(ids(warnings.derive(facts({ settings: settings, plugins: { available: true, list: [STOCKS] },
     pluginReads: { [keyOf(value())]: { source: 'another', at: 1, failures: 0, validUntil: null,
       code: 'NOT_LISTED' } } }))), [], 'a record of another source');
+});
+
+test('a Plugin value slot\'s warning waits while the phone can\'t tell whether it holds', () => {
+  const settings = Object.assign(slot('statusTopMid', [value()]), { provider: 'openmeteo' });
+  const gone = 'pluginGone:statusTopMid:0';
+  const item = 'itemGone:statusTopMid:0';
+  const refused = 'pluginRefused:statusTopMid:0';
+  const of = (reads, list) => warnings.assess(facts({ settings: settings, pluginReads: reads,
+    plugins: { available: true, list: list || [STOCKS] } }));
+  assert.deepEqual(of(readOf(value(), 'TIMEOUT')).carry, [item, refused], 'a read that failed otherwise says nothing');
+  assert.deepEqual(of(readOf(value(), 'UNKNOWN')).carry, [item, refused]);
+  assert.deepEqual(of({}).carry, [item, refused], 'no read yet');
+  assert.deepEqual(of(readOf(value(), null)).carry, [], 'read fine: fixed');
+  assert.deepEqual(of(readOf(value(), null), []).carry, [gone, 'pluginsOff'],
+    'the phone lists no plugin: whether Stocks is there, or plugins are off, isn\'t known');
+  assert.deepEqual(warnings.assess(facts({ settings: settings, watchInfo: {}, pluginReads: readOf(value(), null) })).carry,
+    ['pluginGone:', 'itemGone:', 'pluginRefused:', 'countdownGone:', 'countdownPermission:'],
+    'the watch isn\'t known: which bars it shows isn\'t either');
 });
 
 test('the first in a list has no entry to lose, and each source of a slot warns once', () => {
@@ -172,6 +241,61 @@ test('a slot of the Pebble app\'s own plugin, or of a complication, is read live
   const own = value({ source: OWN, path: 'weather/today/high', id: '', name: '', position: 1 });
   assert.deepEqual(ids(warnings.derive(facts({ settings: slot('statusTopMid', [own]), pluginReads: readOf(own,
     'PERMISSION_DENIED'), plugins: { available: true, list: [] } }))), []);
+});
+
+/**
+ * @param {string} slotKey A slot. @param {string} code An app slot's item code.
+ * @param {Object} [choice] What its dialog picks (app-slots.js Choice): the app's start by default.
+ * @returns {Object} Settings: the slot holds the app, with the text and values the choice writes.
+ */
+function appSlot(slotKey, code, choice) {
+  const app = appSlots.appOf(code);
+  const built = appSlots.build(app, Object.assign(appSlots.startChoice(app), choice || {}));
+  const keys = catalog.pluginValueKeys(slotKey);
+  return { [slotKey]: code, [keys.text]: built.text, [keys.values]: pluginSlots.formatValues(built.values) };
+}
+
+/**
+ * @param {Object} settings Settings. @param {string} slotKey A slot. @param {?string} code The last read's code.
+ * @returns {Object} The read records: each of the slot's values read with that code.
+ */
+function readsOf(settings, slotKey, code) {
+  return Object.assign({}, ...pluginSlots.slotOf(settings, slotKey).values.map((v) => readOf(v, code)));
+}
+
+/** Apple Inc., as the Stock slot's dialog picks it by the exact item. */
+const AAPL = { position: 0, id: 'AAPL', name: 'Apple Inc.' };
+
+test('an app slot warns once of its app gone or refused, or its entry gone, however many of its values read it', () => {
+  const stock = appSlot('statusTopMid', 'stock', { place: AAPL });
+  const of = (code, list, settings) => warnings.derive(facts({ settings: settings || stock,
+    pluginReads: readsOf(settings || stock, 'statusTopMid', code), plugins: { available: true, list: list } }));
+  assert.equal(pluginSlots.slotOf(stock, 'statusTopMid').values.length, 2, 'the ticker and today\'s change');
+  assert.deepEqual(of('NOT_LISTED', [appSlots.STOCKS]), [{ id: 'itemGone:statusTopMid:0', kind: 'itemGone',
+    slot: 'statusTopMid', value: 0, ref: fingerprint(appSlots.STOCKS + '/finance/stock/AAPL'), from: 1000 }]);
+  assert.deepEqual(ids(of('PERMISSION_DENIED', [appSlots.STOCKS])), ['pluginRefused:statusTopMid:0']);
+  assert.deepEqual(ids(of(null, [STOCKS])), ['pluginGone:statusTopMid:0'],
+    'the phone lists plugins, Stocks not among them');
+  const price = appSlot('statusTopMid', 'stock', { show: 'priceAlone', place: AAPL });
+  assert.equal(of('NOT_LISTED', [appSlots.STOCKS], price)[0].ref, of('NOT_LISTED', [appSlots.STOCKS])[0].ref,
+    'another Show choice of the same stock: the same warning, not a new one');
+  assert.deepEqual(ids(warnings.derive(facts({ settings: { statusTopMid: 'stock' }, plugins: { available: true,
+    list: [STOCKS] } }))), ['pluginGone:statusTopMid:0'], 'just picked, with no values yet: it reads the app\'s start');
+});
+
+test('a Plugin value slot warns once of a plugin, and of each entry gone', () => {
+  const two = slot('statusTopMid', [value(), value({ id: 'MSFT', name: 'Microsoft' })]);
+  const of = (code, list) => ids(warnings.derive(facts({ settings: two, pluginReads: readsOf(two, 'statusTopMid', code),
+    plugins: { available: true, list: list || [STOCKS] } })));
+  assert.deepEqual(of(null, [OWN]), ['pluginGone:statusTopMid:0']);
+  assert.deepEqual(of('PERMISSION_DENIED'), ['pluginRefused:statusTopMid:0']);
+  assert.deepEqual(of('NOT_LISTED'), ['itemGone:statusTopMid:0', 'itemGone:statusTopMid:1'], 'two stocks gone: two');
+});
+
+test('the Next event reads the Pebble app\'s own Calendar, live: no slot warning of its own', () => {
+  const event = appSlot('statusTopMid', 'nextEvent');
+  assert.deepEqual(ids(warnings.derive(facts({ settings: event, pluginReads: readsOf(event, 'statusTopMid',
+    'PERMISSION_DENIED'), plugins: { available: true, list: [STOCKS] } }))), []);
 });
 
 test('a Pebble app that can\'t read plugins warns once, for the slots and the countdowns', () => {
@@ -215,6 +339,32 @@ test('a countdown warns while the Pebble app waits for the user\'s OK, its plugi
   'a countdown disabled');
 });
 
+test('a countdown read refused comes when it was read, and the Pebble app\'s plugins off show in a read', () => {
+  const emery = { platform: 'emery' };
+  const read = (code) => ({ timer: { source: 'timer', at: 70, failures: 1, validUntil: null, code: code } });
+  assert.deepEqual(warnings.derive(facts({ watchInfo: emery, settings: countdowns(), countdownReads: read('PERMISSION_DENIED'),
+    plugins: { available: true, list: [TIMER] } })), [{ kind: 'countdownPermission', state: 'denied', from: 70,
+    id: 'countdownPermission:timer', countdown: 'timer' }]);
+  assert.deepEqual(warnings.derive(facts({ watchInfo: emery, settings: countdowns(), countdownReads: read('PLUGIN_UNAVAILABLE'),
+    plugins: { available: true, list: [] } })), [{ id: 'pluginsOff', kind: 'pluginsOff', from: 70 }],
+  'Pebble app 1.11 to 1.18 with plugins off: the phone lists none, and a read says so');
+});
+
+test('a countdown\'s warning waits while the phone can\'t tell whether it holds', () => {
+  const emery = { platform: 'emery' };
+  const of = (over) => warnings.assess(facts(Object.assign({ watchInfo: emery, settings: countdowns(),
+    plugins: { available: true, list: [TIMER] }, countdownReads: { timer: { source: 'timer', at: 1, failures: 0,
+      validUntil: null } } }, over)));
+  assert.deepEqual(of({}).carry, [], 'the Timer read fine, the Calendar granted');
+  assert.deepEqual(of({ countdownUnheard: ['calendar'] }).carry, ['countdownPermission:calendar'],
+    'the Pebble app hasn\'t answered on the Calendar permission yet');
+  assert.deepEqual(of({ countdownReads: { timer: { source: 'timer', at: 1, failures: 2, validUntil: null,
+    code: 'TIMEOUT' } } }).carry, ['countdownPermission:timer'], 'a TIMEOUT after the refusal says nothing');
+  assert.deepEqual(of({ countdownReads: {} }).carry, ['countdownPermission:timer'], 'no read yet');
+  assert.deepEqual(of({ plugins: { available: true, list: [] } }).carry, ['countdownGone:timer', 'pluginsOff'],
+    'the phone lists no plugin');
+});
+
 test('without plugins, the countdowns the user picked warn once; a new install\'s Calendar doesn\'t', () => {
   const emery = { platform: 'emery' };
   assert.deepEqual(ids(warnings.derive(facts({ watchInfo: emery, settings: countdowns(),
@@ -227,6 +377,8 @@ test('notifications warn once the user refused them, not while the Pebble app wo
   assert.deepEqual(ids(warnings.derive(facts({ notifications: 'denied' }))), ['notifications']);
   assert.deepEqual(ids(warnings.derive(facts({ notifications: 'prompt' }))), []);
   assert.deepEqual(ids(warnings.derive(facts({ notifications: 'granted' }))), []);
+  assert.deepEqual(warnings.assess(facts({ notifications: null })), { warnings: [], carry: ['notifications'] },
+    'the Pebble app hasn\'t said yet: the record waits');
 });
 
 test('track: a new warning comes unseen, from its notice\'s time or now; what the user did stays', () => {
@@ -250,6 +402,37 @@ test('track: a new warning comes unseen, from its notice\'s time or now; what th
   const again = warnings.track([Object.assign({}, current[0], { since: 800 })], records, now);
   assert.deepEqual(again.records.location, { since: 800, seen: false, hidden: false, notice: 'location' },
     'its notice came again since: new again');
+});
+
+test('track keeps the records of the warnings whose fact isn\'t known now, unlisted', () => {
+  const records = { notifications: { since: 1, seen: true, hidden: true },
+    'itemGone:statusTopMid:0': { since: 2, seen: true, hidden: false, ref: 'r' },
+    'pluginGone:statusTopLeft:1': { since: 3, seen: true, hidden: false, ref: 'r' },
+    placeNotFound: { since: 4, seen: true, hidden: false, ref: 'p' } };
+  const tracked = warnings.track([], records, 1000, ['notifications', 'itemGone:statusTopMid:0', 'pluginGone:']);
+  assert.deepEqual(tracked.list, []);
+  assert.deepEqual(tracked.records, { notifications: records.notifications,
+    'itemGone:statusTopMid:0': records['itemGone:statusTopMid:0'],
+    'pluginGone:statusTopLeft:1': records['pluginGone:statusTopLeft:1'] }, 'by its id, or by its kind; fixed: gone');
+  assert.deepEqual(warnings.track([{ id: 'notifications', kind: 'notifications' }], tracked.records, 2000).list,
+    [{ id: 'notifications', kind: 'notifications', since: 1, seen: true, hidden: true }], 'it comes back as it was');
+});
+
+test('track: from dates a new record only; another ref makes it new', () => {
+  const held = { 'itemGone:statusTopMid:0': { since: 200, seen: true, hidden: false, ref: 'r1' } };
+  const w = (over) => Object.assign({ id: 'itemGone:statusTopMid:0', kind: 'itemGone', slot: 'statusTopMid', value: 0,
+    ref: 'r1' }, over);
+  const later = warnings.track([w({ from: 900 })], held, 1000);
+  assert.deepEqual(later.records, held, 'read again later, still gone: as it was');
+  assert.deepEqual(later.list, [{ id: 'itemGone:statusTopMid:0', kind: 'itemGone', slot: 'statusTopMid', value: 0,
+    since: 200, seen: true }], 'without the ref');
+  assert.deepEqual(warnings.track([w({ from: 900, ref: 'r2' })], held, 1000).records['itemGone:statusTopMid:0'],
+    { since: 900, seen: false, hidden: false, ref: 'r2' }, 'another value in the slot: new, from its read');
+  assert.equal(warnings.track([w({ from: 5000 })], {}, 1000).records['itemGone:statusTopMid:0'].since, 1000,
+    'a time after now: now');
+  const unnamed = { 'itemGone:statusTopMid:0': { since: 200, seen: true, hidden: false } };
+  assert.deepEqual(warnings.track([w({ from: 900 })], unnamed, 1000).records['itemGone:statusTopMid:0'],
+    { since: 200, seen: true, hidden: false, ref: 'r1' }, 'a record without a ref takes the warning\'s');
 });
 
 test('track hands the page the newest warnings only', () => {
@@ -281,4 +464,16 @@ test('acknowledge: OK files a warning under Seen, Don\'t show again hides one th
   assert.deepEqual(done.notices, ['location'], 'the notices OK\'d: their lines come off the watch');
   assert.deepEqual(warnings.acknowledge(records, '').records, records);
   assert.deepEqual(warnings.acknowledge(records, undefined).notices, []);
+});
+
+test('acknowledge: each word counts once, so the Save return can bring again what the page\'s line brought', () => {
+  const records = { location: { since: 1, seen: false, hidden: false, notice: 'location' },
+    notifications: { since: 2, seen: false, hidden: false } };
+  const first = warnings.acknowledge(records, 'location=s~notifications=h');
+  assert.deepEqual(first.notices, ['location']);
+  const again = warnings.acknowledge(first.records, 'location=s~notifications=h');
+  assert.deepEqual(again.records, first.records, 'nothing changes');
+  assert.deepEqual(again.notices, [], 'and a line that came back since stays on the watch');
+  assert.deepEqual(warnings.acknowledge(first.records, 'notifications=u').records.notifications,
+    { since: 2, seen: true, hidden: false }, 'Show after the line hid it');
 });

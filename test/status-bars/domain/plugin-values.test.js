@@ -111,7 +111,7 @@ test('sourceOf: a source that reads its item\'s whole list, by a key of its own 
   assert.deepEqual([whole.list, whole.instance, whole.position], [list, '', 1], 'no instance, no place: the whole list');
   assert.notEqual(whole.list, list, 'a copy');
   assert.equal(pv.itemKeyOf(whole), UUID + '/calendar/event', 'of the same item as its values');
-  assert.equal(pv.LIST_MOST, 10, 'its first ten entries');
+  assert.equal(pv.LIST_MOST, 30, 'its first 30 entries');
   assert.equal('list' in pv.sourceOf({ plugin: UUID, id: 'calendar/event/name', list: [] }), false, 'an empty list: none');
   assert.equal(pv.sourceOf({ plugin: UUID, id: 'calendar/event/name', list: [] }).key, UUID + '/calendar/event/name');
   assert.equal('list' in pv.sourceOf({ plugin: pv.PREFERENCES, id: pv.complicationId(2), list: list }), false,

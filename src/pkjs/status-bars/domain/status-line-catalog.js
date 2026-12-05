@@ -82,6 +82,11 @@
   };
   // A TEXT slot's short form rides after this byte (status_line.h STATUS_TEXT_ALT_SEP).
   var ALT_SEP = '\u001f';
+  // Today's high and low puts these before the high and before the low (status_line.h
+  // STATUS_TEXT_MARK_HIGH and _LOW), and the watch draws a triangle in each one's place, pointing
+  // up and pointing down (status_text_marks.h): the Pebble Time 2 only (needsHighLow).
+  var MARK_HIGH = '\u0011';
+  var MARK_LOW = '\u0012';
   // The city's icon byte with the current weather's glyph: the glyph's id with this bit
   // (status_line.h STATUS_ICON_CITY_GLYPH), so the watch keeps the slot the city's.
   var CITY_GLYPH = 0x80;
@@ -109,12 +114,13 @@
     // slot's. Their short forms on the watch follow the glyph too (status_short_text.h): the high
     // and low drops its last degree, the humidity has none, and the amount keeps the glyph alone.
     // Each has a dialog of its own (sheet), which says what it shows. Not on aplite, whose
-    // feature set is frozen. The chance of precipitation and the
-    // cloud cover were slots too in 3.5.0's test builds, and are no more (the owner, 5 Dec: the
-    // radar tells the rain better); a slot that held one is Empty
+    // feature set is frozen; the high and low only on a watch that draws its triangles
+    // (needsHighLow: platform.js isHighLowPlatform, the Pebble Time 2). The chance of
+    // precipitation and the cloud cover were slots too in 3.5.0's test builds, and are no more
+    // (the owner, 5 Dec: the radar tells the rain better); a slot that held one is Empty
     // (settings/domain/migrations/status-slots.js emptyRetiredWeatherSlots).
     { code: 'highLow', label: 'Today\'s high and low', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',
-      notAplite: true, boldKind: 'temp', sheet: 'HighLow' },
+      needsHighLow: true, boldKind: 'temp', sheet: 'HighLow' },
     { code: 'humidity', label: 'Humidity', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather',
       notAplite: true, boldKind: 'dew', sheet: 'Humidity' },
     // No notAplite gate: the slot is plain phone-baked text everywhere, and the
@@ -325,7 +331,7 @@
    * Phone-side availability gate. The watch never gates.
    * @param {Object} item catalog entry
    * @param {Object} settings Clay settings blob
-   * @param {Object} env {color, platform, health, radar, hr, phoneBattery, plugins}
+   * @param {Object} env {color, platform, health, radar, hr, phoneBattery, plugins, highLow}
    * @param {Object} [slotCtx] {slotKey, position: 'left'|'mid'|'right'} of the
    *   slot being resolved; position-gated items are unavailable without it
    * @returns {boolean}
@@ -359,6 +365,10 @@
     // aplite-excluded — but the phone now bakes that slot as phone-side TEXT
     // for aplite instead; status-lines.js.)
     if (item.notAplite && env && env.platform === 'aplite') { return false; }
+    // Today's high and low: only where the watch draws its triangles (env.highLow, platform.js
+    // isHighLowPlatform: the Pebble Time 2). Fail closed, like the phone battery: an unknown watch,
+    // or no env at all, is offered none, and a slot stored on another watch shows empty there.
+    if (item.needsHighLow && (!env || !env.highLow)) { return false; }
     // No catalog item sets needsRadarOff today; gate kept correct (radarMode-based) for when one does.
     if (item.needsRadarOff && (!settings || (settings.radarMode || 'graph') !== 'off')) {
       return false;
@@ -610,10 +620,10 @@
    * table. Four consumers used to restate these pairs independently — the
    * baker's formatValue arms, schema.js's unitRow calls, resetStatusSlots'
    * key list, and renderSignature's — with nothing pinning the schema default
-   * to the baker default. The six kinds are exactly the ones whose slot text
-   * the PHONE bakes (the watch-formatted kinds would need the flag on the
-   * wire); defaults are non-uniform on purpose: a kind that already printed
-   * its unit ships ON, one that never did ships OFF.
+   * to the baker default. The seven kinds are exactly the ones whose slot text
+   * the PHONE bakes and that print a unit (the watch-formatted kinds would need
+   * the flag on the wire); defaults are non-uniform on purpose: a kind that
+   * already printed its unit ships ON, one that never did ships OFF.
    *
    * `dflt` is what a fresh install and a reset get; `legacy`, where present, is
    * what a blob WITHOUT the key renders — the look from before the toggle
@@ -628,7 +638,11 @@
     { key: 'pressureSlotUnit', dflt: true },
     { key: 'countdownSlotUnit', dflt: true },
     { key: 'tempSlotUnit', dflt: false },
-    { key: 'dewSlotUnit', dflt: false }
+    { key: 'dewSlotUnit', dflt: false },
+    // Today's high and low's: off like the Temperature's, and with no legacy value, though its
+    // pair printed degrees where they fitted before the toggle: the pair takes its new look
+    // with its triangles anyway.
+    { key: 'highLowSlotUnit', dflt: false }
   ];
 
   /**
@@ -698,6 +712,17 @@
   function batterySettingKeys() {
     return ['batterySlotLook', 'batterySlotDisplay', 'batterySlotOrder', 'batterySlotSeparator',
       'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced'];
+  }
+
+  /**
+   * The settings that shape Today's high and low's pair: its separator, its custom separator
+   * and the spaces around it (status-pair.js formatHighLow; its Show unit is in UNIT_TOGGLES).
+   * The item's own, like the watch battery's (batterySettingKeys): ONE list for the keys
+   * resetStatusSlots clears and the ones renderSignature watches.
+   * @returns {string[]}
+   */
+  function highLowSettingKeys() {
+    return ['highLowSlotSeparator', 'highLowSlotSeparatorCustom', 'highLowSlotSeparatorSpaced'];
   }
 
   // The settings a slot keeps for the Plugin value, by part, each the slot's key with this after
@@ -874,6 +899,7 @@
 
   var api = {
     KINDS: KINDS, kindHasText: kindHasText, ICONS: ICONS, CAPS: CAPS, ALT_SEP: ALT_SEP, CITY_GLYPH: CITY_GLYPH, LINES: LINES,
+    MARK_HIGH: MARK_HIGH, MARK_LOW: MARK_LOW,
     widenEdges: widenEdges,
     SLOT_POSITIONS: SLOT_POSITIONS,
     EXTRA_LINES: EXTRA_LINES, ALL_LINES: ALL_LINES, lineById: lineById, bakedLines: bakedLines,
@@ -884,7 +910,7 @@
     UNIT_TOGGLES: UNIT_TOGGLES, unitToggleDefault: unitToggleDefault,
     unitToggleAbsent: unitToggleAbsent,
     DAY_MAX_KINDS: DAY_MAX_KINDS, dayMaxSettingKeys: dayMaxSettingKeys, dayMaxInUse: dayMaxInUse,
-    batterySettingKeys: batterySettingKeys, pluginValueKeys: pluginValueKeys,
+    batterySettingKeys: batterySettingKeys, highLowSettingKeys: highLowSettingKeys, pluginValueKeys: pluginValueKeys,
     pluginValueKeyList: pluginValueKeyList,
     editSheet: editSheet,
     countdownKey: countdownKey,

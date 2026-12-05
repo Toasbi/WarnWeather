@@ -555,11 +555,11 @@ test('a save after a read that failed reads again at once, in the Night battery 
 
 test('one read for the saves after a failed read: a plugin that fails again waits for its reader\'s wait, however often the settings are saved', () => {
   let h = boot();
-  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  h.pebble.subs[0].fail('RATE_LIMITED');
   h.clock += MIN;
   schedule.refresh();
   assert.equal(h.pebble.subs.length, 2, 'the first save after the failure reads again');
-  h.pebble.subs[1].fail('PERMISSION_DENIED');
+  h.pebble.subs[1].fail('RATE_LIMITED');
   for (let save = 0; save < 5; save++) {
     h.clock += MIN;
     schedule.refresh();
@@ -579,6 +579,24 @@ test('one read for the saves after a failed read: a plugin that fails again wait
   h.clock += MIN;
   schedule.refresh();
   assert.equal(h.pebble.subs.length, 2, 'a save after the save\'s read and its read again both failed reads nothing');
+});
+
+test('every save after a refused read reads again: the user may just have allowed it in the Pebble app', () => {
+  const h = boot();
+  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  for (let save = 1; save <= 3; save++) {
+    h.clock += MIN;
+    schedule.refresh();
+    assert.equal(h.pebble.subs.length, 1 + save, 'save ' + save);
+    h.pebble.subs[save].fail('PERMISSION_DENIED');
+  }
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 4, 'a tick waits the reader\'s wait');
+  h.clock += MIN;
+  schedule.refresh();
+  h.pebble.subs[4].push({ text: '87%' });
+  assert.equal(stored(VALUE).text, '87%', 'allowed: the value comes at the save');
+  assert.equal(stored(READ).code, undefined);
 });
 
 test('another source picked forgets the read again owed to the old one: the new one is read at once', () => {

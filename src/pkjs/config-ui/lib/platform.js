@@ -104,6 +104,14 @@ var COUNTDOWN_PLATFORMS = { emery: true };
 // it, and the bits it reads ride wire bytes it reads anyway, so the page only hides the rows there.
 // Unknown platforms have none (fail closed, as COUNTDOWN_PLATFORMS).
 var ALERT_FLICK_PLATFORMS = { emery: true };
+// Platforms that offer the Today's high and low status slot (status-line-catalog.js 'highLow'): emery
+// (Pebble Time 2) only. The watch draws a triangle up before the high and one down before the low,
+// and only emery has the image room for that drawing (the owner: no setting on a watch that can't
+// draw it in full). Keep in lockstep with the C `#if defined(WW_HIGH_LOW)` guards (wscript defines
+// the macro for these platforms; test/status-bars/domain/status-line-catalog.test.js). Every other
+// watch compiles none of it, and its slot lists leave the slot out. Unknown platforms have none
+// (fail closed, as COUNTDOWN_PLATFORMS: a watch without the drawing would draw no triangles).
+var HIGH_LOW_PLATFORMS = { emery: true };
 /**
  * Whether a Pebble platform has a color display (false for the B/W platforms).
  * @param {string} platform Platform name (e.g. 'basalt', 'aplite').
@@ -215,12 +223,19 @@ function isCountdownPlatform(platform) { return Boolean(COUNTDOWN_PLATFORMS[plat
  */
 function isAlertFlickPlatform(platform) { return Boolean(ALERT_FLICK_PLATFORMS[platform]); }
 /**
+ * Whether a Pebble platform offers the Today's high and low slot (emery only). Unknown platforms
+ * are treated as offering none.
+ * @param {string} platform Platform name (e.g. 'emery', 'basalt').
+ * @returns {boolean} True if the watch draws the high and low's triangles.
+ */
+function isHighLowPlatform(platform) { return Boolean(HIGH_LOW_PLATFORMS[platform]); }
+/**
  * Derive the config-UI environment facts from a Pebble watchInfo object.
  * @param {Object} watchInfo Pebble watchInfo; its .platform names the model.
- * @returns {{color: boolean, platform: string, health: boolean, radar: boolean, themePolarity: boolean, hr: boolean, thresholds: boolean, colorBacklight: boolean, lineStyles: boolean, onDemand: boolean, fineBattery: boolean, forecastSpan: boolean, graphStyles: boolean, extraBars: boolean, countdowns: boolean, alertFlick: boolean}} Env: color display, platform name, health support, radar support, theme light-polarity support, heart-rate sensor support, threshold-highlight support, RGB-backlight-LED support, third-metric-line + per-line-style support, On demand support, 5 % battery-charge steps, the 12 h / 24 h / long forecast span, a graph style per screen, bars 4 to 6, countdown alerts, and big alerts that answer a flick.
+ * @returns {{color: boolean, platform: string, health: boolean, radar: boolean, themePolarity: boolean, hr: boolean, thresholds: boolean, colorBacklight: boolean, lineStyles: boolean, onDemand: boolean, fineBattery: boolean, forecastSpan: boolean, graphStyles: boolean, extraBars: boolean, countdowns: boolean, alertFlick: boolean, highLow: boolean}} Env: color display, platform name, health support, radar support, theme light-polarity support, heart-rate sensor support, threshold-highlight support, RGB-backlight-LED support, third-metric-line + per-line-style support, On demand support, 5 % battery-charge steps, the 12 h / 24 h / long forecast span, a graph style per screen, bars 4 to 6, countdown alerts, big alerts that answer a flick, and the Today's high and low slot.
  */
 function computeEnv(watchInfo) {
   var p = watchInfo && watchInfo.platform ? watchInfo.platform : '';
-  return { color: isColorPlatform(p), platform: p, health: isHealthPlatform(p), radar: isRadarPlatform(p), themePolarity: isThemePolarityPlatform(p), hr: isHrPlatform(p), thresholds: isThresholdPlatform(p), colorBacklight: isColorBacklightPlatform(p), lineStyles: isLineStylePlatform(p), onDemand: isOnDemandPlatform(p), fineBattery: isFineBatteryPlatform(p), forecastSpan: isForecastSpanPlatform(p), graphStyles: isGraphStylePlatform(p), extraBars: isExtraBarsPlatform(p), countdowns: isCountdownPlatform(p), alertFlick: isAlertFlickPlatform(p) };
+  return { color: isColorPlatform(p), platform: p, health: isHealthPlatform(p), radar: isRadarPlatform(p), themePolarity: isThemePolarityPlatform(p), hr: isHrPlatform(p), thresholds: isThresholdPlatform(p), colorBacklight: isColorBacklightPlatform(p), lineStyles: isLineStylePlatform(p), onDemand: isOnDemandPlatform(p), fineBattery: isFineBatteryPlatform(p), forecastSpan: isForecastSpanPlatform(p), graphStyles: isGraphStylePlatform(p), extraBars: isExtraBarsPlatform(p), countdowns: isCountdownPlatform(p), alertFlick: isAlertFlickPlatform(p), highLow: isHighLowPlatform(p) };
 }
-module.exports = { isColorPlatform: isColorPlatform, isHealthPlatform: isHealthPlatform, isRadarPlatform: isRadarPlatform, isThemePolarityPlatform: isThemePolarityPlatform, isHrPlatform: isHrPlatform, isThresholdPlatform: isThresholdPlatform, isColorBacklightPlatform: isColorBacklightPlatform, isLineStylePlatform: isLineStylePlatform, isOnDemandPlatform: isOnDemandPlatform, isFineBatteryPlatform: isFineBatteryPlatform, isForecastSpanPlatform: isForecastSpanPlatform, isGraphStylePlatform: isGraphStylePlatform, isExtraBarsPlatform: isExtraBarsPlatform, isCountdownPlatform: isCountdownPlatform, isAlertFlickPlatform: isAlertFlickPlatform, computeEnv: computeEnv };
+module.exports = { isColorPlatform: isColorPlatform, isHealthPlatform: isHealthPlatform, isRadarPlatform: isRadarPlatform, isThemePolarityPlatform: isThemePolarityPlatform, isHrPlatform: isHrPlatform, isThresholdPlatform: isThresholdPlatform, isColorBacklightPlatform: isColorBacklightPlatform, isLineStylePlatform: isLineStylePlatform, isOnDemandPlatform: isOnDemandPlatform, isFineBatteryPlatform: isFineBatteryPlatform, isForecastSpanPlatform: isForecastSpanPlatform, isGraphStylePlatform: isGraphStylePlatform, isExtraBarsPlatform: isExtraBarsPlatform, isCountdownPlatform: isCountdownPlatform, isAlertFlickPlatform: isAlertFlickPlatform, isHighLowPlatform: isHighLowPlatform, computeEnv: computeEnv };

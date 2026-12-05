@@ -10,24 +10,34 @@
 // Pebble app. Never for a setting that leaves -- on the watch.
 //
 // What the page tells the phone of the warnings (OK, Don't show again, Show) rides the Save
-// return as the hidden setting warningsAck, written and read here (formatAck, parseAck): the
-// page's line to the phone is there from Pebble app 2.0.0 only, and OK should stick wherever
-// the page opens.
+// return as the hidden setting warningsAck, written and read here (formatAck, parseAck), and
+// from Pebble app 2.0.0 the page's line to the phone too, as each is tapped
+// (page/notices/warnings-panel.js): the line isn't there on older ones, and OK should stick
+// wherever the page opens.
 //
 // present() also says whether a warning still holds under the settings the page has now: a key
 // typed in, another provider picked, another value in the slot, the countdown removed. One that
 // no longer holds leaves the page's list at once; the phone drops it at its next open.
 //
+// A slot's warning is of the slot as the page has it: the Plugin value's, or an app slot's
+// (status-bars/domain/app-slots.js: the Stock, the Tide, the Weather station, the Smart home; the
+// Next event reads the Pebble app's own Calendar, live, and has none), which it names as the slot
+// list does ("The Watch bar’s Stock slot"), with its app's name for the plugin's, and whose own
+// dialog it opens. It is of a plugin (gone, refused) or of an entry (gone), whichever of the
+// slot's values read it (aboutOf): an app slot's Show choice writes two values of one stock, and
+// the warning holds while any value reads it.
+//
 // Dual-context: a CommonJS module on the phone (warnings.js reads the kinds, the ids and the
 // acks) and in the tests, a plain concatenated <script> in the settings page
 // (scripts/build-config-page.js APP_FILES; window.WarningTexts), after the modules it binds while
-// its body runs: StatusLineCatalog, PluginValues, PluginValueSlots, CountdownPlugins,
+// its body runs: StatusLineCatalog, PluginValues, PluginValueSlots, AppSlots, CountdownPlugins,
 // CountdownSettings, Screens, KeyFingerprint and KeyResult.
 (function () {
     var node = typeof require !== 'undefined';
     var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
     var pluginValues = node ? require('../../status-bars/domain/plugin-values.js') : window.PluginValues;
     var slots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
+    var appSlots = node ? require('../../status-bars/domain/app-slots.js') : window.AppSlots;
     var countdownPlugins = node ? require('../../alerts/domain/countdown-plugins.js') : window.CountdownPlugins;
     var countdownSettings = node ? require('../../alerts/domain/countdown-settings.js') : window.CountdownSettings;
     var screens = node ? require('../../layout/domain/screens.js') : window.Screens;
@@ -45,9 +55,9 @@
      *   keyRejected          a keyed source refused the key
      *   placeNotFound        the place typed in can't be found
      *   pluginsOff           the Pebble app can't read plugins
-     *   pluginGone           a Plugin value slot's plugin isn't on the phone
-     *   itemGone             the entry a Plugin value slot picks isn't in its plugin's list
-     *   pluginRefused        a Plugin value slot's plugin may not be read (PERMISSION_DENIED)
+     *   pluginGone           a plugin a slot reads (the Plugin value's, an app slot's) isn't on the phone
+     *   itemGone             the entry such a slot picks isn't in its plugin's list
+     *   pluginRefused        a plugin such a slot reads may not be read (PERMISSION_DENIED)
      *   countdownGone        a countdown's plugin isn't on the phone
      *   countdownPermission  a countdown's source may not be read: not answered yet, or refused
      *   notifications        notifications refused
@@ -211,19 +221,33 @@
     }
 
     /**
-     * The state of a keyed source's key: missing (blank), rejected (the source's last answer to
-     * this exact key, key-result.js), else ok or untested.
+     * A keyed source's key as the phone's answers have it: missing (blank), rejected or ok (the
+     * source's last answer to this exact key, key-result.js, with when it came where the answers
+     * keep it), else untested.
+     * @param {{keyField: string}} source The source (page/weather/keys/key-sources.js).
+     * @param {string} id Its id: the picker's value, which the phone keeps its answers by.
+     * @param {?Object} S Settings. @param {?string} keyResults The answers as stored.
+     * @returns {{state: string, at: (number|undefined)}} state 'missing', 'rejected', 'ok' or
+     *   'untested'; at, epoch milliseconds.
+     */
+    function keyVerdict(source, id, S, keyResults) {
+        var key = trimmed((S || {})[source.keyField]);
+        var verdict;
+        if (!key) { return { state: 'missing' }; }
+        verdict = keyResult.verdictOf(keyResults, id, keyFingerprint.fingerprint(key));
+        if (!verdict) { return { state: 'untested' }; }
+        return typeof verdict.at === 'number' ? { state: verdict.state, at: verdict.at } : { state: verdict.state };
+    }
+
+    /**
+     * The state of a keyed source's key (keyVerdict).
      * @param {{keyField: string}} source The source (page/weather/keys/key-sources.js).
      * @param {string} id Its id: the picker's value, which the phone keeps its answers by.
      * @param {?Object} S Settings. @param {?string} keyResults The answers as stored.
      * @returns {string} 'missing', 'rejected', 'ok' or 'untested'.
      */
     function keyState(source, id, S, keyResults) {
-        var key = trimmed((S || {})[source.keyField]);
-        var verdict;
-        if (!key) { return 'missing'; }
-        verdict = keyResult.verdictOf(keyResults, id, keyFingerprint.fingerprint(key));
-        return verdict ? verdict.state : 'untested';
+        return keyVerdict(source, id, S, keyResults).state;
     }
 
     /**
@@ -256,33 +280,67 @@
     }
 
     /**
-     * @param {?Object} S Settings. @param {string} slotKey A slot. @param {number} index A value of it.
-     * @returns {?Object} The slot's value there (plugin-value-slots.js SlotValue), while the slot
-     *   shows the Plugin value; null for none.
+     * @param {?Object} S Settings. @param {string} slotKey A slot.
+     * @returns {Array<?Object>} Its values (plugin-value-slots.js SlotValue) as the slot reads them
+     *   (app-slots.js slotOf: an app slot without values of its app reads its start), while it holds
+     *   values (status-line-catalog.js holdsValues: the Plugin value, an app slot); none otherwise.
      */
-    function slotValue(S, slotKey, index) {
-        var values = S && S[slotKey] === 'pluginValue' ? slots.slotOf(S, slotKey).values : [];
-        return typeof index === 'number' && index >= 0 && index < values.length ? values[index] : null;
+    function slotValues(S, slotKey) {
+        return S && catalog.holdsValues(S[slotKey]) ? appSlots.slotOf(S, slotKey).values : [];
     }
 
     /**
-     * @param {?Object} a A slot's value. @param {?Object} b Another.
-     * @returns {boolean} Whether both read the same: plugin, value and entry.
+     * What a slot's warning of a kind is about, from a source a value of the slot reads: its plugin,
+     * and for an entry gone (itemGone) that entry of its plugin's item too. A slot warns once of
+     * each, however many of its values read it (warnings.js), and the warning holds while one of
+     * them still does (slotHolds).
+     * @param {?Object} source A source (plugin-values.js sourceOf), or null.
+     * @param {string} kind A slot's kind: pluginGone, itemGone or pluginRefused.
+     * @returns {string} 'uuid' or 'uuid/category/item/instance', the uuid in lower case; '' for none,
+     *   and for a complication's.
      */
-    function sameValue(a, b) {
-        return Boolean(a) && Boolean(b) && a.source === b.source && a.path === b.path && a.id === b.id
-            && a.position === b.position;
+    function aboutOf(source, kind) {
+        if (!source || source.complication !== null) { return ''; }
+        return source.plugin.toLowerCase()
+            + (kind === 'itemGone' ? '/' + source.category + '/' + source.item + '/' + source.instance : '');
     }
 
     /**
      * @param {?Object} S Settings. @param {string} slotKey A slot, 'statusTopMid'.
-     * @returns {string} Where it is, as a sentence starts: 'The Watch bar’s middle slot'.
+     * @returns {string} Where it is, as a sentence starts: 'The Watch bar’s middle slot'; an app slot
+     *   by its name in the slot list, its place only where its bar holds two of it: 'The Watch bar’s
+     *   Stock slot', 'The Watch bar’s left Stock slot'.
      */
     function placeOf(S, slotKey) {
         var line = catalog.lineOf(slotKey);
         var at = line ? line.slots.indexOf(slotKey) : -1;
-        var bar = line ? screens.barName(S, line.id) : '';
-        return 'The ' + esc(bar || 'status bar') + '’s ' + (POSITIONS[at] || '') + ' slot';
+        var bar = 'The ' + esc((line && screens.barName(S, line.id)) || 'status bar') + '’s ';
+        var code = S ? S[slotKey] : null;
+        var twin;
+        if (!appSlots.appOf(code)) { return bar + (POSITIONS[at] || '') + ' slot'; }
+        twin = Boolean(line) && line.slots.filter(function (key) { return S[key] === code; }).length > 1;
+        return bar + (twin && POSITIONS[at] ? POSITIONS[at] + ' ' : '') + esc(catalog.byCode(code).label) + ' slot';
+    }
+
+    /**
+     * @param {?Object} S Settings. @param {string} slotKey A slot. @param {Object} value One of its values.
+     * @returns {string} Its plugin's name: an app slot's app's, as the slot list names it
+     *   (app-slots.js APPS plugins: 'Stocks'), else the name the value keeps; '' for none.
+     */
+    function pluginNameOf(S, slotKey, value) {
+        var app = appSlots.appOf(S[slotKey]);
+        var plugin = app ? appSlots.pluginIn(app, value.source) : null;
+        return plugin ? plugin.name : value.pluginName || '';
+    }
+
+    /**
+     * @param {Object} app An app (app-slots.js APPS). @param {Object} value A value of its slot.
+     * @returns {?Object} Its Show choice of the value's item (app-slots.js APPS shows: the Smart
+     *   home's light, room or device), or null.
+     */
+    function showOfItem(app, value) {
+        var item = String(value.path || '').split('/').slice(0, 2).join('/');
+        return app.shows.filter(function (show) { return (show.item || app.items[0]) === item; })[0] || null;
     }
 
     /**
@@ -336,13 +394,17 @@
         return !opened || (S || {}).provider === opened.provider;
     }
 
+    /** How a slot's warning says what the watch shows, in the slot's own dialog (present: here). */
+    var THIS_SLOT = 'This slot shows <b>--</b> on your watch';
+
     var PLACE_FIX = { label: 'Enter a place', tab: 'setup' };
     var PROVIDER_FIX = { label: 'Select another provider', sheet: 'weatherSources' };
 
     // What each kind says (TEXTS), under the settings the page has now: null where it no longer
     // holds. Each is handed the warning, the settings, and the context (present).
     var LOCATION = {
-        refused: { title: 'Location isn’t allowed', fix: shieldFix('it') + ' Or enter a place instead.' },
+        refused: { title: 'Location isn’t allowed', fix: shieldFix('it') + ' Also, in your phone’s settings, set '
+            + 'the Pebble app’s location access to Allow all the time. Or enter a place instead.' },
         off: { title: 'Your phone has no location', fix: 'Turn on location, and in your phone’s settings, set the '
             + 'Pebble app’s location access to Allow all the time. Or enter a place instead.' },
         timeout: { title: 'Your phone couldn’t find its location', fix: 'WarnWeather tries again at the next '
@@ -400,25 +462,55 @@
         },
         pluginGone: function (w, S, c) {
             var value = slotHolds(w, S, c);
+            var title;
+            var sheet;
             if (!value) { return null; }
-            return { title: esc(value.pluginName || 'The plugin') + ' isn’t on your phone anymore',
+            title = esc(pluginNameOf(S, w.slot, value) || 'The plugin') + ' isn’t on your phone anymore';
+            sheet = catalog.editSheet(S[w.slot], w.slot);
+            // An app slot's dialog can't bring its app back: it says where to get it
+            // (app-slots-page.js MISSING), so the warning offers no fix there.
+            if (appSlots.appOf(S[w.slot])) {
+                return { title: title, body: placeOf(S, w.slot) + ' shows <b>--</b> until you install it again.',
+                    fix: null, at: { sheet: sheet } };
+            }
+            return { title: title,
                 body: placeOf(S, w.slot) + ' shows <b>--</b> until you install it again or remove its value.',
-                fix: { label: 'Edit slot', sheet: catalog.editSheet('pluginValue', w.slot) } };
+                here: THIS_SLOT + ' until you install it again or remove its value.',
+                fix: { label: 'Edit slot', sheet: sheet } };
         },
         itemGone: function (w, S, c) {
             var value = slotHolds(w, S, c);
-            var noun = value ? nounOf(value.path) : '';
+            var app;
+            var show;
+            var noun;
+            var name;
+            var title;
+            var sheet;
             if (!value) { return null; }
-            return { title: (value.name ? esc(value.name) : 'The ' + esc(noun) + ' you selected') + ' isn’t in '
-                + esc(value.pluginName || 'its plugin') + ' anymore',
+            app = appSlots.appOf(S[w.slot]);
+            show = app ? showOfItem(app, value) : null;
+            noun = app ? (show && show.noun) || app.noun : nounOf(value.path);
+            name = esc(pluginNameOf(S, w.slot, value) || 'its plugin');
+            title = (value.name ? esc(value.name) : 'The ' + esc(noun) + ' you selected') + ' isn’t in ' + name
+                + ' anymore';
+            sheet = catalog.editSheet(S[w.slot], w.slot);
+            // An app slot whose dialog doesn't pick the entry (app-slots.js APPS pickBy: the Tide reads
+            // the first spot) can't change one it kept from a Plugin value slot that moved there.
+            if (app && (!app.pickBy || (show && show.single))) {
+                return { title: title, body: placeOf(S, w.slot) + ' shows <b>--</b> until it’s back in ' + name + '.',
+                    fix: null, at: { sheet: sheet } };
+            }
+            return { title: title,
                 body: placeOf(S, w.slot) + ' shows <b>--</b> until you select another ' + esc(noun) + '.',
-                fix: { label: 'Select another ' + esc(noun), sheet: catalog.editSheet('pluginValue', w.slot) } };
+                here: THIS_SLOT + ' until you select another ' + esc(noun) + '.',
+                fix: { label: 'Select another ' + esc(noun), sheet: sheet } };
         },
         pluginRefused: function (w, S, c) {
             var value = slotHolds(w, S, c);
             if (!value) { return null; }
-            return { title: 'WarnWeather can’t read ' + esc(value.pluginName || 'this plugin'),
-                body: placeOf(S, w.slot) + ' shows <b>--</b>. ' + shieldFix('it'), fix: null };
+            return { title: 'WarnWeather can’t read ' + esc(pluginNameOf(S, w.slot, value) || 'this plugin'),
+                body: placeOf(S, w.slot) + ' shows <b>--</b>. ' + shieldFix('it'), fix: null,
+                at: { sheet: catalog.editSheet(S[w.slot], w.slot) } };
         },
         countdownGone: function (w, S) {
             var countdown = keptCountdown(S, w.countdown);
@@ -432,20 +524,22 @@
             var state = countdown && c.calendar ? c.calendar(w.countdown) || w.state : w.state;
             var calendar = Boolean(countdown) && countdown.kind.permission === 'Calendar';
             var askable = calendar && state === 'prompt' && c.canAsk === true;
+            var at;
             var lead;
             if (!countdown || state === 'granted') { return null; }
+            at = { sheet: countdownSheet(countdown) };
             if (!calendar) {
                 return { title: 'WarnWeather can’t read ' + esc(countdown.kind.name), body: 'The '
-                    + esc(countdown.kind.name) + ' countdown doesn’t show. ' + shieldFix('it'), fix: null };
+                    + esc(countdown.kind.name) + ' countdown doesn’t show. ' + shieldFix('it'), fix: null, at: at };
             }
             lead = 'The Calendar countdown can’t read your events, so it doesn’t show. ';
             if (askable) {
                 return { title: 'Calendar isn’t allowed yet', body: lead + 'To allow it, tap Allow now. The Pebble app '
-                    + 'then asks you at the bottom of this screen.', fix: null, allow: true };
+                    + 'then asks you at the bottom of this screen.', fix: null, allow: true, at: at };
             }
             return { title: 'Calendar isn’t allowed', body: lead + (state === 'denied' ? 'You said no before. ' : '')
                 + 'To allow it, tap ' + SHIELD + ' at the top of this screen, select Allow next to Read your calendar, '
-                + 'and then tap Save.', fix: null };
+                + 'and then tap Save.', fix: null, at: at };
         },
         notifications: function () {
             return { title: 'Notifications aren’t allowed', body: 'News about an update can’t show on your watch. You '
@@ -461,10 +555,10 @@
      * @returns {?Object} Its text, or null where it no longer holds.
      */
     function keyText(w, S, c, state) {
-        var keyed = keyedSource(c.keySources, w.picker, w.source);
+        var keyed = keyUser(w, S, c);
         var now;
-        if (!keyed || (S || {})[w.picker] !== w.source || (w.picker === 'radarProvider' && !radarOn(S))) { return null; }
-        now = c.keyState ? c.keyState(keyed.source, w.source, S) : keyState(keyed.source, w.source, S, c.keyResults);
+        if (!keyed) { return null; }
+        now = c.keyState ? c.keyState(keyed.source, keyed.id, S) : keyState(keyed.source, keyed.id, S, c.keyResults);
         if (now !== state) { return null; }
         if (state === 'missing') {
             return { title: esc(keyed.source.name) + ' has no API key', body: 'Without one, ' + keyed.table.outcome + '.'
@@ -476,21 +570,54 @@
     }
 
     /**
-     * @param {Object} w A slot's warning ({slot, value}). @param {?Object} S Settings.
+     * The keyed source that uses a key's warning's key under the settings now: the warning's own
+     * picker's while it still picks a source with that key, else the other picker's (Tomorrow.io's
+     * key serves the forecast and the radar), the radar's only while it is on.
+     * @param {{picker: string, source: string}} w A key's warning. @param {?Object} S Settings.
+     * @param {Object} c The context: keySources (page/weather/keys/key-sources.js).
+     * @returns {?{id: string, table: Object, source: Object}} The source, its id (the picker's
+     *   value) and its picker's table; null where no picker uses the key now.
+     */
+    function keyUser(w, S, c) {
+        var own = keyedSource(c.keySources, w.picker, w.source);
+        var found = null;
+        if (!own) { return null; }
+        [w.picker, w.picker === 'provider' ? 'radarProvider' : 'provider'].forEach(function (picker) {
+            var id = (S || {})[picker];
+            var keyed = found ? null : keyedSource(c.keySources, picker, id);
+            if (keyed && keyed.source.keyField === own.source.keyField && (picker !== 'radarProvider' || radarOn(S))) {
+                found = { id: id, table: keyed.table, source: keyed.source };
+            }
+        });
+        return found;
+    }
+
+    /**
+     * @param {Object} w A slot's warning ({kind, slot, value}). @param {?Object} S Settings.
      * @param {Object} c The context: the settings as the page opened (opened).
-     * @returns {?Object} The slot's value the warning is of, while the slot still holds the one
-     *   it held as the page opened; null where it doesn't.
+     * @returns {?Object} The slot's first value now of what the warning is about (aboutOf): the
+     *   plugin, or the entry, its value read as the page opened; null where none is.
      */
     function slotHolds(w, S, c) {
-        var value = slotValue(S, w.slot, w.value);
-        return value && (!c.opened || sameValue(value, slotValue(c.opened, w.slot, w.value))) ? value : null;
+        var was = typeof w.value === 'number' ? slotValues(c.opened || S, w.slot)[w.value] : null;
+        var about = was ? aboutOf(slots.sourceOfValue(was), w.kind) : '';
+        return about ? slotValues(S, w.slot).filter(function (value) {
+            return aboutOf(slots.sourceOfValue(value), w.kind) === about;
+        })[0] || null : null;
+    }
+
+    /**
+     * @param {Object} countdown A countdown. @returns {string} Its dialog's sheet id.
+     */
+    function countdownSheet(countdown) {
+        return 'countdown:' + countdownSettings.keyOf(countdown.kind.id);
     }
 
     /**
      * @param {Object} countdown A countdown. @returns {Object} Its fix: its dialog.
      */
     function countdownFix(countdown) {
-        return { label: 'Edit countdown', sheet: 'countdown:' + countdownSettings.keyOf(countdown.kind.id) };
+        return { label: 'Edit countdown', sheet: countdownSheet(countdown) };
     }
 
     /**
@@ -502,24 +629,32 @@
      *   keyState (a key's state as the page knows it, in place of keyState's), calendar (a
      *   countdown's permission as the page knows it now: 'granted', 'prompt', 'denied' or null),
      *   canAsk (whether Allow now can have the Pebble app ask: the page has a line to the phone).
-     * @returns {?{title: string, body: string, tone: string, hide: boolean, fix: ?Object,
-     *   allow: boolean}} The title and the body (HTML; bold for what the watch shows, SHIELD where
-     *   the Pebble app's shield goes), the tone, whether it offers Don't show again, its fix
-     *   ({label, sheet} or {label, tab}) and Allow now. Null for a warning that no longer holds,
-     *   and for a kind this page doesn't know.
+     * @returns {?{title: string, body: string, here: string, tone: string, hide: boolean,
+     *   fix: ?Object, allow: boolean, at: ?Object}} The title and the body (HTML; bold for what the
+     *   watch shows, SHIELD where the Pebble app's shield goes), the body as the dialog its fix
+     *   opens says it (here: a slot's speaks of this slot), the tone, whether it offers Don't show
+     *   again, its fix ({label, sheet} or {label, tab}), Allow now, and where the page sets up
+     *   what it is about (at: {sheet} a dialog, or {tab}): its fix's dialog or tab, else the
+     *   dialog of the slot or the countdown it is of; null where the page has nothing of it (a
+     *   permission of the Pebble app's, a limit). Null for a warning that no longer holds, and for
+     *   a kind this page doesn't know.
      */
     function present(warning, S, ctx) {
         var kind = warning ? kindOfId(warning.id) : null;
         var text = kind && warning.kind === kind ? TEXTS[kind](warning, S, ctx || {}) : null;
+        var fix;
         if (!text) { return null; }
-        return { title: text.title, body: text.body, tone: KINDS[kind].tone, hide: Boolean(KINDS[kind].hide),
-            fix: text.fix || null, allow: text.allow === true };
+        fix = text.fix || null;
+        return { title: text.title, body: text.body, here: text.here || text.body, tone: KINDS[kind].tone,
+            hide: Boolean(KINDS[kind].hide), fix: fix, allow: text.allow === true,
+            at: text.at || (fix && fix.sheet ? { sheet: fix.sheet } : fix && fix.tab ? { tab: fix.tab } : null) };
     }
 
     var api = {
         KINDS: KINDS,
         SHIELD: SHIELD,
         idOf: idOf,
+        aboutOf: aboutOf,
         kindOfId: kindOfId,
         hideable: hideable,
         parseAck: parseAck,
@@ -527,6 +662,7 @@
         stateOf: stateOf,
         whenText: whenText,
         keyState: keyState,
+        keyVerdict: keyVerdict,
         present: present
     };
 

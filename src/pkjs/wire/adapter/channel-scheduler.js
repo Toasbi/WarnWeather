@@ -22,6 +22,14 @@ var COUNTDOWN_SOON_MS = 2000;
 var COUNTDOWN_SOON_TRIES = 5;
 
 /**
+ * How long the notice line still due waits after an OK over the settings page's line
+ * (onNoticeAcked) while another send waits for its answer, NOTICE_SOON_TRIES looks at most; then
+ * the tick, or the config close's chain, sends it.
+ */
+var NOTICE_SOON_MS = 1000;
+var NOTICE_SOON_TRIES = 5;
+
+/**
  * Create a channel scheduler.
  *
  * @param {Object} deps Injected behavior + environment.
@@ -33,14 +41,14 @@ var COUNTDOWN_SOON_TRIES = 5;
  * @param {function():void} deps.checkForUpdate Once-per-day appstore update check.
  * @param {function():void} deps.clearClayCache Forget the last-sent Clay so the next send goes through.
  * @param {function():void} deps.clearWeatherCaches Forget the last-sent weather categories.
- * @param {function():void} [deps.clearNoticeOnWatch] Push an empty NOTICE_TEXT to clear the watch overlay (used on a pure OK on a notice's warning).
+ * @param {function():void} [deps.clearNoticeOnWatch] Push the NOTICE_TEXT still due once a pure OK on a notice's warning took its line off ('' clears the watch overlay): at the config close, or over the settings page's line (onNoticeAcked).
  * @param {function():?string} [deps.effectiveThemeId] The auto-switch theme in effect right now, or null while the switch is off (theme-schedule.js via index.js).
  * @param {function(Function=, Function=):void} [deps.sendCountdowns] Deduping send of the countdown alerts' entries the watch should hold now (outbox.js sendCountdowns); calls onSuccess after ACK (or immediately when unchanged, or for a watch that shows no countdowns), onFailure on NACK. Absent: the channel carries no countdowns.
  * @param {function():void} [deps.clearCountdownCache] Forget the last-sent countdown entries.
  * @param {function():number} [deps.sendsInFlight] How many sends wait for the watch's answer (outbox.js sendsInFlight), which the countdown entries wait out; absent = none.
  * @param {function(Function, number):*} deps.setTimeout Timer function (injected so tests drive a fake queue).
  * @param {function():Date} deps.now Current-time supplier (injected for a fake clock).
- * @returns {{onWatchStatus: Function, onReady: Function, onConfigClosed: Function, onHolidaysUpdated: Function, onCountdownsChanged: Function, onStorageReset: Function, start: Function}} The scheduler.
+ * @returns {{onWatchStatus: Function, onReady: Function, onConfigClosed: Function, onHolidaysUpdated: Function, onCountdownsChanged: Function, onNoticeAcked: Function, onStorageReset: Function, start: Function}} The scheduler.
  */
 function createChannelScheduler(deps) {
     // Readiness latch: replaces index.js's `app.settings && app.provider` peek.
@@ -78,6 +86,11 @@ function createChannelScheduler(deps) {
     var countdownsOwed = false;
     var countdownTimer = null;
     var countdownRetry = nackBackoff.createNackBackoff();
+    // The notice line still due after an OK over the settings page's line, waiting for the
+    // channel (onNoticeAcked): its timer, or null; and whether it is owed, once every look found
+    // the channel busy, to the tick or the config close's chain (pushNotice).
+    var noticeTimer = null;
+    var noticeOwed = false;
 
     /**
      * Today's local-day stamp (year-month-date) for detecting a day rollover.
@@ -235,6 +248,45 @@ function createChannelScheduler(deps) {
     }
 
     /**
+     * Push the notice line still due (clearNoticeOnWatch) now, or, while another send waits for
+     * its answer, NOTICE_SOON_MS later, `tries` looks in all. Never beside another send, which
+     * the half-duplex channel would collide: after the last look it is owed to the tick, or to
+     * the config close's chain.
+     *
+     * @param {number} tries How many times it looks at the channel.
+     * @returns {void}
+     */
+    function pushNotice(tries) {
+        if (typeof deps.sendsInFlight === 'function' && deps.sendsInFlight() > 0) {
+            if (tries > 1) {
+                noticeTimer = deps.setTimeout(function () {
+                    noticeTimer = null;
+                    pushNotice(tries - 1);
+                }, NOTICE_SOON_MS);
+            } else {
+                noticeOwed = true;
+            }
+            return;
+        }
+        noticeOwed = false;
+        deps.clearNoticeOnWatch();
+    }
+
+    /**
+     * OK on a notice's warning took its line off while the settings page is open, over the page's
+     * line to the phone (warnings-store.js pageAckHandler): the watch gets the line still due in a
+     * send of its own once the channel is free (pushNotice), as the config close's chain would
+     * send it. One wait at a time: the line is read as it goes, so it covers every OK before it.
+     *
+     * @returns {void}
+     */
+    function onNoticeAcked() {
+        if (typeof deps.clearNoticeOnWatch === 'function' && noticeTimer === null) {
+            pushNotice(NOTICE_SOON_TRIES);
+        }
+    }
+
+    /**
      * Record the auto theme a startup Clay send carries (sendClaySettings builds
      * from the effective settings at call time), right before that send. The
      * first tick runs synchronously after onReady, before any ACK can arrive, so
@@ -368,8 +420,9 @@ function createChannelScheduler(deps) {
      *   3. The countdown alerts' entries (deps.sendCountdowns), on every close
      *      too, deduped by the outbox: a countdown the save added, changed or
      *      removed reaches the watch with it.
-     *   4. Then (when forceFetch) the forced fetch, or (when clearNotice, and no
-     *      forced fetch) the overlay clear.
+     *   4. Then (when forceFetch) the forced fetch, or (when clearNotice, or a
+     *      notice line an OK over the page's line left owed, and no forced fetch)
+     *      the notice line still due; after a forced fetch the tick sends an owed one.
      *
      * The tick before step 2 clears the webview teardown: the AppMessage
      * channel is briefly unavailable then, so being inside the Clay callback is
@@ -393,8 +446,11 @@ function createChannelScheduler(deps) {
                 console.log('Force fetch!');
                 deps.startFetch(true);
             };
-        } else if (opts.clearNotice && deps.clearNoticeOnWatch) {
-            last = function () { deps.clearNoticeOnWatch(); };
+        } else if ((opts.clearNotice || noticeOwed) && deps.clearNoticeOnWatch) {
+            last = function () {
+                noticeOwed = false;
+                deps.clearNoticeOnWatch();
+            };
         }
         sendClay(afterClay, afterClay);
     }
@@ -482,9 +538,9 @@ function createChannelScheduler(deps) {
      * Per-minute scheduler body: resend holidays on a day change, resend Clay
      * on an auto-theme day/night flip (skipped when the day-change resend
      * already carried the flipped theme this tick — one Clay send per tick
-     * keeps the half-duplex channel clean), send countdown entries still owed
-     * once the channel is free, attempt a non-forced weather fetch when due,
-     * run the daily update check, then re-arm one minute out.
+     * keeps the half-duplex channel clean), send countdown entries and a notice
+     * line still owed once the channel is free, attempt a non-forced weather
+     * fetch when due, run the daily update check, then re-arm one minute out.
      *
      * @returns {void}
      */
@@ -504,6 +560,11 @@ function createChannelScheduler(deps) {
         // timer, which waits out a Clay send this tick made. Their own backoff counts the ticks.
         if (countdownsOwed && !countdownRetry.waitTick()) {
             payCountdownsSoon(COUNTDOWN_SOON_TRIES);
+        }
+        // The notice line an OK left owed: looked at again, its looks waiting out a send this
+        // tick made.
+        if (noticeOwed && noticeTimer === null) {
+            pushNotice(NOTICE_SOON_TRIES);
         }
         if (deps.shouldFetchNow()) {
             deps.startFetch(false);
@@ -540,6 +601,7 @@ function createChannelScheduler(deps) {
         onConfigClosed: onConfigClosed,
         onHolidaysUpdated: onHolidaysUpdated,
         onCountdownsChanged: onCountdownsChanged,
+        onNoticeAcked: onNoticeAcked,
         onStorageReset: onStorageReset,
         start: start
     };

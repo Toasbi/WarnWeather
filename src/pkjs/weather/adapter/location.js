@@ -139,6 +139,26 @@ function writeGeocodeNotFound(location) {
 }
 
 /**
+ * The "not found" record while it stands (GEOCODE_NOT_FOUND_TTL_MS). An expired
+ * record is dropped.
+ *
+ * @returns {?{query: string, time: number}} The record, or null for none.
+ */
+function readGeocodeNotFound() {
+    var record = readStoredJson(NOT_FOUND_KEY);
+    var age;
+    if (!record || typeof record.query !== 'string' || typeof record.time !== 'number') {
+        return null;
+    }
+    age = Date.now() - record.time;
+    if (age < 0 || age >= GEOCODE_NOT_FOUND_TTL_MS) {
+        localStorage.removeItem(NOT_FOUND_KEY);
+        return null;
+    }
+    return record;
+}
+
+/**
  * Whether LocationIQ recently answered "not found" for this address. An
  * expired record is dropped.
  *
@@ -146,17 +166,19 @@ function writeGeocodeNotFound(location) {
  * @returns {boolean} True while the address should not be looked up again.
  */
 function isGeocodeNotFound(location) {
-    var record = readStoredJson(NOT_FOUND_KEY);
-    var age;
-    if (!record || typeof record.query !== 'string' || typeof record.time !== 'number') {
-        return false;
-    }
-    age = Date.now() - record.time;
-    if (age < 0 || age >= GEOCODE_NOT_FOUND_TTL_MS) {
-        localStorage.removeItem(NOT_FOUND_KEY);
-        return false;
-    }
-    return record.query === normalizeLocationQuery(location);
+    return geocodeNotFoundAt(location) !== null;
+}
+
+/**
+ * When LocationIQ answered "not found" for this address, while that answer
+ * stands (isGeocodeNotFound): the settings page's warning dates it so.
+ *
+ * @param {string} location Query string.
+ * @returns {?number} Epoch milliseconds, or null.
+ */
+function geocodeNotFoundAt(location) {
+    var record = readGeocodeNotFound();
+    return record && record.query === normalizeLocationQuery(location) ? record.time : null;
 }
 
 /**
@@ -353,6 +375,7 @@ module.exports = {
     clearGeocodeBackoff: clearGeocodeBackoff,
     writeGeocodeNotFound: writeGeocodeNotFound,
     isGeocodeNotFound: isGeocodeNotFound,
+    geocodeNotFoundAt: geocodeNotFoundAt,
     clearGeocodeNotFound: clearGeocodeNotFound,
     writeLastCity: writeLastCity,
     readLastCityNear: readLastCityNear,

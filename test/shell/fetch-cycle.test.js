@@ -777,6 +777,19 @@ function pageStatus(picker, id, S) {
     finally { delete global.INJECTED_USERDATA; }
 }
 
+/**
+ * The keys' answers as stored, without the time each came (key-result.test.js tests it).
+ * @returns {?Object} The map.
+ */
+function answers() {
+    const map = readJson(KEYS.KEY_RESULTS_KEY);
+    Object.keys(map || {}).forEach((id) => {
+        assert.equal(typeof map[id].at, 'number', id + ': when the answer came');
+        delete map[id].at;
+    });
+    return map;
+}
+
 test('a keyed provider\'s answers are kept by key fingerprint under its id; the update records name no key', () => {
     resetStore();
     const keyed = makeProvider('openweathermap');
@@ -785,7 +798,7 @@ test('a keyed provider\'s answers are kept by key fingerprint under its id; the 
     assert.equal(h.cycle.start(false), true);
     keyed.fix(52.5, 13.4);
     keyed.fail(AUTH_401);
-    assert.deepEqual(readJson(KEYS.KEY_RESULTS_KEY), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 401 } },
+    assert.deepEqual(answers(), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 401 } },
         'the refusal, with the status the failure code carries');
     assert.deepEqual(Object.keys(readJson(KEYS.AUTH_BACKOFF_KEY)).sort(), ['code', 'since'], 'the gate names no key');
     assert.deepEqual(readJson(KEYS.LAST_FETCH_ATTEMPT_KEY), recordFor(keyed, T0, AUTH_401), 'nor does the attempt');
@@ -793,7 +806,7 @@ test('a keyed provider\'s answers are kept by key fingerprint under its id; the 
     assert.equal(h.cycle.start(true), true);
     keyed.fix(52.5, 13.4);
     keyed.succeed();
-    assert.deepEqual(readJson(KEYS.KEY_RESULTS_KEY), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 200 } });
+    assert.deepEqual(answers(), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 200 } });
     assert.deepEqual(readJson(KEYS.LAST_FETCH_SUCCESS_KEY), recordFor(keyed, T0), 'the success names no key');
     Object.keys(store).forEach((k) => assert.equal(store[k].indexOf('OWMSECRET'), -1, k + ' never holds the key'));
     assert.equal(authBackoff.isActive(), false);
@@ -809,7 +822,7 @@ test('a keyed provider\'s answers are kept by key fingerprint under its id; the 
     assert.equal(h.cycle.start(true), true);
     keyed.fix(52.5, 13.4);
     keyed.fail({ stage: 'provider_data', code: 'owm_status_403' });
-    assert.deepEqual(readJson(KEYS.KEY_RESULTS_KEY), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 403 } },
+    assert.deepEqual(answers(), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 403 } },
         'the refusal, with its 403');
     assert.deepEqual(pageStatus('provider', 'openweathermap', { owmApiKey: 'OWMSECRET_abcdef' }),
         { state: 'rejected', tail: 'cdef', status: 403 }, 'the page shows the 403');
@@ -834,7 +847,7 @@ test('each keyed provider the sources asked records its own answer', () => {
         { id: 'tomorrowio', apiKey: 'TIO-part-1234', failure: { stage: 'provider_data', code: 'tomorrowio_status_401' } },
         { id: 'yandex', apiKey: 'YDX-part-5678', failure: { stage: 'provider_data', code: 'timeout' } }];
     keyed.succeed();
-    assert.deepEqual(readJson(KEYS.KEY_RESULTS_KEY), {
+    assert.deepEqual(answers(), {
         openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 200 },
         tomorrowio: { keyHash: fingerprint('TIO-part-1234'), status: 401 }
     }, 'a timeout says nothing about Yandex\'s key');

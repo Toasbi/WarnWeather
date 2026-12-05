@@ -18,7 +18,10 @@
 //     first read that failed does: no value has come for what the user picked, and they are at
 //     the phone, waiting to see it. Only after the first: each read runs the other app's script,
 //     so a plugin that fails again waits for its reader's wait, however often the settings are
-//     saved. A record that storage refuses still counts for the rest of this PKJS life.
+//     saved. But a save after a read the user refused (PERMISSION_DENIED) reads again, every
+//     time: they may just have allowed it in the Pebble app, and the Pebble app refuses such a
+//     read without running the script. A record that storage refuses still counts for the rest
+//     of this PKJS life.
 //   - Not wanted: nothing is read, and the record is forgotten, so the value wanted again is
 //     read at once. Another key wanted (another reading named at the place of the complication
 //     the slots show; another source picked is another schedule's: plugin-value-source.js): the
@@ -340,8 +343,8 @@ function create(spec) {
      * Read when a read is due, and only while the value is wanted. The one step behind a start,
      * a tick, a settings save and a join.
      * @param {boolean} fromSave Whether the settings were just saved. Only then does a read with
-     *   none before it, or after the first one that failed, go ahead before it is due and inside
-     *   the Night battery saver's window.
+     *   none before it, after the first one that failed, or after one refused, go ahead before it
+     *   is due and inside the Night battery saver's window.
      * @param {boolean} [joined] Whether the reader has this read join another read of the same
      *   plugin (join): it goes ahead too, unless one is under way or the key has nothing to read
      *   under it.
@@ -384,12 +387,12 @@ function create(spec) {
             stamp(record.source, at, record.failures, record[spec.timeField], lastCode());
             return;
         }
-        // A save asks for a read when there is none before it, or after the first one that
-        // failed (the header says why only then), and so does the read again a failed read
-        // earned (againAtTick; another key forgot it above), and a read that joins another.
-        // Neither the wait after a failure nor the Night battery saver's window holds it.
+        // A save asks for a read when there is none before it, after the first one that failed
+        // (the header says why only then) or after one refused, and so does the read again a
+        // failed read earned (againAtTick; another key forgot it above), and a read that joins
+        // another. Neither the wait after a failure nor the Night battery saver's window holds it.
         asked = againAtTick || (joined === true && Boolean(want.request))
-            || (fromSave && (!record || record.failures === 1));
+            || (fromSave && (!record || record.failures === 1 || lastCode() === 'PERMISSION_DENIED'));
         if (record && !asked && at < spec.nextReadAt(record, value, at)) { return; }
         if (!asked && batterySaver.isWithinSleepWindow(new Date(at), settings)
                 && !(spec.readsInSleep && spec.readsInSleep(record, value, settings, at))) {

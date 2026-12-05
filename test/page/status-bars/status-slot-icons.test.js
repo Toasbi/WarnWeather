@@ -220,7 +220,9 @@ test('the three weather slots draw the thermometer, the droplets and the rain cl
     const [svg, drawing] = GLYPHS[code];
     assert.equal(global.PConf.icons.get(code), svg, code + ' is in PConf.icons');
     assert.equal(slotIcon(code, basalt), svg, code + ': the glyph of the item whose Bold it takes');
-    assert.equal(barSlots({ statusTopMid: code }, basalt, 'top')[1].drawing, drawing, code + ': the watch\'s drawing of it');
+    // On the Pebble Time 2, which has every one of them (Today's high and low only there).
+    assert.equal(barSlots({ statusTopMid: code }, { platform: 'emery', highLow: true }, 'top')[1].drawing, drawing,
+      code + ': the watch\'s drawing of it');
     assert.equal(slotIcon(code, { platform: 'aplite' }), null, code + ': none on aplite, which has no such slot');
   });
   // The Chance of precipitation and the Cloud cover are no slots: no icon of theirs is left.
@@ -235,6 +237,8 @@ test('the rain cloud the Precipitation amount slot draws is a size up in the bar
   const icons = (S) => preview.barPicture(S, basalt, 'forecast').match(/class="sbp-ico[^"]*"/g);
   assert.deepEqual(icons({ statusForecastLeft: 'condition', statusForecastMid: 'temp', statusForecastRight: 'rainAmount' }),
     ['class="sbp-ico sbp-wx"', 'class="sbp-ico"', 'class="sbp-ico sbp-wx"']);
-  assert.deepEqual(icons({ statusForecastLeft: 'highLow', statusForecastMid: 'humidity', statusForecastRight: 'condition' }),
+  // Today's high and low on the Pebble Time 2, the one watch that has it.
+  assert.deepEqual(preview.barPicture({ statusForecastLeft: 'highLow', statusForecastMid: 'humidity',
+    statusForecastRight: 'condition' }, { platform: 'emery', highLow: true }, 'forecast').match(/class="sbp-ico[^"]*"/g),
     ['class="sbp-ico"', 'class="sbp-ico"', 'class="sbp-ico sbp-wx"'], 'the thermometer and the droplets as the others');
 });

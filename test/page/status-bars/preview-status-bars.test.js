@@ -386,23 +386,43 @@ test('the condition slot: the bake\'s forms, split, and one place for the glyph'
 });
 
 // The three weather slots from the Provider's other readings print their samples as the bake prints
-// the real ones (status-lines.js formatValue): today's high and low 21° and 11° C, with degrees
-// where the pair fits the slot and the bare pair as its short form, and a dry, partly cloudy
+// the real ones (status-lines.js formatValue): today's high and low 21° and 11° C after their
+// marks, with degrees where Show unit asks and the pair fits the slot, and a dry, partly cloudy
 // afternoon's humidity and amount of precipitation.
 test('the three weather slots print their samples as the phone prints the real ones', () => {
-  assert.equal(sample('highLow', {}, { cap: MID }), '21' + DEG + '/11' + DEG + catalog.ALT_SEP + '21/11',
-    'the middle slot has room for the degrees, and the bare pair after them');
-  assert.equal(sample('highLow', {}, { cap: EDGE }), '21/11', 'a side slot drops them');
-  assert.equal(sample('highLow', { temperatureUnits: 'f' }, { cap: MID }), '70' + DEG + '/52' + DEG + catalog.ALT_SEP
-    + '70/52', 'in °F');
+  const H = catalog.MARK_HIGH, L = catalog.MARK_LOW;
+  assert.equal(sample('highLow', {}, { cap: MID }), H + '21|' + L + '11', 'its marks, the bar, no unit');
+  assert.equal(sample('highLow', { highLowSlotUnit: true }, { cap: MID }), H + '21' + DEG + '|' + L + '11' + DEG,
+    'Show unit: the middle slot has room for the degrees');
+  assert.equal(sample('highLow', { highLowSlotUnit: true }, { cap: EDGE }), H + '21|' + L + '11', 'a side slot drops them');
+  assert.equal(sample('highLow', { temperatureUnits: 'f', highLowSlotSeparator: 'brackets' }, { cap: MID }),
+    H + '70(' + L + '52)', 'in °F, the separator selected');
   assert.equal(sample('humidity', {}), '56%');
   assert.equal(sample('rainAmount', {}), '0.2mm');
   assert.deepEqual([sample('rainChance', {}), sample('cloud', {})], ['', ''],
     'the Chance of precipitation and the Cloud cover are no slots');
-  const basalt = { platform: 'basalt' };
+  const emery = { platform: 'emery', highLow: true };
   const S = { statusForecastLeft: 'highLow', statusForecastMid: 'highLow', statusForecastRight: 'rainAmount' };
-  assert.deepEqual(preview.barSlots(S, basalt, 'forecast').map((c) => [c.text, c.alt]),
-    [['21/11', ''], ['21' + DEG + '/11' + DEG, '21/11'], ['0.2mm', '']], 'each slot at its own room');
+  assert.deepEqual(preview.barSlots(Object.assign({ highLowSlotUnit: true }, S), emery, 'forecast')
+    .map((c) => [c.text, c.alt]), [[H + '21|' + L + '11', ''], [H + '21' + DEG + '|' + L + '11' + DEG, ''],
+    ['0.2mm', '']], 'each slot at its own room, with no short form');
   assert.deepEqual(preview.barSlots(S, { platform: 'aplite' }, 'forecast').map((c) => c.code), ['empty', 'empty', 'empty'],
     'not on aplite');
+  // Today's high and low only where the watch draws its triangles: the Pebble Time 2.
+  assert.deepEqual(preview.barSlots(S, { platform: 'basalt', highLow: false }, 'forecast').map((c) => c.code),
+    ['empty', 'empty', 'rainAmount'], 'not on the Pebble Time');
+});
+
+// Today's high and low's marks: the Status bars tab's pictures draw the triangles the watch
+// draws in their places, pointing up before the high and down before the low.
+test('a bar\'s picture draws Today\'s high and low\'s marks as triangles', () => {
+  const emery = { platform: 'emery', highLow: true, color: true };
+  const html = preview.barPicture({ statusForecastLeft: 'empty', statusForecastMid: 'highLow',
+    statusForecastRight: 'empty' }, emery, 'forecast');
+  assert.doesNotMatch(html, /[\u0011\u0012]/, 'no mark reaches the page');
+  const marks = [...html.matchAll(/<svg class="sbp-mk" viewBox="0 0 9 5" aria-hidden="true"><path d="([^"]*)"><\/path><\/svg>/g)]
+    .map((m) => m[1]);
+  assert.deepEqual(marks, ['M4.5 0 9 5H0z', 'M0 0h9L4.5 5z'], 'up, then down');
+  assert.match(html, /<\/svg>21\|<svg class="sbp-mk"[^]*<\/svg>11<\/span>/, 'each before its value');
+  assert.match(html, /<svg class="sbp-mk"[^>]*>[^]*<\/svg>21/, 'the high\'s first');
 });

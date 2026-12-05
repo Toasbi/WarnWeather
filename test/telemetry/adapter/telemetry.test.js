@@ -1416,7 +1416,9 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // Dawn and dusk reporting, the heaviest, made it 4073 of 4096, headroom 23. The weather slots and
 // the app slots (the Next event's field) made it 4094 of 4096, headroom 2. Bold all values in place
 // of the two Bold rows the header reported (the phone battery's and the weather condition's) made it
-// 4043 of 4096, headroom 53.
+// 4043 of 4096, headroom 53. Today's high and low on the Pebble Time 2 alone, with its own Separator
+// and Show unit, and the app slots' warnings, none of which the header reports, left it at 4043 of
+// 4096, headroom 53.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the

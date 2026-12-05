@@ -712,6 +712,8 @@ if (typeof require !== 'undefined') {
             // the catalog's one list of them (slotCompanions: its phone battery's Look and its
             // Plugin value's), but the countdown's date (the header says why).
             .concat(statusLineCatalog.batterySettingKeys())
+            // ...and Today's high and low's separator rows (its Show unit is with the others below)...
+            .concat(statusLineCatalog.highLowSettingKeys())
             .concat(slotKeys.reduce(function (keys, slotKey) {
                 return keys.concat(statusLineCatalog.slotCompanions(slotKey)
                     .filter(function (c) { return c.code !== 'countdown'; })
@@ -731,7 +733,7 @@ if (typeof require !== 'undefined') {
         // derivation the wizard applies (country-defaults.js, the one home
         // for that rule).
         S.dateSlotFullFormat = CD.mapCountry(S.holidayCountry).dateSlotFullFormat;
-        // The six "Show unit" keys come from the catalog's table — the same
+        // The "Show unit" keys come from the catalog's table — the same
         // list the baker and renderSignature derive from.
         for (var u = 0; u < statusLineCatalog.UNIT_TOGGLES.length; u++) {
             schemaKeys.push(statusLineCatalog.UNIT_TOGGLES[u].key);

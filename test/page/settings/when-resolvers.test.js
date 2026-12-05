@@ -3,8 +3,7 @@
 // lineRow, the picker a Forecast-tab row that follows its metric sits under;
 // onDemandPlaced, an Alerts item on a status bar; defaultViewLacksOnDemand, a Default
 // view that draws no Alerts item; tempAxisLineDrawn, a drawn feels-like or dew point line;
-// pollenSource, the pollen source the Provider reads; saverPastMidnight, Battery saver hours
-// that run past midnight.
+// pollenSource, the pollen source the Provider reads.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -17,7 +16,6 @@ const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const pollenDays = require('../../../src/pkjs/weather/domain/pollen-days.js');
 const providerReadings = require('../../../src/pkjs/weather/domain/provider-readings.js');
-const batterySaver = require('../../../src/pkjs/wire/domain/battery-saver.js');
 
 const BASALT = platform.computeEnv({ platform: 'basalt' });
 const APLITE = platform.computeEnv({ platform: 'aplite' });
@@ -172,27 +170,4 @@ test('pollenSource holds for the pollen source the Provider reads, the fetch\'s 
     });
   });
   assert.equal(showWhen.evaluate(leaf('dwd'), { env: BASALT, provider: 'dwd' }), true, 'guard: the DWD reads its own');
-});
-
-// The page doesn't load battery-saver.js, so saverPastMidnight copies its rule: pinned here to
-// the watch's own verdict over every stored value, so the High and low dialog's note on
-// tomorrow's pair shows exactly while the phone sends that pair.
-test('saverPastMidnight is battery-saver.js\' rule: some hour its window stays open past midnight', () => {
-  assert.equal(global.PConf.whenResolvers.get('saverPastMidnight'), WR.saverPastMidnight);
-  const HOURS = ['0', '1', '6', '7', '12', '22', '23', 'x', '99', '-1', undefined];
-  let shown = 0;
-  [true, false, undefined].forEach((on) => HOURS.forEach((start) => HOURS.forEach((end) => {
-    const S = { sleepNightEnabled: on, sleepStartHour: start, sleepEndHour: end };
-    let watch = false;
-    for (let h = 0; h < 24; h += 1) {
-      watch = watch || batterySaver.isOpenPastMidnight(new Date(2026, 11, 5, h, 30), S);
-    }
-    shown += watch ? 1 : 0;
-    assert.equal(showWhen.evaluate({ when: 'saverPastMidnight' }, Object.assign({ env: BASALT }, S)), watch,
-      JSON.stringify(S));
-  })));
-  assert.ok(shown > 0, 'premise: some hours run past midnight');
-  const at = (start, end) => WR.saverPastMidnight({ sleepNightEnabled: true, sleepStartHour: start, sleepEndHour: end });
-  assert.deepEqual([at('0', '7'), at('23', '7'), at('22', '0')], [false, true, false],
-    'the defaults end before midnight comes again; 23 to 7 runs past it; 22 to 0 ends at it');
 });

@@ -418,8 +418,7 @@ test('the when resolvers are bundled after the modules they ask', () => {
     'forecast-graphs/domain/forecast-axis.js', 'weather/domain/pollen-days.js'].forEach((dep) =>
     assert.ok(idx(dep) < idx('page/settings/when-resolvers.js'), dep + ' must precede when-resolvers.js'));
   const src = page();
-  ['lineRow', 'onDemandPlaced', 'defaultViewLacksOnDemand', 'tempAxisLineDrawn', 'pollenSource',
-    'saverPastMidnight'].forEach((id) =>
+  ['lineRow', 'onDemandPlaced', 'defaultViewLacksOnDemand', 'tempAxisLineDrawn', 'pollenSource'].forEach((id) =>
     assert.ok(src.indexOf(".whenResolvers.register('" + id + "'") !== -1,
       'nothing registers the ' + id + ' when resolver in the generated page'));
 });

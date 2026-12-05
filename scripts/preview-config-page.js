@@ -91,9 +91,9 @@ function previewFailureData() {
     notices.noticeForFailure(gpsFailure({ code: 1, message: 'Location not available' }), 'Met.no', now - 2 * 3600 * 1000),
     notices.noticeForFailure(gps, 'Met.no', now - 20 * 60 * 1000)
   ];
-  var facts = { settings: {}, watchInfo: null, notices: list, providerName: 'Met.no', keyResults: null,
-    keySources: null, placeNotFound: false, plugins: { available: true, list: [] }, pluginReads: {},
-    countdownReads: {}, countdownWaits: {}, notifications: null };
+  var facts = { settings: {}, watchInfo: null, notices: list, providerName: 'OpenWeatherMap', keyResults: null,
+    keySources: null, place: null, plugins: { available: true, list: [] }, pluginReads: {},
+    countdownReads: {}, countdownWaits: {}, countdownUnheard: [], notifications: null };
   return {
     warnings: warnings.track(warnings.derive(facts), {}, now).list,
     lastFetchSuccess: JSON.stringify({ time: new Date(now - 26 * 3600 * 1000), id: 'metno', name: 'Met.no' }),

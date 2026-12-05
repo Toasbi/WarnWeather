@@ -152,3 +152,20 @@ test('renderConfirmModal: the title in the sheet header, the sentence, the fix f
   assert.doesNotMatch(bare, /data-confirm="action"|cfm-body/, 'no fix offered, no sentence: neither renders');
   assert.match(bare, /data-confirm="save">Keep going<\/button>/);
 });
+
+test('a page module marks the tabs that hold what it is about: the same dot, its note, never the Save dialog', () => {
+  E.hooks.onTabDots(function (ctx) {
+    return ctx.S.markB ? { b: '1 warning', a: ctx.tabOf('fixSheet') === 'a' ? '2 warnings' : '' } : {};
+  });
+  E.hooks.onTabDots(function (ctx) { return ctx.S.markB ? { b: 'later note' } : null; });
+  const marked = cxFor({ pick: 'ok', pickB: 'ok', hideB: false, markB: true });
+  assert.equal(E.renderTabBar(SCHEMA, 'a', marked), '<button class="tab on" data-tab="a" type="button" aria-current="page"'
+    + ' aria-label="Alpha (2 warnings)"><span class="tab-lbl">Alpha<span class="tab-dot solo" aria-hidden="true"></span>'
+    + '</span></button><button class="tab" data-tab="b" type="button" aria-label="Beta (1 warning)"><span class="tab-lbl">'
+    + 'Beta<span class="tab-dot solo" aria-hidden="true"></span></span></button>',
+  'tabOf names the tab whose sections hold a dialog; the first note given for a tab wins');
+  assert.match(E.renderTabBar(SCHEMA, 'a', cxFor({ pick: 'bad', pickB: 'ok', hideB: false, markB: true })),
+    /aria-label="Alpha \(Needs a fix\)"/, 'an attention row\'s note first');
+  assert.equal(E.findAttention(SCHEMA, marked), null, 'a mark is no attention: Save saves at once');
+  assert.doesNotMatch(E.renderTabBar(SCHEMA, 'a', cxFor({ pick: 'ok', pickB: 'ok', hideB: false })), /tab-dot/);
+});

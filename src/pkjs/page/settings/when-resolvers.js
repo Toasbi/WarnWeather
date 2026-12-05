@@ -12,8 +12,6 @@
 //    'High/low includes feels-like & dew point' gate: forecast-axis.js' own function, registered as is.
 //  - pollenSource: the Provider reads the pollen source args names (pollen-days.js sourceOf),
 //    so the pollen slot's and alert's dialogs describe only the source in use.
-//  - saverPastMidnight: the Battery saver hours run past midnight, so Today's high and low
-//    shows tomorrow's pair from their start (battery-saver.js, whose rule it copies).
 // Each gets (S, env, args): S is the showWhen context, the settings plus their env.
 // Under Node, blocks.js requires this file, so requiring blocks.js registers these too;
 // the webview concatenates it ahead of blocks.js (scripts/build-config-page.js APP_FILES).
@@ -120,40 +118,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.whenR
         return pollenDays.sourceOf(S.provider) === source;
     }
 
-    /**
-     * An hour the Battery saver stores, as battery-saver.js parseHour reads it: one that
-     * doesn't parse to 0..23 is the fallback.
-     * @param {*} value The stored hour ('0'..'23').
-     * @param {number} fallback The hour it stands for when it doesn't parse.
-     * @returns {number} 0..23.
-     */
-    function saverHour(value, fallback) {
-        var h = parseInt(value, 10);
-        return isNaN(h) || h < 0 || h > 23 ? fallback : h;
-    }
-
-    /**
-     * saverPastMidnight: the Battery saver is on and its hours wrap past midnight without
-     * ending at it, so from their start Today's high and low shows tomorrow's pair, marked
-     * (battery-saver.js isOpenPastMidnight, which status-lines.js highLowPair asks). The page
-     * doesn't load that watch-runtime module, so its rule is copied here, the hours clamped
-     * to its 22 and 7; test/page/settings/when-resolvers.test.js holds the two together.
-     * @param {Object} S Settings (the showWhen context).
-     * @returns {boolean}
-     */
-    function saverPastMidnight(S) {
-        if (!S.sleepNightEnabled) { return false; }
-        var start = saverHour(S.sleepStartHour, 22);
-        var end = saverHour(S.sleepEndHour, 7);
-        return start > end && end > 0;
-    }
-
     PConf.whenResolvers.register('lineRow', lineRow);
     PConf.whenResolvers.register('onDemandPlaced', onDemandPlaced);
     PConf.whenResolvers.register('defaultViewLacksOnDemand', defaultViewLacksOnDemand);
     PConf.whenResolvers.register('tempAxisLineDrawn', forecastAxis.tempAxisLineDrawn);
     PConf.whenResolvers.register('pollenSource', pollenSource);
-    PConf.whenResolvers.register('saverPastMidnight', saverPastMidnight);
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = {
@@ -161,8 +130,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.whenR
             lineRow: lineRow,
             onDemandPlaced: onDemandPlaced,
             defaultViewLacksOnDemand: defaultViewLacksOnDemand,
-            pollenSource: pollenSource,
-            saverPastMidnight: saverPastMidnight
+            pollenSource: pollenSource
         };
     }
 })();

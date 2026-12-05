@@ -111,6 +111,22 @@ test('the watch battery\'s Look and its text rows change the render signature', 
     renderSignature({ batterySlotSeparator: 'custom', batterySlotSeparatorCustom: '~' }));
 });
 
+// Today's high and low's separator, its custom text and its spaces are baked into its text,
+// so each of the catalog's keys for them forces the rebake (its Show unit is with the others).
+test('Today\'s high and low\'s separator rows change the render signature', () => {
+  const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+  const base = renderSignature({});
+  const changed = { highLowSlotSeparator: 'slash', highLowSlotSeparatorCustom: '~', highLowSlotSeparatorSpaced: true };
+  assert.deepEqual(Object.keys(changed), catalog.highLowSettingKeys(), 'every key the catalog lists is walked below');
+  Object.keys(changed).forEach((key) => {
+    assert.notEqual(renderSignature({ [key]: changed[key] }), base, key);
+  });
+  assert.notEqual(renderSignature({ highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '-' }),
+    renderSignature({ highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '~' }));
+  assert.notEqual(renderSignature({ highLowSlotSeparator: 'bar' }), renderSignature({ tempSlotSeparator: 'bar' }),
+    'never the Temperature\'s slot');
+});
+
 // The phone battery's Look is each slot's own, baked into that slot's icon id. Like the
 // countdown's date it is signed only while its slot shows the phone battery: the page writes
 // every slot's Look whether it is used or not, and an unused one must force no fetch.
@@ -169,12 +185,12 @@ test('the wind-direction toggles change the render signature', () => {
     renderSignature({ gustSlotDirection: true }));
 });
 
-// The six per-kind "Show unit" toggles decide whether the phone bakes the unit into the
+// The per-kind "Show unit" toggles decide whether the phone bakes the unit into the
 // slot text at all, so the same force-fetch rule applies: without them in the signature
 // a flip sits invisible until the next scheduled fetch. All six, not just the ones that
 // ship off — a user turning kph OFF has exactly the same right to see it now.
 const UNIT_KEYS = ['windSlotUnit', 'gustSlotUnit', 'pressureSlotUnit',
-  'countdownSlotUnit', 'tempSlotUnit', 'dewSlotUnit'];
+  'countdownSlotUnit', 'tempSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
 
 test('every Show unit toggle changes the render signature (forces a rebake)', () => {
   UNIT_KEYS.forEach((key) => {

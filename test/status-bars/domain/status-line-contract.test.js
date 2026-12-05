@@ -224,6 +224,31 @@ test('the city glyph bit is in lockstep with STATUS_ICON_CITY_GLYPH', () => {
   assert.equal(catalog.CITY_GLYPH, parseInt(m[1], 16));
 });
 
+// Today's high and low's marks, where the watch draws its triangles (status_text_marks.h): the
+// same bytes on both sides, and none another slot's text carries for its own below 0x20.
+test('the high and low\'s marks are in lockstep with status_line.h, clear of every other mark', () => {
+  const hexDefine = (text, name) => {
+    const m = text.match(new RegExp('#define\\s+' + name + '\\s+(0x[0-9A-Fa-f]+)'));
+    assert.ok(m, name + ' missing');
+    return Number(m[1]);
+  };
+  assert.equal(catalog.MARK_HIGH.length, 1);
+  assert.equal(catalog.MARK_LOW.length, 1);
+  assert.equal(catalog.MARK_HIGH.charCodeAt(0), hexDefine(header, 'STATUS_TEXT_MARK_HIGH'));
+  assert.equal(catalog.MARK_LOW.charCodeAt(0), hexDefine(header, 'STATUS_TEXT_MARK_LOW'));
+  assert.deepEqual([catalog.MARK_HIGH, catalog.MARK_LOW], ['\u0011', '\u0012']);
+  const direction = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', 'src', 'c', 'layers', 'status_row_direction.h'), 'utf8');
+  const windMax = hexDefine(direction, 'STATUS_DIR_SENTINEL_MAX');
+  const battery = require('../../../src/pkjs/status-bars/domain/battery-days.js');
+  [catalog.MARK_HIGH, catalog.MARK_LOW].forEach((mark) => {
+    const byte = mark.charCodeAt(0);
+    assert.ok(byte > windMax && byte < 0x1B, 'past the wind sentinel, before the time marks: ' + byte);
+    assert.notEqual(mark, catalog.ALT_SEP);
+    assert.notEqual(mark, battery.PCT_MARK);
+  });
+});
+
 test('STATUS_ICON_MAX names the highest icon id in the enum', () => {
   const ids = [...header.matchAll(/(STATUS_ICON_[A-Z_]+)\s*=\s*(\d+)/g)]
     .map(m => ({ name: m[1], value: Number(m[2]) }));

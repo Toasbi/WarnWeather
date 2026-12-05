@@ -1,0 +1,249 @@
+#include <stdio.h>
+#include <string.h>
+#include "c/appendix/status_text_marks.h"
+
+// Host tests for Today's high and low's triangles (appendix/status_text_marks.h, header-only):
+// which texts take the marks' path, the walk over a text's runs and marks, the triangles' size and
+// seat at the two fonts emery's status rows draw in, and the width the row measures a marked text
+// at (status_row.c status_row_text_w), its runs in a fake font. Only emery's status_row.c includes
+// the header (WW_HIGH_LOW), so every other watch's image is the same as without it.
+
+static int s_failures = 0;
+
+static void expect(const char *name, long got, long want) {
+    if (got != want) {
+        printf("FAIL %s: got %ld want %ld\n", name, got, want);
+        s_failures++;
+    }
+}
+
+static void expect_str(const char *name, const char *got, const char *want) {
+    if (strcmp(got, want) != 0) {
+        printf("FAIL %s: got \"%s\" want \"%s\"\n", name, got, want);
+        s_failures++;
+    }
+}
+
+#define HI "\x11"
+#define LO "\x12"
+
+// Only a text with a mark takes the new path: every other byte a slot's text carries, the control
+// bytes of the other slots included, leaves it measured and drawn in one piece, as before.
+static void which_texts(void) {
+    expect("the marks' bytes", STATUS_TEXT_MARK_HIGH * 0x100 + STATUS_TEXT_MARK_LOW, 0x1112);
+    expect("a high and low", status_text_has_mark(HI "21|" LO "12"), 1);
+    expect("tomorrow's", status_text_has_mark("\xC2\xBB" HI "8|" LO "2"), 1);
+    expect("a low alone", status_text_has_mark("12" LO), 1);
+    const char *const plain[] = {
+        "", "21", "21\xC2\xB0|18\xC2\xB0", "Frankfurt a. M.", "\xC2\xBB" "21/11", "--",
+        "12/30kph\x01", "12\x10", "83%\x1E|5d", "\x1E", "Partly cloudy\x1F" "PCLDY",
+        "Tide \x1B\x1C\x1D", "\x7F", "\xE2\x96\xB2" "21",
+    };
+    for (size_t i = 0; i < sizeof(plain) / sizeof(plain[0]); i++) {
+        char name[48];
+        snprintf(name, sizeof(name), "no mark in text %u", (unsigned)i);
+        expect(name, status_text_has_mark(plain[i]), 0);
+    }
+    for (int c = 1; c < 0x100; c++) {
+        char name[32];
+        snprintf(name, sizeof(name), "byte 0x%02X", c);
+        expect(name, status_text_is_mark((char)c), c == 0x11 || c == 0x12);
+    }
+}
+
+// The pieces of `text` as the walk hands them out, "^" for the high's mark and "v" for the low's,
+// runs in brackets, into `out`.
+static void pieces(const char *text, size_t cap, char *out, size_t out_cap) {
+    char run[32];
+    size_t at = 0;
+    int mark;
+    out[0] = '\0';
+    while ((mark = status_text_piece(text, &at, run, cap)) >= 0) {
+        size_t n = strlen(out);
+        if (mark == STATUS_TEXT_MARK_HIGH) { snprintf(out + n, out_cap - n, "^"); }
+        else if (mark == STATUS_TEXT_MARK_LOW) { snprintf(out + n, out_cap - n, "v"); }
+        else { snprintf(out + n, out_cap - n, "[%s]", run); }
+    }
+}
+
+static void walk(void) {
+    char got[96];
+    pieces(HI "21|" LO "12", 32, got, sizeof(got));
+    expect_str("a pair", got, "^[21|]v[12]");
+    pieces(HI "21\xC2\xB0 | " LO "12\xC2\xB0", 32, got, sizeof(got));
+    expect_str("spaced, with degrees", got, "^[21\xC2\xB0 | ]v[12\xC2\xB0]");
+    pieces("\xC2\xBB" HI "-5" LO "-12", 32, got, sizeof(got));
+    expect_str("tomorrow's, no separator", got, "[\xC2\xBB]^[-5]v[-12]");
+    pieces(HI LO, 32, got, sizeof(got));
+    expect_str("two marks", got, "^v");
+    pieces("Frankfurt a. M.", 32, got, sizeof(got));
+    expect_str("no mark: the whole text, one run", got, "[Frankfurt a. M.]");
+    pieces("", 32, got, sizeof(got));
+    expect_str("nothing", got, "");
+    // A run longer than the buffer is cut to it, and the walk still goes on past it.
+    pieces(HI "123456" LO "7", 4, got, sizeof(got));
+    expect_str("a run cut to the buffer", got, "^[123]v[7]");
+}
+
+// A triangle's pixels in its own box ('#' inked), its rows joined by '/', drawn from the row
+// helpers the way status_row.c fill_mark draws it.
+static const char *art(int content_h, bool up) {
+    static char out[160];
+    char grid[8][16];
+    const int h = status_mark_h(content_h);
+    const int w = status_mark_w(content_h);
+    memset(grid, '.', sizeof(grid));
+    for (int k = 0; k < h; k++) {
+        for (int c = 0; c < status_mark_row_w(k); c++) {
+            grid[status_mark_row_y(content_h, up, k)][status_mark_row_x(content_h, k) + c] = '#';
+        }
+    }
+    size_t n = 0;
+    for (int r = 0; r < h; r++) {
+        if (r) { out[n++] = '/'; }
+        memcpy(out + n, grid[r], (size_t)w);
+        n += (size_t)w;
+    }
+    out[n] = '\0';
+    return out;
+}
+
+// The triangles at Gothic 18 (the full tier's rows) and Gothic 24 (the top strip, and the compact
+// and none tiers' rows): their rows, columns, advance and seat, each inside the digits' cap box.
+// LOCKSTEP: test/page/layout/watch-text.test.js holds the settings page's triangles to the same
+// numbers and pixels.
+static void geometry(void) {
+    struct { int content_h, h, w, advance, top_up, top_down; } sizes[] = {
+        { 18, 4, 7, 9, 10, 11 },
+        { 24, 5, 9, 11, 14, 15 },
+    };
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        const int ch = sizes[i].content_h;
+        char name[64];
+        snprintf(name, sizeof(name), "Gothic %d rows", ch);
+        expect(name, status_mark_h(ch), sizes[i].h);
+        snprintf(name, sizeof(name), "Gothic %d columns", ch);
+        expect(name, status_mark_w(ch), sizes[i].w);
+        snprintf(name, sizeof(name), "Gothic %d advance", ch);
+        expect(name, status_mark_advance(ch), sizes[i].advance);
+        snprintf(name, sizeof(name), "Gothic %d top, up", ch);
+        expect(name, status_mark_top(ch, true), sizes[i].top_up);
+        snprintf(name, sizeof(name), "Gothic %d top, down", ch);
+        expect(name, status_mark_top(ch, false), sizes[i].top_down);
+        for (int up = 0; up <= 1; up++) {
+            const int top = status_mark_top(ch, up);
+            snprintf(name, sizeof(name), "Gothic %d %s: inside the cap box", ch, up ? "up" : "down");
+            expect(name, top >= status_ink_top(ch)
+                   && top + status_mark_h(ch) <= status_ink_top(ch) + status_cap_h(ch), 1);
+        }
+    }
+    // The pixels, as status_row.c fill_mark fills them row by row from the tip.
+    expect_str("Gothic 18, up", art(18, true), "...#.../..###../.#####./#######");
+    expect_str("Gothic 18, down", art(18, false), "#######/.#####./..###../...#...");
+    expect_str("Gothic 24, up", art(24, true),
+               "....#..../...###.../..#####../.#######./#########");
+    expect_str("Gothic 24, down", art(24, false),
+               "#########/.#######./..#####../...###.../....#....");
+}
+
+// status_row.c marked_piece over a fake font, 7 px a code point (as Gothic 18's digits advance):
+// a run measures its code points, a mark its advance at `content_h`. With a `room` (>= 0) it
+// draws as the row does: each piece that fits is noted in `drawn` with its pen, "^12 " for the
+// high's triangle at 12, "[21|]0 " for a run at 0, and the first that runs past the room is the
+// last, cut ("…" in a triangle's place), which ends the walk.
+typedef struct {
+    int content_h;
+    int room;          // -1: measure only
+    int measures;      // how many runs were measured
+    char drawn[128];
+} FakeRow;
+
+static int fake_piece(void *ctx, int mark, const char *run, int x) {
+    FakeRow *t = ctx;
+    int w;
+    if (mark) {
+        w = status_mark_advance(t->content_h);
+    } else {
+        int cps = 0;
+        for (const unsigned char *p = (const unsigned char *)run; *p; p++) {
+            if ((*p & 0xC0) != 0x80) { cps++; }
+        }
+        w = cps * 7;
+        t->measures++;
+    }
+    if (t->room < 0) { return w; }
+    const bool fits = x + w <= t->room;
+    size_t n = strlen(t->drawn);
+    if (!fits) {
+        snprintf(t->drawn + n, sizeof(t->drawn) - n, "cut[%s]%d", mark ? "\xE2\x80\xA6" : run, x);
+        return -1;
+    }
+    if (mark) {
+        snprintf(t->drawn + n, sizeof(t->drawn) - n, "%s%d ",
+                 mark == STATUS_TEXT_MARK_HIGH ? "^" : "v", x);
+    } else {
+        snprintf(t->drawn + n, sizeof(t->drawn) - n, "[%s]%d ", run, x);
+    }
+    return w;
+}
+
+static FakeRow s_row;
+
+// The width the row measures `text` at (no room: it measures only).
+static int width(const char *text, int content_h) {
+    char run[32];
+    memset(&s_row, 0, sizeof(s_row));
+    s_row.content_h = content_h;
+    s_row.room = -1;
+    return status_marked_walk(text, run, sizeof(run), fake_piece, &s_row);
+}
+
+// What the row draws of `text` in `room` px, as fake_piece notes it.
+static const char *drawn(const char *text, int content_h, int room) {
+    char run[32];
+    memset(&s_row, 0, sizeof(s_row));
+    s_row.content_h = content_h;
+    s_row.room = room;
+    status_marked_walk(text, run, sizeof(run), fake_piece, &s_row);
+    return s_row.drawn;
+}
+
+static void widths(void) {
+    // "21|" and "12" are 3 and 2 code points; each mark its triangle and a pad each side.
+    expect("a pair at Gothic 18", width(HI "21|" LO "12", 18), 9 + 21 + 9 + 14);
+    expect("its runs, measured once each", s_row.measures, 2);
+    expect("a pair at Gothic 24", width(HI "21|" LO "12", 24), 11 + 21 + 11 + 14);
+    expect("spaced, with degrees", width(HI "21\xC2\xB0 | " LO "12\xC2\xB0", 18), 9 + 42 + 9 + 21);
+    expect("tomorrow's", width("\xC2\xBB" HI "-5" LO "-12", 18), 7 + 9 + 14 + 9 + 21);
+    expect("marks alone", width(HI LO, 18), 18);
+    expect("their runs: none", s_row.measures, 0);
+    // A text without marks would be one run, measured whole in one call; the row never walks one
+    // (status_text_has_mark), and measures and draws it as before.
+    expect("no mark", width("Frankfurt", 18), 63);
+    expect("no mark: one measure", s_row.measures, 1);
+    expect("nothing", width("", 18), 0);
+}
+
+// Each piece at the pen the widths before it leave, and a text cut where its room ends.
+static void drawing(void) {
+    expect_str("the whole pair", drawn(HI "21|" LO "12", 18, 53), "^0 [21|]9 v30 [12]39 ");
+    expect_str("at Gothic 24", drawn(HI "21|" LO "12", 24, 57), "^0 [21|]11 v32 [12]43 ");
+    expect_str("the low's value cut", drawn(HI "21|" LO "12", 18, 52), "^0 [21|]9 v30 cut[12]39");
+    expect_str("the low's triangle cut", drawn(HI "21|" LO "12", 18, 38),
+               "^0 [21|]9 cut[\xE2\x80\xA6]30");
+    expect_str("no room", drawn(HI "21|" LO "12", 18, 0), "cut[\xE2\x80\xA6]0");
+}
+
+int main(void) {
+    which_texts();
+    walk();
+    geometry();
+    widths();
+    drawing();
+    if (s_failures) {
+        printf("%d status_text_marks failure(s)\n", s_failures);
+        return 1;
+    }
+    printf("status_text_marks: all passed\n");
+    return 0;
+}

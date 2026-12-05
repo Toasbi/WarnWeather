@@ -293,6 +293,12 @@ build/host/snooze_test
 # Only On demand's callers include it, so aplite never does.
 cc $CFLAGS test/c/status_short_text_test.c -o build/host/status_short_text_test
 build/host/status_short_text_test
+# Today's high and low's triangles (status_text_marks.h, header-only): which texts take the
+# marks' path (none but a high and low's), the walk over runs and marks, the triangles' rows and
+# seat at Gothic 18 and 24, and the width the row measures a marked text at. Only emery's
+# status_row.c includes it (WW_HIGH_LOW).
+cc $CFLAGS test/c/status_text_marks_test.c -o build/host/status_text_marks_test
+build/host/status_text_marks_test
 # The fixed Quiet Time / Bluetooth / snooze indicators, which only aplite's strip twin
 # (top_status_layer_aplite.c) still resolves; every other platform draws them as On
 # demand items.

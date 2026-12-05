@@ -471,6 +471,20 @@ also shows on the day before such a moon, with Tomorrow's mark left of the moon 
 The phone sends the day's picture and mark in the levels word (`status-wire.js`
 packWeatherLevels), and the watch draws them (`on_demand.h` od_moon_of). Not on aplite.
 
+**Today's high and low**:
+The status slot that shows the day's highest and lowest temperature, the high first. The phone
+puts a mark before each value (`status_line.h` STATUS_TEXT_MARK_HIGH and _LOW), and the watch
+draws a small filled triangle in its place, pointing up before the high and down before the low
+(`status_text_marks.h`), as do the settings page's pictures (`watch-text.js` markShape). Between
+them stands the slot's separator, the bar by default; its Show unit puts the degree after each
+value, off by default. A pair too long for its slot drops its spaces, then its units, then its
+separator (`status-pair.js` formatHighLow), so the units fit only a middle slot. Where the
+Battery saver's window runs past midnight, the slot shows tomorrow's pair, marked with ». It has
+no Short form, so a bar too crowded for it cuts it. On the Pebble Time 2 alone
+(`platform.js` isHighLowPlatform; the watch draws the triangles under `WW_HIGH_LOW`): a slot
+stored on another watch shows empty there.
+_Avoid_: high/low, min/max, day range (the payload's TEMP_DAY_RANGE).
+
 **Countdown alert**:
 An alert that counts down to a time a plugin on the phone serves: a timer's end, an event's
 start, a train's departure. It shows only while its Show when holds, in the first free slot of

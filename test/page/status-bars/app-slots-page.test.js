@@ -401,6 +401,25 @@ test('Calendars lists All, then the calendars the events come from, and the one 
   assert.equal(page.eventOptions(S, BASALT, { slotKey: SLOT, part: 'calendars' }).length, 4);
 });
 
+test('the page reads the Calendar\'s first 30 events, as the slot does: a calendar whose event comes after 20 others shows', async (t) => {
+  t.mock.method(Date, 'now', () => NOON);
+  userData(t, {});
+  const shifts = Array.from({ length: 20 }, (_, i) => calendarEvent('Shift ' + i, NOON + (i + 1) * 10 * MIN,
+    NOON + (i + 2) * 10 * MIN, 'Work'));
+  const asked = phoneLine(t, () => ({ at: NOON, instances: shifts.concat([calendarEvent('Gym', NOON + 5 * 60 * MIN,
+    NOON + 6 * 60 * MIN, 'Home')]) }));
+  const S = eventSettings({ nextEventCalendars: 'Home' });
+  eventDialog(S);
+  await answered();
+  assert.equal(asked.length, 1);
+  assert.deepEqual(page.eventOptions(S, BASALT, { slotKey: SLOT, part: 'calendars' }),
+    [['All', ''], ['Work', 'Work'], ['Home', 'Home']], 'Home\'s event, the 21st, names it');
+  assert.ok(eventDialog(S).indexOf('Gym') !== -1, 'the chips show Home\'s next event');
+  const value = require('../../../src/pkjs/status-bars/domain/plugin-values.js').sourceOf({ plugin: CALENDAR,
+    id: 'calendar/event/name' });
+  assert.equal(pvPage.entriesOf(value).length, 16, 'a Plugin value slot of the same item: its 16 places still');
+});
+
 test('the Next event\'s card when the Calendar can\'t be read, and when no event is coming up', async (t) => {
   t.mock.method(Date, 'now', () => NOON);
   userData(t, { plugins: LISTED });
@@ -722,6 +741,50 @@ test('Show picks a room\'s lights: Select by and the places, each as text; the L
       + 'Exact item.']);
 });
 
+test('Show picked after a room starts at the first: the whole home, a light or a device, never the room\'s place', async (t) => {
+  t.mock.method(Date, 'now', () => NOW);
+  userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });
+  phoneLine(t, (message) => HOME_READS[message.item]);
+  const S = homeSettings();
+  showHome(S, 'roomLights');
+  assert.equal(page.placePicked(SLOT + '/p2', S), true);
+  assert.equal(stored(S), HUE + '!home/room_lights/on!2', 'the 2nd room');
+  showHome(S, 'anyLight');
+  assert.equal(stored(S), HUE + '!home/home_lights/on!1', 'the whole home, which has one entry');
+  showHome(S, 'roomLights');
+  homeDialog(S);
+  await answered();
+  assert.equal(page.placePicked(SLOT + '/ir2', S), true);
+  assert.equal(stored(S), HUE + '!home/room_lights/on!=r2=Kitchen', 'Exact item: the Kitchen');
+  showHome(S, 'light');
+  assert.equal(stored(S), HUE + '!home/light/on!1', 'a light: the Kitchen\'s id is no light\'s');
+  showHome(S, 'deviceOn');
+  assert.equal(page.placePicked(SLOT + '/p3', S), true);
+  showHome(S, 'locked');
+  assert.equal(stored(S), GOOGLE_HOME + '!home/device/locked!3', 'the same device, another of its values');
+});
+
+test('a slot whose values no Show reads shows Custom, which can\'t be picked, until you select a choice', (t) => {
+  userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });
+  phoneLine(t, (message) => HOME_READS[message.item]);
+  const own = HUE + '!home/light/on!2~' + HUE + '!home/light/brightness!2';
+  const S = PConf.engine.hydrate(schema, { [SLOT]: 'smartHome', [KEYS.text]: 'Lamp {1} {2}', [KEYS.values]: own },
+    BASALT);
+  page.settle({ S });
+  assert.equal(S[SLOT + page.LEAD_PART], '', 'none of the choices: moved from a Plugin value slot, its own');
+  assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }).slice(0, 2),
+    [['Custom', '', { disabled: true }], ['Any light on', 'anyLight']]);
+  assert.equal(page.leadHint(S, BASALT, { slotKey: SLOT }), 'The slot keeps its own text until you select one.');
+  const html = homeDialog(S);
+  assert.ok(html.indexOf('aria-label="Show: Custom"') !== -1, 'the row shows none of the choices');
+  assert.deepEqual([S[SLOT + page.LEAD_PART], S[KEYS.text], stored(S)], ['', 'Lamp {1} {2}', own],
+    'drawn, the slot keeps its own');
+  showHome(S, 'light');
+  assert.deepEqual([S[KEYS.text], stored(S), S[SLOT + page.LEAD_PART]], ['{1}', HUE + '!home/light/on!2', 'light'],
+    'a choice picked: its value, of the same light');
+  assert.equal(page.leadOptions(S, BASALT, { slotKey: SLOT })[0][0], 'Any light on', 'no Custom once a choice shows');
+});
+
 test('Show picks a value of Google Home\'s: its Look, its device read as the phone reads it, its Updates', async (t) => {
   t.mock.method(Date, 'now', () => NOW);
   userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });
@@ -744,6 +807,39 @@ test('Show picks a value of Google Home\'s: its Look, its device read as the pho
   showHome(S, 'locked');
   assert.deepEqual([stored(S), S[KEYS.look], S[KEYS.icon]], [GOOGLE_HOME + '!home/device/locked!1', 'icon', 'switch'],
     'an on or off value again: the Icon look with the Switch');
+});
+
+test('a slot that took its start before the phone listed its plugins takes it again once they come, untouched', (t) => {
+  const ud = {};
+  userData(t, ud);
+  let S = homeSettings();
+  assert.equal(stored(S), HUE + '!home/home_lights/on!1', 'no list yet: the app\'s own start, Any light on');
+  page.settle({ S });
+  assert.equal(stored(S), HUE + '!home/home_lights/on!1', 'still no list: as it was');
+  ud.plugins = LISTED.concat([GOOGLE_HOME_LISTED]);
+  page.settle({ S });
+  assert.deepEqual([S[KEYS.text], stored(S), S[SLOT + page.LEAD_PART], S[KEYS.look], S[KEYS.icon]],
+    ['{1}', GOOGLE_HOME + '!home/device/on!1', 'deviceOn', 'icon', 'switch'], 'Google Home alone: Device on');
+  ud.plugins = LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]);
+  page.settle({ S });
+  assert.equal(stored(S), GOOGLE_HOME + '!home/device/on!1', 'once: a later list changes nothing');
+
+  const picked = {};
+  userData(t, picked);
+  S = homeSettings();
+  showHome(S, 'roomLights');
+  picked.plugins = LISTED.concat([GOOGLE_HOME_LISTED]);
+  page.settle({ S });
+  assert.equal(stored(S), HUE + '!home/room_lights/on!1', 'a Show you picked meanwhile stays');
+
+  const look = {};
+  userData(t, look);
+  S = homeSettings();
+  S[KEYS.look] = 'both';
+  look.plugins = LISTED.concat([GOOGLE_HOME_LISTED]);
+  page.settle({ S });
+  assert.deepEqual([stored(S), S[KEYS.look]], [GOOGLE_HOME + '!home/device/on!1', 'both'],
+    'a Look you picked stays, with the start the phone serves');
 });
 
 test('the Smart home slot offers what the phone\'s plugins serve, and says where to get them where it has neither', (t) => {
