@@ -3627,6 +3627,40 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       focusInModal(focus);
     }
     /**
+     * Ask before an action runs (PConf.actions.<id>.ask: title, body, actionLabel,
+     * confirmLabel), in the shared confirm dialog: its action button runs the action, the other
+     * keeps everything as it is. Either way the dialog closes, the page draws again and focus
+     * goes back to the action's button, or to where the action names ({focus}).
+     * @param {Function} fn The action.
+     * @param {string} act Its id, the button's data-action.
+     * @param {?string} arg The button's data-action-arg.
+     * @returns {boolean} Whether the dialog opened: false on a page that cannot open a
+     *   <dialog>, where the caller runs the action at once.
+     */
+    function askAction(fn, act, arg) {
+      var opened = true;
+      askFirst({
+        title: fn.ask.title,
+        body: fn.ask.body,
+        actionLabel: fn.ask.actionLabel,
+        confirmLabel: fn.ask.confirmLabel,
+        trigger: '[data-action="' + act + '"]',
+        /**
+         * Its action button runs the action before the dialog closes, so the page draws the
+         * action's settings as it closes.
+         * @param {string} which 'action' | 'save'.
+         * @returns {void}
+         */
+        choose: function (which) {
+          var done = which === 'action' ? fn(arg, S, ENV, defaultAsStored) : null;
+          var focus = done && done.focus;
+          closeModal(Boolean(focus));
+          if (focus) { refocus(focus); }
+        }
+      }, ['[data-confirm="save"]'], function () { opened = false; });
+      return opened;
+    }
+    /**
      * Put every setting back as the page held it once ready (restoreState keeps S the same
      * object), stamps aside; let the page modules drop what they hold beside the settings
      * (PConf.hooks.onRevert: an Undo would write a deleted thing's settings back), repaint, and
@@ -3885,14 +3919,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       if ((t = e.target.closest('[data-action]'))) {
         var act = t.getAttribute('data-action');
+        var arg = t.getAttribute('data-action-arg');
+        var fn = PConf.actions[act];
+        // An action that asks first (fn.ask), tapped in the tab body, waits for the shared
+        // confirm dialog (askAction). Inside an open dialog, or where the page cannot open a
+        // <dialog>, it runs at once.
+        if (fn && fn.ask && !sheet && askAction(fn, act, arg)) { return true; }
         // Actions receive (arg, S, ENV, defaultAsStored); returning true asks for
         // a re-render (e.g. resetThresholds rewrites several keys), {focus: [selectors]}
         // for one with focus on the first match (refocus): the stand-in for the button the
         // re-render took away, and {back: true} for one that ends what the dialog on top is
         // about (a value's Remove value): that dialog steps back, as its ‹ does. Legacy
         // actions ignore all of it.
-        var done = PConf.actions[act]
-          ? PConf.actions[act](t.getAttribute('data-action-arg'), S, ENV, defaultAsStored) : null;
+        var done = fn ? fn(arg, S, ENV, defaultAsStored) : null;
         if (done && done.back && sheetIs('edit')) {
           popDialog();
           return true;

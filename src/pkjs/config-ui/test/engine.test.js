@@ -2687,6 +2687,46 @@ test('boot(): an action that answers back steps back out of the dialog it ran in
   assert.equal(r.modal.innerHTML, '', 'out of the first, onto the page');
 });
 
+// An action that asks first (PConf.actions.<id>.ask) waits for the shared confirm dialog when
+// tapped in the tab body: its action button runs it, the other keeps everything, and focus goes
+// back to the button. Inside an open dialog, or without a <dialog>, it runs at once.
+test('boot(): an action that asks first runs only from the confirm dialog\'s action button', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'button', action: 'wipe', label: 'Wipe' },
+      { type: 'sheet', sheetId: 'd', label: 'D' }] },
+    { sheetOnly: true, sheetId: 'd', title: 'D', items: [
+      { type: 'button', action: 'wipe', label: 'Wipe here' }] }] }] };
+  const prelude = 'PConf.actions.wipe = function (arg, S) { S.wiped = (S.wiped || 0) + 1; return true; };'
+    + ' PConf.actions.wipe.ask = { title: "Wipe it?", body: "Everything goes.",'
+    + ' actionLabel: "Wipe", confirmLabel: "Cancel" };';
+  const focused = [];
+  const r = bootWithCapturedListeners(schema, {}, { dialog: true, prelude,
+    docQuery: (sel) => ({ focus: () => { focused.push(sel); } }) });
+  clickMatching(r.listeners.click, '[data-action]', { 'data-action': 'wipe' });
+  assert.equal(r.getValue('wiped'), undefined, 'a tap only asks');
+  assert.match(r.modal.innerHTML, /Wipe it\?/);
+  assert.match(r.modal.innerHTML, /<p class="cfm-body">Everything goes\.<\/p>/);
+  assert.match(r.modal.innerHTML, /data-confirm="action">Wipe</);
+  assert.match(r.modal.innerHTML, /data-confirm="save">Cancel</);
+  tapConfirm(r, 'save');
+  assert.equal(r.getValue('wiped'), undefined, 'Cancel keeps everything');
+  assert.equal(r.modal.innerHTML, '', 'and closes the dialog');
+  assert.deepEqual(focused, ['[data-action="wipe"]'], 'focus goes back to the button');
+  clickMatching(r.listeners.click, '[data-action]', { 'data-action': 'wipe' });
+  tapConfirm(r, 'action');
+  assert.equal(r.getValue('wiped'), 1, 'the action button runs it once');
+  assert.equal(r.modal.innerHTML, '', 'and closes the dialog');
+  assert.deepEqual(focused, ['[data-action="wipe"]', '[data-action="wipe"]']);
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'd' });
+  clickMatching(r.modalListeners.click, '[data-action]', { 'data-action': 'wipe' });
+  assert.equal(r.getValue('wiped'), 2, 'inside an open dialog it runs at once');
+  assert.ok(r.modal.innerHTML.indexOf('Wipe here') !== -1 && !/Wipe it\?/.test(r.modal.innerHTML),
+    'and the dialog stays');
+  const plain = bootWithCapturedListeners(schema, {}, { prelude });
+  clickMatching(plain.listeners.click, '[data-action]', { 'data-action': 'wipe' });
+  assert.equal(plain.getValue('wiped'), 1, 'a page without <dialog> runs it at once');
+});
+
 // Edit sheets are full-screen dialogs now: × and Done are the ways out (Escape too, see
 // above). The bottom-sheet dismissals are gone by design — a full-screen dialog has no
 // backdrop to tap, and a downward drag is no way to throw away (or keep) its changes.

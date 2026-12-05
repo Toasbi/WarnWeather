@@ -997,6 +997,22 @@ element that matches, in the open dialog first, then in the tab body. One that e
 dialog on top is about (a value's Remove value) returns `{back: true}`: that dialog steps back,
 as its ‹ does.
 
+An action that is hard to take back asks first: give it an `ask` object, and a tap on its button
+in the tab body opens the shared confirm dialog (the one Revert uses) instead of running it. The
+dialog's action button runs the action and the other button keeps everything as it is. Either
+way the dialog closes, the page draws again, and focus goes back to the first button with the
+action's id (or to where the action's `{focus}` names). Inside an open dialog, or on a page that
+cannot open a `<dialog>`, the action runs at once.
+
+```js
+PConf.actions.resetStatusSlots.ask = {
+  title: 'Reset status bars to defaults?',   // the dialog's title
+  body: '…',                                 // what the action changes and what it leaves
+  actionLabel: 'Reset',                      // runs the action
+  confirmLabel: 'Cancel'                     // closes the dialog, changing nothing
+};
+```
+
 Copy can carry the same dispatch inline: a section `intro`, a hint or a `staticText` may hold
 `<button type="button" class="txt-link" data-action="resetThresholds">…</button>`, drawn as a
 link in the copy's own font (`.txt-link`). A tab link has the same markup with
