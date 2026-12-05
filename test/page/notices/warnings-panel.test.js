@@ -17,6 +17,7 @@ const texts = require('../../../src/pkjs/notices/domain/warning-texts.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { MIN, keptValue, keptEvent } = require('../../helpers/countdown-fixtures.js');
 const { nextTap } = require('../../../src/pkjs/config-ui/test/fake-history.js');
@@ -508,6 +509,34 @@ test('the page: the tab holding what to fix keeps its dot, OK\'d or not, until i
   assert.ok(status().indexOf('tab-dot') !== -1, 'OK\'d: still to fix');
   assert.equal(page([ITEM], { provider: 'dwd', statusTopMid: 'empty' }).p.tabs.innerHTML.indexOf('tab-dot'), -1,
     'the slot holds no value now: nothing to fix');
+});
+
+test('the page: an app slot\'s warning opens the slot\'s own dialog, its card at the top, the dot on its tab', () => {
+  const app = appSlots.appOf('stock');
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const built = appSlots.build(app, Object.assign(appSlots.startChoice(app),
+    { place: { position: 0, id: 'AAPL', name: 'Apple Inc.' } }));
+  const stock = { provider: 'dwd', statusTopMid: 'stock', [keys.text]: built.text,
+    [keys.values]: pluginSlots.formatValues(built.values) };
+  const sheet = catalog.editSheet('stock', 'statusTopMid');
+  const dot = (p) => /<button class="tab[^"]*" data-tab="watch"[^>]*>/.exec(p.tabs.innerHTML)[0];
+  const { p, icon, list } = page([ITEM], stock);
+  assert.ok(dot(p).indexOf('aria-label="Status bars (1 warning)"') !== -1, dot(p));
+  icon.onclick();
+  tap(list(), { 'data-warn-sheet': sheet });
+  assert.ok(p.modal.innerHTML.indexOf('id="esheet-ttl-' + sheet + '"') !== -1, 'the Stock slot\'s dialog');
+  assert.ok(p.modal.innerHTML.indexOf('<div class="warn-card warn-in" data-warning="itemGone:statusTopMid:0">'
+    + '<div class="warn-ttl">Apple Inc. isn’t in Stocks anymore</div><div class="warn-body">This slot shows <b>--</b> '
+    + 'on your watch until you select another stock.</div></div>') !== -1, 'its card at the top');
+  const gone = page([Object.assign({}, ITEM, { id: 'pluginGone:statusTopMid:0', kind: 'pluginGone' })], stock,
+    { userData: { plugins: [] } });
+  assert.ok(dot(gone.p).indexOf('aria-label="Status bars (1 warning)"') !== -1, 'Stocks gone: the dot too');
+  gone.icon.onclick();
+  assert.equal(gone.list().children[0].innerHTML.indexOf('data-warn-sheet'), -1,
+    'no fix: installing Stocks again is done in the Pebble app');
+  gone.p.openEditSheet(sheet);
+  assert.ok(gone.p.modal.innerHTML.indexOf('on your phone. To show share prices here, install Stocks') !== -1);
+  assert.equal(gone.p.modal.innerHTML.indexOf('warn-in'), -1, 'the dialog says where to get it, on its own');
 });
 
 test('the page: Back closes the list, as its × does', async () => {

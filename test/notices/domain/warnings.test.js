@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const warnings = require('../../../src/pkjs/notices/domain/warnings.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
 const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const keyResult = require('../../../src/pkjs/weather/domain/keys/key-result.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
@@ -197,7 +198,8 @@ test('a Plugin value slot warns of its entry gone from its plugin\'s list, its p
   const of = (code, list) => warnings.derive(facts({ settings: settings, pluginReads: readOf(value(), code),
     plugins: { available: true, list: list || [STOCKS] } }));
   assert.deepEqual(of('NOT_LISTED'), [{ id: 'itemGone:statusTopMid:0', kind: 'itemGone', slot: 'statusTopMid',
-    value: 0, ref: fingerprint(keyOf(value())), from: 1000 }], 'from the read that found it');
+    value: 0, ref: fingerprint(STOCKS + '/finance/stock/AAPL'), from: 1000 }],
+  'from the read that found it; the entry it is about, as a fingerprint');
   assert.deepEqual(ids(of('PERMISSION_DENIED')), ['pluginRefused:statusTopMid:0']);
   assert.deepEqual(ids(of(null, ['00000000-1111-2222-3333-444444444444'])), ['pluginGone:statusTopMid:0'],
     'the phone lists plugins, Stocks not among them');
@@ -239,6 +241,61 @@ test('a slot of the Pebble app\'s own plugin, or of a complication, is read live
   const own = value({ source: OWN, path: 'weather/today/high', id: '', name: '', position: 1 });
   assert.deepEqual(ids(warnings.derive(facts({ settings: slot('statusTopMid', [own]), pluginReads: readOf(own,
     'PERMISSION_DENIED'), plugins: { available: true, list: [] } }))), []);
+});
+
+/**
+ * @param {string} slotKey A slot. @param {string} code An app slot's item code.
+ * @param {Object} [choice] What its dialog picks (app-slots.js Choice): the app's start by default.
+ * @returns {Object} Settings: the slot holds the app, with the text and values the choice writes.
+ */
+function appSlot(slotKey, code, choice) {
+  const app = appSlots.appOf(code);
+  const built = appSlots.build(app, Object.assign(appSlots.startChoice(app), choice || {}));
+  const keys = catalog.pluginValueKeys(slotKey);
+  return { [slotKey]: code, [keys.text]: built.text, [keys.values]: pluginSlots.formatValues(built.values) };
+}
+
+/**
+ * @param {Object} settings Settings. @param {string} slotKey A slot. @param {?string} code The last read's code.
+ * @returns {Object} The read records: each of the slot's values read with that code.
+ */
+function readsOf(settings, slotKey, code) {
+  return Object.assign({}, ...pluginSlots.slotOf(settings, slotKey).values.map((v) => readOf(v, code)));
+}
+
+/** Apple Inc., as the Stock slot's dialog picks it by the exact item. */
+const AAPL = { position: 0, id: 'AAPL', name: 'Apple Inc.' };
+
+test('an app slot warns once of its app gone or refused, or its entry gone, however many of its values read it', () => {
+  const stock = appSlot('statusTopMid', 'stock', { place: AAPL });
+  const of = (code, list, settings) => warnings.derive(facts({ settings: settings || stock,
+    pluginReads: readsOf(settings || stock, 'statusTopMid', code), plugins: { available: true, list: list } }));
+  assert.equal(pluginSlots.slotOf(stock, 'statusTopMid').values.length, 2, 'the ticker and today\'s change');
+  assert.deepEqual(of('NOT_LISTED', [appSlots.STOCKS]), [{ id: 'itemGone:statusTopMid:0', kind: 'itemGone',
+    slot: 'statusTopMid', value: 0, ref: fingerprint(appSlots.STOCKS + '/finance/stock/AAPL'), from: 1000 }]);
+  assert.deepEqual(ids(of('PERMISSION_DENIED', [appSlots.STOCKS])), ['pluginRefused:statusTopMid:0']);
+  assert.deepEqual(ids(of(null, [STOCKS])), ['pluginGone:statusTopMid:0'],
+    'the phone lists plugins, Stocks not among them');
+  const price = appSlot('statusTopMid', 'stock', { show: 'priceAlone', place: AAPL });
+  assert.equal(of('NOT_LISTED', [appSlots.STOCKS], price)[0].ref, of('NOT_LISTED', [appSlots.STOCKS])[0].ref,
+    'another Show choice of the same stock: the same warning, not a new one');
+  assert.deepEqual(ids(warnings.derive(facts({ settings: { statusTopMid: 'stock' }, plugins: { available: true,
+    list: [STOCKS] } }))), ['pluginGone:statusTopMid:0'], 'just picked, with no values yet: it reads the app\'s start');
+});
+
+test('a Plugin value slot warns once of a plugin, and of each entry gone', () => {
+  const two = slot('statusTopMid', [value(), value({ id: 'MSFT', name: 'Microsoft' })]);
+  const of = (code, list) => ids(warnings.derive(facts({ settings: two, pluginReads: readsOf(two, 'statusTopMid', code),
+    plugins: { available: true, list: list || [STOCKS] } })));
+  assert.deepEqual(of(null, [OWN]), ['pluginGone:statusTopMid:0']);
+  assert.deepEqual(of('PERMISSION_DENIED'), ['pluginRefused:statusTopMid:0']);
+  assert.deepEqual(of('NOT_LISTED'), ['itemGone:statusTopMid:0', 'itemGone:statusTopMid:1'], 'two stocks gone: two');
+});
+
+test('the Next event reads the Pebble app\'s own Calendar, live: no slot warning of its own', () => {
+  const event = appSlot('statusTopMid', 'nextEvent');
+  assert.deepEqual(ids(warnings.derive(facts({ settings: event, pluginReads: readsOf(event, 'statusTopMid',
+    'PERMISSION_DENIED'), plugins: { available: true, list: [STOCKS] } }))), []);
 });
 
 test('a Pebble app that can\'t read plugins warns once, for the slots and the countdowns', () => {
