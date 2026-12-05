@@ -293,14 +293,18 @@
      * What a Next event slot draws now (app-slots.js drawnOf): its slot text and values with the
      * event it shows (pick) before it starts; the text While it's on shows while it's on (onCard);
      * an all-day event's name alone; nothing while none is to show: no text and no icon. Where the
-     * Calendar isn't read, the slot as it is with no readings ('--').
+     * Calendar isn't read, the slot as it is with no readings ('--'). A slot of its own words (one
+     * moved from a Plugin value slot) keeps them while its event is on and for an all-day event, as
+     * the Plugin value slot showed them.
      * @param {Object} slot What the slot shows (app-slots.js slotOf).
      * @param {?Object} reading Its list source's reading (plugin-values.js shownFrom: its list), or null.
      * @param {?Object} settings Settings: the rows (prefsOf).
      * @param {number} nowMs Now, in epoch ms.
+     * @param {boolean} [own] Whether the slot's text and values are its own, none of the Show
+     *   choices' (app-slots.js choiceOf).
      * @returns {{slot: Object, readings: Array<?Object>}}
      */
-    function drawn(slot, reading, settings, nowMs) {
+    function drawn(slot, reading, settings, nowMs, own) {
         var prefs = prefsOf(settings);
         var got = reading && Array.isArray(reading.list) ? pick(eventsOf(reading.list), prefs, nowMs) : undefined;
         if (got === undefined) { return { slot: slot, readings: slot.values.map(function () { return null; }) }; }
@@ -308,11 +312,11 @@
             return { slot: Object.assign({}, slot, { text: '', look: 'text' }),
                 readings: slot.values.map(function () { return NOTHING; }) };
         }
-        if (got.part === 'allDay') {
+        if (got.part === 'allDay' && !own) {
             return { slot: Object.assign({}, slot, { text: '{1}', values: [eventValue('name', '')] }),
                 readings: [got.event.values.name || null] };
         }
-        if (got.part === 'on' && got.event.end !== null && ON_TEXT[prefs.whileOn]) {
+        if (got.part === 'on' && !own && got.event.end !== null && ON_TEXT[prefs.whileOn]) {
             return onCard(slot, got.event, prefs.whileOn);
         }
         return { slot: slot, readings: slot.values.map(function (value) { return readingFor(value, got.event); }) };

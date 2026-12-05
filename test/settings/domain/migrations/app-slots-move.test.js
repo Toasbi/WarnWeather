@@ -90,20 +90,23 @@ test('a Tide slot that moves reads Tide as the Tide slot does, so the Updates Ti
   assert.deepEqual([stays[SLOT], stays.pluginValueEvery], ['pluginValue', TIDE + '=15'], 'no move, no change');
 });
 
-test('a calendar slot moves to the Next event where it shows the next event, which it then shows at any time', () => {
+test('a calendar slot moves to the Next event where it shows the next event, which it then shows as it did', () => {
   let blob = holding([CALENDAR + '!calendar/event/name!1', CALENDAR + '!calendar/event/starts_at!1!hm']);
   move(blob);
-  assert.deepEqual([blob[SLOT], blob.nextEventWindow], ['nextEvent', 'any'],
-    'the next event however far off, as the Plugin value slot showed it');
-  blob = holding([CALENDAR + '!calendar/event/name!1'], { nextEventWindow: '60' });
+  assert.deepEqual([blob[SLOT], blob.nextEventWindow, blob.nextEventAllDay], ['nextEvent', 'any', 'show'],
+    'the first event however far off, all day or not, as the Plugin value slot showed it');
+  blob = holding([CALENDAR + '!calendar/event/name!1'], { nextEventWindow: '60', nextEventAllDay: 'skip' });
   move(blob);
-  assert.deepEqual([blob[SLOT], blob.nextEventWindow], ['nextEvent', '60'], 'a window set stays');
-  [holding([CALENDAR + '!calendar/event/name!2']), holding([CALENDAR + '!calendar/event/name!=e-7=Dentist'])]
-    .forEach((stored) => {
-      const kept = Object.assign({}, stored);
-      assert.deepEqual(move(stored), { changed: false, send: false }, 'the event after next, or one exact event');
-      assert.deepEqual(stored, kept);
-    });
+  assert.deepEqual([blob[SLOT], blob.nextEventWindow, blob.nextEventAllDay], ['nextEvent', '60', 'skip'],
+    'the rows set stay');
+  [holding([CALENDAR + '!calendar/event/name!2']), holding([CALENDAR + '!calendar/event/name!=e-7=Dentist']),
+    holding([CALENDAR + '!calendar/event/location!1']),
+    holding([CALENDAR + '!calendar/event/name!1', CALENDAR + '!calendar/event/location!1'])].forEach((stored) => {
+    const kept = Object.assign({}, stored);
+    assert.deepEqual(move(stored), { changed: false, send: false },
+      'the event after next, one exact event, or a property the Next event doesn\'t read: ' + stored[KEYS_OF.values]);
+    assert.deepEqual(stored, kept);
+  });
 });
 
 test('a slot stays a Plugin value slot where its values are mixed, none, or no supported app\'s', () => {

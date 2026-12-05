@@ -283,7 +283,8 @@ function movePluginValueOntoValues(blob, ctx) {
  * @param {Array<?Object>} values A Plugin value slot's values (plugin-value-slots.js slotOf).
  * @returns {?string} The item code of the app slot that shows them (app-slots.js APPS): the one
  *   whose app reads every one of them (fits), all of one plugin, and for the Next event, which
- *   shows the next event alone, all of it (the first place, no exact event); null for none.
+ *   shows the next event alone and reads only some of its properties, all of it (the first place,
+ *   no exact event) and each a property it reads (APPS list); null for none.
  */
 function appSlotFor(values) {
     var plugins = values.map(function (value) { return value ? pluginSlots.pluginOf(value).toLowerCase() : ''; });
@@ -291,7 +292,7 @@ function appSlotFor(values) {
     return appSlots.codes().filter(function (code) {
         var app = appSlots.appOf(code);
         return appSlots.fits(app, values) && (!app.list || values.every(function (value) {
-            return value.position === 1 && !value.id;
+            return value.position === 1 && !value.id && app.list.indexOf(value.path.split('/')[2]) !== -1;
         }));
     })[0] || null;
 }
@@ -299,15 +300,17 @@ function appSlotFor(values) {
 /**
  * The third of 3.5.0's Plugin value steps (the owner's Q4, 5 Dec): a Plugin value slot whose values
  * all come from one app WarnWeather now gives a slot of its own (app-slots.js APPS: Stocks, Tide,
- * Netatmo Weather, Hue, Google Home and the Calendar) moves to that app's slot, keeping its values,
- * its text, its Look and its icon: the app's slot reads them where the Plugin value's did
- * (status-line-catalog.js pluginValueKeys). It stays where it holds no values, values of two
- * plugins (Hue's beside Google Home's too), one WarnWeather can't read, a complication's, a weather
- * plugin's, or one of an item the app's slot doesn't read (appSlotFor); and a calendar slot stays
- * where it shows an event after the next, or one exact event, which the Next event slot doesn't. A
- * calendar slot that moves takes the Next event's Time window Any time where none is set, so it
- * still shows the next event however far off. A Tide slot reads Tide at the app's own rhythm, which
- * no row sets (app-slots.js fixedEvery), so the Updates the plugin had goes.
+ * Netatmo Weather, Hue, Google Home and the Calendar) moves to that app's slot, keeping what it
+ * showed: its values, its text, its Look and its icon, which the app's slot reads where the Plugin
+ * value's did (status-line-catalog.js pluginValueKeys). It stays where it holds no values, values of
+ * two plugins (Hue's beside Google Home's too), one WarnWeather can't read, a complication's, a
+ * weather plugin's, or one of an item the app's slot doesn't read (appSlotFor); and a calendar slot
+ * stays where it shows an event after the next, one exact event, or a property of an event the Next
+ * event doesn't read (its location), which the Next event slot doesn't show. A calendar slot that
+ * moves takes the Next event's Time window Any time and All-day events Show where none is set, so it
+ * still shows the first event however far off, all day or not; and with its own words, it keeps
+ * them while its event is on (next-event.js drawn). A Tide slot reads Tide at the app's own rhythm,
+ * which no row sets (app-slots.js fixedEvery), so the Updates the plugin had goes.
  *
  * No send: an app slot bakes as the Plugin value slot did, of the same kind and Bold.
  *
@@ -325,6 +328,7 @@ function moveAppValuesIntoAppSlots(blob) {
         if (!code) { return; }
         blob[key] = code;
         if (code === 'nextEvent' && blob[nextEvent.KEYS.window] === undefined) { blob[nextEvent.KEYS.window] = 'any'; }
+        if (code === 'nextEvent' && blob[nextEvent.KEYS.allDay] === undefined) { blob[nextEvent.KEYS.allDay] = 'show'; }
         plugin = pluginSlots.pluginOf(values[0]).toLowerCase();
         if (appSlots.fixedEvery(plugin) !== null && Object.prototype.hasOwnProperty.call(everies, plugin)) {
             delete everies[plugin];

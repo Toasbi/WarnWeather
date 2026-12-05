@@ -107,8 +107,9 @@
             items: [nextEvent.ITEM],
             look: 'both', icon: 'calendar', every: undefined, pickBy: false, noun: 'event',
             list: nextEvent.PROPERTIES,
+            // A slot of its own words (one moved from a Plugin value slot) keeps them (ownWords).
             draw: function (slot, readings, settings, nowMs) {
-                return nextEvent.drawn(slot, readings[0] || null, settings, nowMs);
+                return nextEvent.drawn(slot, readings[0] || null, settings, nowMs, ownWords(APPS.nextEvent, slot));
             },
             // Each choice with the event still to start, whatever its time window (next-event.js).
             sample: function (slot, readings, settings, nowMs) {
@@ -328,6 +329,16 @@
         };
         var show = app.shows.filter(same)[0];
         return { show: show ? show.id : '', place: place, decimals: decimals };
+    }
+
+    /**
+     * @param {Object} app An app (APPS).
+     * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
+     * @returns {boolean} Whether its text and values are its own, none of the app's Show choices'
+     *   (choiceOf): one moved from a Plugin value slot, which shows them as it did.
+     */
+    function ownWords(app, slot) {
+        return choiceOf(app, slot).show === '';
     }
 
     /**

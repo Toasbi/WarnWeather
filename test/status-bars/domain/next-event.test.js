@@ -193,6 +193,18 @@ test('the slot as the watch writes it: the event before it starts, its While it\
   assert.ok(/ 30'$/.test(text) && text.length <= catalog.CAPS.MID_TEXT_MAX, 'a long name is cut, the time whole: ' + text);
 });
 
+test('a slot of its own words, moved from a Plugin value slot, keeps them while its event is on and for an all-day event', () => {
+  const keys = catalog.pluginValueKeys(SLOT);
+  const own = appSlots.slotOf({ [SLOT]: 'nextEvent', [keys.text]: 'Next: {1}',
+    [keys.values]: nextEvent.CALENDAR + '!calendar/event/name!1' }, SLOT);
+  const dentist = event('Dentist', NOW + 30 * MIN, { end: NOW + HOUR });
+  assert.equal(onWatch(own, listOf(dentist)), 'Next: Dentist');
+  assert.equal(onWatch(own, listOf(dentist), {}, NOW + 30 * MIN), 'Next: Dentist', 'on: its own words, not Time left');
+  const holiday = event('Holiday', Date.UTC(2026, 11, 5), { allDay: true });
+  assert.equal(onWatch(own, listOf(holiday), rows({ allDay: 'show' })), 'Next: Holiday', 'an all-day event in them too');
+  assert.equal(onWatch(own, listOf(holiday)), '', 'none to show: empty, as any Next event slot');
+});
+
 test('the event the Show chips show: the first still to start, of its calendar, whatever its window', () => {
   const on = event('Dentist', NOW - HOUR, { end: NOW + HOUR });
   const holiday = event('Holiday', Date.UTC(2026, 11, 5), { allDay: true });
