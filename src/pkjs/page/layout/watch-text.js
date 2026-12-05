@@ -245,7 +245,7 @@
     }
 
     var api = { font: font, width: width, fit: fit, line: line, inBox: inBox, ensureStyle: ensureStyle,
-        markShape: markShape };
+        markShape: markShape, hasMark: hasMark };
     if (NODE) { module.exports = api; }
     if (typeof window !== 'undefined') { window.WatchText = api; }
 })();

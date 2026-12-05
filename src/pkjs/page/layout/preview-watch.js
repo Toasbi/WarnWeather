@@ -558,9 +558,12 @@
             // glyph without it (status_row_layout.h status_slot_icon_w).
             var drawing = glyph ? null : drawingAt(c.drawing, iconH, fam);
             var batteryW = c.text ? BATTERY.w - BATTERY.lane : BATTERY.w;
-            slots[at[c.pos]] = { label: c.text || '', alt: c.alt, glyph: glyph, icon: icon, drawing: drawing,
-                iw: glyph ? batteryW : (drawing ? drawing.w : (icon ? iconH : 0)), tw: c.text ? WT.width(ch, false, c.text) : 0,
-                sw: c.arrow ? arrowW : 0, aw: c.alt ? WT.width(ch, false, c.alt) : -1, own: Boolean(c.own) };
+            // A bold slot measures in the bold face, as the watch measures it in the font it draws
+            // it in (status_row.c measure_slot).
+            var bold = Boolean(c.bold);
+            slots[at[c.pos]] = { label: c.text || '', alt: c.alt, bold: bold, glyph: glyph, icon: icon, drawing: drawing,
+                iw: glyph ? batteryW : (drawing ? drawing.w : (icon ? iconH : 0)), tw: c.text ? WT.width(ch, bold, c.text) : 0,
+                sw: c.arrow ? arrowW : 0, aw: c.alt ? WT.width(ch, bold, c.alt) : -1, own: Boolean(c.own) };
         });
         var swap = swapShortForms(cw, slots);
         slots.forEach(function (it, i) {
@@ -589,7 +592,10 @@
     /**
      * The text each slot of a bar shows on the watch, short forms swapped in where the watch
      * swaps them: on the first screen showing the bar (spec), in its row's font and width.
-     * The status bar pictures on the Status bars tab print these.
+     * The status bar pictures on the Status bars tab print these, in the page's own type,
+     * which cuts a text too long for its cell with its own ellipsis; a text with Today's high
+     * and low's marks comes cut where the watch cuts it (watch-text.js fit), which never cuts
+     * a triangle.
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {string} bar The bar. @param {?Object} spec The screen showing it (null: none).
      * @param {Array<Object>} bars Its slots (preview-status-bars.js barSlots).
@@ -603,10 +609,14 @@
                 && layoutView(spec, f, clockInk(S, f, Boolean(env && env.color === false))).tier === VC.TIER_FULL;
             ch = f ? (rowFull ? 18 : 24) : (rowFull ? 14 : 18);
         }
-        var slots = rowLayout(bars, barRowBox(bar, f, 0, 0).w - 2 * ROW_MARGIN, ch, rowIconH(bar === 'top', ch, Infinity), f,
-            PixelIcon.family(env)).slots;
+        var row = rowLayout(bars, barRowBox(bar, f, 0, 0).w - 2 * ROW_MARGIN, ch, rowIconH(bar === 'top', ch, Infinity), f,
+            PixelIcon.family(env));
         var out = { left: '', mid: '', right: '' };
-        ['left', 'mid', 'right'].forEach(function (pos, i) { if (slots[i]) { out[pos] = slots[i].label; } });
+        ['left', 'mid', 'right'].forEach(function (pos, i) {
+            var it = row.slots[i], p = row.placed[i];
+            if (!it) { return; }
+            out[pos] = p && WT.hasMark(it.label) ? WT.fit(ch, it.bold, it.label, Math.max(p.tw, 0)) : it.label;
+        });
         return out;
     }
 
@@ -641,7 +651,7 @@
             else if (it.drawing) { e += drawingOnRow(it.drawing, x, mid, cx.fg, fam === 'aplite'); }
             else if (it.icon) { e += iconAt(it.icon, x, mid, iconH, cx.fg); }
             var tx = x + it.iw + (it.iw > 0 && p.tw > 0 ? ICON_GAP : 0);
-            if (p.tw > 0) { e += WT.line(ch, false, tx, lineTop, cx.fg, WT.fit(ch, false, it.label, p.tw)); }
+            if (p.tw > 0) { e += WT.line(ch, it.bold, tx, lineTop, cx.fg, WT.fit(ch, it.bold, it.label, p.tw)); }
             if (it.sw > 0 && p.tw > 0) { e += arrowAt(tx + p.tw + ICON_GAP, mid, it.sw, cx.fg); }
         });
         return e;
