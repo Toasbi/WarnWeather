@@ -747,10 +747,15 @@ test('the alerts each occupy their own signature slot', () => {
   assert.equal(seen.size, thresholds.ALERT_KINDS.length * 2);
 });
 
-test('the rain alert look stays OUT of the render signature (it rides Clay)', () => {
+test('the rain alert look and its After a flick stay OUT of the render signature (they ride Clay)', () => {
   const base = renderSignature({});
   ['text', 'icon', 'minutes'].forEach((v) => {
     assert.equal(renderSignature({ rainAlertDisplay: v }), base, v);
+  });
+  ['keep', 'icon'].forEach((v) => {
+    assert.equal(renderSignature({ rainAlertFlick: v }), base, v);
+    assert.equal(renderSignature({ rainAlertFlick: v }, { platform: 'emery' }), renderSignature({}, { platform: 'emery' }),
+      v + ' on the Pebble Time 2');
   });
 });
 

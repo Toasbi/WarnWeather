@@ -13,6 +13,7 @@ global.localStorage = { getItem() { return null; }, setItem() {}, removeItem() {
 const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
 const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const statusWire = require('../../../src/pkjs/alerts/domain/status-wire.js');
 
 const persistC = readC('src/c/appendix/persist.c');
 const appMessageC = readC('src/c/appendix/app_message.c');
@@ -93,6 +94,21 @@ test('the cells: CLAY_OD_EXTRA_UINT8 is one byte per item, checked before the wr
   assert.ok(emeryOnly(appMessageC, 'handled |= handle_od_extra(iterator, &status_dirty);'));
   assert.equal(cEnum(thresholdH, 'THRESH_BAR_4'), OD.BLOB_BARS.length, 'bar 4 follows the blob\'s four');
   assert.equal(cDefine(thresholdH, 'THRESH_EXTRA_BAR_COUNT'), VC.EXTRA_BARS.length);
+});
+
+test('the rain alert\'s After a flick: bit 6 of the Rain item\'s extra byte, above the bars\' cells, read on emery alone', () => {
+  assert.equal(statusWire.OD_EXTRA_RAIN_FLICK_ICON_BIT, cDefine(thresholdH, 'THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT'));
+  assert.equal(statusWire.OD_EXTRA_RAIN_FLICK_ICON_BIT, 1 << 6);
+  assert.ok(statusWire.OD_EXTRA_RAIN_FLICK_ICON_BIT >= 1 << (2 * VC.EXTRA_BARS.length), 'clear of bars 4 to 6\'s cells');
+  assert.equal(cEnum(onDemandH, 'OD_RAIN'), OD.itemIndex('rain'), 'the Rain item\'s byte');
+  assert.match(thresholdH,
+    /return \(blob\[THRESH_SETTINGS_BYTES \+ OD_RAIN\] & THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT\) != 0;/,
+    'read off a row\'s scratch, behind the blob');
+  assert.ok(emeryOnly(thresholdH, '#define THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT'), 'behind PBL_PLATFORM_EMERY');
+  assert.ok(emeryOnly(thresholdH, 'status_threshold_rain_flick_icon('), 'its reader too');
+  // The bars' cells mask their 2 bits, so the bit never reads as a side.
+  assert.match(readC('src/c/appendix/status_threshold.c'),
+    /cell = \(blob\[THRESH_SETTINGS_BYTES \+ item\] >> \(2 \* \(bar - THRESH_BAR_4\)\)\) & 3;/);
 });
 
 test('the view word: bars 4 to 6 ride the row fields plus ext bits 11 and 12, read where the phone packs them', () => {

@@ -233,7 +233,11 @@ test('alertDays / alertNextDayMark: one reading each, with the defaults', () => 
 });
 
 test('rainAlert: owns the rain defaults — the text look, a 60 min window, replacing its slot', () => {
-  const dflt = { look: 'text', horizonMin: 60, replacesSlot: true };
+  const dflt = { look: 'text', horizonMin: 60, replacesSlot: true, flick: 'keep' };
+  // After a flick: Icon only where stored so, else Keep.
+  assert.equal(th.rainAlert({ rainAlertFlick: 'icon' }).flick, 'icon');
+  ['keep', 'Icon', true, null, 'toString'].forEach(v =>
+    assert.equal(th.rainAlert({ rainAlertFlick: v }).flick, 'keep', String(v)));
   // Replaces the slot: on unless stored false (a toggle stores booleans; anything else is
   // the default, as the blob packs it).
   assert.equal(th.rainAlert({ rainAlertReplacesSlot: false }).replacesSlot, false);

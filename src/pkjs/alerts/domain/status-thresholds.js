@@ -657,9 +657,12 @@
    * alert replaces by default, and it is the only alert that can — the metric alerts
    * always sit beside their slot). Whether the rain alert shows at all is its On demand
    * tick (on-demand.js placedAnywhere(settings, 'rain', env)), and radar mode 'off'
-   * silencing it is the Clay packer's fold (clay-payload.js).
+   * silencing it is the Clay packer's fold (clay-payload.js). Its After a flick
+   * (rainAlertFlick, Pebble Time 2) is 'icon' only where stored so, else 'keep'; it acts
+   * only while the look is Text, the look in which the rain alert is a big alert
+   * (docs/adr/0012-big-alerts-answer-a-flick.md).
    * @param {Object} settings Clay settings blob
-   * @returns {{look: string, horizonMin: number, replacesSlot: boolean}}
+   * @returns {{look: string, horizonMin: number, replacesSlot: boolean, flick: string}}
    */
   function rainAlert(settings) {
     var s = settings || {};
@@ -668,7 +671,8 @@
     return {
       look: Object.prototype.hasOwnProperty.call(RAIN_DISPLAY, look) ? look : 'text',
       horizonMin: isNaN(horizon) ? RAIN_HORIZON_DEFAULT_MIN : horizon,
-      replacesSlot: s.rainAlertReplacesSlot !== false
+      replacesSlot: s.rainAlertReplacesSlot !== false,
+      flick: s.rainAlertFlick === 'icon' ? 'icon' : 'keep'
     };
   }
 

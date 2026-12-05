@@ -223,12 +223,50 @@ static void extra_cell_tests(void) {
     expect("extra.line_bar5", status_threshold_bar_of_line(STATUS_LINE_BAR5), THRESH_BAR_5);
     expect("extra.line_bar6", status_threshold_bar_of_line(STATUS_LINE_BAR6), THRESH_BAR_6);
 }
+
+// emery: bit 6 of the Rain item's extra byte is the rain alert's After a flick, Icon when
+// set. It and the bars' cells never read each other's bits, and no other bit turns it on.
+static void rain_flick_tests(void) {
+    uint8_t blob[THRESH_SETTINGS_BYTES];
+    uint8_t extra[THRESH_OD_EXTRA_BYTES];
+    memset(blob, 0, sizeof(blob));
+    memset(extra, 0, sizeof(extra));
+    expect("flick.bit_pinned", THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT, 0x40);
+    expect("flick.default_keep", extra_rain_flick_of(blob, extra), 0);
+    extra[OD_RAIN] = THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT;
+    expect("flick.icon", extra_rain_flick_of(blob, extra), 1);
+    for (int bar = THRESH_BAR_4; bar <= THRESH_BAR_6; bar++) {
+        expect("flick.no_cell", extra_side_of(blob, extra, bar, OD_RAIN), OD_SIDE_NONE);
+    }
+    // Every cell of bars 4 to 6 on, both sides: the bit stays clear of them, and they of it.
+    extra[OD_RAIN] = (uint8_t)(OD_SIDE_RIGHT | (OD_SIDE_LEFT << 2) | (OD_SIDE_RIGHT << 4));
+    expect("flick.cells_keep", extra_rain_flick_of(blob, extra), 0);
+    extra[OD_RAIN] |= THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT;
+    expect("flick.cells_icon", extra_rain_flick_of(blob, extra), 1);
+    expect("flick.cell_bar4", extra_side_of(blob, extra, THRESH_BAR_4, OD_RAIN), OD_SIDE_RIGHT);
+    expect("flick.cell_bar5", extra_side_of(blob, extra, THRESH_BAR_5, OD_RAIN), OD_SIDE_LEFT);
+    expect("flick.cell_bar6", extra_side_of(blob, extra, THRESH_BAR_6, OD_RAIN), OD_SIDE_RIGHT);
+    // Bit 7, another item's bit 6 and the blob's own bytes never turn it on.
+    memset(extra, 0, sizeof(extra));
+    extra[OD_RAIN] = 0x80;
+    expect("flick.bit7", extra_rain_flick_of(blob, extra), 0);
+    for (int item = 0; item < OD_ITEM_COUNT; item++) {
+        if (item == OD_RAIN) { continue; }
+        memset(extra, 0, sizeof(extra));
+        extra[item] = 0xFF;
+        expect("flick.other_item", extra_rain_flick_of(blob, extra), 0);
+    }
+    memset(extra, 0, sizeof(extra));
+    memset(blob, 0xFF, sizeof(blob));
+    expect("flick.not_from_blob", extra_rain_flick_of(blob, extra), 0);
+}
 #endif
 
 int main(void) {
     on_demand_cell_tests();
 #if defined(PBL_PLATFORM_EMERY)
     extra_cell_tests();
+    rain_flick_tests();
 #endif
     on_demand_default_tests();
     battery_byte_tests();
