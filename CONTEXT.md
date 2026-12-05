@@ -479,10 +479,12 @@ plugins it counts from).
 
 **Big alert**:
 An alert whose text takes a lot of room, which a flick can shrink to its icon or dismiss: a
-countdown alert whose text names something (an event, a train's destination, a parcel's sender:
-`countdown-plugins.js` `flick`) while its card prints its text, and the rain alert in its Text
-look. Each bar reports the big alerts it shows (`status_row_flick_shown`). On emery only
-(`WW_ALERT_FLICK`, `docs/adr/0012-big-alerts-answer-a-flick.md`).
+countdown alert whose card prints a value that names something (an event, a train's
+destination, a parcel's sender: `countdown-settings.js` isBigAlert, for the plugins
+`countdown-plugins.js` `flick` marks), and the rain alert in its Text look. A card that prints
+only its times ("25'", "Parcel 2d") names nothing. Each bar reports the big alerts it shows
+(`status_row_flick_shown`). On emery only (`WW_ALERT_FLICK`,
+`docs/adr/0012-big-alerts-answer-a-flick.md`).
 _Avoid_: long alert, text alert.
 
 **After a flick**:
@@ -491,7 +493,10 @@ to it. Icon shrinks it to its icon and the screen stays; Keep lets that flick sw
 next flick in a row dismisses every big alert that showed at that flick, three flicks with
 *Double flick* on (layout.h `flick_route`). A shrunk or dismissed alert stays so until the next
 one, the next event for a countdown and the next spell of rain for the rain alert, through a
-relaunch too (`alert_flick.h`).
+relaunch too (`alert_flick.h`). Icon needs a card that draws an icon: on a card of text alone
+the watch gets Keep (`countdown-settings.js` flickOf). A crowded bar also takes an alert's
+shorter looks, down to its icon alone, but only while it lacks the room (`on_demand.c`, the
+make-room ladder); a flick's shrink is the user's and lasts until the next one.
 _Avoid_: hide, snooze (the Battery saver's word: its On demand item is `snooze`, and the radar
 snoozes in its hours).
 

@@ -15,8 +15,9 @@ left in one persist slot; the wire carries 0 B more.
 - A flick switches screens (`layout.h` `view_flick_accept`): a callback within 500 ms of the last
   accepted one is the same flick, and with Double flick a flick arms and the next one within 3 s
   switches. A face of one screen takes no tap events (`view_cycle_flickable`).
-- A countdown alert's entry has a 12 B head (ADR 0010). Byte 1 had two bits to spare: its fourth
-  slot code was never read (`countdown_slot` reads three). Byte 0's bit 7 was free.
+- A countdown alert's entry has a 12 B head (ADR 0010). Three of its bits were reserved: byte 0's
+  bit 7, and byte 1's bits 6-7, a fourth slot code no bar has. The watch refused an entry that set
+  them. The phone and the watch ship in one pbw, so no watch gets the bits before it reads them.
 - The rain alert's look and Replaces the slot ride the thresholds blob (byte 34). A change to the
   Bold settings built beside this one takes the last free bits there, byte 34 bit 7 and byte 35
   bit 7. The Clay bundle is sized at aplite's 536 B inbox with a 10 B headroom floor
@@ -29,17 +30,22 @@ left in one persist slot; the wire carries 0 B more.
 
 ## Decision
 
-- **Big alerts.** A countdown whose text names something, an event, a train's destination or a
-  parcel's sender (`countdown-plugins.js` `flick`: Calendar, Countdowns, Flights, Swiss Trains,
-  StroyCommute, La Liga Scores and Inpostor), while its card prints its text; and the rain alert
-  while its Look is Text. The timers ("24'") and Tide and UK Grid ("High 1h20'") name nothing,
-  and a card of its icon alone is small already: none of them is a big alert, nor the rain
-  alert's other looks, the metric alerts or the battery's.
+- **Big alerts.** A countdown of a plugin that can name something, an event, a train's
+  destination or a parcel's sender (`countdown-plugins.js` `flick`: Calendar, Countdowns, Flights,
+  Swiss Trains, StroyCommute, La Liga Scores and Inpostor), while its card prints a value that
+  does: one of the item's values besides the times it counts down to and ends at
+  (`countdown-settings.js` `isBigAlert`). And the rain alert while its Look is Text. The timers
+  ("24'") and Tide and UK Grid ("High 1h20'") name nothing, nor does a card that prints only its
+  times ("25'", Inpostor's "Parcel 2d"), and a card of its icon alone is small already: none of
+  them is a big alert, nor the rain alert's other looks, the metric alerts or the battery's.
 - **After a flick: Keep or Icon**, Keep by default. A countdown keeps it as the 13th field of its
   packed setting ('' Keep, 'i' Icon). The rain alert keeps `rainAlertFlick`. The settings page
   shows the row only on emery (`platform.js` `env.alertFlick`), in the rain alert's dialog after
   Replaces the slot while its Look is Text, and in a big alert's countdown dialog, last in Show
-  when. Its hint says what a flick does, with Double flick on or off.
+  when. Its hint says what a flick does, with Double flick on or off, and on a watchface of one
+  screen. Icon needs a card that draws an icon: on a card of text alone the row greys it out, its
+  hint says to set Look to Icon + text, and the watch gets Keep (`countdown-settings.js`
+  `flickOf`).
 - **The router** (`layout.h` `flick_route`, pure and host-tested) takes the place of
   `view_flick_accept` on emery and keeps its debounce and pairing. The flick, or Double flick's
   pair, that would switch screens shrinks the big alerts set to Icon that still show in full, and
@@ -83,7 +89,7 @@ left in one persist slot; the wire carries 0 B more.
 Considered and not chosen:
 
 - **Hide as a third choice**: the owner's words leave After a flick with Keep and Icon, and two
-  flicks in a row hide any big alert.
+  flicks in a row dismiss any big alert.
 - **Under Keep, the dismissing flick switches back** to the screen the alert showed on: the owner
   kept it simple; the screen the first flick brought stays.
 - **The rain alert's bit in the thresholds blob (byte 34 bit 7)**, the first plan: the Bold change
@@ -100,6 +106,8 @@ Considered and not chosen:
 
 - A big alert can be put away for the rest of its event or spell without the phone. A
   countdown that shows in seconds counts no seconds while shrunk, so its watch wakes less.
+- A delay is news: a train or flight whose time moves comes back in full, shrunk or dismissed
+  before, because its new time is a new anchor.
 - Two flicks in a row no longer switch screens twice while a big alert shows at the first: the
   second dismisses it (with Double flick on, the third no longer arms a new pair). The rain
   alert's Look is Text and After a flick is Keep by default, so this holds on emery with no

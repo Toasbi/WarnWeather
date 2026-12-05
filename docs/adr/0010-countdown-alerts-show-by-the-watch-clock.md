@@ -212,5 +212,5 @@ so the message keeps its size:
 - byte 0 bit 7: the entry is an event's window while it's on, whose `from` is the event's start.
   The watch tells an event's two windows from the next event's by that start, or else by the
   window's `until` (`countdown.h` `countdown_anchor`).
-- byte 1 bits 6-7, the fourth slot code, which the watch never read: After a flick, 0 for a
+- byte 1 bits 6-7, a fourth slot code no bar has, which the watch refused: After a flick, 0 for a
   countdown that is no big alert, 1 Keep, 2 Icon. The watch refuses 3.
