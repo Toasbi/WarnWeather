@@ -118,7 +118,7 @@ Considered and not chosen:
 - **A record grown for the name** (the store past 56 B): a checksum fits the record's spare
   byte, and two alerts it can't tell apart also share their start, their icon and the first 8
   bytes of their name.
-- **The 64 KB watches now**: they show no countdowns yet, and the feature costs emery 2.3 KB of
+- **The 64 KB watches now**: they show no countdowns yet, and the feature costs emery 2.7 KB of
   image.
 
 ## Consequences
@@ -137,7 +137,7 @@ Considered and not chosen:
   setting changed.
 - Flash: one persist slot of 56 B, written only when it changed: at a shrink or a dismissal, and
   when a record goes or the rain spell moves on. Inbox: +0 B on every watch.
-- Image: emery 67,241 B to 69,553 B (+2,312 B: text +2,192, bss +120). Aplite, basalt, diorite
+- Image: emery 67,241 B to 69,893 B (+2,652 B: text +2,524, bss +128). Aplite, basalt, diorite
   and flint unchanged.
 - On emery the tap service is held while a big alert shows, also on a face of one screen, which
   took no tap events before.
