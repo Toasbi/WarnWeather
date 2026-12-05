@@ -459,6 +459,10 @@ test('today\'s high and low keeps its record only while a slot shows it', () => 
   const shows = Object.assign({ statusForecastMid: 'highLow' }, NOTHING_PLACED);
   assert.deepEqual(forecastSeries.dayPeakCodes(shows), ['highLow']);
   assert.deepEqual(forecastSeries.dayPeakCodes(Object.assign({}, NOTHING_PLACED)), [], 'no slot shows it');
+  const onTop = Object.assign({ statusTopMid: 'highLow' }, NOTHING_PLACED);
+  assert.deepEqual(forecastSeries.dayPeakCodes(onTop, { platform: 'basalt' }), ['highLow']);
+  assert.deepEqual(forecastSeries.dayPeakCodes(onTop, { platform: 'aplite' }), [],
+    'aplite can\'t show the slot: a setting carried over from another watch keeps no record');
   const fetched = (codes) => {
     Object.keys(store).forEach((k) => { delete store[k]; });
     const p = Object.assign(new WeatherProvider(), { id: 'openmeteo' });

@@ -387,15 +387,19 @@
 
   /**
    * The effective slot codes of every line the bake sends (bakedLines: the Watch bar's and
-   * each bar a screen shows), answering each unset slot with the default the bake packs for
-   * this watch (slotDefault with env: status-lines.js packLine). Its callers are fetch gates
-   * (drawn-readings.js drawn, forecast-series.js's needsAqi / needsPollen, dayMaxInUse) asking whether a
-   * code is on screen anywhere, and a flavor moves one of those: air quality sits in the top
-   * row's corner on emery and in its left slot elsewhere. So a slot on a bar no screen shows
-   * fetches nothing, and an unset slot fetches what the watch draws in it.
+   * each bar a screen shows), each as the bake packs it (status-lines.js slotCode): an unset
+   * slot answers with the default the bake packs for this watch (slotDefault with env), and
+   * every code goes through resolveSelection, so one this watch can't show is 'empty' (with
+   * no env, every code stands: a capable watch). Its callers are fetch gates (drawn-readings.js
+   * drawn, forecast-series.js's needsAqi / needsPollen and dayPeakCodes, dayMaxInUse) asking
+   * whether a code is on screen anywhere, and a flavor moves one of those: air quality sits in
+   * the top row's corner on emery and in its left slot elsewhere. So a slot on a bar no screen
+   * shows, or one this watch can't show (a Cloud cover stored on aplite), fetches nothing, and
+   * an unset slot fetches what the watch draws in it.
    * @param {Object} settings Clay settings blob
    * @param {?Object} [env] platform env (omitted: capable, the base flavor)
-   * @returns {string[]} the effective slot codes (stored or line default), three per line
+   * @returns {string[]} the effective slot codes (stored or line default, or 'empty'), three per
+   *   line
    */
   function selectedCodes(settings, env) {
     var out = [];
@@ -404,8 +408,8 @@
       var line = lines[l];
       for (var s = 0; s < line.slots.length; s++) {
         var key = line.slots[s];
-        var v = settings && settings[key];
-        out.push(v || slotDefault(key, env));
+        var code = (settings && settings[key]) || slotDefault(key, env);
+        out.push(env ? resolveSelection(code, settings, env, { slotKey: key, position: SLOT_POSITIONS[s] }) : code);
       }
     }
     return out;
