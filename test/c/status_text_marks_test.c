@@ -110,6 +110,8 @@ static const char *art(int content_h, bool up) {
 
 // The triangles at Gothic 18 (the full tier's rows) and Gothic 24 (the top strip, and the compact
 // and none tiers' rows): their rows, columns, advance and seat, each inside the digits' cap box.
+// LOCKSTEP: test/page/layout/watch-text.test.js holds the settings page's triangles to the same
+// numbers and pixels.
 static void geometry(void) {
     struct { int content_h, h, w, advance, top_up, top_down; } sizes[] = {
         { 18, 4, 7, 9, 10, 11 },

@@ -8,7 +8,9 @@
 // no heap (status_row.c, emery only: WW_HIGH_LOW, the one watch the phone offers the slot on).
 //
 // Pure and SDK-free, like status_metrics.h, so test/c/status_text_marks_test.c pins the walk and
-// the geometry on the host.
+// the geometry on the host. LOCKSTEP: the settings page's pictures of the watch draw the same
+// triangles (src/pkjs/page/layout/watch-text.js markShape), and
+// test/page/layout/watch-text.test.js pins them to the same numbers.
 
 #include <stdbool.h>
 #include <stddef.h>

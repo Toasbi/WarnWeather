@@ -17,6 +17,15 @@ global.localStorage = {
 };
 
 const statusRebake = require('../../../src/pkjs/status-bars/application/status-rebake.js');
+const { MARK_HIGH, MARK_LOW } = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+
+/**
+ * Today's high and low as its slot prints it by default: each value after its triangle's mark, the
+ * bar between them, no unit.
+ * @param {string} high The high. @param {string} low The low.
+ * @returns {string}
+ */
+const pair = (high, low) => MARK_HIGH + high + '|' + MARK_LOW + low;
 
 const realLog = console.log;
 test.before(() => { console.log = function () {}; });
@@ -329,16 +338,16 @@ test('Today\'s high and low re-bakes to the new day\'s pair at midnight; a night
   const shown = (status) => decodeLine(status.STATUS_LINE_3_UINT8)[1].text.split('\u001f')[0];
   statusRebake.init(withHost({ getSettings: () => settings, sendWeather: (p) => sends.push(p), now: () => now }));
   statusRebake.rememberBakeInputs(payload, EMERY);
-  assert.equal(shown(statusRebake.bakeStatus()), '21°/11°');
+  assert.equal(shown(statusRebake.bakeStatus()), pair('21', '11'));
   now = nov(29, 0, 0);
   assert.equal(statusRebake.onTick(), true, 'midnight turns it');
-  assert.equal(shown(sends[0]), '18°/6°');
+  assert.equal(shown(sends[0]), pair('18', '6'));
   // Battery saver from 22:00 to 07:00: the midnight bake waits for 07:00, so the evening's shows the night.
   settings = Object.assign({ sleepNightEnabled: true, sleepStartHour: '22', sleepEndHour: '7' }, settings);
   now = nov(28, 22, 5);
   statusRebake.init(withHost({ getSettings: () => settings, sendWeather: (p) => sends.push(p), now: () => now }));
   statusRebake.rememberBakeInputs(payload, EMERY, new Date(now));
-  assert.equal(shown(statusRebake.bakeStatus()), '»18°/6°');
+  assert.equal(shown(statusRebake.bakeStatus()), '»' + pair('18', '6'));
   now = nov(29, 0, 0);
   assert.equal(statusRebake.onTick(), false, 'nothing goes out inside the window');
 });
@@ -368,7 +377,7 @@ test('the Night battery saver\'s window opening sends Today\'s high and low once
     assert.equal(statusRebake.onTick(false), false, 'midnight waits for the window\'s end');
   });
   assert.equal(sends.length, 1);
-  assert.equal(shown(sends[0]), '»18°/6°', 'tomorrow\'s pair, marked, shows through the night');
+  assert.equal(shown(sends[0]), '»' + pair('18', '6'), 'tomorrow\'s pair, marked, shows through the night');
   assert.deepEqual(reasons, ['saver']);
   // A fetch in flight as it opens bakes the night itself; one that fails leaves the bake to the next tick.
   now = nov(28, 21, 59);
@@ -484,7 +493,7 @@ test('after a restart past midnight the first tick turns Today\'s high and low t
   assert.equal(statusRebake.onTick(true), false, 'a fetch in flight bakes the new day itself');
   assert.equal(statusRebake.onTick(false), true, 'one that failed leaves it to the next tick');
   assert.equal(sends.length, 1);
-  assert.equal(shown(sends[0]), '18°/6°', 'the new day\'s pair');
+  assert.equal(shown(sends[0]), pair('18', '6'), 'the new day\'s pair');
   assert.equal(statusRebake.onTick(false), false, 'once');
 });
 

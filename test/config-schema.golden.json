@@ -9873,6 +9873,73 @@
             "title": "Today's high and low slot",
             "items": [
               {
+                "type": "select",
+                "messageKey": "highLowSlotSeparator",
+                "label": "Separator",
+                "defaultValue": "bar",
+                "hintByValue": {
+                  "slash": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator.",
+                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator.",
+                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator.",
+                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator.",
+                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator."
+                },
+                "options": [
+                  [
+                    "▲21/▼11",
+                    "slash"
+                  ],
+                  [
+                    "▲21(▼11)",
+                    "brackets"
+                  ],
+                  [
+                    "▲21·▼11",
+                    "dot"
+                  ],
+                  [
+                    "▲21|▼11",
+                    "bar"
+                  ],
+                  [
+                    "Custom",
+                    "custom"
+                  ]
+                ]
+              },
+              {
+                "type": "text",
+                "messageKey": "highLowSlotSeparatorCustom",
+                "label": "Custom separator",
+                "defaultValue": "",
+                "attributes": {
+                  "maxlength": 2
+                },
+                "hint": "Up to 2 characters, spaces included. Leave it empty to print ▲21|▼11. The watch keeps only the characters its font can draw (printable ASCII and Latin-1).",
+                "joinPrevious": true,
+                "showWhen": {
+                  "key": "highLowSlotSeparator",
+                  "eq": "custom"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "highLowSlotSeparatorSpaced",
+                "label": "Spaces around separator",
+                "defaultValue": false,
+                "hintByValue": {
+                  "true": "Adds spaces to any separator: ▲21 | ▼11, ▲21 (▼11)."
+                },
+                "joinPrevious": true
+              },
+              {
+                "type": "toggle",
+                "messageKey": "highLowSlotUnit",
+                "label": "Show unit",
+                "defaultValue": false,
+                "hint": "Prints the unit after each value: ▲21°|▼11° instead of ▲21|▼11. Only the middle slot has room for it."
+              },
+              {
                 "type": "segmented",
                 "messageKey": "threshTempBoldMode",
                 "label": "Bold",
@@ -9897,18 +9964,7 @@
                 }
               }
             ],
-            "intro": "Shows today's high and low temperature, like <b>21°/11°</b>. It covers the whole day, including the hours that have passed.",
-            "introNotes": [
-              {
-                "text": "On the day you add this slot, install WarnWeather, or travel, the high and low cover only the hours since then."
-              },
-              {
-                "showWhen": {
-                  "when": "saverPastMidnight"
-                },
-                "text": "Your Battery saver hours run past midnight, so from their start the slot shows tomorrow's high and low with <b>»</b>, like <b>»18°/6°</b>."
-              }
-            ],
+            "intro": "Shows today's high and low temperature.",
             "pinBlock": "statusBarsPreview"
           },
           {

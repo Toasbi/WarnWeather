@@ -502,3 +502,96 @@ test('Reset status bars puts every pair row and the tomorrow mark back to its de
     uvSlotOrder: 'now', uvSlotNextDayMark: 'raquo'
   });
 });
+
+// --- Today's high and low (Pebble Time 2) ------------------------------------------------
+// It always prints a pair, so its dialog says only what it shows (the owner: "just say its daily
+// high low, nothing more is needed"), then its separator rows in view, the bar by default (the
+// owner: "let the user select. by default its |"), and its own Show unit, off like the
+// Temperature's (the owner: "the normal settings which allow showing unit or not"). The labels
+// draw its marks as the triangles the watch draws in their places.
+const UP = '▲';
+const DOWN = '▼';
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const MID = catalog.CAPS.MID_TEXT_MAX;
+const EMERY = Object.assign({}, ENV, { platform: 'emery', highLow: true });
+const HIGH_LOW_KEYS = ['highLowSlotSeparator', 'highLowSlotSeparatorCustom', 'highLowSlotSeparatorSpaced',
+  'highLowSlotUnit'];
+
+/**
+ * The slot's text with its marks as the labels draw them.
+ * @param {string} text formatHighLow's. @returns {string}
+ */
+const drawn = (text) => text.split(catalog.MARK_HIGH).join(UP).split(catalog.MARK_LOW).join(DOWN);
+
+test('Today\'s high and low: one sentence, its separator rows in view, then its own Show unit', () => {
+  const s = sheet('threshHighLow');
+  assert.equal(s.intro, 'Shows today\'s high and low temperature.');
+  assert.equal(s.introNotes, undefined, 'no notes');
+  assert.deepEqual(s.items.map((it) => it.messageKey), HIGH_LOW_KEYS.concat(['threshTempBoldMode']));
+  const sep = item('highLowSlotSeparator');
+  assert.deepEqual([sep.type, sep.label, sep.defaultValue], ['select', 'Separator', 'bar']);
+  assert.deepEqual(sep.options, [[UP + '21/' + DOWN + '11', 'slash'], [UP + '21(' + DOWN + '11)', 'brackets'],
+    [UP + '21·' + DOWN + '11', 'dot'], [UP + '21|' + DOWN + '11', 'bar'], ['Custom', 'custom']]);
+  sep.options.filter((o) => o[1] !== 'custom').forEach((o) => {
+    assert.equal(drawn(statusPair.formatHighLow('21', '11', { highLowSlotSeparator: o[1] }, MID)), o[0],
+      o[1] + ': the label is what the slot prints');
+  });
+  sep.options.forEach((o) => assert.equal(sep.hintByValue[o[1]], 'If the pair doesn\'t fit, the slot drops the '
+    + 'spaces first, then the units, and then the separator.', o[1] + ': one fit rule for every separator'));
+  HIGH_LOW_KEYS.forEach((key) => {
+    assert.equal(item(key).more, undefined, key + ': in view, never under More options');
+    assert.equal(item(key).onChange, undefined, key + ' has no hook');
+  });
+  assert.equal(sep.joinPrevious, undefined, 'the separator opens the dialog');
+  ['highLowSlotSeparator', 'highLowSlotSeparatorSpaced', 'highLowSlotUnit'].forEach((key) => {
+    assert.equal(item(key).showWhen, undefined, key + ': no mode to wait for');
+  });
+  assert.deepEqual(item('highLowSlotSeparatorCustom').showWhen, { key: 'highLowSlotSeparator', eq: 'custom' });
+  assert.equal(item('highLowSlotSeparatorCustom').hint, 'Up to 2 characters, spaces included. Leave it empty to '
+    + 'print ' + UP + '21|' + DOWN + '11. The watch keeps only the characters its font can draw (printable ASCII and '
+    + 'Latin-1).');
+  assert.equal(item('highLowSlotSeparatorSpaced').hintByValue.true, 'Adds spaces to any separator: '
+    + UP + '21 | ' + DOWN + '11, ' + UP + '21 (' + DOWN + '11).');
+  const unit = item('highLowSlotUnit');
+  assert.deepEqual([unit.type, unit.label, unit.defaultValue], ['toggle', 'Show unit', false]);
+  assert.equal(unit.hint, 'Prints the unit after each value: ' + UP + '21°|' + DOWN + '11° instead of '
+    + UP + '21|' + DOWN + '11. Only the middle slot has room for it.');
+  // A fresh install's blob prints what an absent key prints.
+  const blob = PC.engine.serialize(schema, PC.engine.hydrate(schema, {}, EMERY));
+  assert.deepEqual(HIGH_LOW_KEYS.map((key) => blob[key]), ['bar', '', false, false]);
+  ['21', '-12'].forEach((v) => {
+    assert.equal(statusPair.formatHighLow(v, '-20', blob, MID), statusPair.formatHighLow(v, '-20', {}, MID), v);
+  });
+});
+
+test('Today\'s high and low\'s dialog: the separator rows join tight, the custom field only on Custom', () => {
+  const html = openSheet({ statusTopMid: 'highLow' }, 'threshHighLow').modal.innerHTML;
+  assert.equal(html.indexOf('data-more='), -1, 'nothing folded under More options');
+  const at = (attr) => html.indexOf(attr);
+  assert.ok(at('data-select="highLowSlotSeparator"') < at('data-k="highLowSlotSeparatorSpaced"')
+    && at('data-k="highLowSlotSeparatorSpaced"') < at('data-k="highLowSlotUnit"')
+    && at('data-k="highLowSlotUnit"') < at('data-k="threshTempBoldMode"'), 'in sheet order');
+  assert.match(rowClass(html, 'highLowSlotSeparator'), TIGHT, 'the separator tightens onto the spaces');
+  assert.doesNotMatch(rowClass(html, 'highLowSlotSeparatorSpaced'), JOINED, 'the spaces close the group');
+  assert.doesNotMatch(rowClass(html, 'highLowSlotUnit'), JOINED, 'Show unit is its own row');
+  assert.equal(html.indexOf('data-k="highLowSlotSeparatorCustom"'), -1, 'no custom field on a preset');
+  const custom = openSheet({ statusTopMid: 'highLow', highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '~' },
+    'threshHighLow').modal.innerHTML;
+  assert.match(rowClass(custom, 'highLowSlotSeparatorCustom'), TIGHT, 'the field inside the group');
+  assert.match(custom, /data-k="highLowSlotSeparatorCustom" value="~"[^>]*maxlength="2"/);
+});
+
+test('Reset status bars puts Today\'s high and low\'s rows back to their defaults', () => {
+  const byKey = {};
+  require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(schema, (it) => {
+    if (it.messageKey) { byKey[it.messageKey] = it; }
+  });
+  const defaultOf = key => (byKey[key] ? PC.engine.resolveDefaultFrom(byKey[key], EMERY) : undefined);
+  const S = { highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '~', highLowSlotSeparatorSpaced: true,
+    highLowSlotUnit: true };
+  assert.equal(PC.actions.resetStatusSlots(null, S, EMERY, defaultOf), true);
+  assert.deepEqual(HIGH_LOW_KEYS.map((key) => S[key]), ['bar', '', false, false]);
+  assert.deepEqual(catalog.highLowSettingKeys(), HIGH_LOW_KEYS.slice(0, 3), 'the catalog\'s list, and the unit\'s toggle');
+  assert.ok(catalog.UNIT_TOGGLES.some((t) => t.key === 'highLowSlotUnit' && t.dflt === false && !('legacy' in t)),
+    'off by default, with no legacy value');
+});

@@ -1,7 +1,7 @@
 'use strict';
 // test/status-bars/domain/status-pair.test.js — the two-value slots' presentation (src/pkjs/status-bars/domain/status-pair.js):
 // Temperature 'both' (actual / feels-like) and UV 'both' (now / the peak ahead), plus the
-// UV next-day mark in 'max' mode. Node-only (ES6 allowed here; the module is ES5).
+// UV next-day mark in 'max' mode, and Today's high and low. Node-only (ES6 allowed here; the module is ES5).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -37,16 +37,17 @@ test('the preset tables hold exactly the contract values', () => {
   assert.equal(pair.CUSTOM_MAX_CHARS, 2);
 });
 
-test('defaultSeparator: the bar for temperature and the watch battery, the slash for every other pair', () => {
+test('defaultSeparator: the bar for temperature, the watch battery and the high and low, the slash for every other pair', () => {
   assert.equal(pair.defaultSeparator('temp'), 'bar');
   assert.equal(pair.defaultSeparator('battery'), 'bar');
+  assert.equal(pair.defaultSeparator('highLow'), 'bar', 'the owner: "by default its |"');
   for (const prefix of ['uv', 'wind', 'gust', 'aqi']) {
     assert.equal(pair.defaultSeparator(prefix), 'slash', prefix);
   }
   for (const bogus of [undefined, null, '', 'constructor', '__proto__', 'toString', 7]) {
     assert.equal(pair.defaultSeparator(bogus), 'slash', String(bogus));
   }
-  assert.deepEqual(pair.DEFAULT_SEPARATOR, { temp: 'bar', battery: 'bar' });
+  assert.deepEqual(pair.DEFAULT_SEPARATOR, { temp: 'bar', battery: 'bar', highLow: 'bar' });
   for (const key of Object.keys(pair.DEFAULT_SEPARATOR)) {
     assert.ok(Object.prototype.hasOwnProperty.call(pair.SEPARATORS, pair.DEFAULT_SEPARATOR[key]),
       key + ': a default is a preset');
@@ -437,6 +438,89 @@ test('an unknown separator value is the kind\'s default', () => {
   }
   // A bogus default reads as the slash too.
   assert.equal(pair.joinPair('12', '10', 'wavy', 'x', false, MID, 'constructor'), '12/10');
+});
+
+// --- Today's high and low: marks, the user's separator, and its own fit ladder ----------
+// The watch draws a triangle in each mark's place (status_text_marks.h), so a byte stands for it
+// here: one each, the marks of the catalog.
+const H = catalog.MARK_HIGH;
+const L = catalog.MARK_LOW;
+const DEG = '°';
+const hl = (high, low, settings, cap, unit, nextDay) => pair.formatHighLow(high, low, settings, cap, unit, nextDay);
+
+test('high and low: absent settings print the bar between the marked values, tight, bare', () => {
+  assert.equal(hl('21', '11', {}, MID), H + '21|' + L + '11');
+  assert.equal(hl('21', '11', undefined), H + '21|' + L + '11', 'no settings, no cap: the edge cap');
+  assert.equal(bytes(H + L), 2, 'a byte for each mark');
+});
+
+test('high and low: every separator, tight and spaced, its own keys only', () => {
+  const at = (separator, spaced, custom) => hl('21', '11', { highLowSlotSeparator: separator,
+    highLowSlotSeparatorSpaced: spaced, highLowSlotSeparatorCustom: custom }, MID);
+  assert.equal(at('slash'), H + '21/' + L + '11');
+  assert.equal(at('brackets'), H + '21(' + L + '11)');
+  assert.equal(at('dot'), H + '21' + MIDDOT + L + '11');
+  assert.equal(at('bar'), H + '21|' + L + '11');
+  assert.equal(at('custom', false, '~'), H + '21~' + L + '11');
+  assert.equal(at('custom', false, ''), H + '21|' + L + '11', 'an empty custom: the bar');
+  assert.equal(at('bar', true), H + '21 | ' + L + '11');
+  assert.equal(at('brackets', true), H + '21 (' + L + '11)', 'the low sits inside the bracket');
+  assert.equal(at('custom', true, ', '), H + '21 , ' + L + '11');
+  // The Temperature's keys say nothing about it, and its own nothing about the Temperature's.
+  assert.equal(hl('21', '11', { tempSlotSeparator: 'slash', tempSlotSeparatorSpaced: true }, MID), H + '21|' + L + '11');
+  assert.equal(pair.formatTempPair('12', '10', { highLowSlotSeparator: 'slash' }, MID), '12|10');
+});
+
+test('high and low: the unit goes on both values, in the middle slot; never at an edge', () => {
+  assert.equal(hl('21', '11', {}, MID, DEG), H + '21' + DEG + '|' + L + '11' + DEG);
+  assert.equal(hl('-12', '-20', { highLowSlotSeparatorSpaced: true }, MID, DEG, true),
+    RAQUO + H + '-12' + DEG + ' | ' + L + '-20' + DEG, 'the longest realistic form fits the middle');
+  assert.equal(bytes(H + '8' + DEG + '|' + L + '2' + DEG), 9, 'the shortest pair with its units');
+  ['8', '21', '-12'].forEach((v) => {
+    assert.doesNotMatch(hl(v, v, {}, EDGE, DEG), new RegExp(DEG), v + ': an edge slot prints no unit');
+  });
+});
+
+test('high and low: a pair too long drops its spaces, then its units, then its separator', () => {
+  const spaced = { highLowSlotSeparatorSpaced: true };
+  assert.equal(hl('21', '11', spaced, 13, DEG), H + '21' + DEG + ' | ' + L + '11' + DEG, '13 bytes: all of it');
+  assert.equal(hl('21', '11', spaced, 12, DEG), H + '21' + DEG + '|' + L + '11' + DEG, 'the spaces go first');
+  assert.equal(hl('21', '11', spaced, 10, DEG), H + '21|' + L + '11', 'then the units, the spaces gone for good');
+  assert.equal(hl('21', '11', spaced, 6, DEG), H + '21' + L + '11', 'then the separator: the marks tell them apart');
+  // At an edge slot's 8 bytes.
+  assert.equal(hl('8', '2', spaced, EDGE), H + '8 | ' + L + '2', 'a short pair keeps its spaces');
+  assert.equal(hl('21', '11', spaced, EDGE), H + '21|' + L + '11');
+  assert.equal(hl('-12', '-20', {}, EDGE), H + '-12' + L + '-20', 'the contract\'s worst case, 8 bytes');
+  assert.equal(hl('-12', '-20', { highLowSlotSeparator: 'brackets' }, EDGE), H + '-12' + L + '-20',
+    'the closing bracket goes with its separator');
+  assert.equal(hl('102', '85', {}, EDGE), H + '102|' + L + '85', 'a hot day in Fahrenheit');
+});
+
+test('high and low: tomorrow\'s pair keeps its » at every step, and goes without it only where nothing fits with it', () => {
+  assert.equal(hl('18', '6', {}, MID, '', true), RAQUO + H + '18|' + L + '6');
+  assert.equal(hl('18', '6', {}, MID, DEG, true), RAQUO + H + '18' + DEG + '|' + L + '6' + DEG);
+  assert.equal(hl('21', '11', {}, EDGE, '', true), RAQUO + H + '21' + L + '11',
+    'the separator goes before the »: 8 bytes');
+  assert.equal(hl('-5', '-12', {}, EDGE, '', true), H + '-5|' + L + '-12',
+    'too long for the » even with no separator: without it, the separator back where it fits');
+  assert.equal(hl('-12', '-20', {}, EDGE, '', true), H + '-12' + L + '-20');
+});
+
+test('high and low: no form ever passes its cap or cuts a value, each mark once', () => {
+  const values = ['0', '8', '-5', '21', '-12', '-20', '102', '85'];
+  const settings = [{}, { highLowSlotSeparatorSpaced: true }];
+  Object.keys(pair.SEPARATORS).concat(['custom']).forEach((separator) => settings.push(
+    { highLowSlotSeparator: separator, highLowSlotSeparatorCustom: '»»', highLowSlotSeparatorSpaced: true }));
+  values.forEach((high) => values.forEach((low) => settings.forEach((s) => [EDGE, MID].forEach((cap) =>
+    ['', DEG].forEach((unit) => [false, true].forEach((nextDay) => {
+      const text = hl(high, low, s, cap, unit, nextDay);
+      const what = [high, low, JSON.stringify(s), cap, unit, nextDay].join(' ');
+      assert.ok(bytes(text) <= cap, what + ': ' + text);
+      assert.equal(text.split(H).length - 1, 1, what);
+      assert.equal(text.split(L).length - 1, 1, what);
+      assert.ok(text.indexOf(H + high) !== -1 && text.indexOf(L + low) !== -1, what + ': both values whole');
+      assert.ok(text.indexOf(H) < text.indexOf(L), what + ': the high first');
+    }))))));
 });
 
 // --- presentation never moves a highlight ------------------------------------------

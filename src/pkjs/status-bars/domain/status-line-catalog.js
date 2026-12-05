@@ -623,10 +623,10 @@
    * table. Four consumers used to restate these pairs independently — the
    * baker's formatValue arms, schema.js's unitRow calls, resetStatusSlots'
    * key list, and renderSignature's — with nothing pinning the schema default
-   * to the baker default. The six kinds are exactly the ones whose slot text
-   * the PHONE bakes (the watch-formatted kinds would need the flag on the
-   * wire); defaults are non-uniform on purpose: a kind that already printed
-   * its unit ships ON, one that never did ships OFF.
+   * to the baker default. The seven kinds are exactly the ones whose slot text
+   * the PHONE bakes and that print a unit (the watch-formatted kinds would need
+   * the flag on the wire); defaults are non-uniform on purpose: a kind that
+   * already printed its unit ships ON, one that never did ships OFF.
    *
    * `dflt` is what a fresh install and a reset get; `legacy`, where present, is
    * what a blob WITHOUT the key renders — the look from before the toggle
@@ -641,7 +641,11 @@
     { key: 'pressureSlotUnit', dflt: true },
     { key: 'countdownSlotUnit', dflt: true },
     { key: 'tempSlotUnit', dflt: false },
-    { key: 'dewSlotUnit', dflt: false }
+    { key: 'dewSlotUnit', dflt: false },
+    // Today's high and low's: off like the Temperature's, and with no legacy value, though its
+    // pair printed degrees where they fitted before the toggle: the pair takes its new look
+    // with its triangles anyway.
+    { key: 'highLowSlotUnit', dflt: false }
   ];
 
   /**
@@ -711,6 +715,17 @@
   function batterySettingKeys() {
     return ['batterySlotLook', 'batterySlotDisplay', 'batterySlotOrder', 'batterySlotSeparator',
       'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced'];
+  }
+
+  /**
+   * The settings that shape Today's high and low's pair: its separator, its custom separator
+   * and the spaces around it (status-pair.js formatHighLow; its Show unit is in UNIT_TOGGLES).
+   * The item's own, like the watch battery's (batterySettingKeys): ONE list for the keys
+   * resetStatusSlots clears and the ones renderSignature watches.
+   * @returns {string[]}
+   */
+  function highLowSettingKeys() {
+    return ['highLowSlotSeparator', 'highLowSlotSeparatorCustom', 'highLowSlotSeparatorSpaced'];
   }
 
   // The settings a slot keeps for the Plugin value, by part, each the slot's key with this after
@@ -909,7 +924,7 @@
     UNIT_TOGGLES: UNIT_TOGGLES, unitToggleDefault: unitToggleDefault,
     unitToggleAbsent: unitToggleAbsent,
     DAY_MAX_KINDS: DAY_MAX_KINDS, dayMaxSettingKeys: dayMaxSettingKeys, dayMaxInUse: dayMaxInUse,
-    batterySettingKeys: batterySettingKeys, pluginValueKeys: pluginValueKeys,
+    batterySettingKeys: batterySettingKeys, highLowSettingKeys: highLowSettingKeys, pluginValueKeys: pluginValueKeys,
     pluginValueKeyList: pluginValueKeyList,
     editSheet: editSheet,
     boldSharers: boldSharers,

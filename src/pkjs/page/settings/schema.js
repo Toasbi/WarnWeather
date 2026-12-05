@@ -312,7 +312,7 @@ function pairFallbackHints(prefix, first, second, values) {
 // only those, then the first two. Spaces are kept, not trimmed: ', ' is a real separator.
 /**
  * The Custom separator row's hint. Empty falls back to the kind's default separator.
- * @param {string} prefix Key prefix: 'temp' | 'battery' | 'uv' | 'wind' | 'gust' | 'aqi'.
+ * @param {string} prefix Key prefix: 'temp' | 'battery' | 'highLow' | 'uv' | 'wind' | 'gust' | 'aqi'.
  * @param {string} first Sample of the value that leads by default, e.g. '12'.
  * @param {string} second Sample of the other value, e.g. '10'.
  * @returns {string} The hint.
@@ -359,23 +359,25 @@ function orderRow(prefix, orderOptions) {
  * alike, so the dropdown stays one entry per separator instead of doubling (with the
  * toggle on, the slot prints the label's spaced form).
  *
- * @param {string} prefix Key prefix: 'temp' | 'battery' | 'uv' | 'wind' | 'gust' | 'aqi'.
+ * @param {string} prefix Key prefix: 'temp' | 'battery' | 'highLow' | 'uv' | 'wind' | 'gust' | 'aqi'.
  * @param {string} first Sample of the value that leads by default, e.g. '12'.
  * @param {string} second Sample of the other value, e.g. '10'.
  * @param {Object} [fitHints] The Separator row's hints for a kind whose pair fits its slot
  *     by a rule of its own (the watch battery's: BATTERY_FIT_HINTS); without them, the fit
  *     rule's (pairFallbackHints).
+ * @param {boolean} [always] The kind prints its pair in every mode (Today's high and low): its
+ *     rows show in view, the custom field while Custom is selected.
  * @returns {Object[]} The separator select, the custom-separator text field, the spacing
  *     toggle.
  */
-function separatorRows(prefix, first, second, fitHints) {
+function separatorRows(prefix, first, second, fitHints, always) {
     var bothWhen = {key: prefix + 'SlotDisplay', eq: 'both'};
     var presets = STATUS_PAIR.SEPARATORS;
     var def = STATUS_PAIR.defaultSeparator(prefix);
     var separators = Object.keys(presets).map(function (value) {
         return [first + presets[value].mid + second + presets[value].end, value];
     }).concat([['Custom', 'custom']]);
-    return [{
+    var rows = [{
         // A dropdown, not pills: five choices would be a wide pill row, and the owner
         // asked for a drop-down of presets.
         type: 'select',
@@ -423,6 +425,16 @@ function separatorRows(prefix, first, second, fitHints) {
         more: true,
         showWhen: bothWhen
     }];
+    if (always) {
+        // No mode to wait for and nothing folded away: the separator is the slot's look.
+        rows.forEach(function (row) {
+            delete row.more;
+            delete row.showWhen;
+        });
+        delete rows[0].joinPrevious;
+        rows[1].showWhen = {key: prefix + 'SlotSeparator', eq: 'custom'};
+    }
+    return rows;
 }
 /**
  * A day-max slot kind's display rows (UV, wind, gusts, AQI), the sheet's first group
@@ -512,7 +524,7 @@ function dayMaxHints(noun, sample) {
  *
  * The defaults are per kind and deliberately NOT uniform: a kind that prints its unit
  * today ships ON and one that never did ships OFF, so an upgrade changes nothing on
- * screen until someone flips a switch. All six keys ride renderSignature() (render-signature.js),
+ * screen until someone flips a switch. Every key rides renderSignature() (render-signature.js),
  * so a flip re-bakes instead of waiting for the next fetch.
  *
  * @param {string} key messageKey, e.g. 'windSlotUnit'.
@@ -706,9 +718,8 @@ function sharedBoldRow(code) {
 // The dialogs of the five weather slots that take another kind's Bold, each its own (the catalog's
 // sheet, which blocks.js statusSlotEditSheet opens): what the slot shows, a note on where its
 // reading can be missing, each only while it is (schema-gates.js feedWhen: where the reading comes
-// from with the settings), and the high and low's on what it covers and, while the Battery saver
-// hours run past midnight, on tomorrow's pair; then the Bold row it shares (sharedBoldRow). The
-// phone bakes each from the forecast (status-lines.js formatValue), so they have no other row.
+// from with the settings), the high and low's rows (highLowRows), then the Bold row it shares
+// (sharedBoldRow). The phone bakes each from the forecast (status-lines.js formatValue).
 // The link to Setup › Data sources: its Weather dialog takes a source for a reading a slot or the
 // graph's bars go without, and its Rain radar row turns the radar back on.
 var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
@@ -716,14 +727,41 @@ var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
  * @param {string} code The item's code, e.g. 'humidity'.
  * @param {string} intro What the slot shows (HTML).
  * @param {Array<{text: string, showWhen: (Object|undefined)}>} [notes] Its introNotes.
+ * @param {Object[]} [rows] Its own rows, above the Bold row.
  * @returns {Object} The item's sheet (sheetOnly).
  */
-function sharingSlotSheet(code, intro, notes) {
+function sharingSlotSheet(code, intro, notes, rows) {
     var item = STATUS_LINE_CATALOG.byCode(code);
-    var dialog = Object.assign(sheetOf(item.sheet, item.label, [sharedBoldRow(item.boldKind)],
+    var dialog = Object.assign(sheetOf(item.sheet, item.label, (rows || []).concat([sharedBoldRow(item.boldKind)]),
         STATUS_LINE_CATALOG.editSheet(code)), {intro: intro});
     if (notes) { dialog.introNotes = notes; }
     return dialog;
+}
+// Today's high and low's sample pair, its marks as the triangles the watch draws before the
+// high and the low (status-pair.js formatHighLow): the labels and hints of its rows.
+var HIGH_LOW_SAMPLE = ['▲21', '▼11'];
+/**
+ * Today's high and low's rows (the owner: "let the user select. by default its |", and "the
+ * normal settings which allow showing unit or not"): its separator, in view, as the pair always
+ * shows it (separatorRows), and its own Show unit. Its pair narrows by a rule of its own
+ * (status-pair.js formatHighLow), the same for every separator, which the Separator row's hint
+ * says whichever is selected; the units never fit a left or right slot.
+ * @returns {Object[]} The rows, in sheet order.
+ */
+function highLowRows() {
+    var high = HIGH_LOW_SAMPLE[0], low = HIGH_LOW_SAMPLE[1];
+    var bar = STATUS_PAIR.SEPARATORS[STATUS_PAIR.defaultSeparator('highLow')].mid;
+    var fit = {};
+    Object.keys(STATUS_PAIR.SEPARATORS).concat(['custom']).forEach(function (value) {
+        fit[value] = 'If the pair doesn\'t fit, the slot drops the spaces first, then the units, and then the '
+            + 'separator.';
+    });
+    var withUnit = high + '°' + bar + low + '°', without = high + bar + low;
+    return separatorRows('highLow', high, low, fit, true).concat([
+        Object.assign(unitRow('highLowSlotUnit', withUnit, without), {
+            hint: 'Prints the unit after each value: ' + withUnit + ' instead of ' + without
+                + '. Only the middle slot has room for it.'
+        })]);
 }
 /**
  * The Chance of precipitation dialog's notes: where the chance comes from a weather service that
@@ -745,18 +783,8 @@ function chanceGapNotes() {
  */
 function sharingSlotSheets() {
     return [
-        sharingSlotSheet('highLow', 'Shows today\'s high and low temperature, like <b>21°/11°</b>. It covers '
-            + 'the whole day, including the hours that have passed.', [{
-            text: 'On the day you add this slot, install WarnWeather, or travel, the high and low cover only the '
-                + 'hours since then.'
-        }, {
-            // The watch is sent nothing in those hours, so the pair it is sent as they start
-            // is tomorrow's (status-lines.js highLowPair), marked as the day-max slots mark
-            // tomorrow's peak.
-            showWhen: {when: 'saverPastMidnight'},
-            text: 'Your Battery saver hours run past midnight, so from their start the slot shows tomorrow\'s '
-                + 'high and low with <b>»</b>, like <b>»18°/6°</b>.'
-        }]),
+        // The owner: "just say its daily high low, nothing more is needed".
+        sharingSlotSheet('highLow', 'Shows today\'s high and low temperature.', null, highLowRows()),
         sharingSlotSheet('humidity', 'Shows the relative humidity now, like <b>56%</b>.'),
         sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like '
             + '<b>30%</b>.', chanceGapNotes()),

@@ -1,10 +1,10 @@
 // src/pkjs/status-bars/domain/status-pair.js — how a two-value status slot presents its pair.
 //
-// Three kinds of slot can show two readings at once: Temperature in 'both' mode
+// Four kinds of slot can show two readings at once: Temperature in 'both' mode
 // (actual and feels-like), the day-max kinds -- UV, wind, gusts and AQI -- in
 // 'both' mode (now and the day's peak: today's while it is still ahead or
-// running, then tomorrow's), and the watch battery in 'both' mode (its percentage and
-// the days it has left).
+// running, then tomorrow's), the watch battery in 'both' mode (its percentage and
+// the days it has left), and Today's high and low, always (Pebble Time 2).
 // Which reading comes first, what stands between the two (and whether spaces flank
 // it), and how UV marks a peak that is tomorrow's are per-kind settings (each
 // kind's Edit sheet); this module turns them into the text status-lines.js bakes. Phone-side only: the watch
@@ -48,8 +48,10 @@
     // ('12|10'): the owner's call for 1.24.0, with a one-time move of every stored
     // 'slash' (settings/domain/migrations/v1_24.js). Every other pair keeps the slash ('3/7'). Both
     // are one byte, so the last resort fits wherever the slash did: '-12|-10' is 7
-    // bytes, like '-12/-10'. The watch battery's pair reads like temperature's ('83%|5d').
-    var DEFAULT_SEPARATOR = { temp: 'bar', battery: 'bar' };
+    // bytes, like '-12/-10'. The watch battery's pair reads like temperature's ('83%|5d'), and so
+    // does Today's high and low's (the owner: "by default its |"), which narrows by a rule of
+    // its own (formatHighLow).
+    var DEFAULT_SEPARATOR = { temp: 'bar', battery: 'bar', highLow: 'bar' };
 
     // A custom separator keeps at most this many characters.
     var CUSTOM_MAX_CHARS = 2;
@@ -105,10 +107,10 @@
      * A kind's default separator (DEFAULT_SEPARATOR): the preset its pair takes when
      * the setting is absent, unknown or an empty custom, and its fit rule's last
      * resort. The settings page reads it for the Separator row's default.
-     * @param {*} prefix the kind's settings prefix: 'temp' | 'battery' | 'uv' | 'wind' |
-     *   'gust' | 'aqi'
-     * @returns {string} a SEPARATORS key: 'bar' for temp and battery, 'slash' for every
-     *   other kind
+     * @param {*} prefix the kind's settings prefix: 'temp' | 'battery' | 'highLow' | 'uv' |
+     *   'wind' | 'gust' | 'aqi'
+     * @returns {string} a SEPARATORS key: 'bar' for temp, battery and highLow, 'slash' for
+     *   every other kind
      */
     function defaultSeparator(prefix) {
         return has(DEFAULT_SEPARATOR, prefix) ? DEFAULT_SEPARATOR[prefix] : 'slash';
@@ -277,6 +279,54 @@
             s.batterySlotSeparatorSpaced, cap, defaultSeparator('battery'));
     }
 
+    // No separator: Today's high and low's narrowest form, its marks alone telling the two
+    // values apart ('▲-12▼-20').
+    var NO_SEPARATOR = { mid: '', end: '' };
+
+    /**
+     * Today's high and low's text: the high after its mark and the low after its own
+     * (catalog.MARK_HIGH and MARK_LOW, which the watch draws as triangles pointing up and down,
+     * status_text_marks.h), joined by the user's separator (highLowSlotSeparator, absent = the
+     * bar), spaced or tight (highLowSlotSeparatorSpaced, absent = tight), the unit after each
+     * value. Tomorrow's pair (`nextDay`) takes the default next-day mark before it ('»').
+     *
+     * A pair too long for the slot narrows step by step, the owner's order: it drops the
+     * spaces, then the units, then the separator, keeping the '»': '▲21 | ▼11' is 9 bytes, so
+     * an edge slot (8) prints '▲21|▼11', and '▲-12|▼-20' (9) prints '▲-12▼-20'. Only a pair
+     * too long for the '»' even with no separator (an edge slot's '»▲-12▼-20', 10 bytes) goes
+     * without it, its separator back where it fits ('▲-5|▼-12'). The units never fit an edge
+     * slot: the shortest pair with them, '▲8°|▼2°', is 9 bytes.
+     * @param {string} high the formatted high
+     * @param {string} low the formatted low
+     * @param {Object} settings Clay settings blob (highLowSlotSeparator,
+     *   highLowSlotSeparatorCustom, highLowSlotSeparatorSpaced)
+     * @param {number} [cap] the slot's byte cap; defaults to the narrow edge cap
+     * @param {string} [unit] the unit each value takes ('°'); absent or '' = none
+     * @param {boolean} [nextDay] whether the pair is tomorrow's
+     * @returns {string} e.g. '▲21|▼11' (marks as the bytes the watch reads), '»▲18°|▼6°'
+     */
+    function formatHighLow(high, low, settings, cap, unit, nextDay) {
+        var s = settings || {};
+        var limit = typeof cap === 'number' ? cap : catalog.CAPS.EDGE_TEXT_MAX;
+        var preset = presetFor(s.highLowSlotSeparator, s.highLowSlotSeparatorCustom, defaultSeparator('highLow'));
+        var u = unit || '';
+        // Each step a [separator, unit] form, widest first.
+        var forms = Boolean(s.highLowSlotSeparatorSpaced) ? [[spaceAround(preset), u]] : [];
+        forms.push([preset, u]);
+        if (u) { forms.push([preset, '']); }
+        forms.push([NO_SEPARATOR, '']);
+        var marks = nextDay ? [true, false] : [false];
+        for (var m = 0; m < marks.length; m++) {
+            for (var i = 0; i < forms.length; i++) {
+                var sep = forms[i][0], v = forms[i][1];
+                var text = catalog.MARK_HIGH + high + v + sep.mid + catalog.MARK_LOW + low + v + sep.end;
+                if (marks[m]) { text = markNextDay(text); }
+                if (utf8.byteLength(text) <= limit) { return text; }
+            }
+        }
+        return catalog.MARK_HIGH + high + catalog.MARK_LOW + low;
+    }
+
     /**
      * A day-max slot's text for the numbers wire-units' dayMaxShown picked, in every
      * mode. The next-day mark goes on the peak wherever it shows
@@ -389,6 +439,7 @@
         markNextDay: markNextDay,
         formatTempPair: formatTempPair,
         formatBatteryPair: formatBatteryPair,
+        formatHighLow: formatHighLow,
         formatPeak: formatPeak,
         mergeAlert: mergeAlert
     };
