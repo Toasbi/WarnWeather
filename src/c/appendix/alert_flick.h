@@ -98,10 +98,11 @@ void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len,
 // Whether a flick shrinks an alert of the snapshot.
 bool alert_flick_snap_shrinks(const AlertFlickSnap *snap);
 
-// Records `state`, ALERT_ICON or ALERT_DISMISSED, for the snapshot's alerts, after a prune:
-// ALERT_ICON for those a flick shrinks, ALERT_DISMISSED for every one; the rain alert for its
-// spell from rain_start to rain_end, seen at `now`. Where every record is taken, the one of the
-// earliest anchor gives way.
+// Records `state`, ALERT_ICON or ALERT_DISMISSED, for the snapshot's alerts that an entry of
+// `blob` that hasn't ended at `now` still shows (the entries alert_flick_prune keeps a record
+// for), after a prune: ALERT_ICON for those a flick shrinks, ALERT_DISMISSED for every one; the
+// rain alert for its spell from rain_start to rain_end, seen at `now`. Where every record is
+// taken, the one of the earliest anchor that the snapshot doesn't name gives way.
 void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
                        const AlertFlickSnap *snap, AlertState state);
 

@@ -51,19 +51,25 @@ uint32_t alert_flick_skip(const AlertFlickStore *s, const uint8_t *blob, size_t 
     return skip;
 }
 
+// Whether an entry of `blob` that hasn't ended at `now` is a big alert's of the alert `anchor`
+// and `icon` name: the entries a record is kept for.
+static bool sent(const uint8_t *blob, size_t len, uint32_t now, uint32_t anchor, uint8_t icon) {
+    size_t off = 0;
+    CountdownEntry e;
+    while (countdown_next(blob, len, &off, &e)) {
+        if (now < e.until && countdown_flick(&e) != COUNTDOWN_FLICK_NONE
+                && countdown_anchor(&e) == anchor && e.icon == icon) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool alert_flick_prune(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now) {
     bool changed = false;
     for (int i = 0; i < ALERT_FLICK_COUNTDOWNS; i++) {
         AlertFlickRecord *r = &s->cd[i];
-        if (!held(r->state)) { continue; }
-        bool shown = false;
-        size_t off = 0;
-        CountdownEntry e;
-        while (!shown && countdown_next(blob, len, &off, &e)) {
-            shown = now < e.until && countdown_flick(&e) != COUNTDOWN_FLICK_NONE
-                && countdown_anchor(&e) == r->anchor && e.icon == r->icon;
-        }
-        if (!shown) {
+        if (held(r->state) && !sent(blob, len, now, r->anchor, r->icon)) {
             memset(r, 0, sizeof(*r));
             changed = true;
         }
@@ -71,21 +77,33 @@ bool alert_flick_prune(AlertFlickStore *s, const uint8_t *blob, size_t len, uint
     return changed;
 }
 
-// Records `state` (ALERT_ICON or ALERT_DISMISSED) for the alert `anchor` and `icon` name, in a
-// store already pruned.
-static void record(AlertFlickStore *s, uint32_t anchor, uint8_t icon, AlertState state) {
+// Whether the snapshot names the alert of record `r`.
+static bool named(const AlertFlickSnap *snap, const AlertFlickRecord *r) {
+    for (int k = 0; k < snap->n; k++) {
+        if (snap->cd[k].anchor == r->anchor && snap->cd[k].icon == r->icon) { return true; }
+    }
+    return false;
+}
+
+// Records `state` (ALERT_ICON or ALERT_DISMISSED) for the snapshot's alert `k`, in a store
+// already pruned: in its own record, else a free one, else the one of the earliest anchor that
+// the snapshot doesn't name.
+static void record(AlertFlickStore *s, const AlertFlickSnap *snap, int k, AlertState state) {
+    const uint32_t anchor = snap->cd[k].anchor;
+    const uint8_t icon = snap->cd[k].icon;
     int at = find(s, anchor, icon);
     if (at < 0) {
-        // A free record, else the one of the earliest anchor.
-        at = 0;
         for (int i = 0; i < ALERT_FLICK_COUNTDOWNS; i++) {
-            if (!held(s->cd[i].state)) {
+            const AlertFlickRecord *r = &s->cd[i];
+            if (!held(r->state)) {
                 at = i;
                 break;
             }
-            if (s->cd[i].anchor < s->cd[at].anchor) { at = i; }
+            if (!named(snap, r) && (at < 0 || r->anchor < s->cd[at].anchor)) { at = i; }
         }
     }
+    // Every record the snapshot's, which only a stored record twice leaves: none gives way.
+    if (at < 0) { return; }
     s->cd[at] = (AlertFlickRecord) { .anchor = anchor, .icon = icon, .state = (uint8_t)state };
 }
 
@@ -132,7 +150,11 @@ void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint
     alert_flick_prune(s, blob, len, now);
     const bool all = state == ALERT_DISMISSED;
     for (int k = 0; k < snap->n; k++) {
-        if (all || snap->cd[k].shrinks) { record(s, snap->cd[k].anchor, snap->cd[k].icon, state); }
+        // Only an alert still sent: a record the next prune would free takes none's place.
+        if ((all || snap->cd[k].shrinks)
+                && sent(blob, len, now, snap->cd[k].anchor, snap->cd[k].icon)) {
+            record(s, snap, k, state);
+        }
     }
     if (snap->rain && (all || snap->rain_shrinks)) {
         rain_set(s, state, now, snap->rain_start, snap->rain_end);

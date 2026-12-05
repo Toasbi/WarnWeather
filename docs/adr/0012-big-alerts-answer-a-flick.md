@@ -63,8 +63,10 @@ left in one persist slot; the wire carries 0 B more.
   dismissed alert stays away through a relaunch.
   - A countdown alert is its entries' anchor and icon: the event's start for its window while
     it's on (byte 0 bit 7), else the window's `until`, so the event's two windows are one alert
-    and the next event another. Up to 6 records; the one of the earliest anchor gives way when
-    all are taken, and a record goes once no unended entry of the message answers to it. An Icon
+    and the next event another. Up to 6 records. A flick records only the alerts an unended
+    entry of the message still answers to, and where all are taken, the record of the earliest
+    anchor among those the flick's snapshot doesn't name gives way, so a dismissal keeps every
+    alert it dismisses. A record goes once no unended entry of the message answers to it. An Icon
     record reads as in full while the countdown's After a flick is Keep.
   - The rain alert is a spell of rain: its end and whether it had rained, followed at every rescan
     of the radar and every minute (`rain_countdown_follow`). A segment that starts before the

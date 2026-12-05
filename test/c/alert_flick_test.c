@@ -352,6 +352,46 @@ static void countdown_store_full_tests(void) {
     expect("skip.bit_per_entry", (int)alert_flick_skip(&s, blob, n), 0x7E);
 }
 
+// What a dismissal records where the store is short of room, or the snapshot's alert has gone.
+static void countdown_store_room_tests(void) {
+    AlertFlickStore s;
+    memset(&s, 0, sizeof(s));
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+    size_t n = 0;
+    // Two events on screen, then five later ones that a flick dismissed before.
+    put(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START);
+    put(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START + 60);
+    for (uint32_t i = 0; i < 5; i++) {
+        put(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START + HOUR + i * 60);
+    }
+    const uint32_t now = START - 600;
+    for (int i = 2; i < 7; i++) { flick_entry(&s, blob, n, now, i, ALERT_DISMISSED); }
+    // The dismissal of both: the second takes no record from the first, its own snapshot's.
+    AlertFlickSnap snap;
+    alert_flick_snap(&s, blob, n, 0x3, &snap);
+    alert_flick_apply(&s, blob, n, now, &snap, ALERT_DISMISSED);
+    CountdownEntry first = entry(blob, n, 0);
+    CountdownEntry second = entry(blob, n, 1);
+    expect("room.first_kept", alert_flick_countdown(&s, &first), ALERT_DISMISSED);
+    expect("room.second_kept", alert_flick_countdown(&s, &second), ALERT_DISMISSED);
+    expect("room.earliest_other_gave_way", (int)alert_flick_skip(&s, blob, n), 0x7B);
+    // An alert whose entries have ended by the dismissal takes no record, from none.
+    memset(&s, 0, sizeof(s));
+    for (int i = 2; i < 7; i++) { flick_entry(&s, blob, n, now, i, ALERT_DISMISSED); }
+    flick_entry(&s, blob, n, now, 1, ALERT_DISMISSED);
+    alert_flick_snap(&s, blob, n, 0x1, &snap);
+    alert_flick_apply(&s, blob, n, START, &snap, ALERT_DISMISSED);
+    expect("ended.unrecorded", alert_flick_countdown(&s, &first), ALERT_FULL);
+    expect("ended.others_kept", (int)alert_flick_skip(&s, blob, n), 0x7E);
+    memset(&s, 0, sizeof(s));
+    alert_flick_apply(&s, blob, n, START, &snap, ALERT_ICON);
+    expect("ended.icon_unrecorded", alert_flick_empty(&s), 1);
+    // ...and one the phone no longer sends.
+    alert_flick_apply(&s, blob + COUNTDOWN_HEAD_BYTES, n - COUNTDOWN_HEAD_BYTES, now, &snap,
+                      ALERT_DISMISSED);
+    expect("unsent.unrecorded", alert_flick_empty(&s), 1);
+}
+
 static void rain_store_tests(void) {
     AlertFlickStore s;
     memset(&s, 0, sizeof(s));
@@ -485,6 +525,7 @@ int main(void) {
     wanted_tests();
     countdown_store_tests();
     countdown_store_full_tests();
+    countdown_store_room_tests();
     rain_store_tests();
     snapshot_tests();
     if (s_failures) { printf("alert_flick_test: %d failure(s)\n", s_failures); return 1; }
