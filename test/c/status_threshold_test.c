@@ -10,8 +10,9 @@
 // the pin before, 365000138. The Plugin value's slot kind (11) changed only its own pairs: with
 // them read as -1, the map hashes to the pin before, 2073076158. The Plugin value's countdown
 // icons (ids 46 to 53) changed only their own pairs: with them read as -1, the map hashes to
-// the pin before this one, 522604990.
-#define KIND_MAP_PIN 400352606u
+// the pin before, 522604990. The arrows the phone points (ids 76 and 77) changed only their own
+// pairs: with them read as -1, the map hashes to the pin before this one, 400352606.
+#define KIND_MAP_PIN 2469347516u
 
 static void kind_tests(void) {
     expect("kind.aqi", status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_AQI), THRESH_AQI);
@@ -128,14 +129,15 @@ static void kind_tests(void) {
             expect("kind.plugin_kind", 0, 1);
         }
     }
-    // The sun and moon slots share the Sun slot's Bold row: the Moon phase in every look,
-    // Dawn/dusk and Day length. The ids between the Plugin value's and theirs are no slot's.
-    for (int id = STATUS_ICON_MOON_NEW; id <= STATUS_ICON_DAY_LENGTH; id++) {
+    // The sun and moon slots share the Sun slot's Bold row: the Moon phase in every look, the
+    // dawn and the dusk, Day length and the arrows the phone points. The ids between the Plugin
+    // value's and theirs are no slot's.
+    for (int id = STATUS_ICON_MOON_NEW; id <= STATUS_ICON_DRAWN_SUNSET; id++) {
         expect("kind.sky", status_threshold_kind_for_slot(SLOT_TEXT, (uint8_t)id), THRESH_SUN);
     }
     expect("kind.sky_starts", status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_MOON_NEW - 1), -1);
     expect("kind.sky_range_ends",
-           status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_DAY_LENGTH + 1), -1);
+           status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_DRAWN_SUNSET + 1), -1);
     expect("kind.sky_needs_text", status_threshold_kind_for_slot(SLOT_EMPTY, STATUS_ICON_MOON_FULL), -1);
     expect("kind.battery", status_threshold_kind_for_slot(SLOT_LIVE_BATTERY, STATUS_ICON_NONE), -1);
     expect("kind.empty", status_threshold_kind_for_slot(SLOT_EMPTY, STATUS_ICON_NONE), -1);

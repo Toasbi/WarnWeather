@@ -98,8 +98,8 @@ test('icon ids are in lockstep with status_line.h', () => {
     assert.equal(catalog.ICONS[name], cEnum('STATUS_ICON_' + name), name + ' is STATUS_ICON_' + name);
   });
   assert.equal(Math.max.apply(null, Object.keys(catalog.ICONS).map((k) => catalog.ICONS[k])),
-    cEnum('STATUS_ICON_DAY_LENGTH'), 'the highest id is the last appended');
-  assert.match(header, /#define\s+STATUS_ICON_MAX\s+STATUS_ICON_DAY_LENGTH\b/, 'STATUS_ICON_MAX is the last id');
+    cEnum('STATUS_ICON_DRAWN_SUNSET'), 'the highest id is the last appended');
+  assert.match(header, /#define\s+STATUS_ICON_MAX\s+STATUS_ICON_DRAWN_SUNSET\b/, 'STATUS_ICON_MAX is the last id');
 });
 
 // Appended at 64, past the room kept for the Plugin value's icons: the sun and moon slots' ids,

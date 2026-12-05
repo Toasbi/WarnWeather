@@ -183,6 +183,8 @@ static void other_readings(void) {
     no_family("dawn", SLOT_TEXT, STATUS_ICON_DAWN, "6:52p");
     no_family("dusk", SLOT_TEXT, STATUS_ICON_DUSK, "18:52");
     no_family("day length", SLOT_TEXT, STATUS_ICON_DAY_LENGTH, "11h38");
+    no_family("sunrise of both", SLOT_TEXT, STATUS_ICON_DRAWN_SUNRISE, "07:18");
+    no_family("sunset of both", SLOT_TEXT, STATUS_ICON_DRAWN_SUNSET, "4:32p");
     no_family("moon phase", SLOT_TEXT, STATUS_ICON_MOON_WAN_GIB, "Wan gib");
     no_family("moon lit", SLOT_TEXT, STATUS_ICON_MOON_FULL, "100%");
     no_family("moon text", SLOT_TEXT, STATUS_ICON_MOON_TEXT, "89% lit");

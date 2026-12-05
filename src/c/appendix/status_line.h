@@ -225,9 +225,10 @@ typedef enum {
     STATUS_ICON_PV_TRAIN = 51,
     STATUS_ICON_PV_BALL = 52,
     STATUS_ICON_PV_PARCEL = 53,
-    // The sun and moon slots (status-line-catalog.js 'moon', 'twilight', 'dayLength'):
-    // phone-baked SLOT_TEXT, worked out on the phone at every bake. Each shares the Sun slot's
-    // bold kind (status_icon_is_sky) and has no short form (status_short_text.h).
+    // The sun and moon slots (status-line-catalog.js 'moon', 'dayLength', and 'sun' while its
+    // Shows is Dawn and dusk or Both): phone-baked SLOT_TEXT, worked out on the phone at every
+    // bake. Each shares the Sun slot's bold kind (status_icon_is_sky) and has no short form
+    // (status_short_text.h).
     // The Moon phase slot draws the phase as the user sees the moon (the phone mirrors it south
     // of the equator), or none in its Text look (MOON_TEXT, which keeps it off TEXT + NONE).
     STATUS_ICON_MOON_NEW = 64,
@@ -239,18 +240,39 @@ typedef enum {
     STATUS_ICON_MOON_LAST_QTR = 70,
     STATUS_ICON_MOON_WAN_CRES = 71,
     STATUS_ICON_MOON_TEXT = 72,
-    // The Dawn/dusk slot: the next civil dawn or dusk, its drawing saying which. Day length
-    // draws the Clear sun's drawing under an id of its own (scripts/pixel-icons/icons.json).
+    // The next civil dawn or dusk (the Sunrise/sunset slot's Shows: Dawn and dusk, and Both), its
+    // drawing saying which. Day length draws the Clear sun's drawing under an id of its own
+    // (scripts/pixel-icons/icons.json).
     STATUS_ICON_DAWN = 73,
     STATUS_ICON_DUSK = 74,
     STATUS_ICON_DAY_LENGTH = 75,
+    // Sentinels, like STATUS_ICON_DRAWN_SUN: the watch-drawn sunrise/sunset arrow, pointing the
+    // way the phone names rather than the way the forecast's next sun event does. The
+    // Sunrise/sunset slot sends them while its Shows is Both and a sunrise or sunset comes next,
+    // which the phone works out at every bake. No drawing loads (status_icon_draws_sun_arrow).
+    STATUS_ICON_DRAWN_SUNRISE = 76,
+    STATUS_ICON_DRAWN_SUNSET = 77,
 } StatusIconId;
 // Id 6 (STATUS_ICON_PRECIP, removed in 3dae9f4) is a retired hole: never reuse it —
 // a pre-3dae9f4 install can still hold a persisted blob referencing it. So is id 17
 // (STATUS_ICON_PHONE_BATTERY_CHG, the glyph of a phone that charges: the phone packed it
 // in place of id 16 while it charged, until the slot came to show the charge alone). A
 // line stored with it draws its text without a glyph until the phone's next bake.
-#define STATUS_ICON_MAX STATUS_ICON_DAY_LENGTH
+#define STATUS_ICON_MAX STATUS_ICON_DRAWN_SUNSET
+
+// Whether a slot draws the sunrise/sunset arrow in place of a drawing (status_row.c draw_arrow):
+// DRAWN_SUN, or one of the two the phone points.
+static inline bool status_icon_draws_sun_arrow(uint8_t icon) {
+    return icon == STATUS_ICON_DRAWN_SUN || icon == STATUS_ICON_DRAWN_SUNRISE
+        || icon == STATUS_ICON_DRAWN_SUNSET;
+}
+
+// Whether the sunrise/sunset arrow points up, to a sunrise: DRAWN_SUN's points the way the
+// forecast's next sun event does (`start_type`, the persisted SUN_EVENTS start: 0 for a
+// sunrise), DRAWN_SUNRISE's and DRAWN_SUNSET's the way the phone named.
+static inline bool status_sun_arrow_up(uint8_t icon, int start_type) {
+    return icon == STATUS_ICON_DRAWN_SUN ? start_type == 0 : icon == STATUS_ICON_DRAWN_SUNRISE;
+}
 
 // Whether a slot draws the Watch battery's glyph: alone (SLOT_LIVE_BATTERY, the Icon look), or
 // before its charge as text (SLOT_LIVE_BATTERY_PCT with STATUS_ICON_DRAWN_BATTERY, the Icon +
@@ -291,10 +313,11 @@ static inline bool status_icon_is_plugin_value(uint8_t icon) {
     return icon >= STATUS_ICON_PLUGIN_TEXT && icon <= STATUS_ICON_PV_PARCEL;
 }
 
-// Whether a SLOT_TEXT slot's icon byte is a sun or moon slot's: the Moon phase's, Dawn/dusk's or
-// Day length's, which run from the new moon to the day length.
+// Whether a SLOT_TEXT slot's icon byte is a sun or moon slot's: the Moon phase's, the dawn's and
+// the dusk's, Day length's and the arrows the phone points, which run from the new moon to the
+// sunset's arrow. DRAWN_SUN takes the same kind through status_threshold.c's table.
 static inline bool status_icon_is_sky(uint8_t icon) {
-    return icon >= STATUS_ICON_MOON_NEW && icon <= STATUS_ICON_DAY_LENGTH;
+    return icon >= STATUS_ICON_MOON_NEW && icon <= STATUS_ICON_DRAWN_SUNSET;
 }
 
 // The glyph an icon byte draws: the id without the city's bit.

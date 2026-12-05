@@ -1091,9 +1091,10 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
             // Its box centred on the cap centre: the drawing carries its seat
             // (status_icon_size.h status_icon_top_y).
             status_row_icons_draw(ctx, row->glyphs[i], icon_x, glyph_cy, paints[i]);
-        } else if (slots[i].slot.icon == STATUS_ICON_DRAWN_SUN
+        } else if (status_icon_draws_sun_arrow(slots[i].slot.icon)
                    && measures[i].icon_w > 0) {
-            bool arrow_up = persist_get_sun_event_start_type() == 0;
+            bool arrow_up = status_sun_arrow_up(slots[i].slot.icon,
+                                                persist_get_sun_event_start_type());
             draw_arrow(ctx, arrow_up ? TRIG_MAX_ANGLE / 2 : 0,
                        GPoint(icon_x + ARROW_W / 2, glyph_cy), theme_fg());
         }

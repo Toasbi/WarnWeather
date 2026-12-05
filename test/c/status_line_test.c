@@ -532,7 +532,7 @@ static void alt_tests(void) {
     expect("alt.mid-len", v[1].value_len, (int)strlen(both));
     // The short form ends in a letter, never in a wind sentinel.
     expect("alt.no-dir", status_slot_direction(&v[1]), -1);
-    expect("alt.max-icon", STATUS_ICON_MAX, STATUS_ICON_DAY_LENGTH);
+    expect("alt.max-icon", STATUS_ICON_MAX, STATUS_ICON_DRAWN_SUNSET);
     n = put_slot(b, 0, SLOT_TEXT, (uint8_t)(STATUS_ICON_MAX + 1), "x");
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
@@ -692,11 +692,13 @@ static void sky_icon_tests(void) {
     expect("sky.dawn", STATUS_ICON_DAWN, 73);
     expect("sky.dusk", STATUS_ICON_DUSK, 74);
     expect("sky.day-length", STATUS_ICON_DAY_LENGTH, 75);
+    expect("sky.sunrise", STATUS_ICON_DRAWN_SUNRISE, 76);
+    expect("sky.sunset", STATUS_ICON_DRAWN_SUNSET, 77);
     uint8_t b[64];
     StatusSlotView v[STATUS_SLOT_COUNT];
     for (int id = 0; id <= (int)STATUS_ICON_CITY_GLYPH; id++) {
         char name[32];
-        bool sky = id >= STATUS_ICON_MOON_NEW && id <= STATUS_ICON_DAY_LENGTH;
+        bool sky = id >= STATUS_ICON_MOON_NEW && id <= STATUS_ICON_DRAWN_SUNSET;
         snprintf(name, sizeof(name), "sky.only.id%d", id);
         expect(name, status_icon_is_sky((uint8_t)id), sky);
         if (!sky) { continue; }
@@ -714,8 +716,28 @@ static void sky_icon_tests(void) {
     }
 }
 
+// The sunrise/sunset arrow: DRAWN_SUN points the way the forecast's next sun event does, the
+// two the phone sends while the Sunrise/sunset slot shows Both the way they name; every other id
+// draws no arrow.
+static void sun_arrow_tests(void) {
+    expect("arrow.sun", status_icon_draws_sun_arrow(STATUS_ICON_DRAWN_SUN), 1);
+    expect("arrow.sunrise", status_icon_draws_sun_arrow(STATUS_ICON_DRAWN_SUNRISE), 1);
+    expect("arrow.sunset", status_icon_draws_sun_arrow(STATUS_ICON_DRAWN_SUNSET), 1);
+    int arrows = 0;
+    for (int id = 0; id < 256; id++) { arrows += status_icon_draws_sun_arrow((uint8_t)id); }
+    expect("arrow.only-three", arrows, 3);
+    expect("arrow.sun-sunrise-next", status_sun_arrow_up(STATUS_ICON_DRAWN_SUN, 0), 1);
+    expect("arrow.sun-sunset-next", status_sun_arrow_up(STATUS_ICON_DRAWN_SUN, 1), 0);
+    // The phone's arrows point their own way, whatever the forecast's next event is.
+    expect("arrow.sunrise-up", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNRISE, 1), 1);
+    expect("arrow.sunrise-up-too", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNRISE, 0), 1);
+    expect("arrow.sunset-down", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNSET, 0), 0);
+    expect("arrow.sunset-down-too", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNSET, 1), 0);
+}
+
 int main(void) {
     validate_tests();
+    sun_arrow_tests();
     slot_tests();
     direction_tests();
     iso_week_tests();

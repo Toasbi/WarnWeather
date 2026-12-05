@@ -65,7 +65,7 @@ static inline int16_t status_slot_icon_w(uint8_t kind, uint8_t icon, bool chargi
             ? (int16_t)(BATTERY_GLYPH_W - BATTERY_BOLT_LANE_W) : (int16_t)BATTERY_GLYPH_W;
     }
     if (drawing_w > 0) { return drawing_w; }
-    return kind != SLOT_EMPTY && icon == STATUS_ICON_DRAWN_SUN ? sun_w : 0;
+    return kind != SLOT_EMPTY && status_icon_draws_sun_arrow(icon) ? sun_w : 0;
 }
 
 // Where a slot draws the Watch battery's glyph (status_row.c): how far left of the slot's icon

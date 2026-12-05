@@ -963,6 +963,10 @@ static void slot_icon_widths(void) {
     expect("icon_w.drawing", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_UV, false, 11, 6), 11);
     expect("icon_w.sun", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_DRAWN_SUN, false, 0, 6), 6);
     expect("icon_w.sun.empty", status_slot_icon_w(SLOT_EMPTY, STATUS_ICON_DRAWN_SUN, false, 0, 6), 0);
+    // The arrows the phone points (the Sunrise/sunset slot's Both) take the same room.
+    expect("icon_w.sunrise", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_DRAWN_SUNRISE, false, 0, 6), 6);
+    expect("icon_w.sunset", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_DRAWN_SUNSET, false, 0, 6), 6);
+    expect("icon_w.dusk.no-arrow", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_DUSK, false, 0, 6), 0);
     expect("icon_w.none", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_NONE, false, 0, 6), 0);
 }
 
