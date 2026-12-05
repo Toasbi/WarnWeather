@@ -186,10 +186,12 @@ test('the read is kept in storage: when it started, the failures it ends with, a
   batteryEstimate.onTick();
   assert.deepEqual(storedRead(), { source: null, at: start + LONGEST, failures: 0, made: made }, 'the next read starts from it');
   h.pebble.subs[1].fail('TIMEOUT');
-  assert.deepEqual(storedRead(), { source: null, at: start + LONGEST, failures: 1, made: made }, 'a failure keeps it');
+  assert.deepEqual(storedRead(), { source: null, at: start + LONGEST, failures: 1, made: made, code: 'TIMEOUT' },
+    'a failure keeps it, and says what went wrong');
   h.clock += RETRY_MS;
   batteryEstimate.onTick();
-  assert.deepEqual(storedRead(), { source: null, at: start + LONGEST + RETRY_MS, failures: 1, made: made },
+  assert.deepEqual(storedRead(), { source: null, at: start + LONGEST + RETRY_MS, failures: 1, made: made,
+    code: 'TIMEOUT' },
     'a retry starts with them');
   h.pebble.subs[2].push(stats(5, h.clock));
   assert.deepEqual(storedRead(), { source: null, at: start + LONGEST + RETRY_MS, failures: 0, made: h.clock },
@@ -312,7 +314,7 @@ test('an estimate that goes away takes the days off the watch', () => {
 test('Muninn not installed is an answer: asked again 12 hours later, not an hour', () => {
   const h = boot();
   h.pebble.subs[0].fail('PLUGIN_UNAVAILABLE');
-  assert.deepEqual(storedRead(), { source: null, at: NOON, failures: 0, made: null });
+  assert.deepEqual(storedRead(), { source: null, at: NOON, failures: 0, made: null, code: 'PLUGIN_UNAVAILABLE' });
   h.clock += RETRY_MS;
   batteryEstimate.onTick();
   assert.equal(h.pebble.subs.length, 1);

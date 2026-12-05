@@ -2,11 +2,11 @@
 // On a real phone the settings page opens as ONE data: URL (config-ui/index.js
 // generateUrl), and Android's WebView refuses to navigate to a URL longer than
 // Chromium's 2 MiB url::kMaxURLChars -- the page just stays blank. The bare page is
-// ~1.23M characters once URI-encoded (build-page.js minifies its script, ~1.09M of it, which
+// ~1.26M characters once URI-encoded (build-page.js minifies its script, ~1.09M of it, which
 // PCONF_MINIFY=0 leaves at ~1.42M, and compacts its style sheet), the schema ~0.26M (index.js
 // inlineScriptShared writes it with each text it repeats once, and inlineScriptLiteral the
 // stored values and userData, as JavaScript literals; as JSON the schema alone would be
-// ~0.41M), and everything index.js adds as userData shares the rest: ~1.66M in all for the
+// ~0.41M), and everything index.js adds as userData shares the rest: ~1.69M in all for the
 // worst case below. The raw 7-day dev-stats log used to ride
 // along as JSON-in-JSON (~240 URL characters per event): at a 5-10 min update
 // interval it crossed the cap within days, and the toggle that stops recording lived
@@ -19,6 +19,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { preferencesPlugin } = require('../../helpers/plugin-host.js');
+const { userDataOf } = require('../../helpers/settings-url.js');
 
 const URL_CAP = 2 * 1024 * 1024;  // Chromium url::kMaxURLChars
 // Margin for what the worst case below can't foresee (longer news bodies, a host
@@ -49,12 +50,17 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     if (at % (60 * 60000) < 5 * 60000) { events.push({ k: 'setting', t: at, sent: 1, ok: 1 }); }
   }
   store[KEYS.DEV_STATS_KEY] = JSON.stringify(events);
-  // The notice list at its cap (notices.js MAX_NOTICES = 20).
+  // The notice list at its cap (notices.js MAX_NOTICES = 20), with every notice that is a
+  // warning on the page (notices/domain/warnings.js), each naming its provider and its line on
+  // the watch: they come first in the warnings list, MAX_SHOWN of which ride the URL (the
+  // Plugin value slots below fill the rest: their plugins aren't on the phone).
+  const WARNING_NOTICES = ['location', 'coverage', 'server', 'unavailable', 'ratelimit', 'auth'];
   const notices = [];
   for (let i = 0; i < 20; i += 1) {
-    notices.push({ key: 'n' + i, type: 'error', since: now, watch: 'OpenWeatherMap rejected the request (401)',
-      html: '<b>OpenWeatherMap</b> rejected the request (HTTP 401). Check the API key in the Weather tab '
-        + 'and that the One Call by Call subscription is enabled for it.' });
+    notices.push({ key: i < WARNING_NOTICES.length ? WARNING_NOTICES[i] : 'n' + i, type: 'error', since: now,
+      watch: 'OpenWeatherMap rejected the request (401)', provider: 'A weather provider with a long name',
+      reason: 'refused', html: '<b>OpenWeatherMap</b> rejected the request (HTTP 401). Check the API key in the '
+        + 'Weather tab and that the One Call by Call subscription is enabled for it.' });
   }
   store[KEYS.NOTICES_KEY] = JSON.stringify(notices);
   // An install from before the new-feature tips: none seen, so the card's tips ride along
@@ -207,6 +213,13 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   });
   assert.equal(instances[uuidOf(0) + '/cat/item0'][0].id.length, pluginValues.MAX_INSTANCE_ID, 'the longest id kept');
   assert.ok(instances[uuidOf(0) + '/cat/item0'].length < pluginValueList.MAX_INSTANCES, 'the cost cuts the list short');
+  // Each slot's values warn that their plugins aren't on the phone, since yesterday: the notices'
+  // warnings are newer.
+  const held = {};
+  slotKeys.forEach((slotKey) => [0, 1, 2, 3].forEach((v) => {
+    held['pluginGone:' + slotKey + ':' + v] = { since: now - DAY_MS, seen: false, hidden: false };
+  }));
+  store[KEYS.WARNINGS_KEY] = JSON.stringify(held);
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);
   store[KEYS.PLUGIN_VALUE_READS] = JSON.stringify(reads);
   store[KEYS.PLUGIN_INSTANCES] = JSON.stringify(instances);
@@ -253,6 +266,13 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     'the news cache really rode along');
   assert.ok(decoded.indexOf('weatherTabCache:{') !== -1, 'the Weather tab copy really rode along');
   assert.ok(decoded.indexOf('featureTips:[{id:') !== -1, 'the new-feature tips really rode along');
+  const warnings = require('../../../src/pkjs/notices/domain/warnings.js');
+  const handed = userDataOf(url).warnings;
+  assert.ok(Object.keys(JSON.parse(store[KEYS.WARNINGS_KEY])).length > warnings.MAX_SHOWN,
+    'more warnings hold than the page is handed');
+  assert.equal(handed.length, warnings.MAX_SHOWN, 'the warnings really rode along, MAX_SHOWN of them');
+  assert.deepEqual(handed.slice(0, WARNING_NOTICES.length).map((w) => w.kind),
+    ['location', 'coverage', 'noAnswer', 'noAnswer', 'rateLimit', 'auth'], 'the notices\' first, with their lines');
   const list = pluginValueList.listOf(plugins, pluginReads.declaredKeys(pkg.pebble.usesPermissions), pkg.pebble.uuid,
     complications.storedListOf(places));
   assert.ok(list.length > complications.MAX_COMPLICATIONS, 'the phone has plugins to list');

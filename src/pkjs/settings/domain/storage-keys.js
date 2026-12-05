@@ -122,6 +122,11 @@ module.exports = {
     LAST_POLLEN_KEY: 'lastPollen',
     NEWS_CACHE_KEY: 'newsCache',
     NOTICES_KEY: 'notices',
+    // What the settings page's warnings list knows of each warning shown there
+    // (notices/adapter/warnings-store.js): {<id>: {since, seen, hidden, notice?}}, by the
+    // warning's id (notices/domain/warning-texts.js), never another app's names or values. A
+    // warning that no longer holds takes its entry with it.
+    WARNINGS_KEY: 'warnings',
     // The ids of the new-feature tips this install has seen (feature-tips-seen.js): a JSON
     // list. Absent until the first boot of a build with tips, which writes every id for a
     // fresh install and none for one from before.
@@ -171,8 +176,10 @@ module.exports = {
     // keeps it, so the value shows at once when its bar is shown again.
     PLUGIN_VALUES: 'pluginValues',
     // When each of those values was last read, by its source: {<source>: {source, at, failures,
-    // validUntil}} (plugin-reads.js recordOf, plugin-read-schedule.js), so neither a PKJS restart
-    // nor a settings save reads it again before plugin-value-reads.js says. An entry goes with
+    // validUntil, code?}} (plugin-reads.js recordOf, plugin-read-schedule.js), so neither a PKJS
+    // restart nor a settings save reads it again before plugin-value-reads.js says; `code` is why
+    // the last read brought nothing (NOT_LISTED, PERMISSION_DENIED, ...), which the settings
+    // page's warnings read (notices/domain/warnings.js). An entry goes with
     // its value, and is forgotten with a new reading at a complication's place, or when the read
     // under way stops as no slot shows the value any more (plugin-read-schedule.js stop), so the
     // value is read at once.
@@ -196,8 +203,8 @@ module.exports = {
     // longer kept (countdown-source.js keepKept).
     COUNTDOWN_VALUES: 'countdownValues',
     // When each countdown's plugin was last read, by its kind: {<kind>: {source, at, failures,
-    // validUntil}} (plugin-reads.js recordOf, plugin-read-schedule.js), so a PKJS restart checks
-    // it only when its Check when says (countdown-reads.js nextCheckAt).
+    // validUntil, code?}} (plugin-reads.js recordOf, plugin-read-schedule.js), so a PKJS restart
+    // checks it only when its Check when says (countdown-reads.js nextCheckAt).
     COUNTDOWN_READS: 'countdownReads',
     // Until 3.5.0, when the item had one source for every slot: its value as last heard, and
     // when it was last read. plugin-value-source.js moves them into the maps above at its start

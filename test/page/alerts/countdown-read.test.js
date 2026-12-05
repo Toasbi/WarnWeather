@@ -8,6 +8,8 @@
 // unless its answer came too late: then at the next render. The answer is the countdown's last
 // reading, which its presets show; a refused permission, where the dialog says to allow it, as it
 // does with no read where the lane waits because the user refused it (countdownWaits 'denied').
+// The warnings list reads what the page knows of the permission (permissionNow), and its Allow now
+// has the plugin read again (allowNow).
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -270,4 +272,34 @@ test('a Calendar whose lane waits because the user refused it: no read, and the 
     assert.deepEqual(asked.map((message) => message.type), ['pluginList'], 'nor as its dialog opens');
     inOrder(p.modal.innerHTML, ['>Values<',
       '<div class="static info"><div class="info-box">' + REFUSED + '</div></div>', 'aria-label="Presets"']);
+  });
+
+test('the warnings list reads what the page knows of the Calendar\'s permission; Allow now has it read again',
+  async () => {
+    const answers = [{ error: 'NOT_READ' }, heard('Dentist')];
+    const { p, asked } = alertsTab({}, (message) => (message.type === 'pluginList'
+      ? { plugins: [], values: {}, instances: {}, countdowns: {}, countdownWaits: { calendar: 'prompt' } }
+      : answers.shift()), {});
+    const live = p.window.CountdownPage;
+    await answered();
+    assert.deepEqual(asked.map((message) => message.type), ['pluginList', 'countdownRead']);
+    assert.equal(live.permissionNow('calendar'), 'prompt', 'its lane waits, and the page\'s read brought nothing');
+    assert.equal(live.permissionNow('timer'), null, 'a kind that asks for no permission');
+    assert.equal(live.allowNow(p.S, 'timer'), false);
+    assert.equal(asked.length, 2);
+    assert.equal(live.allowNow(p.S, 'calendar'), true);
+    await answered();
+    assert.deepEqual(asked.slice(2), [calendarRead(p.S)], 'read again, though the page read it once this visit');
+    assert.equal(live.permissionNow('calendar'), 'granted', 'the read brought its value');
+    const refused = alertsTab({}, withWaits({ calendar: 'prompt' }), {});
+    await answered();
+    assert.equal(refused.p.window.CountdownPage.permissionNow('calendar'), 'denied', 'the page\'s read refused');
+    const waits = alertsTab({}, withWaits({ calendar: 'denied' }), {});
+    await answered();
+    assert.equal(waits.p.window.CountdownPage.permissionNow('calendar'), 'denied', 'its lane waits: refused');
+    const none = bootPage({}, { plugins: [], countdownWaits: { calendar: 'prompt' } });
+    assert.equal(none.window.CountdownPage.permissionNow('calendar'), 'prompt');
+    assert.equal(none.window.CountdownPage.allowNow(none.S, 'calendar'), false, 'no line to the phone');
+    assert.equal(bootPage({}, { plugins: [] }).window.CountdownPage.permissionNow('calendar'), null,
+      'the page knows nothing of it');
   });

@@ -411,9 +411,12 @@ function laneSpec(lane) {
             if (first && reading) {
                 first.write(pluginReader.firstOf(envelope, property, kept), kept, NAME + ': the first');
             }
-            // Checked as a stored value is, once: valueOf.
+            // Checked as a stored value is, once: valueOf. An entry the slot picks that the plugin
+            // no longer lists is kept in the record (NOT_LISTED), for the settings page's warning.
             return { time: until, value: pluginValueReads.valueOf({ source: want.key, reading: reading, at: nowMs,
-                validUntil: until }) };
+                validUntil: until }),
+                code: want.request.instanceId && !pluginReader.lists(envelope, want.request.instanceId)
+                    ? 'NOT_LISTED' : undefined };
         },
         valueOf: pluginValueReads.valueOf,
         shown: function (value, settings, nowMs) {

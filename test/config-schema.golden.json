@@ -88,16 +88,13 @@
         "pinThrough": "screenSwitching",
         "sections": [
           {
-            "block": "noticesPanel",
-            "styleFrom": {
-              "resolver": "noticesCardStyle"
-            },
-            "beforePin": true,
+            "sheetOnly": true,
+            "sheetId": "warningsAck",
             "items": [
               {
                 "type": "hidden",
-                "messageKey": "fetchNoticeAck",
-                "defaultValue": false
+                "messageKey": "warningsAck",
+                "defaultValue": ""
               }
             ]
           },

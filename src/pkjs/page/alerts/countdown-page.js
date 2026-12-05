@@ -44,7 +44,9 @@
 // waits for the Pebble app to ask the user (userData.countdownWaits), the page has it read as it
 // opens, on any tab, so a countdown enabled from the start gets its OK the first time the
 // settings open. Where the user refused it, the dialog says where to allow it, with no read
-// (readFailed); a read that answered too late is asked again at a later render.
+// (readFailed); a read that answered too late is asked again at a later render. The warnings list
+// (page/notices/warnings-panel.js) reads what the page knows of the permission (permissionNow),
+// and its Allow now has the plugin read again (allowNow).
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings page
 // (scripts/build-config-page.js APP_FILES, after countdown-settings.js, countdown-text.js,
@@ -1168,6 +1170,38 @@
     }
 
     /**
+     * What the page knows now of the permission the Pebble app asks for to read a countdown's
+     * source (the warnings list, page/notices/warnings-panel.js): 'granted' once the page's own
+     * read brought its value (askRead), 'denied' where the user refused it (refusedNow), 'prompt'
+     * where its lane on the phone waits for the Pebble app to ask the user (waitOf).
+     * @param {string} id A countdown's kind.
+     * @returns {?string} That, or null where the page knows none of it, or the kind asks for none.
+     */
+    function permissionNow(id) {
+        var kind = plugins.kindOf(id);
+        if (!kind || !kind.permission) { return null; }
+        if (Object.prototype.hasOwnProperty.call(pageAsks().values, kind.id)) { return 'granted'; }
+        return refusedNow(kind) ? 'denied' : waitOf(kind);
+    }
+
+    /**
+     * Allow now, in the warnings list: have the phone read a countdown's plugin again (readNow),
+     * though the page read it once this visit, so the Pebble app asks the user for its permission
+     * under this page.
+     * @param {Object} S Settings: the countdown as the page has it.
+     * @param {string} id Its kind.
+     * @returns {boolean} Whether the read went out: a kind that asks for a permission, and a line
+     *   to the phone.
+     */
+    function allowNow(S, id) {
+        var kind = plugins.kindOf(id);
+        if (!kind || !kind.permission || !phoneMessages.shared().available()) { return false; }
+        delete pageAsks().kinds[kind.id];
+        readNow(S, kind);
+        return true;
+    }
+
+    /**
      * Where the user refused the permission the Pebble app asks for to read a countdown's source
      * (refusedNow), what its dialog says under Values' head (hint resolver 'countdownReadFailed'):
      * where to allow it (REFUSED), while the countdown is enabled with a slot ticked
@@ -1942,7 +1976,7 @@
         toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, flickHint: flickHint, cardCap: cardCap,
         cardName: cardName,
         cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
-        updatesFoot: updatesFoot, readLine: readLine
+        updatesFoot: updatesFoot, readLine: readLine, permissionNow: permissionNow, allowNow: allowNow
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.CountdownPage = api; }

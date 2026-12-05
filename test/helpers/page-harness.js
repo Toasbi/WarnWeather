@@ -225,7 +225,7 @@ function makeNode(tag) {
  * @param {Object} [cfg] stored settings to hydrate from (onboardingDone defaults to true)
  * @param {string} [platformName] Pebble platform for the injected env (default basalt)
  * @param {{userData: (Object|undefined), dialog: (boolean|undefined), history: (boolean|Object|undefined),
- *   env: (Object|undefined)}} [opts]
+ *   env: (Object|undefined), header: (boolean|undefined)}} [opts]
  *   `userData`: what the phone injects (default {}); `env`: what the phone adds to the platform's
  *   env (index.js: `plugins` where the Pebble app reads plugins); `dialog`: give #modal a native <dialog>'s
  *   showModal()/close()/open, so the Save button's confirm dialog can open (without it
@@ -233,14 +233,18 @@ function makeNode(tag) {
  *   the page a history as the Pebble app's WebView keeps it, and the phone's Back over it
  *   (config-ui/test/fake-history.js: the handle's `phone`; an object is installHistory's options,
  *   {activation: false} for a page no tap has reached yet; without it the page keeps no history
- *   entries).
+ *   entries); `header`: give the page its header (shell.html .hdr) and the document's head, so the
+ *   modules that put a button in the header put it in (support.js's mug, warnings-panel.js's
+ *   icon, in the group news.js builds: the header's '.news-hdr-left'); without it the page has
+ *   no header and they put in nothing.
  * @returns {{S: Object, scroll: Object, modal: Object, tabs: Object, window: Object, phone: ?Object,
  *   clickTab: function, openEditSheet: function, clickModalToggle: function,
  *   clickToggle: function, tapSegment: function, typeText: function, openSelect: function, openModalSelect: function,
  *   pickOption: function,
  *   save: function, tapSave: function, saved: function, closed: function, asked: string[]}}
  *   `window` is the sandbox's global, for a test that stubs a browser API the page
- *   reads at call time (navigator.clipboard). `asked` lists every selector the page asked the
+ *   reads at call time (navigator.clipboard). `header` is the page's header (opts.header), else
+ *   null. `asked` lists every selector the page asked the
  *   document for (a closing dialog's focus target among them).
  */
 function bootGeneratedPage(cfg, platformName, opts) {
@@ -264,6 +268,8 @@ function bootGeneratedPage(cfg, platformName, opts) {
   // Every selector the page asked the document for, in order (asked: e.g. the trigger a closing
   // dialog hands the focus back to).
   const asked = [];
+  // The page's header, where the page's modules put their buttons (opts.header).
+  const header = opts.header ? makeNode('div') : null;
   const sandbox = { console, setTimeout, clearTimeout };
   sandbox.window = sandbox;
   sandbox.document = {
@@ -272,6 +278,7 @@ function bootGeneratedPage(cfg, platformName, opts) {
     querySelector(sel) {
       asked.push(sel);
       if (sel === '#save') { return sandbox.document.getElementById('save'); }
+      if (sel === '.hdr' && header) { return header; }
       return fieldStub(fields, sel, (els.scroll ? els.scroll.innerHTML : '') + (els.modal ? els.modal.innerHTML : ''),
         els.scroll || { focuses: 0 });
     },
@@ -282,6 +289,11 @@ function bootGeneratedPage(cfg, platformName, opts) {
     createElement: makeNode,
     body: makeNode('body')
   };
+  if (header) {
+    // Where the header's modules put their styles.
+    sandbox.document.head = makeNode('head');
+    sandbox.document.createTextNode = (text) => ({ nodeValue: String(text) });
+  }
   sandbox.navigator = {};
   sandbox.location = { href: '' };   // save() navigates to RETURN_TO + the saved blob
   const phone = opts.history ? installHistory(sandbox, opts.history === true ? undefined : opts.history) : null;
@@ -319,6 +331,7 @@ function bootGeneratedPage(cfg, platformName, opts) {
     window: sandbox,
     phone,
     asked,
+    header,
     clickTab(tabId) {
       const t = { getAttribute: n => (n === 'data-tab' ? tabId : null), closest: sel => (sel === '[data-tab]' ? t : null) };
       els.tabs.dispatch('click', { target: t });

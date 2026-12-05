@@ -504,8 +504,9 @@ test('a picked plugin the phone no longer lists is not asked, so no other plugin
   assert.equal(h.pebble.subs.length, 1, 'not asked');
   assert.equal(storedValue(KEY), null);
   assert.equal(sentText(h), '--');
-  assert.deepEqual(storedRead(KEY), { source: KEY, at: NOON + HOUR, failures: 0, validUntil: null },
-    'an answer of nothing: the next read after the Updates interval');
+  assert.deepEqual(storedRead(KEY), { source: KEY, at: NOON + HOUR, failures: 0, validUntil: null,
+    code: 'PLUGIN_UNAVAILABLE' },
+    'an answer of nothing, and why: the next read after the Updates interval');
 });
 
 test('an answer from another plugin than the one picked counts as the picked one not being there', () => {
@@ -629,9 +630,16 @@ test('a slot that picks an instance shows that one\'s value, wherever the plugin
 test('an instance the plugin no longer sends shows --, never the first in its place', () => {
   const h = boot({ settings: slot('statusTopLeft', Object.assign({ instance: 'hall' }, LIGHTS)) });
   h.pebble.subs[0].push(ROOMS([['kitchen', 'Kitchen', true]]));
-  assert.equal(storedValue(HOME + '#hall/home/room_lights/on'), null, 'nothing kept for it');
+  const key = HOME + '#hall/home/room_lights/on';
+  assert.equal(storedValue(key), null, 'nothing kept for it');
   statusRebake.resendStatus('fetch');
   assert.equal(sentText(h), '--');
+  // The record says so, for the settings page's warning; the plugin that lists it again says otherwise.
+  assert.deepEqual(storedRead(key), { source: key, at: NOON, failures: 0, validUntil: null, code: 'NOT_LISTED' });
+  h.clock = NOON + 6 * HOUR;
+  minute();
+  h.pebble.subs[1].push(ROOMS([['kitchen', 'Kitchen', true], ['hall', 'Hall', true]]));
+  assert.deepEqual(storedRead(key), { source: key, at: NOON + 6 * HOUR, failures: 0, validUntil: null });
 });
 
 /** A weather station's plugin, which sends one instance for each of its modules, as Netatmo Weather does. */

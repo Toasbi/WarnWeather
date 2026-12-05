@@ -47,6 +47,9 @@
 //     user waits at the phone. So does the first read of another key (renewed): a complication
 //     changed in the Pebble app, whose plugin's permission the phone may be asking the user for
 //     right then. A start's first read is no change of the user's, and waits the reader's wait.
+//   - The record keeps what went wrong with the last read (its `code`: the failure's, or the
+//     spec's heard's NOT_LISTED), until a read says otherwise, for the settings page's warnings
+//     (notices/domain/warnings.js).
 //
 // The value last heard is kept in storage, so a bake after a PKJS restart shows it at once,
 // and here, which is what a bake reads. When what the slot shows of it changes, with a new
@@ -89,8 +92,10 @@ var pluginReader = require('./plugin-reader.js');
  *   read was due (a countdown On a schedule after a gap waits for its hours: countdown-reads.js
  *   nextCheckAt); the others go by the record alone.
  * @property {function(Object, {key: ?string, request: Object}, number): {time: ?number,
- *   value: ?Object}} heard What an answer to the wanted read says, heard at an instant: the time
- *   the record keeps, and the value to keep (as valueOf hands it back), or null for none.
+ *   value: ?Object, code: (string|undefined)}} heard What an answer to the wanted read says, heard
+ *   at an instant: the time the record keeps, and the value to keep (as valueOf hands it back), or
+ *   null for none; and what went wrong, for the record (plugin-reads.js recordOf: NOT_LISTED for
+ *   an entry the plugin no longer lists), where something did.
  * @property {function(*): ?Object} valueOf A value as stored (parsed JSON), checked; null for
  *   none. A keyed reader's value names the key it was read under as its `source`.
  * @property {function(?Object, ?Object, number): *} shown What the slot shows of a value under
@@ -185,17 +190,28 @@ function create(spec) {
      * @param {number} at When it started, in epoch milliseconds.
      * @param {number} failures The failed reads in a row it ends with.
      * @param {?number} time The reader's time (spec.timeField), or null for none.
+     * @param {?string} code What went wrong with it (plugin-reads.js recordOf: the failure's
+     *   code, or NOT_LISTED from the spec's heard), or null where nothing did.
      * @returns {void}
      */
-    function stamp(key, at, failures, time) {
+    function stamp(key, at, failures, time, code) {
         var held = record;
+        var kept = pluginReads.codeOf(code);
         if (record && record.source === key && record.at === at && record.failures === failures
-                && record[spec.timeField] === time) {
+                && record[spec.timeField] === time && (record.code || null) === kept) {
             return;
         }
         record = { source: key, at: at, failures: failures };
         record[spec.timeField] = time;
+        if (kept) { record.code = kept; }
         spec.recordAt.write(record, held, spec.name + ': the time of the read');
+    }
+
+    /**
+     * @returns {?string} The code of the read before (stamp), kept while the next one is out.
+     */
+    function lastCode() {
+        return record && record.code ? record.code : null;
     }
 
     /**
@@ -271,21 +287,26 @@ function create(spec) {
         // The read again a failed read earned (againAtTick) earns none of its own: when it fails
         // as well, the reader's wait after a failure stands.
         var again = againAtTick;
-        /** An answer of nothing: the read counts, and the value kept goes. */
-        function nothingThere() {
-            stamp(want.key, at, 0, null);
+        /**
+         * An answer of nothing: the read counts, and the value kept goes.
+         * @param {?string} code Why: PLUGIN_UNAVAILABLE for a plugin that isn't there, null for a
+         *   key with nothing to read under it.
+         */
+        function nothingThere(code) {
+            stamp(want.key, at, 0, null, code);
             keep(null, waitedFor);
         }
         againAtTick = false;
         renewed = false;
         if (!want.request) {
-            nothingThere();
+            nothingThere(null);
             return;
         }
         inFlight = true;
         // Stamped before the plugin answers: a read that PKJS ends before the answer still counts,
         // or leaving the watchface and coming back every few seconds would read at every start.
-        stamp(want.key, at, failures, time);
+        // What went wrong with the read before stays until this one says.
+        stamp(want.key, at, failures, time, record && record.source === want.key ? lastCode() : null);
         (spec.readOnce || readAlone)(want.request, function (envelope, fail) {
             var heard;
             var held = heldUp;
@@ -300,17 +321,17 @@ function create(spec) {
             }
             if (fail && fail.code !== 'PLUGIN_UNAVAILABLE') {
                 console.log(spec.name + ': the plugin did not answer (' + fail.code + ').');
-                stamp(want.key, at, failures + 1, time);
+                stamp(want.key, at, failures + 1, time, fail.code);
                 againAtTick = waitedFor && !again && pluginReads.passing(fail.code);
                 return;
             }
             if (fail) {
                 console.log(spec.name + ': the plugin is not there.');
-                nothingThere();
+                nothingThere(fail.code);
                 return;
             }
             heard = spec.heard(envelope, want, nowMs());
-            stamp(want.key, at, 0, heard.time);
+            stamp(want.key, at, 0, heard.time, heard.code || null);
             keep(heard.value, waitedFor);
         });
     }
@@ -360,7 +381,7 @@ function create(spec) {
             return;
         }
         if (record && pluginReads.clockWentBack(record, at)) {
-            stamp(record.source, at, record.failures, record[spec.timeField]);
+            stamp(record.source, at, record.failures, record[spec.timeField], lastCode());
             return;
         }
         // A save asks for a read when there is none before it, or after the first one that

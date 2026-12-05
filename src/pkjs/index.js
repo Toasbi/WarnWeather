@@ -4,6 +4,8 @@
 require('./lib/polyfills.js');
 
 var notices = require('./notices/adapter/notices.js');
+var warningsStore = require('./notices/adapter/warnings-store.js');
+var keySources = require('./page/weather/keys/key-sources.js');
 var featureTipsSeen = require('./notices/adapter/feature-tips-seen.js');
 var WeatherProvider = require('./weather/adapter/provider.js');
 var createTelemetryClient = require('./telemetry/adapter/telemetry.js');
@@ -93,7 +95,6 @@ var UPDATE_CHECK_STORES = [
 // Read here only for the settings page's userData; the fetch cycle owns them.
 var KEY_LAST_FETCH_SUCCESS = storageKeys.LAST_FETCH_SUCCESS_KEY;
 var KEY_LAST_FETCH_ATTEMPT = storageKeys.LAST_FETCH_ATTEMPT_KEY;
-var KEY_NOTICES = storageKeys.NOTICES_KEY;
 var KEY_KEY_RESULTS = storageKeys.KEY_RESULTS_KEY;
 var KEY_RADAR_COVERAGE = storageKeys.RADAR_COVERAGE_KEY;
 var KEY_GEOCODE_CACHE = storageKeys.GEOCODE_CACHE_KEY;
@@ -217,7 +218,6 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // The Weather tab's data for the place it opens on, when the phone holds
         // it from today: the page shows it without a request (weather-tab-cache.js).
         weatherTabCache: weatherTabCache.forPage(values, graphsSeed, nowMs),
-        notices: localStorage.getItem(KEY_NOTICES),
         // The last answer each keyed source gave the user's own key (key-result.js: per
         // weather provider or radar source, the key's fingerprint and the status), as
         // stored, or null: the key status under the Weather and Radar provider rows
@@ -260,6 +260,20 @@ Pebble.addEventListener('showConfiguration', function(e) {
     // The new features this install has not seen and can use: the card the page opens on
     // (page/notices/feature-tips-panel.js). null for none.
     userData.featureTips = featureTipsSeen.forPage(offer);
+    // What keeps the watch from showing what the user set up: the warnings the page's header
+    // lists (notices/domain/warnings.js), each with the phone's record of it, newest first.
+    // Codes and references only: the page names a slot's plugin and entry from its settings.
+    userData.warnings = warningsStore.forPage({
+        settings: values,
+        watchInfo: app.watchInfo,
+        keySources: keySources,
+        providerName: app.provider ? app.provider.name : '',
+        countdownWaits: countdownSource.waitsForPage(),
+        pebble: Pebble,
+        now: nowMs
+    });
+    // Whether the user refused notifications, for the next open: the Pebble app answers later.
+    warningsStore.checkPermissions(Pebble);
     // The Plugin value slots' dialogs ask for the plugins, the values read last and the entries
     // over the page's line as the page opens (pluginList, below): none of it rides the URL.
     // Let the library pick the return target: pebblejs://close# on device, or the
@@ -373,14 +387,14 @@ Pebble.addEventListener('webviewclosed', function(e) {
     var providerOrLocationChanged = refreshProvider();
     // The new-features card's Got it: the tips it showed are seen.
     if (app.settings.featureTipsAck === true) { featureTipsSeen.acknowledge(offerEnv()); }
-    var acked = app.settings.fetchNoticeAck === true;
-    // Only an error notice puts text on the watch overlay; capture that BEFORE
-    // dismissAll() empties the list, so we push the watch clear only when there
-    // was an on-watch notice (an info-only dismiss needs no watch send).
-    var hadWatchNotice = acked && Boolean(notices.watchText());
-    if (acked) {
-        notices.dismissAll();
-    }
+    // The warnings list's OK, Don't show again and Show (warningsAck): OK on a notice's
+    // warning takes its line off the watch, which the close pushes only where it had one
+    // (an info notice puts nothing on the watch).
+    var warned = warningsStore.acknowledge(app.settings.warningsAck);
+    var acked = warned.notices.length > 0;
+    var hadWatchNotice = warned.hadWatchLine;
+    // The user may have allowed notifications under the page's shield.
+    warningsStore.checkPermissions(Pebble);
     // The WHY of every rule below lives with the decision (config-close.js);
     // this handler only captures the facts and performs the effects.
     var decision = decideConfigClose({
@@ -563,6 +577,8 @@ Pebble.addEventListener('ready',
             setTimeout: hostSetTimeout,
             onChange: function () { scheduler.onCountdownsChanged(); }
         });
+        // Whether the user refused notifications, for the settings page's warnings.
+        warningsStore.checkPermissions(Pebble);
         refreshProvider();
         // 7-day localStorage cache GC: caches are re-derivable, so entries older
         // than a week are dropped instead of building up (stale notices, the
