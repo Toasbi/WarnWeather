@@ -178,13 +178,17 @@ if (typeof require !== 'undefined') {
     // NO_DIALOG: the slot kinds whose dialog would have no row, so schema.js builds none: Calendar
     // week, whose dialog held its Bold alone until Bold became one setting (Bold all values, on the
     // Watchface tab). ICON_ONLY: the kinds whose dialog holds its Icon row alone (Heart rate), so
-    // it has one only on a watch that draws a slot's Icon pick (env.slotIcons).
+    // it has one only on a watch that draws a slot's Icon pick (env.slotIcons). A goal kind's dialog
+    // (the contract's goal kinds) holds its Goals while Health shows on a screen (healthMode,
+    // schema-gates.js HEALTH_SLOT_WHEN) and its Icon row where the watch draws a pick, so it has
+    // none while neither does: on a watch that didn't say what it is, until a Save shows Health.
     var NO_DIALOG = {week: true};
     var ICON_ONLY = {hr: true};
     PConf.sheetResolvers.register('statusSlotEditSheet', function (S, env, args) {
         var code = S[args.messageKey];
         var kind = slotKindIndex(env, code);
-        if (kind === -1 || NO_DIALOG[code] === true || (ICON_ONLY[code] === true && !env.slotIcons)) {
+        if (kind === -1 || NO_DIALOG[code] === true || (ICON_ONLY[code] === true && !env.slotIcons)
+                || (thresholds.KINDS[kind].goal === true && !env.slotIcons && S.healthMode === 'off')) {
             return null;
         }
         return statusLineCatalog.editSheet(code, args.messageKey) || 'thresh' + thresholds.KINDS[kind].key;

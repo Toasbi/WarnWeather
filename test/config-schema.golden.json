@@ -6729,19 +6729,21 @@
                       "env": "slotIcons"
                     },
                     {
-                      "all": [
-                        {
-                          "env": "health"
-                        },
-                        {
-                          "key": "healthMode",
-                          "ne": "off"
-                        }
-                      ]
+                      "env": "health"
                     }
                   ]
                 },
-                "more": true
+                "more": {
+                  "all": [
+                    {
+                      "env": "health"
+                    },
+                    {
+                      "key": "healthMode",
+                      "ne": "off"
+                    }
+                  ]
+                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7026,19 +7028,21 @@
                       "env": "slotIcons"
                     },
                     {
-                      "all": [
-                        {
-                          "env": "health"
-                        },
-                        {
-                          "key": "healthMode",
-                          "ne": "off"
-                        }
-                      ]
+                      "env": "health"
                     }
                   ]
                 },
-                "more": true
+                "more": {
+                  "all": [
+                    {
+                      "env": "health"
+                    },
+                    {
+                      "key": "healthMode",
+                      "ne": "off"
+                    }
+                  ]
+                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7323,19 +7327,21 @@
                       "env": "slotIcons"
                     },
                     {
-                      "all": [
-                        {
-                          "env": "health"
-                        },
-                        {
-                          "key": "healthMode",
-                          "ne": "off"
-                        }
-                      ]
+                      "env": "health"
                     }
                   ]
                 },
-                "more": true
+                "more": {
+                  "all": [
+                    {
+                      "env": "health"
+                    },
+                    {
+                      "key": "healthMode",
+                      "ne": "off"
+                    }
+                  ]
+                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7897,10 +7903,6 @@
                       "all": [
                         {
                           "env": "health"
-                        },
-                        {
-                          "key": "healthMode",
-                          "ne": "off"
                         },
                         {
                           "env": "hr"

@@ -29,6 +29,10 @@ const EMERY = platform.computeEnv({ platform: 'emery' });
 // amount's, the Sun's while a Day length slot opens it and Heart rate's, each its dialog's only row,
 // and Pollen's, above its Alert highlighting.
 const IN_VIEW = ['humidity', 'rainAmount', 'dayLength', 'hr', 'pollen'];
+// The goal kinds' Icon rows: under their Goals' More options while the Goals show (schema-gates.js
+// HEALTH_SLOT_WHEN), in view while healthMode hides them, which leaves the Icon row alone.
+const GOALS = ['steps', 'sleep', 'distance'];
+const GOALS_SHOW = require('../../../src/pkjs/page/settings/schema-gates.js').HEALTH_SLOT_WHEN;
 
 /**
  * @param {string} code A slot item.
@@ -65,8 +69,12 @@ test('each item with one fixed drawing has one Icon row, in its dialog: in view 
     // Day length's is in the Sun's dialog, which Sunrise/sunset's slots open too.
     assert.equal(row.hint, 'The icon shows in every slot set to ' + (code === 'dayLength' ? 'Day length' : title) + '.',
       key + ': its hint names the item as its dialog does');
-    assert.equal(row.more, IN_VIEW.includes(code) ? undefined : true,
-      key + (IN_VIEW.includes(code) ? ': in view, its card\'s only row' : ': under More options'));
+    if (GOALS.includes(code)) {
+      assert.deepEqual(row.more, GOALS_SHOW, key + ': under More options while the Goals show');
+    } else {
+      assert.equal(row.more, IN_VIEW.includes(code) ? undefined : true,
+        key + (IN_VIEW.includes(code) ? ': in view, its card\'s only row' : ': under More options'));
+    }
     assert.equal(editSheet(code).split(':')[0], sheet.sheetId, key + ': in the dialog its slot\'s Edit button opens');
   });
   // The dialogs it closes: a goal kind's opens on its Goals, whose More options end with it; an alert
@@ -101,11 +109,33 @@ test('the Icon rows show only on a watch that draws a pick, Day length\'s only f
   // The Sun's dialog is each slot's own ('@' is the slot it is open for).
   assert.deepEqual(rowsOf('dayLengthSlotIcon')[0].row.showWhen,
     { all: [{ env: 'slotIcons' }, { key: '@', eq: 'dayLength' }] });
-  // Heart rate's: also where the watch reads a heart rate and Health shows.
+  // Heart rate's: also where the watch reads a heart rate. A pick is no threshold: the health items'
+  // rows show wherever a slot can hold the item, Health on a screen or not (healthMode, which follows
+  // the screens only from the Save on).
   const hr = (env, S) => shown('hrSlotIcon', env, S);
   assert.equal(hr(EMERY, { healthMode: 'slot' }), true, 'the Pebble Time 2');
-  assert.equal(hr(EMERY, { healthMode: 'off' }), false, 'with Health off');
+  assert.equal(hr(EMERY, { healthMode: 'off' }), true, 'with Health on no screen yet');
   assert.equal(hr(BASALT, { healthMode: 'slot' }), false, 'a watch without a heart rate sensor');
+  GOALS.forEach((code) => {
+    assert.equal(shown(code + 'SlotIcon', BASALT, { healthMode: 'off' }), true, code + ': with Health on no screen yet');
+    assert.equal(shown(code + 'SlotIcon', platform.computeEnv({ platform: 'aplite' }), { healthMode: 'slot' }), false,
+      code + ': aplite');
+  });
+});
+
+test('a goal kind\'s dialog opens on its Icon row while its Goals wait for Health on a screen', () => {
+  const dialog = (healthMode) => {
+    const S = PConf.engine.hydrate(schema, { statusTopLeft: 'steps', healthMode: healthMode }, BASALT);
+    return PConf.engine.renderEditModal(schema, { S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+      openEdit: editSheet('steps'), selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
+  };
+  const waiting = dialog('off');
+  assert.ok(waiting.indexOf('data-select="stepsSlotIcon"') !== -1, 'the Icon row, in view');
+  assert.equal(waiting.indexOf('>Goals<'), -1, 'no Goals yet');
+  assert.equal(waiting.indexOf('more-row'), -1, 'nothing folded');
+  const shown = dialog('slot');
+  assert.ok(shown.indexOf('>Goals<') !== -1, 'the Goals');
+  assert.equal(shown.indexOf('data-select="stepsSlotIcon"'), -1, 'the Icon row under their More options');
 });
 
 test('the list: Default, then the Plugin value\'s icons with one form in its groups, none that turn', () => {

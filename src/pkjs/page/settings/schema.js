@@ -39,6 +39,7 @@ var customLayout = require('../layout/custom-layout-schema.js');
 // the front and the link row a reset rides.
 var gates = require('./schema-gates.js');
 var HEALTH_SLOT_WHEN = gates.HEALTH_SLOT_WHEN;
+var HEALTH_ITEM_WHEN = gates.HEALTH_ITEM_WHEN;
 var HR_SLOT_WHEN = gates.HR_SLOT_WHEN;
 var SLOT_ICONS_WHEN = gates.SLOT_ICONS_WHEN;
 var PLUGINS_WHEN = gates.PLUGINS_WHEN;
@@ -589,7 +590,7 @@ function unitRow(key, withUnit, without) {
  * @param {string} title Catalog label of the slot kind, e.g. 'Steps'.
  * @param {string} keyStem Kind key stem, e.g. 'Steps' (thresh<Stem>Warn/...).
  * @param {string} hint Per-kind unit/scale hint for the slider (HTML allowed).
- * @param {?Object} gate Extra showWhen for the whole sheet, or null.
+ * @param {?Object} gate Extra showWhen for the Goals group, or null. Not the Icon row's.
  * @returns {Object} Schema section (sheetOnly).
  */
 function goalSlotSheet(title, keyStem, hint, gate) {
@@ -597,9 +598,13 @@ function goalSlotSheet(title, keyStem, hint, gate) {
     // highlight-only rows go inert with it.
     var offWhen = {not: {key: 'thresh' + keyStem + 'On'}};
     // The dialog opens on its Goals, its one card, whose More options end with the slot's Icon
-    // row, after the colours: the Icon applies whether the switch is on or off.
-    return sheetOf(keyStem, title, levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen)
-        .concat([slotIconRow(keyStem.toLowerCase(), title, false, gate)]));
+    // row, after the colours: the Icon applies whether the switch is on or off. A pick is no goal,
+    // so the row shows wherever a slot can hold the item (HEALTH_ITEM_WHEN), not only where the
+    // Goals do (gate: healthMode, which waits for the Save). While the gate hides the Goals, the
+    // Icon row is the card's only row, so in view: it folds only while the Goals show.
+    var icon = slotIconRow(keyStem.toLowerCase(), title, false, HEALTH_ITEM_WHEN);
+    icon.more = gate || true;
+    return sheetOf(keyStem, title, levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen).concat([icon]));
 }
 // An alert kind's slot edit sheet, in two groups. First the kind's own display rows (the
 // day-max kinds' Value selection group, the wind slots' direction arrow and unit). Then the
