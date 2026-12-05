@@ -16,9 +16,12 @@
 //
 // OK, Don't show again and Show write warningsAck (warning-texts.js formatAck), a hidden setting
 // that rides the Save return to the phone (notices/adapter/warnings-store.js acknowledge), as the
-// new-features card's Got it does: the page's line to the phone is there from Pebble app 2.0.0
-// only, and the page opens on older ones too. So they stick once the page is saved; leaving
-// without Save, or Revert, takes them back with every other change.
+// new-features card's Got it does. Where the Pebble app gives the page its line to the phone
+// (from 2.0.0: page/settings/phone-messages.js), each one also reaches the phone at once
+// ('warningsAck', warnings-store.js pageAckHandler), so leaving with Back keeps it, and Revert
+// leaves on the page what the phone has; the Save return brings it again, which changes nothing
+// then. On an older Pebble app they stick once the page is saved, and leaving without Save, or
+// Revert, takes them back with every other change.
 //
 // A warning also shows at the top of the dialog its fix opens (PConf.hooks.onDialogTop: "This
 // slot shows -- on your watch…" in a slot's), until it no longer holds, and the tab that holds
@@ -178,15 +181,15 @@
     }
 
     /**
-     * Show: every hidden warning back under Seen, one the phone kept hidden as shown again ('u'),
-     * one hidden at this visit as OK'd ('s').
+     * Show: every hidden warning back under Seen ('u'), the phone's hidden ones and those hidden
+     * at this visit alike: the line to the phone may have hidden those there already.
      * @param {Array<WarningItem>} items itemsOf's. @param {Object<string, string>} acks parseAck's.
      * @returns {Object<string, string>} The acks with it.
      */
     function showAll(items, acks) {
         var out = Object.assign({}, acks);
         items.forEach(function (it) {
-            if (it.hidden) { out[it.w.id] = it.w.hidden === true ? 'u' : 's'; }
+            if (it.hidden) { out[it.w.id] = 'u'; }
         });
         return out;
     }
@@ -287,6 +290,9 @@
         var backSteps = PConf.backSteps;
         var ready = null;
         var opened = null;
+        // What the phone took over the page's line at this visit, each warning's last word: the
+        // list shows it under what the settings hold (acksNow), which Revert empties.
+        var taken = {};
         var items = [];
         var icon = null;
         var pop = null;
@@ -322,10 +328,11 @@
 
         /**
          * @param {Object} S Settings.
-         * @returns {Object<string, string>} What the user did at this visit (warningsAck).
+         * @returns {Object<string, string>} What the user did at this visit: what the phone took over
+         *   the line, under what the settings hold (warningsAck).
          */
         var acksNow = function (S) {
-            return texts.parseAck(S.warningsAck);
+            return Object.assign({}, taken, texts.parseAck(S.warningsAck));
         };
 
         /**
@@ -373,13 +380,21 @@
         };
 
         /**
-         * Write what the user did, light Save and draw the page again.
+         * Write what the user did, light Save and draw the page again; where the page has its line
+         * to the phone, the phone takes it at once too (each message has every word of this
+         * visit, so one lost is made good by the next, and the phone does each once).
          * @param {Object<string, string>} acks The acks.
          * @returns {void}
          */
         var writeAcks = function (acks) {
-            ready.set('warningsAck', texts.formatAck(acks));
+            var text = texts.formatAck(acks);
+            var line = window.PhoneMessages ? window.PhoneMessages.shared() : null;
+            ready.set('warningsAck', text);
             ready.render();
+            if (!line || !line.available()) { return; }
+            line.ask({ type: 'warningsAck', ack: text }, function (reply) {
+                if (reply && reply.ok === true) { taken = Object.assign({}, taken, texts.parseAck(text)); }
+            });
         };
 
         /**

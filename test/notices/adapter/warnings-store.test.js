@@ -84,9 +84,32 @@ test('a notice is a warning, and OK on it takes its line off the watch', () => {
   assert.deepEqual(notices.list().map((n) => n.key), ['location', 'ratelimit'], 'the notices stay: still not fixed');
   assert.deepEqual(open({ provider: 'openmeteo' }).map((w) => [w.id, w.seen === true]),
     [['rateLimit', true], ['location', true]], 'under Seen at the next open');
-  assert.deepEqual(warningsStore.acknowledge('location=s'), { notices: ['location'], hadWatchLine: false },
-    'no line left to take off');
+  assert.deepEqual(warningsStore.acknowledge('location=s'), { notices: [], hadWatchLine: false },
+    'the word again counts nothing');
   assert.deepEqual(warningsStore.acknowledge(''), { notices: [], hadWatchLine: false });
+});
+
+test('the page\'s line brings each word as it is tapped: kept at once, the watch\'s line pushed where one went', () => {
+  localStorage.clear();
+  notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', html: '', since: 100 });
+  notices.add({ key: 'ratelimit', type: 'info', provider: 'Open-Meteo', html: '', since: 200 });
+  open({ provider: 'openmeteo' });
+  let pushed = 0;
+  const handle = warningsStore.pageAckHandler(() => { pushed += 1; });
+  const answers = [];
+  handle({ type: 'warningsAck', ack: 'rateLimit=s' }, (reply) => answers.push(reply));
+  assert.equal(pushed, 0, 'an info notice puts nothing on the watch');
+  handle({ type: 'warningsAck', ack: 'location=s~rateLimit=s' }, (reply) => answers.push(reply));
+  assert.equal(pushed, 1, 'the location\'s line is off: the caller pushes the line still due');
+  assert.equal(notices.watchText(), '');
+  handle({ type: 'warningsAck', ack: 'location=s~rateLimit=s' }, (reply) => answers.push(reply));
+  assert.equal(pushed, 1, 'once');
+  handle({ type: 'warningsAck' }, (reply) => answers.push(reply));
+  assert.deepEqual(answers, [{ ok: true }, { ok: true }, { ok: true }, { error: 'BAD_MESSAGE' }]);
+  assert.deepEqual(open({ provider: 'openmeteo' }).map((w) => [w.id, w.seen === true]),
+    [['rateLimit', true], ['location', true]], 'under Seen at the next open, with no Save');
+  assert.deepEqual(warningsStore.acknowledge('location=s~rateLimit=s'), { notices: [], hadWatchLine: false },
+    'the Save return brings them again: nothing more');
 });
 
 test('Don\'t show again sticks, and Show brings the warning back', () => {

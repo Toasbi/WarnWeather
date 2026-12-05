@@ -10,9 +10,10 @@
 // Pebble app. Never for a setting that leaves -- on the watch.
 //
 // What the page tells the phone of the warnings (OK, Don't show again, Show) rides the Save
-// return as the hidden setting warningsAck, written and read here (formatAck, parseAck): the
-// page's line to the phone is there from Pebble app 2.0.0 only, and OK should stick wherever
-// the page opens.
+// return as the hidden setting warningsAck, written and read here (formatAck, parseAck), and
+// from Pebble app 2.0.0 the page's line to the phone too, as each is tapped
+// (page/notices/warnings-panel.js): the line isn't there on older ones, and OK should stick
+// wherever the page opens.
 //
 // present() also says whether a warning still holds under the settings the page has now: a key
 // typed in, another provider picked, another value in the slot, the countdown removed. One that

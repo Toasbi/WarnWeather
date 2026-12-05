@@ -394,7 +394,8 @@ Pebble.addEventListener('webviewclosed', function(e) {
     if (app.settings.featureTipsAck === true) { featureTipsSeen.acknowledge(offerEnv()); }
     // The warnings list's OK, Don't show again and Show (warningsAck): OK on a notice's
     // warning takes its line off the watch, which the close pushes only where it had one
-    // (an info notice puts nothing on the watch).
+    // (an info notice puts nothing on the watch). A word the page's line brought already
+    // (its warningsAck message, below) counts nothing again.
     var warned = warningsStore.acknowledge(app.settings.warningsAck);
     var acked = warned.notices.length > 0;
     var hadWatchNotice = warned.hadWatchLine;
@@ -439,10 +440,11 @@ Pebble.addEventListener('webviewclosed', function(e) {
 // The settings page's questions while it is open (from Pebble app 2.0.0; the page's end is
 // page/settings/phone-messages.js): its ping, the Plugin value slots' list of the plugins as it
 // opens (with the countdowns' last readings, and which wait for the Pebble app's OK), a Plugin
-// value dialog's read of one of a plugin's items, and a countdown's read of the Calendar, so the
-// Pebble app asks for its permission there. Listened for from the start, so the page is answered
-// as soon as this script has run; a read before 'ready' has set the slots and countdowns up fails
-// as a plugin not there would.
+// value dialog's read of one of a plugin's items, a countdown's read of the Calendar, so the
+// Pebble app asks for its permission there, and the warnings list's OK, Don't show again and Show
+// as each is tapped (the Save return brings them again). Listened for from the start, so the page
+// is answered as soon as this script has run; a read before 'ready' has set the slots and
+// countdowns up fails as a plugin not there would.
 pageMessages.init(Pebble, {
     pluginList: pluginValuePageList.create({
         offered: function () { return pluginValueOffered(offerEnv()); },
@@ -463,7 +465,9 @@ pageMessages.init(Pebble, {
         ownUuid: pkg.pebble.uuid,
         now: function () { return Date.now(); }
     }),
-    countdownRead: countdownPageRead.answer
+    countdownRead: countdownPageRead.answer,
+    // OK on a notice's warning takes its line off the watch now, not at the close.
+    warningsAck: warningsStore.pageAckHandler(function () { scheduler.onNoticeAcked(); })
 });
 
 /**

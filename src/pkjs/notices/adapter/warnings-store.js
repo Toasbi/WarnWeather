@@ -3,9 +3,9 @@
 // The settings page's warnings (notices/domain/warnings.js) on the phone: as the page opens, the
 // warnings that hold now, from what the phone keeps (forPage), each with the record of it the
 // phone keeps (storage-keys.js WARNINGS_KEY: when it came, whether the user saw it, whether they
-// hid it); and at a save, what the user did on them, as the Save return brings it
-// (acknowledge: warningsAck). OK on a notice's warning takes its line off the watch (notices.js
-// clearWatch).
+// hid it); and what the user did on them, as the page's line to the phone brings it while the
+// page is open (from Pebble app 2.0.0: pageAckHandler) and the Save return again (acknowledge:
+// warningsAck). OK on a notice's warning takes its line off the watch (notices.js clearWatch).
 //
 // What it gathers: the notices, the keys' answers, the place typed in and what LocationIQ last
 // said of it, the plugins this Pebble app lists (an install's list: nothing runs for it), the
@@ -113,11 +113,12 @@ function forPage(options) {
 }
 
 /**
- * What the user did on the page's warnings, as the Save return brings it: kept in the records,
- * and the line of each notice OK'd or hidden taken off the watch.
+ * What the user did on the page's warnings, as the page's line to the phone (pageAckHandler) or
+ * the Save return brings it: kept in the records, and the line of each notice OK'd or hidden taken
+ * off the watch. A word the records have already counts nothing (warnings.js acknowledge).
  * @param {*} ack warningsAck (warning-texts.js formatAck).
- * @returns {{notices: string[], hadWatchLine: boolean}} The keys of the notices OK'd or hidden,
- *   and whether one of them had a line on the watch, which the caller clears there.
+ * @returns {{notices: string[], hadWatchLine: boolean}} The keys of the notices OK'd or hidden
+ *   now, and whether one of them had a line on the watch, which the caller clears there.
  */
 function acknowledge(ack) {
     var held = storedJson.mapAt(KEY);
@@ -128,6 +129,28 @@ function acknowledge(ack) {
         if (notices.clearWatch(key)) { hadWatchLine = true; }
     });
     return { notices: done.notices, hadWatchLine: hadWatchLine };
+}
+
+/**
+ * The settings page's OK, Don't show again and Show as it taps them, over its line to the phone
+ * (from Pebble app 2.0.0: settings/adapter/page-messages.js, type 'warningsAck', {ack}: every
+ * word of the visit so far): kept at once (acknowledge), so leaving the page with Back keeps them.
+ * @param {function(): void} onWatchLine Called where a notice OK'd had a line on the watch, now
+ *   gone: the caller pushes the line still due.
+ * @returns {function(Object, function(*): void): void} The handler: {ok: true}, or
+ *   {error: 'BAD_MESSAGE'} for a message with no ack.
+ */
+function pageAckHandler(onWatchLine) {
+    return function (message, respond) {
+        var done;
+        if (typeof message.ack !== 'string') {
+            respond({ error: 'BAD_MESSAGE' });
+            return;
+        }
+        done = acknowledge(message.ack);
+        if (done.hadWatchLine) { onWatchLine(); }
+        respond({ ok: true });
+    };
 }
 
 /**
@@ -145,5 +168,6 @@ function checkPermissions(pebble) {
 module.exports = {
     forPage: forPage,
     acknowledge: acknowledge,
+    pageAckHandler: pageAckHandler,
     checkPermissions: checkPermissions
 };

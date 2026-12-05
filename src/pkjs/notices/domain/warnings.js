@@ -480,12 +480,14 @@ function track(current, records, nowMs, carry) {
 }
 
 /**
- * What the user did on the page's warnings, as the Save return brings it (warningsAck): OK files
- * a warning under Seen, Don't show again hides one that offers it, Show brings a hidden one back.
+ * What the user did on the page's warnings, as the page's line to the phone or the Save return
+ * brings it (warningsAck): OK files a warning under Seen, Don't show again hides one that offers
+ * it, Show brings a hidden one back. Each word counts once: the Save return brings again what the
+ * line brought, and a notice's line that came back since (its failure again) stays.
  * @param {*} records The records as stored.
  * @param {*} ack warningsAck (warning-texts.js formatAck).
  * @returns {{records: Object, notices: string[]}} The records with it, and the keys of the
- *   notices OK'd or hidden, whose line comes off the watch.
+ *   notices OK'd or hidden now, whose line comes off the watch.
  */
 function acknowledge(records, ack) {
     var acks = texts.parseAck(ack);
@@ -496,9 +498,9 @@ function acknowledge(records, ack) {
         var what = entryOf(acks, id);
         if (!held) { return; }
         if (what === 's' || (what === 'h' && texts.hideable(id))) {
+            if (held.notice && !held.seen) { notices.push(held.notice); }
             held.seen = true;
             if (what === 'h') { held.hidden = true; }
-            if (held.notice) { notices.push(held.notice); }
         } else if (what === 'u') {
             held.seen = true;
             held.hidden = false;

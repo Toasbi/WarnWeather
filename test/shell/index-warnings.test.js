@@ -116,3 +116,31 @@ test('a save without the list\'s word changes nothing, and a key that leaves -- 
   h.listeners.showConfiguration({});
   assert.ok(userDataOf(opened[2]).warnings.every((w) => !w.hidden), 'a key that leaves -- on the watch can\'t be hidden');
 });
+
+test('on a Pebble app with the page\'s line, OK reaches the phone at once: the line is off the watch, and stays OK\'d on Back',
+  (t) => {
+    const { h, opened } = boot(t);
+    h.listeners.showConfiguration({});
+    const before = h.sends.length;
+    const answers = [];
+    h.listeners.configmessage({ data: { type: 'warningsAck', ack: 'noAnswer:server=s' },
+      respond: (reply) => { answers.push(reply); } });
+    assert.deepEqual(answers, [{ ok: true }]);
+    assert.deepEqual(h.sends.slice(before).filter((dict) => 'NOTICE_TEXT' in dict).map((dict) => dict.NOTICE_TEXT), [''],
+      'the line is off the watch while the page is still open');
+    h.listeners.webviewclosed({ response: '' });
+    h.advance(5000);
+    h.listeners.showConfiguration({});
+    assert.deepEqual(userDataOf(opened[1]).warnings.map((w) => [w.id, w.seen === true]), [['noAnswer:server', true]],
+      'left with Back: still OK\'d');
+
+    // The provider fails again: its notice is back, line and all (notices.js add).
+    h.store[KEYS.NOTICES_KEY] = JSON.stringify([SERVER]);
+    const again = h.sends.length;
+    h.saveSettings({ warningsAck: 'noAnswer:server=s' });
+    h.advance(5000);
+    assert.deepEqual(h.sends.slice(again).filter((dict) => 'NOTICE_TEXT' in dict), [],
+      'the Save return brings the OK again: it counts nothing');
+    assert.deepEqual(JSON.parse(h.store[KEYS.NOTICES_KEY]).map((n) => n.watch), [SERVER.watch],
+      'the line that came back stays');
+  });

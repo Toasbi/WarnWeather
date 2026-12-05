@@ -408,3 +408,15 @@ test('acknowledge: OK files a warning under Seen, Don\'t show again hides one th
   assert.deepEqual(warnings.acknowledge(records, '').records, records);
   assert.deepEqual(warnings.acknowledge(records, undefined).notices, []);
 });
+
+test('acknowledge: each word counts once, so the Save return can bring again what the page\'s line brought', () => {
+  const records = { location: { since: 1, seen: false, hidden: false, notice: 'location' },
+    notifications: { since: 2, seen: false, hidden: false } };
+  const first = warnings.acknowledge(records, 'location=s~notifications=h');
+  assert.deepEqual(first.notices, ['location']);
+  const again = warnings.acknowledge(first.records, 'location=s~notifications=h');
+  assert.deepEqual(again.records, first.records, 'nothing changes');
+  assert.deepEqual(again.notices, [], 'and a line that came back since stays on the watch');
+  assert.deepEqual(warnings.acknowledge(first.records, 'notifications=u').records.notifications,
+    { since: 2, seen: true, hidden: false }, 'Show after the line hid it');
+});

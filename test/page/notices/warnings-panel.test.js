@@ -135,9 +135,9 @@ test('the list: its title and ×, the new cards, Seen, and the footer with the h
   assert.equal(none.indexOf('warn-sec'), -1);
 });
 
-test('Show brings each hidden one back under Seen: shown again where the phone hid it, OK\'d where this visit did', () => {
+test('Show brings each hidden one back under Seen, shown again: the line to the phone may have hidden it there too', () => {
   const items = itemsOf([ITEM, Object.assign({}, NOTE, { hidden: true, seen: true })], { [ITEM.id]: 'h' });
-  assert.deepEqual(panel.showAll(items, { [ITEM.id]: 'h' }), { [ITEM.id]: 's', notifications: 'u' });
+  assert.deepEqual(panel.showAll(items, { [ITEM.id]: 'h' }), { [ITEM.id]: 'u', notifications: 'u' });
   assert.deepEqual(panel.withAck({ a: 's' }, 'notifications', 'h'), { a: 's', notifications: 'h' });
 });
 
@@ -368,7 +368,7 @@ test('the page: Don\'t show again hides one, the footer counts it, and Show brin
   assert.equal(html.indexOf('data-warning="notifications"'), -1);
   assert.ok(html.indexOf('Nothing needs fixing.') !== -1 && html.indexOf('Hidden for good: 1.') !== -1);
   tap(list(), { 'data-warn-show': '1' });
-  assert.equal(p.S.warningsAck, 'notifications=s');
+  assert.equal(p.S.warningsAck, 'notifications=u');
   inOrder(list().children[0].innerHTML, ['<div class="warn-sec">Seen</div>', 'data-warning="notifications"']);
   tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
   tap(list(), { 'data-warn-close': '1' });
@@ -417,6 +417,67 @@ test('the page: Allow now has the Calendar read, so the Pebble app asks; its OK 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(list().children[0].innerHTML.indexOf('Calendar'), -1, 'allowed: it leaves');
   assert.ok(list().children[0].innerHTML.indexOf('Nothing needs fixing.') !== -1);
+});
+
+/**
+ * A Pebble app that gives the page its line to the phone (from 2.0.0): its pings answered at once,
+ * each other message kept with its answer for the test to give.
+ * @param {Object} p The page.
+ * @returns {Array<{message: Object, answer: function(*): void}>} The messages sent, in order.
+ */
+function lineOf(p) {
+  const sent = [];
+  p.window.setInterval = setInterval;
+  p.window.clearInterval = clearInterval;
+  p.window.Pebble = { sendMessage: (target, message) => {
+    if (message.type === 'ping') { return Promise.resolve({ ok: true }); }
+    return new Promise((resolve) => { sent.push({ message: message, answer: resolve }); });
+  } };
+  return sent;
+}
+
+/** @returns {Promise<void>} Once the promises settled so far have run their callbacks. */
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+/** @param {Object} value An object the page made. @returns {Object} It, as this realm's. */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test('the page: where it has its line, OK and Show reach the phone at once, and Revert leaves what the phone took',
+  async () => {
+    const { p, icon, list } = page([ITEM, NOTE]);
+    const sent = lineOf(p);
+    icon.onclick();
+    tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+    await settled();
+    assert.deepEqual(sent.map((s) => plain(s.message)), [{ type: 'warningsAck', ack: ITEM.id + '=s' }]);
+    assert.equal(p.S.warningsAck, ITEM.id + '=s', 'and the Save return still carries it');
+    sent[0].answer({ ok: true });
+    await settled();
+    tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
+    await settled();
+    assert.deepEqual(plain(sent[1].message), { type: 'warningsAck', ack: 'itemGone:statusTopMid:0=s~notifications=h' },
+      'every word of the visit: one lost is made good by the next');
+    p.revert();
+    assert.equal(p.S.warningsAck, '');
+    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">1</span>') !== -1, 'one new');
+    inOrder(list().children[0].innerHTML, ['data-warning="notifications"', '<div class="warn-sec">Seen</div>',
+      'data-warning="' + ITEM.id + '"']);
+    assert.ok(list().children[0].innerHTML.indexOf('Hidden for good') === -1,
+      'the phone took the OK, which stays under Seen; it never answered Don\'t show again, which went with Revert');
+    tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
+    await settled();
+    assert.equal(p.S.warningsAck, 'itemGone:statusTopMid:0=s~notifications=h', 'what the phone took rides again');
+  });
+
+test('the page: without the line (an older Pebble app), OK waits for the Save return', async () => {
+  const { p, icon, list } = page([ITEM]);
+  p.window.Pebble = {};
+  icon.onclick();
+  tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  await settled();
+  assert.equal(p.S.warningsAck, ITEM.id + '=s');
+  p.revert();
+  assert.equal(icon.className, 'new open', 'Revert takes it back');
 });
 
 test('the page: the warning at the top of the dialog its fix opens, gone once fixed there', () => {
