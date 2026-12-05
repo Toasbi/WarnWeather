@@ -78,7 +78,7 @@ var PLUGIN_VALUE_BOLD_SHIFT = 5;
 var RAIN_REPLACE_BIT = 4;
 // Bit 7 of the alerts byte: the rain alert's text prints bold (status_threshold.h
 // THRESH_RAIN_BOLD_BIT), as Bold values and the Rain alert's Bold row decide it
-// (status-thresholds.js printsBold). The watch reads no master: the phone sends the result.
+// (status-thresholds.js printsBold). The watch never reads Bold values: the phone sends the result.
 var RAIN_BOLD_BIT = 0x80;
 // The On demand Battery item: bits 0-5 its warn level in % (on-demand.js
 // batteryLevel — already on the platform's step, the watch never rounds), bit 6
@@ -142,7 +142,7 @@ function healthWire(kindIndex, v, settings) {
  * (bold at danger or a reached goal only, as a slot's own Off) — and the
  * stored thresh<Kind>BoldMode values are never modified, so 'perSlot'
  * restores them on the next build. Enable bits, colors, and health u16s are
- * untouched by the master.
+ * untouched by Bold values.
  * Byte ALERTS_OFFSET carries the rain alert's look, whether it takes the place of the
  * slot on its side (rainAlert's look and replacesSlot, RAIN_REPLACE_BIT) and whether its
  * text prints bold (RAIN_BOLD_BIT, printsBold over rainAlert's bold); which METRIC
@@ -164,8 +164,9 @@ function healthWire(kindIndex, v, settings) {
 function buildSettingsBlob(settings, env) {
   var blob = [];
   var i;
-  var master = thresholds.boldValues(settings);
-  var boldOver = (master === 'all') ? BOLD_MODES.always : (master === 'off') ? BOLD_MODES.off : null;
+  var boldValues = thresholds.boldValues(settings);
+  var boldOver = (boldValues === 'all') ? BOLD_MODES.always
+    : (boldValues === 'off') ? BOLD_MODES.off : null;
   var isColor = !env || env.color !== false;
   for (i = 0; i < SETTINGS_BYTES; i++) { blob.push(0); }
   for (var k = 0; k < KINDS.length; k++) {

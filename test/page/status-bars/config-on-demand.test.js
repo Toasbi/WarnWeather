@@ -258,8 +258,8 @@ test('the Status bars tab: Your status bars in the owner\'s order, each row open
   PAGE_BARS.forEach((bar) => assert.ok(at(bar) > titleAt(html, 'Your status bars'), bar + ': in the Your status bars card'));
   PAGE_BARS.forEach((bar) => assert.ok(barRow(page, BAR_NAMES[bar]) !== '', bar + ': its dialog\'s Alerts row'));
   assert.equal(html.indexOf('<div class="lbl">Alerts</div>'), -1, 'no Alerts row on the tab itself');
-  // The reset is the rotate-ccw button beside the card's title, in view (it was a link row under
-  // the All status bars card's More options): after the title, before the first bar.
+  // The reset is the Reset button beside the card's title, in view: after the title, before the
+  // first bar.
   const reset = html.indexOf(RESET_BUTTON);
   assert.ok(reset > titleAt(html, 'Your status bars') && reset < at('top'), 'the reset: in the card\'s title line');
   assert.equal(html.split('data-action="resetStatusSlots"').length, 2, 'one reset, no link row besides');

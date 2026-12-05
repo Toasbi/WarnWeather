@@ -606,8 +606,8 @@ test('a countdown\'s Bold row mutes while Bold values decides for every alert', 
     .filter((it) => it.messageKey === '@Bold');
   assert.ok(rows.length > 0, 'the dialogs have the row');
   rows.forEach((row) => [['all', true], ['off', true], ['perSlot', false], [undefined, false]].forEach(
-    ([master, muted]) => assert.equal(PConf.showWhen.evaluate(row.disabledWhen, { statusBoldAll: master }), muted,
-      String(master))));
+    ([boldValues, muted]) => assert.equal(PConf.showWhen.evaluate(row.disabledWhen, { statusBoldAll: boldValues }), muted,
+      String(boldValues))));
 });
 
 test('the countdowns\' own settings are the schema\'s: the list and each kind\'s, never their page-only rows', () => {

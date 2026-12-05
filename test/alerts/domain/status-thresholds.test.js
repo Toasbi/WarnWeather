@@ -713,9 +713,9 @@ test('buildSettingsBlob: an unknown bold mode falls back to warn', () => {
   assert.equal(blob[wire.BOLD_OFFSET], 0);
 });
 
-// statusBoldAll master row: 'all' overrides the PACKED bold cells only — every
+// Bold values (statusBoldAll): 'all' overrides the PACKED bold cells only — every
 // kind packs 'always' regardless of its stored mode, and nothing outside the
-// bold area is the master's business.
+// bold area is Bold values' business.
 test('buildSettingsBlob: statusBoldAll "all" packs always into every bold cell', () => {
   const blob = wire.buildSettingsBlob({
     statusBoldAll: 'all',
@@ -749,7 +749,7 @@ test('buildSettingsBlob: statusBoldAll "all" packs always into every bold cell',
   assert.equal(blob[wire.BATTERY_OFFSET], 10 | wire.BATTERY_BOLD_BIT);
 });
 
-// The master's Off is a slot's own Off in every cell: bold at danger or a reached goal only.
+// Bold values' Off is a slot's own Off in every cell: bold at danger or a reached goal only.
 test('buildSettingsBlob: statusBoldAll "off" packs off into every bold cell', () => {
   const blob = wire.buildSettingsBlob({
     statusBoldAll: 'off',
@@ -779,8 +779,8 @@ test('statusBoldAll "off" leaves everything below the bold area byte-identical, 
   const base = wire.buildSettingsBlob(settings);
   const off = Object.assign({ statusBoldAll: 'off' }, settings);
   assert.deepEqual(wire.buildSettingsBlob(off).slice(0, wire.BOLD_OFFSET), base.slice(0, wire.BOLD_OFFSET),
-    'enable bits, colors, and health u16s are untouched by the master');
-  assert.equal(off.threshAqiBoldMode, 'always', 'the stored mode is kept for Per slot');
+    'enable bits, colors, and health u16s are untouched by Bold values');
+  assert.equal(off.threshAqiBoldMode, 'always', 'the stored mode is kept for Each');
 });
 
 test('statusBoldAll "all" leaves everything below the bold area byte-identical', () => {

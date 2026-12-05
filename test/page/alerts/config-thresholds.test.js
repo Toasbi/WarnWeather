@@ -1263,7 +1263,7 @@ test('closing the scale-max field rebuilds only its slider, so the tap that clos
 test('the real generated page: threshold pencils + sheet on basalt, nothing on aplite', () => {
   const aplite = bootGeneratedPage({ provider: 'dwd' }, 'aplite');
   aplite.clickTab('watch');
-  aplite.openAllMore('scroll');   // the master Bold row rides More options: look behind them too
+  aplite.openAllMore('scroll');   // look behind More options too
   // The tab and the Watch and Forecast bars' dialogs (Your status bars opens them).
   const dialog = (bar) => {
     aplite.openEditSheet('bar-' + bar);
@@ -1408,9 +1408,10 @@ test('Bold sits above the group and is never gated by the master toggle', () => 
     assert.equal(bold.label, 'Bold');
     assert.equal(bold.defaultValue, 'warn');
     // The row must stay live while the kind's thresholds are off (Always needs
-    // none) — its only mute is the Status bars tab's master row's override.
+    // none) — its only mute is Bold values' override (the Bold card, on the Status bars and
+    // Alerts tabs).
     assert.deepEqual(bold.disabledWhen, { key: 'statusBoldAll', in: ['off', 'all'] },
-      stem + ' bold row must mute only under the master Bold values row');
+      stem + ' bold row must mute only under Bold values All or Off');
   });
 });
 
@@ -1905,8 +1906,8 @@ test('the rain and Battery alerts\' Bold rows show while the Look prints text, m
     assert.equal(sheets[c.sheet].items[sheets[c.sheet].items.length - 1], row, c.key + ' is the last row');
     ['icon'].concat(c.text).forEach((look) =>
       assert.equal(PC.showWhen.evaluate(row.showWhen, { [c.look]: look }), c.text.includes(look), c.key + ' ' + look));
-    [['all', true], ['off', true], ['perSlot', false], [undefined, false]].forEach(([master, muted]) =>
-      assert.equal(PC.showWhen.evaluate(row.disabledWhen, { statusBoldAll: master }), muted, c.key + ' ' + master));
+    [['all', true], ['off', true], ['perSlot', false], [undefined, false]].forEach(([boldValues, muted]) =>
+      assert.equal(PC.showWhen.evaluate(row.disabledWhen, { statusBoldAll: boldValues }), muted, c.key + ' ' + boldValues));
   });
 });
 
@@ -1966,7 +1967,7 @@ test('every bold-only kind gets a sheet whose Bold row is its LAST control', () 
       assert.equal(bold.hint, undefined, stem + ' no all-options hint');
     }
     assert.deepEqual(bold.disabledWhen, { key: 'statusBoldAll', in: ['off', 'all'] },
-      stem + ' row mutes only under the master Bold values row');
+      stem + ' row mutes only under Bold values All or Off');
   });
 });
 
@@ -2051,7 +2052,7 @@ test('the Temp sheet leads with its Value selection, and Bold closes it', () => 
   // has no Edit sheets) deliberately never reaches it — feels-like is left out
   // there entirely (slot mode AND graph metric, see the forecastMetric resolver).
   assert.equal(disp.showWhen, undefined);
-  // NOT muted by the master Bold row: display mode is not a bold setting.
+  // NOT muted by Bold values: display mode is not a bold setting.
   assert.equal(disp.disabledWhen, undefined);
 });
 
@@ -2086,7 +2087,7 @@ test('the UV sheet: the Value selection group, Bold, then the highlight group', 
   assert.equal(items[7].text, 'Alert highlighting', 'the highlight group opens its own card');
   assert.equal(items[8].joinPrevious, undefined, 'its switch leads it');
   assert.equal(items[9].sheetId, 'alertUv', 'the row into the alert sheet (Alerts tab) follows the switch');
-  assert.equal(disp.disabledWhen, undefined, 'not muted by the highlight toggle or the master Bold row');
+  assert.equal(disp.disabledWhen, undefined, 'not muted by the highlight toggle or Bold values');
   // Tomorrow's peak mark explains its one value that needs it.
   assert.deepEqual(items[5].hintByValue, { none: 'Tomorrow\'s peak then looks the same as today\'s.' });
 });
@@ -2367,10 +2368,10 @@ test('a weather alert\'s Bold row shows while its Look prints the value', () => 
   assert.equal(shows('icon'), false, 'Icon: no text, no Bold row');
 });
 
-test('every per-slot Bold row carries the master-disable predicate', () => {
+test('every slot\'s Bold row carries Bold values\' disable predicate', () => {
   STEMS.concat(BOLD_STEMS).forEach(stem => {
     assert.deepEqual(boldFor(stem).disabledWhen, { key: 'statusBoldAll', in: ['off', 'all'] },
-      stem + ' bold row must mute while the master is "off" or "all"');
+      stem + ' bold row must mute while Bold values is Off or All');
   });
 });
 
@@ -2386,23 +2387,23 @@ function rowClassFor(html, key) {
   return html.slice(open, html.indexOf('>', open));
 }
 
-test('the sheets gray their Bold row out while the master is "all"', () => {
+test('the sheets gray their Bold row out while Bold values is All or Off', () => {
   const page = bootGeneratedPage({ provider: 'dwd', statusBoldAll: 'all' });
   page.clickTab('watch');
   assert.ok(page.scroll.innerHTML.indexOf('data-k="statusBoldAll"') !== -1,
-    'the master row renders in the Status bars tab (its non-default value opens More options)');
+    'Bold values renders in the Status bars tab\'s Bold card');
   page.openEditSheet('threshAqi');
   assert.match(rowClassFor(page.modal.innerHTML, 'threshAqiBoldMode'), /\bdis\b/,
-    'the sheet Bold row is muted under the master override');
+    'the sheet Bold row is muted under Bold values All');
   const off = bootGeneratedPage({ provider: 'dwd', statusBoldAll: 'off' });
   off.clickTab('watch');
   off.openEditSheet('threshAqi');
   assert.match(rowClassFor(off.modal.innerHTML, 'threshAqiBoldMode'), /\bdis\b/,
-    'and under the master Off');
+    'and under Bold values Off');
   const perSlot = bootGeneratedPage({ provider: 'dwd' });
   perSlot.clickTab('watch');
   assert.ok(perSlot.scroll.innerHTML.indexOf('data-k="statusBoldAll"') !== -1,
-    'the master row is in view at its default too');
+    'Bold values is in view at its default too');
   perSlot.openEditSheet('threshAqi');
   assert.doesNotMatch(rowClassFor(perSlot.modal.innerHTML, 'threshAqiBoldMode'), /\bdis\b/,
     'the default perSlot leaves the Bold row live');
@@ -2435,7 +2436,7 @@ test('the generated page renders the Temp display pills and the watch battery sh
 });
 
 // --- the status-card reset button (blocks.js resetStatusSlots) ---------------
-// One link row in the Status bars tab's 'All status bars' card puts every slot of every bar back to
+// The Reset beside the Your status bars title puts every slot of every bar back to
 // its platform-aware default and the bold settings back to their shipped
 // defaults. Thresholds, colors, outlines, and scale maxes stay put — each sheet
 // carries its own reset for those.
@@ -2472,7 +2473,7 @@ test('resetStatusSlots restores every slot default (hr and non-hr) and the bold 
       assert.equal(S[k], catalog.slotDefault(k, env),
         name + ': ' + k + ' back to its platform-aware default');
     });
-    assert.equal(S.statusBoldAll, 'perSlot', name + ': master Bold row back to perSlot');
+    assert.equal(S.statusBoldAll, 'perSlot', name + ': Bold values back to Each');
     assert.equal(S.tempSlotDisplay, 'actual',
       name + ': temp display pills back to Temp (same sheet, no reset path of its own)');
     assert.equal(S.uvSlotDisplay, 'current',
@@ -2588,7 +2589,7 @@ test('the status bars reset resets a live page (slots + bold) on click', () => {
   assert.equal(page.S.statusTopMid, 'date', 'top mid back to its default');
   // The harness boots basalt (no HR sensor) → the non-hr health flavor.
   assert.equal(page.S.statusHealthRight, 'sleep', 'health right back to the non-hr default');
-  assert.equal(page.S.statusBoldAll, 'perSlot', 'master Bold row back to perSlot');
+  assert.equal(page.S.statusBoldAll, 'perSlot', 'Bold values back to Each');
   assert.equal(page.S.threshCityBoldMode, 'off', 'bold-only kind back to off');
   assert.equal(page.S.threshWindBoldMode, 'warn', 'threshold kind back to warn');
   assert.ok(page.scroll.writes > writesBefore, 'the reset re-rendered the page');

@@ -310,7 +310,7 @@ bool status_threshold_rain_replaces(const uint8_t blob[THRESH_SETTINGS_BYTES]);
 
 // Bit 7 of the alerts byte: the rain alert's text prints bold. The phone writes the
 // effective value (Bold values All sets it, Off clears it, Each takes the Rain alert's
-// Bold row), so the watch reads no master; a blob from before the bit reads 0.
+// Bold row), so the watch never reads Bold values; a blob from before the bit reads 0.
 #define THRESH_RAIN_BOLD_BIT 0x80u
 _Static_assert((THRESH_RAIN_BOLD_BIT & (THRESH_RAIN_REPLACE_BIT | 3u
                                         | (3u << THRESH_CONDITION_BOLD_SHIFT)

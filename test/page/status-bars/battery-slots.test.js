@@ -439,7 +439,7 @@ test('the Edit button opens the Watch battery\'s dialog in every look; the drawn
   });
   // The drawn battery alone has no text to print bold: no B, not even when every slot prints bold.
   assert.equal(badge(S({ threshBatteryPctBoldMode: 'always' }), env, args), null);
-  assert.equal(badge(S({ statusBoldAll: 'all' }), env, args), null, 'not even under the master row');
+  assert.equal(badge(S({ statusBoldAll: 'all' }), env, args), null, 'not even under Bold values All');
   // The looks that print text badge it as every text slot does.
   ['text', 'both'].forEach((look) => {
     assert.equal(badge(S({ batterySlotLook: look, threshBatteryPctBoldMode: 'always' }), env, args).bold, true, look);

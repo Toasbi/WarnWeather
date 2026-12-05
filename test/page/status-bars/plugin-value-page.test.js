@@ -261,9 +261,9 @@ test('the Edit button\'s B lights on every Plugin value slot while the item prin
     const look = catalog.pluginValueKeys(slotKey).look;
     assert.equal(state({}, slotKey).bold, false, slotKey + ': Off by default');
     assert.equal(state({ threshPluginValueBoldMode: 'always' }, slotKey).bold, true, slotKey + ': Always');
-    assert.equal(state({ statusBoldAll: 'all' }, slotKey).bold, true, slotKey + ': the master All');
+    assert.equal(state({ statusBoldAll: 'all' }, slotKey).bold, true, slotKey + ': Bold values All');
     assert.equal(state({ statusBoldAll: 'off', threshPluginValueBoldMode: 'always' }, slotKey).bold, false,
-      slotKey + ': the master Off');
+      slotKey + ': Bold values Off');
     assert.equal(state({ threshPluginValueBoldMode: 'always', [look]: 'both' }, slotKey).bold, true,
       slotKey + ': Icon + text prints its text');
     assert.equal(state({ threshPluginValueBoldMode: 'always', [look]: 'icon' }, slotKey), null,
