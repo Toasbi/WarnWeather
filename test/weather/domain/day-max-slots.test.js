@@ -231,13 +231,14 @@ test('each day-max metric keeps its own record, keyed by its own feed', () => {
     uvTrend: new Array(48).fill(3), aqiTrend: [42], aqiFeedId: null });
   const records = dayPeaks.recall(p, 49.2, 7.0, Math.floor(Date.now() / 1000), dayPeaksStore.load).records;
   assert.deepEqual(records.map((r) => r.storageKey),
-    [KEYS.UV_DAY_RECORD_KEY, KEYS.WIND_DAY_RECORD_KEY, KEYS.GUST_DAY_RECORD_KEY],
-    'no AQI forecast, no AQI record');
+    [KEYS.UV_DAY_RECORD_KEY, KEYS.WIND_DAY_RECORD_KEY, KEYS.GUST_DAY_RECORD_KEY, KEYS.TEMP_DAY_RECORD_KEY],
+    'no AQI forecast, no AQI record; today\'s high and low keeps the temperature\'s');
   records.forEach((r) => dayPeaksStore.save(r.record, r.storageKey));
   assert.equal(JSON.parse(store[KEYS.WIND_DAY_RECORD_KEY]).id, 'dwd');
   assert.equal(JSON.parse(store[KEYS.GUST_DAY_RECORD_KEY]).v[0], 20, 'whole km/h, as the payload rounds it');
   assert.equal(JSON.parse(store[KEYS.UV_DAY_RECORD_KEY]).id, 'openmeteo', 'UV keeps its feed');
   assert.equal(store[KEYS.AQI_DAY_RECORD_KEY], undefined);
+  assert.deepEqual(JSON.parse(store[KEYS.TEMP_DAY_RECORD_KEY]).v.slice(0, 2), [500, 500], 'tenths of °F');
 });
 
 test('only the day-max kinds a slot shows keep a record and widen their requests', () => {

@@ -5,6 +5,10 @@
 // (merge/earlierPeak/load/save, below), and the *_DAY_PEAKS triples a payload
 // carries (recall + addToPayload). The provider only calls in.
 //
+// Today's high and low (TEMP_RANGE, the High and low slot) keeps the temperature's
+// record by the same rule, and reads both ends of the day off it (earlierRange,
+// dayRange): the hours already begun from the record, the rest from the forecast.
+//
 // The record: the forecast for the hours of today that have already begun,
 // kept across fetches, one per metric. The UV slot is the worked example
 // below; the others run the same rule on their own series, in their own units
@@ -177,6 +181,62 @@ function earlierPeak(record, source, startEpoch, nowEpoch, hold, toShown) {
     return peak / scale;
 }
 
+/**
+ * The high and low of today's hours before entry 0 that a record holds, from
+ * local midnight on. A day max walks back to a dip and answers "unknown" at a
+ * missing hour (earlierPeak); a missing hour here only narrows the range to
+ * the hours the record knows (install day, a move, another feed).
+ *
+ * @param {*} record Stored record (after this fetch's merge).
+ * @param {{id: string, lat: number, lon: number}} source This fetch's source.
+ * @param {number} startEpoch Epoch seconds of the series' entry 0.
+ * @param {number} [nowEpoch] Current time in epoch seconds.
+ * @returns {?{high: number, low: number}} In the series' unit; null when the
+ *   record holds none of those hours (today's first hour, another source's record).
+ */
+function earlierRange(record, source, startEpoch, nowEpoch) {
+    if (!sameSource(record, source, startEpoch)) { return null; }
+    var scale = scaleOf(source);
+    var count = Math.floor((startEpoch - hourlyWindow.localDayStart(startEpoch, nowEpoch)) / HOUR_SECONDS);
+    var high = null;
+    var low = null;
+    var m, i, v;
+    for (m = 1; m <= count; m += 1) {
+        i = (startEpoch - m * HOUR_SECONDS - record.t) / HOUR_SECONDS;
+        v = (i >= 0 && i < record.v.length) ? record.v[i] : null;
+        if (typeof v !== 'number') { continue; }
+        if (high === null || v > high) { high = v; }
+        if (low === null || v < low) { low = v; }
+    }
+    return high === null ? null : { high: high / scale, low: low / scale };
+}
+
+/**
+ * Today's high and low: of the hours already begun (earlierRange's) and of the
+ * series' own hours up to local midnight. "Today" is localDayPeaks' (the day of
+ * nowEpoch, clamped into entry 0's hour).
+ *
+ * @param {Array.<(number|null)>} series Hourly values from startEpoch.
+ * @param {number} startEpoch Epoch seconds of entry 0.
+ * @param {number} [nowEpoch] Current time in epoch seconds.
+ * @param {?{high: number, low: number}} earlier earlierRange's; null for none.
+ * @returns {?Array.<number>} [high, low] in the series' unit; null when no hour
+ *   of today holds a value.
+ */
+function dayRange(series, startEpoch, nowEpoch, earlier) {
+    var tomorrowStart = hourlyWindow.localDayStart(startEpoch, nowEpoch, 1);
+    var high = earlier ? earlier.high : null;
+    var low = earlier ? earlier.low : null;
+    var i, v;
+    for (i = 0; i < series.length && startEpoch + i * HOUR_SECONDS < tomorrowStart; i += 1) {
+        v = series[i];
+        if (typeof v !== 'number' || !isFinite(v)) { continue; }
+        if (high === null || v > high) { high = v; }
+        if (low === null || v < low) { low = v; }
+    }
+    return high === null ? null : [high, low];
+}
+
 // The metrics with a day max, one row each: the provider series it reads (the
 // day-max ones reach hourly-window's PEAK_HOURS, past the graph's window), the
 // scale its peaks are encoded in (UV in tenths, the rest whole; the payload key
@@ -197,15 +257,23 @@ var METRICS = [
         storageKey: storageKeys.AQI_DAY_RECORD_KEY, feedField: 'aqiFeedId' }
 ];
 
+// Today's high and low, a row of its own: it judges no peak (no triple) and needs
+// no longer request, since a forecast's own hours reach today's midnight. The
+// temperature, in tenths of °F, around a place as near as the wind's: it changes
+// over a few km (a valley, a hill).
+var TEMP_RANGE = { code: 'highLow', series: 'tempTrend', scale: 10, degrees: 0.1, reading: 'temperature',
+    storageKey: storageKeys.TEMP_DAY_RECORD_KEY };
+
 /**
  * Whether a slot shows this metric's peak or its alert is on
  * (provider.options.dayPeakCodes, built per fetch by fetch-options.js from
  * forecast-series.js dayPeakCodes; all of them when unset, or when the provider
  * carries no options — the fail-safe direction, like fetchFeels) — the gate on
- * its record, its payload triple and its providers' longer requests.
+ * its record, its payload triple and its providers' longer requests. For
+ * today's high and low, the gate on its record and its TEMP_DAY_RANGE.
  *
  * @param {Object} provider The fetching provider (reads .options.dayPeakCodes).
- * @param {string} code 'uv' | 'wind' | 'gust' | 'aqi'.
+ * @param {string} code 'uv' | 'wind' | 'gust' | 'aqi' | 'highLow'.
  * @returns {boolean}
  */
 function wanted(provider, code) {
@@ -221,7 +289,7 @@ function wanted(provider, code) {
  * and has none from WAQI: null, no day max at all.
  *
  * @param {Object} provider The fetching provider.
- * @param {Object} metric A METRICS row.
+ * @param {Object} metric A METRICS row, or TEMP_RANGE.
  * @returns {?string}
  */
 function feedOf(provider, metric) {
@@ -230,25 +298,35 @@ function feedOf(provider, metric) {
 }
 
 /**
- * The metrics this fetch computes a day max for: a slot shows it, and the
- * provider sourced its series (and feed).
+ * Whether this fetch keeps a row's record: a slot shows it (or its alert is
+ * on), and the provider sourced its series (and feed).
+ *
+ * @param {Object} provider The fetching provider.
+ * @param {Object} row A METRICS row, or TEMP_RANGE.
+ * @returns {boolean}
+ */
+function keeps(provider, row) {
+    var series = provider[row.series];
+    return wanted(provider, row.code) && Boolean(series && series.length)
+        && Boolean(feedOf(provider, row)) && typeof provider.startTime === 'number';
+}
+
+/**
+ * The metrics this fetch computes a day max for (keeps).
  *
  * @param {Object} provider The fetching provider.
  * @returns {Object[]} METRICS rows.
  */
 function active(provider) {
-    return METRICS.filter(function (metric) {
-        var series = provider[metric.series];
-        return wanted(provider, metric.code) && Boolean(series && series.length)
-            && Boolean(feedOf(provider, metric)) && typeof provider.startTime === 'number';
-    });
+    return METRICS.filter(function (metric) { return keeps(provider, metric); });
 }
 
 /**
- * Read every active metric's record: the peak of today's hours already begun,
- * back to the last one below today's remaining peak (for addToPayload), and the
+ * Read every kept row's record: for a day max, the peak of today's hours
+ * already begun, back to the last one below today's remaining peak; for today's
+ * high and low, the range of those hours (both for addToPayload). And the
  * record with this fetch's series added (for the caller to save once the fetch
- * is known to be current). Each metric on its own: a storage failure leaves that
+ * is known to be current). Each row on its own: a storage failure leaves that
  * slot on its plain rule and the others untouched.
  *
  * @param {Object} provider The fetching provider (series, startTime, feeds,
@@ -259,32 +337,46 @@ function active(provider) {
  * @param {function(string): *} load Reads a metric's stored record by its storage key
  *   (weather/adapter/day-peaks-store.js load); null when there is none.
  * @returns {{earlier: Object, records: Array.<{storageKey: string, record: Object}>}}
- *   earlier: metric code -> peak (null when unknown).
+ *   earlier: metric code -> peak, and 'highLow' -> earlierRange's (null when unknown).
  */
 function recall(provider, lat, lon, nowEpoch, load) {
     var out = { earlier: {}, records: [] };
     // A provider without options judges wind in km/h, the fetch-options default.
     var windUnits = provider.options && provider.options.windUnits;
+    /**
+     * Merge a row's stored record with this fetch's series, and read what came before.
+     * @param {Object} row A METRICS row, or TEMP_RANGE.
+     * @param {function(Object, Object): *} readEarlier (merged record, source) -> its `earlier`.
+     * @returns {void}
+     */
+    function read(row, readEarlier) {
+        var source = { id: feedOf(provider, row), lat: Number(lat), lon: Number(lon),
+            degrees: row.degrees, scale: row.scale };
+        try {
+            var record = merge(load(row.storageKey), source, provider[row.series], provider.startTime, nowEpoch);
+            out.earlier[row.code] = readEarlier(record, source);
+            out.records.push({ storageKey: row.storageKey, record: record });
+        }
+        catch (ex) {
+            out.earlier[row.code] = null;
+            console.log('[!] Reading the ' + row.code + ' day record failed: ' + ex.message);
+        }
+    }
     active(provider).forEach(function (metric) {
-        var series = provider[metric.series];
-        var source = { id: feedOf(provider, metric), lat: Number(lat), lon: Number(lon),
-            degrees: metric.degrees, scale: metric.scale };
         // As dayMaxShown prints them: a wind peak is whole km/h, then the user's unit.
         var toShown = metric.wind ? function (kmh) {
             return wireUnits.kmhToDisplay(Math.round(kmh), windUnits);
         } : null;
-        try {
-            var record = merge(load(metric.storageKey), source, series, provider.startTime, nowEpoch);
-            var rest = hourlyWindow.localDayPeaks(series, provider.startTime, nowEpoch)[0];
-            out.earlier[metric.code] = earlierPeak(record, source, provider.startTime, nowEpoch,
-                rest, toShown);
-            out.records.push({ storageKey: metric.storageKey, record: record });
-        }
-        catch (ex) {
-            out.earlier[metric.code] = null;
-            console.log('[!] Reading the ' + metric.code + ' day record failed: ' + ex.message);
-        }
+        read(metric, function (record, source) {
+            var rest = hourlyWindow.localDayPeaks(provider[metric.series], provider.startTime, nowEpoch)[0];
+            return earlierPeak(record, source, provider.startTime, nowEpoch, rest, toShown);
+        });
     });
+    if (keeps(provider, TEMP_RANGE)) {
+        read(TEMP_RANGE, function (record, source) {
+            return earlierRange(record, source, provider.startTime, nowEpoch);
+        });
+    }
     return out;
 }
 
@@ -294,15 +386,22 @@ function recall(provider, lat, lon, nowEpoch, load) {
  * when unknown. The first two are read off the FULL series — it reaches
  * PEAK_HOURS, past the graph's 24 h; the clock picks which local day is today.
  * The third is recall's (`earlier`).
+ * And today's high and low, while its record is kept: TEMP_DAY_RANGE, [high,
+ * low] in °F, unrounded like CURRENT_TEMP (formatTemp rounds once, in the
+ * display unit); absent when no hour of today holds a temperature.
  * Transient PKJS-only: the status bake reads them, render-payload.js removes them.
  *
  * @param {Object} payload The weather payload (mutated).
  * @param {Object} provider The fetching provider.
- * @param {?Object} earlier recall().earlier; null = every third entry unknown.
+ * @param {?Object} earlier recall().earlier; null = every third entry unknown,
+ *   and the high and low only the rest of today's.
  * @param {number} nowEpoch The payload's time, in epoch seconds.
  * @returns {void}
  */
 function addToPayload(payload, provider, earlier, nowEpoch) {
+    var range = keeps(provider, TEMP_RANGE) ? dayRange(provider[TEMP_RANGE.series], provider.startTime,
+        nowEpoch, earlier ? earlier[TEMP_RANGE.code] : null) : null;
+    if (range) { payload.TEMP_DAY_RANGE = range; }
     active(provider).forEach(function (metric) {
         var before = earlier ? earlier[metric.code] : null;
         payload[wireUnits.dayMaxPeaksKey(metric.code)] =
@@ -321,9 +420,12 @@ function addToPayload(payload, provider, earlier, nowEpoch) {
 
 module.exports = {
     METRICS: METRICS,
+    TEMP_RANGE: TEMP_RANGE,
     wanted: wanted,
     recall: recall,
     addToPayload: addToPayload,
     merge: merge,
-    earlierPeak: earlierPeak
+    earlierPeak: earlierPeak,
+    earlierRange: earlierRange,
+    dayRange: dayRange
 };

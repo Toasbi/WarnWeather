@@ -103,11 +103,13 @@ module.exports = {
     // The UV / wind / gust / AQI forecast for today's hours already begun, kept
     // across fetches, so each slot's day max (the Day max / Both modes) knows
     // whether today's peak is still ahead, running or behind
-    // (weather/domain/day-peaks.js). One record per metric.
+    // (weather/domain/day-peaks.js). One record per metric. The temperature's
+    // keeps the hours of today's high and low the same way.
     UV_DAY_RECORD_KEY: 'uvDayRecord',
     WIND_DAY_RECORD_KEY: 'windDayRecord',
     GUST_DAY_RECORD_KEY: 'gustDayRecord',
     AQI_DAY_RECORD_KEY: 'aqiDayRecord',
+    TEMP_DAY_RECORD_KEY: 'tempDayRecord',
     // The last good AQI reading ({scale, at: epoch ms, lat, lon, aqi}) — the AQI
     // slot's stand-in when a later lookup at the same place, in the same scale,
     // answers no reading (a WAQI '-' or no station, a timeout) within 2 h

@@ -522,6 +522,15 @@ span (hours, emery only). Every default lives there, and nothing downstream has
 a fallback of its own.
 _Avoid_: provider flags, per-fetch knobs.
 
+**Day record**:
+A reading's forecast for today's hours already begun, kept on the phone across fetches, one
+per reading, for one feed around one place (`src/pkjs/weather/domain/day-peaks.js`). UV's,
+the wind's, the gusts' and AQI's tell a slot's day max whether today's peak is ahead, running
+or behind. The temperature's gives today's high and low the hours the forecast no longer
+holds; a missing hour (install day, a move) narrows the range to the hours known. Each is kept
+only while a slot shows it or its alert is placed.
+_Avoid_: history, past weather.
+
 **Graph style**:
 A named set of the forecast graph's settings on emery: its four lines (metric,
 style, Draw from, Visible values), the main metric's fill, the rain bars, Day / night shading,

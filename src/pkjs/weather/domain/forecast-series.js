@@ -17,6 +17,8 @@ var graphStyleWire = require('../../forecast-graphs/domain/graph-style-wire.js')
 // Whether the watch draws a reading only some screens draw (UV among them), and whether a slot
 // or a placed alert shows a metric: the one rule the fetch and the settings page share.
 var drawnReadings = require('./drawn-readings.js');
+// Today's high and low's code (TEMP_RANGE), which keeps a day record like the day-max kinds.
+var dayPeaks = require('./day-peaks.js');
 
 /**
  * Quantize a permille value (0..1000) to a 0..250 byte for the wire.
@@ -640,19 +642,24 @@ function metricWanted(settings, code, watchInfo) {
  * The day-max kinds that need the day's peaks: a slot shows one
  * (status-line-catalog's dayMaxInUse), or the kind's alert is placed — an alert judges
  * the highest value left today, whatever any slot shows. The provider keeps a day
- * record and fetches the longer series for these only. Every input is in
- * renderSignature, so switching a slot to Day max or placing an alert forces the
- * refetch that starts its record. No stored settings keep no record.
+ * record and fetches the longer series for these only. And today's high and low
+ * (day-peaks.js TEMP_RANGE) while a slot shows it: its record, with no longer series.
+ * Every input is in renderSignature, so switching a slot to Day max or placing an
+ * alert forces the refetch that starts its record. No stored settings keep no record.
  * @param {Object} settings Clay settings.
  * @param {?Object} [watchInfo] getActiveWatchInfo() result, or null/undefined.
- * @returns {string[]} Codes out of 'uv' | 'wind' | 'gust' | 'aqi'.
+ * @returns {string[]} Codes out of 'uv' | 'wind' | 'gust' | 'aqi', then 'highLow'.
  */
 function dayPeakCodes(settings, watchInfo) {
     if (!settings) { return []; }
     var env = platforms.computeEnv(watchInfo);
-    return statusCatalog.DAY_MAX_KINDS.filter(function (kind) {
+    var codes = statusCatalog.DAY_MAX_KINDS.filter(function (kind) {
         return statusThresholds.alertOn(settings, kind, env) || statusCatalog.dayMaxInUse(settings, kind, env);
     });
+    if (statusCatalog.selectedCodes(settings, env).indexOf(dayPeaks.TEMP_RANGE.code) !== -1) {
+        codes.push(dayPeaks.TEMP_RANGE.code);
+    }
+    return codes;
 }
 
 /**
