@@ -601,3 +601,25 @@ test('a dialog titled by the settings, whose title renames: a pencil, then a fie
   assert.equal(html.indexOf('data-dlg-rename-in'), -1);
 });
 
+
+test('a page module\'s word at the dialog\'s top: under the pinned block, above the intro, for the dialog named', () => {
+  E.blocks.register('topPin', function () { return '<i>pin</i>'; });
+  E.hooks.onDialogTop(function (ctx) {
+    return ctx.S.topProbe && ctx.dialog === 'topSheet' ? '<b>top ' + ctx.env.platform + '</b>' : '';
+  });
+  E.hooks.onDialogTop(function () { return null; });
+  const TOP = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'Main', items: [{ type: 'toggle', messageKey: 'topProbe', label: 'Probe', defaultValue: false }] },
+    { sheetOnly: true, sheetId: 'topSheet', title: 'Top', intro: 'Its intro.', pinBlock: 'topPin', items: [
+      { type: 'toggle', messageKey: 'flag3', label: 'Flag 3', defaultValue: false }] },
+    { sheetOnly: true, sheetId: 'otherSheet', title: 'Other', items: [
+      { type: 'toggle', messageKey: 'flag4', label: 'Flag 4', defaultValue: false }] }
+  ] }] };
+  const S = E.hydrate(TOP, { topProbe: true });
+  const html = E.renderEditModal(TOP, cxFor(S, { openEdit: 'topSheet', ENV: { platform: 'emery' } }));
+  assert.ok(html.indexOf('<div class="pin-blk"><i>pin</i></div></div><b>top emery</b><div class="card nohdr dlg-intro">')
+    !== -1, html);
+  assert.equal(E.renderEditModal(TOP, cxFor(S, { openEdit: 'otherSheet' })).indexOf('<b>top'), -1, 'another dialog');
+  assert.equal(E.renderEditModal(TOP, cxFor(E.hydrate(TOP, {}), { openEdit: 'topSheet', ENV: { platform: 'emery' } }))
+    .indexOf('<b>top'), -1, 'the module has nothing to say: nothing');
+});

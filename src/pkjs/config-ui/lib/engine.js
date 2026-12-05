@@ -215,6 +215,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   // --- hook registry ---
   var loadFns = [], submitFns = [], readyFns = [], renderFns = [], normalizeFns = [], revertFns = [], backFns = [];
+  var dialogTopFns = [], tabDotFns = [];
   PConf.hooks = {
     onLoad: function (fn) { loadFns.push(fn); },
     onSubmit: function (fn) { submitFns.push(fn); },
@@ -244,12 +245,34 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // before the page answers it. A page module whose overlay stands for the page answers it
     // itself and returns true (setup opened by itself: its first step leaves the page).
     onBack: function (fn) { backFns.push(fn); },
+    // onDialogTop: fn({S, env, dialog}) returns HTML for the top of the open dialog (its sheetId),
+    // under its pinned block and above its intro, '' for none: what a page module says about what
+    // the dialog sets (warnings-panel.js: a warning its fix opens the dialog for). Read at every
+    // render. TRUST BOUNDARY: printed unescaped, like a block's HTML, so only page code registers.
+    onDialogTop: function (fn) { dialogTopFns.push(fn); },
+    // onTabDots: fn({S, env, tabOf}) returns {<tab id>: note} for the tabs a page module marks
+    // beside the attention rows' (PConf.attentionResolvers): the same dot, its note in the tab's
+    // aria-label, never the Save button's confirm dialog. tabOf(sheetId) names the tab whose
+    // sections hold a dialog. Read at every render.
+    onTabDots: function (fn) { tabDotFns.push(fn); },
     runLoad: function (ctx) { loadFns.forEach(function (fn) { fn(ctx); }); },
     runSubmit: function (ctx) { submitFns.forEach(function (fn) { fn(ctx); }); },
     runReady: function (ctx) { readyFns.forEach(function (fn) { fn(ctx); }); },
     runRender: function (ctx) { renderFns.forEach(function (fn) { fn(ctx); }); },
     runRevert: function (ctx) { revertFns.forEach(function (fn) { fn(ctx); }); },
     runBack: function () { return backFns.some(function (fn) { return fn() === true; }); },
+    runDialogTop: function (ctx) { return dialogTopFns.map(function (fn) { return fn(ctx) || ''; }).join(''); },
+    // The tabs marked, the first note given for each.
+    runTabDots: function (ctx) {
+      var out = {};
+      tabDotFns.forEach(function (fn) {
+        var marks = fn(ctx) || {};
+        Object.keys(marks).forEach(function (tab) {
+          if (marks[tab] && !Object.prototype.hasOwnProperty.call(out, tab)) { out[tab] = String(marks[tab]); }
+        });
+      });
+      return out;
+    },
     runNormalize: function (state, env) {
       return normalizeFns.reduce(function (s, fn) { return fn(s, env) || s; }, state);
     }
@@ -1416,7 +1439,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * The open dialog: a sheetOnly section rendered full-screen into the shared <dialog> —
    * the dialog header (× or ‹, the kicker: the section's kickerBy answer, else cx.editKicker;
-   * the section title with its '?' and reset, Done), the section's pinBlock, its intro while
+   * the section title with its '?' and reset, Done), the section's pinBlock, what a page module
+   * says at its top (PConf.hooks.onDialogTop), its intro while
    * open (dialogIntro: its introBy answer, else its intro), then its cards
    * (buildCards, untitled first card) through the same item renderer the tab body uses,
    * so showWhen/joins/hints and the color-palette state all behave identically.
@@ -1468,11 +1492,14 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var rename = rn ? { key: rn.key, label: rn.label || 'Name', title: title,
       maxlength: Number(rn.maxlength) || 40, placeholder: resolvedTitle(rn.placeholderBy, cx) || rn.placeholder || '',
       value: title, editing: cx.renaming === cx.openEdit } : null;
+    // What a page module says at the dialog's top (PConf.hooks.onDialogTop: a warning about
+    // what it sets), under the pinned block and above the intro.
+    var top = PConf.hooks.runDialogTop({ S: cx.S, env: cx.ENV, dialog: cx.openEdit });
     // The kicker: where the dialog opened from, or its kickerBy answer, which names what it is
     // part of (a value's screen: its slot's dialog and its plugin).
     return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
         introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec), rename)
-      + '<div class="ssel-list esheet">' + pin
+      + '<div class="ssel-list esheet">' + pin + top
       + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
       + body + '</div>' + renderPickSheet(schema, cx);
   }
@@ -1543,6 +1570,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    */
   function findSheetSection(schema, id) {
     return findSection(schema, function (sec) { return Boolean(sec.sheetOnly) && sec.sheetId === id; });
+  }
+
+  /**
+   * The tab whose sections hold the dialog a sheet id names (findSheetSection's); null for none.
+   * @param {Object} schema Config schema.
+   * @param {string} id The sheetId.
+   * @returns {?string} The tab's id.
+   */
+  function tabOfSheet(schema, id) {
+    var tabs = schema.tabs || [], ti;
+    for (ti = 0; ti < tabs.length; ti++) {
+      if (sectionsOf(tabs[ti]).some(function (sec) { return Boolean(sec.sheetOnly) && sec.sheetId === id; })) {
+        return tabs[ti].id;
+      }
+    }
+    return null;
   }
 
   /**
@@ -2705,8 +2748,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * Render the tab-bar buttons, marking the active tab with the on class. A tab holding
-   * a row that needs attention (findAttention) carries a small dot after its label
-   * (.tab-dot, aria-hidden) and the attention's note in its aria-label.
+   * a row that needs attention (findAttention), or one a page module marks
+   * (PConf.hooks.onTabDots), carries a small dot after its label (.tab-dot, aria-hidden) and
+   * the attention's note, else the mark's, in its aria-label.
    *
    * @param {Object} schema Config schema (schema.tabs).
    * @param {string} activeTab Active tab id.
@@ -2726,17 +2770,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   function renderTabBar(schema, activeTab, cx) {
-    var h = '', i, tab, att, aria, svg, dot;
+    var h = '', i, tab, att, note, aria, svg, dot;
+    // The tabs a page module marks (PConf.hooks.onTabDots), beside the attention rows'.
+    var marks = cx ? PConf.hooks.runTabDots({ S: cx.S, env: cx.ENV, tabOf: function (sheetId) {
+      return tabOfSheet(schema, sheetId);
+    } }) : {};
     for (i = 0; i < schema.tabs.length; i++) {
       tab = schema.tabs[i];
       if (cx && !PConf.showWhen.isVisible(tab, cx.evalCtx)) { continue; }
       att = cx ? findAttention(schema, cx, tab.id) : null;
-      aria = (att && att.attention.note)
-        ? ' aria-label="' + esc(String(tab.label) + ' (' + String(att.attention.note) + ')') + '"' : '';
+      note = (att && att.attention.note)
+        || (Object.prototype.hasOwnProperty.call(marks, tab.id) ? marks[tab.id] : null);
+      aria = note ? ' aria-label="' + esc(String(tab.label) + ' (' + String(note) + ')') + '"' : '';
       // The tab's glyph (tab.icon, a registered icon id) over its label; the attention dot
       // rides the glyph's corner, or follows the label of a tab without one.
       svg = tab.icon ? PConf.icons.get(tab.icon) : '';
-      dot = att ? '<span class="tab-dot' + (svg ? '' : ' solo') + '" aria-hidden="true"></span>' : '';
+      dot = att || note ? '<span class="tab-dot' + (svg ? '' : ' solo') + '" aria-hidden="true"></span>' : '';
       h += '<button class="tab' + (activeTab === tab.id ? ' on' : '') + '" data-tab="' + esc(tab.id) + '" type="button"'
         + (activeTab === tab.id ? ' aria-current="page"' : '') + aria + '>'
         + (svg ? '<span class="tab-ico" aria-hidden="true">' + svg + dot + '</span>' : '')
