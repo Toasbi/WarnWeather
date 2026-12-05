@@ -164,6 +164,16 @@ Deno.test("the Weather tab fields are accepted and kept", () => {
   }
 });
 
+// Bold all values (3.5.0), a switch: true while every value prints bold. The two Bold rows it took
+// the place of, which the apps before 3.5.0 still send, are kept as they come.
+Deno.test("Bold all values is accepted and kept, and so are the Bold rows older apps send", () => {
+  assertEquals(storedSettings({ statusBoldAll: true }), { statusBoldAll: true });
+  assertEquals(storedSettings({ statusBoldAll: false }), { statusBoldAll: false });
+  const older = { threshPhoneBatteryBoldMode: "always", threshConditionBoldMode: "off" };
+  assertEquals(storedSettings(older), older);
+  assertEquals(storedSettings({ statusBoldAll: "all" }), null, "Bold values' old word is no switch");
+});
+
 // The settings this schema dropped (each read the same on every 2.6 watch, and provider
 // repeats the event's own) are still sent by the apps in the field. The strip step drops
 // them, so those apps keep posting whichever of them and this function deploys first.

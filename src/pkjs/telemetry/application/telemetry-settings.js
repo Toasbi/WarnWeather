@@ -569,14 +569,13 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         windUnits: safe.windUnits,
         distanceUnits: safe.distanceUnits,
         gustSlotDirection: Boolean(safe.gustSlotDirection),
-        // Two per-kind Bold modes are in the snapshot: the phone-battery slot's, which is
-        // Android-only (its reading comes from a host API that exists nowhere else), so
-        // how the handful of phones that can have it configure it is worth seeing, and
-        // the weather condition slot's (kind 20). The other bold modes stay out. Passed
-        // through raw like tempSlotDisplay: an unseeded install reports undefined, which
-        // the column reads as "default".
-        threshPhoneBatteryBoldMode: safe.threshPhoneBatteryBoldMode,
-        threshConditionBoldMode: safe.threshConditionBoldMode,
+        // Bold all values (Watchface › Screens): every value the status bars and the alerts
+        // print shows in bold (true), or only a value at its warn or danger level (false, the
+        // default), read as the phone packs it (status-thresholds.js boldAll). It took the place
+        // of the two Bold rows the snapshot reported (the phone battery's and the weather
+        // condition's), which the ingest still takes from older apps. Absent on aplite, which
+        // bolds no value. Lockstep with handler.ts -- deploy it first.
+        statusBoldAll: isAplite ? undefined : statusThresholds.boldAll(safe),
         dayNightShading: !!safe.dayNightShading,
         healthMode: safe.healthMode || 'off',
         fetchIntervalMin: toIntOrUndefined(safe.fetchIntervalMin),

@@ -667,27 +667,26 @@ test('radarProvider reports disabled while the rain radar is off, and radarEnabl
   });
 });
 
-// The phone-battery slot's Bold mode — the ONLY per-kind bold mode telemetry reports.
-// It earns the column because the slot is Android-only (its reading comes from a host
-// API that exists on no other phone), so how the small subset of phones that can have
-// it actually configure it is worth seeing. Passed through RAW, like tempSlotDisplay:
-// an install that has never opened the sheet reports undefined, which reads as "left at
-// the default" rather than as a deliberate "off".
-test('snapshot includes threshConditionBoldMode, raw', () => {
-  assert.strictEqual(buildSettingsSnapshot({ threshConditionBoldMode: 'always' }).threshConditionBoldMode, 'always');
-  assert.strictEqual(buildSettingsSnapshot({}).threshConditionBoldMode, undefined, 'unset: no value');
-});
-
-test('snapshot includes threshPhoneBatteryBoldMode, raw', () => {
-  assert.strictEqual(buildSettingsSnapshot({ threshPhoneBatteryBoldMode: 'always' }).threshPhoneBatteryBoldMode, 'always');
-  assert.strictEqual(buildSettingsSnapshot({ threshPhoneBatteryBoldMode: 'off' }).threshPhoneBatteryBoldMode, 'off');
-  assert.strictEqual(buildSettingsSnapshot({}).threshPhoneBatteryBoldMode, undefined,
-    'unset stays undefined — do not coerce it to a boolean or to "off"');
+// Bold all values (Watchface › Screens), the one Bold setting, as the phone packs it
+// (status-thresholds.js boldAll): true while every value prints bold, false (the default) while
+// a value prints bold only at its warn or danger level. It took the place of the two Bold rows
+// the snapshot reported, the phone battery's and the weather condition's, which only older apps
+// send now (INGEST_ONLY_FIELDS). Absent on aplite, which bolds no value.
+test('snapshot reports Bold all values, and no Bold row, and nothing on aplite', () => {
+  assert.strictEqual(buildSettingsSnapshot({ statusBoldAll: true }).statusBoldAll, true);
+  assert.strictEqual(buildSettingsSnapshot({ statusBoldAll: false }).statusBoldAll, false);
+  assert.strictEqual(buildSettingsSnapshot({}).statusBoldAll, false, 'unset: off, the default');
+  assert.strictEqual(buildSettingsSnapshot({ statusBoldAll: true }, { platform: 'aplite' }).statusBoldAll, undefined,
+    'aplite bolds no value');
   // The lockstep test below compares key SETS, and a key whose value is undefined is
   // still a key — so pin that the property exists at all, since dropping it is exactly
   // how a snapshot field goes missing without the set comparison noticing a shape change.
-  assert.ok(Object.prototype.hasOwnProperty.call(buildSettingsSnapshot({}), 'threshPhoneBatteryBoldMode'),
-    'the key must be emitted even when unset');
+  assert.ok(Object.prototype.hasOwnProperty.call(buildSettingsSnapshot({}, { platform: 'aplite' }), 'statusBoldAll'),
+    'the key must be emitted even where it has no value');
+  ['threshPhoneBatteryBoldMode', 'threshConditionBoldMode'].forEach((key) => {
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(buildSettingsSnapshot({ [key]: 'always' }), key), false,
+      key + ' is no longer sent');
+  });
 });
 
 // --- the Nighttime card ------------------------------------------------------
@@ -796,7 +795,7 @@ const HEAVIEST_SETTINGS = {
   // Open-Meteo as the Provider, on the longest weather model id.
   provider: 'openmeteo', openMeteoModel: 'meteoswiss_icon_seamless',
   gustSlotDirection: true,
-  threshPhoneBatteryBoldMode: 'always', threshConditionBoldMode: 'always', dayNightShading: true,
+  statusBoldAll: false, dayNightShading: true,
   healthMode: 'status', fetchIntervalMin: '120',
   rainCountdownHorizon: '60', sleepNightEnabled: true, sleepStartHour: '23',
   // The weather alerts at their heaviest: every metric alert placed on a bar, every one
@@ -966,6 +965,10 @@ const ZOD_TYPEOF = { 'z.string': 'string', 'z.number': 'number', 'z.boolean': 'b
 
 // The fields only a known aplite reports (telemetry-settings.js isAplite).
 const APLITE_ONLY_FIELDS = ['batteryLowOnly', 'layoutPreset', 'showQt'];
+// The fields the ingest takes only from older apps, which this build never sends: the two Bold
+// rows' modes the snapshot reported before Bold all values took their place (3.5.0). The ingest
+// keeps them, z.string() and optional like any other, so those apps' rows still carry them.
+const INGEST_ONLY_FIELDS = ['threshConditionBoldMode', 'threshPhoneBatteryBoldMode'];
 
 // The two-place rule, checked in one table: every key buildSettingsSnapshot emits is a
 // field of the ingest's .strip() schema and vice versa (a key missing there is stripped
@@ -976,7 +979,9 @@ const APLITE_ONLY_FIELDS = ['batteryLowOnly', 'layoutPreset', 'showQt'];
 // numbers, for exactly this reason.
 test('settings snapshot and the Deno telemetry schema agree on keys and types (lockstep)', () => {
   const schema = ingestSettingsSchema();
-  const denoKeys = Object.keys(schema.fields);
+  INGEST_ONLY_FIELDS.forEach((key) => assert.equal(schema.fields[key], 'z.string().optional()',
+    key + ': the ingest still takes it from older apps'));
+  const denoKeys = Object.keys(schema.fields).filter((key) => !INGEST_ONLY_FIELDS.includes(key));
   assert.ok(denoKeys.length >= 20, 'expected to parse the schema fields, got ' + denoKeys.length);
 
   // The heaviest emery snapshot, and the same settings on an aplite for the fields only it
@@ -1409,7 +1414,9 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // Bold rows and the big alerts' After a flick (both countdown values and the rain alert's) made it
 // 4068 of 4096, headroom 28, with the fixture's Shows on slots the Plugin value took: one slot on
 // Dawn and dusk reporting, the heaviest, made it 4073 of 4096, headroom 23. The weather slots and
-// the app slots (the Next event's field) made it 4094 of 4096, headroom 2.
+// the app slots (the Next event's field) made it 4094 of 4096, headroom 2. Bold all values in place
+// of the two Bold rows the header reported (the phone battery's and the weather condition's) made it
+// 4043 of 4096, headroom 53.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
