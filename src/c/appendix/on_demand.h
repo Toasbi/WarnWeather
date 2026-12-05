@@ -55,6 +55,14 @@ typedef enum { OD_SIDE_NONE = 0, OD_SIDE_LEFT = 1, OD_SIDE_RIGHT = 2 } OdSide;
 // family has OD_VARIANTS - 1 members; test/c/status_short_text_test.c fails when one
 // would have more.
 #define OD_VARIANTS 4
+// The members a slot can bring (OdSlotIn.m). emery: one more than any family has, for the
+// member without the name of the countdown after the slot's text, after the narrowest
+// (layers/status_on_demand_slots.h status_od_nameless).
+#if defined(WW_COUNTDOWNS)
+#define OD_MEMBERS (OD_VARIANTS + 1)
+#else
+#define OD_MEMBERS OD_VARIANTS
+#endif
 // The air between two items of a run, or less beside a boxed alert (whose padding
 // already sits inside its footprint). Tighter than the row's group gap, which a run
 // keeps from the slots beside it: a side's items read as one cluster of icons.
@@ -167,11 +175,11 @@ static inline int16_t od_item_footprint(int16_t icon_w, int16_t text_w, bool box
 
 // One of the bar's three slots, as measured: m[0] its full form, then its short
 // family widest first (status_short_text.h). n == 0 is an empty slot, n == 1 a slot
-// with no short form; n is never more than OD_VARIANTS (the members m[] holds), which
+// with no short form; n is never more than OD_MEMBERS (the members m[] holds), which
 // od_layout() takes as given. A member counts as short only while it is narrower than
 // the slot's width in the plain layout.
 typedef struct {
-    StatusSlotMeasure m[OD_VARIANTS];
+    StatusSlotMeasure m[OD_MEMBERS];
     uint8_t n;
     // When > 0 the last member is elastic (the city): its text may ellipsize down to
     // this many px, its floor ("Fra…"), and the ladder measures it there.

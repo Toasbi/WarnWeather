@@ -179,6 +179,16 @@ build/host/on_demand_short_test
 cc $CFLAGS $OD_FIXTURE_GAP -DWW_ON_DEMAND -DOD_TEST_PROBES test/c/on_demand_replace_test.c src/c/appendix/on_demand.c \
    src/c/appendix/status_row_layout.c -o build/host/on_demand_replace_test
 build/host/on_demand_replace_test
+# The ladder and the short forms again as emery's engine has them (WW_COUNTDOWNS): room for one
+# more member, and the elastic member only ellipsized; every bar of theirs lays out the same.
+cc $CFLAGS $OD_FIXTURE_GAP -DWW_ON_DEMAND -DOD_TEST_PROBES -DWW_COUNTDOWNS \
+   test/c/on_demand_ladder_test.c src/c/appendix/status_row_layout.c \
+   -o build/host/on_demand_ladder_test_emery
+build/host/on_demand_ladder_test_emery
+cc $CFLAGS $OD_FIXTURE_GAP -DWW_ON_DEMAND -DOD_TEST_PROBES -DWW_COUNTDOWNS \
+   test/c/on_demand_short_test.c src/c/appendix/on_demand.c src/c/appendix/status_row_layout.c \
+   -o build/host/on_demand_short_test_emery
+build/host/on_demand_short_test_emery
 # The slots' side of that layout (layers/status_on_demand_slots.h): the short family each slot
 # brings, measured in a fake font, the engine's layout of them and the member each slot takes,
 # as status_on_demand.c runs them, at the watch's own gaps. Built as the 64 KB watches have On

@@ -228,8 +228,11 @@ Timer beside one on the left.
   `status_od_nameless`). Where the layout hides a slot the plain row shows while a countdown after
   a slot's text still shows its name, the countdowns give their names up and the bar is laid out
   again. Each such slot gets its narrowest member again with the countdown's time alone, after its
-  other members; where its family has no room for one more (the wind pair's three) or ends in the
-  city's elastic name, which stays last, its last member drops the name. The full form keeps it.
+  other members: on emery a slot brings one member more than any family has (`on_demand.h`
+  `OD_MEMBERS`), so even the wind pair's "12/30" without the arrow keeps the name. Where the family
+  ends in the city's elastic name, which stays last, that member drops the name, and the ladder
+  takes it only ellipsized, below every rung (`on_demand.c` `pick_short`): whole it measures under
+  the full form and would show before a rung that keeps the name. The full form keeps it.
 - **Only for a slot it brings back** (`status_od_gains`): the bar keeps the layout again where it
   shows a slot more and everything the first layout showed (every slot and item, each look as
   long), and else the first layout, names and all (`status_od_name_back`). With an item on each

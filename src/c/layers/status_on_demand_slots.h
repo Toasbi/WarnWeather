@@ -103,12 +103,14 @@ static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *sl
 // countdown after a slot's text still shows its name; the caller then lays the bar out again and
 // keeps that layout where it gains a slot (status_od_gains), else gives the names back
 // (status_od_name_back), so a bar the names gain nothing for lays out as it did. The member is
-// the slot's narrowest member again with the countdown's time alone, after the others, the
-// narrowest of all; where the family has no room for one more (the wind pair's three members) or
-// ends in the city's elastic name, which stays last, its last member drops the name instead. The
-// full form keeps it.
+// the slot's narrowest member again with the countdown's time alone, after the others (m[] has
+// room for one more than any family: on_demand.h OD_MEMBERS), the narrowest of all; where the
+// family ends in the city's elastic name, which stays last, that member drops the name instead,
+// and the ladder takes it only ellipsized, below every rung (on_demand.c pick_short). The full
+// form keeps it.
 static bool status_od_nameless(StatusOdFamilies *f, const StatusRowSlot slots[3],
                                const OdLayout *layout, int16_t content_w) {
+    _Static_assert(OD_MEMBERS > OD_VARIANTS, "room for the member without the name");
     uint8_t named = 0;   // bit i: slot i's countdown after its text shows its name
     StatusSlotMeasure full[3];
     for (int i = 0; i < 3; i++) {
@@ -128,7 +130,7 @@ static bool status_od_nameless(StatusOdFamilies *f, const StatusRowSlot slots[3]
         const int16_t name_w = (int16_t)(slots[i].tail_w - slots[i].tail_floor_w);
         uint8_t u = (uint8_t)(in->n - 1);
         f->nameless_text[i] = u;
-        if (in->n < OD_VARIANTS && in->floor_w == 0) {
+        if (in->floor_w == 0) {
             in->m[in->n] = in->m[u];
             u = in->n++;
         }
@@ -157,9 +159,9 @@ static bool status_od_gains(const OdLayout *before, const OdLayout *again) {
     return true;
 }
 
-// emery: the names back for a bar that keeps the layout before them (status_od_gains): a member
-// that gave its name up in place has its width back, and no member draws a countdown without its
-// name. A member added for it stays past the members that layout picks from.
+// emery: the names back for a bar that keeps the layout before them (status_od_gains): the city's
+// elastic member, which gave its name up in place, has its width back, and no member draws a
+// countdown without its name. A member added for it stays past the members that layout picks from.
 static void status_od_name_back(StatusOdFamilies *f, const StatusRowSlot slots[3]) {
     for (int i = 0; i < 3; i++) {
         const uint8_t u = f->nameless[i];

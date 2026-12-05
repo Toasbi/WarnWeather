@@ -522,8 +522,8 @@ static void item_j(void) {
     expect("control left: Timer shows", out.place[0].visible, 1);
 }
 
-// The member without the name, slot by slot: after the slot's own short members where its
-// family has room for one more, else its last member.
+// The member without the name, slot by slot: after the slot's own short members (m[] has room
+// for one more than any family), but for the city's elastic name, which drops it itself.
 static void nameless_members(void) {
     StatusRowSlot slots[3];
     StatusSlotMeasure m[3];
@@ -549,25 +549,29 @@ static void nameless_members(void) {
     expect_str("temp: takes \"12\"", slots[1].text, "12");
     expect_nameless("temp", &slots[1], &m[1], 0);
 
-    // The wind pair with its arrow has no room left: its last member, which drops the arrow,
-    // drops Calendar's name as well; the others keep both.
+    // The wind pair with its arrow, a full family: "12/30" without the arrow keeps Calendar's
+    // name, and "12/30" without either comes after it.
     calendar_bar(slots, m, &fake, STATUS_ICON_WIND, "12 / 30kph", 4);
     const int16_t lead = ARROW_H + STATUS_ROW_ICON_TEXT_GAP;
     for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
-    expect("wind: the names give way", status_od_nameless(&f, slots, &hidden, ROW_W), 1);
     expect("wind: three members", f.in[1].n, OD_VARIANTS);
+    expect("wind: the names give way", status_od_nameless(&f, slots, &hidden, ROW_W), 1);
+    expect("wind: then four", f.in[1].n, OD_MEMBERS);
     expect("wind: \"12/30kph\" keeps the arrow and the name", f.in[1].m[1].suffix_w,
            lead + slots[1].tail_w);
     expect("wind: so does \"12/30\"", f.in[1].m[2].suffix_w, lead + slots[1].tail_w);
-    expect("wind: the last drops both", f.in[1].m[3].suffix_w, slots[1].tail_floor_w);
-    status_od_take(&f, 1, 3, &slots[1], &m[1]);
+    expect("wind: \"12/30\" without the arrow keeps the name", f.in[1].m[3].suffix_w,
+           slots[1].tail_w);
+    expect("wind: the last drops both", f.in[1].m[4].suffix_w, slots[1].tail_floor_w);
+    status_od_take(&f, 1, 4, &slots[1], &m[1]);
     expect_str("wind: takes \"12/30\"", slots[1].text, "12/30");
     expect_nameless("wind", &slots[1], &m[1], 0);
     calendar_bar(slots, m, &fake, STATUS_ICON_WIND, "12 / 30kph", 4);
     for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
     status_od_nameless(&f, slots, &hidden, ROW_W);
-    status_od_take(&f, 1, 2, &slots[1], &m[1]);
-    expect("wind: \"12/30\" with the arrow keeps the name", slots[1].cd_name, 8);
+    status_od_take(&f, 1, 3, &slots[1], &m[1]);
+    expect_str("wind: \"12/30\" without the arrow", slots[1].text, "12/30");
+    expect("wind: keeps the name", slots[1].cd_name, 8);
 
     // The city's elastic name stays last, and drops the name itself; its floor stays.
     calendar_bar(slots, m, &fake, STATUS_ICON_NONE, "Frankfurt am Main", -1);
@@ -586,6 +590,66 @@ static void nameless_members(void) {
     expect("no name to give: laid out once", status_od_nameless(&f, slots, &hidden, ROW_W), 0);
     expect("no name to give: Timer's family", f.in[0].n, 2);
     expect("no name to give: the middle's", f.in[1].n, 1);
+}
+
+// Calendar with a 2-character name ("Dr"), after the middle slot's text and nothing else.
+static const CountdownRow CALENDAR_DR = { .held = { 0, 1, 0 },
+                                          .slots = { 0, TICKS(2, 0, 0), 0 },
+                                          .chars = { 0, 2, 0 } };
+
+// The middle's member once the names gave way (status_od_nameless), beside an item `w` px wide
+// on the right: the widest that fits, and one that keeps Calendar's name before any without it.
+static uint8_t nameless_pick(StatusRowSlot slots[3], StatusSlotMeasure m[3], int16_t w) {
+    StatusOdFamilies f;
+    OdLayout hidden;   // a layout that hides every slot
+    memset(&hidden, 0, sizeof(hidden));
+    f.charging = false;
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    status_od_nameless(&f, slots, &hidden, ROW_W);
+    OdSideIn sides[2];
+    no_items(sides);
+    add_item(sides, 1, OD_UV, w);
+    const int8_t bleed[2] = { 0, 0 };
+    OdLayout out;
+    od_layout(ROW_W, f.in, sides, bleed, 0, &out);
+    const uint8_t v = out.variant[1];
+    if (out.place[1].visible && v > 0) { status_od_take(&f, 1, v, &slots[1], &m[1]); }
+    return v;
+}
+
+static void nameless_picks(void) {
+    StatusRowSlot slots[3];
+    StatusSlotMeasure m[3];
+    CdFake fake;
+
+    // The wind: "12/30" without the arrow but with Calendar's name where it fits, then without
+    // the name.
+    calendar_bar(slots, m, &fake, STATUS_ICON_WIND, "12 / 30kph", 4);
+    expect("wind beside 20 px: \"12/30\" without the arrow", nameless_pick(slots, m, 20), 3);
+    expect("wind beside 20 px: with the name", slots[1].cd_name, 8);
+    calendar_bar(slots, m, &fake, STATUS_ICON_WIND, "12 / 30kph", 4);
+    expect("wind beside 26 px: the last member", nameless_pick(slots, m, 26), 4);
+    expect("wind beside 26 px: without the name", slots[1].cd_name, 0);
+
+    // The city with a short name after it: its rung with "Dr" where it fits, not its full name
+    // whole without "Dr", which measures wider; the full name only ellipsized, below the rung.
+    slot(&slots[0], SLOT_EMPTY, STATUS_ICON_NONE, "");
+    slot(&slots[1], SLOT_TEXT, STATUS_ICON_NONE, "Sankt Peter-Ording");
+    slot(&slots[2], SLOT_EMPTY, STATUS_ICON_NONE, "");
+    StatusSlotMeasure plain[3] = { full(&slots[0], 0), full(&slots[1], 0), full(&slots[2], 0) };
+    fake = (CdFake) { .row = &CALENDAR_DR, .slots = slots, .rest = { 0, 18, 0 } };
+    countdown_fit(&CALENDAR_DR, ROW_W, plain, cd_set_name, &fake);
+    const StatusRowSlot city[3] = { slots[0], slots[1], slots[2] };
+    const StatusSlotMeasure city_m[3] = { plain[0], plain[1], plain[2] };
+    expect("city: Calendar fits with \"Dr\"", slots[1].cd_name, 2);
+    memcpy(m, city_m, sizeof(city_m));
+    expect("city beside 16 px: its rung", nameless_pick(slots, m, 16), 1);
+    expect_str("city beside 16 px: \"S. Peter-Ording\"", slots[1].text, "S. Peter-Ording");
+    expect("city beside 16 px: with \"Dr\"", slots[1].cd_name, 2);
+    memcpy(slots, city, sizeof(city));
+    memcpy(m, city_m, sizeof(city_m));
+    expect("city beside 24 px: its full name", nameless_pick(slots, m, 24), 2);
+    expect("city beside 24 px: without \"Dr\"", slots[1].cd_name, 0);
 }
 
 // Item J's bar and the bars around it, under one item or two of every width: wherever the bar
@@ -673,6 +737,7 @@ int main(void) {
     countdowns();
     item_j();
     nameless_members();
+    nameless_picks();
     sweep();
 #endif
     if (s_failures) {

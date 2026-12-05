@@ -72,7 +72,7 @@ typedef struct {
     uint8_t merged[2];          // 1 + the side's merged alert while it is in; 0: none
     StatusSlotPlace plain[3];   // status_row_layout() of the full measures
     int16_t plain_w[3];         // each slot's width there; 0 = not shown
-    int16_t member_w[3][OD_VARIANTS];  // each member's own width; 0 = shows nothing
+    int16_t member_w[3][OD_MEMBERS];   // each member's own width; 0 = shows nothing
     int16_t floor_w[3];         // the elastic last member at its floor; 0 = none
     int16_t short_w[3];         // its narrowest member's width; == plain_w: none
     uint8_t short_v[3];         // ... and which member that is
@@ -140,7 +140,7 @@ static bool fits(const Fit *f, int w) {
 // "N. York" shows before "New…". The ladder settled on the narrowest member, which
 // the settled geometry accepts, so the search starts from it.
 static int16_t pick_short(const Pass *p, int i, const Fit *f, uint8_t *variant) {
-    const int n = p->slots[i].n;   // at most OD_VARIANTS (OdSlotIn)
+    const int n = p->slots[i].n;   // at most OD_MEMBERS (OdSlotIn)
     int best = p->short_w[i];
     uint8_t v_best = p->short_v[i];
     int below = p->plain_w[i];   // the elastic member stays under every other member
@@ -148,6 +148,12 @@ static int16_t pick_short(const Pass *p, int i, const Fit *f, uint8_t *variant) 
         int w = p->member_w[i][v];
         if (w <= 0 || w >= p->plain_w[i]) { continue; }
         if (v < n - 1 && w < below) { below = w; }
+#if defined(WW_COUNTDOWNS)
+        // emery: nor whole. Where the countdown after the city's text gave its name up on it
+        // (layers/status_on_demand_slots.h status_od_nameless) it measures under the full form,
+        // and whole it would show before a rung that keeps the name.
+        if (v == n - 1 && p->floor_w[i] > 0) { continue; }
+#endif
         if (w > best && fits(f, w)) {
             best = w;
             v_best = (uint8_t)v;
@@ -687,7 +693,7 @@ static void pass_init(Pass *p) {
         p->plain_w[i] = status_slot_placed_w(&p->plain[i], &full[i]);
         p->short_w[i] = p->plain_w[i];
         if (p->plain_w[i] <= 0) { continue; }
-        const int n = slots[i].n;   // at most OD_VARIANTS (OdSlotIn)
+        const int n = slots[i].n;   // at most OD_MEMBERS (OdSlotIn)
         for (int v = 1; v <= n; v++) {
             StatusSlotMeasure m = slots[i].m[v < n ? v : n - 1];
             if (v == n) {
