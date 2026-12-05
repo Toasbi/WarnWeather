@@ -253,6 +253,20 @@ and a half hours (longer when that read falls in the Night battery saver's windo
 estimate is owed to the watch, not sent at once: the re-bake's next tick sends it
 (`status-rebake.js` oweStatus).
 
+**App slot**:
+A slot item of its own for an app WarnWeather supports, in the slot list's group of what it shows,
+with the app's name on the line under it: Weather station (Netatmo Weather), Tide, Next event (the
+phone's calendar), Smart home (Hue and Google Home) and Stock (Stocks) (`status-bars/domain/app-slots.js`
+APPS). Each is a Plugin value slot with its app fixed: the same settings of the slot, reads and
+bake, and a dialog of its own, which picks what the slot shows by a Show row in the app's words
+(the Next event's Time window, While it's on, Calendars and All-day events; the Tide's Next; the
+Weather station's Reading; the Smart home's Show) in place of Add value (`app-slots-schema.js`,
+`app-slots-page.js`). On the 3.5.0 update a Plugin value slot whose values all come from one such
+app becomes that app's slot, with its values, text, Look and icon (`migrations/status-slots.js`),
+and Add value leads such an app to its slot. Not on aplite, and only where the Pebble app runs
+plugins.
+_Avoid_: app value, supported slot.
+
 **Plugin value (status slot)**:
 A slot item that shows values other apps' plugins serve, such as the Phone plugin's Wi-Fi or a
 room's lights, and the user's complications (Complication). Each slot that holds it shows up to
@@ -260,8 +274,8 @@ four values of its own in its Slot text, and opens the one Plugin value dialog f
 slot is the dialog's argument, `config-ui/lib/schema-walk.js`; `plugin-value-slots.js` slotOf).
 A value is one property of one of a plugin's items, at a List position or an Exact item (Pick
 by), written in its Format and Decimals. The dialog's Add value lists the phone's plugins:
-the complications first, then the Quick setup plugins, then the others (`plugin-value-page.js`
-addPlugins), from `Pebble.enumeratePlugins()`, which runs no plugin (`plugin-value-list.js`
+the complications first, then the other plugins, then the apps with a slot of their own, whose
+pick turns the slot into the app's (App slot; `plugin-value-page.js` addPlugins, ownSlotIn), from `Pebble.enumeratePlugins()`, which runs no plugin (`plugin-value-list.js`
 listOf), at most 64 plugins of 24 values each. The page asks the phone for that list over its
 line as it opens, so the slot's Edit button waits until it is in (`plugin-value-page-list.js`,
 `plugin-value-page.js` loadPlugins); where the page has no line to the phone, Add value is
@@ -300,7 +314,7 @@ turns follows the countdown rather than a value: on while it runs, off while it 
 Icon look takes any of the 48 icons, which shows alone while the countdown does. The
 first value of an empty slot starts it on the Look and the icon
 WarnWeather picks for that value (Supported value), and where all of a slot's values are
-Supported values, its Bold waits under More options (Quick setup). Telemetry
+Supported values, its Bold waits under More options (`plugin-value-page.js` quickSetup). Telemetry
 records how many slots, values and plugins, the Looks, the icons and the formats, never a
 plugin, a value or the user's words. Not on aplite, and only where the Pebble app runs plugins.
 _Avoid_: custom slot; complication, which is one of the user's in the Pebble app.
@@ -308,15 +322,15 @@ _Avoid_: custom slot; complication, which is one of the user's in the Pebble app
 **Supported value**:
 A Plugin value WarnWeather has checked, by the shared vocabulary's category, item and property
 whichever plugin serves it (`status-bars/domain/known-values.js` SUPPORTED): it says something the
-watchface shows nowhere else, and changes slowly enough for the slot's Updates, such as Wi-Fi,
+watchface shows nowhere else, and changes slowly enough for the slot's Updates, such as
 today's high, the next event, a weather station's own readings (Netatmo's) or the next high tide
 (Tide's estimate), and a share price, the owner's call, which shows as of the slot's last read.
-Each has WarnWeather's name for it, and the Look and the icon a slot starts on for it (Wi-Fi:
-its icon alone; a tide: the Tide icon beside it), which the first value of an empty slot starts
-it on. Each is a Preset in Add values, alone or in a pair. Every other value is a raw value,
-which Add values lists under More options: named after its property, starting on the text
-alone, and printed by the slot's own rules (a number that does not fit rounded, a text cut with
-an ellipsis, a bearing as its compass point, Muninn's -1 as --).
+Each has WarnWeather's name for it, and the Look and the icon a slot starts on for it (a light:
+the Switch icon alone; a tide: the Tide icon beside it), which the first value of an empty slot
+starts it on. Each is a Preset in Add values where its app has no slot of its own (App slot).
+Every other value is a raw value, which Add values lists under More options: named after its
+property, starting on the text alone, and printed by the slot's own rules (a number that does
+not fit rounded, a text cut with an ellipsis, a bearing as its compass point, Muninn's -1 as --).
 _Avoid_: official value, built-in value.
 
 **Complication**:
@@ -391,18 +405,12 @@ plugin sends, or 0 to 3, rounded half away from zero with the plugin's separator
 number form 0 to 2.
 _Avoid_: precision.
 
-**Quick setup**:
-Add value's group of the plugins with a Preset, after the complications and before the other
-plugins; Add values opens on their presets, with each value at each place under More options.
-A slot whose values are all Supported values keeps its Bold under More options too, which opens
-by itself while Bold is on; its Look and Icon stay in view (`plugin-value-page.js` quickSetup).
-_Avoid_: easy mode, wizard.
-
 **Preset (Plugin value)**:
-A ready pick in Add values: one Supported value, or a pair of an item's values in the order the
-Slot text shows them (a stock's ticker and today's change, the next event and its start), each
-shown as its own preset does, with its decimals (`known-values.js` presetsOf, PAIRS). A ticker
-says little alone, so it is offered in a pair only.
+A ready pick in Add values, which opens on a plugin's presets where it has some, with each value
+at each place under More options: one Supported value, such as a weather plugin's Today's high,
+shown as its own preset does, with its decimals (`known-values.js` presetsOf). The apps whose
+values came in pairs (a stock's ticker and today's change, the next event and its start) have
+slots of their own now (App slot), whose Show row offers those pairs.
 _Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset).
 
 **Short number**:

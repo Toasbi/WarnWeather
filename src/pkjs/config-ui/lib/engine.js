@@ -2517,7 +2517,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * Whether an item waits behind its card's More options: `more: true`, or a `more` that is a
    * condition (the showWhen shape) holding now, for an item that folds away only sometimes (a
-   * Plugin value slot's Look while all of its values are Quick setup ones).
+   * Plugin value slot's Bold while all of its values are Supported values).
    * @param {Object} it Schema item.
    * @param {Object} cx Render context (evalCtx).
    * @returns {boolean}
@@ -2611,7 +2611,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       if (moreCount) {
         // The card's moreOpenWhen (its subheader's, or for the first card its section's) says
         // whether it opens with them out, in place of moreDiffers: a fold whose rows start on
-        // picks of their own (a Plugin value slot's Quick setup values). Its moreKey names a
+        // picks of their own (a Plugin value slot's Supported values). Its moreKey names a
         // setting the fold is kept by, so it starts anew for each value the setting takes (Add
         // values' Values card, for each plugin).
         var openWhen = g.head ? g.head.moreOpenWhen : sec.moreOpenWhen;

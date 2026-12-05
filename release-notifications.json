@@ -224,7 +224,7 @@
     "body": "Status bar slots can show plugin values, such as your phone's network type, and the Watch battery fits any slot (not on Pebble Classic or Steel). Open the settings to see what's new."
   },
   "3.5.0": {
-    "title": "Countdowns, moon phase, and plugin values",
-    "body": "Status bar slots can show countdowns (Pebble Time 2), the moon's phase, and more plugin values, except on Pebble Classic and Steel. Open the settings to see what's new."
+    "title": "Countdowns, moon phase, and your apps",
+    "body": "Status bars can show countdowns (Pebble Time 2), the moon's phase, and slots for your apps, except on Pebble Classic and Steel. Open the settings to see what's new."
   }
 }

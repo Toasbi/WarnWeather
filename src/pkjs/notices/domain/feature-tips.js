@@ -106,17 +106,15 @@ var TIPS = [
     {
         id: 'pluginValueSlots',
         since: '3.5.0',
-        title: 'Plugin values with your text and an icon',
-        // The Plugin value slot as 3.5.0 has it, for an install that saw 3.4.0's tip or none (that
-        // tip is retired: RETIRED_IDS): each slot's own values, up to MAX_VALUES
-        // (plugin-value-slots.js), with the user's Slot text and an Icon
-        // (page/status-bars/plugin-value-page.js), in as many slots of a bar as the user likes
-        // (status-line-catalog.js repeatsInBar), and the complications set up in the Pebble app
-        // first under Add value (plugin-value-page.js addPlugins). Show me opens the Status bars
-        // tab: any bar.
-        html: 'Status bar slots can show plugin values and the complications you set up in the Pebble ' +
-            'app, up to 4 in a slot, with your own text and an icon. Set a slot to Plugin value, tap ' +
-            'Edit, and then tap Add value.',
+        title: 'Your apps in your status bars',
+        // The app slots (status-bars/domain/app-slots.js), each by its name in the slot lists
+        // (status-line-catalog.js app), and the Plugin value slot as 3.5.0 has it for every other app,
+        // for an install that saw 3.4.0's tip or none (that tip is retired: RETIRED_IDS): its dialog's
+        // Add value (page/status-bars/plugin-value-page.js addPlugins), which also leads an app with
+        // a slot of its own to that slot. Both are offered where the Plugin value is. Show me opens
+        // the Status bars tab: any bar.
+        html: 'Status bars have slots of their own for your apps: Next event, Tide, Stock, Weather station, ' +
+            'and Smart home. For any other app, set a slot to Plugin value, tap Edit, and then tap Add value.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },

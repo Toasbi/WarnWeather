@@ -36,7 +36,8 @@ STATUS BARS
 - Steps, sleep, distance, heart rate*
 - Watch battery as icon, text or both, with days left from the Muninn app*
 - Phone battery as text, with or without its icon*
-- Plugin values, like your phone's Wi-Fi, your next event, your Netatmo station's readings, a share price, the next high tide or a complication you set in the Pebble app: up to four in a slot, in your own words, a time as a countdown if you like, as text or with one of 48 icons, for the room, module or stock you pick, in as many slots as you like*
+- Slots for your apps: your next event, the next tide, your Netatmo station, your Hue lights or Google Home devices, a share price*
+- Plugin values for any other app, like your phone's Wi-Fi or a complication you set in the Pebble app: up to four in a slot, in your own words, a time as a countdown if you like, as text or with one of 48 icons, in as many slots as you like*
 - Countdowns from plugins on your phone: your next event, flight, train or metro, a date in the Countdowns app, La Liga kick-off, high or low water, cheapest or greenest electricity, a parcel's last hours in its locker, your timer, or a focus or break (Pebble Time 2 for now)*
 - Name your own bars and place them on any screen*
 
