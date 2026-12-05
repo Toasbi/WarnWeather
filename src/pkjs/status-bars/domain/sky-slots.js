@@ -15,15 +15,11 @@ var sunEvents = require('../../weather/domain/sun-events.js');
 var moon = require('../../weather/domain/moon.js');
 
 /**
- * The readings this module works out, one for each thing a slot can show: 'twilight' and
- * 'sunBoth' for Sunrise/sunset in a slot whose Shows is Dawn and dusk or Both, 'dayLength' and
- * 'moon' for Day length and Moon phase.
+ * The readings this module works out, one for each thing a slot can show: 'twilight' and 'both'
+ * for Sunrise/sunset in a slot whose Shows is Dawn and dusk or Both (each its Shows' own name,
+ * slot-text.js sunShows), 'dayLength' and 'moon' for Day length and Moon phase.
  */
-var CODES = ['twilight', 'sunBoth', 'dayLength', 'moon'];
-
-// The reading Sunrise/sunset's Shows picks (slot-text.js sunShows); none for 'sun', the
-// forecast's sun events.
-var SUN_READINGS = { twilight: 'twilight', both: 'sunBoth' };
+var CODES = ['twilight', 'both', 'dayLength', 'moon'];
 
 /**
  * The reading a slot shows, if this module works it out.
@@ -34,7 +30,11 @@ var SUN_READINGS = { twilight: 'twilight', both: 'sunBoth' };
  * @returns {?string} A CODES entry; null for a slot this module doesn't work out.
  */
 function codeOf(code, settings, slotKey, env) {
-    if (code === 'sun') { return SUN_READINGS[slotText.sunShows(settings, slotKey, env)] || null; }
+    if (code === 'sun') {
+        // The default Shows prints the forecast's sun events, not one of these.
+        var shows = slotText.sunShows(settings, slotKey, env);
+        return shows === 'sun' ? null : shows;
+    }
     return code === 'dayLength' || code === 'moon' ? code : null;
 }
 
@@ -54,7 +54,7 @@ function shows(codes, code) {
  * @returns {?{lat: number, lon: number}} null while none is shown or no place is known.
  */
 function sunPlace(codes, place) {
-    return shows(codes, 'twilight') || shows(codes, 'sunBoth') || shows(codes, 'dayLength') ? place() : null;
+    return shows(codes, 'twilight') || shows(codes, 'both') || shows(codes, 'dayLength') ? place() : null;
 }
 
 /**
@@ -62,14 +62,14 @@ function sunPlace(codes, place) {
  * @param {string[]} codes The readings a bake shows.
  * @param {Date} now The bake's instant.
  * @param {?{lat: number, lon: number}} at The sun's place (sunPlace).
- * @returns {{twilight: ?{type: string, date: ?Date}, sunBoth: ?{type: string, date: ?Date}}} The
+ * @returns {{twilight: ?{type: string, date: ?Date}, both: ?{type: string, date: ?Date}}} The
  *   next dawn or dusk (sun-events.js nextTwilight) and the next of the four turns (nextSunTurn),
  *   each while it is shown and a place is known; else null.
  */
 function turnsOf(codes, now, at) {
     return {
         twilight: shows(codes, 'twilight') && at ? sunEvents.nextTwilight(now, at.lat, at.lon) : null,
-        sunBoth: shows(codes, 'sunBoth') && at ? sunEvents.nextSunTurn(now, at.lat, at.lon) : null
+        both: shows(codes, 'both') && at ? sunEvents.nextSunTurn(now, at.lat, at.lon) : null
     };
 }
 
@@ -78,7 +78,7 @@ function turnsOf(codes, now, at) {
  * @typedef {Object} SkyReadings
  * @property {?{type: string, date: ?Date}} twilight The next dawn or dusk (sun-events.js
  *   nextTwilight), while a slot shows Dawn and dusk and a place is known; else null.
- * @property {?{type: string, date: ?Date}} sunBoth The next dawn, sunrise, sunset or dusk
+ * @property {?{type: string, date: ?Date}} both The next dawn, sunrise, sunset or dusk
  *   (sun-events.js nextSunTurn), while a slot shows Both and a place is known; else null.
  * @property {?number} dayLength Today's minutes from sunrise to sunset (dayLengthMinutes), while
  *   Day length is shown and a place is known; else null.
@@ -102,7 +102,7 @@ function readingsAt(codes, now, place) {
     var phase = shows(codes, 'moon') ? moon.phaseOfDay(nowMs) : null;
     return {
         twilight: turns.twilight,
-        sunBoth: turns.sunBoth,
+        both: turns.both,
         dayLength: shows(codes, 'dayLength') && at ? sunEvents.dayLengthMinutes(now, at.lat, at.lon) : null,
         moon: phase === null ? null : { phase: phase, picture: moon.seenFrom(phase, place),
             lit: moon.litShare(nowMs), fullDay: moon.nextDayOf(nowMs, moon.FULL) }
@@ -125,14 +125,10 @@ function textOf(code, sky, settings, cap, now) {
     return slotText.sunTurnText(turn && turn.date, now.getTime(), settings, cap);
 }
 
-// The icon of each turn of the sun: the dawn and the dusk drawn, the sunrise and the sunset as
-// the sun with the arrow the phone points (status_line.h STATUS_ICON_DRAWN_SUNRISE).
-var TURN_ICONS = { dawn: catalog.ICONS.DAWN, sunrise: catalog.ICONS.DRAWN_SUNRISE,
-    sunset: catalog.ICONS.DRAWN_SUNSET, dusk: catalog.ICONS.DUSK };
-
 /**
- * A sun and moon slot's icon. A turn of the sun draws the one that comes next, until a place is
- * known the evening's: the dusk for Dawn and dusk, the sunset for Both. Day length draws the sun.
+ * A sun and moon slot's icon. A turn of the sun draws the one that comes next (slot-text.js
+ * sunTurnIcon), until a place is known the evening's (sunEvening): the dusk for Dawn and dusk, the
+ * sunset for Both. Day length draws the sun.
  * The Moon phase's is slot-text.js moonIcon's: tonight's moon as the place sees it, the full moon
  * where it shows the next full moon's day, and none in its Text look.
  * @param {string} code A CODES entry the readings were worked out for.
@@ -144,7 +140,7 @@ function iconOf(code, sky, settings) {
     if (code === 'moon') { return slotText.moonIcon(sky.moon.picture, settings); }
     if (code === 'dayLength') { return catalog.ICONS.DAY_LENGTH; }
     var turn = sky[code];
-    return TURN_ICONS[turn ? turn.type : (code === 'twilight' ? 'dusk' : 'sunset')];
+    return slotText.sunTurnIcon(turn ? turn.type : slotText.sunEvening(code));
 }
 
 /**
@@ -177,7 +173,7 @@ function turnAt(codes, now, place, midnightToo) {
     if (midnightToo || shows(codes, 'moon') || (shows(codes, 'dayLength') && at)) {
         consider(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime());
     }
-    [turns.twilight, turns.sunBoth].forEach(function (sun) {
+    [turns.twilight, turns.both].forEach(function (sun) {
         if (!sun || !sun.date) { return; }
         consider(sun.date.getTime());
         consider(sun.date.getTime() - slotText.CLOCK_AHEAD_MS);

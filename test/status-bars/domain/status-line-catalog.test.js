@@ -623,7 +623,7 @@ test('every sun and moon item worked out on the phone, and only they, take the S
   assert.deepEqual(worked, ['dayLength', 'moon']);
   assert.deepEqual(codes.filter((code) => catalog.byCode(code).boldKind), worked);
   worked.forEach((code) => assert.equal(catalog.byCode(code).boldKind, 'sun', code));
-  assert.equal(skySlots.codeOf('sun', { statusTopMidSunShows: 'both' }, 'statusTopMid', env), 'sunBoth');
+  assert.equal(skySlots.codeOf('sun', { statusTopMidSunShows: 'both' }, 'statusTopMid', env), 'both');
 });
 
 test('the phone battery is selectable in all 12 slots when the phone supports it', () => {

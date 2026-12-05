@@ -614,6 +614,29 @@
         return catalog.SUN_SHOWS.indexOf(shows) !== -1 ? shows : catalog.SUN_SHOWS_DEFAULT;
     }
 
+    // The icon of each turn of the sun: the dawn and the dusk drawn, the sunrise and the sunset as
+    // the sun with the arrow the phone points (status_line.h STATUS_ICON_DRAWN_SUNRISE).
+    var SUN_TURN_ICONS = {dawn: catalog.ICONS.DAWN, sunrise: catalog.ICONS.DRAWN_SUNRISE,
+        sunset: catalog.ICONS.DRAWN_SUNSET, dusk: catalog.ICONS.DUSK};
+
+    /**
+     * @param {string} turn A turn of the sun: 'dawn', 'sunrise', 'sunset' or 'dusk'.
+     * @returns {number} Its status icon id (catalog ICONS).
+     */
+    function sunTurnIcon(turn) {
+        return SUN_TURN_ICONS[turn];
+    }
+
+    /**
+     * The evening's turn of the sun a Shows shows: the dusk for Dawn and dusk, else the sunset. A slot
+     * shows it until a place is known (sky-slots.js iconOf), and the page's samples read it.
+     * @param {string} shows A Shows (sunShows).
+     * @returns {string} 'sunset' or 'dusk'.
+     */
+    function sunEvening(shows) {
+        return shows === 'twilight' ? 'dusk' : 'sunset';
+    }
+
     /**
      * The weather condition slot's Name (its dialog's conditionSlotName): 'auto' (the full name,
      * the short form where the slot runs out of room; the default, and what anything unknown
@@ -688,6 +711,8 @@
         countsMarks: countsMarks,
         phoneBatteryLook: phoneBatteryLook,
         sunShows: sunShows,
+        sunTurnIcon: sunTurnIcon,
+        sunEvening: sunEvening,
         conditionText: conditionText
     };
 

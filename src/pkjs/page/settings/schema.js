@@ -678,13 +678,15 @@ function skyBoldRow() {
 // bakes what it picks, so a change reaches the watch when the page closes (status-rebake.js
 // resendStatus).
 var SUN_SHOWS_WHEN = {key: '@', eq: 'sun'};
+// The Shows row's labels, its options in the catalog's order (SUN_SHOWS).
+var SUN_SHOWS_LABELS = {sun: 'Sunrise and sunset', twilight: 'Dawn and dusk', both: 'Both'};
 /**
  * @returns {Object} The Sun slot's sheet (sheetOnly), with every slot as its argument.
  */
 function sunSlotSheet() {
     var dialog = Object.assign(sheetOf('Sun', 'Sun', [{
         type: 'segmented',
-        messageKey: '@' + STATUS_LINE_CATALOG.sunShowsKey(''),
+        messageKey: STATUS_LINE_CATALOG.sunShowsKey('@'),
         label: 'Shows',
         showWhen: SUN_SHOWS_WHEN,
         hintByValue: {
@@ -694,14 +696,14 @@ function sunSlotSheet() {
         },
         defaultValue: STATUS_LINE_CATALOG.SUN_SHOWS_DEFAULT,
         sticky: false,
-        options: [['Sunrise and sunset', 'sun'], ['Dawn and dusk', 'twilight'], ['Both', 'both']]
+        options: STATUS_LINE_CATALOG.SUN_SHOWS.map(function (shows) { return [SUN_SHOWS_LABELS[shows], shows]; })
     }, {
         type: 'staticText',
         hinted: true,
         showWhen: SUN_SHOWS_WHEN,
         text: 'Each slot has its own Shows, so 2 slots can show different times.'
     }, skyBoldRow()], STATUS_LINE_CATALOG.editSheet('sun')), {
-        intro: 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all four in turn, as you select '
+        intro: 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select '
             + 'under Shows. Day length shows how long the sun is up today. Your phone works them out from your '
             + 'location.'
     });

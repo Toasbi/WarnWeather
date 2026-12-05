@@ -96,10 +96,16 @@
             fullDay: new Date(now.getFullYear(), now.getMonth(), now.getDate() + m.fullInDays)};
     }
 
-    // The icon Sunrise/sunset's sample packs by the slot's Shows (sky-slots.js iconOf): the sun the
-    // watch points at the next sunrise or sunset, the dusk, or the sun pointed down at the sunset.
-    var SUN_SAMPLE_ICONS = {sun: catalog.ICONS.DRAWN_SUN, twilight: catalog.ICONS.DUSK,
-        both: catalog.ICONS.DRAWN_SUNSET};
+    /**
+     * The icon Sunrise/sunset's sample packs by the slot's Shows, as the bake picks it (sky-slots.js
+     * iconOf): for the default, the sun the watch points at the next sunrise or sunset; else the
+     * Shows' evening turn, the dusk or the sun pointed down at the sunset (slot-text.js sunEvening).
+     * @param {string} shows The slot's Shows (slot-text.js sunShows).
+     * @returns {number} A catalog ICONS id.
+     */
+    function sunSampleIcon(shows) {
+        return shows === 'sun' ? catalog.ICONS.DRAWN_SUN : slotText.sunTurnIcon(slotText.sunEvening(shows));
+    }
 
     /**
      * The status icon id a slot's sample packs, as the bake picks it: the Plugin value's the form its
@@ -117,7 +123,7 @@
         var item;
         if (code === 'pluginValue') { return pluginValuePage.barIcon(S, slotKey); }
         if (code === 'moon') { return slotText.moonIcon(SAMPLE.moon.phase, S); }
-        if (code === 'sun') { return SUN_SAMPLE_ICONS[slotText.sunShows(S, slotKey, env)]; }
+        if (code === 'sun') { return sunSampleIcon(slotText.sunShows(S, slotKey, env)); }
         item = catalog.byCode(code);
         return item ? item.icon : catalog.ICONS.NONE;
     }
@@ -279,13 +285,12 @@
         case 'dew':
             return slotText.withUnit(slotText.formatTemp(SAMPLE.dewF, S),
                 slotText.unitEnabled(S, 'dewSlotUnit') ? slotText.DEGREE : '', cap);
-        // By the slot's Shows: the sunset, or the dusk after it (slot-text.js sunShows).
+        // By the slot's Shows, its evening's turn: the sunset, or the dusk after it (slot-text.js
+        // sunEvening), today.
         case 'sun':
-            if (slotText.sunShows(S, c.slotKey, c.env) !== 'twilight') {
-                return slotText.clockText(SAMPLE.sunset[0], SAMPLE.sunset[1], S);
-            }
-            return slotText.sunTurnText(new Date(now.getFullYear(), now.getMonth(), now.getDate(), SAMPLE.dusk[0],
-                SAMPLE.dusk[1]), now.getTime(), S, cap);
+            var evening = SAMPLE[slotText.sunEvening(slotText.sunShows(S, c.slotKey, c.env))];
+            return slotText.sunTurnText(new Date(now.getFullYear(), now.getMonth(), now.getDate(), evening[0],
+                evening[1]), now.getTime(), S, cap);
         case 'dayLength': return slotText.dayLengthText(SAMPLE.dayLength);
         case 'moon': return slotText.moonText(sampleMoon(now), S, cap, now.getTime());
         case 'date': return dateText(S, c.env, now, Boolean(c.fullDate));

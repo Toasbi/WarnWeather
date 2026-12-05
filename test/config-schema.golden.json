@@ -7828,7 +7828,7 @@
                 }
               }
             ],
-            "intro": "Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all four in turn, as you select under Shows. Day length shows how long the sun is up today. Your phone works them out from your location.",
+            "intro": "Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select under Shows. Day length shows how long the sun is up today. Your phone works them out from your location.",
             "sheetArgs": [
               "statusForecastLeft",
               "statusForecastMid",

@@ -2971,7 +2971,7 @@ test('resetStatusSlots restores the Moon phase slot\'s Look, Shows and Name', ()
 test('the Sun slot\'s dialog: what the two sun slots show, Sunrise/sunset\'s Shows, then the Bold they share', () => {
   const sun = sheetById('threshSun');
   assert.equal(sun.title, 'Sun slot');
-  assert.equal(sun.intro, 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all four in turn, as '
+  assert.equal(sun.intro, 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as '
     + 'you select under Shows. Day length shows how long the sun is up today. Your phone works them out from '
     + 'your location.');
   assert.deepEqual(sun.sheetArgs, slotCatalog.everySlotKey(), 'each slot opens it for itself');
