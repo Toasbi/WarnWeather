@@ -232,6 +232,8 @@
             + 'second while it shows, which uses more battery.'
     };
     var BOLD_HINT = 'The alert text shows in bold.';
+    // After a flick's Icon, greyed out while the text card draws no icon to shrink to (flickHint).
+    var FLICK_NO_ICON_HINT = 'To shrink it to its icon, set Look to Icon + text.';
     var SECONDS_CHOICES = Object.keys(settings.SECONDS).map(function (code) { return settings.SECONDS[code]; });
 
     // The text card's words (plugin-value-page.js CardWords), the name of the value of the time it
@@ -464,8 +466,8 @@
      *   choose when your phone checks it: countdown-plugins.js updates), 'plan' (Automatic's plan,
      *   for a countdown that shows from a time before), 'hours' (days and time ranges: On a
      *   schedule, or a countdown that shows only in its hours), 'tos' (more than one time to count
-     *   down to), 'flick' (After a flick: a big alert, countdown-plugins.js flick, whose card prints
-     *   its text; a card of its icon alone is no big alert, countdown-entries.js flickOf).
+     *   down to), 'flick' (After a flick: a big alert, countdown-settings.js isBigAlert), 'flickIcon'
+     *   (After a flick's Icon: a text card that draws the icon a flick would shrink it to).
      * @returns {boolean}
      */
     function has(S, env, args) {
@@ -479,7 +481,8 @@
         case 'updates': return kind.updates;
         case 'plan': return kind.updates && kind.show === 'before' && countdownAt(S, args.key).check === 'auto';
         case 'hours': return kind.updates && (kind.show === 'hours' || countdownAt(S, args.key).check === 'schedule');
-        case 'flick': return kind.flick && pluginValues.printsText(countdownAt(S, args.key).text);
+        case 'flick': return settings.isBigAlert(countdownAt(S, args.key));
+        case 'flickIcon': return pluginValues.drawsIcon(countdownAt(S, args.key).text);
         default: return false;
         }
     }
@@ -504,7 +507,7 @@
             S[key + 'CountTo'] = countdown.to.id;
             S[key + 'Seconds'] = countdown.seconds;
             S[key + 'Bold'] = countdown.bold ? 'always' : 'off';
-            S[key + 'Flick'] = countdown.flick === 'icon' ? 'icon' : 'keep';
+            S[key + 'Flick'] = settings.flickOf(countdown) || 'keep';
             for (var n = 1; n <= HOURS_MAX; n++) {
                 var range = countdown.hours[n - 1];
                 S[key + 'From' + n] = range ? String(range[0]) : '';
@@ -858,6 +861,19 @@
      */
     function boldHint(S, env, args) {
         return args.value === 'always' ? BOLD_HINT : null;
+    }
+
+    /**
+     * After a flick's hint in a countdown's dialog (hint resolver 'countdownFlickHint'): the alerts'
+     * own (alerts-page.js alertFlickHint), and how to get Icon while the text card draws no icon,
+     * which greys Icon out (has 'flickIcon').
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{key: string, value: string}} args The dialog's countdown and the row's value.
+     * @returns {string} HTML.
+     */
+    function flickHint(S, env, args) {
+        var hint = PConf.hintResolvers.get('alertFlickHint')(S, env, args);
+        return has(S, env, { key: args.key, what: 'flickIcon' }) ? hint : hint + ' ' + FLICK_NO_ICON_HINT;
     }
 
     /**
@@ -1876,6 +1892,7 @@
         PConf.hintResolvers.register('countdownToHint', toHint);
         PConf.hintResolvers.register('countdownSecondsHint', secondsHint);
         PConf.hintResolvers.register('countdownBoldHint', boldHint);
+        PConf.hintResolvers.register('countdownFlickHint', flickHint);
         PConf.hintResolvers.register('countdownUpdatesFoot', updatesFoot);
         PConf.hintResolvers.register('countdownReadLine', readLine);
         PConf.hintResolvers.register('countdownReadFailed', readFailed);
@@ -1920,7 +1937,8 @@
         checkHint: checkHint, everyLabel: everyLabel, everyOptions: everyOptions, everyHint: everyHint,
         CARD_WORDS: CARD_WORDS, TIME_LEFT: TIME_LEFT, SECONDS_HINTS: SECONDS_HINTS, presetsBlock: presetsBlock,
         presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
-        toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, cardCap: cardCap, cardName: cardName,
+        toHint: toHint, secondsHint: secondsHint, boldHint: boldHint, flickHint: flickHint, cardCap: cardCap,
+        cardName: cardName,
         cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
         updatesFoot: updatesFoot, readLine: readLine
     };

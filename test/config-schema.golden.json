@@ -14076,8 +14076,22 @@
                     "icon"
                   ]
                 ],
+                "optionDisabledWhen": {
+                  "icon": {
+                    "not": {
+                      "when": "countdownHas",
+                      "args": {
+                        "key": "@",
+                        "what": "flickIcon"
+                      }
+                    }
+                  }
+                },
                 "hintFrom": {
-                  "resolver": "alertFlickHint"
+                  "resolver": "countdownFlickHint",
+                  "args": {
+                    "key": "@"
+                  }
                 },
                 "onChange": "countdownField",
                 "onChangeArgs": {

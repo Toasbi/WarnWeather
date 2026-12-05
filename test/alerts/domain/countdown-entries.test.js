@@ -54,7 +54,7 @@ test('Bold values decides over a countdown\'s own Bold: All bolds it, Off never,
   assert.deepEqual(boldOf({ bold: true }, { statusBoldAll: 'perSlot' }), [true, true]);
 });
 
-test('After a flick goes with a big alert\'s windows: Icon only with a card that draws one, none for an icon alone', () => {
+test('After a flick goes with a big alert\'s windows: Icon only with a card that draws one, none for a small card', () => {
   const start = AT + 20 * MIN;
   const end = AT + 80 * MIN;
   const flicks = (c) => entries(c, hear(c, [event('a', 'Dentist', start, end)])).map((e) => [e.on, e.flick]);
@@ -68,7 +68,9 @@ test('After a flick goes with a big alert\'s windows: Icon only with a card that
   const keep = countdown('calendar', { flick: 'keep' });
   keep.text = Object.assign({}, keep.text, { look: 'both' });
   assert.deepEqual(flicks(keep), [[false, 'keep'], [true, 'keep']]);
-  assert.equal(entriesLib.flickOf(countdown('timer'), { look: 'both' }), null, 'a timer is no big alert');
+  const small = countdown('calendar', { flick: 'icon' });
+  small.text = settingsLib.presetSlot(small.kind, 2);
+  assert.deepEqual(flicks(small), [[false, null], [true, null]], 'the time left alone names nothing');
   for (const one of entries(icon, hear(icon, [event('a', 'Dentist', start, end)]))) {
     assert.notEqual(wire.entryBytes(one), null);
   }

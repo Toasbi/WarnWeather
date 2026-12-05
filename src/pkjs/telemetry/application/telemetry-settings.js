@@ -422,19 +422,15 @@ function countdownSeconds(countdowns) {
 }
 
 /**
- * The After a flick the countdowns that are big alerts take (countdown-settings.js flick), each
- * once: those of a kind that is one whose card prints its text, as the settings page offers the
- * row (countdown-page.js has 'flick').
+ * The After a flick the countdowns that are big alerts take, each once, as the watch gets it
+ * (countdown-settings.js flickOf): Keep for Icon on a card that draws no icon.
  * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
  * @returns {(string|undefined)} takenInOrder's; undefined while none is a big alert.
  */
 function countdownFlicks(countdowns) {
-    var big = countdowns.filter(function (countdown) {
-        return countdown.flick !== null && pluginValues.printsText(countdown.text);
-    });
-    return big.length ? takenInOrder(Object.keys(countdownWire.FLICKS), big.map(function (countdown) {
-        return countdown.flick;
-    })) : undefined;
+    var flicks = countdowns.map(function (countdown) { return countdownSettings.flickOf(countdown); })
+        .filter(function (flick) { return flick !== null; });
+    return flicks.length ? takenInOrder(Object.keys(countdownWire.FLICKS), flicks) : undefined;
 }
 
 /**
@@ -487,7 +483,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // Text look, the one that answers a flick, on a watch whose big alerts answer one (platform.js
     // env.alertFlick: emery).
     var rainAlert = statusThresholds.rainAlert(safe);
-    var rainFlick = env.alertFlick && rainAlert.look === 'text' && statusLines.sendsOnDemandItem(safe, env, 'rain')
+    var rainFlick = env.alertFlick && rainAlert.flick !== null && statusLines.sendsOnDemandItem(safe, env, 'rain')
         ? rainAlert.flick : undefined;
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
@@ -582,7 +578,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // reports 'text'. Both are z.string() in the ingest schema, never an enum, so
         // a new alert kind or look cannot 400 an old ingest's batch.
         alerts: alertsReport(safe, env),
-        rainAlertDisplay: statusThresholds.rainAlert(safe).look,
+        rainAlertDisplay: rainAlert.look,
         // The warn box per paired kind (see warnLooksReport). The platform decides the
         // default, and an unknown watch reads as colour, as for the colours.
         warnLooks: warnLooksReport(safe, env.color),
@@ -640,7 +636,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // (status-thresholds.js rainAlert). Absent where onDemand is: aplite has no On
         // demand. Lockstep with handler.ts -- deploy it first.
         rainReplacesSlot: onDemandCode === undefined ? undefined
-            : statusThresholds.rainAlert(safe).replacesSlot,
+            : rainAlert.replacesSlot,
         // The rain alert's After a flick ('keep' or 'icon', docs/adr/0012-big-alerts-answer-a-
         // flick.md), read like the Clay message packs it (status-thresholds.js rainAlert), while
         // a bar shows it in its Text look on emery (rainFlick above). Lockstep with handler.ts --

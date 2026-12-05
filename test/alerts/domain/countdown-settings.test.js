@@ -200,6 +200,49 @@ test('After a flick: Keep by default and written as nothing, Icon as its code; n
   }
 });
 
+/**
+ * @param {string} id A kind's id. @param {number} preset Its text card's preset.
+ * @param {Object} [over] Fields over the countdown's: look over its card's Look.
+ * @returns {Object} The countdown with that preset's card.
+ */
+function withPreset(id, preset, over) {
+  const c = settingsLib.countdownOf({}, id);
+  c.text = Object.assign(settingsLib.presetSlot(c.kind, preset), over && over.look ? { look: over.look } : {});
+  if (over && over.flick) { c.flick = over.flick; }
+  return c;
+}
+
+test('a big alert is a card that names something: a value of its item besides the times it counts to and ends at', () => {
+  const big = {};
+  for (const kind of plugins.KINDS) {
+    big[kind.id] = kind.presets.map((preset, i) => settingsLib.isBigAlert(withPreset(kind.id, i)));
+  }
+  assert.deepEqual(big, {
+    timer: [false, false, false], pomodoro: [false, false, false],
+    calendar: [true, true, false], countdowns: [true, false],
+    flights: [true, true, true, true], swissTrains: [true, true, false], stroyCommute: [true, true, false],
+    laLiga: [true, true], tide: [false, false, false], ukGrid: [false, false, false], inpostor: [false, true]
+  }, 'the name, a destination, a line, a gate or a sender; never a kind that is no big alert, nor the time left alone');
+  assert.equal(settingsLib.isBigAlert(withPreset('calendar', 0, { look: 'text' })), true, 'its text alone');
+  assert.equal(settingsLib.isBigAlert(withPreset('calendar', 0, { look: 'icon' })), false, 'its icon alone is small');
+  const ends = withPreset('calendar', 2);
+  ends.text.values[0] = Object.assign({}, ends.text.values[0], { path: 'calendar/event/ends_at' });
+  assert.equal(settingsLib.isBigAlert(ends), false, 'the time it ends at names nothing');
+  const other = withPreset('swissTrains', 0);
+  other.text.values[0] = Object.assign({}, other.text.values[0], { source: 'another-plugin' });
+  assert.equal(settingsLib.isBigAlert(other), false, 'another plugin\'s value shows --');
+});
+
+test('the After a flick the watch gets: Icon only with a card that draws one, Keep else, none for no big alert', () => {
+  assert.equal(settingsLib.flickOf(withPreset('calendar', 0)), 'keep', 'Keep by default');
+  assert.equal(settingsLib.flickOf(withPreset('calendar', 0, { flick: 'icon' })), 'icon', 'Icon + text');
+  assert.equal(settingsLib.flickOf(withPreset('calendar', 0, { flick: 'icon', look: 'text' })), 'keep',
+    'its text alone has no icon to shrink to');
+  assert.equal(settingsLib.flickOf(withPreset('calendar', 2, { flick: 'icon' })), null, 'the time left alone');
+  assert.equal(settingsLib.flickOf(withPreset('calendar', 0, { flick: 'icon', look: 'icon' })), null, 'its icon alone');
+  assert.equal(settingsLib.flickOf(withPreset('timer', 0)), null, 'a timer');
+});
+
 test('a kind without a lead, an end or a Check when keeps none, whatever is stored', () => {
   const timer = read('timer', '!!!!!!45!hide');
   assert.equal(timer.lead, null);

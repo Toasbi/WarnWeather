@@ -237,7 +237,7 @@ function cellBytes(settings, env, bars) {
 
 // Bit 6 of the Rain item's byte in CLAY_OD_EXTRA_UINT8: the rain alert's After a flick is
 // Icon (status_threshold.h THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT), set only while its look is
-// Text, the look in which it is a big alert. The tuple goes to the Pebble Time 2 alone, the
+// Text, the look in which it is a big alert (rainAlert's flick). The tuple goes to the Pebble Time 2 alone, the
 // one watch a flick shrinks or dismisses an alert on (docs/adr/0012-big-alerts-answer-a-flick.md).
 var OD_EXTRA_RAIN_FLICK_ICON_BIT = 0x40;
 
@@ -254,8 +254,7 @@ var OD_EXTRA_RAIN_FLICK_ICON_BIT = 0x40;
  */
 function buildExtraCells(settings, env) {
   var cells = cellBytes(settings, env, onDemand.EXTRA_BARS);
-  var rain = rainAlert(settings);
-  if (rain.look === 'text' && rain.flick === 'icon') {
+  if (rainAlert(settings).flick === 'icon') {
     cells[onDemand.itemIndex('rain')] |= OD_EXTRA_RAIN_FLICK_ICON_BIT;
   }
   return cells;

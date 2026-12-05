@@ -117,22 +117,28 @@ test('a countdown\'s After a flick: the big alerts\' dialogs alone, in Show when
   for (const kind of plugins.KINDS) {
     const html = openDialog(alertsTab({ countdownList: kind.id }), kind.id);
     const key = settings.keyOf(kind.id) + 'Flick';
-    assert.equal(html.includes('data-k="' + key + '"'), kind.flick, kind.id);
-    if (!kind.flick) { continue; }
+    const big = settings.isBigAlert(settings.countdownOf({}, kind.id));
+    assert.equal(html.includes('data-k="' + key + '"'), big, kind.id);
+    if (!big) { continue; }
     assert.ok(html.indexOf('>Show when<') < html.indexOf('data-k="' + key + '"'), kind.id + ': in Show when');
     assert.ok(html.includes(HINTS.keep), kind.id + ': Keep, and its hint');
   }
-  assert.deepEqual(plugins.KINDS.filter((kind) => !kind.flick).map((kind) => kind.id),
-    ['timer', 'pomodoro', 'tide', 'ukGrid'], 'no big alert: the timers, Tide and UK Grid');
+  assert.deepEqual(plugins.KINDS.filter((kind) => !settings.isBigAlert(settings.countdownOf({}, kind.id)))
+    .map((kind) => kind.id), ['timer', 'pomodoro', 'tide', 'ukGrid', 'inpostor'],
+  'no big alert at its first card: the timers, Tide, UK Grid, and Inpostor\'s Parcel and the time left');
 });
 
-test('a countdown\'s After a flick hides for a card of its icon alone, and on a watch without it', () => {
-  const look = catalog.pluginValueKeys('countdownCalendar').look;
+test('a countdown\'s After a flick hides for a small card, and on a watch without it', () => {
+  const keys = catalog.pluginValueKeys('countdownCalendar');
+  const look = keys.look;
   const args = { key: 'countdownCalendar', what: 'flick' };
   assert.equal(page.has({}, EMERY, args), true);
   assert.equal(page.has({ [look]: 'both' }, EMERY, args), true);
   assert.equal(page.has({ [look]: 'text' }, EMERY, args), true);
   assert.equal(page.has({ [look]: 'icon' }, EMERY, args), false, 'its icon alone is no big alert');
+  const timeLeft = settings.storedPreset(plugins.kindOf('calendar'), 2);
+  assert.equal(page.has({ [keys.text]: timeLeft.text, [keys.values]: timeLeft.values }, EMERY, args), false,
+    'nor the time left alone');
   assert.equal(page.has({}, EMERY, { key: 'countdownTimer', what: 'flick' }), false);
   const row = itemOf('countdownCalendarFlick');
   const ctx = (env) => Object.assign({ env: env }, {});
@@ -163,6 +169,30 @@ test('Icon packs into the countdown, the row mirrors it at each render, and a ti
   assert.deepEqual(timer, {}, 'a timer is no big alert');
   page.fieldPicked(S, 'keep', 'shrink', EMERY, 'countdownCalendarFlick', { key: 'countdownCalendar', field: 'flick' });
   assert.equal(S.countdownCalendar, undefined, 'a value the field can\'t hold changes nothing');
+});
+
+test('Icon is greyed out while the card draws no icon, the row shows the Keep the watch gets, and the hint says why', () => {
+  const look = catalog.pluginValueKeys('countdownCalendar').look;
+  const row = itemOf('countdownCalendarFlick');
+  const flickIcon = { key: 'countdownCalendar', what: 'flickIcon' };
+  assert.equal(page.has({}, EMERY, flickIcon), true, 'Icon + text');
+  assert.equal(page.has({ [look]: 'text' }, EMERY, flickIcon), false, 'Text');
+  assert.deepEqual(row.optionDisabledWhen, { icon: { not: { when: 'countdownHas', args: flickIcon } } });
+  const S = { countdownCalendar: '!!!!!!!!!!!!i', [look]: 'text' };
+  page.syncMirrors({ S: S, env: EMERY });
+  assert.equal(S.countdownCalendarFlick, 'keep', 'the watch gets Keep');
+  S[look] = 'both';
+  page.syncMirrors({ S: S, env: EMERY });
+  assert.equal(S.countdownCalendarFlick, 'icon', 'Icon is kept, and back with an icon to shrink to');
+  const hint = PConf.hintResolvers.get('countdownFlickHint');
+  assert.equal(hint({ [look]: 'text' }, EMERY, { key: 'countdownCalendar', value: 'keep' }),
+    HINTS.keep + ' To shrink it to its icon, set Look to Icon + text.');
+  assert.equal(hint({}, EMERY, { key: 'countdownCalendar', value: 'icon' }), HINTS.icon);
+  const p = alertsTab({ countdownCalendar: '!!!!!!!!!!!!i', [look]: 'text' });
+  const html = openDialog(p, 'calendar');
+  assert.ok(html.includes('To shrink it to its icon, set Look to Icon + text.'), 'in the dialog');
+  assert.ok(html.includes('<button class="on" data-k="countdownCalendarFlick" data-v="keep">'), 'Keep shown');
+  assert.ok(html.includes('<button class="" data-k="countdownCalendarFlick" data-v="icon" disabled>'), 'Icon greyed out');
 });
 
 test('env.alertFlick holds exactly where wscript defines WW_ALERT_FLICK', () => {

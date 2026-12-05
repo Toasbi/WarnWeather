@@ -590,6 +590,10 @@ test('snapshot reports After a flick of the big alerts the watch is sent, on eme
   assert.equal(flicks(countdownsKept({ timer: {}, tide: {} })), undefined, 'none is a big alert');
   assert.equal(flicks(countdownsKept({ calendar: { look: 'icon', flick: 'icon' } })), undefined,
     'a card of its icon alone is none');
+  assert.equal(flicks(countdownsKept({ calendar: { look: 'text', flick: 'icon' } })), 'keep',
+    'as the watch gets it: a card of text alone has no icon to shrink to');
+  assert.equal(flicks(countdownsKept({ inpostor: { flick: 'icon' } })), undefined,
+    'Inpostor\'s first card, Parcel and the time left, names nothing');
   assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon', off: true } })), undefined, 'none sent');
   assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' } }), { platform: 'basalt' }), undefined);
   const fields = ingestSettingsSchema().fields;
@@ -890,7 +894,7 @@ HEAVIEST_PLUGIN_SLOTS.forEach((slot, i) => {
 const HEAVIEST_COUNTDOWNS = {};
 countdownPlugins.KINDS.forEach((kind) => { HEAVIEST_COUNTDOWNS[kind.id] = {}; });
 Object.assign(HEAVIEST_COUNTDOWNS, { calendar: { off: true }, flights: { look: 'text' }, tide: { look: 'icon' },
-  laLiga: { seconds: 'always' }, inpostor: { flick: 'icon' } });
+  laLiga: { seconds: 'always' }, swissTrains: { flick: 'icon' } });
 Object.assign(HEAVIEST_SETTINGS, countdownsKept(HEAVIEST_COUNTDOWNS));
 // The same watch on a custom layout: the six custom fields report too, each on its
 // widest realistic number (three views, every one with a stacked order and a non-zero

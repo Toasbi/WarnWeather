@@ -23,8 +23,9 @@
 //                                 as check, read only for a kind with Updates.
 //                       days      On a schedule's days: seven '0' or '1', Monday first.
 //                       hours     Its hours: 'HHMM-HHMM' for each range, '.' between them.
-//                       flick     After a flick, for a big alert (countdown-plugins.js flick):
-//                                 'i' Icon; '' Keep, the default.
+//                       flick     After a flick, for a kind that can be a big alert
+//                                 (countdown-plugins.js flick): 'i' Icon; '' Keep, the default.
+//                                 The watch gets it while the countdown is one (flickOf).
 //   countdown<Kind>PluginValueText, …Values, …Look, …Icon
 //                       Its text card, in the Plugin value slot's own settings for the pseudo slot
 //                       countdown<Kind> (plugin-value-slots.js slotOf), so the page's text card,
@@ -364,6 +365,34 @@
         return !countdown.off && countdown.showIn.some(function (one) { return one.slots.length > 0; });
     }
 
+    /**
+     * @param {Countdown} countdown A countdown.
+     * @returns {boolean} Whether it is a big alert (docs/adr/0012-big-alerts-answer-a-flick.md),
+     *   whose text takes a lot of room: a kind whose text can name something (countdown-plugins.js
+     *   flick), with a text card that prints a value that does, one of its item's besides the
+     *   times it counts down to and ends at. A card of the time alone ("25'") is small already, and
+     *   so is a card of its icon alone.
+     */
+    function isBigAlert(countdown) {
+        var kind = countdown.kind;
+        return countdown.flick !== null && pluginValues.printsText(countdown.text)
+            && countdown.text.values.some(function (value) {
+                var property = plugins.propertyOf(countdown, value);
+                return property !== null && property !== kind.end && !plugins.toOf(kind, property);
+            });
+    }
+
+    /**
+     * @param {Countdown} countdown A countdown.
+     * @returns {?string} Its After a flick as the watch gets it (countdown-wire.js FLICKS): Icon
+     *   only while its text card draws the icon it would shrink to, else Keep; null for a
+     *   countdown that is no big alert (isBigAlert), which a flick never touches.
+     */
+    function flickOf(countdown) {
+        if (!isBigAlert(countdown)) { return null; }
+        return countdown.flick === 'icon' && pluginValues.drawsIcon(countdown.text) ? 'icon' : 'keep';
+    }
+
     var api = {
         LIST_KEY: LIST_KEY,
         SECONDS: SECONDS,
@@ -381,7 +410,9 @@
         countdownsOf: countdownsOf,
         ownSettings: ownSettings,
         formatFields: formatFields,
-        wanted: wanted
+        wanted: wanted,
+        isBigAlert: isBigAlert,
+        flickOf: flickOf
     };
 
     if (typeof module !== 'undefined' && module.exports) {

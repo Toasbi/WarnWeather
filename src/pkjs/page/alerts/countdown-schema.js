@@ -58,7 +58,7 @@ var KEY = {key: '@'};
 
 /**
  * @param {string} what What the countdown has (countdown-page.js has): 'tos', 'lead', 'active',
- *   'end', 'updates', 'plan', 'hours', 'flick'.
+ *   'end', 'updates', 'plan', 'hours', 'flick', 'flickIcon'.
  * @returns {Object} The showWhen leaf "the dialog's countdown has it".
  */
 function has(what) {
@@ -258,7 +258,8 @@ function dialogSection() {
                 label: 'After a flick',
                 defaultValue: 'keep',
                 options: gates.ALERT_FLICK_OPTIONS,
-                hintFrom: {resolver: 'alertFlickHint'},
+                optionDisabledWhen: {icon: {not: has('flickIcon')}},
+                hintFrom: {resolver: 'countdownFlickHint', args: {key: '@'}},
                 onChange: 'countdownField',
                 onChangeArgs: {key: '@', field: 'flick'},
                 showWhen: gates.bothWhen(has('flick'), ALERT_FLICK_WHEN)

@@ -27,15 +27,15 @@
 // values (status-thresholds.js printsBold), so All and Off reach the countdowns as every other alert.
 //
 // After a flick (docs/adr/0012-big-alerts-answer-a-flick.md) goes with every entry of a big alert
-// (countdown-plugins.js flick) whose card prints its text, and the window while it's on says so
-// (`on`): the watch names an event by the start both its windows share. A card of its icon alone
-// is no big alert, and Icon goes only with a card that draws an icon, so a card of text alone
-// keeps its text after a flick rather than shrinking to nothing (flickOf).
+// (countdown-settings.js isBigAlert), and the window while it's on says so (`on`): the watch names
+// an event by the start both its windows share. Icon goes only with a card that draws an icon, so
+// a card of text alone keeps its text after a flick rather than shrinking to nothing (flickOf).
 //
 // Pure. ES5 (PKJS).
 
 var reads = require('./countdown-reads.js');
 var wire = require('./countdown-wire.js');
+var countdownSettings = require('./countdown-settings.js');
 var countdownText = require('./countdown-text.js');
 var pluginText = require('../../status-bars/domain/plugin-value-text.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
@@ -145,18 +145,6 @@ function windowIcon(slot, paused) {
 }
 
 /**
- * @param {Object} countdown A countdown (its After a flick).
- * @param {Object} slot The card a window shows (cardOf): its Look.
- * @returns {?string} The window's After a flick (countdown-wire.js FLICKS): the countdown's, Keep
- *   for Icon where the card draws no icon; null for a countdown that is no big alert, and for a
- *   card that prints no text (its icon alone).
- */
-function flickOf(countdown, slot) {
-    if (!countdown.flick || !pluginValues.printsText(slot)) { return null; }
-    return countdown.flick === 'icon' && pluginValues.drawsIcon(slot) ? 'icon' : 'keep';
-}
-
-/**
  * The entries a countdown sends (the header), all of its windows, ended or not: the source sends
  * those still to come (countdown-source.js entries).
  * @param {Object} countdown A countdown (countdown-settings.js Countdown).
@@ -169,6 +157,7 @@ function flickOf(countdown, slot) {
 function entriesOf(countdown, value, settings, nowMs) {
     var out = [];
     var bold = statusThresholds.printsBold(settings, countdown.bold);
+    var flick = countdownSettings.flickOf(countdown);
     windowsOf(countdown, value).forEach(function (w) {
         var card = countdownText.cardOf(countdown, countdown.text, w.item, w.part);
         var baked = pluginText.bakePieces(card.slot, card.readings, capOf(countdown), settings, nowMs);
@@ -178,7 +167,6 @@ function entriesOf(countdown, value, settings, nowMs) {
         var mark = pluginText.momentMark(until * SECOND_MS);
         var counts = mark !== null && text.indexOf(mark) !== -1;
         var icon = windowIcon(card.slot, w.part === 'paused');
-        var flick = flickOf(countdown, card.slot);
         countdown.showIn.forEach(function (one) {
             if (!one.slots.length) { return; }
             out.push({ bar: one.bar, slots: one.slots.slice(), replace: countdown.replace,
@@ -194,7 +182,6 @@ module.exports = {
     HOLD_MS: HOLD_MS,
     capOf: capOf,
     holdUntil: holdUntil,
-    flickOf: flickOf,
     windowsOf: windowsOf,
     entriesOf: entriesOf
 };
