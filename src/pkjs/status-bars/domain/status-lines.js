@@ -15,6 +15,7 @@ var batterySaver = require('../../wire/domain/battery-saver.js');
 var cityLadder = require('./city-ladder.js');
 var onDemand = require('./on-demand.js');
 var condition = require('../../weather/domain/condition.js');
+var isFiniteNumber = require('../../weather/domain/feels-like.js').isFiniteNumber;
 var batteryDays = require('./battery-days.js');
 var pluginValues = require('./plugin-values.js');
 var pluginSlots = require('./plugin-value-slots.js');
@@ -388,10 +389,11 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     // weather message that goes out anyway (the outbox's ride-along), brings the
     // phone's reading of that moment.
     //
-    // '%' is part of the value, not a per-kind unit: there is no bare-number
-    // reading of a battery charge, so it takes no unitEnabled toggle and no
-    // withUnit cap check. '100%' is 4 of the edge slot's 8 bytes at worst.
-    return String(pb.level) + '%';
+    // '%' is part of the value, not a per-kind unit (slot-text.js percentText, as
+    // the humidity's): there is no bare-number reading of a battery charge, so it
+    // takes no unitEnabled toggle and no withUnit cap check. '100%' is 4 of the
+    // edge slot's 8 bytes at worst.
+    return slotText.percentText(pb.level);
   }
   // The watch battery's text (its Text and Icon + text looks): the days the watch has
   // left while it is to show them, alone or with the place of the percentage beside them
@@ -450,14 +452,6 @@ function highLowPair(range, now, settings) {
     nextDay = true;
   }
   return isPair(pick) ? { high: pick[0], low: pick[1], nextDay: nextDay } : null;
-}
-
-/**
- * @param {*} v A payload value.
- * @returns {boolean} Whether it is a finite number (a reading, not a gap).
- */
-function isFiniteNumber(v) {
-  return typeof v === 'number' && isFinite(v);
 }
 
 /**

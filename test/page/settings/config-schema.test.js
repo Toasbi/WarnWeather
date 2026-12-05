@@ -3096,6 +3096,18 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
   });
 });
 
+// The weather slots' notes on a missing reading show by where the reading comes from
+// (schema-gates.js feedWhen). Like pollenSourceWhen, it fails at load on a reading or a provider the
+// readings table doesn't know, so a typo fails here instead of hiding its note for good.
+test('feedWhen takes a reading and a provider the readings table knows, or fails at load', () => {
+  const { feedWhen } = require('../../../src/pkjs/page/settings/schema-gates.js');
+  assert.deepEqual(feedWhen('rainAmount', ''), { when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } });
+  assert.deepEqual(feedWhen('rainChance', 'metno'),
+    { when: 'weatherFeed', args: { reading: 'rainChance', provider: 'metno' } });
+  assert.throws(() => feedWhen('rainChanse', 'metno'), /feedWhen: no reading rainChanse/);
+  assert.throws(() => feedWhen('rainChance', 'met.no'), /feedWhen: no provider met\.no/);
+});
+
 // One builder for every Bold row a kind shares (schema.js sharedBoldRow): the kind's own dialog and
 // the dialog of each item that takes its Bold (the catalog's boldKind) hold the same row, whose
 // hint names them all as the slot list does.

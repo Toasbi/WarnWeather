@@ -11,6 +11,8 @@
 // it as a flat browser file.
 // The pollen sources (pollenSourceWhen below): the fetch's own module, a leaf.
 var pollenDays = require('../../weather/domain/pollen-days.js');
+// The readings and the providers (feedWhen below): the readings table, a leaf.
+var providerReadings = require('../../weather/domain/provider-readings.js');
 
 // "A health item can appear in some status slot" — the gate for settings that are
 // inert otherwise (the health threshold sub-sections). Mirrors the availability rule
@@ -186,6 +188,25 @@ function pollenSourceWhen(source) {
     return {when: 'pollenSource', args: source};
 }
 
+/**
+ * "A reading comes from this provider with the settings", '' for none, as a showWhen predicate:
+ * the page's rule (weather-sources-page.js weatherFeed) asks where the fetch takes it from
+ * (readingFeed). A status slot's dialog says where its reading can be missing, each note only while
+ * it is. A fresh object per call, like every item.
+ * @param {string} reading A provider-readings.js READINGS id, e.g. 'rainAmount'.
+ * @param {string} provider A provider id (provider-readings.js PROVIDERS), or '' for none.
+ * @returns {Object} The showWhen predicate.
+ */
+function feedWhen(reading, provider) {
+    // Runs once at load: a reading or a provider the table does not know fails the build/tests
+    // here rather than shipping a note that never shows.
+    if (providerReadings.READING_IDS.indexOf(reading) === -1) { throw new Error('feedWhen: no reading ' + reading); }
+    if (provider !== '' && !Object.prototype.hasOwnProperty.call(providerReadings.PROVIDERS, provider)) {
+        throw new Error('feedWhen: no provider ' + provider);
+    }
+    return {when: 'weatherFeed', args: {reading: reading, provider: provider}};
+}
+
 // "This Pebble app can read plugins": what gates a setting that shows another app's
 // reading (index.js passes env.plugins; plugin-reader.js available). An older Pebble app
 // has no plugins, and the setting would change nothing there.
@@ -238,6 +259,7 @@ module.exports = {
     EXTRA_BARS_WHEN: EXTRA_BARS_WHEN,
     extraBarWhen: extraBarWhen,
     pollenSourceWhen: pollenSourceWhen,
+    feedWhen: feedWhen,
     COLOR_THEME_WHEN: COLOR_THEME_WHEN,
     LINE_STYLES_WHEN: LINE_STYLES_WHEN,
     EMERY_WHEN: EMERY_WHEN,

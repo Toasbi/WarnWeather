@@ -43,6 +43,7 @@ var HR_SLOT_WHEN = gates.HR_SLOT_WHEN;
 var PLUGINS_WHEN = gates.PLUGINS_WHEN;
 var THRESHOLD_WHEN = gates.THRESHOLD_WHEN;
 var pollenSourceWhen = gates.pollenSourceWhen;
+var feedWhen = gates.feedWhen;
 var ON_DEMAND_WHEN = gates.ON_DEMAND_WHEN;
 var RADAR_BAR_WHEN = gates.RADAR_BAR_WHEN;
 var HEALTH_BAR_WHEN = gates.HEALTH_BAR_WHEN;
@@ -703,22 +704,12 @@ function sharedBoldRow(code) {
 
 // The dialogs of the five weather slots that take another kind's Bold, each its own (the catalog's
 // sheet, which blocks.js statusSlotEditSheet opens): what the slot shows, a note on where its
-// reading can be missing, each only while it is (weather-sources-page.js weatherFeed: where the
-// reading comes from with the settings), then the Bold row it shares (sharedBoldRow). The phone
-// bakes each from the forecast (status-lines.js formatValue), so they have no other row.
-// The link to Setup › Data sources, whose Weather dialog takes a source for a reading a slot goes
-// without.
+// reading can be missing, each only while it is (schema-gates.js feedWhen: where the reading comes
+// from with the settings), then the Bold row it shares (sharedBoldRow). The phone bakes each from
+// the forecast (status-lines.js formatValue), so they have no other row.
+// The link to Setup › Data sources: its Weather dialog takes a source for a reading a slot or the
+// graph's bars go without, and its Rain radar row turns the radar back on.
 var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
-/**
- * "A reading comes from this provider with the settings", '' for none (weather-sources-page.js
- * readingFeed), as a showWhen predicate. A fresh object per call, like every item.
- * @param {string} reading A provider-readings.js READINGS id, e.g. 'humidity'.
- * @param {string} provider A provider id, or '' for none.
- * @returns {Object} The showWhen predicate.
- */
-function feedWhen(reading, provider) {
-    return {when: 'weatherFeed', args: {reading: reading, provider: provider}};
-}
 /**
  * @param {string} code The item's code, e.g. 'humidity'.
  * @param {string} intro What the slot shows (HTML).
@@ -1511,7 +1502,7 @@ function graphDialog() {
         hintFrom: {resolver: 'colorNoteHint', args: {colorNote: SCALE_NOTE, bwNote: BW_LEGEND}},
         // Open-Meteo's weather model may bring no precipitation amount: then the bars stay empty
         // until a source of it is picked (weather-sources-page.js weatherAmountBarsTail).
-        hintTailFrom: {resolver: 'weatherAmountBarsTail', args: {link: tabLink('setup', 'Setup › Data sources')}},
+        hintTailFrom: {resolver: 'weatherAmountBarsTail', args: {link: DATA_SOURCES_LINK}},
         options: [['Rain', 'rain'], ['Off', 'off']]
     }, {
         type: 'segmented',
@@ -2688,7 +2679,7 @@ module.exports = {
                 // on (its source lives in Setup › Data sources).
                 type: 'staticText',
                 style: 'info',
-                text: 'The rain radar is off. Turn it on in ' + tabLink('setup', 'Setup › Data sources') + '.',
+                text: 'The rain radar is off. Turn it on in ' + DATA_SOURCES_LINK + '.',
                 showWhen: {key: 'radarEnabled', eq: false}
             }, {
                 // On, but no screen shows the rain radar: its look has nothing to show yet.
