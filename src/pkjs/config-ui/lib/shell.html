@@ -617,7 +617,9 @@
   .ssel-opt.ssel-tile.on { background: var(--ctl); border-color: #FA4A35; box-shadow: inset 0 0 0 1px #FA4A35; }
   .ssel-tile-pic { display: flex; align-items: center; justify-content: center; height: 26px; font-size: 16px; color: var(--hint); }
   .ssel-tile-pic svg { width: 26px; height: 26px; color: var(--lbl); }
-  .ssel-tile-name { max-width: 100%; overflow-wrap: break-word; word-wrap: break-word; }
+  /* the name takes the tile's side padding too (64px at the narrowest tile), so "Temperature"
+     keeps to one line; a longer word breaks with a hyphen where the WebView can */
+  .ssel-tile-name { align-self: stretch; margin: 0 -3px; overflow-wrap: break-word; word-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
   .ssel-grid-note { padding: 0 20px 6px; font: 500 12px/1.35 'Inter', sans-serif; color: var(--hint); }
   .sel-wrap .sel-pic { flex: none; display: inline-flex; width: 18px; height: 18px; }
   .sel-wrap .sel-pic svg { width: 18px; height: 18px; color: var(--lbl); }

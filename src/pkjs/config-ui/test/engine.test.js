@@ -629,6 +629,21 @@ test('shell.html: a toggle\'s switch is its cell\'s whole line (no strut under i
   assert.match(shell, /\.row \.rgt > \.sw\s*\{\s*vertical-align:\s*top;\s*\}/);
 });
 
+test('shell.html: a picture tile\'s name spans the tile\'s side padding, so Temperature keeps to one line', () => {
+  // "Temperature" is 63.2px at the tile's 10.5px Inter: inside the 3px padding of the narrowest
+  // tile (66px) it broke as "Temperatur" over "e". The name takes the padding back (64px) and
+  // breaks a longer word with a hyphen where the WebView hyphenates.
+  const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
+  const tile = shell.match(/\.ssel-opt\.ssel-tile, \.ssel-opt\.ssel-tile:last-child \{([^}]*)\}/);
+  const name = shell.match(/\.ssel-tile-name \{([^}]*)\}/);
+  assert.ok(tile && name, 'shell.html styles the tile and its name');
+  const side = tile[1].match(/padding:\s*\S+\s+(\d+)px/);
+  assert.ok(side, 'the tile has a side padding');
+  assert.match(name[1], new RegExp('margin:\\s*0 -' + side[1] + 'px;'), 'the name takes the side padding back');
+  ['align-self: stretch', '-webkit-hyphens: auto', 'hyphens: auto']
+    .forEach((decl) => assert.ok(name[1].indexOf(decl) !== -1, 'the name carries ' + decl));
+});
+
 test('shell.html: an icon run in a hint never breaks inside', () => {
   const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
   assert.match(shell, /\.ico-run\s*\{\s*display:\s*inline-block;\s*white-space:\s*nowrap;\s*margin-right:\s*12px;\s*\}/);
