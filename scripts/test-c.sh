@@ -13,8 +13,8 @@ cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK test/c/layout_test.c s
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY test/c/layout_test.c src/c/windows/layout.c -o build/host/layout_test_emery
 build/host/layout_test "${1:-}"
 build/host/layout_test_emery "${1:-}"
-# The big alerts' flick (emery, WW_ALERT_FLICK): its router (layout.h flick_route) beside the
-# gate it extends, and its store (appendix/alert_flick.c), built as emery's are.
+# The big alerts' flick (emery, WW_ALERT_FLICK): its router (layout.h flick_route and flick_act,
+# on the gate view_flick_accept), and its store (appendix/alert_flick.c), built as emery's are.
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
    -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/alert_flick_test.c src/c/windows/layout.c \
    src/c/appendix/alert_flick.c src/c/appendix/countdown.c src/c/appendix/time_until.c \

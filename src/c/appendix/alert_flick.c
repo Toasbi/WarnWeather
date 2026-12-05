@@ -17,11 +17,15 @@ static bool held(uint8_t state) {
     return state == ALERT_ICON || state == ALERT_DISMISSED;
 }
 
-bool alert_flick_empty(const AlertFlickStore *s) {
+bool alert_flick_holds_countdowns(const AlertFlickStore *s) {
     for (int i = 0; i < ALERT_FLICK_COUNTDOWNS; i++) {
-        if (held(s->cd[i].state)) { return false; }
+        if (held(s->cd[i].state)) { return true; }
     }
-    return !held(s->rain_state);
+    return false;
+}
+
+bool alert_flick_empty(const AlertFlickStore *s) {
+    return !alert_flick_holds_countdowns(s) && !held(s->rain_state);
 }
 
 // The checksum of the first ALERT_FLICK_NAME_BYTES bytes of `e`'s name, the part of its text

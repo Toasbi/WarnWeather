@@ -1,5 +1,6 @@
 // Host-run tests of the big alerts' flick (emery, docs/adr/0012-big-alerts-answer-a-flick.md):
-// the router that turns a flick into a switch, a shrink or a dismissal (layout.h flick_route),
+// the router that turns a flick into a switch, a shrink or a dismissal (layout.h flick_route and
+// flick_act),
 // whether the watch takes flicks at all (view_flick_wanted), and the store of what a flick left
 // of each alert until the next one (appendix/alert_flick.c). Built by scripts/test-c.sh with
 // WW_VIEW_CYCLE, WW_ON_DEMAND, WW_COUNTDOWNS and WW_ALERT_FLICK, as emery's build is.
@@ -28,6 +29,13 @@ typedef struct {
     FlickRoute want;
 } Flick;
 
+// The flick at `now_ms` through the router, as windows/flick_alerts.c routes it: the big alerts
+// on screen, `big` and `shrink`, are read only for a flick that acts.
+static FlickRoute route(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big, bool shrink) {
+    const FlickRoute first = flick_route(r, now_ms, need_pair);
+    return first == FLICK_SWITCH ? flick_act(r, big, shrink) : first;
+}
+
 // Runs `flicks` through a fresh router, the first at T0, and checks each route.
 static void run(const char *name, bool need_pair, const Flick *flicks, int n) {
     FlickRouter r = {0};
@@ -36,7 +44,7 @@ static void run(const char *name, bool need_pair, const Flick *flicks, int n) {
         t += flicks[i].gap;
         char label[96];
         snprintf(label, sizeof(label), "%s[%d]", name, i);
-        expect(label, flick_route(&r, t, need_pair, flicks[i].big, flicks[i].shrink), flicks[i].want);
+        expect(label, route(&r, t, need_pair, flicks[i].big, flicks[i].shrink), flicks[i].want);
     }
 }
 #define RUN(name, need_pair, ...) do { \
@@ -107,84 +115,63 @@ static void edge_tests(void) {
     FlickRouter r;
     // The debounce: 499 ms after the last accepted callback is the same flick; 500 is the next.
     r = (FlickRouter){0};
-    expect("debounce.first", flick_route(&r, T0, false, true, false), FLICK_SWITCH);
-    expect("debounce.499_swallowed", flick_route(&r, T0 + 499, false, true, false), FLICK_NONE);
-    expect("debounce.500_dismisses", flick_route(&r, T0 + 500, false, true, false), FLICK_DISMISS);
+    expect("debounce.first", route(&r, T0, false, true, false), FLICK_SWITCH);
+    expect("debounce.499_swallowed", route(&r, T0 + 499, false, true, false), FLICK_NONE);
+    expect("debounce.500_dismisses", route(&r, T0 + 500, false, true, false), FLICK_DISMISS);
     // An echo keeps the run: the partner after it still dismisses.
     r = (FlickRouter){0};
-    expect("echo.action", flick_route(&r, T0, false, true, true), FLICK_SHRINK);
-    expect("echo.swallowed", flick_route(&r, T0 + 120, false, true, false), FLICK_NONE);
-    expect("echo.keeps_run", flick_route(&r, T0 + 900, false, true, false), FLICK_DISMISS);
+    expect("echo.action", route(&r, T0, false, true, true), FLICK_SHRINK);
+    expect("echo.swallowed", route(&r, T0 + 120, false, true, false), FLICK_NONE);
+    expect("echo.keeps_run", route(&r, T0 + 900, false, true, false), FLICK_DISMISS);
     // The row: 2999 ms after the action is in it, 3000 is not.
     r = (FlickRouter){0};
-    flick_route(&r, T0, false, true, false);
-    expect("row.2999_dismisses", flick_route(&r, T0 + VIEW_FLICK_PAIR_MS - 1, false, true, false),
+    route(&r, T0, false, true, false);
+    expect("row.2999_dismisses", route(&r, T0 + VIEW_FLICK_PAIR_MS - 1, false, true, false),
            FLICK_DISMISS);
     r = (FlickRouter){0};
-    flick_route(&r, T0, false, true, false);
-    expect("row.3000_switches", flick_route(&r, T0 + VIEW_FLICK_PAIR_MS, false, true, false),
+    route(&r, T0, false, true, false);
+    expect("row.3000_switches", route(&r, T0 + VIEW_FLICK_PAIR_MS, false, true, false),
            FLICK_SWITCH);
     // A wall-clock step back reads as long ago: a new run, never a dismissal.
     r = (FlickRouter){0};
-    flick_route(&r, T0, false, true, false);
-    expect("clock_back.new_run", flick_route(&r, T0 - 5000, false, true, false), FLICK_SWITCH);
+    route(&r, T0, false, true, false);
+    expect("clock_back.new_run", route(&r, T0 - 5000, false, true, false), FLICK_SWITCH);
     r = (FlickRouter){0};
-    flick_route(&r, T0, true, true, false);
-    flick_route(&r, T0 + IN_ROW, true, true, false);
-    expect("clock_back.double_rearms", flick_route(&r, T0 + IN_ROW - 5000, true, true, false),
+    route(&r, T0, true, true, false);
+    route(&r, T0 + IN_ROW, true, true, false);
+    expect("clock_back.double_rearms", route(&r, T0 + IN_ROW - 5000, true, true, false),
            FLICK_NONE);
     // The 32-bit ms clock wraps every 49.7 days: a run across the wrap still dismisses, and an
     // echo across it is still swallowed.
     r = (FlickRouter){0};
-    expect("wrap.action", flick_route(&r, 0xFFFFFF00u, false, true, false), FLICK_SWITCH);
-    expect("wrap.echo", flick_route(&r, 0x00000010u, false, true, false), FLICK_NONE);
-    expect("wrap.dismisses", flick_route(&r, 0x00000300u, false, true, false), FLICK_DISMISS);
+    expect("wrap.action", route(&r, 0xFFFFFF00u, false, true, false), FLICK_SWITCH);
+    expect("wrap.echo", route(&r, 0x00000010u, false, true, false), FLICK_NONE);
+    expect("wrap.dismisses", route(&r, 0x00000300u, false, true, false), FLICK_DISMISS);
     // Double flick toggled mid-run (need_pair is read live): off after an arm acts at once; on
     // after an action needs a new pair, and no dismissal comes of a flick that only arms.
     r = (FlickRouter){0};
-    expect("toggle.arm", flick_route(&r, T0, true, true, false), FLICK_NONE);
-    expect("toggle.off_acts", flick_route(&r, T0 + IN_ROW, false, true, false), FLICK_SWITCH);
-    expect("toggle.off_dismisses", flick_route(&r, T0 + 2 * IN_ROW, false, true, false),
+    expect("toggle.arm", route(&r, T0, true, true, false), FLICK_NONE);
+    expect("toggle.off_acts", route(&r, T0 + IN_ROW, false, true, false), FLICK_SWITCH);
+    expect("toggle.off_dismisses", route(&r, T0 + 2 * IN_ROW, false, true, false),
            FLICK_DISMISS);
     r = (FlickRouter){0};
-    expect("toggle.single_acts", flick_route(&r, T0, false, false, false), FLICK_SWITCH);
-    expect("toggle.on_arms", flick_route(&r, T0 + IN_ROW, true, true, false), FLICK_NONE);
-    expect("toggle.on_pairs", flick_route(&r, T0 + 2 * IN_ROW, true, true, false), FLICK_SWITCH);
+    expect("toggle.single_acts", route(&r, T0, false, false, false), FLICK_SWITCH);
+    expect("toggle.on_arms", route(&r, T0 + IN_ROW, true, true, false), FLICK_NONE);
+    expect("toggle.on_pairs", route(&r, T0 + 2 * IN_ROW, true, true, false), FLICK_SWITCH);
     // A dismissal ends the run: the router keeps no big alert past it.
     r = (FlickRouter){0};
-    flick_route(&r, T0, false, true, false);
-    flick_route(&r, T0 + IN_ROW, false, true, false);
+    route(&r, T0, false, true, false);
+    route(&r, T0 + IN_ROW, false, true, false);
     expect("dismiss.clears_big", r.big, false);
-    expect("dismiss.clears_step", r.step, 0);
-}
-
-// With no big alert the router is the gate: the same callbacks, the same switches, whatever the
-// gaps and the Double flick toggles (a seeded generator, the same on every run).
-static void drift_tests(void) {
-    uint32_t seed = 0xF11C4u;
-    int switches = 0;
-    for (int run_i = 0; run_i < 200; run_i++) {
-        ViewFlickGate gate = {0};
-        FlickRouter r = {0};
-        uint32_t t = T0 + (uint32_t)run_i * 7919u;
-        for (int i = 0; i < 60; i++) {
-            seed = seed * 1103515245u + 12345u;
-            const uint32_t pick = (seed >> 16) % 8;
-            // Echoes, quick and slow partners, the edges and a step back.
-            static const int32_t GAPS[8] = { 120, 499, 500, 700, 2999, 3000, 9000, -4000 };
-            t += (uint32_t)GAPS[pick];
-            const bool need_pair = ((seed >> 8) & 7) != 0;   // mostly Double flick, toggled now and then
-            const bool fired = view_flick_accept(&gate, t, need_pair);
-            const FlickRoute route = flick_route(&r, t, need_pair, false, false);
-            switches += fired;
-            if (fired != (route == FLICK_SWITCH) || (!fired && route != FLICK_NONE)) {
-                printf("FAIL drift run %d flick %d: gate %d route %d\n", run_i, i, fired, route);
-                s_failures++;
-                return;
-            }
-        }
-    }
-    expect("drift.switched_some", switches > 1000, true);
+    expect("dismiss.clears_arm", r.gate.armed, false);
+    // An action with no big alert on screen leaves none for the next flick to dismiss, and
+    // neither does a flick that only arms.
+    r = (FlickRouter){0};
+    route(&r, T0, false, false, false);
+    expect("none.keeps_none", r.big, false);
+    r = (FlickRouter){0};
+    route(&r, T0, true, true, false);
+    expect("arm.keeps_none", r.big, false);
 }
 
 static uint16_t pack(int tier, int top, int body, int su, int sl) {
@@ -576,7 +563,6 @@ static void snapshot_tests(void) {
 int main(void) {
     case_tests();
     edge_tests();
-    drift_tests();
     wanted_tests();
     countdown_store_tests();
     countdown_store_full_tests();

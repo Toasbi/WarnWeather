@@ -197,7 +197,8 @@ typedef struct {
 // absorbs its 49.7-day wrap and reads a wall-clock step back (time_ms is UTC wall time) as
 // "long ago", so the callback counts and a stale arm re-arms rather than pairing. need_pair
 // is read live from config; single mode always clears the arm, so a settings toggle needs no
-// reset. static inline, 32-bit: tap_handler is its one caller, and the 64 KB watches' image
+// reset. static inline, 32-bit: tap_handler is its one caller (emery: flick_route, the big
+// alerts' router below, which windows/flick_alerts.c calls from it), and the 64 KB watches' image
 // ceilings (scripts/check-64k-size.sh) have no room for a call and 64-bit math.
 static inline bool view_flick_accept(ViewFlickGate *gate, uint32_t now_ms, bool need_pair) {
     uint32_t since = now_ms - gate->last_ms;
@@ -217,40 +218,39 @@ static inline bool view_flick_accept(ViewFlickGate *gate, uint32_t now_ms, bool 
 // (After a flick), and the next flick in a row, within VIEW_FLICK_PAIR_MS, dismisses the big
 // alerts that showed at that action until the next one. Under Keep the action switched the
 // screen, and the dismissing flick doesn't switch it back. A flick after a dismissal starts
-// afresh; with no big alert every flick is view_flick_accept's.
+// afresh; with no big alert every flick is view_flick_accept's, which the router calls. Two
+// steps, so the caller reads the big alerts on screen only for a flick that acts: flick_route,
+// then flick_act for its FLICK_SWITCH.
 typedef enum {
     FLICK_NONE = 0,      // swallowed: an echo, or Double flick's first
     FLICK_SWITCH = 1,    // to the next screen (view_flick_accept's true)
     FLICK_SHRINK = 2,    // the big alerts set to Icon shrink to their icons; the screen stays
     FLICK_DISMISS = 3,   // the big alerts that showed at the last action go
 } FlickRoute;
-#define FLICK_STEP_ARMED 1   // need_pair: the flick at last_ms awaits its partner
-#define FLICK_STEP_ACTED 2   // the flick (or pair) at last_ms switched or shrank
 typedef struct {
-    uint32_t last_ms;  // ms clock of the last accepted callback (0 = none yet)
-    uint8_t step;      // 0, FLICK_STEP_ARMED or FLICK_STEP_ACTED
-    bool big;          // a big alert showed at the action at last_ms
+    ViewFlickGate gate;   // view_flick_accept's, for every flick the router doesn't dismiss with
+    bool big;             // the flick at gate.last_ms acted while a big alert showed
 } FlickRouter;
-// What the flick at `now_ms` does. `big`: a big alert shows on a bar on screen; `shrink`: one
-// of those is set to Icon and still shows in full. Both are read at the action alone, so the
-// dismissing flick goes by what showed then. The clock and need_pair as view_flick_accept's.
-static inline FlickRoute flick_route(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big,
-                                     bool shrink) {
-    const uint32_t since = now_ms - r->last_ms;
+// The flick at `now_ms`, before the big alerts on screen are read: FLICK_NONE for an echo or
+// Double flick's first, FLICK_DISMISS for the next flick in a row after an action with a big
+// alert on screen, else view_flick_accept's: FLICK_SWITCH for a flick that acts, which
+// flick_act routes. The debounce comes first, so an echo of the action keeps its big alerts.
+// The clock and need_pair as view_flick_accept's.
+static inline FlickRoute flick_route(FlickRouter *r, uint32_t now_ms, bool need_pair) {
+    const uint32_t since = now_ms - r->gate.last_ms;
     if (since < VIEW_FLICK_DEBOUNCE_MS) { return FLICK_NONE; }   // same physical flick
-    r->last_ms = now_ms;
-    const bool in_row = since < VIEW_FLICK_PAIR_MS;
-    if (in_row && r->step == FLICK_STEP_ACTED && r->big) {
-        r->step = 0;
-        r->big = false;
+    const bool dismiss = r->big && since < VIEW_FLICK_PAIR_MS;
+    r->big = false;
+    if (dismiss) {
+        r->gate = (ViewFlickGate) { .last_ms = now_ms };   // the next flick starts afresh
         return FLICK_DISMISS;
     }
-    if (!in_row || r->step == FLICK_STEP_ACTED) { r->step = 0; }
-    if (need_pair && r->step == 0) {
-        r->step = FLICK_STEP_ARMED;
-        return FLICK_NONE;
-    }
-    r->step = FLICK_STEP_ACTED;
+    return view_flick_accept(&r->gate, now_ms, need_pair) ? FLICK_SWITCH : FLICK_NONE;
+}
+// The flick that acts (flick_route's FLICK_SWITCH) with the big alerts on screen: `big`, one shows
+// on a bar on screen; `shrink`, one of those is set to Icon and still shows in full. Both are
+// read at the action alone, so the next flick in a row goes by what showed then.
+static inline FlickRoute flick_act(FlickRouter *r, bool big, bool shrink) {
     r->big = big;
     return shrink ? FLICK_SHRINK : FLICK_SWITCH;
 }

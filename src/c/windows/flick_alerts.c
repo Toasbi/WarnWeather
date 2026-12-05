@@ -23,36 +23,48 @@ uint32_t flick_alerts_shown(void) {
     return status_bar_flick_shown() | top_status_layer_flick_shown();
 }
 
+// The countdown entries persist holds (COUNTDOWN_ENTRIES_UINT8, 256 B at most) into `blob`, of
+// COUNTDOWN_ENTRIES_MAX_BYTES: how many bytes they take, 0 for none.
+static size_t read_entries(uint8_t *blob) {
+    const int n = persist_get_countdown_entries(blob, COUNTDOWN_ENTRIES_MAX_BYTES);
+    return n > 0 ? (size_t) n : 0;
+}
+
 void flick_alerts_flush(void) {
-    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
-    const int len = persist_get_countdown_entries(blob, sizeof(blob));
     AlertFlickStore *s = alert_flick_live();
-    alert_flick_prune(s, blob, len > 0 ? (size_t) len : 0, (uint32_t) watch_services_now());
-    persist_set_alert_flick(s);
+    // Only a countdown's record follows the entries: with none held, there is nothing to read.
+    if (alert_flick_holds_countdowns(s)) {
+        uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+        alert_flick_prune(s, blob, read_entries(blob), (uint32_t) watch_services_now());
+    }
+    persist_set_alert_flick(s);   // and the rain state, which follows the radar in RAM
 }
 
 FlickRoute flick_alerts_route(uint32_t now_ms) {
+    FlickRoute route = flick_route(&s_flick_router, now_ms, config_get()->view_double_flick);
+    const uint32_t shown = route == FLICK_SWITCH ? flick_alerts_shown() : 0;
+    // An echo, Double flick's first, or a flick that acts with no big alert on screen: nothing
+    // to read, and the screen is the caller's.
+    if (route == FLICK_NONE || (route == FLICK_SWITCH && !shown)) { return route; }
     uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
-    const int n = persist_get_countdown_entries(blob, sizeof(blob));
-    const size_t len = n > 0 ? (size_t) n : 0;
+    const size_t len = read_entries(blob);   // a dismissal's prune reads them too
     const time_t now = watch_services_now();
-    const uint32_t shown = flick_alerts_shown();
     AlertFlickStore *s = alert_flick_live();
-    AlertFlickSnap snap;
-    alert_flick_snap(s, blob, len, shown & ~(STATUS_ROW_FLICK_RAIN | STATUS_ROW_FLICK_RAIN_SHRINKS),
-                     &snap);
-    snap.rain = (shown & STATUS_ROW_FLICK_RAIN) != 0
-        && rain_countdown_spell(now, &snap.rain_start, &snap.rain_end);
-    snap.rain_shrinks = snap.rain && (shown & STATUS_ROW_FLICK_RAIN_SHRINKS) != 0;
-    const FlickRoute route = flick_route(&s_flick_router, now_ms, config_get()->view_double_flick,
-                                         snap.n > 0 || snap.rain, alert_flick_snap_shrinks(&snap));
-    if (route == FLICK_NONE) { return route; }
     if (route == FLICK_DISMISS) {
         alert_flick_apply(s, blob, len, (uint32_t) now, &s_flick_snap, ALERT_DISMISSED);
     } else {
-        s_flick_snap = snap;   // what the next flick in a row dismisses
+        // The flick acts: the big alerts on screen decide between a shrink and a switch, and the
+        // next flick in a row dismisses them.
+        AlertFlickSnap *snap = &s_flick_snap;
+        alert_flick_snap(s, blob, len,
+                         shown & ~(STATUS_ROW_FLICK_RAIN | STATUS_ROW_FLICK_RAIN_SHRINKS), snap);
+        snap->rain = (shown & STATUS_ROW_FLICK_RAIN) != 0
+            && rain_countdown_spell(now, &snap->rain_start, &snap->rain_end);
+        snap->rain_shrinks = snap->rain && (shown & STATUS_ROW_FLICK_RAIN_SHRINKS) != 0;
+        route = flick_act(&s_flick_router, snap->n > 0 || snap->rain,
+                          alert_flick_snap_shrinks(snap));
         if (route == FLICK_SWITCH) { return route; }
-        alert_flick_apply(s, blob, len, (uint32_t) now, &snap, ALERT_ICON);
+        alert_flick_apply(s, blob, len, (uint32_t) now, snap, ALERT_ICON);
     }
     persist_set_alert_flick(s);
     status_bar_refresh_all();

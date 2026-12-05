@@ -65,6 +65,9 @@ _Static_assert(sizeof(AlertFlickStore) == ALERT_FLICK_STORE_BYTES,
 // what the bars show, and saved after (persist_set_alert_flick).
 AlertFlickStore *alert_flick_live(void);
 
+// Whether the store holds a countdown alert's state: a record alert_flick_prune follows.
+bool alert_flick_holds_countdowns(const AlertFlickStore *s);
+
 // Whether the store holds nothing: no countdown alert's state, no rain state.
 bool alert_flick_empty(const AlertFlickStore *s);
 

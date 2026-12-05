@@ -46,18 +46,24 @@ left in one persist slot; the wire carries 0 B more.
   screen. Icon needs a card that draws an icon: on a card of text alone the row greys it out, its
   hint says to set Look to Icon + text, and the watch gets Keep (`countdown-settings.js`
   `flickOf`).
-- **The router** (`layout.h` `flick_route`, pure and host-tested) takes the place of
-  `view_flick_accept` on emery and keeps its debounce and pairing. The flick, or Double flick's
-  pair, that would switch screens shrinks the big alerts set to Icon that still show in full, and
-  the screen stays; with none to shrink it switches screens. The next flick within 3 s of that
-  action dismisses every big alert that showed at it, whatever shows by then. It doesn't switch
-  back: under Keep the screen the first flick brought stays. A flick after a dismissal starts
-  afresh, and with no big alert on screen every flick is `view_flick_accept`'s.
+- **The router** (`layout.h` `flick_route` and `flick_act`, pure and host-tested) holds
+  `view_flick_accept`'s gate on emery and passes it every flick it doesn't dismiss with, so it
+  keeps its debounce and pairing. The flick, or Double flick's pair, that would switch screens
+  shrinks the big alerts set to Icon that still show in full, and the screen stays; with none to
+  shrink it switches screens. The next flick within 3 s of that action dismisses every big alert
+  that showed at it, whatever shows by then; an echo of the action, inside the 500 ms debounce,
+  leaves that run alone. It doesn't switch back: under Keep the screen the first flick brought
+  stays. A flick after a dismissal starts afresh, and with no big alert on screen every flick is
+  `view_flick_accept`'s. It routes in two steps (`flick_route`, then `flick_act` for a flick
+  that acts), so an echo or Double flick's first reads neither the bars nor flash.
 - **Who answers.** The bars on screen report the big alerts they show as of their last refresh
   (`status_row_flick_shown`: a bit for each countdown entry, two for the rain alert), gathered
   over the visible bars and the strip. The window holds the tap service while one shows, even on
   a face of one screen (`view_flick_wanted`), and takes a snapshot of them at each action
-  (`alert_flick_snap`), which the dismissing flick acts on.
+  (`alert_flick_snap`), which the dismissing flick acts on (`windows/flick_alerts.c`). The
+  countdown entries are read from flash only for an action with a big alert on screen and for a
+  dismissal, and the flush that follows the bars reads them only while a countdown's record is
+  held.
 - **What a flick left** (`appendix/alert_flick.{h,c}`): a 56 B store, one copy in RAM, saved
   where it changed in persist slot 69 (`ALERT_FLICK`, appended) and read at launch, so a
   dismissed alert stays away through a relaunch.

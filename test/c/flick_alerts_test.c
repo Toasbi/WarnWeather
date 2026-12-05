@@ -130,8 +130,51 @@ static void after_tests(void) {
     expect_calls("switch.calls", s_calls, "");
 }
 
+// A flick reads the countdown entries only where it needs them: never for an echo, Double flick's
+// first or a flick that acts with no big alert on screen. The flush reads them only while a
+// countdown's record is held, and saves the store in any case (the rain state follows the radar).
+static void read_tests(void) {
+    reset();
+    s_config.view_double_flick = true;
+    uint32_t t = T0 + 100000u;   // past every flick of the tests before
+    int reads = s_blob_reads;
+    expect("arm.route", flick_alerts_route(t), FLICK_NONE);
+    expect("arm.reads_nothing", s_blob_reads - reads, 0);
+    expect("echo.route", flick_alerts_route(t + 120), FLICK_NONE);
+    expect("echo.reads_nothing", s_blob_reads - reads, 0);
+    t += IN_ROW;
+    expect("pair.route", flick_alerts_route(t), FLICK_SHRINK);
+    expect("pair.reads_once", s_blob_reads - reads, 1);
+    t += IN_ROW;
+    expect("dismiss.route", flick_alerts_route(t), FLICK_DISMISS);
+    expect("dismiss.reads_once", s_blob_reads - reads, 2);
+    s_config.view_double_flick = false;
+    s_shown = 0;
+    reads = s_blob_reads;
+    t += LATE;
+    expect("none_shown.route", flick_alerts_route(t), FLICK_SWITCH);
+    expect("none_shown.reads_nothing", s_blob_reads - reads, 0);
+    // The dismissal's record is held: the flush reads the entries, and frees it once the phone
+    // sends them no more.
+    s_calls[0] = '\0';
+    flick_alerts_flush();
+    expect("flush.held_reads", s_blob_reads - reads, 1);
+    expect_calls("flush.held_saves", s_calls, "P");
+    expect("flush.held_kept", alert_flick_holds_countdowns(alert_flick_live()), 1);
+    s_blob_len = 0;
+    flick_alerts_flush();
+    expect("flush.unsent_reads", s_blob_reads - reads, 2);
+    expect("flush.unsent_freed", alert_flick_holds_countdowns(alert_flick_live()), 0);
+    // No countdown record: nothing to read, and the store still saved.
+    s_calls[0] = '\0';
+    flick_alerts_flush();
+    expect("flush.none_reads_nothing", s_blob_reads - reads, 2);
+    expect_calls("flush.none_saves", s_calls, "P");
+}
+
 int main(void) {
     after_tests();
+    read_tests();
     if (s_failures) { printf("flick_alerts_test: %d failure(s)\n", s_failures); return 1; }
     printf("flick_alerts_test: ok\n");
     return 0;
