@@ -265,7 +265,8 @@
         + '.warn-card.warn-in{margin-bottom:14px}'
         // Margins, not flex gap, which old Android WebViews don't lay out (shell.html's tab bar).
         + '.warn-head{display:flex;align-items:baseline;justify-content:space-between}'
-        + '.warn-ttl{min-width:0;overflow-wrap:anywhere;font:700 14px/1.35 \'Inter\',sans-serif;color:var(--err-rule)}'
+        + '.warn-ttl{min-width:0;word-wrap:break-word;overflow-wrap:anywhere;font:700 14px/1.35 \'Inter\',sans-serif;'
+        + 'color:var(--err-rule)}'
         + '.warn-card.amber .warn-ttl{color:var(--info-rule)}'
         + '.warn-card.seen .warn-ttl{color:var(--lbl)}'
         + '.warn-time{flex:none;margin-left:10px;color:var(--hint);font:600 11.5px \'Inter\',sans-serif}'
