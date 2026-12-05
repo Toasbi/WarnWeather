@@ -122,8 +122,8 @@ test('subheaders split a section into cards; titled intros sit behind the header
   assert.equal(body.indexOf('About one.'), -1, 'the titled intro waits behind its ?');
   assert.ok(body.indexOf('<span class="ttl">Two</span><button type="button" class="info-q" data-info="c:t:one/1"') !== -1);
   assert.ok(body.indexOf('data-action="resetTwo"') !== -1, 'the subheader reset rides the card header');
-  assert.ok(/<span class="ttl">Two<\/span>[\s\S]*?<\/span><button class="sw on" data-k="b" data-toggle="1" aria-label="B">/.test(body),
-    'the hosted switch sits in the card header');
+  assert.ok(/<span class="ttl">Two<\/span>[\s\S]*?<\/span><button type="button" class="lbl-act" data-action="resetTwo"[^>]*>Reset<\/button><button class="sw on" data-k="b" data-toggle="1" aria-label="B">/.test(body),
+    'the reset and then the hosted switch at the card header\'s right');
   assert.equal(body.indexOf('<div class="lbl">B'), -1, 'and not as a row of its own');
   assert.equal(body.indexOf('>Gone<'), -1, 'a card with no row to show drops out');
   assert.ok(body.indexOf('<div class="intro">An untitled intro shows as it is.</div>') !== -1);

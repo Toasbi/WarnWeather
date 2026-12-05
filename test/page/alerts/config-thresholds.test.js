@@ -611,7 +611,7 @@ test('the sheets: the levels and look stay live whatever the slot Highlight, whi
     'readout chips carry the values');
   assert.ok(sheet.indexOf('data-max-edit="threshAqiMax"') !== -1,
     'AQI is unbounded → scale-max editor present');
-  assert.ok(/<span class="ttl">Alert levels<\/span><button type="button" class="lbl-act" data-action="resetThresholds" data-action-arg="Aqi"/
+  assert.ok(/<span class="ttl">Alert levels<\/span><\/span><button type="button" class="lbl-act" data-action="resetThresholds" data-action-arg="Aqi"/
     .test(sheet), 'the reset-to-defaults button rides the levels card\'s header');
 
   // The slot sheet's Highlight switch is its own stored state: neither ON nor OFF
@@ -793,7 +793,7 @@ test('the reset button blanks the pair, restores default colors, clears the scal
   });
   // The reset rides the levels card's header in the kind's alert sheet (Alerts tab).
   openAlertSheet(page, 'Wind');
-  assert.ok(/<span class="ttl">Alert levels<\/span><button type="button" class="lbl-act" data-action="resetThresholds" data-action-arg="Wind"/
+  assert.ok(/<span class="ttl">Alert levels<\/span><\/span><button type="button" class="lbl-act" data-action="resetThresholds" data-action-arg="Wind"/
     .test(page.modal.innerHTML), 'the reset button renders on the levels card');
   const t = {
     getAttribute: n => (n === 'data-action' ? 'resetThresholds'

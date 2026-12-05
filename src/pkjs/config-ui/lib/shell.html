@@ -157,7 +157,7 @@
      a hosted switch, the collapsed value and the chevron follow on the right */
   .cardHdr .ttlwrap { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
   .cardHdr .sw { flex: none; margin-left: 12px; }
-  .cardHdr .lbl-act { flex: none; margin-left: 6px; }
+  .cardHdr .lbl-act { flex: none; margin: -8px -6px -8px 12px; }
   .cardHdr .ttl { font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ttl); }
   /* the collapsed-card value (section titleFrom) — right-aligned beside the chevron */
   .cardHdr .ttlval { margin-left: auto; margin-right: 10px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
@@ -222,7 +222,8 @@
   .subhdr.grp:first-child { border-top: none; }
   .subhdr.grp > span:first-child { min-width: 0; }
   .subhdr.grp .sw { flex: none; margin-left: auto; }
-  .subhdr.grp .lbl-act { flex: none; }
+  .subhdr.grp .lbl-act { flex: none; margin: -8px -6px -8px auto; }
+  .subhdr.grp .lbl-act + .sw { margin-left: 12px; }
   /* A group's button (a text card's Add value) at the head's right end, as its switch would be. */
   .subhdr.grp .thr-btn { margin-left: auto; }
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 14px 16px; border-bottom: 1px solid var(--row-line); }
@@ -466,14 +467,17 @@
   .row.dis { opacity: .45; pointer-events: none; }
   /* ...but its '?' still opens: the info text often says why the row is off */
   .row.dis .info-q { pointer-events: auto; }
-  /* small icon button beside a row label (item.labelAction — reset to defaults) */
-  /* .lbl-act appears inline in labels AND on group sub-headers (.subhdr.grp), so the
-     chrome reset must be unscoped — a `.lbl .lbl-act` scope leaves the sub-header copy
-     with the webview's default (white) button background. Only the inline alignment
-     nudges are label-specific. */
-  .lbl-act { display: inline-flex; border: none; background: none; color: var(--muted); cursor: pointer; padding: 3px; border-radius: 6px; line-height: 0; transition: color .15s, background .15s; }
-  .lbl .lbl-act { vertical-align: -3px; margin: -3px 0 -3px 5px; }
-  .lbl-act:active { color: var(--link); background: rgba(250,74,53,0.12); }
+  /* a label's or a head's action (item.labelAction, a reset): dim, underlined text, at the right
+     of a card's head, a group's sub-header and a dialog's title line, after a row's label. Its
+     padding widens what a finger can tap; the negative margin keeps it out of the layout. The
+     look is unscoped: a `.lbl .lbl-act` scope would leave the heads' copies with the webview's
+     default (white) button background. */
+  .lbl-act { display: inline-block; border: none; background: none; color: var(--hint); cursor: pointer;
+    font: 500 12.5px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; line-height: 1.2;
+    text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; padding: 8px 6px;
+    margin: -8px -6px; border-radius: 6px; transition: color .15s; }
+  .lbl .lbl-act { margin: -8px -6px -8px 4px; }
+  .lbl-act:active { color: var(--link); }
   /* a row's leading glyph (item.icon via PConf.icons): drawn in currentColor, so it
      takes the muted chrome colour here and follows the theme flip with it */
   .lbl-ico { display: inline-flex; vertical-align: -3px; margin-right: 7px; color: var(--muted); line-height: 0; }
@@ -664,7 +668,7 @@
      old space-between for the two-child (title + close) headers. */
   .ssel-modal-hdr { flex: none; display: flex; align-items: center; justify-content: flex-start; padding: 14px 16px 10px; }
   .ssel-modal-ttl { font: 800 15px 'Inter', sans-serif; color: var(--fg); }
-  .ssel-modal-hdr .lbl-act { flex: none; margin-left: 6px; }
+  .ssel-modal-hdr .lbl-act { flex: none; margin: -8px -6px -8px auto; }
   .ssel-modal-close { flex: none; margin-left: auto; border: none; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px 2px; }
   /* The spacing is the WRAPPER's padding, never a margin on the input: a child's margin
      leaves the dialog's own box showing, and a tap there hits the <dialog> itself — the
@@ -717,7 +721,7 @@
   .dlg-ttl { font: 800 19px 'Inter', sans-serif; letter-spacing: -.02em; color: var(--lbl); line-height: 1.2; overflow-wrap: break-word; word-wrap: break-word; min-width: 0; }
   .dlg-ttl .nw { white-space: nowrap; display: inline-flex; align-items: center; }
   .dlg-ttl .info-q { margin-left: 3px; letter-spacing: 0; }
-  .dlg-ttlline .lbl-act { flex: none; margin-left: 4px; }
+  .dlg-ttlline .lbl-act { flex: none; margin: -8px -6px -8px auto; padding-left: 16px; }
   .dlg-done { flex: none; padding: 9px 18px; border: none; border-radius: 11px; background: linear-gradient(135deg, #FA4A35, #D93A24); color: #FFFFFF; font: 700 14px 'Inter', sans-serif; box-shadow: 0 4px 14px rgba(250,74,53,0.35); cursor: pointer; }
   .dlg-done:active { transform: translateY(1px); }
   /* a title that renames (ui.js header's pen and rename: a status bar's, a screen's name): the

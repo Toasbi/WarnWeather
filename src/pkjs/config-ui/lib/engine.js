@@ -1010,15 +1010,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + '</div></div>';
   }
 
-  // Rotate-ccw glyph for a label's reset-to-defaults button (item.labelAction).
-  var RESET_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"'
-    + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-    + '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
-
   /**
-   * The small icon button beside a label or sub-header (item.labelAction:
-   * {action, arg, label}), dispatching through the shared [data-action] path —
-   * e.g. the threshold group's reset-to-defaults. '' when the item has none.
+   * The action of a label or a head (item.labelAction: {action, arg, label, text}), dispatching
+   * through the shared [data-action] path, e.g. the threshold group's reset-to-defaults: a dim,
+   * underlined line of text, its `text` ("Reset" without one), at the right of a card's head, a
+   * group's sub-header or a dialog's title line, after a row's label. Its `label` names it for a
+   * screen reader. '' when the item has none.
    * @param {Object} item Schema item.
    * @returns {string} Button HTML, or ''.
    */
@@ -1026,7 +1023,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (!item.labelAction) { return ''; }
     return '<button type="button" class="lbl-act" data-action="' + esc(item.labelAction.action)
       + '" data-action-arg="' + esc(item.labelAction.arg == null ? '' : item.labelAction.arg)
-      + '" aria-label="' + esc(item.labelAction.label || 'Reset') + '">' + RESET_SVG + '</button>';
+      + '" aria-label="' + esc(item.labelAction.label || 'Reset') + '">' + esc(item.labelAction.text || 'Reset')
+      + '</button>';
   }
 
   /**
@@ -1719,9 +1717,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var hintHtml = hint ? '<div class="hint"'
       + (item.hintFrom && item.messageKey ? ' data-hint-for="' + esc(item.messageKey) + '"' : '')
       + '>' + hint + '</div>' : '';
-    // An optional small icon button beside the label (item.labelAction: {action, arg,
-    // label}) dispatching through the shared [data-action] path — e.g. the threshold
-    // slider's reset-to-defaults.
+    // An optional action after the label (item.labelAction: labelActionHtml), dispatching
+    // through the shared [data-action] path — e.g. a reset-to-defaults.
     var labelAct = labelActionHtml(item);
     // A row may legitimately carry no label — the threshold slider's title lives
     // on its group sub-header instead, and repeating it here read as a stutter.
@@ -2329,8 +2326,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * A card's header: its title (uppercase, the section-title look), then — beside the
-   * title — the '?' that opens the card's info text (its intro) and a reset action
-   * (labelAction), and on the right a note with its own '?' (noteFrom: headerNoteHtml), a
+   * title — the '?' that opens the card's info text (its intro), and on the right a reset
+   * action (labelAction), a note with its own '?' (noteFrom: headerNoteHtml), a
    * hosted master switch (a subheader's toggleKey), the collapsed card's current pick
    * (titleFrom) and the disclosure chevron. A collapsible card's header is one button (the
    * whole bar toggles it), so it carries no note; any other header is a plain bar, so the
@@ -2363,8 +2360,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     }
     return '<div class="cardHdr">'
       + '<span class="ttlwrap"><span class="ttl"' + titleByAttr(h) + '>' + esc(h.title || '') + '</span>'
-      + (h.introId ? infoButtonHtml(h.introId, h.introOpen, h.title) : '')
-      + (h.labelAction ? labelActionHtml({ labelAction: h.labelAction }) : '') + '</span>'
+      + (h.introId ? infoButtonHtml(h.introId, h.introOpen, h.title) : '') + '</span>'
+      + (h.labelAction ? labelActionHtml({ labelAction: h.labelAction }) : '')
       + (h.note ? headerNoteHtml(h.note) : '') + (h.toggle || '') + '</div>';
   }
 
@@ -3639,11 +3636,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
      */
     function askAction(fn, act, arg) {
       var opened = true;
-      askFirst({
-        title: fn.ask.title,
-        body: fn.ask.body,
-        actionLabel: fn.ask.actionLabel,
-        confirmLabel: fn.ask.confirmLabel,
+      askFirst(Object.assign({}, fn.ask, {
         trigger: '[data-action="' + act + '"]',
         /**
          * Its action button runs the action before the dialog closes, so the page draws the
@@ -3657,7 +3650,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           closeModal(Boolean(focus));
           if (focus) { refocus(focus); }
         }
-      }, ['[data-confirm="save"]'], function () { opened = false; });
+      }), ['[data-confirm="save"]'], function () { opened = false; });
       return opened;
     }
     /**

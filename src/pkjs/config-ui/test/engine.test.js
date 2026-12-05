@@ -3355,6 +3355,31 @@ test('a row without a label still renders its labelAction', () => {
   assert.match(html, /data-action="doIt"/);
 });
 
+test('a labelAction is a line of text, "Reset" or its own, named for a screen reader by its label', () => {
+  const reset = E.renderRow({ type: 'toggle', messageKey: 't', label: 'Vibrate',
+    labelAction: { action: 'doIt', arg: 'X', label: 'Reset vibrations to defaults' } }, { value: false });
+  assert.match(reset, /<button type="button" class="lbl-act" data-action="doIt" data-action-arg="X" aria-label="Reset vibrations to defaults">Reset<\/button>/);
+  assert.equal(reset.indexOf('<svg'), -1, 'no glyph');
+  const own = E.renderRow({ type: 'toggle', messageKey: 't', label: 'Vibrate',
+    labelAction: { action: 'doIt', label: 'Clear the list', text: 'Clear' } }, { value: false });
+  assert.match(own, /aria-label="Clear the list">Clear<\/button>/);
+});
+
+test('a card head draws its labelAction at the right, after the title and its "?"', () => {
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'Top', items: [
+    { type: 'toggle', messageKey: 'a', label: 'A', defaultValue: false },
+    { type: 'subheader', text: 'Levels', intro: 'About the levels.',
+      labelAction: { action: 'resetLevels', label: 'Reset levels to defaults' } },
+    { type: 'toggle', messageKey: 'on', label: 'On', defaultValue: false }
+  ] }] }] };
+  const S = E.hydrate(SCH, {});
+  const html = E.renderBody(SCH, 't', { S: S, ENV: {}, USERDATA: {}, collapsed: {}, infoIcons: true,
+    evalCtx: Object.assign({}, S, { env: {} }) });
+  // The "?" inside the title's wrap; the action after it, the head's last part: the wrap
+  // grows, so the action sits at the right.
+  assert.match(html, /<div class="cardHdr"><span class="ttlwrap"><span class="ttl">Levels<\/span><button type="button" class="info-q"[^>]*>\?<\/button><\/span><button type="button" class="lbl-act" data-action="resetLevels"[^>]*>Reset<\/button><\/div>/);
+});
+
 test('a labelled row is unchanged', () => {
   const html = E.renderRow({ type: 'toggle', messageKey: 't', label: 'Vibrate' },
     { value: false });
