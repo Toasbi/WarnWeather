@@ -157,6 +157,9 @@ const EXPECTED_KEYS = [
     all.concat(['PluginValueLook', 'PluginValueIcon', 'PluginValueValues', 'PluginValueText']
       .map((part) => slot + part)), []),
   'pluginValueEvery',
+  // Each slot's Sunrise/sunset Shows, the slot's own: the Sun's dialog, which each slot opens for
+  // itself.
+  ...slotCatalog.everySlotKey().map((slot) => slotCatalog.sunShowsKey(slot)),
   // The countdown alerts the user keeps, and each kind's own fields packed in one setting
   // (countdown-settings.js; the dialog's rows are page-only mirrors of them), then each kind's
   // text card, a Plugin value slot's four parts.
@@ -197,8 +200,9 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   // threshPhoneBatteryBoldMode: the phone battery's Bold, the item's one setting, in each
   // slot's Phone battery dialog (one per slot, as its Look is the slot's own).
   // threshPluginValueBoldMode: the Plugin value's Bold the same way, in each slot's Plugin
-  // value dialog. threshSunBoldMode: the sun and moon slots' one Bold, in the Sun slot's and
-  // the Moon phase slot's dialogs.
+  // value dialog. threshSunBoldMode: the sun and moon slots' one Bold, in each slot's Sun dialog
+  // (one each slot opens for itself, as Sunrise/sunset's Shows is the slot's own) and the Moon
+  // phase slot's dialog.
   assert.deepEqual(dups.sort(),
     ['batteryLowLevel', 'btIcons', 'cloudLineFrom', 'colorUSFederal', 'gustLineShow',
       'precipLineFrom', 'pressureScale', 'theme', 'themeAutoMode', 'themeNight',
@@ -211,7 +215,8 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
     'the phone battery\'s Bold, in each slot\'s dialog (bars 4 to 6\'s too)');
   assert.equal(counts.threshPluginValueBoldMode, slotCount,
     'the Plugin value\'s Bold, in each slot\'s dialog (bars 4 to 6\'s too)');
-  assert.equal(counts.threshSunBoldMode, 2, 'the sun and moon slots\' Bold, in the Sun\'s and the Moon phase\'s');
+  assert.equal(counts.threshSunBoldMode, slotCount + 1,
+    'the sun and moon slots\' Bold, in each slot\'s Sun dialog and the Moon phase\'s');
   ['windLineShow', 'gustLineShow', 'uvLineShow',
     'precipLineFrom', 'cloudLineFrom', 'windLineFrom', 'uvLineFrom'].forEach((k) =>
     assert.equal(counts[k], 4, k + ' appears in four slots (one per metric picker)'));
@@ -2953,17 +2958,32 @@ test('resetStatusSlots restores the Moon phase slot\'s Look, Shows and Name', ()
   assert.deepEqual([S.moonSlotLook, S.moonSlotShows, S.moonSlotName], ['both', 'phase', 'short']);
 });
 
-// The sun and moon slots' dialogs: the Sun's, which Sunrise/sunset, Dawn/dusk and Day length
-// open, says what the three show and holds their Bold; the Moon phase's leads with its Look, and
-// Shows and Name show only where they print something.
-test('the Sun slot\'s dialog: what the three sun slots show, then the Bold they share', () => {
+// The sun and moon slots' dialogs: the Sun's, which Sunrise/sunset and Day length open, each slot
+// for itself, says what the two show, holds Sunrise/sunset's Shows, the slot's own, and their
+// Bold; the Moon phase's leads with its Look, and Shows and Name show only where they print
+// something.
+test('the Sun slot\'s dialog: what the two sun slots show, Sunrise/sunset\'s Shows, then the Bold they share', () => {
   const sun = sheetById('threshSun');
   assert.equal(sun.title, 'Sun slot');
-  assert.equal(sun.intro, 'Sunrise/sunset shows the next sunrise or sunset. Dawn/dusk shows the next dawn or dusk: '
-    + 'when it gets light in the morning and dark in the evening. Day length shows how long the sun is up today. '
-    + 'Your phone works all three out from your location.');
-  assert.deepEqual(sun.items.map((it) => [it.messageKey, it.hint]),
-    [['threshSunBoldMode', 'Applies to every sun and moon slot.']]);
+  assert.equal(sun.intro, 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all four in turn, as '
+    + 'you select under Shows. Day length shows how long the sun is up today. Your phone works them out from '
+    + 'your location.');
+  assert.deepEqual(sun.sheetArgs, slotCatalog.everySlotKey(), 'each slot opens it for itself');
+  assert.deepEqual(sun.items.map((it) => it.messageKey || it.type), ['@SunShows', 'staticText', 'threshSunBoldMode']);
+  const [shows, note, bold] = sun.items;
+  // Only Sunrise/sunset has a Shows; Day length's slot opens the same dialog without it.
+  assert.deepEqual(shows.showWhen, { key: '@', eq: 'sun' });
+  assert.deepEqual([shows.label, shows.options, shows.defaultValue, shows.sticky],
+    ['Shows', [['Sunrise and sunset', 'sun'], ['Dawn and dusk', 'twilight'], ['Both', 'both']], 'sun', false],
+    'the forecast\'s sunrise and sunset by default, stored only once another is picked');
+  assert.deepEqual(shows.hintByValue, {
+    sun: 'The next sunrise or sunset.',
+    twilight: 'The next dawn or dusk: when it gets light in the morning and dark in the evening.',
+    both: 'Dawn, sunrise, sunset, and dusk in turn, each until it passes.'
+  });
+  assert.deepEqual([note.showWhen, note.hinted, note.text],
+    [{ key: '@', eq: 'sun' }, true, 'Each slot has its own Shows, so 2 slots can show different times.']);
+  assert.equal(bold.hint, 'Applies to every sun and moon slot.');
 });
 
 test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for the phase, Bold, every phase', () => {

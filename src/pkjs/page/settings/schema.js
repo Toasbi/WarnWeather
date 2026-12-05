@@ -697,9 +697,8 @@ function boldSection(title, keyStem, gate, extraItems, afterItems) {
     return sheetOf(keyStem, title, gateAll(items, gate));
 }
 
-// The sun and moon slots' Bold: one setting, the Sunrise/sunset slot's kind, which Dawn/dusk, Day
-// length and the Moon phase take too (their catalog entries' boldKind), so its hint says so for
-// either value.
+// The sun and moon slots' Bold: one setting, the Sunrise/sunset slot's kind, which Day length and
+// the Moon phase take too (their catalog entries' boldKind), so its hint says so for either value.
 /**
  * @returns {Object} The Bold row of the Sun and the Moon phase slots' dialogs.
  */
@@ -707,17 +706,44 @@ function skyBoldRow() {
     return boldOnlyRow('Sun', {hint: 'Applies to every sun and moon slot.'});
 }
 
-// The Sun slot's dialog, which Edit opens beside Sunrise/sunset, Dawn/dusk and Day length
-// (blocks.js statusSlotEditSheet): what the three show, then Bold.
+// The Sun slot's dialog, which Edit opens beside Sunrise/sunset and Day length (blocks.js
+// statusSlotEditSheet), each slot for itself (sheetArgs; the catalog's editSheet): what the two
+// show, Sunrise/sunset's Shows with a note that it is the slot's own, then Bold, which closes every
+// slot dialog's own rows and is one for all the sun and moon slots. Shows is each slot's own (the
+// catalog's sunShowsKey, slot-text.js sunShows), so it shows only while the slot holds
+// Sunrise/sunset, and it stores nothing while it is on its default (sticky: false). The phone
+// bakes what it picks, so a change reaches the watch when the page closes (status-rebake.js
+// resendStatus).
+var SUN_SHOWS_WHEN = {key: '@', eq: 'sun'};
 /**
- * @returns {Object} The Sun slot's sheet (sheetOnly).
+ * @returns {Object} The Sun slot's sheet (sheetOnly), with every slot as its argument.
  */
 function sunSlotSheet() {
-    return Object.assign(sheetOf('Sun', 'Sun', [skyBoldRow()]), {
-        intro: 'Sunrise/sunset shows the next sunrise or sunset. Dawn/dusk shows the next dawn or dusk: when it '
-            + 'gets light in the morning and dark in the evening. Day length shows how long the sun is up today. '
-            + 'Your phone works all three out from your location.'
+    var dialog = Object.assign(sheetOf('Sun', 'Sun', [{
+        type: 'segmented',
+        messageKey: '@' + STATUS_LINE_CATALOG.sunShowsKey(''),
+        label: 'Shows',
+        showWhen: SUN_SHOWS_WHEN,
+        hintByValue: {
+            sun: 'The next sunrise or sunset.',
+            twilight: 'The next dawn or dusk: when it gets light in the morning and dark in the evening.',
+            both: 'Dawn, sunrise, sunset, and dusk in turn, each until it passes.'
+        },
+        defaultValue: STATUS_LINE_CATALOG.SUN_SHOWS_DEFAULT,
+        sticky: false,
+        options: [['Sunrise and sunset', 'sun'], ['Dawn and dusk', 'twilight'], ['Both', 'both']]
+    }, {
+        type: 'staticText',
+        hinted: true,
+        showWhen: SUN_SHOWS_WHEN,
+        text: 'Each slot has its own Shows, so 2 slots can show different times.'
+    }, skyBoldRow()], STATUS_LINE_CATALOG.editSheet('sun')), {
+        intro: 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all four in turn, as you select '
+            + 'under Shows. Day length shows how long the sun is up today. Your phone works them out from your '
+            + 'location.'
     });
+    dialog.sheetArgs = STATUS_LINE_CATALOG.everySlotKey();
+    return dialog;
 }
 
 // The Moon phase slot's dialog (the catalog's editSheet('moon'), which Edit opens beside it:
@@ -2295,8 +2321,8 @@ module.exports = {
             })])),
         boldSection('Air pressure (hPa)', 'Pressure', null,
             [unitRow('pressureSlotUnit', '1013hPa', '1013')]),
-        // The sun and moon slots' dialogs: the Sun's for Sunrise/sunset, Dawn/dusk and Day
-        // length, the Moon phase's its own (sunSlotSheet, moonSlotSheet).
+        // The sun and moon slots' dialogs: the Sun's for Sunrise/sunset and Day length, each
+        // slot's own, the Moon phase's its own (sunSlotSheet, moonSlotSheet).
         sunSlotSheet(),
         moonSlotSheet(),
         // The date slot renders TWO different strings, and which one is on screen

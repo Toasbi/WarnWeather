@@ -126,10 +126,13 @@
     // length and the Moon phase take the Sunrise/sunset slot's kind (boldKind), so the Sun
     // slot's one Bold row sets all three, as the watch maps their icons to its kind
     // (status_threshold.c status_icon_is_sky); the Moon phase's Look, Shows and Name are in a
-    // dialog of its own (sheet). Neither on aplite, whose feature set is frozen.
-    { code: 'sun', label: 'Sunrise/sunset', kind: KINDS.TEXT, icon: ICONS.DRAWN_SUN, category: 'sky' },
+    // dialog of its own (sheet), Sunrise/sunset's Shows and the Bold all three share in the Sun
+    // dialog, which each slot opens for itself (sheetArg), as the Shows is each slot's own. Neither
+    // on aplite, whose feature set is frozen.
+    { code: 'sun', label: 'Sunrise/sunset', kind: KINDS.TEXT, icon: ICONS.DRAWN_SUN, category: 'sky',
+      sheet: 'Sun', sheetArg: true },
     { code: 'dayLength', label: 'Day length', kind: KINDS.TEXT, icon: ICONS.DAY_LENGTH, notAplite: true,
-      category: 'sky', boldKind: 'sun' },
+      category: 'sky', boldKind: 'sun', sheet: 'Sun', sheetArg: true },
     { code: 'moon', label: 'Moon phase', kind: KINDS.TEXT, icon: ICONS.MOON_FULL, notAplite: true, category: 'sky',
       boldKind: 'sun', sheet: 'Moon' },
     // Any position since custom layouts: the calendar can sit anywhere or be absent
@@ -677,8 +680,8 @@
    * (its entry's sheet), in place of its kind's (blocks.js statusSlotEditSheet; schema.js builds
    * each under this id). An item whose settings are each slot's own has one per slot
    * (sheetPerSlot: the phone battery's Look, phoneBatteryLookKey), or one dialog that each slot
-   * opens for itself, the slot as its argument (sheetArg: the Plugin value's, pluginValueKeys;
-   * config-ui/lib/schema-walk.js).
+   * opens for itself, the slot as its argument (sheetArg: the Plugin value's, pluginValueKeys, and
+   * the Sun's, sunShowsKey; config-ui/lib/schema-walk.js).
    * @param {*} code A slot's item code.
    * @param {string} [slotKey] The slot's settings key, e.g. 'statusForecastLeft': needed for an
    *   item with a dialog per slot (sheetPerSlot); for one with an argument, the dialog the slot

@@ -591,15 +591,21 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
 });
 
 // What a slot's Edit button opens for an item with a dialog of its own (blocks.js
-// statusSlotEditSheet): the Moon phase's one dialog, and a dialog per slot for the items whose
-// settings are each slot's. Every other item opens its kind's, or none.
-test('editSheet: the Moon phase\'s own dialog, one per slot for the phone battery, one each slot opens for the Plugin value', () => {
+// statusSlotEditSheet): the Moon phase's one dialog, a dialog per slot for the phone battery,
+// whose Look is each slot's, and one dialog each slot opens for itself for the Plugin value and
+// the Sun, Sunrise/sunset's and Day length's, as Sunrise/sunset's Shows is each slot's. Every
+// other item opens its kind's, or none.
+test('editSheet: the Moon phase\'s own dialog, one per slot for the phone battery, one each slot opens for the Plugin value and the Sun', () => {
   assert.equal(catalog.editSheet('moon'), 'threshMoon');
   assert.equal(catalog.editSheet('moon', 'statusTopLeft'), 'threshMoon', 'the same from every slot');
   assert.equal(catalog.editSheet('phoneBattery', 'statusForecastLeft'), 'threshPhoneBatteryForecastLeft');
   assert.equal(catalog.editSheet('pluginValue', 'statusBar6Right'), 'threshPluginValue:statusBar6Right');
   assert.equal(catalog.editSheet('pluginValue'), 'threshPluginValue', 'the dialog as written, without a slot');
-  ['sun', 'twilight', 'dayLength', 'wind', 'battery', 'countdown', 'empty', 'nope', 'constructor', undefined]
+  assert.equal(catalog.editSheet('sun', 'statusTopLeft'), 'threshSun:statusTopLeft');
+  assert.equal(catalog.editSheet('dayLength', 'statusBar5Mid'), 'threshSun:statusBar5Mid',
+    'Day length opens the same dialog, the Sun\'s, for its slot');
+  assert.equal(catalog.editSheet('sun'), 'threshSun', 'the dialog as written, without a slot');
+  ['twilight', 'wind', 'battery', 'countdown', 'empty', 'nope', 'constructor', undefined]
     .forEach((code) => assert.equal(catalog.editSheet(code, 'statusTopLeft'), null, String(code)));
 });
 

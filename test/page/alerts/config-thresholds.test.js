@@ -1294,9 +1294,14 @@ function sheetSections() {
   }));
   return out;
 }
-/** @param {string} stem Kind key stem. @returns {Object} That kind's sheet. */
+/**
+ * @param {string} stem Kind key stem.
+ * @returns {Object} That kind's sheet: for a dialog each slot opens for itself (the Sun's,
+ *   sheetArgs), the first slot's, as the engine walks them.
+ */
 function sheetFor(stem) {
-  const s = sheetSections().find(x => x.sheetId === 'thresh' + stem);
+  const id = 'thresh' + stem;
+  const s = sheetSections().find(x => x.sheetId === id || x.sheetId.indexOf(id + ':') === 0);
   assert.ok(s, 'no sheet for ' + stem);
   return s;
 }
@@ -1624,9 +1629,12 @@ const BOLD_CODES = {
 // (status-lines.js); the watch-formatted ones — Hr, BatteryPct — have no such row.
 // The watch battery's sheet leads with its Look, like the weather condition's, under its
 // Muninn note (a card of its own above the rows: rowsOf).
+// The Sun's dialog, which each slot opens for itself, leads with Sunrise/sunset's Shows, the first
+// slot's as walked (sheetFor), and its note that it is the slot's own (a text, no key).
 const BOLD_SHEET_EXTRA_ROWS = {
   Temp: ['tempSlotDisplay', 'tempSlotOrder', 'tempSlotSeparator', 'tempSlotSeparatorCustom',
     'tempSlotSeparatorSpaced', 'tempSlotUnit'],
+  Sun: ['statusForecastLeftSunShows', 'staticText'],
   Pressure: ['pressureSlotUnit'],
   Countdown: ['countdownSlotUnit'],
   Date: ['dateSlotMonthFormat', 'dateSlotFullFormat'],
@@ -1898,7 +1906,7 @@ test('every bold-only kind gets a sheet whose Bold row is its LAST control', () 
     // phone-baked unit kinds their "Show unit" toggle. Naming the extra rows per stem
     // rather than counting them keeps this a real guard: a row added later has to be
     // declared here, and it cannot be declared in the wrong sheet or below the Bold row.
-    assert.deepEqual(rowsOf(s).slice(0, -1).map(it => it.messageKey),
+    assert.deepEqual(rowsOf(s).slice(0, -1).map(it => it.messageKey || it.type),
       BOLD_SHEET_EXTRA_ROWS[stem] || [], stem + ' rows above Bold');
     const bold = boldFor(stem);
     assert.equal(s.items[s.items.length - 1], bold,
@@ -2176,9 +2184,12 @@ test('the slot pencil resolves the bold-only sheet for every new kind', () => {
   const resolve = PC.sheetResolvers.get('statusSlotEditSheet');
   // Every look included: the watch battery's Look, the Icon look (the default) as well, is
   // the first row of its sheet.
+  // The Sun's dialog each slot opens for itself (the catalog's editSheet).
+  const ARG = { sun: ':statusLine1Left' };
   Object.keys(BOLD_CODES).forEach(code => {
     assert.equal(resolve({ statusLine1Left: code }, ENV,
-      { messageKey: 'statusLine1Left' }), 'thresh' + BOLD_CODES[code], code + ' resolves its sheet');
+      { messageKey: 'statusLine1Left' }), 'thresh' + BOLD_CODES[code] + (ARG[code] || ''),
+      code + ' resolves its sheet');
   });
   assert.equal(resolve({ statusLine1Left: 'wind' }, ENV, { messageKey: 'statusLine1Left' }),
     'threshWind', 'threshold kinds keep their sheets');
@@ -2186,15 +2197,46 @@ test('the slot pencil resolves the bold-only sheet for every new kind', () => {
     { messageKey: 'statusLine1Left' }), null, 'the env gate still applies');
 });
 
-test('the slot pencil of Sunrise/sunset and Day length opens the Sun\'s, whose Bold they share; the Moon phase its own', () => {
+test('the slot pencil of Sunrise/sunset and Day length opens the Sun\'s for its slot, whose Bold they share; the Moon phase its own', () => {
   const resolve = PC.sheetResolvers.get('statusSlotEditSheet');
   ['sun', 'dayLength'].forEach((code) => {
-    assert.equal(resolve({ statusLine1Left: code }, ENV, { messageKey: 'statusLine1Left' }), 'threshSun', code);
+    assert.equal(resolve({ statusLine1Left: code }, ENV, { messageKey: 'statusLine1Left' }),
+      'threshSun:statusLine1Left', code);
+    assert.equal(resolve({ statusBar4Right: code }, ENV, { messageKey: 'statusBar4Right' }),
+      'threshSun:statusBar4Right', code + ' in another slot: that slot\'s');
   });
   assert.equal(resolve({ statusLine1Left: 'moon' }, ENV, { messageKey: 'statusLine1Left' }), 'threshMoon',
     'the Moon phase: its Look, Shows and Name, and the Sun\'s Bold');
   assert.equal(resolve({ statusLine1Left: 'moon' }, { thresholds: false },
     { messageKey: 'statusLine1Left' }), null, 'no dialogs where the watch has none (aplite)');
+});
+
+// Sunrise/sunset's Shows is the slot's own: each slot's Edit opens the Sun's dialog for that slot,
+// a pick lands in that slot's key alone, and the forecast's sunrise and sunset, the default, is
+// stored as nothing, so a slot that never picked keeps following the default. Day length opens the
+// same dialog without the row.
+test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only when picked', () => {
+  const page = bootGeneratedPage({ statusTopLeft: 'sun', statusTopMid: 'dayLength', statusTopRight: 'sun' });
+  page.openEditSheet('threshSun:statusTopLeft');
+  assert.ok(page.modal.innerHTML.indexOf('Each slot has its own Shows') !== -1, 'the note, under Shows');
+  assert.ok(page.modal.innerHTML.indexOf('The next sunrise or sunset.') !== -1, 'the default\'s hint');
+  page.tapSegment('statusTopLeftSunShows', 'twilight', 'modal');
+  page.doneDialog();
+  assert.equal(page.S.statusTopLeftSunShows, 'twilight');
+  assert.equal(page.S.statusTopRightSunShows, 'sun', 'the other Sunrise/sunset slot keeps the default');
+  const blob = PC.engine.serialize(schema, page.S);
+  assert.equal(blob.statusTopLeftSunShows, 'twilight', 'a pick is stored');
+  assert.equal('statusTopRightSunShows' in blob, false, 'the default is stored as nothing');
+  page.openEditSheet('threshSun:statusTopRight');
+  assert.equal(page.modal.innerHTML.indexOf('data-k="statusTopLeftSunShows"'), -1, 'the right slot\'s dialog');
+  page.tapSegment('statusTopRightSunShows', 'both', 'modal');
+  assert.ok(page.modal.innerHTML.indexOf('Dawn, sunrise, sunset, and dusk in turn') !== -1, 'Both\'s hint');
+  page.doneDialog();
+  assert.deepEqual([page.S.statusTopLeftSunShows, page.S.statusTopRightSunShows], ['twilight', 'both']);
+  page.openEditSheet('threshSun:statusTopMid');
+  assert.equal(page.modal.innerHTML.indexOf('SunShows'), -1, 'Day length\'s slot: no Shows');
+  assert.equal(page.modal.innerHTML.indexOf('Each slot has its own Shows'), -1, 'nor its note');
+  assert.ok(page.modal.innerHTML.indexOf('data-k="threshSunBoldMode"') !== -1, 'the Bold they share');
 });
 
 test('bold-only BoldMode keys hydrate their default and ride the save blob', () => {

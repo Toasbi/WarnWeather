@@ -7766,6 +7766,45 @@
             "items": [
               {
                 "type": "segmented",
+                "messageKey": "@SunShows",
+                "label": "Shows",
+                "showWhen": {
+                  "key": "@",
+                  "eq": "sun"
+                },
+                "hintByValue": {
+                  "sun": "The next sunrise or sunset.",
+                  "twilight": "The next dawn or dusk: when it gets light in the morning and dark in the evening.",
+                  "both": "Dawn, sunrise, sunset, and dusk in turn, each until it passes."
+                },
+                "defaultValue": "sun",
+                "sticky": false,
+                "options": [
+                  [
+                    "Sunrise and sunset",
+                    "sun"
+                  ],
+                  [
+                    "Dawn and dusk",
+                    "twilight"
+                  ],
+                  [
+                    "Both",
+                    "both"
+                  ]
+                ]
+              },
+              {
+                "type": "staticText",
+                "hinted": true,
+                "showWhen": {
+                  "key": "@",
+                  "eq": "sun"
+                },
+                "text": "Each slot has its own Shows, so 2 slots can show different times."
+              },
+              {
+                "type": "segmented",
                 "messageKey": "threshSunBoldMode",
                 "label": "Bold",
                 "hint": "Applies to every sun and moon slot.",
@@ -7789,7 +7828,30 @@
                 }
               }
             ],
-            "intro": "Sunrise/sunset shows the next sunrise or sunset. Dawn/dusk shows the next dawn or dusk: when it gets light in the morning and dark in the evening. Day length shows how long the sun is up today. Your phone works all three out from your location.",
+            "intro": "Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all four in turn, as you select under Shows. Day length shows how long the sun is up today. Your phone works them out from your location.",
+            "sheetArgs": [
+              "statusForecastLeft",
+              "statusForecastMid",
+              "statusForecastRight",
+              "statusRadarLeft",
+              "statusRadarMid",
+              "statusRadarRight",
+              "statusTopLeft",
+              "statusTopMid",
+              "statusTopRight",
+              "statusHealthLeft",
+              "statusHealthMid",
+              "statusHealthRight",
+              "statusBar4Left",
+              "statusBar4Mid",
+              "statusBar4Right",
+              "statusBar5Left",
+              "statusBar5Mid",
+              "statusBar5Right",
+              "statusBar6Left",
+              "statusBar6Mid",
+              "statusBar6Right"
+            ],
             "pinBlock": "statusBarsPreview"
           },
           {
