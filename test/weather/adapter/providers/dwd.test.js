@@ -759,6 +759,20 @@ test('DWD keeps the observation\'s humidity now; without a station or a reading 
   assert.equal(runCurrent(recs, noStation).p.currentHumidity, 71, 'slot 0\'s own, where it has one');
 });
 
+test('DWD\'s cover now is slot 0\'s total; a gap in the forecast is none, not a clear sky', () => {
+  const recs = mosmixRecords();
+  recs.forEach((r) => { r.cloud_cover = 40; });
+  recs[0].cloud_cover = 87;
+  const covered = runCurrent(recs, noStation);
+  assert.equal(covered.ok, true);
+  assert.equal(covered.p.currentCloud, 87, 'the hour the graph\'s first slot draws');
+  assert.equal(covered.p.cloudTrend[1], 40);
+  recs[0].cloud_cover = null;
+  const gap = runCurrent(recs, noStation);
+  assert.equal(gap.p.currentCloud, null, 'the slot shows --');
+  assert.equal(gap.p.cloudTrend[0], 0, 'the line still draws the gap as clear');
+});
+
 test('DWD: every other current-weather failure still fails the update', () => {
   ['timeout', 'status_503', 'network_error', 'status_400'].forEach((code) => {
     const { ok, failures } = runCurrent(mosmixRecords(), (onSuccess, onError) => onError({ code: code }));

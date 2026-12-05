@@ -212,14 +212,18 @@ test('gate: windows 24 and 48 (and none) map exactly as 1fb8bb9 did, no hour syn
       assert.ok(window === undefined || window <= PEAK_HOURS, 'the gate is the long span only');
       const mapped = metno.mapResponse(metnoFeed(c.feed), NOW, window);
       // The condition now came after 1fb8bb9: the anchor bucket's symbol (the feed's
-      // 'cloudy'), checked on its own; the humidity now too, the anchor bucket's; everything
-      // else as the golden has it.
+      // 'cloudy'), checked on its own; the humidity and the cloud cover now too, the anchor
+      // bucket's; everything else as the golden has it.
       assert.equal(mapped.currentCondition, 'cloudy', `${name} at ${w}: the condition now`);
       delete mapped.currentCondition;
       const anchor = metnoFeed(c.feed).properties.timeseries.find((b) => epochOf(b) >= HOUR0);
       assert.equal(typeof mapped.currentHumidity, 'number', `${name} at ${w}: a humidity now`);
       assert.equal(mapped.currentHumidity, details(anchor).relative_humidity, `${name} at ${w}: the humidity now`);
       delete mapped.currentHumidity;
+      // And the cloud cover now for the Cloud cover slot: the anchor bucket's total.
+      assert.equal(typeof mapped.currentCloud, 'number', `${name} at ${w}: a cover now`);
+      assert.equal(mapped.currentCloud, details(anchor).cloud_area_fraction, `${name} at ${w}: the cover now`);
+      delete mapped.currentCloud;
       // So did the chance outside the Nordics as none (null) for the Chance of precipitation slot,
       // where 1fb8bb9 mapped 0: the graph still draws 0 (forecast-model.js).
       if (c.feed.nordic === false) {

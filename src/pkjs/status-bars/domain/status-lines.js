@@ -348,8 +348,9 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   if (code === 'rainAmount') {
     return isFiniteNumber(payload.CURRENT_RAIN_AMOUNT) ? slotText.rainAmountText(payload.CURRENT_RAIN_AMOUNT) : '--';
   }
-  // The cloud cover now, % (CURRENT_CLOUD; null: none; Yandex's comes from Open-Meteo while a
-  // slot shows it, drawn-readings.js).
+  // The whole sky's cloud cover now, % (CURRENT_CLOUD, the total, where the graph's line may
+  // weight the layers; null: none, as in a gap in DWD's forecast; Yandex's comes from
+  // Open-Meteo while a slot shows it, drawn-readings.js).
   if (code === 'cloud') {
     return isFiniteNumber(payload.CURRENT_CLOUD) ? slotText.percentText(payload.CURRENT_CLOUD) : '--';
   }

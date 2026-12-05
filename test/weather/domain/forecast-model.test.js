@@ -31,14 +31,14 @@ test('buildPayload is a function of the fields and the time it is handed', () =>
 
 test('buildPayload: this hour\'s chance, amount and cloud cover for their slots, null where none came', () => {
   const forecast = { options: {}, numEntries: 2, tempTrend: [50, 51], precipTrend: [0.284, 1],
-    rainTrend: [1.24, 0], windTrend: [0, 0], gustTrend: [0, 0], uvTrend: [], cloudTrend: [74.6, 10],
-    startTime: 100, currentTemp: 50, cityName: 'Bonn', sunEvents: [] };
+    rainTrend: [1.24, 0], windTrend: [0, 0], gustTrend: [0, 0], uvTrend: [], cloudTrend: [37.3, 10],
+    currentCloud: 74.6, startTime: 100, currentTemp: 50, cityName: 'Bonn', sunEvents: [] };
   const p = model.buildPayload(forecast, 1700000000);
   assert.deepEqual([p.CURRENT_RAIN_CHANCE, p.CURRENT_RAIN_AMOUNT, p.CURRENT_CLOUD], [28, 12, 74.6],
-    'whole %, tenths of a mm as the rain bars\' byte, the cover as sent');
+    'whole %, tenths of a mm as the rain bars\' byte, the whole sky\'s cover, not the line\'s weighted hour');
   // Met.no outside the Nordics sends no chance, an Open-Meteo model no amount, Yandex no cover.
   const none = model.buildPayload(Object.assign({}, forecast, { precipTrend: [null, null], rainTrend: [],
-    cloudTrend: [] }), 1700000000);
+    cloudTrend: [], currentCloud: null }), 1700000000);
   assert.deepEqual([none.CURRENT_RAIN_CHANCE, none.CURRENT_RAIN_AMOUNT, none.CURRENT_CLOUD], [null, null, null]);
   assert.deepEqual(none.PRECIP_TREND_UINT8, [0, 0], 'the graph draws no chance as 0');
 });

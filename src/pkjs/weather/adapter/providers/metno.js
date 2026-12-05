@@ -315,7 +315,8 @@ function hourlyTail(timeseries, anchor, hours) {
  *   windTrend: number[], gustTrend: number[], uvTrend: number[],
  *   pressureTrend: number[], feelsTrend: number[], dewTrend: Array.<?number>,
  *   windDirTrend: Array.<?number>, startTime: number, currentTemp: number,
- *   currentFeels: ?number, currentHumidity: ?number, currentCondition: ?string}|null} Mapped
+ *   currentFeels: ?number, currentHumidity: ?number, currentCloud: ?number,
+ *   currentCondition: ?string}|null} Mapped
  *   fields, or null when the response is malformed or has fewer than
  *   FORECAST_HOURS hourly buckets at/after the current hour.
  */
@@ -426,6 +427,9 @@ function mapResponse(json, nowEpoch, hours) {
         // The anchor bucket's relative humidity, % ("now", as for currentTemp); adoptMapped
         // reads a missing one as none.
         currentHumidity: timeseries[anchor].data.instant.details.relative_humidity,
+        // The anchor bucket's total cloud cover, %, unweighted (the Cloud cover slot's);
+        // adoptMapped reads a missing one as none.
+        currentCloud: timeseries[anchor].data.instant.details.cloud_area_fraction,
         // The anchor bucket doubles as "now" here too: its next hour's symbol.
         currentCondition: entryCondition(timeseries[anchor])
     };

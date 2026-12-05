@@ -281,6 +281,9 @@ test('metno weighs the cloud layers, thin high cloud at half, capped at the tota
   assert.equal(mapped.cloudTrend[2], 77, 'never above the total');
   assert.equal(mapped.cloudTrend[3], 70, 'without all three layers, the total');
   assert.equal(mapped.cloudTrend[4], 0);
+  assert.equal(mapped.currentCloud, 100, 'the Cloud cover slot\'s: the anchor\'s total, unweighted');
+  const none = metno.mapResponse(forecastBody(26, HOUR0, {}), NOW);
+  assert.equal(none.currentCloud, undefined, 'none sent: adoptMapped reads it as none');
 });
 
 // Dew point and wind bearing both come from instant.details on the /complete

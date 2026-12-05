@@ -70,6 +70,9 @@ function mapForecast(forecast, current) {
             // which the cloud line draws as clear sky.
             return typeof entry.clds === 'number' ? entry.clds : 0;
         }),
+        // The Cloud cover slot's: the anchored current-hour bucket's (wu-current-hour-cache
+        // picks clds too); absent is none (adoptMapped), never a clear sky.
+        currentCloud: forecast[0].clds,
         dewTrend: forecast.map(function(entry) {
             // v1 hourly dewpt, already °F (the forecast call carries no
             // units param, so it defaults to units=e, same as temp).

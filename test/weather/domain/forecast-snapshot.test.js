@@ -219,7 +219,8 @@ test('a forecast is reused as it was kept; a UV fill drops the hours past, unles
 test('a readings fill keeps its readings, serves as a forecast does and only for the same readings', () => {
   const p = Object.assign(provider({ id: 'yandex', apiKey: '' }), { dewTrend: series(24, 30) });
   const e = kept(p, T0 + 2 * MIN_MS, 'readings');
-  assert.deepEqual(Object.keys(e.fields), ['dewTrend', 'cloudTrend'], 'the series of its readings alone');
+  assert.deepEqual(Object.keys(e.fields), ['dewTrend', 'cloudTrend', 'currentCloud'],
+    'the fields of its readings alone: the cloud cover\'s hours and its cover now');
   assert.ok(reused([e], p, T0 + QUARTER - 1, { kind: 'readings' }), 'the rest of the slot');
   assert.equal(reused([e], p, T0 + QUARTER, { kind: 'readings' }), null, 'the next slot asks again');
   assert.equal(reused([e], p, T0 + HOUR * 1000, { kind: 'readings', refreshMs: 2 * HOUR * 1000 }), null,

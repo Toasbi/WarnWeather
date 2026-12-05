@@ -51,14 +51,17 @@ function fillHolds(anchor, step) {
 }
 
 /**
- * A fill's request through its port: it clears the fill's readings on the anchor first, so what
- * the anchor holds afterwards is the fill's alone, and it always calls back.
+ * A fill's request through its port: it clears the fill's readings on the anchor first (an hourly
+ * series to none, a value of the moment to null), so what the anchor holds afterwards is the
+ * fill's alone, and it always calls back.
  * @param {function(Object, Object, number, number, string[], Function): void} call Asks the port.
  * @returns {function(Object, Object, Object, number, number, boolean, Function): void} A run.
  */
 function fillRun(call) {
     return function (ports, step, anchor, lat, lon, force, done) {
-        providerReadings.keysOf(step.readings).forEach(function (key) { anchor[key] = []; });
+        providerReadings.keysOf(step.readings).forEach(function (key) {
+            anchor[key] = forecastModel.HOURLY_KEYS.indexOf(key) !== -1 ? [] : null;
+        });
         call(ports, anchor, lat, lon, step.readings, function () { done(null); });
     };
 }

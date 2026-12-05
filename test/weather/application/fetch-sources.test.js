@@ -343,6 +343,7 @@ test('Yandex\'s drawn readings come from one Open-Meteo request after its own, h
     assert.equal(p.cloudTrend[i], weightedCloudCover(h.cloudLow, h.cloudMid, h.cloudHigh, h.cloud), 'cloud, hour ' + i);
     assert.equal(p.pressureTrend[i], h.pressure, 'pressure, hour ' + i);
   }
+  assert.equal(p.currentCloud, world.hourAt(p.startTime).cloud, 'the cover now: the first hour\'s total');
 });
 
 test('only the drawn readings Yandex lacks are asked for', () => {
@@ -357,6 +358,7 @@ test('a gap request that fails leaves its readings empty and fails nothing', () 
     { answers: (url) => url.indexOf('hourly=dew_point_2m') === -1 });
   assert.equal(outcome, 'ok');
   assert.deepEqual([p.dewTrend, p.windDirTrend, p.cloudTrend, p.pressureTrend], [[], [], [], []]);
+  assert.equal(p.currentCloud, null, 'no cover now either');
 });
 
 test('a second fetch in the refresh slot asks nobody: the fill is kept with the forecast', () => {
@@ -385,13 +387,19 @@ test('a gap fill that brings nothing leaves its readings empty, whatever the anc
   const stale = (p) => {
     const own = p.withProviderData;
     p.withProviderData = function (lat, lon, force, onSuccess, onFailure) {
-      own.call(this, lat, lon, force, () => { this.dewTrend = [1, 2]; this.cloudTrend = [3, 4]; onSuccess(); }, onFailure);
+      own.call(this, lat, lon, force, () => {
+        this.dewTrend = [1, 2];
+        this.cloudTrend = [3, 4];
+        this.currentCloud = 5;
+        onSuccess();
+      }, onFailure);
     };
   };
   const [{ p, outcome }] = fetchesOf('yandex', [{ before: stale, options: { drawn: ['dew', 'cloud'] } }],
     { answers: (url) => url.indexOf('hourly=dew_point_2m') === -1 });
   assert.equal(outcome, 'ok');
   assert.deepEqual([p.dewTrend, p.cloudTrend], [[], []]);
+  assert.equal(p.currentCloud, null, 'a value of the moment is cleared to none');
 });
 
 const DWD_HOSTS = ['https://api.brightsky.dev/weather', 'https://api.brightsky.dev/current_weather'];
