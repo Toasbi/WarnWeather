@@ -75,10 +75,8 @@ function mapFixtureWeather(weather) {
     // absent → [] so the line/slot render as off/'--'.
     mapArrayIfPresent(mapped, 'pressureTrend', weather.pressureHpa);
     // Cloud cover (%): an hourly array, or absent so adoptMapped leaves [] and the cloud line
-    // renders as off. Its first hour is the Cloud cover slot's cover now (a fixture has one
-    // cloud series for both).
+    // renders as off.
     mapArrayIfPresent(mapped, 'cloudTrend', weather.cloudPct);
-    if (Array.isArray(weather.cloudPct)) { mapped.currentCloud = weather.cloudPct[0]; }
     // Dew point (°F) and the wind bearing (degrees the wind comes FROM) are
     // status-slot values: absent → [] so the dew slot renders '--' and the
     // wind/gust slots draw no arrow (a provider that does not source them).

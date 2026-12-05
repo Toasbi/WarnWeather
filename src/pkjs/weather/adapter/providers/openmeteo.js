@@ -114,7 +114,7 @@ function chanceBlockSlice(series, times, anchor, hours, stepHours) {
  * main answer's, or the ECMWF chance request's for a model that has none) read by its model's
  * step. An answer with no chance for any of the window's hours holds none: read as it is, it
  * would say 0 % all day. An hour without one in a window that holds some is null, as Met.no's:
- * the graph draws it as 0, the Chance of precipitation slot as unknown (buildPayload).
+ * the graph draws it as 0 (buildPayload).
  *
  * @param {Object} hourly An answer's hourly block, its time and precipitation_probability arrays.
  * @param {number} startTime The window's first hour, epoch seconds.
@@ -201,7 +201,7 @@ function hasChanceArrays(hourly) {
  * @param {{model: (string|undefined), chance: (?Object|undefined)}} [ask] What the request
  *   was for: `model`, the weather model (the default when absent); `chance`, the parsed
  *   answer of ECMWF's chance request, for a model that has no chance (asksChance).
- * @returns {{tempTrend: number[], precipTrend: Array.<?number>, rainTrend: number[], windTrend: number[], gustTrend: number[], pressureTrend: number[], cloudTrend: number[], currentCloud: ?number, startTime: number, currentTemp: number, currentHumidity: ?number, currentCondition: ?string}|null}
+ * @returns {{tempTrend: number[], precipTrend: Array.<?number>, rainTrend: number[], windTrend: number[], gustTrend: number[], pressureTrend: number[], cloudTrend: number[], startTime: number, currentTemp: number, currentHumidity: ?number, currentCondition: ?string}|null}
  *   Mapped fields, or null when the response is malformed, has fewer than
  *   FORECAST_HOURS hours with a temperature at/after the current hour, or holds no
  *   chance for them. (The last slot's preceding-hour values sit in the bucket
@@ -271,9 +271,6 @@ function mapResponse(json, nowEpoch, hours, ask) {
         // ride the main request. An absent total, or one without a number in the
         // window → [] → the cloud line stays off, rather than a clear sky.
         cloudTrend: holdsReading(cloud) ? cloudSlice(hourly, anchor, end) : [],
-        // The Cloud cover slot's: the anchor hour's total, unweighted; adoptMapped reads
-        // anything but a number as none.
-        currentCloud: cloud ? cloud[0] : null,
         startTime: times[anchor],
         currentTemp: current.temperature_2m,
         // Optional like pressure: adoptMapped keeps a number and reads anything else as none.
@@ -703,25 +700,24 @@ function mapFillPressure(json, startTime, hours) {
 
 // Open-Meteo's request for the other readings a provider lacks (fetchReadingsInto), per reading
 // it brings: the hourly fields it asks for, the series they land on and how they are read,
-// aligned by time to the provider's startTime, and `now`, the value of the moment it lands (the
-// humidity now, the cloud cover's beside its hours: provider-readings.js nowKey): its key, and
-// the field whose first hour it is. All five are values at the hour's stamp, so none reads a
-// bucket ahead, and all five come from best_match: ECMWF IFS, the main request's default model,
-// sends no dew point or wind bearing. A reading whose window holds no number keeps what the
-// provider had (holdsReading): one of the moment alone, its first hour.
+// aligned by time to the provider's startTime, or `now`, the value of the moment it lands (the
+// humidity now): its key, and the field whose first hour it is. All five are values at the
+// hour's stamp, so none reads a bucket ahead, and all five come from best_match: ECMWF IFS, the
+// main request's default model, sends no dew point or wind bearing. A reading whose window holds
+// no number keeps what the provider had (holdsReading): one of the moment, its first hour.
 var FILL_FIELDS = {
     humidity: { hourly: ['relative_humidity_2m'], now: { key: 'currentHumidity', field: 'relative_humidity_2m' } },
     dew: { hourly: ['dew_point_2m'], key: 'dewTrend', map: mapDew },
     windDir: { hourly: ['wind_direction_10m'], key: 'windDirTrend', map: mapWindDirection },
-    // The hours weighted as the main request's are; the cover now is the total, unweighted.
+    // The hours weighted as the main request's are.
     cloud: { hourly: ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'], key: 'cloudTrend',
-        map: mapFillCloud, now: { key: 'currentCloud', field: 'cloud_cover' } },
+        map: mapFillCloud },
     pressure: { hourly: ['pressure_msl'], key: 'pressureTrend', map: mapFillPressure }
 };
 /**
  * Put the readings of a fill's answer on the provider, aligned to its startTime: each one whose
- * window holds a number (one of the moment alone: its first hour), with its value of the moment
- * (none where its first hour has none); the others keep what the provider had (FILL_FIELDS).
+ * window holds a number (one of the moment: its first hour); the others keep what the provider
+ * had (FILL_FIELDS).
  * @param {Object} provider The provider the readings go on (reads startTime).
  * @param {Object} json Parsed Open-Meteo response.
  * @param {number} hours The graph's window (windowHours).

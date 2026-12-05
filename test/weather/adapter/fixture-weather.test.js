@@ -398,9 +398,10 @@ test('fixture cloudPct feeds the cloud line', () => {
   assert.ok(!('CLOUD_TREND' in out), 'CLOUD_TREND is transient');
 });
 
-test('fixture cloudPct\'s first hour is the cover now; without it, none', () => {
-  assert.equal(mapFixtureWeather(makeFixture({ cloudPct: [30, 50, 100] }).weather).currentCloud, 30);
-  assert.equal('currentCloud' in mapFixtureWeather(makeFixture({}).weather), false);
+test('fixture cloudPct is the cloud cover\'s hours alone', () => {
+  const mapped = mapFixtureWeather(makeFixture({ cloudPct: [30, 50, 100] }).weather);
+  assert.deepEqual(mapped.cloudTrend, [30, 50, 100]);
+  assert.equal('currentCloud' in mapped, false);
 });
 
 test('fixture without pressureHpa still produces a valid (empty/off) pressure line', () => {

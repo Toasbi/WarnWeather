@@ -50,9 +50,8 @@ test('the line bakes as it did: the watch already showed the slot empty', () => 
   const before = { statusTopLeft: 'cloud', statusTopMid: 'date', statusTopRight: 'rainChance' };
   const after = Object.assign({}, before);
   empty(after);
-  const bake = (settings) => statusLines.buildStatusLines({ CITY: 'Bonn', SUN_EVENTS: [1, 0, 0, 0, 0],
-    CURRENT_CLOUD: 60, CURRENT_RAIN_CHANCE: 30 }, settings, { platform: 'basalt' },
-  new Date(2026, 11, 5, 12, 0, 0), {}).STATUS_LINE_3_UINT8;
+  const bake = (settings) => statusLines.buildStatusLines({ CITY: 'Bonn', SUN_EVENTS: [1, 0, 0, 0, 0] }, settings,
+    { platform: 'basalt' }, new Date(2026, 11, 5, 12, 0, 0), {}).STATUS_LINE_3_UINT8;
   assert.deepEqual(bake(after), bake(before));
   assert.deepEqual([decodeLine(bake(after))[0].kind, decodeLine(bake(after))[2].kind],
     [catalog.KINDS.EMPTY, catalog.KINDS.EMPTY]);

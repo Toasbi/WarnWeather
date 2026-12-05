@@ -315,7 +315,7 @@ function hourlyTail(timeseries, anchor, hours) {
  *   windTrend: number[], gustTrend: number[], uvTrend: number[],
  *   pressureTrend: number[], feelsTrend: number[], dewTrend: Array.<?number>,
  *   windDirTrend: Array.<?number>, startTime: number, currentTemp: number,
- *   currentFeels: ?number, currentHumidity: ?number, currentCloud: ?number,
+ *   currentFeels: ?number, currentHumidity: ?number,
  *   currentCondition: ?string}|null} Mapped
  *   fields, or null when the response is malformed or has fewer than
  *   FORECAST_HOURS hourly buckets at/after the current hour.
@@ -397,7 +397,7 @@ function mapResponse(json, nowEpoch, hours) {
         rainTrend.push((next1 && typeof next1.precipitation_amount === 'number')
             ? next1.precipitation_amount : 0);
         // The chance comes only inside the Nordics: elsewhere null, which the graph draws as 0
-        // (forecast-model.js) and the Chance of precipitation slot prints as '--'.
+        // (forecast-model.js).
         precipTrend.push((next1 && typeof next1.probability_of_precipitation === 'number')
             ? next1.probability_of_precipitation / 100 : null);
     }
@@ -427,9 +427,6 @@ function mapResponse(json, nowEpoch, hours) {
         // The anchor bucket's relative humidity, % ("now", as for currentTemp); adoptMapped
         // reads a missing one as none.
         currentHumidity: timeseries[anchor].data.instant.details.relative_humidity,
-        // The anchor bucket's total cloud cover, %, unweighted (the Cloud cover slot's);
-        // adoptMapped reads a missing one as none.
-        currentCloud: timeseries[anchor].data.instant.details.cloud_area_fraction,
         // The anchor bucket doubles as "now" here too: its next hour's symbol.
         currentCondition: entryCondition(timeseries[anchor])
     };

@@ -329,7 +329,7 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     return v === null ? '--' : withUnit(formatTemp(v, settings),
       unitEnabled(settings, 'dewSlotUnit') ? DEGREE : '', cap);
   }
-  // The five slots from the Provider's other readings, '--' where it sends none. Today's high
+  // The three slots from the Provider's other readings, '--' where it sends none. Today's high
   // and low: the pair of the bake's own day (highLowPair), in °F, each through formatTemp like
   // the temperature now.
   if (code === 'highLow') {
@@ -342,21 +342,10 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   if (code === 'humidity') {
     return isFiniteNumber(payload.CURRENT_HUMIDITY) ? slotText.percentText(payload.CURRENT_HUMIDITY) : '--';
   }
-  // This hour's chance of precipitation, 0..100 (forecast-model.js CURRENT_RAIN_CHANCE; null:
-  // Met.no outside the Nordics sends none).
-  if (code === 'rainChance') {
-    return isFiniteNumber(payload.CURRENT_RAIN_CHANCE) ? slotText.percentText(payload.CURRENT_RAIN_CHANCE) : '--';
-  }
   // This hour's amount, in tenths of a mm (CURRENT_RAIN_AMOUNT; null: an Open-Meteo weather
   // model with none).
   if (code === 'rainAmount') {
     return isFiniteNumber(payload.CURRENT_RAIN_AMOUNT) ? slotText.rainAmountText(payload.CURRENT_RAIN_AMOUNT) : '--';
-  }
-  // The whole sky's cloud cover now, % (CURRENT_CLOUD, the total, where the graph's line may
-  // weight the layers; null: none, as in a gap in DWD's forecast; Yandex's comes from
-  // Open-Meteo while a slot shows it, drawn-readings.js).
-  if (code === 'cloud') {
-    return isFiniteNumber(payload.CURRENT_CLOUD) ? slotText.percentText(payload.CURRENT_CLOUD) : '--';
   }
   if (code === 'pollen') {
     var band = payload.POLLEN_TODAY === null || typeof payload.POLLEN_TODAY === 'undefined'
@@ -1134,13 +1123,11 @@ var SOURCE_KEYS = [
   // Tomorrow's pollen band: read only by the pollen alert's look-ahead
   // (status-wire bakedAlerts), never by a slot.
   'POLLEN_TOMORROW',
-  // Today's high and low, the humidity now, and this hour's chance and amount of
-  // precipitation and cloud cover: numbers, not the graph's series.
+  // Today's high and low, the humidity now, and this hour's amount of precipitation:
+  // numbers, not the graph's series.
   'TEMP_DAY_RANGE',
   'CURRENT_HUMIDITY',
-  'CURRENT_RAIN_CHANCE',
-  'CURRENT_RAIN_AMOUNT',
-  'CURRENT_CLOUD'
+  'CURRENT_RAIN_AMOUNT'
   // ...plus the day-max kinds' trends and *_DAY_PEAKS, read through wire-units'
   // dayMaxShown (UV, wind, gusts, AQI).
 ].concat(wireUnits.dayMaxPayloadKeys());

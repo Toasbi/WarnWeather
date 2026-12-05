@@ -53,8 +53,7 @@ function buildPayload(forecast, nowEpoch) {
         return Math.round(temperature);
     });
     // An hour without a chance (Met.no outside the Nordics, a gap in another provider's)
-    // draws as 0; the Chance of precipitation slot reads CURRENT_RAIN_CHANCE, which keeps it
-    // unknown.
+    // draws as 0.
     var precips = forecast.precipTrend.slice(0, numEntries).map(function(probability) {
         return isFiniteNumber(probability) ? Math.round(probability * 100) : 0;
     });
@@ -136,16 +135,11 @@ function buildPayload(forecast, nowEpoch) {
     if (typeof forecast.currentHumidity === 'number') {
         payload.CURRENT_HUMIDITY = forecast.currentHumidity; // relative humidity, %
     }
-    // This hour's chance and amount of precipitation and cloud cover, each null when the
-    // Provider sent none: what their slots print, apart from the series the graph draws, so
-    // the status snapshot keeps three numbers (status-rebake.js) and the bake reads nothing
+    // This hour's amount of precipitation, null when the Provider sent none: what the
+    // Precipitation amount slot prints, apart from the series the graph draws, so the status
+    // snapshot keeps one number (status-rebake.js) and the bake reads nothing
     // applyForecastSeries removes. Transient PKJS-only, removed like the condition.
-    payload.CURRENT_RAIN_CHANCE = isFiniteNumber(forecast.precipTrend[0])
-        ? Math.round(forecast.precipTrend[0] * 100) : null; // %, PRECIP_TREND_UINT8's rounding
     payload.CURRENT_RAIN_AMOUNT = rains.length ? rains[0] : null; // tenths of a mm, RAIN_TREND_UINT8's
-    // The whole sky's cover now, %: not the graph's first hour, which counts thin high cloud
-    // at half (cloud-cover.js).
-    payload.CURRENT_CLOUD = isFiniteNumber(forecast.currentCloud) ? forecast.currentCloud : null;
     // Dew point and wind bearing follow the same conditional-emit rule as the
     // feels-like keys: absent rather than empty, so a provider that does not
     // source them leaves no key to strip. Transient PKJS-only — buildStatusLines
@@ -176,10 +170,8 @@ function buildPayload(forecast, nowEpoch) {
  *   feels  — apparent temperature plus the inputs the feelsFormula resolvers
  *            need (humidity + wind); only feelsTrend/currentFeels are stored.
  *   numbers — values of the moment: the relative humidity now, in percent (the
- *            Humidity slot), which the feelsFormula resolvers read too, and the
- *            cloud cover now, the whole sky's in percent (the Cloud cover slot).
- *            Each null when the response names none (Yandex's query asks for
- *            neither).
+ *            Humidity slot), which the feelsFormula resolvers read too. Null when
+ *            the response names none (Yandex's query asks for none).
  *   uv     — the UV series, adopted only when options.fetchUv is on.
  *   condition — the weather condition now (a condition.js id), read off the
  *            moment currentTemp describes; null when the response names none.
@@ -195,7 +187,7 @@ var MAPPED_KEYS = {
     zeroed: ['rainTrend', 'windTrend', 'gustTrend'],
     empty: ['pressureTrend', 'cloudTrend', 'dewTrend', 'windDirTrend'],
     feels: ['feelsTrend', 'currentFeels'].concat(FEELS_INPUTS),
-    numbers: ['currentHumidity', 'currentCloud'],
+    numbers: ['currentHumidity'],
     uv: ['uvTrend'],
     condition: ['currentCondition'],
     sun: ['sunTimes']
@@ -246,8 +238,8 @@ function hasKey(obj, key) {
  *            adapter computed Steadman itself, or its API sources no humidity),
  *            with currentFeels copied when present, null when not.
  *            Else feelsTrend [], currentFeels null.
- *   numbers — the humidity now and the cloud cover now, values of the moment: a
- *            finite number → copied; absent, null or any other value → null.
+ *   numbers — the humidity now, a value of the moment: a finite number →
+ *            copied; absent, null or any other value → null.
  *   uv     — options.fetchUv on and uvTrend present → copied; else [].
  *   condition — present and a condition.js id → copied; absent, null or any
  *            other value → null.
@@ -340,11 +332,8 @@ function hourShift(fromStart, toStart) {
  * from the hour `target` starts at (its startTime) on, the values of the moment as they are (a
  * reading pick: weather/application/fetch-sources.js). A series that starts earlier loses its first
  * hours and comes up as much shorter; the payload carries the fewest hours a drawn series
- * holds (payloadEntries). A reading is laid on whole, every key of it (provider-readings.js
- * keysOf), or not at all: where the two do not line up (`source` starting after `target`, or
- * off its hour grid) only the readings of the moment are, since they have no hours, and one
- * with hours keeps `target`'s value of the moment too (the cloud cover's nowKey), so the feed
- * that names its source names where all of it came from.
+ * holds (payloadEntries). Where the two do not line up (`source` starting after `target`, or
+ * off its hour grid) only the readings of the moment are laid on, since they have no hours.
  *
  * @param {Object} target The forecast the readings land on (reads startTime).
  * @param {Object} source The forecast they come from (reads startTime).

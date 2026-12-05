@@ -676,9 +676,9 @@ test('dew point packs as TEXT under its own icon id, on aplite too', () => {
   }
 });
 
-// --- The five weather slots from the Provider's other readings ---------------
+// --- The three weather slots from the Provider's other readings --------------
 // Today's high and low (day-peaks.js TEMP_DAY_RANGE, °F), the humidity now, and this hour's
-// chance and amount of precipitation and cloud cover: '--' wherever the Provider sends none.
+// amount of precipitation: '--' wherever the Provider sends none.
 const WX_DEG = '\u00B0';
 const WX_C = { temperatureUnits: 'c' };
 // A TEMP_DAY_RANGE fetched on NOW's day: its pairs and the midnights that end them.
@@ -734,23 +734,19 @@ test('Today\'s high and low shows the pair of the bake\'s own day, tomorrow\'s m
     '-12/-20', 'a pair too long for the mark shows bare');
 });
 
-test('Humidity, Chance of precipitation and Cloud cover print a whole percentage; -- without one', () => {
+test('Humidity prints a whole percentage; -- without one', () => {
   const at = (code, payload) => statusLines.formatValue(code, payload, WX_C, 'statusForecastLeft', 8);
   assert.equal(at('humidity', { CURRENT_HUMIDITY: 83.4 }), '83%');
   assert.equal(at('humidity', { CURRENT_HUMIDITY: 100 }), '100%');
-  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 40, PRECIP_TREND_UINT8: [90] }), '40%',
-    'this hour\'s (forecast-model.js), never the graph\'s series');
-  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 0 }), '0%');
-  assert.equal(at('cloud', { CURRENT_CLOUD: 74.6, CLOUD_TREND: [10] }), '75%');
   [{}, { CURRENT_HUMIDITY: null }, { CURRENT_HUMIDITY: NaN }].forEach((payload) => {
     assert.equal(at('humidity', payload), '--', 'Yandex sends none');
   });
-  [{}, { CURRENT_RAIN_CHANCE: null, PRECIP_TREND_UINT8: [0] }].forEach((payload) => {
-    assert.equal(at('rainChance', payload), '--', 'Met.no outside the Nordics sends none, which the graph draws as 0');
-  });
-  [{}, { CURRENT_CLOUD: null }].forEach((payload) => {
-    assert.equal(at('cloud', payload), '--', JSON.stringify(payload));
-  });
+  // The Chance of precipitation and the Cloud cover are no slots: their codes have no text of
+  // their own, whatever a payload holds.
+  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 40, PRECIP_TREND_UINT8: [90] }), '--');
+  assert.equal(at('cloud', { CURRENT_CLOUD: 74.6, CLOUD_TREND: [10] }), '--');
+  assert.deepEqual(['CURRENT_RAIN_CHANCE', 'CURRENT_CLOUD'].filter((key) => statusLines.SOURCE_KEYS.indexOf(key) !== -1),
+    [], 'nor does the status snapshot keep them');
 });
 
 test('Precipitation amount prints this hour\'s mm to a tenth; -- for a weather model with none', () => {
@@ -780,8 +776,7 @@ function slotOfLine(bytes, index) {
 test('the three weather slots pack as TEXT under the glyph whose Bold they take; none on aplite', () => {
   const settings = { statusRadarLeft: 'highLow', statusRadarMid: 'humidity', statusRadarRight: 'rainAmount',
     temperatureUnits: 'c' };
-  const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, CURRENT_RAIN_CHANCE: 30,
-    CURRENT_RAIN_AMOUNT: 2, CURRENT_CLOUD: 60 };
+  const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, CURRENT_RAIN_AMOUNT: 2 };
   const env = { platform: 'basalt', color: true, health: true, radar: true };
   const line = (s) => {
     const bytes = statusLines.packLine(catalog.LINES[1], payload, s, env, null, bakeEnv(NOW));

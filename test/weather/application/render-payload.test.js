@@ -157,8 +157,8 @@ test('the status bake reads nothing the forecast series removes: baked after the
     statusForecastLeft: 'humidity', statusForecastMid: 'rainAmount', statusForecastRight: 'empty' };
   const watchInfo = { platform: 'basalt' };
   const payload = () => ({ CITY: 'Bonn', CURRENT_TEMP: 68, TEMP_RAW_TREND: [20], TEMP_MIN: 20, TEMP_MAX: 20,
-    PRECIP_TREND_UINT8: [70], RAIN_TREND_UINT8: [12], CLOUD_TREND: [40], CURRENT_RAIN_CHANCE: 70,
-    CURRENT_RAIN_AMOUNT: 12, CURRENT_CLOUD: 40, CURRENT_HUMIDITY: 56, FORECAST_START: 1700000000, NUM_ENTRIES: 1 });
+    PRECIP_TREND_UINT8: [70], RAIN_TREND_UINT8: [12], CLOUD_TREND: [40], CURRENT_RAIN_AMOUNT: 12,
+    CURRENT_HUMIDITY: 56, FORECAST_START: 1700000000, NUM_ENTRIES: 1 });
   const before = payload();
   statusLines.buildStatusLines(before, settings, watchInfo, NOW);
   const after = payload();

@@ -29,17 +29,20 @@ test('buildPayload is a function of the fields and the time it is handed', () =>
   assert.equal(a.NUM_ENTRIES, 2);
 });
 
-test('buildPayload: this hour\'s chance, amount and cloud cover for their slots, null where none came', () => {
+test('buildPayload: this hour\'s amount for its slot, null where none came; no chance or cover of the moment', () => {
   const forecast = { options: {}, numEntries: 2, tempTrend: [50, 51], precipTrend: [0.284, 1],
     rainTrend: [1.24, 0], windTrend: [0, 0], gustTrend: [0, 0], uvTrend: [], cloudTrend: [37.3, 10],
-    currentCloud: 74.6, startTime: 100, currentTemp: 50, cityName: 'Bonn', sunEvents: [] };
+    startTime: 100, currentTemp: 50, cityName: 'Bonn', sunEvents: [] };
   const p = model.buildPayload(forecast, 1700000000);
-  assert.deepEqual([p.CURRENT_RAIN_CHANCE, p.CURRENT_RAIN_AMOUNT, p.CURRENT_CLOUD], [28, 12, 74.6],
-    'whole %, tenths of a mm as the rain bars\' byte, the whole sky\'s cover, not the line\'s weighted hour');
-  // Met.no outside the Nordics sends no chance, an Open-Meteo model no amount, Yandex no cover.
-  const none = model.buildPayload(Object.assign({}, forecast, { precipTrend: [null, null], rainTrend: [],
-    cloudTrend: [], currentCloud: null }), 1700000000);
-  assert.deepEqual([none.CURRENT_RAIN_CHANCE, none.CURRENT_RAIN_AMOUNT, none.CURRENT_CLOUD], [null, null, null]);
+  assert.equal(p.CURRENT_RAIN_AMOUNT, 12, 'tenths of a mm, as the rain bars\' byte');
+  // The Chance of precipitation and Cloud cover slots are no more: the graph draws both readings
+  // from their hours alone.
+  assert.deepEqual(['CURRENT_RAIN_CHANCE', 'CURRENT_CLOUD'].filter((key) => key in p), []);
+  assert.deepEqual(p.PRECIP_TREND_UINT8, [28, 100]);
+  // An Open-Meteo model sends no amount, Met.no outside the Nordics no chance.
+  const none = model.buildPayload(Object.assign({}, forecast, { precipTrend: [null, null], rainTrend: [] }),
+    1700000000);
+  assert.equal(none.CURRENT_RAIN_AMOUNT, null);
   assert.deepEqual(none.PRECIP_TREND_UINT8, [0, 0], 'the graph draws no chance as 0');
 });
 
@@ -71,18 +74,20 @@ test('adoptReadings lays only the values of the moment on where the hours do not
   assert.deepEqual(target.windTrend, [1], 'left as it was');
 });
 
-test('adoptReadings lays a reading whole or not at all: misaligned hours keep its value of the moment too', () => {
+test('adoptReadings lays the cloud cover on as its hours alone, and only where they line up', () => {
   const H = 3600;
   const fm = require('../../../src/pkjs/weather/domain/forecast-model.js');
-  const target = { startTime: 10 * H, cloudTrend: [40], currentCloud: 40, currentHumidity: 50 };
+  const target = { startTime: 10 * H, cloudTrend: [40], currentHumidity: 50 };
+  // A source as an older build's snapshot holds it: a cover now beside the hours.
   const source = { startTime: 11 * H, cloudTrend: [90], currentCloud: 90, currentHumidity: 80 };
   assert.deepEqual(fm.adoptReadings(target, source, ['humidity', 'cloud']), ['humidity'],
     'the cloud cover has hours, so it is not laid on');
-  assert.deepEqual([target.cloudTrend, target.currentCloud], [[40], 40], 'neither its hours nor its value now');
+  assert.deepEqual(target.cloudTrend, [40], 'its hours stay');
   assert.equal(target.currentHumidity, 80, 'the humidity now has no hours');
-  const lined = { startTime: 11 * H, cloudTrend: [40], currentCloud: 40 };
+  const lined = { startTime: 11 * H, cloudTrend: [40] };
   assert.deepEqual(fm.adoptReadings(lined, source, ['cloud']), ['cloud']);
-  assert.deepEqual([lined.cloudTrend, lined.currentCloud], [[90], 90], 'lined up: all of it');
+  assert.deepEqual(lined.cloudTrend, [90], 'lined up');
+  assert.equal('currentCloud' in lined, false, 'the cloud cover has no value of the moment');
 });
 
 test('adoptReadings drops a key the source lacks', () => {

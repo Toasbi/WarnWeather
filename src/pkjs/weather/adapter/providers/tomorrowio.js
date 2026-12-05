@@ -213,9 +213,6 @@ function mapResponse(json, nowEpoch, hours) {
         // as it does for currentTemp above (the wind null-preserving, see above).
         currentHumidity: humidityTrend[0],
         currentWindKmh: anchorWindKmh,
-        // The anchor bucket's total cloud cover, % (the Cloud cover slot's); a missing one is
-        // none (adoptMapped), where cloudTrend's 0 draws a clear sky.
-        currentCloud: (intervals[anchor].values || {}).cloudCover,
         currentCondition: condition.fromTomorrow((intervals[anchor].values || {}).weatherCode)
     };
 }
