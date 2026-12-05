@@ -4,7 +4,8 @@
 // forecast-lines-schema.js) can read them without requiring each other: the named
 // showWhen predicates (the capability gates and the setting gates several rows repeat),
 // the one-pass gateAll and its siblings that combine predicates (bothWhen, alsoWhen), the
-// link that brings a tab to the front and the link row a reset rides. Plain CommonJS with an
+// link that brings a tab to the front, the link row a reset rides and the After a flick choices
+// two alert dialogs offer. Plain CommonJS with an
 // unguarded require(), like schema.js itself (custom-layout-schema.js's precedent): the
 // schema is evaluated in PKJS and injected into the page as data, never concatenated into
 // it as a flat browser file.
@@ -193,10 +194,17 @@ var PLUGINS_WHEN = {env: 'plugins'};
 // (platform.js env.countdowns: emery for now, docs/adr/0010-countdown-alerts-show-by-the-watch-
 // clock.md): the Alerts tab's Countdowns card and its dialogs (countdown-schema.js).
 var COUNTDOWNS_WHEN = bothWhen({env: 'countdowns'}, PLUGINS_WHEN);
+// "This watch's big alerts answer a flick" (platform.js env.alertFlick: emery, docs/adr/0012-big-
+// alerts-answer-a-flick.md): After a flick, in the rain alert's dialog (alerts-schema.js) and in
+// a countdown's (countdown-schema.js), with the same two choices.
+var ALERT_FLICK_WHEN = {env: 'alertFlick'};
+var ALERT_FLICK_OPTIONS = [['Keep', 'keep'], ['Icon', 'icon']];
 
 module.exports = {
     PLUGINS_WHEN: PLUGINS_WHEN,
     COUNTDOWNS_WHEN: COUNTDOWNS_WHEN,
+    ALERT_FLICK_WHEN: ALERT_FLICK_WHEN,
+    ALERT_FLICK_OPTIONS: ALERT_FLICK_OPTIONS,
     HEALTH_SLOT_WHEN: HEALTH_SLOT_WHEN,
     HR_SLOT_WHEN: HR_SLOT_WHEN,
     THRESHOLD_WHEN: THRESHOLD_WHEN,

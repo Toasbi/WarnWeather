@@ -84,7 +84,8 @@ code path of their own.
 One position in the wrist-flick cycle: a view spec shown when the user flicks.
 A layout preset sets its stops; the custom layout's stops are the user's screens, in
 their order. Aplite has no flick cycle. With *Double flick* on, the cursor advances only on the
-second accepted flick within the pairing window (layout.h `view_flick_accept`).
+second accepted flick within the pairing window (layout.h `view_flick_accept`). On emery a big
+alert on screen answers the flick first (layout.h `flick_route`; *After a flick*).
 
 **Screen (settings page)**:
 One view of the flick cycle as the settings page edits it: a list of rows, top to bottom
@@ -475,6 +476,24 @@ app's Calendar sends its changes as they come
 amendment).
 _Avoid_: countdown slot (the Date countdown is a status slot of its own), timer (one of the
 plugins it counts from).
+
+**Big alert**:
+An alert whose text takes a lot of room, which a flick can shrink to its icon or dismiss: a
+countdown alert whose text names something (an event, a train's destination, a parcel's sender:
+`countdown-plugins.js` `flick`) while its card prints its text, and the rain alert in its Text
+look. Each bar reports the big alerts it shows (`status_row_flick_shown`). On emery only
+(`WW_ALERT_FLICK`, `docs/adr/0012-big-alerts-answer-a-flick.md`).
+_Avoid_: long alert, text alert.
+
+**After a flick**:
+A big alert's setting, Keep (the default) or Icon: what the flick that would switch screens does
+to it. Icon shrinks it to its icon and the screen stays; Keep lets that flick switch screens. The
+next flick in a row dismisses every big alert that showed at that flick, three flicks with
+*Double flick* on (layout.h `flick_route`). A shrunk or dismissed alert stays so until the next
+one, the next event for a countdown and the next spell of rain for the rain alert, through a
+relaunch too (`alert_flick.h`).
+_Avoid_: hide, snooze (the Battery saver's word: its On demand item is `snooze`, and the radar
+snoozes in its hours).
 
 **Sky turn**:
 The next instant a bake's sun and moon slots, or the On demand Moon phase, change by

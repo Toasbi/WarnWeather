@@ -42,10 +42,18 @@ void main_window_refresh_health_graph(void);
 #endif
 
 #if defined(WW_COUNTDOWNS)
-// The bars changed outside the window's own refreshes: app_message.c's status block, after it
-// refreshed them, a countdown message among its causes. The window arms the countdowns' clock
-// again for their next change (countdown_clock.h).
+// The bars changed: app_message.c's status block, after it refreshed them, a countdown message
+// among its causes (and on emery its radar block, for the rain alert), the minute tick and the
+// window's own refreshes. The window arms the countdowns' clock again for their next change
+// (countdown_clock.h), and on emery saves what a flick left of the big alerts the bars still
+// show (appendix/alert_flick.h) and takes flicks while one shows.
 void main_window_bars_changed(void);
+#endif
+
+#if defined(WW_ALERT_FLICK)
+// emery: the countdowns' clock ticked the bars (countdown_clock.c): the window takes flicks while
+// a big alert shows on screen, as main_window_bars_changed has it, without its flash reads.
+void main_window_flick_follow(void);
 #endif
 
 void main_window_destroy();

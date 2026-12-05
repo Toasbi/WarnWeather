@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "status_on_demand.h"
+#include "../appendix/alert_flick.h"
 #include "../appendix/battery_glyph.h"
 #include "battery_item.h"
 #include "status_highlight.h"
@@ -115,6 +116,28 @@ static StatusIcon image_for(const StatusOnDemandCache *cache, uint8_t key) {
     return slot >= 0 ? cache->images[slot] : none;
 }
 
+#if defined(WW_ALERT_FLICK)
+// emery: the rain alert as a flick left it (appendix/alert_flick.h), while it is a big alert, its
+// Text look: left out, or its icon alone, which gives its side's slot back. What the row reports
+// of it into s->rain_flick (STATUS_OD_FLICK_RAIN*).
+static void flick_rain(StatusOnDemandState *s, const uint8_t blob[THRESH_SCRATCH_BYTES]) {
+    if (!s->active[OD_RAIN] || s->rain_display != THRESH_RAIN_DISPLAY_TEXT) { return; }
+    const bool icon = status_threshold_rain_flick_icon(blob);
+    const AlertState state = alert_flick_rain(alert_flick_live(), icon);
+    if (state == ALERT_DISMISSED) {
+        s->active[OD_RAIN] = false;
+        return;
+    }
+    if (state == ALERT_ICON) {
+        s->rain_display = THRESH_RAIN_DISPLAY_ICON;
+        s->rain_replaces = false;
+        s->rain_flick = STATUS_OD_FLICK_RAIN | STATUS_OD_FLICK_RAIN_SHRUNK;
+    } else {
+        s->rain_flick = STATUS_OD_FLICK_RAIN | (icon ? STATUS_OD_FLICK_RAIN_SHRINKS : 0);
+    }
+}
+#endif
+
 // Everything that decides what the bar's items draw: which item sits on which side
 // of `bar`, which of them are active, what they show and the glyph each draws (the
 // Bluetooth rune or its crossed one, Quiet time's, the rain's drops by their bucket, a
@@ -139,6 +162,9 @@ static int collect(StatusOnDemandState *s, int bar, const uint8_t blob[THRESH_SC
     s->rain_replaces = status_threshold_rain_replaces(blob);
     s->moon_day = 0;
     s->ticks = false;
+#if defined(WW_ALERT_FLICK)
+    s->rain_flick = 0;
+#endif
     BatteryChargeState bs = watch_services_battery_state();
     s->charge = bs.charge_percent;
     s->charging = bs.is_charging || bs.is_plugged;
@@ -173,6 +199,9 @@ static int collect(StatusOnDemandState *s, int bar, const uint8_t blob[THRESH_SC
     if (s->side[OD_RAIN] != OD_SIDE_NONE) {
         s->rain_display = status_threshold_rain_display(blob);
         s->active[OD_RAIN] = rain_countdown_get(&s->rain, watch_services_now());
+#if defined(WW_ALERT_FLICK)
+        flick_rain(s, blob);
+#endif
         s->key[OD_RAIN] = s->active[OD_RAIN] ? status_rain_glyph(s->rain.bucket) : 0;
     }
     if (s->side[OD_MOON] != OD_SIDE_NONE) {
@@ -278,6 +307,9 @@ uint16_t status_on_demand_fold(StatusOnDemandRow *row, uint16_t sig, int bar,
     const int n = collect(&s, bar, blob, levels);
     row->assigned = n >= 0;
     row->ticks = s.ticks;
+#if defined(WW_ALERT_FLICK)
+    row->flick_rain = s.rain_flick;
+#endif
     if (n < 0) {
         // Nothing can draw here: give the glyphs back now rather than at teardown.
         status_on_demand_release(row);
@@ -293,6 +325,10 @@ uint16_t status_on_demand_fold(StatusOnDemandRow *row, uint16_t sig, int bar,
                          rain ? s.rain.bucket : 0, text ? s.rain.mins : 0,
                          (uint8_t)(text && s.rain.raining), s.key[OD_MOON], s.moon_day };
     sig = sig_fold(sig, live, sizeof(live));
+#if defined(WW_ALERT_FLICK)
+    // emery: what a flick left of the rain alert, which its numbers can't always tell.
+    sig = sig_fold(sig, &s.rain_flick, 1);
+#endif
     return sig_fold(sig, s.bytes, (size_t)n);
 }
 

@@ -13,6 +13,13 @@ cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK test/c/layout_test.c s
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY test/c/layout_test.c src/c/windows/layout.c -o build/host/layout_test_emery
 build/host/layout_test "${1:-}"
 build/host/layout_test_emery "${1:-}"
+# The big alerts' flick (emery, WW_ALERT_FLICK): its router (layout.h flick_route) beside the
+# gate it extends, and its store (appendix/alert_flick.c), built as emery's are.
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/alert_flick_test.c src/c/windows/layout.c \
+   src/c/appendix/alert_flick.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
+   src/c/appendix/status_line.c src/c/appendix/status_row_layout.c -o build/host/alert_flick_test
+build/host/alert_flick_test
 # The phone's fit check (view-cycle.js stackNeed) must measure every custom shape exactly as
 # the watch's layout engine lays it out, and the settings page's pictures of the watch
 # (view-cycle.js stackLayout) must put every band where the engine does: dump the engine's
@@ -272,9 +279,10 @@ build/host/hatch_seam_test
 # force -DPBL_HEALTH everywhere else.
 cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test
 build/host/status_bar_test
-# emery: bars 4 to 6 are three more of them (STATUS_BAR_COUNT == 6).
-cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DPBL_PLATFORM_EMERY test/c/status_bar_test.c \
-   src/c/layers/status_bar.c -o build/host/status_bar_test_emery
+# emery: bars 4 to 6 are three more of them (STATUS_BAR_COUNT == 6), and a flick reaches the big
+# alerts the visible ones show (WW_ALERT_FLICK, with the countdowns it needs).
+cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DPBL_PLATFORM_EMERY -DWW_COUNTDOWNS \
+   -DWW_ALERT_FLICK test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_emery
 build/host/status_bar_test_emery
 cc -std=c11 -Wall -Wextra -Werror -Itest/c/stub -Isrc -DPBL_PLATFORM_APLITE \
    test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_aplite
@@ -377,6 +385,14 @@ build/host/status_line_persist_test_emery
 cc $CFLAGS test/c/status_line_persist_test.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
    src/c/appendix/status_line.c -o build/host/status_line_persist_test
 build/host/status_line_persist_test
+# What a flick left of the big alerts, through a relaunch (emery, WW_ALERT_FLICK): slot 69, read
+# back as written, another size read as nothing, change gating, and absent while nothing is left.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_ON_DEMAND -DWW_COUNTDOWNS -DWW_VIEW_CYCLE \
+   -DWW_ALERT_FLICK test/c/alert_flick_persist_test.c src/c/appendix/persist.c \
+   src/c/appendix/persist_store.c src/c/appendix/status_line.c src/c/appendix/alert_flick.c \
+   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_row_layout.c \
+   -o build/host/alert_flick_persist_test
+build/host/alert_flick_persist_test
 # persist_store.c's RAM copy of the store (emery only): a key's second read costs no flash
 # call, absent keys too, and every write keeps the copy exact. Built again with an arena the
 # test fills, so the way back to the flash runs too.

@@ -135,6 +135,35 @@ int16_t status_slot_placed_w(const StatusSlotPlace *place, const StatusSlotMeasu
 void status_slot_ink(const StatusSlotPlace *place, const StatusSlotMeasure *m,
                      int16_t *lo, int16_t *hi);
 
+// A countdown alert a flick shrank to its icon (alert_flick.h) where it would stand in for its
+// slot leads the slot's own content (status_row.c, emery): the width it adds to the slot's icon,
+// its icon `cd_icon_w`, and the gap to the slot's own icon (`own_icon_w`) where it has one. Without
+// one, the group's own gap parts the lead from the text (status_group_w). 0 without an icon.
+static inline int16_t status_slot_lead_w(int16_t cd_icon_w, int16_t own_icon_w) {
+    if (cd_icon_w <= 0) { return 0; }
+    return (int16_t)(cd_icon_w + (own_icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0));
+}
+
+// A placed slot whose icon a shrunk countdown's leads (`lead_w` of `m`'s icon,
+// status_slot_lead_w) as it is without the lead, into `own_place` and `own_m`: where its own
+// content starts, its own icon or else its text, and its own measure. The slot's highlight box
+// holds only that, so status_slot_ink of them cuts it. False where the slot shows nothing of its
+// own.
+static inline bool status_slot_own_part(const StatusSlotPlace *place, const StatusSlotMeasure *m,
+                                        int16_t lead_w, StatusSlotPlace *own_place,
+                                        StatusSlotMeasure *own_m) {
+    *own_place = *place;
+    *own_m = *m;
+    if (lead_w <= 0) { return true; }
+    own_m->icon_w = (int16_t)(m->icon_w - lead_w);
+    if (own_m->icon_w > 0) {
+        own_place->icon_x = (int16_t)(place->icon_x + lead_w);
+        return true;
+    }
+    own_place->icon_x = place->text_x;
+    return place->text_visible;
+}
+
 // Vertical extent (top edge + height) of a slot's threshold-highlight box.
 typedef struct {
     int16_t y;

@@ -14,6 +14,9 @@ require('../../../src/pkjs/lib/color.js');
 require('../../../src/pkjs/config-ui/lib/show-when.js');
 require('../../../src/pkjs/config-ui/lib/engine.js');
 require('../../../src/pkjs/config-ui/lib/ui.js');
+// The Alerts tab's resolvers, which the page loads ahead of the countdowns' (blocks.js requires
+// alerts-page.js): After a flick's hint is the rain alert's and a countdown's (alertFlickHint).
+require('../../../src/pkjs/page/settings/blocks.js');
 const page = require('../../../src/pkjs/page/alerts/countdown-page.js');
 const countdownSchema = require('../../../src/pkjs/page/alerts/countdown-schema.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
@@ -613,7 +616,7 @@ test('the countdowns\' own settings are the schema\'s: the list and each kind\'s
   assert.ok(stored.has(settings.LIST_KEY));
   for (const kind of plugins.KINDS) { assert.ok(stored.has(settings.keyOf(kind.id)), kind.id); }
   for (const key of stored) {
-    assert.ok(!/^countdown[A-Z]\w*(Replace|Lead|WhileOn|Check|Every|From\d|To\d|CountTo|Seconds|Bold)$/.test(key),
+    assert.ok(!/^countdown[A-Z]\w*(Replace|Lead|WhileOn|Check|Every|From\d|To\d|CountTo|Seconds|Bold|Flick)$/.test(key),
       key + ' is page-only');
   }
   assert.ok(!stored.has(countdownSchema.ADD_KEY));

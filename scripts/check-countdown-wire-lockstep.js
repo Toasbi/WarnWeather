@@ -43,6 +43,7 @@ const int = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1));
 
 const E = String.fromCharCode(wire.ELASTIC);
 const SECONDS = Object.keys(wire.SECONDS);
+const FLICKS = [null].concat(Object.keys(wire.FLICKS));
 const WORDS = ['Tea', 'Dentist', 'Bus 12', 'Zürich HB', 'Café', '€5', '漢字', 'Train 😀', 'ok', ' '];
 
 /**
@@ -89,8 +90,8 @@ function goodEntry() {
   const until = random() < 0.1 ? 0xFFFFFFFF : from + int(1, 0x7FFFFFF);
   return {
     bar: pick(catalog.ALL_LINES).id, slots: slots(), replace: random() < 0.5, seconds: pick(SECONDS),
-    bold: random() < 0.5, icon: int(0, wire.ICON_MAX), from: from, until: Math.min(until, 0xFFFFFFFF),
-    text: text(Math.min(until, 0xFFFFFFFF))
+    bold: random() < 0.5, on: random() < 0.5, flick: pick(FLICKS), icon: int(0, wire.ICON_MAX), from: from,
+    until: Math.min(until, 0xFFFFFFFF), text: text(Math.min(until, 0xFFFFFFFF))
   };
 }
 
@@ -100,6 +101,7 @@ const SPOILERS = [
   (e) => Object.assign(e, { slots: [] }),
   (e) => Object.assign(e, { slots: [1, 1] }),
   (e) => Object.assign(e, { seconds: 'often' }),
+  (e) => Object.assign(e, { flick: 'hide' }),
   (e) => Object.assign(e, { icon: wire.ICON_MAX + 1 }),
   (e) => Object.assign(e, { until: e.from }),
   (e) => Object.assign(e, { text: 'x'.repeat(wire.TEXT_MAX + 1) }),
@@ -141,7 +143,8 @@ function expected(list) {
 function asDumped(e) {
   const s = [0, 1, 2].map((k) => (k < e.slots.length ? e.slots[k] : -1));
   return [catalog.ALL_LINES.indexOf(catalog.lineById(e.bar)), e.replace ? 1 : 0, wire.SECONDS[e.seconds],
-    e.bold ? 1 : 0, s.join(','), e.icon, e.from, e.until, Buffer.from(e.text, 'utf8').toString('hex')].join(':');
+    e.bold ? 1 : 0, e.on ? 1 : 0, s.join(','), e.flick ? wire.FLICKS[e.flick] : 0, e.icon, e.from, e.until,
+    Buffer.from(e.text, 'utf8').toString('hex')].join(':');
 }
 
 const lists = [];
@@ -162,14 +165,15 @@ for (let n = 0; n < 2000; n++) {
 
 const tuples = lists.map((list) => wire.packEntries(list.map((item) => item.entry)));
 // Tuples the phone never sends, which the watch must refuse: 257 B (an empty entry, then more
-// bytes than an entry holds), a text past its cap, a slot twice, a fourth slot, bit 7 of byte 0.
+// bytes than an entry holds), a text past its cap, a slot twice, an After a flick past Icon (bits
+// 6-7 of byte 1 at 3), on three slots and on one.
 const head = (flags, slots, icon, n) => [flags, slots, icon, 0, 0, 0, 0, 1, 0, 0, 0, n];
 const foreign = [
   head(0, 1, 0, 0).concat(new Array(wire.ENTRIES_MAX_BYTES + 1 - wire.HEAD_BYTES).fill(0x41)),
   head(0, 1, 0, wire.TEXT_MAX + 1).concat(new Array(wire.TEXT_MAX + 1).fill(0x41)),
   head(0, 1 | (1 << 2), 0, 0),
-  head(0, 1 | (2 << 2) | (3 << 4) | (1 << 6), 0, 0),
-  head(0x80, 1, 0, 0)
+  head(0, 1 | (2 << 2) | (3 << 4) | (3 << wire.FLICK_SHIFT), 0, 0),
+  head(wire.ON, 1 | (3 << wire.FLICK_SHIFT), 0, 0)
 ];
 
 const input = tuples.concat(foreign).map((t) => Buffer.from(t).toString('hex')).join('\n') + '\n';

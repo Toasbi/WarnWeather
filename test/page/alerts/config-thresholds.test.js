@@ -1879,14 +1879,17 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
   // Then whether it takes the place of the slot on its side (the owner's, 2026-11-14).
   assert.equal(s.items[8].messageKey, 'rainAlertReplacesSlot');
   assert.equal(s.items[8].type, 'toggle');
+  // Then, where big alerts answer a flick, what a flick does to its Text look (docs/adr/0012).
+  assert.equal(s.items[9].messageKey, 'rainAlertFlick');
+  assert.equal(s.items[9].type, 'segmented');
   // Last, the text's own Bold, shown while the Look prints text and muted while Bold values
   // decides for every alert.
-  assert.deepEqual(s.items[9], {
+  assert.deepEqual(s.items[10], {
     type: 'segmented', messageKey: 'rainAlertBold', label: 'Bold', hint: 'Applies to the rain alert’s text.',
     defaultValue: 'off', options: [['Off', 'off'], ['Always', 'always']],
     disabledWhen: { key: 'statusBoldAll', in: ['off', 'all'] }, showWhen: { key: 'rainAlertDisplay', ne: 'icon' }
   });
-  assert.equal(s.items.length, 10);
+  assert.equal(s.items.length, 11);
 });
 
 // The rain alert's text and the Battery's value bold by their own rows, like a slot's Bold: the

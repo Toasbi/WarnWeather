@@ -35,3 +35,15 @@ void rain_countdown_refresh(time_t now);
 // self-heal rescan the moment a cached segment ends, to chain to the next segment in
 // the same data.
 bool rain_countdown_get(RainCountdown *rc, time_t now);
+
+#if defined(WW_ALERT_FLICK)
+// emery: the spell of rain the alert is for at `now`, the cached segment, from `*start` to `*end`
+// (seconds since the epoch, UTC): what a flick shrinks or dismisses the rain alert for
+// (appendix/alert_flick.h). False for none.
+bool rain_countdown_spell(time_t now, uint32_t *start, uint32_t *end);
+
+// emery: what a flick left of the rain alert follows its spell as the cached segment stands at
+// `now` (alert_flick_rain_seen), in RAM: the minute tick calls it, and every rescan ends in it.
+// Returns whether the store changed.
+bool rain_countdown_follow(time_t now);
+#endif

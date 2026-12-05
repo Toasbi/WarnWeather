@@ -44,6 +44,15 @@ test('the layout and its limits are countdown.h\'s', () => {
   assert.equal(wire.TEXT_MAX, cDefine(countdownH, 'COUNTDOWN_TEXT_MAX'));
   assert.equal(wire.REPLACE, cDefine(countdownH, 'COUNTDOWN_REPLACE'));
   assert.equal(wire.BOLD, cDefine(countdownH, 'COUNTDOWN_BOLD'));
+  assert.equal(wire.ON, cDefine(countdownH, 'COUNTDOWN_ON'));
+  assert.equal(wire.FLICK_SHIFT, cDefine(countdownH, 'COUNTDOWN_FLICK_SHIFT'));
+  assert.equal(wire.FLICKS.keep, cEnum(countdownH, 'COUNTDOWN_FLICK_KEEP'));
+  assert.equal(wire.FLICKS.icon, cEnum(countdownH, 'COUNTDOWN_FLICK_ICON'));
+  assert.equal(cEnum(countdownH, 'COUNTDOWN_FLICK_NONE'), 0, 'no big alert sends 0');
+  assert.deepEqual(Object.keys(wire.FLICKS), ['keep', 'icon']);
+  // Bits 6-7 of byte 1, read by countdown_flick: the slots' three codes end at bit 5.
+  assert.match(countdownH, /return \(uint8_t\)\(e->slots >> COUNTDOWN_FLICK_SHIFT\);/);
+  assert.equal(wire.FLICK_SHIFT, 2 * 3);
   assert.equal(wire.ELASTIC, cDefine(countdownH, 'COUNTDOWN_ELASTIC'));
   assert.equal(wire.SECONDS_TEXT_MAX, cDefine(countdownH, 'COUNTDOWN_SECONDS_TEXT_MAX'));
   assert.equal(wire.SECONDS.never, cEnum(countdownH, 'COUNTDOWN_SECONDS_NEVER'));
@@ -84,6 +93,14 @@ test('an entry\'s head and text, byte by byte', () => {
   assert.equal(flags[0], 6 | (2 << 4) | wire.BOLD);
   assert.equal(flags[1], 3 | (2 << 2) | (1 << 4));
   assert.equal(wire.entryBytes(entry({ seconds: 'never', replace: false }))[0], 2);
+  // An event's window while it's on, and After a flick on top of the slots.
+  assert.equal(wire.entryBytes(entry({ on: true }))[0], 2 | wire.REPLACE | (1 << 4) | wire.ON);
+  assert.equal(wire.entryBytes(entry({ on: false }))[0] & wire.ON, 0);
+  assert.equal(wire.entryBytes(entry({ flick: 'keep' }))[1], 2 | (1 << 2) | (1 << 6));
+  assert.equal(wire.entryBytes(entry({ flick: 'icon' }))[1], 2 | (1 << 2) | (2 << 6));
+  assert.equal(wire.entryBytes(entry({ flick: null }))[1], 2 | (1 << 2), 'no big alert');
+  assert.equal(wire.entryBytes(entry({ bar: 'bar6', slots: [2, 1, 0], flick: 'icon' }))[1],
+    3 | (2 << 2) | (1 << 4) | (2 << 6), 'three slots and Icon');
   // Each line's place.
   catalog.ALL_LINES.forEach((line, i) => {
     assert.equal(wire.entryBytes(entry({ bar: line.id }))[0] & 7, i, line.id);
@@ -136,6 +153,9 @@ test('an entry the watch would refuse, or never show, is none', () => {
   none({ slots: 'left' }, 'no list');
   none({ seconds: 'sometimes' }, 'no Show seconds');
   none({ seconds: 'toString' }, 'an inherited name');
+  none({ flick: 'hide' }, 'no After a flick');
+  none({ flick: 'toString' }, 'an inherited After a flick');
+  none({ flick: 3 }, 'a code, not a setting');
   none({ icon: -1 }, 'below the icons');
   none({ icon: wire.ICON_MAX + 1 }, 'past the icons');
   none({ icon: 1.5 }, 'no icon id');

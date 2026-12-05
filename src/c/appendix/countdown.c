@@ -22,18 +22,18 @@ bool countdown_next(const uint8_t *blob, size_t len, size_t *off, CountdownEntry
     const uint8_t *p = blob + at;
     const uint8_t n = p[11];
     if (n > COUNTDOWN_TEXT_MAX || at + COUNTDOWN_HEAD_BYTES + n > len) { return false; }
-    if ((p[0] & 0x80u) || ((p[0] >> 4) & 3u) > COUNTDOWN_SECONDS_ALWAYS
-            || p[2] > STATUS_ICON_MAX) {
+    if (((p[0] >> 4) & 3u) > COUNTDOWN_SECONDS_ALWAYS || p[2] > STATUS_ICON_MAX
+            || (p[1] >> COUNTDOWN_FLICK_SHIFT) > COUNTDOWN_FLICK_ICON) {
         return false;
     }
-    // The slot list: codes, each slot once, then zeros. Bits 6-7 would be a fourth slot.
+    // The slot list: codes, each slot once, then zeros. Bits 6-7 are After a flick.
     uint8_t seen = 0;
     bool ended = false;
-    for (int k = 0; k < 4; k++) {
+    for (int k = 0; k < 3; k++) {
         const int code = (p[1] >> (2 * k)) & 3;
         if (!code) {
             ended = true;
-        } else if (ended || k == 3 || ((seen >> code) & 1u)) {
+        } else if (ended || ((seen >> code) & 1u)) {
             return false;
         } else {
             seen |= (uint8_t)(1u << code);
@@ -69,13 +69,16 @@ bool countdown_at(const uint8_t *blob, size_t len, int index, CountdownEntry *ou
     return false;
 }
 
-void countdown_place(const uint8_t *blob, size_t len, uint8_t bar, uint32_t now,
+void countdown_place(const uint8_t *blob, size_t len, uint8_t bar, uint32_t now, uint32_t skip,
                      CountdownRow *out) {
     memset(out, 0, sizeof(*out));
     size_t off = 0;
     CountdownEntry e;
     for (int i = 1; countdown_next(blob, len, &off, &e); i++) {
-        if (countdown_bar(&e) != bar || !countdown_shows(&e, now)) { continue; }
+        if (countdown_bar(&e) != bar || !countdown_shows(&e, now)
+                || (i <= 32 && ((skip >> (i - 1)) & 1u))) {
+            continue;
+        }
         for (int k = 0, s; (s = countdown_slot(e.slots, k)) >= 0; k++) {
             if (!out->held[s]) {
                 out->held[s] = (uint8_t)i;
@@ -129,7 +132,10 @@ uint8_t countdown_fit(const CountdownRow *row, int16_t content_w, StatusSlotMeas
     for (uint8_t done = 0;;) {
         int c = -1;
         for (int i = 0; i < 3; i++) {
-            if (row->held[i] > done && (c < 0 || row->held[i] < row->held[c])) { c = i; }
+            if (row->held[i] > done && !((row->shrunk >> i) & 1u)
+                    && (c < 0 || row->held[i] < row->held[c])) {
+                c = i;
+            }
         }
         if (c < 0) { return took; }
         done = row->held[c];

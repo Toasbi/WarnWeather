@@ -248,6 +248,35 @@ test('bars 4 to 6\'s On demand cells: CLAY_OD_EXTRA_UINT8 on a known emery alone
   assert.equal(blob.slice(statusWire.ON_DEMAND_OFFSET).filter(Boolean).length, 0);
 });
 
+test('the rain alert\'s After a flick rides bit 6 of the Rain item\'s extra byte: Icon with the Text look alone', () => {
+  const rain = OD.itemIndex('rain');
+  const bit = statusWire.OD_EXTRA_RAIN_FLICK_ICON_BIT;
+  const flickBits = (over) => statusWire.buildExtraCells(Object.assign({}, NOTHING_PLACED, over), EMERY)
+    .map((b, i) => [i, b & 0xC0]).filter((p) => p[1]);
+  assert.deepEqual(flickBits({ rainAlertFlick: 'icon' }), [[rain, bit]], 'Icon, the look Text by default');
+  assert.deepEqual(flickBits({ rainAlertFlick: 'icon', rainAlertDisplay: 'text' }), [[rain, bit]]);
+  assert.deepEqual(flickBits({}), [], 'Keep by default');
+  assert.deepEqual(flickBits({ rainAlertFlick: 'keep' }), []);
+  assert.deepEqual(flickBits({ rainAlertFlick: 'bogus' }), [], 'anything else reads as Keep');
+  ['icon', 'minutes'].forEach((look) => assert.deepEqual(flickBits({ rainAlertFlick: 'icon', rainAlertDisplay: look }),
+    [], 'no big alert with the ' + look + ' look'));
+  // On top of the Rain item's cells: bar 4 right, bar 6 left.
+  const S = placeOn(placeOn(Object.assign({}, NOTHING_PLACED, oneScreen('bar4', { viewLower0: 'bar6' }), {
+    statusBar4Made: true, statusBar6Made: true }), 'bar4', 'right', ['rain']), 'bar6', 'left', ['rain']);
+  const cells = statusWire.buildExtraCells(S, EMERY);
+  assert.equal(cells[rain], 2 | (1 << 4));
+  const icon = statusWire.buildExtraCells(Object.assign({}, S, { rainAlertFlick: 'icon' }), EMERY);
+  assert.equal(icon[rain], 2 | (1 << 4) | bit);
+  assert.deepEqual(icon.map((b, i) => (i === rain ? b & ~bit : b)), cells, 'every other bit as it was');
+  assert.equal(buildClayPayload(Object.assign({}, S, { rainAlertFlick: 'icon' }), { platform: 'emery' }, NOW)
+    .CLAY_OD_EXTRA_UINT8[rain], 2 | (1 << 4) | bit);
+  // The thresholds blob, every watch's, is the same either way.
+  assert.deepEqual(statusWire.buildSettingsBlob(Object.assign({}, S, { rainAlertFlick: 'icon' }), EMERY),
+    statusWire.buildSettingsBlob(S, EMERY));
+  assert.equal(renderSignature(Object.assign({}, S, { rainAlertFlick: 'icon' }), { platform: 'emery' }),
+    renderSignature(S, { platform: 'emery' }), 'it rides Clay: no fetch');
+});
+
 test('on-demand.js: a bar 4 to 6 exists where a screen shows it, so an item placed there alone is placed', () => {
   const S = placeOn(Object.assign({}, NOTHING_PLACED, oneScreen('bar4'), { statusBar4Made: true }),
     'bar4', 'right', ['uv']);

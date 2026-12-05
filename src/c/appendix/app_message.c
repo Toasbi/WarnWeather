@@ -857,20 +857,20 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
 #if defined(WW_RAIN_RADAR)
         rain_radar_layer_refresh();
 #endif
-        // Any bar with the Rain item derives it from the countdown rescanned above —
-        // the strip (right by default) and any band bar the user gave it. They
-        // refresh for the rescan here —
-        // unless an earlier block already refreshed them AFTER that rescan and they
-        // therefore already carry the fresh countdown. Both do: the config block's
-        // whole-window refresh, and the status block's refresh of every bar plus the
-        // strip. Nothing a row reads is produced in between
-        // (rain_radar_layer_refresh() above is only a layer_mark_dirty), so a second
-        // pass would re-run a full three-slot persist read per row for an identical
-        // picture.
+        // Any bar with the Rain item derives it from the countdown rescanned above: the strip
+        // (right by default) and any band bar the user gave it refresh for the rescan here,
+        // unless an earlier block already refreshed them AFTER that rescan, as the config
+        // block's whole-window refresh and the status block's refresh of every bar and the
+        // strip do. Nothing a row reads is produced in between (rain_radar_layer_refresh()
+        // above is only a layer_mark_dirty), so a second pass would re-run a full three-slot
+        // persist read per row for an identical picture.
         if (!config_dirty && !status_dirty) {
             top_status_layer_refresh();
 #if defined(WW_ON_DEMAND)
             status_bar_tick();
+#endif
+#if defined(WW_ALERT_FLICK)
+            main_window_bars_changed();   // emery: the rain alert's flick (alert_flick.h)
 #endif
         }
 #if defined(WW_RAIN_RADAR)

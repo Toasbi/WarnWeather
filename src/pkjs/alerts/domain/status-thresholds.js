@@ -666,9 +666,12 @@
    * tick (on-demand.js placedAnywhere(settings, 'rain', env)), and radar mode 'off'
    * silencing it is the Clay packer's fold (clay-payload.js). Its own Bold row
    * (rainAlertBold) is Off unless stored Always; whether the text prints bold is that row
-   * under Bold values (printsBold).
+   * under Bold values (printsBold). Its After a flick (rainAlertFlick, Pebble Time 2) is
+   * 'icon' only where stored so, else 'keep'; it acts only while the look is Text, the look
+   * in which the rain alert is a big alert (docs/adr/0012-big-alerts-answer-a-flick.md).
    * @param {Object} settings Clay settings blob
-   * @returns {{look: string, horizonMin: number, replacesSlot: boolean, bold: boolean}}
+   * @returns {{look: string, horizonMin: number, replacesSlot: boolean, bold: boolean,
+   *   flick: string}}
    */
   function rainAlert(settings) {
     var s = settings || {};
@@ -678,7 +681,8 @@
       look: Object.prototype.hasOwnProperty.call(RAIN_DISPLAY, look) ? look : 'text',
       horizonMin: isNaN(horizon) ? RAIN_HORIZON_DEFAULT_MIN : horizon,
       replacesSlot: s.rainAlertReplacesSlot !== false,
-      bold: s.rainAlertBold === 'always'
+      bold: s.rainAlertBold === 'always',
+      flick: s.rainAlertFlick === 'icon' ? 'icon' : 'keep'
     };
   }
 

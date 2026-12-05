@@ -42,6 +42,7 @@ Features marked * depend on your watch model.
 Icons at the edge of a status bar that appear only when something needs your attention:
 
 - Rain on its way, with a countdown
+- A flick that shrinks a big alert, like the rain alert's text or your next event, to its icon if you like, and two flicks in a row that dismiss it until the next one. On the Pebble Time 2
 - Wind, gusts, UV index, air quality and pollen above your warn level, today or tomorrow
 - Low battery, Bluetooth lost, quiet time and battery saver hours
 - The moon at full moon, new moon or every day, with a mark the day before if you like

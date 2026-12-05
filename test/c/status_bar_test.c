@@ -3,9 +3,12 @@
 // which pinned the same lifecycle twice and (because the radar copy had no test at
 // all) missed the missing-accessor bug that collapse fixes.
 //
-// Built TWICE by scripts/test-c.sh:
+// Built THREE times by scripts/test-c.sh:
 //   - evolving:  -DPBL_HEALTH -DWW_RAIN_RADAR -DWW_ON_DEMAND => STATUS_BAR_COUNT == 3,
 //                plus the minute tick (status_bar_tick)
+//   - emery:     the same, with -DPBL_PLATFORM_EMERY and the countdowns and the After a
+//                flick it has            => STATUS_BAR_COUNT == 6, and what a flick
+//                reaches (status_bar_flick_shown)
 //   - aplite:    none of the three               => STATUS_BAR_COUNT == 1, no tick
 // The second build is what pins the compact-enum contract: it is the only place a
 // stray unguarded STATUS_BAR_RADAR / STATUS_BAR_HEALTH becomes a compile error,
@@ -184,6 +187,22 @@ static bool s_ticks[STATUS_LINE_COUNT];
 
 bool status_row_ticks(const StatusRow *row) {
     return row && s_ticks[row->line_id];
+}
+#endif
+
+#if defined(WW_COUNTDOWNS)
+bool status_row_counts_seconds(const StatusRow *row) {
+    (void) row;
+    return false;
+}
+#endif
+
+#if defined(WW_ALERT_FLICK)
+// Each line's big alerts (status_row_flick_shown), as its last refresh found them.
+static uint32_t s_flick[STATUS_LINE_COUNT];
+
+uint32_t status_row_flick_shown(const StatusRow *row) {
+    return row ? s_flick[row->line_id] : 0;
 }
 #endif
 
@@ -743,6 +762,34 @@ static void unused_bars_are_never_read(void) {
 }
 #endif
 
+#if defined(WW_ALERT_FLICK)
+// emery: a flick reaches the big alerts the VISIBLE bars show (status_row_flick_shown), the
+// countdowns' bits and the rain alert's together; a bar the view on screen hides adds none.
+static void flick_reaches_the_visible_bars(void) {
+    Layer parent = {0};
+    s_refresh_changed = true;
+    memset(s_flick, 0, sizeof(s_flick));
+    ViewSpec spec = spec_of(2, STATUS_SRC_BAR4, STATUS_SRC_BAR6, LAYOUT_TIER_FULL);
+    MainLayout L = layout_of(GRect(0, 4, 200, 24), GRect(0, 120, 200, 24));
+    status_bar_create_all(&parent, &spec, &L);
+    status_bar_apply_view(&spec, &L);
+    expect_int("flick.none", (int) status_bar_flick_shown(), 0);
+    s_flick[STATUS_LINE_BAR4] = 1u << 2;
+    s_flick[STATUS_LINE_BAR6] = STATUS_ROW_FLICK_RAIN | (1u << 5);
+    s_flick[STATUS_LINE_BAR5] = 1u << 7;                           // hidden on this view
+    s_flick[STATUS_LINE_FORECAST] = STATUS_ROW_FLICK_RAIN_SHRINKS;   // and this bar too
+    expect_int("flick.visible_bars",
+               status_bar_flick_shown() == ((1u << 2) | (1u << 5) | STATUS_ROW_FLICK_RAIN), 1);
+    // The next view shows the other two.
+    ViewSpec five = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_BAR5, LAYOUT_TIER_FULL);
+    status_bar_apply_view(&five, &L);
+    expect_int("flick.next_view",
+               status_bar_flick_shown() == ((1u << 7) | STATUS_ROW_FLICK_RAIN_SHRINKS), 1);
+    status_bar_destroy_all();
+    memset(s_flick, 0, sizeof(s_flick));
+}
+#endif
+
 // The compact enum is the whole aplite story: without radar and health there is
 // exactly ONE bar, and every loop in status_bar.c folds to today's single-row code.
 static void bar_count_matches_platform(void) {
@@ -779,6 +826,9 @@ int main(void) {
 #endif
 #if defined(WW_VIEW_CYCLE)
     unused_bars_are_never_read();
+#endif
+#if defined(WW_ALERT_FLICK)
+    flick_reaches_the_visible_bars();
 #endif
     if (s_failures) {
         printf("%d status_bar failure(s)\n", s_failures);

@@ -11722,6 +11722,36 @@
               },
               {
                 "type": "segmented",
+                "messageKey": "rainAlertFlick",
+                "label": "After a flick",
+                "defaultValue": "keep",
+                "options": [
+                  [
+                    "Keep",
+                    "keep"
+                  ],
+                  [
+                    "Icon",
+                    "icon"
+                  ]
+                ],
+                "hintFrom": {
+                  "resolver": "alertFlickHint"
+                },
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "alertFlick"
+                    },
+                    {
+                      "key": "rainAlertDisplay",
+                      "eq": "text"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "segmented",
                 "messageKey": "rainAlertBold",
                 "label": "Bold",
                 "hint": "Applies to the rain alert’s text.",
@@ -14028,6 +14058,45 @@
                     "key": "@",
                     "what": "end"
                   }
+                }
+              },
+              {
+                "type": "segmented",
+                "uiOnly": true,
+                "messageKey": "@Flick",
+                "label": "After a flick",
+                "defaultValue": "keep",
+                "options": [
+                  [
+                    "Keep",
+                    "keep"
+                  ],
+                  [
+                    "Icon",
+                    "icon"
+                  ]
+                ],
+                "hintFrom": {
+                  "resolver": "alertFlickHint"
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "flick"
+                },
+                "showWhen": {
+                  "all": [
+                    {
+                      "when": "countdownHas",
+                      "args": {
+                        "key": "@",
+                        "what": "flick"
+                      }
+                    },
+                    {
+                      "env": "alertFlick"
+                    }
+                  ]
                 }
               },
               {

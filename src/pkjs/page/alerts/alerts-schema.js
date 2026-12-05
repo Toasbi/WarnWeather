@@ -132,7 +132,8 @@ function rainRadarOffNote() {
 /**
  * The rain alert's sheet (sheetId alertRain), opened from the Rain row in the Alerts tab's
  * Weather alerts card: its Shows on grid and notes, the radar-off box, then its Alert card:
- * the time window, the Look, Replaces the slot and the Bold row. It has no switch: a tick in its Shows on grid is the
+ * the time window, then the Look, Replaces the slot, where big alerts answer a flick After a
+ * flick, and the Bold row. It has no switch: a tick in its Shows on grid is the
  * switch. The time window is set here alone (the owner, 2026-10-02: the old Radar tab's
  * copy went, "Alerts is enough"). The look's
  * and the window's defaults are the contract's (status-thresholds.js rainAlert), so the
@@ -193,6 +194,19 @@ function rainAlertSheet() {
                 'true': 'The rain alert takes the place of the status slot on its side while it shows.',
                 'false': 'The rain alert sits beside the status slot on its side, which makes room only when the bar is full.'
             }
+        }, {
+            // What a flick does to the rain alert while its Text look makes it a big alert
+            // (docs/adr/0012-big-alerts-answer-a-flick.md), on a watch whose big alerts answer one.
+            // It rides the Rain item's byte in CLAY_OD_EXTRA_UINT8 (status-wire.js
+            // OD_EXTRA_RAIN_FLICK_ICON_BIT); the default is the contract's (status-thresholds.js
+            // rainAlert). The hint is a countdown's too (alerts-page.js alertFlickHint).
+            type: 'segmented',
+            messageKey: 'rainAlertFlick',
+            label: 'After a flick',
+            defaultValue: STATUS_THRESHOLDS.rainAlert(null).flick,
+            options: gates.ALERT_FLICK_OPTIONS,
+            hintFrom: {resolver: 'alertFlickHint'},
+            showWhen: {all: [gates.ALERT_FLICK_WHEN, {key: 'rainAlertDisplay', eq: 'text'}]}
         }, alertBoldRow('rainAlertBold', STATUS_THRESHOLDS.rainAlert(null).bold ? 'always' : 'off',
             'Applies to the rain alert’s text.', {key: 'rainAlertDisplay', ne: 'icon'})])
     };

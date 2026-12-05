@@ -14,6 +14,11 @@ static void init() {
     MEMORY_LOG_HEAP("boot");
     app_message_init();
     config_load();
+#if defined(WW_ALERT_FLICK)
+    // emery: what a flick left of the big alerts until the next one, before the rescan below
+    // follows the rain alert's spell and the bars first draw them (appendix/alert_flick.h).
+    persist_get_alert_flick(alert_flick_live());
+#endif
     // Prime the rain countdown's segment cache from the persisted radar before the
     // window loads, so every status row's first refresh finds it: each bar's Rain item
     // reads that cache, and after boot only a radar payload rescans it (app_message.c).

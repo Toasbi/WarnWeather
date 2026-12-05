@@ -1,0 +1,120 @@
+# Big alerts answer a flick
+
+On the Pebble Time 2 an alert whose text takes a lot of room answers a wrist flick. With its After
+a flick set to Icon, the flick that would switch screens shrinks it to its icon until the next
+one; with Keep that flick switches screens as before. Two flicks in a row dismiss it until the
+next one, three with Double flick on. The watch decides on its own clock and keeps what a flick
+left in one persist slot; the wire carries 0 B more.
+
+## Context
+
+- The owner, 2026-12-05: "Hide leaves After a flick: Keep, Icon. Two flicks in a row dismiss a
+  big alert until the next one; 3 with Double flick on." Before that: dismiss an alert with a
+  double or triple flick, only for the alerts that take a lot of space, like the calendar and the
+  rain alert's full text.
+- A flick switches screens (`layout.h` `view_flick_accept`): a callback within 500 ms of the last
+  accepted one is the same flick, and with Double flick a flick arms and the next one within 3 s
+  switches. A face of one screen takes no tap events (`view_cycle_flickable`).
+- A countdown alert's entry has a 12 B head (ADR 0010). Byte 1 had two bits to spare: its fourth
+  slot code was never read (`countdown_slot` reads three). Byte 0's bit 7 was free.
+- The rain alert's look and Replaces the slot ride the thresholds blob (byte 34). A change to the
+  Bold settings built beside this one takes the last free bits there, byte 34 bit 7 and byte 35
+  bit 7. The Clay bundle is sized at aplite's 536 B inbox with a 10 B headroom floor
+  (`test/repo/inbox-size.test.js`). Only a known emery's bundle carries `CLAY_OD_EXTRA_UINT8`,
+  bars 4 to 6's On demand cells, one byte for each item, whose bit 6 nothing read.
+- The phone side may be stopped or away when the user flicks, so only the watch can answer.
+- Emery has 128 KB of app RAM. The 64 KB watches have 384 B (basalt) to 1,128 B (diorite, flint)
+  under their image ceilings (`mise check-64k-size`), and none of them shows countdowns yet (ADR
+  0010's amendment of 2026-11-29).
+
+## Decision
+
+- **Big alerts.** A countdown whose text names something, an event, a train's destination or a
+  parcel's sender (`countdown-plugins.js` `flick`: Calendar, Countdowns, Flights, Swiss Trains,
+  StroyCommute, La Liga Scores and Inpostor), while its card prints its text; and the rain alert
+  while its Look is Text. The timers ("24'") and Tide and UK Grid ("High 1h20'") name nothing,
+  and a card of its icon alone is small already: none of them is a big alert, nor the rain
+  alert's other looks, the metric alerts or the battery's.
+- **After a flick: Keep or Icon**, Keep by default. A countdown keeps it as the 13th field of its
+  packed setting ('' Keep, 'i' Icon). The rain alert keeps `rainAlertFlick`. The settings page
+  shows the row only on emery (`platform.js` `env.alertFlick`), in the rain alert's dialog after
+  Replaces the slot while its Look is Text, and in a big alert's countdown dialog, last in Show
+  when. Its hint says what a flick does, with Double flick on or off.
+- **The router** (`layout.h` `flick_route`, pure and host-tested) takes the place of
+  `view_flick_accept` on emery and keeps its debounce and pairing. The flick, or Double flick's
+  pair, that would switch screens shrinks the big alerts set to Icon that still show in full, and
+  the screen stays; with none to shrink it switches screens. The next flick within 3 s of that
+  action dismisses every big alert that showed at it, whatever shows by then. It doesn't switch
+  back: under Keep the screen the first flick brought stays. A flick after a dismissal starts
+  afresh, and with no big alert on screen every flick is `view_flick_accept`'s.
+- **Who answers.** The bars on screen report the big alerts they show as of their last refresh
+  (`status_row_flick_shown`: a bit for each countdown entry, two for the rain alert), gathered
+  over the visible bars and the strip. The window holds the tap service while one shows, even on
+  a face of one screen (`view_flick_wanted`), and takes a snapshot of them at each action
+  (`alert_flick_snap`), which the dismissing flick acts on.
+- **What a flick left** (`appendix/alert_flick.{h,c}`): a 56 B store, one copy in RAM, saved
+  where it changed in persist slot 69 (`ALERT_FLICK`, appended) and read at launch, so a
+  dismissed alert stays away through a relaunch.
+  - A countdown alert is its entries' anchor and icon: the event's start for its window while
+    it's on (byte 0 bit 7), else the window's `until`, so the event's two windows are one alert
+    and the next event another. Up to 6 records; the one of the earliest anchor gives way when
+    all are taken, and a record goes once no unended entry of the message answers to it. An Icon
+    record reads as in full while the countdown's After a flick is Keep.
+  - The rain alert is a spell of rain: its end and whether it had rained, followed at every rescan
+    of the radar and every minute (`rain_countdown_follow`). A segment that starts before the
+    recorded end is the same spell, unless it had rained and the segment starts later (the rain
+    stopped and comes again); its end is followed. Any other spell clears the state, and with no
+    rain the state stays to the recorded end, then goes.
+- **Wire: 0 B more.** A countdown entry's byte 0 bit 7 is its window while it's on, and byte 1
+  bits 6-7 its After a flick: 0 no big alert, 1 Keep, 2 Icon; the watch refuses 3. The rain
+  alert's Icon is bit 6 of the Rain item's byte in `CLAY_OD_EXTRA_UINT8`, set only with the Text
+  look (`status-wire.js` `OD_EXTRA_RAIN_FLICK_ICON_BIT`); every other watch is never sent the
+  tuple, and draws no After a flick.
+- **How the bars draw them.** A dismissed countdown is left out where the entries are placed, so
+  its slot shows its own text or an entry that waited. A shrunk countdown shows its icon alone
+  where it stood: before the slot's own content where it replaced the slot (or the slot was
+  empty), after the slot's text where it sat beside it. It takes no other slot's room, and no
+  other countdown takes its slot. A shrunk rain alert draws its Icon look and gives the slot on
+  its side back, even with Replaces the slot on; a dismissed one is not shown until the next
+  spell.
+- **Emery only** (`WW_ALERT_FLICK` in `wscript`, which needs `WW_COUNTDOWNS`, `WW_VIEW_CYCLE` and
+  `WW_ON_DEMAND`). The other images stay byte for byte as they were.
+
+Considered and not chosen:
+
+- **Hide as a third choice**: the owner's words leave After a flick with Keep and Icon, and two
+  flicks in a row hide any big alert.
+- **Under Keep, the dismissing flick switches back** to the screen the alert showed on: the owner
+  kept it simple; the screen the first flick brought stays.
+- **The rain alert's bit in the thresholds blob (byte 34 bit 7)**, the first plan: the Bold change
+  takes it, and the blob has no other free bit.
+- **A Clay tuple of its own**: at least 8 B, where one bit of a byte emery is sent already does. A
+  50th blob byte would cost every watch's Clay bundle a byte for a setting only emery reads, and
+  `CLAY_VIEW_RESET_MIN`'s spare bit would put an alert's setting in the screens' word.
+- **Records by entry index**: the phone sends the entries again, in another order and with other
+  windows; the anchor and icon stay the same while the event does.
+- **The 64 KB watches now**: they show no countdowns yet, and the feature costs emery 2.3 KB of
+  image.
+
+## Consequences
+
+- A big alert can be put away for the rest of its event or spell without the phone. A
+  countdown that shows in seconds counts no seconds while shrunk, so its watch wakes less.
+- Two flicks in a row no longer switch screens twice while a big alert shows at the first: the
+  second dismisses it (with Double flick on, the third no longer arms a new pair). The rain
+  alert's Look is Text and After a flick is Keep by default, so this holds on emery with no
+  setting changed.
+- Flash: one persist slot of 56 B, written only when it changed: at a shrink or a dismissal, and
+  when a record goes or the rain spell moves on. Inbox: +0 B on every watch.
+- Image: emery 67,241 B to 69,553 B (+2,312 B: text +2,192, bss +120). Aplite, basalt, diorite
+  and flint unchanged.
+- On emery the tap service is held while a big alert shows, also on a face of one screen, which
+  took no tap events before.
+- Every emery bar reads and signs the extra On demand cells, where the rain alert's After a flick
+  rides, so a change to bars 4 to 6's cells redraws every bar.
+- A second flick within 500 ms is the same flick (the debounce), so two quick flicks read as one.
+- The fixture build's rain twin (`rain_countdown_fixture.c`) has no spell, so a fixture's canned
+  rain alert takes no flick.
+- Telemetry reports the rain alert's After a flick while a bar shows it in its Text look
+  (`rainAlertFlick`), and the choices the countdowns that are big alerts take (`countdownFlicks`),
+  on emery only.

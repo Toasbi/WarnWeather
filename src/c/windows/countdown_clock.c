@@ -1,5 +1,6 @@
 #include <pebble.h>
 #include "countdown_clock.h"
+#include "main_window.h"
 #include "c/appendix/countdown.h"
 #include "c/appendix/persist.h"
 #include "c/layers/status_bar.h"
@@ -24,6 +25,10 @@ static void tick_and_arm(void) {
     status_bar_tick();
     top_status_layer_tick();
     countdown_clock_arm();
+#if defined(WW_ALERT_FLICK)
+    // emery: a big alert that starts or ends at this second takes flicks, or gives them back.
+    main_window_flick_follow();
+#endif
 }
 
 static void fire(void *data) {

@@ -6,6 +6,8 @@
  *    thresholds (the watch levels those kinds itself), every kind's 2-bit bold cell,
  *    the rain alert's look, the On demand Battery item, each paired kind's warn look
  *    and the On demand cells;
+ *  - bars 4 to 6's On demand cells and the rain alert's After a flick (CLAY_OD_EXTRA_UINT8,
+ *    buildExtraCells; the Pebble Time 2's alone);
  *  - the weather kinds' levels (STATUS_LEVELS_UINT8, packWeatherLevels), with the Moon phase
  *    item's moon for the day in the word's spare bits, and the weather alerts' metric entries
  *    (ALERT_ENTRIES_UINT8, bakedAlerts and packAlerts), both judged at weather-bake time.
@@ -232,17 +234,30 @@ function cellBytes(settings, env, bars) {
   return out;
 }
 
+// Bit 6 of the Rain item's byte in CLAY_OD_EXTRA_UINT8: the rain alert's After a flick is
+// Icon (status_threshold.h THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT), set only while its look is
+// Text, the look in which it is a big alert. The tuple goes to the Pebble Time 2 alone, the
+// one watch a flick shrinks or dismisses an alert on (docs/adr/0012-big-alerts-answer-a-flick.md).
+var OD_EXTRA_RAIN_FLICK_ICON_BIT = 0x40;
+
 /**
  * Build the CLAY_OD_EXTRA_UINT8 bytes (layout: status_threshold.h THRESH_OD_EXTRA_BYTES):
  * bars 4 to 6's On demand cells, whose bits the blob's full cell bytes have no room for —
- * one byte per item, bar 4 at bits 0-1, bar 5 at 2-3, bar 6 at 4-5 (bits 6-7 0). A bar
- * that is not made, or that no screen shows, is zeros (sideOf).
+ * one byte per item, bar 4 at bits 0-1, bar 5 at 2-3, bar 6 at 4-5 — and in the Rain item's
+ * bit 6 the rain alert's After a flick (OD_EXTRA_RAIN_FLICK_ICON_BIT); bit 6 of the other
+ * items' bytes and bit 7 of every byte 0. A bar that is not made, or that no screen shows,
+ * is zeros (sideOf).
  * @param {Object} settings Clay settings blob
  * @param {?Object} env platform env (config-ui platform.js computeEnv)
  * @returns {number[]} ITEMS.length bytes
  */
 function buildExtraCells(settings, env) {
-  return cellBytes(settings, env, onDemand.EXTRA_BARS);
+  var cells = cellBytes(settings, env, onDemand.EXTRA_BARS);
+  var rain = rainAlert(settings);
+  if (rain.look === 'text' && rain.flick === 'icon') {
+    cells[onDemand.itemIndex('rain')] |= OD_EXTRA_RAIN_FLICK_ICON_BIT;
+  }
+  return cells;
 }
 
 // ── the weather levels (STATUS_LEVELS_UINT8) ─────────────────────────────────
@@ -604,6 +619,7 @@ module.exports = {
   ON_DEMAND_OFFSET: ON_DEMAND_OFFSET,
   buildSettingsBlob: buildSettingsBlob,
   buildExtraCells: buildExtraCells,
+  OD_EXTRA_RAIN_FLICK_ICON_BIT: OD_EXTRA_RAIN_FLICK_ICON_BIT,
   MOON_SHIFT: MOON_SHIFT,
   packWeatherLevels: packWeatherLevels,
   ALERT_HEADER: ALERT_HEADER,

@@ -13,7 +13,8 @@
 // refused the permission its plugin's read asks for, where to allow it), its kind's presets, with
 // Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems),
 // Show seconds and Bold under More options; Show in, the bars and their slots in the order
-// ticked, with Replace slot text under More options; Show when; then Updates, only where you
+// ticked, with Replace slot text under More options; Show when, with a big alert's After a flick
+// where the watch's big alerts answer a flick (docs/adr/0012); then Updates, only where you
 // choose when your phone checks (countdown-plugins.js updates: not the timers, which always check
 // by themselves, nor Calendar, which is always up to date): the read line (what its plugin was
 // last heard with on the phone), Check when, the interval, Automatic's plan (its checks in the day
@@ -42,6 +43,7 @@ var gates = require('../settings/schema-gates.js');
 var pluginValueSchema = require('../status-bars/plugin-value-schema.js');
 
 var COUNTDOWNS_WHEN = gates.COUNTDOWNS_WHEN;
+var ALERT_FLICK_WHEN = gates.ALERT_FLICK_WHEN;
 
 /** Every kind's setting, in the catalog's order: the dialog's arguments. */
 var KEYS = countdownPlugins.KINDS.map(function (kind) { return countdownSettings.keyOf(kind.id); });
@@ -55,7 +57,7 @@ var KEY = {key: '@'};
 
 /**
  * @param {string} what What the countdown has (countdown-page.js has): 'tos', 'lead', 'active',
- *   'end', 'updates', 'plan', 'hours'.
+ *   'end', 'updates', 'plan', 'hours', 'flick'.
  * @returns {Object} The showWhen leaf "the dialog's countdown has it".
  */
 function has(what) {
@@ -251,6 +253,21 @@ function dialogSection() {
                 onChange: 'countdownField',
                 onChangeArgs: {key: '@', field: 'whileOn'},
                 showWhen: has('end')
+            },
+            {
+                // A big alert's, on a watch whose big alerts answer a flick (docs/adr/0012-big-
+                // alerts-answer-a-flick.md): what a flick does to it. The hint is the rain alert's
+                // too (alerts-page.js alertFlickHint).
+                type: 'segmented',
+                uiOnly: true,
+                messageKey: '@Flick',
+                label: 'After a flick',
+                defaultValue: 'keep',
+                options: gates.ALERT_FLICK_OPTIONS,
+                hintFrom: {resolver: 'alertFlickHint'},
+                onChange: 'countdownField',
+                onChangeArgs: {key: '@', field: 'flick'},
+                showWhen: gates.bothWhen(has('flick'), ALERT_FLICK_WHEN)
             },
             // Only where you choose when your phone checks: hidden, every row below it is too, so
             // the card goes and Remove countdown follows Show when.

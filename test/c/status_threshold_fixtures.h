@@ -95,6 +95,14 @@ static inline int extra_side_of(const uint8_t *blob, const uint8_t extra[THRESH_
     memcpy(s_scratch + THRESH_SETTINGS_BYTES, extra, THRESH_OD_EXTRA_BYTES);
     return status_threshold_on_demand_side(s_scratch, bar, item);
 }
+
+// emery: the rain alert's After a flick read the same way (status_threshold_rain_flick_icon).
+static inline int extra_rain_flick_of(const uint8_t *blob,
+                                      const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
+    load(blob, THRESH_SETTINGS_BYTES);
+    memcpy(s_scratch + THRESH_SETTINGS_BYTES, extra, THRESH_OD_EXTRA_BYTES);
+    return status_threshold_rain_flick_icon(s_scratch);
+}
 #endif
 
 static inline int battery_level_of(const uint8_t *blob, int len) {

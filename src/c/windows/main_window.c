@@ -25,6 +25,11 @@
 #include "c/appendix/night_light.h"
 #include "countdown_clock.h"
 #include "c/appendix/radar_limit.h"
+#include "c/appendix/alert_flick.h"
+#include "c/appendix/countdown.h"
+#include "c/appendix/rain_countdown.h"
+#include "c/layers/status_row.h"
+#include "c/services/watch_services.h"
 
 static Window *s_main_window;
 
@@ -44,9 +49,16 @@ static uint32_t s_applied_view_word[3];
 // Epoch of the last view-switching flick (or relaunch-restore to a non-default view),
 // seeding the auto-return-to-default timer. 0 = on the default view / no timer running.
 static time_t s_flick_epoch;
+#if defined(WW_ALERT_FLICK)
+// emery: the gate's place is the big alerts' flick router (layout.h flick_route), with the big
+// alerts on screen at its last action, which a flick in a row dismisses. RAM only, as the gate.
+static FlickRouter s_flick_router;
+static AlertFlickSnap s_flick_snap;
+#else
 // Wrist-flick gate state (rules: layout.h view_flick_accept). RAM only, zeroed at launch:
 // a relaunch starts with no flick pending.
 static ViewFlickGate s_flick_gate;
+#endif
 // Whether tap_handler is subscribed: only while the cycle can move (tap_follow_cycle).
 static bool s_tap_subscribed;
 #endif
@@ -367,6 +379,57 @@ static void show_view(void) {
     main_window_refresh();
 }
 
+#if defined(WW_ALERT_FLICK)
+// emery: the big alerts the visible bars and the strip show, as of their last refresh
+// (status_row_flick_shown).
+static uint32_t flick_shown(void) {
+    return status_bar_flick_shown() | top_status_layer_flick_shown();
+}
+
+// emery: what a flick left of alerts no longer sent or ended goes (alert_flick_prune), and the
+// store is saved where it changed.
+static void flick_flush(void) {
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+    const int len = persist_get_countdown_entries(blob, sizeof(blob));
+    AlertFlickStore *s = alert_flick_live();
+    alert_flick_prune(s, blob, len > 0 ? (size_t) len : 0, (uint32_t) watch_services_now());
+    persist_set_alert_flick(s);
+}
+
+// emery: the flick at `now_ms` with the big alerts on screen (layout.h flick_route). It shrinks
+// those whose After a flick is Icon, or, in a row after that action, dismisses every alert that
+// showed at it, saved and drawn at once; FLICK_SWITCH leaves the screen to the caller.
+static FlickRoute flick_alerts(uint32_t now_ms) {
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+    const int n = persist_get_countdown_entries(blob, sizeof(blob));
+    const size_t len = n > 0 ? (size_t) n : 0;
+    const time_t now = watch_services_now();
+    const uint32_t shown = flick_shown();
+    AlertFlickStore *s = alert_flick_live();
+    AlertFlickSnap snap;
+    alert_flick_snap(s, blob, len, shown & ~(STATUS_ROW_FLICK_RAIN | STATUS_ROW_FLICK_RAIN_SHRINKS),
+                     &snap);
+    snap.rain = (shown & STATUS_ROW_FLICK_RAIN) != 0
+        && rain_countdown_spell(now, &snap.rain_start, &snap.rain_end);
+    snap.rain_shrinks = snap.rain && (shown & STATUS_ROW_FLICK_RAIN_SHRINKS) != 0;
+    const FlickRoute route = flick_route(&s_flick_router, now_ms, config_get()->view_double_flick,
+                                         snap.n > 0 || snap.rain, alert_flick_snap_shrinks(&snap));
+    if (route == FLICK_NONE) { return route; }
+    if (route == FLICK_DISMISS) {
+        alert_flick_apply(s, blob, len, (uint32_t) now, &s_flick_snap, ALERT_DISMISSED);
+    } else {
+        s_flick_snap = snap;   // what the next flick in a row dismisses
+        if (route == FLICK_SWITCH) { return route; }
+        alert_flick_apply(s, blob, len, (uint32_t) now, &snap, ALERT_ICON);
+    }
+    persist_set_alert_flick(s);
+    status_bar_refresh_all();
+    top_status_layer_refresh();
+    countdown_clock_arm();   // a shrunk countdown counts no seconds
+    return route;
+}
+#endif
+
 #if defined(WW_VIEW_CYCLE)
 static void tap_handler(AccelAxisType axis, int32_t direction) {
     // view_flick_accept (layout.h) debounces one flick's per-axis echoes and, with Double
@@ -374,10 +437,17 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
     // no view, no auto-return restart, no health warm.
     time_t now_s;
     uint16_t now_ms_part = time_ms(&now_s, NULL);
+#if defined(WW_ALERT_FLICK)
+    // emery: the big alerts on screen answer the flick first (flick_alerts), which leaves the
+    // view to it only where it switches. A shrink or a dismissal moves no view, restarts no
+    // auto-return and warms no health.
+    if (flick_alerts((uint32_t) now_s * 1000u + now_ms_part) != FLICK_SWITCH) { return; }
+#else
     if (!view_flick_accept(&s_flick_gate, (uint32_t) now_s * 1000u + now_ms_part,
                            config_get()->view_double_flick)) {
         return;
     }
+#endif
 
     uint8_t next = next_view_index(s_view_index);
     if (next == s_view_index) { return; }   // nothing else enabled/available (pair consumed)
@@ -391,7 +461,13 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
 // so a face with one view is not woken by every wrist flick. The cycle changes only with a
 // settings apply, and each one calls this, as the load does; the unload passes NULL.
 static void tap_follow_cycle(const uint32_t *words) {
+#if defined(WW_ALERT_FLICK)
+    // emery: and while a big alert shows on screen (view_flick_wanted), which a flick shrinks
+    // or dismisses: the bars' changes call this too (main_window_bars_changed).
+    const bool want = words && view_flick_wanted(words, flick_shown() != 0);
+#else
     const bool want = words && view_cycle_flickable(words);
+#endif
     if (want == s_tap_subscribed) { return; }
     s_tap_subscribed = want;
     if (want) {
@@ -524,8 +600,9 @@ static void main_window_load(Window *window) {
     app_focus_service_subscribe_handlers((AppFocusHandlers) { .did_focus = focus_handler });
 #endif
 #if defined(WW_COUNTDOWNS)
-    // A countdown in seconds at launch counts from the first second, not the first minute tick.
-    countdown_clock_arm();
+    // A countdown in seconds at launch counts from the first second, not the first minute tick,
+    // and a big alert at launch takes flicks from the first (emery).
+    main_window_bars_changed();
 #endif
     MEMORY_LOG_HEAP("after_window_load");
 }
@@ -548,6 +625,10 @@ static void main_window_unload(Window *window) {
 #endif
 #if defined(WW_COUNTDOWNS)
     countdown_clock_stop();   // before the bars it ticks go
+#endif
+#if defined(WW_ALERT_FLICK)
+    // emery: what a flick left of the big alerts, as far as the rain alert's spell moved it.
+    persist_set_alert_flick(alert_flick_live());
 #endif
     // Snapshot session state for a possible relaunch (see main_window_load's
     // restore logic above). config is already unloaded by this point
@@ -577,6 +658,10 @@ static void main_window_unload(Window *window) {
 }
 
 static void minute_handler(struct tm *tick_time, TimeUnits units_changed) {
+#if defined(WW_ALERT_FLICK)
+    // emery: what a flick left of the rain alert follows its spell before the bars read it.
+    rain_countdown_follow(watch_services_now());
+#endif
     time_layer_tick();
 #if defined(WW_COLOR_BACKLIGHT)
     // Cross the night window's edges on the minute the clock crosses them. Silent on
@@ -642,7 +727,7 @@ static void minute_handler(struct tm *tick_time, TimeUnits units_changed) {
 #if defined(WW_COUNTDOWNS)
     // Last, once the bars above are this minute's: a countdown that starts, ends or counts in
     // seconds before the next tick wakes the watch then.
-    countdown_clock_arm();
+    main_window_bars_changed();
 #endif
 }
 
@@ -731,14 +816,26 @@ void main_window_refresh() {
     main_window_sync_health();
 #endif
 #if defined(WW_COUNTDOWNS)
-    // A flick or a peek can bring a countdown in seconds on screen, or take it off.
-    countdown_clock_arm();
+    // A flick or a peek can bring a countdown in seconds on screen, or take it off, and a big
+    // alert (emery).
+    main_window_bars_changed();
 #endif
 }
 
 #if defined(WW_COUNTDOWNS)
 void main_window_bars_changed(void) {
     countdown_clock_arm();
+#if defined(WW_ALERT_FLICK)
+    // emery: what a flick left follows the bars, and the tap service the big alerts on screen.
+    flick_flush();
+    tap_follow_cycle(s_applied_view_word);
+#endif
+}
+#endif
+
+#if defined(WW_ALERT_FLICK)
+void main_window_flick_follow(void) {
+    tap_follow_cycle(s_applied_view_word);
 }
 #endif
 
