@@ -796,6 +796,39 @@ test('Show picks a value of Google Home\'s: its Look, its device read as the pho
     'an on or off value again: the Icon look with the Switch');
 });
 
+test('a slot that took its start before the phone listed its plugins takes it again once they come, untouched', (t) => {
+  const ud = {};
+  userData(t, ud);
+  let S = homeSettings();
+  assert.equal(stored(S), HUE + '!home/home_lights/on!1', 'no list yet: the app\'s own start, Any light on');
+  page.settle({ S });
+  assert.equal(stored(S), HUE + '!home/home_lights/on!1', 'still no list: as it was');
+  ud.plugins = LISTED.concat([GOOGLE_HOME_LISTED]);
+  page.settle({ S });
+  assert.deepEqual([S[KEYS.text], stored(S), S[SLOT + page.LEAD_PART], S[KEYS.look], S[KEYS.icon]],
+    ['{1}', GOOGLE_HOME + '!home/device/on!1', 'deviceOn', 'icon', 'switch'], 'Google Home alone: Device on');
+  ud.plugins = LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]);
+  page.settle({ S });
+  assert.equal(stored(S), GOOGLE_HOME + '!home/device/on!1', 'once: a later list changes nothing');
+
+  const picked = {};
+  userData(t, picked);
+  S = homeSettings();
+  showHome(S, 'roomLights');
+  picked.plugins = LISTED.concat([GOOGLE_HOME_LISTED]);
+  page.settle({ S });
+  assert.equal(stored(S), HUE + '!home/room_lights/on!1', 'a Show you picked meanwhile stays');
+
+  const look = {};
+  userData(t, look);
+  S = homeSettings();
+  S[KEYS.look] = 'both';
+  look.plugins = LISTED.concat([GOOGLE_HOME_LISTED]);
+  page.settle({ S });
+  assert.deepEqual([stored(S), S[KEYS.look]], [GOOGLE_HOME + '!home/device/on!1', 'both'],
+    'a Look you picked stays, with the start the phone serves');
+});
+
 test('the Smart home slot offers what the phone\'s plugins serve, and says where to get them where it has neither', (t) => {
   userData(t, { plugins: LISTED.concat([GOOGLE_HOME_LISTED]) });
   phoneLine(t, (message) => HOME_READS[message.item]);

@@ -30,10 +30,11 @@
 // whose choices each make one Show choice (the Smart home's Show) has no Show chips after it.
 //
 // An app of more than one plugin (the Smart home: Hue and Google Home) offers the lead choices of
-// the plugins the phone lists, a slot starting on the first of them (servedBy), and its card, read
-// line and Updates are for the plugin the slot reads (app-slots.js pluginOfSlot). A lead choice that
-// starts on a Look of its own (known-values.js startOf: an on or off value on the Icon look) takes
-// it, where the one before started on another (lookFor).
+// the plugins the phone lists, a slot starting on the first of them (servedBy; a slot that started
+// before the list came starts again once it comes, where it still holds its start: settle), and its
+// card, read line and Updates are for the plugin the slot reads (app-slots.js pluginOfSlot). A lead
+// choice that starts on a Look of its own (known-values.js startOf: an on or off value on the Icon
+// look) takes it, where the one before started on another (lookFor).
 //
 // The words of every app's card are here, written once with the app's name for APP: they ride the
 // page's URL (test/settings/adapter/settings-url-budget.test.js). Another app's data (an entry's
@@ -681,22 +682,60 @@
         return pluginSlots.everiesOf(S[pluginSlots.EVERY_KEY])[uuid] || appSlots.everyDefault(uuid);
     }
 
+    // The starts settle wrote before the phone listed its plugins, when servedBy took any value,
+    // for the page's userData: by slot, the app and the text and values written. Once the list is
+    // in, a slot that still holds its start takes the start of the plugins the phone lists (the
+    // Smart home's Device on, where it lists Google Home alone).
+    var blindStarts = { ud: null, slots: {} };
+
+    /**
+     * @param {Object} S Settings. @param {string} slotKey A slot.
+     * @returns {{code: *, text: *, values: *}} Its item and the text and values it holds, as
+     *   blindStarts keeps them.
+     */
+    function startHeld(S, slotKey) {
+        var keys = catalog.pluginValueKeys(slotKey);
+        return { code: S[slotKey], text: S[keys.text], values: S[keys.values] };
+    }
+
+    /**
+     * @param {Object} S Settings. @param {string} slotKey A slot.
+     * @param {boolean} listed Whether the phone has listed its plugins (userData.plugins).
+     * @returns {boolean} Whether the slot holds the start settle wrote into it before the list came,
+     *   untouched, and the list is in now. Once the list is in, that start is forgotten either way.
+     */
+    function startsAgain(S, slotKey, listed) {
+        var was = Object.prototype.hasOwnProperty.call(blindStarts.slots, slotKey)
+            ? blindStarts.slots[slotKey] : null;
+        var now = startHeld(S, slotKey);
+        if (!was || !listed) { return false; }
+        delete blindStarts.slots[slotKey];
+        return was.code === now.code && was.text === now.text && was.values === now.values;
+    }
+
     /**
      * At every render (PConf.hooks.onRender): a slot that holds an app with no values of it takes
      * the app's start (app-slots.js startOf: its text, values, Look and icon), so its rows show what
-     * it shows and the settings keep it; and each app slot's page-only Updates row shows its app's
-     * plugin's choice (everyOf), which another slot's dialog may set, as each Next event slot's rows
-     * show the Next event's settings (next-event.js prefsOf, PARTS), and an app's lead row the choice
-     * the slot shows (app-slots.js leadOf).
+     * it shows and the settings keep it; one that took it before the phone listed its plugins takes
+     * it again once they are listed, where it still holds it (blindStarts), its Look and icon those
+     * its new value starts on where they differ (lookFor); and each app slot's page-only Updates row
+     * shows its app's plugin's choice (everyOf), which another slot's dialog may set, as each Next
+     * event slot's rows show the Next event's settings (next-event.js prefsOf, PARTS), and an app's
+     * lead row the choice the slot shows (app-slots.js leadOf).
      * @param {{S: Object}} ctx The render's context.
      * @returns {void}
      */
     function settle(ctx) {
         var S = ctx.S;
         var prefs = null;
+        var ud = pvPage.userData();
+        var listed = Array.isArray(ud.plugins);
+        if (blindStarts.ud !== ud) { blindStarts = { ud: ud, slots: {} }; }
         catalog.everySlotKey().forEach(function (slotKey) {
             var app = appSlots.appOf(S[slotKey]);
             var keys = catalog.pluginValueKeys(slotKey);
+            var again = startsAgain(S, slotKey, listed);
+            var before;
             var start;
             if (!app) { return; }
             if (appSlots.needsStart(S, slotKey)) {
@@ -705,6 +744,13 @@
                 S[keys.values] = pluginSlots.formatValues(start.values);
                 S[keys.look] = start.look || pluginValues.LOOK_DEFAULT;
                 S[keys.icon] = start.icon || pluginValues.ICON_DEFAULT;
+                if (!listed) { blindStarts.slots[slotKey] = startHeld(S, slotKey); }
+            } else if (again) {
+                before = appSlots.slotOf(S, slotKey).values[0] || null;
+                start = appSlots.startOf(app, servedBy(app));
+                S[keys.text] = start.text;
+                S[keys.values] = pluginSlots.formatValues(start.values);
+                lookFor(S, slotKey, before, start.values[0] || null);
             }
             if (app.every && app.updates !== false) {
                 S[slotKey + UPDATES_PART] = everyOf(S, app, appSlots.slotOf(S, slotKey));
