@@ -128,7 +128,7 @@
                 "messageKey": "statusBoldAll",
                 "label": "Bold all values",
                 "defaultValue": false,
-                "hint": "Values at a warn or danger level are bold either way.",
+                "hint": "With Alert highlighting on, values at a warn or danger level are bold either way.",
                 "showWhen": {
                   "env": "thresholds"
                 }

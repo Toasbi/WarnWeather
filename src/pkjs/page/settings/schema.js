@@ -1725,14 +1725,14 @@ module.exports = {
             showWhen: VIEW_FLICK_WHEN,
             items: [{type: 'block', block: 'screensCard'}, {
                 // Bold is one setting: every value the status bars and the alerts print shows in
-                // bold, or none but at its warn or danger level, as before (status-thresholds.js
-                // boldAll, which the phone packs into every kind's bold cell). Only where the
-                // watch bolds values (aplite compiles that out).
+                // bold, or none but at its warn or danger level while its Alert highlighting is
+                // on, as before (status-thresholds.js boldAll, which the phone packs into every
+                // kind's bold cell). Only where the watch bolds values (aplite compiles that out).
                 type: 'toggle',
                 messageKey: 'statusBoldAll',
                 label: 'Bold all values',
                 defaultValue: false,
-                hint: 'Values at a warn or danger level are bold either way.',
+                hint: 'With Alert highlighting on, values at a warn or danger level are bold either way.',
                 showWhen: THRESHOLD_WHEN
             }]
         }, {

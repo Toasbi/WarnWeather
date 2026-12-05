@@ -3078,7 +3078,7 @@ test('Bold all values is one switch, the last row of Watchface › Screens, and 
   assert.deepEqual(screens.items.map((it) => it.block || it.messageKey), ['screensCard', 'statusBoldAll'],
     'the screens\' list, then the switch');
   assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold all values',
-    defaultValue: false, hint: 'Values at a warn or danger level are bold either way.',
+    defaultValue: false, hint: 'With Alert highlighting on, values at a warn or danger level are bold either way.',
     showWhen: { env: 'thresholds' } });
   assert.equal(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader').length, 1,
     'one row on the page is labelled Bold: Bold all values');
