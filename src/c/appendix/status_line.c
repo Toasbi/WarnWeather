@@ -59,6 +59,15 @@ static bool walk_slot(const uint8_t *blob, size_t len, int slot_index,
     uint8_t icon = blob[*off + 1];
     uint8_t value_len = blob[*off + 2];
     *off += 3;
+#if defined(WW_SLOT_ICONS)
+    // A text slot's Icon pick rides its kind byte (status_line.h STATUS_KIND_DRAWN).
+    uint8_t drawn = icon;
+    if (kind & STATUS_KIND_DRAWN) {
+        drawn = (uint8_t)(kind & ~STATUS_KIND_DRAWN);
+        kind = SLOT_TEXT;
+        if (drawn > STATUS_ICON_MAX) { return false; }
+    }
+#endif
     if (kind > STATUS_SLOT_KIND_MAX) { return false; }
     if (icon & STATUS_ICON_CITY_GLYPH) {
         // The city with the current weather's glyph: a text slot, and a weather glyph.
@@ -80,6 +89,9 @@ static bool walk_slot(const uint8_t *blob, size_t len, int slot_index,
     if (out) {
         out->kind = kind;
         out->icon = icon;
+#if defined(WW_SLOT_ICONS)
+        out->drawn = drawn;
+#endif
         out->value_len = has_text ? value_len : 0;
         out->value = has_text ? (const char *) (blob + *off) : NULL;
     }

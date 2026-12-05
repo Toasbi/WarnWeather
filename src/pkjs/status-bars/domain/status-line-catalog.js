@@ -90,6 +90,10 @@
   // The city's icon byte with the current weather's glyph: the glyph's id with this bit
   // (status_line.h STATUS_ICON_CITY_GLYPH), so the watch keeps the slot the city's.
   var CITY_GLYPH = 0x80;
+  // A text slot's Icon pick rides its kind byte: this bit with the drawing's id (status_line.h
+  // STATUS_KIND_DRAWN), so the slot stays SLOT_TEXT and its icon byte keeps saying whose slot it
+  // is. A live slot's pick rides its icon byte.
+  var KIND_DRAWN = 0x80;
   // EDGE_COND_TEXT_MAX: an edge slot's weather condition may take the middle slot's room, its
   // name with the short form after it, while the whole line still fits LINE_MAX
   // (widenEdges), so a side slot shows the whole name beside an empty or a short middle.
@@ -898,7 +902,8 @@
   }
 
   var api = {
-    KINDS: KINDS, kindHasText: kindHasText, ICONS: ICONS, CAPS: CAPS, ALT_SEP: ALT_SEP, CITY_GLYPH: CITY_GLYPH, LINES: LINES,
+    KINDS: KINDS, kindHasText: kindHasText, ICONS: ICONS, CAPS: CAPS, ALT_SEP: ALT_SEP, CITY_GLYPH: CITY_GLYPH,
+    KIND_DRAWN: KIND_DRAWN, LINES: LINES,
     MARK_HIGH: MARK_HIGH, MARK_LOW: MARK_LOW,
     widenEdges: widenEdges,
     SLOT_POSITIONS: SLOT_POSITIONS,

@@ -355,13 +355,40 @@ static inline size_t status_text_full_len(const char *value, size_t len) {
 #define STATUS_TEXT_MARK_HIGH 0x11
 #define STATUS_TEXT_MARK_LOW 0x12
 
+// A slot's Icon pick (the Icon row of its kind's dialog on the settings page): the drawing the
+// user picked for every slot of that kind, which the slot draws in place of its own. A live
+// slot's kind says whose slot it is (status_threshold.c), so its pick rides its icon byte. A text
+// slot's icon byte says whose slot it is (its bold kind, its short forms, its text cap), so it
+// keeps the slot's own id, and the pick rides its kind byte: this bit with the drawing's id, for
+// a slot that is SLOT_TEXT. Read on every watch but aplite (WW_SLOT_ICONS), whose walk refuses
+// the bit as a kind past STATUS_SLOT_KIND_MAX: the phone sends it no pick.
+#define STATUS_KIND_DRAWN 0x80u
+_Static_assert(STATUS_SLOT_KIND_MAX < STATUS_KIND_DRAWN && STATUS_ICON_MAX < STATUS_KIND_DRAWN,
+               "the drawn bit sits above every kind, and the bits below it hold every id");
+
 typedef struct {
     uint8_t kind;
-    uint8_t icon;
+    uint8_t icon;       // the slot's own id: whose slot a text slot is
     uint8_t value_len;
+#if defined(WW_SLOT_ICONS)
+    uint8_t drawn;      // the drawing the slot draws: its icon, or its Icon pick
+                        // (STATUS_KIND_DRAWN). Not on aplite, whose lean row draws the icon
+#endif
     const char *value;  // into the blob, NOT NUL-terminated; NULL for a kind that carries
                         // none (status_slot_kind_has_text)
 } StatusSlotView;
+
+#if defined(WW_SLOT_ICONS)
+_Static_assert(offsetof(StatusSlotView, kind) == 0 && offsetof(StatusSlotView, drawn) == 3,
+               "the slot's head is its first four bytes, no padding: status_row.c signs it whole");
+
+// The drawing a slot loads (status_row.c glyph_wanted): its Icon pick or its own icon, none for
+// an empty slot. Everything else a slot is keeps reading its icon: its bold kind, its short
+// forms, the sun arrow and the battery glyph.
+static inline uint8_t status_slot_drawing(const StatusSlotView *slot) {
+    return slot->kind != SLOT_EMPTY ? slot->drawn : STATUS_ICON_NONE;
+}
+#endif
 
 // Parse a packed line in ONE walk: validates the whole blob and fills all three
 // slot views. Returns STATUS_SLOT_COUNT on success, 0 on any malformation.
