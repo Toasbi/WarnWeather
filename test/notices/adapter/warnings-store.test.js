@@ -20,6 +20,7 @@ const notices = require('../../../src/pkjs/notices/adapter/notices.js');
 const locationLib = require('../../../src/pkjs/weather/adapter/location.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const texts = require('../../../src/pkjs/notices/domain/warning-texts.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
 const { fingerprint } = require('../../../src/pkjs/weather/domain/keys/key-fingerprint.js');
 
@@ -60,7 +61,8 @@ test('the page is handed the warnings that hold, and the phone keeps a record of
   assert.deepEqual(open(SLOTTED), [{ id: 'itemGone:statusTopMid:0', kind: 'itemGone', slot: 'statusTopMid', value: 0,
     since: 1 }], 'from the read that found it');
   assert.deepEqual(JSON.parse(store[KEYS.WARNINGS_KEY]), { 'itemGone:statusTopMid:0': { since: 1, seen: false,
-    hidden: false, ref: fingerprint(key) } }, 'the source it reads, as a fingerprint');
+    hidden: false, ref: fingerprint(texts.aboutOf(pluginSlots.sourceOfValue(VALUE), 'itemGone')) } },
+  'the entry it is about, as a fingerprint');
   ['Apple', 'AAPL', 'Stocks', STOCKS.toLowerCase()].forEach((word) => {
     assert.equal(store[KEYS.WARNINGS_KEY].indexOf(word), -1, word);
   });
@@ -106,10 +108,18 @@ test('the page\'s line brings each word as it is tapped: kept at once, the watch
   assert.equal(pushed, 1, 'once');
   handle({ type: 'warningsAck' }, (reply) => answers.push(reply));
   assert.deepEqual(answers, [{ ok: true }, { ok: true }, { ok: true }, { error: 'BAD_MESSAGE' }]);
+  assert.deepEqual(warningsStore.takeLineNotices(), ['ratelimit', 'location'],
+    'for the close: each notice once, though the Save return will find them counted');
+  assert.deepEqual(warningsStore.takeLineNotices(), [], 'taken');
   assert.deepEqual(open({ provider: 'openmeteo' }).map((w) => [w.id, w.seen === true]),
     [['rateLimit', true], ['location', true]], 'under Seen at the next open, with no Save');
   assert.deepEqual(warningsStore.acknowledge('location=s~rateLimit=s'), { notices: [], hadWatchLine: false },
     'the Save return brings them again: nothing more');
+  notices.add({ key: 'coverage', type: 'error', provider: 'Open-Meteo', html: '', since: 300 });
+  open({ provider: 'openmeteo' });
+  handle({ type: 'warningsAck', ack: 'coverage=s' }, (reply) => answers.push(reply));
+  open({ provider: 'openmeteo' });
+  assert.deepEqual(warningsStore.takeLineNotices(), [], 'left with Back, and opened again: none of the last visit\'s');
 });
 
 test('Don\'t show again sticks, and Show brings the warning back', () => {

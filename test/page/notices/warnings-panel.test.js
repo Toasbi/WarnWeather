@@ -17,6 +17,7 @@ const texts = require('../../../src/pkjs/notices/domain/warning-texts.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { MIN, keptValue, keptEvent } = require('../../helpers/countdown-fixtures.js');
 const { nextTap } = require('../../../src/pkjs/config-ui/test/fake-history.js');
@@ -442,32 +443,147 @@ const settled = () => new Promise((resolve) => setImmediate(resolve));
 /** @param {Object} value An object the page made. @returns {Object} It, as this realm's. */
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-test('the page: where it has its line, OK and Show reach the phone at once, and Revert leaves what the phone took',
+test('the page: where it has its line, OK and Don\'t show again reach the phone at once, and leave nothing to save',
   async () => {
     const { p, icon, list } = page([ITEM, NOTE]);
     const sent = lineOf(p);
+    const revert = p.window.document.getElementById('revert');
     icon.onclick();
     tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
     await settled();
     assert.deepEqual(sent.map((s) => plain(s.message)), [{ type: 'warningsAck', ack: ITEM.id + '=s' }]);
-    assert.equal(p.S.warningsAck, ITEM.id + '=s', 'and the Save return still carries it');
+    inOrder(list().children[0].innerHTML, ['<div class="warn-sec">Seen</div>', 'data-warning="' + ITEM.id + '"']);
+    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">1</span>') !== -1,
+      'done while it is on its way');
+    assert.equal(p.S.warningsAck, '', 'no change to save');
+    assert.equal(revert.hidden, true, 'Save stays dark');
     sent[0].answer({ ok: true });
     await settled();
     tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
     await settled();
     assert.deepEqual(plain(sent[1].message), { type: 'warningsAck', ack: 'itemGone:statusTopMid:0=s~notifications=h' },
       'every word of the visit: one lost is made good by the next');
-    p.revert();
+    sent[1].answer({ ok: true });
+    await settled();
+    assert.ok(list().children[0].innerHTML.indexOf('Hidden for good: 1.') !== -1);
     assert.equal(p.S.warningsAck, '');
-    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">1</span>') !== -1, 'one new');
-    inOrder(list().children[0].innerHTML, ['data-warning="notifications"', '<div class="warn-sec">Seen</div>',
-      'data-warning="' + ITEM.id + '"']);
-    assert.ok(list().children[0].innerHTML.indexOf('Hidden for good') === -1,
-      'the phone took the OK, which stays under Seen; it never answered Don\'t show again, which went with Revert');
+    assert.equal(revert.hidden, true, 'the phone took both: nothing to save');
+  });
+
+test('the page: a word the phone didn\'t take is written for the Save return, until it takes a later one; Revert takes it back',
+  async () => {
+    const { p, icon, list } = page([ITEM, NOTE]);
+    const sent = lineOf(p);
+    const revert = p.window.document.getElementById('revert');
+    icon.onclick();
+    tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+    await settled();
+    sent[0].answer({ error: 'NO_ANSWER' });
+    await settled();
+    assert.equal(p.S.warningsAck, ITEM.id + '=s', 'the Save return carries it');
+    assert.equal(revert.hidden, false, 'Save lights up');
     tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
     await settled();
-    assert.equal(p.S.warningsAck, 'itemGone:statusTopMid:0=s~notifications=h', 'what the phone took rides again');
+    assert.equal(plain(sent[1].message).ack, ITEM.id + '=s~notifications=h', 'the next message has it too');
+    sent[1].answer({ ok: true });
+    await settled();
+    assert.equal(p.S.warningsAck, '', 'the phone took both');
+    assert.equal(revert.hidden, true, 'nothing to save');
+    tap(list(), { 'data-warn-show': '1' });
+    await settled();
+    sent[2].answer({ error: 'NO_LINE' });
+    await settled();
+    assert.equal(p.S.warningsAck, ITEM.id + '=s~notifications=u');
+    p.revert();
+    assert.equal(p.S.warningsAck, '');
+    assert.ok(list().children[0].innerHTML.indexOf('Hidden for good: 1.') !== -1, 'Revert leaves what the phone has');
+    assert.equal(icon.className, 'seen open');
   });
+
+test('the page: Revert before the phone answers takes the word back, and the answer draws what the phone took',
+  async () => {
+    const { p, icon, list } = page([ITEM, NOTE]);
+    const sent = lineOf(p);
+    p.clickToggle('themeAuto');
+    icon.onclick();
+    tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+    await settled();
+    p.revert();
+    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">2</span>') !== -1, 'not the phone\'s yet');
+    sent[0].answer({ ok: true });
+    await settled();
+    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">1</span>') !== -1, 'the phone took it');
+    inOrder(list().children[0].innerHTML, ['data-warning="notifications"', '<div class="warn-sec">Seen</div>',
+      'data-warning="' + ITEM.id + '"']);
+    assert.equal(p.S.warningsAck, '', 'and nothing to save');
+  });
+
+test('the page: an older message\'s answer after the newest one\'s changes nothing', async () => {
+  const { p, icon, list } = page([NOTE]);
+  const sent = lineOf(p);
+  /**
+   * Don't show again, then Show; the answers come newest first.
+   * @param {Object} older The older message's answer. @returns {Promise<void>}
+   */
+  async function hideShow(older) {
+    tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
+    await settled();
+    tap(list(), { 'data-warn-show': '1' });
+    await settled();
+    sent[sent.length - 1].answer({ ok: true });
+    await settled();
+    sent[sent.length - 2].answer(older);
+    await settled();
+    inOrder(list().children[0].innerHTML, ['<div class="warn-sec">Seen</div>', 'data-warning="notifications"']);
+    assert.equal(p.S.warningsAck, '', 'nothing to save');
+  }
+  icon.onclick();
+  await hideShow({ ok: true });
+  await hideShow({ error: 'NO_ANSWER' });
+});
+
+test('the page: a word still on its way as the page is left rides the Save return, and Back asks first', async () => {
+  const saving = page([ITEM]);
+  lineOf(saving.p);
+  saving.icon.onclick();
+  tap(saving.list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  await settled();
+  assert.equal((await saving.p.save()).warningsAck, ITEM.id + '=s', 'Save carries it');
+
+  const { p, icon, list } = page([ITEM], {}, { harness: { history: true, dialog: true } });
+  const sent = lineOf(p);
+  await nextTap();
+  icon.onclick();
+  p.phone.land();
+  tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  await settled();
+  p.phone.back();
+  assert.equal(list().style.display, 'none', 'Back closed the list');
+  p.phone.land();
+  p.phone.back();
+  assert.ok(p.modal.open === true && p.modal.innerHTML.indexOf('Save your changes?') !== -1, 'Back asks first');
+  assert.equal(p.closed(), false);
+  sent[0].answer({ ok: true });
+  await settled();
+  assert.equal(p.S.warningsAck, '', 'the phone took it: nothing left to save');
+});
+
+test('the page: an OK the phone took leaves nothing to save, so Back closes the page', async () => {
+  const { p, icon, list } = page([ITEM], {}, { harness: { history: true, dialog: true } });
+  const sent = lineOf(p);
+  await nextTap();
+  icon.onclick();
+  p.phone.land();
+  tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  await settled();
+  sent[0].answer({ ok: true });
+  await settled();
+  p.phone.back();
+  p.phone.land();
+  p.phone.back();
+  assert.equal(p.modal.innerHTML, '', 'nothing asked');
+  assert.ok(p.closed(), 'the page closed: the phone has the OK');
+});
 
 test('the page: without the line (an older Pebble app), OK waits for the Save return', async () => {
   const { p, icon, list } = page([ITEM]);
@@ -508,6 +624,34 @@ test('the page: the tab holding what to fix keeps its dot, OK\'d or not, until i
   assert.ok(status().indexOf('tab-dot') !== -1, 'OK\'d: still to fix');
   assert.equal(page([ITEM], { provider: 'dwd', statusTopMid: 'empty' }).p.tabs.innerHTML.indexOf('tab-dot'), -1,
     'the slot holds no value now: nothing to fix');
+});
+
+test('the page: an app slot\'s warning opens the slot\'s own dialog, its card at the top, the dot on its tab', () => {
+  const app = appSlots.appOf('stock');
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const built = appSlots.build(app, Object.assign(appSlots.startChoice(app),
+    { place: { position: 0, id: 'AAPL', name: 'Apple Inc.' } }));
+  const stock = { provider: 'dwd', statusTopMid: 'stock', [keys.text]: built.text,
+    [keys.values]: pluginSlots.formatValues(built.values) };
+  const sheet = catalog.editSheet('stock', 'statusTopMid');
+  const dot = (p) => /<button class="tab[^"]*" data-tab="watch"[^>]*>/.exec(p.tabs.innerHTML)[0];
+  const { p, icon, list } = page([ITEM], stock);
+  assert.ok(dot(p).indexOf('aria-label="Status bars (1 warning)"') !== -1, dot(p));
+  icon.onclick();
+  tap(list(), { 'data-warn-sheet': sheet });
+  assert.ok(p.modal.innerHTML.indexOf('id="esheet-ttl-' + sheet + '"') !== -1, 'the Stock slot\'s dialog');
+  assert.ok(p.modal.innerHTML.indexOf('<div class="warn-card warn-in" data-warning="itemGone:statusTopMid:0">'
+    + '<div class="warn-ttl">Apple Inc. isn’t in Stocks anymore</div><div class="warn-body">This slot shows <b>--</b> '
+    + 'on your watch until you select another stock.</div></div>') !== -1, 'its card at the top');
+  const gone = page([Object.assign({}, ITEM, { id: 'pluginGone:statusTopMid:0', kind: 'pluginGone' })], stock,
+    { userData: { plugins: [] } });
+  assert.ok(dot(gone.p).indexOf('aria-label="Status bars (1 warning)"') !== -1, 'Stocks gone: the dot too');
+  gone.icon.onclick();
+  assert.equal(gone.list().children[0].innerHTML.indexOf('data-warn-sheet'), -1,
+    'no fix: installing Stocks again is done in the Pebble app');
+  gone.p.openEditSheet(sheet);
+  assert.ok(gone.p.modal.innerHTML.indexOf('on your phone. To show share prices here, install Stocks') !== -1);
+  assert.equal(gone.p.modal.innerHTML.indexOf('warn-in'), -1, 'the dialog says where to get it, on its own');
 });
 
 test('the page: Back closes the list, as its × does', async () => {

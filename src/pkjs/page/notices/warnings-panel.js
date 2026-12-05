@@ -16,12 +16,14 @@
 //
 // OK, Don't show again and Show write warningsAck (warning-texts.js formatAck), a hidden setting
 // that rides the Save return to the phone (notices/adapter/warnings-store.js acknowledge), as the
-// new-features card's Got it does. Where the Pebble app gives the page its line to the phone
-// (from 2.0.0: page/settings/phone-messages.js), each one also reaches the phone at once
-// ('warningsAck', warnings-store.js pageAckHandler), so leaving with Back keeps it, and Revert
-// leaves on the page what the phone has; the Save return brings it again, which changes nothing
-// then. On an older Pebble app they stick once the page is saved, and leaving without Save, or
-// Revert, takes them back with every other change.
+// new-features card's Got it does: they stick once the page is saved, and leaving without Save, or
+// Revert, takes them back with every other change. Where the Pebble app gives the page its line
+// to the phone (from 2.0.0: page/settings/phone-messages.js), each one goes there at once instead
+// ('warningsAck', warnings-store.js pageAckHandler), and shows as done while it is on its way.
+// Once the phone takes it, it is no change to save: leaving with Back keeps it, and Revert leaves
+// on the page what the phone has. Only a word the phone didn't take is written to warningsAck, and
+// one still on its way as the page is left: Save carries it (a word the phone has counts nothing
+// again), and Back asks first, as a message still waiting for the line goes nowhere then.
 //
 // A warning also shows at the top of the dialog its fix opens (PConf.hooks.onDialogTop: "This
 // slot shows -- on your watch…" in a slot's), until it no longer holds, and the tab that holds
@@ -263,7 +265,8 @@
         + '.warn-card.warn-in{margin-bottom:14px}'
         // Margins, not flex gap, which old Android WebViews don't lay out (shell.html's tab bar).
         + '.warn-head{display:flex;align-items:baseline;justify-content:space-between}'
-        + '.warn-ttl{min-width:0;overflow-wrap:anywhere;font:700 14px/1.35 \'Inter\',sans-serif;color:var(--err-rule)}'
+        + '.warn-ttl{min-width:0;word-wrap:break-word;overflow-wrap:anywhere;font:700 14px/1.35 \'Inter\',sans-serif;'
+        + 'color:var(--err-rule)}'
         + '.warn-card.amber .warn-ttl{color:var(--info-rule)}'
         + '.warn-card.seen .warn-ttl{color:var(--lbl)}'
         + '.warn-time{flex:none;margin-left:10px;color:var(--hint);font:600 11.5px \'Inter\',sans-serif}'
@@ -290,9 +293,15 @@
         var backSteps = PConf.backSteps;
         var ready = null;
         var opened = null;
-        // What the phone took over the page's line at this visit, each warning's last word: the
-        // list shows it under what the settings hold (acksNow), which Revert empties.
+        // What the phone took over the page's line at this visit, each warning's last word, from
+        // its answers up to the newest message it answered (tookAt): the list shows it under what
+        // the settings hold (acksNow), which Revert empties.
         var taken = {};
+        var tookAt = 0;
+        // The newest words on their way to the phone ({at, acks}), shown as done until it answers;
+        // null for none. asks numbers the messages.
+        var asking = null;
+        var asks = 0;
         var items = [];
         var icon = null;
         var pop = null;
@@ -329,10 +338,10 @@
         /**
          * @param {Object} S Settings.
          * @returns {Object<string, string>} What the user did at this visit: what the phone took over
-         *   the line, under what the settings hold (warningsAck).
+         *   the line, under what the settings hold (warningsAck), under the words on their way.
          */
         var acksNow = function (S) {
-            return Object.assign({}, taken, texts.parseAck(S.warningsAck));
+            return Object.assign({}, taken, texts.parseAck(S.warningsAck), asking ? asking.acks : {});
         };
 
         /**
@@ -380,21 +389,52 @@
         };
 
         /**
-         * Write what the user did, light Save and draw the page again; where the page has its line
-         * to the phone, the phone takes it at once too (each message has every word of this
-         * visit, so one lost is made good by the next, and the phone does each once).
+         * What the user did, and the page drawn again. Where the page has its line to the phone, the
+         * phone takes it at once, shown as done meanwhile, and the page draws again at each answer
+         * (each message has every word of this visit, so one lost is made good by the next, and the
+         * phone does each once). Written to warningsAck, which lights Save, where the page has no
+         * line, or the phone didn't take the newest message.
          * @param {Object<string, string>} acks The acks.
          * @returns {void}
          */
         var writeAcks = function (acks) {
             var text = texts.formatAck(acks);
             var line = window.PhoneMessages ? window.PhoneMessages.shared() : null;
-            ready.set('warningsAck', text);
+            var at;
+            if (!line || !line.available()) {
+                ready.set('warningsAck', text);
+                ready.render();
+                return;
+            }
+            at = ++asks;
+            asking = { at: at, acks: texts.parseAck(text) };
             ready.render();
-            if (!line || !line.available()) { return; }
             line.ask({ type: 'warningsAck', ack: text }, function (reply) {
-                if (reply && reply.ok === true) { taken = Object.assign({}, taken, texts.parseAck(text)); }
+                var took = Boolean(reply) && reply.ok === true;
+                if (took && at > tookAt) {
+                    tookAt = at;
+                    taken = Object.assign({}, taken, texts.parseAck(text));
+                }
+                // Only the newest message's answer settles what is left to save: an older one's words
+                // are in the newest too, and since Revert none is waiting.
+                if (asking && asking.at === at) {
+                    asking = null;
+                    ready.set('warningsAck', took ? '' : text);
+                }
+                ready.render();
             });
+        };
+
+        /**
+         * The words still on their way as the page is left go into warningsAck: Save carries them,
+         * and Back asks first.
+         * @param {function(string, *): void} set Writes a setting.
+         * @returns {boolean} Whether any were on their way.
+         */
+        var keepAsking = function (set) {
+            if (!asking || !ready) { return false; }
+            set('warningsAck', texts.formatAck(acksNow(ready.S)));
+            return true;
         };
 
         /**
@@ -502,6 +542,16 @@
             if (!opened) { opened = Object.assign({}, ctx.S); }
             if (ready) { paint(ctx.S); }
         });
+        // Words on their way to the phone as the page is left: the Save return carries them (the
+        // phone counts a word it has nothing again), and Back asks first, as they are a change
+        // not saved now (a message still waiting for the line goes nowhere once the page is gone).
+        PConf.hooks.onSubmit(function (ctx) { keepAsking(ctx.set); });
+        PConf.hooks.onBack(function () {
+            if (ready && keepAsking(ready.set)) { ready.render(); }
+            return false;
+        });
+        // Revert takes back what the phone hasn't taken: its answer still says what it took.
+        PConf.hooks.onRevert(function () { asking = null; });
         // A warning at the top of the dialog its fix opens, and a dot on the tab holding what it is
         // about, each from the settings now: one fixed leaves at once.
         PConf.hooks.onDialogTop(function (ctx) {

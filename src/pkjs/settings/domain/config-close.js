@@ -40,7 +40,8 @@
  *   {boolean} renderSettingsChanged renderSignature() differs across the save.
  *   {boolean} fetchToggle The one-shot "Force weather fetch" toggle.
  *   {boolean} acked OK on a notice's warning rode the save (the settings page's warnings
- *     list: notices/adapter/warnings-store.js acknowledge).
+ *     list: notices/adapter/warnings-store.js acknowledge), or went over the page's line to
+ *     the phone at this visit (warnings-store.js takeLineNotices).
  *   {boolean} hadWatchNotice An error notice had text ON THE WATCH — captured
  *     before an OK took the line off.
  *   {boolean} authBackoffActive authBackoff.isActive().

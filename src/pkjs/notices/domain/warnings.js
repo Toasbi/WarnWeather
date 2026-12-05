@@ -29,12 +29,14 @@
 //   - the keys of the sources picked (key-result.js: none typed, or refused) — the radar's only
 //     while a radar call is made;
 //   - the place typed in, which LocationIQ can't find (weather/adapter/location.js);
-//   - the Plugin value slots of the bars the watch is sent (status-lines.js wantedPluginValues):
-//     no plugins in this Pebble app; a plugin the phone no longer lists; and the record of a
-//     value's last read (plugin-reads.js recordOf code): NOT_LISTED for an entry the plugin no
-//     longer lists, PERMISSION_DENIED, and PLUGIN_UNAVAILABLE where the phone lists no plugin at
-//     all (the Pebble app's plugins off). The Pebble app's own plugins and the complications are
-//     read live, with no record: none of theirs;
+//   - the slots that hold values (the Plugin value's, the app slots': app-slots.js) of the bars
+//     the watch is sent (status-lines.js wantedPluginValues): no plugins in this Pebble app; a
+//     plugin the phone no longer lists; and the record of a value's last read (plugin-reads.js
+//     recordOf code): NOT_LISTED for an entry the plugin no longer lists, PERMISSION_DENIED, and
+//     PLUGIN_UNAVAILABLE where the phone lists no plugin at all (the Pebble app's plugins off).
+//     Once for each plugin, or entry, a slot reads, however many of its values read it (firstOf).
+//     The Pebble app's own plugins (the Next event's Calendar) and the complications are read
+//     live, with no record: none of theirs;
 //   - the countdowns that may show (countdown-settings.js wanted), on a watch with countdowns: a
 //     permission the Pebble app waits for (countdown-source.js waitsForPage), a plugin the phone
 //     no longer lists, a last read refused, and PLUGIN_UNAVAILABLE as for the slots;
@@ -46,6 +48,7 @@
 var texts = require('./warning-texts.js');
 var statusLines = require('../../status-bars/domain/status-lines.js');
 var pluginSlots = require('../../status-bars/domain/plugin-value-slots.js');
+var appSlots = require('../../status-bars/domain/app-slots.js');
 var pluginValues = require('../../status-bars/domain/plugin-values.js');
 var pluginReads = require('../../status-bars/domain/plugin-reads.js');
 var countdownSettings = require('../../alerts/domain/countdown-settings.js');
@@ -66,7 +69,7 @@ var NOTICE_KINDS = { location: 'location', coverage: 'coverage', server: 'noAnsw
 var LOCATION_REASONS = { 'No location access': 'refused', 'Location unavailable': 'off',
     'Location not found': 'timeout' };
 
-/** The kinds of the Plugin value slots' warnings, and of the countdowns'. */
+/** The kinds of the warnings of the slots that hold values, and of the countdowns'. */
 var SLOT_KINDS = ['pluginGone', 'itemGone', 'pluginRefused'];
 var COUNTDOWN_KINDS = ['countdownGone', 'countdownPermission'];
 
@@ -237,7 +240,25 @@ function placeWarnings(facts, carry) {
 }
 
 /**
- * The warnings of the Plugin value slots of the bars the watch is sent.
+ * The first of a slot's values that a warning of a kind about a source is about (warning-texts.js
+ * aboutOf: its plugin, or its entry), so a slot warns once of each, however many of its values read
+ * it: an app slot's Show choice writes the ticker and today's change of one stock.
+ * @param {Array<?Object>} values The slot's values (app-slots.js slotOf).
+ * @param {Object} source A read's source. @param {string} kind A slot's kind.
+ * @returns {number} Its place among them; -1 for none.
+ */
+function firstOf(values, source, kind) {
+    var about = texts.aboutOf(source, kind);
+    var index = -1;
+    values.forEach(function (value, i) {
+        if (index === -1 && about && texts.aboutOf(pluginSlots.sourceOfValue(value), kind) === about) { index = i; }
+    });
+    return index;
+}
+
+/**
+ * The warnings of the slots that hold values (the Plugin value's, the app slots': app-slots.js)
+ * of the bars the watch is sent.
  * @param {WarningFacts} facts The facts.
  * @param {function(?number): void} off Called where this Pebble app can't read plugins, with the
  *   time of the read that says so, if one does.
@@ -258,35 +279,38 @@ function slotWarnings(facts, off, carry) {
     }
     reads.forEach(function (read) {
         var source = read.source;
-        var values = pluginSlots.slotOf(settings, read.slotKey).values;
-        var index = -1;
+        var values = appSlots.slotOf(settings, read.slotKey).values;
         var last;
         var kind = null;
+        var at;
         var w;
+        /**
+         * @param {string} one A slot's kind. @returns {string} The id of the slot's warning of it
+         *   about this read's source.
+         */
+        function idOf(one) {
+            return texts.idOf(one, read.slotKey, firstOf(values, source, one));
+        }
+        // The Next event reads the Pebble app's own Calendar, live, with no record.
         if (source.complication !== null || pluginValues.isBuiltIn(source.plugin)) { return; }
-        values.forEach(function (value, i) {
-            var own = pluginSlots.sourceOfValue(value);
-            if (index === -1 && own && own.key === source.key) { index = i; }
-        });
-        if (index === -1) { return; }
+        if (firstOf(values, source, 'pluginGone') === -1) { return; }
         last = readOf(entryOf(facts.pluginReads, source.key), source.key);
         if (listed.length && listed.indexOf(source.plugin.toLowerCase()) === -1) { kind = 'pluginGone'; }
         else if (last && last.code === 'PLUGIN_UNAVAILABLE' && !listed.length) { off(timeOf(last.record.at)); }
         else if (last && last.code === 'NOT_LISTED' && source.instance) { kind = 'itemGone'; }
         else if (last && last.code === 'PERMISSION_DENIED') { kind = 'pluginRefused'; }
         if (kind) {
-            w = { id: texts.idOf(kind, read.slotKey, index), kind: kind, slot: read.slotKey, value: index,
-                ref: keyFingerprint.fingerprint(source.key) };
+            at = firstOf(values, source, kind);
+            w = { id: texts.idOf(kind, read.slotKey, at), kind: kind, slot: read.slotKey, value: at,
+                ref: keyFingerprint.fingerprint(texts.aboutOf(source, kind)) };
             if (kind !== 'pluginGone' && timeOf(last.record.at) !== null) { w.from = last.record.at; }
             out.push(w);
             return;
         }
         // What the phone can't tell yet: whether the plugin is there (it lists none), and whether
         // the entry is and the read is allowed (no read yet, or the last failed otherwise).
-        if (!listed.length) { carry.push(texts.idOf('pluginGone', read.slotKey, index)); }
-        if (!last || last.code) {
-            carry.push(texts.idOf('itemGone', read.slotKey, index), texts.idOf('pluginRefused', read.slotKey, index));
-        }
+        if (!listed.length) { carry.push(idOf('pluginGone')); }
+        if (!last || last.code) { carry.push(idOf('itemGone'), idOf('pluginRefused')); }
     });
     return out;
 }
@@ -370,7 +394,9 @@ function assess(facts) {
     var providerKey = keys.filter(function (w) { return w.picker === 'provider'; })[0];
     var plugins;
     /**
-     * No plugins in this Pebble app. @param {?number} at When a read said so, if one did.
+     * No plugins in this Pebble app: noted, with the earliest read that said so.
+     * @param {?number} at When a read said so, if one did.
+     * @returns {void}
      */
     function noPlugins(at) {
         off = true;

@@ -261,8 +261,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     runRender: function (ctx) { renderFns.forEach(function (fn) { fn(ctx); }); },
     runRevert: function (ctx) { revertFns.forEach(function (fn) { fn(ctx); }); },
     runBack: function () { return backFns.some(function (fn) { return fn() === true; }); },
+    /**
+     * @param {{S: Object, env: Object, dialog: string}} ctx The settings, the env and the open dialog's id.
+     * @returns {string} The HTML every onDialogTop hook gives for the dialog's top, in order; '' for none.
+     */
     runDialogTop: function (ctx) { return dialogTopFns.map(function (fn) { return fn(ctx) || ''; }).join(''); },
-    // The tabs marked, the first note given for each.
+    /**
+     * The tabs marked, the first note given for each.
+     * @param {{S: Object, env: Object, tabOf: function(string): ?string}} ctx The settings, the env and
+     *   the tab whose sections hold a dialog.
+     * @returns {Object<string, string>} {<tab id>: note}.
+     */
     runTabDots: function (ctx) {
       var out = {};
       tabDotFns.forEach(function (fn) {
