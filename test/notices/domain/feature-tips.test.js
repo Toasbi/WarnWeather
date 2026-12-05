@@ -94,37 +94,26 @@ test('a tip shows only where its feature can be used', () => {
   assert.equal(iconText({ platform: 'aplite', plugins: false }), false);
   assert.equal(iconText(null), false);
   // The Plugin value slot: a Pebble app that reads plugins, and a watch that is not aplite.
-  const pluginValue = (env) => shows('pluginValue', env);
+  const pluginValue = (env) => shows('pluginValueSlots', env);
   assert.equal(pluginValue({ platform: 'basalt', plugins: true }), true);
   assert.equal(pluginValue({ platform: 'emery', plugins: true }), true);
   assert.equal(pluginValue({ platform: 'basalt', plugins: false }), false, 'a Pebble app without plugins');
   assert.equal(pluginValue({ platform: 'basalt' }), false, 'plugins unknown: fail closed');
   assert.equal(pluginValue({ platform: 'aplite', plugins: true }), false, 'aplite has no such slot');
   assert.equal(pluginValue(null), false);
-  // The user's complications and the slot's icon: wherever the Plugin value slot is, whose
-  // dialog lists them.
-  [{ platform: 'basalt', plugins: true }, { platform: 'emery', plugins: true }, { platform: 'basalt', plugins: false },
-    { platform: 'basalt' }, { platform: 'aplite', plugins: true }, null].forEach((env) => {
-    assert.equal(shows('complications', env), pluginValue(env), JSON.stringify(env));
-    assert.equal(shows('pluginValueIcon', env), pluginValue(env), JSON.stringify(env));
-    assert.equal(shows('pluginValues', env), pluginValue(env), JSON.stringify(env));
-    assert.equal(shows('pluginValueText', env), pluginValue(env), JSON.stringify(env));
+  // The sun and moon slots and the On demand Moon phase item: every watch but aplite, plugins or
+  // not (the phone works them out), as the slot lists offer the slots and the page shows its
+  // Alerts tab (platform.js isOnDemandPlatform: a watch the page cannot name reads as capable).
+  const sky = (env) => shows('skySlots', env);
+  const { isOnDemandPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
+  [{ platform: 'basalt', plugins: false }, { platform: 'chalk' }, { platform: 'diorite' },
+    { platform: 'emery', plugins: true }, { platform: 'flint' }, {}].forEach((env) => {
+    assert.equal(sky(env), true, JSON.stringify(env));
+    assert.equal(catalog.itemAvailable(catalog.byCode('moon'), null, env), true, 'the slot: ' + JSON.stringify(env));
+    assert.equal(isOnDemandPlatform(env.platform), true, 'the Alerts tab: ' + JSON.stringify(env));
   });
-  // The sun and moon slots: every watch but aplite, plugins or not (the phone works them out).
-  const sky = (env) => shows('sunAndMoon', env);
-  [{ platform: 'basalt', plugins: false }, { platform: 'chalk' }, { platform: 'diorite' },
-    { platform: 'emery', plugins: true }, { platform: 'flint' }, {}].forEach((env) =>
-    assert.equal(sky(env), true, JSON.stringify(env)));
-  assert.equal(sky({ platform: 'aplite', plugins: true }), false, 'aplite has none of the three');
+  assert.equal(sky({ platform: 'aplite', plugins: true }), false, 'aplite has none of the three and no Alerts tab');
   assert.equal(sky(null), false);
-  // The On demand Moon phase item: wherever the Alerts tab is, every watch but aplite, plugins
-  // or not (the phone works the moon out).
-  const moonItem = (env) => shows('moonOnDemand', env);
-  [{ platform: 'basalt', plugins: false }, { platform: 'chalk' }, { platform: 'diorite' },
-    { platform: 'emery', plugins: true }, { platform: 'flint' }, {}].forEach((env) =>
-    assert.equal(moonItem(env), true, JSON.stringify(env)));
-  assert.equal(moonItem({ platform: 'aplite', plugins: true }), false, 'aplite has no Alerts tab');
-  assert.equal(moonItem(null), false);
   // The countdowns: where the Alerts tab has its Countdowns card, a watch that shows them (emery for
   // now) with a Pebble app that reads plugins, as the page reads its env (schema-gates.js
   // COUNTDOWNS_WHEN on platform.js computeEnv, plus the plugins).
@@ -180,99 +169,36 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   assert.equal(forPage.find((tip) => tip.id === 'batteryIconText').sheet, 'bar-top', 'the same dialog');
   assert.equal(forPage.find((tip) => tip.id === 'blackTheme').tab, 'setup');
   assert.equal(forPage.find((tip) => tip.id === 'weatherFrom').sheet, 'weatherSources', 'the Weather dialog');
-  assert.equal(forPage.find((tip) => tip.id === 'pluginValue').tab, 'watch', 'the Status bars tab: any bar');
-  assert.equal(forPage.find((tip) => tip.id === 'complications').tab, 'watch', 'the same tab');
-  assert.equal(forPage.find((tip) => tip.id === 'pluginValueIcon').tab, 'watch', 'the same tab');
-  assert.equal(forPage.find((tip) => tip.id === 'pluginValues').tab, 'watch', 'the same tab');
-  assert.equal(forPage.find((tip) => tip.id === 'pluginValueText').tab, 'watch', 'the same tab');
+  assert.equal(forPage.find((tip) => tip.id === 'pluginValueSlots').tab, 'watch', 'the Status bars tab: any bar');
+  assert.equal(forPage.find((tip) => tip.id === 'skySlots').tab, 'watch', 'the same tab');
+  assert.equal(forPage.find((tip) => tip.id === 'pollenAndModels').sheet, 'weatherSources', 'the Weather dialog');
   assert.equal(forPage.find((tip) => tip.id === 'countdowns').tab, 'alerts', 'the Alerts tab, its Countdowns card');
 });
 
-test('the complications tip names the page\'s own words: the slot\'s item, Add value and its first plugin', (t) => {
-  const tip = featureTips.TIPS.find((x) => x.id === 'complications');
-  const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
-  const { PREFERENCES } = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
-  // Add value's entry for the Preferences plugin, as the phone lists it with the user's
-  // complications (plugin-value-list.js listOf): the first.
-  global.INJECTED_USERDATA = { plugins: [{ uuid: PREFERENCES, name: 'Preferences', items: [], complications: [] }] };
-  t.after(() => { delete global.INJECTED_USERDATA; });
-  const entry = page.addPlugins({}, {}, { slotKey: 'statusTopLeft' })[0][0];
-  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, and then tap '
-    + addLabel() + '.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('Select ' + entry + ', and then select the complication to show.') !== -1,
-    entry + ': ' + tip.html);
-  assert.equal(tip.since, '3.5.0');
-});
-
-test('the first Plugin value tip names the page\'s own words: the slot\'s item and Add value', () => {
-  const tip = featureTips.TIPS.find((x) => x.id === 'pluginValue');
-  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, and then tap '
-    + addLabel() + '. Select a plugin, and then select its value.') !== -1, tip.html);
-  assert.equal(tip.since, '3.4.0');
-});
-
-test('the icon tip names the page\'s own words: the Edit button, the Looks with an icon, the icons that turn and Updates\' new choice', (t) => {
-  const tip = featureTips.TIPS.find((x) => x.id === 'pluginValueIcon');
-  const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
-  global.INJECTED_USERDATA = { plugins: [] };
-  t.after(() => { delete global.INJECTED_USERDATA; });
-  const options = page.iconOptions({}, {}, { slotKey: 'statusTopLeft' });
-  // The icons under the first header, the ones that turn, up to the next.
-  const first = options.findIndex((o) => o[1] === '__hdr_turns') + 1;
-  const turns = options.slice(first, first + options.slice(first).findIndex((o) => o[2] && o[2].groupHeader))
-    .map((o) => o[0]);
-  assert.deepEqual(turns, ['Switch', 'Wi-Fi', 'Bluetooth', 'Stopwatch']);
-  assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot') === 0, tip.html);
-  const look = row('@PluginValueLook', schema.tabs.find((tab) => tab.id === 'watch'));
-  assert.equal(look.optionsFrom.resolver, 'pluginValueLooks');
-  const withIcon = page.lookOptions().filter((o) => o[1] !== 'text').map((o) => o[0]);
-  assert.deepEqual(withIcon, ['Icon + text', 'Icon']);
-  assert.ok(tip.html.indexOf('Tap Edit beside the slot, and under ' + look.label + ', select ' + withIcon.join(' or ')
-    + '.') !== -1,
-    tip.html);
-  assert.ok(tip.html.indexOf('The ' + turns.slice(0, -1).join(', ') + ', and ' + turns[turns.length - 1]
-    + ' icons turn off') !== -1, tip.html);
-  // The first of the slot's Updates rows, one for each plugin it reads on a schedule.
-  const every = row('@PluginValueUpdates1');
-  assert.equal(every.optionsFrom.resolver, 'pluginValueEveries');
-  const fifteen = page.everyOptions().find((o) => o[1] === '15');
-  assert.ok(fifteen, 'Updates offers 15 minutes');
-  assert.ok(tip.html.indexOf('Under ' + every.label + ', you can now select ' + fifteen[0] + '.') !== -1, tip.html);
-  assert.equal(tip.since, '3.5.0');
-});
-
-test('3.5.0\'s tips, in the card\'s order: the countdowns and the sky slots first, then the Plugin value\'s, then the rest', () => {
+test('3.5.0\'s tips, in the card\'s order: few, each a group of features', () => {
   // 3.5.0 brings what was built for 3.5.0, 3.6.0 and 3.7.0 as one release (the store has 3.4.1),
-  // so its tips show three at a time in this order.
+  // so its tips are grouped (the owner, 5 Dec: "less is more"): a Pebble Time 2 sees the first
+  // three at once, the last one on the next open.
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.5.0').map((x) => x.id),
-    ['countdowns', 'sunAndMoon', 'pluginValueText', 'pluginValues', 'complications', 'pluginValueIcon',
-      'moonOnDemand', 'pollenEveryProvider', 'openMeteoModel']);
+    ['countdowns', 'skySlots', 'pluginValueSlots', 'pollenAndModels']);
 });
 
-test('the several values tip names the page\'s own words: the item, the Edit button that opens a slot\'s own dialog, and a value that opens its screen', () => {
-  const tip = featureTips.TIPS.find((x) => x.id === 'pluginValues');
-  const label = catalog.byCode('pluginValue').label;
-  assert.ok(tip.html.indexOf('Each ' + label + ' slot now shows its own values') === 0, tip.html);
-  assert.ok(tip.html.indexOf('set a slot to ' + label + ', and then tap Edit to add its values') !== -1, tip.html);
-  assert.equal(catalog.byCode('pluginValue').repeatsInBar, true, 'one bar can hold several, as the tip says');
-  assert.ok(tip.html.indexOf('tap the value and select one.') !== -1, tip.html);
-  // The value's row in the text card opens its screen, whose places list the things it is for.
-  assert.ok(textCard().indexOf('<div class="row vrow nav" data-edit-sheet="pluginValueValue:statusTopLeft/1"') !== -1);
-  assert.equal(tip.since, '3.5.0');
+test('a retired tip\'s id never comes back: the installs that saw it keep it in their list', () => {
+  assert.deepEqual(featureTips.RETIRED_IDS, ['pluginValue'], '3.4.0\'s Plugin value tip, folded into 3.5.0\'s');
+  featureTips.RETIRED_IDS.forEach((id) => assert.equal(featureTips.allIds().indexOf(id), -1, id));
+  // An install that saw it is shown the newer tips as one that saw none.
+  assert.deepEqual(ids(featureTips.pending(featureTips.RETIRED_IDS, EVERY)), ids(featureTips.pending([], EVERY)));
 });
 
-test('the slot text tip names the page\'s own words: the item, Add value, the Slot text field and Time until', () => {
-  const tip = featureTips.TIPS.find((x) => x.id === 'pluginValueText');
-  const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
+test('the Plugin value tip names the page\'s own words: the item, the Edit button, Add value, and the most values', () => {
+  const tip = featureTips.TIPS.find((x) => x.id === 'pluginValueSlots');
   const { MAX_VALUES } = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
   assert.equal(MAX_VALUES, 4, 'up to four values, as the tip says');
-  assert.ok(tip.html.indexOf('A ' + catalog.byCode('pluginValue').label + ' slot can now show up to ' + MAX_VALUES
-    + ' values') === 0, tip.html);
-  assert.ok(textCard().indexOf('<div class="lbl">' + page.TEXT_LABEL + '</div>') !== -1, 'the text card\'s field');
-  assert.ok(tip.html.indexOf('Tap Edit beside the slot, tap ' + addLabel() + ', and enter your text in the '
-    + page.TEXT_LABEL + ' field.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('To make a time count down on the watch, tap the value and select '
-    + page.FORMAT_NAMES.until + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('up to ' + MAX_VALUES + ' in a slot, with your own text and an icon.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('Set a slot to ' + catalog.byCode('pluginValue').label + ', tap Edit, and then tap '
+    + addLabel() + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('the complications you set up in the Pebble app') !== -1, tip.html);
+  assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');
 });
 
@@ -378,70 +304,52 @@ test('the Weather from tip names the page\'s own section and row, on every watch
     assert.ok(ids(featureTips.pending(others, env)).indexOf('weatherFrom') !== -1, JSON.stringify(env)));
 });
 
-test('the weather model tip names the page\'s own section and rows, on every watch', () => {
-  const tip = featureTips.TIPS.find((t) => t.id === 'openMeteoModel');
+test('the pollen and model tip names the page\'s own words for the slot, the section and the rows, on every watch', () => {
+  const tip = featureTips.TIPS.find((t) => t.id === 'pollenAndModels');
+  const label = catalog.byCode('pollen').label;
+  const [pollen, model] = tip.html.split('. With ');
+  assert.equal(pollen, 'The ' + label + ' slot now works with every weather provider', tip.html);
+  // It shows under every Provider: the slot's dialog names the pollen source in use and its area.
+  assert.doesNotMatch(pollen, /DWD|CAMS|Open-Meteo|Europe|German/, 'no source or area');
   const setup = schema.tabs.find((tab) => tab.id === 'setup');
   const section = setup.sections.find((s) => s.id === 'dataSources');
   const weatherRow = section.items[0];
   const dialog = setup.sections.find((s) => s.sheetId === 'weatherSources');
-  const model = dialog.items.find((i) => i.messageKey === 'openMeteoModel');
-  const other = dialog.items.find((i) => i.type === 'subheader');
+  const modelRow = dialog.items.find((i) => i.messageKey === 'openMeteoModel');
+  const provider = dialog.items.find((i) => i.messageKey === 'provider');
+  // The Model row shows while the Provider is Open-Meteo, as the provider list names it.
+  const { PROVIDER } = require('../../../src/pkjs/weather/domain/open-meteo-models.js');
+  assert.deepEqual(modelRow.showWhen, { key: provider.messageKey, eq: PROVIDER });
+  const openMeteo = provider.options.find((o) => o[1] === PROVIDER)[0];
+  assert.ok(model.indexOf(openMeteo + ' as the ' + provider.label + ', you can select its weather model') === 0, model);
   assert.equal(tip.open.sheet, weatherRow.sheetId, 'Show me opens the Weather dialog');
-  assert.ok(tip.html.indexOf('On the ' + setup.label + ' tab, open ' + weatherRow.label + ' under ' + section.title)
-    !== -1, tip.html);
-  assert.ok(tip.html.indexOf('pick one under ' + model.label + '.') !== -1, 'the Model row');
-  assert.ok(tip.html.indexOf('under ' + other.text + '.') !== -1, 'the Other sources list');
-  assert.equal(tip.when, undefined, 'every watch: the phone fetches');
-});
-
-test('the pollen tip names the page\'s own words for the slot, on every watch', () => {
-  const tip = featureTips.TIPS.find((t) => t.id === 'pollenEveryProvider');
-  const label = catalog.byCode('pollen').label;
-  assert.ok(tip.html.indexOf('The ' + label + ' slot now works with every weather provider') === 0, tip.html);
-  assert.ok(tip.html.indexOf('Set a slot to ' + label + ' ') !== -1, tip.html);
-  // It shows under every Provider: the slot's dialog names the pollen source in use and its area.
-  assert.doesNotMatch(tip.html, /DWD|CAMS|Open-Meteo|Europe|German/, 'no source or area');
-  assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
+  assert.ok(model.indexOf('On the ' + setup.label + ' tab, open ' + weatherRow.label + ' under ' + section.title
+    + ' and select one under ' + modelRow.label + '.') !== -1, tip.html);
   assert.equal(tip.when, undefined, 'every watch: the phone fetches');
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the sun and moon tip names the three slots and what the Moon phase dialog shows, in the page\'s words', () => {
-  const tip = featureTips.TIPS.find((t) => t.id === 'sunAndMoon');
+test('the sun and moon tip names the three slots and the moon at a bar\'s edge, in the page\'s words', () => {
+  const tip = featureTips.TIPS.find((t) => t.id === 'skySlots');
   assert.equal(featureTips.allIds()[1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
   const [moon, twilight, dayLength] = ['moon', 'twilight', 'dayLength'].map((code) => catalog.byCode(code).label);
   assert.ok(tip.html.indexOf('Set a slot to ' + moon + ', ' + twilight + ', or ' + dayLength + '.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('Tap Edit beside ' + moon + ' to show how much of the moon is lit or the day of '
-    + 'the next full moon.') !== -1, tip.html);
-  // The Moon phase dialog's Shows row offers the two the tip names, beside the phase's name.
-  const watch = schema.tabs.find((t) => t.id === 'watch');
-  const shows = watch.sections.find((s) => s.sheetId === 'threshMoon').items.find((i) => i.messageKey === 'moonSlotShows');
-  assert.deepEqual(shows.options.map((o) => o[1]), ['phase', 'lit', 'full']);
-  assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
-  assert.equal(tip.since, '3.5.0');
-});
-
-test('the moon item tip names the Alerts tab, its Sky card and the dialog\'s rows, in the page\'s words', () => {
-  const tip = featureTips.TIPS.find((t) => t.id === 'moonOnDemand');
+  // The Alerts tab's Sky card has the Moon phase row whose dialog places the moon on a bar's edge.
   const alertsTab = schema.tabs.find((t) => t.id === 'alerts');
-  assert.ok(tip.html.indexOf('On the ' + alertsTab.label + ' tab, open Moon phase under Sky') !== -1, tip.html);
-  // The Sky card's row opens the dialog Show me opens; its Show row offers the three the tip names.
-  const items = [];
+  const found = [];
+  const headers = [];
   (function walk(node) {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (!node || typeof node !== 'object') { return; }
-    if (node.sheetId === 'odMoon') { items.push(node); }
+    if (node.sheetId === 'odMoon') { found.push(node); }
+    if (node.type === 'subheader') { headers.push(node.text); }
     Object.keys(node).forEach((k) => walk(node[k]));
   })(alertsTab);
-  const dialog = items.find((node) => node.sheetOnly);
+  const dialog = found.find((node) => node.sheetOnly);
   assert.ok(dialog, 'the Moon phase dialog is on the Alerts tab');
-  assert.equal(dialog.title, 'Moon phase');
-  const row = (key) => dialog.items.find((i) => i.messageKey === key);
-  assert.deepEqual(row('moonItemShow').options.map((o) => o[0]),
-    ['Always', 'At full moon', 'At new moon', 'At new and full moon']);
-  assert.match(tip.html, /at full moon, at new moon, or every day/);
-  assert.deepEqual(row('moonItemDays').options.find((o) => o[1] === 'tomorrow'), ['Today + tomorrow', 'tomorrow']);
-  assert.match(tip.html, /Pick Today \+ tomorrow under Days/);
-  assert.deepEqual(tip.open, { sheet: 'odMoon' }, 'Show me opens the dialog');
+  assert.ok(headers.indexOf('Sky') !== -1, 'the Sky card\'s header');
+  assert.ok(tip.html.indexOf('To show the moon at the edge of a status bar, on the ' + alertsTab.label + ' tab, open '
+    + dialog.title + ' under Sky.') !== -1, tip.html);
+  assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');
 });

@@ -69,8 +69,10 @@ to switch it on, with a Show me button that opens the dialog or the tab it is se
 for a feature the user only gets by changing a setting, such as the watch battery's days
 left. What changes on its own needs no tip: the toast and the news row say that.
 
-Add one entry per feature to `TIPS` in `src/pkjs/notices/domain/feature-tips.js`, on top of
-the list:
+Few tips, each a group (the owner, 5 Dec 2026: "less is more.. We don't want to spam them.. Bundle
+and group most things"): a release adds one tip per area the user goes to, such as its new
+status bar slots or the Weather dialog, not one per feature, and three or four at most. Add them
+to `TIPS` in `src/pkjs/notices/domain/feature-tips.js`, on top of the list:
 
 - `id` names the tip in each install's storage. Never reuse or rename one.
 - `since` is the release that brings the feature.
@@ -83,7 +85,8 @@ An install sees the tips it has not seen yet, three at most at a time, until its
 saved. A fresh install sees none. `test/notices/domain/feature-tips.test.js` fails on a tip
 whose dialog or tab the page does not have, or whose text runs long. `PREVIEW_TIPS=1 mise
 preview-config` shows the card on a desktop. Drop a tip a few feature releases after its
-own; its `id` stays retired.
+own, or fold it into a newer one that says the same (3.5.0's Plugin value tip took in 3.4.0's).
+A dropped tip that a release shipped goes into `RETIRED_IDS`, so its `id` is never used again.
 
 ### News row (every release)
 

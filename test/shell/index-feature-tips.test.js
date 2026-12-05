@@ -83,12 +83,13 @@ for (let i = 0; i < ALL.length; i += featureTips.MAX_SHOWN) { ROUNDS.push(ALL.sl
 /** The stored settings of an install from before the tips. */
 const EXISTING = { 'clay-settings': JSON.stringify({ provider: 'openmeteo', onboardingDone: true }) };
 /**
- * Every tip of the releases after 3.4.0 but 3.5.0's first Plugin value tips: an install that has
- * seen them starts its card at those, then the older plugin and watch battery tips, whose rules
+ * Every tip of the releases after 3.3.0 but the Plugin value's: an install that has seen them
+ * starts its card at that one, then 3.3.0's weather, watch battery and theme tips, whose rules
  * the tests below check, however many tips later releases put on top.
  */
-const PLUGIN_VALUE_TIPS = ['pluginValues', 'complications', 'pluginValueIcon'];
-const NEWER = ALL.slice(0, ALL.indexOf('pluginValue')).filter((id) => PLUGIN_VALUE_TIPS.indexOf(id) === -1);
+const { compareSemver } = require('../../src/pkjs/notices/domain/release-notifications.js');
+const NEWER = featureTips.TIPS.filter((tip) => compareSemver(tip.since, '3.3.0') > 0 && tip.id !== 'pluginValueSlots')
+  .map((tip) => tip.id);
 
 /**
  * The store of an install from before the tips that has seen the newer releases' tips.
@@ -166,7 +167,7 @@ test('Reset watchface leaves a fresh install: it has seen every tip, whatever is
 });
 
 test('a phone or watch that cannot use a feature is not handed its tip, and keeps it for later', (t) => {
-  assert.ok(NEWER.length > 0 && NEWER.indexOf('pluginValues') === -1, 'the card starts at 3.5.0\'s Plugin value tips');
+  assert.ok(NEWER.length > 0 && NEWER.indexOf('pluginValueSlots') === -1, 'the card starts at the Plugin value tip');
   // No plugins in this Pebble app: no days left and no Plugin value to try. The battery's Icon +
   // text needs none.
   const h = boot(t, seenNewer());
