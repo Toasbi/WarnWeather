@@ -2060,7 +2060,7 @@
      */
     function addPlugins(S, env, args) {
         var read = pluginsOf(pluginSlots.slotOf(S, args.slotKey));
-        var shown = read.scheduled.concat(read.live);
+        var shown = read.scheduled.concat(read.live, read.fixed);
         var first = [];
         var plugins = [];
         var own = [];
@@ -2979,17 +2979,19 @@
     /**
      * The plugins a slot's values are read from, each once, in the order of its first value, by
      * uuid in lower case: those read at their Updates (plugin-value-slots.js EVERY_KEY; a
-     * complication's under the Preferences plugin), and the Pebble app's own, which tell
-     * WarnWeather themselves (plugin-values.js readsLive).
+     * complication's under the Preferences plugin), each with an Updates row; the Pebble app's own,
+     * which tell WarnWeather themselves (plugin-values.js readsLive); and those an app reads at its
+     * own rhythm, which no row sets (app-slots.js fixedEvery: the Tide).
      * @param {Object} slot A slot (plugin-value-slots.js slotOf).
-     * @returns {{scheduled: string[], live: string[]}}
+     * @returns {{scheduled: string[], live: string[], fixed: string[]}}
      */
     function pluginsOf(slot) {
-        var out = { scheduled: [], live: [] };
+        var out = { scheduled: [], live: [], fixed: [] };
         slot.values.forEach(function (value) {
             var source = pluginSlots.sourceOfValue(value);
-            var list = pluginValues.readsLive(source) ? out.live : out.scheduled;
             var uuid = source ? pluginSlots.pluginOf(value).toLowerCase() : null;
+            var list = pluginValues.readsLive(source) ? out.live
+                : uuid && appSlots.fixedEvery(uuid) !== null ? out.fixed : out.scheduled;
             if (uuid && list.indexOf(uuid) === -1) { list.push(uuid); }
         });
         return out;

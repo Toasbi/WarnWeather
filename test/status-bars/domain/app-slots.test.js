@@ -124,6 +124,21 @@ test('Updates: an app\'s plugin is read at its app\'s where none is set, in any 
     '15']], 'a read for each value, of its source');
 });
 
+test('Updates: Tide, whose slot has no Updates row, is read every 6 hours in any slot, whatever Updates is set', () => {
+  const TIDE = require('../../../src/pkjs/status-bars/domain/tide.js').TIDE;
+  const set = { [pluginSlots.EVERY_KEY]: TIDE + '=15~' + STOCKS + '=30' };
+  const tide = appSlots.slotOf(holding('tide', null, set), SLOT);
+  const pv = appSlots.slotOf(holding('pluginValue', [TIDE + '!tide/spot/next_low!1', PRICE], set), SLOT);
+  assert.equal(appSlots.fixedEvery(TIDE), '360');
+  assert.equal(appSlots.fixedEvery(TIDE.toUpperCase()), '360', 'in either case');
+  assert.equal(appSlots.fixedEvery(STOCKS), null, 'an app whose slot has an Updates row');
+  assert.equal(appSlots.fixedEvery(PHONE), null, 'no app\'s plugin');
+  assert.deepEqual(appSlots.readsOf(holding('tide', null, set), SLOT, tide).map((read) => read.every), ['360', '360'],
+    'its slot: the Updates set for Tide goes unread');
+  assert.deepEqual(appSlots.readsOf(holding('pluginValue', null, set), SLOT, pv).map((read) => read.every),
+    ['360', '30'], 'a Plugin value slot: Tide as its slot reads it, Stocks at its Updates');
+});
+
 test('what a slot draws of its reads is the slot and their readings', () => {
   const slot = appSlots.slotOf(holding('stock'), SLOT);
   const readings = [{ short: 'AAPL' }, null];

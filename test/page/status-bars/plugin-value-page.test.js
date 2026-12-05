@@ -888,6 +888,18 @@ test('Updates: a row for each plugin the slot reads on a schedule, named once th
   assert.equal(html.indexOf('data-select="' + MID + 'PluginValueUpdates3"'), -1);
 });
 
+test('Updates: no row for Tide, which the Tide slot reads every 6 hours whatever Updates says', (t) => {
+  userData(t, { plugins: LISTED });
+  const HIGH = require('../../../src/pkjs/status-bars/domain/tide.js').TIDE + '!tide/spot/next_high!1';
+  const S = onValues([HIGH, PRICE], '{1} {2}');
+  assert.deepEqual([1, 2].map((n) => page.updatesShown(S, BASALT, updatesRow(S, n))), [true, false]);
+  assert.equal(page.updatesLabel(S, BASALT, updatesRow(S, 1)), 'Updates', 'Stocks\' row alone');
+  assert.equal(page.updatesHint(S, BASALT, updatesRow(S, 1)), 'How often WarnWeather reads Stocks.');
+  const tide = onValues([HIGH]);
+  assert.deepEqual([page.updatesShown(tide, BASALT, updatesRow(tide, 1)), page.updatesNoted(tide, BASALT, slotArgs)],
+    [false, false], 'Tide alone: no row, and no note');
+});
+
 test('Updates for the Pebble app\'s own plugins alone: a note in place of the rows', (t) => {
   userData(t, { plugins: LISTED });
   const phone = onValues([BATTERY]);

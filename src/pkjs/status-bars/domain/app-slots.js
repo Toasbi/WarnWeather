@@ -18,7 +18,8 @@
 //
 // How often an app's plugin is read is the plugin's Updates, one setting for every slot, as a
 // Plugin value's (plugin-value-slots.js EVERY_KEY); where none is set, at its app's, in its slot and
-// in a Plugin value slot alike (everyDefault, everyFor).
+// in a Plugin value slot alike (everyDefault, everyFor). An app whose slot has no Updates row (APPS
+// updates false: the Tide) has its plugin read at its own, whatever Updates is set (fixedEvery).
 //
 // An app may read its item's whole list rather than each value's entry (APPS list: the Next event,
 // whose slot picks its event among the Calendar's by the time and its rows, next-event.js), and draw
@@ -54,8 +55,9 @@
      *            (plugin-values.js ICON_FORMS), where it draws one.
      *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES); none for an app
      *            the Pebble app pushes by itself (its plugin is one of the Pebble app's own).
-     *   updates  false where its dialog has no Updates card: its plugin is read at `every`, and
-     *            again as a time it shows passes (plugin-value-reads.js passedReadAt).
+     *   updates  false where its dialog has no Updates card: its plugin is read at `every` in every
+     *            slot, whatever Updates is set (fixedEvery), and again as a time it shows passes
+     *            (plugin-value-reads.js passedReadAt).
      *   pickBy   Whether its dialog picks the entry the slot shows (Select by and the places).
      *   shows    Its Show choices, the first the start: each an id, its name (what the dialog's chip
      *            says while the app is not read), its slot text and its values, each a property of
@@ -491,15 +493,28 @@
     }
 
     /**
+     * @param {*} uuid A plugin's uuid, in either case.
+     * @returns {?string} How often its app reads it whatever Updates is set, for an app whose slot
+     *   has no Updates row (APPS updates false: the Tide, every 6 hours and as a tide passes); null
+     *   for a plugin read at its Updates.
+     */
+    function fixedEvery(uuid) {
+        var app = appOfPlugin(uuid);
+        return app && app.updates === false && app.every ? app.every : null;
+    }
+
+    /**
      * How often a value of a slot is read: its plugin's Updates (plugin-value-slots.js everyFor),
-     * or where none is set, an app's plugin's default (everyDefault).
+     * or where none is set, an app's plugin's default (everyDefault); an app's own where its slot
+     * has no Updates row (fixedEvery), in any slot.
      * @param {?Object} settings Settings.
      * @param {Object} slot The slot (slotOf). @param {Object} value One of its values.
      * @returns {*} The Updates choice; undefined for none, which plugin-values.js everyMs reads as
      *   the default.
      */
     function everyFor(settings, slot, value) {
-        var every = pluginSlots.everyFor(settings, slot, value);
+        var fixed = fixedEvery(pluginSlots.pluginOf(value));
+        var every = fixed || pluginSlots.everyFor(settings, slot, value);
         var app = every === undefined ? appOfPlugin(pluginSlots.pluginOf(value)) : null;
         return app && app.every ? app.every : every;
     }
@@ -575,6 +590,7 @@
         appOfPlugin: appOfPlugin,
         ownSlotOf: ownSlotOf,
         everyDefault: everyDefault,
+        fixedEvery: fixedEvery,
         everyFor: everyFor,
         listSourceOf: listSourceOf,
         readsOf: readsOf,

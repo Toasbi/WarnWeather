@@ -306,7 +306,8 @@ function appSlotFor(values) {
  * plugin's, or one of an item the app's slot doesn't read (appSlotFor); and a calendar slot stays
  * where it shows an event after the next, or one exact event, which the Next event slot doesn't. A
  * calendar slot that moves takes the Next event's Time window Any time where none is set, so it
- * still shows the next event however far off.
+ * still shows the next event however far off. A Tide slot reads Tide at the app's own rhythm, which
+ * no row sets (app-slots.js fixedEvery), so the Updates the plugin had goes.
  *
  * No send: an app slot bakes as the Plugin value slot did, of the same kind and Bold.
  *
@@ -314,15 +315,25 @@ function appSlotFor(values) {
  * @returns {{changed: boolean, send: boolean}}
  */
 function moveAppValuesIntoAppSlots(blob) {
+    var everies = pluginSlots.everiesOf(blob[pluginSlots.EVERY_KEY]);
+    var dropped = false;
     var changed = false;
     catalog.everySlotKey().forEach(function (key) {
-        var code = blob[key] === 'pluginValue' ? appSlotFor(pluginSlots.slotOf(blob, key).values) : null;
+        var values = blob[key] === 'pluginValue' ? pluginSlots.slotOf(blob, key).values : [];
+        var code = values.length ? appSlotFor(values) : null;
+        var plugin;
         if (!code) { return; }
         blob[key] = code;
         if (code === 'nextEvent' && blob[nextEvent.KEYS.window] === undefined) { blob[nextEvent.KEYS.window] = 'any'; }
+        plugin = pluginSlots.pluginOf(values[0]).toLowerCase();
+        if (appSlots.fixedEvery(plugin) !== null && Object.prototype.hasOwnProperty.call(everies, plugin)) {
+            delete everies[plugin];
+            dropped = true;
+        }
         changed = true;
     });
     if (!changed) { return { changed: false, send: false }; }
+    if (dropped) { blob[pluginSlots.EVERY_KEY] = pluginSlots.formatEveries(everies); }
     console.log('Migrated the Plugin value slots of the supported apps into their slots');
     return { changed: true, send: false };
 }
