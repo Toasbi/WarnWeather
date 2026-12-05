@@ -122,6 +122,87 @@ test('the bar pictures print the short form where the watch\'s narrower Watch ba
   assert.deepEqual(pw.barLabels(S, env, 'top', null, bars), { left: '42', mid: 'PCLDY', right: 'Berlin' });
 });
 
+// Today's high and low too wide for the room the bar leaves it shows its high alone, as the watch
+// swaps it in before it lays the bar out (status_text_marks.h status_text_high_alt,
+// status_row_layout.h status_row_swap_short_forms): never a cut separator or a cut low.
+test('the bar pictures print Today\'s high and low\'s high alone where the watch swaps it in', () => {
+  const sb = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
+  const env = plat.computeEnv({ platform: 'emery' });
+  const HI = '\u0011', LO = '\u0012';
+  // A fresh install's settings, as picture() draws them.
+  const labels = (over) => {
+    const S = Object.assign(eng.hydrate(schema, {}), over);
+    return pw.barLabels(S, env, 'top', null, sb.barSlots(S, env, 'top', false, new Date(2026, 10, 6)));
+  };
+  const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'condition', conditionSlotLook: 'both' };
+  assert.deepEqual(labels(S), { left: 'Berlin', mid: HI + '21', right: 'PCLDY' },
+    'between the city and the condition: the high alone, the condition its short form');
+  // The picture's Watch bar: its texts on the strip's line, the calendar's below it.
+  const strip = [...picture('emery', S).matchAll(/<text x="\d+" y="17"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+  assert.deepEqual(strip, ['Berlin', '21', 'PCLDY'], 'the picture draws the high alone, never its low or its separator');
+  // Its unit and spaces as the pair has them.
+  const unit = Object.assign({}, S, { statusTopLeft: 'aqi', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true });
+  assert.deepEqual(labels(unit), { left: '42', mid: HI + '21°', right: 'PCLDY' });
+  // With room for it, the pair shows whole.
+  assert.equal(labels(Object.assign({}, unit, { statusTopLeft: 'empty' })).mid, HI + '21° | ' + LO + '11°');
+});
+
+// Where even the high alone has too little room, the watch cuts it by its pieces (status_text_marks.h
+// status_marked_piece_fit), which the Status bars tab's pictures, drawn in the page's own type,
+// can't: the labels bring it cut so (watch-text.js fit), never a triangle cut.
+test('the Status bars tab prints Today\'s high and low cut where the watch cuts it', () => {
+  const env = plat.computeEnv({ platform: 'emery' });
+  const HI = '\u0011', LO = '\u0012', cw = watchRows()[1].cw;
+  const pair = HI + '21|' + LO + '11', high = HI + '21';
+  const slot = (pos, code, text, alt) => ({ pos: pos, code: code, text: text, alt: alt || '', own: Boolean(alt),
+    bold: false, arrow: false, icon: null, drawing: null, batteryGlyph: false });
+  const measure = (text, alt) => ({ iw: 0, tw: WT.width(24, false, text), sw: 0,
+    aw: alt ? WT.width(24, false, alt) : -1, own: Boolean(alt) });
+  let cut = 0;
+  for (let n = 1; n < 30; n++) {
+    // Two sides of n W's each, which leave the middle less room the wider they get.
+    const side = 'W'.repeat(n);
+    const placed = pw.swapShortForms(cw, [measure(side), measure(pair, high), measure(side)]).placed;
+    const mid = pw.barLabels({}, env, 'top', null,
+      [slot('left', 'city', side), slot('mid', 'highLow', pair, high), slot('right', 'city', side)]).mid;
+    if (!placed[1] || placed[1].tw >= WT.width(24, false, high)) { continue; }
+    cut++;
+    assert.equal(mid, WT.fit(24, false, high, placed[1].tw), n + ': the high alone, cut in the room it is placed in');
+    assert.notEqual(mid, high, n + ': not printed whole');
+  }
+  assert.ok(cut > 0, 'some sides leave the high alone too little room');
+});
+
+// Bold all values: the watch measures and draws every value in the bold face (status_row.c
+// measure_slot, fonts[look.bold]), so a bold row swaps a short form in where a regular one has
+// the room, and the pictures do too.
+test('with Bold all values on, the bar pictures measure and draw each value in bold, as the watch does', () => {
+  const sb = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
+  const WF = require('../../../src/pkjs/page/layout/watch-fonts.generated.js');
+  const day = new Date(2026, 10, 6);
+  const S = { statusTopLeft: 'empty', statusTopMid: 'city', statusTopRight: 'condition', conditionSlotLook: 'both' };
+  const bold = Object.assign({}, S, { statusBoldAll: true });
+  const labels = (platform, over) => {
+    const env = plat.computeEnv({ platform: platform });
+    const st = Object.assign(eng.hydrate(schema, {}), over);
+    return pw.barLabels(st, env, 'top', null, sb.barSlots(st, env, 'top', false, day));
+  };
+  assert.deepEqual(labels('emery', S), { left: '', mid: 'Berlin', right: 'Partly cloudy' });
+  assert.deepEqual(labels('emery', bold), { left: '', mid: 'Berlin', right: 'PCLDY' },
+    'bold, the condition\'s name no longer fits: its short form');
+  const slots = (platform, over) => sb.barSlots(Object.assign(eng.hydrate(schema, {}), over),
+    plat.computeEnv({ platform: platform }), 'top', false, day).map((c) => c.bold);
+  assert.deepEqual(slots('emery', bold), [false, true, true], 'every value, none in an empty slot');
+  assert.deepEqual(slots('emery', S), [false, false, false], 'Bold all values off');
+  assert.deepEqual(slots('aplite', bold), [false, false, false], 'aplite draws no bold');
+  // The picture's Watch bar: its texts on the strip's line, in the face they are measured in.
+  const strip = (over) => [...picture('emery', over).matchAll(/<text x="\d+" y="17"[^>]*font-weight="(\d+)"[^>]*>([^<]*)<\/text>/g)]
+    .map((m) => [m[2], Number(m[1])]);
+  const weight = (face) => WF.fonts[face].weight;
+  assert.deepEqual(strip(bold), [['Berlin', weight('GOTHIC_24_BOLD')], ['PCLDY', weight('GOTHIC_24_BOLD')]]);
+  assert.deepEqual(strip(S), [['Berlin', weight('GOTHIC_24')], ['Partly cloudy', weight('GOTHIC_24')]]);
+});
+
 test('the pictures put the Watch bar\'s left slot and right slot where the watch does', () => {
   const rows = watchRows();
   [['basalt', 0, 18], ['emery', 1, 24]].forEach(([platform, f, ch]) => {

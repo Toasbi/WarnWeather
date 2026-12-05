@@ -8,7 +8,13 @@
 // A slot's short form, at most this many bytes: the condition's as the phone baked it
 // (STATUS_TEXT_ALT_MAX), or the date's, which the watch formats (date_format.h
 // DATE_FORMAT_SHORT_MAX, the longer one; status_row.c checks the two against it).
+#if defined(WW_HIGH_LOW)
+// emery: or Today's high and low's high alone, longer still (status_text_marks.h
+// STATUS_TEXT_HIGH_MAX). The two bytes more fill padding: StatusRowSlot keeps its size.
+#define STATUS_ROW_ALT_MAX 8
+#else
 #define STATUS_ROW_ALT_MAX 6
+#endif
 // A slot's text, at most this many bytes: a countdown alert's, where one stands in for the slot
 // (countdown.h), is longer than any slot's own.
 #if defined(WW_COUNTDOWNS)

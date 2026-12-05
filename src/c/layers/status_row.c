@@ -412,8 +412,9 @@ static void plugin_value_text(char *buf, size_t cap, const StatusSlotView *slot)
 
 // Materialise one slot's display text, and report the wind-direction sector
 // (0..15, -1 = none) the phone baked into its trailing byte. A short form the phone
-// baked after STATUS_TEXT_ALT_SEP (the weather condition's "PCLDY") goes into `alt`,
-// which is otherwise left empty.
+// baked after STATUS_TEXT_ALT_SEP (the weather condition's "PCLDY") goes into `alt`, and
+// so does the date's and on emery Today's high and low's high alone; it is otherwise left
+// empty.
 //
 // This is the ONE place a slot's text is materialised, which is exactly why the
 // sentinel and the separator are stripped here: shortening the copy at the single
@@ -448,6 +449,11 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
             copy_text(alt, alt_cap, slot->value + full + 1, n - full - 1);
         }
         copy_text(buf, cap, slot->value, full);
+#if defined(WW_HIGH_LOW)
+        // emery: Today's high and low brings its high alone as its short form
+        // (status_text_marks.h status_text_high_alt).
+        if (alt[0] == '\0') { status_text_high_alt(buf, alt, alt_cap); }
+#endif
         return dir;
     } else if (slot->kind == SLOT_PLUGIN_TEXT) {
         plugin_value_text(buf, cap, slot);
@@ -567,9 +573,17 @@ static int slot_health_value(int kind) {
 }
 
 // A slot (status_row_slot.h StatusRowSlot) holds the longer of the two short forms.
+#if defined(WW_HIGH_LOW)
+// emery: and Today's high and low's high alone, the longest of the three.
+_Static_assert(STATUS_ROW_ALT_MAX == STATUS_TEXT_HIGH_MAX && STATUS_TEXT_HIGH_MAX
+               >= (DATE_FORMAT_SHORT_MAX > STATUS_TEXT_ALT_MAX
+                   ? DATE_FORMAT_SHORT_MAX : STATUS_TEXT_ALT_MAX),
+               "a slot's alt holds the condition's, the date's and the high and low's short forms");
+#else
 _Static_assert(STATUS_ROW_ALT_MAX == (DATE_FORMAT_SHORT_MAX > STATUS_TEXT_ALT_MAX
                                       ? DATE_FORMAT_SHORT_MAX : STATUS_TEXT_ALT_MAX),
                "a slot's alt holds the condition's and the date's short forms");
+#endif
 
 // Resolve one slot of an already-loaded pass (load_pass filled `view`). `i` is the
 // slot's position in a draw (0 left, 1 middle, 2 right), after
@@ -891,8 +905,10 @@ typedef struct {
 } MarkedText;
 
 // emery: a triangle, its pad's left at `x` in a text box whose top is `y`, filled row by row from
-// its tip.
-static void fill_mark(GContext *ctx, int x, int y, int content_h, bool up, GColor ink) {
+// its tip. noinline: its rows' rectangles stay off marked_piece's frame, under which the firmware
+// draws the runs.
+static __attribute__((noinline)) void fill_mark(GContext *ctx, int x, int y, int content_h,
+                                                bool up, GColor ink) {
     graphics_context_set_fill_color(ctx, ink);
     x += STATUS_MARK_PAD;
     y += status_mark_top(content_h, up);
@@ -904,44 +920,54 @@ static void fill_mark(GContext *ctx, int x, int y, int content_h, bool up, GColo
 }
 
 // emery: one piece of a marked text at pen `x` (status_text_marks.h StatusMarkedPiece): a run of
-// text, as the firmware measures and draws any text, or a mark's triangle. Drawn, a piece that runs
-// past the box's right edge is the last: a run cut short with the firmware's ellipsis, or the
-// ellipsis alone in a triangle's place.
-static int marked_piece(void *ctx, int mark, const char *run, int x) {
+// text, as the firmware measures and draws any text, or a mark's triangle. Drawn, the piece that
+// runs past the box's right edge ends the text (status_marked_piece_fit): a run cut short with the
+// firmware's ellipsis, or nothing for a triangle or tomorrow's mark before it. noinline: inlined
+// into marked_walk, it would make a frame larger than the two make apart.
+static __attribute__((noinline)) int marked_piece(void *ctx, int mark, const char *run, int x) {
     const MarkedText *t = ctx;
-    const int w = mark ? status_mark_advance(t->content_h)
+    const int mark_w = status_mark_advance(t->content_h);
+    const int w = mark ? mark_w
         : graphics_text_layout_get_content_size(run, t->font, GRect(0, 0, 1000, t->box.size.h),
               GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft).w;
     if (!t->ctx) { return w; }
     const GRect at = GRect(t->box.origin.x + x, t->box.origin.y, t->box.size.w - x, t->box.size.h);
-    const bool fits = w <= at.size.w;
-    if (mark && fits) {
+    const StatusPieceFit fit = status_marked_piece_fit(mark, run, w, at.size.w, mark_w);
+    if (fit == STATUS_PIECE_END) { return -1; }
+    if (mark) {
         fill_mark(t->ctx, at.origin.x, at.origin.y, t->content_h, mark == STATUS_TEXT_MARK_HIGH,
                   t->ink);
     } else {
-        graphics_draw_text(t->ctx, mark ? STATUS_MARK_CUT : run, t->font, at,
-                           GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+        graphics_draw_text(t->ctx, run, t->font, at, GTextOverflowModeTrailingEllipsis,
+                           GTextAlignmentLeft, NULL);
     }
-    return fits ? w : -1;
+    return fit == STATUS_PIECE_DRAW ? w : -1;
+}
+
+// emery: walks a marked text in `box` (status_marked_walk), drawn in `ink` where `ctx` is set and
+// only measured where it is NULL, and returns how far the pen went. A marked text is Today's high
+// and low's own, STATUS_TEXT_MID_MAX bytes at most, so its runs fit the buffer (a longer one would
+// be cut to it: status_text_piece). noinline: the buffer stays off the frames of status_row_draw
+// and status_row_text_w, held only while a marked text is walked.
+static __attribute__((noinline)) int marked_walk(GContext *ctx, const char *text, GFont font,
+                                                 GRect box, int content_h, GColor ink) {
+    MarkedText t = { ctx, font, box, ink, content_h };
+    char run[STATUS_TEXT_MID_MAX + 1];
+    return status_marked_walk(text, run, sizeof(run), marked_piece, &t);
 }
 
 // emery: a slot's text in its box, with a triangle in the slot's `ink` at each of Today's high and
-// low's marks, the high alone where the box is too narrow for the pair (status_marked_fit); any
-// other text as graphics_draw_text draws it, as on every other watch.
+// low's marks (the high alone where the bar is too narrow for the pair came in as the slot's short
+// form, swap_in_short_forms); any other text as graphics_draw_text draws it, as on every other
+// watch.
 static void draw_slot_text(GContext *ctx, const char *text, GFont font, GRect box, int content_h,
                            GColor ink) {
-    if (!status_text_has_mark(text)) {
-        graphics_draw_text(ctx, text, font, box, GTextOverflowModeTrailingEllipsis,
-                           GTextAlignmentLeft, NULL);
+    if (status_text_has_mark(text)) {
+        marked_walk(ctx, text, font, box, content_h, ink);
         return;
     }
-    MarkedText t = { NULL, font, box, ink, content_h };
-    char run[STATUS_ROW_TEXT_MAX + 1];
-    char high[STATUS_TEXT_HIGH_MAX + 1];
-    text = status_marked_fit(text, box.size.w, run, sizeof(run), high, sizeof(high), marked_piece,
-                             &t);
-    t.ctx = ctx;
-    status_marked_walk(text, run, sizeof(run), marked_piece, &t);
+    graphics_draw_text(ctx, text, font, box, GTextOverflowModeTrailingEllipsis,
+                       GTextAlignmentLeft, NULL);
 }
 #endif
 
@@ -951,10 +977,8 @@ int16_t status_row_text_w(const char *text, GFont font, int16_t content_w, int16
     // emery: Today's high and low's triangles take their room (status_text_marks.h), and the text
     // no more than the room there is, as the firmware measures a text it cuts.
     if (status_text_has_mark(text)) {
-        MarkedText t = { .font = font, .box = GRect(0, 0, content_w, h),
-                         .content_h = status_content_h(font) };
-        char run[STATUS_ROW_TEXT_MAX + 1];
-        const int w = status_marked_walk(text, run, sizeof(run), marked_piece, &t);
+        const int w = marked_walk(NULL, text, font, GRect(0, 0, content_w, h),
+                                  status_content_h(font), GColorClear);
         return (int16_t)(w < content_w ? w : content_w);
     }
 #endif
@@ -1013,10 +1037,10 @@ static GRect slot_highlight_box(const StatusRow *row, const StatusSlotPlace *pla
 }
 
 // The short forms the slots brought (the condition's as the phone baked it, the date's as
-// format_status_date formatted it), swapped in where the plain row would cut or hide a text
-// (status_row_layout.h status_row_swap_short_forms has the rule). Judged on the plain
-// layout, before On demand makes room, so the ladder starts from the form the slot draws; a
-// slot that swaps has no short member left (`alt` is spent).
+// format_status_date formatted it, and on emery Today's high and low's high alone), swapped in
+// where the plain row would cut or hide a text (status_row_layout.h status_row_swap_short_forms
+// has the rule). Judged on the plain layout, before On demand makes room, so the ladder starts
+// from the form the slot draws; a slot that swaps has no short member left (`alt` is spent).
 static void swap_in_short_forms(const StatusRow *row, StatusRowSlot slots[STATUS_SLOT_COUNT],
                                 const GFont fonts[2], StatusSlotMeasure m[STATUS_SLOT_COUNT],
                                 StatusSlotPlace plain[STATUS_SLOT_COUNT], int16_t content_w) {
@@ -1027,7 +1051,14 @@ static void swap_in_short_forms(const StatusRow *row, StatusRowSlot slots[STATUS
             ? status_row_text_w(slots[i].alt, fonts[slots[i].look.bold], content_w,
                                 row->bounds.size.h)
             : -1;
+#if defined(WW_HIGH_LOW)
+        // emery: and Today's high and low, which keeps its low wherever its own text fits.
+        if (slots[i].slot.kind == SLOT_LIVE_DATE || status_text_has_mark(slots[i].text)) {
+            own |= (uint8_t)(1u << i);
+        }
+#else
         if (slots[i].slot.kind == SLOT_LIVE_DATE) { own |= (uint8_t)(1u << i); }
+#endif
     }
     uint8_t swapped = status_row_swap_short_forms(content_w, m, alt_w, own, plain);
     for (int i = 0; i < STATUS_SLOT_COUNT; i++) {

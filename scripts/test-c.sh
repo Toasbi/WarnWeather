@@ -203,12 +203,13 @@ build/host/on_demand_short_test_emery
 # The slots' side of that layout (layers/status_on_demand_slots.h): the short family each slot
 # brings, measured in a fake font, the engine's layout of them and the member each slot takes,
 # as status_on_demand.c runs them, at the watch's own gaps. Built as the 64 KB watches have On
-# demand, and as emery has it, with the countdown alerts, which fit before the layout.
+# demand, and as emery has it, with the countdown alerts, which fit before the layout, and Today's
+# high and low, whose high alone is its last short member.
 cc $CFLAGS -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT test/c/status_on_demand_test.c \
    src/c/appendix/on_demand.c src/c/appendix/status_row_layout.c -o build/host/status_on_demand_test
 build/host/status_on_demand_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT \
-   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/status_on_demand_test.c src/c/appendix/on_demand.c \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK -DWW_HIGH_LOW test/c/status_on_demand_test.c src/c/appendix/on_demand.c \
    src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
    src/c/appendix/status_row_layout.c -o build/host/status_on_demand_test_emery
 build/host/status_on_demand_test_emery
@@ -304,11 +305,16 @@ build/host/snooze_test
 # Only On demand's callers include it, so aplite never does.
 cc $CFLAGS test/c/status_short_text_test.c -o build/host/status_short_text_test
 build/host/status_short_text_test
+# Again as emery has them (WW_HIGH_LOW): Today's high and low ends its family with its high alone.
+cc $CFLAGS -DWW_HIGH_LOW test/c/status_short_text_test.c -o build/host/status_short_text_test_high_low
+build/host/status_short_text_test_high_low
 # Today's high and low's triangles (status_text_marks.h, header-only): which texts take the
 # marks' path (none but a high and low's), the walk over runs and marks, the triangles' rows and
-# seat at Gothic 18 and 24, and the width the row measures a marked text at. Only emery's
+# seat at Gothic 18 and 24, the width the row measures a marked text at, and the high alone the
+# pair brings as its short form, placed in a row by the row layout it is linked with. Only emery's
 # status_row.c includes it (WW_HIGH_LOW).
-cc $CFLAGS test/c/status_text_marks_test.c -o build/host/status_text_marks_test
+cc $CFLAGS test/c/status_text_marks_test.c src/c/appendix/status_row_layout.c \
+   -o build/host/status_text_marks_test
 build/host/status_text_marks_test
 # The fixed Quiet Time / Bluetooth / snooze indicators, which only aplite's strip twin
 # (top_status_layer_aplite.c) still resolves; every other platform draws them as On

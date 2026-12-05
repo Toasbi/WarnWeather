@@ -6,7 +6,9 @@
 // have no triangle, so the row splits the text at its marks: it measures and draws each run of
 // text between them as it draws any text, and fills each triangle row by row, with no GPath and
 // no heap (status_row.c, emery only: WW_HIGH_LOW, the one watch the phone offers the slot on).
-// Where a bar leaves the pair too little room, the row draws its high alone (status_marked_fit).
+// The pair brings its high alone as its short form (status_text_high_alt), which the row swaps in
+// before it lays the bar out where the pair's own text would be cut, and which On demand takes as
+// the pair's last short member (status_short_text.h).
 //
 // Pure and SDK-free, like status_metrics.h, so test/c/status_text_marks_test.c pins the walk and
 // the geometry on the host. LOCKSTEP: the settings page's pictures of the watch draw the same
@@ -66,9 +68,6 @@ static inline int status_mark_w(int content_h) {
 
 // The blank column each side of a triangle, as a glyph's own bearings leave beside its ink.
 #define STATUS_MARK_PAD 1
-// What the row draws in a triangle's place where it no longer fits: the ellipsis (U+2026) the
-// firmware ends a cut text with.
-#define STATUS_MARK_CUT "\xE2\x80\xA6"
 
 // How far a mark moves the pen: its triangle and the blank column each side.
 static inline int status_mark_advance(int content_h) {
@@ -120,16 +119,38 @@ static inline int status_marked_walk(const char *text, char *run, size_t cap,
     return x;
 }
 
-// The longest high alone the row keeps (status_text_high_len): the next-day mark (2 bytes), the
-// high's mark, a value such as "-40" and its degree (2 bytes) come to 9.
-#define STATUS_TEXT_HIGH_MAX 15
+// The next-day mark tomorrow's pair carries before its high (status-pair.js markNextDay, '»'), a
+// run of its own before the high's mark.
+#define STATUS_TEXT_NEXT_DAY "\xC2\xBB"
+
+// What the row does with a piece of a marked text, `w` wide, where `left` pixels of the text's room
+// are left (status_row.c marked_piece), a mark's advance being `mark_w` (status_mark_advance):
+// draws it (STATUS_PIECE_DRAW); draws a run cut short with the firmware's ellipsis, which ends the
+// text (STATUS_PIECE_CUT); or ends the text before the piece, drawing none of it
+// (STATUS_PIECE_END): a triangle that doesn't fit, or tomorrow's mark without room for the high's
+// triangle after it, so the row never draws a lone '»'.
+// LOCKSTEP: src/pkjs/page/layout/watch-text.js fit.
+typedef enum { STATUS_PIECE_DRAW, STATUS_PIECE_CUT, STATUS_PIECE_END } StatusPieceFit;
+
+static inline StatusPieceFit status_marked_piece_fit(int mark, const char *run, int w, int left,
+                                                     int mark_w) {
+    const bool next_day = !mark && run[0] == STATUS_TEXT_NEXT_DAY[0]
+        && run[1] == STATUS_TEXT_NEXT_DAY[1] && run[2] == '\0';
+    if (w + (next_day ? mark_w : 0) <= left) { return STATUS_PIECE_DRAW; }
+    return mark || next_day ? STATUS_PIECE_END : STATUS_PIECE_CUT;
+}
+
+// The longest high alone a slot brings as its short form (status_text_high_alt), the room of its
+// short form (status_row_slot.h STATUS_ROW_ALT_MAX): the next-day mark (2 bytes), the high's mark,
+// a value such as "-12" and its degree (2 bytes) come to 8. A longer one brings none.
+#define STATUS_TEXT_HIGH_MAX 8
 
 // How many bytes of `text` make Today's high and low's high alone: the next-day mark before it if
 // any, the high's mark, its value (a '-' and its digits, as the phone formats a temperature) and
 // its degree where the pair has one. 0 for a text without the high's mark. The separator, the
 // spaces around it and the low stay out. A custom separator that starts with a digit reads as
 // part of the high, as it does in the pair itself.
-// LOCKSTEP: src/pkjs/page/layout/watch-text.js highAlone.
+// LOCKSTEP: src/pkjs/status-bars/domain/status-pair.js highAlone.
 static inline size_t status_text_high_len(const char *text) {
     size_t i = 0;
     while (text[i] != '\0' && text[i] != STATUS_TEXT_MARK_HIGH) { i++; }
@@ -141,19 +162,18 @@ static inline size_t status_text_high_len(const char *text) {
     return i;
 }
 
-// What the row draws of a marked text in `room` px (status_row.c draw_slot_text): the text where
-// it fits; else its high alone (status_text_high_len, copied into `high`, `high_cap` bytes) where
-// that fits, so a pair too wide for its room never shows a cut separator or a cut low; else the
-// text, which the draw cuts at its first piece past the room. `measure` answers each piece's width
-// and never ends the walk; `run` (`cap` bytes) is its buffer.
-// LOCKSTEP: src/pkjs/page/layout/watch-text.js fit.
-static inline const char *status_marked_fit(const char *text, int room, char *run, size_t cap,
-                                            char *high, size_t high_cap,
-                                            StatusMarkedPiece measure, void *ctx) {
-    if (status_marked_walk(text, run, cap, measure, ctx) <= room) { return text; }
+// The short form Today's high and low brings: its high alone (status_text_high_len), copied into
+// `alt` (`cap` bytes, its NUL included) where the text holds more than that and it fits. False,
+// `alt` left as it was, for any other text. status_row.c resolve_slot_text fills a slot's short
+// form with it, so a pair too wide for its room shows its high alone, never a cut separator or a
+// cut low: the row swaps it in before it lays the bar out, only where the pair's own text would
+// be cut (status_row_layout.h status_row_swap_short_forms, `own`, as the date's), and lays the
+// bar out again around it.
+// LOCKSTEP: src/pkjs/status-bars/domain/status-pair.js highAloneForm.
+static inline bool status_text_high_alt(const char *text, char *alt, size_t cap) {
     const size_t n = status_text_high_len(text);
-    if (n == 0 || n >= high_cap) { return text; }
-    for (size_t i = 0; i < n; i++) { high[i] = text[i]; }
-    high[n] = '\0';
-    return status_marked_walk(high, run, cap, measure, ctx) <= room ? high : text;
+    if (n == 0 || text[n] == '\0' || n >= cap) { return false; }
+    for (size_t i = 0; i < n; i++) { alt[i] = text[i]; }
+    alt[n] = '\0';
+    return true;
 }

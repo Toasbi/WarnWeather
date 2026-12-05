@@ -155,9 +155,10 @@
      * and goes on both values ('▲21°|▼11°') where the pair fits: in the middle slot only.
      * Tomorrow's pair (`nextDay`: a bake that shows until after midnight, status-lines.js
      * highLowPair) takes the day-max slots' default next-day mark, '»▲18|▼6'.
-     * No short form: most pairs are longer than the watch keeps one whole (CAPS.ALT_TEXT_MAX).
-     * Where its bar leaves the pair too little room, the watch shows the high alone ('▲21')
-     * instead (status_text_marks.h status_marked_fit).
+     * The phone bakes no short form after it: most pairs are longer than the watch keeps one
+     * whole (CAPS.ALT_TEXT_MAX). The watch reads the pair's own off it, its high alone ('▲21',
+     * status_text_marks.h status_text_high_alt; status-pair.js highAloneForm), and swaps that in
+     * where its bar leaves the pair too little room; On demand takes it as the pair's last member.
      * @param {string} high The formatted high (formatTemp).
      * @param {string} low The formatted low (formatTemp).
      * @param {Object} settings Clay settings blob (highLowSlotUnit and the separator's keys).

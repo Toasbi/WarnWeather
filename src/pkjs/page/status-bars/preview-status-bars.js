@@ -34,6 +34,11 @@
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
     var previewInk = (NODE ? require('../settings/preview-svg.js') : window.PreviewSvg).previewInk;
     var slotText = NODE ? require('../../status-bars/domain/slot-text.js') : window.SlotText;
+    // Today's high and low's short form, its high alone (status-pair.js highAloneForm).
+    var statusPair = NODE ? require('../../status-bars/domain/status-pair.js') : window.StatusPair;
+    // Whether the watch prints a slot's value in bold: Bold all values (status-thresholds.js
+    // boldAll), for an item with a bold cell (itemKindId).
+    var statusThresholds = NODE ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
     var batteryDays = NODE ? require('../../status-bars/domain/battery-days.js') : window.BatteryDays;
     var condition = NODE ? require('../../weather/domain/condition.js') : window.Condition;
     var utf8 = NODE ? require('../../lib/utf8.js') : window.Utf8;
@@ -440,18 +445,23 @@
      *     date slot prints the full date there).
      * @param {Date} [now] Today (absent = the clock's).
      * @returns {Array<{pos: string, key: string, code: string, text: string, alt: string,
-     *     own: boolean, arrow: boolean, icon: ?string, drawing: ?string, batteryGlyph: boolean}>}
+     *     own: boolean, bold: boolean, arrow: boolean, icon: ?string, drawing: ?string,
+     *     batteryGlyph: boolean}>}
      *     The left, middle and right slots (pos 'left' | 'mid' | 'right', key the slot's
      *     setting, e.g. 'statusTopLeft'; alt the short form the text brought after
-     *     catalog.ALT_SEP, or the date's shorter format (dateShortText), '' for none; own whether
-     *     the slot takes it only where its own text is cut, as the date does (preview-watch.js
-     *     swapShortForms); icon its glyph's <svg>, slotIcon; drawing the watch's drawing of it, slotDrawing;
+     *     catalog.ALT_SEP, the date's shorter format (dateShortText) or Today's high and low's
+     *     high alone (status-pair.js highAloneForm), '' for none; own whether the slot takes it
+     *     only where its own text is cut, as the date and Today's high and low do
+     *     (preview-watch.js swapShortForms); bold whether the watch prints its text in bold, as
+     *     every value with Bold all values on, except on aplite, which draws no bold;
+     *     icon its glyph's <svg>, slotIcon; drawing the watch's drawing of it, slotDrawing;
      *     batteryGlyph whether the watch draws its battery glyph there, drawsBatteryGlyph); [] for
      *     an unknown bar.
      */
     function barSlots(S, env, bar, fullDate, now) {
         var st = S || {}, when = now || new Date();
         var codes = barCodes(st, env, bar);
+        var boldAll = statusThresholds.boldAll(st) && !(env && env.platform === 'aplite');
         var slotSample = function (c, cap) {
             return sample(c.code, st, {cap: cap, env: env, now: when, fullDate: fullDate, slotKey: c.key});
         };
@@ -470,9 +480,11 @@
         return codes.map(function (c, p) {
             var forms = texts[p].split(catalog.ALT_SEP);
             var date = c.code === 'date';
+            var high = statusPair.highAloneForm(forms[0]);
             var icon = slotIcon(c.code, env, st, c.key);
             return {pos: c.pos, key: c.key, code: c.code, text: forms[0],
-                alt: date ? dateShortText(st, env, when, fullDate) : forms[1] || '', own: date,
+                alt: date ? dateShortText(st, env, when, fullDate) : forms[1] || high, own: date || Boolean(high),
+                bold: boldAll && statusThresholds.itemKindId(c.code) >= 0,
                 arrow: arrowShown(c.code, forms[0], st, env, SLOT_CAPS[p]), icon: icon,
                 drawing: icon ? slotDrawing(c.code, st, c.key, env) : null,
                 batteryGlyph: drawsBatteryGlyph(c.code, env, st)};

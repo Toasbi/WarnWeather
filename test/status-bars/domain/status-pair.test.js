@@ -4,6 +4,8 @@
 // UV next-day mark in 'max' mode, and Today's high and low. Node-only (ES6 allowed here; the module is ES5).
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const pair = require('../../../src/pkjs/status-bars/domain/status-pair.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
@@ -506,6 +508,17 @@ test('high and low: tomorrow\'s pair keeps its » at every step, and goes withou
   assert.equal(hl('-12', '-20', {}, EDGE, '', true), H + '-12' + L + '-20');
 });
 
+test('high and low: a slot too short for the pair in any form gets its high alone, within its cap', () => {
+  assert.equal(hl('-12', '-20', {}, 6), H + '-12', 'the narrowest pair is 8 bytes: the high alone');
+  assert.equal(hl('-12', '-20', { highLowSlotSeparatorSpaced: true }, 6, DEG), H + '-12',
+    'bare: no spaces, no unit');
+  assert.equal(hl('-12', '-20', {}, 6, '', true), RAQUO + H + '-12', 'tomorrow\'s keeps its » where that fits');
+  assert.equal(hl('-12', '-20', {}, 5, '', true), H + '-12', 'and goes without it where it doesn\'t');
+  [4, 5, 6, 7].forEach((cap) => [false, true].forEach((nextDay) => {
+    assert.ok(bytes(hl('-12', '-20', {}, cap, '', nextDay)) <= cap, cap + ' bytes, ' + nextDay);
+  }));
+});
+
 test('high and low: no form ever passes its cap or cuts a value, each mark once', () => {
   const values = ['0', '8', '-5', '21', '-12', '-20', '102', '85'];
   const settings = [{}, { highLowSlotSeparatorSpaced: true }];
@@ -521,6 +534,63 @@ test('high and low: no form ever passes its cap or cuts a value, each mark once'
       assert.ok(text.indexOf(H + high) !== -1 && text.indexOf(L + low) !== -1, what + ': both values whole');
       assert.ok(text.indexOf(H) < text.indexOf(L), what + ': the high first');
     }))))));
+});
+
+/**
+ * The HIGH_ALONE_VECTORS rows of the watch's test (test/c/status_text_marks_test.c), each string
+ * as C joins it: its plain UTF-8 literals and the marks' macros HI and LO.
+ * @returns {string[][]} One [text, its high alone, the short form it brings] per row.
+ */
+function highAloneVectors() {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'c', 'status_text_marks_test.c'), 'utf8');
+  const table = /HIGH_ALONE_VECTORS\[\]\[3\] = \{([\s\S]*?)\n\};/.exec(src);
+  assert.ok(table, 'HIGH_ALONE_VECTORS found in status_text_marks_test.c');
+  const rows = [];
+  table[1].split('\n').forEach((line) => {
+    if (!/^\s*\{/.test(line)) { return; }
+    const body = /^\s*\{ (.*) \},$/.exec(line);
+    assert.ok(body, 'one row per line: ' + line);
+    const cells = [''];
+    const token = /\s*(?:"((?:[^"\\]|\\.)*)"|(HI|LO)|(,))/y;
+    let at = 0;
+    while (at < body[1].length) {
+      token.lastIndex = at;
+      const t = token.exec(body[1]);
+      assert.ok(t, 'a string, HI, LO or a comma: ' + body[1].slice(at));
+      if (t[1] !== undefined) {
+        assert.ok(!t[1].includes('\\'), 'plain UTF-8, no escapes: ' + t[1]);
+        cells[cells.length - 1] += t[1];
+      } else if (t[2]) {
+        cells[cells.length - 1] += t[2] === 'HI' ? H : L;
+      } else {
+        cells.push('');
+      }
+      at = token.lastIndex;
+    }
+    assert.equal(cells.length, 3, 'three strings a row: ' + line);
+    rows.push(cells);
+  });
+  return rows;
+}
+
+test('high and low: its high alone and the short form it brings match the watch\'s, vector for vector', () => {
+  // status_text_marks.h status_text_high_len and status_text_high_alt: the short form the watch
+  // swaps in where a bar would cut the pair's own text (preview-watch.js swapShortForms on the
+  // page), and On demand's last member.
+  const rows = highAloneVectors();
+  assert.ok(rows.length >= 12, 'the table has its rows');
+  rows.forEach(([text, high, form]) => {
+    assert.equal(pair.highAlone(text), high, JSON.stringify(text) + ': its high alone');
+    assert.equal(pair.highAloneForm(text), form, JSON.stringify(text) + ': its short form');
+  });
+  // The longest short form the watch keeps, the same number on both sides.
+  const marks = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'c', 'appendix', 'status_text_marks.h'),
+    'utf8');
+  assert.equal(pair.HIGH_ALONE_MAX, Number(/#define STATUS_TEXT_HIGH_MAX (\d+)/.exec(marks)[1]));
+  assert.equal(Math.max(...rows.map((r) => bytes(r[2]))), pair.HIGH_ALONE_MAX, 'the longest row fills it');
+  // A pair formatted at every step brings the high alone its text starts with.
+  assert.equal(pair.highAloneForm(hl('-12', '-20', { highLowSlotSeparatorSpaced: true }, MID, DEG, true)),
+    RAQUO + H + '-12' + DEG);
 });
 
 // --- presentation never moves a highlight ------------------------------------------

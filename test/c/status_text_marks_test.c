@@ -1,12 +1,15 @@
 #include <stdio.h>
 #include <string.h>
 #include "c/appendix/status_text_marks.h"
+#include "c/appendix/status_row_layout.h"
 
 // Host tests for Today's high and low's triangles (appendix/status_text_marks.h, header-only):
 // which texts take the marks' path, the walk over a text's runs and marks, the triangles' size and
-// seat at the two fonts emery's status rows draw in, and the width the row measures a marked text
-// at (status_row.c status_row_text_w), its runs in a fake font. Only emery's status_row.c includes
-// the header (WW_HIGH_LOW), so every other watch's image is the same as without it.
+// seat at the two fonts emery's status rows draw in, the width the row measures a marked text at
+// (status_row.c status_row_text_w), its runs in a fake font, and the high alone the pair brings as
+// its short form, placed in a row as the row lays it out (status_row_layout.c). Only emery's
+// status_row.c includes the header (WW_HIGH_LOW), so every other watch's image is the same as
+// without it.
 
 static int s_failures = 0;
 
@@ -148,9 +151,9 @@ static void geometry(void) {
 
 // status_row.c marked_piece over a fake font, 7 px a code point (as Gothic 18's digits advance):
 // a run measures its code points, a mark its advance at `content_h`. With a `room` (>= 0) it
-// draws as the row does: each piece that fits is noted in `drawn` with its pen, "^12 " for the
-// high's triangle at 12, "[21|]0 " for a run at 0, and the first that runs past the room is the
-// last, cut ("…" in a triangle's place), which ends the walk.
+// draws as the row does, by status_marked_piece_fit: each piece drawn is noted in `drawn` with
+// its pen, "^12 " for the high's triangle at 12, "[21|]0 " for a run at 0, and a run cut short as
+// "cut[21]9", which ends the walk, as does a piece the row draws none of.
 typedef struct {
     int content_h;
     int room;          // -1: measure only
@@ -172,10 +175,12 @@ static int fake_piece(void *ctx, int mark, const char *run, int x) {
         t->measures++;
     }
     if (t->room < 0) { return w; }
-    const bool fits = x + w <= t->room;
+    const StatusPieceFit fit = status_marked_piece_fit(mark, run, w, t->room - x,
+                                                       status_mark_advance(t->content_h));
     size_t n = strlen(t->drawn);
-    if (!fits) {
-        snprintf(t->drawn + n, sizeof(t->drawn) - n, "cut[%s]%d", mark ? "\xE2\x80\xA6" : run, x);
+    if (fit == STATUS_PIECE_END) { return -1; }
+    if (fit == STATUS_PIECE_CUT) {
+        snprintf(t->drawn + n, sizeof(t->drawn) - n, "cut[%s]%d", run, x);
         return -1;
     }
     if (mark) {
@@ -198,18 +203,14 @@ static int width(const char *text, int content_h) {
     return status_marked_walk(text, run, sizeof(run), fake_piece, &s_row);
 }
 
-// What the row draws of `text` in `room` px, as fake_piece notes it: the text status_marked_fit
-// picks for the room, measured and then walked as status_row.c draw_slot_text does.
+// What the row draws of `text` in `room` px, as fake_piece notes it, walked as status_row.c
+// draw_slot_text walks it.
 static const char *drawn(const char *text, int content_h, int room) {
     char run[32];
-    char high[STATUS_TEXT_HIGH_MAX + 1];
     memset(&s_row, 0, sizeof(s_row));
     s_row.content_h = content_h;
-    s_row.room = -1;
-    const char *shown = status_marked_fit(text, room, run, sizeof(run), high, sizeof(high),
-                                          fake_piece, &s_row);
     s_row.room = room;
-    status_marked_walk(shown, run, sizeof(run), fake_piece, &s_row);
+    status_marked_walk(text, run, sizeof(run), fake_piece, &s_row);
     return s_row.drawn;
 }
 
@@ -229,39 +230,152 @@ static void widths(void) {
     expect("nothing", width("", 18), 0);
 }
 
+// HIGH_ALONE_VECTORS: Today's high and low's texts and their high alone, one row per text: the
+// text; its high alone, the bytes status_text_high_len counts ("" for none); and the short form it
+// brings, status_text_high_alt's ("" for none). test/status-bars/domain/status-pair.test.js
+// parses this table and runs status-pair.js highAlone and highAloneForm over it: keep one row per
+// line, in this shape, each string plain UTF-8 between the marks' HI and LO.
+static const char *const HIGH_ALONE_VECTORS[][3] = {
+    { HI "21|" LO "12", HI "21", HI "21" },
+    { HI "-5|" LO "-12", HI "-5", HI "-5" },
+    { HI "-12" LO "-20", HI "-12", HI "-12" },
+    { HI "21° | " LO "12°", HI "21°", HI "21°" },
+    { HI "21(" LO "12)", HI "21", HI "21" },
+    // A middle dot starts with the degree's first byte, and stays out.
+    { HI "21·" LO "12", HI "21", HI "21" },
+    { HI "21-" LO "12", HI "21", HI "21" },
+    // A custom separator that starts with a digit reads as part of the high, as in the pair.
+    { HI "211" LO "12", HI "211", HI "211" },
+    { "»" HI "8|" LO "2", "»" HI "8", "»" HI "8" },
+    // Tomorrow's, spaced, with degrees: the longest, STATUS_TEXT_HIGH_MAX bytes.
+    { "»" HI "-12° | " LO "-20°", "»" HI "-12°", "»" HI "-12°" },
+    // A byte longer: no short form.
+    { "»" HI "-12345" LO "1", "»" HI "-12345", "" },
+    // The high alone already, with its degree or without: no short form.
+    { HI "21", HI "21", "" },
+    { HI "21°", HI "21°", "" },
+    { "12" LO, "", "" },
+    { "Frankfurt", "", "" },
+    { "", "", "" },
+};
+
 // The high alone: the next-day mark, the high's mark, its value and its degree, never the
-// separator, its spaces or the low.
+// separator, its spaces or the low; and the short form it makes, where it is shorter than the
+// text and fits the slot's short form (status_row_slot.h STATUS_ROW_ALT_MAX).
 static void high_alone(void) {
-    expect("a pair", (long)status_text_high_len(HI "21|" LO "12"), 3);
-    expect("below zero", (long)status_text_high_len(HI "-5|" LO "-12"), 3);
-    expect("no separator", (long)status_text_high_len(HI "-12" LO "-20"), 4);
-    expect("with degrees, spaced", (long)status_text_high_len(HI "21\xC2\xB0 | " LO "12\xC2\xB0"), 5);
-    expect("brackets", (long)status_text_high_len(HI "21(" LO "12)"), 3);
-    expect("a dot, a degree-like byte", (long)status_text_high_len(HI "21\xC2\xB7" LO "12"), 3);
-    expect("a custom '-'", (long)status_text_high_len(HI "21-" LO "12"), 3);
-    expect("tomorrow's", (long)status_text_high_len("\xC2\xBB" HI "8|" LO "2"), 4);
-    expect("no high", (long)status_text_high_len("12" LO), 0);
-    expect("no mark", (long)status_text_high_len("Frankfurt"), 0);
-    expect("nothing", (long)status_text_high_len(""), 0);
+    const size_t rows = sizeof(HIGH_ALONE_VECTORS) / sizeof(HIGH_ALONE_VECTORS[0]);
+    size_t longest = 0;
+    for (size_t r = 0; r < rows; r++) {
+        const char *text = HIGH_ALONE_VECTORS[r][0];
+        const char *form = HIGH_ALONE_VECTORS[r][2];
+        char name[64];
+        char got[32];
+        const size_t n = status_text_high_len(text);
+        snprintf(name, sizeof(name), "row %u: its high alone", (unsigned)r);
+        expect(name, n < sizeof(got), 1);
+        if (n >= sizeof(got)) { continue; }
+        memcpy(got, text, n);
+        got[n] = '\0';
+        expect_str(name, got, HIGH_ALONE_VECTORS[r][1]);
+        char alt[STATUS_TEXT_HIGH_MAX + 1] = "x";
+        const bool brought = status_text_high_alt(text, alt, sizeof(alt));
+        snprintf(name, sizeof(name), "row %u: its short form", (unsigned)r);
+        expect_str(name, brought ? alt : "", form);
+        if (!brought) {
+            snprintf(name, sizeof(name), "row %u: none, the short form left as it was", (unsigned)r);
+            expect_str(name, alt, "x");
+        }
+        if (strlen(form) > longest) { longest = strlen(form); }
+    }
+    expect("the table has its rows", rows >= 12, 1);
+    expect("the longest fills the short form's room", (long)longest, STATUS_TEXT_HIGH_MAX);
 }
 
-// Each piece at the pen the widths before it leave. A pair too wide for its room shows its high
-// alone where that fits, never a cut separator or a cut low; narrower still, the text is cut where
-// its room ends.
+// Each piece at the pen the widths before it leave, and where the room ends, the piece past it
+// ends the text: a run cut short, never a triangle cut or a lone '»'. A pair too wide for its room
+// never gets here: the row swapped its high alone in before it laid the bar out (in_a_row).
 static void drawing(void) {
     expect_str("the whole pair", drawn(HI "21|" LO "12", 18, 53), "^0 [21|]9 v30 [12]39 ");
     expect_str("at Gothic 24", drawn(HI "21|" LO "12", 24, 57), "^0 [21|]11 v32 [12]43 ");
-    expect_str("a pixel short: the high alone", drawn(HI "21|" LO "12", 18, 52), "^0 [21]9 ");
-    expect_str("no room for the low's triangle", drawn(HI "21|" LO "12", 18, 38), "^0 [21]9 ");
-    expect_str("just the high's room", drawn(HI "21|" LO "12", 18, 23), "^0 [21]9 ");
-    expect_str("at Gothic 24 too", drawn(HI "21|" LO "12", 24, 56), "^0 [21]11 ");
-    expect_str("its degree as the pair has it", drawn(HI "21\xC2\xB0 | " LO "12\xC2\xB0", 18, 80),
-               "^0 [21\xC2\xB0]9 ");
-    expect_str("tomorrow's keeps its mark", drawn("\xC2\xBB" HI "-5" LO "-12", 18, 59),
-               "[\xC2\xBB]0 ^7 [-5]16 ");
-    expect_str("narrower than the high: cut", drawn(HI "21|" LO "12", 18, 22), "^0 cut[21|]9");
-    expect_str("no room", drawn(HI "21|" LO "12", 18, 0), "cut[\xE2\x80\xA6]0");
+    expect_str("tomorrow's", drawn("\xC2\xBB" HI "-5" LO "-12", 18, 60),
+               "[\xC2\xBB]0 ^7 [-5]16 v30 [-12]39 ");
+    expect_str("the high alone", drawn(HI "21", 18, 23), "^0 [21]9 ");
+    expect_str("narrower than the high: cut", drawn(HI "21", 18, 22), "^0 cut[21]9");
+    expect_str("the low's triangle past the room: the pair ends before it",
+               drawn(HI "21|" LO "12", 18, 38), "^0 [21|]9 ");
+    expect_str("no room for the high's triangle: nothing", drawn(HI "21", 18, 8), "");
+    expect_str("no room", drawn(HI "21", 18, 0), "");
+    expect_str("tomorrow's mark with its triangle", drawn("\xC2\xBB" HI "8", 18, 16),
+               "[\xC2\xBB]0 ^7 cut[8]16");
+    expect_str("tomorrow's mark without room for its triangle: never a lone mark",
+               drawn("\xC2\xBB" HI "8", 18, 15), "");
+    expect_str("room for the mark alone", drawn("\xC2\xBB" HI "8", 18, 7), "");
     expect_str("a text without the high's mark", drawn("12" LO, 18, 10), "cut[12]0");
+}
+
+// Slot i's place, one number to compare: shown, text shown, its group's left edge, its text width.
+static long place_key(const StatusSlotPlace *p) {
+    return p->visible * 1000000L + p->text_visible * 100000L + p->icon_x * 1000L + p->text_w;
+}
+
+static void expect_places(const char *name, const StatusSlotPlace got[3],
+                          const StatusSlotPlace want[3]) {
+    for (int i = 0; i < 3; i++) {
+        char label[96];
+        snprintf(label, sizeof(label), "%s: slot %d", name, i);
+        expect(label, place_key(&got[i]), place_key(&want[i]));
+    }
+}
+
+// The high alone the pair brings as its short form (status_text_high_alt, which status_row.c
+// resolve_slot_text fills the slot's with: high_alone) in a row: the row gives it the `own` bit,
+// as the date's (status_row.c swap_in_short_forms), so status_row_swap_short_forms swaps it in
+// only where the pair's own text is cut, and lays the row out again around it. Its place is as
+// wide as the high alone, centred in the middle or against the margin at an edge, with no blank
+// after it for a box or a countdown to span. The fake font as above, at Gothic 18.
+static void in_a_row(void) {
+    const int16_t pair = (int16_t)width(HI "21|" LO "12", 18);
+    const int16_t high = (int16_t)width(HI "21", 18);
+    StatusSlotPlace p[3];
+    StatusSlotPlace want[3];
+
+    // In the middle, between two edges that leave it 60 px of its pair's 66: its high alone,
+    // centred on the row.
+    StatusSlotMeasure mid[3] = { { true, 10, 20, 0 }, { true, 10, pair, 0 }, { true, 10, 20, 0 } };
+    status_row_layout(138, mid, p);
+    expect("the middle pair: cut in the plain row", p[1].text_w < pair, 1);
+    const int16_t mid_alt[3] = { -1, high, -1 };
+    expect("the middle pair: its high alone swaps in",
+           status_row_swap_short_forms(138, mid, mid_alt, 2, p), 2);
+    StatusSlotMeasure mid_again[3] = { { true, 10, 20, 0 }, { true, 10, high, 0 },
+                                       { true, 10, 20, 0 } };
+    status_row_layout(138, mid_again, want);
+    expect_places("the middle: laid out again around it", p, want);
+    expect("the middle: its text as wide as the high alone", p[1].text_w, high);
+    expect("the middle: centred", p[1].icon_x, (138 - status_group_w(10, high, 0)) / 2);
+
+    // At the right edge, its own text cut beside a wider left edge: its high alone, against the
+    // margin.
+    StatusSlotMeasure right[3] = { { true, 10, 90, 0 }, { false, 0, 0, 0 }, { true, 10, pair, 0 } };
+    status_row_layout(120, right, p);
+    expect("the right pair: cut in the plain row", p[2].text_w < pair, 1);
+    const int16_t right_alt[3] = { -1, -1, high };
+    expect("the right pair: its high alone swaps in",
+           status_row_swap_short_forms(120, right, right_alt, 4, p), 4);
+    expect("the right: its text as wide as the high alone", p[2].text_w, high);
+    expect("the right: against the margin", p[2].icon_x + status_group_w(10, high, 0), 120);
+
+    // At the left edge beside a middle that is cut, its own text whole: it keeps its low, as the
+    // date keeps its name. Without the `own` bit it would give way, as a condition's name does.
+    StatusSlotMeasure left[3] = { { true, 10, pair, 0 }, { true, 0, 90, 0 }, { false, 0, 0, 0 } };
+    const int16_t left_alt[3] = { high, -1, -1 };
+    expect("the left pair, its own text whole: it keeps it",
+           status_row_swap_short_forms(138, left, left_alt, 1, p), 0);
+    expect("the left: the whole pair", p[0].text_w, pair);
+    expect("the left: the middle cut beside it", p[1].text_w < 90, 1);
+    StatusSlotMeasure no_own[3] = { { true, 10, pair, 0 }, { true, 0, 90, 0 }, { false, 0, 0, 0 } };
+    expect("without the own bit it would give way",
+           status_row_swap_short_forms(138, no_own, left_alt, 0, p), 1);
 }
 
 int main(void) {
@@ -271,6 +385,7 @@ int main(void) {
     widths();
     high_alone();
     drawing();
+    in_a_row();
     if (s_failures) {
         printf("%d status_text_marks failure(s)\n", s_failures);
         return 1;

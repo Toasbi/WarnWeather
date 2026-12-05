@@ -9,7 +9,8 @@
 // (status_row_text_w below, which the header measures with in place of status_row.c's).
 //
 // scripts/test-c.sh builds it twice: as the 64 KB watches have On demand, and as emery has it,
-// with the countdown alerts (WW_COUNTDOWNS), whose bars fit their countdowns first
+// with Today's high and low (WW_HIGH_LOW) and the countdown alerts (WW_COUNTDOWNS), whose bars fit
+// their countdowns first
 // (countdown.h countdown_fit), each measured as status_row.c cd_set_name measures it
 // (status_row_slot.h status_row_cd_measure) in the fake font.
 #include <stdbool.h>
@@ -224,6 +225,63 @@ static void takes(void) {
     expect_str("wide item: its text", slots[0].text, "Frankfurt am Main");
     expect("wide item: ellipsized to its room", out.place[0].text_w, 79);
 }
+
+#if defined(WW_HIGH_LOW)
+// --- Today's high and low (emery) -------------------------------------------------------------
+
+#define HI "\x11"
+#define LO "\x12"
+
+// Slot `s` holding Today's high and low's `text`, with the short form status_row.c
+// resolve_slot_text gives it: its high alone (status_text_marks.h status_text_high_alt).
+static void high_low_slot(StatusRowSlot *s, const char *text) {
+    slot(s, SLOT_TEXT, STATUS_ICON_TEMP, text);
+    status_text_high_alt(s->text, s->alt, sizeof(s->alt));
+}
+
+// The city on the left, nothing in the middle, Today's high and low ("▲21 | ▼11", spaced) on the
+// right, and an item `item_w` px wide on the right side, laid out.
+static void high_low_bar(StatusRowSlot slots[3], StatusSlotMeasure m[3], int16_t item_w,
+                         StatusOdFamilies *f, OdLayout *out) {
+    slot(&slots[0], SLOT_TEXT, STATUS_ICON_NONE, "Frankfurt am Main");
+    slot(&slots[1], SLOT_EMPTY, STATUS_ICON_NONE, "");
+    high_low_slot(&slots[2], HI "21 | " LO "11");
+    for (int i = 0; i < 3; i++) { m[i] = full(&slots[i], i == 2 ? ICON_W : 0); }
+    OdSideIn sides[2];
+    no_items(sides);
+    add_item(sides, 1, OD_QUIET_TIME, item_w);
+    lay_out(slots, m, sides, false, f, out);
+}
+
+// Its family ends with its high alone, after the temperature's steps, the short form it brought
+// never first (status_short_text.h): beside a narrow item the pair drops its spaces and keeps its
+// low, and beside one that leaves it the room of its high alone, it takes that, its text and its
+// measure, its place as wide as the high alone.
+static void high_and_low(void) {
+    StatusRowSlot s;
+    high_low_slot(&s, HI "21 | " LO "11");
+    expect_str("its short form: the high alone", s.alt, HI "21");
+    StatusSlotMeasure m = full(&s, ICON_W);
+    OdSlotIn in = family_of(&s, &m, false);
+    expect("high low: two members", in.n, 3);
+    expect("high low: its spaces dropped", in.m[1].text_w, 7 * CHAR_W);
+    expect("high low: its high alone last", in.m[2].text_w, 3 * CHAR_W);
+
+    StatusRowSlot slots[3];
+    StatusSlotMeasure ms[3];
+    StatusOdFamilies f;
+    OdLayout out;
+    high_low_bar(slots, ms, 16, &f, &out);
+    expect("a narrow item: the pair keeps its low", out.variant[2], 1);
+    expect_str("a narrow item: its text", slots[2].text, HI "21|" LO "11");
+    high_low_bar(slots, ms, 30, &f, &out);
+    expect("a wider item: the pair shows", out.place[2].visible && out.place[2].text_visible, 1);
+    expect("a wider item: as its high alone", out.variant[2], 2);
+    expect_str("a wider item: its text", slots[2].text, HI "21");
+    expect("a wider item: its measure", ms[2].text_w, 3 * CHAR_W);
+    expect("a wider item: its place as wide as the high alone", out.place[2].text_w, 3 * CHAR_W);
+}
+#endif
 
 #if defined(WW_COUNTDOWNS)
 // --- countdowns (emery) -----------------------------------------------------------------------
@@ -1018,6 +1076,9 @@ static void sweep(void) {
 int main(void) {
     families();
     takes();
+#if defined(WW_HIGH_LOW)
+    high_and_low();
+#endif
 #if defined(WW_COUNTDOWNS)
     countdowns();
     item_j();
