@@ -54,7 +54,8 @@ static time_t s_flick_epoch;
 // (flick_alerts.c).
 static ViewFlickGate s_flick_gate;
 #endif
-// Whether tap_handler is subscribed: only while the cycle can move (tap_follow_cycle).
+// Whether tap_handler is subscribed: only while the cycle can move (tap_follow_cycle), and on
+// emery while a big alert shows on screen too, which a flick shrinks or dismisses.
 static bool s_tap_subscribed;
 #endif
 
@@ -377,8 +378,9 @@ static void show_view(void) {
 #if defined(WW_VIEW_CYCLE)
 static void tap_handler(AccelAxisType axis, int32_t direction) {
     // view_flick_accept (layout.h) debounces one flick's per-axis echoes and, with Double
-    // flick on, passes only a pair's second flick. A rejected flick changes nothing here:
-    // no view, no auto-return restart, no health warm.
+    // flick on, passes only a pair's second flick; on emery the big alerts' router calls it
+    // (flick_alerts_route, below). A rejected flick changes nothing here: no view, no
+    // auto-return restart, no health warm.
     time_t now_s;
     uint16_t now_ms_part = time_ms(&now_s, NULL);
 #if defined(WW_ALERT_FLICK)
@@ -403,11 +405,13 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
 
 // Take tap events only while a flick can move the cursor (layout.h view_cycle_flickable),
 // so a face with one view is not woken by every wrist flick. The cycle changes only with a
-// settings apply, and each one calls this, as the load does; the unload passes NULL.
+// settings apply, and each one calls this, as the load does; the unload passes NULL. On emery
+// the big alerts on screen count too, so every change of the bars calls it as well
+// (main_window_bars_changed, main_window_flick_follow).
 static void tap_follow_cycle(const uint32_t *words) {
 #if defined(WW_ALERT_FLICK)
     // emery: and while a big alert shows on screen (view_flick_wanted), which a flick shrinks
-    // or dismisses: the bars' changes call this too (main_window_bars_changed).
+    // or dismisses.
     const bool want = words && view_flick_wanted(words, flick_alerts_shown() != 0);
 #else
     const bool want = words && view_cycle_flickable(words);
