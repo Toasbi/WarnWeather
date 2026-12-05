@@ -225,6 +225,6 @@
   },
   "3.5.0": {
     "title": "Countdowns, moon phase, and plugin values",
-    "body": "On the Pebble Time 2, status bars can count down to your next calendar event, flight, train, match, tide, or parcel, or show a timer. Status bar slots can show the moon's phase, the next dawn or dusk, the day's length, and several plugin values with your own text and an icon (not on Pebble Classic or Steel). The Pollen slot now works with every weather provider. Open the settings to see what's new."
+    "body": "Status bar slots can show countdowns (Pebble Time 2), the moon's phase, and more plugin values. Not on Pebble Classic or Steel. Open the settings to see what's new."
   }
 }

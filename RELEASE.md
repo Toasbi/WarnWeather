@@ -33,7 +33,10 @@ before the `.pbw` is uploaded, whether by merging the release PR or to the appst
 A feature release needs a `release-notifications.json` entry keyed by the exact new version
 string (e.g. `"1.4.0"`), with a non-empty `title` and `body`. It is the upgrade "what's new"
 toast. The toast interrupts the user on first launch after
-an upgrade, so it is kept for releases that give them something to do:
+an upgrade, so it is kept for releases that give them something to do, and kept short (the
+owner, 5 Dec 2026: "keep it short"): a title that names the main features, and a body of one or
+two sentences, about 160 characters, that names the watches a feature is not on and ends on
+"Open the settings to see what's new." when the release brings tips:
 
 | Release | Version shape | Toast entry |
 |---------|---------------|-------------|
