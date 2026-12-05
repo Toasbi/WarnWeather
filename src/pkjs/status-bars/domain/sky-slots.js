@@ -58,7 +58,7 @@ function sunPlace(codes, place) {
 }
 
 /**
- * The turns of the sun a bake shows, each worked out once: what both readingsAt and turnAt read.
+ * The turns of the sun a bake shows, each worked out once for readingsAt or turnAt.
  * @param {string[]} codes The readings a bake shows.
  * @param {Date} now The bake's instant.
  * @param {?{lat: number, lon: number}} at The sun's place (sunPlace).

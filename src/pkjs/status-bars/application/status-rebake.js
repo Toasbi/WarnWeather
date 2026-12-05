@@ -10,8 +10,8 @@
 // close), which is how a status-only edit — an alert switched off, a level
 // moved, a Look — reaches the watch at once, network or not, a sunrise or
 // sunset (onTick), which turns the weather condition's and the city's icon
-// between sun and moon without a fetch, and a sky turn (onTick): the dawn, dusk or
-// midnight at which a sun and moon slot changes. A battery reading can wait: inside the
+// between sun and moon without a fetch, and a sky turn (onTick): the dawn, sunrise, sunset,
+// dusk or midnight at which a sun and moon slot changes. A battery reading can wait: inside the
 // Night battery saver's window the phone's charge is owed its send, and the
 // days the watch has left always are (resendStatusAwake, oweStatus). The first
 // tick that may send pays what is owed. A send the watch NACKs is owed again, its
@@ -65,9 +65,10 @@
 //     the exception: it reads day or night from the frozen SUN_EVENTS at the
 //     re-bake's `now`, so a re-bake across sunrise or sunset switches sun and
 //     moon -- the same switch the sunrise/sunset re-bake (onTick) exists for.
-//   * The `sun` slot formats the epoch frozen in SUN_EVENTS, not the clock, so
-//     an old snapshot re-renders the identical string -- stale in precisely the
-//     way the watch is already stale, never differently stale.
+//   * The `sun` slot whose Shows is Sunrise and sunset formats the epoch frozen in
+//     SUN_EVENTS, not the clock, so an old snapshot re-renders the identical string --
+//     stale in precisely the way the watch is already stale, never differently stale.
+//     Its Dawn and dusk and Both are sun and moon slots worked out on the phone (below).
 //   * Besides that glyph, four things read the clock during a bake, and all
 //     four re-derive FORWARD rather than going stale: the countdown slot, aplite's
 //     phone-baked ISO week and the sun and moon slots worked out on the phone (all from the
@@ -526,7 +527,7 @@ function payOwed(reason) {
  * Per-minute hook (the channel scheduler's tick). Two things wait for it:
  *
  * - Day turning to night or back since the last bake, or the sky turning for a sun and moon
- *   slot (a dawn, a dusk, a midnight: status-lines.js skyTurnAt): the status is re-baked, so
+ *   slot (a turn of the sun, a midnight: status-lines.js skyTurnAt): the status is re-baked, so
  *   the sun and moon icons and slots follow the sky between fetches. After a restart the
  *   restored snapshot counts as baked on the side of the sky it is now, and at the first tick
  *   as baked then for the sky's turns: the fetch that runs on the return brings the rest, and a

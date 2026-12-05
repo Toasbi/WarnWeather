@@ -478,9 +478,9 @@ plugins it counts from).
 
 **Sky turn**:
 The next instant a bake's sun and moon slots, or the On demand Moon phase, change by
-themselves: a dawn or dusk coming, the day before it leaving the text, or local midnight
-(`sky-slots.js` and `moon-item.js` turnAt). The phone bakes the status bars again then, between
-fetches (`status-rebake.js`).
+themselves: a turn of the sun a slot shows coming (a dawn, sunrise, sunset or dusk), the day
+before it leaving the text, or local midnight (`sky-slots.js` and `moon-item.js` turnAt). The
+phone bakes the status bars again then, between fetches (`status-rebake.js`).
 
 **Feature tip**:
 One entry of the settings page's "New in this update" card: a feature the user has to switch
