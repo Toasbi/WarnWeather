@@ -965,12 +965,9 @@ typedef struct {
 } CdFit;
 
 // countdown.h CountdownSetName: slot i's countdown at `name` characters of its name. A stand-in's
-// text and its width, and without its name its floor, which On demand may shorten it to; or the
-// countdown after the slot's text, at the end of its suffix lane: its icon, then its text, after
-// the wind arrow, or after an icon with no text beside it, and without its name its width there,
-// which On demand may take it to (status_on_demand_slots.h). A countdown a flick shrank has no
-// text: its icon alone at the lane's end, or before the slot's own content, where status_row_draw
-// measured it in already.
+// text, or the countdown's after the slot's text, measured as status_row_slot.h
+// status_row_cd_measure says. A countdown a flick shrank has no text: its icon alone at the lane's
+// end, or before the slot's own content, where status_row_draw measured it in already.
 static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
     const CdFit *f = ctx;
     CountdownEntry e;
@@ -988,19 +985,9 @@ static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
         w = status_row_text_w(text, f->fonts[(e.flags & COUNTDOWN_BOLD) != 0], f->content_w,
                               f->row->bounds.size.h);
     }
-    s->cd_name = (int8_t)name;
-    if (stands_in) {
-        m->text_w = w;
-        m->present = m->icon_w > 0 || w > 0;
-        if (name == 0 && s_cd.chars[i] > 0) { s->cd_floor_w = w; }
-        return;
-    }
-    const int16_t icon_w = status_row_icons_width(f->row->glyphs[STATUS_SLOT_COUNT + i]);
-    const int lead = s->dir >= 0 ? ARROW_H + STATUS_ROW_ICON_TEXT_GAP
-        : m->text_w == 0 && m->icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0;
-    s->tail_w = status_group_w(icon_w, w, 0);
-    if (name == 0) { s->tail_floor_w = s->tail_w; }
-    m->suffix_w = (int16_t)(lead + s->tail_w);
+    const int16_t icon_w = stands_in
+        ? 0 : status_row_icons_width(f->row->glyphs[STATUS_SLOT_COUNT + i]);
+    status_row_cd_measure(s, m, name, w, s_cd.chars[i] > 0, icon_w, ARROW_H);
 }
 
 // Slot i's countdown after its text, its `s->tail_w` from `x`: its icon, then its text, in the

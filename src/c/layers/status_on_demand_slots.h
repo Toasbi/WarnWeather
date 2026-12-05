@@ -2,12 +2,12 @@
 // The slots' side of a bar's On demand layout (status_on_demand.c status_on_demand_layout): the
 // short family each slot brings to the make-room ladder (appendix/on_demand.h OdSlotIn), measured
 // once a side has an item, on emery the member at which a countdown after a slot's text gives its
-// name up where the layout hid a slot, and the member a slot takes once the layout has picked it,
-// written over its text and its measure. Defined here, static as they were in
-// status_on_demand.c, its one includer on the watch, so the draw compiles as it did; free of the
-// SDK but for the text widths, which they measure through status_row.c status_row_text_w, so
-// test/c/status_on_demand_test.c host-builds them, with a font of its own, against the engine
-// their families feed.
+// name up where the layout hid a slot, the member a slot takes once the layout has picked it,
+// written over its text and its measure, and the layout itself, which runs them
+// (status_od_lay_out). Defined here, static as they were in status_on_demand.c, its one includer
+// on the watch, so the draw compiles as it did; free of the SDK but for the text widths, which
+// they measure through status_row.c status_row_text_w, so test/c/status_on_demand_test.c
+// host-builds them, with a font of its own, against the engine their families feed.
 //
 // NOT ON APLITE: the bodies sit behind WW_ON_DEMAND, as status_on_demand.c's do, so aplite
 // compiles none of it.
@@ -111,12 +111,14 @@ static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *sl
 // plain row shows (OdLayout.plain) while a countdown after a slot's text still shows its name, in
 // the middle or in the slot of a side with an item: the ladder shortens no other (on_demand.c
 // conf_of keeps the slot of a side with no item whole), so there the bar would lay out the same
-// again. The caller then lays the bar out again and keeps that layout where it gains a slot
-// (status_od_gains), else gives the names back (status_od_name_back), so a bar the names gain
-// nothing for lays out as it did. The member is the slot's narrowest member again with the
-// countdown's time alone, after the others (m[] has room for one more than any family:
-// on_demand.h OD_MEMBERS), the narrowest of all; where the family ends in the city's elastic
-// name, which stays last, that member drops the name instead, and the ladder takes it only
+// again. A countdown shows its name where it is wider than its width without one, which
+// status_row_slot.h status_row_cd_measure took (none taken, it has none to give: a countdown
+// never gives up its time). status_od_lay_out then lays the bar out again and keeps that layout
+// where it gains a slot (status_od_gains), else gives the names back (status_od_name_back), so a
+// bar the names gain nothing for lays out as it did. The member is the slot's narrowest member
+// again with the countdown's time alone, after the others (m[] has room for one more than any
+// family: on_demand.h OD_MEMBERS), the narrowest of all; where the family ends in the city's
+// elastic name, which stays last, that member drops the name instead, and the ladder takes it only
 // ellipsized, below every rung (on_demand.c pick_short). The full form keeps it.
 static bool status_od_nameless(StatusOdFamilies *f, const StatusRowSlot slots[3],
                                const OdSideIn sides[2], const OdLayout *layout) {
@@ -125,7 +127,8 @@ static bool status_od_nameless(StatusOdFamilies *f, const StatusRowSlot slots[3]
     uint8_t shown = 0;   // bit i: the layout shows slot i
     for (int i = 0; i < 3; i++) {
         const bool shortens = i == 1 || sides[i / 2].n > 0;   // the middle, or a side's own slot
-        if (f->in[i].n > 0 && shortens && slots[i].tail_w > slots[i].tail_floor_w) {
+        if (f->in[i].n > 0 && shortens && slots[i].tail_floor_w > 0
+            && slots[i].tail_w > slots[i].tail_floor_w) {
             named |= (uint8_t)(1u << i);
         }
         shown |= (uint8_t)(layout->place[i].visible << i);
@@ -208,6 +211,37 @@ static inline __attribute__((always_inline)) void status_od_take(
         slot->tail_w = slot->tail_floor_w;
     }
 #endif
+}
+
+// The bar laid out from the families in `f` and the items in pass->sides (appendix/on_demand.c
+// od_layout, with `bleed` and `battery_slots` as on_demand.h says) into pass->layout, on emery
+// again where the countdowns after the slots' texts give their names up for a slot it hid
+// (status_od_nameless), kept where that gains a slot; the second layout is the pass's too, in the
+// paint scratch, as the draw's stack is at its deepest here. Then each slot's place into `places`,
+// and each slot that draws a member past its full form takes it (status_od_take). status_on_demand.c
+// status_on_demand_layout lays a bar out through it, and so does test/c/status_on_demand_test.c.
+// Always inlined, as status_od_take is.
+static inline __attribute__((always_inline)) void status_od_lay_out(
+        StatusOdFamilies *f, StatusOnDemandPass *pass, const int8_t bleed[2],
+        uint8_t battery_slots, int16_t content_w, StatusRowSlot slots[3], StatusSlotMeasure m[3],
+        StatusSlotPlace places[3]) {
+    od_layout(content_w, f->in, pass->sides, bleed, battery_slots, &pass->layout);
+#if defined(WW_COUNTDOWNS)
+    if (status_od_nameless(f, slots, pass->sides, &pass->layout)) {
+        od_layout(content_w, f->in, pass->sides, bleed, battery_slots, &pass->again);
+        if (status_od_gains(&pass->layout, &pass->again)) {
+            pass->layout = pass->again;
+        } else {
+            status_od_name_back(f, slots);
+        }
+    }
+#endif
+    for (int i = 0; i < 3; i++) {
+        places[i] = pass->layout.place[i];
+        uint8_t v = pass->layout.variant[i];
+        if (v == 0 || v >= f->in[i].n) { continue; }
+        status_od_take(f, i, v, &slots[i], &m[i]);
+    }
 }
 
 #endif

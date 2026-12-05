@@ -3,6 +3,7 @@
 #include "../appendix/status_line.h"        // StatusSlotView, the slot text sizes
 #include "../appendix/status_threshold.h"   // ThreshLook
 #include "../appendix/countdown.h"          // COUNTDOWN_SHOWN_MAX
+#include "c/appendix/status_row_layout.h"   // StatusSlotMeasure, status_group_w
 
 // A slot's short form, at most this many bytes: the condition's as the phone baked it
 // (STATUS_TEXT_ALT_MAX), or the date's, which the watch formats (date_format.h
@@ -72,4 +73,31 @@ typedef struct {
 #else
 #define STATUS_ROW_TAIL_W(s) 0
 #define STATUS_ROW_HOLDS_COUNTDOWN(s) false
+#endif
+
+#if defined(WW_COUNTDOWNS)
+// countdown.h CountdownSetName's measure of slot `s`'s countdown at `name` characters of its
+// name, from the widths the caller measured (it reads no glyph): its text `w` px wide in the
+// slot's font (`has_name`: it has a name to shorten). A stand-in's text and, without its name,
+// its floor, which On demand may shorten it to; or the countdown after the slot's text, its icon
+// `icon_w` px wide, at the end of its suffix lane: after the wind arrow (`arrow_w`, its lane's
+// width), or after an icon with no text beside it, and without its name its width there, which
+// On demand may take it to (status_on_demand_slots.h status_od_nameless). status_row.c
+// cd_set_name measures with it, and so does test/c/status_on_demand_test.c, in a font of its own.
+static inline void status_row_cd_measure(StatusRowSlot *s, StatusSlotMeasure *m, int name,
+                                         int16_t w, bool has_name, int16_t icon_w,
+                                         int16_t arrow_w) {
+    s->cd_name = (int8_t)name;
+    if (s->slot.kind == COUNTDOWN_SLOT_KIND) {
+        m->text_w = w;
+        m->present = m->icon_w > 0 || w > 0;
+        if (name == 0 && has_name) { s->cd_floor_w = w; }
+        return;
+    }
+    const int lead = s->dir >= 0 ? arrow_w + STATUS_ROW_ICON_TEXT_GAP
+        : m->text_w == 0 && m->icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0;
+    s->tail_w = status_group_w(icon_w, w, 0);
+    if (name == 0) { s->tail_floor_w = s->tail_w; }
+    m->suffix_w = (int16_t)(lead + s->tail_w);
+}
 #endif
