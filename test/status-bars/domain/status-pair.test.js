@@ -506,6 +506,17 @@ test('high and low: tomorrow\'s pair keeps its » at every step, and goes withou
   assert.equal(hl('-12', '-20', {}, EDGE, '', true), H + '-12' + L + '-20');
 });
 
+test('high and low: a slot too short for the pair in any form gets its high alone, within its cap', () => {
+  assert.equal(hl('-12', '-20', {}, 6), H + '-12', 'the narrowest pair is 8 bytes: the high alone');
+  assert.equal(hl('-12', '-20', { highLowSlotSeparatorSpaced: true }, 6, DEG), H + '-12',
+    'bare: no spaces, no unit');
+  assert.equal(hl('-12', '-20', {}, 6, '', true), RAQUO + H + '-12', 'tomorrow\'s keeps its » where that fits');
+  assert.equal(hl('-12', '-20', {}, 5, '', true), H + '-12', 'and goes without it where it doesn\'t');
+  [4, 5, 6, 7].forEach((cap) => [false, true].forEach((nextDay) => {
+    assert.ok(bytes(hl('-12', '-20', {}, cap, '', nextDay)) <= cap, cap + ' bytes, ' + nextDay);
+  }));
+});
+
 test('high and low: no form ever passes its cap or cuts a value, each mark once', () => {
   const values = ['0', '8', '-5', '21', '-12', '-20', '102', '85'];
   const settings = [{}, { highLowSlotSeparatorSpaced: true }];

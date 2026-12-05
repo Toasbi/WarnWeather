@@ -295,7 +295,9 @@
      * an edge slot (8) prints '▲21|▼11', and '▲-12|▼-20' (9) prints '▲-12▼-20'. Only a pair
      * too long for the '»' even with no separator (an edge slot's '»▲-12▼-20', 10 bytes) goes
      * without it, its separator back where it fits ('▲-5|▼-12'). The units never fit an edge
-     * slot: the shortest pair with them, '▲8°|▼2°', is 9 bytes.
+     * slot: the shortest pair with them, '▲8°|▼2°', is 9 bytes. A slot too short for the pair
+     * in any form gets its high alone, as the watch shows a pair it has no room for
+     * (highAloneForm): '▲-12' of '-12' and '-20' in 6 bytes, '»▲-12' where the '»' fits too.
      * @param {string} high the formatted high
      * @param {string} low the formatted low
      * @param {Object} settings Clay settings blob (highLowSlotSeparator,
@@ -324,7 +326,8 @@
                 if (utf8.byteLength(text) <= limit) { return text; }
             }
         }
-        return catalog.MARK_HIGH + high + catalog.MARK_LOW + low;
+        var alone = catalog.MARK_HIGH + high;
+        return nextDay && utf8.byteLength(markNextDay(alone)) <= limit ? markNextDay(alone) : alone;
     }
 
     // The longest high alone a slot brings as its short form (status_text_marks.h
