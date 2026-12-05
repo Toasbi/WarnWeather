@@ -832,10 +832,11 @@ const HEAVIEST_SETTINGS = {
   statusRadarMid: 'phone_battery',
   statusTopLeft: 'phone_battery', statusTopMid: 'phone_battery',
   statusTopRight: 'phone_battery',
-  // Sunrise/sunset in three slots, one on each Shows ('sun' by default), so sunSlotShows names all
-  // three: its 35 B outweigh the 30 B the three short codes give up against the phone battery's.
-  statusHealthLeft: 'sun', statusHealthLeftSunShows: 'twilight',
-  statusHealthMid: 'sun', statusHealthMidSunShows: 'both', statusRadarRight: 'sun', statusHealthRight: 'moon',
+  // Sunrise/sunset in one slot, on its longest Shows (Dawn and dusk), so sunSlotShows reports
+  // 'twilight': a slot's 'sun' is 10 B shorter than the phone battery's code, and a second or third
+  // slot to name another Shows would give that up to add 5 or 4 ('both,', 'sun,'). Not on the
+  // Health bar, whose left and middle slots hold the Plugin value (HEAVIEST_PLUGIN_SLOTS).
+  statusRadarRight: 'sun', statusRadarRightSunShows: 'twilight', statusHealthRight: 'moon',
   colorTime: 0xFFFFFF, colorToday: 0xFF0000, colorSunday: 0xFF0000,
   colorSaturday: 0xFF0000, colorUSFederal: 0xFF0000,
   // The light-polarity colours for the four metrics selected above (precip_prob as
@@ -1378,7 +1379,10 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // it 3988 of 4096, headroom 108. Keeping the onDemand code at the 40 letters the dashboard reads,
 // with the Moon phase item's bars in onDemandMore, made it 4006 of 4096, headroom 90. An emery with
 // that slot on a made bar 4 a screen shows (a bar no status field reports) keeps every status field
-// on phone_battery, a few bytes more, which fitHeader covers.
+// on phone_battery, a few bytes more, which fitHeader covers. The Shows of Sunrise/sunset, the
+// Bold rows and the big alerts' After a flick (both countdown values and the rain alert's) made it
+// 4068 of 4096, headroom 28, with the fixture's Shows on slots the Plugin value took: one slot on
+// Dawn and dusk reporting, the heaviest, made it 4073 of 4096, headroom 23.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1447,6 +1451,7 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
     'every countdown but the Calendar reports, with every Look, both Show seconds that count and every Check when');
   assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick], ['keep,icon', 'icon'],
     'and both After a flick, and the rain alert\'s');
+  assert.equal(settings.sunSlotShows, 'twilight', 'the Sunrise/sunset slot reports its Shows, the longest');
 
   // Measured as the ingest measures it: JSON.stringify(batch.settings).length.
   const header = JSON.stringify(settings).length;
