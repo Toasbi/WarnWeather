@@ -44,7 +44,6 @@ var pluginValueSchema = require('../status-bars/plugin-value-schema.js');
 var offAlwaysBoldRow = require('./level-rows-schema.js').offAlwaysBoldRow;
 
 var COUNTDOWNS_WHEN = gates.COUNTDOWNS_WHEN;
-var ALERT_FLICK_WHEN = gates.ALERT_FLICK_WHEN;
 
 /** Every kind's setting, in the catalog's order: the dialog's arguments. */
 var KEYS = countdownPlugins.KINDS.map(function (kind) { return countdownSettings.keyOf(kind.id); });
@@ -58,7 +57,7 @@ var KEY = {key: '@'};
 
 /**
  * @param {string} what What the countdown has (countdown-page.js has): 'tos', 'lead', 'active',
- *   'end', 'updates', 'plan', 'hours', 'flick', 'flickIcon'.
+ *   'end', 'updates', 'plan', 'hours', 'text', 'flick', 'flickIcon'.
  * @returns {Object} The showWhen leaf "the dialog's countdown has it".
  */
 function has(what) {
@@ -132,12 +131,15 @@ function valuesCard() {
         options: [['Never', 'never'], ['Last minute', 'lastMinute'], ['Always', 'always']],
         hintFrom: {resolver: 'countdownSecondsHint'},
         onChange: 'countdownField',
-        onChangeArgs: {key: '@', field: 'seconds'}
+        onChangeArgs: {key: '@', field: 'seconds'},
+        // A card of its icon alone prints no text to count in or to bold, as a slot's Bold row.
+        showWhen: has('text')
     }, Object.assign(offAlwaysBoldRow('@Bold', {hintFrom: {resolver: 'countdownBoldHint'}}), {
         uiOnly: true,
         more: true,
         onChange: 'countdownField',
-        onChangeArgs: {key: '@', field: 'bold'}
+        onChangeArgs: {key: '@', field: 'bold'},
+        showWhen: has('text')
     })]);
 }
 
@@ -248,22 +250,15 @@ function dialogSection() {
                 onChangeArgs: {key: '@', field: 'whileOn'},
                 showWhen: has('end')
             },
-            {
-                // A big alert's, on a watch whose big alerts answer a flick (docs/adr/0012-big-
-                // alerts-answer-a-flick.md): what a flick does to it. The hint is the rain alert's
-                // too (alerts-page.js alertFlickHint).
-                type: 'segmented',
+            // A big alert's (docs/adr/0012-big-alerts-answer-a-flick.md): what a flick does to it,
+            // Icon greyed out while the card draws no icon to shrink to, and the hint says why.
+            gates.alertFlickRow('@Flick', 'keep', has('flick'), {
                 uiOnly: true,
-                messageKey: '@Flick',
-                label: 'After a flick',
-                defaultValue: 'keep',
-                options: gates.ALERT_FLICK_OPTIONS,
                 optionDisabledWhen: {icon: {not: has('flickIcon')}},
-                hintFrom: {resolver: 'countdownFlickHint', args: {key: '@'}},
+                hintFrom: {resolver: 'countdownFlickHint', args: KEY},
                 onChange: 'countdownField',
-                onChangeArgs: {key: '@', field: 'flick'},
-                showWhen: gates.bothWhen(has('flick'), ALERT_FLICK_WHEN)
-            },
+                onChangeArgs: {key: '@', field: 'flick'}
+            }),
             // Only where you choose when your phone checks: hidden, every row below it is too, so
             // the card goes and Remove countdown follows Show when.
             {type: 'subheader', text: 'Updates', showWhen: has('updates')},

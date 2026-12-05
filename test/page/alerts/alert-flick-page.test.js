@@ -30,18 +30,30 @@ const { EMERY, alertsTab, openDialog } = require('../../helpers/countdown-page.j
 
 const PConf = global.PConf;
 
-// The hints, the owner's words with a flick to switch screens (2026-12-05), and with Double flick.
+// The hints, the owner's words with a flick to switch screens (2026-12-05), and with Double flick;
+// on a watchface of several screens, and of one, where a flick switches nothing.
+const DISMISS = ' To dismiss it until the next one, flick 2 times in a row.';
+const DOUBLE_DISMISS = ' To dismiss it until the next one, flick 3 times in a row.';
 const HINTS = {
-  keep: 'A flick switches screens, and the alert keeps its text. Two flicks in a row dismiss it until the next one.',
-  icon: 'A flick shrinks the alert to its icon until the next one, and the next flick switches screens. Two flicks '
-    + 'in a row dismiss it until the next one.'
+  keep: 'A flick switches screens, and the alert keeps its text.' + DISMISS,
+  icon: 'A flick shrinks the alert to its icon until the next one, and a later flick switches screens.' + DISMISS
 };
 const DOUBLE_HINTS = {
-  keep: 'A double flick switches screens, and the alert keeps its text. To dismiss it until the next one, flick 3 '
-    + 'times in a row.',
-  icon: 'A double flick shrinks the alert to its icon until the next one, and the next double flick switches '
-    + 'screens. To dismiss it until the next one, flick 3 times in a row.'
+  keep: 'A double flick switches screens, and the alert keeps its text.' + DOUBLE_DISMISS,
+  icon: 'A double flick shrinks the alert to its icon until the next one, and a later double flick switches '
+    + 'screens.' + DOUBLE_DISMISS
 };
+const ONE_SCREEN_HINTS = {
+  keep: 'The alert keeps its text after a flick.' + DISMISS,
+  icon: 'A flick shrinks the alert to its icon until the next one.' + DISMISS,
+  doubleKeep: 'The alert keeps its text after a double flick.' + DOUBLE_DISMISS,
+  doubleIcon: 'A double flick shrinks the alert to its icon until the next one.' + DOUBLE_DISMISS
+};
+// A watchface of one screen: with neither the radar nor Health, the default layout's other
+// screens go (config-screens-page.test.js); a new install's, whose radar counts down. With the
+// radar's graph, it has several.
+const ONE_SCREEN = { radarMode: 'off', healthMode: 'off' };
+const SCREENS = { radarMode: 'graph' };
 
 /**
  * @param {Object} cfg Stored settings. @param {string} platformName The watch.
@@ -65,7 +77,7 @@ function itemOf(key) {
 }
 
 test('the rain alert\'s After a flick follows Replaces the slot, Keep by default, on the Pebble Time 2', () => {
-  const html = rainDialog({}, 'emery').modal.innerHTML;
+  const html = rainDialog(SCREENS, 'emery').modal.innerHTML;
   assert.ok(html.includes('data-k="rainAlertFlick" data-v="keep"') && html.includes('data-k="rainAlertFlick" data-v="icon"'));
   assert.ok(html.indexOf('data-k="rainAlertReplacesSlot"') < html.indexOf('data-k="rainAlertFlick"'),
     'after Replaces the slot');
@@ -90,7 +102,7 @@ test('the rain alert\'s After a flick shows only while its Text look makes it a 
 });
 
 test('Icon is stored and says what a flick does; Reset alert settings puts Keep back', () => {
-  const p = rainDialog({}, 'emery');
+  const p = rainDialog(SCREENS, 'emery');
   p.tapSegment('rainAlertFlick', 'icon', 'modal');
   assert.equal(p.stored().rainAlertFlick, 'icon');
   assert.ok(p.modal.innerHTML.includes(HINTS.icon));
@@ -109,13 +121,24 @@ test('the hint: the owner\'s words with a flick to switch screens, and with Doub
   assert.equal(hint({ doubleFlick: true }, EMERY, { value: 'keep' }), DOUBLE_HINTS.keep);
   assert.equal(hint({ doubleFlick: true }, EMERY, { value: 'icon' }), DOUBLE_HINTS.icon);
   assert.equal(hint(null, EMERY, { value: 'other' }), HINTS.keep, 'anything else reads as Keep');
-  assert.ok(rainDialog({ doubleFlick: true }, 'emery').modal.innerHTML.includes(DOUBLE_HINTS.keep),
+  assert.ok(rainDialog(Object.assign({ doubleFlick: true }, SCREENS), 'emery').modal.innerHTML.includes(DOUBLE_HINTS.keep),
     'the row says it as Double flick has it');
+});
+
+test('the hint on a watchface of one screen, where a flick switches nothing', () => {
+  const hint = PConf.hintResolvers.get('alertFlickHint');
+  assert.equal(PConf.whenResolvers.get('manyScreens')(ONE_SCREEN, EMERY), false, 'one screen');
+  assert.equal(hint(ONE_SCREEN, EMERY, { value: 'keep' }), ONE_SCREEN_HINTS.keep);
+  assert.equal(hint(ONE_SCREEN, EMERY, { value: 'icon' }), ONE_SCREEN_HINTS.icon);
+  const pairs = Object.assign({ doubleFlick: true }, ONE_SCREEN);
+  assert.equal(hint(pairs, EMERY, { value: 'keep' }), ONE_SCREEN_HINTS.doubleKeep);
+  assert.equal(hint(pairs, EMERY, { value: 'icon' }), ONE_SCREEN_HINTS.doubleIcon);
+  assert.ok(rainDialog({}, 'emery').modal.innerHTML.includes(ONE_SCREEN_HINTS.keep), 'a new install\'s, in the dialog');
 });
 
 test('a countdown\'s After a flick: the big alerts\' dialogs alone, in Show when', () => {
   for (const kind of plugins.KINDS) {
-    const html = openDialog(alertsTab({ countdownList: kind.id }), kind.id);
+    const html = openDialog(alertsTab(Object.assign({ countdownList: kind.id }, SCREENS)), kind.id);
     const key = settings.keyOf(kind.id) + 'Flick';
     const big = settings.isBigAlert(settings.countdownOf({}, kind.id));
     assert.equal(html.includes('data-k="' + key + '"'), big, kind.id);
@@ -149,7 +172,7 @@ test('a countdown\'s After a flick hides for a small card, and on a watch withou
 });
 
 test('Icon packs into the countdown, the row mirrors it at each render, and a timer has none', () => {
-  const p = alertsTab();
+  const p = alertsTab(SCREENS);
   openDialog(p, 'calendar');
   p.tapSegment('countdownCalendarFlick', 'icon', 'modal');
   assert.equal(settings.countdownOf(p.S, 'calendar').flick, 'icon');

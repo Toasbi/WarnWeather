@@ -599,6 +599,25 @@ test('every resolver, block and action the countdown schema names is the page\'s
   assert.ok(names.block.has('countdownPlan') && names.hint.has('countdownUpdatesFoot'), 'and Updates\' plan and foot');
 });
 
+// A card of its icon alone prints no text: Show seconds and Bold would change nothing, so they
+// hide, as a slot's Bold row does for its icon look.
+test('Show seconds and Bold hide for a card of its icon alone', () => {
+  const look = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js')
+    .pluginValueKeys('countdownCalendar').look;
+  const text = { key: 'countdownCalendar', what: 'text' };
+  assert.equal(page.has({}, EMERY, text), true, 'Icon + text');
+  assert.equal(page.has({ [look]: 'text' }, EMERY, text), true, 'Text');
+  assert.equal(page.has({ [look]: 'icon' }, EMERY, text), false, 'Icon');
+  const shown = (cfg) => {
+    const p = alertsTab(cfg);
+    openDialog(p, 'calendar');
+    p.openAllMore('modal');
+    return ['countdownCalendarSeconds', 'countdownCalendarBold'].map((key) => p.modal.innerHTML.includes('data-k="' + key + '"'));
+  };
+  assert.deepEqual(shown({}), [true, true]);
+  assert.deepEqual(shown({ [look]: 'icon' }), [false, false]);
+});
+
 // Bold values decides for every alert: a countdown's own Bold mutes under All and Off, as the
 // slots' and the other alerts' do (countdown-entries.js sends what Bold values makes of it).
 test('a countdown\'s Bold row mutes while Bold values decides for every alert', () => {

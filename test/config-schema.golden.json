@@ -11741,11 +11741,11 @@
                 "showWhen": {
                   "all": [
                     {
-                      "env": "alertFlick"
-                    },
-                    {
                       "key": "rainAlertDisplay",
                       "eq": "text"
+                    },
+                    {
+                      "env": "alertFlick"
                     }
                   ]
                 }
@@ -13906,6 +13906,13 @@
                 "onChangeArgs": {
                   "key": "@",
                   "field": "seconds"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "text"
+                  }
                 }
               },
               {
@@ -13939,6 +13946,13 @@
                 "onChangeArgs": {
                   "key": "@",
                   "field": "bold"
+                },
+                "showWhen": {
+                  "when": "countdownHas",
+                  "args": {
+                    "key": "@",
+                    "what": "text"
+                  }
                 }
               },
               {
@@ -14062,7 +14076,6 @@
               },
               {
                 "type": "segmented",
-                "uiOnly": true,
                 "messageKey": "@Flick",
                 "label": "After a flick",
                 "defaultValue": "keep",
@@ -14076,27 +14089,11 @@
                     "icon"
                   ]
                 ],
-                "optionDisabledWhen": {
-                  "icon": {
-                    "not": {
-                      "when": "countdownHas",
-                      "args": {
-                        "key": "@",
-                        "what": "flickIcon"
-                      }
-                    }
-                  }
-                },
                 "hintFrom": {
                   "resolver": "countdownFlickHint",
                   "args": {
                     "key": "@"
                   }
-                },
-                "onChange": "countdownField",
-                "onChangeArgs": {
-                  "key": "@",
-                  "field": "flick"
                 },
                 "showWhen": {
                   "all": [
@@ -14111,6 +14108,23 @@
                       "env": "alertFlick"
                     }
                   ]
+                },
+                "uiOnly": true,
+                "optionDisabledWhen": {
+                  "icon": {
+                    "not": {
+                      "when": "countdownHas",
+                      "args": {
+                        "key": "@",
+                        "what": "flickIcon"
+                      }
+                    }
+                  }
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "flick"
                 }
               },
               {

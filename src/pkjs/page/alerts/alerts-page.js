@@ -194,34 +194,52 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.hintResolvers.register('rainAlertHint', rainAlertHint);
 
-    // After a flick's hints (alertFlickHint), by the choice: with a flick to switch screens (the
-    // owner's words, 2026-12-05), and with Double flick to switch on.
+    // After a flick's hints (alertFlickHint), by the choice: what the flick, or Double flick's
+    // pair, that would switch screens does (the owner's words, 2026-12-05), on a watchface of
+    // several screens and of one, where it switches nothing; then how many flicks in a row
+    // dismiss the alert.
     var ALERT_FLICK_HINTS = {
-        keep: 'A flick switches screens, and the alert keeps its text. Two flicks in a row dismiss it until the '
-            + 'next one.',
-        icon: 'A flick shrinks the alert to its icon until the next one, and the next flick switches screens. Two '
-            + 'flicks in a row dismiss it until the next one.'
+        many: {
+            keep: 'A flick switches screens, and the alert keeps its text.',
+            icon: 'A flick shrinks the alert to its icon until the next one, and a later flick switches screens.'
+        },
+        one: {
+            keep: 'The alert keeps its text after a flick.',
+            icon: 'A flick shrinks the alert to its icon until the next one.'
+        }
     };
     var ALERT_FLICK_DOUBLE_HINTS = {
-        keep: 'A double flick switches screens, and the alert keeps its text. To dismiss it until the next one, '
-            + 'flick 3 times in a row.',
-        icon: 'A double flick shrinks the alert to its icon until the next one, and the next double flick switches '
-            + 'screens. To dismiss it until the next one, flick 3 times in a row.'
+        many: {
+            keep: 'A double flick switches screens, and the alert keeps its text.',
+            icon: 'A double flick shrinks the alert to its icon until the next one, and a later double flick '
+                + 'switches screens.'
+        },
+        one: {
+            keep: 'The alert keeps its text after a double flick.',
+            icon: 'A double flick shrinks the alert to its icon until the next one.'
+        }
     };
+    var ALERT_FLICK_DISMISS = 'To dismiss it until the next one, flick 2 times in a row.';
+    var ALERT_FLICK_DOUBLE_DISMISS = 'To dismiss it until the next one, flick 3 times in a row.';
 
     /**
      * After a flick's hint, in the rain alert's dialog and in a countdown's (hint resolver
      * 'alertFlickHint'; docs/adr/0012-big-alerts-answer-a-flick.md): what a flick does to the big
      * alert with the choice the row shows, by Double flick to switch (doubleFlick), which the
-     * watch follows whether or not the page shows its row.
+     * watch follows whether or not the page shows its row, and by the watchface's screens
+     * (when-resolver 'manyScreens', screens-page.js; several where it isn't loaded).
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
      * @param {{value: string}} args The row's shown value: 'keep' or 'icon'.
      * @returns {string} The hint.
      */
     function alertFlickHint(S, env, args) {
-        var hints = S && S.doubleFlick ? ALERT_FLICK_DOUBLE_HINTS : ALERT_FLICK_HINTS;
-        return args && args.value === 'icon' ? hints.icon : hints.keep;
+        var pairs = Boolean(S && S.doubleFlick);
+        var manyScreens = PConf.whenResolvers.get('manyScreens');
+        var hints = (pairs ? ALERT_FLICK_DOUBLE_HINTS : ALERT_FLICK_HINTS)[
+            !manyScreens || manyScreens(S || {}, env) ? 'many' : 'one'];
+        return (args && args.value === 'icon' ? hints.icon : hints.keep) + ' '
+            + (pairs ? ALERT_FLICK_DOUBLE_DISMISS : ALERT_FLICK_DISMISS);
     }
     PConf.hintResolvers.register('alertFlickHint', alertFlickHint);
 

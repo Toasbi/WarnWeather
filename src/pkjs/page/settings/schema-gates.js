@@ -4,7 +4,7 @@
 // forecast-lines-schema.js) can read them without requiring each other: the named
 // showWhen predicates (the capability gates and the setting gates several rows repeat),
 // the one-pass gateAll and its siblings that combine predicates (bothWhen, alsoWhen), the
-// link that brings a tab to the front, the link row a reset rides and the After a flick choices
+// link that brings a tab to the front, the link row a reset rides and the After a flick row
 // two alert dialogs offer. Plain CommonJS with an
 // unguarded require(), like schema.js itself (custom-layout-schema.js's precedent): the
 // schema is evaluated in PKJS and injected into the page as data, never concatenated into
@@ -195,16 +195,38 @@ var PLUGINS_WHEN = {env: 'plugins'};
 // clock.md): the Alerts tab's Countdowns card and its dialogs (countdown-schema.js).
 var COUNTDOWNS_WHEN = bothWhen({env: 'countdowns'}, PLUGINS_WHEN);
 // "This watch's big alerts answer a flick" (platform.js env.alertFlick: emery, docs/adr/0012-big-
-// alerts-answer-a-flick.md): After a flick, in the rain alert's dialog (alerts-schema.js) and in
-// a countdown's (countdown-schema.js), with the same two choices.
+// alerts-answer-a-flick.md): After a flick (alertFlickRow), in the rain alert's dialog
+// (alerts-schema.js) and in a countdown's (countdown-schema.js).
 var ALERT_FLICK_WHEN = {env: 'alertFlick'};
-var ALERT_FLICK_OPTIONS = [['Keep', 'keep'], ['Icon', 'icon']];
+
+/**
+ * After a flick's row, in the rain alert's dialog and in a countdown's: Keep or Icon, on a watch
+ * whose big alerts answer a flick, its hint by the choice and by Double flick to switch (hint
+ * resolver 'alertFlickHint', alerts-page.js). A fresh object per call, like every item.
+ * @param {string} messageKey Its setting.
+ * @param {string} defaultValue Its default: Keep, the contract's.
+ * @param {Object} bigWhen showWhen predicate: while the alert is a big alert.
+ * @param {Object} [more] More fields, over the row's: a countdown's page-only mirror (uiOnly and
+ *   its onChange), its greyed-out Icon and the hint resolver that adds why.
+ * @returns {Object} The schema item.
+ */
+function alertFlickRow(messageKey, defaultValue, bigWhen, more) {
+    return Object.assign({
+        type: 'segmented',
+        messageKey: messageKey,
+        label: 'After a flick',
+        defaultValue: defaultValue,
+        options: [['Keep', 'keep'], ['Icon', 'icon']],
+        hintFrom: {resolver: 'alertFlickHint'},
+        showWhen: bothWhen(bigWhen, ALERT_FLICK_WHEN)
+    }, more || {});
+}
 
 module.exports = {
     PLUGINS_WHEN: PLUGINS_WHEN,
     COUNTDOWNS_WHEN: COUNTDOWNS_WHEN,
     ALERT_FLICK_WHEN: ALERT_FLICK_WHEN,
-    ALERT_FLICK_OPTIONS: ALERT_FLICK_OPTIONS,
+    alertFlickRow: alertFlickRow,
     HEALTH_SLOT_WHEN: HEALTH_SLOT_WHEN,
     HR_SLOT_WHEN: HR_SLOT_WHEN,
     THRESHOLD_WHEN: THRESHOLD_WHEN,

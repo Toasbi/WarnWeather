@@ -466,8 +466,9 @@
      *   choose when your phone checks it: countdown-plugins.js updates), 'plan' (Automatic's plan,
      *   for a countdown that shows from a time before), 'hours' (days and time ranges: On a
      *   schedule, or a countdown that shows only in its hours), 'tos' (more than one time to count
-     *   down to), 'flick' (After a flick: a big alert, countdown-settings.js isBigAlert), 'flickIcon'
-     *   (After a flick's Icon: a text card that draws the icon a flick would shrink it to).
+     *   down to), 'text' (Show seconds and Bold: a text card that prints its text), 'flick' (After
+     *   a flick: a big alert, countdown-settings.js isBigAlert), 'flickIcon' (After a flick's Icon:
+     *   a text card that draws the icon a flick would shrink it to).
      * @returns {boolean}
      */
     function has(S, env, args) {
@@ -481,6 +482,7 @@
         case 'updates': return kind.updates;
         case 'plan': return kind.updates && kind.show === 'before' && countdownAt(S, args.key).check === 'auto';
         case 'hours': return kind.updates && (kind.show === 'hours' || countdownAt(S, args.key).check === 'schedule');
+        case 'text': return pluginValues.printsText(countdownAt(S, args.key).text);
         case 'flick': return settings.isBigAlert(countdownAt(S, args.key));
         case 'flickIcon': return pluginValues.drawsIcon(countdownAt(S, args.key).text);
         default: return false;

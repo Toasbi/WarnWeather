@@ -194,20 +194,14 @@ function rainAlertSheet() {
                 'true': 'The rain alert takes the place of the status slot on its side while it shows.',
                 'false': 'The rain alert sits beside the status slot on its side, which makes room only when the bar is full.'
             }
-        }, {
-            // What a flick does to the rain alert while its Text look makes it a big alert
-            // (docs/adr/0012-big-alerts-answer-a-flick.md), on a watch whose big alerts answer one.
-            // It rides the Rain item's byte in CLAY_OD_EXTRA_UINT8 (status-wire.js
-            // OD_EXTRA_RAIN_FLICK_ICON_BIT); the default is the contract's (status-thresholds.js
-            // rainAlert). The hint is a countdown's too (alerts-page.js alertFlickHint).
-            type: 'segmented',
-            messageKey: 'rainAlertFlick',
-            label: 'After a flick',
-            defaultValue: STATUS_THRESHOLDS.rainAlert(null).flick,
-            options: gates.ALERT_FLICK_OPTIONS,
-            hintFrom: {resolver: 'alertFlickHint'},
-            showWhen: {all: [gates.ALERT_FLICK_WHEN, {key: 'rainAlertDisplay', eq: 'text'}]}
-        }, alertBoldRow('rainAlertBold', 'Applies to the rain alert’s text.', {key: 'rainAlertDisplay', ne: 'icon'})])
+        },
+        // What a flick does to the rain alert while its Text look makes it a big alert
+        // (docs/adr/0012-big-alerts-answer-a-flick.md). It rides the Rain item's byte in
+        // CLAY_OD_EXTRA_UINT8 (status-wire.js OD_EXTRA_RAIN_FLICK_ICON_BIT); the default is the
+        // contract's (status-thresholds.js rainAlert).
+        gates.alertFlickRow('rainAlertFlick', STATUS_THRESHOLDS.rainAlert(null).flick,
+            {key: 'rainAlertDisplay', eq: 'text'}),
+        alertBoldRow('rainAlertBold', 'Applies to the rain alert’s text.', {key: 'rainAlertDisplay', ne: 'icon'})])
     };
 }
 /**
