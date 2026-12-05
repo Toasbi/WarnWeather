@@ -2,11 +2,12 @@
 // group in the settings schema, split out of schema.js: the group's two halves (levelLead:
 // the header, the slider and its cards; levelLook: the warn look and the two colours),
 // levelRows (both back to back, a goal kind's whole group), the two voices every word of
-// the group comes from, the next-day mark options, a level-less kind's Bold row
-// (boldOnlyRow, the Plugin value's dialogs' too) and the rain and Battery alerts' own
-// (alertBoldRow). Shared by schema.js (the goal
-// kinds' slot sheets, the day-max slots' Tomorrow's peak mark, the slot sheets' Bold row,
-// which speaks in the same voices) and the Alerts tab's alert sheets, so neither has to
+// the group comes from, the next-day mark options, a kind's Bold row (boldRow: in its slot's
+// dialog, and a weather kind's in its alert's too), a level-less kind's (boldOnlyRow, the
+// Plugin value's dialogs' too), the rain and Battery alerts' own (alertBoldRow), and the Bold
+// values card over all of them (boldValuesSection). Shared by schema.js (the goal kinds'
+// slot sheets, the day-max slots' Tomorrow's peak mark, the slot sheets' Bold row, which
+// speaks in the same voices, the Status bars tab) and the Alerts tab, so neither has to
 // require the other. Plain CommonJS with an unguarded require(), like schema.js itself:
 // the schema is built in PKJS and reaches the page as data.
 var STATUS_THRESHOLDS = require('../../alerts/domain/status-thresholds.js');
@@ -78,11 +79,12 @@ var ALERT_VOICE = {
     boldWarnLabel: 'Warn',
     // A weather kind's Bold row also sets the weight of its alert's value, the one
     // the 'Icon + value' look prints next to the alert icon (status_on_demand.c bolds an
-    // entry on the kind's ladder at its real level, Highlight or not).
+    // entry on the kind's ladder at its real level, Highlight or not), so the row is in the
+    // alert's dialog too and every hint names both.
     boldHints: {
         off: 'At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.',
         warn: 'Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.',
-        always: BOLD_ALWAYS_HINT
+        always: 'Always prints the value in bold: in every status slot that shows it, and next to the alert icon.'
     },
     chips: {warn: 'Warn', danger: 'Danger'},
     look: {
@@ -377,6 +379,71 @@ function levelRows(keyStem, voice, hint, gate, offWhen) {
 function boldOnlyRow(keyStem, reach) {
     return offAlwaysBoldRow('thresh' + keyStem + 'BoldMode', reach);
 }
+// A kind's Bold row says how boldly its value prints: in the kind's status slots, and for a
+// weather kind in its alert too (one ladder: the alert's dialog carries the same row). It closes
+// the slot's own rows (last in an alert kind's slot sheet, whose levels live in the kind's alert
+// sheet on the Alerts tab; right above a goal kind's Goals group). The ladder is monotone —
+// danger is always bold (while the kind's highlight is on: a switched-off kind has no level),
+// the middle option adds the warn/close level, "Always" adds the normal zone too
+// (status_threshold.h ThreshBold). The row stays live while the kind's highlight is off,
+// because "Always" needs no levels to mean something; it mutes wholesale only while Bold values
+// decides for every slot and alert (BOLD_MASTER_WHEN), which overrides it at pack time. Only
+// the middle option needs a level — it goes inert (not away: removing it would let the
+// options-snapping path rewrite a stored 'warn' to 'off') while nothing gives the kind one,
+// which the caller states: the sheet knows where its kind's level comes from.
+/**
+ * @param {string} keyStem Kind key stem, e.g. 'Uv' (thresh<Stem>BoldMode).
+ * @param {Object} voice GOAL_VOICE or ALERT_VOICE: the middle option's label and the
+ *     hints.
+ * @param {Object} noLevelWhen showWhen-style predicate: nothing gives the kind a level,
+ *     so the middle option goes inert.
+ * @returns {Object} The Bold row.
+ */
+function boldRow(keyStem, voice, noLevelWhen) {
+    return {
+        type: 'segmented',
+        messageKey: 'thresh' + keyStem + 'BoldMode',
+        label: 'Bold',
+        hintByValue: voice.boldHints,
+        defaultValue: 'warn',
+        options: [['Off', 'off'], [voice.boldWarnLabel, 'warn'], ['Always', 'always']],
+        disabledWhen: gates.BOLD_MASTER_WHEN,
+        optionDisabledWhen: {warn: noLevelWhen}
+    };
+}
+/**
+ * The Bold card, the first on the Status bars tab and on the Alerts tab (the owner, 4 Dec: "the
+ * all bold should be higher up for the status slots and the same button also above the alerts"):
+ * Bold values, the one setting over every slot's and alert's own Bold row. Off and All decide for
+ * all of them at pack time (status-wire.js, status-thresholds.js printsBold) and mute their rows
+ * (BOLD_MASTER_WHEN); Each leaves each row in charge. The two tabs show one setting, built here
+ * once so the copies can't differ (the engine hydrates a key from its last copy). Only where the
+ * watch draws bold (aplite compiles it out).
+ * @param {string} id The card's id: 'statusBold' or 'alertsBold'.
+ * @returns {Object} Schema section.
+ */
+function boldValuesSection(id) {
+    return {
+        id: id,
+        title: 'Bold',
+        showWhen: gates.THRESHOLD_WHEN,
+        items: [{
+            type: 'segmented',
+            messageKey: 'statusBoldAll',
+            label: 'Bold values',
+            // The selected option's meaning only. Off is a slot's own Off: the watch prints
+            // danger bold in its filled box.
+            hintByValue: {
+                off: 'No slot or alert prints bold, except at its danger level or a reached goal.',
+                perSlot: 'Each slot and alert has its own Bold row.',
+                all: 'Every slot and alert prints in heavier text.'
+            },
+            defaultValue: STATUS_THRESHOLDS.BOLD_VALUES_DEFAULT,
+            options: [['Off', 'off'], ['Each', 'perSlot'], ['All', 'all']],
+            showWhen: gates.THRESHOLD_WHEN
+        }]
+    };
+}
 /**
  * An Off or Always Bold row of any setting (boldOnlyRow, alertBoldRow), muted while Bold values
  * decides for every slot and alert (BOLD_MASTER_WHEN).
@@ -424,6 +491,8 @@ module.exports = {
     levelLead: levelLead,
     levelLook: levelLook,
     levelRows: levelRows,
+    boldRow: boldRow,
     boldOnlyRow: boldOnlyRow,
-    alertBoldRow: alertBoldRow
+    alertBoldRow: alertBoldRow,
+    boldValuesSection: boldValuesSection
 };

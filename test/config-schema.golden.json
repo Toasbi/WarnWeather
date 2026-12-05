@@ -3541,28 +3541,20 @@
         "icon": "tab-status",
         "sections": [
           {
-            "id": "yourBars",
-            "title": "Your status bars",
-            "intro": "Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of its settings.",
-            "labelAction": {
-              "action": "resetStatusSlots",
-              "label": "Reset status bars to defaults"
+            "id": "statusBold",
+            "title": "Bold",
+            "showWhen": {
+              "env": "thresholds"
             },
-            "block": "barsList",
-            "items": []
-          },
-          {
-            "id": "statusAll",
-            "title": "All status bars",
             "items": [
               {
                 "type": "segmented",
                 "messageKey": "statusBoldAll",
                 "label": "Bold values",
                 "hintByValue": {
-                  "off": "No slot value prints bold, except at its danger level or a reached goal.",
-                  "perSlot": "Each slot’s dialog has its own Bold row.",
-                  "all": "Every slot value prints in heavier text."
+                  "off": "No slot or alert prints bold, except at its danger level or a reached goal.",
+                  "perSlot": "Each slot and alert has its own Bold row.",
+                  "all": "Every slot and alert prints in heavier text."
                 },
                 "defaultValue": "perSlot",
                 "options": [
@@ -3571,7 +3563,7 @@
                     "off"
                   ],
                   [
-                    "Per slot",
+                    "Each",
                     "perSlot"
                   ],
                   [
@@ -3584,6 +3576,17 @@
                 }
               }
             ]
+          },
+          {
+            "id": "yourBars",
+            "title": "Your status bars",
+            "intro": "Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of its settings.",
+            "labelAction": {
+              "action": "resetStatusSlots",
+              "label": "Reset status bars to defaults"
+            },
+            "block": "barsList",
+            "items": []
           },
           {
             "sheetOnly": true,
@@ -5583,7 +5586,7 @@
                 "hintByValue": {
                   "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
                   "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Every status slot that shows this value prints it in bold."
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
                 },
                 "defaultValue": "warn",
                 "options": [
@@ -5684,7 +5687,7 @@
                 "hintByValue": {
                   "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
                   "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Every status slot that shows this value prints it in bold."
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
                 },
                 "defaultValue": "warn",
                 "options": [
@@ -5981,7 +5984,7 @@
                 "hintByValue": {
                   "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
                   "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Every status slot that shows this value prints it in bold."
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
                 },
                 "defaultValue": "warn",
                 "options": [
@@ -6261,7 +6264,7 @@
                 "hintByValue": {
                   "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
                   "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Every status slot that shows this value prints it in bold."
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
                 },
                 "defaultValue": "warn",
                 "options": [
@@ -6527,7 +6530,7 @@
                 "hintByValue": {
                   "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
                   "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Every status slot that shows this value prints it in bold."
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
                 },
                 "defaultValue": "warn",
                 "options": [
@@ -10453,6 +10456,43 @@
         },
         "sections": [
           {
+            "id": "alertsBold",
+            "title": "Bold",
+            "showWhen": {
+              "env": "thresholds"
+            },
+            "items": [
+              {
+                "type": "segmented",
+                "messageKey": "statusBoldAll",
+                "label": "Bold values",
+                "hintByValue": {
+                  "off": "No slot or alert prints bold, except at its danger level or a reached goal.",
+                  "perSlot": "Each slot and alert has its own Bold row.",
+                  "all": "Every slot and alert prints in heavier text."
+                },
+                "defaultValue": "perSlot",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Each",
+                    "perSlot"
+                  ],
+                  [
+                    "All",
+                    "all"
+                  ]
+                ],
+                "showWhen": {
+                  "env": "thresholds"
+                }
+              }
+            ]
+          },
+          {
             "id": "onDemand",
             "title": "About alerts",
             "showWhen": {
@@ -11844,6 +11884,61 @@
               },
               {
                 "type": "segmented",
+                "messageKey": "threshGustBoldMode",
+                "label": "Bold",
+                "hintByValue": {
+                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
+                },
+                "defaultValue": "warn",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Warn",
+                    "warn"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
+                "optionDisabledWhen": {
+                  "warn": {
+                    "all": [
+                      {
+                        "not": {
+                          "key": "threshGustOn"
+                        }
+                      },
+                      {
+                        "not": {
+                          "when": "onDemandPlaced",
+                          "args": {
+                            "code": "gust"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "showWhen": {
+                  "key": "alertGustDisplay",
+                  "eq": "value"
+                }
+              },
+              {
+                "type": "segmented",
                 "messageKey": "alertGustDays",
                 "label": "Days",
                 "defaultValue": "tomorrow",
@@ -12118,6 +12213,61 @@
                 ],
                 "hintByValue": {
                   "value": "Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone."
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "threshUvBoldMode",
+                "label": "Bold",
+                "hintByValue": {
+                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
+                },
+                "defaultValue": "warn",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Warn",
+                    "warn"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
+                "optionDisabledWhen": {
+                  "warn": {
+                    "all": [
+                      {
+                        "not": {
+                          "key": "threshUvOn"
+                        }
+                      },
+                      {
+                        "not": {
+                          "when": "onDemandPlaced",
+                          "args": {
+                            "code": "uv"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "showWhen": {
+                  "key": "alertUvDisplay",
+                  "eq": "value"
                 }
               },
               {
@@ -12429,6 +12579,61 @@
               },
               {
                 "type": "segmented",
+                "messageKey": "threshAqiBoldMode",
+                "label": "Bold",
+                "hintByValue": {
+                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
+                },
+                "defaultValue": "warn",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Warn",
+                    "warn"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
+                "optionDisabledWhen": {
+                  "warn": {
+                    "all": [
+                      {
+                        "not": {
+                          "key": "threshAqiOn"
+                        }
+                      },
+                      {
+                        "not": {
+                          "when": "onDemandPlaced",
+                          "args": {
+                            "code": "aqi"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "showWhen": {
+                  "key": "alertAqiDisplay",
+                  "eq": "value"
+                }
+              },
+              {
+                "type": "segmented",
                 "messageKey": "alertAqiDays",
                 "label": "Days",
                 "defaultValue": "tomorrow",
@@ -12714,6 +12919,61 @@
                 ],
                 "hintByValue": {
                   "value": "Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone."
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "threshPollenBoldMode",
+                "label": "Bold",
+                "hintByValue": {
+                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
+                },
+                "defaultValue": "warn",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Warn",
+                    "warn"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
+                "optionDisabledWhen": {
+                  "warn": {
+                    "all": [
+                      {
+                        "not": {
+                          "key": "threshPollenOn"
+                        }
+                      },
+                      {
+                        "not": {
+                          "when": "onDemandPlaced",
+                          "args": {
+                            "code": "pollen"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "showWhen": {
+                  "key": "alertPollenDisplay",
+                  "eq": "value"
                 }
               },
               {
@@ -13018,6 +13278,61 @@
                 ],
                 "hintByValue": {
                   "value": "Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone."
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "threshWindBoldMode",
+                "label": "Bold",
+                "hintByValue": {
+                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
+                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
+                },
+                "defaultValue": "warn",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Warn",
+                    "warn"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
+                "optionDisabledWhen": {
+                  "warn": {
+                    "all": [
+                      {
+                        "not": {
+                          "key": "threshWindOn"
+                        }
+                      },
+                      {
+                        "not": {
+                          "when": "onDemandPlaced",
+                          "args": {
+                            "code": "wind"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "showWhen": {
+                  "key": "alertWindDisplay",
+                  "eq": "value"
                 }
               },
               {

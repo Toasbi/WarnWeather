@@ -60,8 +60,9 @@ var linkRow = gates.linkRow;
 // kind's Bold row (page/alerts/level-rows-schema.js), shared with the Alerts tab's alert
 // sheets and the Plugin value's dialogs.
 var levelRowsSchema = require('../alerts/level-rows-schema.js');
+var boldRow = levelRowsSchema.boldRow;
 var boldOnlyRow = levelRowsSchema.boldOnlyRow;
-var ALERT_VOICE = levelRowsSchema.ALERT_VOICE;
+var boldValuesSection = levelRowsSchema.boldValuesSection;
 var GOAL_VOICE = levelRowsSchema.GOAL_VOICE;
 var nextDayMarkOptions = levelRowsSchema.nextDayMarkOptions;
 var levelRows = levelRowsSchema.levelRows;
@@ -77,8 +78,6 @@ var NAME_MAX = SCREENS.NAME_MAX;
 var ALERT_KINDS = alertsSchema.ALERT_KINDS;
 var DAYS_OPTIONS = alertsSchema.DAYS_OPTIONS;
 var BT_ICON_OPTIONS = alertsSchema.BT_ICON_OPTIONS;
-var alertCodeOf = alertsSchema.alertCodeOf;
-var onDemandPlacedWhen = alertsSchema.onDemandPlacedWhen;
 var onDemandRow = alertsSchema.onDemandRow;
 // The Forecast tab's line rows (page/forecast-graphs/forecast-lines-schema.js): the rows each metric
 // picker carries (Line style, Draw from, the graph scales, Visible values), the metric
@@ -537,38 +536,6 @@ function unitRow(key, withUnit, without) {
             : 'Prints the unit after the value when it fits. In a narrow left or right slot, a pair plus the direction arrow leaves no room for it.'
     };
 }
-// The Bold row is a SLOT-level setting, not a level one: it closes the slot's own rows
-// (last in an alert kind's slot sheet, whose levels live in the kind's alert sheet on
-// the Alerts tab; right above a goal kind's Goals group) and says how boldly the
-// slot prints. The ladder is monotone — danger is always bold (while the kind's
-// highlight is on: a switched-off kind has no level), the middle option adds the
-// warn/close level, "Always" adds the normal zone too (status_threshold.h ThreshBold).
-// The row stays live while the kind's highlight is off, because "Always" needs no
-// levels to mean something; it mutes wholesale only under the Status bars tab's master row
-// (BOLD_MASTER_WHEN), which overrides it at pack time. Only the middle option needs a
-// level — it goes inert (not away: removing it would let the options-snapping path
-// rewrite a stored 'warn' to 'off') while nothing gives the kind one, which the caller
-// states: the sheet knows where its kind's level comes from.
-/**
- * @param {string} keyStem Kind key stem, e.g. 'Uv' (thresh<Stem>BoldMode).
- * @param {Object} voice GOAL_VOICE or ALERT_VOICE: the middle option's label and the
- *     hints.
- * @param {Object} noLevelWhen showWhen-style predicate: nothing gives the kind a level,
- *     so the middle option goes inert.
- * @returns {Object} The slot sheet's Bold row.
- */
-function boldRow(keyStem, voice, noLevelWhen) {
-    return {
-        type: 'segmented',
-        messageKey: 'thresh' + keyStem + 'BoldMode',
-        label: 'Bold',
-        hintByValue: voice.boldHints,
-        defaultValue: 'warn',
-        options: [['Off', 'off'], [voice.boldWarnLabel, 'warn'], ['Always', 'always']],
-        disabledWhen: BOLD_MASTER_WHEN,
-        optionDisabledWhen: {warn: noLevelWhen}
-    };
-}
 // A goal kind's level edit sheet (sheetOnly — opened from a status slot's Edit button,
 // never rendered as a card): the slot's Bold row, then its Goals group. sheetOf
 // carries the section-level THRESHOLD_WHEN gate: on a watch that can't render
@@ -612,12 +579,8 @@ function alertSlotSheet(keyStem, extraItems) {
     // Runs once at load: a caller naming a kind ALERT_KINDS lacks fails the build/tests
     // here rather than shipping a sheet titled 'null slot'.
     if (title === null) { throw new Error('alertSlotSheet: no ALERT_KINDS entry for ' + keyStem); }
-    // The middle option needs a level: the slot's Highlight OR the kind's alert placed on
-    // a bar, whose value bolds on this ladder too (status_on_demand.c) — inert only while
-    // neither is on.
-    var noLevelWhen = {all: [{not: {key: 'thresh' + keyStem + 'On'}},
-        {not: onDemandPlacedWhen(alertCodeOf(keyStem))}]};
-    var bold = boldRow(keyStem, ALERT_VOICE, noLevelWhen);
+    // The kind's Bold row, the same as in its alert's dialog (alerts-schema.js kindBoldRow).
+    var bold = alertsSchema.kindBoldRow(keyStem);
     // Two cards: the slot's own rows (the kind's display rows, Bold), then Alert
     // highlighting — its switch, and the row that opens the kind's alert dialog, where
     // the levels and colours the highlight uses are set.
@@ -2121,7 +2084,10 @@ module.exports = {
         // Status bars — only the bars and their slots (the id stays 'watch': links and
         // tests key on it). Where alerts sit at a bar's edges is the Alerts tab's; each
         // bar's Alerts row shows them and opens it. All active bars stay pinned at the top.
-        id: 'watch', label: 'Status bars', short: 'Status', icon: 'tab-status', sections: [{
+        // First the Bold card (level-rows-schema.js boldValuesSection, the Alerts tab leads with
+        // the same card).
+        id: 'watch', label: 'Status bars', short: 'Status', icon: 'tab-status', sections: [
+            boldValuesSection('statusBold'), {
             // Your status bars (screens-page.js barsCard, the owner's pick, 2026-11-09): every bar the
             // watch has, a bar no screen shows too, so any bar can go onto any screen. Each is
             // its name, the screens that show it and its picture, a tap anywhere on it opening the
@@ -2134,34 +2100,6 @@ module.exports = {
             labelAction: {action: 'resetStatusSlots', label: 'Reset status bars to defaults'},
             block: 'barsList',
             items: []
-        }, {
-            id: 'statusAll',
-            title: 'All status bars',
-            items: [
-                // Master bold switch over EVERY slot kind: 'all' packs each kind's bold
-                // cell as always-bold when the threshold blob is built, 'off' as Off
-                // (status-wire.js buildSettingsBlob), and both leave the stored per-kind
-                // modes untouched — the per-slot Bold rows mute via BOLD_MASTER_WHEN
-                // meanwhile. A settings-store key only: it rides the packed blob, never an
-                // AppMessage key of its own. Same platform gate as the slot dialogs —
-                // aplite compiles the bold machinery out. In view, not under More options
-                // (the owner, 2026-11-06), and in the order of the slots' own Bold ladder.
-                {
-                    type: 'segmented',
-                    messageKey: 'statusBoldAll',
-                    label: 'Bold values',
-                    // The selected option's meaning only; Per slot says where the choice is.
-                    // Off is a slot's own Off: the watch prints danger bold in its filled box.
-                    hintByValue: {
-                        off: 'No slot value prints bold, except at its danger level or a reached goal.',
-                        perSlot: 'Each slot’s dialog has its own Bold row.',
-                        all: 'Every slot value prints in heavier text.'
-                    },
-                    defaultValue: 'perSlot',
-                    options: [['Off', 'off'], ['Per slot', 'perSlot'], ['All', 'all']],
-                    showWhen: THRESHOLD_WHEN
-                }
-            ]
         },
         // The bars' dialogs in the page's order (on-demand.js PAGE_BARS): Watch, Forecast,
         // Health, Radar, then bars 4 to 6 (Pebble Time 2) once New status bar made them; on-demand.js
@@ -2430,17 +2368,19 @@ module.exports = {
         // edge shows it. Every row opens its alert's dialog, which leads with its Shows on
         // card (per bar, Left or Right). aplite has no Alerts (ON_DEMAND_WHEN), so the
         // whole tab is env-hidden there.
-        // The tab's cards and the dialogs behind them (alerts-schema.js): About alerts with
-        // its reset, System info and Weather alerts, then every bar's side lists' hidden
+        // The tab's cards and the dialogs behind them (alerts-schema.js): Bold, About alerts
+        // with its reset, System info and Weather alerts, then every bar's side lists' hidden
         // items and the alert dialogs, in the tab's order — Battery, Bluetooth, Quiet time,
         // Sleep, rain, then one per metric alert kind holding its Shows on grid, levels,
-        // Look and Days (the levels' one home). Two of their keys have an earlier copy
-        // (vibe and btIcons in aplite's Watch Status Bar, on the Status bars tab). For a
-        // key with two items the engine's findItem answers the LAST one in schema order:
+        // Look, Bold and Days (the levels' one home). Some of their keys have an earlier copy
+        // on the Status bars tab: vibe and btIcons in aplite's Watch Status Bar, Bold values
+        // (statusBoldAll) in its Bold card, and each metric kind's Bold in its slot's dialog.
+        // For a key with two items the engine's findItem answers the LAST one in schema order:
         // its onChange (setValue, a text field's commit), its default for a reset
-        // (defaultAsStored) and a searchSelect's options. So these dialogs' copies own the
-        // two keys. The copies agree on both today, so the order binds nothing yet; check
-        // findItem's readers before moving this tab ahead of the Status bars tab.
+        // (defaultAsStored) and a searchSelect's options. So this tab's copies own those
+        // keys. The copies agree on all of them today (one builder makes both Bold copies:
+        // boldValuesSection, kindBoldRow), so the order binds nothing yet; check findItem's
+        // readers before moving this tab ahead of the Status bars tab.
         id: 'alerts', label: 'Alerts', icon: 'tab-alerts', showWhen: ON_DEMAND_WHEN,
         sections: alertsSchema.cardSections().concat(alertsSchema.sheetSections())
     }, {

@@ -202,14 +202,19 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   // threshPluginValueBoldMode: the Plugin value's Bold the same way, in each slot's Plugin
   // value dialog. threshSunBoldMode: the sun and moon slots' one Bold, in each slot's Sun dialog
   // (one each slot opens for itself, as Sunrise/sunset's Shows is the slot's own) and the Moon
-  // phase slot's dialog.
+  // phase slot's dialog. statusBoldAll: Bold values, the first card on the Status bars and the
+  // Alerts tabs (one builder). The five alert kinds' Bold: in the slot's dialog and the alert's,
+  // one ladder for both (one builder, alerts-schema.js kindBoldRow).
+  const ALERT_BOLD = ALERT_STEMS.map((stem) => 'thresh' + stem + 'BoldMode');
   assert.deepEqual(dups.sort(),
     ['batteryLowLevel', 'btIcons', 'cloudLineFrom', 'colorUSFederal', 'gustLineShow',
-      'precipLineFrom', 'pressureScale', 'theme', 'themeAutoMode', 'themeNight',
+      'precipLineFrom', 'pressureScale', 'statusBoldAll', 'theme', 'themeAutoMode', 'themeNight',
       'threshPhoneBatteryBoldMode', 'threshPluginValueBoldMode', 'threshSunBoldMode',
       'tomorrowioApiKey', 'tomorrowioFitBudget', 'uvLineFrom', 'uvLineShow', 'vibe',
-      'windLineFrom', 'windLineShow', 'windScale'],
+      'windLineFrom', 'windLineShow', 'windScale'].concat(ALERT_BOLD).sort(),
     'unexpected duplicates: ' + dups.join(','));
+  assert.equal(counts.statusBoldAll, 2, 'Bold values, on the Status bars and Alerts tabs');
+  ALERT_BOLD.forEach((k) => assert.equal(counts[k], 2, k + ': in the slot\'s dialog and the alert\'s'));
   const slotCount = slotCatalog.ALL_LINES.reduce((n, line) => n + line.slots.length, 0);
   assert.equal(counts.threshPhoneBatteryBoldMode, slotCount,
     'the phone battery\'s Bold, in each slot\'s dialog (bars 4 to 6\'s too)');
@@ -606,13 +611,16 @@ test('the Alerts tab: between Status bars and Graphs, hidden on aplite, holding 
     assert.equal(showWhen.isVisible(tab, ctx(p)), true, 'shown on ' + p));
   assert.equal(showWhen.isVisible(tab, { env: platform.computeEnv(null) }), true, 'an unknown watch reads as capable');
   const cards = tab.sections.filter((s) => !s.sheetOnly);
-  assert.deepEqual(cards.map((s) => s.id), ['onDemand', 'countdowns', 'onDemandItems'],
-    'the About alerts card, the Countdowns card and the alert items\' card, and no other card');
-  assert.equal(cards[0].title, 'About alerts');
-  assert.equal(cards[1].title, 'Countdowns');
-  // The Countdowns card keeps the list of the countdowns kept, hidden; the others store nothing.
+  assert.deepEqual(cards.map((s) => s.id), ['alertsBold', 'onDemand', 'countdowns', 'onDemandItems'],
+    'the Bold card, the About alerts card, the Countdowns card and the alert items\' card, and no other card');
+  assert.equal(cards[0].title, 'Bold');
+  assert.equal(cards[1].title, 'About alerts');
+  assert.equal(cards[2].title, 'Countdowns');
+  // The Bold card holds Bold values, the Countdowns card the list of the countdowns kept, hidden;
+  // the others store nothing.
+  const STORES = { alertsBold: ['statusBoldAll'], countdowns: [COUNTDOWN_SETTINGS.LIST_KEY] };
   cards.forEach((c) => assert.deepEqual(c.items.filter((i) => i.messageKey).map((i) => i.messageKey),
-    c.id === 'countdowns' ? [COUNTDOWN_SETTINGS.LIST_KEY] : [], c.id + ' stores nothing else itself'));
+    STORES[c.id] || [], c.id + ' stores nothing else itself'));
   // Everything else on the tab is a dialog the items' rows open, then a countdown's, the Add values
   // and value screens of its text card, Add a plugin countdown's list and the time ranges' pickers.
   assert.deepEqual(tab.sections.filter((s) => s.sheetOnly).map((s) => s.sheetId),
@@ -2070,19 +2078,21 @@ test('bw-light hides every effective-color gate (color pickers, B/W legends, sca
   });
 });
 
-test('Status bars tab (id watch): Your status bars, the All status bars card, then each bar\'s dialog in watch/forecast/health/radar order, bars 4 to 6, then the slot dialogs', () => {
+test('Status bars tab (id watch): the Bold card, Your status bars, then each bar\'s dialog in watch/forecast/health/radar order, bars 4 to 6, then the slot dialogs', () => {
   const watch = schema.tabs.find((t) => t.id === 'watch');
   // The label was renamed (Status slots → Status bars); the id stays 'watch' —
   // deep links and this very lookup key on it.
   assert.equal(watch.label, 'Status bars', 'tab label renamed, id kept');
   assert.equal(watch.pinBlock, undefined, 'nothing pinned atop the tab: Your status bars draws each bar');
-  // Your status bars (the owner's pick, 2026-11-09: a list of the bars, a dialog per bar).
-  const list = watch.sections[0];
+  // The Bold card first (Bold values; the owner, 4 Dec: "higher up for the status slots"),
+  // then Your status bars (the owner's pick, 2026-11-09: a list of the bars, a dialog per bar).
+  assert.equal(watch.sections[0].id, 'statusBold', 'the tab opens on the Bold card');
+  const list = watch.sections[1];
   assert.deepEqual([list.id, list.title, list.block, list.items.length], ['yourBars', 'Your status bars', 'barsList', 0],
-    'the tab opens on the Your status bars card, drawn by screens-page.js barsCard');
+    'then the Your status bars card, drawn by screens-page.js barsCard');
   assert.ok(/\bbar\b/.test(list.intro) && /Tap a bar/.test(list.intro) && !/Tap a slot/.test(list.intro),
     'its intro describes the bars once: a tap on a bar opens all its settings, no slot is tapped alone');
-  assert.deepEqual(watch.sections.filter((s) => !s.sheetOnly).map((s) => s.id), ['yourBars', 'statusAll'],
+  assert.deepEqual(watch.sections.filter((s) => !s.sheetOnly).map((s) => s.id), ['statusBold', 'yourBars'],
     'the tab\'s two cards');
   const titles = watch.sections.map((s) => s.title).filter(Boolean);
   // The owner's order (2026-10-01: "1: watch status bar 2 weather 3 health 4 radar"),
@@ -2090,7 +2100,7 @@ test('Status bars tab (id watch): Your status bars, the All status bars card, th
   // wire keep their own order. Bars 4 to 6 (Pebble Time 2) follow, each shown once New status bar
   // made its bar.
   assert.deepEqual(titles.slice(0, 9),
-    ['Your status bars', 'All status bars', 'Watch bar', 'Forecast bar', 'Health bar', 'Radar bar', 'Status bar 4', 'Status bar 5', 'Status bar 6'],
+    ['Bold', 'Your status bars', 'Watch bar', 'Forecast bar', 'Health bar', 'Radar bar', 'Status bar 4', 'Status bar 5', 'Status bar 6'],
     'the bars\' dialogs follow the two cards, in order');
   assert.deepEqual(require('../../../src/pkjs/status-bars/domain/on-demand.js').BARS.map((b) => b.bar),
     ['top', 'forecast', 'radar', 'health', 'bar4', 'bar5', 'bar6'], 'the contract\'s bar order stays');
@@ -2527,13 +2537,7 @@ test('the reset-status-bars button sits beside the Your status bars title, ungat
   // The button resets slots too, which every platform has — so unlike the Bold
   // machinery it must NOT be thresholds-gated.
   assert.equal(list.showWhen, undefined, 'the card carries no platform gate');
-  const all = watch.sections.find((s) => s.id === 'statusAll');
-  assert.equal(all.intro, undefined, 'no intro of its own');
-  // Bold values (thresholds-gated, in view: the owner, 2026-11-06) is the card's one row:
-  // 3.2.0's Weather alerts replace slots moved into the Rain alert dialog (below).
-  assert.deepEqual(all.items.map((i) => i.messageKey), ['statusBoldAll']);
-  assert.equal(byKey('statusBoldAll').more, undefined, 'Bold values is not tucked under More options');
-  assert.deepEqual(byKey('statusBoldAll').showWhen, { env: 'thresholds' });
+  assert.ok(!watch.sections.some((s) => s.id === 'statusAll'), 'the All status bars card is gone: Bold values has a card of its own');
 });
 
 // The Rain alert's "Replaces the slot" (the owner's, 2026-11-14: one switch, in the Rain alert

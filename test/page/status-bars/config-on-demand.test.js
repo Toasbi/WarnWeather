@@ -273,8 +273,8 @@ test('the status bars reset asks first: Cancel keeps every slot, Reset puts them
   act(page, 'resetStatusSlots');
   assert.match(page.modal.innerHTML, /Reset status bars to defaults\?/, 'a tap asks');
   assert.ok(page.modal.innerHTML.indexOf('<p class="cfm-body">Every status slot goes back to its default item and'
-    + ' settings, including Bold, and each alert goes back to its default side. Alert levels and colors don’t'
-    + ' change.</p>') !== -1, 'and says what changes and what stays');
+    + ' settings, and each alert goes back to its default side. Bold values goes back to Each. Alert levels and'
+    + ' colors don’t change.</p>') !== -1, 'and says what changes and what stays');
   assert.match(page.modal.innerHTML, /data-confirm="action">Reset</);
   assert.match(page.modal.innerHTML, /data-confirm="save">Cancel</);
   page.tapModal('[data-confirm]', 'data-confirm', 'save');
@@ -591,7 +591,7 @@ const ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it
   + ' data-goto-tab="graphs" data-goto-pane="forecast">Graphs › Forecast › a graph</button>), and the line shows only in the'
   + ' hours that reach the warn level.</p>';
 
-test('the Alerts tab sits between Status bars and Graphs: About alerts, then the System info, Weather alerts and Sky cards', () => {
+test('the Alerts tab sits between Status bars and Graphs: Bold, About alerts, then the System info, Weather alerts and Sky cards', () => {
   const page = alertsTab();
   assert.deepEqual((page.tabs.innerHTML.match(/data-tab="[^"]*"/g) || []).map((a) => a.slice(10, -1)),
     ['weather', 'watchface', 'watch', 'alerts', 'graphs', 'setup']);
@@ -599,8 +599,13 @@ test('the Alerts tab sits between Status bars and Graphs: About alerts, then the
   const html = page.scroll.innerHTML;
   const about = html.indexOf('<span class="ttl">About alerts</span>');
   assert.ok(about !== -1, 'a titled card');
-  assert.equal(cardStarts(html).filter((s) => s < about).length, 1, 'it leads the tab');
-  assert.equal(cardStarts(html).length, 4, 'About alerts, System info, Weather alerts, Sky');
+  // The Bold card leads (Bold values; the owner, 4 Dec: "the same button also above the alerts").
+  const bold = html.indexOf('<span class="ttl">Bold</span>');
+  assert.equal(cardStarts(html).filter((s) => s < bold).length, 1, 'the Bold card leads the tab');
+  assert.ok(html.indexOf('data-k="statusBoldAll"') > bold && html.indexOf('data-k="statusBoldAll"') < about,
+    'Bold values in it');
+  assert.equal(cardStarts(html).filter((s) => s < about).length, 2, 'then About alerts');
+  assert.equal(cardStarts(html).length, 5, 'Bold, About alerts, System info, Weather alerts, Sky');
   // The owner's text C, its last sentence the owner's of 2026-10-02, in view as the card's
   // intro; the reset a text-link row of the card, under it.
   assert.equal(html.indexOf('info-q'), -1, 'no \'?\' by default');

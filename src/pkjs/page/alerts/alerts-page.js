@@ -91,9 +91,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * the colours the watch draws that alert in, while its item is placed on a bar (no
      * dots at all otherwise) — the warn pip in the kind's warn look (no pip for 'none', a
      * ring for 'outline', a dot for 'fill' — warnPip, shared with the slot's Edit-button
-     * badge) and a dot in the danger colour (the filled box). No 'B': bold is how a SLOT prints, not
-     * part of the alert. The placement decides, not the slot's Highlight switch: the
-     * entries take the kind's colours either way.
+     * badge) and a dot in the danger colour (the filled box). No 'B': the badge shows the
+     * alert's colours only, and its Bold row (the slot's too) says how its value prints. The
+     * placement decides, not the slot's Highlight switch: the entries take the kind's colours
+     * either way.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
      * @param {{keyStem: string}} args The row's alert, by its kind's key stem.

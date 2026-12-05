@@ -1,12 +1,12 @@
 // src/pkjs/page/alerts/alerts-schema.js — ES5, PKJS-parsed. The Alerts tab's part of the
-// settings schema, split out of schema.js: the About alerts card (its intro, its reset
-// link row and the Default view note) and the item rows under it, the sheet behind every
+// settings schema, split out of schema.js: the Bold card, the About alerts card (its intro,
+// its reset link row and the Default view note) and the item rows under it, the sheet behind every
 // row (Battery, Bluetooth, Quiet time, Sleep, Rain, the five metric alerts and the Moon
 // phase, each leading with its Shows on grid), the alert-level cards, every bar's side
 // lists' hidden items, and
 // the pieces the other tabs show: a bar's Alerts row (Status bars tab) and the Bluetooth
 // icon's choices (aplite's Watch Status Bar). schema.js's alert slot sheets
-// read the kinds, their contract codes and the placement leaf from here.
+// read the kinds and their Bold row (kindBoldRow) from here.
 // It reads the shared gates (schema-gates.js) and the level group (level-rows-schema.js),
 // never schema.js, so the dependency points one way. Plain CommonJS with an unguarded
 // require(), like schema.js itself: the schema is built in PKJS and reaches the page as
@@ -28,6 +28,8 @@ var nextDayMarkOptions = levelRowsSchema.nextDayMarkOptions;
 var levelLead = levelRowsSchema.levelLead;
 var levelLook = levelRowsSchema.levelLook;
 var alertBoldRow = levelRowsSchema.alertBoldRow;
+var boldRow = levelRowsSchema.boldRow;
+var boldValuesSection = levelRowsSchema.boldValuesSection;
 
 // The rain alert's two choices, named once: the Rain sheet's rows offer them and the
 // card row's hint (alerts-page.js rainAlertHint) prints the picked ones by these labels. The
@@ -240,6 +242,31 @@ function looksAheadWhen(daysKey, defaultDays) {
     return defaultDays === 'tomorrow' ? {key: daysKey, ne: 'today'} : {key: daysKey, eq: 'tomorrow'};
 }
 /**
+ * A metric kind's Bold row (thresh<Stem>BoldMode), the same in its slot's dialog (schema.js
+ * alertSlotSheet) and in its alert's: one ladder bolds the slot's value and the alert's
+ * (status_on_demand.c reads the kind's look for an entry). Its middle option needs a level:
+ * the slot's Alert highlighting OR the alert placed on a bar, so it goes inert only while
+ * neither is on. A fresh object per call, like every item.
+ * @param {string} keyStem Alert kind key stem (an ALERT_KINDS entry), e.g. 'Uv'.
+ * @returns {Object} The Bold row.
+ */
+function kindBoldRow(keyStem) {
+    return boldRow(keyStem, ALERT_VOICE, {all: [{not: {key: 'thresh' + keyStem + 'On'}},
+        {not: onDemandPlacedWhen(alertCodeOf(keyStem))}]});
+}
+/**
+ * The kind's Bold row in its alert's dialog, under the Look: it shows only while the Look
+ * prints the value, as the rain and Battery alerts' Bold rows do (no text, nothing to bold).
+ * @param {string} keyStem Alert kind key stem, e.g. 'Uv'.
+ * @param {string} lookKey The alert's Look, e.g. 'alertUvDisplay'.
+ * @returns {Object} The Bold row.
+ */
+function alertValueBoldRow(keyStem, lookKey) {
+    var row = kindBoldRow(keyStem);
+    row.showWhen = {key: lookKey, eq: 'value'};
+    return row;
+}
+/**
  * One metric alert's sheet (sheetId alert<Stem>), opened from its row in the Alerts tab's
  * Weather alerts card, in the owner's order (2026-10-01): its intro card (with the note on
  * the default levels for the unit or scale in effect), its Shows on grid and note, the
@@ -292,7 +319,7 @@ function alertSheet(kind) {
             hintByValue: {
                 value: 'Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone.'
             }
-        }, {
+        }, alertValueBoldRow(kind.keyStem, key + 'Display'), {
             // Whether tomorrow's peak may make the alert active once nothing left today
             // reaches warn (bakedAlerts: today always wins, one entry per alert, drawn at
             // tomorrow's own level). The default is the contract's reading of an absent
@@ -791,16 +818,17 @@ var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it r
     + 'line to Alert (' + tabLink('graphs', 'Graphs › Forecast › a graph', 'forecast') + '), and the line shows only in the '
     + 'hours that reach the warn level.</p>';
 /**
- * The Alerts tab's cards: About alerts (the intro behind its '?', the card's reset — the
- * items' settings and where each shows, blocks.js resetOnDemand — and the note while the
- * Default view shows no bar with Alerts on it), the Countdowns card (countdown-schema.js), then
- * the rows (onDemandCardItems), each subheader a card of its own (System info, Weather alerts,
- * Sky). They store nothing but the countdowns kept; the rows open the sheets sheetSections
- * builds.
+ * The Alerts tab's cards: Bold (Bold values, the Status bars tab's first card too:
+ * level-rows-schema.js boldValuesSection), About alerts (the intro behind its '?', the card's
+ * reset — the items' settings and where each shows, blocks.js resetOnDemand — and the note while
+ * the Default view shows no bar with Alerts on it), the Countdowns card (countdown-schema.js),
+ * then the rows (onDemandCardItems), each subheader a card of its own (System info, Weather
+ * alerts, Sky). They store nothing but Bold values and the countdowns kept; the rows open the
+ * sheets sheetSections builds.
  * @returns {Object[]} Schema sections.
  */
 function cardSections() {
-    return [{
+    return [boldValuesSection('alertsBold'), {
         id: 'onDemand',
         title: 'About alerts',
         showWhen: ON_DEMAND_WHEN,
@@ -827,7 +855,7 @@ function cardSections() {
  * The sections behind the card's rows, in the card's order: every bar's side lists' hidden
  * items (onDemandListsSection), then one sheet per item: Battery, Bluetooth, Quiet time,
  * Sleep, Rain, then one per metric alert kind (ALERT_KINDS) holding its Shows on grid,
- * levels, Look and Days (the levels' one home), then the Moon phase, then the countdown dialog
+ * levels, Look, Bold and Days (the levels' one home), then the Moon phase, then the countdown dialog
  * and its pickers (countdown-schema.js). schema.js ends the Alerts tab's section list with them,
  * after the cards (cardSections).
  * @returns {Object[]} Schema sections (sheetOnly).
@@ -850,6 +878,7 @@ module.exports = {
     BT_ICON_OPTIONS: BT_ICON_OPTIONS,
     alertCodeOf: alertCodeOf,
     onDemandPlacedWhen: onDemandPlacedWhen,
+    kindBoldRow: kindBoldRow,
     onDemandRow: onDemandRow,
     cardSections: cardSections,
     sheetSections: sheetSections

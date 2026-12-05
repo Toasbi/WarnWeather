@@ -54,13 +54,14 @@ function tabLink(tab, label, pane) {
 // "This watch reports its battery charge in 5 % steps" (emery): the Battery item's warn
 // level steps by 5 there and by 10 everywhere else.
 var FINE_BATTERY_WHEN = {env: 'fineBattery'};
-// "The Status bars tab's master Bold row overrides every slot" — statusBoldAll 'all' packs
-// the bold cell of EVERY kind as always-bold at blob-build time, and 'off' as Off (bold at
-// danger or a reached goal only, as a slot's own Off), both in status-wire.js
-// buildSettingsBlob and WITHOUT touching the stored per-kind thresh<Stem>BoldMode values,
-// so the per-slot Bold rows go inert (disabledWhen — muted, not hidden) rather than lying
-// about being in charge; flipping the master back to 'perSlot' restores their stored
-// choices.
+// "Bold values decides for every slot and alert" (the Bold card on the Status bars and Alerts
+// tabs, level-rows-schema.js boldValuesSection) — statusBoldAll 'all' packs the bold cell of
+// EVERY kind as always-bold at blob-build time and bolds the rain, Battery and countdown alerts,
+// 'off' packs Off (bold at danger or a reached goal only, as a slot's own Off) and bolds none of
+// those alerts (status-wire.js buildSettingsBlob, status-thresholds.js printsBold), all WITHOUT
+// touching the stored Bold rows (thresh<Stem>BoldMode, rainAlertBold, batteryLowBold, a
+// countdown's), so those rows go inert (disabledWhen — muted, not hidden) rather than lying
+// about being in charge; Each ('perSlot') puts their stored choices back in charge.
 var BOLD_MASTER_WHEN = {key: 'statusBoldAll', in: ['off', 'all']};
 // The two capability gates the Radar/Health status bars share — named once
 // (the THRESHOLD_WHEN precedent) so a bar's visibility rule lives in one

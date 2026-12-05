@@ -660,8 +660,8 @@ if (typeof require !== 'undefined') {
     // mirrored literals drift when the schema changes: the wind arrow's hardcoded
     // false outlived the schema flipping it to true, and the non-uniform "Show
     // unit" defaults only ever escaped the same fate because a test pinned them.
-    // Covered alongside the slots: the master Bold row, each kind's Bold mode
-    // (their sheets carry no reset of their own), the per-kind display options
+    // Covered alongside the slots: Bold values (the Bold card, over the alerts too), each
+    // kind's Bold mode (their sheets carry no reset of their own), the per-kind display options
     // (the temp slot's Temp/Feels/Both and the day-max kinds' Now/Alert/Both pills
     // with the rows shaping their pair and UV's tomorrow mark, the wind/gust
     // direction arrows, the weather condition's Look and Name, the city's weather icon,
@@ -749,8 +749,8 @@ if (typeof require !== 'undefined') {
     // reaches every bar at once. What it leaves alone, the dialog says too.
     PConf.actions.resetStatusSlots.ask = {
         title: 'Reset status bars to defaults?',
-        body: 'Every status slot goes back to its default item and settings, including Bold, and each'
-            + ' alert goes back to its default side. Alert levels and colors don’t change.',
+        body: 'Every status slot goes back to its default item and settings, and each alert goes back'
+            + ' to its default side. Bold values goes back to Each. Alert levels and colors don’t change.',
         actionLabel: 'Reset',
         confirmLabel: 'Cancel'
     };
@@ -854,8 +854,8 @@ if (typeof require !== 'undefined') {
     function penStateForKind(S, env, kindIndex) {
         var key = thresholds.KINDS[kindIndex].key;
         var enabled = thresholds.kindConfig(S, kindIndex).enabled;
-        // EFFECTIVE always-bold, not the stored ladder alone: the Status bars
-        // tab's master row packs every kind's bold cell as always ('all') or as
+        // EFFECTIVE always-bold, not the stored ladder alone: Bold values (the
+        // Bold card) packs every kind's bold cell as always ('all') or as
         // Off ('off') at wire time (status-wire.js buildSettingsBlob) without
         // touching the stored per-kind values, and the badge previews what the
         // watch will actually render — so All lights every slot's B and Off
