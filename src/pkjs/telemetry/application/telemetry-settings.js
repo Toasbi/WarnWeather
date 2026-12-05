@@ -597,12 +597,16 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // aplite only (isAplite above): its quiet-time icon and low-battery-only toggles.
         showQt: isAplite ? Boolean(safe.showQt) : undefined,
         batteryLowOnly: isAplite ? Boolean(safe.batteryLowOnly) : undefined,
-        // On demand: 44 letters, the first ten items of each bar (top, forecast, radar, health)
-        // in the On demand order, then the Moon phase's four bars — L/R ticked on a side of a
-        // bar that shows, l/r ticked on a bar the layout leaves out, '-' not ticked.
+        // On demand: 40 letters, the first ten items of each bar (top, forecast, radar, health)
+        // in the On demand order — L/R ticked on a side of a bar that shows, l/r ticked on a bar
+        // the layout leaves out, '-' not ticked. The dashboard reads the code only at that length.
         // Absent on a known aplite, which has no On demand: showQt and batteryLowOnly
         // above are what aplite reads, and only aplite reports them.
         onDemand: onDemandCode,
+        // The items On demand gained after those ten, the Moon phase for now, each with its four
+        // bars in the onDemand code's letters (on-demand.js telemetryMoreCode). Absent while none
+        // of them is ticked, and where onDemand is. Lockstep with handler.ts -- deploy it first.
+        onDemandMore: onDemand.telemetryMoreCode(safe, env),
         // The Rain alert dialog's "Replaces the slot" (true, the default, takes the place of
         // the slot on its side; false sits beside it), read like the thresholds blob packs it
         // (status-thresholds.js rainAlert). Absent where onDemand is: aplite has no On
@@ -611,8 +615,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
             : statusThresholds.rainAlert(safe).replacesSlot,
         // The On demand Moon phase item's Show ('always', 'full', 'new', 'both'), Days ('today',
         // 'tomorrow') and Tomorrow's mark (an on-demand.js NEXT_DAY_MARKS key), read as the bake
-        // reads them (on-demand.js moonItem), while a bar shows the item (on-demand.js
-        // placedAnywhere); the onDemand code says where it is ticked. Absent where onDemand is.
+        // reads them (on-demand.js moonItem), while a bar the watch is sent shows the item
+        // (status-lines.js sendsOnDemandItem); onDemandMore says where it is ticked. Absent where
+        // onDemand is.
         // Lockstep with handler.ts -- deploy it first.
         moonItemShow: moonItem ? moonItem.show : undefined,
         moonItemDays: moonItem ? moonItem.days : undefined,

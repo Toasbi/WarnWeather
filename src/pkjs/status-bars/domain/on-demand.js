@@ -421,29 +421,23 @@
       mark: read(S, 'moonItemNextDayMark') };
   }
 
-  // The items of the telemetry code's first part, read bar by bar: the ten items 1.24.0
-  // shipped, so the code's first 40 characters keep their places. Each later item follows
-  // with its four bars.
+  // The items of the telemetry code, read bar by bar: the ten items 1.24.0 shipped. The
+  // dashboard reads the code only at their 40 letters, so each later item goes into the code of
+  // its own (telemetryMoreCode).
   var TELEMETRY_BAR_ITEMS = 10;
 
   /**
-   * The telemetry code: the first four bars in BARS order (bars 4 to 6 are not in it), within
-   * a bar the first TELEMETRY_BAR_ITEMS items in ITEMS order; then each item past those, the
-   * Moon phase, with its four bars. 'L'/'R' = ticked on a side of an existing bar, 'l'/'r' =
-   * ticked on a bar the modes remove, '-' = not ticked. An untouched install reads
-   * 'RLLLLRRR-R' followed by 34 '-'.
+   * Where an item is ticked on each of the first four bars, as telemetry writes it: 'L'/'R'
+   * ticked on a side of an existing bar, 'l'/'r' ticked on a bar the modes remove, '-' not
+   * ticked. Bars 4 to 6 are not in it.
    * @param {Object} S Settings blob.
    * @param {Object} [env] Platform env (omitted = capable).
-   * @returns {(string|undefined)} undefined on a watch without On demand (aplite)
+   * @returns {function(number, number): string} The letter of an ITEMS index on a BLOB_BARS
+   *   index.
    */
-  function telemetryCode(S, env) {
-    if (!facts(env).onDemand) { return undefined; }
+  function telemetryLetters(S, env) {
     var exists = BLOB_BARS.map(function (b) { return barExists(S, b.bar, env); });
-    /**
-     * @param {number} b A BLOB_BARS index. @param {number} i An ITEMS index.
-     * @returns {string} the item's character on that bar
-     */
-    function charOf(b, i) {
+    return function (i, b) {
       for (var s = 0; s < SIDES.length; s++) {
         if (parse(read(S, itemsKey(BLOB_BARS[b].bar, SIDES[s]))).indexOf(ITEMS[i].code) >= 0) {
           var ch = SIDES[s] === 'left' ? 'l' : 'r';
@@ -451,17 +445,44 @@
         }
       }
       return '-';
-    }
+    };
+  }
+
+  /**
+   * The telemetry code: 40 letters (telemetryLetters), the first four bars in BARS order and,
+   * within a bar, the first TELEMETRY_BAR_ITEMS items in ITEMS order. An untouched install reads
+   * 'RLLLLRRR-R' followed by 30 '-'.
+   * @param {Object} S Settings blob.
+   * @param {Object} [env] Platform env (omitted = capable).
+   * @returns {(string|undefined)} undefined on a watch without On demand (aplite)
+   */
+  function telemetryCode(S, env) {
+    if (!facts(env).onDemand) { return undefined; }
+    var letter = telemetryLetters(S, env);
     var out = '';
-    var b;
-    var i;
-    for (b = 0; b < BLOB_BARS.length; b++) {
-      for (i = 0; i < TELEMETRY_BAR_ITEMS; i++) { out += charOf(b, i); }
-    }
-    for (i = TELEMETRY_BAR_ITEMS; i < ITEMS.length; i++) {
-      for (b = 0; b < BLOB_BARS.length; b++) { out += charOf(b, i); }
+    for (var b = 0; b < BLOB_BARS.length; b++) {
+      for (var i = 0; i < TELEMETRY_BAR_ITEMS; i++) { out += letter(i, b); }
     }
     return out;
+  }
+
+  /**
+   * The telemetry code of the items past the first TELEMETRY_BAR_ITEMS, the Moon phase for now:
+   * each item in ITEMS order with its four bars, in telemetryCode's letters ('-Rl-' for the
+   * Moon phase on the Forecast bar's right and on the left of a bar the modes remove).
+   * @param {Object} S Settings blob.
+   * @param {Object} [env] Platform env (omitted = capable).
+   * @returns {(string|undefined)} undefined while none of them is ticked, and on a watch without
+   *   On demand (aplite)
+   */
+  function telemetryMoreCode(S, env) {
+    if (!facts(env).onDemand) { return undefined; }
+    var letter = telemetryLetters(S, env);
+    var out = '';
+    for (var i = TELEMETRY_BAR_ITEMS; i < ITEMS.length; i++) {
+      for (var b = 0; b < BLOB_BARS.length; b++) { out += letter(i, b); }
+    }
+    return /[^-]/.test(out) ? out : undefined;
   }
 
   var api = {
@@ -498,7 +519,8 @@
     batteryLevel: batteryLevel,
     batteryShowsValue: batteryShowsValue,
     moonItem: moonItem,
-    telemetryCode: telemetryCode
+    telemetryCode: telemetryCode,
+    telemetryMoreCode: telemetryMoreCode
   };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

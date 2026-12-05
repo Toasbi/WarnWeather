@@ -145,16 +145,21 @@ const settingsSchema = z
     // low-battery-only toggles, which every other watch replaced with On demand below.
     showQt: z.boolean().optional(),
     batteryLowOnly: z.boolean().optional(),
-    // On demand (src/pkjs/status-bars/domain/on-demand.js telemetryCode): 44 letters, the ten items of
+    // On demand (src/pkjs/status-bars/domain/on-demand.js telemetryCode): 40 letters, the ten items of
     // each bar (top, forecast, radar, health) in the On demand order (battery, bt, qt,
-    // snooze, rain, gust, uv, aqi, pollen, wind), then the Moon phase's four bars (3.5.0) —
-    // L/R ticked on a side of a bar that shows, l/r ticked on a hidden bar, '-' not ticked
-    // (e.g. 'RLLLLRRR-R' + 34 '-', an untouched install; 40 letters before 3.5.0). Absent on aplite, whose
-    // showQt/batteryLowOnly above say what it draws. z.string() with no length bound, like
-    // alerts and warnLooks: a future item lengthens the code and must not 400 the batch.
-    // DEPLOY-ORDERING: ship this function before the app release that sends these, or
-    // the strip step drops them silently.
+    // snooze, rain, gust, uv, aqi, pollen, wind) — L/R ticked on a side of a bar that shows,
+    // l/r ticked on a hidden bar, '-' not ticked (e.g. 'RLLLLRRR-R' + 30 '-', an untouched
+    // install). Always 40 letters, which is the only length the dashboard reads. Absent on
+    // aplite, whose showQt/batteryLowOnly above say what it draws. z.string() with no length
+    // bound, like alerts and warnLooks. DEPLOY-ORDERING: ship this function before the app
+    // release that sends these, or the strip step drops them silently.
     onDemand: z.string().optional(),
+    // The items On demand gained after the onDemand code's ten (3.5.0: the Moon phase), each
+    // with its four bars in the onDemand code's letters ('-R--': the Forecast bar's right).
+    // Absent while none of them is ticked, and on aplite. z.string() with no length bound: a
+    // later item lengthens it by four. DEPLOY-ORDERING: ship this function before the app
+    // release that sends it.
+    onDemandMore: z.string().optional(),
     // The Rain alert dialog's "Replaces the slot": true (the default) when the rain alert
     // takes the place of the status slot on its side, false when it sits beside it. Absent
     // on aplite, like onDemand. DEPLOY-ORDERING: ship this function before the app release
@@ -162,7 +167,7 @@ const settingsSchema = z
     rainReplacesSlot: z.boolean().optional(),
     // The On demand Moon phase item's Show ('always', 'full', 'new' or 'both'), Days ('today' or
     // 'tomorrow') and Tomorrow's mark (a mark's name, like 'raquo'), sent only while a bar shows
-    // the item; onDemand says where it is ticked. Absent on aplite, like onDemand. z.string() per
+    // the item; onDemandMore says where it is ticked. Absent on aplite, like onDemand. z.string() per
     // threshPhoneBatteryBoldMode's rule above. DEPLOY-ORDERING: ship this function before the app
     // release that sends them.
     moonItemShow: z.string().optional(),

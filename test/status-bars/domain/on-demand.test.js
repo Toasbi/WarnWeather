@@ -225,19 +225,23 @@ test('computeEnv: fineBattery on emery only, false for an unknown watch', () => 
   assert.equal(platform.computeEnv(null).fineBattery, false);
 });
 
-test('telemetryCode: 44 letters, upper case only while the item shows', () => {
-  assert.equal(OD.telemetryCode({}), 'RLLLLRRR-R' + '-'.repeat(34), 'an untouched install');
+test('telemetryCode: 40 letters, upper case only while the item shows; the later items apart', () => {
+  assert.equal(OD.telemetryCode({}), 'RLLLLRRR-R' + '-'.repeat(30), 'an untouched install');
+  assert.equal(OD.telemetryMoreCode({}), undefined, 'no later item ticked: no code');
   const S = {
     statusTopOnDemandLeftItems: '',
     statusForecastOnDemandRightItems: 'rain,moon',
     statusRadarOnDemandLeftItems: 'uv,moon', radarMode: 'off'
   };
   const code = OD.telemetryCode(S);
-  assert.equal(code.length, 44);
+  // The dashboard reads the code only at 1.24.0's 40 letters (ten items a bar).
+  assert.equal(code.length, 40);
   assert.equal(code.slice(0, 10), 'R----RRR-R', 'nothing ticked on the left');
   assert.equal(code.slice(10, 20), '----R-----', 'forecast: rain right');
   assert.equal(code.slice(20, 30), '------l---', 'a bar the mode removes reads lower case');
-  // The first 40 keep 1.24.0's places (ten items a bar); the Moon phase follows with its bars.
-  assert.equal(code.slice(40), '-Rl-', 'the Moon phase: forecast right, radar left (removed)');
-  assert.equal(OD.telemetryCode({}, platform.computeEnv({platform: 'aplite'})), undefined);
+  // Each later item, with its four bars, in a code of its own.
+  assert.equal(OD.telemetryMoreCode(S), '-Rl-', 'the Moon phase: forecast right, radar left (removed)');
+  const APLITE = platform.computeEnv({platform: 'aplite'});
+  assert.equal(OD.telemetryCode({}, APLITE), undefined);
+  assert.equal(OD.telemetryMoreCode(S, APLITE), undefined, 'no On demand on aplite');
 });

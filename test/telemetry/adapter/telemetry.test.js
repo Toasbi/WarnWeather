@@ -232,13 +232,16 @@ test('snapshot carries the twelve status slot selections', () => {
   assert.equal(snap.statusHealthRight, 'hr');
 });
 
-// On demand: where each item is ticked, 44 letters read like the bake reads the sides
-// (on-demand.js telemetryCode, pinned in test/status-bars/domain/on-demand.test.js); the Battery item's
+// On demand: where each item is ticked, 40 letters read like the bake reads the sides, the later
+// items apart (on-demand.js telemetryCode and telemetryMoreCode, pinned in
+// test/status-bars/domain/on-demand.test.js); the Battery item's
 // warn level as stored and its look.
 test('snapshot reports onDemand, batteryLowLevel and batteryLowDisplay', () => {
   const fresh = buildSettingsSnapshot({});
-  assert.equal(fresh.onDemand, 'RLLLLRRR-R' + '-'.repeat(34),
+  assert.equal(fresh.onDemand, 'RLLLLRRR-R' + '-'.repeat(30),
     'untouched: the default ticks, all on the Watch Status Bar');
+  assert.strictEqual(fresh.onDemandMore, undefined, 'no later item ticked');
+  assert.ok(Object.prototype.hasOwnProperty.call(fresh, 'onDemandMore'), 'still emitted as a key');
   assert.equal(fresh.batteryLowLevel, undefined, 'unseeded: absent, read as the default');
   assert.equal(fresh.batteryLowDisplay, undefined);
 
@@ -324,8 +327,10 @@ test('snapshot reports the Moon phase slot\'s and the Moon phase item\'s setting
     assert.strictEqual(unused[key], undefined, key + ': neither shows, so neither reports');
     assert.ok(Object.prototype.hasOwnProperty.call(unused, key), key + ' is still emitted as a key');
   });
-  assert.equal(unused.onDemand.slice(-4), '----', 'the onDemand code says the item is on no bar');
+  assert.strictEqual(unused.onDemandMore, undefined, 'the item is on no bar: no code for the later items');
   const fresh = buildSettingsSnapshot(SHOWN, { platform: 'basalt' });
+  assert.equal(fresh.onDemandMore, 'R---', 'the item on the Watch bar\'s right edge');
+  assert.equal(fresh.onDemand.length, 40, 'the onDemand code keeps the length the dashboard reads');
   assert.deepEqual(pick(fresh, SLOT), ['both', 'phase', 'short'], 'the defaults');
   assert.deepEqual(pick(fresh, ITEM), ['full', 'today', 'raquo'], 'the defaults');
   assert.equal(fresh.statusTopRight, 'moon', 'the status slots\' field names the slot');
@@ -729,7 +734,7 @@ const HEAVIEST_SETTINGS = {
   alertAqiDays: 'tomorrow', alertPollenDays: 'tomorrow',
   alertUvNextDayMark: 'raquo', alertWindNextDayMark: 'gt', alertGustNextDayMark: 'plus',
   alertAqiNextDayMark: 'star', alertPollenNextDayMark: 'none',
-  // The Battery item on its longest look (the onDemand code is 44 letters whatever is
+  // The Battery item on its longest look (the onDemand code is 40 letters whatever is
   // ticked on this emery).
   batteryLowLevel: '25', batteryLowDisplay: 'value',
   // The Moon phase item (on the Watch bar's right edge, above) and slot (statusHealthRight,
@@ -1315,9 +1320,10 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // while the watch shows it (the Moon phase slot's and item's, the Plugin value slots' and the
 // countdowns' but their counts) took 303 B off a new install's header (basalt 2247 to 1944, emery
 // 2581 to 2278); here, which shows them all, a Moon phase slot in place of a phone battery's made
-// it 3988 of 4096, headroom 108. An emery with that slot on a made bar 4 a screen shows (a bar no
-// status field reports) keeps every status field on phone_battery, a few bytes more, which fitHeader
-// covers.
+// it 3988 of 4096, headroom 108. Keeping the onDemand code at the 40 letters the dashboard reads,
+// with the Moon phase item's bars in onDemandMore, made it 4006 of 4096, headroom 90. An emery with
+// that slot on a made bar 4 a screen shows (a bar no status field reports) keeps every status field
+// on phone_battery, a few bytes more, which fitHeader covers.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
