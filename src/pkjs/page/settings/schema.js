@@ -1750,20 +1750,21 @@ module.exports = {
         // scroll under it; past them it scrolls away with the page (owner, 2026-10-04).
         id: 'watchface', label: 'Watchface', icon: 'tab-watchface', openDefault: true, pinBlock: 'watchPreview', pinBare: true,
         pinThrough: 'screenSwitching', sections: [{
-            // The fetch-error notices stay first, above the pinned layout preview: the
-            // panel draws nothing until a fetch fails, and then it is the news the page
-            // opens on. Its card is an error note, or an info one when no notice is an error.
-            block: 'noticesPanel',
-            styleFrom: {resolver: 'noticesCardStyle'},
-            beforePin: true,
+            // The warnings' OK, Don't show again and Show (page/notices/warnings-panel.js: the
+            // list under the header's warnings icon, which replaced the notices panel here), as
+            // warning-texts.js formatAck writes them. They ride the Save return, and the phone
+            // records them (notices/adapter/warnings-store.js acknowledge). A dialog no row opens,
+            // for its hidden item: the tab draws nothing of it.
+            sheetOnly: true,
+            sheetId: 'warningsAck',
             items: [{
                 type: 'hidden',
-                messageKey: 'fetchNoticeAck',
-                defaultValue: false
+                messageKey: 'warningsAck',
+                defaultValue: ''
             }]
         }, {
-            // What is new to try on this watch (feature-tips-panel.js), under the notices and
-            // above the pinned preview too: the card draws only while the phone hands over
+            // What is new to try on this watch (feature-tips-panel.js), the tab's first card,
+            // above the pinned preview: the card draws only while the phone hands over
             // tips this install has not seen, and until its Got it. Its card is an info note.
             title: 'New in this update',
             block: 'featureTips',

@@ -10,8 +10,8 @@
 // notice's watch line. Never another app's names or values: the page has those in the settings.
 //
 // The phone's notices (notices/adapter/notices.js: no location, the provider's failures) are
-// warnings too, each by its key; OK on one takes its line off the watch, as Understood did
-// (acknowledge hands the keys back). The auth notice of the weather provider joins its key's
+// warnings too, each by its key; OK on one takes its line off the watch (acknowledge hands the
+// keys back). The auth notice of the weather provider joins its key's
 // warning where there is one.
 //
 // The kinds of the first set (warning-texts.js KINDS), from:

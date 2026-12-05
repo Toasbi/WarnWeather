@@ -15,16 +15,16 @@ function loadContext(store, platform) {
 }
 
 test('onLoad resets transient toggles to false', function () {
-    var store = { fetch: true, devStatsClear: true, reset: true, fetchNoticeAck: true, featureTipsAck: true };
+    var store = { fetch: true, devStatsClear: true, reset: true, warningsAck: 'auth=s', featureTipsAck: true };
     var ctx = { get: function (k) { return store[k]; }, set: function (k, v) { store[k] = v; }, getInitial: function (k) { return store[k]; } };
     OB.onLoad(ctx);
     assert.equal(store.fetch, false);
     assert.equal(store.devStatsClear, false);
     // The destructive Reset toggle must never render pre-checked from a stale save.
     assert.equal(store.reset, false);
-    // fetchNoticeAck is a one-shot dismiss signal; a stale true must never survive
-    // to the next open (would auto-dismiss the notice panel on load).
-    assert.equal(store.fetchNoticeAck, false);
+    // The warnings' OK, Don't show again and Show are what the user did at one visit; the last
+    // save's must never come back at the next (the page would count them again).
+    assert.equal(store.warningsAck, '');
     // Likewise the new-features card's Got it: a stale true would mark the tips seen at the next close.
     assert.equal(store.featureTipsAck, false);
 });

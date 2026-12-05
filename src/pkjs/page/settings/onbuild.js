@@ -98,9 +98,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function onLoad(ctx) {
         ctx.set('fetch', false);
         ctx.set('devStatsClear', false);
-        // fetchNoticeAck is a one-shot dismiss signal consumed on webviewclosed;
-        // never let a stored true survive to the next open (would auto-dismiss).
-        ctx.set('fetchNoticeAck', false);
+        // The warnings' OK, Don't show again and Show (warnings-panel.js) are what the user
+        // did at this visit, read on webviewclosed: never let the last save's come back
+        // (the phone holds them now, in each warning it hands over).
+        ctx.set('warningsAck', '');
         // Likewise the new-features card's Got it (feature-tips-panel.js).
         ctx.set('featureTipsAck', false);
         // "Reset watchface" is one-shot and destructive: never let a prior save

@@ -332,9 +332,15 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/settings/support.js'),
   path.join(ROOT, 'src/pkjs/page/theme/theme-convert.js'),
   path.join(ROOT, 'src/pkjs/page/status-bars/reset-status-defaults.js'),
-  path.join(ROOT, 'src/pkjs/page/notices/notices-panel.js'),
-  // The card of new features to try (block 'featureTips', the Watchface tab's second
-  // section). It reads nothing at load. Dropped, nothing throws: the block is unregistered
+  // The warnings: what each one says (window.WarningTexts, which binds the status bars',
+  // the countdowns' and the keys' modules above while its body runs), then their icon in
+  // the header and their list (warnings-panel.js), which reads WarningTexts at load and
+  // KeySources, CountdownPage, PhoneMessages and PConf.keyStatus as it draws. The icon
+  // goes in at onReady, after the bell and the mug news.js and support.js put in at load.
+  path.join(ROOT, 'src/pkjs/notices/domain/warning-texts.js'),
+  path.join(ROOT, 'src/pkjs/page/notices/warnings-panel.js'),
+  // The card of new features to try (block 'featureTips', the Watchface tab's first card,
+  // above the pinned watch). It reads nothing at load. Dropped, nothing throws: the block is unregistered
   // and the card never shows — test/page/settings/config-page-bundle.test.js pins its
   // registration into the page.
   path.join(ROOT, 'src/pkjs/page/notices/feature-tips-panel.js'),

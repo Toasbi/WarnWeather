@@ -33,7 +33,7 @@ var COUNTDOWN_SOON_TRIES = 5;
  * @param {function():void} deps.checkForUpdate Once-per-day appstore update check.
  * @param {function():void} deps.clearClayCache Forget the last-sent Clay so the next send goes through.
  * @param {function():void} deps.clearWeatherCaches Forget the last-sent weather categories.
- * @param {function():void} [deps.clearNoticeOnWatch] Push an empty NOTICE_TEXT to clear the watch overlay (used on a pure "Understood" dismiss).
+ * @param {function():void} [deps.clearNoticeOnWatch] Push an empty NOTICE_TEXT to clear the watch overlay (used on a pure OK on a notice's warning).
  * @param {function():?string} [deps.effectiveThemeId] The auto-switch theme in effect right now, or null while the switch is off (theme-schedule.js via index.js).
  * @param {function(Function=, Function=):void} [deps.sendCountdowns] Deduping send of the countdown alerts' entries the watch should hold now (outbox.js sendCountdowns); calls onSuccess after ACK (or immediately when unchanged, or for a watch that shows no countdowns), onFailure on NACK. Absent: the channel carries no countdowns.
  * @param {function():void} [deps.clearCountdownCache] Forget the last-sent countdown entries.

@@ -75,13 +75,6 @@ test('watchText returns newest error watch, else empty', function () {
   assert.strictEqual(notices.watchText(), 'API key error');
 });
 
-test('dismissAll empties the list', function () {
-  global.localStorage.clear();
-  notices.add({ key: 'auth', type: 'error', watch: 'w', html: 'e', since: 1 });
-  notices.dismissAll();
-  assert.deepStrictEqual(notices.list(), []);
-});
-
 test('noticeForFailure classifies auth/ratelimit/other', function () {
   var auth = notices.noticeForFailure({ stage: 'provider_data', code: 'owm_status_401' }, 'OpenWeatherMap', 500);
   assert.strictEqual(auth.key, 'auth');

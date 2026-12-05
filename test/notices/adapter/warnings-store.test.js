@@ -71,7 +71,7 @@ test('the page is handed the warnings that hold, and the phone keeps a record of
   assert.equal(store[KEYS.WARNINGS_KEY], undefined, 'and its record goes');
 });
 
-test('a notice is a warning, and OK on it takes its line off the watch, as Understood does', () => {
+test('a notice is a warning, and OK on it takes its line off the watch', () => {
   localStorage.clear();
   notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', html: '', since: 100 });
   notices.add({ key: 'ratelimit', type: 'info', provider: 'Tomorrow.io', html: '', since: 200 });

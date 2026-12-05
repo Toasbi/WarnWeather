@@ -78,8 +78,8 @@ function clearErrors() {
 
 /**
  * Take a notice's line off the watch and keep the notice: OK on its warning on the settings
- * page (index.js), as Understood once took every notice away. The next failure of its kind adds
- * it again, line and all.
+ * page (warnings-store.js acknowledge). The next failure of its kind adds it again, line and
+ * all.
  * @param {string} key Notice key.
  * @returns {boolean} True when the notice had a watch line, now gone.
  */
@@ -110,14 +110,6 @@ function remove(key) {
         }
     }
     return false;
-}
-
-/**
- * Remove every notice (the "Understood" button).
- * @returns {void}
- */
-function dismissAll() {
-    writeList([]);
 }
 
 /**
@@ -414,7 +406,6 @@ module.exports = {
     applyFailure: applyFailure,
     clearErrors: clearErrors,
     clearWatch: clearWatch,
-    dismissAll: dismissAll,
     list: list,
     watchText: watchText,
     isServerFailure: isServerFailure,

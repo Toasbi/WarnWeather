@@ -15,6 +15,7 @@ var platformLib = require(path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'))
 var schema = require(path.join(ROOT, 'src/pkjs/page/settings/schema.js'));
 var previewPalette = require(path.join(ROOT, 'src/pkjs/theme/domain/preview-palette.js'));
 var notices = require(path.join(ROOT, 'src/pkjs/notices/adapter/notices.js'));
+var warnings = require(path.join(ROOT, 'src/pkjs/notices/domain/warnings.js'));
 var featureTips = require(path.join(ROOT, 'src/pkjs/notices/domain/feature-tips.js'));
 var gpsFailure = require(path.join(ROOT, 'src/pkjs/weather/adapter/location.js')).gpsFailure;
 var pluginValueList = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-list.js'));
@@ -75,11 +76,11 @@ function previewTips(env) {
   return { featureTips: featureTips.forPage(featureTips.pending([], env)) };
 }
 
-// PREVIEW_NOTICES=1: the fetch-error notice card (Watchface tab) and the Advanced
-// tab's last-attempt line as a failing install sees them. The notices come from
-// notices.js's own noticeForFailure, so the copy is the phone's, not a mock-up. All
-// three location readings show at once, which a phone never does (they share one key,
-// so each replaces the last): the preview is for reviewing their copy side by side.
+// PREVIEW_NOTICES=1: the fetch-error notices as the header's warnings (warnings-panel.js) and
+// the Advanced tab's last-attempt line as a failing install sees them. The notices come from
+// notices.js's own noticeForFailure and become warnings through warnings.js, so the copy is
+// the phone's and the page's, not a mock-up. The three location readings share one key, as on a
+// phone: the list shows the first.
 function previewFailureData() {
   if (process.env.PREVIEW_NOTICES !== '1') { return {}; }
   var now = Date.now();
@@ -90,8 +91,11 @@ function previewFailureData() {
     notices.noticeForFailure(gpsFailure({ code: 1, message: 'Location not available' }), 'Met.no', now - 2 * 3600 * 1000),
     notices.noticeForFailure(gps, 'Met.no', now - 20 * 60 * 1000)
   ];
+  var facts = { settings: {}, watchInfo: null, notices: list, providerName: 'Met.no', keyResults: null,
+    keySources: null, placeNotFound: false, plugins: { available: true, list: [] }, pluginReads: {},
+    countdownReads: {}, countdownWaits: {}, notifications: null };
   return {
-    notices: JSON.stringify(list),
+    warnings: warnings.track(warnings.derive(facts), {}, now).list,
     lastFetchSuccess: JSON.stringify({ time: new Date(now - 26 * 3600 * 1000), id: 'metno', name: 'Met.no' }),
     lastFetchAttempt: JSON.stringify({ time: new Date(now - 20 * 60 * 1000), id: 'metno', name: 'Met.no', error: gps })
   };

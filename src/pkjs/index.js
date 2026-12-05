@@ -95,7 +95,6 @@ var UPDATE_CHECK_STORES = [
 // Read here only for the settings page's userData; the fetch cycle owns them.
 var KEY_LAST_FETCH_SUCCESS = storageKeys.LAST_FETCH_SUCCESS_KEY;
 var KEY_LAST_FETCH_ATTEMPT = storageKeys.LAST_FETCH_ATTEMPT_KEY;
-var KEY_NOTICES = storageKeys.NOTICES_KEY;
 var KEY_KEY_RESULTS = storageKeys.KEY_RESULTS_KEY;
 var KEY_RADAR_COVERAGE = storageKeys.RADAR_COVERAGE_KEY;
 var KEY_GEOCODE_CACHE = storageKeys.GEOCODE_CACHE_KEY;
@@ -219,7 +218,6 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // The Weather tab's data for the place it opens on, when the phone holds
         // it from today: the page shows it without a request (weather-tab-cache.js).
         weatherTabCache: weatherTabCache.forPage(values, graphsSeed, nowMs),
-        notices: localStorage.getItem(KEY_NOTICES),
         // The last answer each keyed source gave the user's own key (key-result.js: per
         // weather provider or radar source, the key's fingerprint and the status), as
         // stored, or null: the key status under the Weather and Radar provider rows
@@ -389,19 +387,12 @@ Pebble.addEventListener('webviewclosed', function(e) {
     var providerOrLocationChanged = refreshProvider();
     // The new-features card's Got it: the tips it showed are seen.
     if (app.settings.featureTipsAck === true) { featureTipsSeen.acknowledge(offerEnv()); }
-    var acked = app.settings.fetchNoticeAck === true;
-    // Only an error notice puts text on the watch overlay; capture that BEFORE
-    // dismissAll() empties the list, so we push the watch clear only when there
-    // was an on-watch notice (an info-only dismiss needs no watch send).
-    var hadWatchNotice = acked && Boolean(notices.watchText());
-    if (acked) {
-        notices.dismissAll();
-    }
-    // The warnings list's OK, Don't show again and Show: OK on a notice's warning takes its
-    // line off the watch, as Understood does, and counts as the same ack.
+    // The warnings list's OK, Don't show again and Show (warningsAck): OK on a notice's
+    // warning takes its line off the watch, which the close pushes only where it had one
+    // (an info notice puts nothing on the watch).
     var warned = warningsStore.acknowledge(app.settings.warningsAck);
-    acked = acked || warned.notices.length > 0;
-    hadWatchNotice = hadWatchNotice || warned.hadWatchLine;
+    var acked = warned.notices.length > 0;
+    var hadWatchNotice = warned.hadWatchLine;
     // The user may have allowed notifications under the page's shield.
     warningsStore.checkPermissions(Pebble);
     // The WHY of every rule below lives with the decision (config-close.js);

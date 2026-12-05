@@ -4,8 +4,8 @@
 // warnings that hold now, from what the phone keeps (forPage), each with the record of it the
 // phone keeps (storage-keys.js WARNINGS_KEY: when it came, whether the user saw it, whether they
 // hid it); and at a save, what the user did on them, as the Save return brings it
-// (acknowledge: warningsAck). OK, or Don't show again, on a notice's warning takes its line off
-// the watch (notices.js clearWatch), as Understood once did.
+// (acknowledge: warningsAck). OK on a notice's warning takes its line off the watch (notices.js
+// clearWatch).
 //
 // What it gathers: the notices, the keys' answers, the place LocationIQ didn't find, the plugins
 // this Pebble app lists (an install's list: nothing runs for it), the Plugin values' and the

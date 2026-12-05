@@ -2,7 +2,7 @@
 // The settings page's warnings list draws from userData.warnings, which only index.js'
 // showConfiguration hands over, and what the user did on it (OK, Don't show again, Show) only
 // counts once index.js' webviewclosed records the warningsAck the Save return carries. OK on a
-// notice's warning takes its line off the watch, as Understood does. A dropped line in either
+// notice's warning takes its line off the watch. A dropped line in either
 // handler would leave the list empty, or its OK forgotten, on a real phone while every page test
 // (which sets userData itself) stayed green. Boots the REAL index.js (helpers/index-harness.js).
 const test = require('node:test');
@@ -39,6 +39,7 @@ test('the page is handed the warnings, and OK on a notice\'s warning takes its l
   h.listeners.showConfiguration({});
   assert.deepEqual(userDataOf(opened[0]).warnings, [{ id: 'noAnswer:server', kind: 'noAnswer', since: SERVER.since,
     provider: 'Open-Meteo', watch: 'Open-Meteo down' }]);
+  assert.equal(userDataOf(opened[0]).notices, undefined, 'the notices reach the page as warnings only');
   assert.deepEqual(JSON.parse(h.store[KEYS.WARNINGS_KEY]), { 'noAnswer:server': { since: SERVER.since, seen: false,
     hidden: false, notice: 'server' } });
 

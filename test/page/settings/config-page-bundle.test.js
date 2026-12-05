@@ -895,7 +895,7 @@ test('the threshold contract reaches the generated page between resolve-ink and 
     'the page must define window.StatusThresholds before blocks.js runs');
 });
 
-// The card of new features to try is a block the Watchface tab's second section names
+// The card of new features to try is a block the Watchface tab's first card names
 // (schema.js block: 'featureTips'). An unregistered block draws nothing and throws nothing, so
 // with its file dropped from APP_FILES the card would never show on a real phone, while every
 // Node test passes through require().
