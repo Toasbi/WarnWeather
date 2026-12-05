@@ -149,6 +149,15 @@ static inline bool view_cycle_flickable(const uint32_t word[3]) {
     return view_cursor_next(0, word, true, true) != 0;
 }
 
+#if defined(WW_ALERT_FLICK)
+// emery: whether a flick does anything (main_window.c holds the tap service while it does): it
+// moves the cursor, or a big alert shows on a bar on screen (`big`), which a flick shrinks or
+// dismisses even on a face of one screen (flick_route below).
+static inline bool view_flick_wanted(const uint32_t word[3], bool big) {
+    return big || view_cycle_flickable(word);
+}
+#endif
+
 // The cursor to keep after a settings apply. A settings change can redefine the cycle
 // (each slot may now hold a different view), which makes the old cursor position
 // meaningless — snap back to the default view (0). An unchanged cycle keeps the cursor
@@ -200,4 +209,50 @@ static inline bool view_flick_accept(ViewFlickGate *gate, uint32_t now_ms, bool 
     gate->armed = !fire;
     return fire;
 }
+
+#if defined(WW_ALERT_FLICK)
+// ── Big alerts' flick router (pure; emery: docs/adr/0012-big-alerts-answer-a-flick.md) ──
+// The gate above, which a big alert on a bar on screen joins: the flick (Double flick's pair)
+// that would switch the screen shrinks the big alerts set to Icon that still show in full
+// (After a flick), and the next flick in a row, within VIEW_FLICK_PAIR_MS, dismisses the big
+// alerts that showed at that action until the next one. Under Keep the action switched the
+// screen, and the dismissing flick doesn't switch it back. A flick after a dismissal starts
+// afresh; with no big alert every flick is view_flick_accept's.
+typedef enum {
+    FLICK_NONE = 0,      // swallowed: an echo, or Double flick's first
+    FLICK_SWITCH = 1,    // to the next screen (view_flick_accept's true)
+    FLICK_SHRINK = 2,    // the big alerts set to Icon shrink to their icons; the screen stays
+    FLICK_DISMISS = 3,   // the big alerts that showed at the last action go
+} FlickRoute;
+#define FLICK_STEP_ARMED 1   // need_pair: the flick at last_ms awaits its partner
+#define FLICK_STEP_ACTED 2   // the flick (or pair) at last_ms switched or shrank
+typedef struct {
+    uint32_t last_ms;  // ms clock of the last accepted callback (0 = none yet)
+    uint8_t step;      // 0, FLICK_STEP_ARMED or FLICK_STEP_ACTED
+    bool big;          // a big alert showed at the action at last_ms
+} FlickRouter;
+// What the flick at `now_ms` does. `big`: a big alert shows on a bar on screen; `shrink`: one
+// of those is set to Icon and still shows in full. Both are read at the action alone, so the
+// dismissing flick goes by what showed then. The clock and need_pair as view_flick_accept's.
+static inline FlickRoute flick_route(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big,
+                                     bool shrink) {
+    const uint32_t since = now_ms - r->last_ms;
+    if (since < VIEW_FLICK_DEBOUNCE_MS) { return FLICK_NONE; }   // same physical flick
+    r->last_ms = now_ms;
+    const bool in_row = since < VIEW_FLICK_PAIR_MS;
+    if (in_row && r->step == FLICK_STEP_ACTED && r->big) {
+        r->step = 0;
+        r->big = false;
+        return FLICK_DISMISS;
+    }
+    if (!in_row || r->step == FLICK_STEP_ACTED) { r->step = 0; }
+    if (need_pair && r->step == 0) {
+        r->step = FLICK_STEP_ARMED;
+        return FLICK_NONE;
+    }
+    r->step = FLICK_STEP_ACTED;
+    r->big = big;
+    return shrink ? FLICK_SHRINK : FLICK_SWITCH;
+}
+#endif  // WW_ALERT_FLICK
 #endif  // WW_VIEW_CYCLE

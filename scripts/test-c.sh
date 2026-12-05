@@ -13,6 +13,11 @@ cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK test/c/layout_test.c s
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY test/c/layout_test.c src/c/windows/layout.c -o build/host/layout_test_emery
 build/host/layout_test "${1:-}"
 build/host/layout_test_emery "${1:-}"
+# The big alerts' flick (emery, WW_ALERT_FLICK): its router (layout.h flick_route) beside the
+# gate it extends, built as emery's view cycle is.
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ALERT_FLICK \
+   test/c/alert_flick_test.c src/c/windows/layout.c -o build/host/alert_flick_test
+build/host/alert_flick_test
 # The phone's fit check (view-cycle.js stackNeed) must measure every custom shape exactly as
 # the watch's layout engine lays it out, and the settings page's pictures of the watch
 # (view-cycle.js stackLayout) must put every band where the engine does: dump the engine's
