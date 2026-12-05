@@ -22,7 +22,7 @@ const { sample, barSlots } = require('../../../src/pkjs/page/status-bars/preview
 const pluginReads = require('../../../src/pkjs/status-bars/domain/plugin-reads.js');
 const { pluginValuePick } = require('../../helpers/status-slots.js');
 const { inOrder } = require('../../helpers/page-rows.js');
-const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat } =
+const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat, MAX_POSITION, LIST_MOST } =
   require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { reading } = require('../../helpers/plugin-host.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
@@ -1429,6 +1429,20 @@ test('the calendar\'s events: no Select by, places by their order, and a time\'s
   assert.equal(model.decimals, null);
   assert.ok(model.foot.indexOf('Events are in time order, so Next event is always the soonest one. Time until shows how '
     + 'long') === 0);
+});
+
+test('the calendar\'s events, read whole for the Next event: the read line counts those the places list', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED });
+  const START = Date.UTC(2026, 10, 23, 13, 20);
+  phoneLine(t, () => ({ at: NOW, instances: Array.from({ length: LIST_MOST }, (_, i) => ({ id: null,
+    name: 'Event ' + (i + 1), values: { starts_at: reading({ time: START + i * 90 * MIN }) } })) }));
+  const S = onValues([OWN_CALENDAR + '!calendar/event/starts_at!1!until']);
+  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
+  await answered();
+  const model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.equal(model.places.length, MAX_POSITION);
+  assert.equal(model.read.text, MAX_POSITION + ' events, updated just now', 'not the ' + LIST_MOST + ' the read keeps');
 });
 
 test('Add values names the calendar\'s values for what they show, under the event each place takes', async (t) => {

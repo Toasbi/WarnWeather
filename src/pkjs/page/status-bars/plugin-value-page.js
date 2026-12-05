@@ -1668,8 +1668,10 @@
      * @param {number} now Now.
      * @returns {?{text: string, again: boolean, wait: boolean}} Its screen's read line
      *   (value-cards.js ScreenModel read): the item is read on the phone (with a spinner), how
-     *   many entries the read brought and when, or why it brought none, each but the first with
-     *   Refresh; null where the page has no read of the item, nor a line to ask for one.
+     *   many entries the read brought and when, MAX_POSITION at most, as many as the dialog lists
+     *   (entriesOf: of an item an app slot reads whole, the read keeps more, readItem), or why it
+     *   brought none, each but the first with Refresh; null where the page has no read of the item,
+     *   nor a line to ask for one.
      */
     function readLine(source, plugin, now) {
         var read = pageRead(source);
@@ -1681,7 +1683,7 @@
             return { text: (ownValue(READ_FAILED, read.error) || READ_SILENT).split(PLUGIN).join(plugin), again: true,
                 wait: false };
         }
-        count = read.instances.length;
+        count = Math.min(read.instances.length, pluginValues.MAX_POSITION);
         noun = wordsIn(source.item);
         return { text: count + ' ' + (count === 1 ? noun : pluralOf(noun)) + ', updated '
             + agoText(read.at, now), again: true, wait: false };
