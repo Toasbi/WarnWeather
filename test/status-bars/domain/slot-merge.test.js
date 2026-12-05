@@ -148,6 +148,23 @@ test('the bake merges the alert into the slot on its side: left and right', () =
   assert.equal(merged.entries.length, 2, 'the UV entry with its value');
 });
 
+// The watch decides the merge by the slot's metric, which a text slot names by its icon byte
+// (status_threshold_kind_for_slot): an Icon pick rides the kind byte (slot-icons.js packed), so a
+// slot that draws one still merges, and draws the pick.
+test('a slot with an Icon pick merges as before: its own icon byte, the pick in its kind byte', () => {
+  const right = placeOn(Object.assign({ alertUvDisplay: 'value', uvSlotIcon: 'sun' }, NOTHING_PLACED), 'top',
+    'right', 'uv');
+  const p = Object.assign({}, UV);
+  statusLines.buildStatusLines(p, topSettings('empty', 'empty', 'uv', right), BASALT, BAKE_TIME);
+  const line = p[catalog.lineById('top').wireKey];
+  const head = line.slice(line.length - 3 - 3, line.length - 3);
+  assert.deepEqual(head, [catalog.KIND_DRAWN | catalog.ICONS.COND_SUN, catalog.ICONS.UV, 3]);
+  assert.equal(Buffer.from(line.slice(line.length - 3)).toString('latin1'), '3/8', 'the merged pair');
+  assert.deepEqual(topTexts(UV, topSettings('empty', 'empty', 'uv', right)).entries,
+    topTexts(UV, topSettings('empty', 'empty', 'uv', Object.assign({}, right, { uvSlotIcon: '' }))).entries,
+    'the entries ride unchanged');
+});
+
 test('tomorrow\'s alert merges with the slot\'s own mark', () => {
   // Nothing left today reaches warn; tomorrow's 9 does.
   const p = { UV_TREND_UINT8: [30], UV_DAY_PEAKS: [40, 90, 0] };

@@ -1,0 +1,152 @@
+'use strict';
+// The status slots' Icon picks (slot-icons.js): the drawing every slot of an item draws in place of
+// the item's own, picked in the Icon row of the item's dialog (schema.js slotIconRow), and how the
+// bake packs it at no wire byte (status-lines.js packLine, status_line.h STATUS_KIND_DRAWN): a text
+// slot's in its kind byte with the drawn bit, its icon byte its item's own, which says whose slot it
+// is; a live slot's in its icon byte. Every watch but aplite draws picks (platform.js
+// SLOT_ICON_PLATFORMS, in lockstep with wscript's WW_SLOT_ICONS); aplite and a watch that didn't
+// say are sent none. The watch's side: test/c/status_line_test.c and test/c/slot_icon_test.c.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// The bake asks phone-battery.js for the phone's charge, out of localStorage: install the mock
+// before the modules load (AGENTS.md).
+const store = {};
+global.localStorage = {
+  getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+  setItem(k, v) { store[k] = String(v); },
+  removeItem(k) { delete store[k]; }
+};
+
+const slotIcons = require('../../../src/pkjs/status-bars/domain/slot-icons.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const { ICON_FORMS } = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const statusLines = require('../../../src/pkjs/status-bars/domain/status-lines.js');
+const { decodeLine } = require('../../helpers/status-line-bytes.js');
+
+const I = catalog.ICONS;
+const K = catalog.KINDS;
+const PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
+const env = (p) => platform.computeEnv({ platform: p });
+// The items with one fixed drawing, in the catalog's order: the plan's sixteen (K4).
+const PICKABLE = ['temp', 'highLow', 'humidity', 'dew', 'wind', 'gust', 'pressure', 'rainAmount', 'uv', 'aqi',
+  'pollen', 'dayLength', 'steps', 'distance', 'hr', 'sleep'];
+
+test('env.slotIcons holds exactly where wscript defines WW_SLOT_ICONS', () => {
+  const wscript = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'wscript'), 'utf8');
+  const guard = wscript.match(/if platform != '(\w+)':\s*\n\s*ctx\.env\.CFLAGS \+= \['-DWW_SLOT_ICONS=1'\]/);
+  assert.ok(guard, 'wscript no longer defines WW_SLOT_ICONS for every platform but one');
+  PLATFORMS.forEach((p) => assert.equal(env(p).slotIcons, p !== guard[1], p));
+  assert.equal(guard[1], 'aplite', 'every watch but aplite, whose frozen lean row draws each slot\'s own icon');
+  assert.equal(platform.computeEnv(null).slotIcons, false, 'an unknown watch is sent none');
+});
+
+test('the items with one fixed drawing take a pick, each under its own key; no other does', () => {
+  // Every item the Pebble Time 2's slot lists offer (it has every one but aplite's own).
+  const S = { healthMode: 'slot', radarProvider: 'rainbow', radarMode: 'graph' };
+  const offered = catalog.slotOptions(S, Object.assign(env('emery'), { plugins: true, phoneBattery: true }),
+    { slotKey: 'statusTopMid', position: 'mid' }).filter((o) => o[2] === undefined || !o[2].groupHeader)
+    .map((o) => o[1]);
+  const takes = offered.filter((code) => slotIcons.takesPick(code));
+  assert.deepEqual(takes.slice().sort(), PICKABLE.slice().sort());
+  assert.deepEqual(catalog.slotIconKeys().slice().sort(), takes.map((code) => code + 'SlotIcon').sort(),
+    'one key per item');
+  assert.ok(!catalog.slotIconKeys().includes('citySlotIcon'), 'not the City\'s own Weather icon switch');
+  // Not the items whose drawing shows the reading, those without an icon, the batteries, the
+  // countdown, and the slots that hold values, which have an Icon row of their own.
+  ['condition', 'moon', 'sun', 'city', 'date', 'week', 'battery', 'phoneBattery', 'countdown', 'pluginValue',
+    'empty', 'nope'].forEach((code) => assert.equal(slotIcons.takesPick(code), false, code));
+  PICKABLE.forEach((code) => assert.notEqual(catalog.byCode(code).kind, K.EMPTY, code));
+});
+
+test('a pick holds a Plugin value icon with one form: the icons that turn have nothing to turn with', () => {
+  const names = slotIcons.names();
+  assert.deepEqual(names, Object.keys(ICON_FORMS).filter((name) => ICON_FORMS[name].length === 1),
+    'in the Plugin value\'s order');
+  assert.equal(names.length, 44);
+  ['switch', 'wifi', 'bluetooth', 'timer'].forEach((name) => assert.ok(!names.includes(name), name));
+  names.forEach((name) => assert.ok(ICON_FORMS[name][0] < catalog.KIND_DRAWN, name + ': an id below the drawn bit'));
+});
+
+test('pickOf: the id of the icon picked, on a watch that draws it; nothing for Default or a name it has not', () => {
+  const S = { tempSlotIcon: 'rain', stepsSlotIcon: 'heartRate', humiditySlotIcon: '', dewSlotIcon: 'wifi',
+    uvSlotIcon: 'nope', windSlotIcon: '__proto__', gustSlotIcon: 'constructor', aqiSlotIcon: 7,
+    conditionSlotIcon: 'rain' };
+  assert.equal(slotIcons.DEFAULT, '');
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+    assert.equal(slotIcons.pickOf('temp', S, env(p)), I.COND_RAIN, p + ': a text slot');
+    assert.equal(slotIcons.pickOf('steps', S, env(p)), I.HR, p + ': a live slot');
+  });
+  assert.equal(slotIcons.pickOf('temp', S, env('aplite')), null, 'aplite: none');
+  assert.equal(slotIcons.pickOf('temp', S, platform.computeEnv(null)), null, 'an unknown watch: none');
+  assert.equal(slotIcons.pickOf('temp', S, null), null, 'no env: none');
+  const basalt = env('basalt');
+  assert.equal(slotIcons.pickOf('humidity', S, basalt), null, 'Default: the item\'s own');
+  assert.equal(slotIcons.pickOf('pressure', S, basalt), null, 'nothing stored: the item\'s own');
+  assert.equal(slotIcons.pickOf('dew', S, basalt), null, 'an icon that turns is no pick');
+  ['uv', 'wind', 'gust', 'aqi'].forEach((code) => assert.equal(slotIcons.pickOf(code, S, basalt), null,
+    code + ': a name no icon has'));
+  assert.equal(slotIcons.pickOf('condition', S, basalt), null, 'an item without an Icon row');
+  assert.equal(slotIcons.pickOf('temp', null, basalt), null, 'no settings');
+});
+
+test('packed: a text slot\'s pick rides its kind byte, a live slot\'s its icon byte', () => {
+  assert.deepEqual(slotIcons.packed(K.TEXT, I.TEMP, I.COND_RAIN), { kind: catalog.KIND_DRAWN | I.COND_RAIN, icon: I.TEMP });
+  assert.deepEqual(slotIcons.packed(K.LIVE_STEPS, I.STEPS, I.HR), { kind: K.LIVE_STEPS, icon: I.HR });
+  assert.deepEqual(slotIcons.packed(K.TEXT, I.TEMP, null), { kind: K.TEXT, icon: I.TEMP }, 'no pick: as before');
+  assert.deepEqual(slotIcons.packed(K.LIVE_HR, I.HR, null), { kind: K.LIVE_HR, icon: I.HR });
+  assert.equal(catalog.KIND_DRAWN, 0x80);
+});
+
+/**
+ * The Watch bar as a bake sends it.
+ * @param {Object} settings Settings.
+ * @param {?string} p The watch's platform; null for one that didn't say.
+ * @returns {Array<{kind: number, icon: number, text: string}>} Its three slots.
+ */
+function watchBar(settings, p) {
+  const payload = { CITY: 'Berlin' };
+  statusLines.buildStatusLines(payload, settings, p === null ? null : { platform: p }, new Date(2026, 11, 5, 12, 0));
+  return decodeLine(payload[catalog.lineById('top').wireKey]);
+}
+
+test('the bake packs each slot of an item with its pick, at no byte, and every watch but aplite gets it', () => {
+  const S = { statusTopLeft: 'temp', statusTopMid: 'steps', statusTopRight: 'humidity', tempSlotIcon: 'rain',
+    stepsSlotIcon: 'heartRate' };
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+    const slots = watchBar(S, p);
+    assert.deepEqual(slots.map((s) => [s.kind, s.icon]), [[catalog.KIND_DRAWN | I.COND_RAIN, I.TEMP],
+      [K.LIVE_STEPS, I.HR], [K.TEXT, I.DEWPOINT]], p + ': the temperature\'s in its kind byte, the steps\' in its icon byte, '
+      + 'the humidity on Default');
+    const plain = watchBar(Object.assign({}, S, { tempSlotIcon: '', stepsSlotIcon: '' }), p);
+    assert.deepEqual(slots.map((s) => s.text), plain.map((s) => s.text), p + ': the same text');
+    assert.deepEqual(plain.map((s) => [s.kind, s.icon]), [[K.TEXT, I.TEMP], [K.LIVE_STEPS, I.STEPS], [K.TEXT, I.DEWPOINT]],
+      p + ': Default draws the items\' own');
+  });
+  // Every slot set to the item draws the pick: one pick per item.
+  const both = watchBar({ statusTopLeft: 'temp', statusTopMid: 'humidity', statusTopRight: 'temp', tempSlotIcon: 'plug' },
+    'basalt');
+  assert.deepEqual([both[0].kind, both[2].kind], [catalog.KIND_DRAWN | I.PV_PLUG, catalog.KIND_DRAWN | I.PV_PLUG]);
+  // aplite's walk refuses the drawn bit and draws each slot's own icon; a watch that didn't say gets
+  // none either.
+  [['aplite', 'aplite'], [null, 'a watch that didn\'t say']].forEach(([p, what]) => {
+    const slots = watchBar({ statusTopLeft: 'temp', tempSlotIcon: 'rain' }, p);
+    assert.deepEqual([slots[0].kind, slots[0].icon], [K.TEXT, I.TEMP], what + ': the item\'s own');
+  });
+});
+
+test('a pick keeps what the slot is: its own id stays in the icon byte the watch reads it by', () => {
+  // Air pressure draws no icon of its own (text-only): a pick gives it one.
+  const pressure = watchBar({ statusTopLeft: 'pressure', pressureSlotIcon: 'tide' }, 'basalt')[0];
+  assert.deepEqual([pressure.kind, pressure.icon], [catalog.KIND_DRAWN | I.PV_TIDE, I.PRESSURE]);
+  // The weather slots that take another item's kind keep the glyph that names it in the icon byte
+  // (their bold kind, their short forms), the pick in the kind byte.
+  const rain = watchBar({ statusTopMid: 'rainAmount', rainAmountSlotIcon: 'sun' }, 'basalt')[1];
+  assert.deepEqual([rain.kind, rain.icon], [catalog.KIND_DRAWN | I.COND_SUN, I.COND_RAIN]);
+  // The live kinds say whose slot they are by their kind.
+  const hr = watchBar({ statusTopRight: 'hr', hrSlotIcon: 'steps' }, 'emery')[2];
+  assert.deepEqual([hr.kind, hr.icon], [K.LIVE_HR, I.STEPS]);
+});

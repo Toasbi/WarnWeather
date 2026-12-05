@@ -46,6 +46,8 @@
     // drawing of it (pixel-icon.js keyOfIcon).
     var slotIcons = NODE ? require('./status-slot-icons.js') : window.StatusSlotIcons;
     var pixelIcon = NODE ? require('../weather/pixel-icon.js') : window.PixelIcon;
+    // The drawing an item's Icon pick puts in place of its own (slot-icons.js pickOf).
+    var iconPicks = NODE ? require('../../status-bars/domain/slot-icons.js') : window.SlotIcons;
 
     // The bars in the page's order, each with the view-cycle status source a screen's row
     // seats it by (view-cycle.js barOfSource, read back); the Watch bar is the top strip
@@ -115,10 +117,11 @@
     }
 
     /**
-     * The status icon id a slot's sample packs, as the bake picks it: the Plugin value's the form its
+     * The status icon id a slot's sample draws, as the bake picks it: the Plugin value's the form its
      * icon takes for the value read last (plugin-value-page.js barIcon), the Moon phase's the
      * sample's moon in the slot's Look, as the north sees it (slot-text.js moonIcon), Sunrise/sunset's
-     * the one its Shows shows, every other slot's its catalog item's (status-line-catalog.js byCode).
+     * the one its Shows shows, an item's with an Icon pick the pick (slot-icons.js pickOf), every
+     * other slot's its catalog item's (status-line-catalog.js byCode).
      * @param {string} code The slot's item.
      * @param {Object} S Settings.
      * @param {string} [slotKey] The slot's settings key: the Plugin value's icon and Sunrise/sunset's
@@ -131,6 +134,8 @@
         if (catalog.holdsValues(code)) { return pluginValuePage.barIcon(S, slotKey); }
         if (code === 'moon') { return slotText.moonIcon(SAMPLE.moon.phase, S); }
         if (code === 'sun') { return sunSampleIcon(slotText.sunShows(S, slotKey, env)); }
+        var pick = iconPicks.pickOf(code, S, env);
+        if (pick !== null) { return pick; }
         item = catalog.byCode(code);
         return item ? item.icon : catalog.ICONS.NONE;
     }
@@ -373,8 +378,10 @@
         }
         // The Plugin value's icon is the one picked for it, in the form the value takes; the Moon
         // phase's the sample's moon, or the full moon beside its day, by its Look; Sunrise/sunset's
-        // the one its Shows shows: each the outline of the icon its sample packs (sampleIcon).
-        if (catalog.holdsValues(code) || code === 'moon' || code === 'sun') {
+        // the one its Shows shows; an item's Icon pick the drawing picked: each the outline of the
+        // icon its sample draws (sampleIcon).
+        if (catalog.holdsValues(code) || code === 'moon' || code === 'sun'
+                || iconPicks.pickOf(code, S, env) !== null) {
             return slotIcons.outlineOfIcon(sampleIcon(code, S, slotKey, env));
         }
         return (PConf && PConf.icons && PConf.icons.get && PConf.icons.get(code)) || null;

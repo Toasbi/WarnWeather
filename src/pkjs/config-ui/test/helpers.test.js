@@ -65,11 +65,17 @@ test('isColorBacklightPlatform: emery only; colour SCREEN is not a colour backli
 });
 
 test('computeEnv from watchInfo', () => {
-  assert.deepEqual(platform.computeEnv({ platform: 'flint' }), { color: false, platform: 'flint', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false });
-  assert.deepEqual(platform.computeEnv({ platform: 'aplite' }), { color: false, platform: 'aplite', health: false, radar: false, themePolarity: false, hr: false, thresholds: false, colorBacklight: false, lineStyles: false, onDemand: false, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false });
-  assert.deepEqual(platform.computeEnv({ platform: 'emery' }), { color: true, platform: 'emery', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: true, lineStyles: true, onDemand: true, fineBattery: true, forecastSpan: true, graphStyles: true, extraBars: true, countdowns: true, alertFlick: true, highLow: true });
-  assert.deepEqual(platform.computeEnv({ platform: 'diorite' }), { color: false, platform: 'diorite', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false });
-  assert.deepEqual(platform.computeEnv(null), { color: true, platform: '', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false });
+  assert.deepEqual(platform.computeEnv({ platform: 'flint' }), { color: false, platform: 'flint', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: true });
+  assert.deepEqual(platform.computeEnv({ platform: 'aplite' }), { color: false, platform: 'aplite', health: false, radar: false, themePolarity: false, hr: false, thresholds: false, colorBacklight: false, lineStyles: false, onDemand: false, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: false });
+  assert.deepEqual(platform.computeEnv({ platform: 'emery' }), { color: true, platform: 'emery', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: true, lineStyles: true, onDemand: true, fineBattery: true, forecastSpan: true, graphStyles: true, extraBars: true, countdowns: true, alertFlick: true, highLow: true, slotIcons: true });
+  assert.deepEqual(platform.computeEnv({ platform: 'diorite' }), { color: false, platform: 'diorite', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: true });
+  assert.deepEqual(platform.computeEnv(null), { color: true, platform: '', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: false });
+});
+
+test('isSlotIconPlatform: every watch but aplite, fail closed for an unknown watch', () => {
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(platform.isSlotIconPlatform(p), true, p));
+  assert.equal(platform.isSlotIconPlatform('aplite'), false, 'its lean status row draws each slot\'s own icon');
+  assert.equal(platform.isSlotIconPlatform(''), false, 'unknown watch: sent no Icon pick');
 });
 
 test('isHighLowPlatform: emery only, fail closed for an unknown watch', () => {

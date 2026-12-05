@@ -112,6 +112,14 @@ var ALERT_FLICK_PLATFORMS = { emery: true };
 // watch compiles none of it, and its slot lists leave the slot out. Unknown platforms have none
 // (fail closed, as COUNTDOWN_PLATFORMS: a watch without the drawing would draw no triangles).
 var HIGH_LOW_PLATFORMS = { emery: true };
+// Platforms whose status slots draw an Icon pick (the Icon row of a slot's dialog,
+// src/pkjs/status-bars/domain/slot-icons.js): every watch but aplite, whose frozen lean status row
+// draws each slot's own icon and whose line walk refuses a pick. Keep in lockstep with the C
+// `#if defined(WW_SLOT_ICONS)` guards (wscript defines the macro for these platforms;
+// test/status-bars/domain/slot-icons.test.js). Every other watch is sent no pick, and its dialogs
+// show no Icon row. Unknown platforms draw none (fail closed, as HIGH_LOW_PLATFORMS: a watch whose
+// walk refuses the pick would drop the whole bar).
+var SLOT_ICON_PLATFORMS = { basalt: true, diorite: true, emery: true, flint: true };
 /**
  * Whether a Pebble platform has a color display (false for the B/W platforms).
  * @param {string} platform Platform name (e.g. 'basalt', 'aplite').
@@ -230,12 +238,19 @@ function isAlertFlickPlatform(platform) { return Boolean(ALERT_FLICK_PLATFORMS[p
  */
 function isHighLowPlatform(platform) { return Boolean(HIGH_LOW_PLATFORMS[platform]); }
 /**
+ * Whether a Pebble platform's status slots draw an Icon pick (every watch but aplite). Unknown
+ * platforms are treated as drawing none.
+ * @param {string} platform Platform name (e.g. 'emery', 'aplite').
+ * @returns {boolean} True if the platform may be sent a slot's Icon pick.
+ */
+function isSlotIconPlatform(platform) { return Boolean(SLOT_ICON_PLATFORMS[platform]); }
+/**
  * Derive the config-UI environment facts from a Pebble watchInfo object.
  * @param {Object} watchInfo Pebble watchInfo; its .platform names the model.
- * @returns {{color: boolean, platform: string, health: boolean, radar: boolean, themePolarity: boolean, hr: boolean, thresholds: boolean, colorBacklight: boolean, lineStyles: boolean, onDemand: boolean, fineBattery: boolean, forecastSpan: boolean, graphStyles: boolean, extraBars: boolean, countdowns: boolean, alertFlick: boolean, highLow: boolean}} Env: color display, platform name, health support, radar support, theme light-polarity support, heart-rate sensor support, threshold-highlight support, RGB-backlight-LED support, third-metric-line + per-line-style support, On demand support, 5 % battery-charge steps, the 12 h / 24 h / long forecast span, a graph style per screen, bars 4 to 6, countdown alerts, big alerts that answer a flick, and the Today's high and low slot.
+ * @returns {{color: boolean, platform: string, health: boolean, radar: boolean, themePolarity: boolean, hr: boolean, thresholds: boolean, colorBacklight: boolean, lineStyles: boolean, onDemand: boolean, fineBattery: boolean, forecastSpan: boolean, graphStyles: boolean, extraBars: boolean, countdowns: boolean, alertFlick: boolean, highLow: boolean, slotIcons: boolean}} Env: color display, platform name, health support, radar support, theme light-polarity support, heart-rate sensor support, threshold-highlight support, RGB-backlight-LED support, third-metric-line + per-line-style support, On demand support, 5 % battery-charge steps, the 12 h / 24 h / long forecast span, a graph style per screen, bars 4 to 6, countdown alerts, big alerts that answer a flick, the Today's high and low slot, and the status slots' Icon picks.
  */
 function computeEnv(watchInfo) {
   var p = watchInfo && watchInfo.platform ? watchInfo.platform : '';
-  return { color: isColorPlatform(p), platform: p, health: isHealthPlatform(p), radar: isRadarPlatform(p), themePolarity: isThemePolarityPlatform(p), hr: isHrPlatform(p), thresholds: isThresholdPlatform(p), colorBacklight: isColorBacklightPlatform(p), lineStyles: isLineStylePlatform(p), onDemand: isOnDemandPlatform(p), fineBattery: isFineBatteryPlatform(p), forecastSpan: isForecastSpanPlatform(p), graphStyles: isGraphStylePlatform(p), extraBars: isExtraBarsPlatform(p), countdowns: isCountdownPlatform(p), alertFlick: isAlertFlickPlatform(p), highLow: isHighLowPlatform(p) };
+  return { color: isColorPlatform(p), platform: p, health: isHealthPlatform(p), radar: isRadarPlatform(p), themePolarity: isThemePolarityPlatform(p), hr: isHrPlatform(p), thresholds: isThresholdPlatform(p), colorBacklight: isColorBacklightPlatform(p), lineStyles: isLineStylePlatform(p), onDemand: isOnDemandPlatform(p), fineBattery: isFineBatteryPlatform(p), forecastSpan: isForecastSpanPlatform(p), graphStyles: isGraphStylePlatform(p), extraBars: isExtraBarsPlatform(p), countdowns: isCountdownPlatform(p), alertFlick: isAlertFlickPlatform(p), highLow: isHighLowPlatform(p), slotIcons: isSlotIconPlatform(p) };
 }
-module.exports = { isColorPlatform: isColorPlatform, isHealthPlatform: isHealthPlatform, isRadarPlatform: isRadarPlatform, isThemePolarityPlatform: isThemePolarityPlatform, isHrPlatform: isHrPlatform, isThresholdPlatform: isThresholdPlatform, isColorBacklightPlatform: isColorBacklightPlatform, isLineStylePlatform: isLineStylePlatform, isOnDemandPlatform: isOnDemandPlatform, isFineBatteryPlatform: isFineBatteryPlatform, isForecastSpanPlatform: isForecastSpanPlatform, isGraphStylePlatform: isGraphStylePlatform, isExtraBarsPlatform: isExtraBarsPlatform, isCountdownPlatform: isCountdownPlatform, isAlertFlickPlatform: isAlertFlickPlatform, isHighLowPlatform: isHighLowPlatform, computeEnv: computeEnv };
+module.exports = { isColorPlatform: isColorPlatform, isHealthPlatform: isHealthPlatform, isRadarPlatform: isRadarPlatform, isThemePolarityPlatform: isThemePolarityPlatform, isHrPlatform: isHrPlatform, isThresholdPlatform: isThresholdPlatform, isColorBacklightPlatform: isColorBacklightPlatform, isLineStylePlatform: isLineStylePlatform, isOnDemandPlatform: isOnDemandPlatform, isFineBatteryPlatform: isFineBatteryPlatform, isForecastSpanPlatform: isForecastSpanPlatform, isGraphStylePlatform: isGraphStylePlatform, isExtraBarsPlatform: isExtraBarsPlatform, isCountdownPlatform: isCountdownPlatform, isAlertFlickPlatform: isAlertFlickPlatform, isHighLowPlatform: isHighLowPlatform, isSlotIconPlatform: isSlotIconPlatform, computeEnv: computeEnv };

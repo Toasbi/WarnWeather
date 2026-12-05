@@ -176,13 +176,17 @@ if (typeof require !== 'undefined') {
     // mirrors the sheets' own showWhen (aplite compiles the highlight out). A kind with nothing
     // to set has no dialog (NO_DIALOG), so its slot has no Edit button.
     // NO_DIALOG: the slot kinds whose dialog would have no row, so schema.js builds none: Calendar
-    // week and Heart rate, whose dialogs held their Bold alone until Bold became one setting (Bold
-    // all values, on the Watchface tab).
-    var NO_DIALOG = {week: true, hr: true};
+    // week, whose dialog held its Bold alone until Bold became one setting (Bold all values, on the
+    // Watchface tab). ICON_ONLY: the kinds whose dialog holds its Icon row alone (Heart rate), so
+    // it has one only on a watch that draws a slot's Icon pick (env.slotIcons).
+    var NO_DIALOG = {week: true};
+    var ICON_ONLY = {hr: true};
     PConf.sheetResolvers.register('statusSlotEditSheet', function (S, env, args) {
         var code = S[args.messageKey];
         var kind = slotKindIndex(env, code);
-        if (kind === -1 || NO_DIALOG[code] === true) { return null; }
+        if (kind === -1 || NO_DIALOG[code] === true || (ICON_ONLY[code] === true && !env.slotIcons)) {
+            return null;
+        }
         return statusLineCatalog.editSheet(code, args.messageKey) || 'thresh' + thresholds.KINDS[kind].key;
     });
 
@@ -665,7 +669,7 @@ if (typeof require !== 'undefined') {
     // (the temp slot's Temp/Feels/Both and the day-max kinds' Now/Alert/Both pills
     // with the rows shaping their pair and UV's tomorrow mark, the wind/gust
     // direction arrows, the weather condition's Look and Name, the city's weather icon,
-    // the watch battery's Look and its text rows), the date formats and the Show-unit
+    // the watch battery's Look and its text rows, each item's Icon pick), the date formats and the Show-unit
     // toggles (the Alert levels group's own reset deliberately covers only the levels),
     // each of those slots' phone battery Look (the slot's own setting, like a countdown
     // date, but how the slot draws rather than what it counts to, so it goes back too),
@@ -714,6 +718,8 @@ if (typeof require !== 'undefined') {
             .concat(statusLineCatalog.batterySettingKeys())
             // ...and Today's high and low's separator rows (its Show unit is with the others below)...
             .concat(statusLineCatalog.highLowSettingKeys())
+            // ...and every item's Icon pick (its dialog's Icon row)...
+            .concat(statusLineCatalog.slotIconKeys())
             .concat(slotKeys.reduce(function (keys, slotKey) {
                 return keys.concat(statusLineCatalog.slotCompanions(slotKey)
                     .filter(function (c) { return c.code !== 'countdown'; })

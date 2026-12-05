@@ -101,6 +101,12 @@
   // STATUS_TEXT_ALT_MAX).
   var CAPS = { LINE_MAX: 48, EDGE_TEXT_MAX: 8, MID_TEXT_MAX: 19, EDGE_COND_TEXT_MAX: 19, ALT_TEXT_MAX: 5 };
 
+  // iconPick: the item's dialog has an Icon row (slot-icons.js): one pick per item, which every
+  // slot set to it draws in place of the item's own icon, on every watch but aplite
+  // (env.slotIcons). The items with one fixed drawing take it; not those whose drawing shows the
+  // reading (the weather condition, the Moon phase, Sunrise/sunset), City (its own Weather icon
+  // row), the batteries, the Date and Calendar week (no icon), the countdown, and the slots that
+  // hold values (an Icon row of their own).
   var ITEMS = [
     { code: 'empty', label: 'Empty', kind: KINDS.EMPTY, icon: ICONS.NONE },
     // Slashed like its neighbour 'Sunrise/sunset': one slot, two readings. It is the
@@ -109,7 +115,8 @@
     // reading and those modes go unfound. Reserved forms are out: the catalog's
     // parentheses mean a unit ('Air pressure (hPa)', 'Air quality (AQI)'), not a list of
     // modes.
-    { code: 'temp', label: 'Temperature/feels like', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather' },
+    { code: 'temp', label: 'Temperature/feels like', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',
+      iconPick: true },
     // Three weather slots from the Provider's own readings, in the order the Weather group lists
     // them: today's high and low (day-peaks.js TEMP_DAY_RANGE), the humidity now and this hour's
     // amount of precipitation. Each takes the kind of the item whose glyph it draws (boldKind),
@@ -124,24 +131,25 @@
     // (the owner, 5 Dec: the radar tells the rain better); a slot that held one is Empty
     // (settings/domain/migrations/status-slots.js emptyRetiredWeatherSlots).
     { code: 'highLow', label: 'Today\'s high and low', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',
-      needsHighLow: true, boldKind: 'temp', sheet: 'HighLow' },
+      needsHighLow: true, boldKind: 'temp', sheet: 'HighLow', iconPick: true },
     { code: 'humidity', label: 'Humidity', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather',
-      notAplite: true, boldKind: 'dew', sheet: 'Humidity' },
+      notAplite: true, boldKind: 'dew', sheet: 'Humidity', iconPick: true },
     // No notAplite gate: the slot is plain phone-baked text everywhere, and the
     // lean aplite status-row twin returns NULL for an unknown icon id (reserving
     // zero width), so it simply renders without the droplets glyph.
-    { code: 'dew', label: 'Dew point', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather' },
-    { code: 'wind', label: 'Wind speed', kind: KINDS.TEXT, icon: ICONS.WIND, category: 'weather' },
-    { code: 'gust', label: 'Wind gusts', kind: KINDS.TEXT, icon: ICONS.GUST, category: 'weather' },
-    { code: 'pressure', label: 'Air pressure (hPa)', kind: KINDS.TEXT, icon: ICONS.PRESSURE, category: 'weather' },
+    { code: 'dew', label: 'Dew point', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather', iconPick: true },
+    { code: 'wind', label: 'Wind speed', kind: KINDS.TEXT, icon: ICONS.WIND, category: 'weather', iconPick: true },
+    { code: 'gust', label: 'Wind gusts', kind: KINDS.TEXT, icon: ICONS.GUST, category: 'weather', iconPick: true },
+    { code: 'pressure', label: 'Air pressure (hPa)', kind: KINDS.TEXT, icon: ICONS.PRESSURE, category: 'weather',
+      iconPick: true },
     { code: 'rainAmount', label: 'Precipitation amount', kind: KINDS.TEXT, icon: ICONS.COND_RAIN,
-      category: 'weather', notAplite: true, boldKind: 'condition', sheet: 'RainAmount' },
+      category: 'weather', notAplite: true, boldKind: 'condition', sheet: 'RainAmount', iconPick: true },
     // No '/day max' suffix any more: the edit sheet's Now / Day max / Both pills pick
     // what prints, and wind, gusts and AQI carry the same modes without one either.
-    { code: 'uv', label: 'UV index', kind: KINDS.TEXT, icon: ICONS.UV, category: 'weather' },
-    { code: 'aqi', label: 'Air quality (AQI)', kind: KINDS.TEXT, icon: ICONS.AQI, category: 'weather' },
+    { code: 'uv', label: 'UV index', kind: KINDS.TEXT, icon: ICONS.UV, category: 'weather', iconPick: true },
+    { code: 'aqi', label: 'Air quality (AQI)', kind: KINDS.TEXT, icon: ICONS.AQI, category: 'weather', iconPick: true },
     // Every Provider has pollen: its pollen source follows the Provider (pollen-days.js sourceOf).
-    { code: 'pollen', label: 'Pollen', kind: KINDS.TEXT, icon: ICONS.POLLEN, category: 'weather' },
+    { code: 'pollen', label: 'Pollen', kind: KINDS.TEXT, icon: ICONS.POLLEN, category: 'weather', iconPick: true },
     // What the weather is like now (weather/domain/condition.js): its name, or its short form where
     // the slot is short of room, with the condition's glyph; the edit sheet's Look picks icon
     // and text, text alone or the icon alone. The baked icon varies (status-lines.js
@@ -161,7 +169,7 @@
     { code: 'sun', label: 'Sunrise/sunset', kind: KINDS.TEXT, icon: ICONS.DRAWN_SUN, category: 'sky',
       sheet: 'Sun', sheetArg: true },
     { code: 'dayLength', label: 'Day length', kind: KINDS.TEXT, icon: ICONS.DAY_LENGTH, notAplite: true,
-      category: 'sky', boldKind: 'sun', sheet: 'Sun', sheetArg: true },
+      category: 'sky', boldKind: 'sun', sheet: 'Sun', sheetArg: true, iconPick: true },
     { code: 'moon', label: 'Moon phase', kind: KINDS.TEXT, icon: ICONS.MOON_FULL, notAplite: true, category: 'sky',
       boldKind: 'sun', sheet: 'Moon' },
     // Any position since custom layouts: the calendar can sit anywhere or be absent
@@ -181,10 +189,14 @@
     // dedupeStatusSlot), and the lists offer it beside one (slotOptions).
     { code: 'countdown', label: 'Date countdown', kind: KINDS.TEXT,
       icon: ICONS.COUNTDOWN, category: 'datelocation', repeatsInBar: true },
-    { code: 'steps', label: 'Steps', kind: KINDS.LIVE_STEPS, icon: ICONS.STEPS, needsHealth: true, category: 'health' },
-    { code: 'distance', label: 'Walked distance', kind: KINDS.LIVE_DISTANCE, icon: ICONS.DISTANCE, needsHealth: true, category: 'health' },
-    { code: 'hr', label: 'Heart rate', kind: KINDS.LIVE_HR, icon: ICONS.HR, needsHealth: true, needsHr: true, category: 'health' },
-    { code: 'sleep', label: 'Sleep', kind: KINDS.LIVE_SLEEP, icon: ICONS.SLEEP, needsHealth: true, category: 'health' },
+    { code: 'steps', label: 'Steps', kind: KINDS.LIVE_STEPS, icon: ICONS.STEPS, needsHealth: true, category: 'health',
+      iconPick: true },
+    { code: 'distance', label: 'Walked distance', kind: KINDS.LIVE_DISTANCE, icon: ICONS.DISTANCE, needsHealth: true,
+      category: 'health', iconPick: true },
+    { code: 'hr', label: 'Heart rate', kind: KINDS.LIVE_HR, icon: ICONS.HR, needsHealth: true, needsHr: true,
+      category: 'health', iconPick: true },
+    { code: 'sleep', label: 'Sleep', kind: KINDS.LIVE_SLEEP, icon: ICONS.SLEEP, needsHealth: true, category: 'health',
+      iconPick: true },
     // The watch's own battery, one item with three looks (its dialog's Look,
     // slot-text.js batteryLook): the battery the watch draws (this entry's kind), its
     // charge as text, which the bake packs as LIVE_BATTERY_PCT (status-lines.js packLine)
@@ -729,6 +741,26 @@
     return ['highLowSlotSeparator', 'highLowSlotSeparatorCustom', 'highLowSlotSeparatorSpaced'];
   }
 
+  /**
+   * The setting that holds an item's Icon pick (its dialog's Icon row, slot-icons.js), which
+   * every slot set to the item draws.
+   * @param {string} code The item's code (one with iconPick), e.g. 'temp'.
+   * @returns {string} e.g. 'tempSlotIcon'.
+   */
+  function slotIconKey(code) {
+    return code + 'SlotIcon';
+  }
+
+  /**
+   * Every item's Icon pick setting (slotIconKey), in the slot lists' order: ONE list for the keys
+   * resetStatusSlots puts back.
+   * @returns {string[]}
+   */
+  function slotIconKeys() {
+    return ITEMS.filter(function (item) { return item.iconPick === true; })
+      .map(function (item) { return slotIconKey(item.code); });
+  }
+
   // The settings a slot keeps for the Plugin value, by part, each the slot's key with this after
   // it: its slot text and its values (plugin-value-slots.js), its Look and its icon; and those it
   // kept before it had values, which only the move onto values reads (settings/domain/migrations/
@@ -916,6 +948,7 @@
     unitToggleAbsent: unitToggleAbsent,
     DAY_MAX_KINDS: DAY_MAX_KINDS, dayMaxSettingKeys: dayMaxSettingKeys, dayMaxInUse: dayMaxInUse,
     batterySettingKeys: batterySettingKeys, highLowSettingKeys: highLowSettingKeys, pluginValueKeys: pluginValueKeys,
+    slotIconKey: slotIconKey, slotIconKeys: slotIconKeys,
     pluginValueKeyList: pluginValueKeyList,
     editSheet: editSheet,
     countdownKey: countdownKey,

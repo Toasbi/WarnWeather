@@ -361,6 +361,16 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.ok(dialog, 'the Moon phase dialog is on the Alerts tab');
   assert.ok(tip.html.indexOf('For the moon at a bar\'s edge, open ' + dialog.title + ' on the ' + alertsTab.label
     + ' tab.') !== -1, tip.html);
+  // A slot's Icon row, in the dialog its Edit opens, under the card's More options (schema.js
+  // slotIconRow), on the same watches as the slots (every one but aplite).
+  const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', schema.tabs.find((t) => t.id === 'watch'));
+  assert.deepEqual([icon.label, icon.more], ['Icon', true]);
+  assert.ok(tip.html.endsWith(' To change a slot\'s ' + icon.label.toLowerCase() + ', tap Edit and More options.'),
+    tip.html);
+  const { isSlotIconPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }),
+    isSlotIconPlatform(p), p + ': the Icon rows are where the tip shows'));
+  assert.equal(tip.when({ platform: 'aplite' }), false);
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');
 });

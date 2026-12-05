@@ -1,0 +1,165 @@
+// test/page/status-bars/slot-icon-page.test.js — the status slots' Icon rows on the settings page
+// (schema.js slotIconRow, slot-icon-page.js): which dialogs have one and where it sits, the list
+// (Default, then the Plugin value's icons with one form, in its groups), the pictures and the grid
+// they open in, and the pictures of the bars drawing the pick (preview-status-bars.js).
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../../../src/pkjs/lib/color.js');
+const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
+require('../../../src/pkjs/config-ui/lib/engine.js');
+require('../../../src/pkjs/page/settings/blocks.js');
+// The page's outlines, registered in PConf.icons as the page registers them (the engine is loaded).
+const outlines = require('../../../src/pkjs/page/status-bars/status-slot-icons.js');
+const page = require('../../../src/pkjs/page/status-bars/slot-icon-page.js');
+const pluginValuePage = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
+const preview = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
+const pixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
+const schema = require('../../../src/pkjs/page/settings/schema.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const slotIcons = require('../../../src/pkjs/status-bars/domain/slot-icons.js');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const { inOrder } = require('../../helpers/page-rows.js');
+
+const PConf = global.PConf;
+const I = catalog.ICONS;
+const BASALT = platform.computeEnv({ platform: 'basalt' });
+const EMERY = platform.computeEnv({ platform: 'emery' });
+// The dialogs whose only row is the Icon row, so it shows in view: Humidity's, Precipitation
+// amount's, the Sun's while a Day length slot opens it, and Heart rate's.
+const IN_VIEW = ['humidity', 'rainAmount', 'dayLength', 'hr'];
+
+/**
+ * @param {string} code A slot item.
+ * @returns {?string} The dialog the Edit button of a slot set to it opens on the Pebble Time 2.
+ */
+function editSheet(code) {
+  return PConf.sheetResolvers.get('statusSlotEditSheet')({ statusTopLeft: code }, EMERY,
+    { messageKey: 'statusTopLeft' });
+}
+
+/**
+ * @param {string} key A settings key.
+ * @returns {Object[]} Every row of the schema that writes it, with the dialog it is in.
+ */
+function rowsOf(key) {
+  const out = [];
+  schema.tabs.forEach((tab) => (tab.sections || []).forEach((sec) => (sec.items || []).forEach((it) => {
+    if (it.messageKey === key) { out.push({ row: it, sheet: sec }); }
+  })));
+  return out;
+}
+
+test('each item with one fixed drawing has one Icon row, in its dialog: in view where it is the only row', () => {
+  catalog.slotIconKeys().forEach((key) => {
+    const code = key.replace(/SlotIcon$/, '');
+    const found = rowsOf(key);
+    assert.equal(found.length, 1, key + ': one row');
+    const { row, sheet } = found[0];
+    assert.deepEqual([row.type, row.label, row.defaultValue, row.sticky, row.pickGrid], ['select', 'Icon', '', false, true],
+      key + ': a grid of pictures, Default stored as nothing');
+    assert.deepEqual(row.optionsFrom, { resolver: 'slotIcons' });
+    assert.deepEqual(row.pictureFrom, { resolver: 'slotIconPicture', glyph: true, args: { code: code } });
+    const title = sheet.title.replace(/ slot$/, '');
+    // Day length's is in the Sun's dialog, which Sunrise/sunset's slots open too.
+    assert.equal(row.hint, 'The icon shows in every slot set to ' + (code === 'dayLength' ? 'Day length' : title) + '.',
+      key + ': its hint names the item as its dialog does');
+    assert.equal(row.more, IN_VIEW.includes(code) ? undefined : true,
+      key + (IN_VIEW.includes(code) ? ': in view, its dialog\'s only row' : ': under More options'));
+    assert.equal(editSheet(code).split(':')[0], sheet.sheetId, key + ': in the dialog its slot\'s Edit button opens');
+  });
+  // The dialogs it closes: a goal kind's opens on its Goals, whose More options end with it; an alert
+  // kind's closes on its Alert highlighting card, the Icon row ending the slot's own rows above it.
+  ['Steps', 'Sleep', 'Distance'].forEach((stem) => {
+    const items = rowsOf('thresh' + stem + 'On')[0].sheet.items;
+    assert.equal(items[0].text, 'Goals', stem + ': the Goals header opens the dialog');
+    assert.equal(items[items.length - 1].messageKey, stem.toLowerCase() + 'SlotIcon', stem + ': the Icon row ends it');
+  });
+  ['Aqi', 'Pollen', 'Wind', 'Gust', 'Uv'].forEach((stem) => {
+    const items = rowsOf(stem.toLowerCase() + 'SlotIcon')[0].sheet.items;
+    const hdr = items.findIndex((it) => it.text === 'Alert highlighting');
+    assert.equal(items[hdr - 1].messageKey, stem.toLowerCase() + 'SlotIcon', stem + ': above Alert highlighting');
+  });
+});
+
+test('the Icon rows show only on a watch that draws a pick, Day length\'s only for a Day length slot', () => {
+  const shown = (key, env, S) => showWhen.isVisible(rowsOf(key)[0].row, Object.assign({ env: env }, S || {}));
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+    assert.equal(shown('tempSlotIcon', platform.computeEnv({ platform: p })), true, p);
+  });
+  assert.equal(shown('tempSlotIcon', platform.computeEnv({ platform: 'aplite' })), false, 'aplite: none');
+  assert.equal(shown('tempSlotIcon', platform.computeEnv(null)), false, 'a watch that didn\'t say: none');
+  // The Sun's dialog is each slot's own ('@' is the slot it is open for).
+  assert.deepEqual(rowsOf('dayLengthSlotIcon')[0].row.showWhen,
+    { all: [{ env: 'slotIcons' }, { key: '@', eq: 'dayLength' }] });
+  // Heart rate's: also where the watch reads a heart rate and Health shows.
+  const hr = (env, S) => shown('hrSlotIcon', env, S);
+  assert.equal(hr(EMERY, { healthMode: 'slot' }), true, 'the Pebble Time 2');
+  assert.equal(hr(EMERY, { healthMode: 'off' }), false, 'with Health off');
+  assert.equal(hr(BASALT, { healthMode: 'slot' }), false, 'a watch without a heart rate sensor');
+});
+
+test('the list: Default, then the Plugin value\'s icons with one form in its groups, none that turn', () => {
+  const options = page.pickOptions();
+  assert.deepEqual(options[0], ['Default', slotIcons.DEFAULT], 'Default first, in no group');
+  const headers = options.filter((o) => o[2] && o[2].groupHeader).map((o) => o[0]);
+  assert.deepEqual(headers, ['Phone and home', 'Countdowns', 'Weather', 'Sun and moon', 'Health'],
+    'the Plugin value\'s groups but On or off');
+  const icons = options.slice(1).filter((o) => !(o[2] && o[2].groupHeader));
+  assert.deepEqual(icons.map((o) => o[1]), slotIcons.names(), 'every icon with one form, once, in its order');
+  // Named as the Plugin value's Icon row names them.
+  const named = {};
+  pluginValuePage.groupedIcons(() => true).forEach((o) => { named[o[1]] = o[0]; });
+  icons.forEach((o) => assert.equal(o[0], named[o[1]], o[1]));
+  assert.deepEqual(icons.filter((o) => ['rain', 'plug', 'heartRate', 'fullMoon'].includes(o[1])).map((o) => o[0]),
+    ['Plug', 'Rain', 'Full moon', 'Heart rate']);
+});
+
+test('the pictures: Default the item\'s own glyph (a dash where it draws none), every other the Plugin value\'s', () => {
+  const pic = (code, value) => page.pickPicture({}, BASALT, { code: code, value: value });
+  assert.equal(pic('temp', ''), PConf.icons.get('temp'), 'the thermometer');
+  assert.equal(pic('dayLength', ''), PConf.icons.get('dayLength'));
+  assert.equal(pic('hr', ''), outlines.ICONS.hr);
+  assert.equal(pic('pressure', ''), '—', 'Air pressure draws no icon of its own');
+  assert.equal(pic('temp', 'rain'), pluginValuePage.iconPicture({}, BASALT, { value: 'rain' }));
+  assert.equal(pic('pressure', 'tide'), outlines.outlineOfIcon(I.PV_TIDE));
+  slotIcons.names().forEach((name) => assert.ok(pic('temp', name).indexOf('<svg') === 0, name + ': drawn'));
+});
+
+test('the Icon row opens a grid of the pictures, Default first; its button shows the icon picked', () => {
+  const S = PConf.engine.hydrate(schema, { statusTopLeft: 'temp', tempSlotIcon: 'rain' }, BASALT);
+  const ctx = (over) => Object.assign({ S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: 'threshTemp', selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) }, over);
+  const dialog = PConf.engine.renderEditModal(schema, ctx({}));
+  assert.ok(dialog.indexOf('<i class="sel-pic" aria-hidden="true">' + outlines.outlineOfIcon(I.COND_RAIN)
+    + '</i><span>Rain</span>') !== -1, 'the picture before the name, the fold open as the pick is no Default');
+  const html = PConf.engine.renderEditModal(schema, ctx({ openPick: 'tempSlotIcon' }));
+  assert.ok(html.indexOf('class="isel-list ssel-gridlist"') !== -1, 'a grid');
+  inOrder(html, ['data-select-pick=""', '>Default<', '<span>Phone and home</span>', '<span>Countdowns</span>',
+    '<span>Weather</span>', 'class="ssel-opt ssel-tile on" role="option" aria-selected="true" data-select-pick="rain"',
+    '<span>Sun and moon</span>', '<span>Health</span>', '>Heart rate<']);
+  assert.equal(html.indexOf('<span>On or off</span>'), -1, 'no icons that turn');
+  assert.equal(html.split('class="ssel-opt ssel-tile').length - 1, slotIcons.names().length + 1,
+    'a tile for each icon and Default');
+  // On Default the button shows the item's own glyph.
+  const plain = PConf.engine.hydrate(schema, { statusTopLeft: 'temp' }, BASALT);
+  const own = PConf.engine.renderEditModal(schema, Object.assign(ctx({ openPick: null }), { S: plain,
+    evalCtx: Object.assign({}, plain, { env: BASALT }) }));
+  assert.equal(own.indexOf('data-select="tempSlotIcon"'), -1, 'folded under More options while on Default');
+});
+
+test('the pictures of the bars draw the pick where the watch draws it, and the item\'s own elsewhere', () => {
+  const S = { statusTopLeft: 'temp', statusTopMid: 'pressure', statusTopRight: 'steps', tempSlotIcon: 'rain',
+    pressureSlotIcon: 'tide', stepsSlotIcon: 'heartRate' };
+  const [temp, pressure, steps] = preview.barSlots(S, BASALT, 'top');
+  assert.deepEqual([temp.icon, temp.drawing], [outlines.outlineOfIcon(I.COND_RAIN), pixelIcon.keyOfIcon(I.COND_RAIN)]);
+  assert.deepEqual([pressure.icon, pressure.drawing], [outlines.outlineOfIcon(I.PV_TIDE), pixelIcon.keyOfIcon(I.PV_TIDE)],
+    'Air pressure gets an icon');
+  assert.deepEqual([steps.icon, steps.drawing], [outlines.outlineOfIcon(I.HR), pixelIcon.keyOfIcon(I.HR)]);
+  // Default, and a watch that draws no pick: the items' own.
+  const own = preview.barSlots({ statusTopLeft: 'temp', statusTopMid: 'pressure' }, BASALT, 'top');
+  assert.deepEqual([own[0].icon, own[0].drawing], [PConf.icons.get('temp'), pixelIcon.keyOfIcon(I.TEMP)]);
+  assert.deepEqual([own[1].icon, own[1].drawing], [null, null], 'Air pressure: none');
+  const unknown = preview.barSlots(S, platform.computeEnv(null), 'top');
+  assert.deepEqual([unknown[0].icon, unknown[1].icon], [PConf.icons.get('temp'), null]);
+});

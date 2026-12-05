@@ -22,6 +22,15 @@ var providerReadings = require('../../weather/domain/provider-readings.js');
 // BAR's existence, while 'slot' mode puts health items in the ordinary bars, where
 // their thresholds are just as live.
 var HEALTH_SLOT_WHEN = {all: [{env: 'health'}, {key: 'healthMode', ne: 'off'}]};
+// "The heart-rate item can appear in some status slot" — HEALTH_SLOT_WHEN plus the
+// sensor itself, mirroring the catalog's availability rule for the hr item
+// (statusLineCatalog.itemAvailable: needsHealth AND needsHr — env.hr is false on
+// health-capable watches without a heart-rate sensor). Its dialog's Icon row.
+var HR_SLOT_WHEN = {all: HEALTH_SLOT_WHEN.all.concat([{env: 'hr'}])};
+// "This watch draws a slot's Icon pick" — every slot dialog's Icon row (schema.js slotIconRow).
+// aplite's lean status row draws each slot's own icon and its line walk refuses a pick
+// (platform.js SLOT_ICON_PLATFORMS, wscript WW_SLOT_ICONS), and a watch that didn't say draws none.
+var SLOT_ICONS_WHEN = {env: 'slotIcons'};
 // "This watch can draw a threshold highlight at all" — a section-level gate on every
 // threshold edit sheet, and the gate of Bold all values (Watchface › Screens), since the
 // watch bolds a value by the same machinery. aplite compiles the feature out (no
@@ -236,6 +245,8 @@ module.exports = {
     ALERT_FLICK_WHEN: ALERT_FLICK_WHEN,
     alertFlickRow: alertFlickRow,
     HEALTH_SLOT_WHEN: HEALTH_SLOT_WHEN,
+    HR_SLOT_WHEN: HR_SLOT_WHEN,
+    SLOT_ICONS_WHEN: SLOT_ICONS_WHEN,
     THRESHOLD_WHEN: THRESHOLD_WHEN,
     ON_DEMAND_WHEN: ON_DEMAND_WHEN,
     FINE_BATTERY_WHEN: FINE_BATTERY_WHEN,

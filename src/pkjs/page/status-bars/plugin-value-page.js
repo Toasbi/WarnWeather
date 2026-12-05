@@ -716,17 +716,38 @@
         var slot = pluginSlots.slotOf(S, args.slotKey);
         var neither = staysOff(S, args.slotKey);
         var held = pluginValues.iconName(slot);
-        var names = Object.keys(pluginValues.ICON_FORMS);
         var turns = wordsFor(args.slotKey).iconsTurn;
-        var out = [['None', NO_ICON]];
-        var groups = pluginValues.printsText(slot) || followsOwner(args.slotKey) ? ICON_GROUPS
-            : ICON_GROUPS.slice(0, 1);
-        groups.forEach(function (group, i) {
+        var all = pluginValues.printsText(slot) || followsOwner(args.slotKey);
+        return [['None', NO_ICON]].concat(groupedIcons(function (name) {
+            return all || pluginValues.turns(name);
+        }, function (group) {
+            return group.turns ? {label: group.label, value: group.value, desc: turns} : group;
+        }, function (name) {
+            return neither && name !== held && pluginValues.turns(name) ? {disabled: true} : null;
+        }));
+    }
+
+    /**
+     * The icons a list keeps, in the Icon row's groups (ICON_GROUPS, plugin-values.js ICON_FORMS'
+     * order), as a grid of pictures lists them: each group that keeps one, its header and then its
+     * icons. The Plugin value's Icon row (iconOptions) and a status slot's (slot-icon-page.js) list
+     * them so.
+     * @param {function(string): boolean} keep Whether the list keeps an icon, by its name.
+     * @param {function(Object): Object} [headerOf] A group's header (its label, value and note);
+     *   the group itself without it.
+     * @param {function(string): ?Object} [metaOf] An icon's option meta ({disabled: true}), or null.
+     * @returns {Array<Array>} [label, value, meta?] options.
+     */
+    function groupedIcons(keep, headerOf, metaOf) {
+        var names = Object.keys(pluginValues.ICON_FORMS);
+        var out = [];
+        ICON_GROUPS.forEach(function (group, i) {
             var next = ICON_GROUPS[i + 1];
-            var members = names.slice(names.indexOf(group.first), next ? names.indexOf(next.first) : names.length);
-            var header = group.turns ? {label: group.label, value: group.value, desc: turns} : group;
-            out = out.concat(underHeader(header, members.map(function (name) {
-                return [ICON_LABELS[name], name, neither && name !== held && pluginValues.turns(name) ? {disabled: true} : null];
+            var members = names.slice(names.indexOf(group.first), next ? names.indexOf(next.first) : names.length)
+                .filter(keep);
+            if (!members.length) { return; }
+            out = out.concat(underHeader(headerOf ? headerOf(group) : group, members.map(function (name) {
+                return [ICON_LABELS[name], name, metaOf ? metaOf(name) : null];
             })));
         });
         return out;
@@ -3228,6 +3249,7 @@
         ordinal: ordinal, listedValueOf: listedValueOf,
         everyOptions: everyOptions, EVERY_LABELS: EVERY_LABELS, NONE_SHOWN: NONE_SHOWN,
         fitSlot: fitSlot, MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
+        groupedIcons: groupedIcons,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
         iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked, NO_ICON: NO_ICON,
         chipOf: chipOf, cardOf: cardOf, textCard: textCard,

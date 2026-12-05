@@ -1540,7 +1540,8 @@ test('the slot button is labelled Edit for every kind', () => {
 // --- bold-only slot sheets: the level-less kinds (the contract's boldOnly: a bold cell and no
 // levels; wire ids 8..20 in status-thresholds.js). Each dialog holds the slot's own rows. Bold,
 // which each held too, is one setting now (Bold all values, Watchface › Screens), so Calendar
-// week and Heart rate, which held their Bold alone, have no dialog (blocks.js NO_DIALOG).
+// week, which held its Bold alone, has no dialog (blocks.js NO_DIALOG), and Heart rate's holds its
+// Icon row alone (blocks.js ICON_ONLY).
 // Temp's sheet carries the tempSlotDisplay row and the rows shaping its Both pair — see below
 // and test/page/status-bars/config-slot-pair.test.js.
 
@@ -1555,11 +1556,13 @@ const BOLD_CODES = {
 // Muninn note (a card of its own above the rows: rowsOf).
 // The Sun's dialog, which each slot opens for itself, leads with Sunrise/sunset's Shows, the first
 // slot's as walked (sheetFor), and its note that it is the slot's own (a text, no key).
+// Temperature, Air pressure and Day length (the Sun's dialog, while a Day length slot opens it) end
+// on their Icon row (schema.js slotIconRow).
 const BOLD_SHEET_ROWS = {
   Temp: ['tempSlotDisplay', 'tempSlotOrder', 'tempSlotSeparator', 'tempSlotSeparatorCustom',
-    'tempSlotSeparatorSpaced', 'tempSlotUnit'],
-  Sun: ['statusForecastLeftSunShows', 'staticText'],
-  Pressure: ['pressureSlotUnit'],
+    'tempSlotSeparatorSpaced', 'tempSlotUnit', 'tempSlotIcon'],
+  Sun: ['statusForecastLeftSunShows', 'staticText', 'dayLengthSlotIcon'],
+  Pressure: ['pressureSlotUnit', 'pressureSlotIcon'],
   Countdown: ['countdownSlotUnit'],
   Date: ['dateSlotMonthFormat', 'dateSlotFullFormat'],
   City: ['citySlotIcon'],
@@ -1846,9 +1849,10 @@ test('every bold-only kind gets a sheet of its own rows, and no Bold row', () =>
     // later has to be declared here, and it cannot be declared in the wrong sheet.
     assert.deepEqual(rowsOf(s).map(it => it.messageKey || it.type), BOLD_SHEET_ROWS[stem], stem + ' rows');
   });
-  // Calendar week and Heart rate held their Bold alone: they have no dialog.
-  ['Week', 'Hr'].forEach((stem) => assert.equal(sheetSections().find((s) => s.sheetId === 'thresh' + stem),
-    undefined, stem + ': no dialog'));
+  // Calendar week held its Bold alone: it has no dialog. Heart rate's, which did too, holds its Icon
+  // row alone.
+  assert.equal(sheetSections().find((s) => s.sheetId === 'threshWeek'), undefined, 'Week: no dialog');
+  assert.deepEqual(rowsOf(sheetFor('Hr')).map((it) => it.messageKey), ['hrSlotIcon'], 'Hr: its Icon row alone');
 });
 
 test('the watch battery\'s sheet holds its Look, so the pencil opens it in every look', () => {
@@ -1874,7 +1878,10 @@ test('the Temp sheet leads with its Value selection, and Show unit closes it', (
   const items = sheetFor('Temp').items;
   const disp = items[0];
   assert.equal(disp.messageKey, 'tempSlotDisplay', 'Value selection leads the sheet');
-  assert.equal(items[items.length - 1].messageKey, 'tempSlotUnit', 'Show unit closes it');
+  const shown = items.filter((it) => !it.more);
+  assert.equal(shown[shown.length - 1].messageKey, 'tempSlotUnit', 'Show unit closes its rows in view');
+  assert.deepEqual([items[items.length - 1].messageKey, items[items.length - 1].more], ['tempSlotIcon', true],
+    'its Icon row last, under More options');
   assert.equal(disp.type, 'segmented');
   assert.equal(disp.defaultValue, 'actual', 'shipped behaviour: the actual temp');
   assert.equal(disp.label, 'Value selection');
@@ -1911,20 +1918,23 @@ test('the UV sheet: the Value selection group, then the highlight group', () => 
   // It configures the SLOT, not the highlight, so it leads the sheet like the wind
   // arrow — and stays live while the highlight is off. So do the rows shaping how it
   // reads (test/page/status-bars/config-slot-pair.test.js), which follow it directly, then the mark
-  // closes the slot's own rows, and the highlight group follows as a card of its own.
+  // and the slot's Icon row close the slot's own rows, and the highlight group follows as a card of
+  // its own.
   assert.deepEqual(items.map(it => it.messageKey || it.type),
     ['uvSlotDisplay', 'uvSlotOrder', 'uvSlotSeparator', 'uvSlotSeparatorCustom',
-      'uvSlotSeparatorSpaced', 'uvSlotNextDayMark', 'subheader', 'threshUvOn', 'sheet'],
-    'Value selection → Order → separator rows → Tomorrow\'s peak mark, then the highlight group');
+      'uvSlotSeparatorSpaced', 'uvSlotNextDayMark', 'uvSlotIcon', 'subheader', 'threshUvOn', 'sheet'],
+    'Value selection → Order → separator rows → Tomorrow\'s peak mark → Icon, then the highlight group');
   ['uvSlotOrder', 'uvSlotSeparator', 'uvSlotSeparatorCustom', 'uvSlotSeparatorSpaced',
     'uvSlotNextDayMark'].forEach((key) => {
     const row = items.find(it => it.messageKey === key);
     assert.strictEqual(row.joinPrevious, true, key + ' joins the group tight');
     assert.strictEqual(row.more, true, key + ' waits under More options');
   });
-  assert.equal(items[6].text, 'Alert highlighting', 'the highlight group opens its own card');
-  assert.equal(items[7].joinPrevious, undefined, 'its switch leads it');
-  assert.equal(items[8].sheetId, 'alertUv', 'the row into the alert sheet (Alerts tab) follows the switch');
+  assert.deepEqual([items[6].more, items[6].joinPrevious], [true, undefined],
+    'the Icon row waits under More options too, a row of its own after the pair\'s');
+  assert.equal(items[7].text, 'Alert highlighting', 'the highlight group opens its own card');
+  assert.equal(items[8].joinPrevious, undefined, 'its switch leads it');
+  assert.equal(items[9].sheetId, 'alertUv', 'the row into the alert sheet (Alerts tab) follows the switch');
   assert.equal(disp.disabledWhen, undefined, 'not muted by the highlight toggle');
   // Tomorrow's peak mark explains its one value that needs it.
   assert.deepEqual(items[5].hintByValue, { none: 'Tomorrow\'s peak then looks the same as today\'s.' });
@@ -2059,7 +2069,7 @@ test('dayMaxHint: picking Day max on a Now slot brings the hint in', () => {
     'the Day max hint renders');
 });
 
-test('the slot pencil resolves each bold-only kind\'s sheet, and none for Calendar week or Heart rate', () => {
+test('the slot pencil resolves each bold-only kind\'s sheet, none for Calendar week, and Heart rate\'s only for its Icon', () => {
   const resolve = PC.sheetResolvers.get('statusSlotEditSheet');
   // Every look included: the watch battery's Look, the Icon look (the default) as well, is
   // the first row of its sheet.
@@ -2072,6 +2082,10 @@ test('the slot pencil resolves each bold-only kind\'s sheet, and none for Calend
   });
   ['week', 'hr'].forEach((code) => assert.equal(resolve({ statusLine1Left: code }, ENV,
     { messageKey: 'statusLine1Left' }), null, code + ': nothing to set, so no Edit button'));
+  assert.equal(resolve({ statusLine1Left: 'hr' }, Object.assign({ slotIcons: true }, ENV),
+    { messageKey: 'statusLine1Left' }), 'threshHr', 'hr: its Icon row, on a watch that draws a pick');
+  assert.equal(resolve({ statusLine1Left: 'week' }, Object.assign({ slotIcons: true }, ENV),
+    { messageKey: 'statusLine1Left' }), null, 'week: no icon to pick either');
   assert.equal(resolve({ statusLine1Left: 'wind' }, ENV, { messageKey: 'statusLine1Left' }),
     'threshWind', 'threshold kinds keep their sheets');
   assert.equal(resolve({ statusLine1Left: 'city' }, { thresholds: false },
@@ -2194,6 +2208,8 @@ function scrambledSlotState() {
   const S = { statusBoldAll: true, tempSlotDisplay: 'both', uvSlotDisplay: 'both' };
   // 'uv' is not the default of any slot.
   catalog.everySlotKey().forEach(k => { S[k] = 'uv'; });
+  // Every item's Icon pick off its Default.
+  catalog.slotIconKeys().forEach(k => { S[k] = 'plug'; });
   S.threshWindOn = true;
   S.threshStepsOn = true;
   S.threshWindWarn = '10'; S.threshWindDanger = '20'; S.threshWindMax = '200';
@@ -2223,6 +2239,8 @@ test('resetStatusSlots restores every slot default (hr and non-hr), and leaves B
       name + ': temp display pills back to Temp (same sheet, no reset path of its own)');
     assert.equal(S.uvSlotDisplay, 'current',
       name + ': UV display pills back to Now (its sheet\'s reset covers the thresholds only)');
+    assert.equal(catalog.slotIconKeys().length, 16);
+    catalog.slotIconKeys().forEach(k => assert.strictEqual(S[k], '', name + ': ' + k + ' back to Default'));
     // A weather kind's slot Highlight is a slot-sheet row: back to off.
     assert.strictEqual(S.threshWindOn, false, name + ': the slot Highlight back to off');
     // Thresholds/colors/outline/max belong to the per-sheet reset — untouched here.

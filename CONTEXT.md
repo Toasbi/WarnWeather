@@ -487,6 +487,20 @@ never a cut separator or a cut low), and cuts that only where even it doesn't fi
 stored on another watch shows empty there.
 _Avoid_: high/low, min/max, day range (the payload's TEMP_DAY_RANGE).
 
+**Icon pick (status slot)**:
+The icon every slot of an item draws in place of the item's own, picked in the Icon row of the
+item's dialog: Default, the item's own, or one of the Plugin value's icons that has one form (the
+icons that turn have no value to turn with here). Each item with a fixed icon has one: Temperature,
+Today's high and low, Humidity, Dew point, Wind speed, Wind gusts, Air pressure, which has no icon
+of its own, Precipitation amount, UV index, Air quality, Pollen, Day length, Steps, Walked distance,
+Heart rate and Sleep (`status-line-catalog.js` iconPick). Not the items whose drawing shows the
+reading (Weather condition, Moon phase, Sunrise/sunset), City, the batteries, the countdown, or a
+slot with values, which has an Icon row of its own. The row is under its card's More options, but in
+view where it is the dialog's only row. The phone bakes the pick into the slot's line at no byte
+(`slot-icons.js` packed, `status_line.h` STATUS_KIND_DRAWN): the slot keeps its item's own id, which
+says whose slot it is, so its bold, its short forms and a merged alert don't change. Not on aplite.
+_Avoid_: custom icon.
+
 **Countdown alert**:
 An alert that counts down to a time a plugin on the phone serves: a timer's end, an event's
 start, a train's departure. It shows only while its Show when holds, in the first free slot of

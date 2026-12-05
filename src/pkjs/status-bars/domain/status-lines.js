@@ -22,6 +22,7 @@ var pluginText = require('./plugin-value-text.js');
 var appSlots = require('./app-slots.js');
 var skySlots = require('./sky-slots.js');
 var moonItem = require('./moon-item.js');
+var slotIcons = require('./slot-icons.js');
 
 // Slot positions by index, the catalog's slot-context vocabulary.
 var POSITIONS = catalog.SLOT_POSITIONS;
@@ -930,9 +931,12 @@ function packLine(line, payload, settings, env, alerts, bake) {
     // packs as (slot-text.js wireKind) and its glyph (iconFor).
     var kind = slotText.wireKind(code, item, settings, env);
     var icon = iconFor(code, item, payload, settings, env, bake, key);
+    // The item's Icon pick, which the slot draws in place of its icon: a text slot's in its kind
+    // byte, a live slot's in its icon byte (slot-icons.js packed).
+    var head = slotIcons.packed(kind, icon, slotIcons.pickOf(code, settings, env));
     if (!catalog.kindHasText(kind)) {
       // The watch draws a live kind from its own readings: no bytes.
-      bytes.push(kind, icon, 0);
+      bytes.push(head.kind, head.icon, 0);
     } else {
       // A day-max kind's pick (null for every other kind), read once: the text
       // and the wind arrow below must judge the same peak.
@@ -965,7 +969,7 @@ function packLine(line, payload, settings, env, alerts, bake) {
       // the byte before measuring or drawing the text.
       var dirByte = directionSentinel(code, payload, settings, env, text, dayMax);
       if (dirByte && valueBytes.length < textCap(s)) { valueBytes.push(dirByte); }
-      bytes.push(kind, icon, valueBytes.length);
+      bytes.push(head.kind, head.icon, valueBytes.length);
       for (var b = 0; b < valueBytes.length; b++) { bytes.push(valueBytes[b]); }
       // An edge slot's weather condition at the middle's room: its name with the short form
       // after it (slot-text.js conditionText). Not on a known aplite, whose lean row reads one
