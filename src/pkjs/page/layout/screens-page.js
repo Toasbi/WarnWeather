@@ -963,14 +963,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.se-grip.off{cursor:default}'
         // The name and its controls are spaced by margins, as gap would space them, for the WebViews
         // before Chrome 84 and iOS 14.5, whose flex boxes drop gap. A margin of 3px over and under
-        // each keeps 6px between the name and the controls that go under it; the first control
-        // keeps 10px from the name beside it, and the controls 6px from each other.
+        // each keeps 6px between the name and the controls that go under it; the name keeps 10px
+        // from the controls beside it (a row without controls gives it the whole width), and the
+        // controls 6px from each other. The controls that go under the name start where it does.
         + '.se-mid{min-width:0;min-height:52px;display:flex;flex-wrap:wrap;align-items:center;padding:5px 0}'
-        + '.se-name{flex:1 1 auto;min-width:0;margin:3px 0;font:600 14px Inter,system-ui,sans-serif;color:var(--lbl);'
+        + '.se-name{flex:1 1 auto;min-width:0;margin:3px 10px 3px 0;font:600 14px Inter,system-ui,sans-serif;color:var(--lbl);'
         + 'word-wrap:break-word;overflow-wrap:anywhere}'
+        + '.se-name:last-child{margin-right:0}'
         + '.se-ctl{flex:0 1 auto;min-width:0;max-width:100%;display:flex;margin:3px 0 3px auto}'
-        + '.se-ctl>*{margin-left:6px}'
-        + '.se-ctl>:first-child{margin-left:10px}'
+        + '.se-ctl>*+*{margin-left:6px}'
         + '.se-ctl .sel-wrap{flex:0 1 auto;min-width:0}'
         + '.se-x{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:none;background:none;'
         + 'color:var(--muted);cursor:pointer}'
