@@ -24,7 +24,8 @@
  *   notice's warning, nothing render-relevant changed, no Force toggle) means
  *   "I saw it, I'm not fixing it now", and forcing a doomed retry would just
  *   re-raise the notice the user OK'd.
- * - clearNotice pushes the watch's overlay clear for an OK'd error notice.
+ * - clearNotice pushes the watch's overlay line again for an OK'd error notice
+ *   (the line still due, often none).
  *   It simply carries hadWatchNotice: the scheduler already owns the
  *   forceFetch-over-clearNotice precedence (channel-scheduler.js runs the
  *   clear only when no fetch is forced — a successful forced fetch clears

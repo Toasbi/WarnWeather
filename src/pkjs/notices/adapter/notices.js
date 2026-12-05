@@ -139,12 +139,18 @@ function list() {
 }
 
 /**
+ * The line the watch's overlay shows: the newest error notice's. While the watch may still show
+ * its forecast (fetch-cycle.js watchMayShowForecast), a `whenStale` notice's line is held back,
+ * so it never covers that forecast.
+ * @param {boolean} [forecastFresh] Whether the watch may still show its forecast.
  * @returns {string} The newest error notice's watch string, or '' when none.
  */
-function watchText() {
+function watchText(forecastFresh) {
     var l = readList();
     for (var i = l.length - 1; i >= 0; i--) {
-        if (l[i].type === 'error' && l[i].watch) { return l[i].watch; }
+        if (l[i].type === 'error' && l[i].watch && !(forecastFresh === true && l[i].whenStale === true)) {
+            return l[i].watch;
+        }
     }
     return '';
 }

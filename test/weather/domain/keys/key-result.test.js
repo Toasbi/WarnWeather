@@ -42,13 +42,19 @@ function mockStorage() {
 }
 
 /**
- * The stored map, parsed.
+ * The stored map, parsed, without the time each answer came (a number on each entry: its own
+ * test, below).
  * @param {Object} store The mock's store.
  * @returns {?Object} The map.
  */
 function mapIn(store) {
   const raw = store[KEYS.KEY_RESULTS_KEY];
-  return raw ? JSON.parse(raw) : null;
+  const map = raw ? JSON.parse(raw) : null;
+  Object.keys(map || {}).forEach((id) => {
+    assert.equal(typeof map[id].at, 'number', id + ': when the answer came');
+    delete map[id].at;
+  });
+  return map;
 }
 
 test.afterEach(() => { delete global.localStorage; });
@@ -141,11 +147,30 @@ test('verdictOf: the source\'s entry, for this exact key, when it says something
     assert.equal(keyResult.verdictOf(r, 'rainbowkey', hash), null, String(r)));
 });
 
-test('what record writes, verdictOf reads back', () => {
+test('what record writes, verdictOf reads back', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 5000 });
   const { store } = mockStorage();
   keyResultsStore.record('yandex', 'ydx-5555', 403);
   assert.deepEqual(keyResult.verdictOf(store[KEYS.KEY_RESULTS_KEY], 'yandex', fingerprint(' ydx-5555 ')),
-    { state: 'rejected', status: 403 });
+    { state: 'rejected', status: 403, at: 5000 });
+});
+
+test('record: when the answer came, kept while the source says the same of the key', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  const { store } = mockStorage();
+  const atOf = () => JSON.parse(store[KEYS.KEY_RESULTS_KEY]).openweathermap.at;
+  keyResultsStore.record('openweathermap', 'owm-1', 401);
+  assert.equal(atOf(), 1000);
+  t.mock.timers.tick(500);
+  keyResultsStore.record('openweathermap', 'owm-1', 401);
+  assert.equal(atOf(), 1000, 'refused again: the first refusal\'s time');
+  keyResultsStore.record('openweathermap', 'owm-2', 401);
+  assert.equal(atOf(), 1500, 'another key refused: its own time');
+  t.mock.timers.tick(500);
+  keyResultsStore.record('openweathermap', 'owm-2', 200);
+  assert.equal(atOf(), 2000, 'another answer');
+  assert.equal(keyResult.verdictOf(JSON.stringify({ openweathermap: { keyHash: fingerprint('k'), status: 401 } }),
+    'openweathermap', fingerprint('k')).at, undefined, 'an answer from before answers kept their time');
 });
 
 test('record over a corrupt stored map starts a fresh map, so the answer is not lost', () => {
@@ -155,8 +180,8 @@ test('record over a corrupt stored map starts a fresh map, so the answer is not 
     const { store } = mockStorage();
     store[KEYS.KEY_RESULTS_KEY] = corrupt;
     keyResultsStore.record('openweathermap', 'k', 401);
-    assert.deepEqual(keyResult.verdictOf(store[KEYS.KEY_RESULTS_KEY], 'openweathermap', fingerprint('k')),
-      { state: 'rejected', status: 401 }, corrupt);
+    assert.deepEqual(keyResult.verdictOf(store[KEYS.KEY_RESULTS_KEY], 'openweathermap', fingerprint('k')).state,
+      'rejected', corrupt);
   });
 });
 

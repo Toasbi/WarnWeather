@@ -57,11 +57,54 @@ test('the page is handed the warnings, and OK on a notice\'s warning takes its l
   assert.deepEqual(next.map((w) => [w.id, w.seen === true]), [['noAnswer:server', true]], 'under Seen');
 });
 
+/** The phone refused its location: a notice from half an hour ago, its line held back on a fresh forecast. */
+const LOCATION = { key: 'location', type: 'error', reason: 'refused', html: '', watch: 'No location access',
+  whenStale: true, since: HARNESS_NOW - HOUR * 500 };
+
+/**
+ * The NOTICE_TEXTs sent after a save with this word, the forecast fresh or 13 hours old.
+ * @param {Object} t The test context. @param {string} ack warningsAck.
+ * @param {boolean} fresh Whether the watch may still show its forecast.
+ * @returns {string[]} The lines sent.
+ */
+function linesAfter(t, ack, fresh) {
+  const h = bootIndex(t, { store: {
+    [KEYS.NOTICES_KEY]: JSON.stringify([SERVER, LOCATION]),
+    [KEYS.LAST_SENT_NOTICE_KEY]: JSON.stringify({ NOTICE_TEXT: fresh ? SERVER.watch : LOCATION.watch }),
+    [KEYS.LAST_FETCH_SUCCESS_KEY]: JSON.stringify({ time: new Date(HARNESS_NOW - (fresh ? 1 : 13) * HOUR * 1000)
+      .toISOString(), name: 'Berlin' }),
+    // A stale forecast's refresh waits out the provider's Retry-After: no fetch ends the notices.
+    [KEYS.LAST_FETCH_ATTEMPT_KEY]: JSON.stringify({ time: new Date(HARNESS_NOW).toISOString(),
+      error: { stage: 'provider_data', code: 'status_503', retryAfterMs: HOUR * 1000 } }),
+    [KEYS.FETCH_ATTEMPT_KEY]: '1'
+  } });
+  const opened = [];
+  global.Pebble.openURL = (url) => { opened.push(url); };
+  h.start();
+  h.advance(5000);
+  h.listeners.showConfiguration({});
+  assert.deepEqual(userDataOf(opened[0]).warnings.map((w) => w.id), ['location', 'noAnswer:server']);
+  const before = h.sends.length;
+  h.saveSettings({ warningsAck: ack });
+  h.advance(5000);
+  return h.sends.slice(before).filter((dict) => 'NOTICE_TEXT' in dict).map((dict) => dict.NOTICE_TEXT);
+}
+
+test('OK on one notice\'s warning leaves the line still due on the watch', (t) => {
+  assert.deepEqual(linesAfter(t, 'location=s', true), [], 'the server\'s line stays: the location\'s never showed');
+  assert.deepEqual(linesAfter(t, 'noAnswer:server=s', true), [''],
+    'the location\'s line stays back while the forecast is fresh');
+  assert.deepEqual(linesAfter(t, 'noAnswer:server=s', false), [],
+    'on a stale forecast the location\'s line was the one shown, and stays');
+  assert.deepEqual(linesAfter(t, 'location=s', false), ['Open-Meteo down'], 'the server\'s line comes back');
+});
+
 test('a save without the list\'s word changes nothing, and a key that leaves -- on the watch can\'t be hidden', (t) => {
   const { h, opened } = boot(t, { provider: 'openweathermap', owmApiKey: '' });
   h.listeners.showConfiguration({});
-  assert.deepEqual(userDataOf(opened[0]).warnings.map((w) => w.id).sort(), ['keyMissing:owmApiKey',
-    'noAnswer:server']);
+  assert.deepEqual(userDataOf(opened[0]).warnings.map((w) => w.id), ['keyMissing:owmApiKey'],
+    'Open-Meteo\'s notice waits: another provider is picked');
+  assert.deepEqual(Object.keys(JSON.parse(h.store[KEYS.WARNINGS_KEY])), ['keyMissing:owmApiKey']);
   const before = h.sends.length;
   h.saveSettings({});
   h.advance(5000);
@@ -73,3 +116,31 @@ test('a save without the list\'s word changes nothing, and a key that leaves -- 
   h.listeners.showConfiguration({});
   assert.ok(userDataOf(opened[2]).warnings.every((w) => !w.hidden), 'a key that leaves -- on the watch can\'t be hidden');
 });
+
+test('on a Pebble app with the page\'s line, OK reaches the phone at once: the line is off the watch, and stays OK\'d on Back',
+  (t) => {
+    const { h, opened } = boot(t);
+    h.listeners.showConfiguration({});
+    const before = h.sends.length;
+    const answers = [];
+    h.listeners.configmessage({ data: { type: 'warningsAck', ack: 'noAnswer:server=s' },
+      respond: (reply) => { answers.push(reply); } });
+    assert.deepEqual(answers, [{ ok: true }]);
+    assert.deepEqual(h.sends.slice(before).filter((dict) => 'NOTICE_TEXT' in dict).map((dict) => dict.NOTICE_TEXT), [''],
+      'the line is off the watch while the page is still open');
+    h.listeners.webviewclosed({ response: '' });
+    h.advance(5000);
+    h.listeners.showConfiguration({});
+    assert.deepEqual(userDataOf(opened[1]).warnings.map((w) => [w.id, w.seen === true]), [['noAnswer:server', true]],
+      'left with Back: still OK\'d');
+
+    // The provider fails again: its notice is back, line and all (notices.js add).
+    h.store[KEYS.NOTICES_KEY] = JSON.stringify([SERVER]);
+    const again = h.sends.length;
+    h.saveSettings({ warningsAck: 'noAnswer:server=s' });
+    h.advance(5000);
+    assert.deepEqual(h.sends.slice(again).filter((dict) => 'NOTICE_TEXT' in dict), [],
+      'the Save return brings the OK again: it counts nothing');
+    assert.deepEqual(JSON.parse(h.store[KEYS.NOTICES_KEY]).map((n) => n.watch), [SERVER.watch],
+      'the line that came back stays');
+  });

@@ -135,10 +135,43 @@ test('the list: its title and ×, the new cards, Seen, and the footer with the h
   assert.equal(none.indexOf('warn-sec'), -1);
 });
 
-test('Show brings each hidden one back under Seen: shown again where the phone hid it, OK\'d where this visit did', () => {
+test('Show brings each hidden one back under Seen, shown again: the line to the phone may have hidden it there too', () => {
   const items = itemsOf([ITEM, Object.assign({}, NOTE, { hidden: true, seen: true })], { [ITEM.id]: 'h' });
-  assert.deepEqual(panel.showAll(items, { [ITEM.id]: 'h' }), { [ITEM.id]: 's', notifications: 'u' });
+  assert.deepEqual(panel.showAll(items, { [ITEM.id]: 'h' }), { [ITEM.id]: 'u', notifications: 'u' });
   assert.deepEqual(panel.withAck({ a: 's' }, 'notifications', 'h'), { a: 's', notifications: 'h' });
+});
+
+test('a warning at the top of the dialog its fix opens, in the dialog\'s words, as long as it holds', () => {
+  const sheet = catalog.editSheet('pluginValue', 'statusTopMid');
+  const items = itemsOf([ITEM, NOTE, KEY]);
+  assert.equal(panel.dialogHtml(items, sheet), '<div class="warn-card warn-in" data-warning="itemGone:statusTopMid:0">'
+    + '<div class="warn-ttl">Apple Inc. isn’t in Stocks anymore</div><div class="warn-body">This slot shows <b>--</b> on '
+    + 'your watch until you select another stock.</div></div>', 'the canvas\'s warn_in_dialog');
+  assert.ok(panel.dialogHtml(items, 'providerKeyOwm').indexOf('data-warning="keyMissing:owmApiKey"') !== -1,
+    'seen ones too: OK only stops a warning counting');
+  assert.equal(panel.dialogHtml(items, 'weatherSources'), '', 'none for another dialog');
+  assert.equal(panel.dialogHtml(items, null), '');
+  const microsoft = Object.assign({}, S, { [catalog.pluginValueKeys('statusTopMid').values]:
+    pluginSlots.formatValues([Object.assign({}, APPLE, { id: 'MSFT', name: 'Microsoft' })]) });
+  assert.equal(panel.dialogHtml(panel.itemsOf([ITEM], microsoft, CTX, {}), sheet), '', 'another stock: it leaves');
+  const amber = panel.itemsOf([{ id: 'noAnswer:server', kind: 'noAnswer', since: at(9, 0), provider: 'DWD' }],
+    { provider: 'dwd' }, { opened: { provider: 'dwd' } }, {});
+  assert.ok(panel.dialogHtml(amber, 'weatherSources').indexOf('<div class="warn-card warn-in amber"') === 0,
+    'in its tone');
+});
+
+test('the tabs holding what the warnings are about get a dot, hidden ones aside', () => {
+  const tabOf = (sheet) => ({ [catalog.editSheet('pluginValue', 'statusTopMid')]: 'statusBars',
+    providerKeyOwm: 'setup' })[sheet] || null;
+  assert.deepEqual(panel.tabDots(itemsOf([ITEM, NOTE, KEY]), tabOf), { statusBars: '1 warning', setup: '1 warning' },
+    'notifications: nothing on the page to set up');
+  const place = { id: 'placeNotFound', kind: 'placeNotFound', since: at(9, 0) };
+  const typed = Object.assign({}, S, { location: 'Atlantis', locationMode: 'manual' });
+  assert.deepEqual(panel.tabDots(panel.itemsOf([place, KEY], typed, { opened: typed, keySources: keySources }, {}),
+    tabOf), { setup: '2 warnings' }, 'a fix on a tab, and one in a dialog of it');
+  assert.deepEqual(panel.tabDots(itemsOf([ITEM, KEY], { [ITEM.id]: 's' }), tabOf),
+    { statusBars: '1 warning', setup: '1 warning' }, 'OK\'d: the dot stays until it is fixed');
+  assert.deepEqual(panel.tabDots(itemsOf([Object.assign({}, NOTE, { hidden: true })]), tabOf), {});
 });
 
 test('the cards take the page\'s note colours for every theme, and none of their own', () => {
@@ -158,6 +191,109 @@ test('the cards take the page\'s note colours for every theme, and none of their
   const own = panel.WARN_CSS.replace(/linear-gradient\(135deg,#FA4A35,#D93A24\);color:#FFFFFF/g, '')
     .replace(/rgba\(0,0,0,0\.\d+\)/g, '');
   assert.equal(/#[0-9a-f]{3,6}\b|rgba?\(/i.test(own), false, 'no colour of its own');
+});
+
+/**
+ * The rules of a style sheet that hold at a screen width, in their order: those outside any
+ * @media and those of each `@media (max-width: Npx)` the width is under.
+ * @param {string} css The style sheet. @param {number} width The screen's width.
+ * @returns {Array<{sel: string[], decls: Object<string, string>}>} Each rule's selectors and
+ *   declarations.
+ */
+function rulesAt(css, width) {
+  const out = [];
+  const body = (text) => {
+    let at = 0;
+    while (at < text.length) {
+      const open = text.indexOf('{', at);
+      if (open === -1) { return; }
+      const head = text.slice(at, open).trim();
+      let depth = 1;
+      let end = open + 1;
+      while (depth) { depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0; end++; }
+      const inner = text.slice(open + 1, end - 1);
+      const media = /^@media \(max-width: ?(\d+)px\)$/.exec(head);
+      if (media) { if (width <= Number(media[1])) { body(inner); } }
+      else if (head.charAt(0) !== '@') {
+        const decls = {};
+        inner.split(';').forEach((d) => {
+          const c = d.indexOf(':');
+          if (c > 0) { decls[d.slice(0, c).trim()] = d.slice(c + 1).trim(); }
+        });
+        out.push({ sel: head.replace(/\/\*[\s\S]*?\*\//g, '').split(',').map((s) => s.trim()), decls: decls });
+      }
+      at = end;
+    }
+  };
+  body(css.replace(/\/\*[\s\S]*?\*\//g, ''));
+  return out;
+}
+
+/**
+ * @param {Array<Object>} rules rulesAt's. @param {string} sel A selector. @param {string} prop A property.
+ * @returns {?string} The last value the rules give it there, or null.
+ */
+function declOf(rules, sel, prop) {
+  let value = null;
+  rules.forEach((r) => { if (r.sel.indexOf(sel) !== -1 && r.decls[prop] !== undefined) { value = r.decls[prop]; } });
+  return value;
+}
+
+/**
+ * @param {?string} value A length, or a box shorthand. @param {number} side Its side (0 top, 1 right, 3 left).
+ * @returns {number} The side's pixels.
+ */
+function px(value, side) {
+  const parts = String(value).split(/\s+/).map(parseFloat);
+  const four = [parts[0], parts[1] === undefined ? parts[0] : parts[1], parts[2] === undefined ? parts[0] : parts[2],
+    parts[3] === undefined ? (parts[1] === undefined ? parts[0] : parts[1]) : parts[3]];
+  return four[side];
+}
+
+test('the header holds the title, the bell, the mug, the warnings icon, Revert and Save, from 320 px', () => {
+  const root = path.join(__dirname, '..', '..', '..', 'src', 'pkjs');
+  const shell = fs.readFileSync(path.join(root, 'config-ui', 'lib', 'shell.html'), 'utf8');
+  const css = /<style>([\s\S]*?)<\/style>/.exec(shell)[1];
+  const bell = Number(/#newsHint \{[^}]*width: (\d+)px/.exec(fs.readFileSync(path.join(root, 'page', 'notices',
+    'news.js'), 'utf8'))[1]);
+  const mug = Number(/#bmcHint \{[^}]*width: (\d+)px/.exec(fs.readFileSync(path.join(root, 'page', 'settings',
+    'support.js'), 'utf8'))[1]);
+  // Measured in Chromium: "WarnWeather" in the title's face is 6.56 times its font size wide, and
+  // Save's label 34 px. Each icon's own rule says 10 px from the one before, unless shell.html's
+  // narrower screens say less.
+  const TITLE_PER_PX = 6.56;
+  const SAVE_LABEL = 34;
+  [320, 340, 349, 350, 360, 374, 375, 390, 393, 412, 419, 420, 430].forEach((width) => {
+    const rules = rulesAt(css, width);
+    const own = rulesAt(panel.WARN_CSS.replace(/\{/g, ' {').replace(/@media \(max-width:(\d+)px\) \{/g,
+      '@media (max-width: $1px) {'), width);
+    const gap = (sel) => {
+      const narrow = declOf(rules, '.hdr ' + sel, 'margin-left');
+      return narrow === null ? 10 : px(narrow, 0);
+    };
+    const pad = declOf(rules, '.hdr', 'padding-left') !== null ? px(declOf(rules, '.hdr', 'padding-left'), 0)
+      : px(declOf(rules, '.hdr', 'padding'), 3);
+    const title = TITLE_PER_PX * px(declOf(rules, '.hdr h1', 'font-size'), 0);
+    const icons = bell + gap('#newsHint') + mug + gap('#bmcHint') + px(declOf(own, '#warnHint', 'width'), 0)
+      + gap('#warnHint');
+    const room = px(declOf(rules, '.hdr-acts', 'margin-left'), 0);
+    const revert = px(declOf(rules, '.revertBtn', 'width'), 0) + px(declOf(rules, '.revertBtn', 'margin-right'), 0);
+    const save = 2 * px(declOf(rules, '.saveBtn', 'padding'), 1) + SAVE_LABEL;
+    const need = 2 * pad + title + icons + room + revert + save;
+    assert.ok(need <= width, width + ' px: ' + Math.ceil(need) + ' px needed');
+    // The count reaches past the icon by its offset and its 2 px ring: never onto Revert.
+    assert.ok(-px(declOf(own, '#warnHint .warn-cnt', 'right'), 0) + 2 <= room, width + ' px: the count clears Revert');
+  });
+  assert.match(declOf(rulesAt(css, 320), '.hdr h1', 'text-overflow'), /ellipsis/, 'a font wider than measured: the title gives way');
+});
+
+test('a card\'s title breaks a long name without spaces, so its time stays in the card', () => {
+  const own = rulesAt(panel.WARN_CSS.replace(/\{/g, ' {'), 320);
+  assert.equal(declOf(own, '.warn-ttl', 'min-width'), '0', 'it may grow narrower than its longest word');
+  assert.equal(declOf(own, '.warn-ttl', 'overflow-wrap'), 'anywhere', 'and breaks inside it');
+  assert.equal(declOf(own, '.warn-head', 'display'), 'flex');
+  assert.equal(declOf(own, '.warn-time', 'margin-left'), '10px', 'the time keeps apart from it');
+  assert.equal(/[{;]gap:/.test(panel.WARN_CSS), false, 'margins, not flex gap, which old Android WebViews don\'t lay out');
 });
 
 /**
@@ -232,7 +368,7 @@ test('the page: Don\'t show again hides one, the footer counts it, and Show brin
   assert.equal(html.indexOf('data-warning="notifications"'), -1);
   assert.ok(html.indexOf('Nothing needs fixing.') !== -1 && html.indexOf('Hidden for good: 1.') !== -1);
   tap(list(), { 'data-warn-show': '1' });
-  assert.equal(p.S.warningsAck, 'notifications=s');
+  assert.equal(p.S.warningsAck, 'notifications=u');
   inOrder(list().children[0].innerHTML, ['<div class="warn-sec">Seen</div>', 'data-warning="notifications"']);
   tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
   tap(list(), { 'data-warn-close': '1' });
@@ -281,6 +417,97 @@ test('the page: Allow now has the Calendar read, so the Pebble app asks; its OK 
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(list().children[0].innerHTML.indexOf('Calendar'), -1, 'allowed: it leaves');
   assert.ok(list().children[0].innerHTML.indexOf('Nothing needs fixing.') !== -1);
+});
+
+/**
+ * A Pebble app that gives the page its line to the phone (from 2.0.0): its pings answered at once,
+ * each other message kept with its answer for the test to give.
+ * @param {Object} p The page.
+ * @returns {Array<{message: Object, answer: function(*): void}>} The messages sent, in order.
+ */
+function lineOf(p) {
+  const sent = [];
+  p.window.setInterval = setInterval;
+  p.window.clearInterval = clearInterval;
+  p.window.Pebble = { sendMessage: (target, message) => {
+    if (message.type === 'ping') { return Promise.resolve({ ok: true }); }
+    return new Promise((resolve) => { sent.push({ message: message, answer: resolve }); });
+  } };
+  return sent;
+}
+
+/** @returns {Promise<void>} Once the promises settled so far have run their callbacks. */
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+/** @param {Object} value An object the page made. @returns {Object} It, as this realm's. */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test('the page: where it has its line, OK and Show reach the phone at once, and Revert leaves what the phone took',
+  async () => {
+    const { p, icon, list } = page([ITEM, NOTE]);
+    const sent = lineOf(p);
+    icon.onclick();
+    tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+    await settled();
+    assert.deepEqual(sent.map((s) => plain(s.message)), [{ type: 'warningsAck', ack: ITEM.id + '=s' }]);
+    assert.equal(p.S.warningsAck, ITEM.id + '=s', 'and the Save return still carries it');
+    sent[0].answer({ ok: true });
+    await settled();
+    tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
+    await settled();
+    assert.deepEqual(plain(sent[1].message), { type: 'warningsAck', ack: 'itemGone:statusTopMid:0=s~notifications=h' },
+      'every word of the visit: one lost is made good by the next');
+    p.revert();
+    assert.equal(p.S.warningsAck, '');
+    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">1</span>') !== -1, 'one new');
+    inOrder(list().children[0].innerHTML, ['data-warning="notifications"', '<div class="warn-sec">Seen</div>',
+      'data-warning="' + ITEM.id + '"']);
+    assert.ok(list().children[0].innerHTML.indexOf('Hidden for good') === -1,
+      'the phone took the OK, which stays under Seen; it never answered Don\'t show again, which went with Revert');
+    tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
+    await settled();
+    assert.equal(p.S.warningsAck, 'itemGone:statusTopMid:0=s~notifications=h', 'what the phone took rides again');
+  });
+
+test('the page: without the line (an older Pebble app), OK waits for the Save return', async () => {
+  const { p, icon, list } = page([ITEM]);
+  p.window.Pebble = {};
+  icon.onclick();
+  tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  await settled();
+  assert.equal(p.S.warningsAck, ITEM.id + '=s');
+  p.revert();
+  assert.equal(icon.className, 'new open', 'Revert takes it back');
+});
+
+test('the page: the warning at the top of the dialog its fix opens, gone once fixed there', () => {
+  const { p, icon, list } = page([Object.assign({}, KEY, { seen: false })]);
+  icon.onclick();
+  tap(list(), { 'data-warn-sheet': 'providerKeyOwm' });
+  const html = p.modal.innerHTML;
+  const card = html.indexOf('<div class="warn-card warn-in" data-warning="keyMissing:owmApiKey"><div class="warn-ttl">'
+    + 'OpenWeatherMap has no API key</div><div class="warn-body">Without one, the watch gets no forecast.</div></div>');
+  assert.ok(card !== -1, 'at the dialog\'s top');
+  assert.ok(card > html.indexOf('<div class="ssel-list esheet">') && card < html.indexOf('<div class="card'),
+    'above its first card');
+  p.typeText('owmApiKey', 'abc123', 'modal');
+  p.doneDialog();
+  p.openEditSheet('providerKeyOwm');
+  assert.ok(p.modal.innerHTML.indexOf('id="esheet-ttl-providerKeyOwm"') !== -1);
+  assert.equal(p.modal.innerHTML.indexOf('warn-in'), -1, 'a key typed: it left by itself');
+});
+
+test('the page: the tab holding what to fix keeps its dot, OK\'d or not, until it is fixed', () => {
+  const { p, icon, list } = page([ITEM], { provider: 'dwd' });
+  const status = () => /<button class="tab[^"]*" data-tab="watch"[^>]*>[\s\S]*?<\/button>/.exec(p.tabs.innerHTML)[0];
+  assert.ok(status().indexOf('tab-dot') !== -1, 'the slot\'s tab');
+  assert.ok(status().indexOf('aria-label="Status bars (1 warning)"') !== -1, status());
+  assert.equal((p.tabs.innerHTML.match(/tab-dot/g) || []).length, 1, 'that tab only');
+  icon.onclick();
+  tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  assert.ok(status().indexOf('tab-dot') !== -1, 'OK\'d: still to fix');
+  assert.equal(page([ITEM], { provider: 'dwd', statusTopMid: 'empty' }).p.tabs.innerHTML.indexOf('tab-dot'), -1,
+    'the slot holds no value now: nothing to fix');
 });
 
 test('the page: Back closes the list, as its × does', async () => {

@@ -10,9 +10,10 @@
 // Pebble app. Never for a setting that leaves -- on the watch.
 //
 // What the page tells the phone of the warnings (OK, Don't show again, Show) rides the Save
-// return as the hidden setting warningsAck, written and read here (formatAck, parseAck): the
-// page's line to the phone is there from Pebble app 2.0.0 only, and OK should stick wherever
-// the page opens.
+// return as the hidden setting warningsAck, written and read here (formatAck, parseAck), and
+// from Pebble app 2.0.0 the page's line to the phone too, as each is tapped
+// (page/notices/warnings-panel.js): the line isn't there on older ones, and OK should stick
+// wherever the page opens.
 //
 // present() also says whether a warning still holds under the settings the page has now: a key
 // typed in, another provider picked, another value in the slot, the countdown removed. One that
@@ -211,19 +212,33 @@
     }
 
     /**
-     * The state of a keyed source's key: missing (blank), rejected (the source's last answer to
-     * this exact key, key-result.js), else ok or untested.
+     * A keyed source's key as the phone's answers have it: missing (blank), rejected or ok (the
+     * source's last answer to this exact key, key-result.js, with when it came where the answers
+     * keep it), else untested.
+     * @param {{keyField: string}} source The source (page/weather/keys/key-sources.js).
+     * @param {string} id Its id: the picker's value, which the phone keeps its answers by.
+     * @param {?Object} S Settings. @param {?string} keyResults The answers as stored.
+     * @returns {{state: string, at: (number|undefined)}} state 'missing', 'rejected', 'ok' or
+     *   'untested'; at, epoch milliseconds.
+     */
+    function keyVerdict(source, id, S, keyResults) {
+        var key = trimmed((S || {})[source.keyField]);
+        var verdict;
+        if (!key) { return { state: 'missing' }; }
+        verdict = keyResult.verdictOf(keyResults, id, keyFingerprint.fingerprint(key));
+        if (!verdict) { return { state: 'untested' }; }
+        return typeof verdict.at === 'number' ? { state: verdict.state, at: verdict.at } : { state: verdict.state };
+    }
+
+    /**
+     * The state of a keyed source's key (keyVerdict).
      * @param {{keyField: string}} source The source (page/weather/keys/key-sources.js).
      * @param {string} id Its id: the picker's value, which the phone keeps its answers by.
      * @param {?Object} S Settings. @param {?string} keyResults The answers as stored.
      * @returns {string} 'missing', 'rejected', 'ok' or 'untested'.
      */
     function keyState(source, id, S, keyResults) {
-        var key = trimmed((S || {})[source.keyField]);
-        var verdict;
-        if (!key) { return 'missing'; }
-        verdict = keyResult.verdictOf(keyResults, id, keyFingerprint.fingerprint(key));
-        return verdict ? verdict.state : 'untested';
+        return keyVerdict(source, id, S, keyResults).state;
     }
 
     /**
@@ -336,13 +351,17 @@
         return !opened || (S || {}).provider === opened.provider;
     }
 
+    /** How a slot's warning says what the watch shows, in the slot's own dialog (present: here). */
+    var THIS_SLOT = 'This slot shows <b>--</b> on your watch';
+
     var PLACE_FIX = { label: 'Enter a place', tab: 'setup' };
     var PROVIDER_FIX = { label: 'Select another provider', sheet: 'weatherSources' };
 
     // What each kind says (TEXTS), under the settings the page has now: null where it no longer
     // holds. Each is handed the warning, the settings, and the context (present).
     var LOCATION = {
-        refused: { title: 'Location isn’t allowed', fix: shieldFix('it') + ' Or enter a place instead.' },
+        refused: { title: 'Location isn’t allowed', fix: shieldFix('it') + ' Also, in your phone’s settings, set '
+            + 'the Pebble app’s location access to Allow all the time. Or enter a place instead.' },
         off: { title: 'Your phone has no location', fix: 'Turn on location, and in your phone’s settings, set the '
             + 'Pebble app’s location access to Allow all the time. Or enter a place instead.' },
         timeout: { title: 'Your phone couldn’t find its location', fix: 'WarnWeather tries again at the next '
@@ -403,6 +422,7 @@
             if (!value) { return null; }
             return { title: esc(value.pluginName || 'The plugin') + ' isn’t on your phone anymore',
                 body: placeOf(S, w.slot) + ' shows <b>--</b> until you install it again or remove its value.',
+                here: THIS_SLOT + ' until you install it again or remove its value.',
                 fix: { label: 'Edit slot', sheet: catalog.editSheet('pluginValue', w.slot) } };
         },
         itemGone: function (w, S, c) {
@@ -412,13 +432,15 @@
             return { title: (value.name ? esc(value.name) : 'The ' + esc(noun) + ' you selected') + ' isn’t in '
                 + esc(value.pluginName || 'its plugin') + ' anymore',
                 body: placeOf(S, w.slot) + ' shows <b>--</b> until you select another ' + esc(noun) + '.',
+                here: THIS_SLOT + ' until you select another ' + esc(noun) + '.',
                 fix: { label: 'Select another ' + esc(noun), sheet: catalog.editSheet('pluginValue', w.slot) } };
         },
         pluginRefused: function (w, S, c) {
             var value = slotHolds(w, S, c);
             if (!value) { return null; }
             return { title: 'WarnWeather can’t read ' + esc(value.pluginName || 'this plugin'),
-                body: placeOf(S, w.slot) + ' shows <b>--</b>. ' + shieldFix('it'), fix: null };
+                body: placeOf(S, w.slot) + ' shows <b>--</b>. ' + shieldFix('it'), fix: null,
+                at: { sheet: catalog.editSheet('pluginValue', w.slot) } };
         },
         countdownGone: function (w, S) {
             var countdown = keptCountdown(S, w.countdown);
@@ -432,20 +454,22 @@
             var state = countdown && c.calendar ? c.calendar(w.countdown) || w.state : w.state;
             var calendar = Boolean(countdown) && countdown.kind.permission === 'Calendar';
             var askable = calendar && state === 'prompt' && c.canAsk === true;
+            var at;
             var lead;
             if (!countdown || state === 'granted') { return null; }
+            at = { sheet: countdownSheet(countdown) };
             if (!calendar) {
                 return { title: 'WarnWeather can’t read ' + esc(countdown.kind.name), body: 'The '
-                    + esc(countdown.kind.name) + ' countdown doesn’t show. ' + shieldFix('it'), fix: null };
+                    + esc(countdown.kind.name) + ' countdown doesn’t show. ' + shieldFix('it'), fix: null, at: at };
             }
             lead = 'The Calendar countdown can’t read your events, so it doesn’t show. ';
             if (askable) {
                 return { title: 'Calendar isn’t allowed yet', body: lead + 'To allow it, tap Allow now. The Pebble app '
-                    + 'then asks you at the bottom of this screen.', fix: null, allow: true };
+                    + 'then asks you at the bottom of this screen.', fix: null, allow: true, at: at };
             }
             return { title: 'Calendar isn’t allowed', body: lead + (state === 'denied' ? 'You said no before. ' : '')
                 + 'To allow it, tap ' + SHIELD + ' at the top of this screen, select Allow next to Read your calendar, '
-                + 'and then tap Save.', fix: null };
+                + 'and then tap Save.', fix: null, at: at };
         },
         notifications: function () {
             return { title: 'Notifications aren’t allowed', body: 'News about an update can’t show on your watch. You '
@@ -461,10 +485,10 @@
      * @returns {?Object} Its text, or null where it no longer holds.
      */
     function keyText(w, S, c, state) {
-        var keyed = keyedSource(c.keySources, w.picker, w.source);
+        var keyed = keyUser(w, S, c);
         var now;
-        if (!keyed || (S || {})[w.picker] !== w.source || (w.picker === 'radarProvider' && !radarOn(S))) { return null; }
-        now = c.keyState ? c.keyState(keyed.source, w.source, S) : keyState(keyed.source, w.source, S, c.keyResults);
+        if (!keyed) { return null; }
+        now = c.keyState ? c.keyState(keyed.source, keyed.id, S) : keyState(keyed.source, keyed.id, S, c.keyResults);
         if (now !== state) { return null; }
         if (state === 'missing') {
             return { title: esc(keyed.source.name) + ' has no API key', body: 'Without one, ' + keyed.table.outcome + '.'
@@ -473,6 +497,29 @@
         return { title: esc(keyed.source.name) + ' rejected the API key', body: 'Until it accepts a key, '
             + keyed.table.outcome + '.' + (w.watch ? ' ' + watchLine(w) : ''),
             fix: { label: 'Edit key', sheet: keySheetOf(keyed.source, S) } };
+    }
+
+    /**
+     * The keyed source that uses a key's warning's key under the settings now: the warning's own
+     * picker's while it still picks a source with that key, else the other picker's (Tomorrow.io's
+     * key serves the forecast and the radar), the radar's only while it is on.
+     * @param {{picker: string, source: string}} w A key's warning. @param {?Object} S Settings.
+     * @param {Object} c The context: keySources (page/weather/keys/key-sources.js).
+     * @returns {?{id: string, table: Object, source: Object}} The source, its id (the picker's
+     *   value) and its picker's table; null where no picker uses the key now.
+     */
+    function keyUser(w, S, c) {
+        var own = keyedSource(c.keySources, w.picker, w.source);
+        var found = null;
+        if (!own) { return null; }
+        [w.picker, w.picker === 'provider' ? 'radarProvider' : 'provider'].forEach(function (picker) {
+            var id = (S || {})[picker];
+            var keyed = found ? null : keyedSource(c.keySources, picker, id);
+            if (keyed && keyed.source.keyField === own.source.keyField && (picker !== 'radarProvider' || radarOn(S))) {
+                found = { id: id, table: keyed.table, source: keyed.source };
+            }
+        });
+        return found;
     }
 
     /**
@@ -487,10 +534,17 @@
     }
 
     /**
+     * @param {Object} countdown A countdown. @returns {string} Its dialog's sheet id.
+     */
+    function countdownSheet(countdown) {
+        return 'countdown:' + countdownSettings.keyOf(countdown.kind.id);
+    }
+
+    /**
      * @param {Object} countdown A countdown. @returns {Object} Its fix: its dialog.
      */
     function countdownFix(countdown) {
-        return { label: 'Edit countdown', sheet: 'countdown:' + countdownSettings.keyOf(countdown.kind.id) };
+        return { label: 'Edit countdown', sheet: countdownSheet(countdown) };
     }
 
     /**
@@ -502,18 +556,25 @@
      *   keyState (a key's state as the page knows it, in place of keyState's), calendar (a
      *   countdown's permission as the page knows it now: 'granted', 'prompt', 'denied' or null),
      *   canAsk (whether Allow now can have the Pebble app ask: the page has a line to the phone).
-     * @returns {?{title: string, body: string, tone: string, hide: boolean, fix: ?Object,
-     *   allow: boolean}} The title and the body (HTML; bold for what the watch shows, SHIELD where
-     *   the Pebble app's shield goes), the tone, whether it offers Don't show again, its fix
-     *   ({label, sheet} or {label, tab}) and Allow now. Null for a warning that no longer holds,
-     *   and for a kind this page doesn't know.
+     * @returns {?{title: string, body: string, here: string, tone: string, hide: boolean,
+     *   fix: ?Object, allow: boolean, at: ?Object}} The title and the body (HTML; bold for what the
+     *   watch shows, SHIELD where the Pebble app's shield goes), the body as the dialog its fix
+     *   opens says it (here: a slot's speaks of this slot), the tone, whether it offers Don't show
+     *   again, its fix ({label, sheet} or {label, tab}), Allow now, and where the page sets up
+     *   what it is about (at: {sheet} a dialog, or {tab}): its fix's dialog or tab, else the
+     *   dialog of the slot or the countdown it is of; null where the page has nothing of it (a
+     *   permission of the Pebble app's, a limit). Null for a warning that no longer holds, and for
+     *   a kind this page doesn't know.
      */
     function present(warning, S, ctx) {
         var kind = warning ? kindOfId(warning.id) : null;
         var text = kind && warning.kind === kind ? TEXTS[kind](warning, S, ctx || {}) : null;
+        var fix;
         if (!text) { return null; }
-        return { title: text.title, body: text.body, tone: KINDS[kind].tone, hide: Boolean(KINDS[kind].hide),
-            fix: text.fix || null, allow: text.allow === true };
+        fix = text.fix || null;
+        return { title: text.title, body: text.body, here: text.here || text.body, tone: KINDS[kind].tone,
+            hide: Boolean(KINDS[kind].hide), fix: fix, allow: text.allow === true,
+            at: text.at || (fix && fix.sheet ? { sheet: fix.sheet } : fix && fix.tab ? { tab: fix.tab } : null) };
     }
 
     var api = {
@@ -527,6 +588,7 @@
         stateOf: stateOf,
         whenText: whenText,
         keyState: keyState,
+        keyVerdict: keyVerdict,
         present: present
     };
 

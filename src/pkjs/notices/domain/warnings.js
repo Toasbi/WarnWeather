@@ -1,18 +1,28 @@
 // src/pkjs/notices/domain/warnings.js — ES5, watch runtime. The warnings the settings page lists:
 // what keeps the watch from showing what the user set up, derived from what the phone already
-// knows as the page opens (derive), never kept as such. Only a small record of each is kept
-// (track: when it came, whether the user saw it and whether they hid it), so a warning that no
-// longer derives is fixed: it leaves the list by itself, and its record goes.
+// knows as the page opens (assess), never kept as such. Only a small record of each is kept
+// (track: when it came, whether the user saw it and whether they hid it), so a warning the facts
+// say is fixed leaves the list by itself, and its record goes. Where a fact isn't known as the
+// page opens (the Pebble app hasn't answered on a permission yet, the last read failed in
+// another way, the place wasn't looked up again yet, the watch isn't known), the record stays,
+// unlisted, so a warning the user OK'd or hid doesn't come back new (assess's carry).
 //
 // What each says, and when it no longer holds on the page, is warning-texts.js'. A warning carries
 // codes and references only: its kind, the slot and the place of its value there, the countdown,
 // the key's picker and source, the weather provider's name (WarnWeather's own words) and the
 // notice's watch line. Never another app's names or values: the page has those in the settings.
+// What the record keeps of what a warning is about (ref: the place typed in, the source a slot's
+// value reads) is a fingerprint (key-fingerprint.js), never the text.
+//
+// When it came: a notice's time, the key's answer, the read that found it, LocationIQ's answer,
+// else the open that found it. A notice that came again, or a key refused again (another key),
+// is new again; another place, or another source in the slot, is another warning.
 //
 // The phone's notices (notices/adapter/notices.js: no location, the provider's failures) are
 // warnings too, each by its key; OK on one takes its line off the watch (acknowledge hands the
-// keys back). The auth notice of the weather provider joins its key's
-// warning where there is one.
+// keys back). The auth notice of the weather provider joins its key's warning where there is
+// one. A provider's notice of another provider than the one picked waits, unlisted: the user
+// switched, and switching back brings it back.
 //
 // The kinds of the first set (warning-texts.js KINDS), from:
 //   - the notices;
@@ -27,7 +37,7 @@
 //     read live, with no record: none of theirs;
 //   - the countdowns that may show (countdown-settings.js wanted), on a watch with countdowns: a
 //     permission the Pebble app waits for (countdown-source.js waitsForPage), a plugin the phone
-//     no longer lists, a last read refused;
+//     no longer lists, a last read refused, and PLUGIN_UNAVAILABLE as for the slots;
 //   - notifications refused (ShowNotifications).
 //
 // Pure (ES5): the adapter (notices/adapter/warnings-store.js) gathers the facts and keeps the
@@ -40,6 +50,7 @@ var pluginValues = require('../../status-bars/domain/plugin-values.js');
 var pluginReads = require('../../status-bars/domain/plugin-reads.js');
 var countdownSettings = require('../../alerts/domain/countdown-settings.js');
 var platform = require('../../config-ui/lib/platform.js');
+var keyFingerprint = require('../../weather/domain/keys/key-fingerprint.js');
 
 /** The most warnings handed to the page, the newest: each rides its URL. */
 var MAX_SHOWN = 20;
@@ -55,24 +66,38 @@ var NOTICE_KINDS = { location: 'location', coverage: 'coverage', server: 'noAnsw
 var LOCATION_REASONS = { 'No location access': 'refused', 'Location unavailable': 'off',
     'Location not found': 'timeout' };
 
+/** The kinds of the Plugin value slots' warnings, and of the countdowns'. */
+var SLOT_KINDS = ['pluginGone', 'itemGone', 'pluginRefused'];
+var COUNTDOWN_KINDS = ['countdownGone', 'countdownPermission'];
+
+/** A warning's parts that are the phone's own: kept in its record, never handed to the page. */
+var PHONE_PARTS = { notice: true, from: true, ref: true };
+
 /**
  * What the phone knows as the settings page opens, which the warnings come from.
  * @typedef {Object} WarningFacts
  * @property {?Object} settings The settings as stored.
- * @property {?Object} watchInfo Pebble.getActiveWatchInfo().
+ * @property {?Object} watchInfo Pebble.getActiveWatchInfo(): null, or without its platform,
+ *   while the watch isn't known.
  * @property {Array<Object>} notices notices.js list.
- * @property {string} providerName The weather provider's name, for a notice from before notices
- *   named theirs.
+ * @property {string} providerName The weather provider's name: a provider's notice of another
+ *   is skipped, and one from before notices named theirs is its.
  * @property {?string} keyResults The keys' answers as stored (key-result.js).
  * @property {?Object} keySources page/weather/keys/key-sources.js.
- * @property {boolean} placeNotFound Whether the place typed in was not found (location.js).
+ * @property {?{ref: string, notFoundAt: ?number, found: boolean}} place The place typed in (an
+ *   address: null for the phone's location or coordinates): its fingerprint, when LocationIQ
+ *   didn't find it while that answer stands (location.js geocodeNotFoundAt), and whether it found
+ *   it since.
  * @property {{available: boolean, list: string[]}} plugins Whether this Pebble app reads plugins,
  *   and the uuids of those it lists, in lower case ([] where it lists none).
  * @property {Object<string, Object>} pluginReads The Plugin values' read records, by source key.
  * @property {Object<string, Object>} countdownReads The countdowns' read records, by kind.
  * @property {Object<string, string>} countdownWaits Which countdowns wait for a permission:
  *   'prompt' or 'denied', by kind.
- * @property {?string} notifications ShowNotifications as the Pebble app says it, or null.
+ * @property {string[]} countdownUnheard The countdowns whose permission the Pebble app hasn't
+ *   answered yet (countdown-source.js unheardForPage).
+ * @property {?string} notifications ShowNotifications as the Pebble app says it, or null while
+ *   it hasn't.
  */
 
 /**
@@ -84,31 +109,70 @@ function entryOf(map, key) {
 }
 
 /**
- * @param {*} record A read record (plugin-reads.js recordOf), as stored.
- * @param {?string} [source] The key it must be of, or none.
- * @returns {?string} Its code, or null.
+ * @param {*} value A time as kept. @returns {?number} It, a finite number; else null.
  */
-function codeOf(record, source) {
-    if (!record || typeof record !== 'object' || (source && record.source !== source)) { return null; }
-    return pluginReads.codeOf(record.code);
+function timeOf(value) {
+    return typeof value === 'number' && isFinite(value) ? value : null;
 }
 
 /**
- * @param {WarningFacts} facts The facts.
+ * @param {*} record A read record (plugin-reads.js recordOf), as stored.
+ * @param {?string} [source] The key it must be of, or none.
+ * @returns {?{record: Object, code: ?string}} It and its code; null for none.
+ */
+function readOf(record, source) {
+    if (!record || typeof record !== 'object' || (source && record.source !== source)) { return null; }
+    return { record: record, code: pluginReads.codeOf(record.code) };
+}
+
+/**
+ * @param {WarningFacts} facts The facts. @returns {boolean} Whether the watch is known.
+ */
+function watchKnown(facts) {
+    return Boolean(facts.watchInfo && facts.watchInfo.platform);
+}
+
+/**
+ * @param {string[]} carry The ids whose records stay. @param {string[]} kinds Kinds: each one's
+ *   every record stays.
+ * @returns {void}
+ */
+function carryKinds(carry, kinds) {
+    kinds.forEach(function (kind) { carry.push(kind + ':'); });
+}
+
+/**
+ * @param {string[]} carry assess's carry. @param {string} id A record's id.
+ * @returns {boolean} Whether its record stays: its id is carried, or its kind (an entry ending
+ *   in ':').
+ */
+function carried(carry, id) {
+    return (carry || []).some(function (entry) {
+        return entry === id || (entry.charAt(entry.length - 1) === ':' && id.indexOf(entry) === 0);
+    });
+}
+
+/**
+ * @param {WarningFacts} facts The facts. @param {string[]} carry Gets the ids that wait.
  * @returns {Array<Object>} The notices' warnings, in the list's order.
  */
-function noticeWarnings(facts) {
+function noticeWarnings(facts, carry) {
     var out = [];
     (Array.isArray(facts.notices) ? facts.notices : []).forEach(function (n) {
         var kind = n && typeof n.key === 'string' ? entryOf(NOTICE_KINDS, n.key) : null;
+        var own = n && typeof n.provider === 'string' ? n.provider : '';
         var w;
         if (!kind) { return; }
         w = { id: kind === 'noAnswer' ? texts.idOf(kind, n.key) : kind, kind: kind, notice: n.key };
+        if (kind !== 'location' && own && facts.providerName && own !== facts.providerName) {
+            carry.push(w.id);
+            return;
+        }
         if (typeof n.since === 'number') { w.since = n.since; }
         if (kind === 'location') {
             w.reason = typeof n.reason === 'string' ? n.reason : entryOf(LOCATION_REASONS, n.watch) || 'off';
         } else {
-            w.provider = typeof n.provider === 'string' && n.provider ? n.provider : facts.providerName || '';
+            w.provider = own || facts.providerName || '';
         }
         if (typeof n.watch === 'string' && n.watch) {
             w.watch = n.watch;
@@ -120,21 +184,13 @@ function noticeWarnings(facts) {
 }
 
 /**
- * @param {WarningFacts} facts The facts.
- * @returns {boolean} Whether the watch gets a radar call: one with a radar, and not Off.
- */
-function radarCalls(facts) {
-    var settings = facts.settings || {};
-    return platform.computeEnv(facts.watchInfo).radar && (settings.radarMode || 'graph') !== 'off';
-}
-
-/**
  * The keys' warnings: the source each picker picks that needs a key the user didn't type, or one
- * it refused, once for a key two pickers share (the weather provider's first).
- * @param {WarningFacts} facts The facts.
+ * it refused, once for a key two pickers share (the weather provider's first). The radar's only
+ * while a radar call is made.
+ * @param {WarningFacts} facts The facts. @param {string[]} carry Gets the ids that wait.
  * @returns {Array<Object>} The warnings.
  */
-function keyWarnings(facts) {
+function keyWarnings(facts, carry) {
     var settings = facts.settings || {};
     var out = [];
     var fields = {};
@@ -142,48 +198,95 @@ function keyWarnings(facts) {
         var id = settings[picker];
         var table = entryOf(facts.keySources, picker);
         var source = table && typeof id === 'string' ? entryOf(table.sources, id) : null;
-        var state;
-        if (!source || fields[source.keyField] || (picker === 'radarProvider' && !radarCalls(facts))) { return; }
+        var verdict;
+        var w;
+        if (!source || fields[source.keyField]) { return; }
+        if (picker === 'radarProvider' && (settings.radarMode || 'graph') === 'off') { return; }
+        if (picker === 'radarProvider' && !watchKnown(facts)) {
+            carry.push(texts.idOf('keyMissing', source.keyField), texts.idOf('keyRejected', source.keyField));
+            return;
+        }
+        if (picker === 'radarProvider' && !platform.computeEnv(facts.watchInfo).radar) { return; }
         fields[source.keyField] = true;
-        state = texts.keyState(source, id, settings, facts.keyResults);
-        if (state !== 'missing' && state !== 'rejected') { return; }
-        out.push({ id: texts.idOf(state === 'missing' ? 'keyMissing' : 'keyRejected', source.keyField),
-            kind: state === 'missing' ? 'keyMissing' : 'keyRejected', picker: picker, source: id });
+        verdict = texts.keyVerdict(source, id, settings, facts.keyResults);
+        // A key typed in that no answer has come for yet.
+        if (verdict.state === 'untested') { carry.push(texts.idOf('keyRejected', source.keyField)); }
+        if (verdict.state !== 'missing' && verdict.state !== 'rejected') { return; }
+        w = { id: texts.idOf(verdict.state === 'missing' ? 'keyMissing' : 'keyRejected', source.keyField),
+            kind: verdict.state === 'missing' ? 'keyMissing' : 'keyRejected', picker: picker, source: id };
+        if (typeof verdict.at === 'number') { w.since = verdict.at; }
+        out.push(w);
     });
     return out;
 }
 
 /**
+ * The place typed in that LocationIQ can't find.
+ * @param {WarningFacts} facts The facts. @param {string[]} carry Gets the ids that wait.
+ * @returns {Array<Object>} Its warning, or none.
+ */
+function placeWarnings(facts, carry) {
+    var place = facts.place;
+    if (!place || typeof place !== 'object') { return []; }
+    if (timeOf(place.notFoundAt) !== null) {
+        return [{ id: 'placeNotFound', kind: 'placeNotFound', from: place.notFoundAt, ref: place.ref }];
+    }
+    // Not looked up again since the last answer went (it stands a day), or the lookup failed.
+    if (place.found !== true) { carry.push('placeNotFound'); }
+    return [];
+}
+
+/**
  * The warnings of the Plugin value slots of the bars the watch is sent.
  * @param {WarningFacts} facts The facts.
- * @param {function(): void} off Called where this Pebble app can't read plugins.
+ * @param {function(?number): void} off Called where this Pebble app can't read plugins, with the
+ *   time of the read that says so, if one does.
+ * @param {string[]} carry Gets the ids that wait.
  * @returns {Array<Object>} The warnings, in the bars' order.
  */
-function slotWarnings(facts, off) {
+function slotWarnings(facts, off, carry) {
     var settings = facts.settings || {};
     var reads = statusLines.wantedPluginValues(settings, facts.watchInfo);
     var listed = facts.plugins.list;
     var out = [];
-    if (reads.length && !facts.plugins.available) { off(); }
-    if (!facts.plugins.available) { return out; }
+    // A watch not known yet may show bars that a known one wouldn't send.
+    if (!watchKnown(facts)) { carryKinds(carry, SLOT_KINDS); }
+    if (reads.length && !facts.plugins.available) { off(null); }
+    if (!facts.plugins.available) {
+        carryKinds(carry, SLOT_KINDS);
+        return out;
+    }
     reads.forEach(function (read) {
         var source = read.source;
         var values = pluginSlots.slotOf(settings, read.slotKey).values;
         var index = -1;
-        var code;
+        var last;
         var kind = null;
+        var w;
         if (source.complication !== null || pluginValues.isBuiltIn(source.plugin)) { return; }
         values.forEach(function (value, i) {
             var own = pluginSlots.sourceOfValue(value);
             if (index === -1 && own && own.key === source.key) { index = i; }
         });
         if (index === -1) { return; }
-        code = codeOf(entryOf(facts.pluginReads, source.key), source.key);
+        last = readOf(entryOf(facts.pluginReads, source.key), source.key);
         if (listed.length && listed.indexOf(source.plugin.toLowerCase()) === -1) { kind = 'pluginGone'; }
-        else if (code === 'PLUGIN_UNAVAILABLE' && !listed.length) { off(); }
-        else if (code === 'NOT_LISTED' && source.instance) { kind = 'itemGone'; }
-        else if (code === 'PERMISSION_DENIED') { kind = 'pluginRefused'; }
-        if (kind) { out.push({ id: texts.idOf(kind, read.slotKey, index), kind: kind, slot: read.slotKey, value: index }); }
+        else if (last && last.code === 'PLUGIN_UNAVAILABLE' && !listed.length) { off(timeOf(last.record.at)); }
+        else if (last && last.code === 'NOT_LISTED' && source.instance) { kind = 'itemGone'; }
+        else if (last && last.code === 'PERMISSION_DENIED') { kind = 'pluginRefused'; }
+        if (kind) {
+            w = { id: texts.idOf(kind, read.slotKey, index), kind: kind, slot: read.slotKey, value: index,
+                ref: keyFingerprint.fingerprint(source.key) };
+            if (kind !== 'pluginGone' && timeOf(last.record.at) !== null) { w.from = last.record.at; }
+            out.push(w);
+            return;
+        }
+        // What the phone can't tell yet: whether the plugin is there (it lists none), and whether
+        // the entry is and the read is allowed (no read yet, or the last failed otherwise).
+        if (!listed.length) { carry.push(texts.idOf('pluginGone', read.slotKey, index)); }
+        if (!last || last.code) {
+            carry.push(texts.idOf('itemGone', read.slotKey, index), texts.idOf('pluginRefused', read.slotKey, index));
+        }
     });
     return out;
 }
@@ -191,129 +294,200 @@ function slotWarnings(facts, off) {
 /**
  * The warnings of the countdowns that may show, on a watch with countdowns.
  * @param {WarningFacts} facts The facts.
- * @param {function(): void} off Called where this Pebble app can't read plugins and the user
- *   picked the countdowns (countdownList set: a new install's Calendar countdown, which starts
- *   enabled, is none of theirs).
+ * @param {function(?number): void} off Called where this Pebble app can't read plugins and the
+ *   user picked the countdowns (countdownList set: a new install's Calendar countdown, which
+ *   starts enabled, is none of theirs), or a read says so, with the time of that read.
+ * @param {string[]} carry Gets the ids that wait.
  * @returns {Array<Object>} The warnings, in the countdowns' order.
  */
-function countdownWarnings(facts, off) {
+function countdownWarnings(facts, off, carry) {
     var settings = facts.settings || {};
-    var info = facts.watchInfo;
     var listed = facts.plugins.list;
+    var unheard = Array.isArray(facts.countdownUnheard) ? facts.countdownUnheard : [];
     var out = [];
-    var kept = platform.isCountdownPlatform(info && info.platform)
+    var kept;
+    if (!watchKnown(facts)) {
+        carryKinds(carry, COUNTDOWN_KINDS);
+        return out;
+    }
+    kept = platform.isCountdownPlatform(facts.watchInfo.platform)
         ? countdownSettings.countdownsOf(settings).filter(countdownSettings.wanted) : [];
     if (!kept.length) { return out; }
     if (!facts.plugins.available) {
-        if (typeof settings[countdownSettings.LIST_KEY] === 'string') { off(); }
+        if (typeof settings[countdownSettings.LIST_KEY] === 'string') { off(null); }
+        carryKinds(carry, COUNTDOWN_KINDS);
         return out;
     }
     kept.forEach(function (countdown) {
         var kind = countdown.kind;
         var wait = entryOf(facts.countdownWaits, kind.id);
+        var last = readOf(entryOf(facts.countdownReads, kind.id));
+        var ownPlugin = pluginValues.isBuiltIn(kind.plugin);
         var w = null;
         if (wait === 'prompt' || wait === 'denied') {
             w = { kind: 'countdownPermission', state: wait };
-        } else if (!pluginValues.isBuiltIn(kind.plugin) && listed.length
-                && listed.indexOf(kind.plugin.toLowerCase()) === -1) {
+        } else if (!ownPlugin && listed.length && listed.indexOf(kind.plugin.toLowerCase()) === -1) {
             w = { kind: 'countdownGone' };
-        } else if (codeOf(entryOf(facts.countdownReads, kind.id)) === 'PERMISSION_DENIED') {
+        } else if (last && last.code === 'PERMISSION_DENIED') {
             w = { kind: 'countdownPermission', state: 'denied' };
+            if (timeOf(last.record.at) !== null) { w.from = last.record.at; }
+        } else if (last && last.code === 'PLUGIN_UNAVAILABLE' && !listed.length) {
+            off(timeOf(last.record.at));
         }
         if (w) {
             w.id = texts.idOf(w.kind, kind.id);
             w.countdown = kind.id;
             out.push(w);
+            return;
+        }
+        // What the phone can't tell yet, as for the slots; a live countdown (the Calendar's)
+        // learns its permission from the Pebble app, which may not have answered yet.
+        if (!ownPlugin && !listed.length) { carry.push(texts.idOf('countdownGone', kind.id)); }
+        if (kind.live ? unheard.indexOf(kind.id) !== -1 : (!last || last.code)) {
+            carry.push(texts.idOf('countdownPermission', kind.id));
         }
     });
     return out;
 }
 
 /**
- * The warnings that hold now.
+ * The warnings that hold now, and the ids of those whose fact isn't known now.
  * @param {WarningFacts} facts What the phone knows.
- * @returns {Array<Object>} Each {id, kind, ...its references}, and for a notice's its notice key,
- *   when it came (since), its provider or reason, and its watch line; each id once.
+ * @returns {{warnings: Array<Object>, carry: string[]}} Each warning {id, kind, ...its
+ *   references}, with what its record keeps (notice: a notice's key; ref: what it is about) and
+ *   when it came (since: a notice's time, or the key's answer, a later one of which makes it new
+ *   again; from: the read or the answer that found it); each id once. carry: the ids, or kinds
+ *   (ending in ':'), whose records stay unlisted (track).
  */
-function derive(facts) {
+function assess(facts) {
     var out = [];
+    var carry = [];
     var off = false;
-    var notices = noticeWarnings(facts);
-    var keys = keyWarnings(facts);
+    var offAt = null;
+    var notices = noticeWarnings(facts, carry);
+    var keys = keyWarnings(facts, carry);
     var auth = notices.filter(function (w) { return w.kind === 'auth'; })[0];
     var providerKey = keys.filter(function (w) { return w.picker === 'provider'; })[0];
-    /** No plugins in this Pebble app. */
-    function noPlugins() { off = true; }
+    var plugins;
+    /**
+     * No plugins in this Pebble app. @param {?number} at When a read said so, if one did.
+     */
+    function noPlugins(at) {
+        off = true;
+        if (at !== null && (offAt === null || at < offAt)) { offAt = at; }
+    }
     // The provider's refusal is its key's warning, where it has one: OK on it takes the line off.
+    // When it came is the key's answer, where the answers keep it.
     if (auth && providerKey) {
         notices.splice(notices.indexOf(auth), 1);
         providerKey.notice = auth.notice;
-        if (typeof auth.since === 'number') { providerKey.since = auth.since; }
+        if (typeof providerKey.since !== 'number' && typeof auth.since === 'number') { providerKey.since = auth.since; }
         if (auth.watch) { providerKey.watch = auth.watch; }
     }
-    out = out.concat(notices, keys);
-    if (facts.placeNotFound === true) { out.push({ id: 'placeNotFound', kind: 'placeNotFound' }); }
-    out = out.concat(slotWarnings(facts, noPlugins), countdownWarnings(facts, noPlugins));
-    if (off) { out.push({ id: 'pluginsOff', kind: 'pluginsOff' }); }
+    out = out.concat(notices, keys, placeWarnings(facts, carry));
+    plugins = slotWarnings(facts, noPlugins, carry).concat(countdownWarnings(facts, noPlugins, carry));
+    out = out.concat(plugins);
+    if (off) {
+        out.push(offAt !== null ? { id: 'pluginsOff', kind: 'pluginsOff', from: offAt } : { id: 'pluginsOff', kind: 'pluginsOff' });
+    } else if (facts.plugins.available && !facts.plugins.list.length) {
+        // The phone lists no plugin: their being off in the Pebble app's settings shows only in a read.
+        carry.push('pluginsOff');
+    }
     if (facts.notifications === 'denied') { out.push({ id: 'notifications', kind: 'notifications' }); }
+    else if (facts.notifications === null || facts.notifications === undefined) { carry.push('notifications'); }
     // A slot that reads one source twice: one warning, of its first value.
-    return out.filter(function (w, at) {
-        return !out.slice(0, at).some(function (before) { return before.id === w.id; });
-    });
+    return {
+        warnings: out.filter(function (w, at) {
+            return !out.slice(0, at).some(function (before) { return before.id === w.id; });
+        }),
+        carry: carry
+    };
+}
+
+/**
+ * The warnings that hold now (assess).
+ * @param {WarningFacts} facts What the phone knows.
+ * @returns {Array<Object>} assess's warnings.
+ */
+function derive(facts) {
+    return assess(facts).warnings;
 }
 
 /**
  * @param {*} value A record as stored.
- * @returns {?{since: number, seen: boolean, hidden: boolean, notice: (string|undefined)}} It,
- *   checked; null for none.
+ * @returns {?{since: number, seen: boolean, hidden: boolean, notice: (string|undefined),
+ *   ref: (string|undefined)}} It, checked; null for none.
  */
 function recordOf(value) {
     var out;
-    if (!value || typeof value !== 'object' || typeof value.since !== 'number' || !isFinite(value.since)) { return null; }
+    if (!value || typeof value !== 'object' || timeOf(value.since) === null) { return null; }
     out = { since: value.since, seen: value.seen === true, hidden: value.hidden === true };
     if (typeof value.notice === 'string' && value.notice) { out.notice = value.notice; }
+    if (typeof value.ref === 'string' && value.ref) { out.ref = value.ref; }
     return out;
 }
 
 /**
- * The warnings that hold now with what the phone keeps of each: a new one (or a notice's that
- * came again since: its since is later) gets a record of its own, unseen, from when it came (its
- * notice's since, else now); the records of those that no longer hold go.
- * @param {Array<Object>} current derive's.
- * @param {*} records The records as stored: {<id>: {since, seen, hidden, notice?}}.
+ * @param {*} value A warning's time. @param {number} nowMs Now.
+ * @returns {?number} It, where it is a time up to now; else null.
+ */
+function cameAt(value, nowMs) {
+    var at = timeOf(value);
+    return at !== null && at > 0 && at <= nowMs ? at : null;
+}
+
+/**
+ * The warnings that hold now with what the phone keeps of each: a new one gets a record of its
+ * own, unseen, from when it came (its since or from, else now), and so does one that came again
+ * (a since later than its record's) or is about something else now (another ref than its
+ * record's; a record without one takes the warning's); the records of those that no longer hold
+ * go, but those whose fact isn't known now (carry), which stay unlisted.
+ * @param {Array<Object>} current assess's warnings.
+ * @param {*} records The records as stored: {<id>: {since, seen, hidden, notice?, ref?}}.
  * @param {number} nowMs Now, in epoch milliseconds.
+ * @param {string[]} [carry] assess's carry.
  * @returns {{records: Object, list: Array<Object>}} The records to keep, and the warnings for the
  *   page: newest first, MAX_SHOWN at most, each with its since and, where true, seen and hidden;
- *   without its notice key.
+ *   without what only the phone keeps (its notice key, its ref).
  */
-function track(current, records, nowMs) {
+function track(current, records, nowMs, carry) {
     var next = {};
     var list = current.map(function (w) {
         var held = recordOf(entryOf(records, w.id));
-        var came = typeof w.since === 'number' && w.since > 0 && w.since <= nowMs ? w.since : null;
+        var again = cameAt(w.since, nowMs);
+        var came = again !== null ? again : cameAt(w.from, nowMs);
         var out = {};
-        if (!held || (came !== null && came > held.since)) {
+        if (!held || (w.ref && held.ref && held.ref !== w.ref) || (again !== null && again > held.since)) {
             held = { since: came !== null ? came : nowMs, seen: false, hidden: false };
         }
         if (w.notice) { held.notice = w.notice; } else { delete held.notice; }
+        if (w.ref) { held.ref = w.ref; } else { delete held.ref; }
         next[w.id] = held;
-        Object.keys(w).forEach(function (key) { if (key !== 'notice') { out[key] = w[key]; } });
+        Object.keys(w).forEach(function (key) { if (!PHONE_PARTS[key]) { out[key] = w[key]; } });
         out.since = held.since;
         if (held.seen) { out.seen = true; }
         if (held.hidden) { out.hidden = true; }
         return out;
+    });
+    Object.keys(records && typeof records === 'object' ? records : {}).forEach(function (id) {
+        var held;
+        if (Object.prototype.hasOwnProperty.call(next, id) || !carried(carry, id)) { return; }
+        held = recordOf(records[id]);
+        if (held) { next[id] = held; }
     });
     list.sort(function (a, b) { return b.since - a.since; });
     return { records: next, list: list.slice(0, MAX_SHOWN) };
 }
 
 /**
- * What the user did on the page's warnings, as the Save return brings it (warningsAck): OK files
- * a warning under Seen, Don't show again hides one that offers it, Show brings a hidden one back.
+ * What the user did on the page's warnings, as the page's line to the phone or the Save return
+ * brings it (warningsAck): OK files a warning under Seen, Don't show again hides one that offers
+ * it, Show brings a hidden one back. Each word counts once: the Save return brings again what the
+ * line brought, and a notice's line that came back since (its failure again) stays.
  * @param {*} records The records as stored.
  * @param {*} ack warningsAck (warning-texts.js formatAck).
  * @returns {{records: Object, notices: string[]}} The records with it, and the keys of the
- *   notices OK'd or hidden, whose line comes off the watch.
+ *   notices OK'd or hidden now, whose line comes off the watch.
  */
 function acknowledge(records, ack) {
     var acks = texts.parseAck(ack);
@@ -324,9 +498,9 @@ function acknowledge(records, ack) {
         var what = entryOf(acks, id);
         if (!held) { return; }
         if (what === 's' || (what === 'h' && texts.hideable(id))) {
+            if (held.notice && !held.seen) { notices.push(held.notice); }
             held.seen = true;
             if (what === 'h') { held.hidden = true; }
-            if (held.notice) { notices.push(held.notice); }
         } else if (what === 'u') {
             held.seen = true;
             held.hidden = false;
@@ -338,6 +512,7 @@ function acknowledge(records, ack) {
 
 module.exports = {
     MAX_SHOWN: MAX_SHOWN,
+    assess: assess,
     derive: derive,
     track: track,
     acknowledge: acknowledge

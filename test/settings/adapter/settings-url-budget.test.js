@@ -51,14 +51,15 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   }
   store[KEYS.DEV_STATS_KEY] = JSON.stringify(events);
   // The notice list at its cap (notices.js MAX_NOTICES = 20), with every notice that is a
-  // warning on the page (notices/domain/warnings.js), each naming its provider and its line on
-  // the watch: they come first in the warnings list, MAX_SHOWN of which ride the URL (the
-  // Plugin value slots below fill the rest: their plugins aren't on the phone).
+  // warning on the page (notices/domain/warnings.js), each naming its provider, the one picked
+  // (the longest name: another provider's notices wait, unlisted), and its line on the watch:
+  // they come first in the warnings list, MAX_SHOWN of which ride the URL (the Plugin value slots
+  // below fill the rest: their plugins aren't on the phone).
   const WARNING_NOTICES = ['location', 'coverage', 'server', 'unavailable', 'ratelimit', 'auth'];
   const notices = [];
   for (let i = 0; i < 20; i += 1) {
     notices.push({ key: i < WARNING_NOTICES.length ? WARNING_NOTICES[i] : 'n' + i, type: 'error', since: now,
-      watch: 'OpenWeatherMap rejected the request (401)', provider: 'A weather provider with a long name',
+      watch: 'OpenWeatherMap rejected the request (401)', provider: 'Brightsky (Deutscher Wetterdienst)',
       reason: 'refused', html: '<b>OpenWeatherMap</b> rejected the request (HTTP 401). Check the API key in the '
         + 'Weather tab and that the One Call by Call subscription is enabled for it.' });
   }
@@ -97,7 +98,7 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   }
   store[KEYS.WEATHER_TAB_CACHE_KEY] = JSON.stringify({ v: 1, failed: null, data: {
     hourly: hourly, daily: daily, utcOffsetSec: 7200,
-    meta: { provider: 'openmeteo', fetchedAt: now, lat: 52.52, lon: 13.405 } } });
+    meta: { provider: 'dwd', fetchedAt: now, lat: 52.52, lon: 13.405 } } });
   store.gpsCache = JSON.stringify({ lat: 52.52, lon: 13.405, time: now });
 
   // What the phone holds for the Plugin value slots at its heaviest, none of which rides the URL:
@@ -136,7 +137,7 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   // its source, plugin-value-source.js forPage), and the instances of each item a slot picks, each
   // item's as many as an item's may cost (plugin-value-list.js instancesKept: sixteen instances,
   // each with the longest id and name kept, in characters that cost the most).
-  const settings = { layoutPreset: 'custom', radarMode: 'graph', viewCount: '3',
+  const settings = { provider: 'dwd', layoutPreset: 'custom', radarMode: 'graph', viewCount: '3',
     viewTop0: 'cal', viewBody0: 'forecast', viewTop1: 'none', viewBody1: 'forecast', viewTop2: 'none',
     viewBody2: 'forecast', viewUpper0: 'weather', viewLower0: 'radar', viewUpper1: 'health', viewLower1: 'bar4',
     viewUpper2: 'bar5', viewLower2: 'bar6', statusBar4Made: true, statusBar5Made: true, statusBar6Made: true };

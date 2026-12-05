@@ -924,6 +924,7 @@ function createFetchCycle(deps) {
 
 createFetchCycle.prepareFetch = prepareFetch;
 createFetchCycle.failureBackoffMs = failureBackoffMs;
+createFetchCycle.watchMayShowForecast = watchMayShowForecast;
 createFetchCycle.FETCH_WATCHDOG_MS = FETCH_WATCHDOG_MS;
 createFetchCycle.FAILURE_BACKOFF_SLACK_MS = FAILURE_BACKOFF_SLACK_MS;
 

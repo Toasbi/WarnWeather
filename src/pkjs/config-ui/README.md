@@ -1077,6 +1077,26 @@ PConf.hooks.onRevert(function (ctx) {
 });
 ```
 
+Two hooks let a page module add to what every render draws, from the settings at that render:
+
+```js
+PConf.hooks.onDialogTop(function (ctx) {
+  // ctx: {S, env, dialog}, dialog the open dialog's sheetId. HTML for its top, under its
+  // pinned block and above its intro ('' for none), printed unescaped like a block's.
+  return ctx.dialog === 'providerKeyOwm' && !ctx.S.owmApiKey ? '<div class="card">…</div>' : '';
+});
+
+PConf.hooks.onTabDots(function (ctx) {
+  // ctx: {S, env, tabOf}, tabOf(sheetId) the tab whose sections hold a dialog. The tabs to
+  // mark, each with its note: the attention dot and aria-label (an attention row's note
+  // first), never the Save button's confirm dialog.
+  return { setup: '1 warning' };
+});
+```
+
+WarnWeather's warnings list (`page/notices/warnings-panel.js`) uses both: a warning shows at the
+top of the dialog its fix opens, and the tab that holds what it is about keeps a dot.
+
 ## Shared parts (PConf.ui)
 
 `lib/ui.js` has one builder for each piece that more than one place draws, so a tab's rows, a
