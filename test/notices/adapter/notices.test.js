@@ -23,14 +23,47 @@ test('add + list + dedupe by key preserves first since', function () {
   assert.strictEqual(l[0].html, 'x2');       // content refreshed
 });
 
-test('clearErrors keeps infos', function () {
+test('clearErrors drops the errors and the rate limit, which a success ends too, and keeps other infos', function () {
   global.localStorage.clear();
   notices.add({ key: 'auth', type: 'error', watch: 'API key error', html: 'e', since: 1 });
   notices.add({ key: 'ratelimit', type: 'info', html: 'i', since: 2 });
+  notices.add({ key: 'other', type: 'info', html: 'o', since: 3 });
   notices.clearErrors();
-  var l = notices.list();
-  assert.strictEqual(l.length, 1);
-  assert.strictEqual(l[0].key, 'ratelimit');
+  assert.deepStrictEqual(notices.list().map(function (n) { return n.key; }), ['other']);
+});
+
+test('clearWatch takes a notice\'s line off the watch and keeps the notice', function () {
+  global.localStorage.clear();
+  notices.add({ key: 'auth', type: 'error', watch: 'API key error', html: 'e', since: 1 });
+  notices.add({ key: 'location', type: 'error', watch: 'No location access', html: 'l', since: 2 });
+  assert.strictEqual(notices.clearWatch('location'), true);
+  assert.strictEqual(notices.watchText(), 'API key error', 'the other notice\'s line is the newest now');
+  assert.deepStrictEqual(notices.list().map(function (n) { return n.key; }), ['auth', 'location']);
+  assert.strictEqual(notices.clearWatch('location'), false, 'no line left to take off');
+  assert.strictEqual(notices.clearWatch('missing'), false);
+  assert.strictEqual(notices.clearWatch('auth'), true);
+  assert.strictEqual(notices.watchText(), '');
+  notices.add({ key: 'auth', type: 'error', watch: 'API key error', html: 'e', since: 3 });
+  assert.strictEqual(notices.watchText(), 'API key error', 'the next failure brings the line back');
+  assert.strictEqual(notices.list().filter(function (n) { return n.key === 'auth'; })[0].since, 1, 'its first since kept');
+});
+
+test('a provider\'s notice names its provider, and the location notice keeps its reason', function () {
+  ['owm_status_401', 'owm_status_429'].forEach(function (code) {
+    assert.strictEqual(notices.noticeForFailure({ stage: 'provider_data', code: code }, 'OpenWeatherMap', 1).provider,
+      'OpenWeatherMap', code);
+  });
+  assert.strictEqual(notices.noticeForFailure({ stage: 'provider_data', code: 'status_503' }, 'Met.no', 1, 2).provider,
+    'Met.no');
+  assert.strictEqual(notices.noticeForFailure({ stage: 'provider_data', code: 'x', retryAfterMs: 60000 }, 'WU', 1)
+    .provider, 'WU');
+  assert.strictEqual(notices.noticeForFailure({ stage: 'provider_data', code: 'dwd_status_404', noCoverage: true },
+    'DWD', 1, 2).provider, 'DWD');
+  assert.strictEqual(notices.noticeForFailure({ stage: 'provider_data', code: 'status_401' }, '', 1).provider, '');
+  ['refused', 'off', 'timeout'].forEach(function (reason) {
+    assert.strictEqual(notices.noticeForFailure({ stage: 'coordinates', code: 'gps_1', reason: reason }, 'X', 1).reason,
+      reason);
+  });
 });
 
 test('watchText returns newest error watch, else empty', function () {
@@ -182,7 +215,7 @@ test('noticeForFailure: a server failure raises nothing on the first update, the
   assert.strictEqual(notices.noticeForFailure(f503, 'Open-Meteo', 1, 1), null, 'the first failed update: nothing');
   var second = notices.noticeForFailure(f503, 'Open-Meteo', 700, 2);
   assert.deepStrictEqual(second, {
-    key: 'server', type: 'error', watch: 'Open-Meteo not answering', whenStale: true, since: 700,
+    key: 'server', provider: 'Open-Meteo', type: 'error', watch: 'Open-Meteo not answering', whenStale: true, since: 700,
     html: '<b>Open-Meteo</b> is not answering: the last 2 updates failed (HTTP 503). '
       + 'The watch tries again at the next update.'
   });
@@ -203,7 +236,7 @@ test('noticeForFailure: a provider with no data for the place raises the coverag
   assert.strictEqual(notices.noticeForFailure(noData, dwd, 800, undefined, 'DWD'), null, 'no run, no notice');
   var n = notices.noticeForFailure(noData, dwd, 800, 2, 'DWD');
   assert.deepStrictEqual(n, {
-    key: 'coverage', type: 'error', watch: 'DWD has no data here', since: 800,
+    key: 'coverage', provider: dwd, type: 'error', watch: 'DWD has no data here', since: 800,
     html: '<b>Brightsky (Deutscher Wetterdienst)</b> has no weather data for this place. '
       + 'Pick another weather provider in Setup › Data sources.'
   }, 'no whenStale: waiting does not bring data to this place');
@@ -275,7 +308,8 @@ test('noticeForFailure: a provider\'s own retry delay raises the neutral notice 
   var wu = notices.noticeForFailure({ stage: 'provider_data', code: 'wu_current_status_401', retryAfterMs: 3600000 },
     'Weather Underground', 900, undefined, 'Wunderground');
   assert.deepStrictEqual(wu, {
-    key: 'unavailable', type: 'error', watch: 'Wunderground not answering', whenStale: true, since: 900,
+    key: 'unavailable', provider: 'Weather Underground', type: 'error', watch: 'Wunderground not answering',
+    whenStale: true, since: 900,
     html: '<b>Weather Underground</b> is not answering. The watch tries again in about an hour.'
   });
   assert.ok(notices.noticeForFailure({ stage: 'provider_data', code: 'x', retryAfterMs: 30 * 60000 }, 'X', 1)

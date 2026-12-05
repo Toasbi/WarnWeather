@@ -279,7 +279,7 @@ test('one read at a time: neither a tick nor a save reads while one is under way
   assert.equal(h.pebble.subs.length, 1);
   h.timers[0].fn();
   assert.equal(h.pebble.subs[0].unsubscribed, 1, 'given up on');
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON, failures: 1, until: null }, 'a failure');
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON, failures: 1, until: null, code: 'TIMEOUT' }, 'a failure');
   schedule.onTick();
   assert.equal(h.pebble.subs.length, 2, 'read again once the wait after a failure is over');
 });
@@ -379,7 +379,8 @@ test('the plugin not there: the value kept is dropped, and the record keeps no f
   h.pebble.subs[1].fail('PLUGIN_UNAVAILABLE');
   assert.equal(schedule.value(), null);
   assert.equal(stored(VALUE), null);
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 3 * HOUR, failures: 0, until: null });
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 3 * HOUR, failures: 0, until: null,
+    code: 'PLUGIN_UNAVAILABLE' }, 'and says why');
   assert.equal(owed, 2, 'the slot shows nothing now');
 });
 
@@ -431,7 +432,8 @@ test('any other failure keeps the value and the reader\'s time, and counts; an a
   schedule.onTick();
   h.pebble.subs[1].fail('PERMISSION_DENIED');
   assert.deepEqual(schedule.value(), { source: 'a', text: '87%', at: NOON });
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 3 * HOUR, failures: 1, until: NOON + 3 * HOUR });
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 3 * HOUR, failures: 1, until: NOON + 3 * HOUR,
+    code: 'PERMISSION_DENIED' });
   h.clock += RETRY;
   schedule.onTick();
   h.pebble.subs[2].fail('UNKNOWN');
@@ -453,7 +455,7 @@ test('a save\'s read that times out or fails without a reason is read again at t
     schedule.onTick();
     assert.equal(h.pebble.subs.length, 2, code + ': read again at the next tick, not an hour later');
     h.pebble.subs[1].fail(code);
-    assert.deepEqual(stored(READ), { source: 'a', at: NOON + MIN, failures: 2, until: null }, code);
+    assert.deepEqual(stored(READ), { source: 'a', at: NOON + MIN, failures: 2, until: null, code: code }, code);
     h.clock += MIN;
     schedule.onTick();
     assert.equal(h.pebble.subs.length, 2, code + ': once: then the wait after a failure');
@@ -536,7 +538,7 @@ test('a save after a read that failed reads again at once, in the Night battery 
   h.clock += 10 * MIN;
   schedule.refresh();
   assert.equal(h.pebble.subs.length, 2, 'no value came for what the user picked: they are at the phone');
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 10 * MIN, failures: 1, until: null },
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 10 * MIN, failures: 1, until: null, code: 'PERMISSION_DENIED' },
     'stamped as it starts, its failures still counted');
   h.pebble.subs[1].push({ text: '87%' });
   h.clock += 10 * MIN;
@@ -861,7 +863,7 @@ test('join that times out earns no read again at the next tick: the user did not
   h.clock += 10 * MIN;
   schedule.join();
   h.pebble.subs[1].fail('TIMEOUT');
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 10 * MIN, failures: 1, until: null });
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 10 * MIN, failures: 1, until: null, code: 'TIMEOUT' });
   assert.equal(schedule.value().text, '87%', 'the value kept');
   h.clock += MIN;
   schedule.onTick();

@@ -604,7 +604,8 @@ function createFetchCycle(deps) {
             }
             deps.authBackoff.clear();
             localStorage.removeItem(KEY_SERVER_STREAK);
-            // A successful fetch means the provider is working: drop error notices and
+            // A successful fetch means the provider is working: drop error notices (and its
+            // rate limit's, so their warnings leave the settings page) and
             // reset the notice send-cache so a later identical error re-notifies. The
             // watch clears its overlay on the forecast payload it just received.
             deps.notices.clearErrors();

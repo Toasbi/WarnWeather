@@ -364,6 +364,18 @@ function instancesIn(envelope) {
 }
 
 /**
+ * @param {?Object} envelope A source update.
+ * @param {*} instanceId An instance's id, as a read names it (PluginRequest instanceId).
+ * @returns {boolean} Whether the update lists that instance: false where it names none, so a
+ *   read of it reads nothing, as the plugin has it no more (instanceFor).
+ */
+function lists(envelope, instanceId) {
+    return named(instanceId) && instancesIn(envelope).some(function (one) {
+        return Boolean(one) && one.instanceId === instanceId;
+    });
+}
+
+/**
  * @param {Array<*>} instances An update's instances (instancesIn).
  * @param {*} id An instance's id.
  * @returns {boolean} Whether it names one of them alone, as the id of the instance read from last
@@ -631,6 +643,7 @@ module.exports = {
     readingBeside: readingBeside,
     firstOf: firstOf,
     instancesOf: instancesOf,
+    lists: lists,
     validUntilOf: validUntilOf,
     plugins: plugins,
     permissionOf: permissionOf

@@ -8,7 +8,10 @@
 // A record is {source, at, failures} and one time its reader keeps beside them: what the last
 // read read (null for a reader that reads one thing only), when it started, the failed reads in
 // a row it ends with, and for Muninn when it made the estimate the read heard
-// (plugin-read-schedule.js keeps it).
+// (plugin-read-schedule.js keeps it). And, after a read that went wrong, its `code`: the plugin
+// system's failure (PERMISSION_DENIED, PLUGIN_UNAVAILABLE, ...), or NOT_LISTED where the plugin
+// answered without the entry the read names. The settings page's warnings read it
+// (notices/domain/warnings.js); a code is never another app's words.
 //
 // And which sources this app may read at all, by one rule for the reads, the dialog's list and
 // the user's complications (refusal): none that does something when it is read (actsWhenRead),
@@ -248,6 +251,7 @@ function timeOf(value) {
  *   it is missing (a reader of one thing, or a record from before it was kept), `at` a time
  *   after 1970 in epoch milliseconds, `failures` a whole number from 0, and the reader's time
  *   under its name, null where it is missing or not a time (a record from before it was kept).
+ *   Its `code` where it has one in capitals and underscores (CODE), and none where it has none.
  */
 function recordOf(value, timeField) {
     var failures;
@@ -261,7 +265,19 @@ function recordOf(value, timeField) {
     record = { source: typeof value.source === 'string' ? value.source : null, at: value.at,
         failures: failures };
     record[timeField] = timeOf(value[timeField]);
+    if (codeOf(value.code) !== null) { record.code = value.code; }
     return record;
+}
+
+/** A read's failure code, as plugin-reader.js reports it: a word of capitals and underscores. */
+var CODE = /^[A-Z][A-Z_]*$/;
+
+/**
+ * @param {*} code What a record keeps as its code, or a failure's.
+ * @returns {?string} The code, or null where it is none (CODE).
+ */
+function codeOf(code) {
+    return typeof code === 'string' && CODE.test(code) ? code : null;
 }
 
 /**
@@ -306,6 +322,7 @@ module.exports = {
     refusal: refusal,
     timeOf: timeOf,
     recordOf: recordOf,
+    codeOf: codeOf,
     clockWentBack: clockWentBack,
     retryWait: retryWait,
     passing: passing

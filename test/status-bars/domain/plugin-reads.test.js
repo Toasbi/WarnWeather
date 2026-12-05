@@ -42,6 +42,17 @@ test('a record is what it read, a time after 1970, a whole count of failed reads
     .forEach((value) => assert.equal(reads.recordOf(value, 'made'), null, JSON.stringify(value)));
 });
 
+test('a record keeps what went wrong with its read, a code of capitals and underscores, and nothing else there', () => {
+  ['PERMISSION_DENIED', 'PLUGIN_UNAVAILABLE', 'NOT_LISTED', 'TIMEOUT'].forEach((code) =>
+    assert.deepEqual(reads.recordOf({ source: 'k', at: T0, failures: 1, made: null, code: code }, 'made'),
+      { source: 'k', at: T0, failures: 1, made: null, code: code }, code));
+  [null, '', 'denied', 'Permission denied', 'A-B', 5, {}, 'NOT LISTED'].forEach((code) =>
+    assert.deepEqual(Object.keys(reads.recordOf({ at: T0, failures: 0, code: code }, 'made')),
+      ['source', 'at', 'failures', 'made'], JSON.stringify(code)));
+  assert.equal(reads.codeOf('TIMEOUT'), 'TIMEOUT');
+  assert.equal(reads.codeOf('timeout'), null);
+});
+
 test('a failed read is tried again an hour later, then 2, 4 and 8 hours, up to the reader\'s longest wait', () => {
   [[1, 1], [2, 2], [3, 4], [4, 8], [5, 12], [6, 12], [40, 12], [2000, 12]].forEach(([failures, hours]) =>
     assert.equal(reads.retryWait(failures, 12 * HOUR), hours * HOUR, failures + ' in a row'));

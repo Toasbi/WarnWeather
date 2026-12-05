@@ -38,9 +38,10 @@
  *     changed.
  *   {boolean} renderSettingsChanged renderSignature() differs across the save.
  *   {boolean} fetchToggle The one-shot "Force weather fetch" toggle.
- *   {boolean} acked The notice-ack flag rode the save.
+ *   {boolean} acked The notice-ack flag rode the save, or OK on a notice's warning
+ *     (notices/adapter/warnings-store.js acknowledge).
  *   {boolean} hadWatchNotice An error notice had text ON THE WATCH — captured
- *     BEFORE notices.dismissAll() empties the list.
+ *     BEFORE notices.dismissAll() empties the list, or before an OK took the line off.
  *   {boolean} authBackoffActive authBackoff.isActive().
  * @returns {{needsRefetch: boolean, pureAck: boolean, forceFetch: boolean,
  *   clearNotice: boolean, dropSnapshots: boolean}} needsRefetch: drop the weather caches;

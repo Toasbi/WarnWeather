@@ -550,6 +550,7 @@ test('success: records the START time, resets the counter, commits the carried s
     resetStore();
     notices.add({ key: 'auth', type: 'error', watch: 'API key error', html: 'rejected', since: 1 });
     notices.add({ key: 'ratelimit', type: 'info', html: 'slow down', since: 1 });
+    notices.add({ key: 'other', type: 'info', html: 'an info of another kind', since: 1 });
     store[KEYS.FETCH_ATTEMPT_KEY] = '2';   // two failures before this one
     const settings = Object.assign({ fetchIntervalMin: '60' }, sleepWindowCovering(new Date(T0)));
     const h = makeHarness({ settings: settings });
@@ -569,7 +570,8 @@ test('success: records the START time, resets the counter, commits the carried s
     assert.equal(store[KEYS.FETCH_ATTEMPT_KEY], '0');
     assert.equal(store[KEYS.LAST_IS_SLEEPING_KEY], 'true');
     assert.equal(authBackoff.isActive(), false);
-    assert.deepEqual(notices.list().map(function (n) { return n.key; }), ['ratelimit'], 'error notices dropped, infos kept');
+    assert.deepEqual(notices.list().map(function (n) { return n.key; }), ['other'],
+        'error notices dropped, and the rate limit the provider just lifted; other infos kept');
     assert.equal(h.calls.clearNoticeCache, 1);
     assert.equal(h.calls.sendWeather.length, 0, 'the success send is the provider\'s, not the cycle\'s');
     assert.deepEqual(h.calls.telemetry, [{
