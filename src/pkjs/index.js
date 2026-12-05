@@ -374,8 +374,6 @@ Pebble.addEventListener('webviewclosed', function(e) {
         devStats.clear();
     }
     app.telemetry = createTelemetryClient(getRuntimeTelemetryConfig());
-    // A new install is counted on its first Save, not ~12 h later (telemetry.js).
-    app.telemetry.onSettingsSaved({ settings: app.settings, watchInfo: app.watchInfo });
     // A watch battery slot just set to show the days it has left gets its estimate now, and a
     // Plugin value slot just given a source its value.
     batteryEstimate.refresh();
@@ -396,6 +394,9 @@ Pebble.addEventListener('webviewclosed', function(e) {
     var hadWatchNotice = warned.hadWatchLine;
     // The user may have allowed notifications under the page's shield.
     warningsStore.checkPermissions(Pebble);
+    // A new install is counted on its first Save, not ~12 h later (telemetry.js). After the
+    // provider and the warnings list's word: the header counts the warnings the Save leaves.
+    app.telemetry.onSettingsSaved({ settings: app.settings, watchInfo: app.watchInfo });
     // The WHY of every rule below lives with the decision (config-close.js);
     // this handler only captures the facts and performs the effects.
     var decision = decideConfigClose({
