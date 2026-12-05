@@ -188,7 +188,9 @@ static void placement(void) {
     expect("a dismissed entry is left out, and the waiting one shows", row.held[0], 2);
     countdown_place(blob, (size_t)(p - blob), STATUS_LINE_TOP, NOW, 3u, &row);
     expect("both dismissed: the slot is free", row.held[0], 0);
+#if defined(WW_ALERT_FLICK)
     expect("none shrunk: status_row.c shrinks them", row.shrunk, 0);
+#endif
     countdown_place(blob, (size_t)(p - blob), STATUS_LINE_TOP, NOW, 2u, &row);
     expect("the second dismissed: the first shows as before", row.held[0], 1);
     CountdownEntry e;
@@ -247,7 +249,7 @@ static StatusSlotMeasure plain(int16_t w) {
 static void fit(void) {
     int16_t w[3];
     // No countdown: nothing is measured again.
-    CountdownRow row = { { 0 }, { 0 }, { 0 }, 0 };
+    CountdownRow row = { .held = { 0 }, .slots = { 0 }, .chars = { 0 } };
     FakeFit f = { .row = &row, .name = { -9, -9, -9 } };
     StatusSlotMeasure m[3] = { plain(20), plain(40), plain(30) };
     expect("no countdown takes no room", countdown_fit(&row, ROW_W, m, fake_set_name, &f), 0);
@@ -256,7 +258,8 @@ static void fit(void) {
     // A middle countdown ticked for the middle, then the left: "Dentist appointment 25'" is 135
     // px, and the middle has 118 beside the left's 20 and the right's 30. It takes the left's
     // room and shows its name whole.
-    row = (CountdownRow) { { 0, 1, 0 }, { 0, ticks(2, 1, 0), 0 }, { 0, 19, 0 }, 0 };
+    row = (CountdownRow) { .held = { 0, 1, 0 }, .slots = { 0, ticks(2, 1, 0), 0 },
+                           .chars = { 0, 19, 0 } };
     f = (FakeFit) { .row = &row, .rest = { 0, 18, 0 } };
     m[0] = plain(20); m[1] = plain(0); m[2] = plain(30);
     expect("it takes the left's room", countdown_fit(&row, ROW_W, m, fake_set_name, &f), 1);
@@ -278,7 +281,8 @@ static void fit(void) {
 
     // Its name so long that the whole bar is too short (189 px): it takes both edges' room and
     // shortens its name to the bar's width, 25 characters (175 px).
-    row = (CountdownRow) { { 0, 1, 0 }, { 0, ticks(2, 1, 3), 0 }, { 0, 28, 0 }, 0 };
+    row = (CountdownRow) { .held = { 0, 1, 0 }, .slots = { 0, ticks(2, 1, 3), 0 },
+                           .chars = { 0, 28, 0 } };
     m[0] = plain(20); m[1] = plain(0); m[2] = plain(30);
     expect("it takes both edges' room", countdown_fit(&row, ROW_W, m, fake_set_name, &f), 5);
     expect("its name to the bar's width", f.name[1], 25);
@@ -296,7 +300,8 @@ static void fit(void) {
 
     // Timer on the left and Calendar in the middle, each ticked for both: Calendar can't take the
     // left, which Timer holds, so it shortens its name to the 81 px beside Timer's whole text.
-    row = (CountdownRow) { { 1, 2, 0 }, { ticks(1, 2, 0), ticks(1, 2, 0), 0 }, { 5, 19, 0 }, 0 };
+    row = (CountdownRow) { .held = { 1, 2, 0 }, .slots = { ticks(1, 2, 0), ticks(1, 2, 0), 0 },
+                           .chars = { 5, 19, 0 } };
     f = (FakeFit) { .row = &row, .rest = { 24, 18, 0 } };
     m[0] = plain(0); m[1] = plain(0); m[2] = plain(30);
     expect("no room taken from a countdown", countdown_fit(&row, ROW_W, m, fake_set_name, &f), 0);
@@ -308,7 +313,8 @@ static void fit(void) {
 
     // An edge countdown gives way to the middle's text: the left's whole name (135 px) would
     // leave the middle's 40 px 3, so the name shortens to 12 characters (97 px), which leave 41.
-    row = (CountdownRow) { { 1, 0, 0 }, { ticks(1, 0, 0), 0, 0 }, { 19, 0, 0 }, 0 };
+    row = (CountdownRow) { .held = { 1, 0, 0 }, .slots = { ticks(1, 0, 0), 0, 0 },
+                           .chars = { 19, 0, 0 } };
     f = (FakeFit) { .row = &row, .rest = { 18, 0, 0 } };
     m[0] = plain(0); m[1] = plain(40); m[2] = plain(30);
     countdown_fit(&row, ROW_W, m, fake_set_name, &f);
@@ -318,7 +324,8 @@ static void fit(void) {
 
     // The first entry first: the middle's (the first) shortens to 15 characters beside the left's
     // count, and the left's (the second) then has no room for even a letter of its name.
-    row = (CountdownRow) { { 2, 1, 0 }, { ticks(1, 0, 0), ticks(2, 0, 0), 0 }, { 10, 19, 0 }, 0 };
+    row = (CountdownRow) { .held = { 2, 1, 0 }, .slots = { ticks(1, 0, 0), ticks(2, 0, 0), 0 },
+                           .chars = { 10, 19, 0 } };
     f = (FakeFit) { .row = &row, .rest = { 18, 18, 0 } };
     m[0] = plain(0); m[1] = plain(0); m[2] = plain(30);
     countdown_fit(&row, ROW_W, m, fake_set_name, &f);
@@ -329,7 +336,8 @@ static void fit(void) {
     // Beside the slot's own text (its "12°", 20 px), at the end of its suffix lane: in a 150 px
     // row, Timer's whole "Pasta 9'30" would cut the middle's 40 px to 28, so its name shortens
     // to 2 characters (43 px), and the slot's own text stays whole.
-    row = (CountdownRow) { { 1, 0, 0 }, { ticks(1, 0, 0), 0, 0 }, { 5, 0, 0 }, 0 };
+    row = (CountdownRow) { .held = { 1, 0, 0 }, .slots = { ticks(1, 0, 0), 0, 0 },
+                           .chars = { 5, 0, 0 } };
     f = (FakeFit) { .row = &row, .rest = { 24, 0, 0 }, .beside = { true, false, false } };
     m[0] = plain(20); m[1] = plain(40); m[2] = plain(30);
     expect("beside: no room taken", countdown_fit(&row, 150, m, fake_set_name, &f), 0);
@@ -339,21 +347,26 @@ static void fit(void) {
     status_row_widths(150, m, w);
     expect("beside: the middle whole", w[1], 40);
 
-    // A countdown a flick shrank to its icon (row.shrunk) is set at no characters and fits no
-    // further. "Dentist appointment 25'" on the left, ticked for the middle too, would take the
+#if defined(WW_ALERT_FLICK)
+    // emery: a countdown a flick shrank to its icon (row.shrunk) is set at no characters and fits
+    // no further. "Dentist appointment 25'" on the left, ticked for the middle too, would take the
     // middle's room in full; shrunk, it takes none, and the middle keeps its text.
-    row = (CountdownRow) { { 1, 0, 0 }, { ticks(1, 2, 0), 0, 0 }, { 19, 0, 0 }, 1 };
+    row = (CountdownRow) { .held = { 1, 0, 0 }, .slots = { ticks(1, 2, 0), 0, 0 },
+                           .chars = { 19, 0, 0 }, .shrunk = 1 };
     f = (FakeFit) { .row = &row, .rest = { 18, 0, 0 }, .name = { -9, -9, -9 } };
     m[0] = plain(0); m[1] = plain(40); m[2] = plain(30);
-    expect("in full it takes the middle's room", countdown_fit(&(CountdownRow) { { 1, 0, 0 },
-           { ticks(1, 2, 0), 0, 0 }, { 19, 0, 0 }, 0 }, ROW_W, m, fake_set_name, &f), 2);
+    const CountdownRow full = { .held = { 1, 0, 0 }, .slots = { ticks(1, 2, 0), 0, 0 },
+                                .chars = { 19, 0, 0 } };
+    expect("in full it takes the middle's room", countdown_fit(&full, ROW_W, m, fake_set_name, &f),
+           2);
     m[0] = plain(0); m[1] = plain(40); m[2] = plain(30);
     expect("shrunk: no room taken", countdown_fit(&row, ROW_W, m, fake_set_name, &f), 0);
     expect("shrunk: set at no characters", f.name[0], 0);
     expect("shrunk: the middle keeps its text", m[1].present && m[1].text_w == 40, 1);
     // Calendar in the middle, ticked for the left too, beside a shrunk Timer on the left: the
     // shrunk one keeps its slot, so Calendar shortens its name beside it instead.
-    row = (CountdownRow) { { 1, 2, 0 }, { ticks(1, 0, 0), ticks(2, 1, 0), 0 }, { 5, 19, 0 }, 1 };
+    row = (CountdownRow) { .held = { 1, 2, 0 }, .slots = { ticks(1, 0, 0), ticks(2, 1, 0), 0 },
+                           .chars = { 5, 19, 0 }, .shrunk = 1 };
     f = (FakeFit) { .row = &row, .rest = { 24, 18, 0 }, .name = { -9, -9, -9 } };
     m[0] = plain(0); m[1] = plain(0); m[2] = plain(30);
     expect("beside a shrunk one: no room taken", countdown_fit(&row, ROW_W, m, fake_set_name, &f),
@@ -361,11 +374,13 @@ static void fit(void) {
     expect("the shrunk one keeps its slot", m[0].present, 1);
     expect("and its measure", m[0].text_w, 24);
     expect("Calendar shortened beside it", f.name[1] > 0 && f.name[1] < 19, 1);
+#endif
 }
 
 // On demand shortened a stand-in's text: its name shortens to the width it got.
 static void fit_room(void) {
-    CountdownRow row = { { 0, 1, 0 }, { 0, ticks(2, 0, 0), 0 }, { 0, 19, 0 }, 0 };
+    CountdownRow row = { .held = { 0, 1, 0 }, .slots = { 0, ticks(2, 0, 0), 0 },
+                         .chars = { 0, 19, 0 } };
     FakeFit f = { .row = &row, .rest = { 0, 18, 0 } };
     StatusSlotMeasure m[3] = { plain(20), plain(135), plain(30) };
     countdown_fit_room(1, 19, 60, m, fake_set_name, &f);

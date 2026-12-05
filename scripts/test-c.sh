@@ -13,13 +13,25 @@ cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK test/c/layout_test.c s
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY test/c/layout_test.c src/c/windows/layout.c -o build/host/layout_test_emery
 build/host/layout_test "${1:-}"
 build/host/layout_test_emery "${1:-}"
-# The big alerts' flick (emery, WW_ALERT_FLICK): its router (layout.h flick_route) beside the
-# gate it extends, and its store (appendix/alert_flick.c), built as emery's are.
+# The big alerts' flick (emery, WW_ALERT_FLICK): its router (layout.h flick_route and flick_act,
+# on the gate view_flick_accept), and its store (appendix/alert_flick.c), built as emery's are.
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
    -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/alert_flick_test.c src/c/windows/layout.c \
    src/c/appendix/alert_flick.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
    src/c/appendix/status_line.c src/c/appendix/status_row_layout.c -o build/host/alert_flick_test
 build/host/alert_flick_test
+# What a flick does once routed (windows/flick_alerts.c), and what follows the countdowns' clock
+# tick (windows/countdown_clock.c), each over fakes of the bars, persist and the window.
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/flick_alerts_test.c src/c/windows/flick_alerts.c \
+   src/c/appendix/alert_flick.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
+   src/c/appendix/status_line.c src/c/appendix/status_row_layout.c -o build/host/flick_alerts_test
+build/host/flick_alerts_test
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/countdown_clock_test.c src/c/windows/countdown_clock.c \
+   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
+   src/c/appendix/status_row_layout.c -o build/host/countdown_clock_test
+build/host/countdown_clock_test
 # The phone's fit check (view-cycle.js stackNeed) must measure every custom shape exactly as
 # the watch's layout engine lays it out, and the settings page's pictures of the watch
 # (view-cycle.js stackLayout) must put every band where the engine does: dump the engine's
@@ -237,6 +249,11 @@ cc $CFLAGS -DWW_COUNTDOWNS test/c/countdown_test.c src/c/appendix/countdown.c \
    src/c/appendix/time_until.c src/c/appendix/status_line.c src/c/appendix/status_row_layout.c \
    -o build/host/countdown_test
 build/host/countdown_test
+# emery: and with the flick, whose shrunk countdowns fit as an icon alone (WW_ALERT_FLICK).
+cc $CFLAGS -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/countdown_test.c \
+   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
+   src/c/appendix/status_row_layout.c -o build/host/countdown_test_flick
+build/host/countdown_test_flick
 # The countdown entries the phone packs (src/pkjs/alerts/domain/countdown-wire.js) as the watch's
 # parser reads them: random lists packed on the phone, read back field by field, and the tuples
 # the phone never sends refused (scripts/check-countdown-wire-lockstep.js).

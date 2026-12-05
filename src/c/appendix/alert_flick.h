@@ -7,7 +7,7 @@
 // What a flick left of the big alerts (docs/adr/0012-big-alerts-answer-a-flick.md): a big alert,
 // one whose text takes a lot of room, shrunk to its icon or dismissed, until the next one. The
 // countdowns' big alerts and the rain alert in its Text look are the big alerts; windows/
-// main_window.c routes a flick to them (layout.h flick_route), and the bars draw them as this
+// flick_alerts.c routes a flick to them (layout.h flick_route), and the bars draw them as this
 // store says (status_row.c, status_on_demand.c). Kept through a relaunch in the ALERT_FLICK
 // persist slot (persist.h).
 //
@@ -29,13 +29,21 @@ typedef enum {
 // The countdown alerts the store holds at once: the bars show few big alerts at a time.
 #define ALERT_FLICK_COUNTDOWNS 6
 
-// A countdown alert's state. An alert is its entries' countdown_anchor with their icon: the
-// event both its windows show (before it, and while it's on), told from the next one.
+// The bytes of an entry's name (the part of its text between the two COUNTDOWN_ELASTIC bytes) that
+// tell one alert from another: the phone fits a long name to each window's card, so an event's
+// name keeps fewer bytes while it's on (12 with Time left and Show seconds Always) than before it,
+// and its two windows agree only on the name's first bytes.
+#define ALERT_FLICK_NAME_BYTES 8
+
+// A countdown alert's state. An alert is its entries' countdown_anchor with their icon and their
+// name: the event both its windows show (before it, and while it's on), told from the next one,
+// and from another of the same start and icon (two trains that leave at the same minute).
 typedef struct {
     uint32_t anchor;   // countdown_anchor of its entries
     uint8_t icon;      // their icon (StatusIconId)
     uint8_t state;     // an AlertState; ALERT_FULL: the record is free
-    uint8_t pad[2];
+    uint8_t name;      // a checksum of their name's first ALERT_FLICK_NAME_BYTES bytes; 0 for none
+    uint8_t pad;
 } AlertFlickRecord;
 
 // The store, as the persist slot holds it.
@@ -57,6 +65,9 @@ _Static_assert(sizeof(AlertFlickStore) == ALERT_FLICK_STORE_BYTES,
 // what the bars show, and saved after (persist_set_alert_flick).
 AlertFlickStore *alert_flick_live(void);
 
+// Whether the store holds a countdown alert's state: a record alert_flick_prune follows.
+bool alert_flick_holds_countdowns(const AlertFlickStore *s);
+
 // Whether the store holds nothing: no countdown alert's state, no rain state.
 bool alert_flick_empty(const AlertFlickStore *s);
 
@@ -73,17 +84,13 @@ uint32_t alert_flick_skip(const AlertFlickStore *s, const uint8_t *blob, size_t 
 // its event has gone, or the phone no longer sends it. Returns whether one went.
 bool alert_flick_prune(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now);
 
-// Records `state` for entry `e`'s alert, after a prune. Where every record is taken, the one of
-// the earliest anchor gives way. ALERT_FULL frees its record.
-void alert_flick_set(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
-                     const CountdownEntry *e, AlertState state);
-
 // The big alerts on screen when a flick acts (alert_flick_snap), which the next flick in a row
 // dismisses, whatever shows by then (windows/layout.h flick_route).
 typedef struct {
     struct {
         uint32_t anchor;   // countdown_anchor of its entries
         uint8_t icon;      // their icon
+        uint8_t name;      // their name's checksum, as AlertFlickRecord's
         bool shrinks;      // a flick shrinks it: its After a flick Icon, and it shows in full
     } cd[ALERT_FLICK_COUNTDOWNS];
     uint8_t n;             // the countdown alerts in cd, each once
@@ -103,19 +110,17 @@ void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len,
 // Whether a flick shrinks an alert of the snapshot.
 bool alert_flick_snap_shrinks(const AlertFlickSnap *snap);
 
-// Records `state` for the snapshot's alerts, after a prune: ALERT_ICON for those a flick shrinks,
-// ALERT_DISMISSED for every one.
+// Records `state`, ALERT_ICON or ALERT_DISMISSED, for the snapshot's alerts that an entry of
+// `blob` that hasn't ended at `now` still shows (the entries alert_flick_prune keeps a record
+// for), after a prune: ALERT_ICON for those a flick shrinks, ALERT_DISMISSED for every one; the
+// rain alert for its spell from rain_start to rain_end, seen at `now`. Where every record is
+// taken, the one of the earliest anchor that the snapshot doesn't name gives way.
 void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
                        const AlertFlickSnap *snap, AlertState state);
 
 // What a flick left of the rain alert, while it is a big alert (its Text look): ICON only while
 // its After a flick is Icon (`icon`), else ALERT_FULL, as for a countdown.
 AlertState alert_flick_rain(const AlertFlickStore *s, bool icon);
-
-// Records `state` for the rain alert of the spell from `start` to `end` (seconds since the
-// epoch, UTC), seen at `now`. ALERT_FULL clears it.
-void alert_flick_rain_set(AlertFlickStore *s, AlertState state, uint32_t now, uint32_t start,
-                          uint32_t end);
 
 // Follows the spell the rain state is for, as the rain countdown sees the rain at `now`: its
 // segment from `start` to `end`, or none (`valid` false). The same spell is one that starts

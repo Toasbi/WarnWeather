@@ -122,9 +122,23 @@ typedef struct {
     uint8_t held[3];    // 1 + the index of the entry the slot holds, 0 for none
     uint8_t slots[3];   // the slots that entry is ticked for, in order (its byte 1)
     uint8_t chars[3];   // the characters of its name (countdown_name_chars)
-    uint8_t shrunk;     // bit i: slot i's countdown shows its icon alone, as a flick left it
-                        // (alert_flick.h; status_row.c sets it), so it takes no room to fit
+#if defined(WW_ALERT_FLICK)
+    uint8_t shrunk;     // emery: bit i: slot i's countdown shows its icon alone, as a flick left
+                        // it (alert_flick.h; status_row.c sets it), so it takes no room to fit
+#endif
 } CountdownRow;
+
+// Whether slot `i`'s countdown of `row` shows its icon alone, as a flick left it: never where the
+// watch takes no flick (WW_ALERT_FLICK, emery only).
+static inline bool countdown_shrunk(const CountdownRow *row, int i) {
+#if defined(WW_ALERT_FLICK)
+    return (row->shrunk >> i) & 1u;
+#else
+    (void)row;
+    (void)i;
+    return false;
+#endif
+}
 
 // The countdowns bar `bar` shows at `now`, into `out`, none shrunk. An entry takes the first of
 // its ticked slots that no earlier entry holds (the entries come in the Alerts tab's order), and
@@ -144,7 +158,7 @@ typedef void (*CountdownSetName)(void *ctx, int slot, int name, StatusSlotMeasur
 // takes the room of the next slots ticked for it that no countdown holds, which then show
 // nothing, and then shortens its name, with "…" and then without it, until it gets its whole
 // width and leaves every other slot the width it has beside the countdown's shortest text
-// (status_row_widths). A shrunk countdown (row->shrunk) is set at no characters and fits no
+// (status_row_widths). A shrunk countdown (countdown_shrunk) is set at no characters and fits no
 // further: it takes no slot's room, and no other countdown takes its slot's. Returns the slots
 // it took the room of, bit i for slot i.
 uint8_t countdown_fit(const CountdownRow *row, int16_t content_w, StatusSlotMeasure m[3],

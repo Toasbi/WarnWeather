@@ -243,6 +243,16 @@ typedef struct {
 typedef struct DictionaryIterator DictionaryIterator;
 Tuple *dict_find(const DictionaryIterator *iter, const uint32_t key);
 
+// --- flick_alerts_test.c / countdown_clock_test.c additions -------------------
+// services/watch_services.h names the battery's state; windows/countdown_clock.c reads the
+// clock to the millisecond (the test supplies the body).
+typedef struct {
+    uint8_t charge_percent;
+    bool is_charging;
+    bool is_plugged;
+} BatteryChargeState;
+uint16_t time_ms(time_t *t_utc, uint16_t *out_ms);
+
 #ifdef WW_HOST_FAKE_TIME
 // Redirect the code-under-test's time(NULL) to the test's controllable clock.
 // time.h is included above, so its real prototype is untouched; only call

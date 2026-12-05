@@ -46,25 +46,39 @@ left in one persist slot; the wire carries 0 B more.
   screen. Icon needs a card that draws an icon: on a card of text alone the row greys it out, its
   hint says to set Look to Icon + text, and the watch gets Keep (`countdown-settings.js`
   `flickOf`).
-- **The router** (`layout.h` `flick_route`, pure and host-tested) takes the place of
-  `view_flick_accept` on emery and keeps its debounce and pairing. The flick, or Double flick's
-  pair, that would switch screens shrinks the big alerts set to Icon that still show in full, and
-  the screen stays; with none to shrink it switches screens. The next flick within 3 s of that
-  action dismisses every big alert that showed at it, whatever shows by then. It doesn't switch
-  back: under Keep the screen the first flick brought stays. A flick after a dismissal starts
-  afresh, and with no big alert on screen every flick is `view_flick_accept`'s.
+- **The router** (`layout.h` `flick_route` and `flick_act`, pure and host-tested) holds
+  `view_flick_accept`'s gate on emery and passes it every flick it doesn't dismiss with, so it
+  keeps its debounce and pairing. The flick, or Double flick's pair, that would switch screens
+  shrinks the big alerts set to Icon that still show in full, and the screen stays; with none to
+  shrink it switches screens. The next flick within 3 s of that action dismisses every big alert
+  that showed at it, whatever shows by then; an echo of the action, inside the 500 ms debounce,
+  leaves that run alone. It doesn't switch back: under Keep the screen the first flick brought
+  stays. A flick after a dismissal starts afresh, and with no big alert on screen every flick is
+  `view_flick_accept`'s. It routes in two steps (`flick_route`, then `flick_act` for a flick
+  that acts), so an echo or Double flick's first reads neither the bars nor flash.
 - **Who answers.** The bars on screen report the big alerts they show as of their last refresh
   (`status_row_flick_shown`: a bit for each countdown entry, two for the rain alert), gathered
   over the visible bars and the strip. The window holds the tap service while one shows, even on
   a face of one screen (`view_flick_wanted`), and takes a snapshot of them at each action
-  (`alert_flick_snap`), which the dismissing flick acts on.
+  (`alert_flick_snap`), which the dismissing flick acts on (`windows/flick_alerts.c`). The
+  countdown entries are read from flash only for an action with a big alert on screen and for a
+  dismissal, and the flush that follows the bars reads them only while a countdown's record is
+  held.
 - **What a flick left** (`appendix/alert_flick.{h,c}`): a 56 B store, one copy in RAM, saved
   where it changed in persist slot 69 (`ALERT_FLICK`, appended) and read at launch, so a
   dismissed alert stays away through a relaunch.
-  - A countdown alert is its entries' anchor and icon: the event's start for its window while
-    it's on (byte 0 bit 7), else the window's `until`, so the event's two windows are one alert
-    and the next event another. Up to 6 records; the one of the earliest anchor gives way when
-    all are taken, and a record goes once no unended entry of the message answers to it. An Icon
+  - A countdown alert is its entries' anchor, icon and name: the event's start for its window
+    while it's on (byte 0 bit 7), else the window's `until`, so the event's two windows are one
+    alert and the next event another; and a 1-byte checksum of the first 8 bytes of the name, the
+    text between the two ELASTIC bytes (0 without one), in the record's spare byte, so two alerts
+    of the same start and icon, Swiss Trains' and StroyCommute's trains leaving at the same
+    minute, stay apart. The first 8 bytes only: the phone fits a long name to each window's card,
+    shorter while it's on ("Quarterly pl…" against "Quarterly plannin…" before it, with Time
+    left and Show seconds Always), so the whole name would split the event's two windows. Up to
+    6 records. A flick records only the alerts an unended
+    entry of the message still answers to, and where all are taken, the record of the earliest
+    anchor among those the flick's snapshot doesn't name gives way, so a dismissal keeps every
+    alert it dismisses. A record goes once no unended entry of the message answers to it. An Icon
     record reads as in full while the countdown's After a flick is Keep.
   - The rain alert is a spell of rain: its end and whether it had rained, followed at every rescan
     of the radar and every minute (`rain_countdown_follow`). A segment that starts before the
@@ -98,8 +112,13 @@ Considered and not chosen:
   50th blob byte would cost every watch's Clay bundle a byte for a setting only emery reads, and
   `CLAY_VIEW_RESET_MIN`'s spare bit would put an alert's setting in the screens' word.
 - **Records by entry index**: the phone sends the entries again, in another order and with other
-  windows; the anchor and icon stay the same while the event does.
-- **The 64 KB watches now**: they show no countdowns yet, and the feature costs emery 2.3 KB of
+  windows; the anchor, icon and name stay the same while the event does.
+- **A checksum of the whole name**: it would make an event two alerts wherever the phone cuts
+  its name differently in its two windows, which a name longer than about 12 bytes is.
+- **A record grown for the name** (the store past 56 B): a checksum fits the record's spare
+  byte, and two alerts it can't tell apart also share their start, their icon and the first 8
+  bytes of their name.
+- **The 64 KB watches now**: they show no countdowns yet, and the feature costs emery 2.7 KB of
   image.
 
 ## Consequences
@@ -108,13 +127,17 @@ Considered and not chosen:
   countdown that shows in seconds counts no seconds while shrunk, so its watch wakes less.
 - A delay is news: a train or flight whose time moves comes back in full, shrunk or dismissed
   before, because its new time is a new anchor.
+- Two alerts of the same start and icon whose names agree on their first 8 bytes, or whose
+  checksums meet (1 in 256), are one alert: a flick left on one holds for the other. And an
+  event whose card leaves its name fewer than 8 bytes in one window (a wordy text card) is two
+  alerts: dismissed before it starts, it shows again while it's on.
 - Two flicks in a row no longer switch screens twice while a big alert shows at the first: the
   second dismisses it (with Double flick on, the third no longer arms a new pair). The rain
   alert's Look is Text and After a flick is Keep by default, so this holds on emery with no
   setting changed.
 - Flash: one persist slot of 56 B, written only when it changed: at a shrink or a dismissal, and
   when a record goes or the rain spell moves on. Inbox: +0 B on every watch.
-- Image: emery 67,241 B to 69,553 B (+2,312 B: text +2,192, bss +120). Aplite, basalt, diorite
+- Image: emery 67,241 B to 69,893 B (+2,652 B: text +2,524, bss +128). Aplite, basalt, diorite
   and flint unchanged.
 - On emery the tap service is held while a big alert shows, also on a face of one screen, which
   took no tap events before.
