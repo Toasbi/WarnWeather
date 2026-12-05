@@ -68,6 +68,9 @@ module.exports = {
     // 3.5.0 too: a slot that holds the Chance of precipitation or the Cloud cover is Empty
     // (settings/domain/migrations/status-slots.js emptyRetiredWeatherSlots).
     RETIRED_WEATHER_SLOTS_MIGRATION_KEY: 'v3.5.0_retired_weather_slots_migration',
+    // 3.5.0 too: Bold is one setting, Bold all values; the Bold rows' own settings go
+    // (settings/domain/migrations/bold.js migrateToBoldAllValues).
+    BOLD_ALL_VALUES_MIGRATION_KEY: 'v3.5.0_bold_all_values_migration',
     FETCH_ATTEMPT_KEY: 'weather_fetch_attempt',
     LAST_FETCH_SUCCESS_KEY: 'lastFetchSuccess',
     LAST_FETCH_ATTEMPT_KEY: 'lastFetchAttempt',

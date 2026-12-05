@@ -634,7 +634,7 @@ test('buildSettingsBlob: goal u16s carry the SEED when the toggle is on over a b
 // prints bold and warn otherwise, which bolds a value at its warn or danger level alone. 'warn'
 // packs to 0, so without it the bold cells are all zero.
 test('buildSettingsBlob: unless every value prints bold, every bold cell packs warn (all zero)', () => {
-  [{}, null, { statusBoldAll: 'off' }, { statusBoldAll: 'perSlot' }, { statusBoldAll: 'bogus' }]
+  [{}, null, { statusBoldAll: false }, { statusBoldAll: 'all' }, { statusBoldAll: 'bogus' }]
     .forEach((s) => {
       const blob = wire.buildSettingsBlob(s);
       assert.equal(blob.length, wire.SETTINGS_BYTES);
@@ -645,7 +645,7 @@ test('buildSettingsBlob: unless every value prints bold, every bold cell packs w
 });
 
 test('buildSettingsBlob: every value bold packs always into every bold cell', () => {
-  const blob = wire.buildSettingsBlob({ statusBoldAll: 'all' });
+  const blob = wire.buildSettingsBlob({ statusBoldAll: true });
   // 2 ('always') in every 2-bit lane of a byte = 0b10101010 = 0xAA. The LAST
   // bold byte is partial — byte 33 holds four cells (kinds 16..19) and only the
   // ones a kind actually claims get packed — so derive it from KINDS rather than
@@ -683,8 +683,8 @@ test('buildSettingsBlob: a kind\'s stored Bold mode packs nothing, the one setti
     const stored = { threshPhoneBatteryPlainBoldMode: mode };
     th.KINDS.forEach((k) => { stored['thresh' + k.key + 'BoldMode'] = mode; });
     assert.deepEqual(wire.buildSettingsBlob(stored), wire.buildSettingsBlob({}), mode);
-    assert.deepEqual(wire.buildSettingsBlob(Object.assign({ statusBoldAll: 'all' }, stored)),
-      wire.buildSettingsBlob({ statusBoldAll: 'all' }), mode + ', every value bold');
+    assert.deepEqual(wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, stored)),
+      wire.buildSettingsBlob({ statusBoldAll: true }), mode + ', every value bold');
   });
 });
 
@@ -695,7 +695,7 @@ test('every value bold leaves everything below the bold area byte-identical', ()
     threshStepsOn: true, threshStepsWarn: '4000', threshStepsDanger: '8000'
   };
   const base = wire.buildSettingsBlob(settings);
-  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: 'all' }, settings));
+  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, settings));
   assert.deepEqual(bold.slice(0, wire.BOLD_OFFSET), base.slice(0, wire.BOLD_OFFSET),
     'enable bits, colors, and health u16s are untouched by it');
 });
@@ -731,9 +731,11 @@ test('packWeatherLevels ignores bold-only kinds entirely', () => {
   assert.deepEqual(packed, [0, 0]);
 });
 
-test('boldAll: every value prints bold with Bold values\' All alone; kindConfig carries no bold mode', () => {
-  assert.equal(th.boldAll({ statusBoldAll: 'all' }), true);
-  ['off', 'perSlot', 'bogus', 'All', true, null].forEach((v) =>
+test('boldAll: every value prints bold while Bold all values is on alone; kindConfig carries no bold mode', () => {
+  assert.equal(th.boldAll({ statusBoldAll: true }), true);
+  // A switch stores booleans: Bold values' old choices ('all' too, which the settings migration
+  // turns into true) and anything else read off.
+  [false, 'all', 'off', 'perSlot', 'bogus', 'true', 1, null].forEach((v) =>
     assert.equal(th.boldAll({ statusBoldAll: v }), false, String(v)));
   assert.equal(th.boldAll({}), false);
   assert.equal(th.boldAll(null), false);

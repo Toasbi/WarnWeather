@@ -124,7 +124,6 @@
     statusTopOnDemandRightItems: 'battery,gust,uv,aqi,wind',
     batteryLowLevel: '10',
     batteryLowDisplay: 'icon',
-    batteryLowBold: 'off',
     moonItemShow: 'full',
     moonItemDays: 'today',
     moonItemNextDayMark: 'raquo'
@@ -143,9 +142,6 @@
   var BATTERY_LEVEL_MAX = 30;
   var BATTERY_LEVEL_DEFAULT = 10;
   var BATTERY_DISPLAYS = ['icon', 'value'];
-  // The Battery item's own Bold row (batteryLowBold), which nothing reads: its value prints
-  // bold while every value does (status-thresholds.js boldAll).
-  var BATTERY_BOLDS = ['off', 'always'];
 
   // How an item that looks ahead marks tomorrow's (the metric alerts' alert<Key>NextDayMark
   // and the Moon phase's moonItemNextDayMark), the choices of the slot's "Tomorrow's peak
@@ -170,7 +166,6 @@
   // The settings read as one of a list of choices (read): anything else reads the default.
   var CHOICES = {
     batteryLowDisplay: BATTERY_DISPLAYS,
-    batteryLowBold: BATTERY_BOLDS,
     moonItemShow: MOON_SHOWS,
     moonItemDays: DAYS,
     moonItemNextDayMark: NEXT_DAY_MARKS

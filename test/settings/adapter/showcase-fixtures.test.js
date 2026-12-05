@@ -191,7 +191,7 @@ test('scene 4: all slots bold, temp/city/aqi bar; countdown/date/steps strip on 
   const base = generateIntoTmp();
   const variants = generateVariantsIntoTmp();
   const clay = base[4].claySettings;
-  assert.strictEqual(clay.statusBoldAll, 'all', 'every slot value bold');
+  assert.strictEqual(clay.statusBoldAll, true, 'every slot value bold');
   assert.strictEqual(clay.swapClockStatus, true,
     'weather status row sits below the clock (cal, clock, status, graph)');
   // 144px platforms: bold date needs narrow side slots or it gets cut off.

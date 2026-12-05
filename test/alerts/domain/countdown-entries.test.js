@@ -48,10 +48,10 @@ test('a countdown prints bold while every value does', () => {
   };
   assert.deepEqual(boldOf({}, {}), [false, false]);
   assert.deepEqual(boldOf({}, null), [false, false], 'no settings: not bold');
-  assert.deepEqual(boldOf({}, { statusBoldAll: 'all' }), [true, true]);
+  assert.deepEqual(boldOf({}, { statusBoldAll: true }), [true, true]);
+  assert.deepEqual(boldOf({}, { statusBoldAll: false }), [false, false]);
   // A countdown's own Bold is gone: a stored one reads nothing.
   assert.deepEqual(boldOf({ bold: true }, {}), [false, false]);
-  assert.deepEqual(boldOf({ bold: true }, { statusBoldAll: 'perSlot' }), [false, false]);
 });
 
 test('After a flick goes with a big alert\'s windows: Icon only with a card that draws one, none for a small card', () => {

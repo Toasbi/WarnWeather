@@ -283,8 +283,8 @@ var APP_FILES = [
   // while their own body runs, so they follow all six;
   // they register while it runs and are asked at render time. Dropping the file throws
   // nothing: an unregistered when-leaf reads false, so every Draw from, Visible values and
-  // graph-scale row would silently never show on a real phone (and the Alerts notes and
-  // the Bold row's middle option would read every item as placed nowhere) while every
+  // graph-scale row would silently never show on a real phone (and the Alerts notes
+  // would read every item as placed nowhere) while every
   // Node test passed through blocks.js' require() — test/page/settings/config-page-bundle.test.js pins
   // its register() calls into the page.
   path.join(ROOT, 'src/pkjs/page/settings/when-resolvers.js'),

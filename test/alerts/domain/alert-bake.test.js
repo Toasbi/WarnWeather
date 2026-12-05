@@ -25,9 +25,9 @@ test('buildSettingsBlob: byte 34 carries the rain alert look in bits 0-1', () =>
   assert.equal(look({ rainAlertDisplay: 'minutes' }), 2);
   assert.equal(look({ rainAlertDisplay: 'bogus' }), 0, 'unknown = text');
   // Bit 2 is the rain alert's Replaces the slot (on by default), bits 3-4 the weather
-  // condition's bold cell and bits 5-6 the Plugin value's, bit 7 the rain text's bold: Bold
-  // values All reaches all three.
-  const busy = wire.buildSettingsBlob(placedOnly(['uv'], { rainAlertDisplay: 'minutes', statusBoldAll: 'all',
+  // condition's bold cell and bits 5-6 the Plugin value's, bit 7 the rain text's bold: Bold all
+  // values reaches all three.
+  const busy = wire.buildSettingsBlob(placedOnly(['uv'], { rainAlertDisplay: 'minutes', statusBoldAll: true,
     alertUvDisplay: 'value', threshUvOn: true }));
   assert.equal(busy[34], 2 | wire.RAIN_REPLACE_BIT | (2 << wire.CONDITION_BOLD_SHIFT)
     | (2 << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT);
@@ -67,15 +67,17 @@ test('buildSettingsBlob: bit 7 of bytes 34 and 35 bolds the rain text and the Ba
     return [Boolean(blob[A] & wire.RAIN_BOLD_BIT), Boolean(blob[B] & wire.BATTERY_BOLD_BIT)];
   };
   assert.deepEqual(bits({}), [false, false], 'absent: neither');
-  assert.deepEqual(bits({ statusBoldAll: 'all' }), [true, true]);
-  ['off', 'perSlot', 'bogus', true, null].forEach((v) =>
+  assert.deepEqual(bits({ statusBoldAll: true }), [true, true]);
+  // Only true is on: Bold values' old choices ('all' too, which the migration turns into true)
+  // read off.
+  [false, 'all', 'off', 'perSlot', 'bogus', 1, null].forEach((v) =>
     assert.deepEqual(bits({ statusBoldAll: v }), [false, false], String(v)));
   // The rain alert's and the Battery item's own Bold rows are gone: a stored one reads nothing.
   assert.deepEqual(bits({ rainAlertBold: 'always', batteryLowBold: 'always' }), [false, false]);
   // Beside every kind's bold cell, which takes Always too, only bit 7 of bytes 34 and 35 moves.
   const look = { rainAlertDisplay: 'minutes', batteryLowLevel: '20', batteryLowDisplay: 'value' };
   const plain = wire.buildSettingsBlob(look);
-  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: 'all' }, look));
+  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, look));
   const expected = plain.slice();
   th.KINDS.forEach((k, i) => {
     const cell = wire.boldCell(i);

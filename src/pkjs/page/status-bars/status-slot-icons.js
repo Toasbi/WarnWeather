@@ -343,7 +343,7 @@
         P.icons.register('moon', ICONS.moon);
         P.icons.register('temp', ICONS.temp);
         P.icons.register('dew', ICONS.dew);
-        // The three weather slots draw the glyph of the item whose Bold they take
+        // The three weather slots draw the glyph of the item whose kind they take
         // (status-line-catalog.js boldKind): the thermometer, the droplets, and the rain alert's
         // rain cloud for the precipitation amount.
         P.icons.register('highLow', ICONS.temp);

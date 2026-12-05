@@ -1,6 +1,6 @@
 // src/pkjs/page/status-bars/plugin-value-page.js — ES5. The Plugin value slots' dialogs on the
 // settings page (plugin-value-schema.js), one that each slot opens for itself, naming the slot to
-// these resolvers and hooks (args.slotKey): the Look and Icon rows' lists and hints, Bold's hints,
+// these resolvers and hooks (args.slotKey): the Look and Icon rows' lists and hints,
 // the Icon row's pictures, the Muninn note, the text card, the Updates rows, Add value's lists
 // and each value's screen. A change of the Look fits it and the icon to the slot's values
 // (fitSlot). The lists are the plugins the phone lists when the page asks as it opens
@@ -43,8 +43,7 @@
 // among the user's words, with what the watch shows of it.
 // Its Updates are a row for each plugin read on a schedule (scheduled; one setting per plugin,
 // plugin-value-slots.js EVERY_KEY, shown in page-only rows that every render fills: syncUpdates),
-// or a note where all of them tell WarnWeather themselves. Where all of its values are ones
-// WarnWeather supports (known-values.js SUPPORTED), its Bold waits under More options (quickSetup).
+// or a note where all of them tell WarnWeather themselves.
 // The card's Add value opens a list of the plugins (addPlugins: the complications, then the other
 // plugins, then the apps with slots of their own; the canvas's AltAdd). A plugin's pick opens Add
 // values over the slot's dialog for that plugin (presetsCard, valuesCard; the canvas's
@@ -141,14 +140,6 @@
     var LOOK_LABELS = {both: 'Icon + text', text: 'Text', icon: 'Icon'};
     // The Look row's hint while none of the slot's values is on or off, which greys out its Icon.
     var LOOK_NEITHER_HINT = 'The Icon look is available only for values that can be on or off.';
-    // The Bold row's hints, by its mode: the row sits in each slot's dialog and sets every slot's
-    // (status-thresholds.js KINDS 'pluginValue'), the app slots' too, which take its Bold
-    // (status-line-catalog.js boldSharers), so they name them all.
-    var BOLD_NAMES = html.andList(['Plugin value'].concat(catalog.boldSharers('pluginValue').map(function (code) {
-        return catalog.byCode(code).label;
-    })), 'or');
-    var BOLD_HINTS = {off: 'Applies to every slot that shows ' + BOLD_NAMES + '.',
-        always: 'Every slot that shows ' + BOLD_NAMES + ' shows its text in bold.'};
     // The Icon row's hints for an icon that turns: how it follows a slot's values, and where none
     // of them is on or off; and the note under the icons that turn, how they follow its values.
     var TURNS_HINT = 'The icon turns on and off with the value.';
@@ -2952,23 +2943,6 @@
     }
 
     /**
-     * Whether a slot's Bold waits under More options (when resolver 'pluginValueQuickSetup'): it
-     * has values, and each of them is one WarnWeather supports (known-values.js supports).
-     * @param {Object} S Settings.
-     * @param {Object} env Platform env.
-     * @param {{slotKey: string}} args The dialog's slot.
-     * @returns {boolean}
-     */
-    function quickSetup(S, env, args) {
-        var values = pluginSlots.slotOf(S, args.slotKey).values;
-        return values.length > 0 && values.every(function (value) {
-            var source = pluginSlots.sourceOfValue(value);
-            return Boolean(source) && source.complication === null
-                && knownValues.supports(source.category, source.item, source.property);
-        });
-    }
-
-    /**
      * @param {string} slotKey A slot's settings key. @param {number} n A row, 1 for the first.
      * @returns {string} The page-only key of the slot's n-th Updates row (UPDATES_PART).
      */
@@ -3157,17 +3131,6 @@
     }
 
     /**
-     * The Bold row's hint for the mode it shows (BOLD_HINTS).
-     * @param {Object} S Settings.
-     * @param {Object} env Platform env.
-     * @param {{value: string}} args The mode the row shows (engine.js resolveHint).
-     * @returns {?string} Plain text, or null for none.
-     */
-    function boldHint(S, env, args) {
-        return Object.prototype.hasOwnProperty.call(BOLD_HINTS, args.value) ? BOLD_HINTS[args.value] : null;
-    }
-
-    /**
      * Whether a dialog's card is an owner's (when resolver 'pluginValueOwned'): Add values then has
      * no Plugin row, since all of the card's values are of its owner's item.
      * @param {Object} S Settings. @param {Object} env Platform env.
@@ -3198,8 +3161,6 @@
         PConf.whenResolvers.register('pluginValueNeither', neitherPicked);
         PConf.optionsResolvers.register('pluginValueLooks', lookOptions);
         PConf.hintResolvers.register('pluginValueLookHint', lookHint);
-        PConf.hintResolvers.register('pluginValueBoldHint', boldHint);
-        PConf.whenResolvers.register('pluginValueQuickSetup', quickSetup);
         PConf.whenResolvers.register('pluginValueUpdatesShown', updatesShown);
         PConf.whenResolvers.register('pluginValueUpdatesNoted', updatesNoted);
         PConf.hintResolvers.register('pluginValueUpdatesLabel', updatesLabel);
@@ -3259,12 +3220,12 @@
         pageRead: pageRead, readItem: readItem, entriesOf: entriesOf, exactEntry: exactEntry, exactOf: exactOf,
         namesOf: namesOf, readLine: readLine, readingOf: readingOf, drawnNow: drawnNow, listReading: listReading,
         ordinal: ordinal, listedValueOf: listedValueOf,
-        everyOptions: everyOptions, EVERY_LABELS: EVERY_LABELS, NONE_SHOWN: NONE_SHOWN, BOLD_HINTS: BOLD_HINTS,
+        everyOptions: everyOptions, EVERY_LABELS: EVERY_LABELS, NONE_SHOWN: NONE_SHOWN,
         fitSlot: fitSlot, MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
-        iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked, NO_ICON: NO_ICON, boldHint: boldHint,
+        iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked, NO_ICON: NO_ICON,
         chipOf: chipOf, cardOf: cardOf, textCard: textCard,
-        textTyped: textTyped, takeOutPicked: takeOutPicked, quickSetup: quickSetup, pluralOf: pluralOf,
+        textTyped: textTyped, takeOutPicked: takeOutPicked, pluralOf: pluralOf,
         syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,
         updatesPicked: updatesPicked, updatesNoted: updatesNoted, updatesNote: updatesNote, UPDATES_PART: UPDATES_PART,
         addPlugins: addPlugins, addPluginPicked: addPluginPicked, ownSlotIn: ownSlotIn, presetsModel: presetsModel,

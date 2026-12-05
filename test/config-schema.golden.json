@@ -114,12 +114,26 @@
           {
             "id": "screens",
             "title": "Screens",
-            "block": "screensCard",
             "showWhen": {
               "env": "platform",
               "ne": "aplite"
             },
-            "items": []
+            "items": [
+              {
+                "type": "block",
+                "block": "screensCard"
+              },
+              {
+                "type": "toggle",
+                "messageKey": "statusBoldAll",
+                "label": "Bold all values",
+                "defaultValue": false,
+                "hint": "Values at a warn or danger level are bold either way.",
+                "showWhen": {
+                  "env": "thresholds"
+                }
+              }
+            ]
           },
           {
             "id": "layout",
@@ -3538,43 +3552,6 @@
         "icon": "tab-status",
         "sections": [
           {
-            "id": "statusBold",
-            "title": "Bold",
-            "showWhen": {
-              "env": "thresholds"
-            },
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "statusBoldAll",
-                "label": "Bold values",
-                "hintByValue": {
-                  "off": "No slot or alert prints bold, except at its danger level or a reached goal.",
-                  "perSlot": "Each slot and alert that shows text follows the Bold row in its dialog.",
-                  "all": "Every slot and alert that shows text prints it in bold."
-                },
-                "defaultValue": "perSlot",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Each",
-                    "perSlot"
-                  ],
-                  [
-                    "All",
-                    "all"
-                  ]
-                ],
-                "showWhen": {
-                  "env": "thresholds"
-                }
-              }
-            ]
-          },
-          {
             "id": "yourBars",
             "title": "Your status bars",
             "intro": "Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of its settings.",
@@ -5577,57 +5554,6 @@
                 }
               },
               {
-                "type": "segmented",
-                "messageKey": "threshAqiBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshAqiOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "aqi"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              },
-              {
                 "type": "subheader",
                 "text": "Alert highlighting"
               },
@@ -5677,57 +5603,6 @@
             },
             "title": "Pollen slot",
             "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshPollenBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshPollenOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "pollen"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              },
               {
                 "type": "subheader",
                 "text": "Alert highlighting"
@@ -5975,57 +5850,6 @@
                 "hint": "Prints the unit after the value when it fits. In a narrow left or right slot, a pair plus the direction arrow leaves no room for it."
               },
               {
-                "type": "segmented",
-                "messageKey": "threshWindBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshWindOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "wind"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              },
-              {
                 "type": "subheader",
                 "text": "Alert highlighting"
               },
@@ -6255,57 +6079,6 @@
                 "hint": "Prints the unit after the value when it fits. In a narrow left or right slot, a pair plus the direction arrow leaves no room for it."
               },
               {
-                "type": "segmented",
-                "messageKey": "threshGustBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshGustOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "gust"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              },
-              {
                 "type": "subheader",
                 "text": "Alert highlighting"
               },
@@ -6521,57 +6294,6 @@
                 }
               },
               {
-                "type": "segmented",
-                "messageKey": "threshUvBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshUvOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "uv"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                }
-              },
-              {
                 "type": "subheader",
                 "text": "Alert highlighting"
               },
@@ -6621,56 +6343,6 @@
             },
             "title": "Steps slot",
             "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshStepsBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "A reached goal still prints in bold while the Goals switch is on.",
-                  "warn": "Prints the value in bold once you get close to the goal, while the Goals switch is on.",
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Close",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "not": {
-                      "key": "threshStepsOn"
-                    }
-                  }
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "env": "health"
-                    },
-                    {
-                      "key": "healthMode",
-                      "ne": "off"
-                    }
-                  ]
-                }
-              },
               {
                 "type": "subheader",
                 "text": "Goals",
@@ -6776,7 +6448,7 @@
                 },
                 "sticky": false,
                 "hintByValue": {
-                  "none": "Draws no box when you get close. The Bold row above still decides when the text is bold.",
+                  "none": "Draws no box when you get close. The value still prints in bold.",
                   "outline": "Draws a thin frame in the close color.",
                   "fill": "Draws a solid box in the close color, with the value in a contrasting color."
                 },
@@ -6786,7 +6458,7 @@
                     "keyStem": "Steps",
                     "copy": {
                       "base": {
-                        "none": "Draws no box when you get close. The Bold row above still decides when the text is bold.",
+                        "none": "Draws no box when you get close. The value still prints in bold.",
                         "outline": "Draws a thin frame in the close color.",
                         "fill": "Draws a solid box in the close color, with the value in a contrasting color."
                       },
@@ -6931,56 +6603,6 @@
             "title": "Sleep slot",
             "items": [
               {
-                "type": "segmented",
-                "messageKey": "threshSleepBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "A reached goal still prints in bold while the Goals switch is on.",
-                  "warn": "Prints the value in bold once you get close to the goal, while the Goals switch is on.",
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Close",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "not": {
-                      "key": "threshSleepOn"
-                    }
-                  }
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "env": "health"
-                    },
-                    {
-                      "key": "healthMode",
-                      "ne": "off"
-                    }
-                  ]
-                }
-              },
-              {
                 "type": "subheader",
                 "text": "Goals",
                 "toggleKey": "threshSleepOn",
@@ -7085,7 +6707,7 @@
                 },
                 "sticky": false,
                 "hintByValue": {
-                  "none": "Draws no box when you get close. The Bold row above still decides when the text is bold.",
+                  "none": "Draws no box when you get close. The value still prints in bold.",
                   "outline": "Draws a thin frame in the close color.",
                   "fill": "Draws a solid box in the close color, with the value in a contrasting color."
                 },
@@ -7095,7 +6717,7 @@
                     "keyStem": "Sleep",
                     "copy": {
                       "base": {
-                        "none": "Draws no box when you get close. The Bold row above still decides when the text is bold.",
+                        "none": "Draws no box when you get close. The value still prints in bold.",
                         "outline": "Draws a thin frame in the close color.",
                         "fill": "Draws a solid box in the close color, with the value in a contrasting color."
                       },
@@ -7240,56 +6862,6 @@
             "title": "Walked distance slot",
             "items": [
               {
-                "type": "segmented",
-                "messageKey": "threshDistanceBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "A reached goal still prints in bold while the Goals switch is on.",
-                  "warn": "Prints the value in bold once you get close to the goal, while the Goals switch is on.",
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Close",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "not": {
-                      "key": "threshDistanceOn"
-                    }
-                  }
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "env": "health"
-                    },
-                    {
-                      "key": "healthMode",
-                      "ne": "off"
-                    }
-                  ]
-                }
-              },
-              {
                 "type": "subheader",
                 "text": "Goals",
                 "toggleKey": "threshDistanceOn",
@@ -7394,7 +6966,7 @@
                 },
                 "sticky": false,
                 "hintByValue": {
-                  "none": "Draws no box when you get close. The Bold row above still decides when the text is bold.",
+                  "none": "Draws no box when you get close. The value still prints in bold.",
                   "outline": "Draws a thin frame in the close color.",
                   "fill": "Draws a solid box in the close color, with the value in a contrasting color."
                 },
@@ -7404,7 +6976,7 @@
                     "keyStem": "Distance",
                     "copy": {
                       "base": {
-                        "none": "Draws no box when you get close. The Bold row above still decides when the text is bold.",
+                        "none": "Draws no box when you get close. The value still prints in bold.",
                         "outline": "Draws a thin frame in the close color.",
                         "fill": "Draws a solid box in the close color, with the value in a contrasting color."
                       },
@@ -7679,30 +7251,6 @@
                 "label": "Show unit",
                 "defaultValue": false,
                 "hint": "Prints the unit after the value: 12° instead of 12. With Both, each value gets one, like 12°|10°, if the pair fits the slot. It always fits in the middle slot. In a left or right slot, only short pairs like 8°|6° fit."
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshTempBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Temperature/feels like or Today's high and low.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7721,32 +7269,6 @@
                 "label": "Show unit",
                 "defaultValue": true,
                 "hint": "Prints the unit after the value: 1013hPa instead of 1013."
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPressureBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7797,30 +7319,6 @@
                   "eq": "sun"
                 },
                 "text": "Each slot has its own Shows, so 2 slots can show different times."
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshSunBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Sunrise/sunset, Day length, or Moon phase.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "intro": "Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select under Shows. Day length shows how long the sun is up today. Your phone works them out from your location.",
@@ -7947,30 +7445,6 @@
                 ]
               },
               {
-                "type": "segmented",
-                "messageKey": "threshSunBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Sunrise/sunset, Day length, or Moon phase.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              },
-              {
                 "type": "subheader",
                 "text": "Moon phases"
               },
@@ -8042,69 +7516,6 @@
                 "optionsFrom": {
                   "resolver": "dateFullFormatOptions"
                 }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshDateBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              }
-            ],
-            "pinBlock": "statusBarsPreview"
-          },
-          {
-            "sheetOnly": true,
-            "sheetId": "threshWeek",
-            "showWhen": {
-              "env": "thresholds"
-            },
-            "title": "Calendar week slot",
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshWeekBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8125,32 +7536,6 @@
                 "hintByValue": {
                   "true": "Shows the current weather's icon before the city name."
                 }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshCityBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8169,83 +7554,6 @@
                 "label": "Show unit",
                 "defaultValue": true,
                 "hint": "Prints the unit after the value: 5d instead of 5."
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshCountdownBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              }
-            ],
-            "pinBlock": "statusBarsPreview"
-          },
-          {
-            "sheetOnly": true,
-            "sheetId": "threshHr",
-            "showWhen": {
-              "env": "thresholds"
-            },
-            "title": "Heart rate slot",
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshHrBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "env": "health"
-                    },
-                    {
-                      "key": "healthMode",
-                      "ne": "off"
-                    },
-                    {
-                      "env": "hr"
-                    }
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8552,39 +7860,6 @@
                     }
                   ]
                 }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshBatteryPctBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "key": "batterySlotLook",
-                  "in": [
-                    "both",
-                    "text"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8603,30 +7878,6 @@
                 "label": "Show unit",
                 "defaultValue": false,
                 "hint": "Prints the unit after the value: 12° instead of 12."
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshDewBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Dew point or Humidity.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8655,32 +7906,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8709,32 +7934,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8763,32 +7962,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8817,32 +7990,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8871,32 +8018,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8925,32 +8046,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8979,32 +8074,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9033,32 +8102,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9087,32 +8130,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9141,32 +8158,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9195,32 +8186,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9249,32 +8214,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9303,32 +8242,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9357,32 +8270,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9411,32 +8298,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9465,32 +8326,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9519,32 +8354,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9573,32 +8382,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9627,32 +8410,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9681,32 +8438,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9735,32 +8466,6 @@
                     "text"
                   ]
                 ]
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPhoneBatteryBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "always": "Every status slot that shows this value prints it in bold."
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -9828,30 +8533,6 @@
                 ]
               },
               {
-                "type": "segmented",
-                "messageKey": "threshConditionBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Weather condition or Precipitation amount.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              },
-              {
                 "type": "subheader",
                 "text": "Every condition"
               },
@@ -9871,32 +8552,7 @@
               "env": "thresholds"
             },
             "title": "Today's high and low slot",
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshTempBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Temperature/feels like or Today's high and low.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              }
-            ],
+            "items": [],
             "intro": "Shows today's high and low temperature, like <b>21°/11°</b>. It covers the whole day, including the hours that have passed.",
             "introNotes": [
               {
@@ -9918,32 +8574,7 @@
               "env": "thresholds"
             },
             "title": "Humidity slot",
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshDewBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Dew point or Humidity.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              }
-            ],
+            "items": [],
             "intro": "Shows the relative humidity now, like <b>56%</b>.",
             "pinBlock": "statusBarsPreview"
           },
@@ -9954,32 +8585,7 @@
               "env": "thresholds"
             },
             "title": "Precipitation amount slot",
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "threshConditionBoldMode",
-                "label": "Bold",
-                "hint": "Applies to every slot that shows Weather condition or Precipitation amount.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                }
-              }
-            ],
+            "items": [],
             "intro": "Shows the precipitation forecast for this hour, in millimeters, like <b>0.2mm</b>.",
             "introNotes": [
               {
@@ -10097,42 +8703,6 @@
                   "slotKey": "@"
                 },
                 "joinPrevious": "loose"
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPluginValueBoldMode",
-                "label": "Bold",
-                "hintFrom": {
-                  "resolver": "pluginValueBoldHint"
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "key": "@PluginValueLook",
-                  "ne": "icon"
-                },
-                "more": {
-                  "when": "pluginValueQuickSetup",
-                  "args": {
-                    "slotKey": "@"
-                  }
-                }
               },
               {
                 "type": "subheader",
@@ -10698,49 +9268,6 @@
                 }
               },
               {
-                "type": "segmented",
-                "messageKey": "threshPluginValueBoldMode",
-                "label": "Bold",
-                "hintFrom": {
-                  "resolver": "pluginValueBoldHint"
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "not": {
-                        "when": "appSlotMissing",
-                        "args": {
-                          "slotKey": "@"
-                        }
-                      }
-                    },
-                    {
-                      "key": "@PluginValueLook",
-                      "ne": "icon"
-                    }
-                  ]
-                },
-                "more": true
-              },
-              {
                 "type": "subheader",
                 "text": "",
                 "showWhen": {
@@ -10935,49 +9462,6 @@
                 "blockArgs": {
                   "slotKey": "@"
                 }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPluginValueBoldMode",
-                "label": "Bold",
-                "hintFrom": {
-                  "resolver": "pluginValueBoldHint"
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "not": {
-                        "when": "appSlotMissing",
-                        "args": {
-                          "slotKey": "@"
-                        }
-                      }
-                    },
-                    {
-                      "key": "@PluginValueLook",
-                      "ne": "icon"
-                    }
-                  ]
-                },
-                "more": true
               }
             ],
             "sheetArgs": [
@@ -11240,49 +9724,6 @@
                     }
                   }
                 }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPluginValueBoldMode",
-                "label": "Bold",
-                "hintFrom": {
-                  "resolver": "pluginValueBoldHint"
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "not": {
-                        "when": "appSlotMissing",
-                        "args": {
-                          "slotKey": "@"
-                        }
-                      }
-                    },
-                    {
-                      "key": "@PluginValueLook",
-                      "ne": "icon"
-                    }
-                  ]
-                },
-                "more": true
               }
             ],
             "sheetArgs": [
@@ -11439,49 +9880,6 @@
                 "blockArgs": {
                   "slotKey": "@"
                 }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "threshPluginValueBoldMode",
-                "label": "Bold",
-                "hintFrom": {
-                  "resolver": "pluginValueBoldHint"
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "not": {
-                        "when": "appSlotMissing",
-                        "args": {
-                          "slotKey": "@"
-                        }
-                      }
-                    },
-                    {
-                      "key": "@PluginValueLook",
-                      "ne": "icon"
-                    }
-                  ]
-                },
-                "more": true
               },
               {
                 "type": "subheader",
@@ -11649,49 +10047,6 @@
                 }
               },
               {
-                "type": "segmented",
-                "messageKey": "threshPluginValueBoldMode",
-                "label": "Bold",
-                "hintFrom": {
-                  "resolver": "pluginValueBoldHint"
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "all": [
-                    {
-                      "not": {
-                        "when": "appSlotMissing",
-                        "args": {
-                          "slotKey": "@"
-                        }
-                      }
-                    },
-                    {
-                      "key": "@PluginValueLook",
-                      "ne": "icon"
-                    }
-                  ]
-                },
-                "more": true
-              },
-              {
                 "type": "subheader",
                 "text": "",
                 "showWhen": {
@@ -11798,43 +10153,6 @@
           "env": "onDemand"
         },
         "sections": [
-          {
-            "id": "alertsBold",
-            "title": "Bold",
-            "showWhen": {
-              "env": "thresholds"
-            },
-            "items": [
-              {
-                "type": "segmented",
-                "messageKey": "statusBoldAll",
-                "label": "Bold values",
-                "hintByValue": {
-                  "off": "No slot or alert prints bold, except at its danger level or a reached goal.",
-                  "perSlot": "Each slot and alert that shows text follows the Bold row in its dialog.",
-                  "all": "Every slot and alert that shows text prints it in bold."
-                },
-                "defaultValue": "perSlot",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Each",
-                    "perSlot"
-                  ],
-                  [
-                    "All",
-                    "all"
-                  ]
-                ],
-                "showWhen": {
-                  "env": "thresholds"
-                }
-              }
-            ]
-          },
           {
             "id": "onDemand",
             "title": "About alerts",
@@ -12719,34 +11037,6 @@
                 "hintByValue": {
                   "value": "Adds the charge after the icon, like 8%. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does it drop to the icon alone."
                 }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "batteryLowBold",
-                "label": "Bold",
-                "hint": "Applies to the battery alert’s value.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "key": "batteryLowDisplay",
-                  "eq": "value"
-                }
               }
             ]
           },
@@ -13092,34 +11382,6 @@
                     }
                   ]
                 }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "rainAlertBold",
-                "label": "Bold",
-                "hint": "Applies to the rain alert’s text.",
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "showWhen": {
-                  "key": "rainAlertDisplay",
-                  "ne": "icon"
-                }
               }
             ]
           },
@@ -13257,61 +11519,6 @@
               },
               {
                 "type": "segmented",
-                "messageKey": "threshGustBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshGustOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "gust"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                "showWhen": {
-                  "key": "alertGustDisplay",
-                  "eq": "value"
-                }
-              },
-              {
-                "type": "segmented",
                 "messageKey": "alertGustDays",
                 "label": "Days",
                 "defaultValue": "tomorrow",
@@ -13393,7 +11600,7 @@
                 },
                 "sticky": false,
                 "hintByValue": {
-                  "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                  "none": "Draws no box at the warn level. The value still prints in bold.",
                   "outline": "Draws a thin frame in the warn color.",
                   "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                 },
@@ -13403,7 +11610,7 @@
                     "keyStem": "Gust",
                     "copy": {
                       "base": {
-                        "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                        "none": "Draws no box at the warn level. The value still prints in bold.",
                         "outline": "Draws a thin frame in the warn color.",
                         "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                       },
@@ -13590,61 +11797,6 @@
               },
               {
                 "type": "segmented",
-                "messageKey": "threshUvBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshUvOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "uv"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                "showWhen": {
-                  "key": "alertUvDisplay",
-                  "eq": "value"
-                }
-              },
-              {
-                "type": "segmented",
                 "messageKey": "alertUvDays",
                 "label": "Days",
                 "defaultValue": "tomorrow",
@@ -13726,7 +11878,7 @@
                 },
                 "sticky": false,
                 "hintByValue": {
-                  "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                  "none": "Draws no box at the warn level. The value still prints in bold.",
                   "outline": "Draws a thin frame in the warn color.",
                   "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                 },
@@ -13736,7 +11888,7 @@
                     "keyStem": "Uv",
                     "copy": {
                       "base": {
-                        "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                        "none": "Draws no box at the warn level. The value still prints in bold.",
                         "outline": "Draws a thin frame in the warn color.",
                         "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                       },
@@ -13952,61 +12104,6 @@
               },
               {
                 "type": "segmented",
-                "messageKey": "threshAqiBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshAqiOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "aqi"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                "showWhen": {
-                  "key": "alertAqiDisplay",
-                  "eq": "value"
-                }
-              },
-              {
-                "type": "segmented",
                 "messageKey": "alertAqiDays",
                 "label": "Days",
                 "defaultValue": "tomorrow",
@@ -14088,7 +12185,7 @@
                 },
                 "sticky": false,
                 "hintByValue": {
-                  "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                  "none": "Draws no box at the warn level. The value still prints in bold.",
                   "outline": "Draws a thin frame in the warn color.",
                   "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                 },
@@ -14098,7 +12195,7 @@
                     "keyStem": "Aqi",
                     "copy": {
                       "base": {
-                        "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                        "none": "Draws no box at the warn level. The value still prints in bold.",
                         "outline": "Draws a thin frame in the warn color.",
                         "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                       },
@@ -14296,61 +12393,6 @@
               },
               {
                 "type": "segmented",
-                "messageKey": "threshPollenBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshPollenOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "pollen"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                "showWhen": {
-                  "key": "alertPollenDisplay",
-                  "eq": "value"
-                }
-              },
-              {
-                "type": "segmented",
                 "messageKey": "alertPollenDays",
                 "label": "Days",
                 "defaultValue": "tomorrow",
@@ -14432,7 +12474,7 @@
                 },
                 "sticky": false,
                 "hintByValue": {
-                  "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                  "none": "Draws no box at the warn level. The value still prints in bold.",
                   "outline": "Draws a thin frame in the warn color.",
                   "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                 },
@@ -14442,7 +12484,7 @@
                     "keyStem": "Pollen",
                     "copy": {
                       "base": {
-                        "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                        "none": "Draws no box at the warn level. The value still prints in bold.",
                         "outline": "Draws a thin frame in the warn color.",
                         "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                       },
@@ -14655,61 +12697,6 @@
               },
               {
                 "type": "segmented",
-                "messageKey": "threshWindBoldMode",
-                "label": "Bold",
-                "hintByValue": {
-                  "off": "At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "warn": "Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.",
-                  "always": "Always prints the value in bold: in every status slot that shows it, and next to the alert icon."
-                },
-                "defaultValue": "warn",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Warn",
-                    "warn"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "optionDisabledWhen": {
-                  "warn": {
-                    "all": [
-                      {
-                        "not": {
-                          "key": "threshWindOn"
-                        }
-                      },
-                      {
-                        "not": {
-                          "when": "onDemandPlaced",
-                          "args": {
-                            "code": "wind"
-                          }
-                        }
-                      }
-                    ]
-                  }
-                },
-                "showWhen": {
-                  "key": "alertWindDisplay",
-                  "eq": "value"
-                }
-              },
-              {
-                "type": "segmented",
                 "messageKey": "alertWindDays",
                 "label": "Days",
                 "defaultValue": "tomorrow",
@@ -14791,7 +12778,7 @@
                 },
                 "sticky": false,
                 "hintByValue": {
-                  "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                  "none": "Draws no box at the warn level. The value still prints in bold.",
                   "outline": "Draws a thin frame in the warn color.",
                   "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                 },
@@ -14801,7 +12788,7 @@
                     "keyStem": "Wind",
                     "copy": {
                       "base": {
-                        "none": "Draws no box at the warn level. The Bold row still decides when the value prints in bold.",
+                        "none": "Draws no box at the warn level. The value still prints in bold.",
                         "outline": "Draws a thin frame in the warn color.",
                         "fill": "Draws a solid box in the warn color, with the value in a contrasting color."
                       },
@@ -15249,46 +13236,6 @@
                 "onChangeArgs": {
                   "key": "@",
                   "field": "seconds"
-                },
-                "showWhen": {
-                  "when": "countdownHas",
-                  "args": {
-                    "key": "@",
-                    "what": "text"
-                  }
-                }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "@Bold",
-                "label": "Bold",
-                "hintFrom": {
-                  "resolver": "countdownBoldHint"
-                },
-                "defaultValue": "off",
-                "options": [
-                  [
-                    "Off",
-                    "off"
-                  ],
-                  [
-                    "Always",
-                    "always"
-                  ]
-                ],
-                "disabledWhen": {
-                  "key": "statusBoldAll",
-                  "in": [
-                    "off",
-                    "all"
-                  ]
-                },
-                "uiOnly": true,
-                "more": true,
-                "onChange": "countdownField",
-                "onChangeArgs": {
-                  "key": "@",
-                  "field": "bold"
                 },
                 "showWhen": {
                   "when": "countdownHas",

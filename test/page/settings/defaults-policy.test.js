@@ -36,8 +36,8 @@ function ctx(over) {
 }
 
 // The matrix, spelled out once. The tests below assert the resolver reproduces
-// exactly this and nothing more. Setup sets no Bold mode (the owner, 2026-11-06: every
-// slot keeps its own Bold row's default) and moves no slot (the owner, 2026-11-09: steps
+// exactly this and nothing more. Setup sets no Bold (the owner, 2026-11-06: setup made the
+// status bars bold; Bold all values stays off) and moves no slot (the owner, 2026-11-09: steps
 // no longer moves to the top row, nor walked distance into its place).
 // The warn box is the kind's warn look, whose platform default already draws one —
 // the rule switches the highlight on and nothing else.
@@ -148,13 +148,13 @@ test('the wizard with health off applies the AQI rule only', () => {
 
 test('later rules win when two rules set the same key', () => {
   const rules = [
-    { id: 'first', why: 'x', set: { statusTopRight: 'steps', threshAqiBoldMode: 'off' } },
+    { id: 'first', why: 'x', set: { statusTopRight: 'steps', threshAqiWarnLook: 'outline' } },
     { id: 'second', when: { wizard: true }, why: 'x', set: { statusTopRight: 'battery' } }
   ];
   assert.deepEqual(policy.resolveDefaults(ctx({ wizard: true }), rules),
-    { statusTopRight: 'battery', threshAqiBoldMode: 'off' });
+    { statusTopRight: 'battery', threshAqiWarnLook: 'outline' });
   assert.deepEqual(policy.resolveDefaults(ctx({ wizard: false }), rules),
-    { statusTopRight: 'steps', threshAqiBoldMode: 'off' }, 'a non-matching later rule cannot override');
+    { statusTopRight: 'steps', threshAqiWarnLook: 'outline' }, 'a non-matching later rule cannot override');
 });
 
 test('resolveDefaults returns a fresh object and never mutates the table', () => {
@@ -231,9 +231,9 @@ test('the AQI rule switches the highlight on and pins no levels', () => {
 
 // --- the matrix's design intent --------------------------------------------
 
-// Setup leaves every slot's Bold as its own row sets it (the owner, 2026-11-06: setup
-// made the status bars bold).
-test('setup writes no Bold mode, on any watch', () => {
+// Setup leaves Bold all values as it is (the owner, 2026-11-06: setup made the status bars
+// bold).
+test('setup writes no Bold, on any watch', () => {
   [ENV_BASALT, ENV_DIORITE, ENV_APLITE, ENV_EMERY].forEach((env) => {
     ['all', 'off'].forEach((healthMode) => {
       const keys = Object.keys(policy.resolveDefaults({ wizard: true, env, choices: { healthMode } }));

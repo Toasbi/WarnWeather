@@ -54,12 +54,6 @@
   // while every value prints bold (boldAll), else 'warn', which is 0, the shipped behaviour.
   var BOLD_MODES = {warn: 0, off: 1, always: 2};
 
-  // Bold values (statusBoldAll, the Bold card on the Status bars and Alerts tabs): 'all' prints
-  // every slot and every alert with text bold (boldAll); 'off' and 'perSlot' (Each, the default)
-  // print a value bold at its warn or danger level alone. Anything else reads 'perSlot'.
-  var BOLD_VALUES = ['off', 'perSlot', 'all'];
-  var BOLD_VALUES_DEFAULT = 'perSlot';
-
   // A weather kind's danger colour while it is unset: red, on every theme, so a
   // warn FILL (the colour-watch default look, in the theme's text colour) and the
   // danger fill stay apart. The settings page's open writes it too (onbuild.js heal,
@@ -120,12 +114,12 @@
     // its Icon look the watch draws a battery alone, which has no text run to bold and
     // no kind on the watch, so the cell is read by no slot then. The key is from when
     // the text look was an item of its own ('batteryPct', until 3.3.0); it names the
-    // stored threshBatteryPctBoldMode, so it stays.
+    // slot's dialog (threshBatteryPct), so it stays.
     { code: 'battery', key: 'BatteryPct', boldOnly: true },
     // Dew point (kind 17, appended): byte 33's SECOND cell, so SETTINGS_BYTES
     // stays 34 and the Clay message does not grow. Dew is a temperature, and the
-    // temp slot already has its own kind, so it needs one too — otherwise its
-    // Bold row would have no cell to write.
+    // temp slot already has its own kind, so it needs one too — otherwise the
+    // watch would have no cell to bold it by.
     { code: 'dew', key: 'Dew', boldOnly: true },
     // Phone battery (kinds 18/19, appended): byte 33's THIRD and FOURTH cells —
     // the last two, so SETTINGS_BYTES still stays 34. TWO wire kinds because the
@@ -146,8 +140,7 @@
     // The Plugin value (kind 21, appended): bold-only, one mode for every slot that holds
     // it, whatever value each slot shows, as the phone battery's is for its slots. Its cell
     // sits right above the condition's (status-wire.js boldCell). Its slot's Edit button
-    // opens the slot's own dialog all the same (blocks.js statusSlotEditSheet), where the
-    // Bold row is.
+    // opens the slot's own dialog all the same (blocks.js statusSlotEditSheet).
     { code: 'pluginValue', key: 'PluginValue', boldOnly: true }
   ];
 
@@ -537,7 +530,7 @@
    * The kind a slot item takes: its own, or another item's where its catalog entry names one
    * (boldKind: Day length and the Moon phase take the Sunrise/sunset slot's, Today's high and low
    * the Temperature's, Humidity the Dew point's, and Precipitation amount the Weather
-   * condition's), so one Bold row sets a kind and every item that takes it.
+   * condition's), as the watch bolds a text slot by its icon's kind.
    * Such an item has no kind of its own, so the wire and the Clay message stay as they are.
    * @param {*} code A status slot item's code.
    * @returns {number} The wire kind id of the kind its slot takes; -1 for an item with none.
@@ -668,24 +661,15 @@
   }
 
   /**
-   * Bold values as stored (statusBoldAll), else its default.
-   * @param {Object} settings Clay settings blob
-   * @returns {string} a BOLD_VALUES entry
-   */
-  function boldValues(settings) {
-    var v = settings && settings.statusBoldAll;
-    return BOLD_VALUES.indexOf(v) !== -1 ? v : BOLD_VALUES_DEFAULT;
-  }
-
-  /**
    * Whether every value prints bold, every slot's and every alert's that shows text (the rain
-   * alert's, the Battery item's and the countdowns' too): Bold values' All. Otherwise a value
+   * alert's, the Battery item's and the countdowns' too): Bold all values (statusBoldAll, a
+   * switch on the Watchface tab's Screens card), on only while stored true. Otherwise a value
    * prints bold at its warn or danger level alone (BOLD_MODES.warn).
    * @param {Object} settings Clay settings blob
    * @returns {boolean} Every value prints bold.
    */
   function boldAll(settings) {
-    return boldValues(settings) === 'all';
+    return Boolean(settings) && settings.statusBoldAll === true;
   }
 
   var api = {
@@ -706,9 +690,6 @@
     alertNextDayMark: alertNextDayMark,
     enabledAlerts: enabledAlerts,
     BOLD_MODES: BOLD_MODES,
-    BOLD_VALUES: BOLD_VALUES,
-    BOLD_VALUES_DEFAULT: BOLD_VALUES_DEFAULT,
-    boldValues: boldValues,
     boldAll: boldAll,
     parseThreshold: parseThreshold,
     pairOrdered: pairOrdered,

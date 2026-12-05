@@ -315,22 +315,16 @@ test('dateFullFormatOptions: values are the wire codes, samples follow the count
   assert.equal(label({ holidayCountry: 'US' }, 'iso'), '2026-09-07');
 });
 
-test('thresholdPenState reports EFFECTIVE always-bold via badge.bold', () => {
+test('thresholdPenState badges no B: Bold all values, on the Watchface tab, says how a value prints', () => {
   const badge = PConf.badgeResolvers.get('thresholdPenState');
   assert.equal(typeof badge, 'function', 'badge resolver registered');
   const env = { thresholds: true };
   const args = { messageKey: 'statusTopMid' };
   const state = (S) => badge(Object.assign({ statusTopMid: 'date' }, S), env, args);
-  assert.equal(state({}).bold, false, 'bold at a warn or danger level alone: no B');
-  assert.equal(state({ statusBoldAll: 'all' }).bold, true,
-    'every value prints bold, so the badge shows it');
-  assert.ok(state({ statusBoldAll: 'all' }).ariaNote.indexOf('always bold') !== -1,
-    'the state is announced, not only drawn');
-  assert.equal(state({ threshDateBoldMode: 'always' }).bold, false,
-    'a kind\'s own Bold is gone: a stored Always reads nothing');
-  ['off', 'perSlot'].forEach((v) => assert.equal(state({ statusBoldAll: v }).bold, false, v));
+  [{}, { statusBoldAll: true }, { statusBoldAll: false }].forEach((S) =>
+    assert.deepEqual(state(S), { label: 'Edit', ariaNote: '', dots: [] }, JSON.stringify(S)));
   assert.equal(badge({ statusTopMid: 'date' }, { thresholds: false }, args), null,
-    'aplite (no thresholds env) badges nothing, B included');
+    'aplite (no thresholds env) badges nothing');
 });
 
 test('colorNoteHint adds the note for how the page draws to the row\'s hint', () => {
@@ -486,11 +480,11 @@ test('alertLevelBadge: the alert\'s colours while it is placed, no bold B', () =
     [{ color: '#FFFFFF', ring: true }, { color: '#FFFFFF' }],
     'B&W watch default: an outline, then the danger fill, both in the text colour');
   assert.equal(on.ariaNote, '');
-  assert.ok(!on.bold, 'no B: bold is a slot property');
+  assert.ok(!on.bold, 'no B');
   const picked = badge({ threshUvWarnColor: '#00AAFF' }, env, uv);
   assert.equal(picked.dots[0].color, '#00AAFF', 'a picked warn colour paints the pip');
-  const allBold = badge({ statusBoldAll: 'all', threshUvBoldMode: 'always' }, env, uv);
-  assert.ok(!allBold.bold, 'not even under Bold values All');
+  const allBold = badge({ statusBoldAll: true }, env, uv);
+  assert.ok(!allBold.bold, 'not even under Bold all values');
   assert.equal(badge({}, env, { keyStem: 'Nope' }), null, 'unknown stem');
   assert.equal(badge({}, env, { keyStem: 'Temp' }), null, 'bold-only stem');
   assert.equal(badge({}, env, { keyStem: 'Steps' }), null, 'a goal kind has no alert');

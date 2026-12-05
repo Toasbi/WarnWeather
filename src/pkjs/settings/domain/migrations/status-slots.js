@@ -306,7 +306,7 @@ function appSlotFor(values) {
  * calendar slot that moves takes the Next event's Time window Any time where none is set, so it
  * still shows the next event however far off.
  *
- * No send: an app slot bakes as the Plugin value slot did, of the same kind and Bold.
+ * No send: an app slot bakes as the Plugin value slot did, of the same kind.
  *
  * @param {Object} blob Stored settings, mutated in place.
  * @returns {{changed: boolean, send: boolean}}

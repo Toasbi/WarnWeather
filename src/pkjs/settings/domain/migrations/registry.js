@@ -36,6 +36,7 @@ var lineStyles = require('./line-styles.js');
 var v124 = require('./v1_24.js');
 var alertDefaults = require('./alert-defaults.js');
 var screens = require('./screens.js');
+var bold = require('./bold.js');
 
 module.exports = [
     // 1.20.0. Marks on every boot that finds it unset, fresh installs included (see the
@@ -174,5 +175,11 @@ module.exports = [
     // release's test builds offered, is Empty. Asks for no send: the watch already shows it empty.
     // Reset-safe: the blob a reset seeds holds neither, and the page no longer offers them.
     { key: KEYS.RETIRED_WEATHER_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
-      run: statusSlots.emptyRetiredWeatherSlots }
+      run: statusSlots.emptyRetiredWeatherSlots },
+    // 3.5.0 too: Bold is one setting. Bold values' All turns Bold all values on, anything else
+    // off, and every slot's, alert's and countdown's own Bold goes. Marks now though it can ask
+    // for a send (see clay-migrations.js on the scheduler). Reset-safe: the blob a reset seeds
+    // holds none of the old settings, and the page no longer saves them.
+    { key: KEYS.BOLD_ALL_VALUES_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: bold.migrateToBoldAllValues }
 ];

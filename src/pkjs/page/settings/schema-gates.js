@@ -22,15 +22,11 @@ var providerReadings = require('../../weather/domain/provider-readings.js');
 // BAR's existence, while 'slot' mode puts health items in the ordinary bars, where
 // their thresholds are just as live.
 var HEALTH_SLOT_WHEN = {all: [{env: 'health'}, {key: 'healthMode', ne: 'off'}]};
-// "The heart-rate item can appear in some status slot" — HEALTH_SLOT_WHEN plus the
-// sensor itself, mirroring the catalog's availability rule for the hr item
-// (statusLineCatalog.itemAvailable: needsHealth AND needsHr — env.hr is false on
-// health-capable watches without a heart-rate sensor).
-var HR_SLOT_WHEN = {all: HEALTH_SLOT_WHEN.all.concat([{env: 'hr'}])};
 // "This watch can draw a threshold highlight at all" — a section-level gate on every
-// threshold edit sheet. aplite compiles the feature out (no WW_THRESHOLD_HIGHLIGHT:
-// its lean status-row twin has no highlight code and its image has no room), so
-// offering the settings there would be a sheet that silently does nothing. The
+// threshold edit sheet, and the gate of Bold all values (Watchface › Screens), since the
+// watch bolds a value by the same machinery. aplite compiles the feature out (no
+// WW_THRESHOLD_HIGHLIGHT: its lean status-row twin has no highlight code and its image has
+// no room), so offering the settings there would be a sheet that silently does nothing. The
 // statusSlotEditSheet resolver (blocks.js) applies the same env gate to the slot's
 // Edit button, so the sheet is unreachable there too. Platform fact lives in
 // config-ui/lib/platform.js.
@@ -57,15 +53,6 @@ function tabLink(tab, label, pane) {
 // "This watch reports its battery charge in 5 % steps" (emery): the Battery item's warn
 // level steps by 5 there and by 10 everywhere else.
 var FINE_BATTERY_WHEN = {env: 'fineBattery'};
-// "Bold values decides for every slot and alert" (the Bold card on the Status bars and Alerts
-// tabs, level-rows-schema.js boldValuesSection) — statusBoldAll 'all' packs the bold cell of
-// EVERY kind as always-bold at blob-build time and bolds the rain, Battery and countdown alerts,
-// 'off' packs Off (bold at danger or a reached goal only, as a slot's own Off) and bolds none of
-// those alerts (status-wire.js buildSettingsBlob, status-thresholds.js printsBold), all WITHOUT
-// touching the stored Bold rows (thresh<Stem>BoldMode, rainAlertBold, batteryLowBold, a
-// countdown's), so those rows go inert (disabledWhen — muted, not hidden) rather than lying
-// about being in charge; Each ('perSlot') puts their stored choices back in charge.
-var BOLD_VALUES_DECIDES = {key: 'statusBoldAll', in: ['off', 'all']};
 // The two capability gates the Radar/Health status bars share — named once
 // (the THRESHOLD_WHEN precedent) so a bar's visibility rule lives in one
 // constant instead of six inline copies across its slots and countdown rows.
@@ -249,11 +236,9 @@ module.exports = {
     ALERT_FLICK_WHEN: ALERT_FLICK_WHEN,
     alertFlickRow: alertFlickRow,
     HEALTH_SLOT_WHEN: HEALTH_SLOT_WHEN,
-    HR_SLOT_WHEN: HR_SLOT_WHEN,
     THRESHOLD_WHEN: THRESHOLD_WHEN,
     ON_DEMAND_WHEN: ON_DEMAND_WHEN,
     FINE_BATTERY_WHEN: FINE_BATTERY_WHEN,
-    BOLD_VALUES_DECIDES: BOLD_VALUES_DECIDES,
     RADAR_BAR_WHEN: RADAR_BAR_WHEN,
     HEALTH_BAR_WHEN: HEALTH_BAR_WHEN,
     EXTRA_BARS_WHEN: EXTRA_BARS_WHEN,

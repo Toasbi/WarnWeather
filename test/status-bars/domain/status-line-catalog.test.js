@@ -303,10 +303,10 @@ test('the Weather group lists its slots in the canvas\'s order; aplite has none 
   });
 });
 
-// The three weather slots draw another item's glyph and take its Bold (Q2 of the canvas's plan):
+// The three weather slots draw another item's glyph and take its kind (Q2 of the canvas's plan):
 // the watch bolds a text slot by its icon (status_threshold.c status_threshold_kind_for_slot), so
-// the kind the page's Bold row writes (boldKind) must be the one the watch reads for that icon.
-test('each new weather slot draws the glyph of the item whose Bold it takes', () => {
+// the kind the page gives the item (boldKind) must be the one the watch reads for that icon.
+test('each new weather slot draws the glyph of the item whose kind it takes', () => {
   const COND_GLYPHS = [catalog.ICONS.COND_SUN, catalog.ICONS.COND_WIND];
   const glyph = (icon) => icon >= COND_GLYPHS[0] && icon <= COND_GLYPHS[1];
   assert.equal(catalog.byCode('highLow').boldKind, 'temp');
@@ -327,15 +327,6 @@ test('each new weather slot opens a dialog of its own, the same from every slot'
     .map((code) => catalog.editSheet(code, 'statusTopLeft')),
   ['threshHighLow', 'threshHumidity', 'threshRainAmount']);
   assert.equal(catalog.editSheet('rainAmount', 'statusBar5Right'), 'threshRainAmount');
-});
-
-test('a kind\'s Bold sharers: the items that take it, in the catalog\'s order', () => {
-  // One Bold row sets them all, so its hint names them (schema.js sharedBoldRow).
-  assert.deepEqual(catalog.boldSharers('temp'), ['highLow']);
-  assert.deepEqual(catalog.boldSharers('dew'), ['humidity']);
-  assert.deepEqual(catalog.boldSharers('condition'), ['rainAmount']);
-  assert.deepEqual(catalog.boldSharers('sun'), ['dayLength', 'moon']);
-  assert.deepEqual(catalog.boldSharers('pressure'), [], 'a kind no item shares');
 });
 
 // The Chance of precipitation and the Cloud cover were slots in 3.5.0's test builds (the owner, 5 Dec:

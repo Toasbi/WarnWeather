@@ -1066,7 +1066,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * arrow of a row that opens a screen of its own (the editor); with two screens or more a ≡
      * that drags it (the arrow keys move it too) and the line that says so; a ✕ on each flick
      * screen; Add screen while there are fewer than three; why a move snapped back; the Undo
-     * after a delete.
+     * after a delete. The card draws it in its rows' place, above Bold all values (schema.js), so it
+     * comes in a .blockrow of its own, the padding its list's rows reach over (shell.html .ui-list),
+     * as the engine wraps a section's block.
      * @param {Object} S Live settings.
      * @param {?Object} env Platform env.
      * @returns {string} HTML ('' on aplite)
@@ -1092,7 +1094,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var hint = many ? '<div class="ui-row ui-foot" id="scrHint">' + REORDER_HINT + '</div>' : '';
         var note = UI.note.v ? kit.note(UI.note.v) : '';
         var toast = UI.toast.v ? kit.undoToast(UI.toast.v.text, { 'data-action': 'undoDeleteScreen' }) : '';
-        return '<div class="ui-list scr-list">' + rows + add + hint + note + toast + '</div>';
+        return '<div class="blockrow"><div class="ui-list scr-list">' + rows + add + hint + note + toast
+            + '</div></div>';
     }
 
     /**

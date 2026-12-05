@@ -41,6 +41,8 @@
 // while statusBoldAll is 'all', else warn, and the kinds' own modes read nothing): the 1322
 // blobs with 'all' kept every byte, the other 2678 moved in their bold cells alone (bytes
 // 29-33, bits 3-6 of byte 34), and with those masked every blob equals the previous digest.
+// The generator draws Bold all values as the settings migration stores it since (true where it
+// drew Bold values' 'all', false where 'perSlot'), from the same draw: the digest holds.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -107,7 +109,7 @@ function combo(rnd) {
   put(s, 'distanceUnits', pick(rnd, [ABSENT, 'metric', 'imperial']));
   put(s, 'aqiSource', pick(rnd, [ABSENT, 'waqi', 'auto', 'openmeteo']));
   put(s, 'aqiScale', pick(rnd, [ABSENT, 'us', 'european']));
-  put(s, 'statusBoldAll', pick(rnd, [ABSENT, 'all', 'perSlot']));
+  put(s, 'statusBoldAll', pick(rnd, [ABSENT, true, false]));
   put(s, 'rainAlertDisplay', pick(rnd, [ABSENT, 'text', 'icon', 'minutes', 'bogus']));
   // On demand: every bar's sides and their lists, the modes that make a bar exist, and
   // the Battery item. Each side's retired Enabled/Disabled switch is still drawn, so the
@@ -168,7 +170,7 @@ test('the condition\'s and the Plugin value\'s cells in the alerts byte take the
   });
   const base = { rainAlertDisplay: 'minutes' };
   const plain = wire.buildSettingsBlob(base);
-  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: 'all' }, base));
+  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, base));
   assert.equal(plain[wire.ALERTS_OFFSET], 2 | wire.RAIN_REPLACE_BIT,
     'warn (0) in both cells: the rain look keeps bits 0-1, Replaces the slot bit 2, its text not bold');
   assert.equal(bold[wire.ALERTS_OFFSET], plain[wire.ALERTS_OFFSET]

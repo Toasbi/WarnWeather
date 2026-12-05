@@ -81,7 +81,7 @@ test('a countdown with nothing stored is its kind\'s defaults', () => {
   assert.deepEqual(timer.showIn, [{ bar: 'top', slots: [0, 1] }]);
   assert.equal(timer.replace, true);
   assert.equal(timer.seconds, 'lastMinute');
-  assert.equal(timer.bold, false);
+  assert.equal('bold' in timer, false, 'Bold is one setting, Bold all values');
   assert.equal(timer.to.id, 'deadline');
   assert.equal(timer.lead, null);
   assert.equal(timer.whileOn, null);
@@ -115,11 +115,12 @@ test('every field written and read back gives the same countdown', () => {
   const c = settingsLib.countdownOf({}, 'flights');
   Object.assign(c, {
     off: true, showIn: [{ bar: 'bar4', slots: [2] }, { bar: 'top', slots: [1, 0, 2] }], replace: false,
-    seconds: 'always', bold: true, to: plugins.toOf(c.kind, 'arrives_at'), lead: 45, check: 'schedule',
+    seconds: 'always', to: plugins.toOf(c.kind, 'arrives_at'), lead: 45, check: 'schedule',
     every: 600, days: [false, true, false, true, false, true, true], hours: [[0, 1440], [1380, 60]], flick: 'icon'
   });
   const fields = settingsLib.formatFields(c);
-  assert.equal(fields, '1!bar4.2,top.102!0!a!1!arrives_at!45!!schedule!600!0101011!0000-2400.2300-0100!i');
+  // The fifth field is the retired Bold, always empty.
+  assert.equal(fields, '1!bar4.2,top.102!0!a!!arrives_at!45!!schedule!600!0101011!0000-2400.2300-0100!i');
   assert.deepEqual(read('flights', fields), c);
 });
 
@@ -163,15 +164,28 @@ test('a field that is not well-formed reads as its default and costs no other fi
   const at = { showIn: 1, seconds: 3, to: 5, lead: 6, check: 8, every: 9, days: 10, hours: 11, flick: 12 };
   for (const field of Object.keys(cases)) {
     for (const bad of cases[field]) {
+      // The fifth field, the retired Bold, holds an earlier build's '1', which reads nothing.
       const fields = ['1', '', '0', '', '1', '', '', '', '', '', '', ''];
       fields[at[field]] = bad;
       const c = read('swissTrains', fields.join('!'));
       assert.deepEqual(c[field], defaults[field], field + ' ' + JSON.stringify(bad));
       assert.equal(c.off, true, field + ' ' + JSON.stringify(bad));
       assert.equal(c.replace, false, field + ' ' + JSON.stringify(bad));
-      assert.equal(c.bold, true, field + ' ' + JSON.stringify(bad));
     }
   }
+});
+
+test('withoutBold empties the Bold an earlier build kept and leaves every other field as it is', () => {
+  const kept = '1!bar4.2,top.102!0!a!1!arrives_at!45!!schedule!600!0101011!0000-2400.2300-0100!i';
+  const left = settingsLib.withoutBold(kept);
+  assert.equal(left, '1!bar4.2,top.102!0!a!!arrives_at!45!!schedule!600!0101011!0000-2400.2300-0100!i');
+  assert.deepEqual(read('flights', left), read('flights', kept), 'it reads as the countdown did');
+  // The empty fields at the end go, as formatFields writes them.
+  assert.equal(settingsLib.withoutBold('!!!n!1'), '!!!n');
+  assert.equal(settingsLib.withoutBold('!!!!1'), '');
+  // A setting with no Bold, or none at all, is left as it is.
+  ['', '!!!n', '!!!!!arrives_at', undefined, null, 7].forEach((stored) =>
+    assert.equal(settingsLib.withoutBold(stored), stored, String(stored)));
 });
 
 test('the edges that are well-formed are kept', () => {

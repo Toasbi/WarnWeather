@@ -114,7 +114,7 @@ test('every value bold fills every bold cell with Always without widening the Cl
   // holds the weather condition's and the Plugin value's, so the NEXT threshold kind is a
   // layout change. Assert on the REAL payload, not just buildSettingsBlob: what
   // test/repo/inbox-size.test.js records is the tuple that actually rides the Clay message.
-  const s = Object.assign({}, BASE, { statusBoldAll: 'all' });
+  const s = Object.assign({}, BASE, { statusBoldAll: true });
   const payload = buildClayPayload(s, { platform: 'basalt' },
     new Date('2026-07-22T00:00:00Z'));
   const blob = payload.CLAY_THRESHOLDS_UINT8;
