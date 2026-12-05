@@ -42,6 +42,11 @@ test('a forecast line draws its metric, the third and fourth metric lines only w
 test('a status slot or a placed alert shows its metric', () => {
   assert.deepEqual(drawn({ statusForecastMid: 'dew', statusForecastRight: 'pressure' }), ['dew', 'pressure']);
   assert.deepEqual(drawn({ statusForecastMid: 'uv' }), ['uv']);
+  // The Cloud cover slot asks for the cloud cover a forecast line otherwise draws: Yandex's then
+  // comes from Open-Meteo (source-plan.js fillSteps).
+  assert.deepEqual(drawn({ statusForecastLeft: 'cloud' }), ['cloud']);
+  assert.deepEqual(drawn({ statusForecastLeft: 'humidity', statusForecastRight: 'rainAmount' }), [],
+    'the readings every forecast holds are drawn-only for nobody');
   assert.deepEqual(drawnReadings.drawn(placeOn(NONE, 'forecast', 'left', 'uv'), BASALT), ['uv'], 'the UV alert');
   assert.deepEqual(drawnReadings.drawn(placeOn(NONE, 'forecast', 'left', 'uv'), APLITE), [],
     'aplite has no On demand');

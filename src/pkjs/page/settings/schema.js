@@ -36,6 +36,8 @@ var customLayout = require('../layout/custom-layout-schema.js');
 // named capability and setting gates, the one-pass gateAll, the link that brings a tab to
 // the front and the link row a reset rides.
 var gates = require('./schema-gates.js');
+// Names as a sentence lists them (config-ui/lib/html.js): the slots a shared Bold row applies to.
+var andList = require('../../config-ui/lib/html.js').andList;
 var HEALTH_SLOT_WHEN = gates.HEALTH_SLOT_WHEN;
 var HR_SLOT_WHEN = gates.HR_SLOT_WHEN;
 var PLUGINS_WHEN = gates.PLUGINS_WHEN;
@@ -650,13 +652,102 @@ function alertLevelsRow(keyStem) {
  *     e.g. Temp's Value selection. Bold is the row every slot sheet has, and it
  *     comes last in all of them (the alert kinds' sheets too), so the kind-specific
  *     extras lead.
+ * @param {Object[]} [afterItems] Rows under the Bold row: a reference card, like the
+ *     Weather condition's Every condition.
+ * @param {Object} [bold] The Bold row in place of the kind's own: the one it shares with the
+ *     items that take its Bold (sharedBoldRow).
  * @returns {Object} Schema section (sheetOnly).
  */
-function boldSection(title, keyStem, gate, extraItems, afterItems) {
+function boldSection(title, keyStem, gate, extraItems, afterItems, bold) {
     // Bold closes the sheet, as it does in the alert kinds' sheets: the rows that
     // shape what the slot shows come first, then how boldly it prints.
-    var items = (extraItems || []).concat([boldOnlyRow(keyStem)], afterItems || []);
+    var items = (extraItems || []).concat([bold || boldOnlyRow(keyStem)], afterItems || []);
     return sheetOf(keyStem, title, gateAll(items, gate));
+}
+
+// The kinds whose Bold other weather items take (the catalog's boldKind), as the watch bolds a
+// text slot by its icon: Today's high and low takes the Temperature's, Humidity the Dew point's,
+// and the precipitation's chance and amount and the Cloud cover the Weather condition's. Each
+// kind's dialog title and key stem: one Bold row sets the kind and every item that takes it.
+var SHARED_BOLD = {
+    temp: {title: 'Temperature', stem: 'Temp'},
+    dew: {title: 'Dew point', stem: 'Dew'},
+    condition: {title: 'Weather condition', stem: 'Condition'}
+};
+/**
+ * The Bold row a kind shares with the items that take its Bold (the catalog's boldSharers), in
+ * its own dialog and in theirs. One setting, so its hint names every slot it applies to, for
+ * either value, as the sun and moon slots' does (skyBoldRow).
+ * @param {string} code The kind's item code, a SHARED_BOLD key, e.g. 'dew'.
+ * @returns {Object} The Bold row.
+ */
+function sharedBoldRow(code) {
+    var kind = SHARED_BOLD[code];
+    var names = [kind.title].concat(STATUS_LINE_CATALOG.boldSharers(code).map(function (sharer) {
+        return STATUS_LINE_CATALOG.byCode(sharer).label;
+    }));
+    return boldOnlyRow(kind.stem, {hint: 'Applies to every slot that shows ' + andList(names, 'or') + '.'});
+}
+
+// The dialogs of the five weather slots that take another kind's Bold, each its own (the catalog's
+// sheet, which blocks.js statusSlotEditSheet opens): what the slot shows, a note on where its
+// reading can be missing, each only while it is (weather-sources-page.js weatherFeed: where the
+// reading comes from with the settings), then the Bold row it shares (sharedBoldRow). The phone
+// bakes each from the forecast (status-lines.js formatValue), so they have no other row.
+// The link to Setup › Data sources, whose Weather dialog takes a source for a reading a slot goes
+// without.
+var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
+/**
+ * "A reading comes from this provider with the settings", '' for none (weather-sources-page.js
+ * readingFeed), as a showWhen predicate. A fresh object per call, like every item.
+ * @param {string} reading A provider-readings.js READINGS id, e.g. 'humidity'.
+ * @param {string} provider A provider id, or '' for none.
+ * @returns {Object} The showWhen predicate.
+ */
+function feedWhen(reading, provider) {
+    return {when: 'weatherFeed', args: {reading: reading, provider: provider}};
+}
+/**
+ * @param {string} code The item's code, e.g. 'humidity'.
+ * @param {string} intro What the slot shows (HTML).
+ * @param {Array<{text: string, showWhen: (Object|undefined)}>} [notes] Its introNotes.
+ * @returns {Object} The item's sheet (sheetOnly).
+ */
+function sharingSlotSheet(code, intro, notes) {
+    var item = STATUS_LINE_CATALOG.byCode(code);
+    var dialog = Object.assign(sheetOf(item.sheet, item.label, [sharedBoldRow(item.boldKind)],
+        STATUS_LINE_CATALOG.editSheet(code)), {intro: intro});
+    if (notes) { dialog.introNotes = notes; }
+    return dialog;
+}
+/**
+ * @returns {Object[]} The five sheets, in the slot list's order.
+ */
+function sharingSlotSheets() {
+    return [
+        sharingSlotSheet('highLow', 'Shows today\'s high and low temperature, like 21°/11°: the hours that '
+            + 'have passed and the forecast until midnight. In a left or right slot, it shows the degree signs '
+            + 'only if they fit, like 8°/2°.', [{
+            text: 'Your phone keeps the hours that have passed, so on the day you install WarnWeather, travel, or '
+                + 'change the weather provider, the high and low count only the hours from then on.'
+        }]),
+        sharingSlotSheet('humidity', 'Shows the relative humidity now, like 56%.', [{
+            showWhen: feedWhen('humidity', ''),
+            text: 'Your weather provider doesn\'t send it, so the slot shows --. To show it, select a source for '
+                + 'it in ' + DATA_SOURCES_LINK + '.'
+        }, {
+            showWhen: feedWhen('humidity', 'dwd'),
+            text: 'DWD sends it from a weather station near you. Where none is near, the slot shows --. To show '
+                + 'it anyway, select another source for it in ' + DATA_SOURCES_LINK + '.'
+        }]),
+        sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like 30%.'),
+        sharingSlotSheet('rainAmount', 'Shows how much precipitation falls this hour, in millimeters, like 1.2mm.', [{
+            showWhen: feedWhen('rainAmount', ''),
+            text: 'Your weather model doesn\'t send it, so the slot shows --. To show it, select a source for it '
+                + 'in ' + DATA_SOURCES_LINK + '.'
+        }]),
+        sharingSlotSheet('cloud', 'Shows how much of the sky clouds cover now, like 60%.')
+    ];
 }
 
 // The sun and moon slots' Bold: one setting, the Sunrise/sunset slot's kind, which Day length and
@@ -2255,7 +2346,7 @@ module.exports = {
                     + 'fits the slot. It always fits in the middle slot. In a left or right '
                     + 'slot, only short pairs like 8°' + STATUS_PAIR.SEPARATORS[
                         STATUS_PAIR.defaultSeparator('temp')].mid + '6° fit.'
-            })])),
+            })]), null, sharedBoldRow('temp')),
         boldSection('Air pressure (hPa)', 'Pressure', null,
             [unitRow('pressureSlotUnit', '1013hPa', '1013')]),
         // The sun and moon slots' dialogs: the Sun's for Sunrise/sunset and Day length, each
@@ -2315,8 +2406,8 @@ module.exports = {
         // The watch battery's dialog: its Look, then what its text shows and how
         // (batterySlotSheet).
         batterySlotSheet(),
-        // Dew point shares temperature's degree sign and its reasoning.
-        boldSection('Dew point', 'Dew', null, [unitRow('dewSlotUnit', '12°', '12')])
+        // Dew point shares temperature's degree sign and its reasoning, and its Bold with Humidity.
+        boldSection('Dew point', 'Dew', null, [unitRow('dewSlotUnit', '12°', '12')], null, sharedBoldRow('dew'))
         // The phone battery's dialogs, one per slot, in the place of the one dialog per item
         // the other kinds have: its Look is each slot's own (phoneBatterySlotSheet).
         ].concat(phoneBatterySheets(), [
@@ -2353,11 +2444,14 @@ module.exports = {
             // reference card under the settings (blocks.js conditionList draws it).
             type: 'staticText',
             textFrom: {resolver: 'conditionList'}
-        }])
+        }], sharedBoldRow('condition'))
+        // The five weather slots that take the Temperature's, the Dew point's or the Weather
+        // condition's Bold, each with a dialog of its own (sharingSlotSheets).
+        ], sharingSlotSheets(),
         // The Plugin value's dialog, which each slot opens for itself (sheetArgs): the plugin,
         // its value, its Look, its icon, how often it is read and Bold (plugin-value-schema.js).
         // Last, as its kind is (status-thresholds.js KINDS).
-        ].concat(pluginValueSchema.dialogSections(sheetOf))).map(function (sec) {
+        pluginValueSchema.dialogSections(sheetOf)).map(function (sec) {
             // Every slot dialog keeps the bars pinned above its rows: the bar it was opened
             // from, a bar's dialog (preview-status-bars.js statusBarsPreview). The bars' own
             // dialogs pin their bar (barDialog).

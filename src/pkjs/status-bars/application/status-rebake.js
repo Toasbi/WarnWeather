@@ -124,7 +124,10 @@ var STATUS_KEYS = WEATHER_CATEGORIES.find(function (category) {
 // 4: ...and POLLEN_TOMORROW (the pollen alert's look-ahead; the day-max kinds'
 //    tomorrow rides their *_DAY_PEAKS already).
 // 5: ...and CURRENT_CONDITION (the weather condition slot).
-var SNAPSHOT_VERSION = 5;
+// 6: ...and TEMP_DAY_RANGE, CURRENT_HUMIDITY, PRECIP_TREND_UINT8, RAIN_TREND_UINT8 and
+//    CLOUD_TREND (Today's high and low, Humidity, Chance of precipitation, Precipitation
+//    amount and Cloud cover).
+var SNAPSHOT_VERSION = 6;
 
 var deps = {};        // injected environment (see init)
 var snapshot = null;  // last bake inputs ({payload, watchInfo}) from THIS PKJS life

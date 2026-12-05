@@ -126,6 +126,11 @@ function buildPayload(forecast, nowEpoch) {
     if (forecast.currentCondition) {
         payload.CURRENT_CONDITION = forecast.currentCondition; // a condition.js id, e.g. 'partly'
     }
+    // The humidity now, by the same rule: the Humidity slot's, baked and removed like the
+    // condition.
+    if (typeof forecast.currentHumidity === 'number') {
+        payload.CURRENT_HUMIDITY = forecast.currentHumidity; // relative humidity, %
+    }
     // Dew point and wind bearing follow the same conditional-emit rule as the
     // feels-like keys: absent rather than empty, so a provider that does not
     // source them leaves no key to strip. Transient PKJS-only — buildStatusLines

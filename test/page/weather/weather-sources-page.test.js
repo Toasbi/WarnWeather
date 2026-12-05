@@ -541,3 +541,49 @@ test('the Bars row says the bars stay empty while the weather model goes without
     + 'for it in <button type="button" class="txt-link" data-goto-tab="setup">Setup › Data sources</button>.') !== -1,
   'in the graph\'s dialog, after the row\'s own hint');
 });
+
+// A status slot that shows a reading the weather goes without shows --, so its dialog says where
+// to pick a source (schema.js sharingSlotSheets), by where the reading comes from with the
+// settings (readingFeed; the when resolver weatherFeed).
+test('where a reading comes from: its pick, the Provider, Open-Meteo\'s fill, or none', () => {
+  const feed = (over, reading) => page.readingFeed(Object.assign({}, NONE, over), BASALT, reading);
+  assert.equal(feed({ provider: 'yandex' }, 'humidity'), '', 'Yandex sends none, and no fill brings a reading of the moment');
+  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'metno' }, 'humidity'), 'metno', 'a pick brings it');
+  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'openweathermap' }, 'humidity'), '',
+    'a pick without its key is not asked');
+  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'openweathermap', owmApiKey: 'k' }, 'humidity'),
+    'openweathermap');
+  assert.equal(feed({ provider: 'dwd' }, 'humidity'), 'dwd');
+  assert.equal(feed({ provider: 'openmeteo' }, 'rainAmount'), 'openmeteo');
+  assert.equal(feed(ALADIN, 'rainAmount'), '', 'a weather model without an amount');
+  assert.equal(feed(Object.assign({ weatherSourceRainAmount: 'metno' }, ALADIN), 'rainAmount'), 'metno');
+  assert.equal(feed({ provider: 'yandex' }, 'cloud'), '', 'a cloud cover nothing draws is not filled');
+  assert.equal(feed({ provider: 'yandex', statusForecastMid: 'cloud' }, 'cloud'), 'openmeteo',
+    'the Cloud cover slot draws it, so Open-Meteo fills it');
+  assert.equal(page.readingFeed({ provider: 'constructor' }, BASALT, 'humidity'), null, 'a Provider the page doesn\'t know');
+  assert.deepEqual([page.feedIs({ provider: 'yandex' }, BASALT, { reading: 'humidity', provider: '' }),
+    page.feedIs({ provider: 'yandex' }, BASALT, { reading: 'humidity', provider: 'yandex' })], [true, false]);
+});
+
+test('the Humidity and Precipitation amount dialogs say where to pick a source while the weather has none', () => {
+  const LINK = '<button type="button" class="txt-link" data-goto-tab="setup">Setup › Data sources</button>';
+  const NONE_NOTE = 'Your weather provider doesn\'t send it, so the slot shows --. To show it, select a source for it '
+    + 'in ' + LINK + '.';
+  const DWD_NOTE = 'DWD sends it from a weather station near you. Where none is near, the slot shows --. To show it '
+    + 'anyway, select another source for it in ' + LINK + '.';
+  const MODEL_NOTE = 'Your weather model doesn\'t send it, so the slot shows --. To show it, select a source for it in '
+    + LINK + '.';
+  const notes = (over, id) => {
+    const html = bootGeneratedPage(Object.assign({}, NONE, over), 'basalt').openTabSheet('watch', id);
+    return [NONE_NOTE, DWD_NOTE, MODEL_NOTE].map((note) => html.indexOf(note) !== -1);
+  };
+  assert.deepEqual(notes({ provider: 'yandex' }, 'threshHumidity'), [true, false, false], 'Yandex sends none');
+  assert.deepEqual(notes({ provider: 'yandex', weatherSourceHumidity: 'metno' }, 'threshHumidity'), [false, false, false],
+    'a pick brings it');
+  assert.deepEqual(notes({ provider: 'dwd' }, 'threshHumidity'), [false, true, false], 'DWD, from a station');
+  assert.deepEqual(notes({ provider: 'metno' }, 'threshHumidity'), [false, false, false]);
+  assert.deepEqual(notes(ALADIN, 'threshRainAmount'), [false, false, true], 'a weather model without an amount');
+  assert.deepEqual(notes(Object.assign({ weatherSourceRainAmount: 'metno' }, ALADIN), 'threshRainAmount'),
+    [false, false, false], 'a pick brings it');
+  assert.deepEqual(notes({ provider: 'openmeteo' }, 'threshRainAmount'), [false, false, false]);
+});

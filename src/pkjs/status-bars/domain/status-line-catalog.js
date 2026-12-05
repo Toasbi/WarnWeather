@@ -99,13 +99,33 @@
     // parentheses mean a unit ('Air pressure (hPa)', 'Air quality (AQI)'), not a list of
     // modes.
     { code: 'temp', label: 'Temperature/feels like', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather' },
-    { code: 'wind', label: 'Wind speed', kind: KINDS.TEXT, icon: ICONS.WIND, category: 'weather' },
-    { code: 'gust', label: 'Wind gusts', kind: KINDS.TEXT, icon: ICONS.GUST, category: 'weather' },
-    { code: 'pressure', label: 'Air pressure (hPa)', kind: KINDS.TEXT, icon: ICONS.PRESSURE, category: 'weather' },
+    // Five weather slots from the Provider's own readings, in the order the Weather group lists
+    // them: today's high and low (day-peaks.js TEMP_DAY_RANGE), the humidity now, this
+    // hour's chance and amount of precipitation and the cloud cover now. Each takes the Bold of
+    // the item whose glyph it draws (boldKind), as the watch bolds a text slot by its icon
+    // (status_threshold.c): the thermometer the Temperature slot's, the droplets the Dew point
+    // slot's, the rain cloud and the cloud the Weather condition slot's. Their short forms on the
+    // watch follow the glyph too (status_short_text.h): the high and low drops its last degree, the
+    // humidity has none, and the other three keep the glyph alone. Each has a dialog of its own
+    // (sheet), which says what it shows and holds the Bold row it shares. Not on aplite, whose
+    // feature set is frozen.
+    { code: 'highLow', label: 'Today\'s high and low', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',
+      notAplite: true, boldKind: 'temp', sheet: 'HighLow' },
+    { code: 'humidity', label: 'Humidity', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather',
+      notAplite: true, boldKind: 'dew', sheet: 'Humidity' },
     // No notAplite gate: the slot is plain phone-baked text everywhere, and the
     // lean aplite status-row twin returns NULL for an unknown icon id (reserving
     // zero width), so it simply renders without the droplets glyph.
     { code: 'dew', label: 'Dew point', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather' },
+    { code: 'wind', label: 'Wind speed', kind: KINDS.TEXT, icon: ICONS.WIND, category: 'weather' },
+    { code: 'gust', label: 'Wind gusts', kind: KINDS.TEXT, icon: ICONS.GUST, category: 'weather' },
+    { code: 'pressure', label: 'Air pressure (hPa)', kind: KINDS.TEXT, icon: ICONS.PRESSURE, category: 'weather' },
+    { code: 'rainChance', label: 'Chance of precipitation', kind: KINDS.TEXT, icon: ICONS.COND_RAIN,
+      category: 'weather', notAplite: true, boldKind: 'condition', sheet: 'RainChance' },
+    { code: 'rainAmount', label: 'Precipitation amount', kind: KINDS.TEXT, icon: ICONS.COND_RAIN,
+      category: 'weather', notAplite: true, boldKind: 'condition', sheet: 'RainAmount' },
+    { code: 'cloud', label: 'Cloud cover', kind: KINDS.TEXT, icon: ICONS.COND_CLOUD, category: 'weather',
+      notAplite: true, boldKind: 'condition', sheet: 'Cloud' },
     // No '/day max' suffix any more: the edit sheet's Now / Day max / Both pills pick
     // what prints, and wind, gusts and AQI carry the same modes without one either.
     { code: 'uv', label: 'UV index', kind: KINDS.TEXT, icon: ICONS.UV, category: 'weather' },
@@ -697,6 +717,17 @@
   }
 
   /**
+   * The items that take a kind's Bold (their entries' boldKind), in the catalog's order: one
+   * Bold row sets them all, so its hint names them (schema.js sharedBoldRow).
+   * @param {string} code A kind's item code, e.g. 'dew'.
+   * @returns {string[]} Their codes, e.g. ['humidity']; none for a kind no item shares.
+   */
+  function boldSharers(code) {
+    return ITEMS.filter(function (item) { return item.boldKind === code; })
+      .map(function (item) { return item.code; });
+  }
+
+  /**
    * The setting a slot keeps its countdown's target date in (status-lines.js): the slot's
    * own, so each countdown slot counts down to its own day.
    * @param {string} slotKey A slot's settings key, e.g. 'statusForecastLeft'.
@@ -823,6 +854,7 @@
     batterySettingKeys: batterySettingKeys, pluginValueKeys: pluginValueKeys,
     pluginValueKeyList: pluginValueKeyList,
     editSheet: editSheet,
+    boldSharers: boldSharers,
     countdownKey: countdownKey,
     phoneBatteryLookKey: phoneBatteryLookKey,
     PHONE_BATTERY_LOOK_DEFAULT: PHONE_BATTERY_LOOK_DEFAULT, sunShowsKey: sunShowsKey,

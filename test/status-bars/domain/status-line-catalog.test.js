@@ -268,10 +268,70 @@ test('dew point works on aplite as plain text (no glyph, so no notAplite gate)',
   assert.ok(basalt.indexOf('dew') !== -1, 'dew offered in a basalt dropdown');
 });
 
-test('dew point follows air pressure in the weather dropdown group', () => {
-  const codes = catalog.slotOptions({}, ENV_BASALT,
-    { slotKey: 'statusRadarLeft', position: 'left' }).map(o => o[1]);
-  assert.equal(codes.indexOf('dew'), codes.indexOf('pressure') + 1);
+// The Weather group in the order the owner's canvas lists it: the temperature's, the humidity's
+// and the dew point's, the wind's and the air's, the precipitation's and the sky's, then UV, air
+// quality, pollen and the condition. Aplite keeps its own items in the same order.
+test('the Weather group lists its slots in the canvas\'s order; aplite has none of the five new ones', () => {
+  const weather = (env) => {
+    const opts = catalog.slotOptions({}, env, { slotKey: 'statusRadarLeft', position: 'left' });
+    const start = opts.findIndex((o) => o[1] === '__hdr_weather');
+    const out = [];
+    for (let i = start + 1; i < opts.length && opts[i][2] && opts[i][2].groupChild; i++) {
+      out.push(opts[i][1]);
+      if (opts[i][2].groupEnd) { break; }
+    }
+    return out;
+  };
+  assert.deepEqual(weather(ENV_BASALT), ['temp', 'highLow', 'humidity', 'dew', 'wind', 'gust', 'pressure',
+    'rainChance', 'rainAmount', 'cloud', 'uv', 'aqi', 'pollen', 'condition']);
+  assert.deepEqual(weather(ENV_EMERY), weather(ENV_BASALT));
+  assert.deepEqual(weather(ENV_APLITE), ['temp', 'dew', 'wind', 'gust', 'pressure', 'uv', 'aqi', 'pollen',
+    'condition']);
+  assert.deepEqual(['highLow', 'humidity', 'rainChance', 'rainAmount', 'cloud'].map((c) => catalog.byCode(c).label),
+    ['Today\'s high and low', 'Humidity', 'Chance of precipitation', 'Precipitation amount', 'Cloud cover']);
+  ['highLow', 'humidity', 'rainChance', 'rainAmount', 'cloud'].forEach((code) => {
+    assert.equal(catalog.resolveSelection(code, {}, ENV_APLITE, { slotKey: 'statusTopLeft', position: 'left' }),
+      'empty', code + ' on aplite');
+  });
+});
+
+// The five weather slots draw another item's glyph and take its Bold (Q2 of the canvas's plan):
+// the watch bolds a text slot by its icon (status_threshold.c status_threshold_kind_for_slot), so
+// the kind the page's Bold row writes (boldKind) must be the one the watch reads for that icon.
+test('each new weather slot draws the glyph of the item whose Bold it takes', () => {
+  const COND_GLYPHS = [catalog.ICONS.COND_SUN, catalog.ICONS.COND_WIND];
+  const glyph = (icon) => icon >= COND_GLYPHS[0] && icon <= COND_GLYPHS[1];
+  assert.equal(catalog.byCode('highLow').boldKind, 'temp');
+  assert.equal(catalog.byCode('highLow').icon, catalog.byCode('temp').icon, 'the thermometer');
+  assert.equal(catalog.byCode('humidity').boldKind, 'dew');
+  assert.equal(catalog.byCode('humidity').icon, catalog.byCode('dew').icon, 'the droplets');
+  ['rainChance', 'rainAmount', 'cloud'].forEach((code) => {
+    assert.equal(catalog.byCode(code).boldKind, 'condition', code);
+    assert.ok(glyph(catalog.byCode(code).icon), code + ' draws a weather condition glyph');
+  });
+  assert.equal(catalog.byCode('rainChance').icon, catalog.ICONS.COND_RAIN, 'a rain cloud');
+  assert.equal(catalog.byCode('rainAmount').icon, catalog.ICONS.COND_RAIN, 'a rain cloud');
+  assert.equal(catalog.byCode('cloud').icon, catalog.ICONS.COND_CLOUD, 'a cloud');
+  ['highLow', 'humidity', 'rainChance', 'rainAmount', 'cloud'].forEach((code) => {
+    assert.equal(catalog.byCode(code).kind, catalog.KINDS.TEXT, code);
+    assert.equal(catalog.byCode(code).category, 'weather', code);
+  });
+});
+
+test('each new weather slot opens a dialog of its own, the same from every slot', () => {
+  assert.deepEqual(['highLow', 'humidity', 'rainChance', 'rainAmount', 'cloud']
+    .map((code) => catalog.editSheet(code, 'statusTopLeft')),
+  ['threshHighLow', 'threshHumidity', 'threshRainChance', 'threshRainAmount', 'threshCloud']);
+  assert.equal(catalog.editSheet('cloud', 'statusBar5Right'), 'threshCloud');
+});
+
+test('a kind\'s Bold sharers: the items that take it, in the catalog\'s order', () => {
+  // One Bold row sets them all, so its hint names them (schema.js sharedBoldRow).
+  assert.deepEqual(catalog.boldSharers('temp'), ['highLow']);
+  assert.deepEqual(catalog.boldSharers('dew'), ['humidity']);
+  assert.deepEqual(catalog.boldSharers('condition'), ['rainChance', 'rainAmount', 'cloud']);
+  assert.deepEqual(catalog.boldSharers('sun'), ['dayLength', 'moon']);
+  assert.deepEqual(catalog.boldSharers('pressure'), [], 'a kind no item shares');
 });
 
 test('no two catalog icon ids collide (a shared id merges two slots\' bold modes)', () => {
@@ -621,8 +681,7 @@ test('every sun and moon item worked out on the phone, and only they, take the S
   assert.ok(codes.length > 20, 'the middle slot offers every item: ' + codes.length);
   const worked = codes.filter((code) => skySlots.codeOf(code, {}, 'statusTopMid', env));
   assert.deepEqual(worked, ['dayLength', 'moon']);
-  assert.deepEqual(codes.filter((code) => catalog.byCode(code).boldKind), worked);
-  worked.forEach((code) => assert.equal(catalog.byCode(code).boldKind, 'sun', code));
+  assert.deepEqual(codes.filter((code) => catalog.byCode(code).boldKind === 'sun'), worked);
   assert.equal(skySlots.codeOf('sun', { statusTopMidSunShows: 'both' }, 'statusTopMid', env), 'both');
 });
 

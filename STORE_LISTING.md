@@ -29,6 +29,7 @@ RAIN RADAR*
 
 STATUS BARS
 - Weather condition, temperature, air quality, wind, UV, sunrise and sunset, pollen
+- Today's high and low, humidity, precipitation chance and amount, cloud cover*
 - Moon phase, dawn and dusk or all four turns of the sun in the sunrise slot, day length*
 - Date, week, city with weather icon, countdown
 - Steps, sleep, distance, heart rate*

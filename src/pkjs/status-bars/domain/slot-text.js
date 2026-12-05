@@ -147,6 +147,46 @@
     }
 
     /**
+     * Today's high and low (the Today's high and low slot), high first, a degree on each while
+     * the pair fits the slot ('21°/11°', 9 bytes: the middle slot's room, or an edge slot's for
+     * a short pair like '8°/2°'), else bare ('21/11'). It has no Show unit toggle: the degrees
+     * tell the pair from the Temperature slot's '12|10' wherever they fit. On the watch, a
+     * slot short of room drops the last degree (status_short_text.h): '21°/11'.
+     * @param {string} high The formatted high (formatTemp).
+     * @param {string} low The formatted low (formatTemp).
+     * @param {number} [cap] The slot's byte cap; defaults to the narrow edge cap.
+     * @returns {string} e.g. '21°/11°', '-12/-20'
+     */
+    function highLowText(high, low, cap) {
+        var limit = typeof cap === 'number' ? cap : catalog.CAPS.EDGE_TEXT_MAX;
+        var degrees = high + DEGREE + '/' + low + DEGREE;
+        return utf8.byteLength(degrees) <= limit ? degrees : high + '/' + low;
+    }
+
+    /**
+     * A percentage slot's text (Humidity, Chance of precipitation, Cloud cover): the whole
+     * number and its '%', which says what the number is, as the phone battery's does. At most
+     * '100%', 4 bytes, so it fits every slot.
+     * @param {number} v The percentage.
+     * @returns {string} e.g. '83%'
+     */
+    function percentText(v) {
+        return String(Math.round(v)) + '%';
+    }
+
+    /**
+     * The Precipitation amount slot's text: this hour's millimetres to a tenth, and 'mm', which
+     * tells it from the chance beside the same rain cloud (the app has no precipitation unit).
+     * Glued to the number like '12kph' and '1013hPa'. At most '25.5mm' (the byte's cap), 6 bytes.
+     * @param {number} tenths Tenths of a millimetre (a RAIN_TREND_UINT8 byte).
+     * @returns {string} e.g. '1.2mm', '0mm' for none
+     */
+    function rainAmountText(tenths) {
+        var t = Math.round(tenths);
+        return (t === 0 ? '0' : (t / 10).toFixed(1)) + 'mm';
+    }
+
+    /**
      * A day-max slot's text (UV, wind, gusts, AQI) for the numbers wire-units'
      * dayMaxShown picked: the reading, the peak or the pair (status-pair.js
      * formatPeak), or the pair a merged weather alert made, then the kind's unit when
@@ -683,6 +723,9 @@
         dayMaxUnit: dayMaxUnit,
         formatTemp: formatTemp,
         tempText: tempText,
+        highLowText: highLowText,
+        percentText: percentText,
+        rainAmountText: rainAmountText,
         dayMaxText: dayMaxText,
         pad2: pad2,
         clockText: clockText,
