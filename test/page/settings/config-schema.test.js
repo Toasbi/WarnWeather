@@ -147,10 +147,11 @@ const EXPECTED_KEYS = [
   'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced',
   // Each slot's Plugin value: its Look, its icon, its values and the text around them
   // (plugin-value-slots.js), the slot's own like its countdown date (its dialog; phone-side only:
-  // the icon rides the bars as the slot's icon id, the text as its text). Then how often each
+  // the icon rides the bars as the slot's icon id, the text as its text), and whether they are
+  // its own, kept from a Plugin value slot that moved to the Next event. Then how often each
   // plugin is read, one setting for every slot.
   ...slotCatalog.everySlotKey().reduce((all, slot) =>
-    all.concat(['PluginValueLook', 'PluginValueIcon', 'PluginValueValues', 'PluginValueText']
+    all.concat(['PluginValueLook', 'PluginValueIcon', 'PluginValueValues', 'PluginValueText', 'PluginValueOwn']
       .map((part) => slot + part)), []),
   'pluginValueEvery',
   // The Next event slots' Time window, While it's on, Calendars and All-day events, one setting each
@@ -3077,7 +3078,7 @@ test('Bold all values is one switch, the last row of Watchface › Screens, and 
   assert.deepEqual(screens.items.map((it) => it.block || it.messageKey), ['screensCard', 'statusBoldAll'],
     'the screens\' list, then the switch');
   assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold all values',
-    defaultValue: false, hint: 'Values at a warn or danger level are bold either way.',
+    defaultValue: false, hint: 'With Alert highlighting on, values at a warn or danger level are bold either way.',
     showWhen: { env: 'thresholds' } });
   assert.equal(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader').length, 1,
     'one row on the page is labelled Bold: Bold all values');

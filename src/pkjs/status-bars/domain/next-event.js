@@ -1,9 +1,9 @@
 // src/pkjs/status-bars/domain/next-event.js
 //
 // The Next event slot (app-slots.js APPS nextEvent): the Pebble app's own Calendar's events, which
-// it sends soonest first, ten at most, each until it ends (the plugin's one instance per upcoming
-// event), filtered by the slot's rows (canvas rounds 42 to 47), one setting for every Next event
-// slot (KEYS):
+// it sends soonest first, the 30 the slot asks for at most (plugin-values.js LIST_MOST), each until
+// it ends (the plugin's one instance per upcoming event), filtered by the slot's rows (canvas rounds
+// 42 to 47), one setting for every Next event slot (KEYS):
 //
 //   Time window     How long before an event starts the slot shows it (WINDOWS: minutes, 'today'
 //                   until midnight, 'any'); the slot stays empty until one is in it.
@@ -201,18 +201,21 @@
 
     /**
      * The event the slot shows now, and in which part: before it starts, while it's on, or an
-     * all-day event on its day; null for none (the slot stays empty).
+     * all-day event on its day; null for none (the slot stays empty). An event that isn't all day
+     * comes first; in order, the first of the list that may show, all day or not.
      * @param {Array<CalendarEvent>} events The events (eventsOf), soonest first.
      * @param {{window: string, whileOn: string, calendars: string, allDay: string}} prefs The rows
      *   (prefsOf).
      * @param {number} nowMs Now, in epoch ms.
+     * @param {boolean} [inOrder] Whether in order: for a slot of its own words, which shows the
+     *   event the Plugin value slot it moved from showed, the list's first (drawn).
      * @returns {?{event: CalendarEvent, part: string}} part 'before', 'on' or 'allDay'.
      */
-    function pick(events, prefs, nowMs) {
+    function pick(events, prefs, nowMs, inOrder) {
         var timed = null;
         var allDay = null;
         events.forEach(function (event) {
-            if (timed || (prefs.calendars && event.calendar !== prefs.calendars)) { return; }
+            if (timed || (inOrder && allDay) || (prefs.calendars && event.calendar !== prefs.calendars)) { return; }
             if (event.allDay) {
                 if (!allDay && prefs.allDay === 'show' && onItsDay(event, nowMs)) { allDay = event; }
                 return;
@@ -294,19 +297,20 @@
      * event it shows (pick) before it starts; the text While it's on shows while it's on (onCard);
      * an all-day event's name alone; nothing while none is to show: no text and no icon. Where the
      * Calendar isn't read, the slot as it is with no readings ('--'). A slot of its own words (one
-     * moved from a Plugin value slot) keeps them while its event is on and for an all-day event, as
+     * moved from a Plugin value slot) shows the first event of the list that may show, all day or
+     * not (pick in order), and keeps its words while its event is on and for an all-day event, as
      * the Plugin value slot showed them.
      * @param {Object} slot What the slot shows (app-slots.js slotOf).
      * @param {?Object} reading Its list source's reading (plugin-values.js shownFrom: its list), or null.
      * @param {?Object} settings Settings: the rows (prefsOf).
      * @param {number} nowMs Now, in epoch ms.
-     * @param {boolean} [own] Whether the slot's text and values are its own, none of the Show
-     *   choices' (app-slots.js choiceOf).
+     * @param {boolean} [own] Whether the slot's text and values are its own (app-slots.js ownWords).
      * @returns {{slot: Object, readings: Array<?Object>}}
      */
     function drawn(slot, reading, settings, nowMs, own) {
         var prefs = prefsOf(settings);
-        var got = reading && Array.isArray(reading.list) ? pick(eventsOf(reading.list), prefs, nowMs) : undefined;
+        var got = reading && Array.isArray(reading.list) ? pick(eventsOf(reading.list), prefs, nowMs, own)
+            : undefined;
         if (got === undefined) { return { slot: slot, readings: slot.values.map(function () { return null; }) }; }
         if (got === null) {
             return { slot: Object.assign({}, slot, { text: '', look: 'text' }),

@@ -23,7 +23,8 @@ function resetStore() { for (var k in store) { delete store[k]; } }
 // test to answer (ackResend/nackResend), and opts.checkForUpdate runs inside the
 // tick's last job. opts.countdowns gives the scheduler the countdown message, as
 // index.js does: its sends wait for the test to answer (ackCountdowns/nackCountdowns),
-// and setInFlight says how many sends wait for theirs. `order` logs every channel event.
+// and setInFlight says how many sends wait for theirs. The notice line's sends wait for theirs
+// too (ackNotice/nackNotice). `order` logs every channel event.
 function makeHarness(opts) {
     opts = opts || {};
     var timers = [];
@@ -33,7 +34,7 @@ function makeHarness(opts) {
         sendClay: [], startFetch: [], resendStatus: [], order: [],
         refreshHolidays: 0, checkForUpdate: 0,
         clearClayCache: 0, clearWeatherCaches: 0,
-        clearNoticeOnWatch: 0,
+        clearNoticeOnWatch: 0, noticeSends: [],
         sendCountdowns: [], clearCountdownCache: 0
     };
     var inFlight = 0;
@@ -56,7 +57,11 @@ function makeHarness(opts) {
         },
         clearClayCache: function () { calls.clearClayCache++; },
         clearWeatherCaches: function () { calls.clearWeatherCaches++; },
-        clearNoticeOnWatch: function () { calls.order.push('clear'); calls.clearNoticeOnWatch++; },
+        clearNoticeOnWatch: function (onSuccess, onFailure) {
+            calls.order.push('clear');
+            calls.clearNoticeOnWatch++;
+            calls.noticeSends.push({ onSuccess: onSuccess, onFailure: onFailure });
+        },
         setTimeout: function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; },
         now: function () { return clock.value; }
     };
@@ -100,6 +105,14 @@ function makeHarness(opts) {
         },
         nackCountdowns: function () {
             var last = calls.sendCountdowns[calls.sendCountdowns.length - 1];
+            if (last && last.onFailure) { last.onFailure(); }
+        },
+        ackNotice: function () {
+            var last = calls.noticeSends[calls.noticeSends.length - 1];
+            if (last && last.onSuccess) { last.onSuccess(); }
+        },
+        nackNotice: function () {
+            var last = calls.noticeSends[calls.noticeSends.length - 1];
             if (last && last.onFailure) { last.onFailure(); }
         },
         setInFlight: function (n) { inFlight = n; },
@@ -1129,3 +1142,38 @@ test('a notice OK\'d over the line goes as soon as the channel frees; without th
         now: function () { return new Date(); } });
     bare.onNoticeAcked();
 });
+
+test('a notice line the watch NACKed is owed again: the tick sends it, backing off while NACKs come in a row',
+    function () {
+        resetStore();
+        var h = makeHarness({ countdowns: true });
+        h.scheduler.onNoticeAcked();
+        h.nackNotice();
+        assert.equal(h.timersOf(NOTICE_WAIT), 0, 'nothing beside the NACK');
+        h.scheduler.start();
+        assert.equal(h.calls.clearNoticeOnWatch, 2, 'the tick sends it again');
+        h.nackNotice();
+        h.flushTimersOf(TICK);
+        assert.equal(h.calls.clearNoticeOnWatch, 2, 'two NACKs in a row: a tick waits');
+        h.flushTimersOf(TICK);
+        assert.equal(h.calls.clearNoticeOnWatch, 3, 'then the tick sends it');
+        h.ackNotice();
+        h.flushTimersOf(TICK);
+        h.flushTimersOf(TICK);
+        assert.equal(h.calls.clearNoticeOnWatch, 3, 'ACKed: no longer owed');
+        h.scheduler.onNoticeAcked();
+        h.nackNotice();
+        h.flushTimersOf(TICK);
+        assert.equal(h.calls.clearNoticeOnWatch, 5, 'the ACK ended the backoff: the next OK\'s line goes at the next tick');
+
+        resetStore();
+        h = makeHarness({ countdowns: true });
+        h.scheduler.onConfigClosed({ forceFetch: false, clearNotice: true });
+        h.ackClay();
+        h.flushTimersOf(0);
+        h.ackCountdowns();
+        assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns', 'clear']);
+        h.nackNotice();
+        h.scheduler.start();
+        assert.equal(h.calls.clearNoticeOnWatch, 2, 'the config close\'s chain\'s too');
+    });

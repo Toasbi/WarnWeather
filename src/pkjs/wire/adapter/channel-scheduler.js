@@ -41,7 +41,7 @@ var NOTICE_SOON_TRIES = 5;
  * @param {function():void} deps.checkForUpdate Once-per-day appstore update check.
  * @param {function():void} deps.clearClayCache Forget the last-sent Clay so the next send goes through.
  * @param {function():void} deps.clearWeatherCaches Forget the last-sent weather categories.
- * @param {function():void} [deps.clearNoticeOnWatch] Push the NOTICE_TEXT still due once a pure OK on a notice's warning took its line off ('' clears the watch overlay): at the config close, or over the settings page's line (onNoticeAcked).
+ * @param {function(Function=, Function=):void} [deps.clearNoticeOnWatch] Push the NOTICE_TEXT still due once a pure OK on a notice's warning took its line off ('' clears the watch overlay): at the config close, or over the settings page's line (onNoticeAcked); calls onSuccess after ACK (or immediately when unchanged), onFailure on NACK.
  * @param {function():?string} [deps.effectiveThemeId] The auto-switch theme in effect right now, or null while the switch is off (theme-schedule.js via index.js).
  * @param {function(Function=, Function=):void} [deps.sendCountdowns] Deduping send of the countdown alerts' entries the watch should hold now (outbox.js sendCountdowns); calls onSuccess after ACK (or immediately when unchanged, or for a watch that shows no countdowns), onFailure on NACK. Absent: the channel carries no countdowns.
  * @param {function():void} [deps.clearCountdownCache] Forget the last-sent countdown entries.
@@ -88,9 +88,11 @@ function createChannelScheduler(deps) {
     var countdownRetry = nackBackoff.createNackBackoff();
     // The notice line still due after an OK over the settings page's line, waiting for the
     // channel (onNoticeAcked): its timer, or null; and whether it is owed, once every look found
-    // the channel busy, to the tick or the config close's chain (pushNotice).
+    // the channel busy, to the tick or the config close's chain (pushNotice), or once the watch
+    // NACKed it, to the tick, whose resends back off while NACKs come in a row (noticeRefused).
     var noticeTimer = null;
     var noticeOwed = false;
+    var noticeRetry = nackBackoff.createNackBackoff();
 
     /**
      * Today's local-day stamp (year-month-date) for detecting a day rollover.
@@ -268,8 +270,32 @@ function createChannelScheduler(deps) {
             }
             return;
         }
+        sendNotice();
+    }
+
+    /**
+     * Send the notice line still due (clearNoticeOnWatch): no longer owed, unless the watch NACKs
+     * it (noticeRefused).
+     *
+     * @returns {void}
+     */
+    function sendNotice() {
         noticeOwed = false;
-        deps.clearNoticeOnWatch();
+        deps.clearNoticeOnWatch(function () {
+            noticeRetry.ack();
+        }, noticeRefused);
+    }
+
+    /**
+     * The watch NACKed the notice line, so it still shows the line before: owed again, to the
+     * tick, whose resends back off while NACKs come in a row (noticeRetry), as the settings
+     * message's do.
+     *
+     * @returns {void}
+     */
+    function noticeRefused() {
+        noticeOwed = true;
+        noticeRetry.nack();
     }
 
     /**
@@ -447,10 +473,7 @@ function createChannelScheduler(deps) {
                 deps.startFetch(true);
             };
         } else if ((opts.clearNotice || noticeOwed) && deps.clearNoticeOnWatch) {
-            last = function () {
-                noticeOwed = false;
-                deps.clearNoticeOnWatch();
-            };
+            last = sendNotice;
         }
         sendClay(afterClay, afterClay);
     }
@@ -562,8 +585,8 @@ function createChannelScheduler(deps) {
             payCountdownsSoon(COUNTDOWN_SOON_TRIES);
         }
         // The notice line an OK left owed: looked at again, its looks waiting out a send this
-        // tick made.
-        if (noticeOwed && noticeTimer === null) {
+        // tick made. Its own backoff counts the ticks after a NACK.
+        if (noticeOwed && noticeTimer === null && !noticeRetry.waitTick()) {
             pushNotice(NOTICE_SOON_TRIES);
         }
         if (deps.shouldFetchNow()) {

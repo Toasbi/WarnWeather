@@ -49,9 +49,13 @@ function slotDialog(sheetOf) {
     // above the dialog's rows (the owner's, 2026-11-23).
     var note = gates.noteCards('Days left from Muninn', {resolver: 'pluginValueMuninnNote'},
         {when: 'pluginValueFromMuninn', args: slot});
+    // The slot's text and values, and whether they are its own, kept from a Plugin value slot that
+    // moved to the Next event (status-line-catalog.js PLUGIN_VALUE_PARTS own): stored for every
+    // slot, whichever item it holds, as a save stores only what the page declares.
     var dialog = sheetOf('PluginValue', 'Plugin value', note.concat(cardItems(), updatesCard(slot), [
         {type: 'hidden', messageKey: keys.text, sticky: false},
-        {type: 'hidden', messageKey: keys.values, sticky: false}
+        {type: 'hidden', messageKey: keys.values, sticky: false},
+        {type: 'hidden', messageKey: keys.own, sticky: false}
     ]), catalog.editSheet('pluginValue'));
     dialog.sheetArgs = catalog.everySlotKey();
     return dialog;

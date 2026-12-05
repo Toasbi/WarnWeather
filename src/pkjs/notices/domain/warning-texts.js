@@ -26,7 +26,8 @@
 // dialog it opens. It is of a plugin (gone, refused) or of an entry (gone), whichever of the
 // slot's values read it (aboutOf): an app slot's Show choice writes two values of one stock, and
 // the warning holds while any value reads it. A slot's refusal that a countdown's permission
-// warning is about already is said there, once (warnings.js foldRefusals: slotsToo).
+// warning is about already is said there, once (warnings.js foldRefusals: slotsToo), with no
+// Don't show again, and as the slots' own once the countdown is off (slotsRefused).
 //
 // Dual-context: a CommonJS module on the phone (warnings.js reads the kinds, the ids and the
 // acks) and in the tests, a plain concatenated <script> in the settings page
@@ -361,20 +362,60 @@
      * of them whose values still read the countdown's plugin.
      * @param {Object} w The warning: its slots, the slots' keys. @param {?Object} S Settings.
      * @param {string} plugin The countdown's plugin's uuid.
-     * @returns {string} ', and the Watch bar’s Next event slot shows <b>--</b>'; '' for none.
+     * @returns {Array<{slot: string, value: Object}>} Each slot with its first value that reads it.
      */
-    function slotsToo(w, S, plugin) {
-        var places = (Array.isArray(w.slots) ? w.slots : []).filter(function (slotKey) {
-            return slotValues(S, slotKey).some(function (value) {
-                var source = slots.sourceOfValue(value);
+    function foldedSlots(w, S, plugin) {
+        var out = [];
+        (Array.isArray(w.slots) ? w.slots : []).forEach(function (slotKey) {
+            var value = slotValues(S, slotKey).filter(function (one) {
+                var source = slots.sourceOfValue(one);
                 return Boolean(source) && source.complication === null
                     && source.plugin.toLowerCase() === plugin.toLowerCase();
-            });
-        }).map(function (slotKey) { return 'the' + placeOf(S, slotKey).slice(3); });
+            })[0];
+            if (value) { out.push({ slot: slotKey, value: value }); }
+        });
+        return out;
+    }
+
+    /**
+     * @param {?Object} S Settings. @param {Array<{slot: string}>} held foldedSlots'.
+     * @returns {string} Where they are, as a sentence goes on, and that they show --: 'the Watch
+     *   bar’s Next event slot shows <b>--</b>'; '' for none.
+     */
+    function showDashes(S, held) {
+        var places = held.map(function (one) { return 'the' + placeOf(S, one.slot).slice(3); });
         var last = places.length - 1;
         if (last < 0) { return ''; }
-        return ', and ' + (last ? places.slice(0, last).join(', ') + (last > 1 ? ',' : '') + ' and ' + places[last]
-            : places[0]) + (last ? ' show' : ' shows') + ' <b>--</b>';
+        return (last ? places.slice(0, last).join(', ') + (last > 1 ? ',' : '') + ' and ' + places[last] : places[0])
+            + (last ? ' show' : ' shows') + ' <b>--</b>';
+    }
+
+    /**
+     * @param {Object} w A countdown's permission warning. @param {?Object} S Settings.
+     * @param {string} plugin The countdown's plugin's uuid.
+     * @returns {string} ', and the Watch bar’s Next event slot shows <b>--</b>' for the slots it
+     *   speaks for too (foldedSlots); '' for none.
+     */
+    function slotsToo(w, S, plugin) {
+        var held = foldedSlots(w, S, plugin);
+        return held.length ? ', and ' + showDashes(S, held) : '';
+    }
+
+    /**
+     * A countdown's permission warning that speaks for slots too, once the countdown is off or
+     * removed on the page: the slots still show --, so it stays, as their own refusal (pluginRefused
+     * says it of one), at the first one's dialog.
+     * @param {Object} w The warning. @param {?Object} S Settings.
+     * @param {string} plugin The countdown's plugin's uuid.
+     * @returns {?Object} Its text; null where none of its slots reads the plugin now.
+     */
+    function slotsRefused(w, S, plugin) {
+        var held = foldedSlots(w, S, plugin);
+        var first = held[0];
+        if (!first) { return null; }
+        return { title: 'WarnWeather can’t read ' + esc(pluginNameOf(S, first.slot, first.value) || 'this plugin'),
+            body: 'T' + showDashes(S, held).slice(1) + '. ' + shieldFix('it'), fix: null, hide: false,
+            at: { sheet: catalog.editSheet(S[first.slot], first.slot) } };
     }
 
     /**
@@ -541,30 +582,34 @@
                 body: 'The ' + esc(countdown.kind.name) + ' countdown doesn’t show until you install its app again, '
                     + 'or remove the countdown.', fix: countdownFix(countdown) };
         },
+        // One that speaks for slots too (slots: warnings.js foldRefusals) offers no Don't show again
+        // while it names one, and stays as their refusal once the countdown is off (slotsRefused).
         countdownPermission: function (w, S, c) {
             var countdown = keptCountdown(S, w.countdown);
-            var state = countdown && c.calendar ? c.calendar(w.countdown) || w.state : w.state;
-            var calendar = Boolean(countdown) && countdown.kind.permission === 'Calendar';
+            var kind = countdown ? countdown.kind : countdownPlugins.kindOf(w.countdown);
+            var state = kind && c.calendar ? c.calendar(w.countdown) || w.state : w.state;
+            var calendar = Boolean(kind) && kind.permission === 'Calendar';
             var askable = calendar && state === 'prompt' && c.canAsk === true;
+            var hide = !(Array.isArray(w.slots) && w.slots.length);
             var at;
             var also;
             var lead;
-            if (!countdown || state === 'granted') { return null; }
+            if (!kind || state === 'granted') { return null; }
+            if (!countdown) { return hide ? null : slotsRefused(w, S, kind.plugin); }
             at = { sheet: countdownSheet(countdown) };
-            also = slotsToo(w, S, countdown.kind.plugin);
+            also = slotsToo(w, S, kind.plugin);
             if (!calendar) {
-                return { title: 'WarnWeather can’t read ' + esc(countdown.kind.name), body: 'The '
-                    + esc(countdown.kind.name) + ' countdown doesn’t show' + also + '. ' + shieldFix('it'), fix: null,
-                    at: at };
+                return { title: 'WarnWeather can’t read ' + esc(kind.name), body: 'The ' + esc(kind.name)
+                    + ' countdown doesn’t show' + also + '. ' + shieldFix('it'), fix: null, hide: hide, at: at };
             }
             lead = 'The Calendar countdown can’t read your events, so it doesn’t show' + also + '. ';
             if (askable) {
                 return { title: 'Calendar isn’t allowed yet', body: lead + 'To allow it, tap Allow now. The Pebble app '
-                    + 'then asks you at the bottom of this screen.', fix: null, allow: true, at: at };
+                    + 'then asks you at the bottom of this screen.', fix: null, allow: true, hide: hide, at: at };
             }
             return { title: 'Calendar isn’t allowed', body: lead + (state === 'denied' ? 'You said no before. ' : '')
                 + 'To allow it, tap ' + SHIELD + ' at the top of this screen, select Allow next to Read your calendar, '
-                + 'and then tap Save.', fix: null, at: at };
+                + 'and then tap Save.', fix: null, hide: hide, at: at };
         },
         notifications: function () {
             return { title: 'Notifications aren’t allowed', body: 'News about an update can’t show on your watch. You '
@@ -658,7 +703,8 @@
      *   fix: ?Object, allow: boolean, at: ?Object}} The title and the body (HTML; bold for what the
      *   watch shows, SHIELD where the Pebble app's shield goes), the body as the dialog its fix
      *   opens says it (here: a slot's speaks of this slot), the tone, whether it offers Don't show
-     *   again, its fix ({label, sheet} or {label, tab}), Allow now, and where the page sets up
+     *   again (where its kind does, but while it names a slot that shows --), its fix ({label,
+     *   sheet} or {label, tab}), Allow now, and where the page sets up
      *   what it is about (at: {sheet} a dialog, or {tab}): its fix's dialog or tab, else the
      *   dialog of the slot or the countdown it is of; null where the page has nothing of it (a
      *   permission of the Pebble app's, a limit). Null for a warning that no longer holds, and for
@@ -671,7 +717,7 @@
         if (!text) { return null; }
         fix = text.fix || null;
         return { title: text.title, body: text.body, here: text.here || text.body, tone: KINDS[kind].tone,
-            hide: Boolean(KINDS[kind].hide), fix: fix, allow: text.allow === true,
+            hide: Boolean(KINDS[kind].hide) && text.hide !== false, fix: fix, allow: text.allow === true,
             at: text.at || (fix && fix.sheet ? { sheet: fix.sheet } : fix && fix.tab ? { tab: fix.tab } : null) };
     }
 
