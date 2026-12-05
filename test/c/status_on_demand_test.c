@@ -661,6 +661,38 @@ static void nameless_picks(void) {
     expect("city beside 24 px: without \"Dr\"", slots[1].cd_name, 0);
 }
 
+// A condition shortened to its glyph alone keeps Calendar, after it, a gap away, as a glyph
+// with no text beside it has it (status_row.c cd_set_name), and so does its member without the
+// name; the full form, with its text, keeps Calendar right after the text.
+static void glyph_alone(void) {
+    StatusRowSlot slots[3];
+    StatusSlotMeasure m[3];
+    CdFake fake;
+    StatusOdFamilies f;
+    OdLayout hidden;   // a layout that hides every slot
+    memset(&hidden, 0, sizeof(hidden));
+    calendar_bar(slots, m, &fake, STATUS_ICON_COND_RAIN, "Rain", -1);
+    f.charging = false;
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    const OdSlotIn *in = &f.in[1];
+    expect("glyph: its full form, Calendar after the text", in->m[0].suffix_w, slots[1].tail_w);
+    expect("glyph: then the glyph alone", in->n, 2);
+    expect("glyph alone: no text", in->m[1].text_w, 0);
+    expect("glyph alone: Calendar a gap after it", in->m[1].suffix_w,
+           STATUS_ROW_ICON_TEXT_GAP + slots[1].tail_w);
+    // Where the row draws it: the countdown ends the suffix lane (status_row.c draw_tail).
+    const StatusSlotMeasure alone[3] = { { 0 }, in->m[1], { 0 } };
+    StatusSlotPlace places[3];
+    status_row_layout(ROW_W, alone, places);
+    expect("glyph alone: drawn a gap after the glyph",
+           places[1].suffix_x + in->m[1].suffix_w - slots[1].tail_w,
+           places[1].icon_x + in->m[1].icon_w + STATUS_ROW_ICON_TEXT_GAP);
+    expect("glyph alone: the names give way",
+           status_od_nameless(&f, slots, NO_ITEMS, &hidden, ROW_W), 1);
+    expect("glyph alone without the name: a gap after it too", in->m[2].suffix_w,
+           STATUS_ROW_ICON_TEXT_GAP + slots[1].tail_floor_w);
+}
+
 // Calendar after the right slot's text ("12°"), a date on the left and "Sunny" in the middle.
 static const CountdownRow CALENDAR_RIGHT = { .held = { 0, 0, 1 },
                                              .slots = { 0, 0, TICKS(3, 0, 0) },
@@ -799,6 +831,7 @@ int main(void) {
     nameless_members();
     nameless_picks();
     side_without_items();
+    glyph_alone();
     sweep();
 #endif
     if (s_failures) {

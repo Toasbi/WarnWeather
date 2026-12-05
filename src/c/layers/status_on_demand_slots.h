@@ -87,6 +87,14 @@ static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *sl
         m.text_w = status_row_text_w(buf, font, content_w, h);
         // The wind arrow goes; a countdown after the text stays.
         if (flags & SST_NO_SUFFIX) { m.suffix_w = STATUS_ROW_TAIL_W(slot); }
+#if defined(WW_COUNTDOWNS)
+        // emery: and a member that drops the text (a condition's glyph alone, the Battery's
+        // glyph alone) keeps it a gap after the icon, as status_row.c cd_set_name places a
+        // countdown after an icon with no text beside it.
+        if (m.text_w == 0 && full->text_w > 0 && STATUS_ROW_TAIL_W(slot) > 0) {
+            m.suffix_w = (int16_t)(m.suffix_w + STATUS_ROW_ICON_TEXT_GAP);
+        }
+#endif
         if (flags & SST_NO_LANE) { m.icon_w = (int16_t)(m.icon_w - BATTERY_BOLT_LANE_W); }
         if ((flags & SST_ELASTIC) && status_short_floor(slot->text, buf, sizeof(buf))) {
             in->floor_w = status_row_text_w(buf, font, content_w, h);
