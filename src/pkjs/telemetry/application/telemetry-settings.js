@@ -10,6 +10,15 @@
 // ingest BEFORE the app that sends a new field ships. Removing a field is safe in either
 // order: the strip step drops what older apps still send, and every field is optional.
 //
+// From 3.5.0, a feature's own settings go out only while a bar the watch is sent shows the
+// feature (status-lines.js sendsItem, sendsOnDemandItem and wantedPluginValues; shownCountdowns
+// below), so an install that doesn't use it sends none of them and the header stays small. A
+// field of its own says whether the feature is used (pluginValue, countdowns, the status slots'
+// fields, the onDemand code). Whether the Pebble app runs plugins is not known here, so a Plugin
+// value or a countdown reports while a bar shows it, even where the Pebble app runs none. The
+// fields from before 3.5.0 report whether shown or not, as they always have, so the series the
+// dashboard already draws keep their meaning.
+//
 // A field earns its place by telling watches apart. Settings that read the same on every
 // 2.6 watch were dropped (the UV and temperature pairs' presentation, the AQI slot's
 // mode, the wind slot's direction, three Show unit toggles, the six Draw from / Bars
@@ -245,14 +254,14 @@ function weatherTabPlaces(safe) {
     return count;
 }
 
-// The most a batch's settings header may weigh (supabase/functions/telemetry-ingest/handler.ts
-// MAX_SETTINGS_BYTES, measured as JSON.stringify gives it): the ingest writes the header into every
-// row of the batch, and answers a batch over it with a 413 that nothing retries, so the fetches the
-// batch reports would be lost.
-var MAX_HEADER_BYTES = 4096;
+// The most a batch's settings header may weigh, as JSON.stringify measures it: the ingest's own
+// MAX_SETTINGS_BYTES (supabase/functions/telemetry-ingest/handler.ts). The ingest writes the header
+// into every row of the batch, and answers a batch over it with a 413 that nothing retries, so the
+// fetches the batch reports would be lost.
+var MAX_SETTINGS_BYTES = 4096;
 
 /**
- * Fit a snapshot under MAX_HEADER_BYTES. Past it, its text fields go, the longest first, until it
+ * Fit a snapshot under MAX_SETTINGS_BYTES. Past it, its text fields go, the longest first, until it
  * fits, and settingsTrimmed says some went: an install whose settings outgrow the cap still
  * reports its fetches. The heaviest realistic header fits whole
  * (test/telemetry/adapter/telemetry.test.js), so this is for what no test foresaw.
@@ -262,11 +271,11 @@ var MAX_HEADER_BYTES = 4096;
  */
 function fitHeader(snapshot) {
     var texts;
-    if (JSON.stringify(snapshot).length <= MAX_HEADER_BYTES) { return snapshot; }
+    if (JSON.stringify(snapshot).length <= MAX_SETTINGS_BYTES) { return snapshot; }
     snapshot.settingsTrimmed = true;
     texts = Object.keys(snapshot).filter(function (key) { return typeof snapshot[key] === 'string'; })
         .sort(function (a, b) { return snapshot[b].length - snapshot[a].length || (a < b ? -1 : 1); });
-    for (var i = 0; i < texts.length && JSON.stringify(snapshot).length > MAX_HEADER_BYTES; i++) {
+    for (var i = 0; i < texts.length && JSON.stringify(snapshot).length > MAX_SETTINGS_BYTES; i++) {
         snapshot[texts[i]] = undefined;
     }
     return snapshot;
@@ -446,9 +455,8 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // The Plugin value slots a bar the watch is sent shows with a value read
     // (status-lines.js wantedPluginValues), on every watch but aplite, which has no such slot.
     var pluginSlots = isAplite ? null : readingSlots(safe, statusLines.wantedPluginValues(safe, watchInfo));
-    // A feature this release brought reports its own settings only while the watch shows it, so
-    // an install that does not use it sends none of them: what it does use is reported by a
-    // field of its own (pluginValue, countdowns, the slots' and the onDemand code's).
+    // 3.5.0's features report their own settings only while a bar the watch is sent shows them
+    // (the LOCKSTEP header).
     var pluginShown = Boolean(pluginSlots && pluginSlots.length);
     var pluginRead = pluginShown ? readValues(pluginSlots) : null;
     // The countdown alerts the watch is sent, on a watch that shows them (platform.js
@@ -458,9 +466,8 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
     var onDemandCode = onDemand.telemetryCode(safe, env);
-    var moonItem = onDemandCode !== undefined && onDemand.placedAnywhere(safe, 'moon', env)
-        ? onDemand.moonItem(safe) : null;
-    var moonSlotShown = !isAplite && statusLines.sendsItem(safe, env, 'moon');
+    var moonItem = statusLines.sendsOnDemandItem(safe, env, 'moon') ? onDemand.moonItem(safe) : null;
+    var moonSlotShown = statusLines.sendsItem(safe, env, 'moon');
     // Custom-layout usage: the three packed CLAY_VIEW values fully describe what a
     // custom user built (elements, seats, order, clock/strip omissions) in 3 ints.
     // null (-> absent fields) unless custom is active, so preset rows stay unchanged.
@@ -685,7 +692,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // The Screen switching card's Double flick switch. Lockstep with the Deno telemetry-ingest
         // .strip() schema (handler.ts); ships OFF, so aplite's constant false is the default.
         doubleFlick: Boolean(safe.doubleFlick),
-        // Set only when the header outgrew MAX_HEADER_BYTES and lost its longest text fields
+        // Set only when the header outgrew MAX_SETTINGS_BYTES and lost its longest text fields
         // (fitHeader). Lockstep with handler.ts -- deploy it first.
         settingsTrimmed: undefined,
         // emery only: the one watch with the toggle (schema.js shows the row there alone).
@@ -832,5 +839,5 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
 module.exports = {
     buildSettingsSnapshot: buildSettingsSnapshot,
     fitHeader: fitHeader,
-    MAX_HEADER_BYTES: MAX_HEADER_BYTES
+    MAX_SETTINGS_BYTES: MAX_SETTINGS_BYTES
 };

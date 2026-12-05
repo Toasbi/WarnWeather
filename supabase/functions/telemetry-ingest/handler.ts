@@ -162,8 +162,9 @@ const settingsSchema = z
     rainReplacesSlot: z.boolean().optional(),
     // The On demand Moon phase item's Show ('always', 'full', 'new' or 'both'), Days ('today' or
     // 'tomorrow') and Tomorrow's mark (a mark's name, like 'raquo'), sent only while a bar shows
-    // the item; onDemand says where it is ticked. Absent on aplite, like onDemand. z.string() per threshPhoneBatteryBoldMode's rule
-    // above. DEPLOY-ORDERING: ship this function before the app release that sends them.
+    // the item; onDemand says where it is ticked. Absent on aplite, like onDemand. z.string() per
+    // threshPhoneBatteryBoldMode's rule above. DEPLOY-ORDERING: ship this function before the app
+    // release that sends them.
     moonItemShow: z.string().optional(),
     moonItemDays: z.string().optional(),
     moonItemNextDayMark: z.string().optional(),
@@ -215,14 +216,13 @@ const settingsSchema = z
     pluginValueFormats: z.string().optional(),
     // The countdown alerts the watch is sent (3.5.0, src/pkjs/alerts/domain/countdown-settings.js):
     // how many are on with a slot ticked (one of each kind at most: 11, and 12 passes so Calendar
-    // Enhanced can come back without a deploy), whether the Calendar
-    // countdown is one (the Pebble app's own calendar, the one kind named), and the Looks they
-    // take ('both', 'text', 'icon'), the Show seconds they count in seconds with ('lastMinute',
-    // 'always') and the Check when of those that have one ('auto', 'schedule', 'always'), each
-    // once, comma separated: the app's own codes. Never another kind, plugin, value, entry or
-    // name: which apps a user has is theirs. Absent on every watch but emery for now, and all but
-    // the count while it is 0. z.string()
-    // per threshPhoneBatteryBoldMode's rule above, so a code added later passes.
+    // Enhanced can come back without a deploy), whether the Calendar countdown is one (the Pebble
+    // app's own calendar, the one kind named), and the Looks they take ('both', 'text', 'icon'),
+    // the Show seconds they count in seconds with ('lastMinute', 'always') and the Check when of
+    // those that have one ('auto', 'schedule', 'always'), each once, comma separated: the app's
+    // own codes. Never another kind, plugin, value, entry or name: which apps a user has is
+    // theirs. Absent on every watch but emery for now, and all but the count while it is 0.
+    // z.string() per threshPhoneBatteryBoldMode's rule above, so a code added later passes.
     // DEPLOY-ORDERING: ship this function before the app release that sends them, or the strip
     // step drops them silently.
     countdowns: z.number().int().min(0).max(12).optional(),

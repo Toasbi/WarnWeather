@@ -601,6 +601,34 @@ function showsItem(lines, settings, env, code) {
 }
 
 /**
+ * Whether a slot of the bars the bake sends shows an item (catalog.bakedLines): what telemetry
+ * reports an item's own settings for, such as the Moon phase slot's.
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment (platform.js computeEnv)
+ * @param {string} code the item's catalog code
+ * @returns {boolean}
+ */
+function sendsItem(settings, env, code) {
+  return showsItem(catalog.bakedLines(settings, env), settings, env, code);
+}
+
+/**
+ * Whether a bar the bake sends shows an On demand item (catalog.bakedLines, on-demand.js sideOf):
+ * what telemetry reports the item's own settings for, such as the Moon phase item's. on-demand.js
+ * placedAnywhere also counts the Forecast bar while no screen shows it, a bar the bake sends no
+ * line for.
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment (platform.js computeEnv)
+ * @param {string} code the item's on-demand.js ITEMS code
+ * @returns {boolean}
+ */
+function sendsOnDemandItem(settings, env, code) {
+  return catalog.bakedLines(settings, env).some(function (line) {
+    return onDemand.sideOf(settings, line.id, code, env) !== null;
+  });
+}
+
+/**
  * The sun and moon slots worked out on the phone (sky-slots.js CODES) that the given lines
  * show.
  * @param {Array<Object>} lines catalog line definitions
@@ -745,18 +773,6 @@ function pluginValueModels(lines, settings, env) {
     }
   }
   return out;
-}
-
-/**
- * Whether a slot of the bars the bake sends shows an item (catalog.bakedLines): what telemetry
- * reports an item's own settings for, such as the Moon phase slot's.
- * @param {Object} settings Clay settings blob
- * @param {Object} env platform environment (platform.js computeEnv)
- * @param {string} code the item's catalog code
- * @returns {boolean}
- */
-function sendsItem(settings, env, code) {
-  return showsItem(catalog.bakedLines(settings, env), settings, env, code);
 }
 
 /**
@@ -1029,6 +1045,7 @@ module.exports = {
   wantedPluginValues: wantedPluginValues,
   pickedPluginValues: pickedPluginValues,
   sendsItem: sendsItem,
+  sendsOnDemandItem: sendsOnDemandItem,
   skyTurnAt: skyTurnAt,
   isNightNow: isNightNow,
   SOURCE_KEYS: SOURCE_KEYS,

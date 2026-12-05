@@ -337,9 +337,19 @@ test('snapshot reports the Moon phase slot\'s and the Moon phase item\'s setting
     moonItemShow: 'blue', moonItemDays: 'week', moonItemNextDayMark: '!' }, SHOWN), { platform: 'basalt' });
   assert.deepEqual(pick(junk, SLOT.concat(ITEM)), ['both', 'phase', 'short', 'full', 'today', 'raquo'],
     'anything unknown reads as the default, as the bake reads it');
-  // A bar no screen shows sends no line: its slot does not count.
+  // A bar no screen shows sends no line: its slot does not count, and neither does the item there.
   assert.deepEqual(pick(buildSettingsSnapshot({ statusHealthLeft: 'moon' }, { platform: 'basalt' }), SLOT),
     [undefined, undefined, undefined], 'a bar no screen shows');
+  assert.deepEqual(pick(buildSettingsSnapshot({ statusHealthOnDemandLeftItems: 'moon' }, { platform: 'basalt' }), ITEM),
+    [undefined, undefined, undefined], 'the item on a bar no screen shows');
+  // A screen without the Forecast bar (on-demand.js barExists counts that bar whatever the screens
+  // show): the item there reports nothing, and on the Radar bar the same screen shows, it reports.
+  const NO_FORECAST = { layoutPreset: 'custom', viewCount: '1', viewTop0: 'none', viewBody0: 'forecast',
+    viewUpper0: 'radar', viewLower0: 'health' };
+  assert.deepEqual(pick(buildSettingsSnapshot(Object.assign({ statusForecastOnDemandRightItems: 'moon' }, NO_FORECAST),
+    { platform: 'basalt' }), ITEM), [undefined, undefined, undefined], 'the item on a Forecast bar no screen shows');
+  assert.deepEqual(pick(buildSettingsSnapshot(Object.assign({ statusRadarOnDemandRightItems: 'moon' }, NO_FORECAST),
+    { platform: 'basalt' }), ITEM), ['full', 'today', 'raquo'], 'the item on the Radar bar that screen shows');
   const aplite = buildSettingsSnapshot(Object.assign({ moonSlotLook: 'text', moonItemShow: 'always' }, SHOWN),
     { platform: 'aplite' });
   SLOT.concat(ITEM).forEach((key) => {
@@ -900,7 +910,7 @@ test('settings snapshot and the Deno telemetry schema agree on keys and types (l
   assert.deepEqual(denoKeys.filter((key) => snaps[0][key] === undefined && key !== 'settingsTrimmed').sort(),
     APLITE_ONLY_FIELDS, 'the heaviest fixture must give every other field a value, or its type goes unchecked');
   snaps.push(fitHeader(Object.assign(buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW),
-    { weatherSources: 'x'.repeat(MAX_HEADER_BYTES) })));
+    { weatherSources: 'x'.repeat(MAX_SETTINGS_BYTES) })));
   assert.equal(snaps[2].settingsTrimmed, true);
 
   const members = (list) => list.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
@@ -1305,8 +1315,10 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // while the watch shows it (the Moon phase slot's and item's, the Plugin value slots' and the
 // countdowns' but their counts) took 303 B off a new install's header (basalt 2247 to 1944, emery
 // 2581 to 2278); here, which shows them all, a Moon phase slot in place of a phone battery's made
-// it 3988 of 4096, headroom 108.
-const { fitHeader, MAX_HEADER_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
+// it 3988 of 4096, headroom 108. An emery with that slot on a made bar 4 a screen shows (a bar no
+// status field reports) keeps every status field on phone_battery, a few bytes more, which fitHeader
+// covers.
+const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
 // batch reports lost), so the phone sends it without its longest text fields, the longest first,
@@ -1315,18 +1327,29 @@ test('a header past the ingest\'s cap leaves out its longest text fields, the lo
   const under = { provider: 'openmeteo', count: 3 };
   assert.equal(fitHeader(under), under, 'a header under the cap goes as it is');
   assert.deepEqual(under, { provider: 'openmeteo', count: 3 }, 'untouched');
-  const over = { short: 'abc', long: 'l'.repeat(MAX_HEADER_BYTES), middle: 'm'.repeat(300), count: 3, on: true };
+  const over = { short: 'abc', long: 'l'.repeat(MAX_SETTINGS_BYTES), middle: 'm'.repeat(300), count: 3, on: true };
   const fitted = fitHeader(over);
   assert.equal(fitted, over, 'the same header, fitted in place');
   assert.deepEqual(Object.keys(fitted), ['short', 'long', 'middle', 'count', 'on', 'settingsTrimmed'],
     'every key stays: the lockstep reads the key set');
   assert.deepEqual([fitted.long, fitted.middle, fitted.short, fitted.count, fitted.on, fitted.settingsTrimmed],
     [undefined, 'm'.repeat(300), 'abc', 3, true, true], 'only as much goes as the cap needs, the longest first');
-  assert.ok(JSON.stringify(fitted).length <= MAX_HEADER_BYTES);
-  const two = fitHeader({ a: 'a'.repeat(MAX_HEADER_BYTES / 2), b: 'b'.repeat(MAX_HEADER_BYTES / 2), c: 'c'.repeat(10) });
+  assert.ok(JSON.stringify(fitted).length <= MAX_SETTINGS_BYTES);
+  const two = fitHeader({ a: 'a'.repeat(MAX_SETTINGS_BYTES / 2), b: 'b'.repeat(MAX_SETTINGS_BYTES / 2), c: 'c'.repeat(10) });
   assert.deepEqual([two.a, two.b === undefined, two.c], [undefined, false, 'c'.repeat(10)],
     'of two as long, the one first by name goes first');
-  assert.ok(JSON.stringify(two).length <= MAX_HEADER_BYTES);
+  assert.ok(JSON.stringify(two).length <= MAX_SETTINGS_BYTES);
+});
+
+// buildSettingsSnapshot hands its header to fitHeader, so no install's settings can outgrow the cap.
+test('a settings snapshot past the ingest\'s cap comes out fitted', () => {
+  const snap = buildSettingsSnapshot({ theme: 't'.repeat(MAX_SETTINGS_BYTES) }, { platform: 'basalt' });
+  assert.equal(snap.settingsTrimmed, true, 'it says some text went');
+  assert.strictEqual(snap.theme, undefined, 'the overlong text goes');
+  assert.ok(JSON.stringify(snap).length <= MAX_SETTINGS_BYTES);
+  assert.ok(Object.prototype.hasOwnProperty.call(snap, 'theme'), 'its key stays');
+  assert.strictEqual(buildSettingsSnapshot({}, { platform: 'basalt' }).settingsTrimmed, undefined,
+    'a header under the cap says nothing');
 });
 
 test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYTES', () => {
@@ -1341,12 +1364,13 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   });
   // "Every reported setting" is checked, not claimed: a field left out of the fixture
   // serialises as undefined and drops out of the count. Aplite's three are the only
-  // fields an emery never reports, and an aplite reports far less than they add.
+  // fields an emery never reports, and an aplite reports far less than they add;
+  // settingsTrimmed reports only on a header past the cap.
   assert.deepEqual(Object.keys(settings).filter((key) => settings[key] === undefined),
     ['showQt', 'batteryLowOnly', 'layoutPreset', 'settingsTrimmed'],
     'a snapshot field the fixture never sets understates the ledger — set it on its longest option');
   assert.equal(settings.settingsTrimmed, undefined, 'the heaviest realistic header fits whole: nothing left out');
-  assert.equal(MAX_HEADER_BYTES, cap, 'the phone fits its header under the cap the ingest keeps');
+  assert.equal(MAX_SETTINGS_BYTES, cap, 'the phone fits its header under the cap the ingest keeps');
   assert.deepEqual([settings.graphStyleCount, settings.graphStyle2Hours, settings.graphStyle3Hours],
     [3, 48, 48], 'the graph styles report');
   assert.deepEqual([settings.pluginValueSlots, settings.pluginValueLooks, settings.pluginValueIcons,
