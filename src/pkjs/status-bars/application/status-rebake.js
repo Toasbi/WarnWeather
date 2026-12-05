@@ -103,6 +103,7 @@ var statusLines = require('../domain/status-lines.js');
 var WEATHER_CATEGORIES = require('../../wire/domain/weather-categories.js');
 var batterySaver = require('../../wire/domain/battery-saver.js');
 var nackBackoff = require('../../wire/domain/nack-backoff.js');
+var platformLib = require('../../config-ui/lib/platform.js');
 
 /**
  * The AppMessage keys a micro-send may carry — the outbox's 'status' category,
@@ -141,10 +142,13 @@ var bakedSkyTurn;         // when a sun and moon slot of the last bake changes (
                           // skyTurnAt), in epoch ms; null for never; undefined while a restored
                           // snapshot waits for the first tick to count as baked
 var owed = null;          // the send the watch is owed (oweStatus): {steps, waitedFor}, each
-                          // trigger's step before it and whether the user waits for it at the
-                          // phone; null = nothing is owed
+                          // trigger's step before it and whether it is paid inside the Night
+                          // battery saver's window (the user waits for it at the phone, or the
+                          // window's opening owes it: saverOpening); null = nothing is owed
 var retry = nackBackoff.createNackBackoff();   // the owed send's resends while NACKs come in a row
 var soonTimer = null;     // the timer that pays a debt the user waits for (paySoon), or null
+var saverWasOpen;         // whether the Night battery saver's window was open at the last tick
+                          // (saverOpening); undefined before this PKJS life's first tick
 
 /**
  * How long after it is owed a debt the user waits for at the phone is paid (paySoon): long
@@ -506,9 +510,10 @@ function paySoonAfter(tries) {
 
 /**
  * Add to what the watch is owed (owed): a trigger's step, once however often it owes, and
- * whether the user waits for the send.
+ * whether the send is paid inside the Night battery saver's window.
  * @param {?Function} step The trigger's step before the send (resendStatusAwake), or null.
- * @param {boolean} waitedFor Whether the user waits for the send at the phone (oweStatus).
+ * @param {boolean} waitedFor Whether it is paid inside the window: the user waits for the send
+ *   at the phone (oweStatus), or the window's opening owes it (saverOpening).
  * @returns {void}
  */
 function owe(step, waitedFor) {
@@ -541,8 +546,9 @@ function payOwed(reason) {
  *   the day of its Today's high and low pair (restoredSkyTurn): the watch still shows that
  *   day's pair, and the snapshot holds the new day's.
  * - A send that is owed: one the Night battery saver's window swallowed
- *   (resendStatusAwake), one that was never urgent (oweStatus), or one the watch NACKed,
- *   which waits out the backoff (nack-backoff.js).
+ *   (resendStatusAwake), one that was never urgent (oweStatus), one the window's opening owes
+ *   while a Today's high and low slot shows (saverOpening), or one the watch NACKed, which
+ *   waits out the backoff (nack-backoff.js).
  *
  * Both wait while a weather fetch is in flight, whose message carries the status anyway
  * and whose bake latches the side of the sky it is on, and inside the battery saver's
@@ -561,16 +567,37 @@ function onTick(fetchInFlight) {
     var night = src ? nightAt(src.payload, at / 1000) : bakedNight;
     var turned = night !== bakedNight;
     var skyTurned;
+    var opening = saverOpening(src);
     if (src && typeof bakedSkyTurn === 'undefined') {
         bakedSkyTurn = restoredSkyTurn(src, at);
     }
     skyTurned = typeof bakedSkyTurn === 'number' && at >= bakedSkyTurn;
+    if (opening) { owe(null, true); }
     if (!turned && !skyTurned && !owed) { return false; }
     if (retry.waitTick() || fetchInFlight || (saverWindowOpen() && !(owed && owed.waitedFor))) { return false; }
     bakedNight = night;
     // The re-bake latches the sky's next turn; one that bakes nothing leaves none to repeat.
     if (skyTurned) { bakedSkyTurn = null; }
-    return payOwed(turned ? (night ? 'sunset' : 'sunrise') : (skyTurned ? 'sky' : 'owed'));
+    return payOwed(turned ? (night ? 'sunset' : 'sunrise') : (skyTurned ? 'sky' : (opening ? 'saver' : 'owed')));
+}
+
+/**
+ * Whether this tick sees the Night battery saver's window open while a Today's high and low
+ * slot shows. What the watch is sent as it opens shows until it closes, tomorrow's pair already
+ * where the window runs past midnight (status-lines.js highLowPair), and nothing else sends
+ * then: the fetch that would bake it waits for its refresh slot (fetch-cycle.js isRefreshDue).
+ * So the opening owes a bake, paid inside the window (onTick). Seen between two ticks of this
+ * PKJS life: its first tick only notes whether the window is open.
+ * @param {?{payload: Object, watchInfo: ?Object}} src The bake inputs (onTick's).
+ * @returns {boolean}
+ */
+function saverOpening(src) {
+    var open = saverWindowOpen();
+    var opened = open && saverWasOpen === false;
+    var settings = currentSettings();
+    saverWasOpen = open;
+    return opened && Boolean(src && settings)
+        && statusLines.sendsItem(settings, platformLib.computeEnv(src.watchInfo), 'highLow');
 }
 
 /**
@@ -761,6 +788,7 @@ function init(options) {
     bakedSkyTurn = null;
     owed = null;
     soonTimer = null;
+    saverWasOpen = undefined;
     retry = nackBackoff.createNackBackoff();
     restored = restoreSnapshot();
     if (restored) {
