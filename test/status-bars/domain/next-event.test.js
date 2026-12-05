@@ -227,6 +227,26 @@ test('a slot moved from a Plugin value slot keeps its words while its event is o
     assert.equal(onWatch(slotOf('{1}', ['name!1'], true), listOf(dentist)), 'Dentist', 'before it starts, the same');
   });
 
+test('a slot moved from a Plugin value slot shows the first event of the list that may show, an all-day event too',
+  () => {
+    const keys = catalog.pluginValueKeys(SLOT);
+    const name = { [SLOT]: 'nextEvent', [keys.text]: '{1}',
+      [keys.values]: nextEvent.CALENDAR + '!calendar/event/name!1' };
+    const moved = appSlots.slotOf(Object.assign({ [keys.own]: true }, name), SLOT);
+    const birthday = event('Birthday', Date.UTC(2026, 11, 5), { allDay: true, calendar: 'Family' });
+    const dentist = event('Dentist', at(15), { end: at(16) });
+    const asMoved = rows({ window: 'any', allDay: 'show' });
+    assert.equal(onWatch(moved, listOf(birthday, dentist), asMoved), 'Birthday',
+      'the list\'s first, as 3.4.1 showed it');
+    assert.equal(onWatch(appSlots.slotOf(name, SLOT), listOf(birthday, dentist), asMoved), 'Dentist',
+      'the Name choice its dialog picked: an event in the time window comes first');
+    assert.equal(onWatch(moved, listOf(dentist, birthday), asMoved), 'Dentist', 'the first, all day or not');
+    assert.equal(onWatch(moved, listOf(birthday, dentist), rows({ window: 'any', allDay: 'skip' })), 'Dentist',
+      'All-day events Skip: the first that may show');
+    assert.equal(onWatch(moved, listOf(birthday, dentist), rows({ window: 'any', allDay: 'show', calendars: 'Home' })),
+      'Dentist', 'of the calendar it shows');
+  });
+
 test('the event the Show chips show: the first still to start, of its calendar, whatever its window', () => {
   const on = event('Dentist', NOW - HOUR, { end: NOW + HOUR });
   const holiday = event('Holiday', Date.UTC(2026, 11, 5), { allDay: true });
