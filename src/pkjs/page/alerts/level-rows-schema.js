@@ -445,8 +445,8 @@ function boldValuesSection(id) {
     };
 }
 /**
- * An Off or Always Bold row of any setting (boldOnlyRow, alertBoldRow), muted while Bold values
- * decides for every slot and alert (BOLD_VALUES_DECIDES).
+ * An Off or Always Bold row of any setting (boldOnlyRow, alertBoldRow, a countdown's), Off by
+ * default, muted while Bold values decides for every slot and alert (BOLD_VALUES_DECIDES).
  * @param {string} messageKey Its setting.
  * @param {{hint: string}|{hintFrom: Object}} [reach] As boldOnlyRow's.
  * @returns {Object} The row.
@@ -467,20 +467,16 @@ function offAlwaysBoldRow(messageKey, reach) {
 }
 /**
  * An On demand alert's own Bold row, for the rain alert's text and the Battery's value
- * (status-thresholds.js rainAlert().bold, on-demand.js batteryBold): Off or Always, the last
- * row of its Alert card. It shows only while the alert's Look prints text, as a slot's Bold row
- * does.
+ * (status-thresholds.js rainAlert().bold, on-demand.js batteryBold): Off or Always, Off by
+ * default as the contract reads an absent key, the last row of its Alert card. It shows only
+ * while the alert's Look prints text, as a slot's Bold row does.
  * @param {string} messageKey Its setting, e.g. 'rainAlertBold'.
- * @param {string} defaultValue The contract's default.
  * @param {string} hint What it bolds, for every mode.
  * @param {Object} textWhen showWhen-style predicate: the Look prints text.
  * @returns {Object} The row.
  */
-function alertBoldRow(messageKey, defaultValue, hint, textWhen) {
-    var row = offAlwaysBoldRow(messageKey, {hint: hint});
-    row.defaultValue = defaultValue;
-    row.showWhen = textWhen;
-    return row;
+function alertBoldRow(messageKey, hint, textWhen) {
+    return gates.alsoWhen([offAlwaysBoldRow(messageKey, {hint: hint})], textWhen)[0];
 }
 
 module.exports = {
@@ -493,6 +489,7 @@ module.exports = {
     levelRows: levelRows,
     boldRow: boldRow,
     boldOnlyRow: boldOnlyRow,
+    offAlwaysBoldRow: offAlwaysBoldRow,
     alertBoldRow: alertBoldRow,
     boldValuesSection: boldValuesSection
 };

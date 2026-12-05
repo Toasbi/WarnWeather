@@ -41,6 +41,7 @@ var countdownSettings = require('../../alerts/domain/countdown-settings.js');
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var gates = require('../settings/schema-gates.js');
 var pluginValueSchema = require('../status-bars/plugin-value-schema.js');
+var offAlwaysBoldRow = require('./level-rows-schema.js').offAlwaysBoldRow;
 
 var COUNTDOWNS_WHEN = gates.COUNTDOWNS_WHEN;
 var ALERT_FLICK_WHEN = gates.ALERT_FLICK_WHEN;
@@ -132,19 +133,12 @@ function valuesCard() {
         hintFrom: {resolver: 'countdownSecondsHint'},
         onChange: 'countdownField',
         onChangeArgs: {key: '@', field: 'seconds'}
-    }, {
-        type: 'segmented',
+    }, Object.assign(offAlwaysBoldRow('@Bold', {hintFrom: {resolver: 'countdownBoldHint'}}), {
         uiOnly: true,
-        messageKey: '@Bold',
-        label: 'Bold',
-        defaultValue: 'off',
         more: true,
-        options: [['Off', 'off'], ['Always', 'always']],
-        hintFrom: {resolver: 'countdownBoldHint'},
-        disabledWhen: gates.BOLD_VALUES_DECIDES,
         onChange: 'countdownField',
         onChangeArgs: {key: '@', field: 'bold'}
-    }]);
+    })]);
 }
 
 /**

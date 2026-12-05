@@ -207,8 +207,7 @@ function rainAlertSheet() {
             options: gates.ALERT_FLICK_OPTIONS,
             hintFrom: {resolver: 'alertFlickHint'},
             showWhen: {all: [gates.ALERT_FLICK_WHEN, {key: 'rainAlertDisplay', eq: 'text'}]}
-        }, alertBoldRow('rainAlertBold', STATUS_THRESHOLDS.rainAlert(null).bold ? 'always' : 'off',
-            'Applies to the rain alert’s text.', {key: 'rainAlertDisplay', ne: 'icon'})])
+        }, alertBoldRow('rainAlertBold', 'Applies to the rain alert’s text.', {key: 'rainAlertDisplay', ne: 'icon'})])
     };
 }
 /**
@@ -276,9 +275,7 @@ function kindBoldRow(keyStem) {
  * @returns {Object} The Bold row.
  */
 function alertValueBoldRow(keyStem, lookKey) {
-    var row = kindBoldRow(keyStem);
-    row.showWhen = {key: lookKey, eq: 'value'};
-    return row;
+    return gates.alsoWhen([kindBoldRow(keyStem)], {key: lookKey, eq: 'value'})[0];
 }
 /**
  * One metric alert's sheet (sheetId alert<Stem>), opened from its row in the Alerts tab's
@@ -630,8 +627,8 @@ function batterySheet() {
             batteryLevelRow(10, {not: FINE_BATTERY_WHEN}),
             valueLookRow('batteryLowDisplay', ON_DEMAND.DEFAULTS.batteryLowDisplay,
                 'Adds the charge after the icon, like 8%.'),
-            alertBoldRow('batteryLowBold', ON_DEMAND.DEFAULTS.batteryLowBold,
-                'Applies to the battery alert’s value.', {key: 'batteryLowDisplay', eq: 'value'})
+            alertBoldRow('batteryLowBold', 'Applies to the battery alert’s value.',
+                {key: 'batteryLowDisplay', eq: 'value'})
         ])
     };
 }

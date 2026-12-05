@@ -872,9 +872,8 @@ if (typeof require !== 'undefined') {
         // Off ('off') at wire time (status-wire.js buildSettingsBlob) without
         // touching the stored per-kind values, and the badge previews what the
         // watch will actually render — so All lights every slot's B and Off
-        // none.
-        var boldAlways = (S.statusBoldAll === 'all'
-            || (S.statusBoldAll !== 'off' && S['thresh' + key + 'BoldMode'] === 'always'));
+        // none (printsBold, the contract's one reading of it).
+        var boldAlways = thresholds.printsBold(S, S['thresh' + key + 'BoldMode'] === 'always');
         var notes = [];
         if (enabled) { notes.push('highlighting on'); }
         if (boldAlways) { notes.push('always bold'); }

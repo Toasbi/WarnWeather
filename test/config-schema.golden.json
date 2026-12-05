@@ -13910,11 +13910,12 @@
               },
               {
                 "type": "segmented",
-                "uiOnly": true,
                 "messageKey": "@Bold",
                 "label": "Bold",
+                "hintFrom": {
+                  "resolver": "countdownBoldHint"
+                },
                 "defaultValue": "off",
-                "more": true,
                 "options": [
                   [
                     "Off",
@@ -13925,9 +13926,6 @@
                     "always"
                   ]
                 ],
-                "hintFrom": {
-                  "resolver": "countdownBoldHint"
-                },
                 "disabledWhen": {
                   "key": "statusBoldAll",
                   "in": [
@@ -13935,6 +13933,8 @@
                     "all"
                   ]
                 },
+                "uiOnly": true,
+                "more": true,
                 "onChange": "countdownField",
                 "onChangeArgs": {
                   "key": "@",
