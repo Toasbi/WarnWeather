@@ -135,6 +135,11 @@ static CountdownRow s_cd;
 // The slots whose countdown a flick shrank to its icon (s_cd.shrunk) where it would stand in for
 // the slot: its icon leads the slot's own content (cd_lead_w), which shows again.
 static uint8_t s_cd_lead;
+#if defined(WW_ALERT_FLICK)
+// emery: the pass's countdowns that are big alerts (countdown_flick), shown in full or shrunk:
+// bit i for entry i, as status_row_flick_shown reports them.
+static uint32_t s_cd_flick;
+#endif
 
 // The countdown slot `i` holds this pass, into `e`; false for none.
 static bool cd_entry(int i, CountdownEntry *e) {
@@ -162,10 +167,15 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
         if (!cd_entry(i, &e)) { continue; }
         const bool replaces = (e.flags & COUNTDOWN_REPLACE) || views[i].kind == SLOT_EMPTY;
 #if defined(WW_ALERT_FLICK)
-        if (alert_flick_countdown(flicked, &e) == ALERT_ICON) {
-            s_cd.shrunk |= (uint8_t)(1u << i);
-            s_cd_lead |= (uint8_t)(replaces << i);
-            continue;
+        // emery: a big alert, reported to the flick (status_row_flick_shown), and shrunk where a
+        // flick left it so: a countdown that is none reads in full (alert_flick_countdown).
+        if (countdown_flick(&e) != COUNTDOWN_FLICK_NONE) {
+            s_cd_flick |= 1u << (s_cd.held[i] - 1);
+            if (alert_flick_countdown(flicked, &e) == ALERT_ICON) {
+                s_cd.shrunk |= (uint8_t)(1u << i);
+                s_cd_lead |= (uint8_t)(replaces << i);
+                continue;
+            }
         }
 #endif
         if (replaces) {
@@ -178,19 +188,6 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
 #if defined(WW_ALERT_FLICK)
 _Static_assert(COUNTDOWN_ENTRIES_MAX_BYTES / COUNTDOWN_HEAD_BYTES < 30,
                "an entry's bit in status_row_flick_shown sits below the rain alert's");
-
-// The pass's countdowns that are big alerts (countdown_flick), shown in full or shrunk: bit i for
-// entry i, as status_row_flick_shown reports them.
-static uint32_t cd_flick_shown(void) {
-    uint32_t shown = 0;
-    for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
-        CountdownEntry e;
-        if (cd_entry(i, &e) && countdown_flick(&e) != COUNTDOWN_FLICK_NONE) {
-            shown |= 1u << (s_cd.held[i] - 1);
-        }
-    }
-    return shown;
-}
 #endif
 #endif
 
@@ -533,6 +530,9 @@ static int load_pass(uint8_t line_id, StatusSlotView out[STATUS_SLOT_COUNT]) {
 #if defined(WW_COUNTDOWNS)
     memset(&s_cd, 0, sizeof(s_cd));
     s_cd_lead = 0;
+#if defined(WW_ALERT_FLICK)
+    s_cd_flick = 0;
+#endif
 #endif
     int len = persist_get_status_line(line_id, s_blob_scratch, sizeof(s_blob_scratch));
     if (len <= 0) { return 0; }
@@ -738,7 +738,7 @@ bool status_row_refresh(StatusRow *row) {
 #if defined(WW_ALERT_FLICK)
     // emery: the big alerts the pass shows, the countdowns' and the rain alert's (the fold
     // above read it), which a flick shrinks or dismisses (status_row_flick_shown).
-    row->flick = cd_flick_shown()
+    row->flick = s_cd_flick
         | ((row->od.flick_rain & STATUS_OD_FLICK_RAIN) ? STATUS_ROW_FLICK_RAIN : 0)
         | ((row->od.flick_rain & STATUS_OD_FLICK_RAIN_SHRINKS) ? STATUS_ROW_FLICK_RAIN_SHRINKS : 0);
 #endif
