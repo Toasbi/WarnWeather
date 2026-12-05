@@ -974,7 +974,8 @@ var OPENMETEO_AQI_CREDIT = 'Data from Open-Meteo.com and the Copernicus Atmosphe
 var WAQI_CREDIT = 'Data from the World Air Quality Index Project and the environmental agencies of its stations.';
 var PRIVACY_TEXT = 'While Share anonymous telemetry is on, WarnWeather sends: whether each '
     + 'weather update worked and how long it took, the weather provider, a rough country, the app and watch '
-    + 'versions, and which settings are used. It never sends your location, the places you type, your API keys, '
+    + 'versions, which settings are used, and how many of each kind of warning the settings page shows. It never '
+    + 'sends your location, the places you type, your API keys, '
     + 'or any health data: steps, sleep, and heart rate stay on the watch. Your account and watch are stored only '
     + 'as one-way hashes.';
 var CC_BY = '<a target=\'_blank\' href=\'https://creativecommons.org/licenses/by/4.0/\'>CC BY 4.0</a>';

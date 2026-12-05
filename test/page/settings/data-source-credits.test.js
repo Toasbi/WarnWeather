@@ -54,6 +54,20 @@ test('Setup lists the privacy summary, every data source with its licence and th
   });
 });
 
+// Telemetry's header also counts the settings page's warnings by kind (telemetry-settings.js
+// warningsCode), which say what keeps the phone from what it was set up to do: the texts that say what
+// it sends name them, on the page and in the README.
+test('what telemetry sends names the warnings it counts, on the page and in the README', () => {
+  const setup = schema.tabs.find((t) => t.id === 'setup');
+  const privacy = setup.sections.find((s) => s.id === 'privacy').items.find((i) => i.label === 'Privacy');
+  const sends = (text) => text.slice(0, text.indexOf('. It never sends'));
+  const words = 'how many of each kind of warning the settings page shows';
+  assert.ok(sends(privacy.hint).endsWith(', which settings are used, and ' + words), privacy.hint);
+  const readme = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'README.md'), 'utf8');
+  const section = readme.split('\n## ').find((part) => part.indexOf('Privacy and data sources\n') === 0);
+  assert.ok(sends(section).endsWith(', which settings are used and ' + words), section);
+});
+
 test('the telemetry switch sits in Setup › Privacy & data sources, above what it sends, not in Misc', () => {
   const setup = schema.tabs.find((t) => t.id === 'setup');
   const privacy = setup.sections.find((s) => s.id === 'privacy');
