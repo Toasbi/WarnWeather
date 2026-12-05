@@ -1,7 +1,7 @@
 'use strict';
-// The sun and moon slots worked out on the phone in a bake (sky-slots.js): Dawn/dusk, Day length
-// and Moon phase, phone-baked text with the icon of the sky they show, the place read once and
-// only for a bar that shows one; the On demand Moon phase item's moon in the levels word
+// The sun and moon slots worked out on the phone in a bake (sky-slots.js): Sunrise/sunset in its
+// Shows Dawn and dusk and Both, Day length and Moon phase, phone-baked text with the icon of the
+// sky they show, the place read once and only for a bar that shows one; the On demand Moon phase item's moon in the levels word
 // (moon-item.js); and skyTurnAt, the next instant one of them changes, at which
 // status-rebake.js bakes again between fetches. In Berlin's zone (test/helpers/in-zone.js).
 const test = require('node:test');
@@ -17,8 +17,9 @@ const BYTES = require.resolve('../../helpers/status-line-bytes.js');
 const I = catalog.ICONS;
 const TEXT = catalog.KINDS.TEXT;
 const BERLIN = { lat: 52.52, lon: 13.40 };
-// The Watch bar, which every bake sends.
-const WATCH_BAR = { statusTopLeft: 'twilight', statusTopMid: 'moon', statusTopRight: 'dayLength' };
+// The Watch bar, which every bake sends, its Sunrise/sunset showing the next dawn or dusk.
+const WATCH_BAR = { statusTopLeft: 'sun', statusTopLeftSunShows: 'twilight', statusTopMid: 'moon',
+  statusTopRight: 'dayLength' };
 
 /**
  * Bake in Berlin's zone at a local time and read the Watch bar back.
@@ -47,7 +48,7 @@ function bakeInBerlin(settings, platform, place, hour) {
   return { slots: got.slots, reads: got.reads, turn: got.turn, moon: got.levels ? moonOf(got.levels) : null };
 }
 
-test('a bar bakes Dawn/dusk, the Moon phase and Day length from the clock and the place', () => {
+test('a bar bakes the dawn or dusk, the Moon phase and Day length from the clock and the place', () => {
   const got = bakeInBerlin(WATCH_BAR, 'basalt', BERLIN);
   assert.deepEqual(got.slots, [
     { kind: TEXT, icon: I.DUSK, text: '16:40' },
@@ -64,7 +65,23 @@ test('the slots\' settings reach the bake: the moon\'s Look and Shows', () => {
   assert.deepEqual(got.slots[1], { kind: TEXT, icon: I.MOON_TEXT, text: 'Full 24 Dec' });
 });
 
-test('with no place yet the moon still shows; Dawn/dusk and Day length wait with --', () => {
+test('each slot\'s Sunrise/sunset shows by its own Shows: the dawn or dusk, the next of the four, the forecast\'s', () => {
+  const got = bakeInBerlin({ statusTopLeft: 'sun', statusTopLeftSunShows: 'twilight', statusTopMid: 'sun',
+    statusTopMidSunShows: 'both', statusTopRight: 'sun' }, 'basalt', BERLIN);
+  // The payload has no forecast sun events: the default Shows prints '--' beside the forecast's sun.
+  assert.deepEqual(got.slots, [
+    { kind: TEXT, icon: I.DUSK, text: '16:40' },
+    { kind: TEXT, icon: I.DRAWN_SUNSET, text: '16:01' },
+    { kind: TEXT, icon: I.DRAWN_SUN, text: '--' }
+  ]);
+  assert.equal(got.reads, 1);
+  assert.equal(got.turn, '16:00:30', 'Both\'s sunset turns them first');
+  // Both through the night shows the dawn, then the sun pointed up until the sunrise.
+  assert.deepEqual(bakeInBerlin({ statusTopLeft: 'sun', statusTopLeftSunShows: 'both' }, 'basalt', BERLIN, 7)
+    .slots[0], { kind: TEXT, icon: I.DAWN, text: '7:11' });
+});
+
+test('with no place yet the moon still shows; the sun\'s slots wait with --', () => {
   const got = bakeInBerlin(WATCH_BAR, 'emery', null);
   assert.deepEqual(got.slots.map((s) => [s.icon, s.text]),
     [[I.DUSK, '--'], [I.MOON_WAN_GIB, 'Wan gib'], [I.DAY_LENGTH, '--']]);
@@ -76,14 +93,16 @@ test('a bake with no sun and moon slot reads no place and has no sky turn', () =
   assert.equal(got.reads, 0);
   assert.equal(got.turn, null);
   // Nor one where the slots sit on a bar no screen shows: no line is sent for it.
-  const unseen = bakeInBerlin({ statusBar4Left: 'moon', statusBar4Mid: 'twilight' }, 'emery', BERLIN);
+  const unseen = bakeInBerlin({ statusBar4Left: 'moon', statusBar4Mid: 'sun', statusBar4MidSunShows: 'both' }, 'emery',
+    BERLIN);
   assert.equal(unseen.reads, 0);
   assert.equal(unseen.turn, null);
 });
 
-test('aplite has none of the three: its slots bake empty and nothing turns', () => {
+test('aplite has neither Day length nor the Moon phase, and Sunrise/sunset shows the forecast\'s: nothing turns', () => {
   const got = bakeInBerlin(WATCH_BAR, 'aplite', BERLIN);
-  assert.deepEqual(got.slots.map((s) => s.kind), [catalog.KINDS.EMPTY, catalog.KINDS.EMPTY, catalog.KINDS.EMPTY]);
+  assert.deepEqual(got.slots.map((s) => s.kind), [TEXT, catalog.KINDS.EMPTY, catalog.KINDS.EMPTY]);
+  assert.deepEqual(got.slots[0], { kind: TEXT, icon: I.DRAWN_SUN, text: '--' }, 'its Shows is not on aplite');
   assert.equal(got.reads, 0);
   assert.equal(got.turn, null);
 });
@@ -122,7 +141,7 @@ test('the item alone reads the place for its picture and turns at midnight', () 
 });
 
 test('after dusk the item\'s midnight comes before the next dawn', () => {
-  const dawnOnly = { statusTopLeft: 'twilight', statusTopMid: 'city', statusTopRight: 'temp' };
+  const dawnOnly = { statusTopLeft: 'sun', statusTopLeftSunShows: 'twilight', statusTopMid: 'city', statusTopRight: 'temp' };
   assert.equal(bakeInBerlin(dawnOnly, 'basalt', BERLIN, 20).turn, '07:12:36', 'the slot alone: the dawn');
   assert.equal(bakeInBerlin(Object.assign({}, dawnOnly, ITEM_ALWAYS), 'basalt', BERLIN, 20).turn, '00:00:00');
 });

@@ -58,6 +58,23 @@ test('the watch battery\'s Look reads its three values, the Icon look for anythi
   });
 });
 
+test('Sunrise/sunset\'s Shows is each slot\'s own: its three values, the next sunrise or sunset for anything else and on aplite', () => {
+  const key = 'statusForecastRight';
+  const stored = (value) => ({ [catalog.sunShowsKey(key)]: value });
+  assert.equal(catalog.sunShowsKey(key), 'statusForecastRightSunShows');
+  assert.equal(slotText.sunShows({}, key, BASALT), 'sun');
+  assert.equal(slotText.sunShows(null, key, BASALT), 'sun');
+  assert.equal(slotText.sunShows(stored('sun'), key, BASALT), 'sun');
+  assert.equal(slotText.sunShows(stored('twilight'), key, BASALT), 'twilight');
+  assert.equal(slotText.sunShows(stored('both'), key, BASALT), 'both');
+  assert.equal(slotText.sunShows(stored('Both'), key, BASALT), 'sun', 'stored values, not labels');
+  assert.equal(slotText.sunShows(stored('both'), key), 'both', 'an unknown watch is not aplite');
+  assert.equal(slotText.sunShows(stored('both'), 'statusTopRight', BASALT), 'sun', 'another slot\'s');
+  ['twilight', 'both'].forEach((shows) => {
+    assert.equal(slotText.sunShows(stored(shows), key, APLITE), 'sun', shows + ' on aplite');
+  });
+});
+
 test('the calendar week is the watch\'s to draw, but for aplite, where the phone bakes it as text', () => {
   assert.equal(kindOf('week', {}, BASALT), K.LIVE_WEEK);
   assert.equal(kindOf('week', {}, undefined), K.LIVE_WEEK, 'an unknown watch draws it itself');
@@ -232,21 +249,21 @@ test('the next full moon prints its day: Today, a weekday in the coming week, el
   ]);
 });
 
-test('Dawn/dusk prints its clock time to the minute, with its day when it is a day or more ahead', () => {
+test('a turn of the sun prints its clock time to the minute, with its day when it is a day or more ahead', () => {
   const got = inZone('Europe/Berlin', { slotText: SLOT_TEXT }, ({ slotText }) => {
     const now = new Date(2026, 10, 28, 12).getTime();
     const at = (d, h, m, s) => new Date(2026, 10, d, h, m, s);
     const h12 = { axisTimeFormat: '12h', timeShowAmPm: true };
     return [
-      slotText.twilightText(at(28, 16, 40, 19), now, {}, 8),
-      slotText.twilightText(at(29, 7, 12, 36), now, {}, 8),
-      slotText.twilightText(at(28, 16, 40, 19), now, h12, 8),
+      slotText.sunTurnText(at(28, 16, 40, 19), now, {}, 8),
+      slotText.sunTurnText(at(29, 7, 12, 36), now, {}, 8),
+      slotText.sunTurnText(at(28, 16, 40, 19), now, h12, 8),
       // 23 h 59 min ahead: still the clock alone, as the next one cannot be another.
-      slotText.twilightText(at(29, 11, 59, 0), now, {}, 8),
+      slotText.sunTurnText(at(29, 11, 59, 0), now, {}, 8),
       // A day ahead and more, as far north: its day too.
-      slotText.twilightText(at(29, 12, 0, 0), now, {}, 19),
-      slotText.twilightText(at(29, 18, 0, 0), now, {}, 8),
-      slotText.twilightText(null, now, {}, 8)
+      slotText.sunTurnText(at(29, 12, 0, 0), now, {}, 19),
+      slotText.sunTurnText(at(29, 18, 0, 0), now, {}, 8),
+      slotText.sunTurnText(null, now, {}, 8)
     ];
   });
   assert.deepEqual(got, ['16:40', '7:13', '4:40p', '11:59', 'Sun 12:00', 'Su 18:00', '--']);

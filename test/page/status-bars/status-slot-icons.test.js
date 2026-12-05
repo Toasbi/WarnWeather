@@ -118,10 +118,15 @@ test('every slot item the watch draws a glyph for has the page copy, and no othe
   // The watch battery is its own drawn glyph on the bars (preview-watch.js batteryGlyph);
   // its registered outline is the Alerts rows' and the Status bars tab's.
   assert.equal(slotIcon('battery', basalt), ICONS.battery);
-  // The sun and moon slots: the sample's dusk, the Clear sun, and the sample's waning gibbous
-  // moon by its Look (slot-text.js moonIcon): the full moon beside the next full moon's day,
-  // none in the Text look.
-  assert.equal(slotIcon('twilight', basalt), ICONS.twilight);
+  // The sun and moon slots: Sunrise/sunset by its Shows, the sun's arrow or the sample's dusk, the
+  // Clear sun, and the sample's waning gibbous moon by its Look (slot-text.js moonIcon): the full
+  // moon beside the next full moon's day, none in the Text look.
+  assert.equal(slotIcon('sun', basalt, {}, 'statusTopLeft'), ICONS.sun);
+  assert.equal(slotIcon('sun', basalt, { statusTopLeftSunShows: 'both' }, 'statusTopLeft'), ICONS.sun,
+    'Both: the sample\'s sunset');
+  assert.equal(slotIcon('sun', basalt, { statusTopLeftSunShows: 'twilight' }, 'statusTopLeft'), ICONS.twilight);
+  assert.equal(slotIcon('sun', { platform: 'aplite' }, { statusTopLeftSunShows: 'twilight' }, 'statusTopLeft'),
+    ICONS.sun, 'aplite has no Shows');
   assert.equal(slotIcon('dayLength', basalt), ICONS.dayLength);
   assert.equal(ICONS.dayLength, require('../../../src/pkjs/page/weather/condition-icons.js').svg('SUN'),
     'Day length draws the Clear sun, as the watch does');
@@ -195,9 +200,10 @@ test('each slot item names the drawing the watch pictures draw at a bar\'s box, 
   }).filter(Boolean);
   assert.deepEqual(drawn, IDS.filter((code) => catalog.byCode(code) && ['battery', 'sun'].indexOf(code) === -1),
     'every slot glyph but the two drawn in code');
-  const sky = (extra) => preview.barSlots(Object.assign({ statusTopLeft: 'twilight', statusTopMid: 'moon',
-    statusTopRight: 'dayLength' }, extra), basalt, 'top').map((c) => c.drawing);
+  const sky = (extra) => preview.barSlots(Object.assign({ statusTopLeft: 'sun', statusTopLeftSunShows: 'twilight',
+    statusTopMid: 'moon', statusTopRight: 'dayLength' }, extra), basalt, 'top').map((c) => c.drawing);
   assert.deepEqual(sky({}), ['DUSK', 'MOON_WAN_GIB', 'SUN'], 'the dusk, tonight\'s moon and the Clear sun');
   assert.deepEqual(sky({ moonSlotShows: 'full' }), ['DUSK', 'MOON_FULL', 'SUN'], 'the full moon beside its day');
   assert.deepEqual(sky({ moonSlotLook: 'text' }), ['DUSK', null, 'SUN'], 'the Text look draws none');
+  assert.deepEqual(sky({ statusTopLeftSunShows: 'both' }), [null, 'MOON_WAN_GIB', 'SUN'], 'the sun\'s arrow, in code');
 });

@@ -1,7 +1,8 @@
 'use strict';
-// sky-slots.js: the sun and moon slots worked out on the phone, Dawn/dusk, Day length and Moon
-// phase. Their times follow the phone's zone, so the cases run in a child process started in the
-// zone (test/helpers/in-zone.js), at the places sun-events.test.js pins.
+// sky-slots.js: the sun and moon slots worked out on the phone: Sunrise/sunset in its Shows Dawn
+// and dusk ('twilight') and Both ('sunBoth'), Day length and Moon phase. Their times follow the
+// phone's zone, so the cases run in a child process started in the zone (test/helpers/in-zone.js),
+// at the places sun-events.test.js pins.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
@@ -13,7 +14,7 @@ const I = catalog.ICONS;
 const BERLIN = { lat: 52.52, lon: 13.40 };
 const SYDNEY = { lat: -33.87, lon: 151.21 };
 const LONGYEARBYEN = { lat: 78.22, lon: 15.65 };
-const ALL = ['twilight', 'dayLength', 'moon'];
+const ALL = ['twilight', 'sunBoth', 'dayLength', 'moon'];
 
 /**
  * Each slot's text and icon at some local times in a zone.
@@ -59,9 +60,33 @@ function turnsAt(zone, place, times, codes, midnightToo) {
 
 test('Berlin on 28 Nov 2026: the dusk through the day, the dawn through the night, the day\'s length, a waning gibbous', () => {
   assert.deepEqual(slotsAt('Europe/Berlin', BERLIN, ['2026-11-28T12:00', '2026-11-28T20:00']), [
-    { twilight: '16:40 ' + I.DUSK, dayLength: '8h10 ' + I.DAY_LENGTH, moon: 'Wan gib ' + I.MOON_WAN_GIB },
-    { twilight: '7:13 ' + I.DAWN, dayLength: '8h10 ' + I.DAY_LENGTH, moon: 'Wan gib ' + I.MOON_WAN_GIB }
+    { twilight: '16:40 ' + I.DUSK, sunBoth: '16:01 ' + I.DRAWN_SUNSET, dayLength: '8h10 ' + I.DAY_LENGTH,
+      moon: 'Wan gib ' + I.MOON_WAN_GIB },
+    { twilight: '7:13 ' + I.DAWN, sunBoth: '7:13 ' + I.DAWN, dayLength: '8h10 ' + I.DAY_LENGTH,
+      moon: 'Wan gib ' + I.MOON_WAN_GIB }
   ]);
+});
+
+test('Both draws each turn of the sun as it comes: the dawn, the sun pointed up, the sun pointed down, the dusk', () => {
+  assert.deepEqual(slotsAt('Europe/Berlin', BERLIN, ['2026-11-28T06:00', '2026-11-28T07:30', '2026-11-28T12:00',
+    '2026-11-28T16:20'], {}, ['sunBoth']).map((s) => s.sunBoth),
+  ['7:11 ' + I.DAWN, '7:51 ' + I.DRAWN_SUNRISE, '16:01 ' + I.DRAWN_SUNSET, '16:40 ' + I.DUSK]);
+});
+
+test('a slot\'s Sunrise/sunset shows the reading its own Shows picks, and aplite the forecast\'s', () => {
+  const key = 'statusTopRight';
+  const shows = (value, env) => skySlots.codeOf('sun', { [catalog.sunShowsKey(key)]: value }, key, env);
+  assert.equal(shows(undefined), null, 'the default prints the forecast\'s sun events');
+  assert.equal(shows('sun'), null);
+  assert.equal(shows('twilight'), 'twilight');
+  assert.equal(shows('both'), 'sunBoth');
+  assert.equal(shows('anything else'), null);
+  assert.equal(shows('both', { platform: 'aplite' }), null, 'aplite has no Shows');
+  assert.equal(shows('both', { platform: 'basalt' }), 'sunBoth');
+  assert.equal(skySlots.codeOf('sun', { statusTopLeftSunShows: 'both' }, key), null, 'another slot\'s Shows');
+  assert.equal(skySlots.codeOf('dayLength', {}, key), 'dayLength');
+  assert.equal(skySlots.codeOf('moon', {}, key), 'moon');
+  assert.ok(!['condition', 'city', 'empty'].some((code) => skySlots.codeOf(code, {}, key)));
 });
 
 test('south of the equator the moon\'s picture is the other way round, and its name the same', () => {
@@ -86,9 +111,10 @@ test('south of the equator the moon\'s picture is the other way round, and its n
   assert.equal(new Set(swapped.map(([north]) => north)).size, 8, 'a month shows all eight');
 });
 
-test('before a place is known, Dawn/dusk and Day length show -- and the moon shows, drawn as the north sees it', () => {
+test('before a place is known, the sun\'s slots show -- and the moon shows, drawn as the north sees it', () => {
   assert.deepEqual(slotsAt('Europe/Berlin', null, ['2026-11-28T20:00']), [
-    { twilight: '-- ' + I.DUSK, dayLength: '-- ' + I.DAY_LENGTH, moon: 'Wan gib ' + I.MOON_WAN_GIB }
+    { twilight: '-- ' + I.DUSK, sunBoth: '-- ' + I.DRAWN_SUNSET, dayLength: '-- ' + I.DAY_LENGTH,
+      moon: 'Wan gib ' + I.MOON_WAN_GIB }
   ]);
 });
 
@@ -106,12 +132,15 @@ test('only the slots shown are worked out', () => {
   const now = new Date(Date.UTC(2026, 10, 28, 12));
   const moonOnly = skySlots.readingsAt(['moon'], now, () => BERLIN);
   assert.equal(moonOnly.twilight, null);
+  assert.equal(moonOnly.sunBoth, null);
   assert.equal(moonOnly.dayLength, null);
   assert.equal(moonOnly.moon.phase, 5);
   const sunOnly = skySlots.readingsAt(['twilight', 'dayLength'], now, () => BERLIN);
   assert.equal(sunOnly.moon, null);
+  assert.equal(sunOnly.sunBoth, null);
   assert.equal(sunOnly.dayLength, 490);
   assert.equal(sunOnly.twilight.type, 'dusk');
+  assert.equal(skySlots.readingsAt(['sunBoth'], now, () => BERLIN).sunBoth.type, 'sunset');
   // The place is read only for what needs it: the sun's slots, and the moon's picture only on a
   // day whose moon swaps south of the equator (not the full moon of 24 Dec).
   const readsFor = (codes, at) => {
@@ -122,20 +151,21 @@ test('only the slots shown are worked out', () => {
   assert.equal(readsFor(['moon'], now), 1, 'a waning gibbous');
   assert.equal(readsFor(['moon'], new Date(Date.UTC(2026, 11, 24, 12))), 0, 'the full moon');
   assert.equal(readsFor(['twilight'], now) > 0, true);
+  assert.equal(readsFor(['sunBoth'], now) > 0, true);
   assert.deepEqual(skySlots.CODES, ALL);
-  assert.ok(ALL.every(skySlots.isSky));
-  assert.ok(!['sun', 'condition', 'city'].some(skySlots.isSky), 'Sunrise/sunset prints the forecast\'s sun events');
 });
 
-test('the next turn: the dawn or dusk shown, midnight for the day length and the moon', () => {
+test('the next turn: the turn of the sun shown, midnight for the day length and the moon', () => {
   assert.deepEqual(turnsAt('Europe/Berlin', BERLIN, ['2026-11-28T12:00', '2026-11-28T16:40', '2026-11-28T20:00'],
     ['twilight']), ['28 16:40:19', '28 16:40:19', '29 07:12:36']);
+  assert.deepEqual(turnsAt('Europe/Berlin', BERLIN, ['2026-11-28T07:30', '2026-11-28T12:00', '2026-11-28T16:20',
+    '2026-11-28T20:00'], ['sunBoth']), ['28 07:51:01', '28 16:00:30', '28 16:40:19', '29 07:12:36']);
   assert.deepEqual(turnsAt('Europe/Berlin', BERLIN, ['2026-11-28T12:00', '2026-11-28T23:59'], ['moon']),
     ['29 00:00:00', '29 00:00:00']);
   assert.deepEqual(turnsAt('Europe/Berlin', BERLIN, ['2026-11-28T12:00'], ['dayLength']), ['29 00:00:00']);
-  // Whichever comes first.
+  // Whichever comes first: Both's sunset, then midnight.
   assert.deepEqual(turnsAt('Europe/Berlin', BERLIN, ['2026-11-28T12:00', '2026-11-28T20:00'], ALL),
-    ['28 16:40:19', '29 00:00:00']);
+    ['28 16:00:30', '29 00:00:00']);
   // The On demand Moon phase item turns at midnight too, with no slot or beside one; at midnight
   // itself, at the next.
   assert.deepEqual(turnsAt('Europe/Berlin', BERLIN, ['2026-11-23T12:00', '2026-11-23T23:59', '2026-11-24T00:00'],
@@ -156,14 +186,17 @@ test('the turn reads the place only for the sun\'s slots, never for the moon\'s 
   assert.equal(readsFor(['moon']), 0);
   assert.equal(readsFor([]), 0);
   assert.equal(readsFor(['twilight']), 1);
+  assert.equal(readsFor(['sunBoth']), 1);
   assert.equal(readsFor(ALL), 1);
 });
 
-test('without a place nothing but the moon turns; with no dawn or dusk in reach Dawn/dusk does not', () => {
-  assert.deepEqual(turnsAt('Europe/Berlin', null, ['2026-11-28T12:00'], ['twilight', 'dayLength']), [null]);
+test('without a place nothing but the moon turns; with no turn of the sun in reach the sun\'s slots do not', () => {
+  assert.deepEqual(turnsAt('Europe/Berlin', null, ['2026-11-28T12:00'], ['twilight', 'sunBoth', 'dayLength']),
+    [null]);
   assert.deepEqual(turnsAt('Europe/Berlin', null, ['2026-11-28T12:00'], ALL), ['29 00:00:00']);
   // Longyearbyen in the polar night: no dawn within two days. A fetch's bake finds the first.
-  assert.deepEqual(turnsAt('Arctic/Longyearbyen', LONGYEARBYEN, ['2026-12-21T12:00'], ['twilight']), [null]);
+  assert.deepEqual(turnsAt('Arctic/Longyearbyen', LONGYEARBYEN, ['2026-12-21T12:00'], ['twilight', 'sunBoth']),
+    [null]);
 });
 
 test('a dawn more than a day ahead turns once it is a day ahead, as its day leaves the text', () => {

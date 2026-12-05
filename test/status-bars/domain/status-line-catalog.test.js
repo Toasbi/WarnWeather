@@ -394,30 +394,31 @@ test('slotOptions marks multi-item groups and collapses single-item groups', () 
   assert.ok(edge.some(o => o[1] === '__hdr_datelocation'), 'multi-item group gets a header');
 });
 
-test('Sun and moon follows Weather: Sunrise/sunset, Dawn/dusk, Day length, Moon phase; aplite keeps Sunrise/sunset', () => {
+test('Sun and moon follows Weather: Sunrise/sunset, Day length, Moon phase; aplite keeps Sunrise/sunset', () => {
   ALL_SLOT_CTXS.forEach((ctx) => {
     const opts = catalog.slotOptions({}, ENV_BASALT, ctx);
     const codes = opts.map((o) => o[1]);
     const header = codes.indexOf('__hdr_sky');
     assert.equal(opts[header][0], 'Sun and moon', ctx.slotKey);
-    assert.deepEqual(codes.slice(header + 1, header + 5), ['sun', 'twilight', 'dayLength', 'moon'], ctx.slotKey);
-    assert.deepEqual(opts.slice(header + 1, header + 5).map((o) => o[2].groupEnd), [false, false, false, true]);
+    assert.deepEqual(codes.slice(header + 1, header + 4), ['sun', 'dayLength', 'moon'], ctx.slotKey);
+    assert.deepEqual(opts.slice(header + 1, header + 4).map((o) => o[2].groupEnd), [false, false, true]);
     assert.ok(codes.indexOf('__hdr_weather') < header && header < codes.indexOf('__hdr_datelocation'), ctx.slotKey);
-    assert.deepEqual(opts.slice(header + 1, header + 5).map((o) => o[0]),
-      ['Sunrise/sunset', 'Dawn/dusk', 'Day length', 'Moon phase']);
+    assert.deepEqual(opts.slice(header + 1, header + 4).map((o) => o[0]), ['Sunrise/sunset', 'Day length', 'Moon phase']);
+    // Dawn/dusk became Sunrise/sunset's Shows before it shipped: a dev build's slot shows nothing.
+    assert.equal(catalog.resolveSelection('twilight', {}, ENV_BASALT, ctx), 'empty', ctx.slotKey);
   });
-  // aplite draws none of the three (their icons are not on it): Sunrise/sunset is the group's
+  // aplite draws neither of the two (their icons are not on it): Sunrise/sunset is the group's
   // one item, so it stands alone, and a stored one resolves to nothing.
   ALL_SLOT_CTXS.forEach((ctx) => {
     const opts = catalog.slotOptions({}, ENV_APLITE, ctx);
     assert.ok(!opts.some((o) => o[1] === '__hdr_sky'), ctx.slotKey);
     assert.deepEqual(opts.filter((o) => o[1] === 'sun'), [['Sunrise/sunset', 'sun']], ctx.slotKey);
-    ['twilight', 'dayLength', 'moon'].forEach((code) => {
+    ['dayLength', 'moon'].forEach((code) => {
       assert.equal(catalog.resolveSelection(code, {}, ENV_APLITE, ctx), 'empty', code);
       assert.equal(catalog.resolveSelection(code, {}, ENV_DIORITE, ctx), code, code + ' on the B/W Pebble 2');
     });
   });
-  ['twilight', 'dayLength', 'moon'].forEach((code) => {
+  ['dayLength', 'moon'].forEach((code) => {
     assert.equal(catalog.byCode(code).kind, catalog.KINDS.TEXT, code + ' is phone-baked text');
   });
 });
@@ -577,6 +578,11 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
     // unmakeBar), never signed: a new source needs a read, not a weather fetch.
     assert.deepEqual(catalog.slotCompanions(slotKey).filter((c) => c.code === 'pluginValue'),
       Object.keys(own).map((name) => ({ code: 'pluginValue', key: own[name], defaultValue: undefined, signed: false })));
+    // Sunrise/sunset's Shows too, on its default, unsigned: the forecast's sun events are in every
+    // bake, and the other turns are the clock's and the place's (render-signature.js).
+    assert.deepEqual(catalog.slotCompanions(slotKey).filter((c) => c.code === 'sun'),
+      [{ code: 'sun', key: slotKey + 'SunShows', defaultValue: 'sun', signed: false }]);
+    assert.equal(catalog.sunShowsKey(slotKey), slotKey + 'SunShows');
   });
   assert.equal(new Set(keys).size, 189, 'no slot shares a key with another');
   assert.equal(new Set(sheets).size, 21, 'nor a dialog');
@@ -597,17 +603,21 @@ test('editSheet: the Moon phase\'s own dialog, one per slot for the phone batter
     .forEach((code) => assert.equal(catalog.editSheet(code, 'statusTopLeft'), null, String(code)));
 });
 
-// The sun and moon slots worked out on the phone take the Sunrise/sunset slot's kind, as the watch
+// The sun and moon items worked out on the phone take the Sunrise/sunset slot's kind, as the watch
 // maps every one of their icons to it (status_threshold.c status_icon_is_sky): a new one that
-// forgot it would bold apart from the others on the page alone.
-test('every sun and moon slot worked out on the phone, and only they, take the Sunrise/sunset slot\'s kind', () => {
+// forgot it would bold apart from the others on the page alone. Sunrise/sunset in its other Shows
+// is worked out on the phone too, and is that kind itself.
+test('every sun and moon item worked out on the phone, and only they, take the Sunrise/sunset slot\'s kind', () => {
   const skySlots = require('../../../src/pkjs/status-bars/domain/sky-slots.js');
   const env = Object.assign({}, ENV_EMERY_PHONE, { plugins: true });
   const codes = catalog.slotOptions({ healthMode: 'all' }, env, { slotKey: 'statusTopMid', position: 'mid' })
     .map((o) => o[1]).filter((code) => catalog.byCode(code));
   assert.ok(codes.length > 20, 'the middle slot offers every item: ' + codes.length);
-  assert.deepEqual(codes.filter((code) => catalog.byCode(code).boldKind), skySlots.CODES);
-  skySlots.CODES.forEach((code) => assert.equal(catalog.byCode(code).boldKind, 'sun', code));
+  const worked = codes.filter((code) => skySlots.codeOf(code, {}, 'statusTopMid', env));
+  assert.deepEqual(worked, ['dayLength', 'moon']);
+  assert.deepEqual(codes.filter((code) => catalog.byCode(code).boldKind), worked);
+  worked.forEach((code) => assert.equal(catalog.byCode(code).boldKind, 'sun', code));
+  assert.equal(skySlots.codeOf('sun', { statusTopMidSunShows: 'both' }, 'statusTopMid', env), 'sunBoth');
 });
 
 test('the phone battery is selectable in all 12 slots when the phone supports it', () => {

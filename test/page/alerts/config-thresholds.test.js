@@ -2186,9 +2186,9 @@ test('the slot pencil resolves the bold-only sheet for every new kind', () => {
     { messageKey: 'statusLine1Left' }), null, 'the env gate still applies');
 });
 
-test('the slot pencil of Dawn/dusk and Day length opens the Sun\'s, whose Bold they share; the Moon phase its own', () => {
+test('the slot pencil of Sunrise/sunset and Day length opens the Sun\'s, whose Bold they share; the Moon phase its own', () => {
   const resolve = PC.sheetResolvers.get('statusSlotEditSheet');
-  ['sun', 'twilight', 'dayLength'].forEach((code) => {
+  ['sun', 'dayLength'].forEach((code) => {
     assert.equal(resolve({ statusLine1Left: code }, ENV, { messageKey: 'statusLine1Left' }), 'threshSun', code);
   });
   assert.equal(resolve({ statusLine1Left: 'moon' }, ENV, { messageKey: 'statusLine1Left' }), 'threshMoon',

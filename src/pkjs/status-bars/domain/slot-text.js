@@ -291,25 +291,26 @@
         return texts.filter(function (text) { return utf8.byteLength(text) <= cap; })[0] || day;
     }
 
-    /** How far ahead a dawn or dusk prints as its clock time alone (twilightText). */
+    /** How far ahead a turn of the sun prints as its clock time alone (sunTurnText). */
     var CLOCK_AHEAD_MS = 24 * 60 * 60 * 1000;
 
     /** A minute, in milliseconds: the sun and moon slots print their times to it. */
     var MINUTE_MS = 60 * 1000;
 
     /**
-     * Dawn/dusk's text: the next dawn's or dusk's clock time to the nearest minute, as the
-     * Sunrise/sunset slot prints the next sunrise or sunset, while it is less than a day ahead.
-     * Further ahead, which only happens far north, with its day too (momentText: 'Sat 9:15'), as
-     * the clock time alone would read as the next one's. '--' for none.
-     * @param {?Date} at The dawn's or dusk's time; null with none (no place known yet, or none
-     *   within two days: sun-events.js nextTwilight).
+     * The text of a turn of the sun the phone works out (the Sunrise/sunset slot's Shows: Dawn
+     * and dusk, and Both): its clock time to the nearest minute, as the slot prints the
+     * forecast's next sunrise or sunset, while it is less than a day ahead. Further ahead, which
+     * only happens far north, with its day too (momentText: 'Sat 9:15'), as the clock time alone
+     * would read as the next one's. '--' for none.
+     * @param {?Date} at The turn's time; null with none (no place known yet, or none within two
+     *   days: sun-events.js nextTwilight, nextSunTurn).
      * @param {number} nowMs Now, in epoch milliseconds.
      * @param {Object} settings Clay settings blob (clockText's).
      * @param {number} cap The slot's byte cap.
      * @returns {string} e.g. '7:11', '16:40', 'Sat 9:15', '--'
      */
-    function twilightText(at, nowMs, settings, cap) {
+    function sunTurnText(at, nowMs, settings, cap) {
         if (!at) { return '--'; }
         var shown = new Date(Math.round(at.getTime() / MINUTE_MS) * MINUTE_MS);
         return at.getTime() - nowMs < CLOCK_AHEAD_MS ? clockText(shown.getHours(), shown.getMinutes(), settings)
@@ -598,6 +599,22 @@
     }
 
     /**
+     * What the Sunrise/sunset slot shows in one slot (the slot's own setting, catalog
+     * sunShowsKey): 'sun', the next sunrise or sunset (the default, and what anything unknown
+     * reads as), 'twilight', the next civil dawn or dusk, or 'both', the next of the four. Always
+     * 'sun' on aplite, whose feature set is frozen.
+     * @param {Object} settings Settings.
+     * @param {string} slotKey The slot's settings key, e.g. 'statusForecastLeft'.
+     * @param {Object} [env] Platform env; without it, the stored Shows.
+     * @returns {string} 'sun', 'twilight' or 'both'
+     */
+    function sunShows(settings, slotKey, env) {
+        if (env && env.platform === 'aplite') { return 'sun'; }
+        var shows = settings && settings[catalog.sunShowsKey(slotKey)];
+        return shows === 'twilight' || shows === 'both' ? shows : 'sun';
+    }
+
+    /**
      * The weather condition slot's Name (its dialog's conditionSlotName): 'auto' (the full name,
      * the short form where the slot runs out of room; the default, and what anything unknown
      * reads as), 'full' or 'short'.
@@ -653,7 +670,7 @@
         dayText: dayText,
         momentText: momentText,
         CLOCK_AHEAD_MS: CLOCK_AHEAD_MS,
-        twilightText: twilightText,
+        sunTurnText: sunTurnText,
         dayLengthText: dayLengthText,
         MOON_PHASES: MOON_PHASES,
         moonIcon: moonIcon,
@@ -670,6 +687,7 @@
         wireKind: wireKind,
         countsMarks: countsMarks,
         phoneBatteryLook: phoneBatteryLook,
+        sunShows: sunShows,
         conditionText: conditionText
     };
 

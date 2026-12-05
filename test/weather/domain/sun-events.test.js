@@ -515,9 +515,9 @@ test('a phone fix that wanders by some metres sends the same sun events', () => 
 });
 
 // ---------------------------------------------------------------------------
-// nextTwilight and dayLengthMinutes: the Dawn/dusk and Day length slots. Both read the phone's
-// days, so each case runs in a child process started in the place's zone
-// (test/helpers/in-zone.js), at public city coordinates.
+// nextTwilight, nextSunTurn and dayLengthMinutes: the Sunrise/sunset slot's Shows Dawn and dusk
+// and Both, and the Day length slot. They read the phone's days, so each case runs in a child
+// process started in the place's zone (test/helpers/in-zone.js), at public city coordinates.
 // ---------------------------------------------------------------------------
 const { inZone } = require('../../helpers/in-zone.js');
 const SUN_EVENTS = require.resolve('../../../src/pkjs/weather/domain/sun-events');
@@ -525,24 +525,32 @@ const HELSINKI = [60.17, 24.94];
 const TRONDHEIM = [63.43, 10.39];
 const LONGYEARBYEN = [78.22, 15.65];
 const MADRID = [40.42, -3.70];
+// Half a degree from the North Pole, where the sun keeps nearly one height all day.
+const NEAR_POLE = [89.5, 0];
 
 /**
- * The next dawn or dusk at each of some local times, as 'type day HH:MM' on the phone's clock.
+ * The next turn of the sun at each of some local times, as 'type day HH:MM' on the phone's clock.
+ * @param {string} finder 'nextTwilight' (a dawn or dusk) or 'nextSunTurn' (any of the four).
  * @param {string} zone The phone's zone.
  * @param {number[]} place [lat, lon].
  * @param {string[]} times Local times, 'YYYY-MM-DDTHH:MM'.
  * @returns {string[]} One line per time; '--' for the time when none comes.
  */
-function twilightsAt(zone, place, times) {
-  return inZone(zone, { sun: SUN_EVENTS }, ({ sun }, { place, times }) => {
+function turnsAt(finder, zone, place, times) {
+  return inZone(zone, { sun: SUN_EVENTS }, ({ sun }, { finder, place, times }) => {
     const pad = (n) => (n < 10 ? '0' : '') + n;
     return times.map((iso) => {
-      const next = sun.nextTwilight(new Date(iso), place[0], place[1]);
+      const next = sun[finder](new Date(iso), place[0], place[1]);
       const d = next.date;
       return next.type + ' ' + (d ? d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '--');
     });
-  }, { place, times });
+  }, { finder, place, times });
 }
+
+/** @returns {string[]} The next dawn or dusk at each time (turnsAt). */
+const twilightsAt = (zone, place, times) => turnsAt('nextTwilight', zone, place, times);
+/** @returns {string[]} The next of the four turns at each time (turnsAt). */
+const sunTurnsAt = (zone, place, times) => turnsAt('nextSunTurn', zone, place, times);
 
 /**
  * The day length at each of some local times.
@@ -556,7 +564,7 @@ function dayLengthsAt(zone, place, times) {
     times.map((iso) => sun.dayLengthMinutes(new Date(iso), place[0], place[1])), { place, times });
 }
 
-test('Dawn/dusk shows the next civil dawn or dusk: dawn through the night, dusk through the day', () => {
+test('Dawn and dusk shows the next civil dawn or dusk: dawn through the night, dusk through the day', () => {
   assert.deepEqual(twilightsAt('Europe/Berlin', BERLIN,
     ['2026-11-28T06:00', '2026-11-28T12:00', '2026-11-28T18:00']),
   ['dawn 28 07:11', 'dusk 28 16:40', 'dawn 29 07:12']);
@@ -584,6 +592,32 @@ test('the polar night\'s first dawn shows from two days before it', () => {
   assert.deepEqual(twilightsAt('Arctic/Longyearbyen', LONGYEARBYEN,
     ['2027-01-29T10:00', '2027-01-29T11:30', '2027-01-31T10:00']),
   ['dawn --', 'dawn 31 11:21', 'dawn 31 11:21']);
+});
+
+test('Both shows the sun\'s four turns in turn, each until it passes', () => {
+  assert.deepEqual(sunTurnsAt('Europe/Berlin', BERLIN,
+    ['2026-11-28T06:00', '2026-11-28T07:30', '2026-11-28T12:00', '2026-11-28T16:20', '2026-11-28T18:00']),
+  ['dawn 28 07:11', 'sunrise 28 07:51', 'sunset 28 16:00', 'dusk 28 16:40', 'dawn 29 07:12']);
+});
+
+test('white nights have no dawn or dusk: Both shows the sunrise and the sunset there', () => {
+  assert.deepEqual(sunTurnsAt('Europe/Oslo', TRONDHEIM, ['2026-06-21T12:00', '2026-06-21T23:59']),
+    ['sunset 21 23:39', 'sunrise 22 03:03']);
+  // Tromsø's polar night has a dawn and a dusk around noon, and no sunrise or sunset.
+  assert.deepEqual(sunTurnsAt('Europe/Oslo', TROMSO, ['2026-12-21T08:00', '2026-12-21T12:00']),
+    ['dawn 21 09:32', 'dusk 21 13:54']);
+});
+
+test('with no turn in two days, Both waits for the one its sky comes to next', () => {
+  // The midnight sun waits for a sunset, the heart of the polar night for a dawn.
+  assert.deepEqual(sunTurnsAt('Europe/Oslo', TROMSO, ['2026-06-21T12:00']), ['sunset --']);
+  assert.deepEqual(sunTurnsAt('Arctic/Longyearbyen', LONGYEARBYEN, ['2026-12-21T12:00']), ['dawn --']);
+  // Near the pole the sun stays in civil twilight for days around an equinox: in autumn it
+  // sinks to the dusk, in spring it climbs to the sunrise.
+  assert.deepEqual(sunTurnsAt('UTC', NEAR_POLE, ['2026-09-20T12:00', '2026-10-01T12:00', '2027-03-10T12:00']),
+    ['sunset --', 'dusk --', 'sunrise --']);
+  // Dawn and dusk waits for the dusk in both, the next of the two the sky comes to.
+  assert.deepEqual(twilightsAt('UTC', NEAR_POLE, ['2026-10-01T12:00', '2027-03-10T12:00']), ['dusk --', 'dusk --']);
 });
 
 test('Day length runs from today\'s sunrise to its sunset, whole minutes as the sun slot shows them', () => {

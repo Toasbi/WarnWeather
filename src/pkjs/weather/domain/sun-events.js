@@ -12,8 +12,9 @@ var SUNRISE_ALTITUDE_RAD = -0.833 * Math.PI / 180;
 var POLAR_PAIR_MIN_GAP_S = 2 * 24 * 60 * 60;
 // Civil dawn and dusk: the sun 6 degrees below the horizon, SunCalc's dawn and dusk.
 var CIVIL_TWILIGHT_RAD = -6 * Math.PI / 180;
-// How far ahead the Dawn/dusk slot looks: with no dawn or dusk in two days the
-// sky has none (white nights, midnight sun, the heart of the polar night).
+// How far ahead the Sunrise/sunset slot looks for a dawn or dusk (its Shows: Dawn and
+// dusk, and Both): with none in two days the sky has none (white nights, midnight sun,
+// the heart of the polar night).
 var TWILIGHT_REACH_MS = 2 * DAY_MS;
 
 /**
@@ -252,11 +253,52 @@ function timesOfDay(now, offset, lat, lon) {
 }
 
 /**
- * The next civil dawn or dusk within two days, for the Dawn/dusk slot.
- * Yesterday's dusk counts too: far north in summer it comes after midnight.
- * With none in reach, the type says which one the sky waits for: a dusk where
- * it stays light all night (white nights, midnight sun), a dawn where it stays
- * dark all day (the heart of the polar night).
+ * The first of the given turns of the sun within two days: SunCalc's civil dawn
+ * and dusk ('dawn', 'dusk') and its sunrise and sunset. Yesterday's count too:
+ * far north in summer a dusk comes after midnight.
+ *
+ * @param {Date} now Reference time.
+ * @param {number} lat Latitude.
+ * @param {number} lon Longitude.
+ * @param {string[]} types The turns to look for, by SunCalc's names.
+ * @returns {?{type: string, date: Date}} null when none comes within two days.
+ */
+function nextTurnOf(now, lat, lon, types) {
+    var t = now.getTime();
+    var next = null;
+    [-1, 0, 1, 2].forEach(function(offset) {
+        var times = timesOfDay(now, offset, lat, lon);
+        types.forEach(function(type) {
+            var event = { type: type, date: times[type] };
+            if (!isValidSunEvent(event)) { return; }
+            var at = event.date.getTime();
+            if (at > t && at - t <= TWILIGHT_REACH_MS && (next === null || at < next.date.getTime())) {
+                next = event;
+            }
+        });
+    });
+    return next;
+}
+
+/**
+ * The sun's altitude at a day's solar noon: with no turn in reach it says
+ * which one the sky waits for.
+ *
+ * @param {Date} now Any moment of the day the offset counts from.
+ * @param {number} offset Days after now's day.
+ * @param {number} lat Latitude.
+ * @param {number} lon Longitude.
+ * @returns {number} Radians.
+ */
+function noonAltitude(now, offset, lat, lon) {
+    return SunCalc.getPosition(timesOfDay(now, offset, lat, lon).solarNoon, lat, lon).altitude;
+}
+
+/**
+ * The next civil dawn or dusk within two days, for the Sunrise/sunset slot's
+ * Shows: Dawn and dusk. With none in reach, the type says which one the sky
+ * waits for: a dusk where it stays light all night (white nights, midnight
+ * sun), a dawn where it stays dark all day (the heart of the polar night).
  *
  * @param {Date} now Reference time.
  * @param {number} lat Latitude.
@@ -265,21 +307,39 @@ function timesOfDay(now, offset, lat, lon) {
  *   when none comes within two days.
  */
 function nextTwilight(now, lat, lon) {
-    var t = now.getTime();
-    var next = null;
-    [-1, 0, 1, 2].forEach(function(offset) {
-        var times = timesOfDay(now, offset, lat, lon);
-        [{ type: 'dawn', date: times.dawn }, { type: 'dusk', date: times.dusk }].forEach(function(event) {
-            if (!isValidSunEvent(event)) { return; }
-            var at = event.date.getTime();
-            if (at > t && at - t <= TWILIGHT_REACH_MS && (next === null || at < next.date.getTime())) {
-                next = event;
-            }
-        });
-    });
+    var next = nextTurnOf(now, lat, lon, ['dawn', 'dusk']);
     if (next !== null) { return next; }
-    var noon = timesOfDay(now, 0, lat, lon).solarNoon;
-    return { type: SunCalc.getPosition(noon, lat, lon).altitude > CIVIL_TWILIGHT_RAD ? 'dusk' : 'dawn', date: null };
+    return { type: noonAltitude(now, 0, lat, lon) > CIVIL_TWILIGHT_RAD ? 'dusk' : 'dawn', date: null };
+}
+
+/**
+ * The next of the sun's four turns within two days, for the Sunrise/sunset
+ * slot's Shows: Both: the civil dawn, the sunrise, the sunset or the civil
+ * dusk, whichever comes first, each until it passes. With none in reach, the
+ * type says which one the sky waits for: a sunset where the sun stays up (the
+ * midnight sun), a dawn where it stays dark all day (the heart of the polar
+ * night), and where it stays in civil twilight all day, which only the last 3
+ * degrees before a pole see, near an equinox, the sunrise while the sun climbs
+ * and the dusk while it sinks. White nights have a sunrise and a sunset and no
+ * dawn or dusk, so the slot shows those two there.
+ *
+ * @param {Date} now Reference time.
+ * @param {number} lat Latitude.
+ * @param {number} lon Longitude.
+ * @returns {{type: string, date: ?Date}} 'dawn', 'sunrise', 'sunset' or
+ *   'dusk', and its time; null when none comes within two days.
+ */
+function nextSunTurn(now, lat, lon) {
+    var next = nextTurnOf(now, lat, lon, ['dawn', 'sunrise', 'sunset', 'dusk']);
+    if (next !== null) { return next; }
+    var altitude = noonAltitude(now, 0, lat, lon);
+    var type = 'dawn';
+    if (altitude > SUNRISE_ALTITUDE_RAD) {
+        type = 'sunset';
+    } else if (altitude > CIVIL_TWILIGHT_RAD) {
+        type = noonAltitude(now, 1, lat, lon) > altitude ? 'sunrise' : 'dusk';
+    }
+    return { type: type, date: null };
 }
 
 /**
@@ -314,5 +374,6 @@ module.exports = {
     nextSunEvents: nextSunEvents,
     isPolarSunPair: isPolarSunPair,
     nextTwilight: nextTwilight,
+    nextSunTurn: nextSunTurn,
     dayLengthMinutes: dayLengthMinutes
 };

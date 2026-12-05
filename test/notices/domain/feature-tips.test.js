@@ -328,11 +328,12 @@ test('the pollen and model tip names the page\'s own words for the slot, the sec
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the sun and moon tip names the three slots and the moon at a bar\'s edge, in the page\'s words', () => {
+test('the sun and moon tip names the slots, the sun\'s Shows and the moon at a bar\'s edge, in the page\'s words', () => {
   const tip = featureTips.TIPS.find((t) => t.id === 'skySlots');
   assert.equal(featureTips.allIds()[1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
-  const [moon, twilight, dayLength] = ['moon', 'twilight', 'dayLength'].map((code) => catalog.byCode(code).label);
-  assert.ok(tip.html.indexOf('Set a slot to ' + moon + ', ' + twilight + ', or ' + dayLength + '.') !== -1, tip.html);
+  const [moon, dayLength, sun] = ['moon', 'dayLength', 'sun'].map((code) => catalog.byCode(code).label);
+  assert.ok(tip.html.indexOf('Set a slot to ' + moon + ' or ' + dayLength + ', or edit a ' + sun
+    + ' slot and select Dawn and dusk.') !== -1, tip.html);
   // The Alerts tab's Moon phase row, under its card's header, opens the dialog that places the moon
   // on a bar's edge.
   const alertsTab = schema.tabs.find((t) => t.id === 'alerts');
@@ -342,7 +343,7 @@ test('the sun and moon tip names the three slots and the moon at a bar\'s edge, 
   assert.equal(header.text, 'Sky', 'the Sky card\'s header');
   const [dialog] = nodes((node) => node.sheetId === 'odMoon' && node.sheetOnly, alertsTab);
   assert.ok(dialog, 'the Moon phase dialog is on the Alerts tab');
-  assert.ok(tip.html.indexOf('To show the moon at the edge of a status bar, on the ' + alertsTab.label + ' tab, open '
+  assert.ok(tip.html.indexOf('To show the moon at a bar\'s edge, on the ' + alertsTab.label + ' tab, open '
     + dialog.title + ' under ' + header.text + '.') !== -1, tip.html);
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');

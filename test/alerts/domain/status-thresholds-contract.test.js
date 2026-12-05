@@ -206,11 +206,11 @@ test('kind indices are in lockstep with the ThreshKind enum', () => {
 
 // The sun and moon slots worked out on the phone have no kind of their own: they take the
 // Sunrise/sunset slot's, as the watch maps their icons (status_threshold.c status_icon_is_sky), so
-// its one Bold row sets all four and neither the wire nor the Clay message grows.
-test('Dawn/dusk, Day length and the Moon phase take the Sun\'s kind; every other item its own', () => {
+// its one Bold row sets all three and neither the wire nor the Clay message grows.
+test('Day length and the Moon phase take the Sun\'s kind; every other item its own', () => {
   const sun = th.KINDS.findIndex((k) => k.code === 'sun');
   assert.equal(sun, cEnum('THRESH_SUN'));
-  ['twilight', 'dayLength', 'moon'].forEach((code) => {
+  ['dayLength', 'moon'].forEach((code) => {
     assert.equal(th.itemKindId(code), sun, code);
     assert.ok(!th.KINDS.some((k) => k.code === code), code + ' adds no kind');
   });

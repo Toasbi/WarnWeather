@@ -294,10 +294,11 @@
     };
 
     // The outline of each status icon a slot draws by the id its bake packs, by the icon's name
-    // (status-line-catalog.js ICONS): the Moon phase's phases (slot-text.js moonIcon) and the Plugin
+    // (status-line-catalog.js ICONS): the Moon phase's phases (slot-text.js moonIcon), the Plugin
     // value's icons (plugin-values.js iconId), its own forms and the other slots' drawings it can
-    // take. The same by the id, as the bake packs it, with the weather condition's glyphs
-    // (condition-icons.js, the COND_ ids).
+    // take, and Sunrise/sunset's in each Shows (sky-slots.js iconOf; the sun's arrow pointed down,
+    // as the samples read a sunset). The same by the id, as the bake packs it, with the weather
+    // condition's glyphs (condition-icons.js, the COND_ ids).
     var OUTLINE_NAMES = {MOON_NEW: 'moonNew', MOON_WAX_CRES: 'moonWaxCres', MOON_FIRST_QTR: 'moonFirstQtr',
         MOON_WAX_GIB: 'moonWaxGib', MOON_FULL: 'moonFull', MOON_WAN_GIB: 'moonWanGib', MOON_LAST_QTR: 'moonLastQtr',
         MOON_WAN_CRES: 'moonWanCres', PV_SWITCH: 'switchOn', PV_SWITCH_OFF: 'switchOff', PV_WIFI: 'wifi',
@@ -306,7 +307,7 @@
         PV_POMODORO: 'pomodoro', PV_FLAG: 'flag', PV_PLANE: 'plane', PV_TRAIN: 'train', PV_BALL: 'ball',
         PV_PARCEL: 'parcel', TEMP: 'temp', DEWPOINT: 'dew', UV: 'uv', WIND: 'wind', GUST: 'gust',
         AQI: 'aqi', POLLEN: 'pollen', DAWN: 'dawn', DUSK: 'twilight', STEPS: 'steps', DISTANCE: 'distance',
-        SLEEP: 'sleep', HR: 'hr'};
+        SLEEP: 'sleep', HR: 'hr', DRAWN_SUN: 'sun', DRAWN_SUNSET: 'sun'};
     var OUTLINE_OF_ICON = {};
     Object.keys(OUTLINE_NAMES).forEach(function (name) { OUTLINE_OF_ICON[STATUS_ICONS[name]] = ICONS[OUTLINE_NAMES[name]]; });
     CONDITION.KEYS.forEach(function (key) {

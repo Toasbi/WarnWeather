@@ -335,6 +335,16 @@ test('the Moon phase slot\'s and the Moon phase item\'s settings stay OUT of the
   assert.notEqual(renderSignature({ statusTopMid: 'city' }), renderSignature({ statusTopMid: 'moon' }));
 });
 
+// A slot's Sunrise/sunset Shows picks the forecast's sun events, which every bake has, or a turn
+// of the sun the clock and the place give: the re-bake at the settings' close brings each.
+test('a slot\'s Sunrise/sunset Shows stays OUT of the render signature', () => {
+  const placed = { statusTopRight: 'sun' };
+  const base = renderSignature(placed);
+  ['twilight', 'both', 'sun'].forEach((shows) => {
+    assert.equal(renderSignature(Object.assign({}, placed, { statusTopRightSunShows: shows })), base, shows);
+  });
+});
+
 // The premise behind keeping the theme and the area fill out: the weather bake reads
 // neither. Should a bake ever start reading one again, this goes red and the key has
 // to rejoin the signature (the force-fetch rule above).

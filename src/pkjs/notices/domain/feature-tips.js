@@ -44,7 +44,8 @@ function pluginValueOffered(env) {
 
 /**
  * Where the status lists offer the sun and moon slots worked out on the phone (status-line-catalog.js
- * 'twilight', 'dayLength' and 'moon', whose rule is the same): every watch but aplite.
+ * 'dayLength' and 'moon', whose rule is the same) and Sunrise/sunset's Shows: every watch but
+ * aplite.
  * @param {?Object} env The page's env.
  * @returns {boolean}
  */
@@ -86,15 +87,16 @@ var TIPS = [
         id: 'skySlots',
         since: '3.5.0',
         title: 'Moon phase, dawn and dusk, day length',
-        // The three slots the phone works out from the clock and the place (status-bars/domain/
-        // sky-slots.js), in the slot lists' Sun and moon group, and the On demand Moon phase item
+        // The slots the phone works out from the clock and the place (status-bars/domain/
+        // sky-slots.js), in the slot lists' Sun and moon group: Moon phase, Day length, and
+        // Sunrise/sunset in its Shows Dawn and dusk or Both. And the On demand Moon phase item
         // (status-bars/domain/moon-item.js), on no bar until the user places it from the Alerts
         // tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the Alerts tab
         // is, which is where the slots are: every watch but aplite (platform.js
         // isOnDemandPlatform). Show me opens the Status bars tab.
-        html: 'Status bar slots can now show the moon\'s phase, the next dawn or dusk, and how long the day ' +
-            'is. Set a slot to Moon phase, Dawn/dusk, or Day length. To show the moon at the edge of a ' +
-            'status bar, on the Alerts tab, open Moon phase under Sky.',
+        html: 'Status bar slots can now show the moon\'s phase, dawn and dusk, and the day\'s length. Set a ' +
+            'slot to Moon phase or Day length, or edit a Sunrise/sunset slot and select Dawn and dusk. To ' +
+            'show the moon at a bar\'s edge, on the Alerts tab, open Moon phase under Sky.',
         open: { tab: 'watch' },
         when: skySlotsOffered
     },

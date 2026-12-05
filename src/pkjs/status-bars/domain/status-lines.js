@@ -274,12 +274,14 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     return slotText.conditionLook(settings, env) === 'icon' ? ''
       : slotText.conditionText(cn.names, cap, env, slotText.conditionName(settings));
   }
+  // Sunrise/sunset's other Shows, Day length and the Moon phase, from the clock and the place
+  // (sky-slots.js).
+  var sky = skySlots.codeOf(code, settings, slotKey, env);
+  if (sky) { return skySlots.textOf(sky, bake.sky, settings, cap, bake.now); }
   if (code === 'sun') {
     var ev = decodeFirstSunEvent(payload.SUN_EVENTS);
     return ev ? formatSunTime(ev.epoch, settings) : '--';
   }
-  // Dawn/dusk, Day length and the Moon phase, from the clock and the place (sky-slots.js).
-  if (skySlots.isSky(code)) { return skySlots.textOf(code, bake.sky, settings, cap, bake.now); }
   if (wireUnits.isDayMaxKind(code)) {
     // The day-max kinds' global per-kind display mode (each kind's Edit sheet),
     // the temp slot's pattern: absent = 'current'. 'max' is the day's peak
@@ -478,8 +480,8 @@ function arrowSector(code, payload, settings, env, dayMax) {
  * 'phoneBattery' packs the id of its Text look, which draws none, 'battery' in its
  * Icon + text look the id of the battery the watch draws before its text (status_line.h
  * status_slot_draws_battery), 'pluginValue' the icon picked for it, in the form its
- * value takes (plugin-values.js iconId), 'twilight' the dawn or dusk that comes next and
- * 'moon' tonight's moon (sky-slots.js iconOf).
+ * value takes (plugin-values.js iconId), 'sun' in a slot whose Shows is Dawn and dusk or Both
+ * the turn of the sun that comes next, and 'moon' tonight's moon (sky-slots.js iconOf).
  *
  * Resolved into a local exactly like `kind` is for the imperial distance slot --
  * the catalog entry itself is shared and must never be mutated.
@@ -490,7 +492,8 @@ function arrowSector(code, payload, settings, env, dayMax) {
  * @param {Object} settings Clay settings blob
  * @param {?Object} env platform environment
  * @param {BakeEnv} bake the time and the phone's battery (bakeEnv)
- * @param {string} slotKey the slot's settings key: the phone battery's Look is the slot's
+ * @param {string} slotKey the slot's settings key: the phone battery's Look, Sunrise/sunset's
+ *   Shows and the Plugin value are the slot's
  * @returns {number} STATUS_ICON_* id to pack
  */
 function iconFor(code, item, payload, settings, env, bake, slotKey) {
@@ -521,7 +524,8 @@ function iconFor(code, item, payload, settings, env, bake, slotKey) {
   // The Plugin value's icon (the slot's dialog's Icon row), in the form its first value that is
   // on or off shows: the Text look loads no drawing.
   if (code === 'pluginValue') { return pluginValueBaked(bake, settings, slotKey, catalog.CAPS.MID_TEXT_MAX).icon; }
-  if (skySlots.isSky(code)) { return skySlots.iconOf(code, bake.sky, settings); }
+  var sky = skySlots.codeOf(code, settings, slotKey, env);
+  if (sky) { return skySlots.iconOf(sky, bake.sky, settings); }
   return item.icon;
 }
 
@@ -629,15 +633,20 @@ function sendsOnDemandItem(settings, env, code) {
 }
 
 /**
- * The sun and moon slots worked out on the phone (sky-slots.js CODES) that the given lines
- * show.
+ * The sun and moon readings worked out on the phone (sky-slots.js CODES) that the slots of the
+ * given lines show, each slot by its own settings (sky-slots.js codeOf: Sunrise/sunset's Shows).
  * @param {Array<Object>} lines catalog line definitions
  * @param {Object} settings Clay settings blob
  * @param {Object} env platform environment
  * @returns {string[]} In CODES' order.
  */
 function shownSkyCodes(lines, settings, env) {
-  var shown = shownCodes(lines, settings, env);
+  var shown = [];
+  lines.forEach(function (line) {
+    for (var s = 0; s < 3; s++) {
+      shown.push(skySlots.codeOf(slotCode(line, s, settings, env), settings, line.slots[s], env));
+    }
+  });
   return skySlots.CODES.filter(function (code) { return shown.indexOf(code) !== -1; });
 }
 

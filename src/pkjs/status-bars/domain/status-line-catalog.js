@@ -117,17 +117,17 @@
     // and text, text alone or the icon alone. The baked icon varies (status-lines.js
     // iconFor); COND_TEXT is the id of the text-only look.
     { code: 'condition', label: 'Weather condition', kind: KINDS.TEXT, icon: ICONS.COND_TEXT, category: 'weather' },
-    // Sun and moon. Sunrise/sunset prints the forecast's next sun event (SUN_EVENTS); the other
-    // three are worked out on the phone from the clock and the place (sky-slots.js), so they need
-    // no weather fetch, and a bake between fetches turns them at dawn, dusk and midnight
-    // (status-rebake.js onTick). Their baked icons vary (status-lines.js iconFor): these are the
-    // ones they start from. The three take the Sunrise/sunset slot's kind (boldKind), so the Sun
-    // slot's one Bold row sets all four, as the watch maps their icons to its kind
+    // Sun and moon. Sunrise/sunset shows what each slot's Shows picks (sunShowsKey): the
+    // forecast's next sun event (SUN_EVENTS, its default and aplite's only), the next dawn or
+    // dusk, or the next of the four. Those two, Day length and the Moon phase are worked out on
+    // the phone from the clock and the place (sky-slots.js), so they need no weather fetch, and a
+    // bake between fetches turns them at the sun's turns and midnight (status-rebake.js onTick).
+    // Their baked icons vary (status-lines.js iconFor): these are the ones they start from. Day
+    // length and the Moon phase take the Sunrise/sunset slot's kind (boldKind), so the Sun
+    // slot's one Bold row sets all three, as the watch maps their icons to its kind
     // (status_threshold.c status_icon_is_sky); the Moon phase's Look, Shows and Name are in a
-    // dialog of its own (sheet). None on aplite, whose feature set is frozen.
+    // dialog of its own (sheet). Neither on aplite, whose feature set is frozen.
     { code: 'sun', label: 'Sunrise/sunset', kind: KINDS.TEXT, icon: ICONS.DRAWN_SUN, category: 'sky' },
-    { code: 'twilight', label: 'Dawn/dusk', kind: KINDS.TEXT, icon: ICONS.DUSK, notAplite: true, category: 'sky',
-      boldKind: 'sun' },
     { code: 'dayLength', label: 'Day length', kind: KINDS.TEXT, icon: ICONS.DAY_LENGTH, notAplite: true,
       category: 'sky', boldKind: 'sun' },
     { code: 'moon', label: 'Moon phase', kind: KINDS.TEXT, icon: ICONS.MOON_FULL, notAplite: true, category: 'sky',
@@ -720,24 +720,42 @@
   var PHONE_BATTERY_LOOK_DEFAULT = 'both';
 
   /**
+   * The setting a slot keeps its Sunrise/sunset's Shows in (slot-text.js sunShows): the slot's
+   * own, so 2 slots can show different turns of the sun.
+   * @param {string} slotKey A slot's settings key, e.g. 'statusForecastLeft'.
+   * @returns {string}
+   */
+  function sunShowsKey(slotKey) {
+    return slotKey + 'SunShows';
+  }
+
+  // Sunrise/sunset's Shows in a slot that has none set: the next sunrise or sunset (the Shows
+  // row's default; slot-text.js sunShows reads anything unknown as it too).
+  var SUN_SHOWS_DEFAULT = 'sun';
+
+  /**
    * What a slot keeps beside its item: a setting of the slot's own that one item reads, its
-   * countdown's date (status-lines.js), its phone battery's Look and its Plugin value's
-   * settings (pluginValueKeys). ONE list for what a bar that is made or deleted puts back on its
-   * default with the slot (screens.js makeBar, unmakeBar), what Reset status bars puts back but
-   * the countdown's date (blocks.js resetStatusSlots) and what renderSignature watches while the
-   * slot holds the item (signSlots), the Plugin value's settings but (pluginValueKeys says why).
+   * countdown's date (status-lines.js), its phone battery's Look, its Sunrise/sunset's Shows and
+   * its Plugin value's settings (pluginValueKeys). ONE list for what a bar that is made or
+   * deleted puts back on its default with the slot (screens.js makeBar, unmakeBar), what Reset
+   * status bars puts back but the countdown's date (blocks.js resetStatusSlots) and what
+   * renderSignature watches while the slot holds the item (signSlots), the Shows and the Plugin
+   * value's settings but: a turn the Shows picks is the forecast's, which every bake has, or the
+   * clock and the place's (render-signature.js says why), and pluginValueKeys says the Plugin
+   * value's why.
    * @param {string} slotKey A slot's settings key.
    * @returns {Array<{code: string, key: string, defaultValue: (string|undefined), signed: boolean}>}
-   *   Each companion's item, settings key and the value it starts on: the Look's default, which
-   *   its row marks as picked; none for the countdown's date, which its row and the bake read as
-   *   today, nor for the Plugin value's, which read as no plugin, no icon, no label and the
-   *   Updates default. signed: whether renderSignature watches it.
+   *   Each companion's item, settings key and the value it starts on: the Look's and the Shows'
+   *   default, which their rows mark as picked; none for the countdown's date, which its row and
+   *   the bake read as today, nor for the Plugin value's, which read as no plugin, no icon, no
+   *   label and the Updates default. signed: whether renderSignature watches it.
    */
   function slotCompanions(slotKey) {
     return [
       { code: 'countdown', key: countdownKey(slotKey), defaultValue: undefined, signed: true },
       { code: 'phoneBattery', key: phoneBatteryLookKey(slotKey), defaultValue: PHONE_BATTERY_LOOK_DEFAULT,
-        signed: true }
+        signed: true },
+      { code: 'sun', key: sunShowsKey(slotKey), defaultValue: SUN_SHOWS_DEFAULT, signed: false }
     ].concat(pluginValueKeyList(slotKey).map(function (key) {
       return { code: 'pluginValue', key: key, defaultValue: undefined, signed: false };
     }));
@@ -801,7 +819,8 @@
     editSheet: editSheet,
     countdownKey: countdownKey,
     phoneBatteryLookKey: phoneBatteryLookKey,
-    PHONE_BATTERY_LOOK_DEFAULT: PHONE_BATTERY_LOOK_DEFAULT, slotCompanions: slotCompanions
+    PHONE_BATTERY_LOOK_DEFAULT: PHONE_BATTERY_LOOK_DEFAULT, sunShowsKey: sunShowsKey,
+    SUN_SHOWS_DEFAULT: SUN_SHOWS_DEFAULT, slotCompanions: slotCompanions
   };
 
   // Dual-context export - mirror the exact tail of src/pkjs/layout/domain/view-cycle.js.

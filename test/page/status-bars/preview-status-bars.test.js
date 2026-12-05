@@ -160,9 +160,17 @@ test('the other phone-baked kinds print their units by their own toggles', () =>
 });
 
 test('the sun and moon slots print their samples as the phone prints the real ones', () => {
-  // The dusk after the Sunrise/sunset sample's sunset, in the user's clock format.
-  assert.equal(sample('twilight', {}), '19:52');
-  assert.equal(sample('twilight', { axisTimeFormat: '12h', timeShowAmPm: true }), '7:52p');
+  // Sunrise/sunset by the slot's Shows: the sunset, also the next of the four in Both, or the dusk
+  // after it, in the user's clock format; aplite has no Shows.
+  const sun = (shows, S, ctx) => sample('sun', Object.assign({ statusTopRightSunShows: shows }, S),
+    Object.assign({ slotKey: 'statusTopRight' }, ctx));
+  assert.equal(sun(undefined, {}), '19:14');
+  assert.equal(sun('both', {}), '19:14');
+  assert.equal(sun('twilight', {}), '19:52');
+  assert.equal(sun('twilight', { axisTimeFormat: '12h', timeShowAmPm: true }), '7:52p');
+  assert.equal(sun('twilight', {}, { env: { platform: 'aplite' } }), '19:14');
+  assert.equal(sample('sun', { statusTopLeftSunShows: 'twilight' }, { slotKey: 'statusTopRight' }), '19:14',
+    'another slot\'s Shows');
   assert.equal(sample('dayLength', {}), '12h38');
   // A waning gibbous moon, 89 % lit, the next full moon 26 days on: 3 Oct from 7 Sep.
   assert.equal(sample('moon', {}, { cap: EDGE }), 'Wan gib', 'the short name, the default');

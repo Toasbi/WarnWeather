@@ -74,10 +74,11 @@
         aqi: [42, 58],
         wind: {kph: [12, 30], mph: [7, 19], knots: [6, 16]},
         gust: {kph: [20, 45], mph: [12, 28], knots: [11, 24]},
-        // The sun and moon slots (worked out on the phone, sky-slots.js): the dusk after the
-        // Sunrise/sunset slot's sample sunset (19:14), a day of 12 h 38 min, and a waning gibbous
-        // moon (slot-text.js MOON_PHASES' 5), 89 % lit, three days after the full moon and 26 days
-        // before the next.
+        // The sun and moon slots: the next sunrise or sunset, a sunset (also the next of the four,
+        // Sunrise/sunset's Shows: Both), the dusk after it (its Shows: Dawn and dusk), a day of
+        // 12 h 38 min, and a waning gibbous moon (slot-text.js MOON_PHASES' 5), 89 % lit, three days
+        // after the full moon and 26 days before the next.
+        sunset: [19, 14],
         dusk: [19, 52],
         dayLength: 12 * 60 + 38,
         moon: {phase: 5, lit: 0.89, fullInDays: 26}
@@ -95,20 +96,28 @@
             fullDay: new Date(now.getFullYear(), now.getMonth(), now.getDate() + m.fullInDays)};
     }
 
+    // The icon Sunrise/sunset's sample packs by the slot's Shows (sky-slots.js iconOf): the sun the
+    // watch points at the next sunrise or sunset, the dusk, or the sun pointed down at the sunset.
+    var SUN_SAMPLE_ICONS = {sun: catalog.ICONS.DRAWN_SUN, twilight: catalog.ICONS.DUSK,
+        both: catalog.ICONS.DRAWN_SUNSET};
+
     /**
      * The status icon id a slot's sample packs, as the bake picks it: the Plugin value's the form its
      * icon takes for the value read last (plugin-value-page.js barIcon), the Moon phase's the
-     * sample's moon in the slot's Look, as the north sees it (slot-text.js moonIcon), every other
-     * slot's its catalog item's (status-line-catalog.js byCode).
+     * sample's moon in the slot's Look, as the north sees it (slot-text.js moonIcon), Sunrise/sunset's
+     * the one its Shows shows, every other slot's its catalog item's (status-line-catalog.js byCode).
      * @param {string} code The slot's item.
      * @param {Object} S Settings.
-     * @param {string} [slotKey] The slot's settings key: the Plugin value's icon is the slot's.
+     * @param {string} [slotKey] The slot's settings key: the Plugin value's icon and Sunrise/sunset's
+     *     Shows are the slot's.
+     * @param {Object} [env] Platform env: aplite's Sunrise/sunset has no Shows.
      * @returns {number} A catalog ICONS id.
      */
-    function sampleIcon(code, S, slotKey) {
+    function sampleIcon(code, S, slotKey, env) {
         var item;
         if (code === 'pluginValue') { return pluginValuePage.barIcon(S, slotKey); }
         if (code === 'moon') { return slotText.moonIcon(SAMPLE.moon.phase, S); }
+        if (code === 'sun') { return SUN_SAMPLE_ICONS[slotText.sunShows(S, slotKey, env)]; }
         item = catalog.byCode(code);
         return item ? item.icon : catalog.ICONS.NONE;
     }
@@ -270,9 +279,12 @@
         case 'dew':
             return slotText.withUnit(slotText.formatTemp(SAMPLE.dewF, S),
                 slotText.unitEnabled(S, 'dewSlotUnit') ? slotText.DEGREE : '', cap);
-        case 'sun': return slotText.clockText(19, 14, S);
-        case 'twilight':
-            return slotText.twilightText(new Date(now.getFullYear(), now.getMonth(), now.getDate(), SAMPLE.dusk[0],
+        // By the slot's Shows: the sunset, or the dusk after it (slot-text.js sunShows).
+        case 'sun':
+            if (slotText.sunShows(S, c.slotKey, c.env) !== 'twilight') {
+                return slotText.clockText(SAMPLE.sunset[0], SAMPLE.sunset[1], S);
+            }
+            return slotText.sunTurnText(new Date(now.getFullYear(), now.getMonth(), now.getDate(), SAMPLE.dusk[0],
                 SAMPLE.dusk[1]), now.getTime(), S, cap);
         case 'dayLength': return slotText.dayLengthText(SAMPLE.dayLength);
         case 'moon': return slotText.moonText(sampleMoon(now), S, cap, now.getTime());
@@ -323,8 +335,8 @@
      * @param {Object} [env] Platform env.
      * @param {Object} [S] Settings: the weather condition and the two batteries in their
      *     Text look draw none.
-     * @param {string} [slotKey] The slot's settings key: the phone battery's Look and the Plugin
-     *     value are the slot's.
+     * @param {string} [slotKey] The slot's settings key: the phone battery's Look, the Plugin
+     *     value and Sunrise/sunset's Shows are the slot's.
      * @returns {?string} The glyph's <svg>, or null for none.
      */
     function slotIcon(code, env, S, slotKey) {
@@ -341,9 +353,11 @@
                 ? PConf.icons.get('condition') || null : null;
         }
         // The Plugin value's icon is the one picked for it, in the form the value takes; the Moon
-        // phase's the sample's moon, or the full moon beside its day, by its Look: each the
-        // outline of the icon its sample packs (sampleIcon).
-        if (code === 'pluginValue' || code === 'moon') { return slotIcons.outlineOfIcon(sampleIcon(code, S, slotKey)); }
+        // phase's the sample's moon, or the full moon beside its day, by its Look; Sunrise/sunset's
+        // the one its Shows shows: each the outline of the icon its sample packs (sampleIcon).
+        if (code === 'pluginValue' || code === 'moon' || code === 'sun') {
+            return slotIcons.outlineOfIcon(sampleIcon(code, S, slotKey, env));
+        }
         return (PConf && PConf.icons && PConf.icons.get && PConf.icons.get(code)) || null;
     }
 
@@ -359,12 +373,14 @@
      * (the battery, the sun arrow).
      * @param {string} code The slot's item.
      * @param {Object} S Settings.
-     * @param {string} slotKey The slot's settings key: the Plugin value's icon is the slot's.
+     * @param {string} slotKey The slot's settings key: the Plugin value's icon and Sunrise/sunset's
+     *     Shows are the slot's.
+     * @param {Object} [env] Platform env (sampleIcon's).
      * @returns {?string} The drawing's key, or null for none.
      */
-    function slotDrawing(code, S, slotKey) {
+    function slotDrawing(code, S, slotKey, env) {
         if (code === 'condition' || code === 'city') { return CONDITION_DRAWING; }
-        return pixelIcon.keyOfIcon(sampleIcon(code, S, slotKey));
+        return pixelIcon.keyOfIcon(sampleIcon(code, S, slotKey, env));
     }
 
     /**
@@ -432,7 +448,8 @@
             return {pos: c.pos, key: c.key, code: c.code, text: forms[0],
                 alt: date ? dateShortText(st, env, when, fullDate) : forms[1] || '', own: date,
                 arrow: arrowShown(c.code, forms[0], st, env, SLOT_CAPS[p]), icon: icon,
-                drawing: icon ? slotDrawing(c.code, st, c.key) : null, batteryGlyph: drawsBatteryGlyph(c.code, env, st)};
+                drawing: icon ? slotDrawing(c.code, st, c.key, env) : null,
+                batteryGlyph: drawsBatteryGlyph(c.code, env, st)};
         });
     }
 
