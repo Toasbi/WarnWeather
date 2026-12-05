@@ -784,7 +784,7 @@ test('status-slot-icons.js reaches the generated page and registers every glyph'
   const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetooth', 'quiet', 'snooze', 'moon',
     'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'condition',
     'switchOn', 'switchOff', 'wifi', 'wifiOff', 'bluetoothOff', 'plug', 'tide', 'timer', 'timerPaused', 'pomodoro',
-    'flag', 'plane', 'train', 'ball', 'parcel', 'twilight', 'dawn', 'dayLength',
+    'flag', 'plane', 'train', 'ball', 'parcel', 'dusk', 'dawn', 'dayLength',
     'moonNew', 'moonWaxCres', 'moonFirstQtr', 'moonWaxGib', 'moonFull', 'moonWanGib', 'moonLastQtr', 'moonWanCres'];
   // And the Calendar's, the countdown's, by the name its Countdowns row asks for (countdown-plugins.js icon).
   IDS.concat(['calendar']).forEach((id) => {

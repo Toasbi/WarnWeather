@@ -62,7 +62,7 @@ var FINE_BATTERY_WHEN = {env: 'fineBattery'};
 // touching the stored Bold rows (thresh<Stem>BoldMode, rainAlertBold, batteryLowBold, a
 // countdown's), so those rows go inert (disabledWhen — muted, not hidden) rather than lying
 // about being in charge; Each ('perSlot') puts their stored choices back in charge.
-var BOLD_MASTER_WHEN = {key: 'statusBoldAll', in: ['off', 'all']};
+var BOLD_VALUES_DECIDES = {key: 'statusBoldAll', in: ['off', 'all']};
 // The two capability gates the Radar/Health status bars share — named once
 // (the THRESHOLD_WHEN precedent) so a bar's visibility rule lives in one
 // constant instead of six inline copies across its slots and countdown rows.
@@ -144,13 +144,10 @@ function alsoWhen(items, gate) {
  * e.g. the About alerts card's.
  * @param {string} action A registered PConf.actions id, e.g. 'resetOnDemand'.
  * @param {string} label The link's text.
- * @param {boolean} [more] True to fold the link under its card's More options.
  * @returns {Object} Schema item.
  */
-function linkRow(action, label, more) {
-    var row = {type: 'button', style: 'link', action: action, label: label};
-    if (more) { row.more = true; }
-    return row;
+function linkRow(action, label) {
+    return {type: 'button', style: 'link', action: action, label: label};
 }
 
 /**
@@ -205,7 +202,7 @@ module.exports = {
     THRESHOLD_WHEN: THRESHOLD_WHEN,
     ON_DEMAND_WHEN: ON_DEMAND_WHEN,
     FINE_BATTERY_WHEN: FINE_BATTERY_WHEN,
-    BOLD_MASTER_WHEN: BOLD_MASTER_WHEN,
+    BOLD_VALUES_DECIDES: BOLD_VALUES_DECIDES,
     RADAR_BAR_WHEN: RADAR_BAR_WHEN,
     HEALTH_BAR_WHEN: HEALTH_BAR_WHEN,
     EXTRA_BARS_WHEN: EXTRA_BARS_WHEN,

@@ -42,7 +42,6 @@ var PLUGINS_WHEN = gates.PLUGINS_WHEN;
 var THRESHOLD_WHEN = gates.THRESHOLD_WHEN;
 var pollenSourceWhen = gates.pollenSourceWhen;
 var ON_DEMAND_WHEN = gates.ON_DEMAND_WHEN;
-var BOLD_MASTER_WHEN = gates.BOLD_MASTER_WHEN;
 var RADAR_BAR_WHEN = gates.RADAR_BAR_WHEN;
 var HEALTH_BAR_WHEN = gates.HEALTH_BAR_WHEN;
 var extraBarWhen = gates.extraBarWhen;

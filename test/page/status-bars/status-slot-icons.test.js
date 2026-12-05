@@ -14,7 +14,7 @@ const ICONS = require('../../../src/pkjs/page/status-bars/status-slot-icons.js')
 // card's moon (also the Status slots tab's read-only Alerts rows, by on-demand.js ITEMS
 // icon), and the rest of the slot items the watch draws a glyph for.
 const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetooth', 'quiet', 'snooze', 'moon',
-  'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'twilight', 'dayLength'];
+  'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'dusk', 'dayLength'];
 // The Moon phase slot's pictures, its eight phases from the new moon (slot-text.js MOON_PHASES'
 // order), as the north sees them.
 const MOON_PHASES = ['moonNew', 'moonWaxCres', 'moonFirstQtr', 'moonWaxGib', 'moonFull', 'moonWanGib', 'moonLastQtr',
@@ -124,7 +124,7 @@ test('every slot item the watch draws a glyph for has the page copy, and no othe
   assert.equal(slotIcon('sun', basalt, {}, 'statusTopLeft'), ICONS.sun);
   assert.equal(slotIcon('sun', basalt, { statusTopLeftSunShows: 'both' }, 'statusTopLeft'), ICONS.sun,
     'Both: the sample\'s sunset');
-  assert.equal(slotIcon('sun', basalt, { statusTopLeftSunShows: 'twilight' }, 'statusTopLeft'), ICONS.twilight);
+  assert.equal(slotIcon('sun', basalt, { statusTopLeftSunShows: 'twilight' }, 'statusTopLeft'), ICONS.dusk);
   assert.equal(slotIcon('sun', { platform: 'aplite' }, { statusTopLeftSunShows: 'twilight' }, 'statusTopLeft'),
     ICONS.sun, 'aplite has no Shows');
   assert.equal(slotIcon('dayLength', basalt), ICONS.dayLength);

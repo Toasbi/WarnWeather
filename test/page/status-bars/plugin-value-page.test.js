@@ -586,7 +586,7 @@ test('an Icon option\'s picture: the page\'s outline of the icon as it is while 
   ['pomodoro', 'flag', 'plane', 'train', 'ball', 'parcel'].forEach((name) => assert.equal(picture(name), OUTLINES[name], name));
   assert.equal(picture('temperature'), OUTLINES.temp, 'the Temperature slot\'s');
   assert.equal(picture('heartRate'), OUTLINES.hr, 'the Heart rate slot\'s');
-  assert.equal(picture('dusk'), OUTLINES.twilight, 'the Dawn and dusk Shows\' sample');
+  assert.equal(picture('dusk'), OUTLINES.dusk, 'the Dawn and dusk Shows\' sample');
   assert.equal(picture('dawn'), OUTLINES.dawn);
   assert.equal(picture('fullMoon'), OUTLINES.moonFull, 'the Moon phase\'s');
   assert.equal(picture('rain'), require('../../../src/pkjs/page/weather/condition-icons.js').svg('RAIN'),

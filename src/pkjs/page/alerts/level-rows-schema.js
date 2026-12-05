@@ -387,7 +387,7 @@ function boldOnlyRow(keyStem, reach) {
 // the middle option adds the warn/close level, "Always" adds the normal zone too
 // (status_threshold.h ThreshBold). The row stays live while the kind's highlight is off,
 // because "Always" needs no levels to mean something; it mutes wholesale only while Bold values
-// decides for every slot and alert (BOLD_MASTER_WHEN), which overrides it at pack time. Only
+// decides for every slot and alert (BOLD_VALUES_DECIDES), which overrides it at pack time. Only
 // the middle option needs a level — it goes inert (not away: removing it would let the
 // options-snapping path rewrite a stored 'warn' to 'off') while nothing gives the kind one,
 // which the caller states: the sheet knows where its kind's level comes from.
@@ -407,7 +407,7 @@ function boldRow(keyStem, voice, noLevelWhen) {
         hintByValue: voice.boldHints,
         defaultValue: 'warn',
         options: [['Off', 'off'], [voice.boldWarnLabel, 'warn'], ['Always', 'always']],
-        disabledWhen: gates.BOLD_MASTER_WHEN,
+        disabledWhen: gates.BOLD_VALUES_DECIDES,
         optionDisabledWhen: {warn: noLevelWhen}
     };
 }
@@ -416,7 +416,7 @@ function boldRow(keyStem, voice, noLevelWhen) {
  * all bold should be higher up for the status slots and the same button also above the alerts"):
  * Bold values, the one setting over every slot's and alert's own Bold row. Off and All decide for
  * all of them at pack time (status-wire.js, status-thresholds.js printsBold) and mute their rows
- * (BOLD_MASTER_WHEN); Each leaves each row in charge. The two tabs show one setting, built here
+ * (BOLD_VALUES_DECIDES); Each leaves each row in charge. The two tabs show one setting, built here
  * once so the copies can't differ (the engine hydrates a key from its last copy). Only where the
  * watch draws bold (aplite compiles it out).
  * @param {string} id The card's id: 'statusBold' or 'alertsBold'.
@@ -446,7 +446,7 @@ function boldValuesSection(id) {
 }
 /**
  * An Off or Always Bold row of any setting (boldOnlyRow, alertBoldRow), muted while Bold values
- * decides for every slot and alert (BOLD_MASTER_WHEN).
+ * decides for every slot and alert (BOLD_VALUES_DECIDES).
  * @param {string} messageKey Its setting.
  * @param {{hint: string}|{hintFrom: Object}} [reach] As boldOnlyRow's.
  * @returns {Object} The row.
@@ -462,7 +462,7 @@ function offAlwaysBoldRow(messageKey, reach) {
     }
     row.defaultValue = 'off';
     row.options = [['Off', 'off'], ['Always', 'always']];
-    row.disabledWhen = gates.BOLD_MASTER_WHEN;
+    row.disabledWhen = gates.BOLD_VALUES_DECIDES;
     return row;
 }
 /**

@@ -39,7 +39,7 @@
 //                   and a filled head, pointing down: the samples read a sunset)
 // and the sun and moon slots (sky-slots.js iconOf), which the watch draws from drawings made for
 // them (scripts/pixel-icons/THIRD_PARTY.md):
-//   twilight     -> Lucide's sunset (DUSK: a half sun over the horizon, an arrow down; the
+//   dusk         -> Lucide's sunset (DUSK: a half sun over the horizon, an arrow down; the
 //                   samples read a dusk)
 //   dawn         -> Lucide's sunrise (DAWN, the watch's before a dawn: the arrow up; the Plugin
 //                   value's Dawn icon)
@@ -55,7 +55,7 @@
 //   wifi, wifiOff       -> Tabler's wifi and wifi-off (WIFI, WIFI_OFF)
 //   bluetoothOff        -> Tabler's bluetooth-off: the rune above, struck through (BT_OFF)
 //   plug                -> Lucide's plug (PLUG): Lucide (https://lucide.dev), ISC License,
-//                          Copyright (c) 2026 Lucide Icons and Contributors (and twilight's
+//                          Copyright (c) 2026 Lucide Icons and Contributors (and dusk's
 //                          sunset and dawn's sunrise above, and train's tram-front below)
 //   tide                -> drawn: an arrow up and an arrow down over a wave (TIDE)
 //   timer, timerPaused  -> Tabler's stopwatch, its button on a stem; paused, two bars in place
@@ -219,7 +219,7 @@
         condition: CONDITION.svg('SUN_CLOUD'),
         // The sun and moon slots (see the header): the next dusk, the Clear sun, and the moon's
         // eight phases (OUTLINE_OF_ICON names each one's status icon).
-        twilight: svg24(OUTLINE,
+        dusk: svg24(OUTLINE,
             '<path d="M12 10V2"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/>'
             + '<path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m16 6-4 4-4-4"/>'
             + '<path d="M16 18a4 4 0 0 0-8 0"/>'),
@@ -303,7 +303,7 @@
         PV_CALENDAR: 'countdown', PV_TIDE: 'tide', PV_TIMER: 'timer', PV_TIMER_PAUSED: 'timerPaused',
         PV_POMODORO: 'pomodoro', PV_FLAG: 'flag', PV_PLANE: 'plane', PV_TRAIN: 'train', PV_BALL: 'ball',
         PV_PARCEL: 'parcel', TEMP: 'temp', DEWPOINT: 'dew', UV: 'uv', WIND: 'wind', GUST: 'gust',
-        AQI: 'aqi', POLLEN: 'pollen', DAWN: 'dawn', DUSK: 'twilight', STEPS: 'steps', DISTANCE: 'distance',
+        AQI: 'aqi', POLLEN: 'pollen', DAWN: 'dawn', DUSK: 'dusk', STEPS: 'steps', DISTANCE: 'distance',
         SLEEP: 'sleep', HR: 'hr', DRAWN_SUN: 'sun', DRAWN_SUNSET: 'sun'};
     var OUTLINE_OF_ICON = {};
     Object.keys(OUTLINE_NAMES).forEach(function (name) { OUTLINE_OF_ICON[STATUS_ICONS[name]] = ICONS[OUTLINE_NAMES[name]]; });
@@ -367,7 +367,7 @@
         P.icons.register('ball', ICONS.ball);
         P.icons.register('parcel', ICONS.parcel);
         P.icons.register('calendar', ICONS.countdown);
-        P.icons.register('twilight', ICONS.twilight);
+        P.icons.register('dusk', ICONS.dusk);
         P.icons.register('dawn', ICONS.dawn);
         P.icons.register('dayLength', ICONS.dayLength);
         P.icons.register('moonNew', ICONS.moonNew);
