@@ -385,6 +385,75 @@ static void rain_store_tests(void) {
     expect("rain.garbage_unseen", alert_flick_rain_seen(&s, 100, false, 0, 0), 0);
 }
 
+// A flick's snapshot of the big alerts on screen (alert_flick_snap), and what a shrink or the
+// dismissal after it records of it (alert_flick_apply).
+static void snapshot_tests(void) {
+    AlertFlickStore s;
+    memset(&s, 0, sizeof(s));
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+    size_t n = 0;
+    // An Icon alert's two windows, a Keep alert, a timer (no big alert), and an Icon alert no
+    // bar on screen shows.
+    put(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START);
+    put(blob, &n, COUNTDOWN_FLICK_ICON, true, 9, START, START + HOUR);
+    put(blob, &n, COUNTDOWN_FLICK_KEEP, false, 10, START - HOUR, START + 600);
+    put(blob, &n, COUNTDOWN_FLICK_NONE, false, 11, START - HOUR, START);
+    put(blob, &n, COUNTDOWN_FLICK_ICON, false, 12, START - HOUR, START + 900);
+    const uint32_t now = START - 600;
+    AlertFlickSnap snap;
+    alert_flick_snap(&s, blob, n, 0xF, &snap);
+    expect("snap.each_alert_once", snap.n, 2);
+    expect("snap.icon_shrinks", snap.cd[0].shrinks, 1);
+    expect("snap.keep_doesnt", snap.cd[1].shrinks, 0);
+    expect("snap.no_rain", snap.rain, 0);
+    expect("snap.shrinks", alert_flick_snap_shrinks(&snap), 1);
+    // A shrink records Icon for those it shrinks, and nothing for the rest.
+    alert_flick_apply(&s, blob, n, now, &snap, ALERT_ICON);
+    CountdownEntry icon = entry(blob, n, 0);
+    CountdownEntry keep = entry(blob, n, 2);
+    CountdownEntry away = entry(blob, n, 4);
+    expect("shrink.icon", alert_flick_countdown(&s, &icon), ALERT_ICON);
+    expect("shrink.keep_untouched", alert_flick_countdown(&s, &keep), ALERT_FULL);
+    expect("shrink.off_screen_untouched", alert_flick_countdown(&s, &away), ALERT_FULL);
+    // Shrunk, it shrinks no more (a later flick switches), and it is still a big alert.
+    AlertFlickSnap later;
+    alert_flick_snap(&s, blob, n, 0xF, &later);
+    expect("shrunk.no_shrink", alert_flick_snap_shrinks(&later), 0);
+    expect("shrunk.still_big", later.n, 2);
+    // The next flick in a row dismisses every alert of the action's snapshot, the Keep one too.
+    alert_flick_apply(&s, blob, n, now, &snap, ALERT_DISMISSED);
+    expect("dismiss.shrunk_one", alert_flick_countdown(&s, &icon), ALERT_DISMISSED);
+    expect("dismiss.keep_one", alert_flick_countdown(&s, &keep), ALERT_DISMISSED);
+    expect("dismiss.off_screen_shows", alert_flick_countdown(&s, &away), ALERT_FULL);
+    expect("dismiss.skip", (int)alert_flick_skip(&s, blob, n), 0x7);
+    // The rain alert: shrunk where a flick shrinks it, dismissed with the rest.
+    memset(&s, 0, sizeof(s));
+    AlertFlickSnap rain;
+    memset(&rain, 0, sizeof(rain));
+    rain.rain = true;
+    rain.rain_shrinks = true;
+    rain.rain_start = START - 300;
+    rain.rain_end = START + 1200;
+    expect("rain.snap_shrinks", alert_flick_snap_shrinks(&rain), 1);
+    alert_flick_apply(&s, blob, n, now, &rain, ALERT_ICON);
+    expect("rain.shrunk", alert_flick_rain(&s, true), ALERT_ICON);
+    expect("rain.its_spell", (int)s.rain_until, (int)(START + 1200));
+    rain.rain_shrinks = false;
+    expect("rain.keep_no_shrink", alert_flick_snap_shrinks(&rain), 0);
+    memset(&s, 0, sizeof(s));
+    alert_flick_apply(&s, blob, n, now, &rain, ALERT_ICON);
+    expect("rain.keep_untouched", alert_flick_empty(&s), 1);
+    alert_flick_apply(&s, blob, n, now, &rain, ALERT_DISMISSED);
+    expect("rain.dismissed", alert_flick_rain(&s, false), ALERT_DISMISSED);
+    // Past six alerts the rest are left out.
+    n = 0;
+    for (uint32_t i = 0; i <= ALERT_FLICK_COUNTDOWNS; i++) {
+        put(blob, &n, COUNTDOWN_FLICK_KEEP, false, 9, START - HOUR, START + i * 60);
+    }
+    alert_flick_snap(&s, blob, n, 0x7F, &snap);
+    expect("snap.capped", snap.n, ALERT_FLICK_COUNTDOWNS);
+}
+
 int main(void) {
     case_tests();
     edge_tests();
@@ -393,6 +462,7 @@ int main(void) {
     countdown_store_tests();
     countdown_store_full_tests();
     rain_store_tests();
+    snapshot_tests();
     if (s_failures) { printf("alert_flick_test: %d failure(s)\n", s_failures); return 1; }
     printf("alert_flick_test: ok\n");
     return 0;

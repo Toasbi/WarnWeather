@@ -71,11 +71,9 @@ bool alert_flick_prune(AlertFlickStore *s, const uint8_t *blob, size_t len, uint
     return changed;
 }
 
-void alert_flick_set(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
-                     const CountdownEntry *e, AlertState state) {
-    alert_flick_prune(s, blob, len, now);
-    const uint32_t anchor = countdown_anchor(e);
-    int at = find(s, anchor, e->icon);
+// Records `state` for the alert `anchor` and `icon` name, in a store already pruned.
+static void record(AlertFlickStore *s, uint32_t anchor, uint8_t icon, AlertState state) {
+    int at = find(s, anchor, icon);
     if (state == ALERT_FULL) {
         if (at >= 0) { memset(&s->cd[at], 0, sizeof(s->cd[at])); }
         return;
@@ -91,7 +89,54 @@ void alert_flick_set(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32
             if (s->cd[i].anchor < s->cd[at].anchor) { at = i; }
         }
     }
-    s->cd[at] = (AlertFlickRecord) { .anchor = anchor, .icon = e->icon, .state = (uint8_t)state };
+    s->cd[at] = (AlertFlickRecord) { .anchor = anchor, .icon = icon, .state = (uint8_t)state };
+}
+
+void alert_flick_set(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
+                     const CountdownEntry *e, AlertState state) {
+    alert_flick_prune(s, blob, len, now);
+    record(s, countdown_anchor(e), e->icon, state);
+}
+
+void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t entries,
+                      AlertFlickSnap *out) {
+    memset(out, 0, sizeof(*out));
+    size_t off = 0;
+    CountdownEntry e;
+    for (int i = 0; i < 32 && countdown_next(blob, len, &off, &e); i++) {
+        const uint8_t flick = countdown_flick(&e);
+        if (!((entries >> i) & 1u) || flick == COUNTDOWN_FLICK_NONE) { continue; }
+        const uint32_t anchor = countdown_anchor(&e);
+        int k = 0;
+        while (k < out->n && !(out->cd[k].anchor == anchor && out->cd[k].icon == e.icon)) { k++; }
+        if (k == out->n) {
+            if (k == ALERT_FLICK_COUNTDOWNS) { continue; }
+            out->cd[k].anchor = anchor;
+            out->cd[k].icon = e.icon;
+            out->n++;
+        }
+        out->cd[k].shrinks = out->cd[k].shrinks
+            || (flick == COUNTDOWN_FLICK_ICON && alert_flick_countdown(s, &e) == ALERT_FULL);
+    }
+}
+
+bool alert_flick_snap_shrinks(const AlertFlickSnap *snap) {
+    for (int k = 0; k < snap->n; k++) {
+        if (snap->cd[k].shrinks) { return true; }
+    }
+    return snap->rain && snap->rain_shrinks;
+}
+
+void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
+                       const AlertFlickSnap *snap, AlertState state) {
+    alert_flick_prune(s, blob, len, now);
+    const bool all = state == ALERT_DISMISSED;
+    for (int k = 0; k < snap->n; k++) {
+        if (all || snap->cd[k].shrinks) { record(s, snap->cd[k].anchor, snap->cd[k].icon, state); }
+    }
+    if (snap->rain && (all || snap->rain_shrinks)) {
+        alert_flick_rain_set(s, state, now, snap->rain_start, snap->rain_end);
+    }
 }
 
 AlertState alert_flick_rain(const AlertFlickStore *s, bool icon) {

@@ -78,6 +78,36 @@ bool alert_flick_prune(AlertFlickStore *s, const uint8_t *blob, size_t len, uint
 void alert_flick_set(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
                      const CountdownEntry *e, AlertState state);
 
+// The big alerts on screen when a flick acts (alert_flick_snap), which the next flick in a row
+// dismisses, whatever shows by then (windows/layout.h flick_route).
+typedef struct {
+    struct {
+        uint32_t anchor;   // countdown_anchor of its entries
+        uint8_t icon;      // their icon
+        bool shrinks;      // a flick shrinks it: its After a flick Icon, and it shows in full
+    } cd[ALERT_FLICK_COUNTDOWNS];
+    uint8_t n;             // the countdown alerts in cd, each once
+    bool rain;             // the rain alert, of the spell from rain_start to rain_end
+    bool rain_shrinks;     // a flick shrinks it
+    uint32_t rain_start;
+    uint32_t rain_end;
+} AlertFlickSnap;
+
+// The countdown alerts of `entries` (bit i for entry i of the `len` bytes at `blob`: the bars on
+// screen show it, layers/status_row.h status_row_flick_shown) into `out`, each once, and whether
+// a flick shrinks each; no rain alert, which the caller adds. Alerts past ALERT_FLICK_COUNTDOWNS
+// are left out.
+void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t entries,
+                      AlertFlickSnap *out);
+
+// Whether a flick shrinks an alert of the snapshot.
+bool alert_flick_snap_shrinks(const AlertFlickSnap *snap);
+
+// Records `state` for the snapshot's alerts, after a prune: ALERT_ICON for those a flick shrinks,
+// ALERT_DISMISSED for every one.
+void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t now,
+                       const AlertFlickSnap *snap, AlertState state);
+
 // What a flick left of the rain alert, while it is a big alert (its Text look): ICON only while
 // its After a flick is Icon (`icon`), else ALERT_FULL, as for a countdown.
 AlertState alert_flick_rain(const AlertFlickStore *s, bool icon);
