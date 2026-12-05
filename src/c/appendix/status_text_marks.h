@@ -1,0 +1,118 @@
+#pragma once
+
+// Today's high and low's triangles. The phone puts a mark before the high and one before the low
+// in the slot's text (status_line.h STATUS_TEXT_MARK_HIGH and _LOW), and the watch draws a filled
+// triangle in each one's place, pointing up before the high and down before the low. The fonts
+// have no triangle, so the row splits the text at its marks: it measures and draws each run of
+// text between them as it draws any text, and fills each triangle row by row, with no GPath and
+// no heap (status_row.c, emery only: WW_HIGH_LOW, the one watch the phone offers the slot on).
+//
+// Pure and SDK-free, like status_metrics.h, so test/c/status_text_marks_test.c pins the walk and
+// the geometry on the host.
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "status_line.h"
+#include "status_metrics.h"
+
+// Whether byte `c` of a slot's text is one of the marks.
+static inline bool status_text_is_mark(char c) {
+    return c == STATUS_TEXT_MARK_HIGH || c == STATUS_TEXT_MARK_LOW;
+}
+
+// Whether the C string `text` holds a mark: only such a text takes the marks' path, so every
+// other text measures and draws exactly as before.
+static inline bool status_text_has_mark(const char *text) {
+    for (; *text != '\0'; text++) {
+        if (status_text_is_mark(*text)) { return true; }
+    }
+    return false;
+}
+
+// The next piece of `text` from byte `*at`, which it moves past the piece: a mark, whose byte it
+// returns, or a run of text up to the next mark or the end, copied into `run` as a C string (at
+// most `cap` - 1 bytes of it; `cap` > 0), for which it returns 0. -1 at the end of the text.
+static inline int status_text_piece(const char *text, size_t *at, char *run, size_t cap) {
+    size_t i = *at;
+    if (text[i] == '\0') { return -1; }
+    if (status_text_is_mark(text[i])) {
+        *at = i + 1;
+        return (uint8_t)text[i];
+    }
+    size_t n = 0;
+    for (; text[i] != '\0' && !status_text_is_mark(text[i]); i++) {
+        if (n + 1 < cap) { run[n++] = text[i]; }
+    }
+    run[n] = '\0';
+    *at = i;
+    return 0;
+}
+
+// A triangle's rows: a third of the digits' cap height, rounded (status_cap_h): 4 at Gothic 18,
+// 5 at Gothic 24, the two sizes emery's status rows draw in.
+static inline int status_mark_h(int content_h) {
+    return (status_cap_h(content_h) + 1) / 3;
+}
+
+// Its columns: sides at 45 degrees, one column at the tip and two more each row (7 at Gothic 18,
+// 9 at Gothic 24).
+static inline int status_mark_w(int content_h) {
+    return 2 * status_mark_h(content_h) - 1;
+}
+
+// The blank column each side of a triangle, as a glyph's own bearings leave beside its ink.
+#define STATUS_MARK_PAD 1
+// What the row draws in a triangle's place where it no longer fits: the ellipsis (U+2026) the
+// firmware ends a cut text with.
+#define STATUS_MARK_CUT "\xE2\x80\xA6"
+
+// How far a mark moves the pen: its triangle and the blank column each side.
+static inline int status_mark_advance(int content_h) {
+    return status_mark_w(content_h) + 2 * STATUS_MARK_PAD;
+}
+
+// A triangle's top row, below the top of the text's box (graphics_draw_text's): in the middle of
+// the digits' cap box, an odd row of slack going above the triangle pointing up and below the one
+// pointing down, so each one's broad half sits on the cap's centre and its tip points away.
+static inline int status_mark_top(int content_h, bool up) {
+    int slack = status_cap_h(content_h) - status_mark_h(content_h);
+    return status_ink_top(content_h) + (up ? slack / 2 : (slack + 1) / 2);
+}
+
+// A triangle's rows by how far each is from its tip, `k` (0 the tip): where the row is below the
+// triangle's top (the triangle pointing up has its tip on top, the one pointing down at the
+// bottom), its first inked column after the pad, and how many it inks, one at the tip and two
+// more each row, centred under the tip.
+static inline int status_mark_row_y(int content_h, bool up, int k) {
+    return up ? k : status_mark_h(content_h) - 1 - k;
+}
+static inline int status_mark_row_x(int content_h, int k) {
+    return status_mark_h(content_h) - 1 - k;
+}
+static inline int status_mark_row_w(int k) {
+    return 2 * k + 1;
+}
+
+// What the walk does with each piece of a marked text (status_marked_walk): `mark` is the mark's
+// byte, or 0 for a run of text in `run`, and `x` where the pen stands, from the text's left. It
+// answers how far the piece moves the pen (a run: its width, which the watch measures as the
+// firmware measures any text, the sum of its glyphs' advances; a mark: status_mark_advance), or
+// a negative number to end the walk there.
+typedef int (*StatusMarkedPiece)(void *ctx, int mark, const char *run, int x);
+
+// Walks `text`'s pieces left to right, the pen from 0, and returns where it stopped: the text's
+// width, unless a piece ended the walk. `run` is the caller's buffer for the runs (`cap` bytes).
+// The row measures a marked text with it, and draws one (status_row.c marked_piece).
+static inline int status_marked_walk(const char *text, char *run, size_t cap,
+                                     StatusMarkedPiece piece, void *ctx) {
+    int x = 0;
+    size_t at = 0;
+    int mark;
+    while ((mark = status_text_piece(text, &at, run, cap)) >= 0) {
+        int w = piece(ctx, mark, run, x);
+        if (w < 0) { break; }
+        x += w;
+    }
+    return x;
+}

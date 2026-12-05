@@ -82,6 +82,11 @@
   };
   // A TEXT slot's short form rides after this byte (status_line.h STATUS_TEXT_ALT_SEP).
   var ALT_SEP = '\u001f';
+  // Today's high and low puts these before the high and before the low (status_line.h
+  // STATUS_TEXT_MARK_HIGH and _LOW), and the watch draws a triangle in each one's place, pointing
+  // up and pointing down (status_text_marks.h): the Pebble Time 2 only (needsHighLow).
+  var MARK_HIGH = '\u0011';
+  var MARK_LOW = '\u0012';
   // The city's icon byte with the current weather's glyph: the glyph's id with this bit
   // (status_line.h STATUS_ICON_CITY_GLYPH), so the watch keeps the slot the city's.
   var CITY_GLYPH = 0x80;
@@ -893,6 +898,7 @@
 
   var api = {
     KINDS: KINDS, kindHasText: kindHasText, ICONS: ICONS, CAPS: CAPS, ALT_SEP: ALT_SEP, CITY_GLYPH: CITY_GLYPH, LINES: LINES,
+    MARK_HIGH: MARK_HIGH, MARK_LOW: MARK_LOW,
     widenEdges: widenEdges,
     SLOT_POSITIONS: SLOT_POSITIONS,
     EXTRA_LINES: EXTRA_LINES, ALL_LINES: ALL_LINES, lineById: lineById, bakedLines: bakedLines,
