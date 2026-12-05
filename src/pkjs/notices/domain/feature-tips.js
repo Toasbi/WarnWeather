@@ -126,9 +126,9 @@ var TIPS = [
         // (page/weather/weather-sources-schema.js), whose list marks a model that brings no
         // precipitation amount, which the dialog asks a source for (weather-sources-page.js
         // missingAmount). Every watch: the phone fetches. Show me opens the Weather dialog.
-        html: 'The Pollen slot now works with every weather provider. With Open-Meteo as the Provider, ' +
-            'you can select its weather model, such as your country\'s own. On the Setup tab, open ' +
-            'Weather under Data sources and select one under Model.',
+        html: 'To show pollen with any weather provider, set a status bar slot to Pollen. With Open-Meteo ' +
+            'as the Provider, you can also select its weather model, such as your country\'s own. On the ' +
+            'Setup tab, open Weather under Data sources and select one under Model.',
         open: { sheet: 'weatherSources' }
     },
     {

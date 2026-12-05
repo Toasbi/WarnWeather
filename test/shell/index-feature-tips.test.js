@@ -9,6 +9,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { userDataOf } = require('../helpers/settings-url.js');
 const path = require('node:path');
+const featureTips = require('../../src/pkjs/notices/domain/feature-tips.js');
+const { compareSemver } = require('../../src/pkjs/notices/domain/release-notifications.js');
 
 const PKJS_DIR = path.resolve(__dirname, '..', '..', 'src', 'pkjs') + path.sep;
 
@@ -76,7 +78,6 @@ const PLUGINS = { subscribeToSource: () => ({ unsubscribe: () => {} }) };
  * Every tip in the order the card hands them over (feature-tips.test.js pins it), and the rounds
  * it hands them over in, MAX_SHOWN at a time, to a watch and phone that can use every feature.
  */
-const featureTips = require('../../src/pkjs/notices/domain/feature-tips.js');
 const ALL = featureTips.allIds();
 const ROUNDS = [];
 for (let i = 0; i < ALL.length; i += featureTips.MAX_SHOWN) { ROUNDS.push(ALL.slice(i, i + featureTips.MAX_SHOWN)); }
@@ -87,7 +88,6 @@ const EXISTING = { 'clay-settings': JSON.stringify({ provider: 'openmeteo', onbo
  * starts its card at that one, then 3.3.0's weather, watch battery and theme tips, whose rules
  * the tests below check, however many tips later releases put on top.
  */
-const { compareSemver } = require('../../src/pkjs/notices/domain/release-notifications.js');
 const NEWER = featureTips.TIPS.filter((tip) => compareSemver(tip.since, '3.3.0') > 0 && tip.id !== 'pluginValueSlots')
   .map((tip) => tip.id);
 

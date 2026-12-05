@@ -225,6 +225,6 @@
   },
   "3.5.0": {
     "title": "Countdowns, moon phase, and plugin values",
-    "body": "Status bar slots can show countdowns (Pebble Time 2), the moon's phase, and more plugin values. Not on Pebble Classic or Steel. Open the settings to see what's new."
+    "body": "Status bar slots can show countdowns (Pebble Time 2), the moon's phase, and more plugin values, except on Pebble Classic and Steel. Open the settings to see what's new."
   }
 }

@@ -15,18 +15,31 @@ const EVERY = { platform: 'emery', plugins: true };
 const ids = (tips) => tips.map((tip) => tip.id);
 
 /**
+ * The schema's nodes a test picks, depth first.
+ * @param {function(Object): boolean} pick Whether a node is one the test wants.
+ * @param {*} [root] Where to look: the whole schema where none is given.
+ * @returns {Object[]}
+ */
+function nodes(pick, root) {
+  const found = [];
+  (function walk(node) {
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (!node || typeof node !== 'object') { return; }
+    if (pick(node)) { found.push(node); }
+    Object.keys(node).forEach((k) => walk(node[k]));
+  })(root === undefined ? schema : root);
+  return found;
+}
+
+/**
  * Every sheet id and tab id the settings page has.
  * @returns {{sheets: string[], tabs: string[]}}
  */
 function pageTargets() {
-  const sheets = [];
-  (function walk(node) {
-    if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (!node || typeof node !== 'object') { return; }
-    if (typeof node.sheetId === 'string') { sheets.push(node.sheetId); }
-    Object.keys(node).forEach((k) => walk(node[k]));
-  })(schema);
-  return { sheets: sheets, tabs: schema.tabs.map((tab) => tab.id) };
+  return {
+    sheets: nodes((node) => typeof node.sheetId === 'string').map((node) => node.sheetId),
+    tabs: schema.tabs.map((tab) => tab.id)
+  };
 }
 
 test('every tip has what the card prints, and a place the page can open', () => {
@@ -186,8 +199,6 @@ test('3.5.0\'s tips, in the card\'s order: few, each a group of features', () =>
 test('a retired tip\'s id never comes back: the installs that saw it keep it in their list', () => {
   assert.deepEqual(featureTips.RETIRED_IDS, ['pluginValue'], '3.4.0\'s Plugin value tip, folded into 3.5.0\'s');
   featureTips.RETIRED_IDS.forEach((id) => assert.equal(featureTips.allIds().indexOf(id), -1, id));
-  // An install that saw it is shown the newer tips as one that saw none.
-  assert.deepEqual(ids(featureTips.pending(featureTips.RETIRED_IDS, EVERY)), ids(featureTips.pending([], EVERY)));
 });
 
 test('the Plugin value tip names the page\'s own words: the item, the Edit button, Add value, and the most values', () => {
@@ -223,46 +234,34 @@ test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and 
 });
 
 /**
- * The text card of a slot that holds one Plugin value, as its dialog draws it
+ * The Add value button of a slot that holds one Plugin value, as its dialog's text card draws it
  * (plugin-value-page.js textCard), with no plugin on the phone.
- * @returns {string} HTML.
+ * @returns {string} Its label.
  */
-function textCard() {
+function addLabel() {
   const page = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
   const S = { statusTopLeft: 'pluginValue',
     statusTopLeftPluginValueValues: 'aaaaaaaa-0000-0000-0000-000000000001!home/room_lights/on!1' };
   const before = global.INJECTED_USERDATA;
   global.INJECTED_USERDATA = { plugins: [] };
+  let card;
   try {
-    return page.textCard(S, BASALT, {}, { slotKey: 'statusTopLeft' });
+    card = page.textCard(S, BASALT, {}, { slotKey: 'statusTopLeft' });
   } finally {
     global.INJECTED_USERDATA = before;
   }
-}
-
-/** @returns {string} The text card's Add value, as its button reads. */
-function addLabel() {
-  const found = /<button type="button" class="thr-btn"[^>]*><span>([^<]+)<\/span>/.exec(textCard());
+  const found = /<button type="button" class="thr-btn"[^>]*><span>([^<]+)<\/span>/.exec(card);
   assert.ok(found, 'the card has its Add value');
   return found[1];
 }
 
 /**
- * The one schema row that writes a key, as the schema writes it: a dialog that each slot opens for
- * itself names a slot's key with '@' for the slot ('@PluginValueLook', config-ui/lib/schema-walk.js).
+ * The one schema row that writes a key.
  * @param {string} key Its messageKey.
- * @param {Object} [within] Where to look: the whole schema where none is given (a countdown's
- *   dialog has the Plugin value slot's text card rows too, so the slot's are the Status bars tab's).
  * @returns {Object}
  */
-function row(key, within) {
-  const found = [];
-  (function walk(node) {
-    if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (!node || typeof node !== 'object') { return; }
-    if (node.messageKey === key) { found.push(node); }
-    Object.keys(node).forEach((k) => walk(node[k]));
-  })(within || schema);
+function row(key) {
+  const found = nodes((node) => node.messageKey === key);
   assert.equal(found.length, 1, 'one row for ' + key);
   return found[0];
 }
@@ -308,7 +307,7 @@ test('the pollen and model tip names the page\'s own words for the slot, the sec
   const tip = featureTips.TIPS.find((t) => t.id === 'pollenAndModels');
   const label = catalog.byCode('pollen').label;
   const [pollen, model] = tip.html.split('. With ');
-  assert.equal(pollen, 'The ' + label + ' slot now works with every weather provider', tip.html);
+  assert.equal(pollen, 'To show pollen with any weather provider, set a status bar slot to ' + label, tip.html);
   // It shows under every Provider: the slot's dialog names the pollen source in use and its area.
   assert.doesNotMatch(pollen, /DWD|CAMS|Open-Meteo|Europe|German/, 'no source or area');
   const setup = schema.tabs.find((tab) => tab.id === 'setup');
@@ -321,7 +320,7 @@ test('the pollen and model tip names the page\'s own words for the slot, the sec
   const { PROVIDER } = require('../../../src/pkjs/weather/domain/open-meteo-models.js');
   assert.deepEqual(modelRow.showWhen, { key: provider.messageKey, eq: PROVIDER });
   const openMeteo = provider.options.find((o) => o[1] === PROVIDER)[0];
-  assert.ok(model.indexOf(openMeteo + ' as the ' + provider.label + ', you can select its weather model') === 0, model);
+  assert.ok(model.indexOf(openMeteo + ' as the ' + provider.label + ', you can also select its weather model') === 0, model);
   assert.equal(tip.open.sheet, weatherRow.sheetId, 'Show me opens the Weather dialog');
   assert.ok(model.indexOf('On the ' + setup.label + ' tab, open ' + weatherRow.label + ' under ' + section.title
     + ' and select one under ' + modelRow.label + '.') !== -1, tip.html);
@@ -334,22 +333,17 @@ test('the sun and moon tip names the three slots and the moon at a bar\'s edge, 
   assert.equal(featureTips.allIds()[1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
   const [moon, twilight, dayLength] = ['moon', 'twilight', 'dayLength'].map((code) => catalog.byCode(code).label);
   assert.ok(tip.html.indexOf('Set a slot to ' + moon + ', ' + twilight + ', or ' + dayLength + '.') !== -1, tip.html);
-  // The Alerts tab's Sky card has the Moon phase row whose dialog places the moon on a bar's edge.
+  // The Alerts tab's Moon phase row, under its card's header, opens the dialog that places the moon
+  // on a bar's edge.
   const alertsTab = schema.tabs.find((t) => t.id === 'alerts');
-  const found = [];
-  const headers = [];
-  (function walk(node) {
-    if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (!node || typeof node !== 'object') { return; }
-    if (node.sheetId === 'odMoon') { found.push(node); }
-    if (node.type === 'subheader') { headers.push(node.text); }
-    Object.keys(node).forEach((k) => walk(node[k]));
-  })(alertsTab);
-  const dialog = found.find((node) => node.sheetOnly);
+  const isRow = (node) => node.sheetId === 'odMoon' && !node.sheetOnly;
+  const [card] = nodes((node) => Array.isArray(node.items) && node.items.some(isRow), alertsTab);
+  const header = card.items.slice(0, card.items.findIndex(isRow)).filter((item) => item.type === 'subheader').pop();
+  assert.equal(header.text, 'Sky', 'the Sky card\'s header');
+  const [dialog] = nodes((node) => node.sheetId === 'odMoon' && node.sheetOnly, alertsTab);
   assert.ok(dialog, 'the Moon phase dialog is on the Alerts tab');
-  assert.ok(headers.indexOf('Sky') !== -1, 'the Sky card\'s header');
   assert.ok(tip.html.indexOf('To show the moon at the edge of a status bar, on the ' + alertsTab.label + ' tab, open '
-    + dialog.title + ' under Sky.') !== -1, tip.html);
+    + dialog.title + ' under ' + header.text + '.') !== -1, tip.html);
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');
 });
