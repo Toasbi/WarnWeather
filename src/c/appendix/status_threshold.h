@@ -52,8 +52,9 @@
 //                       weather condition's bold mode (kind 20, the first kind past
 //                       the full bold area; THRESH_CONDITION_BOLD_SHIFT). Bits 5-6:
 //                       the Plugin value's (kind 21, the second;
-//                       THRESH_PLUGIN_VALUE_BOLD_SHIFT). Bit 7 reserved (DWD
-//                       official-warning flags later) — written 0.
+//                       THRESH_PLUGIN_VALUE_BOLD_SHIFT). Bit 7: the rain alert's
+//                       text prints bold (THRESH_RAIN_BOLD_BIT; the phone writes
+//                       what Bold values and the Rain alert's Bold row decide).
 //                       Which METRIC alerts are active never
 //                       rides here: the phone bakes the placed, active ones into
 //                       their own weather tuple (ALERT_ENTRIES_UINT8, encoding in
@@ -61,7 +62,9 @@
 //      [35]             the Battery item (THRESH_BATTERY_OFFSET): bits 0-5 the
 //                       warn level in % (valid 5..30; 0 or out of range reads
 //                       as 10), bit 6 its Look (0 icon, 1 icon + value), bit 7
-//                       reserved 0. The phone writes the level already on the
+//                       its value prints bold (THRESH_BATTERY_BOLD_BIT; the phone
+//                       writes what Bold values and the Battery alert's Bold row
+//                       decide). The phone writes the level already on the
 //                       platform's step (5s on emery, 10/20/30 elsewhere), so the
 //                       watch uses it verbatim and never rounds.
 //      [36 + (k >> 2)]  warn look (ThreshWarnLook) per PAIRED kind, 2 bits at
@@ -305,6 +308,20 @@ int status_threshold_rain_display(const uint8_t blob[THRESH_SETTINGS_BYTES]);
 // make-room ladder.
 bool status_threshold_rain_replaces(const uint8_t blob[THRESH_SETTINGS_BYTES]);
 
+// Bit 7 of the alerts byte: the rain alert's text prints bold. The phone writes the
+// effective value (Bold values All sets it, Off clears it, Each takes the Rain alert's
+// Bold row), so the watch reads no master; a blob from before the bit reads 0.
+#define THRESH_RAIN_BOLD_BIT 0x80u
+_Static_assert((THRESH_RAIN_BOLD_BIT & (THRESH_RAIN_REPLACE_BIT | 3u
+                                        | (3u << THRESH_CONDITION_BOLD_SHIFT)
+                                        | (3u << THRESH_PLUGIN_VALUE_BOLD_SHIFT))) == 0,
+               "the rain alert's bold bit overlaps another field of the alerts byte");
+
+// Whether the rain alert's text prints bold.
+static inline bool status_threshold_rain_bold(const uint8_t blob[THRESH_SETTINGS_BYTES]) {
+    return (blob[THRESH_ALERTS_OFFSET] & THRESH_RAIN_BOLD_BIT) != 0;
+}
+
 // The box a paired kind draws at the WARN level (a goal kind's "close"), for its
 // status slot and its alert icon. The danger level is always filled.
 typedef enum {
@@ -398,6 +415,18 @@ static inline bool status_threshold_battery_low(int charge, int level) {
 // The Battery item's Look: true for Icon + value ("8%" beside the icon), false for
 // the icon alone.
 bool status_threshold_battery_value(const uint8_t blob[THRESH_SETTINGS_BYTES]);
+
+// Bit 7 of the Battery byte: the Battery item's value prints bold, as the phone decided
+// it (Bold values, then the Battery alert's Bold row); a blob from before the bit reads 0.
+#define THRESH_BATTERY_BOLD_BIT 0x80u
+_Static_assert((THRESH_BATTERY_BOLD_BIT
+                & (THRESH_BATTERY_LEVEL_MASK | THRESH_BATTERY_VALUE_BIT)) == 0,
+               "the battery's bold bit overlaps its level or its Look");
+
+// Whether the Battery item's value prints bold.
+static inline bool status_threshold_battery_bold(const uint8_t blob[THRESH_SETTINGS_BYTES]) {
+    return (blob[THRESH_BATTERY_OFFSET] & THRESH_BATTERY_BOLD_BIT) != 0;
+}
 
 // What a highlighted cell of `kind` draws at `level` — ONE decision for both draw
 // paths, so a status slot and the alert icon of its kind cannot disagree at the same

@@ -198,11 +198,12 @@ static int collect(StatusOnDemandState *s, int bar, const uint8_t blob[THRESH_SC
 
 // The active item's text on `lane` into `buf` ("" = none), and the font it prints in:
 // the Battery's "8%" with the Look Icon + value (off with the values), the rain
-// alert's text or its minutes (alert_set_rain_text), a metric entry's
+// alert's text or its minutes (alert_set_rain_text), each bold when its bit in the blob
+// says so (status_threshold_battery_bold, status_threshold_rain_bold), a metric entry's
 // alert_set_lane — its value inside tomorrow's mark, in bold when its look says so
 // (danger, warn per the kind's Bold mode, 'Always') — and the Moon phase's tomorrow mark,
 // on every lane: a mark is no value. Bluetooth, Quiet time and Sleep have no text; the
-// rain text and the mark never bold.
+// mark never bolds.
 static GFont item_text(const StatusOnDemandState *s, int item, int lane,
                        const StatusOnDemandEnv *env, char *buf, size_t cap) {
     buf[0] = '\0';
@@ -211,13 +212,13 @@ static GFont item_text(const StatusOnDemandState *s, int item, int lane,
     od_lane_look(s->rain_display, lane, &rd, &values);
     if (item == OD_BATTERY) {
         if (s->battery_value && values) { snprintf(buf, cap, "%d%%", s->charge); }
-        return env->fonts[0];
+        return env->fonts[status_threshold_battery_bold(env->blob)];
     }
     if (item == OD_RAIN) {
         if (rd != THRESH_RAIN_DISPLAY_ICON) {
             alert_set_rain_text(&s->rain, rd == THRESH_RAIN_DISPLAY_MINUTES, buf, cap);
         }
-        return env->fonts[0];
+        return env->fonts[status_threshold_rain_bold(env->blob)];
     }
     if (item == OD_MOON) {
         // The mark alone: an entry of the moon's day with no value bytes.

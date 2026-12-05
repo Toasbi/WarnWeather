@@ -92,6 +92,14 @@ static void on_demand_default_tests(void) {
     blob[THRESH_BATTERY_OFFSET] = 0x55;
     expect("defaults.full_reads_level", battery_level_of(blob, THRESH_SETTINGS_BYTES), 21);
     expect("defaults.full_reads_value", battery_value_of(blob, THRESH_SETTINGS_BYTES), 1);
+    // The bold bits as a full blob holds them; a shorter one prints both plain, though
+    // load() fills the scratch with 0xA5, bit 7 set, before each pass.
+    blob[THRESH_BATTERY_OFFSET] |= THRESH_BATTERY_BOLD_BIT;
+    blob[THRESH_ALERTS_OFFSET] = THRESH_RAIN_BOLD_BIT;
+    expect("defaults.full_reads_battery_bold", battery_bold_of(blob, THRESH_SETTINGS_BYTES), 1);
+    expect("defaults.full_reads_rain_bold", rain_bold_of(blob, THRESH_SETTINGS_BYTES), 1);
+    blob[THRESH_BATTERY_OFFSET] = 0x55;
+    blob[THRESH_ALERTS_OFFSET] = 0;
     int lens[] = { THRESH_SETTINGS_BYTES_PRE_ALERTS, THRESH_SETTINGS_BYTES_PRE_KIND16,
                    THRESH_SETTINGS_BYTES_PRE_BOLD, 47, 38, 35, 27, 0, -1 };
     for (size_t i = 0; i < sizeof(lens) / sizeof(lens[0]); i++) {
@@ -104,10 +112,13 @@ static void on_demand_default_tests(void) {
         expect("defaults.battery_level", battery_level_of(blob, lens[i]),
                THRESH_BATTERY_LEVEL_DEFAULT);
         expect("defaults.battery_icon", battery_value_of(blob, lens[i]), 0);
+        // Each of these lengths leaves bytes 34 and 35 to normalize, which writes them plain.
+        expect("defaults.battery_plain", battery_bold_of(blob, lens[i]), 0);
+        expect("defaults.rain_plain", rain_bold_of(blob, lens[i]), 0);
     }
 }
 
-// The Battery byte [35]: bits 0-5 the warn level, bit 6 the Look, bit 7 reserved.
+// The Battery byte [35]: bits 0-5 the warn level, bit 6 the Look, bit 7 its value's bold.
 // The watch uses a level in 5..30 verbatim — the phone already put it on the
 // platform's step — and reads 0 and anything out of range as 10.
 static void battery_byte_tests(void) {
@@ -129,17 +140,26 @@ static void battery_byte_tests(void) {
         blob[THRESH_BATTERY_OFFSET] = (uint8_t)bad[i];
         expect("battery.out_of_range", battery_level_of(blob, n), 10);
     }
-    // The Look bit and the reserved bit 7 stay out of the level.
+    // The Look bit and the bold bit stay out of the level and out of each other.
+    expect("battery.bold_pinned", THRESH_BATTERY_BOLD_BIT, 0x80);
+    expect("battery.zero_plain", battery_bold_of(blob, n), 0);
     blob[THRESH_BATTERY_OFFSET] = (uint8_t)(THRESH_BATTERY_VALUE_BIT | 20);
     expect("battery.value_level", battery_level_of(blob, n), 20);
     expect("battery.value", battery_value_of(blob, n), 1);
-    blob[THRESH_BATTERY_OFFSET] = (uint8_t)(0x80 | 25);
-    expect("battery.bit7_level", battery_level_of(blob, n), 25);
-    expect("battery.bit7_icon", battery_value_of(blob, n), 0);
-    // The rain look next door never leaks in.
+    expect("battery.value_plain", battery_bold_of(blob, n), 0);
+    blob[THRESH_BATTERY_OFFSET] = (uint8_t)(THRESH_BATTERY_BOLD_BIT | 25);
+    expect("battery.bold_level", battery_level_of(blob, n), 25);
+    expect("battery.bold_icon", battery_value_of(blob, n), 0);
+    expect("battery.bold", battery_bold_of(blob, n), 1);
+    blob[THRESH_BATTERY_OFFSET] = (uint8_t)(THRESH_BATTERY_BOLD_BIT | THRESH_BATTERY_VALUE_BIT | 5);
+    expect("battery.bold_value_level", battery_level_of(blob, n), 5);
+    expect("battery.bold_value", battery_value_of(blob, n), 1);
+    expect("battery.bold_with_value", battery_bold_of(blob, n), 1);
+    // The rain byte next door never leaks in, its bold bit included.
     blob[THRESH_BATTERY_OFFSET] = 30;
     blob[THRESH_ALERTS_OFFSET] = 0xFF;
     expect("battery.rain_no_alias", battery_level_of(blob, n), 30);
+    expect("battery.rain_bold_no_alias", battery_bold_of(blob, n), 0);
     // The item is active AT the level, not only below it.
     expect("battery.low_below", status_threshold_battery_low(9, 10), 1);
     expect("battery.low_at", status_threshold_battery_low(10, 10), 1);
@@ -149,8 +169,8 @@ static void battery_byte_tests(void) {
 }
 
 // The alerts byte [34]: bits 0-1 the rain look, bit 2 the Rain alert's "Replaces the slot",
-// bits 3-7 reserved. Neither reads the other's bits, and a blob from before the bit (0
-// there) keeps the make-room ladder.
+// bits 3-6 two kinds' bold cells, bit 7 the rain text's bold. Neither reads the other's
+// bits, and a blob from before the bit (0 there) keeps the make-room ladder.
 static void rain_replaces_tests(void) {
     uint8_t blob[THRESH_SETTINGS_BYTES];
     memset(blob, 0, sizeof(blob));
@@ -164,10 +184,35 @@ static void rain_replaces_tests(void) {
         expect("replace.keeps_rain_look", status_threshold_rain_display(blob),
                look == 3 ? THRESH_RAIN_DISPLAY_TEXT : look);
     }
-    // The reserved bits and the Battery byte next door never turn it on.
+    // The other bits and the Battery byte next door never turn it on.
     blob[THRESH_ALERTS_OFFSET] = (uint8_t)(0xFF & ~THRESH_RAIN_REPLACE_BIT);
     blob[THRESH_BATTERY_OFFSET] = 0xFF;
     expect("replace.reserved_no_alias", status_threshold_rain_replaces(blob), 0);
+}
+
+// Bit 7 of the alerts byte: the rain text prints bold. It reads alone, the look, the
+// replace bit and the two bold cells beside it never turn it on or off, and the Battery
+// byte's own bit 7 is the Battery's.
+static void rain_bold_tests(void) {
+    uint8_t blob[THRESH_SETTINGS_BYTES];
+    memset(blob, 0, sizeof(blob));
+    expect("rain_bold.bit_pinned", THRESH_RAIN_BOLD_BIT, 0x80);
+    expect("rain_bold.default_plain", status_threshold_rain_bold(blob), 0);
+    blob[THRESH_ALERTS_OFFSET] = THRESH_RAIN_BOLD_BIT;
+    expect("rain_bold.on", status_threshold_rain_bold(blob), 1);
+    expect("rain_bold.keeps_text", status_threshold_rain_display(blob), THRESH_RAIN_DISPLAY_TEXT);
+    expect("rain_bold.keeps_replace_off", status_threshold_rain_replaces(blob), 0);
+    blob[THRESH_ALERTS_OFFSET] = (uint8_t)(~THRESH_RAIN_BOLD_BIT & 0xFF);
+    expect("rain_bold.neighbours_plain", status_threshold_rain_bold(blob), 0);
+    blob[THRESH_ALERTS_OFFSET] =
+        (uint8_t)(THRESH_RAIN_BOLD_BIT | THRESH_RAIN_REPLACE_BIT | THRESH_RAIN_DISPLAY_MINUTES);
+    expect("rain_bold.with_neighbours", status_threshold_rain_bold(blob), 1);
+    expect("rain_bold.keeps_minutes", status_threshold_rain_display(blob),
+           THRESH_RAIN_DISPLAY_MINUTES);
+    expect("rain_bold.keeps_replace", status_threshold_rain_replaces(blob), 1);
+    blob[THRESH_ALERTS_OFFSET] = 0;
+    blob[THRESH_BATTERY_OFFSET] = 0xFF;
+    expect("rain_bold.battery_no_alias", status_threshold_rain_bold(blob), 0);
 }
 
 #if defined(PBL_PLATFORM_EMERY)
@@ -233,6 +278,7 @@ int main(void) {
     on_demand_default_tests();
     battery_byte_tests();
     rain_replaces_tests();
+    rain_bold_tests();
     if (s_failures) { printf("%d failure(s)\n", s_failures); return 1; }
     printf("status_threshold_on_demand_test OK\n");
     return 0;

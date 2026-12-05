@@ -105,6 +105,14 @@ static inline int battery_value_of(const uint8_t *blob, int len) {
     return status_threshold_battery_value(load(blob, len));
 }
 
+static inline int battery_bold_of(const uint8_t *blob, int len) {
+    return status_threshold_battery_bold(load(blob, len));
+}
+
+static inline int rain_bold_of(const uint8_t *blob, int len) {
+    return status_threshold_rain_bold(load(blob, len));
+}
+
 // A health pair in the blob: kind's warn and danger thresholds, LE u16.
 static inline void set_pair(uint8_t *blob, int kind, int warn, int danger) {
     int off = THRESH_HEALTH_OFFSET + 4 * (kind - THRESH_STEPS);

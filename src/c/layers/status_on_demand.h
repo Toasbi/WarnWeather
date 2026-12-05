@@ -45,7 +45,8 @@
 // highlighted slot of its kind at the entry's level (status_threshold_look) — the
 // kind's warn look at WARN (none, outline or fill), filled at DANGER with the glyph
 // and text legible over the fill; on B&W the escalation is polarity. A metric value
-// follows its kind's bold ladder at the entry's level; the rain text never bolds. A
+// follows its kind's bold ladder at the entry's level; the rain text and the Battery's
+// value bold by their own bits (status_threshold_rain_bold, _battery_bold). A
 // TOMORROW entry carries the alert's mark around its value ("»8", "8*"), which
 // outlasts the values-off lane, so a tomorrow alert never reads as today's.
 //
