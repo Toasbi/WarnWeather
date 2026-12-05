@@ -152,7 +152,11 @@ var scheduler = createChannelScheduler({
     checkForUpdate: onSchedulerTick,
     clearClayCache: outbox.clearClayCache,
     clearWeatherCaches: outbox.clearWeatherCaches,
-    clearNoticeOnWatch: function () { outbox.sendWeather({ NOTICE_TEXT: '' }); },
+    // OK on a notice's warning took its line off: the watch shows the line still due, if any
+    // (another notice's, a `whenStale` one only once the forecast is stale), else none.
+    clearNoticeOnWatch: function () {
+        outbox.sendWeather({ NOTICE_TEXT: notices.watchText(createFetchCycle.watchMayShowForecast(Date.now())) });
+    },
     // Auto theme switch: null while off (the scheduler then never flip-sends);
     // the tick compares this across minutes and resends Clay on a change.
     effectiveThemeId: function () {

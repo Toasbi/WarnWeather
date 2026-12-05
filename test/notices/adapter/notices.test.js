@@ -75,6 +75,17 @@ test('watchText returns newest error watch, else empty', function () {
   assert.strictEqual(notices.watchText(), 'API key error');
 });
 
+test('watchText holds a whenStale line back while the watch may still show its forecast', function () {
+  global.localStorage.clear();
+  notices.add({ key: 'auth', type: 'error', watch: 'API key error', html: 'e', since: 1 });
+  notices.add({ key: 'location', type: 'error', watch: 'No location access', whenStale: true, html: 'l', since: 2 });
+  assert.strictEqual(notices.watchText(true), 'API key error', 'the newest line due on a fresh forecast');
+  assert.strictEqual(notices.watchText(false), 'No location access', 'a stale forecast shows the newest');
+  assert.strictEqual(notices.watchText(), 'No location access');
+  notices.clearWatch('auth');
+  assert.strictEqual(notices.watchText(true), '', 'none due while the forecast is fresh');
+});
+
 test('noticeForFailure classifies auth/ratelimit/other', function () {
   var auth = notices.noticeForFailure({ stage: 'provider_data', code: 'owm_status_401' }, 'OpenWeatherMap', 500);
   assert.strictEqual(auth.key, 'auth');
