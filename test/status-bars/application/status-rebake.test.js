@@ -341,6 +341,58 @@ test('Today\'s high and low re-bakes to the new day\'s pair at midnight; a night
   assert.equal(statusRebake.onTick(), false, 'nothing goes out inside the window');
 });
 
+test('the Night battery saver\'s window opening sends Today\'s high and low once: tomorrow\'s pair, marked', () => {
+  const { decodeLine } = require('../../helpers/status-line-bytes.js');
+  storage = {};
+  let now = nov(28, 20, 0);
+  const sends = [];
+  let settings = { statusTopMid: 'highLow', temperatureUnits: 'c', sleepNightEnabled: true, sleepStartHour: '22',
+    sleepEndHour: '7' };
+  // Today 21 / 11 °C, tomorrow 18 / 6, as day-peaks.js sends them.
+  const payload = { CITY: 'Bonn', TEMP_DAY_RANGE: { today: [69.8, 51.8], tomorrow: [64.4, 42.8],
+    ends: [nov(29, 0, 0) / 1000, nov(30, 0, 0) / 1000] } };
+  const shown = (status) => decodeLine(status.STATUS_LINE_3_UINT8)[1].text.split('\u001f')[0];
+  const opts = { getSettings: () => settings, sendWeather: (p) => sends.push(p), now: () => now };
+  const reasons = sendReasons(() => {
+    statusRebake.init(withHost(opts));
+    statusRebake.rememberBakeInputs(payload, BASALT, new Date(now));   // the evening's fetch
+    now = nov(28, 21, 59);
+    assert.equal(statusRebake.onTick(false), false, 'before the window');
+    now = nov(28, 22, 0);
+    assert.equal(statusRebake.onTick(false), true, 'the window opens: one bake, sent inside it');
+    now = nov(28, 22, 1);
+    assert.equal(statusRebake.onTick(false), false, 'once');
+    now = nov(29, 0, 0);
+    assert.equal(statusRebake.onTick(false), false, 'midnight waits for the window\'s end');
+  });
+  assert.equal(sends.length, 1);
+  assert.equal(shown(sends[0]), '»18°/6°', 'tomorrow\'s pair, marked, shows through the night');
+  assert.deepEqual(reasons, ['saver']);
+  // A fetch in flight as it opens bakes the night itself; one that fails leaves the bake to the next tick.
+  now = nov(28, 21, 59);
+  statusRebake.init(withHost(opts));
+  statusRebake.rememberBakeInputs(payload, BASALT, new Date(now));
+  statusRebake.onTick(false);
+  now = nov(28, 22, 0);
+  assert.equal(statusRebake.onTick(true), false);
+  now = nov(28, 22, 1);
+  assert.equal(statusRebake.onTick(false), true);
+  assert.equal(sends.length, 2);
+  // A PKJS that starts inside the window has seen no opening; nor does one without the slot send.
+  now = nov(28, 22, 30);
+  statusRebake.init(withHost(opts));
+  statusRebake.rememberBakeInputs(payload, BASALT, new Date(now));
+  assert.equal(statusRebake.onTick(false), false);
+  settings = Object.assign({}, settings, { statusTopMid: 'city' });
+  now = nov(28, 21, 59);
+  statusRebake.init(withHost(opts));
+  statusRebake.rememberBakeInputs(payload, BASALT, new Date(now));
+  statusRebake.onTick(false);
+  now = nov(28, 22, 0);
+  assert.equal(statusRebake.onTick(false), false, 'no High and low slot: nothing to send at the opening');
+  assert.equal(sends.length, 2);
+});
+
 test('the battery saver: a sky turn inside its window waits for the window\'s end', () => {
   storage = {};
   let now = nov(28, 20, 0);
@@ -407,6 +459,31 @@ test('after a restart the first tick counts as the sky\'s bake; the next turn re
   now = nov(30, 0, 0);
   assert.equal(statusRebake.onTick(), true, 'the next midnight turns it');
   assert.equal(sends.length, 1);
+});
+
+test('after a restart past midnight the first tick turns Today\'s high and low to the new day\'s pair', () => {
+  const { decodeLine } = require('../../helpers/status-line-bytes.js');
+  storage = {};
+  let now = nov(28, 20, 0);
+  const sends = [];
+  const settings = { statusTopMid: 'highLow', temperatureUnits: 'c' };
+  // Today 21 / 11 °C, tomorrow 18 / 6, as day-peaks.js sends them.
+  const payload = { CITY: 'Bonn', TEMP_DAY_RANGE: { today: [69.8, 51.8], tomorrow: [64.4, 42.8],
+    ends: [nov(29, 0, 0) / 1000, nov(30, 0, 0) / 1000] } };
+  const shown = (status) => decodeLine(status.STATUS_LINE_3_UINT8)[1].text.split('\u001f')[0];
+  const opts = { getSettings: () => settings, sendWeather: (p) => sends.push(p), now: () => now };
+  statusRebake.init(withHost(opts));
+  statusRebake.rememberBakeInputs(payload, BASALT);
+  now = nov(28, 23, 0);
+  statusRebake.init(withHost(opts));   // PKJS restarted before midnight: the turn waits for it
+  assert.equal(statusRebake.onTick(), false);
+  now = nov(29, 0, 30);
+  statusRebake.init(withHost(opts));   // ...and was down over it: the watch shows the 28th's pair
+  assert.equal(statusRebake.onTick(true), false, 'a fetch in flight bakes the new day itself');
+  assert.equal(statusRebake.onTick(false), true, 'one that failed leaves it to the next tick');
+  assert.equal(sends.length, 1);
+  assert.equal(shown(sends[0]), '18°/6°', 'the new day\'s pair');
+  assert.equal(statusRebake.onTick(false), false, 'once');
 });
 
 test('the scheduler\'s minute tick runs the re-bake\'s, told whether a fetch is in flight', () => {

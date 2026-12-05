@@ -9901,6 +9901,12 @@
             "introNotes": [
               {
                 "text": "On the day you add this slot, install WarnWeather, or travel, the high and low cover only the hours since then."
+              },
+              {
+                "showWhen": {
+                  "when": "saverPastMidnight"
+                },
+                "text": "Your Battery saver hours run past midnight, so from their start the slot shows tomorrow's high and low with <b>»</b>, like <b>»18°/6°</b>."
               }
             ],
             "pinBlock": "statusBarsPreview"

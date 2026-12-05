@@ -136,7 +136,9 @@ function anchorIndex(hours, nowEpoch) {
  * the current wall-clock hour and slices forward. Units are already
  * correct (server-side FAHRENHEIT/KILOMETERS_PER_HOUR), precProbability is
  * already [0,1], and prec is already mm/h, so every field passes through. A
- * missing/non-numeric optional field collapses to 0 (getPayload renders 0).
+ * missing/non-numeric optional field collapses to 0 (getPayload renders 0), but for the
+ * chance of precipitation, which is null, as Met.no's: the graph draws it as 0, the Chance of
+ * precipitation slot as unknown (buildPayload).
  * The weather condition now is now.condition.
  *
  * @param {Object} json Parsed GraphQL response ({data:{weatherByPoint:...}}).
@@ -170,7 +172,7 @@ function mapResponse(json, nowEpoch, want) {
     for (i = 0; i < count; i += 1) {
         hr = hours[anchor + i];
         tempTrend.push(typeof hr.temperature === 'number' ? hr.temperature : 0);
-        precipTrend.push(typeof hr.precProbability === 'number' ? hr.precProbability : 0);
+        precipTrend.push(typeof hr.precProbability === 'number' ? hr.precProbability : null);
         rainTrend.push(typeof hr.prec === 'number' ? hr.prec : 0);
         // Server-side °F like temperature; a missing hour falls back to the
         // mapped temp so the series stays numeric. No humidityTrend on purpose

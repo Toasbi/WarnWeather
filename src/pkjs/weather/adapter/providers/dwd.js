@@ -342,7 +342,11 @@ function mapForecast(provider, hourly, observed) {
     var current = observed || currentFromHour(slots[0], fetchFeels);
     var mapped = {
         tempTrend: slots.map(function(e) { return celsiusToFahrenheit(e.temperature); }),
-        precipTrend: following.map(function(e) { return e ? e.precipitation_probability / 100 : 0; }),
+        // An hour Brightsky names no chance for is null, as Met.no's: the graph draws it as 0,
+        // the Chance of precipitation slot as unknown (buildPayload).
+        precipTrend: following.map(function(e) {
+            return e && typeof e.precipitation_probability === 'number' ? e.precipitation_probability / 100 : null;
+        }),
         rainTrend: following.map(function(e) { return e ? e.precipitation : 0; }),
         windTrend: slots.map(function(e) { return e.wind_speed || 0; }), // Brightsky wind_speed is km/h
         gustTrend: following.map(function(e) { return (e && e.wind_gust_speed) || 0; }), // Brightsky wind_gust_speed is km/h

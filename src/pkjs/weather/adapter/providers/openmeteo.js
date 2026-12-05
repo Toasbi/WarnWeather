@@ -79,17 +79,18 @@ function cloudSlice(hourly, anchor, end) {
  * bucket instead: the first boundary at or after the slot's end. An hourly chance (a step of 1)
  * is its own block: slot i reads the bucket one ahead, as the rain does. A block whose boundary
  * is past the response keeps the one-bucket-ahead value, and a short series stays short so
- * hasValidData still rejects it.
+ * hasValidData still rejects it. A last slot whose bucket is past the response has no chance
+ * (null), as an hour the model sends none for: the slot prints --, never 0 %.
  *
  * @param {Array} series hourly.precipitation_probability.
  * @param {Array.<number>} times hourly.time (epoch seconds, GMT hours).
  * @param {number} anchor Index of slot 0's bucket.
  * @param {number} hours The window's slots (mapResponse's count).
  * @param {number} stepHours The hours one value of the chance covers: 3, or 1.
- * @returns {Array} Up to `hours` chances in %.
+ * @returns {Array} Up to `hours` chances in %, null where there is none.
  */
 function chanceBlockSlice(series, times, anchor, hours, stepHours) {
-    var out = precedingHourSlice(series, anchor, times.length, 0, hours);
+    var out = precedingHourSlice(series, anchor, times.length, null, hours);
     var step = stepHours * HOUR_SECONDS;
     var at = {};
     var i;
@@ -112,14 +113,15 @@ function chanceBlockSlice(series, times, anchor, hours, stepHours) {
  * The chance of a window from startTime on, as a fraction: the hourly block that holds it (the
  * main answer's, or the ECMWF chance request's for a model that has none) read by its model's
  * step. An answer with no chance for any of the window's hours holds none: read as it is, it
- * would say 0 % all day.
+ * would say 0 % all day. An hour without one in a window that holds some is null, as Met.no's:
+ * the graph draws it as 0, the Chance of precipitation slot as unknown (buildPayload).
  *
  * @param {Object} hourly An answer's hourly block, its time and precipitation_probability arrays.
  * @param {number} startTime The window's first hour, epoch seconds.
  * @param {number} count The window's slots.
  * @param {number} stepHours The hours one value of the chance covers (chanceBlockSlice).
- * @returns {?number[]} Up to `count` chances, 0..1; null when the answer holds none for the
- *   window.
+ * @returns {?Array.<?number>} Up to `count` chances, 0..1, null for an hour without one; null when
+ *   the answer holds none for the window.
  */
 function chanceSlice(hourly, startTime, count, stepHours) {
     var series = hourly.precipitation_probability;
@@ -128,7 +130,7 @@ function chanceSlice(hourly, startTime, count, stepHours) {
         return null;
     }
     return chanceBlockSlice(series, hourly.time, anchor, count, stepHours).map(function(p) {
-        return p / 100;
+        return typeof p === 'number' ? p / 100 : null;
     });
 }
 
@@ -199,12 +201,12 @@ function hasChanceArrays(hourly) {
  * @param {{model: (string|undefined), chance: (?Object|undefined)}} [ask] What the request
  *   was for: `model`, the weather model (the default when absent); `chance`, the parsed
  *   answer of ECMWF's chance request, for a model that has no chance (asksChance).
- * @returns {{tempTrend: number[], precipTrend: number[], rainTrend: number[], windTrend: number[], gustTrend: number[], pressureTrend: number[], cloudTrend: number[], currentCloud: ?number, startTime: number, currentTemp: number, currentHumidity: ?number, currentCondition: ?string}|null}
+ * @returns {{tempTrend: number[], precipTrend: Array.<?number>, rainTrend: number[], windTrend: number[], gustTrend: number[], pressureTrend: number[], cloudTrend: number[], currentCloud: ?number, startTime: number, currentTemp: number, currentHumidity: ?number, currentCondition: ?string}|null}
  *   Mapped fields, or null when the response is malformed, has fewer than
  *   FORECAST_HOURS hours with a temperature at/after the current hour, or holds no
  *   chance for them. (The last slot's preceding-hour values sit in the bucket
- *   after the window; a response without it reads that slot as dry — see
- *   precedingHourSlice.)
+ *   after the window; a response without it reads that slot as dry, with no
+ *   chance — see precedingHourSlice.)
  */
 function mapResponse(json, nowEpoch, hours, ask) {
     var model = openMeteoModels.modelRow(ask && ask.model);

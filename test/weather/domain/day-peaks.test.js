@@ -57,6 +57,26 @@ test('merge starts afresh for another provider, another place, a gap, or another
   assert.deepEqual(record.merge({ junk: true }, SRC, [9], at(15, 10)).v, [90], 'garbage: ignored');
 });
 
+test('a record keeps the place it began at: a trip in steps shorter than the radius still starts a new one', () => {
+  // UV's radius is 0.5°: fetches 0.3° apart, each a short move from the last one.
+  const old = record.merge(null, SRC, [1, 2, 3, 4, 5, 6], at(15, 6));
+  const north = (deg) => Object.assign({}, SRC, { lat: SRC.lat + deg });
+  const first = record.merge(old, north(0.3), [9], at(15, 7));
+  assert.deepEqual(first.v, [10, 90], '0.3° on: the same place');
+  assert.deepEqual([first.lat, first.lon], [SRC.lat, SRC.lon], 'the record keeps the place it began at');
+  const second = record.merge(first, north(0.6), [8], at(15, 8));
+  assert.deepEqual(second.v, [80], '0.6° from where it began, though 0.3° from the last fetch: a new record');
+  assert.deepEqual([second.lat, second.lon], [SRC.lat + 0.6, SRC.lon], 'which begins here');
+  // The day-max records of wind, gusts and air quality run on the same rule at their 0.1°.
+  const WIND = Object.assign({ degrees: 0.1, scale: 1 }, SRC, { id: 'wind' });
+  const east = (deg) => Object.assign({}, WIND, { lon: SRC.lon + deg });
+  const windOld = record.merge(null, WIND, [10, 12, 14], at(15, 6));
+  const windFirst = record.merge(windOld, east(0.06), [20], at(15, 7));
+  assert.deepEqual(windFirst.v, [10, 20], '0.06° on: the same place');
+  assert.deepEqual(record.merge(windFirst, east(0.12), [30], at(15, 8)).v, [30],
+    '0.12° from where it began: a new record');
+});
+
 test('earlierPeak: today\'s earlier hours back to the last one below the peak held', () => {
   // 00:00-04:00 = 0, 6, 4, 5, 5; the fetch at 05:00 holds the rest of the day's peak.
   const r = record.merge(record.merge(null, SRC, [0, 6, 4, 5, 5, 4], at(15, 0)), SRC, [3], at(15, 5));

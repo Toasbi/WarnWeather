@@ -231,9 +231,9 @@ function forecastOf(run, target, done) {
 /**
  * The parts, in order: each part's readings are laid on the anchor by time (forecast-model.js
  * adoptReadings) from its provider's forecast, which the feeds already name. A reading that
- * could not be laid on stays the anchor's, its feed the anchor's provider: every reading of a
- * part whose forecast failed, and the hourly series of one whose hours do not line up with the
- * anchor's, which is the recovered failure.
+ * could not be laid on stays the anchor's, all of it, its feed the anchor's provider: every
+ * reading of a part whose forecast failed, and every reading with hours (its value of the moment
+ * too) of one whose hours do not line up with the anchor's, which is the recovered failure.
  * @param {Object} run The fetch (fetchSources).
  * @param {Array<{provider: string, readings: string[]}>} parts sourcePlan.partSteps().
  * @param {Function} done Called once every part has run.
@@ -243,11 +243,12 @@ function layParts(run, parts, done) {
     inTurn(parts, function (part, next) {
         forecastOf(run, run.ports.providerFor(part.provider), function (forecast, stepFailure) {
             recover(run, stepFailure);
-            var keys = providerReadings.keysOf(part.readings);
-            var laid = forecast ? forecastModel.adoptReadings(run.anchor, forecast, keys) : [];
-            if (forecast && laid.length < keys.length) { recover(run, failure(part.provider + '_hours_misaligned')); }
+            var laid = forecast ? forecastModel.adoptReadings(run.anchor, forecast, part.readings) : [];
+            if (forecast && laid.length < part.readings.length) {
+                recover(run, failure(part.provider + '_hours_misaligned'));
+            }
             part.readings.forEach(function (reading) {
-                if (laid.indexOf(providerReadings.keyOf(reading)) === -1) { run.anchor.feeds[reading] = run.anchor.id; }
+                if (laid.indexOf(reading) === -1) { run.anchor.feeds[reading] = run.anchor.id; }
             });
             next();
         });
@@ -275,8 +276,7 @@ function fill(run, fills, done) {
             next();
         }
         var inHand = run.forecasts[step.provider];
-        var keys = providerReadings.keysOf(step.readings);
-        if (inHand && forecastModel.adoptReadings(run.anchor, inHand, keys).length === keys.length) {
+        if (inHand && forecastModel.adoptReadings(run.anchor, inHand, step.readings).length === step.readings.length) {
             brought();
             return;
         }

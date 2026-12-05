@@ -13,6 +13,7 @@ var dayPeaks = require('./day-peaks.js');
 var feelsLike = require('./feels-like.js');
 var hourlyWindow = require('./hourly-window.js');
 var condition = require('./condition.js');
+var providerReadings = require('./provider-readings.js');
 var isFiniteNumber = feelsLike.isFiniteNumber;
 
 // The series that become wire trends (forecast-series.js): the hours a payload carries
@@ -51,8 +52,9 @@ function buildPayload(forecast, nowEpoch) {
     var temps = forecast.tempTrend.slice(0, numEntries).map(function(temperature) {
         return Math.round(temperature);
     });
-    // An hour without a chance (Met.no outside the Nordics) draws as 0; the Chance of
-    // precipitation slot reads CURRENT_RAIN_CHANCE, which keeps it unknown.
+    // An hour without a chance (Met.no outside the Nordics, a gap in another provider's)
+    // draws as 0; the Chance of precipitation slot reads CURRENT_RAIN_CHANCE, which keeps it
+    // unknown.
     var precips = forecast.precipTrend.slice(0, numEntries).map(function(probability) {
         return isFiniteNumber(probability) ? Math.round(probability * 100) : 0;
     });
@@ -334,24 +336,29 @@ function hourShift(fromStart, toStart) {
 }
 
 /**
- * Lay some of another provider's forecast on this one, hour by hour: each hourly series from
- * the hour `target` starts at (its startTime) on, the values of the moment as they are (a
+ * Lay some of another provider's readings on this forecast, hour by hour: each hourly series
+ * from the hour `target` starts at (its startTime) on, the values of the moment as they are (a
  * reading pick: weather/application/fetch-sources.js). A series that starts earlier loses its first
  * hours and comes up as much shorter; the payload carries the fewest hours a drawn series
- * holds (payloadEntries). Where the two do not line up (`source` starting after `target`, or
- * off its hour grid) only the values of the moment are laid on, since they have no hours.
+ * holds (payloadEntries). A reading is laid on whole, every key of it (provider-readings.js
+ * keysOf), or not at all: where the two do not line up (`source` starting after `target`, or
+ * off its hour grid) only the readings of the moment are, since they have no hours, and one
+ * with hours keeps `target`'s value of the moment too (the cloud cover's nowKey), so the feed
+ * that names its source names where all of it came from.
  *
- * @param {Object} target The forecast the keys land on (reads startTime).
+ * @param {Object} target The forecast the readings land on (reads startTime).
  * @param {Object} source The forecast they come from (reads startTime).
- * @param {string[]} keys Adopted keys (provider-readings.js keysOf); one `source` lacks is
+ * @param {string[]} readings provider-readings.js READINGS ids; a key of theirs `source` lacks is
  *   left off `target` too.
- * @returns {string[]} The keys laid on: all of them where the two line up, else those that are
+ * @returns {string[]} The readings laid on: all of them where the two line up, else those with
  *   no hourly series.
  */
-function adoptReadings(target, source, keys) {
+function adoptReadings(target, source, readings) {
     var shift = hourShift(source.startTime, target.startTime);
-    var laid = shift === null ? keys.filter(function (key) { return HOURLY_KEYS.indexOf(key) === -1; }) : keys;
-    laid.forEach(function (key) {
+    var laid = shift === null ? readings.filter(function (reading) {
+        return providerReadings.keysOf(reading).every(function (key) { return HOURLY_KEYS.indexOf(key) === -1; });
+    }) : readings;
+    providerReadings.keysOf(laid).forEach(function (key) {
         if (!hasKey(source, key)) {
             delete target[key];
             return;

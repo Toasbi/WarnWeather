@@ -534,7 +534,9 @@ notification after an update).
 The night window (`sleepStartHour` to `sleepEndHour`) in which the phone fetches no weather and
 sends the watch no phone-battery updates and no sunrise or sunset re-bakes, so the Bluetooth
 link stays quiet; what it held back goes out once the window ends, with the fetch due then
-when there is one. A countdown alert's check On a schedule waits instead for the first moment of
+when there is one. While a Today's high and low slot shows, the status goes out once as the
+window opens, since it shows until the window ends: tomorrow's pair, marked with », where the
+window runs past midnight. A countdown alert's check On a schedule waits instead for the first moment of
 its own hours that is outside the window or at which the countdown shows. The watch is told
 through `IS_SLEEPING`. It shares the Nighttime card's hours with the night theme and the
 backlight dim, but owns its own pair.
@@ -567,8 +569,10 @@ per reading, for one feed around one place (`src/pkjs/weather/domain/day-peaks.j
 the wind's, the gusts' and AQI's tell a slot's day max whether today's peak is ahead, running
 or behind. The temperature's gives today's high and low the hours the forecast no longer
 holds, and the temperatures seen now today; it is the place's, whatever feed brought it, and a
-commute keeps it. A missing hour (install day, a trip) narrows the range to the hours known.
-Each is kept only while a slot shows it or its alert is placed.
+commute keeps it. A record keeps the place it began at, so a trip ends it once it has gone
+the record's radius from there, in steps or at once. A missing hour (install day, a trip)
+narrows the range to the hours known. Each is kept only while a slot shows it or its alert is
+placed.
 _Avoid_: history, past weather.
 
 **Graph style**:

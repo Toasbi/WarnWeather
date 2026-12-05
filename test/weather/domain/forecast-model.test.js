@@ -50,13 +50,12 @@ test('adoptReadings lays another forecast\'s readings on hour by hour, the value
   const fm = require('../../../src/pkjs/weather/domain/forecast-model.js');
   const target = { startTime: 10 * H, windTrend: [1, 1, 1], gustTrend: [2, 2, 2], currentCondition: 'clear' };
   const source = { startTime: 9 * H, windTrend: [10, 11, 12, 13], gustTrend: [20, 21, 22, 23], currentCondition: 'rain' };
-  assert.deepEqual(fm.adoptReadings(target, source, ['windTrend', 'gustTrend', 'currentCondition']),
-    ['windTrend', 'gustTrend', 'currentCondition']);
+  assert.deepEqual(fm.adoptReadings(target, source, ['wind', 'gust', 'condition']), ['wind', 'gust', 'condition']);
   assert.deepEqual(target.windTrend, [11, 12, 13], 'from the hour the target starts at');
   assert.deepEqual(target.gustTrend, [21, 22, 23]);
   assert.equal(target.currentCondition, 'rain');
   const same = { startTime: 10 * H, dewTrend: [] };
-  assert.deepEqual(fm.adoptReadings(same, { startTime: 10 * H, dewTrend: [5, 6] }, ['dewTrend']), ['dewTrend']);
+  assert.deepEqual(fm.adoptReadings(same, { startTime: 10 * H, dewTrend: [5, 6] }, ['dew']), ['dew']);
   assert.deepEqual(same.dewTrend, [5, 6]);
 });
 
@@ -65,19 +64,33 @@ test('adoptReadings lays only the values of the moment on where the hours do not
   const fm = require('../../../src/pkjs/weather/domain/forecast-model.js');
   const target = { startTime: 10 * H, windTrend: [1], currentTemp: 50 };
   assert.deepEqual(fm.adoptReadings(target, { startTime: 11 * H, windTrend: [9], currentTemp: 60 },
-    ['windTrend', 'currentTemp']), ['currentTemp'], 'a source that starts later');
+    ['wind', 'currentTemp']), ['currentTemp'], 'a source that starts later');
   assert.equal(target.currentTemp, 60, 'the temperature now needs no hours');
-  assert.deepEqual(fm.adoptReadings(target, { startTime: 10 * H - 1800, windTrend: [9] }, ['windTrend']), [],
+  assert.deepEqual(fm.adoptReadings(target, { startTime: 10 * H - 1800, windTrend: [9] }, ['wind']), [],
     'off the hour grid');
   assert.deepEqual(target.windTrend, [1], 'left as it was');
+});
+
+test('adoptReadings lays a reading whole or not at all: misaligned hours keep its value of the moment too', () => {
+  const H = 3600;
+  const fm = require('../../../src/pkjs/weather/domain/forecast-model.js');
+  const target = { startTime: 10 * H, cloudTrend: [40], currentCloud: 40, currentHumidity: 50 };
+  const source = { startTime: 11 * H, cloudTrend: [90], currentCloud: 90, currentHumidity: 80 };
+  assert.deepEqual(fm.adoptReadings(target, source, ['humidity', 'cloud']), ['humidity'],
+    'the cloud cover has hours, so it is not laid on');
+  assert.deepEqual([target.cloudTrend, target.currentCloud], [[40], 40], 'neither its hours nor its value now');
+  assert.equal(target.currentHumidity, 80, 'the humidity now has no hours');
+  const lined = { startTime: 11 * H, cloudTrend: [40], currentCloud: 40 };
+  assert.deepEqual(fm.adoptReadings(lined, source, ['cloud']), ['cloud']);
+  assert.deepEqual([lined.cloudTrend, lined.currentCloud], [[90], 90], 'lined up: all of it');
 });
 
 test('adoptReadings drops a key the source lacks', () => {
   const H = 3600;
   const fm = require('../../../src/pkjs/weather/domain/forecast-model.js');
-  const lacking = { startTime: 10 * H, sunTimes: [{ type: 'sunrise', at: 1 }] };
-  assert.deepEqual(fm.adoptReadings(lacking, { startTime: 10 * H }, ['sunTimes']), ['sunTimes']);
-  assert.equal(Object.prototype.hasOwnProperty.call(lacking, 'sunTimes'), false);
+  const lacking = { startTime: 10 * H, dewTrend: [5] };
+  assert.deepEqual(fm.adoptReadings(lacking, { startTime: 10 * H }, ['dew']), ['dew']);
+  assert.equal(Object.prototype.hasOwnProperty.call(lacking, 'dewTrend'), false);
 });
 
 test('the hours from one start to another: whole hours on, else none', () => {
