@@ -311,12 +311,11 @@ Plug, Phone, Calendar, Tide, the six countdown icons (Pomodoro, Flag, Plane, Tra
 Parcel) and the other slots' own drawings (the weather's, the sun's and the moon's, Health's)
 stay the same (`plugin-values.js` ICON_FORMS, iconId). On a countdown alert's card, an icon that
 turns follows the countdown rather than a value: on while it runs, off while it is paused. Its
-Icon look takes any of the 48 icons, which shows alone while the countdown does. The
-first value of an empty slot starts it on the Look and the icon
-WarnWeather picks for that value (Supported value), and where all of a slot's values are
-Supported values, its Bold waits under More options (`plugin-value-page.js` quickSetup). Telemetry
-records how many slots, values and plugins, the Looks, the icons and the formats, never a
-plugin, a value or the user's words. Not on aplite, and only where the Pebble app runs plugins.
+Icon look takes any of the 48 icons, which shows alone while the countdown does. The first value
+of an empty slot starts it on the Look and the icon WarnWeather picks for that value (Supported
+value). Telemetry records how many slots, values and plugins, the Looks, the icons and the formats,
+never a plugin, a value or the user's words. Not on aplite, and only where the Pebble app runs
+plugins.
 _Avoid_: custom slot; complication, which is one of the user's in the Pebble app.
 
 **Supported value**:
@@ -438,29 +437,17 @@ member (`status_short_text.h`), and the settings page's pictures swap in the sam
 the condition's code alone, and it cuts the date.
 _Avoid_: abbreviation.
 
-**Bold values**:
-The one setting over every Bold row, the first card on the Status bars tab and on the Alerts tab
-(`level-rows-schema.js` boldValuesSection; one setting, `statusBoldAll`): Off, Each (the default)
-or All. Each leaves every slot and alert to the Bold row in its dialog: a weather alert's is its
-slot's (one ladder bolds both), and the rain, Battery and countdown alerts have their own. All
-prints every slot and alert in heavier text, Off none, but a danger level or a
-reached goal; both mute the Bold rows and change none of them (`status-thresholds.js` printsBold,
-`status-wire.js` buildSettingsBlob). The watch reads no Bold values: the phone sends each bit as it
-decides. Not on aplite.
-_Avoid_: master bold, Per slot (its old label), All status bars (its old card).
-
-**Bold row**:
-The Bold setting at the end of a status slot's or an alert's dialog: whether its text prints in
-bold. Bold values Off and All mute every Bold row.
-
-Some slots share one: a slot kind's, with the items that take its Bold (`status-line-catalog.js`
-boldKind, boldSharers). The watch picks a text slot's Bold by its glyph (`status_threshold.c`), so
-an item with no Bold of its own takes the Bold of the kind its glyph belongs to: Day length and the
-Moon phase take Sunrise/sunset's, Today's high and low the Temperature's (the thermometer), Humidity
-the Dew point's (the droplets), and the Precipitation amount the Weather condition's (its rain
-cloud). The row sits in each of their dialogs, one setting, and its hint names every slot it applies
-to (`schema.js` sharedBoldRow). Not on aplite.
-_Avoid_: shared Bold, linked bold, bold group.
+**Bold all values**:
+The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`,
+off by default; the owner, 5 Dec: all bold, or off). On, every value the status bars and the alerts
+print shows in bold. Off, a value prints bold once it reaches its warn level (for a goal, once you
+get close), as by default before: in a slot while its Alert highlighting or Goals switch is on, and
+next to an alert's icon. The phone packs it into every kind's bold cell and the rain, Battery and
+countdown alerts' bold bits (`status-thresholds.js` boldAll, `status-wire.js` buildSettingsBlob);
+the watch reads no setting of its own. No slot or alert has a Bold row of its own since 3.5.0: a
+migration turned Bold values' All on, and its Off and Each off. Not on aplite.
+_Avoid_: Bold values (its old name, with Off, Each and All), Bold row (each slot's and alert's own,
+retired), master bold.
 
 **Sun and moon slots**:
 The status slots the phone works out from the clock and the place, with no weather fetch
@@ -468,8 +455,7 @@ The status slots the phone works out from the clock and the place, with no weath
 Both (dawn, sunrise, sunset and dusk in turn, each until it passes); Day length, today's time
 from sunrise to sunset; and Moon phase, tonight's phase by its name, how much of the moon is lit
 or the day of the next full moon, from the date alone. South of the equator the moon's picture is
-mirrored, as the moon looks there. They share the Sunrise/sunset slot's Bold. Not on aplite, where
-Sunrise/sunset has no Shows.
+mirrored, as the moon looks there. Not on aplite, where Sunrise/sunset has no Shows.
 _Avoid_: sky slots, in what users read; twilight, the code's name for Dawn and dusk.
 
 **Shows (Sunrise/sunset)**:
