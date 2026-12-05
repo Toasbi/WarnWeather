@@ -379,21 +379,29 @@ test('the night pause: the evening\'s fetch brings the small hours\' low', () =>
   assert.deepEqual(fetchAt(p, 31, { temps: TEMPS }).TEMP_DAY_RANGE, [18, 9], 'without it, from 07:00 on');
 });
 
-test('another feed or a missing morning narrows the range to the hours known', () => {
+test('the temperature record is the place\'s: a commute or another feed keeps it', () => {
   const p = Object.assign(new WeatherProvider(), { id: 'openmeteo' });
   fetchAt(p, 0, { temps: TEMPS });
   fetchAt(p, 12, { temps: TEMPS });
+  assert.deepEqual(fetchAt(p, 16, { temps: TEMPS, lat: SRC.lat + 0.3 }).TEMP_DAY_RANGE, [21.2, 8],
+    'a commute of 30 km keeps the morning\'s low');
+  // A temperature source that fails once falls back to the Provider's feed, and another
+  // Provider brings its own: the same air, so the morning stays.
   p.id = 'metno';
-  assert.deepEqual(fetchAt(p, 16, { temps: TEMPS }).TEMP_DAY_RANGE, [20, 11],
-    'another provider\'s morning says nothing of this one\'s');
-  // First fetched at 10:10 (install day, a move): 10:00-15:00 come from the record, the
+  assert.deepEqual(fetchAt(p, 17, { temps: TEMPS }).TEMP_DAY_RANGE, [21.2, 8], 'another feed keeps it');
+  p.id = 'openmeteo';
+  assert.deepEqual(fetchAt(p, 18, { temps: TEMPS }).TEMP_DAY_RANGE, [21.2, 8], 'and the first one\'s again');
+  assert.equal(JSON.parse(store[KEYS.TEMP_DAY_RECORD_KEY]).t, at(15, 0), 'one record since midnight');
+  assert.deepEqual(fetchAt(p, 19, { temps: TEMPS, lat: SRC.lat + 0.6 }).TEMP_DAY_RANGE, [15, 11],
+    'another region is another place: from 19:00 on');
+});
+
+test('a missing morning narrows the range to the hours known', () => {
+  // First fetched at 10:10 (install day, a trip): 10:00-15:00 come from the record, the
   // night before is unknown and leaves the low out.
-  Object.keys(store).forEach((k) => { delete store[k]; });
   const q = Object.assign(new WeatherProvider(), { id: 'openmeteo' });
   fetchAt(q, 10, { temps: TEMPS });
   assert.deepEqual(fetchAt(q, 16, { temps: TEMPS }).TEMP_DAY_RANGE, [21.2, 11]);
-  assert.deepEqual(fetchAt(q, 16, { temps: TEMPS, lat: SRC.lat + 0.2 }).TEMP_DAY_RANGE, [20, 11],
-    'a move of 20 km is another place: the temperature changes over a few km');
 });
 
 test('a temperature record that cannot be read never fails the fetch: the range is the rest of today\'s', () => {

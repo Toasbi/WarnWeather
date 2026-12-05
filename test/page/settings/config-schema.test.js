@@ -3077,8 +3077,7 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
   const notes = (code) => (sheetById(DIALOGS[code][0]).introNotes || []).map((n) => n.showWhen || null);
   assert.deepEqual(notes('highLow'), [null], 'the high and low\'s one note, always');
   assert.equal(sheetById('threshHighLow').introNotes[0].text, 'Your phone keeps the hours that have passed, so on '
-    + 'the day you install WarnWeather, travel, or change the weather provider, the high and low count only the hours '
-    + 'from then on.');
+    + 'the day you install WarnWeather or travel, the high and low count only the hours from then on.');
   assert.deepEqual(notes('humidity'), [{ when: 'weatherFeed', args: { reading: 'humidity', provider: '' } },
     { when: 'weatherFeed', args: { reading: 'humidity', provider: 'dwd' } }]);
   assert.deepEqual(notes('rainAmount'), [{ when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } }]);

@@ -5,9 +5,10 @@
 // (merge/earlierPeak/load/save, below), and the *_DAY_PEAKS triples a payload
 // carries (recall + addToPayload). The provider only calls in.
 //
-// Today's high and low (TEMP_RANGE, the High and low slot) keeps the temperature's
-// record by the same rule, and reads both ends of the day off it (earlierRange,
-// dayRange): the hours already begun from the record, the rest from the forecast.
+// Today's high and low (TEMP_RANGE, the Today's high and low slot) keeps the
+// temperature's record by the same rule, and reads both ends of the day off it
+// (earlierRange, dayRange): the hours already begun from the record, the rest from
+// the forecast. Its record is the place's, whatever feed brought it (recordId).
 //
 // The record: the forecast for the hours of today that have already begun,
 // kept across fetches, one per metric. The UV slot is the worked example
@@ -259,9 +260,11 @@ var METRICS = [
 
 // Today's high and low, a row of its own: it judges no peak (no triple) and needs
 // no longer request, since a forecast's own hours reach today's midnight. The
-// temperature, in tenths of °F, around a place as near as the wind's: it changes
-// over a few km (a valley, a hill).
-var TEMP_RANGE = { code: 'highLow', series: 'tempTrend', scale: 10, degrees: 0.1, reading: 'temperature',
+// temperature, in tenths of °F, around a place as wide as UV's (SAME_PLACE_DEGREES):
+// a commute keeps the morning's low. And kept by place alone (`byPlace`, recordId):
+// every feed's temperature is the same air, so a temperature source that fails once,
+// or another Provider, keeps the hours already begun.
+var TEMP_RANGE = { code: 'highLow', series: 'tempTrend', scale: 10, byPlace: true, reading: 'temperature',
     storageKey: storageKeys.TEMP_DAY_RECORD_KEY };
 
 /**
@@ -298,6 +301,18 @@ function feedOf(provider, metric) {
 }
 
 /**
+ * What a row's record is keyed by besides the place: its feed (feedOf), or for a
+ * row kept by place alone (TEMP_RANGE's `byPlace`) its code, which every feed shares.
+ *
+ * @param {Object} provider The fetching provider.
+ * @param {Object} row A METRICS row, or TEMP_RANGE.
+ * @returns {?string} null for a metric with no feed (feedOf).
+ */
+function recordId(provider, row) {
+    return row.byPlace ? row.code : feedOf(provider, row);
+}
+
+/**
  * Whether this fetch keeps a row's record: a slot shows it (or its alert is
  * on), and the provider sourced its series (and feed).
  *
@@ -308,7 +323,7 @@ function feedOf(provider, metric) {
 function keeps(provider, row) {
     var series = provider[row.series];
     return wanted(provider, row.code) && Boolean(series && series.length)
-        && Boolean(feedOf(provider, row)) && typeof provider.startTime === 'number';
+        && Boolean(recordId(provider, row)) && typeof provider.startTime === 'number';
 }
 
 /**
@@ -350,7 +365,7 @@ function recall(provider, lat, lon, nowEpoch, load) {
      * @returns {void}
      */
     function read(row, readEarlier) {
-        var source = { id: feedOf(provider, row), lat: Number(lat), lon: Number(lon),
+        var source = { id: recordId(provider, row), lat: Number(lat), lon: Number(lon),
             degrees: row.degrees, scale: row.scale };
         try {
             var record = merge(load(row.storageKey), source, provider[row.series], provider.startTime, nowEpoch);
