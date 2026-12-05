@@ -792,14 +792,36 @@
 
     /**
      * What a slot that holds values draws now (app-slots.js drawnOf), of the reading each of its
-     * values shows now (readingsOf).
+     * values shows now (readingsOf); for an app slot that reads its item's whole list, of that list
+     * (listReading).
      * @param {Object} S Settings.
      * @param {Object} slot The slot (app-slots.js slotOf).
      * @param {number} now Now, in epoch milliseconds.
      * @returns {{slot: Object, readings: Array<?Object>}}
      */
     function drawnNow(S, slot, now) {
-        return appSlots.drawnOf(slot, readingsOf(S, slot, now));
+        var reads = appSlots.readsOf(S, '', slot);
+        var list = reads.length === 1 && reads[0].source && reads[0].source.list ? reads[0].source : null;
+        return appSlots.drawnOf(slot, list ? [listReading(list, now)] : readingsOf(S, slot, now), S, now);
+    }
+
+    /**
+     * The reading of a source that reads its item's whole list (plugin-values.js sourceOf list: the
+     * Next event's): its entries as the phone keeps them (plugin-value-reads.js keptList), from the
+     * page's read of its item where there is one (pageRead), else the value read last of the source
+     * (userData.pluginValues) while it shows (plugin-values.js shownFrom).
+     * @param {Object} source The source.
+     * @param {number} now Now, in epoch milliseconds.
+     * @returns {?Object} The reading, with its list; null for none.
+     */
+    function listReading(source, now) {
+        var read = pageRead(source);
+        if (read && read.instances) {
+            return { list: read.instances.slice(0, pluginValues.LIST_MOST).map(function (one) {
+                return { id: one.id, values: one.values };
+            }) };
+        }
+        return pluginValues.shownFrom(ownValue(userData().pluginValues, source.key), source, undefined, now);
     }
 
     // The page's own reads of a plugin's item (readItem), by the item's key (plugin-values.js
@@ -3131,7 +3153,8 @@
     var api = { addOwner: addOwner, holdsCard: holdsCard, owned: owned, MISSING: MISSING, agoText: agoText,
         drawAgain: drawAgain, userData: userData, listed: listed, pluginOf: pluginOf, emptyWhy: emptyWhy,
         pageRead: pageRead, readItem: readItem, entriesOf: entriesOf, exactEntry: exactEntry, exactOf: exactOf,
-        namesOf: namesOf, readLine: readLine, readingOf: readingOf, drawnNow: drawnNow, ordinal: ordinal,
+        namesOf: namesOf, readLine: readLine, readingOf: readingOf, drawnNow: drawnNow, listReading: listReading,
+        ordinal: ordinal,
         everyOptions: everyOptions, EVERY_LABELS: EVERY_LABELS, NONE_SHOWN: NONE_SHOWN, BOLD_HINTS: BOLD_HINTS,
         fitSlot: fitSlot, MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,

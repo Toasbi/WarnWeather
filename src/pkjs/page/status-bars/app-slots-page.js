@@ -17,7 +17,11 @@
 // A slot that holds an app with no values of it (just picked) takes the app's start (app-slots.js
 // startOf) at the next render, so its rows show what it shows (settle). Its Updates row, page-only,
 // shows the app's plugin's choice, one for every slot (plugin-value-slots.js EVERY_KEY), the app's
-// where none is set (app-slots.js everyDefault).
+// where none is set (app-slots.js everyDefault). So do the Next event's rows (Time window, While
+// it's on, Calendars, All-day events), each one setting for every Next event slot (next-event.js
+// KEYS). An app the Pebble app has built in (the Calendar) is always there; one that reads its
+// item's whole list is read whole (app-slots.js listSourceOf), and its chips show each choice with
+// the readings the app picks for them (app-slots.js APPS sample: the event still to start).
 //
 // The words of every app's card are here, written once with the app's name for APP: they ride the
 // page's URL (test/settings/adapter/settings-url-budget.test.js). Another app's data (an entry's
@@ -37,6 +41,7 @@
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
     var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
     var appSlots = node ? require('../../status-bars/domain/app-slots.js') : window.AppSlots;
+    var nextEvent = node ? require('../../status-bars/domain/next-event.js') : window.NextEvent;
     var valueCards = node ? require('./value-cards.js') : window.ValueCards;
     var pvPage = node ? require('./plugin-value-page.js') : window.PluginValuePage;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
@@ -75,13 +80,36 @@
 
     /**
      * Each app's own words, by its slot's item code: what its slot is for, as the note without
-     * the app says it (purpose), a sentence after its Updates hint (updates, '' for none), and the
-     * value the Decimals hint names (decimals).
-     * @type {Object<string, {purpose: string, updates: string, decimals: string}>}
+     * the app says it (purpose), a sentence after its Updates hint (updates, '' for none), the
+     * value the Decimals hint names (decimals), a sentence after the Show row's hint (show), and
+     * the Show row's hint while nothing it reads gives its chips a reading (none: the next event's).
+     * @type {Object<string, {purpose: string, updates: string, decimals: string, show: string,
+     *   none: string}>}
      */
     var WORDS = {
+        nextEvent: { purpose: 'To show your next event here', updates: '', decimals: '',
+            show: ' A long name is cut, so the time stays whole as it counts down.',
+            none: 'Each choice as your watch shows it, once an event is coming up.' },
         stock: { purpose: 'To show share prices here', updates: 'A price shows as of the last read.',
-            decimals: 'today\'s change' }
+            decimals: 'today\'s change', show: '', none: '' }
+    };
+
+    // The Next event's rows (app-slots-schema.js nextEventRows; next-event.js): their choices by
+    // their names, and their hints, HTML. Calendars lists All, then the calendars the Calendar's
+    // events come from (calendarOptions).
+    var EVENT_CHOICES = {
+        window: [['30 minutes', '30'], ['1 hour', '60'], ['2 hours', '120'], ['3 hours', '180'], ['6 hours', '360'],
+            ['12 hours', '720'], ['Today', 'today', { desc: 'Events that start before midnight' }], ['24 hours', '1440'],
+            ['2 days', '2880'], ['1 week', '10080'], ['Any time', 'any', { desc: 'Your next event, however far off' }]],
+        whileOn: [['Time left', 'left'], ['End time', 'end'], ['Next event', 'next']],
+        allDay: [['Skip', 'skip'], ['Show', 'show']]
+    };
+    var EVENT_HINTS = {
+        window: 'Events that start later than this don\'t show, and the slot stays empty until one does.',
+        whileOn: 'Time left shows <b>Dentist 12\' left</b>. Next event skips to the one after it.',
+        calendars: 'To show only one calendar\'s events, select it.',
+        allDay: 'Select Show to fill the slot with an all-day event\'s name on its day, while no other event is in '
+            + 'the time window.'
     };
 
     /**
@@ -109,7 +137,25 @@
      */
     function wordsOf(code) {
         return Object.prototype.hasOwnProperty.call(WORDS, code) ? WORDS[code]
-            : { purpose: 'To show its values here', updates: '', decimals: 'the value' };
+            : { purpose: 'To show its values here', updates: '', decimals: 'the value', show: '', none: '' };
+    }
+
+    /**
+     * @param {Object} app An app (app-slots.js APPS).
+     * @returns {boolean} Whether the Pebble app has it built in (plugin-values.js isBuiltIn: the
+     *   Calendar), so it is always on the phone.
+     */
+    function builtIn(app) {
+        return app.plugins.some(function (plugin) { return pluginValues.isBuiltIn(plugin.uuid); });
+    }
+
+    /**
+     * @param {Object} app An app (app-slots.js APPS). @param {Object} slot Its slot (app-slots.js slotOf).
+     * @returns {?Object} The source the page reads its item by: the whole list for an app that reads
+     *   it (app-slots.js listSourceOf), else the slot's first value's.
+     */
+    function sourceOfApp(app, slot) {
+        return app.list ? appSlots.listSourceOf(app) : pluginSlots.sourceOfValue(slot.values[0]);
     }
 
     /**
@@ -126,7 +172,7 @@
      *   page asked as it opened, plugin-value-page.js loadPlugins), none of them the app's.
      */
     function missing(app) {
-        return Array.isArray(pvPage.userData().plugins) && !listedHere(app);
+        return Array.isArray(pvPage.userData().plugins) && !listedHere(app) && !builtIn(app);
     }
 
     /**
@@ -263,15 +309,19 @@
      */
     function showPart(S, slot, app, choice, waits, cap, now) {
         var named = 0;
+        var list = app.list ? pvPage.listReading(appSlots.listSourceOf(app), now) : null;
+        var words = wordsOf(slot.app);
         var chips = app.shows.map(function (show) {
             var like = Object.assign({}, slot, appSlots.build(app, { show: show.id, place: choice.place,
                 decimals: choice.decimals }));
-            var readings = like.values.map(function (value) { return pvPage.readingOf(S, like, value, now); });
+            var readings = app.sample ? app.sample(like, [list], S, now)
+                : like.values.map(function (value) { return pvPage.readingOf(S, like, value, now); });
             var text = !waits && readings.every(Boolean) ? slotText(S, like, readings, cap, now) : '';
             if (!text) { named += 1; }
             return { label: text || show.name, on: show.id === choice.show, pick: show.id };
         });
-        var hint = named === chips.length ? fill(SHOW_WAITS, { app: nameOf(app) }) : SHOW_HINT;
+        var hint = named < chips.length ? SHOW_HINT + words.show
+            : !waits && list && words.none ? words.none : fill(SHOW_WAITS, { app: nameOf(app) });
         return { hint: hint + (choice.show ? '' : SHOW_OWN), chips: chips };
     }
 
@@ -339,7 +389,7 @@
             return '<div class="static">' + html.esc(fill(MISSING, { app: nameOf(app),
                 purpose: wordsOf(slot.app).purpose })) + '</div>';
         }
-        source = pluginSlots.sourceOfValue(slot.values[0]);
+        source = sourceOfApp(app, slot);
         read = source ? pvPage.pageRead(source) : null;
         waits = Boolean(read && read.reading);
         if (app.pickBy && source && source.complication === null) {
@@ -352,6 +402,10 @@
             places = waits ? [] : placesOf(S, slot, source, read && read.instances ? read : null, cap, now);
             if (line) { out += valueCards.readHtml(ACTS.read, slotKey, line, places.length > 0); }
             out += valueCards.placesHtml(ACTS.place, slotKey, places);
+        } else if (source && read && read.error) {
+            // Why the read brought nothing, with Refresh: a Calendar not allowed, say.
+            line = readPart(app, source, now);
+            if (line) { out += valueCards.readHtml(ACTS.read, slotKey, line, false); }
         }
         decimals = decimalsPart(S, slot, app, waits, now);
         out += '<div class="row stack vfmt">'
@@ -373,8 +427,8 @@
     function appCard(S, env, ud, args) {
         var slot = appSlots.slotOf(S, args.slotKey);
         var app = appSlots.appOf(slot.app);
-        var source = app ? pluginSlots.sourceOfValue(slot.values[0]) : null;
-        if (source && source.complication === null && listedHere(app) && !pvPage.pageRead(source)) {
+        var source = app ? sourceOfApp(app, slot) : null;
+        if (source && source.complication === null && (listedHere(app) || builtIn(app)) && !pvPage.pageRead(source)) {
             pvPage.readItem(source);
         }
         return cardHtml(S, args.slotKey, Date.now());
@@ -396,7 +450,7 @@
         slot = appSlots.slotOf(S, slotKey);
         app = appSlots.appOf(slot.app);
         return app ? { slotKey: slotKey, pick: at === -1 ? '' : text.slice(at + 1), slot: slot, app: app,
-            source: pluginSlots.sourceOfValue(slot.values[0]) } : null;
+            source: sourceOfApp(app, slot) } : null;
     }
 
     /**
@@ -530,12 +584,14 @@
      * At every render (PConf.hooks.onRender): a slot that holds an app with no values of it takes
      * the app's start (app-slots.js startOf: its text, values, Look and icon), so its rows show what
      * it shows and the settings keep it; and each app slot's page-only Updates row shows its app's
-     * plugin's choice (everyOf), which another slot's dialog may set.
+     * plugin's choice (everyOf), which another slot's dialog may set, as each Next event slot's rows
+     * show the Next event's settings (next-event.js prefsOf, PARTS).
      * @param {{S: Object}} ctx The render's context.
      * @returns {void}
      */
     function settle(ctx) {
         var S = ctx.S;
+        var prefs = null;
         catalog.everySlotKey().forEach(function (slotKey) {
             var app = appSlots.appOf(S[slotKey]);
             var keys = catalog.pluginValueKeys(slotKey);
@@ -549,7 +605,59 @@
                 S[keys.icon] = start.icon || pluginValues.ICON_DEFAULT;
             }
             if (app.every) { S[slotKey + UPDATES_PART] = everyOf(S, app); }
+            if (S[slotKey] === 'nextEvent') {
+                prefs = prefs || nextEvent.prefsOf(S);
+                Object.keys(nextEvent.PARTS).forEach(function (part) { S[slotKey + nextEvent.PARTS[part]] = prefs[part]; });
+            }
         });
+    }
+
+    /**
+     * Calendars' list: All, then the calendars the Calendar's events come from (next-event.js
+     * calendarsOf), as the page's read of it or the phone's last brings them, and the one the slot
+     * shows where they don't name it. The user's own names, drawn escaped and never logged.
+     * @param {Object} S Settings.
+     * @param {number} now Now, in epoch ms.
+     * @returns {Array<Array>} [label, value] options.
+     */
+    function calendarOptions(S, now) {
+        var names = nextEvent.calendarsOf(pvPage.listReading(appSlots.listSourceOf(appSlots.APPS.nextEvent), now));
+        var held = nextEvent.prefsOf(S).calendars;
+        if (held && names.indexOf(held) === -1) { names = names.concat([held]); }
+        return [['All', '']].concat(names.map(function (name) { return [name, name]; }));
+    }
+
+    /**
+     * A Next event row's list (options resolver 'nextEventOptions'): its choices by their names.
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{part: string}} args The row (next-event.js KEYS).
+     * @returns {Array<Array>} [label, value, meta?] options.
+     */
+    function eventOptions(S, env, args) {
+        if (args.part === 'calendars') { return calendarOptions(S, Date.now()); }
+        return Object.prototype.hasOwnProperty.call(EVENT_CHOICES, args.part) ? EVENT_CHOICES[args.part] : [];
+    }
+
+    /**
+     * A Next event row's hint (hint resolver 'nextEventHint').
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{part: string}} args The row.
+     * @returns {?string} HTML, or null for none.
+     */
+    function eventHint(S, env, args) {
+        return Object.prototype.hasOwnProperty.call(EVENT_HINTS, args.part) ? EVENT_HINTS[args.part] : null;
+    }
+
+    /**
+     * onChange of a Next event row: its setting, one for every Next event slot (next-event.js KEYS).
+     * @param {Object} S Settings (mutated).
+     * @param {string} oldV The choice before. @param {string} newV The choice now.
+     * @param {Object} env Platform env. @param {string} key The row's key.
+     * @param {{part: string}} args The row (its onChangeArgs).
+     * @returns {void}
+     */
+    function eventPicked(S, oldV, newV, env, key, args) {
+        if (Object.prototype.hasOwnProperty.call(nextEvent.KEYS, args.part)) { S[nextEvent.KEYS[args.part]] = newV; }
     }
 
     /**
@@ -592,6 +700,9 @@
         PConf.whenResolvers.register('appSlotMissing', missingWhen);
         PConf.hintResolvers.register('appSlotUpdatesHint', updatesHint);
         PConf.onChange.register('appSlotUpdatesPicked', updatesPicked);
+        PConf.optionsResolvers.register('nextEventOptions', eventOptions);
+        PConf.hintResolvers.register('nextEventHint', eventHint);
+        PConf.onChange.register('nextEventPicked', eventPicked);
     }
     if (PConf && PConf.blocks) {
         PConf.blocks.register('appSlotCard', appCard);
@@ -610,7 +721,8 @@
     var api = { ACTS: ACTS, UPDATES_PART: UPDATES_PART, WORDS: WORDS, missingWhen: missingWhen, cardHtml: cardHtml,
         appCard: appCard, pickByPicked: pickByPicked, placePicked: placePicked, readAgain: readAgain,
         showPicked: showPicked, decimalsPicked: decimalsPicked, settle: settle, updatesHint: updatesHint,
-        updatesPicked: updatesPicked };
+        updatesPicked: updatesPicked, EVENT_CHOICES: EVENT_CHOICES, EVENT_HINTS: EVENT_HINTS, eventOptions: eventOptions,
+        eventHint: eventHint, eventPicked: eventPicked };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.AppSlotsPage = api; }
 })();

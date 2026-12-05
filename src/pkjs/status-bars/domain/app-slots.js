@@ -20,6 +20,10 @@
 // Plugin value's (plugin-value-slots.js EVERY_KEY); where none is set, at its app's, in its slot and
 // in a Plugin value slot alike (everyDefault, everyFor).
 //
+// An app may read its item's whole list rather than each value's entry (APPS list: the Next event,
+// whose slot picks its event among the Calendar's by the time and its rows, next-event.js), and draw
+// what it shows from what it reads (APPS draw, drawnOf).
+//
 // Pure. ES5 only (aplite PKJS, though aplite never shows the slots); dual context, for the
 // settings page (window.AppSlots).
 (function () {
@@ -27,6 +31,7 @@
     var catalog = node ? require('./status-line-catalog.js') : window.StatusLineCatalog;
     var pluginValues = node ? require('./plugin-values.js') : window.PluginValues;
     var pluginSlots = node ? require('./plugin-value-slots.js') : window.PluginValueSlots;
+    var nextEvent = node ? require('./next-event.js') : window.NextEvent;
 
     /** The Stocks app's plugin (its manifest: finance/stock, one instance a ticker). */
     var STOCKS = '2c4b7f10-9a3d-4e6b-8f21-5d0c7e9a1b34';
@@ -38,7 +43,7 @@
      *   look     The Look a slot starts on (plugin-values.js LOOKS), and icon the icon
      *            (plugin-values.js ICON_FORMS), where it draws one.
      *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES); none for an app
-     *            the Pebble app pushes by itself.
+     *            the Pebble app pushes by itself (its plugin is one of the Pebble app's own).
      *   pickBy   Whether its dialog picks the entry the slot shows (Select by and the places).
      *   shows    Its Show choices, the first the start: each an id, its name (what the dialog's chip
      *            says while the app is not read), its slot text and its values, each a property of
@@ -46,8 +51,38 @@
      *            digits after the point: a choice's own, or `true` for the Decimals row's.
      *   decimals The Decimals row's choices and where it starts, for the values that take it.
      *   noun     What one entry of its item is, as the dialog counts them ('stock').
+     *   list     Where its slot reads its item's whole list: the properties it reads of each entry
+     *            (plugin-values.js sourceOf list), one read for the slot (readsOf).
+     *   draw     Where it draws what it shows from what it reads (drawnOf): fn(slot, readings,
+     *            settings, nowMs) → {slot, readings}.
+     *   sample   Where its dialog's Show chips show each choice with readings of their own
+     *            (app-slots-page.js): fn(slot, readings, settings, nowMs) → the reading of each of the
+     *            slot's values.
+     * In the catalog's order (status-line-catalog.js ITEMS), which codes keeps.
      */
     var APPS = {
+        nextEvent: {
+            plugins: [{ uuid: nextEvent.CALENDAR, name: 'Calendar' }],
+            items: [nextEvent.ITEM],
+            look: 'both', icon: 'calendar', every: undefined, pickBy: false, noun: 'event',
+            list: nextEvent.PROPERTIES,
+            draw: function (slot, readings, settings, nowMs) {
+                return nextEvent.drawn(slot, readings[0] || null, settings, nowMs);
+            },
+            // Each choice with the event still to start, whatever its time window (next-event.js).
+            sample: function (slot, readings, settings, nowMs) {
+                var event = nextEvent.comingEvent(readings[0] || null, settings, nowMs);
+                return event ? nextEvent.readingsFor(slot, event) : slot.values.map(function () { return null; });
+            },
+            shows: [
+                { id: 'nameLeft', name: 'Name and time left', text: '{1} {2}',
+                    values: [{ property: 'name' }, { property: 'starts_at', format: 'until' }] },
+                { id: 'nameStart', name: 'Name and start time', text: '{1} {2}',
+                    values: [{ property: 'name' }, { property: 'starts_at', format: 'hm' }] },
+                { id: 'left', name: 'Time left', text: '{1}', values: [{ property: 'starts_at', format: 'until' }] },
+                { id: 'name', name: 'Name', text: '{1}', values: [{ property: 'name' }] }
+            ]
+        },
         stock: {
             plugins: [{ uuid: STOCKS, name: 'Stocks' }],
             items: ['finance/stock'],
@@ -300,8 +335,19 @@
     }
 
     /**
+     * @param {Object} app An app that reads its item's whole list (APPS list).
+     * @returns {Object} The source it reads (plugin-values.js sourceOf list): its first plugin's item,
+     *   under a key of its own.
+     */
+    function listSourceOf(app) {
+        return pluginValues.sourceOf({ plugin: app.plugins[0].uuid, id: app.items[0] + '/' + app.list[0],
+            list: app.list });
+    }
+
+    /**
      * What a slot reads (status-lines.js wantedPluginValues): a read for each of its values, its
-     * source (plugin-value-slots.js sourceOfValue) and how often (everyFor).
+     * source (plugin-value-slots.js sourceOfValue) and how often (everyFor); for an app that reads
+     * its item's whole list, that list alone (listSourceOf).
      * @param {?Object} settings Settings.
      * @param {string} slotKey The slot's settings key.
      * @param {Object} slot What it shows (slotOf).
@@ -309,6 +355,8 @@
      *   order: a null source for one that reads nothing (drawnOf takes its reading as none).
      */
     function readsOf(settings, slotKey, slot) {
+        var app = appOf(slot.app);
+        if (app && app.list) { return [{ slotKey: slotKey, source: listSourceOf(app), every: app.every }]; }
         return slot.values.map(function (value) {
             var source = pluginSlots.sourceOfValue(value);
             return { slotKey: slotKey, source: source, every: source ? everyFor(settings, slot, value) : undefined };
@@ -317,14 +365,18 @@
 
     /**
      * What a slot draws of what it reads, which the bake sends (plugin-value-text.js bakeSlot): the
-     * slot, and the reading each of its values shows.
+     * slot, and the reading each of its values shows; what its app draws of them, for an app that
+     * draws its own (APPS draw: the Next event's event, picked by the time).
      * @param {Object} slot What the slot shows (slotOf).
      * @param {Array<?Object>} readings What each of its reads (readsOf) shows now (plugin-values.js
      *   shownFrom), null for none.
+     * @param {?Object} settings Settings.
+     * @param {number} nowMs The instant it is drawn at, in epoch ms.
      * @returns {{slot: Object, readings: Array<?Object>}}
      */
-    function drawnOf(slot, readings) {
-        return { slot: slot, readings: readings };
+    function drawnOf(slot, readings, settings, nowMs) {
+        var app = appOf(slot.app);
+        return app && app.draw ? app.draw(slot, readings, settings, nowMs) : { slot: slot, readings: readings };
     }
 
     var api = {
@@ -349,6 +401,7 @@
         appOfPlugin: appOfPlugin,
         everyDefault: everyDefault,
         everyFor: everyFor,
+        listSourceOf: listSourceOf,
         readsOf: readsOf,
         drawnOf: drawnOf
     };

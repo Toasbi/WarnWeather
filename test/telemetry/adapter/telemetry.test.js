@@ -339,6 +339,23 @@ test('snapshot reports the Shows the Sunrise/sunset slots the watch is sent take
   assert.ok(Object.prototype.hasOwnProperty.call(aplite, 'sunSlotShows'), 'still emitted as a key');
 });
 
+// The Next event slots' Time window and All-day events, one field ('today,skip'), while a bar the
+// watch is sent shows the slot: never its Calendars, the name of one of the user's calendars.
+test('snapshot reports the Next event\'s Time window and All-day events while a bar the watch is sent shows the slot', () => {
+  const at = (settings, platform) => buildSettingsSnapshot(settings, { platform: platform || 'basalt' }).nextEvent;
+  assert.strictEqual(at({}), undefined, 'no Next event slot');
+  assert.equal(at({ statusTopMid: 'nextEvent' }), 'today,skip', 'its start: Today, Skip');
+  assert.equal(at({ statusTopMid: 'nextEvent', nextEventWindow: '10080', nextEventAllDay: 'show',
+    nextEventCalendars: 'Work', nextEventWhileOn: 'next' }), '10080,show', 'never the calendar\'s name');
+  assert.equal(at({ statusTopMid: 'nextEvent', nextEventWindow: '45', nextEventAllDay: 'maybe' }), 'today,skip',
+    'junk reads as the start, as the bake reads it');
+  assert.strictEqual(at({ statusHealthLeft: 'nextEvent', nextEventWindow: '60' }), undefined, 'a bar no screen shows');
+  assert.strictEqual(at({ statusTopMid: 'temp', nextEventWindow: '60' }), undefined, 'its settings left behind');
+  const aplite = buildSettingsSnapshot({ statusTopMid: 'nextEvent' }, { platform: 'aplite' });
+  assert.strictEqual(aplite.nextEvent, undefined, 'aplite has no Next event slot');
+  assert.ok(Object.prototype.hasOwnProperty.call(aplite, 'nextEvent'), 'still emitted as a key');
+});
+
 test('snapshot reports the Moon phase slot\'s and the Moon phase item\'s settings while the watch shows them', () => {
   const SLOT = ['moonSlotLook', 'moonSlotShows', 'moonSlotName'];
   const ITEM = ['moonItemShow', 'moonItemDays', 'moonItemNextDayMark'];
@@ -836,7 +853,9 @@ const HEAVIEST_SETTINGS = {
   radarColor: 'multicolor', devStatsEnabled: true, theme: 'light',
   statusForecastLeft: 'phone_battery', statusForecastMid: 'phone_battery',
   statusForecastRight: 'phone_battery', statusRadarLeft: 'phone_battery',
-  statusRadarMid: 'phone_battery',
+  // The Next event in one slot, so its Time window and All-day events report, each on its longest
+  // code: its code is four letters shorter than the phone battery's, which its field outweighs.
+  statusRadarMid: 'nextEvent', nextEventWindow: '10080', nextEventAllDay: 'show',
   statusTopLeft: 'phone_battery', statusTopMid: 'phone_battery',
   statusTopRight: 'phone_battery',
   // Sunrise/sunset in one slot, on its longest Shows (Dawn and dusk), so sunSlotShows reports

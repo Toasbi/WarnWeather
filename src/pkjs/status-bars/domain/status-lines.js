@@ -220,7 +220,7 @@ function bakeEnv(now, phone, days, pluginSlots, sky) {
  */
 function pluginValueBaked(bake, settings, slotKey, cap) {
   var shown = Object.prototype.hasOwnProperty.call(bake.pluginSlots, slotKey) ? bake.pluginSlots[slotKey]
-    : appSlots.drawnOf(appSlots.slotOf(settings, slotKey), []);
+    : appSlots.drawnOf(appSlots.slotOf(settings, slotKey), [], settings, bake.now.getTime());
   return pluginText.bakeSlot(shown.slot, shown.readings, cap, settings, bake.now.getTime());
 }
 
@@ -1034,7 +1034,7 @@ function buildStatusLines(payload, settings, watchInfo, now, facts) {
         .map(function (read) {
           return read.source ? pluginValues.shownFrom(plugin.valueOf(read.source), read.source, read.every,
             now.getTime()) : null;
-        }));
+        }), settings, now.getTime());
     });
   }
   // And the sun and moon slots' readings, each worked out once for every slot that shows it,

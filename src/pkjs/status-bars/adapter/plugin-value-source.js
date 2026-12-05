@@ -73,7 +73,9 @@ var NAME = 'plugin-value';
  * the complications (3.4.0 listed them) shows nothing. Nor a value that is no value to show
  * (plugin-values.js notAValue: an id, a link, a code), which Add value does not list; one a
  * slot picked before then shows nothing. The name of a source's one instance, which the list
- * leaves out too, is read where a slot holds it: the phone does not know how many it serves.
+ * leaves out too, is read where a slot holds it: the phone does not know how many it serves. A
+ * source that reads its item's whole list (plugin-values.js sourceOf list: the Next event's
+ * events) reads the properties it names of the item's first LIST_MOST entries (heard keeps them).
  * @param {Object} source The source (plugin-values.js sourceOf).
  * @param {?Array<Object>} list The user's complications as last heard, or null while none are
  *   known.
@@ -89,6 +91,11 @@ function readOf(source, list, permissions) {
     if (source.plugin.toLowerCase() === pluginValues.PREFERENCES
             || pluginValues.notAValue(source.category, source.item, source.property, true)) {
         return { key: source.key, request: null };
+    }
+    if (source.list) {
+        return { key: source.key, request: { category: source.category, item: source.item,
+            properties: source.list.slice(), plugin: source.plugin, limit: pluginValues.LIST_MOST,
+            permissions: permissions } };
     }
     request = { category: source.category, item: source.item, properties: [source.property], plugin: source.plugin,
         limit: 1, permissions: permissions };
@@ -110,7 +117,9 @@ function readOf(source, list, permissions) {
  * What the slots that show a source show of its value at an instant, each as a bake sends it at
  * the widest a Plugin value slot is (plugin-value-text.js bakeSlot): its slot text with the value
  * in each token of this source's, and its icon, which turns with a value that is on or off; an app
- * slot what it draws of it (app-slots.js drawnOf). A value grown too old for a slot shows nothing
+ * slot what it draws of it at the instant (app-slots.js drawnOf: the Next event picks its event by
+ * the time, so what it shows changes as an event's time window opens, as it starts and ends, and at
+ * midnight, each a change a tick's look owes the watch). A value grown too old for a slot shows nothing
  * there (plugin-values.js shownFrom), and a moment prints its day once it is on another
  * (slot-text.js momentText). Never logged: it is another app's data.
  * @param {?Object} value The value kept, or null.
@@ -127,7 +136,7 @@ function shownSlots(value, slots, settings, nowMs) {
         var drawn = appSlots.drawnOf(model, appSlots.readsOf(settings, slot.slotKey, model).map(function (read) {
             return read.source && read.source.key === slot.source.key
                 ? pluginValues.shownFrom(value, read.source, read.every, nowMs) : null;
-        }));
+        }), settings, nowMs);
         return drawn.readings.some(Boolean)
             ? pluginText.bakeSlot(drawn.slot, drawn.readings, catalog.CAPS.MID_TEXT_MAX, settings, nowMs) : null;
     });
@@ -398,12 +407,22 @@ function laneSpec(lane) {
         heard: function (envelope, want, nowMs) {
             var until = pluginReader.validUntilOf(envelope);
             var property = want.request.properties[0];
-            var first = firstAt(want.key, want.request);
-            var kept = first ? first.read() : null;
-            var reading = pluginReader.readingOf(envelope, property, want.request.instance, want.request.instanceId,
+            var list = lane.slots[0].source.list;
+            var first = list ? null : firstAt(want.key, want.request);
+            var kept;
+            var reading;
+            var end;
+            // A list source's entries, each with the properties it names (readOf), kept as its reading.
+            if (list) {
+                return { time: until, value: pluginValueReads.valueOf({ source: want.key,
+                    reading: { list: pluginReader.listOf(envelope, list, pluginValues.LIST_MOST) }, at: nowMs,
+                    validUntil: until }) };
+            }
+            kept = first ? first.read() : null;
+            reading = pluginReader.readingOf(envelope, property, want.request.instance, want.request.instanceId,
                 kept);
             // A span's start, with its end where the same entry brings it (readOf asks for both).
-            var end = reading && property === pluginValues.SPAN.start ? pluginReader.readingBeside(envelope,
+            end = reading && property === pluginValues.SPAN.start ? pluginReader.readingBeside(envelope,
                 property, pluginValues.SPAN.end, want.request.instance, want.request.instanceId, kept) : null;
             if (end) { reading.endTime = end.time; }
             // The instance it was read from, to read again while the plugin lists it.

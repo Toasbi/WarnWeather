@@ -159,6 +159,9 @@ const EXPECTED_KEYS = [
     all.concat(['PluginValueLook', 'PluginValueIcon', 'PluginValueValues', 'PluginValueText']
       .map((part) => slot + part)), []),
   'pluginValueEvery',
+  // The Next event slots' Time window, While it's on, Calendars and All-day events, one setting each
+  // for every Next event slot (next-event.js KEYS), which each slot's page-only rows set.
+  'nextEventWindow', 'nextEventWhileOn', 'nextEventCalendars', 'nextEventAllDay',
   // Each slot's Sunrise/sunset Shows, the slot's own: the Sun's dialog, which each slot opens for
   // itself.
   ...slotCatalog.everySlotKey().map((slot) => slotCatalog.sunShowsKey(slot)),
@@ -2186,7 +2189,7 @@ test('Status bars tab (id watch): the Bold card, Your status bars, then each bar
       appSlots.codes().map((code) => slotCatalog.byCode(code).label + ' slot')),
     'bold-only slot sheets follow, in wire-id order, then the condition slot\'s, the five that share a Bold, the '
     + 'Plugin value\'s, which has no kind, and its Add values, then the app slots\'');
-  assert.deepEqual(appSlots.codes().map((code) => slotCatalog.byCode(code).label), ['Stock'],
+  assert.deepEqual(appSlots.codes().map((code) => slotCatalog.byCode(code).label), ['Next event', 'Stock'],
     'the app slots, in the catalog\'s order');
   appSlots.codes().forEach((code) => assert.deepEqual(
     watch.sections.find((s) => s.sheetId === slotCatalog.editSheet(code)).sheetArgs, slotCatalog.everySlotKey(),
@@ -2607,7 +2610,7 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   // read and Add value's lists, which have no rows (plugin-value-schema.js); a value's screen
   // opens over the Plugin value's dialog and holds no levels either, nor does each bar's dialog,
   // a sheet that holds slots (barDialog).
-  const KEYS_ONLY = ['barKeys', 'pluginValueEvery', 'pluginValueAdd', 'pluginValueValue'];
+  const KEYS_ONLY = ['barKeys', 'pluginValueEvery', 'pluginValueAdd', 'pluginValueValue', 'nextEventKeys'];
   const sheets = watch.sections.filter((s) => s.sheetOnly && KEYS_ONLY.indexOf(s.sheetId) === -1
     && !/^bar-/.test(s.sheetId));
   // The weather condition slot's dialog comes last: its Look, then Bold like every text slot.

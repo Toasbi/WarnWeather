@@ -39,6 +39,8 @@ var pluginValues = require('../../status-bars/domain/plugin-values.js');
 var pluginValueSlots = require('../../status-bars/domain/plugin-value-slots.js');
 // FORMATS: the format codes a value keeps.
 var valueFormat = require('../../status-bars/domain/value-format.js');
+// prefsOf: the Next event slots' Time window and All-day events.
+var nextEvent = require('../../status-bars/domain/next-event.js');
 var platforms = require('../../config-ui/lib/platform.js');
 var color = require('../../lib/color.js');
 // renderContextFor / graphColorKey / graphColorIsDefault — the module that resolves the
@@ -493,6 +495,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     var onDemandCode = onDemand.telemetryCode(safe, env);
     var moonItem = statusLines.sendsOnDemandItem(safe, env, 'moon') ? onDemand.moonItem(safe) : null;
     var moonSlotShown = statusLines.sendsItem(safe, env, 'moon');
+    // A Next event slot in a bar the watch is sent, where the Pebble app reads plugins (counted as
+    // the Plugin value slots are: the settings alone); never on aplite, which has no such slot.
+    var nextEventPrefs = statusLines.sendsItem(safe, Object.assign({}, env, { plugins: true }), 'nextEvent')
+        ? nextEvent.prefsOf(safe) : null;
     // The Sunrise/sunset slots the watch is sent, each with its own Shows; aplite has no Shows.
     var sunSlots = isAplite ? [] : statusLines.sentSlotsShowing(safe, env, 'sun');
     // Custom-layout usage: the three packed CLAY_VIEW values fully describe what a
@@ -705,6 +711,13 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         pluginValueFormats: pluginRead
             ? takenInOrder(PLUGIN_VALUE_FORMATS, pluginRead.map(function (value) { return value.format; }))
             : undefined,
+        // The Next event slots' Time window (next-event.js WINDOWS: minutes, 'today', 'any') and
+        // All-day events ('skip', 'show'), one field ('today,skip'), read as the bake reads them
+        // (next-event.js prefsOf), while a bar the watch is sent shows the slot: one field, as the
+        // heaviest header had 23 B left, which two would outgrow. This app's own codes only: never a
+        // calendar's name nor an event, which are the user's. Absent on aplite, which has no such
+        // slot. Lockstep with handler.ts -- deploy it first.
+        nextEvent: nextEventPrefs ? nextEventPrefs.window + ',' + nextEventPrefs.allDay : undefined,
         // The countdown alerts the watch is sent (shownCountdowns: on, with a slot ticked): how
         // many, whether the Calendar countdown is one (the Pebble app's own calendar, the one kind
         // reported), and the Looks they take, the Show seconds they count in seconds with and the

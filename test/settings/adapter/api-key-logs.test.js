@@ -104,6 +104,15 @@ test('redactForLog masks the plugins\' Updates: which other apps\' plugins the s
   assert.equal(blob.pluginValueEvery, every, 'the real blob keeps the Updates');
 });
 
+test('redactForLog masks the calendar the Next event slots show: the name the user gave it', () => {
+  const claySettings = loadClaySettings();
+  const blob = { nextEventCalendars: 'Therapy', nextEventWindow: 'today', statusTopMid: 'nextEvent' };
+  assert.deepEqual(claySettings.redactForLog(blob), { nextEventCalendars: '<set>', nextEventWindow: 'today',
+    statusTopMid: 'nextEvent' }, 'the rows of the app\'s own choices stay readable');
+  assert.deepEqual(claySettings.redactForLog({ nextEventCalendars: '' }), { nextEventCalendars: '' }, 'All: nothing to hide');
+  assert.equal(blob.nextEventCalendars, 'Therapy', 'the real blob keeps it');
+});
+
 test('redactForLog hides each place the user typed, as it does the keys', () => {
   const claySettings = loadClaySettings();
   const blob = { location: '52.55,13.40', savedLocation1: 'Some Street 1, Berlin', savedLocation2: '',

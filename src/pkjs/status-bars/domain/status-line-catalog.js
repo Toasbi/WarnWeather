@@ -215,6 +215,9 @@
     // as the watch bolds a PLUGIN_TEXT slot by its kind), and has a dialog of its own that each slot
     // opens for itself (sheet, sheetArg). Each sits in the group of what it shows (round 45), with
     // the line that names its app under its name (listLine). Where the Plugin value is offered only.
+    { code: 'nextEvent', label: 'Next event', listLine: 'From your phone\'s calendar', kind: KINDS.PLUGIN_TEXT,
+      icon: ICONS.PLUGIN_TEXT, needsPlugins: true, notAplite: true, category: 'datelocation', repeatsInBar: true,
+      app: true, boldKind: 'pluginValue', sheet: 'NextEvent', sheetArg: true },
     { code: 'stock', label: 'Stock', listLine: 'From Stocks', kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT,
       needsPlugins: true, notAplite: true, category: 'other', repeatsInBar: true, app: true, boldKind: 'pluginValue',
       sheet: 'Stock', sheetArg: true },

@@ -784,9 +784,23 @@ test('the slot list: each item in the group of what it shows, Other last with th
         + 'Pebble app', groupChild: true, groupEnd: true }]], ctx.slotKey + ': each with the line that names its app');
     assert.deepEqual(options.find((o) => o[1] === 'battery')[2], { desc: 'With the days left from Muninn, if you have it',
       groupChild: true, groupEnd: false }, ctx.slotKey + ': the Watch battery says where its days left come from');
+    const dates = options.slice(options.findIndex((o) => o[1] === '__hdr_datelocation') + 1,
+      options.findIndex((o) => o[1] === '__hdr_health'));
+    assert.deepEqual(dates[dates.length - 1], ['Next event', 'nextEvent', { desc: 'From your phone\'s calendar',
+      groupChild: true, groupEnd: true }], ctx.slotKey + ': the Next event ends Date and location');
   });
   assert.equal(catalog.slotOptions({}, ENV_BASALT_PHONE, ALL_SLOT_CTXS[0]).some((o) => o[1] === '__hdr_other'), false,
     'no Other where the Pebble app reads no plugins');
+});
+
+test('the Next event slot: a Plugin value slot with the Calendar fixed, its kind, its Bold and its dialog, never on aplite', () => {
+  const item = catalog.byCode('nextEvent');
+  assert.deepEqual([item.kind, item.icon, item.boldKind, item.app, item.needsPlugins, item.notAplite, item.repeatsInBar],
+    [catalog.KINDS.PLUGIN_TEXT, catalog.ICONS.PLUGIN_TEXT, 'pluginValue', true, true, true, true]);
+  assert.equal(catalog.editSheet('nextEvent', 'statusTopMid'), 'threshNextEvent:statusTopMid');
+  assert.equal(catalog.holdsValues('nextEvent'), true);
+  ALL_SLOT_CTXS.forEach((ctx) => assert.ok(!catalog.itemAvailable(item, {}, Object.assign({ plugins: true }, ENV_APLITE),
+    ctx), ctx.slotKey + ' on aplite'));
 });
 
 test('the Stock slot: a Plugin value slot with Stocks fixed, its kind, its Bold and its dialog, never on aplite', () => {
