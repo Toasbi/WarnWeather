@@ -43,11 +43,15 @@ typedef struct {
     // COUNTDOWN_SLOT_KIND) or sits after its text, in the suffix lane after the wind arrow, or,
     // shrunk to its icon by a flick (emery), leads the slot's own content:
     int8_t  cd_name;                           // the name's characters it shows
-                                               // (countdown_text's `name`)
+                                               // (countdown_text's `name`); 0 also where
+                                               // On demand's layout gave the name up
     int16_t cd_floor_w;                        // a stand-in's text width without its name,
                                                // which On demand may shorten it to; 0 none
     int16_t tail_w;                            // the countdown beside the text: its width at
-                                               // the suffix lane's end; 0 none
+                                               // the suffix lane's end; 0 none. On demand's
+                                               // layout sets it to tail_floor_w where it
+                                               // gives the name up (status_on_demand_slots.h
+                                               // status_od_take)
     int16_t tail_floor_w;                      // ... and its width without its name, which
                                                // On demand may take it to; 0 none
 #if defined(WW_ALERT_FLICK)
