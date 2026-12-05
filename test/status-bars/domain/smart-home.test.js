@@ -78,6 +78,40 @@ test('a value is the Smart home\'s only where its plugin serves its item', () =>
     'a text of its own: the choice of its value\'s item, not Hue\'s Any light on');
 });
 
+test('a Show picked of another item starts at its first entry: a room\'s place or id is no light\'s or device\'s', () => {
+  /**
+   * @param {string} show A Show choice's id. @param {Object} place The entry it shows.
+   * @returns {Object} The slot it writes.
+   */
+  const at = (show, place) => Object.assign({ app: 'smartHome' }, appSlots.build(app, { show, place, decimals: '' }));
+  const second = { position: 2, id: '', name: '' };
+  const kitchen = { position: 0, id: 'room-3', name: 'Kitchen' };
+  const lock = { position: 0, id: 'device-7', name: 'Front door' };
+  assert.deepEqual(appSlots.choiceIn(app, at('roomLights', second), 'anyLight'),
+    { show: 'anyLight', place: appSlots.FIRST, decimals: '' }, 'Any light on: the whole home\'s, one entry');
+  assert.deepEqual(appSlots.choiceIn(app, at('roomLights', kitchen), 'anyLight').place, appSlots.FIRST);
+  assert.deepEqual(appSlots.choiceIn(app, at('roomLights', kitchen), 'light').place, appSlots.FIRST,
+    'a light: no room\'s id');
+  assert.deepEqual(appSlots.choiceIn(app, at('light', second), 'roomLights').place, appSlots.FIRST,
+    'a room: no light\'s place');
+  assert.deepEqual(appSlots.choiceIn(app, at('roomLights', second), 'deviceOn').place, appSlots.FIRST,
+    'Google Home\'s device: no Hue room\'s place');
+  assert.deepEqual(appSlots.choiceIn(app, at('deviceOn', lock), 'locked').place, lock, 'the same device, locked');
+  assert.deepEqual(appSlots.choiceIn(app, at('locked', second), 'roomTemperature').place, second,
+    'the 2nd device still');
+  const own = { app: 'smartHome', text: 'Lamp {1}', values: at('light', kitchen).values };
+  assert.deepEqual(appSlots.choiceIn(app, own, 'light').place, kitchen, 'a text of its own: its light kept');
+  assert.deepEqual(appSlots.choiceIn(app, own, 'deviceOn').place, appSlots.FIRST);
+  const home = { app: 'smartHome', text: 'Home {1}', values: at('anyLight', second).values };
+  assert.deepEqual(appSlots.choiceIn(app, home, 'anyLight').place, appSlots.FIRST,
+    'the whole home: always its one entry, even from a text of its own at the 2nd');
+  const station = appSlots.appOf('station');
+  const module = Object.assign({ app: 'station' }, appSlots.build(station, { show: 'co2Short', place: second,
+    decimals: '1' }));
+  assert.deepEqual(appSlots.choiceIn(station, module, 'pressure').place, second,
+    'the Weather station: one item, its 2nd module kept');
+});
+
 test('a slot starts on Any light on, or on the first value the phone\'s plugins serve', () => {
   assert.deepEqual(pluginSlots.formatValues(appSlots.startOf(app).values), HUE + '!home/home_lights/on!1');
   const onlyGoogleHome = (show) => show.plugin === GOOGLE_HOME;

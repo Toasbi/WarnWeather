@@ -728,6 +728,29 @@ test('Show picks a room\'s lights: Select by and the places, each as text; the L
       + 'Exact item.']);
 });
 
+test('Show picked after a room starts at the first: the whole home, a light or a device, never the room\'s place', async (t) => {
+  t.mock.method(Date, 'now', () => NOW);
+  userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });
+  phoneLine(t, (message) => HOME_READS[message.item]);
+  const S = homeSettings();
+  showHome(S, 'roomLights');
+  assert.equal(page.placePicked(SLOT + '/p2', S), true);
+  assert.equal(stored(S), HUE + '!home/room_lights/on!2', 'the 2nd room');
+  showHome(S, 'anyLight');
+  assert.equal(stored(S), HUE + '!home/home_lights/on!1', 'the whole home, which has one entry');
+  showHome(S, 'roomLights');
+  homeDialog(S);
+  await answered();
+  assert.equal(page.placePicked(SLOT + '/ir2', S), true);
+  assert.equal(stored(S), HUE + '!home/room_lights/on!=r2=Kitchen', 'Exact item: the Kitchen');
+  showHome(S, 'light');
+  assert.equal(stored(S), HUE + '!home/light/on!1', 'a light: the Kitchen\'s id is no light\'s');
+  showHome(S, 'deviceOn');
+  assert.equal(page.placePicked(SLOT + '/p3', S), true);
+  showHome(S, 'locked');
+  assert.equal(stored(S), GOOGLE_HOME + '!home/device/locked!3', 'the same device, another of its values');
+});
+
 test('Show picks a value of Google Home\'s: its Look, its device read as the phone reads it, its Updates', async (t) => {
   t.mock.method(Date, 'now', () => NOW);
   userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });

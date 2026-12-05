@@ -320,6 +320,11 @@
     function choiceOf(app, slot) {
         var place = placeOf(slot.values[0] || null);
         var decimals = decimalsOf(app, slot.values);
+        /**
+         * @param {Object} show One of the app's Show choices.
+         * @returns {boolean} Whether the slot shows it: its text and values, at the slot's entry and
+         *   with its digits, whatever names its values keep.
+         */
         var same = function (show) {
             var built = build(app, { show: show.id, place: place, decimals: decimals });
             return built.text === slot.text && pluginSlots.formatValues(built.values) === pluginSlots.formatValues(
@@ -382,9 +387,28 @@
     }
 
     /**
+     * @param {Object} app An app (APPS). @param {Object} show One of its Show choices.
+     * @returns {string} The plugin and the item its values read, 'uuid/category/item'.
+     */
+    function itemOfShow(app, show) {
+        return (show.plugin || app.plugins[0].uuid) + '/' + (show.item || app.items[0]);
+    }
+
+    /**
+     * @param {?Object} value A slot's value, or null.
+     * @returns {string} The plugin and the item it reads, as itemOfShow writes them; '' for none.
+     */
+    function itemOfValue(value) {
+        return value && typeof value.path === 'string'
+            ? String(value.source).toLowerCase() + '/' + value.path.split('/').slice(0, 2).join('/') : '';
+    }
+
+    /**
      * What a slot shows once its lead row picks a choice: the Show choice of the same kind among
      * the choice's (its first where the slot's is none of them; the choice's own start where it has
-     * one: the Weather station's air pressure starts whole), at the slot's entry, with its digits.
+     * one: the Weather station's air pressure starts whole), with the slot's digits, at the slot's
+     * entry where the new choice reads the same plugin's item, else at the first: a room's place or
+     * id is no light's, nor a device's, and Any light on is one for the whole home (single).
      * @param {Object} app An app with a lead row (APPS lead).
      * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
      * @param {string} lead The choice.
@@ -397,7 +421,8 @@
         var picked = app.lead.choices.filter(function (one) { return one.id === lead; })[0];
         var kind = picked && picked.start ? picked.start : held ? held.kind : null;
         var show = shows.filter(function (one) { return one.kind === kind; })[0] || shows[0];
-        return { show: show ? show.id : '', place: choice.place, decimals: choice.decimals };
+        var keeps = Boolean(show) && !show.single && itemOfShow(app, show) === itemOfValue(slot.values[0] || null);
+        return { show: show ? show.id : '', place: keeps ? choice.place : FIRST, decimals: choice.decimals };
     }
 
     /**
