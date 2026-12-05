@@ -443,32 +443,147 @@ const settled = () => new Promise((resolve) => setImmediate(resolve));
 /** @param {Object} value An object the page made. @returns {Object} It, as this realm's. */
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
-test('the page: where it has its line, OK and Show reach the phone at once, and Revert leaves what the phone took',
+test('the page: where it has its line, OK and Don\'t show again reach the phone at once, and leave nothing to save',
   async () => {
     const { p, icon, list } = page([ITEM, NOTE]);
     const sent = lineOf(p);
+    const revert = p.window.document.getElementById('revert');
     icon.onclick();
     tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
     await settled();
     assert.deepEqual(sent.map((s) => plain(s.message)), [{ type: 'warningsAck', ack: ITEM.id + '=s' }]);
-    assert.equal(p.S.warningsAck, ITEM.id + '=s', 'and the Save return still carries it');
+    inOrder(list().children[0].innerHTML, ['<div class="warn-sec">Seen</div>', 'data-warning="' + ITEM.id + '"']);
+    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">1</span>') !== -1,
+      'done while it is on its way');
+    assert.equal(p.S.warningsAck, '', 'no change to save');
+    assert.equal(revert.hidden, true, 'Save stays dark');
     sent[0].answer({ ok: true });
     await settled();
     tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
     await settled();
     assert.deepEqual(plain(sent[1].message), { type: 'warningsAck', ack: 'itemGone:statusTopMid:0=s~notifications=h' },
       'every word of the visit: one lost is made good by the next');
-    p.revert();
+    sent[1].answer({ ok: true });
+    await settled();
+    assert.ok(list().children[0].innerHTML.indexOf('Hidden for good: 1.') !== -1);
     assert.equal(p.S.warningsAck, '');
-    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">1</span>') !== -1, 'one new');
-    inOrder(list().children[0].innerHTML, ['data-warning="notifications"', '<div class="warn-sec">Seen</div>',
-      'data-warning="' + ITEM.id + '"']);
-    assert.ok(list().children[0].innerHTML.indexOf('Hidden for good') === -1,
-      'the phone took the OK, which stays under Seen; it never answered Don\'t show again, which went with Revert');
+    assert.equal(revert.hidden, true, 'the phone took both: nothing to save');
+  });
+
+test('the page: a word the phone didn\'t take is written for the Save return, until it takes a later one; Revert takes it back',
+  async () => {
+    const { p, icon, list } = page([ITEM, NOTE]);
+    const sent = lineOf(p);
+    const revert = p.window.document.getElementById('revert');
+    icon.onclick();
+    tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+    await settled();
+    sent[0].answer({ error: 'NO_ANSWER' });
+    await settled();
+    assert.equal(p.S.warningsAck, ITEM.id + '=s', 'the Save return carries it');
+    assert.equal(revert.hidden, false, 'Save lights up');
     tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
     await settled();
-    assert.equal(p.S.warningsAck, 'itemGone:statusTopMid:0=s~notifications=h', 'what the phone took rides again');
+    assert.equal(plain(sent[1].message).ack, ITEM.id + '=s~notifications=h', 'the next message has it too');
+    sent[1].answer({ ok: true });
+    await settled();
+    assert.equal(p.S.warningsAck, '', 'the phone took both');
+    assert.equal(revert.hidden, true, 'nothing to save');
+    tap(list(), { 'data-warn-show': '1' });
+    await settled();
+    sent[2].answer({ error: 'NO_LINE' });
+    await settled();
+    assert.equal(p.S.warningsAck, ITEM.id + '=s~notifications=u');
+    p.revert();
+    assert.equal(p.S.warningsAck, '');
+    assert.ok(list().children[0].innerHTML.indexOf('Hidden for good: 1.') !== -1, 'Revert leaves what the phone has');
+    assert.equal(icon.className, 'seen open');
   });
+
+test('the page: Revert before the phone answers takes the word back, and the answer draws what the phone took',
+  async () => {
+    const { p, icon, list } = page([ITEM, NOTE]);
+    const sent = lineOf(p);
+    p.clickToggle('themeAuto');
+    icon.onclick();
+    tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+    await settled();
+    p.revert();
+    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">2</span>') !== -1, 'not the phone\'s yet');
+    sent[0].answer({ ok: true });
+    await settled();
+    assert.ok(icon.innerHTML.indexOf('<span class="warn-cnt" aria-hidden="true">1</span>') !== -1, 'the phone took it');
+    inOrder(list().children[0].innerHTML, ['data-warning="notifications"', '<div class="warn-sec">Seen</div>',
+      'data-warning="' + ITEM.id + '"']);
+    assert.equal(p.S.warningsAck, '', 'and nothing to save');
+  });
+
+test('the page: an older message\'s answer after the newest one\'s changes nothing', async () => {
+  const { p, icon, list } = page([NOTE]);
+  const sent = lineOf(p);
+  /**
+   * Don't show again, then Show; the answers come newest first.
+   * @param {Object} older The older message's answer. @returns {Promise<void>}
+   */
+  async function hideShow(older) {
+    tap(list(), { 'data-warn-ack': 'notifications', 'data-warn-do': 'h' });
+    await settled();
+    tap(list(), { 'data-warn-show': '1' });
+    await settled();
+    sent[sent.length - 1].answer({ ok: true });
+    await settled();
+    sent[sent.length - 2].answer(older);
+    await settled();
+    inOrder(list().children[0].innerHTML, ['<div class="warn-sec">Seen</div>', 'data-warning="notifications"']);
+    assert.equal(p.S.warningsAck, '', 'nothing to save');
+  }
+  icon.onclick();
+  await hideShow({ ok: true });
+  await hideShow({ error: 'NO_ANSWER' });
+});
+
+test('the page: a word still on its way as the page is left rides the Save return, and Back asks first', async () => {
+  const saving = page([ITEM]);
+  lineOf(saving.p);
+  saving.icon.onclick();
+  tap(saving.list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  await settled();
+  assert.equal((await saving.p.save()).warningsAck, ITEM.id + '=s', 'Save carries it');
+
+  const { p, icon, list } = page([ITEM], {}, { harness: { history: true, dialog: true } });
+  const sent = lineOf(p);
+  await nextTap();
+  icon.onclick();
+  p.phone.land();
+  tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  await settled();
+  p.phone.back();
+  assert.equal(list().style.display, 'none', 'Back closed the list');
+  p.phone.land();
+  p.phone.back();
+  assert.ok(p.modal.open === true && p.modal.innerHTML.indexOf('Save your changes?') !== -1, 'Back asks first');
+  assert.equal(p.closed(), false);
+  sent[0].answer({ ok: true });
+  await settled();
+  assert.equal(p.S.warningsAck, '', 'the phone took it: nothing left to save');
+});
+
+test('the page: an OK the phone took leaves nothing to save, so Back closes the page', async () => {
+  const { p, icon, list } = page([ITEM], {}, { harness: { history: true, dialog: true } });
+  const sent = lineOf(p);
+  await nextTap();
+  icon.onclick();
+  p.phone.land();
+  tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
+  await settled();
+  sent[0].answer({ ok: true });
+  await settled();
+  p.phone.back();
+  p.phone.land();
+  p.phone.back();
+  assert.equal(p.modal.innerHTML, '', 'nothing asked');
+  assert.ok(p.closed(), 'the page closed: the phone has the OK');
+});
 
 test('the page: without the line (an older Pebble app), OK waits for the Save return', async () => {
   const { p, icon, list } = page([ITEM]);
