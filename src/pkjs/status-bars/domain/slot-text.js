@@ -152,15 +152,24 @@
      * a short pair like '8°/2°'), else bare ('21/11'). It has no Show unit toggle: the degrees
      * tell the pair from the Temperature slot's '12|10' wherever they fit. On the watch, a
      * slot short of room drops the last degree (status_short_text.h): '21°/11'.
+     * Tomorrow's pair (`nextDay`: a bake that shows until after midnight, status-lines.js
+     * highLowPair) takes the day-max slots' default next-day mark, '»21°/11°', in the same two
+     * forms; a pair too long for the mark even bare (an edge slot's '»-12/-20') shows bare.
      * @param {string} high The formatted high (formatTemp).
      * @param {string} low The formatted low (formatTemp).
      * @param {number} [cap] The slot's byte cap; defaults to the narrow edge cap.
-     * @returns {string} e.g. '21°/11°', '-12/-20'
+     * @param {boolean} [nextDay] Whether the pair is tomorrow's.
+     * @returns {string} e.g. '21°/11°', '-12/-20', '»18°/6°'
      */
-    function highLowText(high, low, cap) {
+    function highLowText(high, low, cap, nextDay) {
         var limit = typeof cap === 'number' ? cap : catalog.CAPS.EDGE_TEXT_MAX;
-        var degrees = high + DEGREE + '/' + low + DEGREE;
-        return utf8.byteLength(degrees) <= limit ? degrees : high + '/' + low;
+        var forms = [high + DEGREE + '/' + low + DEGREE, high + '/' + low];
+        var i, text;
+        for (i = 0; i < forms.length; i += 1) {
+            text = nextDay ? statusPair.markNextDay(forms[i]) : forms[i];
+            if (utf8.byteLength(text) <= limit) { return text; }
+        }
+        return forms[1];
     }
 
     /**

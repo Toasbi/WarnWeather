@@ -8,7 +8,10 @@
 // Today's high and low (TEMP_RANGE, the Today's high and low slot) keeps the
 // temperature's record by the same rule, and reads both ends of the day off it
 // (earlierRange, dayRange): the hours already begun from the record, the rest from
-// the forecast. Its record is the place's, whatever feed brought it (recordId).
+// the forecast, and the temperatures seen now today (seenToday), which a measured
+// one can take past the hour's forecast. Its record is the place's, whatever feed
+// brought it (recordId). The payload carries tomorrow's pair beside today's, each
+// with the midnight that ends its day, for the bake to pick by its own clock.
 //
 // The record: the forecast for the hours of today that have already begun,
 // kept across fetches, one per metric. The UV slot is the worked example
@@ -183,59 +186,106 @@ function earlierPeak(record, source, startEpoch, nowEpoch, hold, toShown) {
 }
 
 /**
- * The high and low of today's hours before entry 0 that a record holds, from
- * local midnight on. A day max walks back to a dip and answers "unknown" at a
- * missing hour (earlierPeak); a missing hour here only narrows the range to
- * the hours the record knows (install day, a move, another feed).
+ * The range of two ranges.
+ *
+ * @param {?{high: number, low: number}} a A range, or null for none.
+ * @param {?{high: number, low: number}} b Another, or null for none.
+ * @returns {?{high: number, low: number}} A new range spanning both; null when both are null.
+ */
+function widen(a, b) {
+    if (!a) { return b ? { high: b.high, low: b.low } : null; }
+    if (!b) { return { high: a.high, low: a.low }; }
+    return { high: Math.max(a.high, b.high), low: Math.min(a.low, b.low) };
+}
+
+/**
+ * The temperatures seen now today (record.seen), with this fetch's: a measured
+ * temperature now (a DWD station's, Weather Underground's) can pass the forecast
+ * for its hour, and the record keeps the hour's forecast, so without them the
+ * next fetch would take the high or low it set back. Another place's record, or
+ * another day's, starts them afresh.
+ *
+ * @param {*} stored The stored record (before this fetch's merge), or null.
+ * @param {{id: string, lat: number, lon: number}} source This fetch's source.
+ * @param {number} startEpoch Epoch seconds of the series' entry 0.
+ * @param {number} [nowEpoch] Current time in epoch seconds.
+ * @param {*} current The temperature now (provider.currentTemp); none when not a number.
+ * @returns {?{t: number, high: number, low: number}} In the record's scale, t today's
+ *   local midnight; null when none was seen today.
+ */
+function seenToday(stored, source, startEpoch, nowEpoch, current) {
+    var dayStart = hourlyWindow.localDayStart(startEpoch, nowEpoch);
+    var kept = sameSource(stored, source, startEpoch) && stored.seen && stored.seen.t === dayStart
+        && typeof stored.seen.high === 'number' && typeof stored.seen.low === 'number' ? stored.seen : null;
+    var now = encode(current, source);
+    var seen = widen(kept, now === null ? null : { high: now, low: now });
+    return seen ? { t: dayStart, high: seen.high, low: seen.low } : null;
+}
+
+/**
+ * What a record knows of today apart from the forecast ahead: the high and low
+ * of today's hours before entry 0 it holds, from local midnight on, and of the
+ * temperatures seen now today (seenToday). A day max walks back to a dip and
+ * answers "unknown" at a missing hour (earlierPeak); a missing hour here only
+ * narrows the range to the hours the record knows (install day, a move).
  *
  * @param {*} record Stored record (after this fetch's merge).
  * @param {{id: string, lat: number, lon: number}} source This fetch's source.
  * @param {number} startEpoch Epoch seconds of the series' entry 0.
  * @param {number} [nowEpoch] Current time in epoch seconds.
  * @returns {?{high: number, low: number}} In the series' unit; null when the
- *   record holds none of those hours (today's first hour, another source's record).
+ *   record holds none of those hours and saw nothing today (today's first hour,
+ *   another source's record).
  */
 function earlierRange(record, source, startEpoch, nowEpoch) {
     if (!sameSource(record, source, startEpoch)) { return null; }
     var scale = scaleOf(source);
-    var count = Math.floor((startEpoch - hourlyWindow.localDayStart(startEpoch, nowEpoch)) / HOUR_SECONDS);
-    var high = null;
-    var low = null;
+    var dayStart = hourlyWindow.localDayStart(startEpoch, nowEpoch);
+    var count = Math.floor((startEpoch - dayStart) / HOUR_SECONDS);
+    var seen = record.seen;
+    var range = seen && seen.t === dayStart && typeof seen.high === 'number' && typeof seen.low === 'number'
+        ? { high: seen.high, low: seen.low } : null;
     var m, i, v;
     for (m = 1; m <= count; m += 1) {
         i = (startEpoch - m * HOUR_SECONDS - record.t) / HOUR_SECONDS;
         v = (i >= 0 && i < record.v.length) ? record.v[i] : null;
         if (typeof v !== 'number') { continue; }
-        if (high === null || v > high) { high = v; }
-        if (low === null || v < low) { low = v; }
+        range = widen(range, { high: v, low: v });
     }
-    return high === null ? null : { high: high / scale, low: low / scale };
+    return range === null ? null : { high: range.high / scale, low: range.low / scale };
 }
 
 /**
- * Today's high and low: of the hours already begun (earlierRange's) and of the
- * series' own hours up to local midnight. "Today" is localDayPeaks' (the day of
- * nowEpoch, clamped into entry 0's hour).
+ * Today's high and low and tomorrow's, as TEMP_DAY_RANGE carries them. Today's:
+ * of what came before (earlierRange's), the temperature now, and the series'
+ * hours to local midnight. Tomorrow's: of the hours of it the series holds
+ * (hourly-window.js localDayRange), which the graph's 24 hours reach up to this
+ * hour tomorrow; the hours after it come in with the next fetch. "Today" is
+ * localDayRange's (the day of nowEpoch, clamped into entry 0's hour), and each
+ * pair comes with the local midnight that ends its day, so a bake picks the pair
+ * of its own day (status-lines.js) however long after the fetch it runs.
  *
  * @param {Array.<(number|null)>} series Hourly values from startEpoch.
  * @param {number} startEpoch Epoch seconds of entry 0.
  * @param {number} [nowEpoch] Current time in epoch seconds.
  * @param {?{high: number, low: number}} earlier earlierRange's; null for none.
- * @returns {?Array.<number>} [high, low] in the series' unit; null when no hour
- *   of today holds a value.
+ * @param {*} [current] The temperature now; none when not a number.
+ * @returns {?{today: ?Array.<number>, tomorrow: ?Array.<number>, ends: Array.<number>}}
+ *   Each day's [high, low] in the series' unit, null for a day nothing of which is
+ *   known; `ends`, the epoch seconds of the midnights that end today and tomorrow.
+ *   null when neither day has a pair.
  */
-function dayRange(series, startEpoch, nowEpoch, earlier) {
-    var tomorrowStart = hourlyWindow.localDayStart(startEpoch, nowEpoch, 1);
-    var high = earlier ? earlier.high : null;
-    var low = earlier ? earlier.low : null;
-    var i, v;
-    for (i = 0; i < series.length && startEpoch + i * HOUR_SECONDS < tomorrowStart; i += 1) {
-        v = series[i];
-        if (typeof v !== 'number' || !isFinite(v)) { continue; }
-        if (high === null || v > high) { high = v; }
-        if (low === null || v < low) { low = v; }
-    }
-    return high === null ? null : [high, low];
+function dayRange(series, startEpoch, nowEpoch, earlier, current) {
+    var days = hourlyWindow.localDayRange(series, startEpoch, nowEpoch);
+    var now = typeof current === 'number' && isFinite(current) ? { high: current, low: current } : null;
+    var today = widen(widen(days[0], earlier), now);
+    var tomorrow = days[1];
+    if (!today && !tomorrow) { return null; }
+    return {
+        today: today ? [today.high, today.low] : null,
+        tomorrow: tomorrow ? [tomorrow.high, tomorrow.low] : null,
+        ends: [hourlyWindow.localDayStart(startEpoch, nowEpoch, 1), hourlyWindow.localDayStart(startEpoch, nowEpoch, 2)]
+    };
 }
 
 // The metrics with a day max, one row each: the provider series it reads (the
@@ -263,9 +313,10 @@ var METRICS = [
 // temperature, in tenths of °F, around a place as wide as UV's (SAME_PLACE_DEGREES):
 // a commute keeps the morning's low. And kept by place alone (`byPlace`, recordId):
 // every feed's temperature is the same air, so a temperature source that fails once,
-// or another Provider, keeps the hours already begun.
+// or another Provider, keeps the hours already begun. `nowField`: the provider field
+// of the temperature now, which joins today's pair (seenToday, dayRange).
 var TEMP_RANGE = { code: 'highLow', series: 'tempTrend', scale: 10, byPlace: true, reading: 'temperature',
-    storageKey: storageKeys.TEMP_DAY_RECORD_KEY };
+    nowField: 'currentTemp', storageKey: storageKeys.TEMP_DAY_RECORD_KEY };
 
 /**
  * Whether a slot shows this metric's peak or its alert is on
@@ -368,7 +419,11 @@ function recall(provider, lat, lon, nowEpoch, load) {
         var source = { id: recordId(provider, row), lat: Number(lat), lon: Number(lon),
             degrees: row.degrees, scale: row.scale };
         try {
-            var record = merge(load(row.storageKey), source, provider[row.series], provider.startTime, nowEpoch);
+            var stored = load(row.storageKey);
+            var record = merge(stored, source, provider[row.series], provider.startTime, nowEpoch);
+            var seen = row.nowField
+                ? seenToday(stored, source, provider.startTime, nowEpoch, provider[row.nowField]) : null;
+            if (seen) { record.seen = seen; }
             out.earlier[row.code] = readEarlier(record, source);
             out.records.push({ storageKey: row.storageKey, record: record });
         }
@@ -401,9 +456,10 @@ function recall(provider, lat, lon, nowEpoch, load) {
  * when unknown. The first two are read off the FULL series — it reaches
  * PEAK_HOURS, past the graph's 24 h; the clock picks which local day is today.
  * The third is recall's (`earlier`).
- * And today's high and low, while its record is kept: TEMP_DAY_RANGE, [high,
- * low] in °F, unrounded like CURRENT_TEMP (formatTemp rounds once, in the
- * display unit); absent when no hour of today holds a temperature.
+ * And today's high and low, while its record is kept: TEMP_DAY_RANGE, dayRange's
+ * pairs for today and tomorrow, [high, low] in °F, unrounded like CURRENT_TEMP
+ * (formatTemp rounds once, in the display unit), with the midnights that end
+ * their days; absent when neither day has a pair.
  * Transient PKJS-only: the status bake reads them, render-payload.js removes them.
  *
  * @param {Object} payload The weather payload (mutated).
@@ -415,7 +471,7 @@ function recall(provider, lat, lon, nowEpoch, load) {
  */
 function addToPayload(payload, provider, earlier, nowEpoch) {
     var range = keeps(provider, TEMP_RANGE) ? dayRange(provider[TEMP_RANGE.series], provider.startTime,
-        nowEpoch, earlier ? earlier[TEMP_RANGE.code] : null) : null;
+        nowEpoch, earlier ? earlier[TEMP_RANGE.code] : null, provider[TEMP_RANGE.nowField]) : null;
     if (range) { payload.TEMP_DAY_RANGE = range; }
     active(provider).forEach(function (metric) {
         var before = earlier ? earlier[metric.code] : null;
@@ -442,5 +498,6 @@ module.exports = {
     merge: merge,
     earlierPeak: earlierPeak,
     earlierRange: earlierRange,
+    seenToday: seenToday,
     dayRange: dayRange
 };

@@ -11,6 +11,7 @@ var isPolarSunPair = require('../../weather/domain/sun-events.js').isPolarSunPai
 var statusPair = require('./status-pair.js');
 var slotText = require('./slot-text.js');
 var wireUnits = require('../../wire/domain/wire-units.js');
+var batterySaver = require('../../wire/domain/battery-saver.js');
 var cityLadder = require('./city-ladder.js');
 var onDemand = require('./on-demand.js');
 var condition = require('../../weather/domain/condition.js');
@@ -326,12 +327,12 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
       unitEnabled(settings, 'dewSlotUnit') ? DEGREE : '', cap);
   }
   // The five slots from the Provider's other readings, '--' where it sends none. Today's high
-  // and low: [high, low] in °F (day-peaks.js TEMP_DAY_RANGE), each through formatTemp like the
-  // temperature now.
+  // and low: the pair of the bake's own day (highLowPair), in °F, each through formatTemp like
+  // the temperature now.
   if (code === 'highLow') {
-    var range = payload.TEMP_DAY_RANGE;
-    return Array.isArray(range) && isFiniteNumber(range[0]) && isFiniteNumber(range[1])
-      ? slotText.highLowText(formatTemp(range[0], settings), formatTemp(range[1], settings), cap) : '--';
+    var pair = highLowPair(payload.TEMP_DAY_RANGE, bake.now, settings);
+    return pair ? slotText.highLowText(formatTemp(pair.high, settings), formatTemp(pair.low, settings), cap,
+      pair.nextDay) : '--';
   }
   // The relative humidity now (Yandex sends none).
   if (code === 'humidity') {
@@ -413,6 +414,42 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     return slotText.countsMarks(env) ? baked : pluginText.expandMarks(baked, bake.now.getTime());
   }
   return '--';
+}
+
+/**
+ * @param {*} pair A day's [high, low] (day-peaks.js TEMP_DAY_RANGE).
+ * @returns {boolean} Whether both are readings.
+ */
+function isPair(pair) {
+  return Array.isArray(pair) && isFiniteNumber(pair[0]) && isFiniteNumber(pair[1]);
+}
+
+/**
+ * The pair Today's high and low shows at a bake, from day-peaks.js TEMP_DAY_RANGE: today's
+ * until the midnight that ends it, then tomorrow's, the new today's, until the next; none after
+ * that, however old the payload the bake reads (status-rebake.js). A bake inside a Night
+ * battery saver window that stays open past midnight (battery-saver.js isOpenPastMidnight) is
+ * what the watch shows until the window ends, so it shows tomorrow's pair already, marked as
+ * tomorrow's, as a day-max slot does once today's peak is behind it.
+ * @param {*} range The payload's TEMP_DAY_RANGE.
+ * @param {Date} now The bake's instant.
+ * @param {Object} settings Clay settings blob (the battery saver's window).
+ * @returns {?{high: number, low: number, nextDay: boolean}} In °F; null when the bake's day
+ *   has no pair.
+ */
+function highLowPair(range, now, settings) {
+  var ends = range && range.ends;
+  if (!Array.isArray(ends) || !isFiniteNumber(ends[0]) || !isFiniteNumber(ends[1])) { return null; }
+  var sec = now.getTime() / 1000;
+  var pick = range.today;
+  var nextDay = false;
+  if (sec >= ends[1]) { return null; }
+  if (sec >= ends[0]) { pick = range.tomorrow; }
+  else if (isPair(range.tomorrow) && batterySaver.isOpenPastMidnight(now, settings)) {
+    pick = range.tomorrow;
+    nextDay = true;
+  }
+  return isPair(pick) ? { high: pick[0], low: pick[1], nextDay: nextDay } : null;
 }
 
 /**
@@ -746,8 +783,9 @@ function skyReadings(lines, settings, env, now, place) {
 
 /**
  * The next instant at which a sun and moon slot of the bars a bake at `now` sends changes by
- * itself, or the Moon phase item's moon may, at local midnight (sky-slots.js turnAt): when
- * status-rebake.js bakes again without a fetch.
+ * itself, or the Moon phase item's moon may, or Today's high and low turns to the new day's
+ * pair, at local midnight (sky-slots.js turnAt): when status-rebake.js bakes again without a
+ * fetch.
  * @param {?Object} settings Clay settings blob
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result
  * @param {Date} now The bake's instant.
@@ -755,12 +793,14 @@ function skyReadings(lines, settings, env, now, place) {
  * @returns {?number} Epoch milliseconds; null while neither is sent, or none changes.
  */
 function skyTurnAt(settings, watchInfo, now, facts) {
-  var env;
+  var env, lines;
   if (!settings) { return null; }
   env = platformLib.computeEnv(watchInfo);
-  // The item rides the levels word, which only a watch with the highlight is sent.
-  return skySlots.turnAt(shownSkyCodes(catalog.bakedLines(settings, env), settings, env), now, placeOnce(facts),
-    Boolean(env.thresholds) && moonItem.placed(settings, env));
+  lines = catalog.bakedLines(settings, env);
+  // The item rides the levels word, which only a watch with the highlight is sent. Today's high
+  // and low turns to the new day's pair at midnight too (highLowPair).
+  return skySlots.turnAt(shownSkyCodes(lines, settings, env), now, placeOnce(facts),
+    (Boolean(env.thresholds) && moonItem.placed(settings, env)) || showsItem(lines, settings, env, 'highLow'));
 }
 
 /**

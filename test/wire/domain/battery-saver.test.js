@@ -117,3 +117,16 @@ test('parseHour is exported as THE hour parse rule (night-light.js imports it)',
   });
 });
 
+
+test('isOpenPastMidnight: open now and on through the next midnight', () => {
+  const { isOpenPastMidnight } = require('../../../src/pkjs/wire/domain/battery-saver');
+  assert.equal(isOpenPastMidnight(at(22), ON), true, '22..7 at 22:00');
+  assert.equal(isOpenPastMidnight(at(23), ON), true);
+  assert.equal(isOpenPastMidnight(at(21), ON), false, 'not open yet');
+  assert.equal(isOpenPastMidnight(at(3), ON), false, 'open, but it closes at 7, before the next midnight');
+  assert.equal(isOpenPastMidnight(at(23), Object.assign({}, ON, { sleepEndHour: '0' })), false,
+    'a window that closes at midnight');
+  assert.equal(isOpenPastMidnight(at(3), Object.assign({}, ON, { sleepStartHour: '0' })), false,
+    'one from midnight on never runs past the next');
+  assert.equal(isOpenPastMidnight(at(23), Object.assign({}, ON, { sleepNightEnabled: false })), false, 'off');
+});
