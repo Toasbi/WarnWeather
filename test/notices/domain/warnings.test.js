@@ -338,6 +338,19 @@ test('on a watch with countdowns, the Calendar countdown\'s permission warning s
   'another countdown\'s refusal is another plugin\'s');
 });
 
+test('a Plugin value slot with two of the Calendar\'s values folds into the countdown\'s warning once', () => {
+  const event = (property) => value({ source: CALENDAR, path: 'calendar/event/' + property, position: 1, id: '',
+    name: '', pluginName: 'Calendar', valueName: '' });
+  const two = slot('statusTopMid', [event('name'), event('location')]);
+  const settings = Object.assign(countdowns(), two);
+  const of = (over) => warnings.derive(facts(Object.assign({ watchInfo: { platform: 'emery' }, settings: settings,
+    pluginReads: liveReadsOf(two, 'PERMISSION_DENIED'), plugins: { available: true, list: [TIMER] } }, over)));
+  assert.equal(Object.keys(liveReadsOf(two, 'PERMISSION_DENIED')).length, 2, 'a read for each value, both refused');
+  assert.deepEqual(ids(of({})), ['pluginRefused:statusTopMid:0'], 'the slot warns once, of its first value');
+  assert.deepEqual(of({ countdownWaits: { calendar: 'denied' } }).map((w) => [w.id, w.slots, w.ref]),
+    [['countdownPermission:calendar', ['statusTopMid'], fingerprint('countdownPermission:calendar/statusTopMid')]]);
+});
+
 test('a countdown\'s permission warning that takes a slot\'s refusal comes new, never hidden or Seen as the '
   + 'countdown\'s alone was', () => {
   const emery = { platform: 'emery' };

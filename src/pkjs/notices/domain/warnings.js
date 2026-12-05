@@ -412,7 +412,8 @@ function foldRefusals(slotList, countdownList, settings) {
         var source = value ? pluginSlots.sourceOfValue(value) : null;
         var into = source && source.complication === null ? entryOf(byPlugin, source.plugin.toLowerCase()) : null;
         if (!into) { return true; }
-        into.slots = (into.slots || []).concat(w.slot);
+        // A Plugin value slot with two of the plugin's values has two refusals: the slot once.
+        if (!into.slots || into.slots.indexOf(w.slot) === -1) { into.slots = (into.slots || []).concat(w.slot); }
         return false;
     });
     countdownList.forEach(function (w) {
