@@ -332,8 +332,11 @@ test('the sun and moon tip names the slots, the sun\'s Shows and the moon at a b
   const tip = featureTips.TIPS.find((t) => t.id === 'skySlots');
   assert.equal(featureTips.allIds()[1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
   const [moon, dayLength, sun] = ['moon', 'dayLength', 'sun'].map((code) => catalog.byCode(code).label);
-  assert.ok(tip.html.indexOf('Set a slot to ' + moon + ' or ' + dayLength + ', or edit a ' + sun
-    + ' slot and select Dawn and dusk.') !== -1, tip.html);
+  // The Sun dialog's Shows row names the two Shows the tip points at.
+  const [showsRow] = nodes((node) => node.messageKey === catalog.sunShowsKey('@'), schema.tabs.find((t) => t.id === 'watch'));
+  const showsLabel = (value) => showsRow.options.find((option) => option[1] === value)[0];
+  assert.ok(tip.html.indexOf('Set a slot to ' + moon + ' or ' + dayLength + ', or set one to ' + sun
+    + ', tap Edit, and select ' + showsLabel('twilight') + ' or ' + showsLabel('both') + '.') !== -1, tip.html);
   // The Alerts tab's Moon phase row, under its card's header, opens the dialog that places the moon
   // on a bar's edge.
   const alertsTab = schema.tabs.find((t) => t.id === 'alerts');

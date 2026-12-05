@@ -94,9 +94,9 @@ var TIPS = [
         // tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the Alerts tab
         // is, which is where the slots are: every watch but aplite (platform.js
         // isOnDemandPlatform). Show me opens the Status bars tab.
-        html: 'Status bar slots can now show the moon\'s phase, dawn and dusk, and the day\'s length. Set a ' +
-            'slot to Moon phase or Day length, or edit a Sunrise/sunset slot and select Dawn and dusk. To ' +
-            'show the moon at a bar\'s edge, on the Alerts tab, open Moon phase under Sky.',
+        html: 'Status bars can show the moon phase, dawn, dusk, and day length. Set a slot to Moon phase or ' +
+            'Day length, or set one to Sunrise/sunset, tap Edit, and select Dawn and dusk or Both. To show ' +
+            'the moon at a bar\'s edge, on the Alerts tab, open Moon phase under Sky.',
         open: { tab: 'watch' },
         when: skySlotsOffered
     },

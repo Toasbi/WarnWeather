@@ -29,7 +29,7 @@ RAIN RADAR*
 
 STATUS BARS
 - Weather condition, temperature, air quality, wind, UV, sunrise and sunset, pollen
-- Moon phase, dawn and dusk in the sunrise slot, day length*
+- Moon phase, dawn and dusk or all four turns of the sun in the sunrise slot, day length*
 - Date, week, city with weather icon, countdown
 - Steps, sleep, distance, heart rate*
 - Watch battery as icon, text or both, with days left from the Muninn app*
