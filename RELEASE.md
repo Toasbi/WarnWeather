@@ -103,78 +103,63 @@ so release news is also the nudge to update. An exact version string like `'1.9.
 row to watches on that build; use it only for version-specific notices, e.g. "this build
 broke X, update".
 
-The toast is a one-line summary; the news `body_md` is a short changelog, one step longer.
-Title it `"What's new in <version>"` and use only the supported markdown subset (`**bold**`
-section headers, `- ` bullets, `*italic*`, `[text](https://…)` links; see
-`src/pkjs/page/notices/news.js`). The schema is in `supabase/schemas/news.sql`.
+The toast is a one-line summary; the news `body_md` is the release's changelog list (the
+changelog style below). Title it `"What's new in <version>"` and use only the supported
+markdown subset (`**bold**` section headers, `- ` bullets, `*italic*`, `[text](https://…)`
+links; see `src/pkjs/page/notices/news.js`). The schema is in `supabase/schemas/news.sql`.
 
 To add it (Supabase project `uorytkglrxbafryiugpu`): insert one row per release with
 `execute_sql`, title `What's new in <version>`, `target_version` NULL, and the body in dollar
-quotes (`$b$…$b$`) with plain `\n` line breaks. Select the row back to check it. Write the
-body from that version's appstore changelog, as the changelog style below describes.
+quotes (`$b$…$b$`) with plain `\n` line breaks. Select the row back to check it. The body
+is that version's appstore changelog with bold headings, as the changelog style below describes.
 
 ### Changelog style
 
-The appstore changelog and the news body follow Keep a Changelog 1.1.0
-(https://keepachangelog.com/en/1.1.0/, summarized here so every session works from it).
+The appstore changelog and the news body are one short list, in the shape Red Hat's open source
+projects give their release notes (the owner, 5 Dec 2026: "keep it short. Use redhat open source
+projects as template how to show a changelog list"), summarized here so every session works
+from it. Podman's `RELEASE_NOTES.md` groups a release's notes by type, Cockpit's release notes
+name each change by the area it is in, and the Red Hat supplementary style guide
+(https://redhat-documentation.github.io/supplementary-style-guide/) sets the order of the types.
 
-- Its principles: a changelog is for humans, not machines; every version gets an entry;
-  changes of the same type are grouped; the latest version comes first; it lists the
-  noteworthy differences for the user, not the commit log.
-- Its types, in this order and only those that apply: `Added` for new features, `Changed` for
-  changes in existing functionality, `Deprecated` for soon-to-be removed features, `Removed`
-  for now removed features, `Fixed` for bug fixes and `Security` for vulnerabilities.
-- Changes count against the previous release users had: `Changed`, `Removed` and `Fixed` name
-  only what that release already had. A feature new in this release goes under `Added` once,
-  with everything about it (its icons turning to the moon at sunset are part of the new slot,
-  not a `Changed` item), and a bug in something that never shipped is no `Fixed` item. When a
+- The list is for the user: what they notice, not the commit log, newest release first.
+- Groups, in this order and only those that apply: `New features`, `Changes`, `Deprecated`,
+  `Removed`, `Known issues` and `Bug fixes`.
+- Each item is the area the user knows, a colon, and what is new or what changed, in a few
+  words, with no full stop (Cockpit's form): `Status bars: countdowns to your next event`. The
+  area is a part of the watch or of the settings page as it is named there: Status bars, Alerts,
+  Weather, Graphs, Clock, Radar, Settings. One item per feature, present tense, and no "you can
+  now", "new", "added" or "improved" (the group says it), no marketing words, exclamation marks,
+  settings path, how-to or second sentence.
+- `Bug fixes` items say what works again or no longer goes wrong (`Rain alert: shows again
+  after the phone reconnects`); small fixes and settings-page polish are one last `Minor fixes`
+  line. `Known issues` items say what goes wrong and the way around it.
+- Changes count against the release users had: `Changes`, `Removed` and `Bug fixes` name only
+  what that release already had. A feature new in this release is one `New features` item with
+  everything about it (its icons turning to the moon at sunset are part of the new slot, not a
+  `Changes` item), and a bug in something that never shipped is no `Bug fixes` item. When a
   release replaces one that users barely had (3.2.1 for 3.2.0), its notes cover everything
   since the release before and leave the skipped one out.
-- Each item is one line without a full stop, naming the feature the way the user sees it;
-  `Fixed` items say what was wrong or what works again. No marketing words, exclamation marks,
-  settings path, how-to or second sentence. Small fixes and settings-screen polish are one
-  last `Minor fixes` line in `Fixed`.
+- An item not on Pebble Classic or Steel ends with `*`, a Pebble Time 2 only item with `**`, and
+  the list ends with a blank line and only the footnotes it used: `* Not on Pebble Classic or
+  Steel` and `** Pebble Time 2 only` (a lone `*` or `**` prints as is). Other limits stay in
+  parentheses: `(color watches)`, `(Android)`.
 
-The appstore changelog has the terse form Keep a Changelog's own examples use: plain-line
-headings, items of two to eight words, no platform notes and no explanation (the news body
-has those). The shape to match:
+The appstore changelog has plain-line headings. The news body has the same items under bold
+headings, with a blank line between the groups: `news.js` renders `**bold**`, `*italic*`,
+`[text](https://…)` links and `- ` bullets only, so no `#` headings and no sub-bullets. The
+shape to match (the news body):
 
 ```
-Added
-- Weather condition status slot
-- Weather icon option for the City slot
-- Date formats 09.26 and Sep
+**New features**
+- Status bars: countdowns to your next calendar event**
+- Status bars: Moon phase and Day length slots*
 
-Changed
-- New rain alert icons
-- Tap a status bar to edit it
+**Changes**
+- Pollen: works with every weather provider
 
-Removed
-- Message form in the News popup
-
-Fixed
+**Bug fixes**
 - Minor fixes
-```
-
-The news body has the same items and groups as that version's appstore changelog, each
-explained a little more (what it is and what it does for the user), in about eight to
-eighteen words. It has bold headings with a blank line between the groups and flat `- `
-bullets: `news.js` renders `**bold**`, `*italic*`, `[text](https://…)` links and `- ` bullets
-only, so no `#` headings and no sub-bullets. An item not on Pebble Classic or Steel ends with
-`*`, a Pebble Time 2 only item with `**`, and the body ends with a blank line and only the
-footnotes it used: `* Not on Pebble Classic or Steel` and `** Pebble Time 2 only` (a lone `*`
-or `**` prints as is). Other limits stay in parentheses: `(color watches)`, `(Android)`,
-`(Pebble Classic and Steel: text only)`. The shape to match:
-
-```
-**Added**
-- Change layout in a screen's editor gives the screen another layout and keeps its name and place*
-
-**Changed**
-- Edit on a screen's forecast graph row opens the settings of that graph**
-
-**Fixed**
-- Visible values set on one graph no longer change the same metric on your other graphs**
 
 * Not on Pebble Classic or Steel
 ** Pebble Time 2 only
