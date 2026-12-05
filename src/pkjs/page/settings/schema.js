@@ -39,6 +39,7 @@ var customLayout = require('../layout/custom-layout-schema.js');
 // the front and the link row a reset rides.
 var gates = require('./schema-gates.js');
 var HEALTH_SLOT_WHEN = gates.HEALTH_SLOT_WHEN;
+var HEALTH_ITEM_WHEN = gates.HEALTH_ITEM_WHEN;
 var HR_SLOT_WHEN = gates.HR_SLOT_WHEN;
 var SLOT_ICONS_WHEN = gates.SLOT_ICONS_WHEN;
 var PLUGINS_WHEN = gates.PLUGINS_WHEN;
@@ -136,13 +137,13 @@ function sheetOf(keyStem, title, items, sheetId) {
  * A slot item's Icon row (status-line-catalog.js iconPick, slot-icons.js): the drawing every slot
  * set to the item draws in place of its own. Default first, then the Plugin value's icons with one
  * form in their groups, a grid of pictures (slot-icon-page.js). Under its card's More options (the
- * owner, 5 Dec: "visible when click show more option"), in view where it is the dialog's only row.
+ * owner, 5 Dec: "visible when click show more option"), in view where it is its card's only row.
  * Only on a watch that draws a pick (SLOT_ICONS_WHEN: every watch but aplite). The phone bakes the
  * pick into the slot's line, so a change reaches the watch when the page closes (status-rebake.js
  * resendStatus).
  * @param {string} code The item's code, e.g. 'temp'.
  * @param {string} name The item as the dialog's title names it, e.g. 'Temperature'.
- * @param {boolean} inView Whether the row is the dialog's only one, so in view.
+ * @param {boolean} inView Whether the row is its card's only one, so in view.
  * @param {Object} [gate] A showWhen the row needs besides SLOT_ICONS_WHEN.
  * @returns {Object} The row.
  */
@@ -589,7 +590,7 @@ function unitRow(key, withUnit, without) {
  * @param {string} title Catalog label of the slot kind, e.g. 'Steps'.
  * @param {string} keyStem Kind key stem, e.g. 'Steps' (thresh<Stem>Warn/...).
  * @param {string} hint Per-kind unit/scale hint for the slider (HTML allowed).
- * @param {?Object} gate Extra showWhen for the whole sheet, or null.
+ * @param {?Object} gate Extra showWhen for the Goals group, or null. Not the Icon row's.
  * @returns {Object} Schema section (sheetOnly).
  */
 function goalSlotSheet(title, keyStem, hint, gate) {
@@ -597,9 +598,13 @@ function goalSlotSheet(title, keyStem, hint, gate) {
     // highlight-only rows go inert with it.
     var offWhen = {not: {key: 'thresh' + keyStem + 'On'}};
     // The dialog opens on its Goals, its one card, whose More options end with the slot's Icon
-    // row, after the colours: the Icon applies whether the switch is on or off.
-    return sheetOf(keyStem, title, levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen)
-        .concat([slotIconRow(keyStem.toLowerCase(), title, false, gate)]));
+    // row, after the colours: the Icon applies whether the switch is on or off. A pick is no goal,
+    // so the row shows wherever a slot can hold the item (HEALTH_ITEM_WHEN), not only where the
+    // Goals do (gate: healthMode, which waits for the Save). While the gate hides the Goals, the
+    // Icon row is the card's only row, so in view: it folds only while the Goals show.
+    var icon = slotIconRow(keyStem.toLowerCase(), title, false, HEALTH_ITEM_WHEN);
+    icon.more = gate || true;
+    return sheetOf(keyStem, title, levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen).concat([icon]));
 }
 // An alert kind's slot edit sheet, in two groups. First the kind's own display rows (the
 // day-max kinds' Value selection group, the wind slots' direction arrow and unit). Then the
@@ -624,9 +629,11 @@ function alertSlotSheet(keyStem, extraItems) {
     // here rather than shipping a sheet titled 'null slot'.
     if (title === null) { throw new Error('alertSlotSheet: no ALERT_KINDS entry for ' + keyStem); }
     // Two cards: the slot's own rows (the kind's display rows, then its Icon row under More
-    // options), then Alert highlighting — its switch, and the row that opens the kind's alert
-    // dialog, where the levels and colours the highlight uses are set.
-    return sheetOf(keyStem, title, (extraItems || []).concat([slotIconRow(keyStem.toLowerCase(), title, false),
+    // options, in view where it is the card's only row: Pollen's), then Alert highlighting — its
+    // switch, and the row that opens the kind's alert dialog, where the levels and colours the
+    // highlight uses are set.
+    var own = extraItems || [];
+    return sheetOf(keyStem, title, own.concat([slotIconRow(keyStem.toLowerCase(), title, own.length === 0),
         {type: 'subheader', text: 'Alert highlighting'},
         highlightToggle(keyStem), alertLevelsRow(keyStem)]));
 }
@@ -974,7 +981,8 @@ var OPENMETEO_AQI_CREDIT = 'Data from Open-Meteo.com and the Copernicus Atmosphe
 var WAQI_CREDIT = 'Data from the World Air Quality Index Project and the environmental agencies of its stations.';
 var PRIVACY_TEXT = 'While Share anonymous telemetry is on, WarnWeather sends: whether each '
     + 'weather update worked and how long it took, the weather provider, a rough country, the app and watch '
-    + 'versions, and which settings are used. It never sends your location, the places you type, your API keys, '
+    + 'versions, which settings are used, and how many of each kind of warning the settings page shows. It never '
+    + 'sends your location, the places you type, your API keys, '
     + 'or any health data: steps, sleep, and heart rate stay on the watch. Your account and watch are stored only '
     + 'as one-way hashes.';
 var CC_BY = '<a target=\'_blank\' href=\'https://creativecommons.org/licenses/by/4.0/\'>CC BY 4.0</a>';

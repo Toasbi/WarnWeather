@@ -11,8 +11,8 @@
 // changes how its value turns bold at its warn level), its short forms
 // (status_on_demand_slots.h), its text cap (walk_slot), its icon's width and the battery's lane
 // (measure_slot and the draw) and the sun arrow (the draw). Only the drawing the row loads
-// (glyph_wanted, status_slot_drawing) is the pick. Built as every watch but aplite walks a line
-// (WW_SLOT_ICONS).
+// (glyph_wanted, status_slot_drawing) is the pick, and the slot's head the row signs changes with
+// it. Built as every watch but aplite walks a line (WW_SLOT_ICONS).
 
 static int s_failures = 0;
 
@@ -184,8 +184,37 @@ static void read_site_tests(void) {
     expect("premise.edge-cap.rain", status_line_validate(b, put_edge_line(b, &PICKABLE[7], -1)), 1);
 }
 
+// The row's signature (layers/status_row.c status_row_refresh) folds each slot's head whole, from its
+// kind through the drawing it draws (status_line.h's _Static_assert: the first four bytes, no
+// padding), so a line that changes only a slot's pick is a new signature and the row repaints. The
+// head differs from the line without a pick exactly when the drawing does: picking the slot's own
+// drawing is no change.
+static void signed_head_tests(void) {
+    const size_t head = offsetof(StatusSlotView, drawn) + 1;   // as status_row.c folds it
+    for (int k = 0; k < PICKABLE_COUNT; k++) {
+        const Pickable *p = &PICKABLE[k];
+        uint8_t plain_b[64];
+        StatusSlotView plain[STATUS_SLOT_COUNT];
+        char name[64];
+        snprintf(name, sizeof(name), "%s.plain-walks", p->name);
+        expect(name, status_line_slots(plain_b, put_line(plain_b, p, -1, p->text), plain), STATUS_SLOT_COUNT);
+        for (int pick = 0; pick <= STATUS_ICON_MAX; pick++) {
+            if (status_icon_draws_sun_arrow((uint8_t)pick) || pick == STATUS_ICON_DRAWN_BATTERY) {
+                continue;
+            }
+            uint8_t b[64];
+            StatusSlotView with[STATUS_SLOT_COUNT];
+            snprintf(name, sizeof(name), "%s.%d.picked-walks", p->name, pick);
+            expect(name, status_line_slots(b, put_line(b, p, pick, p->text), with), STATUS_SLOT_COUNT);
+            snprintf(name, sizeof(name), "%s.%d.signed-head", p->name, pick);
+            expect(name, memcmp(&with[1].kind, &plain[1].kind, head) != 0, pick != status_slot_drawing(&plain[1]));
+        }
+    }
+}
+
 int main(void) {
     read_site_tests();
+    signed_head_tests();
     if (s_failures) { printf("%d slot_icon failure(s)\n", s_failures); return 1; }
     printf("slot_icon OK\n");
     return 0;

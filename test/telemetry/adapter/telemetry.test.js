@@ -2047,6 +2047,28 @@ test('the header counts the warnings the hook says the page would list, for the 
     'and the Save\'s before it');
 });
 
+// The hook reads the phone's storage and its plugins (warnings-store.js listNow): a client that sends
+// nothing, turned off or without an endpoint, never asks it.
+test('a disabled client never asks the warnings hook', () => {
+  const h = batchHarness();
+  let asked = 0;
+  const hook = () => { asked += 1; return [listed('keyMissing', 0)]; };
+  const fetched = { provider: 'dwd', success: true, settings: { healthMode: 'off' }, watchInfo: { platform: 'basalt' } };
+  [{ enabled: false, endpoint: 'https://example.test/ingest' }, { endpoint: '' }].forEach((options) => {
+    const off = createTelemetryClient(Object.assign({ warnings: hook }, options));
+    off.onSettingsSaved(PAGE_CONTEXT);
+    off.trackWeatherFetch(fetched);
+    h.store[TELEMETRY_REPORTED_KEY] = '1';
+    off.onSettingsOpened(PAGE_CONTEXT);
+    delete h.store[TELEMETRY_REPORTED_KEY];
+  });
+  assert.equal(asked, 0, 'not asked');
+  assert.equal(h.requests.length, 0, 'and nothing sent');
+  // Premise: an enabled client asks it.
+  warningsClient(hook).onSettingsSaved(PAGE_CONTEXT);
+  assert.equal(asked, 1);
+});
+
 test('a hook that fails leaves the warnings out of the header, never the batch, and logs no word of it', () => {
   const h = batchHarness();
   h.track();

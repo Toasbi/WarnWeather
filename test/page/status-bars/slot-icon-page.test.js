@@ -25,9 +25,14 @@ const PConf = global.PConf;
 const I = catalog.ICONS;
 const BASALT = platform.computeEnv({ platform: 'basalt' });
 const EMERY = platform.computeEnv({ platform: 'emery' });
-// The dialogs whose only row is the Icon row, so it shows in view: Humidity's, Precipitation
-// amount's, the Sun's while a Day length slot opens it, and Heart rate's.
-const IN_VIEW = ['humidity', 'rainAmount', 'dayLength', 'hr'];
+// The Icon rows that are their card's only row, so they show in view: Humidity's, Precipitation
+// amount's, the Sun's while a Day length slot opens it and Heart rate's, each its dialog's only row,
+// and Pollen's, above its Alert highlighting.
+const IN_VIEW = ['humidity', 'rainAmount', 'dayLength', 'hr', 'pollen'];
+// The goal kinds' Icon rows: under their Goals' More options while the Goals show (schema-gates.js
+// HEALTH_SLOT_WHEN), in view while healthMode hides them, which leaves the Icon row alone.
+const GOALS = ['steps', 'sleep', 'distance'];
+const GOALS_SHOW = require('../../../src/pkjs/page/settings/schema-gates.js').HEALTH_SLOT_WHEN;
 
 /**
  * @param {string} code A slot item.
@@ -50,7 +55,7 @@ function rowsOf(key) {
   return out;
 }
 
-test('each item with one fixed drawing has one Icon row, in its dialog: in view where it is the only row', () => {
+test('each item with one fixed drawing has one Icon row, in its dialog: in view where it is its card\'s only row', () => {
   catalog.slotIconKeys().forEach((key) => {
     const code = key.replace(/SlotIcon$/, '');
     const found = rowsOf(key);
@@ -64,8 +69,12 @@ test('each item with one fixed drawing has one Icon row, in its dialog: in view 
     // Day length's is in the Sun's dialog, which Sunrise/sunset's slots open too.
     assert.equal(row.hint, 'The icon shows in every slot set to ' + (code === 'dayLength' ? 'Day length' : title) + '.',
       key + ': its hint names the item as its dialog does');
-    assert.equal(row.more, IN_VIEW.includes(code) ? undefined : true,
-      key + (IN_VIEW.includes(code) ? ': in view, its dialog\'s only row' : ': under More options'));
+    if (GOALS.includes(code)) {
+      assert.deepEqual(row.more, GOALS_SHOW, key + ': under More options while the Goals show');
+    } else {
+      assert.equal(row.more, IN_VIEW.includes(code) ? undefined : true,
+        key + (IN_VIEW.includes(code) ? ': in view, its card\'s only row' : ': under More options'));
+    }
     assert.equal(editSheet(code).split(':')[0], sheet.sheetId, key + ': in the dialog its slot\'s Edit button opens');
   });
   // The dialogs it closes: a goal kind's opens on its Goals, whose More options end with it; an alert
@@ -82,6 +91,14 @@ test('each item with one fixed drawing has one Icon row, in its dialog: in view 
   });
 });
 
+test('Pollen\'s dialog opens on its Icon row, not on a More options with nothing above it', () => {
+  const S = PConf.engine.hydrate(schema, { statusTopLeft: 'pollen' }, BASALT);
+  const html = PConf.engine.renderEditModal(schema, { S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: editSheet('pollen'), selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
+  inOrder(html, ['data-select="pollenSlotIcon"', '>Alert highlighting<']);
+  assert.equal(html.indexOf('<div><button type="button" class="row more-row"'), -1, 'no card opens on its More options');
+});
+
 test('the Icon rows show only on a watch that draws a pick, Day length\'s only for a Day length slot', () => {
   const shown = (key, env, S) => showWhen.isVisible(rowsOf(key)[0].row, Object.assign({ env: env }, S || {}));
   ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
@@ -92,11 +109,33 @@ test('the Icon rows show only on a watch that draws a pick, Day length\'s only f
   // The Sun's dialog is each slot's own ('@' is the slot it is open for).
   assert.deepEqual(rowsOf('dayLengthSlotIcon')[0].row.showWhen,
     { all: [{ env: 'slotIcons' }, { key: '@', eq: 'dayLength' }] });
-  // Heart rate's: also where the watch reads a heart rate and Health shows.
+  // Heart rate's: also where the watch reads a heart rate. A pick is no threshold: the health items'
+  // rows show wherever a slot can hold the item, Health on a screen or not (healthMode, which follows
+  // the screens only from the Save on).
   const hr = (env, S) => shown('hrSlotIcon', env, S);
   assert.equal(hr(EMERY, { healthMode: 'slot' }), true, 'the Pebble Time 2');
-  assert.equal(hr(EMERY, { healthMode: 'off' }), false, 'with Health off');
+  assert.equal(hr(EMERY, { healthMode: 'off' }), true, 'with Health on no screen yet');
   assert.equal(hr(BASALT, { healthMode: 'slot' }), false, 'a watch without a heart rate sensor');
+  GOALS.forEach((code) => {
+    assert.equal(shown(code + 'SlotIcon', BASALT, { healthMode: 'off' }), true, code + ': with Health on no screen yet');
+    assert.equal(shown(code + 'SlotIcon', platform.computeEnv({ platform: 'aplite' }), { healthMode: 'slot' }), false,
+      code + ': aplite');
+  });
+});
+
+test('a goal kind\'s dialog opens on its Icon row while its Goals wait for Health on a screen', () => {
+  const dialog = (healthMode) => {
+    const S = PConf.engine.hydrate(schema, { statusTopLeft: 'steps', healthMode: healthMode }, BASALT);
+    return PConf.engine.renderEditModal(schema, { S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+      openEdit: editSheet('steps'), selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
+  };
+  const waiting = dialog('off');
+  assert.ok(waiting.indexOf('data-select="stepsSlotIcon"') !== -1, 'the Icon row, in view');
+  assert.equal(waiting.indexOf('>Goals<'), -1, 'no Goals yet');
+  assert.equal(waiting.indexOf('more-row'), -1, 'nothing folded');
+  const shown = dialog('slot');
+  assert.ok(shown.indexOf('>Goals<') !== -1, 'the Goals');
+  assert.equal(shown.indexOf('data-select="stepsSlotIcon"'), -1, 'the Icon row under their More options');
 });
 
 test('the list: Default, then the Plugin value\'s icons with one form in its groups, none that turn', () => {

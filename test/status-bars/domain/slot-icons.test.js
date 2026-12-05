@@ -26,6 +26,7 @@ const { ICON_FORMS } = require('../../../src/pkjs/status-bars/domain/plugin-valu
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const statusLines = require('../../../src/pkjs/status-bars/domain/status-lines.js');
 const { decodeLine } = require('../../helpers/status-line-bytes.js');
+const { NOTHING_PLACED, placeOn } = require('../../helpers/on-demand.js');
 
 const I = catalog.ICONS;
 const K = catalog.KINDS;
@@ -149,4 +150,77 @@ test('a pick keeps what the slot is: its own id stays in the icon byte the watch
   // The live kinds say whose slot they are by their kind.
   const hr = watchBar({ statusTopRight: 'hr', hrSlotIcon: 'steps' }, 'emery')[2];
   assert.deepEqual([hr.kind, hr.icon], [K.LIVE_HR, I.STEPS]);
+});
+
+// Every bar in wire order: the Forecast, Radar and Watch bars, the Health bar and bars 4 to 6.
+const BARS = ['forecast', 'radar', 'top', 'health', 'bar4', 'bar5', 'bar6'];
+
+/**
+ * A bake's bars and weather alerts, as the watch is sent them.
+ * @param {Object} settings Settings.
+ * @param {string} p The watch's platform.
+ * @param {Object} [weather] The readings the bake reads, beside the City.
+ * @returns {{bars: Object<string, Array<{kind: number, icon: number, text: string}>>, entries: ?number[]}}
+ *     Each bar sent, by its id, with its three slots; ALERT_ENTRIES_UINT8.
+ */
+function bake(settings, p, weather) {
+  const payload = Object.assign({ CITY: 'Berlin' }, weather || {});
+  statusLines.buildStatusLines(payload, settings, { platform: p }, new Date(2026, 11, 5, 12, 0));
+  const bars = {};
+  BARS.forEach((bar) => {
+    const key = catalog.lineById(bar).wireKey;
+    if (payload[key]) { bars[bar] = decodeLine(payload[key]); }
+  });
+  return { bars, entries: payload.ALERT_ENTRIES_UINT8 };
+}
+
+// Three screens that show every bar: bars 4 to 6 made, which only the Pebble Time 2 has.
+const EVERY_BAR = { layoutPreset: 'custom', viewCount: '3',
+  viewTop0: 'none', viewBody0: 'forecast', viewUpper0: 'weather', viewLower0: 'radar',
+  viewTop1: 'none', viewBody1: 'forecast', viewUpper1: 'health', viewLower1: 'bar4',
+  viewTop2: 'none', viewBody2: 'forecast', viewUpper2: 'bar5', viewLower2: 'bar6',
+  statusBar4Made: true, statusBar5Made: true, statusBar6Made: true };
+
+test('the bake packs the picks on every bar it sends, not on the Watch bar alone', () => {
+  [['emery', BARS], ['basalt', ['forecast', 'radar', 'top', 'health']]].forEach(([p, sent]) => {
+    const S = Object.assign({ tempSlotIcon: 'rain', stepsSlotIcon: 'heartRate', pressureSlotIcon: 'tide' }, EVERY_BAR);
+    BARS.forEach((bar) => {
+      const keys = catalog.lineById(bar).slots;
+      S[keys[0]] = 'temp';
+      S[keys[1]] = 'steps';
+      S[keys[2]] = 'pressure';
+    });
+    const picked = bake(S, p).bars;
+    const plain = bake(Object.assign({}, S, { tempSlotIcon: '', stepsSlotIcon: '', pressureSlotIcon: '' }), p).bars;
+    assert.deepEqual(Object.keys(picked), sent, p + ': the bars sent');
+    sent.forEach((bar) => {
+      assert.deepEqual(picked[bar].map((s) => [s.kind, s.icon]), [[catalog.KIND_DRAWN | I.COND_RAIN, I.TEMP],
+        [K.LIVE_STEPS, I.HR], [catalog.KIND_DRAWN | I.PV_TIDE, I.PRESSURE]], p + ', ' + bar + ': each slot draws its pick');
+      assert.deepEqual(plain[bar].map((s) => [s.kind, s.icon]), [[K.TEXT, I.TEMP], [K.LIVE_STEPS, I.STEPS],
+        [K.TEXT, I.PRESSURE]], p + ', ' + bar + ': Default draws the items\' own');
+      assert.deepEqual(picked[bar].map((s) => s.text), plain[bar].map((s) => s.text), p + ', ' + bar + ': the same text');
+    });
+  });
+});
+
+// The weather alert's entry carries no icon (status-wire.js alertHeader): the watch draws an On demand
+// item by its own table (alert_set.c alert_set_item_icon, test/c/alert_set_test.c), and a slot that
+// merges the alert keeps its pick (slot-merge.test.js).
+test('an On demand placement keeps its own icon, while a slot that shows its item draws the pick', () => {
+  // UV now 3, today's peak 8 (warn at the seed 6): its alert, ticked on the Watch bar's right, takes
+  // the edge as an item of its own, as the middle slot never merges one.
+  const UV = { UV_TREND_UINT8: [30], UV_DAY_PEAKS: [80, 60, 0] };
+  const S = placeOn(Object.assign({ statusTopLeft: 'empty', statusTopMid: 'uv', statusTopRight: 'empty',
+    alertUvDisplay: 'value', uvSlotIcon: 'sun' }, NOTHING_PLACED), 'top', 'right', 'uv');
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+    const picked = bake(S, p, UV);
+    const plain = bake(Object.assign({}, S, { uvSlotIcon: '' }), p, UV);
+    assert.equal(picked.entries.length, 2, p + ': premise, the UV entry with its value');
+    assert.deepEqual(bake(Object.assign({}, S, NOTHING_PLACED), p, UV).entries, [], p + ': premise, the placement\'s');
+    assert.deepEqual(picked.entries, plain.entries, p + ': the entry is the same, so the item draws its own icon');
+    assert.deepEqual(picked.bars.top.map((s) => [s.kind, s.icon]), [[K.EMPTY, I.NONE],
+      [catalog.KIND_DRAWN | I.COND_SUN, I.UV], [K.EMPTY, I.NONE]], p + ': the UV slot draws the pick');
+    assert.deepEqual(plain.bars.top.map((s) => [s.kind, s.icon]), [[K.EMPTY, I.NONE], [K.TEXT, I.UV],
+      [K.EMPTY, I.NONE]], p + ': and Default its own');
+  });
 });

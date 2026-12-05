@@ -5646,8 +5646,7 @@
                 "pickGrid": true,
                 "showWhen": {
                   "env": "slotIcons"
-                },
-                "more": true
+                }
               },
               {
                 "type": "subheader",
@@ -6730,19 +6729,21 @@
                       "env": "slotIcons"
                     },
                     {
-                      "all": [
-                        {
-                          "env": "health"
-                        },
-                        {
-                          "key": "healthMode",
-                          "ne": "off"
-                        }
-                      ]
+                      "env": "health"
                     }
                   ]
                 },
-                "more": true
+                "more": {
+                  "all": [
+                    {
+                      "env": "health"
+                    },
+                    {
+                      "key": "healthMode",
+                      "ne": "off"
+                    }
+                  ]
+                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7027,19 +7028,21 @@
                       "env": "slotIcons"
                     },
                     {
-                      "all": [
-                        {
-                          "env": "health"
-                        },
-                        {
-                          "key": "healthMode",
-                          "ne": "off"
-                        }
-                      ]
+                      "env": "health"
                     }
                   ]
                 },
-                "more": true
+                "more": {
+                  "all": [
+                    {
+                      "env": "health"
+                    },
+                    {
+                      "key": "healthMode",
+                      "ne": "off"
+                    }
+                  ]
+                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7324,19 +7327,21 @@
                       "env": "slotIcons"
                     },
                     {
-                      "all": [
-                        {
-                          "env": "health"
-                        },
-                        {
-                          "key": "healthMode",
-                          "ne": "off"
-                        }
-                      ]
+                      "env": "health"
                     }
                   ]
                 },
-                "more": true
+                "more": {
+                  "all": [
+                    {
+                      "env": "health"
+                    },
+                    {
+                      "key": "healthMode",
+                      "ne": "off"
+                    }
+                  ]
+                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7898,10 +7903,6 @@
                       "all": [
                         {
                           "env": "health"
-                        },
-                        {
-                          "key": "healthMode",
-                          "ne": "off"
                         },
                         {
                           "env": "hr"
@@ -19870,7 +19871,7 @@
               {
                 "type": "readout",
                 "label": "Privacy",
-                "hint": "While Share anonymous telemetry is on, WarnWeather sends: whether each weather update worked and how long it took, the weather provider, a rough country, the app and watch versions, and which settings are used. It never sends your location, the places you type, your API keys, or any health data: steps, sleep, and heart rate stay on the watch. Your account and watch are stored only as one-way hashes."
+                "hint": "While Share anonymous telemetry is on, WarnWeather sends: whether each weather update worked and how long it took, the weather provider, a rough country, the app and watch versions, which settings are used, and how many of each kind of warning the settings page shows. It never sends your location, the places you type, your API keys, or any health data: steps, sleep, and heart rate stay on the watch. Your account and watch are stored only as one-way hashes."
               },
               {
                 "type": "readout",

@@ -14,19 +14,24 @@ var pollenDays = require('../../weather/domain/pollen-days.js');
 // The readings and the providers (feedWhen below): the readings table, a leaf.
 var providerReadings = require('../../weather/domain/provider-readings.js');
 
-// "A health item can appear in some status slot" — the gate for settings that are
-// inert otherwise (the health threshold sub-sections). Mirrors the availability rule
-// the slot catalog itself applies (statusLineCatalog.itemAvailable: needsHealth items
-// are unavailable when env.health is false OR healthMode is 'off'). Deliberately NOT
+// "A health item shows on a screen" — the gate for settings that are inert otherwise (the
+// health threshold sub-sections): the watch has health and healthMode isn't 'off', which
+// screens.js deriveModes works out from the screens at each screen edit and each Save, so the
+// rows wait for the Save after a health item is picked in a slot. Not the catalog's own rule
+// (HEALTH_ITEM_WHEN below), which leaves healthMode out since 2.6. Deliberately NOT
 // the Health-Status-Bar pickers' {healthMode in [status, all]}: that gates the health
 // BAR's existence, while 'slot' mode puts health items in the ordinary bars, where
 // their thresholds are just as live.
 var HEALTH_SLOT_WHEN = {all: [{env: 'health'}, {key: 'healthMode', ne: 'off'}]};
-// "The heart-rate item can appear in some status slot" — HEALTH_SLOT_WHEN plus the
-// sensor itself, mirroring the catalog's availability rule for the hr item
+// "A slot can hold a health item" — the catalog's availability rule for the health items
+// (statusLineCatalog.itemAvailable: needsHealth), whatever the screens show. The goal kinds'
+// Icon rows: a pick is no threshold, so it shows from the moment the slot holds the item.
+var HEALTH_ITEM_WHEN = {env: 'health'};
+// "A slot can hold the heart rate" — the catalog's availability rule for the hr item
 // (statusLineCatalog.itemAvailable: needsHealth AND needsHr — env.hr is false on
-// health-capable watches without a heart-rate sensor). Its dialog's Icon row.
-var HR_SLOT_WHEN = {all: HEALTH_SLOT_WHEN.all.concat([{env: 'hr'}])};
+// health-capable watches without a heart-rate sensor). Its dialog's Icon row, the dialog's only
+// row, so the dialog has it wherever the slot's Edit button opens it (blocks.js ICON_ONLY).
+var HR_SLOT_WHEN = {all: [HEALTH_ITEM_WHEN, {env: 'hr'}]};
 // "This watch draws a slot's Icon pick" — every slot dialog's Icon row (schema.js slotIconRow).
 // aplite's lean status row draws each slot's own icon and its line walk refuses a pick
 // (platform.js SLOT_ICON_PLATFORMS, wscript WW_SLOT_ICONS), and a watch that didn't say draws none.
@@ -245,6 +250,7 @@ module.exports = {
     ALERT_FLICK_WHEN: ALERT_FLICK_WHEN,
     alertFlickRow: alertFlickRow,
     HEALTH_SLOT_WHEN: HEALTH_SLOT_WHEN,
+    HEALTH_ITEM_WHEN: HEALTH_ITEM_WHEN,
     HR_SLOT_WHEN: HR_SLOT_WHEN,
     SLOT_ICONS_WHEN: SLOT_ICONS_WHEN,
     THRESHOLD_WHEN: THRESHOLD_WHEN,

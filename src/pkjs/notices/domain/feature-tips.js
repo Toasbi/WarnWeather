@@ -55,6 +55,17 @@ function skySlotsOffered(env) {
 }
 
 /**
+ * Where the slots' dialogs have their Icon row (schema-gates.js SLOT_ICONS_WHEN): a watch that draws
+ * a slot's Icon pick (platform.js isSlotIconPlatform), every one the app is built for but aplite,
+ * and not one the page cannot name.
+ * @param {?Object} env The tips' env.
+ * @returns {boolean}
+ */
+function slotIconsOffered(env) {
+    return Boolean(env) && platformLib.isSlotIconPlatform(env.platform);
+}
+
+/**
  * Where the Alerts tab has its Countdowns card (schema-gates.js COUNTDOWNS_WHEN): a watch that
  * shows countdowns (platform.js isCountdownPlatform: emery for now) and a Pebble app that reads
  * plugins. Read off the platform, since the tips' env names only the platform and the plugins
@@ -97,14 +108,16 @@ var TIPS = [
         // the Alerts tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the
         // Alerts tab is, which is where the slots are: every watch but aplite (platform.js
         // isOnDemandPlatform). With them, the Icon row of each slot's dialog with a fixed icon
-        // (status-bars/domain/slot-icons.js), on the same watches (platform.js isSlotIconPlatform),
-        // under its More options but where it is the dialog's only row. Show me opens the Status bars
-        // tab.
+        // (status-bars/domain/slot-icons.js), in view or under its More options (schema.js
+        // slotIconRow), so the step stops at the slot's Edit button. The rows are where the watch draws
+        // a pick (slotIconsOffered), which is where the slots are but on a watch the page cannot name:
+        // the tip shows where both are (RELEASE.md: features share a tip where they reach the same
+        // watches). Show me opens the Status bars tab.
         html: 'Status bars can show humidity, precipitation amount, moon phase, and day length. For dawn ' +
-            'and dusk, set a slot to Sunrise/sunset and tap Edit, and for a slot\'s icon, tap Edit and More ' +
-            'options. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
+            'and dusk, set a slot to Sunrise/sunset and tap Edit, and to change a slot\'s icon, tap its Edit ' +
+            'button. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
         open: { tab: 'watch' },
-        when: skySlotsOffered
+        when: function (env) { return skySlotsOffered(env) && slotIconsOffered(env); }
     },
     {
         id: 'pluginValueSlots',
