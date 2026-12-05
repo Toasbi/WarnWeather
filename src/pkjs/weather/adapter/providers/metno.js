@@ -311,7 +311,7 @@ function hourlyTail(timeseries, anchor, hours) {
  * @param {number} nowEpoch Current time in epoch seconds.
  * @param {number} [hours] The window to map (hourly-window.js windowHours);
  *   FORECAST_HOURS when absent.
- * @returns {{tempTrend: number[], precipTrend: number[], rainTrend: number[],
+ * @returns {{tempTrend: number[], precipTrend: Array.<?number>, rainTrend: number[],
  *   windTrend: number[], gustTrend: number[], uvTrend: number[],
  *   pressureTrend: number[], feelsTrend: number[], dewTrend: Array.<?number>,
  *   windDirTrend: Array.<?number>, startTime: number, currentTemp: number,
@@ -395,8 +395,10 @@ function mapResponse(json, nowEpoch, hours) {
         // next_1_hours holds the mm falling in this 1-h bucket — i.e. mm/h.
         rainTrend.push((next1 && typeof next1.precipitation_amount === 'number')
             ? next1.precipitation_amount : 0);
+        // The chance comes only inside the Nordics: elsewhere null, which the graph draws as 0
+        // (forecast-model.js) and the Chance of precipitation slot prints as '--'.
         precipTrend.push((next1 && typeof next1.probability_of_precipitation === 'number')
-            ? next1.probability_of_precipitation / 100 : 0);
+            ? next1.probability_of_precipitation / 100 : null);
     }
 
     return {

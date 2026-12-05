@@ -129,7 +129,8 @@ var STATUS_KEYS = WEATHER_CATEGORIES.find(function (category) {
 //    CLOUD_TREND (Today's high and low, Humidity, Chance of precipitation, Precipitation
 //    amount and Cloud cover).
 // 7: TEMP_DAY_RANGE carries tomorrow's pair beside today's, with their days' ends.
-var SNAPSHOT_VERSION = 7;
+// 8: CURRENT_RAIN_CHANCE, CURRENT_RAIN_AMOUNT and CURRENT_CLOUD in place of the three series.
+var SNAPSHOT_VERSION = 8;
 
 var deps = {};        // injected environment (see init)
 var snapshot = null;  // last bake inputs ({payload, watchInfo}) from THIS PKJS life

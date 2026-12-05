@@ -13,6 +13,7 @@ var dayPeaks = require('./day-peaks.js');
 var feelsLike = require('./feels-like.js');
 var hourlyWindow = require('./hourly-window.js');
 var condition = require('./condition.js');
+var isFiniteNumber = feelsLike.isFiniteNumber;
 
 // The series that become wire trends (forecast-series.js): the hours a payload carries
 // are the fewest any of them holds (payloadEntries). windDirTrend and aqiTrend feed
@@ -50,8 +51,10 @@ function buildPayload(forecast, nowEpoch) {
     var temps = forecast.tempTrend.slice(0, numEntries).map(function(temperature) {
         return Math.round(temperature);
     });
+    // An hour without a chance (Met.no outside the Nordics) draws as 0; the Chance of
+    // precipitation slot reads CURRENT_RAIN_CHANCE, which keeps it unknown.
     var precips = forecast.precipTrend.slice(0, numEntries).map(function(probability) {
-        return Math.round(probability * 100);
+        return isFiniteNumber(probability) ? Math.round(probability * 100) : 0;
     });
     var rains = scaleTrendToBytes(forecast.rainTrend, numEntries, 10); // mm/h ×10 (tenths)
     var winds = scaleTrendToBytes(forecast.windTrend, numEntries, 1);  // km/h integers
@@ -131,6 +134,15 @@ function buildPayload(forecast, nowEpoch) {
     if (typeof forecast.currentHumidity === 'number') {
         payload.CURRENT_HUMIDITY = forecast.currentHumidity; // relative humidity, %
     }
+    // This hour's chance and amount of precipitation and cloud cover, each null when the
+    // Provider sent none: what their slots print, apart from the series the graph draws, so
+    // the status snapshot keeps three numbers (status-rebake.js) and the bake reads nothing
+    // applyForecastSeries removes. Transient PKJS-only, removed like the condition.
+    payload.CURRENT_RAIN_CHANCE = isFiniteNumber(forecast.precipTrend[0])
+        ? Math.round(forecast.precipTrend[0] * 100) : null; // %, PRECIP_TREND_UINT8's rounding
+    payload.CURRENT_RAIN_AMOUNT = rains.length ? rains[0] : null; // tenths of a mm, RAIN_TREND_UINT8's
+    payload.CURRENT_CLOUD = forecast.cloudTrend && isFiniteNumber(forecast.cloudTrend[0])
+        ? forecast.cloudTrend[0] : null; // cloud cover, %
     // Dew point and wind bearing follow the same conditional-emit rule as the
     // feels-like keys: absent rather than empty, so a provider that does not
     // source them leaves no key to strip. Transient PKJS-only — buildStatusLines

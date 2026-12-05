@@ -151,7 +151,7 @@ test('hourlyTail: no chance in the feed reads as no chance, not a made-up one', 
     assert.equal(b.data.next_1_hours.details.probability_of_precipitation, undefined, `hour ${57 + i}`);
   });
   const mapped = metno.mapResponse({ properties: { timeseries: ts } }, NOW, LONG);
-  mapped.precipTrend.slice(57).forEach((p) => assert.equal(p, 0));
+  mapped.precipTrend.slice(57).forEach((p) => assert.equal(p, null));
 });
 
 test('hourlyTail: clear-sky UV is the same hour\'s a day earlier, synthesized and real 6-hourly alike', () => {
@@ -220,6 +220,12 @@ test('gate: windows 24 and 48 (and none) map exactly as 1fb8bb9 did, no hour syn
       assert.equal(typeof mapped.currentHumidity, 'number', `${name} at ${w}: a humidity now`);
       assert.equal(mapped.currentHumidity, details(anchor).relative_humidity, `${name} at ${w}: the humidity now`);
       delete mapped.currentHumidity;
+      // So did the chance outside the Nordics as none (null) for the Chance of precipitation slot,
+      // where 1fb8bb9 mapped 0: the graph still draws 0 (forecast-model.js).
+      if (c.feed.nordic === false) {
+        mapped.precipTrend.forEach((p, i) => assert.equal(p, null, `${name} at ${w}: no chance at ${i}`));
+        mapped.precipTrend = mapped.precipTrend.map(() => 0);
+      }
       assert.deepEqual(mapped, c.mapped[w], `${name} at ${w}`);
     });
   });

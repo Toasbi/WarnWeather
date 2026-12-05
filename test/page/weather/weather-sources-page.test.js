@@ -586,4 +586,11 @@ test('the Humidity and Precipitation amount dialogs say where to pick a source w
   assert.deepEqual(notes(Object.assign({ weatherSourceRainAmount: 'metno' }, ALADIN), 'threshRainAmount'),
     [false, false, false], 'a pick brings it');
   assert.deepEqual(notes({ provider: 'openmeteo' }, 'threshRainAmount'), [false, false, false]);
+  // The chance from Met.no: the graph's chance line's note (forecast-metrics.js GAPS).
+  const GAP_NOTE = 'Not available with Met.no outside the Nordics.';
+  const gap = (over) => bootGeneratedPage(Object.assign({}, NONE, over), 'basalt').openTabSheet('watch', 'threshRainChance')
+    .indexOf(GAP_NOTE) !== -1;
+  assert.deepEqual([gap({ provider: 'metno' }), gap({ provider: 'openmeteo' }),
+    gap({ provider: 'metno', weatherSourceRainChance: 'openmeteo' })], [true, false, false],
+    'Met.no\'s chance, not another\'s, nor a pick\'s');
 });

@@ -591,14 +591,15 @@ function applyForecastSeries(payload, settings, watchInfo) {
     }
     payload.TEMP_TREND_UINT8 = tempTrendToBytes(rawTemps, tempBand || undefined).bytes;
     var series = buildForecastSeries(raw, settings);
+    // This file's own inputs go once read; none is the status bake's.
     delete payload.TEMP_RAW_TREND; // transient PKJS-only; encoded into TEMP_TREND_UINT8 above, never wired
-    delete payload.PRECIP_TREND_UINT8;
-    delete payload.RAIN_TREND_UINT8;
+    delete payload.PRECIP_TREND_UINT8; // transient PKJS-only; the chance, consumed by the rain bars above, never wired
+    delete payload.RAIN_TREND_UINT8;   // transient PKJS-only; the amount, consumed by the rain bars above, never wired
+    delete payload.CLOUD_TREND;       // transient PKJS-only; cloud cover %, consumed by the cloud line above, never wired
+    delete payload.FEELS_TREND;       // transient PKJS-only; consumed by the joint band + feels line above, never wired
     // The status bake's inputs (status-lines.js SOURCE_KEYS: the city, the current values,
     // the day-max kinds' trends and peaks, …) stay: render-payload.js removes them once
     // both this and the bake have read them.
-    delete payload.CLOUD_TREND;       // transient PKJS-only; cloud cover %, consumed by the cloud line above, never wired
-    delete payload.FEELS_TREND;       // transient PKJS-only; consumed by the joint band + feels line above, never wired
     // Values only — the line colours and the fill flag ride the Clay settings
     // message now (CLAY_LINE_STYLE_UINT8), so the weather send carries no styling.
     payload.SECONDARY_LINE_TREND_UINT8 = series.SECONDARY_LINE_TREND_UINT8;

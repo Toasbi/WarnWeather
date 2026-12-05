@@ -338,22 +338,20 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   if (code === 'humidity') {
     return isFiniteNumber(payload.CURRENT_HUMIDITY) ? slotText.percentText(payload.CURRENT_HUMIDITY) : '--';
   }
-  // This hour's chance of precipitation, 0..100: every Provider sends it.
+  // This hour's chance of precipitation, 0..100 (forecast-model.js CURRENT_RAIN_CHANCE; null:
+  // Met.no outside the Nordics sends none).
   if (code === 'rainChance') {
-    v = trendHead(payload.PRECIP_TREND_UINT8);
-    return isFiniteNumber(v) ? slotText.percentText(v) : '--';
+    return isFiniteNumber(payload.CURRENT_RAIN_CHANCE) ? slotText.percentText(payload.CURRENT_RAIN_CHANCE) : '--';
   }
-  // This hour's amount, in tenths of a mm (an empty series: an Open-Meteo weather model with
-  // none).
+  // This hour's amount, in tenths of a mm (CURRENT_RAIN_AMOUNT; null: an Open-Meteo weather
+  // model with none).
   if (code === 'rainAmount') {
-    v = trendHead(payload.RAIN_TREND_UINT8);
-    return isFiniteNumber(v) ? slotText.rainAmountText(v) : '--';
+    return isFiniteNumber(payload.CURRENT_RAIN_AMOUNT) ? slotText.rainAmountText(payload.CURRENT_RAIN_AMOUNT) : '--';
   }
-  // The cloud cover now, % (an empty series: none; Yandex's comes from Open-Meteo while a slot
-  // shows it, drawn-readings.js).
+  // The cloud cover now, % (CURRENT_CLOUD; null: none; Yandex's comes from Open-Meteo while a
+  // slot shows it, drawn-readings.js).
   if (code === 'cloud') {
-    v = trendHead(payload.CLOUD_TREND);
-    return isFiniteNumber(v) ? slotText.percentText(v) : '--';
+    return isFiniteNumber(payload.CURRENT_CLOUD) ? slotText.percentText(payload.CURRENT_CLOUD) : '--';
   }
   if (code === 'pollen') {
     var band = payload.POLLEN_TODAY === null || typeof payload.POLLEN_TODAY === 'undefined'
@@ -1139,12 +1137,12 @@ var SOURCE_KEYS = [
   // (status-wire bakedAlerts), never by a slot.
   'POLLEN_TOMORROW',
   // Today's high and low, the humidity now, and this hour's chance and amount of
-  // precipitation and cloud cover (their slots: the series' first hours).
+  // precipitation and cloud cover: numbers, not the graph's series.
   'TEMP_DAY_RANGE',
   'CURRENT_HUMIDITY',
-  'PRECIP_TREND_UINT8',
-  'RAIN_TREND_UINT8',
-  'CLOUD_TREND'
+  'CURRENT_RAIN_CHANCE',
+  'CURRENT_RAIN_AMOUNT',
+  'CURRENT_CLOUD'
   // ...plus the day-max kinds' trends and *_DAY_PEAKS, read through wire-units'
   // dayMaxShown (UV, wind, gusts, AQI).
 ].concat(wireUnits.dayMaxPayloadKeys());

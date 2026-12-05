@@ -738,26 +738,30 @@ test('Humidity, Chance of precipitation and Cloud cover print a whole percentage
   const at = (code, payload) => statusLines.formatValue(code, payload, WX_C, 'statusForecastLeft', 8);
   assert.equal(at('humidity', { CURRENT_HUMIDITY: 83.4 }), '83%');
   assert.equal(at('humidity', { CURRENT_HUMIDITY: 100 }), '100%');
-  assert.equal(at('rainChance', { PRECIP_TREND_UINT8: [40, 90] }), '40%', 'this hour\'s, the series\' first');
-  assert.equal(at('rainChance', { PRECIP_TREND_UINT8: [0] }), '0%');
-  assert.equal(at('cloud', { CLOUD_TREND: [74.6, 10] }), '75%');
+  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 40, PRECIP_TREND_UINT8: [90] }), '40%',
+    'this hour\'s (forecast-model.js), never the graph\'s series');
+  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 0 }), '0%');
+  assert.equal(at('cloud', { CURRENT_CLOUD: 74.6, CLOUD_TREND: [10] }), '75%');
   [{}, { CURRENT_HUMIDITY: null }, { CURRENT_HUMIDITY: NaN }].forEach((payload) => {
     assert.equal(at('humidity', payload), '--', 'Yandex sends none');
   });
-  [{}, { PRECIP_TREND_UINT8: [] }].forEach((payload) => assert.equal(at('rainChance', payload), '--'));
-  [{}, { CLOUD_TREND: [] }, { CLOUD_TREND: [null, 40] }].forEach((payload) => {
+  [{}, { CURRENT_RAIN_CHANCE: null, PRECIP_TREND_UINT8: [0] }].forEach((payload) => {
+    assert.equal(at('rainChance', payload), '--', 'Met.no outside the Nordics sends none, which the graph draws as 0');
+  });
+  [{}, { CURRENT_CLOUD: null }].forEach((payload) => {
     assert.equal(at('cloud', payload), '--', JSON.stringify(payload));
   });
 });
 
 test('Precipitation amount prints this hour\'s mm to a tenth; -- for a weather model with none', () => {
   const at = (payload) => statusLines.formatValue('rainAmount', payload, WX_C, 'statusForecastLeft', 8);
-  assert.equal(at({ RAIN_TREND_UINT8: [12, 40] }), '1.2mm', 'tenths of a mm');
-  assert.equal(at({ RAIN_TREND_UINT8: [3] }), '0.3mm');
-  assert.equal(at({ RAIN_TREND_UINT8: [0] }), '0mm', 'a dry hour');
-  assert.equal(at({ RAIN_TREND_UINT8: [100] }), '10.0mm');
-  assert.equal(at({ RAIN_TREND_UINT8: [255] }), '25.5mm', 'the byte\'s cap, 6 bytes');
-  assert.equal(at({ RAIN_TREND_UINT8: [] }), '--', 'an Open-Meteo weather model without an amount');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 12 }), '1.2mm', 'tenths of a mm');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 3 }), '0.3mm');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 0 }), '0mm', 'a dry hour');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 100 }), '10.0mm');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 255 }), '25.5mm', 'the byte\'s cap, 6 bytes');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: null, RAIN_TREND_UINT8: [] }), '--',
+    'an Open-Meteo weather model without an amount');
   assert.equal(at({}), '--');
 });
 
@@ -776,8 +780,8 @@ function slotOfLine(bytes, index) {
 test('the five weather slots pack as TEXT under the glyph whose Bold they take; none on aplite', () => {
   const settings = { statusRadarLeft: 'highLow', statusRadarMid: 'humidity', statusRadarRight: 'rainChance',
     temperatureUnits: 'c' };
-  const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, PRECIP_TREND_UINT8: [30],
-    RAIN_TREND_UINT8: [2], CLOUD_TREND: [60] };
+  const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, CURRENT_RAIN_CHANCE: 30,
+    CURRENT_RAIN_AMOUNT: 2, CURRENT_CLOUD: 60 };
   const env = { platform: 'basalt', color: true, health: true, radar: true };
   const line = (s) => {
     const bytes = statusLines.packLine(catalog.LINES[1], payload, s, env, null, bakeEnv(NOW));

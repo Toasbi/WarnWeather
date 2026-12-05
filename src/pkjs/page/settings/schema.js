@@ -139,7 +139,8 @@ function sheetOf(keyStem, title, items, sheetId) {
 // full-height night band. `scope` is line-style.js' vocabulary: a metric id or 'night'.
 // A row is NOT gated on the metric being selected — its colours are configurable before
 // it is picked, and the feels row simply has fewer pickers in its sheet.
-var GRAPH_COLOR_ROWS = require('../forecast-graphs/forecast-metrics.js').METRICS.map(function (m) {
+var FORECAST_METRICS = require('../forecast-graphs/forecast-metrics.js');
+var GRAPH_COLOR_ROWS = FORECAST_METRICS.METRICS.map(function (m) {
     return {scope: m.id, sheetId: 'gc' + lineStyle.METRIC_SLUG[m.id], label: m.label};
 }).concat([{scope: 'night', sheetId: 'gcNight', label: 'Night shading'}]);
 // What each role is called and explained as inside a sheet. Keyed by line-style.js'
@@ -721,6 +722,21 @@ function sharingSlotSheet(code, intro, notes) {
     return dialog;
 }
 /**
+ * The Chance of precipitation dialog's notes: where the chance comes from a weather service that
+ * leaves it out in places (forecast-metrics.js GAPS: Met.no outside the Nordics), the note the
+ * graph's chance line has there (forecast-hints.js forecastMetricHint).
+ * @returns {Array<{text: string, showWhen: Object}>} One per such service.
+ */
+function chanceGapNotes() {
+    return ['metno'].map(function (provider) {
+        var gap = FORECAST_METRICS.gapOf(provider);
+        if (!gap || gap.metrics.indexOf('precip_prob') === -1) {
+            throw new Error('schema: ' + provider + ' leaves out no chance of precipitation');
+        }
+        return {showWhen: feedWhen('rainChance', provider), text: gap.note};
+    });
+}
+/**
  * @returns {Object[]} The five sheets, in the slot list's order.
  */
 function sharingSlotSheets() {
@@ -740,7 +756,8 @@ function sharingSlotSheets() {
             text: 'DWD sends it from a weather station near you. Where none is near, the slot shows --. To show '
                 + 'it anyway, select another source for it in ' + DATA_SOURCES_LINK + '.'
         }]),
-        sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like 30%.'),
+        sharingSlotSheet('rainChance', 'Shows the chance of rain, snow, or other precipitation this hour, like 30%.',
+            chanceGapNotes()),
         sharingSlotSheet('rainAmount', 'Shows how much precipitation falls this hour, in millimeters, like 1.2mm.', [{
             showWhen: feedWhen('rainAmount', ''),
             text: 'Your weather model doesn\'t send it, so the slot shows --. To show it, select a source for it '

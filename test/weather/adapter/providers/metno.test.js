@@ -91,13 +91,13 @@ test('mapResponse skips stale leading buckets (anchor scan)', () => {
   assert.equal(mapped.tempTrend[0], 68, 'bucket at the current hour (20 °C → 68 °F) leads the window');
 });
 
-test('missing probability and gusts (outside the Nordics) map to 0', () => {
+test('outside the Nordics: no chance of precipitation (null, the graph draws 0), and gusts map to 0', () => {
   const overrides = {};
   for (let i = 0; i < 26; i += 1) {
     overrides[i] = { dropNext1Fields: ['probability_of_precipitation'], dropInstantFields: ['wind_speed_of_gust'] };
   }
   const mapped = metno.mapResponse(forecastBody(26, HOUR0, overrides), NOW);
-  assert.equal(mapped.precipTrend[5], 0);
+  assert.equal(mapped.precipTrend[5], null, 'the Chance of precipitation slot prints --');
   assert.equal(mapped.gustTrend[5], 0);
   assert.equal(mapped.tempTrend[5], 50, 'the rest of the mapping is unaffected');
 });
