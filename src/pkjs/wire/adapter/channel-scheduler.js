@@ -24,7 +24,7 @@ var COUNTDOWN_SOON_TRIES = 5;
 /**
  * How long the notice line still due waits after an OK over the settings page's line
  * (onNoticeAcked) while another send waits for its answer, NOTICE_SOON_TRIES looks at most; then
- * it goes all the same.
+ * the tick, or the config close's chain, sends it.
  */
 var NOTICE_SOON_MS = 1000;
 var NOTICE_SOON_TRIES = 5;
@@ -87,8 +87,10 @@ function createChannelScheduler(deps) {
     var countdownTimer = null;
     var countdownRetry = nackBackoff.createNackBackoff();
     // The notice line still due after an OK over the settings page's line, waiting for the
-    // channel (onNoticeAcked): its timer, or null.
+    // channel (onNoticeAcked): its timer, or null; and whether it is owed, once every look found
+    // the channel busy, to the tick or the config close's chain (pushNotice).
     var noticeTimer = null;
+    var noticeOwed = false;
 
     /**
      * Today's local-day stamp (year-month-date) for detecting a day rollover.
@@ -247,19 +249,26 @@ function createChannelScheduler(deps) {
 
     /**
      * Push the notice line still due (clearNoticeOnWatch) now, or, while another send waits for
-     * its answer, NOTICE_SOON_MS later, `tries` looks in all; the last one sends all the same.
+     * its answer, NOTICE_SOON_MS later, `tries` looks in all. Never beside another send, which
+     * the half-duplex channel would collide: after the last look it is owed to the tick, or to
+     * the config close's chain.
      *
      * @param {number} tries How many times it looks at the channel.
      * @returns {void}
      */
     function pushNotice(tries) {
-        if (tries > 1 && typeof deps.sendsInFlight === 'function' && deps.sendsInFlight() > 0) {
-            noticeTimer = deps.setTimeout(function () {
-                noticeTimer = null;
-                pushNotice(tries - 1);
-            }, NOTICE_SOON_MS);
+        if (typeof deps.sendsInFlight === 'function' && deps.sendsInFlight() > 0) {
+            if (tries > 1) {
+                noticeTimer = deps.setTimeout(function () {
+                    noticeTimer = null;
+                    pushNotice(tries - 1);
+                }, NOTICE_SOON_MS);
+            } else {
+                noticeOwed = true;
+            }
             return;
         }
+        noticeOwed = false;
         deps.clearNoticeOnWatch();
     }
 
@@ -411,8 +420,9 @@ function createChannelScheduler(deps) {
      *   3. The countdown alerts' entries (deps.sendCountdowns), on every close
      *      too, deduped by the outbox: a countdown the save added, changed or
      *      removed reaches the watch with it.
-     *   4. Then (when forceFetch) the forced fetch, or (when clearNotice, and no
-     *      forced fetch) the overlay clear.
+     *   4. Then (when forceFetch) the forced fetch, or (when clearNotice, or a
+     *      notice line an OK over the page's line left owed, and no forced fetch)
+     *      the notice line still due; after a forced fetch the tick sends an owed one.
      *
      * The tick before step 2 clears the webview teardown: the AppMessage
      * channel is briefly unavailable then, so being inside the Clay callback is
@@ -436,8 +446,11 @@ function createChannelScheduler(deps) {
                 console.log('Force fetch!');
                 deps.startFetch(true);
             };
-        } else if (opts.clearNotice && deps.clearNoticeOnWatch) {
-            last = function () { deps.clearNoticeOnWatch(); };
+        } else if ((opts.clearNotice || noticeOwed) && deps.clearNoticeOnWatch) {
+            last = function () {
+                noticeOwed = false;
+                deps.clearNoticeOnWatch();
+            };
         }
         sendClay(afterClay, afterClay);
     }
@@ -525,9 +538,9 @@ function createChannelScheduler(deps) {
      * Per-minute scheduler body: resend holidays on a day change, resend Clay
      * on an auto-theme day/night flip (skipped when the day-change resend
      * already carried the flipped theme this tick — one Clay send per tick
-     * keeps the half-duplex channel clean), send countdown entries still owed
-     * once the channel is free, attempt a non-forced weather fetch when due,
-     * run the daily update check, then re-arm one minute out.
+     * keeps the half-duplex channel clean), send countdown entries and a notice
+     * line still owed once the channel is free, attempt a non-forced weather
+     * fetch when due, run the daily update check, then re-arm one minute out.
      *
      * @returns {void}
      */
@@ -547,6 +560,11 @@ function createChannelScheduler(deps) {
         // timer, which waits out a Clay send this tick made. Their own backoff counts the ticks.
         if (countdownsOwed && !countdownRetry.waitTick()) {
             payCountdownsSoon(COUNTDOWN_SOON_TRIES);
+        }
+        // The notice line an OK left owed: looked at again, its looks waiting out a send this
+        // tick made.
+        if (noticeOwed && noticeTimer === null) {
+            pushNotice(NOTICE_SOON_TRIES);
         }
         if (deps.shouldFetchNow()) {
             deps.startFetch(false);

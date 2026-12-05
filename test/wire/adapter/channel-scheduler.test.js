@@ -1052,7 +1052,7 @@ test('a notice OK\'d over the settings page\'s line: the line still due goes at 
     assert.deepEqual(h.calls.order, ['clear']);
 });
 
-test('a notice OK\'d over the line waits out a send on the channel, five looks at most, then goes all the same', function () {
+test('a notice OK\'d over the line waits out a send on the channel, five looks at most, then the tick sends it', function () {
     resetStore();
     var h = makeHarness({ countdowns: true });
     h.setInFlight(1);
@@ -1063,11 +1063,58 @@ test('a notice OK\'d over the line waits out a send on the channel, five looks a
         assert.equal(h.calls.clearNoticeOnWatch, 0, 'never beside the busy send');
         h.flushTimersOf(NOTICE_WAIT);
     }
-    assert.equal(h.calls.clearNoticeOnWatch, 1, 'the fifth look sends it, busy or not');
+    assert.equal(h.calls.clearNoticeOnWatch, 0, 'nor at the fifth look: owed to the tick');
     assert.equal(h.timersOf(NOTICE_WAIT), 0);
+    h.scheduler.start();
+    assert.equal(h.timersOf(NOTICE_WAIT), 1, 'the tick looks again, its own Clay send on the channel');
+    h.setInFlight(0);
+    h.flushTimersOf(NOTICE_WAIT);
+    assert.equal(h.calls.clearNoticeOnWatch, 1, 'once the channel is free');
+    h.flushTimersOf(TICK);
+    assert.equal(h.timersOf(NOTICE_WAIT), 0);
+    assert.equal(h.calls.clearNoticeOnWatch, 1, 'sent: no longer owed');
+    h.setInFlight(1);
     h.scheduler.onNoticeAcked();
     assert.equal(h.timersOf(NOTICE_WAIT), 1, 'the next OK waits again');
 });
+
+test('a notice line left owed goes at the end of the config close\'s chain, or after its forced fetch at the tick',
+    function () {
+        resetStore();
+        /**
+         * Five looks at a busy channel, which leave the notice line owed.
+         * @param {Object} h The harness.
+         * @returns {void}
+         */
+        function oweNotice(h) {
+            h.setInFlight(1);
+            h.scheduler.onNoticeAcked();
+            for (var i = 0; i < 4; i++) { h.flushTimersOf(NOTICE_WAIT); }
+            assert.equal(h.calls.clearNoticeOnWatch, 0);
+            h.setInFlight(0);
+        }
+        var h = makeHarness({ countdowns: true });
+        oweNotice(h);
+        h.scheduler.onConfigClosed({ forceFetch: false, clearNotice: false });
+        h.ackClay();
+        h.flushTimersOf(0);
+        h.ackCountdowns();
+        assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns', 'clear']);
+        h.scheduler.start();
+        h.flushTimersOf(NOTICE_WAIT);
+        assert.equal(h.calls.clearNoticeOnWatch, 1, 'sent once: no longer owed');
+
+        resetStore();
+        h = makeHarness({ countdowns: true });
+        oweNotice(h);
+        h.scheduler.onConfigClosed({ forceFetch: true, clearNotice: false });
+        h.ackClay();
+        h.flushTimersOf(0);
+        h.ackCountdowns();
+        assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns', 'fetch']);
+        h.scheduler.start();
+        assert.equal(h.calls.clearNoticeOnWatch, 1, 'the tick sends it');
+    });
 
 test('a notice OK\'d over the line goes as soon as the channel frees; without the dep, nothing', function () {
     resetStore();
