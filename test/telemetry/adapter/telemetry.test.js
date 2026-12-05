@@ -1408,7 +1408,8 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // on phone_battery, a few bytes more, which fitHeader covers. The Shows of Sunrise/sunset, the
 // Bold rows and the big alerts' After a flick (both countdown values and the rain alert's) made it
 // 4068 of 4096, headroom 28, with the fixture's Shows on slots the Plugin value took: one slot on
-// Dawn and dusk reporting, the heaviest, made it 4073 of 4096, headroom 23.
+// Dawn and dusk reporting, the heaviest, made it 4073 of 4096, headroom 23. The weather slots and
+// the app slots (the Next event's field) made it 4094 of 4096, headroom 2.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
