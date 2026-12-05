@@ -193,6 +193,37 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.hintResolvers.register('rainAlertHint', rainAlertHint);
 
+    // After a flick's hints (alertFlickHint), by the choice: with a flick to switch screens (the
+    // owner's words, 2026-12-05), and with Double flick to switch on.
+    var ALERT_FLICK_HINTS = {
+        keep: 'A flick switches screens, and the alert keeps its text. Two flicks in a row dismiss it until the '
+            + 'next one.',
+        icon: 'A flick shrinks the alert to its icon until the next one, and the next flick switches screens. Two '
+            + 'flicks in a row dismiss it until the next one.'
+    };
+    var ALERT_FLICK_DOUBLE_HINTS = {
+        keep: 'A double flick switches screens, and the alert keeps its text. To dismiss it until the next one, '
+            + 'flick 3 times in a row.',
+        icon: 'A double flick shrinks the alert to its icon until the next one, and the next double flick switches '
+            + 'screens. To dismiss it until the next one, flick 3 times in a row.'
+    };
+
+    /**
+     * After a flick's hint, in the rain alert's dialog and in a countdown's (hint resolver
+     * 'alertFlickHint'; docs/adr/0012-big-alerts-answer-a-flick.md): what a flick does to the big
+     * alert with the choice the row shows, by Double flick to switch (doubleFlick), which the
+     * watch follows whether or not the page shows its row.
+     * @param {Object} S Live settings state.
+     * @param {Object} env Platform env.
+     * @param {{value: string}} args The row's shown value: 'keep' or 'icon'.
+     * @returns {string} The hint.
+     */
+    function alertFlickHint(S, env, args) {
+        var hints = S && S.doubleFlick ? ALERT_FLICK_DOUBLE_HINTS : ALERT_FLICK_HINTS;
+        return args && args.value === 'icon' ? hints.icon : hints.keep;
+    }
+    PConf.hintResolvers.register('alertFlickHint', alertFlickHint);
+
     /**
      * Whether a placed item cannot show, wherever it is placed: Rain while the radar is off.
      * @param {Object} S Live settings state.

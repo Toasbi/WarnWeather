@@ -997,7 +997,7 @@ test('the countdowns reach the page ahead of the Alerts tab\'s Countdowns, and t
     'page/alerts/countdown-page.js'];
   order.forEach((file) => assert.notEqual(idx(file), -1, file + ' is not in APP_FILES at all'));
   order.slice(1).forEach((file, i) => assert.ok(idx(order[i]) < idx(file), order[i] + ' must precede ' + file));
-  ['status-bars/domain/on-demand.js', 'layout/domain/screens.js'].forEach((file) =>
+  ['status-bars/domain/on-demand.js', 'layout/domain/screens.js', 'status-bars/domain/plugin-values.js'].forEach((file) =>
     assert.ok(idx(file) !== -1 && idx(file) < idx('page/alerts/countdown-page.js'),
       file + ' must precede countdown-page.js'));
   ['window.CountdownPlugins', 'window.CountdownSettings', 'window.CountdownPage'].forEach((g) =>

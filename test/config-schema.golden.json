@@ -11654,6 +11654,36 @@
                   "true": "The rain alert takes the place of the status slot on its side while it shows.",
                   "false": "The rain alert sits beside the status slot on its side, which makes room only when the bar is full."
                 }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "rainAlertFlick",
+                "label": "After a flick",
+                "defaultValue": "keep",
+                "options": [
+                  [
+                    "Keep",
+                    "keep"
+                  ],
+                  [
+                    "Icon",
+                    "icon"
+                  ]
+                ],
+                "hintFrom": {
+                  "resolver": "alertFlickHint"
+                },
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "alertFlick"
+                    },
+                    {
+                      "key": "rainAlertDisplay",
+                      "eq": "text"
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -13653,6 +13683,45 @@
                     "key": "@",
                     "what": "end"
                   }
+                }
+              },
+              {
+                "type": "segmented",
+                "uiOnly": true,
+                "messageKey": "@Flick",
+                "label": "After a flick",
+                "defaultValue": "keep",
+                "options": [
+                  [
+                    "Keep",
+                    "keep"
+                  ],
+                  [
+                    "Icon",
+                    "icon"
+                  ]
+                ],
+                "hintFrom": {
+                  "resolver": "alertFlickHint"
+                },
+                "onChange": "countdownField",
+                "onChangeArgs": {
+                  "key": "@",
+                  "field": "flick"
+                },
+                "showWhen": {
+                  "all": [
+                    {
+                      "when": "countdownHas",
+                      "args": {
+                        "key": "@",
+                        "what": "flick"
+                      }
+                    },
+                    {
+                      "env": "alertFlick"
+                    }
+                  ]
                 }
               },
               {

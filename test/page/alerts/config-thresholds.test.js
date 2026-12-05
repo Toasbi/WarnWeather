@@ -1871,7 +1871,10 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
   // Last, whether it takes the place of the slot on its side (the owner's, 2026-11-14).
   assert.equal(s.items[8].messageKey, 'rainAlertReplacesSlot');
   assert.equal(s.items[8].type, 'toggle');
-  assert.equal(s.items.length, 9);
+  // Then, where big alerts answer a flick, what a flick does to its Text look (docs/adr/0012).
+  assert.equal(s.items[9].messageKey, 'rainAlertFlick');
+  assert.equal(s.items[9].type, 'segmented');
+  assert.equal(s.items.length, 10);
 });
 
 test('alert sheets carry no slot rows (Bold, display mode, arrow, unit)', () => {

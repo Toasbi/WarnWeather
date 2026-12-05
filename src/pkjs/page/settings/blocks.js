@@ -765,7 +765,7 @@ if (typeof require !== 'undefined') {
     // intro — schema-gates.js linkRow, alerts-schema.js cardSections): the items' own settings back to their
     // schema defaults, via the engine's resolver like resetStatusSlots above — the Battery
     // item's warn level and Look, the Bluetooth item's Show and vibration, the rain alert's
-    // window, look and Replaces the slot, each metric alert's Look, Days and tomorrow mark (the contract's
+    // window, look, Replaces the slot and After a flick, each metric alert's Look, Days and tomorrow mark (the contract's
     // ALERT_KINDS, the five the tab lists), the Moon phase's Show, Days and tomorrow mark —
     // and where each item shows: every bar's side
     // lists (on-demand.js BARS × SIDES), which its sheets' Shows on grids write (the Status
@@ -783,7 +783,7 @@ if (typeof require !== 'undefined') {
     PConf.actions.resetOnDemand = function (arg, S, env, defaultOf) {
         if (!S || !defaultOf) { return false; }
         var keys = ['batteryLowLevel', 'batteryLowDisplay', 'btIcons', 'vibe',
-            'rainCountdownHorizon', 'rainAlertDisplay', 'rainAlertReplacesSlot',
+            'rainCountdownHorizon', 'rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertFlick',
             'moonItemShow', 'moonItemDays', 'moonItemNextDayMark'];
         for (var k = 0; k < thresholds.ALERT_KINDS.length; k++) {
             var stem = thresholds.ALERT_KINDS[k].key;

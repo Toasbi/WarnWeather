@@ -1,0 +1,178 @@
+// test/page/alerts/alert-flick-page.test.js — After a flick on the settings page
+// (docs/adr/0012-big-alerts-answer-a-flick.md): the rain alert's row in its dialog, right after
+// Replaces the slot, while its Text look makes it a big alert, and a countdown's in its dialog's
+// Show when card, for a big alert whose card prints its text. Both only on the Pebble Time 2
+// (platform.js env.alertFlick, in lockstep with wscript's WW_ALERT_FLICK), with Keep and Icon and
+// one hint by Double flick to switch. The rain alert's is a setting of its own, which Reset alert
+// settings puts back; a countdown's is a field of its packed setting (countdown-settings.js flick),
+// which its page-only row mirrors.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+require('../../../src/pkjs/lib/color.js');
+require('../../../src/pkjs/config-ui/lib/show-when.js');
+require('../../../src/pkjs/config-ui/lib/engine.js');
+require('../../../src/pkjs/config-ui/lib/ui.js');
+// blocks.js requires alerts-page.js at the end of its body, which registers alertFlickHint.
+require('../../../src/pkjs/page/settings/blocks.js');
+const page = require('../../../src/pkjs/page/alerts/countdown-page.js');
+const schema = require('../../../src/pkjs/page/settings/schema.js');
+const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+const settings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const thresholds = require('../../../src/pkjs/alerts/domain/status-thresholds.js');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { EMERY, alertsTab, openDialog } = require('../../helpers/countdown-page.js');
+
+const PConf = global.PConf;
+
+// The hints, the owner's words with a flick to switch screens (2026-12-05), and with Double flick.
+const HINTS = {
+  keep: 'A flick switches screens, and the alert keeps its text. Two flicks in a row dismiss it until the next one.',
+  icon: 'A flick shrinks the alert to its icon until the next one, and the next flick switches screens. Two flicks '
+    + 'in a row dismiss it until the next one.'
+};
+const DOUBLE_HINTS = {
+  keep: 'A double flick switches screens, and the alert keeps its text. To dismiss it until the next one, flick 3 '
+    + 'times in a row.',
+  icon: 'A double flick shrinks the alert to its icon until the next one, and the next double flick switches '
+    + 'screens. To dismiss it until the next one, flick 3 times in a row.'
+};
+
+/**
+ * @param {Object} cfg Stored settings. @param {string} platformName The watch.
+ * @returns {Object} The booted page with the rain alert's dialog open.
+ */
+function rainDialog(cfg, platformName) {
+  const p = bootGeneratedPage(Object.assign({ provider: 'dwd' }, cfg), platformName);
+  p.openTabSheet('alerts', 'alertRain');
+  return p;
+}
+
+/**
+ * @param {string} key A schema item's messageKey, as its dialog binds it.
+ * @returns {Object} The item.
+ */
+function itemOf(key) {
+  let found = null;
+  walk.eachItem(schema, (it) => { if (it.messageKey === key) { found = it; } });
+  assert.ok(found, key + ' is in the schema');
+  return found;
+}
+
+test('the rain alert\'s After a flick follows Replaces the slot, Keep by default, on the Pebble Time 2', () => {
+  const html = rainDialog({}, 'emery').modal.innerHTML;
+  assert.ok(html.includes('data-k="rainAlertFlick" data-v="keep"') && html.includes('data-k="rainAlertFlick" data-v="icon"'));
+  assert.ok(html.indexOf('data-k="rainAlertReplacesSlot"') < html.indexOf('data-k="rainAlertFlick"'),
+    'after Replaces the slot');
+  assert.ok(html.includes('>After a flick<'));
+  assert.ok(html.includes(HINTS.keep), 'the Keep hint under it');
+  const row = itemOf('rainAlertFlick');
+  assert.equal(row.defaultValue, thresholds.rainAlert(null).flick, 'the default is the contract\'s');
+  assert.deepEqual(row.options, [['Keep', 'keep'], ['Icon', 'icon']]);
+  ['basalt', 'diorite', 'flint'].forEach((p) => {
+    assert.ok(!rainDialog({}, p).modal.innerHTML.includes('data-k="rainAlertFlick"'), p + ' has no row');
+  });
+});
+
+test('the rain alert\'s After a flick shows only while its Text look makes it a big alert', () => {
+  ['icon', 'minutes'].forEach((look) => {
+    assert.ok(!rainDialog({ rainAlertDisplay: look }, 'emery').modal.innerHTML.includes('data-k="rainAlertFlick"'),
+      look + ' is no big alert');
+  });
+  const p = rainDialog({ rainAlertDisplay: 'icon' }, 'emery');
+  p.tapSegment('rainAlertDisplay', 'text', 'modal');
+  assert.ok(p.modal.innerHTML.includes('data-k="rainAlertFlick"'), 'Text brings it back');
+});
+
+test('Icon is stored and says what a flick does; Reset alert settings puts Keep back', () => {
+  const p = rainDialog({}, 'emery');
+  p.tapSegment('rainAlertFlick', 'icon', 'modal');
+  assert.equal(p.stored().rainAlertFlick, 'icon');
+  assert.ok(p.modal.innerHTML.includes(HINTS.icon));
+  p.tapSegment('rainAlertFlick', 'keep', 'modal');
+  assert.notEqual(p.stored().rainAlertFlick, 'icon');
+  const S = { rainAlertFlick: 'icon' };
+  PConf.actions.resetOnDemand(null, S, EMERY, (k) => (k === 'rainAlertFlick' ? 'keep' : undefined));
+  assert.equal(S.rainAlertFlick, 'keep', 'Reset alert settings puts it back');
+});
+
+test('the hint: the owner\'s words with a flick to switch screens, and with Double flick', () => {
+  const hint = PConf.hintResolvers.get('alertFlickHint');
+  assert.equal(hint({}, EMERY, { value: 'keep' }), HINTS.keep);
+  assert.equal(hint({}, EMERY, { value: 'icon' }), HINTS.icon);
+  assert.equal(hint({ doubleFlick: false }, EMERY, { value: 'icon' }), HINTS.icon);
+  assert.equal(hint({ doubleFlick: true }, EMERY, { value: 'keep' }), DOUBLE_HINTS.keep);
+  assert.equal(hint({ doubleFlick: true }, EMERY, { value: 'icon' }), DOUBLE_HINTS.icon);
+  assert.equal(hint(null, EMERY, { value: 'other' }), HINTS.keep, 'anything else reads as Keep');
+  assert.ok(rainDialog({ doubleFlick: true }, 'emery').modal.innerHTML.includes(DOUBLE_HINTS.keep),
+    'the row says it as Double flick has it');
+});
+
+test('a countdown\'s After a flick: the big alerts\' dialogs alone, in Show when', () => {
+  for (const kind of plugins.KINDS) {
+    const html = openDialog(alertsTab({ countdownList: kind.id }), kind.id);
+    const key = settings.keyOf(kind.id) + 'Flick';
+    assert.equal(html.includes('data-k="' + key + '"'), kind.flick, kind.id);
+    if (!kind.flick) { continue; }
+    assert.ok(html.indexOf('>Show when<') < html.indexOf('data-k="' + key + '"'), kind.id + ': in Show when');
+    assert.ok(html.includes(HINTS.keep), kind.id + ': Keep, and its hint');
+  }
+  assert.deepEqual(plugins.KINDS.filter((kind) => !kind.flick).map((kind) => kind.id),
+    ['timer', 'pomodoro', 'tide', 'ukGrid'], 'no big alert: the timers, Tide and UK Grid');
+});
+
+test('a countdown\'s After a flick hides for a card of its icon alone, and on a watch without it', () => {
+  const look = catalog.pluginValueKeys('countdownCalendar').look;
+  const args = { key: 'countdownCalendar', what: 'flick' };
+  assert.equal(page.has({}, EMERY, args), true);
+  assert.equal(page.has({ [look]: 'both' }, EMERY, args), true);
+  assert.equal(page.has({ [look]: 'text' }, EMERY, args), true);
+  assert.equal(page.has({ [look]: 'icon' }, EMERY, args), false, 'its icon alone is no big alert');
+  assert.equal(page.has({}, EMERY, { key: 'countdownTimer', what: 'flick' }), false);
+  const row = itemOf('countdownCalendarFlick');
+  const ctx = (env) => Object.assign({ env: env }, {});
+  assert.equal(PConf.showWhen.isVisible(row, ctx(EMERY)), true);
+  assert.equal(PConf.showWhen.isVisible(row, ctx(Object.assign({}, EMERY, { alertFlick: false }))), false,
+    'a watch whose big alerts take no flick');
+  assert.equal(row.uiOnly, true, 'the row is the page\'s');
+});
+
+test('Icon packs into the countdown, the row mirrors it at each render, and a timer has none', () => {
+  const p = alertsTab();
+  openDialog(p, 'calendar');
+  p.tapSegment('countdownCalendarFlick', 'icon', 'modal');
+  assert.equal(settings.countdownOf(p.S, 'calendar').flick, 'icon');
+  assert.ok(p.modal.innerHTML.includes(HINTS.icon));
+  p.doneDialog();
+  const stored = p.stored();
+  assert.equal(settings.countdownOf(stored, 'calendar').flick, 'icon');
+  assert.equal(stored.countdownCalendarFlick, undefined, 'the row itself is the page\'s');
+  const S = { countdownCalendar: stored.countdownCalendar };
+  page.syncMirrors({ S: S, env: EMERY });
+  assert.equal(S.countdownCalendarFlick, 'icon');
+  assert.equal(S.countdownFlightsFlick, 'keep');
+  page.fieldPicked(S, 'icon', 'keep', EMERY, 'countdownCalendarFlick', { key: 'countdownCalendar', field: 'flick' });
+  assert.equal(S.countdownCalendar, undefined, 'Keep is the default: stored as nothing');
+  const timer = {};
+  page.fieldPicked(timer, 'keep', 'icon', EMERY, 'countdownTimerFlick', { key: 'countdownTimer', field: 'flick' });
+  assert.deepEqual(timer, {}, 'a timer is no big alert');
+  page.fieldPicked(S, 'keep', 'shrink', EMERY, 'countdownCalendarFlick', { key: 'countdownCalendar', field: 'flick' });
+  assert.equal(S.countdownCalendar, undefined, 'a value the field can\'t hold changes nothing');
+});
+
+test('env.alertFlick holds exactly where wscript defines WW_ALERT_FLICK', () => {
+  const wscript = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'wscript'), 'utf8');
+  const guard = /if platform (==|in) (\([^)]*\)|\[[^\]]*\]|'\w+'):\s*\n\s*ctx\.env\.CFLAGS \+= \['-DWW_ALERT_FLICK=1'\]/
+    .exec(wscript);
+  assert.ok(guard, 'wscript defines WW_ALERT_FLICK for a list of platforms');
+  const flicked = guard[2].match(/'(\w+)'/g).map((name) => name.slice(1, -1));
+  ['aplite', 'basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+    assert.equal(platform.computeEnv({ platform: p }).alertFlick, flicked.indexOf(p) !== -1, p);
+  });
+  assert.equal(platform.computeEnv(null).alertFlick, false, 'an unknown watch has none');
+});

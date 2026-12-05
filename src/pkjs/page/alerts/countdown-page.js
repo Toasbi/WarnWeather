@@ -5,13 +5,14 @@
 // and actions (args.key: 'countdownTimer').
 //
 // A countdown keeps its fields packed in its one setting (countdown-settings.js formatFields).
-// The dialog's rows that the engine draws (Replace slot text, Show when, While it's on, Check
-// when, the interval, the time ranges' pickers) are page-only mirrors of them: every render
-// fills them from the packed fields (syncMirrors), and each one's change packs the countdown
-// again (fieldPicked). The rest the dialog's blocks draw from the packed fields themselves, each
-// tap an action: Disable, Show in (the bars and their slots, numbered in the order ticked),
-// On a schedule's days and time ranges. A field left at its default is stored as nothing, and so
-// is the list of the countdowns kept while it is the one a new install starts with.
+// The dialog's rows that the engine draws (Replace slot text, Show when, While it's on, After a
+// flick, Check when, the interval, the time ranges' pickers) are page-only mirrors of them:
+// every render fills them from the packed fields (syncMirrors), and each one's change packs the
+// countdown again (fieldPicked). The rest the dialog's blocks draw from the packed fields
+// themselves, each tap an action: Disable, Show in (the bars and their slots, numbered in the
+// order ticked), On a schedule's days and time ranges. A field left at its default is stored as
+// nothing, and so is the list of the countdowns kept while it is the one a new install starts
+// with.
 //
 // The words are written here once for every countdown: what each kind shows (SHOWS, the canvas's
 // words for Add a plugin countdown), each dialog's intro (INTROS) and its hints, verb first.
@@ -47,8 +48,8 @@
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings page
 // (scripts/build-config-page.js APP_FILES, after countdown-settings.js, countdown-text.js,
-// value-format.js, plugin-value-text.js, on-demand.js, screens.js, value-cards.js,
-// phone-messages.js, plugin-value-page.js and alerts-page.js, which it binds while its body runs;
+// value-format.js, plugin-values.js, plugin-value-text.js, on-demand.js, screens.js,
+// value-cards.js, phone-messages.js, plugin-value-page.js and alerts-page.js, which it binds while its body runs;
 // window.CountdownPage). INJECTED_USERDATA is the page's global, set before the scripts run (Node
 // tests set global.INJECTED_USERDATA).
 /* global INJECTED_USERDATA */
@@ -66,6 +67,7 @@
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
     var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
     var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
+    var pluginValues = node ? require('../../status-bars/domain/plugin-values.js') : window.PluginValues;
     var countdownText = node ? require('../../alerts/domain/countdown-text.js') : window.CountdownText;
     var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
@@ -462,7 +464,8 @@
      *   choose when your phone checks it: countdown-plugins.js updates), 'plan' (Automatic's plan,
      *   for a countdown that shows from a time before), 'hours' (days and time ranges: On a
      *   schedule, or a countdown that shows only in its hours), 'tos' (more than one time to count
-     *   down to).
+     *   down to), 'flick' (After a flick: a big alert, countdown-plugins.js flick, whose card prints
+     *   its text; a card of its icon alone is no big alert, countdown-entries.js flickOf).
      * @returns {boolean}
      */
     function has(S, env, args) {
@@ -476,6 +479,7 @@
         case 'updates': return kind.updates;
         case 'plan': return kind.updates && kind.show === 'before' && countdownAt(S, args.key).check === 'auto';
         case 'hours': return kind.updates && (kind.show === 'hours' || countdownAt(S, args.key).check === 'schedule');
+        case 'flick': return kind.flick && pluginValues.printsText(countdownAt(S, args.key).text);
         default: return false;
         }
     }
@@ -500,6 +504,7 @@
             S[key + 'CountTo'] = countdown.to.id;
             S[key + 'Seconds'] = countdown.seconds;
             S[key + 'Bold'] = countdown.bold ? 'always' : 'off';
+            S[key + 'Flick'] = countdown.flick === 'icon' ? 'icon' : 'keep';
             for (var n = 1; n <= HOURS_MAX; n++) {
                 var range = countdown.hours[n - 1];
                 S[key + 'From' + n] = range ? String(range[0]) : '';
@@ -528,6 +533,8 @@
             countdown.seconds = newV;
         } else if (args.field === 'bold' && (newV === 'off' || newV === 'always')) {
             countdown.bold = newV === 'always';
+        } else if (args.field === 'flick' && countdown.flick !== null && (newV === 'keep' || newV === 'icon')) {
+            countdown.flick = newV;
         } else if (args.field === 'replace') {
             countdown.replace = Boolean(newV);
         } else if (args.field === 'lead' && countdown.lead !== null && n >= 1 && n <= plugins.LEAD_MAX) {
