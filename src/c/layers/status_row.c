@@ -1197,8 +1197,11 @@ void status_row_draw(StatusRow *row, GContext *ctx) {
             status_row_icons_draw(ctx, row->glyphs[i], icon_x, glyph_cy, paints[i]);
         } else if (status_icon_draws_sun_arrow(slots[i].slot.icon)
                    && measures[i].icon_w > 0) {
-            bool arrow_up = status_sun_arrow_up(slots[i].slot.icon,
-                                                persist_get_sun_event_start_type());
+            // Only DRAWN_SUN's way comes from the forecast's next sun event, kept in persist; the
+            // phone points the other two itself, so they read nothing.
+            uint8_t icon = slots[i].slot.icon;
+            bool arrow_up = status_sun_arrow_up(icon, icon == STATUS_ICON_DRAWN_SUN
+                                                ? persist_get_sun_event_start_type() : 0);
             draw_arrow(ctx, arrow_up ? TRIG_MAX_ANGLE / 2 : 0,
                        GPoint(icon_x + ARROW_W / 2, glyph_cy), theme_fg());
         }
