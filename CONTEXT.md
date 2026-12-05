@@ -457,10 +457,9 @@ Some slots share one: a slot kind's, with the items that take its Bold (`status-
 boldKind, boldSharers). The watch picks a text slot's Bold by its glyph (`status_threshold.c`), so
 an item with no Bold of its own takes the Bold of the kind its glyph belongs to: Day length and the
 Moon phase take Sunrise/sunset's, Today's high and low the Temperature's (the thermometer), Humidity
-the Dew point's (the droplets), and the Chance of precipitation, the Precipitation amount and the
-Cloud cover the Weather condition's (its rain cloud and cloud). The row sits in each of their
-dialogs, one setting, and its hint names every slot it applies to (`schema.js` sharedBoldRow). Not
-on aplite.
+the Dew point's (the droplets), and the Precipitation amount the Weather condition's (its rain
+cloud). The row sits in each of their dialogs, one setting, and its hint names every slot it applies
+to (`schema.js` sharedBoldRow). Not on aplite.
 _Avoid_: shared Bold, linked bold, bold group.
 
 **Sun and moon slots**:
@@ -720,9 +719,10 @@ _Avoid_: Per reading, mixed mode, custom sources, override.
 
 **Drawn reading**:
 A reading only some screens draw that the watch draws now
-(`src/pkjs/weather/domain/drawn-readings.js`): UV, the dew point, the cloud cover and the air
-pressure on a forecast line the watch draws, in a status slot or as a placed alert, the humidity
-now in a Humidity slot, and the wind direction as the wind and gust slots' arrow. The fetch asks
+(`src/pkjs/weather/domain/drawn-readings.js`): UV, the dew point and the air pressure on a
+forecast line the watch draws, in a status slot or as a placed alert, the cloud cover on a forecast
+line alone, the humidity now in a Humidity slot, and the wind direction as the wind and gust slots'
+arrow. The fetch asks
 for UV, fills a reading the provider lacks and asks a reading pick for one, only while it is
 drawn; the Other sources list shows the fills by the same rule.
 _Avoid_: wanted reading, used metric.
