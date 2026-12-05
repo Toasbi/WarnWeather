@@ -631,10 +631,11 @@ the instance. An adapter only maps; only adopt decides.
 _Avoid_: normalized provider fields, provider instance shape.
 
 **Reading**:
-One of the fifteen parts a forecast is made of, each the mapped key one provider fills: the
-four of the moment (the temperature, the feels-like, the weather condition and the humidity
-now), then the hourly temperature, feels-like, dew point, precipitation chance, precipitation
-amount, wind speed, wind gusts, wind direction, UV, cloud cover and air pressure. Each provider
+One of the fifteen parts a forecast is made of, each the mapped key one provider fills (the cloud
+cover two: its hours and the whole sky's cover now): the four of the moment (the temperature,
+the feels-like, the weather condition and the humidity now), then the hourly temperature,
+feels-like, dew point, precipitation chance, precipitation amount, wind speed, wind gusts, wind
+direction, UV, cloud cover and air pressure. Each provider
 computes its own feels-like from its own hours. `src/pkjs/weather/domain/provider-readings.js`
 lists them, and per provider which readings it sends (Yandex sends no humidity, dew point, wind
 direction, cloud cover or air pressure; DWD no UV, and no humidity without a station near;
@@ -675,9 +676,9 @@ and the rest of the fetch (the sun events, air quality, pollen, the day records,
 reads it. Its own forecast is the first step, and a fetch without it fails; it serves the
 readings it sends, and a reading it lacks is a fill: it comes from Open-Meteo while the watch
 draws it (a drawn reading). The precipitation amount a weather model goes without is never a
-fill, nor is Yandex's humidity: only a reading pick brings it. DWD's UV comes by Open-Meteo's
-UV-only request, Yandex's dew point, wind direction, cloud cover and air pressure by one request
-for all four.
+fill: only a reading pick brings it. DWD's UV comes by Open-Meteo's UV-only request, Yandex's
+humidity now, dew point, wind direction, cloud cover and air pressure by one request for all
+five.
 `src/pkjs/weather/application/fetch-sources.js` runs the steps through the source ports. The
 plan also counts the calls a day it comes to while no provider fails (`callsPerDay`: each
 update's requests, outside the Battery saver's window, and the UV-only fill once its answer
@@ -703,10 +704,10 @@ _Avoid_: Per reading, mixed mode, custom sources, override.
 **Drawn reading**:
 A reading only some screens draw that the watch draws now
 (`src/pkjs/weather/domain/drawn-readings.js`): UV, the dew point, the cloud cover and the air
-pressure on a forecast line the watch draws, in a status slot or as a placed alert, and the
-wind direction as the wind and gust slots' arrow. The fetch asks for UV, and fills a reading
-the provider lacks, only while it is drawn; the Other sources list shows the fills by the same
-rule.
+pressure on a forecast line the watch draws, in a status slot or as a placed alert, the humidity
+now in a Humidity slot, and the wind direction as the wind and gust slots' arrow. The fetch asks
+for UV, fills a reading the provider lacks and asks a reading pick for one, only while it is
+drawn; the Other sources list shows the fills by the same rule.
 _Avoid_: wanted reading, used metric.
 
 **Source ports**:

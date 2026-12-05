@@ -1,13 +1,14 @@
 // src/pkjs/weather/domain/drawn-readings.js — ES5, watch runtime and settings page.
 //
-// The readings only some screens draw, and whether the watch draws each now: UV, the dew point,
-// the wind direction, the cloud cover and the air pressure (provider-readings.js READINGS). A
-// forecast line draws a metric (line-style.js firstDrawnLine, THE walk over the lines; on a
-// watch sent graph styles' records, the union of the shown styles' rows: graph-styles.js
-// assign), a status slot or a placed alert shows one (shown: the Cloud cover slot the cloud
-// cover), and the wind and gust slots draw the wind's direction as an arrow where it is on
-// (status-lines.js arrowSector). The temperature, the rain, the wind and the condition are in
-// every forecast every provider sends.
+// The readings only some screens draw, and whether the watch draws each now: the humidity now,
+// UV, the dew point, the wind direction, the cloud cover and the air pressure
+// (provider-readings.js READINGS). A forecast line draws a metric (line-style.js
+// firstDrawnLine, THE walk over the lines; on a watch sent graph styles' records, the union of
+// the shown styles' rows: graph-styles.js assign), a status slot or a placed alert shows one
+// (shown: the Cloud cover slot the cloud cover, the Humidity slot the humidity now, which
+// nothing else shows), and the wind and gust slots draw the wind's direction as an arrow where
+// it is on (status-lines.js arrowSector). The temperature, the rain, the wind and the condition are
+// in every forecast every provider sends.
 //
 // The fetch options carry the list (fetch-options.js drawn, and fetchUv: whether it holds UV).
 // The source plan asks for a reading on it, and fills one its provider lacks, only while it is
@@ -84,9 +85,19 @@
         return function (settings, env) { return lineDraws(settings, env, metric) || shown(settings, metric, env); };
     }
 
+    /**
+     * The rule for a reading only a status slot shows.
+     * @param {string} code Its status item code ('humidity').
+     * @returns {function(Object, Object): boolean} Whether the watch draws it (settings, env).
+     */
+    function onlyShown(code) {
+        return function (settings, env) { return shown(settings, code, env); };
+    }
+
     // Each reading only some screens draw, in the order of provider-readings.js READINGS, and
     // when the watch draws it.
     var RULES = [
+        { id: 'humidity', drawn: onlyShown('humidity') },
         { id: 'dew', drawn: onLineOrShown('dew') },
         { id: 'windDir', drawn: arrowDrawn },
         { id: 'uv', drawn: onLineOrShown('uv') },

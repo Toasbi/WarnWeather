@@ -3072,15 +3072,15 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
       ['Bold', [['Off', 'off'], ['Always', 'always']], 'off', hint, undefined], code + ': its hint names every slot');
   });
   // The notes on where a reading can be missing, each only while it is (weather-sources-page.js
-  // weatherFeed): Humidity's where the weather has none and where DWD sends it, the chance's where
-  // Met.no sends it, the graph's chance line's note (forecast-metrics.js GAPS), the amount's where
-  // the weather model has none (weather-sources-page.test.js shows them).
+  // weatherFeed): Humidity's where DWD sends it, the chance's where Met.no sends it, the graph's
+  // chance line's note (forecast-metrics.js GAPS), the amount's where the weather model has none
+  // (weather-sources-page.test.js shows them). A provider without humidity has none: Open-Meteo
+  // fills it, as it fills DWD's UV.
   const notes = (code) => (sheetById(DIALOGS[code][0]).introNotes || []).map((n) => n.showWhen || null);
   assert.deepEqual(notes('highLow'), [null], 'the high and low\'s one note, always');
   assert.equal(sheetById('threshHighLow').introNotes[0].text, 'Your phone keeps the hours that have passed, so on '
     + 'the day you install WarnWeather or travel, the high and low count only the hours from then on.');
-  assert.deepEqual(notes('humidity'), [{ when: 'weatherFeed', args: { reading: 'humidity', provider: '' } },
-    { when: 'weatherFeed', args: { reading: 'humidity', provider: 'dwd' } }]);
+  assert.deepEqual(notes('humidity'), [{ when: 'weatherFeed', args: { reading: 'humidity', provider: 'dwd' } }]);
   assert.deepEqual(notes('rainAmount'), [{ when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } }]);
   assert.deepEqual(notes('rainChance'), [{ when: 'weatherFeed', args: { reading: 'rainChance', provider: 'metno' } }]);
   assert.equal(sheetById('threshRainChance').introNotes[0].text,

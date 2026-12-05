@@ -148,6 +148,7 @@ function query(url) {
 
 // Each field Open-Meteo's gap request may name, from an hour of the world.
 const GAP_FIELDS = {
+  relative_humidity_2m: (h) => h.humidity,
   dew_point_2m: (h) => fahrenheit(h.dewC),
   wind_direction_10m: (h) => h.windDir,
   cloud_cover: (h) => h.cloud,

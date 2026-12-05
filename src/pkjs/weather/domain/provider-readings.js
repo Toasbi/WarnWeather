@@ -17,8 +17,8 @@
     // Each provider computes its own feels-like from its own hours' temperature, humidity and
     // wind (forecast-model.js adoptMapped), so the feels-like inputs no forecast keeps (the
     // hourly humidity and the wind now) belong to none; the humidity now is kept, for the
-    // Humidity slot. Neither do startTime and sunTimes: a forecast starts where the Provider's
-    // does, and the sun times ride with it.
+    // Humidity slot, which alone shows it. Neither do startTime and sunTimes: a forecast starts
+    // where the Provider's does, and the sun times ride with it.
     // `now`: a value of the moment, which has no hours (forecast-model.js HOURLY_KEYS holds the
     // others' keys). `nowKey`: the value of the moment an hourly reading carries beside its
     // hours, from the same provider: the cloud cover's is the whole sky's, which the Cloud cover
@@ -30,7 +30,7 @@
         { id: 'currentTemp', key: 'currentTemp', now: true },
         { id: 'currentFeels', key: 'currentFeels', now: true },
         { id: 'condition', key: 'currentCondition', now: true },
-        { id: 'humidity', key: 'currentHumidity', now: true },
+        { id: 'humidity', key: 'currentHumidity', now: true, drawnOnly: true },
         { id: 'temperature', key: 'tempTrend' },
         { id: 'feels', key: 'feelsTrend' },
         { id: 'dew', key: 'dewTrend', drawnOnly: true },

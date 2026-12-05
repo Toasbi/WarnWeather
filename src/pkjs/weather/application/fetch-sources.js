@@ -29,14 +29,15 @@ function failure(code) {
 }
 
 /**
- * Whether a forecast holds hours of a reading: its series is a non-empty list.
+ * Whether a forecast holds a reading: hours of it (its series a non-empty list), or a number for
+ * a value of the moment (the humidity now).
  * @param {Object} forecast A provider.
- * @param {string} id A READINGS id whose key is an hourly series.
+ * @param {string} id A READINGS id.
  * @returns {boolean}
  */
-function holdsHours(forecast, id) {
-    var series = forecast[providerReadings.keyOf(id)];
-    return Array.isArray(series) && series.length > 0;
+function holdsReading(forecast, id) {
+    var value = forecast[providerReadings.keyOf(id)];
+    return Array.isArray(value) ? value.length > 0 : typeof value === 'number' && isFinite(value);
 }
 
 /**
@@ -47,7 +48,7 @@ function holdsHours(forecast, id) {
  * @returns {boolean}
  */
 function fillHolds(anchor, step) {
-    return step.readings.some(function (id) { return holdsHours(anchor, id); });
+    return step.readings.some(function (id) { return holdsReading(anchor, id); });
 }
 
 /**

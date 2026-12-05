@@ -9948,16 +9948,6 @@
                   "when": "weatherFeed",
                   "args": {
                     "reading": "humidity",
-                    "provider": ""
-                  }
-                },
-                "text": "Your weather provider doesn't send it, so the slot shows --. To show it, select a source for it in <button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\">Setup › Data sources</button>."
-              },
-              {
-                "showWhen": {
-                  "when": "weatherFeed",
-                  "args": {
-                    "reading": "humidity",
                     "provider": "dwd"
                   }
                 },

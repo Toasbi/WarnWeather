@@ -334,7 +334,8 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     return pair ? slotText.highLowText(formatTemp(pair.high, settings), formatTemp(pair.low, settings), cap,
       pair.nextDay) : '--';
   }
-  // The relative humidity now (Yandex sends none).
+  // The relative humidity now (Yandex's comes from Open-Meteo while a slot shows it,
+  // drawn-readings.js).
   if (code === 'humidity') {
     return isFiniteNumber(payload.CURRENT_HUMIDITY) ? slotText.percentText(payload.CURRENT_HUMIDITY) : '--';
   }

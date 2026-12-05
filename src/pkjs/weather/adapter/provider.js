@@ -115,7 +115,8 @@ var WeatherProvider = function() {
     // slot, never wired.
     this.currentCondition = null;
     // The relative humidity now, in percent, read off the same moment as currentTemp. null
-    // when the provider names none (Yandex), and the Humidity slot shows '--'. Transient:
+    // when the provider names none (Yandex, whose comes from Open-Meteo while a Humidity slot
+    // shows it: source-plan.js fillSteps), and the Humidity slot shows '--'. Transient:
     // consumed by the Humidity slot, never wired.
     this.currentHumidity = null;
     // The cloud cover now, the whole sky's in percent: the total for the forecast's first

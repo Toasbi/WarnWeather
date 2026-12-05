@@ -748,10 +748,6 @@ function sharingSlotSheets() {
                 + 'the high and low count only the hours from then on.'
         }]),
         sharingSlotSheet('humidity', 'Shows the relative humidity now, like 56%.', [{
-            showWhen: feedWhen('humidity', ''),
-            text: 'Your weather provider doesn\'t send it, so the slot shows --. To show it, select a source for '
-                + 'it in ' + DATA_SOURCES_LINK + '.'
-        }, {
             showWhen: feedWhen('humidity', 'dwd'),
             text: 'DWD sends it from a weather station near you. Where none is near, the slot shows --. To show '
                 + 'it anyway, select another source for it in ' + DATA_SOURCES_LINK + '.'

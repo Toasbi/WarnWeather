@@ -321,7 +321,7 @@ test('a stored UV fill that holds no UV is asked for again', () => {
 
 // --- the fill of the other readings a provider lacks -------------------------------------
 
-const YANDEX_GAPS = ['dew', 'windDir', 'cloud', 'pressure'];
+const YANDEX_GAPS = ['humidity', 'dew', 'windDir', 'cloud', 'pressure'];
 const { weightedCloudCover } = require('../../../src/pkjs/weather/domain/cloud-cover.js');
 
 /**
@@ -334,8 +334,8 @@ test('Yandex\'s drawn readings come from one Open-Meteo request after its own, h
   const [{ p, outcome, requests }] = fetchesOf('yandex', [{ options: { drawn: YANDEX_GAPS } }]);
   assert.equal(outcome, 'ok');
   assert.equal(requests.length, 2, requests.join('\n'));
-  assert.deepEqual(hourlyOf(requests[1]), ['dew_point_2m', 'wind_direction_10m', 'cloud_cover', 'cloud_cover_low',
-    'cloud_cover_mid', 'cloud_cover_high', 'pressure_msl']);
+  assert.deepEqual(hourlyOf(requests[1]), ['relative_humidity_2m', 'dew_point_2m', 'wind_direction_10m', 'cloud_cover',
+    'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'pressure_msl']);
   for (let i = 0; i < 24; i += 1) {
     const h = world.hourAt(p.startTime + i * HOUR);
     assert.equal(p.dewTrend[i], Math.round((h.dewC * 9 / 5 + 32) * 10) / 10, 'dew point, hour ' + i);
@@ -344,21 +344,36 @@ test('Yandex\'s drawn readings come from one Open-Meteo request after its own, h
     assert.equal(p.pressureTrend[i], h.pressure, 'pressure, hour ' + i);
   }
   assert.equal(p.currentCloud, world.hourAt(p.startTime).cloud, 'the cover now: the first hour\'s total');
+  assert.equal(p.currentHumidity, world.hourAt(p.startTime).humidity, 'the humidity now: the first hour\'s');
+  assert.equal(p.feeds.humidity, 'openmeteo');
+});
+
+test('a fill of the humidity now alone holds, is named its feed and is kept with the forecast', () => {
+  const humidity = { options: { drawn: ['humidity'] } };
+  const [first, second] = fetchesOf('yandex', [humidity, Object.assign({ at: 5 * MIN }, humidity)]);
+  assert.equal(first.outcome, 'ok');
+  assert.deepEqual(first.requests.slice(1).map(hourlyOf), [['relative_humidity_2m']], 'one request, for it alone');
+  assert.equal(first.p.currentHumidity, world.hourAt(first.p.startTime).humidity);
+  assert.equal(first.p.feeds.humidity, 'openmeteo', 'Open-Meteo brought it');
+  assert.deepEqual(second.requests, [], 'the next fetch in the slot asks nobody');
+  assert.equal(second.p.currentHumidity, first.p.currentHumidity);
 });
 
 test('only the drawn readings Yandex lacks are asked for', () => {
   const [{ p, requests }] = fetchesOf('yandex', [{ options: { drawn: ['cloud', 'uv'] } }]);
   assert.deepEqual(hourlyOf(requests[1]), ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high']);
   assert.deepEqual([p.dewTrend, p.windDirTrend, p.pressureTrend], [[], [], []]);
+  assert.equal(p.currentHumidity, null, 'no Humidity slot, no humidity');
   assert.equal(fetchesOf('yandex', [{}])[0].requests.length, 1, 'nothing drawn, nothing asked');
 });
 
 test('a gap request that fails leaves its readings empty and fails nothing', () => {
   const [{ p, outcome }] = fetchesOf('yandex', [{ options: { drawn: YANDEX_GAPS } }],
-    { answers: (url) => url.indexOf('hourly=dew_point_2m') === -1 });
+    { answers: (url) => url.indexOf('dew_point_2m') === -1 });
   assert.equal(outcome, 'ok');
   assert.deepEqual([p.dewTrend, p.windDirTrend, p.cloudTrend, p.pressureTrend], [[], [], [], []]);
   assert.equal(p.currentCloud, null, 'no cover now either');
+  assert.equal(p.currentHumidity, null, 'nor a humidity now');
 });
 
 test('a second fetch in the refresh slot asks nobody: the fill is kept with the forecast', () => {
@@ -396,7 +411,7 @@ test('a gap fill that brings nothing leaves its readings empty, whatever the anc
     };
   };
   const [{ p, outcome }] = fetchesOf('yandex', [{ before: stale, options: { drawn: ['dew', 'cloud'] } }],
-    { answers: (url) => url.indexOf('hourly=dew_point_2m') === -1 });
+    { answers: (url) => url.indexOf('dew_point_2m') === -1 });
   assert.equal(outcome, 'ok');
   assert.deepEqual([p.dewTrend, p.cloudTrend], [[], []]);
   assert.equal(p.currentCloud, null, 'a value of the moment is cleared to none');

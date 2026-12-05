@@ -5,10 +5,10 @@
 // readings it brings (partSteps): a reading without a pick, the default, comes from the
 // Provider. Each provider brings every reading it sends (provider-readings.js); a reading the
 // one it came from lacks comes from Open-Meteo while the watch draws it (fillSteps): DWD's UV
-// by Open-Meteo's UV-only request, Yandex's dew point, wind direction, cloud cover and air
-// pressure by one request for all of them. Only a drawn-only reading is filled: Yandex's
-// humidity now, like the precipitation amount a weather model goes without, comes only from a
-// pick. weather/application/fetch-sources.js runs the steps.
+// by Open-Meteo's UV-only request, Yandex's humidity now, dew point, wind direction, cloud cover
+// and air pressure by one request for all of them. Only a drawn-only reading is filled: the
+// precipitation amount a weather model goes without comes only from a pick.
+// weather/application/fetch-sources.js runs the steps.
 // The settings page lists the fills under Other sources, and the calls a day the steps come to
 // (callsPerDay) under the Provider and at the end of Data sources (page/weather/weather-sources-page.js);
 // the tomorrow.io budget counts its calls by the same rule (page/weather/budgets/tomorrowio-budget.js).

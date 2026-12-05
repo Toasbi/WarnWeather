@@ -12,7 +12,7 @@ const providerFactory = require('../../../src/pkjs/weather/adapter/provider-fact
 
 const UV_FILL = { provider: sourcePlan.FILL_PROVIDER, ask: 'uv', readings: ['uv'] };
 const GAP_FILL = (readings) => ({ provider: sourcePlan.FILL_PROVIDER, ask: 'readings', readings: readings });
-const ALL_DRAWN = ['dew', 'windDir', 'uv', 'cloud', 'pressure'];
+const ALL_DRAWN = ['humidity', 'dew', 'windDir', 'uv', 'cloud', 'pressure'];
 const BERLIN = { lat: 52.52, lon: 13.405 };
 // Every reading from one provider: what a forecast from it alone brings.
 const allFrom = (provider) => Object.fromEntries(providerReadings.READING_IDS.map((id) => [id, provider]));
@@ -37,13 +37,10 @@ test('a provider the table does not know sends nothing it names, so its drawn UV
   assert.deepEqual(sourcePlan.fillSteps(allFrom('interface'), ['uv']), [UV_FILL]);
 });
 
-test('every reading a provider lacks is drawn-only but Yandex\'s humidity, and Open-Meteo\'s request for the others brings each but UV', () => {
+test('every reading a provider lacks is drawn-only, and Open-Meteo\'s request for them brings each but UV', () => {
   providerFactory.PROVIDER_IDS.forEach((id) => {
     const lacks = providerReadings.READING_IDS.filter((r) => !providerReadings.serves(id, r));
-    // The humidity now is never a fill, as the precipitation amount a weather model goes without
-    // is not: only a reading pick brings it, and without one the Humidity slot shows '--'.
-    assert.deepEqual(lacks.filter((r) => providerReadings.DRAWN_ONLY.indexOf(r) === -1),
-      id === 'yandex' ? ['humidity'] : [], id);
+    assert.deepEqual(lacks.filter((r) => providerReadings.DRAWN_ONLY.indexOf(r) === -1), [], id);
   });
   const openmeteo = require('../../../src/pkjs/weather/adapter/providers/openmeteo.js');
   assert.deepEqual(Object.keys(openmeteo.FILL_FIELDS), providerReadings.DRAWN_ONLY.filter((r) => r !== 'uv'),
@@ -51,7 +48,8 @@ test('every reading a provider lacks is drawn-only but Yandex\'s humidity, and O
 });
 
 test('Yandex\'s drawn readings come from one Open-Meteo request; those not drawn are not asked', () => {
-  assert.deepEqual(sourcePlan.fillSteps(allFrom('yandex'), ALL_DRAWN), [GAP_FILL(['dew', 'windDir', 'cloud', 'pressure'])]);
+  assert.deepEqual(sourcePlan.fillSteps(allFrom('yandex'), ALL_DRAWN),
+    [GAP_FILL(['humidity', 'dew', 'windDir', 'cloud', 'pressure'])]);
   assert.deepEqual(sourcePlan.fillSteps(allFrom('yandex'), ['pressure', 'cloud']), [GAP_FILL(['cloud', 'pressure'])],
     'in the table\'s order');
   assert.deepEqual(sourcePlan.fillSteps(allFrom('yandex'), ['uv']), [], 'Yandex sends its own UV');
@@ -115,14 +113,18 @@ test('a precipitation amount the Provider\'s weather model leaves out comes from
     'Open-Meteo as a pick answers with the default, which brings one');
 });
 
-test('Yandex\'s humidity now comes from its pick, or from nowhere: no fill brings it', () => {
+test('Yandex\'s humidity now comes from Open-Meteo while a Humidity slot shows it, as DWD\'s UV does', () => {
   const yandex = { provider: 'yandex', keyed: ['yandex'], choices: {} };
-  assert.equal(sourcePlan.feedsOf(yandex, ALL_DRAWN).humidity, 'yandex', 'no pick: the Provider\'s, none');
-  assert.deepEqual(sourcePlan.fillSteps(sourcePlan.feedsOf(yandex, ALL_DRAWN), ALL_DRAWN),
-    [GAP_FILL(['dew', 'windDir', 'cloud', 'pressure'])], 'the fill brings its drawn readings, no humidity');
+  assert.equal(sourcePlan.feedsOf(yandex, ['humidity']).humidity, 'yandex', 'no pick: the Provider\'s, filled');
+  assert.deepEqual(sourcePlan.fillSteps(sourcePlan.feedsOf(yandex, ['humidity']), ['humidity']),
+    [GAP_FILL(['humidity'])]);
+  assert.deepEqual(sourcePlan.fillSteps(sourcePlan.feedsOf(yandex, []), []), [], 'no Humidity slot: nothing asked');
+  // A pick is asked for it only while a slot shows it too.
   const picked = Object.assign({}, yandex, BERLIN, { choices: { humidity: 'metno' } });
-  assert.equal(sourcePlan.feedsOf(picked, []).humidity, 'metno', 'a value of the moment, used whatever is drawn');
-  assert.deepEqual(partsOf(picked, []), [{ provider: 'metno', readings: ['humidity'] }]);
+  assert.equal(sourcePlan.feedsOf(picked, ['humidity']).humidity, 'metno');
+  assert.deepEqual(partsOf(picked, ['humidity']), [{ provider: 'metno', readings: ['humidity'] }]);
+  assert.equal(sourcePlan.feedsOf(picked, []).humidity, 'yandex', 'no Humidity slot: its pick is not asked');
+  assert.deepEqual(partsOf(picked, []), []);
 });
 
 test('the settings the sources are read from are every key a read touches', () => {
@@ -184,8 +186,8 @@ test('a fill from a provider whose forecast the refresh holds asks nothing', () 
 
 test('the fills follow each reading\'s own provider', () => {
   const feeds = Object.assign(allFrom('yandex'), { cloud: 'dwd', uv: 'dwd' });
-  assert.deepEqual(sourcePlan.fillSteps(feeds, ALL_DRAWN), [UV_FILL, GAP_FILL(['dew', 'windDir', 'pressure'])],
-    'DWD\'s cloud cover is its own, its UV is filled, and Yandex\'s other gaps');
+  assert.deepEqual(sourcePlan.fillSteps(feeds, ALL_DRAWN), [UV_FILL, GAP_FILL(['humidity', 'dew', 'windDir',
+    'pressure'])], 'DWD\'s cloud cover is its own, its UV is filled, and Yandex\'s other gaps');
 });
 
 // --- the calls a day ------------------------------------------------------------------------
@@ -198,7 +200,7 @@ const ON_PAGE = { provider: 'openmeteo', keyed: [] };
 const page = (over) => Object.assign({}, ON_PAGE, over);
 
 test('a fetch uses a drawn-only reading while the watch draws it, the others always', () => {
-  const always = ['currentTemp', 'currentFeels', 'condition', 'humidity', 'temperature', 'feels', 'rainChance',
+  const always = ['currentTemp', 'currentFeels', 'condition', 'temperature', 'feels', 'rainChance',
     'rainAmount', 'wind', 'gust'];
   // Every reading picked from Met.no under DWD: a reading in use follows its pick.
   const everyPick = page({ provider: 'dwd', choices: allFrom('metno') });
@@ -208,6 +210,8 @@ test('a fetch uses a drawn-only reading while the watch draws it, the others alw
   };
   assert.deepEqual(used([]), always);
   assert.deepEqual(used(['cloud', 'uv']), always.concat(['uv', 'cloud']));
+  assert.deepEqual(used(['humidity']), ['currentTemp', 'currentFeels', 'condition', 'humidity'].concat(always.slice(3)),
+    'the humidity now while a Humidity slot shows it');
   assert.deepEqual(providerReadings.DRAWN_ONLY, drawnReadings.READING_IDS,
     'the drawn-only readings are the ones drawn-readings.js has a rule for');
 });

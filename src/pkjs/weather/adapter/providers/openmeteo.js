@@ -701,12 +701,14 @@ function mapFillPressure(json, startTime, hours) {
 
 // Open-Meteo's request for the other readings a provider lacks (fetchReadingsInto), per reading
 // it brings: the hourly fields it asks for, the series they land on and how they are read,
-// aligned by time to the provider's startTime, and `now`, the value of the moment it carries
-// beside them (provider-readings.js nowKey): its key, and the field whose first hour it is. All
-// four are values at the hour's stamp, so none reads a bucket ahead, and all four come from
-// best_match: ECMWF IFS, the main request's default model, sends no dew point or wind bearing.
-// A reading whose window holds no number keeps what the provider had (holdsReading).
+// aligned by time to the provider's startTime, and `now`, the value of the moment it lands (the
+// humidity now, the cloud cover's beside its hours: provider-readings.js nowKey): its key, and
+// the field whose first hour it is. All five are values at the hour's stamp, so none reads a
+// bucket ahead, and all five come from best_match: ECMWF IFS, the main request's default model,
+// sends no dew point or wind bearing. A reading whose window holds no number keeps what the
+// provider had (holdsReading): one of the moment alone, its first hour.
 var FILL_FIELDS = {
+    humidity: { hourly: ['relative_humidity_2m'], now: { key: 'currentHumidity', field: 'relative_humidity_2m' } },
     dew: { hourly: ['dew_point_2m'], key: 'dewTrend', map: mapDew },
     windDir: { hourly: ['wind_direction_10m'], key: 'windDirTrend', map: mapWindDirection },
     // The hours weighted as the main request's are; the cover now is the total, unweighted.
@@ -716,8 +718,8 @@ var FILL_FIELDS = {
 };
 /**
  * Put the readings of a fill's answer on the provider, aligned to its startTime: each one whose
- * window holds a number, with its value of the moment (none where its first hour has none); the
- * others keep what the provider had (FILL_FIELDS).
+ * window holds a number (one of the moment alone: its first hour), with its value of the moment
+ * (none where its first hour has none); the others keep what the provider had (FILL_FIELDS).
  * @param {Object} provider The provider the readings go on (reads startTime).
  * @param {Object} json Parsed Open-Meteo response.
  * @param {number} hours The graph's window (windowHours).
@@ -727,10 +729,11 @@ var FILL_FIELDS = {
 function adoptFill(provider, json, hours, readings) {
     readings.forEach(function(id) {
         var field = FILL_FIELDS[id];
-        var series = field.map(json, provider.startTime, hours);
-        if (!holdsReading(series)) { return; }
-        provider[field.key] = series;
-        if (field.now) { provider[field.now.key] = alignHourly(json, field.now.field, provider.startTime, 1)[0]; }
+        var series = field.key ? field.map(json, provider.startTime, hours) : null;
+        var now = field.now ? alignHourly(json, field.now.field, provider.startTime, 1) : null;
+        if (!holdsReading(field.key ? series : now)) { return; }
+        if (field.key) { provider[field.key] = series; }
+        if (field.now) { provider[field.now.key] = now ? now[0] : null; }
     });
 }
 

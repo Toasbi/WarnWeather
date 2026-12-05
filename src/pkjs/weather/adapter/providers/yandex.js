@@ -57,9 +57,10 @@ function buildQuery(lat, lon, hours, withoutCondition) {
         // telemetry shows Yandex has logged a single event in its lifetime, so the
         // change cannot be verified against live traffic. Guessing wrong costs
         // Yandex users their weather altogether to gain a reading for effectively
-        // nobody. All three degrade exactly as pressure does: currentHumidity stays
-        // null and dewTrend/windDirTrend empty, the humidity and dew slots show '--'
-        // and the wind slots draw no arrow. Revisit if Yandex traffic ever appears.
+        // nobody. All three stay as pressure does: currentHumidity null and
+        // dewTrend/windDirTrend empty until Open-Meteo's fill brings them while the
+        // watch draws them (source-plan.js fillSteps). Revisit if Yandex traffic ever
+        // appears.
         + ' forecast { days(limit: ' + (hours > FORECAST_HOURS ? 4 : 3) + ') { hours {'
         + ' timestamp temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) precProbability prec'
         + ' windSpeed(unit: KILOMETERS_PER_HOUR) windGust(unit: KILOMETERS_PER_HOUR) uvIndex'
