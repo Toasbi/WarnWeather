@@ -273,6 +273,7 @@ Pebble.addEventListener('showConfiguration', function(e) {
         keySources: keySources,
         providerName: app.provider ? app.provider.name : '',
         countdownWaits: countdownSource.waitsForPage(),
+        countdownUnheard: countdownSource.unheardForPage(),
         pebble: Pebble,
         now: nowMs
     });

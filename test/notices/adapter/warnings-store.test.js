@@ -21,6 +21,7 @@ const locationLib = require('../../../src/pkjs/weather/adapter/location.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
+const { fingerprint } = require('../../../src/pkjs/weather/domain/keys/key-fingerprint.js');
 
 const STOCKS = '0F0E0D0C-0000-4000-8000-00000000ABCD';
 const VALUE = { source: STOCKS.toLowerCase(), path: 'finance/stock/price', position: 0, id: 'AAPL', name: 'Apple Inc.',
@@ -57,9 +58,9 @@ test('the page is handed the warnings that hold, and the phone keeps a record of
   store[KEYS.PLUGIN_VALUE_READS] = JSON.stringify({ [key]: { source: key, at: 1, failures: 0, validUntil: null,
     code: 'NOT_LISTED' } });
   assert.deepEqual(open(SLOTTED), [{ id: 'itemGone:statusTopMid:0', kind: 'itemGone', slot: 'statusTopMid', value: 0,
-    since: 5000 }]);
-  assert.deepEqual(JSON.parse(store[KEYS.WARNINGS_KEY]), { 'itemGone:statusTopMid:0': { since: 5000, seen: false,
-    hidden: false } });
+    since: 1 }], 'from the read that found it');
+  assert.deepEqual(JSON.parse(store[KEYS.WARNINGS_KEY]), { 'itemGone:statusTopMid:0': { since: 1, seen: false,
+    hidden: false, ref: fingerprint(key) } }, 'the source it reads, as a fingerprint');
   ['Apple', 'AAPL', 'Stocks', STOCKS.toLowerCase()].forEach((word) => {
     assert.equal(store[KEYS.WARNINGS_KEY].indexOf(word), -1, word);
   });
@@ -74,7 +75,7 @@ test('the page is handed the warnings that hold, and the phone keeps a record of
 test('a notice is a warning, and OK on it takes its line off the watch', () => {
   localStorage.clear();
   notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', html: '', since: 100 });
-  notices.add({ key: 'ratelimit', type: 'info', provider: 'Tomorrow.io', html: '', since: 200 });
+  notices.add({ key: 'ratelimit', type: 'info', provider: 'Open-Meteo', html: '', since: 200 });
   assert.deepEqual(open({ provider: 'openmeteo' }).map((w) => [w.id, w.since]), [['rateLimit', 200], ['location', 100]]);
 
   const done = warningsStore.acknowledge('location=s~rateLimit=s');
@@ -100,12 +101,53 @@ test('Don\'t show again sticks, and Show brings the warning back', () => {
     [['pluginsOff', true, false]]);
 });
 
-test('the place typed in that LocationIQ couldn\'t find', () => {
+test('the place typed in that LocationIQ couldn\'t find', (t) => {
   localStorage.clear();
+  t.mock.timers.enable({ apis: ['Date'], now: 4000 });
   locationLib.writeGeocodeNotFound('Atlantis');
-  assert.deepEqual(open({ provider: 'openmeteo', location: ' Atlantis ' }).map((w) => w.id), ['placeNotFound']);
+  assert.deepEqual(open({ provider: 'openmeteo', location: ' Atlantis ' }).map((w) => [w.id, w.since]),
+    [['placeNotFound', 4000]], 'from LocationIQ\'s answer');
   assert.deepEqual(open({ provider: 'openmeteo', location: 'Bonn' }).map((w) => w.id), []);
+  assert.deepEqual(open({ provider: 'openmeteo', location: '52.5,13.4' }).map((w) => w.id), [], 'coordinates');
   assert.deepEqual(open({ provider: 'openmeteo', location: '' }).map((w) => w.id), []);
+  assert.equal(store[KEYS.WARNINGS_KEY], undefined);
+});
+
+test('a place OK\'d stays under Seen once LocationIQ\'s answer goes after a day and comes again', (t) => {
+  const day = 24 * 60 * 60 * 1000;
+  const atlantis = { provider: 'openmeteo', location: 'Atlantis' };
+  localStorage.clear();
+  t.mock.timers.enable({ apis: ['Date'], now: 4000 });
+  locationLib.writeGeocodeNotFound('Atlantis');
+  open(atlantis);
+  warningsStore.acknowledge('placeNotFound=s');
+  t.mock.timers.tick(day);
+  assert.deepEqual(open(atlantis, { now: Date.now() }), [], 'the answer went: not looked up again yet');
+  assert.equal(JSON.parse(store[KEYS.WARNINGS_KEY]).placeNotFound.seen, true, 'its record waits');
+  locationLib.writeGeocodeNotFound('Atlantis');
+  assert.deepEqual(open(atlantis, { now: Date.now() }).map((w) => [w.id, w.since, w.seen === true]),
+    [['placeNotFound', 4000, true]], 'not found again: as it was');
+  locationLib.writeGeocodeNotFound('Lemuria');
+  assert.deepEqual(open({ provider: 'openmeteo', location: 'Lemuria' }, { now: Date.now() }).map((w) => [w.id,
+    w.seen === true]), [['placeNotFound', false]], 'another place not found: new');
+  locationLib.writeGeocodeCache('Lemuria', '1', '2');
+  locationLib.clearGeocodeNotFound();
+  assert.deepEqual(open({ provider: 'openmeteo', location: 'Lemuria' }, { now: Date.now() }), []);
+  assert.equal(store[KEYS.WARNINGS_KEY], undefined, 'found: its record goes');
+});
+
+test('a countdown OK\'d stays under Seen while the Pebble app hasn\'t answered on its permission yet', () => {
+  localStorage.clear();
+  const emery = { watchInfo: { platform: 'emery' } };
+  const settings = { provider: 'openmeteo' };
+  assert.deepEqual(open(settings, Object.assign({ countdownWaits: { calendar: 'denied' } }, emery)).map((w) => w.id),
+    ['countdownPermission:calendar'], 'a new install\'s Calendar countdown');
+  warningsStore.acknowledge('countdownPermission:calendar=s');
+  assert.deepEqual(open(settings, Object.assign({ countdownUnheard: ['calendar'] }, emery)), [], 'a new PKJS life');
+  assert.deepEqual(open(settings, Object.assign({ countdownWaits: { calendar: 'denied' } }, emery))
+    .map((w) => [w.id, w.seen === true]), [['countdownPermission:calendar', true]]);
+  assert.deepEqual(open(settings, emery), [], 'granted');
+  assert.equal(store[KEYS.WARNINGS_KEY], undefined);
 });
 
 test('notifications refused warn from the open after the Pebble app said so', async () => {

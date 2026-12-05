@@ -7,17 +7,19 @@
 // (acknowledge: warningsAck). OK on a notice's warning takes its line off the watch (notices.js
 // clearWatch).
 //
-// What it gathers: the notices, the keys' answers, the place LocationIQ didn't find, the plugins
-// this Pebble app lists (an install's list: nothing runs for it), the Plugin values' and the
-// countdowns' read records, which countdowns wait for the Pebble app's OK (the caller's:
-// countdown-source.js waitsForPage), and whether the user refused notifications, which the Pebble
-// app answers later (checkPermissions), kept in memory. Codes and references only: never a
-// plugin's name, an entry's id or name, or a value, in storage or in a log.
+// What it gathers: the notices, the keys' answers, the place typed in and what LocationIQ last
+// said of it, the plugins this Pebble app lists (an install's list: nothing runs for it), the
+// Plugin values' and the countdowns' read records, which countdowns wait for the Pebble app's OK
+// and which it hasn't answered on yet (the caller's: countdown-source.js waitsForPage,
+// unheardForPage), and whether the user refused notifications, which the Pebble app answers
+// later (checkPermissions), kept in memory. Codes, times and fingerprints only: never a plugin's
+// name, an entry's id or name, a place or a value, in the records or in a log.
 
 var storageKeys = require('../../settings/domain/storage-keys.js');
 var storedJson = require('../../status-bars/adapter/stored-json.js');
 var pluginReader = require('../../status-bars/adapter/plugin-reader.js');
 var locationLib = require('../../weather/adapter/location.js');
+var keyFingerprint = require('../../weather/domain/keys/key-fingerprint.js');
 var notices = require('./notices.js');
 var warnings = require('../domain/warnings.js');
 
@@ -40,12 +42,16 @@ function uuidsOf(list) {
 }
 
 /**
- * @param {?Object} settings The settings.
- * @returns {boolean} Whether LocationIQ didn't find the place typed in, lately (location.js).
+ * @param {Object} settings The settings.
+ * @returns {?{ref: string, notFoundAt: ?number, found: boolean}} The place typed in, as
+ *   LocationIQ last answered on it (warnings.js WarningFacts place); null for the phone's
+ *   location or coordinates.
  */
-function placeNotFound(settings) {
-    var place = settings && typeof settings.location === 'string' ? settings.location.trim() : '';
-    return place !== '' && locationLib.isGeocodeNotFound(place);
+function placeOf(settings) {
+    var parsed = locationLib.parseLocationOverride(settings.location);
+    if (parsed.type !== 'manual_address') { return null; }
+    return { ref: keyFingerprint.fingerprint(parsed.query), notFoundAt: locationLib.geocodeNotFoundAt(parsed.query),
+        found: Boolean(locationLib.readGeocodeCache(parsed.query)) };
 }
 
 /**
@@ -63,6 +69,7 @@ function orNone(records) {
  * @property {?Object} keySources page/weather/keys/key-sources.js.
  * @property {string} providerName The weather provider's name.
  * @property {Object<string, string>} countdownWaits countdown-source.js waitsForPage().
+ * @property {string[]} countdownUnheard countdown-source.js unheardForPage().
  * @property {?Object} pebble The Pebble object.
  * @property {number} now Now, in epoch milliseconds.
  */
@@ -81,24 +88,26 @@ function factsOf(options) {
         providerName: options.providerName || '',
         keyResults: localStorage.getItem(storageKeys.KEY_RESULTS_KEY),
         keySources: options.keySources || null,
-        placeNotFound: placeNotFound(settings),
+        place: placeOf(settings),
         plugins: { available: available, list: available ? uuidsOf(pluginReader.plugins(options.pebble)) : [] },
         pluginReads: storedJson.mapAt(storageKeys.PLUGIN_VALUE_READS),
         countdownReads: storedJson.mapAt(storageKeys.COUNTDOWN_READS),
         countdownWaits: options.countdownWaits || {},
+        countdownUnheard: options.countdownUnheard || [],
         notifications: notificationsState
     };
 }
 
 /**
  * The warnings for the settings page as it opens (userData.warnings), newest first; the records
- * of those that hold kept, the others' gone.
+ * of those that hold kept, and of those whose fact isn't known now, the others' gone.
  * @param {WarningsPageOptions} options The page's options.
  * @returns {Array<Object>} warnings.js track's list.
  */
 function forPage(options) {
     var held = storedJson.mapAt(KEY);
-    var tracked = warnings.track(warnings.derive(factsOf(options)), held, options.now);
+    var found = warnings.assess(factsOf(options));
+    var tracked = warnings.track(found.warnings, held, options.now, found.carry);
     storedJson.write(KEY, orNone(tracked.records), orNone(held), WHAT);
     return tracked.list;
 }

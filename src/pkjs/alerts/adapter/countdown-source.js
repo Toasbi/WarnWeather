@@ -388,7 +388,9 @@ function liveLane(lane) {
             if (!stopped && permission !== NOT_ASKED && !allowed()) { query(wantOf(lane)); }
         },
         // Why it waits: 'prompt' or 'denied' (WAITS); null where it doesn't.
-        waits: function () { return WAITS[permission] === true ? permission : null; }
+        waits: function () { return WAITS[permission] === true ? permission : null; },
+        // Whether it has yet to hear the Pebble app on the permission (NOT_ASKED, ASKING).
+        unheard: function () { return permission === NOT_ASKED || permission === ASKING; }
     };
 }
 
@@ -540,6 +542,18 @@ function waitsForPage() {
 }
 
 /**
+ * Which countdowns' lanes have yet to hear the Pebble app on the permission their source asks
+ * for (liveLane: not asked yet, or the query out), for the settings page's warnings: whether such
+ * a countdown waits for the user's OK isn't known yet (notices/domain/warnings.js).
+ * @returns {string[]} The countdowns' kinds; [] for none, and before init.
+ */
+function unheardForPage() {
+    return Object.keys(lanes).filter(function (id) {
+        return typeof lanes[id].schedule.unheard === 'function' && lanes[id].schedule.unheard();
+    });
+}
+
+/**
  * After a read of the settings page, a countdown's lane that waits for the Pebble app's OK asks
  * it again (liveLane askAgain): the Pebble app may just have asked the user for it.
  * @param {string} id The countdown's kind.
@@ -599,5 +613,6 @@ module.exports = {
     entriesNow: entriesNow,
     forPage: forPage,
     waitsForPage: waitsForPage,
+    unheardForPage: unheardForPage,
     readForPage: readForPage
 };

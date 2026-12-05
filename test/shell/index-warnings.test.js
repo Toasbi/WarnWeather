@@ -102,8 +102,9 @@ test('OK on one notice\'s warning leaves the line still due on the watch', (t) =
 test('a save without the list\'s word changes nothing, and a key that leaves -- on the watch can\'t be hidden', (t) => {
   const { h, opened } = boot(t, { provider: 'openweathermap', owmApiKey: '' });
   h.listeners.showConfiguration({});
-  assert.deepEqual(userDataOf(opened[0]).warnings.map((w) => w.id).sort(), ['keyMissing:owmApiKey',
-    'noAnswer:server']);
+  assert.deepEqual(userDataOf(opened[0]).warnings.map((w) => w.id), ['keyMissing:owmApiKey'],
+    'Open-Meteo\'s notice waits: another provider is picked');
+  assert.deepEqual(Object.keys(JSON.parse(h.store[KEYS.WARNINGS_KEY])), ['keyMissing:owmApiKey']);
   const before = h.sends.length;
   h.saveSettings({});
   h.advance(5000);

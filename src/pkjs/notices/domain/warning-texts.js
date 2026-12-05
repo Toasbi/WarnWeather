@@ -211,19 +211,33 @@
     }
 
     /**
-     * The state of a keyed source's key: missing (blank), rejected (the source's last answer to
-     * this exact key, key-result.js), else ok or untested.
+     * A keyed source's key as the phone's answers have it: missing (blank), rejected or ok (the
+     * source's last answer to this exact key, key-result.js, with when it came where the answers
+     * keep it), else untested.
+     * @param {{keyField: string}} source The source (page/weather/keys/key-sources.js).
+     * @param {string} id Its id: the picker's value, which the phone keeps its answers by.
+     * @param {?Object} S Settings. @param {?string} keyResults The answers as stored.
+     * @returns {{state: string, at: (number|undefined)}} state 'missing', 'rejected', 'ok' or
+     *   'untested'; at, epoch milliseconds.
+     */
+    function keyVerdict(source, id, S, keyResults) {
+        var key = trimmed((S || {})[source.keyField]);
+        var verdict;
+        if (!key) { return { state: 'missing' }; }
+        verdict = keyResult.verdictOf(keyResults, id, keyFingerprint.fingerprint(key));
+        if (!verdict) { return { state: 'untested' }; }
+        return typeof verdict.at === 'number' ? { state: verdict.state, at: verdict.at } : { state: verdict.state };
+    }
+
+    /**
+     * The state of a keyed source's key (keyVerdict).
      * @param {{keyField: string}} source The source (page/weather/keys/key-sources.js).
      * @param {string} id Its id: the picker's value, which the phone keeps its answers by.
      * @param {?Object} S Settings. @param {?string} keyResults The answers as stored.
      * @returns {string} 'missing', 'rejected', 'ok' or 'untested'.
      */
     function keyState(source, id, S, keyResults) {
-        var key = trimmed((S || {})[source.keyField]);
-        var verdict;
-        if (!key) { return 'missing'; }
-        verdict = keyResult.verdictOf(keyResults, id, keyFingerprint.fingerprint(key));
-        return verdict ? verdict.state : 'untested';
+        return keyVerdict(source, id, S, keyResults).state;
     }
 
     /**
@@ -527,6 +541,7 @@
         stateOf: stateOf,
         whenText: whenText,
         keyState: keyState,
+        keyVerdict: keyVerdict,
         present: present
     };
 
