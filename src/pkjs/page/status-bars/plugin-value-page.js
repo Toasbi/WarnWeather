@@ -3112,9 +3112,8 @@
         drawAgain: drawAgain,
         MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
-        lookOptions: lookOptions, iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked,
-        NO_ICON: NO_ICON, boldHint: boldHint,
-        everyOptions: everyOptions, chipOf: chipOf, cardOf: cardOf, textCard: textCard,
+        iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked, NO_ICON: NO_ICON, boldHint: boldHint,
+        chipOf: chipOf, cardOf: cardOf, textCard: textCard,
         textTyped: textTyped, takeOutPicked: takeOutPicked, quickSetup: quickSetup, pluralOf: pluralOf,
         syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,
         updatesPicked: updatesPicked, updatesNoted: updatesNoted, updatesNote: updatesNote, UPDATES_PART: UPDATES_PART,
@@ -3122,7 +3121,7 @@
         presetsCard: presetsCard, valuesCard: valuesCard, addQuick: addQuick, addOwn: addOwn, addTick: addTick,
         addFold: addFold, addPickBy: addPickBy, addRead: addRead, addFormat: addFormat, addDecimals: addDecimals,
         addDone: addDone, ADD: ADD, ADD_ACTS: ADD_ACTS, ADD_PLUGIN_PART: ADD_PLUGIN_PART, barText: barText, barIcon: barIcon,
-        SCREEN: SCREEN, FORMAT_NAMES: FORMAT_NAMES, TEXT_LABEL: TEXT_LABEL, screenModel: screenModel, valueAt: valueAt, screenCard: screenCard, screenTitle: screenTitle,
+        SCREEN: SCREEN, screenModel: screenModel, valueAt: valueAt, screenCard: screenCard, screenTitle: screenTitle,
         screenKicker: screenKicker, pickByPicked: pickByPicked, placePicked: placePicked, formatPicked: formatPicked,
         decimalsPicked: decimalsPicked, readAgain: readAgain, removePicked: removePicked };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
