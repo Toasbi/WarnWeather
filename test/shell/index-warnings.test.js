@@ -19,15 +19,16 @@ const SERVER = { key: 'server', type: 'error', html: '', watch: 'Open-Meteo down
  * Boot with the notice stored and its line on the watch, and no fetch due (a fetch's success
  * would end the notice).
  * @param {Object} t The test context. @param {Object} [settings] Settings over the harness's.
+ * @param {Object} [store] More of the phone's storage.
  * @returns {{h: Object, opened: string[]}} The harness and the settings URLs opened.
  */
-function boot(t, settings) {
-  const h = bootIndex(t, { settings: settings, store: {
+function boot(t, settings, store) {
+  const h = bootIndex(t, { settings: settings, store: Object.assign({
     [KEYS.NOTICES_KEY]: JSON.stringify([SERVER]),
     [KEYS.LAST_SENT_NOTICE_KEY]: JSON.stringify({ NOTICE_TEXT: SERVER.watch }),
     [KEYS.LAST_FETCH_SUCCESS_KEY]: JSON.stringify({ time: new Date(HARNESS_NOW + HOUR * 1000).toISOString(),
       name: 'Berlin' })
-  } });
+  }, store || {}) });
   const opened = [];
   global.Pebble.openURL = (url) => { opened.push(url); };
   h.start();
@@ -144,3 +145,19 @@ test('on a Pebble app with the page\'s line, OK reaches the phone at once: the l
     assert.deepEqual(JSON.parse(h.store[KEYS.NOTICES_KEY]).map((n) => n.watch), [SERVER.watch],
       'the line that came back stays');
   });
+
+test('an OK the page\'s line took is the close\'s OK too: its Save forces no fetch the auth backoff would fail', (t) => {
+  // The provider refused the key: no fetch until the user acts. A Save forces one, but not a pure OK.
+  const { h } = boot(t, {}, { [KEYS.AUTH_BACKOFF_KEY]: JSON.stringify({ code: 'openmeteo_status_401',
+    since: HARNESS_NOW }) });
+  h.listeners.showConfiguration({});
+  h.listeners.configmessage({ data: { type: 'warningsAck', ack: 'noAnswer:server=s' }, respond: () => {} });
+  h.advance(5000);
+  h.saveSettings({ warningsAck: '' });
+  h.advance(5000);
+  assert.equal(h.requestsTo(/open-meteo/), 0, 'the phone took the OK, so the Save return carries none: a pure OK');
+  h.listeners.showConfiguration({});
+  h.saveSettings({ warningsAck: '' });
+  h.advance(5000);
+  assert.ok(h.requestsTo(/open-meteo/) > 0, 'the next visit has no OK: its Save forces the fetch, as before');
+});

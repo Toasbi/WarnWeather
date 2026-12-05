@@ -30,6 +30,12 @@ var WHAT = 'warnings: the records';
 var notificationsState = null;
 
 /**
+ * The keys of the notices OK'd or hidden over the page's line since the page opened
+ * (pageAckHandler), for its close (takeLineNotices): the Save return finds them counted already.
+ */
+var lineNotices = [];
+
+/**
  * @param {Array<Object>} list plugin-reader.js plugins'.
  * @returns {string[]} The uuids it lists, in lower case.
  */
@@ -109,6 +115,8 @@ function forPage(options) {
     var found = warnings.assess(factsOf(options));
     var tracked = warnings.track(found.warnings, held, options.now, found.carry);
     storedJson.write(KEY, orNone(tracked.records), orNone(held), WHAT);
+    // A page opens: nothing went over its line yet.
+    lineNotices = [];
     return tracked.list;
 }
 
@@ -148,9 +156,25 @@ function pageAckHandler(onWatchLine) {
             return;
         }
         done = acknowledge(message.ack);
+        done.notices.forEach(function (key) {
+            if (lineNotices.indexOf(key) === -1) { lineNotices.push(key); }
+        });
         if (done.hadWatchLine) { onWatchLine(); }
         respond({ ok: true });
     };
+}
+
+/**
+ * The notices OK'd or hidden over the page's line since the page opened (pageAckHandler), for its
+ * close: the Save return finds them counted already (acknowledge), yet the close counts them as
+ * OK'd at this visit all the same (settings/domain/config-close.js acked), so a pure OK forces no
+ * fetch that would bring the line back. Taken: a later close counts none of them again.
+ * @returns {string[]} Their keys.
+ */
+function takeLineNotices() {
+    var keys = lineNotices;
+    lineNotices = [];
+    return keys;
 }
 
 /**
@@ -169,5 +193,6 @@ module.exports = {
     forPage: forPage,
     acknowledge: acknowledge,
     pageAckHandler: pageAckHandler,
+    takeLineNotices: takeLineNotices,
     checkPermissions: checkPermissions
 };

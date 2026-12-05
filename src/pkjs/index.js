@@ -395,9 +395,11 @@ Pebble.addEventListener('webviewclosed', function(e) {
     // The warnings list's OK, Don't show again and Show (warningsAck): OK on a notice's
     // warning takes its line off the watch, which the close pushes only where it had one
     // (an info notice puts nothing on the watch). A word the page's line brought already
-    // (its warningsAck message, below) counts nothing again.
+    // (its warningsAck message, below) counts nothing again, yet an OK it brought at this
+    // visit is this close's OK all the same: a pure one forces no fetch (config-close.js).
     var warned = warningsStore.acknowledge(app.settings.warningsAck);
-    var acked = warned.notices.length > 0;
+    var overLine = warningsStore.takeLineNotices();
+    var acked = warned.notices.length > 0 || overLine.length > 0;
     var hadWatchNotice = warned.hadWatchLine;
     // The user may have allowed notifications under the page's shield.
     warningsStore.checkPermissions(Pebble);
