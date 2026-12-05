@@ -41,6 +41,12 @@ Other references:
   plugins). Last it runs `scripts/test-c.sh` (host-compiled C layout tests).
 - Tests that touch storage must install a `global.localStorage` mock before the watch
   modules load. `test/wire/adapter/change-detector.test.js` shows the pattern.
+- In a git worktree there is no `node_modules`: run `node --test` there with
+  `NODE_PATH=<main checkout>/node_modules`, never a symlinked `node_modules`, after copying the
+  gitignored `package.json` and `src/pkjs/weather/adapter/active-fixture.generated.js` from
+  the main checkout and running `node scripts/build-config-page.js` in the worktree. The
+  minify cache's test (`src/pkjs/config-ui/test/build-page.test.js`) fails there, because the
+  cache lives under the main checkout's `node_modules`.
 
 ## Generated files: never edit by hand
 
@@ -212,6 +218,20 @@ README.md.
   the schema, the stored values and `userData` are written into the page as JavaScript
   literals, not JSON (`config-ui/index.js` `inlineScriptLiteral`), the schema with each text it
   repeats written once (`inlineScriptShared`).
+- The settings page's script is minified by terser (`config-ui/scripts/build-page.js`
+  `minifyJs`): every name declared inside a function is shortened, so page code reaches another
+  file only through a `window` global, a property or a string, never by a local's or a
+  function's name (no `Function.prototype.name`, no `eval`). A check in
+  `test/page/settings/config-page-bundle.test.js` holds only what minifying keeps: it reads the
+  bundle through `partOf` and a local's new name through `localName`. `PCONF_MINIFY=0` builds a
+  readable page for debugging (DEV.md), never one that ships.
+- The settings logs (`index.js`, "Showing clay" and "Closing clay") go through
+  `settings/adapter/clay-settings.js` `redactForLog`. A new setting that holds the user's own
+  words or another app's data (a Plugin value slot's text, values, instance and label, a
+  countdown's text card) joins its `LOG_HIDDEN_KEYS` in the same change;
+  `test/settings/adapter/api-key-logs.test.js` checks them. Another app's data (a plugin's
+  values, its entries' ids and names) goes into no log, and telemetry gets counts and codes
+  about it, never a value, a name or the user's text.
 - Add a new telemetry setting in two places, or it is silently dropped: the watch-side
   snapshot (`buildSettingsSnapshot` in `src/pkjs/telemetry/application/telemetry-settings.js`)
   and the Deno `.strip()` schema in
@@ -400,10 +420,11 @@ Third-party weather and geocoding APIs (met.no, DWD, Open-Meteo, LocationIQ, tom
   commit bare subjects like `wip` or `nudge`.
 - release-please cuts the releases from these commits, so the prefixes decide the version
   bump. Every release, patches included, needs a row in the `public.news` Supabase table, and
-  a feature release (`x.y.0`) also needs a `release-notifications.json` toast entry. A
-  feature the user has to switch on also gets a tip on the settings page's "New in this
-  update" card (`src/pkjs/notices/domain/feature-tips.js`). The release steps, the toast,
-  tip and news rules and the changelog style are in `RELEASE.md`.
+  a feature release (`x.y.0`) also needs a `release-notifications.json` toast entry of about
+  160 characters. A feature the user has to switch on also gets a tip on the settings page's
+  "New in this update" card (`src/pkjs/notices/domain/feature-tips.js`), grouped with the
+  release's other features by the place the user goes to: three or four tips a release at most.
+  The release steps, the toast, tip and news rules and the changelog style are in `RELEASE.md`.
 - Brainstorming spec and plan files (under `docs/`, which git ignores apart from `docs/adr/`
   and `docs/quality-goals.md`) stay untracked; don't `git add -f` them.
 
