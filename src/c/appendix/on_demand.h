@@ -216,6 +216,11 @@ typedef struct {
     uint8_t n[2];                          // items kept (0: no run)
     uint8_t skip[2];                       // 1 + the kept item not drawn; 0: none
     uint8_t lane[2];                       // their lane
+#if defined(WW_COUNTDOWNS)
+    uint8_t plain;                         // emery: bit i, slot i shows in the plain row (its
+                                           // full forms without items), which
+                                           // layers/status_on_demand_slots.h reads
+#endif
 #ifdef OD_TEST_PROBES
     // Host tests only (scripts/test-c.sh): nothing on the watch reads it.
     uint8_t stage[2];                      // the ladder row the side ends on, at its

@@ -152,6 +152,11 @@ typedef struct {
     StatusOnDemandState state;
     OdSideIn sides[2];
     OdLayout layout;
+#if defined(WW_COUNTDOWNS)
+    OdLayout again;                            // emery: the bar laid out again with the
+                                               // countdowns' names given up
+                                               // (status_on_demand_slots.h)
+#endif
     bool any;                                  // items were laid out
 } StatusOnDemandPass;
 

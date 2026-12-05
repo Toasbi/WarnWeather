@@ -108,36 +108,29 @@ static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *sl
 // emery: whether the countdowns after the slots' texts give their names up for `layout`, which
 // the families in `f` made with the items in `sides`, and if so the member each such slot gets
 // without it (ADR 0010: the name gives way first). They do where the layout hides a slot the
-// plain row shows while a countdown after a slot's text still shows its name, in the middle or
-// in the slot of a side with an item: the ladder shortens no other (on_demand.c conf_of keeps the
-// slot of a side with no item whole), so there the bar would lay out the same again. The caller
-// then lays the bar out again and keeps that layout where it gains a slot (status_od_gains), else
-// gives the names back (status_od_name_back), so a bar the names gain nothing for lays out as it
-// did. The member is the slot's narrowest member again with the countdown's time alone, after the
-// others (m[] has room for one more than any family: on_demand.h OD_MEMBERS), the narrowest of
-// all; where the family ends in the city's elastic name, which stays last, that member drops the
-// name instead, and the ladder takes it only ellipsized, below every rung (on_demand.c
-// pick_short). The full form keeps it.
+// plain row shows (OdLayout.plain) while a countdown after a slot's text still shows its name, in
+// the middle or in the slot of a side with an item: the ladder shortens no other (on_demand.c
+// conf_of keeps the slot of a side with no item whole), so there the bar would lay out the same
+// again. The caller then lays the bar out again and keeps that layout where it gains a slot
+// (status_od_gains), else gives the names back (status_od_name_back), so a bar the names gain
+// nothing for lays out as it did. The member is the slot's narrowest member again with the
+// countdown's time alone, after the others (m[] has room for one more than any family:
+// on_demand.h OD_MEMBERS), the narrowest of all; where the family ends in the city's elastic
+// name, which stays last, that member drops the name instead, and the ladder takes it only
+// ellipsized, below every rung (on_demand.c pick_short). The full form keeps it.
 static bool status_od_nameless(StatusOdFamilies *f, const StatusRowSlot slots[3],
-                               const OdSideIn sides[2], const OdLayout *layout,
-                               int16_t content_w) {
+                               const OdSideIn sides[2], const OdLayout *layout) {
     _Static_assert(OD_MEMBERS > OD_VARIANTS, "room for the member without the name");
     uint8_t named = 0;   // bit i: slot i's countdown after its text shows its name
-    StatusSlotMeasure full[3];
+    uint8_t shown = 0;   // bit i: the layout shows slot i
     for (int i = 0; i < 3; i++) {
-        const OdSlotIn *in = &f->in[i];
-        full[i] = in->n > 0 ? in->m[0] : (StatusSlotMeasure) { 0 };
         const bool shortens = i == 1 || sides[i / 2].n > 0;   // the middle, or a side's own slot
-        if (in->n > 0 && shortens && slots[i].tail_w > slots[i].tail_floor_w) {
+        if (f->in[i].n > 0 && shortens && slots[i].tail_w > slots[i].tail_floor_w) {
             named |= (uint8_t)(1u << i);
         }
+        shown |= (uint8_t)(layout->place[i].visible << i);
     }
-    if (!named) { return false; }
-    StatusSlotPlace plain[3];
-    status_row_layout(content_w, full, plain);
-    bool hid = false;
-    for (int i = 0; i < 3; i++) { hid = hid || (plain[i].visible && !layout->place[i].visible); }
-    if (!hid) { return false; }
+    if (!named || !(layout->plain & ~shown)) { return false; }
     for (int i = 0; i < 3; i++) {
         if (!((named >> i) & 1u)) { continue; }
         OdSlotIn *in = &f->in[i];

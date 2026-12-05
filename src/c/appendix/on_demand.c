@@ -331,6 +331,10 @@ static uint8_t pushed_sides(const Geom *g) {
 static void place(const Pass *p, const Geom *g, OdLayout *out) {
     const Conf *c = &g->c;
     memset(out, 0, sizeof(*out));
+#if defined(WW_COUNTDOWNS)
+    // emery: the slots the plain row shows (OdLayout.plain).
+    for (int i = 0; i < 3; i++) { out->plain |= (uint8_t)(p->plain[i].visible << i); }
+#endif
     // The working values are ints, cast only where they are stored: an int16_t local
     // costs a sign extension around every step of the arithmetic on Thumb.
     const int W = p->w;

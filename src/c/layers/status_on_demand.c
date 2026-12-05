@@ -401,12 +401,12 @@ void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
     od_layout(content_w, f.in, pass->sides, bleed, battery_slots, &pass->layout);
 #if defined(WW_COUNTDOWNS)
     // emery: and again where the countdowns after the slots' texts give their names up for a slot
-    // the layout hid (status_od_nameless), kept where that gains a slot.
-    if (status_od_nameless(&f, slots, pass->sides, &pass->layout, content_w)) {
-        OdLayout again;
-        od_layout(content_w, f.in, pass->sides, bleed, battery_slots, &again);
-        if (status_od_gains(&pass->layout, &again)) {
-            pass->layout = again;
+    // the layout hid (status_od_nameless), kept where that gains a slot. The second layout is
+    // the pass's too, in the paint scratch: the draw's stack is at its deepest here.
+    if (status_od_nameless(&f, slots, pass->sides, &pass->layout)) {
+        od_layout(content_w, f.in, pass->sides, bleed, battery_slots, &pass->again);
+        if (status_od_gains(&pass->layout, &pass->again)) {
+            pass->layout = pass->again;
         } else {
             status_od_name_back(&f, slots);
         }
