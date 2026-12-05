@@ -116,16 +116,26 @@ test('a tip shows only where its feature can be used', () => {
   assert.equal(pluginValue(null), false);
   // The weather, sun and moon slots and the On demand Moon phase item: every watch but aplite,
   // plugins or not (the phone bakes them), as the slot lists offer the slots and the page shows its
-  // Alerts tab (platform.js isOnDemandPlatform: a watch the page cannot name reads as capable).
+  // Alerts tab (platform.js isOnDemandPlatform: a watch the page cannot name reads as capable). With
+  // them, the slots' Icon rows, where the watch draws a pick (isSlotIconPlatform): the tip shows where
+  // both are, every watch the app is built for but aplite.
   const sky = (env) => shows('skySlots', env);
-  const { isOnDemandPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
+  const { isOnDemandPlatform, isSlotIconPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
   const SLOTS = ['humidity', 'rainAmount', 'dayLength', 'moon'];
-  [{ platform: 'basalt', plugins: false }, { platform: 'chalk' }, { platform: 'diorite' },
-    { platform: 'emery', plugins: true }, { platform: 'flint' }, {}].forEach((env) => {
+  [{ platform: 'basalt', plugins: false }, { platform: 'diorite' }, { platform: 'emery', plugins: true },
+    { platform: 'flint' }].forEach((env) => {
     assert.equal(sky(env), true, JSON.stringify(env));
     SLOTS.forEach((code) => assert.equal(catalog.itemAvailable(catalog.byCode(code), null, env), true,
       code + ': ' + JSON.stringify(env)));
     assert.equal(isOnDemandPlatform(env.platform), true, 'the Alerts tab: ' + JSON.stringify(env));
+    assert.equal(isSlotIconPlatform(env.platform), true, 'the Icon rows: ' + JSON.stringify(env));
+  });
+  // A watch the page cannot name, and the round one the app isn't built for: the slots, no Icon rows.
+  [{ platform: 'chalk' }, {}].forEach((env) => {
+    assert.equal(sky(env), false, JSON.stringify(env));
+    SLOTS.forEach((code) => assert.equal(catalog.itemAvailable(catalog.byCode(code), null, env), true,
+      code + ': ' + JSON.stringify(env)));
+    assert.equal(isSlotIconPlatform(env.platform), false, 'no Icon rows: ' + JSON.stringify(env));
   });
   assert.equal(sky({ platform: 'aplite', plugins: true }), false, 'aplite has none of the slots and no Alerts tab');
   SLOTS.forEach((code) => assert.equal(catalog.itemAvailable(catalog.byCode(code), null, { platform: 'aplite' }),
@@ -361,18 +371,25 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.ok(dialog, 'the Moon phase dialog is on the Alerts tab');
   assert.ok(tip.html.indexOf('For the moon at a bar\'s edge, open ' + dialog.title + ' on the ' + alertsTab.label
     + ' tab.') !== -1, tip.html);
-  // A slot's Icon row, in the dialog its Edit opens, under the card's More options (schema.js
-  // slotIconRow), on the same watches as the slots (every one but aplite).
-  const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', schema.tabs.find((t) => t.id === 'watch'));
-  assert.deepEqual([icon.label, icon.more], ['Icon', true]);
-  assert.ok(tip.html.indexOf(' and tap Edit, and for a slot\'s ' + icon.label.toLowerCase()
-    + ', tap Edit and More options.') !== -1, tip.html);
+  // A slot's Icon row, in the dialog its Edit button opens (schema.js slotIconRow): under its card's
+  // More options in some dialogs (Temperature's), in view in others (Humidity's), so the step stops at
+  // the Edit button, which is true of every slot.
+  const watchTab = schema.tabs.find((t) => t.id === 'watch');
+  const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', watchTab);
+  const [inView] = nodes((node) => node.messageKey === 'humiditySlotIcon', watchTab);
+  assert.deepEqual([icon.label, icon.more, inView.label, inView.more], ['Icon', true, 'Icon', undefined]);
+  assert.ok(tip.html.indexOf(' and tap Edit, and to change a slot\'s ' + icon.label.toLowerCase()
+    + ', tap its Edit button.') !== -1, tip.html);
+  assert.equal(tip.html.indexOf('More options'), -1, tip.html);
   // RELEASE.md: a tip says in two or three sentences where the setting is and what to pick.
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
+  // The Icon rows are where the watch draws a pick: the tip shows there alone.
   const { isSlotIconPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
   ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }),
     isSlotIconPlatform(p), p + ': the Icon rows are where the tip shows'));
   assert.equal(tip.when({ platform: 'aplite' }), false);
+  assert.equal(isSlotIconPlatform(''), false);
+  assert.equal(tip.when({}), false, 'a watch the page cannot name has the slots but no Icon rows');
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');
 });
