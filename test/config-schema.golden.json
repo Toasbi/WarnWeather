@@ -5554,6 +5554,29 @@
                 }
               },
               {
+                "type": "select",
+                "messageKey": "aqiSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Air quality (AQI).",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "aqi"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
+              },
+              {
                 "type": "subheader",
                 "text": "Alert highlighting"
               },
@@ -5603,6 +5626,29 @@
             },
             "title": "Pollen slot",
             "items": [
+              {
+                "type": "select",
+                "messageKey": "pollenSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Pollen.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "pollen"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
+              },
               {
                 "type": "subheader",
                 "text": "Alert highlighting"
@@ -5850,6 +5896,29 @@
                 "hint": "Prints the unit after the value when it fits. In a narrow left or right slot, a pair plus the direction arrow leaves no room for it."
               },
               {
+                "type": "select",
+                "messageKey": "windSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Wind speed.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "wind"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
+              },
+              {
                 "type": "subheader",
                 "text": "Alert highlighting"
               },
@@ -6079,6 +6148,29 @@
                 "hint": "Prints the unit after the value when it fits. In a narrow left or right slot, a pair plus the direction arrow leaves no room for it."
               },
               {
+                "type": "select",
+                "messageKey": "gustSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Wind gusts.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "gust"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
+              },
+              {
                 "type": "subheader",
                 "text": "Alert highlighting"
               },
@@ -6292,6 +6384,29 @@
                     "both"
                   ]
                 }
+              },
+              {
+                "type": "select",
+                "messageKey": "uvSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to UV index.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "uv"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
               },
               {
                 "type": "subheader",
@@ -6590,6 +6705,44 @@
                     "key": "threshStepsOn"
                   }
                 }
+              },
+              {
+                "type": "select",
+                "messageKey": "stepsSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Steps.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "steps"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "slotIcons"
+                    },
+                    {
+                      "all": [
+                        {
+                          "env": "health"
+                        },
+                        {
+                          "key": "healthMode",
+                          "ne": "off"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "more": true
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -6849,6 +7002,44 @@
                     "key": "threshSleepOn"
                   }
                 }
+              },
+              {
+                "type": "select",
+                "messageKey": "sleepSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Sleep.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "sleep"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "slotIcons"
+                    },
+                    {
+                      "all": [
+                        {
+                          "env": "health"
+                        },
+                        {
+                          "key": "healthMode",
+                          "ne": "off"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "more": true
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7108,6 +7299,44 @@
                     "key": "threshDistanceOn"
                   }
                 }
+              },
+              {
+                "type": "select",
+                "messageKey": "distanceSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Walked distance.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "distance"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "slotIcons"
+                    },
+                    {
+                      "all": [
+                        {
+                          "env": "health"
+                        },
+                        {
+                          "key": "healthMode",
+                          "ne": "off"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "more": true
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7251,6 +7480,29 @@
                 "label": "Show unit",
                 "defaultValue": false,
                 "hint": "Prints the unit after the value: 12° instead of 12. With Both, each value gets one, like 12°|10°, if the pair fits the slot. It always fits in the middle slot. In a left or right slot, only short pairs like 8°|6° fit."
+              },
+              {
+                "type": "select",
+                "messageKey": "tempSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Temperature.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "temp"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7269,6 +7521,29 @@
                 "label": "Show unit",
                 "defaultValue": true,
                 "hint": "Prints the unit after the value: 1013hPa instead of 1013."
+              },
+              {
+                "type": "select",
+                "messageKey": "pressureSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Air pressure (hPa).",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "pressure"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7319,6 +7594,36 @@
                   "eq": "sun"
                 },
                 "text": "Each slot has its own Shows, so 2 slots can show different times."
+              },
+              {
+                "type": "select",
+                "messageKey": "dayLengthSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Day length.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "dayLength"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "slotIcons"
+                    },
+                    {
+                      "key": "@",
+                      "eq": "dayLength"
+                    }
+                  ]
+                }
               }
             ],
             "intro": "Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select under Shows. Day length shows how long the sun is up today. Your phone works them out from your location.",
@@ -7554,6 +7859,57 @@
                 "label": "Show unit",
                 "defaultValue": true,
                 "hint": "Prints the unit after the value: 5d instead of 5."
+              }
+            ],
+            "pinBlock": "statusBarsPreview"
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "threshHr",
+            "showWhen": {
+              "env": "thresholds"
+            },
+            "title": "Heart rate slot",
+            "items": [
+              {
+                "type": "select",
+                "messageKey": "hrSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Heart rate.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "hr"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "slotIcons"
+                    },
+                    {
+                      "all": [
+                        {
+                          "env": "health"
+                        },
+                        {
+                          "key": "healthMode",
+                          "ne": "off"
+                        },
+                        {
+                          "env": "hr"
+                        }
+                      ]
+                    }
+                  ]
+                }
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -7878,6 +8234,29 @@
                 "label": "Show unit",
                 "defaultValue": false,
                 "hint": "Prints the unit after the value: 12° instead of 12."
+              },
+              {
+                "type": "select",
+                "messageKey": "dewSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Dew point.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "dew"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -8619,6 +8998,29 @@
                 "label": "Show unit",
                 "defaultValue": false,
                 "hint": "Prints the unit after each value: ▲21°|▼11° instead of ▲21|▼11. Only the middle slot has room for it."
+              },
+              {
+                "type": "select",
+                "messageKey": "highLowSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Today's high and low.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "highLow"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                },
+                "more": true
               }
             ],
             "intro": "Shows today's high and low temperature.",
@@ -8631,7 +9033,30 @@
               "env": "thresholds"
             },
             "title": "Humidity slot",
-            "items": [],
+            "items": [
+              {
+                "type": "select",
+                "messageKey": "humiditySlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Humidity.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "humidity"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                }
+              }
+            ],
             "intro": "Shows the relative humidity now, like <b>56%</b>.",
             "pinBlock": "statusBarsPreview"
           },
@@ -8642,7 +9067,30 @@
               "env": "thresholds"
             },
             "title": "Precipitation amount slot",
-            "items": [],
+            "items": [
+              {
+                "type": "select",
+                "messageKey": "rainAmountSlotIcon",
+                "label": "Icon",
+                "hint": "The icon shows in every slot set to Precipitation amount.",
+                "defaultValue": "",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "slotIcons"
+                },
+                "pictureFrom": {
+                  "resolver": "slotIconPicture",
+                  "glyph": true,
+                  "args": {
+                    "code": "rainAmount"
+                  }
+                },
+                "pickGrid": true,
+                "showWhen": {
+                  "env": "slotIcons"
+                }
+              }
+            ],
             "intro": "Shows the precipitation forecast for this hour, in millimeters, like <b>0.2mm</b>.",
             "introNotes": [
               {

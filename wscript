@@ -393,6 +393,15 @@ def build(ctx):
         # byte.
         if platform == 'emery':
             ctx.env.CFLAGS += ['-DWW_HIGH_LOW=1']
+        # The status slots' Icon picks (the Icon row of a slot's dialog): the drawing a slot draws
+        # in place of its own, which a text slot's kind byte carries (appendix/status_line.h
+        # STATUS_KIND_DRAWN). Every platform but aplite, whose frozen lean row
+        # (layers/status_row_aplite.c) draws each slot's own icon: its walk refuses the bit, the
+        # phone sends it no pick (src/pkjs/config-ui/lib/platform.js SLOT_ICON_PLATFORMS), and its
+        # image does not change by a byte. layers/status_row.c needs it. Mirrors
+        # WW_THRESHOLD_HIGHLIGHT above.
+        if platform != 'aplite':
+            ctx.env.CFLAGS += ['-DWW_SLOT_ICONS=1']
         # Configurable forecast curve insets (CLAY_CURVE_INSET_UINT8): the phone
         # sends render-ready per-series vertical insets (one byte per Series,
         # FIRST..FIFTH) so temperature and a temperature-axis metric line

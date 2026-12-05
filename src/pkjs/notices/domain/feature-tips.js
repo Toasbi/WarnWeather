@@ -96,10 +96,13 @@ var TIPS = [
         // Moon phase item (status-bars/domain/moon-item.js), on no bar until the user places it from
         // the Alerts tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the
         // Alerts tab is, which is where the slots are: every watch but aplite (platform.js
-        // isOnDemandPlatform). Show me opens the Status bars tab.
+        // isOnDemandPlatform). With them, the Icon row of each slot's dialog with a fixed icon
+        // (status-bars/domain/slot-icons.js), on the same watches (platform.js isSlotIconPlatform),
+        // under its More options but where it is the dialog's only row. Show me opens the Status bars
+        // tab.
         html: 'Status bars can show humidity, precipitation amount, moon phase, and day length. For dawn ' +
-            'and dusk, set a slot to Sunrise/sunset and tap Edit. For the moon at a bar\'s edge, open Moon ' +
-            'phase on the Alerts tab.',
+            'and dusk, set a slot to Sunrise/sunset and tap Edit, and for a slot\'s icon, tap Edit and More ' +
+            'options. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
         open: { tab: 'watch' },
         when: skySlotsOffered
     },

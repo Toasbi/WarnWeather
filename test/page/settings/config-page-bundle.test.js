@@ -176,6 +176,33 @@ test('the plugin values WarnWeather knows reach the page ahead of the Plugin val
   assert.ok(assignedAt(page(), 'window.KnownValues') !== -1, 'nothing assigns window.KnownValues');
 });
 
+// The status slots' Icon picks (window.SlotIcons) bind StatusLineCatalog and PluginValues while their
+// body runs, and preview-status-bars.js and the Icon rows' file (window.SlotIconPage, which binds
+// PluginValuePage) bind them while theirs do: out of order, or missing, the Status bars tab throws on
+// a real phone, or the Icon rows list nothing, while Node (require()) passes.
+test('the status slots\' Icon picks reach the page after the Plugin value\'s rules, the Icon rows after its dialog', () => {
+  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
+  const idx = (suffix) => {
+    const at = appFiles.findIndex((f) => f.endsWith(suffix));
+    assert.notEqual(at, -1, suffix + ' is not in APP_FILES at all');
+    return at;
+  };
+  assert.ok(idx('status-bars/domain/status-line-catalog.js') < idx('status-bars/domain/slot-icons.js')
+    && idx('status-bars/domain/plugin-values.js') < idx('status-bars/domain/slot-icons.js'),
+  'slot-icons.js must follow the catalog and plugin-values.js');
+  assert.ok(idx('status-bars/domain/slot-icons.js') < idx('page/status-bars/preview-status-bars.js'),
+    'slot-icons.js must precede preview-status-bars.js');
+  assert.ok(idx('status-bars/domain/slot-icons.js') < idx('page/status-bars/slot-icon-page.js')
+    && idx('page/status-bars/plugin-value-page.js') < idx('page/status-bars/slot-icon-page.js'),
+  'slot-icon-page.js must follow slot-icons.js and plugin-value-page.js');
+  const src = page();
+  ['window.SlotIcons', 'window.SlotIconPage'].forEach((name) =>
+    assert.ok(assignedAt(src, name) !== -1, 'nothing assigns ' + name));
+  const part = partOf(src, 'slot-icon-page.js');
+  assert.ok(part.indexOf(".optionsResolvers.register('slotIcons'") !== -1, 'the Icon rows\' list is registered');
+  assert.ok(part.indexOf(".pictureResolvers.register('slotIconPicture'") !== -1, 'and their pictures');
+});
+
 // watch-layout.js binds VIEW_CYCLE while its body runs and preview-watch.js binds window.WatchLayout
 // while its own does: out of order, or missing, every picture of the watch throws on a real phone
 // while Node (require()) passes.

@@ -100,6 +100,17 @@ cc $CFLAGS test/c/radar_axis_test.c src/c/appendix/radar_axis.c -o build/host/ra
 build/host/radar_axis_test
 cc $CFLAGS test/c/status_line_test.c src/c/appendix/status_line.c -o build/host/status_line_test
 build/host/status_line_test
+# Again as every watch but aplite walks a line, with the slots' Icon picks (WW_SLOT_ICONS); the
+# build above is aplite's walk, which refuses them.
+cc $CFLAGS -DWW_SLOT_ICONS test/c/status_line_test.c src/c/appendix/status_line.c \
+   -o build/host/status_line_test_slot_icons
+build/host/status_line_test_slot_icons
+# An Icon pick changes only the drawing a slot draws: every other reader of a slot (its bold
+# kind, its short forms, its text cap, its icon's width, the battery's lane, the sun arrow)
+# reads it as the same slot without the pick.
+cc $CFLAGS -DWW_SLOT_ICONS test/c/slot_icon_test.c src/c/appendix/status_line.c \
+   src/c/appendix/status_threshold.c -o build/host/slot_icon_test
+build/host/slot_icon_test
 cc $CFLAGS test/c/status_threshold_test.c src/c/appendix/status_threshold.c -o build/host/status_threshold_test
 build/host/status_threshold_test
 # The thresholds blob's On demand bytes: the item cells, their compiled defaults and the

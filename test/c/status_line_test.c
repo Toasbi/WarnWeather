@@ -735,6 +735,81 @@ static void sun_arrow_tests(void) {
     expect("arrow.sunset-down-too", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNSET, 1), 0);
 }
 
+// The status slots' Icon picks (status_line.h STATUS_KIND_DRAWN): a text slot's rides its kind
+// byte, the drawn bit with the drawing's id, and the slot stays SLOT_TEXT with its own icon; a
+// live slot's rides its icon byte. scripts/test-c.sh builds this file twice: as every watch but
+// aplite walks a line (WW_SLOT_ICONS), and as aplite's walk, which refuses the bit as a kind past
+// the last.
+static void slot_icon_tests(void) {
+    uint8_t b[64];
+    StatusSlotView v[STATUS_SLOT_COUNT];
+    expect("pick.bit", STATUS_KIND_DRAWN, 0x80);
+    // Temperature that draws the rain's drawing, Steps that draw the plug's, an empty slot.
+    size_t n = put_slot(b, 0, STATUS_KIND_DRAWN | STATUS_ICON_COND_RAIN, STATUS_ICON_TEMP,
+                        "12\xC2\xB0");
+    n = put_slot(b, n, SLOT_LIVE_STEPS, STATUS_ICON_PV_PLUG, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+#if defined(WW_SLOT_ICONS)
+    expect("pick.slots", status_line_slots(b, n, v), STATUS_SLOT_COUNT);
+    expect("pick.text-kind", v[0].kind, SLOT_TEXT);
+    expect("pick.text-own-icon", v[0].icon, STATUS_ICON_TEMP);
+    expect("pick.text-drawn", v[0].drawn, STATUS_ICON_COND_RAIN);
+    expect("pick.text-drawing", status_slot_drawing(&v[0]), STATUS_ICON_COND_RAIN);
+    expect("pick.text-value", v[0].value_len == 4 && memcmp(v[0].value, "12\xC2\xB0", 4) == 0, 1);
+    expect("pick.live-kind", v[1].kind, SLOT_LIVE_STEPS);
+    expect("pick.live-drawing", status_slot_drawing(&v[1]), STATUS_ICON_PV_PLUG);
+    expect("pick.live-no-value", v[1].value == NULL && v[1].value_len == 0, 1);
+    expect("pick.empty-draws-none", status_slot_drawing(&v[2]), STATUS_ICON_NONE);
+    // Every id may be a pick: the slot loads it, and stays the text slot it was.
+    for (int id = 0; id <= STATUS_ICON_MAX; id++) {
+        char name[40];
+        n = put_slot(b, 0, (uint8_t)(STATUS_KIND_DRAWN | id), STATUS_ICON_DEWPOINT, "9\xC2\xB0");
+        n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+        n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+        snprintf(name, sizeof(name), "pick.any.id%d", id);
+        expect(name, status_line_slots(b, n, v) == STATUS_SLOT_COUNT && v[0].kind == SLOT_TEXT
+                         && v[0].icon == STATUS_ICON_DEWPOINT && status_slot_drawing(&v[0]) == id, 1);
+    }
+    // No pick: a slot draws its own icon, the city's glyph bit and all.
+    for (int id = 0; id <= STATUS_ICON_MAX; id++) {
+        char name[40];
+        n = put_slot(b, 0, SLOT_TEXT, (uint8_t)id, "Lamp");
+        n = put_slot(b, n, SLOT_LIVE_HR, (uint8_t)id, NULL);
+        n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+        snprintf(name, sizeof(name), "pick.none.id%d", id);
+        expect(name, status_line_slots(b, n, v) == STATUS_SLOT_COUNT
+                         && status_slot_drawing(&v[0]) == id && status_slot_drawing(&v[1]) == id, 1);
+    }
+    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_CITY_GLYPH | STATUS_ICON_COND_SNOW, "Oslo");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("pick.none.city", status_line_slots(b, n, v) == STATUS_SLOT_COUNT
+                                 && status_slot_drawing(&v[0])
+                                        == (STATUS_ICON_CITY_GLYPH | STATUS_ICON_COND_SNOW), 1);
+    // A pick past the last id is refused, as an icon past it is.
+    n = put_slot(b, 0, (uint8_t)(STATUS_KIND_DRAWN | (STATUS_ICON_MAX + 1)), STATUS_ICON_TEMP, "5");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("pick.past-max.reject", status_line_validate(b, n), 0);
+    b[0] = 0xFF;
+    expect("pick.ff.reject", status_line_validate(b, n), 0);
+    // The cap is the slot's own: Temperature drawing the rain's drawing keeps an edge's 8 bytes,
+    // where the weather condition, whose icon that drawing is, has more.
+    n = put_slot(b, 0, STATUS_KIND_DRAWN | STATUS_ICON_COND_RAIN, STATUS_ICON_TEMP, "123456789");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("pick.own-cap.reject", status_line_validate(b, n), 0);
+    n = put_slot(b, 0, STATUS_KIND_DRAWN | STATUS_ICON_TEMP, STATUS_ICON_COND_RAIN, "123456789");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("pick.own-cap.condition", status_line_validate(b, n), 1);
+#else
+    // aplite: the bit is a kind past the last, and the whole line is refused.
+    expect("pick.aplite.reject", status_line_validate(b, n), 0);
+    expect("pick.aplite.slots", status_line_slots(b, n, v), 0);
+#endif
+}
+
 int main(void) {
     validate_tests();
     sun_arrow_tests();
@@ -746,6 +821,7 @@ int main(void) {
     plugin_kind_tests();
     plugin_icon_tests();
     sky_icon_tests();
+    slot_icon_tests();
     if (s_failures) { printf("%d status_line failure(s)\n", s_failures); return 1; }
     printf("status_line OK\n");
     return 0;

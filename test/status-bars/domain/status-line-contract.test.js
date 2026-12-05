@@ -224,6 +224,29 @@ test('the city glyph bit is in lockstep with STATUS_ICON_CITY_GLYPH', () => {
   assert.equal(catalog.CITY_GLYPH, parseInt(m[1], 16));
 });
 
+// A text slot's Icon pick rides its kind byte (status_line.h STATUS_KIND_DRAWN): the bit sits above
+// every kind, and the bits below it hold every id, so the watch reads the flagged byte back as
+// SLOT_TEXT and the drawing's id. The watch's walk decodes it only where wscript defines
+// WW_SLOT_ICONS, which status_row.c needs.
+test('the drawn bit is in lockstep with STATUS_KIND_DRAWN, above every kind and every id', () => {
+  const m = header.match(/#define\s+STATUS_KIND_DRAWN\s+0x([0-9A-Fa-f]+)u?/);
+  assert.ok(m, 'STATUS_KIND_DRAWN missing from status_line.h');
+  assert.equal(catalog.KIND_DRAWN, parseInt(m[1], 16));
+  const kinds = Object.keys(catalog.KINDS).map((k) => catalog.KINDS[k]);
+  const ids = Object.keys(catalog.ICONS).map((k) => catalog.ICONS[k]);
+  assert.ok(Math.max.apply(null, kinds) < catalog.KIND_DRAWN, 'above every kind');
+  assert.ok(Math.max.apply(null, ids) < catalog.KIND_DRAWN, 'every id fits below it');
+  assert.equal(catalog.KIND_DRAWN & (catalog.KIND_DRAWN - 1), 0, 'one bit');
+  const walk = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', 'src', 'c', 'appendix', 'status_line.c'), 'utf8');
+  assert.match(walk, /#if defined\(WW_SLOT_ICONS\)[\s\S]*?kind & STATUS_KIND_DRAWN[\s\S]*?kind = SLOT_TEXT;[\s\S]*?#endif/,
+    'the walk reads the bit back as a text slot, behind WW_SLOT_ICONS');
+  const row = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', 'src', 'c', 'layers', 'status_row.c'), 'utf8');
+  assert.match(row, /#if !defined\(WW_ON_DEMAND\)[^\n]*!defined\(WW_SLOT_ICONS\)\n#error/,
+    'status_row.c stops the build without it');
+});
+
 // Today's high and low's marks, where the watch draws its triangles (status_text_marks.h): the
 // same bytes on both sides, and none another slot's text carries for its own below 0x20.
 test('the high and low\'s marks are in lockstep with status_line.h, clear of every other mark', () => {

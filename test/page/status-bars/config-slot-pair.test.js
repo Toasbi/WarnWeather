@@ -84,20 +84,20 @@ test('each two-value sheet leads with its Value selection group: order, then the
     });
   });
   assert.strictEqual(item('uvSlotNextDayMark').more, true, 'the tomorrow mark rides More options too');
-  // UV's tomorrow mark closes its Value selection group and the slot's own rows; the
+  // UV's tomorrow mark closes its Value selection group, and its Icon row the slot's own rows; the
   // highlight group follows as a card of its own: its 'Alert highlighting'
   // header, the switch, then the row leading to UV's alert sheet on the Alerts tab (its
   // levels and colours live there).
   const uvItems = sheet('threshUv').items;
   const uvKeys = uvItems.map(it => it.messageKey || it.type);
   assert.deepEqual(uvKeys.slice(uvKeys.indexOf('uvSlotSeparatorSpaced') + 1),
-    ['uvSlotNextDayMark', 'subheader', 'threshUvOn', 'sheet']);
+    ['uvSlotNextDayMark', 'uvSlotIcon', 'subheader', 'threshUvOn', 'sheet']);
   assert.equal(uvItems[uvKeys.indexOf('subheader')].text, 'Alert highlighting');
   assert.equal(uvItems[uvKeys.indexOf('sheet')].sheetId, 'alertUv');
   // Temp's degree toggle answers to every mode, so it stays after the pair group and
-  // closes the sheet.
+  // closes the sheet's rows in view; its Icon row follows under More options.
   const tempKeys = sheet('threshTemp').items.map(it => it.messageKey);
-  assert.deepEqual(tempKeys.slice(tempKeys.indexOf('tempSlotSeparatorSpaced') + 1), ['tempSlotUnit']);
+  assert.deepEqual(tempKeys.slice(tempKeys.indexOf('tempSlotSeparatorSpaced') + 1), ['tempSlotUnit', 'tempSlotIcon']);
 });
 
 test('the separator is a dropdown of example-labelled presets plus Custom, each kind\'s default', () => {
@@ -343,8 +343,8 @@ test('Temp in Both: the pair rows join each other tight; the degree keeps its di
   // As the dialog opens on default pair rows, they wait folded under More options.
   const folded = openSheet({ tempSlotDisplay: 'both' }, 'threshTemp').modal.innerHTML;
   assert.equal(folded.indexOf('data-k="tempSlotOrder"'), -1, 'the pair rows start folded');
-  assert.ok(folded.indexOf('<span class="more-n">3 more</span>') !== -1,
-    'the More row counts Order, Separator and Spacing');
+  assert.ok(folded.indexOf('<span class="more-n">4 more</span>') !== -1,
+    'the More row counts Order, Separator, Spacing and Icon');
   assert.doesNotMatch(rowClass(folded, 'tempSlotDisplay'), JOINED,
     'nothing it reveals is in view, so the display row keeps its divider');
 
@@ -405,7 +405,9 @@ test('UV: the mark shows in Day max, the pair rows join in Both, the highlight g
 
   const now = openSheet({ uvSlotDisplay: 'current' }, 'threshUv', true).modal.innerHTML;
   assert.equal(now.indexOf('data-select="uvSlotNextDayMark"'), -1, 'Now prints no max to mark');
-  assert.equal(now.indexOf('data-more='), -1, 'nothing left under More options in Now');
+  assert.equal(now.split('data-more=').length - 1, 1, 'one More options in Now');
+  assert.ok(now.indexOf('data-select="uvSlotIcon"') !== -1 && now.indexOf('data-select="uvSlotIcon"')
+    < now.indexOf('data-more='), 'the slot\'s Icon row alone under it');
   assert.doesNotMatch(rowClass(now, 'uvSlotDisplay'), JOINED, 'the display row closes the slot\'s card');
   // The highlight group is a card of its own after the slot's rows: its header, the switch, then
   // the row leading to the levels and colours in UV's alert sheet (Alerts tab).
@@ -523,8 +525,9 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
   const s = sheet('threshHighLow');
   assert.equal(s.intro, 'Shows today\'s high and low temperature.');
   assert.equal(s.introNotes, undefined, 'no notes');
-  assert.deepEqual(s.items.map((it) => it.messageKey), HIGH_LOW_KEYS,
-    'its own rows, and no Bold row: Bold is one setting, Bold all values');
+  assert.deepEqual(s.items.map((it) => it.messageKey), HIGH_LOW_KEYS.concat(['highLowSlotIcon']),
+    'its own rows, its Icon row, and no Bold row: Bold is one setting, Bold all values');
+  assert.equal(item('highLowSlotIcon').more, true, 'the Icon row under More options');
   const sep = item('highLowSlotSeparator');
   assert.deepEqual([sep.type, sep.label, sep.defaultValue], ['select', 'Separator', 'bar']);
   assert.deepEqual(sep.options, [[UP + '21/' + DOWN + '11', 'slash'], [UP + '21(' + DOWN + '11)', 'brackets'],
@@ -563,7 +566,8 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
 
 test('Today\'s high and low\'s dialog: the separator rows join tight, the custom field only on Custom', () => {
   const html = openSheet({ statusTopMid: 'highLow' }, 'threshHighLow').modal.innerHTML;
-  assert.equal(html.indexOf('data-more='), -1, 'nothing folded under More options');
+  assert.ok(html.indexOf('<span class="more-n">1 more</span>') !== -1, 'only its Icon row folded under More options');
+  assert.equal(html.indexOf('data-select="highLowSlotIcon"'), -1, 'folded');
   const at = (attr) => html.indexOf(attr);
   assert.ok(at('data-select="highLowSlotSeparator"') < at('data-k="highLowSlotSeparatorSpaced"')
     && at('data-k="highLowSlotSeparatorSpaced"') < at('data-k="highLowSlotUnit"'), 'in sheet order');

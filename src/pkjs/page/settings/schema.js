@@ -9,6 +9,8 @@ var STATUS_LINE_CATALOG = require('../../status-bars/domain/status-line-catalog.
 // marks and the custom separator's length, from the module that PRINTS them into the
 // slot text — so every option label is exactly what the watch will show.
 var STATUS_PAIR = require('../../status-bars/domain/status-pair.js');
+// The status slots' Icon picks: the Icon row's Default.
+var SLOT_ICONS = require('../../status-bars/domain/slot-icons.js');
 // The graph-colour vocabulary: the storage key behind every picker, the roles each
 // metric actually owns, and the built-in colour each one defaults to. All of it comes
 // from line-style.js — the module that RESOLVES these keys for the watch's wire
@@ -37,6 +39,8 @@ var customLayout = require('../layout/custom-layout-schema.js');
 // the front and the link row a reset rides.
 var gates = require('./schema-gates.js');
 var HEALTH_SLOT_WHEN = gates.HEALTH_SLOT_WHEN;
+var HR_SLOT_WHEN = gates.HR_SLOT_WHEN;
+var SLOT_ICONS_WHEN = gates.SLOT_ICONS_WHEN;
 var PLUGINS_WHEN = gates.PLUGINS_WHEN;
 var THRESHOLD_WHEN = gates.THRESHOLD_WHEN;
 var pollenSourceWhen = gates.pollenSourceWhen;
@@ -126,6 +130,37 @@ function sheetOf(keyStem, title, items, sheetId) {
         title: title + ' slot',
         items: items
     };
+}
+
+/**
+ * A slot item's Icon row (status-line-catalog.js iconPick, slot-icons.js): the drawing every slot
+ * set to the item draws in place of its own. Default first, then the Plugin value's icons with one
+ * form in their groups, a grid of pictures (slot-icon-page.js). Under its card's More options (the
+ * owner, 5 Dec: "visible when click show more option"), in view where it is the dialog's only row.
+ * Only on a watch that draws a pick (SLOT_ICONS_WHEN: every watch but aplite). The phone bakes the
+ * pick into the slot's line, so a change reaches the watch when the page closes (status-rebake.js
+ * resendStatus).
+ * @param {string} code The item's code, e.g. 'temp'.
+ * @param {string} name The item as the dialog's title names it, e.g. 'Temperature'.
+ * @param {boolean} inView Whether the row is the dialog's only one, so in view.
+ * @param {Object} [gate] A showWhen the row needs besides SLOT_ICONS_WHEN.
+ * @returns {Object} The row.
+ */
+function slotIconRow(code, name, inView, gate) {
+    var row = {
+        type: 'select',
+        messageKey: STATUS_LINE_CATALOG.slotIconKey(code),
+        label: 'Icon',
+        hint: 'The icon shows in every slot set to ' + name + '.',
+        defaultValue: SLOT_ICONS.DEFAULT,
+        sticky: false,
+        optionsFrom: {resolver: 'slotIcons'},
+        pictureFrom: {resolver: 'slotIconPicture', glyph: true, args: {code: code}},
+        pickGrid: true,
+        showWhen: gate ? {all: [SLOT_ICONS_WHEN, gate]} : SLOT_ICONS_WHEN
+    };
+    if (!inView) { row.more = true; }
+    return row;
 }
 
 // The nine rows of the Graph colors dialog, each opening its own sheet. The eight metrics
@@ -561,7 +596,10 @@ function goalSlotSheet(title, keyStem, hint, gate) {
     // The Goals switch is the kind's one source of a level: the group's
     // highlight-only rows go inert with it.
     var offWhen = {not: {key: 'thresh' + keyStem + 'On'}};
-    return sheetOf(keyStem, title, levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen));
+    // The dialog opens on its Goals, its one card, whose More options end with the slot's Icon
+    // row, after the colours: the Icon applies whether the switch is on or off.
+    return sheetOf(keyStem, title, levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen)
+        .concat([slotIconRow(keyStem.toLowerCase(), title, false, gate)]));
 }
 // An alert kind's slot edit sheet, in two groups. First the kind's own display rows (the
 // day-max kinds' Value selection group, the wind slots' direction arrow and unit). Then the
@@ -585,10 +623,10 @@ function alertSlotSheet(keyStem, extraItems) {
     // Runs once at load: a caller naming a kind ALERT_KINDS lacks fails the build/tests
     // here rather than shipping a sheet titled 'null slot'.
     if (title === null) { throw new Error('alertSlotSheet: no ALERT_KINDS entry for ' + keyStem); }
-    // Two cards: the slot's own rows (the kind's display rows), then Alert
-    // highlighting — its switch, and the row that opens the kind's alert dialog, where
-    // the levels and colours the highlight uses are set.
-    return sheetOf(keyStem, title, (extraItems || []).concat([
+    // Two cards: the slot's own rows (the kind's display rows, then its Icon row under More
+    // options), then Alert highlighting — its switch, and the row that opens the kind's alert
+    // dialog, where the levels and colours the highlight uses are set.
+    return sheetOf(keyStem, title, (extraItems || []).concat([slotIconRow(keyStem.toLowerCase(), title, false),
         {type: 'subheader', text: 'Alert highlighting'},
         highlightToggle(keyStem), alertLevelsRow(keyStem)]));
 }
@@ -691,26 +729,31 @@ function highLowRows() {
 function sharingSlotSheets() {
     return [
         // The owner: "just say its daily high low, nothing more is needed".
-        sharingSlotSheet('highLow', 'Shows today\'s high and low temperature.', null, highLowRows()),
-        sharingSlotSheet('humidity', 'Shows the relative humidity now, like <b>56%</b>.'),
+        sharingSlotSheet('highLow', 'Shows today\'s high and low temperature.', null,
+            highLowRows().concat([slotIconRow('highLow', 'Today\'s high and low', false)])),
+        // The Icon row is the humidity's and the precipitation amount's only row, so in view.
+        sharingSlotSheet('humidity', 'Shows the relative humidity now, like <b>56%</b>.', null,
+            [slotIconRow('humidity', 'Humidity', true)]),
         sharingSlotSheet('rainAmount', 'Shows the precipitation forecast for this hour, in millimeters, like '
             + '<b>0.2mm</b>.', [{
             showWhen: feedWhen('rainAmount', ''),
             text: 'The Open-Meteo weather model you selected doesn\'t send the precipitation amount, so the slot '
                 + 'shows <b>--</b>. To show it, select a source for Precipitation amount in ' + DATA_SOURCES_LINK
                 + '.'
-        }])
+        }], [slotIconRow('rainAmount', 'Precipitation amount', true)])
     ];
 }
 
 // The Sun slot's dialog, which Edit opens beside Sunrise/sunset and Day length (blocks.js
 // statusSlotEditSheet), each slot for itself (sheetArgs; the catalog's editSheet): what the two
-// show, and Sunrise/sunset's Shows with a note that it is the slot's own. Shows is each slot's own (the
-// catalog's sunShowsKey, slot-text.js sunShows), so it shows only while the slot holds
-// Sunrise/sunset, and it stores nothing while it is on its default (sticky: false). The phone
-// bakes what it picks, so a change reaches the watch when the page closes (status-rebake.js
-// resendStatus).
+// show, Sunrise/sunset's Shows with a note that it is the slot's own, and Day length's Icon row.
+// Shows is each slot's own (the catalog's sunShowsKey, slot-text.js sunShows), so it shows only
+// while the slot holds Sunrise/sunset, and it stores nothing while it is on its default (sticky:
+// false). The phone bakes what it picks, so a change reaches the watch when the page closes
+// (status-rebake.js resendStatus).
 var SUN_SHOWS_WHEN = {key: '@', eq: 'sun'};
+// Day length's Icon row, its only row in the dialog (slotIconRow), while the slot holds Day length.
+var DAY_LENGTH_WHEN = {key: '@', eq: 'dayLength'};
 // The Shows row's labels, its options in the catalog's order (SUN_SHOWS).
 var SUN_SHOWS_LABELS = {sun: 'Sunrise and sunset', twilight: 'Dawn and dusk', both: 'Both'};
 /**
@@ -735,7 +778,7 @@ function sunSlotSheet() {
         hinted: true,
         showWhen: SUN_SHOWS_WHEN,
         text: 'Each slot has its own Shows, so 2 slots can show different times.'
-    }], STATUS_LINE_CATALOG.editSheet('sun')), {
+    }, slotIconRow('dayLength', 'Day length', true, DAY_LENGTH_WHEN)], STATUS_LINE_CATALOG.editSheet('sun')), {
         intro: 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select '
             + 'under Shows. Day length shows how long the sun is up today. Your phone works them out from your '
             + 'location.'
@@ -2255,8 +2298,9 @@ module.exports = {
         // The level-less slot kinds' dialogs: their display rows (Temp's mode and pair, the
         // units, the date formats; the batteries lead with their Look). Order and labels mirror
         // the contract's KINDS appendix (wire ids 8..20), and the phone battery has one dialog
-        // per slot (phoneBatterySheets). Calendar week and Heart rate have nothing to set, so
-        // no dialog (blocks.js statusSlotEditSheet offers none).
+        // per slot (phoneBatterySheets). Calendar week has nothing to set, so no dialog (blocks.js
+        // statusSlotEditSheet offers none). Each item with one fixed drawing has an Icon row
+        // (slotIconRow).
         // "Temperature slot", not the catalog's "Temperature (actual/feels like)": the
         // parenthetical exists to advertise the choice from the dropdown, and repeating
         // it on the dialog that MAKES the choice is noise.
@@ -2295,9 +2339,10 @@ module.exports = {
                     + 'fits the slot. It always fits in the middle slot. In a left or right '
                     + 'slot, only short pairs like 8°' + STATUS_PAIR.SEPARATORS[
                         STATUS_PAIR.defaultSeparator('temp')].mid + '6° fit.'
-            })])),
+            }), slotIconRow('temp', 'Temperature', false)])),
+        // Air pressure draws no icon of its own: its Icon row's Default is none.
         sheetOf('Pressure', 'Air pressure (hPa)',
-            [unitRow('pressureSlotUnit', '1013hPa', '1013')]),
+            [unitRow('pressureSlotUnit', '1013hPa', '1013'), slotIconRow('pressure', 'Air pressure (hPa)', false)]),
         // The sun and moon slots' dialogs: the Sun's for Sunrise/sunset and Day length, each
         // slot's own, the Moon phase's its own (sunSlotSheet, moonSlotSheet).
         sunSlotSheet(),
@@ -2350,11 +2395,14 @@ module.exports = {
         // dropping it buys a character back on a crowded bar.
         sheetOf('Countdown', 'Date countdown',
             [unitRow('countdownSlotUnit', '5d', '5')]),
+        // Heart rate's dialog holds its Icon row alone, in view: only on a watch that draws a pick
+        // (blocks.js statusSlotEditSheet gives the slot no Edit button elsewhere).
+        sheetOf('Hr', 'Heart rate', [slotIconRow('hr', 'Heart rate', true, HR_SLOT_WHEN)]),
         // The watch battery's dialog: its Look, then what its text shows and how
         // (batterySlotSheet).
         batterySlotSheet(),
         // Dew point shares temperature's degree sign and its reasoning.
-        sheetOf('Dew', 'Dew point', [unitRow('dewSlotUnit', '12°', '12')])
+        sheetOf('Dew', 'Dew point', [unitRow('dewSlotUnit', '12°', '12'), slotIconRow('dew', 'Dew point', false)])
         // The phone battery's dialogs, one per slot, in the place of the one dialog per item
         // the other kinds have: its Look is each slot's own (phoneBatterySlotSheet).
         ].concat(phoneBatterySheets(), [

@@ -8,13 +8,14 @@
 // is testable against real module resolution (index.js registers Pebble listeners at
 // load and exports nothing).
 //
-// The one exception: a setting the phone bakes from the clock and the place alone, with
+// The one exception: a setting the phone bakes from the clock, the place or itself alone, with
 // nothing a fetch brings, stays out. The status re-bake on every settings close
 // (channel-scheduler.js onConfigClosed, status-rebake.js resendStatus) brings it to the
 // watch without a fetch. Those are the Moon phase slot's Look, Shows and Name, the On demand
-// Moon phase item's Show, Days and Tomorrow's mark (sky-slots.js, moon-item.js), and each slot's
+// Moon phase item's Show, Days and Tomorrow's mark (sky-slots.js, moon-item.js), each slot's
 // Sunrise/sunset Shows, whose default prints the forecast's sun events, which every bake has
-// (status-line-catalog.js slotCompanions).
+// (status-line-catalog.js slotCompanions), and each item's Icon pick, which the bake packs from the
+// settings alone (slot-icons.js).
 
 var statusCatalog = require('../../status-bars/domain/status-line-catalog.js');
 var statusThresholds = require('../../alerts/domain/status-thresholds.js');

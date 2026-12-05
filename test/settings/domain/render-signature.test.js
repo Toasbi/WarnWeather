@@ -361,6 +361,20 @@ test('a slot\'s Sunrise/sunset Shows stays OUT of the render signature', () => {
   });
 });
 
+// An item's Icon pick is baked from the settings alone (slot-icons.js), so the re-bake at the
+// settings' close brings it: no fetch.
+test('each item\'s Icon pick stays OUT of the render signature', () => {
+  const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+  const placed = { statusTopLeft: 'temp', statusTopMid: 'steps', statusTopRight: 'pressure' };
+  const base = renderSignature(placed);
+  assert.equal(catalog.slotIconKeys().length, 16);
+  catalog.slotIconKeys().forEach((key) => {
+    ['rain', 'plug', ''].forEach((name) => {
+      assert.equal(renderSignature(Object.assign({}, placed, { [key]: name })), base, key + ' ' + name);
+    });
+  });
+});
+
 // The premise behind keeping the theme and the area fill out: the weather bake reads
 // neither. Should a bake ever start reading one again, this goes red and the key has
 // to rejoin the signature (the force-fetch rule above).

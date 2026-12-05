@@ -122,6 +122,33 @@ test('the page\'s line brings each word as it is tapped: kept at once, the watch
   assert.deepEqual(warningsStore.takeLineNotices(), [], 'left with Back, and opened again: none of the last visit\'s');
 });
 
+// Telemetry counts what the page would list now (telemetry-settings.js warningsCode): the same list,
+// with what the records say of each, and nothing kept, so a count can't make a warning seen or old.
+test('telemetry is told the list the page would get now, and nothing is kept for it', () => {
+  localStorage.clear();
+  const off = { pebble: {} };
+  const options = (over) => Object.assign({ settings: SLOTTED, watchInfo: { platform: 'basalt' }, keySources: keySources,
+    providerName: 'Open-Meteo', countdownWaits: {}, pebble: pebble([STOCKS]), now: 5000 }, over || {});
+  notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', html: '', since: 100 });
+  const listed = warningsStore.listNow(options(off));
+  assert.equal(store[KEYS.WARNINGS_KEY], undefined, 'no record kept for it');
+  assert.deepEqual(listed.map((w) => [w.id, w.kind]), [['pluginsOff', 'pluginsOff'], ['location', 'location']],
+    'newest first');
+  assert.deepEqual(open(SLOTTED, off), listed, 'the list forPage hands the page');
+  const held = store[KEYS.WARNINGS_KEY];
+  warningsStore.acknowledge('pluginsOff=h');
+  const handle = warningsStore.pageAckHandler(() => {});
+  handle({ type: 'warningsAck', ack: 'location=s' }, () => {});
+  assert.deepEqual(warningsStore.listNow(options(Object.assign({ now: 9000 }, off)))
+    .map((w) => [w.id, w.seen === true, w.hidden === true, w.since]),
+  [['pluginsOff', true, true, 5000], ['location', true, false, 100]], 'what the user did on each, as the page shows it');
+  assert.notEqual(store[KEYS.WARNINGS_KEY], held, 'the words are kept, by acknowledge');
+  const kept = store[KEYS.WARNINGS_KEY];
+  warningsStore.listNow(options({ now: 9000 }));
+  assert.equal(store[KEYS.WARNINGS_KEY], kept, 'a list of other warnings keeps the records as they are');
+  assert.deepEqual(warningsStore.takeLineNotices(), ['location'], 'and the line\'s notices for the close');
+});
+
 test('Don\'t show again sticks, and Show brings the warning back', () => {
   localStorage.clear();
   const settings = Object.assign({}, SLOTTED);

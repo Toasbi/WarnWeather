@@ -164,6 +164,19 @@ Deno.test("the Weather tab fields are accepted and kept", () => {
   }
 });
 
+// The settings page's warnings (3.5.0): each kind's letter with its count after it where there is
+// more than one, the app's own codes, kept as a string, so a kind added later passes; '' for none.
+Deno.test("the warnings' kinds and counts are accepted and kept", () => {
+  assertEquals(storedSettings({ warnings: "lg3" }), { warnings: "lg3" });
+  assertEquals(storedSettings({ warnings: "" }), { warnings: "" }, "none listed");
+  assertEquals(storedSettings({ warnings: "l2c2n2r2a2kjpogifdws" }), { warnings: "l2c2n2r2a2kjpogifdws" },
+    "the longest: the page's 20 warnings");
+  assertEquals(storedSettings({ warnings: "z" }), { warnings: "z" }, "a later kind's letter");
+  for (const settings of [{ warnings: 3 }, { warnings: ["k"] }, { warnings: { k: 1 } }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // Bold all values (3.5.0), a switch: true while every value prints bold. The two Bold rows it took
 // the place of, which the apps before 3.5.0 still send, are kept as they come.
 Deno.test("Bold all values is accepted and kept, and so are the Bold rows older apps send", () => {

@@ -32,10 +32,10 @@
 #include <string.h>
 
 // Never compiled on aplite — wscript builds status_row_aplite.c in its place — and
-// every other platform has both features, so nothing below is guarded on them, nor
+// every other platform has all three features, so nothing below is guarded on them, nor
 // on PBL_PLATFORM_APLITE.
-#if !defined(WW_ON_DEMAND) || !defined(WW_THRESHOLD_HIGHLIGHT)
-#error "status_row.c needs WW_ON_DEMAND and WW_THRESHOLD_HIGHLIGHT; aplite builds its twin"
+#if !defined(WW_ON_DEMAND) || !defined(WW_THRESHOLD_HIGHLIGHT) || !defined(WW_SLOT_ICONS)
+#error "status_row.c needs WW_ON_DEMAND, WW_THRESHOLD_HIGHLIGHT and WW_SLOT_ICONS; aplite builds its twin"
 #endif
 
 #define STATUS_ROW_MARGIN 2
@@ -182,8 +182,9 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
         }
 #endif
         if (replaces) {
-            views[i] = (StatusSlotView) { COUNTDOWN_SLOT_KIND, e.icon,
-                (uint8_t)(COUNTDOWN_HEAD_BYTES + e.len), e.text - COUNTDOWN_HEAD_BYTES };
+            views[i] = (StatusSlotView) { .kind = COUNTDOWN_SLOT_KIND, .icon = e.icon,
+                .value_len = (uint8_t)(COUNTDOWN_HEAD_BYTES + e.len), .drawn = e.icon,
+                .value = e.text - COUNTDOWN_HEAD_BYTES };
         }
     }
 }
@@ -759,8 +760,9 @@ bool status_row_refresh(StatusRow *row) {
         for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
             const StatusRowSlot *r = &resolved[i];
             const StatusSlotView *slot = &r->slot;
-            sig = sig_fold(sig, &slot->kind, 1);
-            sig = sig_fold(sig, &slot->icon, 1);
+            // The slot's head: its kind, its icon and the drawing it draws, which an Icon pick
+            // changes while the other two stay, with the value's length between them.
+            sig = sig_fold(sig, &slot->kind, offsetof(StatusSlotView, drawn) + 1);
             sig = sig_fold(sig, (const uint8_t *)r->text, strlen(r->text));
             // With its NUL, so the text and the short form cannot trade bytes unseen.
             sig = sig_fold(sig, (const uint8_t *)r->alt, strlen(r->alt) + 1);
@@ -843,8 +845,8 @@ static int16_t icon_target_h(const StatusRow *row, int content_h) {
     return target_h;
 }
 
-// The icon glyph `i` of the row draws (ROW_GLYPHS): slot i's, or a countdown's after the text
-// of slot i - STATUS_SLOT_COUNT.
+// The icon glyph `i` of the row draws (ROW_GLYPHS): slot i's drawing (its Icon pick or its own
+// icon), or a countdown's after the text of slot i - STATUS_SLOT_COUNT.
 static uint8_t glyph_wanted(const StatusSlotView *views, int i) {
 #if defined(WW_COUNTDOWNS)
     if (i >= STATUS_SLOT_COUNT) {
@@ -854,11 +856,11 @@ static uint8_t glyph_wanted(const StatusSlotView *views, int i) {
             : STATUS_ICON_NONE;
     }
 #endif
-    return views[i].kind != SLOT_EMPTY ? views[i].icon : STATUS_ICON_NONE;
+    return status_slot_drawing(&views[i]);
 }
 
 // `views` are the caller's already-walked slots (load_pass filled them), `target_h`
-// the row's icon tier (icon_target_h); glyph_icons[] tracks the PACKED icon.
+// the row's icon tier (icon_target_h); glyph_icons[] tracks the PACKED drawing.
 static void ensure_glyphs(StatusRow *row, const StatusSlotView *views, int16_t target_h) {
     GColor fg = theme_fg();
     bool env_changed = target_h != row->glyph_h || !gcolor_equal(fg, row->glyph_fg);
