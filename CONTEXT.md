@@ -433,23 +433,27 @@ _Avoid_: abbreviation.
 **Bold values**:
 The one setting over every Bold row, the first card on the Status bars tab and on the Alerts tab
 (`level-rows-schema.js` boldValuesSection; one setting, `statusBoldAll`): Off, Each (the default)
-or All. Each leaves every slot and alert to its own Bold row: a slot's in its dialog, a weather
-alert's the same as its slot's (one ladder bolds both), and the rain, Battery and countdown alerts'
-their own. All prints every slot and alert in heavier text, Off none, but a danger level or a
+or All. Each leaves every slot and alert to the Bold row in its dialog: a weather alert's is its
+slot's (one ladder bolds both), and the rain, Battery and countdown alerts have their own. All
+prints every slot and alert in heavier text, Off none, but a danger level or a
 reached goal; both mute the Bold rows and change none of them (`status-thresholds.js` printsBold,
 `status-wire.js` buildSettingsBlob). The watch reads no Bold values: the phone sends each bit as it
 decides. Not on aplite.
 _Avoid_: master bold, Per slot (its old label), All status bars (its old card).
 
-**Shared Bold (status slot)**:
-The Bold row a slot kind shares with the items that take it (`status-line-catalog.js` boldKind,
-boldSharers). The watch picks a text slot's Bold by its glyph (`status_threshold.c`), so an item
-with no Bold of its own takes the Bold of the kind its glyph belongs to: Day length and the Moon
-phase take Sunrise/sunset's, Today's high and low the Temperature's (the thermometer), Humidity the
-Dew point's (the droplets), and the Chance of precipitation, the Precipitation amount and the Cloud
-cover the Weather condition's (its rain cloud and cloud). The row sits in each of their dialogs,
-one setting, and its hint names every slot it applies to. Not on aplite.
-_Avoid_: linked bold, bold group.
+**Bold row**:
+The Bold setting at the end of a status slot's or an alert's dialog: whether its text prints in
+bold. Bold values Off and All mute every Bold row.
+
+Some slots share one: a slot kind's, with the items that take its Bold (`status-line-catalog.js`
+boldKind, boldSharers). The watch picks a text slot's Bold by its glyph (`status_threshold.c`), so
+an item with no Bold of its own takes the Bold of the kind its glyph belongs to: Day length and the
+Moon phase take Sunrise/sunset's, Today's high and low the Temperature's (the thermometer), Humidity
+the Dew point's (the droplets), and the Chance of precipitation, the Precipitation amount and the
+Cloud cover the Weather condition's (its rain cloud and cloud). The row sits in each of their
+dialogs, one setting, and its hint names every slot it applies to (`schema.js` sharedBoldRow). Not
+on aplite.
+_Avoid_: shared Bold, linked bold, bold group.
 
 **Sun and moon slots**:
 The status slots the phone works out from the clock and the place, with no weather fetch

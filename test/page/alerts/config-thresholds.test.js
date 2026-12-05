@@ -2336,7 +2336,7 @@ test('Bold values is the first card on the Status bars and Alerts tabs, apart fr
   // One hint per selected option, naming slots and alerts alike.
   assert.deepEqual(boldValues.hintByValue, {
     off: 'No slot or alert prints bold, except at its danger level or a reached goal.',
-    perSlot: 'Each slot and alert that shows text has its own Bold row.',
+    perSlot: 'Each slot and alert that shows text follows the Bold row in its dialog.',
     all: 'Every slot and alert that shows text prints it in bold.'
   });
   assert.equal(boldValues.hint, undefined, 'no all-options hint');

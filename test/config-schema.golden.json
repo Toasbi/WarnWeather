@@ -3553,7 +3553,7 @@
                 "label": "Bold values",
                 "hintByValue": {
                   "off": "No slot or alert prints bold, except at its danger level or a reached goal.",
-                  "perSlot": "Each slot and alert that shows text has its own Bold row.",
+                  "perSlot": "Each slot and alert that shows text follows the Bold row in its dialog.",
                   "all": "Every slot and alert that shows text prints it in bold."
                 },
                 "defaultValue": "perSlot",
@@ -10671,7 +10671,7 @@
                 "label": "Bold values",
                 "hintByValue": {
                   "off": "No slot or alert prints bold, except at its danger level or a reached goal.",
-                  "perSlot": "Each slot and alert that shows text has its own Bold row.",
+                  "perSlot": "Each slot and alert that shows text follows the Bold row in its dialog.",
                   "all": "Every slot and alert that shows text prints it in bold."
                 },
                 "defaultValue": "perSlot",

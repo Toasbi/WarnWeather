@@ -414,7 +414,7 @@ function boldRow(keyStem, voice, noLevelWhen) {
 /**
  * The Bold card, the first on the Status bars tab and on the Alerts tab (the owner, 4 Dec: "the
  * all bold should be higher up for the status slots and the same button also above the alerts"):
- * Bold values, the one setting over every slot's and alert's own Bold row. Off and All decide for
+ * Bold values, the one setting over every slot's and alert's Bold row. Off and All decide for
  * all of them at pack time (status-wire.js, status-thresholds.js printsBold) and mute their rows
  * (BOLD_VALUES_DECIDES); Each leaves each row in charge. The two tabs show one setting, built here
  * once so the copies can't differ (the engine hydrates a key from its last copy). Only where the
@@ -437,7 +437,7 @@ function boldValuesSection(id) {
             // prints bold (status_on_demand.c).
             hintByValue: {
                 off: 'No slot or alert prints bold, except at its danger level or a reached goal.',
-                perSlot: 'Each slot and alert that shows text has its own Bold row.',
+                perSlot: 'Each slot and alert that shows text follows the Bold row in its dialog.',
                 all: 'Every slot and alert that shows text prints it in bold.'
             },
             defaultValue: STATUS_THRESHOLDS.BOLD_VALUES_DEFAULT,
