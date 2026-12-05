@@ -466,9 +466,10 @@ fetches (`status-rebake.js`).
 
 **Feature tip**:
 One entry of the settings page's "New in this update" card: a feature the user has to switch
-on, how to do it, and the dialog or tab its Show me opens (`notices/domain/feature-tips.js`).
-An install is shown the tips it has not seen, kept by id (`feature-tips-seen.js`), until the
-card's Got it is saved. A fresh install has seen them all.
+on, or a few switched on in the same place, how to do it, and the dialog or tab its Show me
+opens (`notices/domain/feature-tips.js`). An install is shown the tips it has not seen, kept by
+id (`feature-tips-seen.js`), until the card's Got it is saved. A fresh install has seen them
+all. A shipped tip that a later release drops keeps its id retired (`RETIRED_IDS`).
 _Avoid_: news (the server's changelog rows behind the bell), release toast (the watch's
 notification after an update).
 

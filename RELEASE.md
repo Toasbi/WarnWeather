@@ -73,14 +73,18 @@ for a feature the user only gets by changing a setting, such as the watch batter
 left. What changes on its own needs no tip: the toast and the news row say that.
 
 Few tips, each a group (the owner, 5 Dec 2026: "less is more.. We don't want to spam them.. Bundle
-and group most things"): a release adds one tip per area the user goes to, such as its new
-status bar slots or the Weather dialog, not one per feature, and three or four at most. Add them
-to `TIPS` in `src/pkjs/notices/domain/feature-tips.js`, on top of the list:
+and group most things"): a release adds one tip per place the user goes to, such as its new
+status bar slots or the Weather dialog, not one per feature, and three or four at most. Features
+share a tip only where they reach the same watches (its `when`), so one place can need two tips.
+A feature too small for a tip of its own joins another and keeps its own step, as 3.5.0's Pollen
+slot joined the weather models. Add them to `TIPS` in `src/pkjs/notices/domain/feature-tips.js`,
+on top of the list:
 
 - `id` names the tip in each install's storage. Never reuse or rename one.
 - `since` is the release that brings the feature.
 - `title` fits one line. `html` says in two or three sentences where the setting is and what
-  to pick, in the page's own words for its tabs, rows and options.
+  to pick, in the page's own words for its tabs, rows and options: each feature of a group gets
+  its step.
 - `open` is the dialog (`sheet`) or the tab (`tab`) Show me opens.
 - `when(env)` limits the tip to the watches and phones that can use the feature.
 
@@ -103,8 +107,8 @@ so release news is also the nudge to update. An exact version string like `'1.9.
 row to watches on that build; use it only for version-specific notices, e.g. "this build
 broke X, update".
 
-The toast is a one-line summary; the news `body_md` is the release's changelog list (the
-changelog style below). Title it `"What's new in <version>"` and use only the supported
+The toast is one or two sentences of about 160 characters; the news `body_md` is the release's
+changelog list (the changelog style below). Title it `"What's new in <version>"` and use only the supported
 markdown subset (`**bold**` section headers, `- ` bullets, `*italic*`, `[text](https://…)`
 links; see `src/pkjs/page/notices/news.js`). The schema is in `supabase/schemas/news.sql`.
 
@@ -156,7 +160,7 @@ shape to match (the news body):
 - Status bars: Moon phase and Day length slots*
 
 **Changes**
-- Pollen: works with every weather provider
+- Status bars: the Pollen slot works with every weather provider
 
 **Bug fixes**
 - Minor fixes
@@ -165,7 +169,7 @@ shape to match (the news body):
 ** Pebble Time 2 only
 ```
 
-Write the changelog (both the toast and the news body) for users, not from the diff. List
+Write the changelog and the toast for users, not from the diff. List
 individually only what a user can act on: a feature they can use, or a bug that affected the
 watchface itself. Group everything else (settings-screen polish, internal refactors, small
 fixes) into one `Minor fixes` line, or leave it out. A polish-only patch gets that one line,
