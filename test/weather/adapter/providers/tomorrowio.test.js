@@ -246,6 +246,9 @@ test('tomorrow.io requests and maps cloudCover, a missing hour as 0', () => {
   assert.equal(out.cloudTrend[0], 6);
   assert.equal(out.cloudTrend[1], 0, 'missing cloudCover zero-fills');
   assert.equal(out.cloudTrend.length, 24);
+  assert.equal(out.currentCloud, 6, 'the Cloud cover slot\'s: the anchor bucket\'s');
+  assert.equal(tomorrowio.mapResponse(json, BASE + 4 * 3600 + 600).currentCloud, undefined,
+    'an anchor without it: none (adoptMapped), never a clear sky');
 });
 
 test('tomorrow.io requests temperatureApparent and maps it °C→°F into feelsTrend', () => {

@@ -468,6 +468,7 @@ test('open-meteo weighs the cloud layers, thin high cloud at half, capped at the
   assert.equal(mapped.cloudTrend[2], 77, 'never above the total');
   assert.equal(mapped.cloudTrend[3], 70, 'a missing layer: the total');
   assert.equal(mapped.cloudTrend[23], 50);
+  assert.equal(mapped.currentCloud, 100, 'the Cloud cover slot\'s: the anchor hour\'s total, unweighted');
   // The layers are read at the bucket's own index, not the slot's: from an
   // 18:10 anchor slot 0 is bucket 18, clear of the low cloud before it.
   const later = sampleResponse();
@@ -483,6 +484,7 @@ test('open-meteo tolerates a response with no cloud_cover', () => {
   const mapped = mapResponse(sampleResponse(), BASE);
   assert.notEqual(mapped, null);
   assert.deepEqual(mapped.cloudTrend, []);
+  assert.equal(mapped.currentCloud, null, 'no cover now either');
 });
 
 // ---- Feels-like (apparent temperature) -----------------------------------
@@ -858,9 +860,10 @@ test('48 h: adoptFeels and adoptDewAndDirection fill the provider\'s 48 h window
  * @returns {Object}
  */
 function gapResponse() {
-  const time = [], dew = [], dir = [], total = [], low = [], mid = [], high = [], pressure = [];
+  const time = [], humidity = [], dew = [], dir = [], total = [], low = [], mid = [], high = [], pressure = [];
   for (let i = 0; i < 48; i += 1) {
     time.push(BASE + i * 3600);
+    humidity.push(50 + i);
     dew.push(40 + i);
     dir.push(350 + i * 10);
     total.push(80);
@@ -869,8 +872,8 @@ function gapResponse() {
     high.push(i % 2 ? 100 : 0);
     pressure.push(1000 + i);
   }
-  return { hourly: { time: time, dew_point_2m: dew, wind_direction_10m: dir, cloud_cover: total,
-    cloud_cover_low: low, cloud_cover_mid: mid, cloud_cover_high: high, pressure_msl: pressure } };
+  return { hourly: { time: time, relative_humidity_2m: humidity, dew_point_2m: dew, wind_direction_10m: dir,
+    cloud_cover: total, cloud_cover_low: low, cloud_cover_mid: mid, cloud_cover_high: high, pressure_msl: pressure } };
 }
 
 test('the gap request asks only the readings named, from best_match, in °F, over the window\'s GMT days', () => {
@@ -878,6 +881,7 @@ test('the gap request asks only the readings named, from best_match, in °F, ove
     ['dew_point_2m', 'pressure_msl']);
   assert.deepEqual(hourlyFields(openmeteo.buildReadingsUrl(52.52, 13.41, ['windDir', 'cloud'], 24)),
     ['wind_direction_10m', 'cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high']);
+  assert.deepEqual(hourlyFields(openmeteo.buildReadingsUrl(52.52, 13.41, ['humidity'], 24)), ['relative_humidity_2m']);
   const url = openmeteo.buildReadingsUrl(52.52, 13.41, ['dew'], 24);
   assert.equal(url.indexOf('models='), -1, 'ECMWF IFS sends no dew point or wind bearing');
   assert.match(url, /&temperature_unit=fahrenheit&timeformat=unixtime&timezone=GMT&/);
@@ -894,13 +898,28 @@ test('the fill request lands each reading on the provider by time, the cloud lay
   assert.equal(p.pressureTrend[23], 1025);
   assert.equal(Math.round(p.cloudTrend[0]), 28, 'no high cloud: 1 - 0.9 * 0.8');
   assert.equal(Math.round(p.cloudTrend[1]), 64, 'thin high cloud at half weight: 1 - 0.9 * 0.8 * 0.5');
+  assert.equal(p.currentCloud, 80, 'the cover now: the first hour\'s total, unweighted');
+  assert.equal(p.currentHumidity, 52, 'the humidity now: the first hour\'s, a value of the moment alone');
+  const dry = gapResponse();
+  dry.hourly.relative_humidity_2m[2] = null;
+  const r = { startTime: BASE + 2 * 3600, currentHumidity: null, options: fetchOptions.defaults() };
+  openmeteo.adoptFill(r, dry, 24, ['humidity']);
+  assert.equal(r.currentHumidity, null, 'a first hour without it: none, whatever the hours after hold');
+  const gap = gapResponse();
+  gap.hourly.cloud_cover[2] = null;
+  const q = { startTime: BASE + 2 * 3600, currentCloud: 55, options: fetchOptions.defaults() };
+  openmeteo.adoptFill(q, gap, 24, ['cloud']);
+  assert.equal(q.cloudTrend.length, 24, 'the hours hold the rest');
+  assert.equal(q.currentCloud, null, 'a first hour without a total: no cover now');
 });
 
 test('a reading the answer has no hour of keeps what the provider had', () => {
   // Hours off the GMT grid (a provider's local hours on the half hour) find no bucket.
-  const p = { startTime: BASE + 1800, dewTrend: [], cloudTrend: [], pressureTrend: [], windDirTrend: [] };
+  const p = { startTime: BASE + 1800, dewTrend: [], cloudTrend: [], pressureTrend: [], windDirTrend: [],
+    currentCloud: null, currentHumidity: null };
   openmeteo.adoptFill(p, gapResponse(), 24, Object.keys(openmeteo.FILL_FIELDS));
   assert.deepEqual([p.dewTrend, p.cloudTrend, p.pressureTrend, p.windDirTrend], [[], [], [], []]);
+  assert.deepEqual([p.currentCloud, p.currentHumidity], [null, null]);
   const partial = { startTime: BASE, dewTrend: [] };
   openmeteo.adoptFill(partial, { hourly: { time: [BASE], dew_point_2m: [null] } }, 24, ['dew']);
   assert.deepEqual(partial.dewTrend, [], 'a window of nulls is no reading');

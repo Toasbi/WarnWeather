@@ -156,7 +156,7 @@ function iconOf(code, sky, settings) {
  * @param {function(): ?{lat: number, lon: number}} place Reads where the sky is seen from, only
  *   for the sun's readings.
  * @param {boolean} [midnightToo] Whether something else the bake sends changes at local midnight
- *   (status-lines.js skyTurnAt: the On demand Moon phase item).
+ *   (status-lines.js skyTurnAt: the On demand Moon phase item, Today's high and low).
  * @returns {?number} Epoch milliseconds; null when nothing changes by itself.
  */
 function turnAt(codes, now, place, midnightToo) {

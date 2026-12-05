@@ -363,8 +363,9 @@
      * (source-plan.js feedsOf), Open-Meteo where it fills a reading the watch draws that the other
      * sends none of (fillsOf), or none. The Provider's weather model counts (some of Open-Meteo's
      * bring no precipitation amount), and a reading that is not filled comes only from a pick
-     * (Yandex's humidity). A status slot that shows a reading from none shows --, so its dialog
-     * says where to pick a source (schema.js sharingSlotSheets, the weatherFeed when resolver).
+     * (that precipitation amount). A status slot that shows a reading from none shows --, so its
+     * dialog says where to pick a source (schema.js sharingSlotSheets, the weatherFeed when
+     * resolver).
      * @param {?Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {string} reading A provider-readings.js READINGS id.

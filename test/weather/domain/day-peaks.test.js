@@ -107,7 +107,8 @@ const CURVE = TODAY.concat(TOMORROW, [0, 0]);
  * with the composed payload, or null when it was abandoned before sending. A
  * provider that sends UV brings the curve itself; for one that does not (DWD), the
  * source plan's UV fill brings it. `opts.temps` is a temperature curve from
- * midnight on the 15th, °F (60 all day when absent).
+ * midnight on the 15th, °F (60 all day when absent), and `opts.currentTemp` the
+ * temperature now (the curve's current hour when absent).
  */
 function fetchAt(provider, hour, opts) {
   const o = opts || {};
@@ -123,7 +124,8 @@ function fetchAt(provider, hour, opts) {
   const uv = (o.curve || CURVE).slice(hour, hour + 49);
   const temps = o.temps ? o.temps.slice(hour, hour + 24) : new Array(24).fill(60);
   provider.withProviderData = function (lat, lon, force, ok) {
-    Object.assign(this, { numEntries: 24, startTime: start, currentTemp: 60,
+    Object.assign(this, { numEntries: 24, startTime: start,
+      currentTemp: typeof o.currentTemp === 'number' ? o.currentTemp : temps[0],
       tempTrend: temps, precipTrend: new Array(24).fill(0),
       uvTrend: providerReadings.serves(this.id, 'uv') ? uv : [] });
     ok();
@@ -335,14 +337,21 @@ const TEMPS_TODAY = [12, 11, 10, 9, 9, 8, 9, 11, 13, 15, 17, 18, 19, 20, 20.6, 2
 const TEMPS_TOMORROW = [10, 9, 8, 7, 6, 6, 7, 9, 11, 13, 15, 16, 17, 18, 18, 18, 17, 16, 15, 14, 13, 12, 11, 10];
 const TEMPS = TEMPS_TODAY.concat(TEMPS_TOMORROW, TEMPS_TOMORROW);
 
-test('dayRange: the high and low of today\'s hours, the earlier ones and the forecast\'s to midnight', () => {
-  assert.deepEqual(record.dayRange([20, 18, 16], at(15, 21), at(15, 21) + 600, null), [20, 16]);
-  assert.deepEqual(record.dayRange([20, 18, 16, 5], at(15, 21), at(15, 21) + 600, null), [20, 16],
+test('dayRange: today\'s pair of the earlier hours, the temperature now and the forecast\'s to midnight', () => {
+  const t = at(15, 21);
+  const ends = [at(16, 0), at(17, 0)];
+  assert.deepEqual(record.dayRange([20, 18, 16], t, t + 600, null), { today: [20, 16], tomorrow: null, ends });
+  assert.deepEqual(record.dayRange([20, 18, 16, 5], t, t + 600, null), { today: [20, 16], tomorrow: [5, 5], ends },
     'midnight\'s 5 is tomorrow\'s');
-  assert.deepEqual(record.dayRange([20, null, 16], at(15, 21), at(15, 21) + 600, { high: 25, low: 17 }),
-    [25, 16], 'the earlier hours widen it; an unsourced hour is skipped');
-  assert.equal(record.dayRange([], at(15, 21), at(15, 21) + 600, null), null, 'no hour of today: none');
-  assert.deepEqual(record.dayRange([], at(15, 21), at(15, 21) + 600, { high: 25, low: 17 }), [25, 17]);
+  assert.deepEqual(record.dayRange([20, null, 16], t, t + 600, { high: 25, low: 17 }).today, [25, 16],
+    'the earlier hours widen it; an unsourced hour is skipped');
+  assert.deepEqual(record.dayRange([20, 18, 16], t, t + 600, null, 22.5).today, [22.5, 16],
+    'the temperature now: the high at least');
+  assert.deepEqual(record.dayRange([20, 18, 16], t, t + 600, null, 12).today, [20, 12], 'the low at most');
+  assert.deepEqual(record.dayRange([20, 18, 16], t, t + 600, null, null).today, [20, 16], 'none now');
+  assert.equal(record.dayRange([], t, t + 600, null), null, 'no hour of today: none');
+  assert.deepEqual(record.dayRange([], t, t + 600, { high: 25, low: 17 }).today, [25, 17]);
+  assert.deepEqual(record.dayRange([], t, t + 600, null, 19).today, [19, 19], 'the temperature now alone');
 });
 
 test('earlierRange: the hours from midnight before entry 0 that the record holds, a missing one skipped', () => {
@@ -357,43 +366,75 @@ test('earlierRange: the hours from midnight before entry 0 that the record holds
 
 test('today\'s high and low hold all day: the record keeps the morning\'s low and the afternoon\'s high', () => {
   const p = Object.assign(new WeatherProvider(), { id: 'openmeteo' });
-  assert.deepEqual(fetchAt(p, 0, { temps: TEMPS }).TEMP_DAY_RANGE, [21.2, 8], '00:10: the whole day ahead');
-  assert.deepEqual(fetchAt(p, 9, { temps: TEMPS }).TEMP_DAY_RANGE, [21.2, 8], '09:10: the low behind');
-  assert.deepEqual(fetchAt(p, 16, { temps: TEMPS }).TEMP_DAY_RANGE, [21.2, 8], '16:10: both behind');
-  assert.deepEqual(fetchAt(p, 23, { temps: TEMPS }).TEMP_DAY_RANGE, [21.2, 8], '23:10');
-  assert.deepEqual(fetchAt(p, 24, { temps: TEMPS }).TEMP_DAY_RANGE, [18, 6], '00:10 the next day: its own');
+  assert.deepEqual(fetchAt(p, 0, { temps: TEMPS }).TEMP_DAY_RANGE.today, [21.2, 8], '00:10: the whole day ahead');
+  assert.deepEqual(fetchAt(p, 9, { temps: TEMPS }).TEMP_DAY_RANGE.today, [21.2, 8], '09:10: the low behind');
+  assert.deepEqual(fetchAt(p, 16, { temps: TEMPS }).TEMP_DAY_RANGE.today, [21.2, 8], '16:10: both behind');
+  assert.deepEqual(fetchAt(p, 23, { temps: TEMPS }).TEMP_DAY_RANGE.today, [21.2, 8], '23:10');
+  assert.deepEqual(fetchAt(p, 24, { temps: TEMPS }).TEMP_DAY_RANGE.today, [18, 6], '00:10 the next day: its own');
   const stored = JSON.parse(store[KEYS.TEMP_DAY_RECORD_KEY]);
   assert.equal(stored.t, at(16, 0), 'the record reaches back to today\'s midnight, no further');
   // Without the record, 16:10 knows only the hours still ahead.
   Object.keys(store).forEach((k) => { delete store[k]; });
   assert.deepEqual(fetchAt(Object.assign(new WeatherProvider(), { id: 'openmeteo' }), 16, { temps: TEMPS })
-    .TEMP_DAY_RANGE, [20, 11]);
+    .TEMP_DAY_RANGE.today, [20, 11]);
 });
 
 test('the night pause: the evening\'s fetch brings the small hours\' low', () => {
   // 22:10, then nothing until 07:10: only the 22:10 fetch saw 00:00-06:00 ahead.
   const p = Object.assign(new WeatherProvider(), { id: 'openmeteo' });
   fetchAt(p, 22, { temps: TEMPS });
-  assert.deepEqual(fetchAt(p, 31, { temps: TEMPS }).TEMP_DAY_RANGE, [18, 6], '07:10: 6 at 04:00, from the record');
+  assert.deepEqual(fetchAt(p, 31, { temps: TEMPS }).TEMP_DAY_RANGE.today, [18, 6], '07:10: 6 at 04:00, from the record');
   Object.keys(store).forEach((k) => { delete store[k]; });
-  assert.deepEqual(fetchAt(p, 31, { temps: TEMPS }).TEMP_DAY_RANGE, [18, 9], 'without it, from 07:00 on');
+  assert.deepEqual(fetchAt(p, 31, { temps: TEMPS }).TEMP_DAY_RANGE.today, [18, 9], 'without it, from 07:00 on');
 });
 
-test('another feed or a missing morning narrows the range to the hours known', () => {
+test('tomorrow\'s pair rides beside today\'s: the hours of it the forecast holds, and the midnights that end both', () => {
+  const p = Object.assign(new WeatherProvider(), { id: 'openmeteo' });
+  const range = fetchAt(p, 22, { temps: TEMPS }).TEMP_DAY_RANGE;
+  assert.deepEqual(range.tomorrow, [18, 6], '22:10: 00:00-21:00 tomorrow hold its 18 and its 6');
+  assert.deepEqual(range.ends, [at(16, 0), at(17, 0)]);
+  assert.deepEqual(fetchAt(p, 10, { temps: TEMPS }).TEMP_DAY_RANGE.tomorrow, [13, 6],
+    '10:10: up to 09:00 tomorrow, its afternoon still to come');
+});
+
+test('the temperature now joins today\'s pair, and the day keeps what it saw', () => {
+  // A station's 23 at 15:10 passes the forecast's 21.2 for 15:00. At 16:10 the record holds
+  // that hour's forecast again, and the 23 seen keeps the high; the 7 seen at 05:10 the low.
+  const p = Object.assign(new WeatherProvider(), { id: 'dwd' });
+  fetchAt(p, 0, { temps: TEMPS });
+  assert.deepEqual(fetchAt(p, 5, { temps: TEMPS, currentTemp: 7 }).TEMP_DAY_RANGE.today, [21.2, 7],
+    'the low at most the temperature now');
+  assert.deepEqual(fetchAt(p, 15, { temps: TEMPS, currentTemp: 23 }).TEMP_DAY_RANGE.today, [23, 7],
+    'the high at least');
+  assert.deepEqual(fetchAt(p, 16, { temps: TEMPS }).TEMP_DAY_RANGE.today, [23, 7], 'kept by the record');
+  assert.deepEqual(fetchAt(p, 24 + 9, { temps: TEMPS }).TEMP_DAY_RANGE.today, [18, 6], 'a new day starts afresh');
+  assert.deepEqual(fetchAt(p, 24 + 10, { temps: TEMPS, lat: SRC.lat + 0.6, currentTemp: 30 }).TEMP_DAY_RANGE.today,
+    [30, 10], 'and another place');
+});
+
+test('the temperature record is the place\'s: a commute or another feed keeps it', () => {
   const p = Object.assign(new WeatherProvider(), { id: 'openmeteo' });
   fetchAt(p, 0, { temps: TEMPS });
   fetchAt(p, 12, { temps: TEMPS });
+  assert.deepEqual(fetchAt(p, 16, { temps: TEMPS, lat: SRC.lat + 0.3 }).TEMP_DAY_RANGE.today, [21.2, 8],
+    'a commute of 30 km keeps the morning\'s low');
+  // A temperature source that fails once falls back to the Provider's feed, and another
+  // Provider brings its own: the same air, so the morning stays.
   p.id = 'metno';
-  assert.deepEqual(fetchAt(p, 16, { temps: TEMPS }).TEMP_DAY_RANGE, [20, 11],
-    'another provider\'s morning says nothing of this one\'s');
-  // First fetched at 10:10 (install day, a move): 10:00-15:00 come from the record, the
+  assert.deepEqual(fetchAt(p, 17, { temps: TEMPS }).TEMP_DAY_RANGE.today, [21.2, 8], 'another feed keeps it');
+  p.id = 'openmeteo';
+  assert.deepEqual(fetchAt(p, 18, { temps: TEMPS }).TEMP_DAY_RANGE.today, [21.2, 8], 'and the first one\'s again');
+  assert.equal(JSON.parse(store[KEYS.TEMP_DAY_RECORD_KEY]).t, at(15, 0), 'one record since midnight');
+  assert.deepEqual(fetchAt(p, 19, { temps: TEMPS, lat: SRC.lat + 0.6 }).TEMP_DAY_RANGE.today, [15, 11],
+    'another region is another place: from 19:00 on');
+});
+
+test('a missing morning narrows the range to the hours known', () => {
+  // First fetched at 10:10 (install day, a trip): 10:00-15:00 come from the record, the
   // night before is unknown and leaves the low out.
-  Object.keys(store).forEach((k) => { delete store[k]; });
   const q = Object.assign(new WeatherProvider(), { id: 'openmeteo' });
   fetchAt(q, 10, { temps: TEMPS });
-  assert.deepEqual(fetchAt(q, 16, { temps: TEMPS }).TEMP_DAY_RANGE, [21.2, 11]);
-  assert.deepEqual(fetchAt(q, 16, { temps: TEMPS, lat: SRC.lat + 0.2 }).TEMP_DAY_RANGE, [20, 11],
-    'a move of 20 km is another place: the temperature changes over a few km');
+  assert.deepEqual(fetchAt(q, 16, { temps: TEMPS }).TEMP_DAY_RANGE.today, [21.2, 11]);
 });
 
 test('a temperature record that cannot be read never fails the fetch: the range is the rest of today\'s', () => {
@@ -405,7 +446,7 @@ test('a temperature record that cannot be read never fails the fetch: the range 
     return realGet(k);
   };
   try {
-    assert.deepEqual(fetchAt(p, 16, { temps: TEMPS }).TEMP_DAY_RANGE, [20, 11]);
+    assert.deepEqual(fetchAt(p, 16, { temps: TEMPS }).TEMP_DAY_RANGE.today, [20, 11]);
   } finally {
     global.localStorage.getItem = realGet;
   }
@@ -418,6 +459,10 @@ test('today\'s high and low keeps its record only while a slot shows it', () => 
   const shows = Object.assign({ statusForecastMid: 'highLow' }, NOTHING_PLACED);
   assert.deepEqual(forecastSeries.dayPeakCodes(shows), ['highLow']);
   assert.deepEqual(forecastSeries.dayPeakCodes(Object.assign({}, NOTHING_PLACED)), [], 'no slot shows it');
+  const onTop = Object.assign({ statusTopMid: 'highLow' }, NOTHING_PLACED);
+  assert.deepEqual(forecastSeries.dayPeakCodes(onTop, { platform: 'basalt' }), ['highLow']);
+  assert.deepEqual(forecastSeries.dayPeakCodes(onTop, { platform: 'aplite' }), [],
+    'aplite can\'t show the slot: a setting carried over from another watch keeps no record');
   const fetched = (codes) => {
     Object.keys(store).forEach((k) => { delete store[k]; });
     const p = Object.assign(new WeatherProvider(), { id: 'openmeteo' });
@@ -428,7 +473,7 @@ test('today\'s high and low keeps its record only while a slot shows it', () => 
   assert.equal(off.payload.TEMP_DAY_RANGE, undefined);
   assert.equal(off.stored, undefined, 'no record');
   const on = fetched(forecastSeries.dayPeakCodes(shows));
-  assert.deepEqual(on.payload.TEMP_DAY_RANGE, [21.2, 11]);
+  assert.deepEqual(on.payload.TEMP_DAY_RANGE.today, [21.2, 11]);
   assert.ok(on.stored);
   assert.equal(on.payload.UV_DAY_PEAKS, undefined, 'and no day max');
 });

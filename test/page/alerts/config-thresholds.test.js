@@ -1960,12 +1960,12 @@ test('every bold-only kind gets a sheet whose Bold row is its LAST control', () 
       // The sun and moon slots share it (the Moon phase's dialog has its copy), which it says
       // whatever its value.
       assert.equal(bold.hintByValue, undefined, 'Sun: no hint by value');
-      assert.equal(bold.hint, 'Applies to every sun and moon slot.', 'Sun: one hint for both values');
+      assert.equal(bold.hint, 'Applies to every slot that shows Sunrise/sunset, Day length, or Moon phase.', 'Sun: one hint for both values');
     } else if (stem === 'Temp') {
       // Today's high and low takes it with the thermometer (its dialog has its copy), which it
       // says whatever its value, as the Sun's does.
       assert.equal(bold.hintByValue, undefined, 'Temp: no hint by value');
-      assert.equal(bold.hint, 'Applies to every slot that shows Temperature or Today\'s high and low.',
+      assert.equal(bold.hint, 'Applies to every slot that shows Temperature/feels like or Today\'s high and low.',
         'Temp: one hint for both values');
     } else {
       assert.deepEqual(bold.hintByValue, { always: 'Every status slot that shows this value prints it in bold.' },
@@ -2336,7 +2336,7 @@ test('Bold values is the first card on the Status bars and Alerts tabs, apart fr
   // One hint per selected option, naming slots and alerts alike.
   assert.deepEqual(boldValues.hintByValue, {
     off: 'No slot or alert prints bold, except at its danger level or a reached goal.',
-    perSlot: 'Each slot and alert that shows text has its own Bold row.',
+    perSlot: 'Each slot and alert that shows text follows the Bold row in its dialog.',
     all: 'Every slot and alert that shows text prints it in bold.'
   });
   assert.equal(boldValues.hint, undefined, 'no all-options hint');

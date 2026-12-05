@@ -42,6 +42,8 @@ test('the list\'s rows: what the watch draws that the Provider has none of comes
   assert.deepEqual(rows({ provider: 'yandex', secondaryLine: 'dew', thirdLine: 'cloud', statusForecastMid: 'pressure' }),
     ['dew fill openmeteo', 'cloud fill openmeteo', 'pressure fill openmeteo'], 'in the pickers\' order');
   assert.deepEqual(rows({ provider: 'dwd', secondaryLine: 'uv' }), ['uv fill openmeteo']);
+  assert.deepEqual(rows({ provider: 'yandex', statusForecastMid: 'humidity' }), ['humidity fill openmeteo'],
+    'Yandex\'s humidity, while a Humidity slot shows it, as DWD\'s UV');
   assert.deepEqual(rows({ provider: 'yandex', statusTopMid: 'wind', windSlotDirection: true }), ['windDir fill openmeteo']);
 });
 
@@ -122,8 +124,9 @@ test('the pickers: one per reading in the table\'s order, then Use another sourc
   const keys = providerReadings.READING_IDS.map(sourcePlan.choiceKey);
   assert.deepEqual(pickers.items.map((i) => i.messageKey), keys.concat([OTHER_FOR]));
   assert.deepEqual(pickers.items.slice(0, -1).map((r) => r.label), ['Current temperature', 'Current feels-like',
-    'Weather condition', 'Humidity', 'Temperature', 'Feels-like', 'Dew point', 'Precipitation chance', 'Precipitation amount', 'Wind speed',
-    'Wind gusts', 'Wind direction', 'UV index', 'Cloud cover', 'Air pressure']);
+    'Weather condition', 'Humidity', 'Temperature', 'Feels-like', 'Dew point', 'Chance of precipitation',
+    'Precipitation amount', 'Wind speed', 'Wind gusts', 'Wind direction', 'UV index', 'Cloud cover', 'Air pressure'],
+  'the Chance of precipitation slot\'s name for its reading');
   pickers.items.slice(0, -1).forEach((row, i) => {
     assert.equal(row.type, 'select');
     assert.equal(row.defaultValue, '', 'the Provider\'s');
@@ -163,6 +166,10 @@ test('a value\'s picker: where it comes from without a pick, then the others tha
   const uv = page.valueSources({ provider: 'dwd' }, BASALT, { reading: 'uv' });
   assert.deepEqual(uv[0], ['Open-Meteo', '', { desc: 'DWD sends none' }], 'DWD\'s UV comes from Open-Meteo');
   assert.equal(uv.filter((o) => o[0] === 'Open-Meteo').length, 1, 'so Open-Meteo is offered once');
+  const humidity = page.valueSources({ provider: 'yandex' }, BASALT, { reading: 'humidity' });
+  assert.deepEqual(humidity[0], ['Open-Meteo', '', { desc: 'Yandex Weather sends none' }],
+    'Yandex\'s humidity the same way');
+  assert.equal(humidity.filter((o) => o[0] === 'Open-Meteo').length, 1);
 });
 
 test('the precipitation amount\'s picker with a weather model without one: none without a pick', () => {
@@ -286,10 +293,11 @@ test('the Model row: Open-Meteo\'s only, the worldwide models, then the national
     assert.equal(/no precipitation amount/.test(o[2].desc), !openMeteoModels.bringsAmount(o[1]), o[1]);
   });
   assert.equal(model.hintByValue.chmi_aladin_seamless, 'Central Europe only; elsewhere the watch uses ECMWF IFS. '
-    + 'Its precipitation chance comes from ECMWF and doesn\'t match its amounts, so it brings no precipitation amount.');
+    + 'Its chance of precipitation comes from ECMWF and doesn\'t match its amounts, so it brings no precipitation '
+    + 'amount.');
   assert.equal(model.hintByValue.meteoswiss_icon_seamless, 'The Alps only; elsewhere the watch uses ECMWF IFS.');
   assert.equal(model.hintByValue.ukmo_seamless, 'Beyond its area it blends into a wider model.');
-  assert.match(model.hintByValue.jma_seamless, /no precipitation chance of its own, so the watch takes ECMWF's/);
+  assert.match(model.hintByValue.jma_seamless, /no chance of precipitation of its own, so the watch takes ECMWF's/);
   assert.match(model.hintByValue.dwd_icon_seamless, /comes from a coarser model/);
   openMeteoModels.MODELS.filter((m) => m.worldwide).forEach((m) => assert.equal(model.hintByValue[m.id], undefined, m.id));
   assert.deepEqual(model.hintTailFrom, { resolver: 'weatherAmountPickTail' });
@@ -360,6 +368,10 @@ test('the list: a value the Provider sends none of names Open-Meteo, and has no 
     at: { 'data-select': 'weatherSourceUv', 'aria-haspopup': 'listbox' } })) !== -1, 'it opens its picker');
   assert.equal(body.indexOf('data-action="weatherPickRemove"'), -1, 'nothing to give back');
   assert.ok(body.indexOf(useAnother('14 from DWD')) !== -1, 'and it does not come from DWD');
+  const yandex = weatherDialog({ provider: 'yandex', statusForecastMid: 'humidity' }).modal.innerHTML;
+  assert.ok(yandex.indexOf(ui.listRow({ name: 'Humidity', line: 'Open-Meteo · Yandex Weather sends none',
+    at: { 'data-select': 'weatherSourceHumidity', 'aria-haspopup': 'listbox' } })) !== -1,
+  'Yandex\'s humidity, while a Humidity slot shows it');
 });
 
 test('the list: the amount a weather model goes without, in the accent, until a source is picked for it', () => {
@@ -474,6 +486,10 @@ test('the calls line counts each update\'s requests, and the UV fill every few h
     'About 34 weather calls a day: 30 to DWD and 4 to Open-Meteo.', 'hourly, paused 9 hours a night');
   assert.equal(calls({ provider: 'yandex', yandexApiKey: 'k', secondaryLine: 'cloud' }),
     'About 192 weather calls a day: 96 to Yandex Weather and 96 to Open-Meteo.', 'the gap request every update');
+  assert.equal(calls({ provider: 'yandex', yandexApiKey: 'k', statusForecastMid: 'humidity' }),
+    'About 192 weather calls a day: 96 to Yandex Weather and 96 to Open-Meteo.', 'its humidity the same way');
+  assert.equal(calls({ provider: 'yandex', yandexApiKey: 'k' }), 'About 96 weather calls a day.',
+    'no Humidity slot, no request for it');
   assert.equal(calls({ provider: 'constructor' }), '', 'a stored value the table does not know');
 });
 
@@ -547,11 +563,14 @@ test('the Bars row says the bars stay empty while the weather model goes without
 // settings (readingFeed; the when resolver weatherFeed).
 test('where a reading comes from: its pick, the Provider, Open-Meteo\'s fill, or none', () => {
   const feed = (over, reading) => page.readingFeed(Object.assign({}, NONE, over), BASALT, reading);
-  assert.equal(feed({ provider: 'yandex' }, 'humidity'), '', 'Yandex sends none, and no fill brings a reading of the moment');
-  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'metno' }, 'humidity'), 'metno', 'a pick brings it');
-  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'openweathermap' }, 'humidity'), '',
+  const HUMIDITY_SLOT = { provider: 'yandex', statusForecastMid: 'humidity' };
+  assert.equal(feed(HUMIDITY_SLOT, 'humidity'), 'openmeteo', 'Yandex sends none: Open-Meteo fills it, as DWD\'s UV');
+  assert.equal(feed({ provider: 'yandex' }, 'humidity'), '', 'a humidity nothing shows is not filled');
+  assert.equal(feed(Object.assign({ weatherSourceHumidity: 'metno' }, HUMIDITY_SLOT), 'humidity'), 'metno',
+    'a pick brings it');
+  assert.equal(feed(Object.assign({ weatherSourceHumidity: 'openweathermap' }, HUMIDITY_SLOT), 'humidity'), 'openmeteo',
     'a pick without its key is not asked');
-  assert.equal(feed({ provider: 'yandex', weatherSourceHumidity: 'openweathermap', owmApiKey: 'k' }, 'humidity'),
+  assert.equal(feed(Object.assign({ weatherSourceHumidity: 'openweathermap', owmApiKey: 'k' }, HUMIDITY_SLOT), 'humidity'),
     'openweathermap');
   assert.equal(feed({ provider: 'dwd' }, 'humidity'), 'dwd');
   assert.equal(feed({ provider: 'openmeteo' }, 'rainAmount'), 'openmeteo');
@@ -565,25 +584,28 @@ test('where a reading comes from: its pick, the Provider, Open-Meteo\'s fill, or
     page.feedIs({ provider: 'yandex' }, BASALT, { reading: 'humidity', provider: 'yandex' })], [true, false]);
 });
 
-test('the Humidity and Precipitation amount dialogs say where to pick a source while the weather has none', () => {
+test('the Precipitation amount dialog says where to pick a source while the weather has none', () => {
   const LINK = '<button type="button" class="txt-link" data-goto-tab="setup">Setup › Data sources</button>';
-  const NONE_NOTE = 'Your weather provider doesn\'t send it, so the slot shows --. To show it, select a source for it '
-    + 'in ' + LINK + '.';
-  const DWD_NOTE = 'DWD sends it from a weather station near you. Where none is near, the slot shows --. To show it '
-    + 'anyway, select another source for it in ' + LINK + '.';
-  const MODEL_NOTE = 'Your weather model doesn\'t send it, so the slot shows --. To show it, select a source for it in '
-    + LINK + '.';
+  const MODEL_NOTE = 'The Open-Meteo weather model you selected doesn\'t send the precipitation amount, so the slot '
+    + 'shows <b>--</b>. To show it, select a source for Precipitation amount in ' + LINK + '.';
   const notes = (over, id) => {
     const html = bootGeneratedPage(Object.assign({}, NONE, over), 'basalt').openTabSheet('watch', id);
-    return [NONE_NOTE, DWD_NOTE, MODEL_NOTE].map((note) => html.indexOf(note) !== -1);
+    return [MODEL_NOTE, LINK].map((note) => html.indexOf(note) !== -1);
   };
-  assert.deepEqual(notes({ provider: 'yandex' }, 'threshHumidity'), [true, false, false], 'Yandex sends none');
-  assert.deepEqual(notes({ provider: 'yandex', weatherSourceHumidity: 'metno' }, 'threshHumidity'), [false, false, false],
-    'a pick brings it');
-  assert.deepEqual(notes({ provider: 'dwd' }, 'threshHumidity'), [false, true, false], 'DWD, from a station');
-  assert.deepEqual(notes({ provider: 'metno' }, 'threshHumidity'), [false, false, false]);
-  assert.deepEqual(notes(ALADIN, 'threshRainAmount'), [false, false, true], 'a weather model without an amount');
+  // Humidity has no note: Open-Meteo fills it where the Provider has none, as it fills DWD's UV.
+  ['yandex', 'dwd', 'metno'].forEach((provider) => {
+    assert.deepEqual(notes({ provider: provider, statusForecastMid: 'humidity' }, 'threshHumidity'), [false, false],
+      provider);
+  });
+  assert.deepEqual(notes(ALADIN, 'threshRainAmount'), [true, true], 'a weather model without an amount');
   assert.deepEqual(notes(Object.assign({ weatherSourceRainAmount: 'metno' }, ALADIN), 'threshRainAmount'),
-    [false, false, false], 'a pick brings it');
-  assert.deepEqual(notes({ provider: 'openmeteo' }, 'threshRainAmount'), [false, false, false]);
+    [false, false], 'a pick brings it');
+  assert.deepEqual(notes({ provider: 'openmeteo' }, 'threshRainAmount'), [false, false]);
+  // The chance from Met.no: the graph's chance line's note (forecast-metrics.js GAPS).
+  const GAP_NOTE = 'Not available with Met.no outside the Nordics.';
+  const gap = (over) => bootGeneratedPage(Object.assign({}, NONE, over), 'basalt').openTabSheet('watch', 'threshRainChance')
+    .indexOf(GAP_NOTE) !== -1;
+  assert.deepEqual([gap({ provider: 'metno' }), gap({ provider: 'openmeteo' }),
+    gap({ provider: 'metno', weatherSourceRainChance: 'openmeteo' })], [true, false, false],
+    'Met.no\'s chance, not another\'s, nor a pick\'s');
 });

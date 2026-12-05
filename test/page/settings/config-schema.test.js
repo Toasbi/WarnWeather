@@ -3000,7 +3000,7 @@ test('the Sun slot\'s dialog: what the two sun slots show, Sunrise/sunset\'s Sho
   });
   assert.deepEqual([note.showWhen, note.hinted, note.text],
     [{ key: '@', eq: 'sun' }, true, 'Each slot has its own Shows, so 2 slots can show different times.']);
-  assert.equal(bold.hint, 'Applies to every sun and moon slot.');
+  assert.equal(bold.hint, 'Applies to every slot that shows Sunrise/sunset, Day length, or Moon phase.', 'the Bold that Day length and the Moon phase take too');
 });
 
 test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for the phase, Bold, every phase', () => {
@@ -3022,7 +3022,7 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
   assert.deepEqual(name.hintByValue, {
     'short': 'Short names, like Wan gib, in every slot. Full shows Waning gibbous in the middle slot.',
     full: 'Full names, like Waning gibbous, in the middle slot. A side slot shows Wan gib.' });
-  assert.deepEqual([bold.label, bold.hint], ['Bold', 'Applies to every sun and moon slot.']);
+  assert.deepEqual([bold.label, bold.hint], ['Bold', 'Applies to every slot that shows Sunrise/sunset, Day length, or Moon phase.']);
   assert.equal(header.text, 'Moon phases');
   assert.deepEqual(list.textFrom, { resolver: 'moonPhaseList' });
   assert.equal(note.text, 'Worked out on your phone from the date, with no internet. South of the equator the picture '
@@ -3040,21 +3040,22 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
 // they draw (the catalog's boldKind): each has a dialog of its own, which says what it shows and
 // holds that Bold row alone, whose hint names every slot it applies to, in the kind's dialog too.
 test('the five weather slots\' dialogs: what each shows, then the Bold it shares with its glyph\'s kind', () => {
-  const TEMP = 'Applies to every slot that shows Temperature or Today\'s high and low.';
+  const TEMP = 'Applies to every slot that shows Temperature/feels like or Today\'s high and low.';
   const DEW = 'Applies to every slot that shows Dew point or Humidity.';
   const CONDITION = 'Applies to every slot that shows Weather condition, Chance of precipitation, Precipitation '
     + 'amount, or Cloud cover.';
   const DIALOGS = {
     highLow: ['threshHighLow', 'Today\'s high and low slot', 'threshTempBoldMode', TEMP,
-      'Shows today\'s high and low temperature, like 21°/11°: the hours that have passed and the forecast until '
-      + 'midnight. In a left or right slot, it shows the degree signs only if they fit, like 8°/2°.'],
-    humidity: ['threshHumidity', 'Humidity slot', 'threshDewBoldMode', DEW, 'Shows the relative humidity now, like 56%.'],
+      'Shows today\'s high and low temperature, like <b>21°/11°</b>. It covers the whole day, including the hours '
+      + 'that have passed.'],
+    humidity: ['threshHumidity', 'Humidity slot', 'threshDewBoldMode', DEW,
+      'Shows the relative humidity now, like <b>56%</b>.'],
     rainChance: ['threshRainChance', 'Chance of precipitation slot', 'threshConditionBoldMode', CONDITION,
-      'Shows the chance of rain, snow, or other precipitation this hour, like 30%.'],
+      'Shows the chance of rain, snow, or other precipitation this hour, like <b>30%</b>.'],
     rainAmount: ['threshRainAmount', 'Precipitation amount slot', 'threshConditionBoldMode', CONDITION,
-      'Shows how much precipitation falls this hour, in millimeters, like 1.2mm.'],
+      'Shows the precipitation forecast for this hour, in millimeters, like <b>0.2mm</b>.'],
     cloud: ['threshCloud', 'Cloud cover slot', 'threshConditionBoldMode', CONDITION,
-      'Shows how much of the sky clouds cover now, like 60%.']
+      'Shows how much of the sky is cloudy now, like <b>60%</b>.']
   };
   const resolve = PConf.sheetResolvers.get('statusSlotEditSheet');
   const basalt = platform.computeEnv({ platform: 'basalt' });
@@ -3072,22 +3073,60 @@ test('the five weather slots\' dialogs: what each shows, then the Bold it shares
       ['Bold', [['Off', 'off'], ['Always', 'always']], 'off', hint, undefined], code + ': its hint names every slot');
   });
   // The notes on where a reading can be missing, each only while it is (weather-sources-page.js
-  // weatherFeed): Humidity's where the weather has none and where DWD sends it, the amount's where
-  // the weather model has none (weather-sources-page.test.js shows them).
+  // weatherFeed): the chance's where Met.no sends it, the graph's chance line's note
+  // (forecast-metrics.js GAPS), the amount's where the weather model has none
+  // (weather-sources-page.test.js shows them). Humidity has none: Open-Meteo fills it where the
+  // Provider has none, as it fills DWD's UV.
   const notes = (code) => (sheetById(DIALOGS[code][0]).introNotes || []).map((n) => n.showWhen || null);
   assert.deepEqual(notes('highLow'), [null], 'the high and low\'s one note, always');
-  assert.equal(sheetById('threshHighLow').introNotes[0].text, 'Your phone keeps the hours that have passed, so on '
-    + 'the day you install WarnWeather, travel, or change the weather provider, the high and low count only the hours '
-    + 'from then on.');
-  assert.deepEqual(notes('humidity'), [{ when: 'weatherFeed', args: { reading: 'humidity', provider: '' } },
-    { when: 'weatherFeed', args: { reading: 'humidity', provider: 'dwd' } }]);
+  assert.equal(sheetById('threshHighLow').introNotes[0].text, 'On the day you add this slot, install WarnWeather, '
+    + 'or travel, the high and low cover only the hours since then.');
+  assert.deepEqual(notes('humidity'), []);
   assert.deepEqual(notes('rainAmount'), [{ when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } }]);
-  assert.deepEqual([notes('rainChance'), notes('cloud')], [[], []], 'every Provider sends them, or Open-Meteo fills them');
+  assert.deepEqual(notes('rainChance'), [{ when: 'weatherFeed', args: { reading: 'rainChance', provider: 'metno' } }]);
+  assert.equal(sheetById('threshRainChance').introNotes[0].text,
+    require('../../../src/pkjs/page/forecast-graphs/forecast-metrics.js').gapOf('metno').note);
+  assert.equal(sheetById('threshRainChance').introNotes[0].text, 'Not available with Met.no outside the Nordics.');
+  assert.deepEqual(notes('cloud'), [], 'every Provider sends it, or Open-Meteo fills it');
   // The kinds' own dialogs: the same row, the same hint.
   [['threshTemp', 'threshTempBoldMode', TEMP], ['threshDew', 'threshDewBoldMode', DEW],
     ['threshCondition', 'threshConditionBoldMode', CONDITION]].forEach(([id, key, hint]) => {
     const bold = sheetById(id).items.find((it) => it.messageKey === key);
     assert.deepEqual([bold.hint, bold.hintByValue], [hint, undefined], id + ': its Bold names the slots that take it');
+  });
+});
+
+// The weather slots' notes on a missing reading show by where the reading comes from
+// (schema-gates.js feedWhen). Like pollenSourceWhen, it fails at load on a reading or a provider the
+// readings table doesn't know, so a typo fails here instead of hiding its note for good.
+test('feedWhen takes a reading and a provider the readings table knows, or fails at load', () => {
+  const { feedWhen } = require('../../../src/pkjs/page/settings/schema-gates.js');
+  assert.deepEqual(feedWhen('rainAmount', ''), { when: 'weatherFeed', args: { reading: 'rainAmount', provider: '' } });
+  assert.deepEqual(feedWhen('rainChance', 'metno'),
+    { when: 'weatherFeed', args: { reading: 'rainChance', provider: 'metno' } });
+  assert.throws(() => feedWhen('rainChanse', 'metno'), /feedWhen: no reading rainChanse/);
+  assert.throws(() => feedWhen('rainChance', 'met.no'), /feedWhen: no provider met\.no/);
+});
+
+// One builder for every Bold row a kind shares (schema.js sharedBoldRow): the kind's own dialog and
+// the dialog of each item that takes its Bold (the catalog's boldKind) hold the same row, whose
+// hint names them all as the slot list does.
+test('a kind\'s shared Bold row is the same in its own dialog and in each dialog of a slot that takes it', () => {
+  const resolve = PConf.sheetResolvers.get('statusSlotEditSheet');
+  const basalt = platform.computeEnv({ platform: 'basalt' });
+  const boldIn = (sheetId, key) => sheetById(sheetId.split(':')[0]).items.find((it) => it.messageKey === key);
+  const shared = require('../../../src/pkjs/alerts/domain/status-thresholds.js').KINDS
+    .filter((kind) => slotCatalog.boldSharers(kind.code).length);
+  assert.deepEqual(shared.map((kind) => kind.code), ['temp', 'sun', 'dew', 'condition']);
+  shared.forEach((kind) => {
+    const key = 'thresh' + kind.key + 'BoldMode';
+    const own = boldIn('thresh' + kind.key, key);
+    assert.ok(own, kind.code + ': its own dialog holds the row');
+    [kind.code].concat(slotCatalog.boldSharers(kind.code)).forEach((code) => {
+      assert.ok(own.hint.indexOf(slotCatalog.byCode(code).label) !== -1, kind.code + '\'s hint names ' + code);
+      const id = resolve({ statusForecastMid: code }, basalt, { messageKey: 'statusForecastMid' });
+      assert.deepEqual(boldIn(id, key), own, code + ': the row ' + kind.code + '\'s dialog holds');
+    });
   });
 });
 

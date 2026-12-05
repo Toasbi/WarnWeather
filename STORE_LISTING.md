@@ -30,13 +30,13 @@ RAIN RADAR*
 
 STATUS BARS
 - Weather condition, temperature, air quality, wind, UV, sunrise and sunset, pollen
-- Today's high and low, humidity, precipitation chance and amount, cloud cover*
+- Today's high and low, humidity, chance and amount of precipitation, cloud cover*
 - Moon phase, dawn and dusk or all four turns of the sun in the sunrise slot, day length*
 - Date, week, city with weather icon, countdown
 - Steps, sleep, distance, heart rate*
 - Watch battery as icon, text or both, with days left from the Muninn app*
 - Phone battery as text, with or without its icon*
-- Plugin values, like your phone's Wi-Fi, today's high, your next event, your Netatmo station's readings, a share price, the next high tide or a complication you set in the Pebble app: up to four in a slot, in your own words, a time as a countdown if you like, as text or with one of 48 icons, for the room, module or stock you pick, in as many slots as you like*
+- Plugin values, like your phone's Wi-Fi, your next event, your Netatmo station's readings, a share price, the next high tide or a complication you set in the Pebble app: up to four in a slot, in your own words, a time as a countdown if you like, as text or with one of 48 icons, for the room, module or stock you pick, in as many slots as you like*
 - Countdowns from plugins on your phone: your next event, flight, train or metro, a date in the Countdowns app, La Liga kick-off, high or low water, cheapest or greenest electricity, a parcel's last hours in its locker, your timer, or a focus or break (Pebble Time 2 for now)*
 - Name your own bars and place them on any screen*
 

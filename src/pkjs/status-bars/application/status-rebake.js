@@ -11,7 +11,8 @@
 // moved, a Look — reaches the watch at once, network or not, a sunrise or
 // sunset (onTick), which turns the weather condition's and the city's icon
 // between sun and moon without a fetch, and a sky turn (onTick): the dawn, sunrise, sunset,
-// dusk or midnight at which a sun and moon slot changes. A battery reading can wait: inside the
+// dusk or midnight at which a sun and moon slot changes, or the midnight at which Today's high
+// and low turns to the new day's pair. A battery reading can wait: inside the
 // Night battery saver's window the phone's charge is owed its send, and the
 // days the watch has left always are (resendStatusAwake, oweStatus). The first
 // tick that may send pays what is owed. A send the watch NACKs is owed again, its
@@ -127,7 +128,9 @@ var STATUS_KEYS = WEATHER_CATEGORIES.find(function (category) {
 // 6: ...and TEMP_DAY_RANGE, CURRENT_HUMIDITY, PRECIP_TREND_UINT8, RAIN_TREND_UINT8 and
 //    CLOUD_TREND (Today's high and low, Humidity, Chance of precipitation, Precipitation
 //    amount and Cloud cover).
-var SNAPSHOT_VERSION = 6;
+// 7: TEMP_DAY_RANGE carries tomorrow's pair beside today's, with their days' ends.
+// 8: CURRENT_RAIN_CHANCE, CURRENT_RAIN_AMOUNT and CURRENT_CLOUD in place of the three series.
+var SNAPSHOT_VERSION = 8;
 
 var deps = {};        // injected environment (see init)
 var snapshot = null;  // last bake inputs ({payload, watchInfo}) from THIS PKJS life

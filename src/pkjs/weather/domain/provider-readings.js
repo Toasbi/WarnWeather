@@ -1,10 +1,11 @@
 // src/pkjs/weather/domain/provider-readings.js — ES5, watch runtime and settings page.
 //
 // What each weather provider serves, in one table. A forecast is made of fifteen readings,
-// each the mapped key (forecast-model.js MAPPED_KEYS) that one provider fills; per provider the
-// table says which readings it sends, which setting holds its API key, the area it covers and
-// how many requests one of its fetches makes. test/weather/domain/provider-readings.test.js
-// checks every row against the adapter's own mapping and requests.
+// each the mapped key or two (forecast-model.js MAPPED_KEYS) that one provider fills; per
+// provider the table says which readings it sends, which setting holds its API key, the area it
+// covers and how many requests one of its fetches makes.
+// test/weather/domain/provider-readings.test.js checks every row against the adapter's own
+// mapping and requests.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, and a plain <script> on the
 // settings page once it lists it (window.ProviderReadings), after open-meteo-models.js
@@ -16,17 +17,20 @@
     // Each provider computes its own feels-like from its own hours' temperature, humidity and
     // wind (forecast-model.js adoptMapped), so the feels-like inputs no forecast keeps (the
     // hourly humidity and the wind now) belong to none; the humidity now is kept, for the
-    // Humidity slot. Neither do startTime and sunTimes: a forecast starts where the Provider's
-    // does, and the sun times ride with it.
+    // Humidity slot, which alone shows it. Neither do startTime and sunTimes: a forecast starts
+    // where the Provider's does, and the sun times ride with it.
     // `now`: a value of the moment, which has no hours (forecast-model.js HOURLY_KEYS holds the
-    // others' keys). `drawnOnly`: a reading only some screens draw, which a fetch asks for and
-    // fills only while the watch draws it (drawn-readings.js); the others are in every forecast
-    // every provider sends.
+    // others' keys). `nowKey`: the value of the moment an hourly reading carries beside its
+    // hours, from the same provider: the cloud cover's is the whole sky's, which the Cloud cover
+    // slot shows, where the hours the graph draws count thin high cloud at half
+    // (cloud-cover.js). `drawnOnly`: a reading only some screens draw, which a fetch asks for
+    // and fills only while the watch draws it (drawn-readings.js); the others are in every
+    // forecast every provider sends.
     var READINGS = [
         { id: 'currentTemp', key: 'currentTemp', now: true },
         { id: 'currentFeels', key: 'currentFeels', now: true },
         { id: 'condition', key: 'currentCondition', now: true },
-        { id: 'humidity', key: 'currentHumidity', now: true },
+        { id: 'humidity', key: 'currentHumidity', now: true, drawnOnly: true },
         { id: 'temperature', key: 'tempTrend' },
         { id: 'feels', key: 'feelsTrend' },
         { id: 'dew', key: 'dewTrend', drawnOnly: true },
@@ -36,7 +40,7 @@
         { id: 'gust', key: 'gustTrend' },
         { id: 'windDir', key: 'windDirTrend', drawnOnly: true },
         { id: 'uv', key: 'uvTrend', drawnOnly: true },
-        { id: 'cloud', key: 'cloudTrend', drawnOnly: true },
+        { id: 'cloud', key: 'cloudTrend', nowKey: 'currentCloud', drawnOnly: true },
         { id: 'pressure', key: 'pressureTrend', drawnOnly: true }
     ];
     var ALL = READINGS.map(function (reading) { return reading.id; });
@@ -139,18 +143,23 @@
     }
 
     /**
-     * The mapped keys some readings are.
+     * The mapped keys some readings are: each one's key, and its nowKey after it.
      * @param {string|string[]} readingIds A READINGS id, or several.
      * @returns {string[]} In READINGS order; none for an unknown reading
      */
     function keysOf(readingIds) {
         var ids = typeof readingIds === 'string' ? [readingIds] : readingIds;
-        return READINGS.filter(function (reading) { return ids.indexOf(reading.id) !== -1; })
-            .map(function (reading) { return reading.key; });
+        var keys = [];
+        READINGS.forEach(function (reading) {
+            if (ids.indexOf(reading.id) === -1) { return; }
+            keys.push(reading.key);
+            if (reading.nowKey) { keys.push(reading.nowKey); }
+        });
+        return keys;
     }
 
     /**
-     * The mapped key a reading is.
+     * The mapped key a reading is (its hours, for one that has a nowKey too).
      * @param {string} readingId A READINGS id.
      * @returns {?string} null for an unknown reading
      */

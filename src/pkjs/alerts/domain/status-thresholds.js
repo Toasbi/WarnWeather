@@ -553,9 +553,10 @@
 
   /**
    * The kind a slot item takes: its own, or another item's where its catalog entry names one
-   * (boldKind: the sun and moon slots worked out on the phone take the Sunrise/sunset slot's, so
-   * its one Bold row sets all four). Such an item has no kind of its own, so the wire and the Clay
-   * message stay as they are.
+   * (boldKind: Day length and the Moon phase take the Sunrise/sunset slot's, Today's high and low
+   * the Temperature's, Humidity the Dew point's, and the precipitation's chance and amount and the
+   * Cloud cover the Weather condition's), so one Bold row sets a kind and every item that takes it.
+   * Such an item has no kind of its own, so the wire and the Clay message stay as they are.
    * @param {*} code A status slot item's code.
    * @returns {number} The wire kind id of the kind its slot takes; -1 for an item with none.
    */

@@ -387,20 +387,22 @@ test('the condition slot: the bake\'s forms, split, and one place for the glyph'
 
 // The five weather slots from the Provider's other readings print their samples as the bake prints
 // the real ones (status-lines.js formatValue): today's high and low 21° and 11° C, with degrees
-// where the pair fits the slot, and a dry, partly cloudy afternoon's humidity, chance and amount of
-// precipitation and cloud cover.
+// where the pair fits the slot and the bare pair as its short form, and a dry, partly cloudy
+// afternoon's humidity, chance and amount of precipitation and cloud cover.
 test('the five weather slots print their samples as the phone prints the real ones', () => {
-  assert.equal(sample('highLow', {}, { cap: MID }), '21' + DEG + '/11' + DEG, 'the middle slot has room for the degrees');
+  assert.equal(sample('highLow', {}, { cap: MID }), '21' + DEG + '/11' + DEG + catalog.ALT_SEP + '21/11',
+    'the middle slot has room for the degrees, and the bare pair after them');
   assert.equal(sample('highLow', {}, { cap: EDGE }), '21/11', 'a side slot drops them');
-  assert.equal(sample('highLow', { temperatureUnits: 'f' }, { cap: MID }), '70' + DEG + '/52' + DEG, 'in °F');
+  assert.equal(sample('highLow', { temperatureUnits: 'f' }, { cap: MID }), '70' + DEG + '/52' + DEG + catalog.ALT_SEP
+    + '70/52', 'in °F');
   assert.equal(sample('humidity', {}), '56%');
   assert.equal(sample('rainChance', {}), '30%');
   assert.equal(sample('rainAmount', {}), '0.2mm');
   assert.equal(sample('cloud', {}), '60%');
   const basalt = { platform: 'basalt' };
   const S = { statusForecastLeft: 'highLow', statusForecastMid: 'highLow', statusForecastRight: 'rainAmount' };
-  assert.deepEqual(preview.barSlots(S, basalt, 'forecast').map((c) => c.text), ['21/11', '21' + DEG + '/11' + DEG, '0.2mm'],
-    'each slot at its own room');
+  assert.deepEqual(preview.barSlots(S, basalt, 'forecast').map((c) => [c.text, c.alt]),
+    [['21/11', ''], ['21' + DEG + '/11' + DEG, '21/11'], ['0.2mm', '']], 'each slot at its own room');
   assert.deepEqual(preview.barSlots(S, { platform: 'aplite' }, 'forecast').map((c) => c.code), ['empty', 'empty', 'empty'],
     'not on aplite');
 });

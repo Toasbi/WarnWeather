@@ -11,9 +11,11 @@ var isPolarSunPair = require('../../weather/domain/sun-events.js').isPolarSunPai
 var statusPair = require('./status-pair.js');
 var slotText = require('./slot-text.js');
 var wireUnits = require('../../wire/domain/wire-units.js');
+var batterySaver = require('../../wire/domain/battery-saver.js');
 var cityLadder = require('./city-ladder.js');
 var onDemand = require('./on-demand.js');
 var condition = require('../../weather/domain/condition.js');
+var isFiniteNumber = require('../../weather/domain/feels-like.js').isFiniteNumber;
 var batteryDays = require('./battery-days.js');
 var pluginValues = require('./plugin-values.js');
 var pluginSlots = require('./plugin-value-slots.js');
@@ -326,33 +328,33 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
       unitEnabled(settings, 'dewSlotUnit') ? DEGREE : '', cap);
   }
   // The five slots from the Provider's other readings, '--' where it sends none. Today's high
-  // and low: [high, low] in °F (day-peaks.js TEMP_DAY_RANGE), each through formatTemp like the
-  // temperature now.
+  // and low: the pair of the bake's own day (highLowPair), in °F, each through formatTemp like
+  // the temperature now.
   if (code === 'highLow') {
-    var range = payload.TEMP_DAY_RANGE;
-    return Array.isArray(range) && isFiniteNumber(range[0]) && isFiniteNumber(range[1])
-      ? slotText.highLowText(formatTemp(range[0], settings), formatTemp(range[1], settings), cap) : '--';
+    var pair = highLowPair(payload.TEMP_DAY_RANGE, bake.now, settings);
+    return pair ? slotText.highLowText(formatTemp(pair.high, settings), formatTemp(pair.low, settings), cap,
+      pair.nextDay) : '--';
   }
-  // The relative humidity now (Yandex sends none).
+  // The relative humidity now (Yandex's comes from Open-Meteo while a slot shows it,
+  // drawn-readings.js).
   if (code === 'humidity') {
     return isFiniteNumber(payload.CURRENT_HUMIDITY) ? slotText.percentText(payload.CURRENT_HUMIDITY) : '--';
   }
-  // This hour's chance of precipitation, 0..100: every Provider sends it.
+  // This hour's chance of precipitation, 0..100 (forecast-model.js CURRENT_RAIN_CHANCE; null:
+  // Met.no outside the Nordics sends none).
   if (code === 'rainChance') {
-    v = trendHead(payload.PRECIP_TREND_UINT8);
-    return isFiniteNumber(v) ? slotText.percentText(v) : '--';
+    return isFiniteNumber(payload.CURRENT_RAIN_CHANCE) ? slotText.percentText(payload.CURRENT_RAIN_CHANCE) : '--';
   }
-  // This hour's amount, in tenths of a mm (an empty series: an Open-Meteo weather model with
-  // none).
+  // This hour's amount, in tenths of a mm (CURRENT_RAIN_AMOUNT; null: an Open-Meteo weather
+  // model with none).
   if (code === 'rainAmount') {
-    v = trendHead(payload.RAIN_TREND_UINT8);
-    return isFiniteNumber(v) ? slotText.rainAmountText(v) : '--';
+    return isFiniteNumber(payload.CURRENT_RAIN_AMOUNT) ? slotText.rainAmountText(payload.CURRENT_RAIN_AMOUNT) : '--';
   }
-  // The cloud cover now, % (an empty series: none; Yandex's comes from Open-Meteo while a slot
-  // shows it, drawn-readings.js).
+  // The whole sky's cloud cover now, % (CURRENT_CLOUD, the total, where the graph's line may
+  // weight the layers; null: none, as in a gap in DWD's forecast; Yandex's comes from
+  // Open-Meteo while a slot shows it, drawn-readings.js).
   if (code === 'cloud') {
-    v = trendHead(payload.CLOUD_TREND);
-    return isFiniteNumber(v) ? slotText.percentText(v) : '--';
+    return isFiniteNumber(payload.CURRENT_CLOUD) ? slotText.percentText(payload.CURRENT_CLOUD) : '--';
   }
   if (code === 'pollen') {
     var band = payload.POLLEN_TODAY === null || typeof payload.POLLEN_TODAY === 'undefined'
@@ -387,10 +389,11 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     // weather message that goes out anyway (the outbox's ride-along), brings the
     // phone's reading of that moment.
     //
-    // '%' is part of the value, not a per-kind unit: there is no bare-number
-    // reading of a battery charge, so it takes no unitEnabled toggle and no
-    // withUnit cap check. '100%' is 4 of the edge slot's 8 bytes at worst.
-    return String(pb.level) + '%';
+    // '%' is part of the value, not a per-kind unit (slot-text.js percentText, as
+    // the humidity's): there is no bare-number reading of a battery charge, so it
+    // takes no unitEnabled toggle and no withUnit cap check. '100%' is 4 of the
+    // edge slot's 8 bytes at worst.
+    return slotText.percentText(pb.level);
   }
   // The watch battery's text (its Text and Icon + text looks): the days the watch has
   // left while it is to show them, alone or with the place of the percentage beside them
@@ -416,11 +419,39 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
 }
 
 /**
- * @param {*} v A payload value.
- * @returns {boolean} Whether it is a finite number (a reading, not a gap).
+ * @param {*} pair A day's [high, low] (day-peaks.js TEMP_DAY_RANGE).
+ * @returns {boolean} Whether both are readings.
  */
-function isFiniteNumber(v) {
-  return typeof v === 'number' && isFinite(v);
+function isPair(pair) {
+  return Array.isArray(pair) && isFiniteNumber(pair[0]) && isFiniteNumber(pair[1]);
+}
+
+/**
+ * The pair Today's high and low shows at a bake, from day-peaks.js TEMP_DAY_RANGE: today's
+ * until the midnight that ends it, then tomorrow's, the new today's, until the next; none after
+ * that, however old the payload the bake reads (status-rebake.js). A bake inside a Night
+ * battery saver window that stays open past midnight (battery-saver.js isOpenPastMidnight) is
+ * what the watch shows until the window ends, so it shows tomorrow's pair already, marked as
+ * tomorrow's, as a day-max slot does once today's peak is behind it.
+ * @param {*} range The payload's TEMP_DAY_RANGE.
+ * @param {Date} now The bake's instant.
+ * @param {Object} settings Clay settings blob (the battery saver's window).
+ * @returns {?{high: number, low: number, nextDay: boolean}} In °F; null when the bake's day
+ *   has no pair.
+ */
+function highLowPair(range, now, settings) {
+  var ends = range && range.ends;
+  if (!Array.isArray(ends) || !isFiniteNumber(ends[0]) || !isFiniteNumber(ends[1])) { return null; }
+  var sec = now.getTime() / 1000;
+  var pick = range.today;
+  var nextDay = false;
+  if (sec >= ends[1]) { return null; }
+  if (sec >= ends[0]) { pick = range.tomorrow; }
+  else if (isPair(range.tomorrow) && batterySaver.isOpenPastMidnight(now, settings)) {
+    pick = range.tomorrow;
+    nextDay = true;
+  }
+  return isPair(pick) ? { high: pick[0], low: pick[1], nextDay: nextDay } : null;
 }
 
 /**
@@ -746,8 +777,9 @@ function skyReadings(lines, settings, env, now, place) {
 
 /**
  * The next instant at which a sun and moon slot of the bars a bake at `now` sends changes by
- * itself, or the Moon phase item's moon may, at local midnight (sky-slots.js turnAt): when
- * status-rebake.js bakes again without a fetch.
+ * itself, or the Moon phase item's moon may, or Today's high and low turns to the new day's
+ * pair, at local midnight (sky-slots.js turnAt): when status-rebake.js bakes again without a
+ * fetch.
  * @param {?Object} settings Clay settings blob
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result
  * @param {Date} now The bake's instant.
@@ -755,12 +787,14 @@ function skyReadings(lines, settings, env, now, place) {
  * @returns {?number} Epoch milliseconds; null while neither is sent, or none changes.
  */
 function skyTurnAt(settings, watchInfo, now, facts) {
-  var env;
+  var env, lines;
   if (!settings) { return null; }
   env = platformLib.computeEnv(watchInfo);
-  // The item rides the levels word, which only a watch with the highlight is sent.
-  return skySlots.turnAt(shownSkyCodes(catalog.bakedLines(settings, env), settings, env), now, placeOnce(facts),
-    Boolean(env.thresholds) && moonItem.placed(settings, env));
+  lines = catalog.bakedLines(settings, env);
+  // The item rides the levels word, which only a watch with the highlight is sent. Today's high
+  // and low turns to the new day's pair at midnight too (highLowPair).
+  return skySlots.turnAt(shownSkyCodes(lines, settings, env), now, placeOnce(facts),
+    (Boolean(env.thresholds) && moonItem.placed(settings, env)) || showsItem(lines, settings, env, 'highLow'));
 }
 
 /**
@@ -1099,12 +1133,12 @@ var SOURCE_KEYS = [
   // (status-wire bakedAlerts), never by a slot.
   'POLLEN_TOMORROW',
   // Today's high and low, the humidity now, and this hour's chance and amount of
-  // precipitation and cloud cover (their slots: the series' first hours).
+  // precipitation and cloud cover: numbers, not the graph's series.
   'TEMP_DAY_RANGE',
   'CURRENT_HUMIDITY',
-  'PRECIP_TREND_UINT8',
-  'RAIN_TREND_UINT8',
-  'CLOUD_TREND'
+  'CURRENT_RAIN_CHANCE',
+  'CURRENT_RAIN_AMOUNT',
+  'CURRENT_CLOUD'
   // ...plus the day-max kinds' trends and *_DAY_PEAKS, read through wire-units'
   // dayMaxShown (UV, wind, gusts, AQI).
 ].concat(wireUnits.dayMaxPayloadKeys());

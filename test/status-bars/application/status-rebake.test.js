@@ -315,6 +315,32 @@ test('without a sun and moon slot nothing turns at midnight', () => {
   assert.equal(sends.length, 0);
 });
 
+test('Today\'s high and low re-bakes to the new day\'s pair at midnight; a night window\'s bake shows it first', () => {
+  const { decodeLine } = require('../../helpers/status-line-bytes.js');
+  storage = {};
+  let now = nov(28, 20, 0);
+  let settings = { statusTopMid: 'highLow', temperatureUnits: 'c' };
+  const sends = [];
+  // Today 21 / 11 °C, tomorrow 18 / 6, as day-peaks.js sends them.
+  const payload = { CITY: 'Bonn', TEMP_DAY_RANGE: { today: [69.8, 51.8], tomorrow: [64.4, 42.8],
+    ends: [nov(29, 0, 0) / 1000, nov(30, 0, 0) / 1000] } };
+  const shown = (status) => decodeLine(status.STATUS_LINE_3_UINT8)[1].text.split('\u001f')[0];
+  statusRebake.init(withHost({ getSettings: () => settings, sendWeather: (p) => sends.push(p), now: () => now }));
+  statusRebake.rememberBakeInputs(payload, BASALT);
+  assert.equal(shown(statusRebake.bakeStatus()), '21°/11°');
+  now = nov(29, 0, 0);
+  assert.equal(statusRebake.onTick(), true, 'midnight turns it');
+  assert.equal(shown(sends[0]), '18°/6°');
+  // Battery saver from 22:00 to 07:00: the midnight bake waits for 07:00, so the evening's shows the night.
+  settings = Object.assign({ sleepNightEnabled: true, sleepStartHour: '22', sleepEndHour: '7' }, settings);
+  now = nov(28, 22, 5);
+  statusRebake.init(withHost({ getSettings: () => settings, sendWeather: (p) => sends.push(p), now: () => now }));
+  statusRebake.rememberBakeInputs(payload, BASALT, new Date(now));
+  assert.equal(shown(statusRebake.bakeStatus()), '»18°/6°');
+  now = nov(29, 0, 0);
+  assert.equal(statusRebake.onTick(), false, 'nothing goes out inside the window');
+});
+
 test('the battery saver: a sky turn inside its window waits for the window\'s end', () => {
   storage = {};
   let now = nov(28, 20, 0);

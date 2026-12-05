@@ -681,44 +681,87 @@ test('dew point packs as TEXT under its own icon id, on aplite too', () => {
 // chance and amount of precipitation and cloud cover: '--' wherever the Provider sends none.
 const WX_DEG = '\u00B0';
 const WX_C = { temperatureUnits: 'c' };
+// A TEMP_DAY_RANGE fetched on NOW's day: its pairs and the midnights that end them.
+const wxDays = (today, tomorrow) => ({ today: today, tomorrow: tomorrow || null,
+  ends: [new Date(2026, 5, 16).getTime() / 1000, new Date(2026, 5, 17).getTime() / 1000] });
 
 test('Today\'s high and low: high first, a degree on each where the pair fits, else bare', () => {
-  const p = { TEMP_DAY_RANGE: [69.8, 51.8] }; // 21 / 11 °C, 70 / 52 °F
-  const mid = (payload, settings) => statusLines.formatValue('highLow', payload, settings, 'statusForecastMid', 19);
-  const edge = (payload, settings) => statusLines.formatValue('highLow', payload, settings, 'statusForecastLeft', 8);
-  assert.equal(mid(p, WX_C), '21' + WX_DEG + '/11' + WX_DEG);
-  assert.equal(mid(p, { temperatureUnits: 'f' }), '70' + WX_DEG + '/52' + WX_DEG);
+  const p = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]) }; // 21 / 11 °C, 70 / 52 °F
+  const mid = (payload, settings) => statusLines.formatValue('highLow', payload, settings, 'statusForecastMid', 19,
+    undefined, undefined, undefined, bakeEnv(NOW));
+  const edge = (payload, settings) => statusLines.formatValue('highLow', payload, settings, 'statusForecastLeft', 8,
+    undefined, undefined, undefined, bakeEnv(NOW));
+  assert.equal(mid(p, WX_C), '21' + WX_DEG + '/11' + WX_DEG + catalog.ALT_SEP + '21/11',
+    'the bare pair rides after it as the short form: both degrees go');
+  assert.equal(mid(p, { temperatureUnits: 'f' }), '70' + WX_DEG + '/52' + WX_DEG + catalog.ALT_SEP + '70/52');
+  assert.equal(mid({ TEMP_DAY_RANGE: wxDays([23, 10.4]) }, WX_C), '-5' + WX_DEG + '/-12' + WX_DEG,
+    'none longer than the watch keeps whole (STATUS_TEXT_ALT_MAX): -5/-12 is 6 bytes');
   assert.equal(edge(p, WX_C), '21/11', 'an edge slot\'s 8 bytes hold no 9-byte pair: bare');
-  assert.equal(edge({ TEMP_DAY_RANGE: [46.4, 35.6] }, WX_C), '8' + WX_DEG + '/2' + WX_DEG, 'a short pair keeps its degrees');
-  assert.equal(edge({ TEMP_DAY_RANGE: [10.4, -4] }, WX_C), '-12/-20', 'rounded once, in the display unit');
-  [{}, { TEMP_DAY_RANGE: null }, { TEMP_DAY_RANGE: [70] }, { TEMP_DAY_RANGE: [70, null] }]
+  assert.equal(edge({ TEMP_DAY_RANGE: wxDays([46.4, 35.6]) }, WX_C), '8' + WX_DEG + '/2' + WX_DEG,
+    'a short pair keeps its degrees');
+  assert.equal(edge({ TEMP_DAY_RANGE: wxDays([10.4, -4]) }, WX_C), '-12/-20', 'rounded once, in the display unit');
+  [{}, { TEMP_DAY_RANGE: null }, { TEMP_DAY_RANGE: wxDays([70]) }, { TEMP_DAY_RANGE: wxDays([70, null]) },
+    { TEMP_DAY_RANGE: wxDays(null, [70, 50]) }, { TEMP_DAY_RANGE: [70, 50] }]
     .forEach((payload) => assert.equal(mid(payload, WX_C), '--', JSON.stringify(payload)));
+});
+
+test('Today\'s high and low shows the pair of the bake\'s own day, tomorrow\'s marked inside a night past midnight', () => {
+  const p = { TEMP_DAY_RANGE: wxDays([69.8, 51.8], [64.4, 42.8]) }; // today 21 / 11 °C, tomorrow 18 / 6
+  // The full form: the short form after it is the bare pair.
+  const at = (when, settings, cap) => statusLines.formatValue('highLow', p, Object.assign({}, WX_C, settings),
+    'statusForecastMid', cap || 19, undefined, undefined, undefined, bakeEnv(when)).split(catalog.ALT_SEP)[0];
+  const d = (day, hour) => new Date(2026, 5, day, hour, 0, 0);
+  const pair = (high, low) => high + WX_DEG + '/' + low + WX_DEG;
+  assert.equal(at(new Date(2026, 5, 15, 23, 59, 59)), pair(21, 11), 'today\'s until midnight');
+  assert.equal(at(d(16, 0)), pair(18, 6), 'then tomorrow\'s, the new today\'s');
+  assert.equal(at(d(17, 0)), '--', 'the day after has none');
+  // Battery saver from 22:00 to 07:00: nothing goes out from 22:00, so the bake then shows the night.
+  const saver = { sleepNightEnabled: true, sleepStartHour: '22', sleepEndHour: '7' };
+  assert.equal(at(d(15, 21), saver), pair(21, 11), 'before the window');
+  assert.equal(at(d(15, 22), saver), '\u00BB' + pair(18, 6), 'inside it before midnight: tomorrow\'s, marked');
+  assert.equal(at(d(15, 22), saver, 8), '\u00BB18/6', 'bare where the degrees do not fit');
+  assert.equal(at(d(16, 3), saver), pair(18, 6), 'after midnight: the new today\'s');
+  assert.equal(at(d(15, 22), Object.assign({}, saver, { sleepEndHour: '0' })), pair(21, 11),
+    'a window that closes at midnight lets the midnight bake out');
+  assert.equal(at(d(15, 23), Object.assign({}, saver, { sleepStartHour: '0' })), pair(21, 11),
+    'nor one from midnight on: the fetch that opens it brings the new day');
+  assert.equal(at(d(15, 22), Object.assign({}, saver, { sleepNightEnabled: false })), pair(21, 11), 'saver off');
+  assert.equal(statusLines.formatValue('highLow', { TEMP_DAY_RANGE: wxDays([69.8, 51.8]) }, Object.assign({}, WX_C, saver),
+    'statusForecastMid', 19, undefined, undefined, undefined, bakeEnv(d(15, 22))).split(catalog.ALT_SEP)[0],
+    pair(21, 11), 'without tomorrow\'s pair, today\'s');
+  assert.equal(statusLines.formatValue('highLow', { TEMP_DAY_RANGE: wxDays([69.8, 51.8], [10.4, -4]) },
+    Object.assign({}, WX_C, saver), 'statusForecastLeft', 8, undefined, undefined, undefined, bakeEnv(d(15, 22))),
+    '-12/-20', 'a pair too long for the mark shows bare');
 });
 
 test('Humidity, Chance of precipitation and Cloud cover print a whole percentage; -- without one', () => {
   const at = (code, payload) => statusLines.formatValue(code, payload, WX_C, 'statusForecastLeft', 8);
   assert.equal(at('humidity', { CURRENT_HUMIDITY: 83.4 }), '83%');
   assert.equal(at('humidity', { CURRENT_HUMIDITY: 100 }), '100%');
-  assert.equal(at('rainChance', { PRECIP_TREND_UINT8: [40, 90] }), '40%', 'this hour\'s, the series\' first');
-  assert.equal(at('rainChance', { PRECIP_TREND_UINT8: [0] }), '0%');
-  assert.equal(at('cloud', { CLOUD_TREND: [74.6, 10] }), '75%');
+  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 40, PRECIP_TREND_UINT8: [90] }), '40%',
+    'this hour\'s (forecast-model.js), never the graph\'s series');
+  assert.equal(at('rainChance', { CURRENT_RAIN_CHANCE: 0 }), '0%');
+  assert.equal(at('cloud', { CURRENT_CLOUD: 74.6, CLOUD_TREND: [10] }), '75%');
   [{}, { CURRENT_HUMIDITY: null }, { CURRENT_HUMIDITY: NaN }].forEach((payload) => {
     assert.equal(at('humidity', payload), '--', 'Yandex sends none');
   });
-  [{}, { PRECIP_TREND_UINT8: [] }].forEach((payload) => assert.equal(at('rainChance', payload), '--'));
-  [{}, { CLOUD_TREND: [] }, { CLOUD_TREND: [null, 40] }].forEach((payload) => {
+  [{}, { CURRENT_RAIN_CHANCE: null, PRECIP_TREND_UINT8: [0] }].forEach((payload) => {
+    assert.equal(at('rainChance', payload), '--', 'Met.no outside the Nordics sends none, which the graph draws as 0');
+  });
+  [{}, { CURRENT_CLOUD: null }].forEach((payload) => {
     assert.equal(at('cloud', payload), '--', JSON.stringify(payload));
   });
 });
 
 test('Precipitation amount prints this hour\'s mm to a tenth; -- for a weather model with none', () => {
   const at = (payload) => statusLines.formatValue('rainAmount', payload, WX_C, 'statusForecastLeft', 8);
-  assert.equal(at({ RAIN_TREND_UINT8: [12, 40] }), '1.2mm', 'tenths of a mm');
-  assert.equal(at({ RAIN_TREND_UINT8: [3] }), '0.3mm');
-  assert.equal(at({ RAIN_TREND_UINT8: [0] }), '0mm', 'a dry hour');
-  assert.equal(at({ RAIN_TREND_UINT8: [100] }), '10.0mm');
-  assert.equal(at({ RAIN_TREND_UINT8: [255] }), '25.5mm', 'the byte\'s cap, 6 bytes');
-  assert.equal(at({ RAIN_TREND_UINT8: [] }), '--', 'an Open-Meteo weather model without an amount');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 12 }), '1.2mm', 'tenths of a mm');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 3 }), '0.3mm');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 0 }), '0mm', 'a dry hour');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 100 }), '10.0mm');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: 255 }), '25.5mm', 'the byte\'s cap, 6 bytes');
+  assert.equal(at({ CURRENT_RAIN_AMOUNT: null, RAIN_TREND_UINT8: [] }), '--',
+    'an Open-Meteo weather model without an amount');
   assert.equal(at({}), '--');
 });
 
@@ -737,8 +780,8 @@ function slotOfLine(bytes, index) {
 test('the five weather slots pack as TEXT under the glyph whose Bold they take; none on aplite', () => {
   const settings = { statusRadarLeft: 'highLow', statusRadarMid: 'humidity', statusRadarRight: 'rainChance',
     temperatureUnits: 'c' };
-  const payload = { TEMP_DAY_RANGE: [69.8, 51.8], CURRENT_HUMIDITY: 56, PRECIP_TREND_UINT8: [30],
-    RAIN_TREND_UINT8: [2], CLOUD_TREND: [60] };
+  const payload = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]), CURRENT_HUMIDITY: 56, CURRENT_RAIN_CHANCE: 30,
+    CURRENT_RAIN_AMOUNT: 2, CURRENT_CLOUD: 60 };
   const env = { platform: 'basalt', color: true, health: true, radar: true };
   const line = (s) => {
     const bytes = statusLines.packLine(catalog.LINES[1], payload, s, env, null, bakeEnv(NOW));

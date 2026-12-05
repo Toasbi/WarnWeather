@@ -44,8 +44,9 @@ function pluginValueOffered(env) {
 
 /**
  * Where the status lists offer the sun and moon slots worked out on the phone (status-line-catalog.js
- * 'dayLength' and 'moon', whose rule is the same) and Sunrise/sunset's Shows: every watch but
- * aplite.
+ * 'dayLength' and 'moon'), Sunrise/sunset's Shows and the five weather slots from the Provider's
+ * other readings ('highLow', 'humidity', 'rainChance', 'rainAmount' and 'cloud'), whose rule is the
+ * same: every watch but aplite.
  * @param {?Object} env The page's env.
  * @returns {boolean}
  */
@@ -86,17 +87,19 @@ var TIPS = [
     {
         id: 'skySlots',
         since: '3.5.0',
-        title: 'Moon phase, dawn and dusk, day length',
-        // The slots the phone works out from the clock and the place (status-bars/domain/
-        // sky-slots.js), in the slot lists' Sun and moon group: Moon phase, Day length, and
-        // Sunrise/sunset in its Shows Dawn and dusk or Both. And the On demand Moon phase item
-        // (status-bars/domain/moon-item.js), on no bar until the user places it from the Alerts
-        // tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the Alerts tab
-        // is, which is where the slots are: every watch but aplite (platform.js
+        title: 'New weather, sun, and moon slots',
+        // The five weather slots from the Provider's other readings, in the slot lists' Weather
+        // group: Today's high and low, Humidity, Chance of precipitation, Precipitation amount and
+        // Cloud cover (status-line-catalog.js). The slots the phone works out from the clock and the
+        // place (status-bars/domain/sky-slots.js), in the slot lists' Sun and moon group: Moon
+        // phase, Day length, and Sunrise/sunset in its Shows Dawn and dusk or Both. And the On demand
+        // Moon phase item (status-bars/domain/moon-item.js), on no bar until the user places it from
+        // the Alerts tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the
+        // Alerts tab is, which is where the slots are: every watch but aplite (platform.js
         // isOnDemandPlatform). Show me opens the Status bars tab.
-        html: 'Status bars can show the moon phase, dawn, dusk, and day length. Set a slot to Moon phase or ' +
-            'Day length, or set one to Sunrise/sunset, tap Edit, and select Dawn and dusk or Both. To show ' +
-            'the moon at a bar\'s edge, on the Alerts tab, open Moon phase under Sky.',
+        html: 'Status bars can show today\'s high and low, humidity, chance and amount of precipitation, ' +
+            'cloud cover, moon phase, and day length. For dawn and dusk, set a slot to Sunrise/sunset and ' +
+            'tap Edit. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
         open: { tab: 'watch' },
         when: skySlotsOffered
     },

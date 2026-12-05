@@ -29,14 +29,15 @@ function failure(code) {
 }
 
 /**
- * Whether a forecast holds hours of a reading: its series is a non-empty list.
+ * Whether a forecast holds a reading: hours of it (its series a non-empty list), or a number for
+ * a value of the moment (the humidity now).
  * @param {Object} forecast A provider.
- * @param {string} id A READINGS id whose key is an hourly series.
+ * @param {string} id A READINGS id.
  * @returns {boolean}
  */
-function holdsHours(forecast, id) {
-    var series = forecast[providerReadings.keyOf(id)];
-    return Array.isArray(series) && series.length > 0;
+function holdsReading(forecast, id) {
+    var value = forecast[providerReadings.keyOf(id)];
+    return Array.isArray(value) ? value.length > 0 : typeof value === 'number' && isFinite(value);
 }
 
 /**
@@ -47,18 +48,21 @@ function holdsHours(forecast, id) {
  * @returns {boolean}
  */
 function fillHolds(anchor, step) {
-    return step.readings.some(function (id) { return holdsHours(anchor, id); });
+    return step.readings.some(function (id) { return holdsReading(anchor, id); });
 }
 
 /**
- * A fill's request through its port: it clears the fill's readings on the anchor first, so what
- * the anchor holds afterwards is the fill's alone, and it always calls back.
+ * A fill's request through its port: it clears the fill's readings on the anchor first (an hourly
+ * series to none, a value of the moment to null), so what the anchor holds afterwards is the
+ * fill's alone, and it always calls back.
  * @param {function(Object, Object, number, number, string[], Function): void} call Asks the port.
  * @returns {function(Object, Object, Object, number, number, boolean, Function): void} A run.
  */
 function fillRun(call) {
     return function (ports, step, anchor, lat, lon, force, done) {
-        providerReadings.keysOf(step.readings).forEach(function (key) { anchor[key] = []; });
+        providerReadings.keysOf(step.readings).forEach(function (key) {
+            anchor[key] = forecastModel.HOURLY_KEYS.indexOf(key) !== -1 ? [] : null;
+        });
         call(ports, anchor, lat, lon, step.readings, function () { done(null); });
     };
 }

@@ -99,6 +99,14 @@ test('a bake with no sun and moon slot reads no place and has no sky turn', () =
   assert.equal(unseen.turn, null);
 });
 
+test('Today\'s high and low turns at midnight, to the new day\'s pair; it reads no place', () => {
+  const bar = { statusTopLeft: 'highLow', statusTopMid: 'city', statusTopRight: 'temp' };
+  const got = bakeInBerlin(bar, 'basalt', BERLIN, 20);
+  assert.equal(got.turn, '00:00:00');
+  assert.equal(got.reads, 0);
+  assert.equal(bakeInBerlin(bar, 'aplite', BERLIN, 20).turn, null, 'aplite has no such slot');
+});
+
 test('aplite has neither Day length nor the Moon phase, and Sunrise/sunset shows the forecast\'s: nothing turns', () => {
   const got = bakeInBerlin(WATCH_BAR, 'aplite', BERLIN);
   assert.deepEqual(got.slots.map((s) => s.kind), [TEXT, catalog.KINDS.EMPTY, catalog.KINDS.EMPTY]);

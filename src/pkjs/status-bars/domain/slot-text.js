@@ -150,17 +150,34 @@
      * Today's high and low (the Today's high and low slot), high first, a degree on each while
      * the pair fits the slot ('21°/11°', 9 bytes: the middle slot's room, or an edge slot's for
      * a short pair like '8°/2°'), else bare ('21/11'). It has no Show unit toggle: the degrees
-     * tell the pair from the Temperature slot's '12|10' wherever they fit. On the watch, a
-     * slot short of room drops the last degree (status_short_text.h): '21°/11'.
+     * tell the pair from the Temperature slot's '12|10' wherever they fit.
+     * Where the slot holds both, the bare pair rides after catalog.ALT_SEP as its short form,
+     * which the watch swaps in where the row would cut the pair or On demand needs the room
+     * (status_line.h STATUS_TEXT_ALT_SEP): '21°/11°' then '21/11', both degrees gone. Only the
+     * middle slot has the bytes, and only a short form the watch has room for
+     * (CAPS.ALT_TEXT_MAX: not '-5/-12'); without one the watch drops the last degree
+     * (status_short_text.h): '-5°/-12'.
+     * Tomorrow's pair (`nextDay`: a bake that shows until after midnight, status-lines.js
+     * highLowPair) takes the day-max slots' default next-day mark, '»21°/11°', in the same
+     * forms; a pair too long for the mark even bare (an edge slot's '»-12/-20') shows bare.
      * @param {string} high The formatted high (formatTemp).
      * @param {string} low The formatted low (formatTemp).
      * @param {number} [cap] The slot's byte cap; defaults to the narrow edge cap.
-     * @returns {string} e.g. '21°/11°', '-12/-20'
+     * @param {boolean} [nextDay] Whether the pair is tomorrow's.
+     * @returns {string} e.g. '21°/11°' + ALT_SEP + '21/11', '-12/-20', '»18°/6°'
      */
-    function highLowText(high, low, cap) {
+    function highLowText(high, low, cap, nextDay) {
         var limit = typeof cap === 'number' ? cap : catalog.CAPS.EDGE_TEXT_MAX;
-        var degrees = high + DEGREE + '/' + low + DEGREE;
-        return utf8.byteLength(degrees) <= limit ? degrees : high + '/' + low;
+        var bare = high + '/' + low;
+        var full = high + DEGREE + '/' + low + DEGREE;
+        if (nextDay) {
+            bare = statusPair.markNextDay(bare);
+            full = statusPair.markNextDay(full);
+        }
+        var both = full + catalog.ALT_SEP + bare;
+        if (utf8.byteLength(bare) <= catalog.CAPS.ALT_TEXT_MAX && utf8.byteLength(both) <= limit) { return both; }
+        if (utf8.byteLength(full) <= limit) { return full; }
+        return utf8.byteLength(bare) <= limit ? bare : high + '/' + low;
     }
 
     /**

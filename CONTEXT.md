@@ -433,23 +433,27 @@ _Avoid_: abbreviation.
 **Bold values**:
 The one setting over every Bold row, the first card on the Status bars tab and on the Alerts tab
 (`level-rows-schema.js` boldValuesSection; one setting, `statusBoldAll`): Off, Each (the default)
-or All. Each leaves every slot and alert to its own Bold row: a slot's in its dialog, a weather
-alert's the same as its slot's (one ladder bolds both), and the rain, Battery and countdown alerts'
-their own. All prints every slot and alert in heavier text, Off none, but a danger level or a
+or All. Each leaves every slot and alert to the Bold row in its dialog: a weather alert's is its
+slot's (one ladder bolds both), and the rain, Battery and countdown alerts have their own. All
+prints every slot and alert in heavier text, Off none, but a danger level or a
 reached goal; both mute the Bold rows and change none of them (`status-thresholds.js` printsBold,
 `status-wire.js` buildSettingsBlob). The watch reads no Bold values: the phone sends each bit as it
 decides. Not on aplite.
 _Avoid_: master bold, Per slot (its old label), All status bars (its old card).
 
-**Shared Bold (status slot)**:
-The Bold row a slot kind shares with the items that take it (`status-line-catalog.js` boldKind,
-boldSharers). The watch picks a text slot's Bold by its glyph (`status_threshold.c`), so an item
-with no Bold of its own takes the Bold of the kind its glyph belongs to: Day length and the Moon
-phase take Sunrise/sunset's, Today's high and low the Temperature's (the thermometer), Humidity the
-Dew point's (the droplets), and the Chance of precipitation, the Precipitation amount and the Cloud
-cover the Weather condition's (its rain cloud and cloud). The row sits in each of their dialogs,
-one setting, and its hint names every slot it applies to. Not on aplite.
-_Avoid_: linked bold, bold group.
+**Bold row**:
+The Bold setting at the end of a status slot's or an alert's dialog: whether its text prints in
+bold. Bold values Off and All mute every Bold row.
+
+Some slots share one: a slot kind's, with the items that take its Bold (`status-line-catalog.js`
+boldKind, boldSharers). The watch picks a text slot's Bold by its glyph (`status_threshold.c`), so
+an item with no Bold of its own takes the Bold of the kind its glyph belongs to: Day length and the
+Moon phase take Sunrise/sunset's, Today's high and low the Temperature's (the thermometer), Humidity
+the Dew point's (the droplets), and the Chance of precipitation, the Precipitation amount and the
+Cloud cover the Weather condition's (its rain cloud and cloud). The row sits in each of their
+dialogs, one setting, and its hint names every slot it applies to (`schema.js` sharedBoldRow). Not
+on aplite.
+_Avoid_: shared Bold, linked bold, bold group.
 
 **Sun and moon slots**:
 The status slots the phone works out from the clock and the place, with no weather fetch
@@ -562,8 +566,9 @@ A reading's forecast for today's hours already begun, kept on the phone across f
 per reading, for one feed around one place (`src/pkjs/weather/domain/day-peaks.js`). UV's,
 the wind's, the gusts' and AQI's tell a slot's day max whether today's peak is ahead, running
 or behind. The temperature's gives today's high and low the hours the forecast no longer
-holds; a missing hour (install day, a move) narrows the range to the hours known. Each is kept
-only while a slot shows it or its alert is placed.
+holds, and the temperatures seen now today; it is the place's, whatever feed brought it, and a
+commute keeps it. A missing hour (install day, a trip) narrows the range to the hours known.
+Each is kept only while a slot shows it or its alert is placed.
 _Avoid_: history, past weather.
 
 **Graph style**:
@@ -631,13 +636,14 @@ the instance. An adapter only maps; only adopt decides.
 _Avoid_: normalized provider fields, provider instance shape.
 
 **Reading**:
-One of the fifteen parts a forecast is made of, each the mapped key one provider fills: the
-four of the moment (the temperature, the feels-like, the weather condition and the humidity
-now), then the hourly temperature, feels-like, dew point, precipitation chance, precipitation
-amount, wind speed, wind gusts, wind direction, UV, cloud cover and air pressure. Each provider
+One of the fifteen parts a forecast is made of, each the mapped key one provider fills (the cloud
+cover two: its hours and the whole sky's cover now): the four of the moment (the temperature,
+the feels-like, the weather condition and the humidity now), then the hourly temperature,
+feels-like, dew point, chance of precipitation, precipitation amount, wind speed, wind gusts, wind
+direction, UV, cloud cover and air pressure. Each provider
 computes its own feels-like from its own hours. `src/pkjs/weather/domain/provider-readings.js`
 lists them, and per provider which readings it sends (Yandex sends no humidity, dew point, wind
-direction, cloud cover or air pressure; DWD no UV, and no humidity without a station near;
+direction, cloud cover or air pressure; DWD no UV;
 Open-Meteo no precipitation amount with some weather models),
 the setting that holds its key, the area it covers and the requests one fetch makes. Air
 quality, pollen and the rain radar are no readings: each has its own source.
@@ -649,7 +655,7 @@ row under the Provider; `src/pkjs/weather/domain/open-meteo-models.js`): ECMWF I
 default, two other worldwide models, or a national one. It applies only while Open-Meteo is the
 Provider: for a reading pick Open-Meteo answers with the default, and its fills, UV and gusts
 keep their own models. A model's
-precipitation chance is its own, ECMWF's or a coarser model's, and only a model whose chance is
+chance of precipitation is its own, ECMWF's or a coarser model's, and only a model whose chance is
 its own brings a precipitation amount, since an amount beside another model's chance does not
 match it. A model with no chance at all (Météo-France AROME, JMA MSM) takes ECMWF's, asked
 first. A national model blends into a wider one beyond its area, but ČHMÚ ALADIN and MeteoSwiss
@@ -675,9 +681,9 @@ and the rest of the fetch (the sun events, air quality, pollen, the day records,
 reads it. Its own forecast is the first step, and a fetch without it fails; it serves the
 readings it sends, and a reading it lacks is a fill: it comes from Open-Meteo while the watch
 draws it (a drawn reading). The precipitation amount a weather model goes without is never a
-fill, nor is Yandex's humidity: only a reading pick brings it. DWD's UV comes by Open-Meteo's
-UV-only request, Yandex's dew point, wind direction, cloud cover and air pressure by one request
-for all four.
+fill: only a reading pick brings it. DWD's UV comes by Open-Meteo's UV-only request, Yandex's
+humidity now, dew point, wind direction, cloud cover and air pressure by one request for all
+five.
 `src/pkjs/weather/application/fetch-sources.js` runs the steps through the source ports. The
 plan also counts the calls a day it comes to while no provider fails (`callsPerDay`: each
 update's requests, outside the Battery saver's window, and the UV-only fill once its answer
@@ -703,10 +709,10 @@ _Avoid_: Per reading, mixed mode, custom sources, override.
 **Drawn reading**:
 A reading only some screens draw that the watch draws now
 (`src/pkjs/weather/domain/drawn-readings.js`): UV, the dew point, the cloud cover and the air
-pressure on a forecast line the watch draws, in a status slot or as a placed alert, and the
-wind direction as the wind and gust slots' arrow. The fetch asks for UV, and fills a reading
-the provider lacks, only while it is drawn; the Other sources list shows the fills by the same
-rule.
+pressure on a forecast line the watch draws, in a status slot or as a placed alert, the humidity
+now in a Humidity slot, and the wind direction as the wind and gust slots' arrow. The fetch asks
+for UV, fills a reading the provider lacks and asks a reading pick for one, only while it is
+drawn; the Other sources list shows the fills by the same rule.
 _Avoid_: wanted reading, used metric.
 
 **Source ports**:

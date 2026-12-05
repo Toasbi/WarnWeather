@@ -214,6 +214,7 @@ function pickCurrent(steadmanF, apiFeels) {
 }
 
 module.exports = {
+    isFiniteNumber: isFiniteNumber,
     FORMULA_PROVIDER: FORMULA_PROVIDER,
     FORMULA_STEADMAN: FORMULA_STEADMAN,
     feelsLikeF: feelsLikeF,

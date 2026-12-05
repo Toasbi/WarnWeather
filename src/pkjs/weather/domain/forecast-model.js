@@ -13,6 +13,7 @@ var dayPeaks = require('./day-peaks.js');
 var feelsLike = require('./feels-like.js');
 var hourlyWindow = require('./hourly-window.js');
 var condition = require('./condition.js');
+var isFiniteNumber = feelsLike.isFiniteNumber;
 
 // The series that become wire trends (forecast-series.js): the hours a payload carries
 // are the fewest any of them holds (payloadEntries). windDirTrend and aqiTrend feed
@@ -50,8 +51,10 @@ function buildPayload(forecast, nowEpoch) {
     var temps = forecast.tempTrend.slice(0, numEntries).map(function(temperature) {
         return Math.round(temperature);
     });
+    // An hour without a chance (Met.no outside the Nordics) draws as 0; the Chance of
+    // precipitation slot reads CURRENT_RAIN_CHANCE, which keeps it unknown.
     var precips = forecast.precipTrend.slice(0, numEntries).map(function(probability) {
-        return Math.round(probability * 100);
+        return isFiniteNumber(probability) ? Math.round(probability * 100) : 0;
     });
     var rains = scaleTrendToBytes(forecast.rainTrend, numEntries, 10); // mm/h ×10 (tenths)
     var winds = scaleTrendToBytes(forecast.windTrend, numEntries, 1);  // km/h integers
@@ -131,6 +134,16 @@ function buildPayload(forecast, nowEpoch) {
     if (typeof forecast.currentHumidity === 'number') {
         payload.CURRENT_HUMIDITY = forecast.currentHumidity; // relative humidity, %
     }
+    // This hour's chance and amount of precipitation and cloud cover, each null when the
+    // Provider sent none: what their slots print, apart from the series the graph draws, so
+    // the status snapshot keeps three numbers (status-rebake.js) and the bake reads nothing
+    // applyForecastSeries removes. Transient PKJS-only, removed like the condition.
+    payload.CURRENT_RAIN_CHANCE = isFiniteNumber(forecast.precipTrend[0])
+        ? Math.round(forecast.precipTrend[0] * 100) : null; // %, PRECIP_TREND_UINT8's rounding
+    payload.CURRENT_RAIN_AMOUNT = rains.length ? rains[0] : null; // tenths of a mm, RAIN_TREND_UINT8's
+    // The whole sky's cover now, %: not the graph's first hour, which counts thin high cloud
+    // at half (cloud-cover.js).
+    payload.CURRENT_CLOUD = isFiniteNumber(forecast.currentCloud) ? forecast.currentCloud : null;
     // Dew point and wind bearing follow the same conditional-emit rule as the
     // feels-like keys: absent rather than empty, so a provider that does not
     // source them leaves no key to strip. Transient PKJS-only — buildStatusLines
@@ -160,9 +173,11 @@ function buildPayload(forecast, nowEpoch) {
  *            stays off, the dew slot shows '--', the wind slots draw no arrow).
  *   feels  — apparent temperature plus the inputs the feelsFormula resolvers
  *            need (humidity + wind); only feelsTrend/currentFeels are stored.
- *   humidity — the relative humidity now, in percent (the Humidity slot); the
- *            feelsFormula resolvers read it too. null when the response names
- *            none (Yandex's query asks for none).
+ *   numbers — values of the moment: the relative humidity now, in percent (the
+ *            Humidity slot), which the feelsFormula resolvers read too, and the
+ *            cloud cover now, the whole sky's in percent (the Cloud cover slot).
+ *            Each null when the response names none (Yandex's query asks for
+ *            neither).
  *   uv     — the UV series, adopted only when options.fetchUv is on.
  *   condition — the weather condition now (a condition.js id), read off the
  *            moment currentTemp describes; null when the response names none.
@@ -171,14 +186,14 @@ function buildPayload(forecast, nowEpoch) {
  *            in place of SunCalc's; null when the response names none.
  */
 // The feels-like resolvers' inputs that adoptMapped reads and never keeps. (The humidity
-// now, which they read too, is kept: its own group.)
+// now, which they read too, is kept: one of the numbers.)
 var FEELS_INPUTS = ['humidityTrend', 'currentWindKmh'];
 var MAPPED_KEYS = {
     core: ['tempTrend', 'precipTrend', 'startTime', 'currentTemp'],
     zeroed: ['rainTrend', 'windTrend', 'gustTrend'],
     empty: ['pressureTrend', 'cloudTrend', 'dewTrend', 'windDirTrend'],
     feels: ['feelsTrend', 'currentFeels'].concat(FEELS_INPUTS),
-    humidity: ['currentHumidity'],
+    numbers: ['currentHumidity', 'currentCloud'],
     uv: ['uvTrend'],
     condition: ['currentCondition'],
     sun: ['sunTimes']
@@ -188,7 +203,7 @@ MAPPED_KEYS.all = [].concat(
     MAPPED_KEYS.zeroed,
     MAPPED_KEYS.empty,
     MAPPED_KEYS.feels,
-    MAPPED_KEYS.humidity,
+    MAPPED_KEYS.numbers,
     MAPPED_KEYS.uv,
     MAPPED_KEYS.condition,
     MAPPED_KEYS.sun
@@ -229,7 +244,8 @@ function hasKey(obj, key) {
  *            adapter computed Steadman itself, or its API sources no humidity),
  *            with currentFeels copied when present, null when not.
  *            Else feelsTrend [], currentFeels null.
- *   humidity — a finite number → copied; absent, null or any other value → null.
+ *   numbers — the humidity now and the cloud cover now, values of the moment: a
+ *            finite number → copied; absent, null or any other value → null.
  *   uv     — options.fetchUv on and uvTrend present → copied; else [].
  *   condition — present and a condition.js id → copied; absent, null or any
  *            other value → null.
@@ -295,8 +311,10 @@ function adoptMapped(target, mapped) {
         target.feelsTrend = [];
         target.currentFeels = null;
     }
-    target.currentHumidity = typeof mapped.currentHumidity === 'number' && isFinite(mapped.currentHumidity)
-        ? mapped.currentHumidity : null;
+    for (i = 0; i < keys.numbers.length; i++) {
+        key = keys.numbers[i];
+        target[key] = isFiniteNumber(mapped[key]) ? mapped[key] : null;
+    }
     target.uvTrend = (options.fetchUv && hasKey(mapped, 'uvTrend')) ? mapped.uvTrend : [];
     target.currentCondition = condition.isCondition(mapped.currentCondition) ? mapped.currentCondition : null;
     target.sunTimes = Array.isArray(mapped.sunTimes) ? mapped.sunTimes : null;

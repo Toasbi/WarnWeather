@@ -192,6 +192,14 @@ test('selectedCodes falls back to line defaults for missing keys, over the bars 
   // another watch puts on its screens.
   assert.equal(catalog.selectedCodes({ statusRadarMid: 'wind', healthMode: 'status' }, ENV_APLITE).length, 6,
     'aplite: the Forecast and Watch bars');
+  // Each code as the bake packs it (status-lines.js slotCode): one the watch can't show is
+  // empty, so it fetches nothing.
+  const stored = { statusTopLeft: 'highLow', statusTopMid: 'cloud', statusTopRight: 'hr' };
+  assert.deepEqual(catalog.selectedCodes(stored, ENV_APLITE).slice(3), ['empty', 'empty', 'empty'],
+    'aplite: none of the three');
+  assert.deepEqual(catalog.selectedCodes(stored, ENV_BASALT).slice(6), ['highLow', 'cloud', 'empty'],
+    'basalt: no heart rate');
+  assert.deepEqual(catalog.selectedCodes(stored).slice(6), ['highLow', 'cloud', 'hr'], 'no env: a capable watch');
 });
 
 test('resolveSelection maps invalid/unavailable to empty without touching storage', () => {

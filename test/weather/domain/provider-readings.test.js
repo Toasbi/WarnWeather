@@ -82,7 +82,7 @@ function assertRequests(id, model, withUv) {
 }
 
 test('every key a forecast keeps belongs to exactly one reading; startTime and the sun times to none', () => {
-  const keys = readings.READINGS.map((r) => r.key);
+  const keys = [].concat(...readings.READINGS.map((r) => readings.keysOf(r.id)));
   assert.equal(new Set(keys).size, keys.length, 'no key in two readings');
   assert.deepEqual(keys.slice().sort(),
     forecastModel.ADOPTED_KEYS.filter((k) => k !== 'startTime' && k !== 'sunTimes').sort(),
@@ -94,6 +94,17 @@ test('the values of the moment are the readings whose key holds no hours', () =>
   assert.deepEqual(readings.NOW, ['currentTemp', 'currentFeels', 'condition', 'humidity']);
   readings.READINGS.forEach((r) => {
     assert.equal(Boolean(r.now), forecastModel.HOURLY_KEYS.indexOf(r.key) === -1, r.id);
+  });
+});
+
+test('the cloud cover carries its cover now beside its hours; every other reading is one key', () => {
+  assert.deepEqual(readings.keysOf('cloud'), ['cloudTrend', 'currentCloud']);
+  assert.equal(readings.keyOf('cloud'), 'cloudTrend', 'its hours, which a fill is held to');
+  assert.deepEqual(readings.keysOf(['dew', 'cloud', 'pressure']), ['dewTrend', 'cloudTrend', 'currentCloud',
+    'pressureTrend']);
+  assert.equal(forecastModel.HOURLY_KEYS.indexOf('currentCloud'), -1, 'a value of the moment');
+  readings.READINGS.filter((r) => r.id !== 'cloud').forEach((r) => {
+    assert.deepEqual(readings.keysOf(r.id), [r.key], r.id);
   });
 });
 
