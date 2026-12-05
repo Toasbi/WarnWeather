@@ -327,6 +327,39 @@
         return catalog.MARK_HIGH + high + catalog.MARK_LOW + low;
     }
 
+    // The longest high alone a slot brings as its short form (status_text_marks.h
+    // STATUS_TEXT_HIGH_MAX): tomorrow's '»▲-12°' is 8 bytes.
+    var HIGH_ALONE_MAX = 8;
+
+    /**
+     * Today's high and low's high alone, as the watch reads it off the pair (status_text_marks.h
+     * status_text_high_len, LOCKSTEP): the next-day mark before it if any, the high's mark, its
+     * value (a '-' and its digits, as the phone formats a temperature) and its degree where the
+     * pair has one. The separator, the spaces around it and the low stay out; a custom separator
+     * that starts with a digit reads as part of the high, as it does in the pair itself.
+     * @param {string} text A slot's text.
+     * @returns {string} e.g. '▲21' of '▲21|▼11'; '' for a text without the high's mark.
+     */
+    function highAlone(text) {
+        var at = text.indexOf(catalog.MARK_HIGH);
+        if (at < 0) { return ''; }
+        return text.slice(0, at + 1) + /^-?[0-9]*°?/.exec(text.slice(at + 1))[0];
+    }
+
+    /**
+     * The short form Today's high and low brings (status_text_marks.h status_text_high_alt,
+     * LOCKSTEP): its high alone, where the text holds more than that and it is no longer than
+     * HIGH_ALONE_MAX bytes. The watch swaps it in where the bar would cut the pair's own text
+     * (status_row_layout.h status_row_swap_short_forms, as the date's: preview-watch.js
+     * swapShortForms), and On demand takes it as the pair's last short member.
+     * @param {string} text A slot's text.
+     * @returns {string} '' for none.
+     */
+    function highAloneForm(text) {
+        var high = highAlone(text);
+        return high && high.length < text.length && utf8.byteLength(high) <= HIGH_ALONE_MAX ? high : '';
+    }
+
     /**
      * A day-max slot's text for the numbers wire-units' dayMaxShown picked, in every
      * mode. The next-day mark goes on the peak wherever it shows
@@ -440,6 +473,9 @@
         formatTempPair: formatTempPair,
         formatBatteryPair: formatBatteryPair,
         formatHighLow: formatHighLow,
+        HIGH_ALONE_MAX: HIGH_ALONE_MAX,
+        highAlone: highAlone,
+        highAloneForm: highAloneForm,
         formatPeak: formatPeak,
         mergeAlert: mergeAlert
     };

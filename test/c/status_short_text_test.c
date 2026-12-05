@@ -31,6 +31,9 @@ static void expect_true(const char *name, int cond) {
 
 #define FAMILY(...) ((const char *const[]) { __VA_ARGS__, NULL })
 #define NONE ((const char *const[]) { NULL })
+// Today's high and low's marks (status_line.h STATUS_TEXT_MARK_HIGH and _LOW).
+#define HI "\x11"
+#define LO "\x12"
 
 // The members of one slot's family (v = 1, 2, … up to the first 0), printed as above
 // into got[] (at most `max`); returns how many.
@@ -113,6 +116,82 @@ static void temperature(void) {
     no_family("temp both tight", SLOT_TEXT, STATUS_ICON_TEMP, "12|10");
     no_family("temp both negative", SLOT_TEXT, STATUS_ICON_TEMP, "-12|-10");
     no_family("temp missing", SLOT_TEXT, STATUS_ICON_TEMP, "--");
+}
+
+#if defined(WW_HIGH_LOW)
+// Today's high and low's family as the row hands it over: `full` with the short form
+// status_row.c resolve_slot_text gives it, its high alone (status_text_high_alt), and the wind
+// arrow's `suffix` as given.
+static void high_low_family(const char *name, const char *full, bool suffix,
+                            const char *const *want) {
+    char alt[STATUS_TEXT_HIGH_MAX + 1] = "";
+    status_text_high_alt(full, alt, sizeof(alt));
+    char got[8][48];
+    int n = members_with(SLOT_TEXT, STATUS_ICON_TEMP, full, alt, suffix, false, got, 8);
+    int nwant = 0;
+    while (want[nwant]) { nwant++; }
+    if (n != nwant) {
+        printf("FAIL %s: %d members, want %d\n", name, n, nwant);
+        s_failures++;
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        char label[96];
+        snprintf(label, sizeof(label), "%s [%d]", name, i);
+        expect_str(label, got[i], want[i]);
+    }
+}
+#endif
+
+// Today's high and low (status_text_marks.h), a temperature slot to every reader but the row's
+// triangles. On emery (WW_HIGH_LOW) it brings its high alone as its short form
+// (status_text_high_alt), which its family takes last, not first: after the temperature pair's
+// steps, its spaces and then its unit, so the pair keeps its low wherever the steps make the
+// room; the next-day mark stays. A text that is its high alone already (the row swapped it in,
+// its short form spent) takes the unit step alone. The other watches are never sent the marks,
+// and their rows bring no high alone.
+static void high_and_low(void) {
+#if defined(WW_HIGH_LOW)
+    high_low_family("high low", HI "21|" LO "11", false, FAMILY(HI "21"));
+    high_low_family("high low spaced", HI "21 | " LO "11", false,
+                    FAMILY(HI "21|" LO "11", HI "21"));
+    high_low_family("high low units", HI "21\xC2\xB0 | " LO "11\xC2\xB0", false,
+                    FAMILY(HI "21\xC2\xB0|" LO "11\xC2\xB0", HI "21\xC2\xB0|" LO "11",
+                           HI "21\xC2\xB0"));
+    high_low_family("high low no separator", HI "-12" LO "-20", false, FAMILY(HI "-12"));
+    high_low_family("high low brackets", HI "21 (" LO "11)", false,
+                    FAMILY(HI "21(" LO "11)", HI "21"));
+    high_low_family("high low tomorrow", "\xC2\xBB" HI "-5|" LO "-12", false,
+                    FAMILY("\xC2\xBB" HI "-5"));
+    // No wind arrow to drop: a suffix changes nothing.
+    high_low_family("high low with a suffix", HI "21 | " LO "11", true,
+                    FAMILY(HI "21|" LO "11", HI "21"));
+    no_family("the high alone", SLOT_TEXT, STATUS_ICON_TEMP, HI "21");
+    text_family("the high alone with its unit", STATUS_ICON_TEMP, HI "21\xC2\xB0", FAMILY(HI "21"));
+    text_family("its short form spent", STATUS_ICON_TEMP, HI "21 | " LO "11",
+                FAMILY(HI "21|" LO "11"));
+    char tiny[4];
+    expect_true("high low cap", !status_short_member(SLOT_TEXT, STATUS_ICON_TEMP, HI "21|" LO "11",
+                                                     HI "21", false, false, 1, tiny, sizeof(tiny)));
+    // Its families keep to the bound too (od_variants): the steps, then the high alone.
+    static const char *const PAIRS[] = {
+        HI "21|" LO "11", HI "21 | " LO "11", HI "21\xC2\xB0 | " LO "11\xC2\xB0",
+        "\xC2\xBB" HI "-12\xC2\xB0 | " LO "-20\xC2\xB0", HI "-12" LO "-20", HI "21\xC2\xB0",
+    };
+    for (size_t t = 0; t < sizeof(PAIRS) / sizeof(PAIRS[0]); t++) {
+        char alt[STATUS_TEXT_HIGH_MAX + 1] = "";
+        status_text_high_alt(PAIRS[t], alt, sizeof(alt));
+        for (int c = 0; c < 2; c++) {
+            char out[STATUS_SHORT_CAP];
+            expect_true("high low within the bound",
+                        !status_short_member(SLOT_TEXT, STATUS_ICON_TEMP, PAIRS[t], alt, c != 0,
+                                             false, OD_VARIANTS, out, sizeof(out)));
+        }
+    }
+#else
+    no_family("high low", SLOT_TEXT, STATUS_ICON_TEMP, HI "21|" LO "11");
+    text_family("high low spaced", STATUS_ICON_TEMP, HI "21 | " LO "11", FAMILY(HI "21|" LO "11"));
+#endif
 }
 
 static void wind_and_gusts(void) {
@@ -514,6 +593,11 @@ static void od_variants(void) {
         "10h05", "0h45", "82%", "Sep 2026", "September 2026", "09.2026", "09/2026", "2026-09",
         "07.09.26", "07.09.2026", "7.9.", "7/9/26", "2026-09-07", "7 Sep", "7. Sep 2026",
         "Sep 7, 2026",
+#if defined(WW_HIGH_LOW)
+        // emery: Today's high and low, its high alone last (high_and_low).
+        HI "21|" LO "11", HI "21 | " LO "11", HI "21\xC2\xB0 | " LO "11\xC2\xB0",
+        "\xC2\xBB" HI "-5|" LO "-12", HI "21\xC2\xB0",
+#endif
     };
     const int ntexts = (int)(sizeof(TEXTS) / sizeof(TEXTS[0]));
     const int ncities = (int)(sizeof(CITY_VECTORS) / sizeof(CITY_VECTORS[0]));
@@ -594,6 +678,7 @@ static void condition(void) {
 
 int main(void) {
     temperature();
+    high_and_low();
     wind_and_gusts();
     other_readings();
     live_kinds();

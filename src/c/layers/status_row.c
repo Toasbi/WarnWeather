@@ -412,8 +412,9 @@ static void plugin_value_text(char *buf, size_t cap, const StatusSlotView *slot)
 
 // Materialise one slot's display text, and report the wind-direction sector
 // (0..15, -1 = none) the phone baked into its trailing byte. A short form the phone
-// baked after STATUS_TEXT_ALT_SEP (the weather condition's "PCLDY") goes into `alt`,
-// which is otherwise left empty.
+// baked after STATUS_TEXT_ALT_SEP (the weather condition's "PCLDY") goes into `alt`, and
+// so does the date's and on emery Today's high and low's high alone; it is otherwise left
+// empty.
 //
 // This is the ONE place a slot's text is materialised, which is exactly why the
 // sentinel and the separator are stripped here: shortening the copy at the single
@@ -448,6 +449,11 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
             copy_text(alt, alt_cap, slot->value + full + 1, n - full - 1);
         }
         copy_text(buf, cap, slot->value, full);
+#if defined(WW_HIGH_LOW)
+        // emery: Today's high and low brings its high alone as its short form
+        // (status_text_marks.h status_text_high_alt).
+        if (alt[0] == '\0') { status_text_high_alt(buf, alt, alt_cap); }
+#endif
         return dir;
     } else if (slot->kind == SLOT_PLUGIN_TEXT) {
         plugin_value_text(buf, cap, slot);
@@ -567,9 +573,17 @@ static int slot_health_value(int kind) {
 }
 
 // A slot (status_row_slot.h StatusRowSlot) holds the longer of the two short forms.
+#if defined(WW_HIGH_LOW)
+// emery: and Today's high and low's high alone, the longest of the three.
+_Static_assert(STATUS_ROW_ALT_MAX == STATUS_TEXT_HIGH_MAX && STATUS_TEXT_HIGH_MAX
+               >= (DATE_FORMAT_SHORT_MAX > STATUS_TEXT_ALT_MAX
+                   ? DATE_FORMAT_SHORT_MAX : STATUS_TEXT_ALT_MAX),
+               "a slot's alt holds the condition's, the date's and the high and low's short forms");
+#else
 _Static_assert(STATUS_ROW_ALT_MAX == (DATE_FORMAT_SHORT_MAX > STATUS_TEXT_ALT_MAX
                                       ? DATE_FORMAT_SHORT_MAX : STATUS_TEXT_ALT_MAX),
                "a slot's alt holds the condition's and the date's short forms");
+#endif
 
 // Resolve one slot of an already-loaded pass (load_pass filled `view`). `i` is the
 // slot's position in a draw (0 left, 1 middle, 2 right), after
@@ -926,8 +940,9 @@ static int marked_piece(void *ctx, int mark, const char *run, int x) {
 }
 
 // emery: a slot's text in its box, with a triangle in the slot's `ink` at each of Today's high and
-// low's marks, the high alone where the box is too narrow for the pair (status_marked_fit); any
-// other text as graphics_draw_text draws it, as on every other watch.
+// low's marks (the high alone where the bar is too narrow for the pair came in as the slot's short
+// form, swap_in_short_forms); any other text as graphics_draw_text draws it, as on every other
+// watch.
 static void draw_slot_text(GContext *ctx, const char *text, GFont font, GRect box, int content_h,
                            GColor ink) {
     if (!status_text_has_mark(text)) {
@@ -935,12 +950,8 @@ static void draw_slot_text(GContext *ctx, const char *text, GFont font, GRect bo
                            GTextAlignmentLeft, NULL);
         return;
     }
-    MarkedText t = { NULL, font, box, ink, content_h };
+    MarkedText t = { ctx, font, box, ink, content_h };
     char run[STATUS_ROW_TEXT_MAX + 1];
-    char high[STATUS_TEXT_HIGH_MAX + 1];
-    text = status_marked_fit(text, box.size.w, run, sizeof(run), high, sizeof(high), marked_piece,
-                             &t);
-    t.ctx = ctx;
     status_marked_walk(text, run, sizeof(run), marked_piece, &t);
 }
 #endif
@@ -1013,10 +1024,10 @@ static GRect slot_highlight_box(const StatusRow *row, const StatusSlotPlace *pla
 }
 
 // The short forms the slots brought (the condition's as the phone baked it, the date's as
-// format_status_date formatted it), swapped in where the plain row would cut or hide a text
-// (status_row_layout.h status_row_swap_short_forms has the rule). Judged on the plain
-// layout, before On demand makes room, so the ladder starts from the form the slot draws; a
-// slot that swaps has no short member left (`alt` is spent).
+// format_status_date formatted it, and on emery Today's high and low's high alone), swapped in
+// where the plain row would cut or hide a text (status_row_layout.h status_row_swap_short_forms
+// has the rule). Judged on the plain layout, before On demand makes room, so the ladder starts
+// from the form the slot draws; a slot that swaps has no short member left (`alt` is spent).
 static void swap_in_short_forms(const StatusRow *row, StatusRowSlot slots[STATUS_SLOT_COUNT],
                                 const GFont fonts[2], StatusSlotMeasure m[STATUS_SLOT_COUNT],
                                 StatusSlotPlace plain[STATUS_SLOT_COUNT], int16_t content_w) {
@@ -1027,7 +1038,14 @@ static void swap_in_short_forms(const StatusRow *row, StatusRowSlot slots[STATUS
             ? status_row_text_w(slots[i].alt, fonts[slots[i].look.bold], content_w,
                                 row->bounds.size.h)
             : -1;
+#if defined(WW_HIGH_LOW)
+        // emery: and Today's high and low, which keeps its low wherever its own text fits.
+        if (slots[i].slot.kind == SLOT_LIVE_DATE || status_text_has_mark(slots[i].text)) {
+            own |= (uint8_t)(1u << i);
+        }
+#else
         if (slots[i].slot.kind == SLOT_LIVE_DATE) { own |= (uint8_t)(1u << i); }
+#endif
     }
     uint8_t swapped = status_row_swap_short_forms(content_w, m, alt_w, own, plain);
     for (int i = 0; i < STATUS_SLOT_COUNT; i++) {

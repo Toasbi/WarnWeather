@@ -66,6 +66,23 @@ test('the date slot brings its shorter format as its short form, in the region\'
   assert.deepEqual([city.alt, city.own], ['', false]);
 });
 
+// Today's high and low (the Pebble Time 2's) brings its high alone as its short form
+// (status_text_marks.h status_text_high_alt), which the watch swaps in only where the pair's own
+// text is cut, as the date's (`own`).
+test('Today\'s high and low brings its high alone as its short form, which it takes only where its own text is cut', () => {
+  const emery = { platform: 'emery', highLow: true };
+  const H = catalog.MARK_HIGH, L = catalog.MARK_LOW;
+  const highLow = (S, p) => {
+    const slot = preview.barSlots(Object.assign({ statusTopLeft: 'empty', statusTopMid: 'empty', statusTopRight: 'empty' },
+      S), emery, 'top', false, SEP_7_2026)[p];
+    return [slot.text, slot.alt, slot.own];
+  };
+  assert.deepEqual(highLow({ statusTopMid: 'highLow' }, 1), [H + '21|' + L + '11', H + '21', true]);
+  assert.deepEqual(highLow({ statusTopMid: 'highLow', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true }, 1),
+    [H + '21' + DEG + ' | ' + L + '11' + DEG, H + '21' + DEG, true], 'its degree as the pair has it');
+  assert.deepEqual(highLow({ statusTopLeft: 'highLow' }, 0), [H + '21|' + L + '11', H + '21', true], 'at an edge');
+});
+
 test('the date and week follow today, not a fixed sample', () => {
   const now = new Date();
   assert.equal(preview.sample('date', { dateSlotMonthFormat: 'dots' }, { fullDate: false }),
@@ -404,8 +421,9 @@ test('the three weather slots print their samples as the phone prints the real o
   const emery = { platform: 'emery', highLow: true };
   const S = { statusForecastLeft: 'highLow', statusForecastMid: 'highLow', statusForecastRight: 'rainAmount' };
   assert.deepEqual(preview.barSlots(Object.assign({ highLowSlotUnit: true }, S), emery, 'forecast')
-    .map((c) => [c.text, c.alt]), [[H + '21|' + L + '11', ''], [H + '21' + DEG + '|' + L + '11' + DEG, ''],
-    ['0.2mm', '']], 'each slot at its own room, with no short form');
+    .map((c) => [c.text, c.alt]), [[H + '21|' + L + '11', H + '21'],
+    [H + '21' + DEG + '|' + L + '11' + DEG, H + '21' + DEG], ['0.2mm', '']],
+  'each slot at its own room, the high and low with its high alone as its short form');
   assert.deepEqual(preview.barSlots(S, { platform: 'aplite' }, 'forecast').map((c) => c.code), ['empty', 'empty', 'empty'],
     'not on aplite');
   // Today's high and low only where the watch draws its triangles: the Pebble Time 2.

@@ -420,20 +420,22 @@ one without '.0' (5k, as the Steps slot prints a count), rounded half away from 
 _Avoid_: short form, which is a bar's shorter text (Short form (status slot)).
 
 **Short form (status slot)**:
-The shorter text a slot draws where its bar has no room for its own. Two items have one. The
-weather condition's is its code ("PCLDY" for Partly cloudy), which the phone bakes after the
-name (`status_line.h` STATUS_TEXT_ALT_SEP). The date's is the shorter format of the list its
-format falls back to, which the watch formats with the date (`date_format.h` date_format_slot):
-the month names drop the year ("Nov 2026" to "Nov"), the numeric month and year take the
-two-digit year ("11.2026" to "11.26"), the numeric full dates take the day and month alone
-("21.11.26" and "2026-11-21" to "21.11.") and the written-out date drops its year ("21. Nov
-2026" to "21 Nov"). A format with none shorter has none, and no short form is a bare day. The
-row swaps a short form in before it cuts a text with an ellipsis (`status_row_layout.h`
-status_row_swap_short_forms): a side slot's condition gives way as soon as any text in its row
-is cut, while the date gives way only where its own text is cut, so a side slot's date keeps
-its width as every side slot does. On demand takes the short form as the slot's first short
-member (`status_short_text.h`), and the settings page's pictures swap in the same ones
-(`preview-watch.js` swapShortForms). The Classic's lean row swaps in none: the phone sends it
+The shorter text a slot draws where its bar has no room for its own. Two items have one, and a
+third on the Pebble Time 2. The weather condition's is its code ("PCLDY" for Partly cloudy),
+which the phone bakes after the name (`status_line.h` STATUS_TEXT_ALT_SEP). The date's is the
+shorter format of the list its format falls back to, which the watch formats with the date
+(`date_format.h` date_format_slot): the month names drop the year ("Nov 2026" to "Nov"), the
+numeric month and year take the two-digit year ("11.2026" to "11.26"), the numeric full dates
+take the day and month alone ("21.11.26" and "2026-11-21" to "21.11.") and the written-out date
+drops its year ("21. Nov 2026" to "21 Nov"). A format with none shorter has none, and no short
+form is a bare day. Today's high and low's is its high alone ("▲21"), which the watch reads off
+the pair (`status_text_marks.h` status_text_high_alt). The row swaps a short form in before it
+cuts a text with an ellipsis (`status_row_layout.h` status_row_swap_short_forms): a side slot's
+condition gives way as soon as any text in its row is cut, while the date and the pair give way
+only where their own text is cut, so a side slot's date keeps its width as every side slot does.
+On demand takes the short form as the slot's first short member, and the pair's as its last,
+after the pair without its spaces or its last unit (`status_short_text.h`); the settings page's
+pictures swap in the same ones (`preview-watch.js` swapShortForms). The Classic's lean row swaps in none: the phone sends it
 the condition's code alone, and it cuts the date.
 _Avoid_: abbreviation.
 
@@ -479,10 +481,10 @@ draws a small filled triangle in its place, pointing up before the high and down
 them stands the slot's separator, the bar by default; its Show unit puts the degree after each
 value, off by default. A pair too long for its slot drops its spaces, then its units, then its
 separator (`status-pair.js` formatHighLow), so the units fit only a middle slot. Where the
-Battery saver's window runs past midnight, the slot shows tomorrow's pair, marked with ». It has
-no Short form: where a bar leaves the pair too little room, the watch shows the high alone ("▲8",
-never a cut separator or a cut low), and cuts that only where even it doesn't fit
-(`status_text_marks.h` status_marked_fit). On the Pebble Time 2 alone
+Battery saver's window runs past midnight, the slot shows tomorrow's pair, marked with ». Its
+Short form is its high alone ("▲8"): where a bar leaves the pair too little room, the watch shows
+that, never a cut separator or a cut low, and cuts it only where even it doesn't fit
+(`status_text_marks.h` status_text_high_alt). On the Pebble Time 2 alone
 (`platform.js` isHighLowPlatform; the watch draws the triangles under `WW_HIGH_LOW`): a slot
 stored on another watch shows empty there.
 _Avoid_: high/low, min/max, day range (the payload's TEMP_DAY_RANGE).

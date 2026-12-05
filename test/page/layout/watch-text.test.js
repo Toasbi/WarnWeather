@@ -163,27 +163,14 @@ test('a text with marks draws each run where the pieces before it leave the pen,
   assert.match(m, /fill="#FFFFFF" shape-rendering="crispEdges"/);
 });
 
-test('a pair too wide for its room shows its high alone, as the watch draws it: never a cut separator or a cut low', () => {
-  // status_text_marks_test.c drawing() pins the same steps on the watch's side.
-  const s = HI + '21|' + LO + '11', full = WT.width(18, false, s), step = WT.markShape(18).advance;
-  const high = HI + '21', highW = WT.width(18, false, high);
-  assert.equal(WT.fit(18, false, s, full), s, 'it fits');
-  assert.equal(highW, step + sum('GOTHIC_18', '21'), 'the high alone: its triangle and its value');
-  [full - 1, step + sum('GOTHIC_18', '21|') + step, highW].forEach((room) => {
-    assert.equal(WT.fit(18, false, s, room), high, room + ': the high alone');
-  });
-  const at = (t) => WT.fit(18, false, t, WT.width(18, false, t) - 1);
-  assert.equal(at(HI + '21° | ' + LO + '11°'), HI + '21°', 'its degree as the pair has it, never the spaces');
-  assert.equal(at(HI + '21(' + LO + '11)'), HI + '21', 'brackets');
-  assert.equal(at(HI + '-12' + LO + '-20'), HI + '-12', 'no separator');
-  assert.equal(at(HI + '21-' + LO + '11'), HI + '21', 'a custom hyphen stays out');
-  assert.equal(at('»' + HI + '-5|' + LO + '-12'), '»' + HI + '-5', 'tomorrow\'s keeps its mark');
-  assert.equal(at('12' + LO), '12', 'no high: cut as before, the text ending before the triangle');
-});
-
-test('a text with marks narrower than its high alone is cut where the watch cuts it: at the first piece past the room', () => {
+test('a text with marks too wide for its room is cut where the watch cuts it: at the first piece past the room', () => {
+  // A pair too wide for its room never gets here on the watch: the row swaps its high alone in
+  // first (preview-watch.js swapShortForms, status-pair.js highAloneForm).
   const s = HI + '21|' + LO + '11', full = WT.width(18, false, s), step = WT.markShape(18).advance;
   const highW = WT.width(18, false, HI + '21');
+  assert.equal(WT.fit(18, false, s, full), s, 'it fits');
+  assert.equal(WT.fit(18, false, s, full - 1), HI + '21|' + LO + WT.fit(18, false, '11', sum('GOTHIC_18', '11') - 1),
+    'a pixel short: the pieces before the low\'s value whole, that one cut');
   assert.equal(WT.fit(18, false, s, highW - 1), HI + WT.fit(18, false, '21|', highW - 1 - step),
     'the high\'s value, cut in the room left with the firmware\'s ellipsis');
   // A triangle that doesn't fit gives way to the ellipsis where that fits (status_row.c
@@ -197,6 +184,5 @@ test('a text with marks narrower than its high alone is cut where the watch cuts
   for (let room = full; room >= 0; room--) {
     const cut = WT.fit(18, false, s, room);
     assert.ok(WT.width(18, false, cut) <= room, room + ': every cut fits its room');
-    assert.equal(cut.indexOf(LO), cut === s ? s.indexOf(LO) : -1, room + ': the low shows only with the whole pair');
   }
 });

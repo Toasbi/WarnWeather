@@ -523,6 +523,25 @@ test('high and low: no form ever passes its cap or cuts a value, each mark once'
     }))))));
 });
 
+test('high and low: its short form is its high alone, where the pair holds more than that', () => {
+  // status_text_marks.h status_text_high_alt, the short form the watch swaps in where a bar
+  // would cut the pair's own text (preview-watch.js swapShortForms on the page).
+  const form = pair.highAloneForm;
+  assert.equal(form(H + '21|' + L + '11'), H + '21');
+  assert.equal(form(H + '21' + DEG + ' | ' + L + '11' + DEG), H + '21' + DEG, 'its degree as the pair has it, never the spaces');
+  assert.equal(form(H + '21(' + L + '11)'), H + '21', 'brackets');
+  assert.equal(form(H + '-12' + L + '-20'), H + '-12', 'no separator');
+  assert.equal(form(H + '21-' + L + '11'), H + '21', 'a custom hyphen stays out');
+  assert.equal(form(RAQUO + H + '-5|' + L + '-12'), RAQUO + H + '-5', 'tomorrow\'s keeps its mark');
+  assert.equal(form(RAQUO + H + '-12' + DEG + ' | ' + L + '-20' + DEG), RAQUO + H + '-12' + DEG,
+    'the longest, 8 bytes');
+  assert.equal(bytes(RAQUO + H + '-12' + DEG), pair.HIGH_ALONE_MAX);
+  assert.equal(form(RAQUO + H + '-12345' + L + '1'), '', 'a byte longer: none');
+  assert.equal(form(H + '21'), '', 'the high alone already: none');
+  assert.equal(form('12' + L), '', 'no high: none');
+  assert.equal(form('Berlin'), '', 'no mark: none');
+});
+
 // --- presentation never moves a highlight ------------------------------------------
 
 test('the UV threshold level is blind to the presentation settings', () => {

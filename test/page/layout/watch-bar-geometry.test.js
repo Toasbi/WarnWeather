@@ -122,6 +122,31 @@ test('the bar pictures print the short form where the watch\'s narrower Watch ba
   assert.deepEqual(pw.barLabels(S, env, 'top', null, bars), { left: '42', mid: 'PCLDY', right: 'Berlin' });
 });
 
+// Today's high and low too wide for the room the bar leaves it shows its high alone, as the watch
+// swaps it in before it lays the bar out (status_text_marks.h status_text_high_alt,
+// status_row_layout.h status_row_swap_short_forms): never a cut separator or a cut low.
+test('the bar pictures print Today\'s high and low\'s high alone where the watch swaps it in', () => {
+  const sb = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
+  const env = plat.computeEnv({ platform: 'emery' });
+  const HI = '\u0011', LO = '\u0012';
+  // A fresh install's settings, as picture() draws them.
+  const labels = (over) => {
+    const S = Object.assign(eng.hydrate(schema, {}), over);
+    return pw.barLabels(S, env, 'top', null, sb.barSlots(S, env, 'top', false, new Date(2026, 10, 6)));
+  };
+  const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'condition', conditionSlotLook: 'both' };
+  assert.deepEqual(labels(S), { left: 'Berlin', mid: HI + '21', right: 'PCLDY' },
+    'between the city and the condition: the high alone, the condition its short form');
+  // The picture's Watch bar: its texts on the strip's line, the calendar's below it.
+  const strip = [...picture('emery', S).matchAll(/<text x="\d+" y="17"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+  assert.deepEqual(strip, ['Berlin', '21', 'PCLDY'], 'the picture draws the high alone, never its low or its separator');
+  // Its unit and spaces as the pair has them.
+  const unit = Object.assign({}, S, { statusTopLeft: 'aqi', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true });
+  assert.deepEqual(labels(unit), { left: '42', mid: HI + '21°', right: 'PCLDY' });
+  // With room for it, the pair shows whole.
+  assert.equal(labels(Object.assign({}, unit, { statusTopLeft: 'empty' })).mid, HI + '21° | ' + LO + '11°');
+});
+
 test('the pictures put the Watch bar\'s left slot and right slot where the watch does', () => {
   const rows = watchRows();
   [['basalt', 0, 18], ['emery', 1, 24]].forEach(([platform, f, ch]) => {

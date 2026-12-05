@@ -6,7 +6,9 @@
 // have no triangle, so the row splits the text at its marks: it measures and draws each run of
 // text between them as it draws any text, and fills each triangle row by row, with no GPath and
 // no heap (status_row.c, emery only: WW_HIGH_LOW, the one watch the phone offers the slot on).
-// Where a bar leaves the pair too little room, the row draws its high alone (status_marked_fit).
+// The pair brings its high alone as its short form (status_text_high_alt), which the row swaps in
+// before it lays the bar out where the pair's own text would be cut, and which On demand takes as
+// the pair's last short member (status_short_text.h).
 //
 // Pure and SDK-free, like status_metrics.h, so test/c/status_text_marks_test.c pins the walk and
 // the geometry on the host. LOCKSTEP: the settings page's pictures of the watch draw the same
@@ -120,16 +122,17 @@ static inline int status_marked_walk(const char *text, char *run, size_t cap,
     return x;
 }
 
-// The longest high alone the row keeps (status_text_high_len): the next-day mark (2 bytes), the
-// high's mark, a value such as "-40" and its degree (2 bytes) come to 9.
-#define STATUS_TEXT_HIGH_MAX 15
+// The longest high alone a slot brings as its short form (status_text_high_alt), the room of its
+// short form (status_row_slot.h STATUS_ROW_ALT_MAX): the next-day mark (2 bytes), the high's mark,
+// a value such as "-12" and its degree (2 bytes) come to 8. A longer one brings none.
+#define STATUS_TEXT_HIGH_MAX 8
 
 // How many bytes of `text` make Today's high and low's high alone: the next-day mark before it if
 // any, the high's mark, its value (a '-' and its digits, as the phone formats a temperature) and
 // its degree where the pair has one. 0 for a text without the high's mark. The separator, the
 // spaces around it and the low stay out. A custom separator that starts with a digit reads as
 // part of the high, as it does in the pair itself.
-// LOCKSTEP: src/pkjs/page/layout/watch-text.js highAlone.
+// LOCKSTEP: src/pkjs/status-bars/domain/status-pair.js highAlone.
 static inline size_t status_text_high_len(const char *text) {
     size_t i = 0;
     while (text[i] != '\0' && text[i] != STATUS_TEXT_MARK_HIGH) { i++; }
@@ -141,19 +144,18 @@ static inline size_t status_text_high_len(const char *text) {
     return i;
 }
 
-// What the row draws of a marked text in `room` px (status_row.c draw_slot_text): the text where
-// it fits; else its high alone (status_text_high_len, copied into `high`, `high_cap` bytes) where
-// that fits, so a pair too wide for its room never shows a cut separator or a cut low; else the
-// text, which the draw cuts at its first piece past the room. `measure` answers each piece's width
-// and never ends the walk; `run` (`cap` bytes) is its buffer.
-// LOCKSTEP: src/pkjs/page/layout/watch-text.js fit.
-static inline const char *status_marked_fit(const char *text, int room, char *run, size_t cap,
-                                            char *high, size_t high_cap,
-                                            StatusMarkedPiece measure, void *ctx) {
-    if (status_marked_walk(text, run, cap, measure, ctx) <= room) { return text; }
+// The short form Today's high and low brings: its high alone (status_text_high_len), copied into
+// `alt` (`cap` bytes, its NUL included) where the text holds more than that and it fits. False,
+// `alt` left as it was, for any other text. status_row.c resolve_slot_text fills a slot's short
+// form with it, so a pair too wide for its room shows its high alone, never a cut separator or a
+// cut low: the row swaps it in before it lays the bar out, only where the pair's own text would
+// be cut (status_row_layout.h status_row_swap_short_forms, `own`, as the date's), and lays the
+// bar out again around it.
+// LOCKSTEP: src/pkjs/status-bars/domain/status-pair.js highAloneForm.
+static inline bool status_text_high_alt(const char *text, char *alt, size_t cap) {
     const size_t n = status_text_high_len(text);
-    if (n == 0 || n >= high_cap) { return text; }
-    for (size_t i = 0; i < n; i++) { high[i] = text[i]; }
-    high[n] = '\0';
-    return status_marked_walk(high, run, cap, measure, ctx) <= room ? high : text;
+    if (n == 0 || text[n] == '\0' || n >= cap) { return false; }
+    for (size_t i = 0; i < n; i++) { alt[i] = text[i]; }
+    alt[n] = '\0';
+    return true;
 }
