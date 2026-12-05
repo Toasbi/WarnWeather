@@ -218,8 +218,8 @@ test('mapResponse degrades the last slot, not the fetch, when that bucket is mis
   // Anchor at bucket 24 leaves exactly 24 buckets (a truncated response; the
   // real 72-bucket one needs an anchor of 48, two GMT days stale): every
   // instant is there, only the last
-  // slot's preceding-hour bucket is not. That slot reads dry / no gust; the
-  // fetch still succeeds, as it did before the one-bucket-ahead read.
+  // slot's preceding-hour bucket is not. That slot reads dry / no gust / no
+  // chance; the fetch still succeeds, as it did before the one-bucket-ahead read.
   const out = mapResponse(sampleResponse(), BASE + 24 * 3600);
   assert.notEqual(out, null);
   ['tempTrend', 'precipTrend', 'rainTrend', 'windTrend', 'gustTrend'].forEach((key) => {
@@ -228,7 +228,7 @@ test('mapResponse degrades the last slot, not the fetch, when that bucket is mis
   assert.equal(out.rainTrend[0], 25, 'slot 0 still reads one bucket ahead');
   assert.equal(out.rainTrend[22], 47);
   assert.equal(out.rainTrend[23], 0);
-  assert.equal(out.precipTrend[23], 0);
+  assert.equal(out.precipTrend[23], null, 'no chance: the graph draws 0, the slot --');
   assert.equal(out.gustTrend[23], null, 'no gust → getPayload coerces to 0');
   // A field array shorter than `time` is still short, not padded.
   const short = sampleResponse();
@@ -986,6 +986,17 @@ function chanceResponse(shift) {
   }
   return { hourly: { time: time, precipitation_probability: precipitation_probability } };
 }
+
+test('an hour Open-Meteo sends no chance for is null, not 0: the slot prints --, the graph draws 0', () => {
+  const nowEpoch = BASE + 18 * 3600 + 600;
+  const json = sampleResponse();
+  json.hourly.precipitation_probability[19] = null; // slot 0's hour, 18:00-19:00
+  assert.deepEqual(mapResponse(json, nowEpoch, 24, { model: 'ukmo_seamless' }).precipTrend.slice(0, 3),
+    [null, 0.2, 0.21], 'an hourly chance');
+  json.hourly.precipitation_probability[21] = null; // the 18:00-21:00 block's boundary too
+  assert.deepEqual(mapResponse(json, nowEpoch).precipTrend.slice(0, 4), [null, 0.2, null, 0.24],
+    'ECMWF IFS: a block without its boundary keeps the hour ahead, here none');
+});
 
 test('a model without a chance takes ECMWF\'s, read by its 3-hour block from the same hour on', () => {
   const json = sampleResponse();
