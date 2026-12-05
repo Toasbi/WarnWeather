@@ -114,18 +114,22 @@ test('a tip shows only where its feature can be used', () => {
   assert.equal(pluginValue({ platform: 'basalt' }), false, 'plugins unknown: fail closed');
   assert.equal(pluginValue({ platform: 'aplite', plugins: true }), false, 'aplite has no such slot');
   assert.equal(pluginValue(null), false);
-  // The sun and moon slots and the On demand Moon phase item: every watch but aplite, plugins or
-  // not (the phone works them out), as the slot lists offer the slots and the page shows its
+  // The weather, sun and moon slots and the On demand Moon phase item: every watch but aplite,
+  // plugins or not (the phone bakes them), as the slot lists offer the slots and the page shows its
   // Alerts tab (platform.js isOnDemandPlatform: a watch the page cannot name reads as capable).
   const sky = (env) => shows('skySlots', env);
   const { isOnDemandPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
+  const SLOTS = ['highLow', 'humidity', 'rainChance', 'rainAmount', 'cloud', 'dayLength', 'moon'];
   [{ platform: 'basalt', plugins: false }, { platform: 'chalk' }, { platform: 'diorite' },
     { platform: 'emery', plugins: true }, { platform: 'flint' }, {}].forEach((env) => {
     assert.equal(sky(env), true, JSON.stringify(env));
-    assert.equal(catalog.itemAvailable(catalog.byCode('moon'), null, env), true, 'the slot: ' + JSON.stringify(env));
+    SLOTS.forEach((code) => assert.equal(catalog.itemAvailable(catalog.byCode(code), null, env), true,
+      code + ': ' + JSON.stringify(env)));
     assert.equal(isOnDemandPlatform(env.platform), true, 'the Alerts tab: ' + JSON.stringify(env));
   });
-  assert.equal(sky({ platform: 'aplite', plugins: true }), false, 'aplite has none of the three and no Alerts tab');
+  assert.equal(sky({ platform: 'aplite', plugins: true }), false, 'aplite has none of the slots and no Alerts tab');
+  SLOTS.forEach((code) => assert.equal(catalog.itemAvailable(catalog.byCode(code), null, { platform: 'aplite' }),
+    false, code + ': not on aplite'));
   assert.equal(sky(null), false);
   // The countdowns: where the Alerts tab has its Countdowns card, a watch that shows them (emery for
   // now) with a Pebble app that reads plugins, as the page reads its env (schema-gates.js
@@ -328,26 +332,31 @@ test('the pollen and model tip names the page\'s own words for the slot, the sec
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the sun and moon tip names the slots, the sun\'s Shows and the moon at a bar\'s edge, in the page\'s words', () => {
+test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon at a bar\'s edge, in the page\'s words', () => {
   const tip = featureTips.TIPS.find((t) => t.id === 'skySlots');
   assert.equal(featureTips.allIds()[1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
-  const [moon, dayLength, sun] = ['moon', 'dayLength', 'sun'].map((code) => catalog.byCode(code).label);
-  // The Sun dialog's Shows row names the two Shows the tip points at.
+  assert.equal(tip.title, 'New weather, sun, and moon slots');
+  const label = (code) => catalog.byCode(code).label;
+  const named = (code) => label(code).charAt(0).toLowerCase() + label(code).slice(1);
+  // The slots of their own, as the slot lists name them, the chance and the amount of
+  // precipitation as one.
+  assert.deepEqual([label('rainChance'), label('rainAmount')], ['Chance of precipitation', 'Precipitation amount']);
+  assert.equal(tip.html.indexOf('Status bars can show ' + named('highLow') + ', ' + named('humidity')
+    + ', chance and amount of precipitation, ' + named('cloud') + ', ' + named('moon') + ', and '
+    + named('dayLength') + '.'), 0, tip.html);
+  // The Sun dialog's Shows row names dawn and dusk, which a Sunrise/sunset slot's Edit opens.
   const [showsRow] = nodes((node) => node.messageKey === catalog.sunShowsKey('@'), schema.tabs.find((t) => t.id === 'watch'));
-  const showsLabel = (value) => showsRow.options.find((option) => option[1] === value)[0];
-  assert.ok(tip.html.indexOf('Set a slot to ' + moon + ' or ' + dayLength + ', or set one to ' + sun
-    + ', tap Edit, and select ' + showsLabel('twilight') + ' or ' + showsLabel('both') + '.') !== -1, tip.html);
-  // The Alerts tab's Moon phase row, under its card's header, opens the dialog that places the moon
-  // on a bar's edge.
+  const twilight = showsRow.options.find((option) => option[1] === 'twilight')[0];
+  assert.ok(tip.html.indexOf('For ' + twilight.toLowerCase() + ', set a slot to ' + label('sun') + ' and tap Edit.')
+    !== -1, tip.html);
+  // The Alerts tab's Moon phase row opens the dialog that places the moon on a bar's edge.
   const alertsTab = schema.tabs.find((t) => t.id === 'alerts');
-  const isRow = (node) => node.sheetId === 'odMoon' && !node.sheetOnly;
-  const [card] = nodes((node) => Array.isArray(node.items) && node.items.some(isRow), alertsTab);
-  const header = card.items.slice(0, card.items.findIndex(isRow)).filter((item) => item.type === 'subheader').pop();
-  assert.equal(header.text, 'Sky', 'the Sky card\'s header');
+  assert.equal(nodes((node) => node.sheetId === 'odMoon' && !node.sheetOnly, alertsTab).length, 1,
+    'the Moon phase row is on the Alerts tab');
   const [dialog] = nodes((node) => node.sheetId === 'odMoon' && node.sheetOnly, alertsTab);
   assert.ok(dialog, 'the Moon phase dialog is on the Alerts tab');
-  assert.ok(tip.html.indexOf('To show the moon at a bar\'s edge, on the ' + alertsTab.label + ' tab, open '
-    + dialog.title + ' under ' + header.text + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('For the moon at a bar\'s edge, open ' + dialog.title + ' on the ' + alertsTab.label
+    + ' tab.') !== -1, tip.html);
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');
 });
