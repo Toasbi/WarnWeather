@@ -1,9 +1,9 @@
 // src/pkjs/status-bars/domain/next-event.js
 //
 // The Next event slot (app-slots.js APPS nextEvent): the Pebble app's own Calendar's events, which
-// it sends soonest first, ten at most, each until it ends (the plugin's one instance per upcoming
-// event), filtered by the slot's rows (canvas rounds 42 to 47), one setting for every Next event
-// slot (KEYS):
+// it sends soonest first, the 30 the slot asks for at most (plugin-values.js LIST_MOST), each until
+// it ends (the plugin's one instance per upcoming event), filtered by the slot's rows (canvas rounds
+// 42 to 47), one setting for every Next event slot (KEYS):
 //
 //   Time window     How long before an event starts the slot shows it (WINDOWS: minutes, 'today'
 //                   until midnight, 'any'); the slot stays empty until one is in it.

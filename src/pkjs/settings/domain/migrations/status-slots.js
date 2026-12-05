@@ -353,10 +353,10 @@ function moveAppValuesIntoAppSlots(blob) {
 var RETIRED_SLOT_ITEMS = ['rainChance', 'cloud'];
 
 /**
- * 3.5.0: a slot that holds a retired item (RETIRED_SLOT_ITEMS) is Empty, as the watch already shows
- * it: the bake packs a code the catalog doesn't know as an empty slot (status-line-catalog.js
- * resolveSelection). Without this the settings page would put the slot's default in its place and
- * store it at the next Save.
+ * 3.5.0: a slot that holds a retired item (RETIRED_SLOT_ITEMS) is Empty, as the next bake packs it:
+ * a code the catalog doesn't know bakes as an empty slot (status-line-catalog.js resolveSelection).
+ * Without this the settings page would put the slot's default in its place and store it at the
+ * next Save.
  *
  * No send: the line bakes as it did.
  *

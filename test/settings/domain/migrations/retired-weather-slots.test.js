@@ -1,8 +1,8 @@
 'use strict';
 // 3.5.0's test builds offered the Chance of precipitation and the Cloud cover as slots, which went
 // before the release (the owner, 5 Dec: the radar tells the rain better). A slot that holds one is
-// Empty (migrations/status-slots.js emptyRetiredWeatherSlots), as the watch already shows it: without
-// the move the settings page would put the slot's default in its place at the next Save.
+// Empty (migrations/status-slots.js emptyRetiredWeatherSlots), as the next bake packs it: without the
+// move the settings page would put the slot's default in its place at the next Save.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const statusSlots = require('../../../../src/pkjs/settings/domain/migrations/status-slots.js');
