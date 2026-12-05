@@ -605,6 +605,7 @@ static void resolve_slot(const StatusRow *row, const StatusSlotView *view,
     out->cd_name = COUNTDOWN_NAME_WHOLE;
     out->cd_floor_w = 0;
     out->tail_w = 0;
+    out->tail_floor_w = 0;
 #if defined(WW_ALERT_FLICK)
     out->cd_lead_w = 0;
 #endif
@@ -966,7 +967,8 @@ typedef struct {
 // countdown.h CountdownSetName: slot i's countdown at `name` characters of its name. A stand-in's
 // text and its width, and without its name its floor, which On demand may shorten it to; or the
 // countdown after the slot's text, at the end of its suffix lane: its icon, then its text, after
-// the wind arrow, or after an icon with no text beside it. A countdown a flick shrank has no
+// the wind arrow, or after an icon with no text beside it, and without its name its width there,
+// which On demand may take it to (status_on_demand_slots.h). A countdown a flick shrank has no
 // text: its icon alone at the lane's end, or before the slot's own content, where status_row_draw
 // measured it in already.
 static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
@@ -997,6 +999,7 @@ static void cd_set_name(void *ctx, int i, int name, StatusSlotMeasure *m) {
     const int lead = s->dir >= 0 ? ARROW_H + STATUS_ROW_ICON_TEXT_GAP
         : m->text_w == 0 && m->icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0;
     s->tail_w = status_group_w(icon_w, w, 0);
+    if (name == 0) { s->tail_floor_w = s->tail_w; }
     m->suffix_w = (int16_t)(lead + s->tail_w);
 }
 

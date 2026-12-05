@@ -214,3 +214,30 @@ so the message keeps its size:
   window's `until` (`countdown.h` `countdown_anchor`).
 - byte 1 bits 6-7, a fourth slot code no bar has, which the watch refused: After a flick, 0 for a
   countdown that is no big alert, 1 Keep, 2 Icon. The watch refuses 3.
+
+## Amendment, 2026-12-05: a countdown after a text gives its name up before a slot hides
+
+On a bar with an On demand item, a countdown after a slot's text kept its name in every member of
+its slot's family, at the width `countdown_fit` gave it against the plain row, which knows no
+items. Where an item needed that room, the ladder hid a slot, the countdown's own or another one,
+where the countdown without its name would have left room for it: Timer in place of the left
+slot's text and Calendar after the middle slot's lost the middle beside an item on the right, and
+Timer beside one on the left.
+
+- **The name gives way before a slot hides** (`layers/status_on_demand_slots.h`
+  `status_od_nameless`). Where the layout hides a slot the plain row shows while a countdown after
+  a slot's text still shows its name, the countdowns give their names up and the bar is laid out
+  again. Each such slot gets its narrowest member again with the countdown's time alone, after its
+  other members; where its family has no room for one more (the wind pair's three) or ends in the
+  city's elastic name, which stays last, its last member drops the name. The full form keeps it.
+- **Only for a slot it brings back** (`status_od_gains`): the bar keeps the layout again where it
+  shows a slot more and everything the first layout showed (every slot and item, each look as
+  long), and else the first layout, names and all (`status_od_name_back`). With an item on each
+  side, giving the name up can make the ladder show another slot in place of one it showed.
+- **A bar that hides no slot is laid out once**, as before: the name doesn't give way where the
+  ladder only shortens a slot or moves the middle.
+- `test/c/status_on_demand_test.c` holds the bar above with one item and two, the families around
+  it and a sweep of item widths: a bar lays out as it did unless a slot hid, and then either as it
+  did or with a slot more and nothing less.
+- Image: emery 69,893 B to 70,497 B (+604 B, text). Aplite, basalt, diorite and flint stay byte for
+  byte as they were.

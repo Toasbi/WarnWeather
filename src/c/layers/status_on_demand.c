@@ -8,18 +8,17 @@
 #include <string.h>
 #include "status_on_demand.h"
 #include "../appendix/alert_flick.h"
-#include "../appendix/battery_glyph.h"
 #include "battery_item.h"
 #include "status_highlight.h"
 #include "status_row.h"
 #include "status_row_icons.h"
 #include "c/appendix/status_row_layout.h"
+#include "status_on_demand_slots.h"
 #include "status_sig.h"
 #include "../appendix/config.h"
 #include "../appendix/persist.h"
 #include "../appendix/rain_countdown.h"
 #include "../appendix/snooze.h"
-#include "../appendix/status_short_text.h"
 #include "../appendix/status_threshold.h"
 #include "../appendix/theme.h"
 #include "../services/watch_services.h"
@@ -332,68 +331,6 @@ uint16_t status_on_demand_fold(StatusOnDemandRow *row, uint16_t sig, int bar,
     return sig_fold(sig, s.bytes, (size_t)n);
 }
 
-// One draw's short forms: the three slots' families as the layout takes them, and the
-// one input their members take beside the slot itself, so the member a slot ends up
-// drawing can be derived again. On the draw's stack, used only while a side has an
-// item.
-typedef struct {
-    OdSlotIn in[3];
-    bool charging;   // the watch is charging: the battery glyph keeps its bolt lane
-} Families;
-
-// Member `v` of slot `slot`'s short family into `buf` (status_short_member: the short form
-// it brought, else the ones its text derives). Its flags, 0 for none. `suffix`: the slot's
-// full form draws the wind arrow (its suffix lane is wider than the countdown after its text).
-static uint8_t family_member(const Families *f, const StatusRowSlot *slot, bool suffix,
-                             uint8_t v, char *buf) {
-    return status_short_member(slot->slot.kind, slot->slot.icon, slot->text, slot->alt, suffix,
-                               f->charging, v, buf, STATUS_SHORT_CAP);
-}
-
-// Slot i's short family (status_short_text.h), measured into f->in[i]: member v sits
-// at m[v], the full measure with its own text width, without the suffix (the wind
-// arrow) or the battery glyph's bolt lane where it drops them, and the elastic city's
-// floor ("Fra…") is measured too. m[] holds the full form and OD_VARIANTS - 1
-// members, as many as any family has (test/c/status_short_text_test.c holds every
-// kind to that). Run only once a side has an item to show, so a quiet bar measures
-// nothing extra.
-static void measure_family(Families *f, int i, const StatusRowSlot *slot,
-                           const StatusSlotMeasure *full, const StatusOnDemandEnv *env,
-                           int16_t content_w) {
-    OdSlotIn *in = &f->in[i];
-    memset(in, 0, sizeof(*in));
-    in->m[0] = *full;
-    if (!full->present) { return; }
-#if defined(WW_COUNTDOWNS)
-    // A countdown alert that stands in for the slot: its name gives way, down to none, and
-    // status_row.c writes it at the width the layout leaves.
-    if (slot->cd_floor_w > 0) {
-        in->m[1] = *full;
-        in->floor_w = slot->cd_floor_w;
-        in->n = 2;
-        return;
-    }
-#endif
-    const int16_t h = env->band.size.h;
-    const GFont font = env->fonts[slot->look.bold];   // the slot's, as the row draws it
-    char buf[STATUS_SHORT_CAP];
-    uint8_t v = 1;
-    while (v < OD_VARIANTS) {
-        uint8_t flags = family_member(f, slot, full->suffix_w > STATUS_ROW_TAIL_W(slot), v, buf);
-        if (!flags) { break; }
-        StatusSlotMeasure m = *full;
-        m.text_w = status_row_text_w(buf, font, content_w, h);
-        // The wind arrow goes; a countdown after the text stays.
-        if (flags & SST_NO_SUFFIX) { m.suffix_w = STATUS_ROW_TAIL_W(slot); }
-        if (flags & SST_NO_LANE) { m.icon_w = (int16_t)(m.icon_w - BATTERY_BOLT_LANE_W); }
-        if ((flags & SST_ELASTIC) && status_short_floor(slot->text, buf, sizeof(buf))) {
-            in->floor_w = status_row_text_w(buf, font, content_w, h);
-        }
-        in->m[v++] = m;
-    }
-    in->n = v;
-}
-
 void status_on_demand_collect(const StatusOnDemandRow *row, StatusOnDemandPass *pass,
                               int bar, const uint8_t blob[THRESH_SCRATCH_BYTES], int levels) {
     if (row->assigned && bar >= 0) {
@@ -444,9 +381,9 @@ void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
         return;
     }
     // The slots' short forms, measured now that a side has something to show.
-    Families f;
+    StatusOdFamilies f;
     f.charging = s->charging;
-    for (int i = 0; i < 3; i++) { measure_family(&f, i, &slots[i], &m[i], env, content_w); }
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], env, content_w); }
     // A rain alert that replaces its side's slot: that slot is laid out as empty, so it
     // does not show and the side's items start at the edge. A countdown's slot stays.
     if (s->rain_replaces) {
@@ -462,20 +399,27 @@ void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
         if (od_slot_shows_battery(slots[i].slot.kind)) { battery_slots |= (uint8_t)(1 << i); }
     }
     od_layout(content_w, f.in, pass->sides, bleed, battery_slots, &pass->layout);
+#if defined(WW_COUNTDOWNS)
+    // emery: and again where the countdowns after the slots' texts give their names up for a slot
+    // the layout hid (status_od_nameless), kept where that gains a slot.
+    if (status_od_nameless(&f, slots, &pass->layout, content_w)) {
+        OdLayout again;
+        od_layout(content_w, f.in, pass->sides, bleed, battery_slots, &again);
+        if (status_od_gains(&pass->layout, &again)) {
+            pass->layout = again;
+        } else {
+            status_od_name_back(&f, slots);
+        }
+    }
+#endif
     // Each slot draws the member the layout picked: its measure (the boxes and the
-    // paint read it) and its text, derived again as measure_family() derived it and
+    // paint read it) and its text, derived again as status_od_family() derived it and
     // written over the full one.
     for (int i = 0; i < 3; i++) {
         places[i] = pass->layout.place[i];
         uint8_t v = pass->layout.variant[i];
         if (v == 0 || v >= f.in[i].n) { continue; }
-        char buf[STATUS_SHORT_CAP];
-        _Static_assert(sizeof(buf) <= sizeof(slots[i].text), "a member fits the slot's text");
-        if (family_member(&f, &slots[i], f.in[i].m[0].suffix_w > STATUS_ROW_TAIL_W(&slots[i]),
-                          v, buf)) {
-            strcpy(slots[i].text, buf);
-        }
-        m[i] = f.in[i].m[v];
+        status_od_take(&f, i, v, &slots[i], &m[i]);
     }
     pass->any = true;
 }
