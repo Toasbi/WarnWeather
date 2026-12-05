@@ -116,10 +116,12 @@ function readOf(source, list, permissions) {
 /**
  * What the slots that show a source show of its value at an instant, each as a bake sends it at
  * the widest a Plugin value slot is (plugin-value-text.js bakeSlot): its slot text with the value
- * in each token of this source's, and its icon, which turns with a value that is on or off; an app
- * slot what it draws of it at the instant (app-slots.js drawnOf: the Next event picks its event by
- * the time, so what it shows changes as an event's time window opens, as it starts and ends, and at
- * midnight, each a change a tick's look owes the watch). A value grown too old for a slot shows nothing
+ * in each token of this source's, the values of its other sources as their lanes keep them
+ * (laneValue), and its icon, which turns with a value that is on or off; an app slot what it draws
+ * of them at the instant (app-slots.js drawnOf: the Next event picks its event by the time, so what
+ * it shows changes as an event's time window opens, as it starts and ends, and at midnight, and the
+ * Tide's next of either tide moves on to the other as one passes, each a change a tick's look owes
+ * the watch). A value grown too old for a slot shows nothing
  * there (plugin-values.js shownFrom), and a moment prints its day once it is on another
  * (slot-text.js momentText). Never logged: it is another app's data.
  * @param {?Object} value The value kept, or null.
@@ -134,8 +136,8 @@ function shownSlots(value, slots, settings, nowMs) {
     var shown = slots.map(function (slot) {
         var model = appSlots.slotOf(settings, slot.slotKey);
         var drawn = appSlots.drawnOf(model, appSlots.readsOf(settings, slot.slotKey, model).map(function (read) {
-            return read.source && read.source.key === slot.source.key
-                ? pluginValues.shownFrom(value, read.source, read.every, nowMs) : null;
+            var kept = !read.source ? null : read.source.key === slot.source.key ? value : laneValue(read.source.key);
+            return kept ? pluginValues.shownFrom(kept, read.source, read.every, nowMs) : null;
         }), settings, nowMs);
         return drawn.readings.some(Boolean)
             ? pluginText.bakeSlot(drawn.slot, drawn.readings, catalog.CAPS.MID_TEXT_MAX, settings, nowMs) : null;
@@ -156,6 +158,15 @@ function sameShown(a, b) {
 // how often, and what it shows (laneSpec). Every change of the settings or the complications is
 // a look, and so is every tick (look).
 var lanes = {};
+
+/**
+ * @param {string} key A source's key (plugin-values.js sourceOf).
+ * @returns {?Object} The value its lane keeps (plugin-read-schedule.js value), as a bake reads it
+ *   (bakeFacts); null where no lane reads it.
+ */
+function laneValue(key) {
+    return Object.prototype.hasOwnProperty.call(lanes, key) ? lanes[key].schedule.value() : null;
+}
 // init's options: the environment every lane's schedule is handed.
 var deps = null;
 // The reads the lanes made at a look or an answer ({request, done, item}, in the order they
@@ -574,9 +585,7 @@ function init(options) {
 function bakeFacts() {
     return {
         available: available(),
-        valueOf: function (source) {
-            return Object.prototype.hasOwnProperty.call(lanes, source.key) ? lanes[source.key].schedule.value() : null;
-        }
+        valueOf: function (source) { return laneValue(source.key); }
     };
 }
 

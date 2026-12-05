@@ -11,7 +11,10 @@
 // app's card says where to get it, and the rest goes (when resolver 'appSlotMissing'). An app with
 // rows of its own has them after its card (ROWS: the Next event's Time window, While it's on,
 // Calendars and All-day events), each a page-only row of the slot whose change sets one setting for
-// every slot of the app, which a section never opened keeps (nextEventKeys).
+// every slot of the app, which a section never opened keeps (nextEventKeys). An app whose dialog
+// picks what the slot shows in two steps (app-slots.js APPS lead: the Tide's Next) has its lead row
+// in its card, before Show: a page-only row too, which writes the slot's text and values. An app
+// read without an Updates card (APPS updates false: the Tide) has none.
 //
 // One dialog for each app that each slot opens for itself (the engine's sheetArgs,
 // config-ui/lib/schema-walk.js), as the Plugin value's: '@' is the slot. Its words are the page's
@@ -47,14 +50,38 @@ function appDialog(sheetOf, code) {
     var items;
     var dialog;
     bold[0].more = true;
-    items = gates.alsoWhen(pluginValueSchema.cardItems().slice(0, 2), there).concat([
-        {type: 'subheader', text: item.label},
-        {type: 'block', block: 'appSlotCard', blockArgs: slot}
-    ], gates.alsoWhen(ROWS[code] ? ROWS[code]() : [], there), gates.alsoWhen(bold, there),
-    app.every ? gates.alsoWhen(updatesCard(slot, app.every), there) : []);
+    items = gates.alsoWhen(pluginValueSchema.cardItems().slice(0, 2), there).concat(
+        [{type: 'subheader', text: item.label}],
+        gates.alsoWhen(app.lead ? [leadRow(slot, app.lead)] : [], there),
+        [{type: 'block', block: 'appSlotCard', blockArgs: slot}],
+        gates.alsoWhen(ROWS[code] ? ROWS[code]() : [], there), gates.alsoWhen(bold, there),
+        app.every && app.updates !== false ? gates.alsoWhen(updatesCard(slot, app.every), there) : []);
     dialog = sheetOf(item.sheet, item.label, items, catalog.editSheet(code));
     dialog.sheetArgs = catalog.everySlotKey();
     return dialog;
+}
+
+/**
+ * An app's lead row (app-slots.js APPS lead: the Tide's Next), in its card before Show: a page-only
+ * row that app-slots-page.js fills at every render with the choice the slot shows (app-slots.js
+ * leadOf), and whose change writes the slot's text and values (appSlotLeadPicked). Its choices are
+ * the app's (appSlotLeadOptions).
+ * @param {{slotKey: string}} slot The dialog's slot, as written ('@').
+ * @param {{label: string, choices: Array<{id: string}>}} lead The app's lead row.
+ * @returns {Object} The row.
+ */
+function leadRow(slot, lead) {
+    return {
+        type: 'select',
+        uiOnly: true,
+        messageKey: '@AppSlotLead',
+        label: lead.label,
+        defaultValue: lead.choices[0].id,
+        optionsFrom: {resolver: 'appSlotLeadOptions', args: slot},
+        hintFrom: {resolver: 'appSlotLeadHint', args: slot},
+        onChange: 'appSlotLeadPicked',
+        onChangeArgs: slot
+    };
 }
 
 /**

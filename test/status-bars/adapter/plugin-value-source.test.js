@@ -1729,3 +1729,47 @@ test('the Next event slot is baked again with no update as an event\'s window op
   assert.equal(midOnWatch(h), 'Early 8h00\'', 'at midnight, its day');
   assert.ok(h.sends.length > sent);
 });
+
+// --- the Tide slot (tide.js): the next of either tide, which moves on as each passes ----------------
+
+const TIDE = require('../../../src/pkjs/status-bars/domain/tide.js').TIDE;
+
+/**
+ * Tide's answer: its spot's next high and low water.
+ * @param {number} high When the next high water is. @param {number} low When the next low water is.
+ * @returns {Object} The envelope.
+ */
+function tidesAnswer(high, low) {
+  const at = (ms) => ({ timestamp: { value: ms / 1000 } });
+  return { pluginUuid: TIDE, instances: [{ instanceId: '0', properties: { next_high: at(high), next_low: at(low) } }] };
+}
+
+test('a Tide slot reads both tides in one read, every 6 hours, and moves on to the other as one passes, without a read', () => {
+  logged.length = 0;
+  const h = boot({ settings: { statusTopMid: 'tide' } });
+  assert.equal(h.pebble.subs.length, 1, 'one read for both');
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.category, h.pebble.subs[0].request.item],
+    [TIDE, 'tide', 'spot']);
+  assert.deepEqual(h.pebble.subs[0].request.properties.slice().sort(), ['name', 'next_high', 'next_low'],
+    'and the names, which the phone reads where it cannot tell how many spots Tide serves');
+  h.pebble.subs[0].push(tidesAnswer(NOON + 132 * MIN, NOON + 500 * MIN));
+  minute();
+  assert.equal(midOnWatch(h), 'High 2h12\'', 'the high water comes first');
+  h.clock = NOON + 132 * MIN;
+  minute();
+  assert.equal(midOnWatch(h), 'High now');
+  const reads = h.pebble.subs.length;
+  h.clock = NOON + 133 * MIN;
+  pluginValueSource.onTick();
+  assert.equal(h.pebble.subs.length, reads + 1, 'Tide is read again a minute after the tide');
+  statusRebake.onTick(false);
+  assert.equal(midOnWatch(h), 'Low 6h07\'', 'the low water, before Tide answers');
+  h.pebble.subs[reads].fail('TIMEOUT');
+  h.clock = NOON + 140 * MIN;
+  minute();
+  assert.equal(midOnWatch(h), 'Low 6h00\'', 'and while it does not');
+  h.clock = NOON + 6 * HOUR + 140 * MIN;
+  minute();
+  assert.ok(h.pebble.subs.length > reads + 1, 'read again');
+  assert.equal(logged.filter((line) => /High|Low/.test(line)).length, 0, 'never logged');
+});

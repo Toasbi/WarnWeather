@@ -21,7 +21,12 @@
 // it's on, Calendars, All-day events), each one setting for every Next event slot (next-event.js
 // KEYS). An app the Pebble app has built in (the Calendar) is always there; one that reads its
 // item's whole list is read whole (app-slots.js listSourceOf), and its chips show each choice with
-// the readings the app picks for them (app-slots.js APPS sample: the event still to start).
+// the readings the app picks for them (app-slots.js APPS sample: the event still to start). An app
+// whose dialog picks what the slot shows in two steps (app-slots.js APPS lead: the Tide's Next) has
+// its lead row before Show, page-only: it shows the slot's choice (app-slots.js leadOf), the Show
+// row offers that choice's (showsIn), and a pick of it writes the slot's text and values
+// (leadPicked). Each chip is the slot as the watch draws it (app-slots.js drawnOf: the Tide's next
+// of either tide shows the one that comes first).
 //
 // The words of every app's card are here, written once with the app's name for APP: they ride the
 // page's URL (test/settings/adapter/settings-url-budget.test.js). Another app's data (an entry's
@@ -46,9 +51,10 @@
     var pvPage = node ? require('./plugin-value-page.js') : window.PluginValuePage;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
 
-    // Each slot's page-only Updates row ('statusTopMidAppSlotUpdates'; app-slots-schema.js writes
-    // the same part).
+    // Each slot's page-only Updates row ('statusTopMidAppSlotUpdates') and lead row
+    // ('statusTopMidAppSlotLead'; app-slots-schema.js writes the same parts).
     var UPDATES_PART = 'AppSlotUpdates';
+    var LEAD_PART = 'AppSlotLead';
     // The actions the card's taps run, each with the slot, '/' and what it picks (value-cards.js
     // actAttrs).
     var ACTS = { pickBy: 'appSlotPickBy', read: 'appSlotRead', place: 'appSlotPlace', show: 'appSlotShow',
@@ -81,17 +87,21 @@
     /**
      * Each app's own words, by its slot's item code: what its slot is for, as the note without
      * the app says it (purpose), a sentence after its Updates hint (updates, '' for none), the
-     * value the Decimals hint names (decimals), a sentence after the Show row's hint (show), and
-     * the Show row's hint while nothing it reads gives its chips a reading (none: the next event's).
+     * value the Decimals hint names (decimals), a sentence after the Show row's hint (show), the
+     * Show row's hint while nothing it reads gives its chips a reading (none: the next event's), and
+     * the line under its card, HTML (end: '' for none).
      * @type {Object<string, {purpose: string, updates: string, decimals: string, show: string,
-     *   none: string}>}
+     *   none: string, end: string}>}
      */
     var WORDS = {
+        tide: { purpose: 'To show the next tide here', updates: '', decimals: '', show: '', none: '',
+            end: 'Time until counts down on your watch each minute: <b>2h12\'</b>, <b>25\'</b>, <b>now</b>, then the '
+                + 'next tide. Tide works its times out from your spot and the date, so they\'re estimates.' },
         nextEvent: { purpose: 'To show your next event here', updates: '', decimals: '',
             show: ' A long name is cut, so the time stays whole as it counts down.',
-            none: 'Each choice as your watch shows it, once an event is coming up.' },
+            none: 'Each choice as your watch shows it, once an event is coming up.', end: '' },
         stock: { purpose: 'To show share prices here', updates: 'A price shows as of the last read.',
-            decimals: 'today\'s change', show: '', none: '' }
+            decimals: 'today\'s change', show: '', none: '', end: '' }
     };
 
     // The Next event's rows (app-slots-schema.js nextEventRows; next-event.js): their choices by
@@ -137,7 +147,7 @@
      */
     function wordsOf(code) {
         return Object.prototype.hasOwnProperty.call(WORDS, code) ? WORDS[code]
-            : { purpose: 'To show its values here', updates: '', decimals: 'the value', show: '', none: '' };
+            : { purpose: 'To show its values here', updates: '', decimals: 'the value', show: '', none: '', end: '' };
     }
 
     /**
@@ -298,9 +308,10 @@
     }
 
     /**
-     * The Show row (value-cards.js chipsHtml): a chip for each of the app's choices, each the slot
-     * as the watch writes it with that choice, at the slot's entry and Decimals; by its name while
-     * the app's item is read, and where a value of it has no reading.
+     * The Show row (value-cards.js chipsHtml): a chip for each of the app's choices (those of the
+     * lead row's choice the slot shows, for an app with one: app-slots.js showsIn), each the slot as
+     * the watch draws and writes it with that choice (app-slots.js drawnOf), at the slot's entry and
+     * Decimals; by its name while the app's item is read, and where a value of it has no reading.
      * @param {Object} S Settings. @param {Object} slot The slot. @param {Object} app Its app.
      * @param {Object} choice What the slot shows picked (app-slots.js choiceOf).
      * @param {boolean} waits Whether the item is read now. @param {number} cap The slot's bytes.
@@ -311,12 +322,13 @@
         var named = 0;
         var list = app.list ? pvPage.listReading(appSlots.listSourceOf(app), now) : null;
         var words = wordsOf(slot.app);
-        var chips = app.shows.map(function (show) {
+        var chips = appSlots.showsIn(app, appSlots.leadOf(app, slot)).map(function (show) {
             var like = Object.assign({}, slot, appSlots.build(app, { show: show.id, place: choice.place,
                 decimals: choice.decimals }));
             var readings = app.sample ? app.sample(like, [list], S, now)
                 : like.values.map(function (value) { return pvPage.readingOf(S, like, value, now); });
-            var text = !waits && readings.every(Boolean) ? slotText(S, like, readings, cap, now) : '';
+            var drawn = app.sample ? { slot: like, readings: readings } : appSlots.drawnOf(like, readings, S, now);
+            var text = !waits && readings.every(Boolean) ? slotText(S, drawn.slot, drawn.readings, cap, now) : '';
             if (!text) { named += 1; }
             return { label: text || show.name, on: show.id === choice.show, pick: show.id };
         });
@@ -349,7 +361,8 @@
 
     /**
      * The line under the card, HTML: while the app is read, that the phone reads it; for an app
-     * whose item lists several entries, what a place shows, or that the slot keeps its exact item.
+     * whose item lists several entries, what a place shows, or that the slot keeps its exact item;
+     * else the app's own words (WORDS end: the Tide's).
      * @param {Object} slot The slot. @param {Object} app Its app. @param {?Object} source Its first
      *   value's source. @param {boolean} waits Whether the item is read now.
      * @returns {string}
@@ -357,7 +370,7 @@
     function footOf(slot, app, source, waits) {
         var name = nameOf(app);
         if (waits) { return html.esc(fill(READING_FOOT, { app: name })); }
-        if (!app.pickBy || !source) { return ''; }
+        if (!app.pickBy || !source) { return wordsOf(slot.app).end; }
         if (source.instance) {
             return fill(EXACT_FOOT, { app: html.esc(name), name: html.esc(slot.values[0].name || source.instance) });
         }
@@ -585,7 +598,8 @@
      * the app's start (app-slots.js startOf: its text, values, Look and icon), so its rows show what
      * it shows and the settings keep it; and each app slot's page-only Updates row shows its app's
      * plugin's choice (everyOf), which another slot's dialog may set, as each Next event slot's rows
-     * show the Next event's settings (next-event.js prefsOf, PARTS).
+     * show the Next event's settings (next-event.js prefsOf, PARTS), and an app's lead row the choice
+     * the slot shows (app-slots.js leadOf).
      * @param {{S: Object}} ctx The render's context.
      * @returns {void}
      */
@@ -604,12 +618,64 @@
                 S[keys.look] = start.look || pluginValues.LOOK_DEFAULT;
                 S[keys.icon] = start.icon || pluginValues.ICON_DEFAULT;
             }
-            if (app.every) { S[slotKey + UPDATES_PART] = everyOf(S, app); }
+            if (app.every && app.updates !== false) { S[slotKey + UPDATES_PART] = everyOf(S, app); }
+            if (app.lead) { S[slotKey + LEAD_PART] = appSlots.leadOf(app, appSlots.slotOf(S, slotKey)); }
             if (S[slotKey] === 'nextEvent') {
                 prefs = prefs || nextEvent.prefsOf(S);
                 Object.keys(nextEvent.PARTS).forEach(function (part) { S[slotKey + nextEvent.PARTS[part]] = prefs[part]; });
             }
         });
+    }
+
+    /**
+     * @param {Object} S Settings. @param {{slotKey: string}} args The dialog's slot.
+     * @returns {?Object} The app its slot holds, where the app has a lead row (app-slots.js APPS
+     *   lead); else null.
+     */
+    function leadApp(S, args) {
+        var app = appSlots.appOf(S[args.slotKey]);
+        return app && app.lead ? app : null;
+    }
+
+    /**
+     * The lead row's list (options resolver 'appSlotLeadOptions'): the app's choices by their names.
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {Array<Array>} [label, value] options.
+     */
+    function leadOptions(S, env, args) {
+        var app = leadApp(S, args);
+        return app ? app.lead.choices.map(function (choice) { return [choice.name, choice.id]; }) : [];
+    }
+
+    /**
+     * The lead row's hint (hint resolver 'appSlotLeadHint'): the hint of the choice the slot shows,
+     * HTML; none where it has none.
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {?string}
+     */
+    function leadHint(S, env, args) {
+        var app = leadApp(S, args);
+        var lead = app ? appSlots.leadOf(app, appSlots.slotOf(S, args.slotKey)) : '';
+        var choice = app ? app.lead.choices.filter(function (one) { return one.id === lead; })[0] : null;
+        return choice && choice.hint ? choice.hint : null;
+    }
+
+    /**
+     * onChange of the lead row: the slot shows the choice's Show choice of the same kind (app-slots.js
+     * choiceIn), its text and values written, and fit to the slot.
+     * @param {Object} S Settings (mutated).
+     * @param {string} oldV The choice before. @param {string} newV The choice now.
+     * @param {Object} env Platform env. @param {string} key The row's key.
+     * @param {{slotKey: string}} args The dialog's slot.
+     * @returns {void}
+     */
+    function leadPicked(S, oldV, newV, env, key, args) {
+        var app = leadApp(S, args);
+        var choice = app ? appSlots.choiceIn(app, appSlots.slotOf(S, args.slotKey), newV) : null;
+        var built = choice && choice.show ? appSlots.build(app, choice) : null;
+        if (built && store(S, args.slotKey, built.text, built.values)) { pvPage.fitSlot(S, args.slotKey); }
     }
 
     /**
@@ -703,6 +769,9 @@
         PConf.optionsResolvers.register('nextEventOptions', eventOptions);
         PConf.hintResolvers.register('nextEventHint', eventHint);
         PConf.onChange.register('nextEventPicked', eventPicked);
+        PConf.optionsResolvers.register('appSlotLeadOptions', leadOptions);
+        PConf.hintResolvers.register('appSlotLeadHint', leadHint);
+        PConf.onChange.register('appSlotLeadPicked', leadPicked);
     }
     if (PConf && PConf.blocks) {
         PConf.blocks.register('appSlotCard', appCard);
@@ -718,7 +787,8 @@
         PConf.hooks.onRender(settle);
     }
 
-    var api = { ACTS: ACTS, UPDATES_PART: UPDATES_PART, WORDS: WORDS, missingWhen: missingWhen, cardHtml: cardHtml,
+    var api = { ACTS: ACTS, UPDATES_PART: UPDATES_PART, LEAD_PART: LEAD_PART, WORDS: WORDS, missingWhen: missingWhen,
+        cardHtml: cardHtml, leadOptions: leadOptions, leadHint: leadHint, leadPicked: leadPicked,
         appCard: appCard, pickByPicked: pickByPicked, placePicked: placePicked, readAgain: readAgain,
         showPicked: showPicked, decimalsPicked: decimalsPicked, settle: settle, updatesHint: updatesHint,
         updatesPicked: updatesPicked, EVENT_CHOICES: EVENT_CHOICES, EVENT_HINTS: EVENT_HINTS, eventOptions: eventOptions,

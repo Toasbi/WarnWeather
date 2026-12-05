@@ -2189,7 +2189,7 @@ test('Status bars tab (id watch): the Bold card, Your status bars, then each bar
       appSlots.codes().map((code) => slotCatalog.byCode(code).label + ' slot')),
     'bold-only slot sheets follow, in wire-id order, then the condition slot\'s, the five that share a Bold, the '
     + 'Plugin value\'s, which has no kind, and its Add values, then the app slots\'');
-  assert.deepEqual(appSlots.codes().map((code) => slotCatalog.byCode(code).label), ['Next event', 'Stock'],
+  assert.deepEqual(appSlots.codes().map((code) => slotCatalog.byCode(code).label), ['Tide', 'Next event', 'Stock'],
     'the app slots, in the catalog\'s order');
   appSlots.codes().forEach((code) => assert.deepEqual(
     watch.sections.find((s) => s.sheetId === slotCatalog.editSheet(code)).sheetArgs, slotCatalog.everySlotKey(),

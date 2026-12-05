@@ -246,9 +246,9 @@ test('Updates: the Stocks plugin\'s choice, one for every slot, every 15 minutes
 });
 
 test('the Bold the app slots share with the Plugin value names them all', () => {
-  assert.deepEqual(pvPage.BOLD_HINTS, { off: 'Applies to every slot that shows Plugin value, Next event, or Stock.',
-    always: 'Every slot that shows Plugin value, Next event, or Stock shows its text in bold.' });
-  assert.deepEqual(catalog.boldSharers('pluginValue'), ['nextEvent', 'stock']);
+  assert.deepEqual(pvPage.BOLD_HINTS, { off: 'Applies to every slot that shows Plugin value, Tide, Next event, or Stock.',
+    always: 'Every slot that shows Plugin value, Tide, Next event, or Stock shows its text in bold.' });
+  assert.deepEqual(catalog.boldSharers('pluginValue'), ['tide', 'nextEvent', 'stock']);
 });
 
 test('the Edit button opens each slot\'s own Stock dialog, and waits while the page asks for the plugins', async (t) => {
@@ -442,4 +442,97 @@ test('the bars\' pictures print the Next event slot as the watch does, from the 
   assert.equal(edge(eventSettings({ nextEventCalendars: 'Work', nextEventWindow: '2880' })), 'Review 1d', 'in 2 days');
   global.INJECTED_USERDATA = {};
   assert.equal(edge(eventSettings()), '--', 'none read: what the watch shows without one');
+});
+
+// --- the Tide slot (tide.js): Next, then Show ----------------------------------------------------
+
+const TIDE = require('../../../src/pkjs/status-bars/domain/tide.js').TIDE;
+/** Half past two on the phone's calendar: high water at 16:42, low water at 22:50. */
+const HALF_TWO = new Date(2026, 11, 5, 14, 30).getTime();
+/** What the phone lists: Tide, one spot at a time. */
+const WITH_TIDE = LISTED.concat([{ uuid: TIDE, name: 'Tide', items: [{ category: 'tide', item: 'spot', multiple: false,
+  properties: ['name', 'level', 'state', 'next_high', 'next_low'] }] }]);
+/** The page's read of Tide. */
+const TIDES_READ = { at: HALF_TWO, instances: [{ id: '0', name: 'Brighton', values: { name: reading({ short: 'Brighton' }),
+  next_high: reading({ short: '16:42', time: HALF_TWO + 132 * MIN }),
+  next_low: reading({ short: '22:50', time: HALF_TWO + 500 * MIN }) } }] };
+
+/**
+ * Settings with the Tide slot in SLOT, hydrated and settled as the page holds them.
+ * @param {Object} [over] Settings over the slot's.
+ * @returns {Object} The settings.
+ */
+function tideSettings(over) {
+  const S = PConf.engine.hydrate(schema, Object.assign({ [SLOT]: 'tide' }, over), BASALT);
+  page.settle({ S });
+  return S;
+}
+
+/** @param {Object} S Settings. @returns {string} The Tide slot's dialog as the engine draws it open. */
+function tideDialog(S) {
+  return PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: catalog.editSheet('tide', SLOT), selectQuery: '', collapsed: {},
+    evalCtx: Object.assign({}, S, { env: BASALT }) });
+}
+
+test('the Tide slot\'s dialog: Look and Icon, then Next and Show in its card, its line under them, and no Updates', async (t) => {
+  t.mock.method(Date, 'now', () => HALF_TWO);
+  userData(t, { plugins: WITH_TIDE });
+  const asked = phoneLine(t, () => TIDES_READ);
+  const S = tideSettings();
+  assert.deepEqual([S[KEYS.text], S[KEYS.look], S[KEYS.icon], S[SLOT + page.LEAD_PART]],
+    ['High {1} Low {2}', 'both', 'tide', 'either'], 'its start: the next of either tide, with the Tide icon');
+  inOrder(tideDialog(S), ['<div class="lbl">Show</div>', 'Each choice as your watch shows it, once Tide is read.',
+    '>Tide and time left<', '>Tide and time<', '>Time left<', '>Time<', 'Your phone reads Tide']);
+  await answered();
+  assert.deepEqual(asked, [{ type: 'pluginRead', plugin: TIDE, category: 'tide', item: 'spot' }]);
+  const html = tideDialog(S);
+  inOrder(html, ['data-k="' + KEYS.look + '" data-v="both">Icon + text<', '<span>Tide</span>', '<span class="ttl">Tide</span>',
+    '<div class="lbl">Next</div>', 'aria-label="Next: High or low tide"', '<div class="lbl">Show</div>',
+    'aria-pressed="true">High 2h12&#39;<', 'aria-pressed="false">High 16:42<', 'aria-pressed="false">2h12&#39;<',
+    'aria-pressed="false">16:42<',
+    '<div class="static hinted">Time until counts down on your watch each minute: <b>2h12\'</b>, <b>25\'</b>, '
+      + '<b>now</b>, then the next tide. Tide works its times out from your spot and the date, so they\'re estimates.',
+    'More options']);
+  assert.equal(html.indexOf('AppSlotUpdates'), -1, 'no Updates card');
+  assert.equal(html.indexOf('appSlotPickBy'), -1, 'no Select by: Tide has one spot');
+  assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }), [['High or low tide', 'either'], ['High tide', 'high'],
+    ['Low tide', 'low']]);
+  assert.equal(page.leadHint(S, BASALT, { slotKey: SLOT }), null, 'no hint: its choices say it');
+});
+
+test('Next writes the slot\'s values, keeping how it shows them; Show then offers that tide\'s choices', async (t) => {
+  t.mock.method(Date, 'now', () => HALF_TWO);
+  userData(t, { plugins: WITH_TIDE });
+  phoneLine(t, () => TIDES_READ);
+  const S = tideSettings();
+  const T = TIDE + '!tide/spot/';
+  tideDialog(S);
+  await answered();
+  assert.equal(page.showPicked(SLOT + '/wordTime', S), true);
+  page.leadPicked(S, 'either', 'low', BASALT, SLOT + page.LEAD_PART, { slotKey: SLOT });
+  assert.deepEqual([S[KEYS.text], stored(S)], ['Low {1}', T + 'next_low!1!hm'], 'the low water, with its time');
+  page.settle({ S });
+  assert.equal(S[SLOT + page.LEAD_PART], 'low');
+  inOrder(tideDialog(S), ['aria-label="Next: Low tide"', 'data-action-arg="' + SLOT + '/lowWordLeft" aria-pressed="false">'
+    + 'Low 8h20&#39;<', 'data-action-arg="' + SLOT + '/lowWordTime" aria-pressed="true">Low 22:50<',
+  'aria-pressed="false">8h20&#39;<', 'aria-pressed="false">22:50<']);
+  page.leadPicked(S, 'low', 'high', BASALT, SLOT + page.LEAD_PART, { slotKey: SLOT });
+  assert.deepEqual([S[KEYS.text], stored(S)], ['High {1}', T + 'next_high!1!hm']);
+  page.leadPicked(S, 'high', 'nope', BASALT, SLOT + page.LEAD_PART, { slotKey: SLOT });
+  assert.equal(stored(S), T + 'next_high!1!hm', 'a Next it does not have: nothing written');
+  const stock = stockSettings();
+  page.leadPicked(stock, '', 'low', BASALT, SLOT + page.LEAD_PART, { slotKey: SLOT });
+  assert.equal(stock[KEYS.text], '{1} {2}', 'an app without Next: nothing written');
+  assert.deepEqual(page.leadOptions(stock, BASALT, { slotKey: SLOT }), []);
+});
+
+test('the Tide slot\'s dialog without Tide on the phone: where to get it', (t) => {
+  userData(t, { plugins: LISTED });
+  phoneLine(t, () => TIDES_READ);
+  const html = tideDialog(tideSettings());
+  assert.ok(html.indexOf('Tide isn&#39;t on your phone. To show the next tide here, install Tide from the appstore in '
+    + 'the Pebble app, then open these settings again.') !== -1);
+  ['<div class="lbl">Next</div>', '<div class="lbl">Show</div>', 'More options']
+    .forEach((part) => assert.equal(html.indexOf(part), -1, part + ': gone'));
 });

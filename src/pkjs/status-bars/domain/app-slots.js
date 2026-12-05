@@ -22,7 +22,9 @@
 //
 // An app may read its item's whole list rather than each value's entry (APPS list: the Next event,
 // whose slot picks its event among the Calendar's by the time and its rows, next-event.js), and draw
-// what it shows from what it reads (APPS draw, drawnOf).
+// what it shows from what it reads (APPS draw, drawnOf). An app's dialog may pick what the slot
+// shows in two steps (APPS lead: the Tide's Next row, which tide; then Show, how), each pair a Show
+// choice of its own (leadOf, showsIn, choiceIn).
 //
 // Pure. ES5 only (aplite PKJS, though aplite never shows the slots); dual context, for the
 // settings page (window.AppSlots).
@@ -32,6 +34,7 @@
     var pluginValues = node ? require('./plugin-values.js') : window.PluginValues;
     var pluginSlots = node ? require('./plugin-value-slots.js') : window.PluginValueSlots;
     var nextEvent = node ? require('./next-event.js') : window.NextEvent;
+    var tide = node ? require('./tide.js') : window.Tide;
 
     /** The Stocks app's plugin (its manifest: finance/stock, one instance a ticker). */
     var STOCKS = '2c4b7f10-9a3d-4e6b-8f21-5d0c7e9a1b34';
@@ -44,11 +47,17 @@
      *            (plugin-values.js ICON_FORMS), where it draws one.
      *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES); none for an app
      *            the Pebble app pushes by itself (its plugin is one of the Pebble app's own).
+     *   updates  false where its dialog has no Updates card: its plugin is read at `every`, and
+     *            again as a time it shows passes (plugin-value-reads.js passedReadAt).
      *   pickBy   Whether its dialog picks the entry the slot shows (Select by and the places).
      *   shows    Its Show choices, the first the start: each an id, its name (what the dialog's chip
      *            says while the app is not read), its slot text and its values, each a property of
      *            its item, the format it shows in (value-format.js FORMATS, '' for Auto) and the
-     *            digits after the point: a choice's own, or `true` for the Decimals row's.
+     *            digits after the point: a choice's own, or `true` for the Decimals row's. With a
+     *            lead row, each is also of one of its choices (lead) and of a kind, which a Show
+     *            choice of another lead shares (choiceIn).
+     *   lead     Where its dialog picks what the slot shows before Show: the row's label and its
+     *            choices, each an id, its name and the properties its values read.
      *   decimals The Decimals row's choices and where it starts, for the values that take it.
      *   noun     What one entry of its item is, as the dialog counts them ('stock').
      *   list     Where its slot reads its item's whole list: the properties it reads of each entry
@@ -61,6 +70,15 @@
      * In the catalog's order (status-line-catalog.js ITEMS), which codes keeps.
      */
     var APPS = {
+        tide: {
+            plugins: [{ uuid: tide.TIDE, name: 'Tide' }],
+            items: [tide.ITEM],
+            look: 'both', icon: 'tide', every: '360', updates: false, pickBy: false, noun: 'tide',
+            lead: { label: 'Next', choices: tide.NEXT },
+            shows: tide.SHOWS,
+            // The next of either tide: the one that comes first (tide.js soonerOf).
+            draw: function (slot, readings, settings, nowMs) { return drawnSooner(slot, readings, nowMs); }
+        },
         nextEvent: {
             plugins: [{ uuid: nextEvent.CALENDAR, name: 'Calendar' }],
             items: [nextEvent.ITEM],
@@ -261,6 +279,81 @@
     }
 
     /**
+     * @param {?Object} value A slot's value, or null.
+     * @returns {string} The property of its item it shows ('' for none).
+     */
+    function propertyOfValue(value) {
+        return value && typeof value.path === 'string' ? value.path.split('/')[2] || '' : '';
+    }
+
+    /**
+     * The lead row's choice a slot shows (APPS lead): its Show choice's, else the one whose values
+     * read the slot's values' properties (a slot's own text, moved from a Plugin value slot), else
+     * the first.
+     * @param {Object} app An app (APPS).
+     * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
+     * @returns {string} The choice's id; '' for an app without a lead row.
+     */
+    function leadOf(app, slot) {
+        var show;
+        var properties;
+        if (!app.lead) { return ''; }
+        show = showOf(app, choiceOf(app, slot).show);
+        if (show) { return show.lead; }
+        properties = slot.values.map(propertyOfValue).sort().join(',');
+        return (app.lead.choices.filter(function (lead) {
+            return lead.properties.slice().sort().join(',') === properties;
+        })[0] || app.lead.choices[0]).id;
+    }
+
+    /**
+     * @param {Object} app An app (APPS). @param {string} lead One of its lead row's choices.
+     * @returns {Array<Object>} The Show choices the Show row offers with it: those of the choice;
+     *   every one for an app without a lead row.
+     */
+    function showsIn(app, lead) {
+        return app.lead ? app.shows.filter(function (show) { return show.lead === lead; }) : app.shows;
+    }
+
+    /**
+     * What a slot shows once its lead row picks a choice: the Show choice of the same kind among
+     * the choice's (its first where the slot's is none of them), at the slot's entry, with its digits.
+     * @param {Object} app An app with a lead row (APPS lead).
+     * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
+     * @param {string} lead The choice.
+     * @returns {Choice} A choice to build (build); its show '' for a lead the app does not have.
+     */
+    function choiceIn(app, slot, lead) {
+        var choice = choiceOf(app, slot);
+        var held = showOf(app, choice.show);
+        var shows = showsIn(app, lead);
+        var show = shows.filter(function (one) { return Boolean(held) && one.kind === held.kind; })[0] || shows[0];
+        return { show: show ? show.id : '', place: choice.place, decimals: choice.decimals };
+    }
+
+    /**
+     * What a Tide slot that shows the next of either tide draws (APPS tide draw): the tide that
+     * comes first (tide.js soonerOf), as its own choice of the same kind writes it ("High 2h12'"),
+     * with its reading. Any other slot as it is.
+     * @param {Object} slot What the slot shows (slotOf).
+     * @param {Array<?Object>} readings The reading of each of its values: the high tide's and the low's.
+     * @param {number} nowMs Now, in epoch ms.
+     * @returns {{slot: Object, readings: Array<?Object>}}
+     */
+    function drawnSooner(slot, readings, nowMs) {
+        var app = APPS.tide;
+        var show = showOf(app, choiceOf(app, slot).show);
+        var at = show && show.lead === tide.NEXT[0].id ? tide.soonerOf(readings, nowMs) : -1;
+        var property = at === -1 ? '' : propertyOfValue(slot.values[at]);
+        var lead = app.lead.choices.filter(function (one) {
+            return one.properties.length === 1 && one.properties[0] === property;
+        })[0];
+        var built = lead ? build(app, choiceIn(app, slot, lead.id)) : null;
+        return built ? { slot: Object.assign({}, slot, { text: built.text, values: built.values }), readings: [readings[at]] }
+            : { slot: slot, readings: readings };
+    }
+
+    /**
      * What a slot that holds an app starts on: the app's start (startChoice) in its Look and icon.
      * @param {Object} app An app (APPS).
      * @returns {{text: string, values: Array<Object>, look: *, icon: *}}
@@ -395,6 +488,9 @@
         takesDecimals: takesDecimals,
         decimalsOf: decimalsOf,
         choiceOf: choiceOf,
+        leadOf: leadOf,
+        showsIn: showsIn,
+        choiceIn: choiceIn,
         startOf: startOf,
         slotOf: slotOf,
         needsStart: needsStart,

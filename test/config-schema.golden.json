@@ -10660,6 +10660,205 @@
           },
           {
             "sheetOnly": true,
+            "sheetId": "threshTide",
+            "showWhen": {
+              "env": "thresholds"
+            },
+            "title": "Tide slot",
+            "items": [
+              {
+                "type": "segmented",
+                "messageKey": "@PluginValueLook",
+                "label": "Look",
+                "defaultValue": "text",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "pluginValueLooks"
+                },
+                "optionDisabledWhen": {
+                  "icon": {
+                    "when": "pluginValueNeither",
+                    "args": {
+                      "slotKey": "@"
+                    }
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "pluginValueLookHint",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "onChange": "pluginValueFit",
+                "onChangeArgs": {
+                  "slotKey": "@"
+                },
+                "showWhen": {
+                  "not": {
+                    "when": "appSlotMissing",
+                    "args": {
+                      "slotKey": "@"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "select",
+                "messageKey": "@PluginValueIcon",
+                "label": "Icon",
+                "defaultValue": "switch",
+                "sticky": false,
+                "optionsFrom": {
+                  "resolver": "pluginValueIcons",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "pluginValueIconHint",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "pictureFrom": {
+                  "resolver": "pluginValueIconPicture",
+                  "glyph": true
+                },
+                "pickGrid": true,
+                "onChange": "pluginValueIconPicked",
+                "onChangeArgs": {
+                  "slotKey": "@"
+                },
+                "showWhen": {
+                  "all": [
+                    {
+                      "not": {
+                        "when": "appSlotMissing",
+                        "args": {
+                          "slotKey": "@"
+                        }
+                      }
+                    },
+                    {
+                      "key": "@PluginValueLook",
+                      "ne": "text"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "subheader",
+                "text": "Tide"
+              },
+              {
+                "type": "select",
+                "uiOnly": true,
+                "messageKey": "@AppSlotLead",
+                "label": "Next",
+                "defaultValue": "either",
+                "optionsFrom": {
+                  "resolver": "appSlotLeadOptions",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "appSlotLeadHint",
+                  "args": {
+                    "slotKey": "@"
+                  }
+                },
+                "onChange": "appSlotLeadPicked",
+                "onChangeArgs": {
+                  "slotKey": "@"
+                },
+                "showWhen": {
+                  "not": {
+                    "when": "appSlotMissing",
+                    "args": {
+                      "slotKey": "@"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "block",
+                "block": "appSlotCard",
+                "blockArgs": {
+                  "slotKey": "@"
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "threshPluginValueBoldMode",
+                "label": "Bold",
+                "hintFrom": {
+                  "resolver": "pluginValueBoldHint"
+                },
+                "defaultValue": "off",
+                "options": [
+                  [
+                    "Off",
+                    "off"
+                  ],
+                  [
+                    "Always",
+                    "always"
+                  ]
+                ],
+                "disabledWhen": {
+                  "key": "statusBoldAll",
+                  "in": [
+                    "off",
+                    "all"
+                  ]
+                },
+                "showWhen": {
+                  "all": [
+                    {
+                      "not": {
+                        "when": "appSlotMissing",
+                        "args": {
+                          "slotKey": "@"
+                        }
+                      }
+                    },
+                    {
+                      "key": "@PluginValueLook",
+                      "ne": "icon"
+                    }
+                  ]
+                },
+                "more": true
+              }
+            ],
+            "sheetArgs": [
+              "statusForecastLeft",
+              "statusForecastMid",
+              "statusForecastRight",
+              "statusRadarLeft",
+              "statusRadarMid",
+              "statusRadarRight",
+              "statusTopLeft",
+              "statusTopMid",
+              "statusTopRight",
+              "statusHealthLeft",
+              "statusHealthMid",
+              "statusHealthRight",
+              "statusBar4Left",
+              "statusBar4Mid",
+              "statusBar4Right",
+              "statusBar5Left",
+              "statusBar5Mid",
+              "statusBar5Right",
+              "statusBar6Left",
+              "statusBar6Mid",
+              "statusBar6Right"
+            ],
+            "pinBlock": "statusBarsPreview"
+          },
+          {
+            "sheetOnly": true,
             "sheetId": "threshNextEvent",
             "showWhen": {
               "env": "thresholds"

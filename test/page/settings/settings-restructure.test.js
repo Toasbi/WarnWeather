@@ -45,7 +45,7 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // (countdown-page.js syncMirrors fills them at every render, and countdownField and
   // countdownTimePicked pack a change back), and Add a plugin countdown's list only names the
   // countdown it adds (addPicked).
-  assert.deepEqual(uiOnly.sort(), ['@AppSlotUpdates', '@Bold', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
+  assert.deepEqual(uiOnly.sort(), ['@AppSlotLead', '@AppSlotUpdates', '@Bold', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
     '@Lead', '@NextEventAllDay', '@NextEventCalendars', '@NextEventWhileOn', '@NextEventWindow',
     '@PluginValueAddPlugin', '@PluginValueAddPlugin',
     '@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
