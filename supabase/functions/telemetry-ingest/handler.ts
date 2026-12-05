@@ -256,6 +256,11 @@ const settingsSchema = z
     // The Layout card's Double flick switch (2.1.0). DEPLOY-ORDERING: ship this function
     // before the app release that sends it, or the strip step silently drops it.
     doubleFlick: z.boolean().optional(),
+    // true when the phone's header outgrew MAX_SETTINGS_BYTES and left out its longest text
+    // fields to fit (src/pkjs/telemetry/application/telemetry-settings.js fitHeader), so a batch
+    // is never refused for its header; absent otherwise. DEPLOY-ORDERING: ship this function
+    // before the app release that sends it.
+    settingsTrimmed: z.boolean().optional(),
     // emery only, like forecastHours: the one watch with the toggle.
     largeGraphFont: z.boolean().optional(),
     // The forecast graph's time span option the watch draws, in hours (2.2.0): 12/24/48,
@@ -549,8 +554,9 @@ async function handle(req: Request, deps: IngestDeps): Promise<Response> {
   }
   const batch: BatchPayload = batchResult.data;
   // The header is duplicated into EVERY row of the batch, so its size is a 50x write
-  // amplifier: it keeps a bound of its own. The heaviest one the phone sends measures
-  // ~2.7 KB (test/telemetry/adapter/telemetry.test.js).
+  // amplifier: it keeps a bound of its own. The heaviest realistic one the phone sends measures
+  // ~3.9 KB (test/telemetry/adapter/telemetry.test.js), and a heavier one leaves out its longest
+  // text fields to fit (telemetry-settings.js fitHeader, settingsTrimmed).
   if (JSON.stringify(batch.settings).length > MAX_SETTINGS_BYTES ||
     JSON.stringify(batch.watchInfo).length > 1024) {
     return Response.json({ error: "payload_too_large" }, { status: 413 });

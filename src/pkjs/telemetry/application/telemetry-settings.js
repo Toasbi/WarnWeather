@@ -245,6 +245,33 @@ function weatherTabPlaces(safe) {
     return count;
 }
 
+// The most a batch's settings header may weigh (supabase/functions/telemetry-ingest/handler.ts
+// MAX_SETTINGS_BYTES, measured as JSON.stringify gives it): the ingest writes the header into every
+// row of the batch, and answers a batch over it with a 413 that nothing retries, so the fetches the
+// batch reports would be lost.
+var MAX_HEADER_BYTES = 4096;
+
+/**
+ * Fit a snapshot under MAX_HEADER_BYTES. Past it, its text fields go, the longest first, until it
+ * fits, and settingsTrimmed says some went: an install whose settings outgrow the cap still
+ * reports its fetches. The heaviest realistic header fits whole
+ * (test/telemetry/adapter/telemetry.test.js), so this is for what no test foresaw.
+ * @param {Object} snapshot A settings snapshot (buildSettingsSnapshot). Changed in place: a field
+ *   that goes is set to undefined, so its key stays.
+ * @returns {Object} The same snapshot.
+ */
+function fitHeader(snapshot) {
+    var texts;
+    if (JSON.stringify(snapshot).length <= MAX_HEADER_BYTES) { return snapshot; }
+    snapshot.settingsTrimmed = true;
+    texts = Object.keys(snapshot).filter(function (key) { return typeof snapshot[key] === 'string'; })
+        .sort(function (a, b) { return snapshot[b].length - snapshot[a].length || (a < b ? -1 : 1); });
+    for (var i = 0; i < texts.length && JSON.stringify(snapshot).length > MAX_HEADER_BYTES; i++) {
+        snapshot[texts[i]] = undefined;
+    }
+    return snapshot;
+}
+
 /**
  * The reading picks as telemetry reports them: 'reading:provider' for each reading set to
  * a provider of its own, comma separated in the readings' order.
@@ -658,6 +685,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // The Screen switching card's Double flick switch. Lockstep with the Deno telemetry-ingest
         // .strip() schema (handler.ts); ships OFF, so aplite's constant false is the default.
         doubleFlick: Boolean(safe.doubleFlick),
+        // Set only when the header outgrew MAX_HEADER_BYTES and lost its longest text fields
+        // (fitHeader). Lockstep with handler.ts -- deploy it first.
+        settingsTrimmed: undefined,
         // emery only: the one watch with the toggle (schema.js shows the row there alone).
         largeGraphFont: isEmery ? Boolean(safe.largeGraphFont) : undefined,
         // The forecast's time span, the option: 12 / 24 / 48 (48 = the long span, whatever
@@ -796,9 +826,11 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         ? graphColorReport(safe, 'night', 'Hatch', cx.suffix) : undefined;
     snapshot.nightDayLineColor = cx.isColor
         ? graphColorReport(safe, 'night', 'Boundary', cx.suffix) : undefined;
-    return snapshot;
+    return fitHeader(snapshot);
 }
 
 module.exports = {
-    buildSettingsSnapshot: buildSettingsSnapshot
+    buildSettingsSnapshot: buildSettingsSnapshot,
+    fitHeader: fitHeader,
+    MAX_HEADER_BYTES: MAX_HEADER_BYTES
 };

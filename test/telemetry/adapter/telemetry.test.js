@@ -895,8 +895,13 @@ test('settings snapshot and the Deno telemetry schema agree on keys and types (l
   [snaps[1], buildSettingsSnapshot({}, APLITE_WATCH), buildSettingsSnapshot({})].forEach((snap) => {
     assert.deepEqual(Object.keys(snap).sort(), keys, 'the snapshot key set must not depend on the settings');
   });
-  assert.deepEqual(denoKeys.filter((key) => snaps[0][key] === undefined).sort(), APLITE_ONLY_FIELDS,
-    'the heaviest fixture must give every other field a value, or its type goes unchecked');
+  // settingsTrimmed is set only on a header past the cap (fitHeader): the heaviest one fits whole,
+  // so a header made to outgrow the cap gives it its value to check.
+  assert.deepEqual(denoKeys.filter((key) => snaps[0][key] === undefined && key !== 'settingsTrimmed').sort(),
+    APLITE_ONLY_FIELDS, 'the heaviest fixture must give every other field a value, or its type goes unchecked');
+  snaps.push(fitHeader(Object.assign(buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW),
+    { weatherSources: 'x'.repeat(MAX_HEADER_BYTES) })));
+  assert.equal(snaps[2].settingsTrimmed, true);
 
   const members = (list) => list.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
     .filter(Boolean);
@@ -1301,6 +1306,29 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // countdowns' but their counts) took 303 B off a new install's header (basalt 2247 to 1944, emery
 // 2581 to 2278); here, which shows them all, a Moon phase slot in place of a phone battery's made
 // it 3988 of 4096, headroom 108.
+const { fitHeader, MAX_HEADER_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
+
+// A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
+// batch reports lost), so the phone sends it without its longest text fields, the longest first,
+// until it fits, and says so.
+test('a header past the ingest\'s cap leaves out its longest text fields, the longest first, and says so', () => {
+  const under = { provider: 'openmeteo', count: 3 };
+  assert.equal(fitHeader(under), under, 'a header under the cap goes as it is');
+  assert.deepEqual(under, { provider: 'openmeteo', count: 3 }, 'untouched');
+  const over = { short: 'abc', long: 'l'.repeat(MAX_HEADER_BYTES), middle: 'm'.repeat(300), count: 3, on: true };
+  const fitted = fitHeader(over);
+  assert.equal(fitted, over, 'the same header, fitted in place');
+  assert.deepEqual(Object.keys(fitted), ['short', 'long', 'middle', 'count', 'on', 'settingsTrimmed'],
+    'every key stays: the lockstep reads the key set');
+  assert.deepEqual([fitted.long, fitted.middle, fitted.short, fitted.count, fitted.on, fitted.settingsTrimmed],
+    [undefined, 'm'.repeat(300), 'abc', 3, true, true], 'only as much goes as the cap needs, the longest first');
+  assert.ok(JSON.stringify(fitted).length <= MAX_HEADER_BYTES);
+  const two = fitHeader({ a: 'a'.repeat(MAX_HEADER_BYTES / 2), b: 'b'.repeat(MAX_HEADER_BYTES / 2), c: 'c'.repeat(10) });
+  assert.deepEqual([two.a, two.b === undefined, two.c], [undefined, false, 'c'.repeat(10)],
+    'of two as long, the one first by name goes first');
+  assert.ok(JSON.stringify(two).length <= MAX_HEADER_BYTES);
+});
+
 test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYTES', () => {
   const cap = Number(/const MAX_SETTINGS_BYTES = (\d+)/.exec(ingestSettingsSchema().ts)[1]);
   assert.equal(cap, 4096, 'read the cap from the function, do not pin a stale copy here');
@@ -1315,8 +1343,10 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   // serialises as undefined and drops out of the count. Aplite's three are the only
   // fields an emery never reports, and an aplite reports far less than they add.
   assert.deepEqual(Object.keys(settings).filter((key) => settings[key] === undefined),
-    ['showQt', 'batteryLowOnly', 'layoutPreset'],
+    ['showQt', 'batteryLowOnly', 'layoutPreset', 'settingsTrimmed'],
     'a snapshot field the fixture never sets understates the ledger — set it on its longest option');
+  assert.equal(settings.settingsTrimmed, undefined, 'the heaviest realistic header fits whole: nothing left out');
+  assert.equal(MAX_HEADER_BYTES, cap, 'the phone fits its header under the cap the ingest keeps');
   assert.deepEqual([settings.graphStyleCount, settings.graphStyle2Hours, settings.graphStyle3Hours],
     [3, 48, 48], 'the graph styles report');
   assert.deepEqual([settings.pluginValueSlots, settings.pluginValueLooks, settings.pluginValueIcons,
