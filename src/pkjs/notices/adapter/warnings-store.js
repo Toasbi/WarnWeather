@@ -6,6 +6,7 @@
 // hid it); and what the user did on them, as the page's line to the phone brings it while the
 // page is open (from Pebble app 2.0.0: pageAckHandler) and the Save return again (acknowledge:
 // warningsAck). OK on a notice's warning takes its line off the watch (notices.js clearWatch).
+// Telemetry gets the same list, without anything kept (listNow), and counts it by kind.
 //
 // What it gathers: the notices, the keys' answers, the place typed in and what LocationIQ last
 // said of it, the plugins this Pebble app lists (an install's list: nothing runs for it), the
@@ -121,6 +122,17 @@ function forPage(options) {
 }
 
 /**
+ * The warnings the settings page would list if it opened now (forPage's list), keeping nothing:
+ * telemetry counts them by kind (telemetry/application/telemetry-settings.js warningsCode).
+ * @param {WarningsPageOptions} options The page's options.
+ * @returns {Array<Object>} warnings.js track's list.
+ */
+function listNow(options) {
+    var found = warnings.assess(factsOf(options));
+    return warnings.track(found.warnings, storedJson.mapAt(KEY), options.now, found.carry).list;
+}
+
+/**
  * What the user did on the page's warnings, as the page's line to the phone (pageAckHandler) or
  * the Save return brings it: kept in the records, and the line of each notice OK'd or hidden taken
  * off the watch. A word the records have already counts nothing (warnings.js acknowledge).
@@ -191,6 +203,7 @@ function checkPermissions(pebble) {
 
 module.exports = {
     forPage: forPage,
+    listNow: listNow,
     acknowledge: acknowledge,
     pageAckHandler: pageAckHandler,
     takeLineNotices: takeLineNotices,

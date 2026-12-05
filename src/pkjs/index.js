@@ -267,16 +267,7 @@ Pebble.addEventListener('showConfiguration', function(e) {
     // What keeps the watch from showing what the user set up: the warnings the page's header
     // lists (notices/domain/warnings.js), each with the phone's record of it, newest first.
     // Codes and references only: the page names a slot's plugin and entry from its settings.
-    userData.warnings = warningsStore.forPage({
-        settings: values,
-        watchInfo: app.watchInfo,
-        keySources: keySources,
-        providerName: app.provider ? app.provider.name : '',
-        countdownWaits: countdownSource.waitsForPage(),
-        countdownUnheard: countdownSource.unheardForPage(),
-        pebble: Pebble,
-        now: nowMs
-    });
+    userData.warnings = warningsStore.forPage(warningsOptions(values, app.watchInfo, nowMs));
     // Whether the user refused notifications, for the next open: the Pebble app answers later.
     warningsStore.checkPermissions(Pebble);
     // The Plugin value slots' dialogs ask for the plugins, the values read last and the entries
@@ -633,9 +624,31 @@ Pebble.addEventListener('ready',
 );
 
 /**
- * Build telemetry runtime config from package.json.
+ * What the settings page's warnings come from, as the phone has it now
+ * (notices/adapter/warnings-store.js WarningsPageOptions).
+ * @param {Object} settings The settings. @param {?Object} watchInfo The watch.
+ * @param {number} nowMs Now, in epoch milliseconds.
+ * @returns {Object} The options.
+ */
+function warningsOptions(settings, watchInfo, nowMs) {
+    return {
+        settings: settings,
+        watchInfo: watchInfo,
+        keySources: keySources,
+        providerName: app.provider ? app.provider.name : '',
+        countdownWaits: countdownSource.waitsForPage(),
+        countdownUnheard: countdownSource.unheardForPage(),
+        pebble: Pebble,
+        now: nowMs
+    };
+}
+
+/**
+ * Build telemetry runtime config from package.json, with the warnings the settings page would
+ * list now, which the batch header counts by kind (telemetry-settings.js warningsCode).
  *
- * @returns {{enabled: boolean, endpoint: string, appVersion: string, buildProfile: string}} Runtime telemetry config.
+ * @returns {{enabled: boolean, endpoint: string, appVersion: string, buildProfile: string,
+ *   warnings: function(Object, ?Object, number): Array<Object>}} Runtime telemetry config.
  */
 function getRuntimeTelemetryConfig() {
     var telemetry = pkg.telemetry || {};
@@ -646,7 +659,10 @@ function getRuntimeTelemetryConfig() {
         enabled: telemetryEnabled,
         endpoint: endpoint,
         appVersion: pkg.version,
-        buildProfile: pkg.buildProfile
+        buildProfile: pkg.buildProfile,
+        warnings: function (settings, watchInfo, nowMs) {
+            return warningsStore.listNow(warningsOptions(settings, watchInfo, nowMs));
+        }
     };
 }
 

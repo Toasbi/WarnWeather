@@ -371,6 +371,9 @@ function utcDay(nowMs) {
  * @param {string} options.endpoint Telemetry ingest endpoint.
  * @param {string} options.appVersion App version string.
  * @param {string} options.buildProfile Build profile string.
+ * @param {function(Object, Object, number): ?Array<Object>} [options.warnings] The warnings the
+ *   settings page would list now for these settings and this watch (index.js: warnings-store.js
+ *   listNow), which the header counts by kind; without it the header has no warnings field.
  * @returns {{enabled: boolean, trackWeatherFetch: Function, onSettingsSaved: Function,
  *     onSettingsOpened: Function}} Telemetry client.
  */
@@ -379,6 +382,7 @@ function createTelemetryClient(options) {
     var endpoint = options && typeof options.endpoint === 'string' ? options.endpoint.trim() : '';
     var appVersion = options && typeof options.appVersion === 'string' ? options.appVersion : '0.0.0';
     var buildProfile = options && typeof options.buildProfile === 'string' ? options.buildProfile : 'unknown';
+    var warningsOf = options && typeof options.warnings === 'function' ? options.warnings : null;
     // The freshest header context, refreshed on every track call and by the two
     // settings triggers: PKJS is torn down between watchface sessions and the Save
     // recreates the client, but every flush runs from one of those three, after it
@@ -557,6 +561,28 @@ function createTelemetryClient(options) {
     }
 
     /**
+     * The batch header's settings: buildSettingsSnapshot, with the warnings the settings page
+     * would list now where options.warnings can tell them. A failure there leaves the warnings
+     * field out, never the batch.
+     * @param {Object} settings The settings. @param {Object} watchInfo The watch.
+     * @returns {Object} The header's settings.
+     */
+    function settingsHeader(settings, watchInfo) {
+        var now = Date.now();
+        var warnings = null;
+        if (warningsOf) {
+            try {
+                warnings = warningsOf(settings, watchInfo, now);
+            }
+            catch (exWarnings) {
+                // The tag alone: the error could name what a warning is about.
+                console.log('[telemetry] the warnings could not be counted');
+            }
+        }
+        return buildSettingsSnapshot(settings, watchInfo, now, warnings);
+    }
+
+    /**
      * Take the batch header from the settings page's context: the Save recreates
      * the client, so nothing has filled it yet in this one.
      * @param {Object} context {settings, watchInfo}.
@@ -564,7 +590,7 @@ function createTelemetryClient(options) {
      */
     function refreshHeader(context) {
         var ctx = context || {};
-        lastSettingsSnapshot = buildSettingsSnapshot(ctx.settings, ctx.watchInfo, Date.now());
+        lastSettingsSnapshot = settingsHeader(ctx.settings, ctx.watchInfo);
         lastWatchInfoSnapshot = buildWatchInfoSnapshot(ctx.watchInfo);
     }
 
@@ -654,7 +680,7 @@ function createTelemetryClient(options) {
         writeTelemetryQueue(queue);
 
         // Header context for the next flush — freshest wins.
-        lastSettingsSnapshot = buildSettingsSnapshot(event.settings, event.watchInfo, Date.now());
+        lastSettingsSnapshot = settingsHeader(event.settings, event.watchInfo);
         lastWatchInfoSnapshot = buildWatchInfoSnapshot(event.watchInfo);
 
         maybeFlush();

@@ -19,6 +19,10 @@
 // fields from before 3.5.0 report whether shown or not, as they always have, so the series the
 // dashboard already draws keep their meaning.
 //
+// One field is no setting: warnings, how many warnings of each kind the settings page would list
+// now (warningsCode), from the list the caller hands over (telemetry.js, from warnings-store.js
+// listNow). Kinds and counts only.
+//
 // A field earns its place by telling watches apart. Settings that read the same on every
 // 2.6 watch were dropped (the UV and temperature pairs' presentation, the AQI slot's
 // mode, the wind slot's direction, three Show unit toggles, the six Draw from / Bars
@@ -261,6 +265,41 @@ function weatherTabPlaces(safe) {
     return count;
 }
 
+// The letter of each kind of warning in the warnings field (warningsCode), in the order of the
+// kinds in notices/domain/warning-texts.js KINDS. Never changed or reused, since the dashboard reads
+// them: a new kind takes a letter of its own.
+var WARNING_LETTERS = [
+    ['location', 'l'], ['coverage', 'c'], ['noAnswer', 'n'], ['rateLimit', 'r'], ['auth', 'a'],
+    ['keyMissing', 'k'], ['keyRejected', 'j'], ['placeNotFound', 'p'], ['pluginsOff', 'o'],
+    ['pluginGone', 'g'], ['itemGone', 'i'], ['pluginRefused', 'f'], ['countdownGone', 'd'],
+    ['countdownPermission', 'w'], ['notifications', 's']
+];
+
+/**
+ * The warnings field: how many warnings of each kind the settings page lists now, the hidden ones
+ * aside. Each kind with one is its letter (WARNING_LETTERS), in their order, followed by how many
+ * where that is more than one: 'lg3' is a location warning and three of a plugin gone. Kinds and
+ * counts only, never a warning's slot, plugin, entry, key or place. At most one character a
+ * warning, so never longer than the page's list (warnings.js MAX_SHOWN).
+ * @param {*} list The warnings the page would list now (warnings-store.js listNow), each with its
+ *   kind and, where the user hid it, hidden; null where the phone can't tell them.
+ * @returns {(string|undefined)} '' for none; undefined without a list.
+ */
+function warningsCode(list) {
+    var counts = {};
+    if (!Array.isArray(list)) { return undefined; }
+    list.forEach(function (warning) {
+        if (warning && typeof warning.kind === 'string' && warning.hidden !== true) {
+            counts[warning.kind] = (Object.prototype.hasOwnProperty.call(counts, warning.kind)
+                ? counts[warning.kind] : 0) + 1;
+        }
+    });
+    return WARNING_LETTERS.map(function (pair) {
+        var count = Object.prototype.hasOwnProperty.call(counts, pair[0]) ? counts[pair[0]] : 0;
+        return count === 0 ? '' : pair[1] + (count > 1 ? String(count) : '');
+    }).join('');
+}
+
 // The most a batch's settings header may weigh, as JSON.stringify measures it: the ingest's own
 // MAX_SETTINGS_BYTES (supabase/functions/telemetry-ingest/handler.ts). The ingest writes the header
 // into every row of the batch, and answers a batch over it with a 413 that nothing retries, so the
@@ -460,9 +499,12 @@ function countdownChecks(countdowns) {
  *   does (line-style.renderContextFor: the theme fold and the colour-display check).
  *   Absent = an unknown watch, which answers like basalt: colour, no LED.
  * @param {number} nowMs Reference time for the Weather tab's seen age (the caller's clock).
+ * @param {?Array<Object>} [warnings] The warnings the settings page would list now
+ *   (warnings-store.js listNow), which the warnings field counts by kind; absent where the phone
+ *   can't tell them, and the field with it.
  * @returns {Object} Telemetry-safe settings snapshot.
  */
-function buildSettingsSnapshot(settings, watchInfo, nowMs) {
+function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     var safe = settings || {};
     var now = nowMs;
     // What this watch can show (the config page's own facts): no On demand on aplite.
@@ -832,7 +874,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // long ago the page last drew its graphs, and how many places it has saved.
         startOnWeatherTab: safe.startOnWeatherTab === true,
         weatherTabSeenDays: weatherTabSeenDays(safe.weatherTabSeenAt, now),
-        weatherTabPlaces: weatherTabPlaces(safe)
+        weatherTabPlaces: weatherTabPlaces(safe),
+        // The settings page's warnings (3.5.0): how many of each kind it would list now, hidden
+        // ones aside, by the kind's letter (warningsCode). '' for none.
+        warnings: warningsCode(warnings)
     };
     // The reported "Show unit" toggles, each read the way the bake prints the slot
     // (slot-text.js unitEnabled, its absent value from the catalog's UNIT_TOGGLES, the
@@ -901,5 +946,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
 module.exports = {
     buildSettingsSnapshot: buildSettingsSnapshot,
     fitHeader: fitHeader,
+    warningsCode: warningsCode,
+    WARNING_LETTERS: WARNING_LETTERS,
     MAX_SETTINGS_BYTES: MAX_SETTINGS_BYTES
 };

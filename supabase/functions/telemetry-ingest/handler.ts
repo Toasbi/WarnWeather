@@ -390,6 +390,17 @@ const settingsSchema = z
     startOnWeatherTab: z.boolean().optional(),
     weatherTabSeenDays: z.number().int().min(0).optional(),
     weatherTabPlaces: z.number().int().min(0).optional(),
+    // The settings page's warnings (3.5.0): how many of each kind it would list now, the hidden
+    // ones aside. Each kind with one is its letter, followed by how many where that is more than
+    // one ('lg3': one location warning, three of a plugin gone); '' for none. l location,
+    // c coverage, n noAnswer, r rateLimit, a auth, k keyMissing, j keyRejected, p placeNotFound,
+    // o pluginsOff, g pluginGone, i itemGone, f pluginRefused, d countdownGone,
+    // w countdownPermission, s notifications (telemetry-settings.js WARNING_LETTERS). Kinds and
+    // counts only: never a slot, a plugin, an entry, a key or a place. At most 20 characters, the
+    // page's 20 warnings. z.string() per threshPhoneBatteryBoldMode's rule above, so a kind added
+    // later passes. DEPLOY-ORDERING: ship this function before the app release that sends it, or
+    // the strip step drops it silently.
+    warnings: z.string().optional(),
   })
   .strip();
 

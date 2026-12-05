@@ -934,6 +934,13 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Longer'], styles: [null,
     { forecastHours: '48' }, { forecastHours: '48' }] })
 });
+// The settings page's warnings at their longest: as many as the page lists (warnings.js
+// MAX_SHOWN), every kind among them and a second of the first kinds, so the warnings field is a
+// letter or a count's digit for each of them: one character a warning, the most it takes.
+const WARNING_KINDS = Object.keys(require('../../../src/pkjs/notices/domain/warning-texts.js').KINDS);
+const WARNINGS_MAX = require('../../../src/pkjs/notices/domain/warnings.js').MAX_SHOWN;
+const HEAVIEST_WARNINGS = WARNING_KINDS.concat(WARNING_KINDS).slice(0, WARNINGS_MAX)
+  .map((kind, i) => ({ id: kind + ':' + i, kind: kind, since: 1000 + i }));
 
 /**
  * The ingest's settingsSchema, read out of handler.ts: each field's zod expression by
@@ -986,8 +993,8 @@ test('settings snapshot and the Deno telemetry schema agree on keys and types (l
 
   // The heaviest emery snapshot, and the same settings on an aplite for the fields only it
   // reports: between them every field has a value whose type is checked.
-  const snaps = [buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW),
-    buildSettingsSnapshot(HEAVIEST_SETTINGS, APLITE_WATCH, HEAVIEST_NOW)];
+  const snaps = [buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW, HEAVIEST_WARNINGS),
+    buildSettingsSnapshot(HEAVIEST_SETTINGS, APLITE_WATCH, HEAVIEST_NOW, HEAVIEST_WARNINGS)];
   const keys = Object.keys(snaps[0]).sort();
   assert.deepEqual(keys, denoKeys.slice().sort(),
     'buildSettingsSnapshot (telemetry-settings.js) and the Deno settingsSchema must declare the same fields');
@@ -1001,8 +1008,8 @@ test('settings snapshot and the Deno telemetry schema agree on keys and types (l
   // so a header made to outgrow the cap gives it its value to check.
   assert.deepEqual(denoKeys.filter((key) => snaps[0][key] === undefined && key !== 'settingsTrimmed').sort(),
     APLITE_ONLY_FIELDS, 'the heaviest fixture must give every other field a value, or its type goes unchecked');
-  snaps.push(fitHeader(Object.assign(buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW),
-    { weatherSources: 'x'.repeat(MAX_SETTINGS_BYTES) })));
+  snaps.push(fitHeader(Object.assign(buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW,
+    HEAVIEST_WARNINGS), { weatherSources: 'x'.repeat(MAX_SETTINGS_BYTES) })));
   assert.equal(snaps[2].settingsTrimmed, true);
 
   const members = (list) => list.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
@@ -1172,6 +1179,60 @@ test('weatherTabPlaces counts the saved places the tab can read', () => {
     savedLocation3: JSON.stringify({ name: 'Nowhere', lat: 91, lon: 0 })
   }), 0);
   assert.strictEqual(places({ savedLocation1: JSON.stringify({ lat: 1, lon: 1 }) }), 0, 'a slot needs a name');
+});
+
+// --- the settings page's warnings ----------------------------------------------
+// The warnings field: how many warnings of each kind the settings page would list now, hidden ones
+// aside, each kind by its letter (telemetry-settings.js WARNING_LETTERS), its count after it where
+// there is more than one. Kinds and counts only: never what a warning is about.
+const { warningsCode, WARNING_LETTERS } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
+
+/**
+ * A warning as the page would list it (warnings.js track's list).
+ * @param {string} kind Its kind. @param {number} at Its place, which makes its id its own.
+ * @param {Object} [over] More of it: hidden, seen.
+ * @returns {Object} The warning.
+ */
+function listed(kind, at, over) {
+  return Object.assign({ id: kind + ':statusTopMid:' + at, kind: kind, slot: 'statusTopMid', value: at,
+    since: 1000 + at }, over || {});
+}
+
+test('every kind of warning has a letter of its own, in the kinds\' order', () => {
+  assert.deepEqual(WARNING_LETTERS.map((pair) => pair[0]), WARNING_KINDS,
+    'a kind without a letter would go uncounted: give it one, never a letter another kind had');
+  const letters = WARNING_LETTERS.map((pair) => pair[1]);
+  letters.forEach((letter) => assert.match(letter, /^[a-z]$/, letter));
+  assert.equal(new Set(letters).size, letters.length, 'each letter is one kind\'s');
+});
+
+test('the warnings field counts the warnings the page lists by kind, the hidden ones aside', () => {
+  assert.strictEqual(warningsCode([]), '', 'none: the page lists no warning');
+  assert.strictEqual(warningsCode([listed('keyMissing', 0)]), 'k');
+  assert.strictEqual(warningsCode([listed('pluginGone', 0), listed('location', 1), listed('pluginGone', 2),
+    listed('pluginGone', 3, { seen: true })]), 'lg3', 'in the kinds\' order, a count after a kind with more than one, '
+    + 'the seen ones too');
+  assert.strictEqual(warningsCode([listed('notifications', 0, { hidden: true, seen: true }), listed('itemGone', 1)]), 'i',
+    'a warning hidden for good is no warning the page lists');
+  assert.strictEqual(warningsCode([listed('noAnswer', 0), null, { id: 'x' }, listed('later', 1)]), 'n',
+    'what is no warning of a kind with a letter counts nothing');
+  const twelve = Array.from({ length: 12 }, (_, i) => listed('itemGone', i));
+  assert.strictEqual(warningsCode(twelve), 'i12');
+  assert.strictEqual(warningsCode(null), undefined, 'the phone didn\'t say');
+  assert.strictEqual(warningsCode(undefined), undefined);
+});
+
+test('the snapshot reports the page\'s warnings by kind, and nothing of what they are about', () => {
+  const list = [listed('itemGone', 0), listed('itemGone', 1), listed('countdownPermission', 2)];
+  const snap = buildSettingsSnapshot({}, { platform: 'emery' }, HEAVIEST_NOW, list);
+  assert.strictEqual(snap.warnings, 'i2w');
+  assert.strictEqual(buildSettingsSnapshot({}, { platform: 'aplite' }, HEAVIEST_NOW, []).warnings, '',
+    'every watch has the warnings, aplite too: none listed');
+  const without = buildSettingsSnapshot({}, { platform: 'basalt' }, HEAVIEST_NOW);
+  assert.strictEqual(without.warnings, undefined, 'without the list, no field');
+  assert.ok(Object.prototype.hasOwnProperty.call(without, 'warnings'), 'its key stays: the lockstep reads the key set');
+  const header = JSON.stringify(snap);
+  [':statusTopMid', 'itemGone', 'countdownPermission'].forEach((word) => assert.equal(header.indexOf(word), -1, word));
 });
 
 // The six graph-colour FIELDS, pinned here by hand. They are named for the ELEMENT of the
@@ -1418,7 +1479,10 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // of the two Bold rows the header reported (the phone battery's and the weather condition's) made it
 // 4043 of 4096, headroom 53. Today's high and low on the Pebble Time 2 alone, with its own Separator
 // and Show unit, and the app slots' warnings, none of which the header reports, left it at 4043 of
-// 4096, headroom 53.
+// 4096, headroom 53. The status slots' Icon picks, which the header doesn't report either, left it
+// there. The settings page's warnings, each kind's letter with its count after it, at their longest
+// (the page's 20 warnings, every kind among them: one character each), made it 4077 of 4096,
+// headroom 19.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1458,7 +1522,7 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   assert.equal(cap, 4096, 'read the cap from the function, do not pin a stale copy here');
 
   // The custom layout's six fields report only under layoutPreset 'custom'.
-  const settings = buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW);
+  const settings = buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW, HEAVIEST_WARNINGS);
   [0, 1, 2].forEach((i) => {
     assert.ok(settings['customView' + i] > 0, 'customView' + i + ' reports');
     assert.ok(settings['customViewExt' + i] > 0, 'customViewExt' + i + ' reports');
@@ -1488,13 +1552,16 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick], ['keep,icon', 'icon'],
     'and both After a flick, and the rain alert\'s');
   assert.equal(settings.sunSlotShows, 'twilight', 'the Sunrise/sunset slot reports its Shows, the longest');
+  assert.equal(settings.warnings.length, WARNINGS_MAX,
+    'the page\'s warnings at their longest: as many as it lists, one character each');
 
   // Measured as the ingest measures it: JSON.stringify(batch.settings).length.
   const header = JSON.stringify(settings).length;
   console.log('heaviest batch settings header: ' + header + ' of ' + cap
     + ' (headroom ' + (cap - header) + ')');
   assert.ok(header <= cap, 'settings header ' + header + ' must not exceed ' + cap);
-  const aplite = JSON.stringify(buildSettingsSnapshot(HEAVIEST_SETTINGS, APLITE_WATCH, HEAVIEST_NOW)).length;
+  const aplite = JSON.stringify(buildSettingsSnapshot(HEAVIEST_SETTINGS, APLITE_WATCH, HEAVIEST_NOW,
+    HEAVIEST_WARNINGS)).length;
   assert.ok(aplite < header, 'the aplite header (' + aplite + ') is the lighter one');
 });
 
@@ -1946,6 +2013,60 @@ test('a disabled client sends nothing on Save or open', () => {
   noEndpoint.onSettingsSaved(PAGE_CONTEXT);
   noEndpoint.onSettingsOpened(PAGE_CONTEXT);
   assert.equal(h.requests.length, 0);
+});
+
+/**
+ * A client made the way index.js makes one, whose warnings hook answers `answer`.
+ * @param {function(Object, Object, number): ?Array<Object>} answer The hook.
+ * @returns {Object} The client.
+ */
+function warningsClient(answer) {
+  return createTelemetryClient({
+    endpoint: 'https://example.test/ingest', appVersion: '9.9.9', buildProfile: 'test', warnings: answer,
+  });
+}
+
+// The header's warnings field comes from the client's warnings hook (index.js: warnings-store.js
+// listNow), asked with the settings and the watch the header is built from.
+test('the header counts the warnings the hook says the page would list, for the header\'s own settings', () => {
+  const h = batchHarness();
+  const asked = [];
+  const client = warningsClient((settings, watchInfo, now) => {
+    asked.push({ settings: settings, watchInfo: watchInfo, now: typeof now });
+    return [listed('keyMissing', 0), listed('pluginGone', 1), listed('pluginGone', 2)];
+  });
+  client.onSettingsSaved(PAGE_CONTEXT);
+  assert.equal(h.requests.length, 0, 'nothing queued yet');
+  const fetched = { provider: 'dwd', success: true, settings: { healthMode: 'off' }, watchInfo: { platform: 'diorite' } };
+  client.trackWeatherFetch(fetched);
+  assert.equal(h.requests.length, 1, 'the owed report goes with the fetch');
+  assert.equal(h.requests[0].body.settings.warnings, 'kg2');
+  assert.deepEqual(asked[asked.length - 1], { settings: fetched.settings, watchInfo: fetched.watchInfo, now: 'number' },
+    'the fetch\'s header: its settings and its watch');
+  assert.deepEqual(asked[0], { settings: PAGE_CONTEXT.settings, watchInfo: PAGE_CONTEXT.watchInfo, now: 'number' },
+    'and the Save\'s before it');
+});
+
+test('a hook that fails leaves the warnings out of the header, never the batch, and logs no word of it', () => {
+  const h = batchHarness();
+  h.track();
+  const logged = [];
+  const log = console.log;
+  console.log = (line) => { logged.push(String(line)); };
+  try {
+    warningsClient(() => { throw new Error('itemGone:statusTopMid:0 Stocks AAPL'); }).onSettingsSaved(PAGE_CONTEXT);
+  } finally {
+    console.log = log;
+  }
+  assert.equal(h.requests.length, 1, 'the batch goes');
+  assert.equal(h.requests[0].body.settings.warnings, undefined, 'without the warnings field');
+  assert.equal(h.requests[0].body.settings.healthMode, 'all', 'with the rest of the header');
+  assert.ok(logged.some((line) => line.indexOf('warnings') !== -1), 'it says the warnings went uncounted');
+  ['Stocks', 'AAPL', 'statusTopMid'].forEach((word) => assert.ok(logged.every((line) => line.indexOf(word) === -1), word));
+  const plain = batchHarness();
+  plain.track();
+  saveClient().onSettingsSaved(PAGE_CONTEXT);
+  assert.equal(plain.requests[0].body.settings.warnings, undefined, 'and a client without the hook has no field');
 });
 
 test('a clock-step durationMs queues as null; a real one as-is', () => {
