@@ -52,8 +52,9 @@ function buildPayload(forecast, nowEpoch) {
     var temps = forecast.tempTrend.slice(0, numEntries).map(function(temperature) {
         return Math.round(temperature);
     });
-    // An hour without a chance (Met.no outside the Nordics) draws as 0; the Chance of
-    // precipitation slot reads CURRENT_RAIN_CHANCE, which keeps it unknown.
+    // An hour without a chance (Met.no outside the Nordics, a gap in another provider's)
+    // draws as 0; the Chance of precipitation slot reads CURRENT_RAIN_CHANCE, which keeps it
+    // unknown.
     var precips = forecast.precipTrend.slice(0, numEntries).map(function(probability) {
         return isFiniteNumber(probability) ? Math.round(probability * 100) : 0;
     });

@@ -61,6 +61,15 @@ test('mapResponse flattens days, anchors at the current hour, returns 24-length 
   assert.equal(out.currentTemp, 71);
 });
 
+test('mapResponse maps an hour without a chance of precipitation to null: the slot prints --, the graph draws 0', () => {
+  const res = sampleResponse();
+  const hours = res.data.weatherByPoint.forecast.days[0].hours;
+  delete hours[18].precProbability;
+  hours[19].precProbability = null;
+  const out = mapResponse(res, BASE + 18 * 3600 + 600);
+  assert.deepEqual(out.precipTrend.slice(0, 3), [null, null, 20 / 100], 'never 0, a chance of none');
+});
+
 test('mapResponse emits only the mapped vocabulary (WeatherProvider.MAPPED_KEYS), core keys included', () => {
   const mapped = mapResponse(sampleResponse(), BASE + 600);
   const keys = require('../../../../src/pkjs/weather/adapter/provider.js').MAPPED_KEYS;

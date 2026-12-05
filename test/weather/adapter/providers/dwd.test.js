@@ -14,7 +14,7 @@ test('DWD maps Brightsky forecast/current with °C→°F and km/h passthrough', 
       return;
     }
     // Rain, chance and gust are "previous hour" values, so the 23:00 record's
-    // belong to the 22:00 slot; the 23:00 slot has no later record → 0.
+    // belong to the 22:00 slot; the 23:00 slot has no later record → 0, its chance null.
     onSuccess(JSON.stringify({ weather: [
       { temperature: 0, precipitation_probability: 0, precipitation: 0, wind_speed: 18, wind_gust_speed: 0, timestamp: '2023-11-14T22:00:00+00:00' },
       { temperature: 10, precipitation_probability: 40, precipitation: 1.2, wind_speed: 0, wind_gust_speed: 30, timestamp: '2023-11-14T23:00:00+00:00' }
@@ -26,7 +26,7 @@ test('DWD maps Brightsky forecast/current with °C→°F and km/h passthrough', 
 
   assert.equal(ok, true, 'onSuccess fires');
   assert.deepEqual(p.tempTrend, [32, 50], '°C→°F (0→32, 10→50)');
-  assert.deepEqual(p.precipTrend, [0.4, 0], 'probability /100');
+  assert.deepEqual(p.precipTrend, [0.4, null], 'probability /100');
   assert.deepEqual(p.rainTrend, [1.2, 0], 'precipitation mm passthrough');
   assert.deepEqual(p.windTrend, [18, 0], 'wind_speed km/h passthrough, on its own record');
   assert.deepEqual(p.gustTrend, [30, 0], 'wind_gust_speed km/h passthrough');
@@ -146,9 +146,20 @@ test('DWD reads the last slot\'s totals from the record after the window, and su
   assert.equal(short.ok, true, 'a missing trailing record must not fail the fetch');
   assert.equal(short.p.rainTrend.length, 24);
   assert.equal(short.p.rainTrend[23], 0);
-  assert.equal(short.p.precipTrend[23], 0);
+  assert.equal(short.p.precipTrend[23], null, 'no chance: the slot prints --, the graph draws 0');
   assert.equal(short.p.gustTrend[23], 0);
   assert.equal(short.p.rainTrend[4], 3, 'earlier slots still pair normally');
+});
+
+test('DWD: an hour Brightsky names no chance for is null, not 0: the slot prints --, the graph draws 0', () => {
+  const records = stampedRecords(Array.from({ length: 25 }, (_, i) => i), 9);
+  records[1].precipitation_probability = null; // slot 0's chance: Brightsky's null for none
+  const { p, ok } = runAt0920(records);
+  assert.equal(ok, true);
+  assert.deepEqual(p.precipTrend.slice(0, 2), [null, 0.05]);
+  const payload = p.getPayload();
+  assert.equal(payload.CURRENT_RAIN_CHANCE, null, 'Chance of precipitation prints --, not 0%');
+  assert.equal(payload.PRECIP_TREND_UINT8[0], 0, 'the graph draws it as 0');
 });
 
 test('DWD pairs a slot with the record one hour later by timestamp, not by index', () => {

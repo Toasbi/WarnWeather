@@ -78,12 +78,14 @@ test('mapResponse returns null on malformed input', () => {
   assert.equal(mapResponse({ data: { timelines: [{ intervals: 'nope' }] } }, BASE), null);
 });
 
-test('missing/non-numeric optional values collapse to 0 (temperature too — yandex convention)', () => {
+test('missing/non-numeric optional values collapse to 0 (temperature too — yandex convention), not the chance', () => {
   const r = sampleResponse();
   r.data.timelines[0].intervals[0].values = {}; // bucket 0 loses everything
+  r.data.timelines[0].intervals[1].values.precipitationProbability = 'n/a';
   const out = mapResponse(r, BASE);              // anchor at bucket 0
   assert.equal(out.tempTrend[0], 0);
-  assert.equal(out.precipTrend[0], 0);
+  assert.deepEqual(out.precipTrend.slice(0, 3), [null, null, 0.02],
+    'no chance is null, as Met.no\'s: the slot prints --, the graph draws 0');
   assert.equal(out.windTrend[0], 0);
   assert.equal(out.currentTemp, 0);
 });
