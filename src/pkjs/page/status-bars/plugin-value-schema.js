@@ -17,11 +17,12 @@
 // hint says so. Then a card of Updates, a row for each plugin the slot reads on a schedule
 // (page-only rows, '@PluginValueUpdates1' to 4, which plugin-value-page.js fills at every render
 // and whose change sets that plugin's choice for every slot) or a note where the Pebble app's own
-// plugins tell WarnWeather themselves. Where all of the slot's values are Quick setup ones, Bold
+// plugins tell WarnWeather themselves. Where all of the slot's values are supported ones, Bold
 // waits under More options; Look and Icon stay in view. The slot's text and values, and the
 // plugins' Updates, are stored through hidden items: the page writes them, and only a schema item
 // reaches the saved settings. The card's Add value opens the list of the plugins, and the one picked opens Add
-// values over the dialog, each slot's own too (addSection): its presets and its values to tick. A
+// values over the dialog, each slot's own too (addSection): its presets and its values to tick; an
+// app with a slot of its own, listed last, turns the slot into that slot instead. A
 // tap on a value opens its screen, one for each of a slot's values (valueSection). The dialogs' words are the page's, written there
 // once for all of them, the Look's and Bold's too: they ride the page's URL
 // (test/settings/adapter/settings-url-budget.test.js).
@@ -49,7 +50,7 @@ function slotDialog(sheetOf) {
     var slot = {slotKey: '@'};
     // Bold, in a Look with text.
     var withText = {key: keys.look, ne: 'icon'};
-    // Bold waits under More options while all of the slot's values are Quick setup ones
+    // Bold waits under More options while all of the slot's values are supported ones
     // (plugin-value-page.js quickSetup), and its card opens with it out while Bold is on, as any
     // card does whose folded rows differ from their defaults. Look and Icon stay in view above
     // the values (the owner, 2026-11-29).
@@ -189,7 +190,10 @@ function addSection(keys) {
             messageKey: '@PluginValueAddPlugin',
             label: 'Plugin',
             hint: 'Select a plugin to see its values.',
-            sheetLead: 'Select a plugin, and then select its values. Plugins under Quick setup come with presets.',
+            // The canvas's AltAdd: an app with a slot of its own is listed last, and leads to it
+            // (plugin-value-page.js addPlugins).
+            sheetLead: 'Select a plugin, then its values. The apps WarnWeather supports have slots of their own, '
+                + 'listed last: select one to use its slot here instead.',
             searchNames: true,
             defaultValue: '',
             dormantValues: [''],

@@ -62,6 +62,9 @@ module.exports = {
     // (settings/domain/migrations/status-slots.js movePluginValueOntoValues). Named for 3.7.0,
     // the release first planned for it: a marker keeps its name, since a renamed one runs again.
     PLUGIN_VALUE_TEXT_MIGRATION_KEY: 'v3.7.0_plugin_value_text_migration',
+    // 3.5.0 too: a Plugin value slot whose values all come from one app WarnWeather gives a slot of
+    // its own moves to that slot (settings/domain/migrations/status-slots.js moveAppValuesIntoAppSlots).
+    APP_SLOTS_MIGRATION_KEY: 'v3.5.0_app_slots_migration',
     FETCH_ATTEMPT_KEY: 'weather_fetch_attempt',
     LAST_FETCH_SUCCESS_KEY: 'lastFetchSuccess',
     LAST_FETCH_ATTEMPT_KEY: 'lastFetchAttempt',
@@ -170,7 +173,10 @@ module.exports = {
     // Each value a Plugin value slot shows, as it was last heard, by its source (the key of
     // plugin-values.js sourceOf): {<source>: {source, reading: {short, time, number, unit, state,
     // long}, at, validUntil}} (plugin-value-source.js, plugin-value-reads.js valueOf), kept
-    // across PKJS restarts so a bake shows it at once. A value's own `source` names the plugin
+    // across PKJS restarts so a bake shows it at once. A source that reads its item's whole list
+    // (plugin-values.js sourceOf list: the Next event's) keeps its first ten entries in place of
+    // the fields (reading.list: [{id, values: {<property>: reading}}], plugin-value-reads.js
+    // keptList): the user's events, another app's data. A value's own `source` names the plugin
     // and the value it was read from; a value of another source is never shown. An entry goes
     // at a start or a save once no slot picks its source; a slot of a bar the watch is not sent
     // keeps it, so the value shows at once when its bar is shown again.

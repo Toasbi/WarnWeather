@@ -190,8 +190,10 @@
     // (status_bar.c status_bar_system_changed). Aplite keeps the corner (topRightOnAplite):
     // its frozen twin repaints only the top strip on those changes. Its settings are the
     // item's own (batterySettingKeys), so every slot that holds it shows it alike.
+    // listLine: the line under its name in the slot lists, which names where it comes from (canvas
+    // round 45): Muninn, whose days left it shows where Muninn is on the phone.
     { code: 'battery', label: 'Watch battery', kind: KINDS.LIVE_BATTERY, icon: ICONS.NONE, topRightOnAplite: true,
-      category: 'battery' },
+      category: 'battery', listLine: 'With the days left from Muninn, if you have it' },
     // The PHONE's battery: phone-baked TEXT. It carries its own icon (or, in its Text
     // look, deliberately none: slot-text.js phoneBatteryLook, status-lines.js iconFor)
     // and fits any slot. Its Look is each slot's own (phoneBatteryLookKey), so it can
@@ -209,8 +211,32 @@
     // marks the watch counts down (plugin-value-text.js). The watch draws no plugin's picture.
     // Only where the Pebble app reads plugins (needsPlugins), and never on aplite, whose feature
     // set is frozen.
-    { code: 'pluginValue', label: 'Plugin value', kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT,
-      needsPlugins: true, notAplite: true, category: 'plugin', repeatsInBar: true,
+    // The app slots (app-slots.js): a slot of its own for each app WarnWeather supports, each a
+    // Plugin value slot with its app fixed (canvas round 40). Each keeps the Plugin value's settings
+    // of the slot (pluginValueKeys), its kind and its Bold (boldKind: one Bold row sets all of them,
+    // as the watch bolds a PLUGIN_TEXT slot by its kind), and has a dialog of its own that each slot
+    // opens for itself (sheet, sheetArg). Each sits in the group of what it shows (round 45), with
+    // the line that names its app under its name (listLine). Where the Plugin value is offered only.
+    { code: 'station', label: 'Weather station', listLine: 'From Netatmo Weather', kind: KINDS.PLUGIN_TEXT,
+      icon: ICONS.PLUGIN_TEXT, needsPlugins: true, notAplite: true, category: 'weather', repeatsInBar: true,
+      app: true, boldKind: 'pluginValue', sheet: 'Station', sheetArg: true },
+    { code: 'tide', label: 'Tide', listLine: 'From Tide', kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT,
+      needsPlugins: true, notAplite: true, category: 'weather', repeatsInBar: true, app: true, boldKind: 'pluginValue',
+      sheet: 'Tide', sheetArg: true },
+    { code: 'nextEvent', label: 'Next event', listLine: 'From your phone\'s calendar', kind: KINDS.PLUGIN_TEXT,
+      icon: ICONS.PLUGIN_TEXT, needsPlugins: true, notAplite: true, category: 'datelocation', repeatsInBar: true,
+      app: true, boldKind: 'pluginValue', sheet: 'NextEvent', sheetArg: true },
+    { code: 'smartHome', label: 'Smart home', listLine: 'Lights and devices from Hue or Google Home',
+      kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT, needsPlugins: true, notAplite: true, category: 'smarthome',
+      repeatsInBar: true, app: true, boldKind: 'pluginValue', sheet: 'SmartHome', sheetArg: true },
+    { code: 'stock', label: 'Stock', listLine: 'From Stocks', kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT,
+      needsPlugins: true, notAplite: true, category: 'other', repeatsInBar: true, app: true, boldKind: 'pluginValue',
+      sheet: 'Stock', sheetArg: true },
+    // Last of all, for any other app's values.
+    { code: 'pluginValue', label: 'Plugin value',
+      listLine: 'A value from any other app\'s plugin, or a complication you set in the Pebble app',
+      kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT,
+      needsPlugins: true, notAplite: true, category: 'other', repeatsInBar: true,
       sheet: 'PluginValue', sheetArg: true }
   ];
 
@@ -219,11 +245,13 @@
   // orphan heading. 'battery' holds two items: the WATCH's and the PHONE's, which
   // exists only where the phone can report its charge (needsPhoneBattery) and never on
   // aplite. The labels carry the Watch/Phone qualifier because both otherwise read as
-  // "battery". Plugin comes first, right under Empty (the owner's, 2026-11-23). Sun and moon
-  // follows Weather, with Sunrise/sunset in it (3.5.0); on aplite it holds Sunrise/sunset alone.
+  // "battery". Sun and moon follows Weather, with Sunrise/sunset in it (3.5.0); on aplite it
+  // holds Sunrise/sunset alone. Smart home follows Battery, the Smart home slot alone, which a
+  // group of one lists without its head. Other comes last (canvas round 45): the Stock slot, then
+  // the Plugin value for any other app's values, which came first until then.
   var CATEGORIES = [
-    ['plugin', 'Plugin'], ['weather', 'Weather'], ['sky', 'Sun and moon'], ['datelocation', 'Date and location'],
-    ['health', 'Health'], ['battery', 'Battery']
+    ['weather', 'Weather'], ['sky', 'Sun and moon'], ['datelocation', 'Date and location'],
+    ['health', 'Health'], ['battery', 'Battery'], ['smarthome', 'Smart home'], ['other', 'Other']
   ];
 
   // A line's slots in order, as the slot context (resolveSelection, itemAvailable) names
@@ -283,6 +311,17 @@
       if (ITEMS[i].code === code) { return ITEMS[i]; }
     }
     return null;
+  }
+
+  /**
+   * @param {*} code A slot's item code.
+   * @returns {boolean} Whether its slot shows values another app's plugin serves, kept in the
+   *   slot's Plugin value settings (pluginValueKeys): the Plugin value's, or an app slot's
+   *   (its entry's app; app-slots.js).
+   */
+  function holdsValues(code) {
+    var item = typeof code === 'string' ? byCode(code) : null;
+    return Boolean(item) && (code === 'pluginValue' || Boolean(item.app));
   }
 
   /**
@@ -347,7 +386,8 @@
    * Multi-item categories emit a non-selectable header with
    * {disabled: true, groupHeader: true}; each child has
    * {groupChild: true, groupEnd: boolean}. Single-item categories collapse to
-   * an ordinary two-element [label, code] tuple with no header.
+   * an ordinary two-element [label, code] tuple with no header. An item with a line under its
+   * name (listLine) carries it as its option's desc.
    * @param {Object} settings Clay settings blob
    * @param {Object} env platform env
    * @param {Object} args {excludeCodes, slotKey, position}
@@ -368,7 +408,8 @@
         if (item.category !== CATEGORIES[c][0]
             || (taken[item.code] && !item.repeatsInBar)) { continue; }
         if (!itemAvailable(item, settings, env, slotCtx)) { continue; }
-        children.push([optionLabel(item, env), item.code]);
+        children.push(item.listLine ? [optionLabel(item, env), item.code, { desc: item.listLine }]
+          : [optionLabel(item, env), item.code]);
       }
       if (!children.length) { continue; }
       if (children.length === 1) {
@@ -378,7 +419,7 @@
       out.push([CATEGORIES[c][1], '__hdr_' + CATEGORIES[c][0],
         { disabled: true, groupHeader: true }]);
       for (i = 0; i < children.length; i++) {
-        children[i][2] = { groupChild: true, groupEnd: i === children.length - 1 };
+        children[i][2] = Object.assign({}, children[i][2], { groupChild: true, groupEnd: i === children.length - 1 });
         out.push(children[i]);
       }
     }
@@ -850,7 +891,7 @@
     widenEdges: widenEdges,
     SLOT_POSITIONS: SLOT_POSITIONS,
     EXTRA_LINES: EXTRA_LINES, ALL_LINES: ALL_LINES, lineById: lineById, bakedLines: bakedLines,
-    byCode: byCode, itemAvailable: itemAvailable, slotOptions: slotOptions,
+    byCode: byCode, holdsValues: holdsValues, itemAvailable: itemAvailable, slotOptions: slotOptions,
     selectedCodes: selectedCodes, resolveSelection: resolveSelection,
     everySlotKey: everySlotKey, slotDefault: slotDefault,
     lineOf: lineOf, textCapAt: textCapAt, textCapOf: textCapOf, siblingHolds: siblingHolds, healthSlots: healthSlots,

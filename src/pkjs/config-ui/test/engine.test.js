@@ -2536,6 +2536,80 @@ test('boot(): an option that names a dialog stores its pick and opens that dialo
   assert.ok(r.modal.innerHTML.indexOf('data-k="flag"') >= 0, 'one dialog deep: ‹ goes back to D');
 });
 
+// An option that also names an open dialog (meta.replace: an app picked in a Plugin value slot's
+// list, which turns the slot into the app's own) opens its dialog in that one's place: that dialog
+// and the dialogs over it close as ‹ closes each (their onDone runs), so ‹ on the new one goes back
+// to what was under them, and × still puts back every setting as it was before the first opened.
+// Where the dialog it names isn't open, the option opens its dialog over the one open.
+const REPLACES = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+  { title: 'S', items: [{ type: 'sheet', sheetId: 'bar', label: 'Bar' }] },
+  { sheetOnly: true, sheetId: 'bar', title: 'Bar', items: [
+    { type: 'toggle', messageKey: 'barFlag', label: 'Bar flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'pv', title: 'Plugin value', items: [
+    { type: 'toggle', messageKey: 'pvFlag', label: 'Slot flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'vals', title: 'Values', onDone: 'valsDone', items: [
+    { type: 'searchSelect', uiOnly: true, messageKey: 'plugin', label: 'Plugin', defaultValue: '', dormantValues: [''],
+      options: [['Stocks', 'stocks', { sheet: 'stock', replace: 'pv' }], ['Music', 'music', { sheet: 'vals' }]] }] },
+  { sheetOnly: true, sheetId: 'stock', title: 'Stock', items: [
+    { type: 'toggle', messageKey: 'stockFlag', label: 'Stock flag', defaultValue: false }] }] }] };
+/** @param {string} pick The option tapped. @returns {Object} Its attributes, as the list draws them. */
+const replacing = (pick) => (pick === 'stocks'
+  ? { 'data-k': 'plugin', 'data-select-pick': 'stocks', 'data-select-sheet': 'stock', 'data-select-replace': 'pv' }
+  : { 'data-k': 'plugin', 'data-select-pick': 'music', 'data-select-sheet': 'vals' });
+
+/**
+ * Boot REPLACES and open its Bar dialog from the tab, then Plugin value over it.
+ * @returns {Object} The harness.
+ */
+function bootReplacing() {
+  const r = bootWithCapturedListeners(REPLACES, {}, {
+    prelude: 'PConf.actions.valsDone = function () { module.exports.done = (module.exports.done || 0) + 1; };' });
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'bar' });
+  clickMatching(r.modalListeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'pv' });
+  return r;
+}
+
+test('boot(): an option that names an open dialog opens its own in that one\'s place, and in the place of those over it', () => {
+  let r = bootReplacing();
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="stocks" data-k="plugin" data-select-sheet="stock" '
+    + 'data-select-replace="pv"') >= 0, 'the option names the dialog it replaces');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('stocks'));
+  assert.equal(r.getValue('plugin'), 'stocks', 'the pick is stored');
+  let html = r.modal.innerHTML;
+  assert.ok(html.indexOf('id="esheet-ttl-stock"') >= 0 && html.indexOf('data-dlg-back') >= 0, 'its dialog, over Bar');
+  assert.ok(html.indexOf('<span class="dlg-kick">Bar</span>') >= 0, 'opened from where Plugin value was');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-bar"') >= 0, '‹ goes back to Bar, not to Plugin value');
+  r = bootReplacing();
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('music'));
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-vals"') >= 0, 'Values, over Plugin value');
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('stocks'));
+  html = r.modal.innerHTML;
+  assert.ok(html.indexOf('id="esheet-ttl-stock"') >= 0, 'from Values too, in the place of Plugin value');
+  assert.equal(r.page.done, 1, 'Values closed as ‹ closes it');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-bar"') >= 0, 'and ‹ goes back to Bar');
+});
+
+test('boot(): after a pick that replaced a dialog, × puts the pick back; without that dialog open it opens over', () => {
+  let r = bootReplacing();
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('stocks'));
+  clickMatching(r.modalListeners.click, '[data-dlg-close]', {});
+  assert.equal(r.modal.innerHTML, '', '× closed them all');
+  assert.equal(r.getValue('plugin'), '', 'and put the pick back');
+  r = bootWithCapturedListeners(REPLACES, {});
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'bar' });
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('stocks'));
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-stock"') >= 0, 'Plugin value wasn\'t open: Stock over Bar');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-bar"') >= 0);
+});
+
 // From a tab's list (a select with no row of its own, opened by a button's data-select), an
 // option that names a dialog stores its pick and opens that dialog in the list's place, as its
 // root: a plugin countdown added, then its dialog. Its × puts back what was before the pick.

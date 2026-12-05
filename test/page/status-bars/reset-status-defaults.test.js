@@ -64,14 +64,15 @@ test('dedupeStatusSlot: the Plugin value may appear more than once on the same b
     'each keeps its own pick');
 });
 
-test('dedupeStatusSlot: only the countdown and the Plugin value repeat in a bar', () => {
+test('dedupeStatusSlot: only the countdown, the Plugin value and the app slots repeat in a bar', () => {
   // Every item a slot's list offers, on a watch and phone that have them all.
   const env = { color: true, platform: 'basalt', health: true, radar: true, hr: true, plugins: true, phoneBattery: true };
   const codes = catalog.slotOptions({ provider: 'dwd' }, env, { slotKey: 'statusTopLeft', position: 'left' })
     .filter((o) => !(o[2] && o[2].groupHeader) && o[1] !== 'empty').map((o) => o[1]);
   assert.ok(codes.length > 20, codes.length + ' items');
-  assert.deepEqual(codes.filter((code) => catalog.byCode(code).repeatsInBar).sort(), ['countdown', 'pluginValue'],
-    'the items whose settings are each slot\'s own');
+  assert.deepEqual(codes.filter((code) => catalog.byCode(code).repeatsInBar).sort(), ['countdown', 'nextEvent', 'pluginValue', 'smartHome', 'station',
+    'stock', 'tide'],
+    'the items whose settings are each slot\'s own: an app slot keeps the slot\'s Plugin value settings');
   codes.filter((code) => !catalog.byCode(code).repeatsInBar).forEach((code) => {
     const S = blob({ statusTopLeft: code, statusTopMid: code });
     dedupeStatusSlot(S, 'statusTopMid');

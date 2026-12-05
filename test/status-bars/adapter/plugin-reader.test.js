@@ -658,6 +658,19 @@ test('instancesOf: each instance\'s id, as sent, and its name on one line, in th
   [null, {}, { instances: 'x' }].forEach((e) => assert.deepEqual(pluginReader.instancesOf(e), []));
 });
 
+test('listOf: a list source\'s entries, the first it reads, each with its id as sent and its reading of each property', () => {
+  const one = (id, name, start) => ({ instanceId: id, properties: { name: { shortText: { text: name } },
+    starts_at: { timestamp: { value: start } }, location: { shortText: { text: 'Room 4' } } } });
+  const list = pluginReader.listOf({ instances: [one('e1', 'Standup', 1795453200), one(7, 'Lunch', 1795460400),
+    null] }, ['name', 'starts_at', 'all_day'], 10);
+  assert.deepEqual(list.map((entry) => entry.id), ['e1', 7, undefined], 'unchecked: plugin-value-reads.js keptList keeps them');
+  assert.deepEqual(list[0].values, { name: reading({ short: 'Standup' }), starts_at: reading({ time: 1795453200 }),
+    all_day: null }, 'the properties it reads, none it does not; null for one the entry does not bring');
+  assert.equal(pluginReader.listOf({ instances: Array.from({ length: 14 }, (_, i) => one('e' + i, 'E', 1795453200)) },
+    ['name'], 10).length, 10, 'the first ten');
+  [null, {}, { instances: 'x' }].forEach((e) => assert.deepEqual(pluginReader.listOf(e, ['name'], 10), []));
+});
+
 test('readOnce: an answer is the one asked for when the instance asked for brings the property', () => {
   const fake = fakePebble();
   const timers = fakeTimers();

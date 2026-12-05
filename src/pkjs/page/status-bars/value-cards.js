@@ -802,6 +802,25 @@
     }
 
     /**
+     * @param {string} act A place's action. @param {string} arg Its argument.
+     * @param {Array<Object>} places The places (ScreenModel places).
+     * @returns {string} The places to pick from, each a radio button with the entry there now and
+     *   what it shows ('' for none).
+     */
+    function placesHtml(act, arg, places) {
+        return places.length ? '<div class="row stack"><div class="radio vplaces" role="radiogroup" '
+            + 'aria-label="Item to show">' + places.map(function (place) {
+                return '<button type="button" class="' + (place.on ? 'on' : '') + '" role="radio" aria-checked="'
+                    + (place.on ? 'true' : 'false') + '"' + actAttrs(act, arg + '/' + place.pick,
+                        { disabled: Boolean(place.off) }) + '>'
+                    + '<span class="vpl">' + html.esc(place.name)
+                    + (place.now ? '<span class="vnow">' + html.esc(place.now) + '</span>' : '') + '</span>'
+                    + (place.shown ? '<span class="vpv">' + html.esc(place.shown) + '</span>' : '')
+                    + '<span class="dot"></span></button>';
+            }).join('') + '</div></div>' : '';
+    }
+
+    /**
      * @param {ScreenModel} model The screen.
      * @returns {string} Its card's rows, HTML.
      */
@@ -811,18 +830,7 @@
         var out = '';
         if (model.pickBy) { out += pickByHtml(act.pickBy, arg, model.pickBy); }
         if (model.read) { out += readHtml(act.read, arg, model.read, model.places.length > 0); }
-        if (model.places.length) {
-            out += '<div class="row stack"><div class="radio vplaces" role="radiogroup" aria-label="Item to show">'
-                + model.places.map(function (place) {
-                    return '<button type="button" class="' + (place.on ? 'on' : '') + '" role="radio" aria-checked="'
-                        + (place.on ? 'true' : 'false') + '"' + actAttrs(act.place, arg + '/' + place.pick,
-                            { disabled: Boolean(place.off) }) + '>'
-                        + '<span class="vpl">' + html.esc(place.name)
-                        + (place.now ? '<span class="vnow">' + html.esc(place.now) + '</span>' : '') + '</span>'
-                        + (place.shown ? '<span class="vpv">' + html.esc(place.shown) + '</span>' : '')
-                        + '<span class="dot"></span></button>';
-                }).join('') + '</div></div>';
-        }
+        out += placesHtml(act.place, arg, model.places);
         out += formatHtml(model.format, model.decimals, act, arg);
         return out + (model.foot ? '<div class="static hinted">' + model.foot + '</div>' : '');
     }
@@ -891,7 +899,8 @@
         afterEdit: afterEdit, fitTyped: fitTyped, renumberChips: renumberChips, takeOut: takeOut, addValue: addValue,
         writtenBefore: writtenBefore, takeCaret: takeCaret, caretTaken: caretTaken, placeCaret: placeCaret,
         wireFields: wireFields,
-        spotOf: spotOf, writeField: writeField, refresh: refresh, screenHtml: screenHtml, ticksHtml: ticksHtml };
+        spotOf: spotOf, writeField: writeField, refresh: refresh, screenHtml: screenHtml, ticksHtml: ticksHtml,
+        chipsHtml: chipsHtml, pickByHtml: pickByHtml, readHtml: readHtml, placesHtml: placesHtml };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ValueCards = api; }
 })();

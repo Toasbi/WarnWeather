@@ -755,8 +755,10 @@ test('the dialog: Look, the text card, Bold, then Updates; the Icon row in a Loo
     'the text alone, and the Switch for a Look with an icon');
   const html = dialogHtml(S, MID);
   inOrder(html, ['data-k="' + MID_KEYS.look + '"', 'Icon + text', '>Text<', '>Icon<', '<span>Values</span>',
-    '<span>Add value</span>', '<span class="vn">Lights: ', 'data-vf="' + MID + '"', '>Bold<', 'Applies to every Plugin value slot.',
-    'data-k="threshPluginValueBoldMode"', 'data-select="' + MID + 'PluginValueUpdates1"', 'Every hour']);
+    '<span>Add value</span>', '<span class="vn">Lights: ', 'data-vf="' + MID + '"', '>Bold<',
+    'data-k="threshPluginValueBoldMode"', 'Applies to every slot that shows Plugin value, Weather station, Tide, Next event, Smart home, or '
+      + 'Stock.',
+    'data-select="' + MID + 'PluginValueUpdates1"', 'Every hour']);
   assert.ok(html.indexOf('data-k="' + MID_KEYS.look + '" data-v="text"') !== -1, 'the Look picks the slot\'s own');
   assert.equal(html.indexOf('data-select="' + MID_KEYS.icon + '"'), -1, 'no Icon row in the Text look');
   const both = dialogHtml(onValues([LAMP], '{1}', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'plug' }), MID);
@@ -834,14 +836,14 @@ test('the line under the slot text: what the watch shows, of how many of the slo
   assert.equal(card([WIFI_VALUE], '{1}', MID, icon).watch, 'On the watch: icon only.');
 });
 
-test('Quick setup: Bold waits under More options, the Look and the Icon stay in view above the values', (t) => {
+test('supported values: Bold waits under More options, the Look and the Icon stay in view above the values', (t) => {
   userData(t, { plugins: LISTED });
   const quick = (S) => page.quickSetup(S, BASALT, slotArgs);
   const icon = { [MID_KEYS.look]: 'icon', [MID_KEYS.icon]: 'wifi' };
   const wifi = onValues([WIFI_VALUE], '{1}', icon);
-  assert.equal(quick(wifi), true, 'Wi-Fi is a Quick setup value');
-  assert.equal(quick(onValues([WIFI_VALUE, PRICE, NEXT_EVENT], '{1} {2} {3}')), true, 'a share price and the next event too');
-  assert.equal(quick(onValues([WIFI_VALUE, BATTERY], '{1} {2}')), false, 'the phone\'s battery is not');
+  assert.equal(quick(onValues([PRICE, NEXT_EVENT], '{1} {2}')), true, 'a share price and the next event are supported');
+  assert.equal(quick(wifi), false, 'the phone\'s Wi-Fi no longer is: the Phone has a slot of its own');
+  assert.equal(quick(onValues([PRICE, BATTERY], '{1} {2}')), false, 'nor the phone\'s battery');
   assert.equal(quick(onValues(['c1'])), false, 'nor a complication');
   assert.equal(quick(onValues([])), false, 'nor no value');
   const both = { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'calendar' };
@@ -1137,6 +1139,27 @@ test('a value\'s screen: Refresh reads the item anew; a read that fails says why
   await answered();
   assert.equal(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).read.text,
     'Stocks didn\'t respond. Wait a moment, and then tap Refresh.');
+});
+
+test('the 1st place reads the first entry that brings the value, as the phone does: a station\'s CO₂ indoors', async (t) => {
+  clock(t, NOW);
+  const NETATMO = 'e85a04a2-6c15-4486-8ae3-2808fb447e3a';
+  userData(t, { plugins: LISTED.concat([{ uuid: NETATMO, name: 'Netatmo Weather', items: [{ category: 'weather',
+    item: 'netatmo', multiple: true, properties: ['temperature', 'co2'] }] }]) });
+  phoneLine(t, () => ({ at: NOW, instances: [
+    { id: 'garden', name: 'Garden', values: { temperature: reading({ short: '8.4°C' }) } },
+    { id: 'living', name: 'Living room', values: { temperature: reading({ short: '21.3°C' }),
+      co2: reading({ short: '1240 ppm' }) } }] }));
+  const S = onValues([NETATMO + '!weather/netatmo/co2!1']);
+  screenHtml(S, MID + '/1');
+  await answered();
+  assert.deepEqual(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).places.map((p) => [p.name, p.now, p.shown, p.on]),
+    [['1st', 'now Living room', '1240 ppm', true], ['2nd', 'now Living room', '1240 ppm', false]],
+    'the outdoor module, listed first, measures no CO₂');
+  assert.deepEqual(page.cardOf(S, MID).rows.map((row) => row.shown), ['1240 ppm']);
+  const temperature = onValues([NETATMO + '!weather/netatmo/temperature!1']);
+  assert.deepEqual(page.screenModel(temperature, page.valueAt(temperature, MID + '/1'), NOW).places.map((p) => p.now),
+    ['now Garden', 'now Living room'], 'a value the first entry brings: the first');
 });
 
 test('a value\'s screen while its item is read: the read line with a spinner, no Refresh', (t) => {
@@ -1586,21 +1609,74 @@ function addHtml(S, moreOpen) {
     evalCtx: Object.assign({}, S, { env: BASALT }), moreOpen });
 }
 
-test('Add value lists the complications, then the plugins with presets under Quick setup, then the others', (t) => {
+/** An app's option in Add value's list, which leads to its slot of its own in place of the slot's dialog. */
+const OWN_SLOT = (line, sheet, end) => ({ groupChild: true, groupEnd: end, desc: line, sheet: sheet,
+  replace: catalog.editSheet('pluginValue', MID) });
+
+test('Add value lists the complications, then the other plugins, then the apps with slots of their own', (t) => {
   userData(t, { plugins: ALL_LISTED });
   assert.deepEqual(page.addPlugins(onValues([PRICE]), BASALT, slotArgs), [
-    ['Complications', PREFERENCES, Object.assign({ desc: 'Your complications from the Pebble app' }, OPENS_ADD)],
-    ['Quick setup', '__hdr_quick', { disabled: true, groupHeader: true }],
-    ['Calendar', OWN_CALENDAR, IN_GROUP(false)],
+    ['Complications', PREFERENCES, Object.assign({ desc: 'The ones you set in the Pebble app' }, OPENS_ADD)],
+    ['Plugins', '__hdr_plugins', { disabled: true, groupHeader: true }],
+    ['music', MUSIC, IN_GROUP(false)],
     ['Phone', PHONE, IN_GROUP(false)],
     ['Stocks', STOCKS, Object.assign({ desc: 'Already in this slot' }, IN_GROUP(true))],
-    ['Other plugins', '__hdr_other', { disabled: true, groupHeader: true }],
-    ['Muninn', MUNINN, IN_GROUP(false)],
-    ['music', MUSIC, IN_GROUP(true)]], 'by name, in any case; each pick opens Add values');
+    ['With slots of their own', '__hdr_own', { disabled: true, groupHeader: true }],
+    ['Calendar', 'slot:' + OWN_CALENDAR, OWN_SLOT('Next event slot', catalog.editSheet('nextEvent', MID), false)],
+    ['Muninn', 'slot:' + MUNINN, OWN_SLOT('Watch battery slot', 'threshBatteryPct', true)]],
+  'by name, in any case; a plugin\'s pick opens Add values, an app\'s its slot\'s dialog; no Quick setup');
   userData(t, { plugins: WITH_WIFI.slice(0, 1).concat([{ uuid: STOCKS, name: 'Stocks', items: [{ category: 'finance',
     item: 'stock', multiple: true, properties: ['ticker'] }] }]) });
-  assert.deepEqual(page.addPlugins(onValues([]), BASALT, slotArgs).map((o) => o[0]),
-    ['Quick setup', 'Phone', 'Other plugins', 'Stocks'], 'a ticker alone is no preset; a group with none is left out');
+  assert.deepEqual(page.addPlugins(onValues([]), BASALT, slotArgs).map((o) => o[0]), ['Plugins', 'Phone', 'Stocks'],
+    'a group with none is left out; the Phone stays a plugin where the phone doesn\'t report its charge');
+});
+
+test('the apps with slots of their own: each names its slot, and its countdown where the watch shows those', (t) => {
+  const NETATMO = 'e85a04a2-6c15-4486-8ae3-2808fb447e3a';
+  const HUE = '6f9c1a44-3d1e-4b8a-9c2f-0d5e7a1b3c40';
+  const GOOGLE_HOME = 'd93ea4f2-6bb2-4f51-a766-29dbe481c170';
+  const TIDE = 'a3b7c9d1-4e5f-6a8b-9c0d-1e2f3a4b5c6d';
+  const REAL_STOCKS = '2c4b7f10-9a3d-4e6b-8f21-5d0c7e9a1b34';
+  const BUILT_IN = (n) => '00000000-0000-0000-0001-00000000000' + n;
+  const plugin = (uuid, name, category, item, properties) => ({ uuid, name, items: [{ category, item,
+    multiple: false, properties }] });
+  userData(t, { plugins: [plugin(NETATMO, 'Netatmo Weather', 'weather', 'netatmo', ['co2']),
+    plugin(HUE, 'Hue', 'home', 'light', ['on']), plugin(GOOGLE_HOME, 'Google Home', 'home', 'device', ['on']),
+    plugin(TIDE, 'Tide', 'tide', 'spot', ['state']), plugin(REAL_STOCKS, 'Stocks', 'finance', 'stock', ['price']),
+    plugin(BUILT_IN(1), 'Phone', 'phone', 'phone_state', ['battery_level', 'cell']),
+    plugin(BUILT_IN(4), 'Calendar', 'calendar', 'event', ['name']),
+    plugin(BUILT_IN(3), 'Music', 'music', 'now_playing', ['title'])] });
+  const EMERY = Object.assign(platform.computeEnv({ platform: 'emery' }), { plugins: true, phoneBattery: true });
+  const listed = (env) => page.addPlugins(onValues([]), env, slotArgs).filter((o) => !o[2].groupHeader)
+    .map((o) => [o[0], o[2].desc || '', o[2].sheet]);
+  assert.deepEqual(listed(EMERY), [
+    ['Music', 'What\'s playing on your phone', ADD_SHEET],
+    ['Calendar', 'Next event slot, and a countdown', catalog.editSheet('nextEvent', MID)],
+    ['Google Home', 'Smart home slot', catalog.editSheet('smartHome', MID)],
+    ['Hue', 'Smart home slot', catalog.editSheet('smartHome', MID)],
+    ['Netatmo Weather', 'Weather station slot', catalog.editSheet('station', MID)],
+    ['Phone', 'Phone battery slot', catalog.editSheet('phoneBattery', MID)],
+    ['Stocks', 'Stock slot', catalog.editSheet('stock', MID)],
+    ['Tide', 'Tide slot, and a countdown', catalog.editSheet('tide', MID)]],
+  'the Pebble app\'s Music says what it offers; the Phone leads to its slot where the phone reports its charge');
+  assert.deepEqual(listed(BASALT).filter((o) => o[0] === 'Tide' || o[0] === 'Phone').map((o) => o.slice(0, 2)),
+    [['Phone', ''], ['Tide', 'Tide slot']], 'no countdowns on the watch, and no Phone battery: the Phone a plugin');
+});
+
+test('an app picked in Add value\'s list turns the slot into its own, and the Plugin row holds no plugin', (t) => {
+  require('../../../src/pkjs/page/status-bars/reset-status-defaults.js');
+  userData(t, { plugins: ALL_LISTED });
+  const S = onValues([PRICE], '{1}', { statusTopLeft: 'battery', statusTopRight: 'temp' });
+  openAdd(S, 'slot:' + MUNINN);
+  assert.deepEqual([S[MID], S.statusTopLeft, S[ADD_PLUGIN]], ['battery', 'empty', ''],
+    'the Watch battery moves to it, as the slot\'s own list moves it');
+  assert.equal(pluginSlots.slotOf(S, MID).values.length, 1, 'its values are left for × to put back');
+  const calendar = openAdd(onValues([PRICE]), 'slot:' + OWN_CALENDAR);
+  assert.deepEqual([calendar[MID], calendar[ADD_PLUGIN]], ['nextEvent', '']);
+  const kept = openAdd(onValues([PRICE]), 'slot:' + PHONE);
+  assert.deepEqual([kept[MID], kept[ADD_PLUGIN]], ['pluginValue', ''], 'one whose slot this slot can\'t show: nothing');
+  const plain = openAdd(onValues([PRICE]), STOCKS);
+  assert.deepEqual([plain[MID], plain[ADD_PLUGIN]], ['pluginValue', STOCKS], 'a plugin\'s pick opens Add values, as before');
 });
 
 test('the plugin list rises over the slot\'s dialog with its lead and search, nothing ticked, a pick naming Add values', (t) => {
@@ -1611,10 +1687,14 @@ test('the plugin list rises over the slot\'s dialog with its lead and search, no
     openSelect: null, openEdit: catalog.editSheet('pluginValue', MID), openPick: ADD_PLUGIN, selectQuery: '',
     collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
   inOrder(html, ['aria-labelledby="psheet-ttl-' + ADD_PLUGIN + '"', '>Plugin</span>',
-    '<div class="ssel-lead">Select a plugin, and then select its values. Plugins under Quick setup come with presets.</div>',
+    '<div class="ssel-lead">Select a plugin, then its values. The apps WarnWeather supports have slots of their own, '
+      + 'listed last: select one to use its slot here instead.</div>',
     'data-select-search="' + ADD_PLUGIN + '"', 'data-ssel-list="' + ADD_PLUGIN + '"',
     'data-select-pick="' + PREFERENCES + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="' + ADD_SHEET + '"',
-    'Quick setup', '>Stocks<']);
+    '<span>Plugins</span>', '>Stocks<', '<span>With slots of their own</span>',
+    'data-select-pick="slot:' + OWN_CALENDAR + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="'
+      + catalog.editSheet('nextEvent', MID) + '" data-select-replace="' + catalog.editSheet('pluginValue', MID) + '"',
+    '>Calendar<', 'Next event slot']);
   assert.equal(html.indexOf('ssel-opt on'), -1, 'nothing ticked');
   assert.equal(S[ADD_PLUGIN], '', 'and nothing picked by the drawing');
 });
@@ -1906,12 +1986,14 @@ test('Add values over the slot\'s dialog: its kicker and title, the Plugin row, 
 
 test('Add values\' More options are judged anew for each plugin the Plugin row picks', (t) => {
   clock(t, NOW);
-  userData(t, { plugins: TICKERS.concat(LISTED.filter((p) => p.uuid === OWN_CALENDAR)), pluginInstances: TICKERS_NAMED });
+  const WEATHER = 'aaaaaaaa-0000-4000-8000-0000000000c1';
+  userData(t, { plugins: TICKERS.concat([{ uuid: WEATHER, name: 'Weather', items: [{ category: 'weather',
+    item: 'location', multiple: false, properties: ['high', 'temperature'] }] }]), pluginInstances: TICKERS_NAMED });
   const moreOpen = {};
-  const S = openAdd(onValues([NAME_VALUE]), OWN_CALENDAR);
+  const S = openAdd(onValues([NAME_VALUE]), WEATHER);
   assert.match(addHtml(S, moreOpen), /aria-expanded="false"><span class="more-lbl">More options/,
-    'the slot holds nothing of the calendar\'s that its presets don\'t show');
-  openAdd(S, STOCKS, OWN_CALENDAR);
+    'the slot holds nothing of the weather plugin\'s that its presets don\'t show');
+  openAdd(S, STOCKS, WEATHER);
   inOrder(addHtml(S, moreOpen), ['<span class="ttl">Values</span>', 'Select by', 'Name', 'Fewer options'],
     'Stocks: a value of the slot no preset shows opens them');
 });
@@ -1937,16 +2019,19 @@ test('the same plugin picked again in Add values keeps its ticks, another starts
 
 test('the first value starts an empty slot on its own Look and icon; a later one, or the user\'s own, keeps them', (t) => {
   clock(t, NOW);
-  userData(t, { plugins: ALL_LISTED });
-  const S = openAdd(onValues([], ''), PHONE);
+  // A plugin of tides that isn't the Tide app, which has a slot of its own.
+  const TIDES = 'aaaaaaaa-0000-4000-8000-0000000000c3';
+  userData(t, { plugins: ALL_LISTED.concat([{ uuid: TIDES, name: 'Tides', items: [{ category: 'tide', item: 'spot',
+    multiple: false, properties: ['next_high', 'state'] }] }]) });
+  const S = openAdd(onValues([], ''), TIDES);
   tap(S, 'tick', 'P0.0.p1');
   page.addDone(MID, S);
-  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon], S[MID_KEYS.text]], ['icon', 'wifi', '{1}']);
-  openAdd(S, OWN_CALENDAR);
-  tap(S, 'tick', 'P0.1.p1');
+  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon], S[MID_KEYS.text]], ['both', 'tide', '{1}']);
+  openAdd(S, STOCKS);
+  tap(S, 'tick', 'P0.0.p1');
   page.addDone(MID, S);
-  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon]], ['icon', 'wifi'], 'the second keeps the first one\'s');
-  const own = openAdd(onValues([], '', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'plug' }), PHONE);
+  assert.deepEqual([S[MID_KEYS.look], S[MID_KEYS.icon]], ['both', 'tide'], 'the second keeps the first one\'s');
+  const own = openAdd(onValues([], '', { [MID_KEYS.look]: 'both', [MID_KEYS.icon]: 'plug' }), TIDES);
   tap(own, 'tick', 'P0.0.p1');
   page.addDone(MID, own);
   assert.deepEqual([own[MID_KEYS.look], own[MID_KEYS.icon]], ['both', 'plug'], 'the user\'s own picks stay');
@@ -1982,8 +2067,8 @@ test('Add values reads the items with several entries or presets, each once, nev
   await answered();
   [STOCKS, MUNINN].forEach(draw);
   await answered();
-  assert.deepEqual(asked.map((m) => m.plugin + ' ' + m.item), [PHONE + ' phone_state', STOCKS + ' stock',
-    MUNINN + ' estimate'], 'one of no presets and one entry is not read; Muninn\'s days left, nor');
+  assert.deepEqual(asked.map((m) => m.plugin + ' ' + m.item), [STOCKS + ' stock', MUNINN + ' estimate'],
+    'one of no presets and one entry is not read (the phone\'s, whose Wi-Fi is no preset); Muninn\'s days left, nor');
 });
 
 test('a tap in Add values that names nothing changes nothing', (t) => {

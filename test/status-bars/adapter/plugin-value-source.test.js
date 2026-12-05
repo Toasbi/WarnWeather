@@ -1633,3 +1633,198 @@ test('a source of its own that acts when it is read is never subscribed to: Find
   statusRebake.resendStatus('fetch');
   assert.equal(sentText(h), '--');
 });
+
+// --- an app slot (app-slots.js): a Plugin value slot with its app fixed ----------------------------
+
+const STOCKS = require('../../../src/pkjs/status-bars/domain/app-slots.js').STOCKS;
+
+/**
+ * Stocks' answer: one instance for each stock, as its plugin sends them.
+ * @param {Array<Array<string>>} quotes Each stock's ticker and today's change.
+ * @returns {Object} The envelope.
+ */
+function quotesAnswer(quotes) {
+  return { pluginUuid: STOCKS, instances: quotes.map(([ticker, change]) => ({ instanceId: ticker, properties: {
+    ticker: { shortText: { text: ticker } }, day_change_percent: { shortText: { text: change } } } })) };
+}
+
+test('a Stock slot with none of its values reads its start, Stocks every 15 minutes, and shows it as the watch writes it', () => {
+  const h = boot({ settings: { statusTopMid: 'stock' } });
+  const midText = () => decodeLine(h.sends[h.sends.length - 1].STATUS_LINE_3_UINT8)[1].text;
+  assert.equal(h.pebble.subs.length, 1, 'one read of Stocks\' item for both of the slot\'s values');
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.category, h.pebble.subs[0].request.item],
+    [STOCKS, 'finance', 'stock']);
+  assert.deepEqual(h.pebble.subs[0].request.properties.slice().sort(), ['day_change_percent', 'name', 'ticker']);
+  h.pebble.subs[0].push(quotesAnswer([['AAPL', '+1.23%'], ['MSFT', '-2.87%']]));
+  minute();
+  assert.equal(midText(), 'AAPL +1.2%', 'the 1st stock\'s ticker and today\'s change, one digit after the point');
+  h.clock = NOON + 15 * MIN - MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 1, 'not before its 15 minutes');
+  h.clock = NOON + 15 * MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 2, 'read again after 15 minutes, its app\'s Updates');
+  assert.equal(logged.filter((line) => /AAPL|1\.23/.test(line)).length, 0, 'never logged');
+});
+
+// --- the Next event slot (next-event.js): the Calendar's events, read whole, picked by the time ----
+
+/**
+ * An update of the Pebble app's own Calendar: an instance for each event, soonest first.
+ * @param {Array<Object>} events Each event: {name, start, end, allDay, calendar}.
+ * @returns {Object} The envelope.
+ */
+function eventsUpdate(events) {
+  const at = (ms) => ({ timestamp: { value: ms / 1000 } });
+  return { pluginUuid: OWN_CALENDAR, instances: events.map((e, i) => ({ instanceId: String(i), properties: Object.assign({
+    name: { shortText: { text: e.name } }, starts_at: at(e.start), all_day: { boolean: { value: Boolean(e.allDay) } },
+    calendar: { shortText: { text: e.calendar || 'Home' } } }, e.end ? { ends_at: at(e.end) } : {}) })) };
+}
+
+/**
+ * @param {Object} h The boot's handle.
+ * @returns {string} The Watch bar's middle slot as the watch shows it now: its marks written out.
+ */
+function midOnWatch(h) {
+  return pluginText.expandMarks(decodeLine(h.sends[h.sends.length - 1].STATUS_LINE_3_UINT8)[1].text, h.clock);
+}
+
+test('a Next event slot subscribes to the Calendar\'s first ten events and shows the next, as the watch counts it', () => {
+  logged.length = 0;
+  const h = boot({ settings: { statusTopMid: 'nextEvent' } });
+  assert.equal(h.pebble.subs.length, 1);
+  assert.deepEqual(h.pebble.subs[0].request, { category: 'calendar', item: 'event',
+    properties: ['name', 'starts_at', 'ends_at', 'all_day', 'calendar'], plugin: OWN_CALENDAR, limit: 10 });
+  h.pebble.subs[0].push(eventsUpdate([{ name: 'Dentist', start: NOON + 30 * MIN, end: NOON + 90 * MIN },
+    { name: 'Trip', start: NOON + 50 * HOUR }]));
+  assert.equal(h.pebble.subs[0].unsubscribed, 0, 'it stays: the Pebble app pushes each change');
+  assert.deepEqual(storedValue(OWN_CALENDAR + '*/calendar/event/name').reading.list.map((e) => e.values.name.short),
+    ['Dentist', 'Trip'], 'the list kept, for a start');
+  minute();
+  assert.equal(midOnWatch(h), 'Dentist 30\'');
+  h.clock = NOON + 20 * MIN;
+  assert.equal(midOnWatch(h), 'Dentist 10\'', 'the watch counts it down');
+  assert.deepEqual(logged.filter((line) => /Dentist|Trip|Home/.test(line)), [], 'never logged');
+});
+
+test('the Next event slot is baked again with no update as an event\'s window opens, as it starts, as it ends and at midnight', () => {
+  const settings = { statusTopMid: 'nextEvent', nextEventWindow: '30' };
+  const h = boot({ settings });
+  h.pebble.subs[0].push(eventsUpdate([{ name: 'Dentist', start: NOON + 45 * MIN, end: NOON + 105 * MIN },
+    { name: 'Early', start: new Date(2026, 10, 22, 8, 0).getTime() }]));
+  minute();
+  assert.equal(midOnWatch(h), '', 'out of its 30 minutes: an empty slot');
+  let sent = h.sends.length;
+  h.clock = NOON + 10 * MIN;
+  minute();
+  assert.equal(h.sends.length, sent, 'nothing to change, nothing sent');
+  h.clock = NOON + 15 * MIN;
+  minute();
+  assert.equal(midOnWatch(h), 'Dentist 30\'', 'its window opens');
+  sent = h.sends.length;
+  h.clock = NOON + 45 * MIN;
+  minute();
+  assert.equal(midOnWatch(h), 'Dentist 1h00\' left', 'it starts: the time left to its end');
+  h.clock = NOON + 105 * MIN;
+  minute();
+  assert.equal(midOnWatch(h), '', 'it ends, and nothing else is in the window');
+  h.settings = Object.assign({}, settings, { nextEventWindow: 'today' });
+  pluginValueSource.refresh();
+  minute();
+  assert.equal(midOnWatch(h), '', 'Today: the early event is tomorrow\'s');
+  h.clock = new Date(2026, 10, 22, 0, 0).getTime();
+  minute();
+  assert.equal(midOnWatch(h), 'Early 8h00\'', 'at midnight, its day');
+  assert.ok(h.sends.length > sent);
+});
+
+// --- the Tide slot (tide.js): the next of either tide, which moves on as each passes ----------------
+
+const TIDE = require('../../../src/pkjs/status-bars/domain/tide.js').TIDE;
+
+/**
+ * Tide's answer: its spot's next high and low water.
+ * @param {number} high When the next high water is. @param {number} low When the next low water is.
+ * @returns {Object} The envelope.
+ */
+function tidesAnswer(high, low) {
+  const at = (ms) => ({ timestamp: { value: ms / 1000 } });
+  return { pluginUuid: TIDE, instances: [{ instanceId: '0', properties: { next_high: at(high), next_low: at(low) } }] };
+}
+
+test('a Tide slot reads both tides in one read, every 6 hours, and moves on to the other as one passes, without a read', () => {
+  logged.length = 0;
+  const h = boot({ settings: { statusTopMid: 'tide' } });
+  assert.equal(h.pebble.subs.length, 1, 'one read for both');
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.category, h.pebble.subs[0].request.item],
+    [TIDE, 'tide', 'spot']);
+  assert.deepEqual(h.pebble.subs[0].request.properties.slice().sort(), ['name', 'next_high', 'next_low'],
+    'and the names, which the phone reads where it cannot tell how many spots Tide serves');
+  h.pebble.subs[0].push(tidesAnswer(NOON + 132 * MIN, NOON + 500 * MIN));
+  minute();
+  assert.equal(midOnWatch(h), 'High 2h12\'', 'the high water comes first');
+  h.clock = NOON + 132 * MIN;
+  minute();
+  assert.equal(midOnWatch(h), 'High now');
+  const reads = h.pebble.subs.length;
+  h.clock = NOON + 133 * MIN;
+  pluginValueSource.onTick();
+  assert.equal(h.pebble.subs.length, reads + 1, 'Tide is read again a minute after the tide');
+  statusRebake.onTick(false);
+  assert.equal(midOnWatch(h), 'Low 6h07\'', 'the low water, before Tide answers');
+  h.pebble.subs[reads].fail('TIMEOUT');
+  h.clock = NOON + 140 * MIN;
+  minute();
+  assert.equal(midOnWatch(h), 'Low 6h00\'', 'and while it does not');
+  h.clock = NOON + 6 * HOUR + 140 * MIN;
+  minute();
+  assert.ok(h.pebble.subs.length > reads + 1, 'read again');
+  assert.equal(logged.filter((line) => /High|Low/.test(line)).length, 0, 'never logged');
+});
+
+// --- the Weather station slot (station.js): a reading from the first module that measures it ------
+
+const NETATMO = require('../../../src/pkjs/status-bars/domain/station.js').NETATMO;
+
+test('a Weather station slot reads Netatmo Weather every 15 minutes, its CO₂ from the indoor module, shown short', () => {
+  logged.length = 0;
+  const h = boot({ settings: { statusTopMid: 'station' } });
+  assert.equal(h.pebble.subs.length, 1);
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.category, h.pebble.subs[0].request.item],
+    [NETATMO, 'weather', 'netatmo']);
+  assert.ok(h.pebble.subs[0].request.properties.indexOf('co2') !== -1);
+  assert.equal(h.pebble.subs[0].request.instance, undefined, 'no module asked for: the first that measures it');
+  h.pebble.subs[0].push({ pluginUuid: NETATMO, instances: [
+    { instanceId: 'garden', properties: { temperature: { numericValue: { value: 8.4, unit: '°C' } } } },
+    { instanceId: 'living', properties: { temperature: { numericValue: { value: 21.3, unit: '°C' } },
+      co2: { numericValue: { value: 1240, unit: 'ppm' } } } }] });
+  minute();
+  assert.equal(midOnWatch(h), 'CO2 1.2k', 'the outdoor module, listed first, measures no CO₂');
+  h.clock = NOON + 15 * MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 2, 'read again after 15 minutes');
+  assert.equal(logged.filter((line) => /1240|21\.3/.test(line)).length, 0, 'never logged');
+});
+
+// --- the Smart home slot (smart-home.js): the plugin its Show picks --------------------------------
+
+const { HUE, GOOGLE_HOME } = require('../../../src/pkjs/status-bars/domain/smart-home.js');
+
+test('a Smart home slot reads the plugin its Show picks every 15 minutes: Hue\'s home at its start, else Google Home', () => {
+  logged.length = 0;
+  let h = boot({ settings: { statusTopMid: 'smartHome' } });
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.category, h.pebble.subs[0].request.item],
+    [HUE, 'home', 'home_lights'], 'its start: Any light on');
+  h = boot({ settings: { statusTopMid: 'smartHome', statusTopMidPluginValueText: '{1}', statusTopMidPluginValueLook: 'text',
+    statusTopMidPluginValueValues: GOOGLE_HOME + '!home/device/ambient_temperature!1' } });
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.item], [GOOGLE_HOME, 'device']);
+  h.pebble.subs[0].push({ pluginUuid: GOOGLE_HOME, instances: [
+    { instanceId: 'door', properties: { locked: { boolean: { value: true } } } },
+    { instanceId: 'thermostat', properties: { ambient_temperature: { numericValue: { value: 21.5, unit: '°C' } } } }] });
+  minute();
+  assert.equal(midOnWatch(h), '21.5°C', 'the first device that measures it');
+  h.clock = NOON + 15 * MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 2, 'read again after 15 minutes');
+  assert.equal(logged.filter((line) => /21\.5|thermostat|door/.test(line)).length, 0, 'never logged');
+});

@@ -162,5 +162,12 @@ module.exports = [
     // settings this one reads. Asks for no send: the lines bake as they did. Reset-safe: the blob a reset seeds
     // holds none of the old settings, and the page no longer saves them.
     { key: KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY, markOn: 'now', markOnReset: true,
-      run: statusSlots.movePluginValueOntoValues }
+      run: statusSlots.movePluginValueOntoValues },
+    // 3.5.0 too: a Plugin value slot whose values all come from one app WarnWeather gives a slot of
+    // its own moves to that slot, keeping its values, text, Look and icon (the owner's Q4). After the
+    // move onto values above, whose values it reads. Asks for no send: an app slot bakes as the
+    // Plugin value slot did. Reset-safe: the blob a reset seeds holds no Plugin value slot, and one
+    // the page saves before the next boot is the user's pick.
+    { key: KEYS.APP_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: statusSlots.moveAppValuesIntoAppSlots }
 ];

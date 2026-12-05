@@ -130,7 +130,7 @@
      */
     function sampleIcon(code, S, slotKey, env) {
         var item;
-        if (code === 'pluginValue') { return pluginValuePage.barIcon(S, slotKey); }
+        if (catalog.holdsValues(code)) { return pluginValuePage.barIcon(S, slotKey); }
         if (code === 'moon') { return slotText.moonIcon(SAMPLE.moon.phase, S); }
         if (code === 'sun') { return sunSampleIcon(slotText.sunShows(S, slotKey, env)); }
         item = catalog.byCode(code);
@@ -279,6 +279,10 @@
         var c = ctx || {};
         var cap = typeof c.cap === 'number' ? c.cap : catalog.CAPS.EDGE_TEXT_MAX;
         var now = c.now || new Date();
+        // Another app's value, a Plugin value slot's or an app slot's: no sample would fit every
+        // plugin, so the value read last where the watch still shows it, else what the watch shows
+        // without one ('--').
+        if (catalog.holdsValues(code)) { return pluginValuePage.barText(S, cap, c.slotKey); }
         switch (code) {
         case 'temp':
             return slotText.tempText(slotText.formatTemp(SAMPLE.tempF, S),
@@ -327,9 +331,6 @@
         case 'hr': return '64';
         case 'sleep': return '7h12';
         case 'phoneBattery': return '72%';
-        // Another app's value: no sample would fit every plugin, so the value read last
-        // where the watch still shows it, else what the watch shows without one ('--').
-        case 'pluginValue': return pluginValuePage.barText(S, cap, c.slotKey);
         // The watch battery: in its Icon look the glyph alone, except on aplite, whose lean
         // twin prints the charge (status_row_aplite.c format_live_value); in its Text and
         // Icon + text looks the percentage, the days the watch has left or both, as the
@@ -377,7 +378,7 @@
         // The Plugin value's icon is the one picked for it, in the form the value takes; the Moon
         // phase's the sample's moon, or the full moon beside its day, by its Look; Sunrise/sunset's
         // the one its Shows shows: each the outline of the icon its sample packs (sampleIcon).
-        if (code === 'pluginValue' || code === 'moon' || code === 'sun') {
+        if (catalog.holdsValues(code) || code === 'moon' || code === 'sun') {
             return slotIcons.outlineOfIcon(sampleIcon(code, S, slotKey, env));
         }
         return (PConf && PConf.icons && PConf.icons.get && PConf.icons.get(code)) || null;

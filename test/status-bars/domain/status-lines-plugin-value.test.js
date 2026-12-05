@@ -330,3 +330,24 @@ test('a slot with its values set: a read for each of its values, each at its plu
     [TIDE_KEY]: value({ short: 'high' }, Object.assign({ source: TIDE_KEY }, read)) });
   assert.equal(bakeTop(settings, f).slots[1].text, '-- high --');
 });
+
+// --- the app slots (app-slots.js): Plugin value slots with their app fixed -------------------------
+
+const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
+
+test('a Stock slot bakes as a Plugin value slot: its start, read every 15 minutes, on the Plugin value\'s kind', () => {
+  const T = appSlots.STOCKS + '/finance/stock/';
+  const settings = { statusTopLeft: 'empty', statusTopMid: 'stock', statusTopRight: 'empty' };
+  assert.deepEqual(statusLines.wantedPluginValues(settings, BASALT).map((r) => [r.slotKey, r.source.key, r.every]),
+    [['statusTopMid', T + 'ticker', '15'], ['statusTopMid', T + 'day_change_percent', '15']],
+    'the ticker and today\'s change of the 1st stock, with no values of the slot\'s own yet');
+  const f = facts({ [T + 'ticker']: value({ short: 'AAPL' }, { source: T + 'ticker' }),
+    [T + 'day_change_percent']: value({ short: '+1.23%' }, { source: T + 'day_change_percent' }) });
+  assert.deepEqual(bakeTop(settings, f).slots[1], { kind: KIND, icon: ICON, text: 'AAPL +1.2%' },
+    'the watch bolds it by its kind, with the Plugin value\'s Bold: no byte more');
+  assert.deepEqual(bakeTop(settings, facts(null)).slots[1], { kind: KIND, icon: ICON, text: '--' }, 'none read');
+  const empty = { kind: catalog.KINDS.EMPTY, icon: catalog.ICONS.NONE, text: '' };
+  assert.deepEqual(bakeTop(settings, f, APLITE).slots[1], empty, 'never on aplite');
+  assert.deepEqual(bakeTop(settings, facts(null, false)).slots[1], empty, 'nor where the Pebble app reads no plugins');
+  assert.deepEqual(statusLines.wantedPluginValues(settings, APLITE), []);
+});

@@ -274,6 +274,19 @@ test('a value a slot holds stays listed past the cap: its dialog never calls it 
     ['v21', 'v22', 'on'], 'no settings: no value held');
 });
 
+test('a value an app slot holds stays listed past the cap too: the Stock slot\'s', () => {
+  const stocks = require('../../../src/pkjs/status-bars/domain/app-slots.js').STOCKS;
+  const props = {};
+  for (let i = 0; i < 30; i++) { props['v' + String(i).padStart(2, '0')] = ['shortText']; }
+  props.day_change = ['shortText'];
+  const source = [{ category: 'finance', items: ['stock'], supportsMultiple: true, properties: props }];
+  const settings = { statusTopMid: 'stock', statusTopMidPluginValueValues: stocks + '!finance/stock/day_change!1' };
+  const listed = (S) => list.listOf([plugin(stocks, 'Stocks', source)], PERMS, 'own', null, S)[0].items[0].properties;
+  assert.equal(listed(settings).indexOf('day_change'), 23, 'the slot\'s own value, past the room the others fill');
+  assert.equal(listed({ statusTopMid: 'temp', statusTopMidPluginValueValues: settings.statusTopMidPluginValueValues })
+    .indexOf('day_change'), -1, 'a slot set to another item holds nothing');
+});
+
 test('an item no value id can hold takes none of the 24 values\' room', () => {
   const props = {};
   for (let i = 0; i < 20; i++) { props['v' + i] = ['shortText']; }

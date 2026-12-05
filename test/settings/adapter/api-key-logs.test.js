@@ -66,6 +66,18 @@ test('redactForLog masks each slot\'s Plugin value values and slot text: another
   assert.equal(blob.statusTopLeftPluginValueValues, values, 'the real blob keeps the values');
 });
 
+test('redactForLog masks an app slot\'s Exact item, kept in the slot\'s Plugin value values: another app\'s data', () => {
+  const claySettings = loadClaySettings();
+  const stocks = require('../../../src/pkjs/status-bars/domain/app-slots.js').STOCKS;
+  const values = stocks + '!finance/stock/ticker!=MSFT=Microsoft~' + stocks + '!finance/stock/price!=MSFT=Microsoft!!0';
+  const blob = { statusTopMid: 'stock', statusTopMidPluginValueValues: values, statusTopMidPluginValueText: '{1} {2}' };
+  const out = claySettings.redactForLog(blob);
+  assert.deepEqual(out, { statusTopMid: 'stock', statusTopMidPluginValueValues: '<set>',
+    statusTopMidPluginValueText: '<set>' });
+  assert.equal(JSON.stringify(out).indexOf('Microsoft'), -1, 'the stock\'s name never in the log');
+  assert.equal(blob.statusTopMidPluginValueValues, values, 'the real blob keeps the values');
+});
+
 test('redactForLog masks each countdown\'s text card: the user\'s words and what it reads', () => {
   const claySettings = loadClaySettings();
   const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
@@ -90,6 +102,15 @@ test('redactForLog masks the plugins\' Updates: which other apps\' plugins the s
   const blob = { pluginValueEvery: every, statusTopLeftPluginValueLook: 'text' };
   assert.deepEqual(claySettings.redactForLog(blob), { pluginValueEvery: '<set>', statusTopLeftPluginValueLook: 'text' });
   assert.equal(blob.pluginValueEvery, every, 'the real blob keeps the Updates');
+});
+
+test('redactForLog masks the calendar the Next event slots show: the name the user gave it', () => {
+  const claySettings = loadClaySettings();
+  const blob = { nextEventCalendars: 'Therapy', nextEventWindow: 'today', statusTopMid: 'nextEvent' };
+  assert.deepEqual(claySettings.redactForLog(blob), { nextEventCalendars: '<set>', nextEventWindow: 'today',
+    statusTopMid: 'nextEvent' }, 'the rows of the app\'s own choices stay readable');
+  assert.deepEqual(claySettings.redactForLog({ nextEventCalendars: '' }), { nextEventCalendars: '' }, 'All: nothing to hide');
+  assert.equal(blob.nextEventCalendars, 'Therapy', 'the real blob keeps it');
 });
 
 test('redactForLog hides each place the user typed, as it does the keys', () => {

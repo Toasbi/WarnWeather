@@ -230,6 +230,43 @@ function keptField(f, r, property) {
     return keptText(v);
 }
 
+/** A property's name as a list's entry keeps it (keptList): a word of letters, digits and '_'. */
+var PROPERTY_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+
+/**
+ * @param {*} r One property's reading of a list's entry, as read or stored.
+ * @param {string} property The property.
+ * @returns {?Object} It as a value keeps a reading (keptField, FIELDS), or null where it brings
+ *   no text, moment, number or state.
+ */
+function keptEntryReading(r, property) {
+    var reading = {};
+    if (!r || typeof r !== 'object') { return null; }
+    FIELDS.forEach(function (f) { reading[f.name] = keptField(f, r, property); });
+    return FIELDS.some(function (f) { return !f.of && reading[f.name] !== null; }) ? reading : null;
+}
+
+/**
+ * The entries a list source reads (plugin-values.js sourceOf list: the Next event's events), as
+ * a value keeps them: the first LIST_MOST, each with its id (a text, else null) and its reading of
+ * each property it brings (keptEntryReading), by the property's name (PROPERTY_NAME), in their
+ * alphabetical order.
+ * @param {*} list The entries as read (plugin-reader.js listOf) or stored.
+ * @returns {?Array<{id: ?string, values: Object<string, ?Object>}>} The entries in their order,
+ *   [] for none; null where it is no list.
+ */
+function keptList(list) {
+    if (!Array.isArray(list)) { return null; }
+    return list.slice(0, pluginValues.LIST_MOST).map(function (one) {
+        var raw = one && typeof one === 'object' && one.values && typeof one.values === 'object' ? one.values : {};
+        var values = {};
+        Object.keys(raw).sort().forEach(function (property) {
+            if (PROPERTY_NAME.test(property)) { values[property] = keptEntryReading(raw[property], property); }
+        });
+        return { id: one && typeof one.id === 'string' ? one.id : null, values: values };
+    });
+}
+
 /**
  * A value as kept, checked: where a plugin's answer and storage come in, once. The source it
  * was read from (plugin-values.js sourceOf's key); its reading (plugin-reader.js readingOf),
@@ -238,18 +275,26 @@ function keptField(f, r, property) {
  * named as a moment was read as one gets its moment here too, and a bearing with no words of
  * the plugin's its compass point (bearingWords). Muninn's -1 is no number (MUNINN_STATS), and
  * its drain rate a charge a day ('%/d'). A span's start keeps its end (endTime, epoch ms) where
- * it comes after the start.
+ * it comes after the start. A list source's reading keeps its entries (list: keptList), however
+ * few, and nothing else.
  * @param {*} value What was stored (parsed JSON), or a value just read.
  * @returns {?{source: string, reading: Object, at: number, validUntil: ?number}} The value,
- *   or null when it is none: no reading that brings a text, a moment, a number or a state.
+ *   or null when it is none: no reading that brings a text, a moment, a number, a state or a list.
  */
 function valueOf(value) {
     var r = value && value.reading;
     var at = pluginReads.timeOf(value && value.at);
     var reading = {};
     var end;
+    var list;
     if (!value || typeof value.source !== 'string' || !r || typeof r !== 'object' || at === null) {
         return null;
+    }
+    list = keptList(r.list);
+    if (list) {
+        FIELDS.forEach(function (f) { reading[f.name] = null; });
+        reading.list = list;
+        return { source: value.source, reading: reading, at: at, validUntil: pluginReads.timeOf(value.validUntil) };
     }
     FIELDS.forEach(function (f) { reading[f.name] = keptField(f, r, propertyOf(value.source)); });
     reading.short = bearingWords(reading, propertyOf(value.source)) || reading.short;
@@ -268,12 +313,14 @@ function valueOf(value) {
 /**
  * @param {?Object} a A reading (valueOf's), or null.
  * @param {?Object} b Another, or null.
- * @returns {boolean} Whether the two say the same, field by field (FIELDS) and a span's end: a
- *   reading's fields come in another order once it has been through storage.
+ * @returns {boolean} Whether the two say the same, field by field (FIELDS), a span's end and a list
+ *   source's entries (keptList, which writes each in one order): a reading's fields come in
+ *   another order once it has been through storage.
  */
 function sameReading(a, b) {
     if (!a || !b) { return !a && !b; }
-    return FIELDS.every(function (f) { return a[f.name] === b[f.name]; }) && (a.endTime || null) === (b.endTime || null);
+    return FIELDS.every(function (f) { return a[f.name] === b[f.name]; }) && (a.endTime || null) === (b.endTime || null)
+        && JSON.stringify(a.list || null) === JSON.stringify(b.list || null);
 }
 
 module.exports = {

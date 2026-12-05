@@ -60,6 +60,10 @@ if (typeof require !== 'undefined') {
     // file), whose Icon look badges no bold either.
     var pluginValues = (typeof require !== 'undefined')
         ? require('../../status-bars/domain/plugin-values.js') : window.PluginValues;
+    // What an app slot shows (app-slots.js, concatenated ahead of this file): its Look, which is
+    // the app's own until the slot keeps one.
+    var appSlots = (typeof require !== 'undefined')
+        ? require('../../status-bars/domain/app-slots.js') : window.AppSlots;
     // The Plugin value's dialogs (plugin-value-page.js, concatenated ahead of this file): while
     // the page asks the phone for its plugins, the slot's Edit button waits.
     var pluginValuePage = (typeof require !== 'undefined')
@@ -893,7 +897,8 @@ if (typeof require !== 'undefined') {
 
     /**
      * Whether a slot's item draws its icon alone, with no text to print bold: the watch
-     * battery in its Icon look (a battery), and the Plugin value in its slot's (its icon).
+     * battery in its Icon look (a battery), and the Plugin value and the app slots in their
+     * slot's (its icon).
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @param {string} code The slot's item.
@@ -902,8 +907,7 @@ if (typeof require !== 'undefined') {
      */
     function iconAlone(S, env, code, slotKey) {
         if (code === 'battery') { return slotText.batteryLook(S, env) === 'icon'; }
-        return code === 'pluginValue'
-            && !pluginValues.printsText({ look: S[statusLineCatalog.pluginValueKeys(slotKey).look] });
+        return statusLineCatalog.holdsValues(code) && !pluginValues.printsText(appSlots.slotOf(S, slotKey));
     }
 
     // Edit-button badge (engine item.editBadgeFrom): when the slot's current value is an
@@ -913,11 +917,14 @@ if (typeof require !== 'undefined') {
     // (iconAlone) has no text to print bold, so its Edit button carries no badge; in the
     // other looks the text prints, and bold. A Plugin value slot's Edit button waits while the
     // page asks the phone for the plugins its dialog lists (plugin-value-page.js pluginsLoading,
-    // engine editPenHtml), so it opens only once they are in.
+    // engine editPenHtml), so it opens only once they are in; an app slot's too, whose dialog
+    // says where to get its app where the phone lists it not.
     PConf.badgeResolvers.register('thresholdPenState', function (S, env, args) {
         var code = S[args.messageKey];
         var kind = slotKindIndex(env, code);
-        if (code === 'pluginValue' && pluginValuePage.pluginsLoading()) { return { waits: pluginValuePage.EDIT_WAITS }; }
+        if (statusLineCatalog.holdsValues(code) && pluginValuePage.pluginsLoading()) {
+            return { waits: pluginValuePage.EDIT_WAITS };
+        }
         if (kind === -1 || iconAlone(S, env, code, args.messageKey)) { return null; }
         return penStateForKind(S, env, kind);
     });
