@@ -491,9 +491,9 @@ _Avoid_: high/low, min/max, day range (the payload's TEMP_DAY_RANGE).
 The icon every slot of an item draws in place of the item's own, picked in the Icon row of the
 item's dialog: Default, the item's own, or one of the Plugin value's icons that has one form (the
 icons that turn have no value to turn with here). Each item with a fixed icon has one: Temperature,
-Today's high and low, Humidity, Dew point, Wind speed, Wind gusts, Air pressure, which has no icon
-of its own, Precipitation amount, UV index, Air quality, Pollen, Day length, Steps, Walked distance,
-Heart rate and Sleep (`status-line-catalog.js` iconPick). Not the items whose drawing shows the
+Today's high and low, Humidity, Dew point, Wind speed, Wind gusts, Precipitation amount, UV index,
+Air quality, Pollen, Day length, Steps, Walked distance, Heart rate and Sleep, and Air pressure, which
+has no icon of its own (`status-line-catalog.js` iconPick). Not the items whose drawing shows the
 reading (Weather condition, Moon phase, Sunrise/sunset), City, the batteries, the countdown, or a
 slot with values, which has an Icon row of its own. The row is under its card's More options, but in
 view where it is its card's only row. The phone bakes the pick into the slot's line at no byte

@@ -355,8 +355,8 @@ static inline size_t status_text_full_len(const char *value, size_t len) {
 #define STATUS_TEXT_MARK_HIGH 0x11
 #define STATUS_TEXT_MARK_LOW 0x12
 
-// A slot's Icon pick (the Icon row of its kind's dialog on the settings page): the drawing the
-// user picked for every slot of that kind, which the slot draws in place of its own. A live
+// A slot's Icon pick (the Icon row of its item's dialog on the settings page): the drawing the
+// user picked for every slot of that item, which the slot draws in place of its own. A live
 // slot's kind says whose slot it is (status_threshold.c), so its pick rides its icon byte. A text
 // slot's icon byte says whose slot it is (its bold kind, its short forms, its text cap), so it
 // keeps the slot's own id, and the pick rides its kind byte: this bit with the drawing's id, for
