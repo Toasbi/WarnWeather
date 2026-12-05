@@ -1,5 +1,6 @@
 #include "flick_alerts.h"
 #include "countdown_clock.h"
+#include "main_window.h"
 #include "c/appendix/alert_flick.h"
 #include "c/appendix/config.h"
 #include "c/appendix/countdown.h"
@@ -57,6 +58,11 @@ FlickRoute flick_alerts_route(uint32_t now_ms) {
     status_bar_refresh_all();
     top_status_layer_refresh();
     countdown_clock_arm();   // a shrunk countdown counts no seconds
+#if defined(PBL_HEALTH)
+    // A slot an alert gave back can show a health reading: read it now, as after every refresh.
+    main_window_sync_health();
+#endif
+    main_window_flick_follow();   // with no big alert left on screen, no more flicks to take
     return route;
 }
 

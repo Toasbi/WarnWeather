@@ -20,6 +20,18 @@ cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -
    src/c/appendix/alert_flick.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
    src/c/appendix/status_line.c src/c/appendix/status_row_layout.c -o build/host/alert_flick_test
 build/host/alert_flick_test
+# What a flick does once routed (windows/flick_alerts.c), and what follows the countdowns' clock
+# tick (windows/countdown_clock.c), each over fakes of the bars, persist and the window.
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/flick_alerts_test.c src/c/windows/flick_alerts.c \
+   src/c/appendix/alert_flick.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
+   src/c/appendix/status_line.c src/c/appendix/status_row_layout.c -o build/host/flick_alerts_test
+build/host/flick_alerts_test
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/countdown_clock_test.c src/c/windows/countdown_clock.c \
+   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
+   src/c/appendix/status_row_layout.c -o build/host/countdown_clock_test
+build/host/countdown_clock_test
 # The phone's fit check (view-cycle.js stackNeed) must measure every custom shape exactly as
 # the watch's layout engine lays it out, and the settings page's pictures of the watch
 # (view-cycle.js stackLayout) must put every band where the engine does: dump the engine's

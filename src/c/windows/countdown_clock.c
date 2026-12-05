@@ -25,6 +25,11 @@ static void tick_and_arm(void) {
     status_bar_tick();
     top_status_layer_tick();
     countdown_clock_arm();
+#if defined(PBL_HEALTH)
+    // A countdown that starts or ends at this second takes a health reading's slot or gives it
+    // back: read it now, as after every refresh of the rows.
+    main_window_sync_health();
+#endif
 #if defined(WW_ALERT_FLICK)
     // emery: a big alert that starts or ends at this second takes flicks, or gives them back.
     main_window_flick_follow();

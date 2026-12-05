@@ -51,8 +51,9 @@ void main_window_bars_changed(void);
 #endif
 
 #if defined(WW_ALERT_FLICK)
-// emery: the countdowns' clock ticked the bars (countdown_clock.c): the window takes flicks while
-// a big alert shows on screen, as main_window_bars_changed has it, without its flash reads.
+// emery: the countdowns' clock ticked the bars (countdown_clock.c), or a flick shrank or dismissed
+// big alerts (flick_alerts.c): the window takes flicks while a big alert shows on screen, as
+// main_window_bars_changed has it, without its flash reads.
 void main_window_flick_follow(void);
 #endif
 
