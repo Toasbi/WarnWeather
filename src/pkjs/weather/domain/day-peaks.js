@@ -40,7 +40,10 @@
 // A record belongs to one UV feed around one place: another feed's morning
 // says nothing about this one's peak, and a move of more than a few tens of
 // km starts a new record. A shorter one keeps it: UV is regional, and the
-// record only decides whether today's peak is running or behind.
+// record only decides whether today's peak is running or behind. The move is
+// measured from the place the record began at, which every fetch that keeps
+// the record keeps too, so a trip in steps each shorter than that still starts
+// a new record once it has gone that far.
 
 var hourlyWindow = require('./hourly-window.js');
 var storageKeys = require('../../settings/domain/storage-keys.js');
@@ -78,7 +81,8 @@ function encode(value, source) {
 
 /**
  * Whether a stored record came from this provider at (about) this place, on
- * the same hourly grid as this series.
+ * the same hourly grid as this series: this fetch is within the radius of the
+ * place the record began at (merge keeps it).
  *
  * @param {*} record Stored record.
  * @param {{id: string, lat: number, lon: number, degrees: number=}} source This
@@ -110,12 +114,16 @@ function sameSource(record, source, startEpoch) {
  * @param {number} startEpoch Epoch seconds of series entry 0.
  * @param {number} [nowEpoch] Current time in epoch seconds.
  * @returns {{id: string, lat: number, lon: number, t: number, v: Array.<(number|null)>}}
- *   The new record: v[i] is the hour starting at t + i h, in the source's scale.
+ *   The new record: v[i] is the hour starting at t + i h, in the source's scale; lat and lon
+ *   the place it began at, this fetch's for a new record.
  */
 function merge(record, source, series, startEpoch, nowEpoch) {
     var dayStart = hourlyWindow.localDayStart(startEpoch, nowEpoch);
-    var out = { id: source.id, lat: source.lat, lon: source.lon, t: startEpoch, v: [] };
     var same = sameSource(record, source, startEpoch);
+    // A kept record keeps the place it began at, so sameSource measures a trip from there and
+    // not from the last fetch, which a trip in short steps would never leave.
+    var out = { id: source.id, lat: same ? record.lat : source.lat, lon: same ? record.lon : source.lon,
+        t: startEpoch, v: [] };
     var i, t, v, old;
     if (same) {
         for (t = startEpoch - HOUR_SECONDS; t >= dayStart; t -= HOUR_SECONDS) {

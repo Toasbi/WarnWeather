@@ -567,8 +567,10 @@ per reading, for one feed around one place (`src/pkjs/weather/domain/day-peaks.j
 the wind's, the gusts' and AQI's tell a slot's day max whether today's peak is ahead, running
 or behind. The temperature's gives today's high and low the hours the forecast no longer
 holds, and the temperatures seen now today; it is the place's, whatever feed brought it, and a
-commute keeps it. A missing hour (install day, a trip) narrows the range to the hours known.
-Each is kept only while a slot shows it or its alert is placed.
+commute keeps it. A record keeps the place it began at, so a trip ends it once it has gone
+the record's radius from there, in steps or at once. A missing hour (install day, a trip)
+narrows the range to the hours known. Each is kept only while a slot shows it or its alert is
+placed.
 _Avoid_: history, past weather.
 
 **Graph style**:
