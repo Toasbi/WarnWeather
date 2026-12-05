@@ -159,12 +159,13 @@ test('with no old settings it changes nothing, and it runs once more to no effec
   assert.deepEqual(blob, once);
 });
 
-test('the ledger runs it last, after the 3.5.0 move, marks it at once and counts it reset-safe', () => {
-  const entry = registry[registry.length - 1];
-  assert.equal(entry.key, KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY);
+test('the ledger runs it between the 3.5.0 moves, marks it at once and counts it reset-safe', () => {
+  const at = registry.findIndex((entry) => entry.key === KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY);
+  const entry = registry[at];
   assert.equal(entry.key, 'v3.7.0_plugin_value_text_migration');
   assert.equal(entry.run, move);
-  assert.equal(registry[registry.length - 2].key, KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
+  assert.equal(registry[at - 1].key, KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
+  assert.equal(registry[at + 1].key, KEYS.APP_SLOTS_MIGRATION_KEY, 'which reads the values this one writes');
   assert.equal(entry.markOn, 'now');
   assert.equal(entry.markOnReset, true);
 });
@@ -172,7 +173,8 @@ test('the ledger runs it last, after the 3.5.0 move, marks it at once and counts
 test('an install from before 3.5.0 reads what it read after both moves: each slot its set\'s source', () => {
   const blob = { statusTopLeft: 'pluginValue', statusTopRight: 'pluginValue', pluginValuePlugin: HUE,
     pluginValueId: 'home/room_lights/on', pluginValueIcon: 'plug', pluginValueEvery: '30' };
-  registry.slice(-2).forEach((entry) => entry.run(blob, {}));
+  registry.filter((entry) => [KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY, KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY]
+    .indexOf(entry.key) !== -1).forEach((entry) => entry.run(blob, {}));
   const wanted = statusLines.wantedPluginValues(blob, { platform: 'basalt' });
   assert.deepEqual(wanted.map((slot) => [slot.slotKey, slot.source.key, slot.every]), [
     ['statusTopLeft', HUE + '/home/room_lights/on', '30'],

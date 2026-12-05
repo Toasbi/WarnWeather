@@ -1,6 +1,6 @@
 // src/pkjs/settings/domain/migrations/status-slots.js
 //
-// The status-slot migrations (1.8.0, 3.0.0, 3.3.0, and two in 3.5.0). Registry bodies (settings/domain/migrations/registry.js):
+// The status-slot migrations (1.8.0, 3.0.0, 3.3.0, and three in 3.5.0). Registry bodies (settings/domain/migrations/registry.js):
 // run(blob, ctx) -> {changed, send}, mutating the blob in place; the runner in
 // clay-migrations.js owns the marker, the save and the send.
 
@@ -8,6 +8,8 @@ var platformLib = require('../../../config-ui/lib/platform.js');   // isHrPlatfo
 var catalog = require('../../../status-bars/domain/status-line-catalog.js');   // every bar's slot keys
 var pluginValues = require('../../../status-bars/domain/plugin-values.js');   // a Plugin value pick's source
 var pluginSlots = require('../../../status-bars/domain/plugin-value-slots.js');   // its values and slot text
+var appSlots = require('../../../status-bars/domain/app-slots.js');   // the apps with slots of their own
+var nextEvent = require('../../../status-bars/domain/next-event.js');   // the Next event's Time window
 
 /**
  * Upgrade the seeded health-line defaults to the HR-capable triple (emery +
@@ -275,6 +277,54 @@ function movePluginValueOntoValues(blob, ctx) {
     return { changed: true, send: false };
 }
 
+/**
+ * @param {Array<?Object>} values A Plugin value slot's values (plugin-value-slots.js slotOf).
+ * @returns {?string} The item code of the app slot that shows them (app-slots.js APPS): the one
+ *   whose app reads every one of them (fits), all of one plugin, and for the Next event, which
+ *   shows the next event alone, all of it (the first place, no exact event); null for none.
+ */
+function appSlotFor(values) {
+    var plugins = values.map(function (value) { return value ? pluginSlots.pluginOf(value).toLowerCase() : ''; });
+    if (!values.length || plugins.some(function (plugin) { return !plugin || plugin !== plugins[0]; })) { return null; }
+    return appSlots.codes().filter(function (code) {
+        var app = appSlots.appOf(code);
+        return appSlots.fits(app, values) && (!app.list || values.every(function (value) {
+            return value.position === 1 && !value.id;
+        }));
+    })[0] || null;
+}
+
+/**
+ * The third of 3.5.0's Plugin value steps (the owner's Q4, 5 Dec): a Plugin value slot whose values
+ * all come from one app WarnWeather now gives a slot of its own (app-slots.js APPS: Stocks, Tide,
+ * Netatmo Weather, Hue, Google Home and the Calendar) moves to that app's slot, keeping its values,
+ * its text, its Look and its icon: the app's slot reads them where the Plugin value's did
+ * (status-line-catalog.js pluginValueKeys). It stays where it holds no values, values of two
+ * plugins (Hue's beside Google Home's too), one WarnWeather can't read, a complication's, a weather
+ * plugin's, or one of an item the app's slot doesn't read (appSlotFor); and a calendar slot stays
+ * where it shows an event after the next, or one exact event, which the Next event slot doesn't. A
+ * calendar slot that moves takes the Next event's Time window Any time where none is set, so it
+ * still shows the next event however far off.
+ *
+ * No send: an app slot bakes as the Plugin value slot did, of the same kind and Bold.
+ *
+ * @param {Object} blob Stored settings, mutated in place.
+ * @returns {{changed: boolean, send: boolean}}
+ */
+function moveAppValuesIntoAppSlots(blob) {
+    var changed = false;
+    catalog.everySlotKey().forEach(function (key) {
+        var code = blob[key] === 'pluginValue' ? appSlotFor(pluginSlots.slotOf(blob, key).values) : null;
+        if (!code) { return; }
+        blob[key] = code;
+        if (code === 'nextEvent' && blob[nextEvent.KEYS.window] === undefined) { blob[nextEvent.KEYS.window] = 'any'; }
+        changed = true;
+    });
+    if (!changed) { return { changed: false, send: false }; }
+    console.log('Migrated the Plugin value slots of the supported apps into their slots');
+    return { changed: true, send: false };
+}
+
 module.exports = {
     migrateStatusLineHealthDefaults: migrateStatusLineHealthDefaults,
     migrateStatusTopRightBattery: migrateStatusTopRightBattery,
@@ -283,5 +333,6 @@ module.exports = {
     mergeBatterySlots: mergeBatterySlots,
     movePluginValueIntoSlots: movePluginValueIntoSlots,
     movePluginValueOntoValues: movePluginValueOntoValues,
+    moveAppValuesIntoAppSlots: moveAppValuesIntoAppSlots,
     SLOT_DEFAULTS_BEFORE_2_7: SLOT_DEFAULTS_BEFORE_2_7
 };

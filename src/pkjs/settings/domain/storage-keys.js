@@ -62,6 +62,9 @@ module.exports = {
     // (settings/domain/migrations/status-slots.js movePluginValueOntoValues). Named for 3.7.0,
     // the release first planned for it: a marker keeps its name, since a renamed one runs again.
     PLUGIN_VALUE_TEXT_MIGRATION_KEY: 'v3.7.0_plugin_value_text_migration',
+    // 3.5.0 too: a Plugin value slot whose values all come from one app WarnWeather gives a slot of
+    // its own moves to that slot (settings/domain/migrations/status-slots.js moveAppValuesIntoAppSlots).
+    APP_SLOTS_MIGRATION_KEY: 'v3.5.0_app_slots_migration',
     FETCH_ATTEMPT_KEY: 'weather_fetch_attempt',
     LAST_FETCH_SUCCESS_KEY: 'lastFetchSuccess',
     LAST_FETCH_ATTEMPT_KEY: 'lastFetchAttempt',
