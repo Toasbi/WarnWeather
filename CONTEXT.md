@@ -495,7 +495,9 @@ them stands the slot's separator, the bar by default; its Show unit puts the deg
 value, off by default. A pair too long for its slot drops its spaces, then its units, then its
 separator (`status-pair.js` formatHighLow), so the units fit only a middle slot. Where the
 Battery saver's window runs past midnight, the slot shows tomorrow's pair, marked with ». It has
-no Short form, so a bar too crowded for it cuts it. On the Pebble Time 2 alone
+no Short form: where a bar leaves the pair too little room, the watch shows the high alone ("▲8",
+never a cut separator or a cut low), and cuts that only where even it doesn't fit
+(`status_text_marks.h` status_marked_fit). On the Pebble Time 2 alone
 (`platform.js` isHighLowPlatform; the watch draws the triangles under `WW_HIGH_LOW`): a slot
 stored on another watch shows empty there.
 _Avoid_: high/low, min/max, day range (the payload's TEMP_DAY_RANGE).
