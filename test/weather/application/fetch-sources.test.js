@@ -686,6 +686,29 @@ test('a value of the moment is laid on from a part whose hours start later; its 
   assert.equal(only.recoveredFailure, null, 'a part of values of the moment loses nothing');
 });
 
+test('a Cloud cover pick whose hours do not line up leaves all of the cloud cover the Provider\'s, now too', () => {
+  const WeatherProvider = require('../../../src/pkjs/weather/adapter/provider.js');
+  const fetchOptions = require('../../../src/pkjs/weather/domain/fetch-options.js');
+  const { testPorts } = require('../../helpers/source-ports.js');
+  const hours = (v) => new Array(24).fill(v);
+  const answering = (id, more) => Object.assign(new WeatherProvider(), { id: id,
+    withProviderData(lat, lon, force, ok) {
+      Object.assign(this, { tempTrend: hours(60), precipTrend: hours(0), windTrend: hours(9), startTime: 3600,
+        currentTemp: 60, cloudTrend: hours(40), currentCloud: 40 }, more);
+      ok();
+    } });
+  const anchor = answering('metno', {});
+  anchor.options = fetchOptions.defaults({ drawn: ['cloud'], sources: { choices: { cloud: 'openmeteo' } } });
+  const later = { startTime: 2 * 3600, cloudTrend: hours(90), currentCloud: 90 };
+  const ports = Object.assign(testPorts(), {
+    providerFor: (id) => Object.assign(answering(id, id === 'openmeteo' ? later : {}), { options: anchor.options }) });
+  require('../../../src/pkjs/weather/application/fetch-sources.js').fetchSources(anchor, ports, 52.52, 13.405, false,
+    () => {}, (f) => { throw new Error('the fetch failed: ' + JSON.stringify(f)); });
+  assert.equal(anchor.feeds.cloud, 'metno', 'the cloud cover stays the Provider\'s');
+  assert.deepEqual([anchor.cloudTrend, anchor.currentCloud], [hours(40), 40], 'its hours and its value now alike');
+  assert.deepEqual(anchor.recoveredFailure, { stage: 'provider_data', code: 'openmeteo_hours_misaligned' });
+});
+
 test('a part\'s own recovered failure is the fetch\'s, as the Provider\'s is', () => {
   const refused = { stage: 'provider_data', code: 'yandex_condition_rejected' };
   const anchor = yandexPartFetch({ recoveredFailure: refused });
