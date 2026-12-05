@@ -3172,7 +3172,7 @@
         drawAgain: drawAgain, userData: userData, listed: listed, pluginOf: pluginOf, emptyWhy: emptyWhy,
         pageRead: pageRead, readItem: readItem, entriesOf: entriesOf, exactEntry: exactEntry, exactOf: exactOf,
         namesOf: namesOf, readLine: readLine, readingOf: readingOf, drawnNow: drawnNow, listReading: listReading,
-        ordinal: ordinal,
+        ordinal: ordinal, listedValueOf: listedValueOf,
         everyOptions: everyOptions, EVERY_LABELS: EVERY_LABELS, NONE_SHOWN: NONE_SHOWN, BOLD_HINTS: BOLD_HINTS,
         fitSlot: fitSlot, MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,

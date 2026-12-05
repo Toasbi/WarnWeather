@@ -224,6 +224,9 @@
     { code: 'nextEvent', label: 'Next event', listLine: 'From your phone\'s calendar', kind: KINDS.PLUGIN_TEXT,
       icon: ICONS.PLUGIN_TEXT, needsPlugins: true, notAplite: true, category: 'datelocation', repeatsInBar: true,
       app: true, boldKind: 'pluginValue', sheet: 'NextEvent', sheetArg: true },
+    { code: 'smartHome', label: 'Smart home', listLine: 'Lights and devices from Hue or Google Home',
+      kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT, needsPlugins: true, notAplite: true, category: 'smarthome',
+      repeatsInBar: true, app: true, boldKind: 'pluginValue', sheet: 'SmartHome', sheetArg: true },
     { code: 'stock', label: 'Stock', listLine: 'From Stocks', kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT,
       needsPlugins: true, notAplite: true, category: 'other', repeatsInBar: true, app: true, boldKind: 'pluginValue',
       sheet: 'Stock', sheetArg: true },
@@ -241,11 +244,12 @@
   // exists only where the phone can report its charge (needsPhoneBattery) and never on
   // aplite. The labels carry the Watch/Phone qualifier because both otherwise read as
   // "battery". Sun and moon follows Weather, with Sunrise/sunset in it (3.5.0); on aplite it
-  // holds Sunrise/sunset alone. Other comes last (canvas round 45): the Stock slot, then the
-  // Plugin value for any other app's values, which came first until then.
+  // holds Sunrise/sunset alone. Smart home follows Battery, the Smart home slot alone, which a
+  // group of one lists without its head. Other comes last (canvas round 45): the Stock slot, then
+  // the Plugin value for any other app's values, which came first until then.
   var CATEGORIES = [
     ['weather', 'Weather'], ['sky', 'Sun and moon'], ['datelocation', 'Date and location'],
-    ['health', 'Health'], ['battery', 'Battery'], ['other', 'Other']
+    ['health', 'Health'], ['battery', 'Battery'], ['smarthome', 'Smart home'], ['other', 'Other']
   ];
 
   // A line's slots in order, as the slot context (resolveSelection, itemAvailable) names

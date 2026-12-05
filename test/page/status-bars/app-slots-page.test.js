@@ -247,9 +247,10 @@ test('Updates: the Stocks plugin\'s choice, one for every slot, every 15 minutes
 
 test('the Bold the app slots share with the Plugin value names them all', () => {
   assert.deepEqual(pvPage.BOLD_HINTS, { off: 'Applies to every slot that shows Plugin value, Weather station, Tide, '
-    + 'Next event, or Stock.',
-    always: 'Every slot that shows Plugin value, Weather station, Tide, Next event, or Stock shows its text in bold.' });
-  assert.deepEqual(catalog.boldSharers('pluginValue'), ['station', 'tide', 'nextEvent', 'stock']);
+    + 'Next event, Smart home, or Stock.',
+    always: 'Every slot that shows Plugin value, Weather station, Tide, Next event, Smart home, or Stock shows its text '
+      + 'in bold.' });
+  assert.deepEqual(catalog.boldSharers('pluginValue'), ['station', 'tide', 'nextEvent', 'smartHome', 'stock']);
 });
 
 test('the Edit button opens each slot\'s own Stock dialog, and waits while the page asks for the plugins', async (t) => {
@@ -636,5 +637,133 @@ test('the Weather station slot\'s dialog without Netatmo Weather on the phone: w
   assert.ok(html.indexOf('Netatmo Weather isn&#39;t on your phone. To show your weather station&#39;s readings here, '
     + 'install Netatmo Weather from the appstore in the Pebble app, then open these settings again.') !== -1, html);
   ['<div class="lbl">Reading</div>', '<div class="lbl">Show</div>', 'More options', 'AppSlotUpdates']
+    .forEach((part) => assert.equal(html.indexOf(part), -1, part + ': gone'));
+});
+
+// --- the Smart home slot (smart-home.js): Show, then which room, light or device -------------------
+
+const { HUE, GOOGLE_HOME } = require('../../../src/pkjs/status-bars/domain/smart-home.js');
+/** What the phone lists of Hue: its rooms and lights, several each, and the whole home, one. */
+const HUE_LISTED = { uuid: HUE, name: 'Hue', items: [
+  { category: 'home', item: 'room_lights', multiple: true, properties: ['on', 'name', 'brightness'], onOff: 1 },
+  { category: 'home', item: 'light', multiple: true, properties: ['on', 'name', 'brightness'], onOff: 1 },
+  { category: 'home', item: 'home_lights', multiple: false, properties: ['on', 'name', 'brightness'], onOff: 1 }] };
+/** What the phone lists of Google Home: its devices, several. */
+const GOOGLE_HOME_LISTED = { uuid: GOOGLE_HOME, name: 'Google Home', items: [{ category: 'home', item: 'device',
+  multiple: true, properties: ['on', 'name', 'room', 'locked', 'setpoint', 'ambient_temperature'], onOff: 9 }] };
+/** The page's reads of each item: two rooms, and three devices, the first a lock. */
+const HOME_READS = {
+  home_lights: { at: NOW, instances: [{ id: 'home', name: 'Home', values: { on: reading({ short: 'On', state: true }) } }] },
+  room_lights: { at: NOW, instances: [{ id: 'r1', name: 'Living room', values: { on: reading({ short: 'On', state: true }) } },
+    { id: 'r2', name: 'Kitchen', values: { on: reading({ short: 'Off', state: false }) } }] },
+  device: { at: NOW, instances: [{ id: 'd1', name: 'Front door', values: { locked: reading({ short: 'Locked', state: true }) } },
+    { id: 'd2', name: 'Thermostat', values: { ambient_temperature: reading({ short: '21.5°C', number: 21.5, unit: '°C' }) } },
+    { id: 'd3', name: 'Lamp', values: { on: reading({ short: 'On', state: true }) } }] }
+};
+
+/**
+ * Settings with the Smart home slot in SLOT, hydrated and settled as the page holds them.
+ * @returns {Object} The settings.
+ */
+function homeSettings() {
+  const S = PConf.engine.hydrate(schema, { [SLOT]: 'smartHome' }, BASALT);
+  page.settle({ S });
+  return S;
+}
+
+/** @param {Object} S Settings. @returns {string} The Smart home slot's dialog as the engine draws it open. */
+function homeDialog(S) {
+  return PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
+    openEdit: catalog.editSheet('smartHome', SLOT), selectQuery: '', collapsed: {},
+    evalCtx: Object.assign({}, S, { env: BASALT }) });
+}
+
+/**
+ * The Smart home's Show row picked, the page settled after it.
+ * @param {Object} S Settings. @param {string} to The choice.
+ * @returns {void}
+ */
+function showHome(S, to) {
+  page.leadPicked(S, S[SLOT + page.LEAD_PART], to, BASALT, SLOT + page.LEAD_PART, { slotKey: SLOT });
+  page.settle({ S });
+}
+
+test('the Smart home slot\'s dialog: Look and Icon, then Show; Any light on, one for the whole home, has no places', async (t) => {
+  t.mock.method(Date, 'now', () => NOW);
+  userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });
+  const asked = phoneLine(t, (message) => HOME_READS[message.item]);
+  const S = homeSettings();
+  assert.deepEqual([S[KEYS.text], stored(S), S[KEYS.look], S[KEYS.icon], S[SLOT + page.LEAD_PART]],
+    ['{1}', HUE + '!home/home_lights/on!1', 'icon', 'switch', 'anyLight'],
+    'its start: Any light on, on the Icon look with the Switch');
+  homeDialog(S);
+  await answered();
+  assert.deepEqual(asked, [{ type: 'pluginRead', plugin: HUE, category: 'home', item: 'home_lights' }]);
+  const html = homeDialog(S);
+  inOrder(html, ['data-k="' + KEYS.look + '" data-v="icon">Icon<', 'data-select="' + KEYS.icon + '"',
+    '<span class="ttl">Smart home</span>', '<div class="lbl">Show</div>', 'From Hue.', 'aria-label="Show: Any light on"',
+    'How often WarnWeather reads Hue on your phone.', 'Every 15 minutes']);
+  ['appSlotPickBy', 'role="radio"', 'data-action="appSlotShow"', 'class="static hinted"']
+    .forEach((part) => assert.equal(html.indexOf(part), -1, part + ': none for the whole home'));
+  assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }).map((option) => option[0]), ['Any light on',
+    'Room lights on', 'Light on', 'Device on', 'Device locked', 'Room temperature', 'Thermostat setting']);
+});
+
+test('Show picks a room\'s lights: Select by and the places, each as text; the Look stays', async (t) => {
+  t.mock.method(Date, 'now', () => NOW);
+  userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });
+  phoneLine(t, (message) => HOME_READS[message.item]);
+  const S = homeSettings();
+  S[KEYS.look] = 'both';
+  showHome(S, 'roomLights');
+  assert.deepEqual([stored(S), S[KEYS.look], S[KEYS.icon]], [HUE + '!home/room_lights/on!1', 'both', 'switch'],
+    'an on or off value as before: the Look the user picked stays');
+  homeDialog(S);
+  await answered();
+  inOrder(homeDialog(S), ['aria-label="Show: Room lights on"', 'data-action="appSlotPickBy"', '>List position<',
+    '2 rooms, read on your phone just now',
+    '<span class="vpl">1st<span class="vnow">now Living room</span></span><span class="vpv">On</span>',
+    '<span class="vpl">2nd<span class="vnow">now Kitchen</span></span><span class="vpv">Off</span>',
+    '1st shows whichever room is first in your list in Hue. To keep one room wherever it moves in the list, select '
+      + 'Exact item.']);
+});
+
+test('Show picks a value of Google Home\'s: its Look, its device read as the phone reads it, its Updates', async (t) => {
+  t.mock.method(Date, 'now', () => NOW);
+  userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });
+  const asked = phoneLine(t, (message) => HOME_READS[message.item]);
+  const S = homeSettings();
+  showHome(S, 'roomTemperature');
+  assert.deepEqual([stored(S), S[KEYS.look]], [GOOGLE_HOME + '!home/device/ambient_temperature!1', 'text'],
+    'a temperature, on Text');
+  homeDialog(S);
+  await answered();
+  assert.deepEqual(asked.map((message) => message.item), ['device']);
+  const html = homeDialog(S);
+  inOrder(html, ['From Google Home.', 'aria-label="Show: Room temperature"', '3 devices, read on your phone just now',
+    '<span class="vpl">1st<span class="vnow">now Thermostat</span></span><span class="vpv">21.5°C</span>',
+    'How often WarnWeather reads Google Home on your phone.']);
+  assert.ok(html.indexOf('<span class="sbp-v sbp-mid">21.5°C</span>') !== -1,
+    'the bars show the first device that measures it, as the watch does');
+  page.updatesPicked(S, '15', '60', BASALT, SLOT + page.UPDATES_PART, { slotKey: SLOT });
+  assert.equal(S[pluginSlots.EVERY_KEY], GOOGLE_HOME + '=60', 'Google Home\'s Updates');
+  showHome(S, 'locked');
+  assert.deepEqual([stored(S), S[KEYS.look], S[KEYS.icon]], [GOOGLE_HOME + '!home/device/locked!1', 'icon', 'switch'],
+    'an on or off value again: the Icon look with the Switch');
+});
+
+test('the Smart home slot offers what the phone\'s plugins serve, and says where to get them where it has neither', (t) => {
+  userData(t, { plugins: LISTED.concat([GOOGLE_HOME_LISTED]) });
+  phoneLine(t, (message) => HOME_READS[message.item]);
+  let S = homeSettings();
+  assert.equal(stored(S), GOOGLE_HOME + '!home/device/on!1', 'Google Home alone: its start is Device on');
+  assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }).map((option) => option[1]),
+    ['deviceOn', 'locked', 'roomTemperature', 'setpoint']);
+  userData(t, { plugins: LISTED });
+  S = homeSettings();
+  const html = homeDialog(S);
+  assert.ok(html.indexOf('Hue and Google Home aren&#39;t on your phone. To show your lights and devices here, install '
+    + 'Hue or Google Home from the appstore in the Pebble app, then open these settings again.') !== -1, html);
+  ['<div class="lbl">Show</div>', 'More options', 'AppSlotUpdates']
     .forEach((part) => assert.equal(html.indexOf(part), -1, part + ': gone'));
 });

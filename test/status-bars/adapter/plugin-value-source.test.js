@@ -1797,3 +1797,26 @@ test('a Weather station slot reads Netatmo Weather every 15 minutes, its CO₂ f
   assert.equal(h.pebble.subs.length, 2, 'read again after 15 minutes');
   assert.equal(logged.filter((line) => /1240|21\.3/.test(line)).length, 0, 'never logged');
 });
+
+// --- the Smart home slot (smart-home.js): the plugin its Show picks --------------------------------
+
+const { HUE, GOOGLE_HOME } = require('../../../src/pkjs/status-bars/domain/smart-home.js');
+
+test('a Smart home slot reads the plugin its Show picks every 15 minutes: Hue\'s home at its start, else Google Home', () => {
+  logged.length = 0;
+  let h = boot({ settings: { statusTopMid: 'smartHome' } });
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.category, h.pebble.subs[0].request.item],
+    [HUE, 'home', 'home_lights'], 'its start: Any light on');
+  h = boot({ settings: { statusTopMid: 'smartHome', statusTopMidPluginValueText: '{1}', statusTopMidPluginValueLook: 'text',
+    statusTopMidPluginValueValues: GOOGLE_HOME + '!home/device/ambient_temperature!1' } });
+  assert.deepEqual([h.pebble.subs[0].request.plugin, h.pebble.subs[0].request.item], [GOOGLE_HOME, 'device']);
+  h.pebble.subs[0].push({ pluginUuid: GOOGLE_HOME, instances: [
+    { instanceId: 'door', properties: { locked: { boolean: { value: true } } } },
+    { instanceId: 'thermostat', properties: { ambient_temperature: { numericValue: { value: 21.5, unit: '°C' } } } }] });
+  minute();
+  assert.equal(midOnWatch(h), '21.5°C', 'the first device that measures it');
+  h.clock = NOON + 15 * MIN;
+  minute();
+  assert.equal(h.pebble.subs.length, 2, 'read again after 15 minutes');
+  assert.equal(logged.filter((line) => /21\.5|thermostat|door/.test(line)).length, 0, 'never logged');
+});

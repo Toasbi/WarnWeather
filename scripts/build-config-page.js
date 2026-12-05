@@ -192,13 +192,15 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-slots.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-text.js'),
   // The Next event slot's events (window.NextEvent, which binds PluginValues while its body runs),
-  // the Tide slot's tides (window.Tide) and the Weather station slot's readings (window.Station,
-  // leaves both), then the app slots (window.AppSlots: what a slot of an app WarnWeather supports
-  // shows), which binds StatusLineCatalog, PluginValues, PluginValueSlots, NextEvent, Tide and
-  // Station while its body runs; plugin-value-page.js and blocks.js bind it while theirs run.
+  // the Tide slot's tides (window.Tide), the Weather station slot's readings (window.Station) and
+  // the Smart home slot's values (window.SmartHome, leaves all three), then the app slots
+  // (window.AppSlots: what a slot of an app WarnWeather supports shows), which binds
+  // StatusLineCatalog, PluginValues, PluginValueSlots, NextEvent, Tide, Station and SmartHome while
+  // its body runs; plugin-value-page.js and blocks.js bind it while theirs run.
   path.join(ROOT, 'src/pkjs/status-bars/domain/next-event.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/tide.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/station.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/smart-home.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/app-slots.js'),
   // The countdown alerts' catalog (window.CountdownPlugins, a leaf), Check when's waits and the
   // checks they make (window.CountdownChecks, a leaf), the room their text has on the watch and
@@ -245,8 +247,8 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/status-bars/value-cards.js'),
   path.join(ROOT, 'src/pkjs/page/settings/phone-messages.js'),
   path.join(ROOT, 'src/pkjs/page/status-bars/plugin-value-page.js'),
-  // The app slots' dialogs (window.AppSlotsPage), which bind PluginValuePage, ValueCards, AppSlots
-  // and the Plugin value's domain files while their body runs.
+  // The app slots' dialogs (window.AppSlotsPage), which bind PluginValuePage, ValueCards, AppSlots,
+  // KnownValues and the Plugin value's domain files while their body runs.
   path.join(ROOT, 'src/pkjs/page/status-bars/app-slots-page.js'),
   // The Status bars tab's pinned preview (binds PixelIcon, StatusSlotIcons and PluginValuePage
   // while its body runs; reads StatusLineCatalog, OnDemand, VIEW_CYCLE, PreviewSvg and the

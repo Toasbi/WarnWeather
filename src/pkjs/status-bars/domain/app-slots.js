@@ -24,7 +24,10 @@
 // whose slot picks its event among the Calendar's by the time and its rows, next-event.js), and draw
 // what it shows from what it reads (APPS draw, drawnOf). An app's dialog may pick what the slot
 // shows in two steps (APPS lead: the Tide's Next row, which tide, and the Weather station's Reading
-// row; then Show, how), each pair a Show choice of its own (leadOf, showsIn, choiceIn).
+// row; then Show, how), each pair a Show choice of its own (leadOf, showsIn, choiceIn). An app may
+// read more than one plugin (APPS plugins: the Smart home's Hue and Google Home), each Show choice
+// a value of one of them (APPS shows plugin, item); its slot's Updates are its plugin's
+// (pluginOfSlot), and a slot starts on the first choice the phone serves (startOf).
 //
 // Pure. ES5 only (aplite PKJS, though aplite never shows the slots); dual context, for the
 // settings page (window.AppSlots).
@@ -36,14 +39,16 @@
     var nextEvent = node ? require('./next-event.js') : window.NextEvent;
     var tide = node ? require('./tide.js') : window.Tide;
     var station = node ? require('./station.js') : window.Station;
+    var smartHome = node ? require('./smart-home.js') : window.SmartHome;
 
     /** The Stocks app's plugin (its manifest: finance/stock, one instance a ticker). */
     var STOCKS = '2c4b7f10-9a3d-4e6b-8f21-5d0c7e9a1b34';
 
     /**
      * The apps, by their slot's item code (status-line-catalog.js). Each has:
-     *   plugins  The plugins it reads, each {uuid, name}: the app's name as the store lists it.
-     *   items    The plugin's items it reads, each 'category/item'.
+     *   plugins  The plugins it reads, each {uuid, name}: the app's name as the store lists it, and
+     *            the items it reads of it (items), where the app reads more than one plugin.
+     *   items    The plugins' items it reads, each 'category/item'.
      *   look     The Look a slot starts on (plugin-values.js LOOKS), and icon the icon
      *            (plugin-values.js ICON_FORMS), where it draws one.
      *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES); none for an app
@@ -56,7 +61,9 @@
      *            its item, the format it shows in (value-format.js FORMATS, '' for Auto) and the
      *            digits after the point: a choice's own, or `true` for the Decimals row's. With a
      *            lead row, each is also of one of its choices (lead) and of a kind, which a Show
-     *            choice of another lead shares (choiceIn).
+     *            choice of another lead shares (choiceIn). For an app of more than one plugin, each
+     *            is a value of one of them: its plugin's uuid and item (plugin, item), what one entry
+     *            of the item is (noun), and whether the item has only one (single).
      *   start    Where a slot starts, where that is not its first Show choice: a Show choice's id.
      *   lead     Where its dialog picks what the slot shows before Show: the row's label and its
      *            choices, each an id, its name, the properties its values read, its hint (HTML,
@@ -114,6 +121,14 @@
                 { id: 'name', name: 'Name', text: '{1}', values: [{ property: 'name' }] }
             ]
         },
+        smartHome: {
+            plugins: [{ uuid: smartHome.HUE, name: 'Hue', items: smartHome.HUE_ITEMS },
+                { uuid: smartHome.GOOGLE_HOME, name: 'Google Home', items: smartHome.GOOGLE_HOME_ITEMS }],
+            items: smartHome.HUE_ITEMS.concat(smartHome.GOOGLE_HOME_ITEMS),
+            look: 'icon', icon: 'switch', every: '15', pickBy: true, noun: 'device',
+            lead: { label: 'Show', choices: smartHome.READS },
+            shows: smartHome.SHOWS
+        },
         stock: {
             plugins: [{ uuid: STOCKS, name: 'Stocks' }],
             items: ['finance/stock'],
@@ -161,11 +176,23 @@
     /**
      * @param {Object} app An app (APPS).
      * @param {?Object} value A slot's value (plugin-value-slots.js SlotValue), or null.
-     * @returns {boolean} Whether it is the app's: one of its plugins' values of one of its items.
+     * @returns {boolean} Whether it is the app's: one of its plugins' values of one of the items the
+     *   app reads of it.
      */
     function ownsValue(app, value) {
         var item = value && value.path ? value.path.split('/').slice(0, 2).join('/') : '';
-        return Boolean(value) && pluginIn(app, value.source) !== null && app.items.indexOf(item) !== -1;
+        var plugin = value ? pluginIn(app, value.source) : null;
+        return plugin !== null && (plugin.items || app.items).indexOf(item) !== -1;
+    }
+
+    /**
+     * @param {Object} app An app (APPS). @param {?Object} slot A slot (slotOf), or null.
+     * @returns {{uuid: string, name: string}} The app's plugin the slot reads: its first value's,
+     *   where that is one of the app's; else the app's first.
+     */
+    function pluginOfSlot(app, slot) {
+        var value = slot && slot.values ? slot.values[0] : null;
+        return (value && pluginIn(app, value.source)) || app.plugins[0];
     }
 
     /**
@@ -208,18 +235,22 @@
 
     /**
      * @param {Object} app An app (APPS).
+     * @param {function(Object): boolean} [served] Whether the phone serves a Show choice's values,
+     *   where the page knows (app-slots-page.js).
      * @returns {Choice} What a slot of it starts on: its first Show (its start, where it has one),
-     *   at the first entry.
+     *   else the first the phone serves, at the first entry.
      */
-    function startChoice(app) {
-        return { show: app.start || app.shows[0].id, place: FIRST, decimals: app.decimals ? app.decimals.start : '' };
+    function startChoice(app, served) {
+        var show = showOf(app, app.start) || app.shows[0];
+        if (served && !served(show)) { show = app.shows.filter(served)[0] || show; }
+        return { show: show.id, place: FIRST, decimals: app.decimals ? app.decimals.start : '' };
     }
 
     /**
      * @param {Object} app An app (APPS). @param {Choice} choice A choice.
      * @returns {{text: string, values: Array<Object>}} The slot text and the values that show it
      *   (plugin-value-slots.js SlotModel): the Show choice's (its first where none is picked), each
-     *   value of the app's first plugin and item at the choice's entry.
+     *   value of its plugin and item (the app's first, where it names none) at the choice's entry.
      */
     function build(app, choice) {
         var show = showOf(app, choice.show) || app.shows[0];
@@ -227,7 +258,8 @@
         return {
             text: show.text,
             values: show.values.map(function (v) {
-                return { source: app.plugins[0].uuid, path: app.items[0] + '/' + v.property,
+                return { source: show.plugin || app.plugins[0].uuid,
+                    path: (show.item || app.items[0]) + '/' + v.property,
                     position: place.position > 0 ? place.position : 0, id: place.position > 0 ? '' : place.id,
                     name: place.position > 0 ? '' : place.name, format: v.format || '',
                     decimals: v.decimals === true ? choice.decimals : v.decimals || '', pluginName: '', valueName: '' };
@@ -319,7 +351,10 @@
         if (show) { return show.lead; }
         properties = slot.values.map(propertyOfValue).sort().join(',');
         return (app.lead.choices.filter(function (lead) {
-            return lead.properties.slice().sort().join(',') === properties;
+            return lead.properties.slice().sort().join(',') === properties && (!lead.item
+                || slot.values.every(function (value) {
+                    return Boolean(value) && value.path.indexOf(lead.item + '/') === 0;
+                }));
         })[0] || app.lead.choices[0]).id;
     }
 
@@ -376,10 +411,12 @@
     /**
      * What a slot that holds an app starts on: the app's start (startChoice) in its Look and icon.
      * @param {Object} app An app (APPS).
+     * @param {function(Object): boolean} [served] Whether the phone serves a Show choice's values
+     *   (startChoice).
      * @returns {{text: string, values: Array<Object>, look: *, icon: *}}
      */
-    function startOf(app) {
-        var built = build(app, startChoice(app));
+    function startOf(app, served) {
+        var built = build(app, startChoice(app, served));
         return { text: built.text, values: built.values, look: app.look, icon: app.icon };
     }
 
@@ -500,6 +537,7 @@
         codes: codes,
         pluginIn: pluginIn,
         ownsValue: ownsValue,
+        pluginOfSlot: pluginOfSlot,
         fits: fits,
         showOf: showOf,
         startChoice: startChoice,

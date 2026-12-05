@@ -12,9 +12,10 @@
 // rows of its own has them after its card (ROWS: the Next event's Time window, While it's on,
 // Calendars and All-day events), each a page-only row of the slot whose change sets one setting for
 // every slot of the app, which a section never opened keeps (nextEventKeys). An app whose dialog
-// picks what the slot shows in two steps (app-slots.js APPS lead: the Tide's Next) has its lead row
-// in its card, before Show: a page-only row too, which writes the slot's text and values. An app
-// read without an Updates card (APPS updates false: the Tide) has none.
+// picks what the slot shows in two steps (app-slots.js APPS lead: the Tide's Next, the Weather
+// station's Reading, the Smart home's Show) has its lead row in its card, before Show: a page-only
+// row too, which writes the slot's text and values. An app read without an Updates card (APPS
+// updates false: the Tide) has none.
 //
 // One dialog for each app that each slot opens for itself (the engine's sheetArgs,
 // config-ui/lib/schema-walk.js), as the Plugin value's: '@' is the slot. Its words are the page's

@@ -26,7 +26,14 @@
 // its lead row before Show, page-only: it shows the slot's choice (app-slots.js leadOf), the Show
 // row offers that choice's (showsIn), and a pick of it writes the slot's text and values
 // (leadPicked). Each chip is the slot as the watch draws it (app-slots.js drawnOf: the Tide's next
-// of either tide shows the one that comes first).
+// of either tide shows the one that comes first). A lead row whose choices each make one Show choice
+// (the Smart home's Show) has no Show chips after it.
+//
+// An app of more than one plugin (the Smart home: Hue and Google Home) offers the lead choices of
+// the plugins the phone lists, a slot starting on the first of them (servedBy), and its card, read
+// line and Updates are for the plugin the slot reads (app-slots.js pluginOfSlot). A lead choice that
+// starts on a Look of its own (known-values.js startOf: an on or off value on the Icon look) takes
+// it, where the one before started on another (lookFor).
 //
 // The words of every app's card are here, written once with the app's name for APP: they ride the
 // page's URL (test/settings/adapter/settings-url-budget.test.js). Another app's data (an entry's
@@ -47,6 +54,7 @@
     var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
     var appSlots = node ? require('../../status-bars/domain/app-slots.js') : window.AppSlots;
     var nextEvent = node ? require('../../status-bars/domain/next-event.js') : window.NextEvent;
+    var knownValues = node ? require('../../status-bars/domain/known-values.js') : window.KnownValues;
     var valueCards = node ? require('./value-cards.js') : window.ValueCards;
     var pvPage = node ? require('./plugin-value-page.js') : window.PluginValuePage;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
@@ -89,10 +97,11 @@
      * the app says it (purpose), a sentence after its Updates hint (updates, '' for none), the
      * value the Decimals hint names (decimals), or the Decimals hint whole where it names none
      * (decimalsHint: '' for none), a sentence after the Show row's hint (show), the Show row's hint
-     * while nothing it reads gives its chips a reading (none: the next event's), and the line under
-     * its card, HTML (end: '' for none).
+     * while nothing it reads gives its chips a reading (none: the next event's), the line under its
+     * card, HTML (end: '' for none), and for an app of more than one plugin, its card while the phone
+     * lists none of them (missing).
      * @type {Object<string, {purpose: string, updates: string, decimals: string, decimalsHint: string,
-     *   show: string, none: string, end: string}>}
+     *   show: string, none: string, end: string, missing: (string|undefined)}>}
      */
     var WORDS = {
         station: { purpose: 'To show your weather station\'s readings here', updates: '', decimals: '',
@@ -105,6 +114,10 @@
         nextEvent: { purpose: 'To show your next event here', updates: '', decimals: '', decimalsHint: '',
             show: ' A long name is cut, so the time stays whole as it counts down.',
             none: 'Each choice as your watch shows it, once an event is coming up.', end: '' },
+        smartHome: { purpose: 'To show your lights and devices here', updates: '', decimals: '', decimalsHint: '',
+            show: '', none: '', end: '',
+            missing: 'Hue and Google Home aren\'t on your phone. To show your lights and devices here, install Hue or '
+                + 'Google Home from the appstore in the Pebble app, then open these settings again.' },
         stock: { purpose: 'To show share prices here', updates: 'A price shows as of the last read.',
             decimals: 'today\'s change', decimalsHint: '', show: '', none: '', end: '' }
     };
@@ -140,11 +153,46 @@
     }
 
     /**
-     * @param {Object} app An app (app-slots.js APPS).
-     * @returns {string} Its name, as the store lists it ('Stocks').
+     * @param {Object} app An app (app-slots.js APPS). @param {?Object} slot Its slot (app-slots.js
+     *   slotOf), or null.
+     * @returns {string} The name of its plugin the slot reads (app-slots.js pluginOfSlot), as the store
+     *   lists it ('Stocks', 'Hue').
      */
-    function nameOf(app) {
-        return app.plugins[0].name;
+    function nameOf(app, slot) {
+        return appSlots.pluginOfSlot(app, slot).name;
+    }
+
+    /**
+     * @param {Object} app An app (app-slots.js APPS). @param {Object} slot Its slot.
+     * @returns {?Object} The Show choice the slot shows (app-slots.js choiceOf), or null for its own.
+     */
+    function shownChoice(app, slot) {
+        return appSlots.showOf(app, appSlots.choiceOf(app, slot).show);
+    }
+
+    /**
+     * @param {Object} app An app (app-slots.js APPS). @param {Object} slot Its slot.
+     * @returns {string} What one entry of the item the slot reads is ('stock', 'room'): its Show
+     *   choice's, else the app's.
+     */
+    function nounOf(app, slot) {
+        var show = shownChoice(app, slot);
+        return show && show.noun ? show.noun : app.noun;
+    }
+
+    /**
+     * Whether the phone serves a Show choice's values (app-slots.js startChoice): the plugin it
+     * lists lists each of them (plugin-value-page.js listedValueOf); any, where the phone has listed
+     * no plugins, and for an app the Pebble app has built in.
+     * @param {Object} app An app (app-slots.js APPS).
+     * @returns {function(Object): boolean}
+     */
+    function servedBy(app) {
+        return function (show) {
+            if (!Array.isArray(pvPage.userData().plugins) || builtIn(app)) { return true; }
+            return appSlots.build(app, { show: show.id, place: appSlots.FIRST, decimals: '' }).values
+                .every(function (value) { return pvPage.listedValueOf(value) !== null; });
+        };
     }
 
     /**
@@ -249,10 +297,12 @@
 
     /**
      * The places Select by picks among (value-cards.js ScreenModel places): by list position, each
-     * place up to the item's last entry or the slot's own (MAX_POSITION at most), with the entry
-     * there now; by the exact item, each entry it may pick (plugin-values.js keptInstance), and the
-     * one the slot picks where the list has it no more. Each with the slot as it shows it there:
-     * from the page's read of the item, else on its own place from the values read last.
+     * place up to the item's last entry or the slot's own (MAX_POSITION at most), with the entry it
+     * reads there now (at the first, the first that brings its values, as the phone reads it:
+     * plugin-value-page.js entryAt); by the exact item, each entry it may pick (plugin-values.js
+     * keptInstance), and the one the slot picks where the list has it no more. Each with the slot as
+     * it shows it there, as text (a slot in the Icon look as the Text look writes it: 'On'): from
+     * the page's read of the item, else on its own place from the values read last.
      * @param {Object} S Settings. @param {Object} slot The slot (app-slots.js slotOf).
      * @param {Object} source Its first value's source. @param {?Object} read The page's read of the
      *   item with its entries (plugin-value-page.js pageRead), or null.
@@ -265,21 +315,33 @@
         var names = pvPage.namesOf(kept);
         var held = pvPage.drawnNow(S, slot, now).readings;
         var count = Math.min(pluginValues.MAX_POSITION, Math.max(entries.length, source.position));
+        var asText = Object.assign({}, slot, { look: pluginValues.LOOK_DEFAULT });
         var out = [];
+        var entry;
         var p;
         /**
          * @param {?Object} one An entry. @param {boolean} taken Whether the slot shows it now.
-         * @returns {string} The slot as it shows it there ('' for not known).
+         * @returns {string} The slot as it shows it there, as text ('' for not known).
          */
         function shown(one, taken) {
-            return read ? slotText(S, slot, entryReadings(slot, one), cap, now)
-                : taken ? slotText(S, slot, held, cap, now) : '';
+            return read ? slotText(S, asText, entryReadings(slot, one), cap, now)
+                : taken ? slotText(S, asText, held, cap, now) : '';
+        }
+        /**
+         * @param {number} place A place in the list, 1 up.
+         * @returns {?Object} The entry the slot reads there: at the first, the first that brings all
+         *   its values, else the first.
+         */
+        function entryAt(place) {
+            if (place !== 1) { return entries[place - 1] || null; }
+            return entries.filter(function (one) { return entryReadings(slot, one).every(Boolean); })[0]
+                || entries[0] || null;
         }
         if (!source.instance) {
             for (p = 1; p <= count; p++) {
-                out.push({ name: pvPage.ordinal(p), now: entries[p - 1] && entries[p - 1].name ? 'now '
-                    + entries[p - 1].name : '', shown: shown(entries[p - 1] || null, p === source.position),
-                    on: p === source.position, pick: 'p' + p });
+                entry = entryAt(p);
+                out.push({ name: pvPage.ordinal(p), now: entry && entry.name ? 'now ' + entry.name : '',
+                    shown: shown(entry, p === source.position), on: p === source.position, pick: 'p' + p });
             }
             return out;
         }
@@ -298,19 +360,20 @@
      * The line about the page's read of the app's item (value-cards.js readHtml): read on the phone
      * now (with a spinner), how many entries it brought and when, or why it brought none, each but
      * the first with Refresh.
-     * @param {Object} app An app. @param {Object} source The slot's first value's source.
-     * @param {number} now Now, in epoch ms.
+     * @param {Object} app An app. @param {Object} slot Its slot. @param {Object} source The slot's
+     *   first value's source. @param {number} now Now, in epoch ms.
      * @returns {?{text: string, again: boolean, wait: boolean}} null where the page has no read of
      *   the item, nor a line to ask for one.
      */
-    function readPart(app, source, now) {
+    function readPart(app, slot, source, now) {
         var read = pvPage.pageRead(source);
+        var noun = nounOf(app, slot);
         var count;
         if (!read) { return null; }
-        if (read.reading) { return { text: fill(READING, { app: nameOf(app) }), again: false, wait: true }; }
-        if (!read.instances) { return pvPage.readLine(source, nameOf(app), now); }
+        if (read.reading) { return { text: fill(READING, { app: nameOf(app, slot) }), again: false, wait: true }; }
+        if (!read.instances) { return pvPage.readLine(source, nameOf(app, slot), now); }
         count = read.instances.length;
-        return { text: count + ' ' + (count === 1 ? app.noun : pvPage.pluralOf(app.noun)) + READ_ON_PHONE
+        return { text: count + ' ' + (count === 1 ? noun : pvPage.pluralOf(noun)) + READ_ON_PHONE
             + pvPage.agoText(read.at, now), again: true, wait: false };
     }
 
@@ -340,7 +403,7 @@
             return { label: text || show.name, on: show.id === choice.show, pick: show.id };
         });
         var hint = named < chips.length ? SHOW_HINT + words.show
-            : !waits && list && words.none ? words.none : fill(SHOW_WAITS, { app: nameOf(app) });
+            : !waits && list && words.none ? words.none : fill(SHOW_WAITS, { app: nameOf(app, slot) });
         return { hint: hint + (choice.show ? '' : SHOW_OWN), chips: chips };
     }
 
@@ -358,7 +421,7 @@
         var reading = value && !waits ? pvPage.readingOf(S, slot, value, now) : null;
         if (!reading || !app.decimals || !valueFormat.takesDecimals(reading)) { return null; }
         return {
-            hint: wordsOf(slot.app).decimalsHint || DECIMALS_HINT + ' ' + nameOf(app) + ' sends '
+            hint: wordsOf(slot.app).decimalsHint || DECIMALS_HINT + ' ' + nameOf(app, slot) + ' sends '
                 + wordsOf(slot.app).decimals + ' as ' + valueText(S, value, { decimals: '' }, reading, now) + '.',
             chips: app.decimals.choices.map(function (d) {
                 return { label: valueText(S, value, { decimals: d }, reading, now), on: value.decimals === d, pick: d };
@@ -375,13 +438,25 @@
      * @returns {string}
      */
     function footOf(slot, app, source, waits) {
-        var name = nameOf(app);
+        var name = nameOf(app, slot);
         if (waits) { return html.esc(fill(READING_FOOT, { app: name })); }
-        if (!app.pickBy || !source) { return wordsOf(slot.app).end; }
+        if (!picks(app, slot, source)) { return wordsOf(slot.app).end; }
         if (source.instance) {
             return fill(EXACT_FOOT, { app: html.esc(name), name: html.esc(slot.values[0].name || source.instance) });
         }
-        return html.esc(fill(LIST_FOOT, { app: name, noun: app.noun }));
+        return html.esc(fill(LIST_FOOT, { app: name, noun: nounOf(app, slot) }));
+    }
+
+    /**
+     * @param {Object} app An app. @param {Object} slot Its slot. @param {?Object} source Its first
+     *   value's source.
+     * @returns {boolean} Whether its card picks the entry the slot shows (Select by and the places):
+     *   for an app that does (APPS pickBy), of a plugin's own item that lists several (not the Smart
+     *   home's Any light on: smart-home.js single).
+     */
+    function picks(app, slot, source) {
+        var show = shownChoice(app, slot);
+        return Boolean(app.pickBy && source && source.complication === null && !(show && show.single));
     }
 
     /**
@@ -406,32 +481,34 @@
         var decimals;
         if (!app) { return ''; }
         if (missing(app)) {
-            return '<div class="static">' + html.esc(fill(MISSING, { app: nameOf(app),
-                purpose: wordsOf(slot.app).purpose })) + '</div>';
+            return '<div class="static">' + html.esc(wordsOf(slot.app).missing
+                || fill(MISSING, { app: nameOf(app, slot), purpose: wordsOf(slot.app).purpose })) + '</div>';
         }
         source = sourceOfApp(app, slot);
         read = source ? pvPage.pageRead(source) : null;
         waits = Boolean(read && read.reading);
-        if (app.pickBy && source && source.complication === null) {
+        if (picks(app, slot, source)) {
             exact = source.instance ? null : pvPage.exactEntry(source, pvPage.entriesOf(source) || []);
             if (pluginValues.whichMayOffer(source)) {
                 out += valueCards.pickByHtml(ACTS.pickBy, slotKey, { exact: Boolean(source.instance),
                     off: !source.instance && !exact });
             }
-            line = readPart(app, source, now);
+            line = readPart(app, slot, source, now);
             places = waits ? [] : placesOf(S, slot, source, read && read.instances ? read : null, cap, now);
             if (line) { out += valueCards.readHtml(ACTS.read, slotKey, line, places.length > 0); }
             out += valueCards.placesHtml(ACTS.place, slotKey, places);
         } else if (source && read && read.error) {
             // Why the read brought nothing, with Refresh: a Calendar not allowed, say.
-            line = readPart(app, source, now);
+            line = readPart(app, slot, source, now);
             if (line) { out += valueCards.readHtml(ACTS.read, slotKey, line, false); }
         }
         decimals = decimalsPart(S, slot, app, waits, now);
-        out += '<div class="row stack vfmt">'
-            + valueCards.chipsHtml('Show', showPart(S, slot, app, appSlots.choiceOf(app, slot), waits, cap, now),
-                ACTS.show, slotKey)
-            + (decimals ? valueCards.chipsHtml('Decimals', decimals, ACTS.decimals, slotKey) : '') + '</div>';
+        if (appSlots.showsIn(app, appSlots.leadOf(app, slot)).length > 1 || decimals) {
+            out += '<div class="row stack vfmt">' + (appSlots.showsIn(app, appSlots.leadOf(app, slot)).length > 1
+                ? valueCards.chipsHtml('Show', showPart(S, slot, app, appSlots.choiceOf(app, slot), waits, cap, now),
+                    ACTS.show, slotKey) : '')
+                + (decimals ? valueCards.chipsHtml('Decimals', decimals, ACTS.decimals, slotKey) : '') + '</div>';
+        }
         line = footOf(slot, app, source, waits);
         return out + (line ? '<div class="static hinted">' + line + '</div>' : '');
     }
@@ -448,7 +525,8 @@
         var slot = appSlots.slotOf(S, args.slotKey);
         var app = appSlots.appOf(slot.app);
         var source = app ? sourceOfApp(app, slot) : null;
-        if (source && source.complication === null && (listedHere(app) || builtIn(app)) && !pvPage.pageRead(source)) {
+        if (source && source.complication === null && (pvPage.pluginOf(source.plugin) !== null || builtIn(app))
+                && !pvPage.pageRead(source)) {
             pvPage.readItem(source);
         }
         return cardHtml(S, args.slotKey, Date.now());
@@ -591,12 +669,12 @@
     }
 
     /**
-     * @param {Object} S Settings. @param {Object} app An app.
-     * @returns {string} Its plugin's Updates choice (plugin-value-slots.js EVERY_KEY), the app's
-     *   where none is set (app-slots.js everyDefault).
+     * @param {Object} S Settings. @param {Object} app An app. @param {Object} slot Its slot.
+     * @returns {string} The Updates choice of its plugin the slot reads (plugin-value-slots.js
+     *   EVERY_KEY; app-slots.js pluginOfSlot), the app's where none is set (app-slots.js everyDefault).
      */
-    function everyOf(S, app) {
-        var uuid = app.plugins[0].uuid;
+    function everyOf(S, app, slot) {
+        var uuid = appSlots.pluginOfSlot(app, slot).uuid;
         return pluginSlots.everiesOf(S[pluginSlots.EVERY_KEY])[uuid] || appSlots.everyDefault(uuid);
     }
 
@@ -619,13 +697,15 @@
             var start;
             if (!app) { return; }
             if (appSlots.needsStart(S, slotKey)) {
-                start = appSlots.startOf(app);
+                start = appSlots.startOf(app, servedBy(app));
                 S[keys.text] = start.text;
                 S[keys.values] = pluginSlots.formatValues(start.values);
                 S[keys.look] = start.look || pluginValues.LOOK_DEFAULT;
                 S[keys.icon] = start.icon || pluginValues.ICON_DEFAULT;
             }
-            if (app.every && app.updates !== false) { S[slotKey + UPDATES_PART] = everyOf(S, app); }
+            if (app.every && app.updates !== false) {
+                S[slotKey + UPDATES_PART] = everyOf(S, app, appSlots.slotOf(S, slotKey));
+            }
             if (app.lead) { S[slotKey + LEAD_PART] = appSlots.leadOf(app, appSlots.slotOf(S, slotKey)); }
             if (S[slotKey] === 'nextEvent') {
                 prefs = prefs || nextEvent.prefsOf(S);
@@ -647,14 +727,20 @@
     }
 
     /**
-     * The lead row's list (options resolver 'appSlotLeadOptions'): the app's choices by their names.
+     * The lead row's list (options resolver 'appSlotLeadOptions'): the app's choices by their names,
+     * those whose Show choices the phone serves (servedBy: the Smart home's of the plugins it lists),
+     * and the one the slot shows.
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
      * @returns {Array<Array>} [label, value] options.
      */
     function leadOptions(S, env, args) {
         var app = leadApp(S, args);
-        return app ? app.lead.choices.map(function (choice) { return [choice.name, choice.id]; }) : [];
+        var served = app ? servedBy(app) : null;
+        var held = app ? appSlots.leadOf(app, appSlots.slotOf(S, args.slotKey)) : '';
+        return app ? app.lead.choices.filter(function (choice) {
+            return choice.id === held || appSlots.showsIn(app, choice.id).some(served);
+        }).map(function (choice) { return [choice.name, choice.id]; }) : [];
     }
 
     /**
@@ -672,8 +758,38 @@
     }
 
     /**
+     * @param {?Object} value A slot's value, or null.
+     * @returns {{look: string, icon: string}} The Look and the icon a slot starts on for it
+     *   (known-values.js startOf), where any slot starts for a value WarnWeather has none for.
+     */
+    function startLookOf(value) {
+        var source = pluginSlots.sourceOfValue(value);
+        var start = source ? knownValues.startOf(source.category, source.item, source.property) : null;
+        return { look: (start && start.look) || pluginValues.LOOK_DEFAULT,
+            icon: (start && start.icon) || pluginValues.ICON_DEFAULT };
+    }
+
+    /**
+     * A slot's Look and icon as its value changes (leadPicked): the ones the new value starts on,
+     * where they differ from the old one's (the Smart home's Room temperature, on Text, to Room
+     * lights on, on the Icon look with the Switch); else as the user left them.
+     * @param {Object} S Settings (mutated). @param {string} slotKey The slot.
+     * @param {?Object} before Its first value before. @param {?Object} after Its first value now.
+     * @returns {void}
+     */
+    function lookFor(S, slotKey, before, after) {
+        var was = startLookOf(before);
+        var now = startLookOf(after);
+        var keys = catalog.pluginValueKeys(slotKey);
+        if (was.look === now.look && was.icon === now.icon) { return; }
+        S[keys.look] = now.look;
+        S[keys.icon] = now.icon;
+    }
+
+    /**
      * onChange of the lead row: the slot shows the choice's Show choice of the same kind (app-slots.js
-     * choiceIn), its text and values written, and fit to the slot.
+     * choiceIn), its text and values written, in the Look the new value starts on where it differs
+     * (lookFor), and fit to the slot.
      * @param {Object} S Settings (mutated).
      * @param {string} oldV The choice before. @param {string} newV The choice now.
      * @param {Object} env Platform env. @param {string} key The row's key.
@@ -682,9 +798,12 @@
      */
     function leadPicked(S, oldV, newV, env, key, args) {
         var app = leadApp(S, args);
-        var choice = app ? appSlots.choiceIn(app, appSlots.slotOf(S, args.slotKey), newV) : null;
+        var slot = app ? appSlots.slotOf(S, args.slotKey) : null;
+        var choice = app ? appSlots.choiceIn(app, slot, newV) : null;
         var built = choice && choice.show ? appSlots.build(app, choice) : null;
-        if (built && store(S, args.slotKey, built.text, built.values)) { pvPage.fitSlot(S, args.slotKey); }
+        if (!built || !store(S, args.slotKey, built.text, built.values)) { return; }
+        lookFor(S, args.slotKey, slot.values[0] || null, built.values[0] || null);
+        pvPage.fitSlot(S, args.slotKey);
     }
 
     /**
@@ -745,7 +864,8 @@
     function updatesHint(S, env, args) {
         var app = appSlots.appOf(S[args.slotKey]);
         var more = app ? wordsOf(S[args.slotKey]).updates : '';
-        return app ? html.esc(fill(UPDATES_HINT, { app: nameOf(app) }) + (more ? ' ' + more : '')) : null;
+        return app ? html.esc(fill(UPDATES_HINT, { app: nameOf(app, appSlots.slotOf(S, args.slotKey)) })
+            + (more ? ' ' + more : '')) : null;
     }
 
     /**
@@ -759,7 +879,7 @@
      */
     function updatesPicked(S, oldV, newV, env, key, args) {
         var app = appSlots.appOf(S[args.slotKey]);
-        var uuid = app ? app.plugins[0].uuid : null;
+        var uuid = app ? appSlots.pluginOfSlot(app, appSlots.slotOf(S, args.slotKey)).uuid : null;
         var everies;
         if (!uuid) { return; }
         everies = pluginSlots.everiesOf(S[pluginSlots.EVERY_KEY]);

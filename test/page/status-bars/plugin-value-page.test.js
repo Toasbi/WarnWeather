@@ -756,7 +756,8 @@ test('the dialog: Look, the text card, Bold, then Updates; the Icon row in a Loo
   const html = dialogHtml(S, MID);
   inOrder(html, ['data-k="' + MID_KEYS.look + '"', 'Icon + text', '>Text<', '>Icon<', '<span>Values</span>',
     '<span>Add value</span>', '<span class="vn">Lights: ', 'data-vf="' + MID + '"', '>Bold<',
-    'data-k="threshPluginValueBoldMode"', 'Applies to every slot that shows Plugin value, Weather station, Tide, Next event, or Stock.',
+    'data-k="threshPluginValueBoldMode"', 'Applies to every slot that shows Plugin value, Weather station, Tide, Next event, Smart home, or '
+      + 'Stock.',
     'data-select="' + MID + 'PluginValueUpdates1"', 'Every hour']);
   assert.ok(html.indexOf('data-k="' + MID_KEYS.look + '" data-v="text"') !== -1, 'the Look picks the slot\'s own');
   assert.equal(html.indexOf('data-select="' + MID_KEYS.icon + '"'), -1, 'no Icon row in the Text look');

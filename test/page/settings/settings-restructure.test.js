@@ -40,13 +40,15 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // values it lists: its ticks stay the page's until its Done writes the slot's text and values
   // (addDone); a countdown's Add values has the row too, hidden. An app slot's Updates row writes
   // pluginValueEvery the same way (app-slots-page.js updatesPicked), its lead row (the Tide's Next,
-  // the Weather station's Reading) its slot's text and values (leadPicked), and a Next event slot's rows each
+  // the Weather station's Reading, the Smart home's Show) its slot's text and values (leadPicked), and
+  // a Next event slot's rows each
   // write one setting for every Next event slot (app-slots-page.js eventPicked). A countdown's dialog rows, its
   // Count down to, Show seconds, Bold and After a flick among them, mirror the fields packed in its one setting
   // (countdown-page.js syncMirrors fills them at every render, and countdownField and
   // countdownTimePicked pack a change back), and Add a plugin countdown's list only names the
   // countdown it adds (addPicked).
-  assert.deepEqual(uiOnly.sort(), ['@AppSlotLead', '@AppSlotLead', '@AppSlotUpdates', '@AppSlotUpdates', '@Bold', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
+  assert.deepEqual(uiOnly.sort(), ['@AppSlotLead', '@AppSlotLead', '@AppSlotLead', '@AppSlotUpdates',
+    '@AppSlotUpdates', '@AppSlotUpdates', '@Bold', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
     '@Lead', '@NextEventAllDay', '@NextEventCalendars', '@NextEventWhileOn', '@NextEventWindow',
     '@PluginValueAddPlugin', '@PluginValueAddPlugin',
     '@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
