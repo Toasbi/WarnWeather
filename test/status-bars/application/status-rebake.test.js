@@ -409,6 +409,31 @@ test('after a restart the first tick counts as the sky\'s bake; the next turn re
   assert.equal(sends.length, 1);
 });
 
+test('after a restart past midnight the first tick turns Today\'s high and low to the new day\'s pair', () => {
+  const { decodeLine } = require('../../helpers/status-line-bytes.js');
+  storage = {};
+  let now = nov(28, 20, 0);
+  const sends = [];
+  const settings = { statusTopMid: 'highLow', temperatureUnits: 'c' };
+  // Today 21 / 11 °C, tomorrow 18 / 6, as day-peaks.js sends them.
+  const payload = { CITY: 'Bonn', TEMP_DAY_RANGE: { today: [69.8, 51.8], tomorrow: [64.4, 42.8],
+    ends: [nov(29, 0, 0) / 1000, nov(30, 0, 0) / 1000] } };
+  const shown = (status) => decodeLine(status.STATUS_LINE_3_UINT8)[1].text.split('\u001f')[0];
+  const opts = { getSettings: () => settings, sendWeather: (p) => sends.push(p), now: () => now };
+  statusRebake.init(withHost(opts));
+  statusRebake.rememberBakeInputs(payload, BASALT);
+  now = nov(28, 23, 0);
+  statusRebake.init(withHost(opts));   // PKJS restarted before midnight: the turn waits for it
+  assert.equal(statusRebake.onTick(), false);
+  now = nov(29, 0, 30);
+  statusRebake.init(withHost(opts));   // ...and was down over it: the watch shows the 28th's pair
+  assert.equal(statusRebake.onTick(true), false, 'a fetch in flight bakes the new day itself');
+  assert.equal(statusRebake.onTick(false), true, 'one that failed leaves it to the next tick');
+  assert.equal(sends.length, 1);
+  assert.equal(shown(sends[0]), '18°/6°', 'the new day\'s pair');
+  assert.equal(statusRebake.onTick(false), false, 'once');
+});
+
 test('the scheduler\'s minute tick runs the re-bake\'s, told whether a fetch is in flight', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '../src/pkjs/index.js'), 'utf8');
   const body = src.slice(src.indexOf('function onSchedulerTick() {'));

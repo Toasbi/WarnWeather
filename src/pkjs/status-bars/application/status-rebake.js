@@ -537,7 +537,9 @@ function payOwed(reason) {
  *   the sun and moon icons and slots follow the sky between fetches. After a restart the
  *   restored snapshot counts as baked on the side of the sky it is now, and at the first tick
  *   as baked then for the sky's turns: the fetch that runs on the return brings the rest, and a
- *   resend before it would carry the old snapshot's values.
+ *   resend before it would carry the old snapshot's values. Except for a midnight that ended
+ *   the day of its Today's high and low pair (restoredSkyTurn): the watch still shows that
+ *   day's pair, and the snapshot holds the new day's.
  * - A send that is owed: one the Night battery saver's window swallowed
  *   (resendStatusAwake), one that was never urgent (oweStatus), or one the watch NACKed,
  *   which waits out the backoff (nack-backoff.js).
@@ -560,7 +562,7 @@ function onTick(fetchInFlight) {
     var turned = night !== bakedNight;
     var skyTurned;
     if (src && typeof bakedSkyTurn === 'undefined') {
-        bakedSkyTurn = statusLines.skyTurnAt(currentSettings(), src.watchInfo, new Date(at), bakeFacts());
+        bakedSkyTurn = restoredSkyTurn(src, at);
     }
     skyTurned = typeof bakedSkyTurn === 'number' && at >= bakedSkyTurn;
     if (!turned && !skyTurned && !owed) { return false; }
@@ -569,6 +571,23 @@ function onTick(fetchInFlight) {
     // The re-bake latches the sky's next turn; one that bakes nothing leaves none to repeat.
     if (skyTurned) { bakedSkyTurn = null; }
     return payOwed(turned ? (night ? 'sunset' : 'sunrise') : (skyTurned ? 'sky' : 'owed'));
+}
+
+/**
+ * The sky's next turn for the snapshot restored at init, latched at its first tick (onTick):
+ * the midnight that ended the day of its Today's high and low pair (day-peaks.js
+ * TEMP_DAY_RANGE ends[0]) where that passed while PKJS was down, which the tick then re-bakes
+ * at once, since the watch still shows that day's pair; else the next turn from now.
+ * @param {{payload: Object, watchInfo: ?Object}} src The restored bake inputs.
+ * @param {number} at Now, in epoch ms.
+ * @returns {?number} The turn, in epoch ms; null for never.
+ */
+function restoredSkyTurn(src, at) {
+    var range = src.payload && src.payload.TEMP_DAY_RANGE;
+    var dayEnd = range && Array.isArray(range.ends) && typeof range.ends[0] === 'number'
+        ? range.ends[0] * 1000 : null;
+    if (dayEnd !== null && dayEnd <= at) { return dayEnd; }
+    return statusLines.skyTurnAt(currentSettings(), src.watchInfo, new Date(at), bakeFacts());
 }
 
 /**
