@@ -35,11 +35,14 @@
 //     recordOf code): NOT_LISTED for an entry the plugin no longer lists, PERMISSION_DENIED, and
 //     PLUGIN_UNAVAILABLE where the phone lists no plugin at all (the Pebble app's plugins off).
 //     Once for each plugin, or entry, a slot reads, however many of its values read it (firstOf).
-//     The Pebble app's own plugins (the Next event's Calendar) and the complications are read
-//     live, with no record: none of theirs;
+//     The Pebble app's own plugins (the Next event's Calendar) are read live, and always there: of
+//     those reads only a refusal is kept (plugin-value-live.js), so theirs is PERMISSION_DENIED
+//     alone. The complications have none of theirs;
 //   - the countdowns that may show (countdown-settings.js wanted), on a watch with countdowns: a
 //     permission the Pebble app waits for (countdown-source.js waitsForPage), a plugin the phone
-//     no longer lists, a last read refused, and PLUGIN_UNAVAILABLE as for the slots;
+//     no longer lists, a last read refused, and PLUGIN_UNAVAILABLE as for the slots. A slot's
+//     refusal of the plugin a countdown's permission warning is about is that one warning
+//     (foldRefusals: the Calendar countdown and the Next event read the same Calendar);
 //   - notifications refused (ShowNotifications).
 //
 // Pure (ES5): the adapter (notices/adapter/warnings-store.js) gathers the facts and keeps the
@@ -291,11 +294,15 @@ function slotWarnings(facts, off, carry) {
         function idOf(one) {
             return texts.idOf(one, read.slotKey, firstOf(values, source, one));
         }
-        // The Next event reads the Pebble app's own Calendar, live, with no record.
-        if (source.complication !== null || pluginValues.isBuiltIn(source.plugin)) { return; }
+        if (source.complication !== null) { return; }
         if (firstOf(values, source, 'pluginGone') === -1) { return; }
         last = readOf(entryOf(facts.pluginReads, source.key), source.key);
-        if (listed.length && listed.indexOf(source.plugin.toLowerCase()) === -1) { kind = 'pluginGone'; }
+        // The Pebble app's own plugin (the Next event's Calendar), read live: always there, and of
+        // its reads only a refusal is kept, so nothing else waits to be known either.
+        if (pluginValues.isBuiltIn(source.plugin)) {
+            if (!last || last.code !== 'PERMISSION_DENIED') { return; }
+            kind = 'pluginRefused';
+        } else if (listed.length && listed.indexOf(source.plugin.toLowerCase()) === -1) { kind = 'pluginGone'; }
         else if (last && last.code === 'PLUGIN_UNAVAILABLE' && !listed.length) { off(timeOf(last.record.at)); }
         else if (last && last.code === 'NOT_LISTED' && source.instance) { kind = 'itemGone'; }
         else if (last && last.code === 'PERMISSION_DENIED') { kind = 'pluginRefused'; }
@@ -375,6 +382,36 @@ function countdownWarnings(facts, off, carry) {
 }
 
 /**
+ * A refusal a countdown's permission warning is about already (on a watch with countdowns, the
+ * Calendar countdown reads the Pebble app's own Calendar, as the Next event does): the slot's
+ * own warning of it goes, and the countdown's names the slot too (slots: warning-texts.js
+ * countdownPermission), so the page says it once. The countdown's names it the more usefully:
+ * the permission as the Pebble app's shield lists it, Allow now while the Pebble app can still
+ * ask, and it leaves the list as soon as the page sees the permission granted.
+ * @param {Array<Object>} slotList slotWarnings'. @param {Array<Object>} countdownList
+ *   countdownWarnings': a countdown's that takes a slot's gets its slot key in its `slots`.
+ * @param {Object} settings The settings.
+ * @returns {Array<Object>} slotList without the slots' refusals a countdown's warning took.
+ */
+function foldRefusals(slotList, countdownList, settings) {
+    var byPlugin = {};
+    var kept = countdownSettings.countdownsOf(settings);
+    countdownList.forEach(function (w) {
+        var countdown = w.kind === 'countdownPermission'
+            ? kept.filter(function (c) { return c.kind.id === w.countdown; })[0] : null;
+        if (countdown) { byPlugin[countdown.kind.plugin.toLowerCase()] = w; }
+    });
+    return slotList.filter(function (w) {
+        var value = w.kind === 'pluginRefused' ? appSlots.slotOf(settings, w.slot).values[w.value] : null;
+        var source = value ? pluginSlots.sourceOfValue(value) : null;
+        var into = source && source.complication === null ? entryOf(byPlugin, source.plugin.toLowerCase()) : null;
+        if (!into) { return true; }
+        into.slots = (into.slots || []).concat(w.slot);
+        return false;
+    });
+}
+
+/**
  * The warnings that hold now, and the ids of those whose fact isn't known now.
  * @param {WarningFacts} facts What the phone knows.
  * @returns {{warnings: Array<Object>, carry: string[]}} Each warning {id, kind, ...its
@@ -392,6 +429,7 @@ function assess(facts) {
     var keys = keyWarnings(facts, carry);
     var auth = notices.filter(function (w) { return w.kind === 'auth'; })[0];
     var providerKey = keys.filter(function (w) { return w.picker === 'provider'; })[0];
+    var countdowns;
     var plugins;
     /**
      * No plugins in this Pebble app: noted, with the earliest read that said so.
@@ -411,7 +449,9 @@ function assess(facts) {
         if (auth.watch) { providerKey.watch = auth.watch; }
     }
     out = out.concat(notices, keys, placeWarnings(facts, carry));
-    plugins = slotWarnings(facts, noPlugins, carry).concat(countdownWarnings(facts, noPlugins, carry));
+    plugins = slotWarnings(facts, noPlugins, carry);
+    countdowns = countdownWarnings(facts, noPlugins, carry);
+    plugins = foldRefusals(plugins, countdowns, facts.settings || {}).concat(countdowns);
     out = out.concat(plugins);
     if (off) {
         out.push(offAt !== null ? { id: 'pluginsOff', kind: 'pluginsOff', from: offAt } : { id: 'pluginsOff', kind: 'pluginsOff' });

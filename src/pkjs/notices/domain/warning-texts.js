@@ -20,12 +20,13 @@
 // no longer holds leaves the page's list at once; the phone drops it at its next open.
 //
 // A slot's warning is of the slot as the page has it: the Plugin value's, or an app slot's
-// (status-bars/domain/app-slots.js: the Stock, the Tide, the Weather station, the Smart home; the
-// Next event reads the Pebble app's own Calendar, live, and has none), which it names as the slot
+// (status-bars/domain/app-slots.js: the Stock, the Tide, the Weather station, the Smart home, the
+// Next event, whose Pebble app's own Calendar can only be refused), which it names as the slot
 // list does ("The Watch bar’s Stock slot"), with its app's name for the plugin's, and whose own
 // dialog it opens. It is of a plugin (gone, refused) or of an entry (gone), whichever of the
 // slot's values read it (aboutOf): an app slot's Show choice writes two values of one stock, and
-// the warning holds while any value reads it.
+// the warning holds while any value reads it. A slot's refusal that a countdown's permission
+// warning is about already is said there, once (warnings.js foldRefusals: slotsToo).
 //
 // Dual-context: a CommonJS module on the phone (warnings.js reads the kinds, the ids and the
 // acks) and in the tests, a plain concatenated <script> in the settings page
@@ -356,6 +357,27 @@
     }
 
     /**
+     * The slots a countdown's permission warning speaks for too (warnings.js foldRefusals), those
+     * of them whose values still read the countdown's plugin.
+     * @param {Object} w The warning: its slots, the slots' keys. @param {?Object} S Settings.
+     * @param {string} plugin The countdown's plugin's uuid.
+     * @returns {string} ', and the Watch bar’s Next event slot shows <b>--</b>'; '' for none.
+     */
+    function slotsToo(w, S, plugin) {
+        var places = (Array.isArray(w.slots) ? w.slots : []).filter(function (slotKey) {
+            return slotValues(S, slotKey).some(function (value) {
+                var source = slots.sourceOfValue(value);
+                return Boolean(source) && source.complication === null
+                    && source.plugin.toLowerCase() === plugin.toLowerCase();
+            });
+        }).map(function (slotKey) { return 'the' + placeOf(S, slotKey).slice(3); });
+        var last = places.length - 1;
+        if (last < 0) { return ''; }
+        return ', and ' + (last ? places.slice(0, last).join(', ') + (last > 1 ? ',' : '') + ' and ' + places[last]
+            : places[0]) + (last ? ' show' : ' shows') + ' <b>--</b>';
+    }
+
+    /**
      * @param {?Object} S Settings. @param {string} id A countdown's kind.
      * @returns {?Object} The countdown, while the user keeps it and it may show
      *   (countdown-settings.js wanted); null otherwise.
@@ -525,14 +547,17 @@
             var calendar = Boolean(countdown) && countdown.kind.permission === 'Calendar';
             var askable = calendar && state === 'prompt' && c.canAsk === true;
             var at;
+            var also;
             var lead;
             if (!countdown || state === 'granted') { return null; }
             at = { sheet: countdownSheet(countdown) };
+            also = slotsToo(w, S, countdown.kind.plugin);
             if (!calendar) {
                 return { title: 'WarnWeather can’t read ' + esc(countdown.kind.name), body: 'The '
-                    + esc(countdown.kind.name) + ' countdown doesn’t show. ' + shieldFix('it'), fix: null, at: at };
+                    + esc(countdown.kind.name) + ' countdown doesn’t show' + also + '. ' + shieldFix('it'), fix: null,
+                    at: at };
             }
-            lead = 'The Calendar countdown can’t read your events, so it doesn’t show. ';
+            lead = 'The Calendar countdown can’t read your events, so it doesn’t show' + also + '. ';
             if (askable) {
                 return { title: 'Calendar isn’t allowed yet', body: lead + 'To allow it, tap Allow now. The Pebble app '
                     + 'then asks you at the bottom of this screen.', fix: null, allow: true, at: at };

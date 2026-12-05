@@ -18,7 +18,7 @@
 // read goes, and what is kept of it, is every plugin read's (plugin-read-schedule.js). A value
 // of one of the Pebble app's own plugins is read live instead: a subscription for each of the
 // plugin's items stays while a slot shows one of its values, and each update the Pebble app
-// pushes is the value (plugin-value-live.js).
+// pushes is the value (plugin-value-live.js), whose lane keeps a refusal alone as its read.
 //
 // The values of one plugin's item are read together, so its script runs once for them, and asks
 // once for any permission of its app's that the user has not answered: the reads that come at

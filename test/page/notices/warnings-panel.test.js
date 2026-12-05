@@ -654,6 +654,22 @@ test('the page: an app slot\'s warning opens the slot\'s own dialog, its card at
   assert.equal(gone.p.modal.innerHTML.indexOf('warn-in'), -1, 'the dialog says where to get it, on its own');
 });
 
+test('the page: a Next event slot whose Calendar is refused names the Calendar, its dot on the slot\'s tab', () => {
+  const app = appSlots.appOf('nextEvent');
+  const built = appSlots.build(app, appSlots.startChoice(app));
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const event = { provider: 'dwd', statusTopMid: 'nextEvent', [keys.text]: built.text,
+    [keys.values]: pluginSlots.formatValues(built.values) };
+  const refused = { id: 'pluginRefused:statusTopMid:0', kind: 'pluginRefused', since: at(8, 10), slot: 'statusTopMid',
+    value: 0 };
+  const { p, icon, list } = page([refused], event);
+  assert.ok(/<button class="tab[^"]*" data-tab="watch"[^>]*aria-label="Status bars \(1 warning\)"/.test(p.tabs.innerHTML),
+    'the slot\'s tab');
+  icon.onclick();
+  inOrder(list().children[0].innerHTML, ['WarnWeather can’t read Calendar',
+    'The Watch bar’s Next event slot shows <b>--</b>. To allow it, tap <span class="warn-shield"']);
+});
+
 test('the page: Back closes the list, as its × does', async () => {
   const { p, icon, list } = page([ITEM], {}, { harness: { history: true } });
   await nextTap();

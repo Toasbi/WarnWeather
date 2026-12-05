@@ -23,11 +23,17 @@
 // them too, and the subscription stays: the Pebble app answers it once the user allows it. Any
 // other failure keeps them. Nothing of a value is logged: it is another app's data.
 //
+// A refusal is kept as a fact too, in the record of the source's reads (storage-keys.js
+// PLUGIN_VALUE_READS, as plugin-reads.js recordOf has it: its code and when it came, never a value),
+// from the first failure that brings it until an update says the plugin may be read: the settings
+// page warns of it (notices/domain/warnings.js), as it warns of another app's plugin refused.
+//
 // ES5 only (aplite's JavaScriptCore): var + function, and never *construct* a Promise.
 
 var statusRebake = require('../application/status-rebake.js');
 var pluginValues = require('../domain/plugin-values.js');
 var pluginValueReads = require('../domain/plugin-value-reads.js');
+var pluginReads = require('../domain/plugin-reads.js');
 var pluginReader = require('./plugin-reader.js');
 
 /** What the log calls the subscriptions (never a value: it is another app's data). */
@@ -48,8 +54,9 @@ var REFUSED = 'PERMISSION_DENIED';
 
 // The subscriptions, by the plugin's item they read (plugin-reader.js itemOf): {made (what it
 // was made with: madeOf), subscription, lanes (the schedules each update is handed), last (the
-// last update, for a lane that comes later), waited (whether a save made it, and no update came
-// yet), ended (it reads nothing more)}.
+// last update, for a lane that comes later), failed (the failure it ended with, or the refusal it
+// stands with since its last update, {code, ends}: for a lane that comes later), waited (whether a
+// save made it, and no update came yet), ended (it reads nothing more)}.
 var watches = {};
 
 /**
@@ -82,7 +89,8 @@ function handEach(lanes, fn) {
  * A live lane's schedule, in plugin-read-schedule.js create's shape (load, onTick, refresh, join,
  * stop, value), with what its item's subscription hands it (hear, fail).
  * @param {Object} spec The lane's rules (plugin-value-source.js laneSpec): its name for the log,
- *   where its value is kept (valueAt) and how a stored one is checked (valueOf), what it reads
+ *   where its value is kept (valueAt) and how a stored one is checked (valueOf), where the record
+ *   of its reads is kept (recordAt) and the time it keeps beside `at` (timeField), what it reads
  *   (wanted), what an update brings of it (heard), and what its slots show of it (shown,
  *   sameShown).
  * @returns {Object} The schedule.
@@ -91,6 +99,8 @@ function create(spec) {
     var deps = null;
     // The value last heard (spec.valueOf's), or null for none.
     var value = null;
+    // The refusal kept (a record whose code is REFUSED), or null for none.
+    var refusal = null;
     // What the slots showed of it at the last look or update (spec.shown); not known at a load.
     var shown = null;
     // Heard from since its subscription was made, and not dropped since: the value is as new as now.
@@ -137,6 +147,27 @@ function create(spec) {
     }
 
     /**
+     * Keep the refusal the subscription brought, from the first failure that brings it: the Pebble
+     * app may answer each subscription made again so, which changes nothing.
+     * @returns {void}
+     */
+    function refuse() {
+        var record;
+        if (refusal) { return; }
+        record = { source: spec.wanted().key, at: nowMs(), failures: 1, code: REFUSED };
+        record[spec.timeField] = null;
+        if (spec.recordAt.write(record, null, spec.name + ': the refusal')) { refusal = record; }
+    }
+
+    /**
+     * An update came: the plugin may be read, and the refusal kept goes.
+     * @returns {void}
+     */
+    function allow() {
+        if (refusal && spec.recordAt.write(null, refusal, spec.name + ': the refusal')) { refusal = null; }
+    }
+
+    /**
      * A look, a tick's or a save's: a source with nothing to read under it drops its value at
      * once, and what the slots show changed with the time (a moment's day at a midnight, a value
      * no update keeps new grown too old) owes the watch the status that shows it. A save sends
@@ -165,8 +196,11 @@ function create(spec) {
          * @returns {void}
          */
         load: function (options) {
+            var kept;
             deps = options;
             value = spec.valueOf(spec.valueAt.read());
+            kept = pluginReads.recordOf(spec.recordAt.read(), spec.timeField);
+            refusal = kept && kept.code === REFUSED ? kept : null;
             shown = null;
             standing = false;
             stopped = false;
@@ -188,11 +222,12 @@ function create(spec) {
         hear: function (envelope, waitedFor) {
             if (stopped) { return; }
             standing = true;
+            allow();
             keep(spec.heard(envelope, spec.wanted(), nowMs()).value, waitedFor);
         },
         /**
          * A failure of its item's subscription: a plugin that is gone, or a refused permission,
-         * drops the value; any other keeps it.
+         * drops the value, and a refusal is kept (refuse); any other keeps the value.
          * @param {string} code The failure's code. @param {boolean} ends Whether the
          *   subscription reads nothing more.
          * @returns {void}
@@ -200,6 +235,7 @@ function create(spec) {
         fail: function (code, ends) {
             if (stopped || (!ends && code !== REFUSED)) { return; }
             standing = false;
+            if (code === REFUSED) { refuse(); }
             keep(null, false);
         }
     };
@@ -238,13 +274,14 @@ function end(item) {
  * @returns {void}
  */
 function subscribe(item, request, lanes, fromSave, deps) {
-    var watch = { made: madeOf(request), subscription: null, lanes: lanes, last: null, waited: fromSave,
-        ended: false };
+    var watch = { made: madeOf(request), subscription: null, lanes: lanes, last: null, failed: null,
+        waited: fromSave, ended: false };
     watches[item] = watch;
     watch.subscription = pluginReader.watch(pluginReader.pebbleOf(deps), request, function (envelope) {
         var waited = watch.waited;
         watch.waited = false;
         watch.last = envelope;
+        watch.failed = null;
         handEach(watch.lanes, function (lane) { lane.hear(envelope, waited); });
     }, function (fail, held) {
         var ends = ENDS[fail.code] === true || !held.live();
@@ -254,7 +291,10 @@ function subscribe(item, request, lanes, fromSave, deps) {
             watch.ended = true;
             held.unsubscribe();
         }
-        if (ends || fail.code === REFUSED) { watch.last = null; }
+        if (ends || fail.code === REFUSED) {
+            watch.last = null;
+            watch.failed = { code: fail.code, ends: ends };
+        }
         handEach(watch.lanes, function (lane) { lane.fail(fail.code, ends); });
     });
 }
@@ -264,7 +304,8 @@ function subscribe(item, request, lanes, fromSave, deps) {
  * for every property they read of it and as many instances as the furthest place they read
  * (plugin-reader.js together). It is made again where they ask for another than it was made
  * with, and, after it ended, at a save only; it ends where no lane reads its item any more. A
- * lane that comes to an item already read hears its last update at once.
+ * lane that comes to an item already read hears its last update at once, or the failure it ended
+ * with, or the refusal it stands with.
  * @param {Array<{schedule: Object, want: {key: string, request: ?Object}}>} reads The live lanes
  *   and what each reads now (plugin-value-source.js readOf); one with no request reads nothing.
  * @param {boolean} fromSave Whether the settings were just saved.
@@ -294,8 +335,8 @@ function sync(reads, fromSave, deps) {
         }
         joined = lanes.filter(function (lane) { return watch.lanes.indexOf(lane) === -1; });
         watch.lanes = lanes;
-        if (watch.ended) {
-            handEach(joined, function (lane) { lane.fail('PLUGIN_UNAVAILABLE', true); });
+        if (watch.failed) {
+            handEach(joined, function (lane) { lane.fail(watch.failed.code, watch.failed.ends); });
         } else if (watch.last) {
             handEach(joined, function (lane) { lane.hear(watch.last, fromSave); });
         }
