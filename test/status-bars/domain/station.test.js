@@ -106,4 +106,8 @@ test('a slot holding the station keeps the values a Show choice writes; anything
   assert.equal(appSlots.choiceOf(app, appSlots.slotOf(S, SLOT)).show, 'co2Short');
   S[KEYS.text] = 'Air {1}';
   assert.equal(appSlots.choiceOf(app, appSlots.slotOf(S, SLOT)).show, '', 'a text of its own: no Show choice');
+  assert.equal(appSlots.leadOf(app, appSlots.slotOf(S, SLOT)), 'co2', 'its Reading: the one its value reads');
+  S[KEYS.text] = '{1} {2}';
+  S[KEYS.values] = N + 'temperature!1~' + N + 'humidity!1';
+  assert.equal(appSlots.leadOf(app, appSlots.slotOf(S, SLOT)), '', 'two readings, which no Reading reads: none');
 });

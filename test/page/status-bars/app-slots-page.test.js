@@ -751,6 +751,27 @@ test('Show picked after a room starts at the first: the whole home, a light or a
   assert.equal(stored(S), GOOGLE_HOME + '!home/device/locked!3', 'the same device, another of its values');
 });
 
+test('a slot whose values no Show reads shows Custom, which can\'t be picked, until you select a choice', (t) => {
+  userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });
+  phoneLine(t, (message) => HOME_READS[message.item]);
+  const own = HUE + '!home/light/on!2~' + HUE + '!home/light/brightness!2';
+  const S = PConf.engine.hydrate(schema, { [SLOT]: 'smartHome', [KEYS.text]: 'Lamp {1} {2}', [KEYS.values]: own },
+    BASALT);
+  page.settle({ S });
+  assert.equal(S[SLOT + page.LEAD_PART], '', 'none of the choices: moved from a Plugin value slot, its own');
+  assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }).slice(0, 2),
+    [['Custom', '', { disabled: true }], ['Any light on', 'anyLight']]);
+  assert.equal(page.leadHint(S, BASALT, { slotKey: SLOT }), 'The slot keeps its own text until you select one.');
+  const html = homeDialog(S);
+  assert.ok(html.indexOf('aria-label="Show: Custom"') !== -1, 'the row shows none of the choices');
+  assert.deepEqual([S[SLOT + page.LEAD_PART], S[KEYS.text], stored(S)], ['', 'Lamp {1} {2}', own],
+    'drawn, the slot keeps its own');
+  showHome(S, 'light');
+  assert.deepEqual([S[KEYS.text], stored(S), S[SLOT + page.LEAD_PART]], ['{1}', HUE + '!home/light/on!2', 'light'],
+    'a choice picked: its value, of the same light');
+  assert.equal(page.leadOptions(S, BASALT, { slotKey: SLOT })[0][0], 'Any light on', 'no Custom once a choice shows');
+});
+
 test('Show picks a value of Google Home\'s: its Look, its device read as the phone reads it, its Updates', async (t) => {
   t.mock.method(Date, 'now', () => NOW);
   userData(t, { plugins: LISTED.concat([HUE_LISTED, GOOGLE_HOME_LISTED]) });

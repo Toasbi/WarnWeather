@@ -23,11 +23,11 @@
 // item's whole list is read whole (app-slots.js listSourceOf), and its chips show each choice with
 // the readings the app picks for them (app-slots.js APPS sample: the event still to start). An app
 // whose dialog picks what the slot shows in two steps (app-slots.js APPS lead: the Tide's Next) has
-// its lead row before Show, page-only: it shows the slot's choice (app-slots.js leadOf), the Show
-// row offers that choice's (showsIn), and a pick of it writes the slot's text and values
-// (leadPicked). Each chip is the slot as the watch draws it (app-slots.js drawnOf: the Tide's next
-// of either tide shows the one that comes first). A lead row whose choices each make one Show choice
-// (the Smart home's Show) has no Show chips after it.
+// its lead row before Show, page-only: it shows the slot's choice (app-slots.js leadOf), or Custom
+// for values no choice reads, the Show row offers that choice's (showsIn), and a pick of it writes
+// the slot's text and values (leadPicked). Each chip is the slot as the watch draws it
+// (app-slots.js drawnOf: the Tide's next of either tide shows the one that comes first). A lead row
+// whose choices each make one Show choice (the Smart home's Show) has no Show chips after it.
 //
 // An app of more than one plugin (the Smart home: Hue and Google Home) offers the lead choices of
 // the plugins the phone lists, a slot starting on the first of them (servedBy), and its card, read
@@ -75,6 +75,9 @@
     var SHOW_HINT = 'Each choice as your watch shows it.';
     var SHOW_WAITS = 'Each choice as your watch shows it, once ' + APP + ' is read.';
     var SHOW_OWN = ' The slot keeps its own text until you select one.';
+    // The lead row's entry for such a slot whose values no choice reads (leadOptions), with
+    // SHOW_OWN as its hint.
+    var LEAD_OWN = 'Custom';
     // The read line and the line under the card while the phone reads the app, and the read line
     // once it is read (readPart).
     var READING = 'Reading ' + APP + ' on your phone…';
@@ -729,23 +732,26 @@
     /**
      * The lead row's list (options resolver 'appSlotLeadOptions'): the app's choices by their names,
      * those whose Show choices the phone serves (servedBy: the Smart home's of the plugins it lists),
-     * and the one the slot shows.
+     * and the one the slot shows. A slot whose values no choice reads (app-slots.js leadOf '': its
+     * own, moved from a Plugin value slot) shows Custom first, which can't be picked, so the row
+     * shows none of the choices and the engine keeps its value.
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
-     * @returns {Array<Array>} [label, value] options.
+     * @returns {Array<Array>} [label, value, meta?] options.
      */
     function leadOptions(S, env, args) {
         var app = leadApp(S, args);
         var served = app ? servedBy(app) : null;
         var held = app ? appSlots.leadOf(app, appSlots.slotOf(S, args.slotKey)) : '';
-        return app ? app.lead.choices.filter(function (choice) {
+        var options = app ? app.lead.choices.filter(function (choice) {
             return choice.id === held || appSlots.showsIn(app, choice.id).some(served);
         }).map(function (choice) { return [choice.name, choice.id]; }) : [];
+        return app && held === '' ? [[LEAD_OWN, '', { disabled: true }]].concat(options) : options;
     }
 
     /**
      * The lead row's hint (hint resolver 'appSlotLeadHint'): the hint of the choice the slot shows,
-     * HTML; none where it has none.
+     * HTML; what the slot keeps where it shows none (leadOptions); none where it has none.
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{slotKey: string}} args The dialog's slot.
      * @returns {?string}
@@ -754,6 +760,7 @@
         var app = leadApp(S, args);
         var lead = app ? appSlots.leadOf(app, appSlots.slotOf(S, args.slotKey)) : '';
         var choice = app ? app.lead.choices.filter(function (one) { return one.id === lead; })[0] : null;
+        if (app && lead === '') { return html.esc(SHOW_OWN.slice(1)); }
         return choice && choice.hint ? choice.hint : null;
     }
 

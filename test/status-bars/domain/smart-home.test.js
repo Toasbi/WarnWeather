@@ -76,6 +76,10 @@ test('a value is the Smart home\'s only where its plugin serves its item', () =>
   S[KEYS.text] = 'Lamp {1}';
   assert.equal(appSlots.leadOf(app, appSlots.slotOf(S, SLOT)), 'deviceOn',
     'a text of its own: the choice of its value\'s item, not Hue\'s Any light on');
+  S[KEYS.values] = HUE + '!home/light/brightness!2';
+  assert.equal(appSlots.leadOf(app, appSlots.slotOf(S, SLOT)), '', 'a light\'s brightness: no Show reads it, none');
+  S[KEYS.values] = HUE + '!home/light/on!2~' + HUE + '!home/light/brightness!2';
+  assert.equal(appSlots.leadOf(app, appSlots.slotOf(S, SLOT)), '', 'nor a light on with its brightness');
 });
 
 test('a Show picked of another item starts at its first entry: a room\'s place or id is no light\'s or device\'s', () => {

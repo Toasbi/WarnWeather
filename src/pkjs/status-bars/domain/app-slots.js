@@ -357,24 +357,26 @@
     /**
      * The lead row's choice a slot shows (APPS lead): its Show choice's, else the one whose values
      * read the slot's values' properties (a slot's own text, moved from a Plugin value slot), else
-     * the first.
+     * none: values no choice reads, which the slot keeps until one is picked.
      * @param {Object} app An app (APPS).
      * @param {{text: string, values: Array<?Object>}} slot What the slot shows (slotOf).
-     * @returns {string} The choice's id; '' for an app without a lead row.
+     * @returns {string} The choice's id; '' for none, and for an app without a lead row.
      */
     function leadOf(app, slot) {
         var show;
         var properties;
+        var lead;
         if (!app.lead) { return ''; }
         show = showOf(app, choiceOf(app, slot).show);
         if (show) { return show.lead; }
         properties = slot.values.map(propertyOfValue).sort().join(',');
-        return (app.lead.choices.filter(function (lead) {
-            return lead.properties.slice().sort().join(',') === properties && (!lead.item
+        lead = app.lead.choices.filter(function (one) {
+            return one.properties.slice().sort().join(',') === properties && (!one.item
                 || slot.values.every(function (value) {
-                    return Boolean(value) && value.path.indexOf(lead.item + '/') === 0;
+                    return Boolean(value) && value.path.indexOf(one.item + '/') === 0;
                 }));
-        })[0] || app.lead.choices[0]).id;
+        })[0];
+        return lead ? lead.id : '';
     }
 
     /**
