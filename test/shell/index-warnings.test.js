@@ -24,10 +24,12 @@ const SERVER = { key: 'server', type: 'error', html: '', watch: 'Open-Meteo down
  * would end the notice).
  * @param {Object} t The test context. @param {Object} [settings] Settings over the harness's.
  * @param {Object} [store] More of the phone's storage.
+ * @param {function(Object): string} [onSend] How the watch answers each send (index-harness.js
+ *   opts.onSend); it ACKs each where none is given.
  * @returns {{h: Object, opened: string[]}} The harness and the settings URLs opened.
  */
-function boot(t, settings, store) {
-  const h = bootIndex(t, { settings: settings, store: Object.assign({
+function boot(t, settings, store, onSend) {
+  const h = bootIndex(t, { settings: settings, onSend: onSend, store: Object.assign({
     [KEYS.NOTICES_KEY]: JSON.stringify([SERVER]),
     [KEYS.LAST_SENT_NOTICE_KEY]: JSON.stringify({ NOTICE_TEXT: SERVER.watch }),
     [KEYS.LAST_FETCH_SUCCESS_KEY]: JSON.stringify({ time: new Date(HARNESS_NOW + HOUR * 1000).toISOString(),
@@ -187,3 +189,23 @@ test('an OK the page\'s line took is the close\'s OK too: its Save forces no fet
   h.advance(5000);
   assert.ok(h.requestsTo(/open-meteo/) > 0, 'the next visit has no OK: its Save forces the fetch, as before');
 });
+
+test('a notice\'s line the watch NACKed after an OK over the page\'s line goes again at the tick, until it is ACKed',
+  (t) => {
+    let refusals = 2;
+    const { h } = boot(t, {}, {}, (dict) => ('NOTICE_TEXT' in dict && refusals-- > 0 ? 'nack' : 'ack'));
+    h.listeners.showConfiguration({});
+    const before = h.sends.length;
+    const lines = () => h.sends.slice(before).filter((dict) => 'NOTICE_TEXT' in dict).map((dict) => dict.NOTICE_TEXT);
+    h.listeners.configmessage({ data: { type: 'warningsAck', ack: 'noAnswer:server=s' }, respond: () => {} });
+    h.listeners.webviewclosed({ response: '' });
+    assert.deepEqual(lines(), [''], 'sent at once, and NACKed; Back closes with no chain to send it');
+    h.minutes(1);
+    assert.deepEqual(lines(), ['', ''], 'the tick sends it again, NACKed again');
+    h.minutes(1);
+    assert.deepEqual(lines(), ['', ''], 'two NACKs in a row: a tick waits');
+    h.minutes(1);
+    assert.deepEqual(lines(), ['', '', ''], 'then the tick sends it, ACKed');
+    h.minutes(5);
+    assert.deepEqual(lines(), ['', '', ''], 'the line is off the watch: no more');
+  });
