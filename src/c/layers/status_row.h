@@ -62,7 +62,7 @@ bool status_row_counts_seconds(const StatusRow *row);
 
 #if defined(WW_ALERT_FLICK)
 // The big alerts the row showed at its last refresh, in full or shrunk to their icon
-// (appendix/alert_flick.h), which a flick shrinks or dismisses (windows/main_window.c): bit i for
+// (appendix/alert_flick.h), which a flick shrinks or dismisses (windows/flick_alerts.c): bit i for
 // countdown entry i (countdown.h, the entries in the order the phone sends them), and the rain
 // alert's bits below.
 #define STATUS_ROW_FLICK_RAIN (1u << 30)           // the rain alert, in its Text look

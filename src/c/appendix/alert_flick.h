@@ -7,7 +7,7 @@
 // What a flick left of the big alerts (docs/adr/0012-big-alerts-answer-a-flick.md): a big alert,
 // one whose text takes a lot of room, shrunk to its icon or dismissed, until the next one. The
 // countdowns' big alerts and the rain alert in its Text look are the big alerts; windows/
-// main_window.c routes a flick to them (layout.h flick_route), and the bars draw them as this
+// flick_alerts.c routes a flick to them (layout.h flick_route), and the bars draw them as this
 // store says (status_row.c, status_on_demand.c). Kept through a relaunch in the ALERT_FLICK
 // persist slot (persist.h).
 //
