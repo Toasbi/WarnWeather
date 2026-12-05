@@ -394,7 +394,9 @@ function assess(facts) {
     var providerKey = keys.filter(function (w) { return w.picker === 'provider'; })[0];
     var plugins;
     /**
-     * No plugins in this Pebble app. @param {?number} at When a read said so, if one did.
+     * No plugins in this Pebble app: noted, with the earliest read that said so.
+     * @param {?number} at When a read said so, if one did.
+     * @returns {void}
      */
     function noPlugins(at) {
         off = true;
