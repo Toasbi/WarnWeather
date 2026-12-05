@@ -78,6 +78,19 @@
     }
 
     /**
+     * Today's high and low's high alone, as the watch keeps it where the pair is too wide for its
+     * room (status_text_marks.h status_text_high_len, LOCKSTEP): the next-day mark before it if
+     * any, the high's mark, its value (a '-' and its digits) and its degree where the pair has one.
+     * @param {string} s A text with marks.
+     * @returns {string} '' for a text without the high's mark.
+     */
+    function highAlone(s) {
+        var at = s.indexOf(String.fromCharCode(MARK_HIGH));
+        if (at < 0) { return ''; }
+        return s.slice(0, at + 1) + /^-?[0-9]*°?/.exec(s.slice(at + 1))[0];
+    }
+
+    /**
      * The firmware font the watch draws at a size.
      * @param {number} size 14 | 18 | 24 (FONT_KEY_GOTHIC_<size>).
      * @param {boolean} [bold] Its _BOLD sibling.
@@ -122,9 +135,12 @@
 
     /**
      * The longest start of a line that fits a width, with the firmware's trailing ellipsis
-     * (GTextOverflowModeTrailingEllipsis) where it had to cut. A text with marks is cut as the
-     * watch cuts it (status_row.c marked_piece): its pieces up to the first that runs past the
-     * room, which is cut in the room left, a mark to an ellipsis where that fits.
+     * (GTextOverflowModeTrailingEllipsis) where it had to cut. A text with marks takes the
+     * watch's steps (status_text_marks.h status_marked_fit, LOCKSTEP): Today's high and low too
+     * wide for the room shows its high alone where that fits, never a cut separator or a cut low;
+     * narrower still, it is cut as the watch cuts it (status_row.c marked_piece): its pieces up to
+     * the first that runs past the room, which is cut in the room left, a mark to an ellipsis
+     * where that fits.
      * @param {number} size 14 | 18 | 24.
      * @param {boolean} bold Bold face.
      * @param {string} s The text.
@@ -134,6 +150,8 @@
     function fit(size, bold, s, maxW) {
         if (width(size, bold, s) <= maxW) { return s; }
         if (hasMark(s)) {
+            var high = highAlone(s);
+            if (high && width(size, bold, high) <= maxW) { return high; }
             var out = '', x = 0, all = pieces(s), p;
             for (p = 0; p < all.length; p++) {
                 var piece = all[p].mark ? String.fromCharCode(all[p].mark) : all[p].run;

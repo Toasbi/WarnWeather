@@ -924,7 +924,8 @@ static int marked_piece(void *ctx, int mark, const char *run, int x) {
 }
 
 // emery: a slot's text in its box, with a triangle in the slot's `ink` at each of Today's high and
-// low's marks; any other text as graphics_draw_text draws it, as on every other watch.
+// low's marks, the high alone where the box is too narrow for the pair (status_marked_fit); any
+// other text as graphics_draw_text draws it, as on every other watch.
 static void draw_slot_text(GContext *ctx, const char *text, GFont font, GRect box, int content_h,
                            GColor ink) {
     if (!status_text_has_mark(text)) {
@@ -932,8 +933,12 @@ static void draw_slot_text(GContext *ctx, const char *text, GFont font, GRect bo
                            GTextAlignmentLeft, NULL);
         return;
     }
-    MarkedText t = { ctx, font, box, ink, content_h };
+    MarkedText t = { NULL, font, box, ink, content_h };
     char run[STATUS_ROW_TEXT_MAX + 1];
+    char high[STATUS_TEXT_HIGH_MAX + 1];
+    text = status_marked_fit(text, box.size.w, run, sizeof(run), high, sizeof(high), marked_piece,
+                             &t);
+    t.ctx = ctx;
     status_marked_walk(text, run, sizeof(run), marked_piece, &t);
 }
 #endif

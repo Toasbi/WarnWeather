@@ -198,13 +198,18 @@ static int width(const char *text, int content_h) {
     return status_marked_walk(text, run, sizeof(run), fake_piece, &s_row);
 }
 
-// What the row draws of `text` in `room` px, as fake_piece notes it.
+// What the row draws of `text` in `room` px, as fake_piece notes it: the text status_marked_fit
+// picks for the room, measured and then walked as status_row.c draw_slot_text does.
 static const char *drawn(const char *text, int content_h, int room) {
     char run[32];
+    char high[STATUS_TEXT_HIGH_MAX + 1];
     memset(&s_row, 0, sizeof(s_row));
     s_row.content_h = content_h;
+    s_row.room = -1;
+    const char *shown = status_marked_fit(text, room, run, sizeof(run), high, sizeof(high),
+                                          fake_piece, &s_row);
     s_row.room = room;
-    status_marked_walk(text, run, sizeof(run), fake_piece, &s_row);
+    status_marked_walk(shown, run, sizeof(run), fake_piece, &s_row);
     return s_row.drawn;
 }
 
@@ -224,14 +229,39 @@ static void widths(void) {
     expect("nothing", width("", 18), 0);
 }
 
-// Each piece at the pen the widths before it leave, and a text cut where its room ends.
+// The high alone: the next-day mark, the high's mark, its value and its degree, never the
+// separator, its spaces or the low.
+static void high_alone(void) {
+    expect("a pair", (long)status_text_high_len(HI "21|" LO "12"), 3);
+    expect("below zero", (long)status_text_high_len(HI "-5|" LO "-12"), 3);
+    expect("no separator", (long)status_text_high_len(HI "-12" LO "-20"), 4);
+    expect("with degrees, spaced", (long)status_text_high_len(HI "21\xC2\xB0 | " LO "12\xC2\xB0"), 5);
+    expect("brackets", (long)status_text_high_len(HI "21(" LO "12)"), 3);
+    expect("a dot, a degree-like byte", (long)status_text_high_len(HI "21\xC2\xB7" LO "12"), 3);
+    expect("a custom '-'", (long)status_text_high_len(HI "21-" LO "12"), 3);
+    expect("tomorrow's", (long)status_text_high_len("\xC2\xBB" HI "8|" LO "2"), 4);
+    expect("no high", (long)status_text_high_len("12" LO), 0);
+    expect("no mark", (long)status_text_high_len("Frankfurt"), 0);
+    expect("nothing", (long)status_text_high_len(""), 0);
+}
+
+// Each piece at the pen the widths before it leave. A pair too wide for its room shows its high
+// alone where that fits, never a cut separator or a cut low; narrower still, the text is cut where
+// its room ends.
 static void drawing(void) {
     expect_str("the whole pair", drawn(HI "21|" LO "12", 18, 53), "^0 [21|]9 v30 [12]39 ");
     expect_str("at Gothic 24", drawn(HI "21|" LO "12", 24, 57), "^0 [21|]11 v32 [12]43 ");
-    expect_str("the low's value cut", drawn(HI "21|" LO "12", 18, 52), "^0 [21|]9 v30 cut[12]39");
-    expect_str("the low's triangle cut", drawn(HI "21|" LO "12", 18, 38),
-               "^0 [21|]9 cut[\xE2\x80\xA6]30");
+    expect_str("a pixel short: the high alone", drawn(HI "21|" LO "12", 18, 52), "^0 [21]9 ");
+    expect_str("no room for the low's triangle", drawn(HI "21|" LO "12", 18, 38), "^0 [21]9 ");
+    expect_str("just the high's room", drawn(HI "21|" LO "12", 18, 23), "^0 [21]9 ");
+    expect_str("at Gothic 24 too", drawn(HI "21|" LO "12", 24, 56), "^0 [21]11 ");
+    expect_str("its degree as the pair has it", drawn(HI "21\xC2\xB0 | " LO "12\xC2\xB0", 18, 80),
+               "^0 [21\xC2\xB0]9 ");
+    expect_str("tomorrow's keeps its mark", drawn("\xC2\xBB" HI "-5" LO "-12", 18, 59),
+               "[\xC2\xBB]0 ^7 [-5]16 ");
+    expect_str("narrower than the high: cut", drawn(HI "21|" LO "12", 18, 22), "^0 cut[21|]9");
     expect_str("no room", drawn(HI "21|" LO "12", 18, 0), "cut[\xE2\x80\xA6]0");
+    expect_str("a text without the high's mark", drawn("12" LO, 18, 10), "cut[12]0");
 }
 
 int main(void) {
@@ -239,6 +269,7 @@ int main(void) {
     walk();
     geometry();
     widths();
+    high_alone();
     drawing();
     if (s_failures) {
         printf("%d status_text_marks failure(s)\n", s_failures);
