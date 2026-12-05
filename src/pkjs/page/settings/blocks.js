@@ -97,8 +97,9 @@ if (typeof require !== 'undefined') {
     var thresholds = (typeof require !== 'undefined')
         ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
     // The On demand contract (on-demand.js): its bars, sides and side-list keys (BARS,
-    // SIDES, itemsKey), which name every bar's side lists both resets restore (onDemandListKeys)
-    // — the phone's own reading, concatenated ahead of this file.
+    // SIDES, itemsKey), which name every bar's side lists the Status bars reset restores
+    // (onDemandListKeys), and its DEFAULTS, which the Alerts tab's reset restores — the phone's own
+    // reading, concatenated ahead of this file.
     var onDemand = (typeof require !== 'undefined')
         ? require('../../status-bars/domain/on-demand.js') : window.OnDemand;
 
@@ -746,18 +747,31 @@ if (typeof require !== 'undefined') {
         return true;
     };
     // A tap asks first (engine askAction): the reset can't be taken back but by Revert, and it
-    // reaches every bar at once. What it leaves alone, the dialog says too.
-    PConf.actions.resetStatusSlots.ask = {
-        title: 'Reset status bars to defaults?',
-        body: 'Every status slot goes back to its default item and settings, and each alert goes back'
-            + ' to its default side. Bold values goes back to Each. Alert levels and colors don’t change.',
-        actionLabel: 'Reset',
-        confirmLabel: 'Cancel'
+    // reaches every bar at once. The dialog says what it resets beyond the slots, and what it leaves
+    // alone, in the words of the watch it is for: aplite has no alerts, no Bold and no levels, but
+    // its Watch bar's icons and vibration go back too.
+    /**
+     * @param {Object} env Platform env (env.onDemand is false on aplite alone).
+     * @returns {{title: string, body: string, actionLabel: string, confirmLabel: string}} The dialog.
+     */
+    PConf.actions.resetStatusSlots.ask = function (env) {
+        return {
+            title: 'Reset status bars to defaults?',
+            body: env && env.onDemand === false
+                ? 'Every status slot goes back to its default item and settings, and so do the Watch bar’s'
+                    + ' icons and vibration.'
+                : 'Every status slot goes back to its default item and settings, and each alert goes back to'
+                    + ' its default side. Bold values and the weather alerts’ Bold rows go back to their'
+                    + ' defaults too. Alert levels and colors don’t change.',
+            actionLabel: 'Reset',
+            confirmLabel: 'Cancel'
+        };
     };
 
     /**
      * Every bar's two side lists, bars 4 to 6's too (on-demand.js itemsKey), in BARS × SIDES order: where each item
-     * shows, which both resets restore.
+     * shows, which the Status bars reset restores (the Alerts tab's restores them with the rest of
+     * on-demand.js DEFAULTS).
      * @returns {string[]} The keys.
      */
     function onDemandListKeys() {
@@ -772,15 +786,16 @@ if (typeof require !== 'undefined') {
 
     // Reset-to-defaults for the Alerts tab (the link row under the About alerts card's
     // intro — schema-gates.js linkRow, alerts-schema.js cardSections): the items' own settings back to their
-    // schema defaults, via the engine's resolver like resetStatusSlots above — the Battery
-    // item's warn level, Look and Bold, the Bluetooth item's Show and vibration, the rain alert's
-    // window, look, Replaces the slot, After a flick and Bold, each metric alert's Look, Days and tomorrow mark (the contract's
-    // ALERT_KINDS, the five the tab lists), the Moon phase's Show, Days and tomorrow mark —
-    // and where each item shows: every bar's side
-    // lists (on-demand.js BARS × SIDES), which its sheets' Shows on grids write (the Status
-    // bars reset restores those too, as its bars' Alerts rows show them). Deliberately
-    // untouched: the levels, warn looks and colours (each sheet's Alert levels header has its
-    // own reset, which also serves the slots' highlight).
+    // schema defaults, via the engine's resolver like resetStatusSlots above — on-demand.js
+    // DEFAULTS (the Battery item's warn level, Look and Bold, the Moon phase's Show, Days and
+    // tomorrow mark, and where each item shows: every bar's side lists, which its sheets' Shows on
+    // grids write), the Bluetooth item's Show and vibration, the rain alert's window, look,
+    // Replaces the slot, After a flick and Bold, and each metric alert's Look, Days, tomorrow mark
+    // and Bold (the contract's ALERT_KINDS, the five the tab lists) — and the Bold card on this
+    // tab, Bold values. The Status bars reset restores the side lists, Bold values and the metric
+    // kinds' Bold too: the same settings, shown on both tabs. Deliberately untouched: the levels,
+    // warn looks and colours (each sheet's Alert levels header has its own reset, which also
+    // serves the slots' highlight).
     /**
      * @param {*} arg Unused (the engine passes the button's data-action-arg).
      * @param {Object} S Live settings state (mutated in place).
@@ -791,15 +806,13 @@ if (typeof require !== 'undefined') {
      */
     PConf.actions.resetOnDemand = function (arg, S, env, defaultOf) {
         if (!S || !defaultOf) { return false; }
-        var keys = ['batteryLowLevel', 'batteryLowDisplay', 'batteryLowBold', 'btIcons', 'vibe',
-            'rainCountdownHorizon', 'rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertFlick', 'rainAlertBold',
-            'moonItemShow', 'moonItemDays', 'moonItemNextDayMark'];
+        var keys = Object.keys(onDemand.DEFAULTS).concat(['btIcons', 'vibe', 'rainCountdownHorizon',
+            'rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertFlick', 'rainAlertBold', 'statusBoldAll']);
         for (var k = 0; k < thresholds.ALERT_KINDS.length; k++) {
             var stem = thresholds.ALERT_KINDS[k].key;
             keys.push('alert' + stem + 'Display', 'alert' + stem + 'Days',
-                'alert' + stem + 'NextDayMark');
+                'alert' + stem + 'NextDayMark', 'thresh' + stem + 'BoldMode');
         }
-        keys = keys.concat(onDemandListKeys());
         for (var n = 0; n < keys.length; n++) {
             S[keys[n]] = defaultOf(keys[n]);
         }

@@ -2727,6 +2727,22 @@ test('boot(): an action that asks first runs only from the confirm dialog\'s act
   assert.equal(plain.getValue('wiped'), 1, 'a page without <dialog> runs it at once');
 });
 
+// An ask whose words differ by watch is a function of the page's env (blocks.js
+// resetStatusSlots.ask: aplite has no alerts and no Bold).
+test('boot(): an action\'s ask may be a function of the page\'s env', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'button', action: 'wipe', label: 'Wipe' }] }] }] };
+  const prelude = 'PConf.actions.wipe = function (arg, S) { S.wiped = true; return true; };'
+    + ' PConf.actions.wipe.ask = function (env) { return { title: "Wipe it?",'
+    + ' body: "On " + env.platform + ".", actionLabel: "Wipe", confirmLabel: "Cancel" }; };';
+  const r = bootWithCapturedListeners(schema, {}, { dialog: true, prelude });
+  clickMatching(r.listeners.click, '[data-action]', { 'data-action': 'wipe' });
+  assert.equal(r.getValue('wiped'), undefined, 'a tap only asks');
+  assert.match(r.modal.innerHTML, /<p class="cfm-body">On [a-z]+\.<\/p>/, 'the words come from the env');
+  tapConfirm(r, 'action');
+  assert.equal(r.getValue('wiped'), true, 'the action button runs it');
+});
+
 // Edit sheets are full-screen dialogs now: × and Done are the ways out (Escape too, see
 // above). The bottom-sheet dismissals are gone by design — a full-screen dialog has no
 // backdrop to tap, and a downward drag is no way to throw away (or keep) its changes.

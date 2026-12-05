@@ -273,8 +273,9 @@ test('the status bars reset asks first: Cancel keeps every slot, Reset puts them
   act(page, 'resetStatusSlots');
   assert.match(page.modal.innerHTML, /Reset status bars to defaults\?/, 'a tap asks');
   assert.ok(page.modal.innerHTML.indexOf('<p class="cfm-body">Every status slot goes back to its default item and'
-    + ' settings, and each alert goes back to its default side. Bold values goes back to Each. Alert levels and'
-    + ' colors don’t change.</p>') !== -1, 'and says what changes and what stays');
+    + ' settings, and each alert goes back to its default side. Bold values and the weather alerts’ Bold rows go'
+    + ' back to their defaults too. Alert levels and colors don’t change.</p>') !== -1,
+  'and says what changes and what stays');
   assert.match(page.modal.innerHTML, /data-confirm="action">Reset</);
   assert.match(page.modal.innerHTML, /data-confirm="save">Cancel</);
   page.tapModal('[data-confirm]', 'data-confirm', 'save');
@@ -286,6 +287,19 @@ test('the status bars reset asks first: Cancel keeps every slot, Reset puts them
   assert.equal(page.modal.innerHTML, '', 'Reset closes it');
   assert.equal(page.S.statusTopOnDemandLeftItems, OD.DEFAULTS.statusTopOnDemandLeftItems, 'and puts the alerts back');
   assert.equal(page.S.statusBoldAll, 'perSlot', 'and Bold values');
+});
+
+// aplite has no alerts, no Bold and no levels: its dialog names what the reset does there, the
+// Watch bar's icons and vibration too (blocks.js resetStatusSlots.ask).
+test('aplite: the status bars reset asks in aplite\'s words, then puts its Watch bar rows back', () => {
+  const page = bootGeneratedPage({ showQt: false, vibe: false }, 'aplite', { dialog: true });
+  page.clickTab('watch');
+  act(page, 'resetStatusSlots');
+  assert.ok(page.modal.innerHTML.indexOf('<p class="cfm-body">Every status slot goes back to its default item and'
+    + ' settings, and so do the Watch bar’s icons and vibration.</p>') !== -1, 'no alerts, Bold or levels named');
+  page.tapModal('[data-confirm]', 'data-confirm', 'action');
+  assert.strictEqual(page.S.showQt, true, 'the quiet time icon back on');
+  assert.strictEqual(page.S.vibe, true, 'and the vibration');
 });
 
 /**

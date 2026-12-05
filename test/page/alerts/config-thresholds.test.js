@@ -2532,10 +2532,11 @@ test('resetOnDemand reverts the items\' settings and where each shows — not th
   const S = { threshUvWarn: '7', threshUvDanger: '9', threshUvOn: true, rainCountdownHorizon: '120',
     statusTopOnDemandRightItems: 'rain', rainAlertDisplay: 'icon', uvSlotNextDayMark: 'star',
     batteryLowLevel: '25', batteryLowDisplay: 'value', btIcons: 'none', vibe: false,
-    threshUvWarnLook: 'outline' };
+    threshUvWarnLook: 'outline', statusBoldAll: 'all', threshCityBoldMode: 'always' };
   ALERT_STEMS.forEach(stem => {
     S['alert' + stem + 'Display'] = 'icon';
     S['alert' + stem + 'Days'] = 'today'; S['alert' + stem + 'NextDayMark'] = 'gt';
+    S['thresh' + stem + 'BoldMode'] = 'always';
   });
   assert.equal(PC.actions.resetOnDemand(null, S, ENV, defaultOf), true, 'asks for a re-render');
   ALERT_STEMS.forEach(stem => {
@@ -2543,7 +2544,12 @@ test('resetOnDemand reverts the items\' settings and where each shows — not th
     assert.equal(S['alert' + stem + 'Display'], 'value', stem + ' Look back to Icon + value');
     assert.equal(S['alert' + stem + 'Days'], 'tomorrow', stem + ' Days back to Today + tomorrow');
     assert.equal(S['alert' + stem + 'NextDayMark'], 'raquo', stem + ' mark back to the »');
+    // The alert's dialog shows the kind's Bold row, as the Status bars reset puts it back too.
+    assert.equal(S['thresh' + stem + 'BoldMode'], 'warn', stem + ' Bold back to its default');
   });
+  // The Bold card on the Alerts tab: Bold values, as the Status bars reset puts it back too.
+  assert.equal(S.statusBoldAll, 'perSlot', 'Bold values back to Each');
+  assert.equal(S.threshCityBoldMode, 'always', 'a kind with no alert keeps its slot\'s Bold');
   assert.equal(S.uvSlotNextDayMark, 'star', 'the slot\'s own mark is the status card\'s');
   assert.equal(S.rainAlertDisplay, 'text', 'rain look back to the countdown text');
   assert.equal(S.rainCountdownHorizon, '60', 'the rain window back to 60 min');

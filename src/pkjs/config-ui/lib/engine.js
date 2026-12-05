@@ -3625,9 +3625,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     }
     /**
      * Ask before an action runs (PConf.actions.<id>.ask: title, body, actionLabel,
-     * confirmLabel), in the shared confirm dialog: its action button runs the action, the other
-     * keeps everything as it is. Either way the dialog closes, the page draws again and focus
-     * goes back to the action's button, or to where the action names ({focus}).
+     * confirmLabel; or a function of the page's env that returns them, for words that differ by
+     * watch), in the shared confirm dialog: its action button runs the action, the other keeps
+     * everything as it is. Either way the dialog closes, the page draws again and focus goes back
+     * to the action's button, or to where the action names ({focus}).
      * @param {Function} fn The action.
      * @param {string} act Its id, the button's data-action.
      * @param {?string} arg The button's data-action-arg.
@@ -3636,7 +3637,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
      */
     function askAction(fn, act, arg) {
       var opened = true;
-      askFirst(Object.assign({}, fn.ask, {
+      var ask = typeof fn.ask === 'function' ? fn.ask(ENV) : fn.ask;
+      askFirst(Object.assign({}, ask, {
         trigger: '[data-action="' + act + '"]',
         /**
          * Its action button runs the action before the dialog closes, so the page draws the
