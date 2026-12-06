@@ -11,6 +11,7 @@ FORECAST
 - Rain, clouds, UV, wind, gusts, pressure, feels-like, dew point
 - 12, 24 or 66 hours ahead*, with day/night shading
 - Fully customizable lines and colors*
+- Grid lines for the temperature*
 - Multiple weather providers and models, regional and worldwide
 - Pollen across Europe
 

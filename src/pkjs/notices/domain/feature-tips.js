@@ -77,9 +77,34 @@ function countdownsOffered(env) {
     return Boolean(env) && platformLib.isCountdownPlatform(env.platform) && Boolean(env.plugins);
 }
 
+/**
+ * Where the graph's dialog has its Axis values card with Grid lines (schema.js graphDialog,
+ * EMERY_WHEN): a known Pebble Time 2.
+ * @param {?Object} env The tips' env.
+ * @returns {boolean}
+ */
+function gridLinesOffered(env) {
+    return Boolean(env) && env.platform === 'emery';
+}
+
 // In the card's order: a new release's tips go on top.
 /** @type {FeatureTip[]} */
 var TIPS = [
+    {
+        id: 'gridLines',
+        // The release after 3.5.0 (the version the package names): a feature release, so 3.6.0;
+        // the release's commit confirms it.
+        since: '3.6.0',
+        title: 'Grid lines on your forecast graphs',
+        // Grid lines (docs/adr/0013-grid-lines-ride-the-graph-style.md), the Pebble Time 2's alone,
+        // each graph its own: the graph's dialog (schema.js graphDialog), opened from the Graphs
+        // tab's list of graphs, its Axis values card: the Grid lines switch and the Grid line
+        // values row. Show me opens the Graphs tab.
+        html: 'Your forecast graphs can draw lines for the temperature, with their values at the left, the ' +
+            'right, or both edges. On the Graphs tab, tap a graph and turn on Grid lines under Axis values.',
+        open: { tab: 'graphs' },
+        when: gridLinesOffered
+    },
     {
         id: 'countdowns',
         since: '3.5.0',

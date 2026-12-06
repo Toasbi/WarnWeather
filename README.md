@@ -30,6 +30,7 @@ Features marked * depend on your watch model.
 - Rain, clouds, UV, wind, gusts, pressure, feels-like and dew point
 - 12, 24 or 66 hours ahead*, with day/night shading
 - Fully customizable lines and colors*
+- Grid lines for the temperature*
 - Weather from Open-Meteo (with the model you pick), Met.no, Bright Sky (DWD), OpenWeatherMap, Tomorrow.io, Weather Underground or Yandex Weather
 - Pollen across Europe
 
