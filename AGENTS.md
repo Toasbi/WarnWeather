@@ -429,7 +429,8 @@ Third-party weather and geocoding APIs (met.no, DWD, Open-Meteo, LocationIQ, tom
   page's "New in this update" card (`src/pkjs/notices/domain/feature-tips.js`), grouped with the
   release's other features by the place the user goes to, where they reach the same watches:
   three or four tips a release at most.
-  The release steps, the toast, tip and news rules and the changelog style are in `RELEASE.md`.
+  The release steps, the toast, tip and news rules and the changelog style are in `RELEASE.md`;
+  every release's notes, the style's examples, are in `CHANGELOG.md`.
 - Brainstorming spec and plan files (under `docs/`, which git ignores apart from `docs/adr/`
   and `docs/quality-goals.md`) stay untracked; don't `git add -f` them.
 

@@ -119,63 +119,34 @@ is that version's appstore changelog with bold headings, as the changelog style 
 
 ### Changelog style
 
-The appstore changelog and the news body are one short list, in the shape Red Hat's open source
-projects give their release notes (the owner, 5 Dec 2026: "keep it short. Use redhat open source
-projects as template how to show a changelog list"), summarized here so every session works
-from it. Podman's `RELEASE_NOTES.md` groups a release's notes by type, Cockpit's release notes
-name each change by the area it is in, and the Red Hat supplementary style guide
-(https://redhat-documentation.github.io/supplementary-style-guide/) sets the order of the types.
+`CHANGELOG.md` holds every release's notes, newest first, and is the style to follow (the
+owner, 6 Dec 2026: "check how the previous changelogs are written.. adhere to that style").
+Write the next entry like the ones there, and add it at the top in the same change that
+prepares the release.
 
-- The list is for the user: what they notice, not the commit log, newest release first.
-- Groups, in this order and only those that apply: `New features`, `Changes`, `Deprecated`,
-  `Removed`, `Known issues` and `Bug fixes`.
-- Each item is the area the user knows, a colon, and what is new or what changed, in a few
-  words, with no full stop (Cockpit's form): `Status bars: countdowns to your next event`. The
-  area is a part of the watch or of the settings page as it is named there: Status bars, Alerts,
-  Weather, Graphs, Clock, Radar, Settings. One item per feature, present tense, and no "you can
-  now", "new", "added" or "improved" (the group says it), no marketing words, exclamation marks,
-  settings path, how-to or second sentence.
-- `Bug fixes` items say what works again or no longer goes wrong (`Rain alert: shows again
-  after the phone reconnects`); small fixes and settings-page polish are one last `Minor fixes`
-  line. `Known issues` items say what goes wrong and the way around it.
-- Changes count against the release users had: `Changes`, `Removed` and `Bug fixes` name only
-  what that release already had. A feature new in this release is one `New features` item with
-  everything about it (its icons turning to the moon at sunset are part of the new slot, not a
-  `Changes` item), and a bug in something that never shipped is no `Bug fixes` item. When a
-  release replaces one that users barely had (3.2.1 for 3.2.0), its notes cover everything
-  since the release before and leave the skipped one out.
-- An item not on Pebble Classic or Steel ends with `*`, a Pebble Time 2 only item with `**`, and
-  the list ends with a blank line and only the footnotes it used: `* Not on Pebble Classic or
-  Steel` and `** Pebble Time 2 only` (a lone `*` or `**` prints as is). Other limits stay in
+- The list is for the user: what they notice on the watch or the settings page, not the
+  commit log.
+- Groups, in this order and only those that apply: `Added`, `Changed`, `Fixed`.
+- Each item is one short plain sentence or phrase, present tense, with no full stop and no
+  area prefix: `A Today's high and low slot**`, `The Pollen slot works with every weather
+  provider`. Name a setting or slot as the page labels it. No marketing words, exclamation
+  marks, settings path or how-to.
+- `Changed` and `Fixed` name only what the release users had already had. A feature new in
+  this release is one `Added` item with everything about it, and a bug in something that never
+  shipped is no `Fixed` item. Small fixes and settings-page polish are one last `Minor fixes`
+  line, and a release with nothing else to fix still ends `Fixed` with it.
+- An item not on Pebble Classic or Steel ends with `*`, a Pebble Time 2 only item with `**`,
+  and the list ends with a blank line and only the footnotes it used: `* Not on Pebble Classic
+  or Steel` and `** Pebble Time 2 only` (a lone `*` or `**` prints as is). Other limits stay in
   parentheses: `(color watches)`, `(Android)`.
 
-The appstore changelog has plain-line headings. The news body has the same items under bold
-headings, with a blank line between the groups: `news.js` renders `**bold**`, `*italic*`,
-`[text](https://…)` links and `- ` bullets only, so no `#` headings and no sub-bullets. The
-shape to match (the news body):
+The news body has the headings in bold (`**Added**`), with a blank line between the groups:
+`news.js` renders `**bold**`, `*italic*`, `[text](https://…)` links and `- ` bullets only, so
+no `#` headings and no sub-bullets. The appstore takes the same list with plain-line headings.
 
-```
-**New features**
-- Status bars: countdowns to your next calendar event**
-- Status bars: Moon phase and Day length slots*
-
-**Changes**
-- Status bars: the Pollen slot works with every weather provider
-
-**Bug fixes**
-- Minor fixes
-
-* Not on Pebble Classic or Steel
-** Pebble Time 2 only
-```
-
-Write the changelog and the toast for users, not from the diff. List
-individually only what a user can act on: a feature they can use, or a bug that affected the
-watchface itself. Group everything else (settings-screen polish, internal refactors, small
-fixes) into one `Minor fixes` line, or leave it out. A polish-only patch gets that one line,
-not an itemized list of cosmetic tweaks. Keep the tone factual and short: no filler
-reassurances ("nothing you need to change on your end") and no generic sign-offs ("more on
-the way", "message me anytime").
+Keep the tone factual and short: no filler reassurances ("nothing you need to change on your
+end") and no generic sign-offs ("more on the way", "message me anytime"). A polish-only patch
+gets the one `Minor fixes` line, not an itemized list of cosmetic tweaks.
 
 ## Developer portals
 
