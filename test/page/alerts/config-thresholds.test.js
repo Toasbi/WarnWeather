@@ -696,7 +696,7 @@ test('the page renders an alert sheet: its Shows on grid, the levels, then the L
   assert.ok(at('data-range="threshUvWarn"') < at('data-k="alertUvDisplay"'), 'the slider');
   assert.ok(at('data-k="alertUvDisplay"') < at('data-k="alertUvDays"'), 'then the Look');
   assert.ok(at('data-k="alertUvDays"') < at('data-k="threshUvWarnLook"'), 'then the Days');
-  assert.equal(sheet.indexOf('BoldMode'), -1, 'no Bold row: Bold all values, on the Watchface tab, sets it');
+  assert.equal(sheet.indexOf('BoldMode'), -1, 'no Bold row: Bold values, on the Watchface tab, sets it');
   assert.ok(sheet.indexOf('data-range="threshUvWarn"') !== -1, 'the slider renders');
   assert.equal(sheet.indexOf('data-k="uvSlotDisplay"'), -1, 'no slot display rows: those stay on the slot sheet');
   assert.equal(sheet.indexOf('data-k="threshUvOn"'), -1,
@@ -961,9 +961,9 @@ test('thresholdPenState honors its env gate and the color pickers', () => {
     { label: 'Edit', ariaNote: 'highlighting on',
       dots: [{ color: '#FFFFFF' }, { color: '#FF0000' }] },
     'the colour watch\'s default fill: a dot in the auto theme fg, then the red danger');
-  // No bold 'B': how a value prints is Bold all values, a Watchface setting, not the slot's.
+  // No bold 'B': how a value prints is Bold values, a Watchface setting, not the slot's.
   assert.deepEqual(resolver(Object.assign({}, S, { statusBoldAll: true }), ENV, args), resolver(S, ENV, args),
-    'Bold all values leaves the badge as it is');
+    'Bold values leaves the badge as it is');
   assert.deepEqual(resolver(S, Object.assign({}, ENV, { color: false }), args).dots,
     [{ color: '#FFFFFF', ring: true }, { color: '#FFFFFF' }],
     'the B&W watch\'s default outline: a ring');
@@ -1366,7 +1366,7 @@ test('each kind speaks the contract\'s voice: goals for its goal kinds, alert le
   });
 });
 
-// A kind's slot dialog holds no Bold row (Bold all values, on the Watchface tab, sets how every
+// A kind's slot dialog holds no Bold row (Bold values, on the Watchface tab, sets how every
 // value prints): a goal kind's opens on its Goals group, and an alert kind's closes on its Alert
 // highlighting card.
 test('a goal kind\'s dialog opens on its Goals; an alert kind\'s closes on its Alert highlighting card', () => {
@@ -1419,11 +1419,11 @@ test('the warn look heads the colours: right after the levels in a goal sheet, a
   assert.equal(steps[si + 1].messageKey, 'threshStepsWarnColor');
 });
 
-test('the reset button leaves Bold all values alone', () => {
+test('the reset button leaves Bold values alone', () => {
   const S = { theme: 'dark', statusBoldAll: true, threshWindOn: true,
     threshWindWarn: '10', threshWindDanger: '20', threshWindMax: '200' };
   PC.actions.resetThresholds('Wind', S, ENV, SCHEMA_DEFAULT_OF);
-  assert.strictEqual(S.statusBoldAll, true, 'reset must not touch Bold all values');
+  assert.strictEqual(S.statusBoldAll, true, 'reset must not touch Bold values');
   assert.equal(S.threshWindMax, '', 'reset still clears the scale max');
   assert.equal(S.threshWindWarn, '', 'reset blanks the pair — the kind\'s seed, as fresh');
 });
@@ -1539,7 +1539,7 @@ test('the slot button is labelled Edit for every kind', () => {
 
 // --- bold-only slot sheets: the level-less kinds (the contract's boldOnly: a bold cell and no
 // levels; wire ids 8..20 in status-thresholds.js). Each dialog holds the slot's own rows. Bold,
-// which each held too, is one setting now (Bold all values, Watchface › Screens), so Calendar
+// which each held too, is one setting now (Bold values, Watchface › Screens), so Calendar
 // week, which held its Bold alone, has no dialog (blocks.js NO_DIALOG), and Heart rate's holds its
 // Icon row alone (blocks.js ICON_ONLY).
 // Temp's sheet carries the tempSlotDisplay row and the rows shaping its Both pair — see below
@@ -1570,7 +1570,7 @@ const BOLD_SHEET_ROWS = {
     'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced']
 };
 
-// No slot sheet has a Bold row: Bold all values, on the Watchface tab, sets how every value
+// No slot sheet has a Bold row: Bold values, on the Watchface tab, sets how every value
 // prints. The only card a slot sheet opens under its own rows is its Goals, Alert highlighting,
 // Every condition or Moon phases card. Asserted across all of them at once rather than per kind,
 // so a sheet added later cannot quietly become an exception. The Plugin value's dialogs, one per
@@ -1646,7 +1646,7 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
         : SUBJECT[stem] + ' reaches your warn level at any time in the rest of today, so an afternoon peak'
           + ' already shows in the morning.') + coda, s.sheetId + ' intro');
     const lookAt = s.items.findIndex(it => it.messageKey === key + 'Display');
-    // The alert's value prints bold where every value does (Bold all values, on the Watchface
+    // The alert's value prints bold where every value does (Bold values, on the Watchface
     // tab): the dialog has no Bold row.
     assert.deepEqual(s.items.slice(lookAt, lookAt + 3), [{
       // Icon + value by default since 2.0.1 (status-thresholds.js enabledAlerts reads an
@@ -1806,7 +1806,7 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
   assert.equal(s.items[8].messageKey, 'rainAlertReplacesSlot');
   assert.equal(s.items[8].type, 'toggle');
   // Last, where big alerts answer a flick, what a flick does to its Text look (docs/adr/0012). The
-  // text prints bold where every value does (Bold all values, on the Watchface tab).
+  // text prints bold where every value does (Bold values, on the Watchface tab).
   assert.equal(s.items[9].messageKey, 'rainAlertFlick');
   assert.equal(s.items[9].type, 'segmented');
   assert.equal(s.items.length, 10);
@@ -2135,10 +2135,10 @@ test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only wh
     'the dialog\'s intro, which says what Day length shows');
 });
 
-test('Bold all values hydrates off and rides the save blob, the one Bold key', () => {
+test('Bold values hydrates off and rides the save blob, the one Bold key', () => {
   const S = PC.engine.hydrate(schema, {}, ENV);
   const blob = PC.engine.serialize(schema, S);
-  assert.strictEqual(blob.statusBoldAll, false, 'Bold all values must survive hydrate → serialize');
+  assert.strictEqual(blob.statusBoldAll, false, 'Bold values must survive hydrate → serialize');
   assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)), ['statusBoldAll'],
     'no slot\'s or alert\'s Bold key is left');
   assert.equal(blob.tempSlotDisplay, 'actual',
@@ -2147,14 +2147,14 @@ test('Bold all values hydrates off and rides the save blob, the one Bold key', (
     'uvSlotDisplay must survive hydrate → serialize');
 });
 
-// --- Bold all values (statusBoldAll), the last row of Watchface › Screens ------------------
+// --- Bold values (statusBoldAll), the last row of Watchface › Screens ------------------
 // A settings-store key only — it has no AppMessage key of its own: on, the phone packs every
 // kind's bold cell as always and sets the rain, Battery and countdown alerts' bold at blob-build
 // time (status-wire.js buildSettingsBlob, status-thresholds.js boldAll); off, a value prints bold
 // at its warn or danger level alone. The Clay change-detector resends because the blob content
 // changes.
 
-test('Bold all values is the last row of Watchface › Screens, on the page, and on no other tab', () => {
+test('Bold values is the last row of Watchface › Screens, on the page, and on no other tab', () => {
   const page = bootGeneratedPage({ provider: 'dwd', statusTopOnDemandRightItems: 'uv' });
   page.clickTab('watchface');
   const html = page.scroll.innerHTML;
@@ -2166,7 +2166,7 @@ test('Bold all values is the last row of Watchface › Screens, on the page, and
   assert.ok(list !== -1 && list < at, 'under its list of screens');
   const next = html.indexOf('<span class="ttl">', screens + 1);
   assert.ok(next === -1 || at < next, 'its last row, before the next card');
-  assert.ok(html.indexOf('With Alert highlighting on, values at a warn or danger level are bold either way.') !== -1,
+  assert.ok(html.indexOf('All status bars and alerts show their values in bold.') !== -1,
     'with its hint');
   assert.strictEqual(page.S.statusBoldAll, false, 'off by default');
   page.clickToggle('statusBoldAll');
@@ -2200,7 +2200,7 @@ test('the generated page renders the Temp display pills and the watch battery sh
 
 // --- the status-card reset button (blocks.js resetStatusSlots) ---------------
 // The Reset beside the Your status bars title puts every slot of every bar back to
-// its platform-aware default. Bold all values (a Watchface setting), thresholds,
+// its platform-aware default. Bold values (a Watchface setting), thresholds,
 // colors, outlines, and scale maxes stay put — each sheet carries its own reset for
 // those.
 
@@ -2218,7 +2218,7 @@ function scrambledSlotState() {
   return S;
 }
 
-test('resetStatusSlots restores every slot default (hr and non-hr), and leaves Bold all values', () => {
+test('resetStatusSlots restores every slot default (hr and non-hr), and leaves Bold values', () => {
   const hrEnv = Object.assign({}, ENV, { hr: true });
   // Sanity: the two envs really differ (the health bar's hrDefaults flavor).
   assert.notEqual(catalog.slotDefault('statusHealthRight', ENV),
@@ -2235,7 +2235,7 @@ test('resetStatusSlots restores every slot default (hr and non-hr), and leaves B
       assert.equal(S[k], catalog.slotDefault(k, env),
         name + ': ' + k + ' back to its platform-aware default');
     });
-    assert.strictEqual(S.statusBoldAll, true, name + ': Bold all values, a Watchface setting, untouched');
+    assert.strictEqual(S.statusBoldAll, true, name + ': Bold values, a Watchface setting, untouched');
     assert.equal(S.tempSlotDisplay, 'actual',
       name + ': temp display pills back to Temp (same sheet, no reset path of its own)');
     assert.equal(S.uvSlotDisplay, 'current',
@@ -2305,7 +2305,7 @@ test('resetOnDemand reverts the items\' settings and where each shows — not th
     assert.equal(S['alert' + stem + 'Days'], 'tomorrow', stem + ' Days back to Today + tomorrow');
     assert.equal(S['alert' + stem + 'NextDayMark'], 'raquo', stem + ' mark back to the »');
   });
-  assert.strictEqual(S.statusBoldAll, true, 'Bold all values, a Watchface setting, untouched');
+  assert.strictEqual(S.statusBoldAll, true, 'Bold values, a Watchface setting, untouched');
   assert.equal(S.uvSlotNextDayMark, 'star', 'the slot\'s own mark is the status card\'s');
   assert.equal(S.rainAlertDisplay, 'text', 'rain look back to the countdown text');
   assert.equal(S.rainCountdownHorizon, '60', 'the rain window back to 60 min');
@@ -2344,7 +2344,7 @@ test('the status bars reset resets a live page\'s slots on click', () => {
   assert.equal(page.S.statusTopMid, 'date', 'top mid back to its default');
   // The harness boots basalt (no HR sensor) → the non-hr health flavor.
   assert.equal(page.S.statusHealthRight, 'sleep', 'health right back to the non-hr default');
-  assert.strictEqual(page.S.statusBoldAll, true, 'Bold all values, a Watchface setting, untouched');
+  assert.strictEqual(page.S.statusBoldAll, true, 'Bold values, a Watchface setting, untouched');
   assert.ok(page.scroll.writes > writesBefore, 'the reset re-rendered the page');
 });
 

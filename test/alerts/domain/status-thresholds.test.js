@@ -731,7 +731,7 @@ test('packWeatherLevels ignores bold-only kinds entirely', () => {
   assert.deepEqual(packed, [0, 0]);
 });
 
-test('boldAll: every value prints bold while Bold all values is on alone; kindConfig carries no bold mode', () => {
+test('boldAll: every value prints bold while Bold values is on alone; kindConfig carries no bold mode', () => {
   assert.equal(th.boldAll({ statusBoldAll: true }), true);
   // A switch stores booleans: Bold values' old choices ('all' too, which the settings migration
   // turns into true) and anything else read off.

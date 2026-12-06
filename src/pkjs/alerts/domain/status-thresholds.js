@@ -662,7 +662,7 @@
 
   /**
    * Whether every value prints bold, every slot's and every alert's that shows text (the rain
-   * alert's, the Battery item's and the countdowns' too): Bold all values (statusBoldAll, a
+   * alert's, the Battery item's and the countdowns' too): Bold values (statusBoldAll, a
    * switch on the Watchface tab's Screens card), on only while stored true. Otherwise a value
    * prints bold at its warn or danger level alone (BOLD_MODES.warn).
    * @param {Object} settings Clay settings blob

@@ -40,7 +40,7 @@ const threshKeys = (suffixes) => THRESH_STEMS.reduce((acc, stem) =>
   acc.concat(suffixes.map((suffix) => 'thresh' + stem + suffix)), []);
 const THRESH_COLOR_KEYS = threshKeys(['WarnColor', 'DangerColor']);
 // The bold-only slot kinds (wire ids 8..21 in status-thresholds.js) add no key: Bold is one
-// setting, Bold all values (statusBoldAll, the Watchface tab's Screens card), and their
+// setting, Bold values (statusBoldAll, the Watchface tab's Screens card), and their
 // dialogs hold the slot's own rows alone (Temp's tempSlotDisplay row and the rows shaping its
 // Both pair are listed with the plain keys below).
 const THRESH_KEYS = threshKeys(['On', 'WarnLook', 'Warn', 'Danger', 'Max'])
@@ -217,8 +217,8 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
     'unexpected duplicates: ' + dups.join(','));
   LOOK_ICON.forEach((k) => assert.equal(counts[k], 1 + appSlots.codes().length,
     k + ': in the slot\'s Plugin value dialog and in its dialog of each app slot'));
-  // Bold is one setting (the owner, 5 Dec): Bold all values, once, and no slot's or alert's own.
-  assert.equal(counts.statusBoldAll, 1, 'Bold all values, on the Watchface tab\'s Screens card');
+  // Bold is one setting (the owner, 5 Dec): Bold values, once, and no slot's or alert's own.
+  assert.equal(counts.statusBoldAll, 1, 'Bold values, on the Watchface tab\'s Screens card');
   assert.deepEqual(seen.filter((k) => /BoldMode$|^rainAlertBold$|^batteryLowBold$/.test(k)), [],
     'no slot\'s or alert\'s own Bold');
   ['windLineShow', 'gustLineShow', 'uvLineShow',
@@ -2089,7 +2089,7 @@ test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in w
   assert.equal(watch.label, 'Status bars', 'tab label renamed, id kept');
   assert.equal(watch.pinBlock, undefined, 'nothing pinned atop the tab: Your status bars draws each bar');
   // Your status bars (the owner's pick, 2026-11-09: a list of the bars, a dialog per bar). Bold
-  // is one setting, on the Watchface tab (Bold all values): no Bold card here.
+  // is one setting, on the Watchface tab (Bold values): no Bold card here.
   const list = watch.sections[0];
   assert.deepEqual([list.id, list.title, list.block, list.items.length], ['yourBars', 'Your status bars', 'barsList', 0],
     'then the Your status bars card, drawn by screens-page.js barsCard');
@@ -2443,7 +2443,7 @@ test('the Battery sheet: the warn level in the watch\'s charge steps and the Loo
     hintByValue: { value: 'Adds the charge after the icon, like 8%. When the bar runs out of room, the status slot'
       + ' on the alert’s side and the middle slot first shorten, then hide. Only then does it drop to the icon alone.' }
   });
-  // The Look is last: the value prints bold where every value does (Bold all values, on the
+  // The Look is last: the value prints bold where every value does (Bold values, on the
   // Watchface tab).
   assert.equal(sheet.items.length, 7);
   // Exactly one Warn level row shows per platform; an unknown one reads the 10 % steps.
@@ -2680,7 +2680,7 @@ test('each slot has its Phone battery sheet, and the phone battery resolves to i
     assert.equal(sheet.sheetOnly, true, 'opened from a slot pencil, never rendered as a card');
     assert.deepEqual(sheet.showWhen, { env: 'thresholds' },
       'aplite compiles the highlight machinery out, so the sheet must not exist there');
-    // The slot's Look alone: no thresholds, no levels, no Bold (Bold all values, on the
+    // The slot's Look alone: no thresholds, no levels, no Bold (Bold values, on the
     // Watchface tab).
     assert.deepEqual(sheet.items.map((i) => i.messageKey), [slotKey + 'PhoneBatteryLook'],
       'the Look alone — the slot has no levels to threshold');
@@ -3047,7 +3047,7 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
 // they draw (the catalog's boldKind): each has a dialog of its own, which says what it shows. Only
 // the high and low's has rows, its own (config-slot-pair.test.js), with its Icon row under More
 // options; the two others' Icon row is their only row, in view. None has a Bold row, as Bold is one
-// setting now (Bold all values, on the Watchface tab).
+// setting now (Bold values, on the Watchface tab).
 test('the three weather slots\' dialogs: what each shows, the high and low\'s own rows, and no Bold row', () => {
   const DIALOGS = {
     highLow: ['threshHighLow', 'Today\'s high and low slot', 'Shows today\'s high and low temperature.'],
@@ -3096,21 +3096,21 @@ test('feedWhen takes a reading and a provider the readings table knows, or fails
   assert.throws(() => feedWhen('rainChance', 'met.no'), /feedWhen: no provider met\.no/);
 });
 
-// Bold is one setting (the owner, 5 Dec): Bold all values, the last row of the Watchface tab's
+// Bold is one setting (the owner, 5 Dec): Bold values, the last row of the Watchface tab's
 // Screens card, wherever the watch bolds values (the threshold gate), off by default. Every slot's
 // and alert's own Bold row is gone, and the Calendar week slot, whose dialog held its Bold alone,
 // has none (blocks.js NO_DIALOG). Heart rate's, which did too, holds its Icon row now, so its slot
 // has an Edit button only on a watch that draws a pick (blocks.js ICON_ONLY).
-test('Bold all values is one switch, the last row of Watchface › Screens, and no slot or alert has a Bold row', () => {
+test('Bold values is one switch, the last row of Watchface › Screens, and no slot or alert has a Bold row', () => {
   const wf = schema.tabs.find((t) => t.id === 'watchface');
   const screens = wf.sections.find((s) => s.id === 'screens');
   assert.deepEqual(screens.items.map((it) => it.block || it.messageKey), ['screensCard', 'statusBoldAll'],
     'the screens\' list, then the switch');
-  assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold all values',
-    defaultValue: false, hint: 'With Alert highlighting on, values at a warn or danger level are bold either way.',
+  assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold values',
+    defaultValue: false, hint: 'All status bars and alerts show their values in bold.',
     showWhen: { env: 'thresholds' } });
   assert.equal(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader').length, 1,
-    'one row on the page is labelled Bold: Bold all values');
+    'one row on the page is labelled Bold: Bold values');
   const shown = (p) => showWhen.isVisible(screens.items[1], { env: platform.computeEnv({ platform: p }) });
   assert.deepEqual(['aplite', 'basalt', 'diorite', 'emery', 'flint'].map(shown), [false, true, true, true, true],
     'not on aplite, which bolds no value');

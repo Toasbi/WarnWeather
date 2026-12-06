@@ -81,7 +81,7 @@ test('a countdown with nothing stored is its kind\'s defaults', () => {
   assert.deepEqual(timer.showIn, [{ bar: 'top', slots: [0, 1] }]);
   assert.equal(timer.replace, true);
   assert.equal(timer.seconds, 'lastMinute');
-  assert.equal('bold' in timer, false, 'Bold is one setting, Bold all values');
+  assert.equal('bold' in timer, false, 'Bold is one setting, Bold values');
   assert.equal(timer.to.id, 'deadline');
   assert.equal(timer.lead, null);
   assert.equal(timer.whileOn, null);

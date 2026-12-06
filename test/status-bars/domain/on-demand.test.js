@@ -37,7 +37,7 @@ test('DEFAULTS: the Watch bar carries the defaults, every other bar is empty', (
   assert.equal(OD.DEFAULTS.moonItemNextDayMark, 'raquo');
   assert.equal(Object.keys(OD.DEFAULTS).length, 19,
     'the fourteen side lists + the two Battery keys + the three Moon phase keys');
-  assert.equal('batteryLowBold' in OD.DEFAULTS, false, 'Bold is one setting, Bold all values');
+  assert.equal('batteryLowBold' in OD.DEFAULTS, false, 'Bold is one setting, Bold values');
 });
 
 test('moonItem: Show, Days and Tomorrow\'s mark, each read the one way', () => {

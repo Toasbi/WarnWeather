@@ -41,7 +41,7 @@
 // while statusBoldAll is 'all', else warn, and the kinds' own modes read nothing): the 1322
 // blobs with 'all' kept every byte, the other 2678 moved in their bold cells alone (bytes
 // 29-33, bits 3-6 of byte 34), and with those masked every blob equals the previous digest.
-// The generator draws Bold all values as the settings migration stores it since (true where it
+// The generator draws Bold values as the settings migration stores it since (true where it
 // drew Bold values' 'all', false where 'perSlot'), from the same draw: the digest holds.
 'use strict';
 const test = require('node:test');

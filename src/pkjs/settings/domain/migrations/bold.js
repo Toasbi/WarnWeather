@@ -1,18 +1,18 @@
 // src/pkjs/settings/domain/migrations/bold.js
 //
-// Bold as one setting (3.5.0): Bold all values (statusBoldAll, the last row of the Watchface
-// tab's Screens card) in place of the Bold card's Bold values and every slot's and alert's own
-// Bold row. Registry body (settings/domain/migrations/registry.js): run(blob, ctx) ->
+// Bold as one setting (3.5.0): the Bold values switch (statusBoldAll, the last row of the
+// Watchface tab's Screens card) in place of the Bold card's choice (Off, Each, All) and every
+// slot's and alert's own Bold row. Registry body (settings/domain/migrations/registry.js): run(blob, ctx) ->
 // {changed, send}, mutating the blob in place; the runner in clay-migrations.js owns the marker,
 // the save and the send.
 
 var countdownPlugins = require('../../../alerts/domain/countdown-plugins.js');   // the countdown kinds
 var countdownSettings = require('../../../alerts/domain/countdown-settings.js');   // a countdown's fields
 
-// Bold all values: true bolds every value, false (its default) a value at its warn or danger
+// The Bold values switch: true bolds every value, false (its default) a value at its warn or danger
 // level alone (status-thresholds.js boldAll).
 var BOLD_ALL_KEY = 'statusBoldAll';
-// Bold values' choice that bolded every value; Off and Each ('off', 'perSlot') did not.
+// The Bold card's choice that bolded every value; Off and Each ('off', 'perSlot') did not.
 var BOLD_VALUES_ALL = 'all';
 // The Bold rows' own settings: each kind's Bold mode, which its slots, its alert, and for the
 // Plugin value the app slots took (thresh<Stem>BoldMode), the rain alert's and the Battery item's.
@@ -20,7 +20,7 @@ var KIND_BOLD = /^thresh[A-Za-z0-9]+BoldMode$/;
 var ALERT_BOLD_KEYS = ['rainAlertBold', 'batteryLowBold'];
 
 /**
- * Bold values' All turns Bold all values on; Off and Each turn it off, so a value prints bold at
+ * The Bold card's All turns the Bold values switch on; Off and Each turn it off, so a value prints bold at
  * its warn or danger level alone, whatever its own Bold row said (the owner, 5 Dec: all bold, or
  * off). Every per-kind and per-alert Bold setting goes, and each countdown's Bold field is
  * emptied: nothing reads them any more. Asks for a send when it changed anything, so the watch
@@ -48,7 +48,7 @@ function migrateToBoldAllValues(blob) {
             changed = true;
         }
     });
-    if (changed) { console.log('Migrated Bold to Bold all values'); }
+    if (changed) { console.log('Migrated Bold to Bold values'); }
     return { changed: changed, send: changed };
 }
 

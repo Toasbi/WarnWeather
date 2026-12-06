@@ -176,7 +176,7 @@ if (typeof require !== 'undefined') {
     // mirrors the sheets' own showWhen (aplite compiles the highlight out). A kind with nothing
     // to set has no dialog (NO_DIALOG), so its slot has no Edit button.
     // NO_DIALOG: the slot kinds whose dialog would have no row, so schema.js builds none: Calendar
-    // week, whose dialog held its Bold alone until Bold became one setting (Bold all values, on the
+    // week, whose dialog held its Bold alone until Bold became one setting (Bold values, on the
     // Watchface tab). ICON_ONLY: the kinds whose dialog holds its Icon row alone (Heart rate), so
     // it has one only on a watch that draws a slot's Icon pick (env.slotIcons). A goal kind's dialog
     // (the contract's goal kinds) holds its Goals while Health shows on a screen (healthMode,
@@ -685,7 +685,7 @@ if (typeof require !== 'undefined') {
     // below 10%' (batteryLowOnly), the quiet-time icon (showQt), the bluetooth vibration
     // (vibe) and icon (btIcons) — elsewhere those keys belong to the Alerts tab.
     // Deliberately untouched: thresholds, colors, warn looks and scale maxes (every sheet
-    // has its own reset button), Bold all values (a Watchface setting), the On demand items' own
+    // has its own reset button), Bold values (a Watchface setting), the On demand items' own
     // settings (the About alerts
     // card's reset, resetOnDemand below), and the countdown companion dates (inert once a
     // slot leaves 'countdown'). Silent beyond the re-render, like resetThresholds above —
@@ -804,7 +804,7 @@ if (typeof require !== 'undefined') {
     // (the contract's ALERT_KINDS, the five the tab lists). The Status bars reset restores the
     // side lists too: the same settings, shown on both tabs. Deliberately untouched: the levels,
     // warn looks and colours (each sheet's Alert levels header has its own reset, which also
-    // serves the slots' highlight), and Bold all values (a Watchface setting).
+    // serves the slots' highlight), and Bold values (a Watchface setting).
     /**
      * @param {*} arg Unused (the engine passes the button's data-action-arg).
      * @param {Object} S Live settings state (mutated in place).
@@ -864,7 +864,7 @@ if (typeof require !== 'undefined') {
      * The Edit-button badge of one threshold kind's slot: the warn pip + danger-color
      * dot (levelDots) while the kind's highlight is ENABLED (the contract's
      * kindConfig — the rule the watch actually packs with). Only the levels: how a value
-     * prints is Bold all values (Watchface › Screens), not the slot's. (The Alerts tab's rows
+     * prints is Bold values (Watchface › Screens), not the slot's. (The Alerts tab's rows
      * badge the alert instead — alerts-page.js alertLevelBadge, with the same levelDots.)
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env (callers gate on env.thresholds; env.color

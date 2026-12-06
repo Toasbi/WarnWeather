@@ -1074,7 +1074,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * arrow of a row that opens a screen of its own (the editor); with two screens or more a ≡
      * that drags it (the arrow keys move it too) and the line that says so; a ✕ on each flick
      * screen; Add screen while there are fewer than three; why a move snapped back; the Undo
-     * after a delete. The card draws it in its rows' place, above Bold all values (schema.js), so it
+     * after a delete. The card draws it in its rows' place, above Bold values (schema.js), so it
      * comes in a .blockrow of its own, the padding its list's rows reach over (shell.html .ui-list),
      * as the engine wraps a section's block.
      * @param {Object} S Live settings.

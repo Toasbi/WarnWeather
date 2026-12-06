@@ -177,9 +177,9 @@ Deno.test("the warnings' kinds and counts are accepted and kept", () => {
   }
 });
 
-// Bold all values (3.5.0), a switch: true while every value prints bold. The two Bold rows it took
+// Bold values (3.5.0), a switch: true while every value prints bold. The two Bold rows it took
 // the place of, which the apps before 3.5.0 still send, are kept as they come.
-Deno.test("Bold all values is accepted and kept, and so are the Bold rows older apps send", () => {
+Deno.test("Bold values is accepted and kept, and so are the Bold rows older apps send", () => {
   assertEquals(storedSettings({ statusBoldAll: true }), { statusBoldAll: true });
   assertEquals(storedSettings({ statusBoldAll: false }), { statusBoldAll: false });
   const older = { threshPhoneBatteryBoldMode: "always", threshConditionBoldMode: "off" };

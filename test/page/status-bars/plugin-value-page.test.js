@@ -253,7 +253,7 @@ test('the Edit button opens each slot\'s own dialog, in every bar, not on aplite
   assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValue:statusTopRight');
 });
 
-test('every Plugin value slot\'s Edit button badges nothing: Bold all values says how its text prints', () => {
+test('every Plugin value slot\'s Edit button badges nothing: Bold values says how its text prints', () => {
   const badge = PConf.badgeResolvers.get('thresholdPenState');
   const env = { thresholds: true };
   const state = (S, slotKey) => badge(Object.assign({ [slotKey]: 'pluginValue' }, S), env, { messageKey: slotKey });
@@ -737,7 +737,7 @@ test('the text card: each value\'s row with what it shows now, the slot text wit
     'data-select="' + MID + 'PluginValueUpdates1"',
     'How often WarnWeather reads Stocks. Phone sends changes to WarnWeather as they happen.']);
   assert.equal(html.indexOf('More options'), -1, 'nothing waits under More options');
-  assert.equal(html.indexOf('threshPluginValueBoldMode'), -1, 'no Bold row: Bold is one setting, Bold all values');
+  assert.equal(html.indexOf('threshPluginValueBoldMode'), -1, 'no Bold row: Bold is one setting, Bold values');
 });
 
 test('the dialog: Look, the text card, then Updates; the Icon row in a Look with an icon', (t) => {
@@ -761,7 +761,7 @@ test('the dialog: Look, the text card, then Updates; the Icon row in a Look with
   assert.equal(html.indexOf('More options') + both.indexOf('More options') + alone.indexOf('More options'), -3,
     'nothing waits under More options');
   assert.equal(html.indexOf('>Bold<') + both.indexOf('>Bold<') + alone.indexOf('>Bold<'), -3,
-    'no Bold row in any Look: Bold is one setting, Bold all values');
+    'no Bold row in any Look: Bold is one setting, Bold values');
 });
 
 test('a value\'s chip and row: its plugin\'s name and its own, with its place where its item lists several', (t) => {
@@ -839,7 +839,7 @@ test('supported values: the Look, the Icon and the values in view, and nothing u
   inOrder(alone, [look, iconRow, '<span>Values</span>', 'data-vw="' + MID + '"']);
   [supported, alone].forEach((html) => {
     assert.equal(html.indexOf('More options'), -1, 'nothing to fold');
-    assert.equal(html.indexOf('threshPluginValueBoldMode'), -1, 'no Bold row: Bold all values');
+    assert.equal(html.indexOf('threshPluginValueBoldMode'), -1, 'no Bold row: Bold values');
   });
   assert.equal(page.quickSetup, undefined, 'the fold that held Bold is gone');
 });

@@ -526,7 +526,7 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
   assert.equal(s.intro, 'Shows today\'s high and low temperature.');
   assert.equal(s.introNotes, undefined, 'no notes');
   assert.deepEqual(s.items.map((it) => it.messageKey), HIGH_LOW_KEYS.concat(['highLowSlotIcon']),
-    'its own rows, its Icon row, and no Bold row: Bold is one setting, Bold all values');
+    'its own rows, its Icon row, and no Bold row: Bold is one setting, Bold values');
   assert.equal(item('highLowSlotIcon').more, true, 'the Icon row under More options');
   const sep = item('highLowSlotSeparator');
   assert.deepEqual([sep.type, sep.label, sep.defaultValue], ['select', 'Separator', 'bar']);

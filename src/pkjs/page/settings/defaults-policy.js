@@ -66,7 +66,7 @@
         {
             id: 'wizard-aqi-keeps-a-warn-signal',
             when: {wizard: true},
-            // Setup leaves Bold all values off (the owner, 2026-11-06: setup sets no Bold),
+            // Setup leaves Bold values off (the owner, 2026-11-06: setup sets no Bold),
             // so this is the one emphasis it adds.
             why: 'Of the readings shown by default, air quality is the one that can turn '
                 + 'unhealthy on an ordinary day, so setup turns on its Alert highlighting. '

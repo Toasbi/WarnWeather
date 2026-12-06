@@ -166,7 +166,7 @@ test('the Stock slot\'s dialog once Stocks is read: the places and each choice a
     'How often WarnWeather reads Stocks on your phone. A price shows as of the last read.']);
   assert.ok(html.indexOf('aria-checked="true" data-action="appSlotPlace" data-action-arg="' + SLOT + '/p1"') !== -1,
     'the 1st, where the slot is');
-  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold all values');
+  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold values');
   assert.equal(html.indexOf('data-k="threshPluginValueBoldMode"'), -1, 'no Bold row');
   dialogHtml(S);
   await answered();
@@ -344,7 +344,7 @@ test('the Next event slot\'s dialog: each choice with the coming event, then Tim
     '<div class="lbl">Calendars</div>', 'To show only one calendar\'s events, select it.', '<span>All</span>',
     '<div class="lbl">All-day events</div>', 'class="on" data-k="' + SLOT + 'NextEventAllDay" data-v="skip">Skip<',
     'data-v="show">Show<', 'Select Show to fill the slot with an all-day event\'s name on its day']);
-  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold all values');
+  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold values');
   assert.equal(html.indexOf('AppSlotUpdates'), -1, 'no Updates: the Pebble app pushes its events');
   assert.equal(html.indexOf('appSlotPickBy'), -1, 'no Select by: the event is the slot\'s pick');
   assert.equal(html.indexOf('data-action="appSlotRead"'), -1, 'no read line while the read went well');
@@ -523,7 +523,7 @@ test('the Tide slot\'s dialog: Look and Icon, then Next and Show in its card, it
     'aria-pressed="false">16:42<',
     '<div class="static hinted">Time until counts down on your watch each minute: <b>2h12\'</b>, <b>25\'</b>, '
       + '<b>now</b>, then the next tide. Tide works its times out from your spot and the date, so they\'re estimates.']);
-  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold all values');
+  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold values');
   assert.equal(html.indexOf('AppSlotUpdates'), -1, 'no Updates card');
   assert.equal(html.indexOf('appSlotPickBy'), -1, 'no Select by: Tide has one spot');
   assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }), [['High or low tide', 'either'], ['High tide', 'high'],
@@ -622,7 +622,7 @@ test('the Weather station slot\'s dialog: Look, then Reading, Show and Decimals 
       + '<b>12.3k</b>, <b>5k</b>. Air pressure reads better whole, like 1013 hPa, so it starts whole.',
     'How often WarnWeather reads Netatmo Weather on your phone.',
     'data-select="' + SLOT + 'AppSlotUpdates"', 'Every 15 minutes']);
-  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold all values');
+  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold values');
   assert.equal(html.indexOf('appSlotPickBy'), -1, 'no Select by: each reading comes from the first module that has it');
   assert.equal(html.indexOf('data-select="' + KEYS.icon + '"'), -1, 'no Icon row in the Text look');
   assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }).map((option) => option[1]),

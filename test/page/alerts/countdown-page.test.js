@@ -615,7 +615,7 @@ test('Show seconds hides for a card of its icon alone, and no countdown has a Bo
   };
   assert.deepEqual(shown({}), [true, false]);
   assert.deepEqual(shown({ [look]: 'icon' }), [false, false]);
-  // Bold is one setting, Bold all values (countdown-entries.js bolds every countdown by it).
+  // Bold is one setting, Bold values (countdown-entries.js bolds every countdown by it).
   const rows = countdownSchema.sheetSections().reduce((all, sec) => all.concat(sec.items), [])
     .filter((it) => it.messageKey === '@Bold');
   assert.equal(rows.length, 0);

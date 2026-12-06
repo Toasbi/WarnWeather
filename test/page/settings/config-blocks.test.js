@@ -315,7 +315,7 @@ test('dateFullFormatOptions: values are the wire codes, samples follow the count
   assert.equal(label({ holidayCountry: 'US' }, 'iso'), '2026-09-07');
 });
 
-test('thresholdPenState badges no B: Bold all values, on the Watchface tab, says how a value prints', () => {
+test('thresholdPenState badges no B: Bold values, on the Watchface tab, says how a value prints', () => {
   const badge = PConf.badgeResolvers.get('thresholdPenState');
   assert.equal(typeof badge, 'function', 'badge resolver registered');
   const env = { thresholds: true };
@@ -484,7 +484,7 @@ test('alertLevelBadge: the alert\'s colours while it is placed, no bold B', () =
   const picked = badge({ threshUvWarnColor: '#00AAFF' }, env, uv);
   assert.equal(picked.dots[0].color, '#00AAFF', 'a picked warn colour paints the pip');
   const allBold = badge({ statusBoldAll: true }, env, uv);
-  assert.ok(!allBold.bold, 'not even under Bold all values');
+  assert.ok(!allBold.bold, 'not even under Bold values');
   assert.equal(badge({}, env, { keyStem: 'Nope' }), null, 'unknown stem');
   assert.equal(badge({}, env, { keyStem: 'Temp' }), null, 'bold-only stem');
   assert.equal(badge({}, env, { keyStem: 'Steps' }), null, 'a goal kind has no alert');

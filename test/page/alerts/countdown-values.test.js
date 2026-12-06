@@ -126,7 +126,7 @@ test('the Values card: the presets as radio buttons, then under More options Cou
     'Next event starts. Skips all-day events.', '<div class="lbl">Look</div>', '<div class="lbl">Icon</div>',
     'aria-label="Alert text"', '<div class="lbl">Show seconds</div>', page.SECONDS_HINTS.lastMinute,
     'Fewer options', '>Show in<']);
-  assert.ok(!html.includes('<div class="lbl">Bold</div>'), 'Bold is one setting, Bold all values');
+  assert.ok(!html.includes('<div class="lbl">Bold</div>'), 'Bold is one setting, Bold values');
   assert.ok(html.includes('data-k="countdownCalendarPluginValueLook" data-v="both"'));
   // A kind with several times lists them; its hint is what it skips, where it skips any.
   assert.deepEqual(page.toOptions({}, EMERY, { key: 'countdownFlights' }),

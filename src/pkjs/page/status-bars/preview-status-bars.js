@@ -39,7 +39,7 @@
     var statusPair = NODE ? require('../../status-bars/domain/status-pair.js') : window.StatusPair;
     // Whether a slot's text holds one of the pair's marks (watch-text.js hasMark).
     var watchText = NODE ? require('../layout/watch-text.js') : window.WatchText;
-    // Whether the watch prints a slot's value in bold: Bold all values (status-thresholds.js
+    // Whether the watch prints a slot's value in bold: Bold values (status-thresholds.js
     // boldAll), for an item with a bold cell (itemKindId).
     var statusThresholds = NODE ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
     var batteryDays = NODE ? require('../../status-bars/domain/battery-days.js') : window.BatteryDays;
@@ -477,7 +477,7 @@
      *     settles both); steps what Today's high and low tries before its
      *     high alone, widest first (status-pair.js highLowSteps), [] for every other slot;
      *     bold whether the watch prints its text in bold, as
-     *     every value with Bold all values on, except on aplite, which draws no bold;
+     *     every value with Bold values on, except on aplite, which draws no bold;
      *     icon its glyph's <svg>, slotIcon; drawing the watch's drawing of it, slotDrawing;
      *     batteryGlyph whether the watch draws its battery glyph there, drawsBatteryGlyph); [] for
      *     an unknown bar.

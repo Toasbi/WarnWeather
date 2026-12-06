@@ -216,10 +216,10 @@ test('the Status bars tab prints Today\'s high and low cut where the watch cuts 
   assert.ok(cut > 0, 'some sides leave the high alone too little room');
 });
 
-// Bold all values: the watch measures and draws every value in the bold face (status_row.c
+// Bold values: the watch measures and draws every value in the bold face (status_row.c
 // measure_slot, fonts[look.bold]), so a bold row swaps a short form in where a regular one has
 // the room, and the pictures do too.
-test('with Bold all values on, the bar pictures measure and draw each value in bold, as the watch does', () => {
+test('with Bold values on, the bar pictures measure and draw each value in bold, as the watch does', () => {
   const sb = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const WF = require('../../../src/pkjs/page/layout/watch-fonts.generated.js');
   const day = new Date(2026, 10, 6);
@@ -236,7 +236,7 @@ test('with Bold all values on, the bar pictures measure and draw each value in b
   const slots = (platform, over) => sb.barSlots(Object.assign(eng.hydrate(schema, {}), over),
     plat.computeEnv({ platform: platform }), 'top', false, day).map((c) => c.bold);
   assert.deepEqual(slots('emery', bold), [false, true, true], 'every value, none in an empty slot');
-  assert.deepEqual(slots('emery', S), [false, false, false], 'Bold all values off');
+  assert.deepEqual(slots('emery', S), [false, false, false], 'Bold values off');
   assert.deepEqual(slots('aplite', bold), [false, false, false], 'aplite draws no bold');
   // The picture's Watch bar: its texts on the strip's line, in the face they are measured in.
   const strip = (over) => [...picture('emery', over).matchAll(/<text x="\d+" y="17"[^>]*font-weight="(\d+)"[^>]*>([^<]*)<\/text>/g)]

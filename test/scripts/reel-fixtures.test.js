@@ -153,7 +153,7 @@ test('status-5 is compact mode; emery shows uv/date, non-emery leaves the mid sl
   assert.strictEqual(byName['reel-status-5-emery'].claySettings.statusTopMid, 'date');
 });
 
-test('status-5 shows every slot value bold on all platforms (Bold all values)', () => {
+test('status-5 shows every slot value bold on all platforms (Bold values)', () => {
   const byName = generateIntoTmp();
   for (const name of ['reel-status-5', 'reel-status-5-emery', 'reel-status-5-aplite']) {
     assert.strictEqual(byName[name].claySettings.statusBoldAll, true, name);

@@ -280,12 +280,12 @@ test('the status bars reset asks first: Cancel keeps every slot, Reset puts them
   page.tapModal('[data-confirm]', 'data-confirm', 'save');
   assert.equal(page.modal.innerHTML, '', 'Cancel closes it');
   assert.equal(page.S.statusTopOnDemandLeftItems, 'uv', 'and keeps the alerts where they were');
-  assert.equal(page.S.statusBoldAll, true, 'and Bold all values');
+  assert.equal(page.S.statusBoldAll, true, 'and Bold values');
   act(page, 'resetStatusSlots');
   page.tapModal('[data-confirm]', 'data-confirm', 'action');
   assert.equal(page.modal.innerHTML, '', 'Reset closes it');
   assert.equal(page.S.statusTopOnDemandLeftItems, OD.DEFAULTS.statusTopOnDemandLeftItems, 'and puts the alerts back');
-  assert.equal(page.S.statusBoldAll, true, 'Bold all values stays: a Watchface setting');
+  assert.equal(page.S.statusBoldAll, true, 'Bold values stays: a Watchface setting');
 });
 
 // aplite has no alerts, no Bold and no levels: its dialog names what the reset does there, the
@@ -612,9 +612,9 @@ test('the Alerts tab sits between Status bars and Graphs: About alerts, then the
   const html = page.scroll.innerHTML;
   const about = html.indexOf('<span class="ttl">About alerts</span>');
   assert.ok(about !== -1, 'a titled card');
-  // Bold is one setting, on the Watchface tab (Bold all values): no Bold card here.
+  // Bold is one setting, on the Watchface tab (Bold values): no Bold card here.
   assert.equal(html.indexOf('<span class="ttl">Bold</span>'), -1, 'no Bold card');
-  assert.equal(html.indexOf('data-k="statusBoldAll"'), -1, 'nor Bold all values');
+  assert.equal(html.indexOf('data-k="statusBoldAll"'), -1, 'nor Bold values');
   assert.equal(cardStarts(html).filter((s) => s < about).length, 1, 'About alerts leads the tab');
   assert.equal(cardStarts(html).length, 4, 'About alerts, System info, Weather alerts, Sky');
   // The owner's text C, its last sentence the owner's of 2026-10-02, in view as the card's

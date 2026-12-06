@@ -126,9 +126,9 @@
               {
                 "type": "toggle",
                 "messageKey": "statusBoldAll",
-                "label": "Bold all values",
+                "label": "Bold values",
                 "defaultValue": false,
-                "hint": "With Alert highlighting on, values at a warn or danger level are bold either way.",
+                "hint": "All status bars and alerts show their values in bold.",
                 "showWhen": {
                   "env": "thresholds"
                 }

@@ -1,6 +1,6 @@
 'use strict';
-// Bold is one setting in 3.5.0 (the owner, 5 Dec): Bold all values, the last row of the Watchface
-// tab's Screens card, in place of the Bold card's Bold values (Off, Each, All) and every slot's,
+// Bold is one setting in 3.5.0 (the owner, 5 Dec): the Bold values switch, the last row of the
+// Watchface tab's Screens card, in place of the Bold card's choice (Off, Each, All) and every slot's,
 // alert's and countdown's own Bold row. The migration (migrations/bold.js migrateToBoldAllValues)
 // turns All on and anything else off, and deletes the Bold rows' settings, which nothing reads.
 const test = require('node:test');
@@ -17,7 +17,7 @@ const migrate = bold.migrateToBoldAllValues;
 
 test.beforeEach((t) => { t.mock.method(console, 'log', () => {}); });
 
-test('Bold values\' All turns Bold all values on; Off, Each and anything else turn it off', () => {
+test('the Bold card\'s All turns the Bold values switch on; Off, Each and anything else turn it off', () => {
   const all = { statusBoldAll: 'all' };
   assert.deepEqual(migrate(all), { changed: true, send: true });
   assert.deepEqual(all, { statusBoldAll: true });
@@ -63,7 +63,7 @@ test('each countdown\'s own Bold is emptied, and every other field it holds kept
   assert.deepEqual(none, { countdownTimer: '1!!0!a!!arrives_at', countdownList: 'timer~flights' });
 });
 
-test('the watch prints as Bold values made it: every value bold for All, at its level for Off and Each', () => {
+test('the watch prints as the Bold card made it: every value bold for All, at its level for Off and Each', () => {
   const look = { rainAlertDisplay: 'minutes', batteryLowDisplay: 'value', threshTempBoldMode: 'always',
     rainAlertBold: 'always', batteryLowBold: 'always' };
   const pack = (boldValues) => {

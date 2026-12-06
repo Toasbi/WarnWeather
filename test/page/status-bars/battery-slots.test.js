@@ -432,7 +432,7 @@ test('the Edit button opens the Watch battery\'s dialog in every look, and badge
     assert.equal(sheetOf(S({ batterySlotLook: look }), env, args), 'threshBatteryPct', look);
     assert.equal(sheetOf(S({ batterySlotLook: look }), { thresholds: false }, args), null, look + ': aplite has no slot dialogs');
   });
-  // The watch battery has no levels to badge, and how its text prints is Bold all values (the
+  // The watch battery has no levels to badge, and how its text prints is Bold values (the
   // Watchface tab), not the slot's: no B in any look.
   ['icon', 'text', 'both'].forEach((look) => [{}, { statusBoldAll: true }].forEach((more) =>
     assert.deepEqual(badge(S(Object.assign({ batterySlotLook: look }, more)), env, args),

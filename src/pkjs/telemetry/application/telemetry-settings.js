@@ -612,7 +612,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         windUnits: safe.windUnits,
         distanceUnits: safe.distanceUnits,
         gustSlotDirection: Boolean(safe.gustSlotDirection),
-        // Bold all values (Watchface › Screens): every value the status bars and the alerts
+        // Bold values (Watchface › Screens): every value the status bars and the alerts
         // print shows in bold (true), or only a value at its warn or danger level (false, the
         // default), read as the phone packs it (status-thresholds.js boldAll). It took the place
         // of the two Bold rows the snapshot reported (the phone battery's and the weather

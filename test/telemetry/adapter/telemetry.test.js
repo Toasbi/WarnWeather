@@ -667,12 +667,12 @@ test('radarProvider reports disabled while the rain radar is off, and radarEnabl
   });
 });
 
-// Bold all values (Watchface › Screens), the one Bold setting, as the phone packs it
+// Bold values (Watchface › Screens), the one Bold setting, as the phone packs it
 // (status-thresholds.js boldAll): true while every value prints bold, false (the default) while
 // a value prints bold only at its warn or danger level. It took the place of the two Bold rows
 // the snapshot reported, the phone battery's and the weather condition's, which only older apps
 // send now (INGEST_ONLY_FIELDS). Absent on aplite, which bolds no value.
-test('snapshot reports Bold all values, and no Bold row, and nothing on aplite', () => {
+test('snapshot reports Bold values, and no Bold row, and nothing on aplite', () => {
   assert.strictEqual(buildSettingsSnapshot({ statusBoldAll: true }).statusBoldAll, true);
   assert.strictEqual(buildSettingsSnapshot({ statusBoldAll: false }).statusBoldAll, false);
   assert.strictEqual(buildSettingsSnapshot({}).statusBoldAll, false, 'unset: off, the default');
@@ -973,7 +973,7 @@ const ZOD_TYPEOF = { 'z.string': 'string', 'z.number': 'number', 'z.boolean': 'b
 // The fields only a known aplite reports (telemetry-settings.js isAplite).
 const APLITE_ONLY_FIELDS = ['batteryLowOnly', 'layoutPreset', 'showQt'];
 // The fields the ingest takes only from older apps, which this build never sends: the two Bold
-// rows' modes the snapshot reported before Bold all values took their place (3.5.0). The ingest
+// rows' modes the snapshot reported before the Bold values switch took their place (3.5.0). The ingest
 // keeps them, z.string() and optional like any other, so those apps' rows still carry them.
 const INGEST_ONLY_FIELDS = ['threshConditionBoldMode', 'threshPhoneBatteryBoldMode'];
 
@@ -1475,7 +1475,7 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // Bold rows and the big alerts' After a flick (both countdown values and the rain alert's) made it
 // 4068 of 4096, headroom 28, with the fixture's Shows on slots the Plugin value took: one slot on
 // Dawn and dusk reporting, the heaviest, made it 4073 of 4096, headroom 23. The weather slots and
-// the app slots (the Next event's field) made it 4094 of 4096, headroom 2. Bold all values in place
+// the app slots (the Next event's field) made it 4094 of 4096, headroom 2. The Bold values switch in place
 // of the two Bold rows the header reported (the phone battery's and the weather condition's) made it
 // 4043 of 4096, headroom 53. Today's high and low on the Pebble Time 2 alone, with its own Separator
 // and Show unit, and the app slots' warnings, none of which the header reports, left it at 4043 of

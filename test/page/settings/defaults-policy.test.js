@@ -37,7 +37,7 @@ function ctx(over) {
 
 // The matrix, spelled out once. The tests below assert the resolver reproduces
 // exactly this and nothing more. Setup sets no Bold (the owner, 2026-11-06: setup made the
-// status bars bold; Bold all values stays off) and moves no slot (the owner, 2026-11-09: steps
+// status bars bold; Bold values stays off) and moves no slot (the owner, 2026-11-09: steps
 // no longer moves to the top row, nor walked distance into its place).
 // The warn box is the kind's warn look, whose platform default already draws one —
 // the rule switches the highlight on and nothing else.
@@ -231,7 +231,7 @@ test('the AQI rule switches the highlight on and pins no levels', () => {
 
 // --- the matrix's design intent --------------------------------------------
 
-// Setup leaves Bold all values as it is (the owner, 2026-11-06: setup made the status bars
+// Setup leaves Bold values as it is (the owner, 2026-11-06: setup made the status bars
 // bold).
 test('setup writes no Bold, on any watch', () => {
   [ENV_BASALT, ENV_DIORITE, ENV_APLITE, ENV_EMERY].forEach((env) => {

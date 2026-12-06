@@ -173,7 +173,7 @@ const STATUS_SEGMENTS = [
       statusForecastLeft: 'pollen', statusForecastMid: 'city', statusForecastRight: 'aqi',
       statusTopLeft: 'empty', statusTopRight: 'sleep',
       // All-bold showcase (mirrors showcase scene 3): the chapter's third frame
-      // shows every slot value bold via Bold all values.
+      // shows every slot value bold via Bold values.
       statusBoldAll: true },
     pollen: POLLEN_BAKED,
     variants: {
@@ -195,7 +195,7 @@ const STATUS_SEGMENTS = [
   { id: 'status-5', group: 'status', flicks: 0, platforms: 'basalt flint',
     clay: { layoutPreset: 'compactCal', theme: 'dark', timeFont: 'roboto', radarProvider: 'disabled', healthMode: 'status',
       statusTopLeft: 'distance', statusTopMid: 'empty', statusTopRight: 'steps',
-      // All slot values bold via Bold all values (user call: the closing
+      // All slot values bold via Bold values (user call: the closing
       // status frame doubles as the bold showcase, like status-3).
       statusBoldAll: true,
       statusForecastRight: 'wind' },

@@ -1772,7 +1772,7 @@ module.exports = {
             // The screens (screens-page.js): one row per screen, what it shows, a ✕ on each
             // flick screen and "+ Add screen". The pinned watch above draws them and opens
             // each one's editor on a tap (preview-watch.js). aplite has no screens. The list is
-            // a block in the rows' place, so a row can follow it: Bold all values, the card's
+            // a block in the rows' place, so a row can follow it: Bold values, the card's
             // last row (the owner, 5 Dec: "there as last option it should enable all bold or
             // off").
             id: 'screens',
@@ -1785,9 +1785,9 @@ module.exports = {
                 // kind's bold cell). Only where the watch bolds values (aplite compiles that out).
                 type: 'toggle',
                 messageKey: 'statusBoldAll',
-                label: 'Bold all values',
+                label: 'Bold values',
                 defaultValue: false,
-                hint: 'With Alert highlighting on, values at a warn or danger level are bold either way.',
+                hint: 'All status bars and alerts show their values in bold.',
                 showWhen: THRESHOLD_WHEN
             }]
         }, {

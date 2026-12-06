@@ -54,7 +54,7 @@
 //                       the Plugin value's (kind 21, the second;
 //                       THRESH_PLUGIN_VALUE_BOLD_SHIFT). Bit 7: the rain alert's
 //                       text prints bold (THRESH_RAIN_BOLD_BIT; the phone writes
-//                       what Bold values and the Rain alert's Bold row decide).
+//                       the Bold values switch there).
 //                       Which METRIC alerts are active never
 //                       rides here: the phone bakes the placed, active ones into
 //                       their own weather tuple (ALERT_ENTRIES_UINT8, encoding in
@@ -63,8 +63,8 @@
 //                       warn level in % (valid 5..30; 0 or out of range reads
 //                       as 10), bit 6 its Look (0 icon, 1 icon + value), bit 7
 //                       its value prints bold (THRESH_BATTERY_BOLD_BIT; the phone
-//                       writes what Bold values and the Battery alert's Bold row
-//                       decide). The phone writes the level already on the
+//                       writes the Bold values switch there, as in every kind's
+//                       cell). The phone writes the level already on the
 //                       platform's step (5s on emery, 10/20/30 elsewhere), so the
 //                       watch uses it verbatim and never rounds.
 //      [36 + (k >> 2)]  warn look (ThreshWarnLook) per PAIRED kind, 2 bits at
@@ -309,8 +309,8 @@ int status_threshold_rain_display(const uint8_t blob[THRESH_SETTINGS_BYTES]);
 bool status_threshold_rain_replaces(const uint8_t blob[THRESH_SETTINGS_BYTES]);
 
 // Bit 7 of the alerts byte: the rain alert's text prints bold. The phone writes the
-// effective value (Bold values All sets it, Off clears it, Each takes the Rain alert's
-// Bold row), so the watch never reads Bold values; a blob from before the bit reads 0.
+// Bold values switch there (status-thresholds.js boldAll), so the watch reads no Bold
+// setting of its own; a blob from before the bit reads 0.
 #define THRESH_RAIN_BOLD_BIT 0x80u
 _Static_assert((THRESH_RAIN_BOLD_BIT & (THRESH_RAIN_REPLACE_BIT | 3u
                                         | (3u << THRESH_CONDITION_BOLD_SHIFT)
@@ -432,7 +432,7 @@ static inline bool status_threshold_battery_low(int charge, int level) {
 bool status_threshold_battery_value(const uint8_t blob[THRESH_SETTINGS_BYTES]);
 
 // Bit 7 of the Battery byte: the Battery item's value prints bold, as the phone decided
-// it (Bold values, then the Battery alert's Bold row); a blob from before the bit reads 0.
+// it (the Bold values switch); a blob from before the bit reads 0.
 #define THRESH_BATTERY_BOLD_BIT 0x80u
 _Static_assert((THRESH_BATTERY_BOLD_BIT
                 & (THRESH_BATTERY_LEVEL_MASK | THRESH_BATTERY_VALUE_BIT)) == 0,

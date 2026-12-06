@@ -37,7 +37,7 @@ var HR_SLOT_WHEN = {all: [HEALTH_ITEM_WHEN, {env: 'hr'}]};
 // (platform.js SLOT_ICON_PLATFORMS, wscript WW_SLOT_ICONS), and a watch that didn't say draws none.
 var SLOT_ICONS_WHEN = {env: 'slotIcons'};
 // "This watch can draw a threshold highlight at all" — a section-level gate on every
-// threshold edit sheet, and the gate of Bold all values (Watchface › Screens), since the
+// threshold edit sheet, and the gate of Bold values (Watchface › Screens), since the
 // watch bolds a value by the same machinery. aplite compiles the feature out (no
 // WW_THRESHOLD_HIGHLIGHT: its lean status-row twin has no highlight code and its image has
 // no room), so offering the settings there would be a sheet that silently does nothing. The
