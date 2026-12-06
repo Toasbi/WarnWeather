@@ -12,7 +12,8 @@
 // (status_on_demand_slots.h), its text cap (walk_slot), its icon's width and the battery's lane
 // (measure_slot and the draw) and the sun arrow (the draw). Only the drawing the row loads
 // (glyph_wanted, status_slot_drawing) is the pick, and the slot's head the row signs changes with
-// it. Built as every watch but aplite walks a line (WW_SLOT_ICONS).
+// it. None, the pick of no drawing, leaves the slot no icon to measure: the row lays its text out
+// where the icon stood (none_tests). Built as every watch but aplite walks a line (WW_SLOT_ICONS).
 
 static int s_failures = 0;
 
@@ -55,24 +56,31 @@ static const Pickable PICKABLE[] = {
 };
 #define PICKABLE_COUNT ((int)(sizeof(PICKABLE) / sizeof(PICKABLE[0])))
 
-// A line with the slot in the middle (the most room) between two empty ones: with `pick` its Icon
-// pick as the phone packs one, or with none (-1). Its length.
-static size_t put_line(uint8_t *b, const Pickable *p, int pick, const char *text) {
+// A line with the slot at `pos` (0 left, 1 middle, 2 right) between empty ones: with `pick` its
+// Icon pick as the phone packs one, or with none (-1), and `text` a text slot's value. Its length.
+static size_t put_at(uint8_t *b, const Pickable *p, int pick, int pos, const char *text) {
     size_t n = 0;
-    b[n++] = SLOT_EMPTY;
-    b[n++] = STATUS_ICON_NONE;
-    b[n++] = 0;
-    const bool live = p->kind != SLOT_TEXT;
-    b[n++] = pick < 0 || live ? p->kind : (uint8_t)(STATUS_KIND_DRAWN | pick);
-    b[n++] = pick >= 0 && live ? (uint8_t)pick : p->icon;
-    const uint8_t len = live ? 0 : (uint8_t)strlen(text);
-    b[n++] = len;
-    memcpy(b + n, text, len);
-    n += len;
-    b[n++] = SLOT_EMPTY;
-    b[n++] = STATUS_ICON_NONE;
-    b[n++] = 0;
+    for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
+        if (i != pos) {
+            b[n++] = SLOT_EMPTY;
+            b[n++] = STATUS_ICON_NONE;
+            b[n++] = 0;
+            continue;
+        }
+        const bool live = p->kind != SLOT_TEXT;
+        b[n++] = pick < 0 || live ? p->kind : (uint8_t)(STATUS_KIND_DRAWN | pick);
+        b[n++] = pick >= 0 && live ? (uint8_t)pick : p->icon;
+        const uint8_t len = live ? 0 : (uint8_t)strlen(text);
+        b[n++] = len;
+        memcpy(b + n, text, len);
+        n += len;
+    }
     return n;
+}
+
+// The slot in the middle, the most room.
+static size_t put_line(uint8_t *b, const Pickable *p, int pick, const char *text) {
+    return put_at(b, p, pick, 1, text);
 }
 
 // The same line at an edge, its text one byte past an edge's cap: the cap is the slot's own.
@@ -212,9 +220,83 @@ static void signed_head_tests(void) {
     }
 }
 
+// None, the Icon row's choice after Default (slot-icons.js NONE): the phone packs STATUS_ICON_NONE
+// as the pick, a text slot's in its kind byte (the drawn bit alone), a live slot's as its icon
+// byte. The slot loads no drawing, as NONE has none at any box (status_icon_drawings_test.c), so it
+// measures no icon (measure_slot), and the row lays its text out where the icon stood with no gap
+// before it, in the left, the middle and the right slot alike; the wind arrow keeps its lane after
+// the text. Whose slot it is stays as it was: a text slot keeps its own id, and a live slot's kind
+// says whose it is, so its bold kind, and the warn level that goes with it, stay its own, never
+// the City's that a text slot with no id of its own takes.
+static void none_tests(void) {
+    enum { CONTENT_W = 140, TEXT_W = 30, DRAWING_W = 12, SUN_W = 6, SUFFIX_W = 8 };
+    for (int k = 0; k < PICKABLE_COUNT; k++) {
+        const Pickable *p = &PICKABLE[k];
+        for (int pos = 0; pos < STATUS_SLOT_COUNT; pos++) {
+            char name[64];
+            uint8_t b[64];
+            uint8_t plain_b[64];
+            uint8_t drawn_b[64];
+            StatusSlotView none[STATUS_SLOT_COUNT];
+            StatusSlotView plain[STATUS_SLOT_COUNT];
+            StatusSlotView drawn[STATUS_SLOT_COUNT];
+            // A text every slot's cap holds.
+            snprintf(name, sizeof(name), "none.%s.%d.walks", p->name, pos);
+            expect(name, status_line_slots(b, put_at(b, p, STATUS_ICON_NONE, pos, "12"), none),
+                   STATUS_SLOT_COUNT);
+            expect(name, status_line_slots(plain_b, put_at(plain_b, p, -1, pos, "12"), plain),
+                   STATUS_SLOT_COUNT);
+            expect(name, status_line_slots(drawn_b, put_at(drawn_b, p, STATUS_ICON_PV_PLUG, pos, "12"),
+                                           drawn), STATUS_SLOT_COUNT);
+            const StatusSlotView *w = &none[pos];
+            snprintf(name, sizeof(name), "none.%s.%d.drawing", p->name, pos);
+            expect(name, status_slot_drawing(w), STATUS_ICON_NONE);
+            snprintf(name, sizeof(name), "none.%s.%d.kind", p->name, pos);
+            expect(name, w->kind, p->kind);
+            snprintf(name, sizeof(name), "none.%s.%d.icon-byte", p->name, pos);
+            expect(name, w->icon, p->kind == SLOT_TEXT ? p->icon : STATUS_ICON_NONE);
+            snprintf(name, sizeof(name), "none.%s.%d.bold-kind", p->name, pos);
+            const int bold_kind = status_threshold_kind_for_slot(w->kind, w->icon);
+            expect(name, bold_kind, status_threshold_kind_for_slot(plain[pos].kind, plain[pos].icon));
+            snprintf(name, sizeof(name), "none.%s.%d.not-city", p->name, pos);
+            expect(name, bold_kind != THRESH_CITY, 1);
+            // No drawing loaded, so no icon, charging or not, and no sun arrow in its place.
+            for (int charging = 0; charging < 2; charging++) {
+                snprintf(name, sizeof(name), "none.%s.%d.icon-w.%d", p->name, pos, charging);
+                expect(name, status_slot_icon_w(w->kind, w->icon, charging, 0, SUN_W), 0);
+            }
+            // The row: the text where the icon stood, the group as wide as the text and its arrow.
+            const int16_t suffix = p->suffix ? SUFFIX_W : 0;
+            StatusSlotMeasure m[STATUS_SLOT_COUNT] = { { false, 0, 0, 0 }, { false, 0, 0, 0 },
+                                                       { false, 0, 0, 0 } };
+            m[pos] = (StatusSlotMeasure) { true, status_slot_icon_w(w->kind, w->icon, false, 0, SUN_W),
+                                           TEXT_W, suffix };
+            StatusSlotPlace at[STATUS_SLOT_COUNT];
+            status_row_layout(CONTENT_W, m, at);
+            snprintf(name, sizeof(name), "none.%s.%d.shows", p->name, pos);
+            expect(name, at[pos].visible && at[pos].text_visible && at[pos].text_w == TEXT_W, 1);
+            snprintf(name, sizeof(name), "none.%s.%d.text-x", p->name, pos);
+            expect(name, at[pos].text_x, at[pos].icon_x);
+            const int16_t group_w = status_slot_placed_w(&at[pos], &m[pos]);
+            snprintf(name, sizeof(name), "none.%s.%d.no-gap", p->name, pos);
+            expect(name, group_w, TEXT_W + (suffix ? suffix + STATUS_ROW_ICON_TEXT_GAP : 0));
+            snprintf(name, sizeof(name), "none.%s.%d.x", p->name, pos);
+            expect(name, at[pos].icon_x,
+                   pos == 0 ? 0 : pos == 2 ? CONTENT_W - group_w : (CONTENT_W - group_w) >> 1);
+            // Premise: a pick that draws keeps its drawing's width and the gap before the text.
+            snprintf(name, sizeof(name), "none.%s.%d.premise-drawn", p->name, pos);
+            expect(name, status_slot_drawing(&drawn[pos]), STATUS_ICON_PV_PLUG);
+            m[pos].icon_w = status_slot_icon_w(drawn[pos].kind, drawn[pos].icon, false, DRAWING_W, SUN_W);
+            status_row_layout(CONTENT_W, m, at);
+            expect(name, at[pos].text_x, at[pos].icon_x + DRAWING_W + STATUS_ROW_ICON_TEXT_GAP);
+        }
+    }
+}
+
 int main(void) {
     read_site_tests();
     signed_head_tests();
+    none_tests();
     if (s_failures) { printf("%d slot_icon failure(s)\n", s_failures); return 1; }
     printf("slot_icon OK\n");
     return 0;
