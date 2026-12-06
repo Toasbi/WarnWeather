@@ -492,14 +492,16 @@ the widest its room holds of the pair without its spaces, then without the low's
 and cuts it only where even it doesn't fit (`status_text_marks.h` status_text_high_alt). On
 demand takes the same steps, its high alone last. On the Pebble Time 2 alone
 (`platform.js` isHighLowPlatform; the watch draws the triangles under `WW_HIGH_LOW`): a slot
-stored on another watch shows empty there.
+stored on another watch shows empty there. It draws no icon until one is picked (*Icon pick*),
+where the thermometer is Temperature.
 _Avoid_: high/low, min/max, day range (the payload's TEMP_DAY_RANGE).
 
 **Icon pick (status slot)**:
 The icon every slot of an item draws in place of the item's own, picked in the Icon row of the
-item's dialog: Default, the item's own; None, no icon, so the slot shows its value alone, its text
-where the icon stood; or one of the Plugin value's icons that has one form (the icons that turn
-have no value to turn with here). None is the value the Plugin value's own Icon row offers as its
+item's dialog: Default, the item's own, or none for Today's high and low (`status-line-catalog.js`
+noIconByDefault); None, no icon, so the slot shows its value alone, its text where the icon stood;
+or one of the Plugin value's icons that has one form (the icons that turn have no value to turn
+with here). None is the value the Plugin value's own Icon row offers as its
 None, which turns that slot's Look to Text (`slot-icons.js` NONE). Each item with a fixed icon has
 one: Temperature, Today's high and low, Humidity, Dew point, Wind speed, Wind gusts, Precipitation
 amount, UV index, Air quality, Pollen, Day length, Steps, Walked distance, Heart rate and Sleep, and

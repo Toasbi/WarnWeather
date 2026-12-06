@@ -182,6 +182,32 @@ test('the bake packs a slot on None with no drawing, at no byte, with its text a
   assert.deepEqual([hr.kind, hr.icon], [K.LIVE_HR, I.NONE]);
 });
 
+test('Today\'s high and low draws no icon on Default, the thermometer one pick away (the owner, 6 Dec)', () => {
+  const emery = env('emery');
+  assert.equal(slotIcons.ownByDefault('highLow'), false);
+  PICKABLE.filter((code) => code !== 'highLow').forEach((code) =>
+    assert.equal(slotIcons.ownByDefault(code), true, code + ': its own icon on Default'));
+  [[{}, 'nothing stored'], [{ highLowSlotIcon: slotIcons.DEFAULT }, 'Default'], [null, 'no settings'],
+    [{ highLowSlotIcon: 'nope' }, 'a name no icon has'], [{ highLowSlotIcon: slotIcons.NONE }, 'None']]
+    .forEach(([S, what]) => assert.equal(slotIcons.pickOf('highLow', S, emery), I.NONE, what + ': no drawing'));
+  assert.equal(slotIcons.pickOf('highLow', { highLowSlotIcon: 'temperature' }, emery), I.TEMP,
+    'Temperature: the thermometer');
+  assert.equal(slotIcons.pickOf('highLow', {}, env('aplite')), null, 'a watch that draws no pick: its own');
+  // The bake: the drawn bit alone in its kind byte and its own id in the icon byte, as on None, with
+  // the text the thermometer has.
+  const bake = (settings) => {
+    const payload = { CITY: 'Berlin', TEMP_DAY_RANGE: { today: [69.8, 51.8], tomorrow: null,
+      ends: [new Date(2026, 11, 6).getTime() / 1000, new Date(2026, 11, 7).getTime() / 1000] } };
+    statusLines.buildStatusLines(payload, settings, { platform: 'emery' }, new Date(2026, 11, 5, 12, 0));
+    return decodeLine(payload[catalog.lineById('top').wireKey])[0];
+  };
+  const plain = bake({ statusTopLeft: 'highLow' });
+  const thermo = bake({ statusTopLeft: 'highLow', highLowSlotIcon: 'temperature' });
+  assert.deepEqual([plain.kind, plain.icon], [catalog.KIND_DRAWN, I.TEMP], 'no drawing, its own id');
+  assert.deepEqual([thermo.kind, thermo.icon], [catalog.KIND_DRAWN | I.TEMP, I.TEMP], 'the thermometer, picked');
+  assert.ok(plain.text.length > 0 && plain.text === thermo.text, 'the same high and low');
+});
+
 test('a pick keeps what the slot is: its own id stays in the icon byte the watch reads it by', () => {
   // Air pressure draws no icon of its own (text-only): a pick gives it one.
   const pressure = watchBar({ statusTopLeft: 'pressure', pressureSlotIcon: 'tide' }, 'basalt')[0];

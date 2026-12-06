@@ -22,8 +22,9 @@
     var catalog = node ? require('./status-line-catalog.js') : window.StatusLineCatalog;
     var pluginValues = node ? require('./plugin-values.js') : window.PluginValues;
 
-    // The Icon row's first choice: the item's own icon. Its row is not sticky, so a slot on it
-    // stores nothing.
+    // The Icon row's first choice: the item's own icon, or none for an item that shows its value
+    // alone until one is picked (ownByDefault). Its row is not sticky, so a slot on it stores
+    // nothing.
     var DEFAULT = '';
     // Its second: no icon, so every slot set to the item shows its value alone. The Plugin value's
     // Icon row offers its None under the same value (plugin-value-page.js NO_ICON), which turns
@@ -51,22 +52,35 @@
     }
 
     /**
+     * Whether an item's Default draws its own icon: not for one that shows its value alone until an
+     * icon is picked (status-line-catalog.js noIconByDefault: Today's high and low).
+     * @param {*} code An item's code.
+     * @returns {boolean}
+     */
+    function ownByDefault(code) {
+        var item = catalog.byCode(code);
+        return !(item && item.noIconByDefault === true);
+    }
+
+    /**
      * The drawing every slot of an item draws in place of the item's own on this watch: its Icon
      * pick.
      * @param {*} code The slot's item.
      * @param {?Object} settings Clay settings.
      * @param {?Object} env Platform env: only a watch that draws picks (env.slotIcons) gets one.
      * @returns {?number} The drawing's STATUS_ICON_* id, STATUS_ICON_NONE for None, which loads no
-     *   drawing; null for Default, a name no one-form icon has, an item without an Icon row, and a
+     *   drawing, and for the Default of an item that draws none by default (ownByDefault); null
+     *   for any other Default, a name no one-form icon has, an item without an Icon row, and a
      *   watch that draws none.
      */
     function pickOf(code, settings, env) {
-        if (!env || env.slotIcons !== true || !settings || !takesPick(code)) { return null; }
-        var name = settings[catalog.slotIconKey(code)];
+        if (!env || env.slotIcons !== true || !takesPick(code)) { return null; }
+        var name = settings ? settings[catalog.slotIconKey(code)] : undefined;
         if (name === NONE) { return catalog.ICONS.NONE; }
         var forms = typeof name === 'string' && Object.prototype.hasOwnProperty.call(pluginValues.ICON_FORMS, name)
             ? pluginValues.ICON_FORMS[name] : null;
-        return forms && forms.length === 1 ? forms[0] : null;
+        if (forms && forms.length === 1) { return forms[0]; }
+        return ownByDefault(code) ? null : catalog.ICONS.NONE;
     }
 
     /**
@@ -84,7 +98,8 @@
             : {kind: kind, icon: pick};
     }
 
-    var api = {DEFAULT: DEFAULT, NONE: NONE, names: names, takesPick: takesPick, pickOf: pickOf, packed: packed};
+    var api = {DEFAULT: DEFAULT, NONE: NONE, names: names, takesPick: takesPick, ownByDefault: ownByDefault,
+        pickOf: pickOf, packed: packed};
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.SlotIcons = api; }
 })();

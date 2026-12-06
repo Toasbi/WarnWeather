@@ -168,6 +168,9 @@ test('the pictures: Default the item\'s own glyph (None\'s where it draws none),
   assert.equal(none, '—');
   catalog.slotIconKeys().forEach((key) => assert.equal(pic(key.replace(/SlotIcon$/, ''), slotIcons.NONE), none, key));
   assert.equal(pic('pressure', ''), none, 'Air pressure draws no icon of its own');
+  assert.equal(pic('highLow', ''), none, 'Today\'s high and low draws none until one is picked');
+  assert.equal(pic('highLow', 'temperature'), pluginValuePage.iconPicture({}, BASALT, { value: 'temperature' }),
+    'its thermometer, Temperature');
   assert.equal(pic('temp', 'rain'), pluginValuePage.iconPicture({}, BASALT, { value: 'rain' }));
   assert.equal(pic('pressure', 'tide'), outlines.outlineOfIcon(I.PV_TIDE));
   slotIcons.names().forEach((name) => assert.ok(pic('temp', name).indexOf('<svg') === 0, name + ': drawn'));
@@ -223,6 +226,17 @@ test('the pictures of the bars draw no icon for a slot on None, with the text De
   assert.equal(icons(preview.barPicture(S, BASALT, 'top')), 0);
   // Aplite draws no pick: the item's own.
   assert.equal(preview.barSlots(S, platform.computeEnv({ platform: 'aplite' }), 'top')[0].icon, PConf.icons.get('temp'));
+});
+
+test('the pictures of the bars draw Today\'s high and low with no icon until one is picked', () => {
+  const S = { statusTopLeft: 'highLow', statusTopMid: 'temp' };
+  const [plain, temp] = preview.barSlots(S, EMERY, 'top');
+  assert.deepEqual([plain.code, plain.icon, plain.drawing], ['highLow', null, null], 'Default: no icon');
+  assert.equal(temp.icon, PConf.icons.get('temp'), 'the temperature keeps its own');
+  const picked = preview.barSlots(Object.assign({ highLowSlotIcon: 'temperature' }, S), EMERY, 'top')[0];
+  assert.deepEqual([picked.icon, picked.drawing], [outlines.outlineOfIcon(I.TEMP), pixelIcon.keyOfIcon(I.TEMP)],
+    'Temperature: the thermometer');
+  assert.equal(plain.text, picked.text, 'the same text');
 });
 
 test('the picture of the watch lays a slot on None out as the watch does: its text where the icon stood', () => {

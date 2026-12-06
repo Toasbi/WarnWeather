@@ -124,7 +124,9 @@ test('the bar pictures print the short form where the watch\'s narrower Watch ba
 
 // Today's high and low too wide for the room the bar leaves it shows its high alone, as the watch
 // swaps it in before it lays the bar out (status_text_marks.h status_text_high_alt,
-// status_row_layout.h status_row_swap_short_forms): never a cut separator or a cut low.
+// status_row_layout.h status_row_swap_short_forms): never a cut separator or a cut low. With its
+// Icon row on Temperature, so the thermometer takes room as it did before the slot drew no icon by
+// default; without it the text has that room too.
 test('the bar pictures print Today\'s high and low\'s high alone where the watch swaps it in', () => {
   const sb = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const env = plat.computeEnv({ platform: 'emery' });
@@ -134,7 +136,8 @@ test('the bar pictures print Today\'s high and low\'s high alone where the watch
     const S = Object.assign(eng.hydrate(schema, {}), over);
     return pw.barLabels(S, env, 'top', null, sb.barSlots(S, env, 'top', false, new Date(2026, 10, 6)));
   };
-  const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'condition', conditionSlotLook: 'both' };
+  const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'condition', conditionSlotLook: 'both',
+    highLowSlotIcon: 'temperature' };
   assert.deepEqual(labels(S), { left: 'Berlin', mid: HI + '21', right: 'PCLDY' },
     'between the city and the condition: the high alone, the condition its short form');
   // The picture's Watch bar: its texts on the strip's line, the calendar's below it.
@@ -144,6 +147,9 @@ test('the bar pictures print Today\'s high and low\'s high alone where the watch
   // at the most), so its high alone.
   const unit = Object.assign({}, S, { statusTopLeft: 'aqi', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true });
   assert.deepEqual(labels(unit), { left: '42', mid: HI + '21°', right: 'PCLDY' });
+  // With no icon, the default, the thermometer's room holds the pair without its spaces and the
+  // low's unit.
+  assert.equal(labels(Object.assign({}, unit, { highLowSlotIcon: '' })).mid, HI + '21°|' + LO + '11');
   // With room for it, the pair shows whole.
   assert.equal(labels(Object.assign({}, unit, { statusTopLeft: 'empty' })).mid, HI + '21° | ' + LO + '11°');
 });
@@ -163,10 +169,13 @@ test('the bar pictures print the widest of Today\'s high and low\'s steps the ro
   // Gothic 24: the pair is 87 px, without its spaces 79, without the low's unit too 70, its high alone 38.
   const pair = HI + '21° | ' + LO + '11°', tight = HI + '21°|' + LO + '11°', unitless = HI + '21°|' + LO + '11';
   assert.deepEqual([pair, tight, unitless, HI + '21°'].map((t) => WT.width(24, false, t)), [87, 79, 70, 38]);
+  // With the thermometer, as in the test above.
   const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'temp', highLowSlotUnit: true,
-    highLowSlotSeparatorSpaced: true };
+    highLowSlotSeparatorSpaced: true, highLowSlotIcon: 'temperature' };
   assert.deepEqual(labels(S), { left: 'Berlin', mid: unitless, right: '18' },
     'beside the city and the temperature: the pair without its spaces and the low\'s unit');
+  assert.equal(labels(Object.assign({}, S, { highLowSlotIcon: '' })).mid, tight,
+    'with no icon, the default: the low keeps its unit');
   // The picture's Watch bar draws it so: its runs on the strip's line, the triangles between them.
   const strip = [...picture('emery', S).matchAll(/<text x="\d+" y="17"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
   assert.deepEqual(strip, ['Berlin', '21°|', '11', '18']);

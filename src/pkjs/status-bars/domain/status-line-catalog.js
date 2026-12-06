@@ -106,7 +106,9 @@
   // (env.slotIcons). The items with one fixed drawing take it; not those whose drawing shows the
   // reading (the weather condition, the Moon phase, Sunrise/sunset), City (its own Weather icon
   // row), the batteries, the Date and Calendar week (no icon), the countdown, and the slots that
-  // hold values (an Icon row of their own).
+  // hold values (an Icon row of their own). noIconByDefault: the Icon row's Default draws no icon,
+  // so the slot shows its value alone until one is picked; its own icon still says on the wire whose
+  // slot it is (slot-icons.js pickOf).
   var ITEMS = [
     { code: 'empty', label: 'Empty', kind: KINDS.EMPTY, icon: ICONS.NONE },
     // Slashed like its neighbour 'Sunrise/sunset': one slot, two readings. It is the
@@ -131,9 +133,11 @@
     // (needsHighLow: platform.js isHighLowPlatform, the Pebble Time 2). The chance of
     // precipitation and the cloud cover were slots too in 3.5.0's test builds, and are no more
     // (the owner, 5 Dec: the radar tells the rain better); a slot that held one is Empty
-    // (settings/domain/migrations/status-slots.js emptyRetiredWeatherSlots).
+    // (settings/domain/migrations/status-slots.js emptyRetiredWeatherSlots). The high and low shows
+    // no icon until one is picked (the owner, 6 Dec: "for the min max tmp per day i want that the
+    // default is no icon"); the thermometer is the Icon row's Temperature.
     { code: 'highLow', label: 'Today\'s high and low', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',
-      needsHighLow: true, boldKind: 'temp', sheet: 'HighLow', iconPick: true },
+      needsHighLow: true, boldKind: 'temp', sheet: 'HighLow', iconPick: true, noIconByDefault: true },
     { code: 'humidity', label: 'Humidity', kind: KINDS.TEXT, icon: ICONS.DEWPOINT, category: 'weather',
       notAplite: true, boldKind: 'dew', sheet: 'Humidity', iconPick: true },
     // No notAplite gate: the slot is plain phone-baked text everywhere, and the

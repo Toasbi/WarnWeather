@@ -37,14 +37,16 @@
 
     /**
      * An option's picture: the item's own glyph for Default, the Plugin value's picture for None
-     * and the icons. Default takes None's where the item draws no icon of its own (Air pressure).
+     * and the icons. Default takes None's where the item draws no icon of its own (Air pressure)
+     * or none until one is picked (slot-icons.js ownByDefault: Today's high and low).
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{value: string, code: string}} args The option's value and the row's item.
      * @returns {string} Its markup.
      */
     function pickPicture(S, env, args) {
         if (args.value === slotIcons.DEFAULT) {
-            var own = PConf && PConf.icons ? PConf.icons.get(args.code) : null;
+            var own = PConf && PConf.icons && slotIcons.ownByDefault(args.code)
+                ? PConf.icons.get(args.code) : null;
             return own || pluginValuePage.iconPicture(S, env, {value: slotIcons.NONE});
         }
         return pluginValuePage.iconPicture(S, env, args);
