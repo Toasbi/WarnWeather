@@ -141,7 +141,7 @@ test('the hint: the owner\'s words with a flick to switch screens, and with Doub
   assert.equal(hint({ doubleFlick: false }, EMERY, { value: 'icon' }), HINTS.icon);
   assert.equal(hint({ doubleFlick: true }, EMERY, { value: 'keep' }), DOUBLE_HINTS.keep);
   assert.equal(hint({ doubleFlick: true }, EMERY, { value: 'icon' }), DOUBLE_HINTS.icon);
-  assert.equal(hint(null, EMERY, { value: 'other' }), HINTS.keep, 'anything else reads as Keep');
+  assert.equal(hint({}, EMERY, { value: 'other' }), HINTS.keep, 'anything else reads as Keep');
   assert.ok(rainDialog(Object.assign({ doubleFlick: true }, SCREENS), 'emery').modal.innerHTML.includes(DOUBLE_HINTS.keep),
     'the row says it as Double flick has it');
 });
@@ -278,7 +278,6 @@ test('Double flick to dismiss off is stored, keeps its name and hint, and Reset 
 test('the switch\'s label: Double flick to dismiss, Triple flick to dismiss while Double flick to switch is on', () => {
   const label = PConf.hintResolvers.get('alertFlickDismissLabel');
   assert.equal(label({}, EMERY, {}), SWITCH_LABELS.flicks2);
-  assert.equal(label(null, EMERY, {}), SWITCH_LABELS.flicks2);
   assert.equal(label({ doubleFlick: false }, EMERY, {}), SWITCH_LABELS.flicks2);
   assert.equal(label({ doubleFlick: true }, EMERY, {}), SWITCH_LABELS.flicks3, 'a double flick switches, so 3 dismiss');
   assert.equal(label(Object.assign({ doubleFlick: true }, NO_DISMISS), EMERY, {}), SWITCH_LABELS.flicks3,

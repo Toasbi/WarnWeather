@@ -197,7 +197,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // After a flick's hints (alertFlickHint), by the choice: what the flick, or Double flick's
     // pair, that would switch screens does (the owner's words, 2026-12-05), on a watchface of
     // several screens and of one, where it switches nothing; then how many flicks in a row
-    // dismiss the alert.
+    // dismiss the alert, dismissFlicks' count for FLICKS.
     var ALERT_FLICK_HINTS = {
         many: {
             keep: 'A flick switches screens, and the alert keeps its text.',
@@ -219,8 +219,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             icon: 'A double flick shrinks the alert to its icon until the next one.'
         }
     };
-    var ALERT_FLICK_DISMISS = 'To dismiss it until the next one, flick 2 times in a row.';
-    var ALERT_FLICK_DOUBLE_DISMISS = 'To dismiss it until the next one, flick 3 times in a row.';
+    var FLICKS = '{flicks}';
+    var ALERT_FLICK_DISMISS = 'To dismiss it until the next one, flick ' + FLICKS + ' times in a row.';
+
+    /**
+     * How many flicks in a row dismiss a big alert (docs/adr/0012-big-alerts-answer-a-flick.md):
+     * two, or three while Double flick to switch is on (doubleFlick), when the watch takes a pair's
+     * second flick as the action and the third as the dismissal. The watch follows that switch
+     * whether or not the page shows its row. After a flick's hints (alertFlickHint) and Double flick
+     * to dismiss's label (alertFlickDismissLabel) both say this count.
+     * @param {Object} S Live settings state.
+     * @returns {number} 2 or 3.
+     */
+    function dismissFlicks(S) {
+        return S.doubleFlick ? 3 : 2;
+    }
 
     /**
      * After a flick's hint, in the rain alert's dialog and in a countdown's (hint resolver
@@ -228,7 +241,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * alert with the choice the row shows, by Double flick to switch (doubleFlick), which the
      * watch follows whether or not the page shows its row, and by the watchface's screens
      * (when-resolver 'manyScreens', screens-page.js; several where it isn't loaded). How many
-     * flicks in a row dismiss it follows, only while Double flick to dismiss is on
+     * flicks in a row dismiss it (dismissFlicks) follows, only while Double flick to dismiss is on
      * (flickDismisses).
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
@@ -236,26 +249,24 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {string} The hint.
      */
     function alertFlickHint(S, env, args) {
-        var pairs = Boolean(S && S.doubleFlick);
         var manyScreens = PConf.whenResolvers.get('manyScreens');
-        var hints = (pairs ? ALERT_FLICK_DOUBLE_HINTS : ALERT_FLICK_HINTS)[
-            !manyScreens || manyScreens(S || {}, env) ? 'many' : 'one'];
+        var hints = (S.doubleFlick ? ALERT_FLICK_DOUBLE_HINTS : ALERT_FLICK_HINTS)[
+            !manyScreens || manyScreens(S, env) ? 'many' : 'one'];
         var hint = args && args.value === 'icon' ? hints.icon : hints.keep;
         if (!thresholds.flickDismisses(S)) { return hint; }
-        return hint + ' ' + (pairs ? ALERT_FLICK_DOUBLE_DISMISS : ALERT_FLICK_DISMISS);
+        return hint + ' ' + ALERT_FLICK_DISMISS.split(FLICKS).join(String(dismissFlicks(S)));
     }
     PConf.hintResolvers.register('alertFlickHint', alertFlickHint);
 
     /**
      * Double flick to dismiss's label, on the About alerts card (label resolver
      * 'alertFlickDismissLabel'; docs/adr/0012-big-alerts-answer-a-flick.md, the amendments of
-     * 2026-12-06): the flicks in a row that dismiss a big alert, two, or three while Double flick
-     * to switch is on (doubleFlick), which the watch follows whether or not the page shows its row.
+     * 2026-12-06): the flicks in a row that dismiss a big alert (dismissFlicks).
      * @param {Object} S Live settings state.
      * @returns {string} The label.
      */
     function alertFlickDismissLabel(S) {
-        return S && S.doubleFlick ? 'Triple flick to dismiss' : 'Double flick to dismiss';
+        return dismissFlicks(S) === 3 ? 'Triple flick to dismiss' : 'Double flick to dismiss';
     }
     PConf.hintResolvers.register('alertFlickDismissLabel', alertFlickDismissLabel);
 
