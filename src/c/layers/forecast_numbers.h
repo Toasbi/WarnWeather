@@ -206,7 +206,7 @@ static __attribute__((noinline)) void forecast_numbers_relabel(const ForecastDat
         const int got = persist_series_trend(graph_style_series((uint8_t) t), scratch, (size_t) n);
         if (got > 0) { temp_axis_range_widen(&g, scratch, got, true); }
     }
-    const int t_lo = persist_get_temp_min(), t_hi = persist_get_temp_max();
+    const int t_lo = forecast_temp_min(), t_hi = forecast_temp_max();   // a days graph's own
     vals[0] = config_localize_temp(temp_axis_byte_temp(r.lo, g, t_lo, t_hi));
     vals[1] = config_localize_temp(temp_axis_byte_temp(r.hi, g, t_lo, t_hi));
     snprintf(lo, cap, "%d", vals[0]);

@@ -165,7 +165,13 @@ enum key {
     // Appended: Bold values for the forecast graph's high and low (bit 1 of the flag byte of
     // CLAY_LINE_STYLE_UINT8, persist.h LINE_STYLE_FLAG_BOLD_NUMBERS). Every platform but
     // aplite (WW_LINE_STYLE), listed everywhere (append-only).
-    FORECAST_NUMBERS_BOLD         // 70 — bool, absent = regular
+    FORECAST_NUMBERS_BOLD,        // 70 — bool, absent = regular
+    // Appended: the days series (DAYS_SERIES_UINT8, layout in days_series.h; docs/adr/0014),
+    // stored as sent so a days graph shows after a restart: its first DAYS_SERIES_SLOT_BYTES
+    // bytes, then the rest (up to 298 B in all; a persist value holds 256). emery only,
+    // listed everywhere (append-only).
+    DAYS_SERIES,                  // 71 — the first <= 256 bytes, absent = no series
+    DAYS_SERIES_TAIL              // 72 — the bytes past 256, absent = none
 };
 
 // Setters report whether the stored value actually changed so callers can
@@ -680,6 +686,30 @@ int persist_get_graph_style(uint8_t k, uint8_t *buffer, size_t cap) {
 
 bool persist_set_graph_style(uint8_t k, const uint8_t *data, size_t len) {
     return k < GRAPH_STYLE_COUNT && write_present_blob(GRAPH_STYLE_1 + k, data, len);
+}
+
+// emery: the days series' bytes a persist value holds (the SDK's PERSIST_DATA_MAX_LENGTH).
+#define DAYS_SERIES_SLOT_BYTES 256
+
+int persist_get_days_series(uint8_t *buffer, size_t cap) {
+    const int head = read_present_blob(DAYS_SERIES, buffer, cap);
+    if (head < DAYS_SERIES_SLOT_BYTES || cap <= DAYS_SERIES_SLOT_BYTES) { return head; }
+    return head + read_present_blob(DAYS_SERIES_TAIL, buffer + DAYS_SERIES_SLOT_BYTES,
+                                    cap - DAYS_SERIES_SLOT_BYTES);
+}
+
+void persist_set_days_series(const uint8_t *data, size_t len) {
+    const size_t head = len > DAYS_SERIES_SLOT_BYTES ? DAYS_SERIES_SLOT_BYTES : len;
+    if (head) {
+        store_write_data(DAYS_SERIES, data, head);
+    } else {
+        delete_if_present(DAYS_SERIES);
+    }
+    if (len > head) {
+        store_write_data(DAYS_SERIES_TAIL, data + head, len - head);
+    } else {
+        delete_if_present(DAYS_SERIES_TAIL);
+    }
 }
 #endif
 

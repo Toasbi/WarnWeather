@@ -421,6 +421,12 @@ bool persist_set_radar_notice(const char *text);
 // whether the stored record changed.
 int  persist_get_graph_style(uint8_t k, uint8_t *buffer, size_t cap);
 bool persist_set_graph_style(uint8_t k, const uint8_t *data, size_t len);
+// emery: the days series (DAYS_SERIES_UINT8, layout in days_series.h), stored as sent in two
+// slots, a persist value holding at most PERSIST_DATA_MAX_LENGTH (256) bytes. Get: its length
+// in bytes, 0 while absent. Set: len 0 deletes it; the caller writes only a changed series
+// (days_series.c keeps the last one in RAM).
+int  persist_get_days_series(uint8_t *buffer, size_t cap);
+void persist_set_days_series(const uint8_t *data, size_t len);
 #endif
 
 bool persist_set_forecast_start(time_t val);

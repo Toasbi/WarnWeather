@@ -42,6 +42,8 @@ typedef struct {
                                  // GS_SCALE bits) this style draws no line of
     TempAxisFit  fit;            // emery: the temperature's fit (fit_temp_axis), and the air's
     TempAxisRange air;           // bytes' range over every hour sent: the grid lines' scale
+    int32_t step_s;              // emery: a slot's seconds: an hour, or a days graph's 3 hours
+    uint8_t days;                // emery: a days graph's days (forecast_days.h), 0: hourly
 #endif
     time_t forecast_start;
     Series series[SERIES_COUNT];
@@ -51,8 +53,10 @@ typedef struct {
 // ds->num_entries), off emery.
 #if defined(PBL_PLATFORM_EMERY)
 #define FORECAST_FIT_N(ds, n) ((ds)->fit_entries)   // emery: the hours on screen
+#define FORECAST_STEP_S(ds) ((ds)->step_s)          // emery: an hour, or a days graph's step
 #else
 #define FORECAST_FIT_N(ds, n) (n)
+#define FORECAST_STEP_S(ds) BOTTOM_VIEW_STEP_SECONDS
 #endif
 
 // forecast_update_proc: the dataset, the chart layer it builds and draws in turn (the

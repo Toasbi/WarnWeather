@@ -268,6 +268,14 @@ cc $CFLAGS -DPBL_PLATFORM_BASALT test/c/forecast_span_test.c -o build/host/forec
 build/host/forecast_span_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_span_test.c -o build/host/forecast_span_test_emery
 build/host/forecast_span_test_emery
+# Emery's hourly grid pinned (the slot/time mapping, the hour axis and the night bands over a
+# sweep), so the days graph's step (docs/adr/0014) leaves today's graphs pixel-identical.
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_hourly_pin_test.c -o build/host/forecast_hourly_pin_test
+build/host/forecast_hourly_pin_test
+# Emery's days graph (docs/adr/0014): its columns, bars, axis, weekdays and past steps
+# (forecast_days.h, forecast_grid.c's days axis) and the days series' layout (days_series.h).
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_days_test.c -o build/host/forecast_days_test
+build/host/forecast_days_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/graph_style_test.c -o build/host/graph_style_test
 build/host/graph_style_test
 # Compiled twice like layout_test: status_highlight_extent's strip floor depends on the

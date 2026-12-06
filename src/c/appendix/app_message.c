@@ -18,6 +18,7 @@
 #include "memory_log.h"
 #include "status_line.h"
 #include "graph_style.h"
+#include "days_series.h"
 // Unguarded on purpose: declarations only (nothing is emitted), and waf's dependency
 // scanner cannot see an include inside a -D guard (night_light.c). Only the
 // handler below is WW_ON_DEMAND-guarded.
@@ -62,6 +63,7 @@ typedef enum {
     BAD_GRAPH_STYLE,     // style (1-3), bytes
     BAD_OD_EXTRA,        // bytes
     BAD_COUNTDOWNS,      // bytes
+    BAD_DAYS_SERIES,     // bytes, n, trend bits
 } BadTuple;
 
 // One log call and one format string for every skip below. noinline: aplite has only
@@ -583,6 +585,24 @@ static bool handle_graph_styles(DictionaryIterator *iterator, bool *forecast_dir
     }
     return handled;
 }
+
+// emery: the days series a days graph draws (days_series.h; docs/adr/0014), in a weather
+// category of its own: the phone sends it only while a screen shows a days graph and only when
+// its bytes change. An empty tuple clears it; a malformed one is refused whole, so the last
+// good series stays. Kept in RAM and in persist (days_series.c), written only when it changed.
+static bool handle_days_series(DictionaryIterator *iterator, bool *forecast_dirty) {
+    Tuple *tuple = dict_find(iterator, MESSAGE_KEY_DAYS_SERIES_UINT8);
+    if (!tuple) { return false; }
+    const int len = (tuple->type == TUPLE_BYTE_ARRAY) ? (int) tuple->length : -1;
+    if (len != 0 && (len < 0 || !days_series_valid(tuple->value->data, len))) {
+        warn_bad(BAD_DAYS_SERIES, tuple->length,
+                 tuple->length > 0 ? tuple->value->data[0] : 0u,
+                 tuple->length > 2 ? tuple->value->data[2] : 0u);
+        return true;
+    }
+    *forecast_dirty |= days_series_set(tuple->value->data, len);
+    return true;
+}
 #endif
 
 #if defined(NIGHT_LIGHT_SUPPORTED)
@@ -763,6 +783,8 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
 #if defined(PBL_PLATFORM_EMERY)
     // emery: each screen's graph style (graph_style.h).
     handled |= handle_graph_styles(iterator, &forecast_dirty);
+    // emery: the days graph's series.
+    handled |= handle_days_series(iterator, &forecast_dirty);
 #endif
 #if defined(NIGHT_LIGHT_SUPPORTED)
     // Called for every inbound message like handle_line_style above, not behind a
