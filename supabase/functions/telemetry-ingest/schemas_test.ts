@@ -198,7 +198,7 @@ Deno.test("Bold values is accepted and kept, and so are the Bold rows older apps
   assertEquals(storedSettings({ statusBoldAll: false }), { statusBoldAll: false });
   const older = { threshPhoneBatteryBoldMode: "always", threshConditionBoldMode: "off" };
   assertEquals(storedSettings(older), older);
-  assertEquals(storedSettings({ statusBoldAll: "all" }), null, "Bold values' old word is no switch");
+  assertEquals(storedSettings({ statusBoldAll: "all" }), null, "the Bold card's old word is no switch");
 });
 
 // The settings this schema dropped (each read the same on every 2.6 watch, and provider

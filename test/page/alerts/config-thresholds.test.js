@@ -720,7 +720,7 @@ test('the warn look row: label, the selected look\'s hint, and the B&W wording',
   assert.deepEqual(Object.keys(wind.hintFrom.args), ['keyStem', 'copy']);
   assert.equal(wind.hintFrom.args.copy.base, wind.hintByValue);
   assert.equal(steps.hintFrom.args.copy.base, steps.hintByValue);
-  // None says what still marks the warn level: the value prints in bold there whatever Bold all
+  // None says what still marks the warn level: the value prints in bold there whatever Bold
   // values says (it is off, or every value is bold).
   assert.match(wind.hintByValue.none, /^Draws no box at the warn level\. The value still prints in bold\.$/);
   assert.match(steps.hintByValue.none, /^Draws no box when you get close\. The value still prints in bold\.$/);
@@ -1812,7 +1812,7 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
   assert.equal(s.items.length, 10);
 });
 
-// The rain alert's text and the Battery's value print bold where every value does (Bold all
+// The rain alert's text and the Battery's value print bold where every value does (Bold
 // values, on the Watchface tab): neither alert has a Bold row of its own any more.
 test('the rain and Battery alerts have no Bold row of their own', () => {
   const map = itemsByKey();

@@ -25,7 +25,7 @@ test('buildSettingsBlob: byte 34 carries the rain alert look in bits 0-1', () =>
   assert.equal(look({ rainAlertDisplay: 'minutes' }), 2);
   assert.equal(look({ rainAlertDisplay: 'bogus' }), 0, 'unknown = text');
   // Bit 2 is the rain alert's Replaces the slot (on by default), bits 3-4 the weather
-  // condition's bold cell and bits 5-6 the Plugin value's, bit 7 the rain text's bold: Bold all
+  // condition's bold cell and bits 5-6 the Plugin value's, bit 7 the rain text's bold: Bold
   // values reaches all three.
   const busy = wire.buildSettingsBlob(placedOnly(['uv'], { rainAlertDisplay: 'minutes', statusBoldAll: true,
     alertUvDisplay: 'value', threshUvOn: true }));

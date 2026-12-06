@@ -733,8 +733,8 @@ test('packWeatherLevels ignores bold-only kinds entirely', () => {
 
 test('boldAll: every value prints bold while Bold values is on alone; kindConfig carries no bold mode', () => {
   assert.equal(th.boldAll({ statusBoldAll: true }), true);
-  // A switch stores booleans: Bold values' old choices ('all' too, which the settings migration
-  // turns into true) and anything else read off.
+  // A switch stores booleans: the Bold card's old choices ('all' too, which the settings
+  // migration turns into true) and anything else read off.
   [false, 'all', 'off', 'perSlot', 'bogus', 'true', 1, null].forEach((v) =>
     assert.equal(th.boldAll({ statusBoldAll: v }), false, String(v)));
   assert.equal(th.boldAll({}), false);

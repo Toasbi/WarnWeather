@@ -34,15 +34,16 @@
 // previous digest. Re-recorded for 3.5.0's Moon phase cell byte (49 B, byte 48): no list
 // the generator draws ticks the moon and its default is no side, so every blob is the
 // previous packer's 48 bytes and a 0, and its first 48 bytes give the previous digest.
-// Re-recorded when Bold values reached the rain alert's text and the Battery's value (bit 7
+// Re-recorded when the Bold card's All reached the rain alert's text and the Battery's value (bit 7
 // of bytes 34 and 35): the generator draws neither own Bold row, so only the same 1322 blobs
 // with statusBoldAll 'all' moved, each by both bits; with them masked, every blob equals the
 // previous digest. Re-recorded when Bold became one setting (every kind's cell packs Always
 // while statusBoldAll is 'all', else warn, and the kinds' own modes read nothing): the 1322
 // blobs with 'all' kept every byte, the other 2678 moved in their bold cells alone (bytes
 // 29-33, bits 3-6 of byte 34), and with those masked every blob equals the previous digest.
-// The generator draws Bold values as the settings migration stores it since (true where it
-// drew Bold values' 'all', false where 'perSlot'), from the same draw: the digest holds.
+// The generator draws the Bold values switch as the settings migration stores it since (true
+// where it drew the Bold card's 'all', false where 'perSlot'), from the same draw: the digest
+// holds.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
