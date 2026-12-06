@@ -5557,7 +5557,7 @@
                 "type": "select",
                 "messageKey": "aqiSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Air quality (AQI).",
+                "hint": "Your choice applies to every slot set to Air quality (AQI).",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -5630,7 +5630,7 @@
                 "type": "select",
                 "messageKey": "pollenSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Pollen.",
+                "hint": "Your choice applies to every slot set to Pollen.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -5898,7 +5898,7 @@
                 "type": "select",
                 "messageKey": "windSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Wind speed.",
+                "hint": "Your choice applies to every slot set to Wind speed.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -6150,7 +6150,7 @@
                 "type": "select",
                 "messageKey": "gustSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Wind gusts.",
+                "hint": "Your choice applies to every slot set to Wind gusts.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -6388,7 +6388,7 @@
                 "type": "select",
                 "messageKey": "uvSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to UV index.",
+                "hint": "Your choice applies to every slot set to UV index.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -6709,7 +6709,7 @@
                 "type": "select",
                 "messageKey": "stepsSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Steps.",
+                "hint": "Your choice applies to every slot set to Steps.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -7008,7 +7008,7 @@
                 "type": "select",
                 "messageKey": "sleepSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Sleep.",
+                "hint": "Your choice applies to every slot set to Sleep.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -7307,7 +7307,7 @@
                 "type": "select",
                 "messageKey": "distanceSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Walked distance.",
+                "hint": "Your choice applies to every slot set to Walked distance.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -7490,7 +7490,7 @@
                 "type": "select",
                 "messageKey": "tempSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Temperature.",
+                "hint": "Your choice applies to every slot set to Temperature.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -7531,7 +7531,7 @@
                 "type": "select",
                 "messageKey": "pressureSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Air pressure (hPa).",
+                "hint": "Your choice applies to every slot set to Air pressure (hPa).",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -7604,7 +7604,7 @@
                 "type": "select",
                 "messageKey": "dayLengthSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Day length.",
+                "hint": "Your choice applies to every slot set to Day length.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -7880,7 +7880,7 @@
                 "type": "select",
                 "messageKey": "hrSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Heart rate.",
+                "hint": "Your choice applies to every slot set to Heart rate.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -8240,7 +8240,7 @@
                 "type": "select",
                 "messageKey": "dewSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Dew point.",
+                "hint": "Your choice applies to every slot set to Dew point.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -9004,7 +9004,7 @@
                 "type": "select",
                 "messageKey": "highLowSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Today's high and low.",
+                "hint": "Your choice applies to every slot set to Today's high and low.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -9039,7 +9039,7 @@
                 "type": "select",
                 "messageKey": "humiditySlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Humidity.",
+                "hint": "Your choice applies to every slot set to Humidity.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -9073,7 +9073,7 @@
                 "type": "select",
                 "messageKey": "rainAmountSlotIcon",
                 "label": "Icon",
-                "hint": "The icon shows in every slot set to Precipitation amount.",
+                "hint": "Your choice applies to every slot set to Precipitation amount.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {

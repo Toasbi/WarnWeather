@@ -186,7 +186,8 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-values.js'),
   // The status slots' Icon picks (window.SlotIcons): the drawing every slot of an item draws. It
   // binds StatusLineCatalog and PluginValues while its body runs, so it follows plugin-values.js;
-  // preview-status-bars.js and slot-icon-page.js bind it while theirs run.
+  // plugin-value-page.js (its None), slot-icon-page.js and preview-status-bars.js bind it while
+  // theirs run.
   path.join(ROOT, 'src/pkjs/status-bars/domain/slot-icons.js'),
   // How a Plugin value slot writes its values (window.ValueFormat: their Formats and Decimals),
   // what it shows (window.PluginValueSlots: its values and slot text) and what it sends the watch
@@ -245,8 +246,8 @@ var APP_FILES = [
   // PluginValueSlots while its body runs). The page's line to the phone side
   // (window.PhoneMessages, a leaf), which a value's screen reads its plugin over. The Plugin value
   // slot's dialog (window.PluginValuePage), its rows' lists and texts, binds the three, and
-  // PluginValues, ValueFormat, StatusLineCatalog and StatusSlotIcons, while its body runs, and
-  // preview-status-bars.js binds that.
+  // PluginValues, ValueFormat, StatusLineCatalog, SlotIcons and StatusSlotIcons, while its body
+  // runs, and preview-status-bars.js binds that.
   path.join(ROOT, 'src/pkjs/status-bars/domain/known-values.js'),
   path.join(ROOT, 'src/pkjs/page/status-bars/value-cards.js'),
   path.join(ROOT, 'src/pkjs/page/settings/phone-messages.js'),

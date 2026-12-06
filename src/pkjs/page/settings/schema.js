@@ -135,12 +135,15 @@ function sheetOf(keyStem, title, items, sheetId) {
 
 /**
  * A slot item's Icon row (status-line-catalog.js iconPick, slot-icons.js): the drawing every slot
- * set to the item draws in place of its own. Default first, then the Plugin value's icons with one
- * form in their groups, a grid of pictures (slot-icon-page.js). Under its card's More options (the
- * owner, 5 Dec: "visible when click show more option"), in view where it is its card's only row.
- * Only on a watch that draws a pick (SLOT_ICONS_WHEN: every watch but aplite). The phone bakes the
- * pick into the slot's line, so a change reaches the watch when the page closes (status-rebake.js
- * resendStatus).
+ * set to the item draws in place of its own. Default first, then None, no icon (the owner, 6 Dec:
+ * "I want to be able to show no icon in a status slot"), then the Plugin value's icons with one
+ * form in their groups, a grid of pictures (slot-icon-page.js). Its hint fits every choice, None
+ * too. Under its card's More options (the owner, 5 Dec: "visible when click show more option"), in
+ * view where it is its card's only row. No item with the row has a Look row that could drop its
+ * icon too: the items with a Look (the weather condition, the Moon phase, the batteries, the slots
+ * that hold values) take no pick. Only on a watch that draws a pick (SLOT_ICONS_WHEN: every watch
+ * but aplite). The phone bakes the pick into the slot's line, so a change reaches the watch when
+ * the page closes (status-rebake.js resendStatus).
  * @param {string} code The item's code, e.g. 'temp'.
  * @param {string} name The item as the dialog's title names it, e.g. 'Temperature'.
  * @param {boolean} inView Whether the row is its card's only one, so in view.
@@ -152,7 +155,7 @@ function slotIconRow(code, name, inView, gate) {
         type: 'select',
         messageKey: STATUS_LINE_CATALOG.slotIconKey(code),
         label: 'Icon',
-        hint: 'The icon shows in every slot set to ' + name + '.',
+        hint: 'Your choice applies to every slot set to ' + name + '.',
         defaultValue: SLOT_ICONS.DEFAULT,
         sticky: false,
         optionsFrom: {resolver: 'slotIcons'},
