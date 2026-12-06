@@ -351,6 +351,56 @@ static uint8_t pair_at(int i, const char *text, int16_t alt_w[3]) {
     return own;
 }
 
+// PIECE_FIT_VECTORS: what the row does with a piece of a marked text (status_marked_piece_fit),
+// one row per case: the piece's mark (0 for a run of text), its run (plain UTF-8; a mark's is the
+// run the walk's buffer still holds, which it never reads), its width, the room left, a mark's
+// advance, and what the row does with it. test/page/layout/watch-text.test.js parses this table
+// and runs watch-text.js pieceFit over it: keep one row per line, in this shape.
+static const struct {
+    int mark;
+    const char *run;
+    int w;
+    int left;
+    int mark_w;
+    StatusPieceFit fit;
+} PIECE_FIT_VECTORS[] = {
+    { 0, "21|", 21, 21, 9, STATUS_PIECE_DRAW },
+    { 0, "21|", 21, 20, 9, STATUS_PIECE_CUT },
+    { 0, "21|", 21, 0, 9, STATUS_PIECE_CUT },
+    { 0, "-12°", 28, 40, 9, STATUS_PIECE_DRAW },
+    { STATUS_TEXT_MARK_HIGH, "", 9, 9, 9, STATUS_PIECE_DRAW },
+    { STATUS_TEXT_MARK_HIGH, "", 9, 8, 9, STATUS_PIECE_END },
+    { STATUS_TEXT_MARK_HIGH, "", 9, 0, 9, STATUS_PIECE_END },
+    { STATUS_TEXT_MARK_LOW, "", 11, 11, 11, STATUS_PIECE_DRAW },
+    { STATUS_TEXT_MARK_LOW, "", 11, 10, 11, STATUS_PIECE_END },
+    { 0, "»", 7, 16, 9, STATUS_PIECE_DRAW },
+    { 0, "»", 7, 15, 9, STATUS_PIECE_END },
+    { 0, "»", 7, 7, 9, STATUS_PIECE_END },
+    { 0, "»", 9, 20, 11, STATUS_PIECE_DRAW },
+    { 0, "»", 9, 19, 11, STATUS_PIECE_END },
+    { 0, "»8", 14, 16, 9, STATUS_PIECE_DRAW },
+    { 0, "»8", 14, 13, 9, STATUS_PIECE_CUT },
+    { 0, "»»", 14, 13, 9, STATUS_PIECE_CUT },
+    { 0, "«", 7, 6, 9, STATUS_PIECE_CUT },
+    { STATUS_TEXT_MARK_HIGH, "»", 9, 9, 9, STATUS_PIECE_DRAW },
+    { STATUS_TEXT_MARK_HIGH, "»", 9, 8, 9, STATUS_PIECE_END },
+};
+
+// Each row's piece as the row does it: drawn, cut or ending the text, a triangle never cut and
+// tomorrow's mark drawn only with room for the high's triangle after it.
+static void piece_fit(void) {
+    const size_t rows = sizeof(PIECE_FIT_VECTORS) / sizeof(PIECE_FIT_VECTORS[0]);
+    for (size_t r = 0; r < rows; r++) {
+        char name[64];
+        snprintf(name, sizeof(name), "piece fit row %u", (unsigned)r);
+        expect(name, status_marked_piece_fit(PIECE_FIT_VECTORS[r].mark, PIECE_FIT_VECTORS[r].run,
+                                             PIECE_FIT_VECTORS[r].w, PIECE_FIT_VECTORS[r].left,
+                                             PIECE_FIT_VECTORS[r].mark_w),
+               PIECE_FIT_VECTORS[r].fit);
+    }
+    expect("the piece fit table has its rows", rows >= 16, 1);
+}
+
 // Each piece at the pen the widths before it leave, and where the room ends, the piece past it
 // ends the text: a run cut short, never a triangle cut or a lone '»'. A pair too wide for its room
 // never gets here: the row swapped its high alone in before it laid the bar out (in_a_row).
@@ -557,6 +607,7 @@ int main(void) {
     widths();
     high_alone();
     swap_forms();
+    piece_fit();
     drawing();
     in_a_row();
     steps_in_a_row();

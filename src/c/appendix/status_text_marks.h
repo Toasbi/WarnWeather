@@ -129,8 +129,10 @@ static inline int status_marked_walk(const char *text, char *run, size_t cap,
 // draws it (STATUS_PIECE_DRAW); draws a run cut short with the firmware's ellipsis, which ends the
 // text (STATUS_PIECE_CUT); or ends the text before the piece, drawing none of it
 // (STATUS_PIECE_END): a triangle that doesn't fit, or tomorrow's mark without room for the high's
-// triangle after it, so the row never draws a lone '»'.
-// LOCKSTEP: src/pkjs/page/layout/watch-text.js fit.
+// triangle after it, so the row never draws a lone '»'. A mark's `run` is never read: the walk's
+// buffer still holds the run before it.
+// LOCKSTEP: src/pkjs/page/layout/watch-text.js pieceFit, which fit cuts by; both are held to
+// test/c/status_text_marks_test.c PIECE_FIT_VECTORS.
 typedef enum { STATUS_PIECE_DRAW, STATUS_PIECE_CUT, STATUS_PIECE_END } StatusPieceFit;
 
 static inline StatusPieceFit status_marked_piece_fit(int mark, const char *run, int w, int left,
