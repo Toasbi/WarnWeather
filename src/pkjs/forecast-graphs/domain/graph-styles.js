@@ -75,6 +75,7 @@
     var lineAlert = node ? require('../../alerts/domain/line-alert.js') : window.LineAlert;
     var drawFrom = node ? require('./draw-from.js') : window.DrawFrom;
     var forecastAxis = node ? require('./forecast-axis.js') : window.ForecastAxis;
+    var spanHours = node ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
 
     // At most six styles to switch between; the screens show three of them at most.
     var MAX_STYLES = VC.GRAPH_STYLES;
@@ -530,9 +531,27 @@
     function recordsSent(S, env) {
         var shown = stylesShown(S, env);
         for (var i = 0; i < shown.length; i++) {
-            if (shown[i] > 0 || forecastAxis.gridDrawn(settingsFor(S, shown[i]), env)) { return shown; }
+            var Sk = settingsFor(S, shown[i]);
+            if (shown[i] > 0 || forecastAxis.gridDrawn(Sk, env) || spanHours.storedDays(Sk, env)) { return shown; }
         }
         return [];
+    }
+
+    /**
+     * The shown styles that are days graphs (ADR 0014: Forecast length 3 days or 5 days on a known
+     * emery, forecast-span-hours.js storedDays), each with its days. A days graph's record always
+     * rides (recordsSent): the watch reads its hours byte to draw the days series.
+     * @param {?Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {Array<{style: number, days: number}>} ascending by style
+     */
+    function daysShown(S, env) {
+        var out = [];
+        stylesShown(S, env).forEach(function (k) {
+            var days = spanHours.storedDays(settingsFor(S, k), env);
+            if (days) { out.push({ style: k, days: days }); }
+        });
+        return out;
     }
 
     /**
@@ -670,6 +689,7 @@
         stylesShown: stylesShown,
         stylesSent: stylesSent,
         recordsSent: recordsSent,
+        daysShown: daysShown,
         linesDrawn: linesDrawn,
         seriesOf: seriesOf,
         sameSeries: sameSeries,

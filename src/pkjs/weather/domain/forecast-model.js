@@ -178,6 +178,13 @@ function buildPayload(forecast, nowEpoch) {
  *   sun    — the provider's own sunrise and sunset times, [{type, at}] with `at`
  *            in epoch seconds (OpenWeatherMap's daily), which the sun events use
  *            in place of SunCalc's; null when the response names none.
+ *   daily  — the provider's own daily forecast, [{at, high, low, condition}]: `at` an
+ *            epoch second inside the day (its local noon or morning), the high and low
+ *            in °F, the condition a condition.js id or null (forecast-days.js reads it
+ *            for the days after today); null when the response names none.
+ *
+ * The empty group's conditionTrend is the weather condition of each hour (a
+ * condition.js id, null for an hour the provider names none), which the days read.
  */
 // The feels-like resolvers' inputs that adoptMapped reads and never keeps. (The humidity
 // now, which they read too, is kept: one of the numbers.)
@@ -185,12 +192,13 @@ var FEELS_INPUTS = ['humidityTrend', 'currentWindKmh'];
 var MAPPED_KEYS = {
     core: ['tempTrend', 'precipTrend', 'startTime', 'currentTemp'],
     zeroed: ['rainTrend', 'windTrend', 'gustTrend'],
-    empty: ['pressureTrend', 'cloudTrend', 'dewTrend', 'windDirTrend'],
+    empty: ['pressureTrend', 'cloudTrend', 'dewTrend', 'windDirTrend', 'conditionTrend'],
     feels: ['feelsTrend', 'currentFeels'].concat(FEELS_INPUTS),
     numbers: ['currentHumidity'],
     uv: ['uvTrend'],
     condition: ['currentCondition'],
-    sun: ['sunTimes']
+    sun: ['sunTimes'],
+    daily: ['dailyForecast']
 };
 MAPPED_KEYS.all = [].concat(
     MAPPED_KEYS.core,
@@ -200,7 +208,8 @@ MAPPED_KEYS.all = [].concat(
     MAPPED_KEYS.numbers,
     MAPPED_KEYS.uv,
     MAPPED_KEYS.condition,
-    MAPPED_KEYS.sun
+    MAPPED_KEYS.sun,
+    MAPPED_KEYS.daily
 );
 
 // The fields adoptMapped writes on the instance: every mapped key but the feels-like inputs.
@@ -244,6 +253,7 @@ function hasKey(obj, key) {
  *   condition — present and a condition.js id → copied; absent, null or any
  *            other value → null.
  *   sun    — an array → copied; anything else → null.
+ *   daily  — an array → copied; anything else → null.
  *
  * These are the semantic feels/uv gates, in ONE place for every adapter. An
  * adapter may still skip computing a feels series when options.fetchFeels is
@@ -312,6 +322,7 @@ function adoptMapped(target, mapped) {
     target.uvTrend = (options.fetchUv && hasKey(mapped, 'uvTrend')) ? mapped.uvTrend : [];
     target.currentCondition = condition.isCondition(mapped.currentCondition) ? mapped.currentCondition : null;
     target.sunTimes = Array.isArray(mapped.sunTimes) ? mapped.sunTimes : null;
+    target.dailyForecast = Array.isArray(mapped.dailyForecast) ? mapped.dailyForecast : null;
 }
 
 /**

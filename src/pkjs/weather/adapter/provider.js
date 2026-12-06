@@ -123,6 +123,12 @@ var WeatherProvider = function() {
     // (OpenWeatherMap's daily), [{type, at}] with `at` in epoch seconds: withSunEvents
     // prefers them to SunCalc's. Null for every other provider.
     this.sunTimes = null;
+    // The weather condition of each hour from startTime (condition.js ids, null for an hour
+    // the provider names none), and the provider's own daily forecast ([{at, high, low,
+    // condition}], null without one): what the days graph and Daily summary read
+    // (forecast-model.js MAPPED_KEYS). Transient: never wired as they are.
+    this.conditionTrend = [];
+    this.dailyForecast = null;
 };
 
 /**

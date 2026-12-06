@@ -326,7 +326,7 @@ function mapForecast(provider, hourly, observed) {
     // record one hour on (slotRecords).
     var byEpoch = recordsByEpoch(hourly);
     var paired = slotRecords(hourly, byEpoch, startEpoch,
-        Math.min(hourly.length, hourlyWindow.windowHours(provider.options)));
+        Math.min(hourly.length, hourlyWindow.fetchHours(provider.options, startEpoch)));
     var slots = paired.own;
     var following = paired.following;
     // Steadman-computed (no Brightsky feels field): the most expensive
@@ -357,6 +357,9 @@ function mapForecast(provider, hourly, observed) {
         // — the dew slot is independent of the feels curve and costs no math.
         dewTrend: slots.map(hourDewF), // °F, null where unsourced
         windDirTrend: slots.map(hourBearing), // degrees 0-359, "comes from"
+        // Each hour's condition (the days read it), from the record an hour on, which covers
+        // the hour as its rain does.
+        conditionTrend: following.map(function(e) { return e ? hourCondition(e) : null; }),
         feelsTrend: fetchFeels ? slots.map(hourFeels) : [],
         currentFeels: fetchFeels ? current.feelsF : null,
         startTime: startEpoch,
@@ -413,7 +416,8 @@ DwdProvider.prototype._super = WeatherProvider;
  * @returns {void}
  */
 DwdProvider.prototype.withDwdForecast = function(lat, lon, callback, onFailure) {
-    var win = forecastWindow(windPeaksWanted(this), hourlyWindow.windowHours(this.options));
+    // Through the days' end while a screen shows a days graph or Daily summary (fetchHours).
+    var win = forecastWindow(windPeaksWanted(this), hourlyWindow.fetchHours(this.options, Math.floor(Date.now() / 1000)));
     var url = BRIGHTSKY_BASE + '/weather'
         + '?lat=' + lat
         + '&lon=' + lon

@@ -18,7 +18,9 @@
     // wind (forecast-model.js adoptMapped), so the feels-like inputs no forecast keeps (the
     // hourly humidity and the wind now) belong to none; the humidity now is kept, for the
     // Humidity slot, which alone shows it. Neither do startTime and sunTimes: a forecast starts
-    // where the Provider's does, and the sun times ride with it.
+    // where the Provider's does, and the sun times ride with it. Nor the days' inputs
+    // (conditionTrend, each hour's condition, and dailyForecast, the provider's own days: DAYS_KEYS),
+    // which only the days graph and Daily summary read, from every provider that has them.
     // `now`: a value of the moment, which has no hours (forecast-model.js HOURLY_KEYS holds the
     // others' keys). `drawnOnly`: a reading only some screens draw, which a fetch asks for
     // and fills only while the watch draws it (drawn-readings.js); the others are in every
@@ -40,6 +42,7 @@
         { id: 'cloud', key: 'cloudTrend', drawnOnly: true },
         { id: 'pressure', key: 'pressureTrend', drawnOnly: true }
     ];
+    var DAYS_KEYS = ['conditionTrend', 'dailyForecast'];
     var ALL = READINGS.map(function (reading) { return reading.id; });
     var DRAWN_ONLY = READINGS.filter(function (reading) { return reading.drawnOnly; })
         .map(function (reading) { return reading.id; });
@@ -65,6 +68,9 @@
     // its own answer depends on beyond every provider's, by the name a forecast snapshot keys
     // them under (forecast-snapshot.js). Open-Meteo's readings and requests follow the weather
     // model it answers with too (open-meteo-models.js; rowFor): the row holds the default's.
+    // `daysHours`, where its feed stops short of the days' reach (hourly-window.js fetchHours,
+    // 123 hours and more): OpenWeatherMap's free 3-hourly forecast, 5 days from now, and
+    // tomorrow.io's free plan, 120 hours from now; the days graph stops there.
     var PROVIDERS = {
         // DWD has no UV. Bright Sky covers Germany and the countries around it (the box of
         // plugins/dwd/src/bright-sky.js, its stand-alone plugin).
@@ -73,8 +79,9 @@
         openmeteo: { readings: ALL, key: null, area: null, requests: 2, uvRequest: true,
             answers: { model: 'openMeteoModel' } },
         metno: { readings: ALL, key: null, area: null, requests: 1 },
-        openweathermap: { readings: ALL, key: 'owmApiKey', area: null, requests: 1, hours: 48 },
-        tomorrowio: { readings: ALL, key: 'tomorrowioApiKey', area: null, requests: 1 },
+        openweathermap: { readings: ALL, key: 'owmApiKey', area: null, requests: 1, hours: 48,
+            daysHours: 120 },
+        tomorrowio: { readings: ALL, key: 'tomorrowioApiKey', area: null, requests: 1, daysHours: 118 },
         wunderground: { readings: ALL, key: null, area: null, requests: 2, hours: 49 },
         // Yandex's query asks for no humidity, dew point, wind direction, cloud cover or air
         // pressure: a wrong GraphQL field fails the whole query (yandex.js buildQuery).
@@ -218,8 +225,19 @@
         return row && row.hours ? row.hours : null;
     }
 
+    /**
+     * The hours a provider's feed reaches for the days, where it stops short of them.
+     * @param {*} providerId A provider id.
+     * @returns {?number} null for a feed that reaches the days, and an unknown provider
+     */
+    function daysHours(providerId) {
+        var row = rowOf(providerId);
+        return row && row.daysHours ? row.daysHours : null;
+    }
+
     var api = {
         READINGS: READINGS,
+        DAYS_KEYS: DAYS_KEYS,
         READING_IDS: ALL,
         DRAWN_ONLY: DRAWN_ONLY,
         NOW: NOW,
@@ -232,7 +250,8 @@
         covers: covers,
         requests: requests,
         answerOptions: answerOptions,
-        hours: hours
+        hours: hours,
+        daysHours: daysHours
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ProviderReadings = api; }

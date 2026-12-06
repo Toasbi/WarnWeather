@@ -78,7 +78,9 @@ function pickBucket(entry) {
         // Whitelist, so anything missing here vanishes from the reconstructed
         // current hour: dewpt feeds the dew slot, wdir the wind-direction arrow.
         dewpt: entry.dewpt,
-        wdir: entry.wdir
+        wdir: entry.wdir,
+        // The hour's condition, which the days read (wunderground.js mapForecast).
+        icon_code: entry.icon_code
     };
 }
 
