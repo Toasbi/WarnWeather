@@ -418,8 +418,8 @@ static void plugin_value_text(char *buf, size_t cap, const StatusSlotView *slot)
 // Materialise one slot's display text, and report the wind-direction sector
 // (0..15, -1 = none) the phone baked into its trailing byte. A short form the phone
 // baked after STATUS_TEXT_ALT_SEP (the weather condition's "PCLDY") goes into `alt`, and
-// so does the date's and on emery Today's high and low's high alone; it is otherwise left
-// empty.
+// so does the date's; it is otherwise left empty (on emery resolve_slot adds Today's high
+// and low's high alone).
 //
 // This is the ONE place a slot's text is materialised, which is exactly why the
 // sentinel and the separator are stripped here: shortening the copy at the single
@@ -454,11 +454,6 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
             copy_text(alt, alt_cap, slot->value + full + 1, n - full - 1);
         }
         copy_text(buf, cap, slot->value, full);
-#if defined(WW_HIGH_LOW)
-        // emery: Today's high and low brings its high alone as its short form
-        // (status_text_marks.h status_text_high_alt).
-        if (alt[0] == '\0') { status_text_high_alt(buf, alt, alt_cap); }
-#endif
         return dir;
     } else if (slot->kind == SLOT_PLUGIN_TEXT) {
         plugin_value_text(buf, cap, slot);
@@ -599,6 +594,11 @@ static void resolve_slot(const StatusRow *row, const StatusSlotView *view,
     out->slot = *view;
     out->dir = resolve_slot_text(row, &out->slot, out->text, sizeof(out->text), out->alt,
                                  sizeof(out->alt));
+#if defined(WW_HIGH_LOW)
+    // emery: its short form with Today's high and low's high alone, and whether it takes it only
+    // where its own text is cut (swap_in_short_forms).
+    out->own = status_slot_swap_form(out->slot.kind, out->text, out->alt, sizeof(out->alt));
+#endif
     // The slot's ThreshKind: its level, its look and the alert it merged all follow
     // from it here.
     const int thresh_kind = status_threshold_kind_for_slot(out->slot.kind,
@@ -1064,14 +1064,14 @@ static void swap_in_short_forms(const StatusRow *row, StatusRowSlot slots[STATUS
                                 row->bounds.size.h)
             : -1;
 #if defined(WW_HIGH_LOW)
-        // emery: and Today's high and low, which keeps its low wherever its own text fits, and
-        // brings its steps with its high alone (status_on_demand_step), measured as its text is.
-        // They go on a copy in the pass's scratch, so its text stays whole until the row takes
-        // one.
+        // emery: the slots resolve_slot settled so (status_slot_swap_form): the date, and Today's
+        // high and low, which keeps its low wherever its own text fits. The pair brings its steps
+        // with its high alone (status_on_demand_step), measured as its text is: on a copy in the
+        // pass's scratch, so its text stays whole until the row takes one.
+        if (slots[i].own) { own |= (uint8_t)(1u << i); }
         steps_w[i][0] = -1;
         steps_w[i][1] = -1;
         if (status_text_has_mark(slots[i].text)) {
-            own |= (uint8_t)(1u << i);
             int step = 0;
             copy_text(s_step_text, sizeof(s_step_text), slots[i].text, strlen(slots[i].text));
             for (int k = 0; alt_w[i] >= 0 && k < STATUS_ROW_STEPS
@@ -1080,7 +1080,6 @@ static void swap_in_short_forms(const StatusRow *row, StatusRowSlot slots[STATUS
                                                   content_w, row->bounds.size.h);
             }
         }
-        if (slots[i].slot.kind == SLOT_LIVE_DATE) { own |= (uint8_t)(1u << i); }
 #else
         if (slots[i].slot.kind == SLOT_LIVE_DATE) { own |= (uint8_t)(1u << i); }
 #endif

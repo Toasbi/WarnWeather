@@ -38,6 +38,12 @@ typedef struct {
     StatusSlotView slot;                       // the packed slot
     char    text[STATUS_ROW_TEXT_MAX + 1];     // direction sentinel already stripped
     char    alt[STATUS_ROW_ALT_MAX + 1];       // its short form, if it brought one ("")
+#if defined(WW_HIGH_LOW)
+    bool    own;                               // emery: it takes `alt` only where its own
+                                               // text is cut: the date, Today's high and low
+                                               // (status_text_marks.h status_slot_swap_form).
+                                               // It fills a byte of padding: still 68 B
+#endif
     int8_t  dir;                               // wind sector 0..15, -1 = none
     int8_t  merged_item;                       // the OdItem of the weather alert the slot
                                                // merged (alert_set_merge); -1 none, and

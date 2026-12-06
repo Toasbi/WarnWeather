@@ -37,6 +37,8 @@
     // Today's high and low's short form, its high alone (status-pair.js highAloneForm), and its
     // steps before it (highLowSteps).
     var statusPair = NODE ? require('../../status-bars/domain/status-pair.js') : window.StatusPair;
+    // Whether a slot's text holds one of the pair's marks (watch-text.js hasMark).
+    var watchText = NODE ? require('../layout/watch-text.js') : window.WatchText;
     // Whether the watch prints a slot's value in bold: Bold all values (status-thresholds.js
     // boldAll), for an item with a bold cell (itemKindId).
     var statusThresholds = NODE ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
@@ -436,6 +438,25 @@
     }
 
     /**
+     * The short form a slot brings for the row to swap in, and whether it takes it only where its
+     * own text would be cut, as the watch settles them (status_text_marks.h
+     * status_slot_swap_form, LOCKSTEP: scripts/check-row-swap-lockstep.js holds the two to the
+     * same answers, test/c/row_swap_dump.c's forms). What the slot brought stays; a text slot that
+     * brought none brings its high alone where its text is Today's high and low (status-pair.js
+     * highAloneForm). The date and a text with a mark take theirs only where their own text is
+     * cut (preview-watch.js swapShortForms), so the pair keeps its low wherever its own text fits.
+     * @param {number} kind The slot's kind on the watch (catalog.KINDS, slot-text.js wireKind).
+     * @param {string} text Its text.
+     * @param {string} brought The short form it brought, '' for none: the one the phone bakes
+     *     after catalog.ALT_SEP (the weather condition's code), or the date's shorter format.
+     * @returns {{alt: string, own: boolean}} Its short form, '' for none, and its own bit.
+     */
+    function swapForm(kind, text, brought) {
+        var alt = brought || (kind === catalog.KINDS.TEXT ? statusPair.highAloneForm(text) : '');
+        return {alt: alt, own: kind === catalog.KINDS.LIVE_DATE || watchText.hasMark(text)};
+    }
+
+    /**
      * One bar's three slots as the watch prints them: the item each holds (barCodes), its
      * sample text and whether the wind arrow follows it. The Status bars tab's rows and the
      * Watchface tab's watch (preview-watch.js) both read their slots here.
@@ -452,8 +473,8 @@
      *     setting, e.g. 'statusTopLeft'; alt the short form the text brought after
      *     catalog.ALT_SEP, the date's shorter format (dateShortText) or Today's high and low's
      *     high alone (status-pair.js highAloneForm), '' for none; own whether the slot takes it
-     *     only where its own text is cut, as the date and Today's high and low do
-     *     (preview-watch.js swapShortForms); steps what Today's high and low tries before its
+     *     only where its own text is cut, as the date and Today's high and low do (swapForm
+     *     settles both); steps what Today's high and low tries before its
      *     high alone, widest first (status-pair.js highLowSteps), [] for every other slot;
      *     bold whether the watch prints its text in bold, as
      *     every value with Bold all values on, except on aplite, which draws no bold;
@@ -482,12 +503,14 @@
         take.forEach(function (t, p) { if (t) { texts[p] = wide[p]; } });
         return codes.map(function (c, p) {
             var forms = texts[p].split(catalog.ALT_SEP);
-            var date = c.code === 'date';
-            var high = statusPair.highAloneForm(forms[0]);
+            var item = catalog.byCode(c.code);
+            var kind = item ? slotText.wireKind(c.code, item, st, env) : catalog.KINDS.EMPTY;
+            var form = swapForm(kind, forms[0], c.code === 'date' ? dateShortText(st, env, when, fullDate) : forms[1] || '');
             var icon = slotIcon(c.code, env, st, c.key);
-            return {pos: c.pos, key: c.key, code: c.code, text: forms[0],
-                alt: date ? dateShortText(st, env, when, fullDate) : forms[1] || high, own: date || Boolean(high),
-                steps: high ? statusPair.highLowSteps(forms[0]) : [],
+            return {pos: c.pos, key: c.key, code: c.code, text: forms[0], alt: form.alt, own: form.own,
+                // What the pair tries before its high alone, as the watch's row measures them
+                // (status_row.c swap_in_short_forms): a marked text's, where it brought a short form.
+                steps: form.alt && watchText.hasMark(forms[0]) ? statusPair.highLowSteps(forms[0]) : [],
                 bold: boldAll && statusThresholds.itemKindId(c.code) >= 0,
                 arrow: arrowShown(c.code, forms[0], st, env, SLOT_CAPS[p]), icon: icon,
                 drawing: icon ? slotDrawing(c.code, st, c.key, env) : null,
@@ -730,7 +753,7 @@
     if (PConf && PConf.blocks) { PConf.blocks.register('statusBarsPreview', statusBarsPreview); }
     var api = {statusBarsPreview: statusBarsPreview, barPicture: barPicture, sample: sample, arrowDue: arrowDue,
         arrowShown: arrowShown, calendarShown: calendarShown, barCodes: barCodes, barSlots: barSlots,
-        slotIcon: slotIcon, drawsBatteryGlyph: drawsBatteryGlyph};
+        swapForm: swapForm, slotIcon: slotIcon, drawsBatteryGlyph: drawsBatteryGlyph};
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     // The page: the Watchface tab's watch reads the slots too (preview-watch.js).
     if (typeof window !== 'undefined') { window.PreviewStatusBars = api; }

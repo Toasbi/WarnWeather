@@ -292,6 +292,65 @@ static void high_alone(void) {
     expect("the longest fills the short form's room", (long)longest, STATUS_TEXT_HIGH_MAX);
 }
 
+// The short form each slot brings and its own bit, as status_row.c resolve_slot settles them
+// (status_slot_swap_form): what a slot brought stays; a text slot that brought none brings its
+// high alone where its text is Today's high and low; the date and a text with a mark take theirs
+// only where their own text is cut, any other slot's comes in to make room beside it.
+// scripts/check-row-swap-lockstep.js holds the settings page's copy to the same answers.
+static void swap_forms(void) {
+    static const struct {
+        const char *name;
+        uint8_t kind;
+        const char *text;
+        const char *brought;
+        const char *alt;
+        bool own;
+    } CASES[] = {
+        { "a city: none", SLOT_TEXT, "Berlin", "", "", false },
+        { "a condition: its code, which gives way", SLOT_TEXT, "Partly cloudy", "PCLDY", "PCLDY", false },
+        { "the date: its shorter format, its own", SLOT_LIVE_DATE, "Sep 2026", "Sep", "Sep", true },
+        { "the date with none shorter", SLOT_LIVE_DATE, "Sep", "", "", true },
+        { "the pair: its high alone, its own", SLOT_TEXT, HI "21° | " LO "11°", "", HI "21°", true },
+        { "tomorrow's, the longest", SLOT_TEXT, "»" HI "-12° | " LO "-20°", "", "»" HI "-12°", true },
+        { "a high too long: none", SLOT_TEXT, "»" HI "-12345" LO "1", "", "", true },
+        { "the high alone already: none", SLOT_TEXT, HI "21°", "", "", true },
+        { "a short form brought stays", SLOT_TEXT, HI "21|" LO "11", "PCLDY", "PCLDY", true },
+        { "not a text slot: no high alone", SLOT_PLUGIN_TEXT, HI "21|" LO "11", "", "", true },
+        { "a live reading: none", SLOT_LIVE_STEPS, "6.2k", "", "", false },
+    };
+    for (size_t c = 0; c < sizeof(CASES) / sizeof(CASES[0]); c++) {
+        char alt[STATUS_TEXT_HIGH_MAX + 1];
+        char name[96];
+        snprintf(alt, sizeof(alt), "%s", CASES[c].brought);
+        const bool own = status_slot_swap_form(CASES[c].kind, CASES[c].text, alt, sizeof(alt));
+        snprintf(name, sizeof(name), "%s: its short form", CASES[c].name);
+        expect_str(name, alt, CASES[c].alt);
+        snprintf(name, sizeof(name), "%s: its own bit", CASES[c].name);
+        expect(name, own, CASES[c].own);
+    }
+}
+
+// A bar's slots as status_row.c resolve_slot settles them (status_slot_swap_form): slot i of
+// `kind` showing `text`, which brought `brought` (""), gets its short form's width in the fake
+// font at Gothic 18 into alt_w[i] (-1 for none), and its own bit into `*own`.
+static void settle(int i, uint8_t kind, const char *text, const char *brought, int16_t alt_w[3],
+                   uint8_t *own) {
+    char alt[STATUS_TEXT_HIGH_MAX + 1];
+    snprintf(alt, sizeof(alt), "%s", brought);
+    if (status_slot_swap_form(kind, text, alt, sizeof(alt))) { *own |= (uint8_t)(1u << i); }
+    alt_w[i] = alt[0] != '\0' ? (int16_t)width(alt, 18) : -1;
+}
+
+// A bar whose slots bring no short form but slot i, Today's high and low's `text`, settled as
+// status_row.c resolve_slot settles it: its short form's width into alt_w (-1 for the others), and
+// the bar's own bits returned.
+static uint8_t pair_at(int i, const char *text, int16_t alt_w[3]) {
+    uint8_t own = 0;
+    alt_w[0] = alt_w[1] = alt_w[2] = -1;
+    settle(i, SLOT_TEXT, text, "", alt_w, &own);
+    return own;
+}
+
 // Each piece at the pen the widths before it leave, and where the room ends, the piece past it
 // ends the text: a run cut short, never a triangle cut or a lone '»'. A pair too wide for its room
 // never gets here: the row swapped its high alone in before it laid the bar out (in_a_row).
@@ -337,12 +396,12 @@ static uint8_t swap(int16_t content_w, StatusSlotMeasure m[3], const int16_t alt
     return status_row_swap_short_forms(content_w, m, alt_w, own, p, none, took);
 }
 
-// The high alone the pair brings as its short form (status_text_high_alt, which status_row.c
-// resolve_slot_text fills the slot's with: high_alone) in a row: the row gives it the `own` bit,
-// as the date's (status_row.c swap_in_short_forms), so status_row_swap_short_forms swaps it in
-// only where the pair's own text is cut, and lays the row out again around it. Its place is as
-// wide as the high alone, centred in the middle or against the margin at an edge, with no blank
-// after it for a box or a countdown to span. The fake font as above, at Gothic 18.
+// The high alone the pair brings as its short form (status_text_high_alt) in a row, the slot
+// settled as status_row.c resolve_slot settles it (status_slot_swap_form: settle): it has the
+// `own` bit, as the date's, so status_row_swap_short_forms swaps it in only where the pair's own
+// text is cut, and lays the row out again around it. Its place is as wide as the high alone,
+// centred in the middle or against the margin at an edge, with no blank after it for a box or a
+// countdown to span. The fake font as above, at Gothic 18.
 static void in_a_row(void) {
     const int16_t pair = (int16_t)width(HI "21|" LO "12", 18);
     const int16_t high = (int16_t)width(HI "21", 18);
@@ -354,9 +413,12 @@ static void in_a_row(void) {
     StatusSlotMeasure mid[3] = { { true, 10, 20, 0 }, { true, 10, pair, 0 }, { true, 10, 20, 0 } };
     status_row_layout(138, mid, p);
     expect("the middle pair: cut in the plain row", p[1].text_w < pair, 1);
-    const int16_t mid_alt[3] = { -1, high, -1 };
+    int16_t mid_alt[3];
+    const uint8_t mid_own = pair_at(1, HI "21|" LO "12", mid_alt);
+    expect("the middle pair: its short form, the high alone", mid_alt[1], high);
+    expect("the middle pair: its own bit", mid_own, 2);
     expect("the middle pair: its high alone swaps in",
-           swap(138, mid, mid_alt, 2, p), 2);
+           swap(138, mid, mid_alt, mid_own, p), 2);
     StatusSlotMeasure mid_again[3] = { { true, 10, 20, 0 }, { true, 10, high, 0 },
                                        { true, 10, 20, 0 } };
     status_row_layout(138, mid_again, want);
@@ -369,23 +431,32 @@ static void in_a_row(void) {
     StatusSlotMeasure right[3] = { { true, 10, 90, 0 }, { false, 0, 0, 0 }, { true, 10, pair, 0 } };
     status_row_layout(120, right, p);
     expect("the right pair: cut in the plain row", p[2].text_w < pair, 1);
-    const int16_t right_alt[3] = { -1, -1, high };
+    int16_t right_alt[3];
+    const uint8_t right_own = pair_at(2, HI "21|" LO "12", right_alt);
     expect("the right pair: its high alone swaps in",
-           swap(120, right, right_alt, 4, p), 4);
+           swap(120, right, right_alt, right_own, p), 4);
     expect("the right: its text as wide as the high alone", p[2].text_w, high);
     expect("the right: against the margin", p[2].icon_x + status_group_w(10, high, 0), 120);
 
     // At the left edge beside a middle that is cut, its own text whole: it keeps its low, as the
-    // date keeps its name. Without the `own` bit it would give way, as a condition's name does.
+    // date keeps its name.
     StatusSlotMeasure left[3] = { { true, 10, pair, 0 }, { true, 0, 90, 0 }, { false, 0, 0, 0 } };
-    const int16_t left_alt[3] = { high, -1, -1 };
+    int16_t left_alt[3];
+    const uint8_t left_own = pair_at(0, HI "21|" LO "12", left_alt);
     expect("the left pair, its own text whole: it keeps it",
-           swap(138, left, left_alt, 1, p), 0);
+           swap(138, left, left_alt, left_own, p), 0);
     expect("the left: the whole pair", p[0].text_w, pair);
     expect("the left: the middle cut beside it", p[1].text_w < 90, 1);
-    StatusSlotMeasure no_own[3] = { { true, 10, pair, 0 }, { true, 0, 90, 0 }, { false, 0, 0, 0 } };
-    expect("without the own bit it would give way",
-           swap(138, no_own, left_alt, 0, p), 1);
+    // A weather condition there gives way instead, its own text whole: its code, which has no
+    // `own` bit, makes room for the middle.
+    StatusSlotMeasure cond[3] = { { true, 10, (int16_t)width("Showers", 18), 0 }, { true, 0, 90, 0 },
+                                  { false, 0, 0, 0 } };
+    int16_t cond_alt[3] = { -1, -1, -1 };
+    uint8_t cond_own = 0;
+    settle(0, SLOT_TEXT, "Showers", "SHWRS", cond_alt, &cond_own);
+    expect("a condition: no own bit", cond_own, 0);
+    expect("a condition beside the cut middle gives way",
+           swap(138, cond, cond_alt, cond_own, p), 1);
 }
 
 // Today's high and low's steps in a row (status_short_text.h status_short_step, which status_row.c
@@ -396,8 +467,9 @@ static void in_a_row(void) {
 // Gothic 18: the spaced pair with its units is 81 px, without its spaces 67, without the low's
 // unit too 60, and its high alone 30.
 static void steps_in_a_row(void) {
+    static const char PAIR[] = HI "21° | " LO "11°";
     char text[32];
-    snprintf(text, sizeof(text), "%s", HI "21° | " LO "11°");
+    snprintf(text, sizeof(text), "%s", PAIR);
     const int16_t pair = (int16_t)width(text, 18);
     const int16_t high = (int16_t)width(HI "21°", 18);
     int16_t steps[3][STATUS_ROW_STEPS] = { { -1, -1 }, { -1, -1 }, { -1, -1 } };
@@ -410,7 +482,9 @@ static void steps_in_a_row(void) {
     expect("without its spaces", steps[1][0], 67);
     expect("without the low's unit too", steps[1][1], 60);
     expect("its high alone", high, 30);
-    const int16_t alt[3] = { -1, high, -1 };
+    int16_t alt[3];
+    const uint8_t own = pair_at(1, PAIR, alt);
+    expect("its short form, the high alone", alt[1], high);
     StatusSlotPlace p[3];
     StatusSlotPlace want[3];
     uint8_t took[3];
@@ -431,7 +505,7 @@ static void steps_in_a_row(void) {
         status_row_layout(cw, m, p);
         snprintf(name, sizeof(name), "%s: the room", MID[c].name);
         expect(name, p[1].text_w, MID[c].room < pair ? MID[c].room : pair);
-        const uint8_t swapped = status_row_swap_short_forms(cw, m, alt, 2, p, steps, took);
+        const uint8_t swapped = status_row_swap_short_forms(cw, m, alt, own, p, steps, took);
         snprintf(name, sizeof(name), "%s: swapped", MID[c].name);
         expect(name, swapped, MID[c].swapped);
         snprintf(name, sizeof(name), "%s: the step taken", MID[c].name);
@@ -451,22 +525,27 @@ static void steps_in_a_row(void) {
 
     // At the right edge, beside a wider left edge that brought no short form: the two share the
     // row, and the pair's room holds its second step.
-    const int16_t right_alt[3] = { -1, -1, high };
+    int16_t right_alt[3];
+    const uint8_t right_own = pair_at(2, PAIR, right_alt);
     int16_t right_steps[3][STATUS_ROW_STEPS] = { { -1, -1 }, { -1, -1 },
                                                  { steps[1][0], steps[1][1] } };
     StatusSlotMeasure right[3] = { { true, 10, 90, 0 }, { false, 0, 0, 0 }, { true, 10, pair, 0 } };
-    expect("the right pair: no swap", status_row_swap_short_forms(156, right, right_alt, 4, p,
-                                                                   right_steps, took), 0);
+    expect("the right pair: no swap", status_row_swap_short_forms(156, right, right_alt, right_own,
+                                                                   p, right_steps, took), 0);
     expect("the right pair: its second step", took[2], 2);
     expect("the right: whole", p[2].text_w, steps[1][1]);
     expect("the right: against the margin", p[2].icon_x + status_group_w(10, steps[1][1], 0), 156);
 
     // Beside a wider weather condition at the left edge, which gives way first: its short form
     // makes the pair's room, and the pair keeps its text whole.
-    const int16_t cond_alt[3] = { 30, -1, high };
-    StatusSlotMeasure cond[3] = { { true, 10, 90, 0 }, { false, 0, 0, 0 }, { true, 10, pair, 0 } };
-    expect("beside a condition: it gives way", status_row_swap_short_forms(156, cond, cond_alt, 4,
-                                                                           p, right_steps, took), 1);
+    int16_t cond_alt[3];
+    uint8_t cond_own = pair_at(2, PAIR, cond_alt);
+    settle(0, SLOT_TEXT, "Partly cloudy", "PCLDY", cond_alt, &cond_own);
+    StatusSlotMeasure cond[3] = { { true, 10, (int16_t)width("Partly cloudy", 18), 0 },
+                                  { false, 0, 0, 0 }, { true, 10, pair, 0 } };
+    expect("beside a condition: it gives way", status_row_swap_short_forms(156, cond, cond_alt,
+                                                                           cond_own, p, right_steps,
+                                                                           took), 1);
     expect("beside a condition: no step taken", took[2], 0);
     expect("beside a condition: the whole pair", p[2].text_w, pair);
 }
@@ -477,6 +556,7 @@ int main(void) {
     geometry();
     widths();
     high_alone();
+    swap_forms();
     drawing();
     in_a_row();
     steps_in_a_row();

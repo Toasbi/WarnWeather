@@ -11,9 +11,18 @@
 // <swapped> the slots that swapped, bit i for slot i; a place "<x>,<text_w>" for a slot that
 // shows, x its group's left edge, or "-" for one that doesn't. Built as emery has it, a slot
 // also carries its steps' text widths, ",<step_w>,<step_w>" (-1 past the last), and <swapped>
-// is followed by the step each slot took, "<took>,<took>,<took>" (0 none).
+// is followed by the step each slot took, "<took>,<took>,<took>" (0 none). Emery's dump starts
+// with the slots its sweep stands for, as status_row.c resolve_slot settles them
+// (status_text_marks.h status_slot_swap_form), a line each:
+//   "form <kind> <text> <brought> <alt> <own>"
+// each text in hex ("-" for none): the short form the slot brought and the one it brings, which
+// the settings page's copy (preview-status-bars.js swapForm) must settle the same way, own bit
+// and all.
 #include <stdio.h>
 #include "c/appendix/status_row_layout.h"
+#if defined(WW_HIGH_LOW)
+#include "c/appendix/status_text_marks.h"
+#endif
 
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
@@ -22,19 +31,48 @@ static const int16_t ICONS[] = { 0, 10 };
 static const int16_t TEXTS[] = { 0, 30, 90 };
 static const int16_t SUFFIXES[] = { 0, 6 };
 #if defined(WW_HIGH_LOW)
-// The short form a slot brought: none, one, or one it takes only where its own text is cut;
-// emery: that one after two steps or after one, as Today's high and low brings them.
-static const int16_t ALTS[] = { -1, 20, 20, 20, 20 };
-static const uint8_t OWNS[] = { 0, 0, 1, 1, 1 };
+#define HI "\x11"
+#define LO "\x12"
+// The slots, settled as the row settles them. The sweep's short forms are the first five's: none,
+// one, or one it takes only where its own text is cut; emery: that one after two steps or after
+// one, as Today's high and low brings them.
+static const struct {
+    uint8_t kind;
+    const char *text;
+    const char *brought;
+} FORMS[] = {
+    { SLOT_TEXT, "Berlin", "" },
+    { SLOT_TEXT, "Partly cloudy", "PCLDY" },
+    { SLOT_LIVE_DATE, "Sep 2026", "Sep" },
+    { SLOT_TEXT, HI "21\xC2\xB0 | " LO "11\xC2\xB0", "" },
+    { SLOT_TEXT, HI "21|" LO "11\xC2\xB0", "" },
+    // The rest the sweep doesn't take: each is settled and printed all the same.
+    { SLOT_LIVE_DATE, "Sep", "" },
+    { SLOT_TEXT, "\xC2\xBB" HI "-12\xC2\xB0 | " LO "-20\xC2\xB0", "" },
+    { SLOT_TEXT, "\xC2\xBB" HI "-12345" LO "1", "" },
+    { SLOT_TEXT, HI "21\xC2\xB0", "" },
+    { SLOT_TEXT, "12" LO, "" },
+    { SLOT_TEXT, HI "21|" LO "11", "PCLDY" },
+    { SLOT_PLUGIN_TEXT, HI "21|" LO "11", "" },
+    { SLOT_LIVE_STEPS, "6.2k", "" },
+    { SLOT_EMPTY, "", "" },
+};
+// The text widths of the short forms and steps the sweep's slots bring: their measures, not their
+// texts'.
+#define ALT_W 20
 static const int16_t STEPS[][STATUS_ROW_STEPS] = {
     { -1, -1 }, { -1, -1 }, { -1, -1 }, { 80, 50 }, { 25, -1 },
 };
+#define FORM_OPTIONS COUNT(STEPS)
+static int16_t ALTS[FORM_OPTIONS];
+static uint8_t OWNS[FORM_OPTIONS];
 #else
 // The short form a slot brought: none, one, or one it takes only where its own text is cut.
 static const int16_t ALTS[] = { -1, 20, 20 };
 static const uint8_t OWNS[] = { 0, 0, 1 };
+#define FORM_OPTIONS COUNT(ALTS)
 #endif
-#define OPTIONS (1 + COUNT(ICONS) * COUNT(TEXTS) * COUNT(SUFFIXES) * COUNT(ALTS))
+#define OPTIONS (1 + COUNT(ICONS) * COUNT(TEXTS) * COUNT(SUFFIXES) * FORM_OPTIONS)
 
 // Option `o` of a slot: 0 empty, else one of the measures above; `a` which short form.
 static void option(int o, StatusSlotMeasure *m, int *a) {
@@ -42,8 +80,8 @@ static void option(int o, StatusSlotMeasure *m, int *a) {
     *a = 0;
     if (o == 0) { return; }
     o--;
-    *a = o % COUNT(ALTS);
-    o /= COUNT(ALTS);
+    *a = o % FORM_OPTIONS;
+    o /= FORM_OPTIONS;
     int s = o % COUNT(SUFFIXES);
     o /= COUNT(SUFFIXES);
     int t = o % COUNT(TEXTS);
@@ -51,7 +89,41 @@ static void option(int o, StatusSlotMeasure *m, int *a) {
     *m = (StatusSlotMeasure) { true, ICONS[o], TEXTS[t], SUFFIXES[s] };
 }
 
+#if defined(WW_HIGH_LOW)
+// " <text in hex>", or " -" for none.
+static void print_hex(const char *text) {
+    printf(" ");
+    if (text[0] == '\0') {
+        printf("-");
+        return;
+    }
+    for (const unsigned char *p = (const unsigned char *)text; *p; p++) { printf("%02x", *p); }
+}
+
+// Each slot settled as status_row.c resolve_slot settles it, a "form" line each, and the sweep's
+// short forms and own bits from the first FORM_OPTIONS of them.
+static void settle_forms(void) {
+    for (int f = 0; f < COUNT(FORMS); f++) {
+        char alt[STATUS_TEXT_HIGH_MAX + 1];
+        snprintf(alt, sizeof(alt), "%s", FORMS[f].brought);
+        const bool own = status_slot_swap_form(FORMS[f].kind, FORMS[f].text, alt, sizeof(alt));
+        printf("form %u", (unsigned)FORMS[f].kind);
+        print_hex(FORMS[f].text);
+        print_hex(FORMS[f].brought);
+        print_hex(alt);
+        printf(" %u\n", (unsigned)own);
+        if (f < FORM_OPTIONS) {
+            ALTS[f] = alt[0] != '\0' ? ALT_W : -1;
+            OWNS[f] = own;
+        }
+    }
+}
+#endif
+
 int main(void) {
+#if defined(WW_HIGH_LOW)
+    settle_forms();
+#endif
     for (int w = 0; w < COUNT(WIDTHS); w++) {
         for (int o = 0; o < OPTIONS * OPTIONS * OPTIONS; o++) {
             StatusSlotMeasure m[3];

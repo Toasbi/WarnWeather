@@ -165,8 +165,8 @@ static inline size_t status_text_high_len(const char *text) {
 
 // The short form Today's high and low brings: its high alone (status_text_high_len), copied into
 // `alt` (`cap` bytes, its NUL included) where the text holds more than that and it fits. False,
-// `alt` left as it was, for any other text. status_row.c resolve_slot_text fills a slot's short
-// form with it, so a pair too wide for its room shows the widest of its steps its room holds
+// `alt` left as it was, for any other text. status_slot_swap_form fills a slot's short form with
+// it, so a pair too wide for its room shows the widest of its steps its room holds
 // (status_short_text.h status_short_step), else its high alone, never a cut separator or a cut
 // low: the row swaps it in before it lays the bar out, only where the pair's own text would be
 // cut (status_row_layout.h status_row_swap_short_forms, `own`, as the date's) and its room holds
@@ -178,4 +178,20 @@ static inline bool status_text_high_alt(const char *text, char *alt, size_t cap)
     for (size_t i = 0; i < n; i++) { alt[i] = text[i]; }
     alt[n] = '\0';
     return true;
+}
+
+// The short form a slot of `kind` showing `text` brings for the row to swap in, and whether it
+// takes it only where its own text would be cut. `alt` (`cap` bytes) comes in holding the one the
+// slot brought, "" for none: the short form the phone baked after STATUS_TEXT_ALT_SEP (the weather
+// condition's "PCLDY") or the date's (format_status_date). A text slot that brought none brings
+// its high alone where its text is Today's high and low (status_text_high_alt). Returns its `own`
+// bit (status_row_layout.h status_row_swap_short_forms): set for the date and for a text with a
+// mark, so the pair keeps its low wherever its own text fits; any other slot's short form also
+// comes in to make room for the texts beside it. status_row.c resolve_slot settles every slot with
+// it, the host tests and test/c/row_swap_dump.c call it as the row does, and the dump holds the
+// settings page's copy to it (scripts/check-row-swap-lockstep.js).
+// LOCKSTEP: src/pkjs/page/status-bars/preview-status-bars.js swapForm.
+static inline bool status_slot_swap_form(uint8_t kind, const char *text, char *alt, size_t cap) {
+    if (kind == SLOT_TEXT && alt[0] == '\0') { status_text_high_alt(text, alt, cap); }
+    return kind == SLOT_LIVE_DATE || status_text_has_mark(text);
 }

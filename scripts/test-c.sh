@@ -258,7 +258,9 @@ build/host/graph_style_test
 cc $CFLAGS test/c/status_row_layout_test.c src/c/appendix/status_row_layout.c -o build/host/status_row_layout_test
 # The row layout with the short forms swapped in, over a sweep of slots, checked against the
 # settings page's copy (scripts/check-row-swap-lockstep.js). Again as emery has it (WW_HIGH_LOW),
-# where Today's high and low tries its steps before its short form.
+# where Today's high and low tries its steps before its short form, and where the dump first
+# settles each slot's short form and own bit as the row does (status_slot_swap_form), which the
+# page must settle the same way.
 cc $CFLAGS test/c/row_swap_dump.c src/c/appendix/status_row_layout.c -o build/host/row_swap_dump
 build/host/row_swap_dump > build/host/row_swap.txt
 node scripts/check-row-swap-lockstep.js build/host/row_swap.txt

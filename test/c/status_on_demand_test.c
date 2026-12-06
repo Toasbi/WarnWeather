@@ -232,11 +232,12 @@ static void takes(void) {
 #define HI "\x11"
 #define LO "\x12"
 
-// Slot `s` holding Today's high and low's `text`, with the short form status_row.c
-// resolve_slot_text gives it: its high alone (status_text_marks.h status_text_high_alt).
+// Slot `s` holding Today's high and low's `text`, settled as status_row.c resolve_slot settles
+// it (status_text_marks.h status_slot_swap_form): its high alone as its short form, and its own
+// bit.
 static void high_low_slot(StatusRowSlot *s, const char *text) {
     slot(s, SLOT_TEXT, STATUS_ICON_TEMP, text);
-    status_text_high_alt(s->text, s->alt, sizeof(s->alt));
+    s->own = status_slot_swap_form(s->slot.kind, s->text, s->alt, sizeof(s->alt));
 }
 
 // The city on the left, nothing in the middle, Today's high and low ("▲21 | ▼11", spaced) on the
@@ -261,6 +262,7 @@ static void high_and_low(void) {
     StatusRowSlot s;
     high_low_slot(&s, HI "21 | " LO "11");
     expect_str("its short form: the high alone", s.alt, HI "21");
+    expect("its own bit: it keeps its low wherever its own text fits", s.own, 1);
     StatusSlotMeasure m = full(&s, ICON_W);
     OdSlotIn in = family_of(&s, &m, false);
     expect("high low: two members", in.n, 3);

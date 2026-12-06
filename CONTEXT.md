@@ -432,7 +432,8 @@ form is a bare day. Today's high and low's is its high alone ("▲21"), which th
 the pair (`status_text_marks.h` status_text_high_alt). The row swaps a short form in before it
 cuts a text with an ellipsis (`status_row_layout.h` status_row_swap_short_forms): a side slot's
 condition gives way as soon as any text in its row is cut, while the date and the pair give way
-only where their own text is cut, so a side slot's date keeps its width as every side slot does;
+only where their own text is cut (`status_text_marks.h` status_slot_swap_form settles each slot's
+short form and which way it gives way), so a side slot's date keeps its width as every side slot does;
 the pair tries its steps first, and takes its high alone only where its room holds none.
 On demand takes the short form as the slot's first short member, and the pair's as its last,
 after the pair without its spaces or its last unit (`status_short_text.h`); the settings page's
