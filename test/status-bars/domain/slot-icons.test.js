@@ -94,6 +94,23 @@ test('pickOf: the id of the icon picked, on a watch that draws it; nothing for D
   assert.equal(slotIcons.pickOf('temp', null, basalt), null, 'no settings');
 });
 
+test('None: the pick of no drawing, id 0, for every item with an Icon row on a watch that draws picks', () => {
+  assert.equal(slotIcons.NONE, '__none');
+  assert.ok(!Object.prototype.hasOwnProperty.call(ICON_FORMS, slotIcons.NONE) && !slotIcons.names().includes(slotIcons.NONE),
+    'no icon\'s name');
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => PICKABLE.forEach((code) => {
+    assert.equal(slotIcons.pickOf(code, { [code + 'SlotIcon']: slotIcons.NONE }, env(p)), I.NONE, p + ': ' + code);
+  }));
+  const S = { tempSlotIcon: slotIcons.NONE, stepsSlotIcon: slotIcons.NONE };
+  assert.equal(slotIcons.pickOf('temp', S, env('aplite')), null, 'aplite: none');
+  assert.equal(slotIcons.pickOf('steps', S, platform.computeEnv(null)), null, 'an unknown watch: none');
+  assert.equal(slotIcons.pickOf('condition', { conditionSlotIcon: slotIcons.NONE }, env('basalt')), null,
+    'an item without an Icon row');
+  // A text slot's kind byte is the drawn bit alone, its icon byte its own; a live slot's icon byte 0.
+  assert.deepEqual(slotIcons.packed(K.TEXT, I.TEMP, I.NONE), { kind: catalog.KIND_DRAWN, icon: I.TEMP });
+  assert.deepEqual(slotIcons.packed(K.LIVE_STEPS, I.STEPS, I.NONE), { kind: K.LIVE_STEPS, icon: I.NONE });
+});
+
 test('packed: a text slot\'s pick rides its kind byte, a live slot\'s its icon byte', () => {
   assert.deepEqual(slotIcons.packed(K.TEXT, I.TEMP, I.COND_RAIN), { kind: catalog.KIND_DRAWN | I.COND_RAIN, icon: I.TEMP });
   assert.deepEqual(slotIcons.packed(K.LIVE_STEPS, I.STEPS, I.HR), { kind: K.LIVE_STEPS, icon: I.HR });
@@ -137,6 +154,32 @@ test('the bake packs each slot of an item with its pick, at no byte, and every w
     const slots = watchBar({ statusTopLeft: 'temp', tempSlotIcon: 'rain' }, p);
     assert.deepEqual([slots[0].kind, slots[0].icon], [K.TEXT, I.TEMP], what + ': the item\'s own');
   });
+});
+
+test('the bake packs a slot on None with no drawing, at no byte, with its text as on Default', () => {
+  const NONE = slotIcons.NONE;
+  const S = { statusTopLeft: 'temp', statusTopMid: 'steps', statusTopRight: 'pressure', tempSlotIcon: NONE,
+    stepsSlotIcon: NONE, pressureSlotIcon: NONE };
+  const plainS = Object.assign({}, S, { tempSlotIcon: '', stepsSlotIcon: '', pressureSlotIcon: '' });
+  const line = (settings, p) => {
+    const payload = { CITY: 'Berlin' };
+    statusLines.buildStatusLines(payload, settings, { platform: p }, new Date(2026, 11, 5, 12, 0));
+    return payload[catalog.lineById('top').wireKey];
+  };
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+    const slots = watchBar(S, p);
+    assert.deepEqual(slots.map((s) => [s.kind, s.icon]), [[catalog.KIND_DRAWN, I.TEMP], [K.LIVE_STEPS, I.NONE],
+      [catalog.KIND_DRAWN, I.PRESSURE]], p + ': a text slot keeps its own id, a live slot its kind');
+    assert.deepEqual(slots.map((s) => s.text), watchBar(plainS, p).map((s) => s.text), p + ': the same text');
+    assert.equal(line(S, p).length, line(plainS, p).length, p + ': no byte more');
+  });
+  [['aplite', 'aplite'], [null, 'a watch that didn\'t say']].forEach(([p, what]) => {
+    const slots = watchBar({ statusTopLeft: 'temp', tempSlotIcon: NONE }, p);
+    assert.deepEqual([slots[0].kind, slots[0].icon], [K.TEXT, I.TEMP], what + ': the item\'s own');
+  });
+  // Heart rate, a live slot, on the Pebble Time 2.
+  const hr = watchBar({ statusTopRight: 'hr', hrSlotIcon: NONE }, 'emery')[2];
+  assert.deepEqual([hr.kind, hr.icon], [K.LIVE_HR, I.NONE]);
 });
 
 test('a pick keeps what the slot is: its own id stays in the icon byte the watch reads it by', () => {

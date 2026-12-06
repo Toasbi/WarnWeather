@@ -23,13 +23,13 @@
 // numbers the Pebble app gives them.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings
-// page (scripts/build-config-page.js APP_FILES, after plugin-values.js and status-slot-icons.js,
-// which it binds while its body runs; window.PluginValuePage). userData is the page global
-// INJECTED_USERDATA, read at call time (Node tests set global.INJECTED_USERDATA). The time since
-// the read is the Weather tab's (weather-tab-readouts.js agoText), read at call time too: that
-// file loads later. The Icon row's pictures draw the icons' outlines (status-slot-icons.js
-// outlineOfIcon), as the Status bars tab's rows do; the bars' pictures of the watch draw the
-// watch's own drawings of them (preview-status-bars.js, from barIcon).
+// page (scripts/build-config-page.js APP_FILES, after plugin-values.js, slot-icons.js and
+// status-slot-icons.js, which it binds while its body runs; window.PluginValuePage). userData is
+// the page global INJECTED_USERDATA, read at call time (Node tests set global.INJECTED_USERDATA).
+// The time since the read is the Weather tab's (weather-tab-readouts.js agoText), read at call
+// time too: that file loads later. The Icon row's pictures draw the icons' outlines
+// (status-slot-icons.js outlineOfIcon), as the Status bars tab's rows do; the bars' pictures of
+// the watch draw the watch's own drawings of them (preview-status-bars.js, from barIcon).
 //
 // The icons that turn on and off with a value, and the Icon look that shows one alone, are
 // offered only where one of the slot's values is one the phone lists as on or off
@@ -81,6 +81,8 @@
     var batteryDays = node ? require('../../status-bars/domain/battery-days.js') : window.BatteryDays;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var slotIcons = node ? require('./status-slot-icons.js') : window.StatusSlotIcons;
+    // The status slots' Icon picks: the None this Icon row offers too (NO_ICON).
+    var iconPicks = node ? require('../../status-bars/domain/slot-icons.js') : window.SlotIcons;
     var knownValues = node ? require('../../status-bars/domain/known-values.js') : window.KnownValues;
     var pluginSlots = node ? require('../../status-bars/domain/plugin-value-slots.js') : window.PluginValueSlots;
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
@@ -129,8 +131,9 @@
         {label: 'Sun and moon', value: '__hdr_sky', first: 'dawn'},
         {label: 'Health', value: '__hdr_health', first: 'steps'}];
     // The Icon row's first choice, no icon at all: it turns the Look to Text (iconPicked), so the
-    // Icon row never holds it.
-    var NO_ICON = '__none';
+    // Icon row never holds it. The status slots' Icon rows offer None under the same value, which
+    // they store as the pick (slot-icons.js NONE).
+    var NO_ICON = iconPicks.NONE;
     // The name of the entry a value holds where neither the plugin nor the value names it: as a
     // row of its own, and inside a sentence or a chip (entryName).
     var HELD_LABEL = 'Your selection';

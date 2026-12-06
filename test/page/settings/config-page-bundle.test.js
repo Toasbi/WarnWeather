@@ -177,9 +177,10 @@ test('the plugin values WarnWeather knows reach the page ahead of the Plugin val
 });
 
 // The status slots' Icon picks (window.SlotIcons) bind StatusLineCatalog and PluginValues while their
-// body runs, and preview-status-bars.js and the Icon rows' file (window.SlotIconPage, which binds
-// PluginValuePage) bind them while theirs do: out of order, or missing, the Status bars tab throws on
-// a real phone, or the Icon rows list nothing, while Node (require()) passes.
+// body runs, and the Plugin value's dialog (its None), preview-status-bars.js and the Icon rows' file
+// (window.SlotIconPage, which binds PluginValuePage) bind them while theirs do: out of order, or
+// missing, the Status bars tab throws on a real phone, or the Icon rows list nothing, while Node
+// (require()) passes.
 test('the status slots\' Icon picks reach the page after the Plugin value\'s rules, the Icon rows after its dialog', () => {
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => {
@@ -192,6 +193,8 @@ test('the status slots\' Icon picks reach the page after the Plugin value\'s rul
   'slot-icons.js must follow the catalog and plugin-values.js');
   assert.ok(idx('status-bars/domain/slot-icons.js') < idx('page/status-bars/preview-status-bars.js'),
     'slot-icons.js must precede preview-status-bars.js');
+  assert.ok(idx('status-bars/domain/slot-icons.js') < idx('page/status-bars/plugin-value-page.js'),
+    'slot-icons.js must precede plugin-value-page.js, whose None is its NONE');
   assert.ok(idx('status-bars/domain/slot-icons.js') < idx('page/status-bars/slot-icon-page.js')
     && idx('page/status-bars/plugin-value-page.js') < idx('page/status-bars/slot-icon-page.js'),
   'slot-icon-page.js must follow slot-icons.js and plugin-value-page.js');
