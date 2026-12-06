@@ -201,7 +201,7 @@ const SCENES = [
       // Clock directly under the calendar, weather status row between clock and
       // graph (user call, matches the real-watch photo): cal → clock → status → graph.
       swapClockStatus: true,
-      statusBoldAll: 'all',
+      statusBoldAll: true,
       statusForecastLeft: 'temp', statusForecastMid: 'city', statusForecastRight: 'aqi',
       tempSlotDisplay: 'both',
       // Base = the 144px platforms (aplite/basalt/flint): the bold date needs narrow

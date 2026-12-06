@@ -64,6 +64,14 @@ test('a badge relabels the Edit button, which keeps the one plain look', () => {
   assert.match(odd, /class="thr-btn" data-edit-sheet/);
 });
 
+test('a badge that waits puts a spinner in the Edit button\'s place, which can\'t be pressed', () => {
+  const item = { type: 'select', messageKey: 'pick', label: 'Pick', options: [['Ok', 'ok']] };
+  const row = E.renderRow(item, { value: 'ok', editSheet: 's', editBadge: { waits: 'Edit, loading <it>' } });
+  assert.ok(row.indexOf('<button type="button" class="thr-btn wait" disabled aria-busy="true" '
+    + 'aria-label="Edit, loading &lt;it&gt;"><span class="spin" aria-hidden="true"></span></button>') !== -1, row);
+  assert.equal(row.indexOf('data-edit-sheet'), -1, 'nothing to open while it waits');
+});
+
 test('textFrom: the derived note, the static text on null, nothing at all on \'\'', () => {
   const live = E.renderBody(SCHEMA, 'a', cxFor({ pick: 'ok', key: '', after: false }));
   assert.match(live, /<div class="static join info"><div class="info-box">Derived & live<\/div><\/div>/,
@@ -143,4 +151,21 @@ test('renderConfirmModal: the title in the sheet header, the sentence, the fix f
   const bare = E.renderConfirmModal({ title: 'T', confirmLabel: 'Keep going' });
   assert.doesNotMatch(bare, /data-confirm="action"|cfm-body/, 'no fix offered, no sentence: neither renders');
   assert.match(bare, /data-confirm="save">Keep going<\/button>/);
+});
+
+test('a page module marks the tabs that hold what it is about: the same dot, its note, never the Save dialog', () => {
+  E.hooks.onTabDots(function (ctx) {
+    return ctx.S.markB ? { b: '1 warning', a: ctx.tabOf('fixSheet') === 'a' ? '2 warnings' : '' } : {};
+  });
+  E.hooks.onTabDots(function (ctx) { return ctx.S.markB ? { b: 'later note' } : null; });
+  const marked = cxFor({ pick: 'ok', pickB: 'ok', hideB: false, markB: true });
+  assert.equal(E.renderTabBar(SCHEMA, 'a', marked), '<button class="tab on" data-tab="a" type="button" aria-current="page"'
+    + ' aria-label="Alpha (2 warnings)"><span class="tab-lbl">Alpha<span class="tab-dot solo" aria-hidden="true"></span>'
+    + '</span></button><button class="tab" data-tab="b" type="button" aria-label="Beta (1 warning)"><span class="tab-lbl">'
+    + 'Beta<span class="tab-dot solo" aria-hidden="true"></span></span></button>',
+  'tabOf names the tab whose sections hold a dialog; the first note given for a tab wins');
+  assert.match(E.renderTabBar(SCHEMA, 'a', cxFor({ pick: 'bad', pickB: 'ok', hideB: false, markB: true })),
+    /aria-label="Alpha \(Needs a fix\)"/, 'an attention row\'s note first');
+  assert.equal(E.findAttention(SCHEMA, marked), null, 'a mark is no attention: Save saves at once');
+  assert.doesNotMatch(E.renderTabBar(SCHEMA, 'a', cxFor({ pick: 'ok', pickB: 'ok', hideB: false })), /tab-dot/);
 });

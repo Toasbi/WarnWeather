@@ -52,10 +52,18 @@ if (typeof require !== 'undefined') {
         ? require('../weather/condition-icons.js') : window.ConditionIcons;
     // The weather condition slot's vocabulary, for its list of every condition.
     var conditionLib = (typeof require !== 'undefined') ? require('../../weather/domain/condition.js') : window.Condition;
-    // The slots' looks as the bake reads them (slot-text.js, concatenated ahead of this file):
-    // the watch battery's, whose Icon look badges no bold.
+    // The slots' texts as the bake writes them (slot-text.js, concatenated ahead of this file):
+    // the Moon phase's names.
     var slotText = (typeof require !== 'undefined')
         ? require('../../status-bars/domain/slot-text.js') : window.SlotText;
+    // The Plugin value's dialogs (plugin-value-page.js, concatenated ahead of this file): while
+    // the page asks the phone for its plugins, the slot's Edit button waits.
+    var pluginValuePage = (typeof require !== 'undefined')
+        ? require('../status-bars/plugin-value-page.js') : window.PluginValuePage;
+    // The Moon phase's pictures (status-slot-icons.js outlineOfIcon, concatenated ahead of this
+    // file), which its dialog's list of every phase draws.
+    var slotIcons = (typeof require !== 'undefined')
+        ? require('../status-bars/status-slot-icons.js') : window.StatusSlotIcons;
     // The graph-colour vocabulary (key names, per-scope roles, the built-in table) —
     // the same module the watch's wire is packed from, so the row badges below preview
     // exactly what the graph draws. Same dual-context rule as the preview blocks:
@@ -85,8 +93,9 @@ if (typeof require !== 'undefined') {
     var thresholds = (typeof require !== 'undefined')
         ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
     // The On demand contract (on-demand.js): its bars, sides and side-list keys (BARS,
-    // SIDES, itemsKey), which name the eight lists both resets restore (onDemandListKeys)
-    // — the phone's own reading, concatenated ahead of this file.
+    // SIDES, itemsKey), which name every bar's side lists the Status bars reset restores
+    // (onDemandListKeys), and its DEFAULTS, which the Alerts tab's reset restores — the phone's own
+    // reading, concatenated ahead of this file.
     var onDemand = (typeof require !== 'undefined')
         ? require('../../status-bars/domain/on-demand.js') : window.OnDemand;
 
@@ -159,33 +168,42 @@ if (typeof require !== 'undefined') {
     // for the slot's CURRENT value, when that value is a threshold kind, whatever its Look
     // (the Look is the dialog's first row). The catalog's slot codes and the threshold
     // contract's KINDS codes are the same vocabulary ('wind', 'aqi', 'steps', ...), so the
-    // contract IS the mapping — no hand-copied list to drift. The phone battery's dialog is
-    // its slot's own, since its Look is (status-line-catalog.js phoneBatterySheet): a dialog
-    // is told nothing of the slot that opened it, but this resolver is. The Plugin value has
-    // no threshold kind and a dialog all the same, its source (plugin-value-schema.js). env
-    // gate mirrors the sheets' own showWhen (aplite compiles the highlight out).
+    // contract IS the mapping — no hand-copied list to drift; the sun slots worked out on the
+    // phone open the Sunrise/sunset slot's, whose kind they take. An item with a dialog of its
+    // own opens that (status-line-catalog.js editSheet): the Moon phase's, and the phone
+    // battery's and the Plugin value's, which are their slot's own since their Look and source
+    // are: a dialog is told nothing of the slot that opened it, but this resolver is. env gate
+    // mirrors the sheets' own showWhen (aplite compiles the highlight out). A kind with nothing
+    // to set has no dialog (NO_DIALOG), so its slot has no Edit button.
+    // NO_DIALOG: the slot kinds whose dialog would have no row, so schema.js builds none: Calendar
+    // week, whose dialog held its Bold alone until Bold became one setting (Bold values, on the
+    // Watchface tab). ICON_ONLY: the kinds whose dialog holds its Icon row alone (Heart rate), so
+    // it has one only on a watch that draws a slot's Icon pick (env.slotIcons). A goal kind's dialog
+    // (the contract's goal kinds) holds its Goals while Health shows on a screen (healthMode,
+    // schema-gates.js HEALTH_SLOT_WHEN) and its Icon row where the watch draws a pick, so it has
+    // none while neither does: on a watch that didn't say what it is, until a Save shows Health.
+    var NO_DIALOG = {week: true};
+    var ICON_ONLY = {hr: true};
     PConf.sheetResolvers.register('statusSlotEditSheet', function (S, env, args) {
         var code = S[args.messageKey];
-        if (code === 'pluginValue') { return env && env.thresholds ? 'threshPluginValue' : null; }
         var kind = slotKindIndex(env, code);
-        if (kind === -1) { return null; }
-        if (code === 'phoneBattery') { return statusLineCatalog.phoneBatterySheet(args.messageKey); }
-        return 'thresh' + thresholds.KINDS[kind].key;
+        if (kind === -1 || NO_DIALOG[code] === true || (ICON_ONLY[code] === true && !env.slotIcons)
+                || (thresholds.KINDS[kind].goal === true && !env.slotIcons && S.healthMode === 'off')) {
+            return null;
+        }
+        return statusLineCatalog.editSheet(code, args.messageKey) || 'thresh' + thresholds.KINDS[kind].key;
     });
 
     /**
-     * The threshold kind a slot's item opens a dialog for: the contract's index of its code,
+     * The threshold kind a slot's item opens a dialog for: the contract's index of the kind its
+     * slot takes (thresholds.itemKindId: the sun and moon slots take the Sunrise/sunset slot's),
      * -1 for an item without one and on a watch without dialogs (aplite).
      * @param {Object} env Platform env.
      * @param {*} code The slot's item code.
      * @returns {number} Index into thresholds.KINDS, or -1.
      */
     function slotKindIndex(env, code) {
-        if (!env || !env.thresholds) { return -1; }
-        for (var i = 0; i < thresholds.KINDS.length; i++) {
-            if (thresholds.KINDS[i].code === code) { return i; }
-        }
-        return -1;
+        return env && env.thresholds ? thresholds.itemKindId(code) : -1;
     }
 
     // --- threshold sliders (the per-slot edit sheets' controls) ------------------
@@ -486,16 +504,15 @@ if (typeof require !== 'undefined') {
         // colour's default is unset, which the pickers and zones already show as
         // what the watch draws (thresholdDisplayColor), and the next open's heal
         // stores. A weather kind's highlight switch is NOT in this group — it is
-        // the slot sheet's Highlight row — so its levels reset leaves it alone, as
-        // it leaves Bold.
+        // the slot sheet's Highlight row — so its levels reset leaves it alone.
         var keys = ['Warn', 'Danger', 'Max', 'WarnColor', 'DangerColor', 'WarnLook'];
         if (goal) { keys.unshift('On'); }
         for (var d = 0; d < keys.length; d++) {
             S['thresh' + stem + keys[d]] = defaultOf('thresh' + stem + keys[d]);
         }
         // The first-run wizard's defaults-policy table has no row for any of these
-        // keys (its threshold rows are Bold modes and a weather kind's highlight
-        // switch, both outside this group), so the schema defaults ARE the
+        // keys (its one threshold row is a weather kind's highlight switch, outside
+        // this group), so the schema defaults ARE the
         // out-of-box state and nothing else lands here.
         return true;
     };
@@ -642,33 +659,34 @@ if (typeof require !== 'undefined') {
         return {label: 'Edit', ariaNote: hex, chip: hex};
     });
 
-    // Reset-to-defaults for every status bar (the "Reset status bars to defaults" link
-    // row in the Status bars tab's All status bars card — schema-gates.js linkRow): every slot
-    // of the Watch, Forecast, Health and Radar bars back to its platform-aware default (the
-    // same statusSlotDefault seed a fresh install gets, hrDefaults flavor included; catalog
-    // allSlotKeys, so bars 4 to 6 keep theirs), and every other covered key back
+    // Reset-to-defaults for every status bar (the "Reset status bars to defaults" button
+    // beside the Your status bars card's title, which asks first: .ask below): every slot
+    // of every bar back to its platform-aware default (the same statusSlotDefault seed a fresh
+    // install gets, hrDefaults flavor included; catalog everySlotKey: bars 4 to 6's slots go
+    // back to empty, as New status bar makes them, and the bars themselves stay, with their
+    // names, on their screens), and every other covered key back
     // to ITS SCHEMA DEFAULT, resolved through the engine — no value is mirrored here, because
     // mirrored literals drift when the schema changes: the wind arrow's hardcoded
     // false outlived the schema flipping it to true, and the non-uniform "Show
     // unit" defaults only ever escaped the same fate because a test pinned them.
-    // Covered alongside the slots: the master Bold row, each kind's Bold mode
-    // (their sheets carry no reset of their own), the per-kind display options
+    // Covered alongside the slots: the per-kind display options
     // (the temp slot's Temp/Feels/Both and the day-max kinds' Now/Alert/Both pills
     // with the rows shaping their pair and UV's tomorrow mark, the wind/gust
     // direction arrows, the weather condition's Look and Name, the city's weather icon,
-    // the watch battery's Look and its text rows), the date formats and the Show-unit
+    // the watch battery's Look and its text rows, each item's Icon pick), the date formats and the Show-unit
     // toggles (the Alert levels group's own reset deliberately covers only the levels),
     // each of those slots' phone battery Look (the slot's own setting, like a countdown
     // date, but how the slot draws rather than what it counts to, so it goes back too),
-    // each weather kind's slot Highlight switch (a slot-sheet row, like Bold — a
+    // each weather kind's slot Highlight switch (a slot-sheet row — a
     // goal kind's rides its Goals header and that group's reset), each bar's two Alerts
-    // sides (on-demand.js DEFAULTS' eight side lists — each bar's Alerts nav row on
+    // sides (on-demand.js DEFAULTS' side lists, bars 4 to 6's too — each bar's Alerts nav row on
     // that tab shows them; the Alerts tab's reset restores them too), and, on aplite
     // only (a watch without On demand), the Watch Status Bar's other rows: 'Show battery
     // below 10%' (batteryLowOnly), the quiet-time icon (showQt), the bluetooth vibration
     // (vibe) and icon (btIcons) — elsewhere those keys belong to the Alerts tab.
     // Deliberately untouched: thresholds, colors, warn looks and scale maxes (every sheet
-    // has its own reset button), the On demand items' own settings (the About alerts
+    // has its own reset button), Bold values (a Watchface setting), the On demand items' own
+    // settings (the About alerts
     // card's reset, resetOnDemand below), and the countdown companion dates (inert once a
     // slot leaves 'countdown'). Silent beyond the re-render, like resetThresholds above —
     // the engine has no shared toast for [data-action] buttons.
@@ -682,11 +700,12 @@ if (typeof require !== 'undefined') {
      */
     PConf.actions.resetStatusSlots = function (arg, S, env, defaultOf) {
         if (!S || !defaultOf) { return false; }
-        var slotKeys = statusLineCatalog.allSlotKeys();
+        var slotKeys = statusLineCatalog.everySlotKey();
         for (var i = 0; i < slotKeys.length; i++) {
             S[slotKeys[i]] = statusLineCatalog.slotDefault(slotKeys[i], env);
         }
-        var schemaKeys = ['statusBoldAll', 'conditionSlotLook', 'conditionSlotName', 'citySlotIcon',
+        var schemaKeys = ['conditionSlotLook', 'conditionSlotName', 'citySlotIcon',
+            'moonSlotLook', 'moonSlotShows', 'moonSlotName',
             'tempSlotDisplay',
             // How the temp slot prints its pair in Both mode (separator preset,
             // custom separator text, spacing, which value leads).
@@ -697,11 +716,19 @@ if (typeof require !== 'undefined') {
             // ...and every day-max kind's mode, pair and tomorrow-mark rows (UV,
             // wind, gusts, AQI), from the catalog's one table...
             .concat(statusLineCatalog.dayMaxSettingKeys())
-            // ...and the watch battery's Look and text rows, each of these slots' phone
-            // battery Look, and the Plugin value's source and Updates.
+            // ...and the watch battery's Look and text rows, and each slot's own settings, from
+            // the catalog's one list of them (slotCompanions: its phone battery's Look and its
+            // Plugin value's), but the countdown's date (the header says why).
             .concat(statusLineCatalog.batterySettingKeys())
-            .concat(slotKeys.map(statusLineCatalog.phoneBatteryLookKey))
-            .concat(statusLineCatalog.pluginValueSettingKeys());
+            // ...and Today's high and low's separator rows (its Show unit is with the others below)...
+            .concat(statusLineCatalog.highLowSettingKeys())
+            // ...and every item's Icon pick (its dialog's Icon row)...
+            .concat(statusLineCatalog.slotIconKeys())
+            .concat(slotKeys.reduce(function (keys, slotKey) {
+                return keys.concat(statusLineCatalog.slotCompanions(slotKey)
+                    .filter(function (c) { return c.code !== 'countdown'; })
+                    .map(function (c) { return c.key; }));
+            }, []));
         // The Watch Status Bar's own toggles exist only where On demand does not.
         if (env && env.onDemand === false) {
             schemaKeys.push('batteryLowOnly', 'showQt', 'vibe', 'btIcons');
@@ -716,14 +743,13 @@ if (typeof require !== 'undefined') {
         // derivation the wizard applies (country-defaults.js, the one home
         // for that rule).
         S.dateSlotFullFormat = CD.mapCountry(S.holidayCountry).dateSlotFullFormat;
-        // The six "Show unit" keys come from the catalog's table — the same
+        // The "Show unit" keys come from the catalog's table — the same
         // list the baker and renderSignature derive from.
         for (var u = 0; u < statusLineCatalog.UNIT_TOGGLES.length; u++) {
             schemaKeys.push(statusLineCatalog.UNIT_TOGGLES[u].key);
         }
         for (var k = 0; k < thresholds.KINDS.length; k++) {
             var kd = thresholds.KINDS[k];
-            schemaKeys.push('thresh' + kd.key + 'BoldMode');
             if (thresholds.isWeatherKind(kd)) { schemaKeys.push('thresh' + kd.key + 'On'); }
         }
         for (var n = 0; n < schemaKeys.length; n++) {
@@ -731,10 +757,31 @@ if (typeof require !== 'undefined') {
         }
         return true;
     };
+    // A tap asks first (engine askAction): the reset can't be taken back but by Revert, and it
+    // reaches every bar at once. The dialog says what it resets beyond the slots, and what it leaves
+    // alone, in the words of the watch it is for: aplite has no alerts and no levels, but its Watch
+    // bar's icons and vibration go back too.
+    /**
+     * @param {Object} env Platform env (env.onDemand is false on aplite alone).
+     * @returns {{title: string, body: string, actionLabel: string, confirmLabel: string}} The dialog.
+     */
+    PConf.actions.resetStatusSlots.ask = function (env) {
+        return {
+            title: 'Reset status bars to defaults?',
+            body: env && env.onDemand === false
+                ? 'Every status slot goes back to its default item and settings, and so do the Watch bar’s'
+                    + ' icons and vibration.'
+                : 'Every status slot goes back to its default item and settings, and each alert goes back to'
+                    + ' its default side. Alert levels and colors don’t change.',
+            actionLabel: 'Reset',
+            confirmLabel: 'Cancel'
+        };
+    };
 
     /**
-     * The eight side lists (on-demand.js itemsKey), in BARS × SIDES order: where each item
-     * shows, which both resets restore.
+     * Every bar's two side lists, bars 4 to 6's too (on-demand.js itemsKey), in BARS × SIDES order: where each item
+     * shows, which the Status bars reset restores (the Alerts tab's restores them with the rest of
+     * on-demand.js DEFAULTS).
      * @returns {string[]} The keys.
      */
     function onDemandListKeys() {
@@ -749,14 +796,16 @@ if (typeof require !== 'undefined') {
 
     // Reset-to-defaults for the Alerts tab (the link row under the About alerts card's
     // intro — schema-gates.js linkRow, alerts-schema.js cardSections): the items' own settings back to their
-    // schema defaults, via the engine's resolver like resetStatusSlots above — the Battery
-    // item's warn level and Look, the Bluetooth item's Show and vibration, the rain alert's
-    // window, look and Replaces the slot, each metric alert's Look, Days and tomorrow mark (the contract's
-    // ALERT_KINDS, the five the tab lists) — and where each item shows: the eight side
-    // lists its sheets' Shows on grids write (the Status bars reset restores those too, as
-    // its bars' Alerts rows show them). Deliberately untouched: the levels, warn looks and
-    // colours (each sheet's Alert levels header has its own reset, which also serves the
-    // slots' highlight).
+    // schema defaults, via the engine's resolver like resetStatusSlots above — on-demand.js
+    // DEFAULTS (the Battery item's warn level and Look, the Moon phase's Show, Days and
+    // tomorrow mark, and where each item shows: every bar's side lists, which its sheets' Shows on
+    // grids write), the Bluetooth item's Show and vibration, the rain alert's window, look,
+    // Replaces the slot and After a flick, Double flick to dismiss (the card's own switch), and
+    // each metric alert's Look, Days and tomorrow mark (the contract's ALERT_KINDS, the five the
+    // tab lists). The Status bars reset restores the side lists too: the same settings, shown on
+    // both tabs. Deliberately untouched: the levels,
+    // warn looks and colours (each sheet's Alert levels header has its own reset, which also
+    // serves the slots' highlight), and Bold values (a Watchface setting).
     /**
      * @param {*} arg Unused (the engine passes the button's data-action-arg).
      * @param {Object} S Live settings state (mutated in place).
@@ -767,14 +816,12 @@ if (typeof require !== 'undefined') {
      */
     PConf.actions.resetOnDemand = function (arg, S, env, defaultOf) {
         if (!S || !defaultOf) { return false; }
-        var keys = ['batteryLowLevel', 'batteryLowDisplay', 'btIcons', 'vibe',
-            'rainCountdownHorizon', 'rainAlertDisplay', 'rainAlertReplacesSlot'];
+        var keys = Object.keys(onDemand.DEFAULTS).concat(['btIcons', 'vibe', 'rainCountdownHorizon',
+            'rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertFlick', 'alertFlickDismiss']);
         for (var k = 0; k < thresholds.ALERT_KINDS.length; k++) {
             var stem = thresholds.ALERT_KINDS[k].key;
-            keys.push('alert' + stem + 'Display', 'alert' + stem + 'Days',
-                'alert' + stem + 'NextDayMark');
+            keys.push('alert' + stem + 'Display', 'alert' + stem + 'Days', 'alert' + stem + 'NextDayMark');
         }
-        keys = keys.concat(onDemandListKeys());
         for (var n = 0; n < keys.length; n++) {
             S[keys[n]] = defaultOf(keys[n]);
         }
@@ -817,9 +864,9 @@ if (typeof require !== 'undefined') {
     /**
      * The Edit-button badge of one threshold kind's slot: the warn pip + danger-color
      * dot (levelDots) while the kind's highlight is ENABLED (the contract's
-     * kindConfig — the rule the watch actually packs with), plus the bold 'B'.
-     * (The Alerts tab's rows badge the alert instead — alerts-page.js
-     * alertLevelBadge, with the same levelDots.)
+     * kindConfig — the rule the watch actually packs with). Only the levels: how a value
+     * prints is Bold values (Watchface › Screens), not the slot's. (The Alerts tab's rows
+     * badge the alert instead — alerts-page.js alertLevelBadge, with the same levelDots.)
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env (callers gate on env.thresholds; env.color
      *     picks the default warn look).
@@ -829,26 +876,14 @@ if (typeof require !== 'undefined') {
     function penStateForKind(S, env, kindIndex) {
         var key = thresholds.KINDS[kindIndex].key;
         var enabled = thresholds.kindConfig(S, kindIndex).enabled;
-        // EFFECTIVE always-bold, not the stored ladder alone: the Status bars
-        // tab's master row packs every kind's bold cell as always ('all') or as
-        // Off ('off') at wire time (status-wire.js buildSettingsBlob) without
-        // touching the stored per-kind values, and the badge previews what the
-        // watch will actually render — so All lights every slot's B and Off
-        // none.
-        var boldAlways = (S.statusBoldAll === 'all'
-            || (S.statusBoldAll !== 'off' && S['thresh' + key + 'BoldMode'] === 'always'));
-        var notes = [];
-        if (enabled) { notes.push('highlighting on'); }
-        if (boldAlways) { notes.push('always bold'); }
         return {
             // The sheet-trigger BUTTON label. The slot sheet configures the whole
-            // slot (bold + thresholds), not just the warn/goal pair, so the button
+            // slot (its look and levels), not just the warn/goal pair, so the button
             // says what it does rather than naming one section.
             // A disabled kind still gets the labeled button — it just badges no
             // dots and adds no aria note, since there is no state to preview.
             label: 'Edit',
-            ariaNote: notes.join(', '),
-            bold: boldAlways,
+            ariaNote: enabled ? 'highlighting on' : '',
             // The watch's own language: warn in its look, danger FILLED.
             dots: enabled ? levelDots(S, env, key) : []
         };
@@ -856,14 +891,18 @@ if (typeof require !== 'undefined') {
 
     // Edit-button badge (engine item.editBadgeFrom): when the slot's current value is an
     // ENABLED threshold kind, the row shows a warn-color ring + danger-color dot before
-    // its Edit button, and a 'B' when the slot prints always-bold. Same env gate +
-    // code→kind mapping as the sheet resolver above. The watch battery in its Icon look
-    // draws a battery alone, which has no text to print bold, so its Edit button carries no
-    // badge; in Text and Icon + text its text prints, and bold.
+    // its Edit button. Same env gate + code→kind mapping as the sheet resolver above; a kind
+    // with no levels (boldOnly) badges nothing. A Plugin value slot's Edit button waits while the
+    // page asks the phone for the plugins its dialog lists (plugin-value-page.js pluginsLoading,
+    // engine editPenHtml), so it opens only once they are in; an app slot's too, whose dialog
+    // says where to get its app where the phone lists it not.
     PConf.badgeResolvers.register('thresholdPenState', function (S, env, args) {
         var code = S[args.messageKey];
         var kind = slotKindIndex(env, code);
-        if (kind === -1 || (code === 'battery' && slotText.batteryLook(S, env) === 'icon')) { return null; }
+        if (statusLineCatalog.holdsValues(code) && pluginValuePage.pluginsLoading()) {
+            return { waits: pluginValuePage.EDIT_WAITS };
+        }
+        if (kind === -1) { return null; }
         return penStateForKind(S, env, kind);
     });
 
@@ -999,7 +1038,7 @@ if (typeof require !== 'undefined') {
         var monthly = Math.round(B.monthlyCalls(state, interval));
         var settingsBits = 'every ' + interval + ' min, '
             + (sleep > 0 ? 'night pause ' + sleep + ' h' : 'no night pause');
-        // "5,000" like the hints around this read-out (RAINBOW_KEY_HINT, RAINBOW_BUDGET_HINT).
+        // "10,000" like the hints around this read-out (RAINBOW_KEY_HINT, RAINBOW_BUDGET_HINT).
         var verdict = B.fits(state, interval)
             ? '<b>~' + withThousands(monthly) + ' calls/month ✓</b>'
             : '<b style="color:#FF6A52">~' + withThousands(monthly) + ' calls/month ✗ over budget</b>';
@@ -1014,7 +1053,7 @@ if (typeof require !== 'undefined') {
      * Rainbow's usage on the key status line under the Radar provider row (key-status.js,
      * the "Rainbow (own key)" source's `usage`): the calls a month the current settings
      * come to, the read-out's own figure, against the free plan's monthly limit — "~2,976
-     * of 5,000 calls a month". A projection: the phone does not count the calls it makes.
+     * of 10,000 calls a month". A projection: the phone does not count the calls it makes.
      * @param {Object} state Settings state.
      * @param {?Object} env Platform env.
      * @returns {?string} The line, or null when no call is billed to the user's key.
@@ -1093,6 +1132,28 @@ if (typeof require !== 'undefined') {
     }
 
     /**
+     * A dialog's list of every one of a slot's pictures, one row each: its icons, its full name and
+     * the short form the slot switches to where it is short of room (conditionList, moonPhaseList).
+     * @param {Array<{icons: string, full: string, short: string}>} rows Each row's icons and full
+     *     name (HTML) and its short form.
+     * @returns {string} HTML.
+     */
+    function namesTable(rows) {
+        var cell = 'padding:5px 10px 5px 0;vertical-align:middle;';
+        var html = '<table style="width:100%;border-collapse:collapse;font-size:14px;">'
+            + '<tr style="font-size:12px;opacity:.7;text-align:left;"><th style="' + cell + 'font-weight:500;">Icon</th>'
+            + '<th style="' + cell + 'font-weight:500;">Name</th><th style="' + cell + 'font-weight:500;">Short</th></tr>';
+        rows.forEach(function (r) {
+            html += '<tr style="border-top:1px solid rgba(127,127,127,.25);">'
+                + '<td style="' + cell + '"><span style="display:inline-flex;gap:6px;align-items:center;">'
+                + r.icons + '</span></td>'
+                + '<td style="' + cell + '">' + r.full + '</td>'
+                + '<td style="' + cell + 'font-weight:600;letter-spacing:.02em;">' + r['short'] + '</td></tr>';
+        });
+        return html + '</table>';
+    }
+
+    /**
      * The weather condition slot dialog's list of every condition (its staticText's textFrom):
      * its icon (the night's beside the day's where it differs), the full name and
      * the short form the slot switches to, one row each (conditionRows).
@@ -1101,22 +1162,29 @@ if (typeof require !== 'undefined') {
      * @returns {string} HTML.
      */
     function conditionList(S, env) {
-        var rows = conditionRows();
-        var cell = 'padding:5px 10px 5px 0;vertical-align:middle;';
-        var html = '<table style="width:100%;border-collapse:collapse;font-size:14px;">'
-            + '<tr style="font-size:12px;opacity:.7;text-align:left;"><th style="' + cell + 'font-weight:500;">Icon</th>'
-            + '<th style="' + cell + 'font-weight:500;">Name</th><th style="' + cell + 'font-weight:500;">Short</th></tr>';
-        rows.forEach(function (r) {
-            var icons = r.icons.map(function (k) { return conditionIcons.svg(k, 24); }).join('');
-            html += '<tr style="border-top:1px solid rgba(127,127,127,.25);">'
-                + '<td style="' + cell + '"><span style="display:inline-flex;gap:6px;align-items:center;">'
-                + icons + '</span></td>'
-                + '<td style="' + cell + '">' + r.full + (r.night ? ' <span style="opacity:.7;">(night)</span>' : '')
-                + '</td><td style="' + cell + 'font-weight:600;letter-spacing:.02em;">' + r.short + '</td></tr>';
-        });
-        return html + '</table>';
+        return namesTable(conditionRows().map(function (r) {
+            return {icons: r.icons.map(function (k) { return conditionIcons.svg(k, 24); }).join(''),
+                full: r.full + (r.night ? ' <span style="opacity:.7;">(night)</span>' : ''), 'short': r['short']};
+        }));
     }
     PConf.hintResolvers.register('conditionList', conditionList);
+
+    /**
+     * The Moon phase slot dialog's list of every phase (its staticText's textFrom), laid out like
+     * the weather condition's (namesTable): its picture as the north sees it
+     * (status-slot-icons.js outlineOfIcon), its name and the short form, one row each, in the
+     * moon's order from the new moon (slot-text.js MOON_PHASES).
+     * @param {Object} S Live settings state (unused).
+     * @param {Object} env Platform env (unused).
+     * @returns {string} HTML.
+     */
+    function moonPhaseList(S, env) {
+        return namesTable(slotText.MOON_PHASES.map(function (p) {
+            return {icons: (slotIcons.outlineOfIcon(p.icon) || '')
+                .replace('<svg ', '<svg width="24" height="24" aria-hidden="true" '), full: p.full, 'short': p['short']};
+        }));
+    }
+    PConf.hintResolvers.register('moonPhaseList', moonPhaseList);
 
     // What the Alerts tab's resolvers (alerts-page.js, which loads after this file) read
     // from the threshold machinery above: a kind's slider geometry, for the unit a metric

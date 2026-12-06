@@ -95,6 +95,22 @@ static inline int extra_side_of(const uint8_t *blob, const uint8_t extra[THRESH_
     memcpy(s_scratch + THRESH_SETTINGS_BYTES, extra, THRESH_OD_EXTRA_BYTES);
     return status_threshold_on_demand_side(s_scratch, bar, item);
 }
+
+// emery: the rain alert's After a flick read the same way (status_threshold_rain_flick_icon).
+static inline int extra_rain_flick_of(const uint8_t *blob,
+                                      const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
+    load(blob, THRESH_SETTINGS_BYTES);
+    memcpy(s_scratch + THRESH_SETTINGS_BYTES, extra, THRESH_OD_EXTRA_BYTES);
+    return status_threshold_rain_flick_icon(s_scratch + THRESH_SETTINGS_BYTES);
+}
+
+// emery: Double flick to dismiss read the same way (status_threshold_flick_dismisses).
+static inline int extra_dismisses_of(const uint8_t *blob,
+                                     const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
+    load(blob, THRESH_SETTINGS_BYTES);
+    memcpy(s_scratch + THRESH_SETTINGS_BYTES, extra, THRESH_OD_EXTRA_BYTES);
+    return status_threshold_flick_dismisses(s_scratch + THRESH_SETTINGS_BYTES);
+}
 #endif
 
 static inline int battery_level_of(const uint8_t *blob, int len) {
@@ -103,6 +119,14 @@ static inline int battery_level_of(const uint8_t *blob, int len) {
 
 static inline int battery_value_of(const uint8_t *blob, int len) {
     return status_threshold_battery_value(load(blob, len));
+}
+
+static inline int battery_bold_of(const uint8_t *blob, int len) {
+    return status_threshold_battery_bold(load(blob, len));
+}
+
+static inline int rain_bold_of(const uint8_t *blob, int len) {
+    return status_threshold_rain_bold(load(blob, len));
 }
 
 // A health pair in the blob: kind's warn and danger thresholds, LE u16.

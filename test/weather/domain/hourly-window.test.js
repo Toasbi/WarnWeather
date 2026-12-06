@@ -57,6 +57,21 @@ test('localDayPeaks: tomorrow is unknown unless the series covers it to its end'
     'the 24 h forecast window alone never names tomorrow');
 });
 
+test('localDayRange: each day\'s high and low; tomorrow\'s of the hours held, or unknown short of its end with `whole`', () => {
+  // 09:00 start: entries 0..14 are today (09..23), 15..38 tomorrow, 39+ the day after.
+  const s = series(48, { 0: 3, 14: 7.1, 15: 9.5, 20: -2, 39: 11 });
+  assert.deepEqual(hourlyWindow.localDayRange(s, at(15, 9)), [{ high: 7.1, low: 0 }, { high: 9.5, low: -2 }]);
+  // The 24 h window reaches 08:00 tomorrow.
+  const day = series(24, { 3: 5, 18: -4 });
+  assert.deepEqual(hourlyWindow.localDayRange(day, at(15, 9)), [{ high: 5, low: 0 }, { high: 0, low: -4 }],
+    'tomorrow\'s hours up to 08:00');
+  assert.deepEqual(hourlyWindow.localDayRange(day, at(15, 9), undefined, true), [{ high: 5, low: 0 }, null],
+    'a range it never reached would understate the day');
+  assert.deepEqual(hourlyWindow.localDayRange([null, 'x', NaN, 4], at(15, 9)), [{ high: 4, low: 4 }, null],
+    'unsourced hours skipped');
+  assert.deepEqual(hourlyWindow.localDayRange([], at(15, 9)), [null, null]);
+});
+
 test('localDayPeaks: a null-padded feed end reads like a short one (alignHourly)', () => {
   // Open-Meteo's UV comes through mapUv, which always answers PEAK_HOURS entries and
   // pads the hours past the feed's end with null. A 30-bucket body from 09:00 ends

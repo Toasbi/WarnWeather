@@ -131,7 +131,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     };
     /**
      * A stripe scale's four colour steps as whole-percent ranges, e.g. '1–10%, 11–30%,
-     * 31–60% and 61–100%', written from stripe-levels.js SCALES so the hint cannot drift
+     * 31–60%, and 61–100%', written from stripe-levels.js SCALES so the hint cannot drift
      * from the table the bake shades by.
      * @param {string} scale 'rain' | 'cloud'.
      * @returns {string} The ranges.

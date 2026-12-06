@@ -35,11 +35,28 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // (graph-styles-page.js) write graphStyles and the screens' viewStyle keys; the screen
   // editor's Rows and Size picker (screens-page.js) writes the screen's rows. The Weather
   // dialog's Use another source only names the picker that opens next (weather-sources-page.js).
-  assert.deepEqual(uiOnly.sort(), ['graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
+  // The Plugin value dialog's Updates rows, one per plugin its slot reads, write pluginValueEvery
+  // (plugin-value-page.js updatesPicked), and Add values' Plugin row only names the plugin whose
+  // values it lists: its ticks stay the page's until its Done writes the slot's text and values
+  // (addDone); a countdown's Add values has the row too, hidden. An app slot's Updates row writes
+  // pluginValueEvery the same way (app-slots-page.js updatesPicked), and its lead row (the Tide's Next,
+  // the Weather station's Reading, the Smart home's Show) its slot's text and values (leadPicked). A
+  // countdown's dialog rows, its Count down to, Show seconds and After a flick among them, mirror the
+  // fields packed in its one setting (countdown-page.js syncMirrors fills them at every render, and
+  // countdownField and countdownTimePicked pack a change back), and Add a plugin countdown's list
+  // only names the countdown it adds (addPicked).
+  assert.deepEqual(uiOnly.sort(), ['@AppSlotLead', '@AppSlotLead', '@AppSlotLead', '@AppSlotUpdates',
+    '@AppSlotUpdates', '@AppSlotUpdates', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
+    '@Lead', '@PluginValueAddPlugin', '@PluginValueAddPlugin',
+    '@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
+    '@PluginValueUpdates4', '@Replace', '@Seconds', '@To1', '@To2', '@To3', '@To4', '@WhileOn', 'countdownAddKind',
+    'graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
     'nightHoursSeparate', 'nightHoursTo', 'radarSource', 'screenRowSize', 'weatherOtherSourceFor']);
   const S = E.hydrate(schema, {}, platformLib.computeEnv({ platform: 'emery' }));
   const blob = E.serialize(schema, S);
   uiOnly.forEach(k => assert.equal(Object.prototype.hasOwnProperty.call(blob, k), false, k));
+  assert.deepEqual(Object.keys(blob).filter((k) => /PluginValueUpdates\d$|AppSlotUpdates$/.test(k)),
+    [], 'nor each slot\'s Updates rows, as its dialog binds them');
 });
 
 test('the info text shows by default; Misc\'s Hide info text puts it behind ? buttons, page-only', async () => {
@@ -226,7 +243,7 @@ test('a slot dialog opens its alert\'s levels on top of it, and ‹ comes back',
 test('the page saves the same values however much of it was opened', async () => {
   for (const plat of ['basalt', 'emery', 'aplite']) {
     const cfg = { provider: 'dwd', themeAuto: true, themeAutoMode: 'manual', windSlotDisplay: 'both',
-      statusBoldAll: 'all', firstWeek: 'curr', secondaryLine: 'wind', fourthLine: 'pressure' };
+      statusBoldAll: true, firstWeek: 'curr', secondaryLine: 'wind', fourthLine: 'pressure' };
     const quick = await bootGeneratedPage(cfg, plat).save();
     const p = bootGeneratedPage(cfg, plat);
     schema.tabs.forEach(t => { p.clickTab(t.id); p.openAllMore('scroll'); });

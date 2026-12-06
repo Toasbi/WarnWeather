@@ -21,6 +21,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const rainTier = require('../../../src/pkjs/forecast-graphs/domain/rain-tier.js');
 const COLORS = require('../../../src/pkjs/theme/domain/pebble-colors.js');
 const { resolveInk } = require('../../../src/pkjs/theme/domain/resolve-ink.js');
+const { readC, cDefine } = require('../../helpers/c-source.js');
 
 const emery = { platform: 'emery' };
 // The graph colours one watch resolves to, the answer buildLineStyleBytes packs.
@@ -164,6 +165,13 @@ test('the line flag byte\'s fill bit is the one the watch reads', () => {
   assert.equal(graphWire.FLAG_SECONDARY_FILL, 0x01, 'app_message.c LINE_STYLE_FLAG_SECONDARY_FILL');
 });
 
+// Bold values' bit, read out of the header the watch decodes it with (persist.h
+// line_style_bold_numbers; test/c/line_style_decode_test.c pins the decode).
+test('the line flag byte\'s Bold values bit is the one the watch reads', () => {
+  const persistHeader = readC('src/c/appendix/persist.h');
+  assert.equal(graphWire.FLAG_BOLD_NUMBERS, cDefine(persistHeader, 'LINE_STYLE_FLAG_BOLD_NUMBERS'));
+});
+
 // Bytes 4..7 are the watch's NIGHT_COLORS persist blob verbatim (persist.h's
 // NIGHT_COLOR_BYTES = 4): app_message.c stores the tail straight through. The bytes behind
 // it ([8] third-metric colour, [9..11] the LINE_STYLES blob, also stored straight through)
@@ -215,6 +223,54 @@ test('feels-like never fills, whatever the setting says', () => {
   const bytes = graphWire.buildLineStyleBytes(
     { secondaryLine: 'feels', thirdLine: 'off', secondaryLineFill: true, theme: 'dark' }, emery);
   assert.equal(bytes[3] & graphWire.FLAG_SECONDARY_FILL, 0);
+});
+
+// Bold values (statusBoldAll) prints the forecast graph's high and low bold: bit 1 of the flag
+// byte, beside the fill's bit 0 (forecast-axis.js numbersBold).
+test('Bold values sets bit 1 of the flag byte on every watch whose page offers it', () => {
+  assert.equal(graphWire.FLAG_BOLD_NUMBERS, 0x02);
+  assert.equal(graphWire.FLAGS_AT, 3);
+  assert.equal(graphWire.FLAG_BOLD_NUMBERS & graphWire.FLAG_SECONDARY_FILL, 0, 'its own bit');
+  const S = { secondaryLine: 'wind', thirdLine: 'gust', secondaryLineFill: true, theme: 'dark' };
+  [emery, { platform: 'basalt' }, { platform: 'diorite' }, { platform: 'flint' }, null].forEach((w) => {
+    const at = JSON.stringify(w);
+    const off = graphWire.buildLineStyleBytes(S, w);
+    const on = graphWire.buildLineStyleBytes(Object.assign({ statusBoldAll: true }, S), w);
+    assert.equal(off[3] & graphWire.FLAG_BOLD_NUMBERS, 0, at + ': off, no bit');
+    assert.equal(on[3], off[3] | graphWire.FLAG_BOLD_NUMBERS, at + ': on, bit 1 beside the fill');
+    // Nothing else moves: the other thirteen bytes are the ones sent with the switch off.
+    assert.deepEqual(on.filter((b, i) => i !== 3), off.filter((b, i) => i !== 3), at);
+  });
+  // With the fill off the flag byte is bit 1 alone.
+  const plain = Object.assign({}, S, { secondaryLineFill: false, statusBoldAll: true });
+  assert.equal(graphWire.buildLineStyleBytes(plain, emery)[3], graphWire.FLAG_BOLD_NUMBERS);
+});
+
+test('Bold values off, absent or junk: the fourteen bytes sent before it', () => {
+  const S = { secondaryLine: 'precip_prob', thirdLine: 'uv', secondaryLineFill: true, theme: 'dark' };
+  const before = graphWire.buildLineStyleBytes(S, emery);
+  assert.equal(before[3], graphWire.FLAG_SECONDARY_FILL);
+  [false, 'true', 1, null].forEach((v) =>
+    assert.deepEqual(graphWire.buildLineStyleBytes(Object.assign({ statusBoldAll: v }, S), emery), before,
+      JSON.stringify(v)));
+});
+
+test('Bold values never reaches aplite, whose page has no switch', () => {
+  const aplite = { platform: 'aplite' };
+  const S = { secondaryLine: 'wind', thirdLine: 'gust', secondaryLineFill: true, theme: 'dark' };
+  assert.deepEqual(graphWire.buildLineStyleBytes(Object.assign({ statusBoldAll: true }, S), aplite),
+    graphWire.buildLineStyleBytes(S, aplite));
+  assert.equal(graphWire.buildLineStyleBytes({ statusBoldAll: true }, aplite)[3] & graphWire.FLAG_BOLD_NUMBERS, 0);
+});
+
+test('a graph style\'s record carries the line styling without Bold values\' bit', () => {
+  const S = { secondaryLine: 'wind', thirdLine: 'gust', secondaryLineFill: true, theme: 'dark', statusBoldAll: true };
+  const flat = graphWire.buildLineStyleBytes(S, emery);
+  const rec = graphWire.recordLineStyleBytes(S, emery);
+  assert.equal(flat[3] & graphWire.FLAG_BOLD_NUMBERS, graphWire.FLAG_BOLD_NUMBERS, 'the flat tuple carries it');
+  assert.equal(rec[3], graphWire.FLAG_SECONDARY_FILL, 'the record keeps the fill alone');
+  assert.deepEqual(rec, graphWire.buildLineStyleBytes(Object.assign({}, S, { statusBoldAll: false }), emery),
+    'the bytes with the switch off: a flip leaves a record as it was');
 });
 
 test('the packed colour equals the quantized resolved colour', () => {
@@ -639,7 +695,7 @@ const GRAPH_SETTINGS = [
   { secondaryLine: 'precip_prob', thirdLine: 'uv', secondaryLineFill: true, theme: 'dark', rainBarColor: 'multicolor' },
   { secondaryLine: 'wind', thirdLine: 'gust', fourthLine: 'cloud', fifthLine: 'pressure', secondaryLineStyle: 'bold',
     windLineFrom: 'top', cloudLineFrom: 'top', rainBarFrom: 'top', radarBarFrom: 'top', theme: 'light',
-    rainBarColor: 'white', radarColor: 'multicolor', gcWindLineLight: '#FF0000' },
+    rainBarColor: 'white', radarColor: 'multicolor', gcWindLineLight: '#FF0000', statusBoldAll: true },
   { secondaryLine: 'uv', secondaryLineStyle: 'stripeTop', thirdLine: 'feels', fourthLine: 'dew', theme: 'bw',
     uvLineFrom: 'top' }
 ];
@@ -663,10 +719,13 @@ test('an unknown watch packs the basalt bytes', () => {
   [null, undefined, {}, { platform: '' }, { platform: 'foo' }].forEach((watchInfo) => GRAPH_SETTINGS.forEach((settings, n) =>
     assert.deepEqual(graphWire.buildGraphTuples(settings, watchInfo),
       graphWire.buildGraphTuples(settings, { platform: 'basalt' }), JSON.stringify(watchInfo) + ' #' + n)));
-  // ...which hangs, where aplite would not.
+  // ...which hangs and prints its high and low bold, where aplite would not.
   const hung = graphWire.buildGraphTuples(GRAPH_SETTINGS[1], null);
   assert.equal(hung.CLAY_LINE_STYLE_UINT8[9] & graphWire.LINE_BIT, graphWire.LINE_BIT);
   assert.equal(hung.BAR_PALETTE_UINT8[1] & graphWire.PALETTE_BIT, graphWire.PALETTE_BIT);
+  assert.equal(hung.CLAY_LINE_STYLE_UINT8[3] & graphWire.FLAG_BOLD_NUMBERS, graphWire.FLAG_BOLD_NUMBERS);
+  assert.equal(graphWire.buildGraphTuples(GRAPH_SETTINGS[1], { platform: 'aplite' }).CLAY_LINE_STYLE_UINT8[3]
+    & graphWire.FLAG_BOLD_NUMBERS, 0);
 });
 
 test('the Clay payload and the fixture send carry the same three graph tuples', () => {

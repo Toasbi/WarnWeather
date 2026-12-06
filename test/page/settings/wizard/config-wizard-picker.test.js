@@ -851,6 +851,21 @@ test('only the rain chance fills its area in a look: the watch paints an area so
   assert.equal(FORECAST.summary('clouds', EMERY), 'Clouds as a thick line, solid rain bars', 'a thick line says so');
 });
 
+test('every look draws at most two metrics the same way, so a list inside its sentence reads apart from it', () => {
+  // A third metric drawn alike would put a list ("the wind, the gusts, and the UV index as lines")
+  // inside the sentence's own series ("..., the rain chance as a shaded area, and solid rain bars"),
+  // and the two would read as one list. A look that needs three: join the phrases with semicolons
+  // (wizard-forecast.js drawnList and summary).
+  ['emery', 'basalt', 'diorite'].forEach((p) => {
+    const env = platform.computeEnv({ platform: p });
+    FORECAST.LOOKS.forEach((look) => {
+      const sentence = FORECAST.describe(look.id, env);
+      assert.ok(sentence.split(', and ').length <= 2, p + ' ' + look.id + ': ' + sentence);
+      assert.equal(FORECAST.summary(look.id, env).indexOf(', and '), -1, p + ' ' + look.id);
+    });
+  });
+});
+
 test('every look has the night shading on, and the looks are the graph styles\' presets', () => {
   FORECAST.LOOKS.forEach((look) => assert.equal(look.over.dayNightShading, true, look.id));
   assert.deepEqual(FORECAST.LOOKS.filter((look) => look.setup).map((look) => look.id), LOOK_IDS, 'setup\'s three');

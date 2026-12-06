@@ -4,52 +4,82 @@
 // per icon and size (<family>-<box>, or A for the Classic's mask), its box as wide as its ink,
 // a row per number (bit x lights column x), the blank rows above and below its ink kept, as
 // they seat it; and the icon whose drawings each watch icon id takes.
-// Packed into characters a URL carries as they are (the page opens as one data: URL):
-// sizes split by '~', each its id, '!', its width, '!' and its rows split by '.', in base 36.
+// Packed into characters a URL carries as they are (the page opens as one data: URL): a
+// field per size of SIZES, in its order, split by '~' and empty where the icon has no drawing;
+// each its width, '!' and its rows split by '.', or the field number of an earlier size with
+// the same drawing; in base 36.
 (function () {
+    var SIZES = ['A', 'basalt-11', 'basalt-13', 'emery-13', 'emery-15', 'emery-17'];
     var PACKED = {
-        SUN: 'basalt-11!b!w.f6.78.34.3s.1aj.3s.34.78.f6.w.0.0~basalt-13!f!3k.39g.1l4.cg.f4.sw.mxj.sw.f4.cg.1l4.39g.3k~emery-13!f!3k.39g.1l4.cg.f4.sw.mxj.sw.f4.cg.1l4.39g.3k~emery-15!g!74.74.6iw.368.ow.u8.1ls.19uv.1ls.u8.ow.368.6iw.74.0~emery-17!j!e8.e8.poo.cnk.1ds.37k.37k.6cg.a0br.6cg.0.3b4.2yo.cnk.poo.e8.e8.0.0',
-        MOON: 'basalt-11!a!0.1k.k.i.h.h.f5.qp.ea.78.6w~basalt-13!b!0.34.18.y.i.h.h.td.1j5.si.ec.bc.2o~emery-13!b!34.18.y.i.h.h.h.td.1j5.si.ec.bc.2o~emery-15!f!1c.14.k.i.i.h.x.x.1t.j9e.iki.6bo.360.2eo.qo.0.0~emery-17!f!68.2g.10.y.i.h.h.x.x.1t.cxu.ow2.cn8.6bs.374.340.0.0.0',
-        SUN_CLOUD: 'basalt-11!d!3k.1oo.sw.cg.fs.55w.ci.e9.e9.ea.e4.0.0~basalt-13!h!q3k.cow.2rk.3e8.6f4.2acw.6jc.64k.sg2.1kw1.6bl.6bm.6bg.0.0~emery-13!h!q3k.cow.2rk.3e8.6f4.2acw.6jc.64k.sg2.1kw1.6bl.6bm.6bg.0.0~emery-15!n!mngg.beyo.5mgw.1czk.1fcw.2uo0.2ty8.4g6cg.2uqk.20oy.pa9.1ekh.1ekh.paa.pa4.0.0~emery-17!n!mngg.beyo.5mgw.1czk.1fcw.48w0.2tvk.4g5k0.2uqo.2uqk.20oy.pa9.1ekh.1ekh.1ekh.pae.pa0.0.0',
-        MOON_CLOUD: 'basalt-11!e!lc.hs.g0.u8.b8w.6iw.5xi.sh.sh.si.sc.0.0~basalt-13!e!lc.hs.g0.u8.b5c.6fc.6xa.5j5.1kx.1kx.si.sc.0~emery-13!g!2rk.zk.w0.w0.1rk.1bm0.pom.f0h.9hd.35t.35u.35o.0~emery-15!h!5j4.268.1og.w0.u8.u8.1g8g.2q60.1ex2.s8x.npd.9hd.1l2.1ks.0~emery-17!n!2ghs.yrk.qv4.e80.dfk.dfk.qtc.q3k.2jcio.4x15o.2hzia.1a6f5.17jlt.2t4x.2t4x.1ekm.1ek8.0.0.0.0',
-        CLOUD: 'basalt-11!d!0.68.7k.1eg.1t0.1la.3yp.35t.35t.35q.0~basalt-13!h!0.ow.u8.4rk.7zk.808.cny.11ya.2a69.1ekh.1ekh.1eke.0~emery-13!k!2yo.3b4.6e8.6fk.2gpc.2zgo.2t5o.9u02.b8jl.b8jl.b8jl.5m9u.5m9o~emery-15!n!buo.d8g.pds.4xq8.95k0.hk4w.b8lo.mh6q.26nsx.2nim9.3quip.2hwch.2hwcj.2hwcc.0~emery-17!q!9hc.14ao.1eyo.4800.165c0.1y8v4.3togg.2hwd4.7hp4o.4zssm.dqfwj.jz6rl.jz6rl.jz6rl.jz6rn.jz6rg.0',
-        FOG: 'basalt-11!b!1ke.0.0.ov.0.0.1jy.0.0.qn.0~basalt-13!f!p7g.0.0.0.54v.0.0.p6k.0.0.0.5q7.0~emery-13!f!p7g.0.0.0.54v.0.0.p6k.0.0.0.5q7.0~emery-15!h!2szg.0.0.0.kjj.0.0.0.0.2sfw.0.0.0.o3j.0~emery-17!j!b870.0.0.0.0.270f.0.0.0.0.b75o.0.0.0.0.2nlr.0',
-        HAZE: 'basalt-11!b!w.f6.78.34.3s.1aj.0.1kv.0.1kv.0~basalt-13!f!3k.39g.1l4.cg.f4.sw.mxj.0.0.pa7.0.0.pa7~emery-13!f!3k.39g.1l4.cg.f4.sw.mxj.0.0.pa7.0.0.pa7~emery-15!h!74.74.74.6bs.368.ow.u8.1ls.2i3r.0.0.2t4v.0.0.2t4v.0.0~emery-17!j!e8.e8.e8.pag.cnk.0.1ds.1og.37k.9x6v.0.0.0.b8jj.0.0.b8jj.0.0',
-        DRIZZLE: 'basalt-11!b!3c.20.p0.sm.sh.sh.sh.se.84.0.42.0.0~basalt-13!c!6w.3s.1dw.sm.1kx.1kx.1kx.1ku.0.84.0.21.0~emery-13!f!0.dc.eo.eg.5jc.ta.cn5.eg1.cn5.786.0.g8.0~emery-15!i!qo.17k.2ds.1d00.25fy.47pv.2t4x.2t4x.2url.2adi.tc.39c.eo.1mo.0~emery-17!i!0.1hc.1nk.1ls.1bf4.1o2m.1hqq.2t4x.2t4x.1fdt.156u.eo.1mo.7c.tc.0.0',
-        RAIN: 'basalt-11!c!3c.3o.76.1dv.1kx.1kx.1si.11w.9c.9c.1s~basalt-13!e!6w.78.ee.2rl.35t.6bl.6bl.74i.42c.wg.wg.3k.3k~emery-13!e!6w.78.ee.2rl.35t.6bl.6bl.74i.42c.wg.wg.3k.3k~emery-15!g!ds.lo.sk.2de.b29.cn5.pa9.pa9.qw6.qw4.eg0.1sw.1sw.1sw.74~emery-17!i!6w.lg.si.1ky.m4h.pa9.1ekh.2t4x.2t4x.2wbm.1hr6.so0.3ds.3ds.3ds.74.74',
-        HEAVY_RAIN: 'emery-13!d!3g.3q.77.1dt.4qp.35t.3kh.3kj.4zu.a0.8c.4k.g~emery-15!g!6o.7g.ec.16q.b29.cn5.pa9.sht.shu.r38.eg0.wg.wg.1s.1s~emery-17!i!ds.ek.sk.2de.1bep.1ekh.2t4x.2t4x.2t4x.2zia.1lc4.sv4.3ds.1tc.1w0.3k.3k',
-        SLEET: 'basalt-11!e!6o.7g.ea.2rm.35t.6bl.6bm.6uc.3kw.f4.io~basalt-13!f!3c.3o.76.e9.bup.cn5.cn5.cn6.784.428.sw.sw.wg~emery-13!f!3c.3o.76.e9.bup.cn5.cn5.cn6.784.428.sw.sw.wg~emery-15!i!ds.16w.1l8.35u.1bep.1ekh.2t4x.2t4x.2t4y.2wcm.1i6g.sw0.37k.3ls.3ls.0.0~emery-17!k!rk.2ds.360.6bo.6bm.59mq.5m9t.b8jl.b8jl.b8jm.bl8i.bm18.5yyo.cow.cow.dhc.cow.0.0',
-        SNOW: 'basalt-11!d!3c.3o.76.1dt.1kx.35t.37m.1sk.1s.7k.1s~basalt-13!f!6w.7g.76.ea.5j5.6bl.cqp.cn6.74k.39c.0.sw.3k~emery-13!f!6w.7g.76.ea.5j5.6bl.cqp.cn6.74k.39c.0.sw.3k~emery-15!i!dc.174.1l4.364.1beq.1ekh.2t4x.2t4x.2tj6.2wci.1eks.pog.37k.0.e8~emery-17!j!ds.16w.1l0.35u.m4j.23up.2t4x.5m9t.5mo1.5m9u.5m9y.2zhg.1eyo.0.6cg.0.e8',
-        HAIL: 'basalt-11!c!1k.1w.3m.1dt.1kx.1kx.1si.11w.1s.7k.1s~basalt-13!e!1k.1w.3m.2yp.35t.6bl.6bl.74i.42c.3k.0.sw.3k~emery-13!e!1k.1w.3m.2yp.35t.6bl.6bl.74i.42c.3k.0.sw.3k~emery-15!g!6o.7c.ec.ea.buq.cn5.pa9.pa9.qw2.e90.84g.74.0.1ls.74~emery-17!i!ds.16w.1l8.1ky.m4i.23up.2t4x.2t4x.2t4x.2wci.1hsc.sw0.e8.e8.37k.0.e8',
-        THUNDER: 'basalt-11!c!3c.3o.76.16p.1oh.1mp.1lu.1dg.1s.w.g~basalt-13!e!6w.78.ea.2rm.35t.6bl.6ip.6f6.37o.rk.74.3k.1s~emery-13!e!6w.78.ea.2rm.35t.6bl.6ip.6f6.37o.rk.74.3k.1s~emery-15!g!6o.7g.ec.ea.bup.cn5.poh.phd.phe.cqs.7uw.e8.lc.74.3k~emery-17!i!dc.ew.sk.1ky.npe.23up.2t4x.2txd.2ubl.2tj6.2tqc.2420.151c.sg.16o.e8.74',
-        WINDY: 'basalt-11!9!w.28.1s.1q.0.73.74.cv.g.k.8~basalt-13!b!1s.5c.4g.3k.3i.0.sf.sg.10f.f4.10.10.o~emery-13!b!1s.5c.4g.3k.3i.0.sf.sg.10f.f4.10.10.o~emery-15!d!ao.hs.g0.e8.e6.0.0.35r.35s.3k0.3zz.1mo.20.20.1c~emery-17!f!lc.w0.u8.sg.e8.e6.0.0.cn3.cn4.cn4.e9r.9j4.3k.3s.40.2o',
-        TEMP: 'A!7!s.y.16.16.16.16.16.16.16.2l.2l.y.s.0.0~basalt-11!5!0.4.a.a.a.a.a.a.h.h.e~basalt-13!7!s.y.y.y.16.16.16.16.16.2l.2l.y.s~emery-13!7!s.y.y.y.y.16.16.16.16.2l.2l.y.s~emery-15!7!s.y.y.y.y.16.16.16.16.16.21.2l.2l.1t.1q.0.0~emery-17!7!s.y.y.y.y.16.16.16.16.16.16.21.2l.2l.1t.1q.0',
-        DEW: 'basalt-11!9!0.w.10.2c.3u.7l.7l.7i.74.3s.34~basalt-13!b!0.1s.1w.4k.7e.ep.ep.sx.su.sg.e8.7s.68~emery-13!c!0.3k.98.eq.te.1lt.1lt.1lt.1lq.1kw.sg.fk.cg~emery-15!e!74.74.i0.t0.1lu.37l.6dd.6dd.6ci.6cc.35s.35s.1m8.1j4.0~emery-17!h!e8.174.1so.36w.6dg.cqq.pdt.1eo1.1eo1.1ema.1em4.pa8.pa8.cow.6f4.64g.0',
-        UV: 'A!d!1s.1mq.sk.68.7k.4yb.7k.68.sk.1mq.1s~basalt-11!b!w.w.78.34.3s.1aj.3s.34.78.w.w~basalt-13!d!1s.1s.uc.eg.68.7k.5qv.7k.68.eg.uc.1s.1s~emery-13!d!1s.1s.uc.eg.68.7k.5qv.7k.68.eg.uc.1s.1s~emery-15!d!0.1s.1s.uc.eg.68.7k.5qv.7k.68.eg.uc.1s.1s.0~emery-17!h!74.74.74.6bs.368.ow.u8.1ls.2i3r.1ls.u8.ow.368.6bs.74.74.74.0.0',
-        WIND: 'A!c!3k.74.zk.1ry.1kw.1kv.0.e6.e8.e8.74~basalt-11!9!w.28.1s.1q.0.73.74.cv.g.k.8~basalt-13!b!1s.5c.4g.3k.3i.0.sf.sg.10f.f4.10.10.o.0.0~emery-13!b!1s.5c.4g.3k.3i.0.sf.sg.10f.f4.10.10.o.0.0~emery-15!b!1s.5c.4g.3k.3i.0.sf.sg.10f.f4.10.10.o.0.0~emery-17!f!74.w0.u8.sg.e8.e6.0.0.cn3.cn4.cn4.e9r.9j4.3k.3s.40.2o.0.0.0.0',
-        GUST: 'A!9!2.e6.96.96.e6.2.2.2.2.2.7~basalt-11!9!2.e6.96.96.e6.2.2.2.2.2.7~basalt-13!b!4.4.1ks.wk.wk.1ks.4.4.4.4.4.4.f.0.0~emery-13!b!4.4.1ks.wk.wk.1ks.4.4.4.4.4.4.f~emery-15!b!0.4.4.1ks.wk.wk.1ks.4.4.4.4.4.4.f.0~emery-17!d!4.4.6bg.3l0.3l0.3l0.3l0.6bg.4.4.4.4.4.4.4.4.f.0.0',
-        AQI: 'A!c!1k0.1lk.1l0.1ky.1kx.1lt.sx.eh.79.5i.1q.2.2.0.0~basalt-11!a!0.74.jk.fs.ec.ea.ey.7a.5i.1l.0~basalt-13!b!0.lc.z4.so.sk.si.tu.ei.78.3u.35.1.0~emery-13!c!16o.1xc.1mg.1l0.1ky.1ky.1ma.sq.ec.ay.35.1.0~emery-15!f!9hc.934.d0g.cns.cn8.cn6.cn6.csi.6cy.364.1l6.175.dd.1.0~emery-17!h!11xc.yrk.1hmo.1en4.1ekw.1eko.1ekk.1ekk.1ev8.pc4.pbo.cnc.6c4.4rm.1j5.1.0',
-        POLLEN: 'A!b!w.84.6w.me.e4.me.6w.84.w.g.8.4.2~basalt-11!b!g.6g.84.78.ea.td.ly.7k.bs.1w.2~basalt-13!d!mw.xw.uc.sk.2ru.35t.37l.2sm.tc.sw.y0.lg.2.0.0~emery-13!d!mw.xw.uc.sk.2ru.35t.37l.2sm.tc.sw.y0.lg.2.0.0~emery-15!f!w.18w.1vs.1l4.4qw.6bq.cn5.cqp.6di.4so.1ls.1w0.16w.4.2.0.0~emery-17!h!5ps.3rk.6iw.6bs.6bs.189a.paa.1ekh.1erl.phi.j2g.6f4.6dc.6jk.3kg.2dk.6.0.0',
-        COUNTDOWN: 'A!c!7c.1ku.1s9.1s9.1kx.35r.1kx.1ud.1kx.1n9.1kx.1kx.1ku~basalt-11!9!1w.1w.e7.91.e7.75.a5.8d.75.75.72.0.0~basalt-13!b!78.se.zp.zp.sh.1kv.sh.11x.sh.ut.sh.sh.1kv.0.0~emery-13!b!78.se.zp.zp.sh.1kv.sh.11x.sh.ut.sh.sh.1kv.0.0~emery-15!d!eg.eg.35q.3k9.35t.35t.6bj.35t.3ol.35t.35t.3ad.35t.1ky.1ks.0.0~emery-17!f!1l4.1l4.pa7.e89.e89.cn5.cn5.pa7.cn5.cn5.eg9.cn5.cvd.cn5.cn5.cn5.pa7.0.0.0.0',
-        PHONE_BATTERY: 'basalt-11!7!1q.2l.1t.1t.21.2l.21.1t.1t.1t.1q~basalt-13!9!e7.8p.75.75.7l.7l.8p.81.7l.75.75.75.e7~emery-13!7!0.1q.2l.1t.1t.21.2l.21.1t.1t.1t.1q.0~emery-15!9!e7.8p.75.75.7l.7l.8p.81.7l.75.75.75.e7.0.0~emery-17!b!se.he.sh.sh.sh.td.td.vl.u9.td.sh.sh.sh.sh.se.0.0',
-        STEPS: 'basalt-11!d!0.w.2b.5p.m9.2v5.3kv.3xd.3cx.6bj.0~basalt-13!h!0.3k.8z.8d.lt.2gx.bgh.13i9.1hq7.1fcx.1fcx.2t4v.0~emery-13!h!0.3k.8z.8d.lt.2gx.bgh.13i9.1hq7.1fcx.1fcx.2t4v.0~emery-15!h!0.0.3k.8z.8d.lt.2gx.bgh.13i9.1hq7.1fcx.1fcx.2t4v.0.0~emery-17!l!0.74.hv.vh.2dt.3k1.j5t.28ld.94ox.y2db.n69t.mtq9.mnep.18y67.0.0.0',
-        DISTANCE: 'basalt-11!c!16o.1s0.1vg.16q.2.e4.e8.ee.eh.dl.6~basalt-13!d!2dc.3k0.3qw.2dg.2.2.sc.sg.1kw.1l2.1k9.9.6~emery-13!d!2dc.3k0.3qw.2dg.2.2.sc.sg.1kw.1l2.1k9.9.6~emery-15!d!0.2dc.3k0.3qw.2dg.2.2.sc.sg.1kw.1l2.1k9.9.6.0~emery-17!h!188w.1hq8.1iig.1hqc.188y.2.2.c.35c.9hc.cn4.cn4.cni.6c1.68h.h.e.0.0',
-        SLEEP: 'basalt-11!9!72.3m.75.al.81.7l.7d.al.75.73.1~basalt-13!d!s8.2di.35t.3y1.3cx.39d.38h.369.3y1.35t.2de.sa.6~emery-13!d!s8.2di.35t.3y1.3cx.39d.38h.369.3y1.35t.2de.sa.6~emery-15!d!1ks.1ky.1ky.35t.3y1.3cx.39d.38h.369.3y1.35t.1ky.1ky.1ku.2~emery-17!h!cmw.cn8.paa.1ekh.1kvl.1g5d.1fcx.1eyp.1ev5.1em9.1eld.1kvl.1ekh.paa.cn6.cmy.6',
-        HEART: 'basalt-11!9!1w.4q.4q.7l.75.75.3m.1w.1w.14.g~basalt-13!d!eg.104.1pe.37l.35t.35t.35t.1ky.sk.eg.7k.4g.1s~emery-13!d!eg.104.1pe.37l.35t.35t.35t.1ky.sk.eg.7k.4g.1s.0.0~emery-15!d!eg.104.104.1pe.37l.35t.35t.35t.1ky.sk.eg.eg.7k.4g.1s.0.0~emery-17!h!368.7xk.dhg.ps2.1erl.1ekh.1ekh.1ekh.1ekh.paa.cn8.6bs.368.1ls.u8.hs.74.0.0',
-        QUIET: 'basalt-11!b!1t.2q.2c.27.29.2p.1t.5r.9c.gw.u8~basalt-13!d!3l.5e.4k.48.4f.4h.5d.3l.b3.i8.ww.1q8.39c~emery-13!d!3l.5e.4k.48.4f.4h.5d.3l.b3.i8.ww.1q8.39c~emery-15!f!75.aq.90.94.8g.8v.8x.ap.75.m7.10g.1ts.3eo.6m8.cu8~emery-17!h!e9.le.hw.g8.fk.fz.g1.ht.ld.e9.16p.1zz.3kw.6rk.d4w.pvk.1eyo',
-        BT: 'basalt-11!7!8.o.14.21.1q.8.1q.21.14.o.8~basalt-13!9!g.34.40.7l.46.3c.g.3c.46.7l.40.34.g~emery-13!9!g.34.40.7l.46.3c.g.3c.46.7l.40.34.g~emery-15!9!g.1c.28.40.7l.46.3c.g.3c.46.7l.40.28.1c.g~emery-17!b!w.2o.bk.f4.td.f6.bw.34.w.34.bw.f6.td.f4.bk.2o.w',
-        BT_OFF: 'basalt-11!9!g.1d.2a.46.3g.g.3g.5u.5s.8g.g~basalt-13!b!w.69.82.fa.8c.6o.w.6o.bw.ma.m8.yo.w~emery-13!b!w.69.82.fa.8c.6o.w.6o.bw.ma.m8.yo.w~emery-15!d!1s.5d.8y.g4.uk.go.dc.1s.dc.ns.18k.18g.1ts.3b4.1s~emery-17!f!3k.ap.1aa.1ok.39o.1p4.1bk.cg.3k.cg.1bk.2h4.4uc.4u8.7ls.cxs.3k'
+        SUN: '~b!w.f6.78.34.3s.1aj.3s.34.78.f6.w.0.0~f!3k.39g.1l4.cg.f4.sw.mxj.sw.f4.cg.1l4.39g.3k~2~g!74.74.6iw.368.ow.u8.1ls.19uv.1ls.u8.ow.368.6iw.74.0~j!e8.e8.poo.cnk.1ds.37k.37k.6cg.a0br.6cg.0.3b4.2yo.cnk.poo.e8.e8.0.0',
+        MOON: '~a!0.1k.k.i.h.h.f5.qp.ea.78.6w~b!0.34.18.y.i.h.h.td.1j5.si.ec.bc.2o~b!34.18.y.i.h.h.h.td.1j5.si.ec.bc.2o~f!1c.14.k.i.i.h.x.x.1t.j9e.iki.6bo.360.2eo.qo.0.0~f!68.2g.10.y.i.h.h.x.x.1t.cxu.ow2.cn8.6bs.374.340.0.0.0',
+        SUN_CLOUD: '~d!3k.1oo.sw.cg.fs.55w.ci.e9.e9.ea.e4.0.0~h!q3k.cow.2rk.3e8.6f4.2acw.6jc.64k.sg2.1kw1.6bl.6bm.6bg.0.0~2~n!mngg.beyo.5mgw.1czk.1fcw.2uo0.2ty8.4g6cg.2uqk.20oy.pa9.1ekh.1ekh.paa.pa4.0.0~n!mngg.beyo.5mgw.1czk.1fcw.48w0.2tvk.4g5k0.2uqo.2uqk.20oy.pa9.1ekh.1ekh.1ekh.pae.pa0.0.0',
+        MOON_CLOUD: '~e!lc.hs.g0.u8.b8w.6iw.5xi.sh.sh.si.sc.0.0~e!lc.hs.g0.u8.b5c.6fc.6xa.5j5.1kx.1kx.si.sc.0~g!2rk.zk.w0.w0.1rk.1bm0.pom.f0h.9hd.35t.35u.35o.0~h!5j4.268.1og.w0.u8.u8.1g8g.2q60.1ex2.s8x.npd.9hd.1l2.1ks.0~n!2ghs.yrk.qv4.e80.dfk.dfk.qtc.q3k.2jcio.4x15o.2hzia.1a6f5.17jlt.2t4x.2t4x.1ekm.1ek8.0.0.0.0',
+        CLOUD: '~d!0.68.7k.1eg.1t0.1la.3yp.35t.35t.35q.0~h!0.ow.u8.4rk.7zk.808.cny.11ya.2a69.1ekh.1ekh.1eke.0~k!2yo.3b4.6e8.6fk.2gpc.2zgo.2t5o.9u02.b8jl.b8jl.b8jl.5m9u.5m9o~n!buo.d8g.pds.4xq8.95k0.hk4w.b8lo.mh6q.26nsx.2nim9.3quip.2hwch.2hwcj.2hwcc.0~q!9hc.14ao.1eyo.4800.165c0.1y8v4.3togg.2hwd4.7hp4o.4zssm.dqfwj.jz6rl.jz6rl.jz6rl.jz6rn.jz6rg.0',
+        FOG: '~b!1ke.0.0.ov.0.0.1jy.0.0.qn.0~f!p7g.0.0.0.54v.0.0.p6k.0.0.0.5q7.0~2~h!2szg.0.0.0.kjj.0.0.0.0.2sfw.0.0.0.o3j.0~j!b870.0.0.0.0.270f.0.0.0.0.b75o.0.0.0.0.2nlr.0',
+        HAZE: '~b!w.f6.78.34.3s.1aj.0.1kv.0.1kv.0~f!3k.39g.1l4.cg.f4.sw.mxj.0.0.pa7.0.0.pa7~2~h!74.74.74.6bs.368.ow.u8.1ls.2i3r.0.0.2t4v.0.0.2t4v.0.0~j!e8.e8.e8.pag.cnk.0.1ds.1og.37k.9x6v.0.0.0.b8jj.0.0.b8jj.0.0',
+        DRIZZLE: '~b!3c.20.p0.sm.sh.sh.sh.se.84.0.42.0.0~c!6w.3s.1dw.sm.1kx.1kx.1kx.1ku.0.84.0.21.0~f!0.dc.eo.eg.5jc.ta.cn5.eg1.cn5.786.0.g8.0~i!qo.17k.2ds.1d00.25fy.47pv.2t4x.2t4x.2url.2adi.tc.39c.eo.1mo.0~i!0.1hc.1nk.1ls.1bf4.1o2m.1hqq.2t4x.2t4x.1fdt.156u.eo.1mo.7c.tc.0.0',
+        RAIN: '~c!3c.3o.76.1dv.1kx.1kx.1si.11w.9c.9c.1s~e!6w.78.ee.2rl.35t.6bl.6bl.74i.42c.wg.wg.3k.3k~2~g!ds.lo.sk.2de.b29.cn5.pa9.pa9.qw6.qw4.eg0.1sw.1sw.1sw.74~i!6w.lg.si.1ky.m4h.pa9.1ekh.2t4x.2t4x.2wbm.1hr6.so0.3ds.3ds.3ds.74.74',
+        HEAVY_RAIN: '~~~d!3g.3q.77.1dt.4qp.35t.3kh.3kj.4zu.a0.8c.4k.g~g!6o.7g.ec.16q.b29.cn5.pa9.sht.shu.r38.eg0.wg.wg.1s.1s~i!ds.ek.sk.2de.1bep.1ekh.2t4x.2t4x.2t4x.2zia.1lc4.sv4.3ds.1tc.1w0.3k.3k',
+        SLEET: '~e!6o.7g.ea.2rm.35t.6bl.6bm.6uc.3kw.f4.io~f!3c.3o.76.e9.bup.cn5.cn5.cn6.784.428.sw.sw.wg~2~i!ds.16w.1l8.35u.1bep.1ekh.2t4x.2t4x.2t4y.2wcm.1i6g.sw0.37k.3ls.3ls.0.0~k!rk.2ds.360.6bo.6bm.59mq.5m9t.b8jl.b8jl.b8jm.bl8i.bm18.5yyo.cow.cow.dhc.cow.0.0',
+        SNOW: '~d!3c.3o.76.1dt.1kx.35t.37m.1sk.1s.7k.1s~f!6w.7g.76.ea.5j5.6bl.cqp.cn6.74k.39c.0.sw.3k~2~i!dc.174.1l4.364.1beq.1ekh.2t4x.2t4x.2tj6.2wci.1eks.pog.37k.0.e8~j!ds.16w.1l0.35u.m4j.23up.2t4x.5m9t.5mo1.5m9u.5m9y.2zhg.1eyo.0.6cg.0.e8',
+        HAIL: '~c!1k.1w.3m.1dt.1kx.1kx.1si.11w.1s.7k.1s~e!1k.1w.3m.2yp.35t.6bl.6bl.74i.42c.3k.0.sw.3k~2~g!6o.7c.ec.ea.buq.cn5.pa9.pa9.qw2.e90.84g.74.0.1ls.74~i!ds.16w.1l8.1ky.m4i.23up.2t4x.2t4x.2t4x.2wci.1hsc.sw0.e8.e8.37k.0.e8',
+        THUNDER: '~c!3c.3o.76.16p.1oh.1mp.1lu.1dg.1s.w.g~e!6w.78.ea.2rm.35t.6bl.6ip.6f6.37o.rk.74.3k.1s~2~g!6o.7g.ec.ea.bup.cn5.poh.phd.phe.cqs.7uw.e8.lc.74.3k~i!dc.ew.sk.1ky.npe.23up.2t4x.2txd.2ubl.2tj6.2tqc.2420.151c.sg.16o.e8.74',
+        WINDY: '~9!w.28.1s.1q.0.73.74.cv.g.k.8~b!1s.5c.4g.3k.3i.0.sf.sg.10f.f4.10.10.o~2~d!ao.hs.g0.e8.e6.0.0.35r.35s.3k0.3zz.1mo.20.20.1c~f!lc.w0.u8.sg.e8.e6.0.0.cn3.cn4.cn4.e9r.9j4.3k.3s.40.2o',
+        TEMP: '7!s.y.16.16.16.16.16.16.16.2l.2l.y.s.0.0~5!0.4.a.a.a.a.a.a.h.h.e~7!s.y.y.y.16.16.16.16.16.2l.2l.y.s~7!s.y.y.y.y.16.16.16.16.2l.2l.y.s~7!s.y.y.y.y.16.16.16.16.16.21.2l.2l.1t.1q.0.0~7!s.y.y.y.y.16.16.16.16.16.16.21.2l.2l.1t.1q.0',
+        DEW: '~9!0.w.10.2c.3u.7l.7l.7i.74.3s.34~b!0.1s.1w.4k.7e.ep.ep.sx.su.sg.e8.7s.68~c!0.3k.98.eq.te.1lt.1lt.1lt.1lq.1kw.sg.fk.cg~e!74.74.i0.t0.1lu.37l.6dd.6dd.6ci.6cc.35s.35s.1m8.1j4.0~h!e8.174.1so.36w.6dg.cqq.pdt.1eo1.1eo1.1ema.1em4.pa8.pa8.cow.6f4.64g.0',
+        UV: 'd!1s.1mq.sk.68.7k.4yb.7k.68.sk.1mq.1s~b!w.w.78.34.3s.1aj.3s.34.78.w.w~d!1s.1s.uc.eg.68.7k.5qv.7k.68.eg.uc.1s.1s~2~d!0.1s.1s.uc.eg.68.7k.5qv.7k.68.eg.uc.1s.1s.0~h!74.74.74.6bs.368.ow.u8.1ls.2i3r.1ls.u8.ow.368.6bs.74.74.74.0.0',
+        WIND: 'c!3k.74.zk.1ry.1kw.1kv.0.e6.e8.e8.74~9!w.28.1s.1q.0.73.74.cv.g.k.8~b!1s.5c.4g.3k.3i.0.sf.sg.10f.f4.10.10.o.0.0~2~2~f!74.w0.u8.sg.e8.e6.0.0.cn3.cn4.cn4.e9r.9j4.3k.3s.40.2o.0.0.0.0',
+        GUST: '9!2.e6.96.96.e6.2.2.2.2.2.7~0~b!4.4.1ks.wk.wk.1ks.4.4.4.4.4.4.f.0.0~b!4.4.1ks.wk.wk.1ks.4.4.4.4.4.4.f~b!0.4.4.1ks.wk.wk.1ks.4.4.4.4.4.4.f.0~d!4.4.6bg.3l0.3l0.3l0.3l0.6bg.4.4.4.4.4.4.4.4.f.0.0',
+        AQI: 'c!1k0.1lk.1l0.1ky.1kx.1lt.sx.eh.79.5i.1q.2.2.0.0~a!0.74.jk.fs.ec.ea.ey.7a.5i.1l.0~b!0.lc.z4.so.sk.si.tu.ei.78.3u.35.1.0~c!16o.1xc.1mg.1l0.1ky.1ky.1ma.sq.ec.ay.35.1.0~f!9hc.934.d0g.cns.cn8.cn6.cn6.csi.6cy.364.1l6.175.dd.1.0~h!11xc.yrk.1hmo.1en4.1ekw.1eko.1ekk.1ekk.1ev8.pc4.pbo.cnc.6c4.4rm.1j5.1.0',
+        POLLEN: 'b!w.84.6w.me.e4.me.6w.84.w.g.8.4.2~b!g.6g.84.78.ea.td.ly.7k.bs.1w.2~d!mw.xw.uc.sk.2ru.35t.37l.2sm.tc.sw.y0.lg.2.0.0~2~f!w.18w.1vs.1l4.4qw.6bq.cn5.cqp.6di.4so.1ls.1w0.16w.4.2.0.0~h!5ps.3rk.6iw.6bs.6bs.189a.paa.1ekh.1erl.phi.j2g.6f4.6dc.6jk.3kg.2dk.6.0.0',
+        COUNTDOWN: 'c!7c.1ku.1s9.1s9.1kx.35r.1kx.1ud.1kx.1n9.1kx.1kx.1ku~9!1w.1w.e7.91.e7.75.a5.8d.75.75.72.0.0~b!78.se.zp.zp.sh.1kv.sh.11x.sh.ut.sh.sh.1kv.0.0~2~d!eg.eg.35q.3k9.35t.35t.6bj.35t.3ol.35t.35t.3ad.35t.1ky.1ks.0.0~f!1l4.1l4.pa7.e89.e89.cn5.cn5.pa7.cn5.cn5.eg9.cn5.cvd.cn5.cn5.cn5.pa7.0.0.0.0',
+        PHONE_BATTERY: '~7!1q.2l.1t.1t.21.2l.21.1t.1t.1t.1q~9!e7.8p.75.75.7l.7l.8p.81.7l.75.75.75.e7~7!0.1q.2l.1t.1t.21.2l.21.1t.1t.1t.1q.0~9!e7.8p.75.75.7l.7l.8p.81.7l.75.75.75.e7.0.0~b!se.he.sh.sh.sh.td.td.vl.u9.td.sh.sh.sh.sh.se.0.0',
+        STEPS: '~d!0.w.2b.5p.m9.2v5.3kv.3xd.3cx.6bj.0~h!0.3k.8z.8d.lt.2gx.bgh.13i9.1hq7.1fcx.1fcx.2t4v.0~2~h!0.0.3k.8z.8d.lt.2gx.bgh.13i9.1hq7.1fcx.1fcx.2t4v.0.0~l!0.74.hv.vh.2dt.3k1.j5t.28ld.94ox.y2db.n69t.mtq9.mnep.18y67.0.0.0',
+        DISTANCE: '~c!16o.1s0.1vg.16q.2.e4.e8.ee.eh.dl.6~d!2dc.3k0.3qw.2dg.2.2.sc.sg.1kw.1l2.1k9.9.6~2~d!0.2dc.3k0.3qw.2dg.2.2.sc.sg.1kw.1l2.1k9.9.6.0~h!188w.1hq8.1iig.1hqc.188y.2.2.c.35c.9hc.cn4.cn4.cni.6c1.68h.h.e.0.0',
+        SLEEP: '~9!72.3m.75.al.81.7l.7d.al.75.73.1~d!s8.2di.35t.3y1.3cx.39d.38h.369.3y1.35t.2de.sa.6~2~d!1ks.1ky.1ky.35t.3y1.3cx.39d.38h.369.3y1.35t.1ky.1ky.1ku.2~h!cmw.cn8.paa.1ekh.1kvl.1g5d.1fcx.1eyp.1ev5.1em9.1eld.1kvl.1ekh.paa.cn6.cmy.6',
+        HEART: '~9!1w.4q.4q.7l.75.75.3m.1w.1w.14.g~d!eg.104.1pe.37l.35t.35t.35t.1ky.sk.eg.7k.4g.1s~d!eg.104.1pe.37l.35t.35t.35t.1ky.sk.eg.7k.4g.1s.0.0~d!eg.104.104.1pe.37l.35t.35t.35t.1ky.sk.eg.eg.7k.4g.1s.0.0~h!368.7xk.dhg.ps2.1erl.1ekh.1ekh.1ekh.1ekh.paa.cn8.6bs.368.1ls.u8.hs.74.0.0',
+        QUIET: '~b!1t.2q.2c.27.29.2p.1t.5r.9c.gw.u8~d!3l.5e.4k.48.4f.4h.5d.3l.b3.i8.ww.1q8.39c~2~f!75.aq.90.94.8g.8v.8x.ap.75.m7.10g.1ts.3eo.6m8.cu8~h!e9.le.hw.g8.fk.fz.g1.ht.ld.e9.16p.1zz.3kw.6rk.d4w.pvk.1eyo',
+        BT: '~7!8.o.14.21.1q.8.1q.21.14.o.8~9!g.34.40.7l.46.3c.g.3c.46.7l.40.34.g~2~9!g.1c.28.40.7l.46.3c.g.3c.46.7l.40.28.1c.g~b!w.2o.bk.f4.td.f6.bw.34.w.34.bw.f6.td.f4.bk.2o.w',
+        BT_OFF: '~9!g.1d.2a.46.3g.g.3g.5u.5s.8g.g~b!w.69.82.fa.8c.6o.w.6o.bw.ma.m8.yo.w~2~d!1s.5d.8y.g4.uk.go.dc.1s.dc.ns.18k.18g.1ts.3b4.1s~f!3k.ap.1aa.1ok.39o.1p4.1bk.cg.3k.cg.1bk.2h4.4uc.4u8.7ls.cxs.3k',
+        SWITCH: '~d!0.0.1ks.1ky.3up.3nl.3up.1ky.1ks.0.0~h!0.0.cmw.11xi.ute.1la9.1la9.1la9.ute.11xi.cmw.0.0~2~k!0.0.1ek0.47po.5m9u.6uiq.cq9t.cq9t.cq9t.6uiq.5m9u.47po.1ek0.0.0~n!0.0.b8j4.xpn0.18y6a.1dv5u.2nv9d.2tb7l.2tb7l.2tb7l.2nv9d.1dv5u.18y6a.xpn0.b8j4.0.0',
+        SWITCH_OFF: '~d!0.0.1ks.1ky.37d.36x.37d.1ky.1ks.0.0~h!0.0.cmw.11xi.pde.1eo9.1eo9.1eo9.pde.11xi.cmw.0.0~2~k!0.0.1ek0.47po.5m9u.5mcy.b8nd.b8nd.b8nd.5mcy.5m9u.47po.1ek0.0.0~n!0.0.b8j4.xpn0.18y6a.18yci.2hwk1.2hwqx.2hwqx.2hwqx.2hwk1.18yci.18y6a.xpn0.b8j4.0.0',
+        WIFI: '~d!0.s8.sk.1ky.3jl.eg.sk.68.7k.0.1s~f!0.rk.5jw.6bm.cn5.1kg.1l4.35w.cg.f4.0.3k.0~2~h!0.6b4.6bs.cn8.paa.1hpd.368.6bs.0.ow.u8.1ls.0.74.0~l!0.cjk.2gkw.2t54.guti.mh35.64g.j40.23w0.0.64g.6f4.0.0.0.sg.0',
+        WIFI_OFF: '~d!2.ro.ss.1le.3e9.g8.w4.dc.ls.sg.1mo~f!2.ro.5jg.6c2.co1.19s.1oo.3d0.qo.17k.1kw.39c.6bk~2~h!2.6as.6bs.cno.pb6.1hep.39s.6iw.e8.1hc.2f4.4rk.6bk.cu8.pa8~l!4.cjs.2gi8.2t60.guva.mh6p.4xs.ji8.24og.1kw.64g.6f4.cn4.pa8.1ekg.2txc.5m9s',
+        PLUG: '~9!1w.1w.1w.e7.3m.3m.1w.1k.g.g.g~9!1w.1w.1w.1w.e7.3m.3m.3m.1w.1k.g.g.g~2~b!3s.3s.3s.3s.1kv.ea.ea.ea.78.b0.34.w.w.w.w~d!7k.7k.7k.7k.7k.6bj.1ky.1ky.1ky.sk.sk.m0.68.1s.1s.1s.1s',
+        TIDE: '~d!eg.f0.fe.eg.22w.1e0.eg.0.lo.wi.4td~f!sw.u0.us.sw.sw.sw.45s.2s0.sw.0.d8s.782.4td~2~h!368.37c.384.39u.368.368.368.suo.gls.b2o.368.0.12j0.1lsi.4td~j!6cg.6eo.6g8.6jo.6cg.6cg.6cg.6cg.6cg.1lpc.x7k.m5c.6cg.0.12j0.1lsi.8k81',
+        TIMER: '~9!1k.g.8o.5i.3m.81.7l.75.3m.5i.1k~b!34.tc.l4.78.ea.w1.u9.td.sh.sh.ea.78.6w~2~d!68.37k.1yo.170.1ky.1ky.3cx.39d.37l.35t.35t.1ky.1ky.170.ds~f!rk.3k.deo.8pk.35w.6bm.742.d1d.cu9.cqp.cn5.cn5.6bm.6bm.35w.2e0.rk',
+        TIMER_PAUSED: '~9!1k.g.8o.5i.3m.89.89.89.3m.5i.1k~b!34.tc.l4.78.ea.up.up.up.up.up.ea.78.6w~2~d!68.37k.1yo.170.1ky.1ky.3a9.3a9.3a9.3a9.3a9.1ky.1ky.170.ds~f!rk.3k.deo.8pk.35w.6bm.6bm.cw1.cw1.cw1.cw1.cw1.6bm.6bm.35w.2e0.rk',
+        POMODORO: '~b!w.bw.34.b0.ea.sh.sh.sh.ea.b0.34~b!w.w.bw.34.b0.ea.sh.sh.sh.sh.ea.b0.34~2~d!1s.uc.ns.68.m0.sk.1ky.35t.35t.35t.35t.1ky.sk.m0.68~f!3k.1oo.1bk.cg.180.4r0.6bm.6bm.cn5.cn5.cn5.cn5.6bm.6bm.4r0.180.cg',
+        FLAG: '~8!73.1t.x.x.1t.73.1.1.1.1.1~9!e7.75.3l.1t.3l.75.e7.1.1.1.1.1.1~2~b!1kv.sh.e9.75.75.e9.sh.1kv.1.1.1.1.1.1.1~c!35r.1kx.sh.e9.75.e9.sh.1kx.35r.1.1.1.1.1.1.1.1',
+        PLANE: '~c!34.28.40.4n.1fd.1ky.1fd.4n.40.28.34~e!68.4g.80.93.g9.60i.6bm.60i.g9.93.80.4g.68~2~g!dc.f4.g0.u8.w7.nwa.paa.pac.paa.nwa.w7.u8.g0.f4.dc~i!qo.g0.w0.w0.1ov.1sh.2qci.2t4y.2t50.2t4y.2qci.1sh.1ov.w0.w0.g0.qo',
+        TRAIN: '~9!72.75.75.75.e7.75.91.75.72.1w.3m~b!se.sh.sh.sh.sh.1kv.sh.sh.w9.sh.se.78.ea~2~d!1ks.1ky.35t.35t.35t.6bj.35t.35t.3k9.35t.1ky.1ks.eg.sk.1ky~f!6bg.6bm.cn5.cn5.cn5.cn5.cn5.pa7.cn5.cn5.e89.cn5.6bm.6bg.1l4.35w.6bm',
+        BALL: '~b!6w.84.f6.yh.1dz.zp.w9.zd.i2.78.6w~d!ds.18s.1mq.1mq.3ht.5xr.3k9.3k9.3dd.1yq.1ze.170.ds~2~f!rk.2hk.39g.6f6.6zm.dg1.npr.e89.dg1.dg1.736.74i.3ys.2e0.rk~h!1j4.4z4.6iw.cuc.phe.qma.1z59.1hqp.1hqp.1hqp.1g69.qw2.sf6.ftg.6bs.4s0.1j4',
+        PARCEL: '~9!g.30.bf.a5.7l.7l.7l.7l.b7.3g.g~d!1s.c0.170.4s3.4i5.3ht.37l.37l.37l.4sj.18s.ds.1s~2~d!1s.c0.170.4s3.4i5.3ht.37l.37l.37l.37l.37l.4sj.18s.ds.1s~h!74.1c0.4s0.j1o.245f.1yq5.1jch.1fwh.1erl.1erl.1erl.1erl.241v.j64.4z4.1j4.74',
+        MOON_NEW: '~9!0.14.3m.0.75.0.75.0.3m.14.0~b!0.4o.0.ea.0.sh.0.sh.0.ea.0.4o.0~2~d!0.9c.sk.0.1ky.0.35t.0.35t.0.1ky.0.sk.9c.0~f!0.io.1l4.0.6bm.0.cn5.0.cn5.0.cn5.0.6bm.0.1l4.io.0',
+        MOON_WAX_CRES: '~9!0.1k.5i.5e.ap.ap.ap.5e.5i.1k.0~b!0.6w.as.le.1dt.1dt.1dt.1dt.1dt.le.as.6w.0~2~d!0.ds.170.2rm.2rm.5j5.5j5.5j5.5j5.5j5.2rm.2rm.170.ds.0~f!0.rk.2e0.5j8.b2a.b2a.npd.npd.npd.npd.npd.b2a.b2a.5j8.2e0.rk.0',
+        MOON_FIRST_QTR: '~9!0.1k.6u.6q.dt.dt.dt.6q.6u.1k.0~b!0.6w.dg.rm.1k1.1k1.1k1.1k1.1k1.rm.dg.6w.0~2~d!0.ds.1jg.342.342.69t.69t.69t.69t.69t.342.342.1jg.ds.0~f!0.rk.32w.684.cjm.cjm.p6p.p6p.p6p.p6p.p6p.cjm.cjm.684.32w.rk.0',
+        MOON_WAX_GIB: '~9!0.1k.72.6y.e1.e1.e1.6y.72.1k.0~b!0.6w.dw.s2.1kp.1kp.1kp.1kp.1kp.s2.dw.6w.0~2~d!0.ds.1kc.35e.35e.6b5.6b5.6b5.6b5.6b5.35e.35e.1kc.ds.0~f!0.rk.34o.6as.cma.cma.p9t.p9t.p9t.p9t.p9t.cma.cma.6as.34o.rk.0',
+        MOON_FULL: '~9!0.1k.72.72.e7.e7.e7.72.72.1k.0~b!0.6w.e4.se.1kv.1kv.1kv.1kv.1kv.se.e4.6w.0~2~d!0.ds.1ks.35q.35q.6bj.6bj.6bj.6bj.6bj.35q.35q.1ks.ds.0~f!0.rk.35k.6bg.cn2.cn2.pa7.pa7.pa7.pa7.pa7.cn2.cn2.6bg.35k.rk.0',
+        MOON_WAN_GIB: '~9!0.1k.72.5a.8v.8v.8v.5a.72.1k.0~b!0.6w.ak.hq.zj.zj.zj.zj.zj.hq.ak.6w.0~2~d!0.ds.1do.1z2.1z2.3jz.3jz.3jz.3jz.3jz.1z2.1z2.1do.ds.0~f!0.rk.2rc.3y4.73y.73y.e7z.e7z.e7z.e7z.e7z.73y.73y.3y4.2rc.rk.0',
+        MOON_LAST_QTR: '~9!0.1k.66.4e.7z.7z.7z.4e.66.1k.0~b!0.6w.8s.fy.u7.u7.u7.u7.u7.fy.8s.6w.0~2~d!0.ds.1a4.1oe.1oe.39b.39b.39b.39b.39b.1oe.1oe.1a4.ds.0~f!0.rk.2k8.3cs.6im.6im.cu7.cu7.cu7.cu7.cu7.6im.6im.3cs.2k8.rk.0',
+        MOON_WAN_CRES: '~9!0.1k.5i.3q.77.77.77.3q.5i.1k.0~b!0.6w.7g.ee.sn.sn.sn.sn.sn.ee.7g.6w.0~2~d!0.ds.170.1la.1la.35z.35z.35z.35z.35z.1la.1la.170.ds.0~f!0.rk.2e0.36k.6by.6by.cnj.cnj.cnj.cnj.cnj.6by.6by.36k.2e0.rk.0',
+        DAWN: '~b!w.34.4o.w.f6.78.34.60.1aj.0.1kv~d!1s.68.9c.1s.1s.uc.eg.68.c0.7k.4yb.0.6bj~2~f!3k.cg.io.wg.3k.3k.39g.1l4.cg.f4.sw.jrn.0.0.pa7~i!lc.lc.340.6ao.lc.lc.lc.d8o.1bgc.6xc.340.1mo.5egf.25hi.0.5m9r.2t4u',
+        DUSK: '~b!w.w.4o.34.f6.78.34.60.1aj.0.1kv~d!1s.1s.9c.ds.68.uc.eg.68.c0.7k.4yb.0.6bj~2~f!3k.3k.3k.wg.io.cg.39g.1l4.cg.f4.sw.jrn.0.0.pa7~i!lc.lc.lc.lc.5eo.340.1hc.d8o.1bgc.6xc.340.1mo.5egf.25hi.0.5m9r.2t4u'
     };
     var ICONS = {};
     Object.keys(PACKED).forEach(function (key) {
         var sizes = ICONS[key] = {};
-        PACKED[key].split('~').forEach(function (size) {
-            var f = size.split('!');
-            sizes[f[0]] = {w: parseInt(f[1], 36), rows: f[2].split('.').map(function (r) { return parseInt(r, 36); })};
+        PACKED[key].split('~').forEach(function (field, n) {
+            if (!field) { return; }
+            var f = field.split('!');
+            sizes[SIZES[n]] = f.length < 2 ? sizes[SIZES[parseInt(f[0], 36)]]
+                : {w: parseInt(f[0], 36), rows: f[1].split('.').map(function (r) { return parseInt(r, 36); })};
         });
     });
     var IDS = {
         STATUS_ICON_COND_SUN: 'SUN',
+        STATUS_ICON_DAY_LENGTH: 'SUN',
         STATUS_ICON_COND_MOON: 'MOON',
         STATUS_ICON_COND_SUN_CLOUD: 'SUN_CLOUD',
         STATUS_ICON_COND_MOON_CLOUD: 'MOON_CLOUD',
@@ -72,14 +102,42 @@
         STATUS_ICON_AQI: 'AQI',
         STATUS_ICON_POLLEN: 'POLLEN',
         STATUS_ICON_COUNTDOWN: 'COUNTDOWN',
+        STATUS_ICON_PV_CALENDAR: 'COUNTDOWN',
         STATUS_ICON_PHONE_BATTERY: 'PHONE_BATTERY',
+        STATUS_ICON_PV_PHONE: 'PHONE_BATTERY',
         STATUS_ICON_STEPS: 'STEPS',
         STATUS_ICON_DISTANCE: 'DISTANCE',
         STATUS_ICON_SLEEP: 'SLEEP',
         STATUS_ICON_HR: 'HEART',
         STATUS_ROW_ICON_QUIET: 'QUIET',
         STATUS_ROW_ICON_BT: 'BT',
-        STATUS_ROW_ICON_BT_OFF: 'BT_OFF'
+        STATUS_ICON_PV_BT: 'BT',
+        STATUS_ROW_ICON_BT_OFF: 'BT_OFF',
+        STATUS_ICON_PV_BT_OFF: 'BT_OFF',
+        STATUS_ICON_PV_SWITCH: 'SWITCH',
+        STATUS_ICON_PV_SWITCH_OFF: 'SWITCH_OFF',
+        STATUS_ICON_PV_WIFI: 'WIFI',
+        STATUS_ICON_PV_WIFI_OFF: 'WIFI_OFF',
+        STATUS_ICON_PV_PLUG: 'PLUG',
+        STATUS_ICON_PV_TIDE: 'TIDE',
+        STATUS_ICON_PV_TIMER: 'TIMER',
+        STATUS_ICON_PV_TIMER_PAUSED: 'TIMER_PAUSED',
+        STATUS_ICON_PV_POMODORO: 'POMODORO',
+        STATUS_ICON_PV_FLAG: 'FLAG',
+        STATUS_ICON_PV_PLANE: 'PLANE',
+        STATUS_ICON_PV_TRAIN: 'TRAIN',
+        STATUS_ICON_PV_BALL: 'BALL',
+        STATUS_ICON_PV_PARCEL: 'PARCEL',
+        STATUS_ICON_MOON_NEW: 'MOON_NEW',
+        STATUS_ICON_MOON_WAX_CRES: 'MOON_WAX_CRES',
+        STATUS_ICON_MOON_FIRST_QTR: 'MOON_FIRST_QTR',
+        STATUS_ICON_MOON_WAX_GIB: 'MOON_WAX_GIB',
+        STATUS_ICON_MOON_FULL: 'MOON_FULL',
+        STATUS_ICON_MOON_WAN_GIB: 'MOON_WAN_GIB',
+        STATUS_ICON_MOON_LAST_QTR: 'MOON_LAST_QTR',
+        STATUS_ICON_MOON_WAN_CRES: 'MOON_WAN_CRES',
+        STATUS_ICON_DAWN: 'DAWN',
+        STATUS_ICON_DUSK: 'DUSK'
     };
     var api = {icons: ICONS, ids: IDS};
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

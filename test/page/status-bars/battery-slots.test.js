@@ -31,7 +31,7 @@ const BASALT = Object.assign(platform.computeEnv({ platform: 'basalt' }), { plug
 const NO_PLUGINS = Object.assign({}, BASALT, { plugins: false });
 const APLITE = platform.computeEnv({ platform: 'aplite' });
 const EDGE = catalog.CAPS.EDGE_TEXT_MAX;
-const SLOT_KEYS = catalog.ALL_LINES.reduce((keys, line) => keys.concat(line.slots), []);
+const SLOT_KEYS = catalog.everySlotKey();
 
 /**
  * Every schema node that passes a test, in schema order.
@@ -140,18 +140,17 @@ test('the watch battery\'s Look leads its dialog in every look; its slot keeps t
   assert.equal(bar.indexOf('data-k="batterySlotLook"'), -1, 'no Look row in the bar\'s dialog');
 });
 
-test('every slot has a Phone battery dialog of its own: the slot\'s Look, then Bold', () => {
+test('every slot has a Phone battery dialog of its own: the slot\'s Look', () => {
   assert.equal(SLOT_KEYS.length, 21, 'the four bars and bars 4 to 6');
-  assert.equal(new Set(SLOT_KEYS.map(catalog.phoneBatterySheet)).size, 21, 'one dialog per slot');
-  assert.equal(catalog.phoneBatterySheet('statusForecastLeft'), 'threshPhoneBatteryForecastLeft', 'named after its slot');
+  assert.equal(new Set(SLOT_KEYS.map((k) => catalog.editSheet('phoneBattery', k))).size, 21, 'one dialog per slot');
+  assert.equal(catalog.editSheet('phoneBattery', 'statusForecastLeft'), 'threshPhoneBatteryForecastLeft', 'named after its slot');
   SLOT_KEYS.forEach((slotKey) => {
-    const dialog = sheet(catalog.phoneBatterySheet(slotKey));
+    const dialog = sheet(catalog.editSheet('phoneBattery', slotKey));
     assert.equal(dialog.title, 'Phone battery slot', slotKey);
     assert.equal(dialog.sheetOnly, true, slotKey + ': opened by its slot\'s Edit button, never a card');
     assert.deepEqual(dialog.showWhen, { env: 'thresholds' }, slotKey + ': no slot dialogs on aplite');
     assert.equal(dialog.pinBlock, 'statusBarsPreview', slotKey + ': the bar pinned above, as over every slot dialog');
-    assert.deepEqual(dialog.items.map((i) => i.messageKey), [catalog.phoneBatteryLookKey(slotKey),
-      'threshPhoneBatteryBoldMode'], slotKey);
+    assert.deepEqual(dialog.items.map((i) => i.messageKey), [catalog.phoneBatteryLookKey(slotKey)], slotKey);
     // The slot's Look: this dialog's alone (no row under the slot's picker writes it).
     const look = dialog.items[0];
     assert.equal(row(catalog.phoneBatteryLookKey(slotKey)), look, slotKey + ': its one row');
@@ -160,33 +159,30 @@ test('every slot has a Phone battery dialog of its own: the slot\'s Look, then B
     assert.equal(look.label, 'Look');
     assert.deepEqual(look.options, [['Icon + text', 'both'], ['Text', 'text']]);
     assert.equal(look.defaultValue, 'both', 'the phone\'s icon before its charge');
-    assert.equal(look.hint, 'For this slot only.', 'what the dialog does not show: Bold below is every slot\'s');
+    assert.equal(look.hint, 'For this slot only.', 'what the dialog does not show: most slot settings are every slot\'s');
     assert.equal(look.showWhen, undefined, slotKey + ': the dialog opens for its slot alone');
-    // Bold: the item's one setting, for every slot and both looks.
-    const bold = dialog.items[1];
-    assert.deepEqual([bold.label, bold.defaultValue, bold.options], ['Bold', 'off', [['Off', 'off'], ['Always', 'always']]]);
   });
   assert.equal(nodes((node) => node.sheetId === 'threshPhoneBattery').length, 0, 'no dialog shared by every slot');
 });
 
 test('the keys the rows write are the catalog\'s: the watch battery\'s list and one Look per slot', () => {
-  const sheetKeys = BATTERY_ROWS.map((i) => i.messageKey).filter((key) => !/BoldMode$/.test(key));
+  const sheetKeys = BATTERY_ROWS.map((i) => i.messageKey);
   assert.deepEqual(sheetKeys.slice().sort(), catalog.batterySettingKeys().slice().sort());
   const lookRows = nodes((node) => /PhoneBatteryLook$/.test(String(node.messageKey || ''))).map((i) => i.messageKey);
   assert.deepEqual(lookRows.slice().sort(), SLOT_KEYS.map(catalog.phoneBatteryLookKey).sort());
   SLOT_KEYS.forEach((slotKey) => {
-    assert.deepEqual(catalog.slotCompanions(slotKey), [
-      { code: 'countdown', key: slotKey + 'Countdown', defaultValue: undefined },
-      { code: 'phoneBattery', key: slotKey + 'PhoneBatteryLook', defaultValue: 'both' }]);
+    assert.deepEqual(catalog.slotCompanions(slotKey).slice(0, 2), [
+      { code: 'countdown', key: slotKey + 'Countdown', defaultValue: undefined, signed: true },
+      { code: 'phoneBattery', key: slotKey + 'PhoneBatteryLook', defaultValue: 'both', signed: true }]);
     // The value a new bar's slot starts on is the one its Look row has.
     assert.equal(row(catalog.phoneBatteryLookKey(slotKey)).defaultValue, catalog.slotCompanions(slotKey)[1].defaultValue);
   });
 });
 
-test('the Watch battery dialog: its Look, what the text shows, the pair\'s rows, then Bold', () => {
+test('the Watch battery dialog: its Look, what the text shows, then the pair\'s rows', () => {
   assert.equal(BATTERY.title, 'Watch battery slot');
   assert.deepEqual(BATTERY_ROWS.map((i) => i.messageKey), ['batterySlotLook', 'batterySlotDisplay', 'batterySlotOrder',
-    'batterySlotSeparator', 'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced', 'threshBatteryPctBoldMode']);
+    'batterySlotSeparator', 'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced']);
   const display = row('batterySlotDisplay');
   assert.equal(display.type, 'segmented');
   assert.equal(display.label, 'Value selection', 'named like the temperature slot\'s');
@@ -202,12 +198,16 @@ test('the steps every how-to for the days ends on name this dialog\'s rows and t
   const display = row('batterySlotDisplay');
   const choice = (r, value) => r.options.find((o) => o[1] === value)[0];
   assert.equal(batteryDays.DAYS_STEPS, 'set ' + look.label + ' to ' + choice(look, 'both') + ' or ' + choice(look, 'text')
-    + ', then set ' + display.label + ' to ' + choice(display, 'days') + ' or ' + choice(display, 'both') + '.');
+    + ', and then set ' + display.label + ' to ' + choice(display, 'days') + ' or ' + choice(display, 'both') + '.');
   const tip = require('../../../src/pkjs/notices/domain/feature-tips.js').TIPS.find((t) => t.id === 'batteryDays');
-  const note = nodes((node) => node.type === 'staticText' && Boolean(node.showWhen)
+  // The Plugin value dialog's note, written once for every slot, takes its words from the page
+  // (plugin-value-page.js MUNINN_NOTE).
+  const notes = nodes((node) => node.type === 'staticText' && Boolean(node.showWhen)
     && node.showWhen.when === 'pluginValueFromMuninn');
-  assert.equal(note.length, 1, 'one Muninn note');
-  [tip.html, note[0].text, MUNINN_NOTE[1].text].forEach((howTo) =>
+  assert.equal(notes.length, 1, 'one Muninn note, in the Plugin value dialog every slot opens');
+  notes.forEach((note) => assert.deepEqual(note.textFrom, { resolver: 'pluginValueMuninnNote' }));
+  const pluginValuePage = require('../../../src/pkjs/page/status-bars/plugin-value-page.js');
+  [tip.html, pluginValuePage.MUNINN_NOTE, MUNINN_NOTE[1].text].forEach((howTo) =>
     assert.ok(howTo.endsWith(', ' + batteryDays.DAYS_STEPS), howTo.slice(0, 40) + '…: ends on the steps'));
 });
 
@@ -220,7 +220,7 @@ test('the hints under Days left and Both say when the percentage shows, then nam
     assert.equal(parts[0].indexOf('Muninn'), -1, value + ': the first line is about the watch');
     // "New": after a charge the days from before it stay hidden until a new estimate
     // arrives (status_row.c shows_battery_days).
-    assert.match(parts[0], /while the watch charges, your phone is out of reach or there is no new estimate\.$/);
+    assert.match(parts[0], /while the watch charges, your phone is out of reach, or there is no new estimate\.$/);
     assert.match(parts[1], /^The days are an estimate from the <a href='https:\/\/apps\.repebble\.com\/muninn-battery-wisdom_[0-9a-f]+'>Muninn app<\/a>, which has to be on your watch\.<\/span>$/);
     // What the mode shows is in the picture of the bar above the rows: the hint does not repeat it.
     assert.equal(hint.indexOf('80%'), -1, value);
@@ -247,30 +247,29 @@ test('a note above the rows names the Muninn plugin while the slot does not show
   assert.deepEqual(noteShows({}, NO_PLUGINS), [false, false], 'no days without plugins');
 });
 
-test('the dialog\'s rows: the drawn battery\'s Look alone; the text looks add Value selection and Bold, Both the pair\'s rows', () => {
+test('the dialog\'s rows: the drawn battery\'s Look alone; the text looks add Value selection, Both the pair\'s rows', () => {
   assert.deepEqual(shown(BATTERY, {}, BASALT), ['batterySlotLook'], 'the Icon look, the default: nothing else to set');
   assert.deepEqual(shown(BATTERY, { batterySlotLook: 'icon', batterySlotDisplay: 'both', batterySlotSeparator: 'custom' },
     BASALT), ['batterySlotLook'], 'whatever the text is set to');
   // Text and Icon + text print the same text, so they set it with the same rows.
   ['text', 'both'].forEach((value) => {
     const look = (more) => Object.assign({ batterySlotLook: value }, more);
-    assert.deepEqual(shown(BATTERY, look({}), BASALT), ['batterySlotLook', 'batterySlotDisplay', 'threshBatteryPctBoldMode'],
-      value);
+    assert.deepEqual(shown(BATTERY, look({}), BASALT), ['batterySlotLook', 'batterySlotDisplay'], value);
     assert.deepEqual(shown(BATTERY, look({ batterySlotDisplay: 'days' }), BASALT),
-      ['batterySlotLook', 'batterySlotDisplay', 'threshBatteryPctBoldMode'], value);
+      ['batterySlotLook', 'batterySlotDisplay'], value);
     assert.deepEqual(shown(BATTERY, look({ batterySlotDisplay: 'both' }), BASALT),
-      ['batterySlotLook', 'batterySlotDisplay'].concat(PAIR_ROWS, ['threshBatteryPctBoldMode']), value);
+      ['batterySlotLook', 'batterySlotDisplay'].concat(PAIR_ROWS), value);
     assert.deepEqual(shown(BATTERY, look({ batterySlotDisplay: 'both', batterySlotSeparator: 'custom' }), BASALT),
       ['batterySlotLook', 'batterySlotDisplay', 'batterySlotOrder', 'batterySlotSeparator', 'batterySlotSeparatorCustom',
-        'batterySlotSeparatorSpaced', 'threshBatteryPctBoldMode'], value);
+        'batterySlotSeparatorSpaced'], value);
   });
 });
 
-test('a Pebble app without plugins has no days: a text look\'s dialog is its Look and Bold', () => {
+test('a Pebble app without plugins has no days: the dialog is its Look alone', () => {
   ['percent', 'days', 'both'].forEach((display) => {
     ['text', 'both'].forEach((look) => {
       assert.deepEqual(shown(BATTERY, { batterySlotLook: look, batterySlotDisplay: display, batterySlotSeparator: 'custom' },
-        NO_PLUGINS), ['batterySlotLook', 'threshBatteryPctBoldMode'], display + ', ' + look);
+        NO_PLUGINS), ['batterySlotLook'], display + ', ' + look);
     });
     assert.deepEqual(shown(BATTERY, { batterySlotDisplay: display }, NO_PLUGINS), ['batterySlotLook'], display + ', Icon look');
   });
@@ -421,7 +420,7 @@ test('the phone battery\'s picture follows its slot\'s Look: the phone\'s icon, 
   assert.deepEqual([baked[0].text, baked[2].text], ['72%', '72%']);
 });
 
-test('the Edit button opens the Watch battery\'s dialog in every look; the drawn battery alone badges no bold', () => {
+test('the Edit button opens the Watch battery\'s dialog in every look, and badges nothing', () => {
   const sheetOf = PConf.sheetResolvers.get('statusSlotEditSheet');
   const badge = PConf.badgeResolvers.get('thresholdPenState');
   const env = { thresholds: true };
@@ -433,27 +432,23 @@ test('the Edit button opens the Watch battery\'s dialog in every look; the drawn
     assert.equal(sheetOf(S({ batterySlotLook: look }), env, args), 'threshBatteryPct', look);
     assert.equal(sheetOf(S({ batterySlotLook: look }), { thresholds: false }, args), null, look + ': aplite has no slot dialogs');
   });
-  // The drawn battery alone has no text to print bold: no B, not even when every slot prints bold.
-  assert.equal(badge(S({ threshBatteryPctBoldMode: 'always' }), env, args), null);
-  assert.equal(badge(S({ statusBoldAll: 'all' }), env, args), null, 'not even under the master row');
-  // The looks that print text badge it as every text slot does.
-  ['text', 'both'].forEach((look) => {
-    assert.equal(badge(S({ batterySlotLook: look, threshBatteryPctBoldMode: 'always' }), env, args).bold, true, look);
-    assert.equal(badge(S({ batterySlotLook: look, statusBoldAll: 'all' }), env, args).bold, true, look);
-    assert.equal(badge(S({ batterySlotLook: look }), env, args).bold, false, look);
-  });
+  // The watch battery has no levels to badge, and how its text prints is Bold values (the
+  // Watchface tab), not the slot's: no B in any look.
+  ['icon', 'text', 'both'].forEach((look) => [{}, { statusBoldAll: true }].forEach((more) =>
+    assert.deepEqual(badge(S(Object.assign({ batterySlotLook: look }, more)), env, args),
+      { label: 'Edit', ariaNote: '', dots: [] }, look + ' ' + JSON.stringify(more))));
   // The phone battery opens its slot's own dialog, in both of its looks.
   SLOT_KEYS.forEach((slotKey) => {
     ['both', 'text'].forEach((look) => {
       const state = {};
       state[slotKey] = 'phoneBattery';
       state[catalog.phoneBatteryLookKey(slotKey)] = look;
-      assert.equal(sheetOf(state, env, { messageKey: slotKey }), catalog.phoneBatterySheet(slotKey), slotKey + ', ' + look);
+      assert.equal(sheetOf(state, env, { messageKey: slotKey }), catalog.editSheet('phoneBattery', slotKey), slotKey + ', ' + look);
       assert.equal(sheetOf(state, { thresholds: false }, { messageKey: slotKey }), null, slotKey + ' on aplite');
     });
   });
-  assert.equal(badge({ statusForecastLeft: 'phoneBattery', threshPhoneBatteryBoldMode: 'always' }, env,
-    { messageKey: 'statusForecastLeft' }).bold, true, 'its Bold is badged as every text slot\'s');
+  assert.equal(badge({ statusForecastLeft: 'phoneBattery', statusBoldAll: true }, env,
+    { messageKey: 'statusForecastLeft' }).bold, undefined, 'nor the phone battery');
 });
 
 test('a bar that held the phone battery twice keeps each slot\'s Look, and each slot opens its own dialog', () => {
@@ -502,7 +497,7 @@ test('Reset status bars puts the batteries back: the drawn battery, the percenta
     assert.deepEqual([S.batterySlotLook, S.batterySlotDisplay, S.batterySlotOrder, S.batterySlotSeparator,
       S.batterySlotSeparatorCustom, S.batterySlotSeparatorSpaced],
     ['icon', 'percent', 'percent', 'bar', '', false], look);
-    catalog.allSlotKeys().forEach((slotKey) => {
+    catalog.everySlotKey().forEach((slotKey) => {
       assert.equal(S[catalog.phoneBatteryLookKey(slotKey)], 'both', slotKey);
     });
   });
@@ -522,7 +517,7 @@ test('a bar that is made or deleted puts its slots\' Looks back on their default
   S.statusBar4Left = 'phoneBattery';
   const dialog = (id) => PConf.engine.renderEditModal(schema, { S: S, ENV: env, USERDATA: {}, openColor: null,
     openSelect: null, openEdit: id, selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: env }) });
-  const html = dialog(catalog.phoneBatterySheet('statusBar4Left'));
+  const html = dialog(catalog.editSheet('phoneBattery', 'statusBar4Left'));
   assert.ok(html.indexOf('class="on" data-k="statusBar4LeftPhoneBatteryLook" data-v="both"') !== -1, 'Icon + text picked');
   // Delete status bar: the same, and Undo puts the Look back.
   S.statusBar4LeftPhoneBatteryLook = 'text';

@@ -1,8 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 
-const ENV_EMERY = { color: true, platform: 'emery', health: true, radar: true, hr: true };
+const ENV_EMERY = { color: true, platform: 'emery', health: true, radar: true, hr: true, highLow: true };
 const ENV_DIORITE = { color: false, platform: 'diorite', health: true, radar: true, hr: true };
 const ENV_BASALT = { color: true, platform: 'basalt', health: true, radar: true, hr: false };
 const ENV_APLITE = { color: false, platform: 'aplite', health: false, radar: false, hr: false };
@@ -122,6 +125,41 @@ test('availability gating', () => {
   assert.ok(!catalog.itemAvailable(catalog.byCode('hr'), s, ENV_BASALT));
 });
 
+// Today's high and low draws a triangle before each value, which only the Pebble Time 2's
+// image has room for (platform.js isHighLowPlatform). The owner: a setting shows only on the
+// watches that can draw it in full, so every other watch, and one that didn't say, has no slot.
+test('Today\'s high and low is offered on the Pebble Time 2 only, in every slot of its bars', () => {
+  const item = catalog.byCode('highLow');
+  ['emery', 'basalt', 'diorite', 'flint', 'aplite'].forEach((p) => {
+    const env = platform.computeEnv({ platform: p });
+    ALL_SLOT_CTXS.forEach((ctx) => {
+      assert.equal(catalog.itemAvailable(item, {}, env, ctx), p === 'emery', p + ' ' + ctx.slotKey);
+      assert.equal(catalog.slotOptions({}, env, ctx).some((o) => o[1] === 'highLow'), p === 'emery',
+        p + ' ' + ctx.slotKey + ' lists it');
+    });
+  });
+  assert.equal(catalog.itemAvailable(item, {}, platform.computeEnv(null)), false, 'a watch that didn\'t say');
+  assert.equal(catalog.itemAvailable(item, {}, undefined), false, 'no env at all');
+  // A slot stored on the Pebble Time 2 and read on another watch shows empty there.
+  assert.equal(catalog.resolveSelection('highLow', {}, ENV_BASALT, ALL_SLOT_CTXS[0]), 'empty');
+  assert.equal(catalog.resolveSelection('highLow', {}, ENV_EMERY, ALL_SLOT_CTXS[0]), 'highLow');
+});
+
+// The phone offers the slot exactly where the watch's image draws its triangles: wscript defines
+// WW_HIGH_LOW for the platforms whose C draws the marks (status_row.c), as WW_COUNTDOWNS.
+test('env.highLow holds exactly where wscript defines WW_HIGH_LOW', () => {
+  const wscript = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'wscript'), 'utf8');
+  const guard = /if platform (==|in) (\([^)]*\)|\[[^\]]*\]|'\w+'):\s*\n\s*ctx\.env\.CFLAGS \+= \['-DWW_HIGH_LOW=1'\]/
+    .exec(wscript);
+  assert.ok(guard, 'wscript defines WW_HIGH_LOW for a list of platforms');
+  const drawn = guard[2].match(/'(\w+)'/g).map((name) => name.slice(1, -1));
+  ['aplite', 'basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+    assert.equal(platform.computeEnv({ platform: p }).highLow, drawn.indexOf(p) !== -1, p);
+  });
+  assert.deepEqual(drawn, ['emery'], 'the Pebble Time 2 alone');
+  assert.equal(platform.computeEnv(null).highLow, false, 'an unknown watch draws none');
+});
+
 test('date is offered in EVERY slot position (custom layouts freed the calendar)', () => {
   const s = { healthMode: 'all', radarProvider: 'rainbow', radarMode: 'graph' };
   const date = catalog.byCode('date');
@@ -192,6 +230,16 @@ test('selectedCodes falls back to line defaults for missing keys, over the bars 
   // another watch puts on its screens.
   assert.equal(catalog.selectedCodes({ statusRadarMid: 'wind', healthMode: 'status' }, ENV_APLITE).length, 6,
     'aplite: the Forecast and Watch bars');
+  // Each code as the bake packs it (status-lines.js slotCode): one the watch can't show is
+  // empty, so it fetches nothing.
+  const stored = { statusTopLeft: 'highLow', statusTopMid: 'humidity', statusTopRight: 'hr' };
+  assert.deepEqual(catalog.selectedCodes(stored, ENV_APLITE).slice(3), ['empty', 'empty', 'empty'],
+    'aplite: none of the three');
+  assert.deepEqual(catalog.selectedCodes(stored, ENV_BASALT).slice(6), ['empty', 'humidity', 'empty'],
+    'basalt: no high and low, no heart rate');
+  assert.deepEqual(catalog.selectedCodes(stored, ENV_EMERY).slice(6), ['highLow', 'humidity', 'hr'],
+    'emery: all three');
+  assert.deepEqual(catalog.selectedCodes(stored).slice(6), ['highLow', 'humidity', 'hr'], 'no env: a capable watch');
 });
 
 test('resolveSelection maps invalid/unavailable to empty without touching storage', () => {
@@ -202,13 +250,24 @@ test('resolveSelection maps invalid/unavailable to empty without touching storag
   assert.equal(catalog.resolveSelection('empty', s, ENV_EMERY), 'empty');
 });
 
-test('allSlotKeys lists the 12 configurable slot settings', () => {
-  assert.deepEqual(catalog.allSlotKeys(), [
+/** The four bars' slot settings keys, in line order. */
+const FOUR_BAR_SLOTS = catalog.LINES.flatMap((line) => line.slots);
+
+test('the four bars hold the 12 slot settings, in line order', () => {
+  assert.deepEqual(FOUR_BAR_SLOTS, [
     'statusForecastLeft', 'statusForecastMid', 'statusForecastRight',
     'statusRadarLeft', 'statusRadarMid', 'statusRadarRight',
     'statusTopLeft', 'statusTopMid', 'statusTopRight',
     'statusHealthLeft', 'statusHealthMid', 'statusHealthRight'
   ]);
+});
+
+test('everySlotKey lists every bar\'s slots, bars 4 to 6 after the four, line order', () => {
+  assert.deepEqual(catalog.everySlotKey(), FOUR_BAR_SLOTS.concat([
+    'statusBar4Left', 'statusBar4Mid', 'statusBar4Right',
+    'statusBar5Left', 'statusBar5Mid', 'statusBar5Right',
+    'statusBar6Left', 'statusBar6Mid', 'statusBar6Right'
+  ]));
 });
 
 test('aqi is a TEXT item (leaf icon) available on every platform and in slot options', () => {
@@ -257,10 +316,73 @@ test('dew point works on aplite as plain text (no glyph, so no notAplite gate)',
   assert.ok(basalt.indexOf('dew') !== -1, 'dew offered in a basalt dropdown');
 });
 
-test('dew point follows air pressure in the weather dropdown group', () => {
-  const codes = catalog.slotOptions({}, ENV_BASALT,
-    { slotKey: 'statusRadarLeft', position: 'left' }).map(o => o[1]);
-  assert.equal(codes.indexOf('dew'), codes.indexOf('pressure') + 1);
+// The Weather group in the order the owner's canvas lists it: the temperature's, the humidity's
+// and the dew point's, the wind's and the air's, the precipitation's and the sky's, then UV, air
+// quality, pollen and the condition. Aplite keeps its own items in the same order, and only the
+// Pebble Time 2 lists Today's high and low (platform.js isHighLowPlatform).
+test('the Weather group lists its slots in the canvas\'s order; aplite has none of the three new ones', () => {
+  const weather = (env) => {
+    const opts = catalog.slotOptions({}, env, { slotKey: 'statusRadarLeft', position: 'left' });
+    const start = opts.findIndex((o) => o[1] === '__hdr_weather');
+    const out = [];
+    for (let i = start + 1; i < opts.length && opts[i][2] && opts[i][2].groupChild; i++) {
+      out.push(opts[i][1]);
+      if (opts[i][2].groupEnd) { break; }
+    }
+    return out;
+  };
+  assert.deepEqual(weather(ENV_EMERY), ['temp', 'highLow', 'humidity', 'dew', 'wind', 'gust', 'pressure',
+    'rainAmount', 'uv', 'aqi', 'pollen', 'condition']);
+  assert.deepEqual(weather(ENV_BASALT), weather(ENV_EMERY).filter((code) => code !== 'highLow'));
+  assert.deepEqual(weather(ENV_APLITE), ['temp', 'dew', 'wind', 'gust', 'pressure', 'uv', 'aqi', 'pollen',
+    'condition']);
+  assert.deepEqual(['highLow', 'humidity', 'rainAmount'].map((c) => catalog.byCode(c).label),
+    ['Today\'s high and low', 'Humidity', 'Precipitation amount']);
+  ['highLow', 'humidity', 'rainAmount'].forEach((code) => {
+    assert.equal(catalog.resolveSelection(code, {}, ENV_APLITE, { slotKey: 'statusTopLeft', position: 'left' }),
+      'empty', code + ' on aplite');
+  });
+});
+
+// The three weather slots draw another item's glyph and take its kind (Q2 of the canvas's plan):
+// the watch bolds a text slot by its icon (status_threshold.c status_threshold_kind_for_slot), so
+// the kind the page gives the item (boldKind) must be the one the watch reads for that icon.
+test('each new weather slot draws the glyph of the item whose kind it takes', () => {
+  const COND_GLYPHS = [catalog.ICONS.COND_SUN, catalog.ICONS.COND_WIND];
+  const glyph = (icon) => icon >= COND_GLYPHS[0] && icon <= COND_GLYPHS[1];
+  assert.equal(catalog.byCode('highLow').boldKind, 'temp');
+  assert.equal(catalog.byCode('highLow').icon, catalog.byCode('temp').icon, 'the thermometer');
+  assert.equal(catalog.byCode('humidity').boldKind, 'dew');
+  assert.equal(catalog.byCode('humidity').icon, catalog.byCode('dew').icon, 'the droplets');
+  assert.equal(catalog.byCode('rainAmount').boldKind, 'condition');
+  assert.ok(glyph(catalog.byCode('rainAmount').icon), 'rainAmount draws a weather condition glyph');
+  assert.equal(catalog.byCode('rainAmount').icon, catalog.ICONS.COND_RAIN, 'a rain cloud');
+  ['highLow', 'humidity', 'rainAmount'].forEach((code) => {
+    assert.equal(catalog.byCode(code).kind, catalog.KINDS.TEXT, code);
+    assert.equal(catalog.byCode(code).category, 'weather', code);
+  });
+});
+
+test('each new weather slot opens a dialog of its own, the same from every slot', () => {
+  assert.deepEqual(['highLow', 'humidity', 'rainAmount']
+    .map((code) => catalog.editSheet(code, 'statusTopLeft')),
+  ['threshHighLow', 'threshHumidity', 'threshRainAmount']);
+  assert.equal(catalog.editSheet('rainAmount', 'statusBar5Right'), 'threshRainAmount');
+});
+
+// The Chance of precipitation and the Cloud cover were slots in 3.5.0's test builds (the owner, 5 Dec:
+// the radar tells the rain better): no list offers them, and a slot that still holds one packs
+// Empty, as an unknown code does (the migration empties it: retired-slots.test.js).
+test('the Chance of precipitation and the Cloud cover are no slot items', () => {
+  ['rainChance', 'cloud'].forEach((code) => {
+    assert.equal(catalog.byCode(code), null, code);
+    [ENV_BASALT, ENV_EMERY].forEach((env) => {
+      assert.equal(catalog.slotOptions({}, env, { slotKey: 'statusTopLeft', position: 'left' })
+        .some((o) => o[1] === code), false, code + ' on ' + env.platform);
+      assert.equal(catalog.resolveSelection(code, {}, env, { slotKey: 'statusTopLeft', position: 'left' }), 'empty',
+        code + ' on ' + env.platform);
+    });
+  });
 });
 
 test('no two catalog icon ids collide (a shared id merges two slots\' bold modes)', () => {
@@ -276,46 +398,20 @@ test('no two catalog icon ids collide (a shared id merges two slots\' bold modes
     'icon id 6 is retired and must stay unused');
 });
 
-test('pollen is a DWD-only TEXT item: selectable for DWD, visible-but-disabled elsewhere', () => {
+test('pollen is a TEXT item every Provider offers: its pollen source follows the Provider', () => {
   const item = catalog.byCode('pollen');
   assert.ok(item, 'pollen item exists');
   assert.equal(item.kind, catalog.KINDS.TEXT);
   assert.equal(item.icon, catalog.ICONS.POLLEN);
   assert.equal(catalog.ICONS.POLLEN, 12);
-  assert.equal(item.needsProvider, 'dwd');
-  assert.equal(item.label, 'Pollen (DWD)', 'the label names the providing service');
-
-  // An item failing ONLY the provider gate stays in the dropdown as a disabled
-  // row (the user learns the option exists) instead of vanishing.
-  const providerCodes = ['wunderground', 'openweathermap', 'dwd', 'openmeteo', 'metno'];
-  providerCodes.forEach(provider => {
+  assert.equal(item.label, 'Pollen', 'no source in the name: the slot dialog names the one in use');
+  ['wunderground', 'openweathermap', 'dwd', 'openmeteo', 'metno', undefined].forEach(provider => {
     const opts = catalog.slotOptions({ provider }, ENV_BASALT,
       { slotKey: 'statusForecastLeft', position: 'left' });
-    const row = opts.find(o => o[1] === 'pollen');
-    assert.ok(row, 'pollen row present under ' + provider);
-    assert.equal(row[0], 'Pollen (DWD)', provider);
-    assert.equal(Boolean(row[2] && row[2].disabled), provider !== 'dwd',
-      provider + ' disabled flag');
+    assert.deepEqual(opts.find(o => o[1] === 'pollen'), ['Pollen', 'pollen', { groupChild: true, groupEnd: false }],
+      String(provider));
+    assert.equal(catalog.resolveSelection('pollen', { provider }, ENV_BASALT), 'pollen', String(provider));
   });
-});
-
-test('a disabled provider-gated row still carries its group-child metadata', () => {
-  // The weather category has several items, so pollen rides inside the group:
-  // the disabled flag must merge with (not replace) the child indentation meta.
-  const opts = catalog.slotOptions({ provider: 'openmeteo' }, ENV_BASALT,
-    { slotKey: 'statusForecastLeft', position: 'left' });
-  const row = opts.find(o => o[1] === 'pollen');
-  assert.equal(row[2].disabled, true);
-  assert.equal(row[2].groupChild, true);
-  assert.equal(typeof row[2].groupEnd, 'boolean');
-});
-
-test('pollen defensively resolves to empty unless the weather provider is DWD', () => {
-  assert.equal(catalog.resolveSelection('pollen', { provider: 'dwd' }, ENV_BASALT), 'pollen');
-  ['wunderground', 'openweathermap', 'openmeteo', 'metno'].forEach(provider => {
-    assert.equal(catalog.resolveSelection('pollen', { provider }, ENV_BASALT), 'empty', provider);
-  });
-  assert.equal(catalog.resolveSelection('pollen', {}, ENV_BASALT), 'empty', 'missing provider');
 });
 
 test('week is a LIVE_WEEK item offered on all platforms (aplite gets it as phone-baked text)', () => {
@@ -337,7 +433,7 @@ test('forecast line has a configurable middle defaulting to city', () => {
     ['statusForecastLeft', 'statusForecastMid', 'statusForecastRight']);
   assert.equal(forecast.fixedMid, undefined);
   assert.equal(forecast.defaults.statusForecastMid, 'city');
-  assert.ok(catalog.allSlotKeys().indexOf('statusForecastMid') !== -1);
+  assert.ok(FOUR_BAR_SLOTS.indexOf('statusForecastMid') !== -1);
 });
 
 test('city is offered in the forecast slot dropdowns', () => {
@@ -366,6 +462,16 @@ test('countdown is a TEXT calendar item available in every slot and exempt from 
   });
 });
 
+test('the Plugin value stays in a slot\'s list while a sibling holds it, as the countdown does', () => {
+  const env = Object.assign({}, ENV_BASALT, { plugins: true });
+  ['statusTopLeft', 'statusTopMid', 'statusBar4Right'].forEach((slotKey) => {
+    const codes = catalog.slotOptions({}, env, { slotKey: slotKey, position: 'left',
+      excludeCodes: ['pluginValue', 'countdown', 'city'] }).map((o) => o[1]);
+    assert.ok(codes.indexOf('pluginValue') !== -1 && codes.indexOf('countdown') !== -1, slotKey);
+    assert.equal(codes.indexOf('city'), -1, slotKey + ': another item a sibling holds is not offered');
+  });
+});
+
 test('walked distance is one catalog entry; the mi kind is pack-time only', () => {
   assert.ok(catalog.byCode('distance'), 'distance entry exists');
   assert.equal(catalog.byCode('distance').kind, catalog.KINDS.LIVE_DISTANCE);
@@ -382,7 +488,7 @@ test('slotOptions marks multi-item groups and collapses single-item groups', () 
   const weatherHeader = opts.find(o => o[1] === '__hdr_weather');
   assert.deepEqual(weatherHeader[2], { disabled: true, groupHeader: true });
   const weatherChildren = opts.filter(o => o[2] && o[2].groupChild
-    && ['temp', 'wind', 'gust', 'uv', 'aqi', 'sun', 'condition'].indexOf(o[1]) >= 0);
+    && ['temp', 'wind', 'gust', 'uv', 'aqi', 'condition'].indexOf(o[1]) >= 0);
   assert.equal(weatherChildren[0][0], 'Temperature/feels like', 'no label-space indentation');
   assert.equal(weatherChildren[0][2].groupEnd, false);
   assert.equal(weatherChildren[weatherChildren.length - 1][2].groupEnd, true);
@@ -397,6 +503,35 @@ test('slotOptions marks multi-item groups and collapses single-item groups', () 
   assert.ok(edge.some(o => o[1] === 'city'), 'city is offered');
   assert.ok(edge.some(o => o[1] === 'week'), 'week is offered on aplite too');
   assert.ok(edge.some(o => o[1] === '__hdr_datelocation'), 'multi-item group gets a header');
+});
+
+test('Sun and moon follows Weather: Sunrise/sunset, Day length, Moon phase; aplite keeps Sunrise/sunset', () => {
+  ALL_SLOT_CTXS.forEach((ctx) => {
+    const opts = catalog.slotOptions({}, ENV_BASALT, ctx);
+    const codes = opts.map((o) => o[1]);
+    const header = codes.indexOf('__hdr_sky');
+    assert.equal(opts[header][0], 'Sun and moon', ctx.slotKey);
+    assert.deepEqual(codes.slice(header + 1, header + 4), ['sun', 'dayLength', 'moon'], ctx.slotKey);
+    assert.deepEqual(opts.slice(header + 1, header + 4).map((o) => o[2].groupEnd), [false, false, true]);
+    assert.ok(codes.indexOf('__hdr_weather') < header && header < codes.indexOf('__hdr_datelocation'), ctx.slotKey);
+    assert.deepEqual(opts.slice(header + 1, header + 4).map((o) => o[0]), ['Sunrise/sunset', 'Day length', 'Moon phase']);
+    // Dawn/dusk became Sunrise/sunset's Shows before it shipped: a dev build's slot shows nothing.
+    assert.equal(catalog.resolveSelection('twilight', {}, ENV_BASALT, ctx), 'empty', ctx.slotKey);
+  });
+  // aplite draws neither of the two (their icons are not on it): Sunrise/sunset is the group's
+  // one item, so it stands alone, and a stored one resolves to nothing.
+  ALL_SLOT_CTXS.forEach((ctx) => {
+    const opts = catalog.slotOptions({}, ENV_APLITE, ctx);
+    assert.ok(!opts.some((o) => o[1] === '__hdr_sky'), ctx.slotKey);
+    assert.deepEqual(opts.filter((o) => o[1] === 'sun'), [['Sunrise/sunset', 'sun']], ctx.slotKey);
+    ['dayLength', 'moon'].forEach((code) => {
+      assert.equal(catalog.resolveSelection(code, {}, ENV_APLITE, ctx), 'empty', code);
+      assert.equal(catalog.resolveSelection(code, {}, ENV_DIORITE, ctx), code, code + ' on the B/W Pebble 2');
+    });
+  });
+  ['dayLength', 'moon'].forEach((code) => {
+    assert.equal(catalog.byCode(code).kind, catalog.KINDS.TEXT, code + ' is phone-baked text');
+  });
 });
 
 test('the watch battery is one LIVE_BATTERY item for both looks; the retired batteryPct is gone', () => {
@@ -482,8 +617,6 @@ test('the phone battery is a TEXT item with its own icon id and no position pinn
     assert.equal(item.notAplite, true, item.code + ' aplite gate');
     // These carry their own icon (or deliberately none) and belong in any slot.
     assert.equal(item.middleOnly, undefined, item.code + ' must not be middle-only');
-    // A provider gate would render a DISABLED row; the phone gate must omit.
-    assert.equal(item.needsProvider, undefined, item.code + ' must not be provider-gated');
   });
   assert.equal(iconed.icon, catalog.ICONS.PHONE_BATTERY);
   // The Text look's icon id (18) is packed by the bake, never TEXT + ICON_NONE: that is
@@ -492,11 +625,9 @@ test('the phone battery is a TEXT item with its own icon id and no position pinn
   assert.notEqual(catalog.ICONS.PHONE_BATTERY_PLAIN, iconed.icon);
 });
 
-test('the phone battery is OMITTED, not shown disabled, without env.phoneBattery', () => {
+test('the phone battery is left out of the slot lists without env.phoneBattery', () => {
   // iOS, the emulator, and a first run before the detector has answered all look
-  // the same: no env.phoneBattery. There is no setting the user could change to
-  // earn the item, so it must vanish (the notAplite path) rather than appear as
-  // a greyed-out row (the needsProvider path, e.g. "Pollen (DWD)").
+  // the same: no env.phoneBattery, and the item is left out (the notAplite path).
   const s = { healthMode: 'all', radarProvider: 'rainbow', radarMode: 'graph' };
   [ENV_BASALT, ENV_EMERY, ENV_DIORITE].forEach((env) => {
     ALL_SLOT_CTXS.forEach((ctx) => {
@@ -504,7 +635,7 @@ test('the phone battery is OMITTED, not shown disabled, without env.phoneBattery
         'phoneBattery must be unavailable on ' + env.platform + ' / ' + ctx.slotKey);
       const row = catalog.slotOptions(s, env, ctx).find(o => o[1] === 'phoneBattery');
       assert.equal(row, undefined,
-        'phoneBattery must be absent from the ' + ctx.slotKey + ' dropdown, not disabled');
+        'phoneBattery must be absent from the ' + ctx.slotKey + ' dropdown');
     });
   });
   // An env object missing entirely is the same answer.
@@ -515,35 +646,102 @@ test('the phone battery is OMITTED, not shown disabled, without env.phoneBattery
   assert.equal(catalog.resolveSelection('phoneBattery', s, ENV_BASALT, ALL_SLOT_CTXS[0]), 'empty');
 });
 
-test('the Plugin value is offered only where the Pebble app reads plugins, never on aplite, in a group of its own', () => {
+test('the Plugin value is offered only where the Pebble app reads plugins, never on aplite, last under Other', () => {
   // env.plugins: plugin-reader.js available, the page's from index.js, the bake's from its facts.
   const s = {};
   const item = catalog.byCode('pluginValue');
-  assert.equal(item.kind, catalog.KINDS.TEXT);
-  assert.equal(item.icon, catalog.ICONS.PLUGIN_TEXT, 'text alone: no drawing');
+  assert.equal(item.kind, catalog.KINDS.PLUGIN_TEXT, 'a kind of its own: any drawing as its icon, and time marks');
+  assert.equal(item.icon, catalog.ICONS.PLUGIN_TEXT, 'the value alone until an icon is picked for it');
   [ENV_BASALT, ENV_EMERY, ENV_DIORITE].forEach((env) => {
     const withPlugins = Object.assign({ plugins: true }, env);
     ALL_SLOT_CTXS.forEach((ctx) => {
       const where = env.platform + ' / ' + ctx.slotKey;
       assert.ok(!catalog.itemAvailable(item, s, env, ctx), where);
       assert.equal(catalog.slotOptions(s, env, ctx).find((o) => o[1] === 'pluginValue'), undefined,
-        'absent, not disabled: ' + where);
+        'absent: ' + where);
       assert.ok(catalog.itemAvailable(item, s, withPlugins, ctx), where);
       const options = catalog.slotOptions(s, withPlugins, ctx);
-      assert.deepEqual(options.slice(0, 2), [['Empty', 'empty'], ['Plugin value', 'pluginValue']],
-        'right under Empty, alone: no header');
+      assert.deepEqual(options.slice(-3).map((o) => o[1]), ['__hdr_other', 'stock', 'pluginValue'],
+        'last of all, under Other, after the Stock slot (canvas round 45)');
+      assert.deepEqual(options[options.length - 1], ['Plugin value', 'pluginValue', { groupChild: true, groupEnd: true,
+        desc: 'A value from any other app\'s plugin, or a complication you set in the Pebble app' }],
+      'with the line under its name that says what it is for');
     });
   });
   ALL_SLOT_CTXS.forEach((ctx) => {
     assert.ok(!catalog.itemAvailable(item, s, Object.assign({ plugins: true }, ENV_APLITE), ctx), ctx.slotKey);
   });
   assert.equal(catalog.resolveSelection('pluginValue', s, ENV_BASALT, ALL_SLOT_CTXS[0]), 'empty');
-  assert.deepEqual(catalog.pluginValueSettingKeys(), ['pluginValuePlugin', 'pluginValueId', 'pluginValueEvery']);
+});
+
+test('each slot keeps its own Plugin value settings and dialog, which a bar made or deleted clears', () => {
+  const slots = catalog.everySlotKey();
+  assert.equal(slots.length, 21);
+  const keys = [];
+  const sheets = [];
+  slots.forEach((slotKey) => {
+    const own = catalog.pluginValueKeys(slotKey);
+    assert.deepEqual(own, { text: slotKey + 'PluginValueText', values: slotKey + 'PluginValueValues',
+      plugin: slotKey + 'PluginValuePlugin', id: slotKey + 'PluginValueId',
+      instance: slotKey + 'PluginValueInstance', look: slotKey + 'PluginValueLook', icon: slotKey + 'PluginValueIcon',
+      label: slotKey + 'PluginValueLabel', every: slotKey + 'PluginValueEvery' });
+    Object.keys(own).forEach((name) => keys.push(own[name]));
+    assert.deepEqual(catalog.pluginValueKeyList(slotKey), Object.values(own), 'the list of them');
+    sheets.push(catalog.editSheet('pluginValue', slotKey));
+    // The companions a bar made or deleted puts back with the slot (screens.js makeBar,
+    // unmakeBar), never signed: a new source needs a read, not a weather fetch.
+    assert.deepEqual(catalog.slotCompanions(slotKey).filter((c) => c.code === 'pluginValue'),
+      Object.keys(own).map((name) => ({ code: 'pluginValue', key: own[name], defaultValue: undefined, signed: false })));
+    // Sunrise/sunset's Shows too, on its default, unsigned: the forecast's sun events are in every
+    // bake, and the other turns are the clock's and the place's (render-signature.js).
+    assert.deepEqual(catalog.slotCompanions(slotKey).filter((c) => c.code === 'sun'),
+      [{ code: 'sun', key: slotKey + 'SunShows', defaultValue: 'sun', signed: false }]);
+    assert.equal(catalog.sunShowsKey(slotKey), slotKey + 'SunShows');
+  });
+  assert.equal(new Set(keys).size, 189, 'no slot shares a key with another');
+  assert.equal(new Set(sheets).size, 21, 'nor a dialog');
+  assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValue:statusTopRight');
+  assert.equal(catalog.editSheet('pluginValue', 'statusBar4Left'), 'threshPluginValue:statusBar4Left');
+});
+
+// What a slot's Edit button opens for an item with a dialog of its own (blocks.js
+// statusSlotEditSheet): the Moon phase's one dialog, a dialog per slot for the phone battery,
+// whose Look is each slot's, and one dialog each slot opens for itself for the Plugin value and
+// the Sun, Sunrise/sunset's and Day length's, as Sunrise/sunset's Shows is each slot's. Every
+// other item opens its kind's, or none.
+test('editSheet: the Moon phase\'s own dialog, one per slot for the phone battery, one each slot opens for the Plugin value and the Sun', () => {
+  assert.equal(catalog.editSheet('moon'), 'threshMoon');
+  assert.equal(catalog.editSheet('moon', 'statusTopLeft'), 'threshMoon', 'the same from every slot');
+  assert.equal(catalog.editSheet('phoneBattery', 'statusForecastLeft'), 'threshPhoneBatteryForecastLeft');
+  assert.equal(catalog.editSheet('pluginValue', 'statusBar6Right'), 'threshPluginValue:statusBar6Right');
+  assert.equal(catalog.editSheet('pluginValue'), 'threshPluginValue', 'the dialog as written, without a slot');
+  assert.equal(catalog.editSheet('sun', 'statusTopLeft'), 'threshSun:statusTopLeft');
+  assert.equal(catalog.editSheet('dayLength', 'statusBar5Mid'), 'threshSun:statusBar5Mid',
+    'Day length opens the same dialog, the Sun\'s, for its slot');
+  assert.equal(catalog.editSheet('sun'), 'threshSun', 'the dialog as written, without a slot');
+  ['twilight', 'wind', 'battery', 'countdown', 'empty', 'nope', 'constructor', undefined]
+    .forEach((code) => assert.equal(catalog.editSheet(code, 'statusTopLeft'), null, String(code)));
+});
+
+// The sun and moon items worked out on the phone take the Sunrise/sunset slot's kind, as the watch
+// maps every one of their icons to it (status_threshold.c status_icon_is_sky): a new one that
+// forgot it would bold apart from the others on the page alone. Sunrise/sunset in its other Shows
+// is worked out on the phone too, and is that kind itself.
+test('every sun and moon item worked out on the phone, and only they, take the Sunrise/sunset slot\'s kind', () => {
+  const skySlots = require('../../../src/pkjs/status-bars/domain/sky-slots.js');
+  const env = Object.assign({}, ENV_EMERY_PHONE, { plugins: true });
+  const codes = catalog.slotOptions({ healthMode: 'all' }, env, { slotKey: 'statusTopMid', position: 'mid' })
+    .map((o) => o[1]).filter((code) => catalog.byCode(code));
+  assert.ok(codes.length > 20, 'the middle slot offers every item: ' + codes.length);
+  const worked = codes.filter((code) => skySlots.codeOf(code, {}, 'statusTopMid', env));
+  assert.deepEqual(worked, ['dayLength', 'moon']);
+  assert.deepEqual(codes.filter((code) => catalog.byCode(code).boldKind === 'sun'), worked);
+  assert.equal(skySlots.codeOf('sun', { statusTopMidSunShows: 'both' }, 'statusTopMid', env), 'both');
 });
 
 test('the phone battery is selectable in all 12 slots when the phone supports it', () => {
   const s = { healthMode: 'all', radarProvider: 'rainbow', radarMode: 'graph' };
-  assert.equal(ALL_SLOT_CTXS.length, catalog.allSlotKeys().length, 'all 12 slots covered');
+  assert.equal(ALL_SLOT_CTXS.length, FOUR_BAR_SLOTS.length, 'all 12 slots covered');
   ALL_SLOT_CTXS.forEach((ctx) => {
     const codes = catalog.slotOptions(s, ENV_BASALT_PHONE, ctx).map(o => o[1]);
     assert.ok(catalog.itemAvailable(catalog.byCode('phoneBattery'), s, ENV_BASALT_PHONE, ctx),
@@ -623,4 +821,69 @@ test('an edge condition takes the middle\'s room while the line fits, the left f
   assert.deepEqual(catalog.widenEdges([11, 3, 11], [MAX - 13, null, null]), [false, false, false], 'a byte over does not');
   assert.deepEqual(catalog.widenEdges([11, 3, 11], [null, 30, undefined]), [false, false, false],
     'no wide value, nothing grows; the middle never does');
+});
+
+test('the slot list: each item in the group of what it shows, Other last with the Stock slot, then the Plugin value (canvas round 45)', () => {
+  const env = Object.assign({ plugins: true }, ENV_BASALT_PHONE);
+  ALL_SLOT_CTXS.forEach((ctx) => {
+    const options = catalog.slotOptions({}, env, ctx);
+    assert.deepEqual(options.filter((o) => o[2] && o[2].groupHeader).map((o) => o[0]),
+      ['Weather', 'Sun and moon', 'Date and location', 'Health', 'Battery', 'Other'], ctx.slotKey + ': the groups');
+    const other = options.slice(options.findIndex((o) => o[1] === '__hdr_other') + 1);
+    assert.deepEqual(other, [['Stock', 'stock', { desc: 'From Stocks', groupChild: true, groupEnd: false }],
+      ['Plugin value', 'pluginValue', { desc: 'A value from any other app\'s plugin, or a complication you set in the '
+        + 'Pebble app', groupChild: true, groupEnd: true }]], ctx.slotKey + ': each with the line that names its app');
+    assert.deepEqual(options.find((o) => o[1] === 'battery')[2], { desc: 'With the days left from Muninn, if you have it',
+      groupChild: true, groupEnd: false }, ctx.slotKey + ': the Watch battery says where its days left come from');
+    const dates = options.slice(options.findIndex((o) => o[1] === '__hdr_datelocation') + 1,
+      options.findIndex((o) => o[1] === '__hdr_health'));
+    assert.deepEqual(dates[dates.length - 1], ['Date countdown', 'countdown', { groupChild: true, groupEnd: true }],
+      ctx.slotKey + ': the Date countdown ends Date and location');
+    assert.equal(options.some((o) => o[1] === 'nextEvent'), false, ctx.slotKey + ': no Next event (the owner, 6 Dec)');
+    const weather = options.slice(1, options.findIndex((o) => o[1] === '__hdr_sky'));
+    assert.deepEqual(weather.slice(-2), [['Weather station', 'station', { desc: 'From Netatmo Weather', groupChild: true,
+      groupEnd: false }], ['Tide', 'tide', { desc: 'From Tide', groupChild: true, groupEnd: true }]],
+    ctx.slotKey + ': the Weather station and the Tide end Weather');
+  });
+  assert.equal(catalog.slotOptions({}, ENV_BASALT_PHONE, ALL_SLOT_CTXS[0]).some((o) => o[1] === '__hdr_other'), false,
+    'no Other where the Pebble app reads no plugins');
+});
+
+test('the Weather station slot: a Plugin value slot with Netatmo Weather fixed, its kind, its Bold and its dialog, never on aplite', () => {
+  const item = catalog.byCode('station');
+  assert.deepEqual([item.kind, item.icon, item.boldKind, item.app, item.needsPlugins, item.notAplite, item.repeatsInBar],
+    [catalog.KINDS.PLUGIN_TEXT, catalog.ICONS.PLUGIN_TEXT, 'pluginValue', true, true, true, true]);
+  assert.equal(catalog.editSheet('station', 'statusTopMid'), 'threshStation:statusTopMid');
+  assert.equal(catalog.holdsValues('station'), true);
+  ALL_SLOT_CTXS.forEach((ctx) => assert.ok(!catalog.itemAvailable(item, {}, Object.assign({ plugins: true }, ENV_APLITE),
+    ctx), ctx.slotKey + ' on aplite'));
+});
+
+test('the Tide slot: a Plugin value slot with Tide fixed, its kind, its Bold and its dialog, never on aplite', () => {
+  const item = catalog.byCode('tide');
+  assert.deepEqual([item.kind, item.icon, item.boldKind, item.app, item.needsPlugins, item.notAplite, item.repeatsInBar],
+    [catalog.KINDS.PLUGIN_TEXT, catalog.ICONS.PLUGIN_TEXT, 'pluginValue', true, true, true, true]);
+  assert.equal(catalog.editSheet('tide', 'statusTopMid'), 'threshTide:statusTopMid');
+  assert.equal(catalog.holdsValues('tide'), true);
+  ALL_SLOT_CTXS.forEach((ctx) => assert.ok(!catalog.itemAvailable(item, {}, Object.assign({ plugins: true }, ENV_APLITE),
+    ctx), ctx.slotKey + ' on aplite'));
+});
+
+// 3.5.0's test builds had a Next event slot, the Calendar's: it went before the release (the owner,
+// 6 Dec), and a slot that held it is Empty (migrations/status-slots.js RETIRED_SLOT_ITEMS).
+test('no Next event slot: no item, no dialog, no values', () => {
+  assert.equal(catalog.byCode('nextEvent'), null);
+  assert.equal(catalog.editSheet('nextEvent', 'statusTopMid'), null);
+  assert.equal(catalog.holdsValues('nextEvent'), false);
+});
+
+test('the Stock slot: a Plugin value slot with Stocks fixed, its kind, its Bold and its dialog, never on aplite', () => {
+  const item = catalog.byCode('stock');
+  assert.deepEqual([item.kind, item.icon, item.boldKind, item.app, item.needsPlugins, item.notAplite, item.repeatsInBar],
+    [catalog.KINDS.PLUGIN_TEXT, catalog.ICONS.PLUGIN_TEXT, 'pluginValue', true, true, true, true]);
+  assert.equal(catalog.editSheet('stock', 'statusTopMid'), 'threshStock:statusTopMid', 'one dialog each slot opens for itself');
+  assert.deepEqual(['stock', 'pluginValue', 'battery', 'temp', undefined].map(catalog.holdsValues),
+    [true, true, false, false, false], 'the items whose slots hold values another app\'s plugin serves');
+  ALL_SLOT_CTXS.forEach((ctx) => assert.ok(!catalog.itemAvailable(item, {}, Object.assign({ plugins: true }, ENV_APLITE),
+    ctx), ctx.slotKey + ' on aplite'));
 });

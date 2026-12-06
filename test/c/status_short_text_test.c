@@ -31,6 +31,9 @@ static void expect_true(const char *name, int cond) {
 
 #define FAMILY(...) ((const char *const[]) { __VA_ARGS__, NULL })
 #define NONE ((const char *const[]) { NULL })
+// Today's high and low's marks (status_line.h STATUS_TEXT_MARK_HIGH and _LOW).
+#define HI "\x11"
+#define LO "\x12"
 
 // The members of one slot's family (v = 1, 2, … up to the first 0), printed as above
 // into got[] (at most `max`); returns how many.
@@ -115,6 +118,141 @@ static void temperature(void) {
     no_family("temp missing", SLOT_TEXT, STATUS_ICON_TEMP, "--");
 }
 
+#if defined(WW_HIGH_LOW)
+// Today's high and low's family as the row hands it over: `full` with the short form
+// status_row.c resolve_slot_text gives it, its high alone (status_text_high_alt), and the wind
+// arrow's `suffix` as given.
+static void high_low_family(const char *name, const char *full, bool suffix,
+                            const char *const *want) {
+    char alt[STATUS_TEXT_HIGH_MAX + 1] = "";
+    status_text_high_alt(full, alt, sizeof(alt));
+    char got[8][48];
+    int n = members_with(SLOT_TEXT, STATUS_ICON_TEMP, full, alt, suffix, false, got, 8);
+    int nwant = 0;
+    while (want[nwant]) { nwant++; }
+    if (n != nwant) {
+        printf("FAIL %s: %d members, want %d\n", name, n, nwant);
+        s_failures++;
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        char label[96];
+        snprintf(label, sizeof(label), "%s [%d]", name, i);
+        expect_str(label, got[i], want[i]);
+    }
+}
+#endif
+
+// Today's high and low (status_text_marks.h), a temperature slot to every reader but the row's
+// triangles. On emery (WW_HIGH_LOW) it brings its high alone as its short form
+// (status_text_high_alt), which its family takes last, not first: after the temperature pair's
+// steps, its spaces and then its unit, so the pair keeps its low wherever the steps make the
+// room; the next-day mark stays. A text that is its high alone already (the row swapped it in,
+// its short form spent) takes the unit step alone. The other watches are never sent the marks,
+// and their rows bring no high alone.
+static void high_and_low(void) {
+#if defined(WW_HIGH_LOW)
+    high_low_family("high low", HI "21|" LO "11", false, FAMILY(HI "21"));
+    high_low_family("high low spaced", HI "21 | " LO "11", false,
+                    FAMILY(HI "21|" LO "11", HI "21"));
+    high_low_family("high low units", HI "21\xC2\xB0 | " LO "11\xC2\xB0", false,
+                    FAMILY(HI "21\xC2\xB0|" LO "11\xC2\xB0", HI "21\xC2\xB0|" LO "11",
+                           HI "21\xC2\xB0"));
+    high_low_family("high low no separator", HI "-12" LO "-20", false, FAMILY(HI "-12"));
+    high_low_family("high low brackets", HI "21 (" LO "11)", false,
+                    FAMILY(HI "21(" LO "11)", HI "21"));
+    high_low_family("high low tomorrow", "\xC2\xBB" HI "-5|" LO "-12", false,
+                    FAMILY("\xC2\xBB" HI "-5"));
+    // No wind arrow to drop: a suffix changes nothing.
+    high_low_family("high low with a suffix", HI "21 | " LO "11", true,
+                    FAMILY(HI "21|" LO "11", HI "21"));
+    no_family("the high alone", SLOT_TEXT, STATUS_ICON_TEMP, HI "21");
+    text_family("the high alone with its unit", STATUS_ICON_TEMP, HI "21\xC2\xB0", FAMILY(HI "21"));
+    text_family("its short form spent", STATUS_ICON_TEMP, HI "21 | " LO "11",
+                FAMILY(HI "21|" LO "11"));
+    char tiny[4];
+    expect_true("high low cap", !status_short_member(SLOT_TEXT, STATUS_ICON_TEMP, HI "21|" LO "11",
+                                                     HI "21", false, false, 1, tiny, sizeof(tiny)));
+    // Its families keep to the bound too (od_variants): the steps, then the high alone.
+    static const char *const PAIRS[] = {
+        HI "21|" LO "11", HI "21 | " LO "11", HI "21\xC2\xB0 | " LO "11\xC2\xB0",
+        "\xC2\xBB" HI "-12\xC2\xB0 | " LO "-20\xC2\xB0", HI "-12" LO "-20", HI "21\xC2\xB0",
+    };
+    for (size_t t = 0; t < sizeof(PAIRS) / sizeof(PAIRS[0]); t++) {
+        char alt[STATUS_TEXT_HIGH_MAX + 1] = "";
+        status_text_high_alt(PAIRS[t], alt, sizeof(alt));
+        for (int c = 0; c < 2; c++) {
+            char out[STATUS_SHORT_CAP];
+            expect_true("high low within the bound",
+                        !status_short_member(SLOT_TEXT, STATUS_ICON_TEMP, PAIRS[t], alt, c != 0,
+                                             false, OD_VARIANTS, out, sizeof(out)));
+        }
+    }
+#else
+    no_family("high low", SLOT_TEXT, STATUS_ICON_TEMP, HI "21|" LO "11");
+    text_family("high low spaced", STATUS_ICON_TEMP, HI "21 | " LO "11", FAMILY(HI "21|" LO "11"));
+#endif
+}
+
+#if defined(WW_HIGH_LOW)
+// HIGH_LOW_STEP_VECTORS: Today's high and low's texts and the steps the row tries before its high
+// alone where a bar would cut the pair (status_short_step, status_row.c swap_in_short_forms), one
+// row per text: the text, then its steps widest first ("" past the last).
+// test/status-bars/domain/status-pair.test.js parses this table and runs status-pair.js
+// highLowSteps over it: keep one row per line, in this shape, each string plain UTF-8 between the
+// marks' HI and LO.
+static const char *const HIGH_LOW_STEP_VECTORS[][3] = {
+    { HI "21|" LO "11", "", "" },
+    { HI "21 | " LO "11", HI "21|" LO "11", "" },
+    { HI "21° | " LO "11°", HI "21°|" LO "11°", HI "21°|" LO "11" },
+    { HI "21°|" LO "11°", HI "21°|" LO "11", "" },
+    { HI "-5 / " LO "-12", HI "-5/" LO "-12", "" },
+    { HI "-12" LO "-20", "", "" },
+    // Brackets end the pair: its last unit is inside them, and stays.
+    { HI "21° (" LO "11°)", HI "21°(" LO "11°)", "" },
+    // A middle dot starts with the degree's first byte, and stays.
+    { HI "21°·" LO "11°", HI "21°·" LO "11", "" },
+    // A custom separator's own spaces go with the pair's, and its letters stay.
+    { HI "21, " LO "11", HI "21," LO "11", "" },
+    { HI "21°to" LO "11°", HI "21°to" LO "11", "" },
+    { "»" HI "8 | " LO "2", "»" HI "8|" LO "2", "" },
+    { "»" HI "-12° | " LO "-20°", "»" HI "-12°|" LO "-20°", "»" HI "-12°|" LO "-20" },
+    // The high alone already: its unit is its one step.
+    { HI "21", "", "" },
+    { HI "21°", HI "21", "" },
+};
+
+// The steps the row tries before Today's high and low's high alone (status_short_step): each
+// row's, one after another, and none after them. On demand's family of the same text, as the row
+// hands it over with its high alone, takes the same steps first and its high alone last.
+static void high_low_steps(void) {
+    const size_t rows = sizeof(HIGH_LOW_STEP_VECTORS) / sizeof(HIGH_LOW_STEP_VECTORS[0]);
+    for (size_t r = 0; r < rows; r++) {
+        const char *const *row = HIGH_LOW_STEP_VECTORS[r];
+        char name[64];
+        char text[STATUS_SHORT_CAP];
+        snprintf(text, sizeof(text), "%s", row[0]);
+        int t = 0;
+        const char *want[4];
+        int n = 0;
+        for (int k = 1; k < 3; k++) {
+            snprintf(name, sizeof(name), "steps row %u: step %d", (unsigned)r, k);
+            const bool took = status_short_step(SLOT_TEXT, STATUS_ICON_TEMP, text, &t);
+            expect_str(name, took ? text : "", row[k]);
+            if (took) { want[n++] = row[k]; }
+        }
+        snprintf(name, sizeof(name), "steps row %u: no more", (unsigned)r);
+        expect_true(name, !status_short_step(SLOT_TEXT, STATUS_ICON_TEMP, text, &t));
+        char alt[STATUS_TEXT_HIGH_MAX + 1] = "";
+        if (status_text_high_alt(row[0], alt, sizeof(alt))) { want[n++] = alt; }
+        want[n] = NULL;
+        snprintf(name, sizeof(name), "steps row %u: On demand's family", (unsigned)r);
+        high_low_family(name, row[0], false, want);
+    }
+    expect_true("the steps table has its rows", rows >= 12);
+}
+#endif
+
 static void wind_and_gusts(void) {
     static const uint8_t ICONS[2] = { STATUS_ICON_WIND, STATUS_ICON_GUST };
     for (int k = 0; k < 2; k++) {
@@ -171,6 +309,23 @@ static void other_readings(void) {
     no_family("phone battery no icon", SLOT_TEXT, STATUS_ICON_PHONE_BATTERY_PLAIN, "31%");
     // A plugin's value: nothing says what its text is, so it hides at its turn.
     no_family("plugin value", SLOT_TEXT, STATUS_ICON_PLUGIN_TEXT, "21.5 kWh");
+    // Nor with an icon: Phone and Calendar take none of the phone battery's or countdown's forms.
+    no_family("plugin value phone", SLOT_TEXT, STATUS_ICON_PV_PHONE, "31%");
+    no_family("plugin value calendar", SLOT_TEXT, STATUS_ICON_PV_CALENDAR, "12d");
+    no_family("plugin value wifi", SLOT_TEXT, STATUS_ICON_PV_WIFI, "12 / 30kph");
+    no_family("plugin value tide", SLOT_TEXT, STATUS_ICON_PV_TIDE, "1.8 m");
+    // Nor a countdown's: a Timer's or a parcel's text is the plugin's own, whole or hidden.
+    no_family("plugin value timer", SLOT_TEXT, STATUS_ICON_PV_TIMER, "24:10");
+    no_family("plugin value parcel", SLOT_TEXT, STATUS_ICON_PV_PARCEL, "2d");
+    // The sun and moon slots stay whole: a time, a length or a phase's name.
+    no_family("dawn", SLOT_TEXT, STATUS_ICON_DAWN, "6:52p");
+    no_family("dusk", SLOT_TEXT, STATUS_ICON_DUSK, "18:52");
+    no_family("day length", SLOT_TEXT, STATUS_ICON_DAY_LENGTH, "11h38");
+    no_family("sunrise of both", SLOT_TEXT, STATUS_ICON_DRAWN_SUNRISE, "07:18");
+    no_family("sunset of both", SLOT_TEXT, STATUS_ICON_DRAWN_SUNSET, "4:32p");
+    no_family("moon phase", SLOT_TEXT, STATUS_ICON_MOON_WAN_GIB, "Wan gib");
+    no_family("moon lit", SLOT_TEXT, STATUS_ICON_MOON_FULL, "100%");
+    no_family("moon text", SLOT_TEXT, STATUS_ICON_MOON_TEXT, "89% lit");
 }
 
 static void live_kinds(void) {
@@ -497,6 +652,11 @@ static void od_variants(void) {
         "10h05", "0h45", "82%", "Sep 2026", "September 2026", "09.2026", "09/2026", "2026-09",
         "07.09.26", "07.09.2026", "7.9.", "7/9/26", "2026-09-07", "7 Sep", "7. Sep 2026",
         "Sep 7, 2026",
+#if defined(WW_HIGH_LOW)
+        // emery: Today's high and low, its high alone last (high_and_low).
+        HI "21|" LO "11", HI "21 | " LO "11", HI "21\xC2\xB0 | " LO "11\xC2\xB0",
+        "\xC2\xBB" HI "-5|" LO "-12", HI "21\xC2\xB0",
+#endif
     };
     const int ntexts = (int)(sizeof(TEXTS) / sizeof(TEXTS[0]));
     const int ncities = (int)(sizeof(CITY_VECTORS) / sizeof(CITY_VECTORS[0]));
@@ -577,6 +737,10 @@ static void condition(void) {
 
 int main(void) {
     temperature();
+    high_and_low();
+#if defined(WW_HIGH_LOW)
+    high_low_steps();
+#endif
     wind_and_gusts();
     other_readings();
     live_kinds();

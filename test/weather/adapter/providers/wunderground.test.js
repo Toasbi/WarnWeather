@@ -188,6 +188,10 @@ test('wunderground maps v1 hourly clds (cloud cover %) into cloudTrend', () => {
   });
   assert.equal(p.cloudTrend[0], 64);
   assert.equal(p.cloudTrend[1], 0, 'missing clds zero-fills');
+  assert.equal('currentCloud' in p, false, 'the cloud cover is its hours alone');
+  const none = WundergroundProvider.mapForecast([{ temp: 50, pop: 0, fcst_valid: NOW_HOUR }], { temp: 71 });
+  assert.deepEqual(none.cloudTrend, [0], 'none sent: the line draws a clear sky');
+  assert.equal('currentCloud' in none, false);
 });
 
 test('WU maps v1 hourly feels_like and v3 current temperatureFeelsLike (both °F, units=e)', () => {
@@ -373,6 +377,24 @@ function runWuCycle(cachedKey, force) {
       'refused once, then current + forecast with the fresh key');
     assert.equal(out.key, 'freshkey', 'the fresh key is cached');
   });
+});
+
+test('a scraped key never reaches the logs (they end up in bug reports)', () => {
+  var lines = [];
+  var saved = { log: console.log, warn: console.warn, error: console.error };
+  var log = wuRouter('scrapedkey99');
+  ['log', 'warn', 'error'].forEach(function(name) {
+    console[name] = function() { lines.push(Array.prototype.join.call(arguments, ' ')); };
+  });
+  try {
+    var out = runWuCycle(null, false);
+    assert.equal(out.ok, true, 'the cycle succeeds: ' + JSON.stringify(out.failures));
+  } finally {
+    Object.keys(saved).forEach(function(name) { console[name] = saved[name]; });
+  }
+  assert.equal(log.scrapes, 1, 'the key was scraped');
+  assert.ok(lines.length > 0, 'the cycle logged');
+  assert.deepEqual(lines.filter(function(line) { return line.indexOf('scrapedkey99') !== -1; }), []);
 });
 
 test('a freshly scraped key that is refused too reports WU not answering, with a timed retry, without looping', () => {

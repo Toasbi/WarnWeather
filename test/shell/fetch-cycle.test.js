@@ -550,6 +550,7 @@ test('success: records the START time, resets the counter, commits the carried s
     resetStore();
     notices.add({ key: 'auth', type: 'error', watch: 'API key error', html: 'rejected', since: 1 });
     notices.add({ key: 'ratelimit', type: 'info', html: 'slow down', since: 1 });
+    notices.add({ key: 'other', type: 'info', html: 'an info of another kind', since: 1 });
     store[KEYS.FETCH_ATTEMPT_KEY] = '2';   // two failures before this one
     const settings = Object.assign({ fetchIntervalMin: '60' }, sleepWindowCovering(new Date(T0)));
     const h = makeHarness({ settings: settings });
@@ -569,7 +570,8 @@ test('success: records the START time, resets the counter, commits the carried s
     assert.equal(store[KEYS.FETCH_ATTEMPT_KEY], '0');
     assert.equal(store[KEYS.LAST_IS_SLEEPING_KEY], 'true');
     assert.equal(authBackoff.isActive(), false);
-    assert.deepEqual(notices.list().map(function (n) { return n.key; }), ['ratelimit'], 'error notices dropped, infos kept');
+    assert.deepEqual(notices.list().map(function (n) { return n.key; }), ['other'],
+        'error notices dropped, and the rate limit the provider just lifted; other infos kept');
     assert.equal(h.calls.clearNoticeCache, 1);
     assert.equal(h.calls.sendWeather.length, 0, 'the success send is the provider\'s, not the cycle\'s');
     assert.deepEqual(h.calls.telemetry, [{
@@ -606,6 +608,24 @@ test('success: a failure the provider worked around is tracked once, before the 
     p.fix(52.5, 13.4);
     p.succeed();
     assert.equal(h.calls.telemetry.length, 3, 'the next fetch tracks its success alone');
+});
+
+test('failure: what the fetch worked around before it failed is not tracked with a later success', () => {
+    resetStore();
+    const h = makeHarness();
+    const p = h.provider;
+    h.cycle.start(false);
+    p.fix(52.5, 13.4);
+    p.recoveredFailure = { stage: 'provider_data', code: 'fake_no_forecast_here' };
+    p.fail({ stage: 'provider_data', code: 'fake_status_503' });
+    assert.equal(p.recoveredFailure, null);
+
+    h.cycle.start(true);
+    p.fix(52.5, 13.4);
+    p.succeed();
+    assert.deepEqual(h.calls.telemetry.slice(-1).map(function (e) { return [e.success, e.error]; }), [[true, undefined]]);
+    assert.equal(h.calls.telemetry.filter(function (e) { return e.error && e.error.code === 'fake_no_forecast_here'; }).length,
+        0, 'the success tracks itself alone');
 });
 
 test('success: a delivered sleep onset pauses the gate; a failed one does not', () => {
@@ -757,6 +777,19 @@ function pageStatus(picker, id, S) {
     finally { delete global.INJECTED_USERDATA; }
 }
 
+/**
+ * The keys' answers as stored, without the time each came (key-result.test.js tests it).
+ * @returns {?Object} The map.
+ */
+function answers() {
+    const map = readJson(KEYS.KEY_RESULTS_KEY);
+    Object.keys(map || {}).forEach((id) => {
+        assert.equal(typeof map[id].at, 'number', id + ': when the answer came');
+        delete map[id].at;
+    });
+    return map;
+}
+
 test('a keyed provider\'s answers are kept by key fingerprint under its id; the update records name no key', () => {
     resetStore();
     const keyed = makeProvider('openweathermap');
@@ -765,7 +798,7 @@ test('a keyed provider\'s answers are kept by key fingerprint under its id; the 
     assert.equal(h.cycle.start(false), true);
     keyed.fix(52.5, 13.4);
     keyed.fail(AUTH_401);
-    assert.deepEqual(readJson(KEYS.KEY_RESULTS_KEY), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 401 } },
+    assert.deepEqual(answers(), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 401 } },
         'the refusal, with the status the failure code carries');
     assert.deepEqual(Object.keys(readJson(KEYS.AUTH_BACKOFF_KEY)).sort(), ['code', 'since'], 'the gate names no key');
     assert.deepEqual(readJson(KEYS.LAST_FETCH_ATTEMPT_KEY), recordFor(keyed, T0, AUTH_401), 'nor does the attempt');
@@ -773,7 +806,7 @@ test('a keyed provider\'s answers are kept by key fingerprint under its id; the 
     assert.equal(h.cycle.start(true), true);
     keyed.fix(52.5, 13.4);
     keyed.succeed();
-    assert.deepEqual(readJson(KEYS.KEY_RESULTS_KEY), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 200 } });
+    assert.deepEqual(answers(), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 200 } });
     assert.deepEqual(readJson(KEYS.LAST_FETCH_SUCCESS_KEY), recordFor(keyed, T0), 'the success names no key');
     Object.keys(store).forEach((k) => assert.equal(store[k].indexOf('OWMSECRET'), -1, k + ' never holds the key'));
     assert.equal(authBackoff.isActive(), false);
@@ -789,7 +822,7 @@ test('a keyed provider\'s answers are kept by key fingerprint under its id; the 
     assert.equal(h.cycle.start(true), true);
     keyed.fix(52.5, 13.4);
     keyed.fail({ stage: 'provider_data', code: 'owm_status_403' });
-    assert.deepEqual(readJson(KEYS.KEY_RESULTS_KEY), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 403 } },
+    assert.deepEqual(answers(), { openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 403 } },
         'the refusal, with its 403');
     assert.deepEqual(pageStatus('provider', 'openweathermap', { owmApiKey: 'OWMSECRET_abcdef' }),
         { state: 'rejected', tail: 'cdef', status: 403 }, 'the page shows the 403');
@@ -814,7 +847,7 @@ test('each keyed provider the sources asked records its own answer', () => {
         { id: 'tomorrowio', apiKey: 'TIO-part-1234', failure: { stage: 'provider_data', code: 'tomorrowio_status_401' } },
         { id: 'yandex', apiKey: 'YDX-part-5678', failure: { stage: 'provider_data', code: 'timeout' } }];
     keyed.succeed();
-    assert.deepEqual(readJson(KEYS.KEY_RESULTS_KEY), {
+    assert.deepEqual(answers(), {
         openweathermap: { keyHash: fingerprint('OWMSECRET_abcdef'), status: 200 },
         tomorrowio: { keyHash: fingerprint('TIO-part-1234'), status: 401 }
     }, 'a timeout says nothing about Yandex\'s key');
@@ -1929,14 +1962,25 @@ test('radar throttle: a store that cannot keep the record still asks, without th
 
 test('the watchdog outlasts the longest chain a healthy fetch makes, the reading picks asking every provider', () => {
     const providerReadings = require('../../src/pkjs/weather/domain/provider-readings.js');
+    const openMeteoModels = require('../../src/pkjs/weather/domain/open-meteo-models.js');
     const http = require('../../src/pkjs/weather/adapter/http.js');
-    // Every provider's requests with UV, and Weather Underground's re-scrape of a refused key
-    // (its page, then its two requests again).
-    const forecast = Object.keys(providerReadings.PROVIDERS)
+    // Each provider's requests with UV but `left`'s, and Weather Underground's re-scrape of a
+    // refused key (its page, then its two requests again).
+    const others = (left) => Object.keys(providerReadings.PROVIDERS).filter((id) => id !== left)
         .reduce((n, id) => n + providerReadings.requests(id, true), 0) + 3;
-    // The fix, the radar (twice), the city, the two fills, air quality (twice), pollen, the ACK.
-    const around = 1 + 2 + 1 + 2 + 2 + 1 + 1;
-    assert.equal(forecast + around, 24);
-    assert.ok((forecast + around) * http.XHR_TIMEOUT_MS < WATCHDOG_MS);
+    // The fix, the radar (twice), the city, the two fills, air quality (twice, with pollen's one
+    // beside it), the ACK.
+    const fills = 2;
+    const around = 1 + 2 + 1 + fills + 2 + 1;
+    const chains = {
+        'every provider, the default model': others(null) + around,
+        // Open-Meteo as the Provider with its most asking weather model (ECMWF's chance first),
+        // whose forecast falls back to the default's: one main request more. The fills never
+        // run then: Open-Meteo sends every drawn-only reading itself.
+        'Open-Meteo with a model that falls back': Math.max(...openMeteoModels.IDS.map((id) =>
+            providerReadings.requests('openmeteo', true, id))) + 1 + others('openmeteo') + around - fills
+    };
+    assert.deepEqual(Object.values(chains), [23, 23]);
+    Object.keys(chains).forEach((name) => assert.ok(chains[name] * http.XHR_TIMEOUT_MS < WATCHDOG_MS, name));
 });
 

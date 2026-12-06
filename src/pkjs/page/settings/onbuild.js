@@ -98,9 +98,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function onLoad(ctx) {
         ctx.set('fetch', false);
         ctx.set('devStatsClear', false);
-        // fetchNoticeAck is a one-shot dismiss signal consumed on webviewclosed;
-        // never let a stored true survive to the next open (would auto-dismiss).
-        ctx.set('fetchNoticeAck', false);
+        // The warnings' OK, Don't show again and Show (warnings-panel.js) are what the user
+        // did at this visit, read on webviewclosed: never let the last save's come back
+        // (the phone holds them now, in each warning it hands over).
+        ctx.set('warningsAck', '');
         // Likewise the new-features card's Got it (feature-tips-panel.js).
         ctx.set('featureTipsAck', false);
         // "Reset watchface" is one-shot and destructive: never let a prior save
@@ -118,7 +119,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Keep the saved update interval inside every free-tier budget whose "Fit update
      * interval to rate limit" guard is on — tomorrow.io's (500 calls/day, 25/hour) and
-     * own-key Rainbow's (5000 calls/month). The page enforces it by snapping
+     * own-key Rainbow's (10,000 calls/month). The page enforces it by snapping
      * fetchIntervalMin into its fetchIntervalBudget option list (blocks.js), but only when
      * that row RENDERS — and the row lives on the General tab while what it depends on
      * (the radar provider and the mode) is edited on the Radar tab. Picking a keyed radar

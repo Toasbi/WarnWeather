@@ -23,15 +23,15 @@ function readMap() {
 
 /**
  * Record a source's answer to the key a request carried, when it says something about
- * the key and differs from the source's entry. Never throws (it runs in async fetch
- * callbacks).
+ * the key and differs from the source's entry, with the time it came. Never throws (it runs in
+ * async fetch callbacks).
  * @param {string} id The source id.
  * @param {*} apiKey The key the request carried (fingerprinted, never stored).
  * @param {number} status The HTTP status that answered it.
  * @returns {void}
  */
 function record(id, apiKey, status) {
-    var next = keyResult.withAnswer(readMap(), id, apiKey, status);
+    var next = keyResult.withAnswer(readMap(), id, apiKey, status, Date.now());
     if (!next) { return; }
     try {
         localStorage.setItem(KEYS.KEY_RESULTS_KEY, JSON.stringify(next));

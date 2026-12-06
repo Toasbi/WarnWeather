@@ -43,3 +43,18 @@ bool rain_countdown_get(RainCountdown *rc, time_t now) {
     return false;
 #endif
 }
+
+#if defined(WW_ALERT_FLICK)
+// The canned alert has no spell, so a flick neither shrinks nor dismisses it.
+bool rain_countdown_spell(time_t now, uint32_t *start, uint32_t *end) {
+    (void) now;
+    *start = 0;
+    *end = 0;
+    return false;
+}
+
+bool rain_countdown_follow(time_t now) {
+    (void) now;
+    return false;
+}
+#endif

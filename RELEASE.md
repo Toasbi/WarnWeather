@@ -33,7 +33,10 @@ before the `.pbw` is uploaded, whether by merging the release PR or to the appst
 A feature release needs a `release-notifications.json` entry keyed by the exact new version
 string (e.g. `"1.4.0"`), with a non-empty `title` and `body`. It is the upgrade "what's new"
 toast. The toast interrupts the user on first launch after
-an upgrade, so it is kept for releases that give them something to do:
+an upgrade, so it is kept for releases that give them something to do, and kept short (the
+owner, 5 Dec 2026: "keep it short"): a title that names the main features, and a body of one or
+two sentences, about 160 characters, that names the watches a feature is not on and ends on
+"Open the settings to see what's new." when the release brings tips:
 
 | Release | Version shape | Toast entry |
 |---------|---------------|-------------|
@@ -69,13 +72,19 @@ to switch it on, with a Show me button that opens the dialog or the tab it is se
 for a feature the user only gets by changing a setting, such as the watch battery's days
 left. What changes on its own needs no tip: the toast and the news row say that.
 
-Add one entry per feature to `TIPS` in `src/pkjs/notices/domain/feature-tips.js`, on top of
-the list:
+Few tips, each a group (the owner, 5 Dec 2026: "less is more.. We don't want to spam them.. Bundle
+and group most things"): a release adds one tip per place the user goes to, such as its new
+status bar slots or the Weather dialog, not one per feature, and three or four at most. Features
+share a tip only where they reach the same watches (its `when`), so one place can need two tips.
+A feature too small for a tip of its own joins another and keeps its own step, as 3.5.0's Pollen
+slot joined the weather models. Add them to `TIPS` in `src/pkjs/notices/domain/feature-tips.js`,
+on top of the list:
 
 - `id` names the tip in each install's storage. Never reuse or rename one.
 - `since` is the release that brings the feature.
 - `title` fits one line. `html` says in two or three sentences where the setting is and what
-  to pick, in the page's own words for its tabs, rows and options.
+  to pick, in the page's own words for its tabs, rows and options: each feature of a group gets
+  its step.
 - `open` is the dialog (`sheet`) or the tab (`tab`) Show me opens.
 - `when(env)` limits the tip to the watches and phones that can use the feature.
 
@@ -83,7 +92,8 @@ An install sees the tips it has not seen yet, three at most at a time, until its
 saved. A fresh install sees none. `test/notices/domain/feature-tips.test.js` fails on a tip
 whose dialog or tab the page does not have, or whose text runs long. `PREVIEW_TIPS=1 mise
 preview-config` shows the card on a desktop. Drop a tip a few feature releases after its
-own; its `id` stays retired.
+own, or fold it into a newer one that says the same (3.5.0's Plugin value tip took in 3.4.0's).
+A dropped tip that a release shipped goes into `RETIRED_IDS`, so its `id` is never used again.
 
 ### News row (every release)
 
@@ -97,90 +107,46 @@ so release news is also the nudge to update. An exact version string like `'1.9.
 row to watches on that build; use it only for version-specific notices, e.g. "this build
 broke X, update".
 
-The toast is a one-line summary; the news `body_md` is a short changelog, one step longer.
-Title it `"What's new in <version>"` and use only the supported markdown subset (`**bold**`
-section headers, `- ` bullets, `*italic*`, `[text](https://…)` links; see
-`src/pkjs/page/notices/news.js`). The schema is in `supabase/schemas/news.sql`.
+The toast is one or two sentences of about 160 characters; the news `body_md` is the release's
+changelog list (the changelog style below). Title it `"What's new in <version>"` and use only the supported
+markdown subset (`**bold**` section headers, `- ` bullets, `*italic*`, `[text](https://…)`
+links; see `src/pkjs/page/notices/news.js`). The schema is in `supabase/schemas/news.sql`.
 
 To add it (Supabase project `uorytkglrxbafryiugpu`): insert one row per release with
 `execute_sql`, title `What's new in <version>`, `target_version` NULL, and the body in dollar
-quotes (`$b$…$b$`) with plain `\n` line breaks. Select the row back to check it. Write the
-body from that version's appstore changelog, as the changelog style below describes.
+quotes (`$b$…$b$`) with plain `\n` line breaks. Select the row back to check it. The body
+is that version's appstore changelog with bold headings, as the changelog style below describes.
 
 ### Changelog style
 
-The appstore changelog and the news body follow Keep a Changelog 1.1.0
-(https://keepachangelog.com/en/1.1.0/, summarized here so every session works from it).
+`CHANGELOG.md` holds every release's notes, newest first, and is the style to follow (the
+owner, 6 Dec 2026: "check how the previous changelogs are written.. adhere to that style").
+Write the next entry like the ones there, and add it at the top in the same change that
+prepares the release.
 
-- Its principles: a changelog is for humans, not machines; every version gets an entry;
-  changes of the same type are grouped; the latest version comes first; it lists the
-  noteworthy differences for the user, not the commit log.
-- Its types, in this order and only those that apply: `Added` for new features, `Changed` for
-  changes in existing functionality, `Deprecated` for soon-to-be removed features, `Removed`
-  for now removed features, `Fixed` for bug fixes and `Security` for vulnerabilities.
-- Changes count against the previous release users had: `Changed`, `Removed` and `Fixed` name
-  only what that release already had. A feature new in this release goes under `Added` once,
-  with everything about it (its icons turning to the moon at sunset are part of the new slot,
-  not a `Changed` item), and a bug in something that never shipped is no `Fixed` item. When a
-  release replaces one that users barely had (3.2.1 for 3.2.0), its notes cover everything
-  since the release before and leave the skipped one out.
-- Each item is one line without a full stop, naming the feature the way the user sees it;
-  `Fixed` items say what was wrong or what works again. No marketing words, exclamation marks,
-  settings path, how-to or second sentence. Small fixes and settings-screen polish are one
-  last `Minor fixes` line in `Fixed`.
+- The list is for the user: what they notice on the watch or the settings page, not the
+  commit log.
+- Groups, in this order and only those that apply: `Added`, `Changed`, `Fixed`.
+- Each item is one short plain sentence or phrase, present tense, with no full stop and no
+  area prefix: `A Today's high and low slot**`, `The Pollen slot works with every weather
+  provider`. Name a setting or slot as the page labels it. No marketing words, exclamation
+  marks, settings path or how-to.
+- `Changed` and `Fixed` name only what the release users had already had. A feature new in
+  this release is one `Added` item with everything about it, and a bug in something that never
+  shipped is no `Fixed` item. Small fixes and settings-page polish are one last `Minor fixes`
+  line, and a release with nothing else to fix still ends `Fixed` with it.
+- An item not on Pebble Classic or Steel ends with `*`, a Pebble Time 2 only item with `**`,
+  and the list ends with a blank line and only the footnotes it used: `* Not on Pebble Classic
+  or Steel` and `** Pebble Time 2 only` (a lone `*` or `**` prints as is). Other limits stay in
+  parentheses: `(color watches)`, `(Android)`.
 
-The appstore changelog has the terse form Keep a Changelog's own examples use: plain-line
-headings, items of two to eight words, no platform notes and no explanation (the news body
-has those). The shape to match:
+The news body has the headings in bold (`**Added**`), with a blank line between the groups:
+`news.js` renders `**bold**`, `*italic*`, `[text](https://…)` links and `- ` bullets only, so
+no `#` headings and no sub-bullets. The appstore takes the same list with plain-line headings.
 
-```
-Added
-- Weather condition status slot
-- Weather icon option for the City slot
-- Date formats 09.26 and Sep
-
-Changed
-- New rain alert icons
-- Tap a status bar to edit it
-
-Removed
-- Message form in the News popup
-
-Fixed
-- Minor fixes
-```
-
-The news body has the same items and groups as that version's appstore changelog, each
-explained a little more (what it is and what it does for the user), in about eight to
-eighteen words. It has bold headings with a blank line between the groups and flat `- `
-bullets: `news.js` renders `**bold**`, `*italic*`, `[text](https://…)` links and `- ` bullets
-only, so no `#` headings and no sub-bullets. An item not on Pebble Classic or Steel ends with
-`*`, a Pebble Time 2 only item with `**`, and the body ends with a blank line and only the
-footnotes it used: `* Not on Pebble Classic or Steel` and `** Pebble Time 2 only` (a lone `*`
-or `**` prints as is). Other limits stay in parentheses: `(color watches)`, `(Android)`,
-`(Pebble Classic and Steel: text only)`. The shape to match:
-
-```
-**Added**
-- Change layout in a screen's editor gives the screen another layout and keeps its name and place*
-
-**Changed**
-- Edit on a screen's forecast graph row opens the settings of that graph**
-
-**Fixed**
-- Visible values set on one graph no longer change the same metric on your other graphs**
-
-* Not on Pebble Classic or Steel
-** Pebble Time 2 only
-```
-
-Write the changelog (both the toast and the news body) for users, not from the diff. List
-individually only what a user can act on: a feature they can use, or a bug that affected the
-watchface itself. Group everything else (settings-screen polish, internal refactors, small
-fixes) into one `Minor fixes` line, or leave it out. A polish-only patch gets that one line,
-not an itemized list of cosmetic tweaks. Keep the tone factual and short: no filler
-reassurances ("nothing you need to change on your end") and no generic sign-offs ("more on
-the way", "message me anytime").
+Keep the tone factual and short: no filler reassurances ("nothing you need to change on your
+end") and no generic sign-offs ("more on the way", "message me anytime"). A polish-only patch
+gets the one `Minor fixes` line, not an itemized list of cosmetic tweaks.
 
 ## Developer portals
 

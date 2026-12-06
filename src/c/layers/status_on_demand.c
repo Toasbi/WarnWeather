@@ -7,30 +7,32 @@
 #include <stdio.h>
 #include <string.h>
 #include "status_on_demand.h"
-#include "../appendix/battery_glyph.h"
+#include "../appendix/alert_flick.h"
 #include "battery_item.h"
 #include "status_highlight.h"
 #include "status_row.h"
 #include "status_row_icons.h"
 #include "c/appendix/status_row_layout.h"
+#include "status_on_demand_slots.h"
 #include "status_sig.h"
 #include "../appendix/config.h"
 #include "../appendix/persist.h"
 #include "../appendix/rain_countdown.h"
 #include "../appendix/snooze.h"
-#include "../appendix/status_short_text.h"
 #include "../appendix/status_threshold.h"
 #include "../appendix/theme.h"
 #include "../services/watch_services.h"
 
 #if defined(WW_ON_DEMAND)
 
-// Glyph keys: the metric icons are their StatusIconId (to STATUS_ICON_MAX), the system
-// glyphs and Heavy rain their in-memory ids (status_icon_size.h); the rain alert's glyph is
-// its bucket's (status_rain_glyph), so drizzle -> rain swaps the glyph, and a Rain alert
-// shares the condition icon's drawing.
-// Quiet time, one Bluetooth variant, rain and the five metric kinds.
-#define GLYPH_SLOTS 8
+// Glyph keys: the metric icons and the moons are their StatusIconId (to STATUS_ICON_MAX), the
+// system glyphs and Heavy rain their in-memory ids (status_icon_size.h); the rain alert's glyph
+// is its bucket's (status_rain_glyph), so drizzle -> rain swaps the glyph, and a Rain alert
+// shares the condition icon's drawing; the Moon phase item shares the Moon phase slot's.
+// Quiet time, one Bluetooth variant, rain, the five metric kinds and the moon: every item
+// but the drawn Battery and Sleep.
+#define GLYPH_SLOTS 9
+_Static_assert(GLYPH_SLOTS == OD_ITEM_COUNT - 2, "one glyph slot per item with a glyph");
 
 struct StatusOnDemandCache {
     StatusIcon images[GLYPH_SLOTS];
@@ -113,26 +115,56 @@ static StatusIcon image_for(const StatusOnDemandCache *cache, uint8_t key) {
     return slot >= 0 ? cache->images[slot] : none;
 }
 
+#if defined(WW_ALERT_FLICK)
+// emery: the rain alert as a flick left it (appendix/alert_flick.h), while it is a big alert, its
+// Text look: left out (only while Double flick to dismiss is on), or its icon alone, which gives
+// its side's slot back. What the row reports of it into s->rain_flick (STATUS_OD_FLICK_RAIN*).
+static void flick_rain(StatusOnDemandState *s, const uint8_t blob[THRESH_SCRATCH_BYTES]) {
+    if (!s->active[OD_RAIN] || s->rain_display != THRESH_RAIN_DISPLAY_TEXT) { return; }
+    const bool icon = status_threshold_rain_flick_icon(blob + THRESH_SETTINGS_BYTES);
+    const bool dismiss = status_threshold_flick_dismisses(blob + THRESH_SETTINGS_BYTES);
+    const AlertState state = alert_flick_rain(alert_flick_live(), icon, dismiss);
+    if (state == ALERT_DISMISSED) {
+        s->active[OD_RAIN] = false;
+        return;
+    }
+    if (state == ALERT_ICON) {
+        s->rain_display = THRESH_RAIN_DISPLAY_ICON;
+        s->rain_replaces = false;
+        s->rain_flick = STATUS_OD_FLICK_RAIN | STATUS_OD_FLICK_RAIN_SHRUNK;
+    } else {
+        s->rain_flick = STATUS_OD_FLICK_RAIN | (icon ? STATUS_OD_FLICK_RAIN_SHRINKS : 0);
+    }
+}
+#endif
+
 // Everything that decides what the bar's items draw: which item sits on which side
 // of `bar`, which of them are active, what they show and the glyph each draws (the
 // Bluetooth rune or its crossed one, Quiet time's, the rain's drops by their bucket, a
-// metric alert's icon; none for the drawn Battery and Sleep). Beside the battery state
-// (the Battery item's charge, and whether the slots' battery glyph keeps its bolt
-// lane), only what an assigned item needs is read — the link for Bluetooth, the radar
-// cache for Rain, the entries for a metric alert — so a bar without items costs ten
-// cell reads and a battery peek.
+// metric alert's icon, the moon's picture; none for the drawn Battery and Sleep). Beside
+// the battery state (the Battery item's charge, and whether the slots' battery glyph keeps
+// its bolt lane), only what an assigned item needs is read — the link for Bluetooth, the
+// radar cache for Rain, the entries for a metric alert, the levels word for the Moon phase
+// — so a bar without items costs a cell read per item and a battery peek. The moon comes
+// from `levels`, the pass's levels word.
 // The rain alert comes from the cache rain_countdown_refresh() keeps, every pass —
 // O(1) and flash-free — which is why a bar with items is refreshed on the minute tick
 // and after a radar rescan; the metric alerts from the stored tuple (one flash read —
 // app_message.c has already checked it with alert_set_bytes_ok). Returns the tuple
 // bytes read into s->bytes: 0 when none is stored, or the bar has no metric item; -1
 // when the bar has no item at all.
-static int collect(StatusOnDemandState *s, int bar, const uint8_t blob[THRESH_SCRATCH_BYTES]) {
+static int collect(StatusOnDemandState *s, int bar, const uint8_t blob[THRESH_SCRATCH_BYTES],
+                   int levels) {
     memset(&s->set, 0, sizeof(s->set));
     memset(s->key, 0, sizeof(s->key));
     s->rain_display = THRESH_RAIN_DISPLAY_TEXT;
     s->battery_value = false;
     s->rain_replaces = status_threshold_rain_replaces(blob);
+    s->moon_day = 0;
+    s->ticks = false;
+#if defined(WW_ALERT_FLICK)
+    s->rain_flick = 0;
+#endif
     BatteryChargeState bs = watch_services_battery_state();
     s->charge = bs.charge_percent;
     s->charging = bs.is_charging || bs.is_plugged;
@@ -140,7 +172,10 @@ static int collect(StatusOnDemandState *s, int bar, const uint8_t blob[THRESH_SC
     for (int item = 0; item < OD_ITEM_COUNT; item++) {
         s->side[item] = (uint8_t)status_threshold_on_demand_side(blob, bar, item);
         s->active[item] = false;
-        if (s->side[item] != OD_SIDE_NONE) { assigned |= item >= OD_GUST ? 3 : 1; }
+        if (s->side[item] != OD_SIDE_NONE) {
+            assigned |= od_item_is_metric(item) ? 3 : 1;
+            s->ticks |= od_item_ticks(item);
+        }
     }
     if (s->side[OD_BATTERY] != OD_SIDE_NONE) {
         s->battery_value = status_threshold_battery_value(blob);
@@ -164,12 +199,25 @@ static int collect(StatusOnDemandState *s, int bar, const uint8_t blob[THRESH_SC
     if (s->side[OD_RAIN] != OD_SIDE_NONE) {
         s->rain_display = status_threshold_rain_display(blob);
         s->active[OD_RAIN] = rain_countdown_get(&s->rain, watch_services_now());
+#if defined(WW_ALERT_FLICK)
+        flick_rain(s, blob);
+#endif
         s->key[OD_RAIN] = s->active[OD_RAIN] ? status_rain_glyph(s->rain.bucket) : 0;
+    }
+    if (s->side[OD_MOON] != OD_SIDE_NONE) {
+        // The phone baked the day's moon into the levels word, which it judges with the
+        // levels (status_threshold.h).
+        OdMoon moon;
+        s->active[OD_MOON] = od_moon_of(levels, &moon);
+        if (s->active[OD_MOON]) {
+            s->key[OD_MOON] = (uint8_t)(STATUS_ICON_MOON_NEW + moon.picture);
+            s->moon_day = moon.day;
+        }
     }
     if (!(assigned & 2)) { return assigned - 1; }   // no metric item: 0, or -1 for none
     const int n = persist_get_alert_entries(s->bytes, sizeof(s->bytes));   // >= 0
     alert_set_parse(s->bytes, (size_t)n, &s->set);
-    for (int item = OD_GUST; item < OD_ITEM_COUNT; item++) {
+    for (int item = OD_GUST; item <= OD_WIND; item++) {
         const AlertEntry *e = alert_set_entry(&s->set, item);
         s->active[item] = s->side[item] != OD_SIDE_NONE && e;
         s->key[item] = s->active[item] ? alert_set_item_icon(item) : 0;
@@ -179,10 +227,12 @@ static int collect(StatusOnDemandState *s, int bar, const uint8_t blob[THRESH_SC
 
 // The active item's text on `lane` into `buf` ("" = none), and the font it prints in:
 // the Battery's "8%" with the Look Icon + value (off with the values), the rain
-// alert's text or its minutes (alert_set_rain_text), and a metric entry's
+// alert's text or its minutes (alert_set_rain_text), each bold when its bit in the blob
+// says so (status_threshold_battery_bold, status_threshold_rain_bold), a metric entry's
 // alert_set_lane — its value inside tomorrow's mark, in bold when its look says so
-// (danger, warn per the kind's Bold mode, 'Always'). Bluetooth, Quiet time and Sleep
-// have no text; the rain text never bolds.
+// (danger, warn per the kind's Bold mode, 'Always') — and the Moon phase's tomorrow mark,
+// on every lane: a mark is no value. Bluetooth, Quiet time and Sleep have no text; the
+// mark never bolds.
 static GFont item_text(const StatusOnDemandState *s, int item, int lane,
                        const StatusOnDemandEnv *env, char *buf, size_t cap) {
     buf[0] = '\0';
@@ -191,12 +241,18 @@ static GFont item_text(const StatusOnDemandState *s, int item, int lane,
     od_lane_look(s->rain_display, lane, &rd, &values);
     if (item == OD_BATTERY) {
         if (s->battery_value && values) { snprintf(buf, cap, "%d%%", s->charge); }
-        return env->fonts[0];
+        return env->fonts[status_threshold_battery_bold(env->blob)];
     }
     if (item == OD_RAIN) {
         if (rd != THRESH_RAIN_DISPLAY_ICON) {
             alert_set_rain_text(&s->rain, rd == THRESH_RAIN_DISPLAY_MINUTES, buf, cap);
         }
+        return env->fonts[status_threshold_rain_bold(env->blob)];
+    }
+    if (item == OD_MOON) {
+        // The mark alone: an entry of the moon's day with no value bytes.
+        const AlertEntry mark = { .day = s->moon_day };
+        alert_set_lane(&mark, false, buf, cap);
         return env->fonts[0];
     }
     const AlertEntry *e = alert_set_entry(&s->set, item);
@@ -246,10 +302,14 @@ static void measure(const StatusOnDemandState *s, const StatusOnDemandRow *row,
 // active, and the minutes and whether it rains only while the rain look prints them,
 // or an idle Battery or an icon-only rain alert would repaint every minute for nothing.
 uint16_t status_on_demand_fold(StatusOnDemandRow *row, uint16_t sig, int bar,
-                               const uint8_t blob[THRESH_SCRATCH_BYTES]) {
+                               const uint8_t blob[THRESH_SCRATCH_BYTES], int levels) {
     StatusOnDemandState s;
-    const int n = collect(&s, bar, blob);
+    const int n = collect(&s, bar, blob, levels);
     row->assigned = n >= 0;
+    row->ticks = s.ticks;
+#if defined(WW_ALERT_FLICK)
+    row->flick_rain = s.rain_flick;
+#endif
     if (n < 0) {
         // Nothing can draw here: give the glyphs back now rather than at teardown.
         status_on_demand_release(row);
@@ -259,70 +319,23 @@ uint16_t status_on_demand_fold(StatusOnDemandRow *row, uint16_t sig, int bar,
     const bool batt = s.active[OD_BATTERY];
     const bool rain = s.active[OD_RAIN];
     const bool text = rain && s.rain_display != THRESH_RAIN_DISPLAY_ICON;
-    uint8_t live[10] = { (uint8_t)batt, s.key[OD_BLUETOOTH], (uint8_t)s.active[OD_QUIET_TIME],
+    uint8_t live[] = { (uint8_t)batt, s.key[OD_BLUETOOTH], (uint8_t)s.active[OD_QUIET_TIME],
                          (uint8_t)s.active[OD_SLEEP], (uint8_t)rain,
                          batt ? s.charge : 0, (uint8_t)(batt && s.charging),
                          rain ? s.rain.bucket : 0, text ? s.rain.mins : 0,
-                         (uint8_t)(text && s.rain.raining) };
+                         (uint8_t)(text && s.rain.raining), s.key[OD_MOON], s.moon_day };
     sig = sig_fold(sig, live, sizeof(live));
+#if defined(WW_ALERT_FLICK)
+    // emery: what a flick left of the rain alert, which its numbers can't always tell.
+    sig = sig_fold(sig, &s.rain_flick, 1);
+#endif
     return sig_fold(sig, s.bytes, (size_t)n);
 }
 
-// One draw's short forms: the three slots' families as the layout takes them, and the
-// one input their members take beside the slot itself, so the member a slot ends up
-// drawing can be derived again. On the draw's stack, used only while a side has an
-// item.
-typedef struct {
-    OdSlotIn in[3];
-    bool charging;   // the watch is charging: the battery glyph keeps its bolt lane
-} Families;
-
-// Member `v` of slot `slot`'s short family into `buf` (status_short_member: the short form
-// it brought, else the ones its text derives). Its flags, 0 for none. `suffix`: the slot's
-// full form draws the wind arrow.
-static uint8_t family_member(const Families *f, const StatusRowSlot *slot, bool suffix,
-                             uint8_t v, char *buf) {
-    return status_short_member(slot->slot.kind, slot->slot.icon, slot->text, slot->alt, suffix,
-                               f->charging, v, buf, STATUS_SHORT_CAP);
-}
-
-// Slot i's short family (status_short_text.h), measured into f->in[i]: member v sits
-// at m[v], the full measure with its own text width, without the suffix (the wind
-// arrow) or the battery glyph's bolt lane where it drops them, and the elastic city's
-// floor ("Fra…") is measured too. m[] holds the full form and OD_VARIANTS - 1
-// members, as many as any family has (test/c/status_short_text_test.c holds every
-// kind to that). Run only once a side has an item to show, so a quiet bar measures
-// nothing extra.
-static void measure_family(Families *f, int i, const StatusRowSlot *slot,
-                           const StatusSlotMeasure *full, const StatusOnDemandEnv *env,
-                           int16_t content_w) {
-    OdSlotIn *in = &f->in[i];
-    memset(in, 0, sizeof(*in));
-    in->m[0] = *full;
-    if (!full->present) { return; }
-    const int16_t h = env->band.size.h;
-    const GFont font = env->fonts[slot->look.bold];   // the slot's, as the row draws it
-    char buf[STATUS_SHORT_CAP];
-    uint8_t v = 1;
-    while (v < OD_VARIANTS) {
-        uint8_t flags = family_member(f, slot, full->suffix_w > 0, v, buf);
-        if (!flags) { break; }
-        StatusSlotMeasure m = *full;
-        m.text_w = status_row_text_w(buf, font, content_w, h);
-        if (flags & SST_NO_SUFFIX) { m.suffix_w = 0; }
-        if (flags & SST_NO_LANE) { m.icon_w = (int16_t)(m.icon_w - BATTERY_BOLT_LANE_W); }
-        if ((flags & SST_ELASTIC) && status_short_floor(slot->text, buf, sizeof(buf))) {
-            in->floor_w = status_row_text_w(buf, font, content_w, h);
-        }
-        in->m[v++] = m;
-    }
-    in->n = v;
-}
-
 void status_on_demand_collect(const StatusOnDemandRow *row, StatusOnDemandPass *pass,
-                              int bar, const uint8_t blob[THRESH_SCRATCH_BYTES]) {
+                              int bar, const uint8_t blob[THRESH_SCRATCH_BYTES], int levels) {
     if (row->assigned && bar >= 0) {
-        collect(&pass->state, bar, blob);
+        collect(&pass->state, bar, blob, levels);
     } else {
         memset(&pass->state.set, 0, sizeof(pass->state.set));   // no slot merges an alert
     }
@@ -369,12 +382,15 @@ void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
         return;
     }
     // The slots' short forms, measured now that a side has something to show.
-    Families f;
+    StatusOdFamilies f;
     f.charging = s->charging;
-    for (int i = 0; i < 3; i++) { measure_family(&f, i, &slots[i], &m[i], env, content_w); }
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], env, content_w); }
     // A rain alert that replaces its side's slot: that slot is laid out as empty, so it
-    // does not show and the side's items start at the edge.
-    if (s->rain_replaces) { od_replace_slots(f.in, pass->sides); }
+    // does not show and the side's items start at the edge. A countdown's slot stays.
+    if (s->rain_replaces) {
+        od_replace_slots(f.in, pass->sides, (uint8_t)(STATUS_ROW_HOLDS_COUNTDOWN(&slots[0])
+                         | (STATUS_ROW_HOLDS_COUNTDOWN(&slots[2]) << 2)));
+    }
     const int8_t bleed[2] = { env->bleed_left, 0 };
     // W7: a slot of this bar that shows the watch battery (the glyph or the Battery %,
     // anywhere) already says what the Battery item would, whatever its Look, so the
@@ -383,21 +399,10 @@ void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
     for (int i = 0; i < 3 && s->active[OD_BATTERY]; i++) {
         if (od_slot_shows_battery(slots[i].slot.kind)) { battery_slots |= (uint8_t)(1 << i); }
     }
-    od_layout(content_w, f.in, pass->sides, bleed, battery_slots, &pass->layout);
-    // Each slot draws the member the layout picked: its measure (the boxes and the
-    // paint read it) and its text, derived again as measure_family() derived it and
-    // written over the full one.
-    for (int i = 0; i < 3; i++) {
-        places[i] = pass->layout.place[i];
-        uint8_t v = pass->layout.variant[i];
-        if (v == 0 || v >= f.in[i].n) { continue; }
-        char buf[STATUS_SHORT_CAP];
-        _Static_assert(sizeof(buf) <= sizeof(slots[i].text), "a member fits the slot's text");
-        if (family_member(&f, &slots[i], f.in[i].m[0].suffix_w > 0, v, buf)) {
-            strcpy(slots[i].text, buf);
-        }
-        m[i] = f.in[i].m[v];
-    }
+    // The layout (on emery again where the countdowns' names make room), and each slot draws the
+    // member it picked: its measure (the boxes and the paint read it) and its text, derived again
+    // as status_od_family() derived it and written over the full one.
+    status_od_lay_out(&f, pass, bleed, battery_slots, content_w, slots, m, places);
     pass->any = true;
 }
 
@@ -416,6 +421,13 @@ static void paint_item(GContext *ctx, const StatusOnDemandRow *row,
     // the measure took the footprint from this same text in this draw.
     int16_t text_w = buf[0] == '\0' ? 0 : (int16_t)(x + w - text_x - (od_item_boxed(item)
         ? STATUS_ON_DEMAND_BOX_PAD_X - OD_TEXT_TRAIL_SPACING : 0));
+    if (od_item_text_first(item) && text_w > 0) {
+        // The text first, then the glyph at the footprint's end: the same footprint the
+        // other way round (such an item is never boxed).
+        text_x = x;
+        icon_x = (int16_t)(x + w - icon_w);
+        text_w = (int16_t)(icon_x - x - (icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0));
+    }
     int16_t icon_top = (int16_t)(env->glyph_cy - env->icon_h / 2);
     StatusPaint paint = status_paint_theme();
     // A metric entry is boxed at DANGER always (filled) and at WARN per its kind's
@@ -473,5 +485,11 @@ void status_on_demand_paint(GContext *ctx, const StatusOnDemandRow *row,
         }
     }
 }
+
+#if defined(WW_HIGH_LOW)
+bool status_on_demand_step(const StatusRowSlot *slot, char *text, int *t) {
+    return status_short_step(slot->slot.kind, slot->slot.icon, text, t);
+}
+#endif
 
 #endif

@@ -89,6 +89,37 @@ var GRAPH_STYLE_PLATFORMS = { emery: true };
 // other watch keeps three and is never sent their lines. Unknown platforms have three (fail
 // closed, as GRAPH_STYLE_PLATFORMS: the lines would cost inbox bytes a 640 B inbox lacks).
 var EXTRA_BARS_PLATFORMS = { emery: true };
+// Platforms that show countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md):
+// emery (Pebble Time 2) only for now, and diorite and flint once the feature fits under their
+// image ceilings (the ADR's amendment). Keep in lockstep with the C `#if defined(WW_COUNTDOWNS)`
+// guards (wscript defines the macro for these platforms; test/alerts/domain/countdown-wire.test.js).
+// Every other watch compiles none of it and is never sent an entry. Unknown platforms show none
+// (fail closed, as EXTRA_BARS_PLATFORMS: a watch without the feature would store the entries for
+// nothing).
+var COUNTDOWN_PLATFORMS = { emery: true };
+// Platforms whose big alerts answer a flick (docs/adr/0012-big-alerts-answer-a-flick.md: After a
+// flick, Keep or Icon, and two flicks in a row dismiss the alert): emery (Pebble Time 2) only.
+// Keep in lockstep with the C `#if defined(WW_ALERT_FLICK)` guards (wscript defines the macro for
+// these platforms; test/page/alerts/alert-flick-page.test.js). Every other watch compiles none of
+// it, and the bits it reads ride wire bytes it reads anyway, so the page only hides the rows there.
+// Unknown platforms have none (fail closed, as COUNTDOWN_PLATFORMS).
+var ALERT_FLICK_PLATFORMS = { emery: true };
+// Platforms that offer the Today's high and low status slot (status-line-catalog.js 'highLow'): emery
+// (Pebble Time 2) only. The watch draws a triangle up before the high and one down before the low,
+// and only emery has the image room for that drawing (the owner: no setting on a watch that can't
+// draw it in full). Keep in lockstep with the C `#if defined(WW_HIGH_LOW)` guards (wscript defines
+// the macro for these platforms; test/status-bars/domain/status-line-catalog.test.js). Every other
+// watch compiles none of it, and its slot lists leave the slot out. Unknown platforms have none
+// (fail closed, as COUNTDOWN_PLATFORMS: a watch without the drawing would draw no triangles).
+var HIGH_LOW_PLATFORMS = { emery: true };
+// Platforms whose status slots draw an Icon pick (the Icon row of a slot's dialog,
+// src/pkjs/status-bars/domain/slot-icons.js): every watch but aplite, whose frozen lean status row
+// draws each slot's own icon and whose line walk refuses a pick. Keep in lockstep with the C
+// `#if defined(WW_SLOT_ICONS)` guards (wscript defines the macro for these platforms;
+// test/status-bars/domain/slot-icons.test.js). Every other watch is sent no pick, and its dialogs
+// show no Icon row. Unknown platforms draw none (fail closed, as HIGH_LOW_PLATFORMS: a watch whose
+// walk refuses the pick would drop the whole bar).
+var SLOT_ICON_PLATFORMS = { basalt: true, diorite: true, emery: true, flint: true };
 /**
  * Whether a Pebble platform has a color display (false for the B/W platforms).
  * @param {string} platform Platform name (e.g. 'basalt', 'aplite').
@@ -186,12 +217,40 @@ function isGraphStylePlatform(platform) { return Boolean(GRAPH_STYLE_PLATFORMS[p
  */
 function isExtraBarsPlatform(platform) { return Boolean(EXTRA_BARS_PLATFORMS[platform]); }
 /**
+ * Whether a Pebble platform shows countdown alerts (emery only for now). Unknown platforms are
+ * treated as showing none.
+ * @param {string} platform Platform name (e.g. 'emery', 'basalt').
+ * @returns {boolean} True if the platform may be sent countdown entries.
+ */
+function isCountdownPlatform(platform) { return Boolean(COUNTDOWN_PLATFORMS[platform]); }
+/**
+ * Whether a Pebble platform's big alerts answer a flick (emery only). Unknown platforms are
+ * treated as having none.
+ * @param {string} platform Platform name (e.g. 'emery', 'basalt').
+ * @returns {boolean} True if the page offers After a flick for that watch.
+ */
+function isAlertFlickPlatform(platform) { return Boolean(ALERT_FLICK_PLATFORMS[platform]); }
+/**
+ * Whether a Pebble platform offers the Today's high and low slot (emery only). Unknown platforms
+ * are treated as offering none.
+ * @param {string} platform Platform name (e.g. 'emery', 'basalt').
+ * @returns {boolean} True if the watch draws the high and low's triangles.
+ */
+function isHighLowPlatform(platform) { return Boolean(HIGH_LOW_PLATFORMS[platform]); }
+/**
+ * Whether a Pebble platform's status slots draw an Icon pick (every watch but aplite). Unknown
+ * platforms are treated as drawing none.
+ * @param {string} platform Platform name (e.g. 'emery', 'aplite').
+ * @returns {boolean} True if the platform may be sent a slot's Icon pick.
+ */
+function isSlotIconPlatform(platform) { return Boolean(SLOT_ICON_PLATFORMS[platform]); }
+/**
  * Derive the config-UI environment facts from a Pebble watchInfo object.
  * @param {Object} watchInfo Pebble watchInfo; its .platform names the model.
- * @returns {{color: boolean, platform: string, health: boolean, radar: boolean, themePolarity: boolean, hr: boolean, thresholds: boolean, colorBacklight: boolean, lineStyles: boolean, onDemand: boolean, fineBattery: boolean, forecastSpan: boolean, graphStyles: boolean, extraBars: boolean}} Env: color display, platform name, health support, radar support, theme light-polarity support, heart-rate sensor support, threshold-highlight support, RGB-backlight-LED support, third-metric-line + per-line-style support, On demand support, 5 % battery-charge steps, the 12 h / 24 h / long forecast span, a graph style per screen, and bars 4 to 6.
+ * @returns {{color: boolean, platform: string, health: boolean, radar: boolean, themePolarity: boolean, hr: boolean, thresholds: boolean, colorBacklight: boolean, lineStyles: boolean, onDemand: boolean, fineBattery: boolean, forecastSpan: boolean, graphStyles: boolean, extraBars: boolean, countdowns: boolean, alertFlick: boolean, highLow: boolean, slotIcons: boolean}} Env: color display, platform name, health support, radar support, theme light-polarity support, heart-rate sensor support, threshold-highlight support, RGB-backlight-LED support, third-metric-line + per-line-style support, On demand support, 5 % battery-charge steps, the 12 h / 24 h / long forecast span, a graph style per screen, bars 4 to 6, countdown alerts, big alerts that answer a flick, the Today's high and low slot, and the status slots' Icon picks.
  */
 function computeEnv(watchInfo) {
   var p = watchInfo && watchInfo.platform ? watchInfo.platform : '';
-  return { color: isColorPlatform(p), platform: p, health: isHealthPlatform(p), radar: isRadarPlatform(p), themePolarity: isThemePolarityPlatform(p), hr: isHrPlatform(p), thresholds: isThresholdPlatform(p), colorBacklight: isColorBacklightPlatform(p), lineStyles: isLineStylePlatform(p), onDemand: isOnDemandPlatform(p), fineBattery: isFineBatteryPlatform(p), forecastSpan: isForecastSpanPlatform(p), graphStyles: isGraphStylePlatform(p), extraBars: isExtraBarsPlatform(p) };
+  return { color: isColorPlatform(p), platform: p, health: isHealthPlatform(p), radar: isRadarPlatform(p), themePolarity: isThemePolarityPlatform(p), hr: isHrPlatform(p), thresholds: isThresholdPlatform(p), colorBacklight: isColorBacklightPlatform(p), lineStyles: isLineStylePlatform(p), onDemand: isOnDemandPlatform(p), fineBattery: isFineBatteryPlatform(p), forecastSpan: isForecastSpanPlatform(p), graphStyles: isGraphStylePlatform(p), extraBars: isExtraBarsPlatform(p), countdowns: isCountdownPlatform(p), alertFlick: isAlertFlickPlatform(p), highLow: isHighLowPlatform(p), slotIcons: isSlotIconPlatform(p) };
 }
-module.exports = { isColorPlatform: isColorPlatform, isHealthPlatform: isHealthPlatform, isRadarPlatform: isRadarPlatform, isThemePolarityPlatform: isThemePolarityPlatform, isHrPlatform: isHrPlatform, isThresholdPlatform: isThresholdPlatform, isColorBacklightPlatform: isColorBacklightPlatform, isLineStylePlatform: isLineStylePlatform, isOnDemandPlatform: isOnDemandPlatform, isFineBatteryPlatform: isFineBatteryPlatform, isForecastSpanPlatform: isForecastSpanPlatform, isGraphStylePlatform: isGraphStylePlatform, isExtraBarsPlatform: isExtraBarsPlatform, computeEnv: computeEnv };
+module.exports = { isColorPlatform: isColorPlatform, isHealthPlatform: isHealthPlatform, isRadarPlatform: isRadarPlatform, isThemePolarityPlatform: isThemePolarityPlatform, isHrPlatform: isHrPlatform, isThresholdPlatform: isThresholdPlatform, isColorBacklightPlatform: isColorBacklightPlatform, isLineStylePlatform: isLineStylePlatform, isOnDemandPlatform: isOnDemandPlatform, isFineBatteryPlatform: isFineBatteryPlatform, isForecastSpanPlatform: isForecastSpanPlatform, isGraphStylePlatform: isGraphStylePlatform, isExtraBarsPlatform: isExtraBarsPlatform, isCountdownPlatform: isCountdownPlatform, isAlertFlickPlatform: isAlertFlickPlatform, isHighLowPlatform: isHighLowPlatform, isSlotIconPlatform: isSlotIconPlatform, computeEnv: computeEnv };

@@ -51,12 +51,12 @@ test('light / bw-light theme segments force colorTime black', () => {
   assert.strictEqual(byName['reel-theme-bwlight'].claySettings.colorTime, '#000000');
 });
 
-test('theme-bwlight and status-3 bake pollen data; other segments leave it unset', () => {
+test('theme-bwlight and status-3 bake pollen data; a theme without a pollen slot leaves it unset', () => {
   const byName = generateIntoTmp();
   assert.strictEqual(byName['reel-theme-bwlight'].weather.pollen, '1-2');
   assert.strictEqual(byName['reel-status-3'].weather.pollen, '1-2');
   assert.strictEqual(byName['reel-theme-bwlight'].claySettings.radarProvider, 'dwd',
-    'bw-light pollen slot needs the DWD provider, like status-3');
+    'bw-light shows the DWD radar, like status-3');
   assert.strictEqual(byName['reel-theme-dark'].weather.pollen, undefined,
     'a theme without a pollen slot should not carry baked pollen data');
 });
@@ -153,10 +153,10 @@ test('status-5 is compact mode; emery shows uv/date, non-emery leaves the mid sl
   assert.strictEqual(byName['reel-status-5-emery'].claySettings.statusTopMid, 'date');
 });
 
-test('status-5 shows every slot value bold on all platforms (Bold values master)', () => {
+test('status-5 shows every slot value bold on all platforms (Bold values)', () => {
   const byName = generateIntoTmp();
   for (const name of ['reel-status-5', 'reel-status-5-emery', 'reel-status-5-aplite']) {
-    assert.strictEqual(byName[name].claySettings.statusBoldAll, 'all', name);
+    assert.strictEqual(byName[name].claySettings.statusBoldAll, true, name);
   }
 });
 

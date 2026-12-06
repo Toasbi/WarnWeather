@@ -26,6 +26,7 @@ const NOT_REQUESTED = {
   'www.weather.gov': 'a reference link in a level hint',
   'weather.metoffice.gov.uk': 'a reference link in a level hint',
   'www.dwd.de': 'reference links in the gust and pollen hints',
+  'open-meteo.com': 'a reference link in the pollen hint',
   'app.tomorrow.io': 'the Tomorrow.io signup and API-keys links',
   'developer.rainbow.ai': 'the Rainbow signup and profile links',
   'rainbow.ai': 'the Powered by Rainbow link',
@@ -39,6 +40,7 @@ const NOT_REQUESTED = {
   'toasbi.github.io': 'the emulator\'s settings page helper, opened with Pebble.openURL under the emulator only',
   'developer.repebble.com': 'a source comment',
   'tabler.io': 'the icons\' attribution comment',
+  'lucide.dev': 'the Plugin value\'s plug icon\'s attribution comment',
   'www.w3.org': 'the XLink namespace',
   'aa.quae.nl': 'a source comment in the vendored SunCalc',
   'idlastro.gsfc.nasa.gov': 'a source comment in the vendored SunCalc',
@@ -78,8 +80,10 @@ function urlHosts() {
 const uses = pebble.usesPermissions || [];
 const domains = perms.declaredDomains(uses);
 // The permissions this app declares. Names the phone app knows (its PermissionRegistry; Health is
-// not enforced yet, and declared anyway as the docs ask).
-const NAMES = ['Health', 'Internet', 'Location', 'ShowNotifications'];
+// not enforced yet, and declared anyway as the docs ask). Calendar, optional, lets the Calendar
+// countdown read the Pebble app's Calendar and the Plugin value slot read a calendar complication
+// (the calendar plugin asks it of whoever reads it).
+const NAMES = ['Calendar', 'Health', 'Internet', 'Location', 'ShowNotifications'];
 
 /**
  * The Internet entry that lists `domain`.
@@ -139,7 +143,7 @@ test('every declared domain is one the code requests (or, Buy Me a Coffee, links
 });
 
 // Required (the owner's, 2026-11-13 and 2026-11-14): every weather service the app can fetch
-// from (the forecast and radar services, keyed or not, air quality, DWD pollen), the town's name
+// from (the forecast and radar services, keyed or not, air quality, pollen), the town's name
 // and the settings' place search, the public holidays (Nager.Date), Buy Me a Coffee and the app's
 // own backend (the build adds its entry, required). Installing then waits for an answer on all of
 // them, so switching services or opening settings never meets a first request that fails while

@@ -1,11 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  clearPollenForProvider,
   dedupeStatusSlot,
   resetCountdownDate,
   onDemandTick
 } = require('../../../src/pkjs/page/status-bars/reset-status-defaults.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 
 function todayValue() {
   const d = new Date();
@@ -22,50 +22,6 @@ function blob(extra) {
     statusHealthLeft: 'steps', statusHealthMid: 'sleep', statusHealthRight: 'distance'
   }, extra || {});
 }
-
-test('switching to any non-DWD provider clears pollen from all 12 status slots', () => {
-  const slotKeys = [
-    'statusForecastLeft', 'statusForecastMid', 'statusForecastRight',
-    'statusRadarLeft', 'statusRadarMid', 'statusRadarRight',
-    'statusTopLeft', 'statusTopMid', 'statusTopRight',
-    'statusHealthLeft', 'statusHealthMid', 'statusHealthRight'
-  ];
-  ['wunderground', 'openweathermap', 'openmeteo', 'metno'].forEach(provider => {
-    const S = { provider: provider, healthMode: 'all', radarProvider: 'disabled' };
-    slotKeys.forEach(key => { S[key] = 'pollen'; });
-
-    clearPollenForProvider(S, provider);
-
-    slotKeys.forEach(key => assert.equal(S[key], 'empty', provider + ': ' + key));
-    assert.equal(S.provider, provider, 'provider remains unchanged');
-    assert.equal(S.healthMode, 'all', 'unrelated setting remains unchanged');
-    assert.equal(S.radarProvider, 'disabled', 'unrelated setting remains unchanged');
-  });
-});
-
-test('switching to DWD leaves pollen selections and unrelated slots unchanged', () => {
-  const S = blob({
-    provider: 'dwd',
-    statusForecastLeft: 'pollen',
-    statusForecastMid: 'wind',
-    statusTopLeft: 'uv'
-  });
-
-  clearPollenForProvider(S, 'dwd');
-
-  assert.equal(S.statusForecastLeft, 'pollen');
-  assert.equal(S.statusForecastMid, 'wind');
-  assert.equal(S.statusTopLeft, 'uv');
-});
-
-test('switching weather provider keeps the tomorrow.io API key (never cleared on provider change)', () => {
-  const S = blob({ provider: 'tomorrowio', tomorrowioApiKey: 'secret-key' });
-  clearPollenForProvider(S, 'wunderground');
-  assert.equal(S.tomorrowioApiKey, 'secret-key', 'the entered key survives switching to another provider');
-  // ...and back again — still there (the field just hides via showWhen when unused).
-  clearPollenForProvider(S, 'dwd');
-  assert.equal(S.tomorrowioApiKey, 'secret-key');
-});
 
 test('dedupeStatusSlot: a same-line sibling holding the new code reverts to empty', () => {
   const S = blob({ statusForecastLeft: 'temp', statusForecastMid: 'temp' }); // user just set Mid to temp
@@ -96,6 +52,32 @@ test('dedupeStatusSlot: countdown may appear more than once on the same bar', ()
   assert.equal(S.statusForecastLeft, 'countdown');
   assert.equal(S.statusForecastMid, 'countdown');
   assert.equal(S.statusForecastRight, 'countdown');
+});
+
+test('dedupeStatusSlot: the Plugin value may appear more than once on the same bar, each slot with its own', () => {
+  const S = blob({ statusTopLeft: 'pluginValue', statusTopMid: 'date', statusTopRight: 'pluginValue',
+    statusTopLeftPluginValueValues: 'a', statusTopRightPluginValueValues: 'b' });
+  S.statusTopMid = 'pluginValue';
+  dedupeStatusSlot(S, 'statusTopMid');
+  assert.deepEqual([S.statusTopLeft, S.statusTopMid, S.statusTopRight], ['pluginValue', 'pluginValue', 'pluginValue']);
+  assert.deepEqual([S.statusTopLeftPluginValueValues, S.statusTopRightPluginValueValues], ['a', 'b'],
+    'each keeps its own pick');
+});
+
+test('dedupeStatusSlot: only the countdown, the Plugin value and the app slots repeat in a bar', () => {
+  // Every item a slot's list offers, on a watch and phone that have them all.
+  const env = { color: true, platform: 'basalt', health: true, radar: true, hr: true, plugins: true, phoneBattery: true };
+  const codes = catalog.slotOptions({ provider: 'dwd' }, env, { slotKey: 'statusTopLeft', position: 'left' })
+    .filter((o) => !(o[2] && o[2].groupHeader) && o[1] !== 'empty').map((o) => o[1]);
+  assert.ok(codes.length > 20, codes.length + ' items');
+  assert.deepEqual(codes.filter((code) => catalog.byCode(code).repeatsInBar).sort(),
+    ['countdown', 'pluginValue', 'smartHome', 'station', 'stock', 'tide'],
+    'the items whose settings are each slot\'s own: an app slot keeps the slot\'s Plugin value settings');
+  codes.filter((code) => !catalog.byCode(code).repeatsInBar).forEach((code) => {
+    const S = blob({ statusTopLeft: code, statusTopMid: code });
+    dedupeStatusSlot(S, 'statusTopMid');
+    assert.equal(S.statusTopLeft, 'empty', code + ' moves to the slot picked');
+  });
 });
 
 test('dedupeStatusSlot: no sibling holds the code -> no change', () => {

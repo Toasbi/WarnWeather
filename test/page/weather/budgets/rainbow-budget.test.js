@@ -12,13 +12,13 @@ function S(over) {
     sleepNightEnabled: false, sleepStartHour: '22', sleepEndHour: '7'
   }, over || {});
 }
-// A night pause ending at 7:00 and starting at `start`: 22 -> 9 h, 21 -> 10 h, 20 -> 11 h.
+// A night pause ending at 7:00 and starting at `start`: 22 -> 9 h, 21 -> 10 h, 20 -> 11 h, 4 -> 3 h.
 function paused(start, over) {
   return S(Object.assign({ sleepNightEnabled: true, sleepStartHour: String(start), sleepEndHour: '7' }, over || {}));
 }
 
-test('free-plan constants: 5000 calls a month, budgeted over the longest (31-day) month', () => {
-  assert.equal(budget.LIMIT_MONTH, 5000);
+test('free-plan constants: 10,000 calls a month, budgeted over the longest (31-day) month', () => {
+  assert.equal(budget.LIMIT_MONTH, 10000);
   assert.equal(budget.DAYS_PER_MONTH, 31);
   assert.equal(budget.RADAR_CALLS_PER_CYCLE, 1);
 });
@@ -62,10 +62,12 @@ test('callsPerCycle bills exactly the radar source the runtime runs on the user\
 test('monthlyCalls matches every row of the worked budget table', () => {
   const rows = [
     // [interval, state, calls/month, fits?]
-    [5, S(), 8928, false],
-    [5, paused(22), 5580, false],   // 9 h, the saver's default 22 -> 7
-    [5, paused(21), 5208, false],   // 10 h
-    [5, paused(20), 4836, true],    // 11 h
+    [5, S(), 8928, true],           // the ladder's fastest fits the free 10,000 with no pause
+    [5, paused(22), 5580, true],    // 9 h, the saver's default 22 -> 7
+    // Faster than the ladder goes, the ceiling still holds: 4 min fits with a 3 h pause only.
+    [4, S(), 11160, false],
+    [4, paused(5), 10230, false],   // 2 h
+    [4, paused(4), 9765, true],     // 3 h
     [10, S(), 4464, true],
     [15, S(), 2976, true],
     [30, S(), 1488, true],
@@ -81,8 +83,8 @@ test('monthlyCalls matches every row of the worked budget table', () => {
   assert.equal(budget.monthlyCalls(S(), 15), 96 * 31);
 });
 
-test('fittingOptions: drops 5 min with no pause, all five with an 11 h pause, the full ladder when not in play', () => {
-  assert.deepEqual(budget.fittingOptions(S()).map((o) => o[1]), ['10', '15', '30', '60']);
+test('fittingOptions: the whole ladder fits the free 10,000 calls, with or without a pause, and when not in play', () => {
+  assert.deepEqual(budget.fittingOptions(S()).map((o) => o[1]), ['5', '10', '15', '30', '60']);
   assert.deepEqual(budget.fittingOptions(paused(20)).map((o) => o[1]), ['5', '10', '15', '30', '60']);
   assert.deepEqual(budget.fittingOptions(S({ radarProvider: 'rainbow' })).map((o) => o[1]),
     ['5', '10', '15', '30', '60']);
@@ -92,14 +94,15 @@ test('fittingOptions: drops 5 min with no pause, all five with an 11 h pause, th
   assert.ok(budget.fittingOptions(S()).some((o) => o[1] === '15'));
 });
 
-test('minSleepHoursFor derives the unlock rule (5 min needs >= 11 h; 10 min needs none)', () => {
-  assert.equal(budget.minSleepHoursFor(S(), 5), 11);
+test('minSleepHoursFor derives the unlock rule (5 min needs none; 4 min, off the ladder, needs >= 3 h)', () => {
+  assert.equal(budget.minSleepHoursFor(S(), 5), 0);
+  assert.equal(budget.minSleepHoursFor(S(), 4), 3);
   assert.equal(budget.minSleepHoursFor(S(), 10), 0);
   assert.equal(budget.minSleepHoursFor(S({ radarProvider: 'rainbow' }), 5), 0, 'no Rainbow key budget in play');
   assert.equal(budget.minSleepHoursFor(S({ radarMode: 'off' }), 5), 0, 'radar off: nothing to unlock');
   // The derived pause really does unlock the interval, and one hour less does not.
-  assert.equal(budget.fits(paused(20), 5), true);
-  assert.equal(budget.fits(paused(21), 5), false);
+  assert.equal(budget.fits(paused(4), 4), true);
+  assert.equal(budget.fits(paused(5), 4), false);
 });
 
 test('the ladder and the night-pause rule are tomorrowio-budget.js\'s own, not copies', () => {

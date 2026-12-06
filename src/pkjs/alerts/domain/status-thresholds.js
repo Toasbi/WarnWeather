@@ -3,11 +3,13 @@
  * settings page (window.StatusThresholds), so both read the settings the same way:
  *  - the kinds, and the per-kind warn/danger pairs (stored, else the kind's SEED
  *    pair — one resolution for the phone bake and the settings page), with the
- *    highlight colours, warn look and bold mode each kind resolves to;
+ *    highlight colours and warn look each kind resolves to, and whether every
+ *    value prints bold (boldAll);
  *  - the level rule (computeLevel);
  *  - the weather alerts: which exist, their order, and how their settings read
  *    (alertOn, alertDays, alertNextDayMark, enabledAlerts), plus the rain alert's
- *    look and window (rainAlert).
+ *    look and window (rainAlert);
+ *  - whether flicks dismiss a big alert (flickDismisses).
  * The bytes the phone packs from it — the settings blob (CLAY_THRESHOLDS_UINT8),
  * the weather levels (STATUS_LEVELS_UINT8) and the alert entries
  * (ALERT_ENTRIES_UINT8) — live in status-wire.js, which the page never loads.
@@ -33,6 +35,10 @@
   // (APP_FILES).
   var onDemand = (typeof require !== 'undefined')
     ? require('../../status-bars/domain/on-demand.js') : window.OnDemand;
+  // The status slots' items, for the kind each takes (itemKindId). The flat page concatenates
+  // status-line-catalog.js ahead of this file (APP_FILES); it requires none of this.
+  var catalog = (typeof require !== 'undefined')
+    ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
 
   // thresh<Kind>WarnLook -> the 2-bit wire value (ThreshWarnLook).
   var WARN_LOOKS = {none: 0, outline: 1, fill: 2};
@@ -42,12 +48,12 @@
   // pre-upgrade watch (no byte 34 at all) both keep that look.
   var RAIN_DISPLAY = {text: 0, icon: 1, minutes: 2};
 
-  // thresh<Kind>BoldMode -> ThreshBold (src/c/appendix/status_threshold.h). The
-  // ladder is monotone over the level: danger is bold under every mode, 'warn'
-  // adds the warn level, 'always' adds the normal zone too. 'warn' is 0 so a
-  // never-configured kind packs as the shipped behaviour.
+  // A kind's bold cell -> ThreshBold (src/c/appendix/status_threshold.h). The ladder is
+  // monotone over the level: danger is bold under every mode, 'warn' adds the warn level,
+  // 'always' adds the normal zone too ('off', danger alone, the phone no longer packs). The
+  // phone packs one mode into every kind's cell (status-wire.js buildSettingsBlob): 'always'
+  // while every value prints bold (boldAll), else 'warn', which is 0, the shipped behaviour.
   var BOLD_MODES = {warn: 0, off: 1, always: 2};
-  var DEFAULT_BOLD_MODE = 'warn';
 
   // A weather kind's danger colour while it is unset: red, on every theme, so a
   // warn FILL (the colour-watch default look, in the theme's text colour) and the
@@ -109,21 +115,20 @@
     // its Icon look the watch draws a battery alone, which has no text run to bold and
     // no kind on the watch, so the cell is read by no slot then. The key is from when
     // the text look was an item of its own ('batteryPct', until 3.3.0); it names the
-    // stored threshBatteryPctBoldMode, so it stays.
+    // slot's dialog (threshBatteryPct), so it stays.
     { code: 'battery', key: 'BatteryPct', boldOnly: true },
     // Dew point (kind 17, appended): byte 33's SECOND cell, so SETTINGS_BYTES
     // stays 34 and the Clay message does not grow. Dew is a temperature, and the
-    // temp slot already has its own kind, so it needs one too — otherwise its
-    // Bold row would have no cell to write.
+    // temp slot already has its own kind, so it needs one too — otherwise the
+    // watch would have no cell to bold it by.
     { code: 'dew', key: 'Dew', boldOnly: true },
     // Phone battery (kinds 18/19, appended): byte 33's THIRD and FOURTH cells —
     // the last two, so SETTINGS_BYTES still stays 34. TWO wire kinds because the
     // watch must tell its Text look apart from a plain TEXT+ICON_NONE city
-    // slot (status_threshold.h), but ONE settings key on purpose: both entries
-    // carry key 'PhoneBattery', so status-wire.js buildSettingsBlob reads the one
-    // threshPhoneBatteryBoldMode setting twice, writing the SAME mode into both
-    // cells. Nothing in the packer keys off `key` being unique — boldModeFor()
-    // is a plain per-entry lookup — so the duplicate is a share, not a clash.
+    // slot (status_threshold.h), but ONE key on purpose: both entries carry key
+    // 'PhoneBattery', the one dialog (threshPhoneBattery) of both looks, and the
+    // packer writes the one mode into both cells, as into every other kind's. Nothing
+    // in the packer keys off `key` being unique, so the duplicate is a share, not a clash.
     // 'phoneBatteryPlain' is the wire kind of the Text look alone: no catalog item
     // has the code since 3.3.0 (the look is the phone battery's own setting), so no
     // slot's Edit button resolves through it.
@@ -132,7 +137,12 @@
     // The weather condition (kind 20, appended): bold-only, for its Text look and every
     // glyph alike. The bold area (bytes 29..33) is full, so its cell sits at bits 3-4
     // of the alerts byte (status-wire.js boldCell, status_threshold.h THRESH_CONDITION).
-    { code: 'condition', key: 'Condition', boldOnly: true }
+    { code: 'condition', key: 'Condition', boldOnly: true },
+    // The Plugin value (kind 21, appended): bold-only, one mode for every slot that holds
+    // it, whatever value each slot shows, as the phone battery's is for its slots. Its cell
+    // sits right above the condition's (status-wire.js boldCell). Its slot's Edit button
+    // opens the slot's own dialog all the same (blocks.js statusSlotEditSheet).
+    { code: 'pluginValue', key: 'PluginValue', boldOnly: true }
   ];
 
   /**
@@ -372,8 +382,8 @@
    * solid in the one ink), so the outline is the only look that keeps the two
    * levels apart. The settings page's defaultFrom resolver (blocks.js
    * warnLookDefault) calls this too, so the page and the packer always agree,
-   * and the page never stores the look it resolves here (the item's defaultFrom
-   * is sticky: false): the key stays unset until a pick differs from the saving
+   * and the page never stores the look it resolves here (the item is sticky:
+   * false): the key stays unset until a pick differs from the saving
    * watch's default, so a phone shared by a colour and a B&W watch still packs
    * each one's own default.
    * @param {string} keyStem Kind key stem, e.g. 'Uv'.
@@ -402,17 +412,6 @@
   }
 
   /**
-   * @param {Object} settings Clay settings blob
-   * @param {Object} k KINDS entry
-   * @returns {string} the kind's stored bold mode, DEFAULT_BOLD_MODE when unset
-   */
-  function boldModeFor(settings, k) {
-    var rawBold = settings && settings['thresh' + k.key + 'BoldMode'];
-    return Object.prototype.hasOwnProperty.call(BOLD_MODES, rawBold)
-      ? rawBold : DEFAULT_BOLD_MODE;
-  }
-
-  /**
    * Resolve one kind's stored settings. warn/danger are the RESOLVED pair
    * (resolvedPair: stored when usable, else the seed). enabled — the blob[0]
    * bit that tells the watch to highlight the slot — is the stored toggle
@@ -427,21 +426,18 @@
    * @param {boolean} [isColor] Whether the watch has a colour display (the warn
    *     look's default, see warnLookDefault); anything but false counts as colour.
    * @returns {{enabled: boolean, warn: ?number, danger: ?number,
-   *            warnLook: ?string, warnColor: ?number, dangerColor: ?number,
-   *            boldMode: string}}
+   *            warnLook: ?string, warnColor: ?number, dangerColor: ?number}}
    */
   function kindConfig(settings, kindIndex, isColor) {
     var k = KINDS[kindIndex];
     if (k.boldOnly) {
-      // Bold-only kinds own no thresholds, colors, or health pair — boldMode is
-      // the only meaningful field. The DEFAULT_BOLD_MODE 'warn' packs 0, and a
-      // level-less kind only ever resolves THRESH_LEVEL_NORMAL on the watch, so
-      // unset renders non-bold: unset == 'off' visually, only 'always' changes
-      // anything.
+      // Bold-only kinds own no thresholds, colors, or health pair: only their bold cell,
+      // which the packer fills from boldAll. A level-less kind only ever resolves
+      // THRESH_LEVEL_NORMAL on the watch, so 'warn' renders it non-bold and only 'always'
+      // bolds it.
       return {
         enabled: false, warn: null, danger: null,
-        warnLook: null, warnColor: null, dangerColor: null,
-        boldMode: boldModeFor(settings, k)
+        warnLook: null, warnColor: null, dangerColor: null
       };
     }
     var pair = resolvedPair(k.key, settings);
@@ -452,16 +448,13 @@
     // outline" — so any other look keeps a real colour in that byte and an older
     // watch still draws its outline.
     var warnLook = warnLookFor(settings, k.key, isColor);
-    // Bold mode is deliberately NOT gated on `enabled`: 'always' bolds a slot
-    // whose kind has its highlight off.
     return {
       enabled: on && pairOrdered(pair.warn, pair.danger),
       warn: pair.warn,
       danger: pair.danger,
       warnLook: warnLook,
       warnColor: warnLook === 'none' ? null : thresholdColor(settings, k.key, 'Warn'),
-      dangerColor: thresholdColor(settings, k.key, 'Danger'),
-      boldMode: boldModeFor(settings, k)
+      dangerColor: thresholdColor(settings, k.key, 'Danger')
     };
   }
 
@@ -503,23 +496,21 @@
     { code: 'wind', key: 'Wind' }
   ];
 
-  // alert<Key>Days: 'today' judges only what is left of today; 'tomorrow' ("Today +
-  // tomorrow") also lets tomorrow's peak raise the alert once nothing left today
-  // reaches warn (status-wire.js bakedAlerts' rule). Absent or unknown reads as the
-  // default.
-  var ALERT_DAYS = ['today', 'tomorrow'];
+  // alert<Key>Days, on-demand.js DAYS, which the Moon phase item's Days shares: 'today'
+  // judges only what is left of today; 'tomorrow' ("Today + tomorrow") also lets tomorrow's
+  // peak raise the alert once nothing left today reaches warn (status-wire.js bakedAlerts'
+  // rule). Absent or unknown reads as the default.
+  var ALERT_DAYS = onDemand.DAYS;
   var ALERT_DAYS_DEFAULT = 'tomorrow';
 
-  // alert<Key>NextDayMark: how a tomorrow entry marks its day, the choices of the
-  // slot's "Tomorrow's peak mark" (status-pair.js NEXT_DAY_MARKS, pinned to these by
-  // a test: '»8', '>8', '+8', '8*', or none). THIS order is the wire's: a tomorrow
-  // entry carries its mark as the index here + 1 (0 marks today's entry — see
-  // status-wire.js ALERT_DAY_SHIFT), and alert_set.h's STATUS_ALERT_MARK_* codes
-  // mirror it. Kept here rather than read off status-pair.js: that module is
-  // phone-only (no window export), and the settings page reads this contract.
-  // Absent or unknown reads as the default, the slot's own default.
-  var ALERT_NEXT_DAY_MARKS = ['raquo', 'gt', 'plus', 'star', 'none'];
-  var ALERT_NEXT_DAY_MARK_DEFAULT = 'raquo';
+  // alert<Key>NextDayMark: how a tomorrow entry marks its day, on-demand.js NEXT_DAY_MARKS,
+  // which the Moon phase item's mark shares. THIS order is the wire's: a tomorrow entry
+  // carries its mark as the index here + 1 (0 marks today's entry — see status-wire.js
+  // ALERT_DAY_SHIFT). Read off on-demand.js rather than status-pair.js: that module is
+  // phone-only (no window export), and the settings page reads this contract. Absent or
+  // unknown reads as the default, the slot's own default.
+  var ALERT_NEXT_DAY_MARKS = onDemand.NEXT_DAY_MARKS;
+  var ALERT_NEXT_DAY_MARK_DEFAULT = onDemand.NEXT_DAY_MARK_DEFAULT;
 
   // The rain alert's window while none is stored or it does not parse, in minutes.
   // Its look default sits in rainAlert, the one reading of both.
@@ -534,6 +525,20 @@
       if (KINDS[i].code === code) { return i; }
     }
     return -1;
+  }
+
+  /**
+   * The kind a slot item takes: its own, or another item's where its catalog entry names one
+   * (boldKind: Day length and the Moon phase take the Sunrise/sunset slot's, Today's high and low
+   * the Temperature's, Humidity the Dew point's, and Precipitation amount the Weather
+   * condition's), as the watch bolds a text slot by its icon's kind.
+   * Such an item has no kind of its own, so the wire and the Clay message stay as they are.
+   * @param {*} code A status slot item's code.
+   * @returns {number} The wire kind id of the kind its slot takes; -1 for an item with none.
+   */
+  function itemKindId(code) {
+    var item = catalog.byCode(code);
+    return kindId(item && item.boldKind ? item.boldKind : code);
   }
 
   /**
@@ -636,28 +641,63 @@
    * alert replaces by default, and it is the only alert that can — the metric alerts
    * always sit beside their slot). Whether the rain alert shows at all is its On demand
    * tick (on-demand.js placedAnywhere(settings, 'rain', env)), and radar mode 'off'
-   * silencing it is the Clay packer's fold (clay-payload.js).
+   * silencing it is the Clay packer's fold (clay-payload.js). Whether its text prints bold
+   * is every value's (boldAll). Its After a flick (rainAlertFlick, Pebble Time 2) is
+   * 'icon' only where stored so, else 'keep', while the look is Text, the look in which the
+   * rain alert is a big alert (docs/adr/0012-big-alerts-answer-a-flick.md); null in the other
+   * looks, which a flick never touches.
    * @param {Object} settings Clay settings blob
-   * @returns {{look: string, horizonMin: number, replacesSlot: boolean}}
+   * @returns {{look: string, horizonMin: number, replacesSlot: boolean, flick: ?string}}
    */
   function rainAlert(settings) {
     var s = settings || {};
-    var look = s.rainAlertDisplay;
+    var look = Object.prototype.hasOwnProperty.call(RAIN_DISPLAY, s.rainAlertDisplay) ? s.rainAlertDisplay : 'text';
     var horizon = parseInt(s.rainCountdownHorizon, 10);
     return {
-      look: Object.prototype.hasOwnProperty.call(RAIN_DISPLAY, look) ? look : 'text',
+      look: look,
       horizonMin: isNaN(horizon) ? RAIN_HORIZON_DEFAULT_MIN : horizon,
-      replacesSlot: s.rainAlertReplacesSlot !== false
+      replacesSlot: s.rainAlertReplacesSlot !== false,
+      flick: look !== 'text' ? null : s.rainAlertFlick === 'icon' ? 'icon' : 'keep'
     };
+  }
+
+  /**
+   * Whether two flicks in a row (three with Double flick to switch) dismiss a big alert until its
+   * next one, the rain alert's and every countdown's alike: Double flick to dismiss
+   * (alertFlickDismiss, the switch on the About alerts card, Pebble Time 2), on unless stored
+   * false, as before the switch was there (docs/adr/0012-big-alerts-answer-a-flick.md, the
+   * amendment of 2026-12-06). Off, a flick only shrinks a big alert whose After a flick is Icon. A
+   * toggle stores booleans; anything else reads as the default, as the extra cells pack it
+   * (status-wire.js buildExtraCells).
+   * @param {Object} settings Clay settings blob
+   * @returns {boolean} Flicks dismiss a big alert.
+   */
+  function flickDismisses(settings) {
+    return !settings || settings.alertFlickDismiss !== false;
+  }
+
+  /**
+   * Whether every value prints bold, every slot's and every alert's that shows text (the rain
+   * alert's, the Battery item's and the countdowns' too), and the forecast graph's high and
+   * low with them (forecast-axis.js numbersBold): Bold values (statusBoldAll, a switch on the
+   * Watchface tab's Screens card), on only while stored true. Otherwise a value prints bold at
+   * its warn or danger level alone (BOLD_MODES.warn), and the high and low never.
+   * @param {Object} settings Clay settings blob
+   * @returns {boolean} Every value prints bold.
+   */
+  function boldAll(settings) {
+    return Boolean(settings) && settings.statusBoldAll === true;
   }
 
   var api = {
     KINDS: KINDS,
+    itemKindId: itemKindId,
     WARN_LOOKS: WARN_LOOKS,
     warnLookDefault: warnLookDefault,
     warnLookFor: warnLookFor,
     RAIN_DISPLAY: RAIN_DISPLAY,
     rainAlert: rainAlert,
+    flickDismisses: flickDismisses,
     ALERT_KINDS: ALERT_KINDS,
     alertOn: alertOn,
     ALERT_DAYS: ALERT_DAYS,
@@ -668,7 +708,7 @@
     alertNextDayMark: alertNextDayMark,
     enabledAlerts: enabledAlerts,
     BOLD_MODES: BOLD_MODES,
-    DEFAULT_BOLD_MODE: DEFAULT_BOLD_MODE,
+    boldAll: boldAll,
     parseThreshold: parseThreshold,
     pairOrdered: pairOrdered,
     scaleVariant: scaleVariant,

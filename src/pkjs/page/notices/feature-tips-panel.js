@@ -5,9 +5,9 @@
 // how to switch it on and a Show me button beside its title that opens the dialog or the
 // tab it is set in (the engine's [data-edit-sheet] and [data-goto-tab] paths). The card is
 // an info note under its section's title (its style, shell.html .card.info). Got it flips the transient
-// featureTipsAck flag, the notices panel's pattern: the card goes, and PKJS marks the tips
+// featureTipsAck flag (the devStatsClear pattern): the card goes, and PKJS marks the tips
 // seen when the page is saved. The pure renderFeatureTipsHtml is exported for tests; the
-// block registration is guarded like notices-panel.js'.
+// block is registered only where the page's PConf.blocks is there.
 (function () {
     var NODE = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf

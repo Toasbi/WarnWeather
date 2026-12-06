@@ -32,7 +32,7 @@
   // The steps that set the slot's text to the days, in its dialog's words (the Look and Value
   // selection rows): how every how-to on the settings page ends (the new-features tip,
   // feature-tips.js batteryDays, and the Plugin value dialog's note, plugin-value-schema.js).
-  var DAYS_STEPS = 'set Look to Icon + text or Text, then set Value selection to Days left or Both.';
+  var DAYS_STEPS = 'set Look to Icon + text or Text, and then set Value selection to Days left or Both.';
   // Where the watch prints its own percentage in the slot's text (status_line.h
   // STATUS_BATTERY_PCT_MARK; test/status-bars/domain/status-line-contract.test.js keeps the
   // two in lockstep). One byte on the wire, and no character a separator can hold

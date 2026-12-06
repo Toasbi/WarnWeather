@@ -4,7 +4,8 @@
 // a short plain-text overlay to the watch (NOTICE_TEXT, rendered by loading_layer;
 // a `whenStale` one only once the watch's forecast is too old to show, so it never
 // covers a good forecast — fetch-cycle.js decides), and every notice (error or info)
-// renders as HTML in the settings General-tab panel. Deduped by `key`, capped.
+// is a warning on the settings page (notices/domain/warnings.js), which reads its key,
+// its provider, its reason and its watch line. Deduped by `key`, capped.
 // Watch-runtime PKJS: ES5 only (var/function, no ES6 built-ins).
 
 var storageKeys = require('../../settings/domain/storage-keys.js');
@@ -62,16 +63,36 @@ function add(notice) {
 }
 
 /**
- * Remove all error notices (a successful fetch clears errors; infos are kept).
+ * Remove the notices a successful fetch ends: every error, and the rate limit's info, as the
+ * provider answered. Any other info is kept.
  * @returns {void}
  */
 function clearErrors() {
     var list = readList();
     var kept = [];
     for (var i = 0; i < list.length; i++) {
-        if (list[i].type !== 'error') { kept.push(list[i]); }
+        if (list[i].type !== 'error' && list[i].key !== 'ratelimit') { kept.push(list[i]); }
     }
     writeList(kept);
+}
+
+/**
+ * Take a notice's line off the watch and keep the notice: OK on its warning on the settings
+ * page (warnings-store.js acknowledge). The next failure of its kind adds it again, line and
+ * all.
+ * @param {string} key Notice key.
+ * @returns {boolean} True when the notice had a watch line, now gone.
+ */
+function clearWatch(key) {
+    var list = readList();
+    for (var i = 0; i < list.length; i++) {
+        if (list[i].key === key && list[i].watch) {
+            delete list[i].watch;
+            writeList(list);
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
@@ -89,14 +110,6 @@ function remove(key) {
         }
     }
     return false;
-}
-
-/**
- * Remove every notice (the "Understood" button).
- * @returns {void}
- */
-function dismissAll() {
-    writeList([]);
 }
 
 /**
@@ -126,12 +139,18 @@ function list() {
 }
 
 /**
+ * The line the watch's overlay shows: the newest error notice's. While the watch may still show
+ * its forecast (fetch-cycle.js watchMayShowForecast), a `whenStale` notice's line is held back,
+ * so it never covers that forecast.
+ * @param {boolean} [forecastFresh] Whether the watch may still show its forecast.
  * @returns {string} The newest error notice's watch string, or '' when none.
  */
-function watchText() {
+function watchText(forecastFresh) {
     var l = readList();
     for (var i = l.length - 1; i >= 0; i--) {
-        if (l[i].type === 'error' && l[i].watch) { return l[i].watch; }
+        if (l[i].type === 'error' && l[i].watch && !(forecastFresh === true && l[i].whenStale === true)) {
+            return l[i].watch;
+        }
     }
     return '';
 }
@@ -239,14 +258,14 @@ var LOCATION_NOTICE_TEXT = {
  * it once a fetch gets past the GPS step.
  * @param {{reason?: string}} failure The coordinates failure (location.js gpsFailure).
  * @param {number} now Timestamp (Date.now()).
- * @returns {?{key: string, type: string, html: string, watch: string, whenStale: boolean, since: number}}
- *   null for a coordinates failure with no GPS reason (e.g. unknown_error).
+ * @returns {?{key: string, type: string, reason: string, html: string, watch: string, whenStale: boolean,
+ *   since: number}} null for a coordinates failure with no GPS reason (e.g. unknown_error).
  */
 function locationNotice(failure, now) {
     var text = Object.prototype.hasOwnProperty.call(LOCATION_NOTICE_TEXT, failure.reason)
         ? LOCATION_NOTICE_TEXT[failure.reason] : null;
     if (!text) { return null; }
-    return { key: LOCATION_NOTICE_KEY, type: 'error', watch: text.watch, whenStale: true,
+    return { key: LOCATION_NOTICE_KEY, type: 'error', reason: failure.reason, watch: text.watch, whenStale: true,
         html: text.html, since: now };
 }
 
@@ -295,7 +314,8 @@ function mayBeGpsStep(failure) {
  *   countFailureRun); read only for those two.
  * @param {string} [watchName] The provider's short name for the watch line (provider.shortName),
  *   when its display name is too long there; defaults to providerName.
- * @returns {?{key: string, type: string, html: string, watch?: string, whenStale?: boolean, since: number}}
+ * @returns {?{key: string, type: string, provider: string, html: string, watch?: string, whenStale?: boolean,
+ *   since: number}} `provider` is providerName: its warning on the settings page names it.
  */
 function noticeForFailure(failure, providerName, now, failedUpdates, watchName) {
     if (failure && failure.stage === 'coordinates') { return locationNotice(failure, now); }
@@ -308,6 +328,7 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
         if (run < 2) { return null; }
         return {
             key: 'coverage',
+            provider: providerName || '',
             type: 'error',
             watch: providerWatchText(label, ' has no data here', 'No weather data here'),
             html: '<b>' + name + '</b> has no weather data for this place. Pick another weather '
@@ -318,6 +339,7 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
     if (typeof failure.retryAfterMs === 'number' && failure.retryAfterMs > 0) {
         return {
             key: 'unavailable',
+            provider: providerName || '',
             type: 'error',
             watch: providerWatchText(label, ' not answering', 'Weather not answering'),
             whenStale: true,
@@ -330,6 +352,7 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
         if (run < 2) { return null; }
         return {
             key: 'server',
+            provider: providerName || '',
             type: 'error',
             watch: providerWatchText(label, ' not answering', 'Weather not answering'),
             whenStale: true,
@@ -341,6 +364,7 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
     if (/(^|_)status_(401|403)$/.test(code)) {
         return {
             key: 'auth',
+            provider: providerName || '',
             type: 'error',
             watch: 'API key error',
             html: '<b>' + name + '</b> rejected the request (' + httpLabel(code)
@@ -351,6 +375,7 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
     if (/(^|_)status_429$/.test(code)) {
         return {
             key: 'ratelimit',
+            provider: providerName || '',
             type: 'info',
             html: '<b>' + name + '</b> is rate-limiting requests (HTTP 429). '
                 + 'Weather updates may be delayed until the limit resets.',
@@ -386,7 +411,7 @@ module.exports = {
     add: add,
     applyFailure: applyFailure,
     clearErrors: clearErrors,
-    dismissAll: dismissAll,
+    clearWatch: clearWatch,
     list: list,
     watchText: watchText,
     isServerFailure: isServerFailure,

@@ -135,6 +135,18 @@ void top_status_layer_tick() {
     }
 }
 
+#if defined(WW_COUNTDOWNS)
+bool top_status_layer_counts_seconds(void) {
+    return !layer_get_hidden(s_top_status_layer) && status_row_counts_seconds(s_row);
+}
+#endif
+
+#if defined(WW_ALERT_FLICK)
+uint32_t top_status_layer_flick_shown(void) {
+    return layer_get_hidden(s_top_status_layer) ? 0 : status_row_flick_shown(s_row);
+}
+#endif
+
 void top_status_layer_refresh() {
     // Date formatting lives in status_row.c's format_status_date (SLOT_LIVE_DATE); the
     // On demand items are read by the row itself. A refresh always repaints the strip

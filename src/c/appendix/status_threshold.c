@@ -28,6 +28,8 @@ static const uint8_t LIVE_KIND[] = {
     [SLOT_LIVE_WEEK]        = THRESH_WEEK + 1,
     [SLOT_LIVE_HR]          = THRESH_HR + 1,
     [SLOT_LIVE_BATTERY_PCT] = THRESH_BATTERY_PCT + 1,
+    // The Plugin value whatever drawing it shows: its kind is what makes the slot its own.
+    [SLOT_PLUGIN_TEXT]      = THRESH_PLUGIN_VALUE + 1,
     // SLOT_LIVE_BATTERY has none: the glyph battery slot draws no text run, so a bold mode
     // could never render. SLOT_EMPTY likewise.
 };
@@ -41,6 +43,11 @@ int status_threshold_kind_for_slot(uint8_t slot_kind, uint8_t icon) {
         if (status_icon_is_city(icon)) { return THRESH_CITY; }
         // The weather condition: its Text look and every glyph (status_line.h).
         if (status_icon_is_condition(icon)) { return THRESH_CONDITION; }
+        // The Plugin value: its text-only id and every icon of its own, some of which draw
+        // another slot's drawing without taking that slot's kind (status_line.h).
+        if (status_icon_is_plugin_value(icon)) { return THRESH_PLUGIN_VALUE; }
+        // The sun and moon slots share the Sun slot's Bold row (status_line.h).
+        if (status_icon_is_sky(icon)) { return THRESH_SUN; }
         return icon < sizeof(TEXT_KIND) ? TEXT_KIND[icon] - 1 : -1;
     }
     return slot_kind < sizeof(LIVE_KIND) ? LIVE_KIND[slot_kind] - 1 : -1;
@@ -84,11 +91,12 @@ int status_threshold_health_value(int kind, int steps, int sleep_seconds,
 }
 
 bool status_threshold_settings_validate(const uint8_t *blob, size_t len) {
-    // Four exact lengths, never a range: the pre-alerts 34, the 16-kind 33 and the
-    // pre-bold 29 are readable because every widening since 29 appended (see
+    // Five exact lengths, never a range: the pre-moon 48, the pre-alerts 34, the 16-kind 33
+    // and the pre-bold 29 are readable because every widening since 29 appended (see
     // status_threshold.h).
     return blob != NULL
         && (len == THRESH_SETTINGS_BYTES
+            || len == THRESH_SETTINGS_BYTES_PRE_MOON
             || len == THRESH_SETTINGS_BYTES_PRE_ALERTS
             || len == THRESH_SETTINGS_BYTES_PRE_KIND16
             || len == THRESH_SETTINGS_BYTES_PRE_BOLD);
@@ -97,9 +105,9 @@ bool status_threshold_settings_validate(const uint8_t *blob, size_t len) {
 // The compiled On demand defaults: the Watch Status Bar's cells as the phone's
 // defaults (src/pkjs/status-bars/domain/on-demand.js DEFAULTS) write them for a fresh install — left
 // Bluetooth, Quiet time, Sleep, Rain; right Battery, Wind gusts, UV index, Air
-// quality, Wind speed; Pollen on no side. Every other bar has no item. The Watch
-// Status Bar's cell is bits 0-1, so each side is its item's whole cell byte: these
-// are bytes 38..47 of a blob without the cells.
+// quality, Wind speed; Pollen and the Moon phase on no side. Every other bar has no
+// item. The Watch Status Bar's cell is bits 0-1, so each side is its item's whole cell
+// byte: these are bytes 38..48 of a blob without the cells.
 _Static_assert(THRESH_BAR_TOP == 0, "OD_DEFAULT_TOP's sides are the cell bytes as they stand");
 static const uint8_t OD_DEFAULT_TOP[OD_ITEM_COUNT] = {
     [OD_BATTERY]    = OD_SIDE_RIGHT,
@@ -112,12 +120,20 @@ static const uint8_t OD_DEFAULT_TOP[OD_ITEM_COUNT] = {
     [OD_AQI]        = OD_SIDE_RIGHT,
     [OD_POLLEN]     = OD_SIDE_NONE,
     [OD_WIND]       = OD_SIDE_RIGHT,
+    [OD_MOON]       = OD_SIDE_NONE,
 };
 
 void status_threshold_normalize(uint8_t blob[THRESH_SETTINGS_BYTES], int stored_len) {
     const size_t keep = (stored_len > 0
         && status_threshold_settings_validate(blob, (size_t)stored_len)) ? (size_t)stored_len : 0;
     if (keep == THRESH_SETTINGS_BYTES) { return; }
+    // A blob with On demand cells lacks only the cells of the items added after it (every
+    // widening since the cells appends one): they take the compiled defaults.
+    if (keep > THRESH_ON_DEMAND_OFFSET) {
+        memcpy(blob + keep, OD_DEFAULT_TOP + (keep - THRESH_ON_DEMAND_OFFSET),
+               THRESH_SETTINGS_BYTES - keep);
+        return;
+    }
     // Everything the stored bytes lack reads 0: no enable bit, no health pair, the
     // default bold ladder, the rain look Text, no warn box.
     memset(blob + keep, 0, THRESH_SETTINGS_BYTES - keep);
@@ -172,13 +188,14 @@ static uint16_t health_u16(const uint8_t blob[THRESH_SETTINGS_BYTES], int kind, 
 }
 
 // The kind's bold mode (ThreshBold); THRESH_BOLD_WARN, the shipped behaviour, for an
-// out-of-range kind and the reserved wire value 3. The weather condition's cell sits
-// past the full bold area, at bits 3-4 of the alerts byte.
+// out-of-range kind and the reserved wire value 3. The kinds past the full bold area keep
+// their cells side by side in the alerts byte, the first at THRESH_CONDITION_BOLD_SHIFT.
 static int status_threshold_bold_mode(const uint8_t blob[THRESH_SETTINGS_BYTES], int kind) {
     if (kind < 0 || kind >= THRESH_KIND_COUNT) { return THRESH_BOLD_WARN; }
-    int mode = kind == THRESH_CONDITION
-        ? (blob[THRESH_ALERTS_OFFSET] >> THRESH_CONDITION_BOLD_SHIFT) & 3
-        : cell2(blob, THRESH_BOLD_OFFSET, kind);
+    int mode = kind < THRESH_BOLD_AREA_KINDS
+        ? cell2(blob, THRESH_BOLD_OFFSET, kind)
+        : (blob[THRESH_ALERTS_OFFSET]
+            >> (THRESH_CONDITION_BOLD_SHIFT + 2 * (kind - THRESH_BOLD_AREA_KINDS))) & 3;
     return mode == 3 ? THRESH_BOLD_WARN : mode;   // 3 is reserved
 }
 

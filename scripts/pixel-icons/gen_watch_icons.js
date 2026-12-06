@@ -93,6 +93,18 @@ function boxPixels(lines) {
 }
 
 /**
+ * A drawing's rows as numbers, bit x lighting column x.
+ * @param {!Array<!Array<number>>} px Its lit pixels, [x, y] (boxPixels).
+ * @param {number} h Its rows.
+ * @returns {!Array<number>}
+ */
+function rowBits(px, h) {
+    const rows = new Array(h).fill(0);
+    px.forEach(([x, y]) => { rows[y] |= 1 << x; });
+    return rows;
+}
+
+/**
  * A size's faded pixels in its drawing's box. The file keeps them as rows over its ink and a pixel
  * round it, where the creator works them out: '1' a third of the ink, '2' two thirds, '.' none.
  * @param {string} where The icon and size, for the error.
@@ -221,13 +233,7 @@ function outputs(doc = JSON.parse(fs.readFileSync(PIXELS, 'utf8'))) {
                     throw new Error(key + ': the Pebble Classic/Steel mask\'s ink is taller than ' + MASK_INK_ROWS + ' rows');
                 }
                 if (h > MASK_BOX_ROWS) throw new Error(key + ': the Pebble Classic/Steel mask\'s box is taller than ' + MASK_BOX_ROWS + ' rows');
-                const rows = [];
-                for (let y = 0; y < h; y++) {
-                    let bits = 0;
-                    px.forEach(([x, py]) => { if (py === y) bits |= 1 << x; });
-                    rows.push(bits);
-                }
-                masks[key] = { rows, w };
+                masks[key] = { rows: rowBits(px, h), w };
                 continue;
             }
             // The box the watch looks it up by: the rows a bar's icon height paints, on one family.
@@ -284,25 +290,37 @@ function outputs(doc = JSON.parse(fs.readFileSync(PIXELS, 'utf8'))) {
  * The page opens as one data: URL that Android caps at 2 MiB (settings-url-budget.test.js), and
  * encodeURIComponent turns every space, comma, colon and bracket into three characters. So each
  * icon's drawings are one string of characters it leaves as they are, which the file unpacks:
- * sizes split by '~', each its id, '!', its width, '!' and its rows split by '.', the numbers in
- * base 36.
+ * a field per size id of the file's SIZES list, in its order, split by '~' and empty for a size
+ * the icon has no drawing at; each its width, '!' and its rows split by '.', or the field number
+ * of an earlier size with the same drawing; the numbers in base 36.
  * @param {!Object} doc resources/pixel-icons.json's content.
  * @returns {string} The file.
  */
 function pagePixels(doc) {
-    const packed = (id, w, rows) => id + '!' + w.toString(36) + '!' + rows.map(r => r.toString(36)).join('.');
-    const icons = Object.keys(doc.icons).filter((key) => ICON_IDS[key]).map((key) => {
-        const sizes = Object.keys(doc.icons[key].sizes).sort().map((id) => {
+    const keys = Object.keys(doc.icons).filter((key) => ICON_IDS[key]);
+    const sizeIds = [...new Set(keys.flatMap((key) => Object.keys(doc.icons[key].sizes)))].sort();
+    const packed = (w, rows) => w.toString(36) + '!' + rows.map(r => r.toString(36)).join('.');
+    const icons = keys.map((key) => {
+        const first = {};
+        const fields = sizeIds.map((id, n) => {
             const s = doc.icons[key].sizes[id];
+            if (!s) return '';
             // A size the Classic keeps as 3.1.1 drew it: its mask, blank columns and all.
-            if (id === 'A' && s.mask) return packed(id, s.mask.w, s.mask.rows);
-            const px = boxPixels(s.pixels);
-            if (!px.length) return null;
-            const w = Math.max(...px.map(p => p[0])) + 1;
-            const rows = s.pixels.map((_, y) => px.filter(p => p[1] === y).reduce((m, p) => m | (1 << p[0]), 0));
-            return packed(id, w, rows);
-        }).filter(Boolean);
-        return '        ' + key + ": '" + sizes.join('~') + "'";
+            let text;
+            if (id === 'A' && s.mask) {
+                text = packed(s.mask.w, s.mask.rows);
+            } else {
+                const px = boxPixels(s.pixels);
+                if (!px.length) return '';
+                const w = Math.max(...px.map(p => p[0])) + 1;
+                text = packed(w, rowBits(px, s.pixels.length));
+            }
+            if (first[text] !== undefined) return first[text].toString(36);
+            first[text] = n;
+            return text;
+        });
+        while (fields.length && !fields[fields.length - 1]) fields.pop();
+        return '        ' + key + ": '" + fields.join('~') + "'";
     });
     const ids = [];
     Object.keys(ICON_IDS).forEach((key) => ICON_IDS[key].forEach((id) => ids.push('        ' + id + ": '" + key + "'")));
@@ -313,18 +331,23 @@ function pagePixels(doc) {
         '// per icon and size (<family>-<box>, or A for the Classic\'s mask), its box as wide as its ink,',
         '// a row per number (bit x lights column x), the blank rows above and below its ink kept, as',
         '// they seat it; and the icon whose drawings each watch icon id takes.',
-        '// Packed into characters a URL carries as they are (the page opens as one data: URL):',
-        '// sizes split by \'~\', each its id, \'!\', its width, \'!\' and its rows split by \'.\', in base 36.',
+        '// Packed into characters a URL carries as they are (the page opens as one data: URL): a',
+        '// field per size of SIZES, in its order, split by \'~\' and empty where the icon has no drawing;',
+        '// each its width, \'!\' and its rows split by \'.\', or the field number of an earlier size with',
+        '// the same drawing; in base 36.',
         '(function () {',
+        '    var SIZES = [' + sizeIds.map((id) => "'" + id + "'").join(', ') + '];',
         '    var PACKED = {',
         icons.join(',\n'),
         '    };',
         '    var ICONS = {};',
         '    Object.keys(PACKED).forEach(function (key) {',
         '        var sizes = ICONS[key] = {};',
-        "        PACKED[key].split('~').forEach(function (size) {",
-        "            var f = size.split('!');",
-        "            sizes[f[0]] = {w: parseInt(f[1], 36), rows: f[2].split('.').map(function (r) { return parseInt(r, 36); })};",
+        "        PACKED[key].split('~').forEach(function (field, n) {",
+        '            if (!field) { return; }',
+        "            var f = field.split('!');",
+        '            sizes[SIZES[n]] = f.length < 2 ? sizes[SIZES[parseInt(f[0], 36)]]',
+        "                : {w: parseInt(f[0], 36), rows: f[1].split('.').map(function (r) { return parseInt(r, 36); })};",
         '        });',
         '    });',
         '    var IDS = {',

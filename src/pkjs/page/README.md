@@ -26,8 +26,9 @@ model) is domain code of its context and lives in `src/pkjs/<context>/domain/`, 
 ## How the page is built
 
 `scripts/build-config-page.js` concatenates the engine's files and this folder's files into
-one script inside the engine's HTML shell and writes `src/pkjs/settings/page.generated.js`
-(a build artifact, never edited by hand). `mise build` and `mise test` run it.
+one script inside the engine's HTML shell, each file minified with terser, and writes
+`src/pkjs/settings/page.generated.js` (a build artifact, never edited by hand). `mise build` and
+`mise test` run it.
 
 The page runs in the phone's webview as one flat script, so its files find each other
 through `window` globals there, and through `require()` under Node. Many files read another
@@ -38,6 +39,9 @@ it, because a wrong order throws only on a real phone.
 ## Rules for page code
 
 - ES5 only, like all of `src/pkjs`: old Android webviews run it (`test/repo/config-es5.test.js`).
+- Read nothing by a local's or a function's name: the build shortens every name declared inside
+  a function, so a file reaches another only through a `window` global, a property or a string
+  (no `Function.prototype.name`, no `eval`).
 - Previews draw what the watch draws by calling the phone app's domain modules, never by
   copying their rules.
 - The page requires no phone adapter or shell code. The one exception, the Weather tab's own

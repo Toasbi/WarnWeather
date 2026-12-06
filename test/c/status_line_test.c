@@ -74,14 +74,11 @@ static void validate_tests(void) {
     n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
     expect("kind.reject", status_line_validate(b, n), 0);
 
-    // Kind 11 was the Alerts slot on the unreleased 1.24 branch; the weather alerts
-    // are On demand items now, their entries riding ALERT_ENTRIES_UINT8, so the
-    // ceiling is battery % again and kind 11 is rejected like any kind past it.
-    expect("kind.max_is_battery_pct", STATUS_SLOT_KIND_MAX, SLOT_LIVE_BATTERY_PCT);
-    n = put_slot(b, 0, 11, STATUS_ICON_NONE, NULL);
-    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
-    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
-    expect("kind11.reject", status_line_validate(b, n), 0);
+    // Kind 11 was the Alerts slot on the unreleased 1.24 branch, which never shipped (the
+    // weather alerts are On demand items, their entries riding ALERT_ENTRIES_UINT8). The
+    // Plugin value's own kind took the number, and is the ceiling now.
+    expect("kind.max_is_plugin_text", STATUS_SLOT_KIND_MAX, SLOT_PLUGIN_TEXT);
+    expect("kind.plugin_text_is_11", SLOT_PLUGIN_TEXT, 11);
 
     n = put_slot(b, 0, SLOT_EMPTY, (uint8_t)(STATUS_ICON_MAX + 1), NULL);
     n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
@@ -99,6 +96,7 @@ static void validate_tests(void) {
     // and the watch shows in place of its percentage while they can be current
     // (status_slot_kind_has_text). With none it is the percentage alone, as before.
     expect("kind-text.text", status_slot_kind_has_text(SLOT_TEXT), 1);
+    expect("kind-text.plugin", status_slot_kind_has_text(SLOT_PLUGIN_TEXT), 1);
     expect("kind-text.battery-pct", status_slot_kind_has_text(SLOT_LIVE_BATTERY_PCT), 1);
     expect("kind-text.battery", status_slot_kind_has_text(SLOT_LIVE_BATTERY), 0);
     expect("kind-text.steps", status_slot_kind_has_text(SLOT_LIVE_STEPS), 0);
@@ -534,7 +532,7 @@ static void alt_tests(void) {
     expect("alt.mid-len", v[1].value_len, (int)strlen(both));
     // The short form ends in a letter, never in a wind sentinel.
     expect("alt.no-dir", status_slot_direction(&v[1]), -1);
-    expect("alt.max-icon", STATUS_ICON_MAX, STATUS_ICON_PLUGIN_TEXT);
+    expect("alt.max-icon", STATUS_ICON_MAX, STATUS_ICON_DRAWN_SUNSET);
     n = put_slot(b, 0, SLOT_TEXT, (uint8_t)(STATUS_ICON_MAX + 1), "x");
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
@@ -602,13 +600,228 @@ static void plugin_text_tests(void) {
     expect("plugin.no-battery", status_slot_draws_battery(SLOT_TEXT, STATUS_ICON_PLUGIN_TEXT), 0);
 }
 
+// The Plugin value's own slot kind (SLOT_PLUGIN_TEXT): any drawing for its icon, its text the
+// caps any slot has, time marks in it (time_until.h).
+static void plugin_kind_tests(void) {
+    uint8_t b[64];
+    StatusSlotView v[STATUS_SLOT_COUNT];
+    // A weather drawing, the Text look (no drawing), and the Icon look (no text).
+    const char tide[] = { 'T', 'i', 'd', 'e', ' ', 0x1D, '!', '"', '#', '$', '\0' };
+    size_t n = put_slot(b, 0, SLOT_PLUGIN_TEXT, STATUS_ICON_COND_RAIN, "4mm");
+    n = put_slot(b, n, SLOT_PLUGIN_TEXT, STATUS_ICON_NONE, tide);
+    n = put_slot(b, n, SLOT_PLUGIN_TEXT, STATUS_ICON_PV_PLUG, NULL);
+    expect("plugin-kind.valid", status_line_validate(b, n), 1);
+    expect("plugin-kind.slots", status_line_slots(b, n, v), STATUS_SLOT_COUNT);
+    expect("plugin-kind.kind", v[1].kind, SLOT_PLUGIN_TEXT);
+    expect("plugin-kind.weather-icon", v[0].icon, STATUS_ICON_COND_RAIN);
+    expect("plugin-kind.mark-len", v[1].value_len, 10);
+    expect("plugin-kind.mark-bytes", memcmp(v[1].value, tide, 10), 0);
+    expect("plugin-kind.icon-look", v[2].value_len, 0);
+    // A weather drawing makes no condition of it: an edge keeps the edge's cap.
+    n = put_slot(b, 0, SLOT_PLUGIN_TEXT, STATUS_ICON_COND_RAIN, "123456789");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("plugin-kind.edge-past-cap", status_line_validate(b, n), 0);
+    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_RAIN, "123456789");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("plugin-kind.condition-wider", status_line_validate(b, n), 1);
+    // Nor a city: the city's glyph bit is a text slot's only.
+    n = put_slot(b, 0, SLOT_PLUGIN_TEXT, STATUS_ICON_COND_RAIN | STATUS_ICON_CITY_GLYPH, "4mm");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("plugin-kind.no-city-bit", status_line_validate(b, n), 0);
+    // A last byte in the wind arrow's range is no heading on it.
+    n = put_slot(b, 0, SLOT_PLUGIN_TEXT, STATUS_ICON_WIND, "5\x03");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("plugin-kind.slots-dir", status_line_slots(b, n, v), STATUS_SLOT_COUNT);
+    expect("plugin-kind.no-direction", status_slot_direction(&v[0]), -1);
+}
+
+// The Plugin value slot's icons (status_line.h STATUS_ICON_PV_*): wire values appended after
+// the slot's text-only id, each a text slot's id like any other, drawn before the value's text.
+static void plugin_icon_tests(void) {
+    expect("pv.switch", STATUS_ICON_PV_SWITCH, 36);
+    expect("pv.switch-off", STATUS_ICON_PV_SWITCH_OFF, 37);
+    expect("pv.wifi", STATUS_ICON_PV_WIFI, 38);
+    expect("pv.wifi-off", STATUS_ICON_PV_WIFI_OFF, 39);
+    expect("pv.bt", STATUS_ICON_PV_BT, 40);
+    expect("pv.bt-off", STATUS_ICON_PV_BT_OFF, 41);
+    expect("pv.plug", STATUS_ICON_PV_PLUG, 42);
+    expect("pv.phone", STATUS_ICON_PV_PHONE, 43);
+    expect("pv.calendar", STATUS_ICON_PV_CALENDAR, 44);
+    expect("pv.tide", STATUS_ICON_PV_TIDE, 45);
+    expect("pv.timer", STATUS_ICON_PV_TIMER, 46);
+    expect("pv.timer-paused", STATUS_ICON_PV_TIMER_PAUSED, 47);
+    expect("pv.pomodoro", STATUS_ICON_PV_POMODORO, 48);
+    expect("pv.flag", STATUS_ICON_PV_FLAG, 49);
+    expect("pv.plane", STATUS_ICON_PV_PLANE, 50);
+    expect("pv.train", STATUS_ICON_PV_TRAIN, 51);
+    expect("pv.ball", STATUS_ICON_PV_BALL, 52);
+    expect("pv.parcel", STATUS_ICON_PV_PARCEL, 53);
+    uint8_t b[64];
+    StatusSlotView v[STATUS_SLOT_COUNT];
+    for (int id = STATUS_ICON_PV_SWITCH; id <= STATUS_ICON_PV_PARCEL; id++) {
+        char name[32];
+        size_t n = put_slot(b, 0, SLOT_TEXT, (uint8_t)id, "Lamp");
+        n = put_slot(b, n, SLOT_TEXT, (uint8_t)id, "Off");
+        n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+        snprintf(name, sizeof(name), "pv.valid.id%d", id);
+        expect(name, status_line_validate(b, n), 1);
+        snprintf(name, sizeof(name), "pv.icon.id%d", id);
+        expect(name, status_line_slots(b, n, v) == STATUS_SLOT_COUNT && v[0].icon == id, 1);
+        snprintf(name, sizeof(name), "pv.plain.id%d", id);
+        expect(name, status_icon_is_city((uint8_t)id) + status_icon_is_condition((uint8_t)id)
+                         + status_slot_draws_battery(SLOT_LIVE_BATTERY_PCT, (uint8_t)id), 0);
+    }
+}
+
+// The sun and moon slots' ids (status_line.h): wire values from 64, past the Plugin value's
+// room, each a text slot's id like any other. Only they are the sky's.
+static void sky_icon_tests(void) {
+    expect("sky.moon-new", STATUS_ICON_MOON_NEW, 64);
+    expect("sky.moon-wax-cres", STATUS_ICON_MOON_WAX_CRES, 65);
+    expect("sky.moon-first-qtr", STATUS_ICON_MOON_FIRST_QTR, 66);
+    expect("sky.moon-wax-gib", STATUS_ICON_MOON_WAX_GIB, 67);
+    expect("sky.moon-full", STATUS_ICON_MOON_FULL, 68);
+    expect("sky.moon-wan-gib", STATUS_ICON_MOON_WAN_GIB, 69);
+    expect("sky.moon-last-qtr", STATUS_ICON_MOON_LAST_QTR, 70);
+    expect("sky.moon-wan-cres", STATUS_ICON_MOON_WAN_CRES, 71);
+    expect("sky.moon-text", STATUS_ICON_MOON_TEXT, 72);
+    expect("sky.dawn", STATUS_ICON_DAWN, 73);
+    expect("sky.dusk", STATUS_ICON_DUSK, 74);
+    expect("sky.day-length", STATUS_ICON_DAY_LENGTH, 75);
+    expect("sky.sunrise", STATUS_ICON_DRAWN_SUNRISE, 76);
+    expect("sky.sunset", STATUS_ICON_DRAWN_SUNSET, 77);
+    uint8_t b[64];
+    StatusSlotView v[STATUS_SLOT_COUNT];
+    for (int id = 0; id <= (int)STATUS_ICON_CITY_GLYPH; id++) {
+        char name[32];
+        bool sky = id >= STATUS_ICON_MOON_NEW && id <= STATUS_ICON_DRAWN_SUNSET;
+        snprintf(name, sizeof(name), "sky.only.id%d", id);
+        expect(name, status_icon_is_sky((uint8_t)id), sky);
+        if (!sky) { continue; }
+        size_t n = put_slot(b, 0, SLOT_TEXT, (uint8_t)id, "18:52");
+        n = put_slot(b, n, SLOT_TEXT, (uint8_t)id, "Waning gibbous");
+        n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+        snprintf(name, sizeof(name), "sky.valid.id%d", id);
+        expect(name, status_line_validate(b, n), 1);
+        snprintf(name, sizeof(name), "sky.icon.id%d", id);
+        expect(name, status_line_slots(b, n, v) == STATUS_SLOT_COUNT && v[0].icon == id, 1);
+        snprintf(name, sizeof(name), "sky.plain.id%d", id);
+        expect(name, status_icon_is_city((uint8_t)id) + status_icon_is_condition((uint8_t)id)
+                         + status_icon_is_plugin_value((uint8_t)id)
+                         + status_slot_draws_battery(SLOT_LIVE_BATTERY_PCT, (uint8_t)id), 0);
+    }
+}
+
+// The sunrise/sunset arrow: DRAWN_SUN points the way the forecast's next sun event does, the
+// two the phone sends while the Sunrise/sunset slot shows Both the way they name; every other id
+// draws no arrow.
+static void sun_arrow_tests(void) {
+    expect("arrow.sun", status_icon_draws_sun_arrow(STATUS_ICON_DRAWN_SUN), 1);
+    expect("arrow.sunrise", status_icon_draws_sun_arrow(STATUS_ICON_DRAWN_SUNRISE), 1);
+    expect("arrow.sunset", status_icon_draws_sun_arrow(STATUS_ICON_DRAWN_SUNSET), 1);
+    int arrows = 0;
+    for (int id = 0; id < 256; id++) { arrows += status_icon_draws_sun_arrow((uint8_t)id); }
+    expect("arrow.only-three", arrows, 3);
+    expect("arrow.sun-sunrise-next", status_sun_arrow_up(STATUS_ICON_DRAWN_SUN, 0), 1);
+    expect("arrow.sun-sunset-next", status_sun_arrow_up(STATUS_ICON_DRAWN_SUN, 1), 0);
+    // The phone's arrows point their own way, whatever the forecast's next event is.
+    expect("arrow.sunrise-up", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNRISE, 1), 1);
+    expect("arrow.sunrise-up-too", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNRISE, 0), 1);
+    expect("arrow.sunset-down", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNSET, 0), 0);
+    expect("arrow.sunset-down-too", status_sun_arrow_up(STATUS_ICON_DRAWN_SUNSET, 1), 0);
+}
+
+// The status slots' Icon picks (status_line.h STATUS_KIND_DRAWN): a text slot's rides its kind
+// byte, the drawn bit with the drawing's id, and the slot stays SLOT_TEXT with its own icon; a
+// live slot's rides its icon byte. scripts/test-c.sh builds this file twice: as every watch but
+// aplite walks a line (WW_SLOT_ICONS), and as aplite's walk, which refuses the bit as a kind past
+// the last.
+static void slot_icon_tests(void) {
+    uint8_t b[64];
+    StatusSlotView v[STATUS_SLOT_COUNT];
+    expect("pick.bit", STATUS_KIND_DRAWN, 0x80);
+    // Temperature that draws the rain's drawing, Steps that draw the plug's, an empty slot.
+    size_t n = put_slot(b, 0, STATUS_KIND_DRAWN | STATUS_ICON_COND_RAIN, STATUS_ICON_TEMP,
+                        "12\xC2\xB0");
+    n = put_slot(b, n, SLOT_LIVE_STEPS, STATUS_ICON_PV_PLUG, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+#if defined(WW_SLOT_ICONS)
+    expect("pick.slots", status_line_slots(b, n, v), STATUS_SLOT_COUNT);
+    expect("pick.text-kind", v[0].kind, SLOT_TEXT);
+    expect("pick.text-own-icon", v[0].icon, STATUS_ICON_TEMP);
+    expect("pick.text-drawn", v[0].drawn, STATUS_ICON_COND_RAIN);
+    expect("pick.text-drawing", status_slot_drawing(&v[0]), STATUS_ICON_COND_RAIN);
+    expect("pick.text-value", v[0].value_len == 4 && memcmp(v[0].value, "12\xC2\xB0", 4) == 0, 1);
+    expect("pick.live-kind", v[1].kind, SLOT_LIVE_STEPS);
+    expect("pick.live-drawing", status_slot_drawing(&v[1]), STATUS_ICON_PV_PLUG);
+    expect("pick.live-no-value", v[1].value == NULL && v[1].value_len == 0, 1);
+    expect("pick.empty-draws-none", status_slot_drawing(&v[2]), STATUS_ICON_NONE);
+    // Every id may be a pick: the slot loads it, and stays the text slot it was.
+    for (int id = 0; id <= STATUS_ICON_MAX; id++) {
+        char name[40];
+        n = put_slot(b, 0, (uint8_t)(STATUS_KIND_DRAWN | id), STATUS_ICON_DEWPOINT, "9\xC2\xB0");
+        n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+        n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+        snprintf(name, sizeof(name), "pick.any.id%d", id);
+        expect(name, status_line_slots(b, n, v) == STATUS_SLOT_COUNT && v[0].kind == SLOT_TEXT
+                         && v[0].icon == STATUS_ICON_DEWPOINT && status_slot_drawing(&v[0]) == id, 1);
+    }
+    // No pick: a slot draws its own icon, the city's glyph bit and all.
+    for (int id = 0; id <= STATUS_ICON_MAX; id++) {
+        char name[40];
+        n = put_slot(b, 0, SLOT_TEXT, (uint8_t)id, "Lamp");
+        n = put_slot(b, n, SLOT_LIVE_HR, (uint8_t)id, NULL);
+        n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+        snprintf(name, sizeof(name), "pick.none.id%d", id);
+        expect(name, status_line_slots(b, n, v) == STATUS_SLOT_COUNT
+                         && status_slot_drawing(&v[0]) == id && status_slot_drawing(&v[1]) == id, 1);
+    }
+    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_CITY_GLYPH | STATUS_ICON_COND_SNOW, "Oslo");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("pick.none.city", status_line_slots(b, n, v) == STATUS_SLOT_COUNT
+                                 && status_slot_drawing(&v[0])
+                                        == (STATUS_ICON_CITY_GLYPH | STATUS_ICON_COND_SNOW), 1);
+    // A pick past the last id is refused, as an icon past it is.
+    n = put_slot(b, 0, (uint8_t)(STATUS_KIND_DRAWN | (STATUS_ICON_MAX + 1)), STATUS_ICON_TEMP, "5");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("pick.past-max.reject", status_line_validate(b, n), 0);
+    b[0] = 0xFF;
+    expect("pick.ff.reject", status_line_validate(b, n), 0);
+    // The cap is the slot's own: Temperature drawing the rain's drawing keeps an edge's 8 bytes,
+    // where the weather condition, whose icon that drawing is, has more.
+    n = put_slot(b, 0, STATUS_KIND_DRAWN | STATUS_ICON_COND_RAIN, STATUS_ICON_TEMP, "123456789");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("pick.own-cap.reject", status_line_validate(b, n), 0);
+    n = put_slot(b, 0, STATUS_KIND_DRAWN | STATUS_ICON_TEMP, STATUS_ICON_COND_RAIN, "123456789");
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    n = put_slot(b, n, SLOT_EMPTY, STATUS_ICON_NONE, NULL);
+    expect("pick.own-cap.condition", status_line_validate(b, n), 1);
+#else
+    // aplite: the bit is a kind past the last, and the whole line is refused.
+    expect("pick.aplite.reject", status_line_validate(b, n), 0);
+    expect("pick.aplite.slots", status_line_slots(b, n, v), 0);
+#endif
+}
+
 int main(void) {
     validate_tests();
+    sun_arrow_tests();
     slot_tests();
     direction_tests();
     iso_week_tests();
     alt_tests();
     plugin_text_tests();
+    plugin_kind_tests();
+    plugin_icon_tests();
+    sky_icon_tests();
+    slot_icon_tests();
     if (s_failures) { printf("%d status_line failure(s)\n", s_failures); return 1; }
     printf("status_line OK\n");
     return 0;

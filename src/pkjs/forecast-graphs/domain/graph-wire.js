@@ -26,10 +26,16 @@ var rainTier = require('./rain-tier.js');
 var resolveInk = require('../../theme/domain/resolve-ink.js');
 var lineStyle = require('./line-style.js');
 var drawFrom = require('./draw-from.js');
+var forecastAxis = require('./forecast-axis.js');
 var platforms = require('../../config-ui/lib/platform.js');
 
 // Line-style flag byte (wire byte [3]), bit 0: the secondary line's area fill is on.
 var FLAG_SECONDARY_FILL = 0x01;
+// Bit 1: Bold values, so the forecast graph's high and low print bold (forecast-axis.js
+// numbersBold). Never for aplite, whose watch reads bit 0 alone.
+var FLAG_BOLD_NUMBERS = 0x02;
+// The flag byte's place in the fourteen bytes (buildLineStyleBytes).
+var FLAGS_AT = 3;
 // persist.h LINE_STYLE_FROM_TOP: bit 5 of a non-stripe line's style byte.
 var LINE_BIT = 0x20;
 // persist.h LINE_STYLE_FLOATING: bit 6 of a non-stripe line's style byte.
@@ -109,7 +115,7 @@ function buildPaletteTuples(settings, watchInfo) {
  *   [0] main-metric line colour    (GColor8 argb)
  *   [1] area fill colour           (GColor8 argb)
  *   [2] second-metric line colour  (GColor8 argb)
- *   [3] line flags — bit 0 = fill on
+ *   [3] line flags — bit 0 = fill on, bit 1 = the high and low in bold
  *   [4] full-height night hatch    (GColor8 argb)  ┐ bytes [4..7] are byte-for-byte
  *   [5] day line at midnight       (GColor8 argb)  │ the watch's NIGHT_COLORS persist
  *   [6] night-area underlay base   (GColor8 argb)  │ blob (NIGHT_COLOR_BYTES = 4);
@@ -126,6 +132,12 @@ function buildPaletteTuples(settings, watchInfo) {
  * graph (FLOAT_BIT: pressure, feels-like, dew point); bit 7 stays 0. Neither is ever set
  * on a stripe or on aplite, so with every Draw from on Bottom and no floating line drawn
  * the bytes are the ones this function always sent.
+ *
+ * The flag byte's bit 1 (FLAG_BOLD_NUMBERS) is Bold values for the forecast graph's high
+ * and low (forecast-axis.js numbersBold), set only for a watch whose settings page offers
+ * the switch, so never for aplite; with Bold values off the bytes are the ones sent before.
+ * The watch keeps it for every screen (persist.h persist_get_forecast_numbers_bold): a graph
+ * style's record carries the bytes without it (recordLineStyleBytes).
  *
  * The colours are line-style.js resolveGraphColors' answer for this watch, the one
  * resolution the settings preview runs too (ADR-0003 §8). rgbToGColor8 matches Pebble's
@@ -155,11 +167,13 @@ function buildLineStyleBytes(settings, watchInfo) {
         return styleByte(lineStyle.lineStyleByte(settings, lineKey + 'Style'),
             drawFrom.lineEdge(settings, lineKey, env));
     }
+    var flags = (s.fillOn ? FLAG_SECONDARY_FILL : 0)
+        | (forecastAxis.numbersBold(settings, env) ? FLAG_BOLD_NUMBERS : 0);
     return [
         rainTier.rgbToGColor8(s.secondary),
         rainTier.rgbToGColor8(s.fill),
         rainTier.rgbToGColor8(s.third),
-        s.fillOn ? FLAG_SECONDARY_FILL : 0,
+        flags,
         rainTier.rgbToGColor8(s.night.hatch),
         rainTier.rgbToGColor8(s.night.dayLine),
         rainTier.rgbToGColor8(s.night.areaBase),
@@ -171,6 +185,21 @@ function buildLineStyleBytes(settings, watchInfo) {
         rainTier.rgbToGColor8(s.fifth),
         styleWithFrom('fifthLine')
     ];
+}
+
+/**
+ * The line styling a graph style's record carries (graph-style-wire.js packRecord): the
+ * fourteen bytes without Bold values' bit (FLAG_BOLD_NUMBERS). Bold values is one setting for
+ * every graph, not a style's own: the flat CLAY_LINE_STYLE_UINT8 alone carries it, so a flip of
+ * the switch leaves every record as it was, on the watch's flash too.
+ * @param {Object} settings A graph style's settings (graph-styles.js settingsFor).
+ * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result, or null.
+ * @returns {number[]} The fourteen bytes, bit 1 of the flag byte clear.
+ */
+function recordLineStyleBytes(settings, watchInfo) {
+    var bytes = buildLineStyleBytes(settings, watchInfo);
+    bytes[FLAGS_AT] = bytes[FLAGS_AT] & ~FLAG_BOLD_NUMBERS;
+    return bytes;
 }
 
 /**
@@ -230,6 +259,8 @@ function buildGraphTuples(settings, watchInfo) {
 
 module.exports = {
     FLAG_SECONDARY_FILL: FLAG_SECONDARY_FILL,
+    FLAG_BOLD_NUMBERS: FLAG_BOLD_NUMBERS,
+    FLAGS_AT: FLAGS_AT,
     LINE_BIT: LINE_BIT,
     FLOAT_BIT: FLOAT_BIT,
     PALETTE_BIT: PALETTE_BIT,
@@ -237,6 +268,7 @@ module.exports = {
     markPalette: markPalette,
     buildPaletteTuples: buildPaletteTuples,
     buildLineStyleBytes: buildLineStyleBytes,
+    recordLineStyleBytes: recordLineStyleBytes,
     CURVE_INSET_PX: CURVE_INSET_PX,
     buildCurveInsetBytes: buildCurveInsetBytes,
     buildGraphTuples: buildGraphTuples

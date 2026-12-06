@@ -736,6 +736,57 @@ static void slot_ink_pins(void) {
     expect("ink.text_only.hi", hi, 90);
 }
 
+// A countdown a flick shrank leads its slot's own content (status_slot_lead_w): its icon, and
+// the gap to the slot's own icon, whose text the group's own gap parts from it. The slot's box
+// holds only its own content (status_slot_own_part): its icon, else its text, and nothing where
+// it shows nothing of its own.
+static void shrunk_countdown_leads(void) {
+    expect("lead.before_an_icon", status_slot_lead_w(9, 11), 9 + STATUS_ROW_ICON_TEXT_GAP);
+    expect("lead.before_text", status_slot_lead_w(9, 0), 9);
+    expect("lead.no_icon", status_slot_lead_w(0, 11), 0);
+    StatusSlotPlace p[3];
+    StatusSlotPlace own;
+    StatusSlotMeasure own_m;
+    int16_t lo;
+    int16_t hi;
+    const int16_t gap = STATUS_ROW_ICON_TEXT_GAP;
+    // Before the slot's own icon and text: [9][gap][11][gap][30].
+    const int16_t lead = status_slot_lead_w(9, 11);
+    StatusSlotMeasure icon_text[3] = { { true, (int16_t)(lead + 11), 30, 0 }, { false, 0, 0, 0 },
+                                       { false, 0, 0, 0 } };
+    status_row_layout(138, icon_text, p);
+    expect("lead.group", status_slot_placed_w(&p[0], &icon_text[0]), 9 + gap + 11 + gap + 30);
+    expect("own.icon_text.shows", status_slot_own_part(&p[0], &icon_text[0], lead, &own, &own_m),
+           1);
+    status_slot_ink(&own, &own_m, &lo, &hi);
+    expect("own.icon_text.lo", lo, 9 + gap);
+    expect("own.icon_text.hi", hi, 9 + gap + 11 + gap + 30);
+    expect("own.icon_text.icon", own_m.icon_w, 11);
+    // Squeezed to its icons, the box holds the slot's own icon alone.
+    status_row_layout(24, icon_text, p);
+    expect("own.icons_only.text_cut", p[0].visible && !p[0].text_visible, 1);
+    status_slot_own_part(&p[0], &icon_text[0], lead, &own, &own_m);
+    status_slot_ink(&own, &own_m, &lo, &hi);
+    expect("own.icons_only.lo", lo, 9 + gap);
+    expect("own.icons_only.hi", hi, 9 + gap + 11);
+    // Before text alone: [9][gap][30], the box from the text on.
+    StatusSlotMeasure text[3] = { { true, status_slot_lead_w(9, 0), 30, 0 }, { false, 0, 0, 0 },
+                                  { false, 0, 0, 0 } };
+    status_row_layout(138, text, p);
+    expect("own.text.shows", status_slot_own_part(&p[0], &text[0], 9, &own, &own_m), 1);
+    status_slot_ink(&own, &own_m, &lo, &hi);
+    expect("own.text.lo", lo, 9 + gap);
+    expect("own.text.hi", hi, 9 + gap + 30);
+    // Its text cut, nothing of its own shows: no box.
+    status_row_layout(12, text, p);
+    expect("own.text_cut.lead_shows", p[0].visible && !p[0].text_visible, 1);
+    expect("own.text_cut.nothing", status_slot_own_part(&p[0], &text[0], 9, &own, &own_m), 0);
+    // No lead: the slot as it is.
+    status_row_layout(138, icon_text, p);
+    expect("own.no_lead", status_slot_own_part(&p[0], &icon_text[0], 0, &own, &own_m)
+           && own.icon_x == p[0].icon_x && own_m.icon_w == icon_text[0].icon_w, 1);
+}
+
 // status_slot_place_at is the row layout's own fit + place for one slot: handed the
 // width status_row_layout gave a slot, it reproduces that slot's place exactly — at
 // the same x, and shifted, at any other — and returns the same width. The On demand
@@ -811,6 +862,21 @@ static void placed_w_pins(void) {
     StatusSlotMeasure text[3] = { { false, 0, 0, 0 }, { true, 0, 40, 0 }, { false, 0, 0, 0 } };
     status_row_layout(140, text, p);
     expect("placed_w.text_only", status_slot_placed_w(&p[1], &text[1]), 40);
+}
+
+// Each slot's placed width in one call (status_row_widths), which the countdown alerts fit by
+// (countdown.c): typical_row's edges whole, its middle cut to the 50 px it has, and 0 for a slot
+// that doesn't show.
+static void row_widths_pins(void) {
+    StatusSlotMeasure m[3] = { { true, 10, 30, 0 }, { true, 0, 200, 0 }, { true, 10, 20, 0 } };
+    int16_t w[3];
+    status_row_widths(138, m, w);
+    expect("widths.l", w[0], 43);
+    expect("widths.m", w[1], 50);
+    expect("widths.r", w[2], 33);
+    m[1].present = false;
+    status_row_widths(138, m, w);
+    expect("widths.m_absent", w[1], 0);
 }
 
 // The short forms the slots brought (status_row_swap_short_forms), content_w 138: a
@@ -948,6 +1014,10 @@ static void slot_icon_widths(void) {
     expect("icon_w.drawing", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_UV, false, 11, 6), 11);
     expect("icon_w.sun", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_DRAWN_SUN, false, 0, 6), 6);
     expect("icon_w.sun.empty", status_slot_icon_w(SLOT_EMPTY, STATUS_ICON_DRAWN_SUN, false, 0, 6), 0);
+    // The arrows the phone points (the Sunrise/sunset slot's Both) take the same room.
+    expect("icon_w.sunrise", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_DRAWN_SUNRISE, false, 0, 6), 6);
+    expect("icon_w.sunset", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_DRAWN_SUNSET, false, 0, 6), 6);
+    expect("icon_w.dusk.no-arrow", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_DUSK, false, 0, 6), 0);
     expect("icon_w.none", status_slot_icon_w(SLOT_TEXT, STATUS_ICON_NONE, false, 0, 6), 0);
 }
 
@@ -1003,6 +1073,7 @@ int main(void) {
     default_bar_date_short_form();
     place_at_matches_the_row_layout();
     placed_w_pins();
+    row_widths_pins();
     empty_row();
     typical_row();
     lone_edge_uses_full_width();
@@ -1023,6 +1094,7 @@ int main(void) {
     slots_keep_the_gap();
     highlight_extent_is_font_sized();
     slot_ink_pins();
+    shrunk_countdown_leads();
     if (s_failures) { printf("%d status_row_layout failure(s)\n", s_failures); return 1; }
     printf("status_row_layout OK\n");
     return 0;

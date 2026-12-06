@@ -34,13 +34,28 @@
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
     var previewInk = (NODE ? require('../settings/preview-svg.js') : window.PreviewSvg).previewInk;
     var slotText = NODE ? require('../../status-bars/domain/slot-text.js') : window.SlotText;
+    // Today's high and low's short form, its high alone (status-pair.js highAloneForm), and its
+    // steps before it (highLowSteps).
+    var statusPair = NODE ? require('../../status-bars/domain/status-pair.js') : window.StatusPair;
+    // Whether a slot's text holds one of the pair's marks (watch-text.js hasMark).
+    var watchText = NODE ? require('../layout/watch-text.js') : window.WatchText;
+    // Whether the watch prints a slot's value in bold: Bold values (status-thresholds.js
+    // boldAll), for an item with a bold cell (itemKindId).
+    var statusThresholds = NODE ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
     var batteryDays = NODE ? require('../../status-bars/domain/battery-days.js') : window.BatteryDays;
     var condition = NODE ? require('../../weather/domain/condition.js') : window.Condition;
     var utf8 = NODE ? require('../../lib/utf8.js') : window.Utf8;
     var dateFormat = NODE ? require('../../calendar/domain/date-format.js') : window.DateFormat;
     var VC = NODE ? require('../../layout/domain/view-cycle.js') : VIEW_CYCLE;
-    // The Plugin value slot's text: the value read last (plugin-value-page.js barText).
+    // The Plugin value slot's text and icon: the value read last (plugin-value-page.js barText,
+    // barIcon).
     var pluginValuePage = NODE ? require('./plugin-value-page.js') : window.PluginValuePage;
+    // A status icon id's outline on the page (status-slot-icons.js outlineOfIcon) and the watch's
+    // drawing of it (pixel-icon.js keyOfIcon).
+    var slotIcons = NODE ? require('./status-slot-icons.js') : window.StatusSlotIcons;
+    var pixelIcon = NODE ? require('../weather/pixel-icon.js') : window.PixelIcon;
+    // The drawing an item's Icon pick puts in place of its own (slot-icons.js pickOf).
+    var iconPicks = NODE ? require('../../status-bars/domain/slot-icons.js') : window.SlotIcons;
 
     // The bars in the page's order, each with the view-cycle status source a screen's row
     // seats it by (view-cycle.js barOfSource, read back); the Watch bar is the top strip
@@ -55,12 +70,19 @@
     var SLOT_CAPS = [catalog.CAPS.EDGE_TEXT_MAX, catalog.CAPS.MID_TEXT_MAX, catalog.CAPS.EDGE_TEXT_MAX];
 
     // The sample readings, in the units the payload carries them in: temperatures in °F
-    // (18° / feels 16° / dew 9° C), the day-max kinds as [now, today's peak] in each wind
-    // unit's whole numbers (kph 12/30, the same wind in mph and knots).
+    // (18° / feels 16° / dew 9° C, today's high and low 21° and 11° C), the day-max kinds as
+    // [now, today's peak] in each wind unit's whole numbers (kph 12/30, the same wind in mph and
+    // knots).
     var SAMPLE = {
         tempF: 64.4,
         feelsF: 60.8,
         dewF: 48.2,
+        highF: 69.8,
+        lowF: 51.8,
+        // The humidity now and this hour's precipitation amount in tenths of a mm (0.2 mm): a dry,
+        // partly cloudy afternoon.
+        humidity: 56,
+        rainAmount: 2,
         // A partly cloudy afternoon.
         condition: condition.names('partly', false),
         // The days the watch battery has left, as another app estimates them.
@@ -68,8 +90,63 @@
         uv: [3, 7],
         aqi: [42, 58],
         wind: {kph: [12, 30], mph: [7, 19], knots: [6, 16]},
-        gust: {kph: [20, 45], mph: [12, 28], knots: [11, 24]}
+        gust: {kph: [20, 45], mph: [12, 28], knots: [11, 24]},
+        // The sun and moon slots: the next sunrise or sunset, a sunset (also the next of the four,
+        // Sunrise/sunset's Shows: Both), the dusk after it (its Shows: Dawn and dusk), a day of
+        // 12 h 38 min, and a waning gibbous moon (slot-text.js MOON_PHASES' 5), 89 % lit, three days
+        // after the full moon and 26 days before the next.
+        sunset: [19, 14],
+        dusk: [19, 52],
+        dayLength: 12 * 60 + 38,
+        moon: {phase: 5, lit: 0.89, fullInDays: 26}
     };
+
+    /**
+     * The sample's moon as slot-text.js moonText reads it: the next full moon `fullInDays` days
+     * after today.
+     * @param {Date} now Today.
+     * @returns {{phase: number, lit: number, fullDay: Date}}
+     */
+    function sampleMoon(now) {
+        var m = SAMPLE.moon;
+        return {phase: m.phase, lit: m.lit,
+            fullDay: new Date(now.getFullYear(), now.getMonth(), now.getDate() + m.fullInDays)};
+    }
+
+    /**
+     * The icon Sunrise/sunset's sample packs by the slot's Shows, as the bake picks it (sky-slots.js
+     * iconOf): for the default, the sun the watch points at the next sunrise or sunset; else the
+     * Shows' evening turn, the dusk or the sun pointed down at the sunset (slot-text.js sunEvening).
+     * @param {string} shows The slot's Shows (slot-text.js sunShows).
+     * @returns {number} A catalog ICONS id.
+     */
+    function sunSampleIcon(shows) {
+        return shows === 'sun' ? catalog.ICONS.DRAWN_SUN : slotText.sunTurnIcon(slotText.sunEvening(shows));
+    }
+
+    /**
+     * The status icon id a slot's sample draws, as the bake picks it: the Plugin value's the form its
+     * icon takes for the value read last (plugin-value-page.js barIcon), the Moon phase's the
+     * sample's moon in the slot's Look, as the north sees it (slot-text.js moonIcon), Sunrise/sunset's
+     * the one its Shows shows, an item's with an Icon pick the pick (slot-icons.js pickOf), every
+     * other slot's its catalog item's (status-line-catalog.js byCode).
+     * @param {string} code The slot's item.
+     * @param {Object} S Settings.
+     * @param {string} [slotKey] The slot's settings key: the Plugin value's icon and Sunrise/sunset's
+     *     Shows are the slot's.
+     * @param {Object} [env] Platform env: aplite's Sunrise/sunset has no Shows.
+     * @returns {number} A catalog ICONS id.
+     */
+    function sampleIcon(code, S, slotKey, env) {
+        var item;
+        if (catalog.holdsValues(code)) { return pluginValuePage.barIcon(S, slotKey); }
+        if (code === 'moon') { return slotText.moonIcon(SAMPLE.moon.phase, S); }
+        if (code === 'sun') { return sunSampleIcon(slotText.sunShows(S, slotKey, env)); }
+        var pick = iconPicks.pickOf(code, S, env);
+        if (pick !== null) { return pick; }
+        item = catalog.byCode(code);
+        return item ? item.icon : catalog.ICONS.NONE;
+    }
 
     /**
      * A day-max kind's sample numbers as wire-units' dayMaxShown would pick them for
@@ -213,6 +290,10 @@
         var c = ctx || {};
         var cap = typeof c.cap === 'number' ? c.cap : catalog.CAPS.EDGE_TEXT_MAX;
         var now = c.now || new Date();
+        // Another app's value, a Plugin value slot's or an app slot's: no sample would fit every
+        // plugin, so the value read last where the watch still shows it, else what the watch shows
+        // without one ('--').
+        if (catalog.holdsValues(code)) { return pluginValuePage.barText(S, cap, c.slotKey); }
         switch (code) {
         case 'temp':
             return slotText.tempText(slotText.formatTemp(SAMPLE.tempF, S),
@@ -228,7 +309,20 @@
         case 'dew':
             return slotText.withUnit(slotText.formatTemp(SAMPLE.dewF, S),
                 slotText.unitEnabled(S, 'dewSlotUnit') ? slotText.DEGREE : '', cap);
-        case 'sun': return slotText.clockText(19, 14, S);
+        // The three from the Provider's other readings, as status-lines.js formatValue prints them.
+        case 'highLow':
+            return slotText.highLowText(slotText.formatTemp(SAMPLE.highF, S), slotText.formatTemp(SAMPLE.lowF, S), S,
+                cap);
+        case 'humidity': return slotText.percentText(SAMPLE.humidity);
+        case 'rainAmount': return slotText.rainAmountText(SAMPLE.rainAmount);
+        // By the slot's Shows, its evening's turn: the sunset, or the dusk after it (slot-text.js
+        // sunEvening), today.
+        case 'sun':
+            var evening = SAMPLE[slotText.sunEvening(slotText.sunShows(S, c.slotKey, c.env))];
+            return slotText.sunTurnText(new Date(now.getFullYear(), now.getMonth(), now.getDate(), evening[0],
+                evening[1]), now.getTime(), S, cap);
+        case 'dayLength': return slotText.dayLengthText(SAMPLE.dayLength);
+        case 'moon': return slotText.moonText(sampleMoon(now), S, cap, now.getTime());
         case 'date': return dateText(S, c.env, now, Boolean(c.fullDate));
         case 'week': return 'W' + slotText.isoWeek(now);
         case 'city': return 'Berlin';
@@ -246,9 +340,6 @@
         case 'hr': return '64';
         case 'sleep': return '7h12';
         case 'phoneBattery': return '72%';
-        // Another app's value: no sample would fit every plugin, so the value read last
-        // where the watch still shows it, else what the watch shows without one ('--').
-        case 'pluginValue': return pluginValuePage.barText(S, cap);
         // The watch battery: in its Icon look the glyph alone, except on aplite, whose lean
         // twin prints the charge (status_row_aplite.c format_live_value); in its Text and
         // Icon + text looks the percentage, the days the watch has left or both, as the
@@ -276,7 +367,8 @@
      * @param {Object} [env] Platform env.
      * @param {Object} [S] Settings: the weather condition and the two batteries in their
      *     Text look draw none.
-     * @param {string} [slotKey] The slot's settings key: the phone battery's Look is the slot's.
+     * @param {string} [slotKey] The slot's settings key: the phone battery's Look, the Plugin
+     *     value and Sunrise/sunset's Shows are the slot's.
      * @returns {?string} The glyph's <svg>, or null for none.
      */
     function slotIcon(code, env, S, slotKey) {
@@ -292,34 +384,37 @@
             return slotText.cityIcon(S, env) && PConf && PConf.icons && PConf.icons.get
                 ? PConf.icons.get('condition') || null : null;
         }
+        // The Plugin value's icon is the one picked for it, in the form the value takes; the Moon
+        // phase's the sample's moon, or the full moon beside its day, by its Look; Sunrise/sunset's
+        // the one its Shows shows; an item's Icon pick the drawing picked: each the outline of the
+        // icon its sample draws (sampleIcon).
+        if (catalog.holdsValues(code) || code === 'moon' || code === 'sun'
+                || iconPicks.pickOf(code, S, env) !== null) {
+            return slotIcons.outlineOfIcon(sampleIcon(code, S, slotKey, env));
+        }
         return (PConf && PConf.icons && PConf.icons.get && PConf.icons.get(code)) || null;
     }
 
-    // The drawing each slot item's glyph is on the watch (status-pixels.generated.js keys, from
-    // scripts/pixel-icons/icons.json). The condition slot's is the sample's, a partly cloudy
-    // afternoon (the city's weather icon too); the rain alert's the condition slot's rain cloud.
-    // The battery, Battery saver's Z's and the sun arrow are drawn in code: none.
-    var SLOT_DRAWINGS = {
-        rain: 'RAIN', uv: 'UV', wind: 'WIND', gust: 'GUST', aqi: 'AQI', pollen: 'POLLEN',
-        bluetooth: 'BT', quiet: 'QUIET', temp: 'TEMP', dew: 'DEW', countdown: 'COUNTDOWN',
-        phoneBattery: 'PHONE_BATTERY', distance: 'DISTANCE', steps: 'STEPS', sleep: 'SLEEP', hr: 'HEART',
-        condition: 'SUN_CLOUD'
-    };
+    // The weather condition slot's glyph on the watch (status-pixels.generated.js keys): the
+    // sample's, a partly cloudy afternoon, as the city's weather icon is.
+    var CONDITION_DRAWING = 'SUN_CLOUD';
 
     /**
-     * The drawing a slot's text follows on this watch, by its key (status-pixels.generated.js),
-     * where the watch draws the slot's glyph from one: the watch pictures (preview-watch.js) draw
-     * it at the bar's box and seat. None for a glyph the watch draws in code (the battery, the
-     * sun arrow) or where slotIcon draws none.
+     * The drawing of a slot's glyph on the watch, by its key (status-pixels.generated.js), for a
+     * slot slotIcon draws one in: the watch pictures (preview-watch.js) draw it at the bar's box and
+     * seat. It is the drawing of the icon the slot's sample packs (sampleIcon; pixel-icon.js
+     * keyOfIcon), the weather's the sample's condition. None for a glyph the watch draws in code
+     * (the battery, the sun arrow).
      * @param {string} code The slot's item.
-     * @param {Object} [env] Platform env.
-     * @param {Object} [S] Settings.
-     * @param {string} [slotKey] The slot's settings key (slotIcon).
+     * @param {Object} S Settings.
+     * @param {string} slotKey The slot's settings key: the Plugin value's icon and Sunrise/sunset's
+     *     Shows are the slot's.
+     * @param {Object} [env] Platform env (sampleIcon's).
      * @returns {?string} The drawing's key, or null for none.
      */
-    function slotDrawing(code, env, S, slotKey) {
-        if (!slotIcon(code, env, S, slotKey)) { return null; }
-        return SLOT_DRAWINGS[code === 'city' ? 'condition' : code] || null;
+    function slotDrawing(code, S, slotKey, env) {
+        if (code === 'condition' || code === 'city') { return CONDITION_DRAWING; }
+        return pixelIcon.keyOfIcon(sampleIcon(code, S, slotKey, env));
     }
 
     /**
@@ -343,6 +438,25 @@
     }
 
     /**
+     * The short form a slot brings for the row to swap in, and whether it takes it only where its
+     * own text would be cut, as the watch settles them (status_text_marks.h
+     * status_slot_swap_form, LOCKSTEP: scripts/check-row-swap-lockstep.js holds the two to the
+     * same answers, test/c/row_swap_dump.c's forms). What the slot brought stays; a text slot that
+     * brought none brings its high alone where its text is Today's high and low (status-pair.js
+     * highAloneForm). The date and a text with a mark take theirs only where their own text is
+     * cut (preview-watch.js swapShortForms), so the pair keeps its low wherever its own text fits.
+     * @param {number} kind The slot's kind on the watch (catalog.KINDS, slot-text.js wireKind).
+     * @param {string} text Its text.
+     * @param {string} brought The short form it brought, '' for none: the one the phone bakes
+     *     after catalog.ALT_SEP (the weather condition's code), or the date's shorter format.
+     * @returns {{alt: string, own: boolean}} Its short form, '' for none, and its own bit.
+     */
+    function swapForm(kind, text, brought) {
+        var alt = brought || (kind === catalog.KINDS.TEXT ? statusPair.highAloneForm(text) : '');
+        return {alt: alt, own: kind === catalog.KINDS.LIVE_DATE || watchText.hasMark(text)};
+    }
+
+    /**
      * One bar's three slots as the watch prints them: the item each holds (barCodes), its
      * sample text and whether the wind arrow follows it. The Status bars tab's rows and the
      * Watchface tab's watch (preview-watch.js) both read their slots here.
@@ -353,18 +467,25 @@
      *     date slot prints the full date there).
      * @param {Date} [now] Today (absent = the clock's).
      * @returns {Array<{pos: string, key: string, code: string, text: string, alt: string,
-     *     own: boolean, arrow: boolean, icon: ?string, drawing: ?string, batteryGlyph: boolean}>}
+     *     own: boolean, steps: !Array<string>, bold: boolean, arrow: boolean, icon: ?string,
+     *     drawing: ?string, batteryGlyph: boolean}>}
      *     The left, middle and right slots (pos 'left' | 'mid' | 'right', key the slot's
      *     setting, e.g. 'statusTopLeft'; alt the short form the text brought after
-     *     catalog.ALT_SEP, or the date's shorter format (dateShortText), '' for none; own whether
-     *     the slot takes it only where its own text is cut, as the date does (preview-watch.js
-     *     swapShortForms); icon its glyph's <svg>, slotIcon; drawing the watch's drawing of it, slotDrawing;
+     *     catalog.ALT_SEP, the date's shorter format (dateShortText) or Today's high and low's
+     *     high alone (status-pair.js highAloneForm), '' for none; own whether the slot takes it
+     *     only where its own text is cut, as the date and Today's high and low do (swapForm
+     *     settles both); steps what Today's high and low tries before its
+     *     high alone, widest first (status-pair.js highLowSteps), [] for every other slot;
+     *     bold whether the watch prints its text in bold, as
+     *     every value with Bold values on, except on aplite, which draws no bold;
+     *     icon its glyph's <svg>, slotIcon; drawing the watch's drawing of it, slotDrawing;
      *     batteryGlyph whether the watch draws its battery glyph there, drawsBatteryGlyph); [] for
      *     an unknown bar.
      */
     function barSlots(S, env, bar, fullDate, now) {
         var st = S || {}, when = now || new Date();
         var codes = barCodes(st, env, bar);
+        var boldAll = statusThresholds.boldAll(st) && !(env && env.platform === 'aplite');
         var slotSample = function (c, cap) {
             return sample(c.code, st, {cap: cap, env: env, now: when, fullDate: fullDate, slotKey: c.key});
         };
@@ -382,11 +503,18 @@
         take.forEach(function (t, p) { if (t) { texts[p] = wide[p]; } });
         return codes.map(function (c, p) {
             var forms = texts[p].split(catalog.ALT_SEP);
-            var date = c.code === 'date';
-            return {pos: c.pos, key: c.key, code: c.code, text: forms[0],
-                alt: date ? dateShortText(st, env, when, fullDate) : forms[1] || '', own: date,
-                arrow: arrowShown(c.code, forms[0], st, env, SLOT_CAPS[p]), icon: slotIcon(c.code, env, st, c.key),
-                drawing: slotDrawing(c.code, env, st, c.key), batteryGlyph: drawsBatteryGlyph(c.code, env, st)};
+            var item = catalog.byCode(c.code);
+            var kind = item ? slotText.wireKind(c.code, item, st, env) : catalog.KINDS.EMPTY;
+            var form = swapForm(kind, forms[0], c.code === 'date' ? dateShortText(st, env, when, fullDate) : forms[1] || '');
+            var icon = slotIcon(c.code, env, st, c.key);
+            return {pos: c.pos, key: c.key, code: c.code, text: forms[0], alt: form.alt, own: form.own,
+                // What the pair tries before its high alone, as the watch's row measures them
+                // (status_row.c swap_in_short_forms): a marked text's, where it brought a short form.
+                steps: form.alt && watchText.hasMark(forms[0]) ? statusPair.highLowSteps(forms[0]) : [],
+                bold: boldAll && statusThresholds.itemKindId(c.code) >= 0,
+                arrow: arrowShown(c.code, forms[0], st, env, SLOT_CAPS[p]), icon: icon,
+                drawing: icon ? slotDrawing(c.code, st, c.key, env) : null,
+                batteryGlyph: drawsBatteryGlyph(c.code, env, st)};
         });
     }
 
@@ -421,6 +549,46 @@
     }
 
     /**
+     * Whether a slot's glyph is one of the weather condition's (status_line.h
+     * status_icon_is_weather_glyph): the condition's own, the city's weather icon, and the glyph
+     * an item draws from them (the catalog's icon: the precipitation amount's rain cloud).
+     * @param {string} code The slot's item.
+     * @returns {boolean}
+     */
+    function weatherIcon(code) {
+        if (code === 'condition' || code === 'city') { return true; }
+        var item = catalog.byCode(code);
+        return Boolean(item) && item.icon >= catalog.ICONS.COND_SUN && item.icon <= catalog.ICONS.COND_WIND;
+    }
+
+    // Today's high and low's marks (the catalog's MARK_HIGH and MARK_LOW): the watch draws a
+    // triangle in each one's place, pointing up before the high and down before the low, as flat
+    // as these, a third of the digits' height (status_text_marks.h).
+    var MARK_PATHS = {};
+    MARK_PATHS[catalog.MARK_HIGH] = 'M4.5 0 9 5H0z';
+    MARK_PATHS[catalog.MARK_LOW] = 'M0 0h9L4.5 5z';
+
+    /**
+     * A slot's text as HTML: escaped, with its marks drawn as the watch draws them (MARK_PATHS).
+     * @param {string} text The text the watch shows.
+     * @returns {string} HTML.
+     */
+    function textHtml(text) {
+        var out = '', run = '', i, ch;
+        for (i = 0; i < text.length; i++) {
+            ch = text.charAt(i);
+            if (Object.prototype.hasOwnProperty.call(MARK_PATHS, ch)) {
+                out += esc(run) + '<svg class="sbp-mk" viewBox="0 0 9 5" aria-hidden="true"><path d="' + MARK_PATHS[ch]
+                    + '"></path></svg>';
+                run = '';
+            } else {
+                run += ch;
+            }
+        }
+        return out + esc(run);
+    }
+
+    /**
      * One slot of a row, as the watch prints it: its icon, its text and the wind arrow; an
      * empty slot is blank, as on the watch.
      * @param {{pos: string, key: string, code: string, text: string, arrow: boolean}} c The
@@ -430,12 +598,13 @@
     function slotCell(c) {
         // (c.text is the text the watch shows: watchSlots swapped in the short forms.)
         var arrow = c.arrow ? '<span class="sbp-arr" aria-hidden="true">↗</span>' : '';
-        // The weather icons (the condition's, the city's) are detailed: a size up from the
-        // other glyphs, so they read as well beside their text.
-        var wx = c.code === 'condition' || c.code === 'city';
+        // The weather icons (the condition's, the city's, and the condition's rain cloud the
+        // precipitation amount draws) are detailed: a size up from the other glyphs, so they read
+        // as well beside their text.
+        var wx = weatherIcon(c.code);
         var lead = c.icon ? '<span class="sbp-ico' + (wx ? ' sbp-wx' : '') + '" aria-hidden="true">' + c.icon
             + '</span>' : '';
-        var body = c.code === 'empty' ? '' : lead + esc(c.text) + arrow;
+        var body = c.code === 'empty' ? '' : lead + textHtml(c.text) + arrow;
         return '<span class="sbp-v sbp-' + c.pos + '">' + body + '</span>';
     }
 
@@ -556,6 +725,9 @@
         + '.sbp-ico svg{display:block;width:100%;height:100%}'
         + '.sbp-ico.sbp-wx{width:16px;height:16px;margin-right:3px;vertical-align:-3px}'
         + '.sbp-arr{margin-left:1px}'
+        // Today's high and low's triangles: their middle on the digits' (the cap's centre, about
+        // .36em up), a blank column's worth each side.
+        + '.sbp-mk{display:inline-block;width:.5em;height:.28em;margin:0 .07em;vertical-align:.22em;fill:currentColor}'
         // One bar's picture (barPicture): its own rounded strip, no name column; large in its
         // dialog; dimmed while no screen shows it.
         + '.sbp.one{margin:0;padding:0 10px;border-radius:9px}'
@@ -581,7 +753,7 @@
     if (PConf && PConf.blocks) { PConf.blocks.register('statusBarsPreview', statusBarsPreview); }
     var api = {statusBarsPreview: statusBarsPreview, barPicture: barPicture, sample: sample, arrowDue: arrowDue,
         arrowShown: arrowShown, calendarShown: calendarShown, barCodes: barCodes, barSlots: barSlots,
-        slotIcon: slotIcon, drawsBatteryGlyph: drawsBatteryGlyph, SLOT_DRAWINGS: SLOT_DRAWINGS};
+        swapForm: swapForm, slotIcon: slotIcon, drawsBatteryGlyph: drawsBatteryGlyph};
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     // The page: the Watchface tab's watch reads the slots too (preview-watch.js).
     if (typeof window !== 'undefined') { window.PreviewStatusBars = api; }

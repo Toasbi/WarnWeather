@@ -134,25 +134,37 @@ function hourCondition(e) {
 }
 
 /**
+ * The relative humidity of a Brightsky record, in percent: an observation's, or a
+ * forecast record's, which MOSMIX leaves null on every hour (hourFeels).
+ *
+ * @param {Object} e Brightsky weather record.
+ * @returns {?number} The humidity, or null when the record has none.
+ */
+function humidityOf(e) {
+    return typeof e.relative_humidity === 'number' ? e.relative_humidity : null;
+}
+
+/**
  * The current conditions read off the current hour's forecast record, for a
  * place with no observing station within MAX_DIST_METERS (withDwdCurrent): the
  * temperature, feels-like (hourFeels) and bearing (hourBearing) the hourly
  * series read from slot 0's own record, so the current values match the graph's
- * first slot. Its weather condition is the forecast's, as for an observation that
- * names none (mapForecast).
+ * first slot, and its humidity, which MOSMIX leaves out. Its weather condition is
+ * the forecast's, as for an observation that names none (mapForecast).
  *
  * @param {Object} e Brightsky hourly weather record (slot 0's own).
  * @param {boolean} fetchFeels options.fetchFeels: the Steadman arithmetic runs
  *   only when the feels-like is wanted (mapForecast's compute-skip).
- * @returns {{tempF: number, feelsF: ?number, bearing: (number|null), condition: null}}
- *   Shaped like withDwdCurrent's observation.
+ * @returns {{tempF: number, feelsF: ?number, bearing: (number|null), condition: null,
+ *   humidity: ?number}} Shaped like withDwdCurrent's observation.
  */
 function currentFromHour(e, fetchFeels) {
     return {
         tempF: celsiusToFahrenheit(e.temperature),
         feelsF: fetchFeels ? hourFeels(e) : null,
         bearing: hourBearing(e),
-        condition: null
+        condition: null,
+        humidity: humidityOf(e)
     };
 }
 
@@ -297,8 +309,9 @@ function slotRecords(hourly, byEpoch, startEpoch, count) {
  *
  * @param {Object} provider The DWD provider (reads options).
  * @param {Object[]} hourly Brightsky `weather` records, ascending (non-empty).
- * @param {?{tempF: number, feelsF: ?number, bearing: ?number, condition: ?string}} observed
- *   The observation (withDwdCurrent), or null when no station is near enough.
+ * @param {?{tempF: number, feelsF: ?number, bearing: ?number, condition: ?string,
+ *   humidity: ?number}} observed The observation (withDwdCurrent), or null when no station
+ *   is near enough.
  * @returns {Object} The mapped forecast.
  */
 function mapForecast(provider, hourly, observed) {
@@ -329,7 +342,11 @@ function mapForecast(provider, hourly, observed) {
     var current = observed || currentFromHour(slots[0], fetchFeels);
     var mapped = {
         tempTrend: slots.map(function(e) { return celsiusToFahrenheit(e.temperature); }),
-        precipTrend: following.map(function(e) { return e ? e.precipitation_probability / 100 : 0; }),
+        // An hour Brightsky names no chance for is null, as Met.no's: the graph draws it as 0
+        // (buildPayload).
+        precipTrend: following.map(function(e) {
+            return e && typeof e.precipitation_probability === 'number' ? e.precipitation_probability / 100 : null;
+        }),
         rainTrend: following.map(function(e) { return e ? e.precipitation : 0; }),
         windTrend: slots.map(function(e) { return e.wind_speed || 0; }), // Brightsky wind_speed is km/h
         gustTrend: following.map(function(e) { return (e && e.wind_gust_speed) || 0; }), // Brightsky wind_gust_speed is km/h
@@ -344,6 +361,8 @@ function mapForecast(provider, hourly, observed) {
         currentFeels: fetchFeels ? current.feelsF : null,
         startTime: startEpoch,
         currentTemp: current.tempF,
+        // The observation's relative humidity, %; none without a station near (MOSMIX).
+        currentHumidity: current.humidity,
         // The observation's; where it names none (no station near, or a station whose
         // record has neither icon nor condition), the forecast's for the hour now: the
         // record an hour on, which covers it, where slot 0's rain comes from too.
@@ -424,7 +443,7 @@ DwdProvider.prototype.withDwdForecast = function(lat, lon, callback, onFailure) 
 
 /**
  * Brightsky's latest observation near the place (/current_weather): its
- * temperature, feels-like, wind bearing and weather condition. A 404 is
+ * temperature, feels-like, wind bearing, weather condition and humidity. A 404 is
  * Brightsky finding no station within MAX_DIST_METERS (far from Germany, where
  * /weather still has a MOSMIX forecast): that calls back null, and the update
  * goes on with the current hour's forecast in its place (mapForecast). Every
@@ -433,9 +452,10 @@ DwdProvider.prototype.withDwdForecast = function(lat, lon, callback, onFailure) 
  *
  * @param {number} lat Latitude.
  * @param {number} lon Longitude.
- * @param {function(?{tempF: number, feelsF: ?number, bearing: ?number, condition: ?string})} callback
- *   Receives the observation (°F; feels-like °F or null; bearing in [0, 360) or
- *   null; a condition.js id or null), or null when no station is near enough.
+ * @param {function(?{tempF: number, feelsF: ?number, bearing: ?number, condition: ?string,
+ *   humidity: ?number})} callback Receives the observation (°F; feels-like °F or null;
+ *   bearing in [0, 360) or null; a condition.js id or null; relative humidity % or null),
+ *   or null when no station is near enough.
  * @param {Function} onFailure Receives a failure() object.
  * @returns {void}
  */
@@ -454,7 +474,8 @@ DwdProvider.prototype.withDwdCurrent = function(lat, lon, callback, onFailure) {
                 tempF: celsiusToFahrenheit(current.temperature),
                 feelsF: currentFeelsFrom(current),
                 bearing: currentBearingFrom(current),
-                condition: currentConditionFrom(current)
+                condition: currentConditionFrom(current),
+                humidity: humidityOf(current)
             };
         }
         catch (ex) {

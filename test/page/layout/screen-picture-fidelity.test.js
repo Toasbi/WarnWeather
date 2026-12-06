@@ -226,3 +226,61 @@ test('emery\'s forecast band: its labels in Gothic 24 and 18 with Larger graph f
   assert.deepEqual(sizes({}), [18, 24], 'the default: larger');
   assert.deepEqual(sizes({ largeGraphFont: false }), [14, 18]);
 });
+
+/**
+ * The forecast band of a picture of a fresh install's Default screen (compact calendar), and its
+ * hi and lo numbers as their <text> elements read: the numbers in the label font's size (the
+ * hour labels are a size smaller).
+ * @param {string} platform Platform name.
+ * @param {number} size The label font's size.
+ * @param {Object} over Settings over the hydrated defaults.
+ * @returns {{band: {u: number, x: number, w: number, inner: string},
+ *     numbers: Array<{x: number, y: number, size: number, weight: number, fill: string, s: string}>}}
+ */
+function hiLo(platform, size, over) {
+  const band = forecastBand(picture(platform, Object.assign({ layoutPreset: 'compactCal' }, over)));
+  const numbers = (band.inner.match(/<text [^>]*>-?\d+<\/text>/g) || []).map(text).filter((t) => t.size === size);
+  return { band: band, numbers: numbers };
+}
+
+test('Bold values prints the forecast band\'s high and low bold, their strip as wide as they need', () => {
+  // forecast_layer.c numbers_font: the label font's bold face, on every watch whose settings
+  // page offers Bold values; the strip their widths in it and 2 more, 15 at least, from the
+  // screen's edge or emery's pad, and the plot's left edge 2 px past it (emery's numbers On
+  // axis: a new install draws them On graph).
+  const AXIS = { forecastAxisNumbers: 'axis' };
+  const CASES = [['basalt', 18, 0, {}], ['diorite', 18, 0, {}], ['flint', 18, 0, {}],
+    ['emery', 24, 2, AXIS], ['emery', 18, 2, Object.assign({ largeGraphFont: false }, AXIS)]];
+  CASES.forEach(([platform, size, pad, over]) => {
+    const at = platform + ' ' + size;
+    /**
+     * The strip a picture draws, held to its numbers in one face.
+     * @param {boolean} bold Bold values.
+     * @returns {number} The strip's width in watch px.
+     */
+    const strip = (bold) => {
+      const got = hiLo(platform, size, Object.assign({ statusBoldAll: bold }, over));
+      assert.equal(got.numbers.length, 2, at + ' ' + bold + ': the hi and the lo');
+      got.numbers.forEach((t) => assert.equal(t.weight, bold ? 700 : 400, at + ' ' + bold + ': the face'));
+      const w = Math.max(15, Math.max.apply(null, got.numbers.map((t) => WT.width(size, bold, t.s))) + 2);
+      got.numbers.forEach((t) => assert.equal(t.x + WT.width(size, bold, t.s), pad + w,
+        at + ' ' + bold + ' ' + t.s + ': right against the strip'));
+      const left = '<rect x="' + (pad + w + 2) * got.band.u + '" y="0" width="' + got.band.u + '" ';
+      assert.ok(got.band.inner.indexOf(left) !== -1, at + ' ' + bold + ': the plot\'s left edge past the strip');
+      return w;
+    };
+    assert.ok(strip(true) > strip(false), at + ': the bold digits widen the strip');
+  });
+  // emery's numbers On graph: each number and its outline bold too.
+  const onGraph = hiLo('emery', 24, { statusBoldAll: true, forecastAxisNumbers: 'graph' }).numbers;
+  assert.ok(onGraph.length >= 2, 'the numbers and their outlines');
+  onGraph.forEach((t) => assert.equal(t.weight, 700, 'On graph: bold'));
+  const onGraphOff = hiLo('emery', 24, { forecastAxisNumbers: 'graph' }).numbers;
+  assert.equal(onGraphOff.length, onGraph.length);
+  onGraphOff.forEach((t) => assert.equal(t.weight, 400, 'On graph off: regular'));
+  // aplite's settings page has no Bold values and its watch keeps the label font, whatever is
+  // stored.
+  const aplite = hiLo('aplite', 18, { statusBoldAll: true }).numbers;
+  assert.equal(aplite.length, 2);
+  aplite.forEach((t) => assert.equal(t.weight, 400, 'aplite: regular'));
+});

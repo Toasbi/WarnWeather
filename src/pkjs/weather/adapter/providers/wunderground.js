@@ -266,7 +266,7 @@ WundergroundProvider.prototype.withApiKey = function(callback, onFailure) {
                 }
 
                 localStorage.setItem(KEYS.WU_API_KEY, apiKey);
-                console.log('Fetched Weather Underground API key: ' + apiKey);
+                console.log('Fetched the Weather Underground API key');
                 callback(apiKey, true);
             },
             function(error) {

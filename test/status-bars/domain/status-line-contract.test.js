@@ -24,6 +24,7 @@ test('caps are in lockstep with status_line.h', () => {
   assert.equal(catalog.CAPS.EDGE_TEXT_MAX, cDefine('STATUS_TEXT_EDGE_MAX'));
   assert.equal(catalog.CAPS.MID_TEXT_MAX, cDefine('STATUS_TEXT_MID_MAX'));
   assert.equal(catalog.CAPS.EDGE_COND_TEXT_MAX, cDefine('STATUS_TEXT_EDGE_COND_MAX'));
+  assert.equal(catalog.CAPS.ALT_TEXT_MAX, cDefine('STATUS_TEXT_ALT_MAX'));
 });
 
 test('slot kinds are in lockstep with status_line.h', () => {
@@ -38,6 +39,7 @@ test('slot kinds are in lockstep with status_line.h', () => {
   assert.equal(catalog.KINDS.LIVE_DISTANCE_MI, cEnum('SLOT_LIVE_DISTANCE_MI'));
   assert.equal(catalog.KINDS.LIVE_BATTERY, cEnum('SLOT_LIVE_BATTERY'));
   assert.equal(catalog.KINDS.LIVE_BATTERY_PCT, cEnum('SLOT_LIVE_BATTERY_PCT'));
+  assert.equal(catalog.KINDS.PLUGIN_TEXT, cEnum('SLOT_PLUGIN_TEXT'));
 });
 
 test('the kinds whose slot carries text are in lockstep with status_slot_kind_has_text', () => {
@@ -53,7 +55,8 @@ test('the kinds whose slot carries text are in lockstep with status_slot_kind_ha
     const kind = catalog.KINDS[name];
     assert.equal(catalog.kindHasText(kind), named.indexOf(kind) !== -1, name);
   });
-  assert.deepEqual(named.slice().sort((a, b) => a - b), [catalog.KINDS.TEXT, catalog.KINDS.LIVE_BATTERY_PCT]);
+  assert.deepEqual(named.slice().sort((a, b) => a - b),
+    [catalog.KINDS.TEXT, catalog.KINDS.LIVE_BATTERY_PCT, catalog.KINDS.PLUGIN_TEXT]);
 });
 
 test('icon ids are in lockstep with status_line.h', () => {
@@ -89,16 +92,51 @@ test('icon ids are in lockstep with status_line.h', () => {
   assert.equal(catalog.ICONS.DRAWN_BATTERY, cEnum('STATUS_ICON_DRAWN_BATTERY'));
   // The Plugin value slot: text-only like PRESSURE.
   assert.equal(catalog.ICONS.PLUGIN_TEXT, cEnum('STATUS_ICON_PLUGIN_TEXT'));
-  // Every id the phone names, the C enum names: the watch drops a line with an id past its
-  // STATUS_ICON_MAX, so an id added on one side only would blank the whole bar.
-  const cIds = [];
-  header.replace(/STATUS_ICON_[A-Z_]+\s*=\s*(\d+)/g, (m, id) => { cIds.push(Number(id)); return m; });
+  // Every id the phone names, under the C enum's name for it: the watch drops a line with an id
+  // past its STATUS_ICON_MAX, so an id added on one side only would blank the whole bar, and the
+  // settings page finds an id's drawings by that name (pixel-icon.js keyOfIcon).
   Object.keys(catalog.ICONS).forEach((name) => {
-    assert.ok(cIds.indexOf(catalog.ICONS[name]) !== -1, name + ' has a C enumerator');
+    assert.equal(catalog.ICONS[name], cEnum('STATUS_ICON_' + name), name + ' is STATUS_ICON_' + name);
   });
   assert.equal(Math.max.apply(null, Object.keys(catalog.ICONS).map((k) => catalog.ICONS[k])),
-    cEnum('STATUS_ICON_PLUGIN_TEXT'), 'the highest id is the last appended');
-  assert.match(header, /#define\s+STATUS_ICON_MAX\s+STATUS_ICON_PLUGIN_TEXT\b/, 'STATUS_ICON_MAX is the last id');
+    cEnum('STATUS_ICON_DRAWN_SUNSET'), 'the highest id is the last appended');
+  assert.match(header, /#define\s+STATUS_ICON_MAX\s+STATUS_ICON_DRAWN_SUNSET\b/, 'STATUS_ICON_MAX is the last id');
+});
+
+// Appended at 64, past the room kept for the Plugin value's icons: the sun and moon slots' ids,
+// each the same number on both sides, each loading its drawing but the Moon phase's Text look.
+test('the sun and moon icons are ids 64 to 75 on both sides of the wire, each drawn but the text look', () => {
+  const gen = require('../../../scripts/pixel-icons/gen_watch_icons.js');
+  const names = ['MOON_NEW', 'MOON_WAX_CRES', 'MOON_FIRST_QTR', 'MOON_WAX_GIB', 'MOON_FULL', 'MOON_WAN_GIB',
+    'MOON_LAST_QTR', 'MOON_WAN_CRES', 'MOON_TEXT', 'DAWN', 'DUSK', 'DAY_LENGTH'];
+  const drawn = { MOON_TEXT: null, DAY_LENGTH: 'SUN' };
+  names.forEach((name, i) => {
+    assert.equal(cEnum('STATUS_ICON_' + name), 64 + i, name + ' in the C enum');
+    assert.equal(catalog.ICONS[name], 64 + i, name + ' on the phone');
+    const key = name in drawn ? drawn[name] : name;
+    const keys = Object.keys(gen.ICON_IDS).filter((k) => gen.ICON_IDS[k].indexOf('STATUS_ICON_' + name) !== -1);
+    assert.deepEqual(keys, key ? [key] : [], name + (key ? ' draws ' + key : ' draws nothing'));
+  });
+  // Nothing between the Plugin value's last icon and the sky's first.
+  Object.keys(catalog.ICONS).forEach((k) => {
+    assert.ok(catalog.ICONS[k] <= 53 || catalog.ICONS[k] >= 64, k + ' is outside the kept ids');
+  });
+});
+
+// Appended after the Plugin value's text-only id: the icons its dialog offers, each the same
+// number on both sides, each loading a drawing (Bluetooth, Phone and Calendar the watch's own).
+// The countdowns' icons follow the Tide's, from 46, in the room kept for them.
+test('the Plugin value icons are ids 36 to 53 on both sides of the wire, each with a drawing', () => {
+  const gen = require('../../../scripts/pixel-icons/gen_watch_icons.js');
+  const names = ['SWITCH', 'SWITCH_OFF', 'WIFI', 'WIFI_OFF', 'BT', 'BT_OFF', 'PLUG', 'PHONE', 'CALENDAR', 'TIDE',
+    'TIMER', 'TIMER_PAUSED', 'POMODORO', 'FLAG', 'PLANE', 'TRAIN', 'BALL', 'PARCEL'];
+  const drawn = { BT: 'BT', BT_OFF: 'BT_OFF', PHONE: 'PHONE_BATTERY', CALENDAR: 'COUNTDOWN' };
+  names.forEach((name, i) => {
+    assert.equal(cEnum('STATUS_ICON_PV_' + name), 36 + i, name + ' in the C enum');
+    assert.equal(catalog.ICONS['PV_' + name], 36 + i, name + ' on the phone');
+    const key = drawn[name] || name;
+    assert.ok((gen.ICON_IDS[key] || []).indexOf('STATUS_ICON_PV_' + name) !== -1, name + ' draws ' + key);
+  });
 });
 
 // Appended after the drawn battery: a text-only id, so no drawing exists for it.
@@ -186,6 +224,54 @@ test('the city glyph bit is in lockstep with STATUS_ICON_CITY_GLYPH', () => {
   assert.equal(catalog.CITY_GLYPH, parseInt(m[1], 16));
 });
 
+// A text slot's Icon pick rides its kind byte (status_line.h STATUS_KIND_DRAWN): the bit sits above
+// every kind, and the bits below it hold every id, so the watch reads the flagged byte back as
+// SLOT_TEXT and the drawing's id. The watch's walk decodes it only where wscript defines
+// WW_SLOT_ICONS, which status_row.c needs.
+test('the drawn bit is in lockstep with STATUS_KIND_DRAWN, above every kind and every id', () => {
+  const m = header.match(/#define\s+STATUS_KIND_DRAWN\s+0x([0-9A-Fa-f]+)u?/);
+  assert.ok(m, 'STATUS_KIND_DRAWN missing from status_line.h');
+  assert.equal(catalog.KIND_DRAWN, parseInt(m[1], 16));
+  const kinds = Object.keys(catalog.KINDS).map((k) => catalog.KINDS[k]);
+  const ids = Object.keys(catalog.ICONS).map((k) => catalog.ICONS[k]);
+  assert.ok(Math.max.apply(null, kinds) < catalog.KIND_DRAWN, 'above every kind');
+  assert.ok(Math.max.apply(null, ids) < catalog.KIND_DRAWN, 'every id fits below it');
+  assert.equal(catalog.KIND_DRAWN & (catalog.KIND_DRAWN - 1), 0, 'one bit');
+  const walk = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', 'src', 'c', 'appendix', 'status_line.c'), 'utf8');
+  assert.match(walk, /#if defined\(WW_SLOT_ICONS\)[\s\S]*?kind & STATUS_KIND_DRAWN[\s\S]*?kind = SLOT_TEXT;[\s\S]*?#endif/,
+    'the walk reads the bit back as a text slot, behind WW_SLOT_ICONS');
+  const row = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', 'src', 'c', 'layers', 'status_row.c'), 'utf8');
+  assert.match(row, /#if !defined\(WW_ON_DEMAND\)[^\n]*!defined\(WW_SLOT_ICONS\)\n#error/,
+    'status_row.c stops the build without it');
+});
+
+// Today's high and low's marks, where the watch draws its triangles (status_text_marks.h): the
+// same bytes on both sides, and none another slot's text carries for its own below 0x20.
+test('the high and low\'s marks are in lockstep with status_line.h, clear of every other mark', () => {
+  const hexDefine = (text, name) => {
+    const m = text.match(new RegExp('#define\\s+' + name + '\\s+(0x[0-9A-Fa-f]+)'));
+    assert.ok(m, name + ' missing');
+    return Number(m[1]);
+  };
+  assert.equal(catalog.MARK_HIGH.length, 1);
+  assert.equal(catalog.MARK_LOW.length, 1);
+  assert.equal(catalog.MARK_HIGH.charCodeAt(0), hexDefine(header, 'STATUS_TEXT_MARK_HIGH'));
+  assert.equal(catalog.MARK_LOW.charCodeAt(0), hexDefine(header, 'STATUS_TEXT_MARK_LOW'));
+  assert.deepEqual([catalog.MARK_HIGH, catalog.MARK_LOW], ['\u0011', '\u0012']);
+  const direction = fs.readFileSync(
+    path.join(__dirname, '..', '..', '..', 'src', 'c', 'layers', 'status_row_direction.h'), 'utf8');
+  const windMax = hexDefine(direction, 'STATUS_DIR_SENTINEL_MAX');
+  const battery = require('../../../src/pkjs/status-bars/domain/battery-days.js');
+  [catalog.MARK_HIGH, catalog.MARK_LOW].forEach((mark) => {
+    const byte = mark.charCodeAt(0);
+    assert.ok(byte > windMax && byte < 0x1B, 'past the wind sentinel, before the time marks: ' + byte);
+    assert.notEqual(mark, catalog.ALT_SEP);
+    assert.notEqual(mark, battery.PCT_MARK);
+  });
+});
+
 test('STATUS_ICON_MAX names the highest icon id in the enum', () => {
   const ids = [...header.matchAll(/(STATUS_ICON_[A-Z_]+)\s*=\s*(\d+)/g)]
     .map(m => ({ name: m[1], value: Number(m[2]) }));
@@ -198,13 +284,14 @@ test('STATUS_ICON_MAX names the highest icon id in the enum', () => {
 
 // The phone battery is phone-baked TEXT (kind 1), NOT a new SLOT_LIVE_* kind —
 // that is the whole reason it costs zero watch-side plumbing and zero aplite
-// bytes. A new kind would need a walk_slot arm, a persist path and a lean-twin
-// port; pin that the ceiling did not move.
-test('STATUS_SLOT_KIND_MAX is unchanged — the phone battery adds no slot kind', () => {
+// bytes. The Plugin value's kind (11) is the one kind past the watch battery's: the
+// phone never sends it to aplite, whose lean twin has no arm for it. Pin the ceiling.
+test('STATUS_SLOT_KIND_MAX is the Plugin value\'s kind — the phone battery adds no slot kind', () => {
   const m = header.match(/#define\s+STATUS_SLOT_KIND_MAX\s+(SLOT_[A-Z_]+)/);
   assert.ok(m, 'STATUS_SLOT_KIND_MAX missing from status_line.h');
-  assert.equal(m[1], 'SLOT_LIVE_BATTERY_PCT', 'the phone battery must not add a slot kind');
+  assert.equal(m[1], 'SLOT_PLUGIN_TEXT', 'the highest kind is the Plugin value\'s');
   assert.equal(cEnum('SLOT_LIVE_BATTERY_PCT'), 10);
+  assert.equal(cEnum('SLOT_PLUGIN_TEXT'), 11);
   // The JS mirror agrees: no catalog kind exceeds the C ceiling.
   const kinds = Object.keys(catalog.KINDS).map(k => catalog.KINDS[k]);
   assert.equal(Math.max.apply(null, kinds), cEnum(m[1]),

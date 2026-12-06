@@ -311,11 +311,12 @@ function hourlyTail(timeseries, anchor, hours) {
  * @param {number} nowEpoch Current time in epoch seconds.
  * @param {number} [hours] The window to map (hourly-window.js windowHours);
  *   FORECAST_HOURS when absent.
- * @returns {{tempTrend: number[], precipTrend: number[], rainTrend: number[],
+ * @returns {{tempTrend: number[], precipTrend: Array.<?number>, rainTrend: number[],
  *   windTrend: number[], gustTrend: number[], uvTrend: number[],
  *   pressureTrend: number[], feelsTrend: number[], dewTrend: Array.<?number>,
  *   windDirTrend: Array.<?number>, startTime: number, currentTemp: number,
- *   currentFeels: ?number, currentCondition: ?string}|null} Mapped
+ *   currentFeels: ?number, currentHumidity: ?number,
+ *   currentCondition: ?string}|null} Mapped
  *   fields, or null when the response is malformed or has fewer than
  *   FORECAST_HOURS hourly buckets at/after the current hour.
  */
@@ -395,8 +396,10 @@ function mapResponse(json, nowEpoch, hours) {
         // next_1_hours holds the mm falling in this 1-h bucket — i.e. mm/h.
         rainTrend.push((next1 && typeof next1.precipitation_amount === 'number')
             ? next1.precipitation_amount : 0);
+        // The chance comes only inside the Nordics: elsewhere null, which the graph draws as 0
+        // (forecast-model.js).
         precipTrend.push((next1 && typeof next1.probability_of_precipitation === 'number')
-            ? next1.probability_of_precipitation / 100 : 0);
+            ? next1.probability_of_precipitation / 100 : null);
     }
 
     return {
@@ -421,6 +424,9 @@ function mapResponse(json, nowEpoch, hours) {
         startTime: entryEpoch(timeseries[anchor]),
         currentTemp: celsiusToFahrenheit(timeseries[anchor].data.instant.details.air_temperature),
         currentFeels: currentFeels,
+        // The anchor bucket's relative humidity, % ("now", as for currentTemp); adoptMapped
+        // reads a missing one as none.
+        currentHumidity: timeseries[anchor].data.instant.details.relative_humidity,
         // The anchor bucket doubles as "now" here too: its next hour's symbol.
         currentCondition: entryCondition(timeseries[anchor])
     };

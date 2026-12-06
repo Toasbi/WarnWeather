@@ -55,6 +55,23 @@ module.exports = {
     // 3.3.0: the two watch battery items and the two phone battery items became one each,
     // with a Look (settings/domain/migrations/status-slots.js mergeBatterySlots).
     BATTERY_SLOTS_MERGE_MIGRATION_KEY: 'v3.3.0_battery_slots_merge_migration',
+    // 3.5.0: the Plugin value's one set of settings into each slot that holds it
+    // (settings/domain/migrations/status-slots.js movePluginValueIntoSlots).
+    PLUGIN_VALUE_SLOTS_MIGRATION_KEY: 'v3.5.0_plugin_value_slots_migration',
+    // 3.5.0 too: each Plugin value slot's settings onto its values and slot text
+    // (settings/domain/migrations/status-slots.js movePluginValueOntoValues). Named for 3.7.0,
+    // the release first planned for it: a marker keeps its name, since a renamed one runs again.
+    PLUGIN_VALUE_TEXT_MIGRATION_KEY: 'v3.7.0_plugin_value_text_migration',
+    // 3.5.0 too: a Plugin value slot whose values all come from one app WarnWeather gives a slot of
+    // its own moves to that slot (settings/domain/migrations/status-slots.js moveAppValuesIntoAppSlots).
+    APP_SLOTS_MIGRATION_KEY: 'v3.5.0_app_slots_migration',
+    // 3.5.0 too: a slot that holds the Chance of precipitation, the Cloud cover or the Next event is
+    // Empty (settings/domain/migrations/status-slots.js emptyRetiredSlots). The marker keeps the name
+    // it had while only the weather slots were retired: a renamed one runs again.
+    RETIRED_SLOTS_MIGRATION_KEY: 'v3.5.0_retired_weather_slots_migration',
+    // 3.5.0 too: Bold is one setting, Bold values; the Bold rows' own settings go
+    // (settings/domain/migrations/bold.js migrateToBoldAllValues).
+    BOLD_ALL_VALUES_MIGRATION_KEY: 'v3.5.0_bold_all_values_migration',
     FETCH_ATTEMPT_KEY: 'weather_fetch_attempt',
     LAST_FETCH_SUCCESS_KEY: 'lastFetchSuccess',
     LAST_FETCH_ATTEMPT_KEY: 'lastFetchAttempt',
@@ -81,6 +98,9 @@ module.exports = {
     LAST_SENT_SKY_KEY: 'lastSentSky',
     LAST_SENT_SLEEP_KEY: 'lastSentSleep',
     LAST_SENT_CLAY_KEY: 'lastSentClaySettings',
+    // The countdown entries last ACKed (outbox.js sendCountdowns): the countdown message's dedupe,
+    // forgotten while a send of them waits for its answer and when the watch's store is new.
+    LAST_SENT_COUNTDOWN_KEY: 'lastSentCountdowns',
     DEV_STATS_KEY: 'devStats',
     HOLIDAY_CACHE_PREFIX: 'holidays_',
     HOLIDAY_BACKOFF_PREFIX: 'holidaysBackoff_',
@@ -93,18 +113,30 @@ module.exports = {
     // The UV / wind / gust / AQI forecast for today's hours already begun, kept
     // across fetches, so each slot's day max (the Day max / Both modes) knows
     // whether today's peak is still ahead, running or behind
-    // (weather/domain/day-peaks.js). One record per metric.
+    // (weather/domain/day-peaks.js). One record per metric. The temperature's
+    // keeps the hours of today's high and low the same way.
     UV_DAY_RECORD_KEY: 'uvDayRecord',
     WIND_DAY_RECORD_KEY: 'windDayRecord',
     GUST_DAY_RECORD_KEY: 'gustDayRecord',
     AQI_DAY_RECORD_KEY: 'aqiDayRecord',
+    TEMP_DAY_RECORD_KEY: 'tempDayRecord',
     // The last good AQI reading ({scale, at: epoch ms, lat, lon, aqi}) — the AQI
     // slot's stand-in when a later lookup at the same place, in the same scale,
     // answers no reading (a WAQI '-' or no station, a timeout) within 2 h
     // (weather/adapter/air-quality.js). Stays on the phone.
     LAST_AQI_KEY: 'lastAqi',
+    // The last good pollen answer ({source, lat, lon, bands: {date: band}};
+    // weather/domain/pollen-days.js recordOf): today's and tomorrow's band stand in for a
+    // refresh that brings none, at the same place, from the same source
+    // (weather/adapter/pollen.js). Stays on the phone.
+    LAST_POLLEN_KEY: 'lastPollen',
     NEWS_CACHE_KEY: 'newsCache',
     NOTICES_KEY: 'notices',
+    // What the settings page's warnings list knows of each warning shown there
+    // (notices/adapter/warnings-store.js): {<id>: {since, seen, hidden, notice?}}, by the
+    // warning's id (notices/domain/warning-texts.js), never another app's names or values. A
+    // warning that no longer holds takes its entry with it.
+    WARNINGS_KEY: 'warnings',
     // The ids of the new-feature tips this install has seen (feature-tips-seen.js): a JSON
     // list. Absent until the first boot of a build with tips, which writes every id for a
     // fresh install and none for one from before.
@@ -145,16 +177,55 @@ module.exports = {
     // before estimate-reads.js says. Absent while the days are not wanted, so switching them on
     // reads at once.
     BATTERY_ESTIMATE_READ: 'batteryEstimateRead',
-    // The Plugin value slot's value as it was last heard ({source, reading: {short, number,
-    // unit, long}, at, validUntil}; plugin-value-source.js, plugin-value-reads.js valueOf), kept
-    // across PKJS restarts so a bake shows it at once. `source` names the plugin and the value
-    // it was read from; a value of another source is never shown.
+    // Each value a Plugin value slot shows, as it was last heard, by its source (the key of
+    // plugin-values.js sourceOf): {<source>: {source, reading: {short, time, number, unit, state,
+    // long}, at, validUntil}} (plugin-value-source.js, plugin-value-reads.js valueOf), kept
+    // across PKJS restarts so a bake shows it at once. A value's own `source` names the plugin
+    // and the value it was read from; a value of another source is never shown. An entry goes
+    // at a start or a save once no slot picks its source; a slot of a bar the watch is not sent
+    // keeps it, so the value shows at once when its bar is shown again.
+    PLUGIN_VALUES: 'pluginValues',
+    // When each of those values was last read, by its source: {<source>: {source, at, failures,
+    // validUntil, code?}} (plugin-reads.js recordOf, plugin-read-schedule.js), so neither a PKJS
+    // restart nor a settings save reads it again before plugin-value-reads.js says; `code` is why
+    // the last read brought nothing (NOT_LISTED, PERMISSION_DENIED, ...), which the settings
+    // page's warnings read (notices/domain/warnings.js). An entry goes with
+    // its value, and is forgotten with a new reading at a complication's place, or when the read
+    // under way stops as no slot shows the value any more (plugin-read-schedule.js stop), so the
+    // value is read at once.
+    PLUGIN_VALUE_READS: 'pluginValueReads',
+    // The instances the last read of each plugin's item a Plugin value slot picks brought, by the
+    // item (plugin-values.js itemKeyOf: 'plugin/category/item'): {<item>: [{id, name}]}
+    // (plugin-value-list.js instancesKept), for a value's screen, where a read asks
+    // for them (plugin-value-source.js readOf). Another app's data. An entry goes at a start or a
+    // save once no slot picks a value of its item.
+    PLUGIN_INSTANCES: 'pluginInstances',
+    // Where a Plugin value slot picks none of its source's instances (The first), the one its
+    // value was read from last, by its source: {<source>: <instance id>} (plugin-value-source.js
+    // heard). The slot reads that one while the plugin lists it, so a module that cannot measure
+    // right now shows --, never the next one's reading (plugin-reader.js firstOf). Another app's
+    // data. An entry goes at a start or a save once no slot picks its source.
+    PLUGIN_FIRSTS: 'pluginFirsts',
+    // What each countdown alert last heard of its plugin, by its kind (countdown-plugins.js):
+    // {<kind>: {source, at, validUntil, items: [{id, to, end, left, since, readings}]}}
+    // (countdown-reads.js heard, valueOf), so the watch is sent its entries again right after a
+    // PKJS start. Another app's data, never logged. An entry goes once its countdown is no
+    // longer kept (countdown-source.js keepKept).
+    COUNTDOWN_VALUES: 'countdownValues',
+    // When each countdown's plugin was last read, by its kind: {<kind>: {source, at, failures,
+    // validUntil, code?}} (plugin-reads.js recordOf, plugin-read-schedule.js), so a PKJS restart
+    // checks it only when its Check when says (countdown-reads.js nextCheckAt).
+    COUNTDOWN_READS: 'countdownReads',
+    // Until 3.5.0, when the item had one source for every slot: its value as last heard, and
+    // when it was last read. plugin-value-source.js moves them into the maps above at its start
+    // and removes them.
     PLUGIN_VALUE: 'pluginValue',
-    // When that value was last read ({source, at, failures, validUntil}; plugin-reads.js
-    // recordOf, plugin-read-schedule.js), so neither a PKJS restart nor a settings save reads it
-    // again before plugin-value-reads.js says. Absent while the slot is not wanted, and
-    // forgotten with a new source, so either reads at once.
     PLUGIN_VALUE_READ: 'pluginValueRead',
+    // The user's complications in the Pebble app as last heard ([{position, category, item,
+    // index, property}]; complication-list.js, complications.js), so the settings page lists
+    // them as it opens and the Plugin value slot reads its complication right after a PKJS
+    // start. Absent while the Pebble app has served none.
+    COMPLICATIONS: 'complications',
     // The re-bake snapshot: the handful of payload keys buildStatusLines reads,
     // plus the watchInfo its platform env is derived from, version-stamped as
     // one JSON blob. PKJS is torn down whenever the user leaves the watchface,

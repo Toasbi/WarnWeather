@@ -27,8 +27,8 @@ function segment(start, len, mm) {
 }
 const RAIN_EXACT = segment(3, 4, 1.5);
 const RAIN_AREA = segment(2, 6, 1.8);
-// Native DWD pollen display string (see POLLEN_DISPLAYS in weather/adapter/pollen.js) baked into
-// the segments that show the pollen status slot (theme-bwlight, status-3).
+// A pollen band (see BANDS in weather/domain/pollen-days.js) baked into
+// the segments that show the pollen status slot (theme-bwlight, status-3, status-4).
 const POLLEN_BAKED = '1-2';
 
 const PLATFORM_CAPS = {
@@ -87,7 +87,7 @@ function themeSegments() {
       { layoutPreset: THEME_PRESET[theme] },
     );
     if (theme === 'light' || theme === 'bw-light') { clay.colorTime = '#000000'; }
-    // bw-light's forecast-left slot is pollen (see THEME_SLOTS) — needs DWD, like status-3.
+    // bw-light shows the DWD radar, like status-3 and status-4; the other themes leave it off.
     if (theme === 'bw-light') { clay.radarProvider = 'dwd'; }
     segs.push({
       id: 'theme-' + (theme === 'bw-light' ? 'bwlight' : theme),
@@ -173,8 +173,8 @@ const STATUS_SEGMENTS = [
       statusForecastLeft: 'pollen', statusForecastMid: 'city', statusForecastRight: 'aqi',
       statusTopLeft: 'empty', statusTopRight: 'sleep',
       // All-bold showcase (mirrors showcase scene 3): the chapter's third frame
-      // shows every slot value bold via the Bold values master.
-      statusBoldAll: 'all' },
+      // shows every slot value bold via Bold values.
+      statusBoldAll: true },
     pollen: POLLEN_BAKED,
     variants: {
       emery:  { statusTopRight: 'hr' },
@@ -195,9 +195,9 @@ const STATUS_SEGMENTS = [
   { id: 'status-5', group: 'status', flicks: 0, platforms: 'basalt flint',
     clay: { layoutPreset: 'compactCal', theme: 'dark', timeFont: 'roboto', radarProvider: 'disabled', healthMode: 'status',
       statusTopLeft: 'distance', statusTopMid: 'empty', statusTopRight: 'steps',
-      // All slot values bold via the Bold values master (user call: the closing
+      // All slot values bold via Bold values (user call: the closing
       // status frame doubles as the bold showcase, like status-3).
-      statusBoldAll: 'all',
+      statusBoldAll: true,
       statusForecastRight: 'wind' },
     variants: {
       emery:  { statusTopLeft: 'uv',   statusTopMid: 'date', statusTopRight: 'steps', statusForecastRight: 'hr' },

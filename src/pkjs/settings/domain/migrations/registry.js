@@ -36,6 +36,7 @@ var lineStyles = require('./line-styles.js');
 var v124 = require('./v1_24.js');
 var alertDefaults = require('./alert-defaults.js');
 var screens = require('./screens.js');
+var bold = require('./bold.js');
 
 module.exports = [
     // 1.20.0. Marks on every boot that finds it unset, fresh installs included (see the
@@ -148,5 +149,41 @@ module.exports = [
     // battery's per slot. Asks for no send: the line bakes as it did. Reset-safe: no blob
     // saved after a reset can hold an old item, since the page no longer offers one.
     { key: KEYS.BATTERY_SLOTS_MERGE_MIGRATION_KEY, markOn: 'now', markOnReset: true,
-      run: statusSlots.mergeBatterySlots }
+      run: statusSlots.mergeBatterySlots },
+    // 3.5.0: the Plugin value's settings are each slot's own. Each slot holding the item takes
+    // the one set every such slot showed. Asks for no send: the lines bake as they did.
+    // Reset-safe: the blob a reset seeds holds no shared set, and the page no longer saves
+    // one. Before plugin-value-source.js init, which moves the value read for that set into
+    // the slots' own reads.
+    { key: KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: statusSlots.movePluginValueIntoSlots },
+    // 3.5.0 too: a Plugin value slot's values and slot text. Each slot that kept the settings before
+    // them takes its pick as its one value and its label as its words where it printed it (by the
+    // value the phone kept, ctx pluginValues), and each plugin the shortest Updates of its slots. After the move into slots above, which writes the slots'
+    // settings this one reads. Asks for no send: the lines bake as they did. Reset-safe: the blob a reset seeds
+    // holds none of the old settings, and the page no longer saves them.
+    { key: KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: statusSlots.movePluginValueOntoValues },
+    // 3.5.0 too: a Plugin value slot whose values all come from one app WarnWeather gives a slot of
+    // its own moves to that slot (the owner's Q4), keeping what it showed: its values, text, Look
+    // and icon, read as often. A calendar slot stays: the Calendar has no slot of its own. Tide's
+    // Updates goes: the Tide slot reads Tide every 6 hours, which no row sets. After the move onto
+    // values above, whose values it reads. Asks for no send: an app slot bakes as the Plugin value
+    // slot did. Reset-safe: the blob a reset seeds holds no Plugin value slot, and one the page
+    // saves before the next boot is the user's pick.
+    { key: KEYS.APP_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: statusSlots.moveAppValuesIntoAppSlots },
+    // 3.5.0 too: a slot that holds the Chance of precipitation, the Cloud cover or the Next event,
+    // which the release's test builds offered, is Empty. Asks for no send: the next bake packs it
+    // Empty. Reset-safe: the blob a reset seeds holds none of them, and the page no longer offers
+    // them. A test build that ran it before the Next event went keeps that code, which the bake packs
+    // Empty all the same and the page replaces with the slot's default once the slot's row shows.
+    { key: KEYS.RETIRED_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: statusSlots.emptyRetiredSlots },
+    // 3.5.0 too: Bold is one setting. The Bold card's All turns the Bold values switch on, anything else
+    // off, and every slot's, alert's and countdown's own Bold goes. Marks now though it can ask
+    // for a send (see clay-migrations.js on the scheduler). Reset-safe: the blob a reset seeds
+    // holds none of the old settings, and the page no longer saves them.
+    { key: KEYS.BOLD_ALL_VALUES_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: bold.migrateToBoldAllValues }
 ];

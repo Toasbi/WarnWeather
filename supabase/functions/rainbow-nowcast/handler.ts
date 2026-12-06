@@ -5,7 +5,7 @@ import { pickForecast } from "./payload.ts";
 import { RAINBOW_BASE } from "./upstream.ts";
 
 export const CACHE_TTL_MS = 5 * 60 * 1000;
-export const DEFAULT_MONTHLY_BUDGET = 5000;   // matches Rainbow's free tier
+export const DEFAULT_MONTHLY_BUDGET = 5000;   // Rainbow's free plan before Dec 2026 (10,000 since); RAINBOW_MONTHLY_BUDGET raises it
 export const DEFAULT_IP_HOURLY_CAP = 30;      // a real user fetches <=12/h; headroom for two devices + retries
 export const ECHO_TOLERANCE_DEG = 0.5;        // catches lon/lat transposition, tolerates grid snapping
 const SLOT_SECONDS = 300;

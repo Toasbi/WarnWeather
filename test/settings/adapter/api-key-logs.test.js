@@ -38,6 +38,83 @@ test('redactForLog masks each API key on a copy and leaves the blob alone', () =
   assert.equal('owmApiKey' in claySettings.redactForLog({ a: 1 }), false, 'absent keys stay absent');
 });
 
+test('redactForLog masks the instance each slot\'s Plugin value picks: another app\'s data', () => {
+  const claySettings = loadClaySettings();
+  const blob = { statusTopLeftPluginValueInstance: 'hue/room 3', statusTopLeftPluginValueId: 'home/room_lights/on',
+    statusBar6RightPluginValueInstance: '' };
+  assert.deepEqual(claySettings.redactForLog(blob), { statusTopLeftPluginValueInstance: '<set>',
+    statusTopLeftPluginValueId: 'home/room_lights/on', statusBar6RightPluginValueInstance: '' });
+  assert.equal(blob.statusTopLeftPluginValueInstance, 'hue/room 3', 'the real blob keeps the pick');
+});
+
+test('redactForLog masks each slot\'s Plugin value label: the user\'s own words', () => {
+  const claySettings = loadClaySettings();
+  const blob = { statusTopLeftPluginValueLabel: 'Living room', statusBar6RightPluginValueLabel: '',
+    statusTopLeftPluginValueLook: 'both' };
+  assert.deepEqual(claySettings.redactForLog(blob), { statusTopLeftPluginValueLabel: '<set>',
+    statusBar6RightPluginValueLabel: '', statusTopLeftPluginValueLook: 'both' });
+  assert.equal(blob.statusTopLeftPluginValueLabel, 'Living room', 'the real blob keeps the label');
+});
+
+test('redactForLog masks each slot\'s Plugin value values and slot text: another app\'s data, the user\'s words', () => {
+  const claySettings = loadClaySettings();
+  const values = '00000000-0000-0000-0001-000000000001!home/room_lights/on!=hue%2Froom%203=Kitchen';
+  const blob = { statusTopLeftPluginValueValues: values, statusTopLeftPluginValueText: 'Kitchen {1}',
+    statusBar6RightPluginValueValues: '', statusTopLeftPluginValueIcon: 'wifi' };
+  assert.deepEqual(claySettings.redactForLog(blob), { statusTopLeftPluginValueValues: '<set>',
+    statusTopLeftPluginValueText: '<set>', statusBar6RightPluginValueValues: '', statusTopLeftPluginValueIcon: 'wifi' });
+  assert.equal(blob.statusTopLeftPluginValueValues, values, 'the real blob keeps the values');
+});
+
+test('redactForLog masks an app slot\'s Exact item, kept in the slot\'s Plugin value values: another app\'s data', () => {
+  const claySettings = loadClaySettings();
+  const stocks = require('../../../src/pkjs/status-bars/domain/app-slots.js').STOCKS;
+  const values = stocks + '!finance/stock/ticker!=MSFT=Microsoft~' + stocks + '!finance/stock/price!=MSFT=Microsoft!!0';
+  const blob = { statusTopMid: 'stock', statusTopMidPluginValueValues: values, statusTopMidPluginValueText: '{1} {2}' };
+  const out = claySettings.redactForLog(blob);
+  assert.deepEqual(out, { statusTopMid: 'stock', statusTopMidPluginValueValues: '<set>',
+    statusTopMidPluginValueText: '<set>' });
+  assert.equal(JSON.stringify(out).indexOf('Microsoft'), -1, 'the stock\'s name never in the log');
+  assert.equal(blob.statusTopMidPluginValueValues, values, 'the real blob keeps the values');
+});
+
+test('redactForLog masks each countdown\'s text card: the user\'s words and what it reads', () => {
+  const claySettings = loadClaySettings();
+  const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+  const countdowns = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+  const blob = { countdownCalendarPluginValueText: 'Dentist in {1}',
+    countdownCalendarPluginValueValues: countdowns.storedPreset(plugins.kindOf('calendar')).values,
+    countdownFlightsPluginValueText: '', countdownCalendarPluginValueLook: 'both', countdownCalendar: '!top.1' };
+  assert.deepEqual(claySettings.redactForLog(blob), { countdownCalendarPluginValueText: '<set>',
+    countdownCalendarPluginValueValues: '<set>', countdownFlightsPluginValueText: '',
+    countdownCalendarPluginValueLook: 'both', countdownCalendar: '!top.1' });
+  assert.equal(blob.countdownCalendarPluginValueText, 'Dentist in {1}', 'the real blob keeps the text');
+  plugins.KINDS.forEach((kind) => {
+    const key = countdowns.keyOf(kind.id);
+    const out = claySettings.redactForLog({ [key + 'PluginValueText']: 'x', [key + 'PluginValueValues']: 'y' });
+    assert.deepEqual(out, { [key + 'PluginValueText']: '<set>', [key + 'PluginValueValues']: '<set>' }, kind.id);
+  });
+});
+
+test('redactForLog masks the plugins\' Updates: which other apps\' plugins the slots read', () => {
+  const claySettings = loadClaySettings();
+  const every = '6f1b8c2e-1d2a-4c3b-9e8f-0a1b2c3d4e5f=15~a4b3c2d1-0000-4000-8000-123456789abc=60';
+  const blob = { pluginValueEvery: every, statusTopLeftPluginValueLook: 'text' };
+  assert.deepEqual(claySettings.redactForLog(blob), { pluginValueEvery: '<set>', statusTopLeftPluginValueLook: 'text' });
+  assert.equal(blob.pluginValueEvery, every, 'the real blob keeps the Updates');
+});
+
+// 3.5.0's test builds had a Next event slot, gone before the release, whose Calendars row stored the
+// name of one of the user's calendars: a test build's settings keep it until their next Save.
+test('redactForLog masks the calendar a test build\'s Next event slots showed: the name the user gave it', () => {
+  const claySettings = loadClaySettings();
+  const blob = { nextEventCalendars: 'Therapy', nextEventWindow: 'today', statusTopMid: 'nextEvent' };
+  assert.deepEqual(claySettings.redactForLog(blob), { nextEventCalendars: '<set>', nextEventWindow: 'today',
+    statusTopMid: 'nextEvent' }, 'the rows of the app\'s own choices stay readable');
+  assert.deepEqual(claySettings.redactForLog({ nextEventCalendars: '' }), { nextEventCalendars: '' }, 'All: nothing to hide');
+  assert.equal(blob.nextEventCalendars, 'Therapy', 'the real blob keeps it');
+});
+
 test('redactForLog hides each place the user typed, as it does the keys', () => {
   const claySettings = loadClaySettings();
   const blob = { location: '52.55,13.40', savedLocation1: 'Some Street 1, Berlin', savedLocation2: '',

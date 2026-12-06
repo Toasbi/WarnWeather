@@ -59,7 +59,7 @@ const expected = (() => {
       return placed(s, 'aqi', wi) || shown(s, 'aqi', wi);
     },
     needsPollen(s, wi) {
-      if (!s || s.provider !== 'dwd') { return false; }
+      if (!s) { return false; }
       return placed(s, 'pollen', wi) || shown(s, 'pollen', wi);
     },
     dayPeakCodes(s, wi) {
@@ -94,7 +94,7 @@ const LINES = [
  */
 function slots(picks) {
   const out = {};
-  catalog.allSlotKeys().forEach((k) => { out[k] = 'empty'; });
+  catalog.everySlotKey().forEach((k) => { out[k] = 'empty'; });
   return Object.assign(out, picks);
 }
 const SLOTS = [

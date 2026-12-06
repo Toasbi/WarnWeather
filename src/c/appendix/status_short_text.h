@@ -38,18 +38,28 @@
 // turn rather than shrink to a bare day number ("2" reads as nothing; owner, 2026-10-02),
 // and a format with none shorter has no short form.
 //
+// On emery, Today's high and low brings one too, its high alone (status_text_marks.h
+// status_text_high_alt: "▲21|▼11" with "▲21"), which status_short_member gives as its last
+// member, not its first: after the steps the pair takes like the temperature's (its spaces, then
+// its last unit, status_short_step), so the pair keeps its low wherever those make the room. The
+// plain row takes the same family where a bar cuts the pair (status_row.c swap_in_short_forms,
+// through status_on_demand.c status_on_demand_step).
+//
 // Written for size — the app image comes out of the heap on every platform — so the
 // caller asks for one member at a time (status_short_member) and gets that one
 // computed, the transforms work in place, and the city finds its two rungs in one
 // pass over its words. NOT ON APLITE: the callers are On demand's
-// (layers/status_on_demand.c, behind WW_ON_DEMAND) and the host tests, so aplite never
-// compiles a body.
+// (layers/status_on_demand.c, behind WW_ON_DEMAND, which also hands the plain row its
+// status_short_step on emery) and the host tests, so aplite never compiles a body.
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include "status_line.h"
+#if defined(WW_HIGH_LOW)
+#include "status_text_marks.h"
+#endif
 
 // The elastic city's floor: this many code points, then the ellipsis.
 #define STATUS_SHORT_FLOOR_CPS 3
@@ -280,13 +290,23 @@ static inline bool status_short_floor(const char *full, char *out, size_t cap) {
 // step shortens a condition's name. The Watch battery glyph has one member, its text
 // unchanged and without its bolt lane, and only while it is not `charging`; in the Icon
 // + text look (status_slot_draws_battery) its one member is the glyph alone, which the
-// full form already measures without the empty lane. No family has more than
-// OD_VARIANTS - 1 members (on_demand.h), which
+// full form already measures without the empty lane. On emery, a text with Today's high and
+// low's marks takes the short form it brought, its high alone, last, after its steps. No family
+// has more than OD_VARIANTS - 1 members (on_demand.h), which
 // test/c/status_short_text_test.c holds every kind to.
 static inline uint8_t status_short_member(uint8_t kind, uint8_t icon, const char *full,
                                           const char *alt, bool suffix, bool charging,
                                           uint8_t v, char *out, size_t cap) {
     if (!full || !out || v == 0) { return 0; }
+#if defined(WW_HIGH_LOW)
+    // emery: the short form a text with Today's high and low's marks brought, its high alone
+    // (status_text_marks.h status_text_high_alt), is its last member, not its first.
+    const char *last = NULL;
+    if (status_text_has_mark(full)) {
+        last = alt;
+        alt = NULL;
+    }
+#endif
     uint8_t texts = 0;   // the text members before the glyph alone
     if (alt && alt[0] != '\0') {
         if (v == 1) { return sst_copy(out, cap, alt, strlen(alt)) ? SST_MEMBER : 0; }
@@ -311,9 +331,32 @@ static inline uint8_t status_short_member(uint8_t kind, uint8_t icon, const char
         for (int t = 0; t < SST_STEPS; t++) {
             if (sst_apply(kind, icon, t, out) && ++found == v) { return SST_MEMBER; }
         }
+#if defined(WW_HIGH_LOW)
+        // emery: then that high alone. It has no wind arrow to drop.
+        if (last && last[0] != '\0') {
+            return found + 1 == v && sst_copy(out, cap, last, strlen(last)) ? SST_MEMBER : 0;
+        }
+#endif
         return suffix && found + 1 == v ? (SST_MEMBER | SST_NO_SUFFIX) : 0;
     }
     if (v != texts + 1 || !sst_condition_glyph(kind, icon) || cap == 0) { return 0; }
     out[0] = '\0';
     return SST_MEMBER;
 }
+
+#if defined(WW_HIGH_LOW)
+// emery: the next step of the chain (sst_apply) that changes `s`, applied in place from step `*t`,
+// which it moves past that step; false where none is left. Today's high and low's members before
+// its high alone are these steps, one after another, as status_short_member gives them: the pair
+// without its spaces ("▲21° | ▼11°" -> "▲21°|▼11°"), then without its last unit too ("▲21°|▼11").
+// The plain row measures them, and shortens the slot's own text in place to the one it takes
+// (status_row.c swap_in_short_forms, through status_on_demand.c status_on_demand_step, which keeps
+// the image to one copy of sst_apply). LOCKSTEP: src/pkjs/status-bars/domain/status-pair.js
+// highLowSteps.
+static inline bool status_short_step(uint8_t kind, uint8_t icon, char *s, int *t) {
+    while (*t < SST_STEPS) {
+        if (sst_apply(kind, icon, (*t)++, s)) { return true; }
+    }
+    return false;
+}
+#endif

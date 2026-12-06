@@ -1,6 +1,7 @@
 // src/pkjs/status-bars/domain/slot-text.js — how a phone-baked status slot prints its numbers: the
 // per-kind unit (and whether it fits), the temperature slot's three modes, the day-max
-// kinds' text, the sun slot's clock, the countdown's days and the calendar week.
+// kinds' text, the sun slot's clock, the sun and moon slots' texts, a plugin's moment, the
+// countdown's days and the calendar week.
 // status-lines.js formats every slot through it, and the settings page loads it too
 // (window.SlotText), so the Status bars tab's preview prints a sample exactly the
 // way the bake prints the real reading.
@@ -146,6 +147,55 @@
     }
 
     /**
+     * Today's high and low (the Today's high and low slot): the high after the mark the watch
+     * draws as a triangle pointing up, the low after the one it draws pointing down
+     * (catalog.MARK_HIGH and MARK_LOW), joined by the slot's separator, the bar by default
+     * (status-pair.js formatHighLow, which narrows a pair too long for the slot). The degree is
+     * the slot's own Show unit toggle (highLowSlotUnit, off by default like the Temperature's)
+     * and goes on both values ('▲21°|▼11°') where the pair fits: in the middle slot only.
+     * Tomorrow's pair (`nextDay`: a bake that shows until after midnight, status-lines.js
+     * highLowPair) takes the day-max slots' default next-day mark, '»▲18|▼6'.
+     * The phone bakes no short form after it: most pairs are longer than the watch keeps one
+     * whole (CAPS.ALT_TEXT_MAX). The watch reads the pair's own off it, its high alone ('▲21',
+     * status_text_marks.h status_text_high_alt; status-pair.js highAloneForm), and where its bar
+     * leaves the pair too little room shows the widest of its steps the room holds (without its
+     * spaces, then without the low's unit too: status-pair.js highLowSteps), else that high alone;
+     * On demand takes it as the pair's last member.
+     * @param {string} high The formatted high (formatTemp).
+     * @param {string} low The formatted low (formatTemp).
+     * @param {Object} settings Clay settings blob (highLowSlotUnit and the separator's keys).
+     * @param {number} [cap] The slot's byte cap; defaults to the narrow edge cap.
+     * @param {boolean} [nextDay] Whether the pair is tomorrow's.
+     * @returns {string} e.g. '▲21|▼11', '▲-12▼-20', '»▲18°|▼6°' (the marks as their bytes)
+     */
+    function highLowText(high, low, settings, cap, nextDay) {
+        var s = settings || {};
+        return statusPair.formatHighLow(high, low, s, cap, unitEnabled(s, 'highLowSlotUnit') ? DEGREE : '', nextDay);
+    }
+
+    /**
+     * A percentage slot's text (Humidity, Phone battery): the whole number and its '%', which says
+     * what the number is. At most '100%', 4 bytes, so it fits every slot.
+     * @param {number} v The percentage.
+     * @returns {string} e.g. '83%'
+     */
+    function percentText(v) {
+        return String(Math.round(v)) + '%';
+    }
+
+    /**
+     * The Precipitation amount slot's text: this hour's millimetres to a tenth, and 'mm', which
+     * says what the number beside the rain cloud is (the app has no precipitation unit).
+     * Glued to the number like '12kph' and '1013hPa'. At most '25.5mm' (the byte's cap), 6 bytes.
+     * @param {number} tenths Tenths of a millimetre (a RAIN_TREND_UINT8 byte).
+     * @returns {string} e.g. '1.2mm', '0mm' for none
+     */
+    function rainAmountText(tenths) {
+        var t = Math.round(tenths);
+        return (t === 0 ? '0' : (t / 10).toFixed(1)) + 'mm';
+    }
+
+    /**
      * A day-max slot's text (UV, wind, gusts, AQI) for the numbers wire-units'
      * dayMaxShown picked: the reading, the peak or the pair (status-pair.js
      * formatPeak), or the pair a merged weather alert made, then the kind's unit when
@@ -199,6 +249,246 @@
         return hourText + ':' + pad2(m) + marker;
     }
 
+    /** The months as a date names them, three letters each ('24 Nov'), January first. */
+    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    /** The weekdays as a day is named, three letters each ('Sat'), Sunday first. */
+    var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    /** The days ahead a weekday names a day: tomorrow up to six days on (weekdayAhead). */
+    var WEEK_AHEAD = 6;
+
+    /**
+     * @param {number} deg A bearing in degrees, where the wind comes from (meteorological).
+     * @returns {string} Its compass point, one of N/NE/E/SE/S/SW/W/NW.
+     */
+    function compassPoint(deg) {
+        return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+    }
+
+    /**
+     * @param {number} day The day of the month. @param {number} month The month, 0 for January.
+     * @returns {string} The date as a moment's date names it: '24 Nov'.
+     */
+    function dateText(day, month) {
+        return day + ' ' + MONTHS[month];
+    }
+
+    /**
+     * @param {Date} from A local midnight. @param {Date} to Another.
+     * @returns {number} The whole days from one to the other, by the calendar: a day of 23 or
+     *   25 hours, where the clocks change, counts as one.
+     */
+    function daysBetween(from, to) {
+        return Math.round((to.getTime() - from.getTime()) / 86400000);
+    }
+
+    /**
+     * @param {number} year A day's year. @param {number} month Its month, 0 for January.
+     * @param {number} date Its day of the month.
+     * @param {number} nowMs Now, in epoch milliseconds: its local date is today's.
+     * @returns {?string} Its weekday ('Sat') where it is in the coming week, WEEK_AHEAD days on
+     *   at most by the calendar, whatever the clock changes in between: it reads at a glance and
+     *   names no other day of that week. Null for any other day, one gone by too, which a weekday
+     *   would place in the week to come.
+     */
+    function weekdayAhead(year, month, date, nowMs) {
+        var now = new Date(nowMs);
+        var day = new Date(year, month, date);
+        var ahead = daysBetween(new Date(now.getFullYear(), now.getMonth(), now.getDate()), day);
+        return ahead > 0 && ahead <= WEEK_AHEAD ? WEEKDAYS[day.getDay()] : null;
+    }
+
+    /**
+     * A day other than today as a slot prints it: its weekday in the coming week (weekdayAhead),
+     * else its date.
+     * @param {number} year The day's year. @param {number} month Its month, 0 for January.
+     * @param {number} date Its day of the month.
+     * @param {number} nowMs Now, in epoch milliseconds: its local date is today's.
+     * @returns {string} e.g. 'Sat', '24 Nov'
+     */
+    function dayText(year, month, date, nowMs) {
+        return weekdayAhead(year, month, date, nowMs) || dateText(date, month);
+    }
+
+    /**
+     * A moment as a slot prints it (the Plugin value's, plugin-values.js textFor): its clock
+     * time in the user's format (clockText) while it is on the day the slot is baked for; in the
+     * coming week after its weekday ('Sat 9:15'), the weekday's first two letters where the slot
+     * has no room for three ('Sa 23:10', 'Sa11:10p': an edge slot, where tomorrow's tide fits so),
+     * else with its date after it ('23:10 24 Nov', dayText); the day alone ('24 Nov') where the
+     * slot has no room for both, since a bare clock time would read as today's. Never a cut text.
+     * @param {number} epochMs The moment, in epoch milliseconds.
+     * @param {number} nowMs The instant the slot is baked for, in epoch milliseconds: its local
+     *   date is today's.
+     * @param {Object} settings Clay settings blob (clockText's).
+     * @param {number} cap The slot's byte cap.
+     * @returns {string} e.g. '17:04', '5:04p', 'Sat 9:15', 'Sa 23:10', '23:10 24 Nov', '24 Nov'
+     */
+    function momentText(epochMs, nowMs, settings, cap) {
+        var at = new Date(epochMs);
+        var clock = clockText(at.getHours(), at.getMinutes(), settings);
+        var weekday;
+        var day;
+        var texts;
+        // The local date as a text, which is the same text for the same day.
+        if (at.toDateString() === new Date(nowMs).toDateString()) { return clock; }
+        weekday = weekdayAhead(at.getFullYear(), at.getMonth(), at.getDate(), nowMs);
+        day = weekday || dateText(at.getDate(), at.getMonth());
+        texts = weekday ? [weekday + ' ' + clock, weekday.slice(0, 2) + ' ' + clock, weekday.slice(0, 2) + clock]
+            : [clock + ' ' + day];
+        return texts.filter(function (text) { return utf8.byteLength(text) <= cap; })[0] || day;
+    }
+
+    /** How far ahead a turn of the sun prints as its clock time alone (sunTurnText). */
+    var CLOCK_AHEAD_MS = 24 * 60 * 60 * 1000;
+
+    /** A minute, in milliseconds: the sun and moon slots print their times to it. */
+    var MINUTE_MS = 60 * 1000;
+
+    /**
+     * The text of a turn of the sun the phone works out (the Sunrise/sunset slot's Shows: Dawn
+     * and dusk, and Both): its clock time to the nearest minute, as the slot prints the
+     * forecast's next sunrise or sunset, while it is less than a day ahead. Further ahead, which
+     * only happens far north, with its day too (momentText: 'Sat 9:15'), as the clock time alone
+     * would read as the next one's. '--' for none.
+     * @param {?Date} at The turn's time; null with none (no place known yet, or none within two
+     *   days: sun-events.js nextTwilight, nextSunTurn).
+     * @param {number} nowMs Now, in epoch milliseconds.
+     * @param {Object} settings Clay settings blob (clockText's).
+     * @param {number} cap The slot's byte cap.
+     * @returns {string} e.g. '7:11', '16:40', 'Sat 9:15', '--'
+     */
+    function sunTurnText(at, nowMs, settings, cap) {
+        if (!at) { return '--'; }
+        var shown = new Date(Math.round(at.getTime() / MINUTE_MS) * MINUTE_MS);
+        return at.getTime() - nowMs < CLOCK_AHEAD_MS ? clockText(shown.getHours(), shown.getMinutes(), settings)
+            : momentText(shown.getTime(), nowMs, settings, cap);
+    }
+
+    /** A day's minutes: Day length's '24h' (dayLengthText). */
+    var DAY_MINUTES = 24 * 60;
+
+    /**
+     * Day length's text: how long the sun is up today, in hours and minutes.
+     * @param {number} minutes From sunrise to sunset (sun-events.js dayLengthMinutes): a day's
+     *   worth where the sun does not set, 0 where it does not rise.
+     * @returns {string} e.g. '11h38', '8h05'; '24h' all day, '0h' none of it
+     */
+    function dayLengthText(minutes) {
+        if (minutes >= DAY_MINUTES) { return '24h'; }
+        if (minutes <= 0) { return '0h'; }
+        return Math.floor(minutes / 60) + 'h' + pad2(minutes % 60);
+    }
+
+    /**
+     * The moon's eight phases by their index (moon.js phaseOfDay: new moon 0, first quarter 2,
+     * full moon 4, last quarter 6, the phases between them odd): the name, its short form, which
+     * fits an edge slot's 8 bytes, and the phase's picture as the north sees the moon.
+     */
+    var MOON_PHASES = [
+        { full: 'New moon', short: 'New', icon: catalog.ICONS.MOON_NEW },
+        { full: 'Waxing crescent', short: 'Wax cres', icon: catalog.ICONS.MOON_WAX_CRES },
+        { full: 'First quarter', short: '1st qtr', icon: catalog.ICONS.MOON_FIRST_QTR },
+        { full: 'Waxing gibbous', short: 'Wax gib', icon: catalog.ICONS.MOON_WAX_GIB },
+        { full: 'Full moon', short: 'Full', icon: catalog.ICONS.MOON_FULL },
+        { full: 'Waning gibbous', short: 'Wan gib', icon: catalog.ICONS.MOON_WAN_GIB },
+        { full: 'Last quarter', short: 'Last qtr', icon: catalog.ICONS.MOON_LAST_QTR },
+        { full: 'Waning crescent', short: 'Wan cres', icon: catalog.ICONS.MOON_WAN_CRES }
+    ];
+
+    /**
+     * The Moon phase slot's Look (its dialog's moonSlotLook): 'both', the moon as it looks
+     * tonight and its text (the default, and what anything unknown reads as), 'text' or 'icon'.
+     * @param {Object} settings Settings.
+     * @returns {string} 'both', 'text' or 'icon'
+     */
+    function moonLook(settings) {
+        var look = settings && settings.moonSlotLook;
+        return look === 'text' || look === 'icon' ? look : 'both';
+    }
+
+    /**
+     * What the Moon phase slot's text shows (moonSlotShows): the phase's name ('phase', the
+     * default, and what anything unknown reads as), how much of the moon is lit ('lit') or the
+     * day of the next full moon ('full').
+     * @param {Object} settings Settings.
+     * @returns {string} 'phase', 'lit' or 'full'
+     */
+    function moonShows(settings) {
+        var shows = settings && settings.moonSlotShows;
+        return shows === 'lit' || shows === 'full' ? shows : 'phase';
+    }
+
+    /**
+     * The phase's name in the Moon phase slot (moonSlotName): 'short' (the default, and what
+     * anything unknown reads as) or 'full'.
+     * @param {Object} settings Settings.
+     * @returns {string} 'short' or 'full'
+     */
+    function moonName(settings) {
+        return settings && settings.moonSlotName === 'full' ? 'full' : 'short';
+    }
+
+    /**
+     * The Moon phase slot's icon: in its Text look the text-only id, which draws none; the full
+     * moon where its Icon + text look shows the next full moon's day; else tonight's moon as the
+     * place sees it.
+     * @param {number} picture Tonight's moon as the place sees it (moon.js seenFrom: MOON_PHASES'
+     *   index).
+     * @param {Object} settings Settings.
+     * @returns {number} A catalog ICONS id.
+     */
+    function moonIcon(picture, settings) {
+        var look = moonLook(settings);
+        if (look === 'text') { return catalog.ICONS.MOON_TEXT; }
+        if (look === 'both' && moonShows(settings) === 'full') { return catalog.ICONS.MOON_FULL; }
+        return MOON_PHASES[picture].icon;
+    }
+
+    /**
+     * The day of the next full moon as the Moon phase slot prints it: 'Today', its weekday in the
+     * coming week or its date (dayText). Where the slot has the room it says what the day is:
+     * the middle slot always ('Full Thu', 'Full today', 'Full 24 Dec'), an edge slot in the Text
+     * look where it fits ('Full Thu'). Beside the full moon's picture an edge needs no more.
+     * @param {Date} day The full moon's day, its local midnight (moon.js nextDayOf).
+     * @param {string} look moonLook().
+     * @param {number} cap The slot's byte cap.
+     * @param {number} nowMs Now, in epoch milliseconds: its local date is today's.
+     * @returns {string}
+     */
+    function fullMoonText(day, look, cap, nowMs) {
+        var today = day.toDateString() === new Date(nowMs).toDateString();
+        var bare = today ? 'Today' : dayText(day.getFullYear(), day.getMonth(), day.getDate(), nowMs);
+        var said = 'Full ' + (today ? 'today' : bare);
+        return (cap > catalog.CAPS.EDGE_TEXT_MAX || look === 'text') && utf8.byteLength(said) <= cap ? said : bare;
+    }
+
+    /**
+     * The Moon phase slot's text, by its Look and what it Shows: none in the Icon look, whose
+     * picture alone shows tonight's moon; the phase's name (its short form, or under Name Full the
+     * name where it fits the slot: 'Waning gibbous' in the middle, 'New moon' anywhere); how much
+     * of the moon is lit now ('89%', '89% lit' in the Text look); or the day of the next full
+     * moon (fullMoonText).
+     * @param {{phase: number, lit: number, fullDay: Date}} moon Tonight's phase (moon.js
+     *   phaseOfDay), the share of the moon lit now (litShare) and the next full moon's day.
+     * @param {Object} settings Settings.
+     * @param {number} cap The slot's byte cap.
+     * @param {number} nowMs Now, in epoch milliseconds.
+     * @returns {string} e.g. 'Wan gib', 'Waning gibbous', '89%', '89% lit', 'Thu', 'Full 24 Dec', ''
+     */
+    function moonText(moon, settings, cap, nowMs) {
+        var look = moonLook(settings);
+        var shows = moonShows(settings);
+        var names = MOON_PHASES[moon.phase];
+        if (look === 'icon') { return ''; }
+        if (shows === 'lit') {
+            return withUnit(Math.round(moon.lit * 100) + '%', look === 'text' ? ' lit' : '', cap);
+        }
+        if (shows === 'full') { return fullMoonText(moon.fullDay, look, cap, nowMs); }
+        return moonName(settings) === 'full' && utf8.byteLength(names.full) <= cap ? names.full : names.short;
+    }
+
     /**
      * Parse YYYY-MM-DD at local midnight, returning fallback for malformed or
      * normalized-away dates such as 2028-02-31.
@@ -236,7 +526,7 @@
     function formatCountdown(targetValue, now, showUnit, cap) {
         var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         var target = parseCountdownDate(targetValue, today);
-        var days = Math.round((target.getTime() - today.getTime()) / 86400000);
+        var days = daysBetween(today, target);
         if (days < 0) { return '--'; }
         if (days === 0) { return 'now'; }
         return withUnit(String(days), showUnit === false ? '' : 'd', cap);
@@ -326,7 +616,23 @@
         if (item.kind === catalog.KINDS.LIVE_WEEK && env && env.platform === 'aplite') {
             return catalog.KINDS.TEXT;
         }
+        // The Plugin value's own kind only for a watch known to count its marks: with no word
+        // from the watch (PKJS started without it), plain text, its countdowns written at the bake
+        // (status-lines.js formatValue), which every watch prints, aplite too.
+        if (item.kind === catalog.KINDS.PLUGIN_TEXT && !countsMarks(env)) {
+            return catalog.KINDS.TEXT;
+        }
         return item.kind;
+    }
+
+    /**
+     * @param {Object} [env] Platform env.
+     * @returns {boolean} Whether the watch is known to count a Plugin value's time marks (the
+     *   Plugin value's own kind, docs/adr/0011-time-until-counts-on-the-watch.md): any but aplite,
+     *   whose lean row has no such kind; none while the watch did not say which it is.
+     */
+    function countsMarks(env) {
+        return Boolean(env && env.platform) && env.platform !== 'aplite';
     }
 
     /**
@@ -339,6 +645,45 @@
      */
     function phoneBatteryLook(settings, slotKey) {
         return settings && settings[catalog.phoneBatteryLookKey(slotKey)] === 'text' ? 'text' : 'both';
+    }
+
+    /**
+     * What the Sunrise/sunset slot shows in one slot (the slot's own setting, catalog
+     * sunShowsKey): 'sun', the next sunrise or sunset (the default, and what anything unknown
+     * reads as), 'twilight', the next civil dawn or dusk, or 'both', the next of the four. Always
+     * 'sun' on aplite, whose feature set is frozen.
+     * @param {Object} settings Settings.
+     * @param {string} slotKey The slot's settings key, e.g. 'statusForecastLeft'.
+     * @param {Object} [env] Platform env; without it, the stored Shows.
+     * @returns {string} 'sun', 'twilight' or 'both'
+     */
+    function sunShows(settings, slotKey, env) {
+        if (env && env.platform === 'aplite') { return 'sun'; }
+        var shows = settings && settings[catalog.sunShowsKey(slotKey)];
+        return catalog.SUN_SHOWS.indexOf(shows) !== -1 ? shows : catalog.SUN_SHOWS_DEFAULT;
+    }
+
+    // The icon of each turn of the sun: the dawn and the dusk drawn, the sunrise and the sunset as
+    // the sun with the arrow the phone points (status_line.h STATUS_ICON_DRAWN_SUNRISE).
+    var SUN_TURN_ICONS = {dawn: catalog.ICONS.DAWN, sunrise: catalog.ICONS.DRAWN_SUNRISE,
+        sunset: catalog.ICONS.DRAWN_SUNSET, dusk: catalog.ICONS.DUSK};
+
+    /**
+     * @param {string} turn A turn of the sun: 'dawn', 'sunrise', 'sunset' or 'dusk'.
+     * @returns {number} Its status icon id (catalog ICONS).
+     */
+    function sunTurnIcon(turn) {
+        return SUN_TURN_ICONS[turn];
+    }
+
+    /**
+     * The evening's turn of the sun a Shows shows: the dusk for Dawn and dusk, else the sunset. A slot
+     * shows it until a place is known (sky-slots.js iconOf), and the page's samples read it.
+     * @param {string} shows A Shows (sunShows).
+     * @returns {string} 'sunset' or 'dusk'.
+     */
+    function sunEvening(shows) {
+        return shows === 'twilight' ? 'dusk' : 'sunset';
     }
 
     /**
@@ -387,9 +732,27 @@
         dayMaxUnit: dayMaxUnit,
         formatTemp: formatTemp,
         tempText: tempText,
+        highLowText: highLowText,
+        percentText: percentText,
+        rainAmountText: rainAmountText,
         dayMaxText: dayMaxText,
         pad2: pad2,
         clockText: clockText,
+        compassPoint: compassPoint,
+        dateText: dateText,
+        MONTHS: MONTHS,
+        WEEKDAYS: WEEKDAYS,
+        dayText: dayText,
+        momentText: momentText,
+        CLOCK_AHEAD_MS: CLOCK_AHEAD_MS,
+        sunTurnText: sunTurnText,
+        dayLengthText: dayLengthText,
+        MOON_PHASES: MOON_PHASES,
+        moonIcon: moonIcon,
+        moonLook: moonLook,
+        moonShows: moonShows,
+        moonName: moonName,
+        moonText: moonText,
         formatCountdown: formatCountdown,
         isoWeek: isoWeek,
         conditionLook: conditionLook,
@@ -397,7 +760,11 @@
         cityIcon: cityIcon,
         batteryLook: batteryLook,
         wireKind: wireKind,
+        countsMarks: countsMarks,
         phoneBatteryLook: phoneBatteryLook,
+        sunShows: sunShows,
+        sunTurnIcon: sunTurnIcon,
+        sunEvening: sunEvening,
         conditionText: conditionText
     };
 

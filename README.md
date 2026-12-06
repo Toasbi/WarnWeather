@@ -32,16 +32,20 @@ Features marked * depend on your watch model.
 - 12 to 66 hours ahead* and up to six graphs, one per screen*
 - Day/night shading
 - Weather from Open-Meteo, Met.no, Bright Sky (DWD), OpenWeatherMap, Tomorrow.io, Weather Underground or Yandex Weather
+- Open-Meteo with ECMWF's global model or another you pick, such as your country's own. For a model without a precipitation amount, you pick where the amount comes from
 - One provider for everything, or a provider of its own for any reading, with the calls a day shown in the settings
 - Readings a provider lacks, like DWD's UV index, come from Open-Meteo
+- Pollen from DWD's pollen index with DWD, and from the CAMS forecast across Europe with every other provider
 
 ### Alerts*
 
 Icons at the edge of a status bar that appear only when something needs your attention:
 
 - Rain on its way, with a countdown
+- A flick that shrinks a big alert, like the rain alert's text or your next event, to its icon, and two flicks in a row that dismiss it until the next one, each if you like. On the Pebble Time 2
 - Wind, gusts, UV index, air quality and pollen above your warn level, today or tomorrow
 - Low battery, Bluetooth lost, quiet time and battery saver hours
+- The moon at full moon, new moon or every day, with a mark the day before if you like
 - Your own warn and danger levels and colors for each alert
 
 ### Rain radar*
@@ -52,11 +56,16 @@ Icons at the edge of a status bar that appear only when something needs your att
 ### Status bars
 
 - Weather condition with a sun or moon icon, temperature, air quality, wind, gusts, UV index, pollen, dew point, air pressure, sunrise and sunset
+- Today's high and low (Pebble Time 2), humidity and the amount of precipitation this hour, from your weather provider*
+- Moon phase as a picture with its name, how much of the moon is lit or the day of the next full moon, dawn and dusk or all four turns of the sun in a Sunrise/sunset slot, and the day's length, worked out on your phone*
 - Date, calendar week, city with the current weather's icon, countdown to a date
 - Steps, sleep, distance, heart rate*
 - Watch battery as an icon, as text or both, with the days it has left from the Muninn app*
 - Phone battery as text, with or without its icon*
-- Plugin values, such as your phone's network type*
+- Slots for apps on your phone: the next high or low tide from Tide, a reading of your Netatmo weather station, your Hue lights or Google Home devices, and a share price or today's change from Stocks, each in as many slots as you like*
+- Plugin values for any other app, such as your phone's Wi-Fi or one of the complications you set in the Pebble app, in as many slots as you like. Each slot shows up to four values with your own words around them: a time as a clock time, a date or a countdown the watch keeps up to date, a number short (12.3k) or with the decimals you like, for the entry you pick or by its place in the plugin's list. As text, with an icon or as the icon alone, from 48 icons for the weather, the sun and moon, health, the phone and the home, timers, travel, sport and parcels; one such as Wi-Fi or the stopwatch turns off while the value is off*
+- Countdowns from plugins on your phone: the time until your next event, a date you set in the Countdowns app, your flight takes off or lands, your next Swiss train or Paris metro, RER or tram, a La Liga kick-off, high or low water or the cheapest or greenest half-hour of electricity, and the time left to collect a parcel, on your timer or in a focus or break. On the Pebble Time 2 for now
+- An icon of your own for a slot with a fixed icon, such as temperature, wind or steps, from the Plugin values' icons, or none*
 - Short forms when a bar runs out of room (Partly cloudy becomes PCLDY, Nov 2026 becomes Nov)
 - Name your own bars and place them on any screen*
 
@@ -83,7 +92,8 @@ Icons at the edge of a status bar that appear only when something needs your att
 - Weather tab with a 5-day forecast for your location and up to three saved places
 - First-run setup with defaults for your country and watch
 - Light, dark or black theme
-- What's new after an update, with a Show me for each new feature
+- What's new after an update, with a Show me button that opens its settings
+- Warnings when something keeps your watch from showing what you set up, such as no location, a missing API key or a plugin gone from your phone, and how to fix it
 
 ## Platforms
 
@@ -104,9 +114,13 @@ Download [`warnweather.pbw`](https://github.com/Toasbi/WarnWeather/releases/late
 
 ## Privacy and data sources
 
-WarnWeather sends anonymous usage data: whether weather updates work, the weather provider, a rough country, app and watch versions and which settings are used. It never sends your location, the places you type, your API keys or health data. You can turn it off in Setup › Privacy & data sources › Share anonymous telemetry.
+WarnWeather sends anonymous usage data: whether weather updates work, the weather provider, a rough country, app and watch versions, which settings are used and how many of each kind of warning the settings page shows. It never sends your location, the places you type, your API keys or health data. You can turn it off in Setup › Privacy & data sources › Share anonymous telemetry.
 
 Setup › Privacy & data sources in the settings lists every data source and its license. Data from [Open-Meteo.com](https://open-meteo.com/), [MET Norway](https://www.met.no/) and the Copernicus Atmosphere Monitoring Service is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Credits
+
+Many of the icons on the watch and in the settings are adapted from [Tabler Icons](https://tabler.io/icons) (MIT License) and [Lucide](https://lucide.dev) (ISC License). Their licenses are in [scripts/pixel-icons/THIRD_PARTY.md](scripts/pixel-icons/THIRD_PARTY.md).
 
 ## Developers
 

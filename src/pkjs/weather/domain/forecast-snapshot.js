@@ -39,8 +39,8 @@ var SAME_PLACE_KM = weatherTabModel.SAME_PLACE_KM;
 // changes the request. What the watch draws (drawn) names the readings a fill asks for, which
 // its own request holds; where the weather comes from (sources: the reading picks and the
 // stored keys) picks which provider is asked, which the snapshot names.
-var ANSWER_NEUTRAL = ['fetchAqi', 'fetchPollen', 'windUnits', 'aqiScale', 'aqiSource', 'aqicnToken', 'drawn',
-    'sources'];
+var ANSWER_NEUTRAL = ['fetchAqi', 'fetchPollen', 'pollenSource', 'windUnits', 'aqiScale', 'aqiSource',
+    'aqicnToken', 'drawn', 'sources'];
 var UV_KEYS = providerReadings.keysOf('uv');
 
 /**
@@ -87,8 +87,9 @@ function anchorStart(entry, anchor) { return anchor.startTime; }
 var KINDS = {
     // A provider's whole forecast. Its answer depends on the graph's hours, the day maxima, the
     // optional series and the feels-like formula, and on the key (its fingerprint), so a new
-    // key is tried at once. It serves the rest of its refresh slot within its hour, and is
-    // reused as it was kept.
+    // key is tried at once; and on the options of the provider's own answer
+    // (provider-readings.js answerOptions: Open-Meteo's weather model). It serves the rest of
+    // its refresh slot within its hour, and is reused as it was kept.
     forecast: {
         /** @returns {string[]} The adopted fields. */
         fields: function () { return forecastModel.ADOPTED_KEYS; },
@@ -98,9 +99,12 @@ var KINDS = {
          */
         request: function (provider) {
             var o = provider.options;
-            return { hours: hourlyWindow.windowHours(o), peaks: peaksOf(provider, forecastModel.ADOPTED_KEYS),
+            var own = providerReadings.answerOptions(provider.id);
+            var request = { hours: hourlyWindow.windowHours(o), peaks: peaksOf(provider, forecastModel.ADOPTED_KEYS),
                 uv: Boolean(o.fetchUv), feels: Boolean(o.fetchFeels), formula: o.feelsFormula,
                 key: keyFingerprint.fingerprint(provider.apiKey) };
+            Object.keys(own).forEach(function (name) { request[name] = o[own[name]]; });
+            return request;
         },
         serves: inSlotAndHour,
         /**

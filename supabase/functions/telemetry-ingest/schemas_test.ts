@@ -92,6 +92,80 @@ Deno.test("onDemand, batteryLowLevel and batteryLowDisplay are accepted and kept
   }
 });
 
+// The Moon phase slot's and the On demand Moon phase item's settings: the app's own words,
+// kept as strings, so a Look or a mark added later passes.
+Deno.test("the Moon phase slot's and item's settings are accepted and kept", () => {
+  const moon = {
+    moonSlotLook: "text", moonSlotShows: "full", moonSlotName: "short",
+    moonItemShow: "always", moonItemDays: "tomorrow", moonItemNextDayMark: "raquo",
+  };
+  assertEquals(storedSettings(moon), moon);
+  assertEquals(storedSettings({ moonSlotLook: "halo" }), { moonSlotLook: "halo" });
+  assertEquals(storedSettings({ moonItemShow: 3 }), null, "a number is no Show");
+});
+
+// The Shows the Sunrise/sunset slots take: the app's own codes, comma-joined, kept as a string,
+// so a Shows added later passes.
+Deno.test("the Sunrise/sunset slots' Shows are accepted and kept", () => {
+  assertEquals(storedSettings({ sunSlotShows: "sun,twilight,both" }), { sunSlotShows: "sun,twilight,both" });
+  assertEquals(storedSettings({ sunSlotShows: "noon" }), { sunSlotShows: "noon" });
+  assertEquals(storedSettings({ sunSlotShows: 2 }), null, "a number is no Shows");
+});
+
+// The Plugin value slots' fields: counts, the app's own codes and two booleans, never another
+// app's names. The counts refuse what no phone sends (more slots than seven bars of three hold,
+// more values than four in each, more plugins than values); the codes are strings, so a Look, an
+// icon or a format added later passes.
+Deno.test("the Plugin value fields are accepted and kept", () => {
+  const plugin = {
+    pluginValue: true, pluginValueSlots: 21, pluginValueLooks: "both,text,icon", pluginValueIcons: "switch,wifi",
+    pluginValueLabel: false, pluginValueValues: 84, pluginValuePlugins: 84,
+    pluginValueFormats: "bare,short,hm,dhm,d,dmhm,until",
+  };
+  assertEquals(storedSettings(plugin), plugin);
+  assertEquals(storedSettings({ pluginValueValues: 0, pluginValuePlugins: 0, pluginValueFormats: "" }),
+    { pluginValueValues: 0, pluginValuePlugins: 0, pluginValueFormats: "" });
+  assertEquals(storedSettings({ pluginValueFormats: "later" }), { pluginValueFormats: "later" });
+  for (const settings of [{ pluginValueSlots: 22 }, { pluginValueValues: 85 }, { pluginValuePlugins: 85 },
+    { pluginValueValues: -1 }, { pluginValuePlugins: 1.5 }, { pluginValueFormats: 3 }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
+// The countdown alerts' fields: a count, a boolean and the app's own codes, never another kind,
+// plugin or name. The count refuses more than 12, one of each kind with Calendar Enhanced, which
+// waits for a later release (11 kinds until then); the codes are strings, so a Look, a Show seconds
+// or a Check when added later passes.
+Deno.test("the countdown fields are accepted and kept", () => {
+  const countdowns = {
+    countdowns: 12, countdownCalendar: false, countdownLooks: "both,text,icon",
+    countdownSeconds: "lastMinute,always", countdownChecks: "auto,schedule,always",
+  };
+  assertEquals(storedSettings(countdowns), countdowns);
+  assertEquals(storedSettings({ countdowns: 0, countdownLooks: "", countdownSeconds: "", countdownChecks: "" }),
+    { countdowns: 0, countdownLooks: "", countdownSeconds: "", countdownChecks: "" });
+  assertEquals(storedSettings({ countdownChecks: "later" }), { countdownChecks: "later" });
+  for (const settings of [{ countdowns: 13 }, { countdowns: -1 }, { countdowns: 1.5 },
+    { countdownCalendar: "true" }, { countdownLooks: 3 }, { countdownSeconds: ["always"] }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
+// The big alerts' After a flick (docs/adr/0012-big-alerts-answer-a-flick.md): the rain alert's and
+// the countdowns' choices, the app's own codes, kept as strings; and Double flick to dismiss (the
+// ADR's amendment of 2026-12-06), a boolean of its own, which the phone sends only as false.
+Deno.test("the big alerts' After a flick fields and Double flick to dismiss are accepted and kept", () => {
+  const flicks = { rainAlertFlick: "icon", countdownFlicks: "keep,icon" };
+  assertEquals(storedSettings(flicks), flicks);
+  const off = { rainAlertFlick: "keep", countdownFlicks: "icon", alertFlickDismiss: false };
+  assertEquals(storedSettings(off), off);
+  assertEquals(storedSettings({ alertFlickDismiss: true }), { alertFlickDismiss: true });
+  for (const settings of [{ rainAlertFlick: true }, { countdownFlicks: ["keep", "icon"] }, { alertFlickDismiss: "false" },
+    { alertFlickDismiss: 0 }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // The Weather tab fields: a toggle, an age in whole days and a count of saved places. The
 // count has no max, so a page that saves more places is no 400; what no phone sends is.
 Deno.test("the Weather tab fields are accepted and kept", () => {
@@ -103,6 +177,29 @@ Deno.test("the Weather tab fields are accepted and kept", () => {
     { weatherTabPlaces: -1 }, { startOnWeatherTab: "true" }]) {
     assertEquals(storedSettings(settings), null, JSON.stringify(settings));
   }
+});
+
+// The settings page's warnings (3.5.0): each kind's letter with its count after it where there is
+// more than one, the app's own codes, kept as a string, so a kind added later passes; '' for none.
+Deno.test("the warnings' kinds and counts are accepted and kept", () => {
+  assertEquals(storedSettings({ warnings: "lg3" }), { warnings: "lg3" });
+  assertEquals(storedSettings({ warnings: "" }), { warnings: "" }, "none listed");
+  assertEquals(storedSettings({ warnings: "l2c2n2r2a2kjpogifdws" }), { warnings: "l2c2n2r2a2kjpogifdws" },
+    "the longest: the page's 20 warnings");
+  assertEquals(storedSettings({ warnings: "z" }), { warnings: "z" }, "a later kind's letter");
+  for (const settings of [{ warnings: 3 }, { warnings: ["k"] }, { warnings: { k: 1 } }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
+// Bold values (3.5.0), a switch: true while every value prints bold. The two Bold rows it took
+// the place of, which the apps before 3.5.0 still send, are kept as they come.
+Deno.test("Bold values is accepted and kept, and so are the Bold rows older apps send", () => {
+  assertEquals(storedSettings({ statusBoldAll: true }), { statusBoldAll: true });
+  assertEquals(storedSettings({ statusBoldAll: false }), { statusBoldAll: false });
+  const older = { threshPhoneBatteryBoldMode: "always", threshConditionBoldMode: "off" };
+  assertEquals(storedSettings(older), older);
+  assertEquals(storedSettings({ statusBoldAll: "all" }), null, "the Bold card's old word is no switch");
 });
 
 // The settings this schema dropped (each read the same on every 2.6 watch, and provider

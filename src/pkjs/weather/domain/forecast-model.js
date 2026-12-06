@@ -13,6 +13,8 @@ var dayPeaks = require('./day-peaks.js');
 var feelsLike = require('./feels-like.js');
 var hourlyWindow = require('./hourly-window.js');
 var condition = require('./condition.js');
+var providerReadings = require('./provider-readings.js');
+var isFiniteNumber = feelsLike.isFiniteNumber;
 
 // The series that become wire trends (forecast-series.js): the hours a payload carries
 // are the fewest any of them holds (payloadEntries). windDirTrend and aqiTrend feed
@@ -50,8 +52,10 @@ function buildPayload(forecast, nowEpoch) {
     var temps = forecast.tempTrend.slice(0, numEntries).map(function(temperature) {
         return Math.round(temperature);
     });
+    // An hour without a chance (Met.no outside the Nordics, a gap in another provider's)
+    // draws as 0.
     var precips = forecast.precipTrend.slice(0, numEntries).map(function(probability) {
-        return Math.round(probability * 100);
+        return isFiniteNumber(probability) ? Math.round(probability * 100) : 0;
     });
     var rains = scaleTrendToBytes(forecast.rainTrend, numEntries, 10); // mm/h ×10 (tenths)
     var winds = scaleTrendToBytes(forecast.windTrend, numEntries, 1);  // km/h integers
@@ -87,8 +91,8 @@ function buildPayload(forecast, nowEpoch) {
         GUST_TREND_UINT8: gusts, // Transient PKJS-only: km/h integers; read by the bake and the series; render-payload removes it before send
         UV_TREND_UINT8: uvs, // Transient PKJS-only: UV tenths; read by the bake and the series; render-payload removes it before send
         AQI_TREND: (forecast.aqiTrend && forecast.aqiTrend.length) ? forecast.aqiTrend.slice(0, numEntries) : [], // Transient PKJS-only: current-window AQI ints; read by the bake and the series; render-payload removes it before send
-        POLLEN_TODAY: forecast.pollenToday, // Transient PKJS-only: native DWD severity; read by the bake and the series; render-payload removes it before send
-        POLLEN_TOMORROW: forecast.pollenTomorrow, // Transient PKJS-only: tomorrow's DWD severity, read by the pollen alert's look-ahead; render-payload removes it before send
+        POLLEN_TODAY: forecast.pollenToday, // Transient PKJS-only: today's pollen band; read by the bake and the series; render-payload removes it before send
+        POLLEN_TOMORROW: forecast.pollenTomorrow, // Transient PKJS-only: tomorrow's pollen band, read by the pollen alert's look-ahead; render-payload removes it before send
         CLOUD_TREND: (forecast.cloudTrend && forecast.cloudTrend.length) ? forecast.cloudTrend.slice(0, numEntries) : [], // Transient PKJS-only: cloud cover %; forecast-series consumes + deletes before send
         PRESSURE_TREND: (forecast.pressureTrend && forecast.pressureTrend.length) ? forecast.pressureTrend.slice(0, numEntries) : [], // Transient PKJS-only: sea-level hPa (no _UINT8 — 950..1050 doesn't fit a byte); read by the bake and the series; render-payload removes it before send
         FORECAST_START: forecast.startTime,
@@ -126,6 +130,16 @@ function buildPayload(forecast, nowEpoch) {
     if (forecast.currentCondition) {
         payload.CURRENT_CONDITION = forecast.currentCondition; // a condition.js id, e.g. 'partly'
     }
+    // The humidity now, by the same rule: the Humidity slot's, baked and removed like the
+    // condition.
+    if (typeof forecast.currentHumidity === 'number') {
+        payload.CURRENT_HUMIDITY = forecast.currentHumidity; // relative humidity, %
+    }
+    // This hour's amount of precipitation, null when the Provider sent none: what the
+    // Precipitation amount slot prints, apart from the series the graph draws, so the status
+    // snapshot keeps one number (status-rebake.js) and the bake reads nothing
+    // applyForecastSeries removes. Transient PKJS-only, removed like the condition.
+    payload.CURRENT_RAIN_AMOUNT = rains.length ? rains[0] : null; // tenths of a mm, RAIN_TREND_UINT8's
     // Dew point and wind bearing follow the same conditional-emit rule as the
     // feels-like keys: absent rather than empty, so a provider that does not
     // source them leaves no key to strip. Transient PKJS-only — buildStatusLines
@@ -155,6 +169,9 @@ function buildPayload(forecast, nowEpoch) {
  *            stays off, the dew slot shows '--', the wind slots draw no arrow).
  *   feels  — apparent temperature plus the inputs the feelsFormula resolvers
  *            need (humidity + wind); only feelsTrend/currentFeels are stored.
+ *   numbers — values of the moment: the relative humidity now, in percent (the
+ *            Humidity slot), which the feelsFormula resolvers read too. Null when
+ *            the response names none (Yandex's query asks for none).
  *   uv     — the UV series, adopted only when options.fetchUv is on.
  *   condition — the weather condition now (a condition.js id), read off the
  *            moment currentTemp describes; null when the response names none.
@@ -162,13 +179,15 @@ function buildPayload(forecast, nowEpoch) {
  *            in epoch seconds (OpenWeatherMap's daily), which the sun events use
  *            in place of SunCalc's; null when the response names none.
  */
-// The feels-like resolvers' inputs: adoptMapped reads them and never keeps them.
-var FEELS_INPUTS = ['humidityTrend', 'currentHumidity', 'currentWindKmh'];
+// The feels-like resolvers' inputs that adoptMapped reads and never keeps. (The humidity
+// now, which they read too, is kept: one of the numbers.)
+var FEELS_INPUTS = ['humidityTrend', 'currentWindKmh'];
 var MAPPED_KEYS = {
     core: ['tempTrend', 'precipTrend', 'startTime', 'currentTemp'],
     zeroed: ['rainTrend', 'windTrend', 'gustTrend'],
     empty: ['pressureTrend', 'cloudTrend', 'dewTrend', 'windDirTrend'],
     feels: ['feelsTrend', 'currentFeels'].concat(FEELS_INPUTS),
+    numbers: ['currentHumidity'],
     uv: ['uvTrend'],
     condition: ['currentCondition'],
     sun: ['sunTimes']
@@ -178,6 +197,7 @@ MAPPED_KEYS.all = [].concat(
     MAPPED_KEYS.zeroed,
     MAPPED_KEYS.empty,
     MAPPED_KEYS.feels,
+    MAPPED_KEYS.numbers,
     MAPPED_KEYS.uv,
     MAPPED_KEYS.condition,
     MAPPED_KEYS.sun
@@ -218,6 +238,8 @@ function hasKey(obj, key) {
  *            adapter computed Steadman itself, or its API sources no humidity),
  *            with currentFeels copied when present, null when not.
  *            Else feelsTrend [], currentFeels null.
+ *   numbers — the humidity now, a value of the moment: a finite number →
+ *            copied; absent, null or any other value → null.
  *   uv     — options.fetchUv on and uvTrend present → copied; else [].
  *   condition — present and a condition.js id → copied; absent, null or any
  *            other value → null.
@@ -227,8 +249,8 @@ function hasKey(obj, key) {
  * adapter may still skip computing a feels series when options.fetchFeels is
  * off (a pure compute-skip), and Open-Meteo's aux writers (adoptFeels,
  * adoptDewAndDirection, fetchUvInto) run after this and fill in what its main
- * response lacks. humidityTrend/currentHumidity/currentWindKmh are resolver
- * inputs only and are never stored on the instance.
+ * response lacks. humidityTrend/currentWindKmh are resolver inputs only and are
+ * never stored on the instance; currentHumidity is an input and a kept field.
  *
  * @param {Object} target The provider the forecast lands on (reads options and numEntries).
  * @param {Object} mapped An adapter's mapped forecast (keys from MAPPED_KEYS.all).
@@ -283,6 +305,10 @@ function adoptMapped(target, mapped) {
         target.feelsTrend = [];
         target.currentFeels = null;
     }
+    for (i = 0; i < keys.numbers.length; i++) {
+        key = keys.numbers[i];
+        target[key] = isFiniteNumber(mapped[key]) ? mapped[key] : null;
+    }
     target.uvTrend = (options.fetchUv && hasKey(mapped, 'uvTrend')) ? mapped.uvTrend : [];
     target.currentCondition = condition.isCondition(mapped.currentCondition) ? mapped.currentCondition : null;
     target.sunTimes = Array.isArray(mapped.sunTimes) ? mapped.sunTimes : null;
@@ -302,24 +328,26 @@ function hourShift(fromStart, toStart) {
 }
 
 /**
- * Lay some of another provider's forecast on this one, hour by hour: each hourly series from
- * the hour `target` starts at (its startTime) on, the values of the moment as they are (a
+ * Lay some of another provider's readings on this forecast, hour by hour: each hourly series
+ * from the hour `target` starts at (its startTime) on, the values of the moment as they are (a
  * reading pick: weather/application/fetch-sources.js). A series that starts earlier loses its first
  * hours and comes up as much shorter; the payload carries the fewest hours a drawn series
  * holds (payloadEntries). Where the two do not line up (`source` starting after `target`, or
- * off its hour grid) only the values of the moment are laid on, since they have no hours.
+ * off its hour grid) only the readings of the moment are laid on, since they have no hours.
  *
- * @param {Object} target The forecast the keys land on (reads startTime).
+ * @param {Object} target The forecast the readings land on (reads startTime).
  * @param {Object} source The forecast they come from (reads startTime).
- * @param {string[]} keys Adopted keys (provider-readings.js keysOf); one `source` lacks is
+ * @param {string[]} readings provider-readings.js READINGS ids; a key of theirs `source` lacks is
  *   left off `target` too.
- * @returns {string[]} The keys laid on: all of them where the two line up, else those that are
+ * @returns {string[]} The readings laid on: all of them where the two line up, else those with
  *   no hourly series.
  */
-function adoptReadings(target, source, keys) {
+function adoptReadings(target, source, readings) {
     var shift = hourShift(source.startTime, target.startTime);
-    var laid = shift === null ? keys.filter(function (key) { return HOURLY_KEYS.indexOf(key) === -1; }) : keys;
-    laid.forEach(function (key) {
+    var laid = shift === null ? readings.filter(function (reading) {
+        return providerReadings.keysOf(reading).every(function (key) { return HOURLY_KEYS.indexOf(key) === -1; });
+    }) : readings;
+    providerReadings.keysOf(laid).forEach(function (key) {
         if (!hasKey(source, key)) {
             delete target[key];
             return;

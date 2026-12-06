@@ -25,19 +25,21 @@ var batteryDays = require('../domain/battery-days.js');
 var estimateReads = require('../domain/estimate-reads.js');
 var pluginReads = require('../domain/plugin-reads.js');
 var pluginReadSchedule = require('./plugin-read-schedule.js');
+var storedJson = require('./stored-json.js');
 var pluginReader = require('./plugin-reader.js');
 
 /**
- * What is read of Muninn: its source of the estimate and the properties read from it. A
- * reader of one thing, so its key is null.
+ * What is read of Muninn: its source of the estimate and the properties read from it, in its
+ * first entry, where heard reads both numbers (plugin-reader.js numberOf), so an answer counts
+ * only where that entry brings them. A reader of one thing, so its key is null.
  */
-var MUNINN = { key: null,
-    request: { category: batteryDays.MUNINN_CATEGORY, item: 'stats', properties: ['daysRemaining', 'updatedAt'] } };
+var MUNINN = { key: null, request: { category: batteryDays.MUNINN_CATEGORY, item: 'stats',
+    properties: ['daysRemaining', 'updatedAt'], instance: 0 } };
 
 var schedule = pluginReadSchedule.create({
     name: 'battery-estimate',
-    recordKey: KEYS.BATTERY_ESTIMATE_READ,
-    valueKey: KEYS.BATTERY_ESTIMATE,
+    recordAt: storedJson.place(KEYS.BATTERY_ESTIMATE_READ),
+    valueAt: storedJson.place(KEYS.BATTERY_ESTIMATE),
     // When Muninn made the estimate the read heard. It is kept even where the days cannot be
     // shown (Muninn with no estimate yet, or less than a day left, as just before a charge), so
     // the read after the next wakeup still comes.

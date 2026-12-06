@@ -146,3 +146,25 @@ test('a phone-battery event re-bakes from the stash after the payload has been p
     phoneBattery.init({ navigator: null });
   }
 });
+
+// The status bake and the forecast series read the same payload, and render-payload.js removes
+// the inputs neither sends once both have run: the bake reads nothing applyForecastSeries removes,
+// so their order is free.
+test('the status bake reads nothing the forecast series removes: baked after them, the slots print the same', () => {
+  const statusLines = require('../../../src/pkjs/status-bars/domain/status-lines.js');
+  const forecastSeries = require('../../../src/pkjs/weather/domain/forecast-series.js');
+  const settings = { secondaryLine: 'off', thirdLine: 'off', barSource: 'off', temperatureUnits: 'c',
+    statusForecastLeft: 'humidity', statusForecastMid: 'rainAmount', statusForecastRight: 'empty' };
+  const watchInfo = { platform: 'basalt' };
+  const payload = () => ({ CITY: 'Bonn', CURRENT_TEMP: 68, TEMP_RAW_TREND: [20], TEMP_MIN: 20, TEMP_MAX: 20,
+    PRECIP_TREND_UINT8: [70], RAIN_TREND_UINT8: [12], CLOUD_TREND: [40], CURRENT_RAIN_AMOUNT: 12,
+    CURRENT_HUMIDITY: 56, FORECAST_START: 1700000000, NUM_ENTRIES: 1 });
+  const before = payload();
+  statusLines.buildStatusLines(before, settings, watchInfo, NOW);
+  const after = payload();
+  forecastSeries.applyForecastSeries(after, settings, watchInfo);
+  assert.equal('PRECIP_TREND_UINT8' in after, false, 'guard: the series are gone');
+  statusLines.buildStatusLines(after, settings, watchInfo, NOW);
+  assert.deepEqual(decodeStatusLine(before.STATUS_LINE_1_UINT8).map((s) => s.text), ['56%', '1.2mm', '']);
+  assert.deepEqual(after.STATUS_LINE_1_UINT8, before.STATUS_LINE_1_UINT8);
+});

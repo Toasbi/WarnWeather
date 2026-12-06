@@ -1,8 +1,8 @@
 // src/pkjs/page/weather/budgets/rainbow-budget.js — config UI (phone webview) + Node-testable.
 //
 // Pure budget math for the Rainbow radar on the user's own key ("Rainbow (own key)") on
-// Rainbow's free Nowcast tier: 5,000 requests per calendar month (developer.rainbow.ai,
-// checked 2026-09-25: "Free tier 5,000 req / mo ... resets every calendar month"). Consumed by the config-UI
+// Rainbow's free plan: 10,000 calls a month (developer.rainbow.ai, checked 2026-12-04: "10,000
+// shared calls / month · No credit card"; "Service pauses at the limit"). Consumed by the config-UI
 // rainbowBudget info block in blocks.js, by interval-budget.js (the update-interval
 // ladder under every active budget guard) and by tests. No DOM, no watch-runtime use.
 // Same shape as tomorrowio-budget.js, whose ladder and night-pause rule it reuses.
@@ -25,11 +25,13 @@
     // radar modules, so test/page/weather/budgets/rainbow-budget.test.js pins the two equal).
     var OWN_KEY_RADAR_ID = 'rainbowkey';
 
-    // Rainbow's Nowcast API free tier: 5,000 requests per month, reset every calendar month
-    // (developer.rainbow.ai, checked 2026-09-25: "Free tier 5,000 req / mo ... resets every calendar
-    // month"). Rainbow documents no per-minute/hour/day limit, so only the monthly ceiling is modelled.
-    var LIMIT_MONTH = 5000;
-    // The tier resets per CALENDAR month, so budget for the longest one.
+    // Rainbow's free plan: 10,000 calls a month, which its Nowcast, Weather and Tiles APIs share,
+    // and at the limit the service pauses (developer.rainbow.ai, checked 2026-12-04: "10,000 shared
+    // calls / month · No credit card", "Service pauses at the limit"; 5,000 a month until then, past
+    // which it billed). Rainbow documents no per-minute/hour/day limit, so only the monthly ceiling
+    // is modelled.
+    var LIMIT_MONTH = 10000;
+    // A month's allowance: budget for the longest month.
     var DAYS_PER_MONTH = 31;
     // One precip-global request per fetch cycle whenever the radar runs on the user's own key
     // ("Rainbow (own key)") and radar is on (fetch-cycle.js

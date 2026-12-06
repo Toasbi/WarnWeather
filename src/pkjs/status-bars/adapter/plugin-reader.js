@@ -6,6 +6,10 @@
 // numericValue ({value: 84, unit: '%'}). And lists the plugins on the phone and what they
 // serve (Pebble.enumeratePlugins), which reads nothing and runs no plugin.
 //
+// And says what using a permission would get this app now (permissionOf: Pebble.permissions.query),
+// which asks the user nothing and counts as no use, so a reader can wait for the user's OK before
+// a read that would have the Pebble app ask with a notification.
+//
 // Every Pebble app from 2.0.0 runs plugins. One from before 1.11.0 has no subscribeToSource
 // (available() is false there), and every reader here then fails as a plugin that is not
 // installed does, so a caller has one failure path. From 1.11.0 to 1.18.0.3 the app has the
@@ -29,6 +33,8 @@
 // ES5 only (aplite's JavaScriptCore): var + function, and never *construct* a Promise.
 
 var pluginReads = require('../domain/plugin-reads.js');
+var pluginValueReads = require('../domain/plugin-value-reads.js');
+var pluginValues = require('../domain/plugin-values.js');
 
 /**
  * How long readOnce waits for a plugin's answer before it gives up. Longer than the Pebble app
@@ -54,10 +60,60 @@ var FULLER_ANSWER_MS = 3000;
  *   it as a preference and lets another plugin that serves the source answer when that one
  *   is gone, so an answer from any other plugin reads as PLUGIN_UNAVAILABLE here, and a read
  *   that the phone's list of plugins says the named one cannot answer does not start at all:
- *   the other plugin's script would run for nothing (namedCanAnswer).
+ *   the other plugin's script would run for nothing (refused).
  * @property {number} [limit] The most instances wanted (a Pebble app from 2.0.0 sends no
  *   more; an older one ignores it).
+ * @property {number} [instance] Which instance's properties the read is for, by its place (0
+ *   for the first); with neither it nor `instanceId`, the first that brings the property
+ *   (instanceFor): what makes an answer the one asked for (readOnce) and what a reading reads
+ *   (readingOf). Never sent.
+ * @property {string} [instanceId] The id of the instance the read is for, in place of
+ *   `instance`, as the plugin names it (a value's Exact item picks it). An answer that brings the
+ *   property in any instance is the one asked for: one without that instance says the plugin
+ *   has it no more. Never sent.
+ * @property {Array<{property: string, instance: (number|undefined), instanceId: (string|undefined)}>} [reads]
+ *   For a read that stands for several (together), each reading it is for, in place of
+ *   `instance` and `instanceId`: an answer is the one asked for only when it brings them all
+ *   (readOnce). Never sent.
+ * @property {string[]} [permissions] What this app declares, as the Pebble app keys it
+ *   (plugin-reads.js declaredKeys), for a read that must never ask the user for a permission
+ *   it did not: it starts only where the phone's list of plugins says no plugin that may answer
+ *   it asks for another (refused). Never sent.
  */
+
+/**
+ * @param {PluginRequest} request A read.
+ * @returns {string} The plugin's item it reads, which reads made as one share (together): the
+ *   plugin it names counts, so a read that names none, which the Pebble app gives to the plugin it
+ *   picks, is never one with a read that names one.
+ */
+function itemOf(request) {
+    return (request.plugin ? String(request.plugin).toLowerCase() : '') + '/' + request.category + '/' + request.item;
+}
+
+/**
+ * The one read that stands for several reads of a plugin's item (itemOf), each of one property
+ * of one instance (plugin-value-source.js reads the values of one item at once): every property
+ * they ask for, as many instances as the furthest of theirs, and the readings it is for (reads:
+ * each one's first property, of its instance), so its answer is the one asked for only when it
+ * brings them all (readOnce).
+ * @param {Array<PluginRequest>} requests The reads, of one item, at least one.
+ * @returns {PluginRequest} The read.
+ */
+function together(requests) {
+    var first = requests[0];
+    var request = { category: first.category, item: first.item, properties: [], limit: 1,
+        permissions: first.permissions, reads: [] };
+    if (first.plugin) { request.plugin = first.plugin; }
+    requests.forEach(function (r) {
+        r.properties.forEach(function (property) {
+            if (request.properties.indexOf(property) === -1) { request.properties.push(property); }
+        });
+        request.limit = Math.max(request.limit, r.limit || 1);
+        request.reads.push({ property: r.properties[0], instance: r.instance, instanceId: r.instanceId });
+    });
+    return request;
+}
 
 /**
  * @param {?Object} pebble The Pebble object, or null where there is none.
@@ -79,12 +135,18 @@ function pebbleOf(deps) {
 }
 
 /**
- * @param {string} [code] The plugin system's error code (PLUGIN_UNAVAILABLE,
- *   PERMISSION_DENIED, TIMEOUT, ...).
+ * The shape of the plugin system's error codes (PLUGIN_UNAVAILABLE, PERMISSION_DENIED, TIMEOUT,
+ * ...). A plugin's own error reaches us as the code it chose, so anything else is UNKNOWN: a log
+ * line names the code, and must not carry a plugin's words.
+ */
+var CODE = /^[A-Z][A-Z_]*$/;
+
+/**
+ * @param {string} [code] The plugin system's error code (CODE).
  * @returns {{stage: string, code: string}} The failure value a reader reports.
  */
 function failure(code) {
-    return { stage: 'plugin', code: typeof code === 'string' && code ? code : 'UNKNOWN' };
+    return { stage: 'plugin', code: typeof code === 'string' && CODE.test(code) ? code : 'UNKNOWN' };
 }
 
 /**
@@ -102,24 +164,13 @@ function fromNamedPlugin(envelope, plugin) {
 /**
  * @param {?Object} pebble The Pebble object.
  * @param {PluginRequest} request The source to read.
- * @returns {boolean} Whether the plugin the request names can answer it, as far as the phone's
- *   list of plugins says (plugins): one listed under its uuid declares a source of the
- *   request's category that serves its item. True where the request names no plugin, and
- *   where the list is empty (a Pebble app that cannot list them).
+ * @returns {boolean} Whether the read may not start (plugin-reads.js refusal), as far as the
+ *   phone's list of plugins says. The plugins are listed once, and only for a request that
+ *   names a plugin or carries this app's permissions: one with neither lists nothing.
  */
-function namedCanAnswer(pebble, request) {
-    var list;
-    var named;
-    if (!request.plugin) { return true; }
-    list = plugins(pebble);
-    named = String(request.plugin).toLowerCase();
-    return !list.length || list.some(function (p) {
-        return Boolean(p) && typeof p.uuid === 'string' && p.uuid.toLowerCase() === named
-            && Array.isArray(p.sources) && p.sources.some(function (src) {
-                return Boolean(src) && src.category === request.category && Array.isArray(src.items)
-                    && src.items.indexOf(request.item) !== -1;
-            });
-    });
+function refused(pebble, request) {
+    var list = request.plugin || Array.isArray(request.permissions) ? plugins(pebble) : [];
+    return pluginReads.refusal(list, request) !== null;
 }
 
 /**
@@ -135,9 +186,11 @@ function namedCanAnswer(pebble, request) {
  * Subscribe to a source for as long as PKJS lives (or until unsubscribe()). An error does
  * not end a subscription: a later update may succeed, so onFailure can be called more than
  * once, and onData after it. A subscription that could not start (no plugins in this
- * Pebble app, a named plugin that cannot answer it, or subscribeToSource threw) reports one
- * failure and is handed back ended. An update from a plugin other than the one the request
- * names is a PLUGIN_UNAVAILABLE failure.
+ * Pebble app, one plugin-reads.js refusal refuses: a source that acts when it is read or that
+ * this app never reads, a named plugin that cannot answer it, one that may ask the user for a
+ * permission this app never declared; or subscribeToSource threw) reports one failure and is
+ * handed back ended. An update from a plugin other than the one the request names is a
+ * PLUGIN_UNAVAILABLE failure.
  *
  * @param {?Object} pebble The Pebble object.
  * @param {PluginRequest} request The source to read.
@@ -162,7 +215,7 @@ function watch(pebble, request, onData, onFailure) {
         },
         live: function () { return !ended; }
     };
-    if (!available(pebble) || !namedCanAnswer(pebble, request)) {
+    if (!available(pebble) || refused(pebble, request)) {
         ended = true;
         onFailure(failure('PLUGIN_UNAVAILABLE'), handle);
         return handle;
@@ -198,20 +251,39 @@ function watch(pebble, request, onData, onFailure) {
 /**
  * @param {?Object} envelope A source update.
  * @param {PluginRequest} request The request it answers.
- * @returns {boolean} Whether it brings a property the request asks for: any update does where
- *   the request names none.
+ * @returns {boolean} Whether it brings a property the request asks for, in the instance it is
+ *   for: any update does where the request names none. For a read of several readings, whether
+ *   it brings every one of them.
  */
 function bringsAsked(envelope, request) {
     var asked = request.properties;
+    if (Array.isArray(request.reads)) {
+        return request.reads.every(function (read) { return brings(envelope, read.property, read); });
+    }
     if (!Array.isArray(asked) || !asked.length) { return true; }
-    return asked.some(function (property) { return shapesOf(envelope, property) !== null; });
+    return asked.some(function (property) { return brings(envelope, property, request); });
 }
 
 /**
- * Read a source once: its first answer that brings a property the request asks for, or a
- * failure, ends the subscription. An answer that brings none is held FULLER_ANSWER_MS for a
- * fuller one, and is the answer when none comes, a failure after it included. A plugin that
- * never answers fails as TIMEOUT.
+ * @param {?Object} envelope A source update.
+ * @param {string} property A property asked for.
+ * @param {{instance: (number|undefined), instanceId: (string|undefined)}} which The instance it
+ *   is asked of (PluginRequest).
+ * @returns {boolean} Whether the update brings it: in that instance (instanceFor: in any, where
+ *   none is asked for); for an instance named by its id that the update leaves out, in any (the
+ *   plugin answered, and has it no more).
+ */
+function brings(envelope, property, which) {
+    var one = instanceFor(envelope, property, which.instance, which.instanceId);
+    if (!one && named(which.instanceId)) { one = instanceFor(envelope, property); }
+    return shapesIn(one, property) !== null;
+}
+
+/**
+ * Read a source once: its first answer that brings a property the request asks for (each
+ * reading, for a read of several: PluginRequest reads), or a failure, ends the subscription. An
+ * answer that falls short is held FULLER_ANSWER_MS for a fuller one, and is the answer when none
+ * comes, a failure after it included. A plugin that never answers fails as TIMEOUT.
  *
  * @param {?Object} pebble The Pebble object.
  * @param {PluginRequest} request The source to read.
@@ -276,18 +348,108 @@ function readOnce(pebble, request, done, timers) {
 }
 
 /**
- * A property's shapes in the envelope's first instance: {shortText: {text}, numericValue:
- * {value, unit}, longText: {text}, ...} as the plugin sent them.
- *
+ * @param {*} instanceId An instance's id as a request names it (PluginRequest instanceId).
+ * @returns {boolean} Whether it names one: a text that is not empty.
+ */
+function named(instanceId) {
+    return typeof instanceId === 'string' && instanceId !== '';
+}
+
+/**
+ * @param {?Object} envelope A source update.
+ * @returns {Array<*>} Its instances, as the plugin sent them; [] for none.
+ */
+function instancesIn(envelope) {
+    return envelope && Array.isArray(envelope.instances) ? envelope.instances : [];
+}
+
+/**
+ * @param {?Object} envelope A source update.
+ * @param {*} instanceId An instance's id, as a read names it (PluginRequest instanceId).
+ * @returns {boolean} Whether the update lists that instance: false where it names none, so a
+ *   read of it reads nothing, as the plugin has it no more (instanceFor).
+ */
+function lists(envelope, instanceId) {
+    return named(instanceId) && instancesIn(envelope).some(function (one) {
+        return Boolean(one) && one.instanceId === instanceId;
+    });
+}
+
+/**
+ * @param {Array<*>} instances An update's instances (instancesIn).
+ * @param {*} id An instance's id.
+ * @returns {boolean} Whether it names one of them alone, as the id of the instance read from last
+ *   must (firstOf): where a plugin gives two instances one id, The first reads the first that
+ *   brings the value each time.
+ */
+function namesOne(instances, id) {
+    return named(id) && instances.filter(function (one) { return Boolean(one) && one.instanceId === id; }).length === 1;
+}
+
+/**
+ * The instance a property is read from: the one asked for, by its id, else by its place. Where
+ * neither is asked for, the first that brings a value of it a slot can print (printable), or the
+ * one named kept where the update lists that one first, and alone by that id (firstOf). A weather
+ * station's plugin lists its outdoor module first, and only its indoor one measures the pressure.
  * @param {?Object} envelope A source update.
  * @param {string} property The property's name.
- * @returns {?Object} The shapes, or null where the plugin did not send the property (a
- *   missing property means the plugin cannot serve it right now).
+ * @param {number} [index] Which instance, in the order the plugin sent them.
+ * @param {string} [instanceId] Which instance by its id, in place of the index: the one the
+ *   plugin names so, wherever it sent it.
+ * @param {*} [kept] Where neither is asked for, the id of the instance read from last (firstOf).
+ * @returns {*} The instance, or undefined where the update brings none so.
  */
-function shapesOf(envelope, property) {
-    var instance = envelope && envelope.instances && envelope.instances[0];
+function instanceFor(envelope, property, index, instanceId, kept) {
+    var instances = instancesIn(envelope);
+    if (named(instanceId)) {
+        return instances.find(function (one) { return Boolean(one) && one.instanceId === instanceId; });
+    }
+    if (typeof index === 'number') { return instances[index]; }
+    var keep = namesOne(instances, kept);
+    return instances.find(function (one) {
+        return printable(one, property) || (keep && Boolean(one) && one.instanceId === kept);
+    });
+}
+
+/**
+ * The id of the instance a read that asks for none reads (The first), to read again next time:
+ * the first the update lists that brings a value of the property a slot can print, or the one the
+ * value was read from last where the update lists that one first (instanceFor). An outdoor module
+ * that cannot measure right now is still listed, so its temperature shows --, never the indoor
+ * one's; once it is no longer listed, the first that brings the property is.
+ * @param {?Object} envelope A source update.
+ * @param {string} property The property's name.
+ * @param {*} kept The id of the instance the value was read from last, or null for none.
+ * @returns {?string} The instance's id; null where the update lists none so, or it has no id that
+ *   names it alone (namesOne).
+ */
+function firstOf(envelope, property, kept) {
+    var one = instanceFor(envelope, property, undefined, undefined, kept);
+    return one && namesOne(instancesIn(envelope), one.instanceId) ? one.instanceId : null;
+}
+
+/**
+ * A property's shapes in one of an update's instances: {shortText: {text}, numericValue:
+ * {value, unit}, longText: {text}, ...} as the plugin sent them.
+ * @param {*} instance The instance (instanceFor), or undefined.
+ * @param {string} property A property's name.
+ * @returns {?Object} The shapes, or null where the plugin did not send the property in it (a
+ *   missing property means the plugin cannot serve it right now), or for no instance.
+ */
+function shapesIn(instance, property) {
     var shapes = instance && instance.properties && instance.properties[property];
     return shapes && typeof shapes === 'object' ? shapes : null;
+}
+
+/**
+ * @param {*} instance One of an update's instances, or undefined.
+ * @param {string} property A property's name.
+ * @returns {boolean} Whether it brings the property in a shape a reading reads
+ *   (plugin-value-reads.js SHAPES), not just an empty one or one a slot never prints.
+ */
+function printable(instance, property) {
+    var shapes = shapesIn(instance, property);
+    return Boolean(shapes) && pluginValueReads.SHAPES.some(function (shape) { return Boolean(shapes[shape]); });
 }
 
 /**
@@ -299,43 +461,91 @@ function finite(value) {
 }
 
 /**
- * A property's number: the numericValue of the envelope's first instance.
+ * A property's number: its numericValue in the envelope's first instance, so the numbers a
+ * reader takes from one answer come from one entry (Muninn's days left and when it made them).
  *
  * @param {?Object} envelope A source update.
  * @param {string} property The property's name.
  * @returns {?number} The number, or null where the plugin did not send one.
  */
 function numberOf(envelope, property) {
-    var shapes = shapesOf(envelope, property);
+    var shapes = shapesIn(instanceFor(envelope, property, 0), property);
     return finite(shapes && shapes.numericValue ? shapes.numericValue.value : null);
 }
 
 /**
  * @typedef {Object} PluginReading
  * @property {*} short The property's shortText's text.
+ * @property {*} time Its timestamp's value: a moment, in epoch seconds.
  * @property {*} number Its numericValue's value.
  * @property {*} unit That value's unit ('%', '°C', 'kWh').
+ * @property {*} state Its boolean's value.
  * @property {*} long Its longText's text.
  */
 
 /**
- * A property's reading in the envelope's first instance: each text shape's text and the
- * number with its unit, as the plugin sent them, unchecked. What of it is kept, and what the
- * slot shows, are the status bars' rules, checked once (plugin-value-reads.js valueOf).
+ * A property's reading in one of the envelope's instances, the first that brings a value of it
+ * a slot can print by default (instanceFor): the value of each shape the slot prints (each text shape's text, the
+ * timestamp, the number with its unit, the boolean: plugin-value-reads.js FIELDS), as the
+ * plugin sent them, unchecked. What of it is kept, and what the slot shows, are the status
+ * bars' rules, checked once (plugin-value-reads.js valueOf).
  *
  * @param {?Object} envelope A source update.
  * @param {string} property The property's name.
+ * @param {number} [index] Which instance (instanceFor).
+ * @param {string} [instanceId] Which instance by its id, in place of the index (instanceFor).
+ * @param {*} [kept] Where neither is asked for, the id of the instance read from last (firstOf).
  * @returns {?PluginReading} The reading, or null where the plugin did not send the property.
  */
-function readingOf(envelope, property) {
-    var shapes = shapesOf(envelope, property);
-    var numeric = shapes && shapes.numericValue;
-    return shapes ? {
-        short: shapes.shortText ? shapes.shortText.text : null,
-        number: numeric ? numeric.value : null,
-        unit: numeric ? numeric.unit : null,
-        long: shapes.longText ? shapes.longText.text : null
-    } : null;
+function readingOf(envelope, property, index, instanceId, kept) {
+    return readingIn(instanceFor(envelope, property, index, instanceId, kept), property);
+}
+
+/**
+ * Another property's reading in the instance a property is read from (readingOf's): a span's end
+ * beside its start (plugin-values.js SPAN), from the same entry.
+ * @param {?Object} envelope A source update.
+ * @param {string} property The property read (readingOf's).
+ * @param {string} other The other property's name.
+ * @param {number} [index] Which instance (readingOf's).
+ * @param {string} [instanceId] Which instance by its id (readingOf's).
+ * @param {*} [kept] The id of the instance read from last (readingOf's).
+ * @returns {?PluginReading} The other's reading, or null where that instance does not bring it.
+ */
+function readingBeside(envelope, property, other, index, instanceId, kept) {
+    return readingIn(instanceFor(envelope, property, index, instanceId, kept), other);
+}
+
+/**
+ * @param {*} instance One of an update's instances, or undefined.
+ * @param {string} property The property's name.
+ * @returns {?PluginReading} Its reading of the property (readingOf), or null where it does not
+ *   bring the property.
+ */
+function readingIn(instance, property) {
+    var shapes = shapesIn(instance, property);
+    var reading = {};
+    if (!shapes) { return null; }
+    pluginValueReads.FIELDS.forEach(function (f) {
+        var shape = shapes[f.shape];
+        reading[f.name] = shape ? shape[f.part] : null;
+    });
+    return reading;
+}
+
+/**
+ * The instances an update brings, as it names them: each one's id, as the plugin sent it, and
+ * its name (the short text of plugin-values.js INSTANCE_NAME, on one line; '' for none), in the
+ * plugin's order, unchecked: plugin-value-list.js instancesKept keeps those a value's screen
+ * can list. Another app's data, never logged.
+ * @param {?Object} envelope A source update.
+ * @returns {Array<{id: *, name: string}>} The instances; [] for none.
+ */
+function instancesOf(envelope) {
+    return instancesIn(envelope).map(function (one) {
+        var name = readingIn(one, pluginValues.INSTANCE_NAME);
+        return { id: one ? one.instanceId : undefined, name: pluginValues.oneLine(name ? name.short : null) };
+    });
 }
 
 /**
@@ -360,6 +570,53 @@ function plugins(pebble) {
     return Array.isArray(list) ? list : [];
 }
 
+/** What permissionOf hands over: the Pebble app's words, after the browser's PermissionState. */
+var PERMISSION_STATES = { granted: true, denied: true, prompt: true };
+
+/**
+ * What using a permission would get this app now, as the Pebble app says it
+ * (Pebble.permissions.query): 'granted'; 'prompt' where the Pebble app would ask the user; 'denied'
+ * where the user refused it. The query asks the user nothing and doesn't count as a use. A Pebble
+ * app without the query answers null at once, and so does one whose query fails or says something
+ * else: the caller then goes on as it would without the query.
+ *
+ * @param {?Object} pebble The Pebble object.
+ * @param {string} permission The permission, as the Pebble app names it ('Calendar').
+ * @param {function(?string): void} done Called once: with 'granted', 'prompt' or 'denied', or null.
+ * @returns {void}
+ */
+function permissionOf(pebble, permission, done) {
+    var answered = false;
+    var asked;
+
+    /**
+     * @param {*} state The Pebble app's answer, or null for none.
+     * @returns {void}
+     */
+    function settle(state) {
+        if (answered) { return; }
+        answered = true;
+        done(typeof state === 'string' && PERMISSION_STATES[state] === true ? state : null);
+    }
+
+    if (!pebble || !pebble.permissions || typeof pebble.permissions.query !== 'function') {
+        settle(null);
+        return;
+    }
+    try {
+        asked = pebble.permissions.query(permission);
+    }
+    catch (ex) {
+        settle(null);
+        return;
+    }
+    if (!asked || typeof asked.then !== 'function') {
+        settle(null);
+        return;
+    }
+    asked.then(settle, function () { settle(null); });
+}
+
 /**
  * Until when the plugin says its update holds (the envelope's validUntilMs): the plugin's
  * own word on when it has something new.
@@ -377,10 +634,17 @@ module.exports = {
     available: available,
     pebbleOf: pebbleOf,
     failure: failure,
+    itemOf: itemOf,
+    together: together,
     watch: watch,
     readOnce: readOnce,
     numberOf: numberOf,
     readingOf: readingOf,
+    readingBeside: readingBeside,
+    firstOf: firstOf,
+    instancesOf: instancesOf,
+    lists: lists,
     validUntilOf: validUntilOf,
-    plugins: plugins
+    plugins: plugins,
+    permissionOf: permissionOf
 };

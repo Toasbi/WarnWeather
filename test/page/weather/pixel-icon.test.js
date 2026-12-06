@@ -1,6 +1,7 @@
 // test/page/weather/pixel-icon.test.js — the watch's pixel drawings as the settings page's pictures
 // of the watch draw them (src/pkjs/page/weather/pixel-icon.js): each lit pixel, and nothing else,
-// filled; the drawing the watch picks for a box.
+// filled; the drawing the watch picks for a box; the drawings a platform draws; a drawing as a
+// glyph.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
@@ -54,4 +55,25 @@ test('the page draws the very drawings the watch is built with', () => {
   Object.keys(gen.ICON_IDS).forEach((key) => gen.ICON_IDS[key].forEach((id) => {
     assert.equal(STATUS.ids[id], key, id + ' takes ' + key + '\'s drawings');
   }));
+});
+
+test('a platform draws its family\'s drawings: the Pebble Time 2\'s, the Classic\'s masks, else the 144 px watches\'', () => {
+  assert.equal(PixelIcon.family({ platform: 'emery' }), 'emery');
+  assert.equal(PixelIcon.family({ platform: 'aplite' }), 'aplite');
+  ['basalt', 'chalk', 'diorite', 'flint'].forEach((p) => assert.equal(PixelIcon.family({ platform: p }), 'basalt', p));
+  assert.equal(PixelIcon.family(null), 'basalt', 'no platform known');
+});
+
+test('an icon id loads the drawings listed under its status_line.h name; a text-only id or one drawn in code loads none', () => {
+  const C = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js').ICONS;
+  assert.equal(PixelIcon.keyOfIcon(C.TEMP), 'TEMP');
+  assert.equal(PixelIcon.keyOfIcon(C.PV_WIFI_OFF), 'WIFI_OFF');
+  assert.equal(PixelIcon.keyOfIcon(C.PV_PHONE), 'PHONE_BATTERY', 'the Phone battery slot\'s');
+  assert.equal(PixelIcon.keyOfIcon(C.PV_CALENDAR), 'COUNTDOWN', 'the Countdown slot\'s');
+  [C.NONE, C.PLUGIN_TEXT, C.PRESSURE, C.DRAWN_SUN, C.DRAWN_BATTERY, undefined].forEach((id) =>
+    assert.equal(PixelIcon.keyOfIcon(id), null, String(id)));
+  Object.keys(C).forEach((name) => {
+    const key = STATUS.ids['STATUS_ICON_' + name];
+    assert.equal(PixelIcon.keyOfIcon(C[name]), key || null, name);
+  });
 });

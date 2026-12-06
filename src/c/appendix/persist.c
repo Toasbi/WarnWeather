@@ -4,8 +4,11 @@
 #include "persist_store.h"
 #include "config.h"
 #include "status_line.h"
+#include "status_threshold.h"   // THRESH_SETTINGS_BYTES, the compare buffer's longest blob
 #include "graph_style.h"
 #include "theme.h"
+#include "countdown.h"   // COUNTDOWN_ENTRIES_MAX_BYTES
+#include "alert_flick.h"
 
 #define TREND_ENCODING_VERSION_CURRENT 2
 #define STATUS_LINE_ENCODING_VERSION_CURRENT 1
@@ -149,7 +152,20 @@ enum key {
     // on the charger (status_line.h StatusBatteryDaysMark), so they stay hidden after the
     // watchface was left and opened again. No aplite caller (its lean row
     // draws no such slot), listed everywhere (append-only).
-    BATTERY_DAYS_MARK             // 67 — a StatusBatteryDaysMark's text, absent = none yet
+    BATTERY_DAYS_MARK,            // 67 — a StatusBatteryDaysMark's text, absent = none yet
+    // Appended: the countdown alerts' entries (COUNTDOWN_ENTRIES_UINT8, layout in countdown.h),
+    // stored as sent, so the countdowns show, count down and go with the watchface closed in
+    // between and the phone away. emery only for now (WW_COUNTDOWNS), listed
+    // everywhere (append-only).
+    COUNTDOWN_ENTRIES,            // 68 — <= COUNTDOWN_ENTRIES_MAX_BYTES, absent = none
+    // Appended: what a flick left of the big alerts (alert_flick.h AlertFlickStore), so a
+    // dismissed alert stays away through a relaunch. emery only (WW_ALERT_FLICK), listed
+    // everywhere (append-only).
+    ALERT_FLICK,                  // 69 — ALERT_FLICK_STORE_BYTES, absent = nothing left
+    // Appended: Bold values for the forecast graph's high and low (bit 1 of the flag byte of
+    // CLAY_LINE_STYLE_UINT8, persist.h LINE_STYLE_FLAG_BOLD_NUMBERS). Every platform but
+    // aplite (WW_LINE_STYLE), listed everywhere (append-only).
+    FORECAST_NUMBERS_BOLD         // 70 — bool, absent = regular
 };
 
 // Setters report whether the stored value actually changed so callers can
@@ -212,12 +228,18 @@ static bool write_data_if_changed(const uint32_t key, const void *data, const si
     return true;
 }
 
+// The compare buffer of write_sized_data_if_changed: as long as the longest blob it is
+// handed, a status line or the thresholds blob. A longer one would skip the compare and
+// write flash on every save.
+#define SIZED_COMPARE_BYTES (THRESH_SETTINGS_BYTES > STATUS_LINE_MAX_BYTES \
+    ? THRESH_SETTINGS_BYTES : STATUS_LINE_MAX_BYTES)
+
 // write_data_if_changed compares only the first `size` bytes, so a new blob
 // that prefixes the stored one would be skipped; blobs of varying length
 // need the stored size compared too.
 static bool write_sized_data_if_changed(const uint32_t key, const void *data,
                                         const size_t size) {
-    uint8_t current[STATUS_LINE_MAX_BYTES];
+    uint8_t current[SIZED_COMPARE_BYTES];
     if (size <= sizeof(current)
             && store_exists(key)
             && store_get_size(key) == (int) size
@@ -482,6 +504,16 @@ void persist_get_line_styles(uint8_t out[LINE_STYLE_STYLE_BYTES]) {
     out[1] = (uint8_t) CHART_LINE_DOTS;
     out[2] = (uint8_t) CHART_LINE_X;
 }
+
+bool persist_get_forecast_numbers_bold(void) {
+    return store_read_bool(FORECAST_NUMBERS_BOLD);
+}
+
+// Off is the absent slot, so a watch whose Bold values was never on never writes it.
+bool persist_set_forecast_numbers_bold(bool bold) {
+    if (!bold) { return delete_if_present(FORECAST_NUMBERS_BOLD); }
+    return write_bool_if_changed(FORECAST_NUMBERS_BOLD, true);
+}
 #endif  // WW_LINE_STYLE
 
 int persist_get_rain_radar_trend(uint8_t *buffer, const size_t buffer_size) {
@@ -639,7 +671,7 @@ bool persist_set_radar_notice(const char *text) {
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the records ride write_present_blob's compare buffer (write_sized_data_if_changed).
-_Static_assert(GRAPH_STYLE_MAX_BYTES <= STATUS_LINE_MAX_BYTES,
+_Static_assert(GRAPH_STYLE_MAX_BYTES <= SIZED_COMPARE_BYTES,
                "a graph style record must fit the sized blob compare buffer");
 
 int persist_get_graph_style(uint8_t k, uint8_t *buffer, size_t cap) {
@@ -819,6 +851,12 @@ int persist_get_threshold_settings(uint8_t *buffer, size_t buffer_size) {
     return read_present_blob(THRESHOLD_SETTINGS, buffer, buffer_size);
 }
 
+// The compare buffer must take the thresholds blob whole, or every save would skip the compare
+// and write flash. SIZED_COMPARE_BYTES is the longer of it and a status line; this holds the
+// macro to that if it is ever written another way.
+_Static_assert(THRESH_SETTINGS_BYTES <= SIZED_COMPARE_BYTES,
+               "the thresholds blob must fit the sized blob compare buffer");
+
 bool persist_set_threshold_settings(const uint8_t *data, size_t len) {
     return write_sized_data_if_changed(THRESHOLD_SETTINGS, data, len);
 }
@@ -833,6 +871,45 @@ bool persist_set_alert_entries(const uint8_t *data, size_t len) {
     // No alert active = no slot (the radar-sky convention): an empty send deletes.
     return write_present_blob(ALERT_ENTRIES, data, len);
 }
+
+#if defined(WW_COUNTDOWNS)
+int persist_get_countdown_entries(uint8_t *out, size_t cap) {
+    return out ? read_present_blob(COUNTDOWN_ENTRIES, out, cap) : 0;
+}
+
+// Longer than the sized compare buffer (SIZED_COMPARE_BYTES), so with a compare of its own: the
+// phone sends the entries again whenever a read changes one, and most of them change nothing here.
+bool persist_set_countdown_entries(const uint8_t *data, size_t len) {
+    if (len == 0) { return delete_if_present(COUNTDOWN_ENTRIES); }
+    uint8_t current[COUNTDOWN_ENTRIES_MAX_BYTES];
+    if (len <= sizeof(current) && read_present_blob(COUNTDOWN_ENTRIES, current, sizeof(current))
+            == (int)len && memcmp(current, data, len) == 0) {
+        return false;
+    }
+    store_write_data(COUNTDOWN_ENTRIES, data, len);
+    return true;
+}
+#endif
+
+#if defined(WW_ALERT_FLICK)
+_Static_assert(ALERT_FLICK_STORE_BYTES <= PERSIST_COMPARE_BYTES,
+               "the store must fit write_data_if_changed's compare buffer");
+
+bool persist_get_alert_flick(AlertFlickStore *out) {
+    // A slot of another size (none, or a later version's) reads as nothing left.
+    if (store_get_size(ALERT_FLICK) != (int)sizeof(*out)
+            || store_read_data(ALERT_FLICK, out, sizeof(*out)) != (int)sizeof(*out)) {
+        memset(out, 0, sizeof(*out));
+        return false;
+    }
+    return true;
+}
+
+bool persist_set_alert_flick(const AlertFlickStore *s) {
+    if (alert_flick_empty(s)) { return delete_if_present(ALERT_FLICK); }
+    return write_data_if_changed(ALERT_FLICK, s, sizeof(*s));
+}
+#endif
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: bars 4 to 6's On demand cells (status_threshold.h THRESH_OD_EXTRA_BYTES).

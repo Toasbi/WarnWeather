@@ -10,6 +10,7 @@ const world = require('../../helpers/provider-world.js');
 const readings = require('../../../src/pkjs/weather/domain/provider-readings.js');
 const forecastModel = require('../../../src/pkjs/weather/domain/forecast-model.js');
 const providerFactory = require('../../../src/pkjs/weather/adapter/provider-factory.js');
+const openMeteoModels = require('../../../src/pkjs/weather/domain/open-meteo-models.js');
 
 // The hosts each provider asks.
 const HOSTS = {
@@ -26,15 +27,17 @@ const HOSTS = {
  * One fetch of a provider's own data (withProviderData) in the world.
  * @param {string} id A provider id.
  * @param {boolean} withUv Whether the fetch asks for UV.
+ * @param {string} [model] The Open-Meteo weather model; the default when absent.
  * @returns {{provider: Object, outcome: string, requests: string[]}} The instance after it.
  */
-function fetchOwn(id, withUv) {
+function fetchOwn(id, withUv, model) {
   const own = (url) => HOSTS[id].indexOf(new URL(url).host) !== -1;
   return world.inWorld({ platform: 'basalt' }, ({ mod, requests }) => {
     // A key Weather Underground fetched before, so it asks only for the weather.
     localStorage.setItem(mod('settings/domain/storage-keys.js').WU_API_KEY, 'stored-key');
     const provider = mod('weather/adapter/provider-factory.js').createProvider(id, world.KEYS);
-    provider.options = mod('weather/domain/fetch-options.js').defaults({ fetchUv: withUv, fetchFeels: true, dayPeakCodes: [] });
+    provider.options = mod('weather/domain/fetch-options.js').defaults({ fetchUv: withUv, fetchFeels: true, dayPeakCodes: [],
+      openMeteoModel: model || openMeteoModels.DEFAULT });
     let outcome = 'pending';
     provider.withProviderData(world.PLACE.lat, world.PLACE.lon, false,
       () => { outcome = 'ok'; }, (f) => { outcome = 'failed ' + JSON.stringify(f); });
@@ -51,8 +54,35 @@ function holdsReading(value) {
   return value !== null && value !== undefined;
 }
 
+/**
+ * @param {Object} provider A provider after its fetch.
+ * @returns {string[]} The readings it sent, in the table's order: each whose fields the instance
+ *   keeps all hold a reading.
+ */
+function sentReadings(provider) {
+  return readings.READING_IDS.filter((reading) => readings.keysOf(reading)
+    .filter((k) => forecastModel.ADOPTED_KEYS.indexOf(k) !== -1)   // the fields the instance keeps
+    .every((k) => holdsReading(provider[k])));
+}
+
+/**
+ * Check that a provider's fetch makes the requests its row counts, without UV and with it.
+ * @param {string} id A provider id.
+ * @param {string} [model] The Open-Meteo weather model.
+ * @param {Object} [withUv] fetchOwn(id, true, model), where it is made already.
+ * @returns {void}
+ */
+function assertRequests(id, model, withUv) {
+  [false, true].forEach((uv) => {
+    const { outcome, requests } = uv && withUv ? withUv : fetchOwn(id, uv, model);
+    assert.equal(outcome, 'ok');
+    assert.equal(requests.length, readings.requests(id, uv, model), 'UV ' + (uv ? 'on' : 'off') + ':\n'
+      + requests.join('\n'));
+  });
+}
+
 test('every key a forecast keeps belongs to exactly one reading; startTime and the sun times to none', () => {
-  const keys = readings.READINGS.map((r) => r.key);
+  const keys = [].concat(...readings.READINGS.map((r) => readings.keysOf(r.id)));
   assert.equal(new Set(keys).size, keys.length, 'no key in two readings');
   assert.deepEqual(keys.slice().sort(),
     forecastModel.ADOPTED_KEYS.filter((k) => k !== 'startTime' && k !== 'sunTimes').sort(),
@@ -61,9 +91,18 @@ test('every key a forecast keeps belongs to exactly one reading; startTime and t
 });
 
 test('the values of the moment are the readings whose key holds no hours', () => {
-  assert.deepEqual(readings.NOW, ['currentTemp', 'currentFeels', 'condition']);
+  assert.deepEqual(readings.NOW, ['currentTemp', 'currentFeels', 'condition', 'humidity']);
   readings.READINGS.forEach((r) => {
     assert.equal(Boolean(r.now), forecastModel.HOURLY_KEYS.indexOf(r.key) === -1, r.id);
+  });
+});
+
+test('every reading is one key, the cloud cover its hours alone', () => {
+  assert.deepEqual(readings.keysOf('cloud'), ['cloudTrend']);
+  assert.equal(readings.keyOf('cloud'), 'cloudTrend');
+  assert.deepEqual(readings.keysOf(['dew', 'cloud', 'pressure']), ['dewTrend', 'cloudTrend', 'pressureTrend']);
+  readings.READINGS.forEach((r) => {
+    assert.deepEqual(readings.keysOf(r.id), [r.key], r.id);
   });
 });
 
@@ -75,20 +114,13 @@ providerFactory.PROVIDER_IDS.forEach((id) => {
   test(id + ' sends exactly the readings its row lists', () => {
     const { provider, outcome } = fetchOwn(id, true);
     assert.equal(outcome, 'ok');
-    const sent = readings.READING_IDS.filter((reading) => readings.keysOf(reading)
-      .filter((k) => forecastModel.ADOPTED_KEYS.indexOf(k) !== -1)   // the fields the instance keeps
-      .every((k) => holdsReading(provider[k])));
+    const sent = sentReadings(provider);
     assert.deepEqual(sent, readings.PROVIDERS[id].readings);
     readings.READING_IDS.forEach((r) => { assert.equal(readings.serves(id, r), sent.indexOf(r) !== -1, r); });
   });
 
   test(id + ' makes the requests its row counts, with and without UV', () => {
-    [false, true].forEach((withUv) => {
-      const { outcome, requests } = fetchOwn(id, withUv);
-      assert.equal(outcome, 'ok');
-      assert.equal(requests.length, readings.requests(id, withUv), 'UV ' + (withUv ? 'on' : 'off') + ':\n'
-        + requests.join('\n'));
-    });
+    assertRequests(id);
   });
 
   test(id + ' takes its API key from the setting its row names', () => {
@@ -97,6 +129,23 @@ providerFactory.PROVIDER_IDS.forEach((id) => {
     if (key) { settings[key] = 'the-key'; }
     assert.equal(providerFactory.createProvider(id, settings).apiKey, key ? 'the-key' : undefined);
   });
+});
+
+openMeteoModels.IDS.forEach((model) => {
+  test('openmeteo with ' + model + ' sends the readings and makes the requests the table says', () => {
+    const fetched = fetchOwn('openmeteo', true, model);
+    assert.equal(fetched.outcome, 'ok');
+    assert.deepEqual(sentReadings(fetched.provider), readings.readingsOf('openmeteo', model));
+    assert.equal(readings.serves('openmeteo', 'rainAmount', model), openMeteoModels.bringsAmount(model));
+    assertRequests('openmeteo', model, fetched);
+  });
+});
+
+test('a weather model changes only what Open-Meteo sends', () => {
+  assert.deepEqual(readings.readingsOf('dwd', 'chmi_aladin_seamless'), readings.PROVIDERS.dwd.readings);
+  assert.equal(readings.requests('metno', false, 'jma_seamless'), 1);
+  assert.deepEqual(readings.readingsOf('openmeteo'), readings.PROVIDERS.openmeteo.readings, 'the default\'s');
+  assert.deepEqual(readings.readingsOf('nope', 'jma_seamless'), []);
 });
 
 test('the settings page\'s key rows name the same key settings as the table, for the same providers', () => {
@@ -126,7 +175,17 @@ test('a provider the table does not know serves nothing and covers nothing', () 
     assert.equal(readings.covers(id, 52.52, 13.405), false);
     assert.equal(readings.requests(id, true), 0);
   });
-  assert.deepEqual(readings.keysOf('humidity'), []);
-  assert.equal(readings.keyOf('humidity'), null);
+  assert.deepEqual(readings.keysOf('visibility'), []);
+  assert.equal(readings.keyOf('visibility'), null);
   assert.equal(readings.keyOf('condition'), 'currentCondition');
+});
+
+test('the humidity now comes from every provider but Yandex, whose query asks for none', () => {
+  assert.equal(readings.keyOf('humidity'), 'currentHumidity');
+  providerFactory.PROVIDER_IDS.forEach((id) => {
+    assert.equal(readings.serves(id, 'humidity'), id !== 'yandex', id);
+  });
+  openMeteoModels.IDS.forEach((model) => {
+    assert.equal(readings.serves('openmeteo', 'humidity', model), true, model);
+  });
 });

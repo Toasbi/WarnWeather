@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const openmeteo = require('../../../../src/pkjs/weather/adapter/providers/openmeteo.js');
+const openMeteoModels = require('../../../../src/pkjs/weather/domain/open-meteo-models.js');
 const fetchOptions = require('../../../../src/pkjs/weather/domain/fetch-options.js');
 const { PEAK_HOURS } = require('../../../../src/pkjs/weather/domain/hourly-window.js');
 const mapResponse = openmeteo.mapResponse;
@@ -163,9 +164,9 @@ test('buildForecastUrl asks for three GMT days', () => {
   assert.match(openmeteo.buildForecastUrl(52.52, 13.41), /&forecast_days=3(&|$)/);
 });
 
-test('buildForecastUrl asks the pinned main call for the current weather_code beside the temperature', () => {
+test('buildForecastUrl asks the pinned main call for the current humidity and weather_code beside the temperature', () => {
   const url = openmeteo.buildForecastUrl(52.52, 13.41);
-  assert.match(url, /&current=temperature_2m,weather_code(&|$)/);
+  assert.match(url, /&current=temperature_2m,relative_humidity_2m,weather_code(&|$)/);
   assert.match(url, /&models=ecmwf_ifs025(&|$)/, 'the same model as the rain bars');
   assert.doesNotMatch(openmeteo.buildGustUrl(52.52, 13.41), /weather_code/, 'the aux call keeps its fields');
 });
@@ -189,6 +190,17 @@ test('mapResponse names no condition when the current block names none', () => {
   });
 });
 
+test('mapResponse keeps the current block\'s relative humidity as the humidity now, optional', () => {
+  const nowEpoch = BASE + 18 * 3600 + 600;
+  const json = sampleResponse();
+  json.current.relative_humidity_2m = 83;
+  assert.equal(mapResponse(json, nowEpoch).currentHumidity, 83);
+  const p = new (require('../../../../src/pkjs/weather/adapter/provider.js'))();
+  p.adoptMapped(mapResponse(sampleResponse(), nowEpoch));
+  assert.equal(p.currentHumidity, null, 'an answer without it is still a forecast, with no humidity');
+  assert.equal(p.tempTrend.length, 24);
+});
+
 test('mapResponse returns null when fewer than 24 buckets remain after the anchor', () => {
   // Anchor at bucket 30 -> only 18 buckets left in a 48-bucket response.
   const nowEpoch = BASE + 30 * 3600;
@@ -206,8 +218,8 @@ test('mapResponse degrades the last slot, not the fetch, when that bucket is mis
   // Anchor at bucket 24 leaves exactly 24 buckets (a truncated response; the
   // real 72-bucket one needs an anchor of 48, two GMT days stale): every
   // instant is there, only the last
-  // slot's preceding-hour bucket is not. That slot reads dry / no gust; the
-  // fetch still succeeds, as it did before the one-bucket-ahead read.
+  // slot's preceding-hour bucket is not. That slot reads dry / no gust / no
+  // chance; the fetch still succeeds, as it did before the one-bucket-ahead read.
   const out = mapResponse(sampleResponse(), BASE + 24 * 3600);
   assert.notEqual(out, null);
   ['tempTrend', 'precipTrend', 'rainTrend', 'windTrend', 'gustTrend'].forEach((key) => {
@@ -216,7 +228,7 @@ test('mapResponse degrades the last slot, not the fetch, when that bucket is mis
   assert.equal(out.rainTrend[0], 25, 'slot 0 still reads one bucket ahead');
   assert.equal(out.rainTrend[22], 47);
   assert.equal(out.rainTrend[23], 0);
-  assert.equal(out.precipTrend[23], 0);
+  assert.equal(out.precipTrend[23], null, 'no chance: the graph draws 0, the slot --');
   assert.equal(out.gustTrend[23], null, 'no gust → getPayload coerces to 0');
   // A field array shorter than `time` is still short, not padded.
   const short = sampleResponse();
@@ -456,6 +468,7 @@ test('open-meteo weighs the cloud layers, thin high cloud at half, capped at the
   assert.equal(mapped.cloudTrend[2], 77, 'never above the total');
   assert.equal(mapped.cloudTrend[3], 70, 'a missing layer: the total');
   assert.equal(mapped.cloudTrend[23], 50);
+  assert.equal('currentCloud' in mapped, false, 'the cloud cover is its hours alone');
   // The layers are read at the bucket's own index, not the slot's: from an
   // 18:10 anchor slot 0 is bucket 18, clear of the low cloud before it.
   const later = sampleResponse();
@@ -846,9 +859,10 @@ test('48 h: adoptFeels and adoptDewAndDirection fill the provider\'s 48 h window
  * @returns {Object}
  */
 function gapResponse() {
-  const time = [], dew = [], dir = [], total = [], low = [], mid = [], high = [], pressure = [];
+  const time = [], humidity = [], dew = [], dir = [], total = [], low = [], mid = [], high = [], pressure = [];
   for (let i = 0; i < 48; i += 1) {
     time.push(BASE + i * 3600);
+    humidity.push(50 + i);
     dew.push(40 + i);
     dir.push(350 + i * 10);
     total.push(80);
@@ -857,8 +871,8 @@ function gapResponse() {
     high.push(i % 2 ? 100 : 0);
     pressure.push(1000 + i);
   }
-  return { hourly: { time: time, dew_point_2m: dew, wind_direction_10m: dir, cloud_cover: total,
-    cloud_cover_low: low, cloud_cover_mid: mid, cloud_cover_high: high, pressure_msl: pressure } };
+  return { hourly: { time: time, relative_humidity_2m: humidity, dew_point_2m: dew, wind_direction_10m: dir,
+    cloud_cover: total, cloud_cover_low: low, cloud_cover_mid: mid, cloud_cover_high: high, pressure_msl: pressure } };
 }
 
 test('the gap request asks only the readings named, from best_match, in °F, over the window\'s GMT days', () => {
@@ -866,6 +880,7 @@ test('the gap request asks only the readings named, from best_match, in °F, ove
     ['dew_point_2m', 'pressure_msl']);
   assert.deepEqual(hourlyFields(openmeteo.buildReadingsUrl(52.52, 13.41, ['windDir', 'cloud'], 24)),
     ['wind_direction_10m', 'cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high']);
+  assert.deepEqual(hourlyFields(openmeteo.buildReadingsUrl(52.52, 13.41, ['humidity'], 24)), ['relative_humidity_2m']);
   const url = openmeteo.buildReadingsUrl(52.52, 13.41, ['dew'], 24);
   assert.equal(url.indexOf('models='), -1, 'ECMWF IFS sends no dew point or wind bearing');
   assert.match(url, /&temperature_unit=fahrenheit&timeformat=unixtime&timezone=GMT&/);
@@ -882,14 +897,150 @@ test('the fill request lands each reading on the provider by time, the cloud lay
   assert.equal(p.pressureTrend[23], 1025);
   assert.equal(Math.round(p.cloudTrend[0]), 28, 'no high cloud: 1 - 0.9 * 0.8');
   assert.equal(Math.round(p.cloudTrend[1]), 64, 'thin high cloud at half weight: 1 - 0.9 * 0.8 * 0.5');
+  assert.equal('currentCloud' in p, false, 'the cloud cover is its hours alone');
+  assert.equal(p.currentHumidity, 52, 'the humidity now: the first hour\'s, a value of the moment alone');
+  const dry = gapResponse();
+  dry.hourly.relative_humidity_2m[2] = null;
+  const r = { startTime: BASE + 2 * 3600, currentHumidity: null, options: fetchOptions.defaults() };
+  openmeteo.adoptFill(r, dry, 24, ['humidity']);
+  assert.equal(r.currentHumidity, null, 'a first hour without it: none, whatever the hours after hold');
+  const gap = gapResponse();
+  gap.hourly.cloud_cover[2] = null;
+  const q = { startTime: BASE + 2 * 3600, options: fetchOptions.defaults() };
+  openmeteo.adoptFill(q, gap, 24, ['cloud']);
+  assert.equal(q.cloudTrend.length, 24, 'a first hour without a total: the hours hold the rest');
 });
 
 test('a reading the answer has no hour of keeps what the provider had', () => {
   // Hours off the GMT grid (a provider's local hours on the half hour) find no bucket.
-  const p = { startTime: BASE + 1800, dewTrend: [], cloudTrend: [], pressureTrend: [], windDirTrend: [] };
+  const p = { startTime: BASE + 1800, dewTrend: [], cloudTrend: [], pressureTrend: [], windDirTrend: [],
+    currentHumidity: null };
   openmeteo.adoptFill(p, gapResponse(), 24, Object.keys(openmeteo.FILL_FIELDS));
   assert.deepEqual([p.dewTrend, p.cloudTrend, p.pressureTrend, p.windDirTrend], [[], [], [], []]);
+  assert.equal(p.currentHumidity, null);
   const partial = { startTime: BASE, dewTrend: [] };
   openmeteo.adoptFill(partial, { hourly: { time: [BASE], dew_point_2m: [null] } }, 24, ['dew']);
   assert.deepEqual(partial.dewTrend, [], 'a window of nulls is no reading');
+});
+
+// ---- Weather models (open-meteo-models.js) --------------------------------
+test('buildForecastUrl asks the weather model it is given, the default for none or an unknown one', () => {
+  assert.match(openmeteo.buildForecastUrl(52.52, 13.41, 24, 'chmi_aladin_seamless'),
+    /&models=chmi_aladin_seamless(&|$)/);
+  assert.match(openmeteo.buildForecastUrl(52.52, 13.41, 68, 'ukmo_seamless'), /&models=ukmo_seamless&forecast_days=4$/);
+  ['', 'ncep_hrrr_conus', 'constructor', undefined].forEach((model) => {
+    assert.match(openmeteo.buildForecastUrl(52.52, 13.41, 24, model), /&models=ecmwf_ifs025(&|$)/, String(model));
+  });
+  assert.deepEqual(hourlyFields(openmeteo.buildForecastUrl(1, 2, 24, 'jma_seamless')),
+    hourlyFields(openmeteo.buildForecastUrl(1, 2, 24)), 'every model is asked for the same fields');
+});
+
+test('buildChanceUrl asks ECMWF for its chance alone, over the main request\'s GMT days', () => {
+  const url = openmeteo.buildChanceUrl(52.52, 13.41, 24);
+  assert.deepEqual(hourlyFields(url), ['precipitation_probability']);
+  assert.match(url, /&models=ecmwf_ifs025(&|$)/);
+  assert.match(url, /&timeformat=unixtime&timezone=GMT/);
+  assert.match(url, /&forecast_days=3$/);
+  assert.match(openmeteo.buildChanceUrl(52.52, 13.41, 68), /&forecast_days=4$/);
+});
+
+test('a model whose chance is not its own brings no precipitation amount; the chance stays', () => {
+  const nowEpoch = BASE + 11 * 3600 + 600;
+  const { IDS, bringsAmount, asksChance } = openMeteoModels;
+  IDS.filter((id) => !bringsAmount(id) && !asksChance(id)).forEach((model) => {
+    const out = mapResponse(ensembleResponse(), nowEpoch, 24, { model: model });
+    assert.deepEqual(out.rainTrend, [], model + ': no amount');
+    assert.equal(out.precipTrend.length, 24, model + ': a chance');
+    assert.equal(out.tempTrend.length, 24);
+  });
+  IDS.filter(bringsAmount).forEach((model) => {
+    assert.deepEqual(mapResponse(ensembleResponse(), nowEpoch, 24, { model: model }).rainTrend.slice(0, 5),
+      [0, 1, 1, 1, 0], model + ': its own amount');
+  });
+});
+
+test('an hourly chance is read one bucket ahead, like the rain; the default\'s by 3-hour block', () => {
+  const json = sampleResponse();
+  const nowEpoch = BASE + 18 * 3600 + 600;
+  assert.deepEqual(mapResponse(json, nowEpoch, 24, { model: 'meteoswiss_icon_seamless' }).precipTrend.slice(0, 4),
+    [0.19, 0.2, 0.21, 0.22], 'MeteoSwiss ICON: its hourly ensemble');
+  assert.deepEqual(mapResponse(json, nowEpoch, 24, { model: 'ukmo_seamless' }).precipTrend.slice(0, 4),
+    [0.19, 0.2, 0.21, 0.22], 'Met Office UKV: its hourly ensemble');
+  assert.deepEqual(mapResponse(json, nowEpoch, 24, { model: 'ecmwf_ifs025' }).precipTrend.slice(0, 4),
+    [0.21, 0.21, 0.21, 0.24], 'ECMWF IFS: the 18:00-21:00 block, then the next');
+});
+
+/**
+ * The answer of ECMWF's chance request: its own hours, 72 of them, the chance at bucket i being i %.
+ * @param {number} [shift] Buckets its hours start after the main answer's.
+ * @returns {Object}
+ */
+function chanceResponse(shift) {
+  const time = [];
+  const precipitation_probability = [];
+  for (let i = 0; i < 72; i += 1) {
+    time.push(BASE + ((shift || 0) + i) * 3600);
+    precipitation_probability.push(i);
+  }
+  return { hourly: { time: time, precipitation_probability: precipitation_probability } };
+}
+
+test('an hour Open-Meteo sends no chance for is null, not 0: the slot prints --, the graph draws 0', () => {
+  const nowEpoch = BASE + 18 * 3600 + 600;
+  const json = sampleResponse();
+  json.hourly.precipitation_probability[19] = null; // slot 0's hour, 18:00-19:00
+  assert.deepEqual(mapResponse(json, nowEpoch, 24, { model: 'ukmo_seamless' }).precipTrend.slice(0, 3),
+    [null, 0.2, 0.21], 'an hourly chance');
+  json.hourly.precipitation_probability[21] = null; // the 18:00-21:00 block's boundary too
+  assert.deepEqual(mapResponse(json, nowEpoch).precipTrend.slice(0, 4), [null, 0.2, null, 0.24],
+    'ECMWF IFS: a block without its boundary keeps the hour ahead, here none');
+});
+
+test('a model without a chance takes ECMWF\'s, read by its 3-hour block from the same hour on', () => {
+  const json = sampleResponse();
+  json.hourly.precipitation_probability = json.hourly.time.map(() => null);
+  const nowEpoch = BASE + 18 * 3600 + 600;
+  openMeteoModels.IDS.filter(openMeteoModels.asksChance).forEach((model) => {
+    const out = mapResponse(json, nowEpoch, 24, { model: model, chance: chanceResponse() });
+    assert.deepEqual(out.precipTrend.slice(0, 4), [0.21, 0.21, 0.21, 0.24], model);
+    assert.deepEqual(out.rainTrend, [], model + ': no amount beside a chance from another model');
+    assert.equal(mapResponse(json, nowEpoch, 24, { model: model }), null, model + ': without it, no forecast');
+  });
+  // Its hours line up by time: an answer that starts two hours later reads the same hours.
+  const shifted = mapResponse(json, nowEpoch, 24, { model: 'jma_seamless', chance: chanceResponse(2) });
+  assert.deepEqual(shifted.precipTrend.slice(0, 4), [0.19, 0.19, 0.19, 0.22]);
+  assert.equal(mapResponse(json, nowEpoch, 24, { model: 'jma_seamless', chance: chanceResponse(19) }), null,
+    'an answer without the window\'s first hour holds no chance for it');
+  assert.equal(mapResponse(sampleResponse(), nowEpoch, 24, { model: 'jma_seamless', chance: { hourly: {} } }), null);
+});
+
+test('the window ends at the first hour without a temperature; short of a day, no forecast', () => {
+  const nowEpoch = BASE + 2 * 3600;
+  const json = sampleResponse();
+  json.hourly.temperature_2m = json.hourly.temperature_2m.map((t, i) => (i < 2 + 30 ? t : null));
+  const out = mapResponse(json, nowEpoch, 68, { model: 'chmi_aladin_seamless' });
+  assert.equal(out.tempTrend.length, 30, 'past the model\'s own hours, none of 0 °F');
+  assert.equal(out.precipTrend.length, 30);
+  assert.equal(out.gustTrend.length, 30);
+  json.hourly.temperature_2m[2 + 23] = null;
+  assert.equal(mapResponse(json, nowEpoch, 24, { model: 'chmi_aladin_seamless' }), null, '23 hours');
+  assert.equal(mapResponse(json, nowEpoch), null, 'the default\'s answer too');
+});
+
+test('an answer without a chance for the window, or a number of air pressure or cloud, holds none of it', () => {
+  const nowEpoch = BASE + 18 * 3600 + 600;
+  const noChance = sampleResponse();
+  noChance.hourly.precipitation_probability = noChance.hourly.time.map(() => null);
+  assert.equal(mapResponse(noChance, nowEpoch), null, 'not 0 % all day');
+  const json = sampleResponse();
+  json.hourly.pressure_msl = json.hourly.time.map(() => null);
+  json.hourly.cloud_cover = json.hourly.time.map(() => null);
+  const out = mapResponse(json, nowEpoch);
+  assert.deepEqual(out.pressureTrend, [], 'the pressure line off');
+  assert.deepEqual(out.cloudTrend, [], 'the cloud line off, not a clear sky');
+  json.hourly.pressure_msl[30] = 1012;
+  json.hourly.cloud_cover[30] = 80;
+  const one = mapResponse(json, nowEpoch);
+  assert.equal(one.pressureTrend.length, 24, 'one hour with a number keeps the series');
+  assert.equal(one.cloudTrend.length, 24);
 });

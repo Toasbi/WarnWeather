@@ -86,7 +86,9 @@ test('a skipped DWD record: the tab draws each hour the watch does, and loses no
     const hour = (14 + s) + ':00';
     assert.equal(view.rain[g] || 0, watch.rainTrend[s], hour + ' rain');
     assert.equal(view.gust[g] || 0, watch.gustTrend[s], hour + ' gust');
-    assert.equal((view.prob[g] || 0) / 100, watch.precipTrend[s], hour + ' chance');
+    const chance = view.prob[g];
+    assert.equal(typeof chance === 'number' ? chance / 100 : null, watch.precipTrend[s],
+      hour + ' chance: an hour without one has none on both');
   }
   const i16 = tab.hourly.time.indexOf(DAY0 + 16 * H);
   assert.equal(tab.hourly.temp[i16], 16, 'the added hour\'s temperature is the interpolated one');

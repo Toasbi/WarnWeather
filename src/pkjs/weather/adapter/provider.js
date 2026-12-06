@@ -74,8 +74,9 @@ var WeatherProvider = function() {
     // reading alone, which says nothing about the day's peak, so the AQI slot's
     // Day max / Both modes only run on the Open-Meteo forecast.
     this.aqiFeedId = null;
-    // Pollen is opt-in and DWD-only; null renders as '--' unless the auxiliary
-    // fetch fills it. Transient: consumed by formatValue, never wired.
+    // Pollen is opt-in, from the pollen source the Provider reads (pollen.js); null
+    // renders as '--' unless the auxiliary fetch fills it. Transient: consumed by
+    // formatValue, never wired.
     this.pollenToday = null;
     // Tomorrow's band from the same response, for a pollen alert that looks
     // ahead (status-wire bakedAlerts). Transient too, never wired.
@@ -113,6 +114,11 @@ var WeatherProvider = function() {
     // and the condition slot shows '--'. Transient: consumed by the condition
     // slot, never wired.
     this.currentCondition = null;
+    // The relative humidity now, in percent, read off the same moment as currentTemp. null
+    // when the provider names none (Yandex, whose comes from Open-Meteo while a Humidity slot
+    // shows it: source-plan.js fillSteps), and the Humidity slot shows '--'. Transient:
+    // consumed by the Humidity slot, never wired.
+    this.currentHumidity = null;
     // The provider's own sunrise and sunset times when its forecast carries them
     // (OpenWeatherMap's daily), [{type, at}] with `at` in epoch seconds: withSunEvents
     // prefers them to SunCalc's. Null for every other provider.
@@ -596,64 +602,82 @@ WeatherProvider.prototype.fetchWithCoordinates = function(lat, lon, onSuccess, o
                 this.cityName = cityName;
                 this.sunEvents = sunEvents;
                 // Fetch AQI (keyless, shared, gated by options.fetchAqi) using startTime
-                // set by withProviderData, then compose + send. Non-fatal: a
-                // failed AQI call still sends the forecast. Reset it per
-                // cycle, like pollen below: the provider instance is reused
-                // across fetches, and a failed, no-station or '-' lookup must
-                // not keep the previous cycle's series (an Open-Meteo window
-                // aligned to the previous startTime). Such a lookup shows the
-                // last good reading at the same place and scale from the last
-                // 2 h instead (air-quality.js settleAqi), and '--' only when
-                // there is none.
+                // set by withProviderData, and pollen beside it, then compose + send.
+                // Non-fatal: a failed AQI or pollen call still sends the forecast.
+                // Reset both per cycle: the provider instance is reused across
+                // fetches, and a failed, no-station or '-' lookup must not keep the
+                // previous cycle's series (an Open-Meteo window aligned to the
+                // previous startTime). Such a lookup shows the last good reading at
+                // the same place and scale from the last 2 h instead (air-quality.js
+                // settleAqi), and '--' only when there is none; pollen keeps the
+                // day's last good band the same way (pollen-days.js settle).
                 var self = this;
                 self.aqiTrend = [];
                 self.aqiFeedId = null;
-                airQuality.fetchAqiInto(this, lat, lon, function() {
-                    self.pollenToday = null;
-                    self.pollenTomorrow = null;
-                    pollen.fetchPollenInto(self, lat, lon, function() {
-                        // The day records only refine the slots' day max: a storage
-                        // failure leaves that on its plain rule, never the fetch
-                        // failed.
-                        var recalled = dayPeaks.recall(self, lat, lon, Math.floor(Date.now() / 1000), dayPeaksStore.load);
-                        self.earlierPeaks = recalled.earlier;
-                        // This runs inside an XHR callback: a throw here would
-                        // escape every try and leave the fetch unfinished, so it
-                        // is reported as a failure instead.
-                        var payload;
-                        try {
-                            payload = self.composeWeatherPayload(extraPayload, payloadTransform);
+                self.pollenToday = null;
+                self.pollenTomorrow = null;
+                // The two often ask different hosts: they run side by side, so the
+                // payload waits for the slower one, not their sum. Each counts once.
+                var aqiDone = false;
+                var pollenDone = false;
+                /**
+                 * Compose the payload and send it, once both the air quality and the
+                 * pollen callbacks are done; a call before that returns at once.
+                 * @returns {void}
+                 */
+                function composeAndSend() {
+                    if (!aqiDone || !pollenDone) { return; }
+                    // The day records only refine the slots' day max: a storage
+                    // failure leaves that on its plain rule, never the fetch
+                    // failed.
+                    var recalled = dayPeaks.recall(self, lat, lon, Math.floor(Date.now() / 1000), dayPeaksStore.load);
+                    self.earlierPeaks = recalled.earlier;
+                    // This runs inside an XHR callback: a throw here would
+                    // escape every try and leave the fetch unfinished, so it
+                    // is reported as a failure instead.
+                    var payload;
+                    try {
+                        payload = self.composeWeatherPayload(extraPayload, payloadTransform);
+                    }
+                    catch (exCompose) {
+                        console.log('[!] Composing the weather payload threw: ' + exCompose.message);
+                        onFailure(failure('compose', 'exception'));
+                        return;
+                    }
+                    // A fetch its caller already gave up on must not put its
+                    // stale payload on the half-duplex channel, where a newer
+                    // fetch may be sending.
+                    if (typeof isCurrent === 'function' && !isCurrent()) {
+                        console.log('Dropping the payload of an abandoned weather fetch.');
+                        return;
+                    }
+                    // Only a current fetch's series join the records: an
+                    // abandoned one's are older than what a newer fetch stores.
+                    dayPeaksStore.saveAll(recalled.records);
+                    // The outbox sends only the categories that changed since
+                    // the last ACKed message — possibly nothing, which still
+                    // counts as a successful fetch.
+                    outbox.sendWeather(
+                        payload,
+                        function() {
+                            console.log('Weather info sent to Pebble successfully!');
+                            onSuccess();
+                        },
+                        function(e) {
+                            console.log('Error sending weather info to Pebble!');
+                            onFailure(failure('app_message', 'nack'));
                         }
-                        catch (exCompose) {
-                            console.log('[!] Composing the weather payload threw: ' + exCompose.message);
-                            onFailure(failure('compose', 'exception'));
-                            return;
-                        }
-                        // A fetch its caller already gave up on must not put its
-                        // stale payload on the half-duplex channel, where a newer
-                        // fetch may be sending.
-                        if (typeof isCurrent === 'function' && !isCurrent()) {
-                            console.log('Dropping the payload of an abandoned weather fetch.');
-                            return;
-                        }
-                        // Only a current fetch's series join the records: an
-                        // abandoned one's are older than what a newer fetch stores.
-                        dayPeaksStore.saveAll(recalled.records);
-                        // The outbox sends only the categories that changed since
-                        // the last ACKed message — possibly nothing, which still
-                        // counts as a successful fetch.
-                        outbox.sendWeather(
-                            payload,
-                            function() {
-                                console.log('Weather info sent to Pebble successfully!');
-                                onSuccess();
-                            },
-                            function(e) {
-                                console.log('Error sending weather info to Pebble!');
-                                onFailure(failure('app_message', 'nack'));
-                            }
-                        );
-                    });
+                    );
+                }
+                airQuality.fetchAqiInto(self, lat, lon, function() {
+                    if (aqiDone) { return; }
+                    aqiDone = true;
+                    composeAndSend();
+                });
+                pollen.fetchPollenInto(self, lat, lon, function() {
+                    if (pollenDone) { return; }
+                    pollenDone = true;
+                    composeAndSend();
                 });
             }).bind(this), function(sunFailure) {
                 onFailure(sunFailure || failure('sun_events', 'unknown_error'));

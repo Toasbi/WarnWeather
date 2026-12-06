@@ -14,6 +14,22 @@ var storageKeys = require('../../settings/domain/storage-keys.js');
 var nackBackoff = require('../domain/nack-backoff.js');
 
 /**
+ * How long the countdown entries the watch is owed wait (onCountdownsChanged): a moment, so the
+ * answers of reads that land together go in one send, and while another send waits for its
+ * answer, that long again, COUNTDOWN_SOON_TRIES times in all; then the tick sends them.
+ */
+var COUNTDOWN_SOON_MS = 2000;
+var COUNTDOWN_SOON_TRIES = 5;
+
+/**
+ * How long the notice line still due waits after an OK over the settings page's line
+ * (onNoticeAcked) while another send waits for its answer, NOTICE_SOON_TRIES looks at most; then
+ * the tick, or the config close's chain, sends it.
+ */
+var NOTICE_SOON_MS = 1000;
+var NOTICE_SOON_TRIES = 5;
+
+/**
  * Create a channel scheduler.
  *
  * @param {Object} deps Injected behavior + environment.
@@ -25,11 +41,14 @@ var nackBackoff = require('../domain/nack-backoff.js');
  * @param {function():void} deps.checkForUpdate Once-per-day appstore update check.
  * @param {function():void} deps.clearClayCache Forget the last-sent Clay so the next send goes through.
  * @param {function():void} deps.clearWeatherCaches Forget the last-sent weather categories.
- * @param {function():void} [deps.clearNoticeOnWatch] Push an empty NOTICE_TEXT to clear the watch overlay (used on a pure "Understood" dismiss).
+ * @param {function(Function=, Function=):void} [deps.clearNoticeOnWatch] Push the NOTICE_TEXT still due once a pure OK on a notice's warning took its line off ('' clears the watch overlay): at the config close, or over the settings page's line (onNoticeAcked); calls onSuccess after ACK (or immediately when unchanged), onFailure on NACK.
  * @param {function():?string} [deps.effectiveThemeId] The auto-switch theme in effect right now, or null while the switch is off (theme-schedule.js via index.js).
+ * @param {function(Function=, Function=):void} [deps.sendCountdowns] Deduping send of the countdown alerts' entries the watch should hold now (outbox.js sendCountdowns); calls onSuccess after ACK (or immediately when unchanged, or for a watch that shows no countdowns), onFailure on NACK. Absent: the channel carries no countdowns.
+ * @param {function():void} [deps.clearCountdownCache] Forget the last-sent countdown entries.
+ * @param {function():number} [deps.sendsInFlight] How many sends wait for the watch's answer (outbox.js sendsInFlight), which the countdown entries wait out; absent = none.
  * @param {function(Function, number):*} deps.setTimeout Timer function (injected so tests drive a fake queue).
  * @param {function():Date} deps.now Current-time supplier (injected for a fake clock).
- * @returns {{onWatchStatus: Function, onReady: Function, onConfigClosed: Function, onHolidaysUpdated: Function, onStorageReset: Function, start: Function}} The scheduler.
+ * @returns {{onWatchStatus: Function, onReady: Function, onConfigClosed: Function, onHolidaysUpdated: Function, onCountdownsChanged: Function, onNoticeAcked: Function, onStorageReset: Function, start: Function}} The scheduler.
  */
 function createChannelScheduler(deps) {
     // Readiness latch: replaces index.js's `app.settings && app.provider` peek.
@@ -58,6 +77,22 @@ function createChannelScheduler(deps) {
     // (the outbox forgot it before the NACKed send). A settings ACK ends it; settings saved
     // while the watch was out of reach arrive at most 4 minutes after it answers again.
     var clayRetry = nackBackoff.createNackBackoff();
+    // The countdown alerts' entries ride a message of their own (docs/adr/0010). Owed when they
+    // may have changed (onCountdownsChanged) or the watch's store is new (onWatchStatus), and
+    // sent once the channel is free (payCountdownsSoon): never beside another send, which the
+    // half-duplex channel would collide. A settings save sends them in its chain
+    // (onConfigClosed). A NACK owes them again, to the tick, whose resends back off while NACKs
+    // come in a row, as the settings message's do.
+    var countdownsOwed = false;
+    var countdownTimer = null;
+    var countdownRetry = nackBackoff.createNackBackoff();
+    // The notice line still due after an OK over the settings page's line, waiting for the
+    // channel (onNoticeAcked): its timer, or null; and whether it is owed, once every look found
+    // the channel busy, to the tick or the config close's chain (pushNotice), or once the watch
+    // NACKed it, to the tick, whose resends back off while NACKs come in a row (noticeRefused).
+    var noticeTimer = null;
+    var noticeOwed = false;
+    var noticeRetry = nackBackoff.createNackBackoff();
 
     /**
      * Today's local-day stamp (year-month-date) for detecting a day rollover.
@@ -133,6 +168,151 @@ function createChannelScheduler(deps) {
     }
 
     /**
+     * Owe the watch the countdown entries, where the channel carries them.
+     *
+     * @returns {void}
+     */
+    function oweCountdowns() {
+        if (typeof deps.sendCountdowns === 'function') {
+            countdownsOwed = true;
+        }
+    }
+
+    /**
+     * Send the countdown entries the watch should hold, deduped by the outbox, then run `next`
+     * whatever the answer. A NACK owes them again, to the tick.
+     *
+     * @param {?Function} next What the channel carries after them, or null.
+     * @returns {void}
+     */
+    function sendCountdowns(next) {
+        var then = function () {
+            if (typeof next === 'function') {
+                next();
+            }
+        };
+        if (typeof deps.sendCountdowns !== 'function') {
+            then();
+            return;
+        }
+        countdownsOwed = false;
+        deps.sendCountdowns(function () {
+            countdownRetry.ack();
+            then();
+        }, function () {
+            countdownsOwed = true;
+            countdownRetry.nack();
+            then();
+        });
+    }
+
+    /**
+     * Send the owed countdown entries COUNTDOWN_SOON_MS from now, or, while another send waits
+     * for its answer then, COUNTDOWN_SOON_MS later again, `tries` times in all, and after that
+     * at the tick. One timer at a time; nothing once the entries are no longer owed (a chain
+     * sent them).
+     *
+     * @param {number} tries How many times it looks at the channel.
+     * @returns {void}
+     */
+    function payCountdownsSoon(tries) {
+        if (countdownTimer !== null) {
+            return;
+        }
+        countdownTimer = deps.setTimeout(function () {
+            countdownTimer = null;
+            if (!countdownsOwed) {
+                return;
+            }
+            if (typeof deps.sendsInFlight === 'function' && deps.sendsInFlight() > 0) {
+                if (tries > 1) {
+                    payCountdownsSoon(tries - 1);
+                }
+                return;
+            }
+            sendCountdowns(null);
+        }, COUNTDOWN_SOON_MS);
+    }
+
+    /**
+     * The countdown entries the watch should hold may have changed (a read of a countdown's
+     * plugin): send them once the channel is free (payCountdownsSoon). Before onReady they wait
+     * for it; while the watch refuses sends (a NACK in a row) they wait for the tick's backoff,
+     * which an early send would cut short.
+     *
+     * @returns {void}
+     */
+    function onCountdownsChanged() {
+        oweCountdowns();
+        if (ready && countdownsOwed && countdownRetry.nacksInARow() === 0) {
+            payCountdownsSoon(COUNTDOWN_SOON_TRIES);
+        }
+    }
+
+    /**
+     * Push the notice line still due (clearNoticeOnWatch) now, or, while another send waits for
+     * its answer, NOTICE_SOON_MS later, `tries` looks in all. Never beside another send, which
+     * the half-duplex channel would collide: after the last look it is owed to the tick, or to
+     * the config close's chain.
+     *
+     * @param {number} tries How many times it looks at the channel.
+     * @returns {void}
+     */
+    function pushNotice(tries) {
+        if (typeof deps.sendsInFlight === 'function' && deps.sendsInFlight() > 0) {
+            if (tries > 1) {
+                noticeTimer = deps.setTimeout(function () {
+                    noticeTimer = null;
+                    pushNotice(tries - 1);
+                }, NOTICE_SOON_MS);
+            } else {
+                noticeOwed = true;
+            }
+            return;
+        }
+        sendNotice();
+    }
+
+    /**
+     * Send the notice line still due (clearNoticeOnWatch): no longer owed, unless the watch NACKs
+     * it (noticeRefused).
+     *
+     * @returns {void}
+     */
+    function sendNotice() {
+        noticeOwed = false;
+        deps.clearNoticeOnWatch(function () {
+            noticeRetry.ack();
+        }, noticeRefused);
+    }
+
+    /**
+     * The watch NACKed the notice line, so it still shows the line before: owed again, to the
+     * tick, whose resends back off while NACKs come in a row (noticeRetry), as the settings
+     * message's do.
+     *
+     * @returns {void}
+     */
+    function noticeRefused() {
+        noticeOwed = true;
+        noticeRetry.nack();
+    }
+
+    /**
+     * OK on a notice's warning took its line off while the settings page is open, over the page's
+     * line to the phone (warnings-store.js pageAckHandler): the watch gets the line still due in a
+     * send of its own once the channel is free (pushNotice), as the config close's chain would
+     * send it. One wait at a time: the line is read as it goes, so it covers every OK before it.
+     *
+     * @returns {void}
+     */
+    function onNoticeAcked() {
+        if (typeof deps.clearNoticeOnWatch === 'function' && noticeTimer === null) {
+            pushNotice(NOTICE_SOON_TRIES);
+        }
+    }
+
+    /**
      * Record the auto theme a startup Clay send carries (sendClaySettings builds
      * from the effective settings at call time), right before that send. The
      * first tick runs synchronously after onReady, before any ACK can arrive, so
@@ -196,6 +376,11 @@ function createChannelScheduler(deps) {
             console.log('Watch reported no persisted config at startup.');
             deps.clearClayCache();
             pendingClaySend = true;
+            // The new store holds no countdown entries either.
+            if (typeof deps.clearCountdownCache === 'function') {
+                deps.clearCountdownCache();
+            }
+            onCountdownsChanged();
         }
         if (status.hasForecast) {
             console.log('Watch reported valid forecast data at startup.');
@@ -222,6 +407,10 @@ function createChannelScheduler(deps) {
      */
     function onReady(opts) {
         ready = true;
+        // What was owed before the latch (a read, or the handshake) goes once the channel is free.
+        if (countdownsOwed) {
+            payCountdownsSoon(COUNTDOWN_SOON_TRIES);
+        }
         if (opts.migrationClayRequired) {
             // The migration Clay send covers any Clay queued by the handshake;
             // chain the startup fetch to keep the channel half-duplex. This Clay
@@ -237,7 +426,7 @@ function createChannelScheduler(deps) {
     }
 
     /**
-     * Handle a config-webview close. Three sends, each chained into both
+     * Handle a config-webview close. Four sends, each chained into both
      * callbacks of the one before it so none rides the half-duplex channel
      * alongside another:
      *
@@ -254,8 +443,12 @@ function createChannelScheduler(deps) {
      *      are unchanged, and it still sends when index.js just dropped the
      *      weather caches (needsRefetch). The forced fetch then bakes fresher
      *      data over it when it succeeds.
-     *   3. Then (when forceFetch) the forced fetch, or (when clearNotice, and no
-     *      forced fetch) the overlay clear.
+     *   3. The countdown alerts' entries (deps.sendCountdowns), on every close
+     *      too, deduped by the outbox: a countdown the save added, changed or
+     *      removed reaches the watch with it.
+     *   4. Then (when forceFetch) the forced fetch, or (when clearNotice, or a
+     *      notice line an OK over the page's line left owed, and no forced fetch)
+     *      the notice line still due; after a forced fetch the tick sends an owed one.
      *
      * The tick before step 2 clears the webview teardown: the AppMessage
      * channel is briefly unavailable then, so being inside the Clay callback is
@@ -265,19 +458,22 @@ function createChannelScheduler(deps) {
      * @returns {void}
      */
     function onConfigClosed(opts) {
-        var next = null;
+        var last = null;
+        var afterStatus = function () {
+            sendCountdowns(last);
+        };
         var afterClay = function () {
             deps.setTimeout(function () {
-                deps.resendStatus('config-close', next, next);
+                deps.resendStatus('config-close', afterStatus, afterStatus);
             }, 0);
         };
         if (opts.forceFetch) {
-            next = function () {
+            last = function () {
                 console.log('Force fetch!');
                 deps.startFetch(true);
             };
-        } else if (opts.clearNotice && deps.clearNoticeOnWatch) {
-            next = function () { deps.clearNoticeOnWatch(); };
+        } else if ((opts.clearNotice || noticeOwed) && deps.clearNoticeOnWatch) {
+            last = sendNotice;
         }
         sendClay(afterClay, afterClay);
     }
@@ -365,8 +561,9 @@ function createChannelScheduler(deps) {
      * Per-minute scheduler body: resend holidays on a day change, resend Clay
      * on an auto-theme day/night flip (skipped when the day-change resend
      * already carried the flipped theme this tick — one Clay send per tick
-     * keeps the half-duplex channel clean), attempt a non-forced weather fetch
-     * when due, run the daily update check, then re-arm one minute out.
+     * keeps the half-duplex channel clean), send countdown entries and a notice
+     * line still owed once the channel is free, attempt a non-forced weather
+     * fetch when due, run the daily update check, then re-arm one minute out.
      *
      * @returns {void}
      */
@@ -381,6 +578,16 @@ function createChannelScheduler(deps) {
         // settings message, so both wait out its backoff.
         if (!clayRetry.waitTick() && !maybeResendHolidaysOnDayChange()) {
             maybeResendThemeOnFlip();
+        }
+        // Countdown entries a NACK left owed, or that waited out a busy channel: through the
+        // timer, which waits out a Clay send this tick made. Their own backoff counts the ticks.
+        if (countdownsOwed && !countdownRetry.waitTick()) {
+            payCountdownsSoon(COUNTDOWN_SOON_TRIES);
+        }
+        // The notice line an OK left owed: looked at again, its looks waiting out a send this
+        // tick made. Its own backoff counts the ticks after a NACK.
+        if (noticeOwed && noticeTimer === null && !noticeRetry.waitTick()) {
+            pushNotice(NOTICE_SOON_TRIES);
         }
         if (deps.shouldFetchNow()) {
             deps.startFetch(false);
@@ -416,6 +623,8 @@ function createChannelScheduler(deps) {
         onReady: onReady,
         onConfigClosed: onConfigClosed,
         onHolidaysUpdated: onHolidaysUpdated,
+        onCountdownsChanged: onCountdownsChanged,
+        onNoticeAcked: onNoticeAcked,
         onStorageReset: onStorageReset,
         start: start
     };

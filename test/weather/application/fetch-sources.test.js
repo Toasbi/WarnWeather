@@ -321,7 +321,7 @@ test('a stored UV fill that holds no UV is asked for again', () => {
 
 // --- the fill of the other readings a provider lacks -------------------------------------
 
-const YANDEX_GAPS = ['dew', 'windDir', 'cloud', 'pressure'];
+const YANDEX_GAPS = ['humidity', 'dew', 'windDir', 'cloud', 'pressure'];
 const { weightedCloudCover } = require('../../../src/pkjs/weather/domain/cloud-cover.js');
 
 /**
@@ -334,8 +334,8 @@ test('Yandex\'s drawn readings come from one Open-Meteo request after its own, h
   const [{ p, outcome, requests }] = fetchesOf('yandex', [{ options: { drawn: YANDEX_GAPS } }]);
   assert.equal(outcome, 'ok');
   assert.equal(requests.length, 2, requests.join('\n'));
-  assert.deepEqual(hourlyOf(requests[1]), ['dew_point_2m', 'wind_direction_10m', 'cloud_cover', 'cloud_cover_low',
-    'cloud_cover_mid', 'cloud_cover_high', 'pressure_msl']);
+  assert.deepEqual(hourlyOf(requests[1]), ['relative_humidity_2m', 'dew_point_2m', 'wind_direction_10m', 'cloud_cover',
+    'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high', 'pressure_msl']);
   for (let i = 0; i < 24; i += 1) {
     const h = world.hourAt(p.startTime + i * HOUR);
     assert.equal(p.dewTrend[i], Math.round((h.dewC * 9 / 5 + 32) * 10) / 10, 'dew point, hour ' + i);
@@ -343,20 +343,36 @@ test('Yandex\'s drawn readings come from one Open-Meteo request after its own, h
     assert.equal(p.cloudTrend[i], weightedCloudCover(h.cloudLow, h.cloudMid, h.cloudHigh, h.cloud), 'cloud, hour ' + i);
     assert.equal(p.pressureTrend[i], h.pressure, 'pressure, hour ' + i);
   }
+  assert.equal('currentCloud' in p, false, 'the cloud cover is its hours alone');
+  assert.equal(p.currentHumidity, world.hourAt(p.startTime).humidity, 'the humidity now: the first hour\'s');
+  assert.equal(p.feeds.humidity, 'openmeteo');
+});
+
+test('a fill of the humidity now alone holds, is named its feed and is kept with the forecast', () => {
+  const humidity = { options: { drawn: ['humidity'] } };
+  const [first, second] = fetchesOf('yandex', [humidity, Object.assign({ at: 5 * MIN }, humidity)]);
+  assert.equal(first.outcome, 'ok');
+  assert.deepEqual(first.requests.slice(1).map(hourlyOf), [['relative_humidity_2m']], 'one request, for it alone');
+  assert.equal(first.p.currentHumidity, world.hourAt(first.p.startTime).humidity);
+  assert.equal(first.p.feeds.humidity, 'openmeteo', 'Open-Meteo brought it');
+  assert.deepEqual(second.requests, [], 'the next fetch in the slot asks nobody');
+  assert.equal(second.p.currentHumidity, first.p.currentHumidity);
 });
 
 test('only the drawn readings Yandex lacks are asked for', () => {
   const [{ p, requests }] = fetchesOf('yandex', [{ options: { drawn: ['cloud', 'uv'] } }]);
   assert.deepEqual(hourlyOf(requests[1]), ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high']);
   assert.deepEqual([p.dewTrend, p.windDirTrend, p.pressureTrend], [[], [], []]);
+  assert.equal(p.currentHumidity, null, 'no Humidity slot, no humidity');
   assert.equal(fetchesOf('yandex', [{}])[0].requests.length, 1, 'nothing drawn, nothing asked');
 });
 
 test('a gap request that fails leaves its readings empty and fails nothing', () => {
   const [{ p, outcome }] = fetchesOf('yandex', [{ options: { drawn: YANDEX_GAPS } }],
-    { answers: (url) => url.indexOf('hourly=dew_point_2m') === -1 });
+    { answers: (url) => url.indexOf('dew_point_2m') === -1 });
   assert.equal(outcome, 'ok');
   assert.deepEqual([p.dewTrend, p.windDirTrend, p.cloudTrend, p.pressureTrend], [[], [], [], []]);
+  assert.equal(p.currentHumidity, null, 'nor a humidity now');
 });
 
 test('a second fetch in the refresh slot asks nobody: the fill is kept with the forecast', () => {
@@ -385,13 +401,19 @@ test('a gap fill that brings nothing leaves its readings empty, whatever the anc
   const stale = (p) => {
     const own = p.withProviderData;
     p.withProviderData = function (lat, lon, force, onSuccess, onFailure) {
-      own.call(this, lat, lon, force, () => { this.dewTrend = [1, 2]; this.cloudTrend = [3, 4]; onSuccess(); }, onFailure);
+      own.call(this, lat, lon, force, () => {
+        this.dewTrend = [1, 2];
+        this.cloudTrend = [3, 4];
+        this.currentHumidity = 5;
+        onSuccess();
+      }, onFailure);
     };
   };
-  const [{ p, outcome }] = fetchesOf('yandex', [{ before: stale, options: { drawn: ['dew', 'cloud'] } }],
-    { answers: (url) => url.indexOf('hourly=dew_point_2m') === -1 });
+  const [{ p, outcome }] = fetchesOf('yandex', [{ before: stale, options: { drawn: ['humidity', 'dew', 'cloud'] } }],
+    { answers: (url) => url.indexOf('dew_point_2m') === -1 });
   assert.equal(outcome, 'ok');
   assert.deepEqual([p.dewTrend, p.cloudTrend], [[], []]);
+  assert.equal(p.currentHumidity, null, 'a value of the moment is cleared to none');
 });
 
 const DWD_HOSTS = ['https://api.brightsky.dev/weather', 'https://api.brightsky.dev/current_weather'];
@@ -507,6 +529,24 @@ test('a second fetch in the slot asks nobody, though the first asked every provi
   assert.equal(second.forecast, first.forecast);
 });
 
+test('a weather model without a precipitation amount takes its pick\'s, or leaves it empty', () => {
+  const aladin = { openMeteoModel: 'chmi_aladin_seamless' };
+  const [{ p, outcome, requests }] = fetchesOf('openmeteo', [{ options: picked({ rainAmount: 'dwd' }, aladin) }]);
+  assert.equal(outcome, 'ok');
+  assert.equal(new URL(requests[0].split(' ')[1]).searchParams.get('models'), 'chmi_aladin_seamless');
+  assert.deepEqual(requests.map(endpoint).slice(-2), DWD_HOSTS, 'DWD for the amount');
+  assert.equal(p.feeds.rainAmount, 'dwd');
+  const dwd = fetchesOf('dwd', [{}])[0].p;
+  assert.deepEqual(p.rainTrend, dwd.rainTrend, 'the amount is DWD\'s');
+  assert.ok(p.rainTrend.some((mm) => mm > 0), 'the world\'s shower');
+  const [none] = fetchesOf('openmeteo', [{ options: aladin }]);
+  assert.equal(none.outcome, 'ok');
+  assert.deepEqual(none.p.rainTrend, [], 'no amount: no bars');
+  assert.equal(none.p.feeds.rainAmount, 'openmeteo');
+  assert.deepEqual(none.requests.filter((r) => r.indexOf('api.brightsky.dev') !== -1), []);
+  assert.deepEqual(none.p.precipTrend, p.precipTrend, 'the chance stays the Provider\'s');
+});
+
 test('the Provider failing fails the fetch: a pick never stands in for its forecast', () => {
   const [{ outcome, failure, requests }] = fetchesOf('openweathermap', [{ options: picked({ temperature: 'metno' }) }],
     { answers: (url) => url.indexOf('api.openweathermap.org') === -1 });
@@ -554,7 +594,7 @@ function dayOf(id, options, intervalMin) {
  */
 function plannedDay(id, options, intervalMin) {
   const o = Object.assign({ drawn: ['uv'] }, options);
-  const input = Object.assign({ provider: id }, sourcePlan.sourcesOf(world.KEYS), o.sources);
+  const input = Object.assign({ provider: id, model: o.openMeteoModel }, sourcePlan.sourcesOf(world.KEYS), o.sources);
   return sourcePlan.callsPerDay(input, o.drawn, intervalMin, 0);
 }
 
@@ -573,7 +613,11 @@ test('a day of updates asks each provider what the source plan counts', () => {
     // Yandex's cloud cover comes from the Open-Meteo forecast the rain part already holds.
     ['yandex', picked({ rainChance: 'openmeteo' }, { drawn: ['uv', 'cloud'] }), 15],
     // Every reading its own provider's: one fetch of each, whatever the readings.
-    ['metno', picked({ currentTemp: 'dwd', currentFeels: 'openmeteo', feels: 'dwd', gust: 'openmeteo' }), 15]
+    ['metno', picked({ currentTemp: 'dwd', currentFeels: 'openmeteo', feels: 'dwd', gust: 'openmeteo' }), 15],
+    // A weather model without a chance of its own: ECMWF's is asked beside it.
+    ['openmeteo', { openMeteoModel: 'jma_seamless', drawn: ['uv'] }, 15],
+    // A weather model without a precipitation amount, DWD's picked for it.
+    ['openmeteo', picked({ rainAmount: 'dwd' }, { openMeteoModel: 'chmi_aladin_seamless', drawn: [] }), 30]
   ].forEach(([id, options, intervalMin]) => {
     assert.deepEqual(dayOf(id, options, intervalMin), plannedDay(id, options, intervalMin),
       id + ' ' + JSON.stringify(options) + ' every ' + intervalMin + ' min');
@@ -639,6 +683,29 @@ test('a value of the moment is laid on from a part whose hours start later; its 
   assert.equal(only.currentTemp, 71);
   assert.equal(only.feeds.currentTemp, 'yandex');
   assert.equal(only.recoveredFailure, null, 'a part of values of the moment loses nothing');
+});
+
+test('a Cloud cover pick whose hours do not line up leaves the cloud cover the Provider\'s', () => {
+  const WeatherProvider = require('../../../src/pkjs/weather/adapter/provider.js');
+  const fetchOptions = require('../../../src/pkjs/weather/domain/fetch-options.js');
+  const { testPorts } = require('../../helpers/source-ports.js');
+  const hours = (v) => new Array(24).fill(v);
+  const answering = (id, more) => Object.assign(new WeatherProvider(), { id: id,
+    withProviderData(lat, lon, force, ok) {
+      Object.assign(this, { tempTrend: hours(60), precipTrend: hours(0), windTrend: hours(9), startTime: 3600,
+        currentTemp: 60, cloudTrend: hours(40) }, more);
+      ok();
+    } });
+  const anchor = answering('metno', {});
+  anchor.options = fetchOptions.defaults({ drawn: ['cloud'], sources: { choices: { cloud: 'openmeteo' } } });
+  const later = { startTime: 2 * 3600, cloudTrend: hours(90) };
+  const ports = Object.assign(testPorts(), {
+    providerFor: (id) => Object.assign(answering(id, id === 'openmeteo' ? later : {}), { options: anchor.options }) });
+  require('../../../src/pkjs/weather/application/fetch-sources.js').fetchSources(anchor, ports, 52.52, 13.405, false,
+    () => {}, (f) => { throw new Error('the fetch failed: ' + JSON.stringify(f)); });
+  assert.equal(anchor.feeds.cloud, 'metno', 'the cloud cover stays the Provider\'s');
+  assert.deepEqual(anchor.cloudTrend, hours(40), 'its hours');
+  assert.deepEqual(anchor.recoveredFailure, { stage: 'provider_data', code: 'openmeteo_hours_misaligned' });
 });
 
 test('a part\'s own recovered failure is the fetch\'s, as the Provider\'s is', () => {

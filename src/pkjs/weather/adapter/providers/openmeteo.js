@@ -4,6 +4,7 @@ var failure = WeatherProvider.failure;
 
 var hourlyWindow = require('../../domain/hourly-window.js');
 var dayPeaks = require('../../domain/day-peaks.js');
+var openMeteoModels = require('../../domain/open-meteo-models.js');
 var weightedCloudCover = require('../../domain/cloud-cover.js').weightedCloudCover;
 var condition = require('../../domain/condition.js');
 var FORECAST_HOURS = hourlyWindow.FORECAST_HOURS;
@@ -66,32 +67,31 @@ function cloudSlice(hourly, anchor, end) {
     return out;
 }
 
-// The ECMWF IFS 0.25° ensemble's forecast step: its buckets fall on 00, 03,
-// 06 … UTC.
-var ENSEMBLE_STEP_SECONDS = 3 * HOUR_SECONDS;
-
 /**
- * precipitation_probability under models=ecmwf_ifs025, read by 3-hour block.
- * Open-Meteo takes that model's chance from the IFS 0.25° ENSEMBLE, which only
- * has 3-hourly steps: the bucket stamped at a 3-hour UTC boundary T holds the
- * chance of rain in [T-3h, T), and the two stamps between boundaries are a
- * smooth (hermite) blend of the neighbouring blocks, as if each block's value
- * were an instant at its stamp. Read one bucket ahead like the rain, the
- * chance therefore peaked in the last hour of a wet block and trailed two
- * hours past it -- an hour behind the rain bars, which spread the same 3-hour
- * block's total evenly over its three hours. Slot i reads its own block's
- * boundary bucket instead: the first 3-hour boundary at or after the slot's
- * end. A block whose boundary is past the response keeps the one-bucket-ahead
- * value, and a short series stays short so hasValidData still rejects it.
+ * precipitation_probability read by the block of hours one value of it covers (`stepHours`:
+ * open-meteo-models.js chanceHours). Open-Meteo makes the chance from an ensemble. The default
+ * model's, the IFS 0.25° ensemble, has 3-hourly steps: the bucket stamped at a 3-hour UTC
+ * boundary T holds the chance of rain in [T-3h, T), and the two stamps between boundaries are a
+ * smooth (hermite) blend of the neighbouring blocks, as if each block's value were an instant at
+ * its stamp. Read one bucket ahead like the rain, the chance therefore peaked in the last hour of
+ * a wet block and trailed two hours past it -- an hour behind the rain bars, which spread the
+ * same 3-hour block's total evenly over its three hours. Slot i reads its own block's boundary
+ * bucket instead: the first boundary at or after the slot's end. An hourly chance (a step of 1)
+ * is its own block: slot i reads the bucket one ahead, as the rain does. A block whose boundary
+ * is past the response keeps the one-bucket-ahead value, and a short series stays short so
+ * hasValidData still rejects it. A last slot whose bucket is past the response has no chance
+ * (null), as an hour the model sends none for: the slot prints --, never 0 %.
  *
  * @param {Array} series hourly.precipitation_probability.
  * @param {Array.<number>} times hourly.time (epoch seconds, GMT hours).
  * @param {number} anchor Index of slot 0's bucket.
- * @param {number} [hours] The window's slots (mapResponse's count); FORECAST_HOURS when absent.
- * @returns {Array} Up to `hours` chances in %.
+ * @param {number} hours The window's slots (mapResponse's count).
+ * @param {number} stepHours The hours one value of the chance covers: 3, or 1.
+ * @returns {Array} Up to `hours` chances in %, null where there is none.
  */
-function ensembleBlockSlice(series, times, anchor, hours) {
-    var out = precedingHourSlice(series, anchor, times.length, 0, hours);
+function chanceBlockSlice(series, times, anchor, hours, stepHours) {
+    var out = precedingHourSlice(series, anchor, times.length, null, hours);
+    var step = stepHours * HOUR_SECONDS;
     var at = {};
     var i;
     var slotEnd;
@@ -101,12 +101,62 @@ function ensembleBlockSlice(series, times, anchor, hours) {
     }
     for (i = 0; i < out.length; i += 1) {
         slotEnd = times[anchor] + (i + 1) * HOUR_SECONDS;
-        block = at[Math.ceil(slotEnd / ENSEMBLE_STEP_SECONDS) * ENSEMBLE_STEP_SECONDS];
+        block = at[Math.ceil(slotEnd / step) * step];
         if (block !== undefined && typeof series[block] === 'number') {
             out[i] = series[block];
         }
     }
     return out;
+}
+
+/**
+ * The chance of a window from startTime on, as a fraction: the hourly block that holds it (the
+ * main answer's, or the ECMWF chance request's for a model that has none) read by its model's
+ * step. An answer with no chance for any of the window's hours holds none: read as it is, it
+ * would say 0 % all day. An hour without one in a window that holds some is null, as Met.no's:
+ * the graph draws it as 0 (buildPayload).
+ *
+ * @param {Object} hourly An answer's hourly block, its time and precipitation_probability arrays.
+ * @param {number} startTime The window's first hour, epoch seconds.
+ * @param {number} count The window's slots.
+ * @param {number} stepHours The hours one value of the chance covers (chanceBlockSlice).
+ * @returns {?Array.<?number>} Up to `count` chances, 0..1, null for an hour without one; null when
+ *   the answer holds none for the window.
+ */
+function chanceSlice(hourly, startTime, count, stepHours) {
+    var series = hourly.precipitation_probability;
+    var anchor = hourly.time.indexOf(startTime);
+    if (anchor < 0 || !holdsReading(series.slice(anchor + 1, anchor + 1 + count))) {
+        return null;
+    }
+    return chanceBlockSlice(series, hourly.time, anchor, count, stepHours).map(function(p) {
+        return typeof p === 'number' ? p / 100 : null;
+    });
+}
+
+/**
+ * How many hours from `from` on hold a number, `max` at most.
+ * @param {Array} series An hourly field array.
+ * @param {number} from The first index.
+ * @param {number} max The most hours counted.
+ * @returns {number}
+ */
+function numberRun(series, from, max) {
+    var n = 0;
+    while (n < max && typeof series[from + n] === 'number') {
+        n += 1;
+    }
+    return n;
+}
+
+/**
+ * Whether an answer's hourly block holds a chance series: its time and precipitation_probability
+ * arrays.
+ * @param {*} hourly An answer's hourly block.
+ * @returns {boolean}
+ */
+function hasChanceArrays(hourly) {
+    return Boolean(hourly) && Array.isArray(hourly.time) && Array.isArray(hourly.precipitation_probability);
 }
 
 /**
@@ -128,32 +178,48 @@ function ensembleBlockSlice(series, times, anchor, hours) {
  * shower landed an hour late. (The settings page's Weather tab re-stamps the
  * same three fields the same way, weather-tab-model.js's startHourFields, so
  * a tap on 14:00 there reads the hour this slot shows.) The chance goes one
- * step further: the pinned model's comes from a 3-hourly ensemble, so each
- * slot reads its whole 3-hour block (ensembleBlockSlice).
+ * step further: it comes from an ensemble, so each slot reads the block of
+ * hours one of its values covers, three for the default model's (chanceSlice).
+ *
+ * The weather model (open-meteo-models.js) sets three things. A model whose
+ * chance is not its own brings no precipitation amount (rainTrend []): the bars
+ * would come and go against the chance line. A model with no chance at all
+ * takes the chance of ECMWF's request beside it (`ask.chance`). And a model's
+ * answer can stop holding temperatures before the window's end (past its own
+ * forecast, or outside its area): the window ends at the first hour without
+ * one, as Math.round(null) would send 0 °F. A window that comes up short of a
+ * day, or without a chance, is no forecast.
  *
  * The weather condition now is the current block's WMO weather_code, beside its
- * temperature_2m (currentTemp).
+ * temperature_2m (currentTemp) and its relative_humidity_2m (currentHumidity).
  *
  * @param {Object} json Parsed Open-Meteo /v1/forecast response.
  * @param {number} nowEpoch Current time in epoch seconds.
  * @param {number} [hours] The window to map (hourly-window.js windowHours: 24, or
  *   emery's 26 or 68); FORECAST_HOURS when absent. Past the base 24 the window
  *   takes what the response holds.
- * @returns {{tempTrend: number[], precipTrend: number[], rainTrend: number[], windTrend: number[], gustTrend: number[], pressureTrend: number[], cloudTrend: number[], startTime: number, currentTemp: number, currentCondition: ?string}|null}
- *   Mapped fields, or null when the response is malformed or has fewer than
- *   FORECAST_HOURS buckets at/after the current hour. (The last slot's
- *   preceding-hour values sit in the bucket after the window; a response
- *   without it reads that slot as dry — see precedingHourSlice.)
+ * @param {{model: (string|undefined), chance: (?Object|undefined)}} [ask] What the request
+ *   was for: `model`, the weather model (the default when absent); `chance`, the parsed
+ *   answer of ECMWF's chance request, for a model that has no chance (asksChance).
+ * @returns {{tempTrend: number[], precipTrend: Array.<?number>, rainTrend: number[], windTrend: number[], gustTrend: number[], pressureTrend: number[], cloudTrend: number[], startTime: number, currentTemp: number, currentHumidity: ?number, currentCondition: ?string}|null}
+ *   Mapped fields, or null when the response is malformed, has fewer than
+ *   FORECAST_HOURS hours with a temperature at/after the current hour, or holds no
+ *   chance for them. (The last slot's preceding-hour values sit in the bucket
+ *   after the window; a response without it reads that slot as dry, with no
+ *   chance — see precedingHourSlice.)
  */
-function mapResponse(json, nowEpoch, hours) {
+function mapResponse(json, nowEpoch, hours, ask) {
+    var model = openMeteoModels.modelRow(ask && ask.model);
     var hourly = json && json.hourly;
     var current = json && json.current;
     var times = hourly && hourly.time;
+    // The chance's own answer: this one, or the default's beside a model with none.
+    var chanceHourly = openMeteoModels.asksChance(model.id) ? (ask && ask.chance && ask.chance.hourly) : hourly;
     var anchor;
 
     if (!hourly || !current || !Array.isArray(times)
         || !Array.isArray(hourly.temperature_2m)
-        || !Array.isArray(hourly.precipitation_probability)
+        || !hasChanceArrays(chanceHourly)
         || !Array.isArray(hourly.precipitation)
         || !Array.isArray(hourly.windspeed_10m)
         || !Array.isArray(hourly.windgusts_10m)
@@ -162,44 +228,53 @@ function mapResponse(json, nowEpoch, hours) {
     }
 
     anchor = anchorIndex(times, nowEpoch);
-    if (anchor < 0 || times.length - anchor < FORECAST_HOURS) {
+    if (anchor < 0) {
         return null;
     }
-
-    // The base 24 are checked above; the long span takes the hours past them the
-    // response holds (buildForecastUrl asks for a fourth day then).
-    var count = hourlyWindow.hourlyRun(times, anchor, hours || FORECAST_HOURS);
+    // The long span takes the hours past the base 24 the response holds with a
+    // temperature (buildForecastUrl asks for a fourth day then).
+    var count = numberRun(hourly.temperature_2m, anchor,
+        hourlyWindow.hourlyRun(times, anchor, hours || FORECAST_HOURS));
+    if (count < FORECAST_HOURS) {
+        return null;
+    }
     var end = anchor + count;
+    // Preceding-hour fields: one bucket ahead (see the doc comment), the chance
+    // by its block, at the step of the model it comes from. forecast_days=3 at
+    // GMT is 72 buckets (4 and 96 past 24 h: emery's 26 or 68) and the anchor is
+    // at most 23, so the bucket after the window and the last slot's block
+    // boundary are there for a well-formed response.
+    var chance = chanceSlice(chanceHourly, times[anchor], count, openMeteoModels.chanceRow(model.id).chanceHours);
+    if (!chance) {
+        return null;
+    }
+    var pressure = Array.isArray(hourly.pressure_msl) ? hourly.pressure_msl.slice(anchor, end) : null;
+    var cloud = Array.isArray(hourly.cloud_cover) ? hourly.cloud_cover.slice(anchor, end) : null;
     return {
         tempTrend: hourly.temperature_2m.slice(anchor, end),
-        // Preceding-hour fields: one bucket ahead (see the doc comment), the
-        // chance by 3-hour block. forecast_days=3 at GMT is 72 buckets (4 and 96
-        // past 24 h: emery's 26 or 68) and the anchor is at most 23, so the
-        // bucket after the window and the last slot's block boundary are there for
-        // a well-formed response.
-        precipTrend: ensembleBlockSlice(hourly.precipitation_probability, times, anchor, count)
-            .map(function(p) {
-                return p / 100;
-            }),
-        rainTrend: precedingHourSlice(hourly.precipitation, anchor, times.length, 0, count),
+        precipTrend: chance,
+        rainTrend: openMeteoModels.bringsAmount(model.id)
+            ? precedingHourSlice(hourly.precipitation, anchor, times.length, 0, count) : [],
         // Wind reads on to PEAK_HOURS for the wind slot's day max (the 72
         // buckets always hold it), or the graph's window when that is longer (the
         // long span's 68, inside its 96); getPayload cuts it back to the graph's
         // window.
         windTrend: hourly.windspeed_10m.slice(anchor, anchor + hourlyWindow.reachHours(hours)),
         gustTrend: precedingHourSlice(hourly.windgusts_10m, anchor, times.length, null, count),
-        // Optional, unlike the guarded fields above: an absent series degrades to
-        // line-off rather than failing the whole fetch. Verified 2026-08-12 that the
-        // pinned ecmwf_ifs025 model does emit pressure_msl (unlike windgusts_10m,
-        // which it returns all-null — hence the separate gust call below).
-        pressureTrend: Array.isArray(hourly.pressure_msl)
-            ? hourly.pressure_msl.slice(anchor, end) : [],
-        // Optional like pressure: cloud cover (%) and its low/mid/high layers are
-        // ECMWF IFS outputs, so they ride the pinned main request. Absent total →
-        // [] → the cloud line stays off.
-        cloudTrend: Array.isArray(hourly.cloud_cover) ? cloudSlice(hourly, anchor, end) : [],
+        // Optional, unlike the guarded fields above: an absent series, or one
+        // without a number in the window, degrades to line-off rather than
+        // failing the whole fetch. Verified 2026-08-12 that the default model,
+        // ECMWF IFS, does emit pressure_msl (unlike windgusts_10m, which it
+        // returns all-null, hence the separate gust call below).
+        pressureTrend: holdsReading(pressure) ? pressure : [],
+        // Optional like pressure: cloud cover (%) and its low/mid/high layers
+        // ride the main request. An absent total, or one without a number in the
+        // window → [] → the cloud line stays off, rather than a clear sky.
+        cloudTrend: holdsReading(cloud) ? cloudSlice(hourly, anchor, end) : [],
         startTime: times[anchor],
         currentTemp: current.temperature_2m,
+        // Optional like pressure: adoptMapped keeps a number and reads anything else as none.
+        currentHumidity: current.relative_humidity_2m,
         currentCondition: condition.fromWmo(current.weather_code)
     };
 }
@@ -226,45 +301,81 @@ OpenMeteoProvider.prototype._super = WeatherProvider;
  * span's last slot's boundary sits at index anchor + 69 from a 22:00 or 23:00
  * anchor (92 at most), past the third day's 72.
  *
- * Pins models=ecmwf_ifs025 rather than the default best_match: best_match
- * blends models and sources precipitation_probability separately from the
- * deterministic precipitation amount, so high-probability hours frequently
- * report 0.0 mm — which makes the (amount-driven) rain bars vanish. ECMWF IFS
- * is a single coherent global model whose amount tracks its probability in
- * every region tested, so the bars show wherever the watch is used. (Its
- * chance comes from the same model's ensemble, 3-hourly -- see
- * ensembleBlockSlice.)
+ * Pins a model rather than the default best_match: best_match blends models
+ * and sources precipitation_probability separately from the deterministic
+ * precipitation amount, so high-probability hours frequently report 0.0 mm —
+ * which makes the (amount-driven) rain bars vanish. The default, ECMWF IFS
+ * (ecmwf_ifs025), is a single coherent global model whose amount tracks its
+ * probability in every region tested, so the bars show wherever the watch is
+ * used. (Its chance comes from the same model's ensemble, 3-hourly -- see
+ * chanceBlockSlice.) The settings may pick another (open-meteo-models.js);
+ * the request asks every model for the same fields.
  *
  * The current block carries the WMO weather_code beside the temperature: the
  * condition slot's "now", from the same model as the rain bars and the cloud
- * line. The pinned model does answer it, current and hourly (verified
- * 2026-11-13), unlike the derived fields the aux call fetches.
+ * line. The default model does answer it, current and hourly (verified
+ * 2026-11-13), unlike the derived fields the aux call fetches. The relative
+ * humidity rides it too, the Humidity slot's "now" (the default model answers it
+ * current: plugins/test/fixtures/open-meteo-freiburg-forecast.json).
  *
  * @param {number} lat Latitude in decimal degrees.
  * @param {number} lon Longitude in decimal degrees.
  * @param {number} [hours] The window mapResponse maps (windowHours); 24 when absent.
+ * @param {string} [model] The weather model (open-meteo-models.js); the default when absent
+ *   or unknown.
  * @returns {string} Fully-formed request URL.
  */
-function buildForecastUrl(lat, lon, hours) {
+function buildForecastUrl(lat, lon, hours, model) {
     return OPEN_METEO_BASE
         + '?latitude=' + lat
         + '&longitude=' + lon
         + '&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,windgusts_10m,pressure_msl,cloud_cover'
         + ',cloud_cover_low,cloud_cover_mid,cloud_cover_high'
-        + '&current=temperature_2m,weather_code'
+        + '&current=temperature_2m,relative_humidity_2m,weather_code'
         + '&temperature_unit=fahrenheit'
         + '&windspeed_unit=kmh'
         + '&precipitation_unit=mm'
         + '&timeformat=unixtime'
         + '&timezone=GMT'
-        + '&models=ecmwf_ifs025'
-        + '&forecast_days=' + (hours > FORECAST_HOURS ? 4 : 3);
+        + '&models=' + openMeteoModels.modelRow(model).id
+        + '&forecast_days=' + forecastDays(hours);
+}
+
+/**
+ * The GMT days the main request asks for: three hold a 24-hour window, four one past it.
+ * @param {number} [hours] The window mapResponse maps (windowHours); 24 when absent.
+ * @returns {number} forecast_days.
+ */
+function forecastDays(hours) {
+    return hours > FORECAST_HOURS ? 4 : 3;
+}
+
+/**
+ * Build the request for the chance alone, beside the main request of a model that has no
+ * chance (open-meteo-models.js asksChance): the model it takes its chance from (chanceRow, the
+ * default), over the main request's GMT days and timestamps, so mapResponse reads it by that
+ * model's block from the same hour on.
+ * @param {number} lat Latitude in decimal degrees.
+ * @param {number} lon Longitude in decimal degrees.
+ * @param {number} [hours] The window mapResponse maps (windowHours); 24 when absent.
+ * @param {string} [model] The main request's model; the default when absent.
+ * @returns {string} Fully-formed request URL.
+ */
+function buildChanceUrl(lat, lon, hours, model) {
+    return OPEN_METEO_BASE
+        + '?latitude=' + lat
+        + '&longitude=' + lon
+        + '&hourly=precipitation_probability'
+        + '&timeformat=unixtime'
+        + '&timezone=GMT'
+        + '&models=' + openMeteoModels.chanceRow(model).id
+        + '&forecast_days=' + forecastDays(hours);
 }
 
 /**
  * Build a minimal Open-Meteo request for the derived hourly fields: 10m wind
  * gusts, apparent temperature (feels-like), dew point and 10m wind bearing. The
- * main forecast pins models=ecmwf_ifs025 for the rain bars, but ECMWF IFS
+ * main forecast asks the picked weather model (ECMWF IFS by default), and ECMWF IFS
  * doesn't output derived fields (they come back all-null), so all four ride this
  * always-fetched best_match call instead — dew point and the bearing cost no
  * extra request, which is why neither needs a fetch gate. temperature_unit is
@@ -439,8 +550,8 @@ function adoptFeels(provider, json) {
     var feels = json ? mapFeels(json, provider.startTime, hours) : null;
     // The Steadman option takes its moisture from this call's dew point (the
     // series adoptDewAndDirection maps for the dew slot), not a relative
-    // humidity: the temps are the main call's pinned ECMWF model while this call
-    // is best_match, and an RH only means something at the temperature it was
+    // humidity: the temps are the main call's model (ECMWF IFS by default) while
+    // this call is best_match, and an RH only means something at the temperature it was
     // computed for, whereas a dew point carries the moisture model's own vapour
     // pressure whichever T it is paired with (feelsLikeFromDewF). Read only
     // under Steadman: under 'provider' a response with a dew point but no
@@ -467,8 +578,8 @@ function adoptFeels(provider, json) {
 /**
  * Build a minimal keyless Open-Meteo request for hourly UV index only,
  * mirroring the gust call's unixtime/GMT conventions so buckets align with the
- * main window by timestamp (the main forecast's ecmwf_ifs025 pin omits UV, and
- * DWD has no UV at all). Pins GFS: it is the source of Open-Meteo's UV almost
+ * main window by timestamp (ECMWF IFS, the main forecast's default model, omits
+ * UV, and DWD has no UV at all). Pins GFS: it is the source of Open-Meteo's UV almost
  * everywhere, and its UV is the MEAN of the hour ending at the stamp (built
  * from GFS's time-averaged UV-B flux) -- but best_match hands the UK and
  * Ireland to the Met Office UKV model, whose UV is an instant at the stamp, so
@@ -589,20 +700,24 @@ function mapFillPressure(json, startTime, hours) {
 
 // Open-Meteo's request for the other readings a provider lacks (fetchReadingsInto), per reading
 // it brings: the hourly fields it asks for, the series they land on and how they are read,
-// aligned by time to the provider's startTime. All four are values at the hour's stamp, so none
-// reads a bucket ahead, and all four come from best_match: ECMWF IFS, which the main request
-// pins, sends no dew point or wind bearing. A reading whose window holds no number keeps what
-// the provider had (holdsReading).
+// aligned by time to the provider's startTime, or `now`, the value of the moment it lands (the
+// humidity now): its key, and the field whose first hour it is. All five are values at the
+// hour's stamp, so none reads a bucket ahead, and all five come from best_match: ECMWF IFS, the
+// main request's default model, sends no dew point or wind bearing. A reading whose window holds
+// no number keeps what the provider had (holdsReading): one of the moment, its first hour.
 var FILL_FIELDS = {
+    humidity: { hourly: ['relative_humidity_2m'], now: { key: 'currentHumidity', field: 'relative_humidity_2m' } },
     dew: { hourly: ['dew_point_2m'], key: 'dewTrend', map: mapDew },
     windDir: { hourly: ['wind_direction_10m'], key: 'windDirTrend', map: mapWindDirection },
+    // The hours weighted as the main request's are.
     cloud: { hourly: ['cloud_cover', 'cloud_cover_low', 'cloud_cover_mid', 'cloud_cover_high'], key: 'cloudTrend',
         map: mapFillCloud },
     pressure: { hourly: ['pressure_msl'], key: 'pressureTrend', map: mapFillPressure }
 };
 /**
  * Put the readings of a fill's answer on the provider, aligned to its startTime: each one whose
- * window holds a number; the others keep what the provider had (FILL_FIELDS).
+ * window holds a number (one of the moment: its first hour); the others keep what the provider
+ * had (FILL_FIELDS).
  * @param {Object} provider The provider the readings go on (reads startTime).
  * @param {Object} json Parsed Open-Meteo response.
  * @param {number} hours The graph's window (windowHours).
@@ -612,8 +727,11 @@ var FILL_FIELDS = {
 function adoptFill(provider, json, hours, readings) {
     readings.forEach(function(id) {
         var field = FILL_FIELDS[id];
-        var series = field.map(json, provider.startTime, hours);
-        if (holdsReading(series)) { provider[field.key] = series; }
+        var series = field.key ? field.map(json, provider.startTime, hours) : null;
+        var now = field.now ? alignHourly(json, field.now.field, provider.startTime, 1) : null;
+        if (!holdsReading(field.key ? series : now)) { return; }
+        if (field.key) { provider[field.key] = series; }
+        if (field.now) { provider[field.now.key] = now ? now[0] : null; }
     });
 }
 
@@ -669,56 +787,166 @@ function fetchReadingsInto(provider, lat, lon, readings, done) {
     });
 }
 
+// The weather models that had no forecast for a place (noForecast), each with the last
+// NO_FORECAST_PLACES such places, to a tenth of a degree, for NO_FORECAST_MS: a fetch there asks
+// the default model at once, without the request the model would refuse again. A few, so a
+// position that wavers across a tenth's edge does not ask the model again at every other fetch;
+// for some hours, so an answer that failed for another reason (a run without its temperatures,
+// the phone's clock gone wrong) keeps the model away no longer. Kept in memory only, so a PKJS
+// start asks the model again.
+var noForecastAt = {};
+var NO_FORECAST_PLACES = 4;
+var NO_FORECAST_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * A place to a tenth of a degree (about 11 km), the key noForecastAt keeps.
+ * @param {*} lat Latitude, a number or decimal text.
+ * @param {*} lon Longitude.
+ * @returns {string}
+ */
+function placeKey(lat, lon) {
+    return Math.round(Number(lat) * 10) / 10 + ',' + Math.round(Number(lon) * 10) / 10;
+}
+
+/**
+ * The places a model had no forecast for that are still known at a time (noForecastAt).
+ * @param {string} model A model id.
+ * @param {number} now Epoch ms.
+ * @returns {Array<{place: string, until: number}>} The newest last.
+ */
+function knownNoForecast(model, now) {
+    return (noForecastAt[model] || []).filter(function(known) { return known.until > now; });
+}
+
+/**
+ * Note that a model had no forecast for a place (noForecastAt), the newest last.
+ * @param {string} model A model id.
+ * @param {string} place A placeKey.
+ * @param {number} now Epoch ms.
+ * @returns {void}
+ */
+function rememberNoForecast(model, place, now) {
+    var places = knownNoForecast(model, now).filter(function(known) { return known.place !== place; });
+    noForecastAt[model] = places.concat([{ place: place, until: now + NO_FORECAST_MS }]).slice(-NO_FORECAST_PLACES);
+}
+
+/**
+ * Whether a main request's failure says the model has no forecast for the place: Open-Meteo
+ * answers HTTP 400 outside a regional model's area, and a model can answer without a day of
+ * temperatures or a chance there (mapResponse). The fetch takes the default model instead. Any
+ * other failure (the server, the connection, the daily limit) would be the default's too.
+ * @param {{code: string}} mainFailure The failure value (requestMapped).
+ * @returns {boolean}
+ */
+function noForecast(mainFailure) {
+    return mainFailure.code === 'openmeteo_status_400' || mainFailure.code === 'openmeteo_missing_fields';
+}
+
+/**
+ * Ask for one model's forecast and map it: for a model without a chance, ECMWF's chance
+ * request first, whose answer the main one is mapped with (a failed one fails the forecast).
+ * @param {string} model A model id (open-meteo-models.js).
+ * @param {number} lat Latitude.
+ * @param {number} lon Longitude.
+ * @param {number} hours The graph's window (windowHours).
+ * @param {Function} onMapped Receives the mapped forecast.
+ * @param {Function} onFailure Receives a failure value.
+ * @returns {void}
+ */
+function requestForecast(model, lat, lon, hours, onMapped, onFailure) {
+    var main = function(chance) {
+        WeatherProvider.requestMapped({
+            url: buildForecastUrl(lat, lon, hours, model), id: 'openmeteo', label: 'Open-Meteo',
+            map: function(json) {
+                return mapResponse(json, Math.floor(Date.now() / 1000), hours, { model: model, chance: chance });
+            }
+        }, onMapped, onFailure);
+    };
+    if (!openMeteoModels.asksChance(model)) {
+        main(null);
+        return;
+    }
+    WeatherProvider.requestMapped({
+        url: buildChanceUrl(lat, lon, hours, model), id: 'openmeteo_chance', label: 'Open-Meteo chance',
+        map: function(json) { return hasChanceArrays(json && json.hourly) ? json : null; }
+    }, main, onFailure);
+}
+
 OpenMeteoProvider.prototype.withProviderData = function(lat, lon, force, onSuccess, onFailure) {
     // requestMapped owns the parse/missing-fields/error-code grammar; adoptMapped
-    // assigns the mapped forecast (gustTrend included — ecmwf_ifs025 returns
-    // all-null gusts, so the aux call below overrides when available).
+    // assigns the mapped forecast (gustTrend included: ECMWF IFS, the default
+    // model, returns all-null gusts, so the aux call below overrides when available).
     // The graph's window: 24 hours, or emery's 26 or 68 (fetch-options.js).
     var hours = hourlyWindow.windowHours(this.options);
-    WeatherProvider.requestMapped({
-        url: buildForecastUrl(lat, lon, hours), id: 'openmeteo', label: 'Open-Meteo',
-        map: function(json) { return mapResponse(json, Math.floor(Date.now() / 1000), hours); }
-    }, (function(mapped) {
+    var self = this;
+    // The settings' weather model (fetch-options.js openMeteoModel), or the default where it
+    // had no forecast for this place.
+    var picked = openMeteoModels.modelRow(this.options.openMeteoModel).id;
+    var place = placeKey(lat, lon);
+    var model = knownNoForecast(picked, Date.now()).some(function(known) { return known.place === place; })
+        ? openMeteoModels.DEFAULT : picked;
+    var adopt = function(mapped) {
         // Total: feels, dew point, the wind bearing and UV ride the aux calls
         // below, so the mapped shape lacks their keys and adoptMapped leaves them
         // []/null — on a reused provider instance an aux failure degrades to
         // line-off / '--' / no arrow instead of shipping the previous window's
         // values against the new startTime.
-        this.adoptMapped(mapped);
-        // ECMWF IFS (pinned for the rain bars) doesn't output 10m gusts,
-        // apparent temperature, dew point or the wind bearing, so fetch them all
-        // from best_match and align by timestamp. Non-fatal: a failed or empty
-        // call just leaves what adoptMapped set (the main response's gusts,
-        // []/null feels, dew and bearing), so the gust/feels lines stay hidden,
-        // the dew slot shows '--' and the wind arrow is omitted rather than
-        // failing the whole forecast.
-        var gustUrl = buildGustUrl(lat, lon, dayPeaks.wanted(this, 'gust'), hours);
-        request(gustUrl, 'GET', (function(gustResponse) {
+        self.adoptMapped(mapped);
+        // The pinned models don't all output 10m gusts, apparent temperature,
+        // dew point or the wind bearing (ECMWF IFS sends none of them), so fetch
+        // them all from best_match and align by timestamp. Non-fatal: a failed
+        // or empty call just leaves what adoptMapped set (the main response's
+        // gusts, []/null feels, dew and bearing), so the gust/feels lines stay
+        // hidden, the dew slot shows '--' and the wind arrow is omitted rather
+        // than failing the whole forecast.
+        var gustUrl = buildGustUrl(lat, lon, dayPeaks.wanted(self, 'gust'), hours);
+        request(gustUrl, 'GET', function(gustResponse) {
             var aux = null;
             var gusts = null;
             try {
                 aux = JSON.parse(gustResponse);
-                gusts = mapGusts(aux, this.startTime, hours);
+                gusts = mapGusts(aux, self.startTime, hours);
             }
             catch (gustEx) {
                 gusts = null;
             }
             if (gusts) {
-                this.gustTrend = gusts;
+                self.gustTrend = gusts;
             }
-            adoptFeels(this, aux);
-            adoptDewAndDirection(this, aux);
-            fetchUvInto(this, lat, lon, onSuccess);
-        }).bind(this), (function(gustError) {
+            adoptFeels(self, aux);
+            adoptDewAndDirection(self, aux);
+            fetchUvInto(self, lat, lon, onSuccess);
+        }, function(gustError) {
             console.log('[!] Open-Meteo gust request failed: ' + JSON.stringify(gustError));
-            fetchUvInto(this, lat, lon, onSuccess);
-        }).bind(this));
-    }).bind(this), onFailure);
+            fetchUvInto(self, lat, lon, onSuccess);
+        });
+    };
+    requestForecast(model, lat, lon, hours, adopt, function(mainFailure) {
+        if (model === openMeteoModels.DEFAULT || !noForecast(mainFailure)) {
+            onFailure(mainFailure);
+            return;
+        }
+        // The picked model has no forecast here: the default's serves, and the fetch's
+        // telemetry carries why once (fetch-cycle.js recoveredFailure).
+        rememberNoForecast(model, place, Date.now());
+        if (!self.recoveredFailure) { self.recoveredFailure = mainFailure; }
+        requestForecast(openMeteoModels.DEFAULT, lat, lon, hours, adopt, onFailure);
+    });
 };
 
+/**
+ * Forget the places without a forecast, as a PKJS start does (tests only).
+ * @returns {void}
+ */
+function resetForTests() {
+    noForecastAt = {};
+}
+
 module.exports = {
+    _resetForTests: resetForTests,
     mapResponse: mapResponse,
     buildForecastUrl: buildForecastUrl,
+    buildChanceUrl: buildChanceUrl,
     buildGustUrl: buildGustUrl,
     mapGusts: mapGusts,
     mapFeels: mapFeels,

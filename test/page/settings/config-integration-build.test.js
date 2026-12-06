@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 
 // Step 1: require the repo-root build wrapper and run it to emit page.generated.js
 const build = require('../../../scripts/build-config-page.js');
+const { injectedOf } = require('../../helpers/settings-url.js');
 build.run();
 
 // Step 2: require the WarnWeather settings instance (which requires page.generated.js)
@@ -20,8 +21,10 @@ global.Pebble = { platform: 'basalt' };
 test('decoded HTML contains schema injected with defaults-as-hex', function () {
     var url = settings.generateUrl({ values: settings.getDefaults(), watchInfo: { platform: 'basalt' }, userData: {} });
     var decoded = decodeURIComponent(url.slice('data:text/html;charset=utf-8,'.length));
-    // The schema and the values go in as JavaScript literals (config-ui inlineScriptLiteral).
-    assert.ok(decoded.indexOf("messageKey:'provider'") !== -1, 'schema injected');
+    // The schema and the values go in as JavaScript literals (config-ui inlineScriptLiteral), the
+    // schema with each text it repeats written once (inlineScriptShared).
+    var schema = JSON.stringify(injectedOf(url).INJECTED_SCHEMA);
+    assert.ok(schema.indexOf('"messageKey":"provider"') !== -1, 'schema injected');
     // color defaults must be hex strings, not raw integers
     assert.ok(decoded.indexOf("colorTime:'#FFFFFF'") !== -1, 'colorTime as hex');
     assert.ok(decoded.indexOf("colorSunday:'#FF0055'") !== -1, 'colorSunday as hex');

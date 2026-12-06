@@ -9,6 +9,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { userDataOf } = require('../helpers/settings-url.js');
 const path = require('node:path');
+const featureTips = require('../../src/pkjs/notices/domain/feature-tips.js');
+const { compareSemver } = require('../../src/pkjs/notices/domain/release-notifications.js');
 
 const PKJS_DIR = path.resolve(__dirname, '..', '..', 'src', 'pkjs') + path.sep;
 
@@ -72,8 +74,32 @@ function boot(t, store, pebbleExtras, platform) {
 
 /** A Pebble app with plugins: subscriptions that never answer. */
 const PLUGINS = { subscribeToSource: () => ({ unsubscribe: () => {} }) };
+/**
+ * Every tip in the order the card hands them over (feature-tips.test.js pins it), and the rounds
+ * it hands them over in, MAX_SHOWN at a time, to a watch and phone that can use every feature.
+ */
+const ALL = featureTips.allIds();
+const ROUNDS = [];
+for (let i = 0; i < ALL.length; i += featureTips.MAX_SHOWN) { ROUNDS.push(ALL.slice(i, i + featureTips.MAX_SHOWN)); }
 /** The stored settings of an install from before the tips. */
 const EXISTING = { 'clay-settings': JSON.stringify({ provider: 'openmeteo', onboardingDone: true }) };
+/**
+ * Every tip of the releases after 3.3.0 but the Plugin value's: an install that has seen them
+ * starts its card at that one, then 3.3.0's weather, watch battery and theme tips, whose rules
+ * the tests below check, however many tips later releases put on top.
+ */
+const NEWER = featureTips.TIPS.filter((tip) => compareSemver(tip.since, '3.3.0') > 0 && tip.id !== 'pluginValueSlots')
+  .map((tip) => tip.id);
+
+/**
+ * The store of an install from before the tips that has seen the newer releases' tips.
+ * @returns {Object}
+ */
+function seenNewer() {
+  const store = Object.assign({}, EXISTING);
+  store[require('../../src/pkjs/settings/domain/storage-keys.js').FEATURE_TIPS_SEEN_KEY] = JSON.stringify(NEWER);
+  return store;
+}
 
 /**
  * Save the settings page with some of its keys set, as its Save does.
@@ -86,35 +112,35 @@ function save(h, changed) {
 }
 
 test('an install from before the tips is handed them on settings open, until Got it is saved', (t) => {
-  const h = boot(t, Object.assign({}, EXISTING), PLUGINS);
+  // A Pebble Time 2: the watch every tip is for.
+  const h = boot(t, Object.assign({}, EXISTING), PLUGINS, 'emery');
   assert.equal(h.store[h.KEYS.FEATURE_TIPS_SEEN_KEY], '[]', 'the boot starts its list: none seen');
   h.listeners.showConfiguration({});
   const tips = userDataOf(h.opened[0]).featureTips;
   assert.ok(Array.isArray(tips) && tips.length > 0, 'the card has tips to draw');
-  assert.deepEqual(tips.map((tip) => tip.id), ['pluginValue', 'weatherFrom', 'batteryIconText'], 'three at a time');
+  assert.ok(ROUNDS.length > 1, 'more tips than one card holds');
+  assert.deepEqual(tips.map((tip) => tip.id), ROUNDS[0], featureTips.MAX_SHOWN + ' at a time');
   tips.forEach((tip) => assert.deepEqual(Object.keys(tip), ['id', 'title', 'html', 'sheet', 'tab']));
 
   // Saved without Got it: still unseen, and handed over again.
   save(h, { vibe: false });
   h.listeners.showConfiguration({});
-  assert.deepEqual(userDataOf(h.opened[1]).featureTips.map((tip) => tip.id), ['pluginValue', 'weatherFrom', 'batteryIconText']);
+  assert.deepEqual(userDataOf(h.opened[1]).featureTips.map((tip) => tip.id), ROUNDS[0]);
 
-  // Got it, then Save: seen, and the next open shows the ones left.
-  save(h, { featureTipsAck: true });
-  assert.deepEqual(JSON.parse(h.store[h.KEYS.FEATURE_TIPS_SEEN_KEY]), ['pluginValue', 'weatherFrom', 'batteryIconText']);
-  h.listeners.showConfiguration({});
-  assert.deepEqual(userDataOf(h.opened[2]).featureTips.map((tip) => tip.id), ['batteryDays', 'blackTheme']);
-
-  // Its Got it, then Save: every tip seen, and the next open has no card.
-  save(h, { featureTipsAck: true });
-  h.listeners.showConfiguration({});
-  assert.equal(userDataOf(h.opened[3]).featureTips, null);
+  // Got it, then Save: seen, and the next open shows the ones left, until every tip is seen and
+  // the next open has no card.
+  ROUNDS.forEach((round, r) => {
+    save(h, { featureTipsAck: true });
+    assert.deepEqual(JSON.parse(h.store[h.KEYS.FEATURE_TIPS_SEEN_KEY]), ALL.slice(0, (r + 1) * featureTips.MAX_SHOWN));
+    h.listeners.showConfiguration({});
+    const next = userDataOf(h.opened[2 + r]).featureTips;
+    assert.deepEqual(next && next.map((tip) => tip.id), r + 1 < ROUNDS.length ? ROUNDS[r + 1] : null, 'round ' + r);
+  });
 });
 
 test('a fresh install is handed none: nothing is new to it', (t) => {
   const h = boot(t, {}, PLUGINS);
-  assert.deepEqual(JSON.parse(h.store[h.KEYS.FEATURE_TIPS_SEEN_KEY]),
-    ['pluginValue', 'weatherFrom', 'batteryIconText', 'batteryDays', 'blackTheme']);
+  assert.deepEqual(JSON.parse(h.store[h.KEYS.FEATURE_TIPS_SEEN_KEY]), ALL);
   h.listeners.showConfiguration({});
   assert.equal(userDataOf(h.opened[0]).featureTips, null);
 });
@@ -127,8 +153,7 @@ test('Reset watchface leaves a fresh install: it has seen every tip, whatever is
 
   save(h, { reset: true });
   assert.equal(store['clay-settings'], undefined, 'the reset wiped the settings');
-  assert.deepEqual(JSON.parse(store[h.KEYS.FEATURE_TIPS_SEEN_KEY]),
-    ['pluginValue', 'weatherFrom', 'batteryIconText', 'batteryDays', 'blackTheme']);
+  assert.deepEqual(JSON.parse(store[h.KEYS.FEATURE_TIPS_SEEN_KEY]), ALL);
   h.listeners.showConfiguration({});
   assert.equal(userDataOf(h.opened[1]).featureTips, null, 'no card in the same PKJS life');
 
@@ -142,19 +167,21 @@ test('Reset watchface leaves a fresh install: it has seen every tip, whatever is
 });
 
 test('a phone or watch that cannot use a feature is not handed its tip, and keeps it for later', (t) => {
+  assert.ok(NEWER.length > 0 && NEWER.indexOf('pluginValueSlots') === -1, 'the card starts at the Plugin value tip');
   // No plugins in this Pebble app: no days left and no Plugin value to try. The battery's Icon +
   // text needs none.
-  const h = boot(t, Object.assign({}, EXISTING));
+  const h = boot(t, seenNewer());
   h.listeners.showConfiguration({});
-  assert.deepEqual(userDataOf(h.opened[0]).featureTips.map((tip) => tip.id), ['weatherFrom', 'batteryIconText', 'blackTheme']);
+  assert.deepEqual(userDataOf(h.opened[0]).featureTips.map((tip) => tip.id),
+    ['weatherFrom', 'batteryIconText', 'blackTheme']);
   save(h, { featureTipsAck: true });
-  assert.deepEqual(JSON.parse(h.store[h.KEYS.FEATURE_TIPS_SEEN_KEY]), ['weatherFrom', 'batteryIconText', 'blackTheme'],
-    'only the tips it showed');
+  assert.deepEqual(JSON.parse(h.store[h.KEYS.FEATURE_TIPS_SEEN_KEY]),
+    NEWER.concat(['weatherFrom', 'batteryIconText', 'blackTheme']), 'only the tips it showed');
 });
 
 test('aplite is handed no tip for the watch battery or a plugin\'s value, plugins or not', (t) => {
   [PLUGINS, undefined].forEach((extras) => {
-    const h = boot(t, Object.assign({}, EXISTING), extras, 'aplite');
+    const h = boot(t, seenNewer(), extras, 'aplite');
     h.listeners.showConfiguration({});
     assert.deepEqual(userDataOf(h.opened[0]).featureTips.map((tip) => tip.id), ['weatherFrom', 'blackTheme']);
   });

@@ -24,6 +24,10 @@ var feelsLike = require('./feels-like.js');
 var drawnReadings = require('./drawn-readings.js');
 // source-plan.js reads provider-readings.js, a leaf.
 var sourcePlan = require('./source-plan.js');
+// The Open-Meteo weather models: a leaf.
+var openMeteoModels = require('./open-meteo-models.js');
+// The pollen bands' rules: a leaf.
+var pollenDays = require('./pollen-days.js');
 // forecast-span.js requires hourly-window.js (a leaf), forecast-axis.js (line-style.js, as
 // forecast-series.js already does) and forecast-span-hours.js (that and view-cycle.js, a
 // leaf), so the invariant above holds.
@@ -40,8 +44,11 @@ var DEFAULTS = {
     fetchUv: false,
     // Spend the AQI request (air-quality.js). Opt-in: AQI is status-slot only.
     fetchAqi: false,
-    // Spend the DWD pollen request (pollen.js). Opt-in: DWD- and status-slot only.
+    // Spend the pollen request (pollen.js). Opt-in: status-slot and alert only.
     fetchPollen: false,
+    // Which pollen source it asks ('dwd' | 'cams'; pollen-days.js sourceOf): the one the
+    // Provider reads, the CAMS forecast for every Provider but DWD.
+    pollenSource: pollenDays.sourceOf(null),
     // Whether to do the apparent-temperature work at all. Unlike fetchUv/fetchAqi/
     // fetchPollen this defaults to TRUE, because it gates no request — only
     // per-hour arithmetic on a response already in hand. Fail-safe direction: a
@@ -55,8 +62,9 @@ var DEFAULTS = {
     // watch just receives FEELS_TREND / FEELS_CURRENT.
     feelsFormula: feelsLike.FORMULA_PROVIDER,
     // The status slots' day max (day-peaks.js): which metric codes a slot shows a
-    // peak for or an alert judges (forecast-series.js dayPeakCodes). null = every
-    // metric wanted — the fail-safe direction, like fetchFeels.
+    // peak for or an alert judges, and 'highLow' while a slot shows today's high
+    // and low (forecast-series.js dayPeakCodes). null = every metric wanted — the
+    // fail-safe direction, like fetchFeels.
     dayPeakCodes: null,
     // The user's wind unit ('kph' | 'mph' | 'knots') the wind/gust day records
     // judge a dip in (day-peaks' recall).
@@ -81,7 +89,11 @@ var DEFAULTS = {
     // Where the weather comes from besides the Provider (Setup › Data sources;
     // source-plan.js sourcesOf): the reading picks and the providers whose key is stored.
     // Frozen like drawn.
-    sources: Object.freeze({ choices: Object.freeze({}), keyed: Object.freeze([]) })
+    sources: Object.freeze({ choices: Object.freeze({}), keyed: Object.freeze([]) }),
+    // The weather model Open-Meteo answers the Provider's forecast with (open-meteo-models.js
+    // modelOf: the default unless Open-Meteo is the Provider). Its UV, gust and fill requests
+    // keep their own models.
+    openMeteoModel: openMeteoModels.DEFAULT
 };
 // Shared and exported: frozen so no consumer can shift every later provider's
 // default by writing to it (Object.freeze is ES5).
@@ -152,6 +164,7 @@ function build(settings, watchInfo, env) {
         sources: sourcePlan.sourcesOf(settings),
         fetchAqi: forecastSeries.needsAqi(settings, watchInfo),
         fetchPollen: forecastSeries.needsPollen(settings, watchInfo),
+        pollenSource: pollenDays.sourceOf(settings && settings.provider),
         // Apparent temperature: no provider spends an extra REQUEST on it (it always
         // rides a response already being fetched). This is adoptMapped's semantic
         // gate on every adapter; DWD's per-hour Steadman and Open-Meteo's
@@ -171,7 +184,8 @@ function build(settings, watchInfo, env) {
         // The forecast's time span: the stored option's 14 | 24 | 68 hours on an emery (26 for
         // 24 h with no left axis), 24 on every other watch and an unknown one (their inboxes
         // cannot take a 68-hour bundle).
-        forecastHours: forecastSpan.hours(graph, watchEnv)
+        forecastHours: forecastSpan.hours(graph, watchEnv),
+        openMeteoModel: openMeteoModels.modelOf(settings)
     });
 }
 

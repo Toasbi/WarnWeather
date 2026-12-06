@@ -19,6 +19,18 @@ Layer *top_status_layer_get_root(void);
 
 void top_status_layer_tick();
 
+#if defined(WW_COUNTDOWNS)
+// Whether the strip shows a countdown alert that counts in seconds, as of its last refresh, and is
+// on screen (status_row_counts_seconds), as status_bar_counts_seconds asks of the bars.
+bool top_status_layer_counts_seconds(void);
+#endif
+
+#if defined(WW_ALERT_FLICK)
+// The big alerts the strip shows while it is on screen, as of its last refresh
+// (status_row_flick_shown), as status_bar_flick_shown asks of the bars.
+uint32_t top_status_layer_flick_shown(void);
+#endif
+
 void top_status_layer_refresh();
 
 void top_status_layer_destroy();

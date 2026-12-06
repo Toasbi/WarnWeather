@@ -65,7 +65,7 @@ static inline int16_t status_slot_icon_w(uint8_t kind, uint8_t icon, bool chargi
             ? (int16_t)(BATTERY_GLYPH_W - BATTERY_BOLT_LANE_W) : (int16_t)BATTERY_GLYPH_W;
     }
     if (drawing_w > 0) { return drawing_w; }
-    return kind != SLOT_EMPTY && icon == STATUS_ICON_DRAWN_SUN ? sun_w : 0;
+    return kind != SLOT_EMPTY && status_icon_draws_sun_arrow(icon) ? sun_w : 0;
 }
 
 // Where a slot draws the Watch battery's glyph (status_row.c): how far left of the slot's icon
@@ -94,9 +94,28 @@ void status_row_layout(int16_t content_w, const StatusSlotMeasure m[3],
 // Returns the slots that swapped, bit i for slot i. status_row.c draws with it, and the
 // settings page's copy (preview-watch.js swapShortForms) is held to it by
 // scripts/check-row-swap-lockstep.js.
+#if defined(WW_HIGH_LOW)
+// emery: a slot may also bring steps before its short form, Today's high and low's family
+// (status_short_text.h status_short_step: the pair without its spaces, then without its last
+// unit too), their text widths in `steps_w[i]`, widest first, -1 past the last. At its turn it
+// takes the first its room holds, the row laid out again for each, and its short form only where
+// none does, so it shows the widest member of its family its room holds, its high alone last.
+// `took[i]` is the step slot i took (1 its first), 0 for none; a slot that took one isn't in the
+// returned bits, and keeps its short form.
+#define STATUS_ROW_STEPS 2
+uint8_t status_row_swap_short_forms(int16_t content_w, StatusSlotMeasure m[3],
+                                    const int16_t alt_w[3], uint8_t own,
+                                    StatusSlotPlace plain[3],
+                                    const int16_t steps_w[3][STATUS_ROW_STEPS], uint8_t took[3]);
+#else
 uint8_t status_row_swap_short_forms(int16_t content_w, StatusSlotMeasure m[3],
                                     const int16_t alt_w[3], uint8_t own,
                                     StatusSlotPlace plain[3]);
+#endif
+
+// Each slot's width in status_row_layout() of `m` (status_slot_placed_w), into `out`: 0 for a
+// slot it doesn't show. The countdown alerts fit by it (countdown.h countdown_fit).
+void status_row_widths(int16_t content_w, const StatusSlotMeasure m[3], int16_t out[3]);
 
 // Place ONE slot's group with its left edge at content x `x`, inside a budget of
 // `max_w` px: the same fit (the text shrinks first, the suffix and the icon stay)
@@ -130,6 +149,35 @@ int16_t status_slot_placed_w(const StatusSlotPlace *place, const StatusSlotMeasu
 // the threshold-highlight box is cut from.
 void status_slot_ink(const StatusSlotPlace *place, const StatusSlotMeasure *m,
                      int16_t *lo, int16_t *hi);
+
+// A countdown alert a flick shrank to its icon (alert_flick.h) where it would stand in for its
+// slot leads the slot's own content (status_row.c, emery): the width it adds to the slot's icon,
+// its icon `cd_icon_w`, and the gap to the slot's own icon (`own_icon_w`) where it has one. Without
+// one, the group's own gap parts the lead from the text (status_group_w). 0 without an icon.
+static inline int16_t status_slot_lead_w(int16_t cd_icon_w, int16_t own_icon_w) {
+    if (cd_icon_w <= 0) { return 0; }
+    return (int16_t)(cd_icon_w + (own_icon_w > 0 ? STATUS_ROW_ICON_TEXT_GAP : 0));
+}
+
+// A placed slot whose icon a shrunk countdown's leads (`lead_w` of `m`'s icon,
+// status_slot_lead_w) as it is without the lead, into `own_place` and `own_m`: where its own
+// content starts, its own icon or else its text, and its own measure. The slot's highlight box
+// holds only that, so status_slot_ink of them cuts it. False where the slot shows nothing of its
+// own.
+static inline bool status_slot_own_part(const StatusSlotPlace *place, const StatusSlotMeasure *m,
+                                        int16_t lead_w, StatusSlotPlace *own_place,
+                                        StatusSlotMeasure *own_m) {
+    *own_place = *place;
+    *own_m = *m;
+    if (lead_w <= 0) { return true; }
+    own_m->icon_w = (int16_t)(m->icon_w - lead_w);
+    if (own_m->icon_w > 0) {
+        own_place->icon_x = (int16_t)(place->icon_x + lead_w);
+        return true;
+    }
+    own_place->icon_x = place->text_x;
+    return place->text_visible;
+}
 
 // Vertical extent (top edge + height) of a slot's threshold-highlight box.
 typedef struct {

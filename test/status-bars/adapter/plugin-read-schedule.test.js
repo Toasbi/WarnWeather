@@ -25,6 +25,7 @@ global.localStorage = {
 };
 
 const pluginReadSchedule = require('../../../src/pkjs/status-bars/adapter/plugin-read-schedule.js');
+const storedJson = require('../../../src/pkjs/status-bars/adapter/stored-json.js');
 const statusRebake = require('../../../src/pkjs/status-bars/application/status-rebake.js');
 
 const realLog = console.log;
@@ -73,8 +74,8 @@ const WANT_A = { want: 'a' };
  */
 const SPEC = {
   name: 'test-reader',
-  recordKey: READ,
-  valueKey: VALUE,
+  recordAt: storedJson.place(READ),
+  valueAt: storedJson.place(VALUE),
   timeField: 'until',
   wanted: (settings) => (settings && settings.want
     ? { key: settings.want, request: { category: 'test', item: settings.want } } : null),
@@ -104,6 +105,16 @@ const ONE_THING = pluginReadSchedule.create(Object.assign({}, SPEC, {
     value: typeof envelope.text === 'string' ? { text: envelope.text, at: nowMs } : null }),
   valueOf: (v) => (v && typeof v.text === 'string' && typeof v.at === 'number' ? v : null),
   shown: (value, settings, nowMs) => (value && nowMs < value.at + SHOWN ? value.text : null)
+}));
+
+/**
+ * The test's reader with one key that names nothing to read, 'empty', as a complication's place
+ * left empty does (plugin-value-source.js).
+ */
+const WITH_EMPTY = pluginReadSchedule.create(Object.assign({}, SPEC, {
+  wanted: (settings) => (settings && settings.want
+    ? { key: settings.want, request: settings.want === 'empty' ? null : { category: 'test', item: settings.want } }
+    : null)
 }));
 
 /**
@@ -168,7 +179,6 @@ test('not wanted: nothing is read and nothing stored, at a start, a tick or a sa
 test('a Pebble app without plugins: nothing is read, nothing thrown', () => {
   [null, {}, { subscribeToSource: 'no' }].forEach((pebble) => {
     boot({ pebble: pebble });
-    assert.equal(schedule.available(), false);
     assert.doesNotThrow(() => { schedule.onTick(); schedule.refresh(); });
     assert.deepEqual(writes, [], JSON.stringify(pebble));
   });
@@ -269,7 +279,7 @@ test('one read at a time: neither a tick nor a save reads while one is under way
   assert.equal(h.pebble.subs.length, 1);
   h.timers[0].fn();
   assert.equal(h.pebble.subs[0].unsubscribed, 1, 'given up on');
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON, failures: 1, until: null }, 'a failure');
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON, failures: 1, until: null, code: 'TIMEOUT' }, 'a failure');
   schedule.onTick();
   assert.equal(h.pebble.subs.length, 2, 'read again once the wait after a failure is over');
 });
@@ -328,6 +338,39 @@ test('an answer after what is wanted changed is dropped, and what is wanted now 
   assert.equal(h.pebble.subs.length, 3);
 });
 
+test('an answer after what is wanted changed with no save is dropped, and what is wanted now waits for the Night battery saver\'s window as a tick\'s read does', () => {
+  const h = boot({ settings: SAVER_ON, clock: NIGHT });
+  h.settings = Object.assign({}, WANT_A, SAVER_ON);
+  schedule.refresh();
+  // Told as a tick is: what the reader wants changed by itself (plugin-value-source.js
+  // complicationsChanged: a complication changed in the Pebble app).
+  h.settings = Object.assign({ want: 'b' }, SAVER_ON);
+  schedule.onTick();
+  h.pebble.subs[0].push({ text: 'A' });
+  assert.equal(schedule.value(), null, 'the answer for a is not kept');
+  assert.equal(h.pebble.subs.length, 1, 'no save waits for b: not in the window');
+  h.clock = new Date(2026, 10, 21, 7, 0, 0).getTime();
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'the first tick after it');
+  assert.equal(h.pebble.subs[1].request.item, 'b');
+});
+
+test('a value of another key is dropped though nothing of its read is left: nothing was wanted in between', () => {
+  const h = boot();
+  h.pebble.subs[0].push({ text: '87%' });
+  h.settings = {};
+  schedule.refresh();
+  assert.deepEqual(schedule.value(), { source: 'a', text: '87%', at: NOON }, 'kept while nothing is wanted');
+  h.clock += 10 * MIN;
+  h.settings = { want: 'b' };
+  schedule.refresh();
+  assert.equal(schedule.value(), null, 'never shown as b\'s');
+  assert.equal(stored(VALUE), null);
+  assert.equal(h.pebble.subs[1].request.item, 'b', 'b is read at once');
+  h.pebble.subs[1].fail('TIMEOUT');
+  assert.equal(schedule.value(), null, 'nor once b\'s read failed');
+});
+
 test('the plugin not there: the value kept is dropped, and the record keeps no failure and no time', () => {
   const h = boot();
   h.pebble.subs[0].push({ text: '87%', until: NOON + 3 * HOUR });
@@ -336,8 +379,50 @@ test('the plugin not there: the value kept is dropped, and the record keeps no f
   h.pebble.subs[1].fail('PLUGIN_UNAVAILABLE');
   assert.equal(schedule.value(), null);
   assert.equal(stored(VALUE), null);
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 3 * HOUR, failures: 0, until: null });
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 3 * HOUR, failures: 0, until: null,
+    code: 'PLUGIN_UNAVAILABLE' }, 'and says why');
   assert.equal(owed, 2, 'the slot shows nothing now');
+});
+
+test('a key with nothing to read under it: no plugin is asked, the value kept is dropped, and the record stamped', () => {
+  const empty = WITH_EMPTY;
+  const h = boot({ schedule: empty });
+  h.pebble.subs[0].push({ text: '87%' });
+  h.clock += 10 * MIN;
+  h.settings = { want: 'empty' };
+  empty.refresh();
+  assert.equal(h.pebble.subs.length, 1, 'nothing asked');
+  assert.equal(empty.value(), null);
+  assert.equal(stored(VALUE), null);
+  assert.deepEqual(stored(READ), { source: 'empty', at: NOON + 10 * MIN, failures: 0, until: null });
+  assert.equal(h.timers.length, 1, 'no read, so no timeout either');
+  writes.length = 0;
+  h.clock += EVERY;
+  empty.onTick();
+  assert.equal(h.pebble.subs.length, 1);
+  assert.deepEqual(writes, [READ], 'its next read, when it is due: the record alone');
+  h.settings = WANT_A;
+  empty.refresh();
+  assert.equal(h.pebble.subs.length, 2, 'something to read again: read at once');
+});
+
+test('a key that has nothing to read under it any more drops the value kept under it at once, its next read not due', () => {
+  // The test's reader stops reading what the key 'a' names: a source this app no longer reads,
+  // as the Preferences plugin's own readings are (plugin-value-source.js).
+  let gone = false;
+  const stopped = pluginReadSchedule.create(Object.assign({}, SPEC, {
+    wanted: (settings) => (settings && settings.want
+      ? { key: settings.want, request: gone ? null : { category: 'test', item: settings.want } } : null)
+  }));
+  const first = boot({ schedule: stopped });
+  first.pebble.subs[0].push({ text: '87%' });
+  gone = true;
+  const h = boot({ schedule: stopped, keepStorage: true, clock: NOON + MIN });
+  assert.equal(stopped.value(), null, 'at the start that finds it so');
+  assert.equal(stored(VALUE), null);
+  assert.equal(owed, 1, 'the watch, which may show it still, is owed the status without it');
+  assert.equal(h.pebble.subs.length, 0, 'nothing asked');
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON, failures: 0, until: null }, 'nor read before it is due');
 });
 
 test('any other failure keeps the value and the reader\'s time, and counts; an answer ends the count', () => {
@@ -347,7 +432,8 @@ test('any other failure keeps the value and the reader\'s time, and counts; an a
   schedule.onTick();
   h.pebble.subs[1].fail('PERMISSION_DENIED');
   assert.deepEqual(schedule.value(), { source: 'a', text: '87%', at: NOON });
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 3 * HOUR, failures: 1, until: NOON + 3 * HOUR });
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 3 * HOUR, failures: 1, until: NOON + 3 * HOUR,
+    code: 'PERMISSION_DENIED' });
   h.clock += RETRY;
   schedule.onTick();
   h.pebble.subs[2].fail('UNKNOWN');
@@ -369,7 +455,7 @@ test('a save\'s read that times out or fails without a reason is read again at t
     schedule.onTick();
     assert.equal(h.pebble.subs.length, 2, code + ': read again at the next tick, not an hour later');
     h.pebble.subs[1].fail(code);
-    assert.deepEqual(stored(READ), { source: 'a', at: NOON + MIN, failures: 2, until: null }, code);
+    assert.deepEqual(stored(READ), { source: 'a', at: NOON + MIN, failures: 2, until: null, code: code }, code);
     h.clock += MIN;
     schedule.onTick();
     assert.equal(h.pebble.subs.length, 2, code + ': once: then the wait after a failure');
@@ -402,13 +488,57 @@ test('no read again at the next tick for a failure that would come back, nor for
   assert.equal(h.pebble.subs.length, 1, 'a start\'s read waits the reader\'s wait after a failure');
 });
 
+test('the first read of another key no save asked for (a complication changed in the Pebble app) that times out is read again at the next tick, once', () => {
+  const h = boot();
+  h.pebble.subs[0].push({ text: '87%' });
+  h.settings = { want: 'b' };
+  h.clock += MIN;
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'the new key, read at once');
+  h.pebble.subs[1].fail('TIMEOUT');
+  h.clock += MIN;
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 3, 'the phone may have been asking the user for a permission: not an hour later');
+  h.pebble.subs[2].fail('TIMEOUT');
+  h.clock += MIN;
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 3, 'once: then the wait after a failure');
+});
+
+test('the slot back on a bar with no save is no change of the user\'s: its first read that times out waits the reader\'s wait', () => {
+  const h = boot();
+  h.pebble.subs[0].push({ text: '87%' });
+  h.settings = {};
+  h.clock += MIN;
+  schedule.onTick();
+  h.settings = WANT_A;
+  h.clock += 3 * HOUR;
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'wanted again: read at once');
+  h.pebble.subs[1].fail('TIMEOUT');
+  h.clock += MIN;
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'only a save\'s read or another key\'s first is read again at the next tick');
+});
+
+test('the answer to another key\'s first read no save asked for is owed as waited for: the user changed it at the phone', () => {
+  const h = boot();
+  h.pebble.subs[0].push({ text: '87%' });
+  assert.deepEqual([owed, waited], [1, 0], 'a start\'s read: the next tick pays it');
+  h.settings = { want: 'b' };
+  h.clock += MIN;
+  schedule.onTick();
+  h.pebble.subs[1].push({ text: '90%' });
+  assert.deepEqual([owed, waited], [2, 1], 'paid a moment after it comes, as a save\'s is');
+});
+
 test('a save after a read that failed reads again at once, in the Night battery saver\'s window too; after one answered, it does not', () => {
   let h = boot();
   h.pebble.subs[0].fail('PERMISSION_DENIED');
   h.clock += 10 * MIN;
   schedule.refresh();
   assert.equal(h.pebble.subs.length, 2, 'no value came for what the user picked: they are at the phone');
-  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 10 * MIN, failures: 1, until: null },
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 10 * MIN, failures: 1, until: null, code: 'PERMISSION_DENIED' },
     'stamped as it starts, its failures still counted');
   h.pebble.subs[1].push({ text: '87%' });
   h.clock += 10 * MIN;
@@ -425,11 +555,11 @@ test('a save after a read that failed reads again at once, in the Night battery 
 
 test('one read for the saves after a failed read: a plugin that fails again waits for its reader\'s wait, however often the settings are saved', () => {
   let h = boot();
-  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  h.pebble.subs[0].fail('RATE_LIMITED');
   h.clock += MIN;
   schedule.refresh();
   assert.equal(h.pebble.subs.length, 2, 'the first save after the failure reads again');
-  h.pebble.subs[1].fail('PERMISSION_DENIED');
+  h.pebble.subs[1].fail('RATE_LIMITED');
   for (let save = 0; save < 5; save++) {
     h.clock += MIN;
     schedule.refresh();
@@ -449,6 +579,24 @@ test('one read for the saves after a failed read: a plugin that fails again wait
   h.clock += MIN;
   schedule.refresh();
   assert.equal(h.pebble.subs.length, 2, 'a save after the save\'s read and its read again both failed reads nothing');
+});
+
+test('every save after a refused read reads again: the user may just have allowed it in the Pebble app', () => {
+  const h = boot();
+  h.pebble.subs[0].fail('PERMISSION_DENIED');
+  for (let save = 1; save <= 3; save++) {
+    h.clock += MIN;
+    schedule.refresh();
+    assert.equal(h.pebble.subs.length, 1 + save, 'save ' + save);
+    h.pebble.subs[save].fail('PERMISSION_DENIED');
+  }
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 4, 'a tick waits the reader\'s wait');
+  h.clock += MIN;
+  schedule.refresh();
+  h.pebble.subs[4].push({ text: '87%' });
+  assert.equal(stored(VALUE).text, '87%', 'allowed: the value comes at the save');
+  assert.equal(stored(READ).code, undefined);
 });
 
 test('another source picked forgets the read again owed to the old one: the new one is read at once', () => {
@@ -487,6 +635,28 @@ test('a clock that went back starts the wait again from now, and never reads ear
   h.clock += MIN;
   schedule.onTick();
   assert.equal(h.pebble.subs.length, 2, 'not once the old time comes round');
+});
+
+test('the reader\'s nextReadAt is asked with the record, the value and the look\'s instant, which it may plan from', () => {
+  const asked = [];
+  let wait = 0;
+  const FROM_LOOK = pluginReadSchedule.create(Object.assign({}, SPEC, {
+    nextReadAt: (record, value, at) => {
+      asked.push([record.at, value && value.text, at]);
+      return at + wait;
+    }
+  }));
+  const h = boot({ schedule: FROM_LOOK });
+  h.pebble.subs[0].push({ text: '87%' });
+  wait = HOUR;
+  h.clock = NOON + 3 * HOUR;
+  FROM_LOOK.onTick();
+  assert.equal(h.pebble.subs.length, 1, 'due an hour after the look: not read');
+  assert.deepEqual(asked, [[NOON, '87%', NOON + 3 * HOUR]]);
+  wait = 0;
+  h.clock += MIN;
+  FROM_LOOK.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'due at the look: read');
 });
 
 test('the Night battery saver: a read due in its window waits for the window to close, a save\'s too', () => {
@@ -593,4 +763,187 @@ test('a reader of one thing only: its record names no key, and a restart reads n
   h.clock += MIN;
   ONE_THING.onTick();
   assert.equal(h.pebble.subs.length, 1);
+});
+
+/**
+ * Wire the schedule up without its first look (load), every dependency injected.
+ * @param {Object} h A handle as boot hands back: its clock, settings, pebble and timers.
+ * @returns {Object} h.
+ */
+function loadInto(h) {
+  schedule.load({
+    pebble: h.pebble,
+    getSettings: () => h.settings,
+    getWatchInfo: () => ({ platform: 'basalt' }),
+    now: () => h.clock,
+    timers: heldTimers(h.timers)
+  });
+  return h;
+}
+
+test('load wires it up with what storage keeps and takes no look: the caller\'s first look decides the read', () => {
+  let h = boot();
+  h.pebble.subs[0].push({ text: '87%' });
+  owed = 0;
+  h = loadInto({ clock: NOON + MIN, settings: WANT_A, pebble: fakePebble(), timers: [] });
+  assert.deepEqual(schedule.value(), { source: 'a', text: '87%', at: NOON }, 'the value kept');
+  assert.equal(owed, 0, 'no look: nothing owed yet');
+  schedule.onTick();
+  assert.equal(owed, 1, 'the first look owes the send a start owes');
+  assert.equal(h.pebble.subs.length, 0, 'and reads nothing before it is due');
+
+  // Nothing kept: a save's look reads at once, as the save's (the Night battery saver's window
+  // does not hold it).
+  Object.keys(storage).forEach((k) => { delete storage[k]; });
+  h = loadInto({ clock: NIGHT, settings: Object.assign({}, WANT_A, SAVER_ON), pebble: fakePebble(), timers: [] });
+  assert.equal(h.pebble.subs.length, 0);
+  schedule.refresh();
+  assert.equal(h.pebble.subs.length, 1);
+  waited = 0;
+  h.pebble.subs[0].push({ text: '90%' });
+  assert.equal(waited, 1, 'the user waits for it');
+});
+
+test('stop keeps the read and the value in storage, owes nothing, and reads nothing more', () => {
+  let h = boot();
+  h.pebble.subs[0].push({ text: '87%' });
+  owed = 0;
+  writes.length = 0;
+  schedule.stop();
+  assert.deepEqual(writes, [], 'storage keeps both');
+  h.clock += 2 * EVERY;
+  schedule.onTick();
+  schedule.refresh();
+  assert.equal(h.pebble.subs.length, 1, 'no read after it');
+  assert.equal(owed, 0);
+
+  // Made again (load: plugin-value-source.js makes a lane again): the value at once, and read
+  // only when its next read is due.
+  h = loadInto({ clock: NOON + MIN, settings: WANT_A, pebble: fakePebble(), timers: [] });
+  assert.deepEqual(schedule.value(), { source: 'a', text: '87%', at: NOON });
+  schedule.refresh();
+  assert.equal(h.pebble.subs.length, 0, 'not due yet');
+});
+
+test('stop while a read is under way: the read is forgotten and its answer goes nowhere', () => {
+  let h = boot();
+  writes.length = 0;
+  schedule.stop();
+  assert.equal(stored(READ), null, 'the read under way is forgotten');
+  writes.length = 0;
+  h.pebble.subs[0].push({ text: '87%' });
+  assert.deepEqual(writes, [], 'neither the record nor the value comes back');
+  assert.equal(h.pebble.subs.length, 1, 'and nothing reads again');
+  assert.equal(owed, 0);
+
+  // Made again: read at once, as it never was.
+  h = loadInto({ clock: NOON + MIN, settings: WANT_A, pebble: fakePebble(), timers: [] });
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 1);
+});
+
+// --- a reader's own reads, and join -----------------------------------------------------------
+
+test('a reader that makes its reads itself is handed each request, and its answer lands as any other', () => {
+  const made = [];
+  const own = pluginReadSchedule.create(Object.assign({}, SPEC, {
+    readOnce: (request, done) => { made.push({ request: request, done: done }); }
+  }));
+  const h = boot({ schedule: own });
+  assert.deepEqual(made.map((read) => read.request), [{ category: 'test', item: 'a' }]);
+  assert.equal(h.pebble.subs.length, 0, 'the schedule asks no plugin itself');
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON, failures: 0, until: null }, 'stamped as it starts');
+  made[0].done({ text: '87%' }, null);
+  assert.deepEqual(own.value(), { source: 'a', text: '87%', at: NOON });
+  assert.equal(owed, 1);
+});
+
+test('join reads now, its read not due and inside the Night battery saver\'s window: the plugin runs for another read anyway', () => {
+  const h = boot({ settings: SAVER_ON, clock: NIGHT });
+  h.settings = Object.assign({}, WANT_A, SAVER_ON);
+  schedule.refresh();
+  h.pebble.subs[0].push({ text: '87%' });
+  h.clock = NIGHT + 30 * MIN;
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 1, 'neither due nor outside the window');
+  schedule.join();
+  assert.equal(h.pebble.subs.length, 2, 'read with the other');
+  assert.deepEqual(stored(READ), { source: 'a', at: NIGHT + 30 * MIN, failures: 0, until: null },
+    'its next read waits from now');
+  h.pebble.subs[1].push({ text: '86%' });
+  assert.equal(schedule.value().text, '86%');
+  assert.deepEqual([owed, waited], [2, 1], 'the save\'s answer is one the user waits for, the joined read\'s is not');
+});
+
+test('join that times out earns no read again at the next tick: the user did not ask for it', () => {
+  const h = boot();
+  h.pebble.subs[0].push({ text: '87%' });
+  h.clock += 10 * MIN;
+  schedule.join();
+  h.pebble.subs[1].fail('TIMEOUT');
+  assert.deepEqual(stored(READ), { source: 'a', at: NOON + 10 * MIN, failures: 1, until: null, code: 'TIMEOUT' });
+  assert.equal(schedule.value().text, '87%', 'the value kept');
+  h.clock += MIN;
+  schedule.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'the wait after a failure');
+});
+
+test('join reads nothing while a read is under way, once stopped, or with nothing to read', () => {
+  let h = boot();
+  schedule.join();
+  assert.equal(h.pebble.subs.length, 1, 'a read under way');
+  h.pebble.subs[0].push({ text: '87%' });
+  schedule.stop();
+  schedule.join();
+  assert.equal(h.pebble.subs.length, 1, 'stopped');
+  h = boot({ settings: {} });
+  schedule.join();
+  assert.equal(h.pebble.subs.length, 0, 'nothing wanted');
+  assert.deepEqual(writes, []);
+  h = boot({ schedule: WITH_EMPTY, settings: { want: 'empty' } });
+  writes.length = 0;
+  h.clock += 10 * MIN;
+  WITH_EMPTY.join();
+  assert.deepEqual(writes, [], 'a key with nothing to read under it: its look stamps it, not join');
+});
+
+test('a reader that owes another message owes it in place of a status, as waited for where the user waits', () => {
+  const debts = [];
+  const OWN_DEBT = pluginReadSchedule.create(Object.assign({}, SPEC, { owe: (waitedFor) => { debts.push(waitedFor); } }));
+  const h = boot({ schedule: OWN_DEBT, settings: {} });
+  h.settings = WANT_A;
+  OWN_DEBT.refresh();
+  h.pebble.subs[0].push({ text: '87%' });
+  assert.deepEqual(debts, [true], 'the save\'s answer, waited for');
+  h.clock = NOON + SHOWN;
+  OWN_DEBT.onTick();
+  assert.deepEqual(debts, [true, false], 'shown no more with the time');
+  assert.equal(owed, 0, 'no status owed at all');
+});
+
+test('the Night battery saver: a due read the reader lets through goes ahead, with the record, value, settings and instant', () => {
+  const asked = [];
+  let lets = false;
+  const AT_NIGHT = pluginReadSchedule.create(Object.assign({}, SPEC, {
+    readsInSleep: (record, value, settings, at) => {
+      asked.push([record && record.at, value && value.text, settings.want, at]);
+      return lets;
+    }
+  }));
+  const evening = new Date(2026, 10, 21, 23, 0, 0).getTime();
+  const h = boot({ schedule: AT_NIGHT, settings: Object.assign({}, WANT_A, SAVER_ON), clock: evening });
+  h.pebble.subs[0].push({ text: '87%' });
+  h.clock = evening + EVERY;
+  AT_NIGHT.onTick();
+  assert.equal(h.pebble.subs.length, 1, 'held as any read in the window');
+  assert.deepEqual(asked, [[evening, '87%', 'a', evening + EVERY]]);
+  lets = true;
+  h.clock += MIN;
+  AT_NIGHT.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'let through');
+  h.pebble.subs[1].push({ text: '88%' });
+  h.clock += MIN;
+  AT_NIGHT.onTick();
+  assert.equal(h.pebble.subs.length, 2, 'only a read that is due');
+  assert.equal(asked.length, 2, 'asked only for a due read in the window');
 });

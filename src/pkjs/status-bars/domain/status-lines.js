@@ -11,11 +11,18 @@ var isPolarSunPair = require('../../weather/domain/sun-events.js').isPolarSunPai
 var statusPair = require('./status-pair.js');
 var slotText = require('./slot-text.js');
 var wireUnits = require('../../wire/domain/wire-units.js');
+var batterySaver = require('../../wire/domain/battery-saver.js');
 var cityLadder = require('./city-ladder.js');
 var onDemand = require('./on-demand.js');
 var condition = require('../../weather/domain/condition.js');
+var isFiniteNumber = require('../../weather/domain/feels-like.js').isFiniteNumber;
 var batteryDays = require('./battery-days.js');
 var pluginValues = require('./plugin-values.js');
+var pluginText = require('./plugin-value-text.js');
+var appSlots = require('./app-slots.js');
+var skySlots = require('./sky-slots.js');
+var moonItem = require('./moon-item.js');
+var slotIcons = require('./slot-icons.js');
 
 // Slot positions by index, the catalog's slot-context vocabulary.
 var POSITIONS = catalog.SLOT_POSITIONS;
@@ -136,25 +143,36 @@ var isoWeek = slotText.isoWeek;
  */
 
 /**
- * The Plugin value slot's facts (plugin-value-source.js bakeFacts).
+ * The Plugin value slots' facts (plugin-value-source.js bakeFacts).
  * @typedef {Object} PluginValueFacts
  * @property {boolean} available Whether this Pebble app can read plugins at all: the
  *   catalog offers the slot only there (needsPlugins).
- * @property {?function(): ?Object} value Reads the value last heard (plugin-values.js
- *   valueOf), called once per bake, only when a bar it bakes shows the slot.
+ * @property {?function(Object): ?Object} valueOf Reads the value last heard of a source
+ *   (plugin-values.js sourceOf; the value plugin-value-reads.js valueOf keeps), called once per
+ *   Plugin value slot of the bars a bake bakes.
+ */
+
+/**
+ * The sun and moon slots' facts (index.js bakeFacts): where the sky is seen from.
+ * @typedef {Object} SkyFacts
+ * @property {function(): ?{lat: number, lon: number}} position Reads the place the weather is
+ *   for, as the fetch would find it without asking the phone (index.js themeCoords); null before
+ *   any is known. Called once per bake, only when a bar it bakes shows a sun and moon slot
+ *   (sky-slots.js).
  */
 
 /**
  * What a bake reads that neither the payload nor the settings hold: the two batteries'
- * facts and the Plugin value slot's. The app composes them once (index.js bakeFacts) for
- * every bake: a fetch's, the fixture's and a re-bake's.
+ * facts, the Plugin value slots' and the sun and moon slots'. The app composes them once
+ * (index.js bakeFacts) for every bake: a fetch's, the fixture's and a re-bake's.
  * @typedef {Object} BakeFacts
  * @property {?PhoneBattery} [phone] The phone's battery facts; absent = a host that cannot
  *   read the phone's battery.
  * @property {?WatchBattery} [watch] The watch battery's facts; absent = no estimate of the
  *   days it has left.
- * @property {?PluginValueFacts} [plugin] The Plugin value slot's facts; absent = a host that
+ * @property {?PluginValueFacts} [plugin] The Plugin value slots' facts; absent = a host that
  *   cannot read plugins.
+ * @property {?SkyFacts} [sky] The sun and moon slots' facts; absent = no place known.
  */
 
 /**
@@ -169,8 +187,12 @@ var isoWeek = slotText.isoWeek;
  * @property {?number} batteryDays The whole days the watch battery's text shows (its Text
  *   and Icon + text looks), in place of the percentage or beside it (battery-days.js
  *   daysLeft); null when it shows the percentage alone.
- * @property {?Object} pluginReading The reading the Plugin value slot shows
- *   (plugin-values.js shownReading); null for none.
+ * @property {Object<string, {slot: Object, readings: Array<?Object>}>} pluginSlots What each
+ *   slot that holds values draws (app-slots.js drawnOf: a Plugin value slot's or an app slot's)
+ *   and the reading each of its values shows (plugin-values.js shownFrom), by its settings key; a
+ *   slot without them shows none.
+ * @property {?Object} sky What the sun and moon slots the bake shows read (sky-slots.js
+ *   readingsAt); null while it shows none.
  */
 
 /**
@@ -178,12 +200,31 @@ var isoWeek = slotText.isoWeek;
  * @param {Date} now The current time.
  * @param {?Object} phone The phone's battery reading, or null.
  * @param {?number} [days] The watch battery's days left to show, or null.
- * @param {?Object} [pluginReading] The Plugin value slot's reading, or null.
+ * @param {?Object<string, {slot: Object, readings: Array<?Object>}>} [pluginSlots] Each Plugin
+ *   value slot's values and their readings, by its settings key, or none.
+ * @param {?Object} [sky] The sun and moon slots' readings (sky-slots.js readingsAt), or null.
  * @returns {BakeEnv}
  */
-function bakeEnv(now, phone, days, pluginReading) {
+function bakeEnv(now, phone, days, pluginSlots, sky) {
   return { now: now, nowSec: now.getTime() / 1000, phone: phone || null,
-    batteryDays: typeof days === 'number' ? days : null, pluginReading: pluginReading || null };
+    batteryDays: typeof days === 'number' ? days : null, pluginSlots: pluginSlots || {},
+    sky: sky || null };
+}
+
+/**
+ * What a slot that holds values (a Plugin value slot, an app slot: catalog holdsValues) sends the
+ * watch (plugin-value-text.js bakeSlot), from what it draws of the readings the bake read for it
+ * (app-slots.js drawnOf); with no reading where it read none.
+ * @param {BakeEnv} bake The bake's environment.
+ * @param {Object} settings Clay settings blob
+ * @param {string} slotKey The slot's settings key.
+ * @param {number} cap The slot's bytes.
+ * @returns {{text: string, icon: number}} Its text, with its time marks, and its icon id.
+ */
+function pluginValueBaked(bake, settings, slotKey, cap) {
+  var shown = Object.prototype.hasOwnProperty.call(bake.pluginSlots, slotKey) ? bake.pluginSlots[slotKey]
+    : appSlots.drawnOf(appSlots.slotOf(settings, slotKey), [], bake.now.getTime());
+  return pluginText.bakeSlot(shown.slot, shown.readings, cap, settings, bake.now.getTime());
 }
 
 /**
@@ -207,8 +248,8 @@ function bakeEnv(now, phone, days, pluginReading) {
  *   for the direction arrow only where packLine will draw one (arrowSector).
  *   Absent = a watch with the arrow (not aplite).
  * @param {BakeEnv} bake The time and the phone's battery (bakeEnv). Required: the
- *   countdown, the weather condition and the phone-battery items read it, and a call
- *   without it throws on those.
+ *   countdown, the weather condition, the phone-battery and the sun and moon items read it, and
+ *   a call without it throws on those.
  * @returns {string} display text, '--' when the value is unavailable
  */
 function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, bake) {
@@ -238,6 +279,10 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     return slotText.conditionLook(settings, env) === 'icon' ? ''
       : slotText.conditionText(cn.names, cap, env, slotText.conditionName(settings));
   }
+  // Sunrise/sunset's other Shows, Day length and the Moon phase, from the clock and the place
+  // (sky-slots.js).
+  var sky = skySlots.codeOf(code, settings, slotKey, env);
+  if (sky) { return skySlots.textOf(sky, bake.sky, settings, cap, bake.now); }
   if (code === 'sun') {
     var ev = decodeFirstSunEvent(payload.SUN_EVENTS);
     return ev ? formatSunTime(ev.epoch, settings) : '--';
@@ -285,6 +330,24 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     return v === null ? '--' : withUnit(formatTemp(v, settings),
       unitEnabled(settings, 'dewSlotUnit') ? DEGREE : '', cap);
   }
+  // The three slots from the Provider's other readings, '--' where it sends none. Today's high
+  // and low: the pair of the bake's own day (highLowPair), in °F, each through formatTemp like
+  // the temperature now, after the marks the watch draws as triangles (slot-text.js highLowText).
+  if (code === 'highLow') {
+    var pair = highLowPair(payload.TEMP_DAY_RANGE, bake.now, settings);
+    return pair ? slotText.highLowText(formatTemp(pair.high, settings), formatTemp(pair.low, settings), settings,
+      cap, pair.nextDay) : '--';
+  }
+  // The relative humidity now (Yandex's comes from Open-Meteo while a slot shows it,
+  // drawn-readings.js).
+  if (code === 'humidity') {
+    return isFiniteNumber(payload.CURRENT_HUMIDITY) ? slotText.percentText(payload.CURRENT_HUMIDITY) : '--';
+  }
+  // This hour's amount, in tenths of a mm (CURRENT_RAIN_AMOUNT; null: an Open-Meteo weather
+  // model with none).
+  if (code === 'rainAmount') {
+    return isFiniteNumber(payload.CURRENT_RAIN_AMOUNT) ? slotText.rainAmountText(payload.CURRENT_RAIN_AMOUNT) : '--';
+  }
   if (code === 'pollen') {
     var band = payload.POLLEN_TODAY === null || typeof payload.POLLEN_TODAY === 'undefined'
       ? null : String(payload.POLLEN_TODAY);
@@ -318,10 +381,11 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
     // weather message that goes out anyway (the outbox's ride-along), brings the
     // phone's reading of that moment.
     //
-    // '%' is part of the value, not a per-kind unit: there is no bare-number
-    // reading of a battery charge, so it takes no unitEnabled toggle and no
-    // withUnit cap check. '100%' is 4 of the edge slot's 8 bytes at worst.
-    return String(pb.level) + '%';
+    // '%' is part of the value, not a per-kind unit (slot-text.js percentText, as
+    // the humidity's): there is no bare-number reading of a battery charge, so it
+    // takes no unitEnabled toggle and no withUnit cap check. '100%' is 4 of the
+    // edge slot's 8 bytes at worst.
+    return slotText.percentText(pb.level);
   }
   // The watch battery's text (its Text and Icon + text looks): the days the watch has
   // left while it is to show them, alone or with the place of the percentage beside them
@@ -334,10 +398,53 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   }
   // The ISO week, where the phone bakes it (slot-text.js wireKind: aplite).
   if (code === 'week') { return 'W' + isoWeek(bake.now); }
-  // A value another app's plugin serves, as the slot prints it (plugin-values.js textFor):
-  // '--' until it is read, and once it is too old.
-  if (code === 'pluginValue') { return pluginValues.textFor(bake.pluginReading, cap); }
+  // Values other apps' plugins serve, the slot's own, in its slot text as its Look prints it
+  // (plugin-value-text.js bakeSlot): each in its Format, a Time until as a mark the watch counts
+  // down, or written now for a watch not known to count it (slot-text.js countsMarks: then it
+  // goes as plain text); '--' until they are read, and once they are too old; none in the Icon
+  // look, whose icon alone shows them. An app slot's the same way: a Plugin value slot with its app
+  // fixed (app-slots.js).
+  if (catalog.holdsValues(code)) {
+    var baked = pluginValueBaked(bake, settings, slotKey, cap).text;
+    return slotText.countsMarks(env) ? baked : pluginText.expandMarks(baked, bake.now.getTime());
+  }
   return '--';
+}
+
+/**
+ * @param {*} pair A day's [high, low] (day-peaks.js TEMP_DAY_RANGE).
+ * @returns {boolean} Whether both are readings.
+ */
+function isPair(pair) {
+  return Array.isArray(pair) && isFiniteNumber(pair[0]) && isFiniteNumber(pair[1]);
+}
+
+/**
+ * The pair Today's high and low shows at a bake, from day-peaks.js TEMP_DAY_RANGE: today's
+ * until the midnight that ends it, then tomorrow's, the new today's, until the next; none after
+ * that, however old the payload the bake reads (status-rebake.js). A bake inside a Night
+ * battery saver window that stays open past midnight (battery-saver.js isOpenPastMidnight) is
+ * what the watch shows until the window ends, so it shows tomorrow's pair already, marked as
+ * tomorrow's, as a day-max slot does once today's peak is behind it.
+ * @param {*} range The payload's TEMP_DAY_RANGE.
+ * @param {Date} now The bake's instant.
+ * @param {Object} settings Clay settings blob (the battery saver's window).
+ * @returns {?{high: number, low: number, nextDay: boolean}} In °F; null when the bake's day
+ *   has no pair.
+ */
+function highLowPair(range, now, settings) {
+  var ends = range && range.ends;
+  if (!Array.isArray(ends) || !isFiniteNumber(ends[0]) || !isFiniteNumber(ends[1])) { return null; }
+  var sec = now.getTime() / 1000;
+  var pick = range.today;
+  var nextDay = false;
+  if (sec >= ends[1]) { return null; }
+  if (sec >= ends[0]) { pick = range.tomorrow; }
+  else if (isPair(range.tomorrow) && batterySaver.isOpenPastMidnight(now, settings)) {
+    pick = range.tomorrow;
+    nextDay = true;
+  }
+  return isPair(pick) ? { high: pick[0], low: pick[1], nextDay: nextDay } : null;
 }
 
 /**
@@ -356,10 +463,10 @@ function conditionNow(payload, nowSec) {
 
 /**
  * @param {number} slotIndex 0..2
- * @returns {number} the slot's text byte cap
+ * @returns {number} the slot's text byte cap (status-line-catalog.js textCapAt)
  */
 function textCap(slotIndex) {
-  return slotIndex === 1 ? catalog.CAPS.MID_TEXT_MAX : catalog.CAPS.EDGE_TEXT_MAX;
+  return catalog.textCapAt(slotIndex);
 }
 
 /**
@@ -428,12 +535,14 @@ function arrowSector(code, payload, settings, env, dayMax) {
 /**
  * The icon id to pack for one resolved item.
  *
- * Every other item packs the static `icon` off its catalog entry. Four items choose
+ * Every other item packs the static `icon` off its catalog entry. Seven items choose
  * theirs PER BAKE, inside a byte the slot already pays for -- no wire field: 'condition'
  * draws the glyph of the weather now, by day or night, 'city' may draw it before its name,
- * 'phoneBattery' packs the id of its Text look, which draws none, and 'battery' in its
+ * 'phoneBattery' packs the id of its Text look, which draws none, 'battery' in its
  * Icon + text look the id of the battery the watch draws before its text (status_line.h
- * status_slot_draws_battery).
+ * status_slot_draws_battery), 'pluginValue' the icon picked for it, in the form its
+ * value takes (plugin-values.js iconId), 'sun' in a slot whose Shows is Dawn and dusk or Both
+ * the turn of the sun that comes next, and 'moon' tonight's moon (sky-slots.js iconOf).
  *
  * Resolved into a local exactly like `kind` is for the imperial distance slot --
  * the catalog entry itself is shared and must never be mutated.
@@ -444,7 +553,8 @@ function arrowSector(code, payload, settings, env, dayMax) {
  * @param {Object} settings Clay settings blob
  * @param {?Object} env platform environment
  * @param {BakeEnv} bake the time and the phone's battery (bakeEnv)
- * @param {string} slotKey the slot's settings key: the phone battery's Look is the slot's
+ * @param {string} slotKey the slot's settings key: the phone battery's Look, Sunrise/sunset's
+ *   Shows and the Plugin value are the slot's
  * @returns {number} STATUS_ICON_* id to pack
  */
 function iconFor(code, item, payload, settings, env, bake, slotKey) {
@@ -472,6 +582,11 @@ function iconFor(code, item, payload, settings, env, bake, slotKey) {
   if (code === 'battery' && slotText.batteryLook(settings, env) === 'both') {
     return catalog.ICONS.DRAWN_BATTERY;
   }
+  // The Plugin value's icon (the slot's dialog's Icon row), in the form its first value that is
+  // on or off shows: the Text look loads no drawing. An app slot's the same way.
+  if (catalog.holdsValues(code)) { return pluginValueBaked(bake, settings, slotKey, catalog.CAPS.MID_TEXT_MAX).icon; }
+  var sky = skySlots.codeOf(code, settings, slotKey, env);
+  if (sky) { return skySlots.iconOf(sky, bake.sky, settings); }
   return item.icon;
 }
 
@@ -524,6 +639,35 @@ function slotCode(line, s, settings, env) {
 }
 
 /**
+ * Every slot of the given lines with what it shows, each slot resolved once.
+ * @param {Array<Object>} lines catalog line definitions
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment
+ * @returns {Array<{key: string, code: string}>} Each slot's settings key and item code
+ *   (slotCode), in line and slot order.
+ */
+function shownSlots(lines, settings, env) {
+  var slots = [];
+  for (var l = 0; l < lines.length; l++) {
+    for (var s = 0; s < 3; s++) { slots.push({ key: lines[l].slots[s], code: slotCode(lines[l], s, settings, env) }); }
+  }
+  return slots;
+}
+
+/**
+ * The slots of the given lines that show an item.
+ * @param {Array<Object>} lines catalog line definitions
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment
+ * @param {string} code the item's catalog code
+ * @returns {string[]} The slots' settings keys, in line and slot order.
+ */
+function slotsShowing(lines, settings, env, code) {
+  return shownSlots(lines, settings, env).filter(function (slot) { return slot.code === code; })
+    .map(function (slot) { return slot.key; });
+}
+
+/**
  * Whether any slot of the given lines shows an item.
  * @param {Array<Object>} lines catalog line definitions
  * @param {Object} settings Clay settings blob
@@ -532,12 +676,118 @@ function slotCode(line, s, settings, env) {
  * @returns {boolean}
  */
 function showsItem(lines, settings, env, code) {
-  for (var l = 0; l < lines.length; l++) {
-    for (var s = 0; s < 3; s++) {
-      if (slotCode(lines[l], s, settings, env) === code) { return true; }
+  return slotsShowing(lines, settings, env, code).length > 0;
+}
+
+/**
+ * Whether a slot of the bars the bake sends shows an item (catalog.bakedLines): what telemetry
+ * reports an item's own settings for, such as the Moon phase slot's.
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment (platform.js computeEnv)
+ * @param {string} code the item's catalog code
+ * @returns {boolean}
+ */
+function sendsItem(settings, env, code) {
+  return showsItem(catalog.bakedLines(settings, env), settings, env, code);
+}
+
+/**
+ * The slots of the bars the bake sends (catalog.bakedLines) that show an item: whose own settings
+ * telemetry reports, such as each Sunrise/sunset slot's Shows.
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment (platform.js computeEnv)
+ * @param {string} code the item's catalog code
+ * @returns {string[]} The slots' settings keys, in line and slot order.
+ */
+function sentSlotsShowing(settings, env, code) {
+  return slotsShowing(catalog.bakedLines(settings, env), settings, env, code);
+}
+
+/**
+ * Whether a bar the bake sends shows an On demand item (catalog.bakedLines, on-demand.js sideOf):
+ * what telemetry reports the item's own settings for, such as the Moon phase item's. on-demand.js
+ * placedAnywhere also counts the Forecast bar while no screen shows it, a bar the bake sends no
+ * line for.
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment (platform.js computeEnv)
+ * @param {string} code the item's on-demand.js ITEMS code
+ * @returns {boolean}
+ */
+function sendsOnDemandItem(settings, env, code) {
+  return catalog.bakedLines(settings, env).some(function (line) {
+    return onDemand.sideOf(settings, line.id, code, env) !== null;
+  });
+}
+
+/**
+ * The sun and moon readings worked out on the phone (sky-slots.js CODES) that the slots of the
+ * given lines show, each slot by its own settings (sky-slots.js codeOf: Sunrise/sunset's Shows).
+ * @param {Array<Object>} lines catalog line definitions
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment
+ * @returns {string[]} In CODES' order.
+ */
+function shownSkyCodes(lines, settings, env) {
+  var shown = shownSlots(lines, settings, env).map(function (slot) {
+    return skySlots.codeOf(slot.code, settings, slot.key, env);
+  });
+  return skySlots.CODES.filter(function (code) { return shown.indexOf(code) !== -1; });
+}
+
+/**
+ * The sky's place for one bake (SkyFacts position), read at the first ask and at most once: the
+ * sun and moon slots and the Moon phase item share it.
+ * @param {?BakeFacts} facts The bake's facts.
+ * @returns {function(): ?{lat: number, lon: number}} The reader; null before a place is known.
+ */
+function placeOnce(facts) {
+  var sky = facts && facts.sky;
+  var read = false;
+  var place = null;
+  return function () {
+    if (!read) {
+      read = true;
+      place = sky && typeof sky.position === 'function' ? sky.position() : null;
     }
-  }
-  return false;
+    return place;
+  };
+}
+
+/**
+ * The sun and moon slots' readings for one bake: none while its lines show no such slot, and the
+ * place read only when they do.
+ * @param {Array<Object>} lines catalog line definitions the bake bakes
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment
+ * @param {Date} now The bake's instant.
+ * @param {function(): ?{lat: number, lon: number}} place The bake's place (placeOnce).
+ * @returns {?Object} sky-slots.js readingsAt's, or null.
+ */
+function skyReadings(lines, settings, env, now, place) {
+  var codes = shownSkyCodes(lines, settings, env);
+  return codes.length ? skySlots.readingsAt(codes, now, place) : null;
+}
+
+/**
+ * The next instant at which a sun and moon slot of the bars a bake at `now` sends changes by
+ * itself, or the Moon phase item's moon may, or Today's high and low turns to the new day's
+ * pair, at local midnight (sky-slots.js turnAt): when status-rebake.js bakes again without a
+ * fetch.
+ * @param {?Object} settings Clay settings blob
+ * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result
+ * @param {Date} now The bake's instant.
+ * @param {?BakeFacts} [facts] The bake's facts: the sky's place.
+ * @returns {?number} Epoch milliseconds; null while neither is sent, or none changes.
+ */
+function skyTurnAt(settings, watchInfo, now, facts) {
+  var env, lines;
+  if (!settings) { return null; }
+  env = platformLib.computeEnv(watchInfo);
+  lines = catalog.bakedLines(settings, env);
+  // The item rides the levels word, which only a watch with the highlight is sent. Today's high
+  // and low turns to the new day's pair at midnight too (highLowPair).
+  return skySlots.turnAt(shownSkyCodes(lines, settings, env), now, placeOnce(facts),
+    (Boolean(env.thresholds) && moonItem.placed(settings, env)) || showsItem(lines, settings, env, 'highLow'));
 }
 
 /**
@@ -579,32 +829,81 @@ function wantsBatteryDays(settings, watchInfo) {
 }
 
 /**
- * Whether any slot of the given lines shows the Plugin value with a source picked
- * (plugin-values.js sourceOf). The source first: it alone rules out most settings, without
- * working out the bars.
- * @param {Array<Object>} lines catalog line definitions
- * @param {Object} settings Clay settings blob
- * @param {Object} env platform environment
- * @returns {boolean}
+ * A value a Plugin value slot or an app slot reads: the slot, the value's source
+ * (plugin-value-slots.js sourceOfValue) and how often it is read (app-slots.js everyFor).
+ * @typedef {Object} PluginValueRead
+ * @property {string} slotKey The slot's settings key.
+ * @property {Object} source The source (plugin-values.js sourceOf).
+ * @property {*} every Its Updates choice (plugin-values.js everyMs reads it).
  */
-function showsPluginValue(lines, settings, env) {
-  return pluginValues.sourceOf(settings) !== null && showsItem(lines, settings, env, 'pluginValue');
+
+/**
+ * @param {Object} settings Clay settings blob
+ * @param {string} slotKey A slot that holds values (catalog holdsValues).
+ * @param {Object} slot What it shows (app-slots.js slotOf).
+ * @param {Array<PluginValueRead>} out Where its reads with a source go (app-slots.js readsOf), in
+ *   their order.
+ * @returns {void}
+ */
+function readsOfSlot(settings, slotKey, slot, out) {
+  appSlots.readsOf(settings, slotKey, slot).forEach(function (read) {
+    if (read.source) { out.push(read); }
+  });
 }
 
 /**
- * Whether the Plugin value is wanted on this watch at all: a source is picked, and a bar the
- * bake sends shows the slot. What decides whether its value is worth reading
- * (plugin-value-source.js) and what telemetry reports. Whether this Pebble app reads plugins
- * is a fact of the phone, its callers' to add: the catalog's needsPlugins gate is taken as
- * passed.
+ * The slots of the given lines that hold values (catalog holdsValues: the Plugin value, the app
+ * slots), each with what it shows (app-slots.js slotOf), whether it has values or not.
+ * @param {Array<Object>} lines catalog line definitions
+ * @param {Object} settings Clay settings blob
+ * @param {Object} env platform environment
+ * @returns {Array<{slotKey: string, slot: Object}>} In the lines' order.
+ */
+function pluginValueModels(lines, settings, env) {
+  return shownSlots(lines, settings, env).filter(function (slot) { return catalog.holdsValues(slot.code); })
+    .map(function (slot) { return { slotKey: slot.key, slot: appSlots.slotOf(settings, slot.key) }; });
+}
+
+/**
+ * Every value of every slot that holds values (catalog holdsValues), in every bar, whether the
+ * watch is sent it or not (wantedPluginValues: those it is sent). What plugin-value-source.js
+ * keeps the values and the reads of, so a value whose bar comes back shows at once.
+ * @param {?Object} settings Clay settings blob
+ * @returns {Array<PluginValueRead>} In the bars' order, each slot's in its values' order.
+ */
+function pickedPluginValues(settings) {
+  var out = [];
+  if (!settings) { return out; }
+  catalog.everySlotKey().forEach(function (slotKey) {
+    if (catalog.holdsValues(settings[slotKey])) { readsOfSlot(settings, slotKey, appSlots.slotOf(settings, slotKey), out); }
+  });
+  return out;
+}
+
+/**
+ * The values the slots that hold values read on this watch (the Plugin value slots, the app
+ * slots): those of the slots of the bars the bake sends (pluginValueModels). What decides which
+ * values are worth reading (plugin-value-source.js) and what telemetry reports. Whether this
+ * Pebble app reads plugins is a fact of the phone, its callers' to add: the catalog's needsPlugins
+ * gate is taken as passed.
  * @param {Object} settings Clay settings blob
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result
- * @returns {boolean}
+ * @returns {Array<PluginValueRead>} In the lines' order, each slot's in its values' order.
  */
-function wantsPluginValue(settings, watchInfo) {
-  var env = platformLib.computeEnv(watchInfo);
+function wantedPluginValues(settings, watchInfo) {
+  var env;
+  var out = [];
+  // Asked each minute (plugin-value-source.js): where no slot holds values, no bake's walk. No
+  // slot's default holds any.
+  if (!settings || !catalog.everySlotKey().some(function (key) { return catalog.holdsValues(settings[key]); })) {
+    return out;
+  }
+  env = platformLib.computeEnv(watchInfo);
   env.plugins = true;
-  return showsPluginValue(catalog.bakedLines(settings, env), settings, env);
+  pluginValueModels(catalog.bakedLines(settings, env), settings, env).forEach(function (shown) {
+    readsOfSlot(settings, shown.slotKey, shown.slot, out);
+  });
+  return out;
 }
 
 /**
@@ -632,9 +931,12 @@ function packLine(line, payload, settings, env, alerts, bake) {
     // packs as (slot-text.js wireKind) and its glyph (iconFor).
     var kind = slotText.wireKind(code, item, settings, env);
     var icon = iconFor(code, item, payload, settings, env, bake, key);
+    // The item's Icon pick, which the slot draws in place of its icon: a text slot's in its kind
+    // byte, a live slot's in its icon byte (slot-icons.js packed).
+    var head = slotIcons.packed(kind, icon, slotIcons.pickOf(code, settings, env));
     if (!catalog.kindHasText(kind)) {
       // The watch draws a live kind from its own readings: no bytes.
-      bytes.push(kind, icon, 0);
+      bytes.push(head.kind, head.icon, 0);
     } else {
       // A day-max kind's pick (null for every other kind), read once: the text
       // and the wind arrow below must judge the same peak.
@@ -667,7 +969,7 @@ function packLine(line, payload, settings, env, alerts, bake) {
       // the byte before measuring or drawing the text.
       var dirByte = directionSentinel(code, payload, settings, env, text, dayMax);
       if (dirByte && valueBytes.length < textCap(s)) { valueBytes.push(dirByte); }
-      bytes.push(kind, icon, valueBytes.length);
+      bytes.push(head.kind, head.icon, valueBytes.length);
       for (var b = 0; b < valueBytes.length; b++) { bytes.push(valueBytes[b]); }
       // An edge slot's weather condition at the middle's room: its name with the short form
       // after it (slot-text.js conditionText). Not on a known aplite, whose lean row reads one
@@ -713,10 +1015,10 @@ function widenEdgeConditions(bytes, starts, wide) {
  * @param {Object} payload weather payload (mutated)
  * @param {Object} settings Clay settings blob
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result
- * @param {Date} now The current time: the countdown, aplite's ISO week and whether it is
- *   night now read it, one instant for the whole bake.
- * @param {?BakeFacts} [facts] The two batteries' facts and the Plugin value slot's; absent =
- *   none.
+ * @param {Date} now The current time: the countdown, aplite's ISO week, the sun and moon
+ *   slots and whether it is night now read it, one instant for the whole bake.
+ * @param {?BakeFacts} [facts] The two batteries' facts, the Plugin value slots' and the sky's
+ *   place; absent = none.
  * @returns {Object} the same payload
  */
 function buildStatusLines(payload, settings, watchInfo, now, facts) {
@@ -750,12 +1052,23 @@ function buildStatusLines(payload, settings, watchInfo, now, facts) {
   // Likewise the estimate of the days the watch has left: none once it is too old at this instant.
   var estimate = watch && watch.estimate && showsBatteryDays(lines, settings, env)
     ? watch.estimate() : null;
-  // And the Plugin value slot's value: none once it is too old at this instant, or another
-  // source's.
-  var value = env.plugins && plugin.value && showsPluginValue(lines, settings, env)
-    ? plugin.value() : null;
-  var bake = bakeEnv(now, reading, batteryDays.daysLeft(estimate, now.getTime()),
-    pluginValues.shownReading(value, settings, now.getTime()));
+  // And what each slot that holds values draws (a Plugin value slot's, an app slot's), from the
+  // reading each of its reads shows: none once it is too old at this instant, or another source's.
+  var shownSlots = {};
+  if (env.plugins && plugin.valueOf) {
+    pluginValueModels(lines, settings, env).forEach(function (shown) {
+      shownSlots[shown.slotKey] = appSlots.drawnOf(shown.slot, appSlots.readsOf(settings, shown.slotKey, shown.slot)
+        .map(function (read) {
+          return read.source ? pluginValues.shownFrom(plugin.valueOf(read.source), read.source, read.every,
+            now.getTime()) : null;
+        }), now.getTime());
+    });
+  }
+  // And the sun and moon slots' readings, each worked out once for every slot that shows it,
+  // from the place read at most once for the bake.
+  var place = placeOnce(facts);
+  var bake = bakeEnv(now, reading, batteryDays.daysLeft(estimate, now.getTime()), shownSlots,
+    skyReadings(lines, settings, env, now, place));
   for (var l = 0; l < lines.length; l++) {
     var line = lines[l];
     payload[line.wireKey] = packLine(line, payload, settings, env, alerts, bake);
@@ -768,7 +1081,10 @@ function buildStatusLines(payload, settings, watchInfo, now, facts) {
   // read and discarded. The 'status' category still carries the Watch bar's line
   // (always baked), so the change detector is unaffected.
   if (env.thresholds) {
-    payload.STATUS_LEVELS_UINT8 = statusWire.packWeatherLevels(payload, settings);
+    // With the Moon phase item's moon for the day in the word's spare bits: On demand is on
+    // exactly the platforms the highlight is (see below).
+    payload.STATUS_LEVELS_UINT8 = statusWire.packWeatherLevels(payload, settings,
+      moonItem.shownMoon(settings, env, now, place));
     // The weather alerts' metric entries, judged here for the same reason. Its own
     // tuple in the 'status' category, so it rides (and is change-detected) with
     // the lines; [] when nothing is alerting, which clears the watch's stored
@@ -810,7 +1126,12 @@ var SOURCE_KEYS = [
   'POLLEN_TODAY',
   // Tomorrow's pollen band: read only by the pollen alert's look-ahead
   // (status-wire bakedAlerts), never by a slot.
-  'POLLEN_TOMORROW'
+  'POLLEN_TOMORROW',
+  // Today's high and low, the humidity now, and this hour's amount of precipitation:
+  // numbers, not the graph's series.
+  'TEMP_DAY_RANGE',
+  'CURRENT_HUMIDITY',
+  'CURRENT_RAIN_AMOUNT'
   // ...plus the day-max kinds' trends and *_DAY_PEAKS, read through wire-units'
   // dayMaxShown (UV, wind, gusts, AQI).
 ].concat(wireUnits.dayMaxPayloadKeys());
@@ -818,7 +1139,12 @@ var SOURCE_KEYS = [
 module.exports = {
   buildStatusLines: buildStatusLines,
   wantsBatteryDays: wantsBatteryDays,
-  wantsPluginValue: wantsPluginValue,
+  wantedPluginValues: wantedPluginValues,
+  pickedPluginValues: pickedPluginValues,
+  sendsItem: sendsItem,
+  sentSlotsShowing: sentSlotsShowing,
+  sendsOnDemandItem: sendsOnDemandItem,
+  skyTurnAt: skyTurnAt,
   isNightNow: isNightNow,
   SOURCE_KEYS: SOURCE_KEYS,
   packLine: packLine,

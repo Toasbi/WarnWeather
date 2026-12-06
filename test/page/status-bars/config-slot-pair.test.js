@@ -84,21 +84,20 @@ test('each two-value sheet leads with its Value selection group: order, then the
     });
   });
   assert.strictEqual(item('uvSlotNextDayMark').more, true, 'the tomorrow mark rides More options too');
-  // UV's tomorrow mark closes its Value selection group, and Bold closes the slot's own
-  // rows; the highlight group follows as a card of its own: its 'Alert highlighting'
+  // UV's tomorrow mark closes its Value selection group, and its Icon row the slot's own rows; the
+  // highlight group follows as a card of its own: its 'Alert highlighting'
   // header, the switch, then the row leading to UV's alert sheet on the Alerts tab (its
   // levels and colours live there).
   const uvItems = sheet('threshUv').items;
   const uvKeys = uvItems.map(it => it.messageKey || it.type);
   assert.deepEqual(uvKeys.slice(uvKeys.indexOf('uvSlotSeparatorSpaced') + 1),
-    ['uvSlotNextDayMark', 'threshUvBoldMode', 'subheader', 'threshUvOn', 'sheet']);
+    ['uvSlotNextDayMark', 'uvSlotIcon', 'subheader', 'threshUvOn', 'sheet']);
   assert.equal(uvItems[uvKeys.indexOf('subheader')].text, 'Alert highlighting');
   assert.equal(uvItems[uvKeys.indexOf('sheet')].sheetId, 'alertUv');
-  // Temp's degree toggle answers to every mode, so it stays after the pair group, and
-  // Bold closes the sheet.
+  // Temp's degree toggle answers to every mode, so it stays after the pair group and
+  // closes the sheet's rows in view; its Icon row follows under More options.
   const tempKeys = sheet('threshTemp').items.map(it => it.messageKey);
-  assert.deepEqual(tempKeys.slice(tempKeys.indexOf('tempSlotSeparatorSpaced') + 1),
-    ['tempSlotUnit', 'threshTempBoldMode']);
+  assert.deepEqual(tempKeys.slice(tempKeys.indexOf('tempSlotSeparatorSpaced') + 1), ['tempSlotUnit', 'tempSlotIcon']);
 });
 
 test('the separator is a dropdown of example-labelled presets plus Custom, each kind\'s default', () => {
@@ -128,7 +127,7 @@ test('the separator is a dropdown of example-labelled presets plus Custom, each 
   });
   // Only a day-max pair can still be too wide in its default form.
   assert.equal(item('uvSlotSeparator').hintByValue.bar,
-    'If the pair doesn\'t fit, the slot drops the spaces first, then switches to 3/7, then shows the reading alone.');
+    'If the pair doesn\'t fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.');
   assert.equal(item('tempSlotSeparator').hintByValue.slash,
     'If the pair doesn\'t fit, the slot drops the spaces first, then switches to 12|10.');
 });
@@ -305,7 +304,7 @@ test('fresh defaults ride the save blob and print exactly what an absent key pri
 // to whatever follows. Hidden rows are skipped by the join look-ahead, so a mode that
 // reveals nothing leaves the sheet exactly as it was. The pair rows ride the card's
 // More options, so they render after the card's main rows: the group joins inside
-// itself, but never reaches back across the More fold onto the Value selection or Bold.
+// itself, but never reaches back across the More fold onto the Value selection.
 
 /**
  * Class attribute of the row holding a control (data-k for pills/toggles/text,
@@ -344,24 +343,22 @@ test('Temp in Both: the pair rows join each other tight; the degree keeps its di
   // As the dialog opens on default pair rows, they wait folded under More options.
   const folded = openSheet({ tempSlotDisplay: 'both' }, 'threshTemp').modal.innerHTML;
   assert.equal(folded.indexOf('data-k="tempSlotOrder"'), -1, 'the pair rows start folded');
-  assert.ok(folded.indexOf('<span class="more-n">3 more</span>') !== -1,
-    'the More row counts Order, Separator and Spacing');
+  assert.ok(folded.indexOf('<span class="more-n">4 more</span>') !== -1,
+    'the More row counts Order, Separator, Spacing and Icon');
   assert.doesNotMatch(rowClass(folded, 'tempSlotDisplay'), JOINED,
     'nothing it reveals is in view, so the display row keeps its divider');
 
   const html = openSheet({ tempSlotDisplay: 'both' }, 'threshTemp', true).modal.innerHTML;
   assert.doesNotMatch(rowClass(html, 'tempSlotDisplay'), JOINED,
     'the display row keeps its divider: the pair rows sit after the main rows, under More options');
-  assert.ok(html.indexOf('data-k="threshTempBoldMode"') < html.indexOf('data-k="tempSlotOrder"'),
+  assert.ok(html.indexOf('data-k="tempSlotUnit"') < html.indexOf('data-k="tempSlotOrder"'),
     'the pair group follows the main rows');
-  assert.doesNotMatch(rowClass(html, 'threshTempBoldMode'), JOINED,
-    'Bold keeps its divider: the group opens below it, never joined back across the fold');
   assert.match(rowClass(html, 'tempSlotOrder'), TIGHT, 'Order tightens onto Separator');
   assert.match(rowClass(html, 'tempSlotSeparator'), TIGHT, 'Separator tightens onto Spacing');
   assert.doesNotMatch(rowClass(html, 'tempSlotSeparatorSpaced'), JOINED,
     'Spacing keeps its divider: it closes the pair group');
   assert.doesNotMatch(rowClass(html, 'tempSlotUnit'), JOINED,
-    'the degree keeps its divider above Bold, its own row');
+    'the degree keeps its divider: the group opens below it, never joined back across the fold');
   assert.equal(html.indexOf('data-k="tempSlotSeparatorCustom"'), -1, 'no custom field on a preset');
 });
 
@@ -394,8 +391,7 @@ test('UV: the mark shows in Day max, the pair rows join in Both, the highlight g
   assert.equal(max.indexOf('data-select="uvSlotSeparator"'), -1, 'Day max prints no pair');
   assert.ok(max.indexOf('data-select="uvSlotNextDayMark"') !== -1, 'Day max shows the mark');
   assert.doesNotMatch(rowClass(max, 'uvSlotDisplay'), JOINED,
-    'the display row keeps its divider: the mark sits under More options, after Bold');
-  assert.doesNotMatch(rowClass(max, 'threshUvBoldMode'), JOINED, 'Bold is not joined onto the mark');
+    'the display row keeps its divider: the mark sits under More options');
   assert.doesNotMatch(rowClass(max, 'uvSlotNextDayMark'), JOINED,
     'the mark closes the card with its divider');
 
@@ -404,17 +400,19 @@ test('UV: the mark shows in Day max, the pair rows join in Both, the highlight g
     assert.match(rowClass(both, key), TIGHT, key + ' tightens onto the next row of the group');
   });
   assert.doesNotMatch(rowClass(both, 'uvSlotNextDayMark'), JOINED, 'the mark closes the group');
-  assert.doesNotMatch(rowClass(both, 'threshUvBoldMode'), JOINED,
-    'Bold keeps its divider: the group opens below it');
+  assert.doesNotMatch(rowClass(both, 'uvSlotDisplay'), JOINED,
+    'the display row keeps its divider: the group opens below it');
 
   const now = openSheet({ uvSlotDisplay: 'current' }, 'threshUv', true).modal.innerHTML;
   assert.equal(now.indexOf('data-select="uvSlotNextDayMark"'), -1, 'Now prints no max to mark');
-  assert.equal(now.indexOf('data-more='), -1, 'nothing left under More options in Now');
-  assert.doesNotMatch(rowClass(now, 'uvSlotDisplay'), JOINED, 'Bold follows directly');
-  // The highlight group is a card of its own after Bold: its header, the switch, then the
-  // row leading to the levels and colours in UV's alert sheet (Alerts tab).
+  assert.equal(now.split('data-more=').length - 1, 1, 'one More options in Now');
+  assert.ok(now.indexOf('data-select="uvSlotIcon"') !== -1 && now.indexOf('data-select="uvSlotIcon"')
+    < now.indexOf('data-more='), 'the slot\'s Icon row alone under it');
+  assert.doesNotMatch(rowClass(now, 'uvSlotDisplay'), JOINED, 'the display row closes the slot\'s card');
+  // The highlight group is a card of its own after the slot's rows: its header, the switch, then
+  // the row leading to the levels and colours in UV's alert sheet (Alerts tab).
   const card = now.indexOf('<span class="ttl">Alert highlighting</span>');
-  assert.ok(card > now.indexOf('data-k="threshUvBoldMode"'), 'the Alert highlighting card follows Bold');
+  assert.ok(card > now.indexOf('uvSlotDisplay'), 'the Alert highlighting card follows the slot\'s rows');
   assert.ok(now.indexOf('data-k="threshUvOn"') > card, 'its switch inside it');
   assert.ok(/<div class="row nav[^"]*" data-edit-sheet="alertUv"[^>]*><div class="lft"><div class="lbl">Alert levels and colors<\/div>/
     .test(now.slice(card)), 'then the row into the alert sheet');
@@ -475,10 +473,12 @@ test('Both and the degree sign are independent: neither pick moves the other', (
 
 test('Reset status bars puts every pair row and the tomorrow mark back to its default', () => {
   const byKey = {};
-  schema.tabs.forEach(t => t.sections.forEach(s => s.items.forEach((it) => {
+  // As the engine walks the rows: the Plugin value dialog once per slot (schema-walk.js).
+  require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(schema, (it) => {
     if (it.messageKey) { byKey[it.messageKey] = it; }
-  })));
-  const defaultOf = key => PC.engine.resolveDefaultFrom(byKey[key], ENV);
+  });
+  // As the engine's defaultAsStored: none for a key without a row.
+  const defaultOf = key => (byKey[key] ? PC.engine.resolveDefaultFrom(byKey[key], ENV) : undefined);
   const S = {
     tempSlotSeparator: 'custom', tempSlotSeparatorCustom: '~', tempSlotSeparatorSpaced: true,
     tempSlotOrder: 'feels',
@@ -499,4 +499,109 @@ test('Reset status bars puts every pair row and the tomorrow mark back to its de
     uvSlotSeparator: 'slash', uvSlotSeparatorCustom: '', uvSlotSeparatorSpaced: false,
     uvSlotOrder: 'now', uvSlotNextDayMark: 'raquo'
   });
+});
+
+// --- Today's high and low (Pebble Time 2) ------------------------------------------------
+// It always prints a pair, so its dialog says only what it shows (the owner: "just say its daily
+// high low, nothing more is needed"), then its separator rows in view, the bar by default (the
+// owner: "let the user select. by default its |"), and its own Show unit, off like the
+// Temperature's (the owner: "the normal settings which allow showing unit or not"). The labels
+// draw its marks as the triangles the watch draws in their places.
+const UP = '▲';
+const DOWN = '▼';
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+const MID = catalog.CAPS.MID_TEXT_MAX;
+const EMERY = Object.assign({}, ENV, { platform: 'emery', highLow: true });
+const HIGH_LOW_KEYS = ['highLowSlotSeparator', 'highLowSlotSeparatorCustom', 'highLowSlotSeparatorSpaced',
+  'highLowSlotUnit'];
+
+/**
+ * The slot's text with its marks as the labels draw them.
+ * @param {string} text formatHighLow's. @returns {string}
+ */
+const drawn = (text) => text.split(catalog.MARK_HIGH).join(UP).split(catalog.MARK_LOW).join(DOWN);
+
+test('Today\'s high and low: one sentence, its separator rows in view, then its own Show unit', () => {
+  const s = sheet('threshHighLow');
+  assert.equal(s.intro, 'Shows today\'s high and low temperature.');
+  assert.equal(s.introNotes, undefined, 'no notes');
+  assert.deepEqual(s.items.map((it) => it.messageKey), HIGH_LOW_KEYS.concat(['highLowSlotIcon']),
+    'its own rows, its Icon row, and no Bold row: Bold is one setting, Bold values');
+  assert.equal(item('highLowSlotIcon').more, true, 'the Icon row under More options');
+  const sep = item('highLowSlotSeparator');
+  assert.deepEqual([sep.type, sep.label, sep.defaultValue], ['select', 'Separator', 'bar']);
+  assert.deepEqual(sep.options, [[UP + '21/' + DOWN + '11', 'slash'], [UP + '21(' + DOWN + '11)', 'brackets'],
+    [UP + '21·' + DOWN + '11', 'dot'], [UP + '21|' + DOWN + '11', 'bar'], ['Custom', 'custom']]);
+  sep.options.filter((o) => o[1] !== 'custom').forEach((o) => {
+    assert.equal(drawn(statusPair.formatHighLow('21', '11', { highLowSlotSeparator: o[1] }, MID)), o[0],
+      o[1] + ': the label is what the slot prints');
+  });
+  sep.options.forEach((o) => assert.equal(sep.hintByValue[o[1]], 'If the pair doesn\'t fit, the slot drops the '
+    + 'spaces first, then the low\'s unit, and then shows the high alone. A left or right slot can also drop the '
+    + 'separator, as in ' + UP + '-12' + DOWN + '-20.', o[1] + ': one fit rule for every separator'));
+  // The steps it names are the watch's (status-pair.js highLowSteps, status_short_text.h
+  // status_short_step), and the separator the edge's (formatHighLow at a left or right slot's cap).
+  const spaced = statusPair.formatHighLow('21', '11', { highLowSlotSeparatorSpaced: true }, MID, '°');
+  assert.deepEqual(statusPair.highLowSteps(spaced).map(drawn),
+    [UP + '21°|' + DOWN + '11°', UP + '21°|' + DOWN + '11'], 'the spaces first, then the low\'s unit');
+  assert.equal(statusPair.highAloneForm(spaced), catalog.MARK_HIGH + '21°', 'then the high alone');
+  assert.equal(drawn(statusPair.formatHighLow('-12', '-20', {}, catalog.CAPS.EDGE_TEXT_MAX)), UP + '-12' + DOWN + '-20',
+    'a left or right slot drops the separator of long values');
+  HIGH_LOW_KEYS.forEach((key) => {
+    assert.equal(item(key).more, undefined, key + ': in view, never under More options');
+    assert.equal(item(key).onChange, undefined, key + ' has no hook');
+  });
+  assert.equal(sep.joinPrevious, undefined, 'the separator opens the dialog');
+  ['highLowSlotSeparator', 'highLowSlotSeparatorSpaced', 'highLowSlotUnit'].forEach((key) => {
+    assert.equal(item(key).showWhen, undefined, key + ': no mode to wait for');
+  });
+  assert.deepEqual(item('highLowSlotSeparatorCustom').showWhen, { key: 'highLowSlotSeparator', eq: 'custom' });
+  assert.equal(item('highLowSlotSeparatorCustom').hint, 'Up to 2 characters, spaces included. Leave it empty to '
+    + 'print ' + UP + '21|' + DOWN + '11. The watch keeps only the characters its font can draw (printable ASCII and '
+    + 'Latin-1).');
+  assert.equal(item('highLowSlotSeparatorSpaced').hintByValue.true, 'Adds spaces to any separator: '
+    + UP + '21 | ' + DOWN + '11, ' + UP + '21 (' + DOWN + '11).');
+  const unit = item('highLowSlotUnit');
+  assert.deepEqual([unit.type, unit.label, unit.defaultValue], ['toggle', 'Show unit', false]);
+  assert.equal(unit.hint, 'Prints the unit after each value: ' + UP + '21°|' + DOWN + '11° instead of '
+    + UP + '21|' + DOWN + '11. Only the middle slot has room for it.');
+  // A fresh install's blob prints what an absent key prints.
+  const blob = PC.engine.serialize(schema, PC.engine.hydrate(schema, {}, EMERY));
+  assert.deepEqual(HIGH_LOW_KEYS.map((key) => blob[key]), ['bar', '', false, false]);
+  ['21', '-12'].forEach((v) => {
+    assert.equal(statusPair.formatHighLow(v, '-20', blob, MID), statusPair.formatHighLow(v, '-20', {}, MID), v);
+  });
+});
+
+test('Today\'s high and low\'s dialog: the separator rows join tight, the custom field only on Custom', () => {
+  const html = openSheet({ statusTopMid: 'highLow' }, 'threshHighLow').modal.innerHTML;
+  assert.ok(html.indexOf('<span class="more-n">1 more</span>') !== -1, 'only its Icon row folded under More options');
+  assert.equal(html.indexOf('data-select="highLowSlotIcon"'), -1, 'folded');
+  const at = (attr) => html.indexOf(attr);
+  assert.ok(at('data-select="highLowSlotSeparator"') < at('data-k="highLowSlotSeparatorSpaced"')
+    && at('data-k="highLowSlotSeparatorSpaced"') < at('data-k="highLowSlotUnit"'), 'in sheet order');
+  assert.equal(html.indexOf('BoldMode'), -1, 'no Bold row');
+  assert.match(rowClass(html, 'highLowSlotSeparator'), TIGHT, 'the separator tightens onto the spaces');
+  assert.doesNotMatch(rowClass(html, 'highLowSlotSeparatorSpaced'), JOINED, 'the spaces close the group');
+  assert.doesNotMatch(rowClass(html, 'highLowSlotUnit'), JOINED, 'Show unit is its own row');
+  assert.equal(html.indexOf('data-k="highLowSlotSeparatorCustom"'), -1, 'no custom field on a preset');
+  const custom = openSheet({ statusTopMid: 'highLow', highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '~' },
+    'threshHighLow').modal.innerHTML;
+  assert.match(rowClass(custom, 'highLowSlotSeparatorCustom'), TIGHT, 'the field inside the group');
+  assert.match(custom, /data-k="highLowSlotSeparatorCustom" value="~"[^>]*maxlength="2"/);
+});
+
+test('Reset status bars puts Today\'s high and low\'s rows back to their defaults', () => {
+  const byKey = {};
+  require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(schema, (it) => {
+    if (it.messageKey) { byKey[it.messageKey] = it; }
+  });
+  const defaultOf = key => (byKey[key] ? PC.engine.resolveDefaultFrom(byKey[key], EMERY) : undefined);
+  const S = { highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '~', highLowSlotSeparatorSpaced: true,
+    highLowSlotUnit: true };
+  assert.equal(PC.actions.resetStatusSlots(null, S, EMERY, defaultOf), true);
+  assert.deepEqual(HIGH_LOW_KEYS.map((key) => S[key]), ['bar', '', false, false]);
+  assert.deepEqual(catalog.highLowSettingKeys(), HIGH_LOW_KEYS.slice(0, 3), 'the catalog\'s list, and the unit\'s toggle');
+  assert.ok(catalog.UNIT_TOGGLES.some((t) => t.key === 'highLowSlotUnit' && t.dflt === false && !('legacy' in t)),
+    'off by default, with no legacy value');
 });

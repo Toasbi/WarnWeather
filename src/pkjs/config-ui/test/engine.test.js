@@ -48,9 +48,9 @@ test('serialize: every messageKey incl. showWhen-hidden; staticText skipped; col
   assert.equal(out.tint, '#FF0055');
 });
 
-// defaultFrom.sticky: false — a key whose default is resolved per watch stays OUT of the
-// save blob while it holds that default, so the host keeps resolving it per watch instead
-// of storing the saving watch's default as a pick.
+// sticky: false — a key whose default is resolved per watch stays OUT of the save blob while it
+// holds that default, so the host keeps resolving it per watch instead of storing the saving
+// watch's default as a pick.
 test('serialize: a sticky:false defaultFrom key is omitted while it equals its env default', () => {
   global.PConf.defaultsResolvers.register('fakeLook', function (env) {
     return (env && env.color === false) ? 'outline' : 'fill';
@@ -60,8 +60,8 @@ test('serialize: a sticky:false defaultFrom key is omitted while it equals its e
   });
   const SCH = { tabs: [{ sections: [{ items: [
     { type: 'segmented', messageKey: 'look', options: [['None', 'none'], ['Outline', 'outline'], ['Fill', 'fill']],
-      defaultFrom: { resolver: 'fakeLook', sticky: false } },
-    { type: 'color', messageKey: 'tint', defaultFrom: { resolver: 'fakeTint', sticky: false } },
+      defaultFrom: { resolver: 'fakeLook' }, sticky: false },
+    { type: 'color', messageKey: 'tint', defaultFrom: { resolver: 'fakeTint' }, sticky: false },
     { type: 'segmented', messageKey: 'stuck', options: [['Outline', 'outline'], ['Fill', 'fill']],
       defaultFrom: { resolver: 'fakeLook' } }
   ] }] }] };
@@ -201,6 +201,9 @@ test('renderRow: stacked for text/radio/open-color, wrap when multi-line hinted,
   assert.ok(narrowSeg.indexOf('class="row wrap"') >= 0 && narrowSeg.indexOf('segwide') === -1);
   const byVal = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'F', hint: 'base', hintByValue: { 'on': 'special' } }, { value: 'on' });
   assert.ok(byVal.indexOf('special') >= 0 && byVal.indexOf('base') === -1);
+  const odd = E.renderRow({ type: 'select', messageKey: 'm', label: 'M', hint: 'base', hintByValue: { a: 'special' },
+    options: [['A', 'a']] }, { value: 'constructor' });
+  assert.ok(odd.indexOf('base') >= 0 && odd.indexOf('function') === -1, 'a stored value named like an Object member');
 });
 
 test('renderTabBar/renderBody: env-hidden tab produces no button and no body', () => {
@@ -578,8 +581,8 @@ test('renderBody: a staticText with style info renders boxed, with its own class
   const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
   const rule = shell.match(/\.static\.info \.info-box \{([^}]*)\}/);
   assert.ok(rule, 'shell.html styles the box');
-  // The amber comes from two theme variables the notice panel's info item shares
-  // (test/page/notices/notices-panel.test.js pins that side). The text colour is explicit: a
+  // The amber comes from two theme variables the warnings' amber cards share
+  // (test/page/notices/warnings-panel.test.js pins that side). The text colour is explicit: a
   // tight-joined box would otherwise take the hint grey, too faint on the dark amber.
   ['background: var(--info-tint)', 'border-left: 3px solid var(--info-rule)', 'border-radius: 6px',
     'color: var(--static)']
@@ -624,6 +627,21 @@ test('shell.html: an info box keeps the row standoff on both sides, whatever joi
 test('shell.html: a toggle\'s switch is its cell\'s whole line (no strut under it)', () => {
   const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
   assert.match(shell, /\.row \.rgt > \.sw\s*\{\s*vertical-align:\s*top;\s*\}/);
+});
+
+test('shell.html: a picture tile\'s name spans the tile\'s side padding, so Temperature keeps to one line', () => {
+  // "Temperature" is 63.2px at the tile's 10.5px Inter: inside the 3px padding of the narrowest
+  // tile (66px) it broke as "Temperatur" over "e". The name takes the padding back (64px) and
+  // breaks a longer word with a hyphen where the WebView hyphenates.
+  const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
+  const tile = shell.match(/\.ssel-opt\.ssel-tile, \.ssel-opt\.ssel-tile:last-child \{([^}]*)\}/);
+  const name = shell.match(/\.ssel-tile-name \{([^}]*)\}/);
+  assert.ok(tile && name, 'shell.html styles the tile and its name');
+  const side = tile[1].match(/padding:\s*\S+\s+(\d+)px/);
+  assert.ok(side, 'the tile has a side padding');
+  assert.match(name[1], new RegExp('margin:\\s*0 -' + side[1] + 'px;'), 'the name takes the side padding back');
+  ['align-self: stretch', '-webkit-hyphens: auto', 'hyphens: auto']
+    .forEach((decl) => assert.ok(name[1].indexOf(decl) !== -1, 'the name carries ' + decl));
 });
 
 test('shell.html: an icon run in a hint never breaks inside', () => {
@@ -944,6 +962,63 @@ test('renderSelectModal: pictureFrom draws a picture at the start of each option
   assert.equal(plain.indexOf('ssel-lead'), -1);
 });
 
+test('renderSelectModal: a glyph picture is small and unframed, and an option without one keeps its room', () => {
+  E.pictureResolvers.register('testGlyphs', (S, env, args) => (args.value === 'none' ? '' : '<svg data-g="' + args.value + '"></svg>'));
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+    { type: 'select', messageKey: 'i', label: 'Icon', defaultValue: 'none',
+      options: [['None', 'none'], ['Group', '__hdr', { disabled: true, groupHeader: true }], ['On', 'on', { groupChild: true }]],
+      pictureFrom: { resolver: 'testGlyphs', glyph: true } }
+  ] } ] } ] };
+  const html = E.renderSelectModal(schema, { S: { i: 'none' }, ENV: {}, USERDATA: {}, openColor: null, openSelect: 'i',
+    selectQuery: '', collapsed: {}, evalCtx: { i: 'none', env: {} } });
+  assert.ok(/data-select-pick="on"[^>]*><span class="ssel-pic glyph" aria-hidden="true"><svg data-g="on"><\/svg><\/span>/.test(html),
+    'the glyph, in the glyph look');
+  assert.ok(/data-select-pick="none"[^>]*><span class="ssel-pic glyph" aria-hidden="true"><\/span><span>None<\/span>/.test(html),
+    'an option without one keeps the room, so the names line up');
+  assert.equal(html.split('ssel-pic').length - 1, 2, 'none on the group\'s header');
+});
+
+test('renderSelectOptions: pickGrid draws tiles, each group\'s in a grid under its header, its note under them', () => {
+  const pics = { none: '-', on: '<svg data-g="on"></svg>', off: '<svg data-g="off"></svg>', far: '<svg data-g="far"></svg>' };
+  const item = { messageKey: 'i', pickGrid: true, options: [['None', 'none'],
+    ['Turns', '__hdr_a', { disabled: true, groupHeader: true, desc: 'Off <while> off.' }],
+    ['On', 'on', { groupChild: true }], ['Off', 'off', { groupChild: true, groupEnd: true }],
+    ['Other', '__hdr_b', { disabled: true, groupHeader: true }], ['Far', 'far', { disabled: true, groupChild: true }]] };
+  const html = E.renderSelectOptions(item, 'off', '', null, [], pics);
+  const tile = (v, on, name) => '<button type="button" class="ssel-opt ssel-tile' + (on ? ' on' : '') + '" role="option" aria-selected="'
+    + (on ? 'true' : 'false') + '" data-select-pick="' + v + '" data-k="i"><span class="ssel-tile-pic" aria-hidden="true">'
+    + pics[v] + '</span><span class="ssel-tile-name">' + name + '</span></button>';
+  assert.equal(html, '<div class="ssel-grid" role="presentation">' + tile('none', false, 'None') + '</div>'
+    + '<div class="ssel-group" role="presentation"><span>Turns</span></div>'
+    + '<div class="ssel-grid" role="presentation">' + tile('on', false, 'On') + tile('off', true, 'Off') + '</div>'
+    + '<div class="ssel-grid-note">Off &lt;while&gt; off.</div>'
+    + '<div class="ssel-group" role="presentation"><span>Other</span></div>'
+    + '<div class="ssel-grid" role="presentation"><button type="button" class="ssel-opt ssel-tile" role="option"'
+    + ' aria-selected="false" disabled aria-disabled="true" style="opacity:.38;cursor:not-allowed">'
+    + '<span class="ssel-tile-pic" aria-hidden="true">' + pics.far + '</span><span class="ssel-tile-name">Far</span></button></div>',
+  'no check mark: the tile picked takes the frame');
+  assert.equal(E.renderSelectOptions(Object.assign({}, item, { pickGrid: false }), 'off', '', null, [], pics)
+    .indexOf('ssel-grid'), -1, 'a list without pickGrid stays a list, its headers\' notes unread');
+});
+
+test('a select of glyph pictures shows the one picked on its trigger; a grid\'s list carries its class', () => {
+  E.pictureResolvers.register('testTriggerGlyphs', (S, env, args) => '<svg data-t="' + args.value + '"></svg>');
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+    { type: 'select', messageKey: 'i', label: 'Icon', defaultValue: 'on', pickGrid: true,
+      options: [['On', 'on'], ['Off', 'off']], pictureFrom: { resolver: 'testTriggerGlyphs', glyph: true } },
+    { type: 'select', messageKey: 'g', label: 'Graph', defaultValue: 'a', options: [['A', 'a']],
+      pictureFrom: { resolver: 'testTriggerGlyphs' } }
+  ] } ] } ] };
+  const S = { i: 'off', g: 'a' };
+  const html = E.renderBody(schema, 't', { S: S, ENV: {}, USERDATA: {}, collapsed: {}, evalCtx: Object.assign({ env: {} }, S) });
+  assert.ok(html.indexOf('<i class="sel-pic" aria-hidden="true"><svg data-t="off"></svg></i><span>Off</span>') !== -1,
+    'the picture, then the name: the first span stays the name the relabel finds');
+  assert.equal(html.split('sel-pic').length - 1, 1, 'a select of large pictures keeps its plain trigger');
+  const sheet = E.renderSelectModal(schema, { S: S, ENV: {}, USERDATA: {}, openColor: null, openSelect: 'i',
+    selectQuery: '', collapsed: {}, evalCtx: Object.assign({ env: {} }, S) });
+  assert.ok(sheet.indexOf('class="ssel-list ssel-gridlist"') !== -1, 'the grid\'s list');
+});
+
 test('select trigger uses meta.short for the collapsed label; the sheet keeps the full name', () => {
   const item = { type: 'select', messageKey: 'p', label: 'Provider',
     options: [['Deutscher Wetterdienst', 'dwd', { short: 'DWD' }], ['Met.no', 'metno']] };
@@ -1019,26 +1094,26 @@ test('renderSelectOptions omits group presentation classes and headings while fi
 });
 
 test('renderSelectOptions: a non-header disabled option renders visible but inert', () => {
-  // A provider-gated slot item (e.g. "Pollen (DWD)" under another provider)
+  // An option the user cannot pick yet (e.g. a provider whose key is not stored)
   // rides the list as {disabled: true} without groupHeader: it must stay
   // visible, but carry no data-select-pick (the delegated pick handler must
   // never match it) and be disabled against taps/keyboard.
   const item = { messageKey: 'slot', options: [
     ['Empty', 'empty'],
-    ['Pollen (DWD)', 'pollen', { disabled: true }]
+    ['OpenWeatherMap', 'openweathermap', { disabled: true }]
   ] };
   const html = E.renderSelectOptions(item, 'empty', '');
-  assert.match(html, /class="ssel-opt"[^>]*aria-selected="false" disabled aria-disabled="true"[^>]*><span>Pollen \(DWD\)<\/span>/,
+  assert.match(html, /class="ssel-opt"[^>]*aria-selected="false" disabled aria-disabled="true"[^>]*><span>OpenWeatherMap<\/span>/,
     'disabled row rendered inert with its label');
   const rows = html.split('<button');
-  const pollenRow = rows.find(r => r.indexOf('Pollen') >= 0);
-  assert.equal(pollenRow.indexOf('data-select-pick'), -1, 'no pick attribute on the disabled row');
+  const keyless = rows.find(r => r.indexOf('OpenWeatherMap') >= 0);
+  assert.equal(keyless.indexOf('data-select-pick'), -1, 'no pick attribute on the disabled row');
   assert.match(rows.find(r => r.indexOf('Empty') >= 0), /data-select-pick="empty"/,
     'sibling enabled row still pickable');
   // A disabled GROUP CHILD keeps its indentation classes.
   const grouped = { messageKey: 'slot', options: [
     ['Weather', '__hdr_weather', { disabled: true, groupHeader: true }],
-    ['Pollen (DWD)', 'pollen', { disabled: true, groupChild: true, groupEnd: true }]
+    ['OpenWeatherMap', 'openweathermap', { disabled: true, groupChild: true, groupEnd: true }]
   ] };
   assert.match(E.renderSelectOptions(grouped, 'empty', ''),
     /class="ssel-opt group-child group-end"[^>]*disabled aria-disabled="true"/);
@@ -2365,6 +2440,298 @@ test('boot(): a pick in the next list stores it, and focus lands on the row it m
   assert.deepEqual(focused, ['[data-select="side"]']);
 });
 
+// A searchSelect opens over a dialog too (a Plugin value slot's Add value: a plugin, then which
+// of its values): with its lead and its search box, which filters the list as it is typed in. Its
+// options keep their pick (meta.keep) before handing on, so the next list is made from it.
+const SEARCH_IN_DIALOG = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+  { title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
+  { sheetOnly: true, sheetId: 'd', title: 'D', items: [
+    { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'pickers', items: [
+    { type: 'searchSelect', uiOnly: true, messageKey: 'plugin', label: 'Plugin', sheetLead: 'Pick a plugin.',
+      defaultValue: '', dormantValues: [''], options: [['Stocks', 'stocks', { next: 'value', keep: true }],
+        ['Tide', 'tide', { next: 'value', keep: true }]] },
+    { type: 'searchSelect', uiOnly: true, messageKey: 'value', label: 'Value', defaultValue: '', dormantValues: [''],
+      optionsFrom: { resolver: 'valuesOfPlugin' } }] }] }] };
+// The values of the plugin the first list stored.
+const VALUES_OF_PLUGIN = "PConf.optionsResolvers.register('valuesOfPlugin', function (S) {"
+  + " return S.plugin === 'tide' ? [['Height', 'height']] : [['Price', 'price']]; });";
+// A tap on Tide, which keeps its pick and hands on to the values.
+const KEEPING = { 'data-k': 'plugin', 'data-select-pick': 'tide', 'data-select-next': 'value', 'data-select-keep': '1' };
+
+/**
+ * Boot SEARCH_IN_DIALOG, open its dialog and the plugin list over it (a button's data-select).
+ * @returns {Object} The harness.
+ */
+function bootWithSearchInDialog() {
+  const r = bootWithCapturedListeners(SEARCH_IN_DIALOG, {}, { prelude: VALUES_OF_PLUGIN });
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'd' });
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  return r;
+}
+
+/**
+ * Type into the open list's search box.
+ * @param {Object} r The harness. @param {string} key The list's key. @param {string} value What it holds.
+ * @returns {void}
+ */
+function typeSearch(r, key, value) {
+  const box = { getAttribute: (a) => (a === 'data-select-search' ? key : null), value };
+  box.closest = (sel) => (sel === '[data-select-search]' ? box : null);
+  r.modalListeners.input({ target: box });
+}
+
+test('boot(): a searchSelect opens over a dialog with its lead and its search box, which filters it', () => {
+  const r = bootWithSearchInDialog();
+  const html = r.modal.innerHTML;
+  assert.ok(html.indexOf('aria-labelledby="psheet-ttl-plugin"') >= 0, 'its list rises over the dialog');
+  assert.ok(html.indexOf('<div class="ssel-lead">Pick a plugin.</div>') >= 0, 'its lead');
+  assert.ok(html.indexOf('<input type="text" class="ssel-search" data-select-search="plugin" '
+    + 'aria-controls="ssel-list-plugin" placeholder="Search…" value="">') >= 0, 'its search box, empty');
+  assert.ok(html.indexOf('<div id="ssel-list-plugin" class="isel-list" role="listbox" aria-label="Plugin options" '
+    + 'data-ssel-list="plugin">') >= 0, 'the list the box filters');
+  assert.ok(html.indexOf('data-select-pick="stocks"') >= 0 && html.indexOf('ssel-opt on') === -1,
+    'every plugin, none ticked');
+  assert.ok(html.indexOf('data-k="flag"') >= 0, 'the dialog stays under it');
+  typeSearch(r, 'plugin', 'ti');
+  assert.ok(r.sselList.innerHTML.indexOf('data-select-pick="tide"') >= 0, 'the one that matches');
+  assert.equal(r.sselList.innerHTML.indexOf('data-select-pick="stocks"'), -1, 'and only it');
+});
+
+test('renderSelectOptions: a search finds an option by its value too, or by its name alone (searchNames)', () => {
+  const item = { type: 'searchSelect', messageKey: 'plugin', options: [['Stocks', '5a0c4e11'], ['Tide', '9ab']] };
+  const found = (it, q) => E.renderSelectOptions(it, '', q, null, [], null).match(/data-select-pick="[^"]+"/g) || [];
+  assert.deepEqual(found(item, 'a'), ['data-select-pick="5a0c4e11"', 'data-select-pick="9ab"']);
+  assert.deepEqual(found(Object.assign({ searchNames: true }, item), 'a'), [], 'no name holds an a');
+  assert.deepEqual(found(Object.assign({ searchNames: true }, item), 'ti'), ['data-select-pick="9ab"']);
+});
+
+test('boot(): an option that keeps its pick stores it before the next list is made', () => {
+  const r = bootWithSearchInDialog();
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="tide" data-k="plugin" data-select-next="value" '
+    + 'data-select-keep="1"') >= 0, 'the option says it keeps its pick');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', KEEPING);
+  assert.equal(r.getValue('plugin'), 'tide', 'the pick is stored');
+  const html = r.modal.innerHTML;
+  assert.ok(html.indexOf('aria-labelledby="psheet-ttl-value"') >= 0, 'the next list rises in its place');
+  assert.ok(html.indexOf('data-select-pick="height"') >= 0, 'made from the pick');
+  assert.equal(html.indexOf('data-select-pick="price"'), -1);
+});
+
+// An option that names a dialog (meta.sheet: a plugin, then its values' dialog) stores its pick
+// and opens that dialog over the one open; picked again in that dialog (its Plugin row), it only
+// closes the list there.
+const OPENS_DIALOG = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+  { title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
+  { sheetOnly: true, sheetId: 'd', title: 'D', items: [
+    { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'vals', title: 'Values', items: [
+    { type: 'searchSelect', uiOnly: true, messageKey: 'plugin', label: 'Plugin', defaultValue: '', dormantValues: [''],
+      options: [['Stocks', 'stocks', { sheet: 'vals' }], ['Tide', 'tide', { sheet: 'vals' }]] }] }] }] };
+/** @param {string} pick The option tapped. @returns {Object} Its attributes, as the list draws them. */
+const opening = (pick) => ({ 'data-k': 'plugin', 'data-select-pick': pick, 'data-select-sheet': 'vals' });
+
+test('boot(): an option that names a dialog stores its pick and opens that dialog; there it only closes the list', () => {
+  const r = bootWithCapturedListeners(OPENS_DIALOG, {});
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'd' });
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="tide" data-k="plugin" data-select-sheet="vals"') >= 0,
+    'the option names its dialog');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', opening('tide'));
+  assert.equal(r.getValue('plugin'), 'tide', 'the pick is stored');
+  let html = r.modal.innerHTML;
+  assert.ok(html.indexOf('id="esheet-ttl-vals"') >= 0 && html.indexOf('data-dlg-back') >= 0, 'its dialog, over D');
+  assert.equal(html.indexOf('psheet'), -1, 'the list went with the pick');
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', opening('stocks'));
+  html = r.modal.innerHTML;
+  assert.equal(r.getValue('plugin'), 'stocks');
+  assert.ok(html.indexOf('id="esheet-ttl-vals"') >= 0 && html.indexOf('psheet') === -1, 'still there, the list gone');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  assert.ok(r.modal.innerHTML.indexOf('data-k="flag"') >= 0, 'one dialog deep: ‹ goes back to D');
+});
+
+// An option that also names an open dialog (meta.replace: an app picked in a Plugin value slot's
+// list, which turns the slot into the app's own) opens its dialog in that one's place: that dialog
+// and the dialogs over it close as ‹ closes each (their onDone runs), so ‹ on the new one goes back
+// to what was under them, and × still puts back every setting as it was before the first opened.
+// Where the dialog it names isn't open, the option opens its dialog over the one open.
+const REPLACES = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+  { title: 'S', items: [{ type: 'sheet', sheetId: 'bar', label: 'Bar' }] },
+  { sheetOnly: true, sheetId: 'bar', title: 'Bar', items: [
+    { type: 'toggle', messageKey: 'barFlag', label: 'Bar flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'pv', title: 'Plugin value', items: [
+    { type: 'toggle', messageKey: 'pvFlag', label: 'Slot flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'vals', title: 'Values', onDone: 'valsDone', items: [
+    { type: 'searchSelect', uiOnly: true, messageKey: 'plugin', label: 'Plugin', defaultValue: '', dormantValues: [''],
+      options: [['Stocks', 'stocks', { sheet: 'stock', replace: 'pv' }], ['Music', 'music', { sheet: 'vals' }]] }] },
+  { sheetOnly: true, sheetId: 'stock', title: 'Stock', items: [
+    { type: 'toggle', messageKey: 'stockFlag', label: 'Stock flag', defaultValue: false }] }] }] };
+/** @param {string} pick The option tapped. @returns {Object} Its attributes, as the list draws them. */
+const replacing = (pick) => (pick === 'stocks'
+  ? { 'data-k': 'plugin', 'data-select-pick': 'stocks', 'data-select-sheet': 'stock', 'data-select-replace': 'pv' }
+  : { 'data-k': 'plugin', 'data-select-pick': 'music', 'data-select-sheet': 'vals' });
+
+/**
+ * Boot REPLACES and open its Bar dialog from the tab, then Plugin value over it.
+ * @returns {Object} The harness.
+ */
+function bootReplacing() {
+  const r = bootWithCapturedListeners(REPLACES, {}, {
+    prelude: 'PConf.actions.valsDone = function () { module.exports.done = (module.exports.done || 0) + 1; };' });
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'bar' });
+  clickMatching(r.modalListeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'pv' });
+  return r;
+}
+
+test('boot(): an option that names an open dialog opens its own in that one\'s place, and in the place of those over it', () => {
+  let r = bootReplacing();
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="stocks" data-k="plugin" data-select-sheet="stock" '
+    + 'data-select-replace="pv"') >= 0, 'the option names the dialog it replaces');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('stocks'));
+  assert.equal(r.getValue('plugin'), 'stocks', 'the pick is stored');
+  let html = r.modal.innerHTML;
+  assert.ok(html.indexOf('id="esheet-ttl-stock"') >= 0 && html.indexOf('data-dlg-back') >= 0, 'its dialog, over Bar');
+  assert.ok(html.indexOf('<span class="dlg-kick">Bar</span>') >= 0, 'opened from where Plugin value was');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-bar"') >= 0, '‹ goes back to Bar, not to Plugin value');
+  r = bootReplacing();
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('music'));
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-vals"') >= 0, 'Values, over Plugin value');
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('stocks'));
+  html = r.modal.innerHTML;
+  assert.ok(html.indexOf('id="esheet-ttl-stock"') >= 0, 'from Values too, in the place of Plugin value');
+  assert.equal(r.page.done, 1, 'Values closed as ‹ closes it');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-bar"') >= 0, 'and ‹ goes back to Bar');
+});
+
+test('boot(): after a pick that replaced a dialog, × puts the pick back; without that dialog open it opens over', () => {
+  let r = bootReplacing();
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('stocks'));
+  clickMatching(r.modalListeners.click, '[data-dlg-close]', {});
+  assert.equal(r.modal.innerHTML, '', '× closed them all');
+  assert.equal(r.getValue('plugin'), '', 'and put the pick back');
+  r = bootWithCapturedListeners(REPLACES, {});
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'bar' });
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]', replacing('stocks'));
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-stock"') >= 0, 'Plugin value wasn\'t open: Stock over Bar');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  assert.ok(r.modal.innerHTML.indexOf('id="esheet-ttl-bar"') >= 0);
+});
+
+// From a tab's list (a select with no row of its own, opened by a button's data-select), an
+// option that names a dialog stores its pick and opens that dialog in the list's place, as its
+// root: a plugin countdown added, then its dialog. Its × puts back what was before the pick.
+const TAB_LIST_OPENS = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+  { title: 'S', items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+  { sheetOnly: true, sheetId: 'adds', title: 'Adds', items: [
+    { type: 'searchSelect', messageKey: 'kinds', label: 'Kind', defaultValue: '',
+      options: [['Timer', 'timer', { sheet: 'kind:timer' }], ['Tide', 'tide', { sheet: 'kind:tide' }]] }] },
+  { sheetOnly: true, sheetId: 'kind', sheetArgs: ['timer', 'tide'], title: 'Kind', items: [
+    { type: 'toggle', messageKey: '@Bold', label: 'Bold', defaultValue: false }] }] }] };
+
+test('boot(): from a tab\'s list, an option that names a dialog opens it; its × takes the pick back', () => {
+  const r = bootWithCapturedListeners(TAB_LIST_OPENS, {});
+  clickMatching(r.listeners.click, '[data-select]', { 'data-select': 'kinds' });
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="tide" data-k="kinds" data-select-sheet="kind:tide"') >= 0,
+    'the list names each option\'s dialog');
+  clickMatching(r.modalListeners.click, '[data-select-pick]',
+    { 'data-k': 'kinds', 'data-select-pick': 'tide', 'data-select-sheet': 'kind:tide' });
+  assert.equal(r.getValue('kinds'), 'tide', 'the pick is stored');
+  const html = r.modal.innerHTML;
+  assert.ok(html.indexOf('id="esheet-ttl-kind:tide"') >= 0 && html.indexOf('data-k="tideBold"') >= 0, 'its dialog');
+  assert.equal(html.indexOf('data-dlg-back'), -1, 'the root: × closes it');
+  assert.ok(html.indexOf('<span class="dlg-kick">T</span>') >= 0, 'opened from the tab');
+  clickMatching(r.modalListeners.click, '[data-dlg-close]', {});
+  assert.equal(r.modal.innerHTML, '', 'closed');
+  assert.equal(r.getValue('kinds'), '', '× put the pick back');
+  clickMatching(r.listeners.click, '[data-select]', { 'data-select': 'kinds' });
+  clickMatching(r.modalListeners.click, '[data-select-pick]',
+    { 'data-k': 'kinds', 'data-select-pick': 'timer', 'data-select-sheet': 'kind:timer' });
+  clickMatching(r.modalListeners.click, '[data-dlg-done]', {});
+  assert.equal(r.getValue('kinds'), 'timer', 'Done keeps it');
+});
+
+// A dialog's intro that follows the settings (introBy): a display resolver's HTML, so one dialog
+// written once for several things has words of its own for each (a countdown's, by its plugin).
+test('renderEditModal(): a dialog\'s introBy answers its intro, bound to its argument', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'sheet', sheetId: 'kind:tide', label: 'Tide' }] },
+    { sheetOnly: true, sheetId: 'kind', sheetArgs: ['timer', 'tide'], title: 'Kind', intro: 'Static.',
+      introBy: { resolver: 'kindIntro', args: { kind: '@' } },
+      items: [{ type: 'toggle', messageKey: '@Bold', label: 'Bold', defaultValue: false }] }] }] };
+  const r = bootWithCapturedListeners(schema, {}, { prelude: "PConf.displayResolvers.register('kindIntro',"
+    + " function (S, env, args) { return args.kind === 'tide' ? 'Shows the <b>tide</b>.' : ''; });" });
+  r.page.openDialog('kind:tide');
+  assert.ok(r.modal.innerHTML.indexOf('<div class="intro">Shows the <b>tide</b>.</div>') >= 0, 'its answer');
+  r.page.openDialog('kind:timer');
+  assert.ok(r.modal.innerHTML.indexOf('<div class="intro">Static.</div>') >= 0, 'no answer: its intro');
+});
+
+// A dialog's onDone (an action, handed its onDoneArg bound to the dialog's argument): it runs as
+// the dialog closes keeping its changes (Done, ‹, Escape), never on ×, which discards them.
+test('boot(): a dialog\'s onDone runs as Done, ‹ or Escape close it, with its argument; never on ×', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'sheet', sheetId: 'outer', label: 'Outer' }] },
+    { sheetOnly: true, sheetId: 'outer', title: 'Outer', items: [{ type: 'sheet', sheetId: 'inner:a', label: 'A' },
+      { type: 'sheet', sheetId: 'inner:b', label: 'B' }] },
+    { sheetOnly: true, sheetId: 'inner', sheetArgs: ['a', 'b'], title: 'Inner', onDone: 'applyIt', onDoneArg: '@',
+      items: [{ type: 'toggle', messageKey: '@Flag', label: 'Flag', defaultValue: false }] }] }] };
+  const r = bootWithCapturedListeners(schema, {}, {
+    prelude: 'PConf.actions.applyIt = function (arg) { (module.exports.done = module.exports.done || []).push(arg); };' });
+  const into = (arg) => {
+    clickMatching(r.modalListeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'inner:' + arg });
+  };
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'outer' });
+  into('a');
+  clickMatching(r.modalListeners.click, '[data-dlg-done]', {});
+  assert.deepEqual(r.page.done, ['a'], 'Done');
+  into('b');
+  clickMatching(r.modalListeners.click, '[data-dlg-back]', {});
+  into('a');
+  r.modalListeners.cancel({ preventDefault: () => {} });
+  assert.deepEqual(r.page.done, ['a', 'b', 'a'], '‹ and Escape too, each with its argument');
+  into('b');
+  clickMatching(r.modalListeners.click, '[data-dlg-close]', {});
+  assert.deepEqual(r.page.done, ['a', 'b', 'a'], 'not ×');
+  assert.equal(r.modal.innerHTML, '', '× closed them all');
+});
+
+test('boot(): each list a dialog opens starts with its search empty', () => {
+  const r = bootWithSearchInDialog();
+  typeSearch(r, 'plugin', 'zz');
+  clickMatching(r.modalListeners.click, '[data-psheet-close]', {});
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  assert.ok(r.modal.innerHTML.indexOf('data-select-search="plugin" aria-controls="ssel-list-plugin" '
+    + 'placeholder="Search…" value="">') >= 0, 'opened again');
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="stocks"') >= 0);
+  typeSearch(r, 'plugin', 'ti');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', KEEPING);
+  assert.ok(r.modal.innerHTML.indexOf('data-select-search="value" aria-controls="ssel-list-value" '
+    + 'placeholder="Search…" value="">') >= 0, 'handed on');
+  assert.ok(r.modal.innerHTML.indexOf('data-select-pick="height"') >= 0, 'nothing filtered out');
+});
+
+test('boot(): the render hook hears which list is open in the dialog', () => {
+  const r = bootWithCapturedListeners(SEARCH_IN_DIALOG, {}, { prelude: VALUES_OF_PLUGIN
+    + ' PConf.hooks.onRender(function (c) { (module.exports.open = module.exports.open || []).push(c.expanded); });' });
+  const last = () => r.page.open[r.page.open.length - 1];
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'd' });
+  assert.equal(last(), null, 'the dialog alone');
+  clickMatching(r.modalListeners.click, '[data-select]', { 'data-select': 'plugin' });
+  assert.equal(last(), 'plugin');
+  clickMatching(r.modalListeners.click, '[data-select-pick]', KEEPING);
+  assert.equal(last(), 'value', 'the list it handed on to');
+  clickMatching(r.modalListeners.click, '[data-psheet-close]', {});
+  assert.equal(last(), null);
+});
+
 // An action may say where focus goes after the re-render it asks for ({focus: [selectors]}):
 // the button it was may be gone (a list row's ×), so the first selector that matches stands in.
 test('boot(): an action that names its focus re-renders, then focuses the first match in the dialog', () => {
@@ -2383,6 +2750,86 @@ test('boot(): an action that names its focus re-renders, then focuses the first 
   clickMatching(r.modalListeners.click, '[data-action]', { 'data-action': 'dropIt' });
   assert.ok(r.modal.innerHTML.indexOf('DROPPED') >= 0, 'the dialog drew again');
   assert.deepEqual(focused, ['.there'], 'the first selector that matches');
+});
+
+// {back: true} ends what the dialog on top is about (a value's Remove value): it steps back as
+// its ‹ does, onto the dialog under it, or out to the page from the first.
+test('boot(): an action that answers back steps back out of the dialog it ran in', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'sheet', sheetId: 'outer', label: 'Outer' }] },
+    { sheetOnly: true, sheetId: 'outer', title: 'Outer', items: [
+      { type: 'sheet', sheetId: 'inner', label: 'Inner' },
+      { type: 'button', action: 'dropIt', label: 'Drop here' }] },
+    { sheetOnly: true, sheetId: 'inner', title: 'Inner', items: [
+      { type: 'toggle', messageKey: 'k', label: 'K' },
+      { type: 'button', style: 'delete', action: 'dropIt', label: 'Remove it' }] }] }] };
+  const r = bootWithCapturedListeners(schema, {}, {
+    prelude: 'PConf.actions.dropIt = function (arg, S) { S.dropped = (S.dropped || 0) + 1; return { back: true }; };' });
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'outer' });
+  clickMatching(r.modalListeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'inner' });
+  assert.ok(r.modal.innerHTML.indexOf('Remove it') !== -1, 'premise: the inner dialog is open');
+  clickMatching(r.modalListeners.click, '[data-action]', { 'data-action': 'dropIt' });
+  assert.equal(r.getValue('dropped'), 1);
+  assert.ok(r.modal.innerHTML.indexOf('Drop here') !== -1 && r.modal.innerHTML.indexOf('Remove it') === -1,
+    'back on the dialog under it');
+  clickMatching(r.modalListeners.click, '[data-action]', { 'data-action': 'dropIt' });
+  assert.equal(r.modal.innerHTML, '', 'out of the first, onto the page');
+});
+
+// An action that asks first (PConf.actions.<id>.ask) waits for the shared confirm dialog when
+// tapped in the tab body: its action button runs it, the other keeps everything, and focus goes
+// back to the button. Inside an open dialog, or without a <dialog>, it runs at once.
+test('boot(): an action that asks first runs only from the confirm dialog\'s action button', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'button', action: 'wipe', label: 'Wipe' },
+      { type: 'sheet', sheetId: 'd', label: 'D' }] },
+    { sheetOnly: true, sheetId: 'd', title: 'D', items: [
+      { type: 'button', action: 'wipe', label: 'Wipe here' }] }] }] };
+  const prelude = 'PConf.actions.wipe = function (arg, S) { S.wiped = (S.wiped || 0) + 1; return true; };'
+    + ' PConf.actions.wipe.ask = { title: "Wipe it?", body: "Everything goes.",'
+    + ' actionLabel: "Wipe", confirmLabel: "Cancel" };';
+  const focused = [];
+  const r = bootWithCapturedListeners(schema, {}, { dialog: true, prelude,
+    docQuery: (sel) => ({ focus: () => { focused.push(sel); } }) });
+  clickMatching(r.listeners.click, '[data-action]', { 'data-action': 'wipe' });
+  assert.equal(r.getValue('wiped'), undefined, 'a tap only asks');
+  assert.match(r.modal.innerHTML, /Wipe it\?/);
+  assert.match(r.modal.innerHTML, /<p class="cfm-body">Everything goes\.<\/p>/);
+  assert.match(r.modal.innerHTML, /data-confirm="action">Wipe</);
+  assert.match(r.modal.innerHTML, /data-confirm="save">Cancel</);
+  tapConfirm(r, 'save');
+  assert.equal(r.getValue('wiped'), undefined, 'Cancel keeps everything');
+  assert.equal(r.modal.innerHTML, '', 'and closes the dialog');
+  assert.deepEqual(focused, ['[data-action="wipe"]'], 'focus goes back to the button');
+  clickMatching(r.listeners.click, '[data-action]', { 'data-action': 'wipe' });
+  tapConfirm(r, 'action');
+  assert.equal(r.getValue('wiped'), 1, 'the action button runs it once');
+  assert.equal(r.modal.innerHTML, '', 'and closes the dialog');
+  assert.deepEqual(focused, ['[data-action="wipe"]', '[data-action="wipe"]']);
+  clickMatching(r.listeners.click, '[data-edit-sheet]', { 'data-edit-sheet': 'd' });
+  clickMatching(r.modalListeners.click, '[data-action]', { 'data-action': 'wipe' });
+  assert.equal(r.getValue('wiped'), 2, 'inside an open dialog it runs at once');
+  assert.ok(r.modal.innerHTML.indexOf('Wipe here') !== -1 && !/Wipe it\?/.test(r.modal.innerHTML),
+    'and the dialog stays');
+  const plain = bootWithCapturedListeners(schema, {}, { prelude });
+  clickMatching(plain.listeners.click, '[data-action]', { 'data-action': 'wipe' });
+  assert.equal(plain.getValue('wiped'), 1, 'a page without <dialog> runs it at once');
+});
+
+// An ask whose words differ by watch is a function of the page's env (blocks.js
+// resetStatusSlots.ask: aplite has no alerts and no Bold).
+test('boot(): an action\'s ask may be a function of the page\'s env', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { title: 'S', items: [{ type: 'button', action: 'wipe', label: 'Wipe' }] }] }] };
+  const prelude = 'PConf.actions.wipe = function (arg, S) { S.wiped = true; return true; };'
+    + ' PConf.actions.wipe.ask = function (env) { return { title: "Wipe it?",'
+    + ' body: "On " + env.platform + ".", actionLabel: "Wipe", confirmLabel: "Cancel" }; };';
+  const r = bootWithCapturedListeners(schema, {}, { dialog: true, prelude });
+  clickMatching(r.listeners.click, '[data-action]', { 'data-action': 'wipe' });
+  assert.equal(r.getValue('wiped'), undefined, 'a tap only asks');
+  assert.match(r.modal.innerHTML, /<p class="cfm-body">On [a-z]+\.<\/p>/, 'the words come from the env');
+  tapConfirm(r, 'action');
+  assert.equal(r.getValue('wiped'), true, 'the action button runs it');
 });
 
 // Edit sheets are full-screen dialogs now: × and Done are the ways out (Escape too, see
@@ -2601,6 +3048,40 @@ test('boot(): a color swatch goes through setValue, so it fires the item\'s onCh
     [{ oldV: '#FF0000', newV: '#00AAFF', key: 'tint', sValue: '#00AAFF' }],
     'the hook sees the old and new values, and S is already written');
   assert.equal(r.getValue('tint'), '#00AAFF', 'the pick is stored');
+});
+
+test('serialize: a sticky:false key with a plain default is omitted while it holds it', () => {
+  const SCH = { tabs: [{ sections: [{ items: [
+    { type: 'select', messageKey: 'icon', options: [['None', 'none'], ['Plug', 'plug']], defaultValue: 'none',
+      sticky: false },
+    { type: 'select', messageKey: 'kept', options: [['None', 'none'], ['Plug', 'plug']], defaultValue: 'none' }
+  ] }] }] };
+  const S = E.hydrate(SCH, {});
+  assert.equal(S.icon, 'none', 'the page shows the default');
+  assert.deepEqual(E.serialize(SCH, S), { kept: 'none' }, 'the sticky key is saved, the other is not');
+  S.icon = 'plug';
+  assert.equal(E.serialize(SCH, S).icon, 'plug', 'a pick is saved');
+});
+
+test('boot(): a hook gets its item\'s key and onChangeArgs, {} for an item without', () => {
+  const ARGS_SCHEMA = {
+    appName: 'X', versionLabel: 'v0',
+    tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+      { type: 'select', messageKey: 'own', label: 'Own', defaultValue: 'a', onChange: 'argsSpy',
+        onChangeArgs: { slotKey: 'statusTopLeft' }, options: [['A', 'a'], ['B', 'b']] },
+      { type: 'select', messageKey: 'bare', label: 'Bare', defaultValue: 'a', onChange: 'argsSpy',
+        options: [['A', 'a'], ['B', 'b']] }
+    ] }] }]
+  };
+  const r = bootWithCapturedListeners(ARGS_SCHEMA, {});
+  const calls = [];
+  r.onChange.register('argsSpy', (S, oldV, newV, env, key, args) => { calls.push({ key, args }); });
+  ['own', 'bare'].forEach((key) => {
+    const pick = { getAttribute: (a) => (a === 'data-k' ? key : a === 'data-select-pick' ? 'b' : null),
+      closest: (sel) => (sel === '[data-select-pick]' ? pick : null) };
+    r.modalListeners.click({ target: { closest: (sel) => (sel === '[data-select-pick]' ? pick : null) } });
+  });
+  assert.deepEqual(calls, [{ key: 'own', args: { slotKey: 'statusTopLeft' } }, { key: 'bare', args: {} }]);
 });
 
 test('boot(): onLoad hook context exposes the injected platform environment', () => {
@@ -2977,6 +3458,31 @@ test('a row without a label still renders its labelAction', () => {
     { value: false });
   assert.equal(html.indexOf('undefined'), -1);
   assert.match(html, /data-action="doIt"/);
+});
+
+test('a labelAction is a line of text, "Reset" or its own, named for a screen reader by its label', () => {
+  const reset = E.renderRow({ type: 'toggle', messageKey: 't', label: 'Vibrate',
+    labelAction: { action: 'doIt', arg: 'X', label: 'Reset vibrations to defaults' } }, { value: false });
+  assert.match(reset, /<button type="button" class="lbl-act" data-action="doIt" data-action-arg="X" aria-label="Reset vibrations to defaults">Reset<\/button>/);
+  assert.equal(reset.indexOf('<svg'), -1, 'no glyph');
+  const own = E.renderRow({ type: 'toggle', messageKey: 't', label: 'Vibrate',
+    labelAction: { action: 'doIt', label: 'Clear the list', text: 'Clear' } }, { value: false });
+  assert.match(own, /aria-label="Clear the list">Clear<\/button>/);
+});
+
+test('a card head draws its labelAction at the right, after the title and its "?"', () => {
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'Top', items: [
+    { type: 'toggle', messageKey: 'a', label: 'A', defaultValue: false },
+    { type: 'subheader', text: 'Levels', intro: 'About the levels.',
+      labelAction: { action: 'resetLevels', label: 'Reset levels to defaults' } },
+    { type: 'toggle', messageKey: 'on', label: 'On', defaultValue: false }
+  ] }] }] };
+  const S = E.hydrate(SCH, {});
+  const html = E.renderBody(SCH, 't', { S: S, ENV: {}, USERDATA: {}, collapsed: {}, infoIcons: true,
+    evalCtx: Object.assign({}, S, { env: {} }) });
+  // The "?" inside the title's wrap; the action after it, the head's last part: the wrap
+  // grows, so the action sits at the right.
+  assert.match(html, /<div class="cardHdr"><span class="ttlwrap"><span class="ttl">Levels<\/span><button type="button" class="info-q"[^>]*>\?<\/button><\/span><button type="button" class="lbl-act" data-action="resetLevels"[^>]*>Reset<\/button><\/div>/);
 });
 
 test('a labelled row is unchanged', () => {
@@ -3571,4 +4077,33 @@ test('boot(): Revert drops a value held for the screen with the rest', () => {
   assert.equal(r.getValue('_held'), undefined, 'the held value goes: the page held none when it was ready');
   assert.equal(r.getValue('size'), 's');
   assert.ok(r.save.classes.has('idle'));
+});
+
+test('repaintPin: the open dialog\'s pinned block drawn again in place, over the settings as they are', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+    { sheetOnly: true, sheetId: 'pinned', title: 'Pinned', pinBlock: 'showWord', items: [
+      { type: 'text', messageKey: 'word', label: 'Word', defaultValue: 'one' }] },
+    { sheetOnly: true, sheetId: 'bare', title: 'Bare', items: [
+      { type: 'toggle', messageKey: 'other', label: 'Other', defaultValue: false }] }] }] };
+  const boot = (pin) => bootWithCapturedListeners(schema, {}, { dialog: true,
+    modalQuery: (sel) => (sel === '.pin-blk' ? pin : null),
+    prelude: "PConf.blocks.register('showWord', function (S, env, ud, o) { return 'PIN ' + S.word + ' ' + o.sheet; });"
+      + ' PConf.hooks.onReady(function (ctx) { module.exports.repaintPin = ctx.repaintPin; });' });
+  const pin = { innerHTML: 'before' };
+  const r = boot(pin);
+  r.page.repaintPin();
+  assert.equal(pin.innerHTML, 'before', 'no dialog open: nothing');
+  r.page.openDialog('pinned');
+  assert.match(r.modal.innerHTML, /PIN one pinned/, 'the dialog opens with its pin');
+  const drawn = r.modal.innerHTML;
+  r.S.word = 'two';
+  r.page.repaintPin();
+  assert.equal(pin.innerHTML, 'PIN two pinned', 'the pin over the settings as they are now');
+  assert.equal(r.modal.innerHTML, drawn, 'and nothing else of the dialog');
+  const bare = { innerHTML: 'before' };
+  const other = boot(bare);
+  other.page.openDialog('bare');
+  other.page.repaintPin();
+  assert.equal(bare.innerHTML, 'before', 'a dialog with no pin: nothing');
 });

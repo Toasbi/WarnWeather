@@ -22,6 +22,7 @@
 // scanner cannot see an include inside a -D guard (night_light.c). Only the
 // handler below is WW_ON_DEMAND-guarded.
 #include "alert_set.h"
+#include "countdown.h"
 #if defined(WW_THRESHOLD_HIGHLIGHT)
 #include "status_threshold.h"
 #endif
@@ -60,6 +61,7 @@ typedef enum {
     BAD_NIGHT_LIGHT,     // bytes
     BAD_GRAPH_STYLE,     // style (1-3), bytes
     BAD_OD_EXTRA,        // bytes
+    BAD_COUNTDOWNS,      // bytes
 } BadTuple;
 
 // One log call and one format string for every skip below. noinline: aplite has only
@@ -249,6 +251,23 @@ static bool handle_alert_entries(DictionaryIterator *iterator, bool *status_dirt
     *status_dirty |= persist_set_alert_entries(tuple->value->data, tuple->length);
     return true;
 }
+
+#if defined(WW_COUNTDOWNS)
+// The countdown alerts' entries (countdown.h), a message of their own (ADR 0010). An empty array
+// means no countdown and clears the stored entries; a malformed one is dropped and the last good
+// entries stay.
+static bool handle_countdowns(DictionaryIterator *iterator, bool *status_dirty) {
+    Tuple *tuple = dict_find(iterator, MESSAGE_KEY_COUNTDOWN_ENTRIES_UINT8);
+    if (!tuple) { return false; }
+    if (tuple->type != TUPLE_BYTE_ARRAY
+            || !countdown_bytes_ok(tuple->value->data, tuple->length)) {
+        warn_bad(BAD_COUNTDOWNS, tuple->length, 0, 0);
+        return true;
+    }
+    *status_dirty |= persist_set_countdown_entries(tuple->value->data, tuple->length);
+    return true;
+}
+#endif
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: bars 4 to 6's On demand cells (status_threshold.h THRESH_OD_EXTRA_BYTES), on the
@@ -457,8 +476,8 @@ static bool handle_curve_insets(DictionaryIterator *iterator, bool *forecast_dir
 // as one array. NOT compiled out on aplite: every
 // platform renders the forecast graph, so every platform needs the colours.
 //
-// Head (always present): [0] main-metric line, [1] area fill,
-// [2] second-metric line, [3] line flags (bit 0 = fill on).
+// Head (always present): [0] main-metric line, [1] area fill, [2] second-metric line,
+// [3] line flags (bit 0 = fill on; bit 1 = bold hi/lo, persist.h LINE_STYLE_FLAG_BOLD_NUMBERS).
 // Tail (optional): bytes [4..7] ARE the NIGHT_COLORS persist blob, byte for
 // byte — layout in persist.h. Nothing is repacked or translated on the way
 // through.
@@ -524,8 +543,8 @@ static bool handle_line_style(DictionaryIterator *iterator, bool *forecast_dirty
     }
 #endif
 #if defined(WW_LINE_STYLE)
-    // Second optional tail block, own length check per the growth contract.
-    if (tuple->length >= LINE_STYLE_EXT_OFFSET + LINE_STYLE_EXT_BYTES) {
+    changed |= persist_set_forecast_numbers_bold(line_style_bold_numbers(b[3]));
+    if (tuple->length >= LINE_STYLE_EXT_OFFSET + LINE_STYLE_EXT_BYTES) {   // second tail block
         changed |= persist_set_fourth_line_color(
             (GColor){ .argb = b[LINE_STYLE_EXT_OFFSET] });
         changed |= persist_set_line_styles(&b[LINE_STYLE_EXT_OFFSET + 1]);
@@ -711,6 +730,11 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
     // aplite has no On demand (the lean status-row twin draws none) and the phone
     // never sends it the tuple.
     handled |= handle_alert_entries(iterator, &status_dirty);
+#if defined(WW_COUNTDOWNS)
+    // Only emery shows countdowns for now (WW_COUNTDOWNS); the phone sends the tuple to no other
+    // watch.
+    handled |= handle_countdowns(iterator, &status_dirty);
+#endif
 #if defined(PBL_PLATFORM_EMERY)
     // emery: bars 4 to 6's On demand cells.
     handled |= handle_od_extra(iterator, &status_dirty);
@@ -824,25 +848,29 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
         // A new line can show a health reading no row showed before: read it now.
         main_window_sync_health();
 #endif
+#if defined(WW_COUNTDOWNS)
+        // New entries, or bars that show others: the countdowns' next change is another.
+        main_window_bars_changed();
+#endif
     }
     if (radar_dirty) {
 #if defined(WW_RAIN_RADAR)
         rain_radar_layer_refresh();
 #endif
-        // Any bar with the Rain item derives it from the countdown rescanned above —
-        // the strip (right by default) and any band bar the user gave it. They
-        // refresh for the rescan here —
-        // unless an earlier block already refreshed them AFTER that rescan and they
-        // therefore already carry the fresh countdown. Both do: the config block's
-        // whole-window refresh, and the status block's refresh of every bar plus the
-        // strip. Nothing a row reads is produced in between
-        // (rain_radar_layer_refresh() above is only a layer_mark_dirty), so a second
-        // pass would re-run a full three-slot persist read per row for an identical
-        // picture.
+        // Any bar with the Rain item derives it from the countdown rescanned above: the strip
+        // (right by default) and any band bar the user gave it refresh for the rescan here,
+        // unless an earlier block already refreshed them AFTER that rescan, as the config
+        // block's whole-window refresh and the status block's refresh of every bar and the
+        // strip do. Nothing a row reads is produced in between (rain_radar_layer_refresh()
+        // above is only a layer_mark_dirty), so a second pass would re-run a full three-slot
+        // persist read per row for an identical picture.
         if (!config_dirty && !status_dirty) {
             top_status_layer_refresh();
 #if defined(WW_ON_DEMAND)
-            status_bar_tick_on_demand();
+            status_bar_tick();
+#endif
+#if defined(WW_ALERT_FLICK)
+            main_window_bars_changed();   // emery: the rain alert's flick (alert_flick.h)
 #endif
         }
 #if defined(WW_RAIN_RADAR)

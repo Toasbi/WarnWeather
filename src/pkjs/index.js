@@ -4,6 +4,8 @@
 require('./lib/polyfills.js');
 
 var notices = require('./notices/adapter/notices.js');
+var warningsStore = require('./notices/adapter/warnings-store.js');
+var keySources = require('./page/weather/keys/key-sources.js');
 var featureTipsSeen = require('./notices/adapter/feature-tips-seen.js');
 var WeatherProvider = require('./weather/adapter/provider.js');
 var createTelemetryClient = require('./telemetry/adapter/telemetry.js');
@@ -22,6 +24,7 @@ var locationLib = require('./weather/adapter/location.js');
 var SunCalc = require('suncalc');
 var claySettings = require('./settings/adapter/clay-settings.js');
 var clayMigrations = require('./settings/adapter/clay-migrations.js');
+var pageMessages = require('./settings/adapter/page-messages.js');
 var fixtureWeather = require('./weather/adapter/fixture-weather.js');
 var holidayMask = require('./calendar/domain/holiday-mask.js');
 var nagerSource = require('./calendar/adapter/nager-source.js');
@@ -42,8 +45,15 @@ var decideConfigClose = require('./settings/domain/config-close.js').decideConfi
 var phoneBattery = require('./status-bars/adapter/phone-battery.js');
 var batteryEstimate = require('./status-bars/adapter/battery-estimate.js');
 var pluginValueSource = require('./status-bars/adapter/plugin-value-source.js');
+var pluginValuePageList = require('./status-bars/adapter/plugin-value-page-list.js');
+var pluginValuePageRead = require('./status-bars/adapter/plugin-value-page-read.js');
+var complicationList = require('./status-bars/adapter/complication-list.js');
+var countdownSource = require('./alerts/adapter/countdown-source.js');
+var countdownPageRead = require('./alerts/adapter/countdown-page-read.js');
+var countdownWire = require('./alerts/domain/countdown-wire.js');
+var platformLib = require('./config-ui/lib/platform.js');
 var pluginReader = require('./status-bars/adapter/plugin-reader.js');
-var pluginValueList = require('./status-bars/domain/plugin-value-list.js');
+var pluginReads = require('./status-bars/domain/plugin-reads.js');
 var statusLineCatalog = require('./status-bars/domain/status-line-catalog.js');
 var statusRebake = require('./status-bars/application/status-rebake.js');
 var notifyWatch = require('./notices/adapter/notify-watch.js').notifyWatch;
@@ -85,7 +95,6 @@ var UPDATE_CHECK_STORES = [
 // Read here only for the settings page's userData; the fetch cycle owns them.
 var KEY_LAST_FETCH_SUCCESS = storageKeys.LAST_FETCH_SUCCESS_KEY;
 var KEY_LAST_FETCH_ATTEMPT = storageKeys.LAST_FETCH_ATTEMPT_KEY;
-var KEY_NOTICES = storageKeys.NOTICES_KEY;
 var KEY_KEY_RESULTS = storageKeys.KEY_RESULTS_KEY;
 var KEY_RADAR_COVERAGE = storageKeys.RADAR_COVERAGE_KEY;
 var KEY_GEOCODE_CACHE = storageKeys.GEOCODE_CACHE_KEY;
@@ -143,13 +152,28 @@ var scheduler = createChannelScheduler({
     checkForUpdate: onSchedulerTick,
     clearClayCache: outbox.clearClayCache,
     clearWeatherCaches: outbox.clearWeatherCaches,
-    clearNoticeOnWatch: function () { outbox.sendWeather({ NOTICE_TEXT: '' }); },
+    // OK on a notice's warning took its line off: the watch shows the line still due, if any
+    // (another notice's, a `whenStale` one only once the forecast is stale), else none. A NACK
+    // owes it again, to the tick.
+    clearNoticeOnWatch: function (onSuccess, onFailure) {
+        outbox.sendWeather({ NOTICE_TEXT: notices.watchText(createFetchCycle.watchMayShowForecast(Date.now())) },
+            onSuccess, onFailure);
+    },
     // Auto theme switch: null while off (the scheduler then never flip-sends);
     // the tick compares this across minutes and resends Clay on a change.
     effectiveThemeId: function () {
         if (!app.settings || !app.settings.themeAuto) { return null; }
         return themeSchedule.effectiveThemeId(app.settings, isNightForTheme());
     },
+    // The countdown alerts' entries (docs/adr/0010): their own message, for a watch that shows
+    // them; any other is sent none, and its send counts as done.
+    sendCountdowns: function (onSuccess, onFailure) {
+        var payload = countdownWire.payloadFor(countdownSource.entriesNow(), platformLib.computeEnv(app.watchInfo));
+        if (payload) { outbox.sendCountdowns(payload, onSuccess, onFailure); }
+        else if (onSuccess) { onSuccess(); }
+    },
+    clearCountdownCache: outbox.clearCountdownCache,
+    sendsInFlight: outbox.sendsInFlight,
     setTimeout: hostSetTimeout,
     now: function () { return new Date(); }
 });
@@ -200,7 +224,6 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // The Weather tab's data for the place it opens on, when the phone holds
         // it from today: the page shows it without a request (weather-tab-cache.js).
         weatherTabCache: weatherTabCache.forPage(values, graphsSeed, nowMs),
-        notices: localStorage.getItem(KEY_NOTICES),
         // The last answer each keyed source gave the user's own key (key-result.js: per
         // weather provider or radar source, the key's fingerprint and the status), as
         // stored, or null: the key status under the Weather and Radar provider rows
@@ -243,14 +266,14 @@ Pebble.addEventListener('showConfiguration', function(e) {
     // The new features this install has not seen and can use: the card the page opens on
     // (page/notices/feature-tips-panel.js). null for none.
     userData.featureTips = featureTipsSeen.forPage(offer);
-    // The Plugin value slot's dialog (page/status-bars/plugin-value-page.js), where the status
-    // lists offer the slot: the plugins on the phone with a value it can show (listing them runs
-    // no plugin), and the value read last.
-    if (statusLineCatalog.itemAvailable(statusLineCatalog.byCode('pluginValue'), null, offer)) {
-        userData.plugins = pluginValueList.listOf(pluginReader.plugins(Pebble), declaredPermissions(),
-            pkg.pebble.uuid);
-        userData.pluginValue = pluginValueSource.value();
-    }
+    // What keeps the watch from showing what the user set up: the warnings the page's header
+    // lists (notices/domain/warnings.js), each with the phone's record of it, newest first.
+    // Codes and references only: the page names a slot's plugin and entry from its settings.
+    userData.warnings = warningsStore.forPage(warningsOptions(values, app.watchInfo, nowMs));
+    // Whether the user refused notifications, for the next open: the Pebble app answers later.
+    warningsStore.checkPermissions(Pebble);
+    // The Plugin value slots' dialogs ask for the plugins, the values read last and the entries
+    // over the page's line as the page opens (pluginList, below): none of it rides the URL.
     // Let the library pick the return target: pebblejs://close# on device, or the
     // $$RETURN_TO$$ helper placeholder in the emulator (see page/settings/index.js options).
     Pebble.openURL(settings.generateUrl({
@@ -351,23 +374,29 @@ Pebble.addEventListener('webviewclosed', function(e) {
         devStats.clear();
     }
     app.telemetry = createTelemetryClient(getRuntimeTelemetryConfig());
-    // A new install is counted on its first Save, not ~12 h later (telemetry.js).
-    app.telemetry.onSettingsSaved({ settings: app.settings, watchInfo: app.watchInfo });
     // A watch battery slot just set to show the days it has left gets its estimate now, and a
     // Plugin value slot just given a source its value.
     batteryEstimate.refresh();
     pluginValueSource.refresh();
+    // A countdown just enabled, or reading something else, is read at once.
+    countdownSource.refresh();
     var providerOrLocationChanged = refreshProvider();
     // The new-features card's Got it: the tips it showed are seen.
     if (app.settings.featureTipsAck === true) { featureTipsSeen.acknowledge(offerEnv()); }
-    var acked = app.settings.fetchNoticeAck === true;
-    // Only an error notice puts text on the watch overlay; capture that BEFORE
-    // dismissAll() empties the list, so we push the watch clear only when there
-    // was an on-watch notice (an info-only dismiss needs no watch send).
-    var hadWatchNotice = acked && Boolean(notices.watchText());
-    if (acked) {
-        notices.dismissAll();
-    }
+    // The warnings list's OK, Don't show again and Show (warningsAck): OK on a notice's
+    // warning takes its line off the watch, which the close pushes only where it had one
+    // (an info notice puts nothing on the watch). A word the page's line brought already
+    // (its warningsAck message, below) counts nothing again, yet an OK it brought at this
+    // visit is this close's OK all the same: a pure one forces no fetch (config-close.js).
+    var warned = warningsStore.acknowledge(app.settings.warningsAck);
+    var overLine = warningsStore.takeLineNotices();
+    var acked = warned.notices.length > 0 || overLine.length > 0;
+    var hadWatchNotice = warned.hadWatchLine;
+    // The user may have allowed notifications under the page's shield.
+    warningsStore.checkPermissions(Pebble);
+    // A new install is counted on its first Save, not ~12 h later (telemetry.js). After the
+    // provider and the warnings list's word: the header counts the warnings the Save leaves.
+    app.telemetry.onSettingsSaved({ settings: app.settings, watchInfo: app.watchInfo });
     // The WHY of every rule below lives with the decision (config-close.js);
     // this handler only captures the facts and performs the effects.
     var decision = decideConfigClose({
@@ -402,6 +431,39 @@ Pebble.addEventListener('webviewclosed', function(e) {
     refreshHolidays();
     // app.settings was just reloaded from storage above; log it rather than re-reading.
     console.log('Closing clay: ' + JSON.stringify(claySettings.redactForLog(app.settings)));
+});
+
+// The settings page's questions while it is open (from Pebble app 2.0.0; the page's end is
+// page/settings/phone-messages.js): its ping, the Plugin value slots' list of the plugins as it
+// opens (with the countdowns' last readings, and which wait for the Pebble app's OK), a Plugin
+// value dialog's read of one of a plugin's items, a countdown's read of the Calendar, so the
+// Pebble app asks for its permission there, and the warnings list's OK, Don't show again and Show
+// as each is tapped (the Save return brings them again). Listened for from the start, so the page
+// is answered as soon as this script has run; a read before 'ready' has set the slots and
+// countdowns up fails as a plugin not there would.
+pageMessages.init(Pebble, {
+    pluginList: pluginValuePageList.create({
+        offered: function () { return pluginValueOffered(offerEnv()); },
+        // The settings as stored, which the page opened on: the values their slots hold stay listed.
+        getSettings: function () { return claySettings.read(); },
+        getComplications: complicationList.current,
+        permissions: declaredPermissions(),
+        ownUuid: pkg.pebble.uuid,
+        // The countdowns' last readings, which their dialogs show, and which wait for the Pebble
+        // app's OK to read their source, which the page then asks for.
+        countdowns: countdownSource.forPage,
+        countdownWaits: countdownSource.waitsForPage
+    }),
+    pluginRead: pluginValuePageRead.create({
+        getSettings: function () { return app.settings; },
+        getComplications: complicationList.current,
+        permissions: declaredPermissions(),
+        ownUuid: pkg.pebble.uuid,
+        now: function () { return Date.now(); }
+    }),
+    countdownRead: countdownPageRead.answer,
+    // OK on a notice's warning takes its line off the watch now, not at the close.
+    warningsAck: warningsStore.pageAckHandler(function () { scheduler.onNoticeAcked(); })
 });
 
 /**
@@ -496,12 +558,32 @@ Pebble.addEventListener('ready',
             getWatchInfo: function () { return app.watchInfo; },
             now: function () { return Date.now(); }
         });
-        // The Plugin value slot's value (another app's plugin), read only while a bar shows it.
+        // The user's complications in the Pebble app, which each Plugin value slot can show one
+        // of: watched where the slot is offered, before the slots' values read the ones they
+        // pick, which read them again at once when they change.
+        complicationList.init({ offered: pluginValueOffered(offerEnv()),
+            onChange: pluginValueSource.complicationsChanged });
+        // The Plugin value slots' values (other apps' plugins), each read only while a bar shows
+        // a slot of it.
         pluginValueSource.init({
             getSettings: function () { return app.settings; },
             getWatchInfo: function () { return app.watchInfo; },
-            now: function () { return Date.now(); }
+            now: function () { return Date.now(); },
+            permissions: declaredPermissions(),
+            getComplications: complicationList.current
         });
+        // The countdown alerts' plugins, each read while its countdown may show, on a watch that
+        // shows countdowns; what they send changing, the scheduler sends the entries.
+        countdownSource.init({
+            getSettings: function () { return app.settings; },
+            getWatchInfo: function () { return app.watchInfo; },
+            now: function () { return Date.now(); },
+            permissions: declaredPermissions(),
+            setTimeout: hostSetTimeout,
+            onChange: function () { scheduler.onCountdownsChanged(); }
+        });
+        // Whether the user refused notifications, for the settings page's warnings.
+        warningsStore.checkPermissions(Pebble);
         refreshProvider();
         // 7-day localStorage cache GC: caches are re-derivable, so entries older
         // than a week are dropped instead of building up (stale notices, the
@@ -545,9 +627,31 @@ Pebble.addEventListener('ready',
 );
 
 /**
- * Build telemetry runtime config from package.json.
+ * What the settings page's warnings come from, as the phone has it now
+ * (notices/adapter/warnings-store.js WarningsPageOptions).
+ * @param {Object} settings The settings. @param {?Object} watchInfo The watch.
+ * @param {number} nowMs Now, in epoch milliseconds.
+ * @returns {Object} The options.
+ */
+function warningsOptions(settings, watchInfo, nowMs) {
+    return {
+        settings: settings,
+        watchInfo: watchInfo,
+        keySources: keySources,
+        providerName: app.provider ? app.provider.name : '',
+        countdownWaits: countdownSource.waitsForPage(),
+        countdownUnheard: countdownSource.unheardForPage(),
+        pebble: Pebble,
+        now: nowMs
+    };
+}
+
+/**
+ * Build telemetry runtime config from package.json, with the warnings the settings page would
+ * list now, which the batch header counts by kind (telemetry-settings.js warningsCode).
  *
- * @returns {{enabled: boolean, endpoint: string, appVersion: string, buildProfile: string}} Runtime telemetry config.
+ * @returns {{enabled: boolean, endpoint: string, appVersion: string, buildProfile: string,
+ *   warnings: function(Object, ?Object, number): Array<Object>}} Runtime telemetry config.
  */
 function getRuntimeTelemetryConfig() {
     var telemetry = pkg.telemetry || {};
@@ -558,25 +662,30 @@ function getRuntimeTelemetryConfig() {
         enabled: telemetryEnabled,
         endpoint: endpoint,
         appVersion: pkg.version,
-        buildProfile: pkg.buildProfile
+        buildProfile: pkg.buildProfile,
+        warnings: function (settings, watchInfo, nowMs) {
+            return warningsStore.listNow(warningsOptions(settings, watchInfo, nowMs));
+        }
     };
 }
 
 /**
- * @returns {string[]} The permissions this app declares (package.json usesPermissions' names).
+ * @returns {string[]} The permissions this app declares (package.json usesPermissions), as the
+ *   Pebble app keys them: Internet for each domain on its own (plugin-reads.js declaredKeys).
  */
 function declaredPermissions() {
-    return ((pkg.pebble && pkg.pebble.usesPermissions) || []).map(function (p) { return p.name; });
+    return pluginReads.declaredKeys(pkg.pebble && pkg.pebble.usesPermissions);
 }
 
 /**
- * What every status-line bake reads of the two batteries and the Plugin value slot
- * (status-lines.js BakeFacts): a fetch's, the fixture's and a re-bake's.
- * @returns {{phone: Object, watch: Object, plugin: Object}}
+ * What every status-line bake reads of the two batteries, the Plugin value slot and the sky
+ * (status-lines.js BakeFacts): a fetch's, the fixture's and a re-bake's. The sun and moon slots
+ * see the sky from the place the weather is for, as the automatic theme does (themeCoords).
+ * @returns {{phone: Object, watch: Object, plugin: Object, sky: Object}}
  */
 function bakeFacts() {
     return { phone: phoneBattery.bakeFacts(), watch: batteryEstimate.bakeFacts(),
-        plugin: pluginValueSource.bakeFacts() };
+        plugin: pluginValueSource.bakeFacts(), sky: { position: themeCoords } };
 }
 
 /**
@@ -591,6 +700,15 @@ function offerEnv() {
         platform: (app.watchInfo && app.watchInfo.platform) || '',
         plugins: pluginReader.available(Pebble)
     };
+}
+
+/**
+ * @param {{platform: string, plugins: boolean}} offer What the page is offered by (offerEnv).
+ * @returns {boolean} Whether the status lists offer the Plugin value slot: a Pebble app that
+ *   reads plugins, and not aplite (status-line-catalog.js itemAvailable).
+ */
+function pluginValueOffered(offer) {
+    return statusLineCatalog.itemAvailable(statusLineCatalog.byCode('pluginValue'), null, offer);
 }
 
 /**
@@ -665,6 +783,7 @@ function maybeShowReleaseNotification(hadExistingInstall, forceVersionSpec) {
 function onSchedulerTick() {
     runTickJob('battery-estimate', function () { batteryEstimate.onTick(); });
     runTickJob('plugin-value', function () { pluginValueSource.onTick(); });
+    runTickJob('countdown', function () { countdownSource.onTick(); });
     runTickJob('status-rebake', function () { statusRebake.onTick(fetchCycle.isInFlight()); });
     runTickJob('update-check', function () {
         updateCheckRunner.runDailyUpdateCheck({

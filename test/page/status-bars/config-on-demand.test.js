@@ -21,7 +21,7 @@ require('../../../src/pkjs/lib/color.js');
 require('../../../src/pkjs/config-ui/lib/engine.js');
 require('../../../src/pkjs/page/settings/blocks.js');
 // After the engine: the glyphs register into PConf.icons only once it is there.
-const ICONS = require('../../../src/pkjs/page/status-bars/status-slot-icons.js');
+const ICONS = require('../../../src/pkjs/page/status-bars/status-slot-icons.js').ICONS;
 const onbuild = require('../../../src/pkjs/page/settings/onbuild.js');
 const PC = global.PConf;
 
@@ -59,7 +59,7 @@ function cardStarts(html) {
 
 // Each item's dialog, the one its Alerts-tab row opens.
 const SHEET = { battery: 'odBattery', bt: 'odBluetooth', qt: 'odQuiet', snooze: 'odSleep', rain: 'alertRain',
-  gust: 'alertGust', uv: 'alertUv', aqi: 'alertAqi', pollen: 'alertPollen', wind: 'alertWind' };
+  gust: 'alertGust', uv: 'alertUv', aqi: 'alertAqi', pollen: 'alertPollen', wind: 'alertWind', moon: 'odMoon' };
 const CODES = OD.ITEMS.map((i) => i.code);
 // The grid's rows by name, in the page's order (the Status bars tab's).
 const BAR_NAMES = { top: 'Watch bar', forecast: 'Forecast bar', health: 'Health bar', radar: 'Radar bar' };
@@ -244,14 +244,13 @@ test('Your status bars shows the alerts on each bar\'s row, the icons its dialog
   ['health', 'radar'].forEach((bar) => assert.equal(nameOf(bar).indexOf('bl-al'), -1, bar + ': none placed, no line'));
 });
 
-test('the Status bars tab: Your status bars in the owner\'s order, each row opening the bar\'s dialog, then the reset as a link row', () => {
+const RESET_BUTTON = '<button type="button" class="lbl-act" data-action="resetStatusSlots" data-action-arg=""'
+  + ' aria-label="Reset status bars to defaults">';
+
+test('the Status bars tab: Your status bars in the owner\'s order, each row opening the bar\'s dialog, the reset beside the title', () => {
   // The owner, 2026-10-01: "1: watch status bar 2 weather 3 health 4 radar" (the page only;
   // the wire keeps its order). The health bar needs a health mode with a status bar.
-  const closed = watchTab({ healthMode: 'status' });
-  assert.equal(closed.scroll.innerHTML.indexOf('data-action="resetStatusSlots"'), -1,
-    'the reset waits under the All status bars card\'s More options (owner, 2026-10-04)');
   const page = watchTab({ healthMode: 'status' });
-  page.openAllMore('scroll');
   const html = page.scroll.innerHTML;
   const at = (bar) => html.indexOf('<button type="button" class="bl-open" data-edit-sheet="bar-' + bar + '"');
   PAGE_BARS.forEach((bar) => assert.ok(at(bar) !== -1, bar + ': its row opens its dialog'));
@@ -259,12 +258,47 @@ test('the Status bars tab: Your status bars in the owner\'s order, each row open
   PAGE_BARS.forEach((bar) => assert.ok(at(bar) > titleAt(html, 'Your status bars'), bar + ': in the Your status bars card'));
   PAGE_BARS.forEach((bar) => assert.ok(barRow(page, BAR_NAMES[bar]) !== '', bar + ': its dialog\'s Alerts row'));
   assert.equal(html.indexOf('<div class="lbl">Alerts</div>'), -1, 'no Alerts row on the tab itself');
-  const reset = html.indexOf('<div class="row linkrow"><button type="button" class="txt-link" '
-    + 'data-action="resetStatusSlots">Reset status bars to defaults</button></div>');
-  assert.ok(reset > titleAt(html, 'All status bars') && titleAt(html, 'All status bars') > at('radar'),
-    'the reset: a text-link row in the All status bars card, below Your status bars');
-  assert.ok(reset > html.indexOf('data-k="statusBoldAll"'), 'after Bold values, the last of the More options');
+  // The reset is the Reset button beside the card's title, in view: after the title, before the
+  // first bar.
+  const reset = html.indexOf(RESET_BUTTON);
+  assert.ok(reset > titleAt(html, 'Your status bars') && reset < at('top'), 'the reset: in the card\'s title line');
+  assert.equal(html.split('data-action="resetStatusSlots"').length, 2, 'one reset, no link row besides');
   assert.equal(html.indexOf('txt-act-btn'), -1, 'no boxed chip on the tab');
+});
+
+test('the status bars reset asks first: Cancel keeps every slot, Reset puts them back', () => {
+  const page = bootGeneratedPage(Object.assign({ provider: 'dwd' }, THREE_SCREENS,
+    { statusTopOnDemandLeftItems: 'uv', statusBoldAll: true }), undefined, { dialog: true });
+  page.clickTab('watch');
+  act(page, 'resetStatusSlots');
+  assert.match(page.modal.innerHTML, /Reset status bars to defaults\?/, 'a tap asks');
+  assert.ok(page.modal.innerHTML.indexOf('<p class="cfm-body">Every status slot goes back to its default item and'
+    + ' settings, and each alert goes back to its default side. Alert levels and colors don’t change.</p>') !== -1,
+  'and says what changes and what stays');
+  assert.match(page.modal.innerHTML, /data-confirm="action">Reset</);
+  assert.match(page.modal.innerHTML, /data-confirm="save">Cancel</);
+  page.tapModal('[data-confirm]', 'data-confirm', 'save');
+  assert.equal(page.modal.innerHTML, '', 'Cancel closes it');
+  assert.equal(page.S.statusTopOnDemandLeftItems, 'uv', 'and keeps the alerts where they were');
+  assert.equal(page.S.statusBoldAll, true, 'and Bold values');
+  act(page, 'resetStatusSlots');
+  page.tapModal('[data-confirm]', 'data-confirm', 'action');
+  assert.equal(page.modal.innerHTML, '', 'Reset closes it');
+  assert.equal(page.S.statusTopOnDemandLeftItems, OD.DEFAULTS.statusTopOnDemandLeftItems, 'and puts the alerts back');
+  assert.equal(page.S.statusBoldAll, true, 'Bold values stays: a Watchface setting');
+});
+
+// aplite has no alerts, no Bold and no levels: its dialog names what the reset does there, the
+// Watch bar's icons and vibration too (blocks.js resetStatusSlots.ask).
+test('aplite: the status bars reset asks in aplite\'s words, then puts its Watch bar rows back', () => {
+  const page = bootGeneratedPage({ showQt: false, vibe: false }, 'aplite', { dialog: true });
+  page.clickTab('watch');
+  act(page, 'resetStatusSlots');
+  assert.ok(page.modal.innerHTML.indexOf('<p class="cfm-body">Every status slot goes back to its default item and'
+    + ' settings, and so do the Watch bar’s icons and vibration.</p>') !== -1, 'no alerts, Bold or levels named');
+  page.tapModal('[data-confirm]', 'data-confirm', 'action');
+  assert.strictEqual(page.S.showQt, true, 'the quiet time icon back on');
+  assert.strictEqual(page.S.vibe, true, 'and the vibration');
 });
 
 /**
@@ -295,14 +329,18 @@ test('a tap on a bar dialog\'s Alerts row closes the dialog and brings the Alert
 
 // --- the Shows on grids -------------------------------------------------------------
 const CAPS = '<span class="chk-caps" aria-hidden="true"><span>Left</span><span>Right</span></span>';
-const NOTE = 'On each bar, the alert can show on the left or the right, not both. When a bar runs out of'
-  + ' room, the alerts lower in the Alerts tab’s list are hidden first.';
+// The Moon phase warns of nothing: its dialog calls it an icon.
+const NOTE = (code) => {
+  const noun = code === 'moon' ? 'icon' : 'alert';
+  return 'On each bar, the ' + noun + ' can show on the left or the right, not both. When a bar runs out of'
+    + ' room, the ' + noun + 's lower in the Alerts tab’s list are hidden first.';
+};
 // A metric alert's note adds the merge into the slot that shows its value.
 const MERGE = { gust: 'the gust speed', uv: 'the UV index', aqi: 'the air quality index',
-  pollen: 'the pollen index', wind: 'the wind speed' };
-// Where the defaults put each item on the Watch bar ('none': Pollen).
+  pollen: 'the pollen level', wind: 'the wind speed' };
+// Where the defaults put each item on the Watch bar ('none': Pollen and the Moon phase).
 const TOP_SIDE = { battery: 'right', bt: 'left', qt: 'left', snooze: 'left', rain: 'left', gust: 'right',
-  uv: 'right', aqi: 'right', pollen: 'none', wind: 'right' };
+  uv: 'right', aqi: 'right', pollen: 'none', wind: 'right', moon: 'none' };
 
 test('every item dialog opens on its Shows on card: a row per status bar, a Left and a Right tick, then the note', () => {
   const page = alertsTab();
@@ -335,7 +373,7 @@ test('every item dialog opens on its Shows on card: a row per status bar, a Left
     });
     // The note is the card's intro, in view right above the grid: the merge sentence for a
     // metric alert alone.
-    assert.ok(sheet.indexOf('<div class="intro">' + NOTE
+    assert.ok(sheet.indexOf('<div class="intro">' + NOTE(code)
       + (MERGE[code] ? ' If the status slot on the same side shows ' + MERGE[code] + ', the alert shows in that'
         + ' slot, in the alert’s colors, instead of adding its icon.' : '')
       + '</div><div class="row stack chk-row">', card) !== -1, code + ': the note leads the grid');
@@ -358,7 +396,7 @@ test('a tick places the item; ticking the other side moves it; unticking leaves 
   assert.equal(page.S.statusTopOnDemandLeftItems, 'qt,snooze,rain');
   assert.equal(page.S.statusTopOnDemandRightItems, 'bt,gust,uv,aqi,wind');
   assert.equal(ticked(page.modal.innerHTML, 'top'), 'none');
-  // Pollen (DWD here) ticks from nothing onto the right alone.
+  // Pollen ticks from nothing onto the right alone.
   place(page, 'top', 'right', 'pollen');
   assert.equal(page.S.statusTopOnDemandRightItems, 'bt,gust,uv,aqi,pollen,wind');
   assert.equal(page.S.statusTopOnDemandLeftItems, 'qt,snooze,rain', 'the left list is not touched');
@@ -482,12 +520,18 @@ test('Rain with the radar off: the grid goes inert and keeps its ticks, and a bo
     + iconRun('right', ['battery', 'gust', 'uv', 'aqi', 'wind']));
 });
 
-test('Pollen off DWD: no Alerts-tab row (so no dialog to open there), and the Alerts row leaves it out', () => {
+test('Pollen with every Provider: its Alerts-tab row, a dialog naming the pollen source in use, the Alerts row\'s icon', () => {
+  [['openmeteo', 'CAMS forecast (Open-Meteo)', 'DWD'], ['dwd', 'pollen index</a>', 'CAMS']].forEach(([provider, names, never]) => {
+    const page = alertsTab({ provider, statusTopOnDemandRightItems: 'pollen,wind' });
+    assert.ok(page.scroll.innerHTML.indexOf('data-edit-sheet="alertPollen"') !== -1, provider + ': the Pollen row');
+    page.openEditSheet('alertPollen');
+    assert.ok(page.modal.innerHTML.indexOf(names) !== -1, provider + ': names its source');
+    assert.equal(page.modal.innerHTML.indexOf(never), -1, provider + ': names no other');
+  });
   const page = alertsTab({ provider: 'openmeteo', statusTopOnDemandRightItems: 'pollen,wind' });
-  assert.equal(page.scroll.innerHTML.indexOf('data-edit-sheet="alertPollen"'), -1, 'no Pollen row off DWD');
   page.clickTab('watch');
   assert.equal(barHint(page, 'Watch bar'), iconRun('left', ['bt', 'qt', 'snooze', 'rain'])
-    + ' ' + iconRun('right', ['wind']));
+    + ' ' + iconRun('right', ['pollen', 'wind']));
 });
 
 // The grid's live rows are the bars whose Alerts row the Status bars tab shows: the same
@@ -546,8 +590,9 @@ test('the grid lists every bar the watch draws, live exactly where a screen show
   assert.equal(rain({}).length, 4, 'all four bars');
   assert.ok(rain({}).every((o) => o[2].disabled === undefined), 'Rain with the radar on: live');
   assert.ok(rain({ radarEnabled: false }).every((o) => o[2].disabled === true), 'Rain with the radar off: inert');
-  assert.ok(bars({ radarMode: 'graph', healthMode: 'all', provider: 'metno' }, env,
-    { code: 'pollen' }).every((o) => o[2].disabled === true), 'Pollen off DWD: inert');
+  const pollen = bars({ radarMode: 'status', healthMode: 'all', provider: 'metno' }, env, { code: 'pollen' });
+  assert.equal(pollen.length, 4, 'all four bars');
+  assert.ok(pollen.every((o) => o[2].disabled === undefined), 'Pollen with any Provider: live');
 });
 
 // --- the Alerts tab -----------------------------------------------------------------
@@ -555,11 +600,11 @@ const ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it
   + ' right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected,'
   + ' rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars'
   + ' show it, on the left or the right.<p class="intro-more">The warn level works on the graph too. Set the Visible'
-  + ' values of a wind, gust or UV line to Alert (<button type="button" class="txt-link"'
+  + ' values of a wind, gust, or UV line to Alert (<button type="button" class="txt-link"'
   + ' data-goto-tab="graphs" data-goto-pane="forecast">Graphs › Forecast › a graph</button>), and the line shows only in the'
   + ' hours that reach the warn level.</p>';
 
-test('the Alerts tab sits between Status bars and Graphs: About alerts, then the System info and Weather alerts cards', () => {
+test('the Alerts tab sits between Status bars and Graphs: About alerts, then the System info, Weather alerts and Sky cards', () => {
   const page = alertsTab();
   assert.deepEqual((page.tabs.innerHTML.match(/data-tab="[^"]*"/g) || []).map((a) => a.slice(10, -1)),
     ['weather', 'watchface', 'watch', 'alerts', 'graphs', 'setup']);
@@ -567,8 +612,11 @@ test('the Alerts tab sits between Status bars and Graphs: About alerts, then the
   const html = page.scroll.innerHTML;
   const about = html.indexOf('<span class="ttl">About alerts</span>');
   assert.ok(about !== -1, 'a titled card');
-  assert.equal(cardStarts(html).filter((s) => s < about).length, 1, 'it leads the tab');
-  assert.equal(cardStarts(html).length, 3, 'About alerts, System info, Weather alerts');
+  // Bold is one setting, on the Watchface tab (Bold values): no Bold card here.
+  assert.equal(html.indexOf('<span class="ttl">Bold</span>'), -1, 'no Bold card');
+  assert.equal(html.indexOf('data-k="statusBoldAll"'), -1, 'nor Bold values');
+  assert.equal(cardStarts(html).filter((s) => s < about).length, 1, 'About alerts leads the tab');
+  assert.equal(cardStarts(html).length, 4, 'About alerts, System info, Weather alerts, Sky');
   // The owner's text C, its last sentence the owner's of 2026-10-02, in view as the card's
   // intro; the reset a text-link row of the card, under it.
   assert.equal(html.indexOf('info-q'), -1, 'no \'?\' by default');
@@ -580,6 +628,8 @@ test('the Alerts tab sits between Status bars and Graphs: About alerts, then the
     + ' data-action="resetOnDemand">Reset alert settings to defaults</button></div>');
   assert.ok(reset > html.indexOf(ON_DEMAND_INTRO) && reset < system, 'the reset: a link row in About alerts, under the intro');
   assert.ok(html.indexOf('<span class="ttl">Weather alerts</span>') > system, 'System info, then Weather alerts');
+  assert.ok(html.indexOf('<span class="ttl">Sky</span>') > html.indexOf('<span class="ttl">Weather alerts</span>'),
+    'then Sky');
   // Not on the tabs that took General's rows (the page opens on Watchface), nor on Status bars.
   ['watchface', 'setup', 'watch'].forEach((tab) => {
     const other = onTab(tab).scroll.innerHTML;
@@ -661,7 +711,7 @@ test('the Quiet time and Sleep dialogs: their intro, then the Shows on card alon
     assert.equal(sheet.split('<div class="row').length - 1, 1 + PAGE_BARS.length, id + ': the grid\'s rows alone');
     assert.equal(sheet.indexOf('more-row'), -1, id + ': nothing behind More options');
     assert.ok(sheet.indexOf('data-check="' + code + '"') !== -1, id + ': ticks its own item');
-    assert.ok(sheet.indexOf('<div class="intro">' + NOTE + '</div><div class="row stack chk-row">') !== -1,
+    assert.ok(sheet.indexOf('<div class="intro">' + NOTE(code) + '</div><div class="row stack chk-row">') !== -1,
       id + ': the note leads the grid');
     // Onto the Forecast bar's right.
     tick(page, OD.itemsKey('forecast', 'right'), code);
@@ -743,6 +793,49 @@ test('Bluetooth, Quiet time and Sleep: their rules, the vibration, the Battery s
   assert.equal(sleep(state({ statusTopOnDemandLeftItems: 'bt' }), ENV.basalt), 'Not in any status bar');
 });
 
+test('Moon phase: the days its Show names, Today + tomorrow when picked, where it shows', () => {
+  const t = hint('onDemandMoonText');
+  const ARGS = { shows: [['Always', 'always'], ['At full moon', 'full'], ['At new moon', 'new'],
+    ['At new and full moon', 'both']], days: [['Today', 'today'], ['Today + tomorrow', 'tomorrow']] };
+  const placed = (S) => state(Object.assign({ statusForecastOnDemandRightItems: 'moon' }, S));
+  assert.equal(t(state({}), ENV.basalt, ARGS), 'Not in any status bar', 'the defaults place it nowhere');
+  assert.equal(t(placed({}), ENV.basalt, ARGS), 'At full moon · Forecast bar, right', 'the mockup\'s row');
+  ARGS.shows.forEach(([label, value]) =>
+    assert.equal(t(placed({ moonItemShow: value }), ENV.basalt, ARGS), label + ' · Forecast bar, right', value));
+  assert.equal(t(placed({ moonItemShow: 'always', moonItemDays: 'tomorrow' }), ENV.basalt, ARGS),
+    'Always · Today + tomorrow · Forecast bar, right');
+  assert.equal(t(placed({ moonItemShow: 'half', moonItemDays: 'never' }), ENV.basalt, ARGS),
+    'At full moon · Forecast bar, right', 'an unknown value reads as the default the phone bakes with');
+});
+
+test('the Moon phase dialog: its intro, the Shows on card, then When: Show, Days, and the mark once Days looks ahead', () => {
+  const page = alertsTab();
+  page.openEditSheet('odMoon');
+  let sheet = page.modal.innerHTML;
+  assert.ok(sheet.indexOf('id="esheet-ttl-odMoon">Moon phase</span>') !== -1, 'the title');
+  assert.ok(sheet.indexOf('<div class="card nohdr dlg-intro"><div class="intro">Shows tonight’s moon phase at the edge'
+    + ' of a status bar.</div></div>') !== -1, 'the intro');
+  const when = sheet.indexOf('<span class="ttl">When</span>');
+  assert.ok(when > sheet.indexOf('<span class="ttl">Shows on</span>'), 'When after Shows on');
+  // A select's trigger names its key in data-select, a segmented control's buttons in data-k.
+  const at = (k) => Math.max(sheet.indexOf('data-k="' + k + '"'), sheet.indexOf('data-select="' + k + '"'));
+  assert.ok(at('moonItemShow') > when && at('moonItemDays') > at('moonItemShow'), 'Show, then Days');
+  assert.equal(at('moonItemNextDayMark'), -1, 'Today: no mark row');
+  assert.equal(sheet.indexOf('more-row'), -1, 'nothing behind More options');
+  // Today + tomorrow: the mark row, labelled by the marks alone, the watch drawing each left of the moon.
+  page.S.moonItemDays = 'tomorrow';
+  page.doneDialog();
+  page.openEditSheet('odMoon');
+  sheet = page.modal.innerHTML;
+  assert.ok(sheet.indexOf('data-select="moonItemNextDayMark"') > sheet.indexOf('data-k="moonItemDays"'), 'the mark row');
+  assert.ok(sheet.indexOf('aria-label="Tomorrow&#39;s mark: »"') !== -1, 'on », the default');
+  const item = SCHEMA.tabs.find((tb) => tb.id === 'alerts').sections.find((s) => s.sheetId === 'odMoon').items
+    .find((i) => i.messageKey === 'moonItemNextDayMark');
+  assert.deepEqual(item.options, [['»', 'raquo'], ['>', 'gt'], ['+', 'plus'], ['*', 'star'], ['No mark', 'none']]);
+  assert.deepEqual(item.options.map((o) => o[1]), OD.NEXT_DAY_MARKS, 'the contract\'s marks, in its order');
+  page.doneDialog();
+});
+
 test('the Alerts row\'s icons, resolver by resolver', () => {
   const icons = hint('onDemandBarIcons');
   const args = { bar: 'top', where: NONE };
@@ -752,11 +845,11 @@ test('the Alerts row\'s icons, resolver by resolver', () => {
   assert.equal(icons(right('pollen,wind', { provider: 'dwd' }), ENV.basalt, args),
     iconRun('right', ['pollen', 'wind']));
   assert.equal(icons(right('pollen,wind', { provider: 'metno' }), ENV.basalt, args),
-    iconRun('right', ['wind']), 'Pollen left out off DWD');
+    iconRun('right', ['pollen', 'wind']), 'Pollen with every Provider');
   assert.equal(icons(right('rain', { radarEnabled: false }), ENV.basalt, args),
     'None of the alerts placed here can show.', 'placed, but nothing that can show');
   assert.equal(icons(right('rain,pollen', { radarEnabled: false, provider: 'metno' }), ENV.basalt, args),
-    'None of the alerts placed here can show.', 'every item blocked');
+    iconRun('right', ['pollen']), 'only the blocked item drops out');
   assert.equal(icons(state({ statusTopOnDemandLeftItems: 'rain', statusTopOnDemandRightItems: 'uv',
     radarEnabled: false }), ENV.basalt, args), iconRun('right', ['uv']), 'a side with nothing to show drops out');
   assert.equal(icons(state({ statusTopOnDemandLeftItems: 'snooze,bt', statusTopOnDemandRightItems: '' }),
@@ -903,12 +996,14 @@ test('both resets restore where each item shows; the card\'s reset also the item
   const moved = { statusTopOnDemandLeftItems: 'uv', statusTopOnDemandRightItems: 'rain',
     statusForecastOnDemandRightItems: 'bt' };
   const page = alertsTab(Object.assign({ alertUvDisplay: 'icon', rainAlertDisplay: 'icon', batteryLowLevel: '30',
-    btIcons: 'none' }, moved));
+    btIcons: 'none', moonItemShow: 'always', moonItemDays: 'tomorrow', moonItemNextDayMark: 'star' }, moved));
   act(page, 'resetOnDemand');
   assert.equal(page.S.alertUvDisplay, 'value', 'the Look back to Icon + value');
   assert.equal(page.S.rainAlertDisplay, 'text');
   assert.equal(page.S.batteryLowLevel, '10');
   assert.equal(page.S.btIcons, 'disconnected');
+  assert.deepEqual([page.S.moonItemShow, page.S.moonItemDays, page.S.moonItemNextDayMark], ['full', 'today', 'raquo'],
+    'the Moon phase\'s When');
   LIST_KEYS.forEach((k) => assert.equal(page.S[k], OD.DEFAULTS[k], k + ': back where the defaults put it'));
   const slots = watchTab(moved);
   act(slots, 'resetStatusSlots');

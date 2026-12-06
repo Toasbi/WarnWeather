@@ -429,11 +429,21 @@ static void date_families(void) {
 // middle, the ladder's row 6), and as the middle it leaves the centre whole and then
 // hides. The date outside a calendar view is one, as the middle, when its format has
 // none shorter (the day and month alone, "2.10."): it hides rather than shrink to its
-// day number.
+// day number. So is the Precipitation amount on None (the Icon row's choice after Default):
+// its family ends in its glyph alone, as its own id, the rain glyph, says (status_short_text.h),
+// and with no icon that member shows nothing. It places at no width, which the ladder takes for
+// no member (on_demand.c pass_init), so the slot never draws an empty member (on emery the bar's
+// family ends before it: layers/status_on_demand_slots.h status_od_family); with its drawing it
+// takes the glyph alone first.
 static void no_short_form(void) {
     char texts[OD_VARIANTS][STATUS_SHORT_CAP];
     OdSlotIn week = slot_family(SLOT_LIVE_WEEK, STATUS_ICON_NONE, "W40", texts);
     OdSlotIn sun = slot_family(SLOT_TEXT, STATUS_ICON_DRAWN_SUN, "6:12p", texts);
+    // slot_family measures every member without an icon, as the row measures a slot on None.
+    OdSlotIn rain = slot_family(SLOT_TEXT, STATUS_ICON_COND_RAIN, "4mm", texts);
+    expect("noshort.rain_none.glyph_alone", rain.n == 2 && texts[1][0] == '\0', 1);
+    StatusSlotPlace scratch;
+    expect("noshort.rain_none.shows_nothing", status_slot_place_at(&rain.m[1], 0, 140, &scratch), 0);
     OdSlotIn day = slot_family_with(SLOT_LIVE_DATE, STATUS_ICON_NONE, "2.10.", "", texts);
     expect("noshort.week.n", week.n, 1);
     expect("noshort.sun.n", sun.n, 1);
@@ -441,9 +451,23 @@ static void no_short_form(void) {
     // The middle beside them: 48 px with a 42 px short form, which hides while the bar still
     // has room for the own slot's return (row 6).
     OdSlotIn date = slot_text(48, 42);
-    const OdSlotIn *kinds[3] = { &week, &sun, &day };
-    // As the own slot: the week and the sun (the date's seat is the middle).
-    for (int o = 0; o < 2; o++) {
+    // Premise: with its 12 px drawing the Precipitation amount takes its glyph alone.
+    OdSlotIn rain_drawn = rain;
+    for (int v = 0; v < rain_drawn.n; v++) { rain_drawn.m[v].icon_w = 12; }
+    bool glyph_alone = false;
+    for (int k = 1; k <= 140; k++) {
+        OdSlotIn slots[3] = { rain_drawn, date, slot_empty() };
+        OdSideIn sides[2] = { side_none(), side_none() };
+        add_icon(&sides[0], OD_BLUETOOTH, (int16_t)k);
+        OdLayout out;
+        od_layout(140, slots, sides, NO_BLEED, 0, &out);
+        glyph_alone = glyph_alone || (form_of(&out, 0) == OD_SHORT && out.variant[0] == 1);
+    }
+    expect_true("noshort.rain_drawn.glyph_alone", glyph_alone);
+    const OdSlotIn *kinds[4] = { &week, &sun, &rain, &day };
+    // As the own slot: the week, the sun and the Precipitation amount (the date's seat is the
+    // middle).
+    for (int o = 0; o < 3; o++) {
         OdSlotIn slots[3] = { *kinds[o], date, slot_empty() };
         bool hidden = false;
         bool back = false;
@@ -463,8 +487,8 @@ static void no_short_form(void) {
         expect_true("noshort.own.hides", hidden);
         expect_true("noshort.own.back_beside_hidden_middle", back);
     }
-    // As the middle: all three.
-    for (int o = 0; o < 3; o++) {
+    // As the middle: all four.
+    for (int o = 0; o < 4; o++) {
         OdSlotIn mid[3] = { slot_empty(), *kinds[o], slot_empty() };
         bool moved = false;
         bool gone = false;

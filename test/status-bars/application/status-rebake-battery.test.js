@@ -346,6 +346,20 @@ test('a snapshot written by an older build is rejected on its version stamp', ()
   assert.equal(KEYS.PHONE_BATTERY_SNAPSHOT in storage, false, 'dropped');
 });
 
+// Version 8 kept this hour's chance of precipitation and the cloud cover now, which went with their
+// slots (status-rebake.js SNAPSHOT_VERSION 9).
+test('a snapshot that kept the chance of precipitation and the cloud cover now is rejected too', () => {
+  clearStorage();
+  storage[KEYS.PHONE_BATTERY_SNAPSHOT] = JSON.stringify({ v: 8,
+    payload: { CITY: 'Bonn', CURRENT_RAIN_CHANCE: 30, CURRENT_CLOUD: 60 }, watchInfo: { platform: 'basalt' } });
+  const mgr = fakeManager(0.62);
+  const h = boot({ navigator: modernNavigator(mgr), realBake: true,
+                   settings: SLOT_SETTINGS, keepStorage: true });
+  mgr.setLevel(0.57);
+  assert.equal(h.sends.length, 0);
+  assert.equal(KEYS.PHONE_BATTERY_SNAPSHOT in storage, false, 'dropped');
+});
+
 test('a restored snapshot with no settings supplier degrades to no snapshot', () => {
   // Nothing safe to bake against: re-baking against defaults would push text
   // matching neither the watch nor the user's config.

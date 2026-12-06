@@ -78,6 +78,9 @@ const settingsSchema = z
     // The reading picks (Setup › Data sources), 'reading:provider' pairs
     // ('uv:openmeteo,wind:dwd'), lockstep with buildSettingsSnapshot.
     weatherSources: z.string().optional(),
+    // Open-Meteo's weather model while it is the Provider (an open-meteo-models.js id),
+    // lockstep with buildSettingsSnapshot; absent with any other Provider.
+    openMeteoModel: z.string().optional(),
     windUnits: z.string().optional(),
     distanceUnits: z.string().optional(),
     gustSlotDirection: z.boolean().optional(),
@@ -88,10 +91,16 @@ const settingsSchema = z
     // missing here is stripped and silently lost). z.string(), not z.enum: an old or migrated
     // blob can hold a bold mode this build's picker no longer offers, and a stricter
     // type would reject the whole event over one cosmetic setting.
+    // The phone battery slot's Bold and the weather condition slot's (kind 20): only the apps
+    // before 3.5.0 send them. The Bold values switch took their place (statusBoldAll below), and the
+    // ingest keeps them so those apps' rows still carry them.
     threshPhoneBatteryBoldMode: z.string().optional(),
-    // The weather condition slot's Bold (kind 20). DEPLOY-ORDERING: ship this function
-    // before the app release that sends it, or the strip step drops it silently.
     threshConditionBoldMode: z.string().optional(),
+    // Bold values (3.5.0): every value the status bars and the alerts print shows in bold, and
+    // the forecast graph's high and low, or only a value at its warn or danger level. Absent on
+    // aplite. DEPLOY-ORDERING: ship this function before the app release that sends it, or the
+    // strip step drops it silently.
+    statusBoldAll: z.boolean().optional(),
     dayNightShading: z.boolean().optional(),
     healthMode: z.enum(['off', 'status', 'all', 'slot']).optional(),
     fetchIntervalMin: z.number().int().positive().optional(),
@@ -144,19 +153,37 @@ const settingsSchema = z
     batteryLowOnly: z.boolean().optional(),
     // On demand (src/pkjs/status-bars/domain/on-demand.js telemetryCode): 40 letters, the ten items of
     // each bar (top, forecast, radar, health) in the On demand order (battery, bt, qt,
-    // snooze, rain, gust, uv, aqi, pollen, wind) — L/R ticked on a side of a bar that
-    // shows, l/r ticked on a hidden bar, '-' not ticked
-    // (e.g. 'RLLLLRRR-R' + 30 '-', an untouched install). Absent on aplite, whose
-    // showQt/batteryLowOnly above say what it draws. z.string() with no length bound, like
-    // alerts and warnLooks: a future item lengthens the code and must not 400 the batch.
-    // DEPLOY-ORDERING: ship this function before the app release that sends these, or
-    // the strip step drops them silently.
+    // snooze, rain, gust, uv, aqi, pollen, wind) — L/R ticked on a side of a bar that shows,
+    // l/r ticked on a hidden bar, '-' not ticked (e.g. 'RLLLLRRR-R' + 30 '-', an untouched
+    // install). Always 40 letters, which is the only length the dashboard reads. Absent on
+    // aplite, whose showQt/batteryLowOnly above say what it draws. z.string() with no length
+    // bound, like alerts and warnLooks. DEPLOY-ORDERING: ship this function before the app
+    // release that sends these, or the strip step drops them silently.
     onDemand: z.string().optional(),
+    // The items On demand gained after the onDemand code's ten (3.5.0: the Moon phase), each
+    // with its four bars in the onDemand code's letters ('-R--': the Forecast bar's right).
+    // Absent while none of them is ticked, and on aplite. z.string() with no length bound: a
+    // later item lengthens it by four. DEPLOY-ORDERING: ship this function before the app
+    // release that sends it.
+    onDemandMore: z.string().optional(),
     // The Rain alert dialog's "Replaces the slot": true (the default) when the rain alert
     // takes the place of the status slot on its side, false when it sits beside it. Absent
     // on aplite, like onDemand. DEPLOY-ORDERING: ship this function before the app release
     // that sends it, or the strip step drops it silently.
     rainReplacesSlot: z.boolean().optional(),
+    // The rain alert's After a flick ('keep' or 'icon'), sent only on emery while a bar shows the
+    // rain alert in its Text look (docs/adr/0012-big-alerts-answer-a-flick.md). z.string() per
+    // threshPhoneBatteryBoldMode's rule above. DEPLOY-ORDERING: ship this function before the app
+    // release that sends it, or the strip step drops it silently.
+    rainAlertFlick: z.string().optional(),
+    // The On demand Moon phase item's Show ('always', 'full', 'new' or 'both'), Days ('today' or
+    // 'tomorrow') and Tomorrow's mark (a mark's name, like 'raquo'), sent only while a bar shows
+    // the item; onDemandMore says where it is ticked. Absent on aplite, like onDemand. z.string() per
+    // threshPhoneBatteryBoldMode's rule above. DEPLOY-ORDERING: ship this function before the app
+    // release that sends them.
+    moonItemShow: z.string().optional(),
+    moonItemDays: z.string().optional(),
+    moonItemNextDayMark: z.string().optional(),
     // The weather condition slot's Look: 'both', 'text' or 'icon'. Absent on aplite. z.string()
     // per threshPhoneBatteryBoldMode's rule above. DEPLOY-ORDERING: ship this function before
     // the app release that sends it, or the strip step drops it silently.
@@ -167,16 +194,71 @@ const settingsSchema = z
     // Whether the city slot draws the current weather's icon. Absent on aplite.
     // DEPLOY-ORDERING: ship this function before the app release that sends it.
     citySlotIcon: z.boolean().optional(),
+    // The Moon phase slot's Look ('both', 'text' or 'icon'), what its text shows ('phase', 'lit'
+    // or 'full', the day of the next full moon) and the phase's Name ('short' or 'full'), sent
+    // only while a bar the watch is sent shows the slot (the status slots' fields name it). Absent
+    // on aplite. z.string() per threshPhoneBatteryBoldMode's rule above.
+    // DEPLOY-ORDERING: ship this function before the app release that sends them.
+    moonSlotLook: z.string().optional(),
+    moonSlotShows: z.string().optional(),
+    moonSlotName: z.string().optional(),
+    // The Shows the Sunrise/sunset slots take, each once in the row's order, comma-joined ('sun',
+    // 'twilight', 'both'), sent only while a bar the watch is sent shows the slot. Absent on aplite.
+    // DEPLOY-ORDERING: ship this function before the app release that sends it.
+    sunSlotShows: z.string().optional(),
     // The watch battery's Look ('icon', 'text' or 'both') and what its text shows
     // ('percent', 'days' or 'both'). Absent on aplite. z.string() per
     // threshPhoneBatteryBoldMode's rule above, so a look added later passes as it is.
     // DEPLOY-ORDERING: ship this function before the app release that sends them.
     batterySlotLook: z.string().optional(),
     batterySlotDisplay: z.string().optional(),
-    // Whether a bar the watch is sent shows the Plugin value slot with a source picked. Never
-    // which plugin or what it serves: those are another app's. Absent on aplite.
-    // DEPLOY-ORDERING: ship this function before the app release that sends it.
+    // Whether a bar the watch is sent shows a Plugin value slot with a source picked, how many
+    // slots do, the Looks they take ('both', 'text', 'icon') and the icons they draw in the Looks
+    // with one ('switch', 'wifi', ...), each once, comma separated: the app's own choices, and
+    // whether one prints words of the user's in its slot text (never the words: they are free
+    // text). Then how many values those slots read (at most four a slot), from how many plugins
+    // (the user's complications count as one, the Complications entry) and the formats the
+    // values keep but Auto ('bare', 'short', 'hm', 'dhm', 'd', 'dmhm', 'until'), each once,
+    // comma separated: the app's own codes.
+    // Never which plugin, value, entry or name: those are another app's. Absent on aplite, and
+    // all but pluginValue while no slot shows one.
+    // z.string() per threshPhoneBatteryBoldMode's rule above, so a Look, an icon or a format
+    // added later passes. 21 slots: seven bars of three; 84 values: four in each; as many
+    // plugins at most as values.
+    // DEPLOY-ORDERING: ship this function before the app release that sends them.
     pluginValue: z.boolean().optional(),
+    pluginValueSlots: z.number().int().min(0).max(21).optional(),
+    pluginValueLooks: z.string().optional(),
+    pluginValueIcons: z.string().optional(),
+    pluginValueLabel: z.boolean().optional(),
+    pluginValueValues: z.number().int().min(0).max(84).optional(),
+    pluginValuePlugins: z.number().int().min(0).max(84).optional(),
+    pluginValueFormats: z.string().optional(),
+    // The countdown alerts the watch is sent (3.5.0, src/pkjs/alerts/domain/countdown-settings.js):
+    // how many are on with a slot ticked (one of each kind at most: 11, and 12 passes so Calendar
+    // Enhanced can come back without a deploy), whether the Calendar countdown is one (the Pebble
+    // app's own calendar, the one kind named), and the Looks they take ('both', 'text', 'icon'),
+    // the Show seconds they count in seconds with ('lastMinute', 'always') and the Check when of
+    // those that have one ('auto', 'schedule', 'always'), each once, comma separated: the app's
+    // own codes. Never another kind, plugin, value, entry or name: which apps a user has is
+    // theirs. Absent on every watch but emery for now, and all but the count while it is 0.
+    // z.string() per threshPhoneBatteryBoldMode's rule above, so a code added later passes.
+    // DEPLOY-ORDERING: ship this function before the app release that sends them, or the strip
+    // step drops them silently.
+    countdowns: z.number().int().min(0).max(12).optional(),
+    countdownCalendar: z.boolean().optional(),
+    countdownLooks: z.string().optional(),
+    countdownSeconds: z.string().optional(),
+    countdownChecks: z.string().optional(),
+    // The After a flick of those that are big alerts ('keep', 'icon'), each once, comma separated,
+    // on emery; absent while none is one. z.string() per threshPhoneBatteryBoldMode's rule above.
+    // DEPLOY-ORDERING: ship this function before the app release that sends it.
+    countdownFlicks: z.string().optional(),
+    // Double flick to dismiss, the About alerts card's switch (on as it ships; the ADR's amendment
+    // of 2026-12-06): false while it is off and the watch is sent a big alert, the rain alert's or
+    // a countdown's (rainAlertFlick or countdownFlicks is there); absent otherwise. DEPLOY-ORDERING:
+    // ship this function before the app release that sends it, or the strip step drops it silently.
+    alertFlickDismiss: z.boolean().optional(),
     // The Battery item's warn level as stored (a percentage) and its look ('icon' /
     // 'value'); z.string() per threshPhoneBatteryBoldMode's rule above.
     batteryLowLevel: z.number().int().min(0).max(100).optional(),
@@ -203,6 +285,11 @@ const settingsSchema = z
     // The Layout card's Double flick switch (2.1.0). DEPLOY-ORDERING: ship this function
     // before the app release that sends it, or the strip step silently drops it.
     doubleFlick: z.boolean().optional(),
+    // true when the phone's header outgrew MAX_SETTINGS_BYTES and left out its longest text
+    // fields to fit (src/pkjs/telemetry/application/telemetry-settings.js fitHeader), so a batch
+    // is never refused for its header; absent otherwise. DEPLOY-ORDERING: ship this function
+    // before the app release that sends it.
+    settingsTrimmed: z.boolean().optional(),
     // emery only, like forecastHours: the one watch with the toggle.
     largeGraphFont: z.boolean().optional(),
     // The forecast graph's time span option the watch draws, in hours (2.2.0): 12/24/48,
@@ -302,6 +389,17 @@ const settingsSchema = z
     startOnWeatherTab: z.boolean().optional(),
     weatherTabSeenDays: z.number().int().min(0).optional(),
     weatherTabPlaces: z.number().int().min(0).optional(),
+    // The settings page's warnings (3.5.0): how many of each kind it would list now, the hidden
+    // ones aside. Each kind with one is its letter, followed by how many where that is more than
+    // one ('lg3': one location warning, three of a plugin gone); '' for none. l location,
+    // c coverage, n noAnswer, r rateLimit, a auth, k keyMissing, j keyRejected, p placeNotFound,
+    // o pluginsOff, g pluginGone, i itemGone, f pluginRefused, d countdownGone,
+    // w countdownPermission, s notifications (telemetry-settings.js WARNING_LETTERS). Kinds and
+    // counts only: never a slot, a plugin, an entry, a key or a place. At most 20 characters, the
+    // page's 20 warnings. z.string() per threshPhoneBatteryBoldMode's rule above, so a kind added
+    // later passes. DEPLOY-ORDERING: ship this function before the app release that sends it, or
+    // the strip step drops it silently.
+    warnings: z.string().optional(),
   })
   .strip();
 
@@ -496,8 +594,9 @@ async function handle(req: Request, deps: IngestDeps): Promise<Response> {
   }
   const batch: BatchPayload = batchResult.data;
   // The header is duplicated into EVERY row of the batch, so its size is a 50x write
-  // amplifier: it keeps a bound of its own. The heaviest one the phone sends measures
-  // ~2.7 KB (test/telemetry/adapter/telemetry.test.js).
+  // amplifier: it keeps a bound of its own. The heaviest realistic one the phone sends measures
+  // ~3.9 KB (test/telemetry/adapter/telemetry.test.js), and a heavier one leaves out its longest
+  // text fields to fit (telemetry-settings.js fitHeader, settingsTrimmed).
   if (JSON.stringify(batch.settings).length > MAX_SETTINGS_BYTES ||
     JSON.stringify(batch.watchInfo).length > 1024) {
     return Response.json({ error: "payload_too_large" }, { status: 413 });

@@ -20,11 +20,12 @@
  *   (weather/domain/forecast-snapshot.js).
  * - An ACTIVE auth backoff also forces one: closing the config is an explicit
  *   user action (they likely just fixed the key/subscription), and a forced
- *   fetch clears the backoff — EXCEPT on a pure ack. A pure ack (notice
- *   dismissed, nothing render-relevant changed, no Force toggle) means "I saw
- *   it, I'm not fixing it now", and forcing a doomed retry would just re-raise
- *   the notice the user dismissed.
- * - clearNotice pushes the watch's overlay clear for a dismissed error notice.
+ *   fetch clears the backoff — EXCEPT on a pure ack. A pure ack (OK on a
+ *   notice's warning, nothing render-relevant changed, no Force toggle) means
+ *   "I saw it, I'm not fixing it now", and forcing a doomed retry would just
+ *   re-raise the notice the user OK'd.
+ * - clearNotice pushes the watch's overlay line again for an OK'd error notice
+ *   (the line still due, often none).
  *   It simply carries hadWatchNotice: the scheduler already owns the
  *   forceFetch-over-clearNotice precedence (channel-scheduler.js runs the
  *   clear only when no fetch is forced — a successful forced fetch clears
@@ -38,9 +39,11 @@
  *     changed.
  *   {boolean} renderSettingsChanged renderSignature() differs across the save.
  *   {boolean} fetchToggle The one-shot "Force weather fetch" toggle.
- *   {boolean} acked The notice-ack flag rode the save.
+ *   {boolean} acked OK on a notice's warning rode the save (the settings page's warnings
+ *     list: notices/adapter/warnings-store.js acknowledge), or went over the page's line to
+ *     the phone at this visit (warnings-store.js takeLineNotices).
  *   {boolean} hadWatchNotice An error notice had text ON THE WATCH — captured
- *     BEFORE notices.dismissAll() empties the list.
+ *     before an OK took the line off.
  *   {boolean} authBackoffActive authBackoff.isActive().
  * @returns {{needsRefetch: boolean, pureAck: boolean, forceFetch: boolean,
  *   clearNotice: boolean, dropSnapshots: boolean}} needsRefetch: drop the weather caches;

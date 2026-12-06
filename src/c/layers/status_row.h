@@ -42,12 +42,38 @@ void status_row_set_battery_override(StatusRow *row, bool active);
 // with none active the bar draws exactly as without the feature. A refresh that
 // finds nothing assigned frees the glyph cache.
 //
-// True while an item sits on this row's bar (as of its last refresh). The items'
-// states — Quiet time, the rain countdown — are re-derived on every refresh and have
-// no event of their own, so the owner of a row that answers true refreshes it on the
-// minute tick and after a radar rescan (status_bar_tick_on_demand; the top strip's
-// own tick).
-bool status_row_uses_on_demand(const StatusRow *row);
+// True while the row (as of its last refresh) shows what moves with the clock: an item on
+// its bar that is refreshed on the minute tick (every item but the Moon phase), a Plugin
+// value with a countdown (time_until.h), or a countdown alert on its bar that hasn't ended,
+// shown or still to come (countdown.h countdown_ahead). The items' states — Quiet time, the
+// rain countdown — and the countdowns' texts are re-derived on every refresh and have no event
+// of their own, so the owner of a row that answers true refreshes it on the minute tick
+// and after a radar rescan (status_bar_tick; the top strip's own tick). The Moon phase's
+// moon changes only with the levels word, which refreshes every bar as it arrives
+// (app_message.c).
+bool status_row_ticks(const StatusRow *row);
+
+#if defined(WW_COUNTDOWNS)
+// True while the row (as of its last refresh) shows a countdown alert that counts in seconds
+// (countdown.h countdown_in_seconds): its owner then refreshes it each second, through
+// windows/countdown_clock.c.
+bool status_row_counts_seconds(const StatusRow *row);
+#endif
+
+#if defined(WW_ALERT_FLICK)
+// The big alerts the row showed at its last refresh, in full or shrunk to their icon
+// (appendix/alert_flick.h), which a flick shrinks or dismisses (windows/flick_alerts.c): bit i for
+// countdown entry i (countdown.h, the entries in the order the phone sends them), the bits of
+// STATUS_ROW_FLICK_ENTRIES, and above them the flags below: whether a flick shrinks one of those
+// countdowns, and the rain alert's. A flick shrinks a big alert whose After a flick is Icon and
+// that shows in full, which is all a flick does to one while Double flick to dismiss is off.
+#define STATUS_ROW_FLICK_SHRINKS (1u << 29)        // a countdown of those shows in full, its
+                                                   // After a flick Icon
+#define STATUS_ROW_FLICK_RAIN (1u << 30)           // the rain alert, in its Text look
+#define STATUS_ROW_FLICK_RAIN_SHRINKS (1u << 31)   // it shows in full, its After a flick Icon
+#define STATUS_ROW_FLICK_ENTRIES (STATUS_ROW_FLICK_SHRINKS - 1u)
+uint32_t status_row_flick_shown(const StatusRow *row);
+#endif
 
 // A slot text's width in `font`, measured as the row measures its slots: in a
 // content_w x h box with the trailing ellipsis; 0 for "" or an empty box. On demand

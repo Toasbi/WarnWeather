@@ -66,6 +66,30 @@ test('the date slot brings its shorter format as its short form, in the region\'
   assert.deepEqual([city.alt, city.own], ['', false]);
 });
 
+// Today's high and low (the Pebble Time 2's) brings its high alone as its short form
+// (status_text_marks.h status_text_high_alt), which the watch swaps in only where the pair's own
+// text is cut, as the date's (`own`), and only where its room holds none of the steps it tries
+// first (status_short_text.h status_short_step, status-pair.js highLowSteps).
+test('Today\'s high and low brings its high alone as its short form, which it takes only where its own text is cut', () => {
+  const emery = { platform: 'emery', highLow: true };
+  const H = catalog.MARK_HIGH, L = catalog.MARK_LOW;
+  const highLow = (S, p) => {
+    const slot = preview.barSlots(Object.assign({ statusTopLeft: 'empty', statusTopMid: 'empty', statusTopRight: 'empty' },
+      S), emery, 'top', false, SEP_7_2026)[p];
+    return [slot.text, slot.alt, slot.own, slot.steps];
+  };
+  assert.deepEqual(highLow({ statusTopMid: 'highLow' }, 1), [H + '21|' + L + '11', H + '21', true, []],
+    'no spaces and no unit: no step');
+  assert.deepEqual(highLow({ statusTopMid: 'highLow', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true }, 1),
+    [H + '21' + DEG + ' | ' + L + '11' + DEG, H + '21' + DEG, true,
+      [H + '21' + DEG + '|' + L + '11' + DEG, H + '21' + DEG + '|' + L + '11']],
+    'its degree as the pair has it, and its steps: without the spaces, then without the low\'s unit too');
+  assert.deepEqual(highLow({ statusTopLeft: 'highLow' }, 0), [H + '21|' + L + '11', H + '21', true, []], 'at an edge');
+  // Every other slot brings none.
+  const city = preview.barSlots({ statusTopMid: 'city' }, emery, 'top', false, SEP_7_2026)[1];
+  assert.deepEqual(city.steps, []);
+});
+
 test('the date and week follow today, not a fixed sample', () => {
   const now = new Date();
   assert.equal(preview.sample('date', { dateSlotMonthFormat: 'dots' }, { fullDate: false }),
@@ -157,6 +181,30 @@ test('the other phone-baked kinds print their units by their own toggles', () =>
   assert.equal(sample('countdown', {}, { slotKey: 'statusTopLeft' }), 'now', 'no date set: today');
   assert.equal(sample('sun', {}), '19:14');
   assert.equal(sample('sun', { axisTimeFormat: '12h', timeShowAmPm: true }), '7:14p');
+});
+
+test('the sun and moon slots print their samples as the phone prints the real ones', () => {
+  // Sunrise/sunset by the slot's Shows: the sunset, also the next of the four in Both, or the dusk
+  // after it, in the user's clock format; aplite has no Shows.
+  const sun = (shows, S, ctx) => sample('sun', Object.assign({ statusTopRightSunShows: shows }, S),
+    Object.assign({ slotKey: 'statusTopRight' }, ctx));
+  assert.equal(sun(undefined, {}), '19:14');
+  assert.equal(sun('both', {}), '19:14');
+  assert.equal(sun('twilight', {}), '19:52');
+  assert.equal(sun('twilight', { axisTimeFormat: '12h', timeShowAmPm: true }), '7:52p');
+  assert.equal(sun('twilight', {}, { env: { platform: 'aplite' } }), '19:14');
+  assert.equal(sample('sun', { statusTopLeftSunShows: 'twilight' }, { slotKey: 'statusTopRight' }), '19:14',
+    'another slot\'s Shows');
+  assert.equal(sample('dayLength', {}), '12h38');
+  // A waning gibbous moon, 89 % lit, the next full moon 26 days on: 3 Oct from 7 Sep.
+  assert.equal(sample('moon', {}, { cap: EDGE }), 'Wan gib', 'the short name, the default');
+  assert.equal(sample('moon', { moonSlotName: 'full' }, { cap: MID }), 'Waning gibbous', 'Full in the middle slot');
+  assert.equal(sample('moon', { moonSlotName: 'full' }, { cap: EDGE }), 'Wan gib', 'a side slot keeps the short name');
+  assert.equal(sample('moon', { moonSlotShows: 'lit' }, { cap: EDGE }), '89%');
+  assert.equal(sample('moon', { moonSlotShows: 'lit', moonSlotLook: 'text' }, { cap: EDGE }), '89% lit');
+  assert.equal(sample('moon', { moonSlotShows: 'full' }, { cap: EDGE }), '3 Oct', 'beside the full moon\'s picture');
+  assert.equal(sample('moon', { moonSlotShows: 'full' }, { cap: MID }), 'Full 3 Oct', 'the middle slot says what it is');
+  assert.equal(sample('moon', { moonSlotLook: 'icon' }, { cap: EDGE }), '', 'the Icon look: the moon alone');
 });
 
 test('the watch-rendered kinds print in the watch\'s own shapes', () => {
@@ -359,4 +407,47 @@ test('the condition slot: the bake\'s forms, split, and one place for the glyph'
   assert.equal(preview.slotIcon('city', basalt, { citySlotIcon: false }), null, 'switched off: none');
   assert.equal(preview.slotIcon('city', aplite, {}), null, 'aplite draws none');
   assert.equal(preview.barSlots(Object.assign({ conditionSlotLook: 'text' }, S), basalt, 'forecast')[1].icon, null);
+});
+
+// The three weather slots from the Provider's other readings print their samples as the bake prints
+// the real ones (status-lines.js formatValue): today's high and low 21° and 11° C after their
+// marks, with degrees where Show unit asks and the pair fits the slot, and a dry, partly cloudy
+// afternoon's humidity and amount of precipitation.
+test('the three weather slots print their samples as the phone prints the real ones', () => {
+  const H = catalog.MARK_HIGH, L = catalog.MARK_LOW;
+  assert.equal(sample('highLow', {}, { cap: MID }), H + '21|' + L + '11', 'its marks, the bar, no unit');
+  assert.equal(sample('highLow', { highLowSlotUnit: true }, { cap: MID }), H + '21' + DEG + '|' + L + '11' + DEG,
+    'Show unit: the middle slot has room for the degrees');
+  assert.equal(sample('highLow', { highLowSlotUnit: true }, { cap: EDGE }), H + '21|' + L + '11', 'a side slot drops them');
+  assert.equal(sample('highLow', { temperatureUnits: 'f', highLowSlotSeparator: 'brackets' }, { cap: MID }),
+    H + '70(' + L + '52)', 'in °F, the separator selected');
+  assert.equal(sample('humidity', {}), '56%');
+  assert.equal(sample('rainAmount', {}), '0.2mm');
+  assert.deepEqual([sample('rainChance', {}), sample('cloud', {})], ['', ''],
+    'the Chance of precipitation and the Cloud cover are no slots');
+  const emery = { platform: 'emery', highLow: true };
+  const S = { statusForecastLeft: 'highLow', statusForecastMid: 'highLow', statusForecastRight: 'rainAmount' };
+  assert.deepEqual(preview.barSlots(Object.assign({ highLowSlotUnit: true }, S), emery, 'forecast')
+    .map((c) => [c.text, c.alt]), [[H + '21|' + L + '11', H + '21'],
+    [H + '21' + DEG + '|' + L + '11' + DEG, H + '21' + DEG], ['0.2mm', '']],
+  'each slot at its own room, the high and low with its high alone as its short form');
+  assert.deepEqual(preview.barSlots(S, { platform: 'aplite' }, 'forecast').map((c) => c.code), ['empty', 'empty', 'empty'],
+    'not on aplite');
+  // Today's high and low only where the watch draws its triangles: the Pebble Time 2.
+  assert.deepEqual(preview.barSlots(S, { platform: 'basalt', highLow: false }, 'forecast').map((c) => c.code),
+    ['empty', 'empty', 'rainAmount'], 'not on the Pebble Time');
+});
+
+// Today's high and low's marks: the Status bars tab's pictures draw the triangles the watch
+// draws in their places, pointing up before the high and down before the low.
+test('a bar\'s picture draws Today\'s high and low\'s marks as triangles', () => {
+  const emery = { platform: 'emery', highLow: true, color: true };
+  const html = preview.barPicture({ statusForecastLeft: 'empty', statusForecastMid: 'highLow',
+    statusForecastRight: 'empty' }, emery, 'forecast');
+  assert.doesNotMatch(html, /[\u0011\u0012]/, 'no mark reaches the page');
+  const marks = [...html.matchAll(/<svg class="sbp-mk" viewBox="0 0 9 5" aria-hidden="true"><path d="([^"]*)"><\/path><\/svg>/g)]
+    .map((m) => m[1]);
+  assert.deepEqual(marks, ['M4.5 0 9 5H0z', 'M0 0h9L4.5 5z'], 'up, then down');
+  assert.match(html, /<\/svg>21\|<svg class="sbp-mk"[^]*<\/svg>11<\/span>/, 'each before its value');
+  assert.match(html, /<svg class="sbp-mk"[^>]*>[^]*<\/svg>21/, 'the high\'s first');
 });

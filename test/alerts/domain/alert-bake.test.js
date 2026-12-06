@@ -25,11 +25,12 @@ test('buildSettingsBlob: byte 34 carries the rain alert look in bits 0-1', () =>
   assert.equal(look({ rainAlertDisplay: 'minutes' }), 2);
   assert.equal(look({ rainAlertDisplay: 'bogus' }), 0, 'unknown = text');
   // Bit 2 is the rain alert's Replaces the slot (on by default), bits 3-4 the weather
-  // condition's bold cell (Bold all reaches it too), bits 5-7 reserved: whatever else is
-  // configured, they stay 0.
-  const busy = wire.buildSettingsBlob(placedOnly(['uv'], { rainAlertDisplay: 'minutes', statusBoldAll: 'all',
+  // condition's bold cell and bits 5-6 the Plugin value's, bit 7 the rain text's bold: Bold
+  // values reaches all three.
+  const busy = wire.buildSettingsBlob(placedOnly(['uv'], { rainAlertDisplay: 'minutes', statusBoldAll: true,
     alertUvDisplay: 'value', threshUvOn: true }));
-  assert.equal(busy[34], 2 | wire.RAIN_REPLACE_BIT | (2 << wire.CONDITION_BOLD_SHIFT));
+  assert.equal(busy[34], 2 | wire.RAIN_REPLACE_BIT | (2 << wire.CONDITION_BOLD_SHIFT)
+    | (2 << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT);
   // Which metric alerts are ACTIVE never rides the Clay blob: their entries do.
   assert.deepEqual(wire.buildSettingsBlob({ alertUvDisplay: 'value', alertWindDays: 'today' }),
     wire.buildSettingsBlob({}));
@@ -56,6 +57,37 @@ test('buildSettingsBlob: byte 35 packs the Battery item — its warn level on th
   assert.equal(both[B], 20);
 });
 
+test('buildSettingsBlob: bit 7 of bytes 34 and 35 bolds the rain text and the Battery value while every value prints bold', () => {
+  const A = wire.ALERTS_OFFSET;
+  const B = wire.BATTERY_OFFSET;
+  assert.equal(wire.RAIN_BOLD_BIT, 0x80);
+  assert.equal(wire.BATTERY_BOLD_BIT, 0x80);
+  const bits = (s) => {
+    const blob = wire.buildSettingsBlob(s);
+    return [Boolean(blob[A] & wire.RAIN_BOLD_BIT), Boolean(blob[B] & wire.BATTERY_BOLD_BIT)];
+  };
+  assert.deepEqual(bits({}), [false, false], 'absent: neither');
+  assert.deepEqual(bits({ statusBoldAll: true }), [true, true]);
+  // Only true is on: Bold values' old choices ('all' too, which the migration turns into true)
+  // read off.
+  [false, 'all', 'off', 'perSlot', 'bogus', 1, null].forEach((v) =>
+    assert.deepEqual(bits({ statusBoldAll: v }), [false, false], String(v)));
+  // The rain alert's and the Battery item's own Bold rows are gone: a stored one reads nothing.
+  assert.deepEqual(bits({ rainAlertBold: 'always', batteryLowBold: 'always' }), [false, false]);
+  // Beside every kind's bold cell, which takes Always too, only bit 7 of bytes 34 and 35 moves.
+  const look = { rainAlertDisplay: 'minutes', batteryLowLevel: '20', batteryLowDisplay: 'value' };
+  const plain = wire.buildSettingsBlob(look);
+  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, look));
+  const expected = plain.slice();
+  th.KINDS.forEach((k, i) => {
+    const cell = wire.boldCell(i);
+    expected[cell.byte] |= th.BOLD_MODES.always << cell.shift;
+  });
+  expected[A] |= wire.RAIN_BOLD_BIT;
+  expected[B] |= wire.BATTERY_BOLD_BIT;
+  assert.deepEqual(bold, expected);
+});
+
 test('buildSettingsBlob: bit 2 of byte 34 is the Rain alert\'s "Replaces the slot", on by default', () => {
   const A = wire.ALERTS_OFFSET;
   assert.equal(wire.RAIN_REPLACE_BIT, 4);
@@ -79,13 +111,14 @@ test('buildSettingsBlob: bit 2 of byte 34 is the Rain alert\'s "Replaces the slo
   off.forEach((b, i) => { if (i !== A) { assert.equal(on[i], b, 'byte ' + i); } });
 });
 
-test('buildSettingsBlob: bytes 38-47 carry the On demand cells, effective values only', () => {
+test('buildSettingsBlob: bytes 38-48 carry the On demand cells, effective values only', () => {
   const O = wire.ON_DEMAND_OFFSET;
   assert.equal(O, 38);
   const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
   // One byte per item, 2 bits per bar (1 left, 2 right). The defaults: the Watch Status
-  // Bar only — Bluetooth, Quiet time, Sleep and Rain on its left, the rest but Pollen right.
-  assert.deepEqual(wire.buildSettingsBlob({}).slice(O), [2, 1, 1, 1, 1, 2, 2, 2, 0, 2], 'the defaults');
+  // Bar only — Bluetooth, Quiet time, Sleep and Rain on its left, the rest but Pollen and
+  // the Moon phase right.
+  assert.deepEqual(wire.buildSettingsBlob({}).slice(O), [2, 1, 1, 1, 1, 2, 2, 2, 0, 2, 0], 'the defaults');
   const S = placeOn(placeOn(Object.assign({ radarMode: 'status' }, NOTHING_PLACED), 'forecast', 'left', 'uv,bt'),
     'radar', 'right', 'uv');
   const cells = wire.buildSettingsBlob(S).slice(O);
@@ -93,10 +126,10 @@ test('buildSettingsBlob: bytes 38-47 carry the On demand cells, effective values
   assert.equal(cells[OD.itemIndex('bt')], 1 << 2);
   assert.equal(cells[OD.itemIndex('battery')], 0);
   // A watch without On demand gets zeros (it never gets the blob, but the packer agrees).
-  assert.deepEqual(wire.buildSettingsBlob(S, { onDemand: false }).slice(O), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(wire.buildSettingsBlob(S, { onDemand: false }).slice(O), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
   assert.deepEqual(wire.buildSettingsBlob({}, platform.computeEnv({ platform: 'aplite' })).slice(O),
-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'aplite');
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 'aplite');
   // A side that ticks nothing is zeros, on a bar that exists (health) as on one already
   // placed.
   const health = placeOn(Object.assign({ healthMode: 'all' }, S), 'health', 'left', '');
@@ -107,6 +140,20 @@ test('buildSettingsBlob: bytes 38-47 carry the On demand cells, effective values
   // A bar the modes remove is zeros too.
   S.radarMode = 'off';
   assert.equal(wire.buildSettingsBlob(S).slice(O)[OD.itemIndex('uv')], 0, 'no radar bar');
+});
+
+// The Moon phase is the eleventh item: its cell byte is the blob's last, which a 3.5 watch
+// never read (status_threshold.h THRESH_SETTINGS_BYTES_PRE_MOON).
+test('buildSettingsBlob: the Moon phase\'s cell is byte 48, the last', () => {
+  const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
+  assert.equal(wire.ON_DEMAND_OFFSET + OD.itemIndex('moon'), 48);
+  assert.equal(wire.SETTINGS_BYTES, 48 + 1, 'the last');
+  const S = placeOn(placeOn(Object.assign({ radarMode: 'status' }, NOTHING_PLACED), 'forecast', 'right', 'moon'),
+    'radar', 'left', 'moon,bt');
+  const blob = wire.buildSettingsBlob(S);
+  assert.equal(blob[48], (2 << 2) | (1 << 4), 'forecast right, radar left');
+  assert.deepEqual(blob.slice(0, 48), wire.buildSettingsBlob(placeOn(placeOn(Object.assign({ radarMode: 'status' },
+    NOTHING_PLACED), 'forecast', 'right', ''), 'radar', 'left', 'bt')).slice(0, 48), 'no other byte moves');
 });
 
 // --- the weather alerts: which are on, and how each reads -----------------------
@@ -215,13 +262,34 @@ test('alertDays / alertNextDayMark: one reading each, with the defaults', () => 
   assert.equal(th.alertNextDayMark({ alertWindNextDayMark: 'gt' }, 'uv'), 'raquo');
 });
 
+test('flickDismisses: Double flick to dismiss is on unless stored false, as before the switch', () => {
+  assert.equal(th.flickDismisses({ alertFlickDismiss: false }), false);
+  [true, 'false', 0, null, undefined, 'off'].forEach(v =>
+    assert.equal(th.flickDismisses({ alertFlickDismiss: v }), true, String(v)));
+  assert.equal(th.flickDismisses({}), true, 'a new install, and an upgrade');
+  assert.equal(th.flickDismisses(null), true);
+  assert.equal(th.flickDismisses(undefined), true);
+});
+
 test('rainAlert: owns the rain defaults — the text look, a 60 min window, replacing its slot', () => {
-  const dflt = { look: 'text', horizonMin: 60, replacesSlot: true };
+  const dflt = { look: 'text', horizonMin: 60, replacesSlot: true, flick: 'keep' };
+  // After a flick: Icon only where stored so, else Keep, in the Text look; none in the others,
+  // in which the rain alert is no big alert.
+  assert.equal(th.rainAlert({ rainAlertFlick: 'icon' }).flick, 'icon');
+  ['keep', 'Icon', true, null, 'toString'].forEach(v =>
+    assert.equal(th.rainAlert({ rainAlertFlick: v }).flick, 'keep', String(v)));
+  ['icon', 'minutes'].forEach(look =>
+    assert.equal(th.rainAlert({ rainAlertFlick: 'icon', rainAlertDisplay: look }).flick, null, look));
+  assert.equal(th.rainAlert({ rainAlertFlick: 'icon', rainAlertDisplay: 'bogus' }).flick, 'icon',
+    'a look not well-formed reads as Text');
   // Replaces the slot: on unless stored false (a toggle stores booleans; anything else is
   // the default, as the blob packs it).
   assert.equal(th.rainAlert({ rainAlertReplacesSlot: false }).replacesSlot, false);
   [true, 'false', 0, null, 'x'].forEach(v =>
     assert.equal(th.rainAlert({ rainAlertReplacesSlot: v }).replacesSlot, true, String(v)));
+  // Its text prints bold while every value does (status-wire.js packs boldAll): its own Bold
+  // row is gone, and a stored rainAlertBold reads nothing.
+  assert.deepEqual(th.rainAlert({ rainAlertBold: 'always' }), dflt);
   assert.deepEqual(th.rainAlert({}), dflt);
   assert.deepEqual(th.rainAlert(null), dflt);
   assert.deepEqual(th.rainAlert(undefined), dflt);
@@ -418,7 +486,7 @@ test('the alert entries: values only for the kinds whose Look is value, printed 
   });
   const e = decodeAlerts(packedAlerts(ALL_ALERTING, s));
   assert.deepEqual(e.map(x => x.value), ['90', '8', '152', '2', '']);
-  // Pollen prints its DWD band, as the pollen slot does.
+  // Pollen prints its band, a half level too, as the pollen slot does.
   const half = decodeAlerts(packedAlerts({ POLLEN_TODAY: '2-3' },
     on(['pollen'], { alertPollenDisplay: 'value' })));
   assert.deepEqual(half, [{ kind: 1, level: 1, value: '2-3' }]);
@@ -574,7 +642,7 @@ test('look-ahead: AQI needs day peaks — Open-Meteo looks ahead, WAQI judges th
     [{ kind: 0, level: 2, value: '120', mark: 'raquo' }], 'European scale: 120 is past danger 80');
 });
 
-test('look-ahead: pollen judges tomorrow\'s DWD band (POLLEN_TOMORROW)', () => {
+test('look-ahead: pollen judges tomorrow\'s band (POLLEN_TOMORROW)', () => {
   const s = on(['pollen'], { alertPollenDisplay: 'value' });
   const pollen = (today, tomorrow) => ({ POLLEN_TODAY: today, POLLEN_TOMORROW: tomorrow });
   assert.deepEqual(decodeAlerts(packedAlerts(pollen('1', '2-3'), s)),
@@ -584,7 +652,7 @@ test('look-ahead: pollen judges tomorrow\'s DWD band (POLLEN_TOMORROW)', () => {
   assert.deepEqual(decodeAlerts(packedAlerts(pollen('2', '3'), s)),
     [{ kind: 1, level: 1, value: '2' }], 'today wins');
   assert.deepEqual(packedAlerts(pollen('1', '1-2'), s), [], 'tomorrow below warn');
-  assert.deepEqual(packedAlerts(pollen('1', null), s), [], 'DWD has not issued tomorrow');
+  assert.deepEqual(packedAlerts(pollen('1', null), s), [], 'no band for tomorrow yet');
   assert.deepEqual(packedAlerts(pollen(null, 'n/a'), s), [], 'no known band');
   assert.deepEqual(decodeAlerts(packedAlerts(pollen('1', '0'), Object.assign({
     threshPollenWarn: '0', threshPollenDanger: '0' }, s))), [{ kind: 1, level: 2, value: '1' }],

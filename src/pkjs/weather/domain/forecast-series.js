@@ -17,6 +17,8 @@ var graphStyleWire = require('../../forecast-graphs/domain/graph-style-wire.js')
 // Whether the watch draws a reading only some screens draw (UV among them), and whether a slot
 // or a placed alert shows a metric: the one rule the fetch and the settings page share.
 var drawnReadings = require('./drawn-readings.js');
+// Today's high and low's code (TEMP_RANGE), which keeps a day record like the day-max kinds.
+var dayPeaks = require('./day-peaks.js');
 
 /**
  * Quantize a permille value (0..1000) to a 0..250 byte for the wire.
@@ -589,14 +591,15 @@ function applyForecastSeries(payload, settings, watchInfo) {
     }
     payload.TEMP_TREND_UINT8 = tempTrendToBytes(rawTemps, tempBand || undefined).bytes;
     var series = buildForecastSeries(raw, settings);
+    // This file's own inputs go once read; none is the status bake's.
     delete payload.TEMP_RAW_TREND; // transient PKJS-only; encoded into TEMP_TREND_UINT8 above, never wired
-    delete payload.PRECIP_TREND_UINT8;
-    delete payload.RAIN_TREND_UINT8;
+    delete payload.PRECIP_TREND_UINT8; // transient PKJS-only; the chance, consumed by the rain bars above, never wired
+    delete payload.RAIN_TREND_UINT8;   // transient PKJS-only; the amount, consumed by the rain bars above, never wired
+    delete payload.CLOUD_TREND;       // transient PKJS-only; cloud cover %, consumed by the cloud line above, never wired
+    delete payload.FEELS_TREND;       // transient PKJS-only; consumed by the joint band + feels line above, never wired
     // The status bake's inputs (status-lines.js SOURCE_KEYS: the city, the current values,
     // the day-max kinds' trends and peaks, …) stay: render-payload.js removes them once
     // both this and the bake have read them.
-    delete payload.CLOUD_TREND;       // transient PKJS-only; cloud cover %, consumed by the cloud line above, never wired
-    delete payload.FEELS_TREND;       // transient PKJS-only; consumed by the joint band + feels line above, never wired
     // Values only — the line colours and the fill flag ride the Clay settings
     // message now (CLAY_LINE_STYLE_UINT8), so the weather send carries no styling.
     payload.SECONDARY_LINE_TREND_UINT8 = series.SECONDARY_LINE_TREND_UINT8;
@@ -640,19 +643,24 @@ function metricWanted(settings, code, watchInfo) {
  * The day-max kinds that need the day's peaks: a slot shows one
  * (status-line-catalog's dayMaxInUse), or the kind's alert is placed — an alert judges
  * the highest value left today, whatever any slot shows. The provider keeps a day
- * record and fetches the longer series for these only. Every input is in
- * renderSignature, so switching a slot to Day max or placing an alert forces the
- * refetch that starts its record. No stored settings keep no record.
+ * record and fetches the longer series for these only. And today's high and low
+ * (day-peaks.js TEMP_RANGE) while a slot shows it: its record, with no longer series.
+ * Every input is in renderSignature, so switching a slot to Day max or placing an
+ * alert forces the refetch that starts its record. No stored settings keep no record.
  * @param {Object} settings Clay settings.
  * @param {?Object} [watchInfo] getActiveWatchInfo() result, or null/undefined.
- * @returns {string[]} Codes out of 'uv' | 'wind' | 'gust' | 'aqi'.
+ * @returns {string[]} Codes out of 'uv' | 'wind' | 'gust' | 'aqi', then 'highLow'.
  */
 function dayPeakCodes(settings, watchInfo) {
     if (!settings) { return []; }
     var env = platforms.computeEnv(watchInfo);
-    return statusCatalog.DAY_MAX_KINDS.filter(function (kind) {
+    var codes = statusCatalog.DAY_MAX_KINDS.filter(function (kind) {
         return statusThresholds.alertOn(settings, kind, env) || statusCatalog.dayMaxInUse(settings, kind, env);
     });
+    if (statusCatalog.selectedCodes(settings, env).indexOf(dayPeaks.TEMP_RANGE.code) !== -1) {
+        codes.push(dayPeaks.TEMP_RANGE.code);
+    }
+    return codes;
 }
 
 /**
@@ -684,15 +692,14 @@ function needsFeels(settings, watchInfo) {
 }
 
 /**
- * Whether a DWD status slot selects pollen, or its alert is placed. Pollen is
- * DWD-only and status-only.
+ * Whether a status slot selects pollen, or its alert is placed. Pollen is status-only;
+ * every Provider has it, from the pollen source the Provider reads (pollen-days.js sourceOf).
  * @param {Object} settings Clay settings.
  * @param {?Object} [watchInfo] getActiveWatchInfo() result, or null/undefined.
- * @returns {boolean} True when the effective provider and slot selection (or the
- *     pollen alert) need pollen.
+ * @returns {boolean} True when the slot selection (or the pollen alert) needs pollen.
  */
 function needsPollen(settings, watchInfo) {
-    if (!settings || settings.provider !== 'dwd') { return false; }
+    if (!settings) { return false; }
     return metricWanted(settings, 'pollen', watchInfo);
 }
 

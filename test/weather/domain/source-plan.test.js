@@ -12,7 +12,7 @@ const providerFactory = require('../../../src/pkjs/weather/adapter/provider-fact
 
 const UV_FILL = { provider: sourcePlan.FILL_PROVIDER, ask: 'uv', readings: ['uv'] };
 const GAP_FILL = (readings) => ({ provider: sourcePlan.FILL_PROVIDER, ask: 'readings', readings: readings });
-const ALL_DRAWN = ['dew', 'windDir', 'uv', 'cloud', 'pressure'];
+const ALL_DRAWN = ['humidity', 'dew', 'windDir', 'uv', 'cloud', 'pressure'];
 const BERLIN = { lat: 52.52, lon: 13.405 };
 // Every reading from one provider: what a forecast from it alone brings.
 const allFrom = (provider) => Object.fromEntries(providerReadings.READING_IDS.map((id) => [id, provider]));
@@ -37,7 +37,7 @@ test('a provider the table does not know sends nothing it names, so its drawn UV
   assert.deepEqual(sourcePlan.fillSteps(allFrom('interface'), ['uv']), [UV_FILL]);
 });
 
-test('every reading a provider lacks is drawn-only, and Open-Meteo\'s request for the others brings each but UV', () => {
+test('every reading a provider lacks is drawn-only, and Open-Meteo\'s request for them brings each but UV', () => {
   providerFactory.PROVIDER_IDS.forEach((id) => {
     const lacks = providerReadings.READING_IDS.filter((r) => !providerReadings.serves(id, r));
     assert.deepEqual(lacks.filter((r) => providerReadings.DRAWN_ONLY.indexOf(r) === -1), [], id);
@@ -48,7 +48,8 @@ test('every reading a provider lacks is drawn-only, and Open-Meteo\'s request fo
 });
 
 test('Yandex\'s drawn readings come from one Open-Meteo request; those not drawn are not asked', () => {
-  assert.deepEqual(sourcePlan.fillSteps(allFrom('yandex'), ALL_DRAWN), [GAP_FILL(['dew', 'windDir', 'cloud', 'pressure'])]);
+  assert.deepEqual(sourcePlan.fillSteps(allFrom('yandex'), ALL_DRAWN),
+    [GAP_FILL(['humidity', 'dew', 'windDir', 'cloud', 'pressure'])]);
   assert.deepEqual(sourcePlan.fillSteps(allFrom('yandex'), ['pressure', 'cloud']), [GAP_FILL(['cloud', 'pressure'])],
     'in the table\'s order');
   assert.deepEqual(sourcePlan.fillSteps(allFrom('yandex'), ['uv']), [], 'Yandex sends its own UV');
@@ -75,7 +76,8 @@ const PICKS = { provider: 'metno', keyed: [], lat: BERLIN.lat, lon: BERLIN.lon }
 
 test('each reading has its setting, and the stored picks name only the readings set to a provider', () => {
   assert.deepEqual(providerReadings.READING_IDS.map(sourcePlan.choiceKey), ['weatherSourceCurrentTemp',
-    'weatherSourceCurrentFeels', 'weatherSourceCondition', 'weatherSourceTemperature', 'weatherSourceFeels',
+    'weatherSourceCurrentFeels', 'weatherSourceCondition', 'weatherSourceHumidity', 'weatherSourceTemperature',
+    'weatherSourceFeels',
     'weatherSourceDew', 'weatherSourceRainChance', 'weatherSourceRainAmount', 'weatherSourceWind', 'weatherSourceGust',
     'weatherSourceWindDir', 'weatherSourceUv', 'weatherSourceCloud', 'weatherSourcePressure']);
   assert.deepEqual(sourcePlan.choicesOf({ weatherSourceWind: 'dwd', weatherSourceUv: '', weatherSourceDew: 7 }),
@@ -92,7 +94,37 @@ test('the settings say where the weather comes from: the picks and the stored ke
     { choices: { wind: 'dwd' }, keyed: ['openweathermap'] });
   assert.deepEqual(sourcePlan.sourcesOf(null), { choices: {}, keyed: [] });
   assert.deepEqual(sourcePlan.inputOf({ provider: 'dwd', weatherSourceRainAmount: 'metno' }),
-    { provider: 'dwd', choices: { rainAmount: 'metno' }, keyed: [] }, 'the page\'s input: no place');
+    { provider: 'dwd', model: 'ecmwf_ifs025', choices: { rainAmount: 'metno' }, keyed: [] },
+    'the page\'s input: no place');
+  assert.equal(sourcePlan.inputOf({ provider: 'openmeteo', openMeteoModel: 'chmi_aladin_seamless' }).model,
+    'chmi_aladin_seamless', 'Open-Meteo\'s weather model while it is the Provider');
+});
+
+test('a precipitation amount the Provider\'s weather model leaves out comes from its pick, or from nowhere', () => {
+  const aladin = { provider: 'openmeteo', model: 'chmi_aladin_seamless', keyed: [], choices: {} };
+  assert.equal(sourcePlan.feedsOf(aladin, ALL_DRAWN).rainAmount, 'openmeteo', 'no pick: the Provider\'s, empty');
+  assert.deepEqual(sourcePlan.fillSteps(sourcePlan.feedsOf(aladin, ALL_DRAWN), ALL_DRAWN), [],
+    'no fill brings it');
+  const picked = Object.assign({}, aladin, BERLIN, { choices: { rainAmount: 'dwd' } });
+  assert.equal(sourcePlan.feedsOf(picked, []).rainAmount, 'dwd');
+  assert.deepEqual(partsOf(picked, []), [{ provider: 'dwd', readings: ['rainAmount'] }]);
+  const dwdProvider = { provider: 'dwd', model: 'ecmwf_ifs025', keyed: [], choices: { rainAmount: 'openmeteo' } };
+  assert.equal(sourcePlan.feedsOf(dwdProvider, []).rainAmount, 'openmeteo',
+    'Open-Meteo as a pick answers with the default, which brings one');
+});
+
+test('Yandex\'s humidity now comes from Open-Meteo while a Humidity slot shows it, as DWD\'s UV does', () => {
+  const yandex = { provider: 'yandex', keyed: ['yandex'], choices: {} };
+  assert.equal(sourcePlan.feedsOf(yandex, ['humidity']).humidity, 'yandex', 'no pick: the Provider\'s, filled');
+  assert.deepEqual(sourcePlan.fillSteps(sourcePlan.feedsOf(yandex, ['humidity']), ['humidity']),
+    [GAP_FILL(['humidity'])]);
+  assert.deepEqual(sourcePlan.fillSteps(sourcePlan.feedsOf(yandex, []), []), [], 'no Humidity slot: nothing asked');
+  // A pick is asked for it only while a slot shows it too.
+  const picked = Object.assign({}, yandex, BERLIN, { choices: { humidity: 'metno' } });
+  assert.equal(sourcePlan.feedsOf(picked, ['humidity']).humidity, 'metno');
+  assert.deepEqual(partsOf(picked, ['humidity']), [{ provider: 'metno', readings: ['humidity'] }]);
+  assert.equal(sourcePlan.feedsOf(picked, []).humidity, 'yandex', 'no Humidity slot: its pick is not asked');
+  assert.deepEqual(partsOf(picked, []), []);
 });
 
 test('the settings the sources are read from are every key a read touches', () => {
@@ -154,8 +186,8 @@ test('a fill from a provider whose forecast the refresh holds asks nothing', () 
 
 test('the fills follow each reading\'s own provider', () => {
   const feeds = Object.assign(allFrom('yandex'), { cloud: 'dwd', uv: 'dwd' });
-  assert.deepEqual(sourcePlan.fillSteps(feeds, ALL_DRAWN), [UV_FILL, GAP_FILL(['dew', 'windDir', 'pressure'])],
-    'DWD\'s cloud cover is its own, its UV is filled, and Yandex\'s other gaps');
+  assert.deepEqual(sourcePlan.fillSteps(feeds, ALL_DRAWN), [UV_FILL, GAP_FILL(['humidity', 'dew', 'windDir',
+    'pressure'])], 'DWD\'s cloud cover is its own, its UV is filled, and Yandex\'s other gaps');
 });
 
 // --- the calls a day ------------------------------------------------------------------------
@@ -168,8 +200,8 @@ const ON_PAGE = { provider: 'openmeteo', keyed: [] };
 const page = (over) => Object.assign({}, ON_PAGE, over);
 
 test('a fetch uses a drawn-only reading while the watch draws it, the others always', () => {
-  const always = ['currentTemp', 'currentFeels', 'condition', 'temperature', 'feels', 'rainChance', 'rainAmount', 'wind',
-    'gust'];
+  const always = ['currentTemp', 'currentFeels', 'condition', 'temperature', 'feels', 'rainChance',
+    'rainAmount', 'wind', 'gust'];
   // Every reading picked from Met.no under DWD: a reading in use follows its pick.
   const everyPick = page({ provider: 'dwd', choices: allFrom('metno') });
   const used = (drawn) => {
@@ -178,6 +210,8 @@ test('a fetch uses a drawn-only reading while the watch draws it, the others alw
   };
   assert.deepEqual(used([]), always);
   assert.deepEqual(used(['cloud', 'uv']), always.concat(['uv', 'cloud']));
+  assert.deepEqual(used(['humidity']), ['currentTemp', 'currentFeels', 'condition', 'humidity'].concat(always.slice(3)),
+    'the humidity now while a Humidity slot shows it');
   assert.deepEqual(providerReadings.DRAWN_ONLY, drawnReadings.READING_IDS,
     'the drawn-only readings are the ones drawn-readings.js has a rule for');
 });
@@ -193,6 +227,13 @@ test('a refresh asks the Provider, each part\'s provider and the fill request; t
   { metno: 1, dwd: 2, openmeteo: 2 }, 'one fetch for each provider a reading in use comes from');
   assert.deepEqual(sourcePlan.refreshRequests(page({ provider: 'metno', choices: {} }), ALL_DRAWN),
     sourcePlan.refreshRequests(page({ provider: 'metno' }), ALL_DRAWN), 'no pick anywhere: the provider alone');
+});
+
+test('a weather model without a chance costs Open-Meteo one request more a refresh', () => {
+  assert.deepEqual(sourcePlan.refreshRequests(page({ model: 'jma_seamless' }), ['uv']), { openmeteo: 4 });
+  assert.deepEqual(sourcePlan.refreshRequests(page({ model: 'meteofrance_seamless' }), []), { openmeteo: 3 });
+  assert.deepEqual(sourcePlan.refreshRequests(page({ model: 'chmi_aladin_seamless' }), []), { openmeteo: 2 });
+  assert.deepEqual(sourcePlan.callsPerDay(page({ model: 'jma_seamless' }), [], 15, 0), { openmeteo: 288 });
 });
 
 test('a day is the update interval\'s refreshes outside the Battery saver\'s window', () => {

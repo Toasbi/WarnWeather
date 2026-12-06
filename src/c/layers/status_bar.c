@@ -213,7 +213,7 @@ void status_bar_refresh_all(void) {
 }
 
 #if defined(PBL_HEALTH)
-// Visible = not hidden, as in status_bar_tick_on_demand: status_bar_apply_view wrote the
+// Visible = not hidden, as in status_bar_tick: status_bar_apply_view wrote the
 // flag from the view on screen, a Quick View peek's included.
 uint8_t status_bar_visible_live_health(void) {
     uint8_t kinds = 0;
@@ -235,25 +235,50 @@ void status_bar_refresh_live_health(void) {
 #endif
 
 #if defined(WW_ON_DEMAND)
-// Refresh the visible bars: all of them, or those with On demand items. Visible = not
-// hidden: status_bar_apply_view wrote the flag from the view on screen. refresh_row
-// repaints only on a signature change, so a quiet minute (no rain, or an icon-only rain
-// look) costs the refresh and nothing else.
+// Refresh the visible bars: all of them, or those that tick (status_row_ticks: On demand
+// items that tick, or a countdown). Visible = not hidden: status_bar_apply_view wrote the
+// flag from the view on screen. refresh_row repaints only on a signature change, so a
+// quiet minute (no rain, or an icon-only rain look) costs the refresh and nothing else.
 static void refresh_visible(bool all) {
     for (int i = 0; i < STATUS_BAR_COUNT; i++) {
         StatusBar *b = &s_bars[i];
-        if (b->row && (all || status_row_uses_on_demand(b->row)) && !layer_get_hidden(b->layer)) {
+        if (b->row && (all || status_row_ticks(b->row)) && !layer_get_hidden(b->layer)) {
             refresh_row((StatusBarId) i);
         }
     }
 }
 
-void status_bar_tick_on_demand(void) {
+void status_bar_tick(void) {
     refresh_visible(false);
 }
 
 void status_bar_system_changed(void) {
     refresh_visible(true);
+}
+#endif
+
+#if defined(WW_COUNTDOWNS)
+// Visible = not hidden, as in status_bar_tick, the refresh the countdown clock calls.
+bool status_bar_counts_seconds(void) {
+    for (int i = 0; i < STATUS_BAR_COUNT; i++) {
+        const StatusBar *b = &s_bars[i];
+        if (b->row && !layer_get_hidden(b->layer) && status_row_counts_seconds(b->row)) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
+#if defined(WW_ALERT_FLICK)
+// Visible = not hidden, as in status_bar_counts_seconds.
+uint32_t status_bar_flick_shown(void) {
+    uint32_t shown = 0;
+    for (int i = 0; i < STATUS_BAR_COUNT; i++) {
+        const StatusBar *b = &s_bars[i];
+        if (b->row && !layer_get_hidden(b->layer)) { shown |= status_row_flick_shown(b->row); }
+    }
+    return shown;
 }
 #endif
 

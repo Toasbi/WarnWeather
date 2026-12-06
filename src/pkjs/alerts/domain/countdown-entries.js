@@ -1,0 +1,187 @@
+// src/pkjs/alerts/domain/countdown-entries.js
+//
+// The entries a countdown sends the watch (countdown-wire.js, docs/adr/0010-countdown-alerts-
+// show-by-the-watch-clock.md): for each of its windows (when it shows), one entry for each bar its
+// Show in ticks slots of, the window's from and until, and its text baked from its text card.
+//
+// Its windows come from the entries its last read kept (countdown-reads.js heard), the soonest
+// first, at most WINDOWS, each starting no earlier than the one before ends, so a countdown never
+// fills two slots of a bar at once:
+//   - before  Show when's minutes before the time it counts to, until that time; for one that
+//             shows While it's active (a timer), from since when it is heard. In the hours set
+//             only, for one that shows so (Swiss Trains): the window ends with them.
+//   - on      An event while it's on (Calendar's While it's on, not Hide: countdown-text.js
+//             endOf), from its start to its end: the name and Time left to the end ("Dentist 12'
+//             left") or the End time ("Dentist to 14:30"), as countdown-text.js onCard writes it.
+//   - paused  A timer that is paused: the time left as words, from since when it is heard, held a
+//             quarter hour at a time past two of its checks (HOLD_MS), so it is sent again only
+//             that often, and goes when the phone side no longer checks it.
+//
+// The text: the window's text card and its readings (countdown-text.js cardOf, which the settings
+// page's previews share) baked as a Plugin value slot's (plugin-value-text.js bakePieces), at
+// countdown-text.js TEXT_MAX less the two ELASTIC bytes, and less what Always takes more for the
+// count to until (capOf); its first value of words (a name, never a paused timer's time left)
+// between the ELASTIC bytes, the part the watch shortens where the slot is narrow. Show seconds
+// goes only with a text that counts to until: a paused timer, an End time or a text that counts to
+// nothing else never wakes the watch each second. It prints bold while every value does
+// (status-thresholds.js boldAll), as every other alert.
+//
+// After a flick (docs/adr/0012-big-alerts-answer-a-flick.md) goes with every entry of a big alert
+// (countdown-settings.js isBigAlert), and the window while it's on says so (`on`): the watch names
+// an event by the start both its windows share. Icon goes only with a card that draws an icon, so
+// a card of text alone keeps its text after a flick rather than shrinking to nothing (flickOf).
+//
+// Pure. ES5 (PKJS).
+
+var reads = require('./countdown-reads.js');
+var wire = require('./countdown-wire.js');
+var countdownSettings = require('./countdown-settings.js');
+var countdownText = require('./countdown-text.js');
+var pluginText = require('../../status-bars/domain/plugin-value-text.js');
+var pluginValues = require('../../status-bars/domain/plugin-values.js');
+var statusThresholds = require('./status-thresholds.js');
+
+var SECOND_MS = 1000;
+var MINUTE_MS = 60 * SECOND_MS;
+
+/** The most windows a countdown sends. */
+var WINDOWS = 2;
+
+/** A paused timer's window grows by this much at a time. */
+var HOLD_MS = 15 * MINUTE_MS;
+
+var ELASTIC_CHAR = String.fromCharCode(wire.ELASTIC);
+
+/**
+ * @param {Object} countdown A countdown.
+ * @returns {number} The bytes its text is fit to (countdown-text.js capOf, by its Show seconds).
+ */
+function capOf(countdown) {
+    return countdownText.capOf(countdown.seconds);
+}
+
+/**
+ * @param {Object} countdown A countdown (its Check interval).
+ * @param {number} at When its last read was heard.
+ * @returns {number} Until when a paused timer shows: past two of its checks, to the next HOLD_MS.
+ */
+function holdUntil(countdown, at) {
+    return (Math.floor((at + 2 * countdown.every * SECOND_MS) / HOLD_MS) + 1) * HOLD_MS;
+}
+
+/**
+ * @param {Object} countdown A countdown.
+ * @param {Object} item One of its entries kept (countdown-reads.js heard).
+ * @param {number} at When it was heard.
+ * @returns {Array<{from: number, until: number, part: string}>} The windows it shows in, in order.
+ */
+function partsOf(countdown, item, at) {
+    var out;
+    var end;
+    if (item.to === null) { return [{ from: item.since, until: holdUntil(countdown, at), part: 'paused' }]; }
+    out = [{ from: reads.showsFrom(countdown, item), until: item.to, part: 'before' }];
+    end = countdownText.endOf(countdown, item);
+    if (end !== null) { out.push({ from: item.to, until: end, part: 'on' }); }
+    return out;
+}
+
+/**
+ * @param {Object} countdown A countdown that shows only in its hours.
+ * @param {number} from A window's start. @param {number} until Its end.
+ * @returns {?{from: number, until: number}} The part of it in the countdown's hours: from the
+ *   first instant in them, to the end of their range; null for none.
+ */
+function inItsHours(countdown, from, until) {
+    var start = reads.nextInHours(countdown, from);
+    var end = start === null || start >= until ? null : reads.hoursEndAt(countdown, start);
+    return end === null ? null : { from: start, until: Math.min(until, end) };
+}
+
+/**
+ * A countdown's windows (the header).
+ * @param {Object} countdown A countdown.
+ * @param {?Object} value Its value kept (countdown-reads.js valueOf), or null.
+ * @returns {Array<{from: number, until: number, part: string, item: Object}>} At most WINDOWS, in
+ *   order, none starting before the one before it ends; none for no value.
+ */
+function windowsOf(countdown, value) {
+    var out = [];
+    var last = -Infinity;
+    (value ? value.items : []).forEach(function (item) {
+        partsOf(countdown, item, value.at).forEach(function (part) {
+            var from = Math.max(part.from, last);
+            var span = countdown.kind.show === 'hours' ? inItsHours(countdown, from, part.until)
+                : { from: from, until: part.until };
+            if (!span || span.from >= span.until || out.length >= WINDOWS) { return; }
+            out.push({ from: span.from, until: span.until, part: part.part, item: item });
+            last = span.until;
+        });
+    });
+    return out;
+}
+
+/**
+ * @param {Array<Object>} pieces A text's pieces as fit (plugin-value-text.js bakePieces).
+ * @param {number} name The place of the value that is its name (countdown-text.js cardOf), or -1.
+ * @returns {string} The text, the name's first piece between the ELASTIC bytes.
+ */
+function joinWithName(pieces, name) {
+    var named = false;
+    return pieces.map(function (piece) {
+        if (named || piece.at !== name || name === -1 || !piece.text) { return piece.text; }
+        named = true;
+        return ELASTIC_CHAR + piece.text + ELASTIC_CHAR;
+    }).join('');
+}
+
+/**
+ * @param {Object} slot The card a window shows (cardOf): its Look and icon.
+ * @param {boolean} paused Whether the window is its paused part.
+ * @returns {number} The icon it draws (plugin-values.js iconId): the card's, one that turns on
+ *   while the countdown runs and off while it is paused (the Stopwatch, the paused stopwatch).
+ */
+function windowIcon(slot, paused) {
+    return pluginValues.iconId(slot, { state: !paused });
+}
+
+/**
+ * The entries a countdown sends (the header), all of its windows, ended or not: the source sends
+ * those still to come (countdown-source.js entries).
+ * @param {Object} countdown A countdown (countdown-settings.js Countdown).
+ * @param {?Object} value Its value kept (countdown-reads.js valueOf), or null.
+ * @param {?Object} settings Settings: the clock's format, and whether every value prints bold.
+ * @param {number} nowMs The instant the texts are baked for.
+ * @returns {Array<Object>} The entries (countdown-wire.js entryBytes), each window's in its bars'
+ *   order, the windows in time order.
+ */
+function entriesOf(countdown, value, settings, nowMs) {
+    var out = [];
+    var bold = statusThresholds.boldAll(settings);
+    var flick = countdownSettings.flickOf(countdown);
+    windowsOf(countdown, value).forEach(function (w) {
+        var card = countdownText.cardOf(countdown, countdown.text, w.item, w.part);
+        var baked = pluginText.bakePieces(card.slot, card.readings, capOf(countdown), settings, nowMs);
+        var text = joinWithName(baked.pieces, card.name);
+        var from = Math.floor(w.from / SECOND_MS);
+        var until = Math.floor(w.until / SECOND_MS);
+        var mark = pluginText.momentMark(until * SECOND_MS);
+        var counts = mark !== null && text.indexOf(mark) !== -1;
+        var icon = windowIcon(card.slot, w.part === 'paused');
+        countdown.showIn.forEach(function (one) {
+            if (!one.slots.length) { return; }
+            out.push({ bar: one.bar, slots: one.slots.slice(), replace: countdown.replace,
+                seconds: counts ? countdown.seconds : 'never', bold: bold, on: w.part === 'on',
+                flick: flick, icon: icon, from: from, until: until, text: text });
+        });
+    });
+    return out;
+}
+
+module.exports = {
+    WINDOWS: WINDOWS,
+    HOLD_MS: HOLD_MS,
+    capOf: capOf,
+    holdUntil: holdUntil,
+    windowsOf: windowsOf,
+    entriesOf: entriesOf
+};

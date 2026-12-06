@@ -10,6 +10,19 @@
 // ingest BEFORE the app that sends a new field ships. Removing a field is safe in either
 // order: the strip step drops what older apps still send, and every field is optional.
 //
+// From 3.5.0, a feature's own settings go out only while a bar the watch is sent shows the
+// feature (status-lines.js sendsItem, sendsOnDemandItem and wantedPluginValues; shownCountdowns
+// below), so an install that doesn't use it sends none of them and the header stays small. A
+// field of its own says whether the feature is used (pluginValue, countdowns, the status slots'
+// fields, the onDemand code). Whether the Pebble app runs plugins is not known here, so a Plugin
+// value or a countdown reports while a bar shows it, even where the Pebble app runs none. The
+// fields from before 3.5.0 report whether shown or not, as they always have, so the series the
+// dashboard already draws keep their meaning.
+//
+// One field is no setting: warnings, how many warnings of each kind the settings page would list
+// now (warningsCode), from the list the caller hands over (telemetry.js, from warnings-store.js
+// listNow). Kinds and counts only.
+//
 // A field earns its place by telling watches apart. Settings that read the same on every
 // 2.6 watch were dropped (the UV and temperature pairs' presentation, the AQI slot's
 // mode, the wind slot's direction, three Show unit toggles, the six Draw from / Bars
@@ -19,8 +32,17 @@
 // unitEnabled — a Show unit toggle, read like the bake prints the slot.
 var slotText = require('../../status-bars/domain/slot-text.js');
 var batteryDays = require('../../status-bars/domain/battery-days.js');
-// wantsPluginValue: whether the Plugin value slot is shown with a source picked.
+// wantedPluginValues: the values the Plugin value slots shown read.
 var statusLines = require('../../status-bars/domain/status-lines.js');
+// SUN_SHOWS: the Shows a Sunrise/sunset slot can hold, in its row's order.
+var catalog = require('../../status-bars/domain/status-line-catalog.js');
+// LOOKS, lookOf, drawsIcon, ICON_FORMS, iconName: the Looks those slots take and the icons they
+// draw.
+var pluginValues = require('../../status-bars/domain/plugin-values.js');
+// sourceOfValue, pluginOf: the values those slots read, and the plugins they read them from.
+var pluginValueSlots = require('../../status-bars/domain/plugin-value-slots.js');
+// FORMATS: the format codes a value keeps.
+var valueFormat = require('../../status-bars/domain/value-format.js');
 var platforms = require('../../config-ui/lib/platform.js');
 var color = require('../../lib/color.js');
 // renderContextFor / graphColorKey / graphColorIsDefault — the module that resolves the
@@ -46,9 +68,36 @@ var graphStyles = require('../../forecast-graphs/domain/graph-styles.js');
 var weatherTabModel = require('../../weather/domain/weather-tab-model.js');
 // The reading picks (Setup › Data sources): their setting keys and stored values.
 var sourcePlan = require('../../weather/domain/source-plan.js');
+// Open-Meteo's weather model, while it is the Provider (openMeteoModel below).
+var openMeteoModels = require('../../weather/domain/open-meteo-models.js');
+// countdownsOf / wanted — the countdown alerts the user keeps, and those the phone reads and
+// sends (on, with a slot ticked), read as the phone reads them; SECONDS — Show seconds' values.
+var countdownSettings = require('../../alerts/domain/countdown-settings.js');
+// OWN_CALENDAR and CHECKS — the Pebble app's own calendar, the one kind reported, and Check
+// when's modes.
+var countdownPlugins = require('../../alerts/domain/countdown-plugins.js');
+// FLICKS — After a flick's values, in its row's order (docs/adr/0012-big-alerts-answer-a-flick.md).
+var countdownWire = require('../../alerts/domain/countdown-wire.js');
 
-// The Show unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has three more:
-// pressure, rain countdown and dew point read the same on every 2.6 watch).
+// The format codes a Plugin value keeps but Auto (''), each once, in value-format.js FORMATS'
+// order (a time's 'd' and a day's are one code): this app's own choices.
+var PLUGIN_VALUE_FORMATS = Object.keys(valueFormat.FORMATS).reduce(function (codes, shape) {
+    return codes.concat(valueFormat.FORMATS[shape].filter(function (code) {
+        return code !== '' && codes.indexOf(code) === -1;
+    }));
+}, []);
+
+// Show seconds' values but Never, in the row's order (countdown-settings.js SECONDS): the ones
+// that count in seconds, this app's own words.
+var COUNTDOWN_SECONDS = Object.keys(countdownSettings.SECONDS).map(function (code) {
+    return countdownSettings.SECONDS[code];
+}).filter(function (seconds) {
+    return seconds !== 'never';
+});
+
+// The Show unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has four more:
+// pressure, rain countdown and dew point read the same on every 2.6 watch, and Today's high and
+// low's is the Pebble Time 2's alone).
 var REPORTED_UNIT_TOGGLES = ['windSlotUnit', 'gustSlotUnit', 'tempSlotUnit'];
 
 // radarProvider while Setup's Rain radar is Off: the value apps before 1.10 stored for an
@@ -214,6 +263,68 @@ function weatherTabPlaces(safe) {
     return count;
 }
 
+// The letter of each kind of warning in the warnings field (warningsCode), in the order of the
+// kinds in notices/domain/warning-texts.js KINDS. Never changed or reused, since the dashboard reads
+// them: a new kind takes a letter of its own.
+var WARNING_LETTERS = [
+    ['location', 'l'], ['coverage', 'c'], ['noAnswer', 'n'], ['rateLimit', 'r'], ['auth', 'a'],
+    ['keyMissing', 'k'], ['keyRejected', 'j'], ['placeNotFound', 'p'], ['pluginsOff', 'o'],
+    ['pluginGone', 'g'], ['itemGone', 'i'], ['pluginRefused', 'f'], ['countdownGone', 'd'],
+    ['countdownPermission', 'w'], ['notifications', 's']
+];
+
+/**
+ * The warnings field: how many warnings of each kind the settings page lists now, the hidden ones
+ * aside. Each kind with one is its letter (WARNING_LETTERS), in their order, followed by how many
+ * where that is more than one: 'lg3' is a location warning and three of a plugin gone. Kinds and
+ * counts only, never a warning's slot, plugin, entry, key or place. At most one character a
+ * warning, so never longer than the page's list (warnings.js MAX_SHOWN).
+ * @param {*} list The warnings the page would list now (warnings-store.js listNow), each with its
+ *   kind and, where the user hid it, hidden; null where the phone can't tell them.
+ * @returns {(string|undefined)} '' for none; undefined without a list.
+ */
+function warningsCode(list) {
+    var counts = {};
+    if (!Array.isArray(list)) { return undefined; }
+    list.forEach(function (warning) {
+        if (warning && typeof warning.kind === 'string' && warning.hidden !== true) {
+            counts[warning.kind] = (Object.prototype.hasOwnProperty.call(counts, warning.kind)
+                ? counts[warning.kind] : 0) + 1;
+        }
+    });
+    return WARNING_LETTERS.map(function (pair) {
+        var count = Object.prototype.hasOwnProperty.call(counts, pair[0]) ? counts[pair[0]] : 0;
+        return count === 0 ? '' : pair[1] + (count > 1 ? String(count) : '');
+    }).join('');
+}
+
+// The most a batch's settings header may weigh, as JSON.stringify measures it: the ingest's own
+// MAX_SETTINGS_BYTES (supabase/functions/telemetry-ingest/handler.ts). The ingest writes the header
+// into every row of the batch, and answers a batch over it with a 413 that nothing retries, so the
+// fetches the batch reports would be lost.
+var MAX_SETTINGS_BYTES = 4096;
+
+/**
+ * Fit a snapshot under MAX_SETTINGS_BYTES. Past it, its text fields go, the longest first, until it
+ * fits, and settingsTrimmed says some went: an install whose settings outgrow the cap still
+ * reports its fetches. The heaviest realistic header fits whole
+ * (test/telemetry/adapter/telemetry.test.js), so this is for what no test foresaw.
+ * @param {Object} snapshot A settings snapshot (buildSettingsSnapshot). Changed in place: a field
+ *   that goes is set to undefined, so its key stays.
+ * @returns {Object} The same snapshot.
+ */
+function fitHeader(snapshot) {
+    var texts;
+    if (JSON.stringify(snapshot).length <= MAX_SETTINGS_BYTES) { return snapshot; }
+    snapshot.settingsTrimmed = true;
+    texts = Object.keys(snapshot).filter(function (key) { return typeof snapshot[key] === 'string'; })
+        .sort(function (a, b) { return snapshot[b].length - snapshot[a].length || (a < b ? -1 : 1); });
+    for (var i = 0; i < texts.length && JSON.stringify(snapshot).length > MAX_SETTINGS_BYTES; i++) {
+        snapshot[texts[i]] = undefined;
+    }
+    return snapshot;
+}
+
 /**
  * The reading picks as telemetry reports them: 'reading:provider' for each reading set to
  * a provider of its own, comma separated in the readings' order.
@@ -226,6 +337,158 @@ function weatherSourcesOf(settings) {
 }
 
 /**
+ * @param {string[]} choices A row's choices, in its order.
+ * @param {string[]} taken The choices slots take.
+ * @returns {string} Those taken, each once, in the row's order, joined by commas ('' for none):
+ *   this app's own choices, never a text of the user's.
+ */
+function takenInOrder(choices, taken) {
+    return choices.filter(function (name) { return taken.indexOf(name) !== -1; }).join(',');
+}
+
+/**
+ * @param {Object} settings Settings.
+ * @param {Array<{slotKey: string}>} reads The values the slots that hold values read
+ *   (status-lines.js wantedPluginValues).
+ * @returns {Array<{pick: Object}>} Each Plugin value slot that reads one, once, with its Look, icon
+ *   and slot text (plugin-value-slots.js slotOf), in the reads' order. Not an app slot's
+ *   (app-slots.js), whose slot code says it is used.
+ */
+function readingSlots(settings, reads) {
+    var keys = [];
+    reads.forEach(function (read) {
+        if (settings[read.slotKey] === 'pluginValue' && keys.indexOf(read.slotKey) === -1) { keys.push(read.slotKey); }
+    });
+    return keys.map(function (slotKey) { return { pick: pluginValueSlots.slotOf(settings, slotKey) }; });
+}
+
+/**
+ * @param {{text: string, look: *}} slot A Plugin value slot (plugin-value-slots.js slotOf).
+ * @returns {boolean} Whether it prints words of the user's: its Look prints its slot text
+ *   (plugin-values.js printsText), which holds more than blanks between its values.
+ */
+function hasOwnWords(slot) {
+    return pluginValues.printsText(slot) && pluginValueSlots.piecesOf(slot.text).some(function (piece) {
+        return typeof piece.words === 'string' && piece.words.trim() !== '';
+    });
+}
+
+/**
+ * The Looks Plugin value slots take (each slot's Look row: plugin-values.js lookOf).
+ * @param {Array<{pick: Object}>} slots The slots (readingSlots).
+ * @returns {string} takenInOrder's.
+ */
+function pluginValueLooks(slots) {
+    return takenInOrder(pluginValues.LOOKS, slots.map(function (slot) { return pluginValues.lookOf(slot.pick); }));
+}
+
+/**
+ * The icons Plugin value slots draw (each slot's Icon row: plugin-values.js iconName), in the
+ * Looks with one: a slot in the Text look draws none.
+ * @param {Array<{pick: Object}>} slots The slots (readingSlots).
+ * @returns {string} takenInOrder's.
+ */
+function pluginValueIcons(slots) {
+    var drawn = slots.filter(function (slot) { return pluginValues.drawsIcon(slot.pick); });
+    return takenInOrder(Object.keys(pluginValues.ICON_FORMS),
+        drawn.map(function (slot) { return pluginValues.iconName(slot.pick); }));
+}
+
+/**
+ * The values Plugin value slots read: each well-formed one with a source, as the bake reads them
+ * (status-lines.js readsOfSlot).
+ * @param {Array<{pick: Object}>} slots The slots (readingSlots).
+ * @returns {Array<Object>} Their values (plugin-value-slots.js SlotValue), in the slots' order.
+ */
+function readValues(slots) {
+    return slots.reduce(function (values, slot) {
+        return values.concat(slot.pick.values.filter(function (value) {
+            return Boolean(pluginValueSlots.sourceOfValue(value));
+        }));
+    }, []);
+}
+
+/**
+ * @param {Array<Object>} values Values the slots read (readValues).
+ * @returns {number} How many plugins they are read from (plugin-value-slots.js pluginOf): the
+ *   user's complications all from one, the Complications entry, as its Updates row counts them.
+ */
+function pluginCount(values) {
+    var plugins = [];
+    values.forEach(function (value) {
+        var plugin = pluginValueSlots.pluginOf(value).toLowerCase();
+        if (plugins.indexOf(plugin) === -1) { plugins.push(plugin); }
+    });
+    return plugins.length;
+}
+
+/**
+ * The countdown alerts the watch is sent, on a watch that shows them: each the user keeps that is
+ * on with a slot ticked (countdown-settings.js wanted), as the phone reads them
+ * (countdown-source.js wanted). The settings alone, whatever the Pebble app can read.
+ * @param {Object} settings Settings.
+ * @param {{countdowns: boolean}} env What the watch can show (platform.js computeEnv).
+ * @returns {?Array<Object>} The countdowns (countdown-settings.js Countdown), in the Alerts tab's
+ *   order; null on a watch that shows none.
+ */
+function shownCountdowns(settings, env) {
+    return env.countdowns ? countdownSettings.countdownsOf(settings).filter(countdownSettings.wanted) : null;
+}
+
+/**
+ * @param {Object} countdown A countdown.
+ * @returns {boolean} Whether it is the Calendar countdown: the Pebble app's own calendar, which
+ *   names no other app.
+ */
+function isOwnCalendar(countdown) {
+    return countdown.kind.plugin === countdownPlugins.OWN_CALENDAR;
+}
+
+/**
+ * The Looks the countdowns take (each text card's Look row: plugin-values.js lookOf).
+ * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
+ * @returns {string} takenInOrder's.
+ */
+function countdownLooks(countdowns) {
+    return takenInOrder(pluginValues.LOOKS, countdowns.map(function (countdown) {
+        return pluginValues.lookOf(countdown.text);
+    }));
+}
+
+/**
+ * The Show seconds the countdowns count in seconds with (COUNTDOWN_SECONDS: all but Never).
+ * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
+ * @returns {string} takenInOrder's.
+ */
+function countdownSeconds(countdowns) {
+    return takenInOrder(COUNTDOWN_SECONDS, countdowns.map(function (countdown) { return countdown.seconds; }));
+}
+
+/**
+ * The After a flick the countdowns that are big alerts take, each once, as the watch gets it
+ * (countdown-settings.js flickOf): Keep for Icon on a card that draws no icon.
+ * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
+ * @returns {(string|undefined)} takenInOrder's; undefined while none is a big alert.
+ */
+function countdownFlicks(countdowns) {
+    var flicks = countdowns.map(function (countdown) { return countdownSettings.flickOf(countdown); })
+        .filter(function (flick) { return flick !== null; });
+    return flicks.length ? takenInOrder(Object.keys(countdownWire.FLICKS), flicks) : undefined;
+}
+
+/**
+ * The Check when the countdowns that have one take (countdown-plugins.js CHECKS): not the
+ * timers', which always check by themselves, nor the Calendar's, which the Pebble app pushes.
+ * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
+ * @returns {string} takenInOrder's.
+ */
+function countdownChecks(countdowns) {
+    return takenInOrder(countdownPlugins.CHECKS, countdowns.filter(function (countdown) {
+        return countdown.kind.updates;
+    }).map(function (countdown) { return countdown.check; }));
+}
+
+/**
  * Build a compact, allowlisted settings snapshot for telemetry.
  *
  * @param {Object} settings Clay settings object.
@@ -234,9 +497,12 @@ function weatherSourcesOf(settings) {
  *   does (line-style.renderContextFor: the theme fold and the colour-display check).
  *   Absent = an unknown watch, which answers like basalt: colour, no LED.
  * @param {number} nowMs Reference time for the Weather tab's seen age (the caller's clock).
+ * @param {?Array<Object>} [warnings] The warnings the settings page would list now
+ *   (warnings-store.js listNow), which the warnings field counts by kind; absent where the phone
+ *   can't tell them, and the field with it.
  * @returns {Object} Telemetry-safe settings snapshot.
  */
-function buildSettingsSnapshot(settings, watchInfo, nowMs) {
+function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     var safe = settings || {};
     var now = nowMs;
     // What this watch can show (the config page's own facts): no On demand on aplite.
@@ -248,9 +514,37 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
     // radio (every other watch keeps its screens as a custom layout, the customView fields
     // below). Elsewhere these three are leftovers, or a constant 'custom'.
     var isAplite = env.platform === 'aplite';
+    // The Plugin value slots a bar the watch is sent shows with a value read
+    // (status-lines.js wantedPluginValues), on every watch but aplite, which has no such slot.
+    var pluginSlots = isAplite ? null : readingSlots(safe, statusLines.wantedPluginValues(safe, watchInfo));
+    // 3.5.0's features report their own settings only while a bar the watch is sent shows them
+    // (the LOCKSTEP header).
+    var pluginShown = Boolean(pluginSlots && pluginSlots.length);
+    var pluginRead = pluginShown ? readValues(pluginSlots) : null;
+    // The countdown alerts the watch is sent, on a watch that shows them (platform.js
+    // isCountdownPlatform: emery for now); null on every other.
+    var countdowns = shownCountdowns(safe, env);
+    var countdownsShown = Boolean(countdowns && countdowns.length);
+    // The rain alert's After a flick, while a bar the watch is sent shows the rain alert in its
+    // Text look, the one that answers a flick, on a watch whose big alerts answer one (platform.js
+    // env.alertFlick: emery).
+    var rainAlert = statusThresholds.rainAlert(safe);
+    var rainFlick = env.alertFlick && rainAlert.flick !== null && statusLines.sendsOnDemandItem(safe, env, 'rain')
+        ? rainAlert.flick : undefined;
+    // The After a flick of the countdowns that are big alerts, on a watch whose big alerts answer a
+    // flick; undefined while none is one.
+    var countdownFlick = countdownsShown && env.alertFlick ? countdownFlicks(countdowns) : undefined;
+    // Double flick to dismiss off (status-thresholds.js flickDismisses) while the watch is sent a big
+    // alert, the one time the switch changes something: one of the two After a flick fields is there.
+    var dismissOff = (rainFlick !== undefined || countdownFlick !== undefined)
+        && !statusThresholds.flickDismisses(safe);
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
     var onDemandCode = onDemand.telemetryCode(safe, env);
+    var moonItem = statusLines.sendsOnDemandItem(safe, env, 'moon') ? onDemand.moonItem(safe) : null;
+    var moonSlotShown = statusLines.sendsItem(safe, env, 'moon');
+    // The Sunrise/sunset slots the watch is sent, each with its own Shows; aplite has no Shows.
+    var sunSlots = isAplite ? [] : statusLines.sentSlotsShowing(safe, env, 'sun');
     // Custom-layout usage: the three packed CLAY_VIEW values fully describe what a
     // custom user built (elements, seats, order, clock/strip omissions) in 3 ints.
     // null (-> absent fields) unless custom is active, so preset rows stay unchanged.
@@ -312,16 +606,21 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // The reading picks, the readings set to a provider of their own, in the table's
         // order ('uv:openmeteo,wind:dwd'); '' with none.
         weatherSources: weatherSourcesOf(safe),
+        // Open-Meteo's weather model (Setup › Data sources › Weather › Model), the one the fetch
+        // answers with ('ecmwf_ifs025' for a stored id the table no longer holds); none while
+        // another provider is the Provider, which every event names.
+        openMeteoModel: safe.provider === openMeteoModels.PROVIDER ? openMeteoModels.modelOf(safe) : undefined,
         windUnits: safe.windUnits,
         distanceUnits: safe.distanceUnits,
         gustSlotDirection: Boolean(safe.gustSlotDirection),
-        // The one per-kind Bold mode in the snapshot. The phone-battery slot is
-        // Android-only (its reading comes from a host API that exists nowhere else),
-        // so how the handful of phones that can have it configure it is worth seeing;
-        // the other bold modes stay out. Passed through raw like tempSlotDisplay --
-        // an unseeded install reports undefined, which the column reads as "default".
-        threshPhoneBatteryBoldMode: safe.threshPhoneBatteryBoldMode,
-        threshConditionBoldMode: safe.threshConditionBoldMode,
+        // Bold values (Watchface › Screens): every value the status bars and the alerts
+        // print shows in bold, and the forecast graph's high and low (true), or only a value at
+        // its warn or danger level (false, the default), read as the phone packs it
+        // (status-thresholds.js boldAll, forecast-axis.js numbersBold). It took the place
+        // of the two Bold rows the snapshot reported (the phone battery's and the weather
+        // condition's), which the ingest still takes from older apps. Absent on aplite, which
+        // bolds no value. Lockstep with handler.ts -- deploy it first.
+        statusBoldAll: isAplite ? undefined : statusThresholds.boldAll(safe),
         dayNightShading: !!safe.dayNightShading,
         healthMode: safe.healthMode || 'off',
         fetchIntervalMin: toIntOrUndefined(safe.fetchIntervalMin),
@@ -332,7 +631,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // reports 'text'. Both are z.string() in the ingest schema, never an enum, so
         // a new alert kind or look cannot 400 an old ingest's batch.
         alerts: alertsReport(safe, env),
-        rainAlertDisplay: statusThresholds.rainAlert(safe).look,
+        rainAlertDisplay: rainAlert.look,
         // The warn box per paired kind (see warnLooksReport). The platform decides the
         // default, and an unknown watch reads as colour, as for the colours.
         warnLooks: warnLooksReport(safe, env.color),
@@ -375,24 +674,58 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // aplite only (isAplite above): its quiet-time icon and low-battery-only toggles.
         showQt: isAplite ? Boolean(safe.showQt) : undefined,
         batteryLowOnly: isAplite ? Boolean(safe.batteryLowOnly) : undefined,
-        // On demand: 40 letters, the ten items of each bar (top, forecast, radar, health)
-        // in the On demand order — L/R ticked on a side of a bar that shows, l/r
-        // ticked on a bar the layout leaves out, '-' not ticked.
+        // On demand: 40 letters, the first ten items of each bar (top, forecast, radar, health)
+        // in the On demand order — L/R ticked on a side of a bar that shows, l/r ticked on a bar
+        // the layout leaves out, '-' not ticked. The dashboard reads the code only at that length.
         // Absent on a known aplite, which has no On demand: showQt and batteryLowOnly
         // above are what aplite reads, and only aplite reports them.
         onDemand: onDemandCode,
+        // The items On demand gained after those ten, the Moon phase for now, each with its four
+        // bars in the onDemand code's letters (on-demand.js telemetryMoreCode). Absent while none
+        // of them is ticked, and where onDemand is. Lockstep with handler.ts -- deploy it first.
+        onDemandMore: onDemand.telemetryMoreCode(safe, env),
         // The Rain alert dialog's "Replaces the slot" (true, the default, takes the place of
         // the slot on its side; false sits beside it), read like the thresholds blob packs it
         // (status-thresholds.js rainAlert). Absent where onDemand is: aplite has no On
         // demand. Lockstep with handler.ts -- deploy it first.
         rainReplacesSlot: onDemandCode === undefined ? undefined
-            : statusThresholds.rainAlert(safe).replacesSlot,
+            : rainAlert.replacesSlot,
+        // The rain alert's After a flick ('keep' or 'icon', docs/adr/0012-big-alerts-answer-a-
+        // flick.md), read like the Clay message packs it (status-thresholds.js rainAlert), while
+        // a bar shows it in its Text look on emery (rainFlick above). Lockstep with handler.ts --
+        // deploy it first.
+        rainAlertFlick: rainFlick,
+        // The On demand Moon phase item's Show ('always', 'full', 'new', 'both'), Days ('today',
+        // 'tomorrow') and Tomorrow's mark (an on-demand.js NEXT_DAY_MARKS key), read as the bake
+        // reads them (on-demand.js moonItem), while a bar the watch is sent shows the item
+        // (status-lines.js sendsOnDemandItem); onDemandMore says where it is ticked. Absent where
+        // onDemand is.
+        // Lockstep with handler.ts -- deploy it first.
+        moonItemShow: moonItem ? moonItem.show : undefined,
+        moonItemDays: moonItem ? moonItem.days : undefined,
+        moonItemNextDayMark: moonItem ? moonItem.mark : undefined,
         // The weather condition slot's Look ('both' icon and text, 'text', 'icon'; absent or
         // junk reads 'both'), on the watches that draw its glyph: aplite prints text whatever
         // is stored. Lockstep with handler.ts -- deploy it first.
         conditionSlotLook: isAplite ? undefined : slotText.conditionLook(safe),
         conditionSlotName: isAplite ? undefined : slotText.conditionName(safe),
         citySlotIcon: isAplite ? undefined : slotText.cityIcon(safe),
+        // The Moon phase slot's Look ('both', 'text', 'icon'), what its text shows ('phase',
+        // 'lit', 'full': the day of the next full moon) and the phase's Name ('short', 'full'),
+        // read as the bake reads them (slot-text.js moonLook, moonShows, moonName), while a bar
+        // the watch is sent shows the slot (moonSlotShown), which the status slots' fields name.
+        // Absent on aplite, which has no such slot. Lockstep with handler.ts -- deploy it first.
+        moonSlotLook: moonSlotShown ? slotText.moonLook(safe) : undefined,
+        moonSlotShows: moonSlotShown ? slotText.moonShows(safe) : undefined,
+        moonSlotName: moonSlotShown ? slotText.moonName(safe) : undefined,
+        // The Shows the Sunrise/sunset slots take ('sun' the forecast's sunrise and sunset, the
+        // default, 'twilight' the dawn and dusk, 'both' all four in turn), each once, in the row's
+        // order, read as the bake reads each slot's (slot-text.js sunShows), while a bar the watch
+        // is sent shows the slot. Absent on aplite, which has no Shows. Lockstep with handler.ts --
+        // deploy it first.
+        sunSlotShows: sunSlots.length ? takenInOrder(catalog.SUN_SHOWS, sunSlots.map(function (slotKey) {
+            return slotText.sunShows(safe, slotKey, env);
+        })) : undefined,
         // The watch battery's Look ('icon' the drawn battery, 'text', 'both' the battery and
         // its text) and what its text shows ('percent', 'days' left from another app's
         // estimate, 'both'). Absent on
@@ -400,12 +733,50 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // is each slot's own and not reported.) Lockstep with handler.ts -- deploy it first.
         batterySlotLook: isAplite ? undefined : slotText.batteryLook(safe),
         batterySlotDisplay: isAplite ? undefined : batteryDays.display(safe),
-        // The Plugin value slot: whether a bar the watch is sent shows it with a source picked
-        // (status-lines.js wantsPluginValue). The settings alone, as with the days left: true too
-        // on a Pebble app that cannot read plugins, which draws no such slot. A yes or no alone:
-        // the plugin and what it serves are another app's and never leave the phone. Absent on
-        // aplite, which has no such slot. Lockstep with handler.ts -- deploy it first.
-        pluginValue: isAplite ? undefined : statusLines.wantsPluginValue(safe, watchInfo),
+        // The Plugin value slots: whether a bar the watch is sent shows one with a source picked
+        // (pluginSlots), how many do, their Looks, the icons they draw and whether one prints
+        // words of the user's in its slot text (hasOwnWords). Then how many values they read
+        // (pluginRead), from how many plugins (pluginCount) and the formats those keep but Auto
+        // (PLUGIN_VALUE_FORMATS). The settings alone, as with the days left, whatever value was
+        // read: counted too on a Pebble app that cannot read plugins, which draws no such slot.
+        // Counts and this app's own codes only: never a plugin, a value, its path, an entry or a
+        // name, which are another app's and never leave the phone, and never the words, which
+        // are free text. Absent on aplite, which has no such slot, and all but pluginValue while
+        // no slot shows one (pluginShown).
+        // Lockstep with handler.ts -- deploy it first.
+        pluginValue: pluginSlots ? pluginShown : undefined,
+        pluginValueSlots: pluginShown ? pluginSlots.length : undefined,
+        pluginValueLooks: pluginShown ? pluginValueLooks(pluginSlots) : undefined,
+        pluginValueIcons: pluginShown ? pluginValueIcons(pluginSlots) : undefined,
+        pluginValueLabel: pluginShown ? pluginSlots.some(function (slot) { return hasOwnWords(slot.pick); })
+            : undefined,
+        pluginValueValues: pluginRead ? pluginRead.length : undefined,
+        pluginValuePlugins: pluginRead ? pluginCount(pluginRead) : undefined,
+        pluginValueFormats: pluginRead
+            ? takenInOrder(PLUGIN_VALUE_FORMATS, pluginRead.map(function (value) { return value.format; }))
+            : undefined,
+        // The countdown alerts the watch is sent (shownCountdowns: on, with a slot ticked): how
+        // many, whether the Calendar countdown is one (the Pebble app's own calendar, the one kind
+        // reported), and the Looks they take, the Show seconds they count in seconds with and the
+        // Check when of those that have one, each once. The settings alone, as with the Plugin
+        // value slots. Counts and this app's own codes only: never another kind, since which apps
+        // a user has is theirs, nor a plugin, a value, an entry, an event's name or the words of a
+        // text card. Absent on a watch that shows no countdowns (all but emery for now), and all
+        // but the count while it is 0 (countdownsShown).
+        // Lockstep with handler.ts -- deploy it first.
+        countdowns: countdowns ? countdowns.length : undefined,
+        countdownCalendar: countdownsShown ? countdowns.some(isOwnCalendar) : undefined,
+        countdownLooks: countdownsShown ? countdownLooks(countdowns) : undefined,
+        countdownSeconds: countdownsShown ? countdownSeconds(countdowns) : undefined,
+        countdownChecks: countdownsShown ? countdownChecks(countdowns) : undefined,
+        // And the After a flick of those that are big alerts ('keep', 'icon'), each once, on a watch
+        // whose big alerts answer a flick (platform.js env.alertFlick: emery); absent while none is
+        // one (countdownFlick above). Lockstep with handler.ts -- deploy it first.
+        countdownFlicks: countdownFlick,
+        // Double flick to dismiss, the About alerts card's switch (on as it ships): false while it
+        // is off and the watch is sent a big alert (dismissOff above), absent otherwise. Lockstep
+        // with handler.ts -- deploy it first.
+        alertFlickDismiss: dismissOff ? false : undefined,
         // The Battery item's warn level as STORED (5-30 in 5s from an emery page,
         // 10/20/30 elsewhere), not the level the watch rounds it to; and its look.
         batteryLowLevel: toIntOrUndefined(safe.batteryLowLevel),
@@ -424,6 +795,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // The Screen switching card's Double flick switch. Lockstep with the Deno telemetry-ingest
         // .strip() schema (handler.ts); ships OFF, so aplite's constant false is the default.
         doubleFlick: Boolean(safe.doubleFlick),
+        // Set only when the header outgrew MAX_SETTINGS_BYTES and lost its longest text fields
+        // (fitHeader). Lockstep with handler.ts -- deploy it first.
+        settingsTrimmed: undefined,
         // emery only: the one watch with the toggle (schema.js shows the row there alone).
         largeGraphFont: isEmery ? Boolean(safe.largeGraphFont) : undefined,
         // The forecast's time span, the option: 12 / 24 / 48 (48 = the long span, whatever
@@ -499,7 +873,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         // long ago the page last drew its graphs, and how many places it has saved.
         startOnWeatherTab: safe.startOnWeatherTab === true,
         weatherTabSeenDays: weatherTabSeenDays(safe.weatherTabSeenAt, now),
-        weatherTabPlaces: weatherTabPlaces(safe)
+        weatherTabPlaces: weatherTabPlaces(safe),
+        // The settings page's warnings (3.5.0): how many of each kind it would list now, hidden
+        // ones aside, by the kind's letter (warningsCode). '' for none.
+        warnings: warningsCode(warnings)
     };
     // The reported "Show unit" toggles, each read the way the bake prints the slot
     // (slot-text.js unitEnabled, its absent value from the catalog's UNIT_TOGGLES, the
@@ -562,9 +939,13 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs) {
         ? graphColorReport(safe, 'night', 'Hatch', cx.suffix) : undefined;
     snapshot.nightDayLineColor = cx.isColor
         ? graphColorReport(safe, 'night', 'Boundary', cx.suffix) : undefined;
-    return snapshot;
+    return fitHeader(snapshot);
 }
 
 module.exports = {
-    buildSettingsSnapshot: buildSettingsSnapshot
+    buildSettingsSnapshot: buildSettingsSnapshot,
+    fitHeader: fitHeader,
+    warningsCode: warningsCode,
+    WARNING_LETTERS: WARNING_LETTERS,
+    MAX_SETTINGS_BYTES: MAX_SETTINGS_BYTES
 };

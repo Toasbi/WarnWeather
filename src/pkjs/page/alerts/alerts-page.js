@@ -91,9 +91,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * the colours the watch draws that alert in, while its item is placed on a bar (no
      * dots at all otherwise) — the warn pip in the kind's warn look (no pip for 'none', a
      * ring for 'outline', a dot for 'fill' — warnPip, shared with the slot's Edit-button
-     * badge) and a dot in the danger colour (the filled box). No 'B': bold is how a SLOT prints, not
-     * part of the alert. The placement decides, not the slot's Highlight switch: the
-     * entries take the kind's colours either way.
+     * badge) and a dot in the danger colour (the filled box). Only the colours: Bold values
+     * (Watchface › Screens) says how its value prints. The
+     * placement decides, not the slot's Highlight switch: the entries take the kind's colours
+     * either way.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
      * @param {{keyStem: string}} args The row's alert, by its kind's key stem.
@@ -126,7 +127,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
      * @param {{keyStem: string, days: Array<Array<string>>}} args The row's kind key
-     *     stem, e.g. 'Wind', and the Days options (alerts-schema.js ALERT_DAYS_OPTIONS).
+     *     stem, e.g. 'Wind', and the Days options (alerts-schema.js DAYS_OPTIONS).
      * @returns {?string} The hint, or null where the levels do not exist (aplite,
      *     a stem with no metric alert) — the engine then falls back to the static hint.
      */
@@ -193,17 +194,88 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.hintResolvers.register('rainAlertHint', rainAlertHint);
 
+    // After a flick's hints (alertFlickHint), by the choice: what the flick, or Double flick's
+    // pair, that would switch screens does (the owner's words, 2026-12-05), on a watchface of
+    // several screens and of one, where it switches nothing; then how many flicks in a row
+    // dismiss the alert (dismissFlicks).
+    var ALERT_FLICK_HINTS = {
+        many: {
+            keep: 'A flick switches screens, and the alert keeps its text.',
+            icon: 'A flick shrinks the alert to its icon until the next one, and a later flick switches screens.'
+        },
+        one: {
+            keep: 'The alert keeps its text after a flick.',
+            icon: 'A flick shrinks the alert to its icon until the next one.'
+        }
+    };
+    var ALERT_FLICK_DOUBLE_HINTS = {
+        many: {
+            keep: 'A double flick switches screens, and the alert keeps its text.',
+            icon: 'A double flick shrinks the alert to its icon until the next one, and a later double flick '
+                + 'switches screens.'
+        },
+        one: {
+            keep: 'The alert keeps its text after a double flick.',
+            icon: 'A double flick shrinks the alert to its icon until the next one.'
+        }
+    };
+
     /**
-     * Whether a placed item cannot show, wherever it is placed: Rain while the radar is
-     * off, Pollen off the DWD provider.
+     * How many flicks in a row dismiss a big alert (docs/adr/0012-big-alerts-answer-a-flick.md):
+     * two, or three while Double flick to switch is on (doubleFlick), when the watch takes a pair's
+     * second flick as the action and the third as the dismissal. The watch follows that switch
+     * whether or not the page shows its row. After a flick's hints (alertFlickHint) and Double flick
+     * to dismiss's label (alertFlickDismissLabel) both say this count.
+     * @param {Object} S Live settings state.
+     * @returns {number} 2 or 3.
+     */
+    function dismissFlicks(S) {
+        return S.doubleFlick ? 3 : 2;
+    }
+
+    /**
+     * After a flick's hint, in the rain alert's dialog and in a countdown's (hint resolver
+     * 'alertFlickHint'; docs/adr/0012-big-alerts-answer-a-flick.md): what a flick does to the big
+     * alert with the choice the row shows, by Double flick to switch (doubleFlick), which the
+     * watch follows whether or not the page shows its row, and by the watchface's screens
+     * (when-resolver 'manyScreens', screens-page.js; several where it isn't loaded). How many
+     * flicks in a row dismiss it (dismissFlicks) follows, only while Double flick to dismiss is on
+     * (flickDismisses).
+     * @param {Object} S Live settings state.
+     * @param {Object} env Platform env.
+     * @param {{value: string}} args The row's shown value: 'keep' or 'icon'.
+     * @returns {string} The hint.
+     */
+    function alertFlickHint(S, env, args) {
+        var manyScreens = PConf.whenResolvers.get('manyScreens');
+        var hints = (S.doubleFlick ? ALERT_FLICK_DOUBLE_HINTS : ALERT_FLICK_HINTS)[
+            !manyScreens || manyScreens(S, env) ? 'many' : 'one'];
+        var hint = args && args.value === 'icon' ? hints.icon : hints.keep;
+        if (!thresholds.flickDismisses(S)) { return hint; }
+        return hint + ' To dismiss it until the next one, flick ' + dismissFlicks(S) + ' times in a row.';
+    }
+    PConf.hintResolvers.register('alertFlickHint', alertFlickHint);
+
+    /**
+     * Double flick to dismiss's label, on the About alerts card (label resolver
+     * 'alertFlickDismissLabel'; docs/adr/0012-big-alerts-answer-a-flick.md, the amendments of
+     * 2026-12-06): the flicks in a row that dismiss a big alert (dismissFlicks).
+     * @param {Object} S Live settings state.
+     * @returns {string} The label.
+     */
+    function alertFlickDismissLabel(S) {
+        return dismissFlicks(S) === 3 ? 'Triple flick to dismiss' : 'Double flick to dismiss';
+    }
+    PConf.hintResolvers.register('alertFlickDismissLabel', alertFlickDismissLabel);
+
+    /**
+     * Whether a placed item cannot show, wherever it is placed: Rain while the radar is off.
      * @param {Object} S Live settings state.
      * @param {string} code An on-demand.js ITEMS code.
-     * @returns {?string} Why it cannot show, or null when it can.
+     * @returns {boolean} True when it cannot show (alerts-schema.js rainRadarOffNote says why).
      */
     function onDemandBlocked(S, code) {
-        if (code === 'rain' && radarOff(S)) { return 'Needs the rain radar (Setup › Data sources)'; }
-        if (code === 'pollen' && (!S || S.provider !== 'dwd')) { return 'DWD provider only'; }
-        return null;
+        return code === 'rain' && radarOff(S);
     }
 
     /**
@@ -213,16 +285,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * names its two side lists in meta.keys (Left, Right), the lists its ticks read and
      * write (reset-status-defaults.js onDemandTick). A bar no screen shows keeps an inert
      * row that says so. While the item
-     * cannot show at all (onDemandBlocked: Rain with the radar off, Pollen off DWD) the
-     * rows go inert and keep their ticks; the Rain sheet's box says why, and Pollen's card
-     * row (so its sheet) is gone off DWD.
+     * cannot show at all (onDemandBlocked: Rain with the radar off) the rows go inert and
+     * keep their ticks; the Rain sheet's box says why.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
      * @param {{code: string}} args The item.
      * @returns {Array<Array>} [label, value, meta] options.
      */
     function onDemandBars(S, env, args) {
-        var inert = onDemandBlocked(S, args.code) !== null;
+        var inert = onDemandBlocked(S, args.code);
         var out = [];
         onDemand.PAGE_BARS.forEach(function (b) {
             var bar = b.bar;
@@ -264,7 +335,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * shell.html .ico-run), so a narrow phone wraps between the sides, never inside one.
      * Each icon carries its item's name (role img), so a screen reader reads "Left
      * Bluetooth Rain Right Battery".
-     * Blocked items (Rain with the radar off, Pollen off DWD) are left out, as the watch
+     * Blocked items (Rain with the radar off) are left out, as the watch
      * leaves them out; when every placed item is blocked the row says so. With nothing
      * placed, args.where alone ("None"). The names are on-demand.js ITEMS constants, never
      * settings: the engine prints a hint as raw HTML.
@@ -280,7 +351,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             var icons = '';
             onDemand.parse((S || {})[onDemand.itemsKey(args.bar, side)]).forEach(function (code) {
                 placed = true;
-                if (onDemandBlocked(S, code) !== null) { return; }
+                if (onDemandBlocked(S, code)) { return; }
                 var item = onDemand.ITEMS[onDemand.itemIndex(code)];
                 var svg = PConf.icons ? PConf.icons.get(item.icon) : null;
                 if (svg) {
@@ -395,4 +466,27 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + hourText(st.sleepEndHour, 7), st, 'snooze', env);
     }
     PConf.hintResolvers.register('onDemandSleepText', onDemandSleepText);
+
+    /**
+     * The Moon phase row's live text: the days it shows on by the Show label its sheet offers
+     * ("At full moon"), then " · Today + tomorrow" by its Days label when the day before such a
+     * moon shows it too (the default, Today, adds nothing), then where it shows. The settings are
+     * the contract's reading (on-demand.js moonItem), so an unknown value reads as the default
+     * the phone bakes with; only the schema's option labels are interpolated (the engine prints
+     * hints as raw HTML).
+     * @param {Object} S Live settings state.
+     * @param {Object} env Platform env.
+     * @param {{shows: Array<Array<string>>, days: Array<Array<string>>}} args The sheet's option
+     *     lists (alerts-schema.js MOON_SHOW_OPTIONS, DAYS_OPTIONS).
+     * @returns {string} The hint.
+     */
+    function onDemandMoonText(S, env, args) {
+        var st = S || {};
+        if (!onDemand.placedAnywhere(st, 'moon', env)) { return NOT_PLACED; }
+        var moon = onDemand.moonItem(st);
+        var text = optionLabel(args.shows, moon.show);
+        if (moon.days !== onDemand.DEFAULTS.moonItemDays) { text += ' · ' + optionLabel(args.days, moon.days); }
+        return withPlacement(text, st, 'moon', env);
+    }
+    PConf.hintResolvers.register('onDemandMoonText', onDemandMoonText);
 })();

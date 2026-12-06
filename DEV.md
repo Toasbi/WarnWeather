@@ -35,6 +35,11 @@ Build `.pbw` (dev profile):
 mise build
 ```
 
+The pbw carries the phone JS without its comments (`scripts/strip-js-comments.js`, run by
+`wscript`'s `pbw_js`), which keeps it under the appstore's 4.4 MB upload limit that
+`scripts/build.sh` checks. `build/pebble-js-app.js` keeps them, and every token stays on its line
+and in its column, so `pebble logs` still maps stack traces through `build/pebble-js-app.js.map`.
+
 Clean and rebuild:
 ```bash
 mise rebuild
@@ -294,6 +299,37 @@ Explicit output path and platform:
 ```bash
 mise preview-config -- preview.html aplite
 ```
+
+A few environment switches stand in for what the phone hands the page as it opens
+(`scripts/preview-config-page.js`):
+
+- `PREVIEW_NOTICES=1`: the warnings a failing install sees, as the header's circled "!" and its
+  list (OpenWeatherMap refusing its key, the phone not finding its location), and the Advanced
+  tab's last attempt with its error. They come from the phone's own code (`notices.js`,
+  `warnings.js`), so their words are the page's.
+- `PREVIEW_TIPS=1`: the "New in this update" card with every tip this watch and phone can use.
+- `PREVIEW_PLUGINS=0`: a Pebble app that can't read plugins.
+- `PREVIEW_PHONE_BATTERY=0`: a phone that can't tell its charge.
+
+```bash
+PREVIEW_NOTICES=1 mise preview-config -- emery
+```
+
+The build minifies the page's script with terser (`src/pkjs/config-ui/README.md`, Build step),
+so a browser's developer tools show it with short names. To read it with the names its source
+gives, build it with `PCONF_MINIFY=0`; it works for every build of the page, but never ship one:
+```bash
+PCONF_MINIFY=0 mise preview-config
+```
+
+The tests fail on such a page (`test/page/settings/config-page-minify.test.js`), so a build of it
+for the emulator skips them:
+```bash
+PCONF_MINIFY=0 WW_SKIP_TESTS=1 mise install-emulator
+```
+
+Each file's minified script is kept in `node_modules/.cache/pebble-config-ui/`, so a build
+minifies only the files that changed. `npm ci`, which `mise build` runs, clears it.
 
 ### Kill emulator
 
@@ -675,7 +711,7 @@ supabase functions serve rainbow-nowcast --env-file .env
 Set the Rainbow proxy secrets (hosted):
 ```bash
 supabase secrets set RAINBOW_API_KEY=<key from https://developer.rainbow.ai/profile>
-supabase secrets set RAINBOW_MONTHLY_BUDGET=5000   # optional; default 5000 upstream calls per UTC month (raise to accept paid overage — no redeploy needed)
+supabase secrets set RAINBOW_MONTHLY_BUDGET=5000   # optional; default 5000 upstream calls per UTC month. Rainbow's free plan has 10,000 and pauses the key at its limit; no redeploy needed
 supabase secrets set RAINBOW_IP_HOURLY_CAP=30      # optional; default 30 cache-miss requests per IP per hour
 supabase secrets set RAINBOW_IP_HASH_KEY=$(openssl rand -hex 32)   # optional; pepper for the stored keys (below), else the service-role key
 ```

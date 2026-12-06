@@ -26,11 +26,10 @@ function cEnum(name, text = header, file = 'status_threshold.h') {
   return Number(m[1]);
 }
 
-// The 48-B blob of 1.24.0: the watch reads the Battery item byte and the ten On demand
-// cells from it.
+// The blob the watch reads, the Battery item byte and the On demand cells too.
 test('kind count and blob layout are in lockstep with status_threshold.h', () => {
   assert.equal(th.KINDS.length, cDefine('THRESH_KIND_COUNT'));
-  assert.equal(wire.SETTINGS_BYTES, cDefine('THRESH_SETTINGS_BYTES'), 'the phone sends the full 48-B shape');
+  assert.equal(wire.SETTINGS_BYTES, cDefine('THRESH_SETTINGS_BYTES'), 'the phone sends the full shape');
   assert.equal(wire.COLORS_OFFSET, cDefine('THRESH_COLORS_OFFSET'));
   assert.equal(wire.HEALTH_OFFSET, cDefine('THRESH_HEALTH_OFFSET'));
   assert.equal(wire.BOLD_OFFSET, cDefine('THRESH_BOLD_OFFSET'));
@@ -38,6 +37,12 @@ test('kind count and blob layout are in lockstep with status_threshold.h', () =>
   assert.equal(wire.BATTERY_OFFSET, cDefine('THRESH_BATTERY_OFFSET'));
   assert.match(header, new RegExp('#define THRESH_BATTERY_VALUE_BIT 0x' + wire.BATTERY_VALUE_BIT.toString(16) + '\\b'),
     'the Look bit');
+  assert.match(header, new RegExp('#define THRESH_BATTERY_BOLD_BIT 0x' + wire.BATTERY_BOLD_BIT.toString(16) + 'u\\b'),
+    'the Battery value\'s bold bit');
+  assert.match(header, new RegExp('#define THRESH_RAIN_BOLD_BIT 0x' + wire.RAIN_BOLD_BIT.toString(16) + 'u\\b'),
+    'the rain text\'s bold bit');
+  assert.match(header, new RegExp('#define THRESH_RAIN_REPLACE_BIT ' + wire.RAIN_REPLACE_BIT + 'u\\b'),
+    'the rain alert\'s Replaces the slot bit');
   assert.equal(wire.WARN_LOOK_OFFSET, cDefine('THRESH_WARN_LOOK_OFFSET'));
   assert.equal(wire.ON_DEMAND_OFFSET, cDefine('THRESH_ON_DEMAND_OFFSET'));
   // The paired kinds — the ones owning an enable bit, a color pair, and (for
@@ -56,24 +61,23 @@ test('kind count and blob layout are in lockstep with status_threshold.h', () =>
 // Byte 33 is a whole byte holding four 2-bit cells (kinds 16..19), and battery %
 // only claimed the first. Every kind appended into the remaining three was free:
 // the blob's width is paid for on the Clay message (7 B tuple header +
-// SETTINGS_BYTES, recorded in test/repo/inbox-size.test.js). The only widening since is
+// SETTINGS_BYTES, recorded in test/repo/inbox-size.test.js). The widenings since are
 // 1.24.0's 34 -> 48: the rain-look byte and the Battery item byte, appended right
 // AFTER the bold area — so the bold area now ends where they begin — the two warn-look
-// bytes and the ten On demand cells.
+// bytes and the ten On demand cells; and 3.5.0's 48 -> 49, the Moon phase item's cell.
 test('the bold-only kinds sharing byte 33 never widen the blob', () => {
   assert.equal(cEnum('THRESH_DEW'), 17, 'dew is the second cell of byte 33');
   assert.equal(wire.BOLD_OFFSET + (cEnum('THRESH_DEW') >> 2), 33,
     'the dew bold cell shares byte 33 with battery %');
-  assert.equal(wire.SETTINGS_BYTES, 48, 'the alert, Battery, warn-look and On demand bytes are the widening past 34');
-  assert.equal(cDefine('THRESH_SETTINGS_BYTES'), 48);
+  // The blob's width, pinned here once (the first test ties the watch's to it): every other
+  // test reads it as wire.SETTINGS_BYTES.
+  assert.equal(wire.SETTINGS_BYTES, 49, 'the alert, Battery, warn-look and On demand bytes are the widening past 34');
+  assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_MOON'), 48);
   assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_ALERTS'), 34);
   assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_KIND16'), 33);
-  // Capacity, stated once: the bold area runs to the end of byte 33, and kinds
-  // 18/19 (the phone battery) took the last two cells; kind 20 (the weather condition)
-  // took two spare bits of the alerts byte, and a kind 21 would need a sixth bold byte
-  // AND relocate the alert bytes behind it.
-  assert.ok(th.KINDS.length <= wire.BOLD_AREA_KINDS + 1,
-    'kind 21 would need a sixth bold byte — that is a layout change, not an append');
+  // The bold area runs to the end of byte 33, and kinds 18/19 (the phone battery) took
+  // the last two cells; the kinds past it ride the alerts byte (the kind count's pin:
+  // 'kinds 18/19 fill byte 33').
   assert.equal(wire.BOLD_OFFSET + ((wire.BOLD_AREA_KINDS - 1) >> 2), wire.ALERTS_OFFSET - 1,
     'the last bold byte sits right before the alert bytes');
   assert.equal(cEnum('THRESH_PHONE_BATTERY_PLAIN'), 19,
@@ -84,21 +88,25 @@ test('bold modes are in lockstep with the ThreshBold enum', () => {
   assert.equal(th.BOLD_MODES.warn, cEnum('THRESH_BOLD_WARN'));
   assert.equal(th.BOLD_MODES.off, cEnum('THRESH_BOLD_OFF'));
   assert.equal(th.BOLD_MODES.always, cEnum('THRESH_BOLD_ALWAYS'));
-  // 'warn' must stay the zero value: an all-zero (or never-configured) blob has
-  // to reproduce the shipped bold-from-warn behaviour, watch and phone alike.
-  assert.equal(th.BOLD_MODES[th.DEFAULT_BOLD_MODE], 0);
+  // 'warn' must stay the zero value: the phone packs it into every cell while not every value
+  // prints bold, and an all-zero blob has to reproduce the shipped bold-from-warn behaviour,
+  // watch and phone alike.
+  assert.equal(th.BOLD_MODES.warn, 0);
 });
 
 test('the bold bytes cover every kind at 2 bits each', () => {
   // The alert bytes follow the bold area, so the bold area is BOLD..ALERTS: 20 kinds, and
-  // the one past it (the weather condition) at bits 3-4 of the alerts byte.
+  // the two past it (the weather condition, the Plugin value) in the alerts byte.
   const boldBytes = wire.ALERTS_OFFSET - wire.BOLD_OFFSET;
   assert.equal(boldBytes, wire.BOLD_AREA_KINDS / 4);
   assert.equal(wire.BOLD_AREA_KINDS, cDefine('THRESH_BOLD_AREA_KINDS'));
   assert.equal(wire.CONDITION_BOLD_SHIFT, cDefine('THRESH_CONDITION_BOLD_SHIFT'));
-  assert.equal(th.KINDS.length, wire.BOLD_AREA_KINDS + 1);
-  assert.equal(cEnum('THRESH_CONDITION'), wire.BOLD_AREA_KINDS, 'the condition is the kind past the area');
-  // Every kind's cell is its own: no two share a byte and a bit.
+  assert.equal(wire.PLUGIN_VALUE_BOLD_SHIFT, cDefine('THRESH_PLUGIN_VALUE_BOLD_SHIFT'));
+  assert.equal(cEnum('THRESH_CONDITION'), wire.BOLD_AREA_KINDS, 'the condition is the first kind past the area');
+  assert.equal(cEnum('THRESH_PLUGIN_VALUE'), wire.BOLD_AREA_KINDS + 1,
+    'the Plugin value is the second kind past the area');
+  // Every kind has a cell (boldCell throws for one past them), and it is its own: no two
+  // share a byte and a bit.
   const seen = {};
   th.KINDS.forEach((k, i) => {
     const c = wire.boldCell(i);
@@ -110,10 +118,11 @@ test('the bold bytes cover every kind at 2 bits each', () => {
   assert.match(header,
     /_Static_assert\(THRESH_BOLD_OFFSET \+ THRESH_BOLD_AREA_KINDS \/ 4 == THRESH_ALERTS_OFFSET/);
   assert.match(header,
-    /THRESH_KIND_COUNT == THRESH_BOLD_AREA_KINDS \+ 1/);
+    /THRESH_KIND_COUNT == THRESH_BOLD_AREA_KINDS \+ 2/);
 });
 
-// Byte 34: bits 0-1 the rain alert's look, bits 2-7 reserved. 'text' is 0 so
+// Byte 34: bits 0-1 the rain alert's look (bit 2 Replaces the slot, bits 3-6 two bold cells,
+// bit 7 the rain text's bold: the lockstep test above). 'text' is 0 so
 // a pre-alerts blob (no byte 34) and an unset setting both read today's look.
 test('the rain look wire values are in lockstep with ThreshRainDisplay', () => {
   assert.equal(wire.ALERTS_OFFSET, 34);
@@ -148,22 +157,22 @@ test('the bars are in lockstep with ThreshBar', () => {
   assert.match(header, /_Static_assert\(THRESH_BATTERY_OFFSET == THRESH_ALERTS_OFFSET \+ 1/);
 });
 
-// The 48-B blob's tail: the Battery item byte at 35 and one cell byte per On demand
-// item from 38, in the item order on_demand.h pins (the priority order).
-test('the Battery byte and the On demand cells close the 48-B blob', () => {
+// The blob's tail: the Battery item byte at 35 and one cell byte per On demand item from 38,
+// in the item order on_demand.h pins (the priority order).
+test('the Battery byte and the On demand cells close the blob', () => {
   assert.equal(cDefine('THRESH_BATTERY_OFFSET'), 35);
   assert.equal(cDefine('THRESH_ON_DEMAND_OFFSET'), 38);
-  assert.equal(cDefine('THRESH_SETTINGS_BYTES'), 48);
   assert.equal(cDefine('THRESH_BATTERY_LEVEL_DEFAULT'), 10);
   const onDemand = onDemandHeader;
   const items = ['OD_BATTERY', 'OD_BLUETOOTH', 'OD_QUIET_TIME', 'OD_SLEEP', 'OD_RAIN',
-    'OD_GUST', 'OD_UV', 'OD_AQI', 'OD_POLLEN', 'OD_WIND'];
+    'OD_GUST', 'OD_UV', 'OD_AQI', 'OD_POLLEN', 'OD_WIND', 'OD_MOON'];
   items.forEach((name, i) => {
     assert.match(onDemand, new RegExp(name + '\\s*=\\s*' + i + ','), name + ' is item ' + i);
   });
-  assert.match(onDemand, /OD_ITEM_COUNT = 10/);
+  assert.match(onDemand, /OD_ITEM_COUNT = 11/);
+  assert.equal(wire.SETTINGS_BYTES, cDefine('THRESH_ON_DEMAND_OFFSET') + items.length, 'the last cell closes it');
   assert.match(header, /_Static_assert\(THRESH_SETTINGS_BYTES == THRESH_ON_DEMAND_OFFSET \+ OD_ITEM_COUNT/);
-  assert.match(header, /_Static_assert\(THRESH_SETTINGS_BYTES <= STATUS_LINE_MAX_BYTES/);
+  assert.match(header, /_Static_assert\(THRESH_SETTINGS_BYTES_PRE_MOON == THRESH_ON_DEMAND_OFFSET \+ OD_MOON/);
 });
 
 // The alert entries name their kind by ThreshKind in 3 bits (alert_set.h,
@@ -192,7 +201,8 @@ test('kind indices are in lockstep with the ThreshKind enum', () => {
     date: 'THRESH_DATE', week: 'THRESH_WEEK', city: 'THRESH_CITY',
     countdown: 'THRESH_COUNTDOWN', hr: 'THRESH_HR', battery: 'THRESH_BATTERY_PCT',
     dew: 'THRESH_DEW', phoneBattery: 'THRESH_PHONE_BATTERY',
-    phoneBatteryPlain: 'THRESH_PHONE_BATTERY_PLAIN', condition: 'THRESH_CONDITION' };
+    phoneBatteryPlain: 'THRESH_PHONE_BATTERY_PLAIN', condition: 'THRESH_CONDITION',
+    pluginValue: 'THRESH_PLUGIN_VALUE' };
   th.KINDS.forEach((k, i) => {
     assert.ok(names[k.code], k.code + ' has no ThreshKind enumerator in the map');
     assert.equal(i, cEnum(names[k.code]), k.code + ' wire index');
@@ -200,6 +210,21 @@ test('kind indices are in lockstep with the ThreshKind enum', () => {
   // Every enumerator is claimed: a C-side append with no JS twin would otherwise
   // sit unnoticed until a bold mode silently packed into the wrong cell.
   assert.equal(Object.keys(names).length, cDefine('THRESH_KIND_COUNT'));
+});
+
+// The sun and moon slots worked out on the phone have no kind of their own: they take the
+// Sunrise/sunset slot's, as the watch maps their icons (status_threshold.c status_icon_is_sky), so
+// its one Bold row sets all three and neither the wire nor the Clay message grows.
+test('Day length and the Moon phase take the Sun\'s kind; every other item its own', () => {
+  const sun = th.KINDS.findIndex((k) => k.code === 'sun');
+  assert.equal(sun, cEnum('THRESH_SUN'));
+  ['dayLength', 'moon'].forEach((code) => {
+    assert.equal(th.itemKindId(code), sun, code);
+    assert.ok(!th.KINDS.some((k) => k.code === code), code + ' adds no kind');
+  });
+  th.KINDS.forEach((k, i) => assert.equal(th.itemKindId(k.code), i, k.code));
+  assert.equal(th.itemKindId('empty'), -1);
+  assert.equal(th.itemKindId(undefined), -1);
 });
 
 // The phone battery is TWO kinds sharing ONE settings key: the iconed variant
@@ -210,8 +235,6 @@ test('kind indices are in lockstep with the ThreshKind enum', () => {
 test('the phone-battery kinds are 18/19 and share one settings key', () => {
   assert.equal(cEnum('THRESH_PHONE_BATTERY'), 18);
   assert.equal(cEnum('THRESH_PHONE_BATTERY_PLAIN'), 19);
-  assert.equal(cDefine('THRESH_KIND_COUNT'), 21);
-  assert.equal(th.KINDS.length, 21);
   const iconed = th.KINDS[18];
   const plain = th.KINDS[19];
   assert.equal(iconed.code, 'phoneBattery');
@@ -230,13 +253,12 @@ test('the phone-battery kinds are 18/19 and share one settings key', () => {
 });
 
 // Kinds 18 and 19 took byte 33's LAST two 2-bit cells without widening the blob;
-// the only widening since is 1.24.0's 34 -> 48 (the two alert bytes, the two
-// warn-look bytes and the On demand cells), which added exactly one accepted
-// length: 34, pre-alerts, for upgrading watches. Its interim 35-, 36- and 38-byte
-// steps never shipped.
-test('kinds 18/19 fill byte 33; 1.24.0 adds exactly one accepted length', () => {
-  assert.equal(cDefine('THRESH_SETTINGS_BYTES'), 48);
-  assert.equal(wire.SETTINGS_BYTES, 48);
+// the widenings since are 1.24.0's 34 -> 48 (the two alert bytes, the two warn-look
+// bytes and the On demand cells) and 3.5.0's 48 -> 49 (the Moon phase's cell), each of
+// which added exactly one accepted length for upgrading watches: 34, pre-alerts, and 48,
+// pre-moon. 1.24.0's interim 35-, 36- and 38-byte steps never shipped.
+test('kinds 18/19 fill byte 33; 1.24.0 and 3.5.0 add one accepted length each', () => {
+  assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_MOON'), wire.SETTINGS_BYTES - 1, 'the Moon phase\'s cell');
   assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_ALERTS'), 34);
   assert.equal(cDefine('THRESH_SETTINGS_BYTES_PRE_KIND16'), 33);
   assert.equal(cDefine('THRESH_BOLD_OFFSET'), 29);
@@ -249,8 +271,8 @@ test('kinds 18/19 fill byte 33; 1.24.0 adds exactly one accepted length', () => 
   });
   assert.equal(2 * (iconedKind & 3), 4, 'phoneBattery is byte 33 bits 4-5');
   assert.equal(2 * (plainKind & 3), 6, 'phoneBatteryPlain is byte 33 bits 6-7');
-  // The watch accepts exactly FOUR blob lengths — 48, 34 (pre-alerts), 33
-  // (pre-kind-16), 29 (pre-bold). A fifth entry in status_threshold.c's validator
+  // The watch accepts exactly FIVE blob lengths — 49, 48 (pre-moon), 34 (pre-alerts), 33
+  // (pre-kind-16), 29 (pre-bold). A sixth entry in status_threshold.c's validator
   // would mean another widening.
   const validator = fs.readFileSync(
     path.join(__dirname, '..', '..', '..', 'src', 'c', 'appendix', 'status_threshold.c'), 'utf8')
@@ -258,14 +280,15 @@ test('kinds 18/19 fill byte 33; 1.24.0 adds exactly one accepted length', () => 
   const lengths = [...validator.matchAll(/len\s*==\s*(THRESH_SETTINGS_BYTES[A-Z0-9_]*)/g)]
     .map(m => m[1]);
   assert.deepEqual(lengths,
-    ['THRESH_SETTINGS_BYTES', 'THRESH_SETTINGS_BYTES_PRE_ALERTS',
+    ['THRESH_SETTINGS_BYTES', 'THRESH_SETTINGS_BYTES_PRE_MOON', 'THRESH_SETTINGS_BYTES_PRE_ALERTS',
       'THRESH_SETTINGS_BYTES_PRE_KIND16', 'THRESH_SETTINGS_BYTES_PRE_BOLD'],
-    'exactly the four known lengths');
-  // Byte 33 is FULL, and the alert bytes sit right behind it: kind 20 (the weather
-  // condition) rides two spare bits of the alerts byte, and a kind 21 needs a sixth bold
-  // byte AND both alert bytes relocated — a layout change. Stated as an equality so the
-  // next append trips this test.
-  assert.equal(th.KINDS.length, 21, 'byte 33 holds four cells (kinds 16..19), the alerts byte kind 20');
+    'exactly the five known lengths');
+  // Byte 33 is FULL, and the alert bytes sit right behind it: kinds 20 and 21 (the
+  // weather condition, the Plugin value) ride two spare bits each of the alerts byte, and a
+  // kind 22 needs a sixth bold byte AND both alert bytes relocated — a layout change.
+  // Stated as an equality so the next append trips this test.
+  assert.equal(th.KINDS.length, 22,
+    'byte 33 holds four cells (kinds 16..19), the alerts byte kinds 20 and 21');
   assert.equal(wire.ALERTS_OFFSET - wire.BOLD_OFFSET, 5, 'five bold bytes, 20 cells');
 });
 

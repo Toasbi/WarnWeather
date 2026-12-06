@@ -8,9 +8,11 @@
 // (resendStatus). The triggers: a battery reading that moved (the phone's charge,
 // the days the watch has left), every settings save (channel-scheduler's config
 // close), which is how a status-only edit — an alert switched off, a level
-// moved, a Look — reaches the watch at once, network or not, and a sunrise or
+// moved, a Look — reaches the watch at once, network or not, a sunrise or
 // sunset (onTick), which turns the weather condition's and the city's icon
-// between sun and moon without a fetch. A battery reading can wait: inside the
+// between sun and moon without a fetch, and a sky turn (onTick): the dawn, sunrise, sunset,
+// dusk or midnight at which a sun and moon slot changes, or the midnight at which Today's high
+// and low turns to the new day's pair. A battery reading can wait: inside the
 // Night battery saver's window the phone's charge is owed its send, and the
 // days the watch has left always are (resendStatusAwake, oweStatus). The first
 // tick that may send pays what is owed. A send the watch NACKs is owed again, its
@@ -64,13 +66,15 @@
 //     the exception: it reads day or night from the frozen SUN_EVENTS at the
 //     re-bake's `now`, so a re-bake across sunrise or sunset switches sun and
 //     moon -- the same switch the sunrise/sunset re-bake (onTick) exists for.
-//   * The `sun` slot formats the epoch frozen in SUN_EVENTS, not the clock, so
-//     an old snapshot re-renders the identical string -- stale in precisely the
-//     way the watch is already stale, never differently stale.
-//   * Besides that glyph, three things read the clock during a bake, and all
-//     three re-derive FORWARD rather than going stale: the countdown slot and aplite's
-//     phone-baked ISO week (both from the `now` the re-bake passes in, this
-//     module's clock), and the LIVE_* kinds (date, week, hr, steps,
+//   * The `sun` slot whose Shows is Sunrise and sunset formats the epoch frozen in
+//     SUN_EVENTS, not the clock, so an old snapshot re-renders the identical string --
+//     stale in precisely the way the watch is already stale, never differently stale.
+//     Its Dawn and dusk and Both are sun and moon slots worked out on the phone (below).
+//   * Besides that glyph, four things read the clock during a bake, and all
+//     four re-derive FORWARD rather than going stale: the countdown slot, aplite's
+//     phone-baked ISO week and the sun and moon slots worked out on the phone (all from the
+//     `now` the re-bake passes in, this module's clock, and the sky's place from the bake's
+//     facts), and the LIVE_* kinds (date, week, hr, steps,
 //     distance), which carry no baked text at all -- the watch draws them
 //     itself from the kind byte. A snapshot restored across midnight therefore
 //     pushes "3d" where the watch still shows "4d": the value the next fetch
@@ -99,6 +103,7 @@ var statusLines = require('../domain/status-lines.js');
 var WEATHER_CATEGORIES = require('../../wire/domain/weather-categories.js');
 var batterySaver = require('../../wire/domain/battery-saver.js');
 var nackBackoff = require('../../wire/domain/nack-backoff.js');
+var platformLib = require('../../config-ui/lib/platform.js');
 
 /**
  * The AppMessage keys a micro-send may carry — the outbox's 'status' category,
@@ -121,18 +126,30 @@ var STATUS_KEYS = WEATHER_CATEGORIES.find(function (category) {
 // 4: ...and POLLEN_TOMORROW (the pollen alert's look-ahead; the day-max kinds'
 //    tomorrow rides their *_DAY_PEAKS already).
 // 5: ...and CURRENT_CONDITION (the weather condition slot).
-var SNAPSHOT_VERSION = 5;
+// 6: ...and TEMP_DAY_RANGE, CURRENT_HUMIDITY, PRECIP_TREND_UINT8, RAIN_TREND_UINT8 and
+//    CLOUD_TREND (Today's high and low, Humidity, Chance of precipitation, Precipitation
+//    amount and Cloud cover).
+// 7: TEMP_DAY_RANGE carries tomorrow's pair beside today's, with their days' ends.
+// 8: CURRENT_RAIN_CHANCE, CURRENT_RAIN_AMOUNT and CURRENT_CLOUD in place of the three series.
+// 9: ...without CURRENT_RAIN_CHANCE and CURRENT_CLOUD, which went with their slots.
+var SNAPSHOT_VERSION = 9;
 
 var deps = {};        // injected environment (see init)
 var snapshot = null;  // last bake inputs ({payload, watchInfo}) from THIS PKJS life
 var restored = null;  // the same shape, read back from flash at init: the restart backstop
 var lastWritten = null;   // last serialized snapshot, to skip no-op flash writes
 var bakedNight;           // day or night of the last bake (undefined: nothing baked yet)
+var bakedSkyTurn;         // when a sun and moon slot of the last bake changes (status-lines.js
+                          // skyTurnAt), in epoch ms; null for never; undefined while a restored
+                          // snapshot waits for the first tick to count as baked
 var owed = null;          // the send the watch is owed (oweStatus): {steps, waitedFor}, each
-                          // trigger's step before it and whether the user waits for it at the
-                          // phone; null = nothing is owed
+                          // trigger's step before it and whether it is paid inside the Night
+                          // battery saver's window (the user waits for it at the phone, or the
+                          // window's opening owes it: saverOpening); null = nothing is owed
 var retry = nackBackoff.createNackBackoff();   // the owed send's resends while NACKs come in a row
 var soonTimer = null;     // the timer that pays a debt the user waits for (paySoon), or null
+var saverWasOpen;         // whether the Night battery saver's window was open at the last tick
+                          // (saverOpening); undefined before this PKJS life's first tick
 
 /**
  * How long after it is owed a debt the user waits for at the phone is paid (paySoon): long
@@ -349,8 +366,8 @@ function bakeInputs() {
  *
  * @param {Object} payload Weather payload, still carrying its transient bake keys.
  * @param {Object|null} watchInfo getActiveWatchInfo() result, or null.
- * @param {Date} [now] The instant the bake that follows runs at (its day or night is
- *   latched here); absent = the rebaker's clock.
+ * @param {Date} [now] The instant the bake that follows runs at (its day or night, and its
+ *   sky's next turn, are latched here); absent = the rebaker's clock.
  * @returns {void}
  */
 function rememberBakeInputs(payload, watchInfo, now) {
@@ -359,7 +376,9 @@ function rememberBakeInputs(payload, watchInfo, now) {
         payload: shallowClone(payload),
         watchInfo: watchInfo
     };
-    bakedNight = nightAt(payload, now ? now.getTime() / 1000 : nowSec());
+    var at = now ? now.getTime() : nowMs();
+    bakedNight = nightAt(payload, at / 1000);
+    bakedSkyTurn = statusLines.skyTurnAt(currentSettings(), watchInfo, new Date(at), bakeFacts());
     persistSnapshot(payload, watchInfo);
 }
 
@@ -378,7 +397,7 @@ function nowSec() {
 }
 
 /**
- * The bake's facts for a re-bake (the two batteries' and the Plugin value slot's): the
+ * The bake's facts for a re-bake (the two batteries' and the Plugin value slots'): the
  * injected supplier's (index.js bakeFacts in the app), with the phone's replaced where the
  * caller brings its own.
  * @param {?Object} [phone] The phone's battery facts to bake instead (bakeStatus).
@@ -448,8 +467,8 @@ function resendStatusAwake(reason, prepare) {
  * News the user waits for at the phone is paid OWED_SOON_MS later instead (paySoon).
  *
  * @param {boolean} waitedFor Whether the user waits for the news at the phone: the answer to
- *   a read that a settings save asked for. It is paid a moment later, inside the Night
- *   battery saver's window too, as the save's own send went then.
+ *   a read that a settings save or a change of the user's asked for. It is paid a moment
+ *   later, inside the Night battery saver's window too, as the save's own send went then.
  * @returns {void}
  */
 function oweStatus(waitedFor) {
@@ -492,9 +511,10 @@ function paySoonAfter(tries) {
 
 /**
  * Add to what the watch is owed (owed): a trigger's step, once however often it owes, and
- * whether the user waits for the send.
+ * whether the send is paid inside the Night battery saver's window.
  * @param {?Function} step The trigger's step before the send (resendStatusAwake), or null.
- * @param {boolean} waitedFor Whether the user waits for the send at the phone (oweStatus).
+ * @param {boolean} waitedFor Whether it is paid inside the window: the user waits for the send
+ *   at the phone (oweStatus), or the window's opening owes it (saverOpening).
  * @returns {void}
  */
 function owe(step, waitedFor) {
@@ -518,13 +538,18 @@ function payOwed(reason) {
 /**
  * Per-minute hook (the channel scheduler's tick). Two things wait for it:
  *
- * - Day turning to night or back since the last bake: the status is re-baked, so the sun
- *   and moon icons follow the sky between fetches. After a restart the restored snapshot
- *   counts as baked on the side of the sky it is now: the fetch that runs on the return
- *   brings the rest, and a resend before it would carry the old snapshot's values.
+ * - Day turning to night or back since the last bake, or the sky turning for a sun and moon
+ *   slot (a turn of the sun, a midnight: status-lines.js skyTurnAt): the status is re-baked, so
+ *   the sun and moon icons and slots follow the sky between fetches. After a restart the
+ *   restored snapshot counts as baked on the side of the sky it is now, and at the first tick
+ *   as baked then for the sky's turns: the fetch that runs on the return brings the rest, and a
+ *   resend before it would carry the old snapshot's values. Except for a midnight that ended
+ *   the day of its Today's high and low pair (restoredSkyTurn): the watch still shows that
+ *   day's pair, and the snapshot holds the new day's.
  * - A send that is owed: one the Night battery saver's window swallowed
- *   (resendStatusAwake), one that was never urgent (oweStatus), or one the watch NACKed,
- *   which waits out the backoff (nack-backoff.js).
+ *   (resendStatusAwake), one that was never urgent (oweStatus), one the window's opening owes
+ *   while a Today's high and low slot shows (saverOpening), or one the watch NACKed, which
+ *   waits out the backoff (nack-backoff.js).
  *
  * Both wait while a weather fetch is in flight, whose message carries the status anyway
  * and whose bake latches the side of the sky it is on, and inside the battery saver's
@@ -539,12 +564,58 @@ function payOwed(reason) {
  */
 function onTick(fetchInFlight) {
     var src = snapshot || restored;
-    var night = src ? nightNow(src.payload) : bakedNight;
+    var at = nowMs();
+    var night = src ? nightAt(src.payload, at / 1000) : bakedNight;
     var turned = night !== bakedNight;
-    if (!turned && !owed) { return false; }
+    var skyTurned;
+    var opening = saverOpening(src);
+    if (src && typeof bakedSkyTurn === 'undefined') {
+        bakedSkyTurn = restoredSkyTurn(src, at);
+    }
+    skyTurned = typeof bakedSkyTurn === 'number' && at >= bakedSkyTurn;
+    if (opening) { owe(null, true); }
+    if (!turned && !skyTurned && !owed) { return false; }
     if (retry.waitTick() || fetchInFlight || (saverWindowOpen() && !(owed && owed.waitedFor))) { return false; }
     bakedNight = night;
-    return payOwed(turned ? (night ? 'sunset' : 'sunrise') : 'owed');
+    // The re-bake latches the sky's next turn; one that bakes nothing leaves none to repeat.
+    if (skyTurned) { bakedSkyTurn = null; }
+    return payOwed(turned ? (night ? 'sunset' : 'sunrise') : (skyTurned ? 'sky' : (opening ? 'saver' : 'owed')));
+}
+
+/**
+ * Whether this tick sees the Night battery saver's window open while a Today's high and low
+ * slot shows. What the watch is sent as it opens shows until it closes, tomorrow's pair already
+ * where the window runs past midnight (status-lines.js highLowPair), and nothing else sends
+ * then: the fetch that would bake it waits for its refresh slot (fetch-cycle.js isRefreshDue).
+ * So the opening owes a bake, paid inside the window (onTick). Seen between two ticks of this
+ * PKJS life: its first tick only notes whether the window is open.
+ * @param {?{payload: Object, watchInfo: ?Object}} src The bake inputs (onTick's).
+ * @returns {boolean}
+ */
+function saverOpening(src) {
+    var open = saverWindowOpen();
+    var opened = open && saverWasOpen === false;
+    var settings = currentSettings();
+    saverWasOpen = open;
+    return opened && Boolean(src && settings)
+        && statusLines.sendsItem(settings, platformLib.computeEnv(src.watchInfo), 'highLow');
+}
+
+/**
+ * The sky's next turn for the snapshot restored at init, latched at its first tick (onTick):
+ * the midnight that ended the day of its Today's high and low pair (day-peaks.js
+ * TEMP_DAY_RANGE ends[0]) where that passed while PKJS was down, which the tick then re-bakes
+ * at once, since the watch still shows that day's pair; else the next turn from now.
+ * @param {{payload: Object, watchInfo: ?Object}} src The restored bake inputs.
+ * @param {number} at Now, in epoch ms.
+ * @returns {?number} The turn, in epoch ms; null for never.
+ */
+function restoredSkyTurn(src, at) {
+    var range = src.payload && src.payload.TEMP_DAY_RANGE;
+    var dayEnd = range && Array.isArray(range.ends) && typeof range.ends[0] === 'number'
+        ? range.ends[0] * 1000 : null;
+    if (dayEnd !== null && dayEnd <= at) { return dayEnd; }
+    return statusLines.skyTurnAt(currentSettings(), src.watchInfo, new Date(at), bakeFacts());
 }
 
 /**
@@ -635,7 +706,7 @@ function bakeStatus(phone) {
 
 /**
  * Re-bake a fresh clone of the bake inputs and pick the status category's keys, latching
- * the day or night it was baked at.
+ * the day or night it was baked at and the sky's next turn after it.
  *
  * @param {?Object} [phone] Battery facts to bake in place of the supplier's (bakeStatus).
  * @returns {{status: ?Object, error: ?Error}} The status keys (null without bake inputs),
@@ -652,11 +723,13 @@ function rebake(phone) {
         return { status: null, error: null };
     }
     payload = shallowClone(inputs.payload);
-    var at = nowMs();   // one instant for the latch and the bake
+    var at = nowMs();   // one instant for the latches and the bake
+    var facts = bakeFacts(phone);
     bakedNight = nightAt(payload, at / 1000);
     build = deps.buildStatusLines || statusLines.buildStatusLines;
     try {
-        build(payload, inputs.settings, inputs.watchInfo, new Date(at), bakeFacts(phone));
+        build(payload, inputs.settings, inputs.watchInfo, new Date(at), facts);
+        bakedSkyTurn = statusLines.skyTurnAt(inputs.settings, inputs.watchInfo, new Date(at), facts);
     }
     catch (ex) {
         return { status: null, error: ex };
@@ -694,8 +767,9 @@ function invalidatePersisted() {
  * @param {function():(Date|number)} options.now Clock for the day/night check and the re-bake.
  * @param {?{getItem: Function, setItem: Function, removeItem: Function}} [options.storage] Where the
  *   restart backstop lives (localStorage); absent = no backstop.
- * @param {function():?Object} [options.getBakeFacts] The two batteries' facts for the re-bake
- *   (status-lines.js BakeFacts); absent = a host that can read neither.
+ * @param {function():?Object} [options.getBakeFacts] The two batteries' facts, the Plugin value
+ *   slots' and the sky's place for the re-bake (status-lines.js BakeFacts); absent = a host that
+ *   can read none of them.
  * @param {function(Function, number):*} [options.setTimeout] The host's timer, for a debt the
  *   user waits for (paySoon); absent = the tick pays it.
  * @param {function():boolean} [options.fetchInFlight] Whether a weather fetch is running, as
@@ -712,11 +786,18 @@ function init(options) {
     snapshot = null;
     lastWritten = null;
     bakedNight = undefined;
+    bakedSkyTurn = null;
     owed = null;
     soonTimer = null;
+    saverWasOpen = undefined;
     retry = nackBackoff.createNackBackoff();
     restored = restoreSnapshot();
-    if (restored) { bakedNight = nightNow(restored.payload); }
+    if (restored) {
+        bakedNight = nightNow(restored.payload);
+        // The sky's turn is latched at the first tick (onTick): the facts its place comes from
+        // are set up after this.
+        bakedSkyTurn = undefined;
+    }
 }
 
 module.exports = {

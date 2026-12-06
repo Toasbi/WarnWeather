@@ -216,17 +216,21 @@ function localDayStart(startEpoch, nowEpoch, days) {
 }
 
 /**
- * The peaks of an hourly series per LOCAL calendar day: [the rest of today,
- * the whole next day]. Entry i is the hour starting at
+ * The high and the low of an hourly series per LOCAL calendar day: [the rest
+ * of today, the next day], each {high, low}. Entry i is the hour starting at
  * startEpoch + i h; unsourced (non-numeric) hours are skipped, and a day with no
- * sourced hour is null. The next day's peak is reported only when the series'
- * last SOURCED hour reaches that day's end — a feed that stops short would
- * otherwise under-report it (a peak it never reached), so it answers "unknown"
- * instead. Judging by the last sourced hour, not the array length, makes both
- * encodings of a feed end mean the same: a short array (readHourly) and a
- * full-length one padded with null (alignHourly). Day edges come from
- * the phone's own calendar (local midnight via Date), so a DST day of 23 or 25
- * hours needs no special case.
+ * sourced hour is null. Day edges come from the phone's own calendar (local
+ * midnight via Date), so a DST day of 23 or 25 hours needs no special case.
+ *
+ * With `whole`, the next day's is reported only when the series' last SOURCED
+ * hour reaches that day's end: a feed that stops short would otherwise
+ * under-report it (a peak it never reached), so it answers "unknown" instead
+ * (localDayPeaks). Judging by the last sourced hour, not the array length, makes
+ * both encodings of a feed end mean the same: a short array (readHourly) and a
+ * full-length one padded with null (alignHourly). Without it, the next day's is
+ * of the hours of it the series holds: Today's high and low reads tomorrow's
+ * off the graph's 24 hours (day-peaks.js), which reach this hour tomorrow, not
+ * its end.
  *
  * "Today" is the day of nowEpoch, clamped into entry 0's hour — not of
  * startEpoch alone: that hour is a UTC one, so in a :30/:45-offset zone local
@@ -237,12 +241,13 @@ function localDayStart(startEpoch, nowEpoch, days) {
  * @param {Array.<(number|null)>} series Hourly values from startEpoch.
  * @param {number} startEpoch Epoch seconds of entry 0.
  * @param {number} [nowEpoch] Current time in epoch seconds; defaults to startEpoch.
- * @returns {Array.<(number|null)>} [today, tomorrow]; [null, null] when unusable.
+ * @param {boolean} [whole] Whether the next day is known only once the series reaches its end.
+ * @returns {Array.<?{high: number, low: number}>} [today, tomorrow]; [null, null] when unusable.
  */
-function localDayPeaks(series, startEpoch, nowEpoch) {
-    var peaks = [null, null];
+function localDayRange(series, startEpoch, nowEpoch, whole) {
+    var days = [null, null];
     if (!series || !series.length || typeof startEpoch !== 'number' || !isFinite(startEpoch)) {
-        return peaks;
+        return days;
     }
     var tomorrowStart = localDayStart(startEpoch, nowEpoch, 1);
     var dayAfterStart = localDayStart(startEpoch, nowEpoch, 2);
@@ -255,10 +260,28 @@ function localDayPeaks(series, startEpoch, nowEpoch) {
         if (typeof v !== 'number' || !isFinite(v)) { continue; }
         lastSourced = i;
         day = t < tomorrowStart ? 0 : 1;
-        if (peaks[day] === null || v > peaks[day]) { peaks[day] = v; }
+        if (days[day] === null) { days[day] = { high: v, low: v }; }
+        if (v > days[day].high) { days[day].high = v; }
+        if (v < days[day].low) { days[day].low = v; }
     }
-    if (startEpoch + (lastSourced + 1) * HOUR_SECONDS < dayAfterStart) { peaks[1] = null; }
-    return peaks;
+    if (whole && startEpoch + (lastSourced + 1) * HOUR_SECONDS < dayAfterStart) { days[1] = null; }
+    return days;
+}
+
+/**
+ * The peaks of an hourly series per LOCAL calendar day: [the rest of today,
+ * the whole next day], the highs of localDayRange's days, the next day's only
+ * once the series' last sourced hour reaches its end (`whole`).
+ *
+ * @param {Array.<(number|null)>} series Hourly values from startEpoch.
+ * @param {number} startEpoch Epoch seconds of entry 0.
+ * @param {number} [nowEpoch] Current time in epoch seconds; defaults to startEpoch.
+ * @returns {Array.<(number|null)>} [today, tomorrow]; [null, null] when unusable.
+ */
+function localDayPeaks(series, startEpoch, nowEpoch) {
+    return localDayRange(series, startEpoch, nowEpoch, true).map(function (day) {
+        return day ? day.high : null;
+    });
 }
 
 module.exports = {
@@ -274,5 +297,6 @@ module.exports = {
     alignHourly: alignHourly,
     readHourly: readHourly,
     localDayStart: localDayStart,
+    localDayRange: localDayRange,
     localDayPeaks: localDayPeaks
 };

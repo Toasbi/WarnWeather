@@ -21,7 +21,9 @@
 //  - STATUS_LEVELS_UINT8 (weather message, 2 bytes LE): packed per-kind levels
 //    for the weather kinds, 2 bits each — kinds 0..3 at bits 2k..2k+1, UV
 //    (appended as kind 7) at bits 8..9. Computed phone-side (the watch has no
-//    raw ints for AQI/pollen/wind/gust/UV).
+//    raw ints for AQI/pollen/wind/gust/UV). Bits 10..15 carry the On demand Moon
+//    phase item's moon for the day (on_demand.h od_moon_of), baked with the levels
+//    because a tuple of its own would not fit the inbox.
 //  - CLAY_THRESHOLDS_UINT8 (Clay message, THRESH_SETTINGS_BYTES):
 //      [0]              enabled bitmask (bit k = kind k enabled) — exactly the
 //                       8 PAIRED kinds; bold-only kinds (8..15) have no bit
@@ -36,8 +38,8 @@
 //      [29 + (k >> 2)]  bold mode (ThreshBold), 2 bits per kind at bits
 //                       2 * (k & 3) — 20 kinds x 2 bits = bytes 29..33 (byte 33
 //                       carries kinds 16..19, ALL FOUR now assigned: the bold
-//                       area is full). Kind 20, the weather condition, keeps its
-//                       cell in the alerts byte below (bits 3-4).
+//                       area is full). Kinds 20 and 21, the weather condition and
+//                       the Plugin value, keep their cells in the alerts byte below.
 //                       INDEPENDENT of the enabled bitmask: THRESH_BOLD_ALWAYS
 //                       bolds a slot whose kind has no thresholds configured.
 //      [34]             alerts options (THRESH_ALERTS_OFFSET). Bits 0-1: the
@@ -47,9 +49,12 @@
 //                       slot on its side while it shows (THRESH_RAIN_REPLACE_BIT,
 //                       on_demand.h od_replace_slots; the phone sets it by default);
 //                       0 leaves the slot to the make-room ladder. Bits 3-4: the
-//                       weather condition's bold mode (kind 20, the one kind past
-//                       the full bold area; THRESH_CONDITION_BOLD_SHIFT). Bits 5-7
-//                       reserved (DWD official-warning flags later) — written 0.
+//                       weather condition's bold mode (kind 20, the first kind past
+//                       the full bold area; THRESH_CONDITION_BOLD_SHIFT). Bits 5-6:
+//                       the Plugin value's (kind 21, the second;
+//                       THRESH_PLUGIN_VALUE_BOLD_SHIFT). Bit 7: the rain alert's
+//                       text prints bold (THRESH_RAIN_BOLD_BIT; the phone writes
+//                       the Bold values switch there).
 //                       Which METRIC alerts are active never
 //                       rides here: the phone bakes the placed, active ones into
 //                       their own weather tuple (ALERT_ENTRIES_UINT8, encoding in
@@ -57,7 +62,9 @@
 //      [35]             the Battery item (THRESH_BATTERY_OFFSET): bits 0-5 the
 //                       warn level in % (valid 5..30; 0 or out of range reads
 //                       as 10), bit 6 its Look (0 icon, 1 icon + value), bit 7
-//                       reserved 0. The phone writes the level already on the
+//                       its value prints bold (THRESH_BATTERY_BOLD_BIT; the phone
+//                       writes the Bold values switch there, as in every kind's
+//                       cell). The phone writes the level already on the
 //                       platform's step (5s on emery, 10/20/30 elsewhere), so the
 //                       watch uses it verbatim and never rounds.
 //      [36 + (k >> 2)]  warn look (ThreshWarnLook) per PAIRED kind, 2 bits at
@@ -81,16 +88,17 @@
 //      - 1.24.0: 48 B, the rain look, the Battery item byte, the two warn-look
 //        bytes, which cover the 8 PAIRED kinds only (a ninth paired kind would
 //        need a third byte — asserted below), and the ten On demand cells.
-//    The alert bytes sit right behind the full bold area, so kind 20 (the weather
-//    condition) took two spare bits of the alerts byte instead of a sixth bold
-//    byte, and the blob kept its 48 B. A kind 21 has no such room: it needs a
-//    sixth bold byte AND must relocate everything behind it (the rain look, the
-//    Battery byte, the warn looks, the cells), a LAYOUT change (a new accepted
-//    length and a reader that knows every position). The _Static_asserts below
-//    the offsets turn that into a compile error instead of a bold cell silently
-//    aliasing the rain look.
-//    Exactly four lengths are accepted: the current 48, the pre-alerts 34, the
-//    16-kind 33 and the pre-bold 29. The interim 31-byte (8-kind bold), 35-, 36-
+//      - 3.5.0: 49 B, the Moon phase item's cell byte (OD_MOON), the eleventh.
+//    The alert bytes sit right behind the full bold area, so kinds 20 and 21 (the
+//    weather condition, the Plugin value) each took two spare bits of the alerts
+//    byte instead of a sixth bold byte, and the blob kept its 48 B. A kind 22 has no
+//    such room: it needs a sixth bold byte AND must relocate everything behind it
+//    (the rain look, the Battery byte, the warn looks, the cells), a LAYOUT change (a
+//    new accepted length and a reader that knows every position). The
+//    _Static_asserts below the offsets turn that into a compile error instead of a
+//    bold cell silently aliasing the rain look.
+//    Exactly five lengths are accepted: the current 49, the pre-moon 48, the
+//    pre-alerts 34, the 16-kind 33 and the pre-bold 29. The interim 31-byte (8-kind bold), 35-, 36-
 //    and 38-byte formats never shipped, so they validate as garbage, not as
 //    legacy. The UV step (27 -> 29) SHIFTED the health offsets, so a 27-byte blob
 //    would be misread and is rejected; every step since only APPENDS, so a
@@ -99,18 +107,20 @@
 //    Health threshold wire units: steps = steps, sleep = MINUTES,
 //    distance = 100 m units (the status row's own display resolution).
 
-#define THRESH_KIND_COUNT 21
-// The kinds whose bold cells fill the bold area (bytes 29..33); the one kind past it
-// (THRESH_CONDITION) keeps its cell at bits 3-4 of the alerts byte.
+#define THRESH_KIND_COUNT 22
+// The kinds whose bold cells fill the bold area (bytes 29..33); the two kinds past it
+// keep their cells side by side in the alerts byte, from THRESH_CONDITION_BOLD_SHIFT (see
+// the layout above).
 #define THRESH_BOLD_AREA_KINDS 20
 #define THRESH_CONDITION_BOLD_SHIFT 3
+#define THRESH_PLUGIN_VALUE_BOLD_SHIFT 5
 // Kinds that OWN a blob pair — an enable bit in byte 0, a color pair, and (for
 // the health trio) a u16 threshold pair. Byte 0 has exactly 8 enable bits and
 // the color/health offsets collide with later fields past kind 7, so bounding
 // the paired accessors by this is correctness, not tidiness; only the bold
 // cells run to THRESH_KIND_COUNT.
 #define THRESH_PAIRED_KIND_COUNT 8
-#define THRESH_SETTINGS_BYTES 48
+#define THRESH_SETTINGS_BYTES 49
 #define THRESH_COLORS_OFFSET 1
 #define THRESH_HEALTH_OFFSET 17
 #define THRESH_BOLD_OFFSET 29
@@ -133,6 +143,9 @@
 // The length before the alert, Battery, warn-look and On demand bytes were
 // appended — still accepted (every install at upgrade time).
 #define THRESH_SETTINGS_BYTES_PRE_ALERTS 34
+// The length before the Moon phase item's cell byte was appended (3.5.0): every 1.24.0
+// to 3.4.x install at upgrade time.
+#define THRESH_SETTINGS_BYTES_PRE_MOON 48
 
 typedef enum {
     THRESH_AQI = 0,
@@ -179,19 +192,29 @@ typedef enum {
     // glyph (STATUS_ICON_COND_TEXT..STATUS_ICON_COND_WIND) map here. The bold area is
     // full, so its cell sits at bits 3-4 of the alerts byte (see the layout above).
     THRESH_CONDITION = 20,
+    // The Plugin value (kind 21, appended): bold-only, one mode for every slot that holds
+    // it, whatever value each shows. Its slot kind (SLOT_PLUGIN_TEXT) maps here with any
+    // drawing, and so do a text slot's Plugin value ids (status_line.h
+    // status_icon_is_plugin_value), the form a line stored before that kind still has; the
+    // icon alone too, which has no text to print bold. Its cell sits right above the
+    // condition's.
+    THRESH_PLUGIN_VALUE = 21,
 } ThreshKind;
 #define THRESH_WEATHER_KIND_MAX THRESH_GUST
 
 // The alert bytes follow the bold area (see the layout above): the bold area holds 20
-// kinds, the condition's cell rides the alerts byte, and a kind past that would have
-// no cell, so it must relocate everything behind the bold area.
+// kinds, the condition's and the Plugin value's cells ride the alerts byte, and a kind
+// past those would have no cell, so it must relocate everything behind the bold area.
 _Static_assert(THRESH_BOLD_OFFSET + THRESH_BOLD_AREA_KINDS / 4 == THRESH_ALERTS_OFFSET,
                "the bold area fills bytes 29..33, right up to the alert bytes");
 _Static_assert(THRESH_CONDITION == THRESH_BOLD_AREA_KINDS
-               && THRESH_KIND_COUNT == THRESH_BOLD_AREA_KINDS + 1,
-               "one kind past the bold area, in the alerts byte; another needs a layout change");
-_Static_assert(THRESH_CONDITION_BOLD_SHIFT > 2 && THRESH_CONDITION_BOLD_SHIFT + 2 <= 8,
-               "the condition's cell sits above the rain look and Replaces the slot bits");
+               && THRESH_PLUGIN_VALUE == THRESH_BOLD_AREA_KINDS + 1
+               && THRESH_KIND_COUNT == THRESH_BOLD_AREA_KINDS + 2,
+               "two kinds past the bold area, in the alerts byte; another needs a layout change");
+_Static_assert(THRESH_CONDITION_BOLD_SHIFT > 2
+               && THRESH_PLUGIN_VALUE_BOLD_SHIFT == THRESH_CONDITION_BOLD_SHIFT + 2
+               && THRESH_PLUGIN_VALUE_BOLD_SHIFT + 2 <= 8,
+               "the two cells sit side by side above the rain look and Replaces the slot bits");
 _Static_assert(THRESH_BATTERY_OFFSET == THRESH_ALERTS_OFFSET + 1
                && THRESH_WARN_LOOK_OFFSET == THRESH_BATTERY_OFFSET + 1,
                "the rain look and the Battery byte sit side by side, the warn look right behind");
@@ -199,14 +222,14 @@ _Static_assert(THRESH_BATTERY_OFFSET == THRESH_ALERTS_OFFSET + 1
 _Static_assert(THRESH_ON_DEMAND_OFFSET
                == THRESH_WARN_LOOK_OFFSET + (THRESH_PAIRED_KIND_COUNT + 3) / 4,
                "a paired kind past 7 needs a third warn-look byte (layout change)");
-// One cell byte per On demand item ends the blob, and a byte holds every bar.
+// One cell byte per On demand item ends the blob, and a byte holds every bar: a new item
+// appends its cell byte, a new accepted length (status_threshold_normalize).
 _Static_assert(THRESH_SETTINGS_BYTES == THRESH_ON_DEMAND_OFFSET + OD_ITEM_COUNT,
-               "an On demand item past the tenth needs a new cell byte (layout change)");
-// At 48 B the blob exactly fills persist's no-op-write compare buffer
-// (write_sized_data_if_changed): one byte more and every save would skip the compare
-// and write flash.
-_Static_assert(THRESH_SETTINGS_BYTES <= STATUS_LINE_MAX_BYTES,
-               "the blob must fit persist's compare buffer");
+               "each On demand item has a cell byte, the last one ends the blob");
+_Static_assert(THRESH_SETTINGS_BYTES_PRE_MOON == THRESH_ON_DEMAND_OFFSET + OD_MOON,
+               "the Moon phase's cell byte is the one the pre-moon blob lacks");
+// persist.c sizes its no-op-write compare buffer (write_sized_data_if_changed) to hold the
+// blob, or every save would skip the compare and write flash.
 
 // The health trio computes its levels ON the watch from live health values; every
 // other kind (0..3 and UV) is phone-computed via the packed levels wire value.
@@ -255,17 +278,18 @@ int status_threshold_health_value(int kind, int steps, int sleep_seconds,
 // store's judge; a reader judges through status_threshold_normalize().
 bool status_threshold_settings_validate(const uint8_t *blob, size_t len);
 
-// Turn a stored blob into the full 48-byte layout, in place, ONCE per load: every
+// Turn a stored blob into the full 49-byte layout, in place, ONCE per load: every
 // accessor below reads that layout and nothing else. `stored_len` is what persist
 // read into `blob` (0 or negative: nothing stored). An accepted shorter blob keeps
 // its bytes and gets what it lacks as the watch drew before those bytes existed —
-// the default bold mode for a kind without a cell (16..19 at 33 B, all at 29 B), the
+// the Moon phase on no bar (48 B), the default bold mode for a kind without a cell
+// (16..19 at 33 B, all at 29 B), the
 // rain look Text, the warn look from the warn color byte (0x00 none, any colour
 // an outline), the Battery item at 10 %, Icon, and the On demand cells as the
 // compiled defaults (the phone's defaults for the Watch Status Bar, nothing on any
 // other bar). An invalid length, or nothing stored, reads those defaults with
 // nothing enabled, no warn box and opaque-white colours. Upgrading watches hold
-// 34, 33 or 29 B until the phone resends its settings — and the phone only
+// 48, 34, 33 or 29 B until the phone resends its settings — and the phone only
 // force-resends when the watch reports NO config at all, so rejecting an old length
 // would blank an existing user's highlighting until they opened the settings page.
 void status_threshold_normalize(uint8_t blob[THRESH_SETTINGS_BYTES], int stored_len);
@@ -283,6 +307,20 @@ int status_threshold_rain_display(const uint8_t blob[THRESH_SETTINGS_BYTES]);
 // od_replace_slots); false, and every blob from before the bit, leaves the slot to the
 // make-room ladder.
 bool status_threshold_rain_replaces(const uint8_t blob[THRESH_SETTINGS_BYTES]);
+
+// Bit 7 of the alerts byte: the rain alert's text prints bold. The phone writes the
+// Bold values switch there (status-thresholds.js boldAll), so the watch reads no Bold
+// setting of its own; a blob from before the bit reads 0.
+#define THRESH_RAIN_BOLD_BIT 0x80u
+_Static_assert((THRESH_RAIN_BOLD_BIT & (THRESH_RAIN_REPLACE_BIT | 3u
+                                        | (3u << THRESH_CONDITION_BOLD_SHIFT)
+                                        | (3u << THRESH_PLUGIN_VALUE_BOLD_SHIFT))) == 0,
+               "the rain alert's bold bit overlaps another field of the alerts byte");
+
+// Whether the rain alert's text prints bold.
+static inline bool status_threshold_rain_bold(const uint8_t blob[THRESH_SETTINGS_BYTES]) {
+    return (blob[THRESH_ALERTS_OFFSET] & THRESH_RAIN_BOLD_BIT) != 0;
+}
 
 // The box a paired kind draws at the WARN level (a goal kind's "close"), for its
 // status slot and its alert icon. The danger level is always filled.
@@ -321,16 +359,50 @@ _Static_assert(THRESH_BAR_COUNT * 2 <= 8, "one cell byte holds a 2-bit cell per 
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: bars 4 to 6's On demand cells (CLAY_OD_EXTRA_UINT8, the settings message): one
-// byte per OdItem like the blob's cells, 2 bits per bar at bits 2 * (bar - THRESH_BAR_4)
-// (bits 6-7 reserved, 0), the same values (OdSide; 3 reads as none). The phone writes
-// effective values only, so a bar that is not made, or that no screen shows, is zeros.
+// byte per OdItem like the blob's cells, 2 bits per bar at bits 2 * (bar - THRESH_BAR_4),
+// the same values (OdSide; 3 reads as none). The phone writes effective values only, so a
+// bar that is not made, or that no screen shows, is zeros. Bit 6 of OD_RAIN's byte is the
+// rain alert's After a flick (THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT), bit 6 of OD_BATTERY's
+// Double flick to dismiss off (THRESH_OD_EXTRA_NO_DISMISS_BIT); bit 6 of every other byte and bit 7
+// of each are reserved, 0.
 #define THRESH_EXTRA_BAR_COUNT 3
 #define THRESH_OD_EXTRA_BYTES OD_ITEM_COUNT
-_Static_assert(THRESH_EXTRA_BAR_COUNT * 2 <= 8, "one extra cell byte holds a cell per extra bar");
+_Static_assert(THRESH_EXTRA_BAR_COUNT * 2 <= 6, "the extra bars' cells end below bit 6");
 // What a status row loads its thresholds into (status_row.c): the blob, then bars 4 to
 // 6's cells right behind it, so status_threshold_on_demand_side() reads every bar's cell
 // off one pointer.
 #define THRESH_SCRATCH_BYTES (THRESH_SETTINGS_BYTES + THRESH_OD_EXTRA_BYTES)
+// Bit 6 of OD_RAIN's extra cell byte: the rain alert's After a flick is Icon, so a flick
+// shrinks the alert to its icon until the next one; clear for Keep, under which a flick
+// switches screens (docs/adr/0012-big-alerts-answer-a-flick.md). Two flicks in a row
+// dismiss it either way, while Double flick to dismiss is on (THRESH_OD_EXTRA_NO_DISMISS_BIT
+// below). The phone sets it only while the rain alert's look is Text, the
+// look in which it is a big alert. A Pebble Time 2 alone answers a flick so, and only its
+// settings message has this byte.
+#define THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT 0x40
+
+// Whether the rain alert's After a flick is Icon (THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT), off the
+// extra cells alone: `extra` is THRESH_OD_EXTRA_BYTES as persist holds them, or a row's scratch
+// past the blob.
+static inline bool status_threshold_rain_flick_icon(const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
+    return (extra[OD_RAIN] & THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT) != 0;
+}
+// Bit 6 of OD_BATTERY's extra cell byte, the first: Double flick to dismiss is off
+// (docs/adr/0012-big-alerts-answer-a-flick.md, the amendment of 2026-12-06), so no flick dismisses
+// a big alert, and one a flick dismissed before shows again. Clear, two flicks in a row (three with
+// Double flick) dismiss every big alert that showed, as a phone that never sets it has them do. One
+// switch for every big alert, so it sits in no alert's own byte; nothing read bit 6 of the Battery
+// item's.
+#define THRESH_OD_EXTRA_NO_DISMISS_BIT 0x40
+// The byte the switch is bit 6 of: the Battery item's, the first.
+#define THRESH_OD_EXTRA_SWITCH_BYTE OD_BATTERY
+_Static_assert(THRESH_OD_EXTRA_SWITCH_BYTE == 0, "Double flick to dismiss is the first byte's");
+
+// Whether two flicks in a row dismiss a big alert (Double flick to dismiss), off the extra cells
+// alone: `extra` is THRESH_OD_EXTRA_BYTES as persist holds them, or a row's scratch past the blob.
+static inline bool status_threshold_flick_dismisses(const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
+    return (extra[THRESH_OD_EXTRA_SWITCH_BYTE] & THRESH_OD_EXTRA_NO_DISMISS_BIT) == 0;
+}
 #else
 #define THRESH_SCRATCH_BYTES THRESH_SETTINGS_BYTES
 #endif
@@ -377,6 +449,18 @@ static inline bool status_threshold_battery_low(int charge, int level) {
 // The Battery item's Look: true for Icon + value ("8%" beside the icon), false for
 // the icon alone.
 bool status_threshold_battery_value(const uint8_t blob[THRESH_SETTINGS_BYTES]);
+
+// Bit 7 of the Battery byte: the Battery item's value prints bold, as the phone decided
+// it (the Bold values switch); a blob from before the bit reads 0.
+#define THRESH_BATTERY_BOLD_BIT 0x80u
+_Static_assert((THRESH_BATTERY_BOLD_BIT
+                & (THRESH_BATTERY_LEVEL_MASK | THRESH_BATTERY_VALUE_BIT)) == 0,
+               "the battery's bold bit overlaps its level or its Look");
+
+// Whether the Battery item's value prints bold.
+static inline bool status_threshold_battery_bold(const uint8_t blob[THRESH_SETTINGS_BYTES]) {
+    return (blob[THRESH_BATTERY_OFFSET] & THRESH_BATTERY_BOLD_BIT) != 0;
+}
 
 // What a highlighted cell of `kind` draws at `level` — ONE decision for both draw
 // paths, so a status slot and the alert icon of its kind cannot disagree at the same

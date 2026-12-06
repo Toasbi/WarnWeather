@@ -5,10 +5,12 @@
 // readings it brings (partSteps): a reading without a pick, the default, comes from the
 // Provider. Each provider brings every reading it sends (provider-readings.js); a reading the
 // one it came from lacks comes from Open-Meteo while the watch draws it (fillSteps): DWD's UV
-// by Open-Meteo's UV-only request, Yandex's dew point, wind direction, cloud cover and air
-// pressure by one request for all of them. weather/application/fetch-sources.js runs the steps.
-// The settings page names the fills under the Provider, and the calls a day the steps come to
-// (callsPerDay) under it and at the end of Data sources (page/weather/weather-sources-page.js);
+// by Open-Meteo's UV-only request, Yandex's humidity now, dew point, wind direction, cloud cover
+// and air pressure by one request for all of them. Only a drawn-only reading is filled: the
+// precipitation amount a weather model goes without comes only from a pick.
+// weather/application/fetch-sources.js runs the steps.
+// The settings page lists the fills under Other sources, and the calls a day the steps come to
+// (callsPerDay) under the Provider and at the end of Data sources (page/weather/weather-sources-page.js);
 // the tomorrow.io budget counts its calls by the same rule (page/weather/budgets/tomorrowio-budget.js).
 //
 // What the watch draws is one list, `drawn`: the drawn-only readings it draws now
@@ -20,6 +22,7 @@
 (function () {
     var node = typeof require !== 'undefined';
     var providerReadings = node ? require('./provider-readings.js') : window.ProviderReadings;
+    var openMeteoModels = node ? require('./open-meteo-models.js') : window.OpenMeteoModels;
 
     // Where a reading the anchor lacks comes from: keyless, worldwide, and it sends every reading.
     var FILL_PROVIDER = 'openmeteo';
@@ -93,12 +96,13 @@
 
     /**
      * The plan's input on the settings page, which does not know the place: the settings'
-     * sources and the Provider.
+     * sources, the Provider and Open-Meteo's weather model (the fetch's openMeteoModel option).
      * @param {?Object} settings Clay settings.
      * @returns {Object} feedsOf()'s input, without a place.
      */
     function inputOf(settings) {
-        return Object.assign({ provider: settings ? settings.provider : undefined }, sourcesOf(settings));
+        return Object.assign({ provider: settings ? settings.provider : undefined,
+            model: openMeteoModels.modelOf(settings) }, sourcesOf(settings));
     }
 
     /**
@@ -211,16 +215,19 @@
 
     /**
      * The requests of a refresh's steps (refreshRequests): each provider asked for its forecast,
-     * whose fetch makes its UV request while the watch draws UV (the fetch options' fetchUv),
-     * and the fill request that asks apart.
+     * whose fetch makes its UV request while the watch draws UV (the fetch options' fetchUv)
+     * and Open-Meteo's chance request with a weather model that has none, and the fill request
+     * that asks apart.
      * @param {{asked: string[], fills: Array<Object>}} steps steadySteps().
      * @param {string[]} drawn The drawn-only readings the watch draws.
+     * @param {string} [model] Open-Meteo's weather model (the input's), which sets what one of its
+     *   forecasts asks.
      * @returns {Object<string, number>} provider id → requests
      */
-    function requestsOf(steps, drawn) {
+    function requestsOf(steps, drawn, model) {
         var withUv = drawn.indexOf('uv') !== -1;
         var out = {};
-        steps.asked.forEach(function (id) { out[id] = providerReadings.requests(id, withUv); });
+        steps.asked.forEach(function (id) { out[id] = providerReadings.requests(id, withUv, model); });
         steps.fills.forEach(function (step) {
             if (step.ask !== 'uv' && asksApart(steps, step)) { out[step.provider] = (out[step.provider] || 0) + 1; }
         });
@@ -237,7 +244,7 @@
      * @returns {Object<string, number>} provider id → requests
      */
     function refreshRequests(input, drawn) {
-        return requestsOf(steadySteps(input, drawn), drawn);
+        return requestsOf(steadySteps(input, drawn), drawn, input.model);
     }
 
     /**
@@ -264,7 +271,7 @@
     function callsPerDay(input, drawn, intervalMin, pauseHours) {
         var refreshes = refreshesPerDay(intervalMin, pauseHours);
         var steps = steadySteps(input, drawn);
-        var perRefresh = requestsOf(steps, drawn);
+        var perRefresh = requestsOf(steps, drawn, input.model);
         var out = {};
         Object.keys(perRefresh).forEach(function (id) { out[id] = perRefresh[id] * refreshes; });
         if (steps.fills.some(function (step) { return step.ask === 'uv' && asksApart(steps, step); })) {

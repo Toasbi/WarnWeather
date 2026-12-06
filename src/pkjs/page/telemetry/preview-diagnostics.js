@@ -80,6 +80,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             + '</style>';
         var days = (Array.isArray(summary.days) ? summary.days : []).slice().reverse();  // Newest day first.
         var events = Array.isArray(summary.events) ? summary.events : [];
+        // The countdown alerts' message (emery): its column only where the window holds one.
+        var countdowns = days.some(function (bucket) {
+            var c = bucket.countdown;
+            return Boolean(c) && c.ack + c.nack + c.skip > 0;
+        });
+        var lastColumns = countdowns ? ['setting', 'countdown'] : ['setting'];
         var raw;
         var html;
 
@@ -121,14 +127,16 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             + '✓ delivered · ✗ rejected · c skipped (nothing changed)<br>'
             + 'per category: count● sent · count– unchanged · ntc watch notice</div>';
         html += '<table class="dsTable" style="' + TABLE_STYLE + '">';
-        html += headerRow(['Day', 'weather'].concat(CATEGORIES.map(categoryLabel)).concat(['setting']));
+        html += headerRow(['Day', 'weather'].concat(CATEGORIES.map(categoryLabel)).concat(lastColumns));
         days.forEach(function (bucket) {
             html += '<tr>' + cell(bucket.d) + cell(outcomeCell(bucket.weather));
             CATEGORIES.forEach(function (name) {
                 var cat = (bucket.cats && bucket.cats[name]) || { sent: 0, cached: 0 };
                 html += cell(cat.sent + '●<br>' + cat.cached + '–');
             });
-            html += cell(outcomeCell(bucket.setting)) + '</tr>';
+            html += cell(outcomeCell(bucket.setting));
+            if (countdowns) { html += cell(outcomeCell(bucket.countdown || { ack: 0, nack: 0, skip: 0 })); }
+            html += '</tr>';
         });
         html += '</table>';
 
@@ -139,7 +147,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             + 'ok: ✓ delivered · ✗ rejected · blank nothing sent<br>'
             + 'category/setting: ● sent · – unchanged · blank not included</div>';
         html += '<table class="dsTable" style="' + TABLE_STYLE + '">';
-        html += headerRow(['Time', 'ok'].concat(CATEGORIES.map(categoryLabel)).concat(['setting']));
+        html += headerRow(['Time', 'ok'].concat(CATEGORIES.map(categoryLabel)).concat(lastColumns));
         raw.forEach(function (ev) {
             var okMark = ev.ok === 1 ? '✓' : (ev.ok === 0 ? '✗' : '');
             html += '<tr>' + cell(timeOf(ev.t)) + cell(okMark);
@@ -150,7 +158,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 }
                 html += cell(mark);
             });
-            html += cell(ev.k === 'setting' ? (ev.sent === 1 ? '●' : '–') : '') + '</tr>';
+            lastColumns.forEach(function (kind) {
+                html += cell(ev.k === kind ? (ev.sent === 1 ? '●' : '–') : '');
+            });
+            html += '</tr>';
         });
         html += '</table>';
         if (summary.total > events.length) {

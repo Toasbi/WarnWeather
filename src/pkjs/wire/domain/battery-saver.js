@@ -51,8 +51,27 @@ function isWithinSleepWindow(now, settings) {
     return h >= start || h < end;
 }
 
+/**
+ * True when the sleep window is open at `now` and stays open past the next
+ * local midnight: a window that wraps, in its hours before midnight, and that
+ * does not close at midnight itself (an end hour of 0). Nothing is sent while
+ * the window is open (status-rebake.js), so what the watch is sent now still
+ * shows after that midnight: Today's high and low then shows tomorrow's pair
+ * (status-lines.js).
+ *
+ * @param {Date} now Time to evaluate.
+ * @param {Object} settings Clay settings (sleepNightEnabled/sleepStartHour/sleepEndHour).
+ * @returns {boolean} True when the window is open from `now` until past the next midnight.
+ */
+function isOpenPastMidnight(now, settings) {
+    if (!isWithinSleepWindow(now, settings)) { return false; }
+    var start = parseHour(settings.sleepStartHour, DEFAULT_START);
+    var end = parseHour(settings.sleepEndHour, DEFAULT_END);
+    return start > end && end > 0 && now.getHours() >= start;
+}
 
 module.exports = {
     isWithinSleepWindow: isWithinSleepWindow,
+    isOpenPastMidnight: isOpenPastMidnight,
     parseHour: parseHour
 };

@@ -118,6 +118,18 @@ test('snapshot includes the reading picks', () => {
   assert.strictEqual(buildSettingsSnapshot({}).weatherSourceMode, undefined, 'no Weather from mode any more');
 });
 
+// Lockstep: it is also in the Deno .strip() schema (telemetry-ingest/handler.ts).
+test('snapshot includes Open-Meteo\'s weather model while it is the Provider', () => {
+  const model = (S) => buildSettingsSnapshot(S).openMeteoModel;
+  assert.strictEqual(model({ provider: 'openmeteo', openMeteoModel: 'chmi_aladin_seamless' }), 'chmi_aladin_seamless');
+  assert.strictEqual(model({ provider: 'openmeteo' }), 'ecmwf_ifs025', 'the default');
+  assert.strictEqual(model({ provider: 'openmeteo', openMeteoModel: 'retired_model' }), 'ecmwf_ifs025',
+    'the model the fetch answers with');
+  assert.strictEqual(model({ provider: 'dwd', openMeteoModel: 'chmi_aladin_seamless' }), undefined,
+    'none with another Provider');
+  assert.ok(Object.prototype.hasOwnProperty.call(buildSettingsSnapshot({}), 'openMeteoModel'), 'the key is always there');
+});
+
 test('snapshot includes aqiSource', () => {
   assert.strictEqual(buildSettingsSnapshot({ aqiSource: 'waqi' }).aqiSource, 'waqi');
   assert.strictEqual(buildSettingsSnapshot({ aqiSource: 'auto' }).aqiSource, 'auto');
@@ -220,13 +232,16 @@ test('snapshot carries the twelve status slot selections', () => {
   assert.equal(snap.statusHealthRight, 'hr');
 });
 
-// On demand: where each item is ticked, 40 letters read like the bake reads the sides
-// (on-demand.js telemetryCode, pinned in test/status-bars/domain/on-demand.test.js); the Battery item's
+// On demand: where each item is ticked, 40 letters read like the bake reads the sides, the later
+// items apart (on-demand.js telemetryCode and telemetryMoreCode, pinned in
+// test/status-bars/domain/on-demand.test.js); the Battery item's
 // warn level as stored and its look.
 test('snapshot reports onDemand, batteryLowLevel and batteryLowDisplay', () => {
   const fresh = buildSettingsSnapshot({});
   assert.equal(fresh.onDemand, 'RLLLLRRR-R' + '-'.repeat(30),
     'untouched: the default ticks, all on the Watch Status Bar');
+  assert.strictEqual(fresh.onDemandMore, undefined, 'no later item ticked');
+  assert.ok(Object.prototype.hasOwnProperty.call(fresh, 'onDemandMore'), 'still emitted as a key');
   assert.equal(fresh.batteryLowLevel, undefined, 'unseeded: absent, read as the default');
   assert.equal(fresh.batteryLowDisplay, undefined);
 
@@ -297,26 +312,325 @@ test('snapshot reports the watch battery\'s Look and what its text shows', () =>
   assert.equal(handler.indexOf('batteryPctSlotShow'), -1);
 });
 
-// The Plugin value slot, one yes or no: a bar the watch is sent shows it with a source picked
-// (status-lines.js wantsPluginValue, plugin-values.js sourceOf). The plugin and its value never
-// leave the phone. Absent on aplite. Lockstep with the Deno .strip() schema.
-test('snapshot reports whether the Plugin value slot shows a value, never which', () => {
-  const source = { pluginValuePlugin: 'd008a08a-6e34-4cc4-98dc-bae02ce5e087',
-    pluginValueId: 'muninn/stats/daysRemaining' };
-  const shown = buildSettingsSnapshot(Object.assign({ statusTopRight: 'pluginValue' }, source), { platform: 'basalt' });
-  assert.strictEqual(shown.pluginValue, true);
-  assert.strictEqual(buildSettingsSnapshot({ statusTopRight: 'pluginValue' }, { platform: 'basalt' }).pluginValue, false,
-    'no source picked');
-  assert.strictEqual(buildSettingsSnapshot(source, { platform: 'basalt' }).pluginValue, false, 'no slot holds it');
-  assert.strictEqual(buildSettingsSnapshot(Object.assign({ statusHealthLeft: 'pluginValue' }, source),
-    { platform: 'basalt' }).pluginValue, false, 'a bar no screen shows');
-  const aplite = buildSettingsSnapshot(Object.assign({ statusTopRight: 'pluginValue' }, source), { platform: 'aplite' });
-  assert.strictEqual(aplite.pluginValue, undefined, 'aplite has no such slot');
-  const sent = JSON.stringify(shown);
+// The Moon phase slot's Look, Shows and Name (slot-text.js moonLook, moonShows, moonName) while a
+// bar the watch is sent shows the slot, and the On demand Moon phase item's Show, Days and
+// Tomorrow's mark (on-demand.js moonItem) while a bar shows the item, read as the bake reads them.
+// Absent on aplite, which has neither. Lockstep with the Deno .strip() schema.
+// The Shows the Sunrise/sunset slots take (slot-text.js sunShows), each once in the row's order,
+// while a bar the watch is sent shows such a slot; absent on aplite, which has no Shows.
+test('snapshot reports the Shows the Sunrise/sunset slots the watch is sent take', () => {
+  // The Forecast bar's right slot holds Sunrise/sunset by default: NONE takes it out.
+  const NONE = { statusForecastRight: 'wind' };
+  const at = (settings, platform) => buildSettingsSnapshot(Object.assign({}, NONE, settings),
+    { platform: platform || 'basalt' }).sunSlotShows;
+  assert.equal(buildSettingsSnapshot({}, { platform: 'basalt' }).sunSlotShows, 'sun', 'the default layout\'s');
+  assert.strictEqual(at({}), undefined, 'no Sunrise/sunset slot on a bar the watch is sent');
+  assert.equal(at({ statusTopLeft: 'sun' }), 'sun', 'the default');
+  assert.equal(at({ statusTopLeft: 'sun', statusTopLeftSunShows: 'both', statusTopRight: 'sun',
+    statusTopRightSunShows: 'twilight', statusTopMid: 'sun', statusTopMidSunShows: 'both' }), 'twilight,both',
+  'each once, in the row\'s order');
+  assert.equal(at({ statusTopLeft: 'sun', statusTopLeftSunShows: 'dusk' }), 'sun', 'junk reads as the default');
+  assert.strictEqual(at({ statusTopLeft: 'wind', statusTopLeftSunShows: 'both' }), undefined,
+    'a Shows left behind by a slot that holds something else');
+  assert.strictEqual(at({ statusHealthLeft: 'sun', statusHealthLeftSunShows: 'both' }), undefined,
+    'a bar no screen shows');
+  const aplite = buildSettingsSnapshot({ statusTopLeft: 'sun', statusTopLeftSunShows: 'both' }, { platform: 'aplite' });
+  assert.strictEqual(aplite.sunSlotShows, undefined, 'aplite has no Shows');
+  assert.ok(Object.prototype.hasOwnProperty.call(aplite, 'sunSlotShows'), 'still emitted as a key');
+});
+
+test('snapshot reports the Moon phase slot\'s and the Moon phase item\'s settings while the watch shows them', () => {
+  const SLOT = ['moonSlotLook', 'moonSlotShows', 'moonSlotName'];
+  const ITEM = ['moonItemShow', 'moonItemDays', 'moonItemNextDayMark'];
+  const pick = (snap, keys) => keys.map((key) => snap[key]);
+  // The Watch bar, which every watch is sent, with the slot on its right and the item on its right edge.
+  const SHOWN = { statusTopRight: 'moon', statusTopOnDemandRightItems: 'moon' };
+  const unused = buildSettingsSnapshot({ moonSlotLook: 'text', moonItemShow: 'always' }, { platform: 'basalt' });
+  SLOT.concat(ITEM).forEach((key) => {
+    assert.strictEqual(unused[key], undefined, key + ': neither shows, so neither reports');
+    assert.ok(Object.prototype.hasOwnProperty.call(unused, key), key + ' is still emitted as a key');
+  });
+  assert.strictEqual(unused.onDemandMore, undefined, 'the item is on no bar: no code for the later items');
+  const fresh = buildSettingsSnapshot(SHOWN, { platform: 'basalt' });
+  assert.equal(fresh.onDemandMore, 'R---', 'the item on the Watch bar\'s right edge');
+  assert.equal(fresh.onDemand.length, 40, 'the onDemand code keeps the length the dashboard reads');
+  assert.deepEqual(pick(fresh, SLOT), ['both', 'phase', 'short'], 'the defaults');
+  assert.deepEqual(pick(fresh, ITEM), ['full', 'today', 'raquo'], 'the defaults');
+  assert.equal(fresh.statusTopRight, 'moon', 'the status slots\' field names the slot');
+  const set = buildSettingsSnapshot(Object.assign({ moonSlotLook: 'text', moonSlotShows: 'full', moonSlotName: 'full',
+    moonItemShow: 'always', moonItemDays: 'tomorrow', moonItemNextDayMark: 'star' }, SHOWN), { platform: 'emery' });
+  assert.deepEqual(pick(set, SLOT), ['text', 'full', 'full']);
+  assert.deepEqual(pick(set, ITEM), ['always', 'tomorrow', 'star']);
+  const junk = buildSettingsSnapshot(Object.assign({ moonSlotLook: 'big', moonSlotShows: 3, moonSlotName: 'long',
+    moonItemShow: 'blue', moonItemDays: 'week', moonItemNextDayMark: '!' }, SHOWN), { platform: 'basalt' });
+  assert.deepEqual(pick(junk, SLOT.concat(ITEM)), ['both', 'phase', 'short', 'full', 'today', 'raquo'],
+    'anything unknown reads as the default, as the bake reads it');
+  // A bar no screen shows sends no line: its slot does not count, and neither does the item there.
+  assert.deepEqual(pick(buildSettingsSnapshot({ statusHealthLeft: 'moon' }, { platform: 'basalt' }), SLOT),
+    [undefined, undefined, undefined], 'a bar no screen shows');
+  assert.deepEqual(pick(buildSettingsSnapshot({ statusHealthOnDemandLeftItems: 'moon' }, { platform: 'basalt' }), ITEM),
+    [undefined, undefined, undefined], 'the item on a bar no screen shows');
+  // A screen without the Forecast bar (on-demand.js barExists counts that bar whatever the screens
+  // show): the item there reports nothing, and on the Radar bar the same screen shows, it reports.
+  const NO_FORECAST = { layoutPreset: 'custom', viewCount: '1', viewTop0: 'none', viewBody0: 'forecast',
+    viewUpper0: 'radar', viewLower0: 'health' };
+  assert.deepEqual(pick(buildSettingsSnapshot(Object.assign({ statusForecastOnDemandRightItems: 'moon' }, NO_FORECAST),
+    { platform: 'basalt' }), ITEM), [undefined, undefined, undefined], 'the item on a Forecast bar no screen shows');
+  assert.deepEqual(pick(buildSettingsSnapshot(Object.assign({ statusRadarOnDemandRightItems: 'moon' }, NO_FORECAST),
+    { platform: 'basalt' }), ITEM), ['full', 'today', 'raquo'], 'the item on the Radar bar that screen shows');
+  const aplite = buildSettingsSnapshot(Object.assign({ moonSlotLook: 'text', moonItemShow: 'always' }, SHOWN),
+    { platform: 'aplite' });
+  SLOT.concat(ITEM).forEach((key) => {
+    assert.strictEqual(aplite[key], undefined, key + ': aplite has no Moon phase');
+    assert.ok(Object.prototype.hasOwnProperty.call(aplite, key), key + ' is still emitted as a key');
+  });
+  // The server keeps what the phone sends: each field is in the function's schema.
+  const handler = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', '..',
+    'supabase', 'functions', 'telemetry-ingest', 'handler.ts'), 'utf8');
+  SLOT.concat(ITEM).forEach((key) => {
+    assert.ok(handler.indexOf('    ' + key + ': z.string().optional(),') !== -1, key + ' is in handler.ts');
+  });
+});
+
+// The Plugin value slots: whether one shows a value, how many do, their Looks and the icons they
+// draw (status-lines.js wantedPluginValues, plugin-values.js lookOf and iconName). The plugin and
+// its value never leave the phone. Absent on aplite. Lockstep with the Deno .strip() schema.
+const MUNINN = 'd008a08a-6e34-4cc4-98dc-bae02ce5e087';
+const { pluginValueSlot } = require('../../helpers/status-slots.js');
+/**
+ * @param {string} slot A slot's settings key. @param {string} [icon] Its Icon row's choice, which
+ *   it draws in the Look Icon + text; none: the Text look a slot starts on.
+ * @param {string} [look] Its Look row's choice, over the one the icon gives it.
+ * @returns {Object} The settings that put the Plugin value in the slot, with Muninn's days left.
+ */
+function pluginSlot(slot, icon, look) {
+  const drawn = icon ? { look: 'both', icon } : {};
+  return pluginValueSlot(slot, Object.assign({ plugin: MUNINN, id: 'muninn/stats/daysRemaining' }, drawn,
+    look ? { look } : {}));
+}
+
+test('snapshot reports how many Plugin value slots show a value, their Looks and icons, never which value', () => {
+  const report = (settings, platform) => {
+    const snap = buildSettingsSnapshot(settings, { platform: platform || 'basalt' });
+    return [snap.pluginValue, snap.pluginValueSlots, snap.pluginValueLooks, snap.pluginValueIcons];
+  };
+  const shown = Object.assign(pluginSlot('statusTopRight', 'wifi'), pluginSlot('statusTopLeft'),
+    { statusTopMid: 'pluginValue' });
+  assert.deepEqual(report(shown), [true, 2, 'both,text', 'wifi'], 'the slot without a source is not counted');
+  assert.deepEqual(report(Object.assign(pluginSlot('statusTopRight', 'wifi'), pluginSlot('statusTopLeft', 'wifi', 'icon'))),
+    [true, 2, 'both,icon', 'wifi'], 'an icon once, in each Look with one');
+  assert.deepEqual(report(Object.assign(pluginSlot('statusTopRight', 'wifi', 'text'), pluginSlot('statusTopLeft'))),
+    [true, 2, 'text', ''], 'the Text look draws no icon: the one kept for another Look is not counted');
+  const NONE = [false, undefined, undefined, undefined];
+  assert.deepEqual(report({ statusTopRight: 'pluginValue' }), NONE, 'no source picked: pluginValue alone says so');
+  const unheld = pluginSlot('statusTopRight');
+  delete unheld.statusTopRight;
+  assert.deepEqual(report(unheld), NONE, 'no slot holds it');
+  assert.deepEqual(report(pluginSlot('statusHealthLeft')), NONE, 'a bar no screen shows');
+  assert.deepEqual(report(shown, 'aplite'), [undefined, undefined, undefined, undefined], 'aplite has no such slot');
+  assert.deepEqual(report(Object.assign({}, shown, { statusTopMid: 'stock' })), [true, 2, 'both,text', 'wifi'],
+    'an app slot is not counted: its slot\'s item says it is used');
+  assert.deepEqual(report({ statusTopMid: 'stock' }), NONE, 'nor alone');
+  const sent = JSON.stringify(buildSettingsSnapshot(shown, { platform: 'basalt' }));
   ['d008a08a', 'muninn', 'daysRemaining'].forEach((part) => assert.equal(sent.indexOf(part), -1, part + ' stays on the phone'));
   const handler = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', '..',
     'supabase', 'functions', 'telemetry-ingest', 'handler.ts'), 'utf8');
-  assert.ok(handler.indexOf('    pluginValue: z.boolean().optional(),') !== -1, 'pluginValue is in handler.ts');
+  ['    pluginValue: z.boolean().optional(),', '    pluginValueSlots: z.number().int().min(0).max(21).optional(),',
+    '    pluginValueLooks: z.string().optional(),', '    pluginValueIcons: z.string().optional(),',
+    '    pluginValueLabel: z.boolean().optional(),'].forEach((line) => {
+    assert.ok(handler.indexOf(line) !== -1, line.trim() + ' is in handler.ts');
+  });
+});
+
+test('snapshot reports whether a Plugin value slot prints words of the user\'s, never the words', () => {
+  const label = (settings) => buildSettingsSnapshot(settings, { platform: 'basalt' }).pluginValueLabel;
+  const lamp = (more) => pluginValueSlot('statusTopRight', Object.assign({ plugin: MUNINN, id: 'muninn/stats/daysRemaining',
+    look: 'both', icon: 'switch', text: 'Grandma\'s lamp {1}' }, more));
+  assert.equal(label(lamp()), true);
+  assert.equal(label(lamp({ look: 'text' })), true, 'the Text look prints them too');
+  assert.equal(label(lamp({ look: 'icon' })), false, 'words the Look does not print');
+  assert.equal(label(lamp({ text: '{1}' })), false, 'the value alone');
+  assert.equal(label(lamp({ text: ' {1} ' })), false, 'blanks are no words');
+  assert.equal(label(lamp({ plugin: '' })), undefined, 'no source picked: no slot shows one');
+  assert.equal(buildSettingsSnapshot(lamp(), { platform: 'aplite' }).pluginValueLabel, undefined, 'aplite');
+  assert.equal(JSON.stringify(buildSettingsSnapshot(lamp(), { platform: 'basalt' })).indexOf('Grandma'), -1,
+    'nothing typed leaves the phone');
+});
+
+// Each slot's Look and icon (plugin-values.js lookOf, iconName): this app's own choices, the
+// defaults for one it does not know, so nothing typed ever leaves the phone.
+test('snapshot reports the Plugin value slots\' Looks and icons by their choice, the defaults for others', () => {
+  const pv = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+  const snap = (icon, look) => buildSettingsSnapshot(pluginSlot('statusTopRight', icon, look), { platform: 'emery' });
+  Object.keys(pv.ICON_FORMS).forEach((name) => assert.strictEqual(snap(name).pluginValueIcons, name));
+  pv.LOOKS.forEach((look) => assert.strictEqual(snap('plug', look).pluginValueLooks, look));
+  assert.deepEqual([snap('Grandma\'s lamp').pluginValueIcons, snap('plug', 'Grandma\'s lamp').pluginValueLooks],
+    ['switch', 'text'], 'never a text of the user\'s');
+  assert.strictEqual(HEAVIEST_ICONS.length, HEAVIEST_PLUGIN_SLOTS.length - 1,
+    'the heaviest header draws an icon in each of its slots but the one in the Text look');
+});
+
+// The values those slots read (plugin-value-slots.js valuesOf): how many, from how many plugins
+// (the user's complications from one, the Complications entry, as its Updates row counts them)
+// and the formats they keep but Auto, each once, in value-format.js FORMATS' order. Counts and the
+// app's own codes only: no uuid, path, entry or name the values setting keeps leaves the phone.
+test('snapshot reports how many values the Plugin value slots read, from how many plugins, and their formats', () => {
+  const TIDE = '4b0c8f8e-1d1a-4c55-9a43-0c8f0e2b7d10';
+  const slot = (key, values) => ({ [key]: 'pluginValue', [pluginValueKeys(key).values]: values.join('~') });
+  const report = (settings, platform) => {
+    const snap = buildSettingsSnapshot(settings, { platform: platform || 'basalt' });
+    return [snap.pluginValueValues, snap.pluginValuePlugins, snap.pluginValueFormats];
+  };
+  const read = Object.assign(
+    slot('statusTopLeft', [TIDE + '!tide/next/time!1!until', TIDE + '!tide/next/height!=h1=High%20tide!bare!1!Tide/Height',
+      'c0!!!hm']),
+    slot('statusTopRight', [MUNINN + '!muninn/stats/daysRemaining!1!short', 'not a value', 'c1']),
+    slot('statusHealthLeft', [MUNINN + '!muninn/stats/daysRemaining!1!dhm']));
+  assert.deepEqual(report(read), [5, 3, 'bare,short,hm,until'],
+    'Tide\'s two, Muninn\'s and two complications; none that is not well-formed, none of a bar no screen shows');
+  assert.deepEqual(report(slot('statusTopRight', [MUNINN + '!muninn/stats/daysRemaining!1', 'c0!!!d',
+    TIDE + '!tide/next/day!2!d'])), [3, 3, 'd'], 'Auto is no format; a time\'s and a day\'s d are one code');
+  assert.deepEqual(report({ statusTopRight: 'pluginValue' }), [undefined, undefined, undefined],
+    'a slot with no value: no slot shows one');
+  assert.deepEqual(report(read, 'aplite'), [undefined, undefined, undefined], 'aplite has no such slot');
+  const sent = JSON.stringify(buildSettingsSnapshot(read, { platform: 'basalt' }));
+  ['4b0c8f8e', 'd008a08a', 'tide/', 'Tide', 'High', 'Height', 'muninn', 'daysRemaining', 'c0', 'c1'].forEach((part) => {
+    assert.equal(sent.indexOf(part), -1, part + ' stays on the phone');
+  });
+  const handler = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', '..',
+    'supabase', 'functions', 'telemetry-ingest', 'handler.ts'), 'utf8');
+  ['    pluginValueValues: z.number().int().min(0).max(84).optional(),',
+    '    pluginValuePlugins: z.number().int().min(0).max(84).optional(),',
+    '    pluginValueFormats: z.string().optional(),'].forEach((line) => {
+    assert.ok(handler.indexOf(line) !== -1, line.trim() + ' is in handler.ts');
+  });
+});
+
+// The countdown alerts the watch is sent (countdown-settings.js wanted: on, with a slot ticked),
+// on a watch that shows them (platform.js isCountdownPlatform: emery for now): how many, whether
+// the Calendar countdown is one, and the Looks, Show seconds and Check when they take. Counts and
+// the app's own codes: no other kind, plugin, value or word of a text card leaves the phone.
+// Lockstep with the Deno .strip() schema.
+const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
+const countdownPlugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+const { countdown } = require('../../helpers/countdown-fixtures.js');
+const COUNTDOWN_FIELDS = ['countdowns', 'countdownCalendar', 'countdownLooks', 'countdownSeconds', 'countdownChecks'];
+/**
+ * @param {Object<string, Object>} kept The countdowns kept, by their kinds' ids: each the fields
+ *   that change it (countdown-settings.js Countdown), and `look`, its text card's Look row.
+ * @returns {Object} The settings that keep them so, as the settings page stores them.
+ */
+function countdownsKept(kept) {
+  const settings = { [countdownSettings.LIST_KEY]: countdownSettings.formatList(Object.keys(kept)) };
+  Object.keys(kept).forEach((id) => {
+    const { look, ...fields } = kept[id];
+    const key = countdownSettings.keyOf(id);
+    settings[key] = countdownSettings.formatFields(countdown(id, fields));
+    if (look) { settings[pluginValueKeys(key).look] = look; }
+  });
+  return settings;
+}
+
+test('snapshot reports the countdowns the watch is sent, the Calendar among them, their Looks, seconds and checks', () => {
+  const report = (settings, watchInfo) => {
+    const snap = buildSettingsSnapshot(settings, watchInfo || { platform: 'emery' });
+    return COUNTDOWN_FIELDS.map((key) => snap[key]);
+  };
+  assert.deepEqual(report({}), [1, true, 'both', 'lastMinute', ''], 'the Calendar alone, which a new install starts with');
+  const kept = countdownsKept({ timer: { seconds: 'never' }, calendar: { look: 'icon' }, flights: { look: 'text' },
+    swissTrains: {}, tide: { off: true, seconds: 'always' }, ukGrid: { showIn: [], seconds: 'always' } });
+  assert.deepEqual(report(kept), [4, true, 'both,text,icon', 'lastMinute', 'auto,schedule'],
+    'none disabled or with no slot ticked; Never counts in no seconds');
+  assert.deepEqual(report(countdownsKept({ calendar: { off: true }, flights: { seconds: 'always' } })),
+    [1, false, 'both', 'always', 'auto'], 'the Calendar disabled');
+  assert.deepEqual(report(countdownsKept({ timer: { check: 'always' }, pomodoro: {}, calendar: {} })),
+    [3, true, 'both', 'lastMinute', ''], 'the timers check by themselves and the Pebble app pushes the Calendar');
+  assert.deepEqual(report(countdownsKept({})), [0, undefined, undefined, undefined, undefined],
+    'none kept: the count alone says so');
+  [{ platform: 'aplite' }, { platform: 'basalt' }, { platform: 'chalk' }, { platform: 'diorite' },
+    { platform: 'flint' }, {}].forEach((watchInfo) => {
+    assert.deepEqual(report(kept, watchInfo), COUNTDOWN_FIELDS.map(() => undefined),
+      (watchInfo.platform || 'an unknown watch') + ' shows no countdowns');
+  });
+  const all = {};
+  countdownPlugins.KINDS.forEach((kind) => { all[kind.id] = {}; });
+  const sent = JSON.stringify(buildSettingsSnapshot(Object.assign(countdownsKept(all),
+    { [pluginValueKeys(countdownSettings.keyOf('flights')).text]: 'Grandma\'s flight {1}' }), { platform: 'emery' }));
+  countdownPlugins.KINDS.forEach((kind) => {
+    [kind.plugin, kind.id, kind.name].filter((part) => COUNTDOWN_FIELDS.join().indexOf(part) === -1).forEach((part) => {
+      assert.equal(sent.indexOf(part), -1, part + ' stays on the phone');
+    });
+  });
+  assert.equal(sent.indexOf('Grandma'), -1, 'nothing typed leaves the phone');
+  const fields = ingestSettingsSchema().fields;
+  // handler.ts takes a count of up to 12, the kinds with Calendar Enhanced, which is out until a
+  // later release: every count a build sends passes, and its return needs no deploy of the ingest.
+  const most = /^z\.number\(\)\.int\(\)\.min\(0\)\.max\((\d+)\)\.optional\(\)$/.exec(fields.countdowns);
+  assert.ok(most && Number(most[1]) >= countdownPlugins.KINDS.length, 'in handler.ts, a count of every kind at once');
+  assert.deepEqual(COUNTDOWN_FIELDS.slice(1).map((key) => fields[key]), ['z.boolean().optional()',
+    'z.string().optional()', 'z.string().optional()', 'z.string().optional()'], 'in handler.ts');
+});
+
+// After a flick (docs/adr/0012-big-alerts-answer-a-flick.md), on the one watch whose big alerts
+// answer a flick (emery): the rain alert's while a bar the watch is sent shows it in its Text look,
+// and the countdowns' while one of those the watch is sent is a big alert, each choice once.
+test('snapshot reports After a flick of the big alerts the watch is sent, on emery alone', () => {
+  const EMERY_WATCH = { platform: 'emery' };
+  const rain = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH).rainAlertFlick;
+  assert.equal(rain({}), 'keep', 'the rain alert sits on the Watch bar, in its Text look, from the start');
+  assert.equal(rain({ rainAlertFlick: 'icon' }), 'icon');
+  assert.equal(rain({ rainAlertFlick: 'shrink' }), 'keep', 'read as the Clay message packs it');
+  assert.equal(rain({ rainAlertFlick: 'icon', rainAlertDisplay: 'minutes' }), undefined, 'no big alert');
+  assert.equal(rain({ rainAlertFlick: 'icon', statusTopOnDemandLeftItems: 'bt,qt,snooze' }), undefined,
+    'on no bar');
+  ['aplite', 'basalt', 'diorite', 'flint'].forEach((platform) => {
+    assert.equal(rain({ rainAlertFlick: 'icon' }, { platform }), undefined, platform);
+  });
+  const flicks = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH).countdownFlicks;
+  assert.equal(flicks({}), 'keep', 'the Calendar, which a new install starts with');
+  assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' }, flights: {}, timer: {} })), 'keep,icon');
+  assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' }, timer: {} })), 'icon');
+  assert.equal(flicks(countdownsKept({ timer: {}, tide: {} })), undefined, 'none is a big alert');
+  assert.equal(flicks(countdownsKept({ calendar: { look: 'icon', flick: 'icon' } })), undefined,
+    'a card of its icon alone is none');
+  assert.equal(flicks(countdownsKept({ calendar: { look: 'text', flick: 'icon' } })), 'keep',
+    'as the watch gets it: a card of text alone has no icon to shrink to');
+  assert.equal(flicks(countdownsKept({ inpostor: { flick: 'icon' } })), undefined,
+    'Inpostor\'s first card, Parcel and the time left, names nothing');
+  assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon', off: true } })), undefined, 'none sent');
+  assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' } }), { platform: 'basalt' }), undefined);
+  const fields = ingestSettingsSchema().fields;
+  assert.deepEqual([fields.rainAlertFlick, fields.countdownFlicks], ['z.string().optional()', 'z.string().optional()'],
+    'in handler.ts');
+});
+
+// Double flick to dismiss (the ADR's amendment of 2026-12-06) reports in a field of its own, as
+// Double flick to switch does: false while it is off and the watch is sent a big alert, the one
+// time it changes something, and absent otherwise. The After a flick fields keep their choices alone.
+test('snapshot reports Double flick to dismiss off in a field of its own while a big alert is sent', () => {
+  const EMERY_WATCH = { platform: 'emery' };
+  const OFF = { alertFlickDismiss: false };
+  const snap = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH);
+  const report = (s) => [s.rainAlertFlick, s.countdownFlicks, s.alertFlickDismiss];
+  assert.deepEqual(report(snap(OFF)), ['keep', 'keep', false],
+    'the rain alert and the Calendar, which a new install starts with, and the switch off');
+  assert.deepEqual(report(snap(Object.assign({ rainAlertFlick: 'icon' },
+    countdownsKept({ calendar: { flick: 'icon' }, flights: {} }), OFF))), ['icon', 'keep,icon', false],
+  'the After a flick fields keep their choices alone');
+  assert.deepEqual(report(snap(Object.assign(countdownsKept({ timer: {} }), OFF))), ['keep', undefined, false],
+    'the rain alert the one big alert');
+  assert.deepEqual(report(snap(Object.assign({ rainAlertDisplay: 'minutes' }, OFF))), [undefined, 'keep', false],
+    'a countdown the one big alert');
+  [true, 'false', 0, null, undefined].forEach((v) => {
+    assert.deepEqual(report(snap({ alertFlickDismiss: v })), ['keep', 'keep', undefined], 'on: ' + String(v));
+  });
+  // No big alert sent: nothing it changes.
+  const none = snap(Object.assign({ rainAlertDisplay: 'minutes' }, countdownsKept({ timer: {} }), OFF));
+  assert.deepEqual(report(none), [undefined, undefined, undefined]);
+  ['aplite', 'basalt', 'diorite', 'flint'].forEach((platform) => {
+    assert.deepEqual(report(snap(OFF, { platform })), [undefined, undefined, undefined], platform);
+  });
+  assert.equal(ingestSettingsSchema().fields.alertFlickDismiss, 'z.boolean().optional()', 'in handler.ts');
 });
 
 test('buildSettingsSnapshot includes radarMode (default graph)', () => {
@@ -365,27 +679,26 @@ test('radarProvider reports disabled while the rain radar is off, and radarEnabl
   });
 });
 
-// The phone-battery slot's Bold mode — the ONLY per-kind bold mode telemetry reports.
-// It earns the column because the slot is Android-only (its reading comes from a host
-// API that exists on no other phone), so how the small subset of phones that can have
-// it actually configure it is worth seeing. Passed through RAW, like tempSlotDisplay:
-// an install that has never opened the sheet reports undefined, which reads as "left at
-// the default" rather than as a deliberate "off".
-test('snapshot includes threshConditionBoldMode, raw', () => {
-  assert.strictEqual(buildSettingsSnapshot({ threshConditionBoldMode: 'always' }).threshConditionBoldMode, 'always');
-  assert.strictEqual(buildSettingsSnapshot({}).threshConditionBoldMode, undefined, 'unset: no value');
-});
-
-test('snapshot includes threshPhoneBatteryBoldMode, raw', () => {
-  assert.strictEqual(buildSettingsSnapshot({ threshPhoneBatteryBoldMode: 'always' }).threshPhoneBatteryBoldMode, 'always');
-  assert.strictEqual(buildSettingsSnapshot({ threshPhoneBatteryBoldMode: 'off' }).threshPhoneBatteryBoldMode, 'off');
-  assert.strictEqual(buildSettingsSnapshot({}).threshPhoneBatteryBoldMode, undefined,
-    'unset stays undefined — do not coerce it to a boolean or to "off"');
+// Bold values (Watchface › Screens), the one Bold setting, as the phone packs it
+// (status-thresholds.js boldAll): true while every value prints bold, false (the default) while
+// a value prints bold only at its warn or danger level. It took the place of the two Bold rows
+// the snapshot reported, the phone battery's and the weather condition's, which only older apps
+// send now (INGEST_ONLY_FIELDS). Absent on aplite, which bolds no value.
+test('snapshot reports Bold values, and no Bold row, and nothing on aplite', () => {
+  assert.strictEqual(buildSettingsSnapshot({ statusBoldAll: true }).statusBoldAll, true);
+  assert.strictEqual(buildSettingsSnapshot({ statusBoldAll: false }).statusBoldAll, false);
+  assert.strictEqual(buildSettingsSnapshot({}).statusBoldAll, false, 'unset: off, the default');
+  assert.strictEqual(buildSettingsSnapshot({ statusBoldAll: true }, { platform: 'aplite' }).statusBoldAll, undefined,
+    'aplite bolds no value');
   // The lockstep test below compares key SETS, and a key whose value is undefined is
   // still a key — so pin that the property exists at all, since dropping it is exactly
   // how a snapshot field goes missing without the set comparison noticing a shape change.
-  assert.ok(Object.prototype.hasOwnProperty.call(buildSettingsSnapshot({}), 'threshPhoneBatteryBoldMode'),
-    'the key must be emitted even when unset');
+  assert.ok(Object.prototype.hasOwnProperty.call(buildSettingsSnapshot({}, { platform: 'aplite' }), 'statusBoldAll'),
+    'the key must be emitted even where it has no value');
+  ['threshPhoneBatteryBoldMode', 'threshConditionBoldMode'].forEach((key) => {
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(buildSettingsSnapshot({ [key]: 'always' }), key), false,
+      key + ' is no longer sent');
+  });
 });
 
 // --- the Nighttime card ------------------------------------------------------
@@ -491,17 +804,22 @@ const HEAVIEST_SETTINGS = {
   weatherSourceRainAmount: 'openweathermap', weatherSourceWind: 'openweathermap', weatherSourceGust: 'openweathermap',
   weatherSourceWindDir: 'openweathermap', weatherSourceUv: 'openweathermap', weatherSourceCloud: 'openweathermap',
   weatherSourcePressure: 'openweathermap',
+  // Open-Meteo as the Provider, on the longest weather model id.
+  provider: 'openmeteo', openMeteoModel: 'meteoswiss_icon_seamless',
   gustSlotDirection: true,
-  threshPhoneBatteryBoldMode: 'always', threshConditionBoldMode: 'always', dayNightShading: true,
+  statusBoldAll: false, dayNightShading: true,
   healthMode: 'status', fetchIntervalMin: '120',
   rainCountdownHorizon: '60', sleepNightEnabled: true, sleepStartHour: '23',
   // The weather alerts at their heaviest: every metric alert placed on a bar, every one
-  // printing its value and looking ahead with a mark, and the rain look on its longest
-  // option. (The alerts code is ten letters whatever they are; this sets every letter
-  // anyway.)
-  statusTopOnDemandRightItems: 'battery,rain,gust,uv,aqi,pollen,wind',
+  // printing its value and looking ahead with a mark, and the rain alert in its Text look,
+  // which reports its After a flick too (rainAlertFlick: longer than the Look's 'minutes' would
+  // be), with Double flick to dismiss off, which reports a field of its own (alertFlickDismiss:
+  // absent while it is on). (The alerts code is ten letters whatever they are; this sets every
+  // letter anyway.)
+  statusTopOnDemandRightItems: 'battery,rain,gust,uv,aqi,pollen,wind,moon',
   alertUvDisplay: 'value', alertWindDisplay: 'value', alertGustDisplay: 'value',
-  alertAqiDisplay: 'value', alertPollenDisplay: 'value', rainAlertDisplay: 'minutes',
+  alertAqiDisplay: 'value', alertPollenDisplay: 'value', rainAlertDisplay: 'text', rainAlertFlick: 'icon',
+  alertFlickDismiss: false,
   alertUvDays: 'tomorrow', alertWindDays: 'tomorrow', alertGustDays: 'tomorrow',
   alertAqiDays: 'tomorrow', alertPollenDays: 'tomorrow',
   alertUvNextDayMark: 'raquo', alertWindNextDayMark: 'gt', alertGustNextDayMark: 'plus',
@@ -509,6 +827,10 @@ const HEAVIEST_SETTINGS = {
   // The Battery item on its longest look (the onDemand code is 40 letters whatever is
   // ticked on this emery).
   batteryLowLevel: '25', batteryLowDisplay: 'value',
+  // The Moon phase item (on the Watch bar's right edge, above) and slot (statusHealthRight,
+  // below) on their longest options: each reports its settings only while the watch shows it.
+  moonItemShow: 'always', moonItemDays: 'tomorrow', moonItemNextDayMark: 'raquo',
+  moonSlotLook: 'both', moonSlotShows: 'phase', moonSlotName: 'short',
   sleepEndHour: '7',
   // The Nighttime card at its heaviest: every one of the three features on, each
   // reporting its own window. Theme switching is on 'manual' because that is its
@@ -545,10 +867,13 @@ const HEAVIEST_SETTINGS = {
   radarColor: 'multicolor', devStatsEnabled: true, theme: 'light',
   statusForecastLeft: 'phone_battery', statusForecastMid: 'phone_battery',
   statusForecastRight: 'phone_battery', statusRadarLeft: 'phone_battery',
-  statusRadarMid: 'phone_battery', statusRadarRight: 'phone_battery',
-  statusTopLeft: 'phone_battery', statusTopMid: 'phone_battery',
-  statusTopRight: 'phone_battery', statusHealthLeft: 'phone_battery',
-  statusHealthMid: 'phone_battery', statusHealthRight: 'phone_battery',
+  statusRadarMid: 'phone_battery', statusTopLeft: 'phone_battery', statusTopMid: 'phone_battery',
+  statusTopRight: 'phone_battery',
+  // Sunrise/sunset in one slot, on its longest Shows (Dawn and dusk), so sunSlotShows reports
+  // 'twilight': a slot's 'sun' is 10 B shorter than the phone battery's code, and a second or third
+  // slot to name another Shows would give that up to add 5 or 4 ('both,', 'sun,'). Not on the
+  // Health bar, whose left and middle slots hold the Plugin value (HEAVIEST_PLUGIN_SLOTS).
+  statusRadarRight: 'sun', statusRadarRightSunShows: 'twilight', statusHealthRight: 'moon',
   colorTime: 0xFFFFFF, colorToday: 0xFF0000, colorSunday: 0xFF0000,
   colorSaturday: 0xFF0000, colorUSFederal: 0xFF0000,
   // The light-polarity colours for the four metrics selected above (precip_prob as
@@ -564,6 +889,46 @@ const HEAVIEST_SETTINGS = {
   startOnWeatherTab: false, weatherTabSeenAt: HEAVIEST_NOW - 999.5 * DAY_MS,
   savedLocation1: PLACE('Sydney'), savedLocation2: PLACE('Perth'), savedLocation3: PLACE('Hobart')
 };
+// The Plugin value's icons, in the Icon row's order (plugin-values.js ICON_FORMS).
+const PLUGIN_VALUES = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+const ICON_NAMES = Object.keys(PLUGIN_VALUES.ICON_FORMS);
+// Eight slots on the Plugin value, each with a source: each slot's code is two letters shorter
+// than phone_battery's, and an icon's name outweighs that.
+const HEAVIEST_PLUGIN_SLOTS = ['statusForecastLeft', 'statusForecastMid', 'statusForecastRight',
+  'statusTopLeft', 'statusTopMid', 'statusTopRight', 'statusHealthLeft', 'statusHealthMid'];
+/**
+ * @param {string[]} names Icons' names.
+ * @returns {string[]} The same, longest first.
+ */
+const longestFirst = (names) => names.slice().sort((a, b) => b.length - a.length);
+// The icons the slots draw: the first alone, in the Icon look, which takes an icon that turns, so
+// the longest of those; the next six the longest of the rest; the last slot in the Text look. So
+// every Look reports, and the icons field is as long as eight slots make it.
+const HEAVIEST_ICONS = longestFirst(PLUGIN_VALUES.iconsThat(true)).slice(0, 1)
+  .concat(longestFirst(PLUGIN_VALUES.iconsThat(false)).slice(0, HEAVIEST_PLUGIN_SLOTS.length - 2));
+HEAVIEST_PLUGIN_SLOTS.forEach((slot, i) => {
+  Object.assign(HEAVIEST_SETTINGS, pluginSlot(slot, HEAVIEST_ICONS[i], i ? null : 'icon'));
+});
+// The formats a value keeps but Auto, each once, in value-format.js FORMATS' order.
+const FORMAT_CODES = [...new Set(Object.values(require('../../../src/pkjs/status-bars/domain/value-format.js').FORMATS)
+  .flat())].filter(Boolean);
+const { pluginValueKeys } = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+// Each of those slots on four values, each of a plugin of its own, so both counts take two digits,
+// and between them every format, so the formats field is as long as it gets.
+const HEAVIEST_VALUES = 4;
+HEAVIEST_PLUGIN_SLOTS.forEach((slot, i) => {
+  HEAVIEST_SETTINGS[pluginValueKeys(slot).values] = Array.from({ length: HEAVIEST_VALUES }, (_, n) => i * HEAVIEST_VALUES + n)
+    .map((at) => '00000000-0000-4000-8000-' + String(at).padStart(12, '0') + '!plugin/item/value!1!'
+      + FORMAT_CODES[at % FORMAT_CODES.length]).join('~');
+});
+// Every countdown kept and on but the Calendar, so their count takes two digits and the Calendar's
+// field its longer false; between them every Look, both Show seconds that count in seconds, every
+// Check when (their kinds' own) and both After a flick.
+const HEAVIEST_COUNTDOWNS = {};
+countdownPlugins.KINDS.forEach((kind) => { HEAVIEST_COUNTDOWNS[kind.id] = {}; });
+Object.assign(HEAVIEST_COUNTDOWNS, { calendar: { off: true }, flights: { look: 'text' }, tide: { look: 'icon' },
+  laLiga: { seconds: 'always' }, swissTrains: { flick: 'icon' } });
+Object.assign(HEAVIEST_SETTINGS, countdownsKept(HEAVIEST_COUNTDOWNS));
 // The same watch on a custom layout: the six custom fields report too, each on its
 // widest realistic number (three views, every one with a stacked order and a non-zero
 // ext). This is the snapshot with a value in every field but aplite's three.
@@ -581,6 +946,13 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Longer'], styles: [null,
     { forecastHours: '48' }, { forecastHours: '48' }] })
 });
+// The settings page's warnings at their longest: as many as the page lists (warnings.js
+// MAX_SHOWN), every kind among them and a second of the first kinds, so the warnings field is a
+// letter or a count's digit for each of them: one character a warning, the most it takes.
+const WARNING_KINDS = Object.keys(require('../../../src/pkjs/notices/domain/warning-texts.js').KINDS);
+const WARNINGS_MAX = require('../../../src/pkjs/notices/domain/warnings.js').MAX_SHOWN;
+const HEAVIEST_WARNINGS = WARNING_KINDS.concat(WARNING_KINDS).slice(0, WARNINGS_MAX)
+  .map((kind, i) => ({ id: kind + ':' + i, kind: kind, since: 1000 + i }));
 
 /**
  * The ingest's settingsSchema, read out of handler.ts: each field's zod expression by
@@ -612,6 +984,10 @@ const ZOD_TYPEOF = { 'z.string': 'string', 'z.number': 'number', 'z.boolean': 'b
 
 // The fields only a known aplite reports (telemetry-settings.js isAplite).
 const APLITE_ONLY_FIELDS = ['batteryLowOnly', 'layoutPreset', 'showQt'];
+// The fields the ingest takes only from older apps, which this build never sends: the two Bold
+// rows' modes the snapshot reported before the Bold values switch took their place (3.5.0). The ingest
+// keeps them, z.string() and optional like any other, so those apps' rows still carry them.
+const INGEST_ONLY_FIELDS = ['threshConditionBoldMode', 'threshPhoneBatteryBoldMode'];
 
 // The two-place rule, checked in one table: every key buildSettingsSnapshot emits is a
 // field of the ingest's .strip() schema and vice versa (a key missing there is stripped
@@ -622,13 +998,15 @@ const APLITE_ONLY_FIELDS = ['batteryLowOnly', 'layoutPreset', 'showQt'];
 // numbers, for exactly this reason.
 test('settings snapshot and the Deno telemetry schema agree on keys and types (lockstep)', () => {
   const schema = ingestSettingsSchema();
-  const denoKeys = Object.keys(schema.fields);
+  INGEST_ONLY_FIELDS.forEach((key) => assert.equal(schema.fields[key], 'z.string().optional()',
+    key + ': the ingest still takes it from older apps'));
+  const denoKeys = Object.keys(schema.fields).filter((key) => !INGEST_ONLY_FIELDS.includes(key));
   assert.ok(denoKeys.length >= 20, 'expected to parse the schema fields, got ' + denoKeys.length);
 
   // The heaviest emery snapshot, and the same settings on an aplite for the fields only it
   // reports: between them every field has a value whose type is checked.
-  const snaps = [buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW),
-    buildSettingsSnapshot(HEAVIEST_SETTINGS, APLITE_WATCH, HEAVIEST_NOW)];
+  const snaps = [buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW, HEAVIEST_WARNINGS),
+    buildSettingsSnapshot(HEAVIEST_SETTINGS, APLITE_WATCH, HEAVIEST_NOW, HEAVIEST_WARNINGS)];
   const keys = Object.keys(snaps[0]).sort();
   assert.deepEqual(keys, denoKeys.slice().sort(),
     'buildSettingsSnapshot (telemetry-settings.js) and the Deno settingsSchema must declare the same fields');
@@ -638,8 +1016,13 @@ test('settings snapshot and the Deno telemetry schema agree on keys and types (l
   [snaps[1], buildSettingsSnapshot({}, APLITE_WATCH), buildSettingsSnapshot({})].forEach((snap) => {
     assert.deepEqual(Object.keys(snap).sort(), keys, 'the snapshot key set must not depend on the settings');
   });
-  assert.deepEqual(denoKeys.filter((key) => snaps[0][key] === undefined).sort(), APLITE_ONLY_FIELDS,
-    'the heaviest fixture must give every other field a value, or its type goes unchecked');
+  // settingsTrimmed is set only on a header past the cap (fitHeader): the heaviest one fits whole,
+  // so a header made to outgrow the cap gives it its value to check.
+  assert.deepEqual(denoKeys.filter((key) => snaps[0][key] === undefined && key !== 'settingsTrimmed').sort(),
+    APLITE_ONLY_FIELDS, 'the heaviest fixture must give every other field a value, or its type goes unchecked');
+  snaps.push(fitHeader(Object.assign(buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW,
+    HEAVIEST_WARNINGS), { weatherSources: 'x'.repeat(MAX_SETTINGS_BYTES) })));
+  assert.equal(snaps[2].settingsTrimmed, true);
 
   const members = (list) => list.split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
     .filter(Boolean);
@@ -808,6 +1191,60 @@ test('weatherTabPlaces counts the saved places the tab can read', () => {
     savedLocation3: JSON.stringify({ name: 'Nowhere', lat: 91, lon: 0 })
   }), 0);
   assert.strictEqual(places({ savedLocation1: JSON.stringify({ lat: 1, lon: 1 }) }), 0, 'a slot needs a name');
+});
+
+// --- the settings page's warnings ----------------------------------------------
+// The warnings field: how many warnings of each kind the settings page would list now, hidden ones
+// aside, each kind by its letter (telemetry-settings.js WARNING_LETTERS), its count after it where
+// there is more than one. Kinds and counts only: never what a warning is about.
+const { warningsCode, WARNING_LETTERS } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
+
+/**
+ * A warning as the page would list it (warnings.js track's list).
+ * @param {string} kind Its kind. @param {number} at Its place, which makes its id its own.
+ * @param {Object} [over] More of it: hidden, seen.
+ * @returns {Object} The warning.
+ */
+function listed(kind, at, over) {
+  return Object.assign({ id: kind + ':statusTopMid:' + at, kind: kind, slot: 'statusTopMid', value: at,
+    since: 1000 + at }, over || {});
+}
+
+test('every kind of warning has a letter of its own, in the kinds\' order', () => {
+  assert.deepEqual(WARNING_LETTERS.map((pair) => pair[0]), WARNING_KINDS,
+    'a kind without a letter would go uncounted: give it one, never a letter another kind had');
+  const letters = WARNING_LETTERS.map((pair) => pair[1]);
+  letters.forEach((letter) => assert.match(letter, /^[a-z]$/, letter));
+  assert.equal(new Set(letters).size, letters.length, 'each letter is one kind\'s');
+});
+
+test('the warnings field counts the warnings the page lists by kind, the hidden ones aside', () => {
+  assert.strictEqual(warningsCode([]), '', 'none: the page lists no warning');
+  assert.strictEqual(warningsCode([listed('keyMissing', 0)]), 'k');
+  assert.strictEqual(warningsCode([listed('pluginGone', 0), listed('location', 1), listed('pluginGone', 2),
+    listed('pluginGone', 3, { seen: true })]), 'lg3', 'in the kinds\' order, a count after a kind with more than one, '
+    + 'the seen ones too');
+  assert.strictEqual(warningsCode([listed('notifications', 0, { hidden: true, seen: true }), listed('itemGone', 1)]), 'i',
+    'a warning hidden for good is no warning the page lists');
+  assert.strictEqual(warningsCode([listed('noAnswer', 0), null, { id: 'x' }, listed('later', 1)]), 'n',
+    'what is no warning of a kind with a letter counts nothing');
+  const twelve = Array.from({ length: 12 }, (_, i) => listed('itemGone', i));
+  assert.strictEqual(warningsCode(twelve), 'i12');
+  assert.strictEqual(warningsCode(null), undefined, 'the phone didn\'t say');
+  assert.strictEqual(warningsCode(undefined), undefined);
+});
+
+test('the snapshot reports the page\'s warnings by kind, and nothing of what they are about', () => {
+  const list = [listed('itemGone', 0), listed('itemGone', 1), listed('countdownPermission', 2)];
+  const snap = buildSettingsSnapshot({}, { platform: 'emery' }, HEAVIEST_NOW, list);
+  assert.strictEqual(snap.warnings, 'i2w');
+  assert.strictEqual(buildSettingsSnapshot({}, { platform: 'aplite' }, HEAVIEST_NOW, []).warnings, '',
+    'every watch has the warnings, aplite too: none listed');
+  const without = buildSettingsSnapshot({}, { platform: 'basalt' }, HEAVIEST_NOW);
+  assert.strictEqual(without.warnings, undefined, 'without the list, no field');
+  assert.ok(Object.prototype.hasOwnProperty.call(without, 'warnings'), 'its key stays: the lockstep reads the key set');
+  const header = JSON.stringify(snap);
+  [':statusTopMid', 'itemGone', 'countdownPermission'].forEach((word) => assert.equal(header.indexOf(word), -1, word));
 });
 
 // The six graph-colour FIELDS, pinned here by hand. They are named for the ELEMENT of the
@@ -1030,32 +1467,116 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // styles (graphStyleCount, graphStyle2Hours, graphStyle3Hours; 3.0.0, emery only, the
 // custom fixture's flick screens on styles 2 and 3) made it 2810 of 4096, headroom 1286.
 // The rain alert's Replaces the slot and the weather condition's Look and Bold made it
-// 2896 of 4096, headroom 1200.
+// 2896 of 4096, headroom 1200. Later fields made it 3394. The Plugin value slots' count and
+// icons (seven slots, one with each icon, in place of one icon) made it 3438 of 4096,
+// headroom 658. Their Looks made it 3469 of 4096, headroom 627. Their Label's field and the
+// Tide icon made it 3497 of 4096, headroom 599. Open-Meteo's weather model made it 3541 of 4096,
+// headroom 555. Later fields made it 3694 of 4096, headroom 402. The Icon row's 41 icons (the
+// fixture's eight slots on the longest names they can draw) made it 3740 of 4096, headroom 356.
+// The values those slots read, the plugins and the formats (four values in each slot, each of its
+// own plugin, every format between them) made it 3841 of 4096, headroom 255. The countdowns (every
+// kind kept and on but the Calendar, every Look, both Show seconds that count and every Check when
+// between them) made it 3997 of 4096, headroom 99. Sending a 3.5.0 feature's own settings only
+// while the watch shows it (the Moon phase slot's and item's, the Plugin value slots' and the
+// countdowns' but their counts) took 303 B off a new install's header (basalt 2247 to 1944, emery
+// 2581 to 2278); here, which shows them all, a Moon phase slot in place of a phone battery's made
+// it 3988 of 4096, headroom 108. Keeping the onDemand code at the 40 letters the dashboard reads,
+// with the Moon phase item's bars in onDemandMore, made it 4006 of 4096, headroom 90. An emery with
+// that slot on a made bar 4 a screen shows (a bar no status field reports) keeps every status field
+// on phone_battery, a few bytes more, which fitHeader covers. The Shows of Sunrise/sunset, the
+// Bold rows and the big alerts' After a flick (both countdown values and the rain alert's) made it
+// 4068 of 4096, headroom 28, with the fixture's Shows on slots the Plugin value took: one slot on
+// Dawn and dusk reporting, the heaviest, made it 4073 of 4096, headroom 23. The weather slots and
+// the app slots (the Next event's field) made it 4094 of 4096, headroom 2. The Bold values switch in place
+// of the two Bold rows the header reported (the phone battery's and the weather condition's) made it
+// 4043 of 4096, headroom 53. Today's high and low on the Pebble Time 2 alone, with its own Separator
+// and Show unit, and the app slots' warnings, none of which the header reports, left it at 4043 of
+// 4096, headroom 53. The status slots' Icon picks, which the header doesn't report either, left it
+// there. The settings page's warnings, each kind's letter with its count after it, at their longest
+// (the page's 20 warnings, every kind among them: one character each), made it 4077 of 4096,
+// headroom 19. The Next event slot's going, its field with it (the owner, 6 Dec), made it 4056 of
+// 4096, headroom 40. Double flick to dismiss off, ',off' after both big alerts' After a flick
+// fields, made it 4064 of 4096, headroom 32. A field of its own in their place (alertFlickDismiss:
+// false, the After a flick fields back to their choices alone) made it 4082 of 4096, headroom 14.
+const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
+
+// A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
+// batch reports lost), so the phone sends it without its longest text fields, the longest first,
+// until it fits, and says so.
+test('a header past the ingest\'s cap leaves out its longest text fields, the longest first, and says so', () => {
+  const under = { provider: 'openmeteo', count: 3 };
+  assert.equal(fitHeader(under), under, 'a header under the cap goes as it is');
+  assert.deepEqual(under, { provider: 'openmeteo', count: 3 }, 'untouched');
+  const over = { short: 'abc', long: 'l'.repeat(MAX_SETTINGS_BYTES), middle: 'm'.repeat(300), count: 3, on: true };
+  const fitted = fitHeader(over);
+  assert.equal(fitted, over, 'the same header, fitted in place');
+  assert.deepEqual(Object.keys(fitted), ['short', 'long', 'middle', 'count', 'on', 'settingsTrimmed'],
+    'every key stays: the lockstep reads the key set');
+  assert.deepEqual([fitted.long, fitted.middle, fitted.short, fitted.count, fitted.on, fitted.settingsTrimmed],
+    [undefined, 'm'.repeat(300), 'abc', 3, true, true], 'only as much goes as the cap needs, the longest first');
+  assert.ok(JSON.stringify(fitted).length <= MAX_SETTINGS_BYTES);
+  const two = fitHeader({ a: 'a'.repeat(MAX_SETTINGS_BYTES / 2), b: 'b'.repeat(MAX_SETTINGS_BYTES / 2), c: 'c'.repeat(10) });
+  assert.deepEqual([two.a, two.b === undefined, two.c], [undefined, false, 'c'.repeat(10)],
+    'of two as long, the one first by name goes first');
+  assert.ok(JSON.stringify(two).length <= MAX_SETTINGS_BYTES);
+});
+
+// buildSettingsSnapshot hands its header to fitHeader, so no install's settings can outgrow the cap.
+test('a settings snapshot past the ingest\'s cap comes out fitted', () => {
+  const snap = buildSettingsSnapshot({ theme: 't'.repeat(MAX_SETTINGS_BYTES) }, { platform: 'basalt' });
+  assert.equal(snap.settingsTrimmed, true, 'it says some text went');
+  assert.strictEqual(snap.theme, undefined, 'the overlong text goes');
+  assert.ok(JSON.stringify(snap).length <= MAX_SETTINGS_BYTES);
+  assert.ok(Object.prototype.hasOwnProperty.call(snap, 'theme'), 'its key stays');
+  assert.strictEqual(buildSettingsSnapshot({}, { platform: 'basalt' }).settingsTrimmed, undefined,
+    'a header under the cap says nothing');
+});
+
 test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYTES', () => {
   const cap = Number(/const MAX_SETTINGS_BYTES = (\d+)/.exec(ingestSettingsSchema().ts)[1]);
   assert.equal(cap, 4096, 'read the cap from the function, do not pin a stale copy here');
 
   // The custom layout's six fields report only under layoutPreset 'custom'.
-  const settings = buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW);
+  const settings = buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW, HEAVIEST_WARNINGS);
   [0, 1, 2].forEach((i) => {
     assert.ok(settings['customView' + i] > 0, 'customView' + i + ' reports');
     assert.ok(settings['customViewExt' + i] > 0, 'customViewExt' + i + ' reports');
   });
   // "Every reported setting" is checked, not claimed: a field left out of the fixture
   // serialises as undefined and drops out of the count. Aplite's three are the only
-  // fields an emery never reports, and an aplite reports far less than they add.
+  // fields an emery never reports, and an aplite reports far less than they add;
+  // settingsTrimmed reports only on a header past the cap.
   assert.deepEqual(Object.keys(settings).filter((key) => settings[key] === undefined),
-    ['showQt', 'batteryLowOnly', 'layoutPreset'],
+    ['showQt', 'batteryLowOnly', 'layoutPreset', 'settingsTrimmed'],
     'a snapshot field the fixture never sets understates the ledger — set it on its longest option');
+  assert.equal(settings.settingsTrimmed, undefined, 'the heaviest realistic header fits whole: nothing left out');
+  assert.equal(MAX_SETTINGS_BYTES, cap, 'the phone fits its header under the cap the ingest keeps');
   assert.deepEqual([settings.graphStyleCount, settings.graphStyle2Hours, settings.graphStyle3Hours],
     [3, 48, 48], 'the graph styles report');
+  assert.deepEqual([settings.pluginValueSlots, settings.pluginValueLooks, settings.pluginValueIcons,
+    settings.pluginValueLabel],
+  [HEAVIEST_PLUGIN_SLOTS.length, 'both,text,icon', ICON_NAMES.filter((name) => HEAVIEST_ICONS.includes(name)).join(','),
+    false],
+  'every Plugin value slot of the fixture reports, with every Look and the icons it draws, and no label: false is longer');
+  assert.deepEqual([settings.pluginValueValues, settings.pluginValuePlugins, settings.pluginValueFormats],
+    [HEAVIEST_PLUGIN_SLOTS.length * HEAVIEST_VALUES, HEAVIEST_PLUGIN_SLOTS.length * HEAVIEST_VALUES,
+      FORMAT_CODES.join(',')], 'every value reports, each of its own plugin, with every format but Auto');
+  assert.deepEqual(COUNTDOWN_FIELDS.map((key) => settings[key]),
+    [countdownPlugins.KINDS.length - 1, false, 'both,text,icon', 'lastMinute,always', 'auto,schedule,always'],
+    'every countdown but the Calendar reports, with every Look, both Show seconds that count and every Check when');
+  assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick, settings.alertFlickDismiss],
+    ['keep,icon', 'icon', false], 'and both After a flick, the rain alert\'s, and Double flick to dismiss off');
+  assert.equal(settings.sunSlotShows, 'twilight', 'the Sunrise/sunset slot reports its Shows, the longest');
+  assert.equal(settings.warnings.length, WARNINGS_MAX,
+    'the page\'s warnings at their longest: as many as it lists, one character each');
 
   // Measured as the ingest measures it: JSON.stringify(batch.settings).length.
   const header = JSON.stringify(settings).length;
   console.log('heaviest batch settings header: ' + header + ' of ' + cap
     + ' (headroom ' + (cap - header) + ')');
   assert.ok(header <= cap, 'settings header ' + header + ' must not exceed ' + cap);
-  const aplite = JSON.stringify(buildSettingsSnapshot(HEAVIEST_SETTINGS, APLITE_WATCH, HEAVIEST_NOW)).length;
+  const aplite = JSON.stringify(buildSettingsSnapshot(HEAVIEST_SETTINGS, APLITE_WATCH, HEAVIEST_NOW,
+    HEAVIEST_WARNINGS)).length;
   assert.ok(aplite < header, 'the aplite header (' + aplite + ') is the lighter one');
 });
 
@@ -1507,6 +2028,82 @@ test('a disabled client sends nothing on Save or open', () => {
   noEndpoint.onSettingsSaved(PAGE_CONTEXT);
   noEndpoint.onSettingsOpened(PAGE_CONTEXT);
   assert.equal(h.requests.length, 0);
+});
+
+/**
+ * A client made the way index.js makes one, whose warnings hook answers `answer`.
+ * @param {function(Object, Object, number): ?Array<Object>} answer The hook.
+ * @returns {Object} The client.
+ */
+function warningsClient(answer) {
+  return createTelemetryClient({
+    endpoint: 'https://example.test/ingest', appVersion: '9.9.9', buildProfile: 'test', warnings: answer,
+  });
+}
+
+// The header's warnings field comes from the client's warnings hook (index.js: warnings-store.js
+// listNow), asked with the settings and the watch the header is built from.
+test('the header counts the warnings the hook says the page would list, for the header\'s own settings', () => {
+  const h = batchHarness();
+  const asked = [];
+  const client = warningsClient((settings, watchInfo, now) => {
+    asked.push({ settings: settings, watchInfo: watchInfo, now: typeof now });
+    return [listed('keyMissing', 0), listed('pluginGone', 1), listed('pluginGone', 2)];
+  });
+  client.onSettingsSaved(PAGE_CONTEXT);
+  assert.equal(h.requests.length, 0, 'nothing queued yet');
+  const fetched = { provider: 'dwd', success: true, settings: { healthMode: 'off' }, watchInfo: { platform: 'diorite' } };
+  client.trackWeatherFetch(fetched);
+  assert.equal(h.requests.length, 1, 'the owed report goes with the fetch');
+  assert.equal(h.requests[0].body.settings.warnings, 'kg2');
+  assert.deepEqual(asked[asked.length - 1], { settings: fetched.settings, watchInfo: fetched.watchInfo, now: 'number' },
+    'the fetch\'s header: its settings and its watch');
+  assert.deepEqual(asked[0], { settings: PAGE_CONTEXT.settings, watchInfo: PAGE_CONTEXT.watchInfo, now: 'number' },
+    'and the Save\'s before it');
+});
+
+// The hook reads the phone's storage and its plugins (warnings-store.js listNow): a client that sends
+// nothing, turned off or without an endpoint, never asks it.
+test('a disabled client never asks the warnings hook', () => {
+  const h = batchHarness();
+  let asked = 0;
+  const hook = () => { asked += 1; return [listed('keyMissing', 0)]; };
+  const fetched = { provider: 'dwd', success: true, settings: { healthMode: 'off' }, watchInfo: { platform: 'basalt' } };
+  [{ enabled: false, endpoint: 'https://example.test/ingest' }, { endpoint: '' }].forEach((options) => {
+    const off = createTelemetryClient(Object.assign({ warnings: hook }, options));
+    off.onSettingsSaved(PAGE_CONTEXT);
+    off.trackWeatherFetch(fetched);
+    h.store[TELEMETRY_REPORTED_KEY] = '1';
+    off.onSettingsOpened(PAGE_CONTEXT);
+    delete h.store[TELEMETRY_REPORTED_KEY];
+  });
+  assert.equal(asked, 0, 'not asked');
+  assert.equal(h.requests.length, 0, 'and nothing sent');
+  // Premise: an enabled client asks it.
+  warningsClient(hook).onSettingsSaved(PAGE_CONTEXT);
+  assert.equal(asked, 1);
+});
+
+test('a hook that fails leaves the warnings out of the header, never the batch, and logs no word of it', () => {
+  const h = batchHarness();
+  h.track();
+  const logged = [];
+  const log = console.log;
+  console.log = (line) => { logged.push(String(line)); };
+  try {
+    warningsClient(() => { throw new Error('itemGone:statusTopMid:0 Stocks AAPL'); }).onSettingsSaved(PAGE_CONTEXT);
+  } finally {
+    console.log = log;
+  }
+  assert.equal(h.requests.length, 1, 'the batch goes');
+  assert.equal(h.requests[0].body.settings.warnings, undefined, 'without the warnings field');
+  assert.equal(h.requests[0].body.settings.healthMode, 'all', 'with the rest of the header');
+  assert.ok(logged.some((line) => line.indexOf('warnings') !== -1), 'it says the warnings went uncounted');
+  ['Stocks', 'AAPL', 'statusTopMid'].forEach((word) => assert.ok(logged.every((line) => line.indexOf(word) === -1), word));
+  const plain = batchHarness();
+  plain.track();
+  saveClient().onSettingsSaved(PAGE_CONTEXT);
+  assert.equal(plain.requests[0].body.settings.warnings, undefined, 'and a client without the hook has no field');
 });
 
 test('a clock-step durationMs queues as null; a real one as-is', () => {

@@ -96,6 +96,22 @@ test('devStats: a notice-only weather send shows in its own column, not as an em
   assert.equal(cells[cells.length - 2], '●', 'the notice was sent');
   assert.ok(ds.indexOf('1●<br>0–</td><td') >= 0, 'the day row counts it too');
 });
+test('devStats: the countdown alerts\' message gets a column of its own once the window holds one', () => {
+  const headersOf = (ds) => (ds.match(/<tr><th[\s\S]*?<\/tr>/g) || [])
+    .map((row) => (row.match(/<th[^>]*>([^<]*)<\/th>/g) || []).map((th) => th.replace(/<[^>]*>/g, '')));
+  const plain = DG.devStats({ devStatsEnabled: true }, {}, { devStats: dsSummary(
+    [dsDay('09-23', { ack: 1, nack: 0, skip: 0 }, {})], [{ t: Date.now(), k: 'setting', ok: 1, sent: 1 }]) });
+  headersOf(plain).forEach((h) => assert.equal(h[h.length - 1], 'setting', 'no countdown column without one'));
+  const day = Object.assign(dsDay('09-23', { ack: 0, nack: 0, skip: 0 }, {}), { countdown: { ack: 2, nack: 1, skip: 0 } });
+  const ev = { t: Date.now(), k: 'countdown', ok: 0, sent: 1 };
+  const ds = DG.devStats({ devStatsEnabled: true }, {}, { devStats: dsSummary([day], [ev]) });
+  headersOf(ds).forEach((h) => assert.deepEqual(h.slice(-2), ['setting', 'countdown']));
+  assert.ok(ds.indexOf('2✓<br>1✗') >= 0, 'the day row counts the countdown sends');
+  const eventRow = ds.slice(ds.lastIndexOf('<tr>'));
+  const cells = (eventRow.match(/<td[^>]*>([^<]*)<\/td>/g) || []).map((td) => td.replace(/<[^>]*>/g, ''));
+  assert.deepEqual(cells.slice(-2), ['', '●'], 'the event is a countdown send, not a settings one');
+  assert.equal(cells[1], '✗');
+});
 test('devStats: the panel shows every weather category the outbox sends', () => {
   const outbox = require('../../../src/pkjs/wire/adapter/outbox.js');
   assert.deepEqual(DG.CATEGORIES, outbox.WEATHER_CATEGORIES.map((c) => c.name));
@@ -299,25 +315,16 @@ test('dateFullFormatOptions: values are the wire codes, samples follow the count
   assert.equal(label({ holidayCountry: 'US' }, 'iso'), '2026-09-07');
 });
 
-test('thresholdPenState reports EFFECTIVE always-bold via badge.bold', () => {
+test('thresholdPenState badges no B: Bold values, on the Watchface tab, says how a value prints', () => {
   const badge = PConf.badgeResolvers.get('thresholdPenState');
   assert.equal(typeof badge, 'function', 'badge resolver registered');
   const env = { thresholds: true };
   const args = { messageKey: 'statusTopMid' };
   const state = (S) => badge(Object.assign({ statusTopMid: 'date' }, S), env, args);
-  assert.equal(state({}).bold, false, 'default ladder (off) shows no B');
-  assert.equal(state({ threshDateBoldMode: 'always' }).bold, true,
-    'the slot kind\'s own Always lights the B');
-  assert.equal(state({ threshDateBoldMode: 'warn' }).bold, false,
-    'warn is conditional bold, not always — no B');
-  assert.equal(state({ statusBoldAll: 'all' }).bold, true,
-    'the Watch-tab master forces every kind at pack time, so the badge shows it');
-  assert.ok(state({ statusBoldAll: 'all' }).ariaNote.indexOf('always bold') !== -1,
-    'the state is announced, not only drawn');
-  assert.equal(state({ statusBoldAll: 'off', threshDateBoldMode: 'always' }).bold, false,
-    'the master Off packs every kind as Off, the kind\'s own Always included, so no B');
+  [{}, { statusBoldAll: true }, { statusBoldAll: false }].forEach((S) =>
+    assert.deepEqual(state(S), { label: 'Edit', ariaNote: '', dots: [] }, JSON.stringify(S)));
   assert.equal(badge({ statusTopMid: 'date' }, { thresholds: false }, args), null,
-    'aplite (no thresholds env) badges nothing, B included');
+    'aplite (no thresholds env) badges nothing');
 });
 
 test('colorNoteHint adds the note for how the page draws to the row\'s hint', () => {
@@ -473,11 +480,11 @@ test('alertLevelBadge: the alert\'s colours while it is placed, no bold B', () =
     [{ color: '#FFFFFF', ring: true }, { color: '#FFFFFF' }],
     'B&W watch default: an outline, then the danger fill, both in the text colour');
   assert.equal(on.ariaNote, '');
-  assert.ok(!on.bold, 'no B: bold is a slot property');
+  assert.ok(!on.bold, 'no B');
   const picked = badge({ threshUvWarnColor: '#00AAFF' }, env, uv);
   assert.equal(picked.dots[0].color, '#00AAFF', 'a picked warn colour paints the pip');
-  const allBold = badge({ statusBoldAll: 'all', threshUvBoldMode: 'always' }, env, uv);
-  assert.ok(!allBold.bold, 'not even under the master Bold row');
+  const allBold = badge({ statusBoldAll: true }, env, uv);
+  assert.ok(!allBold.bold, 'not even under Bold values');
   assert.equal(badge({}, env, { keyStem: 'Nope' }), null, 'unknown stem');
   assert.equal(badge({}, env, { keyStem: 'Temp' }), null, 'bold-only stem');
   assert.equal(badge({}, env, { keyStem: 'Steps' }), null, 'a goal kind has no alert');
@@ -1469,44 +1476,44 @@ test('rainbowBudget block: empty unless Rainbow on the user\'s own key drives a 
 test('rainbowBudget block states the monthly plan, the projected month and the verdict', () => {
   const block = global.PConf.blocks.get('rainbowBudget');
   const ok = block(rainbowState(), {});          // 24 h * 4 * 31 = 2976
-  assert.ok(ok.indexOf('Free plan: 5,000 calls/month') !== -1, ok);
+  assert.ok(ok.indexOf('Free plan: 10,000 calls/month') !== -1, ok);
   assert.ok(ok.indexOf('~2,976 calls/month ✓') !== -1, ok);
   assert.ok(ok.indexOf('no night pause') !== -1, ok);
+  // Every step of the ladder fits the month, so no line asks for a night pause.
   assert.equal(ok,
-    '<b>Free plan: 5,000 calls/month.</b> Your settings: every 15 min, no night pause → '
-    + '<b>~2,976 calls/month ✓</b>.<br>5-minute updates need a night pause of at least 11 h. '
-    + 'Make the pause longer to get faster updates.');
+    '<b>Free plan: 10,000 calls/month.</b> Your settings: every 15 min, no night pause → '
+    + '<b>~2,976 calls/month ✓</b>.');
   // The worked copy example: every 15 min with the default 9 h pause.
   const pausedHtml = block(rainbowState({ sleepNightEnabled: true }), {});
   assert.ok(pausedHtml.indexOf('every 15 min, night pause 9 h → <b>~1,860 calls/month ✓</b>.') !== -1, pausedHtml);
 
-  // Fit off: the stored 5 min stands, and the block warns.
-  const over = block(rainbowState({ fetchIntervalMin: '5', rainbowFitBudget: false }), {});   // 8928
-  assert.ok(over.indexOf('every 5 min, no night pause → '
-    + '<b style="color:#FF6A52">~8,928 calls/month ✗ over budget</b>') !== -1, over);
-  assert.ok(over.indexOf('5-minute updates need a night pause of at least 11 h') !== -1, over);
+  // Fit off: the stored interval stands, and the block warns when the month goes over. No
+  // step of the ladder does any more, so an interval off it (4 min) stands in.
+  const over = block(rainbowState({ fetchIntervalMin: '4', rainbowFitBudget: false }), {});   // 11160
+  assert.ok(over.indexOf('every 4 min, no night pause → '
+    + '<b style="color:#FF6A52">~11,160 calls/month ✗ over budget</b>') !== -1, over);
 });
 
 test('rainbowBudget block writes its numbers with thousands commas, like the hints around it', () => {
   const block = global.PConf.blocks.get('rainbowBudget');
   const hourly = block(rainbowState({ fetchIntervalMin: '60' }), {});   // 24 * 31 = 744
-  assert.ok(hourly.indexOf('<b>Free plan: 5,000 calls/month.</b>') !== -1, hourly);
+  assert.ok(hourly.indexOf('<b>Free plan: 10,000 calls/month.</b>') !== -1, hourly);
   assert.ok(hourly.indexOf('<b>~744 calls/month ✓</b>') !== -1, 'no comma below a thousand: ' + hourly);
-  assert.doesNotMatch(hourly, /5000/);
+  assert.doesNotMatch(hourly, /10000/);
 });
 
-test('rainbowBudget block reads the interval Save stores: Fit on replaces 5 min with 15', () => {
+test('rainbowBudget block reads the interval Save stores: with Fit on, 5 min stays and fits', () => {
   const block = global.PConf.blocks.get('rainbowBudget');
-  // The stored 5 min no longer fits (8928/month); with Fit on, Save stores 15, so the
-  // read-out must not warn under a toggle saying only fitting intervals are offered.
-  const fitted = block(rainbowState({ fetchIntervalMin: '5' }), {});
-  assert.ok(fitted.indexOf('every 15 min, no night pause → <b>~2,976 calls/month ✓</b>') !== -1, fitted);
-  assert.doesNotMatch(fitted, /✗ over budget/);
-  assert.ok(fitted.indexOf('5-minute updates need a night pause of at least 11 h') !== -1, 'the unlock line stays');
-  // Both guards on (weather on tomorrow.io too): the intersection's fit, 15.
+  // The stored 5 min fits the month (8928 of 10,000), so Save keeps it and the read-out
+  // shows it, with no night pause asked for.
+  const five = block(rainbowState({ fetchIntervalMin: '5' }), {});
+  assert.ok(five.indexOf('every 5 min, no night pause → <b>~8,928 calls/month ✓</b>') !== -1, five);
+  assert.doesNotMatch(five, /✗ over budget/);
+  assert.doesNotMatch(five, /need a night pause/);
+  // Both guards on (weather on tomorrow.io too): each fits 5 min, so 5 min stays.
   const both = block(rainbowState({ provider: 'tomorrowio', fetchIntervalMin: '5' }), {});
-  assert.ok(both.indexOf('every 15 min') !== -1, both);
-  // A fitting stored interval is shown as stored.
+  assert.ok(both.indexOf('every 5 min') !== -1, both);
+  // Another fitting stored interval is shown as stored.
   const ten = block(rainbowState({ fetchIntervalMin: '10' }), {});   // 4464
   assert.ok(ten.indexOf('every 10 min, no night pause → <b>~4,464 calls/month ✓</b>') !== -1, ten);
 });
@@ -1532,25 +1539,20 @@ test('rainbowBudget block: bare content, no radar qualifier and no hourly heads-
 test('fetchIntervalBudget resolver: the intersection of every active guard', () => {
   const resolver = global.PConf.optionsResolvers.get('fetchIntervalBudget');
   const run = (s) => resolver(s, {}, {}).map((o) => o[1]);
-  // Own-key Rainbow guard on: 5 min drops out.
-  assert.deepEqual(run(rainbowState()), ['10', '15', '30', '60']);
+  const full = ['5', '10', '15', '30', '60'];
+  // Own-key Rainbow guard on: 10,000 calls a month fit every step.
+  assert.deepEqual(run(rainbowState()), full);
   // "Rainbow (limited)": the shared radar bills nothing, so the full ladder.
-  assert.deepEqual(run(rainbowState({ radarProvider: 'rainbow' })), ['5', '10', '15', '30', '60']);
-  // ...off: the full ladder (the block shows the red warning instead).
-  assert.deepEqual(run(rainbowState({ rainbowFitBudget: false })), ['5', '10', '15', '30', '60']);
-  // Both guards in play (tomorrow.io weather + Rainbow key radar): the intersection.
-  assert.deepEqual(run(rainbowState({ provider: 'tomorrowio' })), ['10', '15', '30', '60']);
-  // tomorrow.io's guard off, Rainbow's on: Rainbow still binds.
-  assert.deepEqual(run(rainbowState({ provider: 'tomorrowio', tomorrowioFitBudget: false })),
+  assert.deepEqual(run(rainbowState({ radarProvider: 'rainbow' })), full);
+  // ...off: the full ladder.
+  assert.deepEqual(run(rainbowState({ rainbowFitBudget: false })), full);
+  // Both guards in play (tomorrow.io weather + Rainbow key radar): each fits every step.
+  assert.deepEqual(run(rainbowState({ provider: 'tomorrowio' })), full);
+  // Weather and radar on tomorrow.io: its guard drops 5 min.
+  assert.deepEqual(run(rainbowState({ provider: 'tomorrowio', radarProvider: 'tomorrowio' })),
     ['10', '15', '30', '60']);
-  // Rainbow's guard off, tomorrow.io weather only: tomorrow.io's list (every step fits).
-  assert.deepEqual(run(rainbowState({ provider: 'tomorrowio', rainbowFitBudget: false })),
-    ['5', '10', '15', '30', '60']);
-  // An 11 h pause unlocks 5 min on the Rainbow key.
-  assert.deepEqual(run(rainbowState({ sleepNightEnabled: true, sleepStartHour: '20' })),
-    ['5', '10', '15', '30', '60']);
   // No state: the full ladder.
-  assert.deepEqual(run(undefined), ['5', '10', '15', '30', '60']);
+  assert.deepEqual(run(undefined), full);
 });
 
 test('recommend resolvers: country-matched weather + radar providers (DE→dwd, Nordics→metno, else→openmeteo/rainbow)', () => {
@@ -2034,4 +2036,27 @@ test('the list of every condition has a row per condition, read from condition.j
     assert.ok(html.includes('>' + c.day[1] + '</td>'), c.day[0] + ': its short form');
   });
   assert.ok(html.includes('>Clear <span style="opacity:.7;">(night)</span>'), 'the clear night its own row');
+});
+
+// The Moon phase slot's list of every phase reads slot-text.js, the names the bake prints, and
+// draws each phase's picture from the new moon on, as the north sees it.
+test('the list of every phase has a row per phase, its picture, name and short name', () => {
+  const slotText = require('../../../src/pkjs/status-bars/domain/slot-text.js');
+  const ICONS = require('../../../src/pkjs/page/status-bars/status-slot-icons.js').ICONS;
+  const html = PConf.hintResolvers.get('moonPhaseList')({}, {});
+  const rows = html.split('<tr style="border-top').slice(1);
+  assert.equal(rows.length, 8, 'a row each');
+  assert.deepEqual(rows.map((r) => /<td style="[^"]*">([^<]+)<\/td>/.exec(r)[1]),
+    ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter',
+      'Waning crescent']);
+  rows.forEach((r, phase) => {
+    const names = slotText.MOON_PHASES[phase];
+    assert.ok(r.includes('>' + names.full + '</td>'), names.full + ': its name');
+    assert.ok(r.includes('letter-spacing:.02em;">' + names.short + '</td>'), names.full + ': its short name');
+  });
+  ['moonNew', 'moonWaxCres', 'moonFirstQtr', 'moonWaxGib', 'moonFull', 'moonWanGib', 'moonLastQtr', 'moonWanCres']
+    .forEach((id, phase) => {
+      const pictured = ICONS[id].replace('<svg ', '<svg width="24" height="24" aria-hidden="true" ');
+      assert.ok(rows[phase].includes(pictured), id + ': the phase\'s picture, at 24 px');
+    });
 });

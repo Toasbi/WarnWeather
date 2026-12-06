@@ -45,6 +45,17 @@ test('every one of the reading picks joins the signature: the source plan asks a
     'the Provider\'s (\'\') is no pick');
 });
 
+test('Open-Meteo\'s weather model joins the signature while Open-Meteo is the Provider', () => {
+  const om = { provider: 'openmeteo' };
+  assert.notEqual(renderSignature(Object.assign({ openMeteoModel: 'chmi_aladin_seamless' }, om)), renderSignature(om),
+    'a new model: the fetch asks it at once');
+  assert.equal(renderSignature(Object.assign({ openMeteoModel: 'ecmwf_ifs025' }, om)), renderSignature(om),
+    'the default, stored or not, is one model');
+  const dwd = { provider: 'dwd' };
+  assert.equal(renderSignature(Object.assign({ openMeteoModel: 'chmi_aladin_seamless' }, dwd)), renderSignature(dwd),
+    'with another Provider, no fetch asks it');
+});
+
 test('tempSlotDisplay changes the render signature (forces a rebake)', () => {
   const base = renderSignature({});
   assert.notEqual(renderSignature({ tempSlotDisplay: 'feels' }), base);
@@ -98,6 +109,22 @@ test('the watch battery\'s Look and its text rows change the render signature', 
   assert.notEqual(renderSignature({ batterySlotDisplay: 'days' }), renderSignature({ batterySlotDisplay: 'both' }));
   assert.notEqual(renderSignature({ batterySlotSeparator: 'custom', batterySlotSeparatorCustom: '-' }),
     renderSignature({ batterySlotSeparator: 'custom', batterySlotSeparatorCustom: '~' }));
+});
+
+// Today's high and low's separator, its custom text and its spaces are baked into its text,
+// so each of the catalog's keys for them forces the rebake (its Show unit is with the others).
+test('Today\'s high and low\'s separator rows change the render signature', () => {
+  const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+  const base = renderSignature({});
+  const changed = { highLowSlotSeparator: 'slash', highLowSlotSeparatorCustom: '~', highLowSlotSeparatorSpaced: true };
+  assert.deepEqual(Object.keys(changed), catalog.highLowSettingKeys(), 'every key the catalog lists is walked below');
+  Object.keys(changed).forEach((key) => {
+    assert.notEqual(renderSignature({ [key]: changed[key] }), base, key);
+  });
+  assert.notEqual(renderSignature({ highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '-' }),
+    renderSignature({ highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '~' }));
+  assert.notEqual(renderSignature({ highLowSlotSeparator: 'bar' }), renderSignature({ tempSlotSeparator: 'bar' }),
+    'never the Temperature\'s slot');
 });
 
 // The phone battery's Look is each slot's own, baked into that slot's icon id. Like the
@@ -158,12 +185,12 @@ test('the wind-direction toggles change the render signature', () => {
     renderSignature({ gustSlotDirection: true }));
 });
 
-// The six per-kind "Show unit" toggles decide whether the phone bakes the unit into the
+// The per-kind "Show unit" toggles decide whether the phone bakes the unit into the
 // slot text at all, so the same force-fetch rule applies: without them in the signature
 // a flip sits invisible until the next scheduled fetch. All six, not just the ones that
 // ship off — a user turning kph OFF has exactly the same right to see it now.
 const UNIT_KEYS = ['windSlotUnit', 'gustSlotUnit', 'pressureSlotUnit',
-  'countdownSlotUnit', 'tempSlotUnit', 'dewSlotUnit'];
+  'countdownSlotUnit', 'tempSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
 
 test('every Show unit toggle changes the render signature (forces a rebake)', () => {
   UNIT_KEYS.forEach((key) => {
@@ -186,7 +213,7 @@ test('the Show unit toggles are independent of each other', () => {
 // watch keeps the old count until the next scheduled fetch. Signed only while the slot
 // shows the countdown: the page hydrates every slot's date to today, so signing the
 // unused ones would buy a needless fetch on the first save that writes them.
-const SLOT_KEYS = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js').allSlotKeys();
+const SLOT_KEYS = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js').LINES.flatMap((line) => line.slots);
 // The default screens show the Forecast, Radar and Watch bars; healthMode 'status' adds the
 // Health bar, so every one of the twelve slots bakes (and signs).
 const ALL_BARS = { healthMode: 'status' };
@@ -307,6 +334,44 @@ test('settings that need no refetch stay OUT of the render signature', () => {
     assert.equal(renderSignature({ sleepNightEnabled: true, sleepStartHour: '0',
       sleepEndHour: '7', ...over }), base,
     JSON.stringify(over) + ' must not force a refetch');
+  });
+});
+
+// The moon's settings are baked from the clock and the place alone, so the status re-bake at
+// every settings close brings them (render-signature.js's exception): no fetch.
+test('the Moon phase slot\'s and the Moon phase item\'s settings stay OUT of the render signature', () => {
+  const placed = { statusTopMid: 'moon', statusTopOnDemandRightItems: 'moon' };
+  const base = renderSignature(placed);
+  [{ moonSlotLook: 'text' }, { moonSlotLook: 'icon' }, { moonSlotShows: 'lit' }, { moonSlotShows: 'full' },
+    { moonSlotName: 'full' }, { moonItemShow: 'always' }, { moonItemShow: 'both' }, { moonItemDays: 'tomorrow' },
+    { moonItemNextDayMark: 'star' }].forEach((over) => {
+    assert.equal(renderSignature(Object.assign({}, placed, over)), base, JSON.stringify(over) + ' must not force a fetch');
+  });
+  // Putting the slot on a bar still does, as any slot's code does.
+  assert.notEqual(renderSignature({ statusTopMid: 'city' }), renderSignature({ statusTopMid: 'moon' }));
+});
+
+// A slot's Sunrise/sunset Shows picks the forecast's sun events, which every bake has, or a turn
+// of the sun the clock and the place give: the re-bake at the settings' close brings each.
+test('a slot\'s Sunrise/sunset Shows stays OUT of the render signature', () => {
+  const placed = { statusTopRight: 'sun' };
+  const base = renderSignature(placed);
+  ['twilight', 'both', 'sun'].forEach((shows) => {
+    assert.equal(renderSignature(Object.assign({}, placed, { statusTopRightSunShows: shows })), base, shows);
+  });
+});
+
+// An item's Icon pick is baked from the settings alone (slot-icons.js), so the re-bake at the
+// settings' close brings it: no fetch.
+test('each item\'s Icon pick stays OUT of the render signature', () => {
+  const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
+  const placed = { statusTopLeft: 'temp', statusTopMid: 'steps', statusTopRight: 'pressure' };
+  const base = renderSignature(placed);
+  assert.equal(catalog.slotIconKeys().length, 16);
+  catalog.slotIconKeys().forEach((key) => {
+    ['rain', 'plug', ''].forEach((name) => {
+      assert.equal(renderSignature(Object.assign({}, placed, { [key]: name })), base, key + ' ' + name);
+    });
   });
 });
 
@@ -712,10 +777,20 @@ test('the alerts each occupy their own signature slot', () => {
   assert.equal(seen.size, thresholds.ALERT_KINDS.length * 2);
 });
 
-test('the rain alert look stays OUT of the render signature (it rides Clay)', () => {
+test('the rain alert look, its After a flick and Double flick to dismiss stay OUT of the render signature (they ride Clay)', () => {
   const base = renderSignature({});
   ['text', 'icon', 'minutes'].forEach((v) => {
     assert.equal(renderSignature({ rainAlertDisplay: v }), base, v);
+  });
+  ['keep', 'icon'].forEach((v) => {
+    assert.equal(renderSignature({ rainAlertFlick: v }), base, v);
+    assert.equal(renderSignature({ rainAlertFlick: v }, { platform: 'emery' }), renderSignature({}, { platform: 'emery' }),
+      v + ' on the Pebble Time 2');
+  });
+  [true, false].forEach((v) => {
+    assert.equal(renderSignature({ alertFlickDismiss: v }), base, 'Double flick to dismiss ' + v);
+    assert.equal(renderSignature({ alertFlickDismiss: v }, { platform: 'emery' }),
+      renderSignature({}, { platform: 'emery' }), 'Double flick to dismiss ' + v + ' on the Pebble Time 2');
   });
 });
 

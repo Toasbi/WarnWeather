@@ -1,7 +1,7 @@
 // test/helpers/provider-world.js — one fixed morning in Berlin, answered the way each weather
 // service answers it. Every request a weather fetch makes (the seven forecast providers, the
-// city lookup, DWD's UV from Open-Meteo, air quality, DWD's pollen) gets a response in that
-// service's own shape and units, all built from one set of hourly readings, so two providers
+// city lookup, DWD's UV from Open-Meteo, air quality, the DWD's or the CAMS pollen) gets a
+// response in that service's own shape and units, all built from one set of hourly readings, so two providers
 // asked about the same hour describe the same weather.
 //
 // The provider pins (provider-pins.js) fetch through it end to end. Each answer follows the
@@ -11,6 +11,7 @@
 const { installIndexRuntime } = require('./index-runtime.js');
 const { COLORS } = require('./clay-harness.js');
 const { iso } = require('./metno-feed.js');
+const openMeteoModels = require('../../src/pkjs/weather/domain/open-meteo-models.js');
 
 const HOUR = 3600;
 // 10:20 in Berlin (CEST, UTC+2): a summer morning before a midday shower.
@@ -37,6 +38,9 @@ const UV = [0, 0, 0, 0, 0.1, 0.4, 1.0, 2.0, 3.3, 4.6, 5.7, 6.4, 6.6, 6.2, 5.3, 4
   0.2, 0, 0, 0, 0];
 const PRESSURE_STEP = [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1, 1.8, 1.5, 1.2, 0.9];
 const AQI_STEP = [0, 2, 4, 6, 8, 10, 12, 14, 16, 14, 12, 10];
+// The CAMS forecast's grass pollen (grains per cubic meter) by local hour: a day's mean of about
+// 12, medium, today and on the days before, and 20 more every day after, so tomorrow's is high.
+const GRASS = [2, 2, 2, 2, 3, 5, 9, 14, 20, 26, 30, 32, 32, 30, 26, 20, 14, 9, 6, 4, 3, 2, 2, 2];
 
 /**
  * @param {Array} list Values per hour.
@@ -144,6 +148,7 @@ function query(url) {
 
 // Each field Open-Meteo's gap request may name, from an hour of the world.
 const GAP_FIELDS = {
+  relative_humidity_2m: (h) => h.humidity,
   dew_point_2m: (h) => fahrenheit(h.dewC),
   wind_direction_10m: (h) => h.windDir,
   cloud_cover: (h) => h.cloud,
@@ -154,16 +159,23 @@ const GAP_FIELDS = {
 };
 
 /**
- * Open-Meteo's GMT hours for a request's forecast_days, from 00:00 GMT today.
+ * Open-Meteo's GMT hours for a request's past_days and forecast_days, from 00:00 GMT
+ * past_days before today.
  * @param {string} url The request.
  * @returns {number[]} Epoch seconds.
  */
 function openMeteoTimes(url) {
   const days = Number(query(url).get('forecast_days')) || 7;
   const out = [];
-  for (let k = 0; k < days * 24; k += 1) { out.push(DAY0 + k * HOUR); }
+  for (let k = -pastDays(url) * 24; k < days * 24; k += 1) { out.push(DAY0 + k * HOUR); }
   return out;
 }
+
+/**
+ * @param {string} url An Open-Meteo request.
+ * @returns {number} The days it asks for before today (past_days).
+ */
+function pastDays(url) { return Number(query(url).get('past_days')) || 0; }
 
 // Open-Meteo stamps a preceding-hour value (rain, chance, gusts, GFS's UV) at the END of the
 // hour it covers: the bucket at T describes the hour starting at T - 1 h.
@@ -211,20 +223,27 @@ const SERVICES = [
     }
   },
   {
-    // Open-Meteo's main forecast (ECMWF IFS, which leaves the gusts null).
+    // Open-Meteo's main forecast (ECMWF IFS, which leaves the gusts null), from the model the
+    // URL names: one with no chance of its own (open-meteo-models.js asksChance) leaves it null.
+    // Its current block holds the fields the URL asks for (the humidity only when asked).
     match: (url) => url.indexOf('https://api.open-meteo.com/v1/forecast?') === 0
       && query(url).get('hourly').indexOf('temperature_2m') === 0,
     answer: (url) => {
       const time = openMeteoTimes(url);
       const now = hourAt(HOUR0);
+      const noChance = openMeteoModels.asksChance(query(url).get('models'));
+      const current = { time: NOW - 5 * 60, interval: 900, temperature_2m: fahrenheit(now.tempC),
+        weather_code: CODES.wmo[now.sky] };
+      if ((query(url).get('current') || '').split(',').indexOf('relative_humidity_2m') !== -1) {
+        current.relative_humidity_2m = now.humidity;
+      }
       return {
         latitude: 52.5, longitude: 13.4, utc_offset_seconds: 0, timezone: 'GMT',
-        current: { time: NOW - 5 * 60, interval: 900, temperature_2m: fahrenheit(now.tempC),
-          weather_code: CODES.wmo[now.sky] },
+        current: current,
         hourly: {
           time: time,
           temperature_2m: time.map((t) => fahrenheit(hourAt(t).tempC)),
-          precipitation_probability: time.map((t) => before(t).chance),
+          precipitation_probability: time.map((t) => (noChance ? null : before(t).chance)),
           precipitation: time.map((t) => before(t).rainMm),
           windspeed_10m: time.map((t) => hourAt(t).windKmh),
           windgusts_10m: time.map(() => null),
@@ -270,12 +289,36 @@ const SERVICES = [
     }
   },
   {
+    // ECMWF's chance alone, beside the main request of a model that has none.
+    match: (url) => url.indexOf('https://api.open-meteo.com/v1/forecast?') === 0
+      && query(url).get('hourly') === 'precipitation_probability',
+    answer: (url) => {
+      const time = openMeteoTimes(url);
+      return { hourly: { time: time, precipitation_probability: time.map((t) => before(t).chance) } };
+    }
+  },
+  {
     // Open-Meteo's UV (GFS: the mean of the hour ending at the stamp).
     match: (url) => url.indexOf('https://api.open-meteo.com/v1/forecast?') === 0
       && query(url).get('hourly') === 'uv_index',
     answer: (url) => {
       const time = openMeteoTimes(url);
       return { hourly: { time: time, uv_index: time.map((t) => before(t).uv) } };
+    }
+  },
+  {
+    // The CAMS pollen forecast from Open-Meteo's air quality API: every type by the hour from
+    // the place's midnight past_days before today (timezone=auto), grass alone above 0.
+    match: (url) => url.indexOf('https://air-quality-api.open-meteo.com/v1/air-quality?') === 0
+      && /_pollen/.test(query(url).get('hourly')),
+    answer: (url) => {
+      const time = openMeteoTimes(url).map((t) => t - BERLIN_OFFSET);
+      const hourly = { time: time };
+      query(url).get('hourly').split(',').forEach((field) => {
+        hourly[field] = time.map((t, k) => (field !== 'grass_pollen' ? 0
+          : cycled(GRASS, k) + Math.max(0, Math.floor(k / 24) - pastDays(url)) * 20));
+      });
+      return { hourly: hourly };
     }
   },
   {

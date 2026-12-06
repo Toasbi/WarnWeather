@@ -209,19 +209,17 @@ test('fixture without aqi leaves the AQI slot empty (renders --)', () => {
   assert.equal(right.text, '--', 'no fixture aqi -> slot shows --');
 });
 
-test('fixture pollen bakes into the POLLEN status slot', () => {
+test('fixture pollen bakes into the POLLEN status slot, whatever the Provider', () => {
   const fixture = makeFixture({ pollen: '1-2' });
-  // Pollen is DWD-gated in the status catalog (needsProvider: 'dwd'), so the
-  // slot must be pinned AND the provider set to 'dwd' for it to be selected
-  // at all — otherwise the code falls out of selection entirely (not merely
-  // unavailable), matching the plan's "pollen needs DWD provider" constraint.
-  const out = getFixtureWeatherPayload(fixture, {
-    provider: 'dwd', statusForecastLeft: 'pollen', secondaryLine: 'wind', windScale: 'mid', barSource: 'off'
+  ['dwd', 'openmeteo'].forEach((provider) => {
+    const out = getFixtureWeatherPayload(fixture, {
+      provider: provider, statusForecastLeft: 'pollen', secondaryLine: 'wind', windScale: 'mid', barSource: 'off'
+    });
+    const left = decodeLine(out.STATUS_LINE_1_UINT8)[0];
+    assert.equal(left.text, '1-2', provider + ': the Pollen slot renders the fixture value, not --');
+    assert.equal(left.icon, 12, 'Pollen leaf icon (ICONS.POLLEN)');
+    assert.ok(!('POLLEN_TODAY' in out), 'POLLEN_TODAY is transient — consumed by status baking, never wired');
   });
-  const left = decodeLine(out.STATUS_LINE_1_UINT8)[0];
-  assert.equal(left.text, '1-2', 'Pollen slot renders the fixture value, not --');
-  assert.equal(left.icon, 12, 'Pollen leaf icon (ICONS.POLLEN)');
-  assert.ok(!('POLLEN_TODAY' in out), 'POLLEN_TODAY is transient — consumed by status baking, never wired');
 });
 
 test('fixture without pollen leaves the POLLEN slot empty (renders --)', () => {
@@ -400,6 +398,12 @@ test('fixture cloudPct feeds the cloud line', () => {
   assert.ok(!('CLOUD_TREND' in out), 'CLOUD_TREND is transient');
 });
 
+test('fixture cloudPct is the cloud cover\'s hours alone', () => {
+  const mapped = mapFixtureWeather(makeFixture({ cloudPct: [30, 50, 100] }).weather);
+  assert.deepEqual(mapped.cloudTrend, [30, 50, 100]);
+  assert.equal('currentCloud' in mapped, false);
+});
+
 test('fixture without pressureHpa still produces a valid (empty/off) pressure line', () => {
   const out = getFixtureWeatherPayload(
     makeFixture({}), { secondaryLine: 'pressure', thirdLine: 'off', pressureScale: 'mid', barSource: 'off' });
@@ -534,7 +538,7 @@ test('the fixture adopts its UV and feels whatever the settings select or the fo
   // No UV slot, line or placed UV alert (the default ticks would place it).
   const settings = Object.assign({ secondaryLine: 'off', thirdLine: 'off', barSource: 'off', feelsFormula: 'steadman' },
     require('../../helpers/on-demand.js').NOTHING_PLACED);
-  catalog.allSlotKeys().forEach(function(key) { settings[key] = 'empty'; });
+  catalog.everySlotKey().forEach(function(key) { settings[key] = 'empty'; });
   assert.equal(require('../../../src/pkjs/weather/domain/fetch-options.js').build(settings, null).fetchUv, false,
     'premise: a live fetch would not adopt UV');
   assert.equal(forecastSeries.needsFeels(settings, null), false, 'premise: nor feels');

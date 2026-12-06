@@ -8,7 +8,7 @@
 // far slot keep their places. Only rain takes a slot: the metric alerts and the system
 // items never do, nor does an item the slot merged (that slot already shows it); where a
 // slot is taken, its merged alert and the Battery item stand in as for any slot the
-// ladder hides. Built like
+// ladder hides. A slot that holds a countdown alert is never taken. Built like
 // on_demand_merge_test.c (-DWW_ON_DEMAND, linked with appendix/on_demand.c and the row
 // layout), whose fixtures it shares (on_demand_fixtures.h).
 
@@ -16,7 +16,7 @@
 static void layout_replaced(int16_t w, const OdSlotIn slots[3], const OdSideIn sides[2],
                             const int8_t bleed[2], uint8_t batt, OdLayout *out) {
     OdSlotIn taken[3] = { slots[0], slots[1], slots[2] };
-    od_replace_slots(taken, sides);
+    od_replace_slots(taken, sides, 0);
     od_layout(w, taken, sides, bleed, batt, out);
 }
 
@@ -81,7 +81,7 @@ static void system_items_keep_the_slot(void) {
         for (int rank = OD_BATTERY; rank < OD_RAIN; rank++) { add_icon(&sides[d], rank, 10); }
         expect("replace.system.no", od_side_replaces(&sides[d]), 0);
         OdSlotIn taken[3] = { slots[0], slots[1], slots[2] };
-        od_replace_slots(taken, sides);
+        od_replace_slots(taken, sides, 0);
         expect("replace.system.slots", memcmp(taken, slots, sizeof(taken)), 0);
     }
 }
@@ -147,9 +147,31 @@ static void battery_stands_in(void) {
     expect("replace.battery.x", out.item_x[1][0], 144 - 22);
 }
 
+// A slot that holds a countdown alert (docs/adr/0010) keeps its place beside a rain alert on
+// its side: the bar is the ladder's, byte for byte. The other side's slot is still rain's.
+static void countdown_keeps_the_slot(void) {
+    OdSlotIn slots[3];
+    three_slots(slots);
+    for (int d = 0; d < 2; d++) {
+        const int own = d ? 2 : 0;
+        OdSideIn sides[2] = { side_none(), side_none() };
+        add_icon(&sides[0], OD_RAIN, 12);
+        add_icon(&sides[1], OD_RAIN, 12);
+        OdSlotIn kept[3] = { slots[0], slots[1], slots[2] };
+        od_replace_slots(kept, sides, (uint8_t)(1u << own));
+        expect("replace.countdown.kept", memcmp(&kept[own], &slots[own], sizeof(OdSlotIn)), 0);
+        expect("replace.countdown.other_taken", kept[2 - own].n, 0);
+        OdLayout out;
+        od_layout(144, kept, sides, NO_BLEED, 0, &out);
+        expect("replace.countdown.shows", out.place[own].visible, 1);
+        expect("replace.countdown.other_hidden", out.place[2 - own].visible, 0);
+    }
+}
+
 // Over random bars: a side takes its slot exactly when it has a rain alert its slot did
-// not merge, never then shows that slot, and a bar where no side has one is laid out from
-// the very slots it came with (byte for byte: the ladder's own bar).
+// not merge and the slot holds no countdown, never then shows that slot, and a bar where no
+// side takes one is laid out from the very slots it came with (byte for byte: the ladder's
+// own bar).
 static void random_bars(void) {
     int taken = 0;
     for (int trial = 0; trial < 20000; trial++) {
@@ -160,7 +182,8 @@ static void random_bars(void) {
         }
         const int16_t w = (int16_t)(100 + rnd(101));
         OdSlotIn copy[3] = { slots[0], slots[1], slots[2] };
-        od_replace_slots(copy, sides);
+        const uint8_t keep = rnd(4) ? 0 : (uint8_t)(rnd(2) | (rnd(2) << 2));
+        od_replace_slots(copy, sides, keep);
         OdLayout out;
         od_layout(w, copy, sides, NO_BLEED, 0, &out);
         for (int d = 0; d < 2; d++) {
@@ -169,7 +192,7 @@ static void random_bars(void) {
                 if (sides[d].rank[i] == OD_RAIN && i + 1 != sides[d].merged) { rain = 1; }
             }
             expect("replace.random.rain_only", od_side_replaces(&sides[d]), rain);
-            if (!od_side_replaces(&sides[d])) {
+            if (!od_side_replaces(&sides[d]) || ((keep >> (d ? 2 : 0)) & 1u)) {
                 expect("replace.random.kept", memcmp(&copy[d ? 2 : 0], &slots[d ? 2 : 0],
                                                      sizeof(OdSlotIn)), 0);
                 continue;
@@ -193,6 +216,7 @@ int main(void) {
     merged_alone_keeps_the_slot();
     merged_stands_in_for_the_taken_slot();
     battery_stands_in();
+    countdown_keeps_the_slot();
     random_bars();
     if (s_failures) {
         printf("%d on_demand replace failure(s)\n", s_failures);

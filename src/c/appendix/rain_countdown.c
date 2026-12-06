@@ -1,4 +1,5 @@
 #include "rain_countdown.h"
+#include "c/appendix/alert_flick.h"
 #include "c/appendix/persist.h"
 #include "c/appendix/rain_tier.h"
 
@@ -12,7 +13,8 @@ static time_t s_rc_rain_start;  // epoch the segment's rain begins
 static time_t s_rc_rain_end;    // epoch the segment's rain ends (first dry slot)
 static uint8_t s_rc_peak_tenths;  // peak intensity (wire tenths) over the cached segment
 
-void rain_countdown_refresh(time_t now) {
+// The current or next rain segment of the radar's window at `now`, into the cache above.
+static void rescan(time_t now) {
     s_rc_valid = false;
     s_rc_rain_start = 0;
     s_rc_rain_end = 0;
@@ -60,6 +62,33 @@ void rain_countdown_refresh(time_t now) {
 
     s_rc_valid = true;
 }
+
+#if defined(WW_ALERT_FLICK)
+// emery: every rescan ends in the rain alert's flick following its spell.
+void rain_countdown_refresh(time_t now) {
+    rescan(now);
+    rain_countdown_follow(now);
+}
+#else
+// The rescan itself, by the name its callers use: an alias, not a call, so these watches' code
+// stays byte for byte what it was before the flick.
+void rain_countdown_refresh(time_t now) __attribute__((alias("rescan")));
+#endif
+
+#if defined(WW_ALERT_FLICK)
+bool rain_countdown_spell(time_t now, uint32_t *start, uint32_t *end) {
+    *start = (uint32_t) s_rc_rain_start;
+    *end = (uint32_t) s_rc_rain_end;
+    return s_rc_valid && now < s_rc_rain_end;
+}
+
+bool rain_countdown_follow(time_t now) {
+    uint32_t start;
+    uint32_t end;
+    const bool valid = rain_countdown_spell(now, &start, &end);
+    return alert_flick_rain_seen(alert_flick_live(), (uint32_t) now, valid, start, end);
+}
+#endif
 
 bool rain_countdown_get(RainCountdown *rc, time_t now) {
     // Segment-end self-heal: one rescan to chain to the next segment in the

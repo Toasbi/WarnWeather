@@ -81,8 +81,16 @@
   /* the header stays put while the body scrolls */
   .topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); flex: none; }
   .hdr { flex: none; padding: 8px 18px 10px; display: flex; align-items: center; justify-content: space-between; }
-  .hdr h1 { font-size: 21px; font-weight: 800; letter-spacing: -.025em; margin: 0; color: #FA4A35; }
-  .hdr-acts { flex: none; display: flex; align-items: center; }
+  .hdr h1 { font-size: 21px; font-weight: 800; letter-spacing: -.025em; margin: 0; color: #FA4A35; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Room for the warnings icon's count (warnings-panel.js), which reaches past the icon's right
+     edge, before Revert. */
+  .hdr-acts { flex: none; display: flex; align-items: center; margin-left: 8px; }
+  /* The title's group with the header icons beside it (news.js, support.js, warnings-panel.js):
+     the icons keep their size, and on a screen too narrow for them all the title gives way last,
+     with an ellipsis. The narrower screens' rules below keep it whole down to 320 px with Revert
+     showing. */
+  .news-hdr-left, .bmc-hdr-left { min-width: 0; }
+  .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { flex: none; }
   /* Save is quiet (.idle) while it would send nothing new, and the accent once a setting
      has changed; Revert shows only then. An inset ring, not a border, so the two looks
      are the same size. */
@@ -111,6 +119,13 @@
   /* the label alone (a tab the app gives no icon): it still centres in its slot */
   .tab-dot.solo { position: static; display: inline-block; margin-left: 4px; vertical-align: 1px; }
   .tab-short { display: none; }
+  /* Below 420 px the header's three icons, Revert and Save don't fit at full size beside the
+     title: the icons close up and the title shrinks a step at each width. */
+  @media (max-width: 419px) {
+    .hdr { padding-left: 16px; padding-right: 16px; }
+    .hdr h1 { font-size: 19px; }
+    .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { margin-left: 6px; }
+  }
   /* Narrow phones (320–374 px): the header makes room for Revert beside Save, and the bar's
      labels shrink — a tab with a short label (tab.short) shows it below 341 px. */
   @media (max-width: 374px) {
@@ -119,6 +134,14 @@
     .saveBtn { padding: 9px 15px; }
     .revertBtn { width: 34px; margin-right: 6px; }
     .tab { font-size: 10px; }
+  }
+  @media (max-width: 349px) {
+    .hdr { padding-left: 12px; padding-right: 12px; }
+    .hdr h1 { font-size: 16px; }
+    .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { margin-left: 5px; }
+    .hdr-acts { margin-left: 6px; }
+    .saveBtn { padding: 9px 12px; }
+    .revertBtn { width: 32px; margin-right: 4px; }
   }
   @media (max-width: 340px) {
     .tab { padding-left: 0; padding-right: 0; font-size: 9.5px; letter-spacing: -.02em; }
@@ -157,7 +180,7 @@
      a hosted switch, the collapsed value and the chevron follow on the right */
   .cardHdr .ttlwrap { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
   .cardHdr .sw { flex: none; margin-left: 12px; }
-  .cardHdr .lbl-act { flex: none; margin-left: 6px; }
+  .cardHdr .lbl-act { flex: none; margin: -8px -6px -8px 12px; }
   .cardHdr .ttl { font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ttl); }
   /* the collapsed-card value (section titleFrom) — right-aligned beside the chevron */
   .cardHdr .ttlval { margin-left: auto; margin-right: 10px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
@@ -191,8 +214,8 @@
   .info-q:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
   .card.nohdr .intro { padding-top: 14px; }
   .intro a { color: var(--link); }
-  /* an inline text button (schema-gates.js linkRow: the About alerts and All status bars
-     cards' resets; tabLink: a tab link in copy), drawn like the links in hints (the
+  /* an inline text button (schema-gates.js linkRow: the About alerts card's reset and
+     Graph colors' reset; tabLink: a tab link in copy), drawn like the links in hints (the
      Telemetry hint's "Telemetry section"): link colour, underline, the copy's own font.
      A <button> only so it carries a [data-action] or [data-goto-tab] instead of a URL. */
   .txt-link { -webkit-appearance: none; appearance: none; display: inline; margin: 0; padding: 0; border: none; background: none; color: var(--link); font: inherit; line-height: inherit; text-align: inherit; text-decoration: underline; cursor: pointer; }
@@ -222,7 +245,10 @@
   .subhdr.grp:first-child { border-top: none; }
   .subhdr.grp > span:first-child { min-width: 0; }
   .subhdr.grp .sw { flex: none; margin-left: auto; }
-  .subhdr.grp .lbl-act { flex: none; }
+  .subhdr.grp .lbl-act { flex: none; margin: -8px -6px -8px auto; }
+  .subhdr.grp .lbl-act + .sw { margin-left: 12px; }
+  /* A group's button (a text card's Add value) at the head's right end, as its switch would be. */
+  .subhdr.grp .thr-btn { margin-left: auto; }
   .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 14px 16px; border-bottom: 1px solid var(--row-line); }
   /* stacked rows are a column, so the .row flex `gap` would space label/hint/control far apart;
      zero it and let the hint's own margin-top own the label→hint gap (matching non-stacked rows).
@@ -255,9 +281,10 @@
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav-note { font: 600 13px 'Inter', sans-serif; color: var(--muted); }
   .row .hint.faint, .hint-faint { color: var(--faint); }
-  /* a link row (button style 'link'): a reset or outside link as a line of link text */
+  /* a link row (button style 'link'): a reset or outside link as a line of link text; a value's
+     read line (.row.vread, below) sets its Refresh in the same font */
   .row.linkrow { padding-top: 12px; padding-bottom: 12px; }
-  .row.linkrow .txt-link { font: 400 12.5px 'Inter', sans-serif; }
+  .row.linkrow .txt-link, .row.vread .txt-link { font: 400 12.5px 'Inter', sans-serif; }
   /* a card's More options / Fewer options row (items flagged more: true) */
   .row.more-row { width: 100%; background: transparent; border-left: none; border-right: none; border-top: none;
     font: inherit; text-align: left; cursor: pointer; padding-top: 13px; padding-bottom: 13px; }
@@ -464,14 +491,17 @@
   .row.dis { opacity: .45; pointer-events: none; }
   /* ...but its '?' still opens: the info text often says why the row is off */
   .row.dis .info-q { pointer-events: auto; }
-  /* small icon button beside a row label (item.labelAction — reset to defaults) */
-  /* .lbl-act appears inline in labels AND on group sub-headers (.subhdr.grp), so the
-     chrome reset must be unscoped — a `.lbl .lbl-act` scope leaves the sub-header copy
-     with the webview's default (white) button background. Only the inline alignment
-     nudges are label-specific. */
-  .lbl-act { display: inline-flex; border: none; background: none; color: var(--muted); cursor: pointer; padding: 3px; border-radius: 6px; line-height: 0; transition: color .15s, background .15s; }
-  .lbl .lbl-act { vertical-align: -3px; margin: -3px 0 -3px 5px; }
-  .lbl-act:active { color: var(--link); background: rgba(250,74,53,0.12); }
+  /* a label's or a head's action (item.labelAction, a reset): dim, underlined text, at the right
+     of a card's head, a group's sub-header and a dialog's title line, after a row's label. Its
+     padding widens what a finger can tap; the negative margin keeps it out of the layout. The
+     look is unscoped: a `.lbl .lbl-act` scope would leave the heads' copies with the webview's
+     default (white) button background. */
+  .lbl-act { display: inline-block; border: none; background: none; color: var(--hint); cursor: pointer;
+    font: 500 12.5px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; line-height: 1.2;
+    text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; padding: 8px 6px;
+    margin: -8px -6px; border-radius: 6px; transition: color .15s; }
+  .lbl .lbl-act { margin: -8px -6px -8px 4px; }
+  .lbl-act:active { color: var(--link); }
   /* a row's leading glyph (item.icon via PConf.icons): drawn in currentColor, so it
      takes the muted chrome colour here and follows the theme flip with it */
   .lbl-ico { display: inline-flex; vertical-align: -3px; margin-right: 7px; color: var(--muted); line-height: 0; }
@@ -493,6 +523,53 @@
   .txt-act-btn { flex: 0 0 auto; cursor: pointer; padding: 0 15px; border-radius: 9px; border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--lbl); font: 600 13px 'Inter', sans-serif; white-space: nowrap; transition: background .15s, border-color .15s; }
   .txt-act-btn:active { border-color: #FA4A35; background: rgba(250,74,53,0.12); }
   .txt-act-result:empty { display: none; }
+  /* A Plugin value slot's text card (value-cards.js): a row for each value with what it shows
+     now, then the Slot text field, its values as chips among the user's words, each chip its
+     value's name, its place and × to take it out, and under it what the watch shows of it. */
+  .row.vrow { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; padding: 9px 16px; }
+  .vrow .vn { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--lbl); }
+  .vrow .vv { color: var(--hint); font-size: 12.5px; white-space: nowrap; }
+  .value-field { min-height: 42px; padding: 6px 13px; background: var(--ctl); border: 1px solid var(--ctl-line); border-radius: 9px; color: var(--lbl); font: 400 14px/1.9 'Inter', sans-serif; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; outline: none; transition: border-color .15s; }
+  .value-field:focus { border-color: #FA4A35; }
+  .vchip { display: inline-flex; align-items: center; gap: 5px; padding: 0 2px 0 8px; border-radius: 999px; white-space: nowrap; background: rgba(250,74,53,0.14); border: 1px solid rgba(250,74,53,0.5); color: var(--lbl); font: 600 12.5px/1.7 'Inter', sans-serif; }
+  .vchip .vp { color: var(--muted); font-weight: 600; }
+  .vchip .vx { border: none; background: none; color: var(--muted); font: 700 14px/1 'Inter', sans-serif; padding: 0 5px; cursor: pointer; }
+  /* A value's row, and its chip's name, open the value's screen: Select by, the line about the
+     plugin's read with Refresh, a row for each place (its name, the entry there now, what the
+     value shows of it), then Format and Decimals as chips. Refresh is a link at the line's own
+     size, in the link rows' font (their rule above), on the line's baseline. */
+  .vchip .vo, .row.vrow.nav { cursor: pointer; }
+  .row.vread { flex-wrap: nowrap; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 16px; }
+  .row.vread .hint { margin-top: 0; }
+  .row.vread .txt-link { flex: none; line-height: 1.55; }
+  .row.vread .spin { margin-right: 7px; vertical-align: -2px; }
+  .vplaces .vpl { flex: 1; min-width: 0; color: var(--lbl); }
+  .vplaces .vnow { margin-left: 6px; color: var(--hint); font-weight: 400; font-size: 12.5px; }
+  .vplaces .vpv { white-space: nowrap; }
+  .vfmt .ui-chips { margin-top: 8px; }
+  .vfmt .ui-chips + .lbl { margin-top: 14px; }
+  /* Add values' boxes to tick (value-cards.js ticksHtml): an item's name, a place's head or its
+     fold, then each preset or value with what it shows now. Those of a place sit indented under
+     it with no line between them, and one ticked to add carries its Format chips. */
+  .vgroup { padding: 14px 16px 2px; font: 800 10.5px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ttl); }
+  .vplace, .vtick { display: flex; align-items: center; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; }
+  .vplace { gap: 10px; padding: 12px 16px; }
+  .vtick { gap: 12px; padding: 11px 16px; cursor: pointer; }
+  button.vplace { cursor: pointer; }
+  .vplace[aria-expanded="false"], .vtick { border-bottom: 1px solid var(--row-line); }
+  .vtick.in, .row.vfmt.in { padding-left: 30px; border-bottom: none; }
+  .vtick.in + :not(.in), .vfmt.in + :not(.in) { border-top: 1px solid var(--row-line); }
+  .vplace .vpl { font: 700 14px 'Inter', sans-serif; color: var(--lbl); white-space: nowrap; }
+  .vplace .vnow { flex: 1; min-width: 0; color: var(--hint); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vplace .vnow b { color: var(--static-strong); font-weight: 600; }
+  .vtn { flex: 1; min-width: 0; color: var(--lbl); font-size: 14.5px; }
+  .vts { display: block; margin-top: 2px; color: var(--link); font-size: 12px; font-weight: 600; }
+  .vtv { color: var(--static-strong); font: 600 14.5px 'Inter', sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vtick[disabled] { cursor: not-allowed; }
+  .vtick[disabled] .vtn, .vtick[disabled] .vtv, .vtick[disabled] .vts { color: var(--faint); }
+  .vtick[disabled] .chk-box { opacity: .45; }
+  .row .hint.ow { margin-top: 8px; }
+  .hint.ow b { color: var(--static-strong); font-weight: 600; }
   /* inline tap-to-copy button embedded in hint/static HTML (data-copy) — a small icon chip */
   .copybtn { display: inline-flex; align-items: center; justify-content: center; vertical-align: -3px; margin-left: 5px; padding: 3px; border: 1px solid var(--ctl-line); border-radius: 6px; background: var(--ctl); color: var(--link); cursor: pointer; line-height: 0; transition: background .15s, border-color .15s; }
   .copybtn:active { border-color: #FA4A35; background: rgba(250,74,53,0.12); }
@@ -525,12 +602,31 @@
   .ssel-opt.has-pic { justify-content: flex-start; padding-top: 9px; padding-bottom: 9px; }
   .ssel-pic { flex: none; width: 92px; border-radius: 8px; overflow: hidden; line-height: 0; box-shadow: 0 0 0 1px var(--card-line); }
   .ssel-pic svg { display: block; width: 100%; height: auto; }
+  .ssel-pic.glyph { width: 64px; border-radius: 0; box-shadow: none; }
+  .ssel-pic.glyph svg { display: inline-block; width: 28px; height: 28px; margin-right: 4px; }
   .ssel-opt.has-pic > span:not(.ssel-pic):not(.ssel-chk) { flex: 1 1 auto; min-width: 0; }
   .ssel-opt.has-pic .ssel-chk { margin-left: auto; }
   .ssel-chk { flex: none; color: var(--link); font-weight: 700; }
   /* "(Recommended)" marker appended to a select option's name (recommendFrom resolver) */
   .ssel-rec { color: var(--link); font-weight: 800; white-space: nowrap; }
   .ssel-none { padding: 14px 13px; font: 600 13px 'Inter', sans-serif; color: var(--faint); }
+  /* A select of pictures in a grid (engine item.pickGrid: the Plugin value's Icon row): each
+     option a tile, its picture over its name, as many to a row as fit at 66px (four on a phone,
+     five on a wider one), each group's tiles under its header and its note under them. The
+     tile picked takes the accent's frame. */
+  dialog#modal .psheet .isel-list.ssel-gridlist { background: var(--card); padding-bottom: 8px; }
+  .ssel-gridlist .ssel-group { border-top: none; padding: 14px 20px 4px; font: 800 11.5px 'Inter', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  .ssel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; padding: 6px 16px 10px; }
+  .ssel-opt.ssel-tile, .ssel-opt.ssel-tile:last-child { flex-direction: column; justify-content: flex-start; gap: 6px; width: auto; min-width: 0; min-height: 62px; padding: 10px 3px 8px; border: 1px solid var(--ctl-line); border-radius: 10px; background: var(--ctl); color: var(--lbl); font: 400 10.5px/1.2 'Inter', sans-serif; text-align: center; }
+  .ssel-opt.ssel-tile.on { background: var(--ctl); border-color: #FA4A35; box-shadow: inset 0 0 0 1px #FA4A35; }
+  .ssel-tile-pic { display: flex; align-items: center; justify-content: center; height: 26px; font-size: 16px; color: var(--hint); }
+  .ssel-tile-pic svg { width: 26px; height: 26px; color: var(--lbl); }
+  /* the name takes the tile's side padding too (64px at the narrowest tile), so "Temperature"
+     keeps to one line; a longer word breaks with a hyphen where the WebView can */
+  .ssel-tile-name { align-self: stretch; margin: 0 -3px; overflow-wrap: break-word; word-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+  .ssel-grid-note { padding: 0 20px 6px; font: 500 12px/1.35 'Inter', sans-serif; color: var(--hint); }
+  .sel-wrap .sel-pic { flex: none; display: inline-flex; width: 18px; height: 18px; }
+  .sel-wrap .sel-pic svg { width: 18px; height: 18px; color: var(--lbl); }
   /* checklist control (lib/checklist.js renderChecklist): plain rows, no cards, under one
      .subhdr.grp sub-header that also carries the columns' captions (.chk-caps) right over
      their ticks: a caption and a tick share one fixed width, and the header and the rows
@@ -555,8 +651,29 @@
   .chk-tick { width: 56px; height: 34px; margin: -6px 0; padding: 0; display: flex; align-items: center; justify-content: center; border: none; background: transparent; cursor: pointer; }
   .chk-tick[disabled] { cursor: not-allowed; }
   .chk-box { flex: none; position: relative; width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid var(--ctl-line); background: var(--ctl); box-sizing: border-box; }
-  .chk-tick.on .chk-box { border-color: transparent; background: linear-gradient(135deg, #FA4A35, #D93A24); }
-  .chk-tick.on .chk-box::after { content: ''; position: absolute; left: 7.5px; top: 3.5px; width: 5px; height: 10px; border: solid #FFFFFF; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+  .chk-tick.on .chk-box, .vtick.on .chk-box { border-color: transparent; background: linear-gradient(135deg, #FA4A35, #D93A24); }
+  .vtick.rad .chk-box { border-radius: 50%; }
+  .chk-tick.on .chk-box::after, .vtick.on .chk-box::after { content: ''; position: absolute; left: 7.5px; top: 3.5px; width: 5px; height: 10px; border: solid #FFFFFF; border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+  /* a numbered tick (a countdown's Show in, countdown-page.js): ticked, its place in the order
+     ticked in the box, in place of the tick mark */
+  .chk-tick.num .chk-box { display: flex; align-items: center; justify-content: center; font: 700 13px/1 'Inter', sans-serif; color: #FFFFFF; }
+  .chk-tick.num .chk-box::after { content: none; }
+  /* a countdown's time range (countdown-page.js hoursBlock): its two times, each opening its
+     picker, "to" between them, and the × that takes it out while another is left */
+  .row.cd-range { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; padding-top: 6px; padding-bottom: 6px; }
+  .cd-range .cd-to { color: var(--hint); font-size: 13px; }
+  .cd-range .ui-x { margin: -6px -12px -6px auto; }
+  .cd-plan { padding: 12px 16px 14px; border-bottom: 1px solid var(--row-line); }
+  .cd-cap { font-size: 12.5px; font-weight: 600; color: var(--lbl); margin-bottom: 6px; }
+  .cd-strip { display: block; width: 100%; height: auto; }
+  .cd-saver { fill: var(--screen-line); }
+  .cd-shows { fill: var(--link); fill-opacity: .15; }
+  .cd-saver-t, .cd-shows-t, .cd-ticks text { font: 600 9.5px 'Inter', sans-serif; fill: var(--hint); }
+  .cd-axis { stroke: var(--hint); stroke-width: 1; }
+  .cd-check { fill: var(--link); }
+  .cd-plan dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 10px 0 0; font-size: 12.5px; color: var(--hint); line-height: 1.45; }
+  .cd-plan dt { color: var(--lbl); font-weight: 600; }
+  .cd-plan dd { margin: 0; }
   /* select/searchSelect popup — dim overlay + centered card, matching the News popup */
   /* select/searchSelect popup as a native <dialog> shaped like a bottom sheet. HTML can't paint
      over the host app's native bar, so instead of a full-screen overlay the sheet sits at the
@@ -580,7 +697,7 @@
      old space-between for the two-child (title + close) headers. */
   .ssel-modal-hdr { flex: none; display: flex; align-items: center; justify-content: flex-start; padding: 14px 16px 10px; }
   .ssel-modal-ttl { font: 800 15px 'Inter', sans-serif; color: var(--fg); }
-  .ssel-modal-hdr .lbl-act { flex: none; margin-left: 6px; }
+  .ssel-modal-hdr .lbl-act { flex: none; margin: -8px -6px -8px auto; }
   .ssel-modal-close { flex: none; margin-left: auto; border: none; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px 2px; }
   /* The spacing is the WRAPPER's padding, never a margin on the input: a child's margin
      leaves the dialog's own box showing, and a tap there hits the <dialog> itself — the
@@ -633,7 +750,7 @@
   .dlg-ttl { font: 800 19px 'Inter', sans-serif; letter-spacing: -.02em; color: var(--lbl); line-height: 1.2; overflow-wrap: break-word; word-wrap: break-word; min-width: 0; }
   .dlg-ttl .nw { white-space: nowrap; display: inline-flex; align-items: center; }
   .dlg-ttl .info-q { margin-left: 3px; letter-spacing: 0; }
-  .dlg-ttlline .lbl-act { flex: none; margin-left: 4px; }
+  .dlg-ttlline .lbl-act { flex: none; margin: -8px -6px -8px auto; padding-left: 16px; }
   .dlg-done { flex: none; padding: 9px 18px; border: none; border-radius: 11px; background: linear-gradient(135deg, #FA4A35, #D93A24); color: #FFFFFF; font: 700 14px 'Inter', sans-serif; box-shadow: 0 4px 14px rgba(250,74,53,0.35); cursor: pointer; }
   .dlg-done:active { transform: translateY(1px); }
   /* a title that renames (ui.js header's pen and rename: a status bar's, a screen's name): the
@@ -653,8 +770,10 @@
   .ui-list { margin: -12px -16px -14px; }
   .ui-list > * + .ui-row, .ui-list .ui-row + .ui-row { border-top: 1px solid var(--row-line); }
   /* a list row's name, and its line (under it, or on the right) */
-  .ui-n { font: 600 14.5px/1.3 'Inter', sans-serif; color: var(--lbl); overflow-wrap: anywhere; }
+  .ui-n { font: 600 14.5px/1.3 'Inter', sans-serif; color: var(--lbl); word-wrap: break-word; overflow-wrap: anywhere; }
   .ui-d { font: 500 12.5px/1.4 'Inter', sans-serif; color: var(--hint); }
+  /* text in the accent: what a row asks for (a value without a source), in its line or its hint */
+  .txt-acc, .ui-d.txt-acc { color: var(--link); }
   /* New <thing> at a list's foot (newRow): the plus and what it makes in the accent, how
      many there are on the right; a note too long for the row wraps there, the words stay on
      one line */
@@ -728,6 +847,21 @@
      status slots'. */
   .thr-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 33px; border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--lbl); cursor: pointer; padding: 0 10px; border-radius: 9px; font: 600 12px 'Inter', sans-serif; transition: color .15s, background .15s, border-color .15s; }
   .thr-btn:active { color: var(--link); border-color: var(--link); background: rgba(250,74,53,0.12); }
+  .thr-btn[disabled] { opacity: .38; cursor: not-allowed; }
+  /* The Edit button while what it opens loads (ui.js waitButton): its spinner alone, at the
+     width of the Edit button it stands for, so the row keeps its place when the button comes. */
+  .thr-btn.wait[disabled] { min-width: 44px; opacity: .7; cursor: progress; }
+  /* A spinner (ui.js spinner): a ring with one quarter in the accent, turning; a fade where the
+     phone asks for less motion. */
+  .spin { flex: none; display: inline-block; width: 14px; height: 14px; border: 2px solid var(--ctl-line); border-top-color: var(--link); border-radius: 50%; box-sizing: border-box; }
+  @media (prefers-reduced-motion: no-preference) {
+    .spin { animation: spin .8s linear infinite; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spin { animation: spin-fade 1s ease-in-out infinite alternate; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spin-fade { from { opacity: .35; } to { opacity: 1; } }
   /* Badge colour preview, LEFT of the control: one dot per colour the row's badge
      reports, hollow (.ring) or filled (.fill) — the watch's own outline/fill language,
      so the shape carries meaning and not just the hue. It is a preview, not a control —
@@ -743,9 +877,6 @@
      beside the ~48px button — the control cell stays well inside a 320px phone, and .lft
      (min-width: 0) absorbs the difference. */
   .thr-swatch .sw-wrap.sw-ro { padding: 3px 9px 3px 4px; }
-  /* Always-bold marker: a heavy "B" in the same preview lane as the dots — the
-     watch's own language again (the value prints bold), no colour of its own. */
-  .pen-b { flex: none; font: 800 12px 'Inter', sans-serif; line-height: 1; color: var(--lbl); }
   .pen-dot { flex: none; width: 9px; height: 9px; border-radius: 5px; }
   .pen-dot.ring { border: 2px solid var(--th-c); box-shadow: 0 0 0 1px var(--swatch-line); }
   .pen-dot.fill { background: var(--th-c); box-shadow: inset 0 0 0 1px var(--swatch-line); }

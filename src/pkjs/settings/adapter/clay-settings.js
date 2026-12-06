@@ -13,7 +13,10 @@
 var settings = require('../../page/settings');
 var KEYS = require('../domain/storage-keys');
 var statusCatalog = require('../../status-bars/domain/status-line-catalog.js');
+var pluginSlots = require('../../status-bars/domain/plugin-value-slots.js');
 var weatherTabModel = require('../../weather/domain/weather-tab-model.js');
+var countdownPlugins = require('../../alerts/domain/countdown-plugins.js');
+var countdownSettings = require('../../alerts/domain/countdown-settings.js');
 
 var STORAGE_KEY = 'clay-settings';
 
@@ -27,11 +30,31 @@ var STORAGE_KEY = 'clay-settings';
 var PRESERVED_SETTING_KEYS = ['owmApiKey', 'yandexApiKey', 'tomorrowioApiKey', 'rainbowApiKey'];
 
 /**
- * The settings a log line hides (redactForLog): the credentials, and each place the user typed,
- * the watch's location and the Weather tab's saved places, since a log never says where the
- * user is.
+ * The calendar the Next event slots of 3.5.0's test builds showed events from, the name the user gave
+ * it. The slot went before the release (status-slots.js RETIRED_SLOT_ITEMS), and the page no longer
+ * stores the setting, but a test build's blob keeps it until its next Save, and the settings log the
+ * blob as stored.
  */
-var LOG_HIDDEN_KEYS = PRESERVED_SETTING_KEYS.concat(['location'], weatherTabModel.SLOT_KEYS);
+var RETIRED_NEXT_EVENT_CALENDARS = 'nextEventCalendars';
+
+/**
+ * The settings a log line hides (redactForLog): the credentials, each place the user typed, the
+ * watch's location and the Weather tab's saved places, since a log never says where the user is,
+ * and of each slot's Plugin value (status-line-catalog.js pluginValueKeys) the values, which name
+ * another app's rooms, devices or places, its data, and the slot text, the user's own words; the
+ * plugins' Updates (plugin-value-slots.js EVERY_KEY), which names the other apps' plugins the slots
+ * read; the calendar a test build's Next event slots showed (RETIRED_NEXT_EVENT_CALENDARS); and of
+ * the settings a slot kept before it had values, the instance it picks and the label. Each
+ * countdown's text card is kept in the same settings, under its own key (countdown-settings.js
+ * keyOf), so it hides the same way.
+ */
+var LOG_HIDDEN_KEYS = PRESERVED_SETTING_KEYS.concat(['location', pluginSlots.EVERY_KEY, RETIRED_NEXT_EVENT_CALENDARS],
+    weatherTabModel.SLOT_KEYS, statusCatalog.everySlotKey().concat(countdownPlugins.KINDS.map(function (kind) {
+        return countdownSettings.keyOf(kind.id);
+    })).reduce(function (hidden, slotKey) {
+        var keys = statusCatalog.pluginValueKeys(slotKey);
+        return hidden.concat([keys.values, keys.text, keys.instance, keys.label]);
+    }, []));
 
 /**
  * Wipe phone-side PKJS localStorage — the settings blob and every cache /
@@ -169,10 +192,10 @@ function restorePreserved(target) {
 
 /**
  * A copy of a settings blob fit for console.log: each key of LOG_HIDDEN_KEYS, the user's
- * API keys (PRESERVED_SETTING_KEYS, the one list of credential keys) and each place the
- * user typed, becomes '<set>' or ''. PKJS logs end up in bug reports
- * and pasted issues, so they must not carry a key someone may have paid for, or
- * where the user is. Logging only -- the copy must never be saved or sent, and the
+ * API keys (PRESERVED_SETTING_KEYS, the one list of credential keys), each place the
+ * user typed and each Plugin value's instance, becomes '<set>' or ''. PKJS logs end up in bug
+ * reports and pasted issues, so they must not carry a key someone may have paid for, where
+ * the user is, or another app's data. Logging only -- the copy must never be saved or sent, and the
  * blob itself is left untouched (the page and providers need the real values).
  *
  * @param {?Object} blob Settings blob (may be null).

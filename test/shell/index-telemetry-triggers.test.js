@@ -18,9 +18,10 @@ const INGEST = 'https://ingest.test/functions/v1/telemetry-ingest';
  *
  * @param {Object} t node:test context.
  * @param {Object} [store] Extra localStorage entries.
+ * @param {Object} [pebble] What the Pebble app offers besides the harness's (its permissions).
  * @returns {Object} Harness handles.
  */
-function boot(t, store) {
+function boot(t, store, pebble) {
   const pkg = require(path.resolve(__dirname, '..', '..', 'package.json'));
   const prev = pkg.telemetry;
   pkg.telemetry = { enabled: true, endpoint: INGEST };
@@ -31,6 +32,7 @@ function boot(t, store) {
     }, store || {}),
     network: (url) => (url === INGEST ? { status: 202, body: '{"ok":true}' } : healthyNetwork(url)),
   });
+  Object.assign(global.Pebble, pebble || {});
   h.ready();
   h.advance(5 * 1000);
   assert.equal(h.count(/Successfully fetched weather/), 1, 'the boot fetch completed');
@@ -61,6 +63,64 @@ test('a new install is counted on its first Save, not on opening the settings', 
   h.advance(1000);   // the ingest's 202
   assert.equal(h.store[TELEMETRY_REPORTED_KEY], '1');
   assert.equal(h.uncaught.length, 0);
+});
+
+// The Save's header counts the warnings as the Save leaves them (index.js: the header after the
+// warnings list's OK, Don't show again and Show are kept): one hidden on that Save isn't counted,
+// as the page lists it no more.
+const NOTIFICATIONS_OFF = { permissions: { query: () => ({ then: (ok) => { ok('denied'); } }) } };
+
+/**
+ * The warnings field of the first Save's header, the page opened first with notifications off.
+ * @param {Object} t node:test context. @param {Object} over What the page's Save brings.
+ * @returns {string} The field.
+ */
+function savedWarnings(t, over) {
+  const h = boot(t, {}, NOTIFICATIONS_OFF);
+  h.listeners.showConfiguration({});
+  h.saveSettings(over);
+  const sent = batches(h);
+  assert.equal(sent.length, 1, 'the Save sent the queue');
+  return sent[0].settings.warnings;
+}
+
+test('the Save\'s header counts the warnings the page lists', (t) => {
+  assert.equal(savedWarnings(t, {}), 's', 'notifications off');
+});
+
+test('the Save\'s header leaves out a warning that Save hid', (t) => {
+  assert.equal(savedWarnings(t, { warningsAck: 'notifications=h' }), '', 'Don\'t show again on notifications off');
+});
+
+// ... and against the provider the Save leaves (index.js: the header after refreshProvider): a
+// provider's notice is listed only for that provider (warnings.js), so one from the provider the
+// Save switched away from isn't counted.
+const notices = require('../../src/pkjs/notices/adapter/notices.js');
+const { NOTICES_KEY } = require('../../src/pkjs/settings/domain/storage-keys.js');
+
+/**
+ * The warnings field of the first Save's header, Open-Meteo (the harness's provider) having
+ * rate-limited the phone since the boot fetch.
+ * @param {Object} t node:test context. @param {Object} over What the page's Save brings.
+ * @returns {string} The field.
+ */
+function warningsAfterRateLimit(t, over) {
+  const h = boot(t);
+  const limit = notices.noticeForFailure({ stage: 'provider_data', code: 'status_429' }, 'Open-Meteo', HARNESS_NOW);
+  assert.equal(limit.key, 'ratelimit');
+  h.store[NOTICES_KEY] = JSON.stringify([limit]);
+  h.saveSettings(over);
+  const sent = batches(h);
+  assert.equal(sent.length, 1, 'the Save sent the queue');
+  return sent[0].settings.warnings;
+}
+
+test('the Save\'s header counts the notice of the provider it keeps', (t) => {
+  assert.equal(warningsAfterRateLimit(t, {}), 'r', 'Open-Meteo\'s rate limit');
+});
+
+test('the Save\'s header leaves out the notice of the provider that Save switched away from', (t) => {
+  assert.equal(warningsAfterRateLimit(t, { provider: 'metno' }), '', 'Met.no picked: Open-Meteo\'s rate limit isn\'t its');
 });
 
 test('turning telemetry off on that Save sends nothing', (t) => {

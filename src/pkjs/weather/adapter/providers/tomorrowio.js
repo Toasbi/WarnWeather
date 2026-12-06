@@ -162,7 +162,10 @@ function mapResponse(json, nowEpoch, hours) {
     for (i = 0; i < count; i += 1) {
         values = intervals[anchor + i].values || {};
         tempTrend.push(typeof values.temperature === 'number' ? celsiusToFahrenheit(values.temperature) : 0);
-        precipTrend.push(num(values.precipitationProbability) / 100);
+        // An hour without a chance is null, as Met.no's: the graph draws it as 0, the Chance of
+        // precipitation slot as unknown (buildPayload).
+        precipTrend.push(typeof values.precipitationProbability === 'number'
+            ? values.precipitationProbability / 100 : null);
         rainTrend.push(num(values.precipitationIntensity));
         pressureTrend.push(num(values.pressureSeaLevel));   // sea-level, NOT pressureSurfaceLevel
         cloudTrend.push(num(values.cloudCover));            // total cloud cover, %

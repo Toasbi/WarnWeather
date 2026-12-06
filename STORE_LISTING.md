@@ -12,12 +12,16 @@ FORECAST
 - 12 to 66 hours ahead* and up to six graphs*
 - Day/night shading
 - Weather from one provider, or a provider of its own for any reading
+- Open-Meteo with the weather model you pick, such as your country's own
+- Pollen with every provider: across Europe, or in Germany with DWD
 
 ALERTS*
 Icons that appear only when something needs your attention:
 - Rain on its way, with a countdown
+- A flick can shrink a big alert to its icon, and two can dismiss it (Pebble Time 2)
 - Wind, gusts, UV, air quality, pollen
 - Low battery, Bluetooth lost, quiet time
+- The moon's phase, at full and new moon or every day
 - Your own warn and danger levels and colors
 
 RAIN RADAR*
@@ -26,11 +30,16 @@ RAIN RADAR*
 
 STATUS BARS
 - Weather condition, temperature, air quality, wind, UV, sunrise and sunset, pollen
+- Today's high and low (Pebble Time 2), humidity, precipitation amount*
+- Moon phase, dawn and dusk or all four turns of the sun in the sunrise slot, day length*
 - Date, week, city with weather icon, countdown
 - Steps, sleep, distance, heart rate*
 - Watch battery as icon, text or both, with days left from the Muninn app*
 - Phone battery as text, with or without its icon*
-- Plugin values, like your phone's network type*
+- Slots for your apps: the next tide, your Netatmo station, your Hue lights or Google Home devices, a share price*
+- Plugin values for any other app, like your phone's Wi-Fi or a complication you set in the Pebble app: up to four in a slot, in your own words, a time as a countdown if you like, as text or with one of 48 icons, in as many slots as you like*
+- Countdowns from plugins on your phone: your next event, flight, train or metro, a date in the Countdowns app, La Liga kick-off, high or low water, cheapest or greenest electricity, a parcel's last hours in its locker, your timer, or a focus or break (Pebble Time 2 for now)
+- Your own icon or none for temperature, wind, steps and the other slots with a fixed icon*
 - Name your own bars and place them on any screen*
 
 HEALTH*
@@ -50,6 +59,7 @@ SETTINGS
 - 5-day forecast for your saved places
 - Light, dark or black theme
 - What's new after an update
+- Warnings when something needs fixing, like a missing API key or no location
 
 * Depends on your watch model.
 

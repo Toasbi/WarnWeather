@@ -65,11 +65,38 @@ test('isColorBacklightPlatform: emery only; colour SCREEN is not a colour backli
 });
 
 test('computeEnv from watchInfo', () => {
-  assert.deepEqual(platform.computeEnv({ platform: 'flint' }), { color: false, platform: 'flint', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false });
-  assert.deepEqual(platform.computeEnv({ platform: 'aplite' }), { color: false, platform: 'aplite', health: false, radar: false, themePolarity: false, hr: false, thresholds: false, colorBacklight: false, lineStyles: false, onDemand: false, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false });
-  assert.deepEqual(platform.computeEnv({ platform: 'emery' }), { color: true, platform: 'emery', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: true, lineStyles: true, onDemand: true, fineBattery: true, forecastSpan: true, graphStyles: true, extraBars: true });
-  assert.deepEqual(platform.computeEnv({ platform: 'diorite' }), { color: false, platform: 'diorite', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false });
-  assert.deepEqual(platform.computeEnv(null), { color: true, platform: '', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false });
+  assert.deepEqual(platform.computeEnv({ platform: 'flint' }), { color: false, platform: 'flint', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: true });
+  assert.deepEqual(platform.computeEnv({ platform: 'aplite' }), { color: false, platform: 'aplite', health: false, radar: false, themePolarity: false, hr: false, thresholds: false, colorBacklight: false, lineStyles: false, onDemand: false, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: false });
+  assert.deepEqual(platform.computeEnv({ platform: 'emery' }), { color: true, platform: 'emery', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: true, lineStyles: true, onDemand: true, fineBattery: true, forecastSpan: true, graphStyles: true, extraBars: true, countdowns: true, alertFlick: true, highLow: true, slotIcons: true });
+  assert.deepEqual(platform.computeEnv({ platform: 'diorite' }), { color: false, platform: 'diorite', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: true });
+  assert.deepEqual(platform.computeEnv(null), { color: true, platform: '', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: false });
+});
+
+test('isSlotIconPlatform: every watch but aplite, fail closed for an unknown watch', () => {
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(platform.isSlotIconPlatform(p), true, p));
+  assert.equal(platform.isSlotIconPlatform('aplite'), false, 'its lean status row draws each slot\'s own icon');
+  assert.equal(platform.isSlotIconPlatform(''), false, 'unknown watch: sent no Icon pick');
+});
+
+test('isHighLowPlatform: emery only, fail closed for an unknown watch', () => {
+  assert.equal(platform.isHighLowPlatform('emery'), true);
+  ['basalt', 'diorite', 'flint', 'aplite'].forEach((p) =>
+    assert.equal(platform.isHighLowPlatform(p), false, p));
+  assert.equal(platform.isHighLowPlatform(''), false, 'unknown watch: no Today\'s high and low');
+});
+
+test('isAlertFlickPlatform: emery only, fail closed for an unknown watch', () => {
+  assert.equal(platform.isAlertFlickPlatform('emery'), true);
+  ['basalt', 'diorite', 'flint', 'aplite'].forEach((p) =>
+    assert.equal(platform.isAlertFlickPlatform(p), false, p));
+  assert.equal(platform.isAlertFlickPlatform(''), false, 'unknown watch: no After a flick');
+});
+
+test('isCountdownPlatform: emery only, fail closed for an unknown watch', () => {
+  assert.equal(platform.isCountdownPlatform('emery'), true);
+  ['basalt', 'diorite', 'flint', 'aplite'].forEach((p) =>
+    assert.equal(platform.isCountdownPlatform(p), false, p));
+  assert.equal(platform.isCountdownPlatform(''), false, 'unknown watch: sent no countdowns');
 });
 
 test('isGraphStylePlatform: emery only, fail closed for an unknown watch', () => {
@@ -93,11 +120,29 @@ test('deriveDefaults/deriveColorKeys are schema-driven (colors as ints)', () => 
 
 test('deriveDefaults never seeds a defaultFrom item, even one that also has a defaultValue', () => {
   // The seed backfill would otherwise pin a key the page leaves absent on purpose
-  // (defaultFrom.sticky: false), freezing one watch's default for every watch.
+  // (sticky: false), freezing one watch's default for every watch.
   const SCH = { tabs: [{ sections: [{ items: [
     { type: 'select', messageKey: 'plain', defaultValue: 'a' },
     { type: 'select', messageKey: 'slot', defaultFrom: { resolver: 'x' } },
-    { type: 'segmented', messageKey: 'look', defaultValue: 'fill', defaultFrom: { resolver: 'x', sticky: false } }
+    { type: 'segmented', messageKey: 'look', defaultValue: 'fill', defaultFrom: { resolver: 'x' }, sticky: false }
   ] }] }] };
   assert.deepEqual(defaults.deriveDefaults(SCH), { plain: 'a' });
+});
+
+test('deriveDefaults never seeds a sticky:false item, which a save never stores either', () => {
+  const SCH = { tabs: [{ sections: [{ items: [
+    { type: 'select', messageKey: 'plain', defaultValue: 'a' },
+    { type: 'select', messageKey: 'icon', defaultValue: 'none', sticky: false }
+  ] }] }] };
+  assert.deepEqual(defaults.deriveDefaults(SCH), { plain: 'a' });
+});
+
+test('andList: names as a sentence lists them, with a comma before the last word from three names on', () => {
+  const html = require('../lib/html.js');
+  assert.equal(html.andList([]), '');
+  assert.equal(html.andList(['Default']), 'Default');
+  assert.equal(html.andList(['Default', 'Flick 1']), 'Default and Flick 1');
+  assert.equal(html.andList(['Default', 'Flick 1', 'Flick 2']), 'Default, Flick 1, and Flick 2');
+  assert.equal(html.andList(['the calendar', 'the clock'], 'or'), 'the calendar or the clock');
+  assert.equal(html.andList(['UV', 'gusts', 'pollen'], 'or'), 'UV, gusts, or pollen');
 });

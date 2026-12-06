@@ -41,6 +41,12 @@ Other references:
   plugins). Last it runs `scripts/test-c.sh` (host-compiled C layout tests).
 - Tests that touch storage must install a `global.localStorage` mock before the watch
   modules load. `test/wire/adapter/change-detector.test.js` shows the pattern.
+- In a git worktree there is no `node_modules`: run `node --test` there with
+  `NODE_PATH=<main checkout>/node_modules`, never a symlinked `node_modules`, after copying the
+  gitignored `package.json` and `src/pkjs/weather/adapter/active-fixture.generated.js` from
+  the main checkout and running `node scripts/build-config-page.js` in the worktree. The
+  minify cache's test (`src/pkjs/config-ui/test/build-page.test.js`) fails there, because the
+  cache lives under the main checkout's `node_modules`.
 
 ## Generated files: never edit by hand
 
@@ -141,16 +147,17 @@ README.md.
     forecast, status, sun, radar and sleep data. Before spending weather-message bytes, check
     whether the value is settings-derived; if it is, it belongs on the Clay message.
   - The rain-bar/radar palette and the forecast line styling (`CLAY_LINE_STYLE_UINT8`, 14 B:
-    line colours, fill flag, the four night colours, the third- and fourth-metric line
-    colours and the four per-line marker-style bytes) are on the Clay message:
+    line colours, the flag byte (fill, and Bold values for the graph's high and low), the four
+    night colours, the third- and fourth-metric line colours and the four per-line
+    marker-style bytes) are on the Clay message:
     `forecast-graphs/domain/graph-wire.js` packs both from the readings of `rain-tier.js`, `line-style.js`
     and `draw-from.js`, and `clay-payload.js` sends them with the other settings.
   - Colours pack as single `GColor8` argb bytes, not int32 hex. An array tuple costs 7 B + N
     and a scalar costs 7 B + 4, so packing several values into one array is the cheaper
     shape.
   - The Clay message also ships to aplite and is tight: its heaviest form is sized against
-    aplite's 536 B inbox as the conservative floor. It includes the 48 B thresholds blob, which carries the rain alert's look, the On demand Battery item, the
-    per-kind warn look and the ten On demand cells. `CLAY_BATTERY_LOW_ONLY` rides only a
+    aplite's 536 B inbox as the conservative floor. It includes the 49 B thresholds blob, which carries the rain alert's look, the On demand Battery item, the
+    per-kind warn look and the eleven On demand cells. `CLAY_BATTERY_LOW_ONLY` rides only a
     known aplite's bundle. Only a known emery's bundle carries the graph styles' records
     (`CLAY_GRAPH_STYLE_1..3_UINT8`) and bars 4 to 6's On demand cells
     (`CLAY_OD_EXTRA_UINT8`). Check `test/repo/inbox-size.test.js` either way.
@@ -175,7 +182,8 @@ README.md.
     not, air quality, pollen), the town's name and the settings' place search, the public
     holidays (Nager.Date), Buy Me a Coffee (the Support me link: only linked, declared at
     the owner's wish) and the app's own backend. Optional: LocationIQ (a typed Manual
-    location), the update check, notifications and Health.
+    location), the update check, notifications, Health and Calendar (a calendar complication
+    in the Plugin value slot).
   - A settings-page link to another site opens through `Pebble.openUrl` where the app
     offers it, declared or not (`config-ui/lib/links.js`).
   - `test/repo/uses-permissions.test.js` fails on a URL in `src/pkjs` that is neither declared
@@ -209,13 +217,51 @@ README.md.
   past 2 MiB: page code, schema text and anything added to `userData` all cost that budget
   (`test/settings/adapter/settings-url-budget.test.js`). A `"` costs three URL characters, so
   the schema, the stored values and `userData` are written into the page as JavaScript
-  literals, not JSON (`config-ui/index.js` `inlineScriptLiteral`).
+  literals, not JSON (`config-ui/index.js` `inlineScriptLiteral`), the schema with each text it
+  repeats written once (`inlineScriptShared`).
+- The settings page's script is minified by terser (`config-ui/scripts/build-page.js`
+  `minifyJs`): every name declared inside a function is shortened, so page code reaches another
+  file only through a `window` global, a property or a string, never by a local's or a
+  function's name (no `Function.prototype.name`, no `eval`). A check in
+  `test/page/settings/config-page-bundle.test.js` holds only what minifying keeps: it reads the
+  bundle through `partOf` and a local's new name through `localName`. `PCONF_MINIFY=0` builds a
+  readable page for debugging (DEV.md), never one that ships.
+- The settings logs (`index.js`, "Showing clay" and "Closing clay") go through
+  `settings/adapter/clay-settings.js` `redactForLog`. A new setting that holds the user's own
+  words or another app's data (a Plugin value slot's text, values, instance and label, a
+  countdown's text card) joins its `LOG_HIDDEN_KEYS` in the same change;
+  `test/settings/adapter/api-key-logs.test.js` checks them. Another app's data (a plugin's
+  values, its entries' ids and names) goes into no log, and telemetry gets counts and codes
+  about it, never a value, a name or the user's text.
 - Add a new telemetry setting in two places, or it is silently dropped: the watch-side
   snapshot (`buildSettingsSnapshot` in `src/pkjs/telemetry/application/telemetry-settings.js`)
   and the Deno `.strip()` schema in
   `supabase/functions/telemetry-ingest/handler.ts`.
 - Put JSDoc (`@param`/`@returns`) on new JS functions; this project has no TypeScript.
 - Prefer `Boolean(value)` over `!!value`.
+
+### Settings page texts
+
+New and changed texts on the settings page (labels, hints, notes, errors and the tips on "New
+in this update") follow the content style of PatternFly, Red Hat's open source design system
+(https://www.patternfly.org/content-design/overview/). The rules that come up most:
+
+- Sentence case for every label, title and button: "Add value", "Slot text".
+- Write to the user as "you", in the active voice, with the goal first: "To insert a preset,
+  select it and tap Done."
+- "Select" an option, "tap" a button or a link (PatternFly's "click", on a phone), "enter" text
+  in a field, each named as the page labels it.
+- Numerals for numbers ("up to 4 values"), contractions ("can't", "doesn't") and "for example"
+  in place of "e.g.".
+- A comma before the "and" or "or" that ends a list of three or more: "Calendar, Phone, and
+  Music". `config-ui/lib/html.js` `andList` writes a list built from names that way.
+- An error says what happened, why where that helps, and how to fix it, and never blames the
+  user: "WarnWeather couldn't load your plugins. To try again, close the settings and open them
+  again."
+- Bold departs from PatternFly, which bolds the labels a text names. Here it marks only what the
+  watch shows ("On the watch: **AAPL $190**", "The **Forecast bar** shows the temperature"), and
+  a label or a button a text names stays plain: "tap Done". The news rows' bold section headers
+  are a format of their own (`RELEASE.md`).
 
 ## Weather plugins (`plugins/`)
 
@@ -276,6 +322,9 @@ build and release steps.
 - Derive geometry from `layer_get_bounds()`; never hardcode screen sizes.
 - When branching on `#ifdef PBL_PLATFORM_EMERY`, add a brief `emery:` comment explaining
   the Emery-specific behavior.
+- A setting shows only on the watches that can draw it in full. A feature that doesn't fit a
+  watch's memory is left off that watch's settings page, the way the countdowns are kept to
+  emery; it never shows there in a reduced form (the owner's call).
 
 ## Memory and heap (aplite)
 
@@ -375,10 +424,13 @@ Third-party weather and geocoding APIs (met.no, DWD, Open-Meteo, LocationIQ, tom
   commit bare subjects like `wip` or `nudge`.
 - release-please cuts the releases from these commits, so the prefixes decide the version
   bump. Every release, patches included, needs a row in the `public.news` Supabase table, and
-  a feature release (`x.y.0`) also needs a `release-notifications.json` toast entry. A
-  feature the user has to switch on also gets a tip on the settings page's "New in this
-  update" card (`src/pkjs/notices/domain/feature-tips.js`). The release steps, the toast,
-  tip and news rules and the changelog style are in `RELEASE.md`.
+  a feature release (`x.y.0`) also needs a `release-notifications.json` toast entry, its body
+  about 160 characters. A feature the user has to switch on also gets a tip on the settings
+  page's "New in this update" card (`src/pkjs/notices/domain/feature-tips.js`), grouped with the
+  release's other features by the place the user goes to, where they reach the same watches:
+  three or four tips a release at most.
+  The release steps, the toast, tip and news rules and the changelog style are in `RELEASE.md`;
+  every release's notes, the style's examples, are in `CHANGELOG.md`.
 - Brainstorming spec and plan files (under `docs/`, which git ignores apart from `docs/adr/`
   and `docs/quality-goals.md`) stay untracked; don't `git add -f` them.
 

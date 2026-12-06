@@ -26,6 +26,7 @@
 // entries have to move to markOn 'ack'.
 
 var claySettings = require('./clay-settings.js');
+var KEYS = require('../domain/storage-keys.js');
 var REGISTRY = require('../domain/migrations/registry.js');
 
 /**
@@ -39,6 +40,20 @@ function markAll(keys) {
 }
 
 /**
+ * @returns {Object<string, Object>} The Plugin values the phone keeps, by their source's key
+ *   (KEYS.PLUGIN_VALUES, plugin-value-source.js); {} for none, or for one it cannot read.
+ */
+function keptPluginValues() {
+    var map = null;
+    try {
+        map = JSON.parse(localStorage.getItem(KEYS.PLUGIN_VALUES));
+    } catch (e) {
+        map = null;
+    }
+    return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+}
+
+/**
  * Run every ledger entry whose marker is unset, in registry order.
  *
  * @param {{platform: string, knownPlatform: string, colors: Object,
@@ -48,7 +63,9 @@ function markAll(keys) {
  *   (the screens move, which must not guess an aplite away); colors: the
  *   DEFAULT_HOLIDAY_COLORS bundle; defaultRadarProvider: the radarMode move's
  *   fallback; hadExistingInstall: whether a settings blob was stored BEFORE this
- *   boot's seedDefaults (claySettings.hasStored()), the fresh-vs-existing signal.
+ *   boot's seedDefaults (claySettings.hasStored()), the fresh-vs-existing signal. The ctx
+ *   also holds pluginValues: the Plugin values the phone keeps (keptPluginValues), which the
+ *   move onto values reads (migrations/status-slots.js movePluginValueOntoValues).
  * @param {{only: string}} [filter] Tests: run just the entry with this marker key.
  * @returns {{clayRequired: boolean, commitDeferredMarkers: Function}} clayRequired: an
  *   entry asked for a Clay send. commitDeferredMarkers sets the markers of the 'ack'
@@ -79,7 +96,8 @@ function runMigrations(opts, filter) {
         knownPlatform: opts.knownPlatform || '',
         colors: opts.colors,
         defaultRadarProvider: opts.defaultRadarProvider,
-        hadExistingInstall: Boolean(opts.hadExistingInstall)
+        hadExistingInstall: Boolean(opts.hadExistingInstall),
+        pluginValues: keptPluginValues()
     };
     var changed = false;
     var markNow = [];

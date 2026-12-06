@@ -15,17 +15,21 @@ var platformLib = require(path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'))
 var schema = require(path.join(ROOT, 'src/pkjs/page/settings/schema.js'));
 var previewPalette = require(path.join(ROOT, 'src/pkjs/theme/domain/preview-palette.js'));
 var notices = require(path.join(ROOT, 'src/pkjs/notices/adapter/notices.js'));
+var warnings = require(path.join(ROOT, 'src/pkjs/notices/domain/warnings.js'));
 var featureTips = require(path.join(ROOT, 'src/pkjs/notices/domain/feature-tips.js'));
 var gpsFailure = require(path.join(ROOT, 'src/pkjs/weather/adapter/location.js')).gpsFailure;
 var pluginValueList = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-list.js'));
+var pluginReads = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-reads.js'));
+var pluginValues = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-values.js'));
 var statusLineCatalog = require(path.join(ROOT, 'src/pkjs/status-bars/domain/status-line-catalog.js'));
 // The bundle IS the build's bundle: same files, same order. It used to be a
 // second copy of the list, which is exactly how the preview came to load the
 // Weather tab's stylesheet before the module whose settle curve it bakes in.
 var APP_FILES = require('./build-config-page.js').APP_FILES;
 var DEFAULT_OUT = path.join(ROOT, 'build/config-ui-preview.html');
+var PACKAGE = require(path.join(ROOT, 'package.template.json'));
 // The watches the app builds for: a bare name among them picks the platform.
-var PLATFORMS = require(path.join(ROOT, 'package.template.json')).pebble.targetPlatforms;
+var PLATFORMS = PACKAGE.pebble.targetPlatforms;
 
 // Parse CLI positionals into { out, platform } order-independently. A bare platform
 // name (e.g. `mise preview-config aplite`) selects the platform and keeps the default
@@ -72,11 +76,11 @@ function previewTips(env) {
   return { featureTips: featureTips.forPage(featureTips.pending([], env)) };
 }
 
-// PREVIEW_NOTICES=1: the fetch-error notice card (Watchface tab) and the Advanced
-// tab's last-attempt line as a failing install sees them. The notices come from
-// notices.js's own noticeForFailure, so the copy is the phone's, not a mock-up. All
-// three location readings show at once, which a phone never does (they share one key,
-// so each replaces the last): the preview is for reviewing their copy side by side.
+// PREVIEW_NOTICES=1: the fetch-error notices as the header's warnings (warnings-panel.js) and
+// the Advanced tab's last-attempt line as a failing install sees them. The notices come from
+// notices.js's own noticeForFailure and become warnings through warnings.js, so the copy is
+// the phone's and the page's, not a mock-up. The three location readings share one key, as on a
+// phone: the list shows the first.
 function previewFailureData() {
   if (process.env.PREVIEW_NOTICES !== '1') { return {}; }
   var now = Date.now();
@@ -87,37 +91,63 @@ function previewFailureData() {
     notices.noticeForFailure(gpsFailure({ code: 1, message: 'Location not available' }), 'Met.no', now - 2 * 3600 * 1000),
     notices.noticeForFailure(gps, 'Met.no', now - 20 * 60 * 1000)
   ];
+  var facts = { settings: {}, watchInfo: null, notices: list, providerName: 'OpenWeatherMap', keyResults: null,
+    keySources: null, place: null, plugins: { available: true, list: [] }, pluginReads: {},
+    countdownReads: {}, countdownWaits: {}, countdownUnheard: [], notifications: null };
   return {
-    notices: JSON.stringify(list),
+    warnings: warnings.track(warnings.derive(facts), {}, now).list,
     lastFetchSuccess: JSON.stringify({ time: new Date(now - 26 * 3600 * 1000), id: 'metno', name: 'Met.no' }),
     lastFetchAttempt: JSON.stringify({ time: new Date(now - 20 * 60 * 1000), id: 'metno', name: 'Met.no', error: gps })
   };
 }
 
 /**
- * The Plugin value slot's dialog (plugin-value-page.js): what a phone with the Phone plugin and
- * Muninn lists (plugin-value-list.js listOf, from what Pebble.enumeratePlugins() would hand
- * over), and the Phone plugin's charge as read five minutes ago, which the dialog's last line
- * and the bars' pictures show once the slot picks it. Left out where the status lists leave the
- * item out, as the phone leaves them out (index.js): on aplite, and with PREVIEW_PLUGINS=0.
+ * The Plugin value slot's dialog (plugin-value-page.js): what a phone with the Phone plugin,
+ * Muninn and the Pebble app's Weather, Calendar and Preferences plugins lists
+ * (plugin-value-list.js listOf, from what Pebble.enumeratePlugins() would hand over and what
+ * package.template.json declares, keyed as index.js declaredPermissions keys it), with the
+ * Pebble app's own four complications and the time of Muninn's last estimate in the fifth
+ * place. The value read last, five minutes ago, is that time, which the dialog's last line and
+ * the bars' pictures show once a slot picks the fifth complication: handed under that place's
+ * key, as the phone hands a complication's value (plugin-value-source.js forPage). Left out
+ * where the status lists leave the item out, as the phone leaves them out (index.js): on
+ * aplite, and with PREVIEW_PLUGINS=0.
  * @param {Object} env The preview's env (envFor).
- * @returns {{plugins: (Array<Object>|undefined), pluginValue: (Object|undefined)}} userData's
- *   plugins and pluginValue, or neither.
+ * @returns {{plugins: (Array<Object>|undefined), pluginValues: (Object|undefined)}} userData's
+ *   plugins and pluginValues, or neither.
  */
 function previewPlugins(env) {
   if (!statusLineCatalog.itemAvailable(statusLineCatalog.byCode('pluginValue'), null, env)) { return {}; }
-  var phone = '00000000-0000-0000-0001-000000000001';
+  var prefs = pluginValues.PREFERENCES;
   var plugins = [
-    { uuid: phone, name: 'Phone', sources: [{ category: 'phone', items: ['phone_state'],
-      properties: { battery_level: ['numericValue', 'shortText'], cell: ['shortText'],
+    { uuid: '00000000-0000-0000-0001-000000000001', name: 'Phone', sources: [{ category: 'phone',
+      items: ['phone_state'], properties: { battery_level: ['numericValue', 'shortText'], cell: ['shortText'],
         wifi: ['boolean', 'shortText'], mobile_data: ['boolean', 'shortText'] } }] },
     { uuid: 'd008a08a-6e34-4cc4-98dc-bae02ce5e087', name: 'Muninn', sources: [{ category: 'muninn',
       items: ['stats'], properties: { daysRemaining: ['numericValue', 'shortText'],
-        batteryLife: ['numericValue', 'shortText'] } }] }];
+        batteryLife: ['numericValue', 'shortText'], updatedAt: ['numericValue'] } }] },
+    { uuid: '00000000-0000-0000-0001-000000000002', name: 'Weather', sources: [{ category: 'weather',
+      items: ['location'], properties: { temperature: ['shortText'], condition: ['shortText'],
+        sunrise: ['timestamp'] }, supportsMultiple: true, callerPermissions: [{ name: 'Location' }] }] },
+    { uuid: '00000000-0000-0000-0001-000000000004', name: 'Calendar', sources: [{ category: 'calendar',
+      items: ['event'], properties: { starts_at: ['shortText', 'timestamp'] }, supportsMultiple: true,
+      callerPermissions: [{ name: 'Calendar' }] }] },
+    { uuid: prefs, name: 'Preferences', sources: [{ category: 'preferences', items: ['complications'],
+      properties: { category: ['shortText'], item: ['shortText'], index: ['numericValue'],
+        property: ['shortText'] }, supportsMultiple: true }] }];
+  var known = [['weather', 'location', 'temperature'], ['phone', 'phone_state', 'battery_level'],
+    ['calendar', 'event', 'starts_at'], ['weather', 'location', 'condition'], ['muninn', 'stats', 'updatedAt']]
+    .map(function (c, i) { return { position: i, category: c[0], item: c[1], index: 0, property: c[2] }; });
+  var estimated = Date.now() - 2 * 60 * 60 * 1000;
+  var place = prefs + '/preferences/complications/4';
+  var values = {};
+  values[place] = { source: place + '/muninn/stats/0/updatedAt', at: Date.now() - 5 * 60 * 1000, validUntil: null,
+    reading: { short: null, time: estimated, number: estimated, unit: null, state: null, long: null } };
   return {
-    plugins: pluginValueList.listOf(plugins, ['Location', 'Internet', 'ShowNotifications', 'Health'], ''),
-    pluginValue: { source: phone + '/phone/phone_state/battery_level', at: Date.now() - 5 * 60 * 1000,
-      validUntil: null, reading: { short: '87%', number: 87, unit: '%', long: null } }
+    // The build adds to what the template declares only its own endpoints' hosts
+    // (scripts/lib/uses-permissions.js), which no plugin here asks for.
+    plugins: pluginValueList.listOf(plugins, pluginReads.declaredKeys(PACKAGE.pebble.usesPermissions), '', known),
+    pluginValues: values
   };
 }
 
@@ -167,7 +197,9 @@ if (require.main === module) {
   var parsed = parseArgs(process.argv.slice(2));
   fs.mkdirSync(path.dirname(parsed.out), { recursive: true });
   fs.writeFileSync(parsed.out, run({ platform: parsed.platform }));
-  console.log('wrote ' + parsed.out + ' (' + parsed.platform + ')');
+  console.log('wrote ' + parsed.out + ' (' + parsed.platform + ')'
+    + (build.minifies() ? '' : ' (PCONF_MINIFY=0: the page\'s script is not minified)'));
 }
 
-module.exports = { run: run, parseArgs: parseArgs, DEFAULT_OUT: DEFAULT_OUT, PLATFORMS: PLATFORMS, APP_FILES: APP_FILES };
+module.exports = { run: run, parseArgs: parseArgs, envFor: envFor, previewPlugins: previewPlugins,
+  DEFAULT_OUT: DEFAULT_OUT, PLATFORMS: PLATFORMS, APP_FILES: APP_FILES };

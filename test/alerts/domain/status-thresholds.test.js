@@ -14,76 +14,25 @@ test('kind order is the wire order (index = ThreshKind)', () => {
   assert.deepEqual(th.KINDS.map(k => k.code),
     ['aqi', 'pollen', 'wind', 'gust', 'steps', 'sleep', 'distance', 'uv',
      'temp', 'pressure', 'sun', 'date', 'week', 'city', 'countdown', 'hr',
-     'battery', 'dew', 'phoneBattery', 'phoneBatteryPlain', 'condition']);
+     'battery', 'dew', 'phoneBattery', 'phoneBatteryPlain', 'condition', 'pluginValue']);
   // Two kinds, ONE settings key. The sheet resolver maps a catalog code to
   // 'thresh' + KINDS[i].key, so the phone battery's code lands on the single
-  // threshPhoneBattery* sheet — one Bold row covering its Icon + text and its
-  // Text look ('phoneBatteryPlain' is only the wire kind of the Text look, no
-  // catalog item). The duplicate is deliberate; see the packer test below.
+  // threshPhoneBattery* sheet — one dialog for its Icon + text and its Text look
+  // ('phoneBatteryPlain' is only the wire kind of the Text look, no catalog item).
+  // The duplicate is deliberate: the packer fills both cells by index (the Bold
+  // tests below).
   assert.deepEqual(th.KINDS.map(k => k.key),
     ['Aqi', 'Pollen', 'Wind', 'Gust', 'Steps', 'Sleep', 'Distance', 'Uv',
      'Temp', 'Pressure', 'Sun', 'Date', 'Week', 'City', 'Countdown', 'Hr',
-     'BatteryPct', 'Dew', 'PhoneBattery', 'PhoneBattery', 'Condition']);
-  // The bold-only flag covers exactly the appended kinds 8..20 (the GLYPH
+     'BatteryPct', 'Dew', 'PhoneBattery', 'PhoneBattery', 'Condition', 'PluginValue']);
+  // The bold-only flag covers exactly the appended kinds 8..21 (the GLYPH
   // battery is deliberately absent: a drawn glyph with no text run has nothing
   // to bold; the battery-% TEXT slot is kind 16, dew point kind 17, the two
-  // phone-battery TEXT slots are kinds 18/19 and the weather condition kind 20).
+  // phone-battery TEXT slots are kinds 18/19, the weather condition kind 20 and the
+  // Plugin value kind 21).
   assert.deepEqual(th.KINDS.map(k => Boolean(k.boldOnly)),
     [false, false, false, false, false, false, false, false,
-     true, true, true, true, true, true, true, true, true, true, true, true, true]);
-});
-
-// 'PhoneBattery' is the ONLY duplicated settings key in the table. buildSettingsBlob
-// walks KINDS by index and looks up settings['thresh' + k.key + 'BoldMode'] per
-// entry, so a shared key is a plain double lookup — but nothing in the module says
-// so, and a future "keys are unique" assumption (a key -> index map, say) would
-// silently drop one of the two cells. Pin the behaviour end to end.
-test('the duplicated PhoneBattery key writes ONE bold mode into BOTH cells', () => {
-  // kind 18 -> byte 29 + (18 >> 2) = 33, bits 2 * (18 & 3) = 4-5
-  // kind 19 -> byte 33, bits 2 * (19 & 3) = 6-7
-  Object.keys(th.BOLD_MODES).forEach((mode) => {
-    const blob = wire.buildSettingsBlob({ threshPhoneBatteryBoldMode: mode });
-    assert.equal(blob.length, 48, mode + ': the duplicate must not widen the blob');
-    assert.equal((blob[33] >> 4) & 3, th.BOLD_MODES[mode], mode + ': phoneBattery cell (kind 18)');
-    assert.equal((blob[33] >> 6) & 3, th.BOLD_MODES[mode], mode + ': phoneBatteryPlain cell (kind 19)');
-    // The byte-mates (battery % and dew) keep the warn default.
-    assert.equal(blob[33] & 0x0F, 0, mode + ': kinds 16/17 untouched');
-  });
-  // 'always' is the only mode that visibly changes anything on a level-less kind.
-  assert.equal(wire.buildSettingsBlob({ threshPhoneBatteryBoldMode: 'always' })[33], 0xA0);
-  // There is no per-variant setting: a plain-only key is not a thing the schema
-  // emits, and writing one must change nothing.
-  assert.equal(wire.buildSettingsBlob({ threshPhoneBatteryPlainBoldMode: 'always' })[33], 0);
-  // The duplicate key must not confuse the key-keyed helpers either — they
-  // return on the first match, and 'PhoneBattery' is not a goal kind.
-  assert.equal(th.isGoalKind('PhoneBattery'), false);
-});
-
-test('the phone-battery cells share byte 33 with battery % and dew without bleeding', () => {
-  const blob = wire.buildSettingsBlob({
-    threshBatteryPctBoldMode: 'always',   // kind 16 -> bits 0-1
-    threshDewBoldMode: 'off',             // kind 17 -> bits 2-3
-    threshPhoneBatteryBoldMode: 'off'     // kinds 18 AND 19 -> bits 4-5, 6-7
-  });
-  assert.equal(blob.length, 48, 'byte 33 was already paid for — no widening');
-  assert.equal(blob[33], (2 << 0) | (1 << 2) | (1 << 4) | (1 << 6));
-  assert.deepEqual(blob.slice(wire.BOLD_OFFSET, 33), [0, 0, 0, 0],
-    'the earlier bold bytes stay at the warn default');
-});
-
-// The regression the design calls out: a no-icon TEXT slot that has no kind of
-// its own falls through to City on the watch, so its Bold row silently drives
-// City's. Its JS twin is the packed cell — pin that the phone-battery modes and
-// City's land in different cells.
-test('the phone-battery bold cells are not City\'s (the pressure-slot bug, JS side)', () => {
-  const phone = wire.buildSettingsBlob({ threshPhoneBatteryBoldMode: 'always' });
-  const city = wire.buildSettingsBlob({ threshCityBoldMode: 'always' });
-  assert.notDeepEqual(phone, city, 'phone battery and city must pack into different cells');
-  assert.equal(phone[32], 0, 'phone battery writes nothing into city\'s byte');
-  assert.equal(city[33], 0, 'city writes nothing into byte 33');
-  // ...and neither shares a cell with the other no-icon TEXT items in byte 33.
-  const dew = wire.buildSettingsBlob({ threshDewBoldMode: 'always' });
-  assert.notDeepEqual(phone, dew);
+     true, true, true, true, true, true, true, true, true, true, true, true, true, true]);
 });
 
 test('computeLevel: above-is-worse boundaries are inclusive', () => {
@@ -425,7 +374,7 @@ test('buildSettingsBlob: enabled mask, GColor8 colors, LE uint16 health threshol
     // An ordered pair with the toggle off sets no bit (wind, kind 2).
     threshWindOn: false, threshWindWarn: '30', threshWindDanger: '50'
   });
-  assert.equal(blob.length, 48);
+  assert.equal(blob.length, wire.SETTINGS_BYTES);
   assert.equal(blob[0], (1 << 0) | (1 << 4) | (1 << 5) | (1 << 6));
   assert.equal(blob[1], 0xF8);   // rgbToGColor8(0xFFAA00)
   assert.equal(blob[2], 0xF0);   // rgbToGColor8(0xFF0000)
@@ -569,10 +518,11 @@ test('buildSettingsBlob: nothing configured -> all disabled, zeroed thresholds',
   // defaults: aqi/pollen/wind/gust fill (0xAA), steps/sleep/distance outline + uv fill
   // (0x95), then the On demand cells at their defaults: the Watch Status Bar's
   // Battery right (2), Bluetooth, Quiet time, Sleep and Rain left (1), Wind gusts,
-  // UV index and Air quality right, Pollen nowhere, Wind speed right.
+  // UV index and Air quality right, Pollen nowhere, Wind speed right, the Moon phase
+  // nowhere.
   assert.deepEqual(blob.slice(17),
     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 10, 0xAA, 0x95,
-      2, 1, 1, 1, 1, 2, 2, 2, 0, 2]);
+      2, 1, 1, 1, 1, 2, 2, 2, 0, 2, 0]);
 });
 
 // Bytes 36..37: the warn look per PAIRED kind, 2 bits each in KINDS order (0 none,
@@ -679,47 +629,23 @@ test('buildSettingsBlob: goal u16s carry the SEED when the toggle is on over a b
   assert.deepEqual(off.slice(17, 21), [0, 0, 0, 0]);
 });
 
-// thresh<Kind>BoldMode: 2 bits per kind in the two bold bytes. 'warn' packs to 0
-// so a never-configured kind reproduces the shipped bold-from-warn behaviour.
-test('buildSettingsBlob: unset bold modes pack as warn (all-zero bold bytes)', () => {
-  const blob = wire.buildSettingsBlob({});
-  assert.equal(blob.length, 48);
-  assert.deepEqual(blob.slice(wire.BOLD_OFFSET, wire.ALERTS_OFFSET), [0, 0, 0, 0, 0]);
+// Bold is one setting (statusBoldAll, status-thresholds.js boldAll): the phone writes one mode
+// into every kind's 2-bit cell (status-wire.js buildSettingsBlob), Always while every value
+// prints bold and warn otherwise, which bolds a value at its warn or danger level alone. 'warn'
+// packs to 0, so without it the bold cells are all zero.
+test('buildSettingsBlob: unless every value prints bold, every bold cell packs warn (all zero)', () => {
+  [{}, null, { statusBoldAll: false }, { statusBoldAll: 'all' }, { statusBoldAll: 'bogus' }]
+    .forEach((s) => {
+      const blob = wire.buildSettingsBlob(s);
+      assert.equal(blob.length, wire.SETTINGS_BYTES);
+      assert.deepEqual(blob.slice(wire.BOLD_OFFSET, wire.ALERTS_OFFSET), [0, 0, 0, 0, 0], JSON.stringify(s));
+      assert.equal(blob[wire.ALERTS_OFFSET], wire.RAIN_REPLACE_BIT,
+        'the condition\'s and the Plugin value\'s cells pack warn too, and the rain text is not bold');
+    });
 });
 
-test('buildSettingsBlob: bold modes pack 2 bits per kind, kinds 0-3 then 4-7', () => {
-  const blob = wire.buildSettingsBlob({
-    threshAqiBoldMode: 'always',      // kind 0 -> byte 29 bits 0-1
-    threshGustBoldMode: 'off',        // kind 3 -> byte 29 bits 6-7
-    threshStepsBoldMode: 'off',       // kind 4 -> byte 30 bits 0-1
-    threshUvBoldMode: 'always'        // kind 7 -> byte 30 bits 6-7
-  });
-  assert.equal(blob[wire.BOLD_OFFSET], (2 << 0) | (1 << 6), 'aqi always, gust off');
-  assert.equal(blob[wire.BOLD_OFFSET + 1], (1 << 0) | (2 << 6), 'steps off, uv always');
-});
-
-test('buildSettingsBlob: bold mode is independent of the enabled bitmask', () => {
-  // "Always" must bold a slot whose kind has no thresholds configured at all —
-  // the bold row is live even while the sheet's threshold switch is off.
-  const blob = wire.buildSettingsBlob({ threshWindBoldMode: 'always' });
-  assert.equal(blob[0], 0, 'no kind is enabled');
-  assert.equal(blob[wire.BOLD_OFFSET], 2 << (2 * 2), 'wind still packs always');
-});
-
-test('buildSettingsBlob: an unknown bold mode falls back to warn', () => {
-  const blob = wire.buildSettingsBlob({ threshWindBoldMode: 'bogus' });
-  assert.equal(blob[wire.BOLD_OFFSET], 0);
-});
-
-// statusBoldAll master row: 'all' overrides the PACKED bold cells only — every
-// kind packs 'always' regardless of its stored mode, and nothing outside the
-// bold area is the master's business.
-test('buildSettingsBlob: statusBoldAll "all" packs always into every bold cell', () => {
-  const blob = wire.buildSettingsBlob({
-    statusBoldAll: 'all',
-    // Stored modes that would otherwise pack off (1) / warn (0) lanes.
-    threshAqiBoldMode: 'off', threshStepsBoldMode: 'warn', threshHrBoldMode: 'off'
-  });
+test('buildSettingsBlob: every value bold packs always into every bold cell', () => {
+  const blob = wire.buildSettingsBlob({ statusBoldAll: true });
   // 2 ('always') in every 2-bit lane of a byte = 0b10101010 = 0xAA. The LAST
   // bold byte is partial — byte 33 holds four cells (kinds 16..19) and only the
   // ones a kind actually claims get packed — so derive it from KINDS rather than
@@ -738,113 +664,44 @@ test('buildSettingsBlob: statusBoldAll "all" packs always into every bold cell',
   assert.deepEqual(blob.slice(wire.BOLD_OFFSET, wire.ALERTS_OFFSET), expected);
   // The bold area itself must not shrink, or the assertion above goes vacuous.
   assert.equal(wire.ALERTS_OFFSET - wire.BOLD_OFFSET, 5, 'bold area is bytes 29..33');
-  // ...and in the alerts byte it reaches the weather condition's cell (kind 20) alone:
-  // the rain look is not a bold cell.
+  // ...and in the alerts byte it reaches the weather condition's and the Plugin value's
+  // cells (kinds 20 and 21) and the rain text's bold bit: the rain look is not a bold cell.
   assert.equal(blob[wire.ALERTS_OFFSET],
-    wire.RAIN_REPLACE_BIT | (th.BOLD_MODES.always << wire.CONDITION_BOLD_SHIFT));
+    wire.RAIN_REPLACE_BIT | (th.BOLD_MODES.always << wire.CONDITION_BOLD_SHIFT)
+      | (th.BOLD_MODES.always << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT);
+  // The Battery byte keeps its level and Look, its value bold too.
+  assert.equal(blob[wire.BATTERY_OFFSET], 10 | wire.BATTERY_BOLD_BIT);
+  // It is not gated on the enabled bitmask: it bolds a slot whose kind has no highlight on.
+  assert.equal(blob[0], 0, 'no kind is enabled');
 });
 
-// The master's Off is a slot's own Off in every cell: bold at danger or a reached goal only.
-test('buildSettingsBlob: statusBoldAll "off" packs off into every bold cell', () => {
-  const blob = wire.buildSettingsBlob({
-    statusBoldAll: 'off',
-    // Stored modes that would otherwise pack always (2) / warn (0) lanes.
-    threshAqiBoldMode: 'always', threshStepsBoldMode: 'warn', threshCityBoldMode: 'always'
+// The per-kind Bold rows are gone (thresh<Key>BoldMode; the settings migration deletes them).
+// The packer fills every cell by index, so the duplicated PhoneBattery key's two cells (kinds 18
+// and 19) and City's (where a no-icon TEXT slot falls through on the watch) take the one mode too.
+test('buildSettingsBlob: a kind\'s stored Bold mode packs nothing, the one setting fills every cell', () => {
+  ['warn', 'off', 'always', 'bogus'].forEach((mode) => {
+    const stored = { threshPhoneBatteryPlainBoldMode: mode };
+    th.KINDS.forEach((k) => { stored['thresh' + k.key + 'BoldMode'] = mode; });
+    assert.deepEqual(wire.buildSettingsBlob(stored), wire.buildSettingsBlob({}), mode);
+    assert.deepEqual(wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, stored)),
+      wire.buildSettingsBlob({ statusBoldAll: true }), mode + ', every value bold');
   });
-  const fullBytes = Math.floor(wire.BOLD_AREA_KINDS / 4);
-  const tailCells = wire.BOLD_AREA_KINDS % 4;
-  const expected = new Array(fullBytes).fill(0x55);   // 1 ('off') in every 2-bit lane
-  if (tailCells) {
-    let tail = 0;
-    for (let c = 0; c < tailCells; c += 1) { tail |= th.BOLD_MODES.off << (2 * c); }
-    expected.push(tail);
-  }
-  assert.deepEqual(blob.slice(wire.BOLD_OFFSET, wire.ALERTS_OFFSET), expected);
-  assert.equal(blob[wire.ALERTS_OFFSET],
-    wire.RAIN_REPLACE_BIT | (th.BOLD_MODES.off << wire.CONDITION_BOLD_SHIFT),
-    'the condition\'s cell takes the Off too; the rain look is not a bold cell');
 });
 
-test('statusBoldAll "off" leaves everything below the bold area byte-identical, and the stored modes', () => {
-  const settings = {
-    threshAqiOn: true, threshAqiWarn: '100', threshAqiDanger: '200', threshAqiBoldMode: 'always',
-    threshStepsOn: true, threshStepsWarn: '4000', threshStepsDanger: '8000'
-  };
-  const base = wire.buildSettingsBlob(settings);
-  const off = Object.assign({ statusBoldAll: 'off' }, settings);
-  assert.deepEqual(wire.buildSettingsBlob(off).slice(0, wire.BOLD_OFFSET), base.slice(0, wire.BOLD_OFFSET),
-    'enable bits, colors, and health u16s are untouched by the master');
-  assert.equal(off.threshAqiBoldMode, 'always', 'the stored mode is kept for Per slot');
-});
-
-test('statusBoldAll "all" leaves everything below the bold area byte-identical', () => {
+test('every value bold leaves everything below the bold area byte-identical', () => {
   const settings = {
     threshAqiOn: true, threshAqiWarn: '100', threshAqiDanger: '200',
     threshAqiWarnColor: 0xFFAA00,
     threshStepsOn: true, threshStepsWarn: '4000', threshStepsDanger: '8000'
   };
   const base = wire.buildSettingsBlob(settings);
-  const overridden = wire.buildSettingsBlob(Object.assign({ statusBoldAll: 'all' }, settings));
-  assert.deepEqual(overridden.slice(0, wire.BOLD_OFFSET), base.slice(0, wire.BOLD_OFFSET),
-    'enable bits, colors, and health u16s are untouched by the master');
-});
-
-test('statusBoldAll "perSlot" (and absent) defer to the stored per-kind modes', () => {
-  const mixed = {
-    threshAqiBoldMode: 'always',   // kind 0  -> byte 29 bits 0-1
-    threshGustBoldMode: 'off',     // kind 3  -> byte 29 bits 6-7
-    threshUvBoldMode: 'always',    // kind 7  -> byte 30 bits 6-7
-    threshTempBoldMode: 'off',     // kind 8  -> byte 31 bits 0-1
-    threshHrBoldMode: 'always'     // kind 15 -> byte 32 bits 6-7
-  };
-  const expected = [(2 << 0) | (1 << 6), 2 << 6, 1 << 0, 2 << 6, 0];
-  assert.deepEqual(wire.buildSettingsBlob(mixed).slice(wire.BOLD_OFFSET, wire.ALERTS_OFFSET), expected);
-  assert.deepEqual(
-    wire.buildSettingsBlob(Object.assign({ statusBoldAll: 'perSlot' }, mixed))
-      .slice(wire.BOLD_OFFSET, wire.ALERTS_OFFSET),
-    expected);
-});
-
-test('packing with statusBoldAll "all" does not mutate the stored per-kind modes', () => {
-  const settings = {
-    statusBoldAll: 'all',
-    threshWindBoldMode: 'off', threshCityBoldMode: 'warn'
-  };
-  wire.buildSettingsBlob(settings);
-  assert.equal(settings.threshWindBoldMode, 'off');
-  assert.equal(settings.threshCityBoldMode, 'warn');
-  // Flipping back to 'perSlot' therefore re-packs the stored modes as-is.
-  settings.statusBoldAll = 'perSlot';
-  const blob = wire.buildSettingsBlob(settings);
-  assert.equal(blob[wire.BOLD_OFFSET], 1 << (2 * 2), 'wind off restored');
-  assert.equal(blob[32], 0, 'city warn restored (packs 0)');
-});
-
-// The bold-only kinds (wire ids 8..15) live in the third and fourth bold bytes
-// (blob bytes 31/32), byte 29 + (k >> 2) at bits 2 * (k & 3).
-test('buildSettingsBlob: battery % (kind 16) packs its bold cell into byte 33', () => {
-  const blob = wire.buildSettingsBlob({ threshBatteryPctBoldMode: 'always' });
-  assert.equal(blob.length, 48);
-  assert.equal(blob[33], 2 << 0, 'batteryPct always in byte 33 bits 0-1');
-  assert.deepEqual(blob.slice(wire.BOLD_OFFSET, 33), [0, 0, 0, 0],
-    'the other bold bytes stay at the warn default');
-});
-
-test('buildSettingsBlob: bold-only kinds pack their cells in bytes 31/32', () => {
-  const blob = wire.buildSettingsBlob({
-    threshTempBoldMode: 'always',       // kind 8  -> byte 31 bits 0-1
-    threshDateBoldMode: 'off',          // kind 11 -> byte 31 bits 6-7
-    threshWeekBoldMode: 'off',          // kind 12 -> byte 32 bits 0-1
-    threshHrBoldMode: 'always'          // kind 15 -> byte 32 bits 6-7
-  });
-  assert.equal(blob[31], (2 << 0) | (1 << 6), 'temp always, date off');
-  assert.equal(blob[32], (1 << 0) | (2 << 6), 'week off, hr always');
+  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, settings));
+  assert.deepEqual(bold.slice(0, wire.BOLD_OFFSET), base.slice(0, wire.BOLD_OFFSET),
+    'enable bits, colors, and health u16s are untouched by it');
 });
 
 test('bold-only kinds contribute no enable bit, colors, or health bytes', () => {
   const blob = wire.buildSettingsBlob({
-    threshPressureBoldMode: 'always', threshCityBoldMode: 'always',
-    threshSunBoldMode: 'always', threshCountdownBoldMode: 'always',
     // Threshold-shaped settings for a bold-only kind must be inert: no kind 9
     // enable bit exists (byte 0 covers kinds 0..7 only) and no color pair may
     // be written — kind 9's would collide with the health u16 area.
@@ -852,26 +709,17 @@ test('bold-only kinds contribute no enable bit, colors, or health bytes', () => 
     threshPressureWarnColor: 0xFFAA00, threshPressureDangerColor: 0xFF0000
   });
   assert.equal(blob[0], 0, 'no enable bit for any bold-only kind');
-  // Everything before the bold area must be byte-identical to an unconfigured
-  // blob (the paired kinds' default danger colors and zeroed u16s): a bold-only
-  // kind writes nothing there.
-  const base = wire.buildSettingsBlob({});
-  assert.deepEqual(blob.slice(0, wire.BOLD_OFFSET), base.slice(0, wire.BOLD_OFFSET));
-  assert.equal(blob[31], (2 << 2) | (2 << 4), 'pressure + sun bold cells');
-  assert.equal(blob[32], (2 << 2) | (2 << 4), 'city + countdown bold cells');
+  // The blob is byte-identical to an unconfigured one (the paired kinds' default danger
+  // colors and zeroed u16s): a bold-only kind writes nothing.
+  assert.deepEqual(blob, wire.buildSettingsBlob({}));
 });
 
-test('kindConfig for a bold-only kind: only boldMode is meaningful', () => {
+test('kindConfig for a bold-only kind: nothing to resolve, and no bold mode of its own', () => {
   const pressure = th.KINDS.findIndex(k => k.code === 'pressure');
-  assert.equal(th.kindConfig({}, pressure).boldMode, 'warn',
-    'unset falls back to the default (packs 0, renders non-bold on a level-less kind)');
-  assert.equal(th.kindConfig({ threshPressureBoldMode: 'always' }, pressure).boldMode, 'always');
-  const cfg = th.kindConfig({ threshPressureWarn: '990', threshPressureDanger: '1040' }, pressure);
-  assert.equal(cfg.enabled, false, 'never enabled — there is no pair to enable');
-  assert.equal(cfg.warn, null);
-  assert.equal(cfg.danger, null);
-  assert.equal(cfg.warnColor, null);
-  assert.equal(cfg.dangerColor, null);
+  assert.deepEqual(th.kindConfig({ threshPressureWarn: '990', threshPressureDanger: '1040',
+    threshPressureBoldMode: 'always' }, pressure),
+  { enabled: false, warn: null, danger: null, warnLook: null, warnColor: null, dangerColor: null },
+  'never enabled: there is no pair to enable');
 });
 
 test('packWeatherLevels ignores bold-only kinds entirely', () => {
@@ -879,15 +727,20 @@ test('packWeatherLevels ignores bold-only kinds entirely', () => {
   // packed levels word — only the paired weather kinds (0..3, 7) may level.
   const packed = wire.packWeatherLevels(
     { TEMP_TREND_UINT8: [250] },
-    { threshTempWarn: '10', threshTempDanger: '20', threshTempBoldMode: 'always' });
+    { threshTempWarn: '10', threshTempDanger: '20' });
   assert.deepEqual(packed, [0, 0]);
 });
 
-test('kindConfig exposes the kind bold mode, defaulting to warn', () => {
-  assert.equal(th.kindConfig({}, 2).boldMode, 'warn');
-  assert.equal(th.kindConfig({ threshWindBoldMode: 'always' }, 2).boldMode, 'always');
-  assert.equal(th.kindConfig({ threshWindBoldMode: 'off' }, 2).boldMode, 'off');
-  assert.equal(th.kindConfig({ threshWindBoldMode: 'nonsense' }, 2).boldMode, 'warn');
+test('boldAll: every value prints bold while Bold values is on alone; kindConfig carries no bold mode', () => {
+  assert.equal(th.boldAll({ statusBoldAll: true }), true);
+  // A switch stores booleans: the Bold card's old choices ('all' too, which the settings
+  // migration turns into true) and anything else read off.
+  [false, 'all', 'off', 'perSlot', 'bogus', 'true', 1, null].forEach((v) =>
+    assert.equal(th.boldAll({ statusBoldAll: v }), false, String(v)));
+  assert.equal(th.boldAll({}), false);
+  assert.equal(th.boldAll(null), false);
+  assert.equal('boldMode' in th.kindConfig({ threshWindBoldMode: 'always' }, 2), false,
+    'a paired kind has no bold mode of its own either');
 });
 
 test('pairOrdered: THE enable rule — both set and danger at or above warn', () => {
@@ -908,6 +761,9 @@ test('isGoalKind flags the celebratory health trio', () => {
   assert.equal(th.isGoalKind('Distance'), true);
   assert.equal(th.isGoalKind('Aqi'), false);
   assert.equal(th.isGoalKind('Wind'), false);
+  // The ONLY duplicated key in KINDS (the phone battery's two wire kinds): the key-keyed
+  // helpers return on its first match, and it is no goal kind.
+  assert.equal(th.isGoalKind('PhoneBattery'), false);
 });
 
 test('buildStatusLines bakes STATUS_LEVELS_UINT8 into the weather payload', () => {

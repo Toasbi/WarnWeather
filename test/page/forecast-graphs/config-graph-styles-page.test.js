@@ -888,7 +888,7 @@ function headerNote(html) {
 // What the note's '?' says after the metrics active (metricsNote).
 const COUNTS = '<p class="intro-more">The graphs on your screens can show 5 metrics between them, up to 4 in one graph.'
   + ' A metric in two graphs counts once, or twice when they draw it differently: as a line and as a stripe, or with all'
-  + ' values and with alerts only. Temperature, the rain bars and a graph no screen shows don&#39;t count.</p>';
+  + ' values and with alerts only. Temperature, the rain bars, and a graph no screen shows don&#39;t count.</p>';
 
 test('the page: Your graphs\' header counts the metrics the screens use, "2/5 metrics active"; its \'?\' says which', () => {
   // Graph 1 draws the rain chance on the Default; Long the rain chance too and the cloud stripe

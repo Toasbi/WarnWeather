@@ -2,9 +2,8 @@
 // group in the settings schema, split out of schema.js: the group's two halves (levelLead:
 // the header, the slider and its cards; levelLook: the warn look and the two colours),
 // levelRows (both back to back, a goal kind's whole group), the two voices every word of
-// the group comes from, and the next-day mark options. Shared by schema.js (the goal
-// kinds' slot sheets, the day-max slots' Tomorrow's peak mark, the slot sheets' Bold row,
-// which speaks in the same voices) and the Alerts tab's alert sheets, so neither has to
+// the group comes from, and the next-day mark options. Shared by schema.js (the goal kinds'
+// slot sheets, the day-max slots' Tomorrow's peak mark) and the Alerts tab, so neither has to
 // require the other. Plain CommonJS with an unguarded require(), like schema.js itself:
 // the schema is built in PKJS and reaches the page as data.
 var STATUS_THRESHOLDS = require('../../alerts/domain/status-thresholds.js');
@@ -18,9 +17,8 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 // weather kinds rise to ALERT LEVELS (ALERT_VOICE, in the kind's alert sheet on the
 // Alerts tab); the health kinds work toward GOALS (GOAL_VOICE, in their slot
 // sheet) — same rises-toward-the-pair machinery, friendlier words. A voice record
-// carries every word the group, its slider's chips (the thresholdRange resolver,
-// blocks.js) and the slot's Bold row (schema.js boldRow) say, so the builders hold no
-// copy and never ask which kind they build.
+// carries every word the group and its slider's chips (the thresholdRange resolver,
+// blocks.js) say, so the builders hold no copy and never ask which kind they build.
 // The contract's goal flag (status-thresholds.js isGoalKind) packs the same three
 // kinds; test/page/alerts/config-thresholds.test.js pins the labels to it.
 //
@@ -31,16 +29,18 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 // — it sits in the kind's Alert sheet, whose 'Alert' switch shows the icon, while the
 // slot's 'Alert highlighting' switch lives in the slot sheet — so its intro says the look
 // applies to the alert icon always and to the slot only while that switch is on. The
-// goal group keeps its switch (goal kinds have no alert). Neither claims the warn level
-// bolds the value — Bold is its own setting, so saying so here could simply be false.
+// goal group keeps its switch (goal kinds have no alert). Neither speaks of bold: a value at a
+// warn or danger level prints in bold whatever the Bold values switch (Watchface › Screens)
+// says, which only the warn look's None hint tells (the owner, 6 Dec: the switch's hint leaves
+// the levels out).
 // The warn box is the group's warn look (thresh<K>WarnLook — none / outline / fill;
 // status_threshold.h ThreshWarnLook), so the intro points at that row rather than
 // naming one of its looks.
 //
 // `look` is the warn look's hints — the SELECTED look only. `base` is the row's own
-// hintByValue; 'none' adds where the remaining signal comes from (the Bold row, which
-// lives in the slot sheet for a weather kind and above the Goals group for a goal
-// kind). The warnLookHint resolver (blocks.js) answers from the rest: on a B&W watch
+// hintByValue; 'none' adds the signal that remains: the value still prints in bold at the
+// warn level (status-wire.js packs the warn mode while not every value is bold). The
+// warnLookHint resolver (blocks.js) answers from the rest: on a B&W watch
 // or a B&W day theme from `bw` — there the box is drawn in the text colour, the pickers
 // are hidden, and a fill is the danger (or reached-goal) fill; with only the NIGHT
 // theme B&W (Theme switching on) the day hint stands and the `night` note is appended —
@@ -48,14 +48,6 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 // screen's Fill hint when the two colours resolve to the same one (a goal kind's
 // defaults are both the goal green; a warn pick can equal danger): then the fill IS
 // the danger / reached-goal box. The watch still draws what was picked (status_row.c).
-//
-// `boldHints` explain the Bold row's SELECTED step only, in the sheet's voice (alert
-// levels reached vs goals reached). The level-driven bold — danger / a reached goal,
-// and the middle step — reads the kind's level, which the watch zeroes while the kind's
-// Highlight (Goals) switch is off (status_threshold_slot_level), so the hints say "while …
-// is on". 'Always' needs no levels, so its note is the per-kind scope, shared with the
-// level-less kinds' Bold rows (schema.js boldSection).
-var BOLD_ALWAYS_HINT = 'Every status slot that shows this value prints it in bold.';
 var ALERT_VOICE = {
     header: 'Alert levels',
     // The levels slider's own label, now that its group is a card of its own: the card
@@ -73,19 +65,10 @@ var ALERT_VOICE = {
     // Unset = AUTO: the theme fg for warn, the contract's red for danger (see the
     // colour rows in levelRows).
     colorDefault: '',
-    boldWarnLabel: 'Warn',
-    // A weather kind's Bold row also sets the weight of its alert's value, the one
-    // the 'Icon + value' look prints next to the alert icon (status_on_demand.c bolds an
-    // entry on the kind's ladder at its real level, Highlight or not).
-    boldHints: {
-        off: 'At the danger level, the value still prints in bold: in the slot while Alert highlighting is on, and next to the alert icon.',
-        warn: 'Prints the value in bold from the warn level on: in the slot while Alert highlighting is on, and next to the alert icon.',
-        always: BOLD_ALWAYS_HINT
-    },
     chips: {warn: 'Warn', danger: 'Danger'},
     look: {
         base: {
-            none: 'Draws no box at the warn level. The Bold row in the slot’s dialog still decides when the text is bold.',
+            none: 'Draws no box at the warn level. The value still prints in bold.',
             outline: 'Draws a thin frame in the warn color.',
             fill: 'Draws a solid box in the warn color, with the value in a contrasting color.'
         },
@@ -115,18 +98,10 @@ var GOAL_VOICE = {
     colorLabels: {warn: 'Close color', danger: 'Goal fill color'},
     // Green = the celebration look, for both levels.
     colorDefault: STATUS_THRESHOLDS.DEFAULT_GOAL_HEX,
-    // Relabels the middle option only; the stored value stays 'warn' so the wire keeps
-    // one vocabulary.
-    boldWarnLabel: 'Close',
-    boldHints: {
-        off: 'A reached goal still prints in bold while the Goals switch is on.',
-        warn: 'Prints the value in bold once you get close to the goal, while the Goals switch is on.',
-        always: BOLD_ALWAYS_HINT
-    },
     chips: {warn: 'Close', danger: 'Goal'},
     look: {
         base: {
-            none: 'Draws no box when you get close. The Bold row above still decides when the text is bold.',
+            none: 'Draws no box when you get close. The value still prints in bold.',
             outline: 'Draws a thin frame in the close color.',
             fill: 'Draws a solid box in the close color, with the value in a contrasting color.'
         },
@@ -143,17 +118,20 @@ var GOAL_VOICE = {
     }
 };
 /**
- * The next-day mark options — the day-max slots' "Tomorrow's peak mark" and each metric
- * alert's "Tomorrow's mark", one list so the two cannot drift — labelled on a sample
- * peak of 6 from the formatter's own table, so each label shows where its mark lands
- * (three lead the number, the star trails it). 'none' would print a bare 6, which
+ * The next-day mark options — the day-max slots' "Tomorrow's peak mark", each metric
+ * alert's "Tomorrow's mark" and the Moon phase's, one list so they cannot drift — labelled
+ * on a sample peak of 6 from the formatter's own table, so each label shows where its mark
+ * lands (three lead the number, the star trails it). 'none' would print a bare 6, which
  * reads as no choice at all, so it is spelled out.
+ * @param {string} [sample] What each label puts the mark beside: '6' when omitted, '' for the
+ *     mark alone (the Moon phase's, which the watch draws left of the moon whatever the mark).
  * @returns {Array<Array<string>>} [label, value] pairs, the formatter's order.
  */
-function nextDayMarkOptions() {
+function nextDayMarkOptions(sample) {
     var marks = STATUS_PAIR.NEXT_DAY_MARKS;
+    var beside = sample === undefined ? '6' : sample;
     return Object.keys(marks).map(function (value) {
-        return [value === 'none' ? 'No mark' : marks[value].pre + '6' + marks[value].post, value];
+        return [value === 'none' ? 'No mark' : marks[value].pre + beside + marks[value].post, value];
     });
 }
 // A kind's Alert levels (or Goals) group — the part of a level edit sheet that
@@ -173,7 +151,7 @@ function nextDayMarkOptions() {
 // on aplite / with health off); color pickers additionally hide on B&W
 // (capability + bw theme).
 // The group has ONE home per kind: the goal kinds' slot sheet
-// (schema.js goalSlotSheet, below the slot's Bold row), and for the five alert kinds the
+// (schema.js goalSlotSheet), and for the five alert kinds the
 // alert sheet their Alerts-tab row opens (alerts-schema.js alertSheet) — their slot
 // sheets carry a row to it instead (schema.js alertSlotSheet's alertLevelsRow), so every key
 // renders in exactly one place.
@@ -215,8 +193,7 @@ function levelLead(keyStem, voice, hint, gate) {
         toggleKey: switchKey,
         intro: voice.intro,
         // Reverts pair + colors + scale max to the kind's defaults (blocks.js
-        // action) — deliberately NOT the slot sheet's Bold row, which is not part
-        // of the group.
+        // action).
         labelAction: {action: 'resetThresholds', arg: keyStem, label: 'Reset to defaults'}
     }];
     if (switchKey) {
@@ -298,7 +275,8 @@ function levelLook(keyStem, voice, gate, offWhen, joinsAbove, moreLook) {
         messageKey: 'thresh' + keyStem + 'WarnLook',
         label: voice.lookLabel,
         options: [['None', 'none'], ['Outline', 'outline'], ['Fill', 'fill']],
-        defaultFrom: {resolver: 'warnLookDefault', args: {keyStem: keyStem}, sticky: false},
+        defaultFrom: {resolver: 'warnLookDefault', args: {keyStem: keyStem}},
+        sticky: false,
         hintByValue: voice.look.base,
         hintFrom: {resolver: 'warnLookHint', args: {keyStem: keyStem, copy: voice.look}},
         joinPrevious: true,
@@ -360,7 +338,6 @@ function levelRows(keyStem, voice, hint, gate, offWhen) {
 }
 
 module.exports = {
-    BOLD_ALWAYS_HINT: BOLD_ALWAYS_HINT,
     ALERT_VOICE: ALERT_VOICE,
     GOAL_VOICE: GOAL_VOICE,
     nextDayMarkOptions: nextDayMarkOptions,

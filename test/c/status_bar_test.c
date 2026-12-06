@@ -3,9 +3,12 @@
 // which pinned the same lifecycle twice and (because the radar copy had no test at
 // all) missed the missing-accessor bug that collapse fixes.
 //
-// Built TWICE by scripts/test-c.sh:
+// Built THREE times by scripts/test-c.sh:
 //   - evolving:  -DPBL_HEALTH -DWW_RAIN_RADAR -DWW_ON_DEMAND => STATUS_BAR_COUNT == 3,
-//                plus the On demand tick (status_bar_tick_on_demand)
+//                plus the minute tick (status_bar_tick)
+//   - emery:     the same, with -DPBL_PLATFORM_EMERY and the countdowns and the After a
+//                flick it has            => STATUS_BAR_COUNT == 6, and what a flick
+//                reaches (status_bar_flick_shown)
 //   - aplite:    none of the three               => STATUS_BAR_COUNT == 1, no tick
 // The second build is what pins the compact-enum contract: it is the only place a
 // stray unguarded STATUS_BAR_RADAR / STATUS_BAR_HEALTH becomes a compile error,
@@ -180,10 +183,26 @@ uint8_t status_row_live_health(const StatusRow *row) {
 #endif
 
 #if defined(WW_ON_DEMAND)
-static bool s_uses_on_demand[STATUS_LINE_COUNT];
+static bool s_ticks[STATUS_LINE_COUNT];
 
-bool status_row_uses_on_demand(const StatusRow *row) {
-    return row && s_uses_on_demand[row->line_id];
+bool status_row_ticks(const StatusRow *row) {
+    return row && s_ticks[row->line_id];
+}
+#endif
+
+#if defined(WW_COUNTDOWNS)
+bool status_row_counts_seconds(const StatusRow *row) {
+    (void) row;
+    return false;
+}
+#endif
+
+#if defined(WW_ALERT_FLICK)
+// Each line's big alerts (status_row_flick_shown), as its last refresh found them.
+static uint32_t s_flick[STATUS_LINE_COUNT];
+
+uint32_t status_row_flick_shown(const StatusRow *row) {
+    return row ? s_flick[row->line_id] : 0;
 }
 #endif
 
@@ -384,14 +403,15 @@ static void live_health_gate(void) {
 #endif
 
 #if defined(WW_ON_DEMAND)
-// The minute tick (and a radar rescan, and a Bluetooth or battery change) must reach
-// On demand items in ANY visible bar — Quiet time and the rain alert are re-derived
-// only by a refresh — and nothing else: a bar without items, or one the view on screen
-// hides, spends no persist reads. Visible is what status_bar_apply_view last wrote.
-static void tick_on_demand_refreshes_visible_item_bars(void) {
+// The minute tick (and a radar rescan) must reach ANY visible bar that ticks
+// (status_row_ticks: On demand items, a Plugin value's countdown) — Quiet time, the rain
+// alert and a countdown are re-derived only by a refresh — and nothing else: a bar that
+// does not tick, or one the view on screen hides, spends no persist reads. Visible is
+// what status_bar_apply_view last wrote.
+static void tick_refreshes_visible_ticking_bars(void) {
     Layer parent = {0};
     s_refresh_changed = true;
-    memset(s_uses_on_demand, 0, sizeof(s_uses_on_demand));
+    memset(s_ticks, 0, sizeof(s_ticks));
     memset(s_live_health, 0, sizeof(s_live_health));
 
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
@@ -401,19 +421,19 @@ static void tick_on_demand_refreshes_visible_item_bars(void) {
     const int fc = STATUS_LINE_FORECAST;
 
     reset_records();
-    status_bar_tick_on_demand();
+    status_bar_tick();
     expect_int("on_demand.no_slot_no_refresh", s_refresh_count[fc], 0);
 
-    s_uses_on_demand[fc] = true;
+    s_ticks[fc] = true;
     reset_records();
-    status_bar_tick_on_demand();
+    status_bar_tick();
     expect_int("on_demand.visible_refreshed", s_refresh_count[fc], 1);
     expect_int("on_demand.visible_dirtied", s_dirty_count[fc], 1);
 
     // An unchanged signature refreshes but does not repaint.
     s_refresh_changed = false;
     reset_records();
-    status_bar_tick_on_demand();
+    status_bar_tick();
     expect_int("on_demand.quiet_minute_refreshed", s_refresh_count[fc], 1);
     expect_int("on_demand.quiet_minute_no_dirty", s_dirty_count[fc], 0);
     s_refresh_changed = true;
@@ -421,13 +441,13 @@ static void tick_on_demand_refreshes_visible_item_bars(void) {
     ViewSpec hidden = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
     status_bar_apply_view(&hidden, &L);
     reset_records();
-    status_bar_tick_on_demand();
+    status_bar_tick();
     expect_int("on_demand.hidden_not_refreshed", s_refresh_count[fc], 0);
 
     // The next view that shows the bar again brings it back into the tick.
     status_bar_apply_view(&spec, &L);
     reset_records();
-    status_bar_tick_on_demand();
+    status_bar_tick();
     expect_int("on_demand.shown_again_refreshed", s_refresh_count[fc], 1);
 
 #if defined(PBL_HEALTH)
@@ -436,7 +456,7 @@ static void tick_on_demand_refreshes_visible_item_bars(void) {
 #endif
 
     status_bar_destroy_all();
-    memset(s_uses_on_demand, 0, sizeof(s_uses_on_demand));
+    memset(s_ticks, 0, sizeof(s_ticks));
 }
 
 // A battery or Bluetooth change (status_bar_system_changed) reaches every visible bar, so a
@@ -446,7 +466,7 @@ static void tick_on_demand_refreshes_visible_item_bars(void) {
 static void system_change_refreshes_every_visible_bar(void) {
     Layer parent = {0};
     s_refresh_changed = true;
-    memset(s_uses_on_demand, 0, sizeof(s_uses_on_demand));
+    memset(s_ticks, 0, sizeof(s_ticks));
     memset(s_live_health, 0, sizeof(s_live_health));
 
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
@@ -461,7 +481,7 @@ static void system_change_refreshes_every_visible_bar(void) {
     expect_int("system.no_items_dirtied", s_dirty_count[fc], 1);
 
     reset_records();
-    status_bar_tick_on_demand();
+    status_bar_tick();
     expect_int("system.no_items_not_on_tick", s_refresh_count[fc], 0);
 
     ViewSpec hidden = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
@@ -648,12 +668,12 @@ static void extra_bars_are_bars_too(void) {
     status_bar_refresh_live_health();
     expect_int("extra.live_health_refreshed", s_refresh_count[b6] >= 1 && s_refresh_count[b5] == 0, 1);
     // On demand: a shown bar with items refreshes on the tick, a hidden one does not.
-    s_uses_on_demand[b4] = true;
-    s_uses_on_demand[b5] = true;
+    s_ticks[b4] = true;
+    s_ticks[b5] = true;
     reset_records();
-    status_bar_tick_on_demand();
+    status_bar_tick();
     expect_int("extra.on_demand_tick", s_refresh_count[b4] == 1 && s_refresh_count[b5] == 0, 1);
-    memset(s_uses_on_demand, 0, sizeof(s_uses_on_demand));
+    memset(s_ticks, 0, sizeof(s_ticks));
     // Bar 5 takes the lower band when a view puts it there.
     ViewSpec five = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_BAR5, LAYOUT_TIER_FULL);
     status_bar_apply_view(&five, &L);
@@ -742,6 +762,34 @@ static void unused_bars_are_never_read(void) {
 }
 #endif
 
+#if defined(WW_ALERT_FLICK)
+// emery: a flick reaches the big alerts the VISIBLE bars show (status_row_flick_shown), the
+// countdowns' bits and the rain alert's together; a bar the view on screen hides adds none.
+static void flick_reaches_the_visible_bars(void) {
+    Layer parent = {0};
+    s_refresh_changed = true;
+    memset(s_flick, 0, sizeof(s_flick));
+    ViewSpec spec = spec_of(2, STATUS_SRC_BAR4, STATUS_SRC_BAR6, LAYOUT_TIER_FULL);
+    MainLayout L = layout_of(GRect(0, 4, 200, 24), GRect(0, 120, 200, 24));
+    status_bar_create_all(&parent, &spec, &L);
+    status_bar_apply_view(&spec, &L);
+    expect_int("flick.none", (int) status_bar_flick_shown(), 0);
+    s_flick[STATUS_LINE_BAR4] = 1u << 2;
+    s_flick[STATUS_LINE_BAR6] = STATUS_ROW_FLICK_RAIN | (1u << 5);
+    s_flick[STATUS_LINE_BAR5] = 1u << 7;                           // hidden on this view
+    s_flick[STATUS_LINE_FORECAST] = STATUS_ROW_FLICK_RAIN_SHRINKS;   // and this bar too
+    expect_int("flick.visible_bars",
+               status_bar_flick_shown() == ((1u << 2) | (1u << 5) | STATUS_ROW_FLICK_RAIN), 1);
+    // The next view shows the other two.
+    ViewSpec five = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_BAR5, LAYOUT_TIER_FULL);
+    status_bar_apply_view(&five, &L);
+    expect_int("flick.next_view",
+               status_bar_flick_shown() == ((1u << 7) | STATUS_ROW_FLICK_RAIN_SHRINKS), 1);
+    status_bar_destroy_all();
+    memset(s_flick, 0, sizeof(s_flick));
+}
+#endif
+
 // The compact enum is the whole aplite story: without radar and health there is
 // exactly ONE bar, and every loop in status_bar.c folds to today's single-row code.
 static void bar_count_matches_platform(void) {
@@ -763,7 +811,7 @@ int main(void) {
     live_health_gate();
 #endif
 #if defined(WW_ON_DEMAND)
-    tick_on_demand_refreshes_visible_item_bars();
+    tick_refreshes_visible_ticking_bars();
     system_change_refreshes_every_visible_bar();
 #endif
 #if defined(WW_RAIN_RADAR)
@@ -778,6 +826,9 @@ int main(void) {
 #endif
 #if defined(WW_VIEW_CYCLE)
     unused_bars_are_never_read();
+#endif
+#if defined(WW_ALERT_FLICK)
+    flick_reaches_the_visible_bars();
 #endif
     if (s_failures) {
         printf("%d status_bar failure(s)\n", s_failures);

@@ -7,25 +7,51 @@ import os.path
 import json
 import re
 
-from waflib import Logs
+from waflib import Logs, Task
 from waflib.TaskGen import after_method, before_method, feature
 
 top = '.'
 out = 'build'
 
 
-# The SDK's process_js puts webpack's source map (pebble-js-app.js.map, 2.8 MB at 2.0.0)
-# into the .pbw beside the JS. Nothing reads it there: pebble-tool maps `pebble logs`
-# stack traces from build/pebble-js-app.js.map, which the merge task still writes, and
-# the appstore reads appinfo.json. Bundled, it took the 2.0.0 .pbw to 5.5 MB, past the
-# appstore upload's 4.5 MB request limit (FUNCTION_PAYLOAD_TOO_LARGE).
+class strip_js_comments(Task.Task):
+    """The pbw's copy of webpack's bundle, without its comments (scripts/strip-js-comments.js)."""
+    color = 'BLUE'
+
+    def run(self):
+        self.outputs[0].parent.mkdir()
+        return self.exec_command(['node', self.script.abspath(), self.env.NODE_PATH,
+                                  self.inputs[0].abspath(), self.outputs[0].abspath()])
+
+
+# What the pbw gets of the phone JS. The SDK's process_js puts webpack's source map
+# (pebble-js-app.js.map, 2.8 MB at 2.0.0) into the .pbw beside the JS; nothing reads it there
+# (pebble-tool maps `pebble logs` stack traces from build/pebble-js-app.js.map, which the merge
+# task still writes, and the appstore reads appinfo.json), and bundled it took the 2.0.0 .pbw to
+# 5.5 MB, past the appstore upload's 4.5 MB request limit (FUNCTION_PAYLOAD_TOO_LARGE), so it
+# stays out. The bundle itself goes in as build/pbw/pebble-js-app.js, the same without its
+# comments (1.5 MB of 4 MB at 3.5.0; the pbw stores its files uncompressed): every token keeps
+# its line and column there, so the map still fits it. The pbw names the file by its base name.
 @feature('js')
 @after_method('process_js')
 @before_method('make_pbl_bundle')
-def drop_js_source_map_from_pbw(task_gen):
+def pbw_js(task_gen):
     js = getattr(task_gen, 'js', None)
-    if js:
-        task_gen.js = [n for n in task_gen.to_nodes(js) if not n.name.endswith('.js.map')]
+    if not js:
+        return
+    script = task_gen.bld.path.find_node('scripts/strip-js-comments.js')
+    nodes = []
+    for node in task_gen.to_nodes(js):
+        if node.name.endswith('.js.map'):
+            continue
+        if node.name == 'pebble-js-app.js':
+            stripped = node.parent.make_node('pbw').make_node(node.name)
+            task = task_gen.create_task('strip_js_comments', node, stripped)
+            task.script = script
+            task.dep_nodes = [script]
+            node = stripped
+        nodes.append(node)
+    task_gen.js = nodes
 
 
 def options(ctx):
@@ -328,7 +354,7 @@ def build(ctx):
         # inbox handler and its persist accessors (app_message.c, persist.c), and the
         # bar and window hooks (status_bar.c, main_window.c), ride this macro too, so
         # aplite's image does not grow by a byte; the strip's Bluetooth and battery
-        # handlers call status_bar_tick_on_demand from layers/top_status_layer.c,
+        # handlers call status_bar_system_changed from layers/top_status_layer.c,
         # which aplite replaces with its twin. The feature's own code lives in four leaf files whose bodies sit
         # behind the macro, so aplite compiles each to an empty object and pays zero
         # bytes: appendix/on_demand.c (the pure two-side layout and its make-room
@@ -339,6 +365,43 @@ def build(ctx):
         # WW_THRESHOLD_HIGHLIGHT above.
         if platform != 'aplite':
             ctx.env.CFLAGS += ['-DWW_ON_DEMAND=1']
+        # The countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md): the
+        # entries the phone sends in COUNTDOWN_ENTRIES_UINT8, which the watch shows in the bars'
+        # slots and counts down by its own clock, in seconds where Show seconds says so. Defined
+        # by inclusion, like WW_COLOR_BACKLIGHT below: emery only for now. The feature takes about
+        # 3.1 KB of image on diorite and flint, which have 1.1 KB under their ceilings
+        # (scripts/check-64k-size.sh); basalt has less, and aplite is frozen (docs/adr/0001). The
+        # phone sends the tuple to no other watch, and appendix/countdown.c's body, the inbox
+        # handler, the persist accessors and the bars' and window's hooks ride this macro, so the
+        # other images do not grow by a byte. Needs WW_ON_DEMAND: the countdowns lay out with the
+        # On demand items.
+        if platform == 'emery':
+            ctx.env.CFLAGS += ['-DWW_COUNTDOWNS=1']
+        # The big alerts' flick (docs/adr/0012-big-alerts-answer-a-flick.md): a flick shrinks a
+        # big alert, a countdown's or the rain alert's text, to its icon, and two in a row dismiss
+        # it until the next one. emery only, with the countdowns it needs, and WW_VIEW_CYCLE and
+        # WW_ON_DEMAND (appendix/alert_flick.h stops the build without them). appendix/
+        # alert_flick.c's body, the persist accessors and the hooks of the bars, the window and
+        # the inbox ride this macro, so the other images do not grow by a byte.
+        if platform == 'emery':
+            ctx.env.CFLAGS += ['-DWW_ALERT_FLICK=1']
+        # Today's high and low status slot: the triangle the watch draws before the high and the one
+        # before the low, at the marks the phone puts in the slot's text. Defined by inclusion, like
+        # WW_COUNTDOWNS above: emery only (the owner: no setting on a watch that can't draw it in
+        # full; src/pkjs/config-ui/lib/platform.js HIGH_LOW_PLATFORMS). The phone offers the slot on
+        # no other watch, and the drawing rides this macro, so the other images do not grow by a
+        # byte.
+        if platform == 'emery':
+            ctx.env.CFLAGS += ['-DWW_HIGH_LOW=1']
+        # The status slots' Icon picks (the Icon row of a slot's dialog): the drawing a slot draws
+        # in place of its own, which a text slot's kind byte carries (appendix/status_line.h
+        # STATUS_KIND_DRAWN). Every platform but aplite, whose frozen lean row
+        # (layers/status_row_aplite.c) draws each slot's own icon: its walk refuses the bit, the
+        # phone sends it no pick (src/pkjs/config-ui/lib/platform.js SLOT_ICON_PLATFORMS), and its
+        # image does not change by a byte. layers/status_row.c needs it. Mirrors
+        # WW_THRESHOLD_HIGHLIGHT above.
+        if platform != 'aplite':
+            ctx.env.CFLAGS += ['-DWW_SLOT_ICONS=1']
         # Configurable forecast curve insets (CLAY_CURVE_INSET_UINT8): the phone
         # sends render-ready per-series vertical insets (one byte per Series,
         # FIRST..FIFTH) so temperature and a temperature-axis metric line

@@ -203,8 +203,13 @@ configUi.inlineScriptLiteral(value)  // the value as a JavaScript literal: JSON.
                                      // page's data: URL three characters, so a schema costs
                                      // about a fifth less this way), and '<', U+2028/2029
                                      // escaped. generateUrl and scripts/build-page.js
-                                     // previewPage write the schema, the stored values, the
-                                     // env and userData with it
+                                     // previewPage write the stored values, the env and
+                                     // userData with it
+configUi.inlineScriptShared(value)   // the same literal with each string it repeats written
+                                     // once: the source calls a function with those strings,
+                                     // and the literal names them by its parameters ('_0', …).
+                                     // The schema goes in with it (its repeated hints cost the
+                                     // URL about a fifth of the schema)
 configUi.inlineScriptJson(value)     // JSON.stringify with '<', U+2028/2029 escaped — safe to
                                      // splice into the page's inline <script> (the return
                                      // target, whose placeholder the emulator helper fills)
@@ -259,6 +264,7 @@ Schema
             ├─ pane         string  (renders only while its tab shows that pane)
             ├─ beforePin    boolean (renders first in the tab, above its pinned header; scrolls away)
             ├─ sheetOnly / sheetId  (a full-screen dialog, not a card; see Dialogs)
+            ├─ sheetArgs    string[] (sheetOnly only: the arguments one dialog opens with; see Dialogs)
             ├─ pinBlock     string  (sheetOnly only: block pinned under the dialog's header)
             ├─ rename       {key, label, placeholder?, placeholderBy?, maxlength?, showWhen?} (sheetOnly only: the title renames a setting; see Dialogs)
             └─ items[]
@@ -305,8 +311,10 @@ from `editSheetFrom` (a sheet resolver; the row hides itself while it answers no
 
 A row can also have `editBadgeFrom: { resolver, args }`, a named resolver `fn(S, env, args)`
 registered on `PConf.badgeResolvers` that returns `null` or
-`{label?, ariaNote?, chip?, dots: [{color, ring?}]}`; the badge's colour preview then leads the
-chevron. Because the row has no `messageKey`, whatever a resolver needs to identify the
+`{label?, ariaNote?, chip?, dots: [{color, ring?}], waits?}`; the badge's colour preview then leads the
+chevron. While it holds `waits` (what the dialog waits for, said to a screen reader), a spinner
+that can't be pressed stands in the Edit button's place (`ui.js` `waitButton`), until a render
+finds the dialog ready (a Plugin value slot's, while the page asks for the plugin list). Because the row has no `messageKey`, whatever a resolver needs to identify the
 row must be passed in its args. A summary is not repainted in place after a range nudge (it has no key to be
 found by); the dialog the nudge happens in re-renders the page when it closes.
 
@@ -342,17 +350,20 @@ current value's check, a recommended option and gated (`meta.disabled` / `option
 options look and behave the same. A pick stores the value, fires the item's `onChange` once and
 closes the list, leaving the dialog open with focus back on the trigger; a second tap on the
 trigger, a tap beside the list's sheet and its × close it without a pick. An option
-whose meta names `next`, another select's `messageKey`, stores nothing: its pick opens that
+whose meta names `next`, another select's `messageKey`, stores nothing (with `meta.keep`, its
+own value first: a plugin, then which of its values to add): its pick opens that
 select's list in its place, as a tap on its row would, even while the select has no row (a
 value, then its provider: WarnWeather's Use another source). Closed without a pick, that list
-hands focus back to the first one's trigger. One expander
+hands focus back to the first one's trigger. An option whose meta names `sheet`, a dialog's
+sheet id, stores its value and opens that dialog over the one open (a plugin, then its values'
+dialog); where that dialog is the one open, the pick only closes the list. One expander
 is open at a time: opening a list closes an open palette and vice versa. Escape first
 closes an open list or palette and closes the sheet only on the next press; the close button,
 the backdrop and a swipe-down close the sheet, which reopens collapsed. A list stays open only
 while its row renders live:
 when another control in the sheet hides the row (`showWhen`) or mutes it (`disabledWhen`), the
-list closes with it, and the row comes back closed. `searchSelect` has no in-sheet form,
-so keep it out of `sheetOnly` sections (a schema test enforces this). A select in the tab body,
+list closes with it, and the row comes back closed. A `searchSelect`'s list rises over the
+dialog with its search box. A select in the tab body,
 and one opened through `openSheet()`, still opens the modal.
 
 A `checklist` is a grid of ticks for one code (`check`), ticked in or out of several lists: one
@@ -456,6 +467,8 @@ Section fields:
 | `titleFrom` | `{resolver, args?}` | Collapsible sections only: a `PConf.displayResolvers` id whose `fn(S, env, args)` result is painted next to the title while the card is collapsed (e.g. the current pick of a select inside), so a closed card still says what is selected. Open cards show the plain `title`. `args` pass through verbatim (no messageKey merge, since sections have none). |
 | `noteFrom` | `{resolver, args?}` | A short note on the right of the card's header (the Your graphs card's "4/5 metrics active"): a `PConf.displayResolvers` id whose `fn(S, env, args)` answers `{text, label?, info?}`, or null for none. `text` shows (escaped), `label` is what a screen reader says instead (else `text`), and `info` (HTML, like `intro`) waits behind a '?' after the note and shows first in the card while that info is on. The '?' is drawn whatever the page's info mode, so the note asks for little attention and its meaning is always a tap away. Not on a collapsible card, whose header is one button. `args` pass through verbatim. |
 | `rename` | `{key, label, placeholder?, placeholderBy?, maxlength?, showWhen?}` | `sheetOnly` only: a pencil beside the dialog's title turns it into a text field for the setting `key` (`label` its accessible name, `placeholder` the name an empty field stands for, `maxlength` 40 unless given), with an OK button in Done's place. OK or Enter stores the text and fires the key's item `onChange`; Escape or × puts the title back. `placeholderBy` (`{resolver, args?}`, a `PConf.displayResolvers` id) answers the placeholder from the settings as `titleBy` answers the title (a graph's default name); `showWhen` gates the pencil (a predicate, as on an item). See [Dialogs](#dialogs). |
+| `kickerBy` | `{resolver, args?}` | `sheetOnly` only: the dialog's kicker, over its title, follows the settings, as `titleBy` the title (a value's screen names its slot's dialog and its plugin); no answer keeps where the dialog opened from. |
+| `onDone` | string | `sheetOnly` only: a `PConf.actions` id that runs as the dialog closes keeping its changes (Done, ‹, Escape, the phone's Back), never on ×, handed `onDoneArg` (bound to the dialog's argument) and what every action is handed. A dialog whose ticks wait until it closes applies them so (a Plugin value slot's Add values). |
 | `groupCard` | string | Consecutive sections sharing a `groupCard` id render into one card: titles become in-card sub-headers, and each section's intro, items and `block` stack inside it. Empty sub-sections drop out. |
 | `items` | Item[] | The items to render |
 
@@ -483,7 +496,7 @@ Item fields:
 | `textFrom` | `{ resolver, args }` | `staticText` only: the body derived by a named hint resolver; `''` renders nothing (see above) |
 | `style` | `'info'` \| `'error'` | `staticText`: `'info'` renders the note as a boxed info note (see above). `subheader`: `'info'` or `'error'` makes its card a note card in that look (see above). |
 | `compact` | boolean | Gives any row the tight vertical rhythm of the status-slot rows (`.slot`). |
-| `more` | boolean | The row renders behind its card's "More options · N more" row (see Progressive disclosure). |
+| `more` | boolean \| showWhen | The row renders behind its card's "More options · N more" row (see Progressive disclosure); a show-when condition puts it there only while it holds. |
 | `indent` | boolean | Indents the row (32px), as a child of the row above. |
 | `hintShown` | boolean | Keeps the row's hint in view even in the '?' mode (for a live summary, not info text). |
 | `infoId` | string | The id the row's '?' is remembered under (default: `k:<messageKey>`, `s:<sheetId>`, `a:<action>`, `l:<label>`). |
@@ -493,12 +506,15 @@ Item fields:
 | `sheetTitle` | string | `select`/`searchSelect` only: the picker sheet's title, where the row's label alone would not name it (a row whose picker also opens from a preview). Default: the label. |
 | `sheetTitleBy` | `{resolver, args?}` | `select` only: a `PConf.displayResolvers` id whose answer titles the picker sheet instead of `sheetTitle` (a slot picker named by its bar's name); `''` keeps `sheetTitle`. |
 | `sheetLead` | string | `select`/`searchSelect` only: one plain line under the picker sheet's title that says what the picker does (escaped). |
-| `pictureFrom` | `{ resolver, args }` | `radio`: each option drawn as a card of its picture (from a named [picture resolver](#picture-resolver-registry-pconfpictureresolvers)) over its name, three to a line, the picked option's hint under them (the setup's pickers in pictures). `select`/`searchSelect`: each option's picture at the start of its row in the picker sheet. |
+| `pictureFrom` | `{ resolver, args, glyph? }` | `radio`: each option drawn as a card of its picture (from a named [picture resolver](#picture-resolver-registry-pconfpictureresolvers)) over its name, three to a line, the picked option's hint under them (the setup's pickers in pictures). `select`/`searchSelect`: each option's picture at the start of its row in the picker sheet; with `glyph: true` small and unframed (an icon or two), and a `select`'s trigger shows the picture of the option it shows before its name. |
+| `pickGrid` | boolean | `select` with `pictureFrom` only: the picker draws each option as a tile, its picture over its name, as many to a row as fit; each group's tiles (`groupHeader` options start a group) sit in a grid under its header, and a header's `desc` is the group's note under its tiles. The tile picked is framed in the accent; there is no check mark. |
 | `initFrom` | `{resolver, args?}` | `uiOnly` only: a display resolver `fn(S, env, args)` giving the value the page opens on (else `defaultValue`). |
 | `groupLabel` | string | On the first member of an `inline` group: renders the group as one labelled row, the members side by side joined by a dash (a From/To row). |
 | `gotoTab` | string | `button` only: the row brings that tab to the front. |
 | `style` | `'link'` \| `'delete'` | `button` only: a line of link text instead of a nav row (`'link'`), or Delete under its card (`'delete'`, see the `button` type above). |
-| `navNote`, `labelFrom`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
+| `navNote`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
+| `labelFrom` | `{ resolver, args }` | Any row: its label from a named hint resolver, read off the settings (see the `sheet` type above); none from it keeps `label`. |
+| `searchNames` | boolean | `searchSelect` only: its search finds an option by its name alone, where the values mean nothing to the user (a plugin's uuid, which nearly any letter from a to f would find). |
 | `captionsOnly` | boolean | `checklist` only: its header row shows only the column captions (the card's title already names the grid). |
 | `columns` | `[{label}]` | `checklist` only: the columns' captions, left to right (see above). |
 | `check` | string | `checklist` only: the one code the grid ticks in its rows' lists (`meta.keys`; see above). |
@@ -531,6 +547,13 @@ rows come first and a "Fewer options" row closes the card. A card opens with the
 of its `more` items (for a nav row, one of its dialog's) held a non-default value as the page
 opened, so a customised setting is never tucked away.
 
+A card's `moreOpenWhen` (its subheader's, or for the first card its section's), a show-when
+condition, decides instead whether it opens with them out: a fold whose rows store nothing to
+compare (Add values' Values card, open where the slot holds a value its presets don't show). Its
+`moreKey` names a setting the fold is kept by, so the fold starts anew for each value that
+setting takes (the same card, for each plugin its Plugin row picks). Each fold is otherwise kept
+as the user left it for the page's life.
+
 #### Panes
 
 A tab with `panes` shows a segmented switcher at its top. A section with `pane` renders only
@@ -553,6 +576,16 @@ whose section renders nothing (its `showWhen` turned false, e.g. after a Delete 
 closes itself, and the focus goes to the Undo the Delete left in the tab body (`kit.undoToast`),
 if one shows.
 
+A dialog that several things open, each for itself (a status slot's dialog, for each slot), is
+one `sheetOnly` section with `sheetArgs`, the arguments it opens with. Each opens it under its
+own sheet id, the section's, a colon and the argument (`data-edit-sheet="pv:statusTopLeft"`).
+Every string in the section that starts with `@` takes the argument in the mark's place: a
+`messageKey` of `'@PluginValueLook'` is `statusTopLeftPluginValueLook` in that slot's dialog, a
+`showWhen` key the same, and `'@'` alone in a resolver's or hook's `args` is the argument
+itself. The section is written once, and every walk over the schema (`schemaWalk.sectionsOf`,
+`eachItem`: hydrate, serialize, the snaps) sees it once per argument, so each argument's
+settings load and save as their own.
+
 A section with `rename` titles its dialog by a setting (`titleBy`) and lets the title rename it.
 The pencil opens a text field in the title's place and an OK button in Done's. OK, Enter or
 leaving the field stores the text (through the item's `onChange`, which may clean it), and
@@ -568,7 +601,10 @@ between. `openSheet(key, onClose, focusSel)` opens a select's options the same w
 focus going back to `focusSel` when given. An action that removes what a dialog is about (a
 graph's Delete) turns its section's `showWhen` false, and the dialog closes itself. The render
 hook (`PConf.hooks.onRender`) is told the dialog on screen (`dialog`: the root of the open
-dialogs, null for none) along with the tab and the pane.
+dialogs, null for none) along with the tab, the pane and the list open in a dialog (`expanded`:
+its row's key, null for none). `repaintPin()` draws the open dialog's pinned block again in
+place, for a module's own field whose typing changes what the pin shows: a render would take the
+field, its caret and the phone's keyboard away.
 
 ### showWhen predicate grammar
 
@@ -672,6 +708,11 @@ PConf.blocks.register(id, function (state, env, userData) {
 
 Registering the same `id` twice overwrites the first registration. An unregistered `block` id
 renders nothing and logs a console warning; it never crashes the page.
+
+An item of type `block` (`block`, the id, and `blockArgs`, bound to a dialog's argument as every
+`@` string is) draws a renderer's rows in its place, `fn(state, env, userData, blockArgs)`, with
+no frame around them. Its renderer may answer `{html, rows}` in place of the string: `rows` is
+how many rows it draws, which its card's More options counts (`3 more`); a string counts as one.
 
 `userData` carries whatever the app puts there, usually last-fetch timestamps, connection stats
 or other data that must travel from PKJS into the page without going through settings storage.
@@ -860,7 +901,10 @@ PConf.pictureResolvers.register('layoutPresetPicture', function (state, env, arg
 A `select` with `pictureFrom` keeps its trigger and its sheet; the sheet draws each option's
 picture at the start of its row, with its name and `desc` beside it (WarnWeather's graph
 pickers: each graph and template as it draws). An option whose picture is `''` keeps the plain
-row.
+row. With `glyph: true` the pictures are icons, small and unframed, and an option without one
+keeps their room, so the names line up; a `select`'s trigger then shows the shown option's
+picture before its name. With `pickGrid: true` the sheet is a grid of tiles in groups
+(WarnWeather's Plugin value Icon row: every icon the slot can draw, as the watch draws it on).
 
 The resolver runs once per option the row offers (an `optionsFrom` list is resolved first), at
 render time, like the hint resolver. Its markup is printed unescaped inside the card, so only
@@ -949,7 +993,25 @@ PConf.actions.resetThresholds = function (arg, state, env, defaultOf) {
 
 An action whose button the re-render takes away (a list row's ×) returns
 `{focus: [selector, …]}` instead of `true`: the page re-renders, and focus lands on the first
-element that matches, in the open dialog first, then in the tab body.
+element that matches, in the open dialog first, then in the tab body. One that ends what the
+dialog on top is about (a value's Remove value) returns `{back: true}`: that dialog steps back,
+as its ‹ does.
+
+An action that is hard to take back asks first: give it an `ask` object, and a tap on its button
+in the tab body opens the shared confirm dialog (the one Revert uses) instead of running it. The
+dialog's action button runs the action and the other button keeps everything as it is. Either
+way the dialog closes, the page draws again, and focus goes back to the first button with the
+action's id (or to where the action's `{focus}` names). Inside an open dialog, or on a page that
+cannot open a `<dialog>`, the action runs at once.
+
+```js
+PConf.actions.resetStatusSlots.ask = {
+  title: 'Reset status bars to defaults?',   // the dialog's title
+  body: '…',                                 // what the action changes and what it leaves
+  actionLabel: 'Reset',                      // runs the action
+  confirmLabel: 'Cancel'                     // closes the dialog, changing nothing
+};
+```
 
 Copy can carry the same dispatch inline: a section `intro`, a hint or a `staticText` may hold
 `<button type="button" class="txt-link" data-action="resetThresholds">…</button>`, drawn as a
@@ -1015,6 +1077,26 @@ PConf.hooks.onRevert(function (ctx) {
 });
 ```
 
+Two hooks let a page module add to what every render draws, from the settings at that render:
+
+```js
+PConf.hooks.onDialogTop(function (ctx) {
+  // ctx: {S, env, dialog}, dialog the open dialog's sheetId. HTML for its top, under its
+  // pinned block and above its intro ('' for none), printed unescaped like a block's.
+  return ctx.dialog === 'providerKeyOwm' && !ctx.S.owmApiKey ? '<div class="card">…</div>' : '';
+});
+
+PConf.hooks.onTabDots(function (ctx) {
+  // ctx: {S, env, tabOf}, tabOf(sheetId) the tab whose sections hold a dialog. The tabs to
+  // mark, each with its note: the attention dot and aria-label (an attention row's note
+  // first), never the Save button's confirm dialog.
+  return { setup: '1 warning' };
+});
+```
+
+WarnWeather's warnings list (`page/notices/warnings-panel.js`) uses both: a warning shows at the
+top of the dialog its fix opens, and the tab that holds what it is about keeps a dot.
+
 ## Shared parts (PConf.ui)
 
 `lib/ui.js` has one builder for each piece that more than one place draws, so a tab's rows, a
@@ -1034,8 +1116,9 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 | `newRow(label, note, at)` | A list's New row at its foot: the plus and what it makes in the accent, how many there are on the right. A note too long for the row wraps there; the words stay on one line. |
 | `listRow(o)` | A list's row that opens something of its own (a picker, a dialog): its name, the line under it and the red arrow, then the × that takes it out where it can go (`o.x`, its attributes with its `aria-label`; `null` for none). The rows' wrapper carries `role="list"`. |
 | `chip(label, at, {icon, on})` | A chip: an Add chip (the plus first) or a toggle chip (tinted and ticked while on). |
-| `dropdown(label, at)` | A dropdown: what is picked, then the ▾ that opens its picker. A `select` row's trigger is this, and so is a value an app's own view picks through a sheet (`ctx.openSheet`). |
+| `dropdown(label, at, picture)` | A dropdown: its picture (`picture`, optional markup: the icon a select of pictures shows), what is picked, then the ▾ that opens its picker. A `select` row's trigger is this, and so is a value an app's own view picks through a sheet (`ctx.openSheet`). |
 | `editButton(label, at)` | An Edit button: the outlined text button beside a value that opens what changes it (a row's edit sheet, a dialog an app's own view opens). |
+| `spinner()`, `waitButton(name)` | A ring that turns while something loads (a fade with reduced motion), silent to a screen reader; and an Edit button that waits: the spinner in its place, which can't be pressed, `name` its accessible name. |
 | `penButton(name, at)`, `renameField(o)` | The pencil after a name that renames it, and the name field with OK beside it. |
 | `header(o)` | A full-screen view's header: the way out (× or ‹), the kicker over the title with its pencil, Done; while renaming, the name field with OK. |
 | `popupHeader(title, closeAt)` | A popup over the page: its title and the × that closes it, in a `.ui-pop` holding a `.ui-pop-card`. |
@@ -1047,11 +1130,11 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 ## Build step (buildPage)
 
 The page is a self-contained HTML string built once, before `pebble build`. The build step
-concatenates the library's WebView files and the app's own browser-side files into
+minifies the library's WebView files and the app's own browser-side files, concatenates them into
 `lib/shell.html`, then emits the result as a `module.exports` string.
 
 ```js
-// scripts/build-config-page.js  (app-side wrapper; no new dependencies)
+// scripts/build-config-page.js  (app-side wrapper)
 var build = require('../src/pkjs/config-ui/scripts/build-page.js');
 
 function run() {
@@ -1077,8 +1160,12 @@ file.
    (`lib/fonts`, from `@fontsource-variable/inter` 5.3.0) as a base64 data URI in its
    `@font-face`, with its licence (SIL OFL 1.1, `lib/fonts/OFL.txt`) as a comment beside it. The
    page requests no font, so it needs no font host in the app's permissions and draws the same
-   offline. A letter outside the Latin range falls back to the system font.
-2. At the `/*__PCONF_CONCAT__*/` marker, concatenates in order:
+   offline. A letter outside the Latin range falls back to the system font. Before that,
+   `compactCss` takes the comments (except the markers) and the blanks the CSS doesn't need out
+   of its style sheet: each blank costs the page's data: URL three characters. Strings, the blanks
+   in `calc()` and the selectors' combinators stay as written.
+2. At the `/*__PCONF_CONCAT__*/` marker, concatenates in order, each file minified (step 3)
+   behind a comment that names it (`/* html.js */`, `/* app: blocks.js */`):
    - `lib/schema-walk.js`: single-source schema traversal (`PConf.schemaWalk`)
    - `src/pkjs/lib/color.js` (the phone app's shared library): int↔hex color conversion (`PConf.color`)
    - `lib/show-when.js`: predicate evaluator (`PConf.showWhen`)
@@ -1106,7 +1193,18 @@ file.
    - `lib/engine.js`: render engine, registries, hooks, modal shell, event wiring
    - each file in `appFiles`: the app's blocks and hooks
    - `PConf.engine.boot();`, which runs last, after all registrations
-3. Keeps the `/*__PCONF_INJECT__*/` marker for runtime injection inside `generateUrl`.
+3. Minifies each file on its own with terser (`minifyJs`), which the app installs as a dev
+   dependency: ES5 out, comments dropped, and every name declared inside a function shortened.
+   Top-level names (`PConf`, the `INJECTED_*` variables, each file's globals), property names
+   and strings keep their spelling, because the files, the shell and `generateUrl` find each
+   other by them. So page code reads nothing by a local's or a function's name (no
+   `Function.prototype.name`, no `eval`). Each file's result is kept in
+   `node_modules/.cache/pebble-config-ui/` against a hash of the file, terser's version and the
+   build script, so `mise test` and `mise preview-config` minify only the files that changed;
+   `mise build` runs `npm ci` first, which empties the cache. `PCONF_MINIFY=0` leaves each
+   file as `stripJs` compacts it instead, with the names its source gives, to read the page in a
+   browser's developer tools; never for a build that ships.
+4. Keeps the `/*__PCONF_INJECT__*/` marker for runtime injection inside `generateUrl`.
 
 Run this step (wired into `scripts/build.sh` before `pebble build`) whenever `blocks.js`,
 `onbuild.js` or any library WebView file changes. `page.generated.js` is a build artifact;
@@ -1201,7 +1299,10 @@ and hook callbacks.
   built page as arguments.
 - The library uses `../polyfills.js`, the repo's shared `Object.assign` /
   `Array.find/findIndex/includes` guards. On extraction, inline those guards into the library's
-  own `index.js` or a `lib/polyfills.js`, so the package has no dependencies.
+  own `index.js` or a `lib/polyfills.js`, so the package needs nothing outside its folder.
+- `scripts/build-page.js` minifies the page with terser, which it requires from the app's
+  `node_modules` (WarnWeather lists it in `package.template.json`'s `devDependencies`). The
+  package would list it in its own `dependencies`, as the tool its build step runs.
 - `"private": true` is set, because the package is not published. The publish step removes it
   and sets the npm org/scope.
 

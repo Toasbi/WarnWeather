@@ -961,9 +961,17 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + 'background:none;color:var(--faint);cursor:grab;touch-action:none;-webkit-appearance:none;appearance:none}'
         + '.se-grip:focus-visible{outline:2px solid var(--link);outline-offset:-6px;border-radius:12px}'
         + '.se-grip.off{cursor:default}'
-        + '.se-mid{min-width:0;min-height:52px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0}'
-        + '.se-name{flex:1 1 auto;min-width:0;font:600 14px Inter,system-ui,sans-serif;color:var(--lbl);overflow-wrap:anywhere}'
-        + '.se-ctl{flex:0 1 auto;min-width:0;max-width:100%;display:flex;gap:6px;margin-left:auto}'
+        // The name and its controls are spaced by margins, as gap would space them, for the WebViews
+        // before Chrome 84 and iOS 14.5, whose flex boxes drop gap. A margin of 3px over and under
+        // each keeps 6px between the name and the controls that go under it; the name keeps 10px
+        // from the controls beside it (a row without controls gives it the whole width), and the
+        // controls 6px from each other. The controls that go under the name start where it does.
+        + '.se-mid{min-width:0;min-height:52px;display:flex;flex-wrap:wrap;align-items:center;padding:5px 0}'
+        + '.se-name{flex:1 1 auto;min-width:0;margin:3px 10px 3px 0;font:600 14px Inter,system-ui,sans-serif;color:var(--lbl);'
+        + 'word-wrap:break-word;overflow-wrap:anywhere}'
+        + '.se-name:last-child{margin-right:0}'
+        + '.se-ctl{flex:0 1 auto;min-width:0;max-width:100%;display:flex;margin:3px 0 3px auto}'
+        + '.se-ctl>*+*{margin-left:6px}'
         + '.se-ctl .sel-wrap{flex:0 1 auto;min-width:0}'
         + '.se-x{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:none;background:none;'
         + 'color:var(--muted);cursor:pointer}'
@@ -1066,7 +1074,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * arrow of a row that opens a screen of its own (the editor); with two screens or more a ≡
      * that drags it (the arrow keys move it too) and the line that says so; a ✕ on each flick
      * screen; Add screen while there are fewer than three; why a move snapped back; the Undo
-     * after a delete.
+     * after a delete. The card draws it in its rows' place, above Bold values (schema.js), so it
+     * comes in a .blockrow of its own, the padding its list's rows reach over (shell.html .ui-list),
+     * as the engine wraps a section's block.
      * @param {Object} S Live settings.
      * @param {?Object} env Platform env.
      * @returns {string} HTML ('' on aplite)
@@ -1092,7 +1102,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var hint = many ? '<div class="ui-row ui-foot" id="scrHint">' + REORDER_HINT + '</div>' : '';
         var note = UI.note.v ? kit.note(UI.note.v) : '';
         var toast = UI.toast.v ? kit.undoToast(UI.toast.v.text, { 'data-action': 'undoDeleteScreen' }) : '';
-        return '<div class="ui-list scr-list">' + rows + add + hint + note + toast + '</div>';
+        return '<div class="blockrow"><div class="ui-list scr-list">' + rows + add + hint + note + toast
+            + '</div></div>';
     }
 
     /**

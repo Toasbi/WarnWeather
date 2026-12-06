@@ -74,8 +74,8 @@ function mapFixtureWeather(weather) {
     // Sea-level pressure (hPa) is a status-slot value AND a forecast-line metric;
     // absent → [] so the line/slot render as off/'--'.
     mapArrayIfPresent(mapped, 'pressureTrend', weather.pressureHpa);
-    // Cloud cover (%) is a forecast-line metric only: an hourly array, or absent so
-    // adoptMapped leaves [] and the cloud line renders as off.
+    // Cloud cover (%): an hourly array, or absent so adoptMapped leaves [] and the cloud line
+    // renders as off.
     mapArrayIfPresent(mapped, 'cloudTrend', weather.cloudPct);
     // Dew point (°F) and the wind bearing (degrees the wind comes FROM) are
     // status-slot values: absent → [] so the dew slot renders '--' and the
@@ -145,8 +145,8 @@ function getFixtureWeatherPayload(fixture, settings, watchInfo, now, facts) {
     provider.aqiTrend = (typeof weather.aqi === 'number') ? [weather.aqi]
         : (Array.isArray(weather.aqi) ? weather.aqi.slice(0) : []);
     // Pollen is a status-slot value, not a forecast line: accept the fixture's
-    // native DWD display string (weather.pollen, e.g. '1-2'), or leave null so
-    // the slot renders '--'.
+    // pollen band (weather.pollen, e.g. '1-2'), or leave null so the slot
+    // renders '--'.
     provider.pollenToday = (typeof weather.pollen === 'string') ? weather.pollen : null;
     // ...and tomorrow's band the same way (weather.pollenTomorrow), for a pollen
     // alert that looks ahead.

@@ -2,8 +2,17 @@
 #include <string.h>
 #include "status_threshold_fixtures.h"
 
-// The FNV-1a hash of status_threshold_kind_for_slot over every byte pair (kind_tests).
-#define KIND_MAP_PIN 1676948356u
+// The FNV-1a hash of status_threshold_kind_for_slot over every byte pair (kind_tests). The
+// Plugin value's kind changed only its own ids' pairs: with them read as before (-1), the
+// map hashes to the pin before it, 1676948356. Its Tide icon (id 45) changed only its own
+// pair: with it read as -1, the map hashes to the pin before, 4211972008. The sun and moon
+// slots' ids (64 to 75) changed only their own pairs: with them read as -1, the map hashes to
+// the pin before, 365000138. The Plugin value's slot kind (11) changed only its own pairs: with
+// them read as -1, the map hashes to the pin before, 2073076158. The Plugin value's countdown
+// icons (ids 46 to 53) changed only their own pairs: with them read as -1, the map hashes to
+// the pin before, 522604990. The arrows the phone points (ids 76 and 77) changed only their own
+// pairs: with them read as -1, the map hashes to the pin before this one, 400352606.
+#define KIND_MAP_PIN 2469347516u
 
 static void kind_tests(void) {
     expect("kind.aqi", status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_AQI), THRESH_AQI);
@@ -98,9 +107,38 @@ static void kind_tests(void) {
            STATUS_ICON_PHONE_BATTERY == 16 && STATUS_ICON_PHONE_BATTERY_PLAIN == 18, 1);
     expect("kind.phone_battery_kind_ids",
            THRESH_PHONE_BATTERY == 18 && THRESH_PHONE_BATTERY_PLAIN == 19, 1);
-    // The Plugin value slot has no bold kind (the bold area is full) and never takes the
-    // city's: its id is what keeps it off TEXT + NONE.
-    expect("kind.plugin_text", status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_PLUGIN_TEXT), -1);
+    // The Plugin value (kind 21): its text-only id and every icon of its own share one Bold
+    // row, and its id is what keeps it off TEXT + NONE, the city's. Bluetooth, Phone and
+    // Calendar draw the Bluetooth, phone battery and countdown drawings without those slots'
+    // bold kinds.
+    for (int id = STATUS_ICON_PLUGIN_TEXT; id <= STATUS_ICON_PV_PARCEL; id++) {
+        expect("kind.plugin_value", status_threshold_kind_for_slot(SLOT_TEXT, (uint8_t)id),
+               THRESH_PLUGIN_VALUE);
+    }
+    // The range ends at the last icon: the id after it is no slot's, and only a text slot
+    // carries the value.
+    expect("kind.plugin_value_range_ends",
+           status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_PV_PARCEL + 1), -1);
+    expect("kind.plugin_value_needs_text",
+           status_threshold_kind_for_slot(SLOT_EMPTY, STATUS_ICON_PV_WIFI), -1);
+    // Its own slot kind is the Plugin value's with any drawing, another slot's too: the kind,
+    // not the drawing, says whose slot it is.
+    for (int id = 0; id < 256; id++) {
+        if (status_threshold_kind_for_slot(SLOT_PLUGIN_TEXT, (uint8_t)id) != THRESH_PLUGIN_VALUE) {
+            printf("kind.plugin_kind id %d\n", id);
+            expect("kind.plugin_kind", 0, 1);
+        }
+    }
+    // The sun and moon slots share the Sun slot's Bold row: the Moon phase in every look, the
+    // dawn and the dusk, Day length and the arrows the phone points. The ids between the Plugin
+    // value's and theirs are no slot's.
+    for (int id = STATUS_ICON_MOON_NEW; id <= STATUS_ICON_DRAWN_SUNSET; id++) {
+        expect("kind.sky", status_threshold_kind_for_slot(SLOT_TEXT, (uint8_t)id), THRESH_SUN);
+    }
+    expect("kind.sky_starts", status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_MOON_NEW - 1), -1);
+    expect("kind.sky_range_ends",
+           status_threshold_kind_for_slot(SLOT_TEXT, STATUS_ICON_DRAWN_SUNSET + 1), -1);
+    expect("kind.sky_needs_text", status_threshold_kind_for_slot(SLOT_EMPTY, STATUS_ICON_MOON_FULL), -1);
     expect("kind.battery", status_threshold_kind_for_slot(SLOT_LIVE_BATTERY, STATUS_ICON_NONE), -1);
     expect("kind.empty", status_threshold_kind_for_slot(SLOT_EMPTY, STATUS_ICON_NONE), -1);
     // The whole map, holes included: every (slot kind, icon) byte pair, folded into one
@@ -117,11 +155,11 @@ static void kind_tests(void) {
     expect("kind.every_pair", every == KIND_MAP_PIN, 1);
 }
 
-// The judge on the wire (app_message.c) and in store (normalize): exactly the four
-// lengths that shipped — 48, the pre-alerts 34, the 16-kind 33 and the pre-bold 29.
-// The interim 31-byte (8-kind bold), 35-, 36- and 38-byte formats existed only on
-// feature branches, so they are garbage, not legacy; 27 is the pre-UV layout whose
-// health offsets moved; 49 and up a FUTURE, wider format, rejected until such a
+// The judge on the wire (app_message.c) and in store (normalize): exactly the five
+// lengths that shipped — 49, the pre-moon 48, the pre-alerts 34, the 16-kind 33 and the
+// pre-bold 29. The interim 31-byte (8-kind bold), 35-, 36- and 38-byte formats existed
+// only on feature branches, so they are garbage, not legacy; 27 is the pre-UV layout
+// whose health offsets moved; 50 and up a FUTURE, wider format, rejected until such a
 // widening actually happens.
 static void validate_tests(void) {
     uint8_t wide[64];
@@ -130,22 +168,29 @@ static void validate_tests(void) {
         char name[32];
         snprintf(name, sizeof(name), "validate.len%d", len);
         expect(name, status_threshold_settings_validate(wide, (size_t)len),
-               len == 48 || len == 34 || len == 33 || len == 29);
+               len == 49 || len == 48 || len == 34 || len == 33 || len == 29);
     }
     expect("validate.null", status_threshold_settings_validate(NULL, THRESH_SETTINGS_BYTES), 0);
     expect("validate.lengths", THRESH_SETTINGS_BYTES_PRE_ALERTS * 10000
            + THRESH_SETTINGS_BYTES_PRE_KIND16 * 100 + THRESH_SETTINGS_BYTES_PRE_BOLD, 343329);
+    expect("validate.pre_moon", THRESH_SETTINGS_BYTES_PRE_MOON, 48);
 }
 
 // normalize() is the one place a stored length means anything: what it hands every
-// accessor is the full 48-byte layout, whatever the scratch held before.
+// accessor is the full 49-byte layout, whatever the scratch held before.
 static void normalize_tests(void) {
     uint8_t blob[THRESH_SETTINGS_BYTES];
     for (int i = 0; i < THRESH_SETTINGS_BYTES; i++) { blob[i] = (uint8_t)(i * 37 + 11); }
     blob[THRESH_COLORS_OFFSET + 2 * THRESH_WIND] = 0;   // wind: the no-box warn colour
-    // A 48-B blob is read exactly as stored.
+    // A 49-B blob is read exactly as stored.
     expect("norm.full_as_stored", memcmp(load(blob, THRESH_SETTINGS_BYTES), blob,
                                          THRESH_SETTINGS_BYTES), 0);
+    // A pre-moon 48-B blob too, all but the Moon phase's cell byte, which it lacks: that
+    // takes the compiled default, the moon on no bar. No other default, no derived warn
+    // look, no Battery byte fills in.
+    const uint8_t *pre_moon = load(blob, THRESH_SETTINGS_BYTES_PRE_MOON);
+    expect("norm.pre_moon_keeps", memcmp(pre_moon, blob, THRESH_SETTINGS_BYTES_PRE_MOON), 0);
+    expect("norm.pre_moon_cell", pre_moon[THRESH_ON_DEMAND_OFFSET + OD_MOON], 0);
     // Nothing stored: all zero — no switch on, no pair, the default bold ladder, the
     // rain look Text, no warn box — but opaque-white colours, the Battery item at
     // 10 %, Icon, and the compiled On demand cells (on_demand_default_tests).
@@ -159,7 +204,7 @@ static void normalize_tests(void) {
     // Every length that is not accepted reads exactly as nothing stored — the
     // never-shipped 38 included: a watch that ran the 1.24.0 development build shows
     // the defaults until the first settings send of 1.24.0 lands.
-    int bad[] = { -1, 1, 27, 28, 30, 31, 32, 35, 36, 37, 38, 39, 47, 49 };
+    int bad[] = { -1, 1, 27, 28, 30, 31, 32, 35, 36, 37, 38, 39, 47, 50 };
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
         expect("norm.invalid_is_none", memcmp(load(blob, bad[i]), none, sizeof(none)), 0);
     }
@@ -318,7 +363,8 @@ static void bold_tests(void) {
     // reads the wrong one. Kinds 0..7 own bytes 29/30, the bold-only kinds 8..15 bytes
     // 31/32, and 16..19 (battery %, dew point, the iconed and the no-icon phone
     // battery) byte 33's four cells, which is why the last three cost the wire nothing.
-    // Kind 20, the weather condition, has its own test (condition_bold_tests).
+    // Kinds 20 and 21, the weather condition and the Plugin value, have tests of their own
+    // (condition_bold_tests, plugin_value_bold_tests).
     enum { W = THRESH_BOLD_WARN, O = THRESH_BOLD_OFF, A = THRESH_BOLD_ALWAYS };
     static const uint8_t MODE[THRESH_BOLD_AREA_KINDS] = {
         A, W, O, A,   O, W, A, O,   A, W, A, O,   O, A, W, A,   A, O, A, O,
@@ -333,6 +379,8 @@ static void bold_tests(void) {
         expect("bold.own_cell", mode_of(blob, n, k), MODE[k]);
     }
     expect("bold.area_leaves_condition", mode_of(blob, n, THRESH_CONDITION), THRESH_BOLD_WARN);
+    expect("bold.area_leaves_plugin_value", mode_of(blob, n, THRESH_PLUGIN_VALUE),
+           THRESH_BOLD_WARN);
     // A level-less kind only ever resolves THRESH_LEVEL_NORMAL, so its unset
     // default ('warn') renders NON-bold and ALWAYS is the only mode that bolds.
     expect("bold.levelless_default", bold_of(blob, n, THRESH_PRESSURE, THRESH_LEVEL_NORMAL), 0);
@@ -352,17 +400,15 @@ static void bold_tests(void) {
     expect("bold.phone_battery_pair_leaves_dew", mode_of(blob, n, THRESH_DEW), THRESH_BOLD_WARN);
 
     // The blob width is pinned: byte 33's four cells cover kinds 16..19, and
-    // the only widening since is 1.24.0's 34 -> 48 (the rain look, the Battery
-    // item byte, the two warn-look bytes and the ten On demand cells) — every
-    // extra byte rides the Clay message on every settings send (see
-    // test/repo/inbox-size.test.js).
-    expect("bold.blob_width_pinned", THRESH_SETTINGS_BYTES, 48);
-    expect("bold.kind_count_pinned", THRESH_KIND_COUNT, 21);
+    // the widenings since are 1.24.0's 34 -> 48 (the rain look, the Battery
+    // item byte, the two warn-look bytes and the ten On demand cells) and 3.5.0's
+    // 48 -> 49 (the Moon phase's cell byte) — every extra byte rides the Clay message
+    // on every settings send (see test/repo/inbox-size.test.js).
+    expect("bold.blob_width_pinned", THRESH_SETTINGS_BYTES, 49);
     // Byte 33 is FULL — kinds 16..19 claim all four cells — and the alert bytes
-    // sit right after it, so kind 20 (the weather condition) took bits 3-4 of the
-    // alerts byte, and a kind 21 is a layout change (a sixth bold byte AND everything
-    // behind it relocated), not an append. status_threshold.h's _Static_asserts are
-    // the compile-time half of this pin.
+    // sit right after it, so the kinds past it keep their cells in the alerts byte, and
+    // one more is a layout change, not an append: status_threshold.h's _Static_asserts
+    // pin the kind count, and the contract test pins it to the phone's.
     expect("bold.area_kinds_pinned", THRESH_BOLD_AREA_KINDS, 20);
     expect("bold.byte33_is_the_last_bold_byte",
            THRESH_BOLD_OFFSET + ((THRESH_BOLD_AREA_KINDS - 1) >> 2), THRESH_ALERTS_OFFSET - 1);
@@ -430,39 +476,62 @@ static void legacy_blob_tests(void) {
                                              THRESH_PHONE_BATTERY), THRESH_BOLD_ALWAYS);
 }
 
-// The weather condition (kind 20) keeps its bold cell at bits 3-4 of the alerts byte,
-// past the full bold area. It reads there alone: the rain look (bits 0-1) and Replaces
-// the slot (bit 2) beside it keep their meaning, and no bold-area cell reaches it.
-static void condition_bold_tests(void) {
+// expect, named "<tag>.<what>".
+static void expect_in(const char *tag, const char *what, int got, int want) {
+    char name[64];
+    snprintf(name, sizeof(name), "%s.%s", tag, what);
+    expect(name, got, want);
+}
+
+// A kind whose bold cell rides the alerts byte, past the full bold area, reads its own two
+// bits alone: the rain look and Replaces the slot below keep theirs, and neither the other
+// such kind's cell beside it, bit 7 above them, the bold area nor the Battery byte reaches it.
+// A pre-alerts blob (every install at upgrade time) has no alerts byte: the default.
+static void alerts_byte_bold_checks(const char *tag, int kind, int shift, int other, int other_shift) {
     uint8_t blob[THRESH_SETTINGS_BYTES];
     memset(blob, 0, sizeof(blob));
     int n = sizeof(blob);
-    expect("cond_bold.shift_pinned", THRESH_CONDITION_BOLD_SHIFT, 3);
-    expect("cond_bold.default", mode_of(blob, n, THRESH_CONDITION), THRESH_BOLD_WARN);
-    blob[THRESH_ALERTS_OFFSET] = (uint8_t)((THRESH_BOLD_ALWAYS << THRESH_CONDITION_BOLD_SHIFT)
+    expect_in(tag, "default", mode_of(blob, n, kind), THRESH_BOLD_WARN);
+    expect_in(tag, "default_not_bold", bold_of(blob, n, kind, THRESH_LEVEL_NORMAL), 0);
+    blob[THRESH_ALERTS_OFFSET] = (uint8_t)((THRESH_BOLD_ALWAYS << shift)
                                            | THRESH_RAIN_REPLACE_BIT | THRESH_RAIN_DISPLAY_MINUTES);
-    expect("cond_bold.always", mode_of(blob, n, THRESH_CONDITION), THRESH_BOLD_ALWAYS);
+    expect_in(tag, "always", mode_of(blob, n, kind), THRESH_BOLD_ALWAYS);
     // Level-less, so Always is the mode that bolds it.
-    expect("cond_bold.always_bolds", bold_of(blob, n, THRESH_CONDITION, THRESH_LEVEL_NORMAL), 1);
-    expect("cond_bold.rain_look_kept", rain_of(blob, n), THRESH_RAIN_DISPLAY_MINUTES);
-    blob[THRESH_ALERTS_OFFSET] = (uint8_t)(THRESH_BOLD_OFF << THRESH_CONDITION_BOLD_SHIFT);
-    expect("cond_bold.off", mode_of(blob, n, THRESH_CONDITION), THRESH_BOLD_OFF);
-    expect("cond_bold.off_not_bold", bold_of(blob, n, THRESH_CONDITION, THRESH_LEVEL_NORMAL), 0);
-    expect("cond_bold.rain_text", rain_of(blob, n), THRESH_RAIN_DISPLAY_TEXT);
+    expect_in(tag, "always_bolds", bold_of(blob, n, kind, THRESH_LEVEL_NORMAL), 1);
+    expect_in(tag, "other_apart", mode_of(blob, n, other), THRESH_BOLD_WARN);
+    expect_in(tag, "rain_look_kept", rain_of(blob, n), THRESH_RAIN_DISPLAY_MINUTES);
+    blob[THRESH_ALERTS_OFFSET] = (uint8_t)(THRESH_BOLD_OFF << shift);
+    expect_in(tag, "off", mode_of(blob, n, kind), THRESH_BOLD_OFF);
+    expect_in(tag, "off_not_bold", bold_of(blob, n, kind, THRESH_LEVEL_NORMAL), 0);
+    expect_in(tag, "rain_text", rain_of(blob, n), THRESH_RAIN_DISPLAY_TEXT);
     // The reserved value 3 reads as the default, like every cell.
-    blob[THRESH_ALERTS_OFFSET] = (uint8_t)(3 << THRESH_CONDITION_BOLD_SHIFT);
-    expect("cond_bold.reserved", mode_of(blob, n, THRESH_CONDITION), THRESH_BOLD_WARN);
-    // The rain look and Replaces the slot set, the condition's bits clear: still the default.
-    blob[THRESH_ALERTS_OFFSET] = (uint8_t)(THRESH_RAIN_REPLACE_BIT | 3);
-    expect("cond_bold.rain_bits_no_alias", mode_of(blob, n, THRESH_CONDITION), THRESH_BOLD_WARN);
-    // The bold area all Always: the condition is untouched.
-    memset(blob, 0, sizeof(blob));
+    blob[THRESH_ALERTS_OFFSET] = (uint8_t)(3 << shift);
+    expect_in(tag, "reserved", mode_of(blob, n, kind), THRESH_BOLD_WARN);
+    // The other kind Always and every bit below the two cells set: this one keeps its default.
+    blob[THRESH_ALERTS_OFFSET] = (uint8_t)((THRESH_BOLD_ALWAYS << other_shift) | THRESH_RAIN_REPLACE_BIT | 3);
+    expect_in(tag, "other_no_alias", mode_of(blob, n, kind), THRESH_BOLD_WARN);
+    expect_in(tag, "other_own", mode_of(blob, n, other), THRESH_BOLD_ALWAYS);
+    blob[THRESH_ALERTS_OFFSET] = 0x80;
+    expect_in(tag, "bit7_no_alias", mode_of(blob, n, kind), THRESH_BOLD_WARN);
     memset(blob + THRESH_BOLD_OFFSET, 0xAA, THRESH_ALERTS_OFFSET - THRESH_BOLD_OFFSET);
-    expect("cond_bold.area_no_alias", mode_of(blob, n, THRESH_CONDITION), THRESH_BOLD_WARN);
-    // A pre-alerts blob (every install at upgrade time) has no byte 34: the default.
+    blob[THRESH_ALERTS_OFFSET] = 0;
+    blob[THRESH_BATTERY_OFFSET] = 0xFF;
+    expect_in(tag, "area_no_alias", mode_of(blob, n, kind), THRESH_BOLD_WARN);
     memset(blob, 0xFF, sizeof(blob));
-    expect("cond_bold.pre_alerts_default",
-           mode_of(blob, THRESH_SETTINGS_BYTES_PRE_ALERTS, THRESH_CONDITION), THRESH_BOLD_WARN);
+    expect_in(tag, "pre_alerts_default",
+              mode_of(blob, THRESH_SETTINGS_BYTES_PRE_ALERTS, kind), THRESH_BOLD_WARN);
+}
+
+// The two kinds past the full bold area keep their bold cells in the alerts byte, side by side:
+// the weather condition (kind 20) at bits 3-4, the Plugin value (kind 21) at bits 5-6.
+static void alerts_byte_bold_tests(void) {
+    expect("cond_bold.shift_pinned", THRESH_CONDITION_BOLD_SHIFT, 3);
+    expect("pv_bold.shift_pinned", THRESH_PLUGIN_VALUE_BOLD_SHIFT, 5);
+    expect("pv_bold.kind_pinned", THRESH_PLUGIN_VALUE, 21);
+    alerts_byte_bold_checks("cond_bold", THRESH_CONDITION, THRESH_CONDITION_BOLD_SHIFT,
+                            THRESH_PLUGIN_VALUE, THRESH_PLUGIN_VALUE_BOLD_SHIFT);
+    alerts_byte_bold_checks("pv_bold", THRESH_PLUGIN_VALUE, THRESH_PLUGIN_VALUE_BOLD_SHIFT,
+                            THRESH_CONDITION, THRESH_CONDITION_BOLD_SHIFT);
 }
 
 // The alerts byte [34]: bits 0-1 carry the Rain item's look. A pre-alerts
@@ -482,7 +551,8 @@ static void rain_display_tests(void) {
     // The reserved value 3 reads as the legacy look.
     blob[THRESH_ALERTS_OFFSET] = 3;
     expect("rain.reserved", rain_of(blob, n), THRESH_RAIN_DISPLAY_TEXT);
-    // Bits 2-7 are reserved (DWD warnings later): they never leak into the look.
+    // Bits 2-7 (Replaces the slot, the two bold cells, the reserved bit 7) never leak into
+    // the look.
     blob[THRESH_ALERTS_OFFSET] = (uint8_t)(0xFC | 2);
     expect("rain.reserved_bits_ignored", rain_of(blob, n), THRESH_RAIN_DISPLAY_MINUTES);
     // The byte lives past every bold cell: writing it moves no kind's bold mode.
@@ -815,7 +885,7 @@ int main(void) {
     bold_tests();
     legacy_blob_tests();
     rain_display_tests();
-    condition_bold_tests();
+    alerts_byte_bold_tests();
     bar_of_line_tests();
     warn_look_tests();
     health_value_tests();

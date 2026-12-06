@@ -21,7 +21,10 @@ function resetStore() { for (var k in store) { delete store[k]; } }
 // resendStatus answers at once, as the real one does with no snapshot or an
 // unchanged status category, unless opts.holdResend keeps its callbacks for the
 // test to answer (ackResend/nackResend), and opts.checkForUpdate runs inside the
-// tick's last job. `order` logs every channel event.
+// tick's last job. opts.countdowns gives the scheduler the countdown message, as
+// index.js does: its sends wait for the test to answer (ackCountdowns/nackCountdowns),
+// and setInFlight says how many sends wait for theirs. The notice line's sends wait for theirs
+// too (ackNotice/nackNotice). `order` logs every channel event.
 function makeHarness(opts) {
     opts = opts || {};
     var timers = [];
@@ -31,8 +34,10 @@ function makeHarness(opts) {
         sendClay: [], startFetch: [], resendStatus: [], order: [],
         refreshHolidays: 0, checkForUpdate: 0,
         clearClayCache: 0, clearWeatherCaches: 0,
-        clearNoticeOnWatch: 0
+        clearNoticeOnWatch: 0, noticeSends: [],
+        sendCountdowns: [], clearCountdownCache: 0
     };
+    var inFlight = 0;
     var deps = {
         sendClay: function (onSuccess, onFailure) {
             calls.order.push('clay');
@@ -52,10 +57,22 @@ function makeHarness(opts) {
         },
         clearClayCache: function () { calls.clearClayCache++; },
         clearWeatherCaches: function () { calls.clearWeatherCaches++; },
-        clearNoticeOnWatch: function () { calls.order.push('clear'); calls.clearNoticeOnWatch++; },
+        clearNoticeOnWatch: function (onSuccess, onFailure) {
+            calls.order.push('clear');
+            calls.clearNoticeOnWatch++;
+            calls.noticeSends.push({ onSuccess: onSuccess, onFailure: onFailure });
+        },
         setTimeout: function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; },
         now: function () { return clock.value; }
     };
+    if (opts.countdowns) {
+        deps.sendCountdowns = function (onSuccess, onFailure) {
+            calls.order.push('countdowns');
+            calls.sendCountdowns.push({ onSuccess: onSuccess, onFailure: onFailure });
+        };
+        deps.clearCountdownCache = function () { calls.clearCountdownCache++; };
+        deps.sendsInFlight = function () { return inFlight; };
+    }
     return {
         scheduler: createChannelScheduler(deps),
         calls: calls,
@@ -81,6 +98,35 @@ function makeHarness(opts) {
         nackResend: function () {
             var last = calls.resendStatus[calls.resendStatus.length - 1];
             if (last && last.onFailure) { last.onFailure(); }
+        },
+        ackCountdowns: function () {
+            var last = calls.sendCountdowns[calls.sendCountdowns.length - 1];
+            if (last && last.onSuccess) { last.onSuccess(); }
+        },
+        nackCountdowns: function () {
+            var last = calls.sendCountdowns[calls.sendCountdowns.length - 1];
+            if (last && last.onFailure) { last.onFailure(); }
+        },
+        ackNotice: function () {
+            var last = calls.noticeSends[calls.noticeSends.length - 1];
+            if (last && last.onSuccess) { last.onSuccess(); }
+        },
+        nackNotice: function () {
+            var last = calls.noticeSends[calls.noticeSends.length - 1];
+            if (last && last.onFailure) { last.onFailure(); }
+        },
+        setInFlight: function (n) { inFlight = n; },
+        // Run the queued timers of one delay only (the countdown wait's 2000 ms, the tick's
+        // 60000 ms, a chain's 0 ms), leaving the others queued.
+        flushTimersOf: function (ms) {
+            var due = timers.filter(function (t) { return t.ms === ms; });
+            for (var i = timers.length - 1; i >= 0; i--) {
+                if (timers[i].ms === ms) { timers.splice(i, 1); }
+            }
+            due.forEach(function (t) { t.fn(); });
+        },
+        timersOf: function (ms) {
+            return timers.filter(function (t) { return t.ms === ms; }).length;
         }
     };
 }
@@ -843,3 +889,291 @@ test('a NACKed migration Clay is retried by the next tick, whose ACK commits the
     h.flushTimers();
     assert.equal(h.calls.sendClay.length, 2, 'and nothing more is due');
 });
+
+// ── The countdown alerts' message (docs/adr/0010) ───────────────────────────────────
+
+var COUNTDOWN_WAIT = 2000;
+var TICK = 60 * 1000;
+
+test('countdowns: owed entries wait for the latch, then go once the channel is free', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onCountdownsChanged();
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 0, 'nothing before onReady');
+    h.scheduler.onWatchStatus({ hasConfig: true, hasForecast: true });
+    h.scheduler.onReady({ migrationClayRequired: false });
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 1, 'a moment after the latch');
+    assert.equal(h.calls.sendCountdowns.length, 0, 'not at once');
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.deepEqual(h.calls.order, ['countdowns']);
+    h.ackCountdowns();
+    h.scheduler.start();
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 1, 'sent, so the tick owes them no more');
+});
+
+test('countdowns: reads that land together go in one send', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onReady({ migrationClayRequired: false });
+    h.scheduler.onCountdownsChanged();
+    h.scheduler.onCountdownsChanged();
+    h.scheduler.onCountdownsChanged();
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 1, 'one timer');
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 1);
+});
+
+test('countdowns: they wait out a send on the channel, then the tick sends them', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onReady({ migrationClayRequired: false });
+    h.setInFlight(1);
+    h.scheduler.onCountdownsChanged();
+    for (var i = 0; i < 5; i++) {
+        assert.equal(h.timersOf(COUNTDOWN_WAIT), 1, 'look ' + (i + 1));
+        h.flushTimersOf(COUNTDOWN_WAIT);
+    }
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 0, 'five looks, then they leave it to the tick');
+    assert.equal(h.calls.sendCountdowns.length, 0, 'never beside the busy send');
+    h.setInFlight(0);
+    h.scheduler.start();
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 1, 'the tick arms the wait again');
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 1);
+});
+
+test('countdowns: they go as soon as the channel frees, within the five looks', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onReady({ migrationClayRequired: false });
+    h.setInFlight(1);
+    h.scheduler.onCountdownsChanged();
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 0);
+    h.setInFlight(0);
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 1);
+});
+
+test('countdowns: a NACK owes them to the tick, which backs off while NACKs come in a row', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onReady({ migrationClayRequired: false });
+    h.scheduler.onCountdownsChanged();
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    h.nackCountdowns();
+    h.scheduler.onCountdownsChanged();
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 0, 'a change waits for the tick while the watch refuses');
+    h.scheduler.start();                      // tick 1: after one NACK the resend waits no tick
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 2);
+    h.nackCountdowns();                       // the second NACK in a row: one tick off
+    h.flushTimersOf(TICK);                    // tick 2
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 0, 'tick 2 waits');
+    h.flushTimersOf(TICK);                    // tick 3
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 3);
+    h.ackCountdowns();
+    h.scheduler.onCountdownsChanged();
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 1, 'an ACK ends the backoff');
+});
+
+test('countdowns: a settings save sends them in its chain, after the status and before the fetch', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onReady({ migrationClayRequired: false });
+    h.scheduler.onCountdownsChanged();
+    h.scheduler.onConfigClosed({ forceFetch: true });
+    h.ackClay();
+    h.flushTimersOf(0);                       // the tick before the status re-bake
+    assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns']);
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 1, 'the chain sent what was owed: the wait sends nothing');
+    h.ackCountdowns();
+    assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns', 'fetch']);
+});
+
+test('countdowns: a NACK in a settings save\'s chain still runs the step after it, and the tick resends them', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onReady({ migrationClayRequired: false });
+    h.scheduler.onConfigClosed({ forceFetch: false, clearNotice: true });
+    h.ackClay();
+    h.flushTimersOf(0);
+    h.nackCountdowns();
+    assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns', 'clear']);
+    h.scheduler.start();
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 2);
+});
+
+test('countdowns: a watch with a new store forgets them and is sent them after its settings', function () {
+    resetStore();
+    // The status before the latch, as at a boot.
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onWatchStatus({ hasConfig: false, hasForecast: true });
+    assert.equal(h.calls.clearCountdownCache, 1);
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 0, 'nothing before onReady');
+    h.scheduler.onReady({ migrationClayRequired: false });
+    assert.deepEqual(h.calls.order, ['clay'], 'the settings first');
+    h.setInFlight(1);                         // the settings still wait for their answer
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.equal(h.calls.sendCountdowns.length, 0);
+    h.setInFlight(0);
+    h.ackClay();
+    h.flushTimersOf(COUNTDOWN_WAIT);
+    assert.deepEqual(h.calls.order, ['clay', 'countdowns']);
+    // The status after the latch.
+    var late = makeHarness({ countdowns: true });
+    late.scheduler.onReady({ migrationClayRequired: false });
+    late.scheduler.onWatchStatus({ hasConfig: false, hasForecast: true });
+    assert.equal(late.calls.clearCountdownCache, 1);
+    assert.equal(late.timersOf(COUNTDOWN_WAIT), 1);
+    // A watch that kept its store keeps its entries.
+    var kept = makeHarness({ countdowns: true });
+    kept.scheduler.onReady({ migrationClayRequired: false });
+    kept.scheduler.onWatchStatus({ hasConfig: true, hasForecast: false });
+    assert.equal(kept.calls.clearCountdownCache, 0);
+    assert.equal(kept.timersOf(COUNTDOWN_WAIT), 0);
+});
+
+test('countdowns: without the countdown message nothing is owed, and a save\'s chain skips the step', function () {
+    resetStore();
+    var h = makeHarness();
+    h.scheduler.onReady({ migrationClayRequired: false });
+    h.scheduler.onCountdownsChanged();
+    h.scheduler.onWatchStatus({ hasConfig: false, hasForecast: true });
+    assert.equal(h.timersOf(COUNTDOWN_WAIT), 0);
+    h.ackClay();
+    h.scheduler.onConfigClosed({ forceFetch: true });
+    h.ackClay();
+    h.flushTimersOf(0);
+    assert.deepEqual(h.calls.order, ['clay', 'clay', 'status:config-close', 'fetch']);
+});
+
+// The notice line still due after an OK over the settings page's line (onNoticeAcked) looks at
+// the channel this often while another send waits for its answer.
+var NOTICE_WAIT = 1000;
+
+test('a notice OK\'d over the settings page\'s line: the line still due goes at once while the channel is free', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.scheduler.onNoticeAcked();
+    assert.equal(h.calls.clearNoticeOnWatch, 1, 'no config close to wait for: the page may be left with Back');
+    assert.equal(h.timers.length, 0);
+    assert.deepEqual(h.calls.order, ['clear']);
+});
+
+test('a notice OK\'d over the line waits out a send on the channel, five looks at most, then the tick sends it', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.setInFlight(1);
+    h.scheduler.onNoticeAcked();
+    h.scheduler.onNoticeAcked();
+    for (var i = 0; i < 4; i++) {
+        assert.equal(h.timersOf(NOTICE_WAIT), 1, 'look ' + (i + 1) + ', one wait for every OK');
+        assert.equal(h.calls.clearNoticeOnWatch, 0, 'never beside the busy send');
+        h.flushTimersOf(NOTICE_WAIT);
+    }
+    assert.equal(h.calls.clearNoticeOnWatch, 0, 'nor at the fifth look: owed to the tick');
+    assert.equal(h.timersOf(NOTICE_WAIT), 0);
+    h.scheduler.start();
+    assert.equal(h.timersOf(NOTICE_WAIT), 1, 'the tick looks again, its own Clay send on the channel');
+    h.setInFlight(0);
+    h.flushTimersOf(NOTICE_WAIT);
+    assert.equal(h.calls.clearNoticeOnWatch, 1, 'once the channel is free');
+    h.flushTimersOf(TICK);
+    assert.equal(h.timersOf(NOTICE_WAIT), 0);
+    assert.equal(h.calls.clearNoticeOnWatch, 1, 'sent: no longer owed');
+    h.setInFlight(1);
+    h.scheduler.onNoticeAcked();
+    assert.equal(h.timersOf(NOTICE_WAIT), 1, 'the next OK waits again');
+});
+
+test('a notice line left owed goes at the end of the config close\'s chain, or after its forced fetch at the tick',
+    function () {
+        resetStore();
+        /**
+         * Five looks at a busy channel, which leave the notice line owed.
+         * @param {Object} h The harness.
+         * @returns {void}
+         */
+        function oweNotice(h) {
+            h.setInFlight(1);
+            h.scheduler.onNoticeAcked();
+            for (var i = 0; i < 4; i++) { h.flushTimersOf(NOTICE_WAIT); }
+            assert.equal(h.calls.clearNoticeOnWatch, 0);
+            h.setInFlight(0);
+        }
+        var h = makeHarness({ countdowns: true });
+        oweNotice(h);
+        h.scheduler.onConfigClosed({ forceFetch: false, clearNotice: false });
+        h.ackClay();
+        h.flushTimersOf(0);
+        h.ackCountdowns();
+        assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns', 'clear']);
+        h.scheduler.start();
+        h.flushTimersOf(NOTICE_WAIT);
+        assert.equal(h.calls.clearNoticeOnWatch, 1, 'sent once: no longer owed');
+
+        resetStore();
+        h = makeHarness({ countdowns: true });
+        oweNotice(h);
+        h.scheduler.onConfigClosed({ forceFetch: true, clearNotice: false });
+        h.ackClay();
+        h.flushTimersOf(0);
+        h.ackCountdowns();
+        assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns', 'fetch']);
+        h.scheduler.start();
+        assert.equal(h.calls.clearNoticeOnWatch, 1, 'the tick sends it');
+    });
+
+test('a notice OK\'d over the line goes as soon as the channel frees; without the dep, nothing', function () {
+    resetStore();
+    var h = makeHarness({ countdowns: true });
+    h.setInFlight(1);
+    h.scheduler.onNoticeAcked();
+    assert.equal(h.calls.clearNoticeOnWatch, 0, 'it waits');
+    h.setInFlight(0);
+    h.flushTimersOf(NOTICE_WAIT);
+    assert.equal(h.calls.clearNoticeOnWatch, 1);
+    var bare = createChannelScheduler({ setTimeout: function () { throw new Error('no wait'); },
+        now: function () { return new Date(); } });
+    bare.onNoticeAcked();
+});
+
+test('a notice line the watch NACKed is owed again: the tick sends it, backing off while NACKs come in a row',
+    function () {
+        resetStore();
+        var h = makeHarness({ countdowns: true });
+        h.scheduler.onNoticeAcked();
+        h.nackNotice();
+        assert.equal(h.timersOf(NOTICE_WAIT), 0, 'nothing beside the NACK');
+        h.scheduler.start();
+        assert.equal(h.calls.clearNoticeOnWatch, 2, 'the tick sends it again');
+        h.nackNotice();
+        h.flushTimersOf(TICK);
+        assert.equal(h.calls.clearNoticeOnWatch, 2, 'two NACKs in a row: a tick waits');
+        h.flushTimersOf(TICK);
+        assert.equal(h.calls.clearNoticeOnWatch, 3, 'then the tick sends it');
+        h.ackNotice();
+        h.flushTimersOf(TICK);
+        h.flushTimersOf(TICK);
+        assert.equal(h.calls.clearNoticeOnWatch, 3, 'ACKed: no longer owed');
+        h.scheduler.onNoticeAcked();
+        h.nackNotice();
+        h.flushTimersOf(TICK);
+        assert.equal(h.calls.clearNoticeOnWatch, 5, 'the ACK ended the backoff: the next OK\'s line goes at the next tick');
+
+        resetStore();
+        h = makeHarness({ countdowns: true });
+        h.scheduler.onConfigClosed({ forceFetch: false, clearNotice: true });
+        h.ackClay();
+        h.flushTimersOf(0);
+        h.ackCountdowns();
+        assert.deepEqual(h.calls.order, ['clay', 'status:config-close', 'countdowns', 'clear']);
+        h.nackNotice();
+        h.scheduler.start();
+        assert.equal(h.calls.clearNoticeOnWatch, 2, 'the config close\'s chain\'s too');
+    });

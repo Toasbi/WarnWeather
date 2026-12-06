@@ -59,6 +59,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // file in the page, and required first by the Node tests. No local re-implementation.
   var intToHex = PConf.color.intToHex;
   var eachItem = PConf.schemaWalk.eachItem;
+  // A tab's sections with each dialog with an argument once per argument (schema-walk.js).
+  var sectionsOf = PConf.schemaWalk.sectionsOf;
 
   /**
    * One register/get pair backed by a private map — the shape every extension
@@ -93,9 +95,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // --- defaults-resolver registry --- a keyed item opts into a platform-aware default
   // by name (item.defaultFrom.resolver: id), resolved at hydrate + snap time. Separate
   // from optionsResolvers because a defaults resolver returns a single value, not a list.
-  // fn(env, args) -> defaultValue; see resolveDefaultFrom below. defaultFrom.sticky:
-  // false keeps a value equal to that default OUT of the save blob (serialize), so the
-  // key stays absent and resolves per watch again instead of freezing the saving one's.
+  // fn(env, args) -> defaultValue; see resolveDefaultFrom below. An item's `sticky: false`
+  // keeps a value equal to its default OUT of the save blob (serialize), so the key stays
+  // absent and resolves per watch again instead of freezing the saving one's.
   PConf.defaultsResolvers = makeRegistry();
 
   // --- recommend-resolver registry --- a select item flags its "best for you" option by name
@@ -121,11 +123,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   // --- badge-resolver registry --- a row with an edit-sheet trigger opts into a state badge
   // (item.editBadgeFrom: {resolver, args}); fn(S, env, args) returns null (no badge) or
-  // {label?, ariaNote?, chip?, dots: [{color, ring?}]} — an app-neutral colour preview that
+  // {label?, ariaNote?, chip?, dots: [{color, ring?}], waits?} — an app-neutral colour preview that
   // LEADS the control: `chip` is ONE colour printed the way a colour sheet prints it (a
   // swatch and its '#RRGGBB', html.js swatchReadout), `dots` are small outlined (`ring`) or
   // filled pips for a row that previews SEVERAL colours at once; `label` is the trigger
   // button's text and `ariaNote` a parenthesised state word appended to its aria-label.
+  // `waits` turns the trigger into a spinner that can't be pressed while what the sheet needs
+  // loads, the text its accessible name (editPenHtml).
   // The library prints what it is given and knows nothing of what the colours mean — a
   // resolver picks chip or dots by how many colours the row owns, not by what they are.
   // Read at render time like the sheet resolver, and only consulted when a sheet
@@ -196,8 +200,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // --- onChange registry --- a schema item opts into a post-change side effect by
   // name (item.onChange: id, or a list of ids run in order) without the engine knowing
   // what that side effect is.
-  // fn(S, oldValue, newValue, env) runs synchronously, right after the click handler
-  // sets the new value and before the next render(). env is the platform env (INJECTED_ENV).
+  // fn(S, oldValue, newValue, env, key, args) runs synchronously, right after the click
+  // handler sets the new value and before the next render(). env is the platform env
+  // (INJECTED_ENV), key the item's messageKey and args its onChangeArgs ({} for none), which
+  // tell a hook shared by many rows which one changed (a slot's dialog names its slot).
   PConf.onChange = makeRegistry();
 
   // --- check-writer registry --- a `checklist` grid names the writer of its lists
@@ -209,6 +215,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   // --- hook registry ---
   var loadFns = [], submitFns = [], readyFns = [], renderFns = [], normalizeFns = [], revertFns = [], backFns = [];
+  var dialogTopFns = [], tabDotFns = [];
   PConf.hooks = {
     onLoad: function (fn) { loadFns.push(fn); },
     onSubmit: function (fn) { submitFns.push(fn); },
@@ -217,11 +224,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // into the visible form or save-and-close.
     onReady: function (fn) { readyFns.push(fn); },
     // onRender runs at the top of every render(), before anything reads the settings, with
-    // {S, env, tab, pane, dialog}: the tab on screen, its shown pane's id (null without panes)
-    // and the root of the dialogs open (null for none). Every way to a tab, a pane or a dialog
+    // {S, env, tab, pane, dialog, expanded}: the tab on screen, its shown pane's id (null without
+    // panes), the root of the dialogs open (null for none) and the key of the list, date or
+    // palette open in the dialog (null for none). Every way to a tab, a pane, a dialog or a list
     // ends in a render(), so a page module that holds some settings elsewhere while one shows
     // (graph-styles-page.js: a graph style's values in the flat keys while its dialog is open)
-    // moves them here, for every path at once.
+    // moves them here, for every path at once; and one whose list hands a pick on to the next
+    // (plugin-value-page.js: Add value's plugin) lets go of it once neither is open.
     onRender: function (fn) { renderFns.push(fn); },
     // onNormalize: fn(state, env) returns the settings as Save stores them: the state itself
     // when nothing is held elsewhere, else a copy (never the state changed). Save and Revert
@@ -236,12 +245,43 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // before the page answers it. A page module whose overlay stands for the page answers it
     // itself and returns true (setup opened by itself: its first step leaves the page).
     onBack: function (fn) { backFns.push(fn); },
+    // onDialogTop: fn({S, env, dialog}) returns HTML for the top of the open dialog (its sheetId),
+    // under its pinned block and above its intro, '' for none: what a page module says about what
+    // the dialog sets (warnings-panel.js: a warning its fix opens the dialog for). Read at every
+    // render. TRUST BOUNDARY: printed unescaped, like a block's HTML, so only page code registers.
+    onDialogTop: function (fn) { dialogTopFns.push(fn); },
+    // onTabDots: fn({S, env, tabOf}) returns {<tab id>: note} for the tabs a page module marks
+    // beside the attention rows' (PConf.attentionResolvers): the same dot, its note in the tab's
+    // aria-label, never the Save button's confirm dialog. tabOf(sheetId) names the tab whose
+    // sections hold a dialog. Read at every render.
+    onTabDots: function (fn) { tabDotFns.push(fn); },
     runLoad: function (ctx) { loadFns.forEach(function (fn) { fn(ctx); }); },
     runSubmit: function (ctx) { submitFns.forEach(function (fn) { fn(ctx); }); },
     runReady: function (ctx) { readyFns.forEach(function (fn) { fn(ctx); }); },
     runRender: function (ctx) { renderFns.forEach(function (fn) { fn(ctx); }); },
     runRevert: function (ctx) { revertFns.forEach(function (fn) { fn(ctx); }); },
     runBack: function () { return backFns.some(function (fn) { return fn() === true; }); },
+    /**
+     * @param {{S: Object, env: Object, dialog: string}} ctx The settings, the env and the open dialog's id.
+     * @returns {string} The HTML every onDialogTop hook gives for the dialog's top, in order; '' for none.
+     */
+    runDialogTop: function (ctx) { return dialogTopFns.map(function (fn) { return fn(ctx) || ''; }).join(''); },
+    /**
+     * The tabs marked, the first note given for each.
+     * @param {{S: Object, env: Object, tabOf: function(string): ?string}} ctx The settings, the env and
+     *   the tab whose sections hold a dialog.
+     * @returns {Object<string, string>} {<tab id>: note}.
+     */
+    runTabDots: function (ctx) {
+      var out = {};
+      tabDotFns.forEach(function (fn) {
+        var marks = fn(ctx) || {};
+        Object.keys(marks).forEach(function (tab) {
+          if (marks[tab] && !Object.prototype.hasOwnProperty.call(out, tab)) { out[tab] = String(marks[tab]); }
+        });
+      });
+      return out;
+    },
     runNormalize: function (state, env) {
       return normalizeFns.reduce(function (s, fn) { return fn(s, env) || s; }, state);
     }
@@ -268,7 +308,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * A schema item's default in the shape the page holds it in S: resolveDefaultFrom
    * (env-aware), with a number color default as '#RRGGBB'. hydrate seeds S with it,
-   * serialize compares a non-sticky defaultFrom value against it, and boot hands it to
+   * serialize compares a non-sticky item's value against it, and boot hands it to
    * reset-style actions (defaultAsStored) — one shape, so the three always agree.
    * @param {Object} item Schema item.
    * @param {Object} [env] Platform env, passed to any defaultFrom resolver.
@@ -354,6 +394,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * Run an item's onChange hooks (onChangeHooks) for a change of its value.
+   * @param {Object} item Schema item.
+   * @param {Object} S Settings state the value changed in.
+   * @param {*} oldV The value before. @param {*} newV The value now.
+   * @param {Object} env Platform env.
+   * @returns {void}
+   */
+  function runOnChange(item, S, oldV, newV, env) {
+    var args = (item && item.onChangeArgs) || {};
+    onChangeHooks(item).forEach(function (fn) { fn(S, oldV, newV, env, item.messageKey, args); });
+  }
+
+  /**
    * Whether the page puts its info texts (row hints, card and dialog intros) behind small
    * '?' buttons instead of in view. The schema names the setting that picks it
    * (schema.infoIconsKey, a page-only toggle); without one, or with it off, every info
@@ -368,12 +421,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * Flatten settings state into the messageKey->value blob sent back to the
-   * watch. staticText items (no real value) are skipped, and so is a
-   * `defaultFrom: {sticky: false}` item whose value equals its default resolved
-   * for THIS env: hydrate put that default into S, so writing it back would store
+   * watch. staticText items (no real value) are skipped, and so is a `sticky: false`
+   * item whose value equals its default (resolved for THIS env, where it has a
+   * defaultFrom): hydrate put that default into S, so writing it back would store
    * the saving watch's default as though it were a pick, and the host that saves
-   * the blob wholesale would then serve it to every watch. Left absent, the key
-   * resolves per watch again; a value that differs is a pick and is kept.
+   * the blob wholesale would then serve it to every watch (or a default as a key per
+   * slot no slot needs). Left absent, the key resolves per watch again; a value that
+   * differs is a pick and is kept.
    *
    * @param {Object} schema Config schema.
    * @param {Object} S Settings state.
@@ -384,8 +438,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var out = {};
     eachItem(schema, function (it) {
       if (!it.messageKey || it.type === 'staticText' || it.uiOnly) { return; }
-      if (it.defaultFrom && it.defaultFrom.sticky === false
-          && S[it.messageKey] === storedDefault(it, env)) { return; }
+      if (it.sticky === false && S[it.messageKey] === storedDefault(it, env)) { return; }
       out[it.messageKey] = S[it.messageKey];
     });
     return out;
@@ -566,17 +619,28 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // `pictures` — option value -> picture markup (resolvePictures, item.pictureFrom), or
   // null: an option with a picture draws it at its start, so a sheet of graphs shows each
   // one as it draws (the graph styles' pickers). The picture is decoration; the name says it.
+  // A glyph picture (pictureFrom.glyph: an icon or two, the Plugin value's Icon row) is small
+  // and unframed, and an option without one keeps its room, so the names line up.
+  // A select of pictures in a grid (item.pickGrid: the Plugin value's Icon row) draws each option
+  // as a tile, its picture over its name, the tiles of each group in a grid under its header, and
+  // the group's note (its header's meta.desc) under them.
   function renderSelectOptions(item, value, query, recommended, off, pictures) {
-    var q = String(query || '').toLowerCase(), h = '', i, o, lo, vo, meta, gated, classes, labelCell, rec, recLead, shown = 0;
-    var offVals = off || [], pic;
+    var q = String(query || '').toLowerCase(), h = '', i, o, lo, vo, meta, gated, act, classes, labelCell, rec, recLead, shown = 0;
+    var offVals = off || [], pic, glyph = Boolean(pictures && item.pictureFrom && item.pictureFrom.glyph);
+    var grid = Boolean(item.pickGrid), gridOpen = false, gridNote = '';
     for (i = 0; i < item.options.length; i++) {
       o = item.options[i];
       lo = o[0].toLowerCase(); vo = o[1].toLowerCase();
-      if (q && lo.indexOf(q) === -1 && vo.indexOf(q) === -1) { continue; }
+      // A query finds an option by its name or its value (a country by its code), or by its name
+      // alone where the values mean nothing to the user (item.searchNames: a plugin's uuid, which
+      // nearly any letter from a to f would find).
+      if (q && lo.indexOf(q) === -1 && (item.searchNames || vo.indexOf(q) === -1)) { continue; }
       meta = o[2] || {};
       if (meta.groupHeader) {
         if (q) { continue; }
+        if (gridOpen) { h += gridEnd(gridNote); gridOpen = false; }
         h += '<div class="ssel-group" role="presentation"><span>' + esc(o[0]) + '</span></div>';
+        gridNote = grid && meta.desc ? meta.desc : '';
         shown++;
         continue;
       }
@@ -598,28 +662,55 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           + '<span class="ssel-opt-desc">' + (recLead ? '<b class="ssel-rec">Recommended</b> · ' : '')
           + esc(meta.desc) + '</span></span>'
         : '<span>' + esc(o[0]) + rec + '</span>';
-      // A non-header disabled option — per-option meta.disabled (a provider-gated
-      // slot item, e.g. "Pollen (DWD)" under another provider) or an
+      // A non-header disabled option — per-option meta.disabled (e.g. a weather provider
+      // whose key is not stored, in a value's source list) or an
       // optionDisabledWhen gate resolved by the caller — stays visible but inert:
       // no data-select-pick, so the delegated pick handler can never match, plus
       // the disabled attribute against taps/keyboard. Muted inline — .ssel-opt
       // has no [disabled] rule of its own — mirroring .seg button[disabled].
-      // meta.next names a select to pick next: in a dialog the option stores nothing and opens
-      // that select's list instead (a value, then its provider: the dialog's pick handler).
+      // meta.next names a select to pick next: in a dialog the option opens that select's list
+      // instead (a value, then its provider: the dialog's pick handler), and stores nothing, or
+      // with meta.keep its own value first (a plugin, then which of its values to add, whose
+      // list the plugin stored makes). meta.sheet names a dialog the pick opens over the one
+      // open, its value stored first (a plugin, then its values' dialog), unless that dialog is
+      // the one open: there the pick only closes the list. From a tab's list, the pick opens that
+      // dialog over the tab (a plugin countdown added, then its dialog). With meta.replace, the
+      // id of an open dialog, the pick's dialog opens in that one's place (replaceDialog: an app
+      // picked in a Plugin value slot's list, then the dialog of the app's own slot).
       gated = meta.disabled || offVals.indexOf(o[1]) !== -1;
-      pic = pictures && pictures[o[1]] ? '<span class="ssel-pic" aria-hidden="true">' + pictures[o[1]] + '</span>' : '';
-      if (pic) { classes += ' has-pic'; }
-      h += '<button type="button" class="' + classes + '" role="option" aria-selected="'
-        + (value === o[1] ? 'true' : 'false') + '"'
+      act = ' role="option" aria-selected="' + (value === o[1] ? 'true' : 'false') + '"'
         + (gated
           ? ' disabled aria-disabled="true" style="opacity:.38;cursor:not-allowed"'
           : ' data-select-pick="' + esc(o[1]) + '" data-k="' + esc(item.messageKey) + '"'
-            + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' : ''))
-        + '>' + pic + labelCell
-        + (value === o[1] ? '<span class="ssel-chk">&#10003;</span>' : '') + '</button>';
+            + (meta.next ? ' data-select-next="' + esc(meta.next) + '"' + (meta.keep ? ' data-select-keep="1"' : '') : '')
+            + (meta.sheet ? ' data-select-sheet="' + esc(meta.sheet) + '"'
+              + (meta.replace ? ' data-select-replace="' + esc(meta.replace) + '"' : '') : ''));
       shown++;
+      if (grid) {
+        if (!gridOpen) { h += '<div class="ssel-grid" role="presentation">'; gridOpen = true; }
+        h += '<button type="button" class="ssel-opt ssel-tile' + (value === o[1] ? ' on' : '') + '"' + act + '>'
+          + '<span class="ssel-tile-pic" aria-hidden="true">' + (pictures ? pictures[o[1]] : '') + '</span>'
+          + '<span class="ssel-tile-name">' + esc(o[0]) + '</span></button>';
+        continue;
+      }
+      pic = pictures && (pictures[o[1]] || glyph) ? '<span class="ssel-pic' + (glyph ? ' glyph' : '')
+        + '" aria-hidden="true">' + pictures[o[1]] + '</span>' : '';
+      if (pic) { classes += ' has-pic'; }
+      h += '<button type="button" class="' + classes + '"' + act + '>' + pic + labelCell
+        + (value === o[1] ? '<span class="ssel-chk">&#10003;</span>' : '') + '</button>';
     }
+    if (gridOpen) { h += gridEnd(gridNote); }
     return shown ? h : '<div class="ssel-none">No matches</div>';
+  }
+
+  /**
+   * The end of a group's tiles in a select drawn as a grid (renderSelectOptions, item.pickGrid):
+   * the grid's close, then the group's note under it.
+   * @param {string} note The group's note (its header's meta.desc), or '' for none.
+   * @returns {string} HTML.
+   */
+  function gridEnd(note) {
+    return '</div>' + (note ? '<div class="ssel-grid-note">' + esc(note) + '</div>' : '');
   }
   // Current option's display label for the collapsed trigger; falls back to the raw value.
   // Honors an optional meta.short (o[2].short) so a long full name (shown in the bottom sheet)
@@ -724,7 +815,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @returns {(string|undefined)} Hint HTML, or undefined.
    */
   function staticHintOf(item, value) {
-    return item.hintByValue ? (item.hintByValue[value] || item.hint) : item.hint;
+    // Its own entries only: a stored value named like an Object member ('constructor') has none.
+    var own = item.hintByValue && Object.prototype.hasOwnProperty.call(item.hintByValue, value);
+    return own ? (item.hintByValue[value] || item.hint) : item.hint;
   }
 
   /**
@@ -794,10 +887,39 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var out = {}, i, v;
     for (i = 0; i < item.options.length; i++) {
       v = item.options[i][1];
-      out[v] = String(fn(S, env, Object.assign({ messageKey: item.messageKey, value: v }, spec.args || {}),
-        userData || {}) || '');
+      out[v] = pictureBy(fn, item, S, env, userData, v);
     }
     return out;
+  }
+
+  /**
+   * One option's picture (item.pictureFrom): the picture resolver's markup for its value.
+   * @param {Function} fn The picture resolver.
+   * @param {Object} item Radio or select item.
+   * @param {Object} S Live settings state.
+   * @param {Object} env Platform env.
+   * @param {Object} userData Page userData.
+   * @param {*} value The option's value.
+   * @returns {string} Its markup, '' for none.
+   */
+  function pictureBy(fn, item, S, env, userData, value) {
+    return String(fn(S, env, Object.assign({ messageKey: item.messageKey, value: value }, item.pictureFrom.args || {}),
+      userData || {}) || '');
+  }
+
+  /**
+   * The picture a select of small pictures (pictureFrom.glyph: the Plugin value's Icon row)
+   * shows on its trigger, before the name of the option it shows.
+   * @param {Object} item Select item, its options resolved (resolveRowItem).
+   * @param {Object} S Live settings state.
+   * @param {Object} env Platform env.
+   * @param {Object} userData Page userData.
+   * @param {*} value The value the row shows.
+   * @returns {string} The picture's markup, '' for none (or while its resolver is unregistered).
+   */
+  function triggerPicture(item, S, env, userData, value) {
+    var fn = PConf.pictureResolvers.get(item.pictureFrom.resolver);
+    return fn ? pictureBy(fn, item, S, env, userData, value) : '';
   }
 
   /**
@@ -883,7 +1005,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     for (ti = 0; ti < tabs.length; ti++) {
       tab = tabs[ti];
       if ((tabId && tab.id !== tabId) || !PConf.showWhen.isVisible(tab, cx.evalCtx)) { continue; }
-      secs = tab.sections || [];
+      secs = sectionsOf(tab);
       for (si = 0; si < secs.length; si++) {
         sec = secs[si];
         if (sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx)) { continue; }
@@ -923,15 +1045,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + '</div></div>';
   }
 
-  // Rotate-ccw glyph for a label's reset-to-defaults button (item.labelAction).
-  var RESET_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"'
-    + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-    + '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
-
   /**
-   * The small icon button beside a label or sub-header (item.labelAction:
-   * {action, arg, label}), dispatching through the shared [data-action] path —
-   * e.g. the threshold group's reset-to-defaults. '' when the item has none.
+   * The action of a label or a head (item.labelAction: {action, arg, label, text}), dispatching
+   * through the shared [data-action] path, e.g. the threshold group's reset-to-defaults: a dim,
+   * underlined line of text, its `text` ("Reset" without one), at the right of a card's head, a
+   * group's sub-header or a dialog's title line, after a row's label. Its `label` names it for a
+   * screen reader. '' when the item has none.
    * @param {Object} item Schema item.
    * @returns {string} Button HTML, or ''.
    */
@@ -939,7 +1058,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (!item.labelAction) { return ''; }
     return '<button type="button" class="lbl-act" data-action="' + esc(item.labelAction.action)
       + '" data-action-arg="' + esc(item.labelAction.arg == null ? '' : item.labelAction.arg)
-      + '" aria-label="' + esc(item.labelAction.label || 'Reset') + '">' + RESET_SVG + '</button>';
+      + '" aria-label="' + esc(item.labelAction.label || 'Reset') + '">' + esc(item.labelAction.text || 'Reset')
+      + '</button>';
   }
 
   /**
@@ -990,10 +1110,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * A `subheader` item: an in-body group header (the .subhdr the grouped cards
    * already use) that can host the group's master toggle and a labelAction. It
-   * lets ONE section hold more than one group — the threshold sheets keep a
-   * slot-level Bold row outside the threshold group, so the group needs a header
-   * of its own and the master switch belongs on it rather than in the sheet's
-   * title row.
+   * lets ONE section hold more than one group — a slot dialog keeps its slot-level
+   * rows outside the threshold group, so the group needs a header of its own and
+   * the master switch belongs on it rather than in the sheet's title row.
    *
    * The hosted toggle keeps its normal place in sec.items (hydrate, serialize,
    * findItem and its onChange hook all still see it); only its row is suppressed
@@ -1035,6 +1154,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * aria-label ("Edit settings for the … value"), so the announced text tracks the
    * visible button without repeating it, and the badge's optional `ariaNote` is
    * appended in parentheses so a state the swatch shows visually is also announced.
+   * While the badge says the sheet `waits` (what it waits for, the button's accessible name),
+   * a spinner stands in the button's place that can't be pressed (ui.js waitButton), until a
+   * render finds the sheet ready.
    *
    * @param {Object} item Schema item (for the aria label).
    * @param {{editSheet: ?string, editBadge: ?Object}} view Render view state.
@@ -1044,6 +1166,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (!view.editSheet) { return ''; }
     var badge = view.editBadge;
     var label = (badge && badge.label) || 'Edit';
+    if (badge && badge.waits) { return ui.waitButton(String(badge.waits)); }
     return ui.editButton(label, { 'data-edit-sheet': view.editSheet, 'aria-label': label + ' settings for the '
       + String(item.label || 'selected') + ' value' + ((badge && badge.ariaNote) ? ' (' + String(badge.ariaNote) + ')' : '') });
   }
@@ -1051,10 +1174,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * The badge's state preview — badge.chip first when the row previews ONE colour (the
    * full swatch+hex readout a colour sheet prints, built by html.js swatchReadout so the
-   * row and the sheet cannot drift), then a bold "B" when badge.bold is set (the slot's
-   * value renders always-bold on the watch), then one dot per entry in badge.dots,
-   * outlined when the entry sets `ring` and filled otherwise — or '' when the row has
-   * none of the three.
+   * row and the sheet cannot drift), then one dot per entry in badge.dots, outlined when
+   * the entry sets `ring` and filled otherwise — or '' when the row has neither.
    * It sits BEFORE the control as a passive preview, not inside the edit button:
    * carried inside, the swatches widened the button by ~29px exactly on the rows that
    * had them, so the Edit buttons could never line up down the right edge. Out here
@@ -1069,12 +1190,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function editSwatchHtml(view) {
     var badge = view.editBadge;
     var dots = (badge && badge.dots) || [];
-    var bold = Boolean(badge && badge.bold);
     var chip = (badge && badge.chip) ? String(badge.chip) : '';
-    if (!view.editSheet || (!dots.length && !bold && !chip)) { return ''; }
+    if (!view.editSheet || (!dots.length && !chip)) { return ''; }
     var h = '<span class="thr-swatch" aria-hidden="true">', i;
     if (chip) { h += swatchReadout(chip); }
-    if (bold) { h += '<span class="pen-b">B</span>'; }
     for (i = 0; i < dots.length; i++) {
       h += '<span class="pen-dot ' + (dots[i].ring ? 'ring' : 'fill')
         + '" style="--th-c:' + esc(String(dots[i].color)) + '"></span>';
@@ -1089,14 +1208,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * surface renders; both use the same id.
    *
    * @param {Object} item Schema item (select or searchSelect).
-   * @param {{value: *, openSelect: ?string, openPick: ?string}} view Render view state.
+   * @param {{value: *, openSelect: ?string, openPick: ?string, picture: ?string}} view Render view
+   *   state; picture, the shown option's picture for a select of small pictures (triggerPicture).
    * @returns {string} Trigger button HTML.
    */
   function renderSelectTrigger(item, view) {
     var label = currentLabel(item, view.value);
     var open = view.openSelect === item.messageKey || view.openPick === item.messageKey;
     return ui.dropdown(label, { 'data-select': item.messageKey, 'aria-label': selectTriggerAria(item, label),
-      'aria-haspopup': 'listbox', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'ssel-list-' + item.messageKey });
+      'aria-haspopup': 'listbox', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'ssel-list-' + item.messageKey },
+      view.picture);
   }
 
   /**
@@ -1165,9 +1286,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * The item whose list or wheels a dialog's open key raises over it (renderPickSheet): a
-   * select or a date its showWhen shows and its disabledWhen leaves live. A select with no row
-   * of its own qualifies all the same (a list's next one, meta.next; the Weather dialog's Other
-   * sources rows).
+   * select, a searchSelect or a date its showWhen shows and its disabledWhen leaves live. A
+   * select with no row of its own qualifies all the same (a list's next one, meta.next; the
+   * Weather dialog's Other sources rows; a Plugin value slot's Add value).
    *
    * @param {Object} schema Config schema.
    * @param {?string} key The dialog's open key.
@@ -1176,8 +1297,32 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    */
   function pickSheetItem(schema, key, ctx) {
     var found = key ? findShownItem(schema, key, ctx) : null;
-    return found && (found.type === 'date' || found.type === 'select')
+    return found && (found.type === 'date' || found.type === 'select' || found.type === 'searchSelect')
       && PConf.showWhen.isVisible(found, ctx) && !isMuted(found, ctx) ? found : null;
+  }
+
+  /**
+   * What a list shows above its options, on a tab's sheet (renderSelectModal) and over a dialog
+   * (renderPickSheet) alike: item.sheetLead, one plain line under the title that says what the
+   * picker does (New graph: what a template is), then a searchSelect's search box, which
+   * filters the list as it is typed in (wireModal's input listener: the list's data-ssel-list).
+   * The spacing is each wrapper's padding: a margin on the input exposed the dialog's own box in
+   * the strips beside and under it, and a tap there targets the <dialog>, which the click
+   * handler reads as a ::backdrop tap and closes the sheet (dropping the query). No sheet child
+   * may carry an outer margin.
+   *
+   * @param {Object} item The list's item.
+   * @param {string} listId The list's id, which the search box controls.
+   * @param {?string} query What the search box holds.
+   * @returns {string} HTML ('' for neither).
+   */
+  function listTop(item, listId, query) {
+    var key = esc(item.messageKey);
+    return (item.sheetLead ? '<div class="ssel-lead">' + esc(String(item.sheetLead)) + '</div>' : '')
+      + (item.type === 'searchSelect'
+        ? '<div class="ssel-search-wrap"><input type="text" class="ssel-search" data-select-search="'
+          + key + '" aria-controls="' + listId + '" placeholder="Search…" value="' + esc(query || '') + '"></div>'
+        : '');
   }
 
   /**
@@ -1204,26 +1349,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // item.sheetTitle names the picker where the row's label alone would not: a slot row
     // reads "Middle slot" under its bar's card, and its picker also opens from a preview.
     var title = esc(pickerTitle(item, cx));
-    // The search box sits in a wrapper that owns the spacing as PADDING. A margin on the
-    // input itself exposed the dialog's own box in the strips beside/under it, and a tap
-    // there targets the <dialog> — which the click handler reads as a ::backdrop tap and
-    // closes the sheet (dropping the query). No sheet child may carry an outer margin.
-    var search = item.type === 'searchSelect'
-      ? '<div class="ssel-search-wrap"><input type="text" class="ssel-search" data-select-search="'
-        + key + '" aria-controls="' + listId + '" placeholder="Search…" value="'
-        + esc(cx.selectQuery || '') + '"></div>'
-      : '';
-    // item.sheetLead: one plain line under the title that says what the picker does (New
-    // graph: what a template is). Padding only, like the search box's wrapper above.
-    var lead = item.sheetLead ? '<div class="ssel-lead">' + esc(String(item.sheetLead)) + '</div>' : '';
     // Inner content only — the host <dialog id="modal"> is the sheet, and its ::backdrop
     // replaces the old dim overlay. The dialog carries role/modal semantics natively;
     // boot() copies titleId onto the dialog's aria-labelledby when it opens.
     return sheetHeader(titleId, title)
-      + lead
-      + search
-      + '<div id="' + listId + '" class="ssel-list" role="listbox" aria-label="' + title
-      + ' options" data-ssel-list="' + key + '">'
+      + listTop(item, listId, cx.selectQuery)
+      + '<div id="' + listId + '" class="ssel-list' + (item.pickGrid ? ' ssel-gridlist' : '')
+      + '" role="listbox" aria-label="' + title + ' options" data-ssel-list="' + key + '">'
       + renderSelectOptions(item, value, cx.selectQuery, resolveRecommended(item, cx.S, cx.ENV),
           disabledOptionValues(item, cx.evalCtx), resolvePictures(item, cx.S, cx.ENV, cx.USERDATA)) + '</div>';
   }
@@ -1240,31 +1372,36 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The option list of a `select` row in a dialog, in the sheet that rises over the dialog
-   * (renderPickSheet). The rows are the select modal's own (renderSelectOptions: .on with a
-   * check, the recommended marker, gated options inert), under the id the trigger's
-   * aria-controls already names. The class is isel-list, never ssel-list: render(),
-   * fitSelectPeek and the swipe handler all query .ssel-list for the dialog's own scroll
-   * container.
+   * The option list of a `select` or `searchSelect` in a dialog, in the sheet that rises over
+   * the dialog (renderPickSheet). The rows are the select modal's own (renderSelectOptions: .on
+   * with a check, the recommended marker, gated options inert), under the id the trigger's
+   * aria-controls already names, a searchSelect's filtered by its search box (its data-ssel-list,
+   * which wireModal's input listener draws again as it is typed in). The class is isel-list,
+   * never ssel-list: render(), fitSelectPeek and the swipe handler all query .ssel-list for the
+   * dialog's own scroll container.
    *
    * @param {Object} item The row's item with its options materialized (resolveRowItem).
    * @param {*} value The value the row shows.
-   * @param {{S: Object, ENV: Object, evalCtx: Object}} cx Render context.
+   * @param {{S: Object, ENV: Object, evalCtx: Object, selectQuery: ?string}} cx Render context.
    * @param {string} titleHtml The sheet's escaped title, for the list's aria-label.
    * @returns {string} The list HTML.
    */
   function renderPickList(item, value, cx, titleHtml) {
-    return '<div id="ssel-list-' + esc(item.messageKey) + '" class="isel-list" role="listbox" aria-label="'
-      + titleHtml + ' options">'
-      + renderSelectOptions(item, value, '', resolveRecommended(item, cx.S, cx.ENV),
-          disabledOptionValues(item, cx.evalCtx), resolvePictures(item, cx.S, cx.ENV, cx.USERDATA))
+    var key = esc(item.messageKey), search = item.type === 'searchSelect';
+    return '<div id="ssel-list-' + key + '" class="isel-list' + (item.pickGrid ? ' ssel-gridlist' : '')
+      + '" role="listbox" aria-label="'
+      + titleHtml + ' options"' + (search ? ' data-ssel-list="' + key + '"' : '') + '>'
+      + renderSelectOptions(item, value, search ? cx.selectQuery : '',
+          resolveRecommended(item, cx.S, cx.ENV), disabledOptionValues(item, cx.evalCtx),
+          resolvePictures(item, cx.S, cx.ENV, cx.USERDATA))
       + '</div>';
   }
 
   /**
    * The list of a select opened in a dialog: a sheet that rises from the bottom over the
-   * dialog, as a select opens on a tab (renderSelectModal: its title, its ×, its option rows;
-   * renderPickList). A list opened in place under its row pushed the rest of the dialog away
+   * dialog, as a select opens on a tab (renderSelectModal: its title, its ×, its lead and a
+   * searchSelect's search box, listTop; its option rows, renderPickList). A list opened in
+   * place under its row pushed the rest of the dialog away
    * (the owner's, 2026-11-14 for a status bar's slots, 2026-11-23 for every dialog). Its state
    * is the dialog's open key (cx.openPick), with the picks, Escape and focus that key
    * drives. A tap on the dim layer or the × closes it (data-psheet-close). A date in a dialog
@@ -1285,7 +1422,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     }
     var item = resolveRowItem(found, { value: cx.S[found.messageKey] }, cx);
     var title = esc(pickerTitle(item, cx));
-    return pickSheet(titleId, title, renderPickList(item, cx.S[item.messageKey], cx, title));
+    return pickSheet(titleId, title, listTop(item, 'ssel-list-' + esc(item.messageKey), cx.selectQuery)
+      + renderPickList(item, cx.S[item.messageKey], cx, title));
   }
 
   /**
@@ -1307,8 +1445,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * The open dialog: a sheetOnly section rendered full-screen into the shared <dialog> —
-   * the dialog header (× or ‹, the kicker cx.editKicker, the section title with its '?'
-   * and reset, Done), the section's pinBlock, its intro while open, then its cards
+   * the dialog header (× or ‹, the kicker: the section's kickerBy answer, else cx.editKicker;
+   * the section title with its '?' and reset, Done), the section's pinBlock, what a page module
+   * says at its top (PConf.hooks.onDialogTop), its intro while
+   * open (dialogIntro: its introBy answer, else its intro), then its cards
    * (buildCards, untitled first card) through the same item renderer the tab body uses,
    * so showWhen/joins/hints and the color-palette state all behave identically.
    * '' when nothing is open, the sheetId is unknown, or the section is gated off.
@@ -1330,12 +1470,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx)) { return ''; }
     var cards = buildCards(sec, cx, 'dlg:' + cx.openEdit, true);
     var body = cards.map(function (c) { return c.html; }).join('');
-    if (!body && !sec.intro) { return ''; }
+    var intro = dialogIntro(sec, cx);
+    if (!body && !intro) { return ''; }
     var titleId = 'esheet-ttl-' + esc(String(cx.openEdit));
     // The dialog's intro is its info text: under the header, or behind the '?' beside the
     // title while the page's '?' buttons are on.
-    var introId = sec.intro && cx.infoIcons ? 'd:' + cx.openEdit : null;
-    var introOpen = Boolean(sec.intro) && (!introId || Boolean(cx.infoOpen && cx.infoOpen[introId]));
+    var introId = intro && cx.infoIcons ? 'd:' + cx.openEdit : null;
+    var introOpen = Boolean(intro) && (!introId || Boolean(cx.infoOpen && cx.infoOpen[introId]));
     var pin = '';
     if (sec.pinBlock) {
       // { dialog: true }: a block whose parts open sheets (the status bars' slots) draws
@@ -1358,11 +1499,28 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var rename = rn ? { key: rn.key, label: rn.label || 'Name', title: title,
       maxlength: Number(rn.maxlength) || 40, placeholder: resolvedTitle(rn.placeholderBy, cx) || rn.placeholder || '',
       value: title, editing: cx.renaming === cx.openEdit } : null;
-    return dialogHeader(titleId, title, cx.editKicker || '', Boolean(cx.editNested),
+    // What a page module says at the dialog's top (PConf.hooks.onDialogTop: a warning about
+    // what it sets), under the pinned block and above the intro.
+    var top = PConf.hooks.runDialogTop({ S: cx.S, env: cx.ENV, dialog: cx.openEdit });
+    // The kicker: where the dialog opened from, or its kickerBy answer, which names what it is
+    // part of (a value's screen: its slot's dialog and its plugin).
+    return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
         introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec), rename)
-      + '<div class="ssel-list esheet">' + pin
-      + (introOpen ? dialogIntroHtml(sec, cx) : '')
+      + '<div class="ssel-list esheet">' + pin + top
+      + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
       + body + '</div>' + renderPickSheet(schema, cx);
+  }
+
+  /**
+   * A dialog's intro: its introBy answer, a display resolver's HTML for an intro that follows the
+   * settings (one dialog written once for several things, each with words of its own: a
+   * countdown's, by its plugin), else its intro.
+   * @param {Object} sec The dialog's sheetOnly section.
+   * @param {Object} cx Render context.
+   * @returns {string} HTML ('' for none).
+   */
+  function dialogIntro(sec, cx) {
+    return resolvedTitle(sec.introBy, cx) || sec.intro || '';
   }
 
   /**
@@ -1370,15 +1528,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * dialog): the section's intro, then each of its introNotes ({text, showWhen?}) whose
    * showWhen holds, as a paragraph of its own — e.g. an alert dialog's note on its default
    * levels for the unit in effect. The notes go behind the title's '?' with the intro.
-   * @param {Object} sec The dialog's sheetOnly section (intro, optional introNotes).
+   * @param {Object} sec The dialog's sheetOnly section (optional introNotes).
    * @param {Object} cx Render context (evalCtx).
+   * @param {string} intro Its intro's HTML (dialogIntro).
    * @returns {string} The card HTML.
    */
-  function dialogIntroHtml(sec, cx) {
+  function dialogIntroHtml(sec, cx, intro) {
     var notes = (sec.introNotes || []).filter(function (n) {
       return !n.showWhen || PConf.showWhen.isVisible(n, cx.evalCtx);
     }).map(function (n) { return '<p class="intro-more">' + n.text + '</p>'; }).join('');
-    return '<div class="card nohdr dlg-intro"><div class="intro">' + sec.intro + notes + '</div></div>';
+    return '<div class="card nohdr dlg-intro"><div class="intro">' + intro + notes + '</div></div>';
   }
 
   /**
@@ -1390,7 +1549,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function findSection(schema, pred) {
     var ti, si, tabs = schema.tabs || [], secs;
     for (ti = 0; ti < tabs.length; ti++) {
-      secs = tabs[ti].sections || [];
+      secs = sectionsOf(tabs[ti]);
       for (si = 0; si < secs.length; si++) {
         if (pred(secs[si])) { return secs[si]; }
       }
@@ -1410,13 +1569,30 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The sheetOnly section a sheet id names, on any tab; null when none does.
+   * The sheetOnly section a sheet id names, on any tab; null when none does. A dialog with an
+   * argument's id names the section bound to that argument (schema-walk.js boundSections).
    * @param {Object} schema Config schema.
    * @param {string} id The sheetId.
    * @returns {?Object} The section.
    */
   function findSheetSection(schema, id) {
     return findSection(schema, function (sec) { return Boolean(sec.sheetOnly) && sec.sheetId === id; });
+  }
+
+  /**
+   * The tab whose sections hold the dialog a sheet id names (findSheetSection's); null for none.
+   * @param {Object} schema Config schema.
+   * @param {string} id The sheetId.
+   * @returns {?string} The tab's id.
+   */
+  function tabOfSheet(schema, id) {
+    var tabs = schema.tabs || [], ti;
+    for (ti = 0; ti < tabs.length; ti++) {
+      if (sectionsOf(tabs[ti]).some(function (sec) { return Boolean(sec.sheetOnly) && sec.sheetId === id; })) {
+        return tabs[ti].id;
+      }
+    }
+    return null;
   }
 
   /**
@@ -1591,9 +1767,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var hintHtml = hint ? '<div class="hint"'
       + (item.hintFrom && item.messageKey ? ' data-hint-for="' + esc(item.messageKey) + '"' : '')
       + '>' + hint + '</div>' : '';
-    // An optional small icon button beside the label (item.labelAction: {action, arg,
-    // label}) dispatching through the shared [data-action] path — e.g. the threshold
-    // slider's reset-to-defaults.
+    // An optional action after the label (item.labelAction: labelActionHtml), dispatching
+    // through the shared [data-action] path — e.g. a reset-to-defaults.
     var labelAct = labelActionHtml(item);
     // A row may legitimately carry no label — the threshold slider's title lives
     // on its group sub-header instead, and repeating it here read as a stutter.
@@ -1753,7 +1928,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       if (!sw.isVisible(tab, ctx)) { return; }
       var paneShown = {};
       (tab.panes || []).forEach(function (p) { paneShown[p.id] = sw.isVisible(p, ctx); });
-      (tab.sections || []).forEach(function (sec) {
+      sectionsOf(tab).forEach(function (sec) {
         if (sec.showWhen && !sw.isVisible(sec, ctx)) { return; }
         if (sec.pane && tab.panes && !paneShown[sec.pane]) { return; }
         (sec.items || []).forEach(function (item) {
@@ -1858,6 +2033,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (!PConf.showWhen.isVisible(item, cx.evalCtx)) { return { html: '', kind: 'hidden' }; }
     // A persisted-but-invisible key (hydrated + serialized, never drawn) — e.g. onboardingDone.
     if (item.type === 'hidden') { return { html: '', kind: 'hidden' }; }
+    // A block in the rows' place: a page module's own rows (PConf.blocks fn(S, ENV, USERDATA,
+    // blockArgs), the args bound to a dialog's argument as every '@' string is), drawn as they
+    // come, with no .blockrow around them. Nothing drawn: no row.
+    // A block may answer {html, rows}: the rows it draws, which its card's More options counts.
+    if (item.type === 'block') {
+      var blockFn = PConf.blocks.get(item.block);
+      var drawn = blockFn ? blockFn(cx.S, cx.ENV, cx.USERDATA, item.blockArgs || {}) || '' : '';
+      var blockHtml = typeof drawn === 'string' ? drawn : drawn.html || '';
+      return blockHtml ? { html: blockHtml, kind: 'static', rows: typeof drawn === 'string' ? 1 : drawn.rows || 1 }
+        : { html: '', kind: 'hidden' };
+    }
     // A Delete (style 'delete'): buildCards draws it under its card; anywhere else in place.
     if (item.type === 'button' && item.style === 'delete') { return { kind: 'control', html: deleteItemHtml(item, cx) }; }
     // A tappable action row: dispatches to PConf.actions[item.action] via the scroll click handler.
@@ -1919,6 +2105,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // generic path below too: it has no CONTROLS entry, so its control cell stays empty,
     // and with no messageKey hydrate/serialize never see it.
     var rowItem = resolveRowItem(item, view, cx);
+    // labelFrom: a label from the live settings (itemLabel), as a nav row's: a Plugin value
+    // slot's Updates row names the plugin it sets once the slot reads several.
+    if (item.labelFrom) { rowItem = Object.assign({}, rowItem, { label: itemLabel(item, cx) }); }
     // After resolveRowItem: an invalid stored value has been snapped into cx.S, so the
     // pencil reflects the value the row actually shows.
     if (item.editSheetFrom) {
@@ -1947,6 +2136,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // list gets a picture per option it actually offers.
     if (item.pictureFrom && item.type === 'radio') {
       view.pictures = resolvePictures(rowItem, cx.S, cx.ENV, cx.USERDATA);
+    }
+    if (item.pictureFrom && item.pictureFrom.glyph && item.type === 'select') {
+      view.picture = triggerPicture(rowItem, cx.S, cx.ENV, cx.USERDATA, view.value);
     }
     // A readout's hint IS the row (a live summary with no control), so it stays in view;
     // with the page's '?' buttons on, every other row's hint is info text behind its '?',
@@ -2184,8 +2376,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * A card's header: its title (uppercase, the section-title look), then — beside the
-   * title — the '?' that opens the card's info text (its intro) and a reset action
-   * (labelAction), and on the right a note with its own '?' (noteFrom: headerNoteHtml), a
+   * title — the '?' that opens the card's info text (its intro), and on the right a reset
+   * action (labelAction), a note with its own '?' (noteFrom: headerNoteHtml), a
    * hosted master switch (a subheader's toggleKey), the collapsed card's current pick
    * (titleFrom) and the disclosure chevron. A collapsible card's header is one button (the
    * whole bar toggles it), so it carries no note; any other header is a plain bar, so the
@@ -2218,8 +2410,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     }
     return '<div class="cardHdr">'
       + '<span class="ttlwrap"><span class="ttl"' + titleByAttr(h) + '>' + esc(h.title || '') + '</span>'
-      + (h.introId ? infoButtonHtml(h.introId, h.introOpen, h.title) : '')
-      + (h.labelAction ? labelActionHtml({ labelAction: h.labelAction }) : '') + '</span>'
+      + (h.introId ? infoButtonHtml(h.introId, h.introOpen, h.title) : '') + '</span>'
+      + (h.labelAction ? labelActionHtml({ labelAction: h.labelAction }) : '')
       + (h.note ? headerNoteHtml(h.note) : '') + (h.toggle || '') + '</div>';
   }
 
@@ -2267,7 +2459,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       };
       var r = renderItem(item, view, cx, nextVisibleJoins(items, i + 1, cx, hosted));
       if (r.kind === 'control') { controlCount++; }
-      else if (r.kind === 'static') { staticCount++; }
+      else if (r.kind === 'static') { staticCount += r.rows || 1; }
       html += r.html;
     }
     return { html: html, controlCount: controlCount, staticCount: staticCount };
@@ -2314,7 +2506,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       var k = it.messageKey, oldV = D[k], newV = initial[k];
       if (typeof newV === 'undefined' || newV === oldV) { return; }
       D[k] = newV;
-      onChangeHooks(it).forEach(function (fn) { fn(D, oldV, newV, env, k); });
+      runOnChange(it, D, oldV, newV, env);
     });
     return D;
   }
@@ -2370,6 +2562,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * Whether an item waits behind its card's More options: `more: true`, or a `more` that is a
+   * condition (the showWhen shape) holding now, for an item that folds away only sometimes (Add
+   * values' list of values while the plugin offers presets).
+   * @param {Object} it Schema item.
+   * @param {Object} cx Render context (evalCtx).
+   * @returns {boolean}
+   */
+  function isMoreItem(it, cx) {
+    if (!it.more) { return false; }
+    return it.more === true || PConf.showWhen.evaluate(it.more, cx.evalCtx);
+  }
+
+  /**
    * A section split into its cards: the items up to the first visible subheader form the
    * first card (titled by the section, unless `untitled` — a dialog's title sits in its
    * header), and every visible subheader opens a card of its own, its text the card's
@@ -2408,7 +2613,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       for (i = 0; i < g.items.length; i++) {
         it = g.items[i];
         if (it.type === 'button' && it.style === 'delete') { dels.push(it); continue; }
-        (it.more ? more : main).push(it);
+        (isMoreItem(it, cx) ? more : main).push(it);
       }
       cardId = secKey + '/' + gi;
       mainR = renderItemRun(main, cx, hosted);
@@ -2451,8 +2656,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         toggle: head.toggle, titleFrom: sec.titleFrom, titleBy: Boolean(sec.titleBy && !g.head && !untitled) }, cx);
       var body = intro + mainR.html + blockHtml;
       if (moreCount) {
-        var mId = cardId + '#more';
-        if (typeof moreOpen[mId] === 'undefined') { moreOpen[mId] = moreDiffers(more, cx); }
+        // The card's moreOpenWhen (its subheader's, or for the first card its section's) says
+        // whether it opens with them out, in place of moreDiffers: a fold whose rows start on
+        // picks of their own (a Plugin value slot's Supported values). Its moreKey names a
+        // setting the fold is kept by, so it starts anew for each value the setting takes (Add
+        // values' Values card, for each plugin).
+        var openWhen = g.head ? g.head.moreOpenWhen : sec.moreOpenWhen;
+        var moreKey = g.head ? g.head.moreKey : sec.moreKey;
+        var keptBy = moreKey && cx.S[moreKey] != null ? String(cx.S[moreKey]) : '';
+        var mId = cardId + '#more' + (moreKey ? '=' + encodeURIComponent(keptBy) : '');
+        if (typeof moreOpen[mId] === 'undefined') {
+          moreOpen[mId] = openWhen ? PConf.showWhen.evaluate(openWhen, cx.evalCtx) : moreDiffers(more, cx);
+        }
         var mOpen = Boolean(moreOpen[mId]);
         body += (mOpen ? moreR.html : '') + '<button type="button" class="row more-row" data-more="' + esc(mId)
           + '" aria-expanded="' + (mOpen ? 'true' : 'false') + '"><span class="more-lbl">'
@@ -2540,8 +2755,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * Render the tab-bar buttons, marking the active tab with the on class. A tab holding
-   * a row that needs attention (findAttention) carries a small dot after its label
-   * (.tab-dot, aria-hidden) and the attention's note in its aria-label.
+   * a row that needs attention (findAttention), or one a page module marks
+   * (PConf.hooks.onTabDots), carries a small dot after its label (.tab-dot, aria-hidden) and
+   * the attention's note, else the mark's, in its aria-label.
    *
    * @param {Object} schema Config schema (schema.tabs).
    * @param {string} activeTab Active tab id.
@@ -2561,17 +2777,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   function renderTabBar(schema, activeTab, cx) {
-    var h = '', i, tab, att, aria, svg, dot;
+    var h = '', i, tab, att, note, aria, svg, dot;
+    // The tabs a page module marks (PConf.hooks.onTabDots), beside the attention rows'.
+    var marks = cx ? PConf.hooks.runTabDots({ S: cx.S, env: cx.ENV, tabOf: function (sheetId) {
+      return tabOfSheet(schema, sheetId);
+    } }) : {};
     for (i = 0; i < schema.tabs.length; i++) {
       tab = schema.tabs[i];
       if (cx && !PConf.showWhen.isVisible(tab, cx.evalCtx)) { continue; }
       att = cx ? findAttention(schema, cx, tab.id) : null;
-      aria = (att && att.attention.note)
-        ? ' aria-label="' + esc(String(tab.label) + ' (' + String(att.attention.note) + ')') + '"' : '';
+      note = (att && att.attention.note)
+        || (Object.prototype.hasOwnProperty.call(marks, tab.id) ? marks[tab.id] : null);
+      aria = note ? ' aria-label="' + esc(String(tab.label) + ' (' + String(note) + ')') + '"' : '';
       // The tab's glyph (tab.icon, a registered icon id) over its label; the attention dot
       // rides the glyph's corner, or follows the label of a tab without one.
       svg = tab.icon ? PConf.icons.get(tab.icon) : '';
-      dot = att ? '<span class="tab-dot' + (svg ? '' : ' solo') + '" aria-hidden="true"></span>' : '';
+      dot = att || note ? '<span class="tab-dot' + (svg ? '' : ' solo') + '" aria-hidden="true"></span>' : '';
       h += '<button class="tab' + (activeTab === tab.id ? ' on' : '') + '" data-tab="' + esc(tab.id) + '" type="button"'
         + (activeTab === tab.id ? ' aria-current="page"' : '') + aria + '>'
         + (svg ? '<span class="tab-ico" aria-hidden="true">' + svg + dot + '</span>' : '')
@@ -3150,9 +3371,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
      * @param {?{onClose: ?function(), focusTo: (?string|undefined)}} [close] A root's close
      *   record (the sheet model), in place before its first render; a nested one shares its
      *   root's.
+     * @param {Object} [snap] What a root's × puts back: a copy of the settings, taken now where
+     *   none is given.
      * @returns {void}
      */
-    function openDialog(id, kicker, nested, close) {
+    function openDialog(id, kicker, nested, close, snap) {
       dateWiring.flushPending();
       // The dialog opens with nothing expanded. A palette left open in the tab body would
       // otherwise count as the dialog's own (it closes with it anyway, see closeModal):
@@ -3166,12 +3389,40 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         editStack[editStack.length - 1].scrollTop = list ? list.scrollTop : 0;
         editStack.push({ id: id, kicker: kicker });
       } else {
-        editStack = [{ id: id, kicker: kicker, snap: Object.assign({}, S) }];
+        editStack = [{ id: id, kicker: kicker, snap: snap || Object.assign({}, S) }];
       }
       sheet = { kind: 'edit', key: id, close: stacked ? sheet.close : close };
       nextEditScroll = 0;
       render();
       focusInModal(['.dlg-x']);
+    }
+    /**
+     * A pick that opens its dialog in place of an open one (meta.replace: a slot's Plugin value
+     * dialog, which the pick turned into an app's own slot): that dialog and every dialog over it
+     * close keeping their changes, as ‹ closes each, and the new one opens where it was, with its
+     * kicker. Its × still puts back the settings as they were before the first dialog opened.
+     * @param {string} id The dialog to open. @param {string} gone The open dialog it replaces.
+     * @returns {boolean} Whether it did: false where no open dialog is `gone`.
+     */
+    function replaceDialog(id, gone) {
+      var at = -1;
+      var j;
+      for (j = 0; j < editStack.length; j++) {
+        if (editStack[j].id === gone) { at = j; }
+      }
+      if (at === -1) { return false; }
+      dateWiring.flushPending();
+      for (j = editStack.length - 1; j >= at; j--) { doneHook(editStack[j]); }
+      var was = editStack[at];
+      editStack = editStack.slice(0, at).concat([{ id: id, kicker: was.kicker, snap: was.snap }]);
+      expanded = null;
+      handedFrom = null;
+      renaming = null;
+      sheet = { kind: 'edit', key: id, close: sheet.close };
+      nextEditScroll = 0;
+      render();
+      focusInModal(['.dlg-x']);
+      return true;
     }
     /**
      * Done (or ‹, or Escape): close the dialog on top, keeping its changes. Back on the
@@ -3180,6 +3431,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
      */
     function popDialog() {
       dateWiring.flushPending();
+      doneHook(editStack[editStack.length - 1]);
       if (editStack.length <= 1) { closeModal(); return; }
       var left = editStack.pop();
       expanded = null;
@@ -3189,6 +3441,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       nextEditScroll = top.scrollTop || 0;
       render();
       focusInModal(left ? ['[data-edit-sheet="' + left.id + '"]', '.dlg-x'] : ['.dlg-x']);
+    }
+    /**
+     * A dialog's onDone, as it closes keeping its changes (popDialog: Done, ‹, Escape, the
+     * phone's Back), never on ×: the action its section names (PConf.actions), handed its
+     * onDoneArg (bound to the dialog's argument) as an action's argument, then what every
+     * action is handed. Add values applies its ticks so.
+     * @param {?{id: string}} frame The dialog's frame (editStack), or null.
+     * @returns {void}
+     */
+    function doneHook(frame) {
+      var sec = frame ? findSheetSection(SCHEMA, frame.id) : null;
+      var fn = sec && sec.onDone ? PConf.actions[sec.onDone] : null;
+      if (fn) { fn(sec.onDoneArg, S, ENV, defaultAsStored); }
     }
     /**
      * × on a dialog opened from a tab: put every setting back as it was when the dialog
@@ -3282,7 +3547,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // (PConf.hooks.onRender; dialog: the root of the dialogs open, null for none), and
       // everything below reads them.
       PConf.hooks.runRender({ S: S, env: ENV, tab: activeTab, pane: shownPaneId(activeTab),
-        dialog: sheetIs('edit') && editStack.length ? editStack[0].id : null });
+        dialog: sheetIs('edit') && editStack.length ? editStack[0].id : null,
+        expanded: sheetIs('edit') ? expanded : null });
       snapShownOptions(SCHEMA, S, ENV, INITIAL);
       // A dialog's open list or date wheels (renderPickSheet) live only while their row is live:
       // a key whose row its showWhen hides or its disabledWhen mutes, or one with no dialog open,
@@ -3442,6 +3708,38 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       focusInModal(focus);
     }
     /**
+     * Ask before an action runs (PConf.actions.<id>.ask: title, body, actionLabel,
+     * confirmLabel; or a function of the page's env that returns them, for words that differ by
+     * watch), in the shared confirm dialog: its action button runs the action, the other keeps
+     * everything as it is. Either way the dialog closes, the page draws again and focus goes back
+     * to the action's button, or to where the action names ({focus}).
+     * @param {Function} fn The action.
+     * @param {string} act Its id, the button's data-action.
+     * @param {?string} arg The button's data-action-arg.
+     * @returns {boolean} Whether the dialog opened: false on a page that cannot open a
+     *   <dialog>, where the caller runs the action at once.
+     */
+    function askAction(fn, act, arg) {
+      var opened = true;
+      var ask = typeof fn.ask === 'function' ? fn.ask(ENV) : fn.ask;
+      askFirst(Object.assign({}, ask, {
+        trigger: '[data-action="' + act + '"]',
+        /**
+         * Its action button runs the action before the dialog closes, so the page draws the
+         * action's settings as it closes.
+         * @param {string} which 'action' | 'save'.
+         * @returns {void}
+         */
+        choose: function (which) {
+          var done = which === 'action' ? fn(arg, S, ENV, defaultAsStored) : null;
+          var focus = done && done.focus;
+          closeModal(Boolean(focus));
+          if (focus) { refocus(focus); }
+        }
+      }), ['[data-confirm="save"]'], function () { opened = false; });
+      return opened;
+    }
+    /**
      * Put every setting back as the page held it once ready (restoreState keeps S the same
      * object), stamps aside; let the page modules drop what they hold beside the settings
      * (PConf.hooks.onRevert: an Undo would write a deleted thing's settings back), repaint, and
@@ -3592,14 +3890,14 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
     }
     // THE value-mutation ritual every control shares: write S, then dispatch the
-    // item's onChange as (S, old, new, ENV, key). This used to be copy-pasted at
-    // six sites across the #scroll and #modal handlers — a changed onChange
-    // contract needed six synchronized edits.
+    // item's onChange as (S, old, new, ENV, key, args: runOnChange). This used to be
+    // copy-pasted at six sites across the #scroll and #modal handlers — a changed
+    // onChange contract needed six synchronized edits.
     function setValue(key, newV, optOldV) {
       var oldV = arguments.length > 2 ? optOldV : S[key];
       S[key] = newV;
       var item = findItem(key);
-      onChangeHooks(item).forEach(function (fn) { fn(S, oldV, newV, ENV, key); });
+      if (item) { runOnChange(item, S, oldV, newV, ENV); }
     }
 
     /**
@@ -3700,12 +3998,23 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       if ((t = e.target.closest('[data-action]'))) {
         var act = t.getAttribute('data-action');
+        var arg = t.getAttribute('data-action-arg');
+        var fn = PConf.actions[act];
+        // An action that asks first (fn.ask), tapped in the tab body, waits for the shared
+        // confirm dialog (askAction). Inside an open dialog, or where the page cannot open a
+        // <dialog>, it runs at once.
+        if (fn && fn.ask && !sheet && askAction(fn, act, arg)) { return true; }
         // Actions receive (arg, S, ENV, defaultAsStored); returning true asks for
-        // a re-render (e.g. resetThresholds rewrites several keys), and {focus: [selectors]}
+        // a re-render (e.g. resetThresholds rewrites several keys), {focus: [selectors]}
         // for one with focus on the first match (refocus): the stand-in for the button the
-        // re-render took away. Legacy actions ignore all of it.
-        var done = PConf.actions[act]
-          ? PConf.actions[act](t.getAttribute('data-action-arg'), S, ENV, defaultAsStored) : null;
+        // re-render took away, and {back: true} for one that ends what the dialog on top is
+        // about (a value's Remove value): that dialog steps back, as its ‹ does. Legacy
+        // actions ignore all of it.
+        var done = fn ? fn(arg, S, ENV, defaultAsStored) : null;
+        if (done && done.back && sheetIs('edit')) {
+          popDialog();
+          return true;
+        }
         if (done === true || (done && done.focus)) {
           render();
           if (done.focus) { refocus(done.focus); }
@@ -4044,17 +4353,33 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         }
         if (e.target.closest && (t = e.target.closest('[data-select-pick]'))) {
           var k = t.getAttribute('data-k'), v = t.getAttribute('data-select-pick');
-          var next = t.getAttribute('data-select-next');
+          var next = t.getAttribute('data-select-next'), opens = t.getAttribute('data-select-sheet');
+          var gone = t.getAttribute('data-select-replace');
           // A pick in a list expanded inside an edit sheet collapses that list and
           // leaves the sheet open, focus back on the row's trigger (the node render()
           // just rebuilt), or the trigger that handed the list on. An option that names a
-          // select to pick next (meta.next) stores nothing and opens that select's list in
-          // its place. Anywhere else a pick closes the select sheet, and leaves alone a
-          // palette open in the tab body, which `expanded` may also hold.
+          // select to pick next (meta.next) opens that select's list in its place, its search
+          // empty, and stores nothing, or its own value first where it keeps it (meta.keep). One
+          // that names a dialog (meta.sheet) stores its value and opens that dialog over this
+          // one, unless it is this one; one that also names an open dialog (meta.replace) opens it
+          // in that one's place instead (replaceDialog). In a tab's list, such an option stores its
+          // value and opens that dialog in the list's place (a plugin countdown added, then its dialog), whose ×
+          // puts back the settings as they were before the pick, the pick too; focus then goes to
+          // the dialog's row where there is one, else to the list's own row. Anywhere else a pick
+          // closes the select sheet, and leaves alone a palette open in the tab body, which
+          // `expanded` may also hold.
           if (sheetIs('edit') && expanded) {
+            if (opens && opens !== sheet.key) {
+              setValue(k, v);
+              handedFrom = null;
+              if (!gone || !replaceDialog(opens, gone)) { openDialog(opens, kickerFrom(t, true), true); }
+              return;
+            }
             if (next) {
               handedFrom = { key: next, back: backTo() };
+              if (t.getAttribute('data-select-keep')) { setValue(k, v); }
               expanded = next;
+              selectQuery = '';
               render();
               focusExpanded();
               return;
@@ -4065,6 +4390,14 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
             expanded = null;
             render();
             focusInModal(back);
+            return;
+          }
+          if (opens && sheetIs('select')) {
+            var before = Object.assign({}, S);
+            var from = document.querySelector ? document.querySelector('[data-select="' + k + '"]') : null;
+            setValue(k, v);
+            openDialog(opens, kickerFrom(from, false), false,
+              { focusTo: '[data-edit-sheet="' + opens + '"], [data-select="' + k + '"]' }, before);
             return;
           }
           setValue(k, v);
@@ -4082,6 +4415,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           var sk = t.getAttribute('data-select');
           handedFrom = null;
           expanded = (expanded === sk ? null : sk);
+          selectQuery = '';
           render();
           // A tap that opened nothing (render() dropped the key) lands back on the trigger.
           if (expanded) { focusExpanded(); } else { focusInModal(['[data-select="' + sk + '"]']); }
@@ -4430,6 +4764,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           var inp = document.getElementById('modal').querySelector('[data-dlg-rename-in]');
           if (inp && inp.focus) { inp.focus(); if (inp.select) { inp.select(); } }
         }
+      },
+      // Draw the open dialog's pinned block again in place (renderEditModal's pin), for a page
+      // module's own field whose typing changes what the pin shows: a render would take the
+      // field, its caret and the phone's keyboard away. No dialog with a pin open: nothing.
+      repaintPin: function () {
+        var id = openKey('edit');
+        var sec = id ? findSheetSection(SCHEMA, id) : null;
+        var fn = sec && sec.pinBlock ? PConf.blocks.get(sec.pinBlock) : null;
+        var host = fn ? document.getElementById('modal').querySelector('.pin-blk') : null;
+        if (!host) { return; }
+        host.innerHTML = fn(S, ENV, USERDATA, { dialog: true, sheet: id,
+          from: editStack.length > 1 ? editStack[editStack.length - 2].id : null }) || '';
       }
     });
     // The page is ready: what it holds now is where Revert goes back to.

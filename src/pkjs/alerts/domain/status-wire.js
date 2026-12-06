@@ -6,9 +6,11 @@
  *    thresholds (the watch levels those kinds itself), every kind's 2-bit bold cell,
  *    the rain alert's look, the On demand Battery item, each paired kind's warn look
  *    and the On demand cells;
- *  - the weather kinds' levels (STATUS_LEVELS_UINT8, packWeatherLevels) and the
- *    weather alerts' metric entries (ALERT_ENTRIES_UINT8, bakedAlerts and packAlerts), both judged at
- *    weather-bake time.
+ *  - bars 4 to 6's On demand cells, the rain alert's After a flick and Double flick to dismiss
+ *    (CLAY_OD_EXTRA_UINT8, buildExtraCells; the Pebble Time 2's alone);
+ *  - the weather kinds' levels (STATUS_LEVELS_UINT8, packWeatherLevels), with the Moon phase
+ *    item's moon for the day in the word's spare bits, and the weather alerts' metric entries
+ *    (ALERT_ENTRIES_UINT8, bakedAlerts and packAlerts), both judged at weather-bake time.
  *
  * Phone-only: plain CommonJS, and NOT in the settings page's APP_FILES
  * (scripts/build-config-page.js). The page reads the model (status-thresholds.js,
@@ -41,60 +43,70 @@ var weatherKindOf = thresholds.weatherKindOf;
 
 // One widening per release that shipped a new length, each appended to the
 // 29-byte pre-bold layout: 1.11.0 shipped 33 (the bold area for kinds 0..15);
-// 1.12.0 shipped 34 (battery %, kind 16, opened byte 33); 1.24.0 ships 48 (the
+// 1.12.0 shipped 34 (battery %, kind 16, opened byte 33); 1.24.0 shipped 48 (the
 // rain look, the On demand Battery item, the two warn-look bytes and the ten On
-// demand cells). The watch also accepts 34, 33 and 29; the interim 31-, 35-, 36-
+// demand cells); 3.5.0 ships 49 (the Moon phase item's cell byte, the eleventh). The
+// watch also accepts 48, 34, 33 and 29; the interim 31-, 35-, 36-
 // and 38-byte formats never shipped — they existed only on feature branches — so
 // they validate as garbage, not as legacy (see status_threshold.h). Byte 33
 // holds FOUR 2-bit cells (kinds 16..19): dew point (17) and the two
 // phone-battery kinds (18, 19) all appended into it for free — and it is FULL,
-// with the alert bytes right behind it. The twenty-first kind (index 20, the
-// weather condition) therefore keeps its cell in two spare bits of the alerts
-// byte (boldCell). A kind past it is no plain append any more: it needs a sixth
-// bold byte AND everything behind it relocated, a layout change on both ends (the
-// C header's _Static_assert trips).
-var SETTINGS_BYTES = 48;
+// with the alert bytes right behind it. The twenty-first and twenty-second kinds
+// (index 20, the weather condition, and 21, the Plugin value) therefore keep their
+// cells in two spare bits each of the alerts byte (boldCell). A kind past them is no
+// plain append any more: it needs a sixth bold byte AND everything behind it
+// relocated, a layout change on both ends (the C header's _Static_assert trips).
+var SETTINGS_BYTES = 49;
 var COLORS_OFFSET = 1;
 var HEALTH_OFFSET = 17;    // shifted 15 -> 17 with the UV color pair (append-only kinds)
 var BOLD_OFFSET = 29;      // 2 bits per kind: byte 29 + (k >> 2), bits 2 * (k & 3) — bytes 29..33
-// The kinds whose cells fill the bold area; kind BOLD_AREA_KINDS (the weather condition)
-// is the one past it.
+// The kinds whose cells fill the bold area; kinds BOLD_AREA_KINDS (the weather condition)
+// and BOLD_AREA_KINDS + 1 (the Plugin value) are the two past it.
 var BOLD_AREA_KINDS = 20;
 // The alerts options byte: bits 0-1 the rain alert's look (RAIN_DISPLAY), bit 2
 // RAIN_REPLACE_BIT, bits 3-4 the weather condition's bold cell (CONDITION_BOLD_SHIFT),
-// bits 5-7 reserved (DWD official warnings later) and written 0.
+// bits 5-6 the Plugin value's (PLUGIN_VALUE_BOLD_SHIFT), bit 7 RAIN_BOLD_BIT.
 var ALERTS_OFFSET = 34;
 var CONDITION_BOLD_SHIFT = 3;
+var PLUGIN_VALUE_BOLD_SHIFT = 5;
 // Bit 2 of the alerts byte: the rain alert takes the place of the slot on its side while
 // it shows (the Rain alert dialog's "Replaces the slot", rainAlert().replacesSlot, on by
 // default; status_threshold.h THRESH_RAIN_REPLACE_BIT). Clear leaves the slot to the
 // watch's make-room ladder. 3.2.0 set this bit for every weather alert (its All status
 // bars option); the metric alerts now always sit beside their slot.
 var RAIN_REPLACE_BIT = 4;
+// Bit 7 of the alerts byte: the rain alert's text prints bold (status_threshold.h
+// THRESH_RAIN_BOLD_BIT), set while every value does (status-thresholds.js boldAll). The watch
+// never reads that setting: the phone sends the result.
+var RAIN_BOLD_BIT = 0x80;
 // The On demand Battery item: bits 0-5 its warn level in % (on-demand.js
 // batteryLevel — already on the platform's step, the watch never rounds), bit 6
-// its Look (BATTERY_VALUE_BIT: Icon + value), bit 7 reserved 0.
+// its Look (BATTERY_VALUE_BIT: Icon + value), bit 7 its value's bold (BATTERY_BOLD_BIT, set
+// while every value prints bold: boldAll).
 var BATTERY_OFFSET = 35;
 var BATTERY_VALUE_BIT = 0x40;
+var BATTERY_BOLD_BIT = 0x80;
 // The warn look per PAIRED kind (the box at the warn level — a goal kind's
 // "close" — for its status slot and its alert icon): 2 bits per kind, kind k at
 // byte WARN_LOOK_OFFSET + (k >> 2), bits 2 * (k & 3) — bytes 36..37. The 2-bit
 // values are WARN_LOOKS (status-thresholds.js).
 var WARN_LOOK_OFFSET = 36;
 // The On demand cells: one byte per item (on-demand.js ITEMS, the watch's OdItem
-// order), 2 bits per bar (on-demand.js BARS, its ThreshBar order) — bytes 38..47.
+// order), 2 bits per bar (on-demand.js BARS, its ThreshBar order) — bytes 38..48.
 var ON_DEMAND_OFFSET = 38;
 
 /**
- * Where kind k's 2-bit bold cell sits: the bold area for kinds 0..19 (4 per byte), and
- * bits 3-4 of the alerts byte for kind 20, the weather condition (status_threshold.h
- * THRESH_CONDITION_BOLD_SHIFT). A kind past 20 has no cell until the layout changes.
+ * Where kind k's 2-bit bold cell sits: the bold area for kinds 0..19 (4 per byte), then the
+ * alerts byte, side by side from the weather condition's cell to the Plugin value's
+ * (status_threshold.c status_threshold_bold_mode). A kind past those has no cell until the
+ * layout changes.
  * @param {number} k Kind index (KINDS).
  * @returns {{byte: number, shift: number}} The cell's byte and bit offset.
  */
 function boldCell(k) {
+  var shift = CONDITION_BOLD_SHIFT + 2 * (k - BOLD_AREA_KINDS);
   if (k < BOLD_AREA_KINDS) { return { byte: BOLD_OFFSET + (k >> 2), shift: 2 * (k & 3) }; }
-  if (k === BOLD_AREA_KINDS) { return { byte: ALERTS_OFFSET, shift: CONDITION_BOLD_SHIFT }; }
+  if (shift <= PLUGIN_VALUE_BOLD_SHIFT) { return { byte: ALERTS_OFFSET, shift: shift }; }
   throw new Error('kind ' + k + ' has no bold cell: the settings blob layout must change first');
 }
 
@@ -124,19 +136,18 @@ function healthWire(kindIndex, v, settings) {
 
 /**
  * Build the CLAY_THRESHOLDS_UINT8 settings blob (layout: status_threshold.h).
- * The statusBoldAll master row overrides the PACKED bold cell of every kind
- * at build time only — 'all' to BOLD_MODES.always, 'off' to BOLD_MODES.off
- * (bold at danger or a reached goal only, as a slot's own Off) — and the
- * stored thresh<Kind>BoldMode values are never modified, so 'perSlot'
- * restores them on the next build. Enable bits, colors, and health u16s are
- * untouched by the master.
- * Byte ALERTS_OFFSET carries the rain alert's look and whether it takes the place of the
- * slot on its side (rainAlert's look and replacesSlot, RAIN_REPLACE_BIT); which METRIC
+ * Every kind's bold cell holds the one mode (thresholds.boldAll): BOLD_MODES.always while
+ * every value prints bold, else BOLD_MODES.warn (bold at the warn or danger level alone).
+ * Enable bits, colors, and health u16s are untouched by it.
+ * Byte ALERTS_OFFSET carries the rain alert's look, whether it takes the place of the
+ * slot on its side (rainAlert's look and replacesSlot, RAIN_REPLACE_BIT) and whether its
+ * text prints bold (RAIN_BOLD_BIT, boldAll); which METRIC
  * alerts are active never rides here — the phone
  * bakes only the active ones into their own weather tuple (bakedAlerts, packAlerts). Byte
  * BATTERY_OFFSET carries the
  * On demand Battery item: its warn level (on-demand.js batteryLevel, on the
- * watch's step — hence env.fineBattery) and its Look. Bytes WARN_LOOK_OFFSET..
+ * watch's step — hence env.fineBattery), its Look and its value's bold (BATTERY_BOLD_BIT,
+ * boldAll). Bytes WARN_LOOK_OFFSET..
  * carry each paired kind's warn look (warnLookFor), whose default depends on the
  * watch's display — hence env.color. Bytes ON_DEMAND_OFFSET.. carry the On
  * demand cells: which side of which bar shows each item.
@@ -144,19 +155,19 @@ function healthWire(kindIndex, v, settings) {
  * @param {{color: boolean, fineBattery: boolean}} [env] platform env (config-ui
  *     platform.js computeEnv); absent = a colour watch with 10 % battery steps
  *     that draws On demand
- * @returns {number[]} SETTINGS_BYTES-long array (48 bytes)
+ * @returns {number[]} SETTINGS_BYTES-long array (49 bytes)
  */
 function buildSettingsBlob(settings, env) {
   var blob = [];
   var i;
-  var master = settings && settings.statusBoldAll;
-  var boldOver = (master === 'all') ? BOLD_MODES.always : (master === 'off') ? BOLD_MODES.off : null;
+  var allBold = thresholds.boldAll(settings);
+  var boldMode = allBold ? BOLD_MODES.always : BOLD_MODES.warn;
   var isColor = !env || env.color !== false;
   for (i = 0; i < SETTINGS_BYTES; i++) { blob.push(0); }
   for (var k = 0; k < KINDS.length; k++) {
     var cfg = kindConfig(settings, k, isColor);
     var cell = boldCell(k);
-    blob[cell.byte] |= (boldOver !== null ? boldOver : BOLD_MODES[cfg.boldMode]) << cell.shift;
+    blob[cell.byte] |= boldMode << cell.shift;
     // Bold-only kinds pack ONLY their bold cell: blob[0]'s 8 enable bits and
     // the color/health offsets belong to the paired kinds (0..7) alone.
     if (KINDS[k].boldOnly) { continue; }
@@ -176,10 +187,13 @@ function buildSettingsBlob(settings, env) {
     }
   }
   var rain = rainAlert(settings);
-  // OR, not assign: the weather condition's bold cell already sits in this byte.
-  blob[ALERTS_OFFSET] |= RAIN_DISPLAY[rain.look] | (rain.replacesSlot ? RAIN_REPLACE_BIT : 0);
+  // OR, not assign: the weather condition's and the Plugin value's bold cells already sit
+  // in this byte.
+  blob[ALERTS_OFFSET] |= RAIN_DISPLAY[rain.look] | (rain.replacesSlot ? RAIN_REPLACE_BIT : 0)
+    | (allBold ? RAIN_BOLD_BIT : 0);
   blob[BATTERY_OFFSET] = onDemand.batteryLevel(settings, env)
-    | (onDemand.batteryShowsValue(settings) ? BATTERY_VALUE_BIT : 0);
+    | (onDemand.batteryShowsValue(settings) ? BATTERY_VALUE_BIT : 0)
+    | (allBold ? BATTERY_BOLD_BIT : 0);
   // The On demand cells: one byte per item in ITEMS order, 2 bits per bar at bits
   // 2 * bar (BLOB_BARS order) — 0 none, 1 left, 2 right (the SIDES index + 1). Effective
   // values only (sideOf), so a bar the modes remove and a watch without On demand are
@@ -216,30 +230,54 @@ function cellBytes(settings, env, bars) {
   return out;
 }
 
+// Bit 6 of the Rain item's byte in CLAY_OD_EXTRA_UINT8: the rain alert's After a flick is
+// Icon (status_threshold.h THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT), set only while its look is
+// Text, the look in which it is a big alert (rainAlert's flick). The tuple goes to the Pebble Time 2 alone, the
+// one watch a flick shrinks or dismisses an alert on (docs/adr/0012-big-alerts-answer-a-flick.md).
+var OD_EXTRA_RAIN_FLICK_ICON_BIT = 0x40;
+// Bit 6 of the Battery item's byte, the first: Double flick to dismiss is off (status_threshold.h
+// THRESH_OD_EXTRA_NO_DISMISS_BIT; flickDismisses), so no flick dismisses a big alert. One switch
+// for every big alert, so it sits in no alert's own byte. Clear, two flicks in a row dismiss them,
+// as before the switch was there (docs/adr/0012-big-alerts-answer-a-flick.md, its amendment of
+// 2026-12-06).
+var OD_EXTRA_NO_DISMISS_BIT = 0x40;
+
 /**
- * Build the CLAY_OD_EXTRA_UINT8 bytes (layout: status_threshold.h THRESH_OD_EXTRA_BYTES):
- * bars 4 to 6's On demand cells, whose bits the blob's full cell bytes have no room for —
- * one byte per item, bar 4 at bits 0-1, bar 5 at 2-3, bar 6 at 4-5 (bits 6-7 0). A bar
- * that is not made, or that no screen shows, is zeros (sideOf).
+ * Build the CLAY_OD_EXTRA_UINT8 bytes (layout: status_threshold.h THRESH_OD_EXTRA_BYTES), which
+ * carry more than the name says: bars 4 to 6's On demand cells, whose bits the blob's full cell
+ * bytes have no room for — one byte per item, bar 4 at bits 0-1, bar 5 at 2-3, bar 6 at 4-5 —
+ * and the big alerts' flick bits, in bit 6 of two bytes: the Rain item's, the rain alert's After
+ * a flick (OD_EXTRA_RAIN_FLICK_ICON_BIT), and the Battery item's, Double flick to dismiss off
+ * (OD_EXTRA_NO_DISMISS_BIT). Bit 6 of the other items' bytes and bit 7 of every byte 0. A bar
+ * that is not made, or that no screen shows, is zeros (sideOf). The part goes only to a watch
+ * with bars 4 to 6 and thresholds (clay-payload.js), so every watch whose big alerts answer a
+ * flick has both (platform.js ALERT_FLICK_PLATFORMS; test/status-bars/domain/extra-bars.test.js).
  * @param {Object} settings Clay settings blob
  * @param {?Object} env platform env (config-ui platform.js computeEnv)
  * @returns {number[]} ITEMS.length bytes
  */
 function buildExtraCells(settings, env) {
-  return cellBytes(settings, env, onDemand.EXTRA_BARS);
+  var cells = cellBytes(settings, env, onDemand.EXTRA_BARS);
+  if (rainAlert(settings).flick === 'icon') {
+    cells[onDemand.itemIndex('rain')] |= OD_EXTRA_RAIN_FLICK_ICON_BIT;
+  }
+  if (!thresholds.flickDismisses(settings)) {
+    cells[onDemand.itemIndex('battery')] |= OD_EXTRA_NO_DISMISS_BIT;
+  }
+  return cells;
 }
 
 // ── the weather levels (STATUS_LEVELS_UINT8) ─────────────────────────────────
 
-// DWD pollen reaches the phone as one of these display BANDS (a string, see
-// src/pkjs/weather/adapter/pollen.js), NOT a 0-3 number — Number('2-3') is NaN.
-// pollenToday maps a band to its numeric level (index i -> i/2) so half-bands
-// compare on the same 0 / 0.5 / 1 / 1.5 / 2 / 2.5 / 3 scale the threshold is
-// entered on.
-var POLLEN_BANDS = ['0', '0-1', '1', '1-2', '2', '2-3', '3'];
+// Pollen reaches the phone as one of the DWD index's bands (a string,
+// weather/domain/pollen-days.js BANDS; the CAMS forecast's whole levels are every
+// second one), NOT a 0-3 number — Number('2-3') is NaN. pollenToday maps a band to
+// its numeric level (index i -> i/2) so half-bands compare on the same
+// 0 / 0.5 / 1 / 1.5 / 2 / 2.5 / 3 scale the threshold is entered on.
+var POLLEN_BANDS = require('../../weather/domain/pollen-days.js').BANDS;
 
 /**
- * A DWD pollen reading, a POLLEN_BANDS string, with its level (the band's
+ * A pollen reading, a POLLEN_BANDS string, with its level (the band's
  * index / 2 — 7 bands -> 0, 0.5, 1, ... 3).
  * @param {*} raw POLLEN_TODAY or POLLEN_TOMORROW
  * @returns {?{band: string, level: number}} the band as the pollen slot prints
@@ -253,7 +291,7 @@ function pollenBand(raw) {
 }
 
 /**
- * Today's DWD pollen reading (POLLEN_TODAY), see pollenBand.
+ * Today's pollen reading (POLLEN_TODAY), see pollenBand.
  * @param {Object} payload weather payload (pre-transform)
  * @returns {?{band: string, level: number}}
  */
@@ -262,11 +300,11 @@ function pollenToday(payload) {
 }
 
 /**
- * Tomorrow's DWD pollen reading (POLLEN_TOMORROW, from the same request as
+ * Tomorrow's pollen reading (POLLEN_TOMORROW, from the same request as
  * today's), see pollenBand. Only an alert that looks ahead reads it.
  * @param {Object} payload weather payload (pre-transform)
- * @returns {?{band: string, level: number}} null when DWD has not issued
- *     tomorrow's band (or no pollen was fetched)
+ * @returns {?{band: string, level: number}} null when the pollen source has no
+ *     band for tomorrow (or no pollen was fetched)
  */
 function pollenTomorrow(payload) {
   return pollenBand(payload.POLLEN_TOMORROW);
@@ -317,6 +355,22 @@ function weatherLevelShift(k) {
   return k <= 3 ? 2 * k : 8;
 }
 
+// Bits 10-15 of the levels value: the On demand Moon phase item's moon for the day
+// (moon-item.js shownMoon; on_demand.h od_moon_of): 0 for none, else 1 + its picture + 8 x its
+// day (dayCode). In the levels word because a
+// tuple of its own (8 B) would leave a full weather message on the 640 B watches under the
+// 10 B headroom floor (test/repo/inbox-size.test.js).
+var MOON_SHIFT = 10;
+
+/**
+ * @param {?{picture: number, mark: ?string}} [shown] moon-item.js shownMoon's moon; absent or
+ *     null for none.
+ * @returns {number} Its 6 bits of the levels value: 0..48.
+ */
+function moonBits(shown) {
+  return shown ? 1 + shown.picture + 8 * dayCode(shown.mark) : 0;
+}
+
 /**
  * A weather kind's level for a number, against the kind's resolved pair (seeds
  * when blank) — toggle-agnostic: the level says how high the value is, the
@@ -338,7 +392,8 @@ function levelOf(code, value, settings) {
 
 /**
  * Pack the weather-kind levels into the STATUS_LEVELS_UINT8 wire bytes, LE
- * (kinds 0..3 in byte 0 at bits 2k; UV in byte 1 at bits 0-1). Every weather
+ * (kinds 0..3 in byte 0 at bits 2k; UV in byte 1 at bits 0-1), and the Moon phase
+ * item's moon into byte 1's bits 2-7 (MOON_SHIFT). Every weather
  * kind packs its level whether or not its highlight is on — only missing data
  * stays Normal. That is watch-safe: status_threshold_slot_level checks the
  * kind's blob[0] enable bit (Clay message) BEFORE it reads this level, so an
@@ -347,10 +402,12 @@ function levelOf(code, value, settings) {
  * (sent immediately), so it needs no re-bake and stays out of renderSignature.
  * @param {Object} payload weather payload (pre-transform)
  * @param {Object} settings Clay settings blob
+ * @param {?{picture: number, mark: ?string}} [moon] moon-item.js shownMoon's moon; absent or
+ *     null for none
  * @returns {number[]} two-element byte array (2 wire bytes)
  */
-function packWeatherLevels(payload, settings) {
-  var packed = 0;
+function packWeatherLevels(payload, settings, moon) {
+  var packed = moonBits(moon) << MOON_SHIFT;
   for (var k = 0; k < KINDS.length; k++) {
     if (!isWeatherKind(KINDS[k])) { continue; }
     var code = KINDS[k].code;
@@ -390,15 +447,15 @@ function alertReading(code, payload, settings) {
 /**
  * What a metric alert that looks ahead judges and prints for TOMORROW: a day-max
  * kind's peak (wire-units' dayMaxTomorrow — the slot's "»8" number, in the
- * user's wind unit), pollen tomorrow's DWD band. Never the current reading, and
+ * user's wind unit), pollen tomorrow's band. Never the current reading, and
  * only a value above 0 — the slot never marks a "»0" either, and a warn of 0
  * must not raise an alert about a quiet tomorrow.
  * @param {string} code An ALERT_KINDS code.
  * @param {Object} payload weather payload (pre-transform)
  * @param {Object} settings Clay settings blob (windUnits)
  * @returns {?{value: number, text: string}} null when tomorrow is unknown (a
- *     forecast that stops short of its end, WAQI's current-only AQI, a band DWD
- *     has not issued) or not above 0
+ *     forecast that stops short of its end, WAQI's current-only AQI, a pollen
+ *     band not issued yet) or not above 0
  */
 function alertTomorrowReading(code, payload, settings) {
   if (code === 'pollen') {
@@ -467,6 +524,21 @@ var ALERT_LEN_MAX = 7;
 var ALERT_ENTRIES_MAX_BYTES = 20;
 
 /**
+ * A day's code, as an alert entry's header and the levels word's moon carry it: 0 for today's,
+ * else tomorrow's mark's code, the ALERT_NEXT_DAY_MARKS index + 1 (alert_set.h
+ * STATUS_ALERT_MARK_*).
+ * @param {?string} mark Tomorrow's ALERT_NEXT_DAY_MARKS key, anything else coding as the
+ *     default; null for today's.
+ * @returns {number} 0..ALERT_NEXT_DAY_MARKS.length
+ */
+function dayCode(mark) {
+  var idx;
+  if (mark === null) { return 0; }
+  idx = ALERT_NEXT_DAY_MARKS.indexOf(mark);
+  return 1 + (idx < 0 ? ALERT_NEXT_DAY_MARKS.indexOf(ALERT_NEXT_DAY_MARK_DEFAULT) : idx);
+}
+
+/**
  * The header byte of one entry.
  * @param {number} kind the entry's ThreshKind (its KINDS index)
  * @param {number} level 1 warn / 2 danger
@@ -475,12 +547,7 @@ var ALERT_ENTRIES_MAX_BYTES = 20;
  * @returns {number} the byte
  */
 function alertHeader(kind, level, mark) {
-  var day = 0;
-  if (mark !== null) {
-    var idx = ALERT_NEXT_DAY_MARKS.indexOf(mark);
-    day = 1 + (idx < 0 ? ALERT_NEXT_DAY_MARKS.indexOf(ALERT_NEXT_DAY_MARK_DEFAULT) : idx);
-  }
-  return ALERT_HEADER | kind | (level >= 2 ? ALERT_DANGER : 0) | (day << ALERT_DAY_SHIFT);
+  return ALERT_HEADER | kind | (level >= 2 ? ALERT_DANGER : 0) | (dayCode(mark) << ALERT_DAY_SHIFT);
 }
 
 /**
@@ -549,13 +616,19 @@ module.exports = {
   boldCell: boldCell,
   ALERTS_OFFSET: ALERTS_OFFSET,
   CONDITION_BOLD_SHIFT: CONDITION_BOLD_SHIFT,
+  PLUGIN_VALUE_BOLD_SHIFT: PLUGIN_VALUE_BOLD_SHIFT,
   RAIN_REPLACE_BIT: RAIN_REPLACE_BIT,
+  RAIN_BOLD_BIT: RAIN_BOLD_BIT,
   BATTERY_OFFSET: BATTERY_OFFSET,
   BATTERY_VALUE_BIT: BATTERY_VALUE_BIT,
+  BATTERY_BOLD_BIT: BATTERY_BOLD_BIT,
   WARN_LOOK_OFFSET: WARN_LOOK_OFFSET,
   ON_DEMAND_OFFSET: ON_DEMAND_OFFSET,
   buildSettingsBlob: buildSettingsBlob,
   buildExtraCells: buildExtraCells,
+  OD_EXTRA_RAIN_FLICK_ICON_BIT: OD_EXTRA_RAIN_FLICK_ICON_BIT,
+  OD_EXTRA_NO_DISMISS_BIT: OD_EXTRA_NO_DISMISS_BIT,
+  MOON_SHIFT: MOON_SHIFT,
   packWeatherLevels: packWeatherLevels,
   ALERT_HEADER: ALERT_HEADER,
   ALERT_DANGER: ALERT_DANGER,

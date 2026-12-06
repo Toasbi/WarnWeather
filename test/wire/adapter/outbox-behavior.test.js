@@ -170,6 +170,45 @@ test('sendClay sends only the Clay payload keys and commits to the Clay cache', 
 // The ride-along (setRideAlong): fresher values a weather message carries once it goes out
 // anyway, for bytes and never a wake-up (the phone battery's exact reading, phone-battery.js
 // statusRideAlong).
+test('the countdown entries go in a message of their own, deduped against a cache of their own', () => {
+  reset();
+  const entries = { COUNTDOWN_ENTRIES_UINT8: [2, 1, 13, 0, 0, 0, 0, 1, 0, 0, 0, 0] };
+  const waiting = outbox.sendsInFlight();   // the sends the tests above left unanswered
+  outbox.sendCountdowns(entries);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].payload, entries, 'the entries alone');
+  assert.equal(outbox.sendsInFlight(), waiting + 1, 'it waits for the watch\'s answer like any send');
+  sent[0].ack();
+  assert.equal(outbox.sendsInFlight(), waiting);
+  assert.ok(global.localStorage.getItem(KEYS.LAST_SENT_COUNTDOWN_KEY) !== null, 'committed on ACK');
+  let answered = false;
+  outbox.sendCountdowns(entries, () => { answered = true; });
+  assert.equal(sent.length, 1, 'unchanged: nothing goes');
+  assert.ok(answered, 'and onSuccess runs at once');
+  // No entry left: the empty tuple goes, so the watch drops the last ones too.
+  outbox.sendCountdowns({ COUNTDOWN_ENTRIES_UINT8: [] });
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1].payload, { COUNTDOWN_ENTRIES_UINT8: [] });
+  sent[1].nack({ error: true });
+  assert.equal(global.localStorage.getItem(KEYS.LAST_SENT_COUNTDOWN_KEY), null, 'a NACK leaves no cache');
+  outbox.sendCountdowns({ COUNTDOWN_ENTRIES_UINT8: [] });
+  assert.equal(sent.length, 3, 'so the same entries go again');
+  sent[2].ack();
+  // A new store on the watch forgets them, and only them.
+  outbox.sendClay({ CLAY_VIBE: true });
+  sent[3].ack();
+  outbox.clearCountdownCache();
+  assert.equal(global.localStorage.getItem(KEYS.LAST_SENT_COUNTDOWN_KEY), null);
+  assert.ok(global.localStorage.getItem(KEYS.LAST_SENT_CLAY_KEY) !== null, 'the settings cache stays');
+  outbox.sendCountdowns({ COUNTDOWN_ENTRIES_UINT8: [] });
+  assert.equal(sent.length, 5, 'forgotten, they go again');
+  // A weather send never carries them, nor forgets them.
+  sent[4].ack();
+  outbox.sendWeather(Object.assign({ COUNTDOWN_ENTRIES_UINT8: [9] }, FORECAST_AND_STATUS));
+  assert.equal(Object.prototype.hasOwnProperty.call(sent[5].payload, 'COUNTDOWN_ENTRIES_UINT8'), false);
+  assert.ok(global.localStorage.getItem(KEYS.LAST_SENT_COUNTDOWN_KEY) !== null);
+});
+
 test('a ride-along never sends a message by itself', () => {
   reset();
   outbox.sendWeather(FORECAST_AND_STATUS);

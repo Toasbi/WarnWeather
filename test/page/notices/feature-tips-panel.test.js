@@ -57,7 +57,7 @@ test('Got it hides the card for the session; the flag is one of the page\'s own 
   assert.notEqual(panel.buildFeatureTips({}, { featureTips: TIPS }), '');
   assert.notEqual(panel.buildFeatureTips({ featureTipsAck: false }, { featureTips: TIPS }), '');
   assert.equal(panel.buildFeatureTips({ featureTipsAck: true }, { featureTips: TIPS }), '');
-  // The card's block and its flag are the Watchface tab's second section, above the pinned watch.
+  // The card's block and its flag are the Watchface tab's first card, above the pinned watch.
   const wf = schema.tabs.find((tab) => tab.id === 'watchface');
   const section = wf.sections[1];
   assert.equal(section.block, 'featureTips');
@@ -65,7 +65,7 @@ test('Got it hides the card for the session; the flag is one of the page\'s own 
   assert.equal(section.title, 'New in this update', 'under a title of its own, in the note\'s colour');
   assert.equal(section.beforePin, true);
   assert.deepEqual(section.items, [{ type: 'hidden', messageKey: 'featureTipsAck', defaultValue: false }]);
-  assert.equal(wf.sections[0].block, 'noticesPanel', 'the fetch notices stay first');
+  assert.equal(wf.sections.filter((one) => !one.sheetOnly)[0], section, 'the tab\'s first card');
 });
 
 test('the card is drawn, title and all, only while it has tips', () => {

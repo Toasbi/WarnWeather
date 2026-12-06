@@ -193,6 +193,21 @@ test('status top-right battery: a custom top-right choice is preserved', () => {
   assert.equal(L.read().statusTopRight, 'uv');
 });
 
+test('3.5.0 Plugin value text: the move reads the values the phone keeps, to print what the slot printed', () => {
+  const HUE = 'aaaaaaaa-0000-0000-0000-000000000001';
+  const blob = { statusTopMid: 'pluginValue', statusTopMidPluginValuePlugin: HUE,
+    statusTopMidPluginValueId: 'home/room_lights/brightness', statusTopMidPluginValueLook: 'both',
+    statusTopMidPluginValueIcon: 'wifi', statusTopMidPluginValueLabel: 'Hall' };
+  const L = loadLedger(blob);
+  L.store[KEYS.PLUGIN_VALUES] = JSON.stringify({ [HUE + '/home/room_lights/brightness']: { reading: { number: 80 } } });
+  L.run(KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY);
+  assert.equal(L.read().statusTopMidPluginValueText, undefined, 'it printed the brightness, which it still does');
+  const unreadable = loadLedger(blob);
+  unreadable.store[KEYS.PLUGIN_VALUES] = '{not json';
+  unreadable.run(KEYS.PLUGIN_VALUE_TEXT_MIGRATION_KEY);
+  assert.equal(unreadable.read().statusTopMidPluginValueText, 'Hall', 'none it can read: as none read');
+});
+
 test('radar provider -> mode: disabled provider -> radarMode off + real provider', () => {
   const L = loadLedger({ radarProvider: 'disabled' });
   L.run(KEYS.RADAR_VIEW_MODE_MIGRATION_KEY);
@@ -1977,7 +1992,12 @@ test('the ledger order and marker policies are pinned: a released entry never mo
     ['v2.6.0_screens_migration', 'now', false],
     ['v2.7.0_slot_defaults_migration', 'now', true],
     ['v3.3.0_city_slot_icon_migration', 'now', true],
-    ['v3.3.0_battery_slots_merge_migration', 'now', true]
+    ['v3.3.0_battery_slots_merge_migration', 'now', true],
+    ['v3.5.0_plugin_value_slots_migration', 'now', true],
+    ['v3.7.0_plugin_value_text_migration', 'now', true],
+    ['v3.5.0_app_slots_migration', 'now', true],
+    ['v3.5.0_retired_weather_slots_migration', 'now', true],
+    ['v3.5.0_bold_all_values_migration', 'now', true]
   ]);
 });
 
@@ -2061,7 +2081,10 @@ test('every reset-safe entry, and no other, is marked by Reset watchface', () =>
     'v1.23.1_fifth_line_style_default_migration', 'v1.24.0_warn_look_migration',
     'v1.24.0_on_demand_migration', 'v1.24.0_rainbow_own_key_source_migration',
     'v2.0.1_alert_defaults_migration', 'v2.7.0_slot_defaults_migration',
-    'v3.3.0_city_slot_icon_migration', 'v3.3.0_battery_slots_merge_migration']);
+    'v3.3.0_city_slot_icon_migration', 'v3.3.0_battery_slots_merge_migration',
+    'v3.5.0_plugin_value_slots_migration', 'v3.7.0_plugin_value_text_migration',
+    'v3.5.0_app_slots_migration', 'v3.5.0_retired_weather_slots_migration',
+    'v3.5.0_bold_all_values_migration']);
   const L = loadLedger({ theme: 'dark' });
   L.claySettings.resetAll(L.clayMigrations.RESET_SAFE_MARKERS);
   REGISTRY.forEach((e) => assert.equal(L.store[e.key], e.markOnReset ? '1' : undefined, e.key));

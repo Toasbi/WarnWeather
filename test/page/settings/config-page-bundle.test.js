@@ -4,31 +4,56 @@
 // instead of throwing, which makes an omission invisible: every Node test still passes,
 // because Node takes the require() branch. That is exactly how the wizard's defaults policy
 // shipped as a production no-op once. These tests read the GENERATED page and assert the
-// behaviour-carrying strings are actually in it. A needle of code is written as the source spells
-// it, through code(): the build compacts the page's lines, so 'window.X = api' is 'window.X=api'
-// there.
+// behaviour-carrying strings are actually in it. The build minifies the page's script
+// (build-page.js minifyJs): it shortens every name declared inside a function and rewrites some
+// literals (false is !1). So a needle holds only what minifying keeps, a property's or a global's
+// name and a string, spelled as the page spells them: no spaces, strings in single quotes. PConf
+// is a local in some files, so a needle starts at the property after it. An assignment is found
+// by its left side (assignedAt): what it assigns is a local. A needle that must name a local
+// takes its name in the page from the file's api (localName).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-const { stripJs } = require('../../../src/pkjs/config-ui/scripts/build-page.js');
-
 const ROOT = path.join(__dirname, '..', '..', '..');
 const GENERATED = path.join(ROOT, 'src/pkjs/settings/page.generated.js');
 
 /**
- * A needle of code as the page carries it, compacted as the build compacts the page's lines
- * (build-page.js stripJs, which config-page-strip.test.js holds to every token). A line that holds
- * a regex, a division or a backtick reaches the page as written (compactLine): a needle from one
- * is written as it is.
- * @param {string} source The code, as the source spells it; not a comment, which stripJs drops.
- * @returns {string} It as the page carries it.
+ * Where the page first assigns to a global or a property: its left side, then '=' (not '==').
+ * @param {string} src The generated page.
+ * @param {string} target The left side as the page spells it: 'window.OnDemand', or
+ *   '.tomorrowioBudget' where the file holds PConf in a local.
+ * @returns {number} Where that assignment starts, or -1.
  */
-function code(source) {
-  const out = stripJs(source);
-  assert.ok(out, 'not code: ' + source);
-  return out;
+function assignedAt(src, target) {
+  return src.search(new RegExp(target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=(?!=)'));
+}
+
+/**
+ * The name a file's local goes by in the generated page, which the build shortens: read off the
+ * api the file exports it in ('syncMirrors:ve').
+ * @param {string} part The file's part of the page (partOf).
+ * @param {string} key The api's key for it.
+ * @returns {string} Its name in the page.
+ */
+function localName(part, key) {
+  const m = new RegExp('[{,]' + key + ':([\\w$]+)[,}]').exec(part);
+  assert.ok(m, 'the part\'s api names no ' + key);
+  return m[1];
+}
+
+/**
+ * One app file's part of the generated page, from its marker comment to the next file's.
+ * @param {string} src The generated page.
+ * @param {string} file The file's name, as its marker names it: 'night-hours.js'.
+ * @returns {string} Its part.
+ */
+function partOf(src, file) {
+  const from = src.indexOf('/* app: ' + file + ' */');
+  assert.notEqual(from, -1, file + ' is not in the generated page');
+  const to = src.indexOf('/* app: ', from + 1);
+  return src.slice(from, to === -1 ? src.length : to);
 }
 
 /**
@@ -73,7 +98,7 @@ test('the On demand contract is bundled after view-cycle and before status-thres
     'view-cycle.js must precede on-demand.js');
   assert.ok(idx('status-bars/domain/on-demand.js') < idx('alerts/domain/status-thresholds.js'),
     'on-demand.js must precede status-thresholds.js');
-  assert.ok(page().indexOf(code('window.OnDemand = api')) !== -1,
+  assert.ok(assignedAt(page(), 'window.OnDemand') !== -1,
     'nothing assigns window.OnDemand in the generated page');
 });
 
@@ -105,7 +130,7 @@ test('the setup wizard\'s parts reach the page ahead of wizard.js, each after wh
     'page/settings/wizard/wizard-upsell.js': 'WizardUpsell', 'page/layout/screens-page.js': 'ScreensPage' };
   Object.keys(parts).forEach((file) => {
     assert.ok(idx(file) < wizard, file + ' must precede wizard.js');
-    assert.ok(page().indexOf(code('window.' + parts[file] + ' = api')) !== -1, 'nothing assigns window.' + parts[file]);
+    assert.ok(assignedAt(page(), 'window.' + parts[file]) !== -1, 'nothing assigns window.' + parts[file]);
   });
   ['forecast-graphs/domain/line-style.js', 'forecast-graphs/domain/draw-from.js', 'forecast-graphs/domain/forecast-axis.js', 'theme/domain/resolve-ink.js', 'theme/domain/theme-flip.js',
     'forecast-graphs/domain/graph-styles.js', 'weather/domain/forecast-span-hours.js', 'page/forecast-graphs/forecast-sample.js',
@@ -116,7 +141,7 @@ test('the setup wizard\'s parts reach the page ahead of wizard.js, each after wh
   assert.ok(idx('status-bars/domain/status-line-catalog.js') < idx('page/settings/wizard/wizard-finish.js'));
   assert.ok(idx('settings/domain/country-defaults.js') < idx('page/settings/wizard/wizard-upsell.js'));
   ['ForecastSample', 'PreviewForecast'].forEach((name) => {
-    assert.ok(page().indexOf(code('window.' + name + ' = api')) !== -1,
+    assert.ok(assignedAt(page(), 'window.' + name) !== -1,
       'nothing assigns window.' + name + ': the forecast step would draw an empty card');
   });
 });
@@ -134,7 +159,51 @@ test('the weather condition vocabulary reaches the page ahead of the Status bars
   assert.ok(idx('weather/domain/condition.js') < idx('page/status-bars/preview-status-bars.js'),
     'condition.js must precede preview-status-bars.js');
   assert.ok(idx('weather/domain/condition.js') < idx('page/settings/blocks.js'), 'condition.js must precede blocks.js');
-  assert.ok(page().indexOf(code('window.Condition = api')) !== -1, 'nothing assigns window.Condition');
+  assert.ok(assignedAt(page(), 'window.Condition') !== -1, 'nothing assigns window.Condition');
+});
+
+// plugin-value-page.js binds window.KnownValues while its body runs: out of order, or missing, the
+// Status bars tab throws on a real phone while Node (require()) passes.
+test('the plugin values WarnWeather knows reach the page ahead of the Plugin value dialog', () => {
+  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
+  const idx = (suffix) => {
+    const at = appFiles.findIndex((f) => f.endsWith(suffix));
+    assert.notEqual(at, -1, suffix + ' is not in APP_FILES at all');
+    return at;
+  };
+  assert.ok(idx('status-bars/domain/known-values.js') < idx('page/status-bars/plugin-value-page.js'),
+    'known-values.js must precede plugin-value-page.js');
+  assert.ok(assignedAt(page(), 'window.KnownValues') !== -1, 'nothing assigns window.KnownValues');
+});
+
+// The status slots' Icon picks (window.SlotIcons) bind StatusLineCatalog and PluginValues while their
+// body runs, and the Plugin value's dialog (its None), preview-status-bars.js and the Icon rows' file
+// (window.SlotIconPage, which binds PluginValuePage) bind them while theirs do: out of order, or
+// missing, the Status bars tab throws on a real phone, or the Icon rows list nothing, while Node
+// (require()) passes.
+test('the status slots\' Icon picks reach the page after the Plugin value\'s rules, the Icon rows after its dialog', () => {
+  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
+  const idx = (suffix) => {
+    const at = appFiles.findIndex((f) => f.endsWith(suffix));
+    assert.notEqual(at, -1, suffix + ' is not in APP_FILES at all');
+    return at;
+  };
+  assert.ok(idx('status-bars/domain/status-line-catalog.js') < idx('status-bars/domain/slot-icons.js')
+    && idx('status-bars/domain/plugin-values.js') < idx('status-bars/domain/slot-icons.js'),
+  'slot-icons.js must follow the catalog and plugin-values.js');
+  assert.ok(idx('status-bars/domain/slot-icons.js') < idx('page/status-bars/preview-status-bars.js'),
+    'slot-icons.js must precede preview-status-bars.js');
+  assert.ok(idx('status-bars/domain/slot-icons.js') < idx('page/status-bars/plugin-value-page.js'),
+    'slot-icons.js must precede plugin-value-page.js, whose None is its NONE');
+  assert.ok(idx('status-bars/domain/slot-icons.js') < idx('page/status-bars/slot-icon-page.js')
+    && idx('page/status-bars/plugin-value-page.js') < idx('page/status-bars/slot-icon-page.js'),
+  'slot-icon-page.js must follow slot-icons.js and plugin-value-page.js');
+  const src = page();
+  ['window.SlotIcons', 'window.SlotIconPage'].forEach((name) =>
+    assert.ok(assignedAt(src, name) !== -1, 'nothing assigns ' + name));
+  const part = partOf(src, 'slot-icon-page.js');
+  assert.ok(part.indexOf(".optionsResolvers.register('slotIcons'") !== -1, 'the Icon rows\' list is registered');
+  assert.ok(part.indexOf(".pictureResolvers.register('slotIconPicture'") !== -1, 'and their pictures');
 });
 
 // watch-layout.js binds VIEW_CYCLE while its body runs and preview-watch.js binds window.WatchLayout
@@ -150,7 +219,7 @@ test('the watch\'s band placement reaches the page after view-cycle and ahead of
   assert.ok(idx('layout/domain/view-cycle.js') < idx('page/layout/watch-layout.js'), 'view-cycle.js must precede watch-layout.js');
   assert.ok(idx('page/layout/watch-layout.js') < idx('page/layout/preview-watch.js'),
     'watch-layout.js must precede preview-watch.js');
-  assert.ok(page().indexOf(code('window.WatchLayout = api')) !== -1, 'nothing assigns window.WatchLayout');
+  assert.ok(assignedAt(page(), 'window.WatchLayout') !== -1, 'nothing assigns window.WatchLayout');
 });
 
 // preview-watch.js and wizard.js bind window.ScreenFrame while their bodies run: out of order, or
@@ -166,7 +235,7 @@ test('the screen pictures\' frame reaches the page ahead of the watch preview an
     'screen-frame.js must precede preview-watch.js');
   assert.ok(idx('page/layout/screen-frame.js') < idx('page/settings/wizard/wizard.js'),
     'screen-frame.js must precede wizard.js');
-  assert.ok(page().indexOf(code('window.ScreenFrame = api')) !== -1, 'nothing assigns window.ScreenFrame');
+  assert.ok(assignedAt(page(), 'window.ScreenFrame') !== -1, 'nothing assigns window.ScreenFrame');
 });
 
 // The metrics' names (forecast-metrics.js) are bound while graph-styles-page.js, forecast-hints.js,
@@ -182,7 +251,7 @@ test('the metrics\' names reach the page ahead of the modules that bind them', (
   ['page/forecast-graphs/graph-styles-page.js', 'page/forecast-graphs/forecast-hints.js', 'page/settings/blocks.js', 'page/settings/wizard/wizard-forecast.js']
     .forEach((reader) =>
     assert.ok(idx('page/forecast-graphs/forecast-metrics.js') < idx(reader), 'forecast-metrics.js must precede ' + reader));
-  assert.ok(page().indexOf(code('window.ForecastMetrics = api')) !== -1, 'nothing assigns window.ForecastMetrics');
+  assert.ok(assignedAt(page(), 'window.ForecastMetrics') !== -1, 'nothing assigns window.ForecastMetrics');
 });
 
 // The screens page is the same silent-no-op shape as the defaults policy: its consumers,
@@ -192,10 +261,10 @@ test('the metrics\' names reach the page ahead of the modules that bind them', (
 // window.Screens and window.PreviewWatch while its IIFE runs.
 test('the screens page reaches the generated page, after the screens model and the watch picture', () => {
   const src = page();
-  assert.ok(src.indexOf(code('PConf.actions.openScreen =')) !== -1,
+  assert.ok(assignedAt(src, 'PConf.actions.openScreen') !== -1,
     'nothing assigns PConf.actions.openScreen: a tap on a screen would do nothing');
-  assert.ok(src.indexOf("PConf.blocks.register('screensCard'") !== -1, 'the Screens card is missing from the page');
-  assert.ok(src.indexOf(code('window.Screens = api')) !== -1, 'nothing assigns window.Screens');
+  assert.ok(src.indexOf(".blocks.register('screensCard'") !== -1, 'the Screens card is missing from the page');
+  assert.ok(assignedAt(src, 'window.Screens') !== -1, 'nothing assigns window.Screens');
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => appFiles.findIndex((f) => f.endsWith('/' + suffix));
   const at = idx('page/layout/screens-page.js');
@@ -210,7 +279,7 @@ test('the screens page reaches the generated page, after the screens model and t
 // bind while their bodies run: out of order (or dropped), Add screen's presets and setup's Health
 // screen throw on a real phone while every Node test passes through require().
 test('the screen presets are bundled ahead of the screens page and setup\'s screens', () => {
-  assert.ok(page().indexOf(code('window.ScreenPresets = api')) !== -1, 'nothing assigns window.ScreenPresets');
+  assert.ok(assignedAt(page(), 'window.ScreenPresets') !== -1, 'nothing assigns window.ScreenPresets');
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => appFiles.findIndex((f) => f.endsWith('/' + suffix));
   const at = idx('page/layout/screen-presets.js');
@@ -227,7 +296,7 @@ test('the screen presets are bundled ahead of the screens page and setup\'s scre
 test('Add a screen\'s legend is bundled after the pictures it reads and ahead of the screens page', () => {
   const src = page();
   ['ScreenLegend', 'PreviewHealth', 'PreviewRadar', 'PreviewForecast', 'PreviewWatch'].forEach((name) =>
-    assert.ok(src.indexOf(code('window.' + name + ' = api')) !== -1, 'nothing assigns window.' + name));
+    assert.ok(assignedAt(src, 'window.' + name) !== -1, 'nothing assigns window.' + name));
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => {
     const at = appFiles.findIndex((f) => f.endsWith('/' + suffix));
@@ -261,9 +330,9 @@ test('the Show [All | Alert] module is bundled after its deps and before its rea
   assert.ok(idx('alerts/domain/line-alert.js') < idx('page/forecast-graphs/forecast-hints.js'),
     'line-alert.js must precede forecast-hints.js');
   const src = page();
-  assert.ok(src.indexOf(code('window.LineAlert = api')) !== -1,
+  assert.ok(assignedAt(src, 'window.LineAlert') !== -1,
     'nothing assigns window.LineAlert in the generated page');
-  assert.ok(src.indexOf("PConf.hintResolvers.register('lineShowHint'") !== -1,
+  assert.ok(src.indexOf(".hintResolvers.register('lineShowHint'") !== -1,
     'nothing registers the Show row\'s hint in the generated page');
 });
 
@@ -284,8 +353,8 @@ test('the Draw from module is bundled after line-style.js and before its readers
       assert.ok(idx('forecast-graphs/domain/draw-from.js') < idx(reader), 'draw-from.js must precede ' + reader);
     });
   const src = page();
-  assert.ok(src.indexOf(code('window.DrawFrom = api')) !== -1, 'nothing assigns window.DrawFrom in the generated page');
-  assert.ok(src.indexOf("PConf.hintResolvers.register('lineFromHint'") !== -1,
+  assert.ok(assignedAt(src, 'window.DrawFrom') !== -1, 'nothing assigns window.DrawFrom in the generated page');
+  assert.ok(src.indexOf(".hintResolvers.register('lineFromHint'") !== -1,
     'nothing registers the Draw from row\'s hint in the generated page');
 });
 
@@ -306,7 +375,7 @@ test('the left axis module is bundled after line-style.js and before its readers
     assert.ok(idx('forecast-graphs/domain/forecast-axis.js') < idx(reader), 'forecast-axis.js must precede ' + reader);
   });
   const src = page();
-  assert.ok(src.indexOf(code('window.ForecastAxis = api')) !== -1,
+  assert.ok(assignedAt(src, 'window.ForecastAxis') !== -1,
     'nothing assigns window.ForecastAxis in the generated page');
 });
 
@@ -327,11 +396,11 @@ test('the span hours module is bundled after forecast-axis.js, before forecast-h
   assert.ok(idx('weather/domain/forecast-span-hours.js') < idx('page/forecast-graphs/forecast-hints.js'),
     'forecast-span-hours.js must precede forecast-hints.js');
   const src = page();
-  assert.ok(src.indexOf(code('window.ForecastSpanHours = api')) !== -1,
+  assert.ok(assignedAt(src, 'window.ForecastSpanHours') !== -1,
     'nothing assigns window.ForecastSpanHours in the generated page');
   const from = src.indexOf('/* app: forecast-hints.js */');
   const part = src.slice(from, src.indexOf('/* app: ', from + 1));
-  assert.ok(part.indexOf("PConf.optionsResolvers.register('forecastSpanOptions'") !== -1,
+  assert.ok(part.indexOf(".optionsResolvers.register('forecastSpanOptions'") !== -1,
     'forecast-hints.js does not register the forecastSpanOptions resolver in the generated page');
 });
 
@@ -356,7 +425,7 @@ test('the forecast preview and its axis mirrors are bundled after every global t
     const at = src.indexOf('/* app: ' + file + ' */');
     assert.notEqual(at, -1, file + ' is not in the generated page');
     BINDS_AT_LOAD[file].forEach((global) => {
-      const set = src.indexOf(code(global + ' = '));
+      const set = assignedAt(src, global);
       assert.notEqual(set, -1, 'nothing assigns ' + global + ' in the generated page');
       assert.ok(set < at, global + ' must be assigned before ' + file + ' runs');
     });
@@ -364,8 +433,8 @@ test('the forecast preview and its axis mirrors are bundled after every global t
 });
 
 // when-resolvers.js answers the schema's { when } leaves. It binds window.LineStyle,
-// window.DrawFrom, window.OnDemand, window.ForecastAxis and VIEW_CYCLE while its own body
-// runs, so it follows all five. Out of the page, nothing throws: an unregistered leaf reads false, so the
+// window.DrawFrom, window.OnDemand, window.ForecastAxis, window.PollenDays and VIEW_CYCLE
+// while its own body runs, so it follows all six. Out of the page, nothing throws: an unregistered leaf reads false, so the
 // rows that ask it would silently never show (or always, under a `not`) on a real phone
 // while every Node test passes through blocks.js' require().
 test('the when resolvers are bundled after the modules they ask', () => {
@@ -376,11 +445,11 @@ test('the when resolvers are bundled after the modules they ask', () => {
     return at;
   };
   ['forecast-graphs/domain/line-style.js', 'forecast-graphs/domain/draw-from.js', 'status-bars/domain/on-demand.js', 'layout/domain/view-cycle.js',
-    'forecast-graphs/domain/forecast-axis.js'].forEach((dep) =>
+    'forecast-graphs/domain/forecast-axis.js', 'weather/domain/pollen-days.js'].forEach((dep) =>
     assert.ok(idx(dep) < idx('page/settings/when-resolvers.js'), dep + ' must precede when-resolvers.js'));
   const src = page();
-  ['lineRow', 'onDemandPlaced', 'defaultViewLacksOnDemand', 'tempAxisLineDrawn'].forEach((id) =>
-    assert.ok(src.indexOf("PConf.whenResolvers.register('" + id + "'") !== -1,
+  ['lineRow', 'onDemandPlaced', 'defaultViewLacksOnDemand', 'tempAxisLineDrawn', 'pollenSource'].forEach((id) =>
+    assert.ok(src.indexOf(".whenResolvers.register('" + id + "'") !== -1,
       'nothing registers the ' + id + ' when resolver in the generated page'));
 });
 
@@ -456,7 +525,7 @@ test('the Alerts tab\'s resolvers are bundled after blocks.js, which they read',
   ['alertLevelBadge', 'alertLevelsHint', 'rainAlertHint', 'onDemandBars', 'onDemandBarIcons',
     'onDemandSleepText'].forEach((id) => assert.ok(ids.has(id), 'the Alerts schema names ' + id));
   const src = page();
-  const published = src.indexOf(code('PConf.thresholdLevels = '));
+  const published = assignedAt(src, 'PConf.thresholdLevels');
   assert.notEqual(published, -1, 'nothing publishes PConf.thresholdLevels in the generated page');
   ids.forEach((id) => {
     const at = src.indexOf(".register('" + id + "'");
@@ -482,7 +551,7 @@ test('the stripe scales are bundled before the previews and the forecast hints t
   ['page/forecast-graphs/preview-forecast.js', 'page/weather/preview-radar.js', 'page/forecast-graphs/forecast-hints.js'].forEach((reader) => {
     assert.ok(idx('forecast-graphs/domain/stripe-levels.js') < idx(reader), 'stripe-levels.js must precede ' + reader);
   });
-  assert.ok(page().indexOf(code('window.StripeLevels = api')) !== -1,
+  assert.ok(assignedAt(page(), 'window.StripeLevels') !== -1,
     'nothing assigns window.StripeLevels in the generated page');
 });
 
@@ -511,10 +580,11 @@ test('the key status, its tables, its fingerprint and the key results are bundle
   assert.ok(idx('page/weather/keys/key-status.js') < idx('page/weather/keys/key-test.js'),
     'key-status.js must precede key-test.js');
   const src = page();
-  [code('window.KeySources = api'), code('window.KeyFingerprint = api'), code('window.KeyResult = api'),
-    "PConf.attentionResolvers.register('keyAttention'", "PConf.hintResolvers.register('keyRowSummary'",
-    "PConf.hintResolvers.register('keyMissingNote'",
-    "keyStatus.registerUsage('tomorrowio'"].forEach((s) =>
+  ['window.KeySources', 'window.KeyFingerprint', 'window.KeyResult'].forEach((g) =>
+    assert.ok(assignedAt(src, g) !== -1, 'nothing assigns ' + g));
+  [".attentionResolvers.register('keyAttention'", ".hintResolvers.register('keyRowSummary'",
+    ".hintResolvers.register('keyMissingNote'",
+    ".registerUsage('tomorrowio'"].forEach((s) =>
     assert.ok(src.indexOf(s) !== -1, 'the generated page lacks ' + s));
 });
 
@@ -591,7 +661,7 @@ test('the night-tint display rule reaches the generated page, after line-style',
   assert.ok(idx('forecast-graphs/domain/line-style.js') < idx('page/settings/blocks.js'),
     'line-style.js must precede blocks.js, which reads window.LineStyle at IIFE time');
   const src = page();
-  assert.ok(src.indexOf("PConf.displayResolvers.register('graphNightTint'") !== -1,
+  assert.ok(src.indexOf(".displayResolvers.register('graphNightTint'") !== -1,
     'nothing registers the night-tint display resolver — the tint picker would show the ' +
     'untouched key while the graph paints the fill colour');
   assert.ok(src.indexOf('graphNightTint:') !== -1,
@@ -603,7 +673,7 @@ test('every preview block reaches the generated settings page', () => {
   ['forecastPreview', 'radarPreview', 'devStats', 'lastFetch', 'watchPreview', 'statusBarsPreview',
     'healthPreview']
     .forEach((id) => {
-      assert.ok(src.indexOf("PConf.blocks.register('" + id + "'") !== -1,
+      assert.ok(src.indexOf(".blocks.register('" + id + "'") !== -1,
         'nothing registers the ' + id + ' block — its file is probably missing from ' +
         'APP_FILES in scripts/build-config-page.js, which drops the block from the page ' +
         'on a real phone while every Node test passes');
@@ -642,16 +712,16 @@ test('the Status bars preview and the Night hours reach the page, in dependency 
   assert.ok(idx('status-bars/domain/battery-days.js') < idx('page/status-bars/preview-status-bars.js'),
     'preview-status-bars.js reads window.BatteryDays');
   assert.ok(idx('status-bars/domain/slot-text.js') < idx('page/settings/blocks.js'), 'blocks.js reads window.SlotText');
-  assert.ok(page().indexOf(code('window.BatteryDays = api')) !== -1, 'nothing assigns window.BatteryDays');
-  assert.ok(page().indexOf(code('window.SlotText = api')) !== -1, 'nothing assigns window.SlotText');
+  assert.ok(assignedAt(page(), 'window.BatteryDays') !== -1, 'nothing assigns window.BatteryDays');
+  assert.ok(assignedAt(page(), 'window.SlotText') !== -1, 'nothing assigns window.SlotText');
   assert.ok(idx('calendar/domain/date-format.js') < idx('page/status-bars/preview-status-bars.js'));
   idx('page/theme/night-hours.js');
-  const src = page();
-  ["PConf.displayResolvers.register('nightHoursValue'", "PConf.displayResolvers.register('nightHoursSeparate'",
-    "PConf.onChange.register('nightHoursSync'", "PConf.onChange.register('nightHoursMode'",
-    "PConf.hintResolvers.register('nightHoursHint'", "PConf.hintResolvers.register('nightFeatureHint'",
-    'PConf.hooks.onSubmit(onSubmit)'].forEach((needle) =>
-    assert.ok(src.indexOf(needle) !== -1, 'the generated page lacks ' + needle));
+  const part = partOf(page(), 'night-hours.js');
+  [".displayResolvers.register('nightHoursValue'", ".displayResolvers.register('nightHoursSeparate'",
+    ".onChange.register('nightHoursSync'", ".onChange.register('nightHoursMode'",
+    ".hintResolvers.register('nightHoursHint'", ".hintResolvers.register('nightFeatureHint'",
+    '.hooks.onSubmit(' + localName(part, 'onSubmit') + ')'].forEach((needle) =>
+    assert.ok(part.indexOf(needle) !== -1, 'night-hours.js\'s part of the generated page lacks ' + needle));
 });
 
 // support.js is the quietest omission of the lot: nothing else in the page references it,
@@ -691,11 +761,10 @@ test('the support mug reaches the generated page, after news.js', () => {
 // dropped from APP_FILES.
 test('the Weather tab kit reaches the generated page in dependency order', () => {
   const src = page();
-  ['window.SunCalc', code('window.WeatherTabModel ='), code('window.WeatherTabData ='),
-    code('window.WeatherTabIcons ='), code('window.WeatherTabReadouts ='),
-    code('window.WeatherTabCharts ='), code('window.WeatherTabCss ='),
-    code('window.WeatherTabInteract =')].forEach((g) => {
-    assert.ok(src.indexOf(g) !== -1,
+  ['window.SunCalc', 'window.WeatherTabModel', 'window.WeatherTabData', 'window.WeatherTabIcons',
+    'window.WeatherTabReadouts', 'window.WeatherTabCharts', 'window.WeatherTabCss',
+    'window.WeatherTabInteract'].forEach((g) => {
+    assert.ok(assignedAt(src, g) !== -1,
       'nothing assigns ' + g + ' — probably missing from APP_FILES in scripts/build-config-page.js');
   });
   assert.ok(src.indexOf("register('weatherGraphs'") !== -1,
@@ -742,23 +811,27 @@ test('status-slot-icons.js reaches the generated page and registers every glyph'
   const at = appFiles.findIndex((f) => f.endsWith('/status-slot-icons.js'));
   assert.notEqual(at, -1, 'status-slot-icons.js is not in APP_FILES');
   const src = page();
-  const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetooth', 'quiet', 'snooze',
-    'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'condition'];
-  IDS.forEach((id) => {
+  const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetooth', 'quiet', 'snooze', 'moon',
+    'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'condition',
+    'switchOn', 'switchOff', 'wifi', 'wifiOff', 'bluetoothOff', 'plug', 'tide', 'timer', 'timerPaused', 'pomodoro',
+    'flag', 'plane', 'train', 'ball', 'parcel', 'dusk', 'dawn', 'dayLength',
+    'moonNew', 'moonWaxCres', 'moonFirstQtr', 'moonWaxGib', 'moonFull', 'moonWanGib', 'moonLastQtr', 'moonWanCres'];
+  // And the Calendar's, the countdown's, by the name its Countdowns row asks for (countdown-plugins.js icon).
+  IDS.concat(['calendar']).forEach((id) => {
     assert.ok(src.indexOf("icons.register('" + id + "'") !== -1,
       'no register(\'' + id + '\' in page.generated.js — status-slot-icons.js did not reach the page');
   });
   // And what it registers is what the module exports (the map the tests read).
-  const icons = require('../../../src/pkjs/page/status-bars/status-slot-icons.js');
+  const icons = require('../../../src/pkjs/page/status-bars/status-slot-icons.js').ICONS;
   assert.deepEqual(Object.keys(icons).sort(), IDS.slice().sort());
   // The weather icons read window.ConditionIcons while its IIFE runs: it has to be on the page
   // first, or the page throws at boot on a real phone.
   const dep = 'page/weather/condition-icons.js';
   const i = appFiles.findIndex((f) => f.endsWith(dep));
   assert.ok(i !== -1 && i < at, dep + ' must precede status-slot-icons.js');
-  const global = code('window.ConditionIcons = api');
-  assert.ok(src.indexOf(global) !== -1 && src.indexOf(global) < src.indexOf("icons.register('condition'"),
-    'the page carries ' + global + ' ahead of the weather icons\' registration');
+  const defined = assignedAt(src, 'window.ConditionIcons');
+  assert.ok(defined !== -1 && defined < src.indexOf("icons.register('condition'"),
+    'the page carries window.ConditionIcons ahead of the weather icons\' registration');
   // The pictures of the watch read window.PixelIcon while preview-watch.js's IIFE runs, and
   // PixelIcon reads window.StatusPixels while its own does: both ahead, in that order.
   const pw = appFiles.findIndex((f) => f.endsWith('page/layout/preview-watch.js'));
@@ -766,8 +839,8 @@ test('status-slot-icons.js reaches the generated page and registers every glyph'
   const pixelIcon = appFiles.findIndex((f) => f.endsWith('page/weather/pixel-icon.js'));
   assert.ok(pixels !== -1 && pixels < pixelIcon && pixelIcon < pw,
     'status-pixels.generated.js, then pixel-icon.js, ahead of preview-watch.js');
-  assert.ok(src.indexOf(code('window.StatusPixels = api')) !== -1
-    && src.indexOf(code('window.PixelIcon = api')) !== -1,
+  assert.ok(assignedAt(src, 'window.StatusPixels') !== -1
+    && assignedAt(src, 'window.PixelIcon') !== -1,
     'the page carries the watch\'s drawings');
 });
 
@@ -792,15 +865,14 @@ test('the budget modules reach the generated page in dependency order, ahead of 
 
   // ...and the generated page really carries them, in that order.
   const src = page();
-  const at = (needle) => {
-    const i = src.indexOf(needle);
-    assert.notEqual(i, -1, needle + ' is not in page.generated.js');
+  const at = (i, what) => {
+    assert.notEqual(i, -1, what + ' is not in page.generated.js');
     return i;
   };
-  const tioAt = at(code('PConf.tomorrowioBudget = api'));
-  const rbAt = at(code('PConf.rainbowBudget = api'));
-  const ibAt = at(code('PConf.intervalBudget = api'));
-  const blockAt = at('register(\'rainbowBudget\'');
+  const tioAt = at(assignedAt(src, '.tomorrowioBudget'), 'PConf.tomorrowioBudget\'s assignment');
+  const rbAt = at(assignedAt(src, '.rainbowBudget'), 'PConf.rainbowBudget\'s assignment');
+  const ibAt = at(assignedAt(src, '.intervalBudget'), 'PConf.intervalBudget\'s assignment');
+  const blockAt = at(src.indexOf('register(\'rainbowBudget\''), 'register(\'rainbowBudget\'');
   assert.ok(tioAt < rbAt && rbAt < ibAt && ibAt < blockAt,
     'the page must define tomorrowio-budget, then rainbow-budget, then interval-budget, then blocks.js');
   assert.ok(src.indexOf('PConf.intervalBudget') !== -1, 'blocks.js / onbuild.js read PConf.intervalBudget');
@@ -820,9 +892,10 @@ test('the Rainbow key Test reaches the generated page after key-test.js', () => 
   assert.ok(idx('page/weather/keys/key-test.js') < idx('page/weather/keys/rainbow-key-test.js'),
     'key-test.js must precede rainbow-key-test.js, which reads window.KeyTest at IIFE time');
   const src = page();
-  assert.ok(src.indexOf(code("action: 'testRainbowKey'")) !== -1,
-    'rainbow-key-test.js does not register testRainbowKey in the page');
-  assert.ok(src.indexOf(code('window.KeyTest = api')) < src.indexOf(code("action: 'testRainbowKey'")),
+  const action = src.indexOf("action:'testRainbowKey'");
+  assert.ok(action !== -1, 'rainbow-key-test.js does not register testRainbowKey in the page');
+  const defined = assignedAt(src, 'window.KeyTest');
+  assert.ok(defined !== -1 && defined < action,
     'the page must define window.KeyTest before rainbow-key-test.js runs');
 });
 
@@ -846,13 +919,13 @@ test('the threshold contract reaches the generated page between resolve-ink and 
       'status-thresholds.js must precede ' + file + ', which reads window.StatusThresholds at IIFE time');
   });
   const src = page();
-  const defined = src.indexOf(code('window.StatusThresholds = api'));
+  const defined = assignedAt(src, 'window.StatusThresholds');
   assert.notEqual(defined, -1, 'nothing assigns window.StatusThresholds in the page');
   assert.ok(defined < src.indexOf("register('thresholdRange'"),
     'the page must define window.StatusThresholds before blocks.js runs');
 });
 
-// The card of new features to try is a block the Watchface tab's second section names
+// The card of new features to try is a block the Watchface tab's first card names
 // (schema.js block: 'featureTips'). An unregistered block draws nothing and throws nothing, so
 // with its file dropped from APP_FILES the card would never show on a real phone, while every
 // Node test passes through require().
@@ -861,14 +934,14 @@ test('the new-features card reaches the generated page and registers its block',
   assert.notEqual(appFiles.findIndex((f) => f.endsWith('/page/notices/feature-tips-panel.js')), -1,
     'feature-tips-panel.js is not in APP_FILES at all');
   const src = page();
-  assert.ok(src.indexOf("PConf.blocks.register('featureTips'") !== -1, 'the page registers no featureTips block');
+  assert.ok(src.indexOf(".blocks.register('featureTips'") !== -1, 'the page registers no featureTips block');
   // The generated file holds the page as one JSON string: a '"' of the page reads '\\"' there.
   assert.ok(src.indexOf('data-k=\\"featureTipsAck\\"') !== -1, 'its Got it flips the flag the phone reads');
-  assert.ok(src.indexOf(code("ctx.set('featureTipsAck', false)")) !== -1,
+  assert.ok(partOf(src, 'onbuild.js').indexOf(".set('featureTipsAck',") !== -1,
     'the flag is cleared on every open (onbuild.js onLoad)');
 });
 
-// The note under the Provider (page/weather/weather-sources-page.js) binds the provider
+// The Weather dialog's page part (page/weather/weather-sources-page.js) binds the provider
 // table, the source plan and the drawn rule while its body runs, and drawn-readings.js binds
 // the line, graph style, slot and alert modules while ITS body runs: out of order, the Setup tab
 // throws on a real phone while every Node test passes through require().
@@ -883,6 +956,8 @@ test('where the weather comes from: each module is bundled ahead of the ones tha
     'status-bars/domain/status-line-catalog.js', 'alerts/domain/status-thresholds.js'].forEach((file) => {
     assert.ok(idx(file) < idx('weather/domain/drawn-readings.js'), file + ' must precede drawn-readings.js');
   });
+  assert.ok(idx('weather/domain/open-meteo-models.js') < idx('weather/domain/provider-readings.js'),
+    'the table binds the Open-Meteo models while its body runs');
   assert.ok(idx('weather/domain/provider-readings.js') < idx('weather/domain/source-plan.js'));
   ['page/weather/budgets/tomorrowio-budget.js', 'weather/domain/forecast-span-hours.js'].forEach((file) => {
     assert.ok(idx('weather/domain/source-plan.js') < idx(file), file + ' binds the plan while its body runs');
@@ -890,29 +965,85 @@ test('where the weather comes from: each module is bundled ahead of the ones tha
   ['weather/domain/source-plan.js', 'weather/domain/drawn-readings.js'].forEach((file) => {
     assert.ok(idx(file) < idx('page/weather/weather-sources-page.js'), file + ' must precede weather-sources-page.js');
   });
-  [code('window.ProviderReadings = api'), code('window.SourcePlan = api'), code('window.DrawnReadings = api'),
-    code('window.WeatherSourcesPage = api'), "register('weatherFillNote'"].forEach((s) => {
-    assert.ok(page().indexOf(s) !== -1, s + ' is not in the generated page');
-  });
+  ['window.OpenMeteoModels', 'window.ProviderReadings', 'window.SourcePlan', 'window.DrawnReadings',
+    'window.WeatherSourcesPage'].forEach((g) =>
+    assert.ok(assignedAt(page(), g) !== -1, 'nothing assigns ' + g + ' in the generated page'));
+  assert.ok(page().indexOf("register('weatherAmountPickTail'") !== -1,
+    "register('weatherAmountPickTail' is not in the generated page");
 });
 
-// plugin-value-page.js binds PluginValues and StatusLineCatalog while its body runs, and
-// preview-status-bars.js binds window.PluginValuePage while its own does: out of order, or
-// missing, the Status bars tab throws on a real phone while every Node test passes through
-// require(). The phone's own parts stay off the page, whose URL every byte rides.
+// plugin-value-page.js binds PluginValues, PluginValueSlots, PluginValueText, ValueCards,
+// StatusLineCatalog and StatusSlotIcons while its body runs (PluginValueText binds ValueFormat and
+// PluginValueSlots, ValueCards binds PluginValueSlots,
+// StatusSlotIcons binds StatusLineCatalog and ConditionIcons while their own do), and
+// preview-status-bars.js binds window.PluginValuePage, StatusSlotIcons and PixelIcon while its own
+// does (PixelIcon binds StatusPixels and StatusLineCatalog), and blocks.js binds StatusSlotIcons
+// (the Moon phase's list of every phase): out of order, or missing, the Status bars tab throws on
+// a real phone while every Node test passes through require(). The phone's own parts stay off the
+// page, whose URL every byte rides.
 test('the Plugin value slot\'s rules and dialog reach the page ahead of the Status bars preview', () => {
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => appFiles.findIndex((f) => f.endsWith('/' + suffix));
   const order = ['status-bars/domain/status-line-catalog.js', 'status-bars/domain/slot-text.js',
-    'status-bars/domain/plugin-values.js', 'page/status-bars/plugin-value-page.js',
+    'status-bars/domain/plugin-values.js', 'status-bars/domain/value-format.js',
+    'status-bars/domain/plugin-value-slots.js', 'status-bars/domain/plugin-value-text.js',
+    'settings/status-pixels.generated.js', 'page/weather/pixel-icon.js',
+    'page/weather/condition-icons.js', 'page/status-bars/status-slot-icons.js',
+    'page/status-bars/value-cards.js', 'page/status-bars/plugin-value-page.js',
     'page/status-bars/preview-status-bars.js'];
   order.forEach((file) => assert.notEqual(idx(file), -1, file + ' is not in APP_FILES at all'));
   order.slice(1).forEach((file, i) => assert.ok(idx(order[i]) < idx(file), order[i] + ' must precede ' + file));
-  [code('window.PluginValues = api'), code('window.PluginValuePage = api'), "register('pluginValuePlugins'",
-    "register('pluginValueIds'", "register('pluginValuePluginHint'", "register('pluginValueIdHint'",
-    "register('pluginValueLast'", "register('pluginValuePluginPicked'"].forEach((s) => {
+  // blocks.js binds window.PluginValues as it loads too: the Edit button's badge reads the Look.
+  assert.ok(idx('status-bars/domain/plugin-values.js') < idx('page/settings/blocks.js'),
+    'plugin-values.js must precede blocks.js');
+  assert.ok(idx('page/status-bars/status-slot-icons.js') < idx('page/settings/blocks.js'),
+    'status-slot-icons.js must precede blocks.js');
+  assert.ok(assignedAt(page(), 'window.StatusSlotIcons') !== -1, 'the page carries the outlines\' api');
+  assert.ok(assignedAt(page(), 'window.PreviewStatusBars') !== -1, 'the page carries the preview\'s api');
+  ['window.PluginValues', 'window.ValueFormat', 'window.PluginValueSlots', 'window.PluginValueText',
+    'window.ValueCards', 'window.PluginValuePage'].forEach((g) =>
+    assert.ok(assignedAt(page(), g) !== -1, 'nothing assigns ' + g + ' in the generated page'));
+  ["register('pluginValueTextCard'", "register('pluginValueValueCard'", "register('pluginValueUpdatesPicked'",
+    "register('pluginValueAddPlugins'", "register('pluginValueAddPresets'", "register('pluginValueAddValues'",
+    "register('pluginValueIcons'", "register('pluginValueIconHint'", "register('pluginValueIconPicture'",
+    "register('pluginValueFit'", "register('pluginValueNeither'", "register('pluginValueLookHint'"
+  ].forEach((s) => {
     assert.ok(page().indexOf(s) !== -1, s + ' is not in the generated page');
   });
-  ['status-bars/domain/plugin-value-list.js', 'status-bars/domain/plugin-value-reads.js'].forEach((file) =>
+  ['status-bars/domain/plugin-value-list.js', 'status-bars/domain/plugin-value-reads.js',
+    'status-bars/domain/complications.js'].forEach((file) =>
+    assert.equal(idx(file), -1, file + ' is the phone\'s alone'));
+});
+
+// countdown-page.js binds window.CountdownPlugins and window.CountdownSettings (CountdownSettings
+// binds CountdownPlugins while its own body runs), window.OnDemand and window.Screens while its body
+// runs: out of order, or missing, the Alerts tab throws on a real phone while every Node test passes
+// through require(). The phone's own parts (reading the plugins, packing and sending the entries)
+// stay off the page, whose URL every byte rides.
+test('the countdowns reach the page ahead of the Alerts tab\'s Countdowns, and their reading stays off it', () => {
+  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
+  const idx = (suffix) => appFiles.findIndex((f) => f.endsWith('/' + suffix));
+  const order = ['alerts/domain/countdown-plugins.js', 'alerts/domain/countdown-settings.js',
+    'page/alerts/countdown-page.js'];
+  order.forEach((file) => assert.notEqual(idx(file), -1, file + ' is not in APP_FILES at all'));
+  order.slice(1).forEach((file, i) => assert.ok(idx(order[i]) < idx(file), order[i] + ' must precede ' + file));
+  ['status-bars/domain/on-demand.js', 'layout/domain/screens.js', 'status-bars/domain/plugin-values.js'].forEach((file) =>
+    assert.ok(idx(file) !== -1 && idx(file) < idx('page/alerts/countdown-page.js'),
+      file + ' must precede countdown-page.js'));
+  ['window.CountdownPlugins', 'window.CountdownSettings', 'window.CountdownPage'].forEach((g) =>
+    assert.ok(assignedAt(page(), g) !== -1, 'nothing assigns ' + g + ' in the generated page'));
+  ["register('countdownSummary'", "register('countdownShowIn'", "register('countdownAddKinds'",
+    "register('countdownTimes'", "register('countdownHas'"
+  ].forEach((s) => {
+    assert.ok(page().indexOf(s) !== -1, s + ' is not in the generated page');
+  });
+  // The page spells the file's locals as its api names them (localName).
+  const part = partOf(page(), 'countdown-page.js');
+  const removes = '.actions[' + localName(part, 'ACTS') + '.remove]=' + localName(part, 'removePicked');
+  assert.ok(part.indexOf(removes) !== -1, 'countdown-page.js does not register its remove action');
+  assert.ok(part.indexOf('.hooks.onRender(' + localName(part, 'syncMirrors') + ')') !== -1,
+    'countdown-page.js does not sync its mirrors at each render');
+  ['alerts/domain/countdown-reads.js', 'alerts/domain/countdown-entries.js', 'alerts/domain/countdown-wire.js',
+    'alerts/adapter/countdown-source.js'].forEach((file) =>
     assert.equal(idx(file), -1, file + ' is the phone\'s alone'));
 });

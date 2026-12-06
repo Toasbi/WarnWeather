@@ -164,4 +164,18 @@ function activeTab(page) {
   return m ? m[1] : null;
 }
 
-module.exports = { rowOf, hintOf, editorBody, editorTitle, editorRows, editorAddChips, editorAddGroups, editorRow, sheetTitle, sheetOptions, activeTab };
+/**
+ * Asserts that markup shows each text, each after the one before it.
+ * @param {string} html Rendered markup.
+ * @param {string[]} texts What it shows, in its order.
+ * @returns {void}
+ */
+function inOrder(html, texts) {
+  let at = 0;
+  texts.forEach((text) => {
+    assert.ok(html.indexOf(text, at) !== -1, 'the markup shows ' + text + ', in its place');
+    at = html.indexOf(text, at);
+  });
+}
+
+module.exports = { rowOf, hintOf, editorBody, editorTitle, editorRows, editorAddChips, editorAddGroups, editorRow, sheetTitle, sheetOptions, activeTab, inOrder };

@@ -14,10 +14,12 @@ var APP_FILES = [
   // country-defaults.js is the same shape (COUNTRY_DEFAULTS global) and must precede its
   // consumers blocks.js (recommend resolvers) and wizard.js (fresh-install derivation).
   path.join(ROOT, 'src/pkjs/settings/domain/country-defaults.js'),
-  // What each weather provider sends (window.ProviderReadings) and the source plan
-  // (window.SourcePlan): the plan binds ProviderReadings while its body runs, and the budgets
-  // below, forecast-span-hours.js and the weather sources' page files bind the plan while
-  // theirs run, so both sit here, ahead of all of those.
+  // Open-Meteo's weather models (window.OpenMeteoModels), what each weather provider sends
+  // (window.ProviderReadings) and the source plan (window.SourcePlan): the table and the plan
+  // bind the models while their bodies run, the plan binds ProviderReadings while its body
+  // runs, and the budgets below, forecast-span-hours.js and the weather sources' page files bind
+  // the plan while theirs run, so all three sit here, ahead of all of those.
+  path.join(ROOT, 'src/pkjs/weather/domain/open-meteo-models.js'),
   path.join(ROOT, 'src/pkjs/weather/domain/provider-readings.js'),
   path.join(ROOT, 'src/pkjs/weather/domain/source-plan.js'),
   path.join(ROOT, 'src/pkjs/layout/domain/view-cycle.js'),
@@ -182,36 +184,84 @@ var APP_FILES = [
   // slot-text.js. What only the phone needs (plugin-value-list.js, plugin-value-reads.js) stays
   // off the page, whose URL every byte rides.
   path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-values.js'),
+  // The status slots' Icon picks (window.SlotIcons): the drawing every slot of an item draws. It
+  // binds StatusLineCatalog and PluginValues while its body runs, so it follows plugin-values.js;
+  // plugin-value-page.js (its None), slot-icon-page.js and preview-status-bars.js bind it while
+  // theirs run.
+  path.join(ROOT, 'src/pkjs/status-bars/domain/slot-icons.js'),
+  // How a Plugin value slot writes its values (window.ValueFormat: their Formats and Decimals),
+  // what it shows (window.PluginValueSlots: its values and slot text) and what it sends the watch
+  // (window.PluginValueText: its text, with the countdowns' marks, and its icon), each binding the
+  // ones before it while its body runs; plugin-value-page.js binds the last two while its runs.
+  path.join(ROOT, 'src/pkjs/status-bars/domain/value-format.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-slots.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-value-text.js'),
+  // The Tide slot's tides (window.Tide), the Weather station slot's readings (window.Station) and
+  // the Smart home slot's values (window.SmartHome, leaves all three), then the app slots
+  // (window.AppSlots: what a slot of an app WarnWeather supports shows), which binds
+  // StatusLineCatalog, PluginValues, PluginValueSlots, Tide, Station and SmartHome while its body
+  // runs; plugin-value-page.js and blocks.js bind it while theirs run.
+  path.join(ROOT, 'src/pkjs/status-bars/domain/tide.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/station.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/smart-home.js'),
+  path.join(ROOT, 'src/pkjs/status-bars/domain/app-slots.js'),
+  // The countdown alerts' catalog (window.CountdownPlugins, a leaf), Check when's waits and the
+  // checks they make (window.CountdownChecks, a leaf), the room their text has on the watch and
+  // an event's text while it's on (window.CountdownText, which binds ValueFormat, PluginValueText
+  // and the catalog while its body runs) and the countdowns the user keeps
+  // (window.CountdownSettings), which binds the catalog, StatusLineCatalog, PluginValueSlots and
+  // PluginValues while its body runs, so all of them follow plugin-value-text.js;
+  // countdown-page.js binds them while its body runs.
+  path.join(ROOT, 'src/pkjs/alerts/domain/countdown-plugins.js'),
+  path.join(ROOT, 'src/pkjs/alerts/domain/countdown-checks.js'),
+  path.join(ROOT, 'src/pkjs/alerts/domain/countdown-text.js'),
+  path.join(ROOT, 'src/pkjs/alerts/domain/countdown-settings.js'),
   path.join(ROOT, 'src/pkjs/calendar/domain/date-format.js'),
   // The weather condition slot's vocabulary (window.Condition, a leaf): the Status bars tab's
   // sample reads it while preview-status-bars.js' body runs, and blocks.js' list of every
   // condition at render, so it precedes both — test/page/settings/config-page-bundle.test.js
   // pins the order.
   path.join(ROOT, 'src/pkjs/weather/domain/condition.js'),
-  // The Plugin value slot's dialog (window.PluginValuePage): its rows' lists and texts. It binds
-  // PluginValues and StatusLineCatalog while its body runs, and preview-status-bars.js binds it.
+  // The status icons as the watch draws them (window.StatusPixels, from
+  // scripts/pixel-icons/gen_watch_icons.js), and the SVG they draw as and each icon id's drawing
+  // (window.PixelIcon, which binds StatusPixels and StatusLineCatalog while its body runs):
+  // plugin-value-page.js, preview-status-bars.js and preview-watch.js read PixelIcon while
+  // theirs run.
+  path.join(ROOT, 'src/pkjs/settings/status-pixels.generated.js'),
+  path.join(ROOT, 'src/pkjs/page/weather/pixel-icon.js'),
+  // The status-slot row glyphs (window.StatusSlotIcons), registered into PConf.icons at IIFE
+  // time (engine.js, a lib file, already ran), with each icon id's outline (outlineOfIcon):
+  // plugin-value-page.js, preview-status-bars.js and blocks.js bind it while their bodies run.
+  // Dropping it would leave the rows bare and throw nothing (an unregistered icon id just prints
+  // no glyph), so test/page/settings/config-page-bundle.test.js pins its register() calls into the
+  // page. The weather condition icons (window.ConditionIcons): status-slot-icons.js reads them
+  // while its body runs; blocks.js's conditionList and the rain alert's preview draw with them at
+  // render time.
+  path.join(ROOT, 'src/pkjs/page/weather/condition-icons.js'),
+  path.join(ROOT, 'src/pkjs/page/status-bars/status-slot-icons.js'),
+  // The plugin values WarnWeather knows (window.KnownValues, a leaf): their names. The text card
+  // of a dialog that writes a text with values in it (window.ValueCards, which binds
+  // PluginValueSlots while its body runs). The page's line to the phone side
+  // (window.PhoneMessages, a leaf), which a value's screen reads its plugin over. The Plugin value
+  // slot's dialog (window.PluginValuePage), its rows' lists and texts, binds the three, and
+  // PluginValues, ValueFormat, StatusLineCatalog, SlotIcons and StatusSlotIcons, while its body
+  // runs, and preview-status-bars.js binds that.
+  path.join(ROOT, 'src/pkjs/status-bars/domain/known-values.js'),
+  path.join(ROOT, 'src/pkjs/page/status-bars/value-cards.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/phone-messages.js'),
   path.join(ROOT, 'src/pkjs/page/status-bars/plugin-value-page.js'),
-  // The Status bars tab's pinned preview (reads StatusLineCatalog, OnDemand, VIEW_CYCLE,
-  // PreviewSvg and the slot-text chain above at render).
+  // The status slots' Icon rows (window.SlotIconPage): their list and pictures, which bind
+  // SlotIcons and PluginValuePage while its body runs.
+  path.join(ROOT, 'src/pkjs/page/status-bars/slot-icon-page.js'),
+  // The app slots' dialogs (window.AppSlotsPage), which bind PluginValuePage, ValueCards, AppSlots,
+  // KnownValues and the Plugin value's domain files while their body runs.
+  path.join(ROOT, 'src/pkjs/page/status-bars/app-slots-page.js'),
+  // The Status bars tab's pinned preview (binds PixelIcon, StatusSlotIcons and PluginValuePage
+  // while its body runs; reads StatusLineCatalog, OnDemand, VIEW_CYCLE, PreviewSvg and the
+  // slot-text chain above at render).
   path.join(ROOT, 'src/pkjs/page/status-bars/preview-status-bars.js'),
   // The Graphs tab's Health pane preview (reads PreviewSvg and ResolveInk).
   path.join(ROOT, 'src/pkjs/page/health/preview-health.js'),
-  // The status-slot row glyphs, registered into PConf.icons at IIFE time. It reads
-  // nothing but PConf.icons (engine.js, a lib file, already ran), so any slot after
-  // the lib files would do; it sits with the other page-only registrars, ahead of
-  // blocks.js, and is only looked up at render time. Dropping it throws nothing —
-  // an unregistered icon id just prints no glyph — so
-  // test/page/settings/config-page-bundle.test.js pins its register() calls into the page.
-  // The weather condition icons (window.ConditionIcons): status-slot-icons.js reads them while
-  // its body runs; blocks.js's conditionList and the rain alert's preview draw with them at
-  // render time.
-  path.join(ROOT, 'src/pkjs/page/weather/condition-icons.js'),
-  // The status icons as the watch draws them (window.StatusPixels, from
-  // scripts/pixel-icons/gen_watch_icons.js), and the SVG they draw as (window.PixelIcon):
-  // preview-watch.js reads PixelIcon while its body runs, for the pictures of the watch.
-  path.join(ROOT, 'src/pkjs/settings/status-pixels.generated.js'),
-  path.join(ROOT, 'src/pkjs/page/weather/pixel-icon.js'),
-  path.join(ROOT, 'src/pkjs/page/status-bars/status-slot-icons.js'),
   // The tab bar's glyphs (tab.icon), into the same registry.
   path.join(ROOT, 'src/pkjs/page/settings/tab-icons.js'),
   // The Watchface tab's watch: every view as the watch draws it, from the layout's seats
@@ -229,13 +279,18 @@ var APP_FILES = [
   // while its body runs, so it follows them all, and screens-page.js binds window.ScreenLegend
   // while its own runs, so it precedes that.
   path.join(ROOT, 'src/pkjs/page/layout/screen-legend.js'),
+  // The pollen source a Provider reads (window.PollenDays, sourceOf), which the pollen
+  // dialogs describe. It reads nothing at load; when-resolvers.js binds it while its body
+  // runs, so it precedes that file — test/page/settings/config-page-bundle.test.js pins the order.
+  path.join(ROOT, 'src/pkjs/weather/domain/pollen-days.js'),
   // The schema's when resolvers (PConf.whenResolvers: lineRow, onDemandPlaced,
-  // defaultViewLacksOnDemand). They bind window.LineStyle, window.DrawFrom,
-  // window.OnDemand and VIEW_CYCLE while their own body runs, so they follow all four;
+  // defaultViewLacksOnDemand, tempAxisLineDrawn, pollenSource). They bind window.LineStyle,
+  // window.DrawFrom, window.OnDemand, window.ForecastAxis, window.PollenDays and VIEW_CYCLE
+  // while their own body runs, so they follow all six;
   // they register while it runs and are asked at render time. Dropping the file throws
   // nothing: an unregistered when-leaf reads false, so every Draw from, Visible values and
-  // graph-scale row would silently never show on a real phone (and the Alerts notes and
-  // the Bold row's middle option would read every item as placed nowhere) while every
+  // graph-scale row would silently never show on a real phone (and the Alerts notes
+  // would read every item as placed nowhere) while every
   // Node test passed through blocks.js' require() — test/page/settings/config-page-bundle.test.js pins
   // its register() calls into the page.
   path.join(ROOT, 'src/pkjs/page/settings/when-resolvers.js'),
@@ -257,6 +312,10 @@ var APP_FILES = [
   // test/page/settings/config-page-bundle.test.js pins the file after blocks.js and its registrations
   // into the page.
   path.join(ROOT, 'src/pkjs/page/alerts/alerts-page.js'),
+  // The Alerts tab's Countdowns (window.CountdownPage: the card's rows, Add a plugin countdown and
+  // each countdown's dialog). It binds CountdownPlugins, CountdownSettings, OnDemand, Screens,
+  // PhoneMessages, PluginValuePage and the kit while its body runs, all above.
+  path.join(ROOT, 'src/pkjs/page/alerts/countdown-page.js'),
   // The Watchface tab's shared Night hours (its resolvers, onChange hooks and onSubmit).
   path.join(ROOT, 'src/pkjs/page/theme/night-hours.js'),
   // defaults-policy.js assigns window.DefaultsPolicy, which wizard-finish.js binds while its
@@ -293,9 +352,15 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/settings/support.js'),
   path.join(ROOT, 'src/pkjs/page/theme/theme-convert.js'),
   path.join(ROOT, 'src/pkjs/page/status-bars/reset-status-defaults.js'),
-  path.join(ROOT, 'src/pkjs/page/notices/notices-panel.js'),
-  // The card of new features to try (block 'featureTips', the Watchface tab's second
-  // section). It reads nothing at load. Dropped, nothing throws: the block is unregistered
+  // The warnings: what each one says (window.WarningTexts, which binds the status bars',
+  // the countdowns' and the keys' modules above while its body runs), then their icon in
+  // the header and their list (warnings-panel.js), which reads WarningTexts at load and
+  // KeySources, CountdownPage, PhoneMessages and PConf.keyStatus as it draws. The icon
+  // goes in at onReady, after the bell and the mug news.js and support.js put in at load.
+  path.join(ROOT, 'src/pkjs/notices/domain/warning-texts.js'),
+  path.join(ROOT, 'src/pkjs/page/notices/warnings-panel.js'),
+  // The card of new features to try (block 'featureTips', the Watchface tab's first card,
+  // above the pinned watch). It reads nothing at load. Dropped, nothing throws: the block is unregistered
   // and the card never shows — test/page/settings/config-page-bundle.test.js pins its
   // registration into the page.
   path.join(ROOT, 'src/pkjs/page/notices/feature-tips-panel.js'),
@@ -325,7 +390,7 @@ function run() {
 }
 
 if (require.main === module) {
-  console.log('wrote ' + run());
+  console.log('wrote ' + run() + (build.minifies() ? '' : ' (PCONF_MINIFY=0: the page\'s script is not minified)'));
 }
 
 module.exports = { run: run, APP_FILES: APP_FILES };

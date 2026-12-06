@@ -1,6 +1,6 @@
 /**
  * On demand: THE one reading of which items each status bar shows at its edges, and of
- * the Battery item's settings. Loaded on the phone (require) and in the settings page
+ * the Battery and Moon phase items' settings. Loaded on the phone (require) and in the settings page
  * (window.OnDemand), so the watch's wire bytes, the fetch gates, telemetry and the page's
  * summaries all read the settings the same way.
  *
@@ -41,7 +41,8 @@
     {code: 'uv', group: 'weather', label: 'UV index', icon: 'uv'},
     {code: 'aqi', group: 'weather', label: 'Air quality', icon: 'aqi'},
     {code: 'pollen', group: 'weather', label: 'Pollen', icon: 'pollen'},
-    {code: 'wind', group: 'weather', label: 'Wind speed', icon: 'wind'}
+    {code: 'wind', group: 'weather', label: 'Wind speed', icon: 'wind'},
+    {code: 'moon', group: 'sky', label: 'Moon phase', icon: 'moon'}
   ];
 
   // The status bars, in the watch's ThreshBar order (the 2-bit cell order in a cell byte).
@@ -116,13 +117,16 @@
   // Bluetooth, Quiet time, Sleep and the rain alert on its left, and the battery with the
   // weather alerts Wind gusts, UV index, Air quality and Wind speed on its right (Pollen
   // off; the battery takes the place of the old top-right low-battery warning); every
-  // other bar starts with nothing ticked. seedDefaults writes these into every install,
-  // upgraded ones included.
+  // other bar starts with nothing ticked (the Moon phase on none). seedDefaults writes these
+  // into every install, upgraded ones included.
   var DEFAULTS = {
     statusTopOnDemandLeftItems: 'bt,qt,snooze,rain',
     statusTopOnDemandRightItems: 'battery,gust,uv,aqi,wind',
     batteryLowLevel: '10',
-    batteryLowDisplay: 'icon'
+    batteryLowDisplay: 'icon',
+    moonItemShow: 'full',
+    moonItemDays: 'today',
+    moonItemNextDayMark: 'raquo'
   };
   (function () {
     for (var b = 1; b < BARS.length; b++) {
@@ -138,6 +142,34 @@
   var BATTERY_LEVEL_MAX = 30;
   var BATTERY_LEVEL_DEFAULT = 10;
   var BATTERY_DISPLAYS = ['icon', 'value'];
+
+  // How an item that looks ahead marks tomorrow's (the metric alerts' alert<Key>NextDayMark
+  // and the Moon phase's moonItemNextDayMark), the choices of the slot's "Tomorrow's peak
+  // mark" (status-pair.js NEXT_DAY_MARKS, pinned to these by a test: '»8', '>8', '+8',
+  // '8*', or none). THIS order is the wire's: a tomorrow's item carries its mark as the
+  // index here + 1 (0 marks today's), and alert_set.h's STATUS_ALERT_MARK_* codes mirror it.
+  var NEXT_DAY_MARKS = ['raquo', 'gt', 'plus', 'star', 'none'];
+  var NEXT_DAY_MARK_DEFAULT = 'raquo';
+
+  // The Days of an item that looks ahead (the metric alerts' alert<Key>Days, status-thresholds.js
+  // ALERT_DAYS, and the Moon phase's moonItemDays): 'today' judges the day alone; 'tomorrow'
+  // ("Today + tomorrow", never tomorrow alone: today always wins) also shows what tomorrow
+  // brings, with the mark.
+  var DAYS = ['today', 'tomorrow'];
+
+  // The Moon phase item's Show (moonItemShow): the days it shows on, tonight's moon on every
+  // day ('always'), or only on the day of a full moon, of a new moon, or of either. With Days
+  // 'tomorrow' it also shows on the day before such a moon, that moon with the mark
+  // (moon-item.js shownMoon).
+  var MOON_SHOWS = ['always', 'full', 'new', 'both'];
+
+  // The settings read as one of a list of choices (read): anything else reads the default.
+  var CHOICES = {
+    batteryLowDisplay: BATTERY_DISPLAYS,
+    moonItemShow: MOON_SHOWS,
+    moonItemDays: DAYS,
+    moonItemNextDayMark: NEXT_DAY_MARKS
+  };
 
   /**
    * @param {*} code Candidate item code.
@@ -191,8 +223,8 @@
     if (key === 'batteryLowLevel') {
       return (typeof v === 'string' || typeof v === 'number') ? v : DEFAULTS[key];
     }
-    if (key === 'batteryLowDisplay') {
-      return BATTERY_DISPLAYS.indexOf(v) >= 0 ? v : DEFAULTS[key];
+    if (Object.prototype.hasOwnProperty.call(CHOICES, key)) {
+      return CHOICES[key].indexOf(v) >= 0 ? v : DEFAULTS[key];
     }
     return v === undefined ? DEFAULTS[key] : v;
   }
@@ -379,31 +411,78 @@
   function batteryShowsValue(S) { return read(S, 'batteryLowDisplay') === 'value'; }
 
   /**
-   * The telemetry code: 40 characters, the first four bars in BARS order (bars 4 to 6 are
-   * not in it) and within a bar the items in ITEMS order. 'L'/'R' = ticked on a side of an
-   * existing bar, 'l'/'r' = ticked on a bar the modes remove, '-' = not ticked. An untouched
-   * install reads 'RLLLLRRR-R' followed by 30 '-'.
+   * The Moon phase item's settings, each read the one way (read).
+   * @param {Object} S Settings blob.
+   * @returns {{show: string, days: string, mark: string}} a MOON_SHOWS value, a DAYS value and
+   *   a NEXT_DAY_MARKS key
+   */
+  function moonItem(S) {
+    return { show: read(S, 'moonItemShow'), days: read(S, 'moonItemDays'),
+      mark: read(S, 'moonItemNextDayMark') };
+  }
+
+  // The items of the telemetry code, read bar by bar: the ten items 1.24.0 shipped. The
+  // dashboard reads the code only at their 40 letters, so each later item goes into the code of
+  // its own (telemetryMoreCode).
+  var TELEMETRY_BAR_ITEMS = 10;
+
+  /**
+   * Where an item is ticked on each of the first four bars, as telemetry writes it: 'L'/'R'
+   * ticked on a side of an existing bar, 'l'/'r' ticked on a bar the modes remove, '-' not
+   * ticked. Bars 4 to 6 are not in it.
+   * @param {Object} S Settings blob.
+   * @param {Object} [env] Platform env (omitted = capable).
+   * @returns {function(number, number): string} The letter of an ITEMS index on a BLOB_BARS
+   *   index.
+   */
+  function telemetryLetters(S, env) {
+    var exists = BLOB_BARS.map(function (b) { return barExists(S, b.bar, env); });
+    return function (i, b) {
+      for (var s = 0; s < SIDES.length; s++) {
+        if (parse(read(S, itemsKey(BLOB_BARS[b].bar, SIDES[s]))).indexOf(ITEMS[i].code) >= 0) {
+          var ch = SIDES[s] === 'left' ? 'l' : 'r';
+          return exists[b] ? ch.toUpperCase() : ch;
+        }
+      }
+      return '-';
+    };
+  }
+
+  /**
+   * The telemetry code: 40 letters (telemetryLetters), the first four bars in BARS order and,
+   * within a bar, the first TELEMETRY_BAR_ITEMS items in ITEMS order. An untouched install reads
+   * 'RLLLLRRR-R' followed by 30 '-'.
    * @param {Object} S Settings blob.
    * @param {Object} [env] Platform env (omitted = capable).
    * @returns {(string|undefined)} undefined on a watch without On demand (aplite)
    */
   function telemetryCode(S, env) {
     if (!facts(env).onDemand) { return undefined; }
+    var letter = telemetryLetters(S, env);
     var out = '';
     for (var b = 0; b < BLOB_BARS.length; b++) {
-      var exists = barExists(S, BLOB_BARS[b].bar, env);
-      for (var i = 0; i < ITEMS.length; i++) {
-        var ch = '-';
-        for (var s = 0; s < SIDES.length && ch === '-'; s++) {
-          if (parse(read(S, itemsKey(BLOB_BARS[b].bar, SIDES[s]))).indexOf(ITEMS[i].code) >= 0) {
-            ch = SIDES[s] === 'left' ? 'l' : 'r';
-            if (exists) { ch = ch.toUpperCase(); }
-          }
-        }
-        out += ch;
-      }
+      for (var i = 0; i < TELEMETRY_BAR_ITEMS; i++) { out += letter(i, b); }
     }
     return out;
+  }
+
+  /**
+   * The telemetry code of the items past the first TELEMETRY_BAR_ITEMS, the Moon phase for now:
+   * each item in ITEMS order with its four bars, in telemetryCode's letters ('-Rl-' for the
+   * Moon phase on the Forecast bar's right and on the left of a bar the modes remove).
+   * @param {Object} S Settings blob.
+   * @param {Object} [env] Platform env (omitted = capable).
+   * @returns {(string|undefined)} undefined while none of them is ticked, and on a watch without
+   *   On demand (aplite)
+   */
+  function telemetryMoreCode(S, env) {
+    if (!facts(env).onDemand) { return undefined; }
+    var letter = telemetryLetters(S, env);
+    var out = '';
+    for (var i = TELEMETRY_BAR_ITEMS; i < ITEMS.length; i++) {
+      for (var b = 0; b < BLOB_BARS.length; b++) { out += letter(i, b); }
+    }
+    return /[^-]/.test(out) ? out : undefined;
   }
 
   var api = {
@@ -417,6 +496,10 @@
     BATTERY_LEVEL_MIN: BATTERY_LEVEL_MIN,
     BATTERY_LEVEL_MAX: BATTERY_LEVEL_MAX,
     BATTERY_LEVEL_DEFAULT: BATTERY_LEVEL_DEFAULT,
+    NEXT_DAY_MARKS: NEXT_DAY_MARKS,
+    NEXT_DAY_MARK_DEFAULT: NEXT_DAY_MARK_DEFAULT,
+    DAYS: DAYS,
+    MOON_SHOWS: MOON_SHOWS,
     itemIndex: itemIndex,
     prefixOf: prefixOf,
     itemsKey: itemsKey,
@@ -435,7 +518,9 @@
     placeRainForCountdown: placeRainForCountdown,
     batteryLevel: batteryLevel,
     batteryShowsValue: batteryShowsValue,
-    telemetryCode: telemetryCode
+    moonItem: moonItem,
+    telemetryCode: telemetryCode,
+    telemetryMoreCode: telemetryMoreCode
   };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

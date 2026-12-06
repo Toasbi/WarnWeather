@@ -8,7 +8,8 @@
 // paint, and the slots' short forms measured. The layout — how the bar's slots make
 // room for them — is the pure appendix/on_demand.c. status_row.c makes three calls:
 // status_on_demand_fold() on every refresh, status_on_demand_layout() and
-// status_on_demand_paint() on every draw; everything in between happens here.
+// status_on_demand_paint() on every draw; everything in between happens here. On emery it
+// also takes Today's high and low's steps from here (status_on_demand_step).
 //
 // NOT LINKED ON APLITE: On demand is aplite-absent (WW_ON_DEMAND in wscript) — the .c
 // body sits behind the macro and compiles to an empty object there. Its one caller,
@@ -30,18 +31,24 @@
 //  - Quiet time   quiet_time_is_active(): the muted speaker.
 //  - Sleep        the phone's Battery saver hours (IS_SLEEPING): the Z's.
 //  - Rain         the watch-resolved rain countdown: the drops of its bucket (drizzle,
-//                 rain or downpour), the text per the rain look.
+//                 rain or downpour), the text per the rain look. On emery, in the Text
+//                 look, as a flick left it (STATUS_OD_FLICK_RAIN*).
 //  - the metric alerts (gust, UV, AQI, pollen, wind): an ALERT_ENTRIES entry of the
 //                 kind, drawn as a mini status slot at its real level. Where the
 //                 status slot on its side of the bar shows the same metric, that
 //                 slot shows it instead (alert_set_merge): the phone baked both
 //                 values into its text, the row draws it at the entry's level, and
 //                 the item stands in only where the layout hides the slot.
+//  - Moon phase   the moon the phone baked into the levels word for the day
+//                 (on_demand.h od_moon_of): tonight's, or the full or new moon its Show
+//                 names, tomorrow's with the tomorrow mark on its left ("»" then the
+//                 moon). Never boxed, never bold.
 // Each metric alert draws as a MINI STATUS SLOT, `[icon][gap][text?]`, styled like a
 // highlighted slot of its kind at the entry's level (status_threshold_look) — the
 // kind's warn look at WARN (none, outline or fill), filled at DANGER with the glyph
 // and text legible over the fill; on B&W the escalation is polarity. A metric value
-// follows its kind's bold ladder at the entry's level; the rain text never bolds. A
+// follows its kind's bold ladder at the entry's level; the rain text and the Battery's
+// value bold by their own bits (status_threshold_rain_bold, _battery_bold). A
 // TOMORROW entry carries the alert's mark around its value ("»8", "8*"), which
 // outlasts the values-off lane, so a tomorrow alert never reads as today's.
 //
@@ -57,26 +64,44 @@ typedef struct StatusOnDemandCache StatusOnDemandCache;
 
 // A status row's On demand state, embedded in the row.
 typedef struct {
-    // The glyph cache (Quiet time, one Bluetooth variant, rain and the five metric
-    // glyphs): created by the first draw with an item to show, freed by
+    // The glyph cache (Quiet time, one Bluetooth variant, rain, the five metric
+    // glyphs and the moon): created by the first draw with an item to show, freed by
     // status_on_demand_release() — when a refresh finds nothing assigned to the bar,
     // and with the row. Its glyphs come and go with their items, so an idle bar keeps
     // only the cache struct.
     StatusOnDemandCache *cache;
     bool assigned;   // an item sits on a side of this bar, as of the last refresh
+    bool ticks;      // one of them is refreshed on the minute tick (on_demand.h
+                     // od_item_ticks: every item but the Moon phase)
+#if defined(WW_ALERT_FLICK)
+    uint8_t flick_rain;   // the rain alert as a big alert, as of the last refresh
+                          // (STATUS_OD_FLICK_RAIN*)
+#endif
 } StatusOnDemandRow;
+
+#if defined(WW_ALERT_FLICK)
+// emery: what a flick left of the rain alert, while it is a big alert (its Text look;
+// appendix/alert_flick.h): it shows, in full or as its icon alone; in full with its After a flick
+// Icon, so a flick shrinks it; and shrunk, which gives its side's slot back. Dismissed, the item
+// is not active.
+#define STATUS_OD_FLICK_RAIN 1
+#define STATUS_OD_FLICK_RAIN_SHRINKS 2
+#define STATUS_OD_FLICK_RAIN_SHRUNK 4
+#endif
 
 // Free the glyph cache and every glyph it holds; a row without one is left as is.
 void status_on_demand_release(StatusOnDemandRow *row);
 
 // Refresh-time: read which items sit on `bar` (a ThreshBar) from `blob` (the
 // thresholds settings blob, normalized: status_threshold_normalize), set
-// row->assigned, and fold the items' inputs into the row's signature. The row signs
-// the blob; this signs the rest the items paint from: the stored entries tuple and
-// their live state. The rain alert is re-derived from the radar cache on every call
-// (O(1), flash-free), which is why a bar with items is refreshed on the minute tick.
+// row->assigned and row->ticks, and fold the items' inputs into the row's signature.
+// The row signs the blob; this signs the rest the items paint from: the stored entries
+// tuple and their live state. `levels` is the pass's levels word
+// (persist_get_status_levels), the Moon phase's moon in its top bits. The rain alert is
+// re-derived from the radar cache on every call (O(1), flash-free), which is why a bar
+// with items is refreshed on the minute tick.
 uint16_t status_on_demand_fold(StatusOnDemandRow *row, uint16_t sig, int bar,
-                               const uint8_t blob[THRESH_SCRATCH_BYTES]);
+                               const uint8_t blob[THRESH_SCRATCH_BYTES], int levels);
 
 // What the row hands the layout and the paint, in absolute coordinates in the row's
 // layer.
@@ -109,6 +134,14 @@ typedef struct {
     bool battery_value;                        // Look Icon + value
     bool rain_replaces;                        // the rain alert takes its side's slot
                                                // while it shows (on_demand.h)
+    uint8_t moon_day;                          // the Moon phase's day code, while it
+                                               // shows (on_demand.h od_moon_of)
+    bool ticks;                                // an item that ticks sits on this bar
+                                               // (StatusOnDemandRow.ticks)
+#if defined(WW_ALERT_FLICK)
+    uint8_t rain_flick;                        // the rain alert as a flick left it
+                                               // (STATUS_OD_FLICK_RAIN*)
+#endif
 } StatusOnDemandState;
 
 // One draw's On demand pass, filled by status_on_demand_layout() and read by
@@ -120,14 +153,20 @@ typedef struct {
     StatusOnDemandState state;
     OdSideIn sides[2];
     OdLayout layout;
+#if defined(WW_COUNTDOWNS)
+    OdLayout again;                            // emery: the bar laid out again with the
+                                               // countdowns' names given up
+                                               // (status_on_demand_slots.h)
+#endif
     bool any;                                  // items were laid out
 } StatusOnDemandPass;
 
 // Draw-time, first: which items of `bar` (a ThreshBar; -1 none) are active and what
-// they show, into the pass, read from `blob` as status_on_demand_fold() reads it. A
-// row with no item assigned collects nothing, so none of its slots merges an alert.
+// they show, into the pass, read from `blob` and `levels` as status_on_demand_fold()
+// reads them. A row with no item assigned collects nothing, so none of its slots merges
+// an alert.
 void status_on_demand_collect(const StatusOnDemandRow *row, StatusOnDemandPass *pass,
-                              int bar, const uint8_t blob[THRESH_SCRATCH_BYTES]);
+                              int bar, const uint8_t blob[THRESH_SCRATCH_BYTES], int levels);
 
 // After status_on_demand_collect(), for slot `i` (0 left, 1 middle, 2 right) of the
 // draw, `kind` its ThreshKind: the level the slot is drawn at for the weather alert it
@@ -143,8 +182,11 @@ static inline uint8_t status_on_demand_merge(const StatusOnDemandPass *pass, int
 // slots out into `places`. With an active item, through od_layout() — the slots make
 // room as the ladder says, a merged alert stands in only where its slot hides, and a
 // slot that takes a short form gets that member's measure in `m` (the wind arrow or
-// the battery's bolt lane dropped) and its text over `slots[i].text`. Without one,
-// exactly status_row_layout(content_w, m, places) with `m` and the texts untouched,
+// the battery's bolt lane dropped) and its text over `slots[i].text`. On emery, a slot
+// whose countdown after its text gives its name up for the layout (status_on_demand_slots.h
+// status_od_nameless) also gets `slots[i].cd_name` 0 and `slots[i].tail_w` the
+// countdown's width without the name, which status_row.c draws it at. Without an active
+// item, exactly status_row_layout(content_w, m, places) with `m` and the slots untouched,
 // so a quiet bar lays out as it would without the feature, and measures no short
 // form. Keeps the glyph cache holding exactly the glyphs the active items need.
 void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
@@ -157,3 +199,12 @@ void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
 // Paint-only: no allocation.
 void status_on_demand_paint(GContext *ctx, const StatusOnDemandRow *row,
                             const StatusOnDemandPass *pass, const StatusOnDemandEnv *env);
+
+#if defined(WW_HIGH_LOW)
+// emery: the next step of slot `slot`'s short family (status_short_text.h status_short_step) on
+// `text`, in place, from step `*t`, which it moves past that step; false where none is left. The
+// plain row measures and takes Today's high and low's steps with it before its high alone, where a
+// bar would cut the pair (status_row.c swap_in_short_forms): the members On demand takes first,
+// from the one copy of the steps the image holds.
+bool status_on_demand_step(const StatusRowSlot *slot, char *text, int *t);
+#endif

@@ -9,16 +9,17 @@ const assert = require('node:assert/strict');
 const fetchOptions = require('../../../src/pkjs/weather/domain/fetch-options.js');
 const forecastSeries = require('../../../src/pkjs/weather/domain/forecast-series.js');
 
-const KNOBS = ['fetchUv', 'fetchAqi', 'fetchPollen', 'fetchFeels', 'feelsFormula',
-  'dayPeakCodes', 'windUnits', 'aqiScale', 'aqiSource', 'aqicnToken', 'forecastHours', 'drawn', 'sources'];
+const KNOBS = ['fetchUv', 'fetchAqi', 'fetchPollen', 'pollenSource', 'fetchFeels', 'feelsFormula',
+  'dayPeakCodes', 'windUnits', 'aqiScale', 'aqiSource', 'aqicnToken', 'forecastHours', 'drawn', 'sources',
+  'openMeteoModel'];
 
 test('DEFAULTS names every knob with its fail-safe default', () => {
   assert.deepEqual(Object.keys(fetchOptions.DEFAULTS).sort(), KNOBS.slice().sort());
   assert.deepEqual(fetchOptions.DEFAULTS, {
-    fetchUv: false, fetchAqi: false, fetchPollen: false, fetchFeels: true,
+    fetchUv: false, fetchAqi: false, fetchPollen: false, pollenSource: 'cams', fetchFeels: true,
     feelsFormula: 'provider', dayPeakCodes: null, windUnits: 'kph',
     aqiScale: 'european', aqiSource: 'waqi', aqicnToken: '', forecastHours: 24, drawn: [],
-    sources: { choices: {}, keyed: [] }
+    sources: { choices: {}, keyed: [] }, openMeteoModel: 'ecmwf_ifs025'
   });
   assert.ok(Object.isFrozen(fetchOptions.DEFAULTS.drawn), 'one default list, shared by every defaults(), stays empty');
 });
@@ -65,7 +66,7 @@ test('build({}) takes UV and AQI from the default slot selection, not from DEFAU
   const out = fetchOptions.build(Object.assign({}, NOTHING_PLACED));
   assert.equal(out.fetchUv, true, 'the radar line\'s left slot defaults to UV');
   assert.equal(out.fetchAqi, true, 'the forecast line\'s right slot defaults to AQI');
-  assert.equal(out.fetchPollen, false, 'pollen is DWD-only');
+  assert.equal(out.fetchPollen, false, 'no default slot shows pollen');
   assert.equal(out.feelsFormula, fetchOptions.DEFAULTS.feelsFormula);
   assert.equal(out.windUnits, fetchOptions.DEFAULTS.windUnits);
   assert.equal(out.aqiScale, fetchOptions.DEFAULTS.aqiScale);
@@ -105,7 +106,10 @@ test('a UV slot flips fetchUv', () => {
 
 test('pollen and the feels work follow their selections', () => {
   assert.equal(fetchOptions.build({ provider: 'dwd', statusRadarMid: 'pollen' }).fetchPollen, true);
-  assert.equal(fetchOptions.build({ provider: 'openmeteo', statusRadarMid: 'pollen' }).fetchPollen, false);
+  assert.equal(fetchOptions.build({ provider: 'openmeteo', statusRadarMid: 'pollen' }).fetchPollen, true,
+    'every Provider has pollen');
+  assert.equal(fetchOptions.build({ provider: 'openmeteo', statusRadarMid: 'wind', statusTopLeft: 'empty' })
+    .fetchPollen, false);
   assert.equal(fetchOptions.build({ tempSlotDisplay: 'both' }).fetchFeels, true);
   assert.equal(fetchOptions.build({ tempSlotDisplay: 'actual' }).fetchFeels, false);
 });
@@ -147,6 +151,25 @@ test('build() carries where the weather comes from, as the source plan reads the
       assert.deepEqual(fetchOptions.build(settings).sources, sourcePlan.sourcesOf(settings), JSON.stringify(settings));
     });
   assert.ok(Object.isFrozen(fetchOptions.DEFAULTS.sources.choices) && Object.isFrozen(fetchOptions.DEFAULTS.sources.keyed));
+});
+
+test('build() carries the Open-Meteo weather model while Open-Meteo is the Provider, else the default', () => {
+  const aladin = { provider: 'openmeteo', openMeteoModel: 'chmi_aladin_seamless' };
+  assert.equal(fetchOptions.build(aladin).openMeteoModel, 'chmi_aladin_seamless');
+  assert.equal(fetchOptions.build(Object.assign({}, aladin, { provider: 'dwd' })).openMeteoModel, 'ecmwf_ifs025',
+    'Open-Meteo as a source of single readings answers with the default');
+  assert.equal(fetchOptions.build({ provider: 'openmeteo', openMeteoModel: 'ncep_hrrr_conus' }).openMeteoModel,
+    'ecmwf_ifs025', 'a model the table does not hold (one Open-Meteo retired) is the default');
+  assert.equal(fetchOptions.build({ provider: 'openmeteo' }).openMeteoModel, 'ecmwf_ifs025', 'none stored');
+  assert.equal(fetchOptions.build(null).openMeteoModel, 'ecmwf_ifs025', 'no settings');
+});
+
+test('build() asks the pollen source the Provider reads: the DWD\'s index with DWD, else the CAMS forecast', () => {
+  assert.equal(fetchOptions.build({ provider: 'dwd' }).pollenSource, 'dwd');
+  ['openmeteo', 'metno', 'yandex'].forEach((provider) => {
+    assert.equal(fetchOptions.build({ provider: provider }).pollenSource, 'cams', provider);
+  });
+  assert.equal(fetchOptions.build(null).pollenSource, 'cams', 'no settings');
 });
 
 test('build() names the drawn readings (drawn-readings.js), and asks for UV exactly when it is one', () => {

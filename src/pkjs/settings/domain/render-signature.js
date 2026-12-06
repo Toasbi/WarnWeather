@@ -7,6 +7,15 @@
 // settings save and forces a refetch on change. Extracted from index.js so the rule
 // is testable against real module resolution (index.js registers Pebble listeners at
 // load and exports nothing).
+//
+// The one exception: a setting the phone bakes from the clock, the place or itself alone, with
+// nothing a fetch brings, stays out. The status re-bake on every settings close
+// (channel-scheduler.js onConfigClosed, status-rebake.js resendStatus) brings it to the
+// watch without a fetch. Those are the Moon phase slot's Look, Shows and Name, the On demand
+// Moon phase item's Show, Days and Tomorrow's mark (sky-slots.js, moon-item.js), each slot's
+// Sunrise/sunset Shows, whose default prints the forecast's sun events, which every bake has
+// (status-line-catalog.js slotCompanions), and each item's Icon pick, which the bake packs from the
+// settings alone (slot-icons.js).
 
 var statusCatalog = require('../../status-bars/domain/status-line-catalog.js');
 var statusThresholds = require('../../alerts/domain/status-thresholds.js');
@@ -19,6 +28,7 @@ var forecastAxis = require('../../forecast-graphs/domain/forecast-axis.js');
 var graphStyleWire = require('../../forecast-graphs/domain/graph-style-wire.js');
 var platformLib = require('../../config-ui/lib/platform.js');
 var sourcePlan = require('../../weather/domain/source-plan.js');
+var openMeteoModels = require('../../weather/domain/open-meteo-models.js');
 
 /**
  * The drawn metrics whose line is a stripe: a stripe line's bytes are level bytes on the
@@ -104,7 +114,7 @@ function mergedSlots(settings, env) {
 }
 
 /**
- * Sign slot selections: each slot's code, then each of its companions (the catalog's
+ * Sign slot selections: each slot's code, then each of its signed companions (the catalog's
  * slotCompanions: its countdown date, its phone battery's Look) while the slot holds the
  * companion's item, '' otherwise (renderSignature says why).
  * @param {Array} parts The signature's parts; pushed to.
@@ -116,6 +126,7 @@ function signSlots(parts, settings, keys) {
     keys.forEach(function (slotKey) {
         parts.push(settings[slotKey]);
         statusCatalog.slotCompanions(slotKey).forEach(function (companion) {
+            if (!companion.signed) { return; }
             parts.push(settings[slotKey] === companion.code ? settings[companion.key] : '');
         });
     });
@@ -172,8 +183,9 @@ function renderSignature(settings, watchInfo) {
         // AQI source/scale refetch)...
         settings.windUnits, settings.distanceUnits, settings.aqiScale, settings.aqiSource,
         // ...where the readings come from (the reading picks: the source plan asks
-        // again)...
-        JSON.stringify(sourcePlan.choicesOf(settings)),
+        // again), and Open-Meteo's weather model while it is the Provider (index.js sees a new
+        // Provider by its id, not a new model)...
+        JSON.stringify(sourcePlan.choicesOf(settings)), openMeteoModels.modelOf(settings),
         // ...the feels-like formula (swaps the provider's value for Steadman in
         // FEELS_TREND / FEELS_CURRENT, so it re-bakes the series AND the temp slot)...
         settings.feelsFormula,
@@ -218,6 +230,12 @@ function renderSignature(settings, watchInfo) {
     var batteryKeys = statusCatalog.batterySettingKeys();
     for (var b = 0; b < batteryKeys.length; b++) {
         parts.push(settings[batteryKeys[b]]);
+    }
+    // ...Today's high and low's separator, its custom text and its spaces (its Show unit is
+    // among the toggles above), from the catalog's list for the same reason...
+    var highLowKeys = statusCatalog.highLowSettingKeys();
+    for (var hl = 0; hl < highLowKeys.length; hl++) {
+        parts.push(settings[highLowKeys[hl]]);
     }
     // ...and the slot selections of every line the bake sends (catalog bakedLines: the
     // Watch bar's and each bar a screen shows), each line's id and then its slots, each

@@ -1,11 +1,11 @@
 // src/pkjs/page/alerts/alerts-schema.js — ES5, PKJS-parsed. The Alerts tab's part of the
-// settings schema, split out of schema.js: the About alerts card (its intro, its reset
-// link row and the Default view note) and the item rows under it, the sheet behind every
-// row (Battery, Bluetooth, Quiet time, Sleep, Rain and the five metric alerts, each leading
-// with its Shows on grid), the alert-level cards, the eight side lists' hidden items, and
-// the pieces the other tabs show: a bar's Alerts row (Status bars tab) and the Bluetooth
-// icon's choices (aplite's Watch Status Bar). schema.js's alert slot sheets
-// read the kinds, their contract codes and the placement leaf from here.
+// settings schema, split out of schema.js: the About alerts card (its intro, Double flick to
+// dismiss, its reset link row and the Default view note) and the item rows under it, the sheet
+// behind every row (Battery, Bluetooth, Quiet time, Sleep, Rain, the five metric alerts and the
+// Moon phase, each leading with its Shows on grid), the alert-level cards, every bar's side
+// lists' hidden items, and the pieces the other tabs show: a bar's Alerts row (Status bars tab)
+// and the Bluetooth icon's choices (aplite's Watch Status Bar). schema.js's alert slot sheets
+// read the kinds from here.
 // It reads the shared gates (schema-gates.js) and the level group (level-rows-schema.js),
 // never schema.js, so the dependency points one way. Plain CommonJS with an unguarded
 // require(), like schema.js itself: the schema is built in PKJS and reaches the page as
@@ -18,7 +18,10 @@ var ON_DEMAND_WHEN = gates.ON_DEMAND_WHEN;
 var FINE_BATTERY_WHEN = gates.FINE_BATTERY_WHEN;
 var tabLink = gates.tabLink;
 var linkRow = gates.linkRow;
+var pollenSourceWhen = gates.pollenSourceWhen;
 var levelRowsSchema = require('./level-rows-schema.js');
+// The Countdowns card and its dialogs (countdown alerts from plugins).
+var countdownSchema = require('./countdown-schema.js');
 var ALERT_VOICE = levelRowsSchema.ALERT_VOICE;
 var nextDayMarkOptions = levelRowsSchema.nextDayMarkOptions;
 var levelLead = levelRowsSchema.levelLead;
@@ -31,12 +34,27 @@ var RAIN_WINDOW_OPTIONS = [['Within 30 min', '30'], ['Within 60 min', '60'], ['W
 var RAIN_WINDOW_SEGMENTS = [['30 min', '30'], ['60 min', '60'], ['2 hours', '120']];
 var RAIN_LOOK_OPTIONS = [['Icon', 'icon'], ['Icon + minutes', 'minutes'], ['Text', 'text']];
 
-// The note under every Shows on grid: the two side rules a user can act on (one side per
-// bar; the make-room order drops the lowest-priority item first, and on-demand.js ITEMS
-// priority is the Alerts tab's row order). The per-bar Alerts sheet's intro said
-// them until the grids replaced it.
-var SHOWS_ON_NOTE = 'On each bar, the alert can show on the left or the right, not both. When a bar runs out of '
-    + 'room, the alerts lower in the Alerts tab’s list are hidden first.';
+/**
+ * The note under every Shows on grid: the two side rules a user can act on (one side per
+ * bar; the make-room order drops the lowest-priority item first, and on-demand.js ITEMS
+ * priority is the Alerts tab's row order). The per-bar Alerts sheet's intro said
+ * them until the grids replaced it.
+ * @param {string} noun What the item is called (itemNoun).
+ * @returns {string} The note.
+ */
+function showsOnNote(noun) {
+    return 'On each bar, the ' + noun + ' can show on the left or the right, not both. When a bar runs out of '
+        + 'room, the ' + noun + 's lower in the Alerts tab’s list are hidden first.';
+}
+/**
+ * What an item's dialog calls it: 'icon' for the Sky card's Moon phase, which shows what the
+ * day brings and warns of nothing, 'alert' for every other item.
+ * @param {string} code An on-demand.js ITEMS code.
+ * @returns {string} 'alert' | 'icon'
+ */
+function itemNoun(code) {
+    return ON_DEMAND.ITEMS[ON_DEMAND.itemIndex(code)].group === 'sky' ? 'icon' : 'alert';
+}
 /**
  * An item's Shows on grid and its note, the first rows of its sheet (under the sheet's
  * intro): one row per status bar the watch draws, each with a Left and a Right tick
@@ -54,10 +72,11 @@ function showsOnRows(code, merge, notes) {
     // The dialog's Shows on card: its title is the grid's name, the side rules its info
     // text (the card's intro), the grid itself under the Left / Right captions, then
     // any boxed notes on why the item may not show (the caller's, and the Default view's).
+    var noun = itemNoun(code);
     return [{
         type: 'subheader',
         text: 'Shows on',
-        intro: SHOWS_ON_NOTE + (merge ? ' If the status slot on the same side shows ' + merge
+        intro: showsOnNote(noun) + (merge ? ' If the status slot on the same side shows ' + merge
             + ', the alert shows in that slot, in the alert’s colors, instead of adding its icon.' : '')
     }].concat(notes || [], [{
         type: 'checklist',
@@ -67,18 +86,19 @@ function showsOnRows(code, merge, notes) {
         writeWith: 'onDemandTick',
         columns: [{label: 'Left'}, {label: 'Right'}],
         optionsFrom: {resolver: 'onDemandBars', args: {code: code}}
-    }, defaultViewNote()]);
+    }, defaultViewNote(noun)]);
 }
 /**
  * Under a Shows on grid while the Default view shows no bar with Alerts on it
  * (when-resolvers.js defaultViewLacksOnDemand): where the fix is. A fresh object per call.
+ * @param {string} noun What the item is called (itemNoun).
  * @returns {Object} The info-box staticText.
  */
-function defaultViewNote() {
+function defaultViewNote(noun) {
     return {
         type: 'staticText',
         style: 'info',
-        text: 'Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.',
+        text: 'Your Default screen has no Watch bar, so this ' + noun + ' won’t show there. Tick a bar that screen shows.',
         showWhen: {when: 'defaultViewLacksOnDemand'}
     };
 }
@@ -108,7 +128,8 @@ function rainRadarOffNote() {
 /**
  * The rain alert's sheet (sheetId alertRain), opened from the Rain row in the Alerts tab's
  * Weather alerts card: its Shows on grid and notes, the radar-off box, then its Alert card:
- * the time window, then the Look. It has no switch: a tick in its Shows on grid is the
+ * the time window, then the Look, Replaces the slot, and where big alerts answer a flick After a
+ * flick. It has no switch: a tick in its Shows on grid is the
  * switch. The time window is set here alone (the owner, 2026-10-02: the old Radar tab's
  * copy went, "Alerts is enough"). The look's
  * and the window's defaults are the contract's (status-thresholds.js rainAlert), so the
@@ -169,7 +190,13 @@ function rainAlertSheet() {
                 'true': 'The rain alert takes the place of the status slot on its side while it shows.',
                 'false': 'The rain alert sits beside the status slot on its side, which makes room only when the bar is full.'
             }
-        }])
+        },
+        // What a flick does to the rain alert while its Text look makes it a big alert
+        // (docs/adr/0012-big-alerts-answer-a-flick.md). It rides the Rain item's byte in
+        // CLAY_OD_EXTRA_UINT8 (status-wire.js OD_EXTRA_RAIN_FLICK_ICON_BIT); the default is the
+        // contract's (status-thresholds.js rainAlert).
+        gates.alertFlickRow('rainAlertFlick', STATUS_THRESHOLDS.rainAlert(null).flick,
+            {key: 'rainAlertDisplay', eq: 'text'})])
     };
 }
 /**
@@ -185,11 +212,11 @@ function rainNotPlacedNote() {
         showWhen: {all: [{key: 'radarEnabled', ne: false}, {not: onDemandPlacedWhen('rain')}]}
     };
 }
-// A metric alert's Days, named once: the sheet's row offers them and the card row's hint
-// (alerts-page.js alertLevelsHint) prints a pick other than the default by its label. The
-// values are the contract's (status-thresholds.js ALERT_DAYS — pinned by a test);
+// The Days of an item that looks ahead, named once: a metric alert's sheet and the Moon phase's
+// offer them, and the card rows' hints (alerts-page.js alertLevelsHint, onDemandMoonText) print
+// a pick by its label. The values are the contract's (on-demand.js DAYS, pinned by a test);
 // 'tomorrow' is "Today + tomorrow", never tomorrow alone: today always wins.
-var ALERT_DAYS_OPTIONS = [['Today', 'today'], ['Today + tomorrow', 'tomorrow']];
+var DAYS_OPTIONS = [['Today', 'today'], ['Today + tomorrow', 'tomorrow']];
 /**
  * A metric alert's contract code, found by its key stem (status-thresholds.js
  * ALERT_KINDS), so the sheet reads its defaults through the contract's own readers.
@@ -205,17 +232,16 @@ function alertCodeOf(keyStem) {
     throw new Error('alertSheet: no contract alert for ' + keyStem);
 }
 /**
- * "This alert looks ahead to tomorrow" as a showWhen predicate that resolves exactly
- * as status-thresholds.js alertDays does. With "Today + tomorrow" the default,
- * anything but a stored 'today' — absent or unknown — reads as looking ahead; were
- * 'today' the default, only a stored 'tomorrow' would. The default is read from the
- * contract, not restated here.
- * @param {string} daysKey The alert's Days key, e.g. 'alertUvDays'.
+ * "This item looks ahead to tomorrow" as a showWhen predicate that resolves exactly as the
+ * contract reads its Days (status-thresholds.js alertDays, on-demand.js moonItem): with
+ * "Today + tomorrow" the default, anything but a stored 'today' (absent or unknown) reads as
+ * looking ahead; with 'today' the default, only a stored 'tomorrow' does.
+ * @param {string} daysKey The item's Days key, e.g. 'alertUvDays'.
+ * @param {string} defaultDays What the contract reads an absent or unknown Days as.
  * @returns {Object} The showWhen predicate.
  */
-function alertLooksAheadWhen(daysKey) {
-    return STATUS_THRESHOLDS.ALERT_DAYS_DEFAULT === 'tomorrow'
-        ? {key: daysKey, ne: 'today'} : {key: daysKey, eq: 'tomorrow'};
+function looksAheadWhen(daysKey, defaultDays) {
+    return defaultDays === 'tomorrow' ? {key: daysKey, ne: 'today'} : {key: daysKey, eq: 'tomorrow'};
 }
 /**
  * One metric alert's sheet (sheetId alert<Stem>), opened from its row in the Alerts tab's
@@ -228,38 +254,34 @@ function alertLooksAheadWhen(daysKey) {
  * only for a kind placed on a bar whose day — today, or with Days "Today + tomorrow"
  * tomorrow — reaches its warn level (status-wire.js bakedAlerts), so the Look, the
  * Days and the mark ride renderSignature(), not the Clay message.
- * @param {string} keyStem Kind key stem, e.g. 'Uv' (alert<Stem>Display,
- *     alert<Stem>Days, alert<Stem>NextDayMark).
- * @param {string} title The kind's sheet title, e.g. 'UV index'.
- * @param {string} subject The value the intro names, e.g. 'the UV index'.
- * @param {string} iconName The kind's alert icon as the intro names it, e.g. 'UV'.
- * @param {string} hint The levels slider's scale note ('' for none).
- * @param {string} [coda] A closing sentence for the intro (leading space), '' for none.
- * @param {Array<{text: string, showWhen: (Object|undefined)}>} [why] The kind's notes on
- *     its default levels (ALERT_LEVEL_CARDS), under the dialog's intro.
+ * @param {Object} kind The kind's ALERT_KINDS entry: its keyStem (alert<Stem>Display,
+ *     alert<Stem>Days, alert<Stem>NextDayMark), title, subject, iconName, and the
+ *     daySubject, coda and why it may carry.
  * @returns {Object} Schema section (sheetOnly).
  */
-function alertSheet(keyStem, title, subject, iconName, hint, coda, why) {
-    var key = 'alert' + keyStem;
-    var code = alertCodeOf(keyStem);
+function alertSheet(kind) {
+    var key = 'alert' + kind.keyStem;
+    var code = alertCodeOf(kind.keyStem);
     return {
         sheetOnly: true,
         sheetId: key,
         showWhen: ON_DEMAND_WHEN,
-        title: title + ' alert',
+        title: kind.title + ' alert',
         // "reaches … today": the entry fires on the highest value left today, so the
-        // morning icon for an afternoon peak is by design (status-wire alertReading).
-        // `coda` closes it for a kind whose look-ahead depends on its source (AQI).
-        intro: 'Shows the ' + iconName + ' icon at the edge of a status bar when ' + subject
-            + ' reaches your warn level at any time in the rest of today, so an afternoon peak already shows in the morning.'
-            + (coda || ''),
+        // morning icon for an afternoon peak is by design (status-wire alertReading); a kind
+        // with one level a day speaks of that level instead. `coda` closes it for a kind
+        // whose look-ahead depends on its source (AQI).
+        intro: 'Shows the ' + kind.iconName + ' icon at the edge of a status bar when '
+            + (kind.daySubject ? kind.daySubject + ' reaches your warn level.'
+                : kind.subject + ' reaches your warn level at any time in the rest of today, so an afternoon peak already shows in the morning.')
+            + (kind.coda || ''),
         // The note on the default levels for the unit or AQI scale in effect, under the intro
         // in the dialog's intro card (engine dialogIntroHtml; owner, 2026-10-04).
-        introNotes: why || [],
+        introNotes: kind.why || [],
         // The two hidden companions close levelLead, so the Look below keeps the divider
         // the cards draw; the warn look starts its own group (levelLook, joinsAbove
         // false) rather than gluing itself under Tomorrow's mark or Days.
-        items: showsOnRows(code, subject).concat(levelLead(keyStem, ALERT_VOICE, hint, null), [{
+        items: showsOnRows(code, kind.subject).concat(levelLead(kind.keyStem, ALERT_VOICE, '', null), [{
             type: 'segmented',
             messageKey: key + 'Display',
             label: 'Look',
@@ -284,10 +306,12 @@ function alertSheet(keyStem, title, subject, iconName, hint, coda, why) {
             messageKey: key + 'Days',
             label: 'Days',
             defaultValue: STATUS_THRESHOLDS.alertDays(null, code),
-            options: ALERT_DAYS_OPTIONS,
+            options: DAYS_OPTIONS,
             more: true,
             hintByValue: {
-                tomorrow: 'If nothing in the rest of today reaches your warn level but tomorrow does, the alert shows for tomorrow, with the mark set in Tomorrow’s mark.'
+                tomorrow: (kind.daySubject ? 'If today’s level stays below your warn level but tomorrow’s reaches it'
+                    : 'If nothing in the rest of today reaches your warn level but tomorrow does')
+                    + ', the alert shows for tomorrow, with the mark set in Tomorrow’s mark.'
             }
         }, {
             // How a tomorrow entry marks its day: the slot's "Tomorrow's peak mark"
@@ -304,8 +328,8 @@ function alertSheet(keyStem, title, subject, iconName, hint, coda, why) {
             },
             joinPrevious: true,
             more: true,
-            showWhen: alertLooksAheadWhen(key + 'Days')
-        }], levelLook(keyStem, ALERT_VOICE, null, undefined, false, true))
+            showWhen: looksAheadWhen(key + 'Days', STATUS_THRESHOLDS.ALERT_DAYS_DEFAULT)
+        }], levelLook(kind.keyStem, ALERT_VOICE, null, undefined, false, true))
     };
 }
 /**
@@ -343,7 +367,8 @@ var DWD_GUST_WARNINGS = 'https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterie
 // Each weather alert's reasons for its default levels: notes under its dialog's intro
 // (alertSheet introNotes), one per unit or AQI scale its seed pair varies by
 // (status-thresholds.js scaleVariant), each shown only while that one is in effect
-// (scaleVariantWhen), so a sheet always shows exactly one. Always shown, stored levels or
+// (scaleVariantWhen), so a sheet always shows exactly one; pollen's one per pollen source
+// (pollenSourceWhen), each naming only its own. Always shown, stored levels or
 // not: they speak of the defaults ("By default, …"), the reference for picking others.
 // The numbers are the seeds (status-thresholds.js SEEDS) next to the published level
 // they sit on, written out because the reference words belong to them;
@@ -378,7 +403,7 @@ var ALERT_LEVEL_CARDS = {
         text: 'By default, warn is at 100, the level of the '
             + refLink('https://www.airnow.gov/aqi/aqi-basics/', 'US health standard for short-term exposure')
             + '. Above it, the US EPA rates the air unhealthy for sensitive groups, such as children, older '
-            + 'adults and people with heart or lung disease. Danger is at 150. Above it, the air is rated '
+            + 'adults, and people with heart or lung disease. Danger is at 150. Above it, the air is rated '
             + 'unhealthy and the general public can be affected too.'
     }, {
         showWhen: scaleVariantWhen('eu'),
@@ -389,11 +414,20 @@ var ALERT_LEVEL_CARDS = {
             + 'cough. At Very poor, sensitive people should reduce outdoor activity.'
     }],
     Pollen: [{
+        showWhen: pollenSourceWhen('dwd'),
         text: 'By default, warn is at 2 (medium load) and danger at 3 (high load) on the '
             + refLink('https://www.dwd.de/DE/leistungen/gefahrenindizespollen/erklaerungen.html',
                 'German Weather Service’s (DWD) pollen index')
-            + '. High means, for example, more than 50 birch or 30 grass pollen grains per cubic meter of air. '
-            + 'The DWD notes that very sensitive people can react strongly at low levels too.'
+            + ', where a half level like 2-3 counts as 2.5. High means, for example, more than 50 birch or 30 '
+            + 'grass pollen grains per cubic meter of air. The DWD notes that very sensitive people can react '
+            + 'strongly at low levels too.'
+    }, {
+        // The levels are pollen-days.js CAMS_TYPES: each type's day mean on its classes.
+        showWhen: pollenSourceWhen('cams'),
+        text: 'By default, warn is at 2 (medium) and danger at 3 (high). The level is the highest of the pollen '
+            + 'types, each rated in whole levels by its mean over the day in the '
+            + refLink('https://open-meteo.com/en/docs/air-quality-api', 'CAMS forecast (Open-Meteo)')
+            + '. High means, for example, more than 50 birch or 30 grass pollen grains per cubic meter of air.'
     }],
     Wind: [{
         showWhen: scaleVariantWhen('kph'),
@@ -418,8 +452,10 @@ var ALERT_LEVEL_CARDS = {
 };
 // The weather alerts' rows and sheets, in the card's order. `title` names both of a kind's
 // sheets (its alert sheet here, its slot sheet — schema.js alertSlotSheet); `subject` and
-// `iconName` feed the alert sheet's intro; Pollen is DWD's alone, like the pollen slot
-// itself; `why` is the kind's alert-level cards (ALERT_LEVEL_CARDS). The page's
+// `iconName` feed the alert sheet's intro; `daySubject`, on a kind with one level a day
+// (pollen: status-wire alertReading reads today's band), names that level, so the intro and
+// the Days hint speak of the day's level, not of the rest of today's peak; `why` is the
+// kind's alert-level cards (ALERT_LEVEL_CARDS). The page's
 // presentation of the contract's metric alerts (status-thresholds.js ALERT_KINDS, which
 // owns which alerts exist and their order): test/page/settings/config-schema.test.js pins this list's
 // stems to that order.
@@ -437,9 +473,8 @@ var ALERT_KINDS = [
         iconName: 'air quality', icon: 'aqi', why: ALERT_LEVEL_CARDS.Aqi,
         coda: ' To look ahead to later today and tomorrow, pick Open-Meteo for Air quality (Setup › Data sources). '
             + 'WAQI, which Auto mostly reads, has no forecast, so with it the alert uses the current reading.'},
-    {keyStem: 'Pollen', label: 'Pollen', title: 'Pollen', subject: 'the pollen index', iconName: 'pollen',
-        icon: 'pollen', gate: {key: 'provider', eq: 'dwd'}, why: ALERT_LEVEL_CARDS.Pollen,
-        hint: 'The DWD pollen index runs 0–3, and a half level like "2-3" counts as 2.5. Works only with the DWD weather provider.'},
+    {keyStem: 'Pollen', label: 'Pollen', title: 'Pollen', subject: 'the pollen level', iconName: 'pollen',
+        daySubject: 'today’s pollen level', icon: 'pollen', why: ALERT_LEVEL_CARDS.Pollen},
     {keyStem: 'Wind', label: 'Wind speed', title: 'Wind speed', subject: 'the wind speed', iconName: 'wind',
         icon: 'wind', why: ALERT_LEVEL_CARDS.Wind}
 ];
@@ -467,7 +502,7 @@ function onDemandRow(prefix, barWhen) {
     };
 }
 /**
- * The eight side lists (status<Bar>OnDemand<Left|Right>Items), never drawn: the ONE item
+ * Every bar's side lists (status<Bar>OnDemand<Left|Right>Items), never drawn: the ONE item
  * per key, which hydrates and serializes it. The Shows on grids write the lists through
  * on-demand.js (showsOnRows), not through these items. In BARS order, left then right.
  * A section of their own: the engine's join look-ahead counts a hidden item as a row, so
@@ -628,35 +663,91 @@ function placementSheet(sheetId, title, code, intro) {
         items: showsOnRows(code)
     };
 }
+// The Moon phase's Show, named once: its sheet's row offers them and the card row's hint
+// (alerts-page.js onDemandMoonText) prints the picked one by its label. The values are the
+// contract's (on-demand.js MOON_SHOWS, pinned by a test).
+var MOON_SHOW_OPTIONS = [['Always', 'always'], ['At full moon', 'full'], ['At new moon', 'new'],
+    ['At new and full moon', 'both']];
+/**
+ * The Moon phase item's sheet (sheetId odMoon), opened from its row in the Alerts tab's Sky
+ * card: its Shows on grid and note, then When: the days it shows on (Show), whether the day
+ * before a full or new moon shows that moon (Days) and the mark it then carries on its left
+ * (Tomorrow's mark, the watch's STATUS_ALERT_MARK_* codes, drawn left of the moon whatever the
+ * mark: status_on_demand.c paint_item). The phone works the moon out from the date and bakes it
+ * into the levels word (moon-item.js shownMoon), so a change reaches the watch in the status
+ * re-bake when the page closes (status-rebake.js resendStatus), with no fetch: these stay out of
+ * renderSignature and off the Clay message. Each default is the contract's (on-demand.js
+ * DEFAULTS).
+ * @returns {Object} Schema section (sheetOnly).
+ */
+function moonSheet() {
+    return {
+        sheetOnly: true,
+        sheetId: 'odMoon',
+        showWhen: ON_DEMAND_WHEN,
+        title: 'Moon phase',
+        intro: 'Shows tonight’s moon phase at the edge of a status bar.',
+        items: showsOnRows('moon').concat([{type: 'subheader', text: 'When'}, {
+            type: 'select',
+            messageKey: 'moonItemShow',
+            label: 'Show',
+            defaultValue: ON_DEMAND.DEFAULTS.moonItemShow,
+            options: MOON_SHOW_OPTIONS,
+            hintByValue: {
+                always: 'Shows tonight’s moon phase every day.'
+            }
+        }, {
+            type: 'segmented',
+            messageKey: 'moonItemDays',
+            label: 'Days',
+            defaultValue: ON_DEMAND.DEFAULTS.moonItemDays,
+            options: DAYS_OPTIONS,
+            hintByValue: {
+                tomorrow: 'On the day before a full or new moon, the icon shows that moon instead, with the mark set '
+                    + 'in Tomorrow’s mark on its left.'
+            }
+        }, {
+            // The marks alone: the watch draws each left of the moon, the star too.
+            type: 'select',
+            messageKey: 'moonItemNextDayMark',
+            label: 'Tomorrow\'s mark',
+            defaultValue: ON_DEMAND.DEFAULTS.moonItemNextDayMark,
+            options: nextDayMarkOptions(''),
+            hintByValue: {
+                none: 'Tomorrow’s moon shows without a mark.'
+            },
+            joinPrevious: true,
+            showWhen: looksAheadWhen('moonItemDays', ON_DEMAND.DEFAULTS.moonItemDays)
+        }])
+    };
+}
 /**
  * One Alerts-tab nav row that opens a sheet: a badged `sheet` row (icon + label, the
  * item's live state under the label, its colours as dots where it has any, a chevron).
  * @param {string} sheetId The item's sheet, e.g. 'alertUv'.
  * @param {string} label Row label.
  * @param {string} icon Registered PConf.icons id (status-slot-icons.js).
- * @param {?Object} showWhen The row's own gate, or null.
  * @param {Object} hintFrom The live-state hint resolver ({resolver, args}).
  * @param {Object} editBadgeFrom The badge resolver ({resolver, args}).
  * @returns {Object} Schema item.
  */
-function onDemandSheetRow(sheetId, label, icon, showWhen, hintFrom, editBadgeFrom) {
+function onDemandSheetRow(sheetId, label, icon, hintFrom, editBadgeFrom) {
     var row = {type: 'sheet', sheetId: sheetId, label: label, icon: icon, hintFrom: hintFrom};
     if (editBadgeFrom) { row.editBadgeFrom = editBadgeFrom; }
     // A row whose alert is on no bar reads dimmed (its summary says so).
     row.summaryFaintFrom = {not: onDemandPlacedWhen(ON_DEMAND_CODES[sheetId])};
-    if (showWhen) { row.showWhen = showWhen; }
     return row;
 }
 // Each Alerts-tab row's on-demand.js ITEMS code, by the sheet it opens.
 var ON_DEMAND_CODES = {odBattery: 'battery', odBluetooth: 'bt', odQuiet: 'qt', odSleep: 'snooze',
     alertRain: 'rain', alertGust: 'gust', alertUv: 'uv', alertAqi: 'aqi', alertPollen: 'pollen',
-    alertWind: 'wind'};
+    alertWind: 'wind', odMoon: 'moon'};
 /**
  * The Alerts tab's item rows, under the About alerts card: System info (Battery,
- * Bluetooth, Quiet time and Sleep) and Weather alerts (Rain, then the five metric alerts),
- * every row opening its item's sheet, which leads with where the item shows (its Shows on
- * grid). Every row prints its item's live state. Each sub-header opens a card of its own
- * (engine.js splits the section at it), so each group is one card.
+ * Bluetooth, Quiet time and Sleep), Weather alerts (Rain, then the five metric alerts) and
+ * Sky (the Moon phase), every row opening its item's sheet, which leads with where the item
+ * shows (its Shows on grid). Every row prints its item's live state. Each sub-header opens a
+ * card of its own (engine.js splits the section at it), so each group is one card.
  * @returns {Object[]} The section's items, in order.
  */
 function onDemandCardItems() {
@@ -664,24 +755,28 @@ function onDemandCardItems() {
     // "Not in any status bar" (dimmed) — alerts-page.js appends it to each resolver's text.
     return [
         {type: 'subheader', text: 'System info'},
-        onDemandSheetRow('odBattery', 'Battery', 'battery', null,
+        onDemandSheetRow('odBattery', 'Battery', 'battery',
             {resolver: 'onDemandBatteryText'}, null),
-        onDemandSheetRow('odBluetooth', 'Bluetooth', 'bluetooth', null,
+        onDemandSheetRow('odBluetooth', 'Bluetooth', 'bluetooth',
             {resolver: 'onDemandBluetoothText'}, null),
         // Quiet time and Battery saver have no settings of their own; their sheets place them
         // (the owner, 2026-10-02: "you need a sheet for them then too").
-        onDemandSheetRow('odQuiet', 'Quiet time', 'quiet', null,
+        onDemandSheetRow('odQuiet', 'Quiet time', 'quiet',
             {resolver: 'onDemandPlainText', args: {code: 'qt', text: 'While Quiet Time is on'}}, null),
-        onDemandSheetRow('odSleep', 'Battery saver', 'snooze', null,
+        onDemandSheetRow('odSleep', 'Battery saver', 'snooze',
             {resolver: 'onDemandSleepText'}, null),
         {type: 'subheader', text: 'Weather alerts'},
-        onDemandSheetRow('alertRain', 'Rain', 'rain', null,
+        onDemandSheetRow('alertRain', 'Rain', 'rain',
             {resolver: 'rainAlertHint', args: {windows: RAIN_WINDOW_OPTIONS, looks: RAIN_LOOK_OPTIONS}}, null)
     ].concat(ALERT_KINDS.map(function (k) {
-        return onDemandSheetRow('alert' + k.keyStem, k.label, k.icon, k.gate || null,
-            {resolver: 'alertLevelsHint', args: {keyStem: k.keyStem, days: ALERT_DAYS_OPTIONS}},
+        return onDemandSheetRow('alert' + k.keyStem, k.label, k.icon,
+            {resolver: 'alertLevelsHint', args: {keyStem: k.keyStem, days: DAYS_OPTIONS}},
             {resolver: 'alertLevelBadge', args: {keyStem: k.keyStem}});
-    }));
+    }), [
+        {type: 'subheader', text: 'Sky'},
+        onDemandSheetRow('odMoon', 'Moon phase', 'moon',
+            {resolver: 'onDemandMoonText', args: {shows: MOON_SHOW_OPTIONS, days: DAYS_OPTIONS}}, null)
+    ]);
 }
 // The About alerts card's intro (the owner's wording, 2026-10-01; its last sentence the
 // owner's of 2026-10-02): when an alert shows, then examples, then where they are placed
@@ -694,15 +789,16 @@ var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it r
     + 'active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is '
     + 'disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose '
     + 'which status bars show it, on the left or the right.'
-    + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust or UV '
+    + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV '
     + 'line to Alert (' + tabLink('graphs', 'Graphs › Forecast › a graph', 'forecast') + '), and the line shows only in the '
     + 'hours that reach the warn level.</p>';
 /**
- * The Alerts tab's cards: About alerts (the intro behind its '?', the card's reset — the
- * items' settings and where each shows, blocks.js resetOnDemand — and the note while the
- * Default view shows no bar with Alerts on it), then the rows (onDemandCardItems), each
- * subheader a card of its own (System info, Weather alerts). They store nothing; the rows
- * open the sheets sheetSections builds.
+ * The Alerts tab's cards: About alerts (the intro behind its '?', Double flick to dismiss on a
+ * watch whose big alerts answer a flick, the card's reset — the items' settings and where each
+ * shows, blocks.js resetOnDemand — and the note while the Default view shows no bar with Alerts
+ * on it), the Countdowns card (countdown-schema.js), then the rows (onDemandCardItems), each
+ * subheader a card of its own (System info, Weather alerts, Sky). They store nothing but Double
+ * flick to dismiss and the countdowns kept; the rows open the sheets sheetSections builds.
  * @returns {Object[]} Schema sections.
  */
 function cardSections() {
@@ -711,7 +807,24 @@ function cardSections() {
         title: 'About alerts',
         showWhen: ON_DEMAND_WHEN,
         intro: ON_DEMAND_INTRO,
-        items: [linkRow('resetOnDemand', 'Reset alert settings to defaults'), {
+        items: [{
+            // Whether two flicks in a row (three with Double flick to switch) dismiss a big alert,
+            // the rain alert's and the countdowns' alike (docs/adr/0012-big-alerts-answer-a-
+            // flick.md, the amendments of 2026-12-06): one switch for them all, so it sits on the
+            // tab's first card, on the watches where After a flick shows. It rides bit 6 of the
+            // Battery item's byte in CLAY_OD_EXTRA_UINT8 (status-wire.js
+            // OD_EXTRA_NO_DISMISS_BIT), set while it is off; the default is the contract's
+            // (status-thresholds.js flickDismisses). Its label says how many flicks: Triple flick
+            // to dismiss while Double flick to switch is on (alertFlickDismissLabel). Its hint
+            // says what it dismisses, in a few words (the owner, 6 Dec).
+            type: 'toggle',
+            messageKey: 'alertFlickDismiss',
+            label: 'Double flick to dismiss',
+            labelFrom: {resolver: 'alertFlickDismissLabel'},
+            defaultValue: STATUS_THRESHOLDS.flickDismisses(null),
+            hint: 'Dismisses a countdown or the rain alert until its next one.',
+            showWhen: gates.ALERT_FLICK_WHEN
+        }, linkRow('resetOnDemand', 'Reset alert settings to defaults'), {
             // The Default view the watch runs has no Watch bar and none of the bars
             // it does show carries an item, so no item is drawn there (settings/
             // when-resolvers.js defaultViewLacksOnDemand). Nothing moves the items for the
@@ -722,19 +835,20 @@ function cardSections() {
                 + 'under Shows on, pick another status bar that screen shows.',
             showWhen: {when: 'defaultViewLacksOnDemand'}
         }]
-    }, {
-        // System info, then Weather alerts: each subheader opens a card of its own.
+    }].concat(countdownSchema.cardSections(), [{
+        // System info, Weather alerts, then Sky: each subheader opens a card of its own.
         id: 'onDemandItems',
         showWhen: ON_DEMAND_WHEN,
         items: onDemandCardItems()
-    }];
+    }]);
 }
 /**
- * The sections behind the card's rows, in the card's order: the eight side lists' hidden
+ * The sections behind the card's rows, in the card's order: every bar's side lists' hidden
  * items (onDemandListsSection), then one sheet per item: Battery, Bluetooth, Quiet time,
  * Sleep, Rain, then one per metric alert kind (ALERT_KINDS) holding its Shows on grid,
- * levels, Look and Days (the levels' one home). schema.js ends the Alerts tab's section
- * list with them, after the cards (cardSections).
+ * levels, Look and Days (the levels' one home), then the Moon phase, then the countdown dialog
+ * and its pickers (countdown-schema.js). schema.js ends the Alerts tab's section list with them,
+ * after the cards (cardSections).
  * @returns {Object[]} Schema sections (sheetOnly).
  */
 function sheetSections() {
@@ -744,13 +858,14 @@ function sheetSections() {
         placementSheet('odSleep', 'Battery saver', 'snooze',
             'Shows the sleep icon at the edge of a status bar during the Battery saver hours (Watchface › Theme & night).'),
         rainAlertSheet()].concat(ALERT_KINDS.map(function (k) {
-        return alertSheet(k.keyStem, k.title, k.subject, k.iconName, k.hint || '', k.coda || '', k.why);
-    }));
+        return alertSheet(k);
+    }), [moonSheet()], countdownSchema.sheetSections());
 }
 
 module.exports = {
     ALERT_KINDS: ALERT_KINDS,
-    ALERT_DAYS_OPTIONS: ALERT_DAYS_OPTIONS,
+    DAYS_OPTIONS: DAYS_OPTIONS,
+    MOON_SHOW_OPTIONS: MOON_SHOW_OPTIONS,
     BT_ICON_OPTIONS: BT_ICON_OPTIONS,
     alertCodeOf: alertCodeOf,
     onDemandPlacedWhen: onDemandPlacedWhen,

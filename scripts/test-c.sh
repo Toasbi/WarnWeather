@@ -13,6 +13,25 @@ cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK test/c/layout_test.c s
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY test/c/layout_test.c src/c/windows/layout.c -o build/host/layout_test_emery
 build/host/layout_test "${1:-}"
 build/host/layout_test_emery "${1:-}"
+# The big alerts' flick (emery, WW_ALERT_FLICK): its router (layout.h flick_route and flick_act,
+# on the gate view_flick_accept), and its store (appendix/alert_flick.c), built as emery's are.
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/alert_flick_test.c src/c/windows/layout.c \
+   src/c/appendix/alert_flick.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
+   src/c/appendix/status_line.c src/c/appendix/status_row_layout.c -o build/host/alert_flick_test
+build/host/alert_flick_test
+# What a flick does once routed (windows/flick_alerts.c), and what follows the countdowns' clock
+# tick (windows/countdown_clock.c), each over fakes of the bars, persist and the window.
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/flick_alerts_test.c src/c/windows/flick_alerts.c \
+   src/c/appendix/alert_flick.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
+   src/c/appendix/status_line.c src/c/appendix/status_row_layout.c -o build/host/flick_alerts_test
+build/host/flick_alerts_test
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/countdown_clock_test.c src/c/windows/countdown_clock.c \
+   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
+   src/c/appendix/status_row_layout.c -o build/host/countdown_clock_test
+build/host/countdown_clock_test
 # The phone's fit check (view-cycle.js stackNeed) must measure every custom shape exactly as
 # the watch's layout engine lays it out, and the settings page's pictures of the watch
 # (view-cycle.js stackLayout) must put every band where the engine does: dump the engine's
@@ -81,6 +100,18 @@ cc $CFLAGS test/c/radar_axis_test.c src/c/appendix/radar_axis.c -o build/host/ra
 build/host/radar_axis_test
 cc $CFLAGS test/c/status_line_test.c src/c/appendix/status_line.c -o build/host/status_line_test
 build/host/status_line_test
+# Again as every watch but aplite walks a line, with the slots' Icon picks (WW_SLOT_ICONS); the
+# build above is aplite's walk, which refuses them.
+cc $CFLAGS -DWW_SLOT_ICONS test/c/status_line_test.c src/c/appendix/status_line.c \
+   -o build/host/status_line_test_slot_icons
+build/host/status_line_test_slot_icons
+# An Icon pick changes only the drawing a slot draws: every other reader of a slot (its bold
+# kind, its short forms, its text cap, its icon's width, the battery's lane, the sun arrow)
+# reads it as the same slot without the pick. None draws no drawing, so the slot measures no
+# icon.
+cc $CFLAGS -DWW_SLOT_ICONS test/c/slot_icon_test.c src/c/appendix/status_line.c \
+   src/c/appendix/status_threshold.c -o build/host/slot_icon_test
+build/host/slot_icon_test
 cc $CFLAGS test/c/status_threshold_test.c src/c/appendix/status_threshold.c -o build/host/status_threshold_test
 build/host/status_threshold_test
 # The thresholds blob's On demand bytes: the item cells, their compiled defaults and the
@@ -160,6 +191,35 @@ build/host/on_demand_short_test
 cc $CFLAGS $OD_FIXTURE_GAP -DWW_ON_DEMAND -DOD_TEST_PROBES test/c/on_demand_replace_test.c src/c/appendix/on_demand.c \
    src/c/appendix/status_row_layout.c -o build/host/on_demand_replace_test
 build/host/on_demand_replace_test
+# The ladder and the short forms again as emery's engine has them (WW_COUNTDOWNS): room for one
+# more member, and the elastic member only ellipsized; every bar of theirs lays out the same.
+cc $CFLAGS $OD_FIXTURE_GAP -DWW_ON_DEMAND -DOD_TEST_PROBES -DWW_COUNTDOWNS \
+   test/c/on_demand_ladder_test.c src/c/appendix/status_row_layout.c \
+   -o build/host/on_demand_ladder_test_emery
+build/host/on_demand_ladder_test_emery
+cc $CFLAGS $OD_FIXTURE_GAP -DWW_ON_DEMAND -DOD_TEST_PROBES -DWW_COUNTDOWNS \
+   test/c/on_demand_short_test.c src/c/appendix/on_demand.c src/c/appendix/status_row_layout.c \
+   -o build/host/on_demand_short_test_emery
+build/host/on_demand_short_test_emery
+# The slots' side of that layout (layers/status_on_demand_slots.h): the short family each slot
+# brings, measured in a fake font, the engine's layout of them and the member each slot takes,
+# as status_on_demand.c runs them, at the watch's own gaps. Built as the 64 KB watches have On
+# demand, and as emery has it, with the countdown alerts and Today's high and low, whose high
+# alone is its last short member. Then emery's countdown alerts, which fit before the layout, and
+# the countdowns after the slots' texts that give their names up for a slot it hid.
+cc $CFLAGS -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT test/c/status_on_demand_test.c \
+   src/c/appendix/on_demand.c src/c/appendix/status_row_layout.c -o build/host/status_on_demand_test
+build/host/status_on_demand_test
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK -DWW_HIGH_LOW test/c/status_on_demand_test.c src/c/appendix/on_demand.c \
+   src/c/appendix/status_row_layout.c -o build/host/status_on_demand_test_emery
+build/host/status_on_demand_test_emery
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK -DWW_HIGH_LOW test/c/status_on_demand_countdown_test.c \
+   src/c/appendix/on_demand.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
+   src/c/appendix/status_line.c src/c/appendix/status_row_layout.c \
+   -o build/host/status_on_demand_countdown_test
+build/host/status_on_demand_countdown_test
 # A status icon's faded pixels: read off their mark, shaded between the paper and the ink on the
 # colour watches (layers/faded_pixel.h).
 cc $CFLAGS -DPBL_COLOR test/c/faded_pixel_test.c -o build/host/faded_pixel_test
@@ -204,10 +264,17 @@ build/host/graph_style_test
 # per-platform STATUS_STRIP_CAL_GAP.
 cc $CFLAGS test/c/status_row_layout_test.c src/c/appendix/status_row_layout.c -o build/host/status_row_layout_test
 # The row layout with the short forms swapped in, over a sweep of slots, checked against the
-# settings page's copy (scripts/check-row-swap-lockstep.js).
+# settings page's copy (scripts/check-row-swap-lockstep.js). Again as emery has it (WW_HIGH_LOW),
+# where Today's high and low tries its steps before its short form, and where the dump first
+# settles each slot's short form and own bit as the row does (status_slot_swap_form), which the
+# page must settle the same way.
 cc $CFLAGS test/c/row_swap_dump.c src/c/appendix/status_row_layout.c -o build/host/row_swap_dump
 build/host/row_swap_dump > build/host/row_swap.txt
 node scripts/check-row-swap-lockstep.js build/host/row_swap.txt
+cc $CFLAGS -DWW_HIGH_LOW test/c/row_swap_dump.c src/c/appendix/status_row_layout.c \
+   -o build/host/row_swap_dump_emery
+build/host/row_swap_dump_emery > build/host/row_swap_emery.txt
+node scripts/check-row-swap-lockstep.js build/host/row_swap_emery.txt
 build/host/status_row_layout_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/status_row_layout_test.c src/c/appendix/status_row_layout.c -o build/host/status_row_layout_test_emery
 build/host/status_row_layout_test_emery
@@ -218,6 +285,30 @@ build/host/status_row_alloc_test
 # never compiles the caller (its status_row twin keeps the hardcoded formats).
 cc $CFLAGS test/c/date_format_test.c -o build/host/date_format_test
 build/host/date_format_test
+# Time until (appendix/time_until.c): the countdowns a Plugin value slot's time marks write, the
+# marks' bytes and the day a day mark counts from, over the table
+# test/status-bars/domain/value-format.test.js holds the settings page's twin to. Only
+# status_row.c and countdown.c call it, so aplite never links it.
+cc $CFLAGS test/c/time_until_test.c src/c/appendix/time_until.c -o build/host/time_until_test
+build/host/time_until_test
+# The countdown alerts (appendix/countdown.c, behind WW_COUNTDOWNS like alert_set.c's body behind
+# WW_ON_DEMAND): the entries, the slots they take and how they fit there, and the texts they show.
+cc $CFLAGS -DWW_COUNTDOWNS test/c/countdown_test.c src/c/appendix/countdown.c \
+   src/c/appendix/time_until.c src/c/appendix/status_line.c src/c/appendix/status_row_layout.c \
+   -o build/host/countdown_test
+build/host/countdown_test
+# emery: and with the flick, whose shrunk countdowns fit as an icon alone (WW_ALERT_FLICK).
+cc $CFLAGS -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_COUNTDOWNS -DWW_ALERT_FLICK test/c/countdown_test.c \
+   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
+   src/c/appendix/status_row_layout.c -o build/host/countdown_test_flick
+build/host/countdown_test_flick
+# The countdown entries the phone packs (src/pkjs/alerts/domain/countdown-wire.js) as the watch's
+# parser reads them: random lists packed on the phone, read back field by field, and the tuples
+# the phone never sends refused (scripts/check-countdown-wire-lockstep.js).
+cc $CFLAGS -DWW_COUNTDOWNS test/c/countdown_wire_dump.c src/c/appendix/countdown.c \
+   src/c/appendix/time_until.c src/c/appendix/status_line.c src/c/appendix/status_row_layout.c \
+   -o build/host/countdown_wire_dump
+node scripts/check-countdown-wire-lockstep.js build/host/countdown_wire_dump
 # The Sleep item's two Z's (appendix/snooze.c), every area up to 40 x 25 as drawn.
 cc $CFLAGS test/c/snooze_test.c -o build/host/snooze_test
 build/host/snooze_test
@@ -228,6 +319,17 @@ build/host/snooze_test
 # Only On demand's callers include it, so aplite never does.
 cc $CFLAGS test/c/status_short_text_test.c -o build/host/status_short_text_test
 build/host/status_short_text_test
+# Again as emery has them (WW_HIGH_LOW): Today's high and low ends its family with its high alone.
+cc $CFLAGS -DWW_HIGH_LOW test/c/status_short_text_test.c -o build/host/status_short_text_test_high_low
+build/host/status_short_text_test_high_low
+# Today's high and low's triangles (status_text_marks.h, header-only): which texts take the
+# marks' path (none but a high and low's), the walk over runs and marks, the triangles' rows and
+# seat at Gothic 18 and 24, the width the row measures a marked text at, and the high alone the
+# pair brings as its short form, and its steps before it, placed in a row by the row layout it is
+# linked with. Only emery's status_row.c includes it (WW_HIGH_LOW), so it is built as emery has it.
+cc $CFLAGS -DWW_HIGH_LOW test/c/status_text_marks_test.c src/c/appendix/status_row_layout.c \
+   -o build/host/status_text_marks_test
+build/host/status_text_marks_test
 # The fixed Quiet Time / Bluetooth / snooze indicators, which only aplite's strip twin
 # (top_status_layer_aplite.c) still resolves; every other platform draws them as On
 # demand items.
@@ -253,9 +355,10 @@ build/host/hatch_seam_test
 # force -DPBL_HEALTH everywhere else.
 cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test
 build/host/status_bar_test
-# emery: bars 4 to 6 are three more of them (STATUS_BAR_COUNT == 6).
-cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DPBL_PLATFORM_EMERY test/c/status_bar_test.c \
-   src/c/layers/status_bar.c -o build/host/status_bar_test_emery
+# emery: bars 4 to 6 are three more of them (STATUS_BAR_COUNT == 6), and a flick reaches the big
+# alerts the visible ones show (WW_ALERT_FLICK, with the countdowns it needs).
+cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DPBL_PLATFORM_EMERY -DWW_COUNTDOWNS \
+   -DWW_ALERT_FLICK test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_emery
 build/host/status_bar_test_emery
 cc -std=c11 -Wall -Wextra -Werror -Itest/c/stub -Isrc -DPBL_PLATFORM_APLITE \
    test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_aplite
@@ -285,7 +388,7 @@ build/host/night_light_wire_test_emery
 # host-compiled, and this is the only executable check the apply path gets. Built
 # TWICE: without the gate (every platform but emery, where the header must still
 # compile down to just these two helpers) and with -DWW_COLOR_BACKLIGHT, the flag
-# wscript sets for emery, which additionally declares night_light_init/refresh/deinit.
+# wscript sets for emery, which additionally declares night_light_init/focus/refresh/deinit.
 # The runtime assertions are identical — the window arithmetic is not platform-bound.
 cc $CFLAGS test/c/night_light_window_test.c -o build/host/night_light_window_test
 build/host/night_light_window_test
@@ -308,8 +411,9 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR test/c/night_light_persist_test.c sr
 build/host/night_light_persist_test_emery
 
 # The LINE_STYLES byte decode (per-line marker styles, wire bytes [9..11] of
-# CLAY_LINE_STYLE_UINT8): header-only static inlines in persist.h, mirrored
-# against the JS packer's pins in test/forecast-graphs/domain/line-style.test.js so the two wire ends
+# CLAY_LINE_STYLE_UINT8) and the flag byte's Bold values bit: header-only static
+# inlines in persist.h, mirrored against the JS packer's pins in
+# test/forecast-graphs/domain/line-style.test.js and graph-wire.test.js so the two wire ends
 # cannot drift. Built with WW_LINE_STYLE — the only configuration that declares
 # the helpers; aplite compiles them out together with their callers.
 cc $CFLAGS -DWW_LINE_STYLE test/c/line_style_decode_test.c \
@@ -358,6 +462,24 @@ build/host/status_line_persist_test_emery
 cc $CFLAGS test/c/status_line_persist_test.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
    src/c/appendix/status_line.c -o build/host/status_line_persist_test
 build/host/status_line_persist_test
+# What a flick left of the big alerts, through a relaunch (emery, WW_ALERT_FLICK): slot 69, read
+# back as written, another size read as nothing, change gating, and absent while nothing is left.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_ON_DEMAND -DWW_COUNTDOWNS -DWW_VIEW_CYCLE \
+   -DWW_ALERT_FLICK test/c/alert_flick_persist_test.c src/c/appendix/persist.c \
+   src/c/appendix/persist_store.c src/c/appendix/status_line.c src/c/appendix/alert_flick.c \
+   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_row_layout.c \
+   -o build/host/alert_flick_persist_test
+build/host/alert_flick_persist_test
+# Bold values for the forecast graph's high and low, through a relaunch (WW_LINE_STYLE: every
+# watch but aplite): slot 70, absent while off, change gating. Built as the 144 px watches store
+# a bool and as emery stores it, in persist_store.c's RAM copy.
+cc $CFLAGS -DWW_LINE_STYLE test/c/forecast_numbers_bold_persist_test.c src/c/appendix/persist.c \
+   src/c/appendix/persist_store.c -o build/host/forecast_numbers_bold_persist_test
+build/host/forecast_numbers_bold_persist_test
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/forecast_numbers_bold_persist_test.c \
+   src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   -o build/host/forecast_numbers_bold_persist_test_emery
+build/host/forecast_numbers_bold_persist_test_emery
 # persist_store.c's RAM copy of the store (emery only): a key's second read costs no flash
 # call, absent keys too, and every write keeps the copy exact. Built again with an arena the
 # test fills, so the way back to the flash runs too.

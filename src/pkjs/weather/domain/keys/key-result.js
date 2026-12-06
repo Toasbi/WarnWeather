@@ -7,10 +7,12 @@
 //
 // ONE map, stored by weather/adapter/key-results-store.js (storage-keys.js KEY_RESULTS_KEY),
 // by source id:
-//   {<id>: {keyHash, status}}
+//   {<id>: {keyHash, status, at}}
 // — the source the phone asked (a weather provider's id, or a radar source's:
 // 'rainbowkey' for "Rainbow (own key)"), the fingerprint of the key the request carried
-// (key-fingerprint.js, never the key itself) and the HTTP status that answered it.
+// (key-fingerprint.js, never the key itself), the HTTP status that answered it, and when that
+// answer first came (epoch ms: the settings page's warnings date a refused key by it, and a
+// later one, another key's, makes the warning new again).
 // Tomorrow.io's key serves the forecast and the radar under the one id 'tomorrowio', so
 // the newest answer either of them got is that key's verdict. Who writes it:
 //   fetch-cycle.js   a weather update, for each keyed provider its sources asked
@@ -80,9 +82,11 @@
      * @param {*} apiKey The key the request carried (fingerprinted, never stored); a
      *   keyless source's blank or absent key records nothing.
      * @param {number} status The HTTP status that answered it.
+     * @param {number} [at] When it answered, in epoch milliseconds; kept while the answer stays
+     *   the same (no write), so it is when the source first said it of this key.
      * @returns {?Object} The new map, or null when nothing changes.
      */
-    function withAnswer(map, id, apiKey, status) {
+    function withAnswer(map, id, apiKey, status, at) {
         if (!classify(status) || typeof id !== 'string' || !id || !keyFingerprint) { return null; }
         var keyHash = keyFingerprint.fingerprint(apiKey);
         if (!keyHash) { return null; }
@@ -91,6 +95,7 @@
         if (last && last.keyHash === keyHash && last.status === code) { return null; }
         var next = Object.assign({}, map);
         next[id] = { keyHash: keyHash, status: code };
+        if (typeof at === 'number' && isFinite(at)) { next[id].at = at; }
         return next;
     }
 
@@ -101,15 +106,18 @@
      * @param {*} raw The map as stored (a JSON string), or absent.
      * @param {string} id The source id.
      * @param {string} keyHash The fingerprint of the key in the settings.
-     * @returns {?{state: string, status: number}} state 'ok' or 'rejected' and the status
-     *   behind it, or null when the record says nothing about this key.
+     * @returns {?{state: string, status: number, at: (number|undefined)}} state 'ok' or
+     *   'rejected', the status behind it and, where the record keeps it, when it came; null when
+     *   the record says nothing about this key.
      */
     function verdictOf(raw, id, keyHash) {
         if (typeof raw !== 'string' || !raw || typeof id !== 'string' || !keyHash) { return null; }
         var map = parseMap(raw);
         var entry = Object.prototype.hasOwnProperty.call(map, id) ? map[id] : null;
         var state = (entry && entry.keyHash === keyHash) ? classify(entry.status) : null;
-        return state ? { state: state, status: entry.status } : null;
+        var out = state ? { state: state, status: entry.status } : null;
+        if (out && typeof entry.at === 'number' && isFinite(entry.at)) { out.at = entry.at; }
+        return out;
     }
 
     var api = {

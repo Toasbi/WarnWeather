@@ -28,7 +28,22 @@
 // Re-recorded when the weather condition got its Bold (kind 20, bits 3-4 of byte 34): the
 // generator skips its bold mode, so the sequence holds, and only the 1322 blobs with
 // statusBoldAll 'all' moved, each by Always in those two bits; with them masked, every
-// blob equals the previous digest.
+// blob equals the previous digest. Re-recorded when the Plugin value got its Bold (kind 21,
+// bits 5-6 of byte 34) the same way: the generator skips its bold mode too, the same 1322
+// blobs moved by Always in those two bits, and with them masked every blob equals the
+// previous digest. Re-recorded for 3.5.0's Moon phase cell byte (49 B, byte 48): no list
+// the generator draws ticks the moon and its default is no side, so every blob is the
+// previous packer's 48 bytes and a 0, and its first 48 bytes give the previous digest.
+// Re-recorded when the Bold card's All reached the rain alert's text and the Battery's value (bit 7
+// of bytes 34 and 35): the generator draws neither own Bold row, so only the same 1322 blobs
+// with statusBoldAll 'all' moved, each by both bits; with them masked, every blob equals the
+// previous digest. Re-recorded when Bold became one setting (every kind's cell packs Always
+// while statusBoldAll is 'all', else warn, and the kinds' own modes read nothing): the 1322
+// blobs with 'all' kept every byte, the other 2678 moved in their bold cells alone (bytes
+// 29-33, bits 3-6 of byte 34), and with those masked every blob equals the previous digest.
+// The generator draws the Bold values switch as the settings migration stores it since (true
+// where it drew the Bold card's 'all', false where 'perSlot'), from the same draw: the digest
+// holds.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,7 +53,10 @@ const wire = require('../../../src/pkjs/alerts/domain/status-wire.js');
 const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
 
 const COMBOS = 4000;
-const GOLDEN_SHA256 = '61f9eb09057a535c3ec7c4782e578feca7f317461f58830c2029ee9e166a4d2d';
+const GOLDEN_SHA256 = '41341a0244711198a0ab9a5b6cc488174c1443c32b6853b81f7fe6b4bc6ff3c0';
+// The kinds there were at the recording: the generator draws the bold modes of these only, so
+// a kind appended since keeps the PRNG sequence (and the digest) as it was.
+const RECORDED_KINDS = 20;
 
 /**
  * mulberry32: a small deterministic PRNG, so the generated set never varies.
@@ -92,7 +110,7 @@ function combo(rnd) {
   put(s, 'distanceUnits', pick(rnd, [ABSENT, 'metric', 'imperial']));
   put(s, 'aqiSource', pick(rnd, [ABSENT, 'waqi', 'auto', 'openmeteo']));
   put(s, 'aqiScale', pick(rnd, [ABSENT, 'us', 'european']));
-  put(s, 'statusBoldAll', pick(rnd, [ABSENT, 'all', 'perSlot']));
+  put(s, 'statusBoldAll', pick(rnd, [ABSENT, true, false]));
   put(s, 'rainAlertDisplay', pick(rnd, [ABSENT, 'text', 'icon', 'minutes', 'bogus']));
   // On demand: every bar's sides and their lists, the modes that make a bar exist, and
   // the Battery item. Each side's retired Enabled/Disabled switch is still drawn, so the
@@ -106,11 +124,14 @@ function combo(rnd) {
   put(s, 'healthMode', pick(rnd, [ABSENT, 'off', 'status', 'all', 'slot']));
   put(s, 'batteryLowLevel', pick(rnd, [ABSENT, '5', '10', '15', '20', '25', '30', '0', '31', 'x', 15]));
   put(s, 'batteryLowDisplay', pick(rnd, [ABSENT, 'icon', 'value', 'bogus']));
-  th.KINDS.forEach((k) => {
-    // The weather condition (kind 20) came after the recording: drawing its bold mode here
-    // would shift every later draw. Its cell has a test of its own below.
-    if (k.code === 'condition') { return; }
+  th.KINDS.forEach((k, kind) => {
+    // The kinds from RECORDED_KINDS on (the weather condition, the Plugin value) came after
+    // the recording: drawing their bold modes here would shift every later draw. Their cells
+    // have a test of their own below.
+    if (kind >= RECORDED_KINDS) { return; }
     const stem = 'thresh' + k.key;
+    // A kind's own Bold mode, retired (Bold is one setting): still drawn, so the PRNG sequence
+    // is the recorded one; the packer ignores it.
     put(s, stem + 'BoldMode', pick(rnd, [ABSENT, 'warn', 'off', 'always', 'bogus']));
     if (k.boldOnly) { return; }
     put(s, stem + 'On', pick(rnd, [ABSENT, true, false, 'true']));
@@ -137,25 +158,28 @@ test('CLAY_THRESHOLDS_UINT8 is byte-identical to the recorded packer over 4000 g
   assert.equal(digest, GOLDEN_SHA256);
 });
 
-// The weather condition's bold cell (kind 20) rides bits 3-4 of the alerts byte, beside
-// the rain look and Replaces the slot, and moves nothing else.
-test('the weather condition\'s bold mode packs into bits 3-4 of the alerts byte alone', () => {
+// The kinds past the full bold area keep their cells in the alerts byte, beside the rain look
+// and Replaces the slot: the weather condition's (kind 20) and right above it the Plugin
+// value's (kind 21, one mode for every Plugin value slot). Each takes the one mode, as every
+// kind's cell, and moves nothing else in the byte.
+test('the condition\'s and the Plugin value\'s cells in the alerts byte take the one mode, beside the rain look', () => {
+  [{ code: 'condition', shift: wire.CONDITION_BOLD_SHIFT },
+    { code: 'pluginValue', shift: wire.PLUGIN_VALUE_BOLD_SHIFT }].forEach((cell, i) => {
+    const kind = RECORDED_KINDS + i;
+    assert.equal(th.KINDS[kind].code, cell.code, cell.code + ' is kind ' + kind);
+    assert.deepEqual(wire.boldCell(kind), { byte: wire.ALERTS_OFFSET, shift: cell.shift });
+  });
   const base = { rainAlertDisplay: 'minutes' };
   const plain = wire.buildSettingsBlob(base);
-  [['warn', 0], ['off', 1], ['always', 2], ['bogus', 0]].forEach(([mode, bits]) => {
-    const blob = wire.buildSettingsBlob(Object.assign({ threshConditionBoldMode: mode }, base));
-    assert.equal((blob[wire.ALERTS_OFFSET] >> wire.CONDITION_BOLD_SHIFT) & 3, bits, mode);
-    blob.forEach((b, i) => {
-      const want = i === wire.ALERTS_OFFSET ? plain[i] | (bits << wire.CONDITION_BOLD_SHIFT) : plain[i];
-      assert.equal(b, want, mode + ': byte ' + i);
-    });
-  });
-  assert.equal((plain[wire.ALERTS_OFFSET] & 3), 2, 'the rain look keeps bits 0-1');
-  assert.ok(plain[wire.ALERTS_OFFSET] & wire.RAIN_REPLACE_BIT, 'Replaces the slot keeps bit 2');
-  const all = wire.buildSettingsBlob(Object.assign({ statusBoldAll: 'all' }, base));
-  assert.equal((all[wire.ALERTS_OFFSET] >> wire.CONDITION_BOLD_SHIFT) & 3, 2, 'Bold all reaches it too');
-  assert.deepEqual(wire.boldCell(20), { byte: wire.ALERTS_OFFSET, shift: wire.CONDITION_BOLD_SHIFT });
-  assert.deepEqual(wire.boldCell(19), { byte: 33, shift: 6 });
-  assert.throws(() => wire.boldCell(21), /layout must change/, 'a 22nd kind has no cell');
-  assert.equal(th.KINDS[20].code, 'condition', 'the condition is kind 20');
+  const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, base));
+  assert.equal(plain[wire.ALERTS_OFFSET], 2 | wire.RAIN_REPLACE_BIT,
+    'warn (0) in both cells: the rain look keeps bits 0-1, Replaces the slot bit 2, its text not bold');
+  assert.equal(bold[wire.ALERTS_OFFSET], plain[wire.ALERTS_OFFSET]
+    | (th.BOLD_MODES.always << wire.CONDITION_BOLD_SHIFT)
+    | (th.BOLD_MODES.always << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT);
+});
+
+test('boldCell: the bold area ends at kind 19, and a kind past the alerts byte\'s cells has none', () => {
+  assert.deepEqual(wire.boldCell(RECORDED_KINDS - 1), { byte: 33, shift: 6 });
+  assert.throws(() => wire.boldCell(RECORDED_KINDS + 2), /layout must change/, 'a 23rd kind has no cell');
 });

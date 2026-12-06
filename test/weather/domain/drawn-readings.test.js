@@ -42,6 +42,17 @@ test('a forecast line draws its metric, the third and fourth metric lines only w
 test('a status slot or a placed alert shows its metric', () => {
   assert.deepEqual(drawn({ statusForecastMid: 'dew', statusForecastRight: 'pressure' }), ['dew', 'pressure']);
   assert.deepEqual(drawn({ statusForecastMid: 'uv' }), ['uv']);
+  // The cloud cover is drawn on a forecast line alone: the Cloud cover slot is no more, and a slot
+  // that still holds it shows nothing (status-line-catalog.js resolveSelection).
+  assert.deepEqual(drawn({ statusForecastLeft: 'cloud' }), []);
+  // The Humidity slot alone shows the humidity now: Yandex's comes from Open-Meteo the same way.
+  assert.deepEqual(drawn({ statusForecastLeft: 'humidity', statusForecastRight: 'rainAmount' }), ['humidity'],
+    'the precipitation amount every forecast holds is drawn-only for nobody');
+  assert.deepEqual(drawn({ statusForecastLeft: 'temp' }), [], 'no Humidity slot, no humidity');
+  // A slot this watch can't show fetches nothing: aplite has neither slot, whatever a setting
+  // carried over from another watch stores (status-line-catalog.js selectedCodes).
+  assert.deepEqual(drawn({ statusTopLeft: 'humidity' }), ['humidity']);
+  assert.deepEqual(drawn({ statusTopLeft: 'humidity' }, APLITE), []);
   assert.deepEqual(drawnReadings.drawn(placeOn(NONE, 'forecast', 'left', 'uv'), BASALT), ['uv'], 'the UV alert');
   assert.deepEqual(drawnReadings.drawn(placeOn(NONE, 'forecast', 'left', 'uv'), APLITE), [],
     'aplite has no On demand');

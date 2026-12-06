@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const snap = require('../../../src/pkjs/weather/domain/forecast-snapshot.js');
 const fetchOptions = require('../../../src/pkjs/weather/domain/fetch-options.js');
+const providerReadings = require('../../../src/pkjs/weather/domain/provider-readings.js');
 const forecastModel = require('../../../src/pkjs/weather/domain/forecast-model.js');
 const { fingerprint } = require('../../../src/pkjs/weather/domain/keys/key-fingerprint.js');
 
@@ -106,18 +107,46 @@ test('a query keeps the place to three decimals, and what the answer depends on,
 });
 
 test('every fetch option either changes the request or is one no answer depends on', () => {
-  const base = provider();
-  const changed = { fetchUv: false, fetchAqi: true, fetchPollen: true, fetchFeels: false, feelsFormula: 'steadman',
+  // Each provider's forecast: an option outside ANSWER_NEUTRAL changes every provider's request,
+  // or only the requests of those whose own answer depends on it (provider-readings.js
+  // answerOptions: Open-Meteo's weather model).
+  const changed = { fetchUv: false, fetchAqi: true, fetchPollen: true, pollenSource: 'dwd', fetchFeels: false,
+    feelsFormula: 'steadman',
     dayPeakCodes: ['wind'], windUnits: 'mph', aqiScale: 'us', aqiSource: 'openmeteo', aqicnToken: 'x', forecastHours: 68,
-    drawn: ['cloud'], sources: { choices: { wind: 'dwd' }, keyed: ['yandex'] } };
+    drawn: ['cloud'], sources: { choices: { wind: 'dwd' }, keyed: ['yandex'] }, openMeteoModel: 'chmi_aladin_seamless' };
   assert.deepEqual(Object.keys(changed).sort(), Object.keys(fetchOptions.defaults()).sort(),
     'every option has a changed value here');
-  Object.keys(changed).forEach((key) => {
-    const over = {};
-    over[key] = changed[key];
-    const same = JSON.stringify(queryFor(base).request) === JSON.stringify(queryFor(provider({ options: over })).request);
-    assert.equal(same, snap.ANSWER_NEUTRAL.indexOf(key) !== -1, key);
+  const ids = Object.keys(providerReadings.PROVIDERS);
+  const own = (id) => Object.values(providerReadings.answerOptions(id));
+  const someones = [].concat(...ids.map(own));
+  assert.deepEqual(someones, ['openMeteoModel']);
+  ids.forEach((id) => {
+    const base = provider({ id: id, apiKey: '' });
+    Object.keys(changed).forEach((key) => {
+      const over = {};
+      over[key] = changed[key];
+      const same = JSON.stringify(queryFor(base).request)
+        === JSON.stringify(queryFor(provider({ id: id, apiKey: '', options: over })).request);
+      const neutral = snap.ANSWER_NEUTRAL.indexOf(key) !== -1 || (someones.indexOf(key) !== -1 && own(id).indexOf(key) === -1);
+      assert.equal(same, neutral, id + ': ' + key);
+    });
   });
+});
+
+test('the weather model is in Open-Meteo\'s forecast request alone', () => {
+  const aladin = { openMeteoModel: 'chmi_aladin_seamless' };
+  const now = T0 + MIN_MS;
+  const om = provider({ id: 'openmeteo', apiKey: '' });
+  assert.equal(queryFor(om).request.model, 'ecmwf_ifs025');
+  assert.equal(reused([kept(om, T0)], provider({ id: 'openmeteo', apiKey: '', options: aladin }), now), null,
+    'another model asks again');
+  const dwd = provider({ id: 'dwd', apiKey: '' });
+  assert.equal(Object.prototype.hasOwnProperty.call(queryFor(dwd).request, 'model'), false,
+    'no other provider answers with an Open-Meteo model');
+  assert.ok(reused([kept(dwd, T0)], provider({ id: 'dwd', apiKey: '', options: aladin }), now),
+    'so DWD\'s forecast is reused across a model change');
+  assert.equal(Object.prototype.hasOwnProperty.call(queryFor(om, 'uv').request, 'model'), false,
+    'nor does an Open-Meteo fill, which keeps its own model');
 });
 
 test('a forecast serves the rest of its refresh slot, within the hour it was kept in', () => {
@@ -190,7 +219,7 @@ test('a forecast is reused as it was kept; a UV fill drops the hours past, unles
 test('a readings fill keeps its readings, serves as a forecast does and only for the same readings', () => {
   const p = Object.assign(provider({ id: 'yandex', apiKey: '' }), { dewTrend: series(24, 30) });
   const e = kept(p, T0 + 2 * MIN_MS, 'readings');
-  assert.deepEqual(Object.keys(e.fields), ['dewTrend', 'cloudTrend'], 'the series of its readings alone');
+  assert.deepEqual(Object.keys(e.fields), ['dewTrend', 'cloudTrend'], 'the fields of its readings alone');
   assert.ok(reused([e], p, T0 + QUARTER - 1, { kind: 'readings' }), 'the rest of the slot');
   assert.equal(reused([e], p, T0 + QUARTER, { kind: 'readings' }), null, 'the next slot asks again');
   assert.equal(reused([e], p, T0 + HOUR * 1000, { kind: 'readings', refreshMs: 2 * HOUR * 1000 }), null,
@@ -199,6 +228,18 @@ test('a readings fill keeps its readings, serves as a forecast does and only for
   assert.equal(snap.reuse([e], dewOnly, T0 + 3 * MIN_MS, QUARTER, p), null, 'other readings are another request');
   assert.equal(reused([e], p, T0 + 3 * MIN_MS, { kind: 'readings', anchor: Object.assign({}, p, { startTime: START + HOUR }) }),
     null, 'a forecast an hour on would leave its 24 hours short');
+});
+
+// 3.5.0's test builds kept the cloud cover now beside its hours, for the Cloud cover slot, which is
+// no more: a fill such a build stored still restores and serves, the cover now unread.
+test('a readings fill an older build kept with the cloud cover now still restores and serves', () => {
+  const p = Object.assign(provider({ id: 'yandex', apiKey: '' }), { dewTrend: series(24, 30) });
+  const e = kept(p, T0 + 2 * MIN_MS, 'readings');
+  e.fields.currentCloud = 40;
+  const restored = snap.fromStored(JSON.parse(JSON.stringify(snap.toStored({ entries: [e], drops: 0 })))).entries;
+  assert.equal(restored.length, 1, 'it holds every field its readings are');
+  const fields = reused(restored, p, T0 + 3 * MIN_MS, { kind: 'readings' });
+  assert.deepEqual([fields.dewTrend, fields.cloudTrend], [p.dewTrend, p.cloudTrend]);
 });
 
 test('a new snapshot replaces its provider\'s and kind\'s; only those that can still serve stay, one per provider and fill at most', () => {

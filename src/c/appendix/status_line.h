@@ -59,16 +59,25 @@ typedef enum {
                                 // (STATUS_BATTERY_PCT_MARK), which the watch shows in
                                 // place of the percentage while they can be current
                                 // (status_slot_kind_has_text)
+    // The Plugin value slot: values other apps' plugins serve, in the user's words, baked as
+    // text by the phone. The kind says whose slot it is, so its icon is any drawing (NONE for
+    // the Text look) and takes no other slot's bold kind or short form. Its text may hold time
+    // marks the watch writes as countdowns each minute (time_until.h). The phone never sends it
+    // to aplite, whose lean row has no countdown: there the slot stays SLOT_TEXT with the
+    // Plugin value's own icon ids (status_icon_is_plugin_value).
+    SLOT_PLUGIN_TEXT = 11,
 } StatusSlotKind;
-#define STATUS_SLOT_KIND_MAX SLOT_LIVE_BATTERY_PCT
+// Kind 11 was the Alerts slot on the unreleased 1.24 branch, which never shipped: no install
+// holds a line with it.
+#define STATUS_SLOT_KIND_MAX SLOT_PLUGIN_TEXT
 
-// Whether a kind's slot carries value bytes: a text slot, and the watch battery as text
-// (SLOT_LIVE_BATTERY_PCT). Into that one the phone may bake the days the watch has left,
-// another app's estimate (src/pkjs/status-bars/domain/battery-days.js); zero bytes there
-// is the percentage alone, as every watch before knew the kind. Every other kind carries
-// none, and a line that gives it some is malformed.
+// Whether a kind's slot carries value bytes: a text slot, the Plugin value's, and the watch
+// battery as text (SLOT_LIVE_BATTERY_PCT). Into that one the phone may bake the days the
+// watch has left, another app's estimate (src/pkjs/status-bars/domain/battery-days.js); zero
+// bytes there is the percentage alone, as every watch before knew the kind. Every other kind
+// carries none, and a line that gives it some is malformed.
 static inline bool status_slot_kind_has_text(uint8_t kind) {
-    return kind == SLOT_TEXT || kind == SLOT_LIVE_BATTERY_PCT;
+    return kind == SLOT_TEXT || kind == SLOT_PLUGIN_TEXT || kind == SLOT_LIVE_BATTERY_PCT;
 }
 
 // In a SLOT_LIVE_BATTERY_PCT value: where the watch prints its own percentage, for a slot
@@ -182,16 +191,88 @@ typedef enum {
     STATUS_ICON_DRAWN_BATTERY = 34,
     // TEXT-ONLY, like PRESSURE: the Plugin value slot, a value another app's plugin serves,
     // baked as text by the phone. No drawing exists or loads, and the id keeps the slot from
-    // arriving as TEXT + NONE and taking City's bold mode; it has no bold kind of its own
-    // (status_threshold.c TEXT_KIND leaves it out) and no short form (status_short_text.h).
+    // arriving as TEXT + NONE and taking City's bold mode; its bold kind is the Plugin
+    // value's own (status_icon_is_plugin_value), and it has no short form
+    // (status_short_text.h).
     STATUS_ICON_PLUGIN_TEXT = 35,
+    // The Plugin value slot's icons (its dialog's Icon row), drawn before the value's text, or
+    // alone in the Icon look, which the phone sends with no text. The
+    // phone sends a pair's off form while the value is off, too old or not read: Switch, Wi-Fi,
+    // Bluetooth and the Stopwatch turn with a value that is on or off (the Stopwatch's off form
+    // is the paused one, which a paused Timer countdown draws too). Plug, Phone, Calendar, Tide
+    // and the countdowns' icons (Pomodoro, Countdowns' flag, Flights' plane, Train, Football,
+    // Parcel) stay the same.
+    // Bluetooth, Phone and Calendar draw the watch's Bluetooth, phone and countdown drawings
+    // under ids of their own (scripts/pixel-icons/icons.json), so the slot takes none of those
+    // slots' bold kinds or short forms (status_short_text.h): every id here is the Plugin
+    // value's, as PLUGIN_TEXT is (status_icon_is_plugin_value). An icon added later goes
+    // right after PV_PARCEL, where that range ends: 54 to 63 are kept for them.
+    STATUS_ICON_PV_SWITCH = 36,
+    STATUS_ICON_PV_SWITCH_OFF = 37,
+    STATUS_ICON_PV_WIFI = 38,
+    STATUS_ICON_PV_WIFI_OFF = 39,
+    STATUS_ICON_PV_BT = 40,
+    STATUS_ICON_PV_BT_OFF = 41,
+    STATUS_ICON_PV_PLUG = 42,
+    STATUS_ICON_PV_PHONE = 43,
+    STATUS_ICON_PV_CALENDAR = 44,
+    STATUS_ICON_PV_TIDE = 45,
+    STATUS_ICON_PV_TIMER = 46,
+    STATUS_ICON_PV_TIMER_PAUSED = 47,
+    STATUS_ICON_PV_POMODORO = 48,
+    STATUS_ICON_PV_FLAG = 49,
+    STATUS_ICON_PV_PLANE = 50,
+    STATUS_ICON_PV_TRAIN = 51,
+    STATUS_ICON_PV_BALL = 52,
+    STATUS_ICON_PV_PARCEL = 53,
+    // The sun and moon slots (status-line-catalog.js 'moon', 'dayLength', and 'sun' while its
+    // Shows is Dawn and dusk or Both): phone-baked SLOT_TEXT, worked out on the phone at every
+    // bake. Each shares the Sun slot's bold kind (status_icon_is_sky) and has no short form
+    // (status_short_text.h).
+    // The Moon phase slot draws the phase as the user sees the moon (the phone mirrors it south
+    // of the equator), or none in its Text look (MOON_TEXT, which keeps it off TEXT + NONE).
+    STATUS_ICON_MOON_NEW = 64,
+    STATUS_ICON_MOON_WAX_CRES = 65,
+    STATUS_ICON_MOON_FIRST_QTR = 66,
+    STATUS_ICON_MOON_WAX_GIB = 67,
+    STATUS_ICON_MOON_FULL = 68,
+    STATUS_ICON_MOON_WAN_GIB = 69,
+    STATUS_ICON_MOON_LAST_QTR = 70,
+    STATUS_ICON_MOON_WAN_CRES = 71,
+    STATUS_ICON_MOON_TEXT = 72,
+    // The next civil dawn or dusk (the Sunrise/sunset slot's Shows: Dawn and dusk, and Both), its
+    // drawing saying which. Day length draws the Clear sun's drawing under an id of its own
+    // (scripts/pixel-icons/icons.json).
+    STATUS_ICON_DAWN = 73,
+    STATUS_ICON_DUSK = 74,
+    STATUS_ICON_DAY_LENGTH = 75,
+    // Sentinels, like STATUS_ICON_DRAWN_SUN: the watch-drawn sunrise/sunset arrow, pointing the
+    // way the phone names rather than the way the forecast's next sun event does. The
+    // Sunrise/sunset slot sends them while its Shows is Both and a sunrise or sunset comes next,
+    // which the phone works out at every bake. No drawing loads (status_icon_draws_sun_arrow).
+    STATUS_ICON_DRAWN_SUNRISE = 76,
+    STATUS_ICON_DRAWN_SUNSET = 77,
 } StatusIconId;
 // Id 6 (STATUS_ICON_PRECIP, removed in 3dae9f4) is a retired hole: never reuse it —
 // a pre-3dae9f4 install can still hold a persisted blob referencing it. So is id 17
 // (STATUS_ICON_PHONE_BATTERY_CHG, the glyph of a phone that charges: the phone packed it
 // in place of id 16 while it charged, until the slot came to show the charge alone). A
 // line stored with it draws its text without a glyph until the phone's next bake.
-#define STATUS_ICON_MAX STATUS_ICON_PLUGIN_TEXT
+#define STATUS_ICON_MAX STATUS_ICON_DRAWN_SUNSET
+
+// Whether a slot draws the sunrise/sunset arrow in place of a drawing (status_row.c draw_arrow):
+// DRAWN_SUN, or one of the two the phone points.
+static inline bool status_icon_draws_sun_arrow(uint8_t icon) {
+    return icon == STATUS_ICON_DRAWN_SUN || icon == STATUS_ICON_DRAWN_SUNRISE
+        || icon == STATUS_ICON_DRAWN_SUNSET;
+}
+
+// Whether the sunrise/sunset arrow points up, to a sunrise: DRAWN_SUN's points the way the
+// forecast's next sun event does (`start_type`, the persisted SUN_EVENTS start: 0 for a
+// sunrise), DRAWN_SUNRISE's and DRAWN_SUNSET's the way the phone named.
+static inline bool status_sun_arrow_up(uint8_t icon, int start_type) {
+    return icon == STATUS_ICON_DRAWN_SUN ? start_type == 0 : icon == STATUS_ICON_DRAWN_SUNRISE;
+}
 
 // Whether a slot draws the Watch battery's glyph: alone (SLOT_LIVE_BATTERY, the Icon look), or
 // before its charge as text (SLOT_LIVE_BATTERY_PCT with STATUS_ICON_DRAWN_BATTERY, the Icon +
@@ -226,6 +307,19 @@ static inline bool status_icon_is_condition(uint8_t icon) {
     return icon == STATUS_ICON_COND_TEXT || status_icon_is_weather_glyph(icon);
 }
 
+// Whether a SLOT_TEXT slot's icon byte is the Plugin value slot's: its text-only id or one of
+// its icons, which run on from it.
+static inline bool status_icon_is_plugin_value(uint8_t icon) {
+    return icon >= STATUS_ICON_PLUGIN_TEXT && icon <= STATUS_ICON_PV_PARCEL;
+}
+
+// Whether a SLOT_TEXT slot's icon byte is a sun or moon slot's: the Moon phase's, the dawn's and
+// the dusk's, Day length's and the arrows the phone points, which run from the new moon to the
+// sunset's arrow. DRAWN_SUN takes the same kind through status_threshold.c's table.
+static inline bool status_icon_is_sky(uint8_t icon) {
+    return icon >= STATUS_ICON_MOON_NEW && icon <= STATUS_ICON_DRAWN_SUNSET;
+}
+
 // The glyph an icon byte draws: the id without the city's bit.
 static inline uint8_t status_icon_glyph(uint8_t icon) {
     return (uint8_t)(icon & ~STATUS_ICON_CITY_GLYPH);
@@ -253,13 +347,48 @@ static inline size_t status_text_full_len(const char *value, size_t len) {
     return len;
 }
 
+// Today's high and low (status-line-catalog.js 'highLow', on the Pebble Time 2 only): the marks
+// the phone puts before the high and before the low, in whose place the watch draws a triangle
+// pointing up and one pointing down (status_text_marks.h). Below 0x20 and clear of the wind
+// sentinel (0x01..0x10) and the time, battery and short-form marks (0x1B..0x1F), so the line
+// stays well-formed UTF-8 and no other reader takes them for its own.
+#define STATUS_TEXT_MARK_HIGH 0x11
+#define STATUS_TEXT_MARK_LOW 0x12
+
+// A slot's Icon pick (the Icon row of its item's dialog on the settings page): the drawing the
+// user picked for every slot of that item, which the slot draws in place of its own. A live
+// slot's kind says whose slot it is (status_threshold.c), so its pick rides its icon byte. A text
+// slot's icon byte says whose slot it is (its bold kind, its short forms, its text cap), so it
+// keeps the slot's own id, and the pick rides its kind byte: this bit with the drawing's id, for
+// a slot that is SLOT_TEXT. Read on every watch but aplite (WW_SLOT_ICONS), whose walk refuses
+// the bit as a kind past STATUS_SLOT_KIND_MAX: the phone sends it no pick.
+#define STATUS_KIND_DRAWN 0x80u
+_Static_assert(STATUS_SLOT_KIND_MAX < STATUS_KIND_DRAWN && STATUS_ICON_MAX < STATUS_KIND_DRAWN,
+               "the drawn bit sits above every kind, and the bits below it hold every id");
+
 typedef struct {
     uint8_t kind;
-    uint8_t icon;
+    uint8_t icon;       // the slot's own id: whose slot a text slot is
     uint8_t value_len;
+#if defined(WW_SLOT_ICONS)
+    uint8_t drawn;      // the drawing the slot draws: its icon, or its Icon pick
+                        // (STATUS_KIND_DRAWN). Not on aplite, whose lean row draws the icon
+#endif
     const char *value;  // into the blob, NOT NUL-terminated; NULL for a kind that carries
                         // none (status_slot_kind_has_text)
 } StatusSlotView;
+
+#if defined(WW_SLOT_ICONS)
+_Static_assert(offsetof(StatusSlotView, kind) == 0 && offsetof(StatusSlotView, drawn) == 3,
+               "the slot's head is its first four bytes, no padding: status_row.c signs it whole");
+
+// The drawing a slot loads (status_row.c glyph_wanted): its Icon pick or its own icon, none for
+// an empty slot. Everything else a slot is keeps reading its icon: its bold kind, its short
+// forms, the sun arrow and the battery glyph.
+static inline uint8_t status_slot_drawing(const StatusSlotView *slot) {
+    return slot->kind != SLOT_EMPTY ? slot->drawn : STATUS_ICON_NONE;
+}
+#endif
 
 // Parse a packed line in ONE walk: validates the whole blob and fills all three
 // slot views. Returns STATUS_SLOT_COUNT on success, 0 on any malformation.
@@ -279,6 +408,10 @@ typedef struct {
 // call — the draw path walked a three-slot line seven times per row per frame.
 int status_line_slots(const uint8_t *blob, size_t len,
                       StatusSlotView out[STATUS_SLOT_COUNT]);
+
+// Whether the `len` bytes at `s` are well-formed UTF-8, every byte of them, in shortest form and
+// of Unicode scalar values only: a slot's text, and a countdown alert's (countdown.c).
+bool status_text_utf8_ok(const uint8_t *s, size_t len);
 
 // Wire-check only: true when the blob is a well-formed line. For a caller that
 // judges bytes it is not going to read (app_message.c, before persisting).

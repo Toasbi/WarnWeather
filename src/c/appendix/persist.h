@@ -5,6 +5,9 @@
 #include "config.h"
 #include "series.h"
 #include "status_line.h"
+#if defined(WW_ALERT_FLICK)
+#include "alert_flick.h"   // AlertFlickStore
+#endif
 
 int persist_get_temp_trend(int16_t *buffer, const size_t buffer_size);
 
@@ -122,11 +125,29 @@ bool persist_set_threshold_settings(const uint8_t *data, size_t len);
 int persist_get_alert_entries(uint8_t *out, size_t cap);
 bool persist_set_alert_entries(const uint8_t *data, size_t len);
 
+#if defined(WW_COUNTDOWNS)
+// The countdown alerts' entries (COUNTDOWN_ENTRIES_UINT8 tuple, layout in countdown.h), stored as
+// sent. Get returns the byte count, 0 when none is stored. Set with len 0 deletes the slot;
+// returns whether the stored value actually changed.
+int persist_get_countdown_entries(uint8_t *out, size_t cap);
+bool persist_set_countdown_entries(const uint8_t *data, size_t len);
+#endif
+
+#if defined(WW_ALERT_FLICK)
+// What a flick left of the big alerts (alert_flick.h), as stored. Get fills `out` and returns
+// true, or leaves it empty and returns false when nothing is stored, or a slot of another size.
+// Set deletes the slot for an empty store and writes only a change; returns whether flash
+// changed.
+bool persist_get_alert_flick(AlertFlickStore *out);
+bool persist_set_alert_flick(const AlertFlickStore *s);
+#endif
+
 #if defined(PBL_PLATFORM_EMERY)
-// emery: bars 4 to 6's On demand cells (CLAY_OD_EXTRA_UINT8 tuple, layout in
-// status_threshold.h), stored as sent. Get returns the byte count, 0 when none is stored
-// (nothing ticked on them, or never received). Set with len 0 deletes the slot; returns
-// whether the stored value actually changed.
+// emery: the extra On demand cells (CLAY_OD_EXTRA_UINT8 tuple, layout in status_threshold.h):
+// bars 4 to 6's cells, and in bit 6 of two bytes the rain alert's After a flick and Double flick
+// to dismiss off, stored as sent. Get returns the byte count, 0 when none is stored (nothing
+// ticked on them, or never received). Set with len 0 deletes the slot; returns whether the
+// stored value actually changed.
 int persist_get_od_extra_cells(uint8_t *out, size_t cap);
 bool persist_set_od_extra_cells(const uint8_t *data, size_t len);
 #endif
@@ -234,6 +255,19 @@ static inline bool line_style_top_edge(uint8_t b) {
     return line_style_kind(b) == CHART_LINE_STRIPE ? line_style_stripe_top(b)
                                                    : (b & LINE_STYLE_FROM_TOP) != 0;
 }
+
+// Bold values (the owner's, 2026-12-06): bit 1 of CLAY_LINE_STYLE_UINT8's flag byte [3],
+// beside the fill's bit 0 (forecast-graphs/domain/graph-wire.js FLAG_BOLD_NUMBERS): the
+// forecast graph's high and low print in the bold face of their font (forecast_layer.c
+// numbers_font). Stored as FORECAST_NUMBERS_BOLD, absent while off; get reads false then. A
+// graph style's record never carries the bit (graph_style.h GS_LS_FLAGS): every style reads
+// this one flag.
+#define LINE_STYLE_FLAG_BOLD_NUMBERS 0x02
+static inline bool line_style_bold_numbers(uint8_t flags) {
+    return (flags & LINE_STYLE_FLAG_BOLD_NUMBERS) != 0;
+}
+bool persist_get_forecast_numbers_bold(void);
+bool persist_set_forecast_numbers_bold(bool bold);
 #endif
 
 // The user-selectable night colours are colour-only: on a B&W build theme_pick()
