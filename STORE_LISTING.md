@@ -18,7 +18,7 @@ FORECAST
 ALERTS*
 Icons that appear only when something needs your attention:
 - Rain on its way, with a countdown
-- A flick can shrink a big alert to its icon, two dismiss it (Pebble Time 2)
+- A flick can shrink a big alert to its icon, and two can dismiss it (Pebble Time 2)
 - Wind, gusts, UV, air quality, pollen
 - Low battery, Bluetooth lost, quiet time
 - The moon's phase, at full and new moon or every day

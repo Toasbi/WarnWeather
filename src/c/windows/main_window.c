@@ -55,7 +55,7 @@ static time_t s_flick_epoch;
 static ViewFlickGate s_flick_gate;
 #endif
 // Whether tap_handler is subscribed: only while the cycle can move (tap_follow_cycle), and on
-// emery while a big alert shows on screen too, which a flick shrinks or dismisses.
+// emery while a big alert on screen answers a flick too (flick_alerts_answer).
 static bool s_tap_subscribed;
 #endif
 

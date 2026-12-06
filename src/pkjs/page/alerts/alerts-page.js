@@ -247,9 +247,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     // Flick to dismiss's hints (alertFlickDismissHint): on, how many flicks in a row dismiss a
     // big alert, in After a flick's words; off, that none does and the dismissed ones show again
-    // (the watch reads a dismissal as nothing while it is off, alert_flick.h). Either way, which
-    // alerts are big (CONTEXT.md, Big alert), by what the page calls them: the ones whose dialog
-    // has After a flick.
+    // (while it is off, the watch reads a dismissed alert as in full: alert_flick.h). Either way,
+    // which alerts are big (CONTEXT.md, Big alert), by what the page calls them: the ones whose
+    // dialog has After a flick.
     var FLICK_DISMISS_HINTS = {
         on: 'To dismiss a big alert until the next one, flick 2 times in a row.',
         onPairs: 'To dismiss a big alert until the next one, flick 3 times in a row.',
