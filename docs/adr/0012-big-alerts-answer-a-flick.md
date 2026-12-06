@@ -60,8 +60,8 @@ wire carries 0 B more.
 - **Who answers.** The bars on screen report the big alerts they show as of their last refresh
   (`status_row_flick_shown`: a bit for each countdown entry, two for the rain alert), gathered
   over the visible bars and the strip. The window holds the tap service while one shows, even on
-  a face of one screen (`view_flick_wanted`; with Double flick to dismiss off, only while a
-  flick can shrink one, the amendment below), and takes a snapshot of them at each action
+  a face of one screen (`main_window.c` `tap_follow_cycle`; with Double flick to dismiss off, only
+  while a flick can shrink one, the amendment below), and takes a snapshot of them at each action
   (`alert_flick_snap`), which the dismissing flick acts on (`windows/flick_alerts.c`). The
   countdown entries are read from flash only for an action with a big alert on screen and for a
   dismissal, and the flush that follows the bars reads them only while a countdown's record is
@@ -171,13 +171,14 @@ flick the wearer didn't mean could take an alert away until its next one.
   a countdown that names something, such as an event."); the next amendment shortens it. After a
   flick's hints leave the
   dismissal out while it is off. Reset alert settings puts it back on.
-- **Off, nothing dismisses** (`layout.h` `flick_act`'s `dismiss`). The flick, or Double flick's
-  pair, that would switch screens still shrinks the big alerts set to Icon that show in full, and
-  every other flick is `view_flick_accept`'s. Under Keep a big alert answers no flick. The bars
-  report an Icon alert in full (`STATUS_ROW_FLICK_SHRINKS`, bit 29 of `status_row_flick_shown`,
-  below the rain alert's two), so the window holds the tap service for big alerts only while a
-  flick can still do something to one (`windows/flick_alerts.c` `flick_alerts_answer`, into
-  `view_flick_wanted`), and a flick that can do nothing to one reads no entries from flash.
+- **Off, nothing dismisses** (`windows/flick_alerts.c`, which then hands the router no big alert
+  for the next flick: `layout.h` `flick_act`'s `big`). The flick, or Double flick's pair, that
+  would switch screens still shrinks the big alerts set to Icon that show in full, and every other
+  flick is `view_flick_accept`'s. Under Keep a big alert answers no flick. The bars report an Icon
+  alert in full (`STATUS_ROW_FLICK_SHRINKS`, bit 29 of `status_row_flick_shown`, below the rain
+  alert's two), so the window holds the tap service for big alerts only while a flick can still
+  do something to one (`windows/flick_alerts.c` `flick_alerts_answer`, which `main_window.c`
+  `tap_follow_cycle` asks), and a flick that can do nothing to one reads no entries from flash.
 - **The alerts dismissed before show again while it is off.** The records stay, and the watch
   reads a dismissed one as in full while dismissing is off (`alert_flick_skip`,
   `alert_flick_rain`), as it reads an Icon record in full under Keep. A flick under Icon can

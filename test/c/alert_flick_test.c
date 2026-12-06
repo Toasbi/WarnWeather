@@ -1,9 +1,9 @@
 // Host-run tests of the big alerts' flick (emery, docs/adr/0012-big-alerts-answer-a-flick.md):
 // the router that turns a flick into a switch, a shrink or a dismissal (layout.h flick_route and
-// flick_act),
-// whether the watch takes flicks at all (view_flick_wanted), and the store of what a flick left
-// of each alert until the next one (appendix/alert_flick.c). Built by scripts/test-c.sh with
-// WW_VIEW_CYCLE, WW_ON_DEMAND, WW_COUNTDOWNS and WW_ALERT_FLICK, as emery's build is.
+// flick_act), and the store of what a flick left of each alert until the next one
+// (appendix/alert_flick.c). Double flick to dismiss is the caller's (windows/flick_alerts.c,
+// test/c/flick_alerts_test.c). Built by scripts/test-c.sh with WW_VIEW_CYCLE, WW_ON_DEMAND,
+// WW_COUNTDOWNS and WW_ALERT_FLICK, as emery's build is.
 #include <stdio.h>
 #include <string.h>
 #include "c/appendix/alert_flick.h"
@@ -30,40 +30,26 @@ typedef struct {
 } Flick;
 
 // The flick at `now_ms` through the router, as windows/flick_alerts.c routes it: the big alerts
-// on screen, `big` and `shrink`, are read only for a flick that acts, and so is Double flick to
-// dismiss (`dismiss`).
-static FlickRoute route_as(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big, bool shrink,
-                           bool dismiss) {
-    const FlickRoute first = flick_route(r, now_ms, need_pair);
-    return first == FLICK_SWITCH ? flick_act(r, big, shrink, dismiss) : first;
-}
-
-// The flick as route_as routes it with Double flick to dismiss on, as it is by default.
+// on screen, `big` and `shrink`, are read only for a flick that acts.
 static FlickRoute route(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big, bool shrink) {
-    return route_as(r, now_ms, need_pair, big, shrink, true);
+    const FlickRoute first = flick_route(r, now_ms, need_pair);
+    return first == FLICK_SWITCH ? flick_act(r, big, shrink) : first;
 }
 
-// Runs `flicks` through a fresh router, the first at T0, with Double flick to dismiss on or off
-// (`dismiss`), and checks each route.
-static void run(const char *name, bool need_pair, bool dismiss, const Flick *flicks, int n) {
+// Runs `flicks` through a fresh router, the first at T0, and checks each route.
+static void run(const char *name, bool need_pair, const Flick *flicks, int n) {
     FlickRouter r = {0};
     uint32_t t = T0;
     for (int i = 0; i < n; i++) {
         t += flicks[i].gap;
         char label[96];
         snprintf(label, sizeof(label), "%s[%d]", name, i);
-        expect(label, route_as(&r, t, need_pair, flicks[i].big, flicks[i].shrink, dismiss),
-               flicks[i].want);
+        expect(label, route(&r, t, need_pair, flicks[i].big, flicks[i].shrink), flicks[i].want);
     }
 }
 #define RUN(name, need_pair, ...) do { \
         const Flick f_[] = { __VA_ARGS__ }; \
-        run(name, need_pair, true, f_, (int)(sizeof(f_) / sizeof(f_[0]))); \
-    } while (0)
-// The same with Double flick to dismiss off.
-#define RUN_NO_DISMISS(name, need_pair, ...) do { \
-        const Flick f_[] = { __VA_ARGS__ }; \
-        run(name, need_pair, false, f_, (int)(sizeof(f_) / sizeof(f_[0]))); \
+        run(name, need_pair, f_, (int)(sizeof(f_) / sizeof(f_[0]))); \
     } while (0)
 
 static void case_tests(void) {
@@ -186,62 +172,6 @@ static void edge_tests(void) {
     r = (FlickRouter){0};
     route(&r, T0, true, true, false);
     expect("arm.keeps_none", r.big, false);
-}
-
-// Double flick to dismiss off: no flick dismisses. The flick (Double flick's pair) that would
-// switch screens still shrinks the big alerts set to Icon that show in full, and every other flick
-// is view_flick_accept's, as with no big alert on screen: under Keep a big alert answers no flick.
-static void no_dismiss_tests(void) {
-    // Keep: every flick switches, in a row or not.
-    RUN_NO_DISMISS("off.single.keep", false,
-        { 0, true, false, FLICK_SWITCH }, { IN_ROW, true, false, FLICK_SWITCH },
-        { IN_ROW, true, false, FLICK_SWITCH }, { LATE, true, false, FLICK_SWITCH });
-    // Icon, in full: the flick shrinks (the screen stays), and the next in a row switches.
-    RUN_NO_DISMISS("off.single.icon", false,
-        { 0, true, true, FLICK_SHRINK }, { IN_ROW, true, false, FLICK_SWITCH },
-        { IN_ROW, true, false, FLICK_SWITCH });
-    // Double flick, Keep: arm, switch, arm, switch, as with no big alert.
-    RUN_NO_DISMISS("off.double.keep", true,
-        { 0, true, false, FLICK_NONE }, { IN_ROW, true, false, FLICK_SWITCH },
-        { IN_ROW, true, false, FLICK_NONE }, { IN_ROW, true, false, FLICK_SWITCH });
-    // Double flick, Icon: arm, shrink, then the next pair switches.
-    RUN_NO_DISMISS("off.double.icon", true,
-        { 0, true, true, FLICK_NONE }, { IN_ROW, true, true, FLICK_SHRINK },
-        { IN_ROW, true, false, FLICK_NONE }, { IN_ROW, true, false, FLICK_SWITCH });
-    // The router keeps no big alert for the next flick, after a shrink or a switch alike.
-    FlickRouter r = {0};
-    expect("off.shrinks", route_as(&r, T0, false, true, true, false), FLICK_SHRINK);
-    expect("off.shrink_keeps_none", r.big, false);
-    r = (FlickRouter){0};
-    route_as(&r, T0, false, true, false, false);
-    expect("off.switch_keeps_none", r.big, false);
-    // Off at the action and on by the next flick in a row: the action left nothing to dismiss.
-    expect("off_then_on.switches", route(&r, T0 + IN_ROW, false, true, false), FLICK_SWITCH);
-    // On at the action: the router routes the next flick in a row to a dismissal, as it reads
-    // Double flick to dismiss at the action alone, like the alerts on screen; flick_alerts.c reads
-    // the switch again before it dismisses anything (flick_alerts_test.c on_then_off).
-    r = (FlickRouter){0};
-    route(&r, T0, false, true, false);
-    expect("on_then_off.dismisses", route_as(&r, T0 + IN_ROW, false, true, false, false),
-           FLICK_DISMISS);
-}
-
-static uint16_t pack(int tier, int top, int body, int su, int sl) {
-    return (uint16_t)(((tier & 3) << 8) | ((top & 3) << 6) | ((body & 3) << 4)
-                    | ((su & 3) << 2) | (sl & 3));
-}
-
-static void wanted_tests(void) {
-    const uint32_t one[3] = { pack(3, 1, 0, STATUS_SRC_FORECAST, STATUS_SRC_NONE), 0, 0 };
-    const uint32_t two[3] = { pack(3, 1, 0, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
-                              pack(3, 1, 2, STATUS_SRC_RADAR, STATUS_SRC_NONE), 0 };
-    // `answers`: a flick does something to a big alert on screen (flick_alerts.c
-    // flick_alerts_answer, which flick_alerts_test.c checks with Double flick to dismiss on and
-    // off).
-    expect("wanted.one_screen", view_flick_wanted(one, false), false);
-    expect("wanted.one_screen_answers", view_flick_wanted(one, true), true);
-    expect("wanted.two_screens", view_flick_wanted(two, false), true);
-    expect("wanted.two_screens_answers", view_flick_wanted(two, true), true);
 }
 
 // ── The store ──
@@ -655,11 +585,46 @@ static void snapshot_tests(void) {
     expect("snap.capped", snap.n, ALERT_FLICK_COUNTDOWNS);
 }
 
+// Whether a flick shrinks a countdown's alert (alert_flick_shrinks), the one rule the snapshot and
+// the bars' report (status_row.c, STATUS_ROW_FLICK_SHRINKS) read: set to Icon and not shrunk, in
+// full or dismissed and shown again (Double flick to dismiss off). Never under Keep, nor a
+// countdown that is no big alert.
+static void shrinks_tests(void) {
+    AlertFlickStore s;
+    memset(&s, 0, sizeof(s));
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+    size_t n = 0;
+    // An Icon alert, a Keep alert and a timer (no big alert).
+    put(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START);
+    put(blob, &n, COUNTDOWN_FLICK_KEEP, false, 10, START - HOUR, START + 600);
+    put(blob, &n, COUNTDOWN_FLICK_NONE, false, 11, START - HOUR, START);
+    const uint32_t now = START - 600;
+    CountdownEntry icon = entry(blob, n, 0);
+    CountdownEntry keep = entry(blob, n, 1);
+    CountdownEntry timer = entry(blob, n, 2);
+    expect("shrinks.icon_full", alert_flick_shrinks(&s, &icon), 1);
+    expect("shrinks.keep_full", alert_flick_shrinks(&s, &keep), 0);
+    expect("shrinks.no_big_alert", alert_flick_shrinks(&s, &timer), 0);
+    // Shrunk, it shrinks no more; its Icon record under Keep (changed since) reads in full, which
+    // a flick doesn't shrink either.
+    flick_entry(&s, blob, n, now, 0, ALERT_ICON);
+    expect("shrinks.shrunk", alert_flick_shrinks(&s, &icon), 0);
+    CountdownEntry kept = icon;
+    kept.slots = (uint8_t)(1u | (COUNTDOWN_FLICK_KEEP << COUNTDOWN_FLICK_SHIFT));
+    expect("shrinks.icon_record_under_keep", alert_flick_shrinks(&s, &kept), 0);
+    // Dismissed: it shows again in full while Double flick to dismiss is off, and a flick shrinks
+    // it; the Keep one, dismissed with it, still doesn't shrink.
+    AlertFlickSnap snap;
+    alert_flick_snap(&s, blob, n, 0x7, &snap);
+    alert_flick_apply(&s, blob, n, now, &snap, ALERT_DISMISSED);
+    expect("shrinks.dismissed_premise", alert_flick_countdown(&s, &icon), ALERT_DISMISSED);
+    expect("shrinks.dismissed", alert_flick_shrinks(&s, &icon), 1);
+    expect("shrinks.dismissed_keep", alert_flick_shrinks(&s, &keep), 0);
+}
+
 int main(void) {
     case_tests();
     edge_tests();
-    no_dismiss_tests();
-    wanted_tests();
     countdown_store_tests();
     countdown_store_full_tests();
     countdown_store_room_tests();
@@ -667,6 +632,7 @@ int main(void) {
     rain_store_tests();
     no_dismiss_store_tests();
     snapshot_tests();
+    shrinks_tests();
     if (s_failures) { printf("alert_flick_test: %d failure(s)\n", s_failures); return 1; }
     printf("alert_flick_test: ok\n");
     return 0;

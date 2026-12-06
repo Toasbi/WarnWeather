@@ -107,10 +107,10 @@ cc $CFLAGS -DWW_SLOT_ICONS test/c/status_line_test.c src/c/appendix/status_line.
 build/host/status_line_test_slot_icons
 # An Icon pick changes only the drawing a slot draws: every other reader of a slot (its bold
 # kind, its short forms, its text cap, its icon's width, the battery's lane, the sun arrow)
-# reads it as the same slot without the pick. None draws no drawing: the row lays the slot's
-# text out where its icon stood.
+# reads it as the same slot without the pick. None draws no drawing, so the slot measures no
+# icon.
 cc $CFLAGS -DWW_SLOT_ICONS test/c/slot_icon_test.c src/c/appendix/status_line.c \
-   src/c/appendix/status_threshold.c src/c/appendix/status_row_layout.c -o build/host/slot_icon_test
+   src/c/appendix/status_threshold.c -o build/host/slot_icon_test
 build/host/slot_icon_test
 cc $CFLAGS test/c/status_threshold_test.c src/c/appendix/status_threshold.c -o build/host/status_threshold_test
 build/host/status_threshold_test
@@ -204,16 +204,22 @@ build/host/on_demand_short_test_emery
 # The slots' side of that layout (layers/status_on_demand_slots.h): the short family each slot
 # brings, measured in a fake font, the engine's layout of them and the member each slot takes,
 # as status_on_demand.c runs them, at the watch's own gaps. Built as the 64 KB watches have On
-# demand, and as emery has it, with the countdown alerts, which fit before the layout, and Today's
-# high and low, whose high alone is its last short member.
+# demand, and as emery has it, with the countdown alerts and Today's high and low, whose high
+# alone is its last short member. Then emery's countdown alerts, which fit before the layout, and
+# the countdowns after the slots' texts that give their names up for a slot it hid.
 cc $CFLAGS -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT test/c/status_on_demand_test.c \
    src/c/appendix/on_demand.c src/c/appendix/status_row_layout.c -o build/host/status_on_demand_test
 build/host/status_on_demand_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT \
    -DWW_COUNTDOWNS -DWW_ALERT_FLICK -DWW_HIGH_LOW test/c/status_on_demand_test.c src/c/appendix/on_demand.c \
-   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
    src/c/appendix/status_row_layout.c -o build/host/status_on_demand_test_emery
 build/host/status_on_demand_test_emery
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK -DWW_HIGH_LOW test/c/status_on_demand_countdown_test.c \
+   src/c/appendix/on_demand.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
+   src/c/appendix/status_line.c src/c/appendix/status_row_layout.c \
+   -o build/host/status_on_demand_countdown_test
+build/host/status_on_demand_countdown_test
 # A status icon's faded pixels: read off their mark, shaded between the paper and the ink on the
 # colour watches (layers/faded_pixel.h).
 cc $CFLAGS -DPBL_COLOR test/c/faded_pixel_test.c -o build/host/faded_pixel_test

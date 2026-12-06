@@ -243,7 +243,7 @@ Timer beside one on the left.
   ladder only shortens a slot or moves the middle. Nor where the only countdown with a name sits in
   the left or the right slot while its side has no item: the ladder keeps that slot whole
   (`on_demand.c` `conf_of`), so its name makes room for nothing.
-- `test/c/status_on_demand_test.c` lays its bars out through the watch's own code
+- `test/c/status_on_demand_countdown_test.c` lays its bars out through the watch's own code
   (`status_od_lay_out`, `status_row_cd_measure`): the bar above with one item and two, the
   families around it, and a sweep of nine bars under items of every width, held to what the user
   sees. No countdown loses its time, nothing the bar showed is lost, a bar laid out otherwise shows

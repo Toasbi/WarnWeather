@@ -47,6 +47,7 @@ static Config s_config;
 // rides; s_extra_len 0 for none stored.
 static uint8_t s_extra[THRESH_OD_EXTRA_BYTES];
 static size_t s_extra_len;
+static int s_extra_reads;
 
 int persist_get_countdown_entries(uint8_t *out, size_t cap) {
     s_blob_reads++;
@@ -56,6 +57,7 @@ int persist_get_countdown_entries(uint8_t *out, size_t cap) {
 }
 
 int persist_get_od_extra_cells(uint8_t *out, size_t cap) {
+    s_extra_reads++;
     const size_t n = s_extra_len < cap ? s_extra_len : cap;
     memcpy(out, s_extra, n);
     return (int) n;
@@ -64,7 +66,7 @@ int persist_get_od_extra_cells(uint8_t *out, size_t cap) {
 // Double flick to dismiss, as the phone sends it: off sets its bit in the stored extra cells.
 static void set_dismiss(bool on) {
     memset(s_extra, 0, sizeof(s_extra));
-    s_extra[OD_BATTERY] = on ? 0 : THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    s_extra[THRESH_OD_EXTRA_SWITCH_BYTE] = on ? 0 : THRESH_OD_EXTRA_NO_DISMISS_BIT;
     s_extra_len = sizeof(s_extra);
 }
 
@@ -291,9 +293,24 @@ static void answer_tests(void) {
     expect("answer.none_stored_on", flick_alerts_answer(), 1);
     // Only its own bit turns it off: every other bit of the cells leaves it on.
     memset(s_extra, 0xFF, sizeof(s_extra));
-    s_extra[OD_BATTERY] = (uint8_t) ~THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    s_extra[THRESH_OD_EXTRA_SWITCH_BYTE] = (uint8_t) ~THRESH_OD_EXTRA_NO_DISMISS_BIT;
     s_extra_len = sizeof(s_extra);
     expect("answer.other_bits_on", flick_alerts_answer(), 1);
+    // The switch is read from persist only where it decides: not while nothing shows, nor while
+    // one a flick shrinks shows, which the tap service follows every minute.
+    set_dismiss(false);
+    const int reads = s_extra_reads;
+    s_shown = 0;
+    flick_alerts_answer();
+    expect("answer.none_reads_nothing", s_extra_reads - reads, 0);
+    for (int i = 0; i < 2; i++) {
+        s_shown = shrinks[i];
+        flick_alerts_answer();
+    }
+    expect("answer.shrinks_read_nothing", s_extra_reads - reads, 0);
+    s_shown = 0x1;
+    flick_alerts_answer();
+    expect("answer.big_reads_once", s_extra_reads - reads, 1);
 }
 
 int main(void) {

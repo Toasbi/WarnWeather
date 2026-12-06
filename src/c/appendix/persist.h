@@ -143,10 +143,11 @@ bool persist_set_alert_flick(const AlertFlickStore *s);
 #endif
 
 #if defined(PBL_PLATFORM_EMERY)
-// emery: bars 4 to 6's On demand cells (CLAY_OD_EXTRA_UINT8 tuple, layout in
-// status_threshold.h), stored as sent. Get returns the byte count, 0 when none is stored
-// (nothing ticked on them, or never received). Set with len 0 deletes the slot; returns
-// whether the stored value actually changed.
+// emery: the extra On demand cells (CLAY_OD_EXTRA_UINT8 tuple, layout in status_threshold.h):
+// bars 4 to 6's cells, and in bit 6 of two bytes the rain alert's After a flick and Double flick
+// to dismiss off, stored as sent. Get returns the byte count, 0 when none is stored (nothing
+// ticked on them, or never received). Set with len 0 deletes the slot; returns whether the
+// stored value actually changed.
 int persist_get_od_extra_cells(uint8_t *out, size_t cap);
 bool persist_set_od_extra_cells(const uint8_t *data, size_t len);
 #endif

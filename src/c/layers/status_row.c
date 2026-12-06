@@ -179,8 +179,8 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
         const bool replaces = (e.flags & COUNTDOWN_REPLACE) || views[i].kind == SLOT_EMPTY;
 #if defined(WW_ALERT_FLICK)
         // emery: a big alert, reported to the flick (status_row_flick_shown), and shrunk where a
-        // flick left it so: a countdown that is none reads in full (alert_flick_countdown). One in
-        // full that a flick shrinks, its After a flick Icon, is reported as such.
+        // flick left it so: a countdown that is none reads in full (alert_flick_countdown). One
+        // that a flick shrinks (alert_flick_shrinks) is reported as such.
         if (countdown_flick(&e) != COUNTDOWN_FLICK_NONE) {
             s_cd_flick |= 1u << (s_cd.held[i] - 1);
             if (alert_flick_countdown(flicked, &e) == ALERT_ICON) {
@@ -188,9 +188,7 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
                 s_cd_lead |= (uint8_t)(replaces << i);
                 continue;
             }
-            if (countdown_flick(&e) == COUNTDOWN_FLICK_ICON) {
-                s_cd_flick |= STATUS_ROW_FLICK_SHRINKS;
-            }
+            if (alert_flick_shrinks(flicked, &e)) { s_cd_flick |= STATUS_ROW_FLICK_SHRINKS; }
         }
 #endif
         if (replaces) {
@@ -203,7 +201,7 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
 
 #if defined(WW_ALERT_FLICK)
 _Static_assert(COUNTDOWN_ENTRIES_MAX_BYTES / COUNTDOWN_HEAD_BYTES < 29,
-               "an entry's bit in status_row_flick_shown sits below STATUS_ROW_FLICK_SHRINKS");
+               "an entry's bit in status_row_flick_shown is one of STATUS_ROW_FLICK_ENTRIES");
 #endif
 #endif
 

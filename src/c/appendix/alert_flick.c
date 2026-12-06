@@ -67,6 +67,10 @@ AlertState alert_flick_countdown(const AlertFlickStore *s, const CountdownEntry 
     return state == ALERT_ICON && flick != COUNTDOWN_FLICK_ICON ? ALERT_FULL : state;
 }
 
+bool alert_flick_shrinks(const AlertFlickStore *s, const CountdownEntry *e) {
+    return countdown_flick(e) == COUNTDOWN_FLICK_ICON && alert_flick_countdown(s, e) != ALERT_ICON;
+}
+
 uint32_t alert_flick_skip(const AlertFlickStore *s, const uint8_t *blob, size_t len, bool dismiss) {
     if (!dismiss) { return 0; }
     uint32_t skip = 0;
@@ -155,8 +159,7 @@ void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len,
     size_t off = 0;
     CountdownEntry e;
     for (int i = 0; i < 32 && countdown_next(blob, len, &off, &e); i++) {
-        const uint8_t flick = countdown_flick(&e);
-        if (!((entries >> i) & 1u) || flick == COUNTDOWN_FLICK_NONE) { continue; }
+        if (!((entries >> i) & 1u) || countdown_flick(&e) == COUNTDOWN_FLICK_NONE) { continue; }
         const uint32_t anchor = countdown_anchor(&e);
         const uint8_t name = name_of(&e);
         int k = 0;
@@ -171,10 +174,7 @@ void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len,
             out->cd[k].name = name;
             out->n++;
         }
-        // Not shrunk: in full, or dismissed and shown again while Double flick to dismiss is off
-        // (the bars place a dismissed one only then).
-        out->cd[k].shrinks = out->cd[k].shrinks
-            || (flick == COUNTDOWN_FLICK_ICON && alert_flick_countdown(s, &e) != ALERT_ICON);
+        out->cd[k].shrinks = out->cd[k].shrinks || alert_flick_shrinks(s, &e);
     }
 }
 

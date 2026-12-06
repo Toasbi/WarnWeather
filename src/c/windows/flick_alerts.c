@@ -20,7 +20,9 @@
 static FlickRouter s_flick_router;
 static AlertFlickSnap s_flick_snap;
 
-uint32_t flick_alerts_shown(void) {
+// The big alerts the visible bars and the strip show, as of their last refresh
+// (layers/status_row.h status_row_flick_shown).
+static uint32_t flick_alerts_shown(void) {
     return status_bar_flick_shown() | top_status_layer_flick_shown();
 }
 
@@ -33,17 +35,17 @@ static bool dismisses(void) {
     return status_threshold_flick_dismisses(extra);
 }
 
-// Whether a flick does something to the big alerts on screen (`shown`, flick_alerts_shown), with
-// two flicks in a row dismissing them or not (`dismiss`): it shrinks one set to Icon that shows in
-// full, or it dismisses any that shows.
-static bool answers(uint32_t shown, bool dismiss) {
+// Whether a flick does something to the big alerts on screen (`shown`, flick_alerts_shown): it
+// shrinks one set to Icon that shows in full, or, while Double flick to dismiss is on, it
+// dismisses any that shows. The switch is read only where it decides: not while nothing shows,
+// nor while one a flick shrinks shows.
+static bool answers(uint32_t shown) {
     return (shown & (STATUS_ROW_FLICK_SHRINKS | STATUS_ROW_FLICK_RAIN_SHRINKS)) != 0
-        || (dismiss && shown != 0);
+        || (shown != 0 && dismisses());
 }
 
 bool flick_alerts_answer(void) {
-    const uint32_t shown = flick_alerts_shown();
-    return answers(shown, shown != 0 && dismisses());
+    return answers(flick_alerts_shown());
 }
 
 // The countdown entries persist holds (COUNTDOWN_ENTRIES_UINT8, 256 B at most) into `blob`, of
@@ -66,15 +68,15 @@ void flick_alerts_flush(void) {
 FlickRoute flick_alerts_route(uint32_t now_ms) {
     FlickRoute route = flick_route(&s_flick_router, now_ms, config_get()->view_double_flick);
     const uint32_t shown = route == FLICK_SWITCH ? flick_alerts_shown() : 0;
-    const bool dismiss = shown != 0 && dismisses();
     // An echo, Double flick's first, or a flick that acts with no big alert on screen that it does
     // something to (none, or with Double flick to dismiss off none it shrinks): nothing to read,
     // and the screen is the caller's.
-    if (route == FLICK_NONE || (route == FLICK_SWITCH && !answers(shown, dismiss))) {
+    if (route == FLICK_NONE || (route == FLICK_SWITCH && !answers(shown))) {
         return route;
     }
-    // The router read Double flick to dismiss at the action (flick_act): settings that turned it
-    // off since leave the flick in a row nothing to dismiss, and the router starts afresh after it.
+    // Double flick to dismiss was read at the action (flick_act's `big`, below): settings that
+    // turned it off since leave the flick in a row nothing to dismiss, and the router starts afresh
+    // after it.
     if (route == FLICK_DISMISS && !dismisses()) { return FLICK_NONE; }
     uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
     const size_t len = read_entries(blob);   // a dismissal's prune reads them too
@@ -86,13 +88,12 @@ FlickRoute flick_alerts_route(uint32_t now_ms) {
         // The flick acts: the big alerts on screen decide between a shrink and a switch, and the
         // next flick in a row dismisses them while Double flick to dismiss is on.
         AlertFlickSnap *snap = &s_flick_snap;
-        alert_flick_snap(s, blob, len, shown & ~(STATUS_ROW_FLICK_SHRINKS | STATUS_ROW_FLICK_RAIN
-                                                 | STATUS_ROW_FLICK_RAIN_SHRINKS), snap);
+        alert_flick_snap(s, blob, len, shown & STATUS_ROW_FLICK_ENTRIES, snap);
         snap->rain = (shown & STATUS_ROW_FLICK_RAIN) != 0
             && rain_countdown_spell(now, &snap->rain_start, &snap->rain_end);
         snap->rain_shrinks = snap->rain && (shown & STATUS_ROW_FLICK_RAIN_SHRINKS) != 0;
-        route = flick_act(&s_flick_router, snap->n > 0 || snap->rain,
-                          alert_flick_snap_shrinks(snap), dismiss);
+        route = flick_act(&s_flick_router, (snap->n > 0 || snap->rain) && dismisses(),
+                          alert_flick_snap_shrinks(snap));
         if (route == FLICK_SWITCH) { return route; }
         alert_flick_apply(s, blob, len, (uint32_t) now, snap, ALERT_ICON);
     }
