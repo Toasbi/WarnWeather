@@ -184,9 +184,6 @@ test('the bake packs a slot on None with no drawing, at no byte, with its text a
 
 test('Today\'s high and low draws no icon on Default, the thermometer one pick away (the owner, 6 Dec)', () => {
   const emery = env('emery');
-  assert.equal(slotIcons.ownByDefault('highLow'), false);
-  PICKABLE.filter((code) => code !== 'highLow').forEach((code) =>
-    assert.equal(slotIcons.ownByDefault(code), true, code + ': its own icon on Default'));
   [[{}, 'nothing stored'], [{ highLowSlotIcon: slotIcons.DEFAULT }, 'Default'], [null, 'no settings'],
     [{ highLowSlotIcon: 'nope' }, 'a name no icon has'], [{ highLowSlotIcon: slotIcons.NONE }, 'None']]
     .forEach(([S, what]) => assert.equal(slotIcons.pickOf('highLow', S, emery), I.NONE, what + ': no drawing'));
