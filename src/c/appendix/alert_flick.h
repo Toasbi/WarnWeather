@@ -77,6 +77,12 @@ bool alert_flick_empty(const AlertFlickStore *s);
 // readers below and the bars' read it as in full while that is off.
 AlertState alert_flick_countdown(const AlertFlickStore *s, const CountdownEntry *e);
 
+// Whether a flick shrinks countdown entry `e`'s alert: its After a flick is Icon, and it isn't
+// shrunk: in full, or dismissed and shown again while Double flick to dismiss is off (the bars
+// place a dismissed one only then). The one rule the snapshot (alert_flick_snap) and the bars'
+// report (layers/status_row.h STATUS_ROW_FLICK_SHRINKS) both read.
+bool alert_flick_shrinks(const AlertFlickStore *s, const CountdownEntry *e);
+
 // The entries of the `len` bytes at `blob` that a flick dismissed, while two flicks in a row
 // dismiss (`dismiss`, Double flick to dismiss): bit i for entry i (the first 32), which
 // countdown_place leaves out. None while it is off: a dismissed alert shows again, as an Icon
@@ -105,8 +111,7 @@ typedef struct {
 
 // The countdown alerts of `entries` (bit i for entry i of the `len` bytes at `blob`: the bars on
 // screen show it, layers/status_row.h status_row_flick_shown) into `out`, each once, and whether
-// a flick shrinks each: one set to Icon that isn't shrunk, a dismissed one that shows again too
-// (Double flick to dismiss off). No rain alert, which the caller adds. Alerts past
+// a flick shrinks each (alert_flick_shrinks). No rain alert, which the caller adds. Alerts past
 // ALERT_FLICK_COUNTDOWNS are left out.
 void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t entries,
                       AlertFlickSnap *out);

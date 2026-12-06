@@ -86,8 +86,7 @@ FlickRoute flick_alerts_route(uint32_t now_ms) {
         // The flick acts: the big alerts on screen decide between a shrink and a switch, and the
         // next flick in a row dismisses them while Double flick to dismiss is on.
         AlertFlickSnap *snap = &s_flick_snap;
-        alert_flick_snap(s, blob, len, shown & ~(STATUS_ROW_FLICK_SHRINKS | STATUS_ROW_FLICK_RAIN
-                                                 | STATUS_ROW_FLICK_RAIN_SHRINKS), snap);
+        alert_flick_snap(s, blob, len, shown & STATUS_ROW_FLICK_ENTRIES, snap);
         snap->rain = (shown & STATUS_ROW_FLICK_RAIN) != 0
             && rain_countdown_spell(now, &snap->rain_start, &snap->rain_end);
         snap->rain_shrinks = snap->rain && (shown & STATUS_ROW_FLICK_RAIN_SHRINKS) != 0;

@@ -655,6 +655,43 @@ static void snapshot_tests(void) {
     expect("snap.capped", snap.n, ALERT_FLICK_COUNTDOWNS);
 }
 
+// Whether a flick shrinks a countdown's alert (alert_flick_shrinks), the one rule the snapshot and
+// the bars' report (status_row.c, STATUS_ROW_FLICK_SHRINKS) read: set to Icon and not shrunk, in
+// full or dismissed and shown again (Double flick to dismiss off). Never under Keep, nor a
+// countdown that is no big alert.
+static void shrinks_tests(void) {
+    AlertFlickStore s;
+    memset(&s, 0, sizeof(s));
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+    size_t n = 0;
+    // An Icon alert, a Keep alert and a timer (no big alert).
+    put(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START);
+    put(blob, &n, COUNTDOWN_FLICK_KEEP, false, 10, START - HOUR, START + 600);
+    put(blob, &n, COUNTDOWN_FLICK_NONE, false, 11, START - HOUR, START);
+    const uint32_t now = START - 600;
+    CountdownEntry icon = entry(blob, n, 0);
+    CountdownEntry keep = entry(blob, n, 1);
+    CountdownEntry timer = entry(blob, n, 2);
+    expect("shrinks.icon_full", alert_flick_shrinks(&s, &icon), 1);
+    expect("shrinks.keep_full", alert_flick_shrinks(&s, &keep), 0);
+    expect("shrinks.no_big_alert", alert_flick_shrinks(&s, &timer), 0);
+    // Shrunk, it shrinks no more; its Icon record under Keep (changed since) reads in full, which
+    // a flick doesn't shrink either.
+    flick_entry(&s, blob, n, now, 0, ALERT_ICON);
+    expect("shrinks.shrunk", alert_flick_shrinks(&s, &icon), 0);
+    CountdownEntry kept = icon;
+    kept.slots = (uint8_t)(1u | (COUNTDOWN_FLICK_KEEP << COUNTDOWN_FLICK_SHIFT));
+    expect("shrinks.icon_record_under_keep", alert_flick_shrinks(&s, &kept), 0);
+    // Dismissed: it shows again in full while Double flick to dismiss is off, and a flick shrinks
+    // it; the Keep one, dismissed with it, still doesn't shrink.
+    AlertFlickSnap snap;
+    alert_flick_snap(&s, blob, n, 0x7, &snap);
+    alert_flick_apply(&s, blob, n, now, &snap, ALERT_DISMISSED);
+    expect("shrinks.dismissed_premise", alert_flick_countdown(&s, &icon), ALERT_DISMISSED);
+    expect("shrinks.dismissed", alert_flick_shrinks(&s, &icon), 1);
+    expect("shrinks.dismissed_keep", alert_flick_shrinks(&s, &keep), 0);
+}
+
 int main(void) {
     case_tests();
     edge_tests();
@@ -667,6 +704,7 @@ int main(void) {
     rain_store_tests();
     no_dismiss_store_tests();
     snapshot_tests();
+    shrinks_tests();
     if (s_failures) { printf("alert_flick_test: %d failure(s)\n", s_failures); return 1; }
     printf("alert_flick_test: ok\n");
     return 0;
