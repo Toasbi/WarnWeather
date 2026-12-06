@@ -64,8 +64,8 @@
         MOON_WAN_GIB: '~9!0.1k.72.5a.8v.8v.8v.5a.72.1k.0~b!0.6w.ak.hq.zj.zj.zj.zj.zj.hq.ak.6w.0~2~d!0.ds.1do.1z2.1z2.3jz.3jz.3jz.3jz.3jz.1z2.1z2.1do.ds.0~f!0.rk.2rc.3y4.73y.73y.e7z.e7z.e7z.e7z.e7z.73y.73y.3y4.2rc.rk.0',
         MOON_LAST_QTR: '~9!0.1k.66.4e.7z.7z.7z.4e.66.1k.0~b!0.6w.8s.fy.u7.u7.u7.u7.u7.fy.8s.6w.0~2~d!0.ds.1a4.1oe.1oe.39b.39b.39b.39b.39b.1oe.1oe.1a4.ds.0~f!0.rk.2k8.3cs.6im.6im.cu7.cu7.cu7.cu7.cu7.6im.6im.3cs.2k8.rk.0',
         MOON_WAN_CRES: '~9!0.1k.5i.3q.77.77.77.3q.5i.1k.0~b!0.6w.7g.ee.sn.sn.sn.sn.sn.ee.7g.6w.0~2~d!0.ds.170.1la.1la.35z.35z.35z.35z.35z.1la.1la.170.ds.0~f!0.rk.2e0.36k.6by.6by.cnj.cnj.cnj.cnj.cnj.6by.6by.36k.2e0.rk.0',
-        DAWN: '~d!1s.68.9c.1s.0.68.7k.eg.557.0.6bj~f!3k.cg.io.3k.3k.0.cg.180.sw.1l4.kjv.0.pa7~2~h!74.ow.11c.1sw.74.74.0.1j4.1ls.368.6bs.6bs.2a6j.0.2t4v~j!e8.1ds.22o.3ls.e8.e8.e8.0.328.9k0.cnk.cnk.pag.pag.94p7.0.b8jj',
-        DUSK: '~d!1s.9c.68.1s.0.68.7k.eg.557.0.6bj~f!3k.3k.io.cg.3k.0.cg.180.sw.1l4.kjv.0.pa7~2~h!74.74.1sw.11c.ow.74.0.1j4.1ls.368.6bs.6bs.2a6j.0.2t4v~j!e8.e8.e8.3ls.22o.1ds.e8.0.328.9k0.cnk.cnk.pag.pag.94p7.0.b8jj'
+        DAWN: '~b!w.34.4o.w.f6.78.34.60.1aj.0.1kv~d!1s.68.9c.1s.1s.uc.eg.68.c0.7k.4yb.0.6bj~2~f!3k.cg.io.wg.3k.3k.39g.1l4.cg.f4.sw.jrn.0.0.pa7~i!lc.lc.340.6ao.lc.lc.lc.d8o.1bgc.6xc.340.1mo.5egf.25hi.0.5m9r.2t4u',
+        DUSK: '~b!w.w.4o.34.f6.78.34.60.1aj.0.1kv~d!1s.1s.9c.ds.68.uc.eg.68.c0.7k.4yb.0.6bj~2~f!3k.3k.3k.wg.io.cg.39g.1l4.cg.f4.sw.jrn.0.0.pa7~i!lc.lc.lc.lc.5eo.340.1hc.d8o.1bgc.6xc.340.1mo.5egf.25hi.0.5m9r.2t4u'
     };
     var ICONS = {};
     Object.keys(PACKED).forEach(function (key) {
