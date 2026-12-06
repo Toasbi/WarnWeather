@@ -2003,11 +2003,10 @@
 
     /**
      * @param {string} uuid A plugin's uuid, in either case.
-     * @returns {boolean} Whether a countdown counts down from it (countdown-plugins.js KINDS).
+     * @returns {boolean} Whether a countdown counts down from it (countdown-plugins.js kindOfPlugin).
      */
     function countsDown(uuid) {
-        var low = uuid.toLowerCase();
-        return countdownPlugins.KINDS.some(function (kind) { return kind.plugin === low; });
+        return countdownPlugins.kindOfPlugin(uuid) !== null;
     }
 
     /**
