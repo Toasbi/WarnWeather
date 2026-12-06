@@ -19,6 +19,7 @@ const hourlyWindow = require('../../../src/pkjs/weather/domain/hourly-window.js'
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { cDefine } = require('../../helpers/c-source.js');
+const WT = require('../../../src/pkjs/page/layout/watch-text.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -41,14 +42,15 @@ const W_MAX = cDefine(DUMP, 'W_MAX');
 const SCREEN_W = cDefine(C_TEST, 'EMERY_SCREEN_W');
 
 test('the lockstep covers every plot width the page computes', () => {
-  // Each numbers place and font, with and without the health graph, and with it beside the
-  // forecast.
+  // Each numbers place, font and face, with and without the health graph, and with it beside
+  // the forecast.
   ['axis', 'graph', 'off'].forEach((numbers) => [true, false].forEach((largeGraphFont) => {
-    [{}, { healthMode: 'all' }, SHARED_VIEW].forEach((layout) => {
-      const s = Object.assign({ forecastAxisNumbers: numbers, largeGraphFont: largeGraphFont }, layout);
+    [{}, { healthMode: 'all' }, SHARED_VIEW].forEach((layout) => [false, true].forEach((bold) => {
+      const s = Object.assign({ forecastAxisNumbers: numbers, largeGraphFont: largeGraphFont,
+        statusBoldAll: bold }, layout);
       const w = spanHours.plotWidth(s);
       assert.ok(w >= W_MIN && w <= W_MAX, JSON.stringify(s) + ': W ' + w + ' is in the lockstep');
-    });
+    }));
   }));
 });
 
@@ -69,6 +71,19 @@ test('the geometry is the watch\'s', () => {
   assert.match(SPAN_H, /#define FORECAST_LABEL_ADVANCE\(large\) \(\(large\) \? 7 : 6\)/);
   assert.equal(spanHours.DIGIT_W.small, 7);
   assert.equal(spanHours.DIGIT_W.large, 9);
+  // With Bold values, each tier's bold face (bottom_view.c bottom_view_number_font), its digits
+  // 1 px wider.
+  assert.match(bottomViewH, /#define BOTTOM_VIEW_LABEL_FONT_KEY_BOLD\s+FONT_KEY_GOTHIC_18_BOLD\b/);
+  assert.match(bottomViewH, /#define BOTTOM_VIEW_LABEL_FONT_KEY_LARGE_BOLD\s+FONT_KEY_GOTHIC_24_BOLD\b/);
+  assert.match(read('src/c/appendix/bottom_view.c'),
+    /config_large_graph_font\(\) \? BOTTOM_VIEW_LABEL_FONT_KEY_LARGE_BOLD\s*: BOTTOM_VIEW_LABEL_FONT_KEY_BOLD\)/);
+  assert.deepEqual(spanHours.DIGIT_W_BOLD, { large: 10, small: 8 });
+  // The digits are monospace in both faces, each its advance in the watch's own fonts (the
+  // settings page's copy of them, watch-text.js).
+  [[24, 'large'], [18, 'small']].forEach(([size, tier]) => '0123456789'.split('').forEach((d) => {
+    assert.equal(WT.width(size, false, d), spanHours.DIGIT_W[tier], size + ' ' + d);
+    assert.equal(WT.width(size, true, d), spanHours.DIGIT_W_BOLD[tier], size + ' bold ' + d);
+  }));
   // The forecast's strip is its own: bottom_view sizes each graph's strip from that graph's
   // labels alone, so the health graph's step marks ("0.5", "12.5") never widen the forecast's
   // (the owner's, 2026-11-09).
@@ -100,6 +115,22 @@ test('plotWidth: the whole screen with no left axis, else the layer less a two-d
   assert.equal(spanHours.plotWidth({ forecastAxisNumbers: 'beside', largeGraphFont: true }), 176);
   assert.equal(forecastAxis.numbers({ forecastAxisNumbers: 'beside' }), forecastAxis.AXIS);
   assert.equal(spanHours.plotWidth(null), 180, 'nothing stored: no Larger graph fonts, On axis');
+});
+
+test('plotWidth: Bold values widens the strip a px a digit, On axis alone', () => {
+  // forecast-axis.js numbersBold: the bold face's digits, 10 px in GOTHIC_24_BOLD, 8 in
+  // GOTHIC_18_BOLD.
+  assert.equal(spanHours.plotWidth({ largeGraphFont: true, statusBoldAll: true }), 174, '2 * 10 + 2 = 22, gap 2');
+  assert.equal(spanHours.plotWidth({ largeGraphFont: false, statusBoldAll: true }), 178, '2 * 8 + 2 = 18, gap 2');
+  assert.equal(spanHours.plotWidth({ statusBoldAll: true }), 178, 'no Larger graph fonts stored');
+  // Only stored exactly true (status-thresholds.js boldAll).
+  ['true', 1, false, null].forEach((v) =>
+    assert.equal(spanHours.plotWidth({ largeGraphFont: true, statusBoldAll: v }), 176, JSON.stringify(v)));
+  // No strip, no digits: the whole screen On graph or Off.
+  ['graph', 'off'].forEach((numbers) => [true, false].forEach((large) => {
+    assert.equal(spanHours.plotWidth({ forecastAxisNumbers: numbers, largeGraphFont: large, statusBoldAll: true }),
+      200, numbers + ' ' + large);
+  }));
 });
 
 test('plotWidth: a health graph never widens the forecast\'s strip', () => {
@@ -186,7 +217,14 @@ test('longHours and spanOptions: the label for each provider and layout', () => 
     [{ largeGraphFont: false, forecastAxisNumbers: 'off' }, 66, 40],
     [Object.assign({ largeGraphFont: true, forecastAxisNumbers: 'off' }, SHARED_VIEW), 66, 40],
     [Object.assign({ largeGraphFont: false, forecastAxisNumbers: 'graph' }, SHARED_VIEW), 66, 40],
-    [Object.assign({ largeGraphFont: true }, SHARED_VIEW), 58, 44]
+    [Object.assign({ largeGraphFont: true }, SHARED_VIEW), 58, 44],
+    // Bold values: the bold digits' wider strip (174 px, 178 px) costs the short feeds an hour,
+    // and the full feed an hour without Larger graph fonts.
+    [{ largeGraphFont: true, statusBoldAll: true }, 58, 43],
+    [{ largeGraphFont: true, statusBoldAll: true, healthMode: 'all' }, 58, 43],
+    [{ largeGraphFont: false, statusBoldAll: true }, 59, 44],
+    [{ largeGraphFont: true, statusBoldAll: true, forecastAxisNumbers: 'graph' }, 66, 40],
+    [{ largeGraphFont: false, statusBoldAll: true, forecastAxisNumbers: 'off' }, 66, 40]
   ];
   layouts.forEach(([layout, full, short]) => {
     FULL.forEach((provider) => {
@@ -218,9 +256,14 @@ test('shownHours: the hours each span draws, as the watch fits its grid to the p
   assert.equal(spanHours.shownHours(Object.assign({ forecastAxisNumbers: 'graph' }, defaults), emery), 25);
   assert.equal(spanHours.shownHours({ forecastAxisNumbers: 'off' }, emery), 25);
   assert.equal(spanHours.shownHours({ forecastHours: '12' }, emery), 12);
+  // Bold values: 22 hours in the 178 px plot, as in the 174 px one with Larger graph fonts.
+  assert.equal(spanHours.shownHours({ statusBoldAll: true }, emery), 22, '178 px: 22.25 hours');
+  assert.equal(spanHours.shownHours(Object.assign({ statusBoldAll: true }, defaults), emery), 22, '174 px');
+  assert.equal(spanHours.shownHours({ statusBoldAll: true, forecastAxisNumbers: 'off' }, emery), 25);
   assert.equal(spanHours.shownHours({ forecastHours: '48' }, emery), spanHours.longHours({ forecastHours: '48' }, emery));
   // The 144 px watches: 24 h at 7 px over the plot right of the label strip, whatever is stored.
   assert.equal(spanHours.shownHours({}, basalt), 18);
+  assert.equal(spanHours.shownHours({ statusBoldAll: true }, basalt), 18, 'in bold too');
   assert.equal(spanHours.shownHours({ forecastHours: '12' }, basalt), 18);
   // The grids, lockstep with the watch's headers and the hours the phone sends.
   const span = read('src/c/appendix/forecast_span.h');

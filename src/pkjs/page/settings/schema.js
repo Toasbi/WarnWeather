@@ -1785,12 +1785,14 @@ module.exports = {
                 // Bold is one setting: every value the status bars and the alerts print shows in
                 // bold, or none but at its warn or danger level while its Alert highlighting is
                 // on, as before (status-thresholds.js boldAll, which the phone packs into every
-                // kind's bold cell). Only where the watch bolds values (aplite compiles that out).
+                // kind's bold cell), and the forecast graph's high and low print in bold
+                // (forecast-axis.js numbersBold; the owner's, 2026-12-06). Only where the watch
+                // bolds values (aplite compiles that out).
                 type: 'toggle',
                 messageKey: 'statusBoldAll',
                 label: 'Bold values',
                 defaultValue: false,
-                hint: 'All status bars and alerts show their values in bold.',
+                hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
                 showWhen: THRESHOLD_WHEN
             }]
         }, {

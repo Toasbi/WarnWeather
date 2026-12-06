@@ -71,6 +71,20 @@ GSize bottom_view_label_size(const char *text);
 #define BOTTOM_VIEW_LABEL_FONT_H          18
 #define BOTTOM_VIEW_LABEL_FONT_KEY_LARGE  FONT_KEY_GOTHIC_24
 #define BOTTOM_VIEW_LABEL_FONT_H_LARGE    24
+// Each tier's bold face, for the forecast's hi/lo numbers while Bold values is on. A bold
+// Gothic line measures the regular face's height and inks the same rows, its digits 1 px wider,
+// so the heights above hold for both faces.
+#define BOTTOM_VIEW_LABEL_FONT_KEY_BOLD        FONT_KEY_GOTHIC_18_BOLD
+#define BOTTOM_VIEW_LABEL_FONT_KEY_LARGE_BOLD  FONT_KEY_GOTHIC_24_BOLD
+
+#if defined(WW_LINE_STYLE)
+// The forecast's hi/lo numbers (forecast_layer.c): bottom_view_label_font(), or its bold face,
+// the same tier, while `bold` (Bold values), and a number's drawn size in that font, measured
+// as bottom_view_label_size() measures a label. Not aplite's, whose settings page has no Bold
+// values. The health graph's labels stay in the label font.
+GFont bottom_view_number_font(bool bold);
+GSize bottom_view_number_size(const char *text, bool bold);
+#endif
 
 // bottom_view_label_font()'s measured height, without measuring it: constant off emery, so the
 // metrics read from it fold to constants there.

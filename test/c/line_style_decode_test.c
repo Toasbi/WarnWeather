@@ -9,7 +9,9 @@
 // the aplite build compiles them out together with their callers.
 //
 // The literal bytes here mirror test/forecast-graphs/domain/line-style.test.js's style-byte pins, so
-// the two ends of the wire cannot drift apart without one suite failing.
+// the two ends of the wire cannot drift apart without one suite failing. The flag byte [3]'s
+// Bold values bit (line_style_bold_numbers) mirrors test/forecast-graphs/domain/graph-wire.test.js,
+// which reads LINE_STYLE_FLAG_BOLD_NUMBERS out of persist.h.
 #include <assert.h>
 #include <stdio.h>
 
@@ -70,6 +72,16 @@ int main(void) {
         assert(line_style_solid_width(f, 1) == line_style_solid_width((uint8_t)b, 1));
         assert(line_style_top_edge(f) == line_style_top_edge((uint8_t)b));
     }
+
+    // Bold values (the forecast graph's high and low in bold): bit 1 of the flag byte, beside
+    // the fill's bit 0. The bytes the phone sends: 0x00 neither, 0x01 the fill alone, 0x02 Bold
+    // values alone, 0x03 both. No other bit reads as it.
+    assert(LINE_STYLE_FLAG_BOLD_NUMBERS == 0x02);
+    assert(!line_style_bold_numbers(0x00));
+    assert(!line_style_bold_numbers(0x01));
+    assert(line_style_bold_numbers(0x02));
+    assert(line_style_bold_numbers(0x03));
+    assert(!line_style_bold_numbers((uint8_t)~LINE_STYLE_FLAG_BOLD_NUMBERS));
     printf("line_style_decode_test OK\n");
     return 0;
 }

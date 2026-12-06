@@ -2166,8 +2166,8 @@ test('Bold values is the last row of Watchface › Screens, on the page, and on 
   assert.ok(list !== -1 && list < at, 'under its list of screens');
   const next = html.indexOf('<span class="ttl">', screens + 1);
   assert.ok(next === -1 || at < next, 'its last row, before the next card');
-  assert.ok(html.indexOf('All status bars and alerts show their values in bold.') !== -1,
-    'with its hint');
+  assert.ok(html.indexOf('All status bars, alerts, and the forecast graph\'s high and low show their values in bold.')
+    !== -1, 'with its hint');
   assert.strictEqual(page.S.statusBoldAll, false, 'off by default');
   page.clickToggle('statusBoldAll');
   assert.strictEqual(page.S.statusBoldAll, true, 'a tap turns it on');
