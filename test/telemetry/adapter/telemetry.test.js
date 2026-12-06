@@ -604,31 +604,33 @@ test('snapshot reports After a flick of the big alerts the watch is sent, on eme
     'in handler.ts');
 });
 
-// Double flick to dismiss (the ADR's amendment of 2026-12-06) has no field of its own, which the
-// header has no room for: ',off' ends both After a flick fields while it is off. It changes
-// something only while the watch is sent a big alert, which one of them reports.
-test('snapshot reports Double flick to dismiss off after the big alerts\' After a flick, and nowhere else', () => {
+// Double flick to dismiss (the ADR's amendment of 2026-12-06) reports in a field of its own, as
+// Double flick to switch does: false while it is off and the watch is sent a big alert, the one
+// time it changes something, and absent otherwise. The After a flick fields keep their choices alone.
+test('snapshot reports Double flick to dismiss off in a field of its own while a big alert is sent', () => {
   const EMERY_WATCH = { platform: 'emery' };
   const OFF = { alertFlickDismiss: false };
   const snap = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH);
-  assert.equal(snap(OFF).rainAlertFlick, 'keep,off');
-  assert.equal(snap(Object.assign({ rainAlertFlick: 'icon' }, OFF)).rainAlertFlick, 'icon,off');
-  assert.equal(snap(OFF).countdownFlicks, 'keep,off', 'the Calendar, which a new install starts with');
-  assert.equal(snap(Object.assign(countdownsKept({ calendar: { flick: 'icon' }, flights: {} }), OFF)).countdownFlicks,
-    'keep,icon,off');
-  [true, 'false', 0, null].forEach((v) => {
-    const on = snap({ alertFlickDismiss: v });
-    assert.deepEqual([on.rainAlertFlick, on.countdownFlicks], ['keep', 'keep'], 'on: as before, ' + String(v));
+  const report = (s) => [s.rainAlertFlick, s.countdownFlicks, s.alertFlickDismiss];
+  assert.deepEqual(report(snap(OFF)), ['keep', 'keep', false],
+    'the rain alert and the Calendar, which a new install starts with, and the switch off');
+  assert.deepEqual(report(snap(Object.assign({ rainAlertFlick: 'icon' },
+    countdownsKept({ calendar: { flick: 'icon' }, flights: {} }), OFF))), ['icon', 'keep,icon', false],
+  'the After a flick fields keep their choices alone');
+  assert.deepEqual(report(snap(Object.assign(countdownsKept({ timer: {} }), OFF))), ['keep', undefined, false],
+    'the rain alert the one big alert');
+  assert.deepEqual(report(snap(Object.assign({ rainAlertDisplay: 'minutes' }, OFF))), [undefined, 'keep', false],
+    'a countdown the one big alert');
+  [true, 'false', 0, null, undefined].forEach((v) => {
+    assert.deepEqual(report(snap({ alertFlickDismiss: v })), ['keep', 'keep', undefined], 'on: ' + String(v));
   });
-  // No big alert sent: nothing to say it on, and nothing it changes.
+  // No big alert sent: nothing it changes.
   const none = snap(Object.assign({ rainAlertDisplay: 'minutes' }, countdownsKept({ timer: {} }), OFF));
-  assert.deepEqual([none.rainAlertFlick, none.countdownFlicks], [undefined, undefined]);
+  assert.deepEqual(report(none), [undefined, undefined, undefined]);
   ['aplite', 'basalt', 'diorite', 'flint'].forEach((platform) => {
-    const other = snap(OFF, { platform });
-    assert.deepEqual([other.rainAlertFlick, other.countdownFlicks], [undefined, undefined], platform);
+    assert.deepEqual(report(snap(OFF, { platform })), [undefined, undefined, undefined], platform);
   });
-  assert.ok(!Object.prototype.hasOwnProperty.call(snap(OFF), 'alertFlickDismiss'), 'no field of its own');
-  assert.equal(ingestSettingsSchema().fields.alertFlickDismiss, undefined, 'nor in handler.ts');
+  assert.equal(ingestSettingsSchema().fields.alertFlickDismiss, 'z.boolean().optional()', 'in handler.ts');
 });
 
 test('buildSettingsSnapshot includes radarMode (default graph)', () => {
@@ -811,8 +813,9 @@ const HEAVIEST_SETTINGS = {
   // The weather alerts at their heaviest: every metric alert placed on a bar, every one
   // printing its value and looking ahead with a mark, and the rain alert in its Text look,
   // which reports its After a flick too (rainAlertFlick: longer than the Look's 'minutes' would
-  // be), with Double flick to dismiss off, which adds ',off' to it and to countdownFlicks. (The
-  // alerts code is ten letters whatever they are; this sets every letter anyway.)
+  // be), with Double flick to dismiss off, which reports a field of its own (alertFlickDismiss:
+  // absent while it is on). (The alerts code is ten letters whatever they are; this sets every
+  // letter anyway.)
   statusTopOnDemandRightItems: 'battery,rain,gust,uv,aqi,pollen,wind,moon',
   alertUvDisplay: 'value', alertWindDisplay: 'value', alertGustDisplay: 'value',
   alertAqiDisplay: 'value', alertPollenDisplay: 'value', rainAlertDisplay: 'text', rainAlertFlick: 'icon',
@@ -1493,7 +1496,8 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // (the page's 20 warnings, every kind among them: one character each), made it 4077 of 4096,
 // headroom 19. The Next event slot's going, its field with it (the owner, 6 Dec), made it 4056 of
 // 4096, headroom 40. Double flick to dismiss off, ',off' after both big alerts' After a flick
-// fields (a field of its own would not have fit), made it 4064 of 4096, headroom 32.
+// fields, made it 4064 of 4096, headroom 32. A field of its own in their place (alertFlickDismiss:
+// false, the After a flick fields back to their choices alone) made it 4082 of 4096, headroom 14.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1560,8 +1564,8 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   assert.deepEqual(COUNTDOWN_FIELDS.map((key) => settings[key]),
     [countdownPlugins.KINDS.length - 1, false, 'both,text,icon', 'lastMinute,always', 'auto,schedule,always'],
     'every countdown but the Calendar reports, with every Look, both Show seconds that count and every Check when');
-  assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick], ['keep,icon,off', 'icon,off'],
-    'and both After a flick, and the rain alert\'s, each with Double flick to dismiss off after it');
+  assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick, settings.alertFlickDismiss],
+    ['keep,icon', 'icon', false], 'and both After a flick, the rain alert\'s, and Double flick to dismiss off');
   assert.equal(settings.sunSlotShows, 'twilight', 'the Sunrise/sunset slot reports its Shows, the longest');
   assert.equal(settings.warnings.length, WARNINGS_MAX,
     'the page\'s warnings at their longest: as many as it lists, one character each');

@@ -151,7 +151,8 @@ Considered and not chosen:
   rain alert takes no flick.
 - Telemetry reports the rain alert's After a flick while a bar shows it in its Text look
   (`rainAlertFlick`), and the choices the countdowns that are big alerts take (`countdownFlicks`),
-  on emery only, each with Double flick to dismiss off after it (the amendment below).
+  on emery only, and Double flick to dismiss while it is off (`alertFlickDismiss`, the amendment
+  below).
 
 ## Amendment, 2026-12-06: Flick to dismiss, a switch
 
@@ -193,9 +194,10 @@ flick the wearer didn't mean could take an alert away until its next one.
   refresh and signs it, so turning it off redraws the bars and a dismissed alert shows at once.
   The tuple keeps its 11 B and goes to a known emery alone: every bundle in
   `test/repo/inbox-size.test.js` is unchanged.
-- **Telemetry: no field of its own.** While it is off, ',off' ends `rainAlertFlick` and
-  `countdownFlicks` ('icon,off', 'keep,icon,off'). The switch changes nothing while the watch is
-  sent no big alert, and while it is sent one, one of those two fields is there.
+- **Telemetry: a field of its own**, a boolean as Double flick to switch has (`doubleFlick`).
+  `alertFlickDismiss` is false while it is off and the watch is sent a big alert, and absent
+  otherwise: the switch changes nothing while the watch is sent no big alert, and while it is sent
+  one, `rainAlertFlick` or `countdownFlicks` is there, each with its choices alone.
 - **Emery only**, as the rest (`WW_ALERT_FLICK`). Outside it only two prototypes in
   `alert_flick.h` and an include of `flick_alerts.c`, which compiles to an empty object there,
   change: the other images keep their bytes.
@@ -210,8 +212,10 @@ Considered and not chosen:
 - **Clearing the records when it goes off**: the watch would have to learn the change at a
   settings message and write the store then, and an alert dismissed on purpose would be back for
   good, not only while dismissing is off.
-- **A telemetry field of its own** (`"alertFlickDismiss":false`, 26 B): the heaviest header had
-  19 B left of its 4,096.
+- **',off' after both After a flick fields** ('icon,off', 'keep,icon,off'), the amendment's first
+  telemetry while the heaviest header had 19 B left of its 4,096: it packs the switch into two
+  fields that every reader would have to split, and reports it twice. The Next event slot's field,
+  gone the same day, left room for a field of its own.
 
 Consequences:
 
@@ -221,8 +225,8 @@ Consequences:
   (the prune), so turning dismissing on again before then hides it again.
 - Flash: a change of the setting writes the extra cells' slot, as a change of any of their bits
   does, and never the flick's store, which is written as before.
-- Telemetry: ',off' adds 8 B to the heaviest header. With the Next event slot's field gone the
-  same day, it is 4,064 of 4,096 B, headroom 32.
+- Telemetry: with the field, and the Next event slot's field gone the same day, the heaviest
+  header is 4,082 of 4,096 B, headroom 14.
 - Image: emery grows by 172 B, from 71,769 to 71,941 B (text, data and bss, built at 78c56a35);
   aplite, basalt, diorite and flint stay byte for byte as they were.
 
