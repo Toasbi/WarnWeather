@@ -535,9 +535,12 @@
   .vchip .vx { border: none; background: none; color: var(--muted); font: 700 14px/1 'Inter', sans-serif; padding: 0 5px; cursor: pointer; }
   /* A value's row, and its chip's name, open the value's screen: Select by, the line about the
      plugin's read with Refresh, a row for each place (its name, the entry there now, what the
-     value shows of it), then Format and Decimals as chips. */
+     value shows of it), then Format and Decimals as chips. Refresh is a link at the line's own
+     size, as in the link rows, on the line's baseline. */
   .vchip .vo, .row.vrow.nav { cursor: pointer; }
-  .row.vread { flex-wrap: nowrap; justify-content: space-between; gap: 10px; padding: 9px 16px; }
+  .row.vread { flex-wrap: nowrap; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 16px; }
+  .row.vread .hint { margin-top: 0; }
+  .row.vread .txt-link { flex: none; font: 400 12.5px 'Inter', sans-serif; line-height: 1.55; }
   .row.vread .spin { margin-right: 7px; vertical-align: -2px; }
   .vplaces .vpl { flex: 1; min-width: 0; color: var(--lbl); }
   .vplaces .vnow { margin-left: 6px; color: var(--hint); font-weight: 400; font-size: 12.5px; }
