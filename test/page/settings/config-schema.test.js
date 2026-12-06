@@ -114,7 +114,7 @@ const EXPECTED_KEYS = [
   'weatherSourceCloud', 'weatherSourcePressure',
   'barSource','rainBarColor','provider','openMeteoModel','owmApiKey','yandexApiKey','tomorrowioApiKey','tomorrowioFitBudget','rainbowApiKey','rainbowFitBudget','radarMode','radarProvider','radarColor','radarSky','radarNoRainText','rainCountdownHorizon',
   'layoutPreset','largeGraphFont','forecastHours',
-  'forecastAxisNumbers','forecastAxisScale','doubleFlick','viewResetMin','swapClockStatus','configTheme','showQt','vibe','btIcons','telemetryEnabled','onboardingDone','startOnWeatherTab',
+  'forecastAxisNumbers','forecastAxisScale','gridLines','gridValues','doubleFlick','viewResetMin','swapClockStatus','configTheme','showQt','vibe','btIcons','telemetryEnabled','onboardingDone','startOnWeatherTab',
   // Setup › Misc › Hide info text: page-only like startOnWeatherTab (rides the saved blob,
   // never read watch-side), but a stored key all the same.
   'hideInfoText','devStatsEnabled','devStatsClear','reset',
@@ -1549,12 +1549,21 @@ test('the Forecast pane is the Your graphs card; a graph\'s cards are its dialog
   // The dialog: the graph's preview pinned, its cards in order.
   const dlg = graphDialog(schema);
   assert.equal(dlg.pinBlock, 'forecastPreview');
-  assert.deepEqual(dialogCards(schema).map((c) => c.head.text), ['Lines', 'Rain bars', 'Other', 'Left axis', '', 'Show on']);
+  assert.deepEqual(dialogCards(schema).map((c) => c.head.text),
+    ['Lines', 'Rain bars', 'Other', 'Axis values', 'Shading and colors', '', 'Show on']);
   assert.deepEqual(dialogCard(schema, 'Rain bars').items.map((it) => it.messageKey), ['barSource', 'rainBarColor', 'rainBarFrom'],
     'only about the bars: the shading left');
   const other = dialogCard(schema, 'Other');
   assert.equal(other.head.showWhen, undefined, 'the shading is on every watch, so the card is too');
-  assert.deepEqual(other.items.map((it) => it.messageKey), ['dayNightShading', 'forecastHours']);
+  assert.deepEqual(other.items.map((it) => it.messageKey), ['forecastHours'], 'Forecast length alone');
+  // Axis values and Shading and colors are the Pebble Time 2's: elsewhere their subheaders hide,
+  // so their rows join Other (the shading the one shown there), and Graph colors keeps its
+  // untitled card, as before grid lines.
+  const EMERY = { env: 'platform', eq: 'emery' };
+  assert.deepEqual(dialogCard(schema, 'Axis values').head.showWhen, EMERY);
+  assert.deepEqual(dialogCard(schema, 'Shading and colors').head.showWhen, EMERY);
+  assert.deepEqual(dialogCard(schema, 'Shading and colors').items.map((it) => it.messageKey), ['dayNightShading']);
+  assert.deepEqual(dialogCard(schema, '').head.showWhen, { env: 'platform', ne: 'emery' });
 });
 
 test('forecastHours: the Forecast length row closes the Other card, emery only', () => {
@@ -1604,23 +1613,40 @@ test('forecastHours: the Forecast length row closes the Other card, emery only',
 });
 
 // The forecast's left axis options (emery only; src/pkjs/forecast-graphs/domain/forecast-axis.js).
-test('Left axis: Left axis values in the card, the scale and the font size under More, after Other, emery only', () => {
+test('Axis values: Grid lines, Grid line values and High and low in the card, the scale and the font size under '
+  + 'More, after Other, emery only', () => {
   const forecastAxis = require('../../../src/pkjs/forecast-graphs/domain/forecast-axis.js');
   const titles = dialogCards(schema).map((c) => c.head.text);
-  const at = titles.indexOf('Left axis');
+  const at = titles.indexOf('Axis values');
   assert.ok(at > 0, 'the card is in the graph dialog');
   assert.equal(titles[at - 1], 'Other', 'directly after Other');
-  assert.equal(titles[at + 1], '', 'directly before the Graph colors card');
-  const card = dialogCard(schema, 'Left axis');
-  // Emery only: each row carries the gate, and a card with no row to show drops out (engine
-  // buildCards), so its subheader needs none.
-  assert.equal(card.head.showWhen, undefined);
+  assert.equal(titles[at + 1], 'Shading and colors', 'directly before Shading and colors');
+  const card = dialogCard(schema, 'Axis values');
+  // Emery only: the subheader and each row carry the gate.
   card.items.forEach((it) => assert.match(JSON.stringify(it.showWhen), /"eq":"emery"/, it.messageKey + ': emery only'));
   // The betas' Axis line and Number outline rows are gone: both follow where the numbers go.
   // Larger graph fonts joined it from the Views card (the owner's Screens plan): it sizes
   // the axis labels.
-  assert.deepEqual(card.items.map((it) => it.messageKey), ['forecastAxisNumbers', 'forecastAxisScale',
-    'largeGraphFont']);
+  assert.deepEqual(card.items.map((it) => it.messageKey), ['gridLines', 'gridValues', 'forecastAxisNumbers',
+    'forecastAxisScale', 'largeGraphFont']);
+  const lines = byKey('gridLines'), values = byKey('gridValues');
+  assert.deepEqual([lines.type, lines.label, lines.defaultValue, lines.more], ['toggle', 'Grid lines', false, undefined]);
+  assert.deepEqual(lines.hintFrom, { resolver: 'gridLinesHint' });
+  assert.deepEqual([values.type, values.label, values.defaultValue, values.more],
+    ['segmented', 'Grid line values', 'auto', undefined]);
+  assert.deepEqual(values.options, [['Left', 'left'], ['Right', 'right'], ['Both', 'both'], ['Off', 'off']]);
+  assert.deepEqual(values.options.map((o) => o[1]), forecastAxis.GRID_PLACES, 'the places the grid byte codes');
+  assert.deepEqual(values.displayFrom, { resolver: 'gridValuesShown' });
+  assert.deepEqual(values.disabledWhen, { key: 'gridLines', ne: true }, 'muted while Grid lines is off');
+  const hint = (name, S) => global.PConf.hintResolvers.get(name)(S, {}, {});
+  assert.equal(hint('gridLinesHint', { temperatureUnits: 'c' }), 'Draws a dotted line every 5°, and a solid one at 0° and every 20°.');
+  assert.equal(hint('gridLinesHint', { temperatureUnits: 'f' }), 'Draws a dotted line every 10°, and a solid one at 0° and every 40°.');
+  assert.equal(hint('gridValuesHint', { gridLines: true }), 'Where the lines\' values stand. Off draws the lines alone.');
+  assert.equal(hint('gridValuesHint', { gridLines: false }), 'To show values here, turn on Grid lines.');
+  const shown = (S) => global.PConf.displayResolvers.get('gridValuesShown')(S, {}, {});
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'graph' }), 'right');
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis' }), 'left');
+  assert.equal(shown({ gridValues: 'both', forecastAxisNumbers: 'graph' }), 'both');
   const font = byKey('largeGraphFont');
   assert.equal(font.more, true, 'Larger graph fonts is behind More options');
   assert.equal(font.label, 'Larger graph fonts');
@@ -1630,16 +1656,17 @@ test('Left axis: Left axis values in the card, the scale and the font size under
   const nums = byKey('forecastAxisNumbers'), scale = byKey('forecastAxisScale');
   assert.ok(!nums.more, 'the values are not collapsed');
   assert.equal(scale.more, true, 'the scale is behind More options');
-  assert.equal(nums.label, 'Left axis values');
+  assert.equal(nums.label, 'High and low', 'Left axis values until ADR 0013');
   assert.equal(scale.label, 'High/low includes feels-like & dew point');
   assert.equal(nums.type, 'segmented');
   // On graph since 2.6: a new install's graph.
   assert.equal(nums.defaultValue, 'graph');
   assert.deepEqual(nums.options.map((o) => o[1]), forecastAxis.NUMBERS, 'the stored values are NUMBERS');
   assert.deepEqual(nums.options.map((o) => o[0]), ['On axis', 'On graph', 'Off']);
-  assert.deepEqual(Object.keys(nums.hintByValue).sort(), ['graph', 'off'], 'On axis needs no hint');
-  assert.match(nums.hintByValue.graph, /Removes the left axis/);
-  assert.match(nums.hintByValue.off, /Removes the left axis/);
+  assert.deepEqual(nums.hintByValue, {
+    axis: 'Shows the temperature\'s high and low on an axis at the graph\'s left.',
+    graph: 'Shows the temperature\'s high and low on the graph, without an axis.',
+    off: 'Removes the left axis and the high and low values.' });
   assert.equal(scale.type, 'toggle');
   assert.equal(scale.defaultValue, false);
   // An absent key reads as the graph from before the key existed, On axis, which is what an
@@ -3422,7 +3449,8 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
   assert.ok(dialog.intro, 'the dialog says what its rows are');
   assert.equal(dialog.pinBlock, 'forecastPreview', 'the forecast preview pinned atop it');
   assert.deepEqual(dialog.capabilities, ['COLOR']);
-  assert.deepEqual(card.head, { type: 'subheader', text: '' });
+  assert.deepEqual(card.head, { type: 'subheader', text: '', showWhen: { env: 'platform', ne: 'emery' } },
+    'its own card on every watch but the Pebble Time 2, which shows it in Shading and colors');
   [card.items[0], dialog].forEach((sec) => {
     assert.deepEqual(sec.capabilities, ['COLOR']);
     assert.deepEqual(sec.showWhen, { key: 'theme', nin: ['bw', 'bw-light'] });

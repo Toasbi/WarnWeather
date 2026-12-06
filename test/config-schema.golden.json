@@ -14514,19 +14514,6 @@
                 "text": "Other"
               },
               {
-                "type": "toggle",
-                "messageKey": "dayNightShading",
-                "label": "Day / night shading",
-                "defaultValue": true,
-                "hint": "Hatches the hours between sunset and sunrise and draws a line at midnight.",
-                "hintFrom": {
-                  "resolver": "colorNoteHint",
-                  "args": {
-                    "colorNote": "Set their colors under Graph colors › Night shading. A color that matches the background hides it."
-                  }
-                }
-              },
-              {
                 "type": "segmented",
                 "messageKey": "forecastHours",
                 "label": "Forecast length",
@@ -14545,12 +14532,69 @@
               },
               {
                 "type": "subheader",
-                "text": "Left axis"
+                "text": "Axis values",
+                "showWhen": {
+                  "env": "platform",
+                  "eq": "emery"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "gridLines",
+                "label": "Grid lines",
+                "defaultValue": false,
+                "hint": "Draws a dotted line every 5°, and a solid one at 0° and every 20°.",
+                "hintFrom": {
+                  "resolver": "gridLinesHint"
+                },
+                "showWhen": {
+                  "env": "platform",
+                  "eq": "emery"
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "gridValues",
+                "label": "Grid line values",
+                "defaultValue": "auto",
+                "options": [
+                  [
+                    "Left",
+                    "left"
+                  ],
+                  [
+                    "Right",
+                    "right"
+                  ],
+                  [
+                    "Both",
+                    "both"
+                  ],
+                  [
+                    "Off",
+                    "off"
+                  ]
+                ],
+                "displayFrom": {
+                  "resolver": "gridValuesShown"
+                },
+                "hint": "Where the lines' values stand. Off draws the lines alone.",
+                "hintFrom": {
+                  "resolver": "gridValuesHint"
+                },
+                "disabledWhen": {
+                  "key": "gridLines",
+                  "ne": true
+                },
+                "showWhen": {
+                  "env": "platform",
+                  "eq": "emery"
+                }
               },
               {
                 "type": "segmented",
                 "messageKey": "forecastAxisNumbers",
-                "label": "Left axis values",
+                "label": "High and low",
                 "defaultValue": "graph",
                 "options": [
                   [
@@ -14567,7 +14611,8 @@
                   ]
                 ],
                 "hintByValue": {
-                  "graph": "Removes the left axis and draws the high and low values on the graph.",
+                  "axis": "Shows the temperature's high and low on an axis at the graph's left.",
+                  "graph": "Shows the temperature's high and low on the graph, without an axis.",
                   "off": "Removes the left axis and the high and low values."
                 },
                 "showWhen": {
@@ -14618,7 +14663,32 @@
               },
               {
                 "type": "subheader",
-                "text": ""
+                "text": "Shading and colors",
+                "showWhen": {
+                  "env": "platform",
+                  "eq": "emery"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dayNightShading",
+                "label": "Day / night shading",
+                "defaultValue": true,
+                "hint": "Hatches the hours between sunset and sunrise and draws a line at midnight.",
+                "hintFrom": {
+                  "resolver": "colorNoteHint",
+                  "args": {
+                    "colorNote": "Set their colors under Graph colors › Night shading. A color that matches the background hides it."
+                  }
+                }
+              },
+              {
+                "type": "subheader",
+                "text": "",
+                "showWhen": {
+                  "env": "platform",
+                  "ne": "emery"
+                }
               },
               {
                 "type": "sheet",

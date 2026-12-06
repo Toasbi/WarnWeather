@@ -1668,7 +1668,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
     var CONTROLS = {
     toggle: function (item, view) { return renderToggle(item, view.value); },
-    segmented: function (item, view) { return renderSegmented(item, view.value, view.disabledOptions); },
+    // view.displayValue (item.displayFrom): the option a stored value that is none of them
+    // resolves to (Grid line values' 'auto'); a tap on it stores it.
+    segmented: function (item, view) {
+      return renderSegmented(item, view.displayValue == null ? view.value : view.displayValue, view.disabledOptions);
+    },
     radio: function (item, view) {
       return view.pictures ? renderPictureRadio(item, view.value, view.disabledOptions, view.pictures)
         : renderRadio(item, view.value, view.disabledOptions);
