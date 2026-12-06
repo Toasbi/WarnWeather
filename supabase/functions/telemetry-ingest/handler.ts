@@ -96,9 +96,10 @@ const settingsSchema = z
     // ingest keeps them so those apps' rows still carry them.
     threshPhoneBatteryBoldMode: z.string().optional(),
     threshConditionBoldMode: z.string().optional(),
-    // Bold values (3.5.0): every value the status bars and the alerts print shows in bold,
-    // or only a value at its warn or danger level. Absent on aplite. DEPLOY-ORDERING: ship this
-    // function before the app release that sends it, or the strip step drops it silently.
+    // Bold values (3.5.0): every value the status bars and the alerts print shows in bold, and
+    // the forecast graph's high and low, or only a value at its warn or danger level. Absent on
+    // aplite. DEPLOY-ORDERING: ship this function before the app release that sends it, or the
+    // strip step drops it silently.
     statusBoldAll: z.boolean().optional(),
     dayNightShading: z.boolean().optional(),
     healthMode: z.enum(['off', 'status', 'all', 'slot']).optional(),

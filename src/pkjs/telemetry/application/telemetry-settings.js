@@ -622,8 +622,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         distanceUnits: safe.distanceUnits,
         gustSlotDirection: Boolean(safe.gustSlotDirection),
         // Bold values (Watchface › Screens): every value the status bars and the alerts
-        // print shows in bold (true), or only a value at its warn or danger level (false, the
-        // default), read as the phone packs it (status-thresholds.js boldAll). It took the place
+        // print shows in bold, and the forecast graph's high and low (true), or only a value at
+        // its warn or danger level (false, the default), read as the phone packs it
+        // (status-thresholds.js boldAll, forecast-axis.js numbersBold). It took the place
         // of the two Bold rows the snapshot reported (the phone battery's and the weather
         // condition's), which the ingest still takes from older apps. Absent on aplite, which
         // bolds no value. Lockstep with handler.ts -- deploy it first.

@@ -145,6 +145,11 @@ of its own for the span. On emery the graph styles' records (a wire byte and per
     screen on every view, including one a custom layout shares with the health graph.
   - So "58 h" at the default layout, "60 h" without Larger graph fonts and "66 h" with no left
     axis. OpenWeatherMap's and Weather Underground's short feeds: "44 h", "45 h" and "40 h".
+  - Note (2026-12-06): with Bold values on, the hi/lo labels print in the bold face of the label
+    font (`forecast-axis.js` numbersBold), whose digits are 1 px wider, so the strip is 2 px
+    wider: 174 px with Larger graph fonts and 178 px without. The labels read "58 h" and "59 h",
+    and "43 h" and "44 h" for the short feeds; with no left axis nothing changes. Both widths are
+    in the lockstep's range.
 - One rule, held in lockstep. The count is the watch's `forecast_span_whole`, the hours whose
   bar ends on screen. No drawing code calls it, so every watch image stays byte-identical. The
   JS mirrors it, and `scripts/test-c.sh` holds the two to each other

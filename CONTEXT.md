@@ -445,11 +445,15 @@ _Avoid_: abbreviation.
 **Bold values**:
 The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`,
 off by default; the owner, 5 Dec: all bold, or off). On, every value the status bars and the alerts
-print shows in bold. Off, a value prints bold once it reaches its warn level (for a goal, once you
-get close), as by default before: in a slot while its Alert highlighting or Goals switch is on, and
-next to an alert's icon. The phone packs it into every kind's bold cell and the rain, Battery and
-countdown alerts' bold bits (`status-thresholds.js` boldAll, `status-wire.js` buildSettingsBlob);
-the watch reads no setting of its own. No slot or alert has a Bold row of its own since 3.5.0: a
+print shows in bold, and so do the forecast graph's high and low, On axis or On graph (the owner,
+6 Dec); the health graph's labels stay regular. Off, a value prints bold once it reaches its warn
+level (for a goal, once you get close), as by default before: in a slot while its Alert
+highlighting or Goals switch is on, and next to an alert's icon. The phone packs it into every
+kind's bold cell, the rain, Battery and countdown alerts' bold bits (`status-thresholds.js`
+boldAll, `status-wire.js` buildSettingsBlob) and a bit of the forecast graph's line styling
+(`forecast-axis.js` numbersBold, `graph-wire.js`); the watch reads no setting of its own. The bold
+digits are 1 px wider, so the graph's label strip widens and the long Forecast length can name an
+hour fewer. No slot or alert has a Bold row of its own since 3.5.0: a
 migration turned the Bold card's All (its choice in 3.5.0's test builds) on, and its Off and Each
 off. Not on aplite.
 _Avoid_: Bold all values (its name in 3.5.0's test builds), Bold row (each slot's and alert's own,
