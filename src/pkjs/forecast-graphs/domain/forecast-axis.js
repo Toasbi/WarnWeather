@@ -302,6 +302,20 @@
             | (GRID.METRIC_TEMP << GRID.METRIC_SHIFT);
     }
 
+    /**
+     * Whether the hi/lo numbers print in the large graph font (GOTHIC_24): Larger graph fonts
+     * on, or, with it off, while the graph's grid lines print their values (Grid lines on and
+     * Grid line values not Off: ADR 0013, so the high and low stay a size above the lines'
+     * GOTHIC_18 numbers). On axis this sizes the label strip too (forecast-span-hours.js
+     * plotWidth). Env-free like the long span's plot model, which is emery's.
+     * @param {?Object} s Clay settings (a graph style's: graph-styles.js settingsFor).
+     * @returns {boolean}
+     */
+    function numbersLarge(s) {
+        if (Boolean((s || {}).largeGraphFont)) { return true; }
+        return gridLines(s) && gridValues(s) !== 'off';
+    }
+
     var api = {
         KEYS: KEYS,
         GRID_AUTO: GRID_AUTO,
@@ -328,7 +342,8 @@
         gridChoice: gridChoice,
         gridValues: gridValues,
         gridDrawn: gridDrawn,
-        gridByte: gridByte
+        gridByte: gridByte,
+        numbersLarge: numbersLarge
     };
 
     // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/draw-from.js.

@@ -33,8 +33,8 @@
 // numbers On axis the plot starts past the label strip: the 198 px layer less the strip and its
 // 2 px gap (bottom_view.h BOTTOM_VIEW_LABEL_STRIP_MIN_W / _LABEL_GAP). The strip is the
 // forecast's own: the wider of the hi/lo labels plus TEMP_LABEL_PAD (forecast_layer.c
-// text_labels_refresh), in the graph label font: GOTHIC_24 with Larger graph fonts, else
-// GOTHIC_18, in its bold face while Bold values is on (bottom_view.c bottom_view_number_font,
+// text_labels_refresh), in the graph label font: GOTHIC_24 with Larger graph fonts or while the
+// graph's grid lines print their values (forecast-axis.js numbersLarge, ADR 0013), else GOTHIC_18, in its bold face while Bold values is on (bottom_view.c bottom_view_number_font,
 // forecast-axis.js numbersBold), whose digits are 1 px wider. A health graph's step marks size
 // the health graph's strip alone (bottom_view.h). The hi/lo labels are taken as two digits, the
 // common case: 176 px with Larger graph fonts, 180 px without; 174 px and 178 px in bold. With
@@ -200,16 +200,17 @@
 
     /**
      * The forecast plot's width. On axis: the layer less the forecast's own label strip, a
-     * two-digit hi/lo label in the graph label font, bold with Bold values. On graph or Off: the
-     * whole screen.
-     * @param {?Object} settings Clay settings (reads forecastAxisNumbers, largeGraphFont and
-     *   statusBoldAll).
+     * two-digit hi/lo label in the graph label font (GOTHIC_24 with Larger graph fonts or while
+     * the grid lines print values: forecast-axis.js numbersLarge), bold with Bold values. On
+     * graph or Off: the whole screen.
+     * @param {?Object} settings Clay settings, a graph style's (reads forecastAxisNumbers,
+     *   largeGraphFont, gridLines, gridValues and statusBoldAll).
      * @returns {number} Plot width in px.
      */
     function plotWidth(settings) {
         if (forecastAxis.numbers(settings) !== forecastAxis.AXIS) { return SCREEN_W; }
         var face = forecastAxis.numbersBold(settings) ? DIGIT_W_BOLD : DIGIT_W;
-        var digit = (settings || {}).largeGraphFont ? face.large : face.small;
+        var digit = forecastAxis.numbersLarge(settings) ? face.large : face.small;
         return LAYER_W - Math.max(STRIP_MIN_W, LABEL_DIGITS * digit + LABEL_PAD) - STRIP_GAP;
     }
 

@@ -308,3 +308,24 @@ test('the graph readings are those with an hourly series the payload sends', () 
   assert.deepEqual(spanHours.GRAPH_READINGS, providerReadings.READING_IDS.filter((id) =>
     providerReadings.keysOf(id).some((key) => model.GRAPH_SERIES.indexOf(key) !== -1)));
 });
+
+// Grid lines (ADR 0013): with Larger graph fonts off, the watch prints the high and low in
+// GOTHIC_24 while the graph's grid lines print their values, so On axis the strip is GOTHIC_24's.
+test('plotWidth: grid lines with their values size the strip as Larger graph fonts does', () => {
+  const axis = { provider: 'dwd', forecastAxisNumbers: 'axis', largeGraphFont: false };
+  const grid = (over) => Object.assign({}, axis, over);
+  assert.equal(spanHours.plotWidth(axis), 180, 'GOTHIC_18');
+  ['auto', 'left', 'right', 'both'].forEach((v) =>
+    assert.equal(spanHours.plotWidth(grid({ gridLines: true, gridValues: v })), 176, v + ': GOTHIC_24'));
+  assert.equal(spanHours.plotWidth(grid({ gridLines: true, gridValues: 'off' })), 180, 'the lines alone: GOTHIC_18');
+  assert.equal(spanHours.plotWidth(grid({ gridLines: false, gridValues: 'both' })), 180, 'no lines');
+  assert.equal(spanHours.plotWidth(grid({ gridLines: true, statusBoldAll: true })), 174, 'bold GOTHIC_24');
+  assert.equal(spanHours.plotWidth(grid({ gridLines: true, forecastAxisNumbers: 'graph' })), 200, 'no strip On graph');
+  // The long label's hours follow.
+  assert.notEqual(spanHours.longHours(grid({ gridLines: true })), spanHours.longHours(axis),
+    'Grid lines on moves the long span\'s hours');
+  assert.equal(spanHours.longHours(grid({ gridLines: true })), spanHours.longHours(grid({ largeGraphFont: true })));
+  assert.equal(forecastAxis.numbersLarge(grid({ gridLines: true })), true);
+  assert.equal(forecastAxis.numbersLarge(axis), false);
+  assert.equal(forecastAxis.numbersLarge({ largeGraphFont: true }), true);
+});
