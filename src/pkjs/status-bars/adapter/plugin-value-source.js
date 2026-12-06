@@ -129,7 +129,7 @@ function shownSlots(value, slots, settings, nowMs) {
         var drawn = appSlots.drawnOf(model, appSlots.readsOf(settings, slot.slotKey, model).map(function (read) {
             var kept = !read.source ? null : read.source.key === slot.source.key ? value : laneValue(read.source.key);
             return kept ? pluginValues.shownFrom(kept, read.source, read.every, nowMs) : null;
-        }), settings, nowMs);
+        }), nowMs);
         return drawn.readings.some(Boolean)
             ? pluginText.bakeSlot(drawn.slot, drawn.readings, catalog.CAPS.MID_TEXT_MAX, settings, nowMs) : null;
     });

@@ -182,6 +182,17 @@ test('kindOf knows only the catalog\'s kinds', () => {
   }
 });
 
+test('kindOfPlugin finds the kind that counts down from a plugin, its uuid in either case', () => {
+  for (const kind of plugins.KINDS) {
+    assert.equal(plugins.kindOfPlugin(kind.plugin), kind, kind.id);
+    assert.equal(plugins.kindOfPlugin(kind.plugin.toUpperCase()), kind, kind.id + ', in upper case');
+  }
+  for (const uuid of ['', 'calendar', '00000000-0000-0000-0001-000000000001', 'toString', '__proto__', null,
+    undefined, 3, {}]) {
+    assert.equal(plugins.kindOfPlugin(uuid), null, String(uuid));
+  }
+});
+
 test('toOf finds a kind\'s Count down to choice; itemOf reads its item or the kind\'s', () => {
   const grid = plugins.kindOf('ukGrid');
   assert.equal(plugins.toOf(grid, 'greenest_time').name, 'Greenest half-hour');

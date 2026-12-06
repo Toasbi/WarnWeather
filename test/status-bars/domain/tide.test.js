@@ -40,7 +40,7 @@ function holding(values, text) {
  * @returns {string}
  */
 function onWatch(slot, readings, now = NOW) {
-  const drawn = appSlots.drawnOf(slot, readings, {}, now);
+  const drawn = appSlots.drawnOf(slot, readings, now);
   return pluginText.expandMarks(pluginText.bakeSlot(drawn.slot, drawn.readings, catalog.CAPS.MID_TEXT_MAX, {}, now)
     .text, now);
 }

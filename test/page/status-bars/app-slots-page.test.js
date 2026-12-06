@@ -188,6 +188,13 @@ test('the Stock slot\'s dialog without Stocks on the phone: where to get it, and
     'while the phone has listed no plugins, the card as it is');
 });
 
+// The card and the note without the app read each app's own words (WORDS) over the words no app
+// has of its own: every app has some, its purpose at least.
+test('every app has words of its own, its purpose at least', () => {
+  assert.deepEqual(Object.keys(page.WORDS), appSlots.codes());
+  appSlots.codes().forEach((code) => assert.ok(page.WORDS[code].purpose, code));
+});
+
 test('Show, the places, Select by and Decimals write the slot\'s text and values', async (t) => {
   t.mock.method(Date, 'now', () => NOW);
   userData(t, { plugins: LISTED });

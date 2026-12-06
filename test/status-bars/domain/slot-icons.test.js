@@ -161,17 +161,12 @@ test('the bake packs a slot on None with no drawing, at no byte, with its text a
   const S = { statusTopLeft: 'temp', statusTopMid: 'steps', statusTopRight: 'pressure', tempSlotIcon: NONE,
     stepsSlotIcon: NONE, pressureSlotIcon: NONE };
   const plainS = Object.assign({}, S, { tempSlotIcon: '', stepsSlotIcon: '', pressureSlotIcon: '' });
-  const line = (settings, p) => {
-    const payload = { CITY: 'Berlin' };
-    statusLines.buildStatusLines(payload, settings, { platform: p }, new Date(2026, 11, 5, 12, 0));
-    return payload[catalog.lineById('top').wireKey];
-  };
   ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
     const slots = watchBar(S, p);
     assert.deepEqual(slots.map((s) => [s.kind, s.icon]), [[catalog.KIND_DRAWN, I.TEMP], [K.LIVE_STEPS, I.NONE],
       [catalog.KIND_DRAWN, I.PRESSURE]], p + ': a text slot keeps its own id, a live slot its kind');
     assert.deepEqual(slots.map((s) => s.text), watchBar(plainS, p).map((s) => s.text), p + ': the same text');
-    assert.equal(line(S, p).length, line(plainS, p).length, p + ': no byte more');
+    assert.equal(bake(S, p).lines.top.length, bake(plainS, p).lines.top.length, p + ': no byte more');
   });
   [['aplite', 'aplite'], [null, 'a watch that didn\'t say']].forEach(([p, what]) => {
     const slots = watchBar({ statusTopLeft: 'temp', tempSlotIcon: NONE }, p);
@@ -184,9 +179,6 @@ test('the bake packs a slot on None with no drawing, at no byte, with its text a
 
 test('Today\'s high and low draws no icon on Default, the thermometer one pick away (the owner, 6 Dec)', () => {
   const emery = env('emery');
-  assert.equal(slotIcons.ownByDefault('highLow'), false);
-  PICKABLE.filter((code) => code !== 'highLow').forEach((code) =>
-    assert.equal(slotIcons.ownByDefault(code), true, code + ': its own icon on Default'));
   [[{}, 'nothing stored'], [{ highLowSlotIcon: slotIcons.DEFAULT }, 'Default'], [null, 'no settings'],
     [{ highLowSlotIcon: 'nope' }, 'a name no icon has'], [{ highLowSlotIcon: slotIcons.NONE }, 'None']]
     .forEach(([S, what]) => assert.equal(slotIcons.pickOf('highLow', S, emery), I.NONE, what + ': no drawing'));
@@ -195,14 +187,10 @@ test('Today\'s high and low draws no icon on Default, the thermometer one pick a
   assert.equal(slotIcons.pickOf('highLow', {}, env('aplite')), null, 'a watch that draws no pick: its own');
   // The bake: the drawn bit alone in its kind byte and its own id in the icon byte, as on None, with
   // the text the thermometer has.
-  const bake = (settings) => {
-    const payload = { CITY: 'Berlin', TEMP_DAY_RANGE: { today: [69.8, 51.8], tomorrow: null,
-      ends: [new Date(2026, 11, 6).getTime() / 1000, new Date(2026, 11, 7).getTime() / 1000] } };
-    statusLines.buildStatusLines(payload, settings, { platform: 'emery' }, new Date(2026, 11, 5, 12, 0));
-    return decodeLine(payload[catalog.lineById('top').wireKey])[0];
-  };
-  const plain = bake({ statusTopLeft: 'highLow' });
-  const thermo = bake({ statusTopLeft: 'highLow', highLowSlotIcon: 'temperature' });
+  const DAY_RANGE = { TEMP_DAY_RANGE: { today: [69.8, 51.8], tomorrow: null,
+    ends: [new Date(2026, 11, 6).getTime() / 1000, new Date(2026, 11, 7).getTime() / 1000] } };
+  const plain = bake({ statusTopLeft: 'highLow' }, 'emery', DAY_RANGE).bars.top[0];
+  const thermo = bake({ statusTopLeft: 'highLow', highLowSlotIcon: 'temperature' }, 'emery', DAY_RANGE).bars.top[0];
   assert.deepEqual([plain.kind, plain.icon], [catalog.KIND_DRAWN, I.TEMP], 'no drawing, its own id');
   assert.deepEqual([thermo.kind, thermo.icon], [catalog.KIND_DRAWN | I.TEMP, I.TEMP], 'the thermometer, picked');
   assert.ok(plain.text.length > 0 && plain.text === thermo.text, 'the same high and low');
@@ -229,18 +217,23 @@ const BARS = ['forecast', 'radar', 'top', 'health', 'bar4', 'bar5', 'bar6'];
  * @param {Object} settings Settings.
  * @param {string} p The watch's platform.
  * @param {Object} [weather] The readings the bake reads, beside the City.
- * @returns {{bars: Object<string, Array<{kind: number, icon: number, text: string}>>, entries: ?number[]}}
- *     Each bar sent, by its id, with its three slots; ALERT_ENTRIES_UINT8.
+ * @returns {{bars: Object<string, Array<{kind: number, icon: number, text: string}>>,
+ *     lines: Object<string, number[]>, entries: ?number[]}} Each bar sent, by its id, with its three
+ *     slots, and its line's bytes; ALERT_ENTRIES_UINT8.
  */
 function bake(settings, p, weather) {
   const payload = Object.assign({ CITY: 'Berlin' }, weather || {});
   statusLines.buildStatusLines(payload, settings, { platform: p }, new Date(2026, 11, 5, 12, 0));
   const bars = {};
+  const lines = {};
   BARS.forEach((bar) => {
     const key = catalog.lineById(bar).wireKey;
-    if (payload[key]) { bars[bar] = decodeLine(payload[key]); }
+    if (payload[key]) {
+      bars[bar] = decodeLine(payload[key]);
+      lines[bar] = payload[key];
+    }
   });
-  return { bars, entries: payload.ALERT_ENTRIES_UINT8 };
+  return { bars, lines, entries: payload.ALERT_ENTRIES_UINT8 };
 }
 
 // Three screens that show every bar: bars 4 to 6 made, which only the Pebble Time 2 has.

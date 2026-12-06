@@ -341,11 +341,10 @@
      * Calendar is named as its countdown names it.
      * @param {*} source A value's plugin's uuid.
      * @returns {string} The name of the countdown kind that reads that plugin
-     *   (countdown-plugins.js KINDS: 'Calendar'); '' where none does.
+     *   (countdown-plugins.js kindOfPlugin: 'Calendar'); '' where none does.
      */
     function countdownPluginName(source) {
-        var low = String(source || '').toLowerCase();
-        var kind = countdownPlugins.KINDS.filter(function (k) { return k.plugin === low; })[0];
+        var kind = countdownPlugins.kindOfPlugin(source);
         return kind ? kind.name : '';
     }
 

@@ -106,6 +106,15 @@ test('the Decimals row: the values that take it, and the digits they hold, As se
   assert.equal(appSlots.decimalsOf(app, values(PRICE)), '1', 'none that takes it: where the row starts');
 });
 
+test('Updates: every app has its own where none is set, which its plugin\'s reads fall back on', () => {
+  const pluginValues = require('../../../src/pkjs/status-bars/domain/plugin-values.js');
+  appSlots.codes().forEach((code) => {
+    const app = appSlots.appOf(code);
+    assert.ok(pluginValues.EVERY_CHOICES.includes(app.every), code + ': ' + app.every);
+    app.plugins.forEach((plugin) => assert.equal(appSlots.everyDefault(plugin.uuid), app.every, code));
+  });
+});
+
 test('Updates: an app\'s plugin is read at its app\'s where none is set, in any slot; the setting wins', () => {
   const stock = appSlots.slotOf(holding('stock'), SLOT);
   const ticker = stock.values[0];
@@ -142,7 +151,7 @@ test('Updates: Tide, whose slot has no Updates row, is read every 6 hours in any
 test('what a slot draws of its reads is the slot and their readings', () => {
   const slot = appSlots.slotOf(holding('stock'), SLOT);
   const readings = [{ short: 'AAPL' }, null];
-  assert.deepEqual(appSlots.drawnOf(slot, readings, {}, 0), { slot, readings });
+  assert.deepEqual(appSlots.drawnOf(slot, readings, 0), { slot, readings });
 });
 
 test('the slot of its own a plugin\'s app has, which Add value leads to: an app slot, or a battery\'s', () => {

@@ -45,6 +45,17 @@ function editSheet(code) {
 }
 
 /**
+ * The engine's render context with a dialog open over these settings, on a basalt.
+ * @param {Object} S Settings. @param {string} openEdit The dialog's sheet id.
+ * @param {Object} [over] More of the context (openPick: the list open over the dialog).
+ * @returns {Object} The context renderEditModal draws.
+ */
+function ctx(S, openEdit, over) {
+  return Object.assign({ S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null, openEdit: openEdit,
+    selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) }, over);
+}
+
+/**
  * @param {string} key A settings key.
  * @returns {Object[]} Every row of the schema that writes it, with the dialog it is in.
  */
@@ -96,8 +107,7 @@ test('each item with one fixed drawing has one Icon row, in its dialog: in view 
 
 test('Pollen\'s dialog opens on its Icon row, not on a More options with nothing above it', () => {
   const S = PConf.engine.hydrate(schema, { statusTopLeft: 'pollen' }, BASALT);
-  const html = PConf.engine.renderEditModal(schema, { S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
-    openEdit: editSheet('pollen'), selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
+  const html = PConf.engine.renderEditModal(schema, ctx(S, editSheet('pollen')));
   inOrder(html, ['data-select="pollenSlotIcon"', '>Alert highlighting<']);
   assert.equal(html.indexOf('<div><button type="button" class="row more-row"'), -1, 'no card opens on its More options');
 });
@@ -129,8 +139,7 @@ test('the Icon rows show only on a watch that draws a pick, Day length\'s only f
 test('a goal kind\'s dialog opens on its Icon row while its Goals wait for Health on a screen', () => {
   const dialog = (healthMode) => {
     const S = PConf.engine.hydrate(schema, { statusTopLeft: 'steps', healthMode: healthMode }, BASALT);
-    return PConf.engine.renderEditModal(schema, { S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
-      openEdit: editSheet('steps'), selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
+    return PConf.engine.renderEditModal(schema, ctx(S, editSheet('steps')));
   };
   const waiting = dialog('off');
   assert.ok(waiting.indexOf('data-select="stepsSlotIcon"') !== -1, 'the Icon row, in view');
@@ -178,12 +187,10 @@ test('the pictures: Default the item\'s own glyph (None\'s where it draws none),
 
 test('the Icon row opens a grid of the pictures, Default first; its button shows the icon picked', () => {
   const S = PConf.engine.hydrate(schema, { statusTopLeft: 'temp', tempSlotIcon: 'rain' }, BASALT);
-  const ctx = (over) => Object.assign({ S: S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
-    openEdit: 'threshTemp', selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) }, over);
-  const dialog = PConf.engine.renderEditModal(schema, ctx({}));
+  const dialog = PConf.engine.renderEditModal(schema, ctx(S, 'threshTemp'));
   assert.ok(dialog.indexOf('<i class="sel-pic" aria-hidden="true">' + outlines.outlineOfIcon(I.COND_RAIN)
     + '</i><span>Rain</span>') !== -1, 'the picture before the name, the fold open as the pick is no Default');
-  const html = PConf.engine.renderEditModal(schema, ctx({ openPick: 'tempSlotIcon' }));
+  const html = PConf.engine.renderEditModal(schema, ctx(S, 'threshTemp', { openPick: 'tempSlotIcon' }));
   assert.ok(html.indexOf('class="isel-list ssel-gridlist"') !== -1, 'a grid');
   inOrder(html, ['data-select-pick=""', '>Default<', 'data-select-pick="' + slotIcons.NONE + '"', '>None<',
     '<span>Phone and home</span>', '<span>Countdowns</span>',
@@ -194,21 +201,15 @@ test('the Icon row opens a grid of the pictures, Default first; its button shows
     'a tile for each icon, Default and None');
   // On Default the button shows the item's own glyph.
   const plain = PConf.engine.hydrate(schema, { statusTopLeft: 'temp' }, BASALT);
-  const own = PConf.engine.renderEditModal(schema, Object.assign(ctx({ openPick: null }), { S: plain,
-    evalCtx: Object.assign({}, plain, { env: BASALT }) }));
+  const own = PConf.engine.renderEditModal(schema, ctx(plain, 'threshTemp', { openPick: null }));
   assert.equal(own.indexOf('data-select="tempSlotIcon"'), -1, 'folded under More options while on Default');
 });
 
 test('on None the Icon row\'s button shows None, open as for every pick but Default', () => {
   const S = PConf.engine.hydrate(schema, { statusTopLeft: 'temp', tempSlotIcon: slotIcons.NONE }, BASALT);
-  const html = PConf.engine.renderEditModal(schema, { S: S, ENV: BASALT, USERDATA: {}, openColor: null,
-    openSelect: null, openEdit: 'threshTemp', selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: BASALT }) });
+  const html = PConf.engine.renderEditModal(schema, ctx(S, 'threshTemp'));
   assert.ok(html.indexOf('data-select="tempSlotIcon" aria-label="Icon: None"') !== -1, 'the row, in view');
   assert.ok(html.indexOf('<i class="sel-pic" aria-hidden="true">—</i><span>None</span>') !== -1, 'None\'s picture');
-});
-
-test('None is one value in both Icon rows: the pick here, the Plugin value\'s Look turned to Text there', () => {
-  assert.equal(pluginValuePage.NO_ICON, slotIcons.NONE);
 });
 
 test('the pictures of the bars draw no icon for a slot on None, with the text Default shows', () => {

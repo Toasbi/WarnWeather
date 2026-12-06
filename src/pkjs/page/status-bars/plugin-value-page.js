@@ -828,7 +828,7 @@
      * @returns {{slot: Object, readings: Array<?Object>}}
      */
     function drawnNow(S, slot, now) {
-        return appSlots.drawnOf(slot, readingsOf(S, slot, now), S, now);
+        return appSlots.drawnOf(slot, readingsOf(S, slot, now), now);
     }
 
     // The page's own reads of a plugin's item (readItem), by the item's key (plugin-values.js
@@ -2003,11 +2003,10 @@
 
     /**
      * @param {string} uuid A plugin's uuid, in either case.
-     * @returns {boolean} Whether a countdown counts down from it (countdown-plugins.js KINDS).
+     * @returns {boolean} Whether a countdown counts down from it (countdown-plugins.js kindOfPlugin).
      */
     function countsDown(uuid) {
-        var low = uuid.toLowerCase();
-        return countdownPlugins.KINDS.some(function (kind) { return kind.plugin === low; });
+        return countdownPlugins.kindOfPlugin(uuid) !== null;
     }
 
     /**

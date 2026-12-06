@@ -225,13 +225,16 @@
     ];
 
     // Each kind's Updates, permission and flick, where it sets none: Updates, no permission, and
-    // no big alert.
+    // no big alert. The kinds by id, and by their plugin's uuid (each a plugin of its own, in lower
+    // case).
     var BY_ID = {};
+    var BY_PLUGIN = {};
     KINDS.forEach(function (kind) {
         if (kind.updates === undefined) { kind.updates = true; }
         if (kind.permission === undefined) { kind.permission = null; }
         if (kind.flick === undefined) { kind.flick = false; }
         BY_ID[kind.id] = kind;
+        BY_PLUGIN[kind.plugin] = kind;
     });
 
     /** The longest a countdown shows before its time (Show when), and the longest a check waits. */
@@ -250,6 +253,15 @@
      */
     function kindOf(id) {
         return typeof id === 'string' && Object.prototype.hasOwnProperty.call(BY_ID, id) ? BY_ID[id] : null;
+    }
+
+    /**
+     * @param {*} uuid A plugin's uuid, in either case.
+     * @returns {?Object} The kind that counts down from it, or null for a plugin no kind reads.
+     */
+    function kindOfPlugin(uuid) {
+        var low = typeof uuid === 'string' ? uuid.toLowerCase() : '';
+        return Object.prototype.hasOwnProperty.call(BY_PLUGIN, low) ? BY_PLUGIN[low] : null;
     }
 
     /**
@@ -311,6 +323,7 @@
         CHECKS: CHECKS,
         WHILE_ON: WHILE_ON,
         kindOf: kindOf,
+        kindOfPlugin: kindOfPlugin,
         toOf: toOf,
         itemOf: itemOf,
         propertyOf: propertyOf,

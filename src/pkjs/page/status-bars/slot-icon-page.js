@@ -7,9 +7,10 @@
 // groups (plugin-value-page.js groupedIcons): an icon that turns with a value that is on or off
 // has nothing to turn with here. Every Icon row offers None, Air pressure's too, whose Default
 // draws none either: one list for every item. The pictures (resolver 'slotIconPicture',
-// args.code the item): Default draws the item's own glyph (status-slot-icons.js, by its code;
-// for Air pressure, which draws none, None's picture), None and every other the Plugin value's
-// (plugin-value-page.js iconPicture: None's a dash, as in its own Icon row).
+// args.code the item): Default draws what slot-icons.js pickOf says it draws, the item's own glyph
+// (status-slot-icons.js, by its code), else None's picture, as for Air pressure, which draws none
+// of its own; None and every other the Plugin value's (plugin-value-page.js iconPicture: None's a
+// dash, as in its own Icon row).
 //
 // Dual-context: required under Node, concatenated on the page after plugin-value-page.js
 // (scripts/build-config-page.js APP_FILES), window.SlotIconPage.
@@ -36,16 +37,18 @@
     }
 
     /**
-     * An option's picture: the item's own glyph for Default, the Plugin value's picture for None
-     * and the icons. Default takes None's where the item draws no icon of its own (Air pressure)
-     * or none until one is picked (slot-icons.js ownByDefault: Today's high and low).
+     * An option's picture: for Default, what the item draws with no pick (slot-icons.js pickOf, the
+     * one rule): its own glyph for a null pick, else None's, as Today's high and low draws none
+     * until one is picked; None's too where the item draws no icon of its own (Air pressure). For
+     * None and the icons, the Plugin value's picture. The row shows only on a watch that draws a
+     * pick (schema.js slotIconRow), the one pickOf answers for.
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{value: string, code: string}} args The option's value and the row's item.
      * @returns {string} Its markup.
      */
     function pickPicture(S, env, args) {
         if (args.value === slotIcons.DEFAULT) {
-            var own = PConf && PConf.icons && slotIcons.ownByDefault(args.code)
+            var own = PConf && PConf.icons && slotIcons.pickOf(args.code, null, env) === null
                 ? PConf.icons.get(args.code) : null;
             return own || pluginValuePage.iconPicture(S, env, {value: slotIcons.NONE});
         }

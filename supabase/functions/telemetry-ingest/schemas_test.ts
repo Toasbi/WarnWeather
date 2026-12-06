@@ -152,15 +152,16 @@ Deno.test("the countdown fields are accepted and kept", () => {
 });
 
 // The big alerts' After a flick (docs/adr/0012-big-alerts-answer-a-flick.md): the rain alert's and
-// the countdowns' choices, with ',off' after them while Double flick to dismiss is off (the ADR's
-// amendment of 2026-12-06), the app's own codes, kept as strings.
-Deno.test("the big alerts' After a flick fields are accepted and kept, Double flick to dismiss's off too", () => {
+// the countdowns' choices, the app's own codes, kept as strings; and Double flick to dismiss (the
+// ADR's amendment of 2026-12-06), a boolean of its own, which the phone sends only as false.
+Deno.test("the big alerts' After a flick fields and Double flick to dismiss are accepted and kept", () => {
   const flicks = { rainAlertFlick: "icon", countdownFlicks: "keep,icon" };
   assertEquals(storedSettings(flicks), flicks);
-  const off = { rainAlertFlick: "icon,off", countdownFlicks: "keep,icon,off" };
+  const off = { rainAlertFlick: "keep", countdownFlicks: "icon", alertFlickDismiss: false };
   assertEquals(storedSettings(off), off);
-  assertEquals(storedSettings({ countdownFlicks: "keep,off" }), { countdownFlicks: "keep,off" });
-  for (const settings of [{ rainAlertFlick: true }, { countdownFlicks: ["keep", "off"] }]) {
+  assertEquals(storedSettings({ alertFlickDismiss: true }), { alertFlickDismiss: true });
+  for (const settings of [{ rainAlertFlick: true }, { countdownFlicks: ["keep", "icon"] }, { alertFlickDismiss: "false" },
+    { alertFlickDismiss: 0 }]) {
     assertEquals(storedSettings(settings), null, JSON.stringify(settings));
   }
 });
