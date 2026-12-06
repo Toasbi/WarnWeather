@@ -180,10 +180,10 @@
     }
 
     /**
-     * @param {Object} app An app (app-slots.js APPS). @param {Object} slot Its slot (app-slots.js slotOf).
+     * @param {Object} slot An app's slot (app-slots.js slotOf).
      * @returns {?Object} The source the page reads its item by: the slot's first value's.
      */
-    function sourceOfApp(app, slot) {
+    function sourceOfApp(slot) {
         return pluginSlots.sourceOfValue(slot.values[0]);
     }
 
@@ -444,7 +444,7 @@
             return '<div class="static">' + html.esc(wordsOf(slot.app).missing
                 || fill(MISSING, { app: nameOf(app, slot), purpose: wordsOf(slot.app).purpose })) + '</div>';
         }
-        source = sourceOfApp(app, slot);
+        source = sourceOfApp(slot);
         read = source ? pvPage.pageRead(source) : null;
         waits = Boolean(read && read.reading);
         if (picks(app, slot, source)) {
@@ -484,7 +484,7 @@
     function appCard(S, env, ud, args) {
         var slot = appSlots.slotOf(S, args.slotKey);
         var app = appSlots.appOf(slot.app);
-        var source = app ? sourceOfApp(app, slot) : null;
+        var source = app ? sourceOfApp(slot) : null;
         if (source && source.complication === null && pvPage.pluginOf(source.plugin) !== null
                 && !pvPage.pageRead(source)) {
             pvPage.readItem(source);
@@ -508,7 +508,7 @@
         slot = appSlots.slotOf(S, slotKey);
         app = appSlots.appOf(slot.app);
         return app ? { slotKey: slotKey, pick: at === -1 ? '' : text.slice(at + 1), slot: slot, app: app,
-            source: sourceOfApp(app, slot) } : null;
+            source: sourceOfApp(slot) } : null;
     }
 
     /**

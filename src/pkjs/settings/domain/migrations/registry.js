@@ -177,7 +177,7 @@ module.exports = [
     // which the release's test builds offered, is Empty. Asks for no send: the next bake packs it
     // Empty. Reset-safe: the blob a reset seeds holds none of them, and the page no longer offers
     // them. A test build that ran it before the Next event went keeps that code, which the bake packs
-    // Empty all the same and the page replaces with the slot's default at the next Save.
+    // Empty all the same and the page replaces with the slot's default once the slot's row shows.
     { key: KEYS.RETIRED_WEATHER_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
       run: statusSlots.emptyRetiredWeatherSlots },
     // 3.5.0 too: Bold is one setting. The Bold card's All turns the Bold values switch on, anything else

@@ -51,8 +51,7 @@
      *   items    The plugins' items it reads, each 'category/item'.
      *   look     The Look a slot starts on (plugin-values.js LOOKS), and icon the icon
      *            (plugin-values.js ICON_FORMS), where it draws one.
-     *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES); none for an app
-     *            the Pebble app pushes by itself (its plugin is one of the Pebble app's own).
+     *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES).
      *   updates  false where its dialog has no Updates card: its plugin is read at `every` in every
      *            slot, whatever Updates is set (fixedEvery), and again as a time it shows passes
      *            (plugin-value-reads.js passedReadAt).
