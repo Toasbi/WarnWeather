@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/html.js');
 const cards = require('../../../src/pkjs/page/status-bars/value-cards.js');
 const { inOrder } = require('../../helpers/page-rows.js');
+const { rulesAt, declOf } = require('../../helpers/css-rules.js');
 const { TEXT_MAX } = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 
 const ROOM = '​';
@@ -301,34 +302,19 @@ test('a value\'s screen: Select by, the read with Refresh, a row for each place,
   assert.ok(html.indexOf('class="ui-chip on"') !== -1, 'the picked chip tinted');
 });
 
-/**
- * A rule's declarations in the page's style sheet (shell.html), by its exact selector.
- * @param {string} css The style sheet. @param {string} selector The rule's selector, as written.
- * @returns {?string} Its declarations; null where no rule has that selector.
- */
-function declsOf(css, selector) {
-  const quoted = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const found = new RegExp('\\n\\s*' + quoted + '\\s*\\{([^}]*)\\}').exec(css);
-  return found ? found[1] : null;
-}
-
 // The owner, 6 Dec, on a picture of the Stock slot: "The refresh button seems to have the wrong
 // styles". Refresh took the row's 16 px beside the line's 12.5 px text, off its baseline. It is a
-// link at the line's own size, as the link rows' links are ("Reset alert settings to defaults"),
-// on the line's baseline.
+// link at the line's own size, in the link rows' font ("Reset alert settings to defaults"), on
+// the line's baseline.
 test('the read line\'s Refresh is a link at the line\'s size and on its baseline', () => {
   const shell = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'src', 'pkjs',
     'config-ui', 'lib', 'shell.html'), 'utf8');
-  const css = /<style>([\s\S]*?)<\/style>/.exec(shell)[1];
-  const link = declsOf(css, '.row.vread .txt-link');
-  assert.ok(link, 'the read line styles its Refresh');
-  const font = /font:\s*([^;]+);/.exec(link)[1].trim();
-  assert.equal(font, /font:\s*([^;]+);/.exec(declsOf(css, '.row.linkrow .txt-link'))[1].trim(),
-    'the link rows\' link font');
-  assert.equal(/(\d+(?:\.\d+)?)px/.exec(font)[1], /font-size:\s*(\d+(?:\.\d+)?)px/.exec(declsOf(css, '.row .hint'))[1],
-    'the size of the line\'s text');
-  assert.match(declsOf(css, '.row.vread'), /align-items:\s*baseline/, 'the two on one baseline');
-  assert.match(declsOf(css, '.row.vread .hint'), /margin-top:\s*0;/, 'the line keeps no margin above it');
+  const rules = rulesAt(/<style>([\s\S]*?)<\/style>/.exec(shell)[1], 360);
+  const font = declOf(rules, '.row.vread .txt-link', 'font');
+  assert.ok(font, 'the read line styles its Refresh');
+  assert.equal(/\d+(?:\.\d+)?px/.exec(font)[0], declOf(rules, '.row .hint', 'font-size'), 'the size of the line\'s text');
+  assert.equal(declOf(rules, '.row.vread', 'align-items'), 'baseline', 'the two on one baseline');
+  assert.equal(declOf(rules, '.row.vread .hint', 'margin-top'), '0', 'the line keeps no margin above it');
 });
 
 test('a value\'s screen: Exact item greyed out with nothing to pick; no Refresh while it reads', () => {

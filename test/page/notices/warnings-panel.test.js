@@ -23,6 +23,7 @@ const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { MIN, keptValue, keptEvent } = require('../../helpers/countdown-fixtures.js');
 const { nextTap } = require('../../../src/pkjs/config-ui/test/fake-history.js');
 const { inOrder } = require('../../helpers/page-rows.js');
+const { rulesAt, declOf } = require('../../helpers/css-rules.js');
 
 /**
  * @param {number} h An hour. @param {number} m A minute. @param {number} [daysBack] Days before 5 Dec.
@@ -194,52 +195,6 @@ test('the cards take the page\'s note colours for every theme, and none of their
     .replace(/rgba\(0,0,0,0\.\d+\)/g, '');
   assert.equal(/#[0-9a-f]{3,6}\b|rgba?\(/i.test(own), false, 'no colour of its own');
 });
-
-/**
- * The rules of a style sheet that hold at a screen width, in their order: those outside any
- * @media and those of each `@media (max-width: Npx)` the width is under.
- * @param {string} css The style sheet. @param {number} width The screen's width.
- * @returns {Array<{sel: string[], decls: Object<string, string>}>} Each rule's selectors and
- *   declarations.
- */
-function rulesAt(css, width) {
-  const out = [];
-  const body = (text) => {
-    let at = 0;
-    while (at < text.length) {
-      const open = text.indexOf('{', at);
-      if (open === -1) { return; }
-      const head = text.slice(at, open).trim();
-      let depth = 1;
-      let end = open + 1;
-      while (depth) { depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0; end++; }
-      const inner = text.slice(open + 1, end - 1);
-      const media = /^@media \(max-width: ?(\d+)px\)$/.exec(head);
-      if (media) { if (width <= Number(media[1])) { body(inner); } }
-      else if (head.charAt(0) !== '@') {
-        const decls = {};
-        inner.split(';').forEach((d) => {
-          const c = d.indexOf(':');
-          if (c > 0) { decls[d.slice(0, c).trim()] = d.slice(c + 1).trim(); }
-        });
-        out.push({ sel: head.replace(/\/\*[\s\S]*?\*\//g, '').split(',').map((s) => s.trim()), decls: decls });
-      }
-      at = end;
-    }
-  };
-  body(css.replace(/\/\*[\s\S]*?\*\//g, ''));
-  return out;
-}
-
-/**
- * @param {Array<Object>} rules rulesAt's. @param {string} sel A selector. @param {string} prop A property.
- * @returns {?string} The last value the rules give it there, or null.
- */
-function declOf(rules, sel, prop) {
-  let value = null;
-  rules.forEach((r) => { if (r.sel.indexOf(sel) !== -1 && r.decls[prop] !== undefined) { value = r.decls[prop]; } });
-  return value;
-}
 
 /**
  * @param {?string} value A length, or a box shorthand. @param {number} side Its side (0 top, 1 right, 3 left).

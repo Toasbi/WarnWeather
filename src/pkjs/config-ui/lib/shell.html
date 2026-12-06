@@ -281,9 +281,10 @@
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav-note { font: 600 13px 'Inter', sans-serif; color: var(--muted); }
   .row .hint.faint, .hint-faint { color: var(--faint); }
-  /* a link row (button style 'link'): a reset or outside link as a line of link text */
+  /* a link row (button style 'link'): a reset or outside link as a line of link text; a value's
+     read line (.row.vread, below) sets its Refresh in the same font */
   .row.linkrow { padding-top: 12px; padding-bottom: 12px; }
-  .row.linkrow .txt-link { font: 400 12.5px 'Inter', sans-serif; }
+  .row.linkrow .txt-link, .row.vread .txt-link { font: 400 12.5px 'Inter', sans-serif; }
   /* a card's More options / Fewer options row (items flagged more: true) */
   .row.more-row { width: 100%; background: transparent; border-left: none; border-right: none; border-top: none;
     font: inherit; text-align: left; cursor: pointer; padding-top: 13px; padding-bottom: 13px; }
@@ -536,11 +537,11 @@
   /* A value's row, and its chip's name, open the value's screen: Select by, the line about the
      plugin's read with Refresh, a row for each place (its name, the entry there now, what the
      value shows of it), then Format and Decimals as chips. Refresh is a link at the line's own
-     size, as in the link rows, on the line's baseline. */
+     size, in the link rows' font (their rule above), on the line's baseline. */
   .vchip .vo, .row.vrow.nav { cursor: pointer; }
   .row.vread { flex-wrap: nowrap; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 16px; }
   .row.vread .hint { margin-top: 0; }
-  .row.vread .txt-link { flex: none; font: 400 12.5px 'Inter', sans-serif; line-height: 1.55; }
+  .row.vread .txt-link { flex: none; line-height: 1.55; }
   .row.vread .spin { margin-right: 7px; vertical-align: -2px; }
   .vplaces .vpl { flex: 1; min-width: 0; color: var(--lbl); }
   .vplaces .vnow { margin-left: 6px; color: var(--hint); font-weight: 400; font-size: 12.5px; }
