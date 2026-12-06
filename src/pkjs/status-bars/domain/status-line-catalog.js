@@ -123,7 +123,9 @@
     // as the watch bolds a text slot by its icon (status_threshold.c): the thermometer the
     // Temperature slot's, the droplets the Dew point slot's, the rain cloud the Weather condition
     // slot's. Their short forms on the watch follow the glyph too (status_short_text.h): the high
-    // and low drops its last degree, the humidity has none, and the amount keeps the glyph alone.
+    // and low drops its spaces, then its last degree too, and then shows its high alone
+    // (status_text_marks.h status_text_high_alt), the humidity has none, and the amount keeps the
+    // glyph alone.
     // Each has a dialog of its own (sheet), which says what it shows. Not on aplite, whose
     // feature set is frozen; the high and low only on a watch that draws its triangles
     // (needsHighLow: platform.js isHighLowPlatform, the Pebble Time 2). The chance of
