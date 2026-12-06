@@ -92,28 +92,35 @@
         + 'then open these settings again.';
 
     /**
-     * Each app's own words, by its slot's item code: what its slot is for, as the note without
-     * the app says it (purpose), a sentence after its Updates hint (updates, '' for none), the
-     * value the Decimals hint names (decimals), or the Decimals hint whole where it names none
-     * (decimalsHint: '' for none), the line under its card, HTML (end: '' for none), and for an app
-     * of more than one plugin, its card while the phone lists none of them (missing).
-     * @type {Object<string, {purpose: string, updates: string, decimals: string, decimalsHint: string,
-     *   end: string, missing: (string|undefined)}>}
+     * An app's words where it has none of its own (WORDS): no sentence after its Updates hint
+     * (updates), no value the Decimals hint names (decimals), no Decimals hint whole (decimalsHint)
+     * and no line under its card (end).
+     * @type {{updates: string, decimals: string, decimalsHint: string, end: string}}
+     */
+    var WORD_DEFAULTS = { updates: '', decimals: '', decimalsHint: '', end: '' };
+
+    /**
+     * Each app's own words, by its slot's item code, over WORD_DEFAULTS: what its slot is for, as
+     * the note without the app says it (purpose, every app's), a sentence after its Updates hint
+     * (updates), the value the Decimals hint names (decimals), or the Decimals hint whole where it
+     * names none (decimalsHint), the line under its card, HTML (end), and for an app of more than
+     * one plugin, its card while the phone lists none of them (missing).
+     * @type {Object<string, {purpose: string, updates: (string|undefined), decimals: (string|undefined),
+     *   decimalsHint: (string|undefined), end: (string|undefined), missing: (string|undefined)}>}
      */
     var WORDS = {
-        station: { purpose: 'To show your weather station\'s readings here', updates: '', decimals: '',
+        station: { purpose: 'To show your weather station\'s readings here',
             decimalsHint: 'Digits after the point, for the short form.',
             end: 'From 1,000 up a number can show short, the way the Steps slot writes 7.2k: <b>1.2k</b>, '
                 + '<b>12.3k</b>, <b>5k</b>. Air pressure reads better whole, like 1013 hPa, so it starts whole.' },
-        tide: { purpose: 'To show the next tide here', updates: '', decimals: '', decimalsHint: '',
+        tide: { purpose: 'To show the next tide here',
             end: 'Time until counts down on your watch each minute: <b>2h12\'</b>, <b>25\'</b>, <b>now</b>, then the '
                 + 'next tide. Tide works its times out from your spot and the date, so they\'re estimates.' },
-        smartHome: { purpose: 'To show your lights and devices here', updates: '', decimals: '', decimalsHint: '',
-            end: '',
+        smartHome: { purpose: 'To show your lights and devices here',
             missing: 'Hue and Google Home aren\'t on your phone. To show your lights and devices here, install Hue or '
                 + 'Google Home from the appstore in the Pebble app, then open these settings again.' },
         stock: { purpose: 'To show share prices here', updates: 'A price shows as of the last read.',
-            decimals: 'today\'s change', decimalsHint: '', end: '' }
+            decimals: 'today\'s change' }
     };
 
     /**
@@ -171,20 +178,12 @@
     }
 
     /**
-     * @param {string} code An app slot's item code.
-     * @returns {{purpose: string, updates: string, decimals: string}} Its own words (WORDS).
+     * @param {string} code The item code of a slot that holds an app (app-slots.js APPS).
+     * @returns {{purpose: string, updates: string, decimals: string, decimalsHint: string, end: string,
+     *   missing: (string|undefined)}} Its words: its own (WORDS), the rest WORD_DEFAULTS.
      */
     function wordsOf(code) {
-        return Object.prototype.hasOwnProperty.call(WORDS, code) ? WORDS[code]
-            : { purpose: 'To show its values here', updates: '', decimals: 'the value', decimalsHint: '', end: '' };
-    }
-
-    /**
-     * @param {Object} slot An app's slot (app-slots.js slotOf).
-     * @returns {?Object} The source the page reads its item by: the slot's first value's.
-     */
-    function sourceOfApp(slot) {
-        return pluginSlots.sourceOfValue(slot.values[0]);
+        return Object.assign({}, WORD_DEFAULTS, WORDS[code]);
     }
 
     /**
@@ -444,7 +443,7 @@
             return '<div class="static">' + html.esc(wordsOf(slot.app).missing
                 || fill(MISSING, { app: nameOf(app, slot), purpose: wordsOf(slot.app).purpose })) + '</div>';
         }
-        source = sourceOfApp(slot);
+        source = pluginSlots.sourceOfValue(slot.values[0]);
         read = source ? pvPage.pageRead(source) : null;
         waits = Boolean(read && read.reading);
         if (picks(app, slot, source)) {
@@ -484,7 +483,7 @@
     function appCard(S, env, ud, args) {
         var slot = appSlots.slotOf(S, args.slotKey);
         var app = appSlots.appOf(slot.app);
-        var source = app ? sourceOfApp(slot) : null;
+        var source = app ? pluginSlots.sourceOfValue(slot.values[0]) : null;
         if (source && source.complication === null && pvPage.pluginOf(source.plugin) !== null
                 && !pvPage.pageRead(source)) {
             pvPage.readItem(source);
@@ -508,7 +507,7 @@
         slot = appSlots.slotOf(S, slotKey);
         app = appSlots.appOf(slot.app);
         return app ? { slotKey: slotKey, pick: at === -1 ? '' : text.slice(at + 1), slot: slot, app: app,
-            source: sourceOfApp(slot) } : null;
+            source: pluginSlots.sourceOfValue(slot.values[0]) } : null;
     }
 
     /**
