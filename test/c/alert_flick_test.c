@@ -217,8 +217,9 @@ static void no_dismiss_tests(void) {
     expect("off.switch_keeps_none", r.big, false);
     // Off at the action and on by the next flick in a row: the action left nothing to dismiss.
     expect("off_then_on.switches", route(&r, T0 + IN_ROW, false, true, false), FLICK_SWITCH);
-    // On at the action: the next flick in a row dismisses, as the router reads Flick to dismiss
-    // at the action alone, like the alerts on screen.
+    // On at the action: the router routes the next flick in a row to a dismissal, as it reads
+    // Flick to dismiss at the action alone, like the alerts on screen; flick_alerts.c reads the
+    // switch again before it dismisses anything (flick_alerts_test.c on_then_off).
     r = (FlickRouter){0};
     route(&r, T0, false, true, false);
     expect("on_then_off.dismisses", route_as(&r, T0 + IN_ROW, false, true, false, false),

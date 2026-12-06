@@ -195,6 +195,7 @@ static void read_tests(void) {
 // Flick to dismiss off (its bit in the extra cells): the flick that would switch screens still
 // shrinks the Icon alert in full, and the next flick in a row switches screens, dismissing nothing
 // and reading nothing. A Keep alert answers no flick: nothing to read, the screen the caller's.
+// Turned off between an action and the next flick in a row, it dismisses nothing either.
 static void no_dismiss_tests(void) {
     reset();
     set_dismiss(false);
@@ -233,6 +234,26 @@ static void no_dismiss_tests(void) {
     expect("on.keep.route", flick_alerts_route(t), FLICK_SWITCH);
     t += IN_ROW;
     expect("on.keep.in_row", flick_alerts_route(t), FLICK_DISMISS);
+    // On at the action and off by the next flick in a row (settings saved between the two): the
+    // router routes that flick to a dismissal, which finds the switch off and dismisses nothing.
+    reset();
+    s_blob_len = 0;
+    put(COUNTDOWN_FLICK_KEEP, 9, START - HOUR, START);
+    s_shown = 0x1;
+    set_dismiss(true);
+    t += LATE;
+    expect("on_then_off.action", flick_alerts_route(t), FLICK_SWITCH);
+    set_dismiss(false);
+    s_calls[0] = '\0';
+    reads = s_blob_reads;
+    t += IN_ROW;
+    expect("on_then_off.in_row", flick_alerts_route(t), FLICK_NONE);
+    expect_calls("on_then_off.calls", s_calls, "");
+    expect("on_then_off.reads_nothing", s_blob_reads - reads, 0);
+    expect("on_then_off.nothing_recorded", alert_flick_empty(alert_flick_live()), 1);
+    // ... and the router starts afresh: the flick after it switches screens.
+    t += LATE;
+    expect("on_then_off.after", flick_alerts_route(t), FLICK_SWITCH);
 }
 
 // Whether a flick does something to the big alerts on screen (flick_alerts_answer), which the

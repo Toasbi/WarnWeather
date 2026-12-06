@@ -73,6 +73,9 @@ FlickRoute flick_alerts_route(uint32_t now_ms) {
     if (route == FLICK_NONE || (route == FLICK_SWITCH && !answers(shown, dismiss))) {
         return route;
     }
+    // The router read Flick to dismiss at the action (flick_act): settings that turned it off
+    // since leave the flick in a row nothing to dismiss, and the router starts afresh after it.
+    if (route == FLICK_DISMISS && !dismisses()) { return FLICK_NONE; }
     uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
     const size_t len = read_entries(blob);   // a dismissal's prune reads them too
     const time_t now = watch_services_now();
