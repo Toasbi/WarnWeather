@@ -77,10 +77,18 @@ shows Daily summary and only when its bytes change.
 | [5..] | 3 bytes a day: the condition (`status_line.h` `STATUS_ICON_COND_SUN`..`COND_WIND` minus `STATUS_ICON_COND_SUN`, 0..13), the high and the low, int8 in the display unit |
 
 - 20 B for 5 days, 27 B with its header.
-- Each day's high, low and condition come from the provider's own daily forecast where it has
-  one, else from its hours; past the provider's reach, from Open-Meteo (ADR 0014). The condition
-  is the worst from 6:00 to 20:00, the rule the Weather tab already uses
-  (`weather-tab-model.js` `pickDailyIcon`, moved to a shared domain module).
+- Today's high and low are the Today's high and low slot's: the temperatures seen today and the
+  forecast to midnight (`day-peaks.js` `dayRange`). One domain module makes every day's pair, and
+  the slot and the summary both read it, so they never disagree: the slot's tomorrow, shown past
+  midnight, is the summary's second day. The slot keeps its text in its bar on every watch; the
+  summary's bytes ride their own tuple on emery.
+- The other days' high, low and condition come from the provider's own daily forecast where it
+  has one: OpenWeatherMap's One Call `daily` and Open-Meteo's `daily`, in the responses already
+  fetched, and Weather Underground's 5-day daily forecast, one request more while a screen shows
+  Daily summary. Else they come from the provider's hours, and past its reach from Open-Meteo
+  (ADR 0014); Weather Underground's falls back to Open-Meteo if its key is refused the daily
+  forecast. A condition from hours is the worst from 6:00 to 20:00, the rule the Weather tab
+  already uses (`weather-tab-model.js` `pickDailyIcon`, moved to a shared domain module).
 
 ## Consequences
 
