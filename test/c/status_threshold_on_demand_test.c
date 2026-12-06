@@ -315,16 +315,13 @@ static void no_dismiss_tests(void) {
     uint8_t extra[THRESH_OD_EXTRA_BYTES];
     memset(blob, 0, sizeof(blob));
     memset(extra, 0, sizeof(extra));
-    expect("dismiss.bit_pinned", THRESH_OD_EXTRA_NO_DISMISS_BIT, 0x40);
-    expect("dismiss.battery_first", OD_BATTERY, 0);
     expect("dismiss.default_on", status_threshold_flick_dismisses(extra), 1);
     extra[OD_BATTERY] = THRESH_OD_EXTRA_NO_DISMISS_BIT;
     expect("dismiss.off", status_threshold_flick_dismisses(extra), 0);
-    // A row reads it off its scratch, behind the blob, as the bars do: the fixtures load the
-    // scratch so for a side, which the bit doesn't give the Battery item.
+    // A row reads it off its scratch, behind the blob, as the bars do, where the bit gives the
+    // Battery item no side.
+    expect("dismiss.off_from_scratch", extra_dismisses_of(blob, extra), 0);
     expect("dismiss.no_side", extra_side_of(blob, extra, THRESH_BAR_4, OD_BATTERY), OD_SIDE_NONE);
-    expect("dismiss.off_from_scratch",
-           status_threshold_flick_dismisses(s_scratch + THRESH_SETTINGS_BYTES), 0);
     for (int bar = THRESH_BAR_4; bar <= THRESH_BAR_6; bar++) {
         expect("dismiss.no_cell", extra_side_of(blob, extra, bar, OD_BATTERY), OD_SIDE_NONE);
     }

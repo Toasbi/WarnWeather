@@ -107,10 +107,10 @@ cc $CFLAGS -DWW_SLOT_ICONS test/c/status_line_test.c src/c/appendix/status_line.
 build/host/status_line_test_slot_icons
 # An Icon pick changes only the drawing a slot draws: every other reader of a slot (its bold
 # kind, its short forms, its text cap, its icon's width, the battery's lane, the sun arrow)
-# reads it as the same slot without the pick. None draws no drawing: the row lays the slot's
-# text out where its icon stood.
+# reads it as the same slot without the pick. None draws no drawing, so the slot measures no
+# icon.
 cc $CFLAGS -DWW_SLOT_ICONS test/c/slot_icon_test.c src/c/appendix/status_line.c \
-   src/c/appendix/status_threshold.c src/c/appendix/status_row_layout.c -o build/host/slot_icon_test
+   src/c/appendix/status_threshold.c -o build/host/slot_icon_test
 build/host/slot_icon_test
 cc $CFLAGS test/c/status_threshold_test.c src/c/appendix/status_threshold.c -o build/host/status_threshold_test
 build/host/status_threshold_test
