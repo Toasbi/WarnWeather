@@ -97,6 +97,14 @@ static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *sl
         }
 #endif
         if (flags & SST_NO_LANE) { m.icon_w = (int16_t)(m.icon_w - BATTERY_BOLT_LANE_W); }
+#if defined(WW_COUNTDOWNS)
+        // emery: a member that draws neither an icon nor a text (the glyph alone of a slot whose
+        // Icon is None) shows nothing, nor a countdown after it (status_row_layout.c fit_group).
+        // It is always its family's last, and the family ends before it, so the member without
+        // the countdown's name copies one that shows (status_od_nameless). The ladder passes
+        // over a member that shows nothing (on_demand.c pass_init): the other watches keep it.
+        if (m.icon_w == 0 && m.text_w == 0) { break; }
+#endif
         if ((flags & SST_ELASTIC) && status_short_floor(slot->text, buf, sizeof(buf))) {
             in->floor_w = status_row_text_w(buf, font, content_w, h);
         }
@@ -117,11 +125,9 @@ static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *sl
 // never gives up its time). status_od_lay_out then lays the bar out again and keeps that layout
 // where it gains a slot (status_od_gains), else gives the names back (status_od_name_back), so a
 // bar the names gain nothing for lays out as it did. The member is the slot's narrowest member
-// that shows something again with the countdown's time alone, after the others (m[] has room for
-// one more than any family: on_demand.h OD_MEMBERS), the narrowest of all: a member that draws
-// neither an icon nor a text (the glyph alone of a slot whose Icon is None) shows nothing, nor a
-// countdown after it (status_row_layout.c fit_group), so the one before it stands in, down to
-// the full form. Where the family ends in the city's elastic name, which stays last, that member
+// again with the countdown's time alone, after the others (m[] has room for one more than any
+// family: on_demand.h OD_MEMBERS), the narrowest of all; for a slot with no short member, its
+// full form. Where the family ends in the city's elastic name, which stays last, that member
 // drops the name instead, and the ladder takes it only ellipsized, below every rung (on_demand.c
 // pick_short). The full form keeps it.
 static bool status_od_nameless(StatusOdFamilies *f, const StatusRowSlot slots[3],
@@ -143,7 +149,6 @@ static bool status_od_nameless(StatusOdFamilies *f, const StatusRowSlot slots[3]
         OdSlotIn *in = &f->in[i];
         const int16_t name_w = (int16_t)(slots[i].tail_w - slots[i].tail_floor_w);
         uint8_t u = (uint8_t)(in->n - 1);
-        while (u > 0 && in->m[u].icon_w == 0 && in->m[u].text_w == 0) { u--; }
         f->nameless_text[i] = u;
         if (in->floor_w == 0) {
             in->m[in->n] = in->m[u];

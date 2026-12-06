@@ -432,7 +432,8 @@ static void date_families(void) {
 // day number. So is the Precipitation amount on None (the Icon row's choice after Default):
 // its family ends in its glyph alone, as its own id, the rain glyph, says (status_short_text.h),
 // and with no icon that member shows nothing. It places at no width, which the ladder takes for
-// no member (on_demand.c pass_init), so the slot never draws an empty member; with its drawing it
+// no member (on_demand.c pass_init), so the slot never draws an empty member (on emery the bar's
+// family ends before it: layers/status_on_demand_slots.h status_od_family); with its drawing it
 // takes the glyph alone first.
 static void no_short_form(void) {
     char texts[OD_VARIANTS][STATUS_SHORT_CAP];

@@ -505,34 +505,15 @@ static void glyph_alone(void) {
            STATUS_ROW_ICON_TEXT_GAP + slots[1].tail_floor_w);
 }
 
-// On Icon None the Precipitation amount draws no glyph, so its glyph alone, its one short member,
-// shows nothing, and nor would Calendar after it (status_row_layout.c fit_group). Its member
-// without the name copies the full form instead, "4mm" with Calendar's time alone, which brings
-// the slot back beside an item that hid it with the name.
+// On Icon None the Precipitation amount draws no glyph, so its glyph alone would show nothing, and
+// nor would Calendar after it (status_row_layout.c fit_group). Its member without the name is its
+// full form, "4mm" with Calendar's time alone, which brings the slot back beside an item that hid
+// it with the name.
 static void glyph_none(void) {
     StatusRowSlot slots[3];
     StatusSlotMeasure m[3];
     CdFake fake;
     StatusOdFamilies f;
-    OdLayout hidden;   // a layout that hides every slot
-    memset(&hidden, 0, sizeof(hidden));
-    hidden.plain = 7;   // ... where the plain row shows them all
-    calendar_bar_drawn(slots, m, &fake, STATUS_ICON_COND_RAIN, 0, "4mm", -1);
-    f.charging = false;
-    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
-    const OdSlotIn *in = &f.in[1];
-    StatusSlotPlace scratch;
-    expect("none: then the glyph alone", in->n, 2);
-    expect("none: which shows nothing", status_slot_place_at(&in->m[1], 0, ROW_W, &scratch), 0);
-    expect("none: the names give way", status_od_nameless(&f, slots, NO_ITEMS, &hidden), 1);
-    expect("none: a member more", in->n, 3);
-    expect("none: the full form's text", in->m[2].text_w, 3 * CHAR_W);
-    expect("none: without the name", in->m[2].suffix_w, slots[1].tail_floor_w);
-    expect("none: which shows", status_slot_place_at(&in->m[2], 0, ROW_W, &scratch) > 0, 1);
-    status_od_take(&f, 1, 2, &slots[1], &m[1]);
-    expect_str("none: takes \"4mm\"", slots[1].text, "4mm");
-    expect_nameless("none", &slots[1], &m[1], 0);
-
     // The first item on the right that hides the slot with Calendar's name leaves it room without.
     int shown = 0;
     for (int16_t w = 1; w < ROW_W && !shown; w++) {
@@ -547,7 +528,9 @@ static void glyph_none(void) {
         lay_out(slots, m, sides, false, &f, &out);
         shown = 1;
         expect("none beside an item: the slot shows", out.place[1].visible, 1);
-        expect("none beside an item: as its member without the name", out.variant[1], 2);
+        expect("none beside an item: and the item", out.n[1], 1);
+        expect("none beside an item: \"4mm\" whole",
+               out.place[1].text_visible && out.place[1].text_w == 3 * CHAR_W, 1);
         expect_str("none beside an item: \"4mm\"", slots[1].text, "4mm");
         expect_nameless("none beside an item", &slots[1], &m[1], 0);
     }
