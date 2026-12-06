@@ -51,7 +51,8 @@
      *   items    The plugins' items it reads, each 'category/item'.
      *   look     The Look a slot starts on (plugin-values.js LOOKS), and icon the icon
      *            (plugin-values.js ICON_FORMS), where it draws one.
-     *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES).
+     *   every    Its Updates where none is set (plugin-values.js EVERY_CHOICES), which every app has:
+     *            its plugin's reads fall back on it (everyDefault, fixedEvery, everyFor).
      *   updates  false where its dialog has no Updates card: its plugin is read at `every` in every
      *            slot, whatever Updates is set (fixedEvery), and again as a time it shows passes
      *            (plugin-value-reads.js passedReadAt).
@@ -72,7 +73,7 @@
      *   decimals The Decimals row's choices and where it starts, for the values that take it.
      *   noun     What one entry of its item is, as the dialog counts them ('stock').
      *   draw     Where it draws what it shows from what it reads (drawnOf): fn(slot, readings,
-     *            settings, nowMs) → {slot, readings}.
+     *            nowMs) → {slot, readings}.
      * In the catalog's order (status-line-catalog.js ITEMS), which codes keeps.
      */
     var APPS = {
@@ -92,7 +93,7 @@
             lead: { label: 'Next', choices: tide.NEXT },
             shows: tide.SHOWS,
             // The next of either tide: the one that comes first (tide.js soonerOf).
-            draw: function (slot, readings, settings, nowMs) { return drawnSooner(slot, readings, nowMs); }
+            draw: drawnSooner
         },
         smartHome: {
             plugins: [{ uuid: smartHome.HUE, name: 'Hue', items: smartHome.HUE_ITEMS },
@@ -486,7 +487,7 @@
      */
     function everyDefault(uuid) {
         var app = appOfPlugin(uuid);
-        return app && app.every ? app.every : pluginValues.EVERY_DEFAULT;
+        return app ? app.every : pluginValues.EVERY_DEFAULT;
     }
 
     /**
@@ -497,7 +498,7 @@
      */
     function fixedEvery(uuid) {
         var app = appOfPlugin(uuid);
-        return app && app.updates === false && app.every ? app.every : null;
+        return app && app.updates === false ? app.every : null;
     }
 
     /**
@@ -513,7 +514,7 @@
         var fixed = fixedEvery(pluginSlots.pluginOf(value));
         var every = fixed || pluginSlots.everyFor(settings, slot, value);
         var app = every === undefined ? appOfPlugin(pluginSlots.pluginOf(value)) : null;
-        return app && app.every ? app.every : every;
+        return app ? app.every : every;
     }
 
     /**
@@ -539,13 +540,12 @@
      * @param {Object} slot What the slot shows (slotOf).
      * @param {Array<?Object>} readings What each of its reads (readsOf) shows now (plugin-values.js
      *   shownFrom), null for none.
-     * @param {?Object} settings Settings.
      * @param {number} nowMs The instant it is drawn at, in epoch ms.
      * @returns {{slot: Object, readings: Array<?Object>}}
      */
-    function drawnOf(slot, readings, settings, nowMs) {
+    function drawnOf(slot, readings, nowMs) {
         var app = appOf(slot.app);
-        return app && app.draw ? app.draw(slot, readings, settings, nowMs) : { slot: slot, readings: readings };
+        return app && app.draw ? app.draw(slot, readings, nowMs) : { slot: slot, readings: readings };
     }
 
     var api = {

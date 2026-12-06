@@ -3,14 +3,14 @@
 // of schema.js like plugin-value-schema.js. Each app slot is a Plugin value slot with its app fixed,
 // so its dialog keeps the Plugin value's Look and Icon rows (plugin-value-schema.js cardItems), on
 // the same settings of the slot, first (canvas round 40). Then a card of the app's own: its rows and
-// a Show row whose chips are the slot as the watch writes it (app-slots-page.js appCard). Then, for
-// an app WarnWeather reads on a schedule, its Updates, the app's plugin's (plugin-value-slots.js
-// EVERY_KEY; a page-only row that app-slots-page.js fills at every render). While the phone lists its
-// plugins without the app's, the app's card says where to get it, and the rest goes (when resolver
-// 'appSlotMissing'). An app whose dialog picks what the slot shows in two steps (app-slots.js APPS
-// lead: the Tide's Next, the Weather station's Reading, the Smart home's Show) has its lead row in
-// its card, before Show: a page-only row, which writes the slot's text and values. An app read
-// without an Updates card (APPS updates false: the Tide) has none.
+// a Show row whose chips are the slot as the watch writes it (app-slots-page.js appCard). Then its
+// Updates, the app's plugin's (plugin-value-slots.js EVERY_KEY; a page-only row that
+// app-slots-page.js fills at every render), unless the app's read is fixed (APPS updates false: the
+// Tide). While the phone lists its plugins without the app's, the app's card says where to get it,
+// and the rest goes (when resolver 'appSlotMissing'). An app whose dialog picks what the slot shows
+// in two steps (app-slots.js APPS lead: the Tide's Next, the Weather station's Reading, the Smart
+// home's Show) has its lead row in its card, before Show: a page-only row, which writes the slot's
+// text and values.
 //
 // One dialog for each app that each slot opens for itself (the engine's sheetArgs,
 // config-ui/lib/schema-walk.js), as the Plugin value's: '@' is the slot. Its words are the page's
@@ -24,8 +24,8 @@ var gates = require('../settings/schema-gates.js');
 var pluginValueSchema = require('./plugin-value-schema.js');
 
 /**
- * An app slot's dialog: Look and Icon, the app's card, and its Updates where WarnWeather reads its
- * app on a schedule (APPS every).
+ * An app slot's dialog: Look and Icon, the app's card, and its Updates, unless the app's read is
+ * fixed (APPS updates false: the Tide).
  * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf: a slot
  *   dialog's envelope (gated where the watch has slot dialogs).
  * @param {string} code The app slot's item code (status-line-catalog.js), e.g. 'stock'.
@@ -42,7 +42,7 @@ function appDialog(sheetOf, code) {
         [{type: 'subheader', text: item.label}],
         gates.alsoWhen(app.lead ? [leadRow(slot, app.lead)] : [], there),
         [{type: 'block', block: 'appSlotCard', blockArgs: slot}],
-        app.every && app.updates !== false ? gates.alsoWhen(updatesCard(slot, app.every), there) : []);
+        app.updates !== false ? gates.alsoWhen(updatesCard(slot, app.every), there) : []);
     var dialog = sheetOf(item.sheet, item.label, items, catalog.editSheet(code));
     dialog.sheetArgs = catalog.everySlotKey();
     return dialog;

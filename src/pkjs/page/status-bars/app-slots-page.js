@@ -358,7 +358,7 @@
             var like = Object.assign({}, slot, appSlots.build(app, { show: show.id, place: choice.place,
                 decimals: choice.decimals }));
             var readings = like.values.map(function (value) { return pvPage.readingOf(S, like, value, now); });
-            var drawn = appSlots.drawnOf(like, readings, S, now);
+            var drawn = appSlots.drawnOf(like, readings, now);
             var text = !waits && readings.every(Boolean) ? slotText(S, drawn.slot, drawn.readings, cap, now) : '';
             if (!text) { named += 1; }
             return { label: text || show.name, on: show.id === choice.show, pick: show.id };
@@ -706,7 +706,7 @@
                 S[keys.values] = pluginSlots.formatValues(start.values);
                 lookFor(S, slotKey, before, start.values[0] || null);
             }
-            if (app.every && app.updates !== false) {
+            if (app.updates !== false) {
                 S[slotKey + UPDATES_PART] = everyOf(S, app, appSlots.slotOf(S, slotKey));
             }
             if (app.lead) { S[slotKey + LEAD_PART] = appSlots.leadOf(app, appSlots.slotOf(S, slotKey)); }
