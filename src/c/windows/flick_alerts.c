@@ -24,9 +24,9 @@ uint32_t flick_alerts_shown(void) {
     return status_bar_flick_shown() | top_status_layer_flick_shown();
 }
 
-// Whether two flicks in a row dismiss a big alert (Flick to dismiss): on, unless the phone set its
-// bit in the extra On demand cells (status_threshold.h THRESH_OD_EXTRA_NO_DISMISS_BIT), which
-// persist keeps as it keeps the cells.
+// Whether two flicks in a row dismiss a big alert (Double flick to dismiss): on, unless the phone
+// set its bit in the extra On demand cells (status_threshold.h THRESH_OD_EXTRA_NO_DISMISS_BIT),
+// which persist keeps as it keeps the cells.
 static bool dismisses(void) {
     uint8_t extra[THRESH_OD_EXTRA_BYTES] = { 0 };
     persist_get_od_extra_cells(extra, sizeof(extra));
@@ -68,13 +68,13 @@ FlickRoute flick_alerts_route(uint32_t now_ms) {
     const uint32_t shown = route == FLICK_SWITCH ? flick_alerts_shown() : 0;
     const bool dismiss = shown != 0 && dismisses();
     // An echo, Double flick's first, or a flick that acts with no big alert on screen that it does
-    // something to (none, or with Flick to dismiss off none it shrinks): nothing to read, and the
-    // screen is the caller's.
+    // something to (none, or with Double flick to dismiss off none it shrinks): nothing to read,
+    // and the screen is the caller's.
     if (route == FLICK_NONE || (route == FLICK_SWITCH && !answers(shown, dismiss))) {
         return route;
     }
-    // The router read Flick to dismiss at the action (flick_act): settings that turned it off
-    // since leave the flick in a row nothing to dismiss, and the router starts afresh after it.
+    // The router read Double flick to dismiss at the action (flick_act): settings that turned it
+    // off since leave the flick in a row nothing to dismiss, and the router starts afresh after it.
     if (route == FLICK_DISMISS && !dismisses()) { return FLICK_NONE; }
     uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
     const size_t len = read_entries(blob);   // a dismissal's prune reads them too
@@ -84,7 +84,7 @@ FlickRoute flick_alerts_route(uint32_t now_ms) {
         alert_flick_apply(s, blob, len, (uint32_t) now, &s_flick_snap, ALERT_DISMISSED);
     } else {
         // The flick acts: the big alerts on screen decide between a shrink and a switch, and the
-        // next flick in a row dismisses them while Flick to dismiss is on.
+        // next flick in a row dismisses them while Double flick to dismiss is on.
         AlertFlickSnap *snap = &s_flick_snap;
         alert_flick_snap(s, blob, len, shown & ~(STATUS_ROW_FLICK_SHRINKS | STATUS_ROW_FLICK_RAIN
                                                  | STATUS_ROW_FLICK_RAIN_SHRINKS), snap);

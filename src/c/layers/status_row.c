@@ -164,7 +164,8 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
 #if defined(WW_ALERT_FLICK)
     // emery: the big alerts as a flick left them (alert_flick.h): a dismissed one is left out, so
     // its slot shows its own text or an entry that waited, and a shrunk one shows its icon alone.
-    // While Flick to dismiss is off (the extra cells, behind the blob) a dismissed one shows too.
+    // While Double flick to dismiss is off (the extra cells, behind the blob) a dismissed one shows
+    // too.
     const AlertFlickStore *flicked = alert_flick_live();
     const bool dismiss = status_threshold_flick_dismisses(s_thresh_scratch + THRESH_SETTINGS_BYTES);
     countdown_place(s_cd_blob, (size_t)s_cd_len, line_id, s_cd_now,
@@ -494,7 +495,7 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
 static size_t thresh_bytes_of(uint8_t line_id) {
 #if defined(WW_ALERT_FLICK)
     // emery: every bar reads the rain alert's After a flick behind the blob, wherever its On
-    // demand item sits, and Flick to dismiss for its countdowns (status_threshold.h).
+    // demand item sits, and Double flick to dismiss for its countdowns (status_threshold.h).
     (void)line_id;
     return THRESH_SCRATCH_BYTES;
 #elif defined(PBL_PLATFORM_EMERY)

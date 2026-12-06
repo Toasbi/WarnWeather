@@ -800,9 +800,9 @@ if (typeof require !== 'undefined') {
     // DEFAULTS (the Battery item's warn level and Look, the Moon phase's Show, Days and
     // tomorrow mark, and where each item shows: every bar's side lists, which its sheets' Shows on
     // grids write), the Bluetooth item's Show and vibration, the rain alert's window, look,
-    // Replaces the slot and After a flick, Flick to dismiss (the card's own switch), and each
-    // metric alert's Look, Days and tomorrow mark (the contract's ALERT_KINDS, the five the tab
-    // lists). The Status bars reset restores the side lists too: the same settings, shown on
+    // Replaces the slot and After a flick, Double flick to dismiss (the card's own switch), and
+    // each metric alert's Look, Days and tomorrow mark (the contract's ALERT_KINDS, the five the
+    // tab lists). The Status bars reset restores the side lists too: the same settings, shown on
     // both tabs. Deliberately untouched: the levels,
     // warn looks and colours (each sheet's Alert levels header has its own reset, which also
     // serves the slots' highlight), and Bold values (a Watchface setting).

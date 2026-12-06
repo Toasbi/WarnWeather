@@ -152,9 +152,9 @@ Deno.test("the countdown fields are accepted and kept", () => {
 });
 
 // The big alerts' After a flick (docs/adr/0012-big-alerts-answer-a-flick.md): the rain alert's and
-// the countdowns' choices, with ',off' after them while Flick to dismiss is off (the ADR's
+// the countdowns' choices, with ',off' after them while Double flick to dismiss is off (the ADR's
 // amendment of 2026-12-06), the app's own codes, kept as strings.
-Deno.test("the big alerts' After a flick fields are accepted and kept, Flick to dismiss's off too", () => {
+Deno.test("the big alerts' After a flick fields are accepted and kept, Double flick to dismiss's off too", () => {
   const flicks = { rainAlertFlick: "icon", countdownFlicks: "keep,icon" };
   assertEquals(storedSettings(flicks), flicks);
   const off = { rainAlertFlick: "icon,off", countdownFlicks: "keep,icon,off" };

@@ -73,14 +73,14 @@ bool alert_flick_empty(const AlertFlickStore *s);
 
 // What a flick left of countdown entry `e`'s alert: ALERT_FULL for no record and for an entry
 // that is no big alert (its After a flick none), and for a shrunk alert whose After a flick is
-// Keep now. A dismissed one reads ALERT_DISMISSED whatever Flick to dismiss says: its readers
-// below and the bars' read it as in full while that is off.
+// Keep now. A dismissed one reads ALERT_DISMISSED whatever Double flick to dismiss says: its
+// readers below and the bars' read it as in full while that is off.
 AlertState alert_flick_countdown(const AlertFlickStore *s, const CountdownEntry *e);
 
 // The entries of the `len` bytes at `blob` that a flick dismissed, while two flicks in a row
-// dismiss (`dismiss`, Flick to dismiss): bit i for entry i (the first 32), which countdown_place
-// leaves out. None while it is off: a dismissed alert shows again, as an Icon record shows in full
-// under Keep.
+// dismiss (`dismiss`, Double flick to dismiss): bit i for entry i (the first 32), which
+// countdown_place leaves out. None while it is off: a dismissed alert shows again, as an Icon
+// record shows in full under Keep.
 uint32_t alert_flick_skip(const AlertFlickStore *s, const uint8_t *blob, size_t len, bool dismiss);
 
 // Frees each countdown alert's record that no entry of `blob` that hasn't ended at `now` shows:
@@ -106,7 +106,7 @@ typedef struct {
 // The countdown alerts of `entries` (bit i for entry i of the `len` bytes at `blob`: the bars on
 // screen show it, layers/status_row.h status_row_flick_shown) into `out`, each once, and whether
 // a flick shrinks each: one set to Icon that isn't shrunk, a dismissed one that shows again too
-// (Flick to dismiss off). No rain alert, which the caller adds. Alerts past
+// (Double flick to dismiss off). No rain alert, which the caller adds. Alerts past
 // ALERT_FLICK_COUNTDOWNS are left out.
 void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len, uint32_t entries,
                       AlertFlickSnap *out);
@@ -124,7 +124,7 @@ void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint
 
 // What a flick left of the rain alert, while it is a big alert (its Text look): ICON only while
 // its After a flick is Icon (`icon`), and DISMISSED only while two flicks in a row dismiss
-// (`dismiss`, Flick to dismiss), else ALERT_FULL, as for a countdown.
+// (`dismiss`, Double flick to dismiss), else ALERT_FULL, as for a countdown.
 AlertState alert_flick_rain(const AlertFlickStore *s, bool icon, bool dismiss);
 
 // Follows the spell the rain state is for, as the rain countdown sees the rain at `now`: its

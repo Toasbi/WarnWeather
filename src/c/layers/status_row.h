@@ -66,7 +66,7 @@ bool status_row_counts_seconds(const StatusRow *row);
 // countdown entry i (countdown.h, the entries in the order the phone sends them), and the bits
 // below: whether a flick shrinks one of those countdowns, and the rain alert's. A flick shrinks a
 // big alert whose After a flick is Icon and that shows in full, which is all a flick does to one
-// while Flick to dismiss is off.
+// while Double flick to dismiss is off.
 #define STATUS_ROW_FLICK_SHRINKS (1u << 29)        // a countdown of those shows in full, its
                                                    // After a flick Icon
 #define STATUS_ROW_FLICK_RAIN (1u << 30)           // the rain alert, in its Text look

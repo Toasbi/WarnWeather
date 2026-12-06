@@ -152,8 +152,8 @@ static inline bool view_cycle_flickable(const uint32_t word[3]) {
 #if defined(WW_ALERT_FLICK)
 // emery: whether a flick does anything (main_window.c holds the tap service while it does): it
 // moves the cursor, or it does something to a big alert on a bar on screen (`answers`, windows/
-// flick_alerts.c flick_alerts_answer: shrinks one, or dismisses one while Flick to dismiss is
-// on), even on a face of one screen (flick_route below).
+// flick_alerts.c flick_alerts_answer: shrinks one, or dismisses one while Double flick to dismiss
+// is on), even on a face of one screen (flick_route below).
 static inline bool view_flick_wanted(const uint32_t word[3], bool answers) {
     return answers || view_cycle_flickable(word);
 }
@@ -220,9 +220,9 @@ static inline bool view_flick_accept(ViewFlickGate *gate, uint32_t now_ms, bool 
 // alerts that showed at that action until the next one. Under Keep the action switched the
 // screen, and the dismissing flick doesn't switch it back. A flick after a dismissal starts
 // afresh; with no big alert every flick is view_flick_accept's, which the router calls. With
-// Flick to dismiss off nothing dismisses: the action shrinks or switches as before, and every
-// flick after it is view_flick_accept's. Two steps, so the caller reads the big alerts on screen
-// only for a flick that acts: flick_route, then flick_act for its FLICK_SWITCH.
+// Double flick to dismiss off nothing dismisses: the action shrinks or switches as before, and
+// every flick after it is view_flick_accept's. Two steps, so the caller reads the big alerts on
+// screen only for a flick that acts: flick_route, then flick_act for its FLICK_SWITCH.
 typedef enum {
     FLICK_NONE = 0,      // swallowed: an echo, or Double flick's first
     FLICK_SWITCH = 1,    // to the next screen (view_flick_accept's true)
@@ -232,7 +232,7 @@ typedef enum {
 typedef struct {
     ViewFlickGate gate;   // view_flick_accept's, for every flick the router doesn't dismiss with
     bool big;             // the flick at gate.last_ms acted while a big alert showed, which the
-                          // next flick in a row dismisses (Flick to dismiss on)
+                          // next flick in a row dismisses (Double flick to dismiss on)
 } FlickRouter;
 // The flick at `now_ms`, before the big alerts on screen are read: FLICK_NONE for an echo or
 // Double flick's first, FLICK_DISMISS for the next flick in a row after an action with a big
@@ -253,8 +253,8 @@ static inline FlickRoute flick_route(FlickRouter *r, uint32_t now_ms, bool need_
 // The flick that acts (flick_route's FLICK_SWITCH) with the big alerts on screen: `big`, one shows
 // on a bar on screen; `shrink`, one of those is set to Icon and still shows in full. Both are
 // read at the action alone, so the next flick in a row goes by what showed then. `dismiss`: two
-// flicks in a row dismiss them (Flick to dismiss); off, the router keeps no big alert for the
-// next flick, which is view_flick_accept's.
+// flicks in a row dismiss them (Double flick to dismiss); off, the router keeps no big alert for
+// the next flick, which is view_flick_accept's.
 static inline FlickRoute flick_act(FlickRouter *r, bool big, bool shrink, bool dismiss) {
     r->big = big && dismiss;
     return shrink ? FLICK_SHRINK : FLICK_SWITCH;

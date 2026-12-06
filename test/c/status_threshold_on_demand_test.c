@@ -306,9 +306,10 @@ static void rain_flick_tests(void) {
     expect("flick.not_from_blob", extra_rain_flick_of(blob, extra), 0);
 }
 
-// emery: bit 6 of the first extra byte, the Battery item's, is Flick to dismiss off: set, no flick
-// dismisses a big alert. Clear (a phone that never sets it, or no cells stored, all zeros) leaves
-// it on. It and the bars' cells and the rain alert's After a flick never read each other's bits.
+// emery: bit 6 of the first extra byte, the Battery item's, is Double flick to dismiss off: set, no
+// flick dismisses a big alert. Clear (a phone that never sets it, or no cells stored, all zeros)
+// leaves it on. It and the bars' cells and the rain alert's After a flick never read each other's
+// bits.
 static void no_dismiss_tests(void) {
     uint8_t blob[THRESH_SETTINGS_BYTES];
     uint8_t extra[THRESH_OD_EXTRA_BYTES];

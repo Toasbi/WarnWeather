@@ -43,8 +43,8 @@ static int s_blob_reads;
 static uint32_t s_shown;   // what the bars on screen report (status_row_flick_shown)
 static time_t s_now;
 static Config s_config;
-// The extra On demand cells persist holds (CLAY_OD_EXTRA_UINT8), where Flick to dismiss rides;
-// s_extra_len 0 for none stored.
+// The extra On demand cells persist holds (CLAY_OD_EXTRA_UINT8), where Double flick to dismiss
+// rides; s_extra_len 0 for none stored.
 static uint8_t s_extra[THRESH_OD_EXTRA_BYTES];
 static size_t s_extra_len;
 
@@ -61,7 +61,7 @@ int persist_get_od_extra_cells(uint8_t *out, size_t cap) {
     return (int) n;
 }
 
-// Flick to dismiss, as the phone sends it: off sets its bit in the stored extra cells.
+// Double flick to dismiss, as the phone sends it: off sets its bit in the stored extra cells.
 static void set_dismiss(bool on) {
     memset(s_extra, 0, sizeof(s_extra));
     s_extra[OD_BATTERY] = on ? 0 : THRESH_OD_EXTRA_NO_DISMISS_BIT;
@@ -117,7 +117,8 @@ static void put(uint8_t flick, uint8_t icon, uint32_t from, uint32_t until) {
 }
 
 // A fresh start: an Icon alert in full on the bar on screen (entry 0, which a flick shrinks),
-// nothing recorded, and no extra cells stored: Flick to dismiss on, as before the phone sends it.
+// nothing recorded, and no extra cells stored: Double flick to dismiss on, as before the phone
+// sends it.
 static void reset(void) {
     s_blob_len = 0;
     put(COUNTDOWN_FLICK_ICON, 9, START - HOUR, START);
@@ -192,10 +193,10 @@ static void read_tests(void) {
     expect_calls("flush.none_saves", s_calls, "P");
 }
 
-// Flick to dismiss off (its bit in the extra cells): the flick that would switch screens still
-// shrinks the Icon alert in full, and the next flick in a row switches screens, dismissing nothing
-// and reading nothing. A Keep alert answers no flick: nothing to read, the screen the caller's.
-// Turned off between an action and the next flick in a row, it dismisses nothing either.
+// Double flick to dismiss off (its bit in the extra cells): the flick that would switch screens
+// still shrinks the Icon alert in full, and the next flick in a row switches screens, dismissing
+// nothing and reading nothing. A Keep alert answers no flick: nothing to read, the screen the
+// caller's. Turned off between an action and the next flick in a row, it dismisses nothing either.
 static void no_dismiss_tests(void) {
     reset();
     set_dismiss(false);
@@ -228,7 +229,7 @@ static void no_dismiss_tests(void) {
     expect("off.keep.in_row", flick_alerts_route(t), FLICK_SWITCH);
     expect("off.keep.reads_nothing", s_blob_reads - reads, 0);
     expect("off.keep.nothing_recorded", alert_flick_empty(alert_flick_live()), 1);
-    // The same with Flick to dismiss on: the second flick in a row dismisses it.
+    // The same with Double flick to dismiss on: the second flick in a row dismisses it.
     set_dismiss(true);
     t += LATE;
     expect("on.keep.route", flick_alerts_route(t), FLICK_SWITCH);
@@ -257,8 +258,8 @@ static void no_dismiss_tests(void) {
 }
 
 // Whether a flick does something to the big alerts on screen (flick_alerts_answer), which the
-// window holds the tap service for: with Flick to dismiss on, any big alert; off, one a flick
-// shrinks alone, so a face of one screen takes no flick for a Keep or a shrunk alert.
+// window holds the tap service for: with Double flick to dismiss on, any big alert; off, one a
+// flick shrinks alone, so a face of one screen takes no flick for a Keep or a shrunk alert.
 static void answer_tests(void) {
     reset();
     s_shown = 0;

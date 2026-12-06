@@ -117,8 +117,8 @@ static StatusIcon image_for(const StatusOnDemandCache *cache, uint8_t key) {
 
 #if defined(WW_ALERT_FLICK)
 // emery: the rain alert as a flick left it (appendix/alert_flick.h), while it is a big alert, its
-// Text look: left out (only while Flick to dismiss is on), or its icon alone, which gives its
-// side's slot back. What the row reports of it into s->rain_flick (STATUS_OD_FLICK_RAIN*).
+// Text look: left out (only while Double flick to dismiss is on), or its icon alone, which gives
+// its side's slot back. What the row reports of it into s->rain_flick (STATUS_OD_FLICK_RAIN*).
 static void flick_rain(StatusOnDemandState *s, const uint8_t blob[THRESH_SCRATCH_BYTES]) {
     if (!s->active[OD_RAIN] || s->rain_display != THRESH_RAIN_DISPLAY_TEXT) { return; }
     const bool icon = status_threshold_rain_flick_icon(blob);

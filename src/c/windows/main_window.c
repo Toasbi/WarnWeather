@@ -411,7 +411,7 @@ static void tap_handler(AccelAxisType axis, int32_t direction) {
 static void tap_follow_cycle(const uint32_t *words) {
 #if defined(WW_ALERT_FLICK)
     // emery: and while a flick does something to a big alert on screen (view_flick_wanted): it
-    // shrinks one, or dismisses one while Flick to dismiss is on (flick_alerts_answer).
+    // shrinks one, or dismisses one while Double flick to dismiss is on (flick_alerts_answer).
     const bool want = words && view_flick_wanted(words, flick_alerts_answer());
 #else
     const bool want = words && view_cycle_flickable(words);

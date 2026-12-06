@@ -663,12 +663,12 @@
 
   /**
    * Whether two flicks in a row (three with Double flick to switch) dismiss a big alert until its
-   * next one, the rain alert's and every countdown's alike: Flick to dismiss (alertFlickDismiss,
-   * the switch on the About alerts card, Pebble Time 2), on unless stored false, as before the
-   * switch was there (docs/adr/0012-big-alerts-answer-a-flick.md, the amendment of 2026-12-06).
-   * Off, a flick only shrinks a big alert whose After a flick is Icon. A toggle stores booleans;
-   * anything else reads as the default, as the extra cells pack it (status-wire.js
-   * buildExtraCells).
+   * next one, the rain alert's and every countdown's alike: Double flick to dismiss
+   * (alertFlickDismiss, the switch on the About alerts card, Pebble Time 2), on unless stored
+   * false, as before the switch was there (docs/adr/0012-big-alerts-answer-a-flick.md, the
+   * amendment of 2026-12-06). Off, a flick only shrinks a big alert whose After a flick is Icon. A
+   * toggle stores booleans; anything else reads as the default, as the extra cells pack it
+   * (status-wire.js buildExtraCells).
    * @param {Object} settings Clay settings blob
    * @returns {boolean} Flicks dismiss a big alert.
    */

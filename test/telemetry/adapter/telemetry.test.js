@@ -604,10 +604,10 @@ test('snapshot reports After a flick of the big alerts the watch is sent, on eme
     'in handler.ts');
 });
 
-// Flick to dismiss (the ADR's amendment of 2026-12-06) has no field of its own, which the header
-// has no room for: ',off' ends both After a flick fields while it is off. It changes something
-// only while the watch is sent a big alert, which one of them reports.
-test('snapshot reports Flick to dismiss off after the big alerts\' After a flick, and nowhere else', () => {
+// Double flick to dismiss (the ADR's amendment of 2026-12-06) has no field of its own, which the
+// header has no room for: ',off' ends both After a flick fields while it is off. It changes
+// something only while the watch is sent a big alert, which one of them reports.
+test('snapshot reports Double flick to dismiss off after the big alerts\' After a flick, and nowhere else', () => {
   const EMERY_WATCH = { platform: 'emery' };
   const OFF = { alertFlickDismiss: false };
   const snap = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH);
@@ -811,8 +811,8 @@ const HEAVIEST_SETTINGS = {
   // The weather alerts at their heaviest: every metric alert placed on a bar, every one
   // printing its value and looking ahead with a mark, and the rain alert in its Text look,
   // which reports its After a flick too (rainAlertFlick: longer than the Look's 'minutes' would
-  // be), with Flick to dismiss off, which adds ',off' to it and to countdownFlicks. (The alerts
-  // code is ten letters whatever they are; this sets every letter anyway.)
+  // be), with Double flick to dismiss off, which adds ',off' to it and to countdownFlicks. (The
+  // alerts code is ten letters whatever they are; this sets every letter anyway.)
   statusTopOnDemandRightItems: 'battery,rain,gust,uv,aqi,pollen,wind,moon',
   alertUvDisplay: 'value', alertWindDisplay: 'value', alertGustDisplay: 'value',
   alertAqiDisplay: 'value', alertPollenDisplay: 'value', rainAlertDisplay: 'text', rainAlertFlick: 'icon',
@@ -1492,8 +1492,8 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // there. The settings page's warnings, each kind's letter with its count after it, at their longest
 // (the page's 20 warnings, every kind among them: one character each), made it 4077 of 4096,
 // headroom 19. The Next event slot's going, its field with it (the owner, 6 Dec), made it 4056 of
-// 4096, headroom 40. Flick to dismiss off, ',off' after both big alerts' After a flick fields (a field
-// of its own would not have fit), made it 4064 of 4096, headroom 32.
+// 4096, headroom 40. Double flick to dismiss off, ',off' after both big alerts' After a flick
+// fields (a field of its own would not have fit), made it 4064 of 4096, headroom 32.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1561,7 +1561,7 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
     [countdownPlugins.KINDS.length - 1, false, 'both,text,icon', 'lastMinute,always', 'auto,schedule,always'],
     'every countdown but the Calendar reports, with every Look, both Show seconds that count and every Check when');
   assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick], ['keep,icon,off', 'icon,off'],
-    'and both After a flick, and the rain alert\'s, each with Flick to dismiss off after it');
+    'and both After a flick, and the rain alert\'s, each with Double flick to dismiss off after it');
   assert.equal(settings.sunSlotShows, 'twilight', 'the Sunrise/sunset slot reports its Shows, the longest');
   assert.equal(settings.warnings.length, WARNINGS_MAX,
     'the page\'s warnings at their longest: as many as it lists, one character each');

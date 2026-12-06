@@ -112,7 +112,7 @@ test('the rain alert\'s After a flick: bit 6 of the Rain item\'s extra byte, abo
     /cell = \(blob\[THRESH_SETTINGS_BYTES \+ item\] >> \(2 \* \(bar - THRESH_BAR_4\)\)\) & 3;/);
 });
 
-test('Flick to dismiss off: bit 6 of the Battery item\'s extra byte, above the bars\' cells, read on emery alone', () => {
+test('Double flick to dismiss off: bit 6 of the Battery item\'s extra byte, above the bars\' cells, read on emery alone', () => {
   assert.equal(statusWire.OD_EXTRA_NO_DISMISS_BIT, cDefine(thresholdH, 'THRESH_OD_EXTRA_NO_DISMISS_BIT'));
   assert.equal(statusWire.OD_EXTRA_NO_DISMISS_BIT, 1 << 6);
   assert.ok(statusWire.OD_EXTRA_NO_DISMISS_BIT >= 1 << (2 * VC.EXTRA_BARS.length), 'clear of bars 4 to 6\'s cells');

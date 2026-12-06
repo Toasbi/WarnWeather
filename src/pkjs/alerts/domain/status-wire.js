@@ -6,7 +6,7 @@
  *    thresholds (the watch levels those kinds itself), every kind's 2-bit bold cell,
  *    the rain alert's look, the On demand Battery item, each paired kind's warn look
  *    and the On demand cells;
- *  - bars 4 to 6's On demand cells, the rain alert's After a flick and Flick to dismiss
+ *  - bars 4 to 6's On demand cells, the rain alert's After a flick and Double flick to dismiss
  *    (CLAY_OD_EXTRA_UINT8, buildExtraCells; the Pebble Time 2's alone);
  *  - the weather kinds' levels (STATUS_LEVELS_UINT8, packWeatherLevels), with the Moon phase
  *    item's moon for the day in the word's spare bits, and the weather alerts' metric entries
@@ -235,7 +235,7 @@ function cellBytes(settings, env, bars) {
 // Text, the look in which it is a big alert (rainAlert's flick). The tuple goes to the Pebble Time 2 alone, the
 // one watch a flick shrinks or dismisses an alert on (docs/adr/0012-big-alerts-answer-a-flick.md).
 var OD_EXTRA_RAIN_FLICK_ICON_BIT = 0x40;
-// Bit 6 of the Battery item's byte, the first: Flick to dismiss is off (status_threshold.h
+// Bit 6 of the Battery item's byte, the first: Double flick to dismiss is off (status_threshold.h
 // THRESH_OD_EXTRA_NO_DISMISS_BIT; flickDismisses), so no flick dismisses a big alert. One switch
 // for every big alert, so it sits in no alert's own byte. Clear, two flicks in a row dismiss them,
 // as before the switch was there (docs/adr/0012-big-alerts-answer-a-flick.md, its amendment of
@@ -247,7 +247,7 @@ var OD_EXTRA_NO_DISMISS_BIT = 0x40;
  * bars 4 to 6's On demand cells, whose bits the blob's full cell bytes have no room for —
  * one byte per item, bar 4 at bits 0-1, bar 5 at 2-3, bar 6 at 4-5 — and the big alerts'
  * flick settings in bit 6 of two bytes: the Rain item's, the rain alert's After a flick
- * (OD_EXTRA_RAIN_FLICK_ICON_BIT), and the Battery item's, Flick to dismiss off
+ * (OD_EXTRA_RAIN_FLICK_ICON_BIT), and the Battery item's, Double flick to dismiss off
  * (OD_EXTRA_NO_DISMISS_BIT). Bit 6 of the other items' bytes and bit 7 of every byte 0. A bar
  * that is not made, or that no screen shows, is zeros (sideOf).
  * @param {Object} settings Clay settings blob

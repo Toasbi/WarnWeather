@@ -277,7 +277,7 @@ test('the rain alert\'s After a flick rides bit 6 of the Rain item\'s extra byte
     renderSignature(S, { platform: 'emery' }), 'it rides Clay: no fetch');
 });
 
-test('Flick to dismiss rides bit 6 of the Battery item\'s extra byte, set only while it is off', () => {
+test('Double flick to dismiss rides bit 6 of the Battery item\'s extra byte, set only while it is off', () => {
   const battery = OD.itemIndex('battery');
   const rain = OD.itemIndex('rain');
   const bit = statusWire.OD_EXTRA_NO_DISMISS_BIT;

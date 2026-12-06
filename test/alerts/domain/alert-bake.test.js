@@ -262,7 +262,7 @@ test('alertDays / alertNextDayMark: one reading each, with the defaults', () => 
   assert.equal(th.alertNextDayMark({ alertWindNextDayMark: 'gt' }, 'uv'), 'raquo');
 });
 
-test('flickDismisses: Flick to dismiss is on unless stored false, as before the switch', () => {
+test('flickDismisses: Double flick to dismiss is on unless stored false, as before the switch', () => {
   assert.equal(th.flickDismisses({ alertFlickDismiss: false }), false);
   [true, 'false', 0, null, undefined, 'off'].forEach(v =>
     assert.equal(th.flickDismisses({ alertFlickDismiss: v }), true, String(v)));

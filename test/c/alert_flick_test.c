@@ -30,20 +30,20 @@ typedef struct {
 } Flick;
 
 // The flick at `now_ms` through the router, as windows/flick_alerts.c routes it: the big alerts
-// on screen, `big` and `shrink`, are read only for a flick that acts, and so is Flick to dismiss
-// (`dismiss`).
+// on screen, `big` and `shrink`, are read only for a flick that acts, and so is Double flick to
+// dismiss (`dismiss`).
 static FlickRoute route_as(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big, bool shrink,
                            bool dismiss) {
     const FlickRoute first = flick_route(r, now_ms, need_pair);
     return first == FLICK_SWITCH ? flick_act(r, big, shrink, dismiss) : first;
 }
 
-// The flick as route_as routes it with Flick to dismiss on, as it is by default.
+// The flick as route_as routes it with Double flick to dismiss on, as it is by default.
 static FlickRoute route(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big, bool shrink) {
     return route_as(r, now_ms, need_pair, big, shrink, true);
 }
 
-// Runs `flicks` through a fresh router, the first at T0, with Flick to dismiss on or off
+// Runs `flicks` through a fresh router, the first at T0, with Double flick to dismiss on or off
 // (`dismiss`), and checks each route.
 static void run(const char *name, bool need_pair, bool dismiss, const Flick *flicks, int n) {
     FlickRouter r = {0};
@@ -60,7 +60,7 @@ static void run(const char *name, bool need_pair, bool dismiss, const Flick *fli
         const Flick f_[] = { __VA_ARGS__ }; \
         run(name, need_pair, true, f_, (int)(sizeof(f_) / sizeof(f_[0]))); \
     } while (0)
-// The same with Flick to dismiss off.
+// The same with Double flick to dismiss off.
 #define RUN_NO_DISMISS(name, need_pair, ...) do { \
         const Flick f_[] = { __VA_ARGS__ }; \
         run(name, need_pair, false, f_, (int)(sizeof(f_) / sizeof(f_[0]))); \
@@ -188,9 +188,9 @@ static void edge_tests(void) {
     expect("arm.keeps_none", r.big, false);
 }
 
-// Flick to dismiss off: no flick dismisses. The flick (Double flick's pair) that would switch
-// screens still shrinks the big alerts set to Icon that show in full, and every other flick is
-// view_flick_accept's, as with no big alert on screen: under Keep a big alert answers no flick.
+// Double flick to dismiss off: no flick dismisses. The flick (Double flick's pair) that would
+// switch screens still shrinks the big alerts set to Icon that show in full, and every other flick
+// is view_flick_accept's, as with no big alert on screen: under Keep a big alert answers no flick.
 static void no_dismiss_tests(void) {
     // Keep: every flick switches, in a row or not.
     RUN_NO_DISMISS("off.single.keep", false,
@@ -218,8 +218,8 @@ static void no_dismiss_tests(void) {
     // Off at the action and on by the next flick in a row: the action left nothing to dismiss.
     expect("off_then_on.switches", route(&r, T0 + IN_ROW, false, true, false), FLICK_SWITCH);
     // On at the action: the router routes the next flick in a row to a dismissal, as it reads
-    // Flick to dismiss at the action alone, like the alerts on screen; flick_alerts.c reads the
-    // switch again before it dismisses anything (flick_alerts_test.c on_then_off).
+    // Double flick to dismiss at the action alone, like the alerts on screen; flick_alerts.c reads
+    // the switch again before it dismisses anything (flick_alerts_test.c on_then_off).
     r = (FlickRouter){0};
     route(&r, T0, false, true, false);
     expect("on_then_off.dismisses", route_as(&r, T0 + IN_ROW, false, true, false, false),
@@ -236,7 +236,8 @@ static void wanted_tests(void) {
     const uint32_t two[3] = { pack(3, 1, 0, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
                               pack(3, 1, 2, STATUS_SRC_RADAR, STATUS_SRC_NONE), 0 };
     // `answers`: a flick does something to a big alert on screen (flick_alerts.c
-    // flick_alerts_answer, which flick_alerts_test.c checks with Flick to dismiss on and off).
+    // flick_alerts_answer, which flick_alerts_test.c checks with Double flick to dismiss on and
+    // off).
     expect("wanted.one_screen", view_flick_wanted(one, false), false);
     expect("wanted.one_screen_answers", view_flick_wanted(one, true), true);
     expect("wanted.two_screens", view_flick_wanted(two, false), true);
@@ -545,8 +546,8 @@ static void rain_store_tests(void) {
     expect("rain.garbage_unseen", alert_flick_rain_seen(&s, 100, false, 0, 0), 0);
 }
 
-// Flick to dismiss off: what a flick dismissed before shows again, read as in full, the way an Icon
-// record shows in full under Keep, while the record stays; a flick under Icon shrinks it.
+// Double flick to dismiss off: what a flick dismissed before shows again, read as in full, the way
+// an Icon record shows in full under Keep, while the record stays; a flick under Icon shrinks it.
 static void no_dismiss_store_tests(void) {
     AlertFlickStore s;
     memset(&s, 0, sizeof(s));
@@ -573,8 +574,8 @@ static void no_dismiss_store_tests(void) {
     alert_flick_apply(&s, blob, n, now, &again, ALERT_ICON);
     expect("off.shrunk", alert_flick_countdown(&s, &icon), ALERT_ICON);
     expect("off.shrunk_skips_none", (int)alert_flick_skip(&s, blob, n, true), 0x4);
-    // The rain alert: dismissed, it shows in full while Flick to dismiss is off, its icon where
-    // a flick shrank it.
+    // The rain alert: dismissed, it shows in full while Double flick to dismiss is off, its icon
+    // where a flick shrank it.
     memset(&s, 0, sizeof(s));
     flick_rain(&s, ALERT_DISMISSED, 100, 300, 600);
     expect("off.rain_shows", alert_flick_rain(&s, false, false), ALERT_FULL);

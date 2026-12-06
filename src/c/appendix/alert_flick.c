@@ -171,8 +171,8 @@ void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len,
             out->cd[k].name = name;
             out->n++;
         }
-        // Not shrunk: in full, or dismissed and shown again while Flick to dismiss is off (the bars
-        // place a dismissed one only then).
+        // Not shrunk: in full, or dismissed and shown again while Double flick to dismiss is off
+        // (the bars place a dismissed one only then).
         out->cd[k].shrinks = out->cd[k].shrinks
             || (flick == COUNTDOWN_FLICK_ICON && alert_flick_countdown(s, &e) != ALERT_ICON);
     }

@@ -2308,7 +2308,7 @@ test('resetOnDemand reverts the items\' settings and where each shows — not th
   assert.strictEqual(S.statusBoldAll, true, 'Bold values, a Watchface setting, untouched');
   assert.equal(S.uvSlotNextDayMark, 'star', 'the slot\'s own mark is the status card\'s');
   assert.equal(S.rainAlertDisplay, 'text', 'rain look back to the countdown text');
-  assert.strictEqual(S.alertFlickDismiss, true, 'Flick to dismiss, the card\'s own switch, back on');
+  assert.strictEqual(S.alertFlickDismiss, true, 'Double flick to dismiss, the card\'s own switch, back on');
   assert.equal(S.rainCountdownHorizon, '60', 'the rain window back to 60 min');
   assert.equal(S.batteryLowLevel, '10');
   assert.equal(S.batteryLowDisplay, 'icon');
