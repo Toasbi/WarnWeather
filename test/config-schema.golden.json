@@ -128,7 +128,7 @@
                 "messageKey": "statusBoldAll",
                 "label": "Bold values",
                 "defaultValue": false,
-                "hint": "All status bars and alerts show their values in bold.",
+                "hint": "All status bars, alerts, and the forecast graph's high and low show their values in bold.",
                 "showWhen": {
                   "env": "thresholds"
                 }

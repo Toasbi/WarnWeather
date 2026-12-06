@@ -34,11 +34,12 @@
 // 2 px gap (bottom_view.h BOTTOM_VIEW_LABEL_STRIP_MIN_W / _LABEL_GAP). The strip is the
 // forecast's own: the wider of the hi/lo labels plus TEMP_LABEL_PAD (forecast_layer.c
 // text_labels_refresh), in the graph label font: GOTHIC_24 with Larger graph fonts, else
-// GOTHIC_18 (bottom_view.c bottom_view_label_font). A health graph's step marks size the health
-// graph's strip alone (bottom_view.h). The hi/lo labels are taken as two digits, the common
-// case: 176 px with Larger graph fonts, 180 px without. With the numbers On graph or Off the
-// forecast claims no strip and spans the whole 200 px screen on every view (forecast_layer.c
-// forecast_update_proc).
+// GOTHIC_18, in its bold face while Bold values is on (bottom_view.c bottom_view_number_font,
+// forecast-axis.js numbersBold), whose digits are 1 px wider. A health graph's step marks size
+// the health graph's strip alone (bottom_view.h). The hi/lo labels are taken as two digits, the
+// common case: 176 px with Larger graph fonts, 180 px without; 174 px and 178 px in bold. With
+// the numbers On graph or Off the forecast claims no strip and spans the whole 200 px screen on
+// every view (forecast_layer.c forecast_update_proc).
 // What only the watch knows moves W a little: a one-digit, negative or three-digit temperature
 // moves the count by an hour or so (docs/adr/0004-forecast-span-is-the-data.md, "The long
 // option names the hours it shows").
@@ -74,8 +75,9 @@
     var LABEL_PAD = 2;
     // A digit's advance in the hi/lo labels' font (the digits are monospace), read from emery's
     // system fonts: GOTHIC_24 with Larger graph fonts, GOTHIC_18 without (forecast_span.h
-    // FORECAST_LABEL_ADVANCE(true)).
+    // FORECAST_LABEL_ADVANCE(true)); and in its bold face, with Bold values.
     var DIGIT_W = { large: 9, small: 7 };
+    var DIGIT_W_BOLD = { large: 10, small: 8 };
     var LABEL_DIGITS = 2;
     // forecast_span.h's long class: a whole px pitch held to FORECAST_SPAN_LONG_PITCH_MIN..MAX,
     // 1 px pads from FORECAST_SPAN_LONG_PAD_FROM.
@@ -198,13 +200,16 @@
 
     /**
      * The forecast plot's width. On axis: the layer less the forecast's own label strip, a
-     * two-digit hi/lo label in the graph label font. On graph or Off: the whole screen.
-     * @param {?Object} settings Clay settings (reads forecastAxisNumbers and largeGraphFont).
+     * two-digit hi/lo label in the graph label font, bold with Bold values. On graph or Off: the
+     * whole screen.
+     * @param {?Object} settings Clay settings (reads forecastAxisNumbers, largeGraphFont and
+     *   statusBoldAll).
      * @returns {number} Plot width in px.
      */
     function plotWidth(settings) {
         if (forecastAxis.numbers(settings) !== forecastAxis.AXIS) { return SCREEN_W; }
-        var digit = (settings || {}).largeGraphFont ? DIGIT_W.large : DIGIT_W.small;
+        var face = forecastAxis.numbersBold(settings) ? DIGIT_W_BOLD : DIGIT_W;
+        var digit = (settings || {}).largeGraphFont ? face.large : face.small;
         return LAYER_W - Math.max(STRIP_MIN_W, LABEL_DIGITS * digit + LABEL_PAD) - STRIP_GAP;
     }
 
@@ -253,6 +258,7 @@
         STRIP_GAP: STRIP_GAP,
         LABEL_PAD: LABEL_PAD,
         DIGIT_W: DIGIT_W,
+        DIGIT_W_BOLD: DIGIT_W_BOLD,
         PITCH_MIN: PITCH_MIN,
         PITCH_MAX: PITCH_MAX,
         PAD_FROM: PAD_FROM,

@@ -3116,7 +3116,8 @@ test('Bold values is one switch, the last row of Watchface › Screens, and no s
   assert.deepEqual(screens.items.map((it) => it.block || it.messageKey), ['screensCard', 'statusBoldAll'],
     'the screens\' list, then the switch');
   assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold values',
-    defaultValue: false, hint: 'All status bars and alerts show their values in bold.',
+    defaultValue: false,
+    hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
     showWhen: { env: 'thresholds' } });
   assert.equal(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader').length, 1,
     'one row on the page is labelled Bold: Bold values');

@@ -618,10 +618,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // least, then BOTTOM_VIEW_LABEL_GAP to the plot), from the screen's edge or emery's pad.
         var watch = (opts && opts.watch) || null;
         var labelCh = watch && watch.large ? 24 : 18;
+        // Bold values (forecast-axis.js numbersBold): the watch prints the hi/lo numbers in the
+        // label font's bold face, and sizes the strip by them (bottom_view.c
+        // bottom_view_number_size).
+        var labelBold = Boolean(watch) && forecastAxis.numbersBold(state, env);
         var stripW = 0;
         if (watch && axisOn) {
-            stripW = Math.max(15, Math.max(WT.width(labelCh, false, String(tLabelMax)),
-                WT.width(labelCh, false, String(tLabelMin))) + 2);
+            stripW = Math.max(15, Math.max(WT.width(labelCh, labelBold, String(tLabelMax)),
+                WT.width(labelCh, labelBold, String(tLabelMin))) + 2);
         }
         var PX0 = !axisOn ? PX0_NO_AXIS : watch ? (watch.pad + stripW + 2) * watch.u : PX0_AXIS;
         var PX1 = watch ? FRAME_W : 197, PT = watch ? 0 : 4, PB = AXIS_Y - stripeBand;
@@ -1165,8 +1169,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             // A screen picture's band (opts.watch) prints them as the watch does: the bare number
             // in its label font, its width the glyphs' advances.
             var hiText = tLabelMax + (watch ? '' : '°'), loText = tLabelMin + (watch ? '' : '°');
-            var wHi = watch ? WT.width(labelCh, false, hiText) * watch.u : hiText.length * NUMBER_CHAR_W;
-            var wLo = watch ? WT.width(labelCh, false, loText) * watch.u : loText.length * NUMBER_CHAR_W;
+            var wHi = watch ? WT.width(labelCh, labelBold, hiText) * watch.u : hiText.length * NUMBER_CHAR_W;
+            var wLo = watch ? WT.width(labelCh, labelBold, loText) * watch.u : loText.length * NUMBER_CHAR_W;
             var ring = watch ? watch.u : CURVE_INSET_PREV / WATCH_INSET_PX;   // the outline's, one watch px
             /**
              * One number centred on its point, under (the hi one) or over its line.
@@ -1193,9 +1197,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 if (watch) {
                     var u = watch.u, x = Math.round(b.x / u), top = Math.round(b.base / u) - labelCh;
                     return '<g transform="scale(' + u + ')">'
-                        + WT.line(labelCh, false, x, top, ink.bg, t, 'stroke="' + ink.bg
+                        + WT.line(labelCh, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
                             + '" stroke-width="2" stroke-linejoin="round"')
-                        + WT.line(labelCh, false, x, top, ink.fg, t) + '</g>';
+                        + WT.line(labelCh, labelBold, x, top, ink.fg, t) + '</g>';
                 }
                 var under = '<text x="' + b.x + '" y="' + b.base + '" font-size="8" fill="' + ink.bg + '" stroke="' + ink.bg
                     + '" stroke-width="2" stroke-linejoin="round" font-family="sans-serif" font-weight="600" text-anchor="start">'
@@ -1405,9 +1409,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 : alignLabels((hiTop + labelCh) * u, (loTop + labelCh) * u, yT(tLabelMax), yT(tLabelMin),
                     topBand ? -Infinity : MT + curveInsetPrev, PB - curveInsetPrev, labelScale);
             e += '<g transform="scale(' + u + ')">'
-                + WT.inBox(labelCh, false, { x: watch.pad, y: Math.round(bases.hi / u) - labelCh, w: stripW },
+                + WT.inBox(labelCh, labelBold, { x: watch.pad, y: Math.round(bases.hi / u) - labelCh, w: stripW },
                     'right', ink.fg, String(tLabelMax))
-                + WT.inBox(labelCh, false, { x: watch.pad, y: Math.round(bases.lo / u) - labelCh, w: stripW },
+                + WT.inBox(labelCh, labelBold, { x: watch.pad, y: Math.round(bases.lo / u) - labelCh, w: stripW },
                     'right', ink.fg, String(tLabelMin))
                 + '</g>';
         } else if (axisOn) {
