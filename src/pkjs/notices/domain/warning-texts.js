@@ -337,11 +337,12 @@
     }
 
     /**
-     * A value kept from 3.4.1 keeps no plugin name (status-slots.js oldValueOf): one of the
-     * Calendar is named as its countdown names it.
+     * A value kept from 3.4.1 keeps no plugin name (status-slots.js oldValueOf): one of a plugin
+     * a countdown kind reads (the Calendar's, the Flights', ...) is named as that countdown is
+     * named on the settings page.
      * @param {*} source A value's plugin's uuid.
      * @returns {string} The name of the countdown kind that reads that plugin
-     *   (countdown-plugins.js kindOfPlugin: 'Calendar'); '' where none does.
+     *   (countdown-plugins.js kindOfPlugin: 'Calendar', 'Flights'); '' where none does.
      */
     function countdownPluginName(source) {
         var kind = countdownPlugins.kindOfPlugin(source);
