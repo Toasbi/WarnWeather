@@ -1,0 +1,319 @@
+// src/pkjs/forecast-graphs/domain/temp-grid.js — ES5. Grid lines (emery only;
+// docs/adr/0013-grid-lines-ride-the-graph-style.md): the forecast graph's temperature lines and
+// their numbers, the settings page's mirror of the watch's rules in src/c/appendix/temp_grid.h
+// (its comment states them: THE SCALE, THE LINES, THE NUMBERS). Every function here is that
+// header's function of the same name, in the same integer arithmetic, so the preview draws
+// exactly the lines and numbers the watch does; scripts/check-temp-grid-lockstep.js holds the
+// two together over test/c/temp_grid_dump.c's results, and test/forecast-graphs/domain/
+// temp-grid.test.js pins the mirror's own cases.
+//
+// A plot's scale puts temperature t (in the display unit) on screen row
+//     y(t) = y0 - floor((p * t + q) / r)
+// built by scale() from the curve's fit and its band (TEMP_MIN / TEMP_MAX). lines() gives the
+// lines a plot shows, in the numbers' order (0, the solid lines, the dotted ones, each group
+// nearest 0 first); numbers() sets each line's number's first ink row (null: none); xs() the
+// numbers' columns; givesWay() whether a number gives way to the high's or the low's ink.
+//
+// Every product stays inside 2^31 (the header's bounds), so plain numbers hold them exactly.
+//
+// Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated
+// <script> in the settings-page webview (window.TempGrid), which has no require().
+(function () {
+    var STEP_C = 5;          // a dotted line every 5 °C
+    var STEP_F = 10;         // or 10 °F
+    var SOLID_C = 20;        // a solid line at every multiple of 20 °C (0 among them)
+    var SOLID_F = 40;        // or 40 °F
+    var MIN_GAP = 8;         // rows between two shown lines, else the step doubles
+    var ROW_TOP = 2;         // the first row a line shows on: the plot's top + 2
+    var ROW_BASE = 3;        // the last: the zero row - 3
+    var INK_H = 11;          // Gothic 18's digit ink
+    var INK_TOP = 7;         // its box top to its ink
+    var NUM_GAP = 6;         // clear rows between two numbers' ink
+    var EVERY_MAX = 4;       // every fourth line's number at the most
+    var EDGE = 2;            // a number's columns in from the plot's edge
+    var GIVE_SIDE = 2;       // columns a number keeps from the high's or low's ink
+    var GIVE_OVER = 3;       // rows it keeps over or under it
+    var MAX_LINES = 32;      // the most lines a plot shows (emery's tallest: 29)
+    var F_MIN = -150;        // the band's bounds, °F
+    var F_MAX = 200;
+    var T_LIMIT = 999;       // the values a line can name
+    var INT16_MAX = 32767;   // TempGridSet.dy with one line or none
+
+    // Where the numbers stand (graph_style.h GS_GRID_VALUES_*).
+    var SIDE = { LEFT: 0, RIGHT: 1, BOTH: 2, OFF: 3 };
+
+    /**
+     * a / b rounded down (temp_grid_floor_div).
+     * @param {number} a An integer.
+     * @param {number} b A positive integer.
+     * @returns {number}
+     */
+    function floorDiv(a, b) {
+        var m = ((a % b) + b) % b;
+        return (a - m) / b;
+    }
+
+    /**
+     * a / b rounded up (temp_grid_ceil_div).
+     * @param {number} a An integer.
+     * @param {number} b A positive integer.
+     * @returns {number}
+     */
+    function ceilDiv(a, b) {
+        return -floorDiv(-a, b);
+    }
+
+    /**
+     * The scale of a plot whose zero row is screen row zeroY (temp_grid_scale): the curve's fit
+     * (off, d, span: temp_axis_pad.h TempAxisFit) and its band, bytes gLo and gHi being tMinF
+     * and tMaxF °F.
+     * @param {number} zeroY The plot's zero row.
+     * @param {number} off The fit's offset.
+     * @param {number} d The fit's rows between the band's ends.
+     * @param {number} span The fit's bytes between them.
+     * @param {number} gLo The byte TEMP_MIN stands on.
+     * @param {number} gHi The byte TEMP_MAX stands on.
+     * @param {number} tMinF TEMP_MIN, whole °F.
+     * @param {number} tMaxF TEMP_MAX, whole °F.
+     * @param {boolean} celsius Values in °C.
+     * @returns {?{p: number, q: number, r: number, y0: number}} null where the scale has no
+     *     slope or the band lies outside the bounds: no lines.
+     */
+    function scale(zeroY, off, d, span, gLo, gHi, tMinF, tMaxF, celsius) {
+        var g = gHi - gLo, t = tMaxF - tMinF;
+        if (g <= 0 || t <= 0 || d <= 0 || span <= 0 || gLo < 0 || gHi > 255
+                || tMinF < F_MIN || tMaxF > F_MAX) {
+            return null;
+        }
+        var den = celsius ? 5 : 1, m = celsius ? 9 : 1;
+        var c0 = celsius ? 160 - 5 * tMinF : -tMinF;
+        return { p: g * d * m, q: (gLo * den * t + c0 * g) * d, r: den * t * span,
+            y0: zeroY - off };
+    }
+
+    /**
+     * Temperature t's screen row (temp_grid_row).
+     * @param {{p: number, q: number, r: number, y0: number}} s The scale.
+     * @param {number} t A whole temperature in the display unit.
+     * @returns {number}
+     */
+    function row(s, t) {
+        return s.y0 - floorDiv(s.p * t + s.q, s.r);
+    }
+
+    /**
+     * The lowest temperature whose row is y or above (temp_grid_value_from).
+     * @param {{p: number, q: number, r: number, y0: number}} s The scale.
+     * @param {number} y A screen row.
+     * @returns {number}
+     */
+    function valueFrom(s, y) {
+        return ceilDiv((s.y0 - y) * s.r - s.q, s.p);
+    }
+
+    /**
+     * The highest temperature whose row is y or below (temp_grid_value_to).
+     * @param {{p: number, q: number, r: number, y0: number}} s The scale.
+     * @param {number} y A screen row.
+     * @returns {number}
+     */
+    function valueTo(s, y) {
+        return floorDiv((s.y0 - y + 1) * s.r - 1 - s.q, s.p);
+    }
+
+    /**
+     * Whether line a comes before line b in the numbers' order (temp_grid_before).
+     * @param {{t: number, solid: boolean}} a A line.
+     * @param {{t: number, solid: boolean}} b Another.
+     * @returns {boolean}
+     */
+    function before(a, b) {
+        if ((a.t === 0) !== (b.t === 0)) { return a.t === 0; }
+        if (a.solid !== b.solid) { return a.solid; }
+        var aa = Math.abs(a.t), ab = Math.abs(b.t);
+        return aa !== ab ? aa < ab : a.t < b.t;
+    }
+
+    /**
+     * The lines on scale s in a plot from row top to its zero row base, in the numbers' order,
+     * their numbers not yet placed (temp_grid_lines).
+     * @param {{p: number, q: number, r: number, y0: number}} s The scale.
+     * @param {number} top The plot's top row.
+     * @param {number} base Its zero row.
+     * @param {boolean} celsius Values in °C.
+     * @returns {{n: number, step: number, dy: number, lines: !Array<{t: number, y: number,
+     *     ink: ?number, solid: boolean}>}} How many, their step, the smallest rows between two
+     *     a step apart (32767 for one or none), and the lines.
+     */
+    function lines(s, top, base, celsius) {
+        var set = { n: 0, step: celsius ? STEP_C : STEP_F, dy: INT16_MAX, lines: [] };
+        var solid = celsius ? SOLID_C : SOLID_F;
+        var yTop = top + ROW_TOP, yBase = base - ROW_BASE;
+        if (yTop > yBase) { return set; }
+        var lo = valueFrom(s, yBase), hi = valueTo(s, yTop);
+        if (lo < -T_LIMIT) { lo = -T_LIMIT; }
+        if (hi > T_LIMIT) { hi = T_LIMIT; }
+        if (lo > hi) { return set; }
+        var k0, k1, k;
+        for (;; set.step *= 2) {
+            k0 = ceilDiv(lo, set.step);
+            k1 = floorDiv(hi, set.step);
+            if (k1 - k0 < 1) { break; }
+            if ((k1 - k0) * MIN_GAP > yBase - yTop) { continue; }
+            var apart = true, prev = row(s, k0 * set.step);
+            for (k = k0; apart && k < k1; k += 1) {
+                var y = row(s, (k + 1) * set.step);
+                apart = prev - y >= MIN_GAP;
+                prev = y;
+            }
+            if (apart) { break; }
+        }
+        var out = set.lines;
+        for (k = k0; k <= k1 && set.n < MAX_LINES; k += 1) {
+            var t = k * set.step;
+            var l = { t: t, y: row(s, t), ink: null, solid: t % solid === 0 };
+            if (set.n > 0) {
+                var dy = out[set.n - 1].y - l.y;
+                if (dy < set.dy) { set.dy = dy; }
+            }
+            var i = set.n;
+            set.n += 1;
+            for (; i > 0 && before(l, out[i - 1]); i -= 1) { out[i] = out[i - 1]; }
+            out[i] = l;
+        }
+        return set;
+    }
+
+    /**
+     * The numbers' rhythm (temp_grid_every): 1, 2 or 4.
+     * @param {number} dy The smallest rows between two lines a step apart.
+     * @returns {number}
+     */
+    function every(dy) {
+        var e = 1;
+        while (e < EVERY_MAX && e * dy < INK_H + NUM_GAP) { e *= 2; }
+        return e;
+    }
+
+    /**
+     * The line the rhythm counts from (temp_grid_from): 0 if it shows, else the first solid
+     * line, else the lowest.
+     * @param {!Array<{t: number, solid: boolean}>} ls The lines in the numbers' order (one or more).
+     * @returns {number}
+     */
+    function from(ls) {
+        var lowest = ls[0].t;
+        for (var i = 0; i < ls.length; i += 1) {
+            if (ls[i].solid) { return ls[i].t; }
+            if (ls[i].t < lowest) { lowest = ls[i].t; }
+        }
+        return lowest;
+    }
+
+    /**
+     * Each line's number (temp_grid_numbers): sets each line's ink, its first ink row or null.
+     * @param {{n: number, step: number, dy: number, lines: !Array<Object>}} set lines()'s.
+     * @param {number} top The plot's top row.
+     * @param {number} base Its zero row.
+     * @returns {number} How many lines have a number.
+     */
+    function numbers(set, top, base) {
+        if (set.n <= 0) { return 0; }
+        var ls = set.lines, e = every(set.dy), f = from(ls), placed = 0;
+        for (var i = 0; i < set.n; i += 1) {
+            var l = ls[i];
+            l.ink = null;
+            // Exact: every line's value is a multiple of the step, `f` among them.
+            if (((l.t - f) / set.step) % e !== 0) { continue; }
+            var ink = l.y - (INK_H - 1) / 2;
+            if (ink < top || ink + INK_H > base) { continue; }
+            var near = false;
+            for (var j = 0; j < i && !near; j += 1) {
+                near = ls[j].ink !== null && Math.abs(ls[j].ink - ink) < INK_H + NUM_GAP;
+            }
+            if (near) { continue; }
+            l.ink = ink;
+            placed += 1;
+        }
+        return placed;
+    }
+
+    /**
+     * A number's first column at each place side names (temp_grid_xs).
+     * @param {number} side SIDE.LEFT, RIGHT, BOTH or OFF.
+     * @param {number} x0 The plot's left column.
+     * @param {number} x1 Its right end (exclusive).
+     * @param {number} w The number's width.
+     * @returns {!Array<number>}
+     */
+    function xs(side, x0, x1, w) {
+        var out = [];
+        if (side === SIDE.LEFT || side === SIDE.BOTH) { out.push(x0 + EDGE); }
+        if (side === SIDE.RIGHT || side === SIDE.BOTH) { out.push(x1 - EDGE - w); }
+        return out;
+    }
+
+    /**
+     * Whether a number gives way to one of the high's and low's ink boxes (temp_grid_gives_way).
+     * @param {number} x Its first column.
+     * @param {number} w Its width.
+     * @param {number} inkTop Its first ink row.
+     * @param {!Array<{x0: number, x1: number, inkTop: number, inkH: number}>} boxes The ink
+     *     boxes: columns [x0, x1), rows inkTop .. inkTop + inkH - 1.
+     * @returns {boolean}
+     */
+    function givesWay(x, w, inkTop, boxes) {
+        for (var i = 0; i < boxes.length; i += 1) {
+            var b = boxes[i];
+            if (x - GIVE_SIDE < b.x1 && x + w + GIVE_SIDE > b.x0
+                    && inkTop - GIVE_OVER < b.inkTop + b.inkH
+                    && inkTop + INK_H + GIVE_OVER > b.inkTop) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    var api = {
+        STEP_C: STEP_C,
+        STEP_F: STEP_F,
+        SOLID_C: SOLID_C,
+        SOLID_F: SOLID_F,
+        MIN_GAP: MIN_GAP,
+        ROW_TOP: ROW_TOP,
+        ROW_BASE: ROW_BASE,
+        INK_H: INK_H,
+        INK_TOP: INK_TOP,
+        NUM_GAP: NUM_GAP,
+        EVERY_MAX: EVERY_MAX,
+        EDGE: EDGE,
+        GIVE_SIDE: GIVE_SIDE,
+        GIVE_OVER: GIVE_OVER,
+        MAX_LINES: MAX_LINES,
+        F_MIN: F_MIN,
+        F_MAX: F_MAX,
+        T_LIMIT: T_LIMIT,
+        SIDE: SIDE,
+        floorDiv: floorDiv,
+        ceilDiv: ceilDiv,
+        scale: scale,
+        row: row,
+        valueFrom: valueFrom,
+        valueTo: valueTo,
+        before: before,
+        lines: lines,
+        every: every,
+        from: from,
+        numbers: numbers,
+        xs: xs,
+        givesWay: givesWay
+    };
+
+    // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/forecast-axis.js.
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = api;
+    }
+    if (typeof window !== 'undefined') {
+        window.TempGrid = api;
+    }
+})();
