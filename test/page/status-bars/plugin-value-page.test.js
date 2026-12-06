@@ -22,7 +22,7 @@ const { sample, barSlots } = require('../../../src/pkjs/page/status-bars/preview
 const pluginReads = require('../../../src/pkjs/status-bars/domain/plugin-reads.js');
 const { pluginValuePick } = require('../../helpers/status-slots.js');
 const { inOrder } = require('../../helpers/page-rows.js');
-const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat } =
+const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat, MAX_POSITION } =
   require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { reading } = require('../../helpers/plugin-host.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
@@ -1144,6 +1144,23 @@ test('a value\'s screen: Refresh reads the item anew; a read that fails says why
   await answered();
   assert.equal(page.screenModel(S, page.valueAt(S, MID + '/1'), NOW).read.text,
     'Stocks didn\'t respond. Wait a moment, and then tap Refresh.');
+});
+
+// The phone side sends no more entries than a value has places for (plugin-value-list.js
+// MAX_INSTANCES), and the page keeps no more of an answer all the same (readItem): its read line
+// counts the places it lists.
+test('a read of more stocks than a value has places for: MAX_POSITION places, and the read line counts them', async (t) => {
+  clock(t, NOW);
+  userData(t, { plugins: LISTED });
+  phoneLine(t, () => ({ at: NOW, instances: Array.from({ length: MAX_POSITION + 1 }, (_, i) => ({ id: 'S' + (i + 1),
+    name: 'Stock ' + (i + 1), values: { price: reading({ short: '$' + (i + 1) }) } })) }));
+  const S = onValues([PRICE]);
+  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
+  await answered();
+  const model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
+  assert.equal(model.places.length, MAX_POSITION);
+  assert.equal(model.read.text, MAX_POSITION + ' stocks, updated just now', 'not the ' + (MAX_POSITION + 1)
+    + ' the answer brought');
 });
 
 test('the 1st place reads the first entry that brings the value, as the phone does: a station\'s CO₂ indoors', async (t) => {
