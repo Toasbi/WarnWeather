@@ -41,18 +41,8 @@ function cDefine(name) {
   return Number(m[1]);
 }
 
-/**
- * Whether graph_style.h has a #define.
- * @param {string} name The macro.
- * @returns {boolean}
- */
-function cHas(name) {
-  return new RegExp('#define\\s+' + name + '\\b').test(HEADER);
-}
-
-// The grid byte (ADR 0013) and the palette after it: the phone's layout. The watch's half
-// (graph_style.h GS_GRID) is built beside this one; the layout test holds the two equal once
-// the header has it.
+// The grid byte (ADR 0013) and the palette after it: the phone's layout, which the layout test
+// holds equal to graph_style.h's GS_GRID and GS_PALETTE.
 const GS = {
   HOURS: cDefine('GS_HOURS'), FLAGS: cDefine('GS_FLAGS'), SCALE: cDefine('GS_SCALE'),
   MAP: cDefine('GS_MAP'), INSETS: cDefine('GS_INSETS'), LINE_STYLE: cDefine('GS_LINE_STYLE'),
@@ -89,13 +79,8 @@ test('the record layout is graph_style.h\'s', () => {
   assert.deepEqual([GS.HOURS, GS.FLAGS, GS.SCALE, GS.MAP, GS.INSETS, GS.LINE_STYLE, GS.GRID, GS.PALETTE],
     [0, 1, 2, 3, 7, 12, 26, 27]);
   assert.equal(GS.LINE_STYLE + cDefine('GS_LINE_STYLE_BYTES'), GS.GRID, 'the grid byte after the line styling');
-  if (cHas('GS_GRID')) {
-    assert.equal(cDefine('GS_GRID'), GS.GRID);
-    assert.equal(cDefine('GS_PALETTE'), GS.PALETTE);
-  } else {
-    // The header before its grid byte: the palette where the grid byte now stands.
-    assert.equal(cDefine('GS_PALETTE'), GS.GRID);
-  }
+  assert.equal(cDefine('GS_GRID'), GS.GRID);
+  assert.equal(cDefine('GS_PALETTE'), GS.PALETTE);
   assert.equal(cDefine('GS_MAP_BYTES'), 4);
   assert.equal(cDefine('GS_LINE_STYLE_BYTES'), graphWire.buildLineStyleBytes({}, EMERY).length);
   assert.equal(cDefine('GS_INSETS') + graphWire.buildCurveInsetBytes({}).length, GS.LINE_STYLE);
