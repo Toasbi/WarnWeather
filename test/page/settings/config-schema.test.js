@@ -2345,8 +2345,6 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
     labelFrom: { resolver: 'alertFlickDismissLabel' }, defaultValue: true,
     hint: 'Dismisses a countdown or the rain alert until its next one.', showWhen: { env: 'alertFlick' } },
   'Double flick to dismiss, a switch');
-  assert.equal(sec.items[0].defaultValue,
-    require('../../../src/pkjs/alerts/domain/status-thresholds.js').flickDismisses(null), 'the default is the contract\'s');
   assert.deepEqual(sec.items[1], { type: 'button', style: 'link', action: 'resetOnDemand',
     label: 'Reset alert settings to defaults' }, 'the reset, a link row');
   assert.equal(sec.items.length, 3);

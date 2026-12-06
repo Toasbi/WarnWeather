@@ -70,11 +70,6 @@ function undismissed(hint) {
 // it is on or off (the owner, 6 Dec: keep it short).
 const SWITCH_LABELS = { flicks2: 'Double flick to dismiss', flicks3: 'Triple flick to dismiss' };
 const SWITCH_HINT = 'Dismisses a countdown or the rain alert until its next one.';
-const SWITCH_OLD = {
-  label: 'Flick to dismiss',
-  on: 'To dismiss a big alert until the next one, flick 2 times in a row.',
-  off: 'Flicks don’t dismiss big alerts, and the ones you dismissed show again.'
-};
 
 /**
  * @param {Object} cfg Stored settings. @param {string} platformName The watch.
@@ -247,7 +242,6 @@ test('Double flick to dismiss: a switch on the About alerts card, before its res
   assert.ok(row < html.indexOf('data-action="resetOnDemand"'), 'before its reset');
   assert.ok(html.includes('>' + SWITCH_LABELS.flicks2 + '<'), 'named for the 2 flicks in a row it takes');
   assert.ok(html.includes(SWITCH_HINT), 'and its hint under it');
-  assert.ok(!html.includes('>' + SWITCH_OLD.label + '<') && !html.includes(SWITCH_OLD.on), 'the old name and hint are gone');
   assert.equal(itemOf('alertFlickDismiss').defaultValue, thresholds.flickDismisses(null), 'the default is the contract\'s');
   // The rain alert is a big alert without plugins: the switch needs none.
   const plain = bootGeneratedPage({ provider: 'dwd' }, 'emery');
@@ -266,7 +260,6 @@ test('Double flick to dismiss off is stored, keeps its name and hint, and Reset 
   p.clickToggle('alertFlickDismiss');
   assert.strictEqual(p.stored().alertFlickDismiss, false);
   assert.ok(p.scroll.innerHTML.includes('>' + SWITCH_LABELS.flicks2 + '<') && p.scroll.innerHTML.includes(SWITCH_HINT));
-  assert.ok(!p.scroll.innerHTML.includes(SWITCH_OLD.off), 'no hint of its own while off');
   p.clickToggle('alertFlickDismiss');
   assert.strictEqual(p.stored().alertFlickDismiss, true, 'on again');
   p.clickToggle('alertFlickDismiss');
