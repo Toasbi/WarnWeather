@@ -73,9 +73,7 @@ var NAME = 'plugin-value';
  * the complications (3.4.0 listed them) shows nothing. Nor a value that is no value to show
  * (plugin-values.js notAValue: an id, a link, a code), which Add value does not list; one a
  * slot picked before then shows nothing. The name of a source's one instance, which the list
- * leaves out too, is read where a slot holds it: the phone does not know how many it serves. A
- * source that reads its item's whole list (plugin-values.js sourceOf list: the Next event's
- * events) reads the properties it names of the item's first LIST_MOST entries (heard keeps them).
+ * leaves out too, is read where a slot holds it: the phone does not know how many it serves.
  * @param {Object} source The source (plugin-values.js sourceOf).
  * @param {?Array<Object>} list The user's complications as last heard, or null while none are
  *   known.
@@ -91,11 +89,6 @@ function readOf(source, list, permissions) {
     if (source.plugin.toLowerCase() === pluginValues.PREFERENCES
             || pluginValues.notAValue(source.category, source.item, source.property, true)) {
         return { key: source.key, request: null };
-    }
-    if (source.list) {
-        return { key: source.key, request: { category: source.category, item: source.item,
-            properties: source.list.slice(), plugin: source.plugin, limit: pluginValues.LIST_MOST,
-            permissions: permissions } };
     }
     request = { category: source.category, item: source.item, properties: [source.property], plugin: source.plugin,
         limit: 1, permissions: permissions };
@@ -416,22 +409,12 @@ function laneSpec(lane) {
         heard: function (envelope, want, nowMs) {
             var until = pluginReader.validUntilOf(envelope);
             var property = want.request.properties[0];
-            var list = lane.slots[0].source.list;
-            var first = list ? null : firstAt(want.key, want.request);
-            var kept;
-            var reading;
-            var end;
-            // A list source's entries, each with the properties it names (readOf), kept as its reading.
-            if (list) {
-                return { time: until, value: pluginValueReads.valueOf({ source: want.key,
-                    reading: { list: pluginReader.listOf(envelope, list, pluginValues.LIST_MOST) }, at: nowMs,
-                    validUntil: until }) };
-            }
-            kept = first ? first.read() : null;
-            reading = pluginReader.readingOf(envelope, property, want.request.instance, want.request.instanceId,
+            var first = firstAt(want.key, want.request);
+            var kept = first ? first.read() : null;
+            var reading = pluginReader.readingOf(envelope, property, want.request.instance, want.request.instanceId,
                 kept);
             // A span's start, with its end where the same entry brings it (readOf asks for both).
-            end = reading && property === pluginValues.SPAN.start ? pluginReader.readingBeside(envelope,
+            var end = reading && property === pluginValues.SPAN.start ? pluginReader.readingBeside(envelope,
                 property, pluginValues.SPAN.end, want.request.instance, want.request.instanceId, kept) : null;
             if (end) { reading.endTime = end.time; }
             // The instance it was read from, to read again while the plugin lists it.

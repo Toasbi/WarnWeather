@@ -817,36 +817,14 @@
 
     /**
      * What a slot that holds values draws now (app-slots.js drawnOf), of the reading each of its
-     * values shows now (readingsOf); for an app slot that reads its item's whole list, of that list
-     * (listReading).
+     * values shows now (readingsOf).
      * @param {Object} S Settings.
      * @param {Object} slot The slot (app-slots.js slotOf).
      * @param {number} now Now, in epoch milliseconds.
      * @returns {{slot: Object, readings: Array<?Object>}}
      */
     function drawnNow(S, slot, now) {
-        var reads = appSlots.readsOf(S, '', slot);
-        var list = reads.length === 1 && reads[0].source && reads[0].source.list ? reads[0].source : null;
-        return appSlots.drawnOf(slot, list ? [listReading(list, now)] : readingsOf(S, slot, now), S, now);
-    }
-
-    /**
-     * The reading of a source that reads its item's whole list (plugin-values.js sourceOf list: the
-     * Next event's): its entries as the phone keeps them (plugin-value-reads.js keptList), from the
-     * page's read of its item where there is one (pageRead), else the value read last of the source
-     * (userData.pluginValues) while it shows (plugin-values.js shownFrom).
-     * @param {Object} source The source.
-     * @param {number} now Now, in epoch milliseconds.
-     * @returns {?Object} The reading, with its list; null for none.
-     */
-    function listReading(source, now) {
-        var read = pageRead(source);
-        if (read && read.instances) {
-            return { list: read.instances.slice(0, pluginValues.LIST_MOST).map(function (one) {
-                return { id: one.id, values: one.values };
-            }) };
-        }
-        return pluginValues.shownFrom(ownValue(userData().pluginValues, source.key), source, undefined, now);
+        return appSlots.drawnOf(slot, readingsOf(S, slot, now), S, now);
     }
 
     // The page's own reads of a plugin's item (readItem), by the item's key (plugin-values.js
@@ -1033,11 +1011,9 @@
 
     /**
      * Read a plugin's item now, over the phone line (page/settings/phone-messages.js; the phone
-     * side's pluginRead, plugin-value-page-read.js): its first instances (MAX_POSITION; of an item
-     * an app slot reads whole, the Calendar's events, its first LIST_MOST: app-slots.js
-     * readsWhole), each with every value the dialog lists of it. Only where the page has a line, and
-     * not while the item is asked already. The answer draws the page again (drawAgain), unless it
-     * comes while it is asked.
+     * side's pluginRead, plugin-value-page-read.js): its first instances (MAX_POSITION), each with
+     * every value the dialog lists of it. Only where the page has a line, and not while the item is
+     * asked already. The answer draws the page again (drawAgain), unless it comes while it is asked.
      * @param {Object} source A source of the item (plugin-values.js sourceOf), not a complication's.
      * @returns {void}
      */
@@ -1047,15 +1023,13 @@
         var key = pluginValues.itemKeyOf(source);
         var asking = true;
         var read = ownValue(items, key);
-        var most = appSlots.readsWhole(source.plugin, source.category, source.item) ? pluginValues.LIST_MOST
-            : pluginValues.MAX_POSITION;
         if (!line.available() || (read && read.reading)) { return; }
         items[key] = { reading: true };
         line.ask({ type: 'pluginRead', plugin: source.plugin, category: source.category, item: source.item },
             function (answer) {
                 items[key] = Array.isArray(answer.instances)
                     ? { at: typeof answer.at === 'number' ? answer.at : Date.now(),
-                        instances: answer.instances.slice(0, most).map(instanceIn) }
+                        instances: answer.instances.slice(0, pluginValues.MAX_POSITION).map(instanceIn) }
                     : { error: typeof answer.error === 'string' ? answer.error : 'NO_ANSWER' };
                 if (!asking) { drawAgain(); }
             });
@@ -1689,10 +1663,8 @@
      * @param {number} now Now.
      * @returns {?{text: string, again: boolean, wait: boolean}} Its screen's read line
      *   (value-cards.js ScreenModel read): the item is read on the phone (with a spinner), how
-     *   many entries the read brought and when, MAX_POSITION at most, as many as the dialog lists
-     *   (entriesOf: of an item an app slot reads whole, the read keeps more, readItem), or why it
-     *   brought none, each but the first with Refresh; null where the page has no read of the item,
-     *   nor a line to ask for one.
+     *   many entries the read brought and when, or why it brought none, each but the first with
+     *   Refresh; null where the page has no read of the item, nor a line to ask for one.
      */
     function readLine(source, plugin, now) {
         var read = pageRead(source);
@@ -1704,7 +1676,7 @@
             return { text: (ownValue(READ_FAILED, read.error) || READ_SILENT).split(PLUGIN).join(plugin), again: true,
                 wait: false };
         }
-        count = Math.min(read.instances.length, pluginValues.MAX_POSITION);
+        count = read.instances.length;
         noun = wordsIn(source.item);
         return { text: count + ' ' + (count === 1 ? noun : pluralOf(noun)) + ', updated '
             + agoText(read.at, now), again: true, wait: false };
@@ -3247,8 +3219,8 @@
     var api = { addOwner: addOwner, holdsCard: holdsCard, owned: owned, MISSING: MISSING, agoText: agoText,
         drawAgain: drawAgain, userData: userData, listed: listed, pluginOf: pluginOf, emptyWhy: emptyWhy,
         pageRead: pageRead, readItem: readItem, entriesOf: entriesOf, exactEntry: exactEntry, exactOf: exactOf,
-        namesOf: namesOf, readLine: readLine, readingOf: readingOf, drawnNow: drawnNow, listReading: listReading,
-        ordinal: ordinal, listedValueOf: listedValueOf,
+        namesOf: namesOf, readLine: readLine, readingOf: readingOf, drawnNow: drawnNow, ordinal: ordinal,
+        listedValueOf: listedValueOf,
         everyOptions: everyOptions, EVERY_LABELS: EVERY_LABELS, NONE_SHOWN: NONE_SHOWN,
         fitSlot: fitSlot, MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         groupedIcons: groupedIcons,

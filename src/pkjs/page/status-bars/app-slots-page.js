@@ -17,15 +17,13 @@
 // A slot that holds an app with no values of it (just picked) takes the app's start (app-slots.js
 // startOf) at the next render, so its rows show what it shows (settle). Its Updates row, page-only,
 // shows the app's plugin's choice, one for every slot (plugin-value-slots.js EVERY_KEY), the app's
-// where none is set (app-slots.js everyDefault). An app that reads its item's whole list is read
-// whole (app-slots.js listSourceOf), and its chips show each choice with the readings the app picks
-// for them (app-slots.js APPS sample). An app whose dialog picks what the slot shows in two steps
-// (app-slots.js APPS lead: the Tide's Next) has its lead row before Show, page-only: it shows the
-// slot's choice (app-slots.js leadOf), or Custom for values no choice reads, the Show row offers that
-// choice's (showsIn), and a pick of it writes the slot's text and values (leadPicked). Each chip is
-// the slot as the watch draws it (app-slots.js drawnOf: the Tide's next of either tide shows the one
-// that comes first). A lead row whose choices each make one Show choice (the Smart home's Show) has
-// no Show chips after it.
+// where none is set (app-slots.js everyDefault). An app whose dialog picks what the slot shows in two
+// steps (app-slots.js APPS lead: the Tide's Next) has its lead row before Show, page-only: it shows
+// the slot's choice (app-slots.js leadOf), or Custom for values no choice reads, the Show row offers
+// that choice's (showsIn), and a pick of it writes the slot's text and values (leadPicked). Each chip
+// is the slot as the watch draws it (app-slots.js drawnOf: the Tide's next of either tide shows the
+// one that comes first). A lead row whose choices each make one Show choice (the Smart home's Show)
+// has no Show chips after it.
 //
 // An app of more than one plugin (the Smart home: Hue and Google Home) offers the lead choices of
 // the plugins the phone lists, a slot starting on the first of them (servedBy; a slot that started
@@ -97,26 +95,25 @@
      * Each app's own words, by its slot's item code: what its slot is for, as the note without
      * the app says it (purpose), a sentence after its Updates hint (updates, '' for none), the
      * value the Decimals hint names (decimals), or the Decimals hint whole where it names none
-     * (decimalsHint: '' for none), the Show row's hint while nothing it reads gives its chips a
-     * reading (none: '' for none), the line under its card, HTML (end: '' for none), and for an app
+     * (decimalsHint: '' for none), the line under its card, HTML (end: '' for none), and for an app
      * of more than one plugin, its card while the phone lists none of them (missing).
      * @type {Object<string, {purpose: string, updates: string, decimals: string, decimalsHint: string,
-     *   none: string, end: string, missing: (string|undefined)}>}
+     *   end: string, missing: (string|undefined)}>}
      */
     var WORDS = {
         station: { purpose: 'To show your weather station\'s readings here', updates: '', decimals: '',
-            decimalsHint: 'Digits after the point, for the short form.', none: '',
+            decimalsHint: 'Digits after the point, for the short form.',
             end: 'From 1,000 up a number can show short, the way the Steps slot writes 7.2k: <b>1.2k</b>, '
                 + '<b>12.3k</b>, <b>5k</b>. Air pressure reads better whole, like 1013 hPa, so it starts whole.' },
-        tide: { purpose: 'To show the next tide here', updates: '', decimals: '', decimalsHint: '', none: '',
+        tide: { purpose: 'To show the next tide here', updates: '', decimals: '', decimalsHint: '',
             end: 'Time until counts down on your watch each minute: <b>2h12\'</b>, <b>25\'</b>, <b>now</b>, then the '
                 + 'next tide. Tide works its times out from your spot and the date, so they\'re estimates.' },
         smartHome: { purpose: 'To show your lights and devices here', updates: '', decimals: '', decimalsHint: '',
-            none: '', end: '',
+            end: '',
             missing: 'Hue and Google Home aren\'t on your phone. To show your lights and devices here, install Hue or '
                 + 'Google Home from the appstore in the Pebble app, then open these settings again.' },
         stock: { purpose: 'To show share prices here', updates: 'A price shows as of the last read.',
-            decimals: 'today\'s change', decimalsHint: '', none: '', end: '' }
+            decimals: 'today\'s change', decimalsHint: '', end: '' }
     };
 
     /**
@@ -179,17 +176,15 @@
      */
     function wordsOf(code) {
         return Object.prototype.hasOwnProperty.call(WORDS, code) ? WORDS[code]
-            : { purpose: 'To show its values here', updates: '', decimals: 'the value', decimalsHint: '', none: '',
-                end: '' };
+            : { purpose: 'To show its values here', updates: '', decimals: 'the value', decimalsHint: '', end: '' };
     }
 
     /**
      * @param {Object} app An app (app-slots.js APPS). @param {Object} slot Its slot (app-slots.js slotOf).
-     * @returns {?Object} The source the page reads its item by: the whole list for an app that reads
-     *   it (app-slots.js listSourceOf), else the slot's first value's.
+     * @returns {?Object} The source the page reads its item by: the slot's first value's.
      */
     function sourceOfApp(app, slot) {
-        return app.list ? appSlots.listSourceOf(app) : pluginSlots.sourceOfValue(slot.values[0]);
+        return pluginSlots.sourceOfValue(slot.values[0]);
     }
 
     /**
@@ -359,20 +354,16 @@
      */
     function showPart(S, slot, app, choice, waits, cap, now) {
         var named = 0;
-        var list = app.list ? pvPage.listReading(appSlots.listSourceOf(app), now) : null;
-        var words = wordsOf(slot.app);
         var chips = appSlots.showsIn(app, appSlots.leadOf(app, slot)).map(function (show) {
             var like = Object.assign({}, slot, appSlots.build(app, { show: show.id, place: choice.place,
                 decimals: choice.decimals }));
-            var readings = app.sample ? app.sample(like, [list], S, now)
-                : like.values.map(function (value) { return pvPage.readingOf(S, like, value, now); });
-            var drawn = app.sample ? { slot: like, readings: readings } : appSlots.drawnOf(like, readings, S, now);
+            var readings = like.values.map(function (value) { return pvPage.readingOf(S, like, value, now); });
+            var drawn = appSlots.drawnOf(like, readings, S, now);
             var text = !waits && readings.every(Boolean) ? slotText(S, drawn.slot, drawn.readings, cap, now) : '';
             if (!text) { named += 1; }
             return { label: text || show.name, on: show.id === choice.show, pick: show.id };
         });
-        var hint = named < chips.length ? SHOW_HINT
-            : !waits && list && words.none ? words.none : fill(SHOW_WAITS, { app: nameOf(app, slot) });
+        var hint = named < chips.length ? SHOW_HINT : fill(SHOW_WAITS, { app: nameOf(app, slot) });
         return { hint: hint + (choice.show ? '' : SHOW_OWN), chips: chips };
     }
 

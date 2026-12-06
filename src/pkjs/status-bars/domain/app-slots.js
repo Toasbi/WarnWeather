@@ -21,13 +21,13 @@
 // in a Plugin value slot alike (everyDefault, everyFor). An app whose slot has no Updates row (APPS
 // updates false: the Tide) has its plugin read at its own, whatever Updates is set (fixedEvery).
 //
-// An app may read its item's whole list rather than each value's entry (APPS list), and draw what it
-// shows from what it reads (APPS draw, drawnOf: the Tide's next of either tide). An app's dialog may
-// pick what the slot shows in two steps (APPS lead: the Tide's Next row, which tide, and the Weather
-// station's Reading row; then Show, how), each pair a Show choice of its own (leadOf, showsIn,
-// choiceIn). An app may read more than one plugin (APPS plugins: the Smart home's Hue and Google
-// Home), each Show choice a value of one of them (APPS shows plugin, item); its slot's Updates are
-// its plugin's (pluginOfSlot), and a slot starts on the first choice the phone serves (startOf).
+// An app may draw what it shows from what it reads (APPS draw, drawnOf: the Tide's next of either
+// tide). An app's dialog may pick what the slot shows in two steps (APPS lead: the Tide's Next row,
+// which tide, and the Weather station's Reading row; then Show, how), each pair a Show choice of its
+// own (leadOf, showsIn, choiceIn). An app may read more than one plugin (APPS plugins: the Smart
+// home's Hue and Google Home), each Show choice a value of one of them (APPS shows plugin, item); its
+// slot's Updates are its plugin's (pluginOfSlot), and a slot starts on the first choice the phone
+// serves (startOf).
 //
 // Pure. ES5 only (aplite PKJS, though aplite never shows the slots); dual context, for the
 // settings page (window.AppSlots).
@@ -72,13 +72,8 @@
      *            kind (start).
      *   decimals The Decimals row's choices and where it starts, for the values that take it.
      *   noun     What one entry of its item is, as the dialog counts them ('stock').
-     *   list     Where its slot reads its item's whole list: the properties it reads of each entry
-     *            (plugin-values.js sourceOf list), one read for the slot (readsOf).
      *   draw     Where it draws what it shows from what it reads (drawnOf): fn(slot, readings,
      *            settings, nowMs) → {slot, readings}.
-     *   sample   Where its dialog's Show chips show each choice with readings of their own
-     *            (app-slots-page.js): fn(slot, readings, settings, nowMs) → the reading of each of the
-     *            slot's values.
      * In the catalog's order (status-line-catalog.js ITEMS), which codes keeps.
      */
     var APPS = {
@@ -536,30 +531,8 @@
     }
 
     /**
-     * @param {Object} app An app that reads its item's whole list (APPS list).
-     * @returns {Object} The source it reads (plugin-values.js sourceOf list): its first plugin's item,
-     *   under a key of its own.
-     */
-    function listSourceOf(app) {
-        return pluginValues.sourceOf({ plugin: app.plugins[0].uuid, id: app.items[0] + '/' + app.list[0],
-            list: app.list });
-    }
-
-    /**
-     * @param {*} uuid A plugin's uuid, in either case.
-     * @param {string} category An item's category. @param {string} item The item.
-     * @returns {boolean} Whether an app reads the plugin's item whole (APPS list), so a read of it
-     *   brings its first plugin-values.js LIST_MOST entries.
-     */
-    function readsWhole(uuid, category, item) {
-        var app = appOfPlugin(uuid);
-        return Boolean(app && app.list) && app.items.indexOf(category + '/' + item) !== -1;
-    }
-
-    /**
      * What a slot reads (status-lines.js wantedPluginValues): a read for each of its values, its
-     * source (plugin-value-slots.js sourceOfValue) and how often (everyFor); for an app that reads
-     * its item's whole list, that list alone (listSourceOf).
+     * source (plugin-value-slots.js sourceOfValue) and how often (everyFor).
      * @param {?Object} settings Settings.
      * @param {string} slotKey The slot's settings key.
      * @param {Object} slot What it shows (slotOf).
@@ -567,8 +540,6 @@
      *   order: a null source for one that reads nothing (drawnOf takes its reading as none).
      */
     function readsOf(settings, slotKey, slot) {
-        var app = appOf(slot.app);
-        if (app && app.list) { return [{ slotKey: slotKey, source: listSourceOf(app), every: app.every }]; }
         return slot.values.map(function (value) {
             var source = pluginSlots.sourceOfValue(value);
             return { slotKey: slotKey, source: source, every: source ? everyFor(settings, slot, value) : undefined };
@@ -619,8 +590,6 @@
         everyDefault: everyDefault,
         fixedEvery: fixedEvery,
         everyFor: everyFor,
-        listSourceOf: listSourceOf,
-        readsWhole: readsWhole,
         readsOf: readsOf,
         drawnOf: drawnOf
     };
