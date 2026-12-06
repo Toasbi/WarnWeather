@@ -219,6 +219,7 @@ Consequences:
   (the prune), so turning dismissing on again before then hides it again.
 - Flash: a change of the setting writes the extra cells' slot, as a change of any of their bits
   does, and never the flick's store, which is written as before.
-- Telemetry: the heaviest header grows from 4,077 to 4,085 of 4,096 B, headroom 11.
-- Image: emery grows by the reads of the bit and the router's check, to be measured at the next
-  build; aplite, basalt, diorite and flint unchanged.
+- Telemetry: ',off' adds 8 B to the heaviest header. With the Next event slot's field gone the
+  same day, it is 4,064 of 4,096 B, headroom 32.
+- Image: emery grows by 172 B, from 71,769 to 71,941 B (text, data and bss, built at 78c56a35);
+  aplite, basalt, diorite and flint stay byte for byte as they were.
