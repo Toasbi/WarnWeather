@@ -84,10 +84,10 @@ shows Daily summary and only when its bytes change.
   summary's bytes ride their own tuple on emery.
 - The other days' high, low and condition come from the provider's own daily forecast where it
   has one: OpenWeatherMap's One Call `daily` and Open-Meteo's `daily`, in the responses already
-  fetched, and Weather Underground's 5-day daily forecast, one request more while a screen shows
-  Daily summary. Else they come from the provider's hours, and past its reach from Open-Meteo
-  (ADR 0014); Weather Underground's falls back to Open-Meteo if its key is refused the daily
-  forecast. A condition from hours is the worst from 6:00 to 20:00, the rule the Weather tab
+  fetched, and Weather Underground's v3 `daily/5day` (its key answers it: ADR 0014), one request
+  more while a screen shows Daily summary, read through `calendarDayTemperatureMax` / `Min`, which
+  stay set all day. Else they come from the provider's hours, and past its reach from Open-Meteo
+  (ADR 0014). A condition from hours is the worst from 6:00 to 20:00, the rule the Weather tab
   already uses (`weather-tab-model.js` `pickDailyIcon`, moved to a shared domain module).
 
 ## Consequences

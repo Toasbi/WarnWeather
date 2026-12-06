@@ -29,10 +29,12 @@ far as it reaches, Open-Meteo for the rest. Emery's inbox grows to 1536 B. This 
   The same key's free 5 day / 3 hour forecast reaches 5 days in 3-hour steps; the Weather tab
   already merges it (`weather-tab-data.js` `fetchOwm`). One Call's response carries 8 days of
   daily forecast too.
-- Weather Underground's hourly forecast stops at 48 hours (`hours: 49`). The Weather Company's
-  5-day daily forecast is on the PWS contributor key's list, but the app uses the key of
-  wunderground.com's own pages (`wunderground.js` `scrapeApiKey`), and what that key reaches is
-  unchecked.
+- Weather Underground's adapter asks for 48 hours (`wunderground.js`, v1 `hourly/48hour`;
+  `hours: 49`). The key it uses, the one wunderground.com's own pages carry (`scrapeApiKey`),
+  reaches much further: asked on 6 Dec for a test place, it answered v1 `hourly/240hour` (240
+  hours), v3 `hourly/2day`, `10day` and `15day`, and v3 `daily/5day` and `daily/10day`. The daily
+  forecast's `temperatureMax` for today reads null in the evening; `calendarDayTemperatureMax`
+  doesn't.
 
 ## Decision
 
@@ -74,11 +76,12 @@ graph, and only when its bytes change; an empty tuple clears it.
   rain. Today's hours before now come from the day record the status bars already keep.
 - OpenWeatherMap's series past One Call's 48 hours comes from its own 5 day / 3 hour forecast,
   one request more while a screen shows a days graph.
-- Where a provider's forecast stops short of the series (Weather Underground past 48 hours), the
-  source plan (`source-plan.js`) fills the rest from Open-Meteo for the same place, as it fills
-  DWD's UV. Setup › Data sources lists it under Other sources as a row of its own, whose picker
-  offers the providers that reach 5 days (a keyed one once its key is stored). Open-Meteo is
-  declared already for air quality.
+- Weather Underground asks for 10 days of hours in place of 48 while a screen shows a days graph
+  (v3 `hourly/10day` is 45 KB, v1 `hourly/240hour` 166 KB; phase 2 picks one).
+- So every provider reaches 5 days with its own forecast. Where an answer still stops short of
+  the series, the source plan (`source-plan.js`) fills the rest from Open-Meteo for the same
+  place, as it fills DWD's UV, and Setup › Data sources lists it under Other sources with a
+  picker. Open-Meteo is declared already for air quality.
 - The filled temperature is eased over the 12 hours after the join, by the difference at the
   join, so the curve shows no step. Rain and conditions are taken as sent.
 - met.no's 6-hour tail is spread into hours past 68 as `metno.js` `hourlyTail` does up to 68.
@@ -124,7 +127,6 @@ graph, and only when its bytes change; an empty tuple clears it.
 
 - A screen set with a days graph sends up to 305 B more weather, only when the days change; a
   refresh that changes only today's graph leaves the days category out.
-- A Weather Underground user with a days graph sends their place to Open-Meteo too, unless they
-  pick another source on Data sources.
-- An OpenWeatherMap user with a days graph makes one request more a fetch.
+- An OpenWeatherMap user with a days graph makes one request more a fetch; a Weather
+  Underground user's hourly answer grows from 48 to 240 hours.
 - Emery's inbox takes 256 B more heap.
