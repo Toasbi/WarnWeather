@@ -2293,7 +2293,7 @@ test('resetOnDemand reverts the items\' settings and where each shows — not th
   const S = { threshUvWarn: '7', threshUvDanger: '9', threshUvOn: true, rainCountdownHorizon: '120',
     statusTopOnDemandRightItems: 'rain', rainAlertDisplay: 'icon', uvSlotNextDayMark: 'star',
     batteryLowLevel: '25', batteryLowDisplay: 'value', btIcons: 'none', vibe: false,
-    threshUvWarnLook: 'outline', statusBoldAll: true };
+    threshUvWarnLook: 'outline', statusBoldAll: true, alertFlickDismiss: false };
   ALERT_STEMS.forEach(stem => {
     S['alert' + stem + 'Display'] = 'icon';
     S['alert' + stem + 'Days'] = 'today'; S['alert' + stem + 'NextDayMark'] = 'gt';
@@ -2308,6 +2308,7 @@ test('resetOnDemand reverts the items\' settings and where each shows — not th
   assert.strictEqual(S.statusBoldAll, true, 'Bold values, a Watchface setting, untouched');
   assert.equal(S.uvSlotNextDayMark, 'star', 'the slot\'s own mark is the status card\'s');
   assert.equal(S.rainAlertDisplay, 'text', 'rain look back to the countdown text');
+  assert.strictEqual(S.alertFlickDismiss, true, 'Flick to dismiss, the card\'s own switch, back on');
   assert.equal(S.rainCountdownHorizon, '60', 'the rain window back to 60 min');
   assert.equal(S.batteryLowLevel, '10');
   assert.equal(S.batteryLowDisplay, 'icon');

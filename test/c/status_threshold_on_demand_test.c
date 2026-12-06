@@ -305,6 +305,55 @@ static void rain_flick_tests(void) {
     memset(blob, 0xFF, sizeof(blob));
     expect("flick.not_from_blob", extra_rain_flick_of(blob, extra), 0);
 }
+
+// emery: bit 6 of the first extra byte, the Battery item's, is Flick to dismiss off: set, no flick
+// dismisses a big alert. Clear (a phone that never sets it, or no cells stored, all zeros) leaves
+// it on. It and the bars' cells and the rain alert's After a flick never read each other's bits.
+static void no_dismiss_tests(void) {
+    uint8_t blob[THRESH_SETTINGS_BYTES];
+    uint8_t extra[THRESH_OD_EXTRA_BYTES];
+    memset(blob, 0, sizeof(blob));
+    memset(extra, 0, sizeof(extra));
+    expect("dismiss.bit_pinned", THRESH_OD_EXTRA_NO_DISMISS_BIT, 0x40);
+    expect("dismiss.battery_first", OD_BATTERY, 0);
+    expect("dismiss.default_on", status_threshold_flick_dismisses(extra), 1);
+    extra[OD_BATTERY] = THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    expect("dismiss.off", status_threshold_flick_dismisses(extra), 0);
+    // A row reads it off its scratch, behind the blob, as the bars do: the fixtures load the
+    // scratch so for a side, which the bit doesn't give the Battery item.
+    expect("dismiss.no_side", extra_side_of(blob, extra, THRESH_BAR_4, OD_BATTERY), OD_SIDE_NONE);
+    expect("dismiss.off_from_scratch",
+           status_threshold_flick_dismisses(s_scratch + THRESH_SETTINGS_BYTES), 0);
+    for (int bar = THRESH_BAR_4; bar <= THRESH_BAR_6; bar++) {
+        expect("dismiss.no_cell", extra_side_of(blob, extra, bar, OD_BATTERY), OD_SIDE_NONE);
+    }
+    // The Battery item's cells on bars 4 to 6, both sides: the bit stays clear of them, and they
+    // of it.
+    extra[OD_BATTERY] = (uint8_t)(OD_SIDE_RIGHT | (OD_SIDE_LEFT << 2) | (OD_SIDE_RIGHT << 4));
+    expect("dismiss.cells_on", status_threshold_flick_dismisses(extra), 1);
+    extra[OD_BATTERY] |= THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    expect("dismiss.cells_off", status_threshold_flick_dismisses(extra), 0);
+    expect("dismiss.cell_bar4", extra_side_of(blob, extra, THRESH_BAR_4, OD_BATTERY),
+           OD_SIDE_RIGHT);
+    expect("dismiss.cell_bar5", extra_side_of(blob, extra, THRESH_BAR_5, OD_BATTERY),
+           OD_SIDE_LEFT);
+    expect("dismiss.cell_bar6", extra_side_of(blob, extra, THRESH_BAR_6, OD_BATTERY),
+           OD_SIDE_RIGHT);
+    // Bit 7 and every other item's byte, the Rain item's After a flick too, leave it on; its bit
+    // leaves the rain alert's After a flick alone.
+    memset(extra, 0, sizeof(extra));
+    extra[OD_BATTERY] = 0x80;
+    expect("dismiss.bit7_on", status_threshold_flick_dismisses(extra), 1);
+    for (int item = 0; item < OD_ITEM_COUNT; item++) {
+        if (item == OD_BATTERY) { continue; }
+        memset(extra, 0, sizeof(extra));
+        extra[item] = 0xFF;
+        expect("dismiss.other_item_on", status_threshold_flick_dismisses(extra), 1);
+    }
+    memset(extra, 0, sizeof(extra));
+    extra[OD_BATTERY] = THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    expect("dismiss.rain_flick_alone", extra_rain_flick_of(blob, extra), 0);
+}
 #endif
 
 int main(void) {
@@ -312,6 +361,7 @@ int main(void) {
 #if defined(PBL_PLATFORM_EMERY)
     extra_cell_tests();
     rain_flick_tests();
+    no_dismiss_tests();
 #endif
     on_demand_default_tests();
     battery_byte_tests();

@@ -67,7 +67,8 @@ AlertState alert_flick_countdown(const AlertFlickStore *s, const CountdownEntry 
     return state == ALERT_ICON && flick != COUNTDOWN_FLICK_ICON ? ALERT_FULL : state;
 }
 
-uint32_t alert_flick_skip(const AlertFlickStore *s, const uint8_t *blob, size_t len) {
+uint32_t alert_flick_skip(const AlertFlickStore *s, const uint8_t *blob, size_t len, bool dismiss) {
+    if (!dismiss) { return 0; }
     uint32_t skip = 0;
     size_t off = 0;
     CountdownEntry e;
@@ -170,8 +171,10 @@ void alert_flick_snap(const AlertFlickStore *s, const uint8_t *blob, size_t len,
             out->cd[k].name = name;
             out->n++;
         }
+        // Not shrunk: in full, or dismissed and shown again while Flick to dismiss is off (the bars
+        // place a dismissed one only then).
         out->cd[k].shrinks = out->cd[k].shrinks
-            || (flick == COUNTDOWN_FLICK_ICON && alert_flick_countdown(s, &e) == ALERT_FULL);
+            || (flick == COUNTDOWN_FLICK_ICON && alert_flick_countdown(s, &e) != ALERT_ICON);
     }
 }
 
@@ -198,8 +201,8 @@ void alert_flick_apply(AlertFlickStore *s, const uint8_t *blob, size_t len, uint
     }
 }
 
-AlertState alert_flick_rain(const AlertFlickStore *s, bool icon) {
-    if (s->rain_state == ALERT_DISMISSED) { return ALERT_DISMISSED; }
+AlertState alert_flick_rain(const AlertFlickStore *s, bool icon, bool dismiss) {
+    if (s->rain_state == ALERT_DISMISSED) { return dismiss ? ALERT_DISMISSED : ALERT_FULL; }
     return s->rain_state == ALERT_ICON && icon ? ALERT_ICON : ALERT_FULL;
 }
 

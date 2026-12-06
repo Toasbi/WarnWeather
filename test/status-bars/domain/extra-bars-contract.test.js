@@ -112,6 +112,29 @@ test('the rain alert\'s After a flick: bit 6 of the Rain item\'s extra byte, abo
     /cell = \(blob\[THRESH_SETTINGS_BYTES \+ item\] >> \(2 \* \(bar - THRESH_BAR_4\)\)\) & 3;/);
 });
 
+test('Flick to dismiss off: bit 6 of the Battery item\'s extra byte, above the bars\' cells, read on emery alone', () => {
+  assert.equal(statusWire.OD_EXTRA_NO_DISMISS_BIT, cDefine(thresholdH, 'THRESH_OD_EXTRA_NO_DISMISS_BIT'));
+  assert.equal(statusWire.OD_EXTRA_NO_DISMISS_BIT, 1 << 6);
+  assert.ok(statusWire.OD_EXTRA_NO_DISMISS_BIT >= 1 << (2 * VC.EXTRA_BARS.length), 'clear of bars 4 to 6\'s cells');
+  assert.equal(cEnum(onDemandH, 'OD_BATTERY'), OD.itemIndex('battery'), 'the Battery item\'s byte');
+  assert.notEqual(OD.itemIndex('battery'), OD.itemIndex('rain'), 'not the rain alert\'s After a flick\'s byte');
+  assert.match(thresholdH, /return \(extra\[OD_BATTERY\] & THRESH_OD_EXTRA_NO_DISMISS_BIT\) == 0;/,
+    'read off the extra cells: set, nothing dismisses');
+  assert.ok(emeryOnly(thresholdH, '#define THRESH_OD_EXTRA_NO_DISMISS_BIT'), 'behind PBL_PLATFORM_EMERY');
+  assert.ok(emeryOnly(thresholdH, 'status_threshold_flick_dismisses('), 'its reader too');
+  // Its readers: the bars (a dismissed countdown or rain alert left out only while it is on), and
+  // the flick's route (windows/flick_alerts.c), over what persist holds of the cells.
+  const statusRowC = readC('src/c/layers/status_row.c');
+  assert.match(statusRowC, /status_threshold_flick_dismisses\(s_thresh_scratch \+ THRESH_SETTINGS_BYTES\)/);
+  assert.match(readC('src/c/layers/status_on_demand.c'),
+    /status_threshold_flick_dismisses\(blob \+ THRESH_SETTINGS_BYTES\)/);
+  const flickAlertsC = readC('src/c/windows/flick_alerts.c');
+  assert.match(flickAlertsC, /persist_get_od_extra_cells\(extra, sizeof\(extra\)\);\s*return status_threshold_flick_dismisses\(extra\);/);
+  // Every bar loads the cells behind its blob on emery (thresh_bytes_of), so the bars read it
+  // wherever the Battery item sits, and a save that flips it is a new paint.
+  assert.match(statusRowC, /#if defined\(WW_ALERT_FLICK\)[\s\S]{0,400}?\(void\)line_id;\s*return THRESH_SCRATCH_BYTES;/);
+});
+
 test('the view word: bars 4 to 6 ride the row fields plus ext bits 11 and 12, read where the phone packs them', () => {
   assert.equal(cEnum(viewSpecH, 'STATUS_SRC_BAR4'), VC.STATUS_SRC_BAR4);
   assert.equal(cEnum(viewSpecH, 'STATUS_SRC_BAR5'), VC.STATUS_SRC_BAR5);

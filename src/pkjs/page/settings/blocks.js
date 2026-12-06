@@ -800,9 +800,10 @@ if (typeof require !== 'undefined') {
     // DEFAULTS (the Battery item's warn level and Look, the Moon phase's Show, Days and
     // tomorrow mark, and where each item shows: every bar's side lists, which its sheets' Shows on
     // grids write), the Bluetooth item's Show and vibration, the rain alert's window, look,
-    // Replaces the slot and After a flick, and each metric alert's Look, Days and tomorrow mark
-    // (the contract's ALERT_KINDS, the five the tab lists). The Status bars reset restores the
-    // side lists too: the same settings, shown on both tabs. Deliberately untouched: the levels,
+    // Replaces the slot and After a flick, Flick to dismiss (the card's own switch), and each
+    // metric alert's Look, Days and tomorrow mark (the contract's ALERT_KINDS, the five the tab
+    // lists). The Status bars reset restores the side lists too: the same settings, shown on
+    // both tabs. Deliberately untouched: the levels,
     // warn looks and colours (each sheet's Alert levels header has its own reset, which also
     // serves the slots' highlight), and Bold values (a Watchface setting).
     /**
@@ -816,7 +817,7 @@ if (typeof require !== 'undefined') {
     PConf.actions.resetOnDemand = function (arg, S, env, defaultOf) {
         if (!S || !defaultOf) { return false; }
         var keys = Object.keys(onDemand.DEFAULTS).concat(['btIcons', 'vibe', 'rainCountdownHorizon',
-            'rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertFlick']);
+            'rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertFlick', 'alertFlickDismiss']);
         for (var k = 0; k < thresholds.ALERT_KINDS.length; k++) {
             var stem = thresholds.ALERT_KINDS[k].key;
             keys.push('alert' + stem + 'Display', 'alert' + stem + 'Days', 'alert' + stem + 'NextDayMark');

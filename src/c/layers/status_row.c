@@ -145,7 +145,7 @@ static CountdownRow s_cd;
 // stand in for the slot: its icon leads the slot's own content (cd_lead_w), which shows again.
 static uint8_t s_cd_lead;
 // emery: the pass's countdowns that are big alerts (countdown_flick), shown in full or shrunk:
-// bit i for entry i, as status_row_flick_shown reports them.
+// bit i for entry i, as status_row_flick_shown reports them, with STATUS_ROW_FLICK_SHRINKS.
 static uint32_t s_cd_flick;
 #endif
 
@@ -164,9 +164,11 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
 #if defined(WW_ALERT_FLICK)
     // emery: the big alerts as a flick left them (alert_flick.h): a dismissed one is left out, so
     // its slot shows its own text or an entry that waited, and a shrunk one shows its icon alone.
+    // While Flick to dismiss is off (the extra cells, behind the blob) a dismissed one shows too.
     const AlertFlickStore *flicked = alert_flick_live();
+    const bool dismiss = status_threshold_flick_dismisses(s_thresh_scratch + THRESH_SETTINGS_BYTES);
     countdown_place(s_cd_blob, (size_t)s_cd_len, line_id, s_cd_now,
-                    alert_flick_skip(flicked, s_cd_blob, (size_t)s_cd_len), &s_cd);
+                    alert_flick_skip(flicked, s_cd_blob, (size_t)s_cd_len, dismiss), &s_cd);
 #else
     countdown_place(s_cd_blob, (size_t)s_cd_len, line_id, s_cd_now, 0, &s_cd);
 #endif
@@ -176,13 +178,17 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
         const bool replaces = (e.flags & COUNTDOWN_REPLACE) || views[i].kind == SLOT_EMPTY;
 #if defined(WW_ALERT_FLICK)
         // emery: a big alert, reported to the flick (status_row_flick_shown), and shrunk where a
-        // flick left it so: a countdown that is none reads in full (alert_flick_countdown).
+        // flick left it so: a countdown that is none reads in full (alert_flick_countdown). One in
+        // full that a flick shrinks, its After a flick Icon, is reported as such.
         if (countdown_flick(&e) != COUNTDOWN_FLICK_NONE) {
             s_cd_flick |= 1u << (s_cd.held[i] - 1);
             if (alert_flick_countdown(flicked, &e) == ALERT_ICON) {
                 s_cd.shrunk |= (uint8_t)(1u << i);
                 s_cd_lead |= (uint8_t)(replaces << i);
                 continue;
+            }
+            if (countdown_flick(&e) == COUNTDOWN_FLICK_ICON) {
+                s_cd_flick |= STATUS_ROW_FLICK_SHRINKS;
             }
         }
 #endif
@@ -195,8 +201,8 @@ static void load_countdowns(uint8_t line_id, StatusSlotView views[STATUS_SLOT_CO
 }
 
 #if defined(WW_ALERT_FLICK)
-_Static_assert(COUNTDOWN_ENTRIES_MAX_BYTES / COUNTDOWN_HEAD_BYTES < 30,
-               "an entry's bit in status_row_flick_shown sits below the rain alert's");
+_Static_assert(COUNTDOWN_ENTRIES_MAX_BYTES / COUNTDOWN_HEAD_BYTES < 29,
+               "an entry's bit in status_row_flick_shown sits below STATUS_ROW_FLICK_SHRINKS");
 #endif
 #endif
 
@@ -487,8 +493,8 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
 // emery the cells behind it: bars 4 to 6's, and the rain alert's After a flick.
 static size_t thresh_bytes_of(uint8_t line_id) {
 #if defined(WW_ALERT_FLICK)
-    // emery: every bar reads the rain alert's After a flick behind the blob
-    // (status_threshold_rain_flick_icon), wherever its On demand item sits.
+    // emery: every bar reads the rain alert's After a flick behind the blob, wherever its On
+    // demand item sits, and Flick to dismiss for its countdowns (status_threshold.h).
     (void)line_id;
     return THRESH_SCRATCH_BYTES;
 #elif defined(PBL_PLATFORM_EMERY)
