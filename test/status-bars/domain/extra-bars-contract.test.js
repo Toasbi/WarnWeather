@@ -43,8 +43,10 @@ function emeryOnly(src, needle) {
 test('the four keys are appended after SPARE_LINE_TREND_UINT8: the three lines, then the cells', () => {
   const keys = template.pebble.messageKeys;
   const at = keys.indexOf('SPARE_LINE_TREND_UINT8');
-  // Appended since: the countdown alerts' entries (ADR 0010).
-  assert.deepEqual(keys.slice(at + 1), LINE_KEYS.concat('CLAY_OD_EXTRA_UINT8', 'COUNTDOWN_ENTRIES_UINT8'),
+  // Appended since: the countdown alerts' entries (ADR 0010), the days series, Daily summary and
+  // its setting (ADR 0014, 0015).
+  assert.deepEqual(keys.slice(at + 1), LINE_KEYS.concat('CLAY_OD_EXTRA_UINT8', 'COUNTDOWN_ENTRIES_UINT8',
+    'DAYS_SERIES_UINT8', 'DAILY_SUMMARY_UINT8', 'CLAY_DAILY_SUMMARY'),
     'the last keys, in order');
   keys.slice(at + 1).forEach((k) => assert.equal(keys.indexOf(k), keys.lastIndexOf(k), k + ' declared once'));
   // The phone's catalog names the same keys for the same bars.
