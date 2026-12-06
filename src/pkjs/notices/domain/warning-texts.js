@@ -327,12 +327,26 @@
     /**
      * @param {?Object} S Settings. @param {string} slotKey A slot. @param {Object} value One of its values.
      * @returns {string} Its plugin's name: an app slot's app's, as the slot list names it
-     *   (app-slots.js APPS plugins: 'Stocks'), else the name the value keeps; '' for none.
+     *   (app-slots.js APPS plugins: 'Stocks'), else the name the value keeps, else the one a
+     *   countdown gives its plugin (countdownPluginName); '' for none.
      */
     function pluginNameOf(S, slotKey, value) {
         var app = appSlots.appOf(S[slotKey]);
         var plugin = app ? appSlots.pluginIn(app, value.source) : null;
-        return plugin ? plugin.name : value.pluginName || '';
+        return plugin ? plugin.name : value.pluginName || countdownPluginName(value.source);
+    }
+
+    /**
+     * A value kept from 3.4.1 keeps no plugin name (status-slots.js oldValueOf): one of the
+     * Calendar is named as its countdown names it.
+     * @param {*} source A value's plugin's uuid.
+     * @returns {string} The name of the countdown kind that reads that plugin
+     *   (countdown-plugins.js KINDS: 'Calendar'); '' where none does.
+     */
+    function countdownPluginName(source) {
+        var low = String(source || '').toLowerCase();
+        var kind = countdownPlugins.KINDS.filter(function (k) { return k.plugin === low; })[0];
+        return kind ? kind.name : '';
     }
 
     /**

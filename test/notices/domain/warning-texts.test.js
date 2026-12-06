@@ -285,6 +285,18 @@ test('the Calendar refused: the Calendar named, the slot by its place, at its di
   assert.deepEqual(refused.at, { sheet: catalog.editSheet('pluginValue', 'statusTopMid') }, 'its tab gets the dot');
 });
 
+test('a value kept from 3.4.1, which kept no plugin name, is named as its countdown names its plugin', () => {
+  /** @param {string} source Its plugin. @returns {Object} Settings with the value as 3.4.1's migrated. */
+  const kept = (source) => slotted([value({ source: source, path: 'calendar/event/name', position: 1, id: '',
+    name: '', pluginName: '', valueName: '' })]);
+  assert.equal(present(slotWarning('pluginRefused'), kept(CALENDAR)).title, 'WarnWeather can’t read Calendar');
+  assert.equal(present(slotWarning('pluginRefused'), kept(CALENDAR.toUpperCase())).title,
+    'WarnWeather can’t read Calendar', 'its uuid in either case');
+  assert.equal(present(slotWarning('pluginGone'), kept(CALENDAR)).title, 'Calendar isn’t on your phone anymore');
+  assert.equal(present(slotWarning('pluginRefused'), kept(STOCKS)).title, 'WarnWeather can’t read this plugin',
+    'a plugin no countdown reads keeps the general words');
+});
+
 test('a countdown\'s permission warning names the slots whose refusal it says too, while they read its plugin', () => {
   const S = Object.assign({ [countdownSettings.LIST_KEY]: 'calendar' }, calendarSlotted());
   const w = { id: 'countdownPermission:calendar', kind: 'countdownPermission', countdown: 'calendar', state: 'denied',
