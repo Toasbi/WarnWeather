@@ -270,7 +270,7 @@ function buildHeaviestBundleWithNotice(platform) {
 // cannot draw; emery's carries its long span's 68 hours, the graph styles' spare row and bars
 // 4 to 6's lines (below).
 const WEATHER_BUNDLES = { emery: 1097, basalt: 605, diorite: 605, flint: 605, aplite: 371 };
-const INBOXES = { emery: 1280, basalt: 640, diorite: 640, flint: 640, aplite: 536 };
+const INBOXES = { emery: 1536, basalt: 640, diorite: 640, flint: 640, aplite: 536 };
 // One of bars 4 to 6's lines with a full city in every slot, as the other bars' lines carry
 // it: a 7 B tuple header and three slots' packed bytes (status-lines.js).
 const EXTRA_LINE_BYTES = 51;
@@ -382,6 +382,24 @@ test('each platform\'s heaviest weather bundle and inbox, recorded', () => {
   // With a cleared notice riding along (the inbox ceiling test above): +8 B.
   assert.equal(dictSize(buildHeaviestBundleWithNotice('emery')), 1105);
   assert.ok(INBOXES.emery - 1105 >= 10, 'the cleared-notice bundle keeps the 10 B floor');
+});
+
+// The days graph and Daily summary (emery; docs/adr/0014, docs/adr/0015). Their tuples ride
+// beside the heaviest bundle once a screen shows them, and the inbox grew 1280 -> 1536 B for
+// them. Until their code exists this reserves their largest tuples: the days series at 5 days,
+// seven trends of 41 steps behind an 11 B head, and five days of the summary at 3 B a day
+// behind a 5 B head, each with its 7 B tuple header. When they join buildHeaviestBundle, this
+// test goes and WEATHER_BUNDLES.emery takes them.
+const DAYS_SERIES_BYTES = 7 + 11 + 7 * 41;
+const DAILY_SUMMARY_BYTES = 7 + 5 + 3 * 5;
+test('emery\'s inbox holds the days series and Daily summary beside its heaviest bundle', () => {
+  assert.equal(DAYS_SERIES_BYTES, 305);
+  assert.equal(DAILY_SUMMARY_BYTES, 27);
+  const size = dictSize(buildHeaviestBundleWithNotice('emery')) + DAYS_SERIES_BYTES + DAILY_SUMMARY_BYTES;
+  const inbox = readInboxSize('emery');
+  console.log(`emery with the days series and Daily summary: ${size} B of ${inbox} B (headroom ${inbox - size})`);
+  assert.equal(size, 1437);
+  assert.ok(inbox - size >= 10, `emery: headroom ${inbox - size} B is below the 10 B floor`);
 });
 
 // The entries ride the status category, so the heaviest bundle carries them
@@ -593,11 +611,11 @@ test('Clay settings message keeps its recorded size (and headroom)', () => {
 });
 
 // The graph styles' records (CLAY_GRAPH_STYLE_1..3_UINT8, 3.0.0) ride a known emery's Clay
-// bundle alone, measured against its own 1280 B inbox: three empty tuples (3 x 7 B) while the
+// bundle alone, measured against its own 1536 B inbox: three empty tuples (3 x 7 B) while the
 // first style alone is shown, which clear the watch's records, and at their heaviest three
 // records of 7 B header + 41 B (HEAVIEST_STYLES). Beside them bars 4 to 6's On demand cells
 // (CLAY_OD_EXTRA_UINT8: 7 B header + 11 B, one per item), sent on every known emery.
-test('the graph styles\' records ride emery\'s Clay bundle, at most 683 B of its 1280 B', () => {
+test('the graph styles\' records ride emery\'s Clay bundle, at most 683 B of its 1536 B', () => {
   const inbox = readInboxSize('emery');
   const plain = buildHeaviestClayMessage({ platform: 'emery' });
   assert.deepEqual([plain.CLAY_GRAPH_STYLE_1_UINT8, plain.CLAY_GRAPH_STYLE_2_UINT8,

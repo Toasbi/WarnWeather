@@ -964,8 +964,10 @@ void app_message_init() {
     // heaviest bundle 867 B, 875 B with a cleared notice (test/repo/inbox-size.test.js); 128 KB of
     // app RAM has the room. Every other watch is never sent more than 24 hours. 1280 (was
     // 1024, 3.0.0): bars 4 to 6's lines ride the status category, up to 51 B each, so the
-    // heaviest bundle is 1095 B, 1103 B with a cleared notice.
-    const int inbox_size = 1280;
+    // heaviest bundle is 1095 B, 1103 B with a cleared notice. 1536 (was 1280): the days graph's
+    // series (DAYS_SERIES_UINT8, up to 305 B with its header; docs/adr/0014) and Daily summary
+    // (DAILY_SUMMARY_UINT8, 27 B; docs/adr/0015) ride beside that bundle, 1437 B in all.
+    const int inbox_size = 1536;
 #else
     // Every other platform carries the extra metric lines (test/repo/inbox-size.test.js sizes each
     // platform's heaviest bundle against its own value here). Their heap is not spare either:

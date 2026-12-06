@@ -112,7 +112,7 @@ README.md.
   because the AppMessage channel is half-duplex and back-to-back sends collide. They commit
   the last-sent cache only in the ACK callback, so a NACK retries next time.
 - Keep the bundled message within the watch's inbox. `inbox_size` is 536 B on aplite,
-  1280 B on emery and 640 B everywhere else (`src/c/appendix/app_message.c`).
+  1536 B on emery and 640 B everywhere else (`src/c/appendix/app_message.c`).
   - All changed categories ride in one send, so a new or enlarged payload key has to keep
     the *heaviest* bundle under budget on every platform. An overflow is dropped silently
     (`APP_MSG_BUFFER_OVERFLOW` → "Message dropped!").
@@ -130,6 +130,9 @@ README.md.
     `SPARE_LINE_TREND_UINT8`, sent only while the screens' graphs draw five series between
     them) and all six bars on the screens, full of City. A bar no screen shows is sent no
     line (`status-line-catalog.js` `bakedLines`); the Watch bar's line is always sent.
+  - Emery's inbox keeps room for the days graph's series (`DAYS_SERIES_UINT8`, up to 305 B) and
+    Daily summary (`DAILY_SUMMARY_UINT8`, 27 B) beside that bundle (docs/adr/0014, 0015). The
+    test reserves them until their code exists, then counts them in the heaviest bundle.
   - Every other watch is never sent more than 24 hours or a bar 4 to 6. Aplite's heaviest
     bundle leaves out the lines it cannot draw.
   - A side slot's weather condition may grow its line past City's 44 B to the 48 B line cap
