@@ -151,6 +151,20 @@ Deno.test("the countdown fields are accepted and kept", () => {
   }
 });
 
+// The big alerts' After a flick (docs/adr/0012-big-alerts-answer-a-flick.md): the rain alert's and
+// the countdowns' choices, with ',off' after them while Flick to dismiss is off (the ADR's
+// amendment of 2026-12-06), the app's own codes, kept as strings.
+Deno.test("the big alerts' After a flick fields are accepted and kept, Flick to dismiss's off too", () => {
+  const flicks = { rainAlertFlick: "icon", countdownFlicks: "keep,icon" };
+  assertEquals(storedSettings(flicks), flicks);
+  const off = { rainAlertFlick: "icon,off", countdownFlicks: "keep,icon,off" };
+  assertEquals(storedSettings(off), off);
+  assertEquals(storedSettings({ countdownFlicks: "keep,off" }), { countdownFlicks: "keep,off" });
+  for (const settings of [{ rainAlertFlick: true }, { countdownFlicks: ["keep", "off"] }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // The Weather tab fields: a toggle, an age in whole days and a count of saved places. The
 // count has no max, so a page that saves more places is no 400; what no phone sends is.
 Deno.test("the Weather tab fields are accepted and kept", () => {

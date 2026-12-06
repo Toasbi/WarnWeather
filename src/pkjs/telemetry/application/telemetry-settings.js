@@ -479,6 +479,19 @@ function countdownFlicks(countdowns) {
 }
 
 /**
+ * A big alert's After a flick field (rainAlertFlick, countdownFlicks) with Flick to dismiss after
+ * it: ',off' while no flick dismisses a big alert (status-thresholds.js flickDismisses). The
+ * switch changes something only while the watch is sent a big alert, which one of the two fields
+ * reports, and a field of its own would cost the header more than the room it has left.
+ * @param {(string|undefined)} flicks The field's After a flick choices; undefined for none.
+ * @param {boolean} dismisses Whether flicks dismiss a big alert.
+ * @returns {(string|undefined)} The field; undefined while the choices are.
+ */
+function withDismiss(flicks, dismisses) {
+    return flicks === undefined || dismisses ? flicks : flicks + ',off';
+}
+
+/**
  * The Check when the countdowns that have one take (countdown-plugins.js CHECKS): not the
  * timers', which always check by themselves, nor the Calendar's, which the Pebble app pushes.
  * @param {Array<Object>} countdowns The countdowns (shownCountdowns).
@@ -533,6 +546,8 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     var rainAlert = statusThresholds.rainAlert(safe);
     var rainFlick = env.alertFlick && rainAlert.flick !== null && statusLines.sendsOnDemandItem(safe, env, 'rain')
         ? rainAlert.flick : undefined;
+    // Flick to dismiss, which both big alerts' After a flick fields carry (withDismiss).
+    var dismisses = statusThresholds.flickDismisses(safe);
     // The On demand items' code (undefined on a watch without On demand), which the
     // settings that only On demand reads follow.
     var onDemandCode = onDemand.telemetryCode(safe, env);
@@ -690,9 +705,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
             : rainAlert.replacesSlot,
         // The rain alert's After a flick ('keep' or 'icon', docs/adr/0012-big-alerts-answer-a-
         // flick.md), read like the Clay message packs it (status-thresholds.js rainAlert), while
-        // a bar shows it in its Text look on emery (rainFlick above). Lockstep with handler.ts --
-        // deploy it first.
-        rainAlertFlick: rainFlick,
+        // a bar shows it in its Text look on emery (rainFlick above), and ',off' after it while
+        // Flick to dismiss is off (withDismiss). Lockstep with handler.ts -- deploy it first.
+        rainAlertFlick: withDismiss(rainFlick, dismisses),
         // The On demand Moon phase item's Show ('always', 'full', 'new', 'both'), Days ('today',
         // 'tomorrow') and Tomorrow's mark (an on-demand.js NEXT_DAY_MARKS key), read as the bake
         // reads them (on-demand.js moonItem), while a bar the watch is sent shows the item
@@ -776,8 +791,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         countdownChecks: countdownsShown ? countdownChecks(countdowns) : undefined,
         // And the After a flick of those that are big alerts ('keep', 'icon'), each once, on a watch
         // whose big alerts answer a flick (platform.js env.alertFlick: emery); absent while none is
-        // one. Lockstep with handler.ts -- deploy it first.
-        countdownFlicks: countdownsShown && env.alertFlick ? countdownFlicks(countdowns) : undefined,
+        // one. ',off' ends it while Flick to dismiss is off (withDismiss). Lockstep with
+        // handler.ts -- deploy it first.
+        countdownFlicks: withDismiss(countdownsShown && env.alertFlick ? countdownFlicks(countdowns) : undefined,
+            dismisses),
         // The Battery item's warn level as STORED (5-30 in 5s from an emery page,
         // 10/20/30 elsewhere), not the level the watch rounds it to; and its look.
         batteryLowLevel: toIntOrUndefined(safe.batteryLowLevel),

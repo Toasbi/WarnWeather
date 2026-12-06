@@ -171,9 +171,11 @@ const settingsSchema = z
     // that sends it, or the strip step drops it silently.
     rainReplacesSlot: z.boolean().optional(),
     // The rain alert's After a flick ('keep' or 'icon'), sent only on emery while a bar shows the
-    // rain alert in its Text look (docs/adr/0012-big-alerts-answer-a-flick.md). z.string() per
-    // threshPhoneBatteryBoldMode's rule above. DEPLOY-ORDERING: ship this function before the app
-    // release that sends it, or the strip step drops it silently.
+    // rain alert in its Text look (docs/adr/0012-big-alerts-answer-a-flick.md), with ',off' after
+    // it while Flick to dismiss is off ('icon,off'; the switch has no field of its own, the
+    // amendment of 2026-12-06). z.string() per threshPhoneBatteryBoldMode's rule above.
+    // DEPLOY-ORDERING: ship this function before the app release that sends it, or the strip step
+    // drops it silently.
     rainAlertFlick: z.string().optional(),
     // The On demand Moon phase item's Show ('always', 'full', 'new' or 'both'), Days ('today' or
     // 'tomorrow') and Tomorrow's mark (a mark's name, like 'raquo'), sent only while a bar shows
@@ -257,7 +259,8 @@ const settingsSchema = z
     countdownSeconds: z.string().optional(),
     countdownChecks: z.string().optional(),
     // The After a flick of those that are big alerts ('keep', 'icon'), each once, comma separated,
-    // on emery; absent while none is one. z.string() per threshPhoneBatteryBoldMode's rule above.
+    // on emery; absent while none is one. ',off' ends it while Flick to dismiss is off, as on
+    // rainAlertFlick ('keep,icon,off'). z.string() per threshPhoneBatteryBoldMode's rule above.
     // DEPLOY-ORDERING: ship this function before the app release that sends it.
     countdownFlicks: z.string().optional(),
     // The Battery item's warn level as stored (a percentage) and its look ('icon' /
