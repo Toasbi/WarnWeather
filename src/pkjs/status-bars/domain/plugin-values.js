@@ -185,20 +185,6 @@
     var MAX_POSITION = 16;
 
     /**
-     * What goes between a source's plugin and its value's id in the key of a source that reads its
-     * item's whole list (sourceOf's list: the Next event's events, app-slots.js readsOf): no uuid
-     * has it, and the key's parts stay where every reader of it looks (plugin-value-reads.js pathOf).
-     */
-    var LIST_MARK = '*';
-
-    /**
-     * The most entries a source that reads its item's whole list reads (the Next event's events),
-     * which its reads ask for: the Calendar sends 10 where a read names no limit, and 30 lets the
-     * next event of a calendar picked in Calendars show while other calendars' events come first.
-     */
-    var LIST_MOST = 30;
-
-    /**
      * The two properties of an item that make a span of time (the Calendar's event): a value of
      * its start is read with its end, so its Time until says "now" until the end
      * (plugin-value-text.js momentMark).
@@ -304,10 +290,7 @@
      *   reads where it names no instance: 1 for the first (the first that has the value, where a
      *   value's screen offers others: whichMayOffer), up to MAX_POSITION. `key` names it whole, plugin,
      *   instance or place and value, for the records kept of it. `complication` is the place of
-     *   the complication it picks (complicationId), or null for a value of a plugin's own. `list`,
-     *   only where the pick asks for it (an app slot's: app-slots.js readsOf), the properties it
-     *   reads of each of the item's first LIST_MOST entries, a plugin's own: it reads the whole list
-     *   (plugin-value-reads.js valueOf keeps it), under a key of its own.
+     *   the complication it picks (complicationId), or null for a value of a plugin's own.
      */
     function sourceOf(pick) {
         var plugin = pick && pick.plugin;
@@ -316,23 +299,18 @@
         var complication;
         var instance;
         var position;
-        var list;
-        var source;
         if (typeof plugin !== 'string' || !plugin || parts.length !== 3
                 || !parts[0] || !parts[1] || !parts[2]) {
             return null;
         }
         complication = plugin.toLowerCase() === PREFERENCES && id === complicationId(parts[2])
             && /^[0-9]$/.test(parts[2]) ? Number(parts[2]) : null;
-        list = complication === null && Array.isArray(pick.list) && pick.list.length ? pick.list.slice() : null;
-        instance = !list && complication === null && instanceIdOk(pick.instance) ? pick.instance : '';
-        position = !list && complication === null && !instance && positionOk(pick.position) ? pick.position : 1;
-        source = { plugin: plugin, id: id, category: parts[0], item: parts[1], property: parts[2],
+        instance = complication === null && instanceIdOk(pick.instance) ? pick.instance : '';
+        position = complication === null && !instance && positionOk(pick.position) ? pick.position : 1;
+        return { plugin: plugin, id: id, category: parts[0], item: parts[1], property: parts[2],
             instance: instance, position: position, complication: complication,
-            key: plugin + (list ? LIST_MARK : instance ? INSTANCE_MARK + encodeURIComponent(instance)
+            key: plugin + (instance ? INSTANCE_MARK + encodeURIComponent(instance)
                 : (position > 1 ? POSITION_MARK + position : '')) + '/' + id };
-        if (list) { source.list = list; }
-        return source;
     }
 
     /**
@@ -861,7 +839,6 @@
         iconName: iconName,
         iconId: iconId,
         MAX_POSITION: MAX_POSITION,
-        LIST_MOST: LIST_MOST,
         SPAN: SPAN,
         heldUntil: heldUntil,
         shownFrom: shownFrom

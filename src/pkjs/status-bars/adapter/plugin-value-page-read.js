@@ -3,11 +3,10 @@
 // The settings page's read of a plugin's item while it is open: the answer to its pluginRead
 // message (settings/adapter/page-messages.js), {type, plugin, category, item}. The item is read
 // now, every value the Plugin value dialog lists of it (plugin-value-list.js listOf), of its
-// first MAX_INSTANCES instances (of an item an app slot reads whole, the Calendar's events, its
-// first plugin-values.js LIST_MOST, as the slot reads it), so the dialog can show what each of its
-// values holds now. Only an item the dialog lists: never one this app may not read from the plugin
-// (plugin-reads.js refusal), one that does something when it is read, nor any of the Preferences
-// plugin's, whose complications are read by their place.
+// first MAX_INSTANCES instances, so the dialog can show what each of its values holds now. Only
+// an item the dialog lists: never one this app may not read from the plugin (plugin-reads.js
+// refusal), one that does something when it is read, nor any of the Preferences plugin's, whose
+// complications are read by their place.
 //
 // The read is one with the slots' reads of the item (plugin-value-source.js readForPage): the
 // plugin's script runs once for all of them, and the read counts in each slot's schedule.
@@ -22,7 +21,6 @@
 
 var pluginReader = require('./plugin-reader.js');
 var pluginValueSource = require('./plugin-value-source.js');
-var appSlots = require('../domain/app-slots.js');
 var pluginValueList = require('../domain/plugin-value-list.js');
 var pluginValueReads = require('../domain/plugin-value-reads.js');
 var pluginValues = require('../domain/plugin-values.js');
@@ -48,8 +46,7 @@ function listedItem(list, message) {
 /**
  * The read of a listed item: every value the dialog lists of it, with its instances' names where
  * its source serves more than one, and a span's end beside its start (plugin-values.js SPAN), of
- * as many instances as the dialog lists (plugin-value-list.js MAX_INSTANCES), or as an app slot
- * reads where it reads the item whole (app-slots.js readsWhole: plugin-values.js LIST_MOST).
+ * as many instances as the dialog lists (plugin-value-list.js MAX_INSTANCES).
  * @param {{plugin: string, item: Object}} listed The item (listedItem).
  * @param {string[]} permissions What this app declares (plugin-reads.js declaredKeys).
  * @returns {Object} The read (plugin-reader.js PluginRequest).
@@ -57,7 +54,6 @@ function listedItem(list, message) {
 function requestOf(listed, permissions) {
     var item = listed.item;
     var properties = item.properties.slice();
-    var whole = appSlots.readsWhole(listed.plugin, item.category, item.item);
     if (item.multiple && properties.indexOf(pluginValues.INSTANCE_NAME) === -1) {
         properties.push(pluginValues.INSTANCE_NAME);
     }
@@ -65,24 +61,21 @@ function requestOf(listed, permissions) {
         properties.push(pluginValues.SPAN.end);
     }
     return { plugin: listed.plugin, category: item.category, item: item.item, properties: properties,
-        limit: whole ? pluginValues.LIST_MOST : item.multiple ? pluginValueList.MAX_INSTANCES : 1,
-        permissions: permissions };
+        limit: item.multiple ? pluginValueList.MAX_INSTANCES : 1, permissions: permissions };
 }
 
 /**
- * The page's answer of a read: each instance the answer brings, the first MAX_INSTANCES (as many as
- * the read asks for, where that is more: requestOf), with each value the read asked for, as a value
- * keeps it (plugin-value-reads.js valueOf: of the source that names the value after the plugin,
- * plugin-values.js valueId); a span's start with its end where the same instance brings it, as the
- * slots read it (plugin-value-source.js heard).
+ * The page's answer of a read: each instance the answer brings, the first MAX_INSTANCES, with each
+ * value the read asked for, as a value keeps it (plugin-value-reads.js valueOf: of the source that
+ * names the value after the plugin, plugin-values.js valueId); a span's start with its end where
+ * the same instance brings it, as the slots read it (plugin-value-source.js heard).
  * @param {Object} envelope The answer.
  * @param {Object} request The read (requestOf).
  * @param {number} at When it was read, in epoch milliseconds.
  * @returns {{at: number, instances: Array<{id: ?string, name: string, values: Object<string, ?Object>}>}}
  */
 function answerOf(envelope, request, at) {
-    var instances = pluginReader.instancesOf(envelope).slice(0, Math.max(request.limit,
-        pluginValueList.MAX_INSTANCES));
+    var instances = pluginReader.instancesOf(envelope).slice(0, pluginValueList.MAX_INSTANCES);
     return {
         at: at,
         instances: instances.map(function (one, index) {

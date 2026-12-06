@@ -19,7 +19,7 @@ const STOCKS = '0f0e0d0c-0000-4000-8000-00000000abcd';
 /** The Pebble app's own Weather plugin (plugin-values.js BUILT_IN). */
 const OWN = '00000000-0000-0000-0001-000000000002';
 const TIMER = '50e9ef12-a5ab-4369-a3b5-3447bfba5151';
-/** The Pebble app's own Calendar, which the Next event and the Calendar countdown read. */
+/** The Pebble app's own Calendar, which a Plugin value slot and the Calendar countdown read. */
 const CALENDAR = '00000000-0000-0000-0001-000000000004';
 
 /**
@@ -271,13 +271,21 @@ function readsOf(settings, slotKey, code) {
   return Object.assign({}, ...pluginSlots.slotOf(settings, slotKey).values.map((v) => readOf(v, code)));
 }
 
+/**
+ * @param {string} property A property of the Calendar's events. @returns {Object} A slot's value:
+ *   that property of the next event, of the Pebble app's own Calendar.
+ */
+function calendarValue(property) {
+  return value({ source: CALENDAR, path: 'calendar/event/' + property, position: 1, id: '', name: '',
+    pluginName: 'Calendar', valueName: '' });
+}
+
 /** Apple Inc., as the Stock slot's dialog picks it by the exact item. */
 const AAPL = { position: 0, id: 'AAPL', name: 'Apple Inc.' };
 
 /**
  * @param {Object} settings Settings. @param {string} code The code a live read kept (plugin-value-live.js).
- * @returns {Object} The read records: each source the slots read now (the Next event reads the
- *   Calendar's list, one source for its values), refused at 1000.
+ * @returns {Object} The read records: each source the slots read now, refused at 1000.
  */
 function liveReadsOf(settings, code) {
   const out = {};
@@ -313,8 +321,8 @@ test('a Plugin value slot warns once of a plugin, and of each entry gone', () =>
   assert.deepEqual(of('NOT_LISTED'), ['itemGone:statusTopMid:0', 'itemGone:statusTopMid:1'], 'two stocks gone: two');
 });
 
-test('the Next event\'s Calendar refused: its slot warns, from when the refusal came', () => {
-  const event = appSlot('statusTopMid', 'nextEvent');
+test('the Calendar refused: a slot that reads it warns, from when the refusal came', () => {
+  const event = slot('statusTopMid', [calendarValue('name')]);
   assert.deepEqual(warnings.derive(facts({ settings: event, pluginReads: liveReadsOf(event, 'PERMISSION_DENIED') })),
     [{ id: 'pluginRefused:statusTopMid:0', kind: 'pluginRefused', slot: 'statusTopMid',
     value: 0, ref: fingerprint(CALENDAR), from: 1000 }]);
@@ -323,7 +331,7 @@ test('the Next event\'s Calendar refused: its slot warns, from when the refusal 
 
 test('on a watch with countdowns, the Calendar countdown\'s permission warning says the slot\'s refusal too: once', () => {
   const emery = { platform: 'emery' };
-  const event = appSlot('statusTopMid', 'nextEvent');
+  const event = slot('statusTopMid', [calendarValue('name')]);
   const of = (over) => warnings.derive(facts(Object.assign({ watchInfo: emery, settings: Object.assign(countdowns(),
     event), pluginReads: liveReadsOf(event, 'PERMISSION_DENIED'), plugins: { available: true, list: [TIMER] } },
   over)));
@@ -339,9 +347,7 @@ test('on a watch with countdowns, the Calendar countdown\'s permission warning s
 });
 
 test('a Plugin value slot with two of the Calendar\'s values folds into the countdown\'s warning once', () => {
-  const event = (property) => value({ source: CALENDAR, path: 'calendar/event/' + property, position: 1, id: '',
-    name: '', pluginName: 'Calendar', valueName: '' });
-  const two = slot('statusTopMid', [event('name'), event('location')]);
+  const two = slot('statusTopMid', [calendarValue('name'), calendarValue('location')]);
   const settings = Object.assign(countdowns(), two);
   const of = (over) => warnings.derive(facts(Object.assign({ watchInfo: { platform: 'emery' }, settings: settings,
     pluginReads: liveReadsOf(two, 'PERMISSION_DENIED'), plugins: { available: true, list: [TIMER] } }, over)));
@@ -354,7 +360,7 @@ test('a Plugin value slot with two of the Calendar\'s values folds into the coun
 test('a countdown\'s permission warning that takes a slot\'s refusal comes new, never hidden or Seen as the '
   + 'countdown\'s alone was', () => {
   const emery = { platform: 'emery' };
-  const event = appSlot('statusTopMid', 'nextEvent');
+  const event = slot('statusTopMid', [calendarValue('name')]);
   const open = (pluginReads) => warnings.assess(facts({ watchInfo: emery, settings: Object.assign(countdowns(), event),
     countdownWaits: { calendar: 'denied' }, pluginReads: pluginReads, plugins: { available: true, list: [TIMER] } }));
   const alone = open({});

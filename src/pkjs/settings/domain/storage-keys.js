@@ -179,10 +179,7 @@ module.exports = {
     // Each value a Plugin value slot shows, as it was last heard, by its source (the key of
     // plugin-values.js sourceOf): {<source>: {source, reading: {short, time, number, unit, state,
     // long}, at, validUntil}} (plugin-value-source.js, plugin-value-reads.js valueOf), kept
-    // across PKJS restarts so a bake shows it at once. A source that reads its item's whole list
-    // (plugin-values.js sourceOf list: the Next event's) keeps its first ten entries in place of
-    // the fields (reading.list: [{id, values: {<property>: reading}}], plugin-value-reads.js
-    // keptList): the user's events, another app's data. A value's own `source` names the plugin
+    // across PKJS restarts so a bake shows it at once. A value's own `source` names the plugin
     // and the value it was read from; a value of another source is never shown. An entry goes
     // at a start or a save once no slot picks its source; a slot of a bar the watch is not sent
     // keeps it, so the value shows at once when its bar is shown again.

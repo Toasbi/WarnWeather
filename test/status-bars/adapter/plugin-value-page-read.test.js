@@ -35,7 +35,7 @@ const OWN = 'aaaaaaaa-0000-4000-8000-000000000000';
 const STOCKS = 'a1b2c3d4-0000-4000-8000-000000000001';
 /** Another app's calendar, whose events start and end. */
 const CALENDAR = 'c1b2c3d4-0000-4000-8000-000000000003';
-/** The Pebble app's own Calendar, whose events the Next event slot reads whole (app-slots.js readsWhole). */
+/** The Pebble app's own Calendar, built into it. */
 const OWN_CALENDAR = '00000000-0000-0000-0001-000000000004';
 const PLUGINS = [
   { uuid: CALENDAR, name: 'Calendar', actions: [], sources: [{ category: 'calendar', items: ['event'], supportsMultiple: true,
@@ -125,16 +125,16 @@ test('an event\'s start is read with its end, from the same event, as the slots 
   assert.equal('endTime' in starts[1], false, 'an event without an end: never the next one\'s');
 });
 
-test('the Calendar\'s events, which the Next event slot reads whole, are read as it reads them: the first 30', () => {
+test('the Pebble app\'s own Calendar\'s events are read as another app\'s are: as many as the dialog lists', () => {
   const h = boot({});
   h.read({ plugin: CALENDAR, category: 'calendar', item: 'event' });
-  assert.equal(h.pebble.subs[0].request.limit, 16, 'another app\'s calendar: as many as the dialog lists');
+  assert.equal(h.pebble.subs[0].request.limit, 16, 'another app\'s calendar');
   const answers = h.read({ plugin: OWN_CALENDAR, category: 'calendar', item: 'event' });
-  assert.equal(h.pebble.subs[1].request.limit, 30);
+  assert.equal(h.pebble.subs[1].request.limit, 16, 'no slot reads its events whole');
   const at = (ms) => ({ timestamp: { value: ms / 1000 } });
-  h.pebble.subs[1].push({ pluginUuid: OWN_CALENDAR, instances: Array.from({ length: 35 }, (_, i) => ({
+  h.pebble.subs[1].push({ pluginUuid: OWN_CALENDAR, instances: Array.from({ length: 20 }, (_, i) => ({
     instanceId: 'e' + i, properties: { name: { shortText: { text: 'Event ' + i } }, starts_at: at(NOON + (i + 1) * 3600000) } })) });
-  assert.deepEqual([answers[0].instances.length, answers[0].instances[29].values.name.short], [30, 'Event 29']);
+  assert.deepEqual([answers[0].instances.length, answers[0].instances[15].values.name.short], [16, 'Event 15']);
 });
 
 test('a slot that reads the item reads with the page: one read, which counts in its schedule', () => {

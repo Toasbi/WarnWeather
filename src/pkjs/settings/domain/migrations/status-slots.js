@@ -9,7 +9,6 @@ var catalog = require('../../../status-bars/domain/status-line-catalog.js');   /
 var pluginValues = require('../../../status-bars/domain/plugin-values.js');   // a Plugin value pick's source
 var pluginSlots = require('../../../status-bars/domain/plugin-value-slots.js');   // its values and slot text
 var appSlots = require('../../../status-bars/domain/app-slots.js');   // the apps with slots of their own
-var nextEvent = require('../../../status-bars/domain/next-event.js');   // the Next event's Time window
 
 /**
  * Upgrade the seeded health-line defaults to the HR-capable triple (emery +
@@ -282,37 +281,25 @@ function movePluginValueOntoValues(blob, ctx) {
 /**
  * @param {Array<?Object>} values A Plugin value slot's values (plugin-value-slots.js slotOf).
  * @returns {?string} The item code of the app slot that shows them (app-slots.js APPS): the one
- *   whose app reads every one of them (fits), all of one plugin, and for the Next event, which
- *   shows the next event alone and reads only some of its properties, all of it (the first place,
- *   no exact event) and each a property it reads (APPS list); null for none.
+ *   whose app reads every one of them (fits), all of one plugin; null for none.
  */
 function appSlotFor(values) {
     var plugins = values.map(function (value) { return value ? pluginSlots.pluginOf(value).toLowerCase() : ''; });
     if (!values.length || plugins.some(function (plugin) { return !plugin || plugin !== plugins[0]; })) { return null; }
-    return appSlots.codes().filter(function (code) {
-        var app = appSlots.appOf(code);
-        return appSlots.fits(app, values) && (!app.list || values.every(function (value) {
-            return value.position === 1 && !value.id && app.list.indexOf(value.path.split('/')[2]) !== -1;
-        }));
-    })[0] || null;
+    return appSlots.codes().filter(function (code) { return appSlots.fits(appSlots.appOf(code), values); })[0] || null;
 }
 
 /**
  * The third of 3.5.0's Plugin value steps (the owner's Q4, 5 Dec): a Plugin value slot whose values
  * all come from one app WarnWeather now gives a slot of its own (app-slots.js APPS: Stocks, Tide,
- * Netatmo Weather, Hue, Google Home and the Calendar) moves to that app's slot, keeping what it
- * showed: its values, its text, its Look and its icon, which the app's slot reads where the Plugin
- * value's did (status-line-catalog.js pluginValueKeys). It stays where it holds no values, values of
- * two plugins (Hue's beside Google Home's too), one WarnWeather can't read, a complication's, a
- * weather plugin's, or one of an item the app's slot doesn't read (appSlotFor); and a calendar slot
- * stays where it shows an event after the next, one exact event, or a property of an event the Next
- * event doesn't read (its location), which the Next event slot doesn't show. A calendar slot that
- * moves takes the Next event's Time window Any time and All-day events Show where none is set, so it
- * still shows the first event however far off, all day or not; and it is marked as keeping its own
- * words (status-line-catalog.js PLUGIN_VALUE_PARTS own), even those that read as a Show choice
- * ("{1}", the name), so it keeps them while its event is on (next-event.js drawn), where the Next
- * event's own choices show the time left. A Tide slot reads Tide at the app's own rhythm,
- * which no row sets (app-slots.js fixedEvery), so the Updates the plugin had goes.
+ * Netatmo Weather, Hue and Google Home) moves to that app's slot, keeping what it showed: its
+ * values, its text, its Look and its icon, which the app's slot reads where the Plugin value's did
+ * (status-line-catalog.js pluginValueKeys). It stays where it holds no values, values of two plugins
+ * (Hue's beside Google Home's too), one WarnWeather can't read, a complication's, a weather plugin's,
+ * or one of an item the app's slot doesn't read (appSlotFor). A calendar slot stays a Plugin value
+ * slot, as in 3.4.1: the Calendar has no slot of its own (the Next event slot went before the
+ * release, the owner, 6 Dec). A Tide slot reads Tide at the app's own rhythm, which no row sets
+ * (app-slots.js fixedEvery), so the Updates the plugin had goes.
  *
  * No send: an app slot bakes as the Plugin value slot did, of the same kind.
  *
@@ -329,9 +316,6 @@ function moveAppValuesIntoAppSlots(blob) {
         var plugin;
         if (!code) { return; }
         blob[key] = code;
-        if (code === 'nextEvent' && blob[nextEvent.KEYS.window] === undefined) { blob[nextEvent.KEYS.window] = 'any'; }
-        if (code === 'nextEvent' && blob[nextEvent.KEYS.allDay] === undefined) { blob[nextEvent.KEYS.allDay] = 'show'; }
-        if (code === 'nextEvent') { blob[catalog.pluginValueKeys(key).own] = true; }
         plugin = pluginSlots.pluginOf(values[0]).toLowerCase();
         if (appSlots.fixedEvery(plugin) !== null && Object.prototype.hasOwnProperty.call(everies, plugin)) {
             delete everies[plugin];
@@ -346,17 +330,20 @@ function moveAppValuesIntoAppSlots(blob) {
 }
 
 /**
- * The slot items that are no more: the Chance of precipitation and the Cloud cover, which 3.5.0's
- * test builds offered (the owner, 5 Dec: the radar tells the rain better, and the cloud cover can
- * go as well). The forecast graph keeps both readings.
+ * The slot items that are no more, all of which 3.5.0's test builds offered: the Chance of
+ * precipitation and the Cloud cover (the owner, 5 Dec: the radar tells the rain better, and the
+ * cloud cover can go as well), whose readings the forecast graph keeps, and the Next event (the
+ * owner, 6 Dec: the Calendar countdown alert shows the next event), whose calendar values a Plugin
+ * value slot still shows.
  */
-var RETIRED_SLOT_ITEMS = ['rainChance', 'cloud'];
+var RETIRED_SLOT_ITEMS = ['rainChance', 'cloud', 'nextEvent'];
 
 /**
  * 3.5.0: a slot that holds a retired item (RETIRED_SLOT_ITEMS) is Empty, as the next bake packs it:
  * a code the catalog doesn't know bakes as an empty slot (status-line-catalog.js resolveSelection).
  * Without this the settings page would put the slot's default in its place and store it at the
- * next Save.
+ * next Save. A slot that held the Next event keeps its values, text, Look and icon, as any slot
+ * that holds another item keeps its Plugin value's.
  *
  * No send: the line bakes as it did.
  *
@@ -370,7 +357,7 @@ function emptyRetiredWeatherSlots(blob) {
         blob[key] = 'empty';
         changed = true;
     });
-    if (changed) { console.log('Migrated the retired weather slots to Empty'); }
+    if (changed) { console.log('Migrated the retired slots to Empty'); }
     return { changed: changed, send: false };
 }
 

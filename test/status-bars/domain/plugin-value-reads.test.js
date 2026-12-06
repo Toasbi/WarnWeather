@@ -231,26 +231,10 @@ test('valueOf: a span\'s start keeps its end, in epoch milliseconds, where it co
     { endTime: undefined })), true, 'no end either way');
 });
 
-test('valueOf: a list source\'s reading keeps its entries, 30 at most, each value as a value keeps it, and nothing else', () => {
-  const entry = (id, values) => ({ id, values });
-  const raw = { list: [
-    entry('e1', { starts_at: { time: MOMENT_S }, name: { short: ' Standup ' }, all_day: { state: false },
-      'bad name': { short: 'x' }, location: null }),
-    entry(7, { name: { short: 'Lunch' } }),
-    null].concat(Array.from({ length: 30 }, (_, i) => entry('x' + i, {}))), short: 'ignored' };
-  const kept = answer(raw, 'u*/calendar/event/name');
-  assert.deepEqual(kept.reading.list.length, 30, 'the first 30 (plugin-values.js LIST_MOST)');
-  assert.deepEqual(kept.reading.list[0], { id: 'e1', values: { all_day: reading({ state: false }), location: null,
-    name: reading({ short: 'Standup' }), starts_at: reading({ time: MOMENT_MS }) } },
-  'its properties in one order, a moment in epoch milliseconds, a text trimmed; no property of another name');
-  assert.deepEqual(kept.reading.list[1], { id: null, values: { name: reading({ short: 'Lunch' }) } }, 'an id that is no text: none');
-  assert.deepEqual(kept.reading.list[2], { id: null, values: {} });
-  assert.equal(kept.reading.short, null, 'nothing else');
-  assert.deepEqual(answer({ list: [] }, 'u*/calendar/event/name').reading.list, [], 'no events: a list still, which shows');
-  assert.deepEqual(reads.valueOf(JSON.parse(JSON.stringify(kept))), kept, 'the same through storage');
-  assert.equal(reads.sameReading(kept.reading, reads.valueOf(JSON.parse(JSON.stringify(kept))).reading), true);
-  const later = answer({ list: [entry('e1', { name: { short: 'Standup' }, starts_at: { time: MOMENT_S + 60 } })] },
-    'u*/calendar/event/name');
-  assert.equal(reads.sameReading(kept.reading, later.reading), false, 'another list is another reading');
-  assert.equal(reads.sameReading(reading({ short: 'x' }), Object.assign(reading({ short: 'x' }), { list: [] })), false);
+// 3.5.0's test builds kept the Next event slot's read of the Calendar as a list of its events, under a
+// source of its own ('*'): the slot went before the release, and so did its list.
+test('valueOf: a list a test build kept in place of a reading is no value', () => {
+  const stored = { source: 'u*/calendar/event/name', at: T0, validUntil: null,
+    reading: Object.assign(reading({}), { list: [{ id: 'e1', values: { name: reading({ short: 'Standup' }) } }] }) };
+  assert.equal(reads.valueOf(JSON.parse(JSON.stringify(stored))), null);
 });

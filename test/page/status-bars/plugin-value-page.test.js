@@ -22,7 +22,7 @@ const { sample, barSlots } = require('../../../src/pkjs/page/status-bars/preview
 const pluginReads = require('../../../src/pkjs/status-bars/domain/plugin-reads.js');
 const { pluginValuePick } = require('../../helpers/status-slots.js');
 const { inOrder } = require('../../helpers/page-rows.js');
-const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat, MAX_POSITION, LIST_MOST } =
+const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat } =
   require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { reading } = require('../../helpers/plugin-host.js');
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
@@ -356,7 +356,7 @@ test('a save stores a slot\'s Look and icon only off their defaults, and never w
   const S = slotSettings(LEVEL);
   const stored = (state) => PConf.engine.serialize(schema, state, BASALT);
   const all = catalog.everySlotKey().reduce((keys, slotKey) => keys.concat(catalog.pluginValueKeyList(slotKey)), []);
-  assert.equal(all.length, 210, 'ten for each of the 21 slots');
+  assert.equal(all.length, 189, 'nine for each of the 21 slots');
   assert.deepEqual(all.filter((key) => key in stored(S)), [KEYS.values], 'the slot\'s values');
   S[KEYS.look] = 'both';
   S[KEYS.icon] = 'wifi';
@@ -367,6 +367,15 @@ test('a save stores a slot\'s Look and icon only off their defaults, and never w
   assert.deepEqual(all.filter((key) => key in stored(S)), [KEYS.values], 'and go once they are the defaults again');
   Object.assign(S, { [KEYS.plugin]: PHONE, [KEYS.id]: 'phone/phone_state/cell', [KEYS.label]: 'Lamp', [KEYS.every]: '15' });
   assert.deepEqual(all.filter((key) => key in stored(S)), [KEYS.values], 'no row writes what a slot kept before');
+});
+
+// 3.5.0's test builds marked a calendar slot that moved to the Next event as keeping its own words
+// (PluginValueOwn): the slot went before the release, and so did its mark.
+test('a save drops the mark a test build kept of a slot\'s own words, which nothing reads', () => {
+  const S = slotSettings(LEVEL);
+  S[SLOT + 'PluginValueOwn'] = true;
+  assert.equal(SLOT + 'PluginValueOwn' in PConf.engine.serialize(schema, S, BASALT), false);
+  assert.equal('own' in pluginSlots.slotOf(S, SLOT), false);
 });
 
 // --- the icon --------------------------------------------------------------------
@@ -1431,20 +1440,6 @@ test('the calendar\'s events: no Select by, places by their order, and a time\'s
     + 'long') === 0);
 });
 
-test('the calendar\'s events, read whole for the Next event: the read line counts those the places list', async (t) => {
-  clock(t, NOW);
-  userData(t, { plugins: LISTED });
-  const START = Date.UTC(2026, 10, 23, 13, 20);
-  phoneLine(t, () => ({ at: NOW, instances: Array.from({ length: LIST_MOST }, (_, i) => ({ id: null,
-    name: 'Event ' + (i + 1), values: { starts_at: reading({ time: START + i * 90 * MIN }) } })) }));
-  const S = onValues([OWN_CALENDAR + '!calendar/event/starts_at!1!until']);
-  page.screenCard(S, BASALT, {}, { value: MID + '/1' });
-  await answered();
-  const model = page.screenModel(S, page.valueAt(S, MID + '/1'), NOW);
-  assert.equal(model.places.length, MAX_POSITION);
-  assert.equal(model.read.text, MAX_POSITION + ' events, updated just now', 'not the ' + LIST_MOST + ' the read keeps');
-});
-
 test('Add values names the calendar\'s values for what they show, under the event each place takes', async (t) => {
   clock(t, NOW);
   userData(t, { plugins: LISTED });
@@ -1628,13 +1623,14 @@ test('Add value lists the complications, then the other plugins, then the apps w
   assert.deepEqual(page.addPlugins(onValues([PRICE]), BASALT, slotArgs), [
     ['Complications', PREFERENCES, Object.assign({ desc: 'The ones you set in the Pebble app' }, OPENS_ADD)],
     ['Plugins', '__hdr_plugins', { disabled: true, groupHeader: true }],
+    ['Calendar', OWN_CALENDAR, IN_GROUP(false)],
     ['music', MUSIC, IN_GROUP(false)],
     ['Phone', PHONE, IN_GROUP(false)],
     ['Stocks', STOCKS, Object.assign({ desc: 'Already in this slot' }, IN_GROUP(true))],
     ['With slots of their own', '__hdr_own', { disabled: true, groupHeader: true }],
-    ['Calendar', 'slot:' + OWN_CALENDAR, OWN_SLOT('Next event slot', catalog.editSheet('nextEvent', MID), false)],
     ['Muninn', 'slot:' + MUNINN, OWN_SLOT('Watch battery slot', 'threshBatteryPct', true)]],
-  'by name, in any case; a plugin\'s pick opens Add values, an app\'s its slot\'s dialog; no Quick setup');
+  'by name, in any case; a plugin\'s pick opens Add values, an app\'s its slot\'s dialog; no Quick setup; the '
+    + 'Calendar a plugin, with no slot of its own');
   userData(t, { plugins: WITH_WIFI.slice(0, 1).concat([{ uuid: STOCKS, name: 'Stocks', items: [{ category: 'finance',
     item: 'stock', multiple: true, properties: ['ticker'] }] }]) });
   assert.deepEqual(page.addPlugins(onValues([]), BASALT, slotArgs).map((o) => o[0]), ['Plugins', 'Phone', 'Stocks'],
@@ -1660,15 +1656,16 @@ test('the apps with slots of their own: each names its slot, and its countdown w
   const listed = (env) => page.addPlugins(onValues([]), env, slotArgs).filter((o) => !o[2].groupHeader)
     .map((o) => [o[0], o[2].desc || '', o[2].sheet]);
   assert.deepEqual(listed(EMERY), [
+    ['Calendar', '', ADD_SHEET],
     ['Music', 'What\'s playing on your phone', ADD_SHEET],
-    ['Calendar', 'Next event slot, and a countdown', catalog.editSheet('nextEvent', MID)],
     ['Google Home', 'Smart home slot', catalog.editSheet('smartHome', MID)],
     ['Hue', 'Smart home slot', catalog.editSheet('smartHome', MID)],
     ['Netatmo Weather', 'Weather station slot', catalog.editSheet('station', MID)],
     ['Phone', 'Phone battery slot', catalog.editSheet('phoneBattery', MID)],
     ['Stocks', 'Stock slot', catalog.editSheet('stock', MID)],
     ['Tide', 'Tide slot, and a countdown', catalog.editSheet('tide', MID)]],
-  'the Pebble app\'s Music says what it offers; the Phone leads to its slot where the phone reports its charge');
+  'the Pebble app\'s Music says what it offers, and its Calendar is a plugin; the Phone leads to its slot where the '
+    + 'phone reports its charge');
   assert.deepEqual(listed(BASALT).filter((o) => o[0] === 'Tide' || o[0] === 'Phone').map((o) => o.slice(0, 2)),
     [['Phone', ''], ['Tide', 'Tide slot']], 'no countdowns on the watch, and no Phone battery: the Phone a plugin');
 });
@@ -1681,8 +1678,9 @@ test('an app picked in Add value\'s list turns the slot into its own, and the Pl
   assert.deepEqual([S[MID], S.statusTopLeft, S[ADD_PLUGIN]], ['battery', 'empty', ''],
     'the Watch battery moves to it, as the slot\'s own list moves it');
   assert.equal(pluginSlots.slotOf(S, MID).values.length, 1, 'its values are left for × to put back');
-  const calendar = openAdd(onValues([PRICE]), 'slot:' + OWN_CALENDAR);
-  assert.deepEqual([calendar[MID], calendar[ADD_PLUGIN]], ['nextEvent', '']);
+  const calendar = openAdd(onValues([PRICE]), OWN_CALENDAR);
+  assert.deepEqual([calendar[MID], calendar[ADD_PLUGIN]], ['pluginValue', OWN_CALENDAR],
+    'the Calendar, which has no slot of its own: Add values, as for any plugin');
   const kept = openAdd(onValues([PRICE]), 'slot:' + PHONE);
   assert.deepEqual([kept[MID], kept[ADD_PLUGIN]], ['pluginValue', ''], 'one whose slot this slot can\'t show: nothing');
   const plain = openAdd(onValues([PRICE]), STOCKS);
@@ -1701,10 +1699,9 @@ test('the plugin list rises over the slot\'s dialog with its lead and search, no
       + 'listed last: select one to use its slot here instead.</div>',
     'data-select-search="' + ADD_PLUGIN + '"', 'data-ssel-list="' + ADD_PLUGIN + '"',
     'data-select-pick="' + PREFERENCES + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="' + ADD_SHEET + '"',
-    '<span>Plugins</span>', '>Stocks<', '<span>With slots of their own</span>',
-    'data-select-pick="slot:' + OWN_CALENDAR + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="'
-      + catalog.editSheet('nextEvent', MID) + '" data-select-replace="' + catalog.editSheet('pluginValue', MID) + '"',
-    '>Calendar<', 'Next event slot']);
+    '<span>Plugins</span>', '>Calendar<', '>Stocks<', '<span>With slots of their own</span>',
+    'data-select-pick="slot:' + MUNINN + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="threshBatteryPct" '
+      + 'data-select-replace="' + catalog.editSheet('pluginValue', MID) + '"', '>Muninn<', 'Watch battery slot']);
   assert.equal(html.indexOf('ssel-opt on'), -1, 'nothing ticked');
   assert.equal(S[ADD_PLUGIN], '', 'and nothing picked by the drawing');
 });

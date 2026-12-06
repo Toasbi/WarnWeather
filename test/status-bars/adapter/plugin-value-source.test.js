@@ -1698,20 +1698,6 @@ test('a Stock slot with none of its values reads its start, Stocks every 15 minu
   assert.equal(logged.filter((line) => /AAPL|1\.23/.test(line)).length, 0, 'never logged');
 });
 
-// --- the Next event slot (next-event.js): the Calendar's events, read whole, picked by the time ----
-
-/**
- * An update of the Pebble app's own Calendar: an instance for each event, soonest first.
- * @param {Array<Object>} events Each event: {name, start, end, allDay, calendar}.
- * @returns {Object} The envelope.
- */
-function eventsUpdate(events) {
-  const at = (ms) => ({ timestamp: { value: ms / 1000 } });
-  return { pluginUuid: OWN_CALENDAR, instances: events.map((e, i) => ({ instanceId: String(i), properties: Object.assign({
-    name: { shortText: { text: e.name } }, starts_at: at(e.start), all_day: { boolean: { value: Boolean(e.allDay) } },
-    calendar: { shortText: { text: e.calendar || 'Home' } } }, e.end ? { ends_at: at(e.end) } : {}) })) };
-}
-
 /**
  * @param {Object} h The boot's handle.
  * @returns {string} The Watch bar's middle slot as the watch shows it now: its marks written out.
@@ -1719,55 +1705,6 @@ function eventsUpdate(events) {
 function midOnWatch(h) {
   return pluginText.expandMarks(decodeLine(h.sends[h.sends.length - 1].STATUS_LINE_3_UINT8)[1].text, h.clock);
 }
-
-test('a Next event slot subscribes to the Calendar\'s first 30 events and shows the next, as the watch counts it', () => {
-  logged.length = 0;
-  const h = boot({ settings: { statusTopMid: 'nextEvent' } });
-  assert.equal(h.pebble.subs.length, 1);
-  assert.deepEqual(h.pebble.subs[0].request, { category: 'calendar', item: 'event',
-    properties: ['name', 'starts_at', 'ends_at', 'all_day', 'calendar'], plugin: OWN_CALENDAR, limit: 30 });
-  h.pebble.subs[0].push(eventsUpdate([{ name: 'Dentist', start: NOON + 30 * MIN, end: NOON + 90 * MIN },
-    { name: 'Trip', start: NOON + 50 * HOUR }]));
-  assert.equal(h.pebble.subs[0].unsubscribed, 0, 'it stays: the Pebble app pushes each change');
-  assert.deepEqual(storedValue(OWN_CALENDAR + '*/calendar/event/name').reading.list.map((e) => e.values.name.short),
-    ['Dentist', 'Trip'], 'the list kept, for a start');
-  minute();
-  assert.equal(midOnWatch(h), 'Dentist 30\'');
-  h.clock = NOON + 20 * MIN;
-  assert.equal(midOnWatch(h), 'Dentist 10\'', 'the watch counts it down');
-  assert.deepEqual(logged.filter((line) => /Dentist|Trip|Home/.test(line)), [], 'never logged');
-});
-
-test('the Next event slot is baked again with no update as an event\'s window opens, as it starts, as it ends and at midnight', () => {
-  const settings = { statusTopMid: 'nextEvent', nextEventWindow: '30' };
-  const h = boot({ settings });
-  h.pebble.subs[0].push(eventsUpdate([{ name: 'Dentist', start: NOON + 45 * MIN, end: NOON + 105 * MIN },
-    { name: 'Early', start: new Date(2026, 10, 22, 8, 0).getTime() }]));
-  minute();
-  assert.equal(midOnWatch(h), '', 'out of its 30 minutes: an empty slot');
-  let sent = h.sends.length;
-  h.clock = NOON + 10 * MIN;
-  minute();
-  assert.equal(h.sends.length, sent, 'nothing to change, nothing sent');
-  h.clock = NOON + 15 * MIN;
-  minute();
-  assert.equal(midOnWatch(h), 'Dentist 30\'', 'its window opens');
-  sent = h.sends.length;
-  h.clock = NOON + 45 * MIN;
-  minute();
-  assert.equal(midOnWatch(h), 'Dentist 1h00\' left', 'it starts: the time left to its end');
-  h.clock = NOON + 105 * MIN;
-  minute();
-  assert.equal(midOnWatch(h), '', 'it ends, and nothing else is in the window');
-  h.settings = Object.assign({}, settings, { nextEventWindow: 'today' });
-  pluginValueSource.refresh();
-  minute();
-  assert.equal(midOnWatch(h), '', 'Today: the early event is tomorrow\'s');
-  h.clock = new Date(2026, 10, 22, 0, 0).getTime();
-  minute();
-  assert.equal(midOnWatch(h), 'Early 8h00\'', 'at midnight, its day');
-  assert.ok(h.sends.length > sent);
-});
 
 // --- the Tide slot (tide.js): the next of either tide, which moves on as each passes ----------------
 

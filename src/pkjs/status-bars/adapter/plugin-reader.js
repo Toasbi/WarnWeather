@@ -549,24 +549,6 @@ function instancesOf(envelope) {
 }
 
 /**
- * The entries an update brings, for a source that reads its item's whole list (plugin-values.js
- * sourceOf list: the Next event's events): the first `most`, in the plugin's order, each with its
- * id as the plugin sent it and its reading of each property (readingIn), unchecked:
- * plugin-value-reads.js valueOf keeps them. Another app's data, never logged.
- * @param {?Object} envelope A source update.
- * @param {string[]} properties The properties to read of each.
- * @param {number} most The most entries read.
- * @returns {Array<{id: *, values: Object<string, ?PluginReading>}>} The entries; [] for none.
- */
-function listOf(envelope, properties, most) {
-    return instancesIn(envelope).slice(0, most).map(function (one) {
-        var values = {};
-        properties.forEach(function (property) { values[property] = readingIn(one, property); });
-        return { id: one ? one.instanceId : undefined, values: values };
-    });
-}
-
-/**
  * The plugins on the phone and what each serves, as the Pebble app lists them
  * (Pebble.enumeratePlugins: [{uuid, name, sources: [{category, items, properties, ...}],
  * actions}]). Nothing runs for it: the list is what the plugins declared when they were
@@ -662,7 +644,6 @@ module.exports = {
     firstOf: firstOf,
     instancesOf: instancesOf,
     lists: lists,
-    listOf: listOf,
     validUntilOf: validUntilOf,
     plugins: plugins,
     permissionOf: permissionOf

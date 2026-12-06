@@ -684,7 +684,7 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
     assert.deepEqual(own, { text: slotKey + 'PluginValueText', values: slotKey + 'PluginValueValues',
       plugin: slotKey + 'PluginValuePlugin', id: slotKey + 'PluginValueId',
       instance: slotKey + 'PluginValueInstance', look: slotKey + 'PluginValueLook', icon: slotKey + 'PluginValueIcon',
-      label: slotKey + 'PluginValueLabel', every: slotKey + 'PluginValueEvery', own: slotKey + 'PluginValueOwn' });
+      label: slotKey + 'PluginValueLabel', every: slotKey + 'PluginValueEvery' });
     Object.keys(own).forEach((name) => keys.push(own[name]));
     assert.deepEqual(catalog.pluginValueKeyList(slotKey), Object.values(own), 'the list of them');
     sheets.push(catalog.editSheet('pluginValue', slotKey));
@@ -698,7 +698,7 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
       [{ code: 'sun', key: slotKey + 'SunShows', defaultValue: 'sun', signed: false }]);
     assert.equal(catalog.sunShowsKey(slotKey), slotKey + 'SunShows');
   });
-  assert.equal(new Set(keys).size, 210, 'no slot shares a key with another');
+  assert.equal(new Set(keys).size, 189, 'no slot shares a key with another');
   assert.equal(new Set(sheets).size, 21, 'nor a dialog');
   assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValue:statusTopRight');
   assert.equal(catalog.editSheet('pluginValue', 'statusBar4Left'), 'threshPluginValue:statusBar4Left');
@@ -837,8 +837,9 @@ test('the slot list: each item in the group of what it shows, Other last with th
       groupChild: true, groupEnd: false }, ctx.slotKey + ': the Watch battery says where its days left come from');
     const dates = options.slice(options.findIndex((o) => o[1] === '__hdr_datelocation') + 1,
       options.findIndex((o) => o[1] === '__hdr_health'));
-    assert.deepEqual(dates[dates.length - 1], ['Next event', 'nextEvent', { desc: 'From your phone\'s calendar',
-      groupChild: true, groupEnd: true }], ctx.slotKey + ': the Next event ends Date and location');
+    assert.deepEqual(dates[dates.length - 1], ['Date countdown', 'countdown', { groupChild: true, groupEnd: true }],
+      ctx.slotKey + ': the Date countdown ends Date and location');
+    assert.equal(options.some((o) => o[1] === 'nextEvent'), false, ctx.slotKey + ': no Next event (the owner, 6 Dec)');
     const weather = options.slice(1, options.findIndex((o) => o[1] === '__hdr_sky'));
     assert.deepEqual(weather.slice(-2), [['Weather station', 'station', { desc: 'From Netatmo Weather', groupChild: true,
       groupEnd: false }], ['Tide', 'tide', { desc: 'From Tide', groupChild: true, groupEnd: true }]],
@@ -868,14 +869,12 @@ test('the Tide slot: a Plugin value slot with Tide fixed, its kind, its Bold and
     ctx), ctx.slotKey + ' on aplite'));
 });
 
-test('the Next event slot: a Plugin value slot with the Calendar fixed, its kind, its Bold and its dialog, never on aplite', () => {
-  const item = catalog.byCode('nextEvent');
-  assert.deepEqual([item.kind, item.icon, item.boldKind, item.app, item.needsPlugins, item.notAplite, item.repeatsInBar],
-    [catalog.KINDS.PLUGIN_TEXT, catalog.ICONS.PLUGIN_TEXT, 'pluginValue', true, true, true, true]);
-  assert.equal(catalog.editSheet('nextEvent', 'statusTopMid'), 'threshNextEvent:statusTopMid');
-  assert.equal(catalog.holdsValues('nextEvent'), true);
-  ALL_SLOT_CTXS.forEach((ctx) => assert.ok(!catalog.itemAvailable(item, {}, Object.assign({ plugins: true }, ENV_APLITE),
-    ctx), ctx.slotKey + ' on aplite'));
+// 3.5.0's test builds had a Next event slot, the Calendar's: it went before the release (the owner,
+// 6 Dec), and a slot that held it is Empty (migrations/status-slots.js RETIRED_SLOT_ITEMS).
+test('no Next event slot: no item, no dialog, no values', () => {
+  assert.equal(catalog.byCode('nextEvent'), null);
+  assert.equal(catalog.editSheet('nextEvent', 'statusTopMid'), null);
+  assert.equal(catalog.holdsValues('nextEvent'), false);
 });
 
 test('the Stock slot: a Plugin value slot with Stocks fixed, its kind, its Bold and its dialog, never on aplite', () => {

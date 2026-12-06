@@ -244,9 +244,6 @@
     { code: 'tide', label: 'Tide', listLine: 'From Tide', kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT,
       needsPlugins: true, notAplite: true, category: 'weather', repeatsInBar: true, app: true, boldKind: 'pluginValue',
       sheet: 'Tide', sheetArg: true },
-    { code: 'nextEvent', label: 'Next event', listLine: 'From your phone\'s calendar', kind: KINDS.PLUGIN_TEXT,
-      icon: ICONS.PLUGIN_TEXT, needsPlugins: true, notAplite: true, category: 'datelocation', repeatsInBar: true,
-      app: true, boldKind: 'pluginValue', sheet: 'NextEvent', sheetArg: true },
     { code: 'smartHome', label: 'Smart home', listLine: 'Lights and devices from Hue or Google Home',
       kind: KINDS.PLUGIN_TEXT, icon: ICONS.PLUGIN_TEXT, needsPlugins: true, notAplite: true, category: 'smarthome',
       repeatsInBar: true, app: true, boldKind: 'pluginValue', sheet: 'SmartHome', sheetArg: true },
@@ -768,13 +765,11 @@
   // kept before it had values, which only the move onto values reads (settings/domain/migrations/
   // status-slots.js movePluginValueOntoValues): the plugin, the value of it, which of its source's
   // instances, the label it printed for a value that is on or off, and how often it was read.
-  // Last, whether its text and values are its own, kept from a Plugin value slot that moved to the
-  // Next event (status-slots.js moveAppValuesIntoAppSlots; app-slots.js ownWords), until its
-  // dialog writes others: true, or none. Reset and a bar made or deleted clear them with the rest.
-  // ONE table for each slot's keys (pluginValueKeys) and the list of them (pluginValueKeyList).
+  // Reset and a bar made or deleted clear them with the rest. ONE table for each slot's keys
+  // (pluginValueKeys) and the list of them (pluginValueKeyList).
   var PLUGIN_VALUE_PARTS = { text: 'PluginValueText', values: 'PluginValueValues', plugin: 'PluginValuePlugin',
     id: 'PluginValueId', instance: 'PluginValueInstance', look: 'PluginValueLook', icon: 'PluginValueIcon',
-    label: 'PluginValueLabel', every: 'PluginValueEvery', own: 'PluginValueOwn' };
+    label: 'PluginValueLabel', every: 'PluginValueEvery' };
 
   /**
    * The settings a slot keeps for the Plugin value (PLUGIN_VALUE_PARTS), which the slot's own
@@ -785,7 +780,7 @@
    * (channel-scheduler.js onConfigClosed), the icon with them.
    * @param {string} slotKey A slot's settings key, e.g. 'statusForecastLeft'.
    * @returns {{text: string, values: string, plugin: string, id: string, instance: string,
-   *   look: string, icon: string, label: string, every: string, own: string}} Each one's key, e.g.
+   *   look: string, icon: string, label: string, every: string}} Each one's key, e.g.
    *   'statusForecastLeftPluginValueValues'.
    */
   function pluginValueKeys(slotKey) {

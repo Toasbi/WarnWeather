@@ -21,14 +21,13 @@
 // in a Plugin value slot alike (everyDefault, everyFor). An app whose slot has no Updates row (APPS
 // updates false: the Tide) has its plugin read at its own, whatever Updates is set (fixedEvery).
 //
-// An app may read its item's whole list rather than each value's entry (APPS list: the Next event,
-// whose slot picks its event among the Calendar's by the time and its rows, next-event.js), and draw
-// what it shows from what it reads (APPS draw, drawnOf). An app's dialog may pick what the slot
-// shows in two steps (APPS lead: the Tide's Next row, which tide, and the Weather station's Reading
-// row; then Show, how), each pair a Show choice of its own (leadOf, showsIn, choiceIn). An app may
-// read more than one plugin (APPS plugins: the Smart home's Hue and Google Home), each Show choice
-// a value of one of them (APPS shows plugin, item); its slot's Updates are its plugin's
-// (pluginOfSlot), and a slot starts on the first choice the phone serves (startOf).
+// An app may draw what it shows from what it reads (APPS draw, drawnOf: the Tide's next of either
+// tide). An app's dialog may pick what the slot shows in two steps (APPS lead: the Tide's Next row,
+// which tide, and the Weather station's Reading row; then Show, how), each pair a Show choice of its
+// own (leadOf, showsIn, choiceIn). An app may read more than one plugin (APPS plugins: the Smart
+// home's Hue and Google Home), each Show choice a value of one of them (APPS shows plugin, item); its
+// slot's Updates are its plugin's (pluginOfSlot), and a slot starts on the first choice the phone
+// serves (startOf).
 //
 // Pure. ES5 only (aplite PKJS, though aplite never shows the slots); dual context, for the
 // settings page (window.AppSlots).
@@ -37,7 +36,6 @@
     var catalog = node ? require('./status-line-catalog.js') : window.StatusLineCatalog;
     var pluginValues = node ? require('./plugin-values.js') : window.PluginValues;
     var pluginSlots = node ? require('./plugin-value-slots.js') : window.PluginValueSlots;
-    var nextEvent = node ? require('./next-event.js') : window.NextEvent;
     var tide = node ? require('./tide.js') : window.Tide;
     var station = node ? require('./station.js') : window.Station;
     var smartHome = node ? require('./smart-home.js') : window.SmartHome;
@@ -74,13 +72,8 @@
      *            kind (start).
      *   decimals The Decimals row's choices and where it starts, for the values that take it.
      *   noun     What one entry of its item is, as the dialog counts them ('stock').
-     *   list     Where its slot reads its item's whole list: the properties it reads of each entry
-     *            (plugin-values.js sourceOf list), one read for the slot (readsOf).
      *   draw     Where it draws what it shows from what it reads (drawnOf): fn(slot, readings,
      *            settings, nowMs) → {slot, readings}.
-     *   sample   Where its dialog's Show chips show each choice with readings of their own
-     *            (app-slots-page.js): fn(slot, readings, settings, nowMs) → the reading of each of the
-     *            slot's values.
      * In the catalog's order (status-line-catalog.js ITEMS), which codes keeps.
      */
     var APPS = {
@@ -101,29 +94,6 @@
             shows: tide.SHOWS,
             // The next of either tide: the one that comes first (tide.js soonerOf).
             draw: function (slot, readings, settings, nowMs) { return drawnSooner(slot, readings, nowMs); }
-        },
-        nextEvent: {
-            plugins: [{ uuid: nextEvent.CALENDAR, name: 'Calendar' }],
-            items: [nextEvent.ITEM],
-            look: 'both', icon: 'calendar', every: undefined, pickBy: false, noun: 'event',
-            list: nextEvent.PROPERTIES,
-            // A slot of its own words (one moved from a Plugin value slot) keeps them (ownWords).
-            draw: function (slot, readings, settings, nowMs) {
-                return nextEvent.drawn(slot, readings[0] || null, settings, nowMs, ownWords(APPS.nextEvent, slot));
-            },
-            // Each choice with the event still to start, whatever its time window (next-event.js).
-            sample: function (slot, readings, settings, nowMs) {
-                var event = nextEvent.comingEvent(readings[0] || null, settings, nowMs);
-                return event ? nextEvent.readingsFor(slot, event) : slot.values.map(function () { return null; });
-            },
-            shows: [
-                { id: 'nameLeft', name: 'Name and time left', text: '{1} {2}',
-                    values: [{ property: 'name' }, { property: 'starts_at', format: 'until' }] },
-                { id: 'nameStart', name: 'Name and start time', text: '{1} {2}',
-                    values: [{ property: 'name' }, { property: 'starts_at', format: 'hm' }] },
-                { id: 'left', name: 'Time left', text: '{1}', values: [{ property: 'starts_at', format: 'until' }] },
-                { id: 'name', name: 'Name', text: '{1}', values: [{ property: 'name' }] }
-            ]
         },
         smartHome: {
             plugins: [{ uuid: smartHome.HUE, name: 'Hue', items: smartHome.HUE_ITEMS },
@@ -334,19 +304,6 @@
         };
         var show = app.shows.filter(same)[0];
         return { show: show ? show.id : '', place: place, decimals: decimals };
-    }
-
-    /**
-     * @param {Object} app An app (APPS).
-     * @param {{text: string, values: Array<?Object>, own: (boolean|undefined)}} slot What the slot
-     *   shows (slotOf).
-     * @returns {boolean} Whether its text and values are its own: kept from a Plugin value slot
-     *   that moved here (own: the move marks it, and its dialog's choices clear the mark), though
-     *   they read as one of the app's Show choices ("{1}", the event's name), or none of them
-     *   (choiceOf). Such a slot shows them as the Plugin value slot did.
-     */
-    function ownWords(app, slot) {
-        return slot.own === true || choiceOf(app, slot).show === '';
     }
 
     /**
@@ -561,30 +518,8 @@
     }
 
     /**
-     * @param {Object} app An app that reads its item's whole list (APPS list).
-     * @returns {Object} The source it reads (plugin-values.js sourceOf list): its first plugin's item,
-     *   under a key of its own.
-     */
-    function listSourceOf(app) {
-        return pluginValues.sourceOf({ plugin: app.plugins[0].uuid, id: app.items[0] + '/' + app.list[0],
-            list: app.list });
-    }
-
-    /**
-     * @param {*} uuid A plugin's uuid, in either case.
-     * @param {string} category An item's category. @param {string} item The item.
-     * @returns {boolean} Whether an app reads the plugin's item whole (APPS list: the Calendar's
-     *   events), so a read of it brings its first plugin-values.js LIST_MOST entries.
-     */
-    function readsWhole(uuid, category, item) {
-        var app = appOfPlugin(uuid);
-        return Boolean(app && app.list) && app.items.indexOf(category + '/' + item) !== -1;
-    }
-
-    /**
      * What a slot reads (status-lines.js wantedPluginValues): a read for each of its values, its
-     * source (plugin-value-slots.js sourceOfValue) and how often (everyFor); for an app that reads
-     * its item's whole list, that list alone (listSourceOf).
+     * source (plugin-value-slots.js sourceOfValue) and how often (everyFor).
      * @param {?Object} settings Settings.
      * @param {string} slotKey The slot's settings key.
      * @param {Object} slot What it shows (slotOf).
@@ -592,8 +527,6 @@
      *   order: a null source for one that reads nothing (drawnOf takes its reading as none).
      */
     function readsOf(settings, slotKey, slot) {
-        var app = appOf(slot.app);
-        if (app && app.list) { return [{ slotKey: slotKey, source: listSourceOf(app), every: app.every }]; }
         return slot.values.map(function (value) {
             var source = pluginSlots.sourceOfValue(value);
             return { slotKey: slotKey, source: source, every: source ? everyFor(settings, slot, value) : undefined };
@@ -603,7 +536,7 @@
     /**
      * What a slot draws of what it reads, which the bake sends (plugin-value-text.js bakeSlot): the
      * slot, and the reading each of its values shows; what its app draws of them, for an app that
-     * draws its own (APPS draw: the Next event's event, picked by the time).
+     * draws its own (APPS draw: the Tide's next of either tide, picked by the time).
      * @param {Object} slot What the slot shows (slotOf).
      * @param {Array<?Object>} readings What each of its reads (readsOf) shows now (plugin-values.js
      *   shownFrom), null for none.
@@ -644,8 +577,6 @@
         everyDefault: everyDefault,
         fixedEvery: fixedEvery,
         everyFor: everyFor,
-        listSourceOf: listSourceOf,
-        readsWhole: readsWhole,
         readsOf: readsOf,
         drawnOf: drawnOf
     };

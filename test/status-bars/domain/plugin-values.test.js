@@ -103,19 +103,9 @@ test('sourceOf: a place in the item\'s list past the first, written into the key
     'nor does a complication');
 });
 
-test('sourceOf: a source that reads its item\'s whole list, by a key of its own that every reader takes apart', () => {
-  const list = ['name', 'starts_at', 'ends_at'];
-  const whole = pv.sourceOf({ plugin: UUID, id: 'calendar/event/name', list: list, instance: 'e1', position: 3 });
-  assert.equal(whole.key, UUID + '*/calendar/event/name');
-  assert.deepEqual(whole.key.split('/').slice(-3), ['calendar', 'event', 'name'], 'the value\'s parts, last');
-  assert.deepEqual([whole.list, whole.instance, whole.position], [list, '', 1], 'no instance, no place: the whole list');
-  assert.notEqual(whole.list, list, 'a copy');
-  assert.equal(pv.itemKeyOf(whole), UUID + '/calendar/event', 'of the same item as its values');
-  assert.equal(pv.LIST_MOST, 30, 'its first 30 entries');
-  assert.equal('list' in pv.sourceOf({ plugin: UUID, id: 'calendar/event/name', list: [] }), false, 'an empty list: none');
-  assert.equal(pv.sourceOf({ plugin: UUID, id: 'calendar/event/name', list: [] }).key, UUID + '/calendar/event/name');
-  assert.equal('list' in pv.sourceOf({ plugin: pv.PREFERENCES, id: pv.complicationId(2), list: list }), false,
-    'nor for a complication');
+test('sourceOf: a list in a pick is none of the source\'s: no source reads its item\'s whole list', () => {
+  const source = pv.sourceOf({ plugin: UUID, id: 'calendar/event/name', list: ['name', 'starts_at'], position: 3 });
+  assert.deepEqual([source.key, source.position, 'list' in source], [UUID + '@3/calendar/event/name', 3, false]);
 });
 
 test('whichMayOffer: the Which row picks one of a source\'s things, but never by its name, nor where the first is the one that matters', () => {

@@ -133,8 +133,8 @@ var TIPS = [
         // Add value (page/status-bars/plugin-value-page.js addPlugins), which also leads an app with
         // a slot of its own to that slot. Both are offered where the Plugin value is. Show me opens
         // the Status bars tab: any bar.
-        html: 'Status bars have slots of their own for your apps: Next event, Tide, Stock, Weather station, ' +
-            'and Smart home. For any other app, set a slot to Plugin value, tap Edit, and then tap Add value.',
+        html: 'Status bars have slots of their own for your apps: Tide, Stock, Weather station, and Smart ' +
+            'home. For any other app, set a slot to Plugin value, tap Edit, and then tap Add value.',
         open: { tab: 'watch' },
         when: pluginValueOffered
     },

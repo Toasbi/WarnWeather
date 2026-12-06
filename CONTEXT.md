@@ -255,16 +255,16 @@ estimate is owed to the watch, not sent at once: the re-bake's next tick sends i
 
 **App slot**:
 A slot item of its own for an app WarnWeather supports, in the slot list's group of what it shows,
-with the app's name on the line under it: Weather station (Netatmo Weather), Tide, Next event (the
-phone's calendar), Smart home (Hue and Google Home) and Stock (Stocks) (`status-bars/domain/app-slots.js`
-APPS). Each is a Plugin value slot with its app fixed: the same settings of the slot, reads and
-bake, and a dialog of its own, which picks what the slot shows by a Show row in the app's words
-(the Next event's Time window, While it's on, Calendars and All-day events; the Tide's Next; the
-Weather station's Reading; the Smart home's Show) in place of Add value (`app-slots-schema.js`,
+with the app's name on the line under it: Weather station (Netatmo Weather), Tide, Smart home (Hue
+and Google Home) and Stock (Stocks) (`status-bars/domain/app-slots.js` APPS). Each is a Plugin value
+slot with its app fixed: the same settings of the slot, reads and bake, and a dialog of its own,
+which picks what the slot shows by a Show row in the app's words (the Tide's Next; the Weather
+station's Reading; the Smart home's Show) in place of Add value (`app-slots-schema.js`,
 `app-slots-page.js`). On the 3.5.0 update a Plugin value slot whose values all come from one such
 app becomes that app's slot, with its values, text, Look and icon (`migrations/status-slots.js`),
 and Add value leads such an app to its slot. Not on aplite, and only where the Pebble app runs
-plugins.
+plugins. The phone's calendar has none (the owner, 6 Dec 2026): a Plugin value slot shows its
+events, and a slot that held the Next event of 3.5.0's test builds is Empty.
 _Avoid_: app value, supported slot.
 
 **Plugin value (status slot)**:
@@ -407,9 +407,10 @@ _Avoid_: precision.
 **Preset (Plugin value)**:
 A ready pick in Add values, which opens on a plugin's presets where it has some, with each value
 at each place under More options: one Supported value, such as a weather plugin's Today's high,
-shown as its own preset does, with its decimals (`known-values.js` presetsOf). The apps whose
-values came in pairs (a stock's ticker and today's change, the next event and its start) have
-slots of their own now (App slot), whose Show row offers those pairs.
+shown as its own preset does, with its decimals (`known-values.js` presetsOf), or a pair of
+them, such as the next event and its start. The other apps whose values came in pairs (a stock's
+ticker and today's change) have slots of their own now (App slot), whose Show row offers those
+pairs.
 _Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset).
 
 **Short number**:
