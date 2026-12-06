@@ -187,6 +187,7 @@
     var COMPLICATIONS_DESC = 'The ones you set in the Pebble app';
     var SHOWN_DESC = 'Already in this slot';
     var BUILT_IN_DESCS = {'00000000-0000-0000-0001-000000000003': 'What\'s playing on your phone',
+        '00000000-0000-0000-0001-000000000004': 'The events in your phone\'s calendar',
         '00000000-0000-0000-0001-000000000005': 'The notifications on your phone, newest first',
         '00000000-0000-0000-0001-000000000006': 'Your watch\'s own settings'};
     var OWN_SLOT = ' slot';

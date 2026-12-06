@@ -1623,7 +1623,7 @@ test('Add value lists the complications, then the other plugins, then the apps w
   assert.deepEqual(page.addPlugins(onValues([PRICE]), BASALT, slotArgs), [
     ['Complications', PREFERENCES, Object.assign({ desc: 'The ones you set in the Pebble app' }, OPENS_ADD)],
     ['Plugins', '__hdr_plugins', { disabled: true, groupHeader: true }],
-    ['Calendar', OWN_CALENDAR, IN_GROUP(false)],
+    ['Calendar', OWN_CALENDAR, Object.assign({ desc: 'The events in your phone\'s calendar' }, IN_GROUP(false))],
     ['music', MUSIC, IN_GROUP(false)],
     ['Phone', PHONE, IN_GROUP(false)],
     ['Stocks', STOCKS, Object.assign({ desc: 'Already in this slot' }, IN_GROUP(true))],
@@ -1656,7 +1656,7 @@ test('the apps with slots of their own: each names its slot, and its countdown w
   const listed = (env) => page.addPlugins(onValues([]), env, slotArgs).filter((o) => !o[2].groupHeader)
     .map((o) => [o[0], o[2].desc || '', o[2].sheet]);
   assert.deepEqual(listed(EMERY), [
-    ['Calendar', '', ADD_SHEET],
+    ['Calendar', 'The events in your phone\'s calendar', ADD_SHEET],
     ['Music', 'What\'s playing on your phone', ADD_SHEET],
     ['Google Home', 'Smart home slot', catalog.editSheet('smartHome', MID)],
     ['Hue', 'Smart home slot', catalog.editSheet('smartHome', MID)],
@@ -1664,7 +1664,7 @@ test('the apps with slots of their own: each names its slot, and its countdown w
     ['Phone', 'Phone battery slot', catalog.editSheet('phoneBattery', MID)],
     ['Stocks', 'Stock slot', catalog.editSheet('stock', MID)],
     ['Tide', 'Tide slot, and a countdown', catalog.editSheet('tide', MID)]],
-  'the Pebble app\'s Music says what it offers, and its Calendar is a plugin; the Phone leads to its slot where the '
+  'the Pebble app\'s Music and Calendar say what they offer, as plugins; the Phone leads to its slot where the '
     + 'phone reports its charge');
   assert.deepEqual(listed(BASALT).filter((o) => o[0] === 'Tide' || o[0] === 'Phone').map((o) => o.slice(0, 2)),
     [['Phone', ''], ['Tide', 'Tide slot']], 'no countdowns on the watch, and no Phone battery: the Phone a plugin');
