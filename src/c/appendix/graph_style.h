@@ -3,7 +3,7 @@
 // styles, named in its view word (layout.h view_ext_graph_style). A style is everything on
 // the settings page's Graphs › Forecast pane that draws the graph: its lines and their
 // trends, its colours and line styles, the rain bars' palette, the night shading, the left
-// axis and its length. The phone sends one record per shown style while a screen shows a
+// axis, its length and the grid lines. The phone sends one record per shown style while a screen shows a
 // style other than the first (CLAY_GRAPH_STYLE_1..3_UINT8, src/pkjs/weather/
 // graph-style-wire.js packs them), and empty tuples otherwise, which clear them: then every
 // screen draws the look the other Clay tuples carry
@@ -30,9 +30,16 @@
 //            GS_TREND_SPARE the spare trend (forecast_layer.c graph_style_series); 0 = off
 //   [7..11]  the curve insets, CLAY_CURVE_INSET_UINT8's five bytes
 //   [12..25] the line styling, CLAY_LINE_STYLE_UINT8's fourteen bytes
-//   [26..]   the rain bars' palette, BAR_PALETTE_UINT8's bytes: 3 per stop, 1 to 5 stops;
+//   [26]     the grid lines (docs/adr/0013-grid-lines-ride-the-graph-style.md; temp_grid.h
+//            draws them): bit 0 Grid lines on; bits 1-2 Grid line values (GS_GRID_VALUES_*:
+//            0 Left, 1 Right, 2 Both, 3 Off); bits 3-5 the metric (0 the temperature; a
+//            metric the watch doesn't know draws no grid lines); bits 6-7 0, and a record
+//            that sets them is refused
+//   [27..]   the rain bars' palette, BAR_PALETTE_UINT8's bytes: 3 per stop, 1 to 5 stops;
 //            none while the style draws no rain bars (another shown style may: the rain
 //            trend is shared)
+// A record stored before the grid byte (26 + 3k bytes) fails graph_style_valid under this
+// layout and reads as no record until the phone resends it.
 // Lockstep with src/pkjs/forecast-graphs/domain/graph-style-wire.js (packRecord), pinned by
 // test/forecast-graphs/domain/graph-style-wire.test.js and test/c/graph_style_test.c.
 #include <stdbool.h>
@@ -46,7 +53,8 @@
 #define GS_MAP                 3
 #define GS_INSETS              7
 #define GS_LINE_STYLE          12
-#define GS_PALETTE             26
+#define GS_GRID                26
+#define GS_PALETTE             27
 #define GS_MAP_BYTES           4    // one per line, SECOND..FIFTH
 #define GS_LINE_STYLE_BYTES    14   // CLAY_LINE_STYLE_UINT8's
 #define GS_STOP_BYTES          3    // one palette stop (palette.h)
@@ -55,6 +63,17 @@
 #define GS_FLAG_AXIS_MASK      0xFE // config.h GRAPH_OPT_AXIS_MASK
 #define GRAPH_STYLE_MIN_BYTES  GS_PALETTE   // no palette: the style draws no rain bars
 #define GRAPH_STYLE_MAX_BYTES  (GS_PALETTE + GS_STOP_BYTES * GS_MAX_STOPS)
+#define GS_GRID_ON             0x01
+#define GS_GRID_VALUES_SHIFT   1
+#define GS_GRID_VALUES_MASK    0x06
+#define GS_GRID_VALUES_LEFT    0
+#define GS_GRID_VALUES_RIGHT   1
+#define GS_GRID_VALUES_BOTH    2
+#define GS_GRID_VALUES_OFF     3
+#define GS_GRID_METRIC_SHIFT   3
+#define GS_GRID_METRIC_MASK    0x38
+#define GS_GRID_METRIC_TEMP    0    // the temperature: the one metric with grid lines yet
+#define GS_GRID_RESERVED       0xC0 // must be 0
 #define GS_TREND_SPARE         5    // the spare trend (series.h SERIES_SPARE; 5 is SERIES_BARS)
 #define GS_TREND_MAX           GS_TREND_SPARE
 
@@ -75,11 +94,12 @@
 #define GS_LS_FILL_ON          0x01
 
 // emery: whether `len` bytes are a whole record: the fixed fields, 0 to 5 whole palette
-// stops, and each line's trend 1 to GS_TREND_MAX or 0. A malformed record is refused whole
-// (app_message.c), so the last good one stays.
+// stops, each line's trend 1 to GS_TREND_MAX or 0, and the grid byte's reserved bits clear.
+// A malformed record is refused whole (app_message.c), so the last good one stays.
 static inline bool graph_style_valid(const uint8_t *rec, int len) {
     if (len < GRAPH_STYLE_MIN_BYTES || len > GRAPH_STYLE_MAX_BYTES
-            || (len - GS_PALETTE) % GS_STOP_BYTES != 0) {
+            || (len - GS_PALETTE) % GS_STOP_BYTES != 0
+            || (rec[GS_GRID] & GS_GRID_RESERVED)) {
         return false;
     }
     for (int i = 0; i < GS_MAP_BYTES; ++i) {
@@ -104,5 +124,22 @@ static inline uint8_t graph_style_trend(const uint8_t *rec, int line) {
 // emery: whether a whole record of `len` bytes draws rain bars: it carries their palette.
 static inline bool graph_style_bars(int len) {
     return len > GS_PALETTE;
+}
+
+// emery: whether a whole record's style draws grid lines (its grid byte's bit 0).
+static inline bool graph_style_grid_on(const uint8_t *rec) {
+    return (rec[GS_GRID] & GS_GRID_ON) != 0;
+}
+
+// emery: where the style's grid lines carry their numbers: GS_GRID_VALUES_LEFT, _RIGHT, _BOTH
+// or _OFF.
+static inline int graph_style_grid_values(const uint8_t *rec) {
+    return (rec[GS_GRID] & GS_GRID_VALUES_MASK) >> GS_GRID_VALUES_SHIFT;
+}
+
+// emery: the metric the style's grid lines follow: GS_GRID_METRIC_TEMP, or one this watch
+// doesn't know yet (it then draws no grid lines).
+static inline int graph_style_grid_metric(const uint8_t *rec) {
+    return (rec[GS_GRID] & GS_GRID_METRIC_MASK) >> GS_GRID_METRIC_SHIFT;
 }
 #endif  // PBL_PLATFORM_EMERY

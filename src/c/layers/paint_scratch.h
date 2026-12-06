@@ -10,6 +10,10 @@
 #include "c/services/health.h"
 #include "rain_radar_layer.h"
 #include "status_on_demand.h"
+#if defined(PBL_PLATFORM_EMERY)
+#include "c/appendix/temp_axis_pad.h"   // emery: the curve's fit, which the grid lines read
+#include "c/appendix/temp_grid.h"       // emery: the grid lines
+#endif
 
 // The paint scratch: the per-draw buffers of the update procs, in one block of .bss
 // they share. Each member is one proc's (or one pass's) working set, too big for the
@@ -36,6 +40,8 @@ typedef struct {
                                  // style draws of them (graph_style.h), at most as many
     uint8_t scale_undrawn;       // emery: the trends on the temperature's scale (graph_style.h
                                  // GS_SCALE bits) this style draws no line of
+    TempAxisFit  fit;            // emery: the temperature's fit (fit_temp_axis), and the air's
+    TempAxisRange air;           // bytes' range over every hour sent: the grid lines' scale
 #endif
     time_t forecast_start;
     Series series[SERIES_COUNT];
@@ -63,6 +69,8 @@ typedef struct {
 #if defined(PBL_PLATFORM_EMERY)
     ChartColorStop  style_bar_stops[PALETTE_MAX_STOPS];   // emery: a graph style's own palette
     int16_t         scale_trend[FORECAST_MAX_ENTRIES];    // emery: an undrawn scale trend's bytes
+    TempGridLine    grid_lines[TEMP_GRID_MAX_LINES];      // emery: the grid lines (temp_grid.h)
+    TempGridInkBox  hilo_ink[2];                          // emery: the high's and low's ink On graph
 #endif
 } ForecastPaint;
 

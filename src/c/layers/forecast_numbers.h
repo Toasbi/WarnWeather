@@ -14,6 +14,7 @@
 #include "c/appendix/config.h"
 #include "c/appendix/persist.h"
 #include "c/appendix/temp_axis_pad.h"
+#include "c/appendix/temp_grid.h"
 #include "c/appendix/theme.h"
 
 #if defined(PBL_PLATFORM_EMERY)
@@ -129,12 +130,14 @@ static int number_line_reach(const Series *s, const ChartDef *grid, int n, int g
 // them), inside the plot's content rows: from graph_left, the plot's left edge, to screen_w,
 // and from top, under the top stripe band, down to zero_y, the plot's baseline. font is the
 // numbers' (Bold values picks its face), hi and lo are the label texts, hs and ls their sizes
-// in it.
-static void forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
-                                      const ChartDef *grid, TempAxisExtremes e,
-                                      const Series *hi_s, const Series *lo_s, int16_t zero_y,
-                                      int top, int graph_left, int screen_w, GFont font,
-                                      const char *hi, GSize hs, const char *lo, GSize ls) {
+// in it. Writes each drawn number's ink box to ink[] (the grid lines' numbers give way to
+// them, temp_grid.h) and returns how many: 1 or 2.
+static int forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
+                                     const ChartDef *grid, TempAxisExtremes e,
+                                     const Series *hi_s, const Series *lo_s, int16_t zero_y,
+                                     int top, int graph_left, int screen_w, GFont font,
+                                     const char *hi, GSize hs, const char *lo, GSize ls,
+                                     TempGridInkBox *ink) {
     const int o = 1;   // the outline's ring
     // The plot's content rows between the stripe bands, from its left edge (no axis column On
     // graph) to the screen's right edge, shrunk by the outline: a number and its ring never
@@ -159,9 +162,13 @@ static void forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
     // The boxes get 2 px of slack: a box only content-sized can drop the text's last row
     // (health_graph_layer.c). Top-anchored, so the ink stays where it was placed.
     draw_number(ctx, hi, font, GRect(hb.x, hb.y, hs.w + 2, hs.h + 2));
-    if (both) {
-        draw_number(ctx, lo, font, GRect(lb.x, lb.y, ls.w + 2, ls.h + 2));
-    }
+    ink[0] = (TempGridInkBox){ hb.x, hb.x + hs.w, hb.y + status_ink_top(hs.h),
+                               status_cap_h(hs.h) };
+    if (!both) { return 1; }
+    draw_number(ctx, lo, font, GRect(lb.x, lb.y, ls.w + 2, ls.h + 2));
+    ink[1] = (TempGridInkBox){ lb.x, lb.x + ls.w, lb.y + status_ink_top(ls.h),
+                               status_cap_h(ls.h) };
+    return 2;
 }
 
 // emery: the hi/lo labels name the hours on screen (the 12 h and long grids, which clip the
@@ -175,11 +182,12 @@ static void forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
 // shown style's lines), read into `scratch`. Reads the bytes, so it runs before fit_temp_axis
 // turns them into rows. The label strip was measured on the global labels
 // (text_labels_refresh), never narrower: digits are monospace, in the bold face too, and every
-// visible value lies inside [TEMP_MIN, TEMP_MAX]. Writes the texts to hi and lo, cap bytes each.
+// visible value lies inside [TEMP_MIN, TEMP_MAX]. Writes the texts to hi and lo, cap bytes each,
+// and their values to vals[0] (the low) and vals[1] (the high): the grid lines' range.
 static __attribute__((noinline)) void forecast_numbers_relabel(const ForecastDataset *ds,
                                                                 bool scale, int16_t *scratch,
                                                                 char *hi, char *lo,
-                                                                size_t cap) {
+                                                                size_t cap, int *vals) {
     const Series *const first = &ds->series[SERIES_FIRST];
     const int fit = ds->fit_entries, n = ds->sent_entries;
     TempAxisRange r = TEMP_AXIS_RANGE_NONE;
@@ -199,8 +207,10 @@ static __attribute__((noinline)) void forecast_numbers_relabel(const ForecastDat
         if (got > 0) { temp_axis_range_widen(&g, scratch, got, true); }
     }
     const int t_lo = persist_get_temp_min(), t_hi = persist_get_temp_max();
-    snprintf(lo, cap, "%d", config_localize_temp(temp_axis_byte_temp(r.lo, g, t_lo, t_hi)));
-    snprintf(hi, cap, "%d", config_localize_temp(temp_axis_byte_temp(r.hi, g, t_lo, t_hi)));
+    vals[0] = config_localize_temp(temp_axis_byte_temp(r.lo, g, t_lo, t_hi));
+    vals[1] = config_localize_temp(temp_axis_byte_temp(r.hi, g, t_lo, t_hi));
+    snprintf(lo, cap, "%d", vals[0]);
+    snprintf(hi, cap, "%d", vals[1]);
 }
 
 #endif  // PBL_PLATFORM_EMERY

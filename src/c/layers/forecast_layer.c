@@ -16,6 +16,9 @@
 #include "c/appendix/theme.h"
 #include "c/appendix/temp_axis_pad.h"
 #include "c/appendix/graph_style.h"
+#if defined(PBL_PLATFORM_EMERY)
+#include "c/appendix/temp_grid.h"   // emery: the grid lines
+#endif
 #include "paint_scratch.h"
 
 #define TEMP_LABEL_PAD 2
@@ -82,6 +85,18 @@ static int s_style_len;
 static void style_reload(void) {
     const int n = persist_get_graph_style(s_style, s_style_rec, sizeof(s_style_rec));
     s_style_len = graph_style_valid(s_style_rec, n) ? n : 0;
+}
+
+// emery: whether the graph on screen draws grid lines (temp_grid.h): its style's record turns
+// them on for the temperature, the one metric this watch draws them for. No record, none.
+static inline bool grid_on(void) {
+    return s_style_len && graph_style_grid_on(s_style_rec)
+           && graph_style_grid_metric(s_style_rec) == GS_GRID_METRIC_TEMP;
+}
+
+// emery: whether its grid lines carry numbers (Grid line values not Off).
+static inline bool grid_numbers_on(void) {
+    return grid_on() && graph_style_grid_values(s_style_rec) != GS_GRID_VALUES_OFF;
 }
 #endif
 
@@ -379,6 +394,11 @@ static Layer *s_forecast_clip;
 #endif
 static char s_buffer_lo[12];
 static char s_buffer_hi[12];
+#if defined(PBL_PLATFORM_EMERY)
+// emery: the values s_buffer_lo and s_buffer_hi print, the low first: the curve's range, which
+// the grid lines keep inside (temp_grid.h THE LINES).
+static int s_label_vals[2];
+#endif
 
 #if defined(WW_LINE_STYLE)
 // Bold values (persist.h persist_get_forecast_numbers_bold): the hi/lo numbers print in the
@@ -386,8 +406,30 @@ static char s_buffer_hi[12];
 // (text_labels_refresh), so the strip is measured and the numbers drawn in one font. aplite,
 // whose settings page has no Bold values, keeps the label font.
 static bool s_numbers_bold;
+#if defined(PBL_PLATFORM_EMERY)
+// emery: while the grid lines' numbers show (Gothic 18 whatever Larger graph fonts says), the
+// high and low print in Gothic 24 with Larger graph fonts off too, so they stay a size larger
+// than the lines' numbers (ADR 0013). Set with the label texts (text_labels_refresh), so the
+// strip is measured and the numbers drawn in one font; false, the label font as everywhere.
+static bool s_hilo_large;
+
+static GFont numbers_font_pick(void) {
+    if (!s_hilo_large) { return bottom_view_number_font(s_numbers_bold); }
+    return fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_LARGE_BOLD
+                                                : BOTTOM_VIEW_LABEL_FONT_KEY_LARGE);
+}
+
+static GSize numbers_size_pick(const char *text) {
+    if (!s_hilo_large) { return bottom_view_number_size(text, s_numbers_bold); }
+    return graphics_text_layout_get_content_size(text, numbers_font_pick(), GRect(0, 0, 200, 40),
+                                                 GTextOverflowModeFill, GTextAlignmentRight);
+}
+#define numbers_font() numbers_font_pick()
+#define numbers_size(text) numbers_size_pick(text)
+#else
 #define numbers_font() bottom_view_number_font(s_numbers_bold)
 #define numbers_size(text) bottom_view_number_size((text), s_numbers_bold)
+#endif
 #else
 #define numbers_font() bottom_view_label_font()
 #define numbers_size(text) bottom_view_label_size(text)
@@ -491,18 +533,19 @@ static void draw_left_axis(GContext *ctx, int h, int16_t baseline_y,
 // number over its own (forecast_numbers.h). Off: none. On the graph and Off leave no strip:
 // the plot starts at the screen's left edge (forecast_update_proc).
 // noinline: its locals stay off forecast_update_proc's frame while the chart layers draw
-// (fit_temp_axis' reason).
-static __attribute__((noinline)) void draw_axis_numbers(GContext *ctx, const ForecastDataset *ds,
-                                                         const ChartDef *grid, int h,
-                                                         int16_t zero_y, int top,
-                                                         int graph_left, int screen_w,
-                                                         uint8_t opts) {
+// (fit_temp_axis' reason). Returns how many ink boxes of the numbers On graph it wrote to
+// `ink` (the grid lines' numbers give way to them, grid_numbers_draw): none for the others.
+static __attribute__((noinline)) int draw_axis_numbers(GContext *ctx, const ForecastDataset *ds,
+                                                        const ChartDef *grid, int h,
+                                                        int16_t zero_y, int top,
+                                                        int graph_left, int screen_w,
+                                                        uint8_t opts, TempGridInkBox *ink) {
     const int n = ds->fit_entries;   // the hours the scale and the labels cover (on screen)
     const bool scale = (opts & GRAPH_OPT_SCALE_NUMS) != 0;
     const int mode = opts & GRAPH_OPT_NUMS_MASK;
     if (!mode && !scale) {   // today's call, today's pixels
         draw_left_axis(ctx, h, zero_y, ds->series[SERIES_FIRST].line.values, n);
-        return;
+        return 0;
     }
     const Series *hi_s, *lo_s;
     const TempAxisExtremes e = forecast_numbers_extremes(ds, n, scale, &hi_s, &lo_s);
@@ -510,13 +553,87 @@ static __attribute__((noinline)) void draw_axis_numbers(GContext *ctx, const For
         // On axis, naming the scale: the strip's labels line up with the scale's ends.
         const int16_t ends[2] = { (int16_t)e.lo, (int16_t)e.hi };
         draw_left_axis(ctx, h, zero_y, ends, 2);
-        return;
+        return 0;
     }
     if (mode == GRAPH_OPT_NUMS_GRAPH) {
-        forecast_numbers_on_graph(ctx, ds, grid, e, hi_s, lo_s, zero_y, top, graph_left,
-                                  screen_w, numbers_font(), s_buffer_hi,
-                                  numbers_size(s_buffer_hi), s_buffer_lo,
-                                  numbers_size(s_buffer_lo));
+        return forecast_numbers_on_graph(ctx, ds, grid, e, hi_s, lo_s, zero_y, top, graph_left,
+                                         screen_w, numbers_font(), s_buffer_hi,
+                                         numbers_size(s_buffer_hi), s_buffer_lo,
+                                         numbers_size(s_buffer_lo), ink);
+    }
+    return 0;
+}
+
+// emery: the grid lines of the graph on screen (temp_grid.h), into lines[]: on the curve's
+// scale (the fit fit_temp_axis left in ds, and the band the phone sent the bytes on: the air's
+// bytes over every hour sent are TEMP_MIN and TEMP_MAX, or, with the high and low naming the
+// scale, bytes 0 and 250 are), over the curve's range (the low and the high its labels print,
+// s_label_vals), in the plot's content rows from `top` (under a top stripe band) to its zero
+// row `zero_y`, their numbers placed unless Grid line values is Off. How
+// many: none without a record that turns them on, or without a scale (a flat band).
+// noinline: fit_temp_axis' reason.
+static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempGridLine *lines,
+                                                 bool scale_nums, int top, int zero_y) {
+    if (!grid_on()) { return 0; }
+    const TempAxisRange band = scale_nums ? (TempAxisRange){ 0, FORECAST_TREND_FULL_SCALE }
+                                          : ds->air;
+    const bool celsius = config_get()->celsius;
+    TempGridScale s;
+    if (!temp_grid_scale(zero_y, ds->fit.off, ds->fit.d, ds->fit.span, band.lo, band.hi,
+                         persist_get_temp_min(), persist_get_temp_max(), celsius, &s)) {
+        return 0;
+    }
+    const TempGridSet set = temp_grid_lines(&s, top, zero_y, s_label_vals[0], s_label_vals[1],
+                                            celsius, lines);
+    if (grid_numbers_on()) {
+        temp_grid_numbers(lines, set, top, zero_y);
+    }
+    return set.n;
+}
+
+// emery: the grid lines, under the curve and over the fill: a dotted line 1 px every 3 px from
+// the plot's left edge x0 + 1, a solid one its whole width, to x1 (exclusive), in light gray.
+static __attribute__((noinline)) void grid_lines_draw(GContext *ctx, const TempGridLine *lines,
+                                                      int n, int x0, int x1) {
+    graphics_context_set_stroke_color(ctx, GColorLightGray);
+    graphics_context_set_fill_color(ctx, GColorLightGray);
+    for (int i = 0; i < n; ++i) {
+        const int y = lines[i].y;
+        if (lines[i].solid) {
+            graphics_fill_rect(ctx, GRect(x0, y, x1 - x0, 1), 0, GCornerNone);
+            continue;
+        }
+        for (int x = x0 + 1; x < x1; x += 3) {
+            graphics_draw_pixel(ctx, GPoint(x, y));
+        }
+    }
+}
+
+// emery: the grid lines' numbers, with the high and low: Gothic 18 (bold with Bold values),
+// outlined as the numbers On graph are (draw_number), at the plot's left edge x0, its right
+// end x1 or both (Grid line values), each left out where it would touch the high's or the
+// low's ink, hilo[0..n_hilo) (draw_axis_numbers).
+static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const TempGridLine *lines,
+                                                        int n, const TempGridInkBox *hilo,
+                                                        int n_hilo, int x0, int x1) {
+    const GFont font = fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_BOLD
+                                                            : BOTTOM_VIEW_LABEL_FONT_KEY);
+    const int side = graph_style_grid_values(s_style_rec);
+    char text[8];
+    for (int i = 0; i < n; ++i) {
+        if (lines[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
+        snprintf(text, sizeof(text), "%d", lines[i].t);
+        const GSize size = graphics_text_layout_get_content_size(text, font, GRect(0, 0, 200, 40),
+                                                                 GTextOverflowModeFill,
+                                                                 GTextAlignmentLeft);
+        int xs[2];
+        const int k = temp_grid_xs(side, x0, x1, size.w, xs);
+        for (int j = 0; j < k; ++j) {
+            if (temp_grid_gives_way(xs[j], size.w, lines[i].ink, hilo, n_hilo)) { continue; }
+            // 2 px of slack, as the high and low have (forecast_numbers_on_graph).
+            draw_number(ctx, text, font, GRect(xs[j], lines[i].ink - status_ink_top(size.h),
+                                               size.w + 2, size.h + 2));
+        }
     }
 }
 #endif
@@ -552,6 +669,13 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
                                                 temp_axis_margins(first->line.inset_y, plot_h,
                                                                   anchors),
                                                 plot_h, FORECAST_TREND_FULL_SCALE);
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines' scale (temp_grid.h THE SCALE): the fit, and the air's bytes over
+    // every hour sent, read before they turn into rows below.
+    ds->fit = fit;
+    ds->air = (TempAxisRange)TEMP_AXIS_RANGE_NONE;
+    temp_axis_range_widen(&ds->air, first->line.values, ds->sent_entries, false);
+#endif
     for (Series *s = first; s < end; ++s) {
         if (s == first || (s->present && s->line.inset_y)) {
             // Every hour sent: a clipped hour past the right edge holds to the content rows.
@@ -816,10 +940,17 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     if (!day8 || ds->num_entries < ds->sent_entries
             || (scale_nums && ds->scale_undrawn)) {
         forecast_numbers_relabel(ds, scale_nums, paint->scale_trend,   // every paint
-                                 s_buffer_hi, s_buffer_lo, sizeof(s_buffer_hi));
+                                 s_buffer_hi, s_buffer_lo, sizeof(s_buffer_hi), s_label_vals);
     }
 #endif
     fit_temp_axis(ds, temp_rows, edges.anchors);
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines on the curve's scale, in the plot's content rows (temp_grid.h).
+    const int grid_n = grid_build(ds, paint->grid_lines, scale_nums, top_band, plot_axis_y);
+    // The plot's right end on screen: its last column, or the screen's edge before it.
+    const int grid_x1 = (outer.origin.x + outer.size.w < bounds.size.w)
+                        ? outer.origin.x + outer.size.w : bounds.size.w;
+#endif
 #endif
 
     // Z-order = drawing order, bottom first: each layer is built into the one scratch
@@ -915,6 +1046,12 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
                          CHART_LINE_SOLID);
     }
 
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines, over the fill, the bars and the metric lines, under the curve.
+    if (grid_n) {
+        grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
+    }
+#endif
     *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
         .values = first->line.values, .points = area_pts, .count = ds->num_entries,
         .lo = 0, .hi = TEMP_HI,
@@ -971,8 +1108,13 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // hi/lo temp strip: chart-adjacent chrome, not a chart layer
 #if defined(PBL_PLATFORM_EMERY)
     // emery: beside the graph, on it or off, naming the curve or the scale (left axis).
-    draw_axis_numbers(ctx, ds, grid, h, plot_axis_y, top_band, graph_left, bounds.size.w,
-                      axis_opts);
+    const int n_hilo = draw_axis_numbers(ctx, ds, grid, h, plot_axis_y, top_band, graph_left,
+                                         bounds.size.w, axis_opts, paint->hilo_ink);
+    // emery: the grid lines' numbers with the high and low, giving way to them.
+    if (grid_n) {
+        grid_numbers_draw(ctx, paint->grid_lines, grid_n, paint->hilo_ink, n_hilo,
+                          outer.origin.x, grid_x1);
+    }
 #else
     draw_left_axis(ctx, h, plot_axis_y, first->line.values, ds->num_entries);
 #endif
@@ -991,8 +1133,17 @@ static void text_labels_refresh()
     const int temp_hi = persist_get_temp_max();
     snprintf(s_buffer_hi, sizeof(s_buffer_hi), "%d", config_localize_temp(temp_hi));
     snprintf(s_buffer_lo, sizeof(s_buffer_lo), "%d", config_localize_temp(temp_lo));
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines' range, as the labels print it.
+    s_label_vals[0] = config_localize_temp(temp_lo);
+    s_label_vals[1] = config_localize_temp(temp_hi);
+#endif
 #if defined(WW_LINE_STYLE)
     s_numbers_bold = persist_get_forecast_numbers_bold();
+#endif
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the high and low a size above the grid lines' numbers while those show.
+    s_hilo_large = grid_numbers_on() && !config_large_graph_font();
 #endif
     // The left axis's numbers On graph or Off (emery's options; 0 elsewhere) claim no strip:
     // the forecast then draws from the screen's left edge (forecast_update_proc).
