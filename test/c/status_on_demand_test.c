@@ -346,17 +346,25 @@ static void item_j_bar(StatusRowSlot slots[3], StatusSlotMeasure m[3], CdFake *f
 static const CountdownRow CALENDAR = { .held = { 0, 1, 0 }, .slots = { 0, TICKS(2, 0, 0), 0 },
                                        .chars = { 0, 8, 0 } };
 
-static void calendar_bar(StatusRowSlot slots[3], StatusSlotMeasure m[3], CdFake *fake,
-                         uint8_t icon, const char *text, int8_t dir) {
+// ... its icon drawn `icon_w` px wide: 0 for a slot whose Icon is None, which keeps its own icon
+// (its short forms are that icon's) but draws none (status_line.c: the drawn id 0).
+static void calendar_bar_drawn(StatusRowSlot slots[3], StatusSlotMeasure m[3], CdFake *fake,
+                               uint8_t icon, int16_t icon_w, const char *text, int8_t dir) {
     slot(&slots[0], SLOT_EMPTY, STATUS_ICON_NONE, "");
     slot(&slots[1], SLOT_TEXT, icon, text);
     slots[1].dir = dir;
     slot(&slots[2], SLOT_EMPTY, STATUS_ICON_NONE, "");
     m[0] = full(&slots[0], 0);
-    m[1] = full(&slots[1], icon == STATUS_ICON_NONE ? 0 : 16);
+    m[1] = full(&slots[1], icon_w);
     m[2] = full(&slots[2], 0);
     *fake = (CdFake) { .row = &CALENDAR, .slots = slots, .rest = { 0, 18, 0 } };
     countdown_fit(&CALENDAR, ROW_W, m, cd_set_name, fake);
+}
+
+// ... its icon, where it has one, drawn 16 px wide.
+static void calendar_bar(StatusRowSlot slots[3], StatusSlotMeasure m[3], CdFake *fake,
+                         uint8_t icon, const char *text, int8_t dir) {
+    calendar_bar_drawn(slots, m, fake, icon, icon == STATUS_ICON_NONE ? 0 : 16, text, dir);
 }
 
 static void countdowns(void) {
@@ -766,6 +774,55 @@ static void glyph_alone(void) {
            STATUS_ROW_ICON_TEXT_GAP + slots[1].tail_floor_w);
 }
 
+// On Icon None the Precipitation amount draws no glyph, so its glyph alone, its one short member,
+// shows nothing, and nor would Calendar after it (status_row_layout.c fit_group). Its member
+// without the name copies the full form instead, "4mm" with Calendar's time alone, which brings
+// the slot back beside an item that hid it with the name.
+static void glyph_none(void) {
+    StatusRowSlot slots[3];
+    StatusSlotMeasure m[3];
+    CdFake fake;
+    StatusOdFamilies f;
+    OdLayout hidden;   // a layout that hides every slot
+    memset(&hidden, 0, sizeof(hidden));
+    hidden.plain = 7;   // ... where the plain row shows them all
+    calendar_bar_drawn(slots, m, &fake, STATUS_ICON_COND_RAIN, 0, "4mm", -1);
+    f.charging = false;
+    for (int i = 0; i < 3; i++) { status_od_family(&f, i, &slots[i], &m[i], &s_env, ROW_W); }
+    const OdSlotIn *in = &f.in[1];
+    StatusSlotPlace scratch;
+    expect("none: then the glyph alone", in->n, 2);
+    expect("none: which shows nothing", status_slot_place_at(&in->m[1], 0, ROW_W, &scratch), 0);
+    expect("none: the names give way", status_od_nameless(&f, slots, NO_ITEMS, &hidden), 1);
+    expect("none: a member more", in->n, 3);
+    expect("none: the full form's text", in->m[2].text_w, 3 * CHAR_W);
+    expect("none: without the name", in->m[2].suffix_w, slots[1].tail_floor_w);
+    expect("none: which shows", status_slot_place_at(&in->m[2], 0, ROW_W, &scratch) > 0, 1);
+    status_od_take(&f, 1, 2, &slots[1], &m[1]);
+    expect_str("none: takes \"4mm\"", slots[1].text, "4mm");
+    expect_nameless("none", &slots[1], &m[1], 0);
+
+    // The first item on the right that hides the slot with Calendar's name leaves it room without.
+    int shown = 0;
+    for (int16_t w = 1; w < ROW_W && !shown; w++) {
+        OdSideIn sides[2];
+        OdLayout once, out;
+        calendar_bar_drawn(slots, m, &fake, STATUS_ICON_COND_RAIN, 0, "4mm", -1);
+        no_items(sides);
+        add_item(sides, 1, OD_UV, w);
+        lay_out_once(slots, m, sides, &f, &once);
+        if (once.place[1].visible) { continue; }
+        calendar_bar_drawn(slots, m, &fake, STATUS_ICON_COND_RAIN, 0, "4mm", -1);
+        lay_out(slots, m, sides, false, &f, &out);
+        shown = 1;
+        expect("none beside an item: the slot shows", out.place[1].visible, 1);
+        expect("none beside an item: as its member without the name", out.variant[1], 2);
+        expect_str("none beside an item: \"4mm\"", slots[1].text, "4mm");
+        expect_nameless("none beside an item", &slots[1], &m[1], 0);
+    }
+    expect("none: an item hides it with the name", shown, 1);
+}
+
 // Calendar after the right slot's text ("12°"), a date on the left and "Sunny" in the middle.
 static const CountdownRow CALENDAR_RIGHT = { .held = { 0, 0, 1 },
                                              .slots = { 0, 0, TICKS(3, 0, 0) },
@@ -1088,6 +1145,7 @@ int main(void) {
     nameless_picks();
     side_without_items();
     glyph_alone();
+    glyph_none();
     sweep();
 #endif
     if (s_failures) {
