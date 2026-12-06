@@ -58,6 +58,17 @@ test('a Plugin value slot of one supported app moves to its slot, keeping its va
 const reads = (settings) => statusLines.wantedPluginValues(settings, { platform: 'basalt' })
   .map((slot) => [slot.slotKey, slot.source.key, slot.every]);
 
+/**
+ * Run the ledger on settings from before 3.5.0 as an update runs it, from the Plugin value's move
+ * into the slots that hold it on (migrations/registry.js, PLUGIN_VALUE_SLOTS_MIGRATION_KEY).
+ * @param {Object} blob Stored settings, mutated in place.
+ * @returns {void}
+ */
+function upgrade(blob) {
+  const from = registry.findIndex((entry) => entry.key === KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
+  registry.slice(from).forEach((entry) => entry.run(blob, {}));
+}
+
 test('a moved slot reads what it read: the same values, of the same plugins, as often', () => {
   const blob = holding([STOCKS + '!finance/stock/ticker!1', STOCKS + '!finance/stock/day_change_percent!1!!1']);
   const before = reads(blob);
@@ -72,8 +83,7 @@ test('a slot that read an app\'s plugin hourly before 3.5.0 still does, moved or
   [{}, { pluginValueEvery: '60' }].forEach((every) => {
     [['finance/stock/price', 'stock'], ['finance/index/price', 'pluginValue']].forEach(([id, code]) => {
       const blob = Object.assign({ statusTopLeft: 'pluginValue', pluginValuePlugin: STOCKS, pluginValueId: id }, every);
-      const from = registry.findIndex((entry) => entry.key === KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
-      registry.slice(from).forEach((entry) => entry.run(blob, {}));
+      upgrade(blob);
       assert.equal(blob.statusTopLeft, code, id);
       assert.deepEqual(reads(blob), [['statusTopLeft', STOCKS + '/' + id, '60']], JSON.stringify(every) + ': ' + id);
     });
@@ -145,8 +155,7 @@ test('the ledger runs it right after the move onto values, marks it at once and 
 test('an install from before 3.5.0 whose Plugin value slot showed a share price shows it in a Stock slot', () => {
   const blob = { statusTopLeft: 'pluginValue', pluginValuePlugin: STOCKS, pluginValueId: 'finance/stock/price',
     pluginValueEvery: '30' };
-  const from = registry.findIndex((entry) => entry.key === KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
-  registry.slice(from).forEach((entry) => entry.run(blob, {}));
+  upgrade(blob);
   assert.equal(blob.statusTopLeft, 'stock');
   assert.deepEqual(statusLines.wantedPluginValues(blob, { platform: 'basalt' }).map((slot) => [slot.slotKey,
     slot.source.key, slot.every]), [['statusTopLeft', STOCKS + '/finance/stock/price', '30']]);
@@ -154,10 +163,8 @@ test('an install from before 3.5.0 whose Plugin value slot showed a share price 
 
 test('an install from before 3.5.0 whose Plugin value slot showed the next event still does, in that slot', () => {
   const blob = { statusTopLeft: 'pluginValue', pluginValuePlugin: CALENDAR, pluginValueId: 'calendar/event/name' };
-  const from = registry.findIndex((entry) => entry.key === KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
-  registry.slice(from).forEach((entry) => entry.run(blob, {}));
+  upgrade(blob);
   assert.equal(blob.statusTopLeft, 'pluginValue');
-  assert.deepEqual(statusLines.wantedPluginValues(blob, { platform: 'basalt' }).map((slot) => [slot.slotKey,
-    slot.source.key, slot.every]), [['statusTopLeft', CALENDAR + '/calendar/event/name', undefined]],
-  'the Pebble app\'s Calendar, read live: no Updates');
+  assert.deepEqual(reads(blob), [['statusTopLeft', CALENDAR + '/calendar/event/name', undefined]],
+    'the Pebble app\'s Calendar, read live: no Updates');
 });
