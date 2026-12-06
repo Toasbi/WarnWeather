@@ -11,6 +11,7 @@ const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
 const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-settings.js');
 const keyResult = require('../../../src/pkjs/weather/domain/keys/key-result.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
+const { calendarValueSlot } = require('../../helpers/status-slots.js');
 
 const STOCKS = '0f0e0d0c-0000-4000-8000-00000000abcd';
 
@@ -100,17 +101,6 @@ const slotWarning = (kind) => ({ id: kind + ':statusTopMid:0', kind: kind, slot:
 
 /** The Pebble app's own Calendar, which a Plugin value slot and the Calendar countdown read. */
 const CALENDAR = require('../../../src/pkjs/alerts/domain/countdown-plugins.js').OWN_CALENDAR;
-
-/**
- * @param {string} [slotKey] The slot: the Watch bar's middle one where none is given.
- * @returns {Object} Settings with it a Plugin value slot that shows the next event's name.
- */
-function calendarSlotted(slotKey) {
-  const key = slotKey || 'statusTopMid';
-  return { [key]: 'pluginValue', [catalog.pluginValueKeys(key).values]: pluginSlots.formatValues([value({
-    source: CALENDAR, path: 'calendar/event/name', position: 1, id: '', name: '', pluginName: 'Calendar',
-    valueName: 'Name' })]) };
-}
 
 test('an app slot\'s warning names the slot as the slot list does, and its app, and opens the slot\'s dialog', () => {
   const S = appSlotted('stock', { place: AAPL });
@@ -277,7 +267,7 @@ test('Calendar not answered yet offers Allow now where the page can have the Peb
 });
 
 test('the Calendar refused: the Calendar named, the slot by its place, at its dialog', () => {
-  const refused = present(slotWarning('pluginRefused'), calendarSlotted());
+  const refused = present(slotWarning('pluginRefused'), calendarValueSlot('statusTopMid'));
   assert.equal(refused.title, 'WarnWeather can’t read Calendar');
   assert.equal(refused.body, 'The Watch bar’s middle slot shows <b>--</b>. To allow it, tap ' + texts.SHIELD
     + ' at the top of this screen, and then select Allow.');
@@ -298,21 +288,21 @@ test('a value kept from 3.4.1, which kept no plugin name, is named as its countd
 });
 
 test('a countdown\'s permission warning names the slots whose refusal it says too, while they read its plugin', () => {
-  const S = Object.assign({ [countdownSettings.LIST_KEY]: 'calendar' }, calendarSlotted());
+  const S = Object.assign({ [countdownSettings.LIST_KEY]: 'calendar' }, calendarValueSlot('statusTopMid'));
   const w = { id: 'countdownPermission:calendar', kind: 'countdownPermission', countdown: 'calendar', state: 'denied',
     slots: ['statusTopMid'] };
   assert.equal(present(w, S).body.indexOf('The Calendar countdown can’t read your events, so it doesn’t show, and '
     + 'the Watch bar’s middle slot shows <b>--</b>. You said no before. To allow it'), 0);
   assert.equal(present(w, Object.assign({}, S, { statusTopMid: 'empty' })).body.indexOf('The Calendar countdown '
     + 'can’t read your events, so it doesn’t show. You said no before.'), 0, 'the slot shows something else now');
-  const two = Object.assign({}, S, calendarSlotted('statusTopLeft'));
+  const two = Object.assign({}, S, calendarValueSlot('statusTopLeft'));
   assert.equal(present(Object.assign({}, w, { slots: ['statusTopLeft', 'statusTopMid'] }), two).body.indexOf(
     'so it doesn’t show, and the Watch bar’s left slot and the Watch bar’s middle slot show <b>--</b>.') !== -1, true);
 });
 
 test('a countdown\'s permission warning that names a slot offers no Don\'t show again, and stays as the slot\'s '
   + 'refusal once the countdown is off', () => {
-  const S = Object.assign({ [countdownSettings.LIST_KEY]: 'calendar' }, calendarSlotted());
+  const S = Object.assign({ [countdownSettings.LIST_KEY]: 'calendar' }, calendarValueSlot('statusTopMid'));
   const alone = { id: 'countdownPermission:calendar', kind: 'countdownPermission', countdown: 'calendar',
     state: 'denied' };
   const w = Object.assign({}, alone, { slots: ['statusTopMid'] });
@@ -335,7 +325,7 @@ test('a countdown\'s permission warning that names a slot offers no Don\'t show 
     null, 'allowed while the page is open');
   assert.equal(present(alone, Object.assign({}, S, { [countdownSettings.LIST_KEY]: '' })), null,
     'the countdown\'s alone leaves with it');
-  const two = Object.assign({}, S, calendarSlotted('statusTopLeft'), { [countdownSettings.LIST_KEY]: '' });
+  const two = Object.assign({}, S, calendarValueSlot('statusTopLeft'), { [countdownSettings.LIST_KEY]: '' });
   assert.equal(present(Object.assign({}, w, { slots: ['statusTopLeft', 'statusTopMid'] }), two).body.indexOf(
     'The Watch bar’s left slot and the Watch bar’s middle slot show <b>--</b>.'), 0);
 });

@@ -4,6 +4,7 @@
 const catalog = require('../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const pluginValues = require('../../src/pkjs/status-bars/domain/plugin-values.js');
 const pluginSlots = require('../../src/pkjs/status-bars/domain/plugin-value-slots.js');
+const { OWN_CALENDAR } = require('../../src/pkjs/alerts/domain/countdown-plugins.js');
 
 /**
  * A bar's slot keys, left to right.
@@ -80,4 +81,20 @@ function pluginValueSlot(slotKey, pick) {
   return { [slotKey]: 'pluginValue', ...pluginValuePick(slotKey, pick) };
 }
 
-module.exports = { blankBar, slotsOf, pluginValuePick, pluginValueSlot };
+/**
+ * A slot that holds the Plugin value with values of the next event in the Pebble app's own Calendar
+ * (countdown-plugins.js OWN_CALENDAR), stored as Add values stores them (plugin-value-slots.js
+ * formatValues): each at the events' first place, with the plugin's name and the value's (Name for
+ * the event's name; none for another property).
+ * @param {string} slotKey A slot's settings key.
+ * @param {string[]} [properties] The event's properties, a value each: its name alone by default.
+ * @returns {Object<string, *>} Settings.
+ */
+function calendarValueSlot(slotKey, properties = ['name']) {
+  const values = properties.map((property) => ({ source: OWN_CALENDAR, path: 'calendar/event/' + property,
+    position: 1, id: '', name: '', format: '', decimals: '', pluginName: 'Calendar',
+    valueName: property === 'name' ? 'Name' : '' }));
+  return { [slotKey]: 'pluginValue', [catalog.pluginValueKeys(slotKey).values]: pluginSlots.formatValues(values) };
+}
+
+module.exports = { blankBar, slotsOf, pluginValuePick, pluginValueSlot, calendarValueSlot };

@@ -13,6 +13,7 @@ const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-set
 const keyResult = require('../../../src/pkjs/weather/domain/keys/key-result.js');
 const keySources = require('../../../src/pkjs/page/weather/keys/key-sources.js');
 const { fingerprint } = require('../../../src/pkjs/weather/domain/keys/key-fingerprint.js');
+const { calendarValueSlot } = require('../../helpers/status-slots.js');
 
 /** Another app's plugin: Stocks, as a slot keeps its uuid (in lower case). */
 const STOCKS = '0f0e0d0c-0000-4000-8000-00000000abcd';
@@ -271,15 +272,6 @@ function readsOf(settings, slotKey, code) {
   return Object.assign({}, ...pluginSlots.slotOf(settings, slotKey).values.map((v) => readOf(v, code)));
 }
 
-/**
- * @param {string} property A property of the Calendar's events. @returns {Object} A slot's value:
- *   that property of the next event, of the Pebble app's own Calendar.
- */
-function calendarValue(property) {
-  return value({ source: CALENDAR, path: 'calendar/event/' + property, position: 1, id: '', name: '',
-    pluginName: 'Calendar', valueName: '' });
-}
-
 /** Apple Inc., as the Stock slot's dialog picks it by the exact item. */
 const AAPL = { position: 0, id: 'AAPL', name: 'Apple Inc.' };
 
@@ -322,7 +314,7 @@ test('a Plugin value slot warns once of a plugin, and of each entry gone', () =>
 });
 
 test('the Calendar refused: a slot that reads it warns, from when the refusal came', () => {
-  const event = slot('statusTopMid', [calendarValue('name')]);
+  const event = calendarValueSlot('statusTopMid');
   assert.deepEqual(warnings.derive(facts({ settings: event, pluginReads: liveReadsOf(event, 'PERMISSION_DENIED') })),
     [{ id: 'pluginRefused:statusTopMid:0', kind: 'pluginRefused', slot: 'statusTopMid',
     value: 0, ref: fingerprint(CALENDAR), from: 1000 }]);
@@ -331,7 +323,7 @@ test('the Calendar refused: a slot that reads it warns, from when the refusal ca
 
 test('on a watch with countdowns, the Calendar countdown\'s permission warning says the slot\'s refusal too: once', () => {
   const emery = { platform: 'emery' };
-  const event = slot('statusTopMid', [calendarValue('name')]);
+  const event = calendarValueSlot('statusTopMid');
   const of = (over) => warnings.derive(facts(Object.assign({ watchInfo: emery, settings: Object.assign(countdowns(),
     event), pluginReads: liveReadsOf(event, 'PERMISSION_DENIED'), plugins: { available: true, list: [TIMER] } },
   over)));
@@ -347,7 +339,7 @@ test('on a watch with countdowns, the Calendar countdown\'s permission warning s
 });
 
 test('a Plugin value slot with two of the Calendar\'s values folds into the countdown\'s warning once', () => {
-  const two = slot('statusTopMid', [calendarValue('name'), calendarValue('location')]);
+  const two = calendarValueSlot('statusTopMid', ['name', 'location']);
   const settings = Object.assign(countdowns(), two);
   const of = (over) => warnings.derive(facts(Object.assign({ watchInfo: { platform: 'emery' }, settings: settings,
     pluginReads: liveReadsOf(two, 'PERMISSION_DENIED'), plugins: { available: true, list: [TIMER] } }, over)));
@@ -360,7 +352,7 @@ test('a Plugin value slot with two of the Calendar\'s values folds into the coun
 test('a countdown\'s permission warning that takes a slot\'s refusal comes new, never hidden or Seen as the '
   + 'countdown\'s alone was', () => {
   const emery = { platform: 'emery' };
-  const event = slot('statusTopMid', [calendarValue('name')]);
+  const event = calendarValueSlot('statusTopMid');
   const open = (pluginReads) => warnings.assess(facts({ watchInfo: emery, settings: Object.assign(countdowns(), event),
     countdownWaits: { calendar: 'denied' }, pluginReads: pluginReads, plugins: { available: true, list: [TIMER] } }));
   const alone = open({});

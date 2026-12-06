@@ -11,8 +11,8 @@ const { HARNESS_NOW, HOUR, bootIndex } = require('../helpers/index-harness.js');
 const { userDataOf } = require('../helpers/settings-url.js');
 const KEYS = require('../../src/pkjs/settings/domain/storage-keys.js');
 const catalog = require('../../src/pkjs/status-bars/domain/status-line-catalog.js');
-const pluginSlots = require('../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 const { OWN_CALENDAR } = require('../../src/pkjs/alerts/domain/countdown-plugins.js');
+const { calendarValueSlot } = require('../helpers/status-slots.js');
 
 /** Open-Meteo not answering, with its line on the watch: a notice from an hour ago. */
 const SERVER = { key: 'server', type: 'error', html: '', watch: 'Open-Meteo down', provider: 'Open-Meteo',
@@ -152,10 +152,8 @@ test('on a Pebble app with the page\'s line, OK reaches the phone at once: the l
   });
 
 test('a slot whose Calendar is refused warns on the page, until an update says it may be read', (t) => {
-  const keys = catalog.pluginValueKeys('statusTopMid');
-  const h = bootIndex(t, { settings: { statusTopMid: 'pluginValue', [keys.text]: '{1}',
-    [keys.values]: pluginSlots.formatValues([{ source: OWN_CALENDAR, path: 'calendar/event/name', position: 1, id: '',
-      name: '', format: '', decimals: '', pluginName: 'Calendar', valueName: 'Name' }]) } });
+  const h = bootIndex(t, { settings: Object.assign({ statusTopMid: 'pluginValue',
+    [catalog.pluginValueKeys('statusTopMid').text]: '{1}' }, calendarValueSlot('statusTopMid')) });
   const subs = [];
   const opened = [];
   global.Pebble.subscribeToSource = (config) => { subs.push(config); return { unsubscribe: () => {} }; };

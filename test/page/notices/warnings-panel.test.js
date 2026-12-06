@@ -24,6 +24,7 @@ const { MIN, keptValue, keptEvent } = require('../../helpers/countdown-fixtures.
 const { nextTap } = require('../../../src/pkjs/config-ui/test/fake-history.js');
 const { inOrder } = require('../../helpers/page-rows.js');
 const { rulesAt, declOf } = require('../../helpers/css-rules.js');
+const { calendarValueSlot } = require('../../helpers/status-slots.js');
 
 /**
  * @param {number} h An hour. @param {number} m A minute. @param {number} [daysBack] Days before 5 Dec.
@@ -610,12 +611,8 @@ test('the page: an app slot\'s warning opens the slot\'s own dialog, its card at
   assert.equal(gone.p.modal.innerHTML.indexOf('warn-in'), -1, 'the dialog says where to get it, on its own');
 });
 
-/** The next event's name, of the Pebble app's own Calendar, as a Plugin value slot keeps it. */
-const NEXT_EVENT_NAME = '00000000-0000-0000-0001-000000000004!calendar/event/name!1!!!Calendar/Name';
-
 test('the page: a slot whose Calendar is refused names the Calendar, its dot on the slot\'s tab', () => {
-  const event = { provider: 'dwd', statusTopMid: 'pluginValue',
-    [catalog.pluginValueKeys('statusTopMid').values]: NEXT_EVENT_NAME };
+  const event = Object.assign({ provider: 'dwd' }, calendarValueSlot('statusTopMid'));
   const refused = { id: 'pluginRefused:statusTopMid:0', kind: 'pluginRefused', since: at(8, 10), slot: 'statusTopMid',
     value: 0 };
   const { p, icon, list } = page([refused], event);
@@ -628,8 +625,8 @@ test('the page: a slot whose Calendar is refused names the Calendar, its dot on 
 
 test('the page: the Calendar countdown\'s warning that names a slot offers no Don\'t show again, and stays as the '
   + 'slot\'s refusal once the countdown is removed', () => {
-  const cfg = { provider: 'dwd', statusTopMid: 'pluginValue',
-    [catalog.pluginValueKeys('statusTopMid').values]: NEXT_EVENT_NAME, [countdownSettings.LIST_KEY]: 'calendar' };
+  const cfg = Object.assign({ provider: 'dwd' }, calendarValueSlot('statusTopMid'),
+    { [countdownSettings.LIST_KEY]: 'calendar' });
   const cal = { id: 'countdownPermission:calendar', kind: 'countdownPermission', since: NOW, countdown: 'calendar',
     state: 'denied', slots: ['statusTopMid'] };
   const { p, icon, list } = page([cal], cfg, { platform: 'emery', harness: { env: { plugins: true } },
