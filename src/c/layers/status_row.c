@@ -925,7 +925,10 @@ static __attribute__((noinline)) void fill_mark(GContext *ctx, int x, int y, int
 }
 
 // emery: one piece of a marked text at pen `x` (status_text_marks.h StatusMarkedPiece): a run of
-// text, as the firmware measures and draws any text, or a mark's triangle. Drawn, the piece that
+// text, as the firmware measures and draws any text, or a mark's triangle. The firmware's measure
+// counts a run's trailing spaces, so a spaced pair's low sits after its space, where the settings
+// page's pictures put it (test/page/layout/watch-text.test.js holds the widths the emery emulator
+// measured). Drawn, the piece that
 // runs past the box's right edge ends the text (status_marked_piece_fit): a run cut short with the
 // firmware's ellipsis, or nothing for a triangle or tomorrow's mark before it. noinline: inlined
 // into marked_walk, it would make a frame larger than the two make apart.
