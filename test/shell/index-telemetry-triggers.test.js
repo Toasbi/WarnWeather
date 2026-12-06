@@ -92,6 +92,37 @@ test('the Save\'s header leaves out a warning that Save hid', (t) => {
   assert.equal(savedWarnings(t, { warningsAck: 'notifications=h' }), '', 'Don\'t show again on notifications off');
 });
 
+// ... and against the provider the Save leaves (index.js: the header after refreshProvider): a
+// provider's notice is listed only for that provider (warnings.js), so one from the provider the
+// Save switched away from isn't counted.
+const notices = require('../../src/pkjs/notices/adapter/notices.js');
+const { NOTICES_KEY } = require('../../src/pkjs/settings/domain/storage-keys.js');
+
+/**
+ * The warnings field of the first Save's header, Open-Meteo (the harness's provider) having
+ * rate-limited the phone since the boot fetch.
+ * @param {Object} t node:test context. @param {Object} over What the page's Save brings.
+ * @returns {string} The field.
+ */
+function warningsAfterRateLimit(t, over) {
+  const h = boot(t);
+  const limit = notices.noticeForFailure({ stage: 'provider_data', code: 'status_429' }, 'Open-Meteo', HARNESS_NOW);
+  assert.equal(limit.key, 'ratelimit');
+  h.store[NOTICES_KEY] = JSON.stringify([limit]);
+  h.saveSettings(over);
+  const sent = batches(h);
+  assert.equal(sent.length, 1, 'the Save sent the queue');
+  return sent[0].settings.warnings;
+}
+
+test('the Save\'s header counts the notice of the provider it keeps', (t) => {
+  assert.equal(warningsAfterRateLimit(t, {}), 'r', 'Open-Meteo\'s rate limit');
+});
+
+test('the Save\'s header leaves out the notice of the provider that Save switched away from', (t) => {
+  assert.equal(warningsAfterRateLimit(t, { provider: 'metno' }), '', 'Met.no picked: Open-Meteo\'s rate limit isn\'t its');
+});
+
 test('turning telemetry off on that Save sends nothing', (t) => {
   const h = boot(t);
   h.saveSettings({ telemetryEnabled: false });
