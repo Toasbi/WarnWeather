@@ -312,6 +312,17 @@ test('Double flick to dismiss rides bit 6 of the Battery item\'s extra byte, set
     renderSignature(S, { platform: 'emery' }), 'no fetch');
 });
 
+// The big alerts' flick bits ride CLAY_OD_EXTRA_UINT8, which goes only to a watch with bars 4 to 6
+// and thresholds (clay-payload.js): a watch whose big alerts answer a flick without them would never
+// learn Double flick to dismiss is off, nor the rain alert's After a flick.
+test('every watch whose big alerts answer a flick has bars 4 to 6 and thresholds, so it gets their flick bits', () => {
+  const flicked = require('../../../package.template.json').pebble.targetPlatforms.filter(platform.isAlertFlickPlatform);
+  assert.ok(flicked.length > 0, 'a watch whose big alerts answer a flick');
+  flicked.forEach((p) => {
+    assert.deepEqual([platform.isExtraBarsPlatform(p), platform.isThresholdPlatform(p)], [true, true], p);
+  });
+});
+
 test('on-demand.js: a bar 4 to 6 exists where a screen shows it, so an item placed there alone is placed', () => {
   const S = placeOn(Object.assign({}, NOTHING_PLACED, oneScreen('bar4'), { statusBar4Made: true }),
     'bar4', 'right', ['uv']);

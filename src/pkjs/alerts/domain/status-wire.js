@@ -243,13 +243,15 @@ var OD_EXTRA_RAIN_FLICK_ICON_BIT = 0x40;
 var OD_EXTRA_NO_DISMISS_BIT = 0x40;
 
 /**
- * Build the CLAY_OD_EXTRA_UINT8 bytes (layout: status_threshold.h THRESH_OD_EXTRA_BYTES):
- * bars 4 to 6's On demand cells, whose bits the blob's full cell bytes have no room for —
- * one byte per item, bar 4 at bits 0-1, bar 5 at 2-3, bar 6 at 4-5 — and the big alerts'
- * flick settings in bit 6 of two bytes: the Rain item's, the rain alert's After a flick
- * (OD_EXTRA_RAIN_FLICK_ICON_BIT), and the Battery item's, Double flick to dismiss off
+ * Build the CLAY_OD_EXTRA_UINT8 bytes (layout: status_threshold.h THRESH_OD_EXTRA_BYTES), which
+ * carry more than the name says: bars 4 to 6's On demand cells, whose bits the blob's full cell
+ * bytes have no room for — one byte per item, bar 4 at bits 0-1, bar 5 at 2-3, bar 6 at 4-5 —
+ * and the big alerts' flick bits, in bit 6 of two bytes: the Rain item's, the rain alert's After
+ * a flick (OD_EXTRA_RAIN_FLICK_ICON_BIT), and the Battery item's, Double flick to dismiss off
  * (OD_EXTRA_NO_DISMISS_BIT). Bit 6 of the other items' bytes and bit 7 of every byte 0. A bar
- * that is not made, or that no screen shows, is zeros (sideOf).
+ * that is not made, or that no screen shows, is zeros (sideOf). The part goes only to a watch
+ * with bars 4 to 6 and thresholds (clay-payload.js), so every watch whose big alerts answer a
+ * flick has both (platform.js ALERT_FLICK_PLATFORMS; test/status-bars/domain/extra-bars.test.js).
  * @param {Object} settings Clay settings blob
  * @param {?Object} env platform env (config-ui platform.js computeEnv)
  * @returns {number[]} ITEMS.length bytes
