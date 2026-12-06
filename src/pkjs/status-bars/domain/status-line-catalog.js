@@ -133,7 +133,7 @@
     // (needsHighLow: platform.js isHighLowPlatform, the Pebble Time 2). The chance of
     // precipitation and the cloud cover were slots too in 3.5.0's test builds, and are no more
     // (the owner, 5 Dec: the radar tells the rain better); a slot that held one is Empty
-    // (settings/domain/migrations/status-slots.js emptyRetiredWeatherSlots). The high and low shows
+    // (settings/domain/migrations/status-slots.js emptyRetiredSlots). The high and low shows
     // no icon until one is picked (the owner, 6 Dec: "for the min max tmp per day i want that the
     // default is no icon"); the thermometer is the Icon row's Temperature.
     { code: 'highLow', label: 'Today\'s high and low', kind: KINDS.TEXT, icon: ICONS.TEMP, category: 'weather',

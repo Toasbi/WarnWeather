@@ -2,7 +2,7 @@
 // 3.5.0's test builds offered the Chance of precipitation and the Cloud cover as slots, which went
 // before the release (the owner, 5 Dec: the radar tells the rain better), and the Next event slot,
 // which went too (the owner, 6 Dec). A slot that holds one is Empty
-// (migrations/status-slots.js emptyRetiredWeatherSlots), as the next bake packs it: without the move
+// (migrations/status-slots.js emptyRetiredSlots), as the next bake packs it: without the move
 // the settings page would put the slot's default in its place at the next Save.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,7 +14,16 @@ const statusLines = require('../../../../src/pkjs/status-bars/domain/status-line
 const { decodeLine } = require('../../../helpers/status-line-bytes.js');
 const CALENDAR = require('../../../../src/pkjs/alerts/domain/countdown-plugins.js').OWN_CALENDAR;
 
-const empty = statusSlots.emptyRetiredWeatherSlots;
+const empty = statusSlots.emptyRetiredSlots;
+
+/**
+ * @param {Object} settings Stored settings. @param {Object} env The watch. @param {Date} date The bake's time.
+ * @returns {Array<number>} The Watch bar's line as the bake packs it (STATUS_LINE_3_UINT8).
+ */
+function bake(settings, env, date) {
+  return statusLines.buildStatusLines({ CITY: 'Bonn', SUN_EVENTS: [1, 0, 0, 0, 0] }, settings, env, date, {})
+    .STATUS_LINE_3_UINT8;
+}
 
 test.beforeEach((t) => { t.mock.method(console, 'log', () => {}); });
 
@@ -52,11 +61,10 @@ test('the line bakes as it did: the watch already showed the slot empty', () => 
   const before = { statusTopLeft: 'cloud', statusTopMid: 'date', statusTopRight: 'rainChance' };
   const after = Object.assign({}, before);
   empty(after);
-  const bake = (settings) => statusLines.buildStatusLines({ CITY: 'Bonn', SUN_EVENTS: [1, 0, 0, 0, 0] }, settings,
-    { platform: 'basalt' }, new Date(2026, 11, 5, 12, 0, 0), {}).STATUS_LINE_3_UINT8;
-  assert.deepEqual(bake(after), bake(before));
-  assert.deepEqual([decodeLine(bake(after))[0].kind, decodeLine(bake(after))[2].kind],
-    [catalog.KINDS.EMPTY, catalog.KINDS.EMPTY]);
+  const noon = new Date(2026, 11, 5, 12, 0, 0);
+  const line = bake(after, { platform: 'basalt' }, noon);
+  assert.deepEqual(line, bake(before, { platform: 'basalt' }, noon));
+  assert.deepEqual([decodeLine(line)[0].kind, decodeLine(line)[2].kind], [catalog.KINDS.EMPTY, catalog.KINDS.EMPTY]);
 });
 
 test('a slot that held the Next event reads nothing, bakes Empty as before, and keeps its values', () => {
@@ -71,14 +79,14 @@ test('a slot that held the Next event reads nothing, bakes Empty as before, and 
   const env = { platform: 'basalt', plugins: true };
   assert.deepEqual([statusLines.wantedPluginValues(stored, env), statusLines.wantedPluginValues(blob, env)], [[], []],
     'no read of the Calendar for it, before the move or after');
-  const bake = (settings) => statusLines.buildStatusLines({ CITY: 'Bonn', SUN_EVENTS: [1, 0, 0, 0, 0] }, settings,
-    env, new Date(2026, 11, 6, 12, 0, 0), {}).STATUS_LINE_3_UINT8;
-  assert.deepEqual(bake(blob), bake(stored));
-  assert.equal(decodeLine(bake(blob))[1].kind, catalog.KINDS.EMPTY);
+  const noon = new Date(2026, 11, 6, 12, 0, 0);
+  const line = bake(blob, env, noon);
+  assert.deepEqual(line, bake(stored, env, noon));
+  assert.equal(decodeLine(line)[1].kind, catalog.KINDS.EMPTY);
 });
 
 test('the ledger runs it after the app slots\' move, marks it at once and counts it reset-safe', () => {
-  const at = registry.findIndex((entry) => entry.key === KEYS.RETIRED_WEATHER_SLOTS_MIGRATION_KEY);
+  const at = registry.findIndex((entry) => entry.key === KEYS.RETIRED_SLOTS_MIGRATION_KEY);
   assert.equal(registry[at].key, 'v3.5.0_retired_weather_slots_migration');
   assert.equal(registry[at - 1].key, KEYS.APP_SLOTS_MIGRATION_KEY);
   assert.equal(registry[at].run, empty);

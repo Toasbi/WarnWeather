@@ -13,7 +13,7 @@ var countdownSettings = require('../../../alerts/domain/countdown-settings.js');
 // level alone (status-thresholds.js boldAll).
 var BOLD_ALL_KEY = 'statusBoldAll';
 // The Bold card's choice that bolded every value; Off and Each ('off', 'perSlot') did not.
-var BOLD_VALUES_ALL = 'all';
+var BOLD_CARD_ALL = 'all';
 // The Bold rows' own settings: each kind's Bold mode, which its slots, its alert, and for the
 // Plugin value the app slots took (thresh<Stem>BoldMode), the rain alert's and the Battery item's.
 var KIND_BOLD = /^thresh[A-Za-z0-9]+BoldMode$/;
@@ -31,7 +31,7 @@ var ALERT_BOLD_KEYS = ['rainAlertBold', 'batteryLowBold'];
 function migrateToBoldAllValues(blob) {
     var changed = false;
     if (Object.prototype.hasOwnProperty.call(blob, BOLD_ALL_KEY) && typeof blob[BOLD_ALL_KEY] !== 'boolean') {
-        blob[BOLD_ALL_KEY] = blob[BOLD_ALL_KEY] === BOLD_VALUES_ALL;
+        blob[BOLD_ALL_KEY] = blob[BOLD_ALL_KEY] === BOLD_CARD_ALL;
         changed = true;
     }
     Object.keys(blob).forEach(function (key) {

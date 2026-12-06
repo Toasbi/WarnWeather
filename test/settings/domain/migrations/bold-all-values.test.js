@@ -95,7 +95,7 @@ test('it runs once more to no effect, and never trips over an odd value', () => 
 test('the ledger runs it after the retired weather slots, marks it at once and counts it reset-safe', () => {
   const at = registry.findIndex((entry) => entry.key === KEYS.BOLD_ALL_VALUES_MIGRATION_KEY);
   assert.equal(registry[at].key, 'v3.5.0_bold_all_values_migration');
-  assert.equal(registry[at - 1].key, KEYS.RETIRED_WEATHER_SLOTS_MIGRATION_KEY);
+  assert.equal(registry[at - 1].key, KEYS.RETIRED_SLOTS_MIGRATION_KEY);
   assert.equal(registry[at].run, migrate);
   assert.deepEqual([registry[at].markOn, registry[at].markOnReset], ['now', true]);
 });

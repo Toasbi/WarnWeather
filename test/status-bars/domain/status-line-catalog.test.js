@@ -372,7 +372,7 @@ test('each new weather slot opens a dialog of its own, the same from every slot'
 
 // The Chance of precipitation and the Cloud cover were slots in 3.5.0's test builds (the owner, 5 Dec:
 // the radar tells the rain better): no list offers them, and a slot that still holds one packs
-// Empty, as an unknown code does (the migration empties it: retired-weather-slots.test.js).
+// Empty, as an unknown code does (the migration empties it: retired-slots.test.js).
 test('the Chance of precipitation and the Cloud cover are no slot items', () => {
   ['rainChance', 'cloud'].forEach((code) => {
     assert.equal(catalog.byCode(code), null, code);

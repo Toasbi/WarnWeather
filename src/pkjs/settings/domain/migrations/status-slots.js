@@ -350,7 +350,7 @@ var RETIRED_SLOT_ITEMS = ['rainChance', 'cloud', 'nextEvent'];
  * @param {Object} blob Stored settings, mutated in place.
  * @returns {{changed: boolean, send: boolean}}
  */
-function emptyRetiredWeatherSlots(blob) {
+function emptyRetiredSlots(blob) {
     var changed = false;
     catalog.everySlotKey().forEach(function (key) {
         if (RETIRED_SLOT_ITEMS.indexOf(blob[key]) === -1) { return; }
@@ -370,7 +370,7 @@ module.exports = {
     movePluginValueIntoSlots: movePluginValueIntoSlots,
     movePluginValueOntoValues: movePluginValueOntoValues,
     moveAppValuesIntoAppSlots: moveAppValuesIntoAppSlots,
-    emptyRetiredWeatherSlots: emptyRetiredWeatherSlots,
+    emptyRetiredSlots: emptyRetiredSlots,
     RETIRED_SLOT_ITEMS: RETIRED_SLOT_ITEMS,
     SLOT_DEFAULTS_BEFORE_2_7: SLOT_DEFAULTS_BEFORE_2_7
 };

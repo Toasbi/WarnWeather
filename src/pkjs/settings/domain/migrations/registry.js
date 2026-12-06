@@ -178,8 +178,8 @@ module.exports = [
     // Empty. Reset-safe: the blob a reset seeds holds none of them, and the page no longer offers
     // them. A test build that ran it before the Next event went keeps that code, which the bake packs
     // Empty all the same and the page replaces with the slot's default once the slot's row shows.
-    { key: KEYS.RETIRED_WEATHER_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
-      run: statusSlots.emptyRetiredWeatherSlots },
+    { key: KEYS.RETIRED_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
+      run: statusSlots.emptyRetiredSlots },
     // 3.5.0 too: Bold is one setting. The Bold card's All turns the Bold values switch on, anything else
     // off, and every slot's, alert's and countdown's own Bold goes. Marks now though it can ask
     // for a send (see clay-migrations.js on the scheduler). Reset-safe: the blob a reset seeds
