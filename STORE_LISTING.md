@@ -9,9 +9,10 @@ Up to three screens, switched with a wrist flick. Highly customizable, with a se
 FORECAST
 - Hourly forecast graph: temperature plus up to four lines*
 - Rain, clouds, UV, wind, gusts, pressure, feels-like, dew point
-- 12, 24 or 66 hours ahead*, with day/night shading
+- 12, 24 or 66 hours ahead, or 3 or 5 days*, with day/night shading
 - Fully customizable lines and colors*
 - Grid lines for the temperature*
+- Daily summary: each day's weather and high and low, lined up with the graph*
 - Multiple weather providers and models, regional and worldwide
 - Pollen across Europe
 
