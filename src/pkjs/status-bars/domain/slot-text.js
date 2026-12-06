@@ -157,8 +157,10 @@
      * highLowPair) takes the day-max slots' default next-day mark, '»▲18|▼6'.
      * The phone bakes no short form after it: most pairs are longer than the watch keeps one
      * whole (CAPS.ALT_TEXT_MAX). The watch reads the pair's own off it, its high alone ('▲21',
-     * status_text_marks.h status_text_high_alt; status-pair.js highAloneForm), and swaps that in
-     * where its bar leaves the pair too little room; On demand takes it as the pair's last member.
+     * status_text_marks.h status_text_high_alt; status-pair.js highAloneForm), and where its bar
+     * leaves the pair too little room shows the widest of its steps the room holds (without its
+     * spaces, then without the low's unit too: status-pair.js highLowSteps), else that high alone;
+     * On demand takes it as the pair's last member.
      * @param {string} high The formatted high (formatTemp).
      * @param {string} low The formatted low (formatTemp).
      * @param {Object} settings Clay settings blob (highLowSlotUnit and the separator's keys).

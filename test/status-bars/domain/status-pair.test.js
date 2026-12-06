@@ -537,14 +537,15 @@ test('high and low: no form ever passes its cap or cuts a value, each mark once'
 });
 
 /**
- * The HIGH_ALONE_VECTORS rows of the watch's test (test/c/status_text_marks_test.c), each string
- * as C joins it: its plain UTF-8 literals and the marks' macros HI and LO.
- * @returns {string[][]} One [text, its high alone, the short form it brings] per row.
+ * A table of strings in one of the watch's tests, its rows each string as C joins it: its plain
+ * UTF-8 literals and the marks' macros HI and LO.
+ * @param {string} file The test, under test/c. @param {string} name The table's name.
+ * @returns {string[][]} Its rows, three strings each.
  */
-function highAloneVectors() {
-  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'c', 'status_text_marks_test.c'), 'utf8');
-  const table = /HIGH_ALONE_VECTORS\[\]\[3\] = \{([\s\S]*?)\n\};/.exec(src);
-  assert.ok(table, 'HIGH_ALONE_VECTORS found in status_text_marks_test.c');
+function cVectors(file, name) {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'c', file), 'utf8');
+  const table = new RegExp(name + '\\[\\]\\[3\\] = \\{([\\s\\S]*?)\\n\\};').exec(src);
+  assert.ok(table, name + ' found in ' + file);
   const rows = [];
   table[1].split('\n').forEach((line) => {
     if (!/^\s*\{/.test(line)) { return; }
@@ -573,6 +574,14 @@ function highAloneVectors() {
   return rows;
 }
 
+/**
+ * The HIGH_ALONE_VECTORS rows of the watch's test (test/c/status_text_marks_test.c).
+ * @returns {string[][]} One [text, its high alone, the short form it brings] per row.
+ */
+function highAloneVectors() {
+  return cVectors('status_text_marks_test.c', 'HIGH_ALONE_VECTORS');
+}
+
 test('high and low: its high alone and the short form it brings match the watch\'s, vector for vector', () => {
   // status_text_marks.h status_text_high_len and status_text_high_alt: the short form the watch
   // swaps in where a bar would cut the pair's own text (preview-watch.js swapShortForms on the
@@ -591,6 +600,20 @@ test('high and low: its high alone and the short form it brings match the watch\
   // A pair formatted at every step brings the high alone its text starts with.
   assert.equal(pair.highAloneForm(hl('-12', '-20', { highLowSlotSeparatorSpaced: true }, MID, DEG, true)),
     RAQUO + H + '-12' + DEG);
+});
+
+test('high and low: the steps before its high alone match the watch\'s, vector for vector', () => {
+  // status_short_text.h status_short_step: what the watch's row tries where a bar would cut the
+  // pair, before its high alone (preview-watch.js swapShortForms on the page), and On demand's
+  // first short members.
+  const rows = cVectors('status_short_text_test.c', 'HIGH_LOW_STEP_VECTORS');
+  assert.ok(rows.length >= 12, 'the table has its rows');
+  rows.forEach(([text, first, second]) => {
+    assert.deepEqual(pair.highLowSteps(text), [first, second].filter(Boolean), JSON.stringify(text));
+  });
+  // The pair the Pebble Time 2's middle slot prints with its unit and its spaces: both steps.
+  assert.deepEqual(pair.highLowSteps(hl('21', '11', { highLowSlotSeparatorSpaced: true }, MID, DEG)),
+    [H + '21' + DEG + '|' + L + '11' + DEG, H + '21' + DEG + '|' + L + '11']);
 });
 
 // --- presentation never moves a highlight ------------------------------------------

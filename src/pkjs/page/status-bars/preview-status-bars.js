@@ -34,7 +34,8 @@
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
     var previewInk = (NODE ? require('../settings/preview-svg.js') : window.PreviewSvg).previewInk;
     var slotText = NODE ? require('../../status-bars/domain/slot-text.js') : window.SlotText;
-    // Today's high and low's short form, its high alone (status-pair.js highAloneForm).
+    // Today's high and low's short form, its high alone (status-pair.js highAloneForm), and its
+    // steps before it (highLowSteps).
     var statusPair = NODE ? require('../../status-bars/domain/status-pair.js') : window.StatusPair;
     // Whether the watch prints a slot's value in bold: Bold all values (status-thresholds.js
     // boldAll), for an item with a bold cell (itemKindId).
@@ -445,14 +446,16 @@
      *     date slot prints the full date there).
      * @param {Date} [now] Today (absent = the clock's).
      * @returns {Array<{pos: string, key: string, code: string, text: string, alt: string,
-     *     own: boolean, bold: boolean, arrow: boolean, icon: ?string, drawing: ?string,
-     *     batteryGlyph: boolean}>}
+     *     own: boolean, steps: !Array<string>, bold: boolean, arrow: boolean, icon: ?string,
+     *     drawing: ?string, batteryGlyph: boolean}>}
      *     The left, middle and right slots (pos 'left' | 'mid' | 'right', key the slot's
      *     setting, e.g. 'statusTopLeft'; alt the short form the text brought after
      *     catalog.ALT_SEP, the date's shorter format (dateShortText) or Today's high and low's
      *     high alone (status-pair.js highAloneForm), '' for none; own whether the slot takes it
      *     only where its own text is cut, as the date and Today's high and low do
-     *     (preview-watch.js swapShortForms); bold whether the watch prints its text in bold, as
+     *     (preview-watch.js swapShortForms); steps what Today's high and low tries before its
+     *     high alone, widest first (status-pair.js highLowSteps), [] for every other slot;
+     *     bold whether the watch prints its text in bold, as
      *     every value with Bold all values on, except on aplite, which draws no bold;
      *     icon its glyph's <svg>, slotIcon; drawing the watch's drawing of it, slotDrawing;
      *     batteryGlyph whether the watch draws its battery glyph there, drawsBatteryGlyph); [] for
@@ -484,6 +487,7 @@
             var icon = slotIcon(c.code, env, st, c.key);
             return {pos: c.pos, key: c.key, code: c.code, text: forms[0],
                 alt: date ? dateShortText(st, env, when, fullDate) : forms[1] || high, own: date || Boolean(high),
+                steps: high ? statusPair.highLowSteps(forms[0]) : [],
                 bold: boldAll && statusThresholds.itemKindId(c.code) >= 0,
                 arrow: arrowShown(c.code, forms[0], st, env, SLOT_CAPS[p]), icon: icon,
                 drawing: icon ? slotDrawing(c.code, st, c.key, env) : null,

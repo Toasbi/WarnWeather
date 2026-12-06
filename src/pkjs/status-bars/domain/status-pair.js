@@ -354,13 +354,33 @@
      * LOCKSTEP): its high alone, where the text holds more than that and it is no longer than
      * HIGH_ALONE_MAX bytes. The watch swaps it in where the bar would cut the pair's own text
      * (status_row_layout.h status_row_swap_short_forms, as the date's: preview-watch.js
-     * swapShortForms), and On demand takes it as the pair's last short member.
+     * swapShortForms) and its room holds none of the pair's steps (highLowSteps), and On demand
+     * takes it as the pair's last short member.
      * @param {string} text A slot's text.
      * @returns {string} '' for none.
      */
     function highAloneForm(text) {
         var high = highAlone(text);
         return high && high.length < text.length && utf8.byteLength(high) <= HIGH_ALONE_MAX ? high : '';
+    }
+
+    /**
+     * Today's high and low's steps before its high alone, as the watch takes them where a bar
+     * would cut the pair (status_short_text.h status_short_step, LOCKSTEP): the pair without its
+     * spaces, then without its last unit too (the trailing letters or degree after a number),
+     * each only where it changes the text. The watch's row tries them at the pair's turn, widest
+     * first, and swaps in the high alone only where its room holds neither (preview-watch.js
+     * swapShortForms); On demand takes them as the pair's first short members.
+     * @param {string} text Today's high and low's text.
+     * @returns {!Array<string>} Widest first: '▲21°|▼11°' and '▲21°|▼11' of '▲21° | ▼11°'; [] for
+     *     a pair with neither.
+     */
+    function highLowSteps(text) {
+        var steps = [], tight = text.replace(/ /g, '');
+        if (tight !== text) { steps.push(tight); }
+        var unit = /[A-Za-z°]+$/.exec(tight);
+        if (unit && /[0-9]/.test(tight.slice(0, unit.index))) { steps.push(tight.slice(0, unit.index)); }
+        return steps;
     }
 
     /**
@@ -479,6 +499,7 @@
         HIGH_ALONE_MAX: HIGH_ALONE_MAX,
         highAlone: highAlone,
         highAloneForm: highAloneForm,
+        highLowSteps: highLowSteps,
         formatPeak: formatPeak,
         mergeAlert: mergeAlert
     };

@@ -496,6 +496,10 @@
         return Math.min(cdiv(ch * (top ? 5 : 6), 9), h - 2);
     }
 
+    // The most steps a slot tries before its short form (status_row_layout.h STATUS_ROW_STEPS):
+    // Today's high and low's two (status-pair.js highLowSteps).
+    var ROW_STEPS = 2;
+
     /**
      * Where a row's three slots go once the short forms they brought are swapped in, as the
      * watch does it (status_row_layout.c status_row_swap_short_forms, which
@@ -503,17 +507,21 @@
      * where the plain row would cut or hide a text, an edge's whole name giving way whenever
      * any text is cut (an `own` slot's, the date's, only where its own text is cut), the wider
      * name first, then the middle where its own is cut, each swap laid out again. A slot that
-     * swaps takes its short form's width as its `tw`.
+     * swaps takes its short form's width as its `tw`. A slot with `steps` (Today's high and
+     * low's) tries them first at its turn, widest first, each laid out again, and takes the
+     * first its room holds, its short form only where none does.
      * @param {number} cw The row's content width.
-     * @param {!Array<?{iw: number, tw: number, sw: number, aw: number, own: boolean}>} m Left,
-     *     middle and right slots' measures (null: empty); `aw` the short form's text width,
-     *     negative when the slot brought none; `own` whether it gives way only where its own
-     *     text is cut.
-     * @returns {{swapped: number, placed: !Array<?{x: number, tw: number}>}} The slots that
-     *     swapped, bit i for slot i, and where each goes (placeSlots).
+     * @param {!Array<?{iw: number, tw: number, sw: number, aw: number, own: boolean,
+     *     steps: (Array<number>|undefined)}>} m Left, middle and right slots' measures (null:
+     *     empty); `aw` the short form's text width, negative when the slot brought none; `own`
+     *     whether it gives way only where its own text is cut; `steps` the text widths of the
+     *     steps it tries before its short form, widest first (none: absent or []).
+     * @returns {{swapped: number, took: !Array<number>, placed: !Array<?{x: number, tw: number}>}}
+     *     The slots that swapped, bit i for slot i; the step each slot took (1 its first, 0
+     *     none), whose width is then its `tw`; and where each goes (placeSlots).
      */
     function swapShortForms(cw, m) {
-        var placed = placeSlots(cw, m), swapped = 0;
+        var placed = placeSlots(cw, m), swapped = 0, took = [0, 0, 0];
         var left = m.map(function (it) { return Boolean(it) && it.aw >= 0; });
         var cut = function (it, p) { return Boolean(it) && it.tw > 0 && !(p && p.tw >= it.tw); };
         for (var round = 0; round < 3 && left.some(Boolean); round++) {
@@ -526,16 +534,26 @@
             if (pick < 0 && left[1] && cut(m[1], placed[1])) { pick = 1; }
             if (pick < 0) { break; }
             left[pick] = false;
+            var steps = m[pick].steps || [], held = false;
+            for (var s = 0; s < ROW_STEPS && s < steps.length && steps[s] >= 0 && !held; s++) {
+                m[pick].tw = steps[s];
+                placed = placeSlots(cw, m);
+                took[pick] = s + 1;
+                held = !cut(m[pick], placed[pick]);
+            }
+            if (held) { continue; }
+            took[pick] = 0;
             swapped |= 1 << pick;
             m[pick].tw = m[pick].aw;
             placed = placeSlots(cw, m);
         }
-        return { swapped: swapped, placed: placed };
+        return { swapped: swapped, took: took, placed: placed };
     }
 
     /**
      * A row's three slots measured in the watch's Gothic and laid out as the watch does both,
-     * the short forms they brought swapped in where the watch swaps them (swapShortForms).
+     * the short forms they brought swapped in where the watch swaps them, and the step of
+     * Today's high and low it takes before its high alone (swapShortForms).
      * @param {Array<Object>} bars The bar's slots (preview-status-bars.js barSlots).
      * @param {number} cw The row's content width. @param {number} ch Its Gothic size.
      * @param {number} iconH Its icon height. @param {number} f Screen family.
@@ -561,12 +579,16 @@
             // A bold slot measures in the bold face, as the watch measures it in the font it draws
             // it in (status_row.c measure_slot).
             var bold = Boolean(c.bold);
-            slots[at[c.pos]] = { label: c.text || '', alt: c.alt, bold: bold, glyph: glyph, icon: icon, drawing: drawing,
-                iw: glyph ? batteryW : (drawing ? drawing.w : (icon ? iconH : 0)), tw: c.text ? WT.width(ch, bold, c.text) : 0,
-                sw: c.arrow ? arrowW : 0, aw: c.alt ? WT.width(ch, bold, c.alt) : -1, own: Boolean(c.own) };
+            var stepTexts = c.steps || [];
+            slots[at[c.pos]] = { label: c.text || '', alt: c.alt, stepTexts: stepTexts, bold: bold, glyph: glyph, icon: icon,
+                drawing: drawing, iw: glyph ? batteryW : (drawing ? drawing.w : (icon ? iconH : 0)),
+                tw: c.text ? WT.width(ch, bold, c.text) : 0, sw: c.arrow ? arrowW : 0,
+                aw: c.alt ? WT.width(ch, bold, c.alt) : -1, own: Boolean(c.own),
+                steps: stepTexts.map(function (t) { return WT.width(ch, bold, t); }) };
         });
         var swap = swapShortForms(cw, slots);
         slots.forEach(function (it, i) {
+            if (swap.took[i]) { it.label = it.stepTexts[swap.took[i] - 1]; }
             if (swap.swapped & (1 << i)) {
                 it.label = it.alt;
                 it.alt = '';
@@ -930,7 +952,7 @@
     if (PConf && PConf.blocks) { PConf.blocks.register('watchPreview', watchPreview); }
     if (PConf && PConf.pictureResolvers) { PConf.pictureResolvers.register('timeFontPicture', fontPicture); }
     var api = { watchPreview: watchPreview, layoutView: layoutView, clockInk: clockInk, screenSvg: screenSvg,
-        barLabels: barLabels, swapShortForms: swapShortForms,
+        barLabels: barLabels, swapShortForms: swapShortForms, ROW_STEPS: ROW_STEPS,
         graphKinds: graphKinds,
                 fontPicture: fontPicture, viewScreen: viewScreen, SCREEN: SCREEN, CSS: CSS,
         _drawingAt: drawingAt, _drawingOnRow: drawingOnRow, _barRowBox: barRowBox, ROW_MARGIN: ROW_MARGIN };

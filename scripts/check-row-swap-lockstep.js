@@ -3,7 +3,9 @@
 // in, and the settings page's copy. Reads the lines test/c/row_swap_dump.c prints (three
 // slots' measures laid out in a row width by src/c/appendix/status_row_layout.c
 // status_row_swap_short_forms) and checks src/pkjs/page/layout/preview-watch.js swapShortForms
-// swaps the same slots and places every slot where the watch does. Run by scripts/test-c.sh;
+// swaps the same slots and places every slot where the watch does. The dump built as emery has
+// the rule also gives each slot the steps it tries before its short form (Today's high and
+// low's), and the step each slot took, which the page must take too. Run by scripts/test-c.sh;
 // a disagreement fails it, so the Status bars tab's pictures never show a short form where
 // the watch draws the whole name, or a slot where the watch doesn't.
 'use strict';
@@ -15,18 +17,23 @@ const MIN_LINES = 150000;   // a truncated or empty dump must not pass
 /**
  * One dump line checked against the page's copy.
  * @param {string} line "<content_w> <slot> <slot> <slot> <swapped> <place> <place> <place>",
- *     a slot "<icon_w>,<text_w>,<suffix_w>,<alt_w>,<own>".
+ *     a slot "<icon_w>,<text_w>,<suffix_w>,<alt_w>,<own>"; or, from emery's dump,
+ *     "<content_w> <slot> <slot> <slot> <swapped> <took> <place> <place> <place>", a slot
+ *     "<icon_w>,<text_w>,<suffix_w>,<alt_w>,<own>,<step_w>,<step_w>" and <took> the step each
+ *     slot took, "<took>,<took>,<took>".
  * @returns {?string} What the page gives instead, or null when it agrees.
  */
 function check(line) {
   const f = line.trim().split(' ');
+  const steps = f.length === 9;
   const m = f.slice(1, 4).map((s) => {
     if (s === '-') return null;
-    const [iw, tw, sw, aw, own] = s.split(',').map(Number);
-    return { iw, tw, sw, aw, own: own === 1 };
+    const [iw, tw, sw, aw, own, ...rest] = s.split(',').map(Number);
+    return steps ? { iw, tw, sw, aw, own: own === 1, steps: rest } : { iw, tw, sw, aw, own: own === 1 };
   });
   const got = pw.swapShortForms(Number(f[0]), m);
-  const have = [String(got.swapped)].concat(got.placed.map((p) => (p ? p.x + ',' + p.tw : '-'))).join(' ');
+  const have = [String(got.swapped)].concat(steps ? [got.took.join(',')] : [])
+    .concat(got.placed.map((p) => (p ? p.x + ',' + p.tw : '-'))).join(' ');
   return have === f.slice(4).join(' ') ? null : have;
 }
 

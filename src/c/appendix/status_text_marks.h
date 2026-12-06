@@ -7,8 +7,9 @@
 // text between them as it draws any text, and fills each triangle row by row, with no GPath and
 // no heap (status_row.c, emery only: WW_HIGH_LOW, the one watch the phone offers the slot on).
 // The pair brings its high alone as its short form (status_text_high_alt), which the row swaps in
-// before it lays the bar out where the pair's own text would be cut, and which On demand takes as
-// the pair's last short member (status_short_text.h).
+// before it lays the bar out where the pair's own text would be cut and its room holds none of
+// the pair's steps (status_short_text.h status_short_step), and which On demand takes as the
+// pair's last short member (status_short_text.h).
 //
 // Pure and SDK-free, like status_metrics.h, so test/c/status_text_marks_test.c pins the walk and
 // the geometry on the host. LOCKSTEP: the settings page's pictures of the watch draw the same
@@ -165,10 +166,11 @@ static inline size_t status_text_high_len(const char *text) {
 // The short form Today's high and low brings: its high alone (status_text_high_len), copied into
 // `alt` (`cap` bytes, its NUL included) where the text holds more than that and it fits. False,
 // `alt` left as it was, for any other text. status_row.c resolve_slot_text fills a slot's short
-// form with it, so a pair too wide for its room shows its high alone, never a cut separator or a
-// cut low: the row swaps it in before it lays the bar out, only where the pair's own text would
-// be cut (status_row_layout.h status_row_swap_short_forms, `own`, as the date's), and lays the
-// bar out again around it.
+// form with it, so a pair too wide for its room shows the widest of its steps its room holds
+// (status_short_text.h status_short_step), else its high alone, never a cut separator or a cut
+// low: the row swaps it in before it lays the bar out, only where the pair's own text would be
+// cut (status_row_layout.h status_row_swap_short_forms, `own`, as the date's) and its room holds
+// none of its steps, and lays the bar out again around it.
 // LOCKSTEP: src/pkjs/status-bars/domain/status-pair.js highAloneForm.
 static inline bool status_text_high_alt(const char *text, char *alt, size_t cap) {
     const size_t n = status_text_high_len(text);

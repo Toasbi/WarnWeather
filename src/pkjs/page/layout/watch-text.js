@@ -129,7 +129,8 @@
      * first that runs past the room, which ends it: a run cut in the room left, but nothing of a
      * triangle, or of tomorrow's mark without room for the high's triangle after it (never a lone
      * '»'). (A pair too wide for its room is cut only where its high alone is too: the row swaps
-     * that in first, preview-watch.js swapShortForms.)
+     * in the widest of its steps its room holds first, else its high alone, preview-watch.js
+     * swapShortForms.)
      * @param {number} size 14 | 18 | 24.
      * @param {boolean} bold Bold face.
      * @param {string} s The text.

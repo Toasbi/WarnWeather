@@ -68,19 +68,26 @@ test('the date slot brings its shorter format as its short form, in the region\'
 
 // Today's high and low (the Pebble Time 2's) brings its high alone as its short form
 // (status_text_marks.h status_text_high_alt), which the watch swaps in only where the pair's own
-// text is cut, as the date's (`own`).
+// text is cut, as the date's (`own`), and only where its room holds none of the steps it tries
+// first (status_short_text.h status_short_step, status-pair.js highLowSteps).
 test('Today\'s high and low brings its high alone as its short form, which it takes only where its own text is cut', () => {
   const emery = { platform: 'emery', highLow: true };
   const H = catalog.MARK_HIGH, L = catalog.MARK_LOW;
   const highLow = (S, p) => {
     const slot = preview.barSlots(Object.assign({ statusTopLeft: 'empty', statusTopMid: 'empty', statusTopRight: 'empty' },
       S), emery, 'top', false, SEP_7_2026)[p];
-    return [slot.text, slot.alt, slot.own];
+    return [slot.text, slot.alt, slot.own, slot.steps];
   };
-  assert.deepEqual(highLow({ statusTopMid: 'highLow' }, 1), [H + '21|' + L + '11', H + '21', true]);
+  assert.deepEqual(highLow({ statusTopMid: 'highLow' }, 1), [H + '21|' + L + '11', H + '21', true, []],
+    'no spaces and no unit: no step');
   assert.deepEqual(highLow({ statusTopMid: 'highLow', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true }, 1),
-    [H + '21' + DEG + ' | ' + L + '11' + DEG, H + '21' + DEG, true], 'its degree as the pair has it');
-  assert.deepEqual(highLow({ statusTopLeft: 'highLow' }, 0), [H + '21|' + L + '11', H + '21', true], 'at an edge');
+    [H + '21' + DEG + ' | ' + L + '11' + DEG, H + '21' + DEG, true,
+      [H + '21' + DEG + '|' + L + '11' + DEG, H + '21' + DEG + '|' + L + '11']],
+    'its degree as the pair has it, and its steps: without the spaces, then without the low\'s unit too');
+  assert.deepEqual(highLow({ statusTopLeft: 'highLow' }, 0), [H + '21|' + L + '11', H + '21', true, []], 'at an edge');
+  // Every other slot brings none.
+  const city = preview.barSlots({ statusTopMid: 'city' }, emery, 'top', false, SEP_7_2026)[1];
+  assert.deepEqual(city.steps, []);
 });
 
 test('the date and week follow today, not a fixed sample', () => {
