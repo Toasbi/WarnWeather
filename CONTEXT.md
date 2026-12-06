@@ -129,6 +129,15 @@ template, or else a new one made from the template. A screen preset is one scree
 layout preset (`layoutPreset`) is a whole cycle.
 _Avoid_: calling it a layout preset, or a template (a template is where a graph starts).
 
+**Daily summary**:
+On emery, a piece of the screen that shows each day's weekday, weather icon, and high and low, for
+3 or 5 days. Its own card sets the days and Weather icons, as Calendar's does; each screen sets
+where it stands: over the clock, over the graph or under the graph (view ext bits 13-14). Beside
+a days graph of as many days it takes the graph's columns, and its day lines run on into the
+graph's. Its data is `DAILY_SUMMARY_UINT8` (weather category `daily`). Being built:
+`docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
+_Avoid_: daily forecast row, day strip, forecast summary.
+
 **Tier push**:
 Per-view layout facts (calendar rows, the date slot's full-date mode, graph gap,
 status tier and line id) flow one way: view spec → window → owning layer →
@@ -644,7 +653,8 @@ _Avoid_: history, past weather.
 **Graph style**:
 A named set of the forecast graph's settings on emery: its four lines (metric,
 style, Draw from, Visible values), the main metric's fill, the rain bars, Day / night shading,
-Forecast length, Left axis values and the graph colors (`src/pkjs/forecast-graphs/domain/graph-styles.js`
+Forecast length, High and low, Grid lines, Grid line values and the graph colors
+(`src/pkjs/forecast-graphs/domain/graph-styles.js`
 GOVERNED). There are up to three. The first is the flat settings keys; the others live in
 the `graphStyles` item. Each screen's forecast graph names its style
 (`viewStyle{i}`). The settings that shape the data the phone bakes stay one setting for
@@ -696,6 +706,40 @@ axis the current hour (slot 0) is never labelled. Each label names its slot's ow
 hour, across a daylight-saving change too. The long grid marks the clock: a label every 6
 hours, every 3 once 3 hours span 18 px, and a small tick on the other 3-hour marks.
 _Avoid_: forecast span (that is the option).
+
+**Grid lines**:
+A forecast graph's temperature lines on emery: dotted every 5 °C or 10 °F, solid at 0 and every
+20 °C or 40 °F (below 0 too), the step doubling where lines would stand under 8 px apart. Each
+graph style turns them on (`gridLines`) and carries them in its record's grid byte. Being built:
+`docs/adr/0013-grid-lines-ride-the-graph-style.md`.
+_Avoid_: gridlines, temperature grid, scale lines.
+
+**Grid line values**:
+Where a graph's grid lines print their numbers: Left, Right, Both or Off (`gridValues`). It reads
+'auto' until the user picks one: Left with High and low On axis or Off, Right with it On graph.
+A number gives way where it would touch the high's or the low's ink (ADR 0013).
+_Avoid_: axis labels (the high and low are those).
+
+**High and low**:
+The graph's highest and lowest temperature, printed On axis (in the strip left of the plot), On
+graph (on the curve) or Off. The setting was called Left axis values until ADR 0013; its key
+stays `FORECAST_AXIS.KEYS.numbers`. A days graph offers On graph and Off only.
+_Avoid_: Left axis values (the old name), axis values (that card holds the grid lines too).
+
+**Days graph**:
+A forecast graph whose Forecast length is 3 days or 5 days (stored '72' / '120', emery only):
+3-hour steps in whole-pixel columns from the plot's left edge, a weekday under each day, and the
+graph running on to the right edge into the next day. A graph style's hours byte over 68 makes it
+one. It draws the days series, never the hourly one. Being built:
+`docs/adr/0014-the-days-graph-has-a-series-of-its-own.md`.
+_Avoid_: daily graph, long forecast (the long span is 48 h's option).
+
+**Days series**:
+The 3-hourly forecast a days graph draws (`DAYS_SERIES_UINT8`, weather category `days`), from
+today's midnight: up to 41 steps of each trend the shown days graphs draw. The phone sends it only
+while a screen shows a days graph. Past the provider's own forecast it is filled from Open-Meteo,
+the temperature eased into it over 12 hours (ADR 0014).
+_Avoid_: daily forecast (Daily summary's data is that).
 
 **Mapped forecast**:
 The plain object an adapter's `withProviderData` produces from its API

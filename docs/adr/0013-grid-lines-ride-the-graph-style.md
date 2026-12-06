@@ -1,0 +1,84 @@
+# Grid lines ride the graph style
+
+On the Pebble Time 2 every forecast graph can draw grid lines for its temperature: dotted lines at
+fixed steps, solid ones at 0 and every 20 °C or 40 °F, and their numbers at the left, the right,
+both edges or nowhere. Each graph style carries its own choice in one new byte of its record. Left
+axis values is renamed High and low, and works beside every Grid line values.
+
+## Context
+
+- The owner, on the settings canvas (row 8, versions 70 to 85, 6 Dec): grid lines "should be
+  available for all graphs. but we need to consider how high the actual graph is"; "lets keep
+  this temp for this first version"; "0 and then every 20 should be solid lines. both positive
+  and negative. same pattern for fahrenheit", then every 40 °F; the numbers "inside the graph and
+  not outside", at the left, the right or both; "grid lines and high/low needs [not] to be
+  exclusive"; "skip the 70 in cases like these so there is more space. same pattern of course for
+  celcius and other combination". `settings-mockups/decisions.md` round 51 in WarnWeatherTools has
+  every step.
+- A graph style's record (`src/c/appendix/graph_style.h`) carries everything on the graph's
+  dialog that draws the graph. Its flags byte has two free bits (0x40, 0x80); grid lines need
+  three (on, and four places for the numbers) and later a metric.
+- The phone sends the records only while a screen shows a style other than the first. With one
+  style, every screen draws the look the other Clay tuples carry.
+- The watch draws no temperature grid today. The health graph's `step_grid_draw`
+  (`health_graph_layer.c`) is the nearest model: dashed lines with labels.
+
+## Decision
+
+### The setting
+
+- Per graph, in the graph's dialog, a card Axis values: Grid lines (a switch), Grid line values
+  (Left, Right, Both, Off; muted while Grid lines is off) and High and low (the renamed Left axis
+  values: On axis, On graph, Off). Both are governed keys of a graph style
+  (`forecast-graphs/domain/graph-styles.js`): `gridLines` and `gridValues`.
+- Grid line values starts as Auto, stored `'auto'` until the user picks a side: Left with High
+  and low On axis or Off, Right with it On graph. The phone resolves Auto before it packs.
+- Temperature only in this version. Wind and pressure come later, with a scale of their own.
+
+### The wire
+
+- A new byte in the graph style record, `GS_GRID` at [26]; the palette moves to [27..]
+  (`GS_PALETTE 27`, `GRAPH_STYLE_MIN_BYTES 27`). Lockstep: `graph_style.h` and
+  `graph-style-wire.js` `packRecord`, pinned by `test/forecast-graphs/domain/graph-style-wire.test.js`
+  and `test/c/graph_style_test.c`.
+  - bit 0: Grid lines on.
+  - bits 1-2: Grid line values: 0 Left, 1 Right, 2 Both, 3 Off.
+  - bits 3-5: the metric: 0 the temperature. Wind and pressure take 1 and 2 later.
+  - bits 6-7: 0. The watch refuses a record that sets them.
+- The phone sends the records while a screen shows a style other than the first, or while a
+  shown style draws grid lines or is a days graph (ADR 0014). Without records the watch draws no
+  grid lines, as today.
+- A record stored by 3.5.0 (26 + 3k bytes) fails `graph_style_valid` under the new length and
+  reads as no record until the phone resends it. The phone resends: the record's bytes differ from
+  its last-sent cache.
+
+### What the watch draws
+
+The rules live in a pure header beside `temp_axis_pad.h`, host-tested in `test/c/`, and in a JS
+mirror the settings page's preview draws with, held to the header by a dump-and-compare script
+like `scripts/check-forecast-span-lockstep.js`.
+
+- Steps: dotted lines every 5 °C or 10 °F; solid lines at 0 and every 20 °C or 40 °F, below 0
+  too. Where lines would stand under 8 px apart, the step doubles (5, 10, 20 °C; 10, 20, 40 °F),
+  at every graph height. 32 °F gets no line of its own.
+- The lines follow the curve's temperature scale (`fit_temp_axis`) and stand under the curve and
+  over the fill. A dotted line is 1 px every 3 px; a solid one runs whole. Both in light gray in
+  this version; a Graph colors entry can come later.
+- The numbers: Gothic 18, whatever Larger graph fonts says, bold with Bold values, outlined in
+  black as the high and low are On graph, centered on their line, 2 px in from the plot's left
+  or right edge (right of the axis strip where High and low is On axis).
+- A number keeps 6 px of ink from the next. Where the lines stand closer, every other line has its
+  number, counted from a solid line; every fourth where that is still too close.
+- A number gives way where it would come within 2 px beside or 3 px over or under the high's or
+  the low's ink.
+- With Larger graph fonts off, the high and low print in Gothic 24 while the lines' numbers show,
+  so they stay a size larger than the lines' numbers.
+
+## Consequences
+
+- Grid lines ship before the days graph, as a release of their own, on emery only. Every other
+  watch hides the setting.
+- The records ride the Clay message more often: a single style with grid lines now sends its
+  record (up to 42 B). Emery's Clay bundle has the room (683 B of 1280 before this change).
+- The record format change forces a resend after the update; until then a screen draws the
+  base look.

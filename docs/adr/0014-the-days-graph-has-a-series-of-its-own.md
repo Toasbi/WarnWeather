@@ -1,0 +1,116 @@
+# The days graph has a series of its own
+
+On the Pebble Time 2, Forecast length gains 3 days and 5 days: a days graph in 3-hour steps. It
+reads a weather series of its own, `DAYS_SERIES_UINT8`, beside the hourly one. The graph style's
+hours byte says which series a style draws. Every weather provider gets it: its own forecast as
+far as it reaches, Open-Meteo for the rest. Emery's inbox grows to 1536 B. This amends ADR 0004
+(the forecast span is the data).
+
+## Context
+
+- The owner, on the settings canvas (row 8, versions 70 to 85) and in the plan doc (6 Dec): 3 days
+  and 5 days; "most forecasts don't have hourly forecast longer than 3 days. so we will use the
+  next bigger unit ..probably 3 hours"; the rain bars "need to be perfectly spaced.. never
+  different pitch"; 3 days "It's okay if it doesn't match perfectly at the end"; "I'd prefer if
+  everybody can get the daily summary and we fill it up with open meteo data"; emery's inbox to
+  1536 B: "yes".
+- The watch picks the hourly graph's grid from the hour count alone (`forecast_span.h`: 2..14,
+  15..26, 27..68). 3 days in 3-hour steps is 25 values, 5 days 41: both land in an hourly class.
+  ADR 0004 rejected a watch-side span setting, so the step needs a signal of its own.
+- Every graph style shares the one hourly series. A screen can show a days graph while another
+  shows today's 24 hours, so the 3-hour steps can't replace the hours.
+- The hourly step is written into the watch as 3600 s in several places: `slot_x.h`
+  `SLOT_X_STEP_S`, `forecast_grid.c` `forecast_grid_fill_axis_span`, the `forecast_end`
+  calculation and `day_lines_draw`.
+- Emery's heaviest weather bundle is 1097 B of a 1280 B inbox (`test/repo/inbox-size.test.js`).
+- Hourly reach: Open-Meteo, DWD, Bright Sky, met.no (6-hourly after about 2.5 days), tomorrow.io
+  and Yandex reach 5 days. Wunderground's and OpenWeatherMap's hourly forecasts stop at 48 hours;
+  their daily forecasts reach further.
+
+## Decision
+
+### The graph style says it is a days graph
+
+- A style's record byte [0] (`GS_HOURS`) holds 72 for 3 days and 120 for 5 days. Any value over
+  68 (`FORECAST_MAX_ENTRIES`) makes the style a days graph of hours / 24 days, drawn from the days
+  series. The stored Forecast length options are `'72'` and `'120'` beside `'12'`, `'24'` and
+  `'48'` (`forecast-span-hours.js`); they show on emery only.
+- A days graph draws High and low On graph or Off. The setting doesn't offer On axis at 3 days or
+  5 days, and the phone packs a stored On axis as On graph there.
+
+### The days series on the wire
+
+One tuple, `DAYS_SERIES_UINT8`, in a weather category of its own, `days` (`weather-categories.js`,
+its last-sent cache in `storage-keys.js`). The phone sends it only while a screen shows a days
+graph, and only when its bytes change; an empty tuple clears it.
+
+| Bytes | What |
+| --- | --- |
+| [0] | n, the values per trend, 2 to 41 |
+| [1] | the step in hours: 3 |
+| [2] | the trends sent, one bit each, in this order: bit 0 the temperature, 1 SECOND, 2 THIRD, 3 FOURTH, 4 FIFTH, 5 the spare trend, 6 the rain bars |
+| [3..6] | the first value's time: today's local midnight, uint32 LE epoch seconds |
+| [7..8] | the lowest temperature over the series, int16 LE, °F (as `TEMP_MIN`) |
+| [9..10] | the highest, int16 LE, °F (as `TEMP_MAX`) |
+| [11..] | n bytes for each trend sent, in bit order, 0..250 as the hourly trends (`FORECAST_TREND_FULL_SCALE`) |
+
+- The trends follow the hourly series' slots: a days style's record map [3..6] reads them as it
+  reads the hourly ones. The phone sends the union of the shown days styles' lines.
+- n is the days' steps plus the steps that reach the right edge, plus the vertex past it (below):
+  26 for 3 days, 41 for 5 days. A longer days style serves a shorter one.
+- The largest tuple: 11 + 7 × 41 = 298 B, 305 B with its header.
+
+### What the phone sends
+
+- A domain module (`weather/domain/days-series.js`, no runtime calls) builds the steps from the
+  hourly buckets: the mean temperature of the step's hours, the highest rain chance, the summed
+  rain. Today's hours before now come from the day record the status bars already keep.
+- Where a provider's hourly forecast stops short of the series, Open-Meteo fills the rest for the
+  same place (a second request; Open-Meteo is declared already for air quality). Its temperature
+  is eased over the 12 hours after the join, by the difference at the join, so the curve shows no
+  step. Rain and conditions are taken as Open-Meteo sends them.
+- met.no's 6-hour tail is spread into hours past 68 as `metno.js` `hourlyTail` does up to 68.
+
+### What the watch draws
+
+- A days mode inside `forecast_layer.c`, not a new layer: it reuses the dataset, the temperature
+  fit, night shading, the bars and the clip. The step becomes an argument where the hourly code
+  writes 3600 s; host tests pin today's hourly grid before that change, so today's graphs stay
+  pixel-identical.
+- Columns: a whole number of pixels a step, the most that fit 8 steps a day into the plot's
+  width W: pitch = floor(W / (days × 8)). 5 days: 5 px, 40 px a day, 200 px. 3 days: 8 px, 64 px
+  a day, 192 px. The days start at the plot's left edge, and the graph runs on to the right edge
+  into the next day, as the 24 h graph runs past its last hour. The rule lives in a pure header
+  beside `forecast_span.h`, host-tested, with a JS mirror for the preview.
+- Each rain bar is as wide as its step allows and every gap alike: 3 px with 2 between at 5 px,
+  5 px with 3 between at 8 px.
+- Under the zero row: a 7 px tick at each midnight and a 5 px tick every 6 hours. Under them, each
+  whole day's weekday, Gothic 18, centered in its day, where an hourly graph has its hours.
+- The nights are hatched and each midnight gets a line, as on the hourly graph. Each night repeats
+  today's sunset and sunrise (`SUN_EVENTS`), which move under 2 minutes a day.
+- Hours before now are drawn in the past color, as the hourly graph does.
+
+### The inbox
+
+- Emery's inbox grows from 1280 B to 1536 B (`app_message.c`), at the owner's word: the days
+  series is a feature-sized tuple with no home on the settings message, and emery has 128 KB of
+  app RAM. Every other watch keeps its inbox and never receives the tuple.
+- `test/repo/inbox-size.test.js` reserves the days series' and Daily summary's largest tuples
+  (ADR 0015) beside today's heaviest bundle until their code exists, then adds them to
+  `buildHeaviestBundle`.
+
+## Rejected
+
+- A step signal in `NUM_ENTRIES` or in a Clay bit: one series can't serve an hourly and a days
+  graph on two screens.
+- Days data in the hourly series past 68 hours: 120 hours of hourly bytes per trend is three
+  times the 3-hourly 41.
+- Offering 3 days and 5 days only with providers that reach them: the owner wants every user to
+  get them.
+
+## Consequences
+
+- A screen set with a days graph sends up to 305 B more weather, only when the days change; a
+  refresh that changes only today's graph leaves the days category out.
+- A user of Wunderground or OpenWeatherMap with a days graph sends their place to Open-Meteo too.
+- Emery's inbox takes 256 B more heap.
