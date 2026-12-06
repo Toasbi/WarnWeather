@@ -43,8 +43,10 @@ function emeryOnly(src, needle) {
 test('the four keys are appended after SPARE_LINE_TREND_UINT8: the three lines, then the cells', () => {
   const keys = template.pebble.messageKeys;
   const at = keys.indexOf('SPARE_LINE_TREND_UINT8');
-  // Appended since: the countdown alerts' entries (ADR 0010).
-  assert.deepEqual(keys.slice(at + 1), LINE_KEYS.concat('CLAY_OD_EXTRA_UINT8', 'COUNTDOWN_ENTRIES_UINT8'),
+  // Appended since: the countdown alerts' entries (ADR 0010), the days series, Daily summary and
+  // its setting (ADR 0014, 0015).
+  assert.deepEqual(keys.slice(at + 1), LINE_KEYS.concat('CLAY_OD_EXTRA_UINT8', 'COUNTDOWN_ENTRIES_UINT8',
+    'DAYS_SERIES_UINT8', 'DAILY_SUMMARY_UINT8', 'CLAY_DAILY_SUMMARY'),
     'the last keys, in order');
   keys.slice(at + 1).forEach((k) => assert.equal(keys.indexOf(k), keys.lastIndexOf(k), k + ' declared once'));
   // The phone's catalog names the same keys for the same bars.
@@ -60,7 +62,8 @@ test('PERSIST STATUS_LINE_5..7 and OD_EXTRA_CELLS are appended after SPARE_LINE_
     'slots 63 to 66, in order');
   // Appended since, each on the slot after: the numbers are the on-flash slots.
   assert.deepEqual(names.slice(67),
-    ['BATTERY_DAYS_MARK', 'COUNTDOWN_ENTRIES', 'ALERT_FLICK', 'FORECAST_NUMBERS_BOLD'],
+    ['BATTERY_DAYS_MARK', 'COUNTDOWN_ENTRIES', 'ALERT_FLICK', 'FORECAST_NUMBERS_BOLD', 'DAYS_SERIES',
+      'DAYS_SERIES_TAIL'],
     'the slots appended after them, in order');
   // A bar 4 to 6's line id maps onto its own slot; the first four keep theirs.
   assert.match(persistC, /if \(line_id >= STATUS_LINE_BAR4\) \{ return STATUS_LINE_5 \+ \(line_id - STATUS_LINE_BAR4\); \}/);

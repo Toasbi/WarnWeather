@@ -72,8 +72,11 @@ graph, and only when its bytes change; an empty tuple clears it.
 ### What the phone sends
 
 - A domain module (`weather/domain/days-series.js`, no runtime calls) builds the steps from the
-  hourly buckets: the mean temperature of the step's hours, the highest rain chance, the summed
-  rain. Today's hours before now come from the day record the status bars already keep.
+  hourly buckets. Value i of a line (the temperature and the other trends) is its value at
+  start + 3i hours, the vertex the watch draws there, as an hourly graph's value i is its hour's.
+  The rain bar between vertex i and i + 1 holds the highest rain chance and the summed rain of
+  those three hours. Today's hours before now come from the day record the status bars already
+  keep.
 - OpenWeatherMap's series past One Call's 48 hours comes from its own 5 day / 3 hour forecast,
   one request more while a screen shows a days graph.
 - Weather Underground asks for 10 days of hours in place of 48 while a screen shows a days graph

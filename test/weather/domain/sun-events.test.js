@@ -471,22 +471,28 @@ test('the JS night twin matches forecast_night.h\'s emery night arm', () => {
     assert.ok(m, 'forecast_span.h keeps its emery / else ' + name + ' arms');
     return [Number(m[1]), Number(m[2])];
   };
-  // The pair repeats on day offsets -1..FORECAST_NIGHT_LAST_DAY: 2 on emery (the twin's, 8
-  // events), 1 elsewhere (6).
-  assert.match(src, /SunEvent events\[2 \* \(FORECAST_NIGHT_LAST_DAY \+ 2\)\];/);
-  assert.match(src, /for \(int day_offset = -1; day_offset <= FORECAST_NIGHT_LAST_DAY; \+\+day_offset\)/);
+  // The pair repeats on day offsets -1..last_day: on an hourly graph FORECAST_NIGHT_LAST_DAY, 2
+  // on emery (the twin's, 8 events), 1 elsewhere (6). Emery's array holds a days graph's
+  // FORECAST_NIGHT_LAST_DAY_MAX, which the twin never draws.
+  assert.match(src, /SunEvent events\[2 \* \(FORECAST_NIGHT_LAST_DAY_MAX \+ 2\)\];/);
+  assert.match(src, /#define last_day FORECAST_NIGHT_LAST_DAY\n/);
+  assert.match(src, /for \(int day_offset = -1; day_offset <= last_day; \+\+day_offset\)/);
+  assert.match(layer, /\? FORECAST_DAYS_NIGHT_LAST_DAY[\s\S]{0,80}: FORECAST_NIGHT_LAST_DAY\);/);
   assert.deepEqual(arms('FORECAST_NIGHT_LAST_DAY'), [2, 1]);
   // Only the nights the graph meets take one of the slots (emery only).
   assert.match(src, /#if defined\(PBL_PLATFORM_EMERY\)\n(?:[ \t]*\/\/[^\n]*\n)*[ \t]*if \(event_end\.timestamp <= graph_start \|\| event_start\.timestamp >= graph_end\)/);
-  // The slots: FORECAST_NIGHTS_MAX, 4 on emery (the twin's EMERY_NIGHTS_MAX), 3 elsewhere.
+  // The slots: FORECAST_NIGHTS_MAX, 6 on emery (a 5-day graph's), 3 elsewhere. An hourly graph
+  // of at most 68 h meets at most 4 nights (night k + 4 starts 96 h after night k), so the
+  // twin's EMERY_NIGHTS_MAX of 4 draws what emery's 6 slots draw there.
   assert.match(src, /NightSegment segments\[FORECAST_NIGHTS_MAX\];/);
-  assert.deepEqual(arms('FORECAST_NIGHTS_MAX'), [EMERY_NIGHTS_MAX, 3]);
+  assert.deepEqual(arms('FORECAST_NIGHTS_MAX'), [6, 3]);
+  assert.ok(EMERY_NIGHTS_MAX >= 4, 'the twin keeps a slot for every night a 68 h graph meets');
   // The trailing close (emery only): the last event listed, a sunset, runs to the graph's end.
   assert.match(src, /#if defined\(PBL_PLATFORM_EMERY\)\n(?:[ \t]*\/\/[^\n]*\n)*[ \t]*if \(event_count > 0 && events\[event_count - 1\]\.type == 1\)\n[ \t]*\{\n[ \t]*night_segments_add\(&night_segments, events\[event_count - 1\]\.timestamp, graph_end\);\n[ \t]*\}\n#endif/);
   // The graph's end is num_entries hours on (emery), num_entries - 1 elsewhere: the twin's
   // emeryChartShading shades `hours` h of an `hours`-entry chart.
   assert.deepEqual(arms('FORECAST_NIGHT_PAST_LAST'), [1, 0]);
-  assert.match(layer, /forecast_start\s*\+ \(ds->num_entries - 1 \+ FORECAST_NIGHT_PAST_LAST\)\s*\* BOTTOM_VIEW_STEP_SECONDS/);
+  assert.match(layer, /forecast_start\s*\+ \(ds->num_entries - 1 \+ FORECAST_NIGHT_PAST_LAST\)\s*\* FORECAST_STEP_S\(ds\)/);
 });
 
 // SUN_EVENTS on the wire: whole minutes. The watch shades the forecast's nights by them, well
