@@ -121,7 +121,7 @@ static StatusIcon image_for(const StatusOnDemandCache *cache, uint8_t key) {
 // its side's slot back. What the row reports of it into s->rain_flick (STATUS_OD_FLICK_RAIN*).
 static void flick_rain(StatusOnDemandState *s, const uint8_t blob[THRESH_SCRATCH_BYTES]) {
     if (!s->active[OD_RAIN] || s->rain_display != THRESH_RAIN_DISPLAY_TEXT) { return; }
-    const bool icon = status_threshold_rain_flick_icon(blob);
+    const bool icon = status_threshold_rain_flick_icon(blob + THRESH_SETTINGS_BYTES);
     const bool dismiss = status_threshold_flick_dismisses(blob + THRESH_SETTINGS_BYTES);
     const AlertState state = alert_flick_rain(alert_flick_live(), icon, dismiss);
     if (state == ALERT_DISMISSED) {

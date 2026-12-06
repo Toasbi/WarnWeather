@@ -10,10 +10,6 @@
 // pending. The body sits behind WW_ALERT_FLICK, which only emery defines (wscript).
 #if defined(WW_ALERT_FLICK)
 
-// The big alerts the visible bars and the strip show, as of their last refresh
-// (layers/status_row.h status_row_flick_shown).
-uint32_t flick_alerts_shown(void);
-
 // Whether a flick does something to the big alerts on screen, which main_window.c holds the tap
 // service for (tap_follow_cycle): it shrinks one set to Icon that shows in full, or, while Double
 // flick to dismiss is on, it and the next flick in a row dismiss any that shows.

@@ -66,7 +66,7 @@ int persist_get_od_extra_cells(uint8_t *out, size_t cap) {
 // Double flick to dismiss, as the phone sends it: off sets its bit in the stored extra cells.
 static void set_dismiss(bool on) {
     memset(s_extra, 0, sizeof(s_extra));
-    s_extra[OD_BATTERY] = on ? 0 : THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    s_extra[THRESH_OD_EXTRA_SWITCH_BYTE] = on ? 0 : THRESH_OD_EXTRA_NO_DISMISS_BIT;
     s_extra_len = sizeof(s_extra);
 }
 
@@ -293,7 +293,7 @@ static void answer_tests(void) {
     expect("answer.none_stored_on", flick_alerts_answer(), 1);
     // Only its own bit turns it off: every other bit of the cells leaves it on.
     memset(s_extra, 0xFF, sizeof(s_extra));
-    s_extra[OD_BATTERY] = (uint8_t) ~THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    s_extra[THRESH_OD_EXTRA_SWITCH_BYTE] = (uint8_t) ~THRESH_OD_EXTRA_NO_DISMISS_BIT;
     s_extra_len = sizeof(s_extra);
     expect("answer.other_bits_on", flick_alerts_answer(), 1);
     // The switch is read from persist only where it decides: not while nothing shows, nor while

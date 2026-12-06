@@ -102,11 +102,13 @@ test('the rain alert\'s After a flick: bit 6 of the Rain item\'s extra byte, abo
   assert.equal(statusWire.OD_EXTRA_RAIN_FLICK_ICON_BIT, 1 << 6);
   assert.ok(statusWire.OD_EXTRA_RAIN_FLICK_ICON_BIT >= 1 << (2 * VC.EXTRA_BARS.length), 'clear of bars 4 to 6\'s cells');
   assert.equal(cEnum(onDemandH, 'OD_RAIN'), OD.itemIndex('rain'), 'the Rain item\'s byte');
-  assert.match(thresholdH,
-    /return \(blob\[THRESH_SETTINGS_BYTES \+ OD_RAIN\] & THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT\) != 0;/,
-    'read off a row\'s scratch, behind the blob');
+  assert.match(thresholdH, /return \(extra\[OD_RAIN\] & THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT\) != 0;/,
+    'read off the extra cells');
   assert.ok(emeryOnly(thresholdH, '#define THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT'), 'behind PBL_PLATFORM_EMERY');
   assert.ok(emeryOnly(thresholdH, 'status_threshold_rain_flick_icon('), 'its reader too');
+  // The bars read it off a row's scratch, behind the blob.
+  assert.match(readC('src/c/layers/status_on_demand.c'),
+    /status_threshold_rain_flick_icon\(blob \+ THRESH_SETTINGS_BYTES\)/);
   // The bars' cells mask their 2 bits, so the bit never reads as a side.
   assert.match(readC('src/c/appendix/status_threshold.c'),
     /cell = \(blob\[THRESH_SETTINGS_BYTES \+ item\] >> \(2 \* \(bar - THRESH_BAR_4\)\)\) & 3;/);
@@ -118,7 +120,9 @@ test('Double flick to dismiss off: bit 6 of the Battery item\'s extra byte, abov
   assert.ok(statusWire.OD_EXTRA_NO_DISMISS_BIT >= 1 << (2 * VC.EXTRA_BARS.length), 'clear of bars 4 to 6\'s cells');
   assert.equal(cEnum(onDemandH, 'OD_BATTERY'), OD.itemIndex('battery'), 'the Battery item\'s byte');
   assert.notEqual(OD.itemIndex('battery'), OD.itemIndex('rain'), 'not the rain alert\'s After a flick\'s byte');
-  assert.match(thresholdH, /return \(extra\[OD_BATTERY\] & THRESH_OD_EXTRA_NO_DISMISS_BIT\) == 0;/,
+  assert.match(thresholdH, /#define THRESH_OD_EXTRA_SWITCH_BYTE OD_BATTERY\n/, 'its byte');
+  assert.match(thresholdH,
+    /return \(extra\[THRESH_OD_EXTRA_SWITCH_BYTE\] & THRESH_OD_EXTRA_NO_DISMISS_BIT\) == 0;/,
     'read off the extra cells: set, nothing dismisses');
   assert.ok(emeryOnly(thresholdH, '#define THRESH_OD_EXTRA_NO_DISMISS_BIT'), 'behind PBL_PLATFORM_EMERY');
   assert.ok(emeryOnly(thresholdH, 'status_threshold_flick_dismisses('), 'its reader too');

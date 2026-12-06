@@ -381,10 +381,11 @@ _Static_assert(THRESH_EXTRA_BAR_COUNT * 2 <= 6, "the extra bars' cells end below
 // settings message has this byte.
 #define THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT 0x40
 
-// Whether the rain alert's After a flick is Icon (THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT), off
-// a row's whole scratch: its bars 4 to 6's cells loaded behind the blob.
-static inline bool status_threshold_rain_flick_icon(const uint8_t blob[THRESH_SCRATCH_BYTES]) {
-    return (blob[THRESH_SETTINGS_BYTES + OD_RAIN] & THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT) != 0;
+// Whether the rain alert's After a flick is Icon (THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT), off the
+// extra cells alone: `extra` is THRESH_OD_EXTRA_BYTES as persist holds them, or a row's scratch
+// past the blob.
+static inline bool status_threshold_rain_flick_icon(const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
+    return (extra[OD_RAIN] & THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT) != 0;
 }
 // Bit 6 of OD_BATTERY's extra cell byte, the first: Double flick to dismiss is off
 // (docs/adr/0012-big-alerts-answer-a-flick.md, the amendment of 2026-12-06), so no flick dismisses
@@ -393,11 +394,14 @@ static inline bool status_threshold_rain_flick_icon(const uint8_t blob[THRESH_SC
 // switch for every big alert, so it sits in no alert's own byte; nothing read bit 6 of the Battery
 // item's.
 #define THRESH_OD_EXTRA_NO_DISMISS_BIT 0x40
+// The byte the switch is bit 6 of: the Battery item's, the first.
+#define THRESH_OD_EXTRA_SWITCH_BYTE OD_BATTERY
+_Static_assert(THRESH_OD_EXTRA_SWITCH_BYTE == 0, "Double flick to dismiss is the first byte's");
 
 // Whether two flicks in a row dismiss a big alert (Double flick to dismiss), off the extra cells
 // alone: `extra` is THRESH_OD_EXTRA_BYTES as persist holds them, or a row's scratch past the blob.
 static inline bool status_threshold_flick_dismisses(const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
-    return (extra[OD_BATTERY] & THRESH_OD_EXTRA_NO_DISMISS_BIT) == 0;
+    return (extra[THRESH_OD_EXTRA_SWITCH_BYTE] & THRESH_OD_EXTRA_NO_DISMISS_BIT) == 0;
 }
 #else
 #define THRESH_SCRATCH_BYTES THRESH_SETTINGS_BYTES

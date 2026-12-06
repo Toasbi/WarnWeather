@@ -20,7 +20,9 @@
 static FlickRouter s_flick_router;
 static AlertFlickSnap s_flick_snap;
 
-uint32_t flick_alerts_shown(void) {
+// The big alerts the visible bars and the strip show, as of their last refresh
+// (layers/status_row.h status_row_flick_shown).
+static uint32_t flick_alerts_shown(void) {
     return status_bar_flick_shown() | top_status_layer_flick_shown();
 }
 

@@ -101,7 +101,7 @@ static inline int extra_rain_flick_of(const uint8_t *blob,
                                       const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
     load(blob, THRESH_SETTINGS_BYTES);
     memcpy(s_scratch + THRESH_SETTINGS_BYTES, extra, THRESH_OD_EXTRA_BYTES);
-    return status_threshold_rain_flick_icon(s_scratch);
+    return status_threshold_rain_flick_icon(s_scratch + THRESH_SETTINGS_BYTES);
 }
 #endif
 
