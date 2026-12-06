@@ -277,6 +277,41 @@ test('the rain alert\'s After a flick rides bit 6 of the Rain item\'s extra byte
     renderSignature(S, { platform: 'emery' }), 'it rides Clay: no fetch');
 });
 
+test('Flick to dismiss rides bit 6 of the Battery item\'s extra byte, set only while it is off', () => {
+  const battery = OD.itemIndex('battery');
+  const rain = OD.itemIndex('rain');
+  const bit = statusWire.OD_EXTRA_NO_DISMISS_BIT;
+  const flickBits = (over) => statusWire.buildExtraCells(Object.assign({}, NOTHING_PLACED, over), EMERY)
+    .map((b, i) => [i, b & 0xC0]).filter((p) => p[1]);
+  assert.deepEqual(flickBits({ alertFlickDismiss: false }), [[battery, bit]], 'off');
+  assert.deepEqual(flickBits({}), [], 'on by default: nothing set, as before the switch');
+  [true, 'false', 0, null, 'off'].forEach((v) =>
+    assert.deepEqual(flickBits({ alertFlickDismiss: v }), [], 'only a stored false turns it off: ' + String(v)));
+  assert.deepEqual(flickBits({ alertFlickDismiss: false, rainAlertFlick: 'icon' }),
+    [[battery, bit], [rain, statusWire.OD_EXTRA_RAIN_FLICK_ICON_BIT]], 'beside the rain alert\'s After a flick');
+  assert.deepEqual(flickBits({ alertFlickDismiss: false, rainAlertDisplay: 'icon' }), [[battery, bit]],
+    'whatever the rain alert\'s look: it is every big alert\'s, the countdowns\' too');
+  // On top of the Battery item's own cells: bar 4 right, bar 6 left.
+  const S = placeOn(placeOn(Object.assign({}, NOTHING_PLACED, oneScreen('bar4', { viewLower0: 'bar6' }), {
+    statusBar4Made: true, statusBar6Made: true }), 'bar4', 'right', ['battery']), 'bar6', 'left', ['battery']);
+  const cells = statusWire.buildExtraCells(S, EMERY);
+  assert.equal(cells[battery], 2 | (1 << 4));
+  const off = statusWire.buildExtraCells(Object.assign({}, S, { alertFlickDismiss: false }), EMERY);
+  assert.equal(off[battery], 2 | (1 << 4) | bit);
+  assert.deepEqual(off.map((b, i) => (i === battery ? b & ~bit : b)), cells, 'every other bit as it was');
+  // In the Pebble Time 2's Clay bundle alone, the same 11 bytes long: no other watch gets the tuple.
+  const emery = buildClayPayload(Object.assign({}, S, { alertFlickDismiss: false }), { platform: 'emery' }, NOW);
+  assert.equal(emery.CLAY_OD_EXTRA_UINT8[battery], 2 | (1 << 4) | bit);
+  assert.equal(emery.CLAY_OD_EXTRA_UINT8.length, OD.ITEMS.length, 'no byte more');
+  ['basalt', 'diorite', 'flint', 'aplite'].forEach((p) =>
+    assert.equal('CLAY_OD_EXTRA_UINT8' in buildClayPayload({ alertFlickDismiss: false }, { platform: p }, NOW), false, p));
+  // The thresholds blob, every watch's, is the same either way, and it rides Clay: no fetch.
+  assert.deepEqual(statusWire.buildSettingsBlob(Object.assign({}, S, { alertFlickDismiss: false }), EMERY),
+    statusWire.buildSettingsBlob(S, EMERY));
+  assert.equal(renderSignature(Object.assign({}, S, { alertFlickDismiss: false }), { platform: 'emery' }),
+    renderSignature(S, { platform: 'emery' }), 'no fetch');
+});
+
 test('on-demand.js: a bar 4 to 6 exists where a screen shows it, so an item placed there alone is placed', () => {
   const S = placeOn(Object.assign({}, NOTHING_PLACED, oneScreen('bar4'), { statusBar4Made: true }),
     'bar4', 'right', ['uv']);

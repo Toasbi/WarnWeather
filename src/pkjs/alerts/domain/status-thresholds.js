@@ -8,7 +8,8 @@
  *  - the level rule (computeLevel);
  *  - the weather alerts: which exist, their order, and how their settings read
  *    (alertOn, alertDays, alertNextDayMark, enabledAlerts), plus the rain alert's
- *    look and window (rainAlert).
+ *    look and window (rainAlert);
+ *  - whether flicks dismiss a big alert (flickDismisses).
  * The bytes the phone packs from it — the settings blob (CLAY_THRESHOLDS_UINT8),
  * the weather levels (STATUS_LEVELS_UINT8) and the alert entries
  * (ALERT_ENTRIES_UINT8) — live in status-wire.js, which the page never loads.
@@ -661,6 +662,21 @@
   }
 
   /**
+   * Whether two flicks in a row (three with Double flick to switch) dismiss a big alert until its
+   * next one, the rain alert's and every countdown's alike: Flick to dismiss (alertFlickDismiss,
+   * the switch on the About alerts card, Pebble Time 2), on unless stored false, as before the
+   * switch was there (docs/adr/0012-big-alerts-answer-a-flick.md, the amendment of 2026-12-06).
+   * Off, a flick only shrinks a big alert whose After a flick is Icon. A toggle stores booleans;
+   * anything else reads as the default, as the extra cells pack it (status-wire.js
+   * buildExtraCells).
+   * @param {Object} settings Clay settings blob
+   * @returns {boolean} Flicks dismiss a big alert.
+   */
+  function flickDismisses(settings) {
+    return !settings || settings.alertFlickDismiss !== false;
+  }
+
+  /**
    * Whether every value prints bold, every slot's and every alert's that shows text (the rain
    * alert's, the Battery item's and the countdowns' too): Bold all values (statusBoldAll, a
    * switch on the Watchface tab's Screens card), on only while stored true. Otherwise a value
@@ -680,6 +696,7 @@
     warnLookFor: warnLookFor,
     RAIN_DISPLAY: RAIN_DISPLAY,
     rainAlert: rainAlert,
+    flickDismisses: flickDismisses,
     ALERT_KINDS: ALERT_KINDS,
     alertOn: alertOn,
     ALERT_DAYS: ALERT_DAYS,

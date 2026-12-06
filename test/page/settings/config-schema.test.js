@@ -61,12 +61,14 @@ const THRESH_KEYS = threshKeys(['On', 'WarnLook', 'Warn', 'Danger', 'Max'])
 // battery %) would need the flag on the wire and are deliberately absent.
 const UNIT_KEYS = ['tempSlotUnit', 'pressureSlotUnit', 'countdownSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
 // The weather alerts' own keys: each alert kind's Look, Days and tomorrow mark and the
-// rain alert's look, Replaces the slot and After a flick — and On demand's: each bar's two sides with their ticked items (the
+// rain alert's look, Replaces the slot and After a flick, with Flick to dismiss for every big
+// alert — and On demand's: each bar's two sides with their ticked items (the
 // side lists every alert sheet's Shows on grid writes, on the Alerts tab) and the Battery
 // item's warn level and Look (on-demand.js DEFAULTS, the one list of them).
 const ALERT_KEYS = ALERT_STEMS.reduce((acc, stem) => acc.concat(['alert' + stem + 'Display',
   'alert' + stem + 'Days', 'alert' + stem + 'NextDayMark']),
-  ['rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertFlick']).concat(Object.keys(require('../../../src/pkjs/status-bars/domain/on-demand.js').DEFAULTS));
+  ['rainAlertDisplay', 'rainAlertReplacesSlot', 'rainAlertFlick', 'alertFlickDismiss'])
+  .concat(Object.keys(require('../../../src/pkjs/status-bars/domain/on-demand.js').DEFAULTS));
 // The Graph-colors rows: every metric colour, with one picker per theme polarity so a
 // Dark and a Light pick never overwrite one another (the colorUSFederal idiom). The list
 // comes from line-style.js because the schema builds its rows from the same call — this
@@ -619,8 +621,9 @@ test('the Alerts tab: between Status bars and Graphs, hidden on aplite, holding 
     + 'on the Watchface tab)');
   assert.equal(cards[0].title, 'About alerts');
   assert.equal(cards[1].title, 'Countdowns');
-  // The Countdowns card holds the list of the countdowns kept, hidden; the others store nothing.
-  const STORES = { countdowns: [COUNTDOWN_SETTINGS.LIST_KEY] };
+  // About alerts holds Flick to dismiss (one switch for every big alert) and the Countdowns card the
+  // list of the countdowns kept, hidden; the others store nothing.
+  const STORES = { onDemand: ['alertFlickDismiss'], countdowns: [COUNTDOWN_SETTINGS.LIST_KEY] };
   cards.forEach((c) => assert.deepEqual(c.items.filter((i) => i.messageKey).map((i) => i.messageKey),
     STORES[c.id] || [], c.id + ' stores nothing else itself'));
   // Everything else on the tab is a dialog the items' rows open, then a countdown's, the Add values
@@ -2287,7 +2290,8 @@ test('every item sheet opens on its Shows on card: the note, the grid, the Defau
     assert.equal(note.type, 'staticText');
     assert.equal(note.style, 'info');
     assert.equal(note.text, DEFAULT_VIEW_NOTE_TEXT);
-    assert.deepEqual(note.showWhen, onDemandSection().items[1].showWhen, code + ': the Default view note\'s gate');
+    assert.deepEqual(note.showWhen, onDemandSection().items.find((i) => i.type === 'staticText').showWhen,
+      code + ': the Default view note\'s gate');
     assert.equal(sheet.items.filter((i) => i.check !== undefined).length, 1, code + ': one grid');
   });
   // Every checklist shows other items' keys and writes them through on-demand.js: none
@@ -2339,12 +2343,19 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
     ['basalt', 'diorite', 'emery', 'flint'].forEach((p) =>
       assert.equal(showWhen.isVisible(s, ctx(p)), true, s.id + ': shown on ' + p));
   });
-  assert.deepEqual(sec.items[0], { type: 'button', style: 'link', action: 'resetOnDemand',
+  // Flick to dismiss first, one switch for every big alert, on the watches whose big alerts answer
+  // a flick (the After a flick rows' gate); then the reset and the Default view note.
+  assert.deepEqual(sec.items[0], { type: 'toggle', messageKey: 'alertFlickDismiss', label: 'Flick to dismiss',
+    defaultValue: true, hintFrom: { resolver: 'alertFlickDismissHint' }, showWhen: { env: 'alertFlick' } },
+  'Flick to dismiss, a switch');
+  assert.equal(sec.items[0].defaultValue,
+    require('../../../src/pkjs/alerts/domain/status-thresholds.js').flickDismisses(null), 'the default is the contract\'s');
+  assert.deepEqual(sec.items[1], { type: 'button', style: 'link', action: 'resetOnDemand',
     label: 'Reset alert settings to defaults' }, 'the reset, a link row');
-  assert.equal(sec.items.length, 2);
-  assert.equal(sec.items[1].type, 'staticText');
-  assert.equal(sec.items[1].style, 'info');
-  assert.equal(sec.items[1].text, 'Your Default screen has no Watch bar, so Alerts won’t show there.'
+  assert.equal(sec.items.length, 3);
+  assert.equal(sec.items[2].type, 'staticText');
+  assert.equal(sec.items[2].style, 'info');
+  assert.equal(sec.items[2].text, 'Your Default screen has no Watch bar, so Alerts won’t show there.'
     + ' Open an alert and, under Shows on, pick another status bar that screen shows.');
   assert.equal(rowsSec.title, undefined, 'the rows\' card is untitled: its sub-headers name its groups');
   assert.deepEqual(rowsSec.showWhen, ON_DEMAND_WHEN);
@@ -2401,7 +2412,8 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
   });
   assert.deepEqual(it[13].hintFrom.args.shows, byKey('moonItemShow').options);
   assert.deepEqual(it[13].hintFrom.args.days, byKey('moonItemDays').options);
-  assert.ok(!sec.items.concat(it).some((r) => r.messageKey), 'no control on the cards: every row reads or opens a sheet');
+  assert.deepEqual(sec.items.concat(it).filter((r) => r.messageKey).map((r) => r.messageKey), ['alertFlickDismiss'],
+    'no control on the cards but Flick to dismiss: every other row reads or opens a sheet');
 });
 
 // alerts-schema.js keeps its own presentation list of the metric alerts (labels, icons, sheet

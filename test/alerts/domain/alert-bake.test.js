@@ -262,6 +262,15 @@ test('alertDays / alertNextDayMark: one reading each, with the defaults', () => 
   assert.equal(th.alertNextDayMark({ alertWindNextDayMark: 'gt' }, 'uv'), 'raquo');
 });
 
+test('flickDismisses: Flick to dismiss is on unless stored false, as before the switch', () => {
+  assert.equal(th.flickDismisses({ alertFlickDismiss: false }), false);
+  [true, 'false', 0, null, undefined, 'off'].forEach(v =>
+    assert.equal(th.flickDismisses({ alertFlickDismiss: v }), true, String(v)));
+  assert.equal(th.flickDismisses({}), true, 'a new install, and an upgrade');
+  assert.equal(th.flickDismisses(null), true);
+  assert.equal(th.flickDismisses(undefined), true);
+});
+
 test('rainAlert: owns the rain defaults — the text look, a 60 min window, replacing its slot', () => {
   const dflt = { look: 'text', horizonMin: 60, replacesSlot: true, flick: 'keep' };
   // After a flick: Icon only where stored so, else Keep, in the Text look; none in the others,

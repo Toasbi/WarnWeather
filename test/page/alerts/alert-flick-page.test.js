@@ -5,7 +5,9 @@
 // (platform.js env.alertFlick, in lockstep with wscript's WW_ALERT_FLICK), with Keep and Icon and
 // one hint by Double flick to switch. The rain alert's is a setting of its own, which Reset alert
 // settings puts back; a countdown's is a field of its packed setting (countdown-settings.js flick),
-// which its page-only row mirrors.
+// which its page-only row mirrors. Flick to dismiss, one switch for every big alert on the About
+// alerts card (the ADR's amendment of 2026-12-06), takes the dismissal out of their hints while
+// it is off.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,6 +56,24 @@ const ONE_SCREEN_HINTS = {
 // radar's graph, it has several.
 const ONE_SCREEN = { radarMode: 'off', healthMode: 'off' };
 const SCREENS = { radarMode: 'graph' };
+// Flick to dismiss off: After a flick's hints keep what the flick that would switch screens does,
+// and drop the dismissal.
+const NO_DISMISS = { alertFlickDismiss: false };
+/**
+ * @param {string} hint One of the hints above. @returns {string} It without its dismissal.
+ */
+function undismissed(hint) {
+  return hint.replace(DISMISS, '').replace(DOUBLE_DISMISS, '');
+}
+// Flick to dismiss's hints, on the About alerts card: on, how many flicks in a row dismiss a big
+// alert, by Double flick, in After a flick's words; off, that none does; then which alerts are big.
+const BIG_ALERTS = ' A big alert is the rain alert with Look set to Text, or a countdown that names something, '
+  + 'such as an event.';
+const SWITCH_HINTS = {
+  on: 'To dismiss a big alert until the next one, flick 2 times in a row.' + BIG_ALERTS,
+  onPairs: 'To dismiss a big alert until the next one, flick 3 times in a row.' + BIG_ALERTS,
+  off: 'Flicks don’t dismiss big alerts, and the ones you dismissed show again.' + BIG_ALERTS
+};
 
 /**
  * @param {Object} cfg Stored settings. @param {string} platformName The watch.
@@ -216,6 +236,80 @@ test('Icon is greyed out while the card draws no icon, the row shows the Keep th
   assert.ok(html.includes('To shrink it to its icon, set Look to Icon + text.'), 'in the dialog');
   assert.ok(html.includes('<button class="on" data-k="countdownCalendarFlick" data-v="keep">'), 'Keep shown');
   assert.ok(html.includes('<button class="" data-k="countdownCalendarFlick" data-v="icon" disabled>'), 'Icon greyed out');
+});
+
+test('Flick to dismiss: a switch on the About alerts card, before its reset, on the Pebble Time 2 alone', () => {
+  const html = alertsTab(SCREENS).scroll.innerHTML;
+  const row = html.indexOf('data-k="alertFlickDismiss" data-toggle="1"');
+  assert.ok(row !== -1, 'a switch');
+  assert.ok(html.indexOf('<span class="ttl">About alerts</span>') < row, 'on the About alerts card');
+  assert.ok(row < html.indexOf('data-action="resetOnDemand"'), 'before its reset');
+  assert.ok(html.includes('>Flick to dismiss<'));
+  assert.ok(html.includes(SWITCH_HINTS.on), 'on by default, and its hint under it');
+  assert.equal(itemOf('alertFlickDismiss').defaultValue, thresholds.flickDismisses(null), 'the default is the contract\'s');
+  // The rain alert is a big alert without plugins: the switch needs none.
+  const plain = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  plain.clickTab('alerts');
+  assert.ok(plain.scroll.innerHTML.includes('data-k="alertFlickDismiss"'), 'a Pebble app without plugins');
+  ['basalt', 'diorite', 'flint'].forEach((p) => {
+    const other = bootGeneratedPage({ provider: 'dwd' }, p);
+    other.clickTab('alerts');
+    assert.ok(other.scroll.innerHTML.includes('data-action="resetOnDemand"'), p + ': the card shows');
+    assert.ok(!other.scroll.innerHTML.includes('data-k="alertFlickDismiss"'), p + ' has no switch');
+  });
+});
+
+test('Flick to dismiss off is stored, says what it does, and Reset alert settings puts it back on', () => {
+  const p = alertsTab(SCREENS);
+  p.clickToggle('alertFlickDismiss');
+  assert.strictEqual(p.stored().alertFlickDismiss, false);
+  assert.ok(p.scroll.innerHTML.includes(SWITCH_HINTS.off));
+  p.clickToggle('alertFlickDismiss');
+  assert.strictEqual(p.stored().alertFlickDismiss, true, 'on again');
+  p.clickToggle('alertFlickDismiss');
+  p.tapAction('resetOnDemand');
+  assert.strictEqual(p.S.alertFlickDismiss, true, 'Reset alert settings puts it back on');
+  assert.ok(p.scroll.innerHTML.includes(SWITCH_HINTS.on));
+});
+
+test('the switch\'s hint: how many flicks in a row dismiss, by Double flick, and none while it is off', () => {
+  const hint = PConf.hintResolvers.get('alertFlickDismissHint');
+  assert.equal(hint({}, EMERY, { value: true }), SWITCH_HINTS.on);
+  assert.equal(hint({ doubleFlick: true }, EMERY, { value: true }), SWITCH_HINTS.onPairs);
+  assert.equal(hint({}, EMERY, { value: false }), SWITCH_HINTS.off);
+  assert.equal(hint({ doubleFlick: true }, EMERY, { value: false }), SWITCH_HINTS.off, 'off, whatever Double flick');
+  assert.equal(hint(NO_DISMISS, EMERY, {}), SWITCH_HINTS.off, 'with no shown value, the setting\'s');
+  assert.equal(hint(null, EMERY, {}), SWITCH_HINTS.on);
+  assert.equal(hint(ONE_SCREEN, EMERY, { value: true }), SWITCH_HINTS.on, 'the same on a watchface of one screen');
+  assert.ok(alertsTab(Object.assign({ doubleFlick: true }, SCREENS)).scroll.innerHTML.includes(SWITCH_HINTS.onPairs),
+    'the row says it as Double flick has it');
+});
+
+test('After a flick\'s hints stop promising a dismissal while Flick to dismiss is off', () => {
+  const hint = PConf.hintResolvers.get('alertFlickHint');
+  assert.equal(hint(NO_DISMISS, EMERY, { value: 'keep' }), undismissed(HINTS.keep));
+  assert.equal(hint(NO_DISMISS, EMERY, { value: 'icon' }), undismissed(HINTS.icon));
+  const pairs = Object.assign({ doubleFlick: true }, NO_DISMISS);
+  assert.equal(hint(pairs, EMERY, { value: 'keep' }), undismissed(DOUBLE_HINTS.keep));
+  assert.equal(hint(pairs, EMERY, { value: 'icon' }), undismissed(DOUBLE_HINTS.icon));
+  const one = Object.assign({}, ONE_SCREEN, NO_DISMISS);
+  assert.equal(hint(one, EMERY, { value: 'keep' }), undismissed(ONE_SCREEN_HINTS.keep));
+  assert.equal(hint(one, EMERY, { value: 'icon' }), undismissed(ONE_SCREEN_HINTS.icon));
+  assert.equal(hint({ alertFlickDismiss: true }, EMERY, { value: 'icon' }), HINTS.icon, 'on: as before');
+  // In the rain alert's dialog, and in a countdown's, which adds why Icon is greyed out.
+  const rain = rainDialog(Object.assign({}, SCREENS, NO_DISMISS), 'emery').modal.innerHTML;
+  assert.ok(rain.includes(undismissed(HINTS.keep)) && !rain.includes('To dismiss it'), 'the rain alert\'s dialog');
+  const look = catalog.pluginValueKeys('countdownCalendar').look;
+  assert.equal(PConf.hintResolvers.get('countdownFlickHint')(Object.assign({ [look]: 'text' }, NO_DISMISS), EMERY,
+    { key: 'countdownCalendar', value: 'keep' }), undismissed(HINTS.keep) + ' To shrink it to its icon, set Look to Icon + text.');
+  const countdown = openDialog(alertsTab(Object.assign({ countdownList: 'calendar' }, SCREENS, NO_DISMISS)), 'calendar');
+  assert.ok(countdown.includes(undismissed(HINTS.keep)) && !countdown.includes('To dismiss it'), 'a countdown\'s dialog');
+  // The switch flipped on the card: the dialog opened after it says so.
+  const p = alertsTab(SCREENS);
+  p.clickToggle('alertFlickDismiss');
+  p.openEditSheet('alertRain');
+  assert.ok(p.modal.innerHTML.includes(undismissed(HINTS.keep)) && !p.modal.innerHTML.includes('To dismiss it'),
+    'a dialog opened after the switch went off');
 });
 
 test('env.alertFlick holds exactly where wscript defines WW_ALERT_FLICK', () => {
