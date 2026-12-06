@@ -72,8 +72,8 @@ GSize bottom_view_label_size(const char *text);
 #define BOTTOM_VIEW_LABEL_FONT_KEY_LARGE  FONT_KEY_GOTHIC_24
 #define BOTTOM_VIEW_LABEL_FONT_H_LARGE    24
 // Each tier's bold face, for the forecast's hi/lo numbers while Bold values is on. A bold
-// Gothic line measures the regular face's height and inks the same rows, its digits 1 px wider,
-// so the heights above hold for both faces.
+// Gothic line measures the regular face's height, its digits ink the same rows 1 px wider (its
+// minus 1 row thicker, inside the box), so the heights above hold for both faces.
 #define BOTTOM_VIEW_LABEL_FONT_KEY_BOLD        FONT_KEY_GOTHIC_18_BOLD
 #define BOTTOM_VIEW_LABEL_FONT_KEY_LARGE_BOLD  FONT_KEY_GOTHIC_24_BOLD
 
