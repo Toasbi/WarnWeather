@@ -24,12 +24,32 @@ GFont bottom_view_label_font(void) {
                                                            : BOTTOM_VIEW_LABEL_FONT_KEY);
 }
 
+#if defined(WW_LINE_STYLE)
+GFont bottom_view_number_font(bool bold) {
+    if (!bold) { return bottom_view_label_font(); }
+    return fonts_get_system_font(config_large_graph_font() ? BOTTOM_VIEW_LABEL_FONT_KEY_LARGE_BOLD
+                                                           : BOTTOM_VIEW_LABEL_FONT_KEY_BOLD);
+}
+
+GSize bottom_view_number_size(const char *text, bool bold) {
+    // A box no label fills, so the content size is the text's own.
+    return graphics_text_layout_get_content_size(text, bottom_view_number_font(bold),
+                                                 GRect(0, 0, 200, 40), GTextOverflowModeFill,
+                                                 GTextAlignmentRight);
+}
+
+// A label measures as a regular number: one measure in the image for both.
+GSize bottom_view_label_size(const char *text) {
+    return bottom_view_number_size(text, false);
+}
+#else
 GSize bottom_view_label_size(const char *text) {
     // A box no label fills, so the content size is the text's own.
     return graphics_text_layout_get_content_size(text, bottom_view_label_font(),
                                                  GRect(0, 0, 200, 40), GTextOverflowModeFill,
                                                  GTextAlignmentRight);
 }
+#endif
 
 // Latest reported content width per graph; 0 = "this graph has not reported".
 static int s_reported_w[2] = { 0, 0 };

@@ -380,6 +380,19 @@ static Layer *s_forecast_clip;
 static char s_buffer_lo[12];
 static char s_buffer_hi[12];
 
+#if defined(WW_LINE_STYLE)
+// Bold values (persist.h persist_get_forecast_numbers_bold): the hi/lo numbers print in the
+// label font's bold face, every graph style alike. Read with the label texts
+// (text_labels_refresh), so the strip is measured and the numbers drawn in one font. aplite,
+// whose settings page has no Bold values, keeps the label font.
+static bool s_numbers_bold;
+#define numbers_font() bottom_view_number_font(s_numbers_bold)
+#define numbers_size(text) bottom_view_number_size((text), s_numbers_bold)
+#else
+#define numbers_font() bottom_view_label_font()
+#define numbers_size(text) bottom_view_label_size(text)
+#endif
+
 // The night shading (forecast_night.h): a fragment of this file, included here, in place.
 #include "forecast_night.h"
 
@@ -427,16 +440,16 @@ static void draw_left_axis(GContext *ctx, int h, int16_t baseline_y,
     graphics_fill_rect(ctx, GRect(0, 0, inset_w, h - BOTTOM_VIEW_AXIS_H), 0, GCornerNone);
 
     graphics_context_set_text_color(ctx, theme_fg());
-    const GFont font = bottom_view_label_font();
-    GSize hi_size = bottom_view_label_size(s_buffer_hi);
-    GSize lo_size = bottom_view_label_size(s_buffer_lo);
+    const GFont font = numbers_font();
+    GSize hi_size = numbers_size(s_buffer_hi);
+    GSize lo_size = numbers_size(s_buffer_lo);
     // The lo label sits on the PLOT's baseline, which a bottom stripe band lifts
     // off the hour axis (forecast_update_proc) — it names the plot's floor.
     const int16_t axis_y = baseline_y;
 #ifdef PBL_PLATFORM_EMERY
     // emery: pin the hi label's FIRST INK ROW where the base tier's GOTHIC_18 has always put
-    // it (its box flush at 0, ink on row 7), whatever tier bottom_view_label_font() resolves: a
-    // taller tier only carries more top whitespace (status_ink_top -- and hi_size.h IS
+    // it (its box flush at 0, ink on row 7), whatever tier numbers_font() resolves, in either
+    // face: a taller tier only carries more top whitespace (status_ink_top -- and hi_size.h IS
     // its content height, measured with the same font), so the box shifts up by the
     // difference and the on-screen ink row is pixel-identical. At GOTHIC_24 in the
     // tightest band -- 68 px, the fullCal DEFAULT view and every compactDense view
@@ -501,8 +514,9 @@ static __attribute__((noinline)) void draw_axis_numbers(GContext *ctx, const For
     }
     if (mode == GRAPH_OPT_NUMS_GRAPH) {
         forecast_numbers_on_graph(ctx, ds, grid, e, hi_s, lo_s, zero_y, top, graph_left,
-                                  screen_w, s_buffer_hi, bottom_view_label_size(s_buffer_hi),
-                                  s_buffer_lo, bottom_view_label_size(s_buffer_lo));
+                                  screen_w, numbers_font(), s_buffer_hi,
+                                  numbers_size(s_buffer_hi), s_buffer_lo,
+                                  numbers_size(s_buffer_lo));
     }
 }
 #endif
@@ -977,6 +991,9 @@ static void text_labels_refresh()
     const int temp_hi = persist_get_temp_max();
     snprintf(s_buffer_hi, sizeof(s_buffer_hi), "%d", config_localize_temp(temp_hi));
     snprintf(s_buffer_lo, sizeof(s_buffer_lo), "%d", config_localize_temp(temp_lo));
+#if defined(WW_LINE_STYLE)
+    s_numbers_bold = persist_get_forecast_numbers_bold();
+#endif
     // The left axis's numbers On graph or Off (emery's options; 0 elsewhere) claim no strip:
     // the forecast then draws from the screen's left edge (forecast_update_proc).
     if (forecast_axis_opts() & GRAPH_OPT_NUMS_MASK) {
@@ -984,8 +1001,8 @@ static void text_labels_refresh()
         return;
     }
 
-    int content_w = bottom_view_label_size(s_buffer_hi).w;
-    const int w_lo = bottom_view_label_size(s_buffer_lo).w;
+    int content_w = numbers_size(s_buffer_hi).w;
+    const int w_lo = numbers_size(s_buffer_lo).w;
     if (w_lo > content_w)
     {
         content_w = w_lo;

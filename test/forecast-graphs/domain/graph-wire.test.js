@@ -21,6 +21,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const rainTier = require('../../../src/pkjs/forecast-graphs/domain/rain-tier.js');
 const COLORS = require('../../../src/pkjs/theme/domain/pebble-colors.js');
 const { resolveInk } = require('../../../src/pkjs/theme/domain/resolve-ink.js');
+const { readC, cDefine } = require('../../helpers/c-source.js');
 
 const emery = { platform: 'emery' };
 // The graph colours one watch resolves to, the answer buildLineStyleBytes packs.
@@ -162,6 +163,13 @@ test('packs fourteen bytes: five line colours, a line flag byte, five night colo
 // LINE_STYLE_FLAG_SECONDARY_FILL (0x01).
 test('the line flag byte\'s fill bit is the one the watch reads', () => {
   assert.equal(graphWire.FLAG_SECONDARY_FILL, 0x01, 'app_message.c LINE_STYLE_FLAG_SECONDARY_FILL');
+});
+
+// Bold values' bit, read out of the header the watch decodes it with (persist.h
+// line_style_bold_numbers; test/c/line_style_decode_test.c pins the decode).
+test('the line flag byte\'s Bold values bit is the one the watch reads', () => {
+  const persistHeader = readC('src/c/appendix/persist.h');
+  assert.equal(graphWire.FLAG_BOLD_NUMBERS, cDefine(persistHeader, 'LINE_STYLE_FLAG_BOLD_NUMBERS'));
 });
 
 // Bytes 4..7 are the watch's NIGHT_COLORS persist blob verbatim (persist.h's

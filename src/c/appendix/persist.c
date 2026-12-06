@@ -161,7 +161,11 @@ enum key {
     // Appended: what a flick left of the big alerts (alert_flick.h AlertFlickStore), so a
     // dismissed alert stays away through a relaunch. emery only (WW_ALERT_FLICK), listed
     // everywhere (append-only).
-    ALERT_FLICK                   // 69 — ALERT_FLICK_STORE_BYTES, absent = nothing left
+    ALERT_FLICK,                  // 69 — ALERT_FLICK_STORE_BYTES, absent = nothing left
+    // Appended: Bold values for the forecast graph's high and low (bit 1 of the flag byte of
+    // CLAY_LINE_STYLE_UINT8, persist.h LINE_STYLE_FLAG_BOLD_NUMBERS). Every platform but
+    // aplite (WW_LINE_STYLE), listed everywhere (append-only).
+    FORECAST_NUMBERS_BOLD         // 70 — bool, absent = regular
 };
 
 // Setters report whether the stored value actually changed so callers can
@@ -499,6 +503,16 @@ void persist_get_line_styles(uint8_t out[LINE_STYLE_STYLE_BYTES]) {
     out[0] = (uint8_t) (CHART_LINE_SOLID | (1 << LINE_STYLE_WIDTH_SHIFT));
     out[1] = (uint8_t) CHART_LINE_DOTS;
     out[2] = (uint8_t) CHART_LINE_X;
+}
+
+bool persist_get_forecast_numbers_bold(void) {
+    return store_read_bool(FORECAST_NUMBERS_BOLD);
+}
+
+// Off is the absent slot, so a watch whose Bold values was never on never writes it.
+bool persist_set_forecast_numbers_bold(bool bold) {
+    if (!bold) { return delete_if_present(FORECAST_NUMBERS_BOLD); }
+    return write_bool_if_changed(FORECAST_NUMBERS_BOLD, true);
 }
 #endif  // WW_LINE_STYLE
 

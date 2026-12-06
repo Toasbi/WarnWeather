@@ -405,8 +405,9 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR test/c/night_light_persist_test.c sr
 build/host/night_light_persist_test_emery
 
 # The LINE_STYLES byte decode (per-line marker styles, wire bytes [9..11] of
-# CLAY_LINE_STYLE_UINT8): header-only static inlines in persist.h, mirrored
-# against the JS packer's pins in test/forecast-graphs/domain/line-style.test.js so the two wire ends
+# CLAY_LINE_STYLE_UINT8) and the flag byte's Bold values bit: header-only static
+# inlines in persist.h, mirrored against the JS packer's pins in
+# test/forecast-graphs/domain/line-style.test.js and graph-wire.test.js so the two wire ends
 # cannot drift. Built with WW_LINE_STYLE — the only configuration that declares
 # the helpers; aplite compiles them out together with their callers.
 cc $CFLAGS -DWW_LINE_STYLE test/c/line_style_decode_test.c \
@@ -463,6 +464,16 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_ON_DEMAND -DWW_COUNTDOWNS -DWW_
    src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_row_layout.c \
    -o build/host/alert_flick_persist_test
 build/host/alert_flick_persist_test
+# Bold values for the forecast graph's high and low, through a relaunch (WW_LINE_STYLE: every
+# watch but aplite): slot 70, absent while off, change gating. Built as the 144 px watches store
+# a bool and as emery stores it, in persist_store.c's RAM copy.
+cc $CFLAGS -DWW_LINE_STYLE test/c/forecast_numbers_bold_persist_test.c src/c/appendix/persist.c \
+   src/c/appendix/persist_store.c -o build/host/forecast_numbers_bold_persist_test
+build/host/forecast_numbers_bold_persist_test
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/forecast_numbers_bold_persist_test.c \
+   src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   -o build/host/forecast_numbers_bold_persist_test_emery
+build/host/forecast_numbers_bold_persist_test_emery
 # persist_store.c's RAM copy of the store (emery only): a key's second read costs no flash
 # call, absent keys too, and every write keeps the copy exact. Built again with an arena the
 # test fills, so the way back to the flash runs too.

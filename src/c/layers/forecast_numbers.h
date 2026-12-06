@@ -127,15 +127,15 @@ static int number_line_reach(const Series *s, const ChartDef *grid, int n, int g
 // its point (hour e.hi_i of hi_s), the lo number over its point (hour e.lo_i of lo_s), each
 // centred on it and clear of its line (e, hi_s and lo_s as forecast_numbers_extremes gave
 // them), inside the plot's content rows: from graph_left, the plot's left edge, to screen_w,
-// and from top, under the top stripe band, down to zero_y, the plot's baseline. hi and lo are
-// the label texts, hs and ls their sizes.
+// and from top, under the top stripe band, down to zero_y, the plot's baseline. font is the
+// numbers' (Bold values picks its face), hi and lo are the label texts, hs and ls their sizes
+// in it.
 static void forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
                                       const ChartDef *grid, TempAxisExtremes e,
                                       const Series *hi_s, const Series *lo_s, int16_t zero_y,
-                                      int top, int graph_left, int screen_w,
+                                      int top, int graph_left, int screen_w, GFont font,
                                       const char *hi, GSize hs, const char *lo, GSize ls) {
     const int o = 1;   // the outline's ring
-    const GFont font = bottom_view_label_font();
     // The plot's content rows between the stripe bands, from its left edge (no axis column On
     // graph) to the screen's right edge, shrunk by the outline: a number and its ring never
     // touch a band, the zero line, the hour labels or the screen's edges.
@@ -174,8 +174,8 @@ static void forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
 // graph style draws no line of (graph_style.h GS_SCALE: the phone baked the ends over every
 // shown style's lines), read into `scratch`. Reads the bytes, so it runs before fit_temp_axis
 // turns them into rows. The label strip was measured on the global labels
-// (text_labels_refresh), never narrower: digits are monospace and every visible value lies
-// inside [TEMP_MIN, TEMP_MAX]. Writes the texts to hi and lo, cap bytes each.
+// (text_labels_refresh), never narrower: digits are monospace, in the bold face too, and every
+// visible value lies inside [TEMP_MIN, TEMP_MAX]. Writes the texts to hi and lo, cap bytes each.
 static __attribute__((noinline)) void forecast_numbers_relabel(const ForecastDataset *ds,
                                                                 bool scale, int16_t *scratch,
                                                                 char *hi, char *lo,

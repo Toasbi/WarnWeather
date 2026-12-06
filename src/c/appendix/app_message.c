@@ -476,8 +476,8 @@ static bool handle_curve_insets(DictionaryIterator *iterator, bool *forecast_dir
 // as one array. NOT compiled out on aplite: every
 // platform renders the forecast graph, so every platform needs the colours.
 //
-// Head (always present): [0] main-metric line, [1] area fill,
-// [2] second-metric line, [3] line flags (bit 0 = fill on).
+// Head (always present): [0] main-metric line, [1] area fill, [2] second-metric line,
+// [3] line flags (bit 0 = fill on; bit 1 = bold hi/lo, persist.h LINE_STYLE_FLAG_BOLD_NUMBERS).
 // Tail (optional): bytes [4..7] ARE the NIGHT_COLORS persist blob, byte for
 // byte — layout in persist.h. Nothing is repacked or translated on the way
 // through.
@@ -543,8 +543,8 @@ static bool handle_line_style(DictionaryIterator *iterator, bool *forecast_dirty
     }
 #endif
 #if defined(WW_LINE_STYLE)
-    // Second optional tail block, own length check per the growth contract.
-    if (tuple->length >= LINE_STYLE_EXT_OFFSET + LINE_STYLE_EXT_BYTES) {
+    changed |= persist_set_forecast_numbers_bold(line_style_bold_numbers(b[3]));
+    if (tuple->length >= LINE_STYLE_EXT_OFFSET + LINE_STYLE_EXT_BYTES) {   // second tail block
         changed |= persist_set_fourth_line_color(
             (GColor){ .argb = b[LINE_STYLE_EXT_OFFSET] });
         changed |= persist_set_line_styles(&b[LINE_STYLE_EXT_OFFSET + 1]);

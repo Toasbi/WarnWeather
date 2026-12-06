@@ -254,6 +254,19 @@ static inline bool line_style_top_edge(uint8_t b) {
     return line_style_kind(b) == CHART_LINE_STRIPE ? line_style_stripe_top(b)
                                                    : (b & LINE_STYLE_FROM_TOP) != 0;
 }
+
+// Bold values (the owner's, 2026-12-06): bit 1 of CLAY_LINE_STYLE_UINT8's flag byte [3],
+// beside the fill's bit 0 (forecast-graphs/domain/graph-wire.js FLAG_BOLD_NUMBERS): the
+// forecast graph's high and low print in the bold face of their font (forecast_layer.c
+// numbers_font). Stored as FORECAST_NUMBERS_BOLD, absent while off; get reads false then. A
+// graph style's record never carries the bit (graph_style.h GS_LS_FLAGS): every style reads
+// this one flag.
+#define LINE_STYLE_FLAG_BOLD_NUMBERS 0x02
+static inline bool line_style_bold_numbers(uint8_t flags) {
+    return (flags & LINE_STYLE_FLAG_BOLD_NUMBERS) != 0;
+}
+bool persist_get_forecast_numbers_bold(void);
+bool persist_set_forecast_numbers_bold(bool bold);
 #endif
 
 // The user-selectable night colours are colour-only: on a B&W build theme_pick()
