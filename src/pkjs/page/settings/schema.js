@@ -1358,7 +1358,7 @@ var FORECAST_SPAN_WHEN = {env: 'forecastSpan'};
 // all its settings, its slots among them (screens-page.js barsCard).
 var STATUS_INTRO = 'Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of '
     + 'its settings.';
-// "up to 66": a full feed on the whole screen (the Left axis values On graph or Off).
+// "up to 66": a full feed on the whole screen (High and low On graph or Off).
 var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to '
     + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W)) + ' hours under Forecast length. '
     + 'Temperature is always drawn, and the metrics and rain bars you pick below are added to it.';
@@ -1477,7 +1477,8 @@ function keyRow(picker, when) {
  * graph's settings behind a tap). The Your graphs list opens it on the graph a row picks
  * (graph-styles-page.js openGraph), whose values the page holds in the flat keys while it shows
  * (THE SWAP there), so every row edits that graph. Its preview pinned, then its cards: Lines,
- * Rain bars, Other, Left axis (Pebble Time 2), Graph colors (colour themes) and, with several
+ * Rain bars, Other, Axis values and Shading and colors (Pebble Time 2; elsewhere the shading
+ * sits in Other), Graph colors (colour themes) and, with several
  * graphs, the screens it shows on (block 'graphShowOn') with Delete under them. Its title is
  * the graph's name, which the pencil renames where a watch has several graphs (the page-only
  * graphStyleName: graph-styles-page.js renameStyle); elsewhere it is the Forecast graph.
@@ -1527,8 +1528,10 @@ function graphDialog() {
         more: true,
         showWhen: {all: [{key: 'barSource', eq: 'rain'}, LINE_STYLES_WHEN]}
     }];
-    // Other: the graph-wide rows that belong to no line and no bars. Every watch shows
-    // the card (the shading is everywhere); Forecast length is emery's alone.
+    // Other: the graph-wide rows that belong to no line and no bars. On the Pebble Time 2 it holds
+    // Forecast length alone (emery's alone), Day / night shading in a card of its own under Axis
+    // values (the owner's, round 51: "its not as relevant as the forecast length"); every other
+    // watch shows the shading here, as before.
     //
     // Forecast length (emery only): how many hours the forecast graph looks ahead. The phone
     // fetches and sends 14, 24 (26 with no left axis) or 68 hourly points
@@ -1547,7 +1550,11 @@ function graphDialog() {
     // cannot take the long span's 68-hour bundle and the 64 KB images have no room. A
     // changed span re-fetches (render-signature.js). Not `more`: the span frames the
     // whole graph.
-    var other = [{
+    // Shading and colors (Pebble Time 2): Day / night shading beside the Graph colors row its hint
+    // names; with a black and white theme the card holds the switch alone. Every other watch shows
+    // the switch in Other and Graph colors in a card of its own, as before (the subheaders' gates
+    // in graphDialog's items).
+    var shading = [{
         type: 'toggle',
         messageKey: 'dayNightShading',
         label: 'Day / night shading',
@@ -1558,7 +1565,8 @@ function graphDialog() {
             colorNote: 'Set their colors under Graph colors › Night shading. '
                 + 'A color that matches the background hides it.'
         }}
-    }, {
+    }];
+    var other = [{
         type: 'segmented',
         messageKey: 'forecastHours',
         label: 'Forecast length',
@@ -1573,14 +1581,19 @@ function graphDialog() {
         optionsFrom: {resolver: 'forecastSpanOptions'},
         showWhen: FORECAST_SPAN_WHEN
     }];
-    // Left axis, emery only (owner, 2026-10-09): where the high / low values go
+    // Axis values, emery only (ADR 0013; the owner, round 51: one card "to understand how these work
+    // together"): Grid lines, the temperature's lines (each graph its own: graph-styles.js
+    // GOVERNED), Grid line values, where their numbers stand (muted while the lines are off; while
+    // it is stored 'auto' the control shows the side it resolves to, forecast-axis.js gridValues,
+    // and a tap on a side stores it), and High and low, called Left axis values until then.
+    // High and low (owner, 2026-10-09): where the high / low values go
     // (On axis: beside the axis line on the left, today's look; On graph: the high one
     // under its point, the low one over its own; Off: none; the last two draw no left
     // axis at all, so the graph starts at the screen's left edge) and whether they name
     // the whole temperature scale. The axis line and the numbers' outline follow the place (the 2.2.0 betas
     // had a row each; a beta's stored 'beside' reads as 'axis', the default).
     // src/pkjs/forecast-graphs/domain/forecast-axis.js is the one reading (wire bits on the
-    // CLAY_LARGE_GRAPH_FONT word, the scale bake, the 24 h span's 26 hours, the
+    // CLAY_LARGE_GRAPH_FONT word, the scale bake, the 24 h span's 26 hours, the grid byte, the
     // preview); the watch's rules live in src/c/appendix/temp_axis_pad.h (THE NUMBERS
     // ON THE GRAPH) and forecast_layer.c. The scale is `more`: its card opens by itself
     // when it differs from its default. A dormant scale (the
@@ -1588,9 +1601,31 @@ function graphDialog() {
     // so it never costs a resend. At 24 h, moving the numbers between On axis and the
     // other two re-fetches: the hours sent follow (forecast-span.js hours()).
     var axis = [{
+        type: 'toggle',
+        messageKey: FORECAST_AXIS.KEYS.gridLines,
+        label: 'Grid lines',
+        defaultValue: false,
+        // The steps in the watch's temperature unit (forecast-hints.js gridLinesHint).
+        hint: 'Draws a dotted line every 5°, and a solid one at 0° and every 20°.',
+        hintFrom: {resolver: 'gridLinesHint'},
+        showWhen: EMERY_WHEN
+    }, {
+        type: 'segmented',
+        messageKey: FORECAST_AXIS.KEYS.gridValues,
+        label: 'Grid line values',
+        defaultValue: FORECAST_AXIS.GRID_AUTO,
+        options: [['Left', 'left'], ['Right', 'right'], ['Both', 'both'], ['Off', 'off']],
+        // 'auto' shows the side it resolves to (forecast-hints.js gridValuesShown).
+        displayFrom: {resolver: 'gridValuesShown'},
+        hint: 'Where the lines\' values stand. Off draws the lines alone.',
+        // While Grid lines is off, the hint says how to show values (forecast-hints.js).
+        hintFrom: {resolver: 'gridValuesHint'},
+        disabledWhen: {key: FORECAST_AXIS.KEYS.gridLines, ne: true},
+        showWhen: EMERY_WHEN
+    }, {
         type: 'segmented',
         messageKey: FORECAST_AXIS.KEYS.numbers,
-        label: 'Left axis values',
+        label: 'High and low',
         // On graph out of the box since 2.6 (2.6's Clean graph; setup's Clean
         // look keeps it). An existing install that lacks the key keeps its axis
         // (clay-settings.js upgradeBackfill).
@@ -1598,7 +1633,8 @@ function graphDialog() {
         options: [['On axis', FORECAST_AXIS.AXIS], ['On graph', FORECAST_AXIS.GRAPH],
             ['Off', FORECAST_AXIS.OFF]],
         hintByValue: {
-            graph: 'Removes the left axis and draws the high and low values on the graph.',
+            axis: 'Shows the temperature\'s high and low on an axis at the graph\'s left.',
+            graph: 'Shows the temperature\'s high and low on the graph, without an axis.',
             off: 'Removes the left axis and the high and low values.'
         },
         showWhen: EMERY_WHEN
@@ -1661,9 +1697,13 @@ function graphDialog() {
         block: 'graphShowOn',
         items: [{type: 'subheader', text: 'Lines', intro: FORECAST_INTRO}].concat(GRAPH_LINES.map(lineRow),
             [{type: 'subheader', text: 'Rain bars'}], bars,
+            // Other, then on the Pebble Time 2 Axis values and Shading and colors. Elsewhere
+            // those two subheaders hide, so the shading joins Other, and Graph colors keeps a
+            // card of its own (the untitled subheader, every watch but emery).
             [{type: 'subheader', text: 'Other'}], other,
-            [{type: 'subheader', text: 'Left axis'}], axis,
-            [{type: 'subheader', text: ''}], colors,
+            [{type: 'subheader', text: 'Axis values', showWhen: EMERY_WHEN}], axis,
+            [{type: 'subheader', text: 'Shading and colors', showWhen: EMERY_WHEN}], shading,
+            [{type: 'subheader', text: '', showWhen: {env: 'platform', ne: 'emery'}}], colors,
             [{type: 'subheader', text: 'Show on'}, {
                 // Delete <the graph>, any but the first, under the card as the screen editor's
                 // Delete screen (style 'delete', engine buildCards): the dialog closes, and the

@@ -313,6 +313,12 @@ const settingsSchema = z
     // implied by the numbers' place): the strip step drops them from an older dev phone.
     forecastAxisNumbers: z.string().optional(),
     forecastAxisScale: z.boolean().optional(),
+    // Grid lines (ADR 0013, src/pkjs/forecast-graphs/domain/forecast-axis.js), emery only, the
+    // first graph's, as chosen, in one number (telemetry-settings.js gridCode): 0 off, else on
+    // with Grid line values 1 Auto, 2 Left, 3 Right, 4 Both, 5 Off. DEPLOY-ORDERING: ship this
+    // function before the app release that sends it, or the strip step silently drops it. An
+    // open-ended int: a metric or a place a later release adds cannot 400 the batch.
+    grid: z.number().int().min(0).optional(),
     vibe: z.boolean().optional(),
     btIcons: z.string().optional(),
     secondaryLine: z.string().optional(),

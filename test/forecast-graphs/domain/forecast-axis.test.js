@@ -30,7 +30,8 @@ test('readers: absent or junk read the shipped defaults', () => {
   assert.equal(forecastAxis.numbers({ forecastAxisNumbers: 'off' }), 'off');
   assert.equal(forecastAxis.numbers({ forecastAxisNumbers: 'axis' }), 'axis');
   assert.deepEqual(forecastAxis.NUMBERS, ['axis', 'graph', 'off']);
-  assert.deepEqual(forecastAxis.KEYS, { numbers: 'forecastAxisNumbers', scale: 'forecastAxisScale' });
+  assert.deepEqual(forecastAxis.KEYS, { numbers: 'forecastAxisNumbers', scale: 'forecastAxisScale',
+    gridLines: 'gridLines', gridValues: 'gridValues' });
   // The betas' retired keys are read by nothing: they change no reading.
   const retired = { forecastAxisLine: false, forecastAxisOutline: false };
   assert.deepEqual(forecastAxis.resolved(retired, env('emery')), DEFAULTS);
@@ -180,4 +181,53 @@ test('numbersBold: Bold values on every watch whose page offers it, never on apl
   ['axis', 'graph', 'off'].forEach((numbers) => [true, false].forEach((scale) =>
     assert.equal(forecastAxis.numbersBold(Object.assign({ forecastAxisNumbers: numbers,
       forecastAxisScale: scale, secondaryLine: 'feels' }, on), env('emery')), true, numbers + ' ' + scale)));
+});
+
+test('grid lines: on only when stored exactly true', () => {
+  [undefined, null, {}, { gridLines: false }, { gridLines: 'true' }, { gridLines: 1 }].forEach((s) =>
+    assert.equal(forecastAxis.gridLines(s), false, JSON.stringify(s)));
+  assert.equal(forecastAxis.gridLines({ gridLines: true }), true);
+});
+
+test('grid line values: a stored side as it is; auto and junk where High and low leaves room', () => {
+  ['left', 'right', 'both', 'off'].forEach((v) => ['axis', 'graph', 'off'].forEach((numbers) =>
+    assert.equal(forecastAxis.gridValues({ gridValues: v, forecastAxisNumbers: numbers }), v, v + ' ' + numbers)));
+  [undefined, 'auto', 'Left', 'middle', 2, null].forEach((v) => {
+    assert.equal(forecastAxis.gridValues({ gridValues: v, forecastAxisNumbers: 'graph' }), 'right', String(v));
+    assert.equal(forecastAxis.gridValues({ gridValues: v, forecastAxisNumbers: 'axis' }), 'left', String(v));
+    assert.equal(forecastAxis.gridValues({ gridValues: v, forecastAxisNumbers: 'off' }), 'left', String(v));
+  });
+  // High and low's own junk reads On axis, so Left.
+  assert.equal(forecastAxis.gridValues({ forecastAxisNumbers: 'beside' }), 'left');
+  assert.equal(forecastAxis.gridValues(null), 'left');
+  assert.equal(forecastAxis.GRID_AUTO, 'auto');
+  // The choice as stored: auto until a side is picked.
+  ['left', 'right', 'both', 'off', 'auto'].forEach((v) => assert.equal(forecastAxis.gridChoice({ gridValues: v }), v));
+  [undefined, null, 'Left', 3].forEach((v) => assert.equal(forecastAxis.gridChoice({ gridValues: v }), 'auto'));
+  assert.equal(forecastAxis.gridChoice(null), 'auto');
+  assert.deepEqual(forecastAxis.GRID_PLACES, ['left', 'right', 'both', 'off']);
+});
+
+test('grid byte: bit 0 on, bits 1-2 the place, the metric 0; 0 off a known emery or with the lines off', () => {
+  const emery = env('emery');
+  const byte = (values, numbers) => forecastAxis.gridByte({ gridLines: true, gridValues: values,
+    forecastAxisNumbers: numbers || 'axis' }, emery);
+  assert.equal(byte('left'), 0x01);
+  assert.equal(byte('right'), 0x03);
+  assert.equal(byte('both'), 0x05);
+  assert.equal(byte('off'), 0x07);
+  assert.equal(byte('auto', 'graph'), 0x03, 'auto with High and low On graph: Right');
+  assert.equal(byte('auto', 'axis'), 0x01, 'auto with High and low On axis: Left');
+  assert.equal(byte('auto', 'off'), 0x01, 'auto with High and low Off: Left');
+  ['left', 'right', 'both', 'off', 'auto'].forEach((v) => {
+    assert.equal(byte(v) & 0xF8, 0, v + ': the metric (bits 3-5) the temperature, bits 6-7 clear');
+    // The lines off: the values dormant, the byte 0.
+    assert.equal(forecastAxis.gridByte({ gridLines: false, gridValues: v }, emery), 0, v);
+  });
+  assert.equal(forecastAxis.gridByte({}, emery), 0, 'absent: off');
+  NON_EMERY.concat([null]).forEach((p) => {
+    assert.equal(forecastAxis.gridDrawn({ gridLines: true }, env(p)), false, String(p));
+    assert.equal(forecastAxis.gridByte({ gridLines: true, gridValues: 'both' }, env(p)), 0, String(p));
+  });
+  assert.equal(forecastAxis.gridDrawn({ gridLines: true }, emery), true);
 });

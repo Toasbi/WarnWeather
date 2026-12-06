@@ -3,14 +3,15 @@
 // lineStyleOptions) and the hints of every row a forecast line carries — the scale copy
 // under its metric and style pickers (forecastMetricHint, lineStyleHint), its Visible
 // values row (lineShowHint), the Wind graph scale row while a line shows Alert
-// (windScaleHint) and its Draw from row (lineFromHint) — and the Forecast length row's options
-// (forecastSpanOptions: the long span named by the hours it shows).
+// (windScaleHint) and its Draw from row (lineFromHint) — the Forecast length row's options
+// (forecastSpanOptions: the long span named by the hours it shows), and the Axis values card's
+// grid rows (gridLinesHint, gridValuesHint, and gridValuesShown, the side Auto shows).
 //
 // It reads only the contract modules the bake reads (line-style.js, line-alert.js,
-// draw-from.js, stripe-levels.js) and forecast-span-hours.js, nothing of blocks.js. Under
-// Node blocks.js requires this file at its top, with the preview blocks and the when
-// resolvers, so requiring blocks.js registers these resolvers too; the webview concatenates
-// it after those five modules and ahead of blocks.js (scripts/build-config-page.js
+// draw-from.js, stripe-levels.js, forecast-axis.js) and forecast-span-hours.js, nothing of
+// blocks.js. Under Node blocks.js requires this file at its top, with the preview blocks and
+// the when resolvers, so requiring blocks.js registers these resolvers too; the webview concatenates
+// it after those six modules and ahead of blocks.js (scripts/build-config-page.js
 // APP_FILES, pinned by test/page/settings/config-page-bundle.test.js).
 /* global PConf */
 var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
@@ -36,6 +37,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // and the Visible values: Alert scale hint's "The graph top is" read it.
     var drawFrom = (typeof require !== 'undefined')
         ? require('../../forecast-graphs/domain/draw-from.js') : window.DrawFrom;
+    // The axis settings' one reading (forecast-axis.js): Grid line values as the graph draws them.
+    var forecastAxis = (typeof require !== 'undefined')
+        ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
     // Names as a sentence lists them (config-ui/lib/html.js, concatenated ahead of every app file).
     var andList = (typeof require !== 'undefined')
         ? require('../../config-ui/lib/html.js').andList : PConf.html.andList;
@@ -455,6 +459,44 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.hintResolvers.register('lineFromHint', lineFromHint);
 
+    // ---- Axis values: the grid lines (ADR 0013, emery only) ----
+    /**
+     * The Grid lines row's hint, its steps in the watch's temperature unit: 5° and 20° in
+     * Celsius, 10° and 40° in Fahrenheit.
+     * @param {Object} S Live settings state.
+     * @returns {string}
+     */
+    function gridLinesHint(S) {
+        var f = Boolean(S) && S.temperatureUnits === 'f';
+        return 'Draws a dotted line every ' + (f ? '10' : '5') + '°, and a solid one at 0° and every '
+            + (f ? '40' : '20') + '°.';
+    }
+    PConf.hintResolvers.register('gridLinesHint', gridLinesHint);
+
+    /**
+     * The Grid line values row's hint: where the values stand, or, while Grid lines is off (the
+     * row muted), how to show them.
+     * @param {Object} S Live settings state.
+     * @returns {string}
+     */
+    function gridValuesHint(S) {
+        return forecastAxis.gridLines(S) ? 'Where the lines\' values stand. Off draws the lines alone.'
+            : 'To show values here, turn on Grid lines.';
+    }
+    PConf.hintResolvers.register('gridValuesHint', gridValuesHint);
+
+    /**
+     * The side the Grid line values control shows selected: the stored side, or for 'auto' the
+     * side it resolves to beside High and low (forecast-axis.js gridValues). A tap on a side
+     * stores it.
+     * @param {Object} S Live settings state (the open graph's values: graph-styles-page.js).
+     * @returns {string} 'left', 'right', 'both' or 'off'
+     */
+    function gridValuesShown(S) {
+        return forecastAxis.gridValues(S);
+    }
+    PConf.displayResolvers.register('gridValuesShown', gridValuesShown);
+
     // The line styles' picker vocabulary, for the Graphs tab's line summaries (blocks.js
     // lineSummary), which load after this file; the metrics' is forecast-metrics.js.
     PConf.forecastLineOptions = {styles: LINE_STYLE_OPTIONS};
@@ -466,6 +508,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             lineShowHint: lineShowHint,
             lineFromHint: lineFromHint,
             windScaleHint: windScaleHint,
+            gridLinesHint: gridLinesHint,
+            gridValuesHint: gridValuesHint,
+            gridValuesShown: gridValuesShown,
             STRIPE_SCALE: STRIPE_SCALE
         };
     }

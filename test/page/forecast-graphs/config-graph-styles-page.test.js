@@ -422,8 +422,8 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   assert.ok(dlg.indexOf('<span class="dlg-kick">Your graphs</span>') !== -1, 'the list it came from, over the title');
   assert.ok(dlg.indexOf('id="esheet-ttl-graph">Long</span>') !== -1, 'the graph\'s name as the title');
   assert.ok(dlg.indexOf('<div class="pin dlg-pin">') !== -1, 'its preview pinned at the top');
-  assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Other', 'Left axis', 'Show on']);
-  assert.ok(dlg.indexOf('data-edit-sheet="graphColors"') !== -1, 'Graph colors, a card of its own');
+  assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Other', 'Axis values', 'Shading and colors', 'Show on']);
+  assert.ok(dlg.indexOf('data-edit-sheet="graphColors"') !== -1, 'Graph colors, in Shading and colors');
   assert.ok(dlg.endsWith('</div></div></div></div><button type="button" class="ui-del" data-action="deleteGraphStyle">Delete Long'
     + '</button></div>'), 'Delete under the last card, by the graph\'s name');
   assert.equal(revert.hidden, true, 'opening a graph is no change');
@@ -457,6 +457,77 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   assert.equal(blob.graphStylePick, undefined, 'the pick is the page\'s own');
 });
 
+/**
+ * The cards of an open dialog's HTML, each split at its title: [title, its HTML] ('' for an
+ * untitled card).
+ * @param {string} html The dialog's HTML.
+ * @returns {Array<Array<string>>}
+ */
+function cardsOf(html) {
+  return html.split('<div class="card').slice(1).map((card) => {
+    const m = /<span class="ttl">([^<]*)<\/span>/.exec(card.split('<div class="row')[0]);
+    return [m ? m[1] : '', card];
+  });
+}
+
+test('the page: a graph\'s Axis values card, Grid lines, Grid line values and High and low (Pebble Time 2)', () => {
+  const p = bootGeneratedPage(Object.assign({}, TWO, { forecastAxisNumbers: 'graph' }), 'emery');
+  p.clickTab('graphs');
+  p.tapAction('openGraph', 1);
+  const card = (title) => (cardsOf(p.modal.innerHTML).find((c) => c[0] === title) || [])[1] || '';
+  const axis = () => card('Axis values');
+  assert.ok(axis().indexOf('Grid lines') !== -1 && axis().indexOf('Grid line values') !== -1
+    && axis().indexOf('High and low') !== -1, 'the three rows in one card');
+  assert.equal(p.modal.innerHTML.indexOf('Left axis values'), -1, 'renamed High and low');
+  assert.ok(axis().indexOf('Draws a dotted line every 5°, and a solid one at 0° and every 20°.') !== -1, 'in °C');
+  // Grid lines off: the values' row muted, its hint how to show values; Auto shows Right beside
+  // High and low On graph.
+  assert.equal(p.S.gridLines, false);
+  assert.equal(p.S.gridValues, 'auto');
+  assert.ok(axis().indexOf('To show values here, turn on Grid lines.') !== -1);
+  assert.match(axis(), /<div class="row[^"]*\bdis\b[^"]*"[^>]*>(?:(?!<div class="row).)*Grid line values/s, 'muted');
+  const shown = () => (/<button class="on" data-k="gridValues" data-v="(\w+)"/.exec(axis()) || [])[1];
+  assert.equal(shown(), 'right', 'Auto shows Right selected');
+  assert.ok(axis().indexOf('Shows the temperature\'s high and low on the graph, without an axis.') !== -1);
+  p.clickModalToggle('gridLines');
+  assert.equal(p.S.gridLines, true);
+  assert.ok(axis().indexOf('Where the lines\' values stand. Off draws the lines alone.') !== -1);
+  assert.equal(p.S.gridValues, 'auto', 'turning the lines on picks no side');
+  // High and low On axis: Auto follows to Left.
+  p.tapSegment('forecastAxisNumbers', 'axis', 'modal');
+  assert.equal(shown(), 'left');
+  assert.ok(axis().indexOf('Shows the temperature\'s high and low on an axis at the graph\'s left.') !== -1);
+  // A tap on the side Auto shows stores it.
+  p.tapSegment('gridValues', 'left', 'modal');
+  assert.equal(p.S.gridValues, 'left');
+  p.tapSegment('forecastAxisNumbers', 'graph', 'modal');
+  assert.equal(shown(), 'left', 'a stored side stays put');
+  // Shading and colors: the switch and the Graph colors row; Other holds Forecast length alone.
+  assert.ok(card('Shading and colors').indexOf('Day / night shading') !== -1);
+  assert.ok(card('Shading and colors').indexOf('data-edit-sheet="graphColors"') !== -1);
+  assert.equal(card('Other').indexOf('Day / night shading'), -1);
+  assert.ok(card('Other').indexOf('Forecast length') !== -1);
+  // °F: the steps double.
+  const f = bootGeneratedPage(Object.assign({}, TWO, { temperatureUnits: 'f' }), 'emery');
+  f.clickTab('graphs');
+  f.tapAction('openGraph', 1);
+  assert.ok(f.modal.innerHTML.indexOf('Draws a dotted line every 10°, and a solid one at 0° and every 40°.') !== -1);
+});
+
+test('the page: each graph its own grid lines, stored in its style', async () => {
+  const p = bootGeneratedPage(TWO, 'emery');
+  p.clickTab('graphs');
+  p.tapAction('openGraph', 2);
+  p.clickModalToggle('gridLines');
+  p.tapSegment('gridValues', 'both', 'modal');
+  p.doneDialog();
+  assert.equal(p.S.gridLines, false, 'the first graph\'s own, in the flat keys');
+  const blob = await p.save();
+  assert.equal(blob.gridLines, false);
+  const two = GS.parse(blob).styles[1];
+  assert.deepEqual([two.gridLines, two.gridValues], [true, 'both'], 'Long\'s, in graphStyles');
+});
+
 test('the page: the one graph\'s dialog on a watch without graphs of its own', () => {
   const b = bootGeneratedPage(TWO, 'basalt');
   b.clickTab('graphs');
@@ -465,6 +536,13 @@ test('the page: the one graph\'s dialog on a watch without graphs of its own', (
   assert.ok(dlg.indexOf('<span class="dlg-kick">Graphs</span>') !== -1, 'the tab over the title');
   assert.ok(dlg.indexOf('id="esheet-ttl-graph">Forecast graph</span>') !== -1);
   assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Other']);
+  // As before grid lines: the shading in Other, Graph colors in an untitled card of its own.
+  const other = cardsOf(dlg).find((c) => c[0] === 'Other')[1];
+  assert.ok(other.indexOf('Day / night shading') !== -1, 'the shading in Other');
+  assert.equal(other.indexOf('graphColors'), -1);
+  assert.ok(cardsOf(dlg).some((c) => c[0] === '' && c[1].indexOf('data-edit-sheet="graphColors"') !== -1),
+    'Graph colors, a card of its own');
+  ['gridLines', 'gridValues', 'Axis values', 'Grid line'].forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
   ['data-dlg-rename', 'deleteGraphStyle', 'graphOnScreen'].forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
 });
 

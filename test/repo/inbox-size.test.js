@@ -466,13 +466,14 @@ test('the out-of-coverage and no-data answers are lighter than the radar window 
 
 // The graph styles at their heaviest (emery only): three screens, each on a style of its own,
 // every style with rain bars in multicolor (a 5-stop palette), so all three records ride at
-// their 41 B (src/c/appendix/graph_style.h GRAPH_STYLE_MAX_BYTES).
+// their 42 B (src/c/appendix/graph_style.h GRAPH_STYLE_MAX_BYTES; 41 B until the grid byte,
+// ADR 0013, which every record carries, its grid lines on or off).
 const HEAVIEST_STYLES = {
   layoutPreset: 'custom', radarMode: 'graph', viewCount: '3',
   viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1',
   viewTop1: 'none', viewBody1: 'forecast', viewStyle1: '2',
   viewTop2: 'none', viewBody2: 'forecast', viewStyle2: '3',
-  barSource: 'rain',
+  barSource: 'rain', gridLines: true, gridValues: 'both',
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Short'], styles: [null,
     { barSource: 'rain', rainBarColor: 'multicolor', forecastHours: '48' },
     { barSource: 'rain', rainBarColor: 'multicolor', forecastHours: '12' }] }),
@@ -613,9 +614,11 @@ test('Clay settings message keeps its recorded size (and headroom)', () => {
 // The graph styles' records (CLAY_GRAPH_STYLE_1..3_UINT8, 3.0.0) ride a known emery's Clay
 // bundle alone, measured against its own 1536 B inbox: three empty tuples (3 x 7 B) while the
 // first style alone is shown, which clear the watch's records, and at their heaviest three
-// records of 7 B header + 41 B (HEAVIEST_STYLES). Beside them bars 4 to 6's On demand cells
-// (CLAY_OD_EXTRA_UINT8: 7 B header + 11 B, one per item), sent on every known emery.
-test('the graph styles\' records ride emery\'s Clay bundle, at most 683 B of its 1536 B', () => {
+// records of 7 B header + 42 B (HEAVIEST_STYLES). Beside them bars 4 to 6's On demand cells
+// (CLAY_OD_EXTRA_UINT8: 7 B header + 11 B, one per item), sent on every known emery. The grid
+// byte (ADR 0013) grew each record by 1 B: 683 B -> 686 B. A lone first style with grid lines
+// sends one record (49 B) where it sent an empty tuple (7 B): lighter than three.
+test('the graph styles\' records ride emery\'s Clay bundle, at most 686 B of its 1536 B', () => {
   const inbox = readInboxSize('emery');
   const plain = buildHeaviestClayMessage({ platform: 'emery' });
   assert.deepEqual([plain.CLAY_GRAPH_STYLE_1_UINT8, plain.CLAY_GRAPH_STYLE_2_UINT8,
@@ -624,10 +627,16 @@ test('the graph styles\' records ride emery\'s Clay bundle, at most 683 B of its
   assert.equal(dictSize(plain), 521 + 3 * 7 + 7 + 11);
   const styled = buildHeaviestClayMessage({ platform: 'emery' }, HEAVIEST_STYLES);
   ['CLAY_GRAPH_STYLE_1_UINT8', 'CLAY_GRAPH_STYLE_2_UINT8', 'CLAY_GRAPH_STYLE_3_UINT8'].forEach((k) =>
-    assert.equal(styled[k].length, 41, k + ': a whole record with a 5-stop palette'));
+    assert.equal(styled[k].length, 42, k + ': a whole record with a 5-stop palette and the grid byte'));
   const size = dictSize(styled);
   console.log(`heaviest emery Clay message: ${size} B of ${inbox} B (headroom ${inbox - size})`);
-  assert.equal(size, 683, 'update the recorded size when the records change');
+  assert.equal(size, 686, 'update the recorded size when the records change');
+  // A lone first style with grid lines: its record alone, well under the heaviest.
+  const lone = buildHeaviestClayMessage({ platform: 'emery' }, { gridLines: true, barSource: 'rain' });
+  assert.equal(lone.CLAY_GRAPH_STYLE_1_UINT8.length, 42, 'the first style\'s record, grid lines on');
+  assert.deepEqual([lone.CLAY_GRAPH_STYLE_2_UINT8, lone.CLAY_GRAPH_STYLE_3_UINT8], [[], []]);
+  assert.equal(dictSize(lone), dictSize(plain) + 42);
+  assert.ok(dictSize(lone) < size, 'lighter than three records');
   assert.ok(inbox - size >= 10, 'emery: the 10 B floor');
   // Every other watch, and an unknown one, is never sent them.
   ['basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {

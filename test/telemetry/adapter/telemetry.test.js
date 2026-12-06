@@ -847,6 +847,8 @@ const HEAVIEST_SETTINGS = {
   // The forecast's left axis options (emery: this fixture's watch) on their longer
   // values: false for the toggle, 'graph' for the numbers.
   forecastAxisNumbers: 'graph', forecastAxisScale: false,
+  // Grid lines on (one digit whatever the values say).
+  gridLines: true, gridValues: 'right',
   doubleFlick: false,  // false: the longer JSON value
   secondaryLine: 'precip_prob', secondaryLineFill: true, windScale: 'high',
   pressureScale: 'high', thirdLine: 'wind', barSource: 'precip_prob',
@@ -1124,6 +1126,21 @@ test('snapshot reports the left axis options on emery only, as chosen', () => {
     ['forecastAxisNumbers', 'forecastAxisScale'].forEach((k) =>
       assert.strictEqual(snap[k], undefined, k + ' on ' + JSON.stringify(watchInfo)));
   });
+});
+
+// Grid lines: emery only, the first graph's, as chosen, in one number: 0 off, else 1 + the
+// values' choice (1 Auto, 2 Left, 3 Right, 4 Both, 5 Off).
+test('snapshot reports the grid lines on emery only, as chosen, in one number', () => {
+  const grid = (s) => buildSettingsSnapshot(s, { platform: 'emery' }).grid;
+  assert.strictEqual(grid({}), 0, 'off by default');
+  assert.strictEqual(grid({ gridLines: false, gridValues: 'both' }), 0, 'off: the values dormant');
+  assert.strictEqual(grid({ gridLines: 'true' }), 0, 'junk: off');
+  assert.strictEqual(grid({ gridLines: true }), 1, 'on, Auto');
+  assert.strictEqual(grid({ gridLines: true, gridValues: 'middle' }), 1, 'junk values: Auto');
+  [['left', 2], ['right', 3], ['both', 4], ['off', 5]].forEach(([v, code]) =>
+    assert.strictEqual(grid({ gridLines: true, gridValues: v }), code, v));
+  [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) =>
+    assert.strictEqual(buildSettingsSnapshot({ gridLines: true }, watchInfo).grid, undefined, JSON.stringify(watchInfo)));
 });
 
 test('snapshot reports largeGraphFont as a real boolean, on emery only', () => {
@@ -1498,6 +1515,8 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // 4096, headroom 40. Double flick to dismiss off, ',off' after both big alerts' After a flick
 // fields, made it 4064 of 4096, headroom 32. A field of its own in their place (alertFlickDismiss:
 // false, the After a flick fields back to their choices alone) made it 4082 of 4096, headroom 14.
+// Grid lines (ADR 0013) in one number (grid: the lines and their values' choice), which the
+// 14 B left could take where two fields could not, made it 4091 of 4096, headroom 5.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the

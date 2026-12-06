@@ -256,7 +256,7 @@ test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and 
   assert.ok(dialog.includes('<span class="ttl">' + showIn + '</span>'), 'a countdown\'s dialog');
   assert.ok(dialog.includes('Select the slots in the order'), 'Show in\'s own verb for its slots');
   assert.deepEqual(tip.open, { tab: 'alerts' }, 'Show me opens the Alerts tab');
-  assert.equal(featureTips.allIds()[0], 'countdowns', 'on top: the newest');
+  assert.equal(featureTips.TIPS.filter((x) => x.since === '3.5.0')[0].id, 'countdowns', 'on top of 3.5.0\'s');
   assert.equal(tip.since, '3.5.0');
 });
 
@@ -357,7 +357,7 @@ test('the pollen and model tip names the page\'s own words for the slot, the sec
 
 test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon at a bar\'s edge, in the page\'s words', () => {
   const tip = featureTips.TIPS.find((t) => t.id === 'skySlots');
-  assert.equal(featureTips.allIds()[1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
+  assert.equal(featureTips.allIds()[featureTips.allIds().indexOf('countdowns') + 1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
   assert.equal(tip.title, 'New weather, sun, and moon slots');
   const label = (code) => catalog.byCode(code).label;
   const named = (code) => label(code).charAt(0).toLowerCase() + label(code).slice(1);
@@ -419,4 +419,24 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.when({}), false, 'a watch the page cannot name has the slots but no Icon rows');
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');
+});
+
+test('the grid lines tip names the Graphs tab, Grid lines and Axis values, as the page shows them, on a Pebble Time 2', () => {
+  const tip = featureTips.TIPS.find((x) => x.id === 'gridLines');
+  assert.equal(featureTips.allIds()[0], 'gridLines', 'on top: the newest');
+  const graphs = schema.tabs.find((tab) => tab.id === 'graphs');
+  const dialog = schema.tabs.reduce((found, tab) => found
+    || nodes((node) => node.sheetId === 'graph' && node.sheetOnly, tab)[0], null);
+  assert.ok(dialog, 'the graph\'s dialog');
+  const card = dialog.items.find((item) => item.type === 'subheader' && item.text === 'Axis values');
+  const toggle = dialog.items.find((item) => item.messageKey === 'gridLines');
+  assert.ok(card && toggle, 'the Axis values card and its Grid lines switch');
+  assert.ok(tip.html.indexOf('On the ' + graphs.label + ' tab, tap a graph and turn on ' + toggle.label + ' under '
+    + card.text + '.') !== -1, tip.html);
+  assert.deepEqual(tip.open, { tab: 'graphs' }, 'Show me opens the Graphs tab');
+  ['aplite', 'basalt', 'diorite', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
+  assert.equal(tip.when({}), false, 'a watch the page cannot name');
+  assert.equal(tip.when(null), false);
+  assert.equal(tip.when({ platform: 'emery' }), true);
+  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 2, 'two sentences: ' + tip.html);
 });

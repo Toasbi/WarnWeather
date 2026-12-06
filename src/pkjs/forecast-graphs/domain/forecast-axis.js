@@ -1,12 +1,13 @@
-// src/pkjs/forecast-graphs/domain/forecast-axis.js — ES5. The forecast graph's left axis options (emery only;
-// Graphs > Forecast > a graph > Left axis): THE one reading of the two settings, for the wire
-// (clay-payload.js graphOptionsWord), the bake (forecast-series.js: the numbers' values), the
+// src/pkjs/forecast-graphs/domain/forecast-axis.js — ES5. The forecast graph's axis options (emery only;
+// Graphs > Forecast > a graph > Axis values: High and low, its scale, and the grid lines): THE
+// one reading of those settings, for the wire (clay-payload.js graphOptionsWord, the graph style
+// record's grid byte), the bake (forecast-series.js: the numbers' values), the
 // hours sent (forecast-span.js: 24 h on the whole screen), the render signature, telemetry,
 // the settings page's gate (when-resolvers.js tempAxisLineDrawn) and the forecast preview, so
 // they can never disagree.
 //
-// THE SETTINGS (the owner's, 2026-10-09: where the hi/lo numbers go, and whether they name the
-// feels-like and dew point lines too).
+// THE SETTINGS (High and low, called Left axis values until ADR 0013; the owner's, 2026-10-09:
+// where the hi/lo numbers go, and whether they name the feels-like and dew point lines too).
 //   forecastAxisNumbers 'axis' | 'graph' | 'off'
 //                       the hi/lo temperature numbers: On axis, in the label strip beside the
 //                       axis line on the left (today); On graph, the hi one under the point
@@ -49,6 +50,20 @@
 // draw and measure the numbers with it (preview-forecast.js), and the long span's label counts
 // the wider label strip (forecast-span-hours.js plotWidth).
 //
+// GRID LINES (ADR 0013; the owner's, 2026-12-06). Per graph style (graph-styles.js GOVERNED),
+// in the graph dialog's Axis values card with High and low (forecastAxisNumbers):
+//   gridLines   true | false     the temperature's grid lines: dotted every 5 °C or 10 °F,
+//                                solid at 0 and every 20 °C or 40 °F. Off unless stored
+//                                exactly true.
+//   gridValues  'auto' | 'left' | 'right' | 'both' | 'off'
+//                                where the lines' numbers stand. 'auto' (the default, and
+//                                what junk reads as) stays stored until the user picks a
+//                                side, and resolves where High and low leaves room: 'right'
+//                                with it On graph, 'left' with it On axis or Off.
+// A known emery alone draws them (isEmery): they ride the graph style record's grid byte
+// (graph-style-wire.js packRecord, gridByte), which only a known emery is sent. While the
+// lines are off the byte is 0, the values dormant, so a dormant flip resends nothing.
+//
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated
 // <script> in the settings-page webview (scripts/build-config-page.js' APP_FILES, after
 // line-style.js and status-thresholds.js, which it reads at load, and ahead of
@@ -63,7 +78,9 @@
     // The settings keys (schema.js' Left axis card).
     var KEYS = {
         numbers: 'forecastAxisNumbers',
-        scale: 'forecastAxisScale'
+        scale: 'forecastAxisScale',
+        gridLines: 'gridLines',
+        gridValues: 'gridValues'
     };
     // The numbers' three places.
     var AXIS = 'axis';
@@ -81,6 +98,18 @@
         SCALE: 0x20
     };
     var RETIRED_BITS = 0x12;
+    // Grid line values: the stored default, and the four places a side resolves to, in the
+    // order of their wire codes (the grid byte's bits 1-2: 0 Left, 1 Right, 2 Both, 3 Off).
+    var GRID_AUTO = 'auto';
+    var GRID_PLACES = ['left', 'right', 'both', 'off'];
+    // The grid byte (graph_style.h GS_GRID): bit 0 the lines on, bits 1-2 the values' place,
+    // bits 3-5 the metric (0 the temperature, the only one this version draws), bits 6-7 0.
+    var GRID = {
+        ON: 0x01,
+        PLACE_SHIFT: 1,
+        METRIC_SHIFT: 3,
+        METRIC_TEMP: 0
+    };
     var AXIS_MASK = 0xFE;
 
     /**
@@ -217,8 +246,81 @@
         return (!env || Boolean(env.thresholds)) && statusThresholds.boldAll(s);
     }
 
+    /**
+     * The Grid lines setting: on only when stored exactly true.
+     * @param {?Object} s Clay settings (a graph style's: graph-styles.js settingsFor).
+     * @returns {boolean}
+     */
+    function gridLines(s) {
+        return (s || {})[KEYS.gridLines] === true;
+    }
+
+    /**
+     * Grid line values as stored: a side, or 'auto' for 'auto', absent or junk (the page's
+     * control and telemetry read the choice; the graph reads gridValues).
+     * @param {?Object} s Clay settings (a graph style's).
+     * @returns {string} 'auto', 'left', 'right', 'both' or 'off'
+     */
+    function gridChoice(s) {
+        var v = (s || {})[KEYS.gridValues];
+        return GRID_PLACES.indexOf(v) >= 0 ? v : GRID_AUTO;
+    }
+
+    /**
+     * Grid line values as the graph draws them: the stored side, or, for 'auto' and anything
+     * else, where High and low leaves room ('right' with it On graph, else 'left').
+     * @param {?Object} s Clay settings (a graph style's).
+     * @returns {string} 'left', 'right', 'both' or 'off'
+     */
+    function gridValues(s) {
+        var v = gridChoice(s);
+        if (v !== GRID_AUTO) { return v; }
+        return numbers(s) === GRAPH ? 'right' : 'left';
+    }
+
+    /**
+     * Whether the graph draws grid lines: Grid lines on, on a known emery.
+     * @param {?Object} s Clay settings (a graph style's).
+     * @param {?Object} env computeEnv() result.
+     * @returns {boolean}
+     */
+    function gridDrawn(s, env) {
+        return isEmery(env) && gridLines(s);
+    }
+
+    /**
+     * The graph style record's grid byte (see GRID LINES above): 0 while the graph draws no
+     * grid lines, else bit 0 and the values' place in bits 1-2; the metric (bits 3-5) is the
+     * temperature, 0.
+     * @param {?Object} s Clay settings (a graph style's).
+     * @param {?Object} env computeEnv() result.
+     * @returns {number} 0 to 7
+     */
+    function gridByte(s, env) {
+        if (!gridDrawn(s, env)) { return 0; }
+        return GRID.ON | (GRID_PLACES.indexOf(gridValues(s)) << GRID.PLACE_SHIFT)
+            | (GRID.METRIC_TEMP << GRID.METRIC_SHIFT);
+    }
+
+    /**
+     * Whether the hi/lo numbers print in the large graph font (GOTHIC_24): Larger graph fonts
+     * on, or, with it off, while the graph's grid lines print their values (Grid lines on and
+     * Grid line values not Off: ADR 0013, so the high and low stay a size above the lines'
+     * GOTHIC_18 numbers). On axis this sizes the label strip too (forecast-span-hours.js
+     * plotWidth). Env-free like the long span's plot model, which is emery's.
+     * @param {?Object} s Clay settings (a graph style's: graph-styles.js settingsFor).
+     * @returns {boolean}
+     */
+    function numbersLarge(s) {
+        if (Boolean((s || {}).largeGraphFont)) { return true; }
+        return gridLines(s) && gridValues(s) !== 'off';
+    }
+
     var api = {
         KEYS: KEYS,
+        GRID_AUTO: GRID_AUTO,
+        GRID_PLACES: GRID_PLACES,
+        GRID: GRID,
         AXIS: AXIS,
         GRAPH: GRAPH,
         OFF: OFF,
@@ -235,7 +337,13 @@
         wireBits: wireBits,
         bakesScale: bakesScale,
         signature: signature,
-        numbersBold: numbersBold
+        numbersBold: numbersBold,
+        gridLines: gridLines,
+        gridChoice: gridChoice,
+        gridValues: gridValues,
+        gridDrawn: gridDrawn,
+        gridByte: gridByte,
+        numbersLarge: numbersLarge
     };
 
     // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/draw-from.js.
