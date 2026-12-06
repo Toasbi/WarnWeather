@@ -356,7 +356,7 @@ test('a save stores a slot\'s Look and icon only off their defaults, and never w
   const S = slotSettings(LEVEL);
   const stored = (state) => PConf.engine.serialize(schema, state, BASALT);
   const all = catalog.everySlotKey().reduce((keys, slotKey) => keys.concat(catalog.pluginValueKeyList(slotKey)), []);
-  assert.equal(all.length, 210, 'ten for each of the 21 slots');
+  assert.equal(all.length, 189, 'nine for each of the 21 slots');
   assert.deepEqual(all.filter((key) => key in stored(S)), [KEYS.values], 'the slot\'s values');
   S[KEYS.look] = 'both';
   S[KEYS.icon] = 'wifi';
@@ -367,6 +367,15 @@ test('a save stores a slot\'s Look and icon only off their defaults, and never w
   assert.deepEqual(all.filter((key) => key in stored(S)), [KEYS.values], 'and go once they are the defaults again');
   Object.assign(S, { [KEYS.plugin]: PHONE, [KEYS.id]: 'phone/phone_state/cell', [KEYS.label]: 'Lamp', [KEYS.every]: '15' });
   assert.deepEqual(all.filter((key) => key in stored(S)), [KEYS.values], 'no row writes what a slot kept before');
+});
+
+// 3.5.0's test builds marked a calendar slot that moved to the Next event as keeping its own words
+// (PluginValueOwn): the slot went before the release, and so did its mark.
+test('a save drops the mark a test build kept of a slot\'s own words, which nothing reads', () => {
+  const S = slotSettings(LEVEL);
+  S[SLOT + 'PluginValueOwn'] = true;
+  assert.equal(SLOT + 'PluginValueOwn' in PConf.engine.serialize(schema, S, BASALT), false);
+  assert.equal('own' in pluginSlots.slotOf(S, SLOT), false);
 });
 
 // --- the icon --------------------------------------------------------------------

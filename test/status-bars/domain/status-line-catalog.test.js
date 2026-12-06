@@ -684,7 +684,7 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
     assert.deepEqual(own, { text: slotKey + 'PluginValueText', values: slotKey + 'PluginValueValues',
       plugin: slotKey + 'PluginValuePlugin', id: slotKey + 'PluginValueId',
       instance: slotKey + 'PluginValueInstance', look: slotKey + 'PluginValueLook', icon: slotKey + 'PluginValueIcon',
-      label: slotKey + 'PluginValueLabel', every: slotKey + 'PluginValueEvery', own: slotKey + 'PluginValueOwn' });
+      label: slotKey + 'PluginValueLabel', every: slotKey + 'PluginValueEvery' });
     Object.keys(own).forEach((name) => keys.push(own[name]));
     assert.deepEqual(catalog.pluginValueKeyList(slotKey), Object.values(own), 'the list of them');
     sheets.push(catalog.editSheet('pluginValue', slotKey));
@@ -698,7 +698,7 @@ test('each slot keeps its own Plugin value settings and dialog, which a bar made
       [{ code: 'sun', key: slotKey + 'SunShows', defaultValue: 'sun', signed: false }]);
     assert.equal(catalog.sunShowsKey(slotKey), slotKey + 'SunShows');
   });
-  assert.equal(new Set(keys).size, 210, 'no slot shares a key with another');
+  assert.equal(new Set(keys).size, 189, 'no slot shares a key with another');
   assert.equal(new Set(sheets).size, 21, 'nor a dialog');
   assert.equal(catalog.editSheet('pluginValue', 'statusTopRight'), 'threshPluginValue:statusTopRight');
   assert.equal(catalog.editSheet('pluginValue', 'statusBar4Left'), 'threshPluginValue:statusBar4Left');

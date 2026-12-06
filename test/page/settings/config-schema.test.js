@@ -151,11 +151,10 @@ const EXPECTED_KEYS = [
   'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced',
   // Each slot's Plugin value: its Look, its icon, its values and the text around them
   // (plugin-value-slots.js), the slot's own like its countdown date (its dialog; phone-side only:
-  // the icon rides the bars as the slot's icon id, the text as its text), and whether they are
-  // its own, kept from a Plugin value slot that moved to the Next event. Then how often each
+  // the icon rides the bars as the slot's icon id, the text as its text). Then how often each
   // plugin is read, one setting for every slot.
   ...slotCatalog.everySlotKey().reduce((all, slot) =>
-    all.concat(['PluginValueLook', 'PluginValueIcon', 'PluginValueValues', 'PluginValueText', 'PluginValueOwn']
+    all.concat(['PluginValueLook', 'PluginValueIcon', 'PluginValueValues', 'PluginValueText']
       .map((part) => slot + part)), []),
   'pluginValueEvery',
   // Each slot's Sunrise/sunset Shows, the slot's own: the Sun's dialog, which each slot opens for
