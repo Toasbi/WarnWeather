@@ -325,6 +325,20 @@ function fitHeader(snapshot) {
     return snapshot;
 }
 
+// Grid line values' choices as the grid field counts them (gridCode): 1 + the index.
+var GRID_CODES = ['auto', 'left', 'right', 'both', 'off'];
+
+/**
+ * Grid lines as telemetry reports them, as chosen (forecast-axis.js readers): 0 while they are
+ * off, else 1 + the Grid line values choice's index in GRID_CODES: 1 Auto, 2 Left, 3 Right,
+ * 4 Both, 5 Off.
+ * @param {Object} settings Clay settings.
+ * @returns {number} 0 to 5
+ */
+function gridCode(settings) {
+    return forecastAxis.gridLines(settings) ? 1 + GRID_CODES.indexOf(forecastAxis.gridChoice(settings)) : 0;
+}
+
 /**
  * The reading picks as telemetry reports them: 'reading:provider' for each reading set to
  * a provider of its own, comma separated in the readings' order.
@@ -817,6 +831,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // at all is the numbers and line fields. Lockstep with handler.ts -- deploy it first.
         forecastAxisNumbers: isEmery ? forecastAxis.numbers(safe) : undefined,
         forecastAxisScale: isEmery ? forecastAxis.scale(safe) : undefined,
+        // Grid lines (ADR 0013), emery only, the first graph's, as chosen, in one number (the
+        // header's 4096 B cap had 14 B left: gridCode): 0 off, else 1 + the values' choice in
+        // GRID_CODES (Auto until a side is picked). Lockstep with handler.ts -- deploy it first.
+        grid: isEmery ? gridCode(safe) : undefined,
         vibe: !!safe.vibe,
         btIcons: safe.btIcons,
         secondaryLine: safe.secondaryLine,
