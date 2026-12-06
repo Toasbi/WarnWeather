@@ -7,6 +7,7 @@
 #include "c/appendix/alert_flick.h"
 #include "c/appendix/config.h"
 #include "c/appendix/countdown.h"
+#include "c/appendix/status_threshold.h"
 #include "c/layers/status_row.h"
 
 static int s_failures = 0;
@@ -42,12 +43,29 @@ static int s_blob_reads;
 static uint32_t s_shown;   // what the bars on screen report (status_row_flick_shown)
 static time_t s_now;
 static Config s_config;
+// The extra On demand cells persist holds (CLAY_OD_EXTRA_UINT8), where Flick to dismiss rides;
+// s_extra_len 0 for none stored.
+static uint8_t s_extra[THRESH_OD_EXTRA_BYTES];
+static size_t s_extra_len;
 
 int persist_get_countdown_entries(uint8_t *out, size_t cap) {
     s_blob_reads++;
     const size_t n = s_blob_len < cap ? s_blob_len : cap;
     memcpy(out, s_blob, n);
     return (int) n;
+}
+
+int persist_get_od_extra_cells(uint8_t *out, size_t cap) {
+    const size_t n = s_extra_len < cap ? s_extra_len : cap;
+    memcpy(out, s_extra, n);
+    return (int) n;
+}
+
+// Flick to dismiss, as the phone sends it: off sets its bit in the stored extra cells.
+static void set_dismiss(bool on) {
+    memset(s_extra, 0, sizeof(s_extra));
+    s_extra[OD_BATTERY] = on ? 0 : THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    s_extra_len = sizeof(s_extra);
 }
 
 bool persist_set_alert_flick(const AlertFlickStore *s) {
@@ -98,13 +116,15 @@ static void put(uint8_t flick, uint8_t icon, uint32_t from, uint32_t until) {
     s_blob_len += COUNTDOWN_HEAD_BYTES;
 }
 
-// A fresh start: an Icon alert on the bar on screen (entry 0), nothing recorded.
+// A fresh start: an Icon alert in full on the bar on screen (entry 0, which a flick shrinks),
+// nothing recorded, and no extra cells stored: Flick to dismiss on, as before the phone sends it.
 static void reset(void) {
     s_blob_len = 0;
     put(COUNTDOWN_FLICK_ICON, 9, START - HOUR, START);
-    s_shown = 0x1;
+    s_shown = 0x1 | STATUS_ROW_FLICK_SHRINKS;
     s_now = START - 600;
     s_config.view_double_flick = false;
+    s_extra_len = 0;
     memset(alert_flick_live(), 0, sizeof(AlertFlickStore));
     s_calls[0] = '\0';
 }
@@ -172,9 +192,93 @@ static void read_tests(void) {
     expect_calls("flush.none_saves", s_calls, "P");
 }
 
+// Flick to dismiss off (its bit in the extra cells): the flick that would switch screens still
+// shrinks the Icon alert in full, and the next flick in a row switches screens, dismissing nothing
+// and reading nothing. A Keep alert answers no flick: nothing to read, the screen the caller's.
+static void no_dismiss_tests(void) {
+    reset();
+    set_dismiss(false);
+    uint32_t t = T0 + 200000u;   // past every flick of the tests before
+    int reads = s_blob_reads;
+    expect("off.shrink.route", flick_alerts_route(t), FLICK_SHRINK);
+    expect_calls("off.shrink.calls", s_calls, "PBTAHF");
+    CountdownEntry e;
+    countdown_at(s_blob, s_blob_len, 0, &e);
+    expect("off.shrink.recorded", alert_flick_countdown(alert_flick_live(), &e), ALERT_ICON);
+    // Shrunk now: the bars report it, but no longer as one a flick shrinks.
+    s_shown = 0x1;
+    s_calls[0] = '\0';
+    reads = s_blob_reads;
+    t += IN_ROW;
+    expect("off.in_row.route", flick_alerts_route(t), FLICK_SWITCH);
+    expect_calls("off.in_row.calls", s_calls, "");
+    expect("off.in_row.reads_nothing", s_blob_reads - reads, 0);
+    expect("off.in_row.kept_icon", alert_flick_countdown(alert_flick_live(), &e), ALERT_ICON);
+    // A Keep alert in full: every flick switches, with nothing read.
+    reset();
+    set_dismiss(false);
+    s_blob_len = 0;
+    put(COUNTDOWN_FLICK_KEEP, 9, START - HOUR, START);
+    s_shown = 0x1;
+    reads = s_blob_reads;
+    t += LATE;
+    expect("off.keep.route", flick_alerts_route(t), FLICK_SWITCH);
+    t += IN_ROW;
+    expect("off.keep.in_row", flick_alerts_route(t), FLICK_SWITCH);
+    expect("off.keep.reads_nothing", s_blob_reads - reads, 0);
+    expect("off.keep.nothing_recorded", alert_flick_empty(alert_flick_live()), 1);
+    // The same with Flick to dismiss on: the second flick in a row dismisses it.
+    set_dismiss(true);
+    t += LATE;
+    expect("on.keep.route", flick_alerts_route(t), FLICK_SWITCH);
+    t += IN_ROW;
+    expect("on.keep.in_row", flick_alerts_route(t), FLICK_DISMISS);
+}
+
+// Whether a flick does something to the big alerts on screen (flick_alerts_answer), which the
+// window holds the tap service for: with Flick to dismiss on, any big alert; off, one a flick
+// shrinks alone, so a face of one screen takes no flick for a Keep or a shrunk alert.
+static void answer_tests(void) {
+    reset();
+    s_shown = 0;
+    expect("answer.none", flick_alerts_answer(), 0);
+    set_dismiss(false);
+    expect("answer.none_off", flick_alerts_answer(), 0);
+    // A Keep or a shrunk countdown, and the rain alert in full set to Keep.
+    const uint32_t still[] = { 0x1, 0x4, STATUS_ROW_FLICK_RAIN };
+    for (int i = 0; i < 3; i++) {
+        s_shown = still[i];
+        set_dismiss(true);
+        expect("answer.big_on", flick_alerts_answer(), 1);
+        set_dismiss(false);
+        expect("answer.big_off", flick_alerts_answer(), 0);
+    }
+    // One a flick shrinks: a countdown, or the rain alert, set to Icon and in full.
+    const uint32_t shrinks[] = { 0x1 | STATUS_ROW_FLICK_SHRINKS,
+                                 STATUS_ROW_FLICK_RAIN | STATUS_ROW_FLICK_RAIN_SHRINKS };
+    for (int i = 0; i < 2; i++) {
+        s_shown = shrinks[i];
+        set_dismiss(false);
+        expect("answer.shrinks_off", flick_alerts_answer(), 1);
+        set_dismiss(true);
+        expect("answer.shrinks_on", flick_alerts_answer(), 1);
+    }
+    // No extra cells stored (before the phone's first settings): dismissing is on.
+    s_shown = 0x1;
+    s_extra_len = 0;
+    expect("answer.none_stored_on", flick_alerts_answer(), 1);
+    // Only its own bit turns it off: every other bit of the cells leaves it on.
+    memset(s_extra, 0xFF, sizeof(s_extra));
+    s_extra[OD_BATTERY] = (uint8_t) ~THRESH_OD_EXTRA_NO_DISMISS_BIT;
+    s_extra_len = sizeof(s_extra);
+    expect("answer.other_bits_on", flick_alerts_answer(), 1);
+}
+
 int main(void) {
     after_tests();
     read_tests();
+    no_dismiss_tests();
+    answer_tests();
     if (s_failures) { printf("flick_alerts_test: %d failure(s)\n", s_failures); return 1; }
     printf("flick_alerts_test: ok\n");
     return 0;

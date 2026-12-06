@@ -362,8 +362,9 @@ _Static_assert(THRESH_BAR_COUNT * 2 <= 8, "one cell byte holds a 2-bit cell per 
 // byte per OdItem like the blob's cells, 2 bits per bar at bits 2 * (bar - THRESH_BAR_4),
 // the same values (OdSide; 3 reads as none). The phone writes effective values only, so a
 // bar that is not made, or that no screen shows, is zeros. Bit 6 of OD_RAIN's byte is the
-// rain alert's After a flick (THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT); bit 6 of every other
-// byte and bit 7 of each are reserved, 0.
+// rain alert's After a flick (THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT), bit 6 of OD_BATTERY's
+// Flick to dismiss off (THRESH_OD_EXTRA_NO_DISMISS_BIT); bit 6 of every other byte and bit 7
+// of each are reserved, 0.
 #define THRESH_EXTRA_BAR_COUNT 3
 #define THRESH_OD_EXTRA_BYTES OD_ITEM_COUNT
 _Static_assert(THRESH_EXTRA_BAR_COUNT * 2 <= 6, "the extra bars' cells end below bit 6");
@@ -374,7 +375,8 @@ _Static_assert(THRESH_EXTRA_BAR_COUNT * 2 <= 6, "the extra bars' cells end below
 // Bit 6 of OD_RAIN's extra cell byte: the rain alert's After a flick is Icon, so a flick
 // shrinks the alert to its icon until the next one; clear for Keep, under which a flick
 // switches screens (docs/adr/0012-big-alerts-answer-a-flick.md). Two flicks in a row
-// dismiss it either way. The phone sets it only while the rain alert's look is Text, the
+// dismiss it either way, while Flick to dismiss is on (THRESH_OD_EXTRA_NO_DISMISS_BIT below).
+// The phone sets it only while the rain alert's look is Text, the
 // look in which it is a big alert. A Pebble Time 2 alone answers a flick so, and only its
 // settings message has this byte.
 #define THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT 0x40
@@ -383,6 +385,18 @@ _Static_assert(THRESH_EXTRA_BAR_COUNT * 2 <= 6, "the extra bars' cells end below
 // a row's whole scratch: its bars 4 to 6's cells loaded behind the blob.
 static inline bool status_threshold_rain_flick_icon(const uint8_t blob[THRESH_SCRATCH_BYTES]) {
     return (blob[THRESH_SETTINGS_BYTES + OD_RAIN] & THRESH_OD_EXTRA_RAIN_FLICK_ICON_BIT) != 0;
+}
+// Bit 6 of OD_BATTERY's extra cell byte, the first: Flick to dismiss is off (docs/adr/0012-big-
+// alerts-answer-a-flick.md, the amendment of 2026-12-06), so no flick dismisses a big alert, and
+// one a flick dismissed before shows again. Clear, two flicks in a row (three with Double flick)
+// dismiss every big alert that showed, as a phone that never sets it has them do. One switch for
+// every big alert, so it sits in no alert's own byte; nothing read bit 6 of the Battery item's.
+#define THRESH_OD_EXTRA_NO_DISMISS_BIT 0x40
+
+// Whether two flicks in a row dismiss a big alert (Flick to dismiss), off the extra cells alone:
+// `extra` is THRESH_OD_EXTRA_BYTES as persist holds them, or a row's scratch past the blob.
+static inline bool status_threshold_flick_dismisses(const uint8_t extra[THRESH_OD_EXTRA_BYTES]) {
+    return (extra[OD_BATTERY] & THRESH_OD_EXTRA_NO_DISMISS_BIT) == 0;
 }
 #else
 #define THRESH_SCRATCH_BYTES THRESH_SETTINGS_BYTES

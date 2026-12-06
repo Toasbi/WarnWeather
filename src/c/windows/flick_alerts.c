@@ -6,6 +6,7 @@
 #include "c/appendix/countdown.h"
 #include "c/appendix/persist.h"
 #include "c/appendix/rain_countdown.h"
+#include "c/appendix/status_threshold.h"
 #include "c/layers/status_bar.h"
 #include "c/layers/status_row.h"
 #include "c/layers/top_status_layer.h"
@@ -21,6 +22,28 @@ static AlertFlickSnap s_flick_snap;
 
 uint32_t flick_alerts_shown(void) {
     return status_bar_flick_shown() | top_status_layer_flick_shown();
+}
+
+// Whether two flicks in a row dismiss a big alert (Flick to dismiss): on, unless the phone set its
+// bit in the extra On demand cells (status_threshold.h THRESH_OD_EXTRA_NO_DISMISS_BIT), which
+// persist keeps as it keeps the cells.
+static bool dismisses(void) {
+    uint8_t extra[THRESH_OD_EXTRA_BYTES] = { 0 };
+    persist_get_od_extra_cells(extra, sizeof(extra));
+    return status_threshold_flick_dismisses(extra);
+}
+
+// Whether a flick does something to the big alerts on screen (`shown`, flick_alerts_shown), with
+// two flicks in a row dismissing them or not (`dismiss`): it shrinks one set to Icon that shows in
+// full, or it dismisses any that shows.
+static bool answers(uint32_t shown, bool dismiss) {
+    return (shown & (STATUS_ROW_FLICK_SHRINKS | STATUS_ROW_FLICK_RAIN_SHRINKS)) != 0
+        || (dismiss && shown != 0);
+}
+
+bool flick_alerts_answer(void) {
+    const uint32_t shown = flick_alerts_shown();
+    return answers(shown, shown != 0 && dismisses());
 }
 
 // The countdown entries persist holds (COUNTDOWN_ENTRIES_UINT8, 256 B at most) into `blob`, of
@@ -43,9 +66,13 @@ void flick_alerts_flush(void) {
 FlickRoute flick_alerts_route(uint32_t now_ms) {
     FlickRoute route = flick_route(&s_flick_router, now_ms, config_get()->view_double_flick);
     const uint32_t shown = route == FLICK_SWITCH ? flick_alerts_shown() : 0;
-    // An echo, Double flick's first, or a flick that acts with no big alert on screen: nothing
-    // to read, and the screen is the caller's.
-    if (route == FLICK_NONE || (route == FLICK_SWITCH && !shown)) { return route; }
+    const bool dismiss = shown != 0 && dismisses();
+    // An echo, Double flick's first, or a flick that acts with no big alert on screen that it does
+    // something to (none, or with Flick to dismiss off none it shrinks): nothing to read, and the
+    // screen is the caller's.
+    if (route == FLICK_NONE || (route == FLICK_SWITCH && !answers(shown, dismiss))) {
+        return route;
+    }
     uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
     const size_t len = read_entries(blob);   // a dismissal's prune reads them too
     const time_t now = watch_services_now();
@@ -54,15 +81,15 @@ FlickRoute flick_alerts_route(uint32_t now_ms) {
         alert_flick_apply(s, blob, len, (uint32_t) now, &s_flick_snap, ALERT_DISMISSED);
     } else {
         // The flick acts: the big alerts on screen decide between a shrink and a switch, and the
-        // next flick in a row dismisses them.
+        // next flick in a row dismisses them while Flick to dismiss is on.
         AlertFlickSnap *snap = &s_flick_snap;
-        alert_flick_snap(s, blob, len,
-                         shown & ~(STATUS_ROW_FLICK_RAIN | STATUS_ROW_FLICK_RAIN_SHRINKS), snap);
+        alert_flick_snap(s, blob, len, shown & ~(STATUS_ROW_FLICK_SHRINKS | STATUS_ROW_FLICK_RAIN
+                                                 | STATUS_ROW_FLICK_RAIN_SHRINKS), snap);
         snap->rain = (shown & STATUS_ROW_FLICK_RAIN) != 0
             && rain_countdown_spell(now, &snap->rain_start, &snap->rain_end);
         snap->rain_shrinks = snap->rain && (shown & STATUS_ROW_FLICK_RAIN_SHRINKS) != 0;
         route = flick_act(&s_flick_router, snap->n > 0 || snap->rain,
-                          alert_flick_snap_shrinks(snap));
+                          alert_flick_snap_shrinks(snap), dismiss);
         if (route == FLICK_SWITCH) { return route; }
         alert_flick_apply(s, blob, len, (uint32_t) now, snap, ALERT_ICON);
     }
@@ -74,7 +101,8 @@ FlickRoute flick_alerts_route(uint32_t now_ms) {
     // A slot an alert gave back can show a health reading: read it now, as after every refresh.
     main_window_sync_health();
 #endif
-    main_window_flick_follow();   // with no big alert left on screen, no more flicks to take
+    // With no big alert left on screen that a flick does something to, no more flicks to take.
+    main_window_flick_follow();
     return route;
 }
 

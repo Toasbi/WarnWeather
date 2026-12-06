@@ -30,26 +30,40 @@ typedef struct {
 } Flick;
 
 // The flick at `now_ms` through the router, as windows/flick_alerts.c routes it: the big alerts
-// on screen, `big` and `shrink`, are read only for a flick that acts.
-static FlickRoute route(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big, bool shrink) {
+// on screen, `big` and `shrink`, are read only for a flick that acts, and so is Flick to dismiss
+// (`dismiss`).
+static FlickRoute route_as(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big, bool shrink,
+                           bool dismiss) {
     const FlickRoute first = flick_route(r, now_ms, need_pair);
-    return first == FLICK_SWITCH ? flick_act(r, big, shrink) : first;
+    return first == FLICK_SWITCH ? flick_act(r, big, shrink, dismiss) : first;
 }
 
-// Runs `flicks` through a fresh router, the first at T0, and checks each route.
-static void run(const char *name, bool need_pair, const Flick *flicks, int n) {
+// The flick as route_as routes it with Flick to dismiss on, as it is by default.
+static FlickRoute route(FlickRouter *r, uint32_t now_ms, bool need_pair, bool big, bool shrink) {
+    return route_as(r, now_ms, need_pair, big, shrink, true);
+}
+
+// Runs `flicks` through a fresh router, the first at T0, with Flick to dismiss on or off
+// (`dismiss`), and checks each route.
+static void run(const char *name, bool need_pair, bool dismiss, const Flick *flicks, int n) {
     FlickRouter r = {0};
     uint32_t t = T0;
     for (int i = 0; i < n; i++) {
         t += flicks[i].gap;
         char label[96];
         snprintf(label, sizeof(label), "%s[%d]", name, i);
-        expect(label, route(&r, t, need_pair, flicks[i].big, flicks[i].shrink), flicks[i].want);
+        expect(label, route_as(&r, t, need_pair, flicks[i].big, flicks[i].shrink, dismiss),
+               flicks[i].want);
     }
 }
 #define RUN(name, need_pair, ...) do { \
         const Flick f_[] = { __VA_ARGS__ }; \
-        run(name, need_pair, f_, (int)(sizeof(f_) / sizeof(f_[0]))); \
+        run(name, need_pair, true, f_, (int)(sizeof(f_) / sizeof(f_[0]))); \
+    } while (0)
+// The same with Flick to dismiss off.
+#define RUN_NO_DISMISS(name, need_pair, ...) do { \
+        const Flick f_[] = { __VA_ARGS__ }; \
+        run(name, need_pair, false, f_, (int)(sizeof(f_) / sizeof(f_[0]))); \
     } while (0)
 
 static void case_tests(void) {
@@ -174,6 +188,43 @@ static void edge_tests(void) {
     expect("arm.keeps_none", r.big, false);
 }
 
+// Flick to dismiss off: no flick dismisses. The flick (Double flick's pair) that would switch
+// screens still shrinks the big alerts set to Icon that show in full, and every other flick is
+// view_flick_accept's, as with no big alert on screen: under Keep a big alert answers no flick.
+static void no_dismiss_tests(void) {
+    // Keep: every flick switches, in a row or not.
+    RUN_NO_DISMISS("off.single.keep", false,
+        { 0, true, false, FLICK_SWITCH }, { IN_ROW, true, false, FLICK_SWITCH },
+        { IN_ROW, true, false, FLICK_SWITCH }, { LATE, true, false, FLICK_SWITCH });
+    // Icon, in full: the flick shrinks (the screen stays), and the next in a row switches.
+    RUN_NO_DISMISS("off.single.icon", false,
+        { 0, true, true, FLICK_SHRINK }, { IN_ROW, true, false, FLICK_SWITCH },
+        { IN_ROW, true, false, FLICK_SWITCH });
+    // Double flick, Keep: arm, switch, arm, switch, as with no big alert.
+    RUN_NO_DISMISS("off.double.keep", true,
+        { 0, true, false, FLICK_NONE }, { IN_ROW, true, false, FLICK_SWITCH },
+        { IN_ROW, true, false, FLICK_NONE }, { IN_ROW, true, false, FLICK_SWITCH });
+    // Double flick, Icon: arm, shrink, then the next pair switches.
+    RUN_NO_DISMISS("off.double.icon", true,
+        { 0, true, true, FLICK_NONE }, { IN_ROW, true, true, FLICK_SHRINK },
+        { IN_ROW, true, false, FLICK_NONE }, { IN_ROW, true, false, FLICK_SWITCH });
+    // The router keeps no big alert for the next flick, after a shrink or a switch alike.
+    FlickRouter r = {0};
+    expect("off.shrinks", route_as(&r, T0, false, true, true, false), FLICK_SHRINK);
+    expect("off.shrink_keeps_none", r.big, false);
+    r = (FlickRouter){0};
+    route_as(&r, T0, false, true, false, false);
+    expect("off.switch_keeps_none", r.big, false);
+    // Off at the action and on by the next flick in a row: the action left nothing to dismiss.
+    expect("off_then_on.switches", route(&r, T0 + IN_ROW, false, true, false), FLICK_SWITCH);
+    // On at the action: the next flick in a row dismisses, as the router reads Flick to dismiss
+    // at the action alone, like the alerts on screen.
+    r = (FlickRouter){0};
+    route(&r, T0, false, true, false);
+    expect("on_then_off.dismisses", route_as(&r, T0 + IN_ROW, false, true, false, false),
+           FLICK_DISMISS);
+}
+
 static uint16_t pack(int tier, int top, int body, int su, int sl) {
     return (uint16_t)(((tier & 3) << 8) | ((top & 3) << 6) | ((body & 3) << 4)
                     | ((su & 3) << 2) | (sl & 3));
@@ -183,10 +234,12 @@ static void wanted_tests(void) {
     const uint32_t one[3] = { pack(3, 1, 0, STATUS_SRC_FORECAST, STATUS_SRC_NONE), 0, 0 };
     const uint32_t two[3] = { pack(3, 1, 0, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
                               pack(3, 1, 2, STATUS_SRC_RADAR, STATUS_SRC_NONE), 0 };
+    // `answers`: a flick does something to a big alert on screen (flick_alerts.c
+    // flick_alerts_answer, which flick_alerts_test.c checks with Flick to dismiss on and off).
     expect("wanted.one_screen", view_flick_wanted(one, false), false);
-    expect("wanted.one_screen_big", view_flick_wanted(one, true), true);
+    expect("wanted.one_screen_answers", view_flick_wanted(one, true), true);
     expect("wanted.two_screens", view_flick_wanted(two, false), true);
-    expect("wanted.two_screens_big", view_flick_wanted(two, true), true);
+    expect("wanted.two_screens_answers", view_flick_wanted(two, true), true);
 }
 
 // ── The store ──
@@ -276,7 +329,7 @@ static void countdown_store_tests(void) {
     CountdownEntry before = entry(blob, n, 0);
     CountdownEntry on = entry(blob, n, 1);
     expect("store.none_full", alert_flick_countdown(&s, &before), ALERT_FULL);
-    expect("store.none_skips_none", (int)alert_flick_skip(&s, blob, n), 0);
+    expect("store.none_skips_none", (int)alert_flick_skip(&s, blob, n, true), 0);
     // Dismissed before the event: both its windows go, nothing else.
     flick_entry(&s, blob, n, now, 0, ALERT_DISMISSED);
     expect("store.not_empty", alert_flick_empty(&s), 0);
@@ -288,7 +341,7 @@ static void countdown_store_tests(void) {
     expect("dismiss.next_event_full", alert_flick_countdown(&s, &next), ALERT_FULL);
     expect("dismiss.other_icon_full", alert_flick_countdown(&s, &other_icon), ALERT_FULL);
     expect("dismiss.no_big_alert_full", alert_flick_countdown(&s, &timer), ALERT_FULL);
-    expect("dismiss.skip", (int)alert_flick_skip(&s, blob, n), 0x3);
+    expect("dismiss.skip", (int)alert_flick_skip(&s, blob, n, true), 0x3);
     // Shrunk: both windows show their icon, and with Keep (changed since) their text.
     memset(&s, 0, sizeof(s));
     flick_entry(&s, blob, n, now, 0, ALERT_ICON);
@@ -297,7 +350,7 @@ static void countdown_store_tests(void) {
     CountdownEntry kept = before;
     kept.slots = (uint8_t)(1u | (COUNTDOWN_FLICK_KEEP << COUNTDOWN_FLICK_SHIFT));
     expect("icon.keep_reads_full", alert_flick_countdown(&s, &kept), ALERT_FULL);
-    expect("icon.skips_none", (int)alert_flick_skip(&s, blob, n), 0);
+    expect("icon.skips_none", (int)alert_flick_skip(&s, blob, n, true), 0);
     // A Keep alert doesn't shrink: a shrinking flick records nothing of it.
     flick_entry(&s, blob, n, now, 3, ALERT_ICON);
     expect("icon.keep_unrecorded", alert_flick_countdown(&s, &other_icon), ALERT_FULL);
@@ -345,14 +398,14 @@ static void countdown_store_full_tests(void) {
     for (int i = ALERT_FLICK_COUNTDOWNS - 1; i >= 0; i--) {
         flick_entry(&s, blob, n, START - 600, i, ALERT_DISMISSED);
     }
-    expect("full.six_held", (int)alert_flick_skip(&s, blob, n), 0x3F);
+    expect("full.six_held", (int)alert_flick_skip(&s, blob, n, true), 0x3F);
     CountdownEntry last = entry(blob, n, ALERT_FLICK_COUNTDOWNS);
     flick_entry(&s, blob, n, START - 600, ALERT_FLICK_COUNTDOWNS, ALERT_ICON);
-    expect("full.earliest_gives_way", (int)alert_flick_skip(&s, blob, n), 0x3E);
+    expect("full.earliest_gives_way", (int)alert_flick_skip(&s, blob, n, true), 0x3E);
     expect("full.seventh_held", alert_flick_countdown(&s, &last), ALERT_ICON);
     // Bit i is entry i: the seventh's bit once it is dismissed.
     flick_entry(&s, blob, n, START - 600, ALERT_FLICK_COUNTDOWNS, ALERT_DISMISSED);
-    expect("skip.bit_per_entry", (int)alert_flick_skip(&s, blob, n), 0x7E);
+    expect("skip.bit_per_entry", (int)alert_flick_skip(&s, blob, n, true), 0x7E);
 }
 
 // What a dismissal records where the store is short of room, or the snapshot's alert has gone.
@@ -377,7 +430,7 @@ static void countdown_store_room_tests(void) {
     CountdownEntry second = entry(blob, n, 1);
     expect("room.first_kept", alert_flick_countdown(&s, &first), ALERT_DISMISSED);
     expect("room.second_kept", alert_flick_countdown(&s, &second), ALERT_DISMISSED);
-    expect("room.earliest_other_gave_way", (int)alert_flick_skip(&s, blob, n), 0x7B);
+    expect("room.earliest_other_gave_way", (int)alert_flick_skip(&s, blob, n, true), 0x7B);
     // An alert whose entries have ended by the dismissal takes no record, from none.
     memset(&s, 0, sizeof(s));
     for (int i = 2; i < 7; i++) { flick_entry(&s, blob, n, now, i, ALERT_DISMISSED); }
@@ -385,7 +438,7 @@ static void countdown_store_room_tests(void) {
     alert_flick_snap(&s, blob, n, 0x1, &snap);
     alert_flick_apply(&s, blob, n, START, &snap, ALERT_DISMISSED);
     expect("ended.unrecorded", alert_flick_countdown(&s, &first), ALERT_FULL);
-    expect("ended.others_kept", (int)alert_flick_skip(&s, blob, n), 0x7E);
+    expect("ended.others_kept", (int)alert_flick_skip(&s, blob, n, true), 0x7E);
     memset(&s, 0, sizeof(s));
     alert_flick_apply(&s, blob, n, START, &snap, ALERT_ICON);
     expect("ended.icon_unrecorded", alert_flick_empty(&s), 1);
@@ -423,28 +476,28 @@ static void identity_tests(void) {
     flick_entry(&s, blob, n, now, 0, ALERT_DISMISSED);
     expect("name.dismissed", alert_flick_countdown(&s, &bern), ALERT_DISMISSED);
     expect("name.other_train_full", alert_flick_countdown(&s, &s12), ALERT_FULL);
-    expect("name.skip", (int)alert_flick_skip(&s, blob, n), 0x1);
+    expect("name.skip", (int)alert_flick_skip(&s, blob, n, true), 0x1);
     // Dismissed before it starts, the event stays away while it's on.
     flick_entry(&s, blob, n, now, 2, ALERT_DISMISSED);
     expect("name.windows_one_alert", alert_flick_countdown(&s, &on), ALERT_DISMISSED);
-    expect("name.skip_event", (int)alert_flick_skip(&s, blob, n), 0xD);
+    expect("name.skip_event", (int)alert_flick_skip(&s, blob, n, true), 0xD);
     // A record goes once no entry of its name is sent, though another of its anchor and icon is.
     expect("name.prune_kept", alert_flick_prune(&s, blob, n, now), 0);
     expect("name.prune_other_name", alert_flick_prune(&s, blob + first, n - first, now), 1);
-    expect("name.pruned", (int)alert_flick_skip(&s, blob, n), 0xC);
+    expect("name.pruned", (int)alert_flick_skip(&s, blob, n, true), 0xC);
 }
 
 static void rain_store_tests(void) {
     AlertFlickStore s;
     memset(&s, 0, sizeof(s));
-    expect("rain.none", alert_flick_rain(&s, true), ALERT_FULL);
+    expect("rain.none", alert_flick_rain(&s, true, true), ALERT_FULL);
     flick_rain(&s, ALERT_DISMISSED, 100, 300, 600);
-    expect("rain.dismissed", alert_flick_rain(&s, false), ALERT_DISMISSED);
-    expect("rain.dismissed_icon", alert_flick_rain(&s, true), ALERT_DISMISSED);
+    expect("rain.dismissed", alert_flick_rain(&s, false, true), ALERT_DISMISSED);
+    expect("rain.dismissed_icon", alert_flick_rain(&s, true, true), ALERT_DISMISSED);
     expect("rain.not_empty", alert_flick_empty(&s), 0);
     flick_rain(&s, ALERT_ICON, 100, 300, 600);
-    expect("rain.icon", alert_flick_rain(&s, true), ALERT_ICON);
-    expect("rain.icon_under_keep", alert_flick_rain(&s, false), ALERT_FULL);
+    expect("rain.icon", alert_flick_rain(&s, true, true), ALERT_ICON);
+    expect("rain.icon_under_keep", alert_flick_rain(&s, false, true), ALERT_FULL);
     memset(&s, 0, sizeof(s));
     expect("rain.none_seen", alert_flick_rain_seen(&s, 100, true, 300, 600), 0);
     // A longer spell is followed: raining at the flick, the end moves on.
@@ -452,22 +505,22 @@ static void rain_store_tests(void) {
     expect("follow.longer", alert_flick_rain_seen(&s, 200, true, 0, 700), 1);
     expect("follow.until", (int)s.rain_until, 700);
     expect("follow.same_again", alert_flick_rain_seen(&s, 260, true, 0, 700), 0);
-    expect("follow.kept", alert_flick_rain(&s, false), ALERT_DISMISSED);
+    expect("follow.kept", alert_flick_rain(&s, false, true), ALERT_DISMISSED);
     // It stops early and comes again 5 minutes later: a new spell, which shows.
     expect("follow.restart_new", alert_flick_rain_seen(&s, 300, true, 600, 900), 1);
-    expect("follow.restart_shows", alert_flick_rain(&s, false), ALERT_FULL);
+    expect("follow.restart_shows", alert_flick_rain(&s, false, true), ALERT_FULL);
     // Not yet started, moved later but still before the recorded end: the same spell, which
     // rains once its start has come.
     flick_rain(&s, ALERT_ICON, 100, 300, 600);
     expect("shift.rained_no", s.rain_rained, 0);
     expect("shift.later_same", alert_flick_rain_seen(&s, 150, true, 500, 800), 1);
-    expect("shift.kept", alert_flick_rain(&s, true), ALERT_ICON);
+    expect("shift.kept", alert_flick_rain(&s, true, true), ALERT_ICON);
     expect("shift.rains", alert_flick_rain_seen(&s, 500, true, 500, 800), 1);
     expect("shift.rained", s.rain_rained, 1);
     // Moved entirely past its end: a new spell, which shows (the safe failure).
     flick_rain(&s, ALERT_DISMISSED, 100, 300, 600);
     expect("shift.past_new", alert_flick_rain_seen(&s, 150, true, 600, 900), 1);
-    expect("shift.past_shows", alert_flick_rain(&s, false), ALERT_FULL);
+    expect("shift.past_shows", alert_flick_rain(&s, false, true), ALERT_FULL);
     // The forecast drops the rain: kept to the spell's end, in case it comes back; then gone.
     flick_rain(&s, ALERT_DISMISSED, 100, 300, 600);
     expect("dropped.kept", alert_flick_rain_seen(&s, 450, false, 0, 0), 0);
@@ -481,14 +534,54 @@ static void rain_store_tests(void) {
     expect("relaunch.new", alert_flick_rain_seen(&s, 5000, true, 5300, 5600), 1);
     flick_rain(&s, ALERT_DISMISSED, 100, 0, 400);
     expect("relaunch.outran", alert_flick_rain_seen(&s, 450, true, 450, 700), 1);
-    expect("relaunch.outran_shows", alert_flick_rain(&s, false), ALERT_FULL);
+    expect("relaunch.outran_shows", alert_flick_rain(&s, false, true), ALERT_FULL);
     // A state past the states reads as none, and nothing follows it.
     memset(&s, 0, sizeof(s));
     s.rain_state = 5;
     s.rain_until = 600;
-    expect("rain.garbage_full", alert_flick_rain(&s, true), ALERT_FULL);
+    expect("rain.garbage_full", alert_flick_rain(&s, true, true), ALERT_FULL);
     expect("rain.garbage_empty", alert_flick_empty(&s), 1);
     expect("rain.garbage_unseen", alert_flick_rain_seen(&s, 100, false, 0, 0), 0);
+}
+
+// Flick to dismiss off: what a flick dismissed before shows again, read as in full, the way an Icon
+// record shows in full under Keep, while the record stays; a flick under Icon shrinks it.
+static void no_dismiss_store_tests(void) {
+    AlertFlickStore s;
+    memset(&s, 0, sizeof(s));
+    uint8_t blob[COUNTDOWN_ENTRIES_MAX_BYTES];
+    size_t n = 0;
+    // An Icon alert's two windows, and a Keep alert.
+    put(blob, &n, COUNTDOWN_FLICK_ICON, false, 9, START - HOUR, START);
+    put(blob, &n, COUNTDOWN_FLICK_ICON, true, 9, START, START + HOUR);
+    put(blob, &n, COUNTDOWN_FLICK_KEEP, false, 10, START - HOUR, START + 600);
+    const uint32_t now = START - 600;
+    AlertFlickSnap snap;
+    alert_flick_snap(&s, blob, n, 0x5, &snap);
+    alert_flick_apply(&s, blob, n, now, &snap, ALERT_DISMISSED);
+    expect("off.dismissed_skipped_on", (int)alert_flick_skip(&s, blob, n, true), 0x7);
+    expect("off.none_skipped", (int)alert_flick_skip(&s, blob, n, false), 0);
+    CountdownEntry icon = entry(blob, n, 0);
+    expect("off.record_kept", alert_flick_countdown(&s, &icon), ALERT_DISMISSED);
+    // Shown again, the Icon alert shrinks at a flick, and the Keep one doesn't.
+    AlertFlickSnap again;
+    alert_flick_snap(&s, blob, n, 0x5, &again);
+    expect("off.snap_both", again.n, 2);
+    expect("off.dismissed_icon_shrinks", again.cd[0].shrinks, 1);
+    expect("off.dismissed_keep_doesnt", again.cd[1].shrinks, 0);
+    alert_flick_apply(&s, blob, n, now, &again, ALERT_ICON);
+    expect("off.shrunk", alert_flick_countdown(&s, &icon), ALERT_ICON);
+    expect("off.shrunk_skips_none", (int)alert_flick_skip(&s, blob, n, true), 0x4);
+    // The rain alert: dismissed, it shows in full while Flick to dismiss is off, its icon where
+    // a flick shrank it.
+    memset(&s, 0, sizeof(s));
+    flick_rain(&s, ALERT_DISMISSED, 100, 300, 600);
+    expect("off.rain_shows", alert_flick_rain(&s, false, false), ALERT_FULL);
+    expect("off.rain_shows_icon_set", alert_flick_rain(&s, true, false), ALERT_FULL);
+    expect("off.rain_dismissed_on", alert_flick_rain(&s, true, true), ALERT_DISMISSED);
+    flick_rain(&s, ALERT_ICON, 100, 300, 600);
+    expect("off.rain_shrunk", alert_flick_rain(&s, true, false), ALERT_ICON);
+    expect("off.rain_shrunk_keep", alert_flick_rain(&s, false, false), ALERT_FULL);
 }
 
 // A flick's snapshot of the big alerts on screen (alert_flick_snap), and what a shrink or the
@@ -531,7 +624,7 @@ static void snapshot_tests(void) {
     expect("dismiss.shrunk_one", alert_flick_countdown(&s, &icon), ALERT_DISMISSED);
     expect("dismiss.keep_one", alert_flick_countdown(&s, &keep), ALERT_DISMISSED);
     expect("dismiss.off_screen_shows", alert_flick_countdown(&s, &away), ALERT_FULL);
-    expect("dismiss.skip", (int)alert_flick_skip(&s, blob, n), 0x7);
+    expect("dismiss.skip", (int)alert_flick_skip(&s, blob, n, true), 0x7);
     // The rain alert: shrunk where a flick shrinks it, dismissed with the rest.
     memset(&s, 0, sizeof(s));
     AlertFlickSnap rain;
@@ -542,7 +635,7 @@ static void snapshot_tests(void) {
     rain.rain_end = START + 1200;
     expect("rain.snap_shrinks", alert_flick_snap_shrinks(&rain), 1);
     alert_flick_apply(&s, blob, n, now, &rain, ALERT_ICON);
-    expect("rain.shrunk", alert_flick_rain(&s, true), ALERT_ICON);
+    expect("rain.shrunk", alert_flick_rain(&s, true, true), ALERT_ICON);
     expect("rain.its_spell", (int)s.rain_until, (int)(START + 1200));
     rain.rain_shrinks = false;
     expect("rain.keep_no_shrink", alert_flick_snap_shrinks(&rain), 0);
@@ -550,7 +643,7 @@ static void snapshot_tests(void) {
     alert_flick_apply(&s, blob, n, now, &rain, ALERT_ICON);
     expect("rain.keep_untouched", alert_flick_empty(&s), 1);
     alert_flick_apply(&s, blob, n, now, &rain, ALERT_DISMISSED);
-    expect("rain.dismissed", alert_flick_rain(&s, false), ALERT_DISMISSED);
+    expect("rain.dismissed", alert_flick_rain(&s, false, true), ALERT_DISMISSED);
     // Past six alerts the rest are left out.
     n = 0;
     for (uint32_t i = 0; i <= ALERT_FLICK_COUNTDOWNS; i++) {
@@ -563,12 +656,14 @@ static void snapshot_tests(void) {
 int main(void) {
     case_tests();
     edge_tests();
+    no_dismiss_tests();
     wanted_tests();
     countdown_store_tests();
     countdown_store_full_tests();
     countdown_store_room_tests();
     identity_tests();
     rain_store_tests();
+    no_dismiss_store_tests();
     snapshot_tests();
     if (s_failures) { printf("alert_flick_test: %d failure(s)\n", s_failures); return 1; }
     printf("alert_flick_test: ok\n");
