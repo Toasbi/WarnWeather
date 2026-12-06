@@ -204,16 +204,22 @@ build/host/on_demand_short_test_emery
 # The slots' side of that layout (layers/status_on_demand_slots.h): the short family each slot
 # brings, measured in a fake font, the engine's layout of them and the member each slot takes,
 # as status_on_demand.c runs them, at the watch's own gaps. Built as the 64 KB watches have On
-# demand, and as emery has it, with the countdown alerts, which fit before the layout, and Today's
-# high and low, whose high alone is its last short member.
+# demand, and as emery has it, with the countdown alerts and Today's high and low, whose high
+# alone is its last short member. Then emery's countdown alerts, which fit before the layout, and
+# the countdowns after the slots' texts that give their names up for a slot it hid.
 cc $CFLAGS -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT test/c/status_on_demand_test.c \
    src/c/appendix/on_demand.c src/c/appendix/status_row_layout.c -o build/host/status_on_demand_test
 build/host/status_on_demand_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT \
    -DWW_COUNTDOWNS -DWW_ALERT_FLICK -DWW_HIGH_LOW test/c/status_on_demand_test.c src/c/appendix/on_demand.c \
-   src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_line.c \
    src/c/appendix/status_row_layout.c -o build/host/status_on_demand_test_emery
 build/host/status_on_demand_test_emery
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DWW_THRESHOLD_HIGHLIGHT \
+   -DWW_COUNTDOWNS -DWW_ALERT_FLICK -DWW_HIGH_LOW test/c/status_on_demand_countdown_test.c \
+   src/c/appendix/on_demand.c src/c/appendix/countdown.c src/c/appendix/time_until.c \
+   src/c/appendix/status_line.c src/c/appendix/status_row_layout.c \
+   -o build/host/status_on_demand_countdown_test
+build/host/status_on_demand_countdown_test
 # A status icon's faded pixels: read off their mark, shaded between the paper and the ink on the
 # colour watches (layers/faded_pixel.h).
 cc $CFLAGS -DPBL_COLOR test/c/faded_pixel_test.c -o build/host/faded_pixel_test

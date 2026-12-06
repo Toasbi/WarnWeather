@@ -99,7 +99,8 @@ typedef struct {
 // `icon_w` px wide, at the end of its suffix lane: after the wind arrow (`arrow_w`, its lane's
 // width), or after an icon with no text beside it, and without its name its width there, which
 // On demand may take it to (status_on_demand_slots.h status_od_nameless). status_row.c
-// cd_set_name measures with it, and so does test/c/status_on_demand_test.c, in a font of its own.
+// cd_set_name measures with it, and so does test/c/status_on_demand_countdown_test.c, in a font of
+// its own.
 static inline void status_row_cd_measure(StatusRowSlot *s, StatusSlotMeasure *m, int name,
                                          int16_t w, bool has_name, int16_t icon_w,
                                          int16_t arrow_w) {

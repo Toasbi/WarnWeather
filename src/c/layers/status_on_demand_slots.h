@@ -6,8 +6,9 @@
 // written over its text and its measure, and the layout itself, which runs them
 // (status_od_lay_out). Defined here, static as they were in status_on_demand.c, its one includer
 // on the watch, so the draw compiles as it did; free of the SDK but for the text widths, which
-// they measure through status_row.c status_row_text_w, so test/c/status_on_demand_test.c
-// host-builds them, with a font of its own, against the engine their families feed.
+// they measure through status_row.c status_row_text_w, so test/c/status_on_demand_test.c and
+// status_on_demand_countdown_test.c host-build them, with a font of their own
+// (status_on_demand_fixtures.h), against the engine their families feed.
 //
 // NOT ON APLITE: the bodies sit behind WW_ON_DEMAND, as status_on_demand.c's do, so aplite
 // compiles none of it.
@@ -223,8 +224,8 @@ static inline __attribute__((always_inline)) void status_od_take(
 // (status_od_nameless), kept where that gains a slot; the second layout is the pass's too, in the
 // paint scratch, as the draw's stack is at its deepest here. Then each slot's place into `places`,
 // and each slot that draws a member past its full form takes it (status_od_take). status_on_demand.c
-// status_on_demand_layout lays a bar out through it, and so does test/c/status_on_demand_test.c.
-// Always inlined, as status_od_take is.
+// status_on_demand_layout lays a bar out through it, and so do the host tests
+// (test/c/status_on_demand_fixtures.h lay_out). Always inlined, as status_od_take is.
 static inline __attribute__((always_inline)) void status_od_lay_out(
         StatusOdFamilies *f, StatusOnDemandPass *pass, const int8_t bleed[2],
         uint8_t battery_slots, int16_t content_w, StatusRowSlot slots[3], StatusSlotMeasure m[3],
