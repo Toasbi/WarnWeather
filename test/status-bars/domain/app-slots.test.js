@@ -10,7 +10,7 @@ const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalo
 const pluginSlots = require('../../../src/pkjs/status-bars/domain/plugin-value-slots.js');
 
 const STOCKS = appSlots.STOCKS;
-const CALENDAR = require('../../../src/pkjs/status-bars/domain/next-event.js').CALENDAR;
+const CALENDAR = require('../../../src/pkjs/alerts/domain/countdown-plugins.js').OWN_CALENDAR;
 const SLOT = 'statusTopMid';
 const KEYS = catalog.pluginValueKeys(SLOT);
 const PHONE = '00000000-0000-0000-0001-000000000001';
@@ -31,7 +31,7 @@ function holding(code, values, more) {
 }
 
 test('the apps: the Stock slot, Stocks\' item and its Show choices', () => {
-  assert.deepEqual(appSlots.codes(), ['station', 'tide', 'nextEvent', 'smartHome', 'stock'], 'in the catalog\'s order');
+  assert.deepEqual(appSlots.codes(), ['station', 'tide', 'smartHome', 'stock'], 'in the catalog\'s order');
   assert.equal(appSlots.appOf('pluginValue'), null, 'the Plugin value is no app\'s slot');
   assert.equal(appSlots.appOf('temp'), null);
   assert.equal(appSlots.appOf(undefined), null);
@@ -145,51 +145,21 @@ test('what a slot draws of its reads is the slot and their readings', () => {
   assert.deepEqual(appSlots.drawnOf(slot, readings, {}, 0), { slot, readings });
 });
 
-test('the Next event slot: the Calendar\'s item, read whole once for the slot, its event picked as it draws', () => {
-  const app = appSlots.appOf('nextEvent');
-  assert.equal(CALENDAR, '00000000-0000-0000-0001-000000000004', 'the Pebble app\'s own Calendar');
-  assert.deepEqual(app.plugins, [{ uuid: CALENDAR, name: 'Calendar' }]);
-  assert.deepEqual(app.items, ['calendar/event']);
-  assert.deepEqual(app.shows.map((show) => show.name), ['Name and time left', 'Name and start time', 'Time left', 'Name'],
-    'the canvas\'s four, the first the start');
-  assert.equal(app.every, undefined, 'no Updates: the Pebble app pushes its events');
-  assert.equal(app.pickBy, false, 'no Select by: the event is the slot\'s pick');
-  assert.equal(catalog.byCode('nextEvent').category, 'datelocation', 'with the date and the place');
-  const start = appSlots.slotOf(holding('nextEvent'), SLOT);
-  assert.deepEqual([start.text, start.look, start.icon], ['{1} {2}', 'both', 'calendar']);
-  assert.equal(pluginSlots.formatValues(start.values), CALENDAR + '!calendar/event/name!1~' + CALENDAR
-    + '!calendar/event/starts_at!1!until', 'the name and the time until it starts');
-  const readsOfIt = appSlots.readsOf(holding('nextEvent'), SLOT, start);
-  assert.deepEqual(readsOfIt.map((read) => [read.slotKey, read.source.key, read.source.list, read.every]),
-    [[SLOT, CALENDAR + '*/calendar/event/name', ['name', 'starts_at', 'ends_at', 'all_day', 'calendar'], undefined]],
-    'one read of the whole list, whatever the slot shows of it');
-  assert.equal(appSlots.listSourceOf(app).key, readsOfIt[0].source.key);
-  assert.deepEqual([appSlots.readsWhole(CALENDAR, 'calendar', 'event'),
-    appSlots.readsWhole(CALENDAR.toUpperCase(), 'calendar', 'event'), appSlots.readsWhole(CALENDAR, 'calendar', 'task'),
-    appSlots.readsWhole(STOCKS, 'finance', 'stock'), appSlots.readsWhole(PHONE, 'calendar', 'event')],
-  [true, true, false, false, false], 'its item, read whole, in either case; no other item, nor another app\'s');
-  const now = Date.UTC(2026, 11, 5, 12, 0);
-  const list = { list: [{ id: '0', values: { name: { short: 'Dentist', time: null, number: null, unit: null,
-    state: null, long: null }, starts_at: { short: '12:30', time: now + 30 * 60000, number: null, unit: null,
-    state: null, long: null } } }] };
-  assert.deepEqual(appSlots.drawnOf(start, [list], {}, now).readings.map((r) => r.short), ['Dentist', '12:30'],
-    'the event it picks, by the time');
-  assert.deepEqual(appSlots.drawnOf(start, [list], {}, now + 31 * 60000).slot.text, '', 'once it is over: none');
-});
-
 test('the slot of its own a plugin\'s app has, which Add value leads to: an app slot, or a battery\'s', () => {
   const listed = (uuid, category, item) => ({ uuid, name: 'x', items: [{ category, item, properties: ['p'] }] });
-  assert.deepEqual([listed(STOCKS.toUpperCase(), 'finance', 'stock'), listed(CALENDAR, 'calendar', 'event'),
+  assert.deepEqual([listed(STOCKS.toUpperCase(), 'finance', 'stock'),
     listed('e85a04a2-6c15-4486-8ae3-2808fb447e3a', 'weather', 'netatmo'),
     listed('6f9c1a44-3d1e-4b8a-9c2f-0d5e7a1b3c40', 'home', 'light'),
     listed('d93ea4f2-6bb2-4f51-a766-29dbe481c170', 'home', 'device'),
     listed('a3b7c9d1-4e5f-6a8b-9c0d-1e2f3a4b5c6d', 'tide', 'spot')].map(appSlots.ownSlotOf),
-  ['stock', 'nextEvent', 'station', 'smartHome', 'smartHome', 'tide'], 'an app slot\'s app, by its plugin, in either case');
+  ['stock', 'station', 'smartHome', 'smartHome', 'tide'], 'an app slot\'s app, by its plugin, in either case');
   assert.equal(appSlots.ownSlotOf(listed('d008a08a-6e34-4cc4-98dc-bae02ce5e087', 'muninn', 'stats')), 'battery',
     'Muninn: the Watch battery, which shows its days left');
   assert.equal(appSlots.ownSlotOf(listed(PHONE, 'phone', 'phone_state')), 'phoneBattery', 'the phone\'s state');
   assert.deepEqual([listed('5a0c4e11-0000-4000-8000-000000000001', 'finance', 'stock'),
     listed('00000000-0000-0000-0001-000000000002', 'weather', 'location'),
-    listed('50e9ef12-a5ab-4369-a3b5-3447bfba5151', 'activity', 'session'), null].map(appSlots.ownSlotOf),
-  [null, null, null, null], 'another app\'s stocks, a weather plugin, a countdown\'s app: none');
+    listed('50e9ef12-a5ab-4369-a3b5-3447bfba5151', 'activity', 'session'), listed(CALENDAR, 'calendar', 'event'),
+    null].map(appSlots.ownSlotOf),
+  [null, null, null, null, null], 'another app\'s stocks, a weather plugin, a countdown\'s app, the Pebble app\'s '
+    + 'Calendar (the owner, 6 Dec): none');
 });

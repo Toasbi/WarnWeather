@@ -104,7 +104,9 @@ test('redactForLog masks the plugins\' Updates: which other apps\' plugins the s
   assert.equal(blob.pluginValueEvery, every, 'the real blob keeps the Updates');
 });
 
-test('redactForLog masks the calendar the Next event slots show: the name the user gave it', () => {
+// 3.5.0's test builds had a Next event slot, gone before the release, whose Calendars row stored the
+// name of one of the user's calendars: a test build's settings keep it until their next Save.
+test('redactForLog masks the calendar a test build\'s Next event slots showed: the name the user gave it', () => {
   const claySettings = loadClaySettings();
   const blob = { nextEventCalendars: 'Therapy', nextEventWindow: 'today', statusTopMid: 'nextEvent' };
   assert.deepEqual(claySettings.redactForLog(blob), { nextEventCalendars: '<set>', nextEventWindow: 'today',

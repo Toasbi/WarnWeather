@@ -655,12 +655,12 @@ test('the page: an app slot\'s warning opens the slot\'s own dialog, its card at
   assert.equal(gone.p.modal.innerHTML.indexOf('warn-in'), -1, 'the dialog says where to get it, on its own');
 });
 
-test('the page: a Next event slot whose Calendar is refused names the Calendar, its dot on the slot\'s tab', () => {
-  const app = appSlots.appOf('nextEvent');
-  const built = appSlots.build(app, appSlots.startChoice(app));
-  const keys = catalog.pluginValueKeys('statusTopMid');
-  const event = { provider: 'dwd', statusTopMid: 'nextEvent', [keys.text]: built.text,
-    [keys.values]: pluginSlots.formatValues(built.values) };
+/** The next event's name, of the Pebble app's own Calendar, as a Plugin value slot keeps it. */
+const NEXT_EVENT_NAME = '00000000-0000-0000-0001-000000000004!calendar/event/name!1!!!Calendar/Name';
+
+test('the page: a slot whose Calendar is refused names the Calendar, its dot on the slot\'s tab', () => {
+  const event = { provider: 'dwd', statusTopMid: 'pluginValue',
+    [catalog.pluginValueKeys('statusTopMid').values]: NEXT_EVENT_NAME };
   const refused = { id: 'pluginRefused:statusTopMid:0', kind: 'pluginRefused', since: at(8, 10), slot: 'statusTopMid',
     value: 0 };
   const { p, icon, list } = page([refused], event);
@@ -668,16 +668,13 @@ test('the page: a Next event slot whose Calendar is refused names the Calendar, 
     'the slot\'s tab');
   icon.onclick();
   inOrder(list().children[0].innerHTML, ['WarnWeather can’t read Calendar',
-    'The Watch bar’s Next event slot shows <b>--</b>. To allow it, tap <span class="warn-shield"']);
+    'The Watch bar’s middle slot shows <b>--</b>. To allow it, tap <span class="warn-shield"']);
 });
 
 test('the page: the Calendar countdown\'s warning that names a slot offers no Don\'t show again, and stays as the '
   + 'slot\'s refusal once the countdown is removed', () => {
-  const app = appSlots.appOf('nextEvent');
-  const built = appSlots.build(app, appSlots.startChoice(app));
-  const keys = catalog.pluginValueKeys('statusTopMid');
-  const cfg = { provider: 'dwd', statusTopMid: 'nextEvent', [keys.text]: built.text,
-    [keys.values]: pluginSlots.formatValues(built.values), [countdownSettings.LIST_KEY]: 'calendar' };
+  const cfg = { provider: 'dwd', statusTopMid: 'pluginValue',
+    [catalog.pluginValueKeys('statusTopMid').values]: NEXT_EVENT_NAME, [countdownSettings.LIST_KEY]: 'calendar' };
   const cal = { id: 'countdownPermission:calendar', kind: 'countdownPermission', since: NOW, countdown: 'calendar',
     state: 'denied', slots: ['statusTopMid'] };
   const { p, icon, list } = page([cal], cfg, { platform: 'emery', harness: { env: { plugins: true } },
@@ -685,12 +682,12 @@ test('the page: the Calendar countdown\'s warning that names a slot offers no Do
   const dot = () => /<button class="tab[^"]*" data-tab="watch"[^>]*>/.exec(p.tabs.innerHTML)[0];
   icon.onclick();
   inOrder(list().children[0].innerHTML, ['Calendar isn’t allowed',
-    'so it doesn’t show, and the Watch bar’s Next event slot shows <b>--</b>. You said no before.']);
+    'so it doesn’t show, and the Watch bar’s middle slot shows <b>--</b>. You said no before.']);
   assert.equal(list().children[0].innerHTML.indexOf('data-warn-do="h"'), -1, 'no Don\'t show again');
   p.S[countdownSettings.LIST_KEY] = '';
   p.clickTab('watch');
   inOrder(list().children[0].innerHTML, ['WarnWeather can’t read Calendar',
-    'The Watch bar’s Next event slot shows <b>--</b>. To allow it, tap <span class="warn-shield"']);
+    'The Watch bar’s middle slot shows <b>--</b>. To allow it, tap <span class="warn-shield"']);
   assert.equal(list().children[0].innerHTML.indexOf('data-warn-do="h"'), -1, 'still none');
   assert.ok(dot().indexOf('aria-label="Status bars (1 warning)"') !== -1, 'the dot on the slot\'s tab');
 });

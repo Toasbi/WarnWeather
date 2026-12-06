@@ -118,12 +118,10 @@ function readOf(source, list, permissions) {
  * the widest a Plugin value slot is (plugin-value-text.js bakeSlot): its slot text with the value
  * in each token of this source's, the values of its other sources as their lanes keep them
  * (laneValue), and its icon, which turns with a value that is on or off; an app slot what it draws
- * of them at the instant (app-slots.js drawnOf: the Next event picks its event by the time, so what
- * it shows changes as an event's time window opens, as it starts and ends, and at midnight, and the
- * Tide's next of either tide moves on to the other as one passes, each a change a tick's look owes
- * the watch). A value grown too old for a slot shows nothing
- * there (plugin-values.js shownFrom), and a moment prints its day once it is on another
- * (slot-text.js momentText). Never logged: it is another app's data.
+ * of them at the instant (app-slots.js drawnOf: the Tide's next of either tide moves on to the
+ * other as one passes, a change a tick's look owes the watch). A value grown too old for a slot
+ * shows nothing there (plugin-values.js shownFrom), and a moment prints its day once it is on
+ * another (slot-text.js momentText). Never logged: it is another app's data.
  * @param {?Object} value The value kept, or null.
  * @param {Array<{slotKey: string, source: Object}>} slots The slots that show its source
  *   (status-lines.js wantedPluginValues), in their order.

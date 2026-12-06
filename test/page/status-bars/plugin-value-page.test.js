@@ -1628,13 +1628,14 @@ test('Add value lists the complications, then the other plugins, then the apps w
   assert.deepEqual(page.addPlugins(onValues([PRICE]), BASALT, slotArgs), [
     ['Complications', PREFERENCES, Object.assign({ desc: 'The ones you set in the Pebble app' }, OPENS_ADD)],
     ['Plugins', '__hdr_plugins', { disabled: true, groupHeader: true }],
+    ['Calendar', OWN_CALENDAR, IN_GROUP(false)],
     ['music', MUSIC, IN_GROUP(false)],
     ['Phone', PHONE, IN_GROUP(false)],
     ['Stocks', STOCKS, Object.assign({ desc: 'Already in this slot' }, IN_GROUP(true))],
     ['With slots of their own', '__hdr_own', { disabled: true, groupHeader: true }],
-    ['Calendar', 'slot:' + OWN_CALENDAR, OWN_SLOT('Next event slot', catalog.editSheet('nextEvent', MID), false)],
     ['Muninn', 'slot:' + MUNINN, OWN_SLOT('Watch battery slot', 'threshBatteryPct', true)]],
-  'by name, in any case; a plugin\'s pick opens Add values, an app\'s its slot\'s dialog; no Quick setup');
+  'by name, in any case; a plugin\'s pick opens Add values, an app\'s its slot\'s dialog; no Quick setup; the '
+    + 'Calendar a plugin, with no slot of its own');
   userData(t, { plugins: WITH_WIFI.slice(0, 1).concat([{ uuid: STOCKS, name: 'Stocks', items: [{ category: 'finance',
     item: 'stock', multiple: true, properties: ['ticker'] }] }]) });
   assert.deepEqual(page.addPlugins(onValues([]), BASALT, slotArgs).map((o) => o[0]), ['Plugins', 'Phone', 'Stocks'],
@@ -1660,15 +1661,16 @@ test('the apps with slots of their own: each names its slot, and its countdown w
   const listed = (env) => page.addPlugins(onValues([]), env, slotArgs).filter((o) => !o[2].groupHeader)
     .map((o) => [o[0], o[2].desc || '', o[2].sheet]);
   assert.deepEqual(listed(EMERY), [
+    ['Calendar', '', ADD_SHEET],
     ['Music', 'What\'s playing on your phone', ADD_SHEET],
-    ['Calendar', 'Next event slot, and a countdown', catalog.editSheet('nextEvent', MID)],
     ['Google Home', 'Smart home slot', catalog.editSheet('smartHome', MID)],
     ['Hue', 'Smart home slot', catalog.editSheet('smartHome', MID)],
     ['Netatmo Weather', 'Weather station slot', catalog.editSheet('station', MID)],
     ['Phone', 'Phone battery slot', catalog.editSheet('phoneBattery', MID)],
     ['Stocks', 'Stock slot', catalog.editSheet('stock', MID)],
     ['Tide', 'Tide slot, and a countdown', catalog.editSheet('tide', MID)]],
-  'the Pebble app\'s Music says what it offers; the Phone leads to its slot where the phone reports its charge');
+  'the Pebble app\'s Music says what it offers, and its Calendar is a plugin; the Phone leads to its slot where the '
+    + 'phone reports its charge');
   assert.deepEqual(listed(BASALT).filter((o) => o[0] === 'Tide' || o[0] === 'Phone').map((o) => o.slice(0, 2)),
     [['Phone', ''], ['Tide', 'Tide slot']], 'no countdowns on the watch, and no Phone battery: the Phone a plugin');
 });
@@ -1681,8 +1683,9 @@ test('an app picked in Add value\'s list turns the slot into its own, and the Pl
   assert.deepEqual([S[MID], S.statusTopLeft, S[ADD_PLUGIN]], ['battery', 'empty', ''],
     'the Watch battery moves to it, as the slot\'s own list moves it');
   assert.equal(pluginSlots.slotOf(S, MID).values.length, 1, 'its values are left for × to put back');
-  const calendar = openAdd(onValues([PRICE]), 'slot:' + OWN_CALENDAR);
-  assert.deepEqual([calendar[MID], calendar[ADD_PLUGIN]], ['nextEvent', '']);
+  const calendar = openAdd(onValues([PRICE]), OWN_CALENDAR);
+  assert.deepEqual([calendar[MID], calendar[ADD_PLUGIN]], ['pluginValue', OWN_CALENDAR],
+    'the Calendar, which has no slot of its own: Add values, as for any plugin');
   const kept = openAdd(onValues([PRICE]), 'slot:' + PHONE);
   assert.deepEqual([kept[MID], kept[ADD_PLUGIN]], ['pluginValue', ''], 'one whose slot this slot can\'t show: nothing');
   const plain = openAdd(onValues([PRICE]), STOCKS);
@@ -1701,10 +1704,9 @@ test('the plugin list rises over the slot\'s dialog with its lead and search, no
       + 'listed last: select one to use its slot here instead.</div>',
     'data-select-search="' + ADD_PLUGIN + '"', 'data-ssel-list="' + ADD_PLUGIN + '"',
     'data-select-pick="' + PREFERENCES + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="' + ADD_SHEET + '"',
-    '<span>Plugins</span>', '>Stocks<', '<span>With slots of their own</span>',
-    'data-select-pick="slot:' + OWN_CALENDAR + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="'
-      + catalog.editSheet('nextEvent', MID) + '" data-select-replace="' + catalog.editSheet('pluginValue', MID) + '"',
-    '>Calendar<', 'Next event slot']);
+    '<span>Plugins</span>', '>Calendar<', '>Stocks<', '<span>With slots of their own</span>',
+    'data-select-pick="slot:' + MUNINN + '" data-k="' + ADD_PLUGIN + '" data-select-sheet="threshBatteryPct" '
+      + 'data-select-replace="' + catalog.editSheet('pluginValue', MID) + '"', '>Muninn<', 'Watch battery slot']);
   assert.equal(html.indexOf('ssel-opt on'), -1, 'nothing ticked');
   assert.equal(S[ADD_PLUGIN], '', 'and nothing picked by the drawing');
 });

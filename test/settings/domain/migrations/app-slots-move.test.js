@@ -2,8 +2,9 @@
 // 3.5.0 gave the apps WarnWeather supports slots of their own (status-bars/domain/app-slots.js).
 // On the update, a Plugin value slot whose values all come from one of those apps moves to the app's
 // slot (migrations/status-slots.js moveAppValuesIntoAppSlots, the owner's Q4), keeping its values,
-// text, Look and icon; a slot of mixed values, a weather plugin's, a complication's, or one the app's
-// slot can't show stays a Plugin value slot.
+// text, Look and icon; a slot of mixed values, a weather plugin's, a complication's, the Calendar's
+// (which has no slot of its own: the owner, 6 Dec), or one the app's slot can't show stays a Plugin
+// value slot.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const statusSlots = require('../../../../src/pkjs/settings/domain/migrations/status-slots.js');
@@ -16,7 +17,7 @@ const { PREFERENCES } = require('../../../../src/pkjs/status-bars/domain/plugin-
 const { NETATMO } = require('../../../../src/pkjs/status-bars/domain/station.js');
 const { TIDE } = require('../../../../src/pkjs/status-bars/domain/tide.js');
 const { HUE, GOOGLE_HOME } = require('../../../../src/pkjs/status-bars/domain/smart-home.js');
-const { CALENDAR } = require('../../../../src/pkjs/status-bars/domain/next-event.js');
+const CALENDAR = require('../../../../src/pkjs/alerts/domain/countdown-plugins.js').OWN_CALENDAR;
 
 const move = statusSlots.moveAppValuesIntoAppSlots;
 const STOCKS = appSlots.STOCKS;
@@ -91,25 +92,13 @@ test('a Tide slot that moves reads Tide as the Tide slot does, so the Updates Ti
   assert.deepEqual([stays[SLOT], stays.pluginValueEvery], ['pluginValue', TIDE + '=15'], 'no move, no change');
 });
 
-test('a calendar slot moves to the Next event where it shows the next event, which it then shows as it did', () => {
-  let blob = holding([CALENDAR + '!calendar/event/name!1', CALENDAR + '!calendar/event/starts_at!1!hm']);
-  move(blob);
-  assert.deepEqual([blob[SLOT], blob.nextEventWindow, blob.nextEventAllDay], ['nextEvent', 'any', 'show'],
-    'the first event however far off, all day or not, as the Plugin value slot showed it');
-  assert.equal(blob[KEYS_OF.own], true, 'its words its own, though they read as the Name and start time choice');
-  assert.deepEqual([appSlots.choiceOf(appSlots.APPS.nextEvent, appSlots.slotOf(blob, SLOT)).show,
-    appSlots.slotOf(blob, SLOT).own], ['nameStart', true]);
-  blob = holding([CALENDAR + '!calendar/event/name!1'], { nextEventWindow: '60', nextEventAllDay: 'skip' });
-  move(blob);
-  assert.deepEqual([blob[SLOT], blob.nextEventWindow, blob.nextEventAllDay], ['nextEvent', '60', 'skip'],
-    'the rows set stay');
-  [holding([CALENDAR + '!calendar/event/name!2']), holding([CALENDAR + '!calendar/event/name!=e-7=Dentist']),
-    holding([CALENDAR + '!calendar/event/location!1']),
-    holding([CALENDAR + '!calendar/event/name!1', CALENDAR + '!calendar/event/location!1'])].forEach((stored) => {
-    const kept = Object.assign({}, stored);
-    assert.deepEqual(move(stored), { changed: false, send: false },
-      'the event after next, one exact event, or a property the Next event doesn\'t read: ' + stored[KEYS_OF.values]);
-    assert.deepEqual(stored, kept);
+test('a calendar slot stays a Plugin value slot, as it was: the Calendar has no slot of its own', () => {
+  [holding([CALENDAR + '!calendar/event/name!1', CALENDAR + '!calendar/event/starts_at!1!hm']),
+    holding([CALENDAR + '!calendar/event/name!1']),
+    holding([CALENDAR + '!calendar/event/name!2'])].forEach((stored) => {
+    const blob = Object.assign({}, stored);
+    assert.deepEqual(move(blob), { changed: false, send: false }, stored[KEYS_OF.values]);
+    assert.deepEqual(blob, stored, 'its values, text, Look and icon, and nothing added');
   });
 });
 
@@ -161,4 +150,14 @@ test('an install from before 3.5.0 whose Plugin value slot showed a share price 
   assert.equal(blob.statusTopLeft, 'stock');
   assert.deepEqual(statusLines.wantedPluginValues(blob, { platform: 'basalt' }).map((slot) => [slot.slotKey,
     slot.source.key, slot.every]), [['statusTopLeft', STOCKS + '/finance/stock/price', '30']]);
+});
+
+test('an install from before 3.5.0 whose Plugin value slot showed the next event still does, in that slot', () => {
+  const blob = { statusTopLeft: 'pluginValue', pluginValuePlugin: CALENDAR, pluginValueId: 'calendar/event/name' };
+  const from = registry.findIndex((entry) => entry.key === KEYS.PLUGIN_VALUE_SLOTS_MIGRATION_KEY);
+  registry.slice(from).forEach((entry) => entry.run(blob, {}));
+  assert.equal(blob.statusTopLeft, 'pluginValue');
+  assert.deepEqual(statusLines.wantedPluginValues(blob, { platform: 'basalt' }).map((slot) => [slot.slotKey,
+    slot.source.key, slot.every]), [['statusTopLeft', CALENDAR + '/calendar/event/name', undefined]],
+  'the Pebble app\'s Calendar, read live: no Updates');
 });

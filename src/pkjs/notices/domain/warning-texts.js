@@ -20,14 +20,14 @@
 // no longer holds leaves the page's list at once; the phone drops it at its next open.
 //
 // A slot's warning is of the slot as the page has it: the Plugin value's, or an app slot's
-// (status-bars/domain/app-slots.js: the Stock, the Tide, the Weather station, the Smart home, the
-// Next event, whose Pebble app's own Calendar can only be refused), which it names as the slot
-// list does ("The Watch bar’s Stock slot"), with its app's name for the plugin's, and whose own
-// dialog it opens. It is of a plugin (gone, refused) or of an entry (gone), whichever of the
-// slot's values read it (aboutOf): an app slot's Show choice writes two values of one stock, and
-// the warning holds while any value reads it. A slot's refusal that a countdown's permission
-// warning is about already is said there, once (warnings.js foldRefusals: slotsToo), with no
-// Don't show again, and as the slots' own once the countdown is off (slotsRefused).
+// (status-bars/domain/app-slots.js: the Stock, the Tide, the Weather station, the Smart home),
+// which it names as the slot list does ("The Watch bar’s Stock slot"), with its app's name for the
+// plugin's, and whose own dialog it opens. It is of a plugin (gone, refused; the Pebble app's own
+// Calendar can only be refused) or of an entry (gone), whichever of the slot's values read it
+// (aboutOf): an app slot's Show choice writes two values of one stock, and the warning holds while
+// any value reads it. A slot's refusal that a countdown's permission warning is about already is
+// said there, once (warnings.js foldRefusals: slotsToo), with no Don't show again, and as the
+// slots' own once the countdown is off (slotsRefused).
 //
 // Dual-context: a CommonJS module on the phone (warnings.js reads the kinds, the ids and the
 // acks) and in the tests, a plain concatenated <script> in the settings page
@@ -380,7 +380,7 @@
     /**
      * @param {?Object} S Settings. @param {Array<{slot: string}>} held foldedSlots'.
      * @returns {string} Where they are, as a sentence goes on, and that they show --: 'the Watch
-     *   bar’s Next event slot shows <b>--</b>'; '' for none.
+     *   bar’s middle slot shows <b>--</b>'; '' for none.
      */
     function showDashes(S, held) {
         var places = held.map(function (one) { return 'the' + placeOf(S, one.slot).slice(3); });
@@ -393,7 +393,7 @@
     /**
      * @param {Object} w A countdown's permission warning. @param {?Object} S Settings.
      * @param {string} plugin The countdown's plugin's uuid.
-     * @returns {string} ', and the Watch bar’s Next event slot shows <b>--</b>' for the slots it
+     * @returns {string} ', and the Watch bar’s middle slot shows <b>--</b>' for the slots it
      *   speaks for too (foldedSlots); '' for none.
      */
     function slotsToo(w, S, plugin) {

@@ -215,12 +215,16 @@ test('a retired tip\'s id never comes back: the installs that saw it keep it in 
   featureTips.RETIRED_IDS.forEach((id) => assert.equal(featureTips.allIds().indexOf(id), -1, id));
 });
 
-test('the apps tip names the page\'s own words: each app slot, the Plugin value, the Edit button, and Add value', () => {
+test('the apps tip names the page\'s own words: each app slot and no other, the Plugin value, the Edit button, and '
+  + 'Add value', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'pluginValueSlots');
   const { APPS } = require('../../../src/pkjs/status-bars/domain/app-slots.js');
   Object.keys(APPS).forEach((code) => {
     assert.ok(tip.html.indexOf(catalog.byCode(code).label) !== -1, code + ' by its name in the slot lists: ' + tip.html);
   });
+  assert.deepEqual(/for your apps: ([^.]+)\./.exec(tip.html)[1].split(/, (?:and )?/).sort(),
+    Object.keys(APPS).map((code) => catalog.byCode(code).label).sort(),
+    'the slots it lists are the app slots, every one and no other (the Next event went before 3.5.0)');
   assert.ok(tip.html.indexOf('For any other app, set a slot to ' + catalog.byCode('pluginValue').label
     + ', tap Edit, and then tap ' + addLabel() + '.') !== -1, tip.html);
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');

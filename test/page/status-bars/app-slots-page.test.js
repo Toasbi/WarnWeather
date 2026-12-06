@@ -276,204 +276,6 @@ test('the bars\' pictures print the Stock slot as the watch does: its values rea
   assert.equal(edge(S, catalog.CAPS.MID_TEXT_MAX), '--', 'none read: what the watch shows without one');
 });
 
-// --- the Next event slot (next-event.js): the Calendar, built into the Pebble app ------------------
-
-const CALENDAR = require('../../../src/pkjs/status-bars/domain/next-event.js').CALENDAR;
-/** Midday on the phone's calendar: the Next event's times are the phone's. */
-const NOON = new Date(2026, 11, 5, 12, 0).getTime();
-/**
- * One of the Calendar's events as the page's read brings it (plugin-value-page-read.js answerOf).
- * @param {string} name Its name. @param {number} start When it starts. @param {number} end When it ends.
- * @param {string} calendar Its calendar's name.
- * @returns {Object} The instance.
- */
-const calendarEvent = (name, start, end, calendar) => ({ id: name, name: '', values: { name: reading({ short: name }),
-  starts_at: reading({ short: 'x', time: start }), ends_at: reading({ short: 'y', time: end }),
-  all_day: reading({ state: false }), calendar: reading({ short: calendar }) } });
-/** The page's read of the Calendar: the dentist in 30 minutes, a review tomorrow. */
-const EVENTS_READ = { at: NOON, instances: [calendarEvent('Dentist', NOON + 30 * MIN, NOON + 90 * MIN, 'Home'),
-  calendarEvent('Review', NOON + 26 * 60 * MIN, NOON + 27 * 60 * MIN, 'Work')] };
-
-/**
- * Settings with the Next event slot in SLOT, hydrated and settled as the page holds them.
- * @param {Object} [over] Settings over the slot's.
- * @returns {Object} The settings.
- */
-function eventSettings(over) {
-  const S = PConf.engine.hydrate(schema, Object.assign({ [SLOT]: 'nextEvent' }, over), BASALT);
-  page.settle({ S });
-  return S;
-}
-
-/**
- * The Next event slot's dialog as the engine draws it open.
- * @param {Object} S Settings. @param {string} [slotKey] The slot.
- * @returns {string} The dialog's HTML.
- */
-function eventDialog(S, slotKey = SLOT) {
-  return PConf.engine.renderEditModal(schema, { S, ENV: BASALT, USERDATA: {}, openColor: null, openSelect: null,
-    openEdit: catalog.editSheet('nextEvent', slotKey), selectQuery: '', collapsed: {},
-    evalCtx: Object.assign({}, S, { env: BASALT }) });
-}
-
-test('the Next event slot\'s dialog: each choice with the coming event, then Time window, While it\'s on, Calendars and All-day events', async (t) => {
-  t.mock.method(Date, 'now', () => NOON);
-  userData(t, { plugins: LISTED });
-  const asked = phoneLine(t, () => EVENTS_READ);
-  const S = eventSettings();
-  assert.deepEqual([S[KEYS.text], S[KEYS.look], S[KEYS.icon]], ['{1} {2}', 'both', 'calendar'],
-    'its start: the name and the time until it starts, with the Calendar icon');
-  assert.equal(page.missingWhen(S, BASALT, { slotKey: SLOT }), false,
-    'the Calendar is built into the Pebble app: never missing, though the phone does not list it');
-  inOrder(eventDialog(S), ['<div class="lbl">Show</div>', 'Each choice as your watch shows it, once Calendar is read.',
-    '>Name and time left<', 'Your phone reads Calendar, usually within a few seconds.']);
-  await answered();
-  assert.deepEqual(asked, [{ type: 'pluginRead', plugin: CALENDAR, category: 'calendar', item: 'event' }],
-    'the Calendar\'s events read as the card first drew');
-  const html = eventDialog(S);
-  inOrder(html, ['data-k="' + KEYS.look + '" data-v="both">Icon + text<', 'data-select="' + KEYS.icon + '"',
-    '<span>Calendar</span>', '<span class="ttl">Next event</span>',
-    '<div class="lbl">Show</div><div class="hint">Each choice as your watch shows it. A long name is cut, so the time '
-      + 'stays whole as it counts down.</div>',
-    'aria-pressed="true">Dentist 30&#39;<', 'aria-pressed="false">Dentist 12:30<', 'aria-pressed="false">30&#39;<',
-    'aria-pressed="false">Dentist<',
-    '<div class="lbl">Time window</div>', '<span>Today</span>',
-    'Events that start later than this don\'t show, and the slot stays empty until one does.',
-    '<div class="lbl">While it&#39;s on</div>', '<span>Time left</span>',
-    'Time left shows <b>Dentist 12\' left</b>. Next event skips to the one after it.',
-    '<div class="lbl">Calendars</div>', 'To show only one calendar\'s events, select it.', '<span>All</span>',
-    '<div class="lbl">All-day events</div>', 'class="on" data-k="' + SLOT + 'NextEventAllDay" data-v="skip">Skip<',
-    'data-v="show">Show<', 'Select Show to fill the slot with an all-day event\'s name on its day']);
-  assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold all values');
-  assert.equal(html.indexOf('AppSlotUpdates'), -1, 'no Updates: the Pebble app pushes its events');
-  assert.equal(html.indexOf('appSlotPickBy'), -1, 'no Select by: the event is the slot\'s pick');
-  assert.equal(html.indexOf('data-action="appSlotRead"'), -1, 'no read line while the read went well');
-  assert.equal(html.indexOf('Review'), -1, 'the chips show the coming event');
-});
-
-test('a Next event slot moved from a Plugin value slot keeps the mark of its own words through a save, until its dialog '
-  + 'writes others', () => {
-  const S = eventSettings({ [KEYS.text]: '{1}', [KEYS.values]: CALENDAR + '!calendar/event/name!1', [KEYS.own]: true });
-  const saved = (state) => PConf.engine.serialize(schema, state, BASALT);
-  assert.equal(saved(S)[KEYS.own], true, 'a save keeps it');
-  assert.deepEqual([appSlots.slotOf(S, SLOT).own, appSlots.choiceOf(appSlots.APPS.nextEvent, appSlots.slotOf(S, SLOT))
-    .show], [true, 'name'], 'its words read as the Name choice');
-  assert.equal(page.showPicked(SLOT + '/name', S), true);
-  assert.equal(KEYS.own in saved(S), false, 'Name picked: the dialog\'s words now');
-  assert.equal(appSlots.slotOf(S, SLOT).own, undefined);
-  const elsewhere = eventSettings({ [KEYS.values]: STOCKS + '!finance/stock/price!1', [KEYS.own]: true });
-  assert.deepEqual([elsewhere[KEYS.text], KEYS.own in saved(elsewhere)], ['{1} {2}', false],
-    'values of another app: the slot takes the Next event\'s start, which is no slot\'s own words');
-  assert.equal(KEYS.own in saved(eventSettings()), false, 'a slot that never moved has none');
-});
-
-test('the Next event\'s rows: one setting for every Next event slot, which each slot\'s rows show', () => {
-  const S = eventSettings({ statusTopLeft: 'nextEvent' });
-  const row = (part) => ({ slotKey: SLOT, part });
-  assert.deepEqual([S[SLOT + 'NextEventWindow'], S[SLOT + 'NextEventWhileOn'], S[SLOT + 'NextEventCalendars'],
-    S[SLOT + 'NextEventAllDay']], ['today', 'left', '', 'skip'], 'where none is set: Today, Time left, All, Skip');
-  page.eventPicked(S, 'today', '60', BASALT, SLOT + 'NextEventWindow', row('window'));
-  page.eventPicked(S, 'skip', 'show', BASALT, SLOT + 'NextEventAllDay', row('allDay'));
-  page.eventPicked(S, '', 'Work', BASALT, SLOT + 'NextEventCalendars', row('calendars'));
-  page.eventPicked(S, 'left', 'next', BASALT, SLOT + 'NextEventWhileOn', row('whileOn'));
-  assert.deepEqual([S.nextEventWindow, S.nextEventAllDay, S.nextEventCalendars, S.nextEventWhileOn],
-    ['60', 'show', 'Work', 'next']);
-  page.eventPicked(S, 'x', 'y', BASALT, SLOT + 'Nope', row('nope'));
-  assert.equal(S.nope, undefined, 'a row it does not know sets nothing');
-  page.settle({ S });
-  assert.deepEqual([S.statusTopLeftNextEventWindow, S.statusTopLeftNextEventAllDay, S.statusTopLeftNextEventCalendars,
-    S.statusTopLeftNextEventWhileOn], ['60', 'show', 'Work', 'next'], 'the other slot\'s rows show it too');
-  const blob = PConf.engine.serialize(schema, S, BASALT);
-  assert.deepEqual([blob.nextEventWindow, blob.nextEventAllDay, blob.nextEventCalendars, blob.nextEventWhileOn],
-    ['60', 'show', 'Work', 'next'], 'the settings keep it');
-  assert.equal(Object.keys(blob).filter((key) => /NextEvent/.test(key)).length, 0, 'no slot keeps a row of its own');
-  assert.equal('nextEventWindow' in PConf.engine.serialize(schema, eventSettings(), BASALT), false,
-    'none stored at its start');
-  assert.deepEqual(page.eventOptions(S, BASALT, row('window')).map((o) => o[0]), ['30 minutes', '1 hour', '2 hours',
-    '3 hours', '6 hours', '12 hours', 'Today', '24 hours', '2 days', '1 week', 'Any time']);
-  assert.deepEqual(page.eventOptions(S, BASALT, row('window')).map((o) => o[1]), require(
-    '../../../src/pkjs/status-bars/domain/next-event.js').WINDOWS, 'each a choice the slot reads');
-  assert.deepEqual(page.eventOptions(S, BASALT, row('whileOn')), [['Time left', 'left'], ['End time', 'end'],
-    ['Next event', 'next']]);
-  assert.deepEqual(page.eventOptions(S, BASALT, row('allDay')), [['Skip', 'skip'], ['Show', 'show']]);
-  assert.deepEqual(page.eventOptions(S, BASALT, row('nope')), []);
-  assert.equal(page.eventHint(S, BASALT, row('nope')), null);
-});
-
-test('Calendars lists All, then the calendars the events come from, and the one picked where they don\'t name it', async (t) => {
-  t.mock.method(Date, 'now', () => NOON);
-  userData(t, {});
-  phoneLine(t, () => EVENTS_READ);
-  const S = eventSettings();
-  const calendars = () => page.eventOptions(S, BASALT, { slotKey: SLOT, part: 'calendars' });
-  assert.deepEqual(calendars(), [['All', '']], 'before the read');
-  eventDialog(S);
-  await answered();
-  assert.deepEqual(calendars(), [['All', ''], ['Home', 'Home'], ['Work', 'Work']]);
-  S.nextEventCalendars = 'Gym';
-  assert.deepEqual(calendars(), [['All', ''], ['Home', 'Home'], ['Work', 'Work'], ['Gym', 'Gym']]);
-  page.settle({ S });
-  assert.ok(eventDialog(S).indexOf('aria-label="Show"') !== -1);
-  assert.equal(page.eventOptions(S, BASALT, { slotKey: SLOT, part: 'calendars' }).length, 4);
-});
-
-test('the page reads the Calendar\'s first 30 events, as the slot does: a calendar whose event comes after 20 others shows', async (t) => {
-  t.mock.method(Date, 'now', () => NOON);
-  userData(t, {});
-  const shifts = Array.from({ length: 20 }, (_, i) => calendarEvent('Shift ' + i, NOON + (i + 1) * 10 * MIN,
-    NOON + (i + 2) * 10 * MIN, 'Work'));
-  const asked = phoneLine(t, () => ({ at: NOON, instances: shifts.concat([calendarEvent('Gym', NOON + 5 * 60 * MIN,
-    NOON + 6 * 60 * MIN, 'Home')]) }));
-  const S = eventSettings({ nextEventCalendars: 'Home' });
-  eventDialog(S);
-  await answered();
-  assert.equal(asked.length, 1);
-  assert.deepEqual(page.eventOptions(S, BASALT, { slotKey: SLOT, part: 'calendars' }),
-    [['All', ''], ['Work', 'Work'], ['Home', 'Home']], 'Home\'s event, the 21st, names it');
-  assert.ok(eventDialog(S).indexOf('Gym') !== -1, 'the chips show Home\'s next event');
-  const value = require('../../../src/pkjs/status-bars/domain/plugin-values.js').sourceOf({ plugin: CALENDAR,
-    id: 'calendar/event/name' });
-  assert.equal(pvPage.entriesOf(value).length, 16, 'a Plugin value slot of the same item: its 16 places still');
-});
-
-test('the Next event\'s card when the Calendar can\'t be read, and when no event is coming up', async (t) => {
-  t.mock.method(Date, 'now', () => NOON);
-  userData(t, { plugins: LISTED });
-  let answer = { error: 'PERMISSION_DENIED' };
-  phoneLine(t, () => answer);
-  const S = eventSettings();
-  eventDialog(S);
-  await answered();
-  inOrder(eventDialog(S), ['<span class="ttl">Next event</span>',
-    'WarnWeather doesn&#39;t have permission to read Calendar. If your phone asks for permission, allow it, and then '
-      + 'tap Refresh.', 'data-action="appSlotRead" data-action-arg="' + SLOT + '">Refresh',
-    'Each choice as your watch shows it, once Calendar is read.', '>Name and time left<']);
-  answer = { at: NOON, instances: [] };
-  assert.equal(page.readAgain(SLOT, S), true, 'Refresh reads the Calendar again');
-  await answered();
-  const html = eventDialog(S);
-  inOrder(html, ['<div class="lbl">Show</div>', 'Each choice as your watch shows it, once an event is coming up.',
-    '>Name and time left<', '>Name and start time<', '>Time left<', '>Name<']);
-  assert.equal(html.indexOf('data-action="appSlotRead"'), -1);
-});
-
-test('the bars\' pictures print the Next event slot as the watch does, from the events the phone read last', (t) => {
-  t.mock.method(Date, 'now', () => NOON);
-  const LIST = CALENDAR + '*/calendar/event/name';
-  const kept = { [LIST]: { source: LIST, reading: Object.assign(reading({}), { list: EVENTS_READ.instances.map((one) =>
-    ({ id: one.id, values: one.values })) }), at: NOON - 5 * MIN, validUntil: null } };
-  userData(t, { pluginValues: kept });
-  const edge = (state) => sample('nextEvent', state, { cap: catalog.CAPS.MID_TEXT_MAX, env: BASALT, slotKey: SLOT });
-  assert.equal(edge(eventSettings()), 'Dentist 30\'');
-  assert.equal(edge(eventSettings({ nextEventWindow: '30' })), 'Dentist 30\'', 'in its 30 minutes');
-  assert.equal(edge(eventSettings({ nextEventCalendars: 'Work' })), '', 'Today: tomorrow\'s review is not in it');
-  assert.equal(edge(eventSettings({ nextEventCalendars: 'Work', nextEventWindow: '1440' })), '',
-    '26 hours off: not in 24 hours');
-  assert.equal(edge(eventSettings({ nextEventCalendars: 'Work', nextEventWindow: '2880' })), 'Review 1d', 'in 2 days');
-  global.INJECTED_USERDATA = {};
-  assert.equal(edge(eventSettings()), '--', 'none read: what the watch shows without one');
-});
-
 // --- the Tide slot (tide.js): Next, then Show ----------------------------------------------------
 
 const TIDE = require('../../../src/pkjs/status-bars/domain/tide.js').TIDE;
@@ -565,6 +367,27 @@ test('the Tide slot\'s dialog without Tide on the phone: where to get it', (t) =
     + 'the Pebble app, then open these settings again.') !== -1);
   ['<div class="lbl">Next</div>', '<div class="lbl">Show</div>', 'More options']
     .forEach((part) => assert.equal(html.indexOf(part), -1, part + ': gone'));
+});
+
+test('the Tide slot\'s card when Tide can\'t be read: why, with Refresh, which reads it again', async (t) => {
+  t.mock.method(Date, 'now', () => HALF_TWO);
+  userData(t, { plugins: WITH_TIDE });
+  let answer = { error: 'PERMISSION_DENIED' };
+  const asked = phoneLine(t, () => answer);
+  const S = tideSettings();
+  tideDialog(S);
+  await answered();
+  inOrder(tideDialog(S), ['<span class="ttl">Tide</span>',
+    'WarnWeather doesn&#39;t have permission to read Tide. If your phone asks for permission, allow it, and then '
+      + 'tap Refresh.', 'data-action="appSlotRead" data-action-arg="' + SLOT + '">Refresh',
+    'Each choice as your watch shows it, once Tide is read.', '>Tide and time left<']);
+  answer = TIDES_READ;
+  assert.equal(page.readAgain(SLOT, S), true, 'Refresh reads Tide again');
+  await answered();
+  assert.equal(asked.length, 2);
+  const html = tideDialog(S);
+  assert.ok(html.indexOf('aria-pressed="true">High 2h12&#39;<') !== -1, 'the chips show the tide read');
+  assert.equal(html.indexOf('data-action="appSlotRead"'), -1, 'no read line once the read went well');
 });
 
 // --- the Weather station slot (station.js): Reading, then Show and Decimals -----------------------

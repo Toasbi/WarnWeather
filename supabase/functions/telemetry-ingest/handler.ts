@@ -233,13 +233,6 @@ const settingsSchema = z
     pluginValueValues: z.number().int().min(0).max(84).optional(),
     pluginValuePlugins: z.number().int().min(0).max(84).optional(),
     pluginValueFormats: z.string().optional(),
-    // The Next event slots' Time window ('30', '60', '120', '180', '360', '720', 'today', '1440',
-    // '2880', '10080' or 'any') and All-day events ('skip' or 'show'), comma separated ('today,skip'),
-    // sent only while a bar the watch is sent shows the slot: the app's own codes, never a calendar
-    // or an event. Absent on aplite. z.string() per threshPhoneBatteryBoldMode's rule above, so a
-    // window added later passes.
-    // DEPLOY-ORDERING: ship this function before the app release that sends it.
-    nextEvent: z.string().optional(),
     // The countdown alerts the watch is sent (3.5.0, src/pkjs/alerts/domain/countdown-settings.js):
     // how many are on with a slot ticked (one of each kind at most: 11, and 12 passes so Calendar
     // Enhanced can come back without a deploy), whether the Calendar countdown is one (the Pebble

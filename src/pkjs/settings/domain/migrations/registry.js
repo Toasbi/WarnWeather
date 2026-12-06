@@ -166,17 +166,18 @@ module.exports = [
       run: statusSlots.movePluginValueOntoValues },
     // 3.5.0 too: a Plugin value slot whose values all come from one app WarnWeather gives a slot of
     // its own moves to that slot (the owner's Q4), keeping what it showed: its values, text, Look
-    // and icon, read as often; a calendar slot moves only where it shows the next event, and shows
-    // every event it showed (Time window Any time and All-day events Show where none is set), in its
-    // own words while one is on. Tide's Updates goes: the Tide slot reads Tide every 6 hours, which
-    // no row sets. After the move onto values above, whose values it reads. Asks for no send: an app
-    // slot bakes as the Plugin value slot did. Reset-safe: the blob a reset seeds holds no Plugin
-    // value slot, and one the page saves before the next boot is the user's pick.
+    // and icon, read as often. A calendar slot stays: the Calendar has no slot of its own. Tide's
+    // Updates goes: the Tide slot reads Tide every 6 hours, which no row sets. After the move onto
+    // values above, whose values it reads. Asks for no send: an app slot bakes as the Plugin value
+    // slot did. Reset-safe: the blob a reset seeds holds no Plugin value slot, and one the page
+    // saves before the next boot is the user's pick.
     { key: KEYS.APP_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
       run: statusSlots.moveAppValuesIntoAppSlots },
-    // 3.5.0 too: a slot that holds the Chance of precipitation or the Cloud cover, which the
-    // release's test builds offered, is Empty. Asks for no send: the next bake packs it Empty.
-    // Reset-safe: the blob a reset seeds holds neither, and the page no longer offers them.
+    // 3.5.0 too: a slot that holds the Chance of precipitation, the Cloud cover or the Next event,
+    // which the release's test builds offered, is Empty. Asks for no send: the next bake packs it
+    // Empty. Reset-safe: the blob a reset seeds holds none of them, and the page no longer offers
+    // them. A test build that ran it before the Next event went keeps that code, which the bake packs
+    // Empty all the same and the page replaces with the slot's default at the next Save.
     { key: KEYS.RETIRED_WEATHER_SLOTS_MIGRATION_KEY, markOn: 'now', markOnReset: true,
       run: statusSlots.emptyRetiredWeatherSlots },
     // 3.5.0 too: Bold is one setting. Bold values' All turns Bold all values on, anything else

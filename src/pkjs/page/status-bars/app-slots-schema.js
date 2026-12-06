@@ -4,17 +4,13 @@
 // so its dialog keeps the Plugin value's Look and Icon rows (plugin-value-schema.js cardItems), on
 // the same settings of the slot, first (canvas round 40). Then a card of the app's own: its rows and
 // a Show row whose chips are the slot as the watch writes it (app-slots-page.js appCard). Then, for
-// an app WarnWeather reads on a
-// schedule, its Updates, the app's plugin's (plugin-value-slots.js EVERY_KEY; a page-only row that
-// app-slots-page.js fills at every render). While the phone lists its plugins without the app's, the
-// app's card says where to get it, and the rest goes (when resolver 'appSlotMissing'). An app with
-// rows of its own has them after its card (ROWS: the Next event's Time window, While it's on,
-// Calendars and All-day events), each a page-only row of the slot whose change sets one setting for
-// every slot of the app, which a section never opened keeps (nextEventKeys). An app whose dialog
-// picks what the slot shows in two steps (app-slots.js APPS lead: the Tide's Next, the Weather
-// station's Reading, the Smart home's Show) has its lead row in its card, before Show: a page-only
-// row too, which writes the slot's text and values. An app read without an Updates card (APPS
-// updates false: the Tide) has none.
+// an app WarnWeather reads on a schedule, its Updates, the app's plugin's (plugin-value-slots.js
+// EVERY_KEY; a page-only row that app-slots-page.js fills at every render). While the phone lists its
+// plugins without the app's, the app's card says where to get it, and the rest goes (when resolver
+// 'appSlotMissing'). An app whose dialog picks what the slot shows in two steps (app-slots.js APPS
+// lead: the Tide's Next, the Weather station's Reading, the Smart home's Show) has its lead row in
+// its card, before Show: a page-only row, which writes the slot's text and values. An app read
+// without an Updates card (APPS updates false: the Tide) has none.
 //
 // One dialog for each app that each slot opens for itself (the engine's sheetArgs,
 // config-ui/lib/schema-walk.js), as the Plugin value's: '@' is the slot. Its words are the page's
@@ -24,7 +20,6 @@
 
 var catalog = require('../../status-bars/domain/status-line-catalog.js');
 var appSlots = require('../../status-bars/domain/app-slots.js');
-var nextEvent = require('../../status-bars/domain/next-event.js');
 var gates = require('../settings/schema-gates.js');
 var pluginValueSchema = require('./plugin-value-schema.js');
 
@@ -47,7 +42,6 @@ function appDialog(sheetOf, code) {
         [{type: 'subheader', text: item.label}],
         gates.alsoWhen(app.lead ? [leadRow(slot, app.lead)] : [], there),
         [{type: 'block', block: 'appSlotCard', blockArgs: slot}],
-        gates.alsoWhen(ROWS[code] ? ROWS[code]() : [], there),
         app.every && app.updates !== false ? gates.alsoWhen(updatesCard(slot, app.every), there) : []);
     var dialog = sheetOf(item.sheet, item.label, items, catalog.editSheet(code));
     dialog.sheetArgs = catalog.everySlotKey();
@@ -100,71 +94,12 @@ function updatesCard(slot, every) {
 }
 
 /**
- * The Next event's rows (next-event.js), after its card: Time window, While it's on, Calendars and
- * All-day events, each a page-only row of the slot ('@NextEventWindow': next-event.js PARTS) that
- * app-slots-page.js fills at every render and whose change sets the setting (next-event.js KEYS),
- * one for every Next event slot. Their lists and hints are the page's (nextEventOptions,
- * nextEventHint).
- * @returns {Object[]} Schema items.
- */
-function nextEventRows() {
-    /**
-     * @param {string} type The row's control. @param {string} part Its row (next-event.js KEYS).
-     * @param {string} label Its label. @param {Object} [more] Its other fields.
-     * @returns {Object} The row.
-     */
-    function row(type, part, label, more) {
-        var args = {slotKey: '@', part: part};
-        return Object.assign({
-            type: type,
-            uiOnly: true,
-            messageKey: '@' + nextEvent.PARTS[part],
-            label: label,
-            defaultValue: nextEvent.DEFAULTS[part],
-            optionsFrom: {resolver: 'nextEventOptions', args: args},
-            hintFrom: {resolver: 'nextEventHint', args: args},
-            onChange: 'nextEventPicked',
-            onChangeArgs: args
-        }, more || {});
-    }
-    return [
-        row('select', 'window', 'Time window',
-            {sheetLead: 'Select how long before an event starts the slot shows it.'}),
-        row('select', 'whileOn', 'While it\'s on'),
-        row('select', 'calendars', 'Calendars'),
-        // At the row's right end, as Look's are (canvas round 45).
-        row('segmented', 'allDay', 'All-day events')
-    ];
-}
-
-/** The rows of an app that has rows of its own, by its slot's item code. */
-var ROWS = { nextEvent: nextEventRows };
-
-/**
- * The Next event's settings, one for every Next event slot (next-event.js KEYS), which its rows set:
- * hidden keys of a section never opened, as the plugins' Updates are (plugin-value-schema.js
- * pluginValueEvery). None stores its start (sticky: false).
- * @returns {Object} Schema section (sheetOnly).
- */
-function nextEventKeys() {
-    return {
-        sheetOnly: true,
-        sheetId: 'nextEventKeys',
-        items: Object.keys(nextEvent.KEYS).map(function (part) {
-            return {type: 'hidden', messageKey: nextEvent.KEYS[part], defaultValue: nextEvent.DEFAULTS[part],
-                sticky: false};
-        })
-    };
-}
-
-/**
- * The app slots' dialogs, in the catalog's order, and the section that keeps the Next event's
- * settings (nextEventKeys).
+ * The app slots' dialogs, in the catalog's order.
  * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf.
  * @returns {Object[]} Schema sections (sheetOnly).
  */
 function dialogSections(sheetOf) {
-    return appSlots.codes().map(function (code) { return appDialog(sheetOf, code); }).concat([nextEventKeys()]);
+    return appSlots.codes().map(function (code) { return appDialog(sheetOf, code); });
 }
 
 module.exports = {

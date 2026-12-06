@@ -1,8 +1,9 @@
 'use strict';
 // 3.5.0's test builds offered the Chance of precipitation and the Cloud cover as slots, which went
-// before the release (the owner, 5 Dec: the radar tells the rain better). A slot that holds one is
-// Empty (migrations/status-slots.js emptyRetiredWeatherSlots), as the next bake packs it: without the
-// move the settings page would put the slot's default in its place at the next Save.
+// before the release (the owner, 5 Dec: the radar tells the rain better), and the Next event slot,
+// which went too (the owner, 6 Dec). A slot that holds one is Empty
+// (migrations/status-slots.js emptyRetiredWeatherSlots), as the next bake packs it: without the move
+// the settings page would put the slot's default in its place at the next Save.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const statusSlots = require('../../../../src/pkjs/settings/domain/migrations/status-slots.js');
@@ -11,16 +12,17 @@ const KEYS = require('../../../../src/pkjs/settings/domain/storage-keys.js');
 const catalog = require('../../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const statusLines = require('../../../../src/pkjs/status-bars/domain/status-lines.js');
 const { decodeLine } = require('../../../helpers/status-line-bytes.js');
+const CALENDAR = require('../../../../src/pkjs/alerts/domain/countdown-plugins.js').OWN_CALENDAR;
 
 const empty = statusSlots.emptyRetiredWeatherSlots;
 
 test.beforeEach((t) => { t.mock.method(console, 'log', () => {}); });
 
-test('a slot that holds the Chance of precipitation or the Cloud cover is Empty, in every bar', () => {
-  assert.deepEqual(statusSlots.RETIRED_SLOT_ITEMS, ['rainChance', 'cloud']);
+test('a slot that holds the Chance of precipitation, the Cloud cover or the Next event is Empty, in every bar', () => {
+  assert.deepEqual(statusSlots.RETIRED_SLOT_ITEMS, ['rainChance', 'cloud', 'nextEvent']);
   assert.equal(catalog.everySlotKey().length, 21, 'the four bars and bars 4 to 6');
   catalog.everySlotKey().forEach((key) => {
-    ['rainChance', 'cloud'].forEach((code) => {
+    ['rainChance', 'cloud', 'nextEvent'].forEach((code) => {
       const blob = { [key]: code };
       assert.deepEqual(empty(blob), { changed: true, send: false }, key + ' ' + code);
       assert.deepEqual(blob, { [key]: 'empty' }, key + ' ' + code);
@@ -55,6 +57,24 @@ test('the line bakes as it did: the watch already showed the slot empty', () => 
   assert.deepEqual(bake(after), bake(before));
   assert.deepEqual([decodeLine(bake(after))[0].kind, decodeLine(bake(after))[2].kind],
     [catalog.KINDS.EMPTY, catalog.KINDS.EMPTY]);
+});
+
+test('a slot that held the Next event reads nothing, bakes Empty as before, and keeps its values', () => {
+  const keys = catalog.pluginValueKeys('statusTopMid');
+  const stored = { statusTopLeft: 'date', statusTopMid: 'nextEvent', statusTopRight: 'week',
+    [keys.values]: CALENDAR + '!calendar/event/name!1~' + CALENDAR + '!calendar/event/starts_at!1!until',
+    [keys.text]: '{1} {2}', [keys.look]: 'both', [keys.icon]: 'calendar' };
+  const blob = Object.assign({}, stored);
+  assert.deepEqual(empty(blob), { changed: true, send: false });
+  assert.deepEqual(blob, Object.assign({}, stored, { statusTopMid: 'empty' }),
+    'its values, text, Look and icon stay, as any slot that holds another item keeps its Plugin value\'s');
+  const env = { platform: 'basalt', plugins: true };
+  assert.deepEqual([statusLines.wantedPluginValues(stored, env), statusLines.wantedPluginValues(blob, env)], [[], []],
+    'no read of the Calendar for it, before the move or after');
+  const bake = (settings) => statusLines.buildStatusLines({ CITY: 'Bonn', SUN_EVENTS: [1, 0, 0, 0, 0] }, settings,
+    env, new Date(2026, 11, 6, 12, 0, 0), {}).STATUS_LINE_3_UINT8;
+  assert.deepEqual(bake(blob), bake(stored));
+  assert.equal(decodeLine(bake(blob))[1].kind, catalog.KINDS.EMPTY);
 });
 
 test('the ledger runs it after the app slots\' move, marks it at once and counts it reset-safe', () => {

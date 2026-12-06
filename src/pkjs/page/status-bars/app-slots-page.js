@@ -17,17 +17,15 @@
 // A slot that holds an app with no values of it (just picked) takes the app's start (app-slots.js
 // startOf) at the next render, so its rows show what it shows (settle). Its Updates row, page-only,
 // shows the app's plugin's choice, one for every slot (plugin-value-slots.js EVERY_KEY), the app's
-// where none is set (app-slots.js everyDefault). So do the Next event's rows (Time window, While
-// it's on, Calendars, All-day events), each one setting for every Next event slot (next-event.js
-// KEYS). An app the Pebble app has built in (the Calendar) is always there; one that reads its
-// item's whole list is read whole (app-slots.js listSourceOf), and its chips show each choice with
-// the readings the app picks for them (app-slots.js APPS sample: the event still to start). An app
-// whose dialog picks what the slot shows in two steps (app-slots.js APPS lead: the Tide's Next) has
-// its lead row before Show, page-only: it shows the slot's choice (app-slots.js leadOf), or Custom
-// for values no choice reads, the Show row offers that choice's (showsIn), and a pick of it writes
-// the slot's text and values (leadPicked). Each chip is the slot as the watch draws it
-// (app-slots.js drawnOf: the Tide's next of either tide shows the one that comes first). A lead row
-// whose choices each make one Show choice (the Smart home's Show) has no Show chips after it.
+// where none is set (app-slots.js everyDefault). An app that reads its item's whole list is read
+// whole (app-slots.js listSourceOf), and its chips show each choice with the readings the app picks
+// for them (app-slots.js APPS sample). An app whose dialog picks what the slot shows in two steps
+// (app-slots.js APPS lead: the Tide's Next) has its lead row before Show, page-only: it shows the
+// slot's choice (app-slots.js leadOf), or Custom for values no choice reads, the Show row offers that
+// choice's (showsIn), and a pick of it writes the slot's text and values (leadPicked). Each chip is
+// the slot as the watch draws it (app-slots.js drawnOf: the Tide's next of either tide shows the one
+// that comes first). A lead row whose choices each make one Show choice (the Smart home's Show) has
+// no Show chips after it.
 //
 // An app of more than one plugin (the Smart home: Hue and Google Home) offers the lead choices of
 // the plugins the phone lists, a slot starting on the first of them (servedBy; a slot that started
@@ -54,7 +52,6 @@
     var pluginText = node ? require('../../status-bars/domain/plugin-value-text.js') : window.PluginValueText;
     var valueFormat = node ? require('../../status-bars/domain/value-format.js') : window.ValueFormat;
     var appSlots = node ? require('../../status-bars/domain/app-slots.js') : window.AppSlots;
-    var nextEvent = node ? require('../../status-bars/domain/next-event.js') : window.NextEvent;
     var knownValues = node ? require('../../status-bars/domain/known-values.js') : window.KnownValues;
     var valueCards = node ? require('./value-cards.js') : window.ValueCards;
     var pvPage = node ? require('./plugin-value-page.js') : window.PluginValuePage;
@@ -100,49 +97,26 @@
      * Each app's own words, by its slot's item code: what its slot is for, as the note without
      * the app says it (purpose), a sentence after its Updates hint (updates, '' for none), the
      * value the Decimals hint names (decimals), or the Decimals hint whole where it names none
-     * (decimalsHint: '' for none), a sentence after the Show row's hint (show), the Show row's hint
-     * while nothing it reads gives its chips a reading (none: the next event's), the line under its
-     * card, HTML (end: '' for none), and for an app of more than one plugin, its card while the phone
-     * lists none of them (missing).
+     * (decimalsHint: '' for none), the Show row's hint while nothing it reads gives its chips a
+     * reading (none: '' for none), the line under its card, HTML (end: '' for none), and for an app
+     * of more than one plugin, its card while the phone lists none of them (missing).
      * @type {Object<string, {purpose: string, updates: string, decimals: string, decimalsHint: string,
-     *   show: string, none: string, end: string, missing: (string|undefined)}>}
+     *   none: string, end: string, missing: (string|undefined)}>}
      */
     var WORDS = {
         station: { purpose: 'To show your weather station\'s readings here', updates: '', decimals: '',
-            decimalsHint: 'Digits after the point, for the short form.', show: '', none: '',
+            decimalsHint: 'Digits after the point, for the short form.', none: '',
             end: 'From 1,000 up a number can show short, the way the Steps slot writes 7.2k: <b>1.2k</b>, '
                 + '<b>12.3k</b>, <b>5k</b>. Air pressure reads better whole, like 1013 hPa, so it starts whole.' },
-        tide: { purpose: 'To show the next tide here', updates: '', decimals: '', decimalsHint: '', show: '', none: '',
+        tide: { purpose: 'To show the next tide here', updates: '', decimals: '', decimalsHint: '', none: '',
             end: 'Time until counts down on your watch each minute: <b>2h12\'</b>, <b>25\'</b>, <b>now</b>, then the '
                 + 'next tide. Tide works its times out from your spot and the date, so they\'re estimates.' },
-        nextEvent: { purpose: 'To show your next event here', updates: '', decimals: '', decimalsHint: '',
-            show: ' A long name is cut, so the time stays whole as it counts down.',
-            none: 'Each choice as your watch shows it, once an event is coming up.', end: '' },
         smartHome: { purpose: 'To show your lights and devices here', updates: '', decimals: '', decimalsHint: '',
-            show: '', none: '', end: '',
+            none: '', end: '',
             missing: 'Hue and Google Home aren\'t on your phone. To show your lights and devices here, install Hue or '
                 + 'Google Home from the appstore in the Pebble app, then open these settings again.' },
         stock: { purpose: 'To show share prices here', updates: 'A price shows as of the last read.',
-            decimals: 'today\'s change', decimalsHint: '', show: '', none: '', end: '' }
-    };
-
-    // The Next event's rows (app-slots-schema.js nextEventRows; next-event.js): their choices by
-    // their names, and their hints, HTML. Calendars lists All, then the calendars the Calendar's
-    // events come from (calendarOptions).
-    var EVENT_CHOICES = {
-        window: [['30 minutes', '30'], ['1 hour', '60'], ['2 hours', '120'], ['3 hours', '180'], ['6 hours', '360'],
-            ['12 hours', '720'], ['Today', 'today', { desc: 'Events that start before midnight' }],
-            ['24 hours', '1440'],
-            ['2 days', '2880'], ['1 week', '10080'], ['Any time', 'any', { desc: 'Your next event, however far off' }]],
-        whileOn: [['Time left', 'left'], ['End time', 'end'], ['Next event', 'next']],
-        allDay: [['Skip', 'skip'], ['Show', 'show']]
-    };
-    var EVENT_HINTS = {
-        window: 'Events that start later than this don\'t show, and the slot stays empty until one does.',
-        whileOn: 'Time left shows <b>Dentist 12\' left</b>. Next event skips to the one after it.',
-        calendars: 'To show only one calendar\'s events, select it.',
-        allDay: 'Select Show to fill the slot with an all-day event\'s name on its day, while no other event is in '
-            + 'the time window.'
+            decimals: 'today\'s change', decimalsHint: '', none: '', end: '' }
     };
 
     /**
@@ -187,13 +161,13 @@
     /**
      * Whether the phone serves a Show choice's values (app-slots.js startChoice): the plugin it
      * lists lists each of them (plugin-value-page.js listedValueOf); any, where the phone has listed
-     * no plugins, and for an app the Pebble app has built in.
+     * no plugins.
      * @param {Object} app An app (app-slots.js APPS).
      * @returns {function(Object): boolean}
      */
     function servedBy(app) {
         return function (show) {
-            if (!Array.isArray(pvPage.userData().plugins) || builtIn(app)) { return true; }
+            if (!Array.isArray(pvPage.userData().plugins)) { return true; }
             return appSlots.build(app, { show: show.id, place: appSlots.FIRST, decimals: '' }).values
                 .every(function (value) { return pvPage.listedValueOf(value) !== null; });
         };
@@ -205,17 +179,8 @@
      */
     function wordsOf(code) {
         return Object.prototype.hasOwnProperty.call(WORDS, code) ? WORDS[code]
-            : { purpose: 'To show its values here', updates: '', decimals: 'the value', decimalsHint: '', show: '',
-                none: '', end: '' };
-    }
-
-    /**
-     * @param {Object} app An app (app-slots.js APPS).
-     * @returns {boolean} Whether the Pebble app has it built in (plugin-values.js isBuiltIn: the
-     *   Calendar), so it is always on the phone.
-     */
-    function builtIn(app) {
-        return app.plugins.some(function (plugin) { return pluginValues.isBuiltIn(plugin.uuid); });
+            : { purpose: 'To show its values here', updates: '', decimals: 'the value', decimalsHint: '', none: '',
+                end: '' };
     }
 
     /**
@@ -241,7 +206,7 @@
      *   page asked as it opened, plugin-value-page.js loadPlugins), none of them the app's.
      */
     function missing(app) {
-        return Array.isArray(pvPage.userData().plugins) && !listedHere(app) && !builtIn(app);
+        return Array.isArray(pvPage.userData().plugins) && !listedHere(app);
     }
 
     /**
@@ -406,7 +371,7 @@
             if (!text) { named += 1; }
             return { label: text || show.name, on: show.id === choice.show, pick: show.id };
         });
-        var hint = named < chips.length ? SHOW_HINT + words.show
+        var hint = named < chips.length ? SHOW_HINT
             : !waits && list && words.none ? words.none : fill(SHOW_WAITS, { app: nameOf(app, slot) });
         return { hint: hint + (choice.show ? '' : SHOW_OWN), chips: chips };
     }
@@ -502,7 +467,7 @@
             if (line) { out += valueCards.readHtml(ACTS.read, slotKey, line, places.length > 0); }
             out += valueCards.placesHtml(ACTS.place, slotKey, places);
         } else if (source && read && read.error) {
-            // Why the read brought nothing, with Refresh: a Calendar not allowed, say.
+            // Why the read brought nothing, with Refresh: Tide not allowed, say.
             line = readPart(app, slot, source, now);
             if (line) { out += valueCards.readHtml(ACTS.read, slotKey, line, false); }
         }
@@ -529,7 +494,7 @@
         var slot = appSlots.slotOf(S, args.slotKey);
         var app = appSlots.appOf(slot.app);
         var source = app ? sourceOfApp(app, slot) : null;
-        if (source && source.complication === null && (pvPage.pluginOf(source.plugin) !== null || builtIn(app))
+        if (source && source.complication === null && pvPage.pluginOf(source.plugin) !== null
                 && !pvPage.pageRead(source)) {
             pvPage.readItem(source);
         }
@@ -720,15 +685,13 @@
      * it shows and the settings keep it; one that took it before the phone listed its plugins takes
      * it again once they are listed, where it still holds it (blindStarts), its Look and icon those
      * its new value starts on where they differ (lookFor); and each app slot's page-only Updates row
-     * shows its app's plugin's choice (everyOf), which another slot's dialog may set, as each Next
-     * event slot's rows show the Next event's settings (next-event.js prefsOf, PARTS), and an app's
+     * shows its app's plugin's choice (everyOf), which another slot's dialog may set, and an app's
      * lead row the choice the slot shows (app-slots.js leadOf).
      * @param {{S: Object}} ctx The render's context.
      * @returns {void}
      */
     function settle(ctx) {
         var S = ctx.S;
-        var prefs = null;
         var ud = pvPage.userData();
         var listed = Array.isArray(ud.plugins);
         if (blindStarts.ud !== ud) { blindStarts = { ud: ud, slots: {} }; }
@@ -758,12 +721,6 @@
                 S[slotKey + UPDATES_PART] = everyOf(S, app, appSlots.slotOf(S, slotKey));
             }
             if (app.lead) { S[slotKey + LEAD_PART] = appSlots.leadOf(app, appSlots.slotOf(S, slotKey)); }
-            if (S[slotKey] === 'nextEvent') {
-                prefs = prefs || nextEvent.prefsOf(S);
-                Object.keys(nextEvent.PARTS).forEach(function (part) {
-                    S[slotKey + nextEvent.PARTS[part]] = prefs[part];
-                });
-            }
         });
     }
 
@@ -862,54 +819,6 @@
     }
 
     /**
-     * Calendars' list: All, then the calendars the Calendar's events come from (next-event.js
-     * calendarsOf), as the page's read of it or the phone's last brings them, and the one the slot
-     * shows where they don't name it. The user's own names, drawn escaped and never logged.
-     * @param {Object} S Settings.
-     * @param {number} now Now, in epoch ms.
-     * @returns {Array<Array>} [label, value] options.
-     */
-    function calendarOptions(S, now) {
-        var names = nextEvent.calendarsOf(pvPage.listReading(appSlots.listSourceOf(appSlots.APPS.nextEvent), now));
-        var held = nextEvent.prefsOf(S).calendars;
-        if (held && names.indexOf(held) === -1) { names = names.concat([held]); }
-        return [['All', '']].concat(names.map(function (name) { return [name, name]; }));
-    }
-
-    /**
-     * A Next event row's list (options resolver 'nextEventOptions'): its choices by their names.
-     * @param {Object} S Settings. @param {Object} env Platform env.
-     * @param {{part: string}} args The row (next-event.js KEYS).
-     * @returns {Array<Array>} [label, value, meta?] options.
-     */
-    function eventOptions(S, env, args) {
-        if (args.part === 'calendars') { return calendarOptions(S, Date.now()); }
-        return Object.prototype.hasOwnProperty.call(EVENT_CHOICES, args.part) ? EVENT_CHOICES[args.part] : [];
-    }
-
-    /**
-     * A Next event row's hint (hint resolver 'nextEventHint').
-     * @param {Object} S Settings. @param {Object} env Platform env.
-     * @param {{part: string}} args The row.
-     * @returns {?string} HTML, or null for none.
-     */
-    function eventHint(S, env, args) {
-        return Object.prototype.hasOwnProperty.call(EVENT_HINTS, args.part) ? EVENT_HINTS[args.part] : null;
-    }
-
-    /**
-     * onChange of a Next event row: its setting, one for every Next event slot (next-event.js KEYS).
-     * @param {Object} S Settings (mutated).
-     * @param {string} oldV The choice before. @param {string} newV The choice now.
-     * @param {Object} env Platform env. @param {string} key The row's key.
-     * @param {{part: string}} args The row (its onChangeArgs).
-     * @returns {void}
-     */
-    function eventPicked(S, oldV, newV, env, key, args) {
-        if (Object.prototype.hasOwnProperty.call(nextEvent.KEYS, args.part)) { S[nextEvent.KEYS[args.part]] = newV; }
-    }
-
-    /**
      * The Updates row's hint (hint resolver 'appSlotUpdatesHint'): how often WarnWeather reads the
      * app, and what that means for it.
      * @param {Object} S Settings. @param {Object} env Platform env.
@@ -950,9 +859,6 @@
         PConf.whenResolvers.register('appSlotMissing', missingWhen);
         PConf.hintResolvers.register('appSlotUpdatesHint', updatesHint);
         PConf.onChange.register('appSlotUpdatesPicked', updatesPicked);
-        PConf.optionsResolvers.register('nextEventOptions', eventOptions);
-        PConf.hintResolvers.register('nextEventHint', eventHint);
-        PConf.onChange.register('nextEventPicked', eventPicked);
         PConf.optionsResolvers.register('appSlotLeadOptions', leadOptions);
         PConf.hintResolvers.register('appSlotLeadHint', leadHint);
         PConf.onChange.register('appSlotLeadPicked', leadPicked);
@@ -975,8 +881,7 @@
         cardHtml: cardHtml, leadOptions: leadOptions, leadHint: leadHint, leadPicked: leadPicked,
         appCard: appCard, pickByPicked: pickByPicked, placePicked: placePicked, readAgain: readAgain,
         showPicked: showPicked, decimalsPicked: decimalsPicked, settle: settle, updatesHint: updatesHint,
-        updatesPicked: updatesPicked, EVENT_CHOICES: EVENT_CHOICES, EVENT_HINTS: EVENT_HINTS,
-        eventOptions: eventOptions, eventHint: eventHint, eventPicked: eventPicked };
+        updatesPicked: updatesPicked };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.AppSlotsPage = api; }
 })();
