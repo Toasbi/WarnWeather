@@ -228,7 +228,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * alert with the choice the row shows, by Double flick to switch (doubleFlick), which the
      * watch follows whether or not the page shows its row, and by the watchface's screens
      * (when-resolver 'manyScreens', screens-page.js; several where it isn't loaded). How many
-     * flicks in a row dismiss it follows, only while Flick to dismiss is on (flickDismisses).
+     * flicks in a row dismiss it follows, only while Double flick to dismiss is on
+     * (flickDismisses).
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
      * @param {{value: string}} args The row's shown value: 'keep' or 'icon'.
@@ -245,36 +246,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.hintResolvers.register('alertFlickHint', alertFlickHint);
 
-    // Flick to dismiss's hints (alertFlickDismissHint): on, how many flicks in a row dismiss a
-    // big alert, in After a flick's words; off, that none does and the dismissed ones show again
-    // (while it is off, the watch reads a dismissed alert as in full: alert_flick.h). Either way,
-    // which alerts are big (CONTEXT.md, Big alert), by what the page calls them: the ones whose
-    // dialog has After a flick.
-    var FLICK_DISMISS_HINTS = {
-        on: 'To dismiss a big alert until the next one, flick 2 times in a row.',
-        onPairs: 'To dismiss a big alert until the next one, flick 3 times in a row.',
-        off: 'Flicks don’t dismiss big alerts, and the ones you dismissed show again.'
-    };
-    var BIG_ALERTS = 'A big alert is the rain alert with Look set to Text, or a countdown that names '
-        + 'something, such as an event.';
-
     /**
-     * Flick to dismiss's hint, on the About alerts card (hint resolver 'alertFlickDismissHint';
-     * docs/adr/0012-big-alerts-answer-a-flick.md, the amendment of 2026-12-06): by the switch the
-     * row shows and, while it is on, by Double flick to switch (doubleFlick), which the watch
-     * follows whether or not the page shows its row.
+     * Double flick to dismiss's label, on the About alerts card (label resolver
+     * 'alertFlickDismissLabel'; docs/adr/0012-big-alerts-answer-a-flick.md, the amendments of
+     * 2026-12-06): the flicks in a row that dismiss a big alert, two, or three while Double flick
+     * to switch is on (doubleFlick), which the watch follows whether or not the page shows its row.
      * @param {Object} S Live settings state.
-     * @param {Object} env Platform env (unused).
-     * @param {{value: *}} args The row's shown value: true while on.
-     * @returns {string} The hint.
+     * @returns {string} The label.
      */
-    function alertFlickDismissHint(S, env, args) {
-        var on = args && typeof args.value === 'boolean' ? args.value : thresholds.flickDismisses(S);
-        var hint = !on ? FLICK_DISMISS_HINTS.off
-            : S && S.doubleFlick ? FLICK_DISMISS_HINTS.onPairs : FLICK_DISMISS_HINTS.on;
-        return hint + ' ' + BIG_ALERTS;
+    function alertFlickDismissLabel(S) {
+        return S && S.doubleFlick ? 'Triple flick to dismiss' : 'Double flick to dismiss';
     }
-    PConf.hintResolvers.register('alertFlickDismissHint', alertFlickDismissHint);
+    PConf.hintResolvers.register('alertFlickDismissLabel', alertFlickDismissLabel);
 
     /**
      * Whether a placed item cannot show, wherever it is placed: Rain while the radar is off.

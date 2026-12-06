@@ -3,9 +3,9 @@
 On the Pebble Time 2 an alert whose text takes a lot of room answers a wrist flick. With its After
 a flick set to Icon, the flick that would switch screens shrinks it to its icon until the next
 one; with Keep that flick switches screens as before. Two flicks in a row dismiss it until the
-next one, three with Double flick on, while Flick to dismiss is on (the amendment below). The
-watch decides on its own clock and keeps what a flick left in one persist slot; the wire carries
-0 B more.
+next one, three with Double flick on, while Double flick to dismiss is on (the amendments
+below). The watch decides on its own clock and keeps what a flick left in one persist slot; the
+wire carries 0 B more.
 
 ## Context
 
@@ -60,8 +60,8 @@ watch decides on its own clock and keeps what a flick left in one persist slot; 
 - **Who answers.** The bars on screen report the big alerts they show as of their last refresh
   (`status_row_flick_shown`: a bit for each countdown entry, two for the rain alert), gathered
   over the visible bars and the strip. The window holds the tap service while one shows, even on
-  a face of one screen (`view_flick_wanted`; with Flick to dismiss off, only while a flick can
-  shrink one, the amendment below), and takes a snapshot of them at each action
+  a face of one screen (`view_flick_wanted`; with Double flick to dismiss off, only while a
+  flick can shrink one, the amendment below), and takes a snapshot of them at each action
   (`alert_flick_snap`), which the dismissing flick acts on (`windows/flick_alerts.c`). The
   countdown entries are read from flash only for an action with a big alert on screen and for a
   dismissal, and the flush that follows the bars reads them only while a countdown's record is
@@ -91,8 +91,8 @@ watch decides on its own clock and keeps what a flick left in one persist slot; 
   bits 6-7 its After a flick: 0 no big alert, 1 Keep, 2 Icon; the watch refuses 3. The rain
   alert's Icon is bit 6 of the Rain item's byte in `CLAY_OD_EXTRA_UINT8`, set only with the Text
   look (`status-wire.js` `OD_EXTRA_RAIN_FLICK_ICON_BIT`); every other watch is never sent the
-  tuple, and draws no After a flick. Flick to dismiss off is bit 6 of the Battery item's byte (the
-  amendment below).
+  tuple, and draws no After a flick. Double flick to dismiss off is bit 6 of the Battery item's
+  byte (the amendment below).
 - **How the bars draw them.** A dismissed countdown is left out where the entries are placed, so
   its slot shows its own text or an entry that waited. A shrunk countdown shows its icon alone
   where it stood: before the slot's own content where it replaced the slot (or the slot was
@@ -151,7 +151,7 @@ Considered and not chosen:
   rain alert takes no flick.
 - Telemetry reports the rain alert's After a flick while a bar shows it in its Text look
   (`rainAlertFlick`), and the choices the countdowns that are big alerts take (`countdownFlicks`),
-  on emery only, each with Flick to dismiss off after it (the amendment below).
+  on emery only, each with Double flick to dismiss off after it (the amendment below).
 
 ## Amendment, 2026-12-06: Flick to dismiss, a switch
 
@@ -159,14 +159,16 @@ The owner, 2026-12-06: "the flick to dismiss option in the alerts needs it's own
 can disable it as well." Flicks in a row dismissed a big alert with no way to turn that off, so a
 flick the wearer didn't mean could take an alert away until its next one.
 
-- **One switch, Flick to dismiss**, on by default, so nothing changes until it is turned off. It
+- **One switch, Flick to dismiss** (Double flick to dismiss since the next amendment), on by
+  default, so nothing changes until it is turned off. It
   sits on the Alerts tab's About alerts card, before Reset alert settings, on the watches where
   After a flick shows (`env.alertFlick`, emery). One switch for every big alert, the rain alert's
   and the countdowns' alike, as the owner's words name one option: the tab's first card is the
   one place that is about every alert. Its hint says how many flicks in a row dismiss a big alert
   (2, 3 with Double flick to switch), or while it is off that none does and the dismissed ones
   show again, and which alerts are big ("A big alert is the rain alert with Look set to Text, or
-  a countdown that names something, such as an event."). After a flick's hints leave the
+  a countdown that names something, such as an event."); the next amendment shortens it. After a
+  flick's hints leave the
   dismissal out while it is off. Reset alert settings puts it back on.
 - **Off, nothing dismisses** (`layout.h` `flick_act`'s `dismiss`). The flick, or Double flick's
   pair, that would switch screens still shrinks the big alerts set to Icon that show in full, and
@@ -223,3 +225,22 @@ Consequences:
   same day, it is 4,064 of 4,096 B, headroom 32.
 - Image: emery grows by 172 B, from 71,769 to 71,941 B (text, data and bss, built at 78c56a35);
   aplite, basalt, diorite and flint stay byte for byte as they were.
+
+## Amendment, 2026-12-06: the switch named for its flicks
+
+The owner, 2026-12-06, asked for the switch to say in its name how many flicks it takes, Double
+flick to dismiss or Triple, with a hint that only says what it dismisses, a countdown or the rain
+alert, and for a change to the settings page alone ("i just want ui changes").
+
+- **Its label counts the flicks**: Double flick to dismiss, and Triple flick to dismiss while
+  Double flick to switch is on, when the watch takes the pair's second flick as the action and the
+  third as the dismissal (`alerts-page.js` alertFlickDismissLabel, a label resolver over
+  `doubleFlick`). The label follows Double flick to switch as the watch does, whether or not the
+  page shows that row.
+- **One short hint, the same on and off**: "Dismisses a countdown or the rain alert until its
+  next one." The label counts the flicks, and the hint no longer explains which alerts are big,
+  or that the dismissed ones show again while it is off (they still do, as above). It says "a
+  countdown", not "any countdown": one that prints only its times is no big alert and answers no
+  flick.
+- **Settings page only.** The setting's key (`alertFlickDismiss`), its default, its wire bit,
+  telemetry and the watch stay as they were: the images keep their bytes.

@@ -539,7 +539,7 @@ _Avoid_: long alert, text alert.
 A big alert's setting, Keep (the default) or Icon: what the flick that would switch screens does
 to it. Icon shrinks it to its icon and the screen stays; Keep lets that flick switch screens. The
 next flick in a row dismisses every big alert that showed at that flick, three flicks with
-*Double flick* on (layout.h `flick_route`), while *Flick to dismiss* is on. A shrunk or
+*Double flick* on (layout.h `flick_route`), while *Double flick to dismiss* is on. A shrunk or
 dismissed alert stays so until the next one, the next event for a countdown (another start, icon
 or name, of which the watch compares the first bytes) and the next spell of rain for the rain
 alert, through a relaunch too (`alert_flick.h`). Icon needs a card that draws an icon: on a card
@@ -549,15 +549,16 @@ the make-room ladder); a flick's shrink is the user's and lasts until the next o
 _Avoid_: hide, snooze (the Battery saver's word: its On demand item is `snooze`, and the radar
 snoozes in its hours).
 
-**Flick to dismiss**:
+**Double flick to dismiss**:
 The switch, on the Alerts tab's About alerts card, by which flicks in a row dismiss a big alert
-(*After a flick*): one for every big alert, on by default. Off, no flick dismisses one, a flick
-still shrinks one set to Icon, and the ones dismissed before show again while it stays off: the
-watch reads a dismissal as in full (`alert_flick.h`). Sent as bit 6 of the Battery item's byte in
-the extra On demand cells, set while it is off (`status_threshold.h`
-`THRESH_OD_EXTRA_NO_DISMISS_BIT`; `docs/adr/0012-big-alerts-answer-a-flick.md`, its amendment of
-2026-12-06). On emery only.
-_Avoid_: dismiss on flick, flick dismissal.
+(*After a flick*): one for every big alert, on by default. Its label says how many flicks it
+takes, two, or three while *Double flick* is on, when the page calls it Triple flick to dismiss
+(`alerts-page.js` alertFlickDismissLabel). Off, no flick dismisses one, a flick still shrinks
+one set to Icon, and the ones dismissed before show again while it stays off: the watch reads a
+dismissal as in full (`alert_flick.h`). Sent as bit 6 of the Battery item's byte in the extra On
+demand cells, set while it is off (`status_threshold.h` `THRESH_OD_EXTRA_NO_DISMISS_BIT`;
+`docs/adr/0012-big-alerts-answer-a-flick.md`, its amendment of 2026-12-06). On emery only.
+_Avoid_: Flick to dismiss (its name until 6 Dec), dismiss on flick, flick dismissal.
 
 **Sky turn**:
 The next instant a bake's sun and moon slots, or the On demand Moon phase, change by

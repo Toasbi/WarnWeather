@@ -1,11 +1,10 @@
 // src/pkjs/page/alerts/alerts-schema.js — ES5, PKJS-parsed. The Alerts tab's part of the
-// settings schema, split out of schema.js: the About alerts card (its intro, Flick to dismiss,
-// its reset link row and the Default view note) and the item rows under it, the sheet behind every
-// row (Battery, Bluetooth, Quiet time, Sleep, Rain, the five metric alerts and the Moon
-// phase, each leading with its Shows on grid), the alert-level cards, every bar's side
-// lists' hidden items, and
-// the pieces the other tabs show: a bar's Alerts row (Status bars tab) and the Bluetooth
-// icon's choices (aplite's Watch Status Bar). schema.js's alert slot sheets
+// settings schema, split out of schema.js: the About alerts card (its intro, Double flick to
+// dismiss, its reset link row and the Default view note) and the item rows under it, the sheet
+// behind every row (Battery, Bluetooth, Quiet time, Sleep, Rain, the five metric alerts and the
+// Moon phase, each leading with its Shows on grid), the alert-level cards, every bar's side
+// lists' hidden items, and the pieces the other tabs show: a bar's Alerts row (Status bars tab)
+// and the Bluetooth icon's choices (aplite's Watch Status Bar). schema.js's alert slot sheets
 // read the kinds from here.
 // It reads the shared gates (schema-gates.js) and the level group (level-rows-schema.js),
 // never schema.js, so the dependency points one way. Plain CommonJS with an unguarded
@@ -794,12 +793,12 @@ var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it r
     + 'line to Alert (' + tabLink('graphs', 'Graphs › Forecast › a graph', 'forecast') + '), and the line shows only in the '
     + 'hours that reach the warn level.</p>';
 /**
- * The Alerts tab's cards: About alerts (the intro behind its '?', Flick to dismiss on a watch
- * whose big alerts answer a flick, the card's reset — the items' settings and where each shows,
- * blocks.js resetOnDemand — and the note while the Default view shows no bar with Alerts on it),
- * the Countdowns card (countdown-schema.js), then the rows (onDemandCardItems), each subheader a
- * card of its own (System info, Weather alerts, Sky). They store nothing but Flick to dismiss and
- * the countdowns kept; the rows open the sheets sheetSections builds.
+ * The Alerts tab's cards: About alerts (the intro behind its '?', Double flick to dismiss on a
+ * watch whose big alerts answer a flick, the card's reset — the items' settings and where each
+ * shows, blocks.js resetOnDemand — and the note while the Default view shows no bar with Alerts
+ * on it), the Countdowns card (countdown-schema.js), then the rows (onDemandCardItems), each
+ * subheader a card of its own (System info, Weather alerts, Sky). They store nothing but Double
+ * flick to dismiss and the countdowns kept; the rows open the sheets sheetSections builds.
  * @returns {Object[]} Schema sections.
  */
 function cardSections() {
@@ -811,16 +810,19 @@ function cardSections() {
         items: [{
             // Whether two flicks in a row (three with Double flick to switch) dismiss a big alert,
             // the rain alert's and the countdowns' alike (docs/adr/0012-big-alerts-answer-a-
-            // flick.md, the amendment of 2026-12-06): one switch for them all, so it sits on the
+            // flick.md, the amendments of 2026-12-06): one switch for them all, so it sits on the
             // tab's first card, on the watches where After a flick shows. It rides bit 6 of the
             // Battery item's byte in CLAY_OD_EXTRA_UINT8 (status-wire.js
             // OD_EXTRA_NO_DISMISS_BIT), set while it is off; the default is the contract's
-            // (status-thresholds.js flickDismisses). Its hint follows Double flick to switch.
+            // (status-thresholds.js flickDismisses). Its label says how many flicks: Triple flick
+            // to dismiss while Double flick to switch is on (alertFlickDismissLabel). Its hint
+            // says what it dismisses, in a few words (the owner, 6 Dec).
             type: 'toggle',
             messageKey: 'alertFlickDismiss',
-            label: 'Flick to dismiss',
+            label: 'Double flick to dismiss',
+            labelFrom: {resolver: 'alertFlickDismissLabel'},
             defaultValue: STATUS_THRESHOLDS.flickDismisses(null),
-            hintFrom: {resolver: 'alertFlickDismissHint'},
+            hint: 'Dismisses a countdown or the rain alert until its next one.',
             showWhen: gates.ALERT_FLICK_WHEN
         }, linkRow('resetOnDemand', 'Reset alert settings to defaults'), {
             // The Default view the watch runs has no Watch bar and none of the bars

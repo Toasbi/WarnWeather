@@ -10377,11 +10377,12 @@
               {
                 "type": "toggle",
                 "messageKey": "alertFlickDismiss",
-                "label": "Flick to dismiss",
-                "defaultValue": true,
-                "hintFrom": {
-                  "resolver": "alertFlickDismissHint"
+                "label": "Double flick to dismiss",
+                "labelFrom": {
+                  "resolver": "alertFlickDismissLabel"
                 },
+                "defaultValue": true,
+                "hint": "Dismisses a countdown or the rain alert until its next one.",
                 "showWhen": {
                   "env": "alertFlick"
                 }

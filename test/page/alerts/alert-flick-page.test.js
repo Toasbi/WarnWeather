@@ -5,9 +5,9 @@
 // (platform.js env.alertFlick, in lockstep with wscript's WW_ALERT_FLICK), with Keep and Icon and
 // one hint by Double flick to switch. The rain alert's is a setting of its own, which Reset alert
 // settings puts back; a countdown's is a field of its packed setting (countdown-settings.js flick),
-// which its page-only row mirrors. Flick to dismiss, one switch for every big alert on the About
-// alerts card (the ADR's amendment of 2026-12-06), takes the dismissal out of their hints while
-// it is off.
+// which its page-only row mirrors. Double flick to dismiss, one switch for every big alert on the
+// About alerts card (the ADR's amendments of 2026-12-06), takes the dismissal out of their hints
+// while it is off.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -56,8 +56,8 @@ const ONE_SCREEN_HINTS = {
 // radar's graph, it has several.
 const ONE_SCREEN = { radarMode: 'off', healthMode: 'off' };
 const SCREENS = { radarMode: 'graph' };
-// Flick to dismiss off: After a flick's hints keep what the flick that would switch screens does,
-// and drop the dismissal.
+// Double flick to dismiss off: After a flick's hints keep what the flick that would switch screens
+// does, and drop the dismissal.
 const NO_DISMISS = { alertFlickDismiss: false };
 /**
  * @param {string} hint One of the hints above. @returns {string} It without its dismissal.
@@ -65,14 +65,15 @@ const NO_DISMISS = { alertFlickDismiss: false };
 function undismissed(hint) {
   return hint.replace(DISMISS, '').replace(DOUBLE_DISMISS, '');
 }
-// Flick to dismiss's hints, on the About alerts card: on, how many flicks in a row dismiss a big
-// alert, by Double flick, in After a flick's words; off, that none does; then which alerts are big.
-const BIG_ALERTS = ' A big alert is the rain alert with Look set to Text, or a countdown that names something, '
-  + 'such as an event.';
-const SWITCH_HINTS = {
-  on: 'To dismiss a big alert until the next one, flick 2 times in a row.' + BIG_ALERTS,
-  onPairs: 'To dismiss a big alert until the next one, flick 3 times in a row.' + BIG_ALERTS,
-  off: 'Flicks don’t dismiss big alerts, and the ones you dismissed show again.' + BIG_ALERTS
+// Double flick to dismiss, on the About alerts card: its label says how many flicks in a row
+// dismiss a big alert, three with Double flick to switch, and its hint what it dismisses, whether
+// it is on or off (the owner, 6 Dec: keep it short).
+const SWITCH_LABELS = { flicks2: 'Double flick to dismiss', flicks3: 'Triple flick to dismiss' };
+const SWITCH_HINT = 'Dismisses a countdown or the rain alert until its next one.';
+const SWITCH_OLD = {
+  label: 'Flick to dismiss',
+  on: 'To dismiss a big alert until the next one, flick 2 times in a row.',
+  off: 'Flicks don’t dismiss big alerts, and the ones you dismissed show again.'
 };
 
 /**
@@ -238,14 +239,15 @@ test('Icon is greyed out while the card draws no icon, the row shows the Keep th
   assert.ok(html.includes('<button class="" data-k="countdownCalendarFlick" data-v="icon" disabled>'), 'Icon greyed out');
 });
 
-test('Flick to dismiss: a switch on the About alerts card, before its reset, on the Pebble Time 2 alone', () => {
+test('Double flick to dismiss: a switch on the About alerts card, before its reset, on the Pebble Time 2 alone', () => {
   const html = alertsTab(SCREENS).scroll.innerHTML;
   const row = html.indexOf('data-k="alertFlickDismiss" data-toggle="1"');
   assert.ok(row !== -1, 'a switch');
   assert.ok(html.indexOf('<span class="ttl">About alerts</span>') < row, 'on the About alerts card');
   assert.ok(row < html.indexOf('data-action="resetOnDemand"'), 'before its reset');
-  assert.ok(html.includes('>Flick to dismiss<'));
-  assert.ok(html.includes(SWITCH_HINTS.on), 'on by default, and its hint under it');
+  assert.ok(html.includes('>' + SWITCH_LABELS.flicks2 + '<'), 'named for the 2 flicks in a row it takes');
+  assert.ok(html.includes(SWITCH_HINT), 'and its hint under it');
+  assert.ok(!html.includes('>' + SWITCH_OLD.label + '<') && !html.includes(SWITCH_OLD.on), 'the old name and hint are gone');
   assert.equal(itemOf('alertFlickDismiss').defaultValue, thresholds.flickDismisses(null), 'the default is the contract\'s');
   // The rain alert is a big alert without plugins: the switch needs none.
   const plain = bootGeneratedPage({ provider: 'dwd' }, 'emery');
@@ -259,33 +261,37 @@ test('Flick to dismiss: a switch on the About alerts card, before its reset, on 
   });
 });
 
-test('Flick to dismiss off is stored, says what it does, and Reset alert settings puts it back on', () => {
+test('Double flick to dismiss off is stored, keeps its name and hint, and Reset alert settings puts it back on', () => {
   const p = alertsTab(SCREENS);
   p.clickToggle('alertFlickDismiss');
   assert.strictEqual(p.stored().alertFlickDismiss, false);
-  assert.ok(p.scroll.innerHTML.includes(SWITCH_HINTS.off));
+  assert.ok(p.scroll.innerHTML.includes('>' + SWITCH_LABELS.flicks2 + '<') && p.scroll.innerHTML.includes(SWITCH_HINT));
+  assert.ok(!p.scroll.innerHTML.includes(SWITCH_OLD.off), 'no hint of its own while off');
   p.clickToggle('alertFlickDismiss');
   assert.strictEqual(p.stored().alertFlickDismiss, true, 'on again');
   p.clickToggle('alertFlickDismiss');
   p.tapAction('resetOnDemand');
   assert.strictEqual(p.S.alertFlickDismiss, true, 'Reset alert settings puts it back on');
-  assert.ok(p.scroll.innerHTML.includes(SWITCH_HINTS.on));
+  assert.ok(p.scroll.innerHTML.includes(SWITCH_HINT));
 });
 
-test('the switch\'s hint: how many flicks in a row dismiss, by Double flick, and none while it is off', () => {
-  const hint = PConf.hintResolvers.get('alertFlickDismissHint');
-  assert.equal(hint({}, EMERY, { value: true }), SWITCH_HINTS.on);
-  assert.equal(hint({ doubleFlick: true }, EMERY, { value: true }), SWITCH_HINTS.onPairs);
-  assert.equal(hint({}, EMERY, { value: false }), SWITCH_HINTS.off);
-  assert.equal(hint({ doubleFlick: true }, EMERY, { value: false }), SWITCH_HINTS.off, 'off, whatever Double flick');
-  assert.equal(hint(NO_DISMISS, EMERY, {}), SWITCH_HINTS.off, 'with no shown value, the setting\'s');
-  assert.equal(hint(null, EMERY, {}), SWITCH_HINTS.on);
-  assert.equal(hint(ONE_SCREEN, EMERY, { value: true }), SWITCH_HINTS.on, 'the same on a watchface of one screen');
-  assert.ok(alertsTab(Object.assign({ doubleFlick: true }, SCREENS)).scroll.innerHTML.includes(SWITCH_HINTS.onPairs),
-    'the row says it as Double flick has it');
+test('the switch\'s label: Double flick to dismiss, Triple flick to dismiss while Double flick to switch is on', () => {
+  const label = PConf.hintResolvers.get('alertFlickDismissLabel');
+  assert.equal(label({}, EMERY, {}), SWITCH_LABELS.flicks2);
+  assert.equal(label(null, EMERY, {}), SWITCH_LABELS.flicks2);
+  assert.equal(label({ doubleFlick: false }, EMERY, {}), SWITCH_LABELS.flicks2);
+  assert.equal(label({ doubleFlick: true }, EMERY, {}), SWITCH_LABELS.flicks3, 'a double flick switches, so 3 dismiss');
+  assert.equal(label(Object.assign({ doubleFlick: true }, NO_DISMISS), EMERY, {}), SWITCH_LABELS.flicks3,
+    'off too: the label names the switch');
+  assert.equal(label(Object.assign({ doubleFlick: true }, ONE_SCREEN), EMERY, {}), SWITCH_LABELS.flicks3,
+    'on a watchface of one screen too, as the watch follows Double flick to switch all the same');
+  const pairs = alertsTab(Object.assign({ doubleFlick: true }, SCREENS)).scroll.innerHTML;
+  assert.ok(pairs.includes('>' + SWITCH_LABELS.flicks3 + '<') && !pairs.includes('>' + SWITCH_LABELS.flicks2 + '<'),
+    'the row says it as Double flick to switch has it');
+  assert.ok(pairs.includes(SWITCH_HINT), 'with the same hint');
 });
 
-test('After a flick\'s hints stop promising a dismissal while Flick to dismiss is off', () => {
+test('After a flick\'s hints stop promising a dismissal while Double flick to dismiss is off', () => {
   const hint = PConf.hintResolvers.get('alertFlickHint');
   assert.equal(hint(NO_DISMISS, EMERY, { value: 'keep' }), undismissed(HINTS.keep));
   assert.equal(hint(NO_DISMISS, EMERY, { value: 'icon' }), undismissed(HINTS.icon));

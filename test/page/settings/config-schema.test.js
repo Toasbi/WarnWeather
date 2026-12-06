@@ -61,8 +61,8 @@ const THRESH_KEYS = threshKeys(['On', 'WarnLook', 'Warn', 'Danger', 'Max'])
 // battery %) would need the flag on the wire and are deliberately absent.
 const UNIT_KEYS = ['tempSlotUnit', 'pressureSlotUnit', 'countdownSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
 // The weather alerts' own keys: each alert kind's Look, Days and tomorrow mark and the
-// rain alert's look, Replaces the slot and After a flick, with Flick to dismiss for every big
-// alert — and On demand's: each bar's two sides with their ticked items (the
+// rain alert's look, Replaces the slot and After a flick, with Double flick to dismiss for every
+// big alert — and On demand's: each bar's two sides with their ticked items (the
 // side lists every alert sheet's Shows on grid writes, on the Alerts tab) and the Battery
 // item's warn level and Look (on-demand.js DEFAULTS, the one list of them).
 const ALERT_KEYS = ALERT_STEMS.reduce((acc, stem) => acc.concat(['alert' + stem + 'Display',
@@ -617,8 +617,8 @@ test('the Alerts tab: between Status bars and Graphs, hidden on aplite, holding 
     + 'on the Watchface tab)');
   assert.equal(cards[0].title, 'About alerts');
   assert.equal(cards[1].title, 'Countdowns');
-  // About alerts holds Flick to dismiss (one switch for every big alert) and the Countdowns card the
-  // list of the countdowns kept, hidden; the others store nothing.
+  // About alerts holds Double flick to dismiss (one switch for every big alert) and the Countdowns
+  // card the list of the countdowns kept, hidden; the others store nothing.
   const STORES = { onDemand: ['alertFlickDismiss'], countdowns: [COUNTDOWN_SETTINGS.LIST_KEY] };
   cards.forEach((c) => assert.deepEqual(c.items.filter((i) => i.messageKey).map((i) => i.messageKey),
     STORES[c.id] || [], c.id + ' stores nothing else itself'));
@@ -2338,11 +2338,13 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
     ['basalt', 'diorite', 'emery', 'flint'].forEach((p) =>
       assert.equal(showWhen.isVisible(s, ctx(p)), true, s.id + ': shown on ' + p));
   });
-  // Flick to dismiss first, one switch for every big alert, on the watches whose big alerts answer
-  // a flick (the After a flick rows' gate); then the reset and the Default view note.
-  assert.deepEqual(sec.items[0], { type: 'toggle', messageKey: 'alertFlickDismiss', label: 'Flick to dismiss',
-    defaultValue: true, hintFrom: { resolver: 'alertFlickDismissHint' }, showWhen: { env: 'alertFlick' } },
-  'Flick to dismiss, a switch');
+  // Double flick to dismiss first, one switch for every big alert, on the watches whose big alerts
+  // answer a flick (the After a flick rows' gate), its label from the settings (Triple flick to
+  // dismiss with Double flick to switch); then the reset and the Default view note.
+  assert.deepEqual(sec.items[0], { type: 'toggle', messageKey: 'alertFlickDismiss', label: 'Double flick to dismiss',
+    labelFrom: { resolver: 'alertFlickDismissLabel' }, defaultValue: true,
+    hint: 'Dismisses a countdown or the rain alert until its next one.', showWhen: { env: 'alertFlick' } },
+  'Double flick to dismiss, a switch');
   assert.equal(sec.items[0].defaultValue,
     require('../../../src/pkjs/alerts/domain/status-thresholds.js').flickDismisses(null), 'the default is the contract\'s');
   assert.deepEqual(sec.items[1], { type: 'button', style: 'link', action: 'resetOnDemand',
@@ -2408,7 +2410,7 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
   assert.deepEqual(it[13].hintFrom.args.shows, byKey('moonItemShow').options);
   assert.deepEqual(it[13].hintFrom.args.days, byKey('moonItemDays').options);
   assert.deepEqual(sec.items.concat(it).filter((r) => r.messageKey).map((r) => r.messageKey), ['alertFlickDismiss'],
-    'no control on the cards but Flick to dismiss: every other row reads or opens a sheet');
+    'no control on the cards but Double flick to dismiss: every other row reads or opens a sheet');
 });
 
 // alerts-schema.js keeps its own presentation list of the metric alerts (labels, icons, sheet
