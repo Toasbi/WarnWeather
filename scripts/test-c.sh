@@ -251,6 +251,10 @@ build/host/temp_axis_pad_test
 # screen (temp_axis_byte_temp, emery only).
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/temp_axis_pad_test.c -o build/host/temp_axis_pad_test_emery
 build/host/temp_axis_pad_test_emery
+# Emery's grid lines (header-only, temp_grid.h): the scale through the curve's fit, the lines'
+# steps, rows, doubling and order in °C and °F, the numbers' rhythm, places and giving way.
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/temp_grid_test.c -o build/host/temp_grid_test
+build/host/temp_grid_test
 # The forecast's time span (forecast_span.h, header-only) and the hour axis's cadence
 # (forecast_grid.c, #included): built for a 24 h platform and for emery, whose 12 h / 24 h /
 # long classes, the long span's edge (fill) rule and floors, and the edge labels are pinned here.
