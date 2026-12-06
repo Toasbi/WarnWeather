@@ -64,15 +64,18 @@ like `scripts/check-forecast-span-lockstep.js`.
 - The lines follow the curve's temperature scale (`fit_temp_axis`) and stand under the curve and
   over the fill. A dotted line is 1 px every 3 px; a solid one runs whole. Both in light gray in
   this version; a Graph colors entry can come later.
-- The numbers: Gothic 18, whatever Larger graph fonts says, bold with Bold values, outlined in
-  black as the high and low are On graph, centered on their line, 2 px in from the plot's left
-  or right edge (right of the axis strip where High and low is On axis).
+- The numbers: in the high and low's font, Gothic 24 (the owner, 6 Dec, on the first dev pbw:
+  "I'd expect the line number font size to be larger.. Maybe it needs the same size as the
+  min/max"), bold with Bold values, outlined in black as the high and low are On graph, centered
+  on their line, 2 px in from the plot's left or right edge (right of the axis strip where High
+  and low is On axis).
 - A number keeps 6 px of ink from the next. Where the lines stand closer, every other line has its
   number, counted from a solid line; every fourth where that is still too close.
 - A number gives way where it would come within 2 px beside or 3 px over or under the high's or
   the low's ink.
 - With Larger graph fonts off, the high and low print in Gothic 24 while the lines' numbers show,
-  so they stay a size larger than the lines' numbers.
+  the lines' numbers' size. (The first dev pbw printed the lines' numbers in Gothic 18, a size
+  under the high and low; the owner found them too small.)
 
 ## Consequences
 
