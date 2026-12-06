@@ -1,0 +1,119 @@
+// test/page/forecast-graphs/preview-grid-lines.test.js — the forecast preview's grid lines
+// (docs/adr/0013-grid-lines-ride-the-graph-style.md): src/pkjs/page/forecast-graphs/
+// preview-forecast.js draws a graph style's temperature lines and their numbers by the watch's
+// rules (src/pkjs/forecast-graphs/domain/temp-grid.js, temp_grid.h mirrored), sizes the high and
+// low in Gothic 24 while the numbers show (forecast-axis.js numbersLarge), and, On axis, clears
+// the label strip after the plot as forecast_layer.c draw_left_axis does.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+require('../../../src/pkjs/lib/color.js');
+require('../../../src/pkjs/config-ui/lib/engine.js');
+const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
+const TG = require('../../../src/pkjs/forecast-graphs/domain/temp-grid.js');
+
+const EMERY = platform.computeEnv({ platform: 'emery' });
+const BASALT = platform.computeEnv({ platform: 'basalt' });
+const BASE = { secondaryLine: 'precip_prob', secondaryLineFill: true, thirdLine: 'off', fourthLine: 'off',
+  fifthLine: 'off', barSource: 'rain', dayNightShading: true, theme: 'dark', temperatureUnits: 'c',
+  forecastHours: '24' };
+// A screen picture's band on emery (preview-watch.js graphBand): a watch pixel a frame unit.
+const WATCH = { u: 1, f: 1, w: 200, h: 120, pad: 2, large: false };
+
+/**
+ * The preview of some settings.
+ * @param {Object} over Settings over BASE.
+ * @param {Object} [env] Platform env (emery).
+ * @param {Object} [watch] A screen picture's band, or none for the dialog's preview.
+ * @returns {string} SVG markup.
+ */
+function draw(over, env, watch) {
+  return FC.forecastPreview(Object.assign({}, BASE, over), env || EMERY, {},
+    watch ? { bare: true, axisY: 100, bleed: false, watch: watch } : undefined);
+}
+
+const count = (svg, cls) => (svg.match(new RegExp('class="' + cls + '"', 'g')) || []).length;
+
+test('a graph with Grid lines on draws its lines and numbers; with them off, or off emery, none', () => {
+  [null, WATCH].forEach((watch) => {
+    const what = watch ? 'a screen picture' : 'the dialog\'s preview';
+    ['graph', 'axis', 'off'].forEach((numbers) => {
+      const on = draw({ gridLines: true, gridValues: 'both', forecastAxisNumbers: numbers }, EMERY, watch);
+      assert.ok(count(on, 'grid-line') >= 2, what + ' ' + numbers + ': the lines');
+      assert.ok(count(on, 'grid-num') >= 1, what + ' ' + numbers + ': their numbers');
+      const off = draw({ gridLines: false, gridValues: 'both', forecastAxisNumbers: numbers }, EMERY, watch);
+      assert.equal(count(off, 'grid-line') + count(off, 'grid-num'), 0, what + ' ' + numbers + ': none off');
+    });
+    const alone = draw({ gridLines: true, gridValues: 'off' }, EMERY, watch);
+    assert.ok(count(alone, 'grid-line') >= 2, what + ': Off draws the lines alone');
+    assert.equal(count(alone, 'grid-num'), 0, what + ': and no numbers');
+    assert.equal(count(draw({ gridLines: true, gridValues: 'both' }, BASALT, watch), 'grid-line'), 0,
+      what + ': only a Pebble Time 2 draws them');
+  });
+});
+
+test('the lines are the watch\'s: light gray, dotted 1 px every 3 px from the plot\'s left + 1, solid ones whole', () => {
+  const svg = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off' }, EMERY, WATCH);
+  const dotted = [...svg.matchAll(/<line class="grid-line" x1="([\d.]+)"[^>]*stroke="#AAAAAA" stroke-width="1" stroke-dasharray="1 2"/g)];
+  const solid = [...svg.matchAll(/<rect class="grid-line" x="([\d.]+)"[^>]*width="(\d+)" height="1" fill="#AAAAAA"/g)];
+  assert.ok(dotted.length + solid.length >= 2, 'the lines');
+  dotted.forEach((m) => assert.equal(Number(m[1]), 1, 'from the plot\'s left (no axis: 0) + 1'));
+  solid.forEach((m) => assert.deepEqual([Number(m[1]), Number(m[2])], [0, 200], 'the whole plot'));
+  // Under the curve: every line comes before the temperature's path.
+  const curve = svg.indexOf('stroke-linecap="round"');
+  assert.ok(curve > svg.lastIndexOf('class="grid-line"'), 'the curve over the lines');
+  // The numbers after the curve, Gothic 18 (no Larger graph fonts in the numbers' own size).
+  const nums = svg.slice(svg.indexOf('class="grid-num"'));
+  assert.match(nums, /font-size="18"/);
+});
+
+test('the lines\' numbers are the watch\'s steps: multiples of 5 °C, or of 10 °F', () => {
+  [['c', 5], ['f', 10]].forEach(([units, step]) => {
+    const svg = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off', temperatureUnits: units },
+      EMERY, WATCH);
+    const values = [...svg.matchAll(/<g class="grid-num"[^>]*>.*?>(-?\d+)<\/text><\/g>/g)].map((m) => Number(m[1]));
+    assert.ok(values.length >= 1, units + ': numbers');
+    values.forEach((v) => assert.equal(v % step, 0, units + ' ' + v));
+  });
+  assert.equal(TG.STEP_C, 5);
+});
+
+test('the high and low print in Gothic 24 while the grid lines print their numbers, Larger graph fonts off', () => {
+  // The labels' sizes: the high and low in 18 or 24, the hour axis in 14, outside the grid
+  // numbers' groups.
+  const hilo = (svg) => [...svg.replace(/<g class="grid-num"[\s\S]*?<\/g>/g, '')
+    .matchAll(/<text [^>]*font-size="(\d+)"[^>]*>-?\d+<\/text>/g)]
+    .map((m) => Number(m[1])).filter((size) => size !== 14);
+  const graph = { forecastAxisNumbers: 'graph' };
+  assert.ok(hilo(draw(graph, EMERY, WATCH)).length >= 2, 'premise: the high and low');
+  assert.ok(hilo(draw(graph, EMERY, WATCH)).every((s) => s === 18), 'no grid lines: Gothic 18');
+  assert.ok(hilo(draw(Object.assign({ gridLines: true, gridValues: 'both' }, graph), EMERY, WATCH))
+    .every((s) => s === 24), 'their numbers showing: Gothic 24');
+  assert.ok(hilo(draw(Object.assign({ gridLines: true, gridValues: 'off' }, graph), EMERY, WATCH))
+    .every((s) => s === 18), 'the lines alone: Gothic 18');
+  // On axis the strip follows: as wide as Larger graph fonts makes it.
+  const strip = (svg) => Number(/<rect class="axis-strip" x="0" y="0" width="([\d.]+)"/.exec(svg)[1]);
+  const axis = { forecastAxisNumbers: 'axis' };
+  const plain = strip(draw(axis, EMERY, WATCH));
+  const gridded = strip(draw(Object.assign({ gridLines: true, gridValues: 'left' }, axis), EMERY, WATCH));
+  const large = strip(draw(axis, EMERY, Object.assign({}, WATCH, { large: true })));
+  assert.ok(gridded > plain, 'a wider strip');
+  assert.equal(gridded, large, 'Gothic 24\'s');
+});
+
+test('On axis the label strip is cleared after the plot, before the frame and the labels', () => {
+  [null, WATCH].forEach((watch) => {
+    const svg = draw({ forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'left' }, EMERY, watch);
+    const mask = svg.indexOf('class="axis-strip"');
+    assert.ok(mask > 0, 'the strip cleared');
+    assert.match(svg.slice(mask - 200, mask + 200), /class="axis-strip" x="0" y="0" width="[\d.]+" height="[\d.]+" fill="#000000"/);
+    assert.ok(mask > svg.indexOf('stroke-linecap="round"'), 'after the curve');
+    assert.ok(mask > svg.lastIndexOf('class="grid-line"'), 'after the grid lines');
+    const label = watch ? svg.indexOf('WatchGothic', mask) : svg.indexOf('°</text>', mask);
+    assert.ok(label > mask, 'the labels after it');
+    assert.ok(svg.indexOf('WatchGothic') === -1 || svg.indexOf('WatchGothic') > mask, 'none before it');
+  });
+  // Off the axis, no strip to clear.
+  assert.equal(count(draw({ forecastAxisNumbers: 'graph' }, EMERY, WATCH), 'axis-strip'), 0);
+});

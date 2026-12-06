@@ -59,6 +59,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         numbersArea = previewAxis.numbersArea, bothNumbers = previewAxis.bothNumbers,
         anchorShare = previewAxis.anchorShare, alignLabels = previewAxis.alignLabels,
         tempAxisRange = previewAxis.tempAxisRange;
+    // Grid lines (ADR 0013): the watch's rules for where the temperature's lines and their
+    // numbers go (temp_grid.h, mirrored; in the page bundle ahead of this file).
+    var tempGrid = (typeof require !== 'undefined')
+        ? require('../../forecast-graphs/domain/temp-grid.js') : window.TempGrid;
+    // The grid lines' colour on the watch (forecast_layer.c grid_lines_draw: GColorLightGray).
+    var GRID_COLOR = '#AAAAAA';
+    // Grid line values' places, by the grid byte's codes (temp-grid.js SIDE).
+    var GRID_SIDE = { left: tempGrid.SIDE.LEFT, right: tempGrid.SIDE.RIGHT, both: tempGrid.SIDE.BOTH,
+        off: tempGrid.SIDE.OFF };
+    // The scale's denominator for the preview's mapping (gridScale): fine enough that a line's row
+    // rounds as the preview's own y does.
+    var GRID_SCALE_R = 4096;
     var resolveInkLib = (typeof require !== 'undefined')
         ? require('../../theme/domain/resolve-ink.js') : window.ResolveInk;
     var isLightPolarity = resolveInkLib.isLightPolarity;
@@ -617,7 +629,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // Gothic hi/lo numbers need (forecast_layer.c text_labels_refresh: 2 px more, 15 at
         // least, then BOTTOM_VIEW_LABEL_GAP to the plot), from the screen's edge or emery's pad.
         var watch = (opts && opts.watch) || null;
-        var labelCh = watch && watch.large ? 24 : 18;
+        // Grid lines (ADR 0013, forecast-axis.js gridDrawn: a known emery with them on) and
+        // whether they print their numbers (Grid line values not Off).
+        var gridOn = forecastAxis.gridDrawn(state, env);
+        var gridNumbers = gridOn && forecastAxis.gridValues(state) !== 'off';
+        // The high and low print in GOTHIC_24 with Larger graph fonts, or on emery while the
+        // grid lines print their numbers (forecast-axis.js numbersLarge; forecast_layer.c
+        // s_hilo_large), On axis too, where the strip follows.
+        var labelCh = watch && (watch.large || (watch.f && gridNumbers)) ? 24 : 18;
         // Bold values (forecast-axis.js numbersBold): the watch prints the hi/lo numbers in the
         // label font's bold face, and sizes the strip by them (bottom_view.c
         // bottom_view_number_size).
@@ -1124,6 +1143,94 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             return lineFor(metric, color, style === 'bold' ? boldW : mainW);
         }
 
+        // The grid lines' geometry in watch pixels (a screen picture's `u` frame units each; one
+        // frame unit in the other previews, whose 200-unit frame is emery's 200 px): the plot's
+        // columns and its content rows, from its top (under a top stripe band) to its zero row.
+        var gu = watch ? watch.u : 1;
+        var gridX0 = Math.round(PX0 / gu), gridX1 = Math.round(PX1 / gu);
+        /**
+         * The preview's temperature scale as temp-grid.js takes one: row(t) = y0 - floor((p t + q)
+         * / r), here the row nearest yT(t) (in watch pixels), the curve's own mapping, so the
+         * lines stand where the preview's curve says each temperature is.
+         * @returns {?{p: number, q: number, r: number, y0: number}} null for a flat range.
+         */
+        function gridScale() {
+            if (!(tmax > tmin)) { return null; }
+            var k = (ybot - ytop) / (tmax - tmin) / gu;
+            var p = Math.round(k * GRID_SCALE_R);
+            if (p <= 0) { return null; }
+            return { p: p, q: Math.round(((-ybot / gu) - tmin * k + 0.5) * GRID_SCALE_R), r: GRID_SCALE_R, y0: 0 };
+        }
+        /**
+         * The grid lines of this graph (forecast_layer.c grid_build): over the range its labels
+         * print, in the plot's content rows, their numbers placed while they show.
+         * @returns {!Array<{t: number, y: number, ink: ?number, solid: boolean}>} none while it
+         *   draws no grid lines.
+         */
+        function gridLines() {
+            var sc = gridOn ? gridScale() : null;
+            if (!sc) { return []; }
+            var top = Math.round(PTL / gu), base = Math.round(PB / gu);
+            var set = tempGrid.lines(sc, top, base, tLabelMin, tLabelMax, state.temperatureUnits !== 'f');
+            if (gridNumbers) { tempGrid.numbers(set, top, base); }
+            return set.lines.slice(0, set.n);
+        }
+        var grid = gridLines();
+        // The high's and low's ink boxes On graph (drawNumbersOnGraph writes them), in watch
+        // pixels: the grid lines' numbers give way to them.
+        var hiloInk = [];
+        /**
+         * The grid lines, under the curve and over the fill (forecast_layer.c grid_lines_draw): a
+         * dotted one 1 px every 3 px from the plot's left edge + 1, a solid one its whole width,
+         * both light gray.
+         * @returns {string} SVG markup.
+         */
+        function drawGridLines() {
+            return grid.map(function (l) {
+                var y = l.y * gu, w = gridX1 - gridX0;
+                if (l.solid) {
+                    return '<rect class="grid-line" x="' + gridX0 * gu + '" y="' + y + '" width="' + w * gu
+                        + '" height="' + gu + '" fill="' + GRID_COLOR + '" shape-rendering="crispEdges"></rect>';
+                }
+                return '<line class="grid-line" x1="' + (gridX0 + 1) * gu + '" y1="' + (y + gu / 2) + '" x2="'
+                    + gridX1 * gu + '" y2="' + (y + gu / 2) + '" stroke="' + GRID_COLOR + '" stroke-width="' + gu
+                    + '" stroke-dasharray="' + gu + ' ' + 2 * gu + '" shape-rendering="crispEdges"></line>';
+            }).join('');
+        }
+        /**
+         * The grid lines' numbers (forecast_layer.c grid_numbers_draw): at the plot's left edge,
+         * its right end or both (Grid line values), 2 px in, each left out where it would touch
+         * the high's or the low's ink. A screen picture prints them as the watch does, in Gothic
+         * 18 (bold with Bold values) outlined in the background; the other previews in their
+         * own small type, as their high and low.
+         * @returns {string} SVG markup.
+         */
+        function drawGridNumbers() {
+            if (!gridNumbers) { return ''; }
+            var side = GRID_SIDE[forecastAxis.gridValues(state)], out = '';
+            grid.forEach(function (l) {
+                if (l.ink === null) { return; }
+                var t = String(l.t);
+                var w = watch ? WT.width(18, labelBold, t) : t.length * NUMBER_CHAR_W;
+                tempGrid.xs(side, gridX0, gridX1, w).forEach(function (x) {
+                    if (tempGrid.givesWay(x, w, l.ink, hiloInk)) { return; }
+                    if (watch) {
+                        var top = l.ink - tempGrid.INK_TOP;
+                        out += '<g class="grid-num" transform="scale(' + gu + ')">'
+                            + WT.line(18, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
+                                + '" stroke-width="2" stroke-linejoin="round"')
+                            + WT.line(18, labelBold, x, top, ink.fg, t) + '</g>';
+                        return;
+                    }
+                    out += '<g class="grid-num"><text x="' + x + '" y="' + (l.y + 3) + '" font-size="8" fill="' + ink.bg
+                        + '" stroke="' + ink.bg + '" stroke-width="2" stroke-linejoin="round" font-family="sans-serif"'
+                        + ' font-weight="600" text-anchor="start">' + t + '</text>'
+                        + txt(x, l.y + 3, 8, '#AEB4BD', 'start', 600, t) + '</g>';
+                });
+            });
+            return out;
+        }
+
         /**
          * The hi/lo numbers on the graph (left axis, On graph): forecast_numbers.h
          * forecast_numbers_on_graph (via forecast_layer.c draw_axis_numbers), mirrored. The hi
@@ -1196,11 +1303,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             function number(b, t) {
                 if (watch) {
                     var u = watch.u, x = Math.round(b.x / u), top = Math.round(b.base / u) - labelCh;
+                    // Its ink box, which the grid lines' numbers give way to (forecast_numbers.h:
+                    // status_ink_top and status_cap_h of the label font).
+                    var cap = Math.floor(labelCh / 2) + 2;
+                    hiloInk.push({ x0: x, x1: x + WT.width(labelCh, labelBold, t), inkTop: top + labelCh - cap,
+                        inkH: cap });
                     return '<g transform="scale(' + u + ')">'
                         + WT.line(labelCh, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
                             + '" stroke-width="2" stroke-linejoin="round"')
                         + WT.line(labelCh, labelBold, x, top, ink.fg, t) + '</g>';
                 }
+                // The small type's ink, about 6 units over its baseline.
+                hiloInk.push({ x0: Math.round(b.x), x1: Math.round(b.x + t.length * NUMBER_CHAR_W),
+                    inkTop: Math.round(b.base) - 6, inkH: 6 });
                 var under = '<text x="' + b.x + '" y="' + b.base + '" font-size="8" fill="' + ink.bg + '" stroke="' + ink.bg
                     + '" stroke-width="2" stroke-linejoin="round" font-family="sans-serif" font-weight="600" text-anchor="start">'
                     + t + '</text>';
@@ -1377,7 +1492,17 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 e += seriesFor(LINES[li].metric, LINES[li].style, LINES[li].color);
             }
         }
+        // The grid lines, over the fill, the bars and the metric lines, under the curve.
+        e += drawGridLines();
         e += drawTempCurve();
+        // On axis the watch clears the label strip after everything the plot drew
+        // (forecast_layer.c draw_left_axis: the strip filled with the background down to the hour
+        // axis), so nothing of the plot, the curve's round cap included, shows left of the axis
+        // line; the frame and the labels come after.
+        if (axisOn) {
+            e += '<rect class="axis-strip" x="0" y="0" width="' + PX0 + '" height="' + PB + '" fill="' + ink.bg
+                + '"></rect>';
+        }
         if (watch) {
             // The plot's frame over the curve (forecast_layer.c CHART_LAYER_FRAME): its zero
             // row and, with the left axis on, its left edge, a watch pixel wide.
@@ -1422,6 +1547,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         } else if (ax.numbers === forecastAxis.GRAPH) {
             e += drawNumbersOnGraph();
         }
+        // The grid lines' numbers, with the high and low, giving way to them.
+        e += drawGridNumbers();
         e += drawAxis();
         e += legend.markup;
         return svgFrame(e, frameH, { bleed: !(opts && opts.bleed === false) });

@@ -162,6 +162,9 @@ var APP_FILES = [
   // The setup wizard's sample weather (window.ForecastSample, a leaf): the hours its forecast
   // previews draw (forecastPreview's `sample`). wizard.js reads it when that step renders.
   path.join(ROOT, 'src/pkjs/page/forecast-graphs/forecast-sample.js'),
+  // The grid lines' rules (window.TempGrid, the watch's temp_grid.h mirrored, a leaf): the
+  // forecast preview binds it while its body runs, so it precedes it.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/temp-grid.js'),
   path.join(ROOT, 'src/pkjs/page/forecast-graphs/preview-forecast.js'),
   path.join(ROOT, 'src/pkjs/page/weather/preview-radar.js'),
   path.join(ROOT, 'src/pkjs/page/telemetry/preview-diagnostics.js'),
