@@ -27,8 +27,8 @@
     var MIN_GAP = 8;         // rows between two shown lines, else the step doubles
     var ROW_TOP = 2;         // the first row a line shows on: the plot's top + 2
     var ROW_BASE = 3;        // the last: the zero row - 3
-    var INK_H = 11;          // Gothic 18's digit ink
-    var INK_TOP = 7;         // its box top to its ink
+    var INK_H = 14;          // Gothic 24's digit ink, regular and bold
+    var INK_TOP = 10;        // its box top to its ink
     var NUM_GAP = 6;         // clear rows between two numbers' ink
     var EVERY_MAX = 4;       // every fourth line's number at the most
     var EDGE = 2;            // a number's columns in from the plot's edge
@@ -230,7 +230,7 @@
             l.ink = null;
             // Exact: every line's value is a multiple of the step, `f` among them.
             if (((l.t - f) / set.step) % e !== 0) { continue; }
-            var ink = l.y - (INK_H - 1) / 2;
+            var ink = l.y - Math.floor((INK_H - 1) / 2);
             if (ink < top || ink + INK_H > base) { continue; }
             var near = false;
             for (var j = 0; j < i && !near; j += 1) {

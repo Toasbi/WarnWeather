@@ -149,27 +149,32 @@ test('the lines: their steps, solid lines, rows and order in °C and °F', () =>
 });
 
 test('the numbers: rhythm, placement, sides and giving way', () => {
-  assert.deepEqual([17, 16, 9, 8, 32767].map(grid.every), [1, 2, 2, 4, 1]);
+  assert.deepEqual([20, 19, 10, 9, 32767].map(grid.every), [1, 2, 2, 4, 1]);
   assert.equal(grid.from([{ t: 0, solid: true }, { t: 20, solid: true }, { t: -5, solid: false }]), 0);
   assert.equal(grid.from([{ t: -20, solid: true }, { t: -5, solid: false }]), -20);
   assert.equal(grid.from([{ t: 5, solid: false }, { t: 10, solid: false }]), 5);
   let set = plotLines(0, 200, 14, 86, true);
-  assert.equal(grid.numbers(set, 0, 200), 9);
-  assert.equal(inks(set), '0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:2');
+  assert.equal(grid.numbers(set, 0, 200), 8);
+  assert.equal(inks(set), '0:141 20:48 -5:164 5:118 -10:- 10:94 15:71 25:25 30:1',
+    "-10's ink would reach the zero row");
   set = plotLines(0, 200, 14, 86, true, 3, 200);
   grid.numbers(set, 3, 200);
-  assert.equal(inks(set), '0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:-');
+  assert.equal(inks(set), '0:141 20:48 -5:164 5:118 -10:- 10:94 15:71 25:25 30:-');
+  set = plotLines(0, 80, 14, 50, true);
+  assert.equal(set.dy, 16);
+  grid.numbers(set, 0, 80);
+  assert.equal(inks(set), '0:34 -5:- 5:- -10:- 10:1', 'every other line, from 0');
   set = plotLines(0, 50, 14, 50, true);
   assert.equal(set.dy, 9);
   grid.numbers(set, 0, 50);
-  assert.equal(inks(set), '0:20 -5:- 5:- -10:38 10:2', 'every other line, from 0');
+  assert.equal(inks(set), '0:19 -5:- 5:- -10:- 10:-', 'every fourth line');
   set = plotLines(0, 70, -40, 4, true);
   grid.numbers(set, 0, 70);
-  assert.equal(inks(set), '-20:13 -40:58 -25:- -30:36 -35:-', 'from the solid line');
-  const tight = { n: 3, step: 40, dy: 17, lines: [{ t: 0, y: 50, solid: true },
-    { t: 40, y: 33, solid: true }, { t: 80, y: 34, solid: false }] };
+  assert.equal(inks(set), '-20:12 -40:- -25:- -30:35 -35:-', 'from the solid line');
+  const tight = { n: 3, step: 40, dy: 20, lines: [{ t: 0, y: 50, solid: true },
+    { t: 40, y: 30, solid: true }, { t: 80, y: 36, solid: false }] };
   grid.numbers(tight, 0, 100);
-  assert.equal(inks(tight), '0:45 40:28 80:-');
+  assert.equal(inks(tight), '0:44 40:24 80:-');
   assert.equal(grid.numbers({ n: 0, step: 5, dy: 32767, lines: [] }, 0, 100), 0);
 
   assert.deepEqual(grid.xs(grid.SIDE.LEFT, 20, 200, 12), [22]);
@@ -177,7 +182,7 @@ test('the numbers: rhythm, placement, sides and giving way', () => {
   assert.deepEqual(grid.xs(grid.SIDE.BOTH, -9, 200, 12), [-7, 186]);
   assert.deepEqual(grid.xs(grid.SIDE.OFF, 20, 200, 12), []);
 
-  const hi = [{ x0: 100, x1: 112, inkTop: 40, inkH: 11 }];
+  const hi = [{ x0: 100, x1: 112, inkTop: 40, inkH: 14 }];
   assert.equal(grid.givesWay(20, 12, 40, hi), false);
   assert.equal(grid.givesWay(100, 12, 40, []), false);
   assert.equal(grid.givesWay(100, 12, 40, hi), true);
@@ -185,8 +190,8 @@ test('the numbers: rhythm, placement, sides and giving way', () => {
   assert.equal(grid.givesWay(87, 12, 40, hi), true);
   assert.equal(grid.givesWay(114, 12, 40, hi), false);
   assert.equal(grid.givesWay(113, 12, 40, hi), true);
-  assert.equal(grid.givesWay(100, 12, 26, hi), false);
-  assert.equal(grid.givesWay(100, 12, 27, hi), true);
-  assert.equal(grid.givesWay(100, 12, 54, hi), false);
-  assert.equal(grid.givesWay(100, 12, 53, hi), true);
+  assert.equal(grid.givesWay(100, 12, 23, hi), false);
+  assert.equal(grid.givesWay(100, 12, 24, hi), true);
+  assert.equal(grid.givesWay(100, 12, 57, hi), false);
+  assert.equal(grid.givesWay(100, 12, 56, hi), true);
 });

@@ -407,10 +407,10 @@ static int s_label_vals[2];
 // whose settings page has no Bold values, keeps the label font.
 static bool s_numbers_bold;
 #if defined(PBL_PLATFORM_EMERY)
-// emery: while the grid lines' numbers show (Gothic 18 whatever Larger graph fonts says), the
-// high and low print in Gothic 24 with Larger graph fonts off too, so they stay a size larger
-// than the lines' numbers (ADR 0013). Set with the label texts (text_labels_refresh), so the
-// strip is measured and the numbers drawn in one font; false, the label font as everywhere.
+// emery: while the grid lines' numbers show, the high and low print in Gothic 24 with Larger
+// graph fonts off too, and the lines' numbers in the same font (ADR 0013: the owner found
+// Gothic 18 too small). Set with the label texts (text_labels_refresh), so the strip is
+// measured and the numbers drawn in one font; false, the label font as everywhere.
 static bool s_hilo_large;
 
 static GFont numbers_font_pick(void) {
@@ -609,23 +609,20 @@ static __attribute__((noinline)) void grid_lines_draw(GContext *ctx, const TempG
     }
 }
 
-// emery: the grid lines' numbers, with the high and low: Gothic 18 (bold with Bold values),
-// outlined as the numbers On graph are (draw_number), at the plot's left edge x0, its right
+// emery: the grid lines' numbers, with the high and low: in their font, Gothic 24 whenever the
+// numbers show (numbers_font, s_hilo_large; bold with Bold values), outlined as the numbers On graph are (draw_number), at the plot's left edge x0, its right
 // end x1 or both (Grid line values), each left out where it would touch the high's or the
 // low's ink, hilo[0..n_hilo) (draw_axis_numbers).
 static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const TempGridLine *lines,
                                                         int n, const TempGridInkBox *hilo,
                                                         int n_hilo, int x0, int x1) {
-    const GFont font = fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_BOLD
-                                                            : BOTTOM_VIEW_LABEL_FONT_KEY);
+    const GFont font = numbers_font();
     const int side = graph_style_grid_values(s_style_rec);
     char text[8];
     for (int i = 0; i < n; ++i) {
         if (lines[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
         snprintf(text, sizeof(text), "%d", lines[i].t);
-        const GSize size = graphics_text_layout_get_content_size(text, font, GRect(0, 0, 200, 40),
-                                                                 GTextOverflowModeFill,
-                                                                 GTextAlignmentLeft);
+        const GSize size = numbers_size(text);
         int xs[2];
         const int k = temp_grid_xs(side, x0, x1, size.w, xs);
         for (int j = 0; j < k; ++j) {
@@ -1142,7 +1139,7 @@ static void text_labels_refresh()
     s_numbers_bold = persist_get_forecast_numbers_bold();
 #endif
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: the high and low a size above the grid lines' numbers while those show.
+    // emery: the high and low in Gothic 24 while the grid lines' numbers show, in their font.
     s_hilo_large = grid_numbers_on() && !config_large_graph_font();
 #endif
     // The left axis's numbers On graph or Off (emery's options; 0 elsewhere) claim no strip:

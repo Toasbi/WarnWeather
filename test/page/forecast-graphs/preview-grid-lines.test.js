@@ -2,7 +2,8 @@
 // (docs/adr/0013-grid-lines-ride-the-graph-style.md): src/pkjs/page/forecast-graphs/
 // preview-forecast.js draws a graph style's temperature lines and their numbers by the watch's
 // rules (src/pkjs/forecast-graphs/domain/temp-grid.js, temp_grid.h mirrored), sizes the high and
-// low in Gothic 24 while the numbers show (forecast-axis.js numbersLarge), and, On axis, clears
+// low, and the lines' numbers with them, in Gothic 24 while the numbers show (forecast-axis.js
+// numbersLarge), and, On axis, clears
 // the label strip after the plot as forecast_layer.c draw_left_axis does.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -63,9 +64,21 @@ test('the lines are the watch\'s: light gray, dotted 1 px every 3 px from the pl
   // Under the curve: every line comes before the temperature's path.
   const curve = svg.indexOf('stroke-linecap="round"');
   assert.ok(curve > svg.lastIndexOf('class="grid-line"'), 'the curve over the lines');
-  // The numbers after the curve, Gothic 18 (no Larger graph fonts in the numbers' own size).
-  const nums = svg.slice(svg.indexOf('class="grid-num"'));
-  assert.match(nums, /font-size="18"/);
+  // The numbers after the curve, in the high and low's font: Gothic 24 (ADR 0013), with Larger
+  // graph fonts off or on, bold with Bold values.
+  [false, true].forEach((large) => {
+    [false, true].forEach((bold) => {
+      const each = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'graph',
+        statusBoldAll: bold }, EMERY, Object.assign({}, WATCH, { large: large }));
+      const groups = [...each.matchAll(/<g class="grid-num"[\s\S]*?<\/g>/g)].map((m) => m[0]);
+      assert.ok(groups.length >= 1, 'premise: numbers');
+      groups.forEach((g) => {
+        assert.doesNotMatch(g, /font-size="(?!24")\d+"/, 'Gothic 24 only');
+        assert.match(g, /font-size="24"/);
+        assert.match(g, bold ? /font-weight="700"/ : /font-weight="400"/, 'bold with Bold values');
+      });
+    });
+  });
 });
 
 test('the lines\' numbers are the watch\'s steps: multiples of 5 °C, or of 10 °F', () => {

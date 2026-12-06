@@ -1200,9 +1200,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         /**
          * The grid lines' numbers (forecast_layer.c grid_numbers_draw): at the plot's left edge,
          * its right end or both (Grid line values), 2 px in, each left out where it would touch
-         * the high's or the low's ink. A screen picture prints them as the watch does, in Gothic
-         * 18 (bold with Bold values) outlined in the background; the other previews in their
-         * own small type, as their high and low.
+         * the high's or the low's ink. A screen picture prints them as the watch does, in the high
+         * and low's font, Gothic 24 while they show (labelCh; bold with Bold values), outlined in
+         * the background; the other previews in their own small type, as their high and low.
          * @returns {string} SVG markup.
          */
         function drawGridNumbers() {
@@ -1211,15 +1211,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             grid.forEach(function (l) {
                 if (l.ink === null) { return; }
                 var t = String(l.t);
-                var w = watch ? WT.width(18, labelBold, t) : t.length * NUMBER_CHAR_W;
+                var w = watch ? WT.width(labelCh, labelBold, t) : t.length * NUMBER_CHAR_W;
                 tempGrid.xs(side, gridX0, gridX1, w).forEach(function (x) {
                     if (tempGrid.givesWay(x, w, l.ink, hiloInk)) { return; }
                     if (watch) {
                         var top = l.ink - tempGrid.INK_TOP;
                         out += '<g class="grid-num" transform="scale(' + gu + ')">'
-                            + WT.line(18, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
+                            + WT.line(labelCh, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
                                 + '" stroke-width="2" stroke-linejoin="round"')
-                            + WT.line(18, labelBold, x, top, ink.fg, t) + '</g>';
+                            + WT.line(labelCh, labelBold, x, top, ink.fg, t) + '</g>';
                         return;
                     }
                     out += '<g class="grid-num"><text x="' + x + '" y="' + (l.y + 3) + '" font-size="8" fill="' + ink.bg

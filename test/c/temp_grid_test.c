@@ -266,10 +266,11 @@ static void test_against_reference(void) {
 }
 
 static void test_rhythm(void) {
-    expect("every.17", temp_grid_every(17), 1);
-    expect("every.16", temp_grid_every(16), 2);
-    expect("every.9", temp_grid_every(9), 2);
-    expect("every.8", temp_grid_every(8), 4);
+    // A number's ink (14 rows, Gothic 24) and its 6 clear rows: 20 rows from one to the next.
+    expect("every.20", temp_grid_every(20), 1);
+    expect("every.19", temp_grid_every(19), 2);
+    expect("every.10", temp_grid_every(10), 2);
+    expect("every.9", temp_grid_every(9), 4);
     expect("every.one_line", temp_grid_every(INT16_MAX), 1);
     // from: 0 if shown, else the first solid line, else the lowest.
     const TempGridLine with0[] = { { 0, 50, 0, true }, { 20, 30, 0, true }, { -5, 55, 0, false } };
@@ -304,25 +305,33 @@ static void test_numbers(void) {
     TempGridScale s;
     TempGridLine l[TEMP_GRID_MAX_LINES];
     TempGridSet set;
-    // 23 rows a step: every line its number, each centred (ink 5 rows over its row).
+    // 23 rows a step: every line its number, each centred (ink 6 rows over its row), but -10
+    // °C, on row 193, whose ink (187 .. 200) would reach the zero row.
     plot_scale(0, 200, 14, 86, true, &s);
     set = temp_grid_lines(&s, 0, 200, s_lo, s_hi, true, l);
-    expect("tall.placed", temp_grid_numbers(l, set, 0, 200), 9);
+    expect("tall.placed", temp_grid_numbers(l, set, 0, 200), 8);
     expect_numbers("tall", l, set.n,
-                   "0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:2");
-    // 30 °F the ink must not leave the plot: at row 7 its ink would start on row 2, fine;
+                   "0:141 20:48 -5:164 5:118 -10:- 10:94 15:71 25:25 30:1");
+    // 30 °C the ink must not leave the plot: at row 7 its ink would start on row 1, fine;
     // on a plot starting at row 3 it would leave it.
     set = temp_grid_lines(&s, 3, 200, s_lo, s_hi, true, l);
     temp_grid_numbers(l, set, 3, 200);
     expect_numbers("tall.top", l, set.n,
-                   "0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:-");
-    // Lines 9 rows apart: every other one has its number, counted from 0, on both sides of it.
+                   "0:141 20:48 -5:164 5:118 -10:- 10:94 15:71 25:25 30:-");
+    // Lines 16 rows apart: every other one has its number, counted from 0 (-10's ink would
+    // reach the zero row).
+    plot_scale(0, 80, 14, 50, true, &s);   // -10 .. 10 °C, 66 rows for 20 degrees
+    set = temp_grid_lines(&s, 0, 80, s_lo, s_hi, true, l);
+    expect("half.step", set.step, 5);
+    expect("half.dy", set.dy, 16);
+    temp_grid_numbers(l, set, 0, 80);
+    expect_numbers("half", l, set.n, "0:34 -5:- 5:- -10:- 10:1");
+    // 9 rows apart: every fourth.
     plot_scale(0, 50, 14, 50, true, &s);   // -10 .. 10 °C, 36 rows for 20 degrees
     set = temp_grid_lines(&s, 0, 50, s_lo, s_hi, true, l);
-    expect("half.step", set.step, 5);
-    expect("half.dy", set.dy, 9);
+    expect("quarter.dy", set.dy, 9);
     temp_grid_numbers(l, set, 0, 50);
-    expect_numbers("half", l, set.n, "0:20 -5:- 5:- -10:38 10:2");
+    expect_numbers("quarter", l, set.n, "0:19 -5:- 5:- -10:- 10:-");
     // Counted from the solid line where 0 is not shown: -20 °C, then -30, never -25 or -15.
     plot_scale(0, 100, -22, -4, true, &s);   // -30 .. -20 °C
     set = temp_grid_lines(&s, 0, 100, s_lo, s_hi, true, l);
@@ -334,16 +343,16 @@ static void test_numbers(void) {
     temp_grid_numbers(l, set, 0, 70);
     expect_said("solid_from2", l, set.n, "-20s -40s -25 -30 -35");
     expect("solid_from2.every", temp_grid_every(set.dy), 2);
-    expect_numbers("solid_from2", l, set.n, "-20:13 -40:58 -25:- -30:36 -35:-");
+    expect_numbers("solid_from2", l, set.n, "-20:12 -40:- -25:- -30:35 -35:-");
     // A number too near one placed before it is left out, though the rhythm names it.
     TempGridLine tight[] = { { 0, 50, 0, true }, { 40, 34, 0, true }, { 80, 18, 0, false } };
     const TempGridSet ts = { 3, 40, 16 };   // the rhythm says every other: 0 and 80
     temp_grid_numbers(tight, ts, 0, 100);
-    expect_numbers("tight", tight, 3, "0:45 40:- 80:13");
-    TempGridLine tight2[] = { { 0, 50, 0, true }, { 40, 33, 0, true }, { 80, 34, 0, false } };
-    const TempGridSet ts2 = { 3, 40, 17 };  // every line, but 80's ink 16 rows from 0's
+    expect_numbers("tight", tight, 3, "0:44 40:- 80:12");
+    TempGridLine tight2[] = { { 0, 50, 0, true }, { 40, 30, 0, true }, { 80, 36, 0, false } };
+    const TempGridSet ts2 = { 3, 40, 20 };  // every line, but 80's ink 14 rows from 0's
     temp_grid_numbers(tight2, ts2, 0, 100);
-    expect_numbers("tight2", tight2, 3, "0:45 40:28 80:-");
+    expect_numbers("tight2", tight2, 3, "0:44 40:24 80:-");
     // An empty set places nothing.
     const TempGridSet none = { 0, 5, INT16_MAX };
     expect("none", temp_grid_numbers(l, none, 0, 100), 0);
@@ -362,8 +371,8 @@ static void test_sides(void) {
 }
 
 static void test_give_way(void) {
-    // The high's ink: columns 100 .. 111, rows 40 .. 50.
-    const TempGridInkBox hi[] = { { 100, 112, 40, 11 } };
+    // The high's ink: columns 100 .. 111, rows 40 .. 53.
+    const TempGridInkBox hi[] = { { 100, 112, 40, 14 } };
     expect("clear", temp_grid_gives_way(20, 12, 40, hi, 1), false);
     expect("no_boxes", temp_grid_gives_way(100, 12, 40, hi, 0), false);
     expect("over", temp_grid_gives_way(100, 12, 40, hi, 1), true);
@@ -373,10 +382,10 @@ static void test_give_way(void) {
     expect("right_2", temp_grid_gives_way(114, 12, 40, hi, 1), false);
     expect("right_1", temp_grid_gives_way(113, 12, 40, hi, 1), true);
     // Over and under: 3 clear rows keep it, 2 do not.
-    expect("above_3", temp_grid_gives_way(100, 12, 40 - 14, hi, 1), false);   // ink to 36
-    expect("above_2", temp_grid_gives_way(100, 12, 40 - 13, hi, 1), true);
-    expect("below_3", temp_grid_gives_way(100, 12, 54, hi, 1), false);
-    expect("below_2", temp_grid_gives_way(100, 12, 53, hi, 1), true);
+    expect("above_3", temp_grid_gives_way(100, 12, 40 - 17, hi, 1), false);   // ink to 36
+    expect("above_2", temp_grid_gives_way(100, 12, 40 - 16, hi, 1), true);
+    expect("below_3", temp_grid_gives_way(100, 12, 57, hi, 1), false);
+    expect("below_2", temp_grid_gives_way(100, 12, 56, hi, 1), true);
     // The low's box, second of two.
     const TempGridInkBox both[] = { { 100, 112, 40, 14 }, { 30, 42, 80, 14 } };
     expect("low", temp_grid_gives_way(35, 10, 85, both, 2), true);

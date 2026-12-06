@@ -29,8 +29,10 @@
 // °C; 10, 20, 40 ... °F), at every graph height. Order: 0 first, then the other solid lines,
 // then the dotted ones, each group nearest 0 first (the lower of two as near).
 //
-// THE NUMBERS. Gothic 18 (status_metrics.h: its digit ink 11 rows, 7 under the box top),
-// centred on their lines, each keeping TEMP_GRID_NUM_GAP clear rows from the next one's ink.
+// THE NUMBERS. In the high and low's font, Gothic 24, bold with Bold values (its digit ink 14
+// rows, 10 under the box top, in both faces: status_metrics.h status_cap_h and status_ink_top,
+// and the font's own glyphs, scripts/text-fonts-system.json), centred on their lines (the line
+// on the ink's 7th row), each keeping TEMP_GRID_NUM_GAP clear rows from the next one's ink.
 // In a steady rhythm: where the lines stand closer than that, every other line has its number,
 // counted from 0 or a solid line; every fourth where even that is too close. Placed in the
 // lines' order; a number whose ink would leave the plot's rows, or come too near one already
@@ -47,8 +49,8 @@
 #define TEMP_GRID_MIN_GAP       8     // rows between two shown lines, else the step doubles
 #define TEMP_GRID_ROW_TOP       2     // the first row a line shows on: the plot's top + 2
 #define TEMP_GRID_ROW_BASE      3     // the last: the zero row - 3
-#define TEMP_GRID_INK_H         11    // Gothic 18's digit ink (status_metrics.h status_cap_h)
-#define TEMP_GRID_INK_TOP       7     // its box top to its ink (status_ink_top)
+#define TEMP_GRID_INK_H         14    // Gothic 24's digit ink (status_metrics.h status_cap_h)
+#define TEMP_GRID_INK_TOP       10    // its box top to its ink (status_ink_top)
 #define TEMP_GRID_NUM_GAP       6     // clear rows between two numbers' ink
 #define TEMP_GRID_EVERY_MAX     4     // every fourth line's number at the most
 #define TEMP_GRID_EDGE          2     // a number's columns in from the plot's edge
