@@ -92,6 +92,7 @@ test('a countdown with nothing stored is its kind\'s defaults', () => {
   assert.deepEqual(shown(timer.text), shown(settingsLib.presetSlot(plugins.kindOf('timer'), 0)));
 
   const calendar = settingsLib.countdownOf(null, 'calendar');
+  assert.deepEqual(calendar.showIn, [{ bar: 'top', slots: [1, 0, 2] }]);
   assert.equal(calendar.lead, 30);
   assert.equal(calendar.whileOn, 'left');
   assert.equal(calendar.check, null);
@@ -145,6 +146,16 @@ test('a countdown at its defaults is written as nothing, and the empty fields at
   c.showIn = [];
   assert.equal(settingsLib.formatFields(c), '!-!!!!!!hide');
   assert.deepEqual(read('calendar', '!-!!!!!!hide').showIn, []);
+});
+
+test('a Show in the user picked is kept, even one that was Calendar\'s default before its right slot', () => {
+  // Calendar's default gained the right slot (the owner, 2026-12-06). A Show in at the default is
+  // written as nothing and takes the new one; a Show in of the user's own is written out and kept.
+  const c = settingsLib.countdownOf({}, 'calendar');
+  c.showIn = [{ bar: 'top', slots: [1, 0] }];
+  assert.equal(settingsLib.formatFields(c), '!top.10');
+  assert.deepEqual(read('calendar', '!top.10').showIn, [{ bar: 'top', slots: [1, 0] }]);
+  assert.deepEqual(read('calendar', '').showIn, [{ bar: 'top', slots: [1, 0, 2] }]);
 });
 
 test('a field that is not well-formed reads as its default and costs no other field', () => {

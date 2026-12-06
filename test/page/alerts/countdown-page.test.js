@@ -82,7 +82,7 @@ test('a row says when and where its countdown shows, Disabled and in no bar dimm
   const summary = (S, id) => page.summary(S, EMERY, { id: id });
   assert.equal(summary({}, 'timer'), 'While a timer is active · Watch bar, left, then middle, in the slot’s place');
   assert.equal(summary({}, 'calendar'),
-    'From 30 min before your next event until it ends · Watch bar, middle, then left, in the slot’s place');
+    'From 30 min before your next event until it ends · Watch bar, middle, then left, then right, in the slot’s place');
   assert.equal(summary({}, 'flights'), 'From 3 h before take-off · Watch bar, middle, then left, in the slot’s place');
   assert.equal(summary({}, 'swissTrains'), 'In the hours you set · Watch bar, middle, then left, in the slot’s place');
   const S = {};

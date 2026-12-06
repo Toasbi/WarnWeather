@@ -73,6 +73,12 @@
     /** The Watch bar's left slot and then its middle; its middle and then its left. */
     var LEFT_FIRST = [{ bar: 'top', slots: [0, 1] }];
     var MIDDLE_FIRST = [{ bar: 'top', slots: [1, 0] }];
+    /**
+     * Calendar's: the Watch bar's middle, its left and then its right (the owner, 2026-12-06: the
+     * right slot as its third place). It takes the right while other countdowns hold the middle
+     * and the left, and a long event name can take the room of both edges before it shortens.
+     */
+    var MIDDLE_LEFT_RIGHT = [{ bar: 'top', slots: [1, 0, 2] }];
 
     /**
      * The kinds, in Add a plugin countdown's order (and the default list's: countdown-settings.js).
@@ -112,7 +118,7 @@
             id: 'calendar', name: 'Calendar', group: 'Events', plugin: OWN_CALENDAR,
             category: 'calendar', item: 'event', to: EVENT_TO, need: NO_ALL_DAY, paused: null,
             show: 'before', lead: 30, end: 'ends_at',
-            check: null, live: true, starts: true, showIn: MIDDLE_FIRST, icon: 'calendar',
+            check: null, live: true, starts: true, showIn: MIDDLE_LEFT_RIGHT, icon: 'calendar',
             updates: false, permission: 'Calendar', flick: true, presets: EVENT_PRESETS
         },
         {

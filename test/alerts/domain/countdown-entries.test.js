@@ -29,10 +29,10 @@ test('an event: before its start with its name and the time left, then while it\
   const c = countdown('calendar');
   const out = entries(c, hear(c, [event('a', 'Dentist', start, end)]));
   assert.deepEqual(out, [
-    { bar: 'top', slots: [1, 0], replace: true, seconds: 'lastMinute', bold: false, on: false, flick: 'keep',
+    { bar: 'top', slots: [1, 0, 2], replace: true, seconds: 'lastMinute', bold: false, on: false, flick: 'keep',
       icon: catalog.ICONS.PV_CALENDAR, from: S(start - 30 * MIN), until: S(start),
       text: E + 'Dentist' + E + ' ' + mark(start) },
-    { bar: 'top', slots: [1, 0], replace: true, seconds: 'lastMinute', bold: false, on: true, flick: 'keep',
+    { bar: 'top', slots: [1, 0, 2], replace: true, seconds: 'lastMinute', bold: false, on: true, flick: 'keep',
       icon: catalog.ICONS.PV_CALENDAR, from: S(start), until: S(end), text: E + 'Dentist' + E + ' ' + mark(end) + ' left' }
   ]);
   for (const one of out) { assert.notEqual(wire.entryBytes(one), null); }

@@ -165,6 +165,16 @@ test('a new install starts with the Pebble app\'s own Calendar alone', () => {
   assert.equal(plugins.kindOf('calendar').plugin, plugins.OWN_CALENDAR);
 });
 
+test('Calendar starts in the Watch bar\'s middle, then its left, then its right; the others in two slots', () => {
+  // The owner, 2026-12-06: the right slot is Calendar's third place. The timers start on the left
+  // and the other events in the middle, each with the one beside it.
+  assert.deepEqual(plugins.kindOf('calendar').showIn, [{ bar: 'top', slots: [1, 0, 2] }]);
+  for (const kind of plugins.KINDS.filter((k) => k.id !== 'calendar')) {
+    const first = kind.id === 'timer' || kind.id === 'pomodoro' ? [0, 1] : [1, 0];
+    assert.deepEqual(kind.showIn, [{ bar: 'top', slots: first }], kind.id);
+  }
+});
+
 test('kindOf knows only the catalog\'s kinds', () => {
   assert.equal(plugins.kindOf('tide').name, 'Tide');
   for (const id of ['', 'Tide', 'toString', '__proto__', 'hasOwnProperty', null, undefined, 3, {}]) {
