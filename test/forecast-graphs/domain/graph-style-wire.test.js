@@ -127,6 +127,19 @@ test('another style\'s record: its own hours, look and rows, no palette without 
   assert.equal(rec.length, GS.PALETTE, 'no rain bars: no palette');
 });
 
+test('Bold values rides the flat line styling alone: no record carries it, a flip moves none', () => {
+  const off = buildClayPayload(styled(['1', '2', '3'], LONG, { forecastHours: '12' }), EMERY, NOW);
+  const on = buildClayPayload(styled(['1', '2', '3'], LONG, { forecastHours: '12' }, { statusBoldAll: true }),
+    EMERY, NOW);
+  assert.equal(on.CLAY_LINE_STYLE_UINT8[graphWire.FLAGS_AT] & graphWire.FLAG_BOLD_NUMBERS,
+    graphWire.FLAG_BOLD_NUMBERS, 'the flat tuple: the high and low in bold, on every screen');
+  wire.KEYS.forEach((key) => {
+    assert.ok(on[key].length >= GS.PALETTE, key + ': a record');
+    assert.equal(on[key][GS.LINE_STYLE + graphWire.FLAGS_AT] & graphWire.FLAG_BOLD_NUMBERS, 0, key);
+    assert.deepEqual(on[key], off[key], key + ': as with Bold values off');
+  });
+});
+
 test('graphs 4 to 6: each shown graph\'s record rides in its view words\' slot', () => {
   const S = styled(['1', '5', '6'], null, null, {
     graphStyles: JSON.stringify({ names: ['', '', '', '', '', ''],

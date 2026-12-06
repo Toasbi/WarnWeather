@@ -163,3 +163,21 @@ test('the wire bits are one set of numbers on both sides (config.h GRAPH_OPT_*)'
   assert.match(emery, /large_graph_font\s*=\s*\(\s*word\s*&\s*GRAPH_OPT_LARGE_FONT\s*\)\s*!=\s*0/);
   assert.match(emery, /out->forecast_axis\s*=\s*\(uint8_t\)\s*\(\s*word\s*&\s*GRAPH_OPT_AXIS_MASK\s*\)/);
 });
+
+test('numbersBold: Bold values on every watch whose page offers it, never on aplite', () => {
+  const on = { statusBoldAll: true };
+  // Every watch with the switch (env.thresholds), an unknown one included, and no env at all
+  // (the long span's plot model, emery's).
+  ['basalt', 'diorite', 'flint', 'emery', null, ''].forEach((p) =>
+    assert.equal(forecastAxis.numbersBold(on, env(p)), true, String(p)));
+  assert.equal(forecastAxis.numbersBold(on), true, 'no env: capable');
+  assert.equal(forecastAxis.numbersBold(on, env('aplite')), false, 'aplite has no Bold values');
+  // Off, absent or junk: regular, as status-thresholds.js boldAll reads the switch.
+  [{}, null, undefined, { statusBoldAll: false }, { statusBoldAll: 'true' }, { statusBoldAll: 1 }]
+    .forEach((s) => ['emery', 'basalt', null].forEach((p) =>
+      assert.equal(forecastAxis.numbersBold(s, env(p)), false, JSON.stringify(s) + ' ' + p)));
+  // Bold values alone decides: no Left axis option moves it.
+  ['axis', 'graph', 'off'].forEach((numbers) => [true, false].forEach((scale) =>
+    assert.equal(forecastAxis.numbersBold(Object.assign({ forecastAxisNumbers: numbers,
+      forecastAxisScale: scale, secondaryLine: 'feels' }, on), env('emery')), true, numbers + ' ' + scale)));
+});

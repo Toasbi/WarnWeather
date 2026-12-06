@@ -41,13 +41,24 @@
 // nothing of this. The scale bake (TEMP_MIN / TEMP_MAX) and the 24 h span's 26 hours change
 // only for a KNOWN emery: every platform prints those keys.
 //
+// THE NUMBERS IN BOLD (numbersBold; the owner's, 2026-12-06). While Bold values is on (a
+// Watchface setting, status-thresholds.js boldAll, not a Left axis option), the hi/lo numbers
+// print in the bold face of the graph label font, On axis and On graph, on every watch whose
+// settings page offers the switch: every watch but aplite. The wire carries it in bit 1 of
+// CLAY_LINE_STYLE_UINT8's flags (graph-wire.js), the settings page's pictures of the watch
+// draw and measure the numbers with it (preview-forecast.js), and the long span's label counts
+// the wider label strip (forecast-span-hours.js plotWidth).
+//
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated
 // <script> in the settings-page webview (scripts/build-config-page.js' APP_FILES, after
-// line-style.js, which it reads at load, and ahead of preview-forecast.js and
-// when-resolvers.js, which read window.ForecastAxis at theirs), which has no require().
+// line-style.js and status-thresholds.js, which it reads at load, and ahead of
+// preview-forecast.js and when-resolvers.js, which read window.ForecastAxis at theirs), which
+// has no require().
 (function () {
     var lineStyle = (typeof require !== 'undefined')
         ? require('./line-style.js') : window.LineStyle;
+    var statusThresholds = (typeof require !== 'undefined')
+        ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
 
     // The settings keys (schema.js' Left axis card).
     var KEYS = {
@@ -192,6 +203,20 @@
         return (scale(s) && tempAxisLineDrawn(s, { lineStyles: true })) ? 'scale' : '';
     }
 
+    /**
+     * Whether the hi/lo numbers print bold (see THE NUMBERS IN BOLD above): Bold values on a
+     * watch whose settings page offers the switch (env.thresholds: every watch but aplite, an
+     * unknown one included, as the page shows it there). An absent env reads as capable, as in
+     * carried(): the long span's plot (forecast-span-hours.js plotWidth) is emery's, and every
+     * emery offers it.
+     * @param {?Object} s Clay settings.
+     * @param {?Object} [env] computeEnv() result.
+     * @returns {boolean}
+     */
+    function numbersBold(s, env) {
+        return (!env || Boolean(env.thresholds)) && statusThresholds.boldAll(s);
+    }
+
     var api = {
         KEYS: KEYS,
         AXIS: AXIS,
@@ -209,7 +234,8 @@
         resolved: resolved,
         wireBits: wireBits,
         bakesScale: bakesScale,
-        signature: signature
+        signature: signature,
+        numbersBold: numbersBold
     };
 
     // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/draw-from.js.

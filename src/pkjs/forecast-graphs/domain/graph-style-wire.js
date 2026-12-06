@@ -21,7 +21,9 @@
 //   [3..6]   the row + 1 each line SECOND..FIFTH reads, 0 = off, 5 = the spare row
 //            (graph-styles.js assign)
 //   [7..11]  the curve insets (graph-wire.js buildCurveInsetBytes)
-//   [12..25] the line styling (graph-wire.js buildLineStyleBytes)
+//   [12..25] the line styling (graph-wire.js recordLineStyleBytes: buildLineStyleBytes' bytes
+//            without Bold values, one setting for every graph, which only the flat tuple
+//            carries)
 //   [26..]   the rain bars' palette (graph-wire.js buildPaletteTuples' BAR_PALETTE_UINT8),
 //            none while the style draws no rain bars
 //
@@ -157,7 +159,7 @@ function packRecord(settings, k, u, watchInfo) {
         (nightShading(Sk) ? FLAG_NIGHT : 0) | forecastAxis.wireBits(Sk, env),
         scale
     ];
-    rec = rec.concat(u.maps[k], graphWire.buildCurveInsetBytes(Sk), graphWire.buildLineStyleBytes(Sk, watchInfo));
+    rec = rec.concat(u.maps[k], graphWire.buildCurveInsetBytes(Sk), graphWire.recordLineStyleBytes(Sk, watchInfo));
     if (Sk.barSource === 'rain') {
         rec = rec.concat(graphWire.buildPaletteTuples(Sk, watchInfo).BAR_PALETTE_UINT8);
     }
