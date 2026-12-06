@@ -233,7 +233,16 @@ test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and 
   const alerts = schema.tabs.find((tab) => tab.id === 'alerts');
   const card = alerts.sections.find((section) => section.id === 'countdowns');
   const [showIn, add] = ['Show in', 'Add a plugin countdown'];
-  assert.ok(tip.html.indexOf('To add a countdown, on the ' + alerts.label + ' tab, tap ' + add + '.') !== -1, tip.html);
+  // The Calendar countdown starts on, also on an update (a list never set reads startingIds), in
+  // the bar its Show in starts with: the tip's first sentence says so.
+  const plugins = require('../../../src/pkjs/alerts/domain/countdown-plugins.js');
+  const onDemand = require('../../../src/pkjs/status-bars/domain/on-demand.js');
+  const calendar = plugins.kindOf('calendar');
+  assert.ok(plugins.startingIds().includes('calendar'), 'the Calendar countdown starts on');
+  const bar = onDemand.BARS.find((b) => b.bar === calendar.showIn[0].bar);
+  assert.ok(tip.html.startsWith('Your next calendar event already counts down in the ' + bar.name + '.'), tip.html);
+  assert.ok(/To add a countdown for [^.]+, on the /.test(tip.html)
+    && tip.html.indexOf(', on the ' + alerts.label + ' tab, tap ' + add + '.') !== -1, tip.html);
   assert.ok(tip.html.indexOf('To choose its slots, tap it under ' + card.title + ' and select them under ' + showIn + '.')
     !== -1, tip.html);
   const p = alertsTab();

@@ -87,11 +87,13 @@ var TIPS = [
         // The countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md), on the
         // Alerts tab's Countdowns card (page/alerts/countdown-schema.js): a row for each countdown
         // kept, whose dialog's Show in picks the slots it shows in, and Add a plugin countdown,
-        // which lists the plugins they come from. What they count down to is what the release's
-        // toast names. Show me opens the Alerts tab, the card near its top.
-        html: 'Status bars can now count down to your next calendar event, flight, train, match, tide, or ' +
-            'parcel, or show a timer. To add a countdown, on the Alerts tab, tap Add a plugin countdown. To ' +
-            'choose its slots, tap it under Countdowns and select them under Show in.',
+        // which lists the plugins they come from. The Calendar countdown starts on, also on an
+        // update from 3.4.1 (alerts/domain/countdown-plugins.js startingIds: a list never set
+        // reads it), so the tip says it counts down already. Show me opens the Alerts tab, the
+        // card near its top.
+        html: 'Your next calendar event already counts down in the Watch bar. To add a countdown for a ' +
+            'flight, train, match, tide, parcel, or timer, on the Alerts tab, tap Add a plugin countdown. ' +
+            'To choose its slots, tap it under Countdowns and select them under Show in.',
         open: { tab: 'alerts' },
         when: countdownsOffered
     },
