@@ -197,7 +197,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // After a flick's hints (alertFlickHint), by the choice: what the flick, or Double flick's
     // pair, that would switch screens does (the owner's words, 2026-12-05), on a watchface of
     // several screens and of one, where it switches nothing; then how many flicks in a row
-    // dismiss the alert, dismissFlicks' count for FLICKS.
+    // dismiss the alert (dismissFlicks).
     var ALERT_FLICK_HINTS = {
         many: {
             keep: 'A flick switches screens, and the alert keeps its text.',
@@ -219,8 +219,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             icon: 'A double flick shrinks the alert to its icon until the next one.'
         }
     };
-    var FLICKS = '{flicks}';
-    var ALERT_FLICK_DISMISS = 'To dismiss it until the next one, flick ' + FLICKS + ' times in a row.';
 
     /**
      * How many flicks in a row dismiss a big alert (docs/adr/0012-big-alerts-answer-a-flick.md):
@@ -254,7 +252,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             !manyScreens || manyScreens(S, env) ? 'many' : 'one'];
         var hint = args && args.value === 'icon' ? hints.icon : hints.keep;
         if (!thresholds.flickDismisses(S)) { return hint; }
-        return hint + ' ' + ALERT_FLICK_DISMISS.split(FLICKS).join(String(dismissFlicks(S)));
+        return hint + ' To dismiss it until the next one, flick ' + dismissFlicks(S) + ' times in a row.';
     }
     PConf.hintResolvers.register('alertFlickHint', alertFlickHint);
 
