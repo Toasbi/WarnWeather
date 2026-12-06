@@ -432,7 +432,9 @@ form is a bare day. Today's high and low's is its high alone ("▲21"), which th
 the pair (`status_text_marks.h` status_text_high_alt). The row swaps a short form in before it
 cuts a text with an ellipsis (`status_row_layout.h` status_row_swap_short_forms): a side slot's
 condition gives way as soon as any text in its row is cut, while the date and the pair give way
-only where their own text is cut, so a side slot's date keeps its width as every side slot does.
+only where their own text is cut (`status_text_marks.h` status_slot_swap_form settles each slot's
+short form and which way it gives way), so a side slot's date keeps its width as every side slot does;
+the pair tries its steps first, and takes its high alone only where its room holds none.
 On demand takes the short form as the slot's first short member, and the pair's as its last,
 after the pair without its spaces or its last unit (`status_short_text.h`); the settings page's
 pictures swap in the same ones (`preview-watch.js` swapShortForms). The Classic's lean row swaps in none: the phone sends it
@@ -483,8 +485,10 @@ value, off by default. A pair too long for its slot drops its spaces, then its u
 separator (`status-pair.js` formatHighLow), so the units fit only a middle slot. Where the
 Battery saver's window runs past midnight, the slot shows tomorrow's pair, marked with ». Its
 Short form is its high alone ("▲8"): where a bar leaves the pair too little room, the watch shows
-that, never a cut separator or a cut low, and cuts it only where even it doesn't fit
-(`status_text_marks.h` status_text_high_alt). On the Pebble Time 2 alone
+the widest its room holds of the pair without its spaces, then without the low's unit too
+(`status_short_text.h` status_short_step), and else that, never a cut separator or a cut low,
+and cuts it only where even it doesn't fit (`status_text_marks.h` status_text_high_alt). On
+demand takes the same steps, its high alone last. On the Pebble Time 2 alone
 (`platform.js` isHighLowPlatform; the watch draws the triangles under `WW_HIGH_LOW`): a slot
 stored on another watch shows empty there.
 _Avoid_: high/low, min/max, day range (the payload's TEMP_DAY_RANGE).

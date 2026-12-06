@@ -94,9 +94,24 @@ void status_row_layout(int16_t content_w, const StatusSlotMeasure m[3],
 // Returns the slots that swapped, bit i for slot i. status_row.c draws with it, and the
 // settings page's copy (preview-watch.js swapShortForms) is held to it by
 // scripts/check-row-swap-lockstep.js.
+#if defined(WW_HIGH_LOW)
+// emery: a slot may also bring steps before its short form, Today's high and low's family
+// (status_short_text.h status_short_step: the pair without its spaces, then without its last
+// unit too), their text widths in `steps_w[i]`, widest first, -1 past the last. At its turn it
+// takes the first its room holds, the row laid out again for each, and its short form only where
+// none does, so it shows the widest member of its family its room holds, its high alone last.
+// `took[i]` is the step slot i took (1 its first), 0 for none; a slot that took one isn't in the
+// returned bits, and keeps its short form.
+#define STATUS_ROW_STEPS 2
+uint8_t status_row_swap_short_forms(int16_t content_w, StatusSlotMeasure m[3],
+                                    const int16_t alt_w[3], uint8_t own,
+                                    StatusSlotPlace plain[3],
+                                    const int16_t steps_w[3][STATUS_ROW_STEPS], uint8_t took[3]);
+#else
 uint8_t status_row_swap_short_forms(int16_t content_w, StatusSlotMeasure m[3],
                                     const int16_t alt_w[3], uint8_t own,
                                     StatusSlotPlace plain[3]);
+#endif
 
 // Each slot's width in status_row_layout() of `m` (status_slot_placed_w), into `out`: 0 for a
 // slot it doesn't show. The countdown alerts fit by it (countdown.h countdown_fit).

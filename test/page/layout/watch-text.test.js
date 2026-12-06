@@ -184,6 +184,59 @@ test('a text with marks too wide for its room is cut where the watch cuts it: at
   }
 });
 
+/**
+ * The PIECE_FIT_VECTORS rows of the watch's test (test/c/status_text_marks_test.c): what the row
+ * does with a piece of a marked text (status_text_marks.h status_marked_piece_fit).
+ * @returns {Array<{mark: number, run: string, w: number, left: number, markW: number, fit: string}>}
+ *     One per row, fit 'draw' | 'cut' | 'end'.
+ */
+function pieceFitVectors() {
+  const src = fs.readFileSync(path.join(__dirname, '..', '..', 'c', 'status_text_marks_test.c'), 'utf8');
+  const table = /PIECE_FIT_VECTORS\[\] = \{([\s\S]*?)\n\};/.exec(src);
+  assert.ok(table, 'PIECE_FIT_VECTORS found in status_text_marks_test.c');
+  const MARKS = { 0: 0, STATUS_TEXT_MARK_HIGH: HI.charCodeAt(0), STATUS_TEXT_MARK_LOW: LO.charCodeAt(0) };
+  const rows = [];
+  table[1].split('\n').forEach((line) => {
+    if (!/^\s*\{/.test(line)) { return; }
+    const r = /^\s*\{ (0|STATUS_TEXT_MARK_HIGH|STATUS_TEXT_MARK_LOW), "([^"\\]*)", (\d+), (\d+), (\d+), STATUS_PIECE_(DRAW|CUT|END) \},$/
+      .exec(line);
+    assert.ok(r, 'one row per line, in the table\'s shape: ' + line);
+    rows.push({ mark: MARKS[r[1]], run: r[2], w: Number(r[3]), left: Number(r[4]), markW: Number(r[5]),
+      fit: r[6].toLowerCase() });
+  });
+  return rows;
+}
+
+test('a marked text\'s piece is drawn, cut or ends the text as the watch does it, vector for vector', () => {
+  // status_text_marks.h status_marked_piece_fit, which status_row.c marked_piece draws by, and
+  // pieceFit, which fit cuts by.
+  const rows = pieceFitVectors();
+  assert.ok(rows.length >= 16, 'the table has its rows');
+  rows.forEach((r) => {
+    assert.equal(WT.pieceFit(r.mark, r.run, r.w, r.left, r.markW), r.fit, JSON.stringify(r));
+  });
+  assert.deepEqual(['draw', 'cut', 'end'].filter((f) => rows.some((r) => r.fit === f)), ['draw', 'cut', 'end'],
+    'every answer has its rows');
+});
+
+test('a run\'s trailing space counts, as the firmware measures it: the spaced pair\'s low sits after its space', () => {
+  // graphics_text_layout_get_content_size on the emery emulator (6 Dec 2026), which status_row.c
+  // marked_piece measures each run of a marked text with: a trailing space counts, in both sizes the
+  // status rows draw in, as it does in the sum of the glyphs' advances.
+  const FIRMWARE = {
+    24: { '21 | ': 29, '21 |': 25, '21  ': 26, ' ': 4, ' | ': 11, 'x ': 11, ' x': 11, '21 |x': 32 },
+    18: { '21 | ': 23, '21 |': 20, '21  ': 20, ' ': 3, ' | ': 9, 'x ': 10, ' x': 10, '21 |x': 27 },
+  };
+  Object.keys(FIRMWARE).forEach((size) => Object.keys(FIRMWARE[size]).forEach((s) => {
+    assert.equal(WT.width(Number(size), false, s), FIRMWARE[size][s], 'Gothic ' + size + ' ' + JSON.stringify(s));
+  }));
+  // "▲21 | ▼11" as the watch drew it in the Watch bar's middle: the low's triangle at 40, after
+  // the run "21 | " (29 px from 11), and the pair 69 px.
+  const step = WT.markShape(24).advance;
+  assert.equal(step + WT.width(24, false, '21 | '), 40);
+  assert.equal(WT.width(24, false, HI + '21 | ' + LO + '11'), 69);
+});
+
 test('tomorrow\'s mark is drawn only with room for the high\'s triangle after it: never a lone »', () => {
   // status_text_marks_test.c drawing(): the same rooms in its fake font.
   const s = '»' + HI + '8' + LO + '2', step = WT.markShape(18).advance, mark = sum('GOTHIC_18', '»');

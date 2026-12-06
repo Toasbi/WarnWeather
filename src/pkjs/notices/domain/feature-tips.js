@@ -111,13 +111,15 @@ var TIPS = [
         // Alerts tab is, which is where the slots are: every watch but aplite (platform.js
         // isOnDemandPlatform). With them, the Icon row of each slot's dialog with a fixed icon
         // (status-bars/domain/slot-icons.js), in view or under its More options (schema.js
-        // slotIconRow), so the step stops at the slot's Edit button. The rows are where the watch draws
+        // slotIconRow), so the step stops at the Edit button, and says many slots: Moon phase and
+        // Sunrise/sunset have no Icon row, nor do City, the weather condition and the app slots, and a
+        // pick changes every slot set to that item (the row's hint says so). The rows are where the watch draws
         // a pick (slotIconsOffered), which is where the slots are but on a watch the page cannot name:
         // the tip shows where both are (RELEASE.md: features share a tip where they reach the same
         // watches). Show me opens the Status bars tab.
         html: 'Status bars can show humidity, precipitation amount, moon phase, and day length. For dawn ' +
-            'and dusk, set a slot to Sunrise/sunset and tap Edit, and to change a slot\'s icon, tap its Edit ' +
-            'button. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
+            'and dusk, set a slot to Sunrise/sunset and tap Edit, and to pick the icon of many slots, tap Edit ' +
+            'too. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
         open: { tab: 'watch' },
         when: function (env) { return skySlotsOffered(env) && slotIconsOffered(env); }
     },

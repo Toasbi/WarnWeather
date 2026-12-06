@@ -7,8 +7,9 @@
 // text between them as it draws any text, and fills each triangle row by row, with no GPath and
 // no heap (status_row.c, emery only: WW_HIGH_LOW, the one watch the phone offers the slot on).
 // The pair brings its high alone as its short form (status_text_high_alt), which the row swaps in
-// before it lays the bar out where the pair's own text would be cut, and which On demand takes as
-// the pair's last short member (status_short_text.h).
+// before it lays the bar out where the pair's own text would be cut and its room holds none of
+// the pair's steps (status_short_text.h status_short_step), and which On demand takes as the
+// pair's last short member (status_short_text.h).
 //
 // Pure and SDK-free, like status_metrics.h, so test/c/status_text_marks_test.c pins the walk and
 // the geometry on the host. LOCKSTEP: the settings page's pictures of the watch draw the same
@@ -128,8 +129,10 @@ static inline int status_marked_walk(const char *text, char *run, size_t cap,
 // draws it (STATUS_PIECE_DRAW); draws a run cut short with the firmware's ellipsis, which ends the
 // text (STATUS_PIECE_CUT); or ends the text before the piece, drawing none of it
 // (STATUS_PIECE_END): a triangle that doesn't fit, or tomorrow's mark without room for the high's
-// triangle after it, so the row never draws a lone '»'.
-// LOCKSTEP: src/pkjs/page/layout/watch-text.js fit.
+// triangle after it, so the row never draws a lone '»'. A mark's `run` is never read: the walk's
+// buffer still holds the run before it.
+// LOCKSTEP: src/pkjs/page/layout/watch-text.js pieceFit, which fit cuts by; both are held to
+// test/c/status_text_marks_test.c PIECE_FIT_VECTORS.
 typedef enum { STATUS_PIECE_DRAW, STATUS_PIECE_CUT, STATUS_PIECE_END } StatusPieceFit;
 
 static inline StatusPieceFit status_marked_piece_fit(int mark, const char *run, int w, int left,
@@ -164,11 +167,12 @@ static inline size_t status_text_high_len(const char *text) {
 
 // The short form Today's high and low brings: its high alone (status_text_high_len), copied into
 // `alt` (`cap` bytes, its NUL included) where the text holds more than that and it fits. False,
-// `alt` left as it was, for any other text. status_row.c resolve_slot_text fills a slot's short
-// form with it, so a pair too wide for its room shows its high alone, never a cut separator or a
-// cut low: the row swaps it in before it lays the bar out, only where the pair's own text would
-// be cut (status_row_layout.h status_row_swap_short_forms, `own`, as the date's), and lays the
-// bar out again around it.
+// `alt` left as it was, for any other text. status_slot_swap_form fills a slot's short form with
+// it, so a pair too wide for its room shows the widest of its steps its room holds
+// (status_short_text.h status_short_step), else its high alone, never a cut separator or a cut
+// low: the row swaps it in before it lays the bar out, only where the pair's own text would be
+// cut (status_row_layout.h status_row_swap_short_forms, `own`, as the date's) and its room holds
+// none of its steps, and lays the bar out again around it.
 // LOCKSTEP: src/pkjs/status-bars/domain/status-pair.js highAloneForm.
 static inline bool status_text_high_alt(const char *text, char *alt, size_t cap) {
     const size_t n = status_text_high_len(text);
@@ -176,4 +180,20 @@ static inline bool status_text_high_alt(const char *text, char *alt, size_t cap)
     for (size_t i = 0; i < n; i++) { alt[i] = text[i]; }
     alt[n] = '\0';
     return true;
+}
+
+// The short form a slot of `kind` showing `text` brings for the row to swap in, and whether it
+// takes it only where its own text would be cut. `alt` (`cap` bytes) comes in holding the one the
+// slot brought, "" for none: the short form the phone baked after STATUS_TEXT_ALT_SEP (the weather
+// condition's "PCLDY") or the date's (format_status_date). A text slot that brought none brings
+// its high alone where its text is Today's high and low (status_text_high_alt). Returns its `own`
+// bit (status_row_layout.h status_row_swap_short_forms): set for the date and for a text with a
+// mark, so the pair keeps its low wherever its own text fits; any other slot's short form also
+// comes in to make room for the texts beside it. status_row.c resolve_slot settles every slot with
+// it, the host tests and test/c/row_swap_dump.c call it as the row does, and the dump holds the
+// settings page's copy to it (scripts/check-row-swap-lockstep.js).
+// LOCKSTEP: src/pkjs/page/status-bars/preview-status-bars.js swapForm.
+static inline bool status_slot_swap_form(uint8_t kind, const char *text, char *alt, size_t cap) {
+    if (kind == SLOT_TEXT && alt[0] == '\0') { status_text_high_alt(text, alt, cap); }
+    return kind == SLOT_LIVE_DATE || status_text_has_mark(text);
 }

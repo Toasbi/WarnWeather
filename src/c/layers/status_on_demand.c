@@ -485,4 +485,10 @@ void status_on_demand_paint(GContext *ctx, const StatusOnDemandRow *row,
     }
 }
 
+#if defined(WW_HIGH_LOW)
+bool status_on_demand_step(const StatusRowSlot *slot, char *text, int *t) {
+    return status_short_step(slot->slot.kind, slot->slot.icon, text, t);
+}
+#endif
+
 #endif

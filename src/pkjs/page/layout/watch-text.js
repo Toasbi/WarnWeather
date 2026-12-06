@@ -123,13 +123,33 @@
     }
 
     /**
+     * What the watch does with a piece of a text with marks, `w` wide, where `left` pixels of the
+     * text's room are left (status_text_marks.h status_marked_piece_fit, LOCKSTEP:
+     * test/page/layout/watch-text.test.js runs it over the watch's PIECE_FIT_VECTORS): draws it;
+     * draws a run cut short with the ellipsis, which ends the text; or ends the text before the
+     * piece, drawing none of it: a triangle that doesn't fit, or tomorrow's mark without room for
+     * the high's triangle after it.
+     * @param {number} mark The mark's code (MARK_HIGH or MARK_LOW), 0 for a run of text.
+     * @param {string} run The run (a mark's is never read).
+     * @param {number} w The piece's width.
+     * @param {number} left The room left, in pixels.
+     * @param {number} markW A mark's advance (markShape).
+     * @returns {string} 'draw' | 'cut' | 'end'.
+     */
+    function pieceFit(mark, run, w, left, markW) {
+        var nextDay = !mark && run === NEXT_DAY;
+        if (w + (nextDay ? markW : 0) <= left) { return 'draw'; }
+        return mark || nextDay ? 'end' : 'cut';
+    }
+
+    /**
      * The longest start of a line that fits a width, with the firmware's trailing ellipsis
      * (GTextOverflowModeTrailingEllipsis) where it had to cut. A text with marks is cut as the
-     * watch cuts it (status_text_marks.h status_marked_piece_fit, LOCKSTEP): its pieces up to the
-     * first that runs past the room, which ends it: a run cut in the room left, but nothing of a
-     * triangle, or of tomorrow's mark without room for the high's triangle after it (never a lone
-     * '»'). (A pair too wide for its room is cut only where its high alone is too: the row swaps
-     * that in first, preview-watch.js swapShortForms.)
+     * watch cuts it, piece by piece (pieceFit): its pieces up to the first that runs past the
+     * room, which ends it: a run cut in the room left, but nothing of a triangle, or of
+     * tomorrow's mark without room for the high's triangle after it (never a lone '»'). (A pair
+     * too wide for its room is cut only where its high alone is too: the row swaps in the widest
+     * of its steps its room holds first, else its high alone, preview-watch.js swapShortForms.)
      * @param {number} size 14 | 18 | 24.
      * @param {boolean} bold Bold face.
      * @param {string} s The text.
@@ -139,13 +159,13 @@
     function fit(size, bold, s, maxW) {
         if (width(size, bold, s) <= maxW) { return s; }
         if (hasMark(s)) {
-            var out = '', x = 0, all = pieces(s), p;
+            var out = '', x = 0, all = pieces(s), p, markW = markShape(size).advance;
             for (p = 0; p < all.length; p++) {
                 var piece = all[p].mark ? String.fromCharCode(all[p].mark) : all[p].run;
                 var pw = width(size, bold, piece);
-                var whole = Boolean(all[p].mark) || piece === NEXT_DAY;
-                var need = piece === NEXT_DAY ? pw + markShape(size).advance : pw;
-                if (x + need > maxW) { return whole ? out : out + fit(size, bold, piece, maxW - x); }
+                var to = pieceFit(all[p].mark, all[p].run, pw, maxW - x, markW);
+                if (to === 'end') { return out; }
+                if (to === 'cut') { return out + fit(size, bold, piece, maxW - x); }
                 out += piece;
                 x += pw;
             }
@@ -245,7 +265,7 @@
     }
 
     var api = { font: font, width: width, fit: fit, line: line, inBox: inBox, ensureStyle: ensureStyle,
-        markShape: markShape, hasMark: hasMark };
+        markShape: markShape, hasMark: hasMark, pieceFit: pieceFit };
     if (NODE) { module.exports = api; }
     if (typeof window !== 'undefined') { window.WatchText = api; }
 })();

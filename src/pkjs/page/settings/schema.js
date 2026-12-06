@@ -710,9 +710,12 @@ var HIGH_LOW_SAMPLE = ['▲21', '▼11'];
 /**
  * Today's high and low's rows (the owner: "let the user select. by default its |", and "the
  * normal settings which allow showing unit or not"): its separator, in view, as the pair always
- * shows it (separatorRows), and its own Show unit. Its pair narrows by a rule of its own
- * (status-pair.js formatHighLow), the same for every separator, which the Separator row's hint
- * says whichever is selected; the units never fit a left or right slot.
+ * shows it (separatorRows), and its own Show unit. Its pair narrows by a rule of its own, the
+ * same for every separator, which the Separator row's hint says whichever is selected: where the
+ * bar would cut it, the watch drops its spaces, then the low's unit, and then shows its high
+ * alone (status_short_text.h status_short_step, status-pair.js highLowSteps); and a left or right
+ * slot, whose few bytes never hold the units, drops the separator of long values
+ * (status-pair.js formatHighLow).
  * @returns {Object[]} The rows, in sheet order.
  */
 function highLowRows() {
@@ -720,8 +723,9 @@ function highLowRows() {
     var bar = STATUS_PAIR.SEPARATORS[STATUS_PAIR.defaultSeparator('highLow')].mid;
     var fit = {};
     Object.keys(STATUS_PAIR.SEPARATORS).concat(['custom']).forEach(function (value) {
-        fit[value] = 'If the pair doesn\'t fit, the slot drops the spaces first, then the units, and then the '
-            + 'separator.';
+        fit[value] = 'If the pair doesn\'t fit, the slot drops the spaces first, then the low\'s unit, and then '
+            + 'shows the high alone. A left or right slot can also drop the separator, as in '
+            + high.charAt(0) + '-12' + low.charAt(0) + '-20.';
     });
     var withUnit = high + '°' + bar + low + '°', without = high + bar + low;
     return separatorRows('highLow', high, low, fit, true).concat([

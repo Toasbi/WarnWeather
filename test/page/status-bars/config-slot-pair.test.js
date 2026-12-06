@@ -537,7 +537,16 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
       o[1] + ': the label is what the slot prints');
   });
   sep.options.forEach((o) => assert.equal(sep.hintByValue[o[1]], 'If the pair doesn\'t fit, the slot drops the '
-    + 'spaces first, then the units, and then the separator.', o[1] + ': one fit rule for every separator'));
+    + 'spaces first, then the low\'s unit, and then shows the high alone. A left or right slot can also drop the '
+    + 'separator, as in ' + UP + '-12' + DOWN + '-20.', o[1] + ': one fit rule for every separator'));
+  // The steps it names are the watch's (status-pair.js highLowSteps, status_short_text.h
+  // status_short_step), and the separator the edge's (formatHighLow at a left or right slot's cap).
+  const spaced = statusPair.formatHighLow('21', '11', { highLowSlotSeparatorSpaced: true }, MID, '°');
+  assert.deepEqual(statusPair.highLowSteps(spaced).map(drawn),
+    [UP + '21°|' + DOWN + '11°', UP + '21°|' + DOWN + '11'], 'the spaces first, then the low\'s unit');
+  assert.equal(statusPair.highAloneForm(spaced), catalog.MARK_HIGH + '21°', 'then the high alone');
+  assert.equal(drawn(statusPair.formatHighLow('-12', '-20', {}, catalog.CAPS.EDGE_TEXT_MAX)), UP + '-12' + DOWN + '-20',
+    'a left or right slot drops the separator of long values');
   HIGH_LOW_KEYS.forEach((key) => {
     assert.equal(item(key).more, undefined, key + ': in view, never under More options');
     assert.equal(item(key).onChange, undefined, key + ' has no hook');

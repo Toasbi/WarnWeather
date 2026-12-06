@@ -257,10 +257,17 @@ build/host/graph_style_test
 # per-platform STATUS_STRIP_CAL_GAP.
 cc $CFLAGS test/c/status_row_layout_test.c src/c/appendix/status_row_layout.c -o build/host/status_row_layout_test
 # The row layout with the short forms swapped in, over a sweep of slots, checked against the
-# settings page's copy (scripts/check-row-swap-lockstep.js).
+# settings page's copy (scripts/check-row-swap-lockstep.js). Again as emery has it (WW_HIGH_LOW),
+# where Today's high and low tries its steps before its short form, and where the dump first
+# settles each slot's short form and own bit as the row does (status_slot_swap_form), which the
+# page must settle the same way.
 cc $CFLAGS test/c/row_swap_dump.c src/c/appendix/status_row_layout.c -o build/host/row_swap_dump
 build/host/row_swap_dump > build/host/row_swap.txt
 node scripts/check-row-swap-lockstep.js build/host/row_swap.txt
+cc $CFLAGS -DWW_HIGH_LOW test/c/row_swap_dump.c src/c/appendix/status_row_layout.c \
+   -o build/host/row_swap_dump_emery
+build/host/row_swap_dump_emery > build/host/row_swap_emery.txt
+node scripts/check-row-swap-lockstep.js build/host/row_swap_emery.txt
 build/host/status_row_layout_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/status_row_layout_test.c src/c/appendix/status_row_layout.c -o build/host/status_row_layout_test_emery
 build/host/status_row_layout_test_emery
@@ -311,9 +318,9 @@ build/host/status_short_text_test_high_low
 # Today's high and low's triangles (status_text_marks.h, header-only): which texts take the
 # marks' path (none but a high and low's), the walk over runs and marks, the triangles' rows and
 # seat at Gothic 18 and 24, the width the row measures a marked text at, and the high alone the
-# pair brings as its short form, placed in a row by the row layout it is linked with. Only emery's
-# status_row.c includes it (WW_HIGH_LOW).
-cc $CFLAGS test/c/status_text_marks_test.c src/c/appendix/status_row_layout.c \
+# pair brings as its short form, and its steps before it, placed in a row by the row layout it is
+# linked with. Only emery's status_row.c includes it (WW_HIGH_LOW), so it is built as emery has it.
+cc $CFLAGS -DWW_HIGH_LOW test/c/status_text_marks_test.c src/c/appendix/status_row_layout.c \
    -o build/host/status_text_marks_test
 build/host/status_text_marks_test
 # The fixed Quiet Time / Bluetooth / snooze indicators, which only aplite's strip twin

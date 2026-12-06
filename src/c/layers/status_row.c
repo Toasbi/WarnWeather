@@ -115,9 +115,14 @@ struct StatusRow {
 //  - s_od_pass: one draw's On demand pass (status_on_demand.h): the resolved items,
 //    their measures and the layout. Too big for the app stack beside the rest of a
 //    draw.
+//  - s_step_text (emery): the copy of Today's high and low a draw shortens step by step to
+//    measure them (swap_in_short_forms), off the stack its measures go deep on.
 #define s_blob_scratch (g_paint_scratch.row.blob)
 #define s_thresh_scratch (g_paint_scratch.row.thresh)
 #define s_od_pass (g_paint_scratch.row.od)
+#if defined(WW_HIGH_LOW)
+#define s_step_text (g_paint_scratch.row.step_text)
+#endif
 // Packed weather threshold-levels value (STATUS_LEVELS_UINT8, 2 wire bytes LE —
 // UV rides bits 8-9), reloaded once per refresh/draw pass alongside the blob
 // above (persist_get_status_levels() is persist_exists + persist_read_int;
@@ -413,8 +418,8 @@ static void plugin_value_text(char *buf, size_t cap, const StatusSlotView *slot)
 // Materialise one slot's display text, and report the wind-direction sector
 // (0..15, -1 = none) the phone baked into its trailing byte. A short form the phone
 // baked after STATUS_TEXT_ALT_SEP (the weather condition's "PCLDY") goes into `alt`, and
-// so does the date's and on emery Today's high and low's high alone; it is otherwise left
-// empty.
+// so does the date's; it is otherwise left empty (on emery resolve_slot adds Today's high
+// and low's high alone).
 //
 // This is the ONE place a slot's text is materialised, which is exactly why the
 // sentinel and the separator are stripped here: shortening the copy at the single
@@ -449,11 +454,6 @@ static int8_t resolve_slot_text(const StatusRow *row, const StatusSlotView *slot
             copy_text(alt, alt_cap, slot->value + full + 1, n - full - 1);
         }
         copy_text(buf, cap, slot->value, full);
-#if defined(WW_HIGH_LOW)
-        // emery: Today's high and low brings its high alone as its short form
-        // (status_text_marks.h status_text_high_alt).
-        if (alt[0] == '\0') { status_text_high_alt(buf, alt, alt_cap); }
-#endif
         return dir;
     } else if (slot->kind == SLOT_PLUGIN_TEXT) {
         plugin_value_text(buf, cap, slot);
@@ -594,6 +594,11 @@ static void resolve_slot(const StatusRow *row, const StatusSlotView *view,
     out->slot = *view;
     out->dir = resolve_slot_text(row, &out->slot, out->text, sizeof(out->text), out->alt,
                                  sizeof(out->alt));
+#if defined(WW_HIGH_LOW)
+    // emery: its short form with Today's high and low's high alone, and whether it takes it only
+    // where its own text is cut (swap_in_short_forms).
+    out->own = status_slot_swap_form(out->slot.kind, out->text, out->alt, sizeof(out->alt));
+#endif
     // The slot's ThreshKind: its level, its look and the alert it merged all follow
     // from it here.
     const int thresh_kind = status_threshold_kind_for_slot(out->slot.kind,
@@ -920,7 +925,10 @@ static __attribute__((noinline)) void fill_mark(GContext *ctx, int x, int y, int
 }
 
 // emery: one piece of a marked text at pen `x` (status_text_marks.h StatusMarkedPiece): a run of
-// text, as the firmware measures and draws any text, or a mark's triangle. Drawn, the piece that
+// text, as the firmware measures and draws any text, or a mark's triangle. The firmware's measure
+// counts a run's trailing spaces, so a spaced pair's low sits after its space, where the settings
+// page's pictures put it (test/page/layout/watch-text.test.js holds the widths the emery emulator
+// measured). Drawn, the piece that
 // runs past the box's right edge ends the text (status_marked_piece_fit): a run cut short with the
 // firmware's ellipsis, or nothing for a triangle or tomorrow's mark before it. noinline: inlined
 // into marked_walk, it would make a frame larger than the two make apart.
@@ -957,9 +965,9 @@ static __attribute__((noinline)) int marked_walk(GContext *ctx, const char *text
 }
 
 // emery: a slot's text in its box, with a triangle in the slot's `ink` at each of Today's high and
-// low's marks (the high alone where the bar is too narrow for the pair came in as the slot's short
-// form, swap_in_short_forms); any other text as graphics_draw_text draws it, as on every other
-// watch.
+// low's marks (where the bar is too narrow for the pair, the step or the high alone that
+// swap_in_short_forms put in its place); any other text as graphics_draw_text draws it, as on
+// every other watch.
 static void draw_slot_text(GContext *ctx, const char *text, GFont font, GRect box, int content_h,
                            GColor ink) {
     if (status_text_has_mark(text)) {
@@ -1041,27 +1049,55 @@ static GRect slot_highlight_box(const StatusRow *row, const StatusSlotPlace *pla
 // where the plain row would cut or hide a text (status_row_layout.h status_row_swap_short_forms
 // has the rule). Judged on the plain layout, before On demand makes room, so the ladder starts
 // from the form the slot draws; a slot that swaps has no short member left (`alt` is spent).
+// On emery, Today's high and low tries its steps first, the pair without its spaces and then
+// without its last unit too, and its high alone only where its room holds neither: a slot that
+// takes a step draws it, and keeps its high alone for On demand.
 static void swap_in_short_forms(const StatusRow *row, StatusRowSlot slots[STATUS_SLOT_COUNT],
                                 const GFont fonts[2], StatusSlotMeasure m[STATUS_SLOT_COUNT],
                                 StatusSlotPlace plain[STATUS_SLOT_COUNT], int16_t content_w) {
     int16_t alt_w[STATUS_SLOT_COUNT];
     uint8_t own = 0;   // the date: its short form only where its own text is cut
+#if defined(WW_HIGH_LOW)
+    int16_t steps_w[STATUS_SLOT_COUNT][STATUS_ROW_STEPS];
+    uint8_t took[STATUS_SLOT_COUNT];
+#endif
     for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
         alt_w[i] = slots[i].alt[0] != '\0'
             ? status_row_text_w(slots[i].alt, fonts[slots[i].look.bold], content_w,
                                 row->bounds.size.h)
             : -1;
 #if defined(WW_HIGH_LOW)
-        // emery: and Today's high and low, which keeps its low wherever its own text fits.
-        if (slots[i].slot.kind == SLOT_LIVE_DATE || status_text_has_mark(slots[i].text)) {
-            own |= (uint8_t)(1u << i);
+        // emery: the slots resolve_slot settled so (status_slot_swap_form): the date, and Today's
+        // high and low, which keeps its low wherever its own text fits. The pair brings its steps
+        // with its high alone (status_on_demand_step), measured as its text is: on a copy in the
+        // pass's scratch, so its text stays whole until the row takes one.
+        if (slots[i].own) { own |= (uint8_t)(1u << i); }
+        steps_w[i][0] = -1;
+        steps_w[i][1] = -1;
+        if (status_text_has_mark(slots[i].text)) {
+            int step = 0;
+            copy_text(s_step_text, sizeof(s_step_text), slots[i].text, strlen(slots[i].text));
+            for (int k = 0; alt_w[i] >= 0 && k < STATUS_ROW_STEPS
+                    && status_on_demand_step(&slots[i], s_step_text, &step); k++) {
+                steps_w[i][k] = status_row_text_w(s_step_text, fonts[slots[i].look.bold],
+                                                  content_w, row->bounds.size.h);
+            }
         }
 #else
         if (slots[i].slot.kind == SLOT_LIVE_DATE) { own |= (uint8_t)(1u << i); }
 #endif
     }
+#if defined(WW_HIGH_LOW)
+    uint8_t swapped = status_row_swap_short_forms(content_w, m, alt_w, own, plain, steps_w, took);
+#else
     uint8_t swapped = status_row_swap_short_forms(content_w, m, alt_w, own, plain);
+#endif
     for (int i = 0; i < STATUS_SLOT_COUNT; i++) {
+#if defined(WW_HIGH_LOW)
+        // emery: the step it took, applied to its text in place, as its copy took it above.
+        int step = 0;
+        for (int k = 0; k < took[i]; k++) { status_on_demand_step(&slots[i], slots[i].text, &step); }
+#endif
         if (!((swapped >> i) & 1u)) { continue; }
         StatusRowSlot *s = &slots[i];
         copy_text(s->text, sizeof(s->text), s->alt, strlen(s->alt));

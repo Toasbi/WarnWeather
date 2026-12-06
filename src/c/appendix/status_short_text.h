@@ -41,14 +41,16 @@
 // On emery, Today's high and low brings one too, its high alone (status_text_marks.h
 // status_text_high_alt: "▲21|▼11" with "▲21"), which status_short_member gives as its last
 // member, not its first: after the steps the pair takes like the temperature's (its spaces, then
-// its unit), so the pair keeps its low wherever those make the room.
+// its last unit, status_short_step), so the pair keeps its low wherever those make the room. The
+// plain row takes the same family where a bar cuts the pair (status_row.c swap_in_short_forms,
+// through status_on_demand.c status_on_demand_step).
 //
 // Written for size — the app image comes out of the heap on every platform — so the
 // caller asks for one member at a time (status_short_member) and gets that one
 // computed, the transforms work in place, and the city finds its two rungs in one
 // pass over its words. NOT ON APLITE: the callers are On demand's
-// (layers/status_on_demand.c, behind WW_ON_DEMAND) and the host tests, so aplite never
-// compiles a body.
+// (layers/status_on_demand.c, behind WW_ON_DEMAND, which also hands the plain row its
+// status_short_step on emery) and the host tests, so aplite never compiles a body.
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -341,3 +343,20 @@ static inline uint8_t status_short_member(uint8_t kind, uint8_t icon, const char
     out[0] = '\0';
     return SST_MEMBER;
 }
+
+#if defined(WW_HIGH_LOW)
+// emery: the next step of the chain (sst_apply) that changes `s`, applied in place from step `*t`,
+// which it moves past that step; false where none is left. Today's high and low's members before
+// its high alone are these steps, one after another, as status_short_member gives them: the pair
+// without its spaces ("▲21° | ▼11°" -> "▲21°|▼11°"), then without its last unit too ("▲21°|▼11").
+// The plain row measures them, and shortens the slot's own text in place to the one it takes
+// (status_row.c swap_in_short_forms, through status_on_demand.c status_on_demand_step, which keeps
+// the image to one copy of sst_apply). LOCKSTEP: src/pkjs/status-bars/domain/status-pair.js
+// highLowSteps.
+static inline bool status_short_step(uint8_t kind, uint8_t icon, char *s, int *t) {
+    while (*t < SST_STEPS) {
+        if (sst_apply(kind, icon, (*t)++, s)) { return true; }
+    }
+    return false;
+}
+#endif

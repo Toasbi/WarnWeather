@@ -175,10 +175,17 @@ static bool slot_text_cut(const StatusSlotMeasure *m, const StatusSlotPlace *pla
 
 uint8_t status_row_swap_short_forms(int16_t content_w, StatusSlotMeasure m[3],
                                     const int16_t alt_w[3], uint8_t own,
-                                    StatusSlotPlace plain[3]) {
+                                    StatusSlotPlace plain[3]
+#if defined(WW_HIGH_LOW)
+                                    , const int16_t steps_w[3][STATUS_ROW_STEPS], uint8_t took[3]
+#endif
+                                    ) {
     uint8_t left = 0;   // the slots whose short form is still theirs to swap in
     for (int i = 0; i < 3; i++) {
         if (alt_w[i] >= 0) { left |= (uint8_t)(1u << i); }
+#if defined(WW_HIGH_LOW)
+        took[i] = 0;
+#endif
     }
     if (!left) { return 0; }
     uint8_t swapped = 0;
@@ -197,9 +204,27 @@ uint8_t status_row_swap_short_forms(int16_t content_w, StatusSlotMeasure m[3],
         if (pick < 0 && ((left >> 1) & 1u) && slot_text_cut(&m[1], &plain[1])) { pick = 1; }
         if (pick < 0) { break; }
         left &= (uint8_t)~(1u << pick);
+#if defined(WW_HIGH_LOW)
+        // emery: the steps it brought first (Today's high and low's), each laid out again, and the
+        // first its room holds; its short form where none does.
+        for (int s = 0;; s++) {
+            const bool alt = s == STATUS_ROW_STEPS || steps_w[pick][s] < 0;
+            m[pick].text_w = alt ? alt_w[pick] : steps_w[pick][s];
+            status_row_layout(content_w, m, plain);
+            if (alt) {
+                swapped |= (uint8_t)(1u << pick);
+                break;
+            }
+            if (!slot_text_cut(&m[pick], &plain[pick])) {
+                took[pick] = (uint8_t)(s + 1);
+                break;
+            }
+        }
+#else
         swapped |= (uint8_t)(1u << pick);
         m[pick].text_w = alt_w[pick];
         status_row_layout(content_w, m, plain);
+#endif
     }
     return swapped;
 }

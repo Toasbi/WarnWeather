@@ -382,13 +382,27 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
     + ' tab.') !== -1, tip.html);
   // A slot's Icon row, in the dialog its Edit button opens (schema.js slotIconRow): under its card's
   // More options in some dialogs (Temperature's), in view in others (Humidity's), so the step stops at
-  // the Edit button, which is true of every slot.
+  // the Edit button. Many slots have one, but not every slot: not the tip's own Moon phase and
+  // Sunrise/sunset, and with the app slots in the lists, fewer than half do. So the step says many
+  // slots, never a slot's, or most.
   const watchTab = schema.tabs.find((t) => t.id === 'watch');
   const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', watchTab);
   const [inView] = nodes((node) => node.messageKey === 'humiditySlotIcon', watchTab);
   assert.deepEqual([icon.label, icon.more, inView.label, inView.more], ['Icon', true, 'Icon', undefined]);
-  assert.ok(tip.html.indexOf(' and tap Edit, and to change a slot\'s ' + icon.label.toLowerCase()
-    + ', tap its Edit button.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf(' and tap Edit, and to pick the ' + icon.label.toLowerCase()
+    + ' of many slots, tap Edit too.') !== -1, tip.html);
+  const slotIcons = require('../../../src/pkjs/status-bars/domain/slot-icons.js');
+  assert.deepEqual(['humidity', 'rainAmount', 'dayLength', 'moon', 'sun'].map(slotIcons.takesPick),
+    [true, true, true, false, false], 'the slots the tip names: an Icon row in three dialogs, none in two');
+  [{ platform: 'basalt' }, { platform: 'emery', highLow: true, plugins: true }].forEach((env) => {
+    const codes = catalog.slotOptions({}, env, { slotKey: 'statusTopMid', position: 'mid' })
+      .filter((option) => !(option[2] && option[2].disabled) && option[1] && option[1] !== 'empty')
+      .map((option) => option[1]);
+    const picks = codes.filter(slotIcons.takesPick).length;
+    assert.ok(picks >= 10 && picks < codes.length, env.platform + ': many slots have an Icon row, not every one ('
+      + picks + ' of ' + codes.length + ')');
+  });
+  assert.equal(/a slot's icon|its Edit button|most slots/.test(tip.html), false, tip.html);
   assert.equal(tip.html.indexOf('More options'), -1, tip.html);
   // RELEASE.md: a tip says in two or three sentences where the setting is and what to pick.
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);

@@ -8939,11 +8939,11 @@
                 "label": "Separator",
                 "defaultValue": "bar",
                 "hintByValue": {
-                  "slash": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator.",
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then the units, and then the separator."
+                  "slash": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20.",
+                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20.",
+                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20.",
+                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20.",
+                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20."
                 },
                 "options": [
                   [

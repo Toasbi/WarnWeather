@@ -8,7 +8,8 @@
 // paint, and the slots' short forms measured. The layout — how the bar's slots make
 // room for them — is the pure appendix/on_demand.c. status_row.c makes three calls:
 // status_on_demand_fold() on every refresh, status_on_demand_layout() and
-// status_on_demand_paint() on every draw; everything in between happens here.
+// status_on_demand_paint() on every draw; everything in between happens here. On emery it
+// also takes Today's high and low's steps from here (status_on_demand_step).
 //
 // NOT LINKED ON APLITE: On demand is aplite-absent (WW_ON_DEMAND in wscript) — the .c
 // body sits behind the macro and compiles to an empty object there. Its one caller,
@@ -198,3 +199,12 @@ void status_on_demand_layout(StatusOnDemandRow *row, StatusOnDemandPass *pass,
 // Paint-only: no allocation.
 void status_on_demand_paint(GContext *ctx, const StatusOnDemandRow *row,
                             const StatusOnDemandPass *pass, const StatusOnDemandEnv *env);
+
+#if defined(WW_HIGH_LOW)
+// emery: the next step of slot `slot`'s short family (status_short_text.h status_short_step) on
+// `text`, in place, from step `*t`, which it moves past that step; false where none is left. The
+// plain row measures and takes Today's high and low's steps with it before its high alone, where a
+// bar would cut the pair (status_row.c swap_in_short_forms): the members On demand takes first,
+// from the one copy of the steps the image holds.
+bool status_on_demand_step(const StatusRowSlot *slot, char *text, int *t);
+#endif

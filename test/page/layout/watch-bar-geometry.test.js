@@ -140,11 +140,54 @@ test('the bar pictures print Today\'s high and low\'s high alone where the watch
   // The picture's Watch bar: its texts on the strip's line, the calendar's below it.
   const strip = [...picture('emery', S).matchAll(/<text x="\d+" y="17"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
   assert.deepEqual(strip, ['Berlin', '21', 'PCLDY'], 'the picture draws the high alone, never its low or its separator');
-  // Its unit and spaces as the pair has them.
+  // Its unit and spaces as the pair has them: its room holds neither of its steps (70 px of text
+  // at the most), so its high alone.
   const unit = Object.assign({}, S, { statusTopLeft: 'aqi', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true });
   assert.deepEqual(labels(unit), { left: '42', mid: HI + '21°', right: 'PCLDY' });
   // With room for it, the pair shows whole.
   assert.equal(labels(Object.assign({}, unit, { statusTopLeft: 'empty' })).mid, HI + '21° | ' + LO + '11°');
+});
+
+// Where the bar cuts the pair but has the room for one of its steps, the slot keeps its low, as the
+// watch does (status_short_text.h status_short_step, status_row_layout.h
+// status_row_swap_short_forms): the pair without its spaces, then without the low's unit too, the
+// widest its room holds, and its high alone only where it holds neither.
+test('the bar pictures print the widest of Today\'s high and low\'s steps the room holds', () => {
+  const sb = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
+  const env = plat.computeEnv({ platform: 'emery' });
+  const HI = '\u0011', LO = '\u0012';
+  const labels = (over) => {
+    const S = Object.assign(eng.hydrate(schema, {}), over);
+    return pw.barLabels(S, env, 'top', null, sb.barSlots(S, env, 'top', false, new Date(2026, 10, 6)));
+  };
+  // Gothic 24: the pair is 87 px, without its spaces 79, without the low's unit too 70, its high alone 38.
+  const pair = HI + '21° | ' + LO + '11°', tight = HI + '21°|' + LO + '11°', unitless = HI + '21°|' + LO + '11';
+  assert.deepEqual([pair, tight, unitless, HI + '21°'].map((t) => WT.width(24, false, t)), [87, 79, 70, 38]);
+  const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'temp', highLowSlotUnit: true,
+    highLowSlotSeparatorSpaced: true };
+  assert.deepEqual(labels(S), { left: 'Berlin', mid: unitless, right: '18' },
+    'beside the city and the temperature: the pair without its spaces and the low\'s unit');
+  // The picture's Watch bar draws it so: its runs on the strip's line, the triangles between them.
+  const strip = [...picture('emery', S).matchAll(/<text x="\d+" y="17"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+  assert.deepEqual(strip, ['Berlin', '21°|', '11', '18']);
+  // Between two sides of n i's each, which leave the middle less room the wider they get: the
+  // widest of its family that room holds, the whole pair first and its high alone last.
+  const cw = watchRows()[1].cw;
+  const measure = (text, alt, steps) => ({ iw: 0, tw: WT.width(24, false, text), sw: 0,
+    aw: alt ? WT.width(24, false, alt) : -1, own: Boolean(alt), steps: (steps || []).map((t) => WT.width(24, false, t)) });
+  const family = [pair, tight, unitless, HI + '21°'];
+  const seen = new Set();
+  for (let n = 1; n < 40; n++) {
+    const side = 'i'.repeat(n);
+    // The room the middle has: what the bar leaves a text wider than any.
+    const room = pw.swapShortForms(cw, [measure(side), measure('W'.repeat(60)), measure(side)]).placed[1];
+    const got = pw.swapShortForms(cw, [measure(side), measure(pair, family[3], [tight, unitless]), measure(side)]);
+    const shown = got.swapped & 2 ? 3 : got.took[1];
+    const fits = family.findIndex((t) => Boolean(room) && WT.width(24, false, t) <= room.tw);
+    assert.equal(shown, fits < 0 ? 3 : fits, n + ': the widest its room holds, else its high alone');
+    seen.add(shown);
+  }
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3], 'every member, from the whole pair to its high alone');
 });
 
 // Where even the high alone has too little room, the watch cuts it by its pieces (status_text_marks.h

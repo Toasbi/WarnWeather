@@ -194,6 +194,65 @@ static void high_and_low(void) {
 #endif
 }
 
+#if defined(WW_HIGH_LOW)
+// HIGH_LOW_STEP_VECTORS: Today's high and low's texts and the steps the row tries before its high
+// alone where a bar would cut the pair (status_short_step, status_row.c swap_in_short_forms), one
+// row per text: the text, then its steps widest first ("" past the last).
+// test/status-bars/domain/status-pair.test.js parses this table and runs status-pair.js
+// highLowSteps over it: keep one row per line, in this shape, each string plain UTF-8 between the
+// marks' HI and LO.
+static const char *const HIGH_LOW_STEP_VECTORS[][3] = {
+    { HI "21|" LO "11", "", "" },
+    { HI "21 | " LO "11", HI "21|" LO "11", "" },
+    { HI "21° | " LO "11°", HI "21°|" LO "11°", HI "21°|" LO "11" },
+    { HI "21°|" LO "11°", HI "21°|" LO "11", "" },
+    { HI "-5 / " LO "-12", HI "-5/" LO "-12", "" },
+    { HI "-12" LO "-20", "", "" },
+    // Brackets end the pair: its last unit is inside them, and stays.
+    { HI "21° (" LO "11°)", HI "21°(" LO "11°)", "" },
+    // A middle dot starts with the degree's first byte, and stays.
+    { HI "21°·" LO "11°", HI "21°·" LO "11", "" },
+    // A custom separator's own spaces go with the pair's, and its letters stay.
+    { HI "21, " LO "11", HI "21," LO "11", "" },
+    { HI "21°to" LO "11°", HI "21°to" LO "11", "" },
+    { "»" HI "8 | " LO "2", "»" HI "8|" LO "2", "" },
+    { "»" HI "-12° | " LO "-20°", "»" HI "-12°|" LO "-20°", "»" HI "-12°|" LO "-20" },
+    // The high alone already: its unit is its one step.
+    { HI "21", "", "" },
+    { HI "21°", HI "21", "" },
+};
+
+// The steps the row tries before Today's high and low's high alone (status_short_step): each
+// row's, one after another, and none after them. On demand's family of the same text, as the row
+// hands it over with its high alone, takes the same steps first and its high alone last.
+static void high_low_steps(void) {
+    const size_t rows = sizeof(HIGH_LOW_STEP_VECTORS) / sizeof(HIGH_LOW_STEP_VECTORS[0]);
+    for (size_t r = 0; r < rows; r++) {
+        const char *const *row = HIGH_LOW_STEP_VECTORS[r];
+        char name[64];
+        char text[STATUS_SHORT_CAP];
+        snprintf(text, sizeof(text), "%s", row[0]);
+        int t = 0;
+        const char *want[4];
+        int n = 0;
+        for (int k = 1; k < 3; k++) {
+            snprintf(name, sizeof(name), "steps row %u: step %d", (unsigned)r, k);
+            const bool took = status_short_step(SLOT_TEXT, STATUS_ICON_TEMP, text, &t);
+            expect_str(name, took ? text : "", row[k]);
+            if (took) { want[n++] = row[k]; }
+        }
+        snprintf(name, sizeof(name), "steps row %u: no more", (unsigned)r);
+        expect_true(name, !status_short_step(SLOT_TEXT, STATUS_ICON_TEMP, text, &t));
+        char alt[STATUS_TEXT_HIGH_MAX + 1] = "";
+        if (status_text_high_alt(row[0], alt, sizeof(alt))) { want[n++] = alt; }
+        want[n] = NULL;
+        snprintf(name, sizeof(name), "steps row %u: On demand's family", (unsigned)r);
+        high_low_family(name, row[0], false, want);
+    }
+    expect_true("the steps table has its rows", rows >= 12);
+}
+#endif
+
 static void wind_and_gusts(void) {
     static const uint8_t ICONS[2] = { STATUS_ICON_WIND, STATUS_ICON_GUST };
     for (int k = 0; k < 2; k++) {
@@ -679,6 +738,9 @@ static void condition(void) {
 int main(void) {
     temperature();
     high_and_low();
+#if defined(WW_HIGH_LOW)
+    high_low_steps();
+#endif
     wind_and_gusts();
     other_readings();
     live_kinds();
