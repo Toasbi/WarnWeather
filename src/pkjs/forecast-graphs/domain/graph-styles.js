@@ -24,7 +24,8 @@
 //
 // WHAT A STYLE HOLDS (GOVERNED): everything in a graph's dialog (Graphs › Forecast) that draws
 // the graph — the four lines' metric and style, the Draw from keys, the Main metric's fill, the
-// rain bars (on/off, colour, Bars from), Day / night shading, Forecast length, Left axis values,
+// rain bars (on/off, colour, Bars from), Day / night shading, Forecast length, High and low,
+// Grid lines and Grid line values (ADR 0013),
 // the lines' Show: All | Alert (the owner's, 2026-11-10: each graph its own Visible values) and
 // the graph colours. What shapes the data the phone bakes stays ONE setting for every style
 // (SHARED): the wind and pressure scales, the left axis's scale option (it decides TEMP_MIN /
@@ -57,8 +58,12 @@
 //
 // ONLY WHAT IS SHOWN COUNTS. The styles the screens' forecast graphs draw (stylesShown, off the
 // views the watch runs) are the ones sent. While no screen shows a style other than the first,
-// nothing changes on the wire: no records, today's bake (stylesSent is empty). The phone side
-// of the wire (the records, the bake's settings) is forecast-graphs/domain/graph-style-wire.js.
+// nothing changes on the wire: no records, today's bake (stylesSent is empty). The one
+// exception is Grid lines (ADR 0013), which only a record carries: while a shown style draws
+// them, the records ride (recordsSent) for the first style alone too, and the bake stays the
+// first style's own (stylesSent stays empty), which a lone style's record maps one to one. The
+// phone side of the wire (the records, the bake's settings) is
+// forecast-graphs/domain/graph-style-wire.js.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script>
 // in the settings-page webview (after view-cycle.js, line-style.js, line-alert.js, draw-from.js
@@ -89,12 +94,14 @@
 
     // The keys a style holds, named by the modules that own them: the four lines' metric and
     // style keys, the Main metric's fill, the rain bars, the Draw from keys, the shading, the
-    // length, the Left axis values, the lines' Show: All | Alert and every graph colour.
+    // length, High and low, Grid lines and Grid line values (forecast-axis.js), the lines'
+    // Show: All | Alert and every graph colour.
     var GOVERNED = [];
     lineStyle.FORECAST_LINES.forEach(function (line) { GOVERNED.push(line.key, line.styleKey); });
     GOVERNED = GOVERNED.concat(['secondaryLineFill', 'barSource', 'rainBarColor', drawFrom.BAR_KEYS.rain],
         drawFrom.ROWS.map(function (row) { return row.key; }),
-        ['dayNightShading', 'forecastHours', forecastAxis.KEYS.numbers],
+        ['dayNightShading', 'forecastHours', forecastAxis.KEYS.numbers, forecastAxis.KEYS.gridLines,
+            forecastAxis.KEYS.gridValues],
         lineAlert.METRIC_IDS.map(lineAlert.settingKey),
         lineStyle.graphColorKeys());
 
@@ -513,6 +520,22 @@
     }
 
     /**
+     * The styles whose records the watch is sent (ADR 0013): stylesSent's, and while none of
+     * those but a shown style draws grid lines (forecast-axis.js gridDrawn), every shown
+     * style, the first alone included: grid lines ride the record alone.
+     * @param {?Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {number[]} ascending
+     */
+    function recordsSent(S, env) {
+        var shown = stylesShown(S, env);
+        for (var i = 0; i < shown.length; i++) {
+            if (shown[i] > 0 || forecastAxis.gridDrawn(settingsFor(S, shown[i]), env)) { return shown; }
+        }
+        return [];
+    }
+
+    /**
      * How many of a graph's lines the watch draws: all TRENDS where it draws the line styles (an
      * unknown watch too), else the first two (line-style.js firstDrawnLine's allLines).
      * @param {?Object} env Platform env.
@@ -646,6 +669,7 @@
         wireCycle: wireCycle,
         stylesShown: stylesShown,
         stylesSent: stylesSent,
+        recordsSent: recordsSent,
         linesDrawn: linesDrawn,
         seriesOf: seriesOf,
         sameSeries: sameSeries,

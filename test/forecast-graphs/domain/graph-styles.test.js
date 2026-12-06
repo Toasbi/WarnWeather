@@ -49,11 +49,14 @@ test('the governed keys: setup\'s look keys, the shading, the length, Visible va
   wizardForecast.KEYS.forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   ['dayNightShading', 'forecastHours', 'windLineShow', 'gustLineShow', 'uvLineShow'].forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   lineStyle.graphColorKeys().forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
-  // Setup's looks set every governed key but the length (its own picker), the lines' Visible
-  // values (each graph its own, the owner's, 2026-11-10) and the colours: a look leaves them.
+  // Setup's looks set every governed key but the length (its own picker), the grid lines (ADR
+  // 0013), the lines' Visible values (each graph its own, the owner's, 2026-11-10) and the
+  // colours: a look leaves them.
   const shows = ['windLineShow', 'gustLineShow', 'uvLineShow'];
   assert.deepEqual(GS.GOVERNED.filter((k) => !wizardForecast.KEYS.includes(k)),
-    ['forecastHours'].concat(shows, lineStyle.graphColorKeys()));
+    ['forecastHours', 'gridLines', 'gridValues'].concat(shows, lineStyle.graphColorKeys()));
+  // Grid lines and their values: each graph its own (ADR 0013).
+  ['forecastAxisNumbers', 'gridLines', 'gridValues'].forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   assert.ok(wizardForecast.KEYS.includes('dayNightShading'), 'the looks set the night shading');
   assert.equal(new Set(GS.GOVERNED).size, GS.GOVERNED.length, 'each once');
   GS.SHARED.forEach((k) => assert.equal(GS.GOVERNED.includes(k), false, k + ' is shared, not governed'));
@@ -200,6 +203,24 @@ test('stylesShown / stylesSent: the forecast graphs\' styles; nothing is sent wh
   assert.deepEqual(GS.stylesSent(layout(['2', '3'], {}), EMERY), [], 'styles that do not exist are the first');
   assert.deepEqual(GS.stylesSent(Object.assign(layout(['2']), two, { layoutPreset: 'compactCal' }), EMERY), [],
     'a preset layout has no styles');
+});
+
+test('recordsSent: stylesSent\'s, and every shown style while one of them draws grid lines', () => {
+  const two = { graphStyles: stylesItem({ forecastHours: '48', gridLines: true }, { forecastHours: '12' }) };
+  // Style 1 alone, no grid lines: nothing rides.
+  assert.deepEqual(GS.recordsSent(layout(['1', '1'], two), EMERY), []);
+  // Style 1 alone with grid lines: its record rides, the bake stays its own.
+  const lone = layout(['1', '1'], Object.assign({ gridLines: true }, two));
+  assert.deepEqual(GS.recordsSent(lone, EMERY), [0], 'a single style with grid lines');
+  assert.deepEqual(GS.stylesSent(lone, EMERY), [], 'the bake: the first style\'s own');
+  // Grid lines stored as anything but true: off.
+  assert.deepEqual(GS.recordsSent(layout(['1'], Object.assign({ gridLines: 'true' }, two)), EMERY), []);
+  // Another style's grid lines count only while a screen shows it.
+  assert.deepEqual(GS.recordsSent(layout(['3', '1', '3'], two), EMERY), [0, 2], 'as stylesSent');
+  assert.deepEqual(GS.recordsSent(layout(['2'], two), EMERY), [1]);
+  // Off emery: none.
+  assert.deepEqual(GS.recordsSent(lone, BASALT), []);
+  assert.deepEqual(GS.recordsSent(lone, UNKNOWN), []);
 });
 
 test('seriesOf: each line\'s effective metric, whether it is a stripe and whether it shows alerts only', () => {

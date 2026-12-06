@@ -41,10 +41,22 @@ function cDefine(name) {
   return Number(m[1]);
 }
 
+/**
+ * Whether graph_style.h has a #define.
+ * @param {string} name The macro.
+ * @returns {boolean}
+ */
+function cHas(name) {
+  return new RegExp('#define\\s+' + name + '\\b').test(HEADER);
+}
+
+// The grid byte (ADR 0013) and the palette after it: the phone's layout. The watch's half
+// (graph_style.h GS_GRID) is built beside this one; the layout test holds the two equal once
+// the header has it.
 const GS = {
   HOURS: cDefine('GS_HOURS'), FLAGS: cDefine('GS_FLAGS'), SCALE: cDefine('GS_SCALE'),
   MAP: cDefine('GS_MAP'), INSETS: cDefine('GS_INSETS'), LINE_STYLE: cDefine('GS_LINE_STYLE'),
-  PALETTE: cDefine('GS_PALETTE'), SPARE: cDefine('GS_TREND_SPARE'), MAX: 41
+  GRID: wire.AT_GRID, PALETTE: wire.AT_PALETTE, SPARE: cDefine('GS_TREND_SPARE'), MAX: 42
 };
 
 /**
@@ -74,13 +86,21 @@ const LONG = { forecastHours: '48', forecastAxisNumbers: 'graph', secondaryLine:
   barSource: 'off', dayNightShading: false };
 
 test('the record layout is graph_style.h\'s', () => {
-  assert.deepEqual([GS.HOURS, GS.FLAGS, GS.SCALE, GS.MAP, GS.INSETS, GS.LINE_STYLE, GS.PALETTE],
-    [0, 1, 2, 3, 7, 12, 26]);
+  assert.deepEqual([GS.HOURS, GS.FLAGS, GS.SCALE, GS.MAP, GS.INSETS, GS.LINE_STYLE, GS.GRID, GS.PALETTE],
+    [0, 1, 2, 3, 7, 12, 26, 27]);
+  assert.equal(GS.LINE_STYLE + cDefine('GS_LINE_STYLE_BYTES'), GS.GRID, 'the grid byte after the line styling');
+  if (cHas('GS_GRID')) {
+    assert.equal(cDefine('GS_GRID'), GS.GRID);
+    assert.equal(cDefine('GS_PALETTE'), GS.PALETTE);
+  } else {
+    // The header before its grid byte: the palette where the grid byte now stands.
+    assert.equal(cDefine('GS_PALETTE'), GS.GRID);
+  }
   assert.equal(cDefine('GS_MAP_BYTES'), 4);
   assert.equal(cDefine('GS_LINE_STYLE_BYTES'), graphWire.buildLineStyleBytes({}, EMERY).length);
   assert.equal(cDefine('GS_INSETS') + graphWire.buildCurveInsetBytes({}).length, GS.LINE_STYLE);
   assert.equal(cDefine('GS_FLAG_NIGHT'), wire.FLAG_NIGHT);
-  assert.equal(cDefine('GS_PALETTE') + cDefine('GS_STOP_BYTES') * cDefine('GS_MAX_STOPS'), GS.MAX);
+  assert.equal(GS.PALETTE + cDefine('GS_STOP_BYTES') * cDefine('GS_MAX_STOPS'), GS.MAX);
   assert.match(HEADER, /#define\s+GRAPH_STYLE_MIN_BYTES\s+GS_PALETTE\b/, 'a style without rain bars has no palette');
   // The axis bits fit the flags byte above the night bit, as the watch masks them.
   assert.equal(forecastAxis.BIT.NUMS_GRAPH & wire.FLAG_NIGHT, 0);
@@ -108,7 +128,8 @@ test('the first style\'s record is the look the flat tuples carry', () => {
     | (payload.CLAY_LARGE_GRAPH_FONT & 0xFE));
   assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows');
   assert.deepEqual(rec.slice(GS.INSETS, GS.LINE_STYLE), payload.CLAY_CURVE_INSET_UINT8);
-  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.PALETTE), payload.CLAY_LINE_STYLE_UINT8);
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), payload.CLAY_LINE_STYLE_UINT8);
+  assert.equal(rec[GS.GRID], 0, 'no grid lines');
   assert.deepEqual(rec.slice(GS.PALETTE), payload.BAR_PALETTE_UINT8);
   assert.equal(rec.length, GS.MAX, 'multicolor: five stops');
   assert.deepEqual(payload.CLAY_GRAPH_STYLE_3_UINT8, [], 'no screen shows style 3');
@@ -123,8 +144,43 @@ test('another style\'s record: its own hours, look and rows, no palette without 
   assert.equal(rec[GS.SCALE], 0);
   assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 3, 0, 0], 'the rain chance shared, cloud on a free row');
   assert.deepEqual(rec.slice(GS.INSETS, GS.LINE_STYLE), graphWire.buildCurveInsetBytes(S2));
-  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.PALETTE), graphWire.buildLineStyleBytes(S2, EMERY));
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), graphWire.buildLineStyleBytes(S2, EMERY));
   assert.equal(rec.length, GS.PALETTE, 'no rain bars: no palette');
+});
+
+test('grid lines: a single style with them on sends its record, the grid byte at [26], the bake its own', () => {
+  const flat = styled(['1', '1'], LONG);
+  const lone = Object.assign({}, flat, { gridLines: true, gridValues: 'auto', forecastAxisNumbers: 'graph' });
+  const payload = buildClayPayload(lone, EMERY, NOW);
+  const rec = payload.CLAY_GRAPH_STYLE_1_UINT8;
+  assert.equal(rec[GS.GRID], 0x03, 'on, Right (auto with High and low On graph), the temperature');
+  assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows, the flat bake\'s');
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), payload.CLAY_LINE_STYLE_UINT8);
+  assert.deepEqual(rec.slice(GS.PALETTE), payload.BAR_PALETTE_UINT8, 'the palette after the grid byte');
+  assert.equal(rec.length, GS.MAX);
+  assert.deepEqual([payload.CLAY_GRAPH_STYLE_2_UINT8, payload.CLAY_GRAPH_STYLE_3_UINT8], [[], []]);
+  // The bake, the fetch and the signature are the first style's own, as without grid lines.
+  assert.equal(wire.weatherSettings(lone, EMERY), lone, 'no union copy');
+  assert.equal(renderSignature(lone, EMERY), renderSignature(Object.assign({}, lone, { gridLines: false }), EMERY),
+    'grid lines re-fetch nothing');
+  // Grid lines off again: no record.
+  const off = buildClayPayload(Object.assign({}, lone, { gridLines: false }), EMERY, NOW);
+  assert.deepEqual(wire.KEYS.map((k) => off[k]), [[], [], []]);
+  // Off emery, nothing.
+  [{ platform: 'basalt' }, null].forEach((w) => assert.deepEqual(wire.buildStyleTuples(lone, w), {}));
+});
+
+test('grid lines: each style its own grid byte, the values dormant while the lines are off', () => {
+  const S = styled(['1', '2'], Object.assign({}, LONG, { gridLines: true, gridValues: 'both' }), null,
+    { gridLines: false, gridValues: 'right' });
+  const payload = buildClayPayload(S, EMERY, NOW);
+  assert.equal(payload.CLAY_GRAPH_STYLE_1_UINT8[GS.GRID], 0, 'the first style: no grid lines');
+  assert.equal(payload.CLAY_GRAPH_STYLE_2_UINT8[GS.GRID], 0x05, 'style 2: on, Both');
+  assert.equal(payload.CLAY_GRAPH_STYLE_2_UINT8.length, GS.PALETTE, 'no rain bars: the grid byte last');
+  [['left', 0x01], ['right', 0x03], ['both', 0x05], ['off', 0x07]].forEach(([v, byte]) => {
+    const T = styled(['1', '2'], Object.assign({}, LONG, { gridLines: true, gridValues: v }));
+    assert.equal(wire.buildStyleTuples(T, EMERY).CLAY_GRAPH_STYLE_2_UINT8[GS.GRID], byte, v);
+  });
 });
 
 test('Bold values rides the flat line styling alone: no record carries it, a flip moves none', () => {

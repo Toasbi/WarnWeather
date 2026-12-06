@@ -3,18 +3,19 @@
 // the Clay message, and the settings the weather bake reads, the shown styles' union.
 //
 // THE RECORDS (buildStyleTuples, CLAY_GRAPH_STYLE_1..3_UINT8, the watch's three slots). While
-// a screen shows a style other than the first, every shown style rides one packed tuple, its
-// record, in the slot its screens' view words name (graph-styles.js slotsFor: a style 1 to 3
-// in its own, a style 4 to 6 in a slot no shown style needs): the look the other Clay tuples
-// carry for the first style, built by the same packers on the style's settings
-// (graph-wire.js), plus its hours and the row each of its lines reads. A slot no shown style
-// takes gets an empty tuple, which clears it on the watch; with only the first style shown
-// all three are empty, and the watch draws the flat tuples' look on every screen, as before
-// graph styles. Known emery only (env.graphStyles): an unknown watch could be an aplite,
-// whose 536 B inbox has no room for them. Layout in lockstep with src/c/appendix/graph_style.h,
-// pinned by test/forecast-graphs/domain/graph-style-wire.test.js and test/c/graph_style_test.c:
+// a screen shows a style other than the first, or a shown style draws grid lines (ADR 0013,
+// graph-styles.js recordsSent: they ride the record alone), every shown style rides one
+// packed tuple, its record, in the slot its screens' view words name (graph-styles.js
+// slotsFor: a style 1 to 3 in its own, a style 4 to 6 in a slot no shown style needs): the
+// look the other Clay tuples carry for the first style, built by the same packers on the
+// style's settings (graph-wire.js), plus its hours and the row each of its lines reads. A slot
+// no shown style takes gets an empty tuple, which clears it on the watch; with only the first
+// style shown and no grid lines all three are empty, and the watch draws the flat tuples' look
+// on every screen, as before graph styles. Known emery only (env.graphStyles): an unknown
+// watch could be an aplite, whose 536 B inbox has no room for them. Layout in lockstep with
+// src/c/appendix/graph_style.h, pinned by test/forecast-graphs/domain/graph-style-wire.test.js and test/c/graph_style_test.c:
 //   [0]      hours: the hours the style draws (forecast-span.js hours)
-//   [1]      flags: bit 0 Day / night shading; the Left axis bits (forecast-axis.js wireBits)
+//   [1]      flags: bit 0 Day / night shading; High and low's bits (forecast-axis.js wireBits)
 //   [2]      the rows the phone baked TEMP_MIN / TEMP_MAX over, bit t + 1 for row t (the
 //            spare's bit 5): every feels-like and dew point row of the union, while the
 //            scale option is on
@@ -24,7 +25,10 @@
 //   [12..25] the line styling (graph-wire.js recordLineStyleBytes: buildLineStyleBytes' bytes
 //            without Bold values, one setting for every graph, which only the flat tuple
 //            carries)
-//   [26..]   the rain bars' palette (graph-wire.js buildPaletteTuples' BAR_PALETTE_UINT8),
+//   [26]     the grid byte (forecast-axis.js gridByte, ADR 0013): bit 0 Grid lines on;
+//            bits 1-2 Grid line values (0 Left, 1 Right, 2 Both, 3 Off); bits 3-5 the
+//            metric, 0 the temperature; bits 6-7 0. 0 while the style draws no grid lines
+//   [27..]   the rain bars' palette (graph-wire.js buildPaletteTuples' BAR_PALETTE_UINT8),
 //            none while the style draws no rain bars
 //
 // THE BAKE (weatherSettings). The weather message carries one set of rows for every screen.
@@ -52,6 +56,9 @@ var platforms = require('../../config-ui/lib/platform.js');
 var KEYS = ['CLAY_GRAPH_STYLE_1_UINT8', 'CLAY_GRAPH_STYLE_2_UINT8', 'CLAY_GRAPH_STYLE_3_UINT8'];
 // graph_style.h GS_FLAG_NIGHT: the flags byte's Day / night shading bit.
 var FLAG_NIGHT = 0x01;
+// graph_style.h GS_GRID and GS_PALETTE: the grid byte's place, and the palette's after it.
+var AT_GRID = 26;
+var AT_PALETTE = 27;
 // The style the bake gives a row: a stripe is a stripe whichever edge it sits on (the edge
 // bakes nothing), and every non-stripe style bakes heights.
 var STRIPE_STYLE = 'stripeTop';
@@ -66,7 +73,19 @@ var LINE_STYLE = 'line';
  */
 function unionOf(settings, env) {
     var styles = graphStyles.stylesSent(settings, env);
-    if (!styles.length) { return null; }
+    return styles.length ? recordUnion(settings, env, styles) : null;
+}
+
+/**
+ * The union of some styles: their rows and each one's map (graph-styles.js assign). For the
+ * first style alone (its grid lines' records, recordsSent) each line keeps its own row, the
+ * rows the flat bake sends.
+ * @param {Object} settings Clay settings.
+ * @param {Object} env config-ui computeEnv() result.
+ * @param {number[]} styles Style indices, ascending.
+ * @returns {{styles: number[], rows: Array<?Object>, maps: Object<string, number[]>}}
+ */
+function recordUnion(settings, env, styles) {
     var u = graphStyles.assign(settings, env, styles);
     return { styles: styles, rows: u.rows, maps: u.maps };
 }
@@ -143,7 +162,7 @@ function hoursSent(settings, watchInfo) {
  * @param {number} k The style index.
  * @param {{rows: Array<?Object>, maps: Object<string, number[]>}} u The union (unionOf).
  * @param {?Object} watchInfo Pebble.getActiveWatchInfo() result, or null.
- * @returns {number[]} 26 bytes plus 3 per palette stop
+ * @returns {number[]} 27 bytes plus 3 per palette stop
  */
 function packRecord(settings, k, u, watchInfo) {
     var env = platforms.computeEnv(watchInfo);
@@ -159,7 +178,8 @@ function packRecord(settings, k, u, watchInfo) {
         (nightShading(Sk) ? FLAG_NIGHT : 0) | forecastAxis.wireBits(Sk, env),
         scale
     ];
-    rec = rec.concat(u.maps[k], graphWire.buildCurveInsetBytes(Sk), graphWire.recordLineStyleBytes(Sk, watchInfo));
+    rec = rec.concat(u.maps[k], graphWire.buildCurveInsetBytes(Sk), graphWire.recordLineStyleBytes(Sk, watchInfo),
+        [forecastAxis.gridByte(Sk, env)]);
     if (Sk.barSource === 'rain') {
         rec = rec.concat(graphWire.buildPaletteTuples(Sk, watchInfo).BAR_PALETTE_UINT8);
     }
@@ -177,7 +197,8 @@ function packRecord(settings, k, u, watchInfo) {
 function buildStyleTuples(settings, watchInfo) {
     var env = platforms.computeEnv(watchInfo);
     if (!env.graphStyles) { return {}; }
-    var u = unionOf(settings, env);
+    var styles = graphStyles.recordsSent(settings, env);
+    var u = styles.length ? recordUnion(settings, env, styles) : null;
     var out = {};
     KEYS.forEach(function (key) { out[key] = []; });
     if (u) {
@@ -192,6 +213,8 @@ function buildStyleTuples(settings, watchInfo) {
 module.exports = {
     KEYS: KEYS,
     FLAG_NIGHT: FLAG_NIGHT,
+    AT_GRID: AT_GRID,
+    AT_PALETTE: AT_PALETTE,
     weatherSettings: weatherSettings,
     hoursSent: hoursSent,
     packRecord: packRecord,
