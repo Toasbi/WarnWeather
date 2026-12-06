@@ -20,8 +20,11 @@
 // byte lands on the curve's own row for that byte.
 //
 // THE LINES. A dotted line every 5 °C or 10 °F, a solid one at 0 and at every multiple of
-// 20 °C or 40 °F, below 0 too; 32 °F gets no line of its own. A line is shown on the plot's
-// rows from its top + 2 to its zero row - 3 (nearer, it reads as the plot's frame). Where two
+// 20 °C or 40 °F, below 0 too; 32 °F gets no line of its own. Only over the curve's own
+// range: a line's value lies between the low and the high the graph names (the values the
+// high and low labels print: the hours on screen, or with GRAPH_OPT_SCALE_NUMS the scale's
+// ends), never above the high or below the low. And only on the plot's rows from its top + 2
+// to its zero row - 3 (nearer, it reads as the plot's frame). Where two
 // shown lines would stand under TEMP_GRID_MIN_GAP rows apart the step doubles (5, 10, 20 ...
 // °C; 10, 20, 40 ... °F), at every graph height. Order: 0 first, then the other solid lines,
 // then the dotted ones, each group nearest 0 first (the lower of two as near).
@@ -144,16 +147,20 @@ static inline bool temp_grid_before(const TempGridLine *a, const TempGridLine *b
 
 // The lines on scale s in a plot whose top row is `top` and zero row `base` (screen rows), in
 // the numbers' order, into out[TEMP_GRID_MAX_LINES], their numbers not yet placed
-// (TEMP_GRID_NO_NUMBER). The values the shown rows hold are [lo, hi]; the step doubles while
-// two lines of it would stand under TEMP_GRID_MIN_GAP rows apart: at once while there are
-// more of them than the rows could hold so far apart, else by their rows.
-static inline TempGridSet temp_grid_lines(const TempGridScale *s, int top, int base,
-                                          bool celsius, TempGridLine *out) {
+// (TEMP_GRID_NO_NUMBER), over the curve's range `low` .. `high` (whole degrees in the display
+// unit: the low and the high the graph names). The values the lines take are those of that
+// range the shown rows hold, [lo, hi]; the step doubles while two lines of it would stand
+// under TEMP_GRID_MIN_GAP rows apart: at once while there are more of them than the rows
+// could hold so far apart, else by their rows.
+static inline TempGridSet temp_grid_lines(const TempGridScale *s, int top, int base, int low,
+                                          int high, bool celsius, TempGridLine *out) {
     TempGridSet set = { 0, celsius ? TEMP_GRID_STEP_C : TEMP_GRID_STEP_F, INT16_MAX };
     const int solid = celsius ? TEMP_GRID_SOLID_C : TEMP_GRID_SOLID_F;
     const int y_top = top + TEMP_GRID_ROW_TOP, y_base = base - TEMP_GRID_ROW_BASE;
     if (y_top > y_base) { return set; }
     int lo = temp_grid_value_from(s, y_base), hi = temp_grid_value_to(s, y_top);
+    if (lo < low) { lo = low; }      // never below the low the graph names
+    if (hi > high) { hi = high; }    // nor above its high
     if (lo < -TEMP_GRID_T_LIMIT) { lo = -TEMP_GRID_T_LIMIT; }   // a scale no weather has
     if (hi > TEMP_GRID_T_LIMIT) { hi = TEMP_GRID_T_LIMIT; }
     if (lo > hi) { return set; }

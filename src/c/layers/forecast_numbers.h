@@ -182,11 +182,12 @@ static int forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
 // shown style's lines), read into `scratch`. Reads the bytes, so it runs before fit_temp_axis
 // turns them into rows. The label strip was measured on the global labels
 // (text_labels_refresh), never narrower: digits are monospace, in the bold face too, and every
-// visible value lies inside [TEMP_MIN, TEMP_MAX]. Writes the texts to hi and lo, cap bytes each.
+// visible value lies inside [TEMP_MIN, TEMP_MAX]. Writes the texts to hi and lo, cap bytes each,
+// and their values to vals[0] (the low) and vals[1] (the high): the grid lines' range.
 static __attribute__((noinline)) void forecast_numbers_relabel(const ForecastDataset *ds,
                                                                 bool scale, int16_t *scratch,
                                                                 char *hi, char *lo,
-                                                                size_t cap) {
+                                                                size_t cap, int *vals) {
     const Series *const first = &ds->series[SERIES_FIRST];
     const int fit = ds->fit_entries, n = ds->sent_entries;
     TempAxisRange r = TEMP_AXIS_RANGE_NONE;
@@ -206,8 +207,10 @@ static __attribute__((noinline)) void forecast_numbers_relabel(const ForecastDat
         if (got > 0) { temp_axis_range_widen(&g, scratch, got, true); }
     }
     const int t_lo = persist_get_temp_min(), t_hi = persist_get_temp_max();
-    snprintf(lo, cap, "%d", config_localize_temp(temp_axis_byte_temp(r.lo, g, t_lo, t_hi)));
-    snprintf(hi, cap, "%d", config_localize_temp(temp_axis_byte_temp(r.hi, g, t_lo, t_hi)));
+    vals[0] = config_localize_temp(temp_axis_byte_temp(r.lo, g, t_lo, t_hi));
+    vals[1] = config_localize_temp(temp_axis_byte_temp(r.hi, g, t_lo, t_hi));
+    snprintf(lo, cap, "%d", vals[0]);
+    snprintf(hi, cap, "%d", vals[1]);
 }
 
 #endif  // PBL_PLATFORM_EMERY

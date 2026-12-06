@@ -14,6 +14,34 @@ const STYLE = readC('src/c/appendix/graph_style.h');
 const MARGIN = 7;
 
 /**
+ * math.c f_to_c: what the high and low labels print in °C.
+ * @param {number} f Whole °F.
+ * @returns {number} Whole °C, rounded half away from zero.
+ */
+function fToC(f) {
+  const num = (f - 32) * 5;
+  return num >= 0 ? Math.trunc((num + 4) / 9) : Math.trunc((num - 4) / 9);
+}
+
+/**
+ * The lines of a plot from row top to its zero row base whose curve spans tMin .. tMax °F,
+ * over the low and the high its labels print (test/c/temp_grid_test.c plot_scale).
+ * @param {number} top The plot's top row.
+ * @param {number} base Its zero row.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @param {number} [lineTop] The top row the lines take (top by default).
+ * @param {number} [lineBase] The zero row they take (base by default).
+ * @returns {Object} lines()'s set.
+ */
+function plotLines(top, base, tMin, tMax, celsius, lineTop, lineBase) {
+  const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMax) : tMax;
+  return grid.lines(plotScale(top, base, tMin, tMax, celsius), lineTop === undefined ? top : lineTop,
+    lineBase === undefined ? base : lineBase, lo, hi, celsius);
+}
+
+/**
  * The scale of a plot from row top to its zero row base whose curve spans tMin .. tMax °F on
  * bytes 0 .. 250, the band on the margin rows (test/c/temp_grid_test.c plot_scale).
  * @param {number} top The plot's top row.
@@ -85,29 +113,37 @@ test('the scale: the band on the margin rows, a value on its floored row', () =>
 });
 
 test('the lines: their steps, solid lines, rows and order in °C and °F', () => {
-  let set = grid.lines(plotScale(0, 200, 14, 86, true), 0, 200, true);
+  let set = plotLines(0, 200, 14, 86, true);
   assert.equal(set.step, 5);
   assert.equal(said(set), '0s 20s -5 5 -10 10 15 25 30');
   assert.equal(set.dy, 23);
-  set = grid.lines(plotScale(0, 40, 14, 86, true), 0, 40, true);
+  set = plotLines(0, 40, 14, 86, true);
   assert.equal(set.step, 20, 'doubled twice on a short plot');
   assert.equal(said(set), '0s 20s');
-  set = grid.lines(plotScale(0, 200, 20, 60, false), 0, 200, false);
+  set = plotLines(0, 200, 20, 60, false);
   assert.equal(said(set), '40s 20 30 50 60', '32 °F has no line');
-  set = grid.lines(plotScale(0, 62, -20, 60, false), 0, 62, false);
+  set = plotLines(0, 62, -20, 60, false);
   assert.equal(set.step, 20);
   assert.equal(said(set), '0s 40s -20 20 60');
-  set = grid.lines(plotScale(0, 40, -20, 60, false), 0, 40, false);
+  set = plotLines(0, 40, -20, 60, false);
   assert.equal(said(set), '0s 40s');
-  assert.equal(said(grid.lines(plotScale(0, 62, -13, 23, true), 0, 62, true)), '-20s -5 -10 -15 -25');
-  assert.equal(said(grid.lines(plotScale(0, 120, 14, 50, true), 0, 120, true)), '0s -5 5 -10 10');
+  assert.equal(said(plotLines(0, 62, -13, 23, true)), '-20s -5 -10 -15 -25');
+  assert.equal(said(plotLines(0, 120, 14, 50, true)), '0s -5 5 -10 10');
   const s = plotScale(0, 60, 14, 32, true);
-  assert.equal(said(grid.lines(s, 0, 60, true)), '0s -5 -10');
-  assert.equal(said(grid.lines(s, 6, 60, true)), '-5 -10', 'under 2 rows from the top');
-  assert.equal(said(grid.lines(s, 0, 55, true)), '0s -5', 'under 3 rows over the zero row');
-  assert.equal(said(grid.lines(s, 0, 56, true)), '0s -5 -10');
-  assert.equal(grid.lines(s, 0, 4, true).n, 0);
-  const steep = grid.lines(grid.scale(200, 7, 1, 250, 0, 1, 0, 199, false), 0, 200, false);
+  assert.equal(said(grid.lines(s, 0, 60, -10, 0, true)), '0s -5 -10');
+  assert.equal(said(grid.lines(s, 6, 60, -10, 0, true)), '-5 -10', 'under 2 rows from the top');
+  assert.equal(said(grid.lines(s, 0, 55, -10, 0, true)), '0s -5', 'under 3 rows over the zero row');
+  assert.equal(said(grid.lines(s, 0, 56, -10, 0, true)), '0s -5 -10');
+  assert.equal(grid.lines(s, 0, 4, -10, 0, true).n, 0);
+  const s75 = plotScale(0, 120, 14, 75, true);
+  assert.equal(said(grid.lines(s75, 0, 120, fToC(14), fToC(75), true)), '0s 20s -5 5 -10 10 15',
+    'never above the high (24 °C) or below the low');
+  assert.equal(said(grid.lines(s75, 0, 120, -9, 25, true)), '0s 20s -5 5 10 15 25');
+  assert.equal(grid.lines(s75, 0, 120, 1, 4, true).n, 0);
+  assert.equal(said(grid.lines(s75, 0, 120, 0, 0, true)), '0s');
+  assert.equal(said(grid.lines(plotScale(0, 40, 14, 86, true), 0, 40, -10, 10, true)), '0s',
+    'the doubling counts only the lines inside the range');
+  const steep = grid.lines(grid.scale(200, 7, 1, 250, 0, 1, 0, 199, false), 0, 200, -5000, 5000, false);
   assert.ok(steep.n > 0);
   steep.lines.forEach((l) => assert.ok(Math.abs(l.t) <= grid.T_LIMIT));
 });
@@ -117,19 +153,19 @@ test('the numbers: rhythm, placement, sides and giving way', () => {
   assert.equal(grid.from([{ t: 0, solid: true }, { t: 20, solid: true }, { t: -5, solid: false }]), 0);
   assert.equal(grid.from([{ t: -20, solid: true }, { t: -5, solid: false }]), -20);
   assert.equal(grid.from([{ t: 5, solid: false }, { t: 10, solid: false }]), 5);
-  let set = grid.lines(plotScale(0, 200, 14, 86, true), 0, 200, true);
+  let set = plotLines(0, 200, 14, 86, true);
   assert.equal(grid.numbers(set, 0, 200), 9);
   assert.equal(inks(set), '0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:2');
-  set = grid.lines(plotScale(0, 200, 14, 86, true), 3, 200, true);
+  set = plotLines(0, 200, 14, 86, true, 3, 200);
   grid.numbers(set, 3, 200);
   assert.equal(inks(set), '0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:-');
-  set = grid.lines(plotScale(0, 50, 14, 50, true), 0, 50, true);
+  set = plotLines(0, 50, 14, 50, true);
   assert.equal(set.dy, 9);
   grid.numbers(set, 0, 50);
   assert.equal(inks(set), '0:20 -5:- 5:- -10:38 10:2', 'every other line, from 0');
-  set = grid.lines(plotScale(0, 70, -40, 4, true), 0, 70, true);
+  set = plotLines(0, 70, -40, 4, true);
   grid.numbers(set, 0, 70);
-  assert.equal(inks(set), '-20:13 -40:58 -15:- -25:- -30:36 -35:-', 'from the solid line');
+  assert.equal(inks(set), '-20:13 -40:58 -25:- -30:36 -35:-', 'from the solid line');
   const tight = { n: 3, step: 40, dy: 17, lines: [{ t: 0, y: 50, solid: true },
     { t: 40, y: 33, solid: true }, { t: 80, y: 34, solid: false }] };
   grid.numbers(tight, 0, 100);

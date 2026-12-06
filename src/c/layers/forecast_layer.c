@@ -394,6 +394,11 @@ static Layer *s_forecast_clip;
 #endif
 static char s_buffer_lo[12];
 static char s_buffer_hi[12];
+#if defined(PBL_PLATFORM_EMERY)
+// emery: the values s_buffer_lo and s_buffer_hi print, the low first: the curve's range, which
+// the grid lines keep inside (temp_grid.h THE LINES).
+static int s_label_vals[2];
+#endif
 
 #if defined(WW_LINE_STYLE)
 // Bold values (persist.h persist_get_forecast_numbers_bold): the hi/lo numbers print in the
@@ -562,8 +567,9 @@ static __attribute__((noinline)) int draw_axis_numbers(GContext *ctx, const Fore
 // emery: the grid lines of the graph on screen (temp_grid.h), into lines[]: on the curve's
 // scale (the fit fit_temp_axis left in ds, and the band the phone sent the bytes on: the air's
 // bytes over every hour sent are TEMP_MIN and TEMP_MAX, or, with the high and low naming the
-// scale, bytes 0 and 250 are), in the plot's content rows from `top` (under a top stripe
-// band) to its zero row `zero_y`, their numbers placed unless Grid line values is Off. How
+// scale, bytes 0 and 250 are), over the curve's range (the low and the high its labels print,
+// s_label_vals), in the plot's content rows from `top` (under a top stripe band) to its zero
+// row `zero_y`, their numbers placed unless Grid line values is Off. How
 // many: none without a record that turns them on, or without a scale (a flat band).
 // noinline: fit_temp_axis' reason.
 static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempGridLine *lines,
@@ -577,7 +583,8 @@ static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempG
                          persist_get_temp_min(), persist_get_temp_max(), celsius, &s)) {
         return 0;
     }
-    const TempGridSet set = temp_grid_lines(&s, top, zero_y, celsius, lines);
+    const TempGridSet set = temp_grid_lines(&s, top, zero_y, s_label_vals[0], s_label_vals[1],
+                                            celsius, lines);
     if (grid_numbers_on()) {
         temp_grid_numbers(lines, set, top, zero_y);
     }
@@ -933,7 +940,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     if (!day8 || ds->num_entries < ds->sent_entries
             || (scale_nums && ds->scale_undrawn)) {
         forecast_numbers_relabel(ds, scale_nums, paint->scale_trend,   // every paint
-                                 s_buffer_hi, s_buffer_lo, sizeof(s_buffer_hi));
+                                 s_buffer_hi, s_buffer_lo, sizeof(s_buffer_hi), s_label_vals);
     }
 #endif
     fit_temp_axis(ds, temp_rows, edges.anchors);
@@ -1126,6 +1133,11 @@ static void text_labels_refresh()
     const int temp_hi = persist_get_temp_max();
     snprintf(s_buffer_hi, sizeof(s_buffer_hi), "%d", config_localize_temp(temp_hi));
     snprintf(s_buffer_lo, sizeof(s_buffer_lo), "%d", config_localize_temp(temp_lo));
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines' range, as the labels print it.
+    s_label_vals[0] = config_localize_temp(temp_lo);
+    s_label_vals[1] = config_localize_temp(temp_hi);
+#endif
 #if defined(WW_LINE_STYLE)
     s_numbers_bold = persist_get_forecast_numbers_bold();
 #endif

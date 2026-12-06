@@ -6,7 +6,7 @@
 // fails on any difference. Built with -DPBL_PLATFORM_EMERY, the only platform with grid lines.
 //
 // A header line `CONST` with the header's constants, then one line per case:
-//   L <celsius> <top> <base> <off> <d> <span> <g_lo> <g_hi> <t_min_f> <t_max_f>
+//   L <celsius> <top> <base> <off> <d> <span> <g_lo> <g_hi> <t_min_f> <t_max_f> <low> <high>
 //     = <valid> [<step> <dy> <every> <placed> <t>:<y>:<s|d>:<ink|->...]
 //   X <side> <x0> <x1> <w> = <x>...
 //   G <x> <w> <ink_top> <x0> <x1> <ink_top> <ink_h> = <0|1>
@@ -14,20 +14,27 @@
 
 static int s_l, s_x, s_g;
 
+// math.c f_to_c: what the high and low labels print in °C.
+static int f_to_c(int f) {
+    const int num = (f - 32) * 5;
+    return num >= 0 ? (num + 4) / 9 : (num - 4) / 9;
+}
+
 // One plot: the curve's fit from its margins (temp_axis_pad.h temp_axis_fit_range: the
-// fitted range r_lo .. r_hi on the margin rows) and the band g_lo .. g_hi = t_min .. t_max °F.
+// fitted range r_lo .. r_hi on the margin rows), the band g_lo .. g_hi = t_min .. t_max °F
+// and the curve's low and high in the display unit.
 static void dump_plot(int celsius, int top, int base, int mb, int mt, int r_lo, int r_hi,
-                      int g_lo, int g_hi, int t_min, int t_max) {
+                      int g_lo, int g_hi, int t_min, int t_max, int low, int high) {
     const int rows = base - top, d = rows - mt - mb, span = r_hi - r_lo;
     const int off = d > 0 && span > 0 ? mb - r_lo * d / span : mb;
     TempGridScale s;
     const bool ok = temp_grid_scale(base, off, d, span, g_lo, g_hi, t_min, t_max, celsius, &s);
-    printf("L %d %d %d %d %d %d %d %d %d %d = %d", celsius, top, base, off, d, span, g_lo, g_hi,
-           t_min, t_max, ok);
+    printf("L %d %d %d %d %d %d %d %d %d %d %d %d = %d", celsius, top, base, off, d, span, g_lo,
+           g_hi, t_min, t_max, low, high, ok);
     ++s_l;
     if (ok) {
         TempGridLine l[TEMP_GRID_MAX_LINES];
-        const TempGridSet set = temp_grid_lines(&s, top, base, celsius, l);
+        const TempGridSet set = temp_grid_lines(&s, top, base, low, high, celsius, l);
         const int placed = temp_grid_numbers(l, set, top, base);
         printf(" %d %d %d %d", set.step, set.dy, temp_grid_every(set.dy), placed);
         for (int i = 0; i < set.n; ++i) {
@@ -54,22 +61,25 @@ int main(void) {
                 for (int t_min = -60; t_min <= 110; t_min += 17) {
                     for (unsigned k = 0; k < sizeof(spans) / sizeof(spans[0]); ++k) {
                         const int t_max = t_min + spans[k];
-                        // The air alone, on bytes 0 .. 250, both margins the inset.
-                        dump_plot(celsius, top, base, 7, 7, 0, 250, 0, 250, t_min, t_max);
+                        // The air alone, on bytes 0 .. 250, both margins the inset; the
+                        // labels name its band.
+                        const int lo = celsius ? f_to_c(t_min) : t_min;
+                        const int hi = celsius ? f_to_c(t_max) : t_max;
+                        dump_plot(celsius, top, base, 7, 7, 0, 250, 0, 250, t_min, t_max, lo, hi);
                         // Inside a joint band (a feels-like line under it), the bottom edge
-                        // anchored by the rain bars.
+                        // anchored by the rain bars; the hours on screen name a narrower range.
                         dump_plot(celsius, top, base, anchored > 7 ? anchored : 7, 7, 31, 250,
-                                  60, 233, t_min, t_max);
+                                  60, 233, t_min, t_max, lo + 3, hi - 2);
                     }
                 }
             }
         }
     }
     // Out of bounds and steep: a fit of one row, a band past TEMP_GRID_F_MIN / _MAX.
-    dump_plot(0, 0, 200, 7, 192, 0, 250, 0, 1, 0, 199);
-    dump_plot(1, 0, 200, 7, 192, 0, 250, 0, 1, -150, 200);
-    dump_plot(0, 0, 100, 7, 7, 0, 250, 0, 250, -151, 40);
-    dump_plot(1, 0, 100, 7, 7, 0, 250, 0, 250, 40, 201);
+    dump_plot(0, 0, 200, 7, 192, 0, 250, 0, 1, 0, 199, -5000, 5000);
+    dump_plot(1, 0, 200, 7, 192, 0, 250, 0, 1, -150, 200, -5000, 5000);
+    dump_plot(0, 0, 100, 7, 7, 0, 250, 0, 250, -151, 40, -151, 40);
+    dump_plot(1, 0, 100, 7, 7, 0, 250, 0, 250, 40, 201, 4, 94);
     for (int side = 0; side <= 3; ++side) {
         for (int x0 = -9; x0 <= 60; x0 += 23) {
             for (int w = 5; w <= 25; w += 4) {

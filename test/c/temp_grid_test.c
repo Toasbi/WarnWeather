@@ -22,12 +22,25 @@ static void expect(const char *name, int got, int want) {
 // anchored edge the fit puts the band's ends on these margin rows.
 #define MARGIN 7
 
+// The low and the high the graph names, in the display unit (plot_scale sets them): what the
+// high and low labels print, TEMP_MIN / TEMP_MAX through config.c config_localize_temp.
+static int s_lo, s_hi;
+
+// math.c f_to_c: °F to °C, rounded half away from zero.
+static int f_to_c(int f) {
+    const int num = (f - 32) * 5;
+    return num >= 0 ? (num + 4) / 9 : (num - 4) / 9;
+}
+
 // The scale of a plot from row `top` to its zero row `base` whose curve spans t_min_f ..
 // t_max_f °F on bytes 0 .. 250 (the air alone, or the scale's ends): the fit as
-// temp_axis_pad.h temp_axis_fit_range makes it, the band on the margin rows.
+// temp_axis_pad.h temp_axis_fit_range makes it, the band on the margin rows. Sets the low and
+// the high the graph names (s_lo, s_hi).
 static bool plot_scale(int top, int base, int t_min_f, int t_max_f, bool celsius,
                        TempGridScale *s) {
     const int rows = base - top;
+    s_lo = celsius ? f_to_c(t_min_f) : t_min_f;
+    s_hi = celsius ? f_to_c(t_max_f) : t_max_f;
     return temp_grid_scale(base, MARGIN, rows - 2 * MARGIN, 250, 0, 250, t_min_f, t_max_f,
                            celsius, s);
 }
@@ -52,8 +65,8 @@ static void expect_said(const char *name, const TempGridLine *l, int n, const ch
     }
 }
 
-// The rule as the approved renderer states it (settings-mockups days-graph.js gridLines),
-// over every value a weather graph could show: a line every step on the rows top + 2 ..
+// The rule as the approved renderer states it (settings-mockups days-graph.js gridLines):
+// a line every step from the curve's low to its high (s_lo .. s_hi), on the rows top + 2 ..
 // base - 3, the step doubled while two stand under 8 rows apart, ordered 0, solid, dotted,
 // nearest 0 first. Into out; how many, the step in *step.
 static int reference(const TempGridScale *s, int top, int base, bool celsius,
@@ -64,7 +77,7 @@ static int reference(const TempGridScale *s, int top, int base, bool celsius,
         n = 0;
         bool apart = true;
         for (int t = -400; t <= 400; ++t) {
-            if (t % *step != 0) { continue; }
+            if (t % *step != 0 || t < s_lo || t > s_hi) { continue; }
             const int y = temp_grid_row(s, t);
             if (y < top + 2 || y > base - 3) { continue; }
             if (n > 0 && out[n - 1].y - y < TEMP_GRID_MIN_GAP) { apart = false; }
@@ -131,7 +144,7 @@ static void test_lines(void) {
     // °C on a tall plot (200 rows), -10 .. 30 °C: every 5 °C, solid at 0 and 20, the lines
     // on the margin rows shown too (7 >= 2, 193 <= 197).
     plot_scale(0, 200, 14, 86, true, &s);
-    set = temp_grid_lines(&s, 0, 200, true, l);
+    set = temp_grid_lines(&s, 0, 200, s_lo, s_hi, true, l);
     expect("c_tall.step", set.step, 5);
     expect_said("c_tall", l, set.n, "0s 20s -5 5 -10 10 15 25 30");
     expect("c_tall.zero_row", l[0].y, 147);
@@ -139,49 +152,69 @@ static void test_lines(void) {
     // The same range on a short plot (40 rows): 5 °C stand 3 rows apart, 10 °C 6; at 20 °C
     // only 0 and 20 show, both solid.
     plot_scale(0, 40, 14, 86, true, &s);
-    set = temp_grid_lines(&s, 0, 40, true, l);
+    set = temp_grid_lines(&s, 0, 40, s_lo, s_hi, true, l);
     expect("c_short.step", set.step, 20);
     expect_said("c_short", l, set.n, "0s 20s");
     // °F: every 10 °F, solid at 40 only: 32 °F has no line, 0 °F lies off the plot.
     plot_scale(0, 200, 20, 60, false, &s);
-    set = temp_grid_lines(&s, 0, 200, false, l);
+    set = temp_grid_lines(&s, 0, 200, s_lo, s_hi, false, l);
     expect("f.step", set.step, 10);
     expect_said("f", l, set.n, "40s 20 30 50 60");
     // °F across 0, short: the step doubles to 20, then 40 shows its solid lines only.
     plot_scale(0, 62, -20, 60, false, &s);
-    set = temp_grid_lines(&s, 0, 62, false, l);
+    set = temp_grid_lines(&s, 0, 62, s_lo, s_hi, false, l);
     expect("f_short.step", set.step, 20);
     expect_said("f_short", l, set.n, "0s 40s -20 20 60");
     plot_scale(0, 40, -20, 60, false, &s);
-    set = temp_grid_lines(&s, 0, 40, false, l);
+    set = temp_grid_lines(&s, 0, 40, s_lo, s_hi, false, l);
     expect("f_shorter.step", set.step, 40);
     expect_said("f_shorter", l, set.n, "0s 40s");
     // Below 0 only (-25 .. -5 °C): the solid line at -20 comes first, then the dotted ones
     // nearest 0.
     plot_scale(0, 62, -13, 23, true, &s);
-    set = temp_grid_lines(&s, 0, 62, true, l);
+    set = temp_grid_lines(&s, 0, 62, s_lo, s_hi, true, l);
     expect_said("c_neg", l, set.n, "-20s -5 -10 -15 -25");
     // Equally near 0: the lower first.
     plot_scale(0, 120, 14, 50, true, &s);
-    set = temp_grid_lines(&s, 0, 120, true, l);
+    set = temp_grid_lines(&s, 0, 120, s_lo, s_hi, true, l);
     expect_said("c_tie", l, set.n, "0s -5 5 -10 10");
     // A line two rows under the top or three over the zero row shows; one nearer does not.
     // -10 .. 0 °C on 0 .. 60: 0 °C on row 7 + 0, -10 °C on row 53.
     plot_scale(0, 60, 14, 32, true, &s);
-    set = temp_grid_lines(&s, 0, 60, true, l);
+    set = temp_grid_lines(&s, 0, 60, s_lo, s_hi, true, l);
     expect_said("edge", l, set.n, "0s -5 -10");
-    set = temp_grid_lines(&s, 6, 60, true, l);    // the top 2 rows under row 7: off
+    set = temp_grid_lines(&s, 6, 60, s_lo, s_hi, true, l);    // the top 2 rows under row 7: off
     expect_said("edge.top", l, set.n, "-5 -10");
-    set = temp_grid_lines(&s, 0, 55, true, l);    // row 53 two over the zero row: off
+    set = temp_grid_lines(&s, 0, 55, s_lo, s_hi, true, l);    // row 53 two over the zero row: off
     expect_said("edge.base", l, set.n, "0s -5");
-    set = temp_grid_lines(&s, 0, 56, true, l);    // three over: on
+    set = temp_grid_lines(&s, 0, 56, s_lo, s_hi, true, l);    // three over: on
     expect_said("edge.base3", l, set.n, "0s -5 -10");
+    // Only over the curve's range: never above the high or below the low it names, though the
+    // plot's rows hold more. 14 .. 75 °F, the high 24 °C: no line at 25 (the emulator's day).
+    plot_scale(0, 120, 14, 75, true, &s);
+    expect("range.labels", s_lo * 100 + s_hi, -10 * 100 + 24);
+    set = temp_grid_lines(&s, 0, 120, s_lo, s_hi, true, l);
+    expect_said("range", l, set.n, "0s 20s -5 5 -10 10 15");
+    set = temp_grid_lines(&s, 0, 120, -9, 25, true, l);     // a high of 25: its line shows
+    expect_said("range.high_on", l, set.n, "0s 20s -5 5 10 15 25");
+    set = temp_grid_lines(&s, 0, 120, 1, 4, true, l);       // no step inside the range
+    expect("range.none", set.n, 0);
+    set = temp_grid_lines(&s, 0, 120, 0, 0, true, l);       // a range of one value on a line
+    expect_said("range.one", l, set.n, "0s");
+    // The doubling counts only the lines inside the range: -10 .. 30 °C on 40 rows doubles to
+    // 20 (0 and 20); with the high at 10 the lines from -10 to 10 stand 3 rows apart, so it
+    // doubles there too and only 0 shows.
+    plot_scale(0, 40, 14, 86, true, &s);
+    set = temp_grid_lines(&s, 0, 40, -10, 10, true, l);
+    expect_said("range.doubling", l, set.n, "0s");
     // No room: no lines.
-    set = temp_grid_lines(&s, 0, 4, true, l);
+    set = temp_grid_lines(&s, 0, 4, s_lo, s_hi, true, l);
     expect("no_room", set.n, 0);
     // A scale so steep its plot spans thousands of degrees keeps inside TEMP_GRID_T_LIMIT.
     expect("steep.scale", temp_grid_scale(200, 7, 1, 250, 0, 1, 0, 199, false, &s), true);
-    set = temp_grid_lines(&s, 0, 200, false, l);
+    s_lo = -5000;
+    s_hi = 5000;
+    set = temp_grid_lines(&s, 0, 200, s_lo, s_hi, false, l);
     expect("steep.some", set.n > 0, 1);
     for (int i = 0; i < set.n; ++i) {
         expect("steep.limit", l[i].t >= -TEMP_GRID_T_LIMIT && l[i].t <= TEMP_GRID_T_LIMIT, 1);
@@ -199,7 +232,7 @@ static void test_against_reference(void) {
             for (int t_min = -60; t_min <= 100; t_min += 13) {
                 for (int span = 1; span <= 90; span += 7) {
                     if (!plot_scale(0, base, t_min, t_min + span, celsius, &s)) { continue; }
-                    const TempGridSet set = temp_grid_lines(&s, 0, base, celsius, l);
+                    const TempGridSet set = temp_grid_lines(&s, 0, base, s_lo, s_hi, celsius, l);
                     int step;
                     const int n = reference(&s, 0, base, celsius, r, &step);
                     ++cases;
@@ -273,35 +306,35 @@ static void test_numbers(void) {
     TempGridSet set;
     // 23 rows a step: every line its number, each centred (ink 5 rows over its row).
     plot_scale(0, 200, 14, 86, true, &s);
-    set = temp_grid_lines(&s, 0, 200, true, l);
+    set = temp_grid_lines(&s, 0, 200, s_lo, s_hi, true, l);
     expect("tall.placed", temp_grid_numbers(l, set, 0, 200), 9);
     expect_numbers("tall", l, set.n,
                    "0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:2");
     // 30 °F the ink must not leave the plot: at row 7 its ink would start on row 2, fine;
     // on a plot starting at row 3 it would leave it.
-    set = temp_grid_lines(&s, 3, 200, true, l);
+    set = temp_grid_lines(&s, 3, 200, s_lo, s_hi, true, l);
     temp_grid_numbers(l, set, 3, 200);
     expect_numbers("tall.top", l, set.n,
                    "0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:-");
     // Lines 9 rows apart: every other one has its number, counted from 0, on both sides of it.
     plot_scale(0, 50, 14, 50, true, &s);   // -10 .. 10 °C, 36 rows for 20 degrees
-    set = temp_grid_lines(&s, 0, 50, true, l);
+    set = temp_grid_lines(&s, 0, 50, s_lo, s_hi, true, l);
     expect("half.step", set.step, 5);
     expect("half.dy", set.dy, 9);
     temp_grid_numbers(l, set, 0, 50);
     expect_numbers("half", l, set.n, "0:20 -5:- 5:- -10:38 10:2");
     // Counted from the solid line where 0 is not shown: -20 °C, then -30, never -25 or -15.
     plot_scale(0, 100, -22, -4, true, &s);   // -30 .. -20 °C
-    set = temp_grid_lines(&s, 0, 100, true, l);
+    set = temp_grid_lines(&s, 0, 100, s_lo, s_hi, true, l);
     temp_grid_numbers(l, set, 0, 100);
     expect_said("solid_from", l, set.n, "-20s -25 -30");
     expect("solid_from.dy", set.dy >= 17, 1);
-    plot_scale(0, 70, -40, 4, true, &s);   // -40 .. -15.6 °C
-    set = temp_grid_lines(&s, 0, 70, true, l);
+    plot_scale(0, 70, -40, 4, true, &s);   // -40 .. -15.6 °C, the high -16: no line at -15
+    set = temp_grid_lines(&s, 0, 70, s_lo, s_hi, true, l);
     temp_grid_numbers(l, set, 0, 70);
-    expect_said("solid_from2", l, set.n, "-20s -40s -15 -25 -30 -35");
+    expect_said("solid_from2", l, set.n, "-20s -40s -25 -30 -35");
     expect("solid_from2.every", temp_grid_every(set.dy), 2);
-    expect_numbers("solid_from2", l, set.n, "-20:13 -40:58 -15:- -25:- -30:36 -35:-");
+    expect_numbers("solid_from2", l, set.n, "-20:13 -40:58 -25:- -30:36 -35:-");
     // A number too near one placed before it is left out, though the rhythm names it.
     TempGridLine tight[] = { { 0, 50, 0, true }, { 40, 34, 0, true }, { 80, 18, 0, false } };
     const TempGridSet ts = { 3, 40, 16 };   // the rhythm says every other: 0 and 80

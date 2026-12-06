@@ -10,7 +10,8 @@
 // A plot's scale puts temperature t (in the display unit) on screen row
 //     y(t) = y0 - floor((p * t + q) / r)
 // built by scale() from the curve's fit and its band (TEMP_MIN / TEMP_MAX). lines() gives the
-// lines a plot shows, in the numbers' order (0, the solid lines, the dotted ones, each group
+// lines a plot shows, only over the curve's range (the low and the high the graph names), in
+// the numbers' order (0, the solid lines, the dotted ones, each group
 // nearest 0 first); numbers() sets each line's number's first ink row (null: none); xs() the
 // numbers' columns; givesWay() whether a number gives way to the high's or the low's ink.
 //
@@ -135,22 +136,26 @@
     }
 
     /**
-     * The lines on scale s in a plot from row top to its zero row base, in the numbers' order,
-     * their numbers not yet placed (temp_grid_lines).
+     * The lines on scale s in a plot from row top to its zero row base, over the curve's range
+     * low .. high, in the numbers' order, their numbers not yet placed (temp_grid_lines).
      * @param {{p: number, q: number, r: number, y0: number}} s The scale.
      * @param {number} top The plot's top row.
      * @param {number} base Its zero row.
+     * @param {number} low The low the graph names (whole degrees, the display unit).
+     * @param {number} high The high it names.
      * @param {boolean} celsius Values in °C.
      * @returns {{n: number, step: number, dy: number, lines: !Array<{t: number, y: number,
      *     ink: ?number, solid: boolean}>}} How many, their step, the smallest rows between two
      *     a step apart (32767 for one or none), and the lines.
      */
-    function lines(s, top, base, celsius) {
+    function lines(s, top, base, low, high, celsius) {
         var set = { n: 0, step: celsius ? STEP_C : STEP_F, dy: INT16_MAX, lines: [] };
         var solid = celsius ? SOLID_C : SOLID_F;
         var yTop = top + ROW_TOP, yBase = base - ROW_BASE;
         if (yTop > yBase) { return set; }
         var lo = valueFrom(s, yBase), hi = valueTo(s, yTop);
+        if (lo < low) { lo = low; }
+        if (hi > high) { hi = high; }
         if (lo < -T_LIMIT) { lo = -T_LIMIT; }
         if (hi > T_LIMIT) { hi = T_LIMIT; }
         if (lo > hi) { return set; }

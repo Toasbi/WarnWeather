@@ -30,15 +30,16 @@ CONST.forEach((name, i) => {
 
 /**
  * One plot's line, as the dump writes it.
- * @param {number[]} a The inputs: celsius, top, base, off, d, span, gLo, gHi, tMinF, tMaxF.
+ * @param {number[]} a The inputs: celsius, top, base, off, d, span, gLo, gHi, tMinF, tMaxF, low,
+ *     high.
  * @returns {string}
  */
 function plotLine(a) {
-  const [celsius, top, base, off, d, span, gLo, gHi, tMin, tMax] = a;
+  const [celsius, top, base, off, d, span, gLo, gHi, tMin, tMax, low, high] = a;
   let out = 'L ' + a.join(' ') + ' = ';
   const s = grid.scale(base, off, d, span, gLo, gHi, tMin, tMax, Boolean(celsius));
   if (!s) { return out + '0'; }
-  const set = grid.lines(s, top, base, Boolean(celsius));
+  const set = grid.lines(s, top, base, low, high, Boolean(celsius));
   const placed = grid.numbers(set, top, base);
   out += '1 ' + set.step + ' ' + set.dy + ' ' + grid.every(set.dy) + ' ' + placed;
   set.lines.forEach((l) => {
