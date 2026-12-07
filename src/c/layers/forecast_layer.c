@@ -505,8 +505,10 @@ static bool s_numbers_bold;
 #if defined(PBL_PLATFORM_EMERY)
 // emery: while the grid lines' numbers show, the high and low print in Gothic 24 with Larger
 // graph fonts off too, and the lines' numbers in the same font (ADR 0013: the owner found
-// Gothic 18 too small). Set with the label texts (text_labels_refresh), so the strip is
-// measured and the numbers drawn in one font; false, the label font as everywhere.
+// Gothic 18 too small), but on a 5-day graph, whose lines' numbers print in Gothic 18
+// (temp_grid.h THE SIZES, temp_grid_hilo_large). Set with the label texts
+// (text_labels_refresh), so the strip is measured and the numbers drawn in one font; false, the
+// label font as everywhere.
 static bool s_hilo_large;
 
 static GFont numbers_font_pick(void) {
@@ -664,8 +666,9 @@ static __attribute__((noinline)) int draw_axis_numbers(GContext *ctx, const Fore
 // scale (the fit fit_temp_axis left in ds, and the band it took, ds->grid: THE SCALE), over the
 // range ds->grid names (the low and the high the labels print, s_label_vals, as THE TWO LINES
 // widened them), in the plot's content rows from `top` (under a top stripe band) to its zero
-// row `zero_y`, their numbers placed unless Grid line values is Off. How many: none without a
-// record that turns them on, or without a scale (fit_temp_axis left ds->grid.ok 0).
+// row `zero_y`, their numbers placed unless Grid line values is Off, by the ink of the size they
+// print in (THE SIZES: Gothic 18 on a 5-day graph). How many: none without a record that turns
+// them on, or without a scale (fit_temp_axis left ds->grid.ok 0).
 // noinline: fit_temp_axis' reason.
 static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempGridLine *lines,
                                                  int top, int zero_y) {
@@ -678,48 +681,57 @@ static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempG
     }
     const TempGridSet set = temp_grid_lines(&s, top, zero_y, g->low, g->high, celsius, lines);
     if (grid_numbers_on()) {
-        temp_grid_numbers(lines, set, top, zero_y);
+        temp_grid_numbers(lines, set, top, zero_y, temp_grid_ink_h(temp_grid_small(ds->days)));
     }
     return set.n;
 }
 
-// emery: the grid lines, over the fill and under the rain bars and the curve: a dotted line 1 px
-// every 3 px from the plot's left edge x0 + 1, a solid one its whole width, to x1 (exclusive), in
-// light gray.
+// emery: the grid lines, over the fill and under the rain bars and the curve, in light gray, on a
+// plot from column x0 (its left edge, which the pattern is anchored to) to x1 (exclusive): a
+// dotted line 1 px every 3 px from x0 + 1, a dashed one 3 px on and 3 off from x0 (temp_grid.h
+// THE LOOK, temp_grid_run).
 static __attribute__((noinline)) void grid_lines_draw(GContext *ctx, const TempGridLine *lines,
                                                       int n, int x0, int x1) {
-    graphics_context_set_stroke_color(ctx, GColorLightGray);
     graphics_context_set_fill_color(ctx, GColorLightGray);
     for (int i = 0; i < n; ++i) {
-        const int y = lines[i].y;
-        if (lines[i].solid) {
-            graphics_fill_rect(ctx, GRect(x0, y, x1 - x0, 1), 0, GCornerNone);
-            continue;
-        }
-        for (int x = x0 + 1; x < x1; x += 3) {
-            graphics_draw_pixel(ctx, GPoint(x, y));
+        const bool dashed = lines[i].dashed;
+        int w;
+        for (int x = temp_grid_run(dashed, x0, x0, x1, &w); x < x1;
+             x = temp_grid_run(dashed, x + w, x0, x1, &w)) {
+            graphics_fill_rect(ctx, GRect(x, lines[i].y, w, 1), 0, GCornerNone);
         }
     }
 }
 
 // emery: the grid lines' numbers, with the high and low: in their font, Gothic 24 whenever the
-// numbers show (numbers_font, s_hilo_large; bold with Bold values), outlined as the numbers On graph are (draw_number), at the plot's left edge x0, its right
-// end x1 or both (Grid line values), each left out where it would touch the high's or the
-// low's ink, hilo[0..n_hilo) (draw_axis_numbers).
+// numbers show (numbers_font, s_hilo_large), or with `small` (a 5-day graph: temp_grid.h THE
+// SIZES) in Gothic 18 whatever Larger graph fonts says; bold with Bold values, outlined as the
+// numbers On graph are (draw_number), at the plot's left edge x0, its right end x1 or both (Grid
+// line values), each left out where it would touch the high's or the low's ink, hilo[0..n_hilo)
+// (draw_axis_numbers).
 static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const TempGridLine *lines,
                                                         int n, const TempGridInkBox *hilo,
-                                                        int n_hilo, int x0, int x1) {
-    const GFont font = numbers_font();
+                                                        int n_hilo, int x0, int x1, bool small) {
+    const GFont font = small
+        ? fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_BOLD
+                                               : BOTTOM_VIEW_LABEL_FONT_KEY)
+        : numbers_font();
+    const int ink_h = temp_grid_ink_h(small);
     const int side = graph_style_grid_values(s_style_rec);
     char text[8];
     for (int i = 0; i < n; ++i) {
         if (lines[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
         snprintf(text, sizeof(text), "%d", lines[i].t);
-        const GSize size = numbers_size(text);
+        // Measured as the high and low are (bottom_view.c bottom_view_number_size).
+        const GSize size = graphics_text_layout_get_content_size(text, font, GRect(0, 0, 200, 40),
+                                                                 GTextOverflowModeFill,
+                                                                 GTextAlignmentRight);
         int xs[2];
         const int k = temp_grid_xs(side, x0, x1, size.w, xs);
         for (int j = 0; j < k; ++j) {
-            if (temp_grid_gives_way(xs[j], size.w, lines[i].ink, hilo, n_hilo)) { continue; }
+            if (temp_grid_gives_way(xs[j], size.w, lines[i].ink, ink_h, hilo, n_hilo)) {
+                continue;
+            }
             // 2 px of slack, as the high and low have (forecast_numbers_on_graph).
             draw_number(ctx, text, font, GRect(xs[j], lines[i].ink - status_ink_top(size.h),
                                                size.w + 2, size.h + 2));
@@ -1319,7 +1331,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // emery: the grid lines' numbers with the high and low, giving way to them.
     if (grid_n) {
         grid_numbers_draw(ctx, paint->grid_lines, grid_n, paint->hilo_ink, n_hilo,
-                          outer.origin.x, grid_x1);
+                          outer.origin.x, grid_x1, temp_grid_small(ds->days));
     }
 #else
     draw_left_axis(ctx, h, plot_axis_y, first->line.values, ds->num_entries);
@@ -1353,8 +1365,10 @@ static void text_labels_refresh()
     s_numbers_bold = persist_get_forecast_numbers_bold();
 #endif
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: the high and low in Gothic 24 while the grid lines' numbers show, in their font.
-    s_hilo_large = grid_numbers_on() && !config_large_graph_font();
+    // emery: the high and low in Gothic 24 while the grid lines' numbers show, in their font,
+    // but on a 5-day graph, whose numbers print in Gothic 18 (temp_grid.h THE SIZES).
+    s_hilo_large = temp_grid_hilo_large(grid_numbers_on(), config_large_graph_font(),
+                                        style_days());
 #endif
     // The left axis's numbers On graph or Off (emery's options; 0 elsewhere) claim no strip:
     // the forecast then draws from the screen's left edge (forecast_update_proc).

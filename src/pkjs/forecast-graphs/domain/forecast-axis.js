@@ -53,7 +53,7 @@
 // GRID LINES (ADR 0013; the owner's, 2026-12-06). Per graph style (graph-styles.js GOVERNED),
 // in the graph dialog's Axis values card with High and low (forecastAxisNumbers):
 //   gridLines   true | false     the temperature's grid lines: dotted every 5 °C or 10 °F,
-//                                solid at 0 and every 20 °C or 40 °F. Off unless stored
+//                                dashed at 0 and every 20 °C or 40 °F. Off unless stored
 //                                exactly true.
 //   gridValues  'auto' | 'left' | 'right' | 'both' | 'off'
 //                                where the lines' numbers stand. 'auto' (the default, and
@@ -305,9 +305,11 @@
     /**
      * Whether the hi/lo numbers print in the large graph font (GOTHIC_24): Larger graph fonts
      * on, or, with it off, while the graph's grid lines print their values (Grid lines on and
-     * Grid line values not Off: ADR 0013, so the high and low stay a size above the lines'
-     * GOTHIC_18 numbers). On axis this sizes the label strip too (forecast-span-hours.js
-     * plotWidth). Env-free like the long span's plot model, which is emery's.
+     * Grid line values not Off: ADR 0013, the lines' numbers' size). On axis this sizes the
+     * label strip too (forecast-span-hours.js plotWidth). An hourly graph's reading, as the long
+     * span's plot model is: on a 5-day graph the lines' numbers print in GOTHIC_18 and the high
+     * and low follow Larger graph fonts alone (temp-grid.js hiloLarge, which the preview reads).
+     * Env-free like the long span's plot model, which is emery's.
      * @param {?Object} s Clay settings (a graph style's: graph-styles.js settingsFor).
      * @returns {boolean}
      */

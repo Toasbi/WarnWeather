@@ -7,17 +7,22 @@
 //
 // A header line `CONST` with the header's constants, then one line per case:
 //   L <celsius> <top> <base> <off> <d> <span> <g_lo> <g_hi> <t_min_f> <t_max_f> <low> <high>
-//     = <valid> [<step> <dy> <every> <placed> <t>:<y>:<s|d>:<ink|->...]
+//     = <valid> [<lines>]
 //   W <celsius> <base> <m_bottom> <m_top> <r_lo> <r_hi> <g_lo> <g_hi> <t_min_f> <t_max_f> <low>
 //     <high> = <ok> <ends> <low> <high> <g_lo> <g_hi> <t_min_f> <t_max_f> <off> <d> <span>
-//     [<step> <dy> <every> <placed> <t>:<y>:<s|d>:<ink|->...]
+//     [<lines>]
 //                     temp_grid_fit (THE TWO LINES) on a plot 0 .. base, and the lines on its fit
+//     where <lines> is <step> <dy>, then in each size (Gothic 24, then Gothic 18: THE SIZES)
+//     <every> <placed>, then each line as <t>:<y>:<-|.>:<ink|->:<ink|-> (- dashed, . dotted;
+//     its number's first ink row in each size, - none)
 //   X <side> <x0> <x1> <w> = <x>...
-//   G <x> <w> <ink_top> <x0> <x1> <ink_top> <ink_h> = <0|1>
-// and a last line `END <lines> <xs> <gives> <widened>`, the cases' counts, so a shrunken loop
-// fails.
+//   G <x> <w> <ink_top> <ink_h> <x0> <x1> <ink_top> <ink_h> = <0|1>
+//   R <dashed> <x0> <x1> = <x>+<w>...   temp_grid_run's runs, left to right (THE LOOK)
+//   S <days> <numbers> <large> = <small> <ink_h> <hilo_large>   THE SIZES
+// and a last line `END <lines> <xs> <gives> <widened> <runs> <sizes>`, the cases' counts, so a
+// shrunken loop fails.
 
-static int s_l, s_x, s_g, s_w;
+static int s_l, s_x, s_g, s_w, s_r, s_s;
 
 // math.c f_to_c: what the high and low labels print in °C.
 static int f_to_c(int f) {
@@ -25,15 +30,24 @@ static int f_to_c(int f) {
     return num >= 0 ? (num + 4) / 9 : (num - 4) / 9;
 }
 
-// One set of lines and their numbers, as a dump line's tail.
+// One set of lines and their numbers in both sizes, as a dump line's tail.
 static void dump_lines(const TempGridScale *s, int top, int base, int low, int high, int celsius) {
     TempGridLine l[TEMP_GRID_MAX_LINES];
     const TempGridSet set = temp_grid_lines(s, top, base, low, high, celsius, l);
-    const int placed = temp_grid_numbers(l, set, top, base);
-    printf(" %d %d %d %d", set.step, set.dy, temp_grid_every(set.dy), placed);
+    int16_t ink[2][TEMP_GRID_MAX_LINES];
+    printf(" %d %d", set.step, set.dy);
+    for (int small = 0; small <= 1; ++small) {
+        const int ink_h = temp_grid_ink_h(small);
+        const int placed = temp_grid_numbers(l, set, top, base, ink_h);
+        printf(" %d %d", temp_grid_every(set.dy, ink_h), placed);
+        for (int i = 0; i < set.n; ++i) { ink[small][i] = l[i].ink; }
+    }
     for (int i = 0; i < set.n; ++i) {
-        printf(" %d:%d:%c:", l[i].t, l[i].y, l[i].solid ? 's' : 'd');
-        if (l[i].ink == TEMP_GRID_NO_NUMBER) { printf("-"); } else { printf("%d", l[i].ink); }
+        printf(" %d:%d:%c", l[i].t, l[i].y, l[i].dashed ? '-' : '.');
+        for (int small = 0; small <= 1; ++small) {
+            if (ink[small][i] == TEMP_GRID_NO_NUMBER) { printf(":-"); }
+            else { printf(":%d", ink[small][i]); }
+        }
     }
 }
 
@@ -74,12 +88,13 @@ static void dump_plot(int celsius, int top, int base, int mb, int mt, int r_lo, 
 }
 
 int main(void) {
-    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", TEMP_GRID_STEP_C,
-           TEMP_GRID_STEP_F, TEMP_GRID_SOLID_C, TEMP_GRID_SOLID_F, TEMP_GRID_MIN_GAP,
-           TEMP_GRID_ROW_TOP, TEMP_GRID_ROW_BASE, TEMP_GRID_INK_H, TEMP_GRID_INK_TOP,
-           TEMP_GRID_NUM_GAP, TEMP_GRID_EVERY_MAX, TEMP_GRID_EDGE, TEMP_GRID_GIVE_SIDE,
-           TEMP_GRID_GIVE_OVER, TEMP_GRID_MAX_LINES, TEMP_GRID_F_MIN, TEMP_GRID_F_MAX,
-           TEMP_GRID_T_LIMIT);
+    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+           TEMP_GRID_STEP_C, TEMP_GRID_STEP_F, TEMP_GRID_DASHED_C, TEMP_GRID_DASHED_F,
+           TEMP_GRID_MIN_GAP, TEMP_GRID_ROW_TOP, TEMP_GRID_ROW_BASE, TEMP_GRID_DOT_EVERY,
+           TEMP_GRID_DASH_ON, TEMP_GRID_DASH_OFF, TEMP_GRID_INK_H, TEMP_GRID_INK_TOP,
+           TEMP_GRID_INK_H_SMALL, TEMP_GRID_INK_TOP_SMALL, TEMP_GRID_SMALL_DAYS, TEMP_GRID_NUM_GAP,
+           TEMP_GRID_EVERY_MAX, TEMP_GRID_EDGE, TEMP_GRID_GIVE_SIDE, TEMP_GRID_GIVE_OVER,
+           TEMP_GRID_MAX_LINES, TEMP_GRID_F_MIN, TEMP_GRID_F_MAX, TEMP_GRID_T_LIMIT);
     static const int spans[] = { 0, 1, 3, 8, 15, 30, 55, 90 };
     for (int celsius = 0; celsius <= 1; ++celsius) {
         for (int top = 0; top <= 9; top += 9) {
@@ -154,16 +169,46 @@ int main(void) {
             }
         }
     }
-    for (int x = 80; x <= 125; x += 3) {
-        for (int ink = 20; ink <= 60; ink += 2) {
-            const TempGridInkBox b = { 95, 110, 38, 14 };
-            printf("G %d %d %d %d %d %d %d = %d\n", x, 9, ink, b.x0, b.x1, b.ink_top, b.ink_h,
-                   temp_grid_gives_way(x, 9, ink, &b, 1));
-            ++s_g;
+    for (int small = 0; small <= 1; ++small) {
+        const int ink_h = temp_grid_ink_h(small);
+        for (int x = 80; x <= 125; x += 3) {
+            for (int ink = 20; ink <= 60; ink += 1) {
+                const TempGridInkBox b = { 95, 110, 38, small ? 11 : 14 };
+                printf("G %d %d %d %d %d %d %d %d = %d\n", x, 9, ink, ink_h, b.x0, b.x1, b.ink_top,
+                       b.ink_h, temp_grid_gives_way(x, 9, ink, ink_h, &b, 1));
+                ++s_g;
+            }
+        }
+    }
+    // The runs a dotted and a dashed line draw on plots from every left edge to every right end
+    // of a few periods.
+    for (int dashed = 0; dashed <= 1; ++dashed) {
+        for (int x0 = -4; x0 <= 13; ++x0) {
+            for (int x1 = x0 - 1; x1 <= x0 + 40; ++x1) {
+                printf("R %d %d %d =", dashed, x0, x1);
+                int w;
+                for (int x = temp_grid_run(dashed, x0, x0, x1, &w); x < x1;
+                     x = temp_grid_run(dashed, x + w, x0, x1, &w)) {
+                    printf(" %d+%d", x, w);
+                }
+                printf("\n");
+                ++s_r;
+            }
+        }
+    }
+    // THE SIZES over every days count and both switches.
+    for (int days = 0; days <= 7; ++days) {
+        for (int numbers = 0; numbers <= 1; ++numbers) {
+            for (int large = 0; large <= 1; ++large) {
+                const bool small = temp_grid_small(days);
+                printf("S %d %d %d = %d %d %d\n", days, numbers, large, small,
+                       temp_grid_ink_h(small), temp_grid_hilo_large(numbers, large, days));
+                ++s_s;
+            }
         }
     }
     dump_widen(0, 100, 7, 7, 0, 250, 0, 250, -151, 40, -151, 40);
     dump_widen(1, 100, 7, 7, 0, 250, 0, 250, 40, 201, 4, 94);
-    printf("END %d %d %d %d\n", s_l, s_x, s_g, s_w);
+    printf("END %d %d %d %d %d %d\n", s_l, s_x, s_g, s_w, s_r, s_s);
     return 0;
 }
