@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Lockstep between the watch's Daily summary rules and the settings page's mirror. Reads the lines
-// test/c/daily_summary_dump.c prints (src/c/appendix/daily_summary.h's results: every look's rows
-// and height, the columns, each day's parts across, the fit, the days past, the columns days stand
-// in, each screen's place and look in the setting, when the graph beside it keeps its ticks alone,
-// its 15 px icons beside a short one, and the look a screen's setting is counted at, with its
-// numbers bold or not) and recomputes each with src/pkjs/layout/domain/daily-summary-look.js: the
+// test/c/daily_summary_dump.c prints (src/c/appendix/daily_summary.h's results: every look's rows,
+// heights, gap and bold, the columns, each day's parts across, the fit and its gap, the days past,
+// the columns days stand in, each screen's place and look in the setting, when the graph beside it
+// keeps its ticks alone, its 15 px icons beside a short one, and the look a screen's setting is
+// counted at, with its numbers bold or not) and recomputes each with
+// src/pkjs/layout/domain/daily-summary-look.js: the
 // constants, every line's text and the cases' counts must agree, so a shrunken loop cannot pass
 // either. view-cycle.js dailySummaryH, which sizes the band for the fit check, is held to the same
 // heights, view-cycle.js dailyLookOf to the counted look, and no fit may draw the band taller than
-// the look it starts from.
+// the look it starts from, keep its Bold or take a gap that leaves a day past its column.
 // Run by scripts/test-c.sh; any disagreement fails the build.
 'use strict';
 const fs = require('fs');
@@ -24,9 +25,10 @@ const fail = (what) => {
 
 const L = look.LOOK, W = look.WIRE, J = look.JOIN;
 const CONST = [['LOOK.DAYS', L.DAYS], ['LOOK.ICONS', L.ICONS], ['LOOK.SET', L.SET], ['LOOK.SMALL', L.SMALL],
-  ['LOOK.STACKED', L.STACKED], ['LOOK.NO_WD', L.NO_WD], ['WIRE.BITS', W.BITS], ['WIRE.PLACE', W.PLACE],
-  ['WIRE.THREE_DAYS', W.THREE_DAYS], ['WIRE.ICONS_OFF', W.ICONS_OFF], ['WIRE.WD_OFF', W.WD_OFF],
-  ['WIRE.MASK', W.MASK], ['JOIN.NONE', J.NONE],
+  ['LOOK.STACKED', L.STACKED], ['LOOK.NO_WD', L.NO_WD], ['LOOK.BESIDE', L.BESIDE], ['LOOK.BOLD', L.BOLD],
+  ['LOOK.GAP', L.GAP], ['GAP_SHIFT', look.GAP_SHIFT], ['GAP_MAX', look.GAP_MAX], ['WIRE.BITS', W.BITS],
+  ['WIRE.PLACE', W.PLACE], ['WIRE.THREE_DAYS', W.THREE_DAYS], ['WIRE.ICONS_OFF', W.ICONS_OFF],
+  ['WIRE.WD_OFF', W.WD_OFF], ['WIRE.BOLD', W.BOLD], ['WIRE.MASK', W.MASK], ['JOIN.NONE', J.NONE],
   ['JOIN.OVER', J.OVER], ['JOIN.UNDER', J.UNDER], ['FONT_H', look.FONT_H], ['PAD', look.PAD], ['GAP', look.GAP], ['ICON_GAP', look.ICON_GAP],
   ['ICON_PX', look.ICON_PX], ['ICON_SMALL_PX', look.ICON_SMALL_PX], ['FIT_PAD', look.FIT_PAD],
   ['GRAPH_GAP', look.GRAPH_GAP], ['GRAPH_FOOT', look.GRAPH_FOOT], ['GRAPH_TICKS', look.GRAPH_TICKS],
@@ -61,7 +63,8 @@ function lineOf(kind, a) {
     const k = a[0], r = look.rows(k);
     if (vc.dailySummaryH(k) !== look.height(k)) { fail('view-cycle.js dailySummaryH(' + k + ') is ' + vc.dailySummaryH(k)); }
     return out + ' ' + [look.days(k), look.side(k) ? 1 : 0, look.iconPx(k), look.wdH(k), look.numH(k),
-      look.height(k), r.wd, r.icon, r.hi, r.lo].join(' ');
+      look.lookH(k), look.height(k), look.gap(k), look.iconGap(k), look.gapped(k) ? 1 : 0, look.tall(k),
+      look.bold(k) ? 1 : 0, r.wd, r.icon, r.hi, r.lo].join(' ');
   }
   if (kind === 'C') { return out + ' ' + look.colW(a[0], a[1], a[2]); }
   if (kind === 'X') {
@@ -72,19 +75,24 @@ function lineOf(kind, a) {
     const [k, colW, n] = a, ws = [];
     for (let i = 0; i < n; i++) { ws.push(widths(a.slice(3 + 6 * i, 9 + 6 * i))); }
     const fit = look.fit(k, ws, colW);
-    // The fit never draws the band taller than the look it was laid out at (ADR 0015).
+    // The fit never draws the band taller than the look it was laid out at (ADR 0015), keeps no
+    // Bold, and takes a gap only where every day keeps its column (THE GAP).
     if (vc.dailySummaryH(fit) > vc.dailySummaryH(k & ~L.SMALL)) { fail('fit ' + fit + ' grows past look ' + k); }
-    return out + ' ' + (look.fits(ws, k, colW) ? 1 : 0) + ' ' + fit;
+    if (fit & L.BOLD) { fail('fit ' + fit + ' of look ' + k + ' keeps its Bold'); }
+    if (look.gap(fit) && !look.fits(ws, fit, colW)) { fail('fit ' + fit + ' of look ' + k + ': a gap past the column'); }
+    return out + ' ' + (look.fits(ws, k, colW) ? 1 : 0) + ' ' + look.withGap(k, ws, colW) + ' ' + fit;
   }
   if (kind === 'S') {
-    // The settings page's counted look: a screen's days, icons and weekdays, with Bold values.
+    // The settings page's counted look: a screen's days, icons, weekdays and Bold values, its own
+    // (stored) against the Bold values switch's opposite, which it overrides.
     const [i, days, icons, wd, bold] = a, K = vc.DAILY_KEYS, S = {};
     S[K.days + i] = String(days);
     S[K.icons + i] = icons === 1;
     S[K.weekdays + i] = wd === 1;
-    S[vc.BOLD_VALUES_KEY] = bold === 1;
+    S[K.bold + i] = bold === 1;
+    S[vc.BOLD_VALUES_KEY] = bold !== 1;
     const counted = vc.dailyLookOf(S, i);
-    return out + ' ' + counted + ' ' + (look.bold(counted, bold === 1) ? 1 : 0);
+    return out + ' ' + counted + ' ' + (look.bold(counted) ? 1 : 0);
   }
   if (kind === 'T') { return out + ' ' + look.past(START, a[1], START - a[0]); }
   if (kind === 'K') { return out + ' ' + look.column(START, a[0], START - a[1]); }
@@ -117,9 +125,10 @@ const read = KINDS.map((k) => counts[k]);
 if (!end || end.join(' ') !== read.join(' ')) {
   fail('the dump ends ' + JSON.stringify(end) + ', read ' + JSON.stringify(read));
 }
-if (counts.X < 5000 || counts.F < 5000 || counts.W < 60000 || counts.P < 50000 || counts.S !== 48) {
-  fail('only ' + counts.X + ' days across, ' + counts.F + ' fits, ' + counts.W + ' words and ' + counts.P
-    + ' graph heights');
+if (counts.L !== 2048 || counts.X < 40000 || counts.F < 40000 || counts.W < 60000 || counts.P < 100000
+    || counts.S !== 48) {
+  fail('only ' + counts.L + ' looks, ' + counts.X + ' days across, ' + counts.F + ' fits, ' + counts.W
+    + ' words and ' + counts.P + ' graph heights');
 }
 if (bad) {
   console.log(bad + ' Daily summary case(s) disagree');

@@ -2135,11 +2135,14 @@ test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only wh
     'the dialog\'s intro, which says what Day length shows');
 });
 
-test('Bold values hydrates off and rides the save blob, the one Bold key', () => {
+test('Bold values hydrates off and rides the save blob, the one Bold key of the slots and alerts', () => {
   const S = PC.engine.hydrate(schema, {}, ENV);
   const blob = PC.engine.serialize(schema, S);
   assert.strictEqual(blob.statusBoldAll, false, 'Bold values must survive hydrate → serialize');
-  assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)), ['statusBoldAll'],
+  // Besides it, each screen's Daily summary has a Bold values of its own (ADR 0015): a screen's,
+  // no slot's or alert's.
+  assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)),
+    ['statusBoldAll', 'viewDailyBold0', 'viewDailyBold1', 'viewDailyBold2'],
     'no slot\'s or alert\'s Bold key is left');
   assert.equal(blob.tempSlotDisplay, 'actual',
     'tempSlotDisplay must survive hydrate → serialize');

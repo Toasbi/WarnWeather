@@ -131,17 +131,21 @@ layout preset (`layoutPreset`) is a whole cycle.
 _Avoid_: calling it a layout preset, or a template (a template is where a graph starts).
 
 **Daily summary**:
-On emery, a piece of the screen that shows each day's weekday, weather icon, and high and low, for
-3 or 5 days. Each screen holds it as a row of its own in its editor, dragged anywhere under the
-Watch bar; the row's Edit opens **Daily summary's editor** over it, the screen's picture over its
-Days, Weather icons and Weekdays (`viewDaily<i>`, `viewDailyDays<i>`, `viewDailyIcons<i>`,
-`viewDailyWeekdays<i>`; a screen without Weather icons of its own reads the first builds' one for
-every screen, `dailySummaryIcons`). Its **place** is 1 + how many of the screen's bands stand above
-it (0: none), four bits a screen in `CLAY_DAILY_SUMMARY`, its Weather icons off and Weekdays off a
-bit each beyond them; the watch stacks it as a band of its own (`STK_DAILY`) before that walk
-slot. Right over or under a forecast graph it joins it; beside a days graph of as many days it
-takes the graph's columns, its day lines run on into the graph's, and while it shows its weekdays
-the graph shows its ticks alone. Beside it the
+On emery, a piece of the screen that shows each day's weekday, weather icon, and high and low, for 3
+or 5 days. Each screen holds it as a row of its own in its editor, dragged anywhere under the Watch
+bar; the row's Edit opens **Daily summary's editor** over it, the screen's picture over its Days,
+Weather icons, Weekdays and Bold values (`viewDaily<i>`, `viewDailyDays<i>`, `viewDailyIcons<i>`,
+`viewDailyWeekdays<i>`, `viewDailyBold<i>`; a screen without Weather icons of its own reads the
+first builds' one for every screen, `dailySummaryIcons`, and one without Bold values of its own
+reads **Bold values**, which the settings page stores for each screen at its first visit). Its
+**place** is 1 + how many of the screen's bands stand above it (0: none), four bits a screen in
+`CLAY_DAILY_SUMMARY`, its Weather icons off, Weekdays off and Bold values on a bit each beyond them;
+the watch stacks it as a band of its own (`STK_DAILY`) before that walk slot. Where a day doesn't
+fit its column the watch picks a look that keeps more (the 15 px icons, the icon beside its high
+over its low) before one that drops the icons or the weekdays, and each band draws the most gap it
+has room for either side of its '|' (2 px, else 1, else none). Right over or under a forecast graph
+it joins it; beside a days graph of as many days it takes the graph's columns, its day lines run on
+into the graph's, and while it shows its weekdays the graph shows its ticks alone. Beside it the
 screen's status bars take the size a 2-row calendar gives them (`status_tier_for`). Its data is
 `DAILY_SUMMARY_UINT8` (weather category `daily`). Being built:
 `docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
@@ -464,15 +468,16 @@ _Avoid_: abbreviation.
 The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`,
 off by default; the owner, 5 Dec: all bold, or off). On, every value the status bars and the alerts
 print shows in bold, and so do the forecast graph's high and low, On axis or On graph (the owner,
-6 Dec), and Daily summary at 3 days (at 5 days a bold pair has no room in its column: ADR 0015);
-the health graph's labels stay regular. Off, a value prints bold once it reaches its warn
+6 Dec); the health graph's labels stay regular. Off, a value prints bold once it reaches its warn
 level (for a goal, once you get close), as by default before: in a slot while its Alert
 highlighting or Goals switch is on, and next to an alert's icon. The phone packs it into every
 kind's bold cell, the rain, Battery and countdown alerts' bold bits (`status-thresholds.js`
 boldAll, `status-wire.js` buildSettingsBlob) and a bit of the forecast graph's line styling
 (`forecast-axis.js` numbersBold, `graph-wire.js`); the watch reads no setting of its own. The bold
 digits are 1 px wider, so the graph's label strip widens and the long Forecast length can name an
-hour fewer. No slot or alert has a Bold row of its own since 3.5.0: a
+hour fewer. Daily summary has a Bold values of its own on each screen, in its editor, which reads
+the switch until the settings page stores it at its first visit (ADR 0015); from then on the
+switch doesn't move it. No slot or alert has a Bold row of its own since 3.5.0: a
 migration turned the Bold card's All (its choice in 3.5.0's test builds) on, and its Off and Each
 off. Not on aplite.
 _Avoid_: Bold all values (its name in 3.5.0's test builds), Bold row (each slot's and alert's own,

@@ -111,10 +111,10 @@ var TIPS = [
         // (docs/adr/0014-the-days-graph-has-a-series-of-its-own.md), the Pebble Time 2's alone, in
         // one place: a screen's editor (screens-page.js), opened by a tap on the screen. It adds
         // Daily summary by its chip (screens.js KINDS), whose row's Edit opens its own editor
-        // (custom-layout-schema.js dailySection) with the screen's Days, Weather icons and
-        // Weekdays, and the forecast graph's row has the screen's Forecast length, its dropdown
-        // showing the hours (docs/adr/0016), whose picker offers 3 days and 5 days. Show me opens
-        // the Watchface tab.
+        // (custom-layout-schema.js dailySection) with the screen's Days, Weather icons, Weekdays and
+        // Bold values (the last a screen's own from the switch it had: the tip leaves it out), and
+        // the forecast graph's row has the screen's Forecast length, its dropdown showing the hours
+        // (docs/adr/0016), whose picker offers 3 days and 5 days. Show me opens the Watchface tab.
         html: 'Your screens can show each day\'s weather, and their graphs 3 or 5 days. On the Watchface tab, ' +
             'tap a screen and tap Daily summary, then Edit on its row to set Days, Weather icons, and Weekdays. ' +
             'For 3 or 5 days, tap the hours on the forecast graph\'s row.',

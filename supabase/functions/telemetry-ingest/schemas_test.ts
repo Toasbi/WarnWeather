@@ -203,10 +203,13 @@ Deno.test("Bold values is accepted and kept, and so are the Bold rows older apps
 });
 
 // Daily summary (ADR 0015), each screen's in one number while a screen shows it: 0 without it,
-// else its place * 1000 + its days * 100 + 10 with Weather icons + 1 with Weekdays.
+// else 10000 with Bold values + its place * 1000 + its days * 100 + 10 with Weather icons + 1
+// with Weekdays.
 Deno.test("Daily summary's screens are accepted and kept", () => {
   const screens = { dailySummary0: 2511, dailySummary1: 0, dailySummary2: 6300 };
   assertEquals(storedSettings(screens), screens);
+  const bold = { dailySummary0: 12511, dailySummary1: 16300, dailySummary2: 0 };
+  assertEquals(storedSettings(bold), bold, "with Bold values");
   assertEquals(storedSettings({ dailySummary0: 9999 }), { dailySummary0: 9999 }, "a later place or look");
   for (const settings of [{ dailySummary0: -1 }, { dailySummary1: 2.5 }, { dailySummary2: "2511" }]) {
     assertEquals(storedSettings(settings), null, JSON.stringify(settings));

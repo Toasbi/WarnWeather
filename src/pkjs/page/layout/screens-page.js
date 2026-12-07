@@ -74,10 +74,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var NAMES = M.NAMES;
     // The per-view keys a screen owns (custom-layout-schema.js customViewItems): a moved, deleted
     // or restored screen takes all of them along, its graph style (viewStyle), its Forecast length
-    // (viewLength), Daily summary's place, days, Weather icons and Weekdays (viewDaily,
-    // viewDailyDays, viewDailyIcons, viewDailyWeekdays) and name too.
+    // (viewLength), Daily summary's place, days, Weather icons, Weekdays and Bold values (viewDaily,
+    // viewDailyDays, viewDailyIcons, viewDailyWeekdays, viewDailyBold) and name too.
     var VIEW_STEMS = ['Top', 'Body', 'Upper', 'Lower', 'Order', 'TopSize', 'BodySize', 'Align', 'ClockOff', 'StripOff',
-        'Style', 'Length', 'Daily', 'DailyDays', 'DailyIcons', 'DailyWeekdays', 'Name'];
+        'Style', 'Length', 'Daily', 'DailyDays', 'DailyIcons', 'DailyWeekdays', 'DailyBold', 'Name'];
     var TOO_TALL = 'Too tall for the watch. Remove a row or make a graph smaller.';
     var NOTHING_YET = 'Nothing on this screen yet, so the watch skips it.';
     var RADAR_OFF = 'The rain radar is off.';
@@ -105,10 +105,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // graph's Forecast length; why it greys one out.
     var SCREEN_SIZE = 'screenRowSize';
     // Daily summary's editor (custom-layout-schema.js dailySection: a dialog over the screen
-    // editor, its screen's picture pinned on top) and its page-only rows: the days, Weather icons
-    // and Weekdays of the screen in ED.i, which its Edit sets before it opens (openDaily).
+    // editor, its screen's picture pinned on top) and its page-only rows: the days, Weather icons,
+    // Weekdays and Bold values of the screen in ED.i, which its Edit sets before it opens
+    // (openDaily).
     var DAILY_SHEET = 'dailySummaryEdit';
-    var DAILY_ED = { days: 'dailyEditDays', icons: 'dailyEditIcons', wd: 'dailyEditWeekdays' };
+    var DAILY_ED = { days: 'dailyEditDays', icons: 'dailyEditIcons', wd: 'dailyEditWeekdays', bold: 'dailyEditBold' };
     // Its Add chip on a screen with the Calendar, where it fits only without it (the owner's pick,
     // 2026-12-07): what a tap does, under the chips.
     var DAILY_FOR_CAL = 'Adding Daily summary removes the Calendar to make room.';
@@ -1414,13 +1415,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // ── Daily summary's editor (the owner's ask, 2026-12-07) ────────────────
     //
     // Its Edit opens a dialog over the screen editor (custom-layout-schema.js dailySection): the
-    // screen's picture pinned on top, live, then the screen's Days (5 or 3), Weather icons and
-    // Weekdays, page-only rows that land on the screen's Daily summary row (screens.js setOption)
-    // as each changes, so the picture, the editor and Save see them at once. What the watch has no
-    // room for is greyed out, as in the Rows and Size picker: 5 days, Weather icons or Weekdays
-    // turned on where they would make the screen too tall, each saying why. What makes Daily
-    // summary shorter never is: it is how to make room. Its × puts back what it changed (the
-    // dialog's own snapshot).
+    // screen's picture pinned on top, live, then the screen's Days (5 or 3), Weather icons,
+    // Weekdays and Bold values, page-only rows that land on the screen's Daily summary row
+    // (screens.js setOption) as each changes, so the picture, the editor and Save see them at
+    // once. What the watch has no room for is greyed out, as in the Rows and Size picker: 5 days,
+    // Weather icons, Weekdays or Bold values turned on where they would make the screen too tall
+    // (Bold values counts the room for each high over its low beside the icon: at 3 days with the
+    // icons, 52 px of 38), each saying why. What makes Daily summary shorter never is: it is how
+    // to make room. Its × puts back what it changed (the dialog's own snapshot).
 
     /**
      * Open Daily summary's editor for the screen in ED.i: its page-only rows set from the row
@@ -1434,6 +1436,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         S[DAILY_ED.days] = b.days === '3' ? '3' : '5';
         S[DAILY_ED.icons] = b.icons !== false;
         S[DAILY_ED.wd] = b.wd !== false;
+        S[DAILY_ED.bold] = b.bold === true;
         UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, overlay: true });
     }
 
@@ -1450,11 +1453,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Whether the watch has room for the screen's Daily summary row's option: it changes
-     * nothing, makes Daily summary shorter (3 days, Weather icons or Weekdays off: how to make
-     * room, so never refused), or leaves the screen fitting the watch.
+     * nothing, makes Daily summary shorter (3 days, Weather icons, Weekdays or Bold values off: how
+     * to make room, so never refused), or leaves the screen fitting the watch.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
-     * @param {string} key 'days' | 'icons' | 'wd'
+     * @param {string} key 'days' | 'icons' | 'wd' | 'bold'
      * @param {(string|boolean)} value Its new value.
      * @returns {boolean} false with no row
      */
@@ -1480,8 +1483,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * A row turned on that the watch has no room for (when resolver 'dailyNoRoom', args.key 'icons'
-     * or 'wd'): the toggle is greyed out while it is off.
+     * A row turned on that the watch has no room for (when resolver 'dailyNoRoom', args.key 'icons',
+     * 'wd' or 'bold'): the toggle is greyed out while it is off.
      * @param {Object} S Settings (the dialog's evaluation context).
      * @param {?Object} env Platform env.
      * @param {{key: string}} args The row's option.
@@ -1505,9 +1508,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * A change in Daily summary's editor (onChange 'dailyPicked', args.key 'days', 'icons' or 'wd'):
-     * the screen's row takes it, unless the watch has no room for it (its row then reads the row's
-     * own value again).
+     * A change in Daily summary's editor (onChange 'dailyPicked', args.key 'days', 'icons', 'wd' or
+     * 'bold'): the screen's row takes it, unless the watch has no room for it (its row then reads
+     * the row's own value again).
      * @param {Object} S Settings.
      * @param {*} oldValue The value before.
      * @param {(string|boolean)} value The value picked.
@@ -1736,9 +1739,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The screen with Daily summary added (screens.js add): with 5 days, or with 3 where only 3
-     * fit; on a screen with the Calendar where neither fits beside it, without the Calendar, at the
-     * days that fit there (the owner's pick, 2026-12-07: the chip shows anyway, and a tap removes
-     * the Calendar to make room).
+     * fit, and with the screen's Bold values off where only that fits (3 days bold count the room
+     * for each high over its low beside the icon); on a screen with the Calendar where none fits
+     * beside it, without the Calendar, at the days that fit there (the owner's pick, 2026-12-07:
+     * the chip shows anyway, and a tap removes the Calendar to make room).
      * @param {Array<Object>} list The screen.
      * @param {number} i View slot.
      * @param {?Object} env Platform env.
@@ -1748,11 +1752,32 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function dailyAdded(list, i, env) {
         var at = M.idxOf(list, 'cal'), bases = at >= 0 ? [list, M.remove(list, at)] : [list];
         for (var t = 0; t < bases.length; t++) {
-            var next = M.add(bases[t], 'daily');
-            if (!fitsWatch(next, i, env)) { next = M.setOption(next, M.idxOf(next, 'daily'), 'days', '3'); }
+            var next = M.add(bases[t], 'daily'), j = M.idxOf(next, 'daily');
+            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'days', '3'); }
+            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'bold', false); }
             if (fitsWatch(next, i, env)) { return { next: next, cal: t > 0 }; }
         }
         return null;
+    }
+
+    /**
+     * Each screen's Daily summary Bold values, stored at the page's first visit (onLoad): a screen
+     * that has none takes the Bold values switch as it is stored (view-cycle.js dailyBoldOf, as the
+     * phone reads it until then), so a summary that was bold stays bold, and from then on the
+     * switch no longer moves it: a summary's Bold values is its own, in its editor (the owner, 7
+     * Dec). A known Pebble Time 2 only (env.graphStyles), the one watch that draws Daily summary.
+     * @param {{env: ?Object, get: function(string): *, set: function(string, *)}} ctx The load
+     *   hook's context.
+     * @returns {void}
+     */
+    function keepDailyBold(ctx) {
+        if (!(ctx.env && ctx.env.graphStyles)) { return; }
+        var S = {};
+        S[VC.BOLD_VALUES_KEY] = ctx.get(VC.BOLD_VALUES_KEY);
+        for (var i = 0; i < NAMES.length; i++) {
+            var key = VC.DAILY_KEYS.bold + i;
+            if (typeof ctx.get(key) !== 'boolean') { ctx.set(key, VC.dailyBoldOf(S, i)); }
+        }
     }
 
     /**
@@ -2910,6 +2935,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             PConf.blocks.register('barPicture', barDialogPicture);
             PConf.blocks.register('dailyPicture', dailyDialogPicture);
         }
+        if (PConf.hooks && PConf.hooks.onLoad) { PConf.hooks.onLoad(keepDailyBold); }
         if (PConf.hooks && PConf.hooks.onReady) {
             PConf.hooks.onReady(function (ctx) {
                 UI.ctx = ctx;
@@ -3050,6 +3076,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         dailyDialogPicture: dailyDialogPicture,
         dailyDaysOptions: dailyDaysOptions,
         dailyPicked: dailyPicked,
+        keepDailyBold: keepDailyBold,
         DAILY_SHEET: DAILY_SHEET,
         DAILY_ED: DAILY_ED,
         DAILY_FOR_CAL: DAILY_FOR_CAL,

@@ -1,8 +1,8 @@
 // src/pkjs/layout/domain/daily-summary.js — ES5. Daily summary's settings (Pebble Time 2,
 // docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md): a band of the screen that shows each
 // day's weekday, weather icon, and high and low. Each screen places it among its rows in its
-// editor, and sets its days, Weather icons and Weekdays in Daily summary's own editor (beside the
-// other per-screen keys: view-cycle.js buildCustomCycle):
+// editor, and sets its days, Weather icons, Weekdays and Bold values in Daily summary's own editor
+// (beside the other per-screen keys: view-cycle.js buildCustomCycle):
 //
 //   viewDaily<i>          'none' | '0' to '5'   how many of the screen's rows, the Watch bar aside,
 //                                               stand above it; 'none' when absent ('clock', 'over'
@@ -13,6 +13,10 @@
 //                                               absent, the first builds' dailySummaryIcons (one
 //                                               for every screen) as it was stored
 //   viewDailyWeekdays<i>  boolean               its Weekdays, on unless stored false
+//   viewDailyBold<i>      boolean               its Bold values; while absent, the Bold values
+//                                               switch (statusBoldAll) as it is stored, which the
+//                                               settings page stores for each screen at its first
+//                                               visit (screens-page.js keepDailyBold)
 //
 // THE PLACES AS DRAWN (places): the places the view cycle compiles (view-cycle.js
 // buildCustomCycle, which reads the keys through its DAILY_KEYS): only on a known emery
@@ -49,6 +53,17 @@
      */
     function weekdays(S, i) {
         return !(S && S[KEYS.weekdays + i] === false);
+    }
+
+    /**
+     * Whether a screen's Daily summary prints its weekdays, highs and lows bold (view-cycle.js
+     * dailyBoldOf): its own Bold values, else the Bold values switch as stored.
+     * @param {?Object} S Settings.
+     * @param {number} i The screen, 0 to 2.
+     * @returns {boolean}
+     */
+    function bold(S, i) {
+        return VC.dailyBoldOf(S, i);
     }
 
     /**
@@ -101,8 +116,8 @@
     /**
      * CLAY_DAILY_SUMMARY, the Clay message's word for a known emery (clay-payload.js; daily_summary.h
      * THE SETTING): each screen's 4 bits at 4i, its place and its 3 days, and for a screen that
-     * shows Daily summary bit 13 + i with its Weather icons off and bit 16 + i with its Weekdays
-     * off; 0 while no screen shows it.
+     * shows Daily summary bit 13 + i with its Weather icons off, bit 16 + i with its Weekdays off
+     * and bit 19 + i with its Bold values on; 0 while no screen shows it.
      * @param {?Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {number}
@@ -117,6 +132,7 @@
             word |= (p | (three ? WIRE.THREE_DAYS : 0)) << (WIRE.BITS * i);
             if (!(look & VC.DAILY_LOOK_ICONS)) { word |= WIRE.ICONS_OFF << i; }
             if (look & VC.DAILY_LOOK_NO_WD) { word |= WIRE.WD_OFF << i; }
+            if (look & VC.DAILY_LOOK_BOLD) { word |= WIRE.BOLD << i; }
         });
         return word;
     }
@@ -124,8 +140,9 @@
     /**
      * Each screen's Daily summary as telemetry reports it (telemetry-settings.js dailySummary0 to
      * dailySummary2), from the views the watch runs, as clayWord sends them: 0 for a screen without
-     * it, else its place (THE PLACES AS DRAWN, 1 to 6) times 1000, its days (3 or 5) times 100, 10
-     * with its Weather icons and 1 with its Weekdays. 2511: 5 days under one band, with both.
+     * it, else 10000 with its Bold values, its place (THE PLACES AS DRAWN, 1 to 6) times 1000, its
+     * days (3 or 5) times 100, 10 with its Weather icons and 1 with its Weekdays. 2511: 5 days
+     * under one band, with both; 12511 the same in bold.
      * @param {?Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {number[]} one per view of the cycle the watch runs
@@ -135,8 +152,8 @@
             var p = VC.dailyPlace(v);
             if (!p) { return 0; }
             var look = VC.dailyLook(v);
-            return p * 1000 + (look & VC.DAILY_LOOK_DAYS) * 100 + (look & VC.DAILY_LOOK_ICONS ? 10 : 0)
-                + (look & VC.DAILY_LOOK_NO_WD ? 0 : 1);
+            return (look & VC.DAILY_LOOK_BOLD ? 10000 : 0) + p * 1000 + (look & VC.DAILY_LOOK_DAYS) * 100
+                + (look & VC.DAILY_LOOK_ICONS ? 10 : 0) + (look & VC.DAILY_LOOK_NO_WD ? 0 : 1);
         });
     }
 
@@ -145,6 +162,7 @@
         WIRE: WIRE,
         DAYS: DAYS,
         DEFAULT_DAYS: DEFAULT_DAYS,
+        bold: bold,
         clayWord: clayWord,
         days: days,
         icons: icons,

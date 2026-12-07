@@ -68,10 +68,10 @@ if (bad) {
   process.exit(1);
 }
 const fits = counts.N + counts.F + counts.C;
-if (fits < MIN_LINES || counts.R < MIN_RECTS || counts.X < MIN_PLACES || counts.H < 128) {
+if (fits < MIN_LINES || counts.R < MIN_RECTS || counts.X < MIN_PLACES || counts.H < 2048) {
   console.log('fit lockstep: only ' + fits + ' fit lines, ' + counts.R + ' placements, ' + counts.X
     + ' Daily summary places and ' + counts.H + ' heights (expected >= ' + MIN_LINES + ', '
-    + MIN_RECTS + ', ' + MIN_PLACES + ' and 128)');
+    + MIN_RECTS + ', ' + MIN_PLACES + ' and 2048)');
   process.exit(1);
 }
 console.log('fit lockstep OK (' + fits + ' shape states: ' + counts.N + ' exact, '

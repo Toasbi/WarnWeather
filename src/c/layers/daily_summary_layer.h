@@ -7,6 +7,8 @@
 // main_window on the band the layout gives it (MainLayout.daily). Its rules are daily_summary.h's.
 // Every other watch builds none of it (--gc-sections).
 #if defined(PBL_PLATFORM_EMERY)
+#include "c/appendix/daily_summary.h"   // emery: DailyLook
+
 void daily_summary_layer_create(Layer *parent_layer);
 
 void daily_summary_layer_destroy(void);
@@ -15,13 +17,16 @@ void daily_summary_layer_destroy(void);
 void daily_summary_layer_refresh(void);
 
 // emery: the look the stored days fit in (daily_summary.h daily_summary_fit) from `base` (a
-// screen's days and icons, and no weekdays right under a days graph that names them), measured
-// in the font they draw in: on a screen `w` px wide beside a days graph of `graph_days` days (0
-// for none or an hourly graph).
-uint8_t daily_summary_layer_fit(uint8_t base, int graph_days, int w);
+// screen's days, icons, weekdays and Bold values: daily_wire_look), measured in the font they
+// draw in: on a screen `w` px wide beside a days graph of `graph_days` days (0 for none or an
+// hourly graph). The fitted look keeps no Bold (daily_summary_bold reads it from `base`); without
+// days stored, `base` without its Bold, the rows of the look the band tries first.
+DailyLook daily_summary_layer_fit(DailyLook base, int graph_days, int w);
 
-// emery: show the band in `frame` (the window's coordinates, the screen's width) in `look`, on a
+// emery: show the band in `frame` (the window's coordinates, the screen's width) in `look` (the
+// fitted one), its weekdays, highs and lows bold with `bold` (its screen's Bold values), on a
 // screen whose forecast graph draws `graph_days` days (0 for an hourly graph or none), meeting
 // it as `join` says (daily_summary.h DailyJoin); `shown` false hides it.
-void daily_summary_layer_place(GRect frame, bool shown, uint8_t look, uint8_t join, int graph_days);
+void daily_summary_layer_place(GRect frame, bool shown, DailyLook look, bool bold, uint8_t join,
+                               int graph_days);
 #endif

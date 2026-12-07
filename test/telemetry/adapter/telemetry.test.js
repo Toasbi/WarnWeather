@@ -948,11 +948,11 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   viewBody1: 'forecast', viewStyle1: '2', viewLength1: '120', viewBody2: 'forecast', viewStyle2: '3',
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Longer'], styles: [null,
     { forecastHours: '24' }, { forecastHours: '120' }] }),
-  // Daily summary (ADR 0015) on every screen, so each screen's field reports a code of its own
-  // (every code a screen with it reports takes 4 digits).
-  viewDaily0: '1', viewDailyDays0: '5', viewDailyIcons0: true, viewDailyWeekdays0: true,
-  viewDaily1: '0', viewDailyDays1: '3', viewDailyIcons1: false, viewDailyWeekdays1: true,
-  viewDaily2: '2', viewDailyDays2: '5', viewDailyIcons2: true, viewDailyWeekdays2: false
+  // Daily summary (ADR 0015) on every screen, so each screen's field reports a code of its own,
+  // each with Bold values, its longest (5 digits; 4 without).
+  viewDaily0: '1', viewDailyDays0: '5', viewDailyIcons0: true, viewDailyWeekdays0: true, viewDailyBold0: true,
+  viewDaily1: '0', viewDailyDays1: '3', viewDailyIcons1: false, viewDailyWeekdays1: true, viewDailyBold1: true,
+  viewDaily2: '2', viewDailyDays2: '5', viewDailyIcons2: true, viewDailyWeekdays2: false, viewDailyBold2: true
 });
 // The settings page's warnings at their longest: as many as the page lists (warnings.js
 // MAX_SHOWN), every kind among them and a second of the first kinds, so the warnings field is a
@@ -1099,9 +1099,10 @@ test('custom layouts report customViewExt0-2 = packExt per view; presets report 
 });
 
 // Daily summary (ADR 0015): each screen's place as the watch draws it (1 + the bands above it),
-// days, Weather icons and Weekdays in one number, while a screen shows it; nothing while none does,
-// and nothing on a watch without it.
-test('snapshot reports Daily summary per screen while a screen shows it: place, days, Weather icons and Weekdays', () => {
+// days, Weather icons, Weekdays and Bold values in one number, while a screen shows it; nothing
+// while none does, and nothing on a watch without it.
+test('snapshot reports Daily summary per screen while a screen shows it: place, days, Weather icons, Weekdays and '
+  + 'Bold values', () => {
   /**
    * The three fields a snapshot reports.
    * @param {Object} s Settings.
@@ -1126,6 +1127,11 @@ test('snapshot reports Daily summary per screen while a screen shows it: place, 
   // The first builds' Weather icons, one for every screen, until a screen has its own.
   Object.assign(S, { viewDaily0: '0', dailySummaryIcons: false });
   assert.deepEqual(daily(S), [1501, 2310, 0], 'over the calendar, the first builds\' icons off');
+  // Bold values: 10000 more; the Bold values switch until a screen has its own.
+  S.statusBoldAll = true;
+  assert.deepEqual(daily(S), [11501, 12310, 0], 'the switch on');
+  S.viewDailyBold1 = false;
+  assert.deepEqual(daily(S), [11501, 2310, 0], 'a screen\'s own off');
   // Only a known emery draws it.
   [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) => {
     assert.deepEqual(daily(S, watchInfo), [undefined, undefined, undefined], JSON.stringify(watchInfo));
@@ -1592,10 +1598,11 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // headroom 2. Daily summary (ADR 0015) reported nothing of its own then. Its fields, a number per
 // screen (dailySummary0 to dailySummary2: place, days, Weather icons and Weekdays; 4 digits on every
 // screen that shows it, as the fixture's three do), made it 4157, and the cap went to 4608 with
-// them (handler.ts deployed first): 4157 of 4608, headroom 451. Each screen's Forecast length
-// (docs/adr/0016: graphLength0..2, the fixture's flicks at 5 days, its Default without the graph)
-// in the place of forecastHours and the styles' two, which a style's stored length no longer
-// says, made it 4146 of 4608, headroom 462.
+// them (handler.ts deployed first): 4157 of 4608, headroom 451. Each screen's Bold values in its
+// code (10000 with it: 5 digits, as the fixture's three are) made it 4160 of 4608, headroom 448.
+// Each screen's Forecast length (docs/adr/0016: graphLength0..2, the fixture's flicks at 5 days,
+// its Default without the graph) in the place of forecastHours and the styles' two, which a
+// style's stored length no longer says, made it 4149 of 4608, headroom 459.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1665,8 +1672,8 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick, settings.alertFlickDismiss],
     ['keep,icon', 'icon', false], 'and both After a flick, the rain alert\'s, and Double flick to dismiss off');
   assert.equal(settings.sunSlotShows, 'twilight', 'the Sunrise/sunset slot reports its Shows, the longest');
-  assert.deepEqual([settings.dailySummary0, settings.dailySummary1, settings.dailySummary2], [2511, 1301, 3510],
-    'Daily summary on every screen, each with a code of its own');
+  assert.deepEqual([settings.dailySummary0, settings.dailySummary1, settings.dailySummary2], [12511, 11301, 13510],
+    'Daily summary on every screen, each with a code of its own, each bold');
   assert.equal(settings.warnings.length, WARNINGS_MAX,
     'the page\'s warnings at their longest: as many as it lists, one character each');
 

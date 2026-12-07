@@ -45,14 +45,17 @@ function customViewItems(i) {
         {type: 'hidden', messageKey: 'viewLength' + i},
         // Daily summary (Pebble Time 2; layout/domain/daily-summary.js): how many of the screen's
         // rows stand above it, the Watch bar aside ('0' to '5', 'none' without it), its days
-        // ('3' | '5'), and its Weather icons and Weekdays (booleans, set in its editor:
-        // dailySection). Those two have no default: absent, Weekdays reads on and Weather icons
-        // the first builds' one for every screen (dailySummaryIcons), as the phone reads them
-        // (view-cycle.js dailyLookOf).
+        // ('3' | '5'), and its Weather icons, Weekdays and Bold values (booleans, set in its
+        // editor: dailySection). Those three have no default: absent, Weekdays reads on, Weather
+        // icons the first builds' one for every screen (dailySummaryIcons) and Bold values the
+        // Bold values switch (statusBoldAll), as the phone reads them (view-cycle.js dailyLookOf);
+        // the page stores each screen's Bold values at its first visit (screens-page.js
+        // keepDailyBold).
         {type: 'hidden', messageKey: 'viewDaily' + i, defaultValue: 'none'},
         {type: 'hidden', messageKey: 'viewDailyDays' + i, defaultValue: '5'},
         {type: 'hidden', messageKey: 'viewDailyIcons' + i},
         {type: 'hidden', messageKey: 'viewDailyWeekdays' + i},
+        {type: 'hidden', messageKey: 'viewDailyBold' + i},
         // The screen's name ('' = its place's: Default, Flick 1, Flick 2). The page's own:
         // never compiled, never sent to the watch, never in telemetry (screens.js nameOf).
         {type: 'hidden', messageKey: 'viewName' + i, defaultValue: ''}
@@ -111,11 +114,12 @@ var storageSection = {
 };
 
 // Daily summary's editor (Pebble Time 2, docs/adr/0015; screens-page.js openDaily, the owner's
-// ask of 2026-12-07): a dialog over the screen editor, opened by the Daily summary row's Edit, the
-// screen's picture pinned on top (block 'dailyPicture'), then the screen's Days, Weather icons and
-// Weekdays. Page-only rows (uiOnly), which the editor sets from the screen's Daily summary row as
-// it opens: each change lands on the row (onChange 'dailyPicked'), and what the watch has no room
-// for is greyed out, saying why. schema.js gates it to the watches that draw Daily summary.
+// asks of 2026-12-07): a dialog over the screen editor, opened by the Daily summary row's Edit, the
+// screen's picture pinned on top (block 'dailyPicture'), then the screen's Days, Weather icons,
+// Weekdays and Bold values. Page-only rows (uiOnly), which the editor sets from the screen's Daily
+// summary row as it opens: each change lands on the row (onChange 'dailyPicked'), and what the
+// watch has no room for is greyed out, saying why. schema.js gates it to the watches that draw
+// Daily summary.
 var dailySection = {
     sheetOnly: true,
     sheetId: 'dailySummaryEdit',
@@ -151,6 +155,17 @@ var dailySection = {
         hintFrom: {resolver: 'dailyNoRoomHint', args: {key: 'wd'}},
         onChange: 'dailyPicked',
         onChangeArgs: {key: 'wd'}
+    }, {
+        // Its weekdays, highs and lows in Gothic 24 Bold, at 3 days and at 5 (the owner, 7 Dec).
+        type: 'toggle',
+        messageKey: 'dailyEditBold',
+        uiOnly: true,
+        label: 'Bold values',
+        defaultValue: false,
+        disabledWhen: {when: 'dailyNoRoom', args: {key: 'bold'}},
+        hintFrom: {resolver: 'dailyNoRoomHint', args: {key: 'bold'}},
+        onChange: 'dailyPicked',
+        onChangeArgs: {key: 'bold'}
     }]
 };
 

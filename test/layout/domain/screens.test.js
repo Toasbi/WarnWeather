@@ -357,10 +357,11 @@ test('Daily summary moves anywhere under the Watch bar, over or under a graph to
   assert.deepEqual(M.DAILY_DAYS, ['5', '3']);
 });
 
-test('Daily summary compiles to viewDaily, the rows above it, its days, Weather icons and Weekdays, and reads back in its place', () => {
+test('Daily summary compiles to viewDaily, the rows above it, its days, Weather icons, Weekdays and Bold values, and reads back in its place', () => {
   const lists = [M.move(M.add(DEFAULT, 'daily'), 4, 5),
-    [b('strip'), b('daily', { days: '3', icons: false, wd: true }), b('clock'), b('fcbar'), b('fc', { size: 'fill' })],
-    [b('strip'), b('fc', { size: '3' }), b('daily', { days: '5', icons: true, wd: false }), b('clock'),
+    [b('strip'), b('daily', { days: '3', icons: false, wd: true, bold: true }), b('clock'), b('fcbar'),
+      b('fc', { size: 'fill' })],
+    [b('strip'), b('fc', { size: '3' }), b('daily', { days: '5', icons: true, wd: false, bold: false }), b('clock'),
       b('radar', { size: 'fill' })]];
   const keys = {};
   lists.forEach((list, i) => Object.assign(keys, M.compileKeys(list, i)));
@@ -368,19 +369,24 @@ test('Daily summary compiles to viewDaily, the rows above it, its days, Weather 
   assert.deepEqual([keys.viewDailyDays0, keys.viewDailyDays1, keys.viewDailyDays2], ['5', '3', '5']);
   assert.deepEqual([keys.viewDailyIcons0, keys.viewDailyIcons1, keys.viewDailyIcons2], [true, false, true]);
   assert.deepEqual([keys.viewDailyWeekdays0, keys.viewDailyWeekdays1, keys.viewDailyWeekdays2], [true, true, false]);
+  assert.deepEqual([keys.viewDailyBold0, keys.viewDailyBold1, keys.viewDailyBold2], [undefined, true, false],
+    'an added Daily summary compiles no Bold values: the stored one stands');
   assert.equal(keys.viewTop1, 'none', 'Daily summary is no top area');
   assert.equal(keys.viewOrder2, 'TCAB', 'nor a band of the order');
   assert.equal(M.compileKeys(DEFAULT, 0).viewDaily0, 'none');
   const S = Object.assign({ layoutPreset: 'custom', viewCount: '3' }, keys);
+  lists[0][5].bold = false;   // read back: its Bold values as the screen reads it
   assert.deepEqual(M.screensOf(S, EMERY), lists);
-  // A screen with no Weather icons of its own reads the first builds' (one for every screen), and
-  // a block without them compiles none, leaving that as stored.
-  const first = Object.assign({}, S, { dailySummaryIcons: false });
+  // A screen with no Weather icons or Bold values of its own reads the first builds' icons (one for
+  // every screen) and the Bold values switch, and a block without them compiles none, leaving them
+  // as stored.
+  const first = Object.assign({}, S, { dailySummaryIcons: false, statusBoldAll: true });
   delete first.viewDailyIcons0;
   delete first.viewDailyWeekdays0;
-  assert.deepEqual(M.screensOf(first, EMERY)[0][5], b('daily', { days: '5', icons: false, wd: true }));
+  assert.deepEqual(M.screensOf(first, EMERY)[0][5], b('daily', { days: '5', icons: false, wd: true, bold: true }));
   const bare = M.compileKeys([b('strip'), b('clock'), b('daily', { days: '5' })], 0);
-  assert.deepEqual(['viewDailyIcons0' in bare, 'viewDailyWeekdays0' in bare], [false, false]);
+  assert.deepEqual(['viewDailyIcons0' in bare, 'viewDailyWeekdays0' in bare, 'viewDailyBold0' in bare],
+    [false, false, false]);
   // The first dev builds' places read back in theirs.
   const old = Object.assign({}, S, { viewDaily0: 'over', viewDaily1: 'clock', viewDaily2: 'under' });
   assert.deepEqual(M.screensOf(old, EMERY).map(kinds), [
@@ -416,14 +422,25 @@ test('Daily summary counts in the fit check, at the height its days, Weather ico
   assert.equal(M.fits(four, 0, 'emery'), false, '3 days with their weekdays: 38 px');
   assert.equal(M.fits(M.setOption(four, 1, 'wd', false), 0, 'emery'), true, 'without: 21 px');
   // The clock, the Forecast bar, 5 days and the forecast graph: the bar at a 2-row calendar's
-  // size beside it (docs/adr/0015), so 5 days fit. Bold values change nothing at 5 days, whose
-  // numbers stay regular (ADR 0015: bold, each high would print over its low, 72 px).
+  // size beside it (docs/adr/0015), so 5 days fit. Bold values counts the room for the icon beside
+  // its high over its low (ADR 0015: 52 px), which 5 days' 55 hold: 5 days bold fit there too.
   const common = [b('strip'), b('clock'), b('fcbar'), D5, b('fc', { size: 'fill' })];
   assert.equal(M.fits(common, 0, 'emery'), true, 'the common screen');
-  assert.equal(need({ statusBoldAll: true }, common), need({}, common), 'Bold values: 55 px still');
+  assert.equal(need({ viewDailyBold0: true }, common), need({}, common), 'Bold values: 55 px still');
+  assert.equal(need({ statusBoldAll: true }, common), need({}, common), 'the switch where the screen has none');
+  assert.equal(M.fits(M.setOption(common, 3, 'bold', true), 0, 'emery'), true, '5 days bold');
   assert.equal(M.fits(common, 0, 'emery', { statusBoldAll: true }), true);
   assert.equal(M.fits(M.setOption(common, 3, 'days', '3'), 0, 'emery', { statusBoldAll: true }), true,
-    '3 days with Bold values: 38 px');
+    '3 days with Bold values: 52 px');
+  // 3 days bold with their icons count 52 px (of 38): with the 4-row graph, 3 days without their
+  // weekdays fit regular (21 px), not bold (35).
+  const fourNoWd = M.setOption(four, 1, 'wd', false);
+  assert.equal(need({ viewDailyBold0: true }, fourNoWd) - need({}, fourNoWd), 35 - 21);
+  assert.equal(M.fits(M.setOption(fourNoWd, 1, 'bold', true), 0, 'emery'), false, 'bold: 35 px');
+  assert.equal(M.fits(fourNoWd, 0, 'emery', { viewDailyBold0: true }), false, 'the screen\'s own, read from S');
+  assert.equal(M.fits(fourNoWd, 0, 'emery', { statusBoldAll: true }), false, 'the switch, read from S');
+  assert.equal(M.fits(M.setOption(fourNoWd, 1, 'bold', false), 0, 'emery', { statusBoldAll: true }), true,
+    'the block\'s own Bold values off');
   // Off a Pebble Time 2 it adds nothing.
   assert.equal(M.fits(list, 0, 'basalt'), M.fits(list.filter((x) => x.k !== 'daily'), 0, 'basalt'));
 });

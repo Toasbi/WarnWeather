@@ -25,7 +25,7 @@ change. This amends ADR 0004 (Graph styles), 0013, 0014 and 0015.
   0015). Five lengths take 3 bits.
 - Three screens show three forecast graphs at most.
 - Emery's heaviest Clay bundle is 697 B of its 1536 B inbox, three records among it
-  (`test/repo/inbox-size.test.js`). The heaviest telemetry header was 4157 B of the ingest's
+  (`test/repo/inbox-size.test.js`). The heaviest telemetry header was 4160 B of the ingest's
   4608 B cap.
 
 ## Decision
@@ -102,7 +102,7 @@ change. This amends ADR 0004 (Graph styles), 0013, 0014 and 0015.
   or 120; 0 for a screen without one), on emery only. They replace `forecastHours`,
   `graphStyle2Hours` and `graphStyle3Hours`, a graph's stored length, which no longer says what a
   screen draws. The ingest (`handler.ts`) takes the three and keeps the old ones for older apps.
-  The heaviest header is 4146 B of 4608.
+  The heaviest header is 4149 B of 4608.
 
 ## Rejected
 
