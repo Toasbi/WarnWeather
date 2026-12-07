@@ -132,6 +132,8 @@ const EXPECTED_KEYS = [
   'viewTopSize2','viewBodySize2','viewAlign2',
   // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob.
   'viewStyle0','viewStyle1','viewStyle2','graphStyles',
+  // Daily summary's place on each screen (Pebble Time 2, layout/domain/daily-summary.js).
+  'viewDaily0','viewDaily1','viewDaily2',
   // The screens' names (3.0): page-only, never compiled or sent (screens.js nameOf).
   'viewName0','viewName1','viewName2',
   // The status bars' names (3.0): page-only too (screens.js barName).

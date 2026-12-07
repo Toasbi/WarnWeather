@@ -72,9 +72,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // The places' names, the Default first (a screen's own name: screens.js nameOf).
     var NAMES = M.NAMES;
     // The per-view keys a screen owns (custom-layout-schema.js customViewItems): a moved, deleted
-    // or restored screen takes all of them along, its graph style (viewStyle) and name too.
+    // or restored screen takes all of them along, its graph style (viewStyle), Daily summary's
+    // place (viewDaily) and name too.
     var VIEW_STEMS = ['Top', 'Body', 'Upper', 'Lower', 'Order', 'TopSize', 'BodySize', 'Align', 'ClockOff', 'StripOff',
-        'Style', 'Name'];
+        'Style', 'Daily', 'Name'];
     var TOO_TALL = 'Too tall for the watch. Remove a row or make a graph smaller.';
     var NOTHING_YET = 'Nothing on this screen yet, so the watch skips it.';
     var RADAR_OFF = 'The rain radar is off.';
@@ -103,6 +104,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var FC_TOO_SMALL = 'Too small for the high and low temperatures';
     var NO_ROOM = 'Too tall for the watch';
     var FILL = 'All the room the other rows leave';
+    // Daily summary's places (screens.js DAILY_PLACES) as its Place picker names them, and why it
+    // greys out the graph's two: the screen has no forecast graph.
+    var PLACE_LABEL = { clock: 'Over the clock', over: 'Over the graph', under: 'Under the graph' };
+    var NO_FORECAST = 'Add a forecast graph to this screen first';
     var BARS_FULL = 'That’s the most status bars there can be: the Watch bar and ' + M.MAX_BARS
         + ' more. To make another, delete one you made.';
     // A Delete status bar's Undo while it shows (the Your status bars card).
@@ -727,7 +732,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {boolean}
      */
     function fitsWatch(list, i, env) {
-        return M.fits(list, i, (env && env.platform) || '');
+        return M.fits(list, i, (env && env.platform) || '', UI.ctx ? UI.ctx.S : null);
     }
 
     // ── Your status bars (screens.js THE NAMES) ────────────────────────────
@@ -1210,12 +1215,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         pick: null, graph: null, drawn: false, frame: null, items: null, roll: { timer: null, raf: 0 }, into: -1 };
 
     /**
-     * A size as its dropdown and its picker read it: "2 rows", "Fill".
-     * @param {string} v The calendar's rows or a graph's size ('2' | '3' | '4' | 'fill').
+     * A size as its dropdown and its picker read it: "2 rows", "Fill", "Over the clock".
+     * @param {string} v The calendar's rows, a graph's size ('2' | '3' | '4' | 'fill') or Daily
+     *     summary's place ('clock' | 'over' | 'under').
      * @returns {string}
      */
     function sizeLabel(v) {
-        return v === 'fill' ? 'Fill' : v + ' rows';
+        return PLACE_LABEL[v] || (v === 'fill' ? 'Fill' : v + ' rows');
     }
 
     /**
@@ -1243,12 +1249,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The option a row's Rows or Size picker sets: the calendar's rows, a graph's size.
+     * The option a row's Rows, Size or Place picker sets: the calendar's rows, a graph's size,
+     * Daily summary's place.
      * @param {Object} b A block.
      * @returns {?{key: string, values: Array<string>, cap: string}} null for a row without one
      */
     function sizeOf(b) {
         if (b.k === 'cal') { return { key: 'rows', values: M.CAL_ROWS, cap: 'Rows' }; }
+        if (b.k === 'daily') { return { key: 'place', values: M.DAILY_PLACES, cap: 'Place' }; }
         return M.isGraph(b) ? { key: 'size', values: M.GRAPH_SIZES, cap: 'Size' } : null;
     }
 
@@ -1265,10 +1273,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The Rows and Size picker's options (options resolver 'screenRowSizeOptions'): the
-     * calendar's 2 or 3 rows, a graph's 2, 3 or 4 rows or Fill. A size the watch has no room
-     * for is greyed out, and so is the forecast graph's 2 rows (its high and low would overlap:
-     * screens.js), each saying why.
+     * The Rows, Size and Place picker's options (options resolver 'screenRowSizeOptions'): the
+     * calendar's 2 or 3 rows, a graph's 2, 3 or 4 rows or Fill, Daily summary's three places. A
+     * size or place the watch has no room for is greyed out, and so are the forecast graph's 2
+     * rows (its high and low would overlap: screens.js) and Daily summary over or under the
+     * graph on a screen without a forecast graph, each saying why. Over the clock says which
+     * row it replaces (screens.js replacedByDaily).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {Array} [label, value, meta]
@@ -1279,8 +1289,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return r.opt.values.map(function (v) {
             var why = v === r.b[r.opt.key] ? ''
                 : r.b.k === 'fc' && v === '2' ? FC_TOO_SMALL
+                : r.b.k === 'daily' && v !== 'clock' && M.idxOf(r.list, 'fc') < 0 ? NO_FORECAST
                 : !fitsWatch(M.setOption(r.list, r.j, r.opt.key, v), ED.i, env) ? NO_ROOM : '';
-            return [sizeLabel(v), v, why ? { desc: why, disabled: true } : v === 'fill' ? { desc: FILL } : {}];
+            var gone = r.b.k === 'daily' && v === 'clock' && r.b.place !== 'clock' ? M.replacedByDaily(r.list) : [];
+            return [sizeLabel(v), v, why ? { desc: why, disabled: true }
+                : gone.length ? { desc: 'Replaces the ' + rowName(gone[0], S, env) }
+                : v === 'fill' ? { desc: FILL } : {}];
         });
     }
 
@@ -1480,12 +1494,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Whether a row moves: every row but the Watch bar, which stays at the top.
+     * Whether a row moves: every row but the Watch bar, which stays at the top, and Daily summary
+     * over or under the graph, which moves with the graph (its Place picks where).
      * @param {Object} b A block.
      * @returns {boolean}
      */
     function moves(b) {
-        return b.k !== 'strip';
+        return b.k !== 'strip' && !M.rides(b);
     }
 
     /**
@@ -2125,13 +2140,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @param {Array<Object>} list The screen.
      * @param {number} j The row.
      * @param {number} to Its new place.
-     * @returns {boolean} whether it moved
+     * @returns {number} the row's place after the move (Daily summary over or under the graph
+     *     kept beside the graph: screens.js seatDaily), -1 when it snapped back
      */
     function editorMove(list, j, to) {
         var next = M.move(list, j, to), why = M.problem(next);
-        if (why) { editorToast(why); return false; }
+        if (why) { editorToast(why); return -1; }
         commit(next);
-        return true;
+        return M.idxOf(next, list[j].k);
     }
 
     /**
@@ -2161,10 +2177,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var g = e.target && e.target.closest ? e.target.closest('[data-grip]') : null;
         if (!g || !ED.overlay || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) { return; }
         e.preventDefault();
-        var j = Number(g.getAttribute('data-grip')), to = e.key === 'ArrowUp' ? j - 1 : j + 1;
+        var dir = e.key === 'ArrowUp' ? -1 : 1, j = Number(g.getAttribute('data-grip')), to = j + dir;
         var list = M.screensOf(UI.ctx.S, UI.ctx.ENV)[ED.i] || [];
+        // Daily summary over or under the graph moves with the graph: a row steps past it.
+        while (list[to] && M.rides(list[to])) { to += dir; }
         if (to < 0 || to >= list.length) { return; }
-        var again = ED.overlay.querySelector('[data-grip="' + (editorMove(list, j, to) ? to : j) + '"]');
+        var at = editorMove(list, j, to);
+        var again = ED.overlay.querySelector('[data-grip="' + (at >= 0 ? at : j) + '"]');
         if (again) { again.focus(); }
     }
 
@@ -2724,6 +2743,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         TEMPLATE_NOTE: TEMPLATE_NOTE,
         REORDER_HINT: REORDER_HINT,
         ROWS_HINT: ROWS_HINT,
+        PLACE_LABEL: PLACE_LABEL,
+        NO_FORECAST: NO_FORECAST,
         hasScreens: hasScreens,
         ensureCustom: ensureCustom,
         applyModes: applyModes,

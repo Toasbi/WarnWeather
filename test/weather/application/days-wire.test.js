@@ -91,13 +91,13 @@ test('the render signature moves with the days graph and Daily summary, not with
   assert.notEqual(sig(Object.assign({}, SCREEN, { forecastHours: '120' })), sig(SCREEN));
   assert.notEqual(sig(Object.assign({}, SCREEN, { forecastHours: '120' })),
     sig(Object.assign({}, SCREEN, { forecastHours: '72' })));
-  assert.notEqual(sig(Object.assign({}, SCREEN, { viewDaily0: 'clock' })), sig(SCREEN));
-  assert.notEqual(sig(Object.assign({}, SCREEN, { viewDaily0: 'clock', dailySummaryDays: '3' })),
-    sig(Object.assign({}, SCREEN, { viewDaily0: 'clock' })));
-  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: 'clock', dailySummaryIcons: false })),
-    sig(Object.assign({}, SCREEN, { viewDaily0: 'clock' })), 'the icons are Clay-only');
-  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: 'clock' })),
+  assert.notEqual(sig(Object.assign({}, SCREEN, { viewDaily0: 'over' })), sig(SCREEN));
+  assert.notEqual(sig(Object.assign({}, SCREEN, { viewDaily0: 'over', dailySummaryDays: '3' })),
+    sig(Object.assign({}, SCREEN, { viewDaily0: 'over' })));
+  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: 'over', dailySummaryIcons: false })),
+    sig(Object.assign({}, SCREEN, { viewDaily0: 'over' })), 'the icons are Clay-only');
+  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: 'over' })),
     sig(Object.assign({}, SCREEN, { viewDaily0: 'under' })), 'so is the place');
-  assert.equal(renderSignature(Object.assign({}, SCREEN, { viewDaily0: 'clock' }), { platform: 'basalt' }),
+  assert.equal(renderSignature(Object.assign({}, SCREEN, { viewDaily0: 'over' }), { platform: 'basalt' }),
     renderSignature(SCREEN, { platform: 'basalt' }), 'off emery: nothing');
 });

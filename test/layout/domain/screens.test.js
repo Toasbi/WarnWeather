@@ -214,7 +214,7 @@ test('compileKeys: the per-view keys, the bars in list order, the first order th
   assert.deepEqual(k, {
     viewTop0: 'cal', viewTopSize0: '2', viewBody0: 'forecast', viewBodySize0: 'fill',
     viewUpper0: 'weather', viewLower0: 'off', viewStripOff0: false, viewOrder0: 'TCAB',
-    viewStyle0: '1'
+    viewStyle0: '1', viewDaily0: 'none'
   }, 'the Default keeps its clock: no viewClockOff0');
   const flick = M.compileKeys([b('healthbar'), b('fc', { size: '3' }), b('fcbar'), b('radar', { size: 'fill' })], 2);
   assert.equal(flick.viewClockOff2, true);
@@ -285,4 +285,90 @@ test('deriveModes: the radar and health modes the screens need', () => {
   // A watch without the radar or health (aplite) needs neither.
   assert.deepEqual(modes({ layoutPreset: 'compactCal', radarMode: 'graph', healthMode: 'all',
     statusTopOnDemandLeftItems: 'rain' }, APLITE), { radarMode: 'off', healthMode: 'off' });
+});
+
+// ── Daily summary (Pebble Time 2: layout/domain/daily-summary.js, ADR 0015) ──────────────────
+const NO_TOP = [b('strip'), b('clock'), b('fcbar'), b('fc', { size: 'fill' })];
+
+test('Daily summary: only a known Pebble Time 2 offers it, over the clock where the top seat is free, else over the graph', () => {
+  assert.equal(M.addable(NO_TOP, BASALT).includes('daily'), false);
+  assert.equal(M.addable(NO_TOP, null).includes('daily'), false, 'an unknown watch: none');
+  assert.equal(M.addable(NO_TOP, EMERY).includes('daily'), true);
+  assert.deepEqual(M.add(NO_TOP, 'daily'), [b('strip'), b('daily', { place: 'clock' }), b('clock'), b('fcbar'),
+    b('fc', { size: 'fill' })]);
+  assert.deepEqual(M.add(DEFAULT, 'daily'), [b('strip'), b('cal', { rows: '2' }), b('clock'), b('fcbar'),
+    b('daily', { place: 'over' }), b('fc', { size: 'fill' })]);
+  // A calendar and no forecast graph: no place for it.
+  assert.equal(M.addable([b('strip'), b('cal', { rows: '2' }), b('clock'), b('health', { size: 'fill' })], EMERY)
+    .includes('daily'), false);
+  // Over the clock it is the top row: the calendar is offered no more, the clock goes after it.
+  const top = M.add(NO_TOP, 'daily');
+  assert.equal(M.addable(top, EMERY).includes('cal'), false);
+  assert.deepEqual(kinds(M.add(M.remove(top, 2), 'clock')), ['strip', 'daily', 'clock', 'fcbar', 'fc']);
+});
+
+test('Daily summary over or under the graph rides with it: bars go before it, moves keep it beside the graph', () => {
+  const over = M.add(DEFAULT, 'daily');
+  assert.equal(M.bottom(over).k, 'fc');
+  const under = M.setOption(over, 4, 'place', 'under');
+  assert.deepEqual(kinds(under), ['strip', 'cal', 'clock', 'fcbar', 'fc', 'daily']);
+  assert.equal(M.bottom(under).k, 'fc', 'the graph under it is still the bottom graph');
+  assert.equal(M.problem(under), '');
+  // A bar added goes over the graph and Daily summary over it.
+  const noBar = M.remove(over, 3);
+  assert.deepEqual(kinds(M.add(noBar, 'healthbar')), ['strip', 'cal', 'clock', 'healthbar', 'daily', 'fc']);
+  // A row dropped between the graph and it: it goes back beside the graph.
+  assert.deepEqual(kinds(M.move(under, 3, 4)), ['strip', 'cal', 'clock', 'fc', 'daily', 'fcbar']);
+  // Taking the graph off takes it along.
+  assert.deepEqual(kinds(M.remove(under, 4)), ['strip', 'cal', 'clock', 'fcbar']);
+});
+
+test('Daily summary moved over the clock replaces the top row and takes its seat', () => {
+  const over = M.add(DEFAULT, 'daily');
+  const clock = M.setOption(over, 4, 'place', 'clock');
+  assert.deepEqual(clock, [b('strip'), b('daily', { place: 'clock' }), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
+  assert.deepEqual(M.replacedByDaily(over).map((x) => x.k), ['cal']);
+  // Over the clock, a graph moved above it breaks the one-top-row rule.
+  const twoTops = M.move(clock, 4, 1);
+  assert.equal(M.problem(twoTops), M.DAILY_GRAPH_BOTTOM);
+  // An upper forecast graph it rides with gives way, and it moves to the top.
+  const upper = [b('strip'), b('fc', { size: '3' }), b('daily', { place: 'under' }), b('clock'), b('radar', { size: 'fill' })];
+  assert.deepEqual(M.topRows(upper).map((x) => x.k), ['fc']);
+  assert.deepEqual(kinds(M.setOption(upper, 2, 'place', 'clock')), ['strip', 'daily', 'clock', 'radar']);
+});
+
+test('Daily summary compiles to viewDaily and reads back from the compiled view, at its place', () => {
+  const lists = [M.setOption(M.add(DEFAULT, 'daily'), 4, 'place', 'under'), M.add(NO_TOP, 'daily'),
+    [b('strip'), b('fc', { size: '3' }), b('daily', { place: 'over' }), b('clock'), b('radar', { size: 'fill' })]];
+  const keys = {};
+  lists.forEach((list, i) => Object.assign(keys, M.compileKeys(list, i)));
+  assert.deepEqual([keys.viewDaily0, keys.viewDaily1, keys.viewDaily2], ['under', 'clock', 'over']);
+  assert.equal(keys.viewTop1, 'none', 'over the clock is no top area');
+  assert.equal(keys.viewOrder1, 'TCAB', 'its band is the top area\'s T');
+  const S = Object.assign({ layoutPreset: 'custom', viewCount: '3' }, keys);
+  // The third screen's graph, over Daily summary, reads back in its place (over the graph: right
+  // before the forecast graph it rides with).
+  assert.deepEqual(M.screensOf(S, EMERY).map(kinds), [
+    ['strip', 'cal', 'clock', 'fcbar', 'fc', 'daily'],
+    ['strip', 'daily', 'clock', 'fcbar', 'fc'],
+    ['strip', 'daily', 'fc', 'clock', 'radar']]);
+  assert.deepEqual(M.screensOf(S, EMERY).map((l) => l.filter((x) => x.k === 'daily')[0].place), ['under', 'clock', 'over']);
+  // Off a Pebble Time 2 the screens hold no Daily summary.
+  assert.equal(M.screensOf(S, BASALT).some((l) => l.some((x) => x.k === 'daily')), false);
+});
+
+test('Daily summary over the clock counts in the fit check, at the height its days and Weather icons give it', () => {
+  // Over the clock with a 4-row forecast graph: room for 29 px of it (3 days, or no icons), not 49.
+  const list = [b('strip'), b('daily', { place: 'clock' }), b('clock'), b('fcbar'), b('fc', { size: '4' })];
+  const need = (S) => {
+    const W = Object.assign({ layoutPreset: 'custom', viewCount: '1' }, M.compileKeys(list, 0), S || {});
+    return vc.stackSeats(vc.screensCycle(W, EMERY)[0], 1).need;
+  };
+  assert.equal(need() - need({ dailySummaryDays: '3' }), 49 - 29, '5 days with icons: 49 px; 3 days: 29');
+  assert.equal(need({ dailySummaryIcons: false }), need({ dailySummaryDays: '3' }), 'no icons: 29 px too');
+  assert.equal(M.fits(list, 0, 'emery'), false, 'the default look, 5 days with icons');
+  assert.equal(M.fits(list, 0, 'emery', { dailySummaryDays: '3' }), true);
+  assert.equal(M.fits(list, 0, 'emery', { dailySummaryIcons: false }), true);
+  // Off a Pebble Time 2 it adds nothing.
+  assert.equal(M.fits(list, 0, 'basalt'), M.fits(list.filter((x) => x.k !== 'daily'), 0, 'basalt'));
 });

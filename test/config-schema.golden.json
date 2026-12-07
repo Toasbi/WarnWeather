@@ -320,6 +320,11 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDaily0",
+                "defaultValue": "none"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName0",
                 "defaultValue": ""
               },
@@ -372,6 +377,11 @@
                 "type": "hidden",
                 "messageKey": "viewStyle1",
                 "defaultValue": "1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDaily1",
+                "defaultValue": "none"
               },
               {
                 "type": "hidden",
@@ -432,6 +442,11 @@
                 "type": "hidden",
                 "messageKey": "viewStyle2",
                 "defaultValue": "1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDaily2",
+                "defaultValue": "none"
               },
               {
                 "type": "hidden",

@@ -9,40 +9,42 @@
 //   viewDaily<i>       'none' | 'clock' | 'over' | 'under' over the clock, right over the graph or
 //                                                         right under it; 'none' when absent
 //
-// THE PLACES AS DRAWN (places): only on a known emery (env.graphStyles, which names emery alone and
-// fails closed on an unknown watch), only on a custom layout's screens (the presets have no
-// viewDaily), and 'over' / 'under' only on a screen whose body is a forecast graph: over or under
-// anything else the place reads as none (ADR 0015).
+// THE PLACES AS DRAWN (places): the places the view cycle compiles (view-cycle.js
+// buildCustomCycle, which reads the keys through its DAILY_KEYS): only on a known emery
+// (env.graphStyles, which names emery alone and fails closed on an unknown watch), only on a custom
+// layout's screens (the presets have no viewDaily), over the clock only on a screen with no top
+// area, and 'over' / 'under' only on a screen with a forecast graph (its body, or its upper graph):
+// anywhere else the place reads as none, as on the watch (ADR 0015, layout.c spec_normalise_ext).
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain <script> on the settings
 // page once it lists it (window.DailySummary), after view-cycle.js, which it reads at load.
 (function () {
     var VC = typeof require !== 'undefined' ? require('./view-cycle.js') : window.VIEW_CYCLE;
 
-    var KEYS = { days: 'dailySummaryDays', icons: 'dailySummaryIcons', place: 'viewDaily' };
+    var KEYS = VC.DAILY_KEYS;
     var DAYS = [3, 5];
     var DEFAULT_DAYS = 5;
     // The places, in the order of the view ext word's code (ADR 0015: bits 13-14).
-    var PLACES = ['none', 'clock', 'over', 'under'];
+    var PLACES = VC.DAILY_PLACE_NAMES;
     var NONE = 'none';
 
     /**
-     * The days Daily summary shows: 3 or 5, 5 when absent or unknown.
+     * The days Daily summary shows: 3 or 5, 5 when absent or unknown (view-cycle.js dailyWire).
      * @param {?Object} S Settings.
      * @returns {number}
      */
     function days(S) {
-        var v = parseInt(S && S[KEYS.days], 10);
-        return DAYS.indexOf(v) !== -1 ? v : DEFAULT_DAYS;
+        return VC.dailyWire(S) & VC.DAILY_LOOK_DAYS;
     }
 
     /**
-     * Whether Daily summary draws the weather icons: on unless stored false.
+     * Whether Daily summary draws the weather icons: on unless stored false (view-cycle.js
+     * dailyWire).
      * @param {?Object} S Settings.
      * @returns {boolean}
      */
     function icons(S) {
-        return !(S && S[KEYS.icons] === false);
+        return Boolean(VC.dailyWire(S) & VC.DAILY_LOOK_ICONS);
     }
 
     /**
@@ -64,13 +66,8 @@
      * @returns {string[]}
      */
     function places(S, env) {
-        var cycle = VC.resolveViewCycle(S || {}, env);
-        var custom = Boolean(env && env.graphStyles) && Boolean(S) && S.layoutPreset === 'custom';
-        return cycle.map(function (v, i) {
-            if (!custom || !v) { return NONE; }
-            var place = storedPlace(S, i);
-            if ((place === 'over' || place === 'under') && v.body !== VC.BODY_FC) { return NONE; }
-            return place;
+        return VC.resolveViewCycle(S || {}, env).map(function (v) {
+            return v && v.daily ? PLACES[v.daily] : NONE;
         });
     }
 
@@ -85,7 +82,7 @@
     }
 
     // CLAY_DAILY_SUMMARY's bits (ADR 0015): 0-2 the days, 3 Weather icons on.
-    var ICONS_BIT = 0x08;
+    var ICONS_BIT = VC.DAILY_LOOK_ICONS;
 
     /**
      * CLAY_DAILY_SUMMARY, the Clay message's word for a known emery (clay-payload.js): the days in
@@ -95,8 +92,7 @@
      * @returns {number}
      */
     function clayWord(S, env) {
-        if (!shown(S, env)) { return 0; }
-        return days(S) | (icons(S) ? ICONS_BIT : 0);
+        return shown(S, env) ? VC.dailyWire(S) : 0;
     }
 
     var api = {
