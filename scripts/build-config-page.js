@@ -23,6 +23,9 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/weather/domain/provider-readings.js'),
   path.join(ROOT, 'src/pkjs/weather/domain/source-plan.js'),
   path.join(ROOT, 'src/pkjs/layout/domain/view-cycle.js'),
+  // Daily summary's places (window.DailySummary): it reads VIEW_CYCLE while its body runs, so it
+  // follows view-cycle.js; the weather sources' page reads it when it counts the days.
+  path.join(ROOT, 'src/pkjs/layout/domain/daily-summary.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/status-line-catalog.js'),
   // The On demand contract (window.OnDemand). It reads window.VIEW_CYCLE (the radar and
   // health row modes) while its own body runs, and status-thresholds.js binds it while

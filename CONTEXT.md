@@ -738,7 +738,8 @@ _Avoid_: daily graph, long forecast (the long span is 48 h's option).
 The 3-hourly forecast a days graph draws (`DAYS_SERIES_UINT8`, weather category `days`), from
 today's midnight: up to 41 steps of each trend the shown days graphs draw. The phone sends it only
 while a screen shows a days graph. Past the provider's own forecast it is filled from Open-Meteo,
-the temperature eased into it over 12 hours (ADR 0014).
+the temperature eased into it over 12 hours (ADR 0014: the days fill, a step of the Source plan;
+Daily summary reads the same hours).
 _Avoid_: daily forecast (Daily summary's data is that).
 
 **Mapped forecast**:
@@ -797,12 +798,15 @@ readings it sends, and a reading it lacks is a fill: it comes from Open-Meteo wh
 draws it (a drawn reading). The precipitation amount a weather model goes without is never a
 fill: only a reading pick brings it. DWD's UV comes by Open-Meteo's UV-only request, Yandex's
 humidity now, dew point, wind direction, cloud cover and air pressure by one request for all
-five.
+five. Last, while a screen shows a days graph or Daily summary, the days fill: where the
+temperature stops short of the days' end (tomorrow.io's free plan and OpenWeatherMap's 3-hourly
+forecast do in the night's first hours), one Open-Meteo request brings the hours past it, which
+only the days read (`days-fill.js`).
 `src/pkjs/weather/application/fetch-sources.js` runs the steps through the source ports. The
 plan also counts the calls a day it comes to while no provider fails (`callsPerDay`: each
-update's requests, outside the Battery saver's window, and the UV-only fill once its answer
-stops serving), which the settings page shows under the Provider and at the end of Setup › Data
-sources, and the tomorrow.io budget counts its share by.
+update's requests, outside the Battery saver's window, and the UV-only fill and the days fill
+once their answer stops serving), which the settings page shows under the Provider and at the
+end of Setup › Data sources, and the tomorrow.io budget counts its share by.
 _Avoid_: provider chain, fallback provider.
 
 **Reading pick**:
@@ -843,13 +847,13 @@ _Avoid_: sources (the radar, air quality and plugins have sources of their own).
 What a provider answered, kept so a fetch soon after (a start-up, a settings save) asks nobody
 again (`src/pkjs/weather/domain/forecast-snapshot.js`, stored by
 `src/pkjs/weather/adapter/forecast-snapshots.js`). It holds what its kind keeps of a valid
-answer (a provider's whole forecast, a UV fill, or the fill of the other readings a provider
-lacks), the place, the time and what the request asked for (the hours, the day maxima, the
-optional series, the feels-like formula, the key's fingerprint). It keeps one per provider and
-kind. A fetch reuses it for the same request at a place close by while its kind serves it: a
-forecast or the other readings' fill as it was kept, for the rest of its refresh slot within
-the hour it was kept in; the UV fill for a few hours, re-anchored to the hour the new forecast
-starts at.
+answer (a provider's whole forecast, a UV fill, the fill of the other readings a provider
+lacks, or the days fill), the place, the time and what the request asked for (the hours, the day
+maxima, the optional series, the feels-like formula, the key's fingerprint, the days' end). It
+keeps one per provider and kind. A fetch reuses it for the same request at a place close by while
+its kind serves it: a forecast or the other readings' fill as it was kept, for the rest of its
+refresh slot within the hour it was kept in; the UV fill for a few hours, re-anchored to the hour
+the new forecast starts at; the days fill for as long, with its own first hour.
 Force weather fetch drops them, and a fetch on its way then keeps nothing it asked for before.
 _Avoid_: forecast cache (the Weather tab has a cache of its own), response cache.
 

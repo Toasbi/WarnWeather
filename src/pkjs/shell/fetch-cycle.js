@@ -50,11 +50,13 @@ var KEY_SERVER_STREAK = storageKeys.SERVER_FAILURE_STREAK_KEY;
 // forecast's providers one after another (provider-readings.js requests; five for
 // Open-Meteo when its weather model asks ECMWF's chance first and then falls back to
 // the default's, five for Weather Underground when it re-scrapes a refused key; the
-// reading picks may ask every provider) and the two fills, which never run while
-// Open-Meteo is the Provider; AQI (twice when Auto falls back); pollen. Each request
-// takes at most 10 s (weather/adapter/http.js XHR_TIMEOUT_MS), then comes the
-// AppMessage ACK: 24 such waits at the very worst (test/shell/fetch-cycle.test.js
-// counts them). So one still running after 5 min
+// reading picks may ask every provider; OpenWeatherMap and Weather Underground ask one
+// more each while a screen shows the days) and the fills (the two, and the days fill
+// while the days are read), which never run while Open-Meteo is the Provider; AQI
+// (twice when Auto falls back); pollen. Each request takes at most 10 s
+// (weather/adapter/http.js XHR_TIMEOUT_MS), then comes the AppMessage ACK: 24 such
+// waits at the very worst, 28 with the days (test/shell/fetch-cycle.test.js counts
+// them). So one still running after 5 min
 // had a callback that threw or never came back, and its in-progress flag would
 // otherwise block every later fetch until PKJS restarts.
 var FETCH_WATCHDOG_MS = 5 * 60 * 1000;

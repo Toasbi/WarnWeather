@@ -123,6 +123,78 @@ test('Open-Meteo: the days ask seven GMT days with each hour\'s condition, read 
   assert.equal(mapped.conditionTrend.length, DAYS_HOURS);
 });
 
+test('Open-Meteo\'s days fill asks the default model for the readings it brings and each hour\'s condition', () => {
+  assert.equal(openmeteo.buildDaysUrl(47.99, 7.85, ['temperature', 'rainChance', 'rainAmount', 'wind', 'gust']),
+    'https://api.open-meteo.com/v1/forecast?latitude=47.99&longitude=7.85'
+    + '&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,windgusts_10m,weather_code'
+    + '&temperature_unit=fahrenheit&windspeed_unit=kmh&precipitation_unit=mm&timeformat=unixtime&timezone=GMT'
+    + '&models=ecmwf_ifs025&forecast_days=7');
+  const every = openmeteo.buildDaysUrl(1, 2, ['temperature', 'feels', 'dew', 'cloud', 'pressure', 'uv']);
+  assert.match(every, /hourly=temperature_2m,apparent_temperature,dew_point_2m,cloud_cover,cloud_cover_low,/);
+  assert.match(every, /,pressure_msl,weather_code&/, 'the dew point once; no UV (the model has none)');
+  assert.equal(every.indexOf('uv_index'), -1);
+  assert.equal(every.indexOf('&current='), -1, 'no value of the moment: the fill is the hours past the reach');
+});
+
+/**
+ * A synthetic answer to the days fill: seven GMT days from 2026-12-06 00:00 UTC, each field
+ * numbered by its bucket so a read shows which bucket it took.
+ * @returns {Object}
+ */
+function daysAnswer() {
+  const times = Array.from({ length: 7 * 24 }, (_, i) => Date.parse('2026-12-06T00:00:00Z') / 1000 + i * HOUR);
+  return { hourly: { time: times, temperature_2m: times.map((t, i) => 30 + i / 10),
+    precipitation_probability: times.map(() => 40), precipitation: times.map((t, i) => i),
+    windspeed_10m: times.map((t, i) => 200 + i), windgusts_10m: times.map((t, i) => 400 + i),
+    weather_code: times.map((t, i) => (i % 2 ? 61 : 3)), pressure_msl: times.map((t, i) => 1000 + i) } };
+}
+
+test('Open-Meteo\'s days fill maps its hours from the provider\'s first hour, the preceding-hour fields an hour ahead', () => {
+  asked.length = 0;
+  responder = (url, ok) => ok(JSON.stringify(daysAnswer()));
+  const p = { options: DAYS, startTime: FLOOR, daysFill: null };
+  let calls = 0;
+  atNow(() => openmeteo.fetchDaysInto(p, 47.99, 7.85, ['temperature', 'rainChance', 'rainAmount', 'wind', 'gust'],
+    () => { calls += 1; }));
+  assert.equal(calls, 1);
+  assert.equal(asked.length, 1);
+  const fill = p.daysFill;
+  const at = daysAnswer().hourly.time.indexOf(FLOOR);
+  assert.equal(fill.startTime, FLOOR);
+  assert.equal(fill.tempTrend.length, DAYS_HOURS);
+  assert.equal(fill.tempTrend[0], 30 + at / 10, 'the temperature at its stamp');
+  assert.equal(fill.windTrend[5], 200 + at + 5);
+  assert.equal(fill.rainTrend[0], at + 1, 'the amount of the hour before the next stamp');
+  assert.equal(fill.gustTrend[0], 400 + at + 1);
+  assert.equal(fill.conditionTrend[0], condition.fromWmo((at + 1) % 2 ? 61 : 3));
+  assert.equal(fill.conditionTrend.length, DAYS_HOURS);
+  assert.ok(fill.precipTrend.length >= DAYS_HOURS - 1 && fill.precipTrend.every((v) => v === 0.4));
+  assert.deepEqual([fill.feelsTrend, fill.dewTrend, fill.cloudTrend, fill.pressureTrend], [[], [], [], []],
+    'only the readings it was asked for');
+});
+
+test('Open-Meteo\'s days fill that fails, or brings no temperature, leaves the fill as it was and logs no place', () => {
+  const lines = [];
+  const log = console.log;
+  console.log = (line) => { lines.push(String(line)); };
+  try {
+    const p = { options: DAYS, startTime: FLOOR, daysFill: null };
+    responder = (url, ok, fail) => fail({ code: 'openmeteo_status_429' });
+    let calls = 0;
+    atNow(() => openmeteo.fetchDaysInto(p, 47.99, 7.85, ['temperature'], () => { calls += 1; }));
+    responder = (url, ok) => ok(JSON.stringify({ hourly: { time: [FLOOR], precipitation: [1] } }));
+    atNow(() => openmeteo.fetchDaysInto(p, 47.99, 7.85, ['temperature'], () => { calls += 1; }));
+    responder = (url, ok) => ok('not json');
+    atNow(() => openmeteo.fetchDaysInto(p, 47.99, 7.85, ['temperature'], () => { calls += 1; }));
+    assert.equal(calls, 3, 'it always calls back');
+    assert.equal(p.daysFill, null);
+  } finally {
+    console.log = log;
+  }
+  assert.deepEqual(lines, ['[!] Open-Meteo days request failed: openmeteo_status_429']);
+  assert.ok(lines.every((line) => line.indexOf('47.99') === -1 && line.indexOf('http') === -1));
+});
+
 test('tomorrow.io: the days stay inside the free plan\'s 120 hours', () => {
   assert.equal(tomorrowio.FREE_PLAN_HOURS, 118);
   asked.length = 0;
@@ -181,6 +253,7 @@ test('OpenWeatherMap: past One Call\'s 48 hours the 3-hourly forecast fills the 
   p.options = DAYS;
   atNow(() => p.withProviderData(1, 2, false, () => {}, (f) => { throw new Error(JSON.stringify(f)); }));
   assert.equal(asked.length, 2);
+  assert.equal(asked.length, readings.requests('openweathermap', false, undefined, true), 'as the source plan counts');
   assert.ok(asked[1].indexOf('https://api.openweathermap.org/data/2.5/forecast?appid=key&lat=1&lon=2&units=imperial') === 0);
   // The 3-hourly forecast reaches 5 days from now (40 records), so the days stop 3 hours short.
   assert.equal(p.tempTrend.length, 120);
@@ -198,6 +271,7 @@ test('OpenWeatherMap: past One Call\'s 48 hours the 3-hourly forecast fills the 
   const plain = new OwmProvider('key');
   atNow(() => plain.withProviderData(1, 2, false, () => {}, (f) => { throw new Error(JSON.stringify(f)); }));
   assert.equal(asked.length, 1);
+  assert.equal(asked.length, readings.requests('openweathermap', false));
   assert.equal(plain.tempTrend.length, 48);
 });
 
@@ -232,6 +306,8 @@ test('Weather Underground: the days ask v3 hourly/10day and daily/5day, the dail
     'https://api.weather.com/v3/wx/forecast/hourly/10day?geocode=1,2&format=json&units=e&language=en-US&apiKey=abc',
     'https://api.weather.com/v3/wx/forecast/daily/5day?geocode=1,2&format=json&units=e&language=en-US&apiKey=abc'
   ]);
+  assert.equal(asked.length, readings.requests('wunderground', false, undefined, true),
+    'as the source plan counts: the key scraped before is stored');
   assert.equal(p.startTime, FLOOR, 'the hour in progress is anchored as the 48-hour feed\'s');
   assert.equal(p.tempTrend.length, DAYS_HOURS);
   assert.equal(p.rainTrend[1], 0.254);

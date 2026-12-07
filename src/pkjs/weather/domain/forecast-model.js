@@ -15,6 +15,7 @@ var feelsLike = require('./feels-like.js');
 var hourlyWindow = require('./hourly-window.js');
 var condition = require('./condition.js');
 var providerReadings = require('./provider-readings.js');
+var daysFill = require('./days-fill.js');
 var isFiniteNumber = feelsLike.isFiniteNumber;
 
 // The series that become wire trends (forecast-series.js): the hours a payload carries
@@ -163,28 +164,31 @@ function buildPayload(forecast, nowEpoch) {
  * (forecast-days.js), the Today's high and low slot's tomorrow read from the second of them, so
  * the slot and Daily summary never disagree (ADR 0015), and DAYS_INPUT, what the days series and
  * Daily summary are built from (render-payload.js): the days, the provider's whole hourly series
- * from FORECAST_START, past the payload's hours, and today's temperatures before it (day-peaks.js
- * earlierHours). Transient PKJS-only: render-payload removes DAYS_INPUT before send.
+ * from FORECAST_START, past the payload's hours, with Open-Meteo's hours joined where they stop
+ * short of the days' end (days-fill.js join: the fetch's daysFill), and today's temperatures before
+ * it (day-peaks.js earlierHours). Transient PKJS-only: render-payload removes DAYS_INPUT before send.
  *
  * @param {Object} payload The weather payload (mutated).
- * @param {Object} forecast The provider's fields.
+ * @param {Object} forecast The provider's fields, and the days fill the fetch brought (daysFill).
  * @param {number} nowEpoch The payload's time, in epoch seconds.
  * @returns {void}
  */
 function addDaysInput(payload, forecast, nowEpoch) {
     var range = payload.TEMP_DAY_RANGE;
+    var joined = daysFill.join(forecast, forecast.daysFill || null, hourlyWindow.daysEnd(nowEpoch));
     var days = forecastDays.days({
         startEpoch: forecast.startTime,
         nowEpoch: nowEpoch,
-        temps: forecast.tempTrend,
-        conditions: forecast.conditionTrend,
+        temps: joined.tempTrend,
+        conditions: joined.conditionTrend,
         daily: forecast.dailyForecast,
         today: range ? range.today : null
     });
     if (range && days[1] && days[1].high !== null) { range.tomorrow = [days[1].high, days[1].low]; }
     var series = {};
     GRAPH_SERIES.concat(['aqiTrend']).forEach(function (key) {
-        series[key] = Array.isArray(forecast[key]) ? forecast[key] : [];
+        var own = Object.prototype.hasOwnProperty.call(joined, key) ? joined[key] : forecast[key];
+        series[key] = Array.isArray(own) ? own : [];
     });
     payload.DAYS_INPUT = {
         days: days,
