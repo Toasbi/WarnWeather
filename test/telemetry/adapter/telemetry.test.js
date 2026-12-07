@@ -843,7 +843,7 @@ const HEAVIEST_SETTINGS = {
   axisTimeFormat: 'h12', timeFont: 'bitham', timeLeadingZero: true,
   timeShowAmPm: true, weekStartDay: 'monday', firstWeek: 'iso', showQt: true,
   batteryLowOnly: true, layoutPreset: 'compactDense',
-  viewResetMin: '15', largeGraphFont: true, forecastHours: '48', vibe: true, btIcons: 'both',
+  viewResetMin: '15', largeGraphFont: true, forecastHours: '120', vibe: true, btIcons: 'both',
   // The forecast's left axis options (emery: this fixture's watch) on their longer
   // values: false for the toggle, 'graph' for the numbers.
   forecastAxisNumbers: 'graph', forecastAxisScale: false,
@@ -946,7 +946,7 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   // long span, so graphStyleCount and both styles' lengths report.
   viewBody1: 'forecast', viewStyle1: '2', viewBody2: 'forecast', viewStyle2: '3',
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Longer'], styles: [null,
-    { forecastHours: '48' }, { forecastHours: '48' }] })
+    { forecastHours: '120' }, { forecastHours: '120' }] })
 });
 // The settings page's warnings at their longest: as many as the page lists (warnings.js
 // MAX_SHOWN), every kind among them and a second of the first kinds, so the warnings field is a
@@ -1081,6 +1081,19 @@ test('custom layouts report customViewExt0-2 = packExt per view; presets report 
   assert.equal(preset.customViewExt0, undefined);
   assert.equal(preset.customViewExt1, undefined);
   assert.equal(preset.customViewExt2, undefined);
+});
+
+test('snapshot reports 3 days and 5 days as 72 and 120 on emery, the first graph\'s and the other styles\' alike', () => {
+  // The days graphs (ADR 0014): their stored option, which forecast-span.js option() reads as 24.
+  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '72' }, { platform: 'emery' }).forecastHours, 72);
+  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '120' }, { platform: 'emery' }).forecastHours, 120);
+  const S = { layoutPreset: 'custom', viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1',
+    viewTop1: 'none', viewBody1: 'forecast', viewStyle1: '2', forecastHours: '120',
+    graphStyles: JSON.stringify({ names: ['', 'Days'], styles: [null, { forecastHours: '72' }] }) };
+  const snap = buildSettingsSnapshot(S, { platform: 'emery' });
+  assert.deepEqual([snap.forecastHours, snap.graphStyle2Hours], [120, 72]);
+  // Elsewhere a stored days value is no days graph, and reports nothing, as any span.
+  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '120' }, { platform: 'basalt' }).forecastHours, undefined);
 });
 
 test('snapshot reports the forecast span option on emery only, as an int: 12 / 24 / 48, not the hours sent', () => {
@@ -1516,7 +1529,12 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // fields, made it 4064 of 4096, headroom 32. A field of its own in their place (alertFlickDismiss:
 // false, the After a flick fields back to their choices alone) made it 4082 of 4096, headroom 14.
 // Grid lines (ADR 0013) in one number (grid: the lines and their values' choice), which the
-// 14 B left could take where two fields could not, made it 4091 of 4096, headroom 5.
+// 14 B left could take where two fields could not, made it 4091 of 4096, headroom 5. The days
+// graphs (ADR 0014) reporting their own option, 72 or 120, where forecastHours and the styles'
+// lengths read 24 before (the fixture's three graphs on 5 days, the longest), made it 4094 of 4096,
+// headroom 2. Daily summary (ADR 0015) reports nothing of its own: its smallest field (its days
+// and Weather icons in one number) takes 11 B, and its place in customViewExt's bits 13-14 up to
+// 3 B more on the fixture's two forecast screens.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1570,8 +1588,8 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
     'a snapshot field the fixture never sets understates the ledger — set it on its longest option');
   assert.equal(settings.settingsTrimmed, undefined, 'the heaviest realistic header fits whole: nothing left out');
   assert.equal(MAX_SETTINGS_BYTES, cap, 'the phone fits its header under the cap the ingest keeps');
-  assert.deepEqual([settings.graphStyleCount, settings.graphStyle2Hours, settings.graphStyle3Hours],
-    [3, 48, 48], 'the graph styles report');
+  assert.deepEqual([settings.forecastHours, settings.graphStyleCount, settings.graphStyle2Hours,
+    settings.graphStyle3Hours], [120, 3, 120, 120], 'the graph styles report, each on its longest option: 5 days');
   assert.deepEqual([settings.pluginValueSlots, settings.pluginValueLooks, settings.pluginValueIcons,
     settings.pluginValueLabel],
   [HEAVIEST_PLUGIN_SLOTS.length, 'both,text,icon', ICON_NAMES.filter((name) => HEAVIEST_ICONS.includes(name)).join(','),
