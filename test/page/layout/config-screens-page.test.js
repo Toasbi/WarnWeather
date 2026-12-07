@@ -451,49 +451,87 @@ function grip(j) {
   return g;
 }
 
-test('the editor on a Pebble Time 2: Daily summary\'s chip, its Place picker and its places, each stored at once', () => {
+test('the editor on a Pebble Time 2: Daily summary\'s chip, its ≡ anywhere, its Days picker and its ✕, each stored at once', () => {
   const page = bootGeneratedPage(THREE, 'emery');
   page.tapAction('openScreen', 0);
+  // Under the calendar, the clock, the Forecast bar and a forecast graph not even 3 days fit: no chip.
+  assert.equal(editorAddChips(editorOf(page).body).indexOf('Daily summary'), -1, 'no room under the calendar');
+  page.tapEditor({ se: 'rm', j: 1 });
   assert.ok(editorAddChips(editorOf(page).body).indexOf('Daily summary') !== -1, 'its chip, with the calendar and the clock');
   page.tapEditor({ se: 'add', k: 'daily' });
-  // The calendar holds the top seat: right over the forecast graph, a row the graph takes along (no ≡).
+  // Its chip puts it right over the bottom graph, a row of its own with its ≡: 5 days, the bars
+  // beside it at the size a 2-row calendar gives them (ADR 0015).
   let ed = editorOf(page);
-  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
-    'Daily summary · Over the graph', 'Forecast graph · Fill']);
-  assert.equal(page.S.viewDaily0, 'over');
-  assert.equal(editorRow(ed.body, 4).indexOf('data-grip'), -1, 'it moves with the graph');
-  // Its Place: over the clock replaces the calendar, said so; the graph's two while there is one.
-  page.tapEditor({ se: 'size', j: 4 });
-  assert.equal(sheetTitle(page, 'screenRowSize'), 'Daily summary place');
-  assert.deepEqual(sheetOptions(page), ['Over the clock (Replaces the Calendar)', 'Over the graph ✓', 'Under the graph']);
-  page.pickOption('screenRowSize', 'under');
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
-    'Forecast graph · Fill', 'Daily summary · Under the graph']);
-  assert.equal(page.S.viewDaily0, 'under');
-  // A row's arrow keys step past it: the Forecast bar moved down lands under the graph, which
-  // breaks the calendar's rule, so it snaps back.
-  page.docDispatch('keydown', { key: 'ArrowDown', target: grip(3), preventDefault() {} });
-  assert.deepEqual(editorRows(editorOf(page).body)[3], 'Forecast bar');
-  // Over the clock: the calendar goes, and the screen's top area is none.
-  page.tapEditor({ se: 'size', j: 5 });
-  page.pickOption('screenRowSize', 'clock');
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Daily summary · Over the clock', 'Clock', 'Forecast bar',
+  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days',
     'Forecast graph · Fill']);
-  assert.deepEqual([page.S.viewDaily0, page.S.viewTop0], ['clock', 'none']);
-  assert.equal(cardRows(page.scroll.innerHTML)[0][1], 'Daily summary · Clock · Forecast bar · Forecast graph');
-  // Back over the graph, then the graph's ✕ takes it along.
-  page.tapEditor({ se: 'size', j: 1 });
-  page.pickOption('screenRowSize', 'over');
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · Over the graph',
+  assert.deepEqual([page.S.viewDaily0, page.S.viewDailyDays0], ['2', '5'], 'the 2 rows above it, the Watch bar aside');
+  assert.notEqual(editorRow(ed.body, 3).indexOf('data-grip'), -1, 'it moves by its ≡');
+  // Its Days.
+  page.tapEditor({ se: 'size', j: 3 });
+  assert.equal(sheetTitle(page, 'screenRowSize'), 'Daily summary days');
+  assert.deepEqual(sheetOptions(page), ['5 days ✓', '3 days']);
+  page.pickOption('screenRowSize', '3');
+  assert.equal(editorRows(editorOf(page).body)[3], 'Daily summary · 3 days');
+  assert.equal(page.S.viewDailyDays0, '3');
+  page.tapEditor({ se: 'rm', j: 2 });
+  page.tapEditor({ se: 'size', j: 2 });
+  assert.deepEqual(sheetOptions(page), ['5 days', '3 days ✓'], 'without the Forecast bar 5 days fit too');
+  page.pickOption('screenRowSize', '5');
+  assert.equal(editorRows(editorOf(page).body)[2], 'Daily summary · 5 days');
+  assert.equal(page.S.viewDailyDays0, '5');
+  page.tapEditor({ se: 'size', j: 2 });
+  page.pickOption('screenRowSize', '3');
+  page.tapEditor({ se: 'add', k: 'fcbar' });
+  // Its ≡ takes it anywhere under the Watch bar: between the clock and the Forecast bar, over
+  // the clock, under the graph.
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 3 days',
+    'Forecast graph · Fill'], 'a bar goes over the bottom graph and Daily summary right over it');
+  page.docDispatch('keydown', { key: 'ArrowUp', target: grip(3), preventDefault() {} });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Daily summary · 3 days', 'Forecast bar',
     'Forecast graph · Fill']);
-  page.tapEditor({ se: 'rm', j: 4 });
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar']);
+  assert.equal(page.S.viewDaily0, '1');
+  page.docDispatch('keydown', { key: 'ArrowUp', target: grip(2), preventDefault() {} });
+  assert.deepEqual(editorRows(editorOf(page).body).slice(0, 3), ['Watch bar', 'Daily summary · 3 days', 'Clock']);
+  assert.deepEqual([page.S.viewDaily0, page.S.viewTop0], ['0', 'none']);
+  page.docDispatch('keydown', { key: 'ArrowUp', target: grip(1), preventDefault() {} });
+  assert.equal(editorRows(editorOf(page).body)[0], 'Watch bar', 'never over the Watch bar');
+  for (let j = 1; j < 4; j++) {
+    page.docDispatch('keydown', { key: 'ArrowDown', target: grip(j), preventDefault() {} });
+  }
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Forecast graph · Fill',
+    'Daily summary · 3 days']);
+  assert.equal(page.S.viewDaily0, '3', 'under the graph');
+  assert.equal(cardRows(page.scroll.innerHTML)[0][1], 'Clock · Forecast bar · Forecast graph · Daily summary');
+  // The graph's ✕ leaves it.
+  page.tapEditor({ se: 'rm', j: 3 });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 3 days']);
+  assert.equal(page.S.viewDaily0, '2');
+  // Beside the calendar: over it or under it.
+  page.tapEditor({ se: 'add', k: 'cal' });
+  page.docDispatch('keydown', { key: 'ArrowUp', target: grip(4), preventDefault() {} });
+  page.docDispatch('keydown', { key: 'ArrowUp', target: grip(3), preventDefault() {} });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Daily summary · 3 days', 'Clock',
+    'Forecast bar']);
+  page.docDispatch('keydown', { key: 'ArrowUp', target: grip(2), preventDefault() {} });
+  assert.deepEqual(editorRows(editorOf(page).body).slice(0, 3), ['Watch bar', 'Daily summary · 3 days', 'Calendar · 2 rows']);
+  assert.deepEqual([page.S.viewDaily0, page.S.viewTop0], ['0', 'cal'], 'the calendar stays');
+  // Its own ✕ takes it off.
+  page.tapEditor({ se: 'rm', j: 1 });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar']);
   assert.equal(page.S.viewDaily0, 'none');
-  // Without a forecast graph its chip puts it over the clock, and the graph's two places are off.
+});
+
+test('the editor with Bold values: 5 days count every high over its low, too tall beside the Forecast bar', () => {
+  const page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'rm', j: 1 });
   page.tapEditor({ se: 'add', k: 'daily' });
-  page.tapEditor({ se: 'size', j: 1 });
-  assert.deepEqual(sheetOptions(page), ['Over the clock ✓', 'Over the graph (off: ' + SP.NO_FORECAST + ')',
-    'Under the graph (off: ' + SP.NO_FORECAST + ')']);
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 3 days',
+    'Forecast graph · Fill'], 'the 5 days\' 72 px don\'t fit under the clock\'s Forecast bar');
+  page.tapEditor({ se: 'size', j: 3 });
+  assert.deepEqual(sheetOptions(page), ['5 days (off: Too tall for the watch)', '3 days ✓']);
+  page.pickOption('screenRowSize', '5');
+  assert.equal(page.S.viewDailyDays0, '3', 'a greyed-out count is never taken');
 });
 
 test('the editor elsewhere offers no Daily summary', () => {

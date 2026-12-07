@@ -346,8 +346,8 @@ function buildClayPayload(settings, watchInfo, now, isHoliday) {
     // which emery's 1024 B inbox has room for and an aplite's 536 B has not.
     Object.assign(payload, graphStyleWire.buildStyleTuples(settings, watchInfo));
 
-    // Daily summary's days and Weather icons (ADR 0015), 0 while no screen shows it. Known emery
-    // only, like the records: no other watch draws it.
+    // Daily summary's place and days on each screen and Weather icons (ADR 0015), 0 while no screen
+    // shows it. Known emery only, like the records: no other watch draws it.
     if (env.graphStyles) { payload.CLAY_DAILY_SUMMARY = dailySummary.clayWord(settings, env); }
 
     return payload;

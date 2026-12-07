@@ -26,7 +26,7 @@ const NOW = new Date((START + 600) * 1000);
 const SCREEN = { layoutPreset: 'custom', viewCount: '1', viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1',
   secondaryLine: 'precip_prob', thirdLine: 'off', fourthLine: 'off', fifthLine: 'off', barSource: 'rain',
   healthMode: 'off', temperatureUnits: 'c' };
-const DAYS = Object.assign({}, SCREEN, { forecastHours: '120', viewDaily0: 'under' });
+const DAYS = Object.assign({}, SCREEN, { forecastHours: '120', viewDaily0: '0' });
 
 /**
  * The raw payload of a fetch with the days, 123 hours from START.
@@ -91,13 +91,13 @@ test('the render signature moves with the days graph and Daily summary, not with
   assert.notEqual(sig(Object.assign({}, SCREEN, { forecastHours: '120' })), sig(SCREEN));
   assert.notEqual(sig(Object.assign({}, SCREEN, { forecastHours: '120' })),
     sig(Object.assign({}, SCREEN, { forecastHours: '72' })));
-  assert.notEqual(sig(Object.assign({}, SCREEN, { viewDaily0: 'over' })), sig(SCREEN));
-  assert.notEqual(sig(Object.assign({}, SCREEN, { viewDaily0: 'over', dailySummaryDays: '3' })),
-    sig(Object.assign({}, SCREEN, { viewDaily0: 'over' })));
-  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: 'over', dailySummaryIcons: false })),
-    sig(Object.assign({}, SCREEN, { viewDaily0: 'over' })), 'the icons are Clay-only');
-  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: 'over' })),
-    sig(Object.assign({}, SCREEN, { viewDaily0: 'under' })), 'so is the place');
-  assert.equal(renderSignature(Object.assign({}, SCREEN, { viewDaily0: 'over' }), { platform: 'basalt' }),
+  assert.notEqual(sig(Object.assign({}, SCREEN, { viewDaily0: '2' })), sig(SCREEN));
+  assert.notEqual(sig(Object.assign({}, SCREEN, { viewDaily0: '2', viewDailyDays0: '3' })),
+    sig(Object.assign({}, SCREEN, { viewDaily0: '2' })));
+  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: '2', dailySummaryIcons: false })),
+    sig(Object.assign({}, SCREEN, { viewDaily0: '2' })), 'the icons are Clay-only');
+  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: '2' })),
+    sig(Object.assign({}, SCREEN, { viewDaily0: '0' })), 'so is the place');
+  assert.equal(renderSignature(Object.assign({}, SCREEN, { viewDaily0: '2' }), { platform: 'basalt' }),
     renderSignature(SCREEN, { platform: 'basalt' }), 'off emery: nothing');
 });

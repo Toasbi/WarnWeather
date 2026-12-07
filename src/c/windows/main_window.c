@@ -148,6 +148,15 @@ static uint8_t config_bar_sources(void) {
 static ViewSpec unpack_slot_spec(uint8_t slot) {
     ViewSpec spec = view_spec_unpack(config_get()->view_spec2[slot]);
     view_spec_apply_ext(&spec, config_get()->view_ext[slot]);
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: Daily summary's place and days on this screen (CLAY_DAILY_SUMMARY, daily_summary.h
+    // THE SETTING), fixed on the configured view before the folds below drop a band, at the
+    // height the settings page counted (each high over its low at 5 days with Bold values).
+    const uint16_t daily = config_get()->daily_summary;
+    view_spec_place_daily(&spec, daily_wire_place(daily, slot),
+                          daily_summary_counted_look(daily_wire_look(daily, slot),
+                                                     persist_get_forecast_numbers_bold()));
+#endif
     return view_spec_resolve(spec, main_window_radar_has_data(), health_renderable());
 }
 #else
@@ -191,30 +200,17 @@ static uint8_t next_view_index(uint8_t from) {
 #endif
 
 #if defined(PBL_PLATFORM_EMERY)
-// emery: Daily summary's seat (docs/adr/0015) for the view `spec`, laid out as L, whose forecast
-// graph's band is `fc`, beside a days graph of `graph_days` days (0 for none): over the clock in
-// the top band's seat (the screen's width), or over or under the graph in the rows the graph's
-// band gives it (daily_summary_split), or none. Returns the forecast graph's frame, less those
-// rows; right under the piece, a days graph of its columns keeps its ticks alone.
-static GRect daily_summary_seat(const ViewSpec *spec, const MainLayout *L, GRect fc,
-                                int graph_days, int w) {
-    bool weekdays = true;
-    if (spec->daily == DAILY_PLACE_CLOCK) {
-        daily_summary_layer_place(GRect(0, L->top.origin.y, w, L->top.size.h), spec->daily,
-                                  spec->daily_look, graph_days, 0);
-    } else if (spec->daily != DAILY_PLACE_NONE) {
-        const DailySplit s = daily_summary_split(spec->daily, spec->daily_look, fc.size.h,
-                                                 graph_days == daily_look_days(spec->daily_look));
-        daily_summary_layer_place(GRect(0, fc.origin.y + s.sum_y, w, s.sum_h), spec->daily, s.look,
-                                  graph_days, s.lead);
-        fc.origin.y += s.graph_y;
-        fc.size.h = s.graph_h;
-        weekdays = !s.ticks_only;
-    } else {
-        daily_summary_layer_place(GRectZero, DAILY_PLACE_NONE, 0, 0, 0);
-    }
-    forecast_layer_set_weekdays(weekdays);
-    return fc;
+// emery: Daily summary's band (docs/adr/0015) as the layout L of `spec` seats it, meeting the
+// view's forecast graph as `join` says, beside a graph of `graph_days` days (0 for an hourly one
+// or none it joins: it stands in its own columns). Right over a days graph of its days, the graph
+// keeps its ticks alone under its zero row.
+static void daily_summary_seat(const ViewSpec *spec, const MainLayout *L, uint8_t join,
+                               int graph_days, int w) {
+    const bool shown = spec->daily != 0 && L->daily.size.h > 0;
+    daily_summary_layer_place(GRect(0, L->daily.origin.y, w, L->daily.size.h), shown,
+                              spec->daily_look, join, graph_days);
+    forecast_layer_set_weekdays(
+        !(shown && daily_summary_ticks_only(spec->daily_look, join, graph_days)));
 }
 #endif
 
@@ -228,14 +224,14 @@ static void render_active_view(void) {
     ViewSpec spec = current_view_spec();
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the view's graph style first (the view word's ext bits 9-10; graph_style.h): Daily
-    // summary takes its days graph's columns. Then the look the summary's days fit in, which
-    // over the clock is its height in the layout (docs/adr/0015).
+    // summary right over or under a days graph takes its columns. Then the look the summary's days
+    // fit in, which is its band's height in the layout (docs/adr/0015).
     forecast_layer_set_style(view_ext_graph_style(config_get()->view_ext[s_view_index]));
-    const int graph_days = layout_visibility(&spec).forecast ? forecast_layer_days() : 0;
-    if (spec.daily != DAILY_PLACE_NONE) {
-        const uint8_t setting = config_get()->daily_summary;
+    const uint8_t daily_join = layout_daily_join(&spec);
+    const int graph_days = daily_join != DAILY_JOIN_NONE ? forecast_layer_days() : 0;
+    if (spec.daily) {
         spec.daily_look = daily_summary_layer_fit(
-            daily_summary_base_look(setting, spec.daily, graph_days == daily_look_days(setting)),
+            daily_summary_base_look(spec.daily_look, daily_join, graph_days),
             graph_days, bounds.size.w);
     }
 #endif
@@ -265,6 +261,19 @@ static void render_active_view(void) {
                         : layout_compute_spec(bounds, &spec, metrics);
 #else
     MainLayout L = layout_compute_spec(bounds, &spec, metrics);
+#endif
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: beside a forecast graph the 17 px icons would leave too few lines, Daily summary
+    // takes the 15 px ones (daily_summary_plot_look), and the stack is laid out again with them.
+    if (L.daily.size.h > 0 && daily_join != DAILY_JOIN_NONE) {
+        const uint8_t look = daily_summary_plot_look(
+            spec.daily_look, layout_forecast_frame(&spec, &L).size.h,
+            daily_summary_ticks_only(spec.daily_look, daily_join, graph_days));
+        if (look != spec.daily_look) {
+            spec.daily_look = look;
+            L = layout_compute_spec(bounds, &spec, metrics);
+        }
+    }
 #endif
     // Tier push: per-view layout facts flow one way, view spec -> window -> owner ->
     // layer/row state. Layers never read tier facts from config (see CONTEXT.md
@@ -299,9 +308,9 @@ static void render_active_view(void) {
     // call measured +16 B of image there.)
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the forecast layer sits in a clip of its own (forecast_layer.c), framed with it,
-    // and draws the view's graph style (set above), less Daily summary's rows over or under it.
-    forecast_layer_set_frame(daily_summary_seat(&spec, &L, layout_forecast_frame(&spec, &L),
-                                                graph_days, bounds.size.w));
+    // and draws the view's graph style (set above); Daily summary takes its own band.
+    forecast_layer_set_frame(layout_forecast_frame(&spec, &L));
+    daily_summary_seat(&spec, &L, daily_join, graph_days, bounds.size.w);
 #else
     layer_set_frame(forecast_layer_get_root(), layout_forecast_frame(&spec, &L));
 #endif
@@ -525,8 +534,7 @@ static void main_window_load(Window *window) {
 
     forecast_layer_create(window_layer, L.bottom);
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: Daily summary, placed by every render (render_active_view): over the graph it
-    // shares, and over the clock in the top band's seat.
+    // emery: Daily summary, framed on its band by every render (render_active_view).
     daily_summary_layer_create(window_layer);
 #endif
 #if defined(PBL_HEALTH)
@@ -843,9 +851,9 @@ void main_window_bars_changed(void) {
 
 #if defined(PBL_PLATFORM_EMERY)
 void main_window_daily_changed(void) {
-    // emery: the look follows the days' texts (over the clock it is the band's height, over or
-    // under the graph its share of the band), so a view that shows the summary lays out again.
-    if (current_view_spec().daily != DAILY_PLACE_NONE) { render_active_view(); }
+    // emery: the look follows the days' texts and is the band's height, so a view that shows
+    // the summary lays out again.
+    if (current_view_spec().daily != 0) { render_active_view(); }
     daily_summary_layer_refresh();
 }
 #endif

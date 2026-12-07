@@ -4,8 +4,9 @@
 // only, in the weather category 'daily', while a screen shows Daily summary.
 //
 // THE TUPLE:
-//   [0]      n, the days, 1 to 5: Daily summary's days (3 or 5), fewer where the forecast stops
-//            first (the days from today up to the first one without a high and low)
+//   [0]      n, the days, 1 to 5: the most days a screen's Daily summary draws (3 or 5; each
+//            screen draws its own first 3 or 5), fewer where the forecast stops first (the days
+//            from today up to the first one without a high and low)
 //   [1..4]   the first day's local midnight, uint32 LE epoch seconds
 //   [5..]    3 bytes a day: the condition (status_line.h STATUS_ICON_COND_SUN..COND_WIND minus
 //            STATUS_ICON_COND_SUN, 0..13, its day glyph; a day without one draws the cloud), the
@@ -55,8 +56,8 @@ function tempByte(f, celsius) {
 function build(days, settings, watchInfo) {
     var env = platforms.computeEnv(watchInfo);
     if (!env.graphStyles) { return null; }
-    if (!settings || !dailySummary.shown(settings, env) || !Array.isArray(days)) { return []; }
-    var want = dailySummary.days(settings);
+    var want = settings ? dailySummary.days(settings, env) : 0;
+    if (!want || !Array.isArray(days)) { return []; }
     // The unit the watch prints the graph's numbers in (clay-payload.js CLAY_CELSIUS): °F unless 'c'.
     var celsius = settings.temperatureUnits === 'c';
     var body = [];

@@ -16,13 +16,16 @@
 //                                    daily_summary_fits, daily_summary_fit
 //   T <start - today> <n> = <past>                            daily_summary_past
 //   K <i> <start - origin> = <column>                         daily_summary_column
-//   B <wire> <place> <joined> = <look>                        daily_summary_base_look
-//   S <place> <look> <band_h> <joined> = <sum_y> <sum_h> <lead> <graph_y> <graph_h> <look> <ticks>
-//                                    daily_summary_split
-// and a last line `END <l> <c> <x> <f> <t> <k> <b> <s>`, the cases' counts, so a shrunken loop
-// fails.
+//   W <wire> <screen> = <place> <look>                        daily_wire_place, daily_wire_look
+//   B <set> <join> <graph_days> = <look> <ticks_only>  daily_summary_base_look, _ticks_only
+//   P <look> <graph_h> <ticks_only> = <look>                  daily_summary_plot_look
+//   S <days> <icons> <bold> = <look>  daily_summary_counted_look of a screen's setting, the look
+//                                     the settings page's fit check counts (view-cycle.js
+//                                     dailyLookOf)
+// and a last line `END <l> <c> <x> <f> <t> <k> <w> <b> <p> <s>`, the cases' counts, so a shrunken
+// loop fails.
 
-static int s_l, s_c, s_x, s_f, s_t, s_k, s_b, s_s;
+static int s_l, s_c, s_x, s_f, s_t, s_k, s_w, s_b, s_p, s_s;
 static uint32_t s_seed = 12345;
 
 // A width the watch could measure: 0 to `max` px, from a fixed sequence.
@@ -43,13 +46,14 @@ static DailyWidths widths(void) {
 }
 
 int main(void) {
-    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
-           DAILY_LOOK_DAYS, DAILY_LOOK_ICONS, DAILY_LOOK_WIRE, DAILY_LOOK_SMALL, DAILY_LOOK_STACKED,
-           DAILY_LOOK_NO_WD, DAILY_PLACE_NONE, DAILY_PLACE_CLOCK, DAILY_PLACE_OVER, DAILY_PLACE_UNDER,
-           DAILY_PLACE_SHIFT, DAILY_FONT_H, DAILY_PAD, DAILY_GAP, DAILY_ICON_GAP, DAILY_ICON_PX,
-           DAILY_ICON_SMALL_PX, DAILY_FIT_PAD, DAILY_GRAPH_GAP, DAILY_GRAPH_FOOT, DAILY_GRAPH_TICKS,
-           DAILY_PLOT_MIN, DAILY_SUMMARY_DAY_S, DAILY_SUMMARY_NOON_S, status_cap_h(DAILY_FONT_H),
-           status_ink_top(DAILY_FONT_H));
+    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d"
+           " %d %d\n",
+           DAILY_LOOK_DAYS, DAILY_LOOK_ICONS, DAILY_LOOK_SET, DAILY_LOOK_SMALL, DAILY_LOOK_STACKED,
+           DAILY_LOOK_NO_WD, DAILY_WIRE_BITS, DAILY_WIRE_PLACE, DAILY_WIRE_3DAYS, DAILY_WIRE_ICONS,
+           DAILY_WIRE_MASK, DAILY_JOIN_NONE, DAILY_JOIN_OVER, DAILY_JOIN_UNDER, DAILY_FONT_H,
+           DAILY_PAD, DAILY_GAP, DAILY_ICON_GAP, DAILY_ICON_PX, DAILY_ICON_SMALL_PX, DAILY_FIT_PAD,
+           DAILY_GRAPH_GAP, DAILY_GRAPH_FOOT, DAILY_GRAPH_TICKS, DAILY_PLOT_MIN, DAILY_SUMMARY_DAY_S,
+           DAILY_SUMMARY_NOON_S, status_cap_h(DAILY_FONT_H), status_ink_top(DAILY_FONT_H));
     // Every look a byte's low seven bits name.
     for (int look = 0; look < 128; ++look) {
         const DailyRows r = daily_summary_rows((uint8_t) look);
@@ -114,27 +118,42 @@ int main(void) {
             ++s_k;
         }
     }
-    for (int wire = 0; wire < 256; ++wire) {
-        for (int place = 0; place <= 3; ++place) {
-            for (int joined = 0; joined <= 1; ++joined) {
-                printf("B %d %d %d = %d\n", wire, place, joined,
-                       daily_summary_base_look((uint8_t) wire, (uint8_t) place, joined));
+    // Every screen's 4 bits beside Weather icons and the bits above them.
+    for (int wire = 0; wire < 0x10000; wire += 7) {
+        for (int screen = 0; screen < 3; ++screen) {
+            printf("W %d %d = %d %d\n", wire, screen, daily_wire_place((uint16_t) wire, screen),
+                   daily_wire_look((uint16_t) wire, screen));
+            ++s_w;
+        }
+    }
+    for (int set = 0; set < 128; ++set) {
+        for (int join = DAILY_JOIN_NONE; join <= DAILY_JOIN_UNDER; ++join) {
+            for (int g = 0; g <= 6; ++g) {
+                const uint8_t base = daily_summary_base_look((uint8_t) set, (uint8_t) join, g);
+                printf("B %d %d %d = %d %d\n", set, join, g, base,
+                       daily_summary_ticks_only((uint8_t) set, (uint8_t) join, g) ? 1 : 0);
                 ++s_b;
             }
         }
     }
-    for (int place = DAILY_PLACE_OVER; place <= DAILY_PLACE_UNDER; ++place) {
-        for (int look = 0; look < 128; ++look) {
-            for (int band_h = 0; band_h <= 230; band_h += 3) {
-                for (int joined = 0; joined <= 1; ++joined) {
-                    const DailySplit s = daily_summary_split((uint8_t) place, (uint8_t) look, band_h, joined);
-                    printf("S %d %d %d %d = %d %d %d %d %d %d %d\n", place, look, band_h, joined, s.sum_y,
-                           s.sum_h, s.lead, s.graph_y, s.graph_h, s.look, s.ticks_only ? 1 : 0);
-                    ++s_s;
-                }
+    for (int look = 0; look < 128; ++look) {
+        for (int graph_h = 0; graph_h <= 230; ++graph_h) {
+            for (int ticks = 0; ticks <= 1; ++ticks) {
+                printf("P %d %d %d = %d\n", look, graph_h, ticks,
+                       daily_summary_plot_look((uint8_t) look, graph_h, ticks));
+                ++s_p;
             }
         }
     }
-    printf("END %d %d %d %d %d %d %d %d\n", s_l, s_c, s_x, s_f, s_t, s_k, s_b, s_s);
+    for (int days = 3; days <= 5; days += 2) {
+        for (int icons = 0; icons <= 1; ++icons) {
+            for (int bold = 0; bold <= 1; ++bold) {
+                const uint8_t set = (uint8_t)(days | (icons ? DAILY_LOOK_ICONS : 0));
+                printf("S %d %d %d = %d\n", days, icons, bold, daily_summary_counted_look(set, bold != 0));
+                ++s_s;
+            }
+        }
+    }
+    printf("END %d %d %d %d %d %d %d %d %d %d\n", s_l, s_c, s_x, s_f, s_t, s_k, s_w, s_b, s_p, s_s);
     return 0;
 }

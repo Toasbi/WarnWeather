@@ -2024,61 +2024,127 @@ static void extra_bars_ext_tests(void) {
     printf("extra_bars_ext OK\n");
 }
 
-// emery: Daily summary's place rides ext bits 13-14 (view-cycle.js packExt; docs/adr/0015).
-// Over the clock only in a view with no top area, whose seat it takes at its own height (a
-// stacked view: the walk sizes the seat); over or under the graph only with a forecast graph,
-// which shares its band (no engine change). Anywhere else it reads as none.
-static void daily_summary_ext_tests(void) {
-    const uint16_t daily_clock = (uint16_t)(DAILY_PLACE_CLOCK << DAILY_PLACE_SHIFT);
-    const uint16_t none_fc = pack(1, 0, BODY_FORECAST, STATUS_SRC_FORECAST, STATUS_SRC_NONE);
-    ViewSpec s = unpack_ext(none_fc, daily_clock);
-    expect("daily.clock", s.daily == DAILY_PLACE_CLOCK && s.stacked, true);
-    expect("daily.clock_keeps_tier", s.status_tier == view_spec_unpack(none_fc).status_tier, true);
-    s = unpack_ext(pack(2, 1, BODY_FORECAST, STATUS_SRC_FORECAST, STATUS_SRC_NONE), daily_clock);
-    expect("daily.clock_under_a_calendar_is_none", s.daily == DAILY_PLACE_NONE && !s.stacked, true);
-    s = unpack_ext(none_fc, (uint16_t)(DAILY_PLACE_OVER << DAILY_PLACE_SHIFT));
-    expect("daily.over_the_graph", s.daily == DAILY_PLACE_OVER && !s.stacked, true);
-    s = unpack_ext(pack(1, 0, BODY_HEALTH_GRAPH, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
-                   (uint16_t)(DAILY_PLACE_UNDER << DAILY_PLACE_SHIFT));
-    expect("daily.under_a_health_graph_is_none", s.daily == DAILY_PLACE_NONE, true);
-    s = unpack_ext(pack(1, 3, BODY_NONE, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
-                   (uint16_t)(DAILY_PLACE_UNDER << DAILY_PLACE_SHIFT));
-    expect("daily.under_a_forecast_top", s.daily == DAILY_PLACE_UNDER, true);
-    s = unpack_ext(pack(1, 3, BODY_NONE, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
-                   (uint16_t)((DAILY_PLACE_UNDER << DAILY_PLACE_SHIFT) | (1u << 6)));
-    expect("daily.under_a_health_top_is_none", s.daily == DAILY_PLACE_NONE, true);
-    s = unpack_ext(pack(1, 0, BODY_RADAR, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
-                   (uint16_t)(DAILY_PLACE_OVER << DAILY_PLACE_SHIFT));
-    expect("daily.over_the_radar_is_none", s.daily == DAILY_PLACE_NONE, true);
-    expect("daily.resolve_keeps",
-           view_spec_resolve(unpack_ext(none_fc, daily_clock), false, false).daily
-           == DAILY_PLACE_CLOCK, true);
-    ViewSpec peek = unpack_ext(none_fc, daily_clock);
-    layout_peek_spec(&peek);
-    expect("daily.not_in_the_peek", peek.daily == DAILY_PLACE_NONE, true);
+// emery: Daily summary is a band of the stack (docs/adr/0015): view_spec_place_daily fixes it before
+// a walk slot from CLAY_DAILY_SUMMARY's place (1 + how many bands stand above it); the engine
+// stacks it at its own height, seated as a calendar is, flush over a forecast graph and
+// DAILY_GRAPH_GAP rows under one (layout_daily_join).
+static ViewSpec daily_at(uint16_t wire, uint16_t ext, uint8_t place, uint8_t look) {
+    ViewSpec s = unpack_ext(wire, ext);
+    view_spec_place_daily(&s, place, look);
+    return s;
+}
 
-    // Over the clock: the calendar's seat on the strip's ink, its own height, then the clock.
+static void daily_summary_band_tests(void) {
+    const uint8_t look = 5 | DAILY_LOOK_ICONS;   // 55 rows
+    const int h = daily_summary_h(look);
+    const LayoutMetrics m = MET(FC_BAND_H, INK);
+    // No top area, the clock, the Forecast bar, the forecast graph: a NONE view walks T C A B.
+    const uint16_t none_fc = pack(1, 0, BODY_FORECAST, STATUS_SRC_FORECAST, STATUS_SRC_NONE);
+    ViewSpec s = daily_at(none_fc, 0, 1, look);
+    expect("daily.first", s.daily == 2 && s.stacked && s.order == 1 && s.daily_look == look, true);
+    // Beside it the rows take a 2-row calendar's tier: COMPACT, a clocked dual FULL; without it
+    // the view keeps its own.
+    expect("daily.compact_tier", s.status_tier == LAYOUT_TIER_COMPACT
+           && view_spec_unpack(none_fc).status_tier == LAYOUT_TIER_NONE, true);
+    expect("daily.dual_full_tier", daily_at(pack(1, 0, BODY_FORECAST, STATUS_SRC_FORECAST,
+                                                 STATUS_SRC_RADAR), 0, 1, look).status_tier
+           == LAYOUT_TIER_FULL, true);
+    expect("daily.none_keeps_tier", daily_at(none_fc, 0, 0, look).status_tier == LAYOUT_TIER_NONE,
+           true);
+    expect("daily.first_stands_alone", layout_daily_join(&s) == DAILY_JOIN_NONE, true);
+    s = daily_at(none_fc, 0, 2, look);
+    expect("daily.after_the_clock", s.daily == 3, true);
+    s = daily_at(none_fc, 0, 3, look);
+    expect("daily.over_the_graph", s.daily == 5 && layout_daily_join(&s) == DAILY_JOIN_OVER, true);
+    s = daily_at(none_fc, 0, 4, look);
+    expect("daily.under_the_graph", s.daily == 6 && layout_daily_join(&s) == DAILY_JOIN_UNDER, true);
+    s = daily_at(none_fc, 0, 6, look);
+    expect("daily.past_them_all", s.daily == 6, true);
+    s = daily_at(none_fc, 0, 0, look);
+    expect("daily.none", s.daily == 0 && !s.stacked && s.order == 0, true);
+    // A compact calendar keeps its legacy order (T A C B) as its order: after the calendar, before
+    // the Forecast bar.
+    s = daily_at(pack(2, 1, BODY_FORECAST, STATUS_SRC_FORECAST, STATUS_SRC_NONE), 0, 2, look);
+    expect("daily.compact_order", s.order == 0 && s.stacked && s.daily == 2, true);
+    // Beside a graph that is not the forecast: alone; a forecast top graph joins.
+    s = daily_at(pack(1, 0, BODY_HEALTH_GRAPH, STATUS_SRC_FORECAST, STATUS_SRC_NONE), 0, 4, look);
+    expect("daily.under_a_health_graph", layout_daily_join(&s) == DAILY_JOIN_NONE, true);
+    const uint16_t fc_top = pack(1, 3, BODY_NONE, STATUS_SRC_FORECAST, STATUS_SRC_NONE);
+    s = daily_at(fc_top, 0, 2, look);
+    expect("daily.under_a_forecast_top", s.daily == 2 && layout_daily_join(&s) == DAILY_JOIN_UNDER,
+           true);
+    s = daily_at(fc_top, ext_word(0, 0, 1, 0), 2, look);
+    expect("daily.under_a_health_top", layout_daily_join(&s) == DAILY_JOIN_NONE, true);
+    // The slot is fixed on the configured view: a radar graph folded to the forecast joins it, and
+    // a peek drops the band.
+    s = daily_at(pack(1, 0, BODY_RADAR, STATUS_SRC_FORECAST, STATUS_SRC_NONE), 0, 3, look);
+    expect("daily.over_the_radar", layout_daily_join(&s) == DAILY_JOIN_NONE, true);
+    ViewSpec r = view_spec_resolve(s, false, true);
+    expect("daily.over_the_folded_radar", r.daily == 5 && layout_daily_join(&r) == DAILY_JOIN_OVER,
+           true);
+    layout_peek_spec(&r);
+    expect("daily.not_in_the_peek", r.daily == 0 && layout_daily_join(&r) == DAILY_JOIN_NONE, true);
+
+    // First under the strip: the calendar's seat on the strip's ink, its own height, then the clock.
     ViewSpec cal = view_spec_unpack(pack_custom(pack(3, 1, BODY_FORECAST, STATUS_SRC_FORECAST,
                                                      STATUS_SRC_NONE), 0, 0, 1));
-    MainLayout Lc = layout_compute_spec(BOUNDS, &cal, MET(FC_BAND_H, INK));
-    s = unpack_ext(pack_custom(none_fc, 0, 0, 1), daily_clock);
-    s.daily_look = 5 | DAILY_LOOK_ICONS;
-    MainLayout L = layout_compute_spec(BOUNDS, &s, MET(FC_BAND_H, INK));
-    check("daily5.top", L.top, Lc.top.origin.x, Lc.top.origin.y, Lc.top.size.w, 49);
-    expect("daily5.clock_under", L.time.origin.y > L.top.origin.y + 49 - 20, true);
+    MainLayout Lc = layout_compute_spec(BOUNDS, &cal, m);
+    s = daily_at(none_fc, 0, 1, look);
+    MainLayout L = layout_compute_spec(BOUNDS, &s, m);
+    check("daily5.daily", L.daily, Lc.top.origin.x, Lc.top.origin.y, Lc.top.size.w, h);
+    expect("daily5.height", h == 55, true);
+    expect("daily5.clock_under", L.time.origin.y > L.daily.origin.y + h - 20, true);
     expect("daily5.graph_fills", L.bottom.origin.y + L.bottom.size.h == 224, true);
-    s.daily_look = 5;
-    MainLayout L29 = layout_compute_spec(BOUNDS, &s, MET(FC_BAND_H, INK));
-    check("daily5_no_icons.top", L29.top, Lc.top.origin.x, Lc.top.origin.y, Lc.top.size.w, 29);
-    expect("daily5_no_icons.graph_taller", L29.bottom.size.h == L.bottom.size.h + 20, true);
+    s = daily_at(none_fc, 0, 1, 5);
+    MainLayout L35 = layout_compute_spec(BOUNDS, &s, m);
+    expect("daily5_no_icons.height", L35.daily.size.h == 35, true);
+    expect("daily5_no_icons.graph_taller", L35.bottom.size.h == L.bottom.size.h + 20, true);
     // The clock's ink centres between the summary's ink (DAILY_PAD in from its edges) and the
     // row under it, the gaps within a row of each other.
     const int clock_ink_top = L.time.origin.y + L.time.size.h / 2 + INK.centre_off - INK.ink_h / 2;
-    const int above = clock_ink_top - (L.top.origin.y + 49 - DAILY_PAD);
+    const int above = clock_ink_top - (L.daily.origin.y + h - DAILY_PAD);
     const int below = status_band_ink_top(L.status.origin.y, L.status.size.h, 24)
                       - (clock_ink_top + INK.ink_h);
     expect("daily5.clock_centred", above - below >= -1 && above - below <= 1, true);
-    printf("daily_summary_ext OK\n");
+
+    // Right over the filling forecast graph: flush on it.
+    s = daily_at(none_fc, 0, 3, look);
+    L = layout_compute_spec(BOUNDS, &s, m);
+    expect("daily_over.flush", L.daily.origin.y + L.daily.size.h == L.bottom.origin.y
+           && L.daily.size.h == h && L.daily.origin.y >= L.status.origin.y + L.status.size.h, true);
+    expect("daily_over.graph_fills", L.bottom.origin.y + L.bottom.size.h == 224, true);
+    // The clock, the Forecast bar, 5 days with icons and the forecast graph: the graph keeps its
+    // 3-row floor (the Forecast bar at the compact tier's row).
+    expect("daily_over.graph_floor", L.bottom.size.h >= 3 * 20, true);
+    // Right under it: the graph leaves it its rows, DAILY_GRAPH_GAP of them first.
+    s = daily_at(none_fc, 0, 4, look | DAILY_LOOK_NO_WD);
+    L = layout_compute_spec(BOUNDS, &s, m);
+    expect("daily_under.flush", L.bottom.origin.y + L.bottom.size.h == L.daily.origin.y
+           && L.daily.size.h == 38 + DAILY_GRAPH_GAP && L.daily.origin.y + L.daily.size.h == 224,
+           true);
+    // Under the health graph: a calendar's clearance between.
+    s = daily_at(pack(1, 0, BODY_HEALTH_GRAPH, STATUS_SRC_FORECAST, STATUS_SRC_NONE), 0, 4, look);
+    L = layout_compute_spec(BOUNDS, &s, m);
+    expect("daily_alone.clearance", L.daily.origin.y == L.bottom.origin.y + L.bottom.size.h
+           + STATUS_FORECAST_CLEARANCE && L.daily.size.h == h, true);
+    // Right under a forecast top graph: flush under its band, the next band after it.
+    s = daily_at(pack_custom(fc_top, 0, 0, 1), 0, 2, look);
+    L = layout_compute_spec(BOUNDS, &s, m);
+    expect("daily_under_top.flush", L.top.origin.y + L.top.size.h == L.daily.origin.y
+           && L.daily.size.h == h + DAILY_GRAPH_GAP
+           && L.time.origin.y + L.time.size.h > L.daily.origin.y + L.daily.size.h, true);
+    // Between two status bars, clear of both.
+    const uint16_t two = pack(1, 0, BODY_FORECAST, STATUS_SRC_FORECAST, STATUS_SRC_RADAR);
+    s = daily_at(two, 0, 3, look);
+    L = layout_compute_spec(BOUNDS, &s, m);
+    expect("daily_bars.between", L.daily.origin.y >= L.status.origin.y + L.status.size.h
+           && L.status_lower.origin.y >= L.daily.origin.y + L.daily.size.h
+           && L.bottom.origin.y + L.bottom.size.h == 224, true);
+    // A view without it parks a band of no rows.
+    s = unpack_ext(none_fc, 0);
+    L = layout_compute_spec(BOUNDS, &s, m);
+    expect("daily_none.no_rows", L.daily.size.h == 0, true);
+    printf("daily_summary_band OK\n");
 }
 #endif
 
@@ -3928,7 +3994,7 @@ int main(int argc, char **argv) {
 #ifdef PBL_PLATFORM_EMERY
     if (!s_dump) graph_style_ext_tests();
     if (!s_dump) extra_bars_ext_tests();
-    if (!s_dump) daily_summary_ext_tests();
+    if (!s_dump) daily_summary_band_tests();
 #endif
     if (!s_dump) test_resolve_no_health_no_radar();
     if (!s_dump) viewspec_tests();

@@ -12,7 +12,7 @@ const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalo
 const condition = require('../../../src/pkjs/weather/domain/condition.js');
 
 const EMERY = { platform: 'emery' };
-const SCREEN = { layoutPreset: 'custom', viewCount: '1', viewTop0: 'cal', viewBody0: 'forecast', viewDaily0: 'under' };
+const SCREEN = { layoutPreset: 'custom', viewCount: '1', viewTop0: 'cal', viewBody0: 'forecast', viewDaily0: '0' };
 const MIDNIGHT = new Date(2026, 11, 7).getTime() / 1000;
 const day = (d, high, low, cond) => ({ start: MIDNIGHT + d * 86400, high, low, condition: cond });
 const DAYS = [day(0, 50, 32, 'clear'), day(1, 41, 23, 'snow'), day(2, -4, -20, 'thunder'),
@@ -32,7 +32,7 @@ test('5 days in °C: the header, then condition, high and low a day', () => {
 });
 
 test('°F as it is; 3 days; a day without a pair ends the days', () => {
-  const f = wire.build(DAYS, Object.assign({}, SCREEN, { temperatureUnits: 'f', dailySummaryDays: '3' }), EMERY);
+  const f = wire.build(DAYS, Object.assign({}, SCREEN, { temperatureUnits: 'f', viewDailyDays0: '3' }), EMERY);
   assert.equal(f[0], 3);
   assert.equal(f.length, 5 + 9);
   assert.deepEqual([f[6], f[7]], [50, 32]);

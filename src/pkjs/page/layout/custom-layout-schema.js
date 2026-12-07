@@ -37,9 +37,11 @@ function customViewItems(i) {
         {type: 'hidden', messageKey: 'viewAlign' + i, defaultValue: 'clock'},
         // The forecast graph's graph style: '1'|'2'|'3' (Pebble Time 2; graph-styles.js).
         {type: 'hidden', messageKey: 'viewStyle' + i, defaultValue: '1'},
-        // Daily summary's place (Pebble Time 2; layout/domain/daily-summary.js): 'none', 'clock'
-        // (over the clock, in the top area's seat), 'over' or 'under' (the forecast graph).
+        // Daily summary (Pebble Time 2; layout/domain/daily-summary.js): how many of the screen's
+        // rows stand above it, the Watch bar aside ('0' to '5', 'none' without it), and its days
+        // ('3' | '5').
         {type: 'hidden', messageKey: 'viewDaily' + i, defaultValue: 'none'},
+        {type: 'hidden', messageKey: 'viewDailyDays' + i, defaultValue: '5'},
         // The screen's name ('' = its place's: Default, Flick 1, Flick 2). The page's own:
         // never compiled, never sent to the watch, never in telemetry (screens.js nameOf).
         {type: 'hidden', messageKey: 'viewName' + i, defaultValue: ''}

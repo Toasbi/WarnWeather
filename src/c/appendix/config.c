@@ -4,6 +4,7 @@
 #include "math.h"
 #include "memory_log.h"
 #include "theme.h"
+#include "daily_summary.h"   // emery: DAILY_WIRE_ICONS
 #include "c/services/watch_services.h"
 
 static Config *s_config;
@@ -79,9 +80,9 @@ static Config config_defaults(void) {
         // emery: the forecast's left axis as it always was (config.h GRAPH_OPT_*), until the
         // phone sends the graph-options word. Guarded because the field itself is.
         .forecast_axis = 0,
-        // emery: Daily summary's own default (5 days, Weather icons on), until the phone sends
-        // CLAY_DAILY_SUMMARY; no screen shows it until then anyway.
-        .daily_summary = 5 | 0x08,
+        // emery: Daily summary on no screen, Weather icons on (daily_summary.h THE SETTING),
+        // until the phone sends CLAY_DAILY_SUMMARY.
+        .daily_summary = DAILY_WIRE_ICONS,
 #endif
     };
 }

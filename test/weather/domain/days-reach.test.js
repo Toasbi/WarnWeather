@@ -50,7 +50,7 @@ test('a shown days graph makes the records ride, the first style alone included'
 
 test('the fetch asks for the days while a screen shows a days graph or Daily summary, on a known emery', () => {
   const days = Object.assign({}, SCREENS, { forecastHours: '72' });
-  const summary = Object.assign({}, SCREENS, { viewDaily0: 'under' });
+  const summary = Object.assign({}, SCREENS, { viewDaily0: '0' });
   assert.equal(fetchOptions.build(days, EMERY).days, true);
   assert.equal(fetchOptions.build(summary, EMERY).days, true);
   assert.equal(fetchOptions.build(SCREENS, EMERY).days, false);

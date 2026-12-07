@@ -330,7 +330,8 @@ function daysSignature(settings, watchInfo) {
     var out = [];
     var want = daysSeries.wanted(settings, watchInfo);
     if (want) { out.push('days', want.days, want.mask); }
-    if (dailySummary.shown(settings, platformLib.computeEnv(watchInfo))) { out.push('daily', dailySummary.days(settings)); }
+    var daily = dailySummary.days(settings, platformLib.computeEnv(watchInfo));
+    if (daily) { out.push('daily', daily); }
     return out.join(' ');
 }
 

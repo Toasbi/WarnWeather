@@ -108,12 +108,12 @@ var TIPS = [
         title: 'Daily summary on your screens',
         // Daily summary (docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md), the Pebble Time
         // 2's alone: a screen's editor (screens-page.js), opened by a tap on the screen, adds it by
-        // its Daily summary chip (screens.js KINDS) and sets where it stands with its row's Place
-        // (over the clock, over or under the graph); the Watchface tab's Daily summary card sets its
-        // Days and Weather icons (schema.js). Show me opens the Watchface tab.
+        // its Daily summary chip (screens.js KINDS), moves its row by its ≡ like any other row, and
+        // sets its days with the row's Days picker, which shows 5 days until 3 are picked
+        // (screens.js DAILY_DAYS). Show me opens the Watchface tab.
         html: 'Your screens can show each day\'s weather and its high and low. On the Watchface tab, tap a ' +
-            'screen, tap Daily summary, and select Over the clock, Over the graph, or Under the graph. Select ' +
-            '3 days or 5 days on the Daily summary card.',
+            'screen and tap Daily summary. To move it, drag\u00a0≡, and to show fewer days, tap 5 days and ' +
+            'select 3 days.',
         open: { tab: 'watchface' },
         when: dailySummaryOffered
     },
