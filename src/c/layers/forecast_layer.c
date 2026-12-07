@@ -683,8 +683,9 @@ static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempG
     return set.n;
 }
 
-// emery: the grid lines, under the curve and over the fill: a dotted line 1 px every 3 px from
-// the plot's left edge x0 + 1, a solid one its whole width, to x1 (exclusive), in light gray.
+// emery: the grid lines, over the fill and under the rain bars and the curve: a dotted line 1 px
+// every 3 px from the plot's left edge x0 + 1, a solid one its whole width, to x1 (exclusive), in
+// light gray.
 static __attribute__((noinline)) void grid_lines_draw(GContext *ctx, const TempGridLine *lines,
                                                       int n, int x0, int x1) {
     graphics_context_set_stroke_color(ctx, GColorLightGray);
@@ -1186,6 +1187,14 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         chart_layer(&cr, l);
         day_lines_draw(&cr, ds);
     }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines, over the fill and the night shading, under the rain bars, the
+    // metric lines and the curve (the owner, 7 Dec: "I want rain bars drawn over the grid lines,
+    // not behind it").
+    if (grid_n) {
+        grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
+    }
+#endif
     if (bars_on) {
         // "Bars from: Top" rides the bar palette (palette.h palette_from_top); the
         // scaled copy's stop 0 is negative too, and the renderer clamps it.
@@ -1225,12 +1234,6 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
                          LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
     }
 
-#if defined(PBL_PLATFORM_EMERY)
-    // emery: the grid lines, over the fill, the bars and the metric lines, under the curve.
-    if (grid_n) {
-        grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
-    }
-#endif
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a days graph's steps before now: the curve up to the step that holds now, in the
     // past colour and a size thinner (the approved days graph, ADR 0014), under the rest.

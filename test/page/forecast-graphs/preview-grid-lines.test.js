@@ -170,6 +170,23 @@ function curveRows(svg) {
   return [Math.min.apply(null, ys), Math.max.apply(null, ys)];
 }
 
+test('the grid lines stand over the fill and under the rain bars and the curve', () => {
+  const svg = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off' }, EMERY, WATCH);
+  const plain = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off', barSource: 'off' }, EMERY, WATCH);
+  const had = new Set(plain.match(/<rect [^>]*><\/rect>/g));
+  const bar = (svg.match(/<rect [^>]*><\/rect>/g) || []).find((r) => !had.has(r) && !/grid-line/.test(r));
+  assert.ok(bar, 'premise: the rain bars');
+  const firstLine = svg.indexOf('class="grid-line"'), lastLine = svg.lastIndexOf('class="grid-line"');
+  assert.ok(firstLine > 0, 'premise: the lines');
+  assert.ok(lastLine < svg.indexOf(bar), 'every line before the first bar');
+  const unfilled = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off', secondaryLineFill: false },
+    EMERY, WATCH);
+  const fill = svg.split('<').find((tag) => /^path /.test(tag) && unfilled.indexOf('<' + tag) === -1);
+  assert.ok(fill, 'premise: the fill');
+  assert.ok(svg.indexOf('<' + fill) < firstLine, 'the fill before the lines');
+  assert.ok(svg.indexOf('stroke-linecap="round"') > lastLine, 'the curve over them');
+});
+
 test('a solid line past the low or the high shows where the plot holds it', () => {
   // 0.6 .. 5 °C, the owner's 5-day graph: 5 shows, and 0 °C, past the low, with it.
   const svg = drawRange(0.6, 5, {});

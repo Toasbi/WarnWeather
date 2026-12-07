@@ -1279,9 +1279,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // pixels: the grid lines' numbers give way to them.
         var hiloInk = [];
         /**
-         * The grid lines, under the curve and over the fill (forecast_layer.c grid_lines_draw): a
-         * dotted one 1 px every 3 px from the plot's left edge + 1, a solid one its whole width,
-         * both light gray.
+         * The grid lines, over the fill and under the rain bars and the curve (forecast_layer.c
+         * grid_lines_draw): a dotted one 1 px every 3 px from the plot's left edge + 1, a solid
+         * one its whole width, both light gray.
          * @returns {string} SVG markup.
          */
         function drawGridLines() {
@@ -1562,6 +1562,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         e += nightTint;
         // The day line crosses the fill and its tint, behind the bars and lines.
         e += drawDayLine();
+        // The grid lines, over the fill and the night shading, under the rain bars, the metric
+        // lines and the curve (forecast_layer.c grid_lines_draw: the owner wants the rain bars
+        // over them).
+        e += drawGridLines();
         // Stripes: in their own band above the plot (top), over the night shading that
         // runs up through it — each cell that draws covers it — or in their own band
         // below the zero line (bottom) — forecast_layer.c's CHART_LAYER_STRIPE slots.
@@ -1593,8 +1597,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 e += seriesFor(LINES[li].metric, LINES[li].style, LINES[li].color);
             }
         }
-        // The grid lines, over the fill, the bars and the metric lines, under the curve.
-        e += drawGridLines();
         e += drawTempCurve();
         // On axis the watch clears the label strip after everything the plot drew
         // (forecast_layer.c draw_left_axis: the strip filled with the background down to the hour
