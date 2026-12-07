@@ -21,6 +21,7 @@
 // new local day and a small one (5 px) on every 6th clock hour between; none on step 0, the
 // plot's left edge. Under them each whole day's weekday, centred in its day.
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <time.h>
 #include "c/appendix/forecast_span.h"
@@ -108,6 +109,17 @@ static inline int forecast_days_mark(int i, int hour, bool new_day) {
  */
 static inline bool forecast_days_whole(int d, int pitch, int w) {
     return (d + 1) * forecast_days_day_w(pitch) <= w;
+}
+
+/**
+ * emery: the weekday of the day starting at `day_start` (a local midnight) into `out`, `n` bytes:
+ * strftime's %a of its noon, clear of a daylight-saving change at either end, in the app's
+ * locale as the date slot's month names are (date_format.h). The days graph's weekdays and Daily
+ * summary's (docs/adr/0015) name their days through it. False when it wrote nothing.
+ */
+static inline bool forecast_days_weekday(char *out, size_t n, time_t day_start) {
+    const time_t noon = day_start + 12 * 3600;
+    return strftime(out, n, "%a", localtime(&noon)) != 0;
 }
 
 /**

@@ -427,6 +427,11 @@ bool persist_set_graph_style(uint8_t k, const uint8_t *data, size_t len);
 // (days_series.c keeps the last one in RAM).
 int  persist_get_days_series(uint8_t *buffer, size_t cap);
 void persist_set_days_series(const uint8_t *data, size_t len);
+// emery: Daily summary's days (DAILY_SUMMARY_UINT8, layout in daily_summary.h), stored as sent;
+// absent while there are none (daily_summary.c keeps the last ones in RAM). The setter writes
+// only a change and says whether it wrote.
+int  persist_get_daily_summary(uint8_t *buffer, size_t cap);
+bool persist_set_daily_summary(const uint8_t *data, size_t len);
 #endif
 
 bool persist_set_forecast_start(time_t val);

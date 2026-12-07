@@ -19,6 +19,7 @@
 #include "status_line.h"
 #include "graph_style.h"
 #include "days_series.h"
+#include "daily_summary.h"
 // Unguarded on purpose: declarations only (nothing is emitted), and waf's dependency
 // scanner cannot see an include inside a -D guard (night_light.c). Only the
 // handler below is WW_ON_DEMAND-guarded.
@@ -64,6 +65,7 @@ typedef enum {
     BAD_OD_EXTRA,        // bytes
     BAD_COUNTDOWNS,      // bytes
     BAD_DAYS_SERIES,     // bytes, n, trend bits
+    BAD_DAILY_SUMMARY,   // bytes, n
 } BadTuple;
 
 // One log call and one format string for every skip below. noinline: aplite has only
@@ -603,6 +605,23 @@ static bool handle_days_series(DictionaryIterator *iterator, bool *forecast_dirt
     *forecast_dirty |= days_series_set(tuple->value->data, len);
     return true;
 }
+
+// emery: Daily summary's days (daily_summary.h; docs/adr/0015), in a weather category of its
+// own: the phone sends them only while a screen shows Daily summary and only when their bytes
+// change. An empty tuple clears them; a malformed one is refused whole, so the last good days
+// stay. Kept in RAM and in persist (daily_summary.c), written only when they changed.
+static bool handle_daily_summary(DictionaryIterator *iterator, bool *daily_dirty) {
+    Tuple *tuple = dict_find(iterator, MESSAGE_KEY_DAILY_SUMMARY_UINT8);
+    if (!tuple) { return false; }
+    const int len = (tuple->type == TUPLE_BYTE_ARRAY) ? (int) tuple->length : -1;
+    if (len != 0 && (len < 0 || !daily_summary_valid(tuple->value->data, len))) {
+        warn_bad(BAD_DAILY_SUMMARY, tuple->length,
+                 tuple->length > 0 ? tuple->value->data[0] : 0u, 0);
+        return true;
+    }
+    *daily_dirty |= daily_summary_set(tuple->value->data, len);
+    return true;
+}
 #endif
 
 #if defined(NIGHT_LIGHT_SUPPORTED)
@@ -715,6 +734,9 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
     bool radar_dirty = false;     // radar chart + top-view availability
     bool config_dirty = false;    // whole window (config feeds every layer)
     bool calendar_dirty = false;  // calendar holiday highlights only
+#if defined(PBL_PLATFORM_EMERY)
+    bool daily_dirty = false;     // emery: Daily summary (its look follows its days)
+#endif
 #if defined(NIGHT_LIGHT_SUPPORTED)
     bool night_light_dirty = false;  // backlight tint/window (RGB-backlight watches only)
 #endif
@@ -785,6 +807,8 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
     handled |= handle_graph_styles(iterator, &forecast_dirty);
     // emery: the days graph's series.
     handled |= handle_days_series(iterator, &forecast_dirty);
+    // emery: Daily summary's days.
+    handled |= handle_daily_summary(iterator, &daily_dirty);
 #endif
 #if defined(NIGHT_LIGHT_SUPPORTED)
     // Called for every inbound message like handle_line_style above, not behind a
@@ -860,6 +884,14 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
     if (forecast_dirty) {
         forecast_layer_refresh();
     }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: Daily summary lays out again for its days, and for the days graph whose columns it
+    // takes (its series or its style, which a graph style record brings); the config block
+    // above already laid every view out again.
+    if (!config_dirty && (daily_dirty || forecast_dirty)) {
+        main_window_daily_changed();
+    }
+#endif
     if (status_dirty) {
         // Every band row renders the same status slots (texts, levels, thresholds,
         // bold), so they all repaint on this checkpoint rather than waiting for the

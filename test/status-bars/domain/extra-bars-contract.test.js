@@ -63,7 +63,7 @@ test('PERSIST STATUS_LINE_5..7 and OD_EXTRA_CELLS are appended after SPARE_LINE_
   // Appended since, each on the slot after: the numbers are the on-flash slots.
   assert.deepEqual(names.slice(67),
     ['BATTERY_DAYS_MARK', 'COUNTDOWN_ENTRIES', 'ALERT_FLICK', 'FORECAST_NUMBERS_BOLD', 'DAYS_SERIES',
-      'DAYS_SERIES_TAIL'],
+      'DAYS_SERIES_TAIL', 'DAILY_SUMMARY'],
     'the slots appended after them, in order');
   // A bar 4 to 6's line id maps onto its own slot; the first four keep theirs.
   assert.match(persistC, /if \(line_id >= STATUS_LINE_BAR4\) \{ return STATUS_LINE_5 \+ \(line_id - STATUS_LINE_BAR4\); \}/);

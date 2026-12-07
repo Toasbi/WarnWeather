@@ -502,6 +502,12 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/forecast_numb
    src/c/appendix/persist.c src/c/appendix/persist_store.c \
    -o build/host/forecast_numbers_bold_persist_test_emery
 build/host/forecast_numbers_bold_persist_test_emery
+# Daily summary's days through a relaunch (emery, docs/adr/0015): slot 73, read back at the first
+# ask, change gating, and absent while there are none.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/daily_summary_persist_test.c \
+   src/c/appendix/daily_summary.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   -o build/host/daily_summary_persist_test
+build/host/daily_summary_persist_test
 # persist_store.c's RAM copy of the store (emery only): a key's second read costs no flash
 # call, absent keys too, and every write keeps the copy exact. Built again with an arena the
 # test fills, so the way back to the flash runs too.

@@ -9,6 +9,7 @@
 #include "theme.h"
 #include "countdown.h"   // COUNTDOWN_ENTRIES_MAX_BYTES
 #include "alert_flick.h"
+#include "daily_summary.h"   // emery: DAILY_SUMMARY_MAX_BYTES
 
 #define TREND_ENCODING_VERSION_CURRENT 2
 #define STATUS_LINE_ENCODING_VERSION_CURRENT 1
@@ -171,7 +172,11 @@ enum key {
     // bytes, then the rest (up to 298 B in all; a persist value holds 256). emery only,
     // listed everywhere (append-only).
     DAYS_SERIES,                  // 71 — the first <= 256 bytes, absent = no series
-    DAYS_SERIES_TAIL              // 72 — the bytes past 256, absent = none
+    DAYS_SERIES_TAIL,             // 72 — the bytes past 256, absent = none
+    // Appended: Daily summary's days (DAILY_SUMMARY_UINT8, layout in daily_summary.h;
+    // docs/adr/0015), stored as sent so the summary shows after a restart. emery only, listed
+    // everywhere (append-only).
+    DAILY_SUMMARY                 // 73 — <= DAILY_SUMMARY_MAX_BYTES, absent = none
 };
 
 // Setters report whether the stored value actually changed so callers can
@@ -710,6 +715,18 @@ void persist_set_days_series(const uint8_t *data, size_t len) {
     } else {
         delete_if_present(DAYS_SERIES_TAIL);
     }
+}
+
+// emery: Daily summary's days ride write_present_blob's compare buffer.
+_Static_assert(DAILY_SUMMARY_MAX_BYTES <= SIZED_COMPARE_BYTES,
+               "Daily summary must fit the sized blob compare buffer");
+
+int persist_get_daily_summary(uint8_t *buffer, size_t cap) {
+    return read_present_blob(DAILY_SUMMARY, buffer, cap);
+}
+
+bool persist_set_daily_summary(const uint8_t *data, size_t len) {
+    return write_present_blob(DAILY_SUMMARY, data, len);
 }
 #endif
 
