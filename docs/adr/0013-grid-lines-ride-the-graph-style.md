@@ -66,6 +66,11 @@ like `scripts/check-forecast-span-lockstep.js`.
   7 Dec, on a 5-day graph whose low rounded to 1 °C: "the 0 degree line is not showing.. Would
   be nice if at least that is showing"). Only on the plot's rows from its top + 2 to its zero
   row - 3.
+- Two lines at least (the owner, 7 Dec: "to make gridlines work, we probably have to show always
+  two? Otherwise it's hard to get a feel for it"): where the step shows fewer than two lines, it
+  halves to 2 and then 1 °C (5 and then 2 °F), the first that shows two, as long as its lines
+  stand 8 px apart. A curve too flat or a plot too short for two lines even then shows what it
+  can. A finer step's lines are dotted, but 0 and every 20 °C or 40 °F stay solid.
 - The lines follow the curve's temperature scale (`fit_temp_axis`) and stand under the curve and
   over the fill. A dotted line is 1 px every 3 px; a solid one runs whole. Both in light gray in
   this version; a Graph colors entry can come later.
