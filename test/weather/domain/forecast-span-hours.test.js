@@ -329,3 +329,19 @@ test('plotWidth: grid lines with their values size the strip as Larger graph fon
   assert.equal(forecastAxis.numbersLarge(axis), false);
   assert.equal(forecastAxis.numbersLarge({ largeGraphFont: true }), true);
 });
+
+test('axisDrawn: a days graph has no axis strip, so On axis draws On graph; every other graph as stored', () => {
+  const days = { forecastHours: '120', forecastAxisNumbers: 'axis', gridValues: 'auto' };
+  const drawn = spanHours.axisDrawn(days, EMERY);
+  assert.equal(forecastAxis.numbers(drawn), forecastAxis.GRAPH);
+  assert.equal(forecastAxis.gridValues(drawn), 'right', 'Grid line values\' Auto beside the high and low');
+  assert.equal(days.forecastAxisNumbers, 'axis', 'the stored settings untouched');
+  assert.equal(drawn.forecastHours, '120');
+  assert.equal(forecastAxis.numbers(spanHours.axisDrawn({ forecastHours: '120' }, EMERY)), forecastAxis.GRAPH,
+    'an absent pick reads On axis, so On graph too');
+  const off = { forecastHours: '72', forecastAxisNumbers: 'off' };
+  assert.equal(spanHours.axisDrawn(off, EMERY), off, 'Off stays Off');
+  const hourly = { forecastHours: '24', forecastAxisNumbers: 'axis' };
+  assert.equal(spanHours.axisDrawn(hourly, EMERY), hourly);
+  assert.equal(spanHours.axisDrawn(days, platform.computeEnv({ platform: 'basalt' })), days, 'off emery, an hourly graph');
+});

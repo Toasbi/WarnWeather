@@ -134,6 +134,26 @@
     }
 
     /**
+     * The settings a graph draws its high and low by: a days graph (storedDays) has no axis strip,
+     * so a stored On axis reads as On graph there (ADR 0014), as the phone packs it
+     * (graph-style-wire.js packRecord) and the watch reads it (forecast_layer.c forecast_axis_opts);
+     * Grid line values' Auto follows (forecast-axis.js gridValues: Right beside the high and low On
+     * graph). Any other graph's settings as they are.
+     * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
+     * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
+     * @returns {?Object} the settings, or a copy with the high and low On graph
+     */
+    function axisDrawn(settings, env) {
+        if (!storedDays(settings, env) || forecastAxis.numbers(settings) !== forecastAxis.AXIS) { return settings; }
+        var out = {};
+        for (var k in settings) {
+            if (Object.prototype.hasOwnProperty.call(settings, k)) { out[k] = settings[k]; }
+        }
+        out[forecastAxis.KEYS.numbers] = forecastAxis.GRAPH;
+        return out;
+    }
+
+    /**
      * The option this watch draws, for telemetry: categorical, not the hours sent. The stored
      * 12 / 24 / 48 on a span watch (48 = the long span, whatever its label), else 24.
      * @param {?Object} settings Clay settings.
@@ -285,6 +305,7 @@
         DAY_HOURS: DAY_HOURS,
         storedHours: storedHours,
         storedDays: storedDays,
+        axisDrawn: axisDrawn,
         option: option,
         wholeHours: wholeHours,
         feedHours: feedHours,
