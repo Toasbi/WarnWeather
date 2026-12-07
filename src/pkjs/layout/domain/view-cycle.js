@@ -96,10 +96,11 @@ var DAILY_WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS_OFF: 0x2000, WD
 var DAILY_JOIN_NONE = 0, DAILY_JOIN_OVER = 1, DAILY_JOIN_UNDER = 2;
 // Daily summary's look (daily_summary.h DAILY_LOOK_*): a screen's days (bits 0-2, 3 or 5), Weather
 // icons (bit 3), Weekdays (NO_WD, bit 6, set for off) and Bold values (BOLD, bit 8), and the watch's
-// own bits, which its fit sets from the texts' widths: the 15 px icons, every high over its low, no
-// weekdays where the numbers don't fit, the icon beside its high over its low at 5 days (BESIDE),
-// and the band's gap (bits 9-10). The spec's dailyLook; the fit check budgets a spec without one at
-// DAILY_LOOK_DEFAULT: 5 days with icons and weekdays.
+// own bits: those its fit sets from the texts' widths, every high over its low, no weekdays where
+// the numbers don't fit, the icon beside its high over its low at 5 days (BESIDE) and the band's
+// gap (bits 9-10), and the 15 px icons beside a forecast graph the 17 px ones would leave too short
+// (SMALL). The spec's dailyLook; the fit check budgets a spec without one at DAILY_LOOK_DEFAULT: 5
+// days with icons and weekdays.
 var DAILY_LOOK_DAYS = 0x07, DAILY_LOOK_ICONS = 0x08, DAILY_LOOK_SMALL = 0x10;
 var DAILY_LOOK_STACKED = 0x20, DAILY_LOOK_NO_WD = 0x40, DAILY_LOOK_BESIDE = 0x80, DAILY_LOOK_BOLD = 0x100;
 var DAILY_LOOK_DEFAULT = 5 | DAILY_LOOK_ICONS;

@@ -739,8 +739,8 @@
      * of the graph it joins (0 for an hourly graph or none: it stands alone, in its own columns),
      * the sample's days it shows (forecast-sample.js days: from today, so none is past and day i
      * stands in column i) with their texts and what they measure in Gothic 24 (bold with the
-     * screen's Bold values: daily-summary-look.js bold) and their icons at 17 and 15 px, and the
-     * look they fit in (daily-summary-look.js fit, over the screen's width: its gap with it).
+     * screen's Bold values: daily-summary-look.js bold) and their icons at 17, 15 and 13 px, and
+     * the look they fit in (daily-summary-look.js fit, over the screen's width: its gap with it).
      * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons,
      *     weekdays and Bold values).
      * @param {Object} S Settings. @param {Object} env Platform env.
@@ -758,10 +758,11 @@
         var shown = forecastSample.days(days, S.temperatureUnits, now).daily.slice(0, days).map(function (d) {
             var key = PixelIcon.keyOfIcon(COND_SUN + d.cond);
             var big = PixelIcon.forBox(key, 'emery', DSL.ICON_PX), small = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALL_PX);
+            var smallest = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALLEST_PX);
             var t = { wd: d.weekday, hi: String(d.high), lo: String(d.low) };
-            return { t: t, big: big, small: small, w: { wd: WT.width(DSL.FONT_H, bold, t.wd), hi: WT.width(DSL.FONT_H, bold, t.hi),
-                bar: WT.width(DSL.FONT_H, bold, '|'), lo: WT.width(DSL.FONT_H, bold, t.lo),
-                icon: big ? big.w : 0, iconSmall: small ? small.w : 0 } };
+            return { t: t, big: big, small: small, smallest: smallest, w: { wd: WT.width(DSL.FONT_H, bold, t.wd),
+                hi: WT.width(DSL.FONT_H, bold, t.hi), bar: WT.width(DSL.FONT_H, bold, '|'), lo: WT.width(DSL.FONT_H, bold, t.lo),
+                icon: big ? big.w : 0, iconSmall: small ? small.w : 0, iconSmallest: smallest ? smallest.w : 0 } };
         });
         var look = DSL.fit(set, shown.map(function (d) { return d.w; }), DSL.colW(days, SCREEN[1].w, graphDays));
         return { join: join, look: look, graphDays: graphDays, bold: bold, shown: shown };
@@ -775,7 +776,8 @@
      * in from its content; then each day in its column (daily-summary-look.js colW, x and rows):
      * the weekday and the high in the ink, the '|' and the low LightGray (DarkGray on a light
      * theme; the ink on a black-and-white one), each line's cap on its row, and its weather icon,
-     * the watch's own drawing, its box centred on the icon's rows.
+     * the watch's own drawing in the box the day takes (daily-summary-look.js x: a box smaller where
+     * it doesn't fit beside its numbers), centred on the look's icon row.
      * @param {!Object} dp Daily summary on the view (dailyOf).
      * @param {{x: number, y: number, w: number, h: number}} box Its band.
      * @param {{fg: string, color: boolean, light: boolean, dayLine: string}} cx Draw context.
@@ -805,7 +807,8 @@
             } else {
                 e += line(d.t.lo, x.lo, rows.lo, low);
             }
-            var p = rows.icon < 0 ? null : ip === DSL.ICON_PX ? d.big : d.small;
+            var p = rows.icon < 0 ? null : x.iconPx === DSL.ICON_PX ? d.big
+                : x.iconPx === DSL.ICON_SMALL_PX ? d.small : d.smallest;
             if (p) {
                 var boxTop = top + rows.icon + cdiv(ip - p.rows.length, 2);
                 e += '<path transform="translate(' + (box.x + x.icon) + ' ' + boxTop + ')" fill="' + cx.fg + '" d="'
