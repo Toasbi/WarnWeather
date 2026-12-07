@@ -141,14 +141,16 @@ reads **Bold values**, which the settings page stores for each screen at its fir
 **place** is 1 + how many of the screen's bands stand above it (0: none), four bits a screen in
 `CLAY_DAILY_SUMMARY`, its Weather icons off, Weekdays off and Bold values on a bit each beyond them;
 the watch stacks it as a band of its own (`STK_DAILY`) before that walk slot. Where a day doesn't
-fit its column the watch picks a look that keeps more (the 15 px icons, the icon beside its high
-over its low) before one that drops the icons or the weekdays, and each band draws the most gap it
-has room for either side of its '|' (2 px, else 1, else none). Right over or under a forecast graph
-it joins it; beside a days graph of as many days it takes the graph's columns, its day lines run on
-into the graph's, and while it shows its weekdays the graph shows its ticks alone. Beside it the
-screen's status bars take the size a 2-row calendar gives them (`status_tier_for`). Its data is
-`DAILY_SUMMARY_UINT8` (weather category `daily`). Being built:
-`docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
+fit its column beside its icon, that day's icon alone takes the next smaller box (15 px, then 13);
+where it doesn't fit at 13 either, the watch picks a look that keeps more (the icon beside its high
+over its low) before one that drops the icons or the weekdays. At 3 days with Bold values it always
+draws the icon beside its high over its low, so its band is as tall every day. Each band draws the
+most gap it has room for either side of its '|' (2 px, else 1, else none), never at the cost of a
+day's icon box. Right over or under a forecast graph it joins it; beside a days graph of as many
+days it takes the graph's columns, its day lines run on into the graph's, and while it shows its
+weekdays the graph shows its ticks alone. Beside it the screen's status bars take the size a 2-row
+calendar gives them (`status_tier_for`). Its data is `DAILY_SUMMARY_UINT8` (weather category
+`daily`). Being built: `docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
 _Avoid_: daily forecast row, day strip, forecast summary.
 
 **Tier push**:
