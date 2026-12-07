@@ -40,8 +40,8 @@ typedef struct {
                                  // style draws of them (graph_style.h), at most as many
     uint8_t scale_undrawn;       // emery: the trends on the temperature's scale (graph_style.h
                                  // GS_SCALE bits) this style draws no line of
-    TempAxisFit  fit;            // emery: the temperature's fit (fit_temp_axis), and the air's
-    TempAxisRange air;           // bytes' range over every hour sent: the grid lines' scale
+    TempAxisFit  fit;            // emery: the temperature's fit (fit_temp_axis), and with grid
+    TempGridFit  grid;           // lines on their band and range (temp_grid.h temp_grid_fit)
     int32_t step_s;              // emery: a slot's seconds: an hour, or a days graph's 3 hours
     uint8_t days;                // emery: a days graph's days (forecast_days.h), 0: hourly
 #endif

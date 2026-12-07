@@ -8,16 +8,53 @@
 // A header line `CONST` with the header's constants, then one line per case:
 //   L <celsius> <top> <base> <off> <d> <span> <g_lo> <g_hi> <t_min_f> <t_max_f> <low> <high>
 //     = <valid> [<step> <dy> <every> <placed> <t>:<y>:<s|d>:<ink|->...]
+//   W <celsius> <base> <m_bottom> <m_top> <r_lo> <r_hi> <g_lo> <g_hi> <t_min_f> <t_max_f> <low>
+//     <high> = <ok> <ends> <low> <high> <g_lo> <g_hi> <t_min_f> <t_max_f> <off> <d> <span>
+//     [<step> <dy> <every> <placed> <t>:<y>:<s|d>:<ink|->...]
+//                     temp_grid_fit (THE TWO LINES) on a plot 0 .. base, and the lines on its fit
 //   X <side> <x0> <x1> <w> = <x>...
 //   G <x> <w> <ink_top> <x0> <x1> <ink_top> <ink_h> = <0|1>
-// and a last line `END <lines> <xs> <gives>`, the cases' counts, so a shrunken loop fails.
+// and a last line `END <lines> <xs> <gives> <widened>`, the cases' counts, so a shrunken loop
+// fails.
 
-static int s_l, s_x, s_g;
+static int s_l, s_x, s_g, s_w;
 
 // math.c f_to_c: what the high and low labels print in °C.
 static int f_to_c(int f) {
     const int num = (f - 32) * 5;
     return num >= 0 ? (num + 4) / 9 : (num - 4) / 9;
+}
+
+// One set of lines and their numbers, as a dump line's tail.
+static void dump_lines(const TempGridScale *s, int top, int base, int low, int high, int celsius) {
+    TempGridLine l[TEMP_GRID_MAX_LINES];
+    const TempGridSet set = temp_grid_lines(s, top, base, low, high, celsius, l);
+    const int placed = temp_grid_numbers(l, set, top, base);
+    printf(" %d %d %d %d", set.step, set.dy, temp_grid_every(set.dy), placed);
+    for (int i = 0; i < set.n; ++i) {
+        printf(" %d:%d:%c:", l[i].t, l[i].y, l[i].solid ? 's' : 'd');
+        if (l[i].ink == TEMP_GRID_NO_NUMBER) { printf("-"); } else { printf("%d", l[i].ink); }
+    }
+}
+
+// One plot 0 .. base through temp_grid_fit: the fit range r_lo .. r_hi on the margins mb, mt,
+// the band g_lo .. g_hi = t_min .. t_max °F, the range low .. high; then the lines on its fit.
+static void dump_widen(int celsius, int base, int mb, int mt, int r_lo, int r_hi, int g_lo,
+                       int g_hi, int t_min, int t_max, int low, int high) {
+    TempGridFit g;
+    const TempAxisFit f = temp_grid_fit((TempAxisRange){ r_lo, r_hi }, (TempMargin){ mt, mb },
+                                        base, 250, g_lo, g_hi, t_min, t_max, low, high, celsius,
+                                        &g);
+    printf("W %d %d %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d %d", celsius,
+           base, mb, mt, r_lo, r_hi, g_lo, g_hi, t_min, t_max, low, high, g.ok, g.ends, g.low,
+           g.high, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f, f.off, f.d, f.span);
+    ++s_w;
+    TempGridScale s;
+    if (g.ok && temp_grid_scale(base, f.off, f.d, f.span, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f,
+                                celsius, &s)) {
+        dump_lines(&s, 0, base, g.low, g.high, celsius);
+    }
+    printf("\n");
 }
 
 // One plot: the curve's fit from its margins (temp_axis_pad.h temp_axis_fit_range: the
@@ -32,16 +69,7 @@ static void dump_plot(int celsius, int top, int base, int mb, int mt, int r_lo, 
     printf("L %d %d %d %d %d %d %d %d %d %d %d %d = %d", celsius, top, base, off, d, span, g_lo,
            g_hi, t_min, t_max, low, high, ok);
     ++s_l;
-    if (ok) {
-        TempGridLine l[TEMP_GRID_MAX_LINES];
-        const TempGridSet set = temp_grid_lines(&s, top, base, low, high, celsius, l);
-        const int placed = temp_grid_numbers(l, set, top, base);
-        printf(" %d %d %d %d", set.step, set.dy, temp_grid_every(set.dy), placed);
-        for (int i = 0; i < set.n; ++i) {
-            printf(" %d:%d:%c:", l[i].t, l[i].y, l[i].solid ? 's' : 'd');
-            if (l[i].ink == TEMP_GRID_NO_NUMBER) { printf("-"); } else { printf("%d", l[i].ink); }
-        }
-    }
+    if (ok) { dump_lines(&s, top, base, low, high, celsius); }
     printf("\n");
 }
 
@@ -70,9 +98,43 @@ int main(void) {
                         // anchored by the rain bars; the hours on screen name a narrower range.
                         dump_plot(celsius, top, base, anchored > 7 ? anchored : 7, 7, 31, 250,
                                   60, 233, t_min, t_max, lo + 3, hi - 2);
+                        if (top == 0) {
+                            // The same two through THE TWO LINES.
+                            dump_widen(celsius, base, 7, 7, 0, 250, 0, 250, t_min, t_max, lo, hi);
+                            dump_widen(celsius, base, anchored > 7 ? anchored : 7, 7, 31, 250, 60,
+                                       233, t_min, t_max, lo + 3, hi - 2);
+                        }
                     }
                 }
             }
+        }
+    }
+    // 0 °C and 0 °F just past the low or the high: 33 .. 41 °F (0.6 .. 5 °C, the owner's 5-day
+    // graph), 33 .. 50, -4 .. 31 and 31 .. 31 °F in °C; 2 .. 31 and -5 .. -1 °F in °F; on short
+    // and tall plots, plain and through THE TWO LINES. And the narrow ranges THE TWO LINES widen:
+    // 12.4 .. 14.2 °C (54 .. 58 °F), 53 .. 57 °F, and a flat 10.0 °C (50 °F on the phone's flat
+    // byte, 125) and 12.2 °C (54 °F), on the same plots.
+    static const int past[][3] = { { 1, 33, 41 }, { 1, 33, 50 }, { 1, -4, 31 }, { 1, 31, 31 },
+                                   { 0, 2, 31 }, { 0, -5, -1 }, { 1, 54, 58 }, { 0, 53, 57 },
+                                   { 1, 50, 51 }, { 0, 50, 51 } };
+    static const int bases[] = { 20, 30, 38, 50, 60, 80, 100, 120, 160, 200, 228 };
+    for (unsigned b = 0; b < sizeof(bases) / sizeof(bases[0]); ++b) {
+        const int base = bases[b];
+        for (unsigned k = 0; k < sizeof(past) / sizeof(past[0]); ++k) {
+            const int c = past[k][0], t_min = past[k][1], t_max = past[k][2];
+            const int lo = c ? f_to_c(t_min) : t_min, hi = c ? f_to_c(t_max) : t_max;
+            dump_plot(c, 0, base, 7, 7, 0, 250, 0, 250, t_min, t_max, lo, hi);
+            dump_widen(c, base, 7, 7, 0, 250, 0, 250, t_min, t_max, lo, hi);
+        }
+        for (int c = 0; c <= 1; ++c) {
+            for (int t = 49; t <= 55; ++t) {   // flat: 9.4 .. 12.8 °C
+                const int v = c ? f_to_c(t) : t;
+                dump_widen(c, base, 7, 7, 125, 125, 125, 125, t, t, v, v);
+                dump_widen(c, base, 7, 7, 125, 125, 0, 250, t, t, v, v);   // the scale flat
+                dump_widen(c, base, 7, 7, 100, 140, 125, 125, t, t, v, v); // a feels-like about
+            }
+            dump_widen(c, base, 7, 7, 255, 255, 255, 255, 50, 50, c ? 10 : 50, c ? 10 : 50);
+            dump_widen(c, base, 7, 7, 0, 0, 0, 0, 50, 50, c ? 10 : 50, c ? 10 : 50);
         }
     }
     // Out of bounds and steep: a fit of one row, a band past TEMP_GRID_F_MIN / _MAX.
@@ -100,6 +162,8 @@ int main(void) {
             ++s_g;
         }
     }
-    printf("END %d %d %d\n", s_l, s_x, s_g);
+    dump_widen(0, 100, 7, 7, 0, 250, 0, 250, -151, 40, -151, 40);
+    dump_widen(1, 100, 7, 7, 0, 250, 0, 250, 40, 201, 4, 94);
+    printf("END %d %d %d %d\n", s_l, s_x, s_g, s_w);
     return 0;
 }

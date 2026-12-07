@@ -130,3 +130,66 @@ test('On axis the label strip is cleared after the plot, before the frame and th
   // Off the axis, no strip to clear.
   assert.equal(count(draw({ forecastAxisNumbers: 'graph' }, EMERY, WATCH), 'axis-strip'), 0);
 });
+
+/**
+ * The dialog-free preview of an hourly sample whose temperatures run lo .. hi, in a screen picture.
+ * @param {number} lo The lowest temperature, the display unit.
+ * @param {number} hi The highest.
+ * @param {Object} over Settings over BASE.
+ * @returns {string} SVG markup.
+ */
+function drawRange(lo, hi, over) {
+  const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
+  const sample = FS.sample(25);
+  const t0 = Math.min.apply(null, sample.temps), t1 = Math.max.apply(null, sample.temps);
+  const temps = sample.temps.map((t) => lo + (t - t0) / (t1 - t0) * (hi - lo));
+  return FC.forecastPreview(Object.assign({}, BASE, { gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off' }, over),
+    EMERY, {}, { bare: true, axisY: 100, bleed: false, watch: WATCH,
+      sample: Object.assign({}, sample, { temps: temps, feels: temps, dew: temps }) });
+}
+
+/**
+ * The grid lines' rows in a preview, the solid ones marked: [y, solid] pairs, top first.
+ * @param {string} svg SVG markup.
+ * @returns {Array.<Array>}
+ */
+function gridRows(svg) {
+  return [...svg.matchAll(/class="grid-line" (?:x="[\d.]+" y="([\d.]+)"|x1="[\d.]+" y1="([\d.]+)")/g)]
+    .map((m) => (m[1] !== undefined ? [Number(m[1]), true] : [Math.floor(Number(m[2])), false]))
+    .sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * The temperature curve's highest and lowest y in a preview (its path's points).
+ * @param {string} svg SVG markup.
+ * @returns {number[]} [top, bottom]
+ */
+function curveRows(svg) {
+  const d = /<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="3" stroke-linecap="round">/.exec(svg)[1];
+  const ys = [...d.matchAll(/[\d.]+[ ,]([\d.]+)/g)].map((m) => Number(m[1]));
+  return [Math.min.apply(null, ys), Math.max.apply(null, ys)];
+}
+
+test('a solid line past the low or the high shows where the plot holds it', () => {
+  // 0.6 .. 5 °C, the owner's 5-day graph: 5 shows, and 0 °C, past the low, with it.
+  const svg = drawRange(0.6, 5, {});
+  const rows = gridRows(svg);
+  assert.equal(rows.length, 2, 'the 0 and the 5 line');
+  assert.deepEqual(rows.map((r) => r[1]), [false, true], '5 dotted over the solid 0');
+});
+
+test('two lines at least: a narrow curve\'s scale widens to the lines past its low and its high', () => {
+  [[12.4, 14.2, 'c'], [53, 57, 'f']].forEach(([lo, hi, units]) => {
+    const svg = drawRange(lo, hi, { temperatureUnits: units });
+    const rows = gridRows(svg);
+    assert.equal(rows.length, 2, units + ': two lines');
+    const [top, bottom] = curveRows(svg);
+    assert.ok(rows[0][0] < top && bottom < rows[1][0], units + ': the curve between them, on the widened scale');
+    const off = drawRange(lo, hi, { temperatureUnits: units, gridLines: false });
+    const [t0, b0] = curveRows(off);
+    assert.ok(bottom - top < b0 - t0, units + ': the curve a little flatter than without grid lines');
+  });
+  // A flat curve, 10.0 °C: 5, 10 and 15, the curve on 10.
+  const flat = drawRange(10, 10, {});
+  assert.equal(gridRows(flat).length, 3);
+});

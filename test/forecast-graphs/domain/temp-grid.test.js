@@ -139,13 +139,87 @@ test('the lines: their steps, solid lines, rows and order in °C and °F', () =>
   assert.equal(said(grid.lines(s75, 0, 120, fToC(14), fToC(75), true)), '0s 20s -5 5 -10 10 15',
     'never above the high (24 °C) or below the low');
   assert.equal(said(grid.lines(s75, 0, 120, -9, 25, true)), '0s 20s -5 5 10 15 25');
-  assert.equal(grid.lines(s75, 0, 120, 1, 4, true).n, 0);
-  assert.equal(said(grid.lines(s75, 0, 120, 0, 0, true)), '0s');
-  assert.equal(said(grid.lines(plotScale(0, 40, 14, 86, true), 0, 40, -10, 10, true)), '0s',
-    'the doubling counts only the lines inside the range');
+  assert.equal(said(grid.lines(s75, 0, 120, 1, 4, true)), '0s 20s', 'no step inside the range: the solid lines');
+  assert.equal(said(grid.lines(s75, 0, 120, 0, 0, true)), '0s 20s');
+  assert.equal(said(grid.lines(plotScale(0, 40, 14, 86, true), 0, 40, -10, 10, true)), '0s 20s',
+    'the doubling counts the solid lines past the range too');
   const steep = grid.lines(grid.scale(200, 7, 1, 250, 0, 1, 0, 199, false), 0, 200, -5000, 5000, false);
   assert.ok(steep.n > 0);
   steep.lines.forEach((l) => assert.ok(Math.abs(l.t) <= grid.T_LIMIT));
+});
+
+test('the solid lines past the range show where the rows hold them; a dotted one never', () => {
+  assert.equal(said(plotLines(0, 60, 33, 50, true)), '0s 5 10', '0 °C under a low of 1 °C');
+  assert.equal(said(plotLines(0, 120, 33, 50, true)), '5 10', 'under the zero row - 3 on a taller plot');
+  assert.equal(said(plotLines(0, 60, -4, 31, true)), '0s -20s -5 -10 -15', '0 °C over a high of -1 °C');
+  assert.equal(said(plotLines(0, 60, 2, 31, false)), '0s 10 20 30', '0 °F under a low of 2 °F');
+  assert.equal(said(plotLines(0, 30, 42, 50, true)), '10', 'never 5 °C under a low of 6 °C');
+});
+
+/**
+ * THE TWO LINES' pipeline (test/c/temp_grid_test.c widened): the air alone on bytes 0 .. 250 =
+ * tMin .. tMax °F on a plot 0 .. base, the margins the inset, the labels the band's ends.
+ * @param {number} base The plot's zero row.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @returns {{grid: Object, fit: Object, set: Object}} fit()'s and the lines on its fit.
+ */
+function widened(base, tMin, tMax, celsius) {
+  const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMax) : tMax;
+  const w = grid.fit({ lo: 0, hi: 250 }, { top: MARGIN, bottom: MARGIN }, base, 250,
+    { gLo: 0, gHi: 250, tMinF: tMin, tMaxF: tMax }, lo, hi, celsius);
+  const g = w.grid, f = w.fit;
+  const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
+  return { grid: g, fit: f, set: s ? grid.lines(s, 0, base, g.low, g.high, celsius) : { n: 0, lines: [] } };
+}
+
+test('two lines at least: the range and the fit widen to the nearest line past the low or the high', () => {
+  let w = widened(200, 54, 58, true);   // 12.4 .. 14.2 °C
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [3, 10, 15], 'none between: both ends');
+  assert.equal(said(w.set), '10 15');
+  assert.equal(w.fit.span, 313 + 250);
+  assert.equal(said(widened(40, 54, 58, true).set), '10 15', 'a short plot');
+  w = widened(200, 53, 57, false);
+  assert.deepEqual([w.grid.low, w.grid.high], [50, 60]);
+  assert.equal(said(w.set), '50 60');
+  w = widened(120, 46, 54, true);   // 8 .. 12 °C: 10 shows, 5 and 15 as near
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 5, 12], 'the lower on a tie');
+  assert.equal(said(w.set), '5 10');
+  w = widened(120, 48, 55, true);   // 9 .. 13 °C
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [2, 9, 15], 'the nearer, past the high');
+  w = widened(100, 33, 41, true);   // the owner's 0.6 .. 5 °C
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 0, 5]);
+  assert.equal(said(w.set), '0s 5');
+  w = widened(38, 33, 39, true);    // 0 °C shows past the low: the high widens to 5
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [2, 1, 5]);
+  assert.equal(said(w.set), '0s 5');
+  w = widened(120, 41, 59, true);   // 5 .. 15 °C: two show, nothing widens
+  assert.equal(w.grid.ends, 0);
+  assert.deepEqual(w.fit, grid.fitRange(0, 250, { top: MARGIN, bottom: MARGIN }, 120, 250));
+  assert.equal(widened(4, 54, 58, true).grid.ends, 0, 'no rows');
+  assert.equal(said(widened(20, 54, 58, true).set), '20s 10', 'the step decided once on the widened scale');
+  assert.equal(grid.byte(0, 250, 54, 58, 15, true, true), 313);
+  assert.equal(grid.byte(0, 250, 33, 41, 0, true, false), -32);
+  assert.equal(grid.byte(0, 250, 40, 80, 61, false, false), 131);
+});
+
+test('a flat band: one °F a byte through the curve, which lands between the lines either side', () => {
+  assert.deepEqual(grid.flatBand({ gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 125, 125),
+    { gLo: 125, gHi: 126, tMinF: 50, tMaxF: 51 });
+  assert.deepEqual(grid.flatBand({ gLo: 255, gHi: 255, tMinF: 50, tMaxF: 50 }, 255, 255),
+    { gLo: 254, gHi: 255, tMinF: 49, tMaxF: 50 });
+  assert.equal(grid.flatBand({ gLo: 0, gHi: 250, tMinF: 40, tMaxF: 60 }, 125, 125), null);
+  assert.equal(grid.flatBand({ gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 100, 140), null);
+  [40, 200].forEach((base) => {
+    const w = grid.fit({ lo: 125, hi: 125 }, { top: MARGIN, bottom: MARGIN }, base, 250,
+      { gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 10, 10, true);
+    assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high, w.fit.span], [3, 5, 15, 18], base + ' rows');
+    const s = grid.scale(base, w.fit.off, w.fit.d, w.fit.span, w.grid.gLo, w.grid.gHi, w.grid.tMinF,
+      w.grid.tMaxF, true);
+    assert.equal(said(grid.lines(s, 0, base, 5, 15, true)), '5 10 15');
+    assert.equal(base - (w.fit.off + Math.trunc(125 * w.fit.d / w.fit.span)), grid.row(s, 10), 'the curve on 10');
+  });
 });
 
 test('the numbers: rhythm, placement, sides and giving way', () => {

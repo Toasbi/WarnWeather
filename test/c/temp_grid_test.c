@@ -65,10 +65,11 @@ static void expect_said(const char *name, const TempGridLine *l, int n, const ch
     }
 }
 
-// The rule as the approved renderer states it (settings-mockups days-graph.js gridLines):
-// a line every step from the curve's low to its high (s_lo .. s_hi), on the rows top + 2 ..
-// base - 3, the step doubled while two stand under 8 rows apart, ordered 0, solid, dotted,
-// nearest 0 first. Into out; how many, the step in *step.
+// The rule as ADR 0013 states it (the approved renderer, settings-mockups days-graph.js
+// gridLines, and "Which lines"): a line every step from the curve's low to its high (s_lo ..
+// s_hi), and every solid line past them, on the rows top + 2 .. base - 3, the step doubled while
+// two side by side stand under 8 rows apart, ordered 0, solid, dotted, nearest 0 first. Into
+// out; how many, the step in *step.
 static int reference(const TempGridScale *s, int top, int base, bool celsius,
                      TempGridLine *out, int *step) {
     const int solid = celsius ? 20 : 40;
@@ -77,7 +78,7 @@ static int reference(const TempGridScale *s, int top, int base, bool celsius,
         n = 0;
         bool apart = true;
         for (int t = -400; t <= 400; ++t) {
-            if (t % *step != 0 || t < s_lo || t > s_hi) { continue; }
+            if (t % *step != 0 || ((t < s_lo || t > s_hi) && t % solid != 0)) { continue; }
             const int y = temp_grid_row(s, t);
             if (y < top + 2 || y > base - 3) { continue; }
             if (n > 0 && out[n - 1].y - y < TEMP_GRID_MIN_GAP) { apart = false; }
@@ -197,16 +198,16 @@ static void test_lines(void) {
     expect_said("range", l, set.n, "0s 20s -5 5 -10 10 15");
     set = temp_grid_lines(&s, 0, 120, -9, 25, true, l);     // a high of 25: its line shows
     expect_said("range.high_on", l, set.n, "0s 20s -5 5 10 15 25");
-    set = temp_grid_lines(&s, 0, 120, 1, 4, true, l);       // no step inside the range
-    expect("range.none", set.n, 0);
+    set = temp_grid_lines(&s, 0, 120, 1, 4, true, l);       // no step inside the range:
+    expect_said("range.none", l, set.n, "0s 20s");          // the solid lines the rows show
     set = temp_grid_lines(&s, 0, 120, 0, 0, true, l);       // a range of one value on a line
-    expect_said("range.one", l, set.n, "0s");
-    // The doubling counts only the lines inside the range: -10 .. 30 °C on 40 rows doubles to
+    expect_said("range.one", l, set.n, "0s 20s");
+    // The doubling counts the solid lines past the range too: -10 .. 30 °C on 40 rows doubles to
     // 20 (0 and 20); with the high at 10 the lines from -10 to 10 stand 3 rows apart, so it
-    // doubles there too and only 0 shows.
+    // doubles there too, to 0 and the solid 20 past the high, 13 rows apart.
     plot_scale(0, 40, 14, 86, true, &s);
     set = temp_grid_lines(&s, 0, 40, -10, 10, true, l);
-    expect_said("range.doubling", l, set.n, "0s");
+    expect_said("range.doubling", l, set.n, "0s 20s");
     // No room: no lines.
     set = temp_grid_lines(&s, 0, 4, s_lo, s_hi, true, l);
     expect("no_room", set.n, 0);
@@ -219,6 +220,209 @@ static void test_lines(void) {
     for (int i = 0; i < set.n; ++i) {
         expect("steep.limit", l[i].t >= -TEMP_GRID_T_LIMIT && l[i].t <= TEMP_GRID_T_LIMIT, 1);
     }
+}
+
+// The solid lines past the range: 0 °C under a low of 1 °C and over a high of -1 °C, where the
+// plot's rows hold it, as every 20 °C; never a dotted one.
+static void test_past_the_range(void) {
+    TempGridScale s;
+    TempGridLine l[TEMP_GRID_MAX_LINES];
+    TempGridSet set;
+    // 33 .. 50 °F (1 .. 10 °C) on 0 .. 60: 46 rows for 17 °F, so 0 °C (32 °F) stands 2.7 rows
+    // under the low's margin row, inside the shown rows.
+    plot_scale(0, 60, 33, 50, true, &s);
+    expect("past_low.labels", s_lo * 100 + s_hi, 1 * 100 + 10);
+    set = temp_grid_lines(&s, 0, 60, s_lo, s_hi, true, l);
+    expect_said("past_low", l, set.n, "0s 5 10");
+    expect("past_low.row", l[0].y <= 60 - TEMP_GRID_ROW_BASE && l[0].y > 60 - MARGIN, 1);
+    // A taller plot puts 0 °C under its zero row - 3: no line.
+    plot_scale(0, 120, 33, 50, true, &s);
+    set = temp_grid_lines(&s, 0, 120, s_lo, s_hi, true, l);
+    expect_said("past_low.off", l, set.n, "5 10");
+    // -4 .. 31 °F (-20 .. -1 °C) on 0 .. 60: 0 °C a row and a bit over the high's margin row.
+    plot_scale(0, 60, -4, 31, true, &s);
+    expect("past_high.labels", s_lo * 100 + s_hi, -20 * 100 - 1);
+    set = temp_grid_lines(&s, 0, 60, s_lo, s_hi, true, l);
+    expect_said("past_high", l, set.n, "0s -20s -5 -10 -15");
+    // °F: 0 °F past the low of 2 °F; 32 °F, past the high, is no line.
+    plot_scale(0, 60, 2, 31, false, &s);
+    set = temp_grid_lines(&s, 0, 60, s_lo, s_hi, false, l);
+    expect_said("past_low_f", l, set.n, "0s 10 20 30");
+    // A dotted line past the low never shows: 5 °C under a low of 6.
+    plot_scale(0, 30, 42, 50, true, &s);   // 5.6 .. 10 °C: the labels 6 and 10
+    set = temp_grid_lines(&s, 0, 30, s_lo, s_hi, true, l);
+    expect_said("past_low_dotted", l, set.n, "10");
+}
+
+// The pipeline a graph with grid lines takes (forecast_layer.c fit_temp_axis, grid_build): the
+// air alone on bytes 0 .. 250 = t_min_f .. t_max_f on a plot 0 .. base, its margins the inset,
+// the labels the band's ends (f_to_c in °C), the fit THE TWO LINES widen, and the lines on it.
+// Sets *g; returns the lines' count into l.
+static int widened(int base, int t_min_f, int t_max_f, bool celsius, TempGridFit *g,
+                   TempAxisFit *fit, TempGridLine *l) {
+    const TempAxisRange r = { 0, 250 };
+    const TempMargin m = { MARGIN, MARGIN };
+    s_lo = celsius ? f_to_c(t_min_f) : t_min_f;
+    s_hi = celsius ? f_to_c(t_max_f) : t_max_f;
+    *fit = temp_grid_fit(r, m, base, 250, 0, 250, t_min_f, t_max_f, s_lo, s_hi, celsius, g);
+    TempGridScale s;
+    if (!g->ok || !temp_grid_scale(base, fit->off, fit->d, fit->span, g->g_lo, g->g_hi,
+                                   g->t_min_f, g->t_max_f, celsius, &s)) {
+        return 0;
+    }
+    return temp_grid_lines(&s, 0, base, g->low, g->high, celsius, l).n;
+}
+
+// THE TWO LINES: the range widens to the nearest line past the low or the high where the first
+// step shows under two; the fit widens with it, so those lines take the margin rows.
+static void test_two_lines(void) {
+    TempGridLine l[TEMP_GRID_MAX_LINES];
+    TempGridFit g;
+    TempAxisFit fit;
+    int n;
+    // 12.4 .. 14.2 °C (54 .. 58 °F; the labels 12 and 14): no line between them, so both ends,
+    // to 10 and 15, on a tall plot and a short one.
+    n = widened(200, 54, 58, true, &g, &fit, l);
+    expect("narrow_c.ends", g.ends, 3);
+    expect("narrow_c.range", g.low * 100 + g.high, 10 * 100 + 15);
+    expect_said("narrow_c", l, n, "10 15");
+    // On the margin rows, or a row from them: the fit's offset rounds a negative byte's rows
+    // towards 0 (temp_axis_fit_range), the scale down.
+    expect("narrow_c.rows", l[0].y >= 200 - MARGIN && l[0].y <= 200 - MARGIN + 1, 1);
+    expect("narrow_c.top", l[1].y >= MARGIN && l[1].y <= MARGIN + 1, 1);
+    expect("narrow_c.span", fit.span, 313 + 250);   // bytes -250 (50 °F) .. 313 (59 °F, ceil)
+    n = widened(40, 54, 58, true, &g, &fit, l);
+    expect_said("narrow_c.short", l, n, "10 15");
+    // 53 .. 57 °F: to 50 and 60.
+    n = widened(200, 53, 57, false, &g, &fit, l);
+    expect("narrow_f.range", g.low * 100 + g.high, 50 * 100 + 60);
+    expect_said("narrow_f", l, n, "50 60");
+    n = widened(40, 53, 57, false, &g, &fit, l);
+    expect_said("narrow_f.short", l, n, "50 60");
+    // One line between: the nearer end. 8 .. 12 °C (46 .. 54 °F): 10 shows, 5 and 15 lie 3
+    // degrees past: the lower. 9 .. 13 °C (48 .. 55 °F): 15 lies 2 past the high, 5 lies 4 under
+    // the low.
+    n = widened(120, 46, 54, true, &g, &fit, l);
+    expect("one.tie", g.ends * 1000 + g.low * 100 + g.high, 1 * 1000 + 5 * 100 + 12);
+    expect_said("one.tie", l, n, "5 10");
+    n = widened(120, 48, 55, true, &g, &fit, l);
+    expect("one.high", g.ends * 1000 + g.low * 100 + g.high, 2 * 1000 + 9 * 100 + 15);
+    expect_said("one.high", l, n, "10 15");
+    // The owner's 5-day graph: 0.6 .. 5 °C (33 .. 41 °F; the labels 1 and 5). 5 shows, 0 °C lies
+    // under the plot's rows: the low widens to it, 1 degree past, before 10, 5 past the high.
+    n = widened(100, 33, 41, true, &g, &fit, l);
+    expect("owner.ends", g.ends * 1000 + g.low * 100 + g.high, 1 * 1000 + 0 * 100 + 5);
+    expect_said("owner", l, n, "0s 5");
+    // A solid line past the low already shows (0 °C under 1 .. 4 °C on a short plot): the next
+    // line under it, -5, lies 6 past the low, 5 one past the high: the high widens.
+    n = widened(38, 33, 39, true, &g, &fit, l);
+    expect("solid_shown.ends", g.ends * 1000 + g.low * 100 + g.high, 2 * 1000 + 1 * 100 + 5);
+    expect_said("solid_shown", l, n, "0s 5");
+    // Two lines show: nothing widens, the fit is the curve's own.
+    n = widened(120, 41, 59, true, &g, &fit, l);   // 5 .. 15 °C
+    const TempAxisFit own = temp_axis_fit_range((TempAxisRange){ 0, 250 },
+                                                (TempMargin){ MARGIN, MARGIN }, 120, 250);
+    expect("two.ends", g.ends, 0);
+    expect("two.fit", fit.off == own.off && fit.d == own.d && fit.span == own.span, 1);
+    expect_said("two", l, n, "5 10 15");
+    // A plot that shows no row widens nothing.
+    n = widened(4, 54, 58, true, &g, &fit, l);
+    expect("no_rows", g.ends * 10 + n, 0);
+    // Too short for 10 and 15 8 rows apart even widened (0 .. 20 rows: they stand 6 apart): the
+    // step is decided once on the widened scale, and doubles to 10, where the plot's rows show 10
+    // and the solid 20 past the high.
+    n = widened(20, 54, 58, true, &g, &fit, l);
+    expect("too_short.ends", g.ends, 3);
+    expect_said("too_short", l, n, "20s 10");
+}
+
+// THE FLAT BAND: the air the same every hour sent, 10.0 °C (50 °F on byte 125, the phone's flat
+// band): one °F a byte through the curve's byte, and the range widens to 5 and 15 either side
+// of it; the curve, on 125, lands between them.
+static void test_flat(void) {
+    int g_lo = 125, g_hi = 125, t_min = 50, t_max = 50;
+    expect("flat_band", temp_grid_flat_band(&g_lo, &g_hi, &t_min, &t_max, 125, 125), true);
+    expect("flat_band.bytes", g_lo * 1000 + g_hi, 125 * 1000 + 126);
+    expect("flat_band.temps", t_min * 1000 + t_max, 50 * 1000 + 51);
+    g_lo = 250; g_hi = 250; t_min = 50; t_max = 50;
+    temp_grid_flat_band(&g_lo, &g_hi, &t_min, &t_max, 255, 255);
+    expect("flat_band.top", g_lo * 1000 + g_hi, 254 * 1000 + 255);
+    expect("flat_band.top_temps", t_min * 1000 + t_max, 49 * 1000 + 50);
+    g_lo = 0; g_hi = 250; t_min = 40; t_max = 60;
+    expect("flat_band.slope", temp_grid_flat_band(&g_lo, &g_hi, &t_min, &t_max, 125, 125), false);
+    g_lo = 125; g_hi = 125; t_min = 50; t_max = 50;
+    expect("flat_band.fit_wide", temp_grid_flat_band(&g_lo, &g_hi, &t_min, &t_max, 100, 140),
+           false);
+    TempGridLine l[TEMP_GRID_MAX_LINES];
+    TempGridFit g;
+    const TempMargin m = { MARGIN, MARGIN };
+    for (int base = 40; base <= 200; base += 160) {
+        const TempAxisFit fit = temp_grid_fit((TempAxisRange){ 125, 125 }, m, base, 250, 125, 125,
+                                              50, 50, 10, 10, true, &g);
+        expect("flat.ends", g.ends, 3);
+        expect("flat.range", g.low * 100 + g.high, 5 * 100 + 15);
+        expect("flat.fit", fit.span, 134 - 116);   // 41 °F .. 59 °F, a byte a °F from 125
+        TempGridScale s;
+        expect("flat.scale", temp_grid_scale(base, fit.off, fit.d, fit.span, g.g_lo, g.g_hi,
+                                             g.t_min_f, g.t_max_f, true, &s), true);
+        const TempGridSet set = temp_grid_lines(&s, 0, base, g.low, g.high, true, l);
+        expect_said("flat", l, set.n, "5 10 15");
+        // The curve's byte, 125, on its row: midway between the two margin rows.
+        const int curve = base - (fit.off + 125 * fit.d / fit.span);
+        expect("flat.curve", curve == temp_grid_row(&s, 10), 1);
+    }
+    // In °F: 50 °F is a line; 40 and 60 either side.
+    temp_grid_fit((TempAxisRange){ 125, 125 }, m, 120, 250, 125, 125, 50, 50, 50, 50, false, &g);
+    expect("flat_f.range", g.low * 100 + g.high, 40 * 100 + 60);
+    // A flat band whose fit is wider (a feels-like line about it) has no scale: no lines.
+    temp_grid_fit((TempAxisRange){ 100, 140 }, m, 120, 250, 125, 125, 50, 50, 10, 10, true, &g);
+    expect("flat.no_scale", g.ok, 0);
+}
+
+// The bytes of a temperature on the band: the scale's b(t), rounded down or up.
+static void test_byte(void) {
+    expect("byte.f_lo", temp_grid_byte(0, 250, 40, 80, 40, false, false), 0);
+    expect("byte.f_hi", temp_grid_byte(0, 250, 40, 80, 80, false, true), 250);
+    expect("byte.f_mid", temp_grid_byte(0, 250, 40, 80, 61, false, false), 131);   // 131.25
+    expect("byte.f_mid_up", temp_grid_byte(0, 250, 40, 80, 61, false, true), 132);
+    expect("byte.below", temp_grid_byte(0, 250, 54, 58, 50, false, false), -250);
+    expect("byte.c", temp_grid_byte(0, 250, 54, 58, 15, true, true), 313);         // 312.5
+    expect("byte.c_neg", temp_grid_byte(0, 250, 33, 41, 0, true, false), -32);     // -31.25
+    // Every byte of the band reads back to a temperature whose byte rounds to it.
+    for (int t = 20; t <= 90; ++t) {
+        const int lo = temp_grid_byte(0, 250, 20, 90, t, false, false);
+        const int hi = temp_grid_byte(0, 250, 20, 90, t, false, true);
+        expect("byte.round", hi - lo <= 1 && lo <= hi, 1);
+    }
+}
+
+// Over many plots and bands: where the widened scale has the rows, two lines at least show,
+// and the curve's own band lies inside the widened ends.
+static void test_two_lines_sweep(void) {
+    TempGridLine l[TEMP_GRID_MAX_LINES];
+    TempGridFit g;
+    TempAxisFit fit;
+    int cases = 0;
+    for (int celsius = 0; celsius <= 1; ++celsius) {
+        for (int base = 30; base <= 228; base += 7) {
+            for (int t_min = -40; t_min <= 100; t_min += 3) {
+                for (int span = 1; span <= 12; ++span) {
+                    const int n = widened(base, t_min, t_min + span, celsius, &g, &fit, l);
+                    ++cases;
+                    if (!g.ok) { continue; }
+                    // The widened ends' rows apart: the plot's rows less both margins.
+                    if (g.ends && base - 2 * MARGIN >= 2 * TEMP_GRID_MIN_GAP && n < 2) {
+                        printf("FAIL sweep c=%d base=%d %d..%d: %d lines\n", celsius, base, t_min,
+                               t_min + span, n);
+                        s_failures++;
+                    }
+                    if (g.ends & 1) { expect("sweep.low", g.low <= s_lo, 1); }
+                    if (g.ends & 2) { expect("sweep.high", g.high >= s_hi, 1); }
+                }
+            }
+        }
+    }
+    expect("sweep.cases", cases > 10000, 1);
 }
 
 // Every plot height and band against the renderer's rule (reference): the same lines, rows
@@ -395,6 +599,11 @@ static void test_give_way(void) {
 int main(void) {
     test_scale();
     test_lines();
+    test_past_the_range();
+    test_two_lines();
+    test_flat();
+    test_byte();
+    test_two_lines_sweep();
     test_against_reference();
     test_rhythm();
     test_numbers();

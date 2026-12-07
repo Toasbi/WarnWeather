@@ -20,14 +20,35 @@
 // byte lands on the curve's own row for that byte.
 //
 // THE LINES. A dotted line every 5 °C or 10 °F, a solid one at 0 and at every multiple of
-// 20 °C or 40 °F, below 0 too; 32 °F gets no line of its own. Only over the curve's own
-// range: a line's value lies between the low and the high the graph names (the values the
-// high and low labels print: the hours on screen, or with GRAPH_OPT_SCALE_NUMS the scale's
-// ends), never above the high or below the low. And only on the plot's rows from its top + 2
-// to its zero row - 3 (nearer, it reads as the plot's frame). Where two
-// shown lines would stand under TEMP_GRID_MIN_GAP rows apart the step doubles (5, 10, 20 ...
-// °C; 10, 20, 40 ... °F), at every graph height. Order: 0 first, then the other solid lines,
-// then the dotted ones, each group nearest 0 first (the lower of two as near).
+// 20 °C or 40 °F, below 0 too; 32 °F gets no line of its own. Over the curve's own range: a
+// line's value lies between the low and the high the graph names (the values the high and low
+// labels print: the hours on screen, or with GRAPH_OPT_SCALE_NUMS the scale's ends), never
+// above the high or below the low; and every solid line whose row the plot shows, past the high
+// or the low too (the owner, 7 Dec: "the 0 degree line is not showing.. Would be nice if at
+// least that is showing"). Only on the plot's rows from its top + 2 to its zero row - 3
+// (nearer, it reads as the plot's frame). Where two shown lines would stand under
+// TEMP_GRID_MIN_GAP rows apart the step doubles (5, 10, 20 ... °C; 10, 20, 40 ... °F), at
+// every graph height; a solid line then is one on the doubled step's grid too. Order: 0 first,
+// then the other solid lines, then the dotted ones, each group nearest 0 first (the lower of
+// two as near).
+//
+// THE TWO LINES (the owner, 7 Dec: "to make gridlines work, we probably have to show always
+// two? Otherwise it's hard to get a feel for it", and on halving the step: "Stay at 5"). Where
+// the first step (5 °C or 10 °F, before any doubling) shows fewer than two lines, the range
+// widens to the nearest line past the low (a multiple of the step under the low and under the
+// one line shown) or past the high, the nearer one (the lower on a tie), or to both where none
+// shows; and the curve's fit widens with it (temp_grid_fit), so the curve keeps its shape on a
+// slightly taller scale whose end rows those lines take. The step is then decided once more on
+// the widened scale, as THE LINES say, so a plot too short for two lines 8 rows apart even then
+// shows what it can: it never widens again. The high and low labels keep printing the hours'
+// own values, and keep naming the curve's own highest and lowest rows. Only a graph with Grid
+// lines on widens.
+//
+// THE FLAT BAND. Where the air is the same every hour sent, TEMP_MIN and TEMP_MAX are one value
+// and the band has no slope, so no scale: the curve then lies mid-plot (temp_axis_pad.h
+// temp_axis_fit_range), and no line shows. Where the curve's fit range is that one byte too,
+// the band takes one °F a byte through it (temp_grid_flat_band): no line shows on it, so the
+// range widens to the lines either side of the curve, which lands between them.
 //
 // THE NUMBERS. In the high and low's font, Gothic 24, bold with Bold values (its digit ink 14
 // rows, 10 under the box top, in both faces: status_metrics.h status_cap_h and status_ink_top,
@@ -41,6 +62,8 @@
 // it would come within 2 px beside, or 3 px over or under, the high's or the low's ink.
 #include <stdbool.h>
 #include <stdint.h>
+
+#include "c/appendix/temp_axis_pad.h"
 
 #define TEMP_GRID_STEP_C        5     // a dotted line every 5 °C
 #define TEMP_GRID_STEP_F        10    // or 10 °F
@@ -147,52 +170,170 @@ static inline bool temp_grid_before(const TempGridLine *a, const TempGridLine *b
     return aa != ab ? aa < ab : a->t < b->t;
 }
 
+// The values the shown rows of a plot hold (THE LINES: from its top row `top` + 2 to its zero
+// row `base` - 3) on scale s, inside TEMP_GRID_T_LIMIT, into *vlo .. *vhi. False where it shows
+// no row, or no value.
+static inline bool temp_grid_rows_values(const TempGridScale *s, int top, int base, int *vlo,
+                                         int *vhi) {
+    const int y_top = top + TEMP_GRID_ROW_TOP, y_base = base - TEMP_GRID_ROW_BASE;
+    if (y_top > y_base) { return false; }
+    *vlo = temp_grid_value_from(s, y_base);
+    *vhi = temp_grid_value_to(s, y_top);
+    if (*vlo < -TEMP_GRID_T_LIMIT) { *vlo = -TEMP_GRID_T_LIMIT; }   // a scale no weather has
+    if (*vhi > TEMP_GRID_T_LIMIT) { *vhi = TEMP_GRID_T_LIMIT; }
+    return *vlo <= *vhi;
+}
+
+// The next line's value over t (THE LINES) at `step`: the next multiple of the step in lo .. hi
+// (the range the graph names, inside the shown rows' values), or the next solid line on the
+// step's grid (a multiple of `solid`, or of the step once it has doubled past it), whichever is
+// lower. The caller stops past the shown rows' highest value. Every step doubles from 5 °C or
+// 10 °F and every solid step is 4 of them, so the larger of the two is a multiple of the other.
+static inline int temp_grid_next(int t, int step, int solid, int lo, int hi) {
+    const int big = step > solid ? step : solid;
+    const int on = (int) (temp_grid_floor_div(t, big) + 1) * big;
+    const int from = t + 1 > lo ? t + 1 : lo;
+    const int in = (int) temp_grid_ceil_div(from, step) * step;
+    return (in <= hi && in < on) ? in : on;
+}
+
 // The lines on scale s in a plot whose top row is `top` and zero row `base` (screen rows), in
 // the numbers' order, into out[TEMP_GRID_MAX_LINES], their numbers not yet placed
 // (TEMP_GRID_NO_NUMBER), over the curve's range `low` .. `high` (whole degrees in the display
-// unit: the low and the high the graph names). The values the lines take are those of that
-// range the shown rows hold, [lo, hi]; the step doubles while two lines of it would stand
-// under TEMP_GRID_MIN_GAP rows apart: at once while there are more of them than the rows
-// could hold so far apart, else by their rows.
+// unit: the low and the high the graph names, or as THE TWO LINES widened them), with every
+// solid line past it that the shown rows hold. The step doubles while two of them, side by
+// side, would stand under TEMP_GRID_MIN_GAP rows apart.
 static inline TempGridSet temp_grid_lines(const TempGridScale *s, int top, int base, int low,
                                           int high, bool celsius, TempGridLine *out) {
     TempGridSet set = { 0, celsius ? TEMP_GRID_STEP_C : TEMP_GRID_STEP_F, INT16_MAX };
     const int solid = celsius ? TEMP_GRID_SOLID_C : TEMP_GRID_SOLID_F;
-    const int y_top = top + TEMP_GRID_ROW_TOP, y_base = base - TEMP_GRID_ROW_BASE;
-    if (y_top > y_base) { return set; }
-    int lo = temp_grid_value_from(s, y_base), hi = temp_grid_value_to(s, y_top);
-    if (lo < low) { lo = low; }      // never below the low the graph names
-    if (hi > high) { hi = high; }    // nor above its high
-    if (lo < -TEMP_GRID_T_LIMIT) { lo = -TEMP_GRID_T_LIMIT; }   // a scale no weather has
-    if (hi > TEMP_GRID_T_LIMIT) { hi = TEMP_GRID_T_LIMIT; }
-    if (lo > hi) { return set; }
-    int k0, k1;
+    int vlo, vhi;
+    if (!temp_grid_rows_values(s, top, base, &vlo, &vhi)) { return set; }
+    const int lo = low > vlo ? low : vlo, hi = high < vhi ? high : vhi;
     for (;; set.step *= 2) {
-        k0 = (int) temp_grid_ceil_div(lo, set.step);
-        k1 = (int) temp_grid_floor_div(hi, set.step);
-        if (k1 - k0 < 1) { break; }                            // one line or none
-        if ((k1 - k0) * TEMP_GRID_MIN_GAP > y_base - y_top) { continue; }   // too many
         bool apart = true;
-        for (int k = k0, prev = temp_grid_row(s, k0 * set.step); apart && k < k1; ++k) {
-            const int y = temp_grid_row(s, (k + 1) * set.step);
+        int t = temp_grid_next(vlo - 1, set.step, solid, lo, hi);
+        for (int prev = temp_grid_row(s, t); apart && t <= vhi; ) {
+            t = temp_grid_next(t, set.step, solid, lo, hi);
+            if (t > vhi) { break; }
+            const int y = temp_grid_row(s, t);
             apart = prev - y >= TEMP_GRID_MIN_GAP;
             prev = y;
         }
-        if (apart) { break; }
+        if (apart) { break; }                   // one line or none, or all far enough apart
     }
-    for (int k = k0; k <= k1 && set.n < TEMP_GRID_MAX_LINES; ++k) {
-        const int t = k * set.step;
+    int prev_t = 0, prev_y = 0;
+    for (int t = temp_grid_next(vlo - 1, set.step, solid, lo, hi);
+         t <= vhi && set.n < TEMP_GRID_MAX_LINES; t = temp_grid_next(t, set.step, solid, lo, hi)) {
         TempGridLine l = { (int16_t) t, (int16_t) temp_grid_row(s, t), TEMP_GRID_NO_NUMBER,
                            t % solid == 0 };
-        if (set.n > 0) {
-            const int dy = out[set.n - 1].y - l.y;   // the previous line is a step lower
-            if (dy < set.dy) { set.dy = dy; }
+        if (set.n > 0 && t - prev_t == set.step && prev_y - l.y < set.dy) {
+            set.dy = prev_y - l.y;              // two lines side by side, a step apart
         }
-        int i = set.n++;                              // insertion into the numbers' order
+        prev_t = t;
+        prev_y = l.y;
+        int i = set.n++;                        // insertion into the numbers' order
         for (; i > 0 && temp_grid_before(&l, &out[i - 1]); --i) { out[i] = out[i - 1]; }
         out[i] = l;
     }
     return set;
+}
+
+// THE TWO LINES on scale s (NULL: THE FLAT BAND, where none shows) in a plot whose top row is
+// `top` and zero row `base`: where the first step shows fewer than two lines over *low .. *high
+// (and the solid lines past it), the range widened to the nearest line past the low or past the
+// high, the nearer (the lower on a tie), or to both where none shows. Returns the ends it
+// widened: bit 0 the low, bit 1 the high, 0 none (two lines show, or the plot shows no row).
+static inline int temp_grid_widen(const TempGridScale *s, int top, int base, int *low,
+                                  int *high, bool celsius) {
+    const int step = celsius ? TEMP_GRID_STEP_C : TEMP_GRID_STEP_F;
+    const int solid = celsius ? TEMP_GRID_SOLID_C : TEMP_GRID_SOLID_F;
+    if (top + TEMP_GRID_ROW_TOP > base - TEMP_GRID_ROW_BASE) { return 0; }
+    int shown = 0, lo_edge = *low, hi_edge = *high, vlo, vhi;
+    if (s && temp_grid_rows_values(s, top, base, &vlo, &vhi)) {
+        const int lo = *low > vlo ? *low : vlo, hi = *high < vhi ? *high : vhi;
+        for (int t = temp_grid_next(vlo - 1, step, solid, lo, hi); t <= vhi && shown < 2;
+             t = temp_grid_next(t, step, solid, lo, hi)) {
+            ++shown;
+            if (t < lo_edge) { lo_edge = t; }   // a solid line past the low: the next one under it
+            if (t > hi_edge) { hi_edge = t; }
+        }
+    }
+    if (shown >= 2) { return 0; }
+    const int l = (int) (temp_grid_ceil_div(lo_edge, step) - 1) * step;    // under the low
+    const int h = (int) (temp_grid_floor_div(hi_edge, step) + 1) * step;   // over the high
+    const int ends = shown == 0 ? 3 : (*low - l <= h - *high ? 1 : 2);
+    if (ends & 1) { *low = l; }
+    if (ends & 2) { *high = h; }
+    return ends;
+}
+
+// Temperature t's byte on the band (THE SCALE's b(t): bytes g_lo and g_hi are t_min_f and
+// t_max_f °F, t_max_f > t_min_f), rounded down, or up with `up`. In °C with `celsius`.
+static inline int temp_grid_byte(int g_lo, int g_hi, int t_min_f, int t_max_f, int t,
+                                 bool celsius, bool up) {
+    const int32_t g = g_hi - g_lo, ts = t_max_f - t_min_f;
+    const int32_t den = celsius ? 5 : 1, m = celsius ? 9 : 1;
+    const int32_t c0 = celsius ? 160 - 5 * t_min_f : -t_min_f;
+    const int32_t num = (int32_t) g_lo * den * ts + (m * t + c0) * g, d = den * ts;
+    return (int) (up ? temp_grid_ceil_div(num, d) : temp_grid_floor_div(num, d));
+}
+
+// THE FLAT BAND: where the band has no slope and the curve's fit range is one byte r_lo, the
+// band becomes that byte and the next (the one under it at 255) one °F apart, the curve's
+// TEMP_MIN on its byte. True where it did; false leaves the band as it is.
+static inline bool temp_grid_flat_band(int *g_lo, int *g_hi, int *t_min_f, int *t_max_f,
+                                       int r_lo, int r_hi) {
+    if (r_lo != r_hi || (*g_hi > *g_lo && *t_max_f > *t_min_f)) { return false; }
+    const int b = r_lo < 255 ? r_lo : 254;
+    *t_min_f -= r_lo - b;
+    *t_max_f = *t_min_f + 1;
+    *g_lo = b;
+    *g_hi = b + 1;
+    return true;
+}
+
+// The grid lines' scale for one redraw: the band (bytes g_lo .. g_hi are t_min_f .. t_max_f °F)
+// and the range the lines take, low .. high, as THE TWO LINES widened it (`ends`, their bits);
+// ok false: no scale, no lines.
+typedef struct { int16_t g_lo, g_hi, t_min_f, t_max_f, low, high; uint8_t ok, ends; } TempGridFit;
+
+// The curve's fit (temp_axis_pad.h temp_axis_fit_range: the fit range `r`, bytes, on the
+// margins `m` of a plot `plot_h` content rows tall) as a graph with grid lines takes it: widened
+// by THE TWO LINES. The band bytes g_lo .. g_hi are t_min_f .. t_max_f °F (THE SCALE; THE FLAT
+// BAND where it has no slope), the range the high and low name low .. high (the display unit,
+// °C with `celsius`). Where an end widens, the fit range takes that line's byte (rounded
+// outward) where it lies past the range: the line lands on the margin row, or a row from it
+// (the fit's offset rounds a negative byte's rows towards 0, the scale down), inside the rows
+// THE LINES show.
+// The band and the lines' range into *g; returns the fit.
+static inline TempAxisFit temp_grid_fit(TempAxisRange r, TempMargin m, int plot_h, int full_scale,
+                                        int g_lo, int g_hi, int t_min_f, int t_max_f, int low,
+                                        int high, bool celsius, TempGridFit *g) {
+    const TempAxisFit fit = temp_axis_fit_range(r, m, plot_h, full_scale);
+    const bool flat = temp_grid_flat_band(&g_lo, &g_hi, &t_min_f, &t_max_f, r.lo, r.hi);
+    *g = (TempGridFit){ (int16_t) g_lo, (int16_t) g_hi, (int16_t) t_min_f, (int16_t) t_max_f,
+                        (int16_t) low, (int16_t) high, 0, 0 };
+    TempGridScale s;
+    if (!temp_grid_scale(plot_h, fit.off, fit.d, fit.span, g_lo, g_hi, t_min_f, t_max_f, celsius,
+                         &s)) {
+        return fit;
+    }
+    g->ok = 1;
+    const int ends = temp_grid_widen(flat ? NULL : &s, 0, plot_h, &low, &high, celsius);
+    if (!ends) { return fit; }
+    g->ends = (uint8_t) ends;
+    g->low = (int16_t) low;
+    g->high = (int16_t) high;
+    if (ends & 1) {
+        const int b = temp_grid_byte(g_lo, g_hi, t_min_f, t_max_f, low, celsius, false);
+        if (b < r.lo) { r.lo = b; }
+    }
+    if (ends & 2) {
+        const int b = temp_grid_byte(g_lo, g_hi, t_min_f, t_max_f, high, celsius, true);
+        if (b > r.hi) { r.hi = b; }
+    }
+    return temp_axis_fit_range(r, m, plot_h, full_scale);
 }
 
 // The numbers' rhythm: every line's number (1), every other line's (2) or every fourth's (4),
