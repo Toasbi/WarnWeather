@@ -84,8 +84,25 @@
         return places(S, env).some(function (place) { return place !== NONE; });
     }
 
+    // CLAY_DAILY_SUMMARY's bits (ADR 0015): 0-2 the days, 3 Weather icons on.
+    var ICONS_BIT = 0x08;
+
+    /**
+     * CLAY_DAILY_SUMMARY, the Clay message's word for a known emery (clay-payload.js): the days in
+     * bits 0-2 and Weather icons in bit 3, 0 while no screen shows Daily summary.
+     * @param {?Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {number}
+     */
+    function clayWord(S, env) {
+        if (!shown(S, env)) { return 0; }
+        return days(S) | (icons(S) ? ICONS_BIT : 0);
+    }
+
     var api = {
         KEYS: KEYS,
+        ICONS_BIT: ICONS_BIT,
+        clayWord: clayWord,
         DAYS: DAYS,
         DEFAULT_DAYS: DEFAULT_DAYS,
         PLACES: PLACES,

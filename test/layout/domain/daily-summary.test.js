@@ -51,3 +51,23 @@ test('only a known emery\'s custom screens show it', () => {
   assert.equal(dailySummary.shown(S, UNKNOWN), false);
   assert.equal(dailySummary.shown(Object.assign({}, S, { layoutPreset: 'compactCal' }), EMERY), false);
 });
+
+test('CLAY_DAILY_SUMMARY: the days in bits 0-2, Weather icons in bit 3, 0 while no screen shows it', () => {
+  const S = Object.assign({}, SCREENS, { viewDaily0: 'under' });
+  assert.equal(dailySummary.clayWord(S, EMERY), 5 | 8);
+  assert.equal(dailySummary.clayWord(Object.assign({}, S, { dailySummaryDays: '3', dailySummaryIcons: false }), EMERY), 3);
+  assert.equal(dailySummary.clayWord(SCREENS, EMERY), 0);
+  assert.equal(dailySummary.clayWord(S, BASALT), 0);
+});
+
+test('CLAY_DAILY_SUMMARY rides a known emery\'s Clay bundle only', () => {
+  const clayPayload = require('../../../src/pkjs/settings/domain/clay-payload.js');
+  const S = Object.assign({}, SCREENS, { viewDaily0: 'clock', dailySummaryDays: '3' });
+  const now = new Date(2026, 11, 6, 12);
+  assert.equal(clayPayload.buildClayPayload(S, { platform: 'emery' }, now).CLAY_DAILY_SUMMARY, 3 | 8);
+  assert.equal(clayPayload.buildClayPayload(SCREENS, { platform: 'emery' }, now).CLAY_DAILY_SUMMARY, 0);
+  ['basalt', 'aplite', 'diorite', 'chalk'].forEach((platform) => {
+    assert.equal('CLAY_DAILY_SUMMARY' in clayPayload.buildClayPayload(S, { platform: platform }, now), false, platform);
+  });
+  assert.equal('CLAY_DAILY_SUMMARY' in clayPayload.buildClayPayload(S, null, now), false, 'an unknown watch');
+});
