@@ -1,14 +1,14 @@
 // src/pkjs/layout/domain/daily-summary-look.js — ES5. Daily summary's look as the watch lays it out
 // (Pebble Time 2, docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md): the settings page's
-// mirror of the watch's rules in src/c/appendix/daily_summary.h (its comment states them: THE LOOK,
-// THE ROWS, THE COLUMNS). Every function here is that header's function of the same name
+// mirror of the watch's rules in src/c/appendix/daily_summary.h (its comment states them: THE
+// SETTING, THE LOOK, THE ROWS, WHERE IT STANDS, THE COLUMNS). Every function here is that header's function of the same name
 // (daily_summary_<name>, daily_look_<name>), in the same integer arithmetic, so the screen pictures
 // (page/layout/preview-watch.js) draw each day's weekday, icon, high and low on the pixels the watch
 // draws them on; scripts/check-daily-summary-lockstep.js holds the two together over
 // test/c/daily_summary_dump.c's results, and test/layout/domain/daily-summary-look.test.js pins the
 // mirror's own cases.
 //
-// A day's widths (DailyWidths) are what the watch measures: its texts in Gothic 18 (bold with Bold
+// A day's widths (DailyWidths) are what the watch measures: its texts in Gothic 24 (bold with Bold
 // values), the '|' between the high and the low, and its icon's box at 17 and at 15 px.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script> on
@@ -17,25 +17,29 @@
     var daysGraph = typeof require !== 'undefined' ? require('../../forecast-graphs/domain/days-graph.js')
         : window.DaysGraph;
 
-    // daily_summary.h DAILY_LOOK_*: CLAY_DAILY_SUMMARY's bits (the days, Weather icons) and the
-    // watch's own (the 15 px icons, every high over its low, no weekdays).
-    var LOOK = { DAYS: 0x07, ICONS: 0x08, WIRE: 0x0F, SMALL: 0x10, STACKED: 0x20, NO_WD: 0x40 };
-    // daily_summary.h DailyPlace: the view ext word's bits 13-14 (view-cycle.js DAILY_*).
-    var PLACE = { NONE: 0, CLOCK: 1, OVER: 2, UNDER: 3 };
-    var FONT_H = 18;       // DAILY_FONT_H: Gothic 18
+    // daily_summary.h DAILY_LOOK_*: the setting's bits for a screen (the days, Weather icons) and
+    // the watch's own (the 15 px icons, every high over its low, no weekdays).
+    var LOOK = { DAYS: 0x07, ICONS: 0x08, SET: 0x0F, SMALL: 0x10, STACKED: 0x20, NO_WD: 0x40 };
+    // daily_summary.h DAILY_WIRE_*: CLAY_DAILY_SUMMARY, 4 bits a screen (its place, its 3 days)
+    // and Weather icons (THE SETTING).
+    var WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS: 0x1000, MASK: 0x1FFF };
+    // daily_summary.h DailyJoin: how the band meets a forecast graph beside it (view-cycle.js
+    // dailyJoin).
+    var JOIN = { NONE: 0, OVER: 1, UNDER: 2 };
+    var FONT_H = 24;       // DAILY_FONT_H: Gothic 24
     var PAD = 2;           // DAILY_PAD
     var GAP = 3;           // DAILY_GAP: between two rows
     var ICON_GAP = 4;      // DAILY_ICON_GAP: side by side, between the icon and the text
     var ICON_PX = 17;      // DAILY_ICON_PX
     var ICON_SMALL_PX = 15;   // DAILY_ICON_SMALL_PX
-    var FIT_PAD = 2;       // DAILY_FIT_PAD: a day fits while it leaves its column 2 px
-    var GRAPH_GAP = 4;     // DAILY_GRAPH_GAP: right under the graph, the graph's bottom pad
+    var FIT_PAD = 1;       // DAILY_FIT_PAD: a day fits while it leaves its column 1 px
+    var GRAPH_GAP = 4;     // DAILY_GRAPH_GAP: right under the graph, the band's first rows
     var GRAPH_FOOT = 20;   // DAILY_GRAPH_FOOT: the graph's axis and its weekdays or hours
     var GRAPH_TICKS = 7;   // DAILY_GRAPH_TICKS: its ticks alone
     var PLOT_MIN = 20;     // DAILY_PLOT_MIN: the graph's lines the 17 px icons leave at least
     var DAY_S = 86400;     // DAILY_SUMMARY_DAY_S
     var NOON_S = 43200;    // DAILY_SUMMARY_NOON_S
-    // status_metrics.h at Gothic 18: a line's cap (status_cap_h) and the blank rows over it
+    // status_metrics.h at Gothic 24: a line's cap (status_cap_h) and the blank rows over it
     // (status_ink_top), where the watch's text box starts above a cap's first row.
     var CAP = Math.floor(FONT_H / 2) + 2;
     var INK_TOP = FONT_H - CAP;
@@ -109,7 +113,7 @@
     }
 
     /**
-     * The piece's height (daily_summary_h): its pads, and its text and icon one under the other
+     * The band's height (daily_summary_h): its pads, and its text and icon one under the other
      * or beside.
      * @param {number} look LOOK bits.
      * @returns {number}
@@ -275,53 +279,71 @@
     }
 
     /**
-     * The look a place starts from before the fit (daily_summary_base_look): the wire's bits, and
-     * no weekdays right under a days graph whose columns it takes.
-     * @param {number} wire CLAY_DAILY_SUMMARY. @param {number} place A PLACE.
-     * @param {boolean} joined Beside a days graph of as many days.
+     * A screen's place in CLAY_DAILY_SUMMARY (daily_wire_place): 0 none, else 1 + how many of its
+     * bands stand above the band.
+     * @param {number} wire CLAY_DAILY_SUMMARY. @param {number} i The screen, 0..2.
      * @returns {number}
      */
-    function baseLook(wire, place, joined) {
-        var look = wire & LOOK.WIRE;
-        if (place === PLACE.UNDER && joined) { look |= LOOK.NO_WD; }
+    function wirePlace(wire, i) {
+        return (wire >> (WIRE.BITS * i)) & WIRE.PLACE;
+    }
+
+    /**
+     * A screen's look in CLAY_DAILY_SUMMARY (daily_wire_look): its days and Weather icons.
+     * @param {number} wire CLAY_DAILY_SUMMARY. @param {number} i The screen, 0..2.
+     * @returns {number}
+     */
+    function wireLook(wire, i) {
+        var three = Boolean((wire >> (WIRE.BITS * i)) & WIRE.THREE_DAYS);
+        return (three ? 3 : 5) | ((wire & WIRE.ICONS) ? LOOK.ICONS : 0);
+    }
+
+    /**
+     * The look the band starts from before the fit (daily_summary_base_look): the screen's days
+     * and icons, and no weekdays right under a days graph of its days, which names them.
+     * @param {number} set LOOK bits; only LOOK.SET is read. @param {number} join A JOIN.
+     * @param {number} graphDays The forecast graph's days, 0 for an hourly one or none.
+     * @returns {number}
+     */
+    function baseLook(set, join, graphDays) {
+        var look = set & LOOK.SET;
+        if (join === JOIN.UNDER && graphDays === days(look)) { look |= LOOK.NO_WD; }
         return look;
     }
 
     /**
-     * A band `bandH` rows tall split for the piece over or under the graph (daily_summary_split).
-     * @param {number} place PLACE.OVER or PLACE.UNDER. @param {number} look The fitted look.
-     * @param {number} bandH The forecast graph's band. @param {boolean} joined
-     * @returns {{sumY: number, sumH: number, lead: number, graphY: number, graphH: number,
-     *     look: number, ticksOnly: boolean}}
+     * Whether the days graph right under the band keeps its ticks alone under its zero row
+     * (daily_summary_ticks_only): a graph of the band's days.
+     * @param {number} look LOOK bits. @param {number} join A JOIN. @param {number} graphDays
+     * @returns {boolean}
      */
-    function split(place, look, bandH, joined) {
-        var ticksOnly = place === PLACE.OVER && joined;
-        var gap = place === PLACE.UNDER ? GRAPH_GAP : 0;
-        var foot = ticksOnly ? GRAPH_TICKS : GRAPH_FOOT;
-        var h = height(look);
-        if ((look & LOOK.ICONS) && !(look & LOOK.SMALL) && bandH - h - gap - foot < PLOT_MIN) {
-            look |= LOOK.SMALL;
-            h = height(look);
+    function ticksOnly(look, join, graphDays) {
+        return join === JOIN.OVER && graphDays === days(look);
+    }
+
+    /**
+     * The look beside a forecast graph `graphH` rows tall (daily_summary_plot_look): the 15 px
+     * icons where the 17 px ones would leave its lines under PLOT_MIN rows.
+     * @param {number} look The fitted look. @param {number} graphH The graph's band.
+     * @param {boolean} ticks The graph keeps its ticks alone.
+     * @returns {number}
+     */
+    function plotLook(look, graphH, ticks) {
+        var foot = ticks ? GRAPH_TICKS : GRAPH_FOOT;
+        if ((look & LOOK.ICONS) && !(look & LOOK.SMALL) && graphH - foot < PLOT_MIN) {
+            return look | LOOK.SMALL;
         }
-        var graphH = Math.max(bandH - h - gap, 0);
-        var out = { look: look, lead: gap, graphH: graphH, ticksOnly: ticksOnly, sumH: bandH - graphH };
-        if (place === PLACE.UNDER) {
-            out.graphY = 0;
-            out.sumY = graphH;
-        } else {
-            out.sumY = 0;
-            out.graphY = bandH - graphH;
-        }
-        return out;
+        return look;
     }
 
     var api = {
-        LOOK: LOOK, PLACE: PLACE, FONT_H: FONT_H, PAD: PAD, GAP: GAP, ICON_GAP: ICON_GAP, ICON_PX: ICON_PX,
+        LOOK: LOOK, WIRE: WIRE, JOIN: JOIN, FONT_H: FONT_H, PAD: PAD, GAP: GAP, ICON_GAP: ICON_GAP, ICON_PX: ICON_PX,
         ICON_SMALL_PX: ICON_SMALL_PX, FIT_PAD: FIT_PAD, GRAPH_GAP: GRAPH_GAP, GRAPH_FOOT: GRAPH_FOOT,
         GRAPH_TICKS: GRAPH_TICKS, PLOT_MIN: PLOT_MIN, DAY_S: DAY_S, NOON_S: NOON_S, CAP: CAP, INK_TOP: INK_TOP,
         days: days, side: side, iconPx: iconPx, half: half, lines: lines, textH: textH, height: height,
         rows: rows, colW: colW, iconW: iconW, numbersW: numbersW, need: need, fits: fits, fit: fit, x: x,
-        past: past, column: column, baseLook: baseLook, split: split
+        past: past, column: column, wirePlace: wirePlace, wireLook: wireLook, baseLook: baseLook,
+        ticksOnly: ticksOnly, plotLook: plotLook
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.DailySummaryLook = api; }

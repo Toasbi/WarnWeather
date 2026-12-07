@@ -962,51 +962,69 @@ test('packExt: the graph style rides bits 9-10, only on a view with a forecast g
   assert.equal(vc.packExt(extSpec({})), 0, 'no style → the word every watch had');
 });
 
-// Daily summary (Pebble Time 2, docs/adr/0015): its place rides ext bits 13-14, normalised as
-// the watch normalises it (src/c/windows/layout.c spec_normalise_ext), and over the clock its
-// height (daily_summary.h daily_summary_h) takes the top band's seat in the fit check;
-// scripts/check-fit-lockstep.js holds both to the watch's engine shape by shape.
-test('packExt: Daily summary rides bits 13-14, over the clock only with no top area', () => {
-  const noTop = { tier: vc.TIER_NONE, top: vc.TOP_EMPTY };
-  assert.equal(vc.packExt(extSpec(Object.assign({ daily: vc.DAILY_CLOCK }, noTop))), 1 << 13);
-  assert.equal(vc.packExt(extSpec({ daily: vc.DAILY_CLOCK })), 0, 'not under a calendar');
-  assert.equal(vc.packExt(extSpec({ daily: vc.DAILY_OVER })), 2 << 13, 'over the forecast');
-  assert.equal(vc.packExt(extSpec({ daily: vc.DAILY_UNDER, graphStyle: 1 })), (3 << 13) | (1 << 9));
-  assert.equal(vc.packExt(extSpec({ body: vc.BODY_GRAPH, daily: vc.DAILY_UNDER })), 0,
-    'not under a health graph');
-  assert.equal(vc.packExt(extSpec({ body: vc.BODY_RADAR, daily: vc.DAILY_OVER })), 0,
-    'not over the radar');
-  assert.equal(vc.packExt(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_GRAPH,
-    topKind: vc.TOP_KIND_FORECAST, body: vc.BODY_NONE, daily: vc.DAILY_OVER })), 2 << 13,
-  'over a forecast graph in the top band');
-  const w = vc.packWire(extSpec(Object.assign({ daily: vc.DAILY_CLOCK, stripOff: true }, noTop)));
-  assert.ok(w < 0x80000000, 'bit 15 stays clear: the word stays a positive int32');
-  assert.equal(vc.unpackWire(w).daily, vc.DAILY_CLOCK);
-  assert.equal(vc.packWire(vc.unpackWire(w)), w, 'round trip');
-  assert.equal(vc.cloneSpec({ daily: 2, dailyLook: 13 }).dailyLook, 13, 'cloneSpec keeps the look');
-  assert.equal(vc.resolveForFit(extSpec({ daily: vc.DAILY_CLOCK }), true, true).daily, undefined,
-    'the fit check drops a place the watch reads as none');
+// Daily summary (Pebble Time 2, docs/adr/0015): a band of the stack, fixed before a walk slot from
+// its place (placeDaily, the watch's view_spec_place_daily), sized by its look (daily_summary.h
+// daily_summary_h) and joined to a forecast graph beside it (dailyJoin); it rides
+// CLAY_DAILY_SUMMARY, never the view word. scripts/check-fit-lockstep.js holds all of it to the
+// watch's engine shape by shape.
+test('placeDaily: the walk slot it stands before, from 1 + the bands above it, and the view word untouched', () => {
+  const noTop = () => extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY });
+  // No top area, the clock, the Forecast bar, the forecast graph: a NONE view walks T C A B.
+  assert.equal(vc.placeDaily(noTop(), 1, 13).daily, 2, 'first: before the clock');
+  assert.equal(vc.placeDaily(noTop(), 3, 13).daily, 5, 'before the graph');
+  assert.equal(vc.placeDaily(noTop(), 4, 13).daily, 6, 'after the graph');
+  assert.equal(vc.placeDaily(noTop(), 6, 13).daily, 6, 'past every band');
+  const s = vc.placeDaily(noTop(), 2, 11);
+  assert.deepEqual([s.daily, s.dailyLook, s.order], [3, 11, 1], 'its look kept, its legacy order made its own');
+  assert.equal(vc.dailyPlace(s), 2, 'dailyPlace reads the place back');
+  assert.equal(vc.placeDaily(s, 0, 11).daily, undefined, 'place 0: none');
+  // A compact calendar's legacy order is code 0: it keeps it.
+  const cal = vc.placeDaily(extSpec({}), 2, 13);
+  assert.deepEqual([cal.daily, cal.order], [2, undefined], 'after the calendar, before the Forecast bar (T A C B)');
+  assert.ok(vc.isStacked(cal), 'a view with it stacks its walk literally');
+  // The view word carries none of it: bits 13-15 stay clear.
+  assert.equal(vc.packExt(cal), 0);
+  assert.equal(vc.cloneSpec(cal).dailyLook, 13, 'cloneSpec keeps the look');
+  assert.equal(vc.resolveForFit(cal, true, true).daily, 2, 'the fit check keeps its slot');
 });
 
-test('dailySummaryH: the heights ADR 0015 names', () => {
+test('dailyJoin: right over or right under the forecast graph, the body\'s or a top graph\'s', () => {
+  const at = (over, place) => vc.placeDaily(extSpec(Object.assign({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }, over)), place, 13);
+  assert.equal(vc.dailyJoin(at({}, 3)), vc.DAILY_JOIN_OVER);
+  assert.equal(vc.dailyJoin(at({}, 4)), vc.DAILY_JOIN_UNDER);
+  assert.equal(vc.dailyJoin(at({}, 2)), vc.DAILY_JOIN_NONE, 'between the clock and the bar');
+  assert.equal(vc.dailyJoin(at({ body: vc.BODY_GRAPH }, 4)), vc.DAILY_JOIN_NONE, 'under the health graph');
+  assert.equal(vc.dailyJoin(at({ body: vc.BODY_RADAR }, 3)), vc.DAILY_JOIN_NONE, 'over the radar');
+  const top = at({ top: vc.TOP_GRAPH, body: vc.BODY_NONE, order: 1 }, 2);
+  assert.equal(vc.dailyJoin(top), vc.DAILY_JOIN_UNDER, 'under a forecast graph in the top band');
+  assert.equal(vc.dailyJoin(Object.assign({}, top, { topKind: vc.TOP_KIND_HEALTH })), vc.DAILY_JOIN_NONE);
+  // The radar folded to the forecast without radar data: the slot stays, and it joins.
+  assert.equal(vc.dailyJoin(vc.resolveForFit(at({ body: vc.BODY_RADAR }, 3), false, true)), vc.DAILY_JOIN_OVER);
+  assert.equal(vc.dailyJoin(null), vc.DAILY_JOIN_NONE);
+});
+
+test('dailySummaryH: the heights ADR 0015 names, in Gothic 24', () => {
   const icons = vc.DAILY_LOOK_ICONS;
-  assert.equal(vc.dailySummaryH(5 | icons), 49, '5 days over the clock');
-  assert.equal(vc.dailySummaryH(5), 29, 'icons off');
-  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_NO_WD), 35, 'under a days graph');
-  assert.equal(vc.dailySummaryH(3 | icons), 29, '3 days beside the icon');
-  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 63, 'every high over its low');
-  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_SMALL), 47, '15 px icons');
+  assert.equal(vc.dailySummaryH(5 | icons), 55, '5 days with icons');
+  assert.equal(vc.dailySummaryH(5), 35, 'icons off');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_NO_WD), 38, 'under a days graph');
+  assert.equal(vc.dailySummaryH(3 | icons), 35, '3 days beside the icon');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 72, 'every high over its low');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_SMALL), 53, '15 px icons');
   assert.equal(vc.dailyLook({}), 5 | icons, 'the default look: 5 days with icons');
 });
 
-test('Daily summary over the clock: a stacked view, the top seat at its height on emery only', () => {
-  const s = extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY, daily: vc.DAILY_CLOCK });
-  assert.ok(vc.isStacked(s), 'its seat is sized by the stacked walk');
-  assert.ok(!vc.isStacked(extSpec({ daily: vc.DAILY_OVER })), 'over the graph changes no band');
+test('Daily summary in the fit check: a band at its height, flush over the graph, its gap under it, emery only', () => {
+  const s = vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 1, 13);
   const seats = vc.stackSeats(s, 1).seats.map((seat) => seat.band + seat.pitch);
-  assert.deepEqual(seats.slice(0, 1), ['T49'], 'the default look, 49 px');
+  assert.deepEqual(seats.slice(0, 1), ['D56'], 'the default look, 55 px, slid onto the Watch bar\'s ink');
   s.dailyLook = 5;
-  assert.equal(vc.stackSeats(s, 1).seats[0].pitch, 29, 'icons off: 29 px');
-  assert.equal(vc.stackSeats(s, 0).seats[0].band === 'T', false, 'the 144 px watches have none');
+  assert.equal(vc.stackSeats(s, 1).seats[0].pitch, 36, 'icons off: 35 px');
+  assert.equal(vc.stackSeats(s, 0).seats[0].band, 'C', 'the 144 px watches have none');
   assert.equal(vc.stackNeed(s, 1).need + 20, vc.stackNeed(Object.assign({}, s, { dailyLook: 13 }), 1).need);
+  const over = vc.stackSeats(vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 3, 13), 1).seats;
+  assert.deepEqual(over.slice(-2).map((x) => [x.band, x.gap]), [['D', 0], ['G', 0]], 'flush on the graph');
+  const under = vc.stackSeats(vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 4, 13), 1).seats;
+  assert.deepEqual(under.slice(-2).map((x) => [x.band, x.pitch, x.gap]), [['G', 60, 0], ['D', 55 + 4, 0]],
+    'the graph at its floor, then its rows and the 4 between');
 });

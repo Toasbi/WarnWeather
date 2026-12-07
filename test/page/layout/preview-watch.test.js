@@ -496,14 +496,16 @@ const DSL = require('../../../src/pkjs/layout/domain/daily-summary-look.js');
 const NOW = new Date(2026, 11, 7, 15, 0);
 
 /**
- * One custom screen with Daily summary at a place, on a Pebble Time 2.
- * @param {string} top The screen's top area. @param {string} place Its viewDaily0.
+ * One custom screen with Daily summary at a place, on a Pebble Time 2: the clock, the Forecast bar
+ * and the forecast graph, Daily summary with the given count of them above it.
+ * @param {string} place Its viewDaily0: '0' first, '1' under the clock, '2' right over the graph,
+ *     '3' right under it.
  * @param {Object} [over] More settings.
  * @returns {{S: Object, env: Object, spec: Object}}
  */
-function dailyScreen(top, place, over) {
-  const S = settings(Object.assign({ layoutPreset: 'custom', viewCount: '1', viewTop0: top, viewBody0: 'forecast',
-    viewDaily0: place }, over || {}));
+function dailyScreen(place, over) {
+  const S = settings(Object.assign({ layoutPreset: 'custom', viewCount: '1', viewTop0: 'none', viewBody0: 'forecast',
+    viewUpper0: 'weather', viewLower0: 'off', viewDaily0: place }, over || {}));
   const c = cycle(S, 'emery');
   return { S: S, env: c.env, spec: c.views[0] };
 }
@@ -520,53 +522,59 @@ function dayLines(svg) {
   });
 }
 
-test('Daily summary over the clock: its look from its card, each day of the sample with its icon, named first', () => {
-  const s = dailyScreen('none', 'clock');
-  assert.equal(s.spec.daily, VC.DAILY_CLOCK);
+const CX = { fg: '#FFFFFF', color: true, light: false, dayLine: '#555555' };
+
+test('Daily summary first: its look from its screen and its card, each day of the sample with its icon, named first', () => {
+  const s = dailyScreen('0');
+  assert.equal(VC.dailyPlace(s.spec), 1, 'no band above it');
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
-  assert.equal(dp.place, DSL.PLACE.CLOCK);
-  assert.equal(dp.look & DSL.LOOK.WIRE, 5 | DSL.LOOK.ICONS);
-  assert.equal(dp.graphDays, 0, 'beside an hourly graph');
+  assert.equal(dp.join, DSL.JOIN.NONE);
+  assert.equal(dp.look & DSL.LOOK.SET, 5 | DSL.LOOK.ICONS);
+  assert.equal(dp.graphDays, 0, 'standing alone');
   assert.deepEqual(dp.shown.map((d) => d.t.wd), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], 'from today');
   assert.ok(dp.shown.every((d) => d.big && d.small && d.w.icon === d.big.w), 'the watch\'s drawings at 17 and 15 px');
-  // Its lines 1 px in from its content, 40 px apart (W / 5 from the left), and one icon a day.
-  const band = pw.dailyBand(dp, dp.look, { x: 0, y: 30, w: 200, h: 49 }, 0, { fg: '#FFFFFF', color: true, light: false,
-    dayLine: '#555555' });
-  assert.deepEqual(dayLines(band), [40, 80, 120, 160].map((x) => ({ x: x, y: 31, h: 47 })));
+  // Standing alone, its lines 1 px in from its top and bottom, 40 px apart (W / 5 from the left),
+  // and one icon a day.
+  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 55 }, CX);
+  assert.deepEqual(dayLines(band), [40, 80, 120, 160].map((x) => ({ x: x, y: 31, h: 53 })));
   assert.equal((band.match(/shape-rendering="crispEdges"/g) || []).length, 5);
-  const drawn = pw.screenSvg(s.spec, 0, s.S, s.env, {}, 1, NOW, 't');
-  assert.match(drawn.label, /^Watch bar, Daily summary, /, 'in the top seat');
-  // Weather icons off and 3 days: its card's look, no icons.
-  const off = dailyScreen('none', 'clock', { dailySummaryDays: '3', dailySummaryIcons: false });
+  assert.match(pw.screenSvg(s.spec, 0, s.S, s.env, {}, 1, NOW, 't').label, /^Watch bar, Daily summary, Clock, /);
+  // 3 days and Weather icons off: its screen's days, its card's icons.
+  const off = dailyScreen('0', { viewDailyDays0: '3', dailySummaryIcons: false });
   const dpOff = pw.dailyOf(off.spec, off.S, off.env, off.S, NOW);
-  assert.equal(dpOff.look & DSL.LOOK.WIRE, 3);
-  const bandOff = pw.dailyBand(dpOff, dpOff.look, { x: 0, y: 30, w: 200, h: 29 }, 0, { fg: '#FFFFFF', color: true,
-    light: false, dayLine: '#555555' });
+  assert.equal(dpOff.look & DSL.LOOK.SET, 3);
+  const bandOff = pw.dailyBand(dpOff, { x: 0, y: 30, w: 200, h: 35 }, CX);
   assert.equal((bandOff.match(/shape-rendering="crispEdges"/g) || []).length, 0);
   assert.equal(dayLines(bandOff).length, 2);
 });
 
-test('Daily summary over or under a days graph of its days shares its columns, its lines joined into the graph\'s', () => {
-  const s = dailyScreen('none', 'over', { forecastHours: '120' });
+test('Daily summary right over or under a days graph of its days shares its columns, its lines joined into the graph\'s', () => {
+  const s = dailyScreen('2', { forecastHours: '120' });
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
-  assert.equal(dp.graphDays, 5);
+  assert.deepEqual([dp.join, dp.graphDays], [DSL.JOIN.OVER, 5]);
   const cw = DSL.colW(5, 200, 5);
-  const band = pw.dailyBand(dp, dp.look, { x: 0, y: 100, w: 200, h: 49 }, 0, { fg: '#FFFFFF', color: true, light: false,
-    dayLine: '#555555' });
-  assert.deepEqual(dayLines(band), [1, 2, 3, 4].map((c) => ({ x: c * cw, y: 100, h: 49 })), 'the frame\'s whole height');
+  const band = pw.dailyBand(dp, { x: 0, y: 100, w: 200, h: 55 }, CX);
+  assert.deepEqual(dayLines(band), [1, 2, 3, 4].map((c) => ({ x: c * cw, y: 100, h: 55 })), 'the band\'s whole height');
   assert.match(pw.screenSvg(s.spec, 0, s.S, s.env, {}, 1, NOW, 't').label, /Forecast bar, Daily summary, Forecast$/);
-  // Under a 3-day graph, 3 days: its weekdays dropped (the graph keeps its own).
-  const u = dailyScreen('none', 'under', { forecastHours: '72', dailySummaryDays: '3' });
+  // Under a 3-day graph, 3 days: its weekdays dropped (the graph keeps its own), its lines from
+  // the graph's edge through the 4 px between.
+  const u = dailyScreen('3', { forecastHours: '72', viewDailyDays0: '3' });
   const dpU = pw.dailyOf(u.spec, u.S, u.env, u.S, NOW);
-  assert.equal(dpU.look & DSL.LOOK.NO_WD, DSL.LOOK.NO_WD);
+  assert.deepEqual([dpU.join, dpU.look & DSL.LOOK.NO_WD], [DSL.JOIN.UNDER, DSL.LOOK.NO_WD]);
+  assert.deepEqual(dayLines(pw.dailyBand(dpU, { x: 0, y: 150, w: 200, h: 25 }, CX)).map((l) => [l.y, l.h]), [[150, 25], [150, 25]]);
   assert.match(pw.screenSvg(u.spec, 0, u.S, u.env, {}, 1, NOW, 't').label, /Forecast, Daily summary$/);
   // Beside another day count both keep their weekdays.
-  const other = dailyScreen('none', 'under', { forecastHours: '72' });
+  const other = dailyScreen('3', { forecastHours: '72' });
   assert.equal(pw.dailyOf(other.spec, other.S, other.env, other.S, NOW).look & DSL.LOOK.NO_WD, 0);
+  // Between the clock and the Forecast bar it stands alone, in its own columns.
+  const alone = dailyScreen('1', { forecastHours: '120' });
+  const dpA = pw.dailyOf(alone.spec, alone.S, alone.env, alone.S, NOW);
+  assert.deepEqual([dpA.join, dpA.graphDays], [DSL.JOIN.NONE, 0]);
+  assert.match(pw.screenSvg(alone.spec, 0, alone.S, alone.env, {}, 1, NOW, 't').label, /Clock, Daily summary, Forecast bar/);
 });
 
 test('Daily summary draws on the Pebble Time 2 alone', () => {
-  const S = settings({ layoutPreset: 'custom', viewCount: '1', viewTop0: 'none', viewBody0: 'forecast', viewDaily0: 'clock' });
+  const S = settings({ layoutPreset: 'custom', viewCount: '1', viewTop0: 'none', viewBody0: 'forecast', viewDaily0: '0' });
   const c = cycle(S, 'basalt');
   assert.ok(!c.views[0].daily, 'no place off emery');
   assert.doesNotMatch(pw.screenSvg(c.views[0], 0, S, c.env, {}, 0, NOW, 't').label, /Daily summary/);

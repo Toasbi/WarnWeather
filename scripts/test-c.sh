@@ -160,7 +160,8 @@ build/host/forecast_days_dump > build/host/forecast_days.txt
 node scripts/check-forecast-days-lockstep.js build/host/forecast_days.txt
 # Daily summary's look (daily_summary.h, emery only) against the settings page's mirror
 # (src/pkjs/layout/domain/daily-summary-look.js): dump the header's rows, columns, days across, fits,
-# past days, splits of the graph's band, and recompute each (scripts/check-daily-summary-lockstep.js).
+# past days, the wire's places, the base and plot looks, and recompute each
+# (scripts/check-daily-summary-lockstep.js).
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/daily_summary_dump.c -o build/host/daily_summary_dump
 build/host/daily_summary_dump > build/host/daily_summary.txt
 node scripts/check-daily-summary-lockstep.js build/host/daily_summary.txt
@@ -289,7 +290,7 @@ build/host/forecast_hourly_pin_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_days_test.c -o build/host/forecast_days_test
 build/host/forecast_days_test
 # Emery's Daily summary (docs/adr/0015): its data, height, rows, columns, fit, days before
-# today and the split of the graph's band (daily_summary.h).
+# today, the wire and its join to a forecast graph (daily_summary.h).
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/daily_summary_test.c -o build/host/daily_summary_test
 build/host/daily_summary_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/graph_style_test.c -o build/host/graph_style_test

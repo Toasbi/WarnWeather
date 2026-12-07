@@ -23,10 +23,10 @@
 #define TEXT_BOX_H (DAILY_FONT_H + 6)
 
 static Layer *s_layer;
-static uint8_t s_place;
+static bool s_shown;
 static uint8_t s_look;
+static uint8_t s_join;
 static uint8_t s_graph_days;
-static uint8_t s_lead;
 
 // emery: a day's texts as drawn and measured.
 typedef struct {
@@ -42,10 +42,10 @@ typedef struct {
     uint8_t col[DAILY_SUMMARY_DAYS_MAX];
 } DaysShown;
 
-// emery: Gothic 18, bold with Bold values (as the graph's high and low).
+// emery: Gothic 24, bold with Bold values (as the graph's high and low).
 static GFont font_pick(void) {
-    return fonts_get_system_font(persist_get_forecast_numbers_bold() ? FONT_KEY_GOTHIC_18_BOLD
-                                                                     : FONT_KEY_GOTHIC_18);
+    return fonts_get_system_font(persist_get_forecast_numbers_bold() ? FONT_KEY_GOTHIC_24_BOLD
+                                                                     : FONT_KEY_GOTHIC_24);
 }
 
 static int16_t text_w(const char *text, GFont font) {
@@ -107,19 +107,21 @@ static void draw_text(GContext *ctx, const char *text, GFont font, int x, int in
 
 static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
     const uint8_t *const d = daily_summary_get();
-    if (!d || s_place == DAILY_PLACE_NONE) { return; }
+    if (!d || !s_shown) { return; }
     const GRect b = layer_get_bounds(layer);
     const uint8_t look = s_look;
     const int days = daily_look_days(look);
     const bool shared = s_graph_days == days;
-    // Right over or under a days graph of as many days the lines between the days run the
-    // piece's whole height, on into the graph's lines at its midnights (through the graph's pad
-    // under it); else they stand 1 px in from its content's top and bottom.
-    const bool joined = shared && s_place >= DAILY_PLACE_OVER;
+    // Right under a forecast graph its content starts DAILY_GRAPH_GAP rows down. Right over or
+    // right under a days graph of as many days the lines between the days run the band's whole
+    // height, on into the graph's lines at its midnights (through that gap under it); else they
+    // stand 1 px in from its content's top and bottom.
+    const int lead = s_join == DAILY_JOIN_UNDER ? DAILY_GRAPH_GAP : 0;
+    const bool joined = shared && s_join != DAILY_JOIN_NONE;
     const int col_w = daily_summary_col_w(days, b.size.w, s_graph_days);
     graphics_context_set_stroke_color(ctx, forecast_layer_day_line_color());
     graphics_context_set_stroke_width(ctx, 1);
-    const int y0 = joined ? 0 : s_lead + 1;
+    const int y0 = joined ? 0 : lead + 1;
     const int y1 = b.size.h - (joined ? 1 : 2);
     for (int c = 1; c < days; ++c) {
         graphics_draw_line(ctx, GPoint(c * col_w, y0), GPoint(c * col_w, y1));
@@ -130,7 +132,7 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
     const int icon_px = daily_look_icon_px(look);
     // The weekday and the high in the text's colour, the '|' and the low in the low's.
     const GColor low = theme_pick(theme_is_light() ? GColorDarkGray : GColorLightGray, theme_fg());
-    const int top = s_lead;
+    const int top = lead;
     for (int k = 0; k < shown.n; ++k) {
         const int i = shown.day[k];
         DayTexts t;
@@ -173,13 +175,13 @@ uint8_t daily_summary_layer_fit(uint8_t base, int graph_days, int w) {
     return daily_summary_fit(base, widths, shown.n, daily_summary_col_w(days, w, graph_days));
 }
 
-void daily_summary_layer_place(GRect frame, uint8_t place, uint8_t look, int graph_days, int lead) {
-    s_place = place;
+void daily_summary_layer_place(GRect frame, bool shown, uint8_t look, uint8_t join, int graph_days) {
+    s_shown = shown;
     s_look = look;
+    s_join = join;
     s_graph_days = (uint8_t) graph_days;
-    s_lead = (uint8_t) lead;
     layer_set_frame(s_layer, frame);
-    layer_set_hidden(s_layer, place == DAILY_PLACE_NONE);
+    layer_set_hidden(s_layer, !shown);
     layer_mark_dirty(s_layer);
 }
 

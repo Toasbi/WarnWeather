@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "config_wire.h"
+#include "daily_summary.h"   // emery: DAILY_WIRE_MASK
 // Last: the MESSAGE_KEY_* ids as constants (wscript generates it into build/include),
 // shadowing the SDK's uint32_t globals so --gc-sections drops them.
 #include "message_key_ids.auto.h"
@@ -176,11 +177,13 @@ bool config_parse_wire(DictionaryIterator *iterator, Config *out) {
         out->large_graph_font = (word & GRAPH_OPT_LARGE_FONT) != 0;
         out->forecast_axis = (uint8_t) (word & GRAPH_OPT_AXIS_MASK);
     }
-    // emery: Daily summary's days and Weather icons (docs/adr/0015), in a known emery's bundle
-    // only. Without it (a phone from before it), 0: no screen of such a phone shows it.
+    // emery: Daily summary's place and days on each screen, and Weather icons (docs/adr/0015,
+    // daily_summary.h THE SETTING), in a known emery's bundle only. Without it (a phone from
+    // before it), 0: no screen of such a phone shows it.
     const Tuple *clay_daily_summary_tuple = dict_find(iterator, MESSAGE_KEY_CLAY_DAILY_SUMMARY);
     if (clay_daily_summary_tuple) {
-        out->daily_summary = (uint8_t) (clay_daily_summary_tuple->value->int32 & 0x0F);
+        out->daily_summary =
+            (uint16_t) (clay_daily_summary_tuple->value->int32 & DAILY_WIRE_MASK);
     }
 #endif
 #if defined(PBL_HEALTH)

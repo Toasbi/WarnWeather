@@ -73,9 +73,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var NAMES = M.NAMES;
     // The per-view keys a screen owns (custom-layout-schema.js customViewItems): a moved, deleted
     // or restored screen takes all of them along, its graph style (viewStyle), Daily summary's
-    // place (viewDaily) and name too.
+    // place and days (viewDaily, viewDailyDays) and name too.
     var VIEW_STEMS = ['Top', 'Body', 'Upper', 'Lower', 'Order', 'TopSize', 'BodySize', 'Align', 'ClockOff', 'StripOff',
-        'Style', 'Daily', 'Name'];
+        'Style', 'Daily', 'DailyDays', 'Name'];
     var TOO_TALL = 'Too tall for the watch. Remove a row or make a graph smaller.';
     var NOTHING_YET = 'Nothing on this screen yet, so the watch skips it.';
     var RADAR_OFF = 'The rain radar is off.';
@@ -104,10 +104,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var FC_TOO_SMALL = 'Too small for the high and low temperatures';
     var NO_ROOM = 'Too tall for the watch';
     var FILL = 'All the room the other rows leave';
-    // Daily summary's places (screens.js DAILY_PLACES) as its Place picker names them, and why it
-    // greys out the graph's two: the screen has no forecast graph.
-    var PLACE_LABEL = { clock: 'Over the clock', over: 'Over the graph', under: 'Under the graph' };
-    var NO_FORECAST = 'Add a forecast graph to this screen first';
     var BARS_FULL = 'That’s the most status bars there can be: the Watch bar and ' + M.MAX_BARS
         + ' more. To make another, delete one you made.';
     // A Delete status bar's Undo while it shows (the Your status bars card).
@@ -1215,13 +1211,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         pick: null, graph: null, drawn: false, frame: null, items: null, roll: { timer: null, raf: 0 }, into: -1 };
 
     /**
-     * A size as its dropdown and its picker read it: "2 rows", "Fill", "Over the clock".
+     * A size as its dropdown and its picker read it: "2 rows", "Fill", "5 days".
      * @param {string} v The calendar's rows, a graph's size ('2' | '3' | '4' | 'fill') or Daily
-     *     summary's place ('clock' | 'over' | 'under').
+     *     summary's days ('3' | '5').
+     * @param {Object} b The row's block.
      * @returns {string}
      */
-    function sizeLabel(v) {
-        return PLACE_LABEL[v] || (v === 'fill' ? 'Fill' : v + ' rows');
+    function sizeLabel(v, b) {
+        if (b && b.k === 'daily') { return v + ' days'; }
+        return v === 'fill' ? 'Fill' : v + ' rows';
     }
 
     /**
@@ -1249,14 +1247,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The option a row's Rows, Size or Place picker sets: the calendar's rows, a graph's size,
-     * Daily summary's place.
+     * The option a row's Rows, Size or Days picker sets: the calendar's rows, a graph's size,
+     * Daily summary's days.
      * @param {Object} b A block.
      * @returns {?{key: string, values: Array<string>, cap: string}} null for a row without one
      */
     function sizeOf(b) {
         if (b.k === 'cal') { return { key: 'rows', values: M.CAL_ROWS, cap: 'Rows' }; }
-        if (b.k === 'daily') { return { key: 'place', values: M.DAILY_PLACES, cap: 'Place' }; }
+        if (b.k === 'daily') { return { key: 'days', values: M.DAILY_DAYS, cap: 'Days' }; }
         return M.isGraph(b) ? { key: 'size', values: M.GRAPH_SIZES, cap: 'Size' } : null;
     }
 
@@ -1273,12 +1271,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The Rows, Size and Place picker's options (options resolver 'screenRowSizeOptions'): the
-     * calendar's 2 or 3 rows, a graph's 2, 3 or 4 rows or Fill, Daily summary's three places. A
-     * size or place the watch has no room for is greyed out, and so are the forecast graph's 2
-     * rows (its high and low would overlap: screens.js) and Daily summary over or under the
-     * graph on a screen without a forecast graph, each saying why. Over the clock says which
-     * row it replaces (screens.js replacedByDaily).
+     * The Rows, Size and Days picker's options (options resolver 'screenRowSizeOptions'): the
+     * calendar's 2 or 3 rows, a graph's 2, 3 or 4 rows or Fill, Daily summary's 5 or 3 days. A
+     * size the watch has no room for is greyed out, and so are the forecast graph's 2 rows (its
+     * high and low would overlap: screens.js), each saying why.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {Array} [label, value, meta]
@@ -1289,11 +1285,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return r.opt.values.map(function (v) {
             var why = v === r.b[r.opt.key] ? ''
                 : r.b.k === 'fc' && v === '2' ? FC_TOO_SMALL
-                : r.b.k === 'daily' && v !== 'clock' && M.idxOf(r.list, 'fc') < 0 ? NO_FORECAST
                 : !fitsWatch(M.setOption(r.list, r.j, r.opt.key, v), ED.i, env) ? NO_ROOM : '';
-            var gone = r.b.k === 'daily' && v === 'clock' && r.b.place !== 'clock' ? M.replacedByDaily(r.list) : [];
-            return [sizeLabel(v), v, why ? { desc: why, disabled: true }
-                : gone.length ? { desc: 'Replaces the ' + rowName(gone[0], S, env) }
+            return [sizeLabel(v, r.b), v, why ? { desc: why, disabled: true }
                 : v === 'fill' ? { desc: FILL } : {}];
         });
     }
@@ -1374,7 +1367,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var b = list[j], fixed = !moves(b), keepClock = ED.i === 0 && b.k === 'clock';
         var name = rowName(b, S, env), size = sizeOf(b), ctl = '';
         if (size) {
-            var shown = sizeLabel(b[size.key]);
+            var shown = sizeLabel(b[size.key], b);
             ctl = kit.dropdown(shown, { 'data-se': 'size', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': size.cap + ': ' + shown });
         } else if (M.barOfBlock(b)) {
@@ -1494,13 +1487,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Whether a row moves: every row but the Watch bar, which stays at the top, and Daily summary
-     * over or under the graph, which moves with the graph (its Place picks where).
+     * Whether a row moves: every row but the Watch bar, which stays at the top.
      * @param {Object} b A block.
      * @returns {boolean}
      */
     function moves(b) {
-        return b.k !== 'strip' && !M.rides(b);
+        return b.k !== 'strip';
     }
 
     /**
@@ -1509,21 +1501,25 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * addable, fitsWatch), in their order, each status bar by its name; New status bar after the
      * bars while it can make one for the screen (Pebble Time 2); with several graphs a chip per
      * graph in the forecast graph's place (graphOffers), or, while the screen has its forecast
-     * graph, a chip per graph to switch it to (switchOffers). The chips are drawn from it, each in
-     * its group (addGroupOf), and a tap is taken only when it matches one.
+     * graph, a chip per graph to switch it to (switchOffers). Daily summary comes with 5 days, or
+     * with 3 where only 3 fit. The chips are drawn from it, each in its group (addGroupOf), and a
+     * tap is taken only when it matches one.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {number} i View slot.
      * @param {Array<Object>} list The screen.
      * @returns {Array<{se: string, label: string, off: boolean, k: (string|undefined), g: (number|undefined),
-     *   W: (Object|undefined)}>} W: a graph chip's settings with it added (graphOffers)
+     *   W: (Object|undefined), next: (Array<Object>|undefined)}>} W: a graph chip's settings with it
+     *   added (graphOffers); next: the screen a row's chip makes
      */
     function addOffers(S, env, i, list) {
         var out = [];
         M.addable(list, env, S).forEach(function (k) {
-            if (!fitsWatch(M.add(list, k), i, env)) { return; }
+            var next = M.add(list, k);
+            if (k === 'daily' && !fitsWatch(next, i, env)) { next = M.setOption(next, M.idxOf(next, k), 'days', '3'); }
+            if (!fitsWatch(next, i, env)) { return; }
             var graphs = k === 'fc' ? graphOffers(S, env, i, list) : null;
-            out = out.concat(graphs || [{ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false }]);
+            out = out.concat(graphs || [{ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false, next: next }]);
         });
         var free = M.newBarFor(list, S, env);
         if (free && fitsWatch(M.add(list, M.KIND_OF_BAR[free]), i, env)) {
@@ -2140,8 +2136,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @param {Array<Object>} list The screen.
      * @param {number} j The row.
      * @param {number} to Its new place.
-     * @returns {number} the row's place after the move (Daily summary over or under the graph
-     *     kept beside the graph: screens.js seatDaily), -1 when it snapped back
+     * @returns {number} the row's place after the move, -1 when it snapped back
      */
     function editorMove(list, j, to) {
         var next = M.move(list, j, to), why = M.problem(next);
@@ -2179,8 +2174,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         e.preventDefault();
         var dir = e.key === 'ArrowUp' ? -1 : 1, j = Number(g.getAttribute('data-grip')), to = j + dir;
         var list = M.screensOf(UI.ctx.S, UI.ctx.ENV)[ED.i] || [];
-        // Daily summary over or under the graph moves with the graph: a row steps past it.
-        while (list[to] && M.rides(list[to])) { to += dir; }
         if (to < 0 || to >= list.length) { return; }
         var at = editorMove(list, j, to);
         var again = ED.overlay.querySelector('[data-grip="' + (at >= 0 ? at : j) + '"]');
@@ -2205,7 +2198,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * A tap on an Add chip, taken only when it matches one the Add groups offer (addOffers): a
      * greyed-out one says why for five seconds and adds nothing; any other adds the row at its
-     * place (screens.js add), a graph's chip drawing that graph (withGraph); + New status bar
+     * place (screens.js add, as addOffers made it), a graph's chip drawing that graph (withGraph); + New status bar
      * makes an empty bar for the screen (newBarHere); a Switch graph chip puts its graph in the
      * forecast graph's place (switchedTo).
      * @param {Object} S Settings.
@@ -2223,7 +2216,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (hit.off) { editorToast(GSP.limitDesc(hit.W, env, hit.g, hit.label), 5000); return; }
         if (se === 'newbar') { newBarHere(S, env, list); return; }
         if (se === 'switch') { commit(switchedTo(list, hit.g)); return; }
-        commit(hit.g === undefined ? M.add(list, k) : withGraph(list, hit.g));
+        commit(hit.g === undefined ? hit.next : withGraph(list, hit.g));
     }
 
     /**
@@ -2743,8 +2736,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         TEMPLATE_NOTE: TEMPLATE_NOTE,
         REORDER_HINT: REORDER_HINT,
         ROWS_HINT: ROWS_HINT,
-        PLACE_LABEL: PLACE_LABEL,
-        NO_FORECAST: NO_FORECAST,
         hasScreens: hasScreens,
         ensureCustom: ensureCustom,
         applyModes: applyModes,

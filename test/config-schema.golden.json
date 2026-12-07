@@ -325,6 +325,11 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDailyDays0",
+                "defaultValue": "5"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName0",
                 "defaultValue": ""
               },
@@ -382,6 +387,11 @@
                 "type": "hidden",
                 "messageKey": "viewDaily1",
                 "defaultValue": "none"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyDays1",
+                "defaultValue": "5"
               },
               {
                 "type": "hidden",
@@ -447,6 +457,11 @@
                 "type": "hidden",
                 "messageKey": "viewDaily2",
                 "defaultValue": "none"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyDays2",
+                "defaultValue": "5"
               },
               {
                 "type": "hidden",
@@ -3561,33 +3576,16 @@
           {
             "id": "dailySummary",
             "title": "Daily summary",
-            "intro": "Shows each day's weather and its high and low. To place it on a screen, tap the screen on the Screens card.",
+            "intro": "Shows each day's weather and its high and low. To add it to a screen and select its days, tap the screen on the Screens card.",
             "showWhen": {
               "env": "graphStyles"
             },
             "items": [
               {
-                "type": "segmented",
-                "messageKey": "dailySummaryDays",
-                "label": "Days",
-                "defaultValue": "5",
-                "options": [
-                  [
-                    "3 days",
-                    "3"
-                  ],
-                  [
-                    "5 days",
-                    "5"
-                  ]
-                ]
-              },
-              {
                 "type": "toggle",
                 "messageKey": "dailySummaryIcons",
                 "label": "Weather icons",
-                "defaultValue": true,
-                "joinPrevious": true
+                "defaultValue": true
               }
             ]
           }

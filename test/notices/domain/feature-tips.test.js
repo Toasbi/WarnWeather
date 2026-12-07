@@ -445,25 +445,18 @@ test('the grid lines tip names the Graphs tab, Forecast length\'s days, Grid lin
   assert.equal(tip.since, '3.6.0');
 });
 
-test('the Daily summary tip names the Watchface tab, the editor\'s chip and places and the card\'s days, on a Pebble Time 2', () => {
+test('the Daily summary tip names the Watchface tab, the editor\'s chip, its ≡ and its days, on a Pebble Time 2', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'dailySummary');
   assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
-  const card = nodes((node) => node.id === 'dailySummary', watchface)[0];
-  assert.ok(card, 'the Daily summary card');
-  const days = card.items.find((item) => item.messageKey === 'dailySummaryDays');
   const screens = require('../../../src/pkjs/layout/domain/screens.js');
-  require('../../../src/pkjs/config-ui/lib/schema-walk.js');
-  require('../../../src/pkjs/lib/color.js');
-  require('../../../src/pkjs/config-ui/lib/show-when.js');
-  require('../../../src/pkjs/config-ui/lib/engine.js');
-  require('../../../src/pkjs/page/settings/blocks.js');
-  const PLACE = require('../../../src/pkjs/page/layout/screens-page.js').PLACE_LABEL;
-  assert.deepEqual(screens.DAILY_PLACES, Object.keys(PLACE), 'every place named, in the picker\'s order');
-  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen, tap ' + screens.KINDS.daily.name
-    + ', and select ' + Object.keys(PLACE).map((k) => PLACE[k]).join(', ').replace(/, ([^,]+)$/, ', or $1') + '.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('Select ' + days.options.map((o) => o[0]).join(' or ') + ' on the ' + card.title + ' card.') !== -1,
+  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen and tap ' + screens.KINDS.daily.name + '.') !== -1,
     tip.html);
+  assert.ok(tip.html.indexOf('drag\u00a0≡') !== -1, 'its handle, as the editor\'s hint names it: ' + tip.html);
+  // The row's Days picker reads "5 days" until 3 are picked (screens-page.js sizeLabel).
+  const [first, other] = screens.DAILY_DAYS.map((d) => d + ' days');
+  assert.ok(tip.html.indexOf('tap ' + first + ' and select ' + other + '.') !== -1, tip.html);
+  assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
   assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
   ['aplite', 'basalt', 'diorite', 'flint', 'chalk'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
   assert.equal(tip.when({}), false, 'a watch the page cannot name');

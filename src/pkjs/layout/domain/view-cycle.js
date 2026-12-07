@@ -72,36 +72,44 @@ function styleCode(k) {
 // The view word's codes for the watch's style slots (layout.h view_ext_graph_style: code 3
 // reads as the first).
 var GRAPH_STYLE_SLOTS = 3;
-// Where a screen shows Daily summary (Pebble Time 2, docs/adr/0015; the spec's daily field, ext
-// bits 13-14, src/c/appendix/daily_summary.h DailyPlace): none, over the clock, over the graph,
-// under the graph.
-var DAILY_NONE = 0, DAILY_CLOCK = 1, DAILY_OVER = 2, DAILY_UNDER = 3;
-var EXT_DAILY_SHIFT = 13;
-// Daily summary's look (daily_summary.h DAILY_LOOK_*): CLAY_DAILY_SUMMARY's bits (0-2 the days,
-// 3 or 5; bit 3 Weather icons) and the watch's own, which its fit sets from the texts' widths:
-// the 15 px icons, every high over its low, no weekdays. The spec's dailyLook; the fit check
-// budgets a spec without one at DAILY_LOOK_DEFAULT, the settings' default: 5 days with icons.
+// Daily summary (Pebble Time 2, docs/adr/0015; src/c/appendix/daily_summary.h): a band of the
+// screen's stack, as the calendar is. A spec that shows it carries `daily`, the walk slot it stands
+// before plus 1 (layout.c view_spec_place_daily: STACK_ORDERS[order]'s four letters, then the body;
+// 6 is after the body), and `dailyLook`, the screen's days and Weather icons (placeDaily).
+// CLAY_DAILY_SUMMARY (daily_summary.h THE SETTING) gives each screen 4 bits: its place (0 none,
+// else 1 + how many of its bands, in the order the watch stacks them, stand above it: dailyPlace)
+// and its 3 days; bit 12 is Weather icons.
+var DAILY_WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS: 0x1000 };
+// How the band meets a forecast graph beside it (daily_summary.h DailyJoin, dailyJoin): right over
+// it, right under it, or neither.
+var DAILY_JOIN_NONE = 0, DAILY_JOIN_OVER = 1, DAILY_JOIN_UNDER = 2;
+// Daily summary's look (daily_summary.h DAILY_LOOK_*): a screen's days (bits 0-2, 3 or 5) and
+// Weather icons (bit 3), and the watch's own bits, which its fit sets from the texts' widths: the
+// 15 px icons, every high over its low, no weekdays. The spec's dailyLook; the fit check budgets a
+// spec without one at DAILY_LOOK_DEFAULT: 5 days with icons.
 var DAILY_LOOK_DAYS = 0x07, DAILY_LOOK_ICONS = 0x08, DAILY_LOOK_SMALL = 0x10;
 var DAILY_LOOK_STACKED = 0x20, DAILY_LOOK_NO_WD = 0x40;
 var DAILY_LOOK_DEFAULT = 5 | DAILY_LOOK_ICONS;
-// Its rows (daily_summary.h): the pad over and under it, a Gothic 18 line's cap, the rows between
-// two parts, and the icon at 17 or 15 px.
-var DAILY_PX = { pad: 2, cap: 11, gap: 3, icon: 17, iconSmall: 15 };
-// Its settings (layout/domain/daily-summary.js, which reads them through these): the days, Weather
-// icons and each screen's place, viewDaily<i>, by name ('none', 'clock', 'over', 'under').
-var DAILY_KEYS = { days: 'dailySummaryDays', icons: 'dailySummaryIcons', place: 'viewDaily' };
-var DAILY_PLACE_NAMES = ['none', 'clock', 'over', 'under'];
+// Its rows (daily_summary.h): the pad over and under it, a Gothic 24 line's cap, the rows between
+// two parts, the icon at 17 or 15 px, and right under a forecast graph the rows between the two.
+var DAILY_PX = { pad: 2, cap: 14, gap: 3, icon: 17, iconSmall: 15, graphGap: 4 };
+// Its settings (layout/domain/daily-summary.js reads them through these): for each screen, how many
+// of its rows stand above it, the Watch bar aside, viewDaily<i> ('none', '0' to '5'; 'clock',
+// 'over' and 'under', the places of the first dev builds, still read), and its days,
+// viewDailyDays<i> ('3' | '5'); Weather icons for every screen.
+var DAILY_KEYS = { place: 'viewDaily', days: 'viewDailyDays', icons: 'dailySummaryIcons' };
+var DAILY_OLD_PLACES = ['clock', 'over', 'under'];
 
 /**
- * CLAY_DAILY_SUMMARY's bits for a settings state (daily_summary.h THE LOOK): Daily summary's days
- * in bits 0-2, 3 for a stored 3 and else 5, and DAILY_LOOK_ICONS unless Weather icons is stored
- * off. The look a compiled view's place starts from (buildCustomCycle), so the fit check sizes it
- * as the watch does.
+ * A screen's Daily summary look in a settings state: its days (viewDailyDays<i>: 3 for a stored 3,
+ * else 5) and DAILY_LOOK_ICONS unless Weather icons is stored off (daily_summary.h
+ * daily_wire_look).
  * @param {?Object} S settings state
+ * @param {number} i the screen, 0 to 2
  * @returns {number} DAILY_LOOK_DAYS | DAILY_LOOK_ICONS bits
  */
-function dailyWire(S) {
-  var days = parseInt(S && S[DAILY_KEYS.days], 10) === 3 ? 3 : 5;
+function dailyLookOf(S, i) {
+  var days = parseInt(S ? S[DAILY_KEYS.days + i] : undefined, 10) === 3 ? 3 : 5;
   return days | (S && S[DAILY_KEYS.icons] === false ? 0 : DAILY_LOOK_ICONS);
 }
 
@@ -270,12 +278,10 @@ function unpackSpec(v) {
  * one fill per view (both → the body fills, the top takes its 3-row default); align only
  * while no band fills; a graph style (Pebble Time 2, src/pkjs/forecast-graphs/domain/graph-styles.js) only on a view
  * with a forecast graph, the style's index 1 to 5 (0 = the first style), or once wireCycle has
- * put the watch's slot there, 1 or 2 (packExt sends a slot only); Daily summary's place (Pebble
- * Time 2) over the clock only with no top area, over or under the graph only with a forecast
- * graph.
+ * put the watch's slot there, 1 or 2 (packExt sends a slot only).
  * @param {!Object} s view spec
  * @returns {{topKind:number,topSize:number,bodySize:number,align:number,graphStyle:number,
- *            daily:number,fill:boolean}}
+ *            fill:boolean}}
  */
 function extFields(s) {
   var topKind = (s.topKind || 0) & 1;
@@ -293,12 +299,8 @@ function extFields(s) {
   var forecastGraph = s.body === BODY_FC || (s.top === TOP_GRAPH && topKind === TOP_KIND_FORECAST);
   var graphStyle = s.graphStyle || 0;
   if (!(graphStyle > 0 && graphStyle < GRAPH_STYLES + GRAPH_TEMPLATES) || !forecastGraph) { graphStyle = 0; }
-  var daily = (s.daily || 0) & 3;
-  if ((daily === DAILY_CLOCK && s.top !== TOP_EMPTY) || (daily >= DAILY_OVER && !forecastGraph)) {
-    daily = DAILY_NONE;
-  }
   return { topKind: topKind, topSize: topSize, bodySize: bodySize, align: align,
-           graphStyle: graphStyle, daily: daily, fill: fill };
+           graphStyle: graphStyle, fill: fill };
 }
 
 /**
@@ -308,9 +310,8 @@ function extFields(s) {
  * graphStyle(9-10, Pebble Time 2: layout.h view_ext_graph_style, the watch's slot: a spec
  * still naming a style past the slots packs the first, graph-styles.js wireCycle maps them)
  * | the upper row a bar 4 to
- * 6 (11) | the lower row one (12) (Pebble Time 2: layout.h VIEW_EXT_UPPER_BAR_HI) | Daily
- * summary's place (13-14, Pebble Time 2: daily_summary.h DailyPlace); 15 reserved (it stays
- * clear so the whole wire word stays a positive int32).
+ * 6 (11) | the lower row one (12) (Pebble Time 2: layout.h VIEW_EXT_UPPER_BAR_HI); 13-15 clear
+ * (15 keeps the whole wire word a positive int32; Daily summary rides CLAY_DAILY_SUMMARY).
  * Every field is 0 in its seat's default, so a preset (no fields) packs to 0.
  * @param {?Object} s view spec (null = disabled slot)
  * @returns {number} 0..0x7FFF
@@ -321,8 +322,7 @@ function packExt(s) {
   return (e.bodySize & 7) | ((e.topSize & 7) << 3) | ((e.topKind & 1) << 6) | ((e.align & 3) << 7)
        | ((e.graphStyle < GRAPH_STYLE_SLOTS ? e.graphStyle : 0) << 9)
        | (s.statusUpper > STATUS_SRC_HEALTH ? EXT_UPPER_BAR_HI : 0)
-       | (s.statusLower > STATUS_SRC_HEALTH ? EXT_LOWER_BAR_HI : 0)
-       | ((e.daily & 3) << EXT_DAILY_SHIFT);
+       | (s.statusLower > STATUS_SRC_HEALTH ? EXT_LOWER_BAR_HI : 0);
 }
 
 /**
@@ -356,7 +356,6 @@ function unpackWire(v) {
   // A bar 4 to 6: the row's source plus 3 (a row that is off stays off), as the watch reads it.
   if ((ext & EXT_UPPER_BAR_HI) && s.statusUpper !== STATUS_SRC_NONE) { s.statusUpper += 3; }
   if ((ext & EXT_LOWER_BAR_HI) && s.statusLower !== STATUS_SRC_NONE) { s.statusLower += 3; }
-  if ((ext >> EXT_DAILY_SHIFT) & 3) { s.daily = (ext >> EXT_DAILY_SHIFT) & 3; }
   return s;
 }
 
@@ -370,7 +369,7 @@ function unpackWire(v) {
  */
 function canonicalExt(s) {
   var e = extFields(s);
-  var names = ['topKind', 'topSize', 'bodySize', 'align', 'graphStyle', 'daily'], j;
+  var names = ['topKind', 'topSize', 'bodySize', 'align', 'graphStyle'], j;
   for (j = 0; j < names.length; j++) {
     if (e[names[j]]) { s[names[j]] = e[names[j]]; } else { delete s[names[j]]; }
   }
@@ -463,7 +462,7 @@ function rowTier(s, topRows) {
  * ink lift), the reserve under the clock (the band on the reserve's floor; the next row
  * stacks flush), else a plain band.
  * @param {?string} prev the band above ('T', 'C', 'A', 'B'), null for none
- * @param {?string} next the band below ('T', 'C', 'A', 'B', 'G'), null for none
+ * @param {?string} next the band below ('T', 'C', 'A', 'B', 'G', 'D'), null for none
  * @param {boolean} prevUnder the row above is itself seated under the clock
  * @param {number} f family index (0 = 144 px, 1 = emery)
  * @param {number} tier the rows' tier (rowTier)
@@ -484,7 +483,8 @@ function rowSeat(prev, next, prevUnder, f, tier) {
     if (tier === TIER_NONE) { r.bandH = FIT_PX.noneRow[f]; }
     r.pitch = (prev === 'C' && tier !== TIER_NONE) ? (full ? FIT_PX.reserve[f] : row) : r.bandH;
     r.off = r.pitch - r.bandH;
-    if (next === 'T' && tier === TIER_COMPACT) { r.gap = FIT_PX.gap[f]; }
+    // A top area or Daily summary below gets the large band's clearance (layout.c IS_TOPLIKE).
+    if ((next === 'T' || next === 'D') && tier === TIER_COMPACT) { r.gap = FIT_PX.gap[f]; }
   } else {
     r.pitch = r.bandH;
     r.gap = full ? 0 : FIT_PX.gap[f];
@@ -494,32 +494,32 @@ function rowSeat(prev, next, prevUnder, f, tier) {
 
 /**
  * The seats a stack's bands take on one screen family, in the watch's walk order: the
- * bands the compiled spec shows (STACK_ORDERS[order] + the body), each on its SEAT
- * (layout_compute_spec's row_seat rules), with the clearance a band owes the next one. The
- * status rows' tier follows the top area's row count, like the watch (layout.c
- * status_tier_for). A FILL band is counted at its floor: 2 rows, or 3 for the forecast
- * (its labels collide below that). The walk stackNeed sums.
+ * bands the compiled spec shows (STACK_ORDERS[order] + the body, Daily summary in its slot on
+ * the Pebble Time 2), each on its SEAT (layout_compute_spec's row_seat rules), with the
+ * clearance a band owes the next one. The status rows' tier follows the top area's row count,
+ * like the watch (layout.c status_tier_for). A FILL band is counted at its floor: 2 rows, or 3
+ * for the forecast (its labels collide below that). The walk stackNeed sums.
  * @param {!Object} s view spec as the watch lays it out (resolveForFit for a data state)
  * @param {number} f family index (0 = 144 px, 1 = emery)
  * @returns {{seats: !Array<{band: string, pitch: number, gap: number, fill: boolean}>,
  *     lead: number, tier: number, need: number, avail: number}} each present band
- *     ('T' top, 'C' clock, 'A'/'B' status rows, 'G' body) with the rows it takes and the
- *     clearance after it; `lead` the rows a row or graph leading under the top bar starts
- *     below it; `tier` the rows' tier; `need` the whole stack, `avail` the screen's rows
+ *     ('T' top, 'C' clock, 'A'/'B' status rows, 'G' body, 'D' Daily summary) with the rows it
+ *     takes and the clearance after it; `lead` the rows a row or graph leading under the top
+ *     bar starts below it; `tier` the rows' tier; `need` the whole stack, `avail` the screen's
+ *     rows
  */
 function stackSeats(s, f) {
   var e = extFields(s);
   var row = FIT_PX.row[f], slide = FIT_PX.slide[f], bodyFill = false;
   var top = topShape(s, e);
   var tier = rowTier(s, top.rows), gap = FIT_PX.gap[f];
-  // Present bands in the watch's walk order.
-  var seq = (STACK_ORDERS[s.order || 0] || 'TACB') + 'G', list = [], j, b;
-  // Daily summary over the clock takes the top band's seat at its own height, seated as a
-  // calendar is; only the Pebble Time 2 (family 1) draws it.
-  var dailyTop = f === 1 && e.daily === DAILY_CLOCK;
-  var present = { T: (s.top !== TOP_EMPTY && top.rows > 0) || dailyTop, C: !s.clockOff,
+  // Present bands in the watch's walk order, Daily summary in its slot (only the Pebble Time 2,
+  // family 1, draws it).
+  var daily = f === 1 && Boolean(s.daily), join = daily ? dailyJoin(s) : DAILY_JOIN_NONE;
+  var seq = dailySeq(STACK_ORDERS[s.order || 0] || 'TACB', daily ? s.daily : 0), list = [], j, b;
+  var present = { T: s.top !== TOP_EMPTY && top.rows > 0, C: !s.clockOff,
                   A: s.statusUpper !== STATUS_SRC_NONE, B: s.statusLower !== STATUS_SRC_NONE,
-                  G: s.body !== BODY_NONE };
+                  G: s.body !== BODY_NONE, D: daily };
   for (j = 0; j < seq.length; j++) { if (present[seq.charAt(j)]) { list.push(seq.charAt(j)); } }
   var need = 0, under = {}, seats = [], lead = 0;
   var isRow = { A: true, B: true };
@@ -533,20 +533,29 @@ function stackSeats(s, f) {
     var leads = j === 0 && !s.stripOff;
     if (b === 'T') {
       // A filling top at its floor; one leading under the bar loses the slide to it.
-      pitch = dailyTop ? dailySummaryH(dailyLook(s))
-        : top.fill ? (top.fc ? 3 : 2) * row + (leads ? slide : 0) : top.rows * row;
+      pitch = top.fill ? (top.fc ? 3 : 2) * row + (leads ? slide : 0) : top.rows * row;
       var freedNext = Boolean(isRow[next]) && list[j + 2] === 'C';
       g = (next === 'C' || freedNext) ? 0 : gap;
+      // A forecast graph top ends where Daily summary right under it starts.
+      if (next === 'D' && join === DAILY_JOIN_UNDER) { g = 0; }
       // A top leading under the bar is seated on the bar's ink, `slide` rows below its
       // slot: when nothing follows that overhang is the block's end, and a radar/graph
-      // top (inking to its edge) pays its clearance from there.
-      if (leads && !top.fill && (!next || (top.sized && g > 0))) { pitch += slide; }
+      // top (inking to its edge) pays its clearance from there, or Daily summary's rows.
+      if (leads && !top.fill && (!next || (top.sized && (g > 0 || next === 'D')))) { pitch += slide; }
     } else if (b === 'C') {
       pitch = FIT_PX.clock[f] + (leads ? 1 : 0);
     } else if (b === 'G') {
       var br = sizeRows(e.bodySize, 0, s.body === BODY_FC);
       pitch = br ? br * row : (s.body === BODY_FC ? 3 : 2) * row;
       bodyFill = !br;
+      // Daily summary under a graph it does not join keeps the clearance a calendar would.
+      if (next === 'D' && join !== DAILY_JOIN_UNDER) { g = gap; }
+    } else if (b === 'D') {
+      // Its own height, and right under a forecast graph the rows between the two; leading under
+      // the bar, seated on the bar's ink as a calendar is, nothing overlaps it.
+      pitch = dailySummaryH(dailyLook(s)) + (join === DAILY_JOIN_UNDER ? DAILY_PX.graphGap : 0)
+        + (leads ? slide : 0);
+      g = (next === 'C' || join === DAILY_JOIN_OVER) ? 0 : gap;
     } else {
       var rs = rowSeat(prev, next, Boolean(isRow[prev]) && Boolean(under[prev]), f, tier);
       if (rs.under) { under[b] = true; }
@@ -564,12 +573,150 @@ function stackSeats(s, f) {
 
 /**
  * The look Daily summary is laid out in: the spec's own (the watch fits it to its days), else
- * the settings' default, 5 days with icons.
+ * 5 days with icons.
  * @param {!Object} s view spec
  * @returns {number} DAILY_LOOK_* bits
  */
 function dailyLook(s) {
   return s.dailyLook || DAILY_LOOK_DEFAULT;
+}
+
+/**
+ * A walk's letters with Daily summary in its slot (layout.c layout_compute_spec's seq): the four
+ * of an order, then the body 'G', and 'D' before slot `daily` - 1 (after the body for 6).
+ * @param {string} order a STACK_ORDERS sequence
+ * @param {number} daily the spec's daily field, 0 for none
+ * @returns {string}
+ */
+function dailySeq(order, daily) {
+  var walk = order + 'G';
+  if (!daily) { return walk; }
+  var at = Math.min(daily - 1, 5);
+  return walk.slice(0, at) + 'D' + walk.slice(at);
+}
+
+/**
+ * The walk the watch stacks a spec's bands in, Daily summary aside: STACK_ORDERS[order] when it
+ * is stacked, else its tier's legacy order (a compact calendar's T A C B, every other T C A B),
+ * then the body.
+ * @param {!Object} s view spec
+ * @returns {string} five letters
+ */
+function walkOf(s) {
+  var order = isStacked(s) ? (s.order || 0) : (s.tier === TIER_COMPACT ? 0 : 1);
+  return (STACK_ORDERS[order] || STACK_ORDERS[0]) + 'G';
+}
+
+/**
+ * Which bands a spec shows, Daily summary aside (layout.c spec_present): a top area with rows,
+ * the clock, each status row and the body.
+ * @param {!Object} s view spec
+ * @returns {{T: boolean, C: boolean, A: boolean, B: boolean, G: boolean}}
+ */
+function bandsShown(s) {
+  return { T: s.top !== TOP_EMPTY && topShape(s, extFields(s)).rows > 0, C: !s.clockOff,
+           A: s.statusUpper !== STATUS_SRC_NONE, B: s.statusLower !== STATUS_SRC_NONE,
+           G: s.body !== BODY_NONE };
+}
+
+/**
+ * Whether band `b` of a spec is its forecast graph, the body's or a top graph's.
+ * @param {!Object} s view spec
+ * @param {string} b a band letter
+ * @returns {boolean}
+ */
+function isForecastBand(s, b) {
+  return (b === 'G' && s.body === BODY_FC)
+    || (b === 'T' && s.top === TOP_GRAPH && (s.topKind || 0) === TOP_KIND_FORECAST);
+}
+
+/**
+ * Daily summary on a compiled view (layout.c view_spec_place_daily) at place `place` (0 none, else
+ * 1 + how many of its bands, in its walk, stand above it), in `look`: fixed as the walk slot it
+ * stands before (daily), so a data fold that drops a band leaves it between the same neighbours. A
+ * view that shows it is stacked (isStacked); an unstacked one takes its legacy order as its order,
+ * so its bands stay where they were.
+ * @param {!Object} s view spec (mutated)
+ * @param {number} place 0 to 6
+ * @param {number} look DAILY_LOOK_DAYS | DAILY_LOOK_ICONS bits
+ * @returns {!Object} s
+ */
+function placeDaily(s, place, look) {
+  var walk = walkOf(s), shown = bandsShown(s), above = place - 1, k = 0;
+  delete s.daily;
+  delete s.dailyLook;
+  if (!(place > 0)) { return s; }
+  if (!isStacked(s) && s.tier !== TIER_COMPACT) { s.order = 1; }
+  for (; k < 5; k++) {
+    if (!shown[walk.charAt(k)]) { continue; }
+    if (above === 0) { break; }
+    above--;
+  }
+  s.daily = k + 1;
+  s.dailyLook = look;
+  return s;
+}
+
+/**
+ * A view's Daily summary place as CLAY_DAILY_SUMMARY sends it (daily_summary.h THE SETTING): 1 +
+ * how many of its bands stand above it, 0 without it. placeDaily's inverse.
+ * @param {?Object} s view spec
+ * @returns {number} 0 to 6
+ */
+function dailyPlace(s) {
+  if (!s || !s.daily) { return 0; }
+  var walk = walkOf(s), shown = bandsShown(s), p = 1;
+  for (var k = 0; k < Math.min(s.daily - 1, 5); k++) { if (shown[walk.charAt(k)]) { p++; } }
+  return p;
+}
+
+/**
+ * How a view's Daily summary meets its forecast graph (layout.c layout_daily_join): right over it
+ * (the first band after it is the graph), right under it (the last band before it is), or
+ * neither, as without Daily summary.
+ * @param {?Object} s view spec
+ * @returns {number} DAILY_JOIN_*
+ */
+function dailyJoin(s) {
+  if (!s || !s.daily) { return DAILY_JOIN_NONE; }
+  var walk = walkOf(s), shown = bandsShown(s), at = Math.min(s.daily - 1, 5), k;
+  for (k = at; k < 5; k++) {
+    if (shown[walk.charAt(k)]) {
+      if (isForecastBand(s, walk.charAt(k))) { return DAILY_JOIN_OVER; }
+      break;
+    }
+  }
+  for (k = at - 1; k >= 0; k--) {
+    if (shown[walk.charAt(k)]) {
+      return isForecastBand(s, walk.charAt(k)) ? DAILY_JOIN_UNDER : DAILY_JOIN_NONE;
+    }
+  }
+  return DAILY_JOIN_NONE;
+}
+
+/**
+ * A screen's stored Daily summary place for its compiled view `s` (placeDaily's place):
+ * viewDaily<i> '0' to '5', the rows above it; the first dev builds' 'clock' (in the top area's
+ * slot, on a screen without one), 'over' and 'under' (right over or under the forecast graph) read
+ * as the same places; else 0.
+ * @param {?Object} S settings state
+ * @param {number} i the screen, 0 to 2
+ * @param {!Object} s its compiled view
+ * @returns {number} 0 to 6
+ */
+function storedDailyPlace(S, i, s) {
+  var v = S ? S[DAILY_KEYS.place + i] : undefined;
+  if (DAILY_OLD_PLACES.indexOf(v) < 0) {
+    var n = parseInt(v, 10);
+    return n >= 0 && n <= 5 ? n + 1 : 0;
+  }
+  var walk = walkOf(s), shown = bandsShown(s), slot = -1, p = 1, k;
+  var fc = isForecastBand(s, 'T') ? 'T' : s.body === BODY_FC ? 'G' : '';
+  if (v === 'clock' && !shown.T) { slot = walk.indexOf('T'); }
+  if (v !== 'clock' && fc) { slot = walk.indexOf(fc) + (v === 'under' ? 1 : 0); }
+  if (slot < 0) { return 0; }
+  for (k = 0; k < slot; k++) { if (shown[walk.charAt(k)]) { p++; } }
+  return p;
 }
 
 /**
@@ -829,19 +976,19 @@ var STACK_ORDERS = [
  * band, or a non-default band size (read normalised, as the watch does). One layout engine
  * draws both; this decides only the ORDER. The settings preview and the editor's band
  * list both read it, so neither can drift from the watch. The calendar presets never carry
- * these → false; Weather only's Default view (no top bar) → true. Daily summary over the clock
- * (Pebble Time 2) is one more: it takes the top band's seat at its own height. A view
+ * these → false; Weather only's Default view (no top bar) → true. Daily summary (Pebble Time 2)
+ * is one more: a view that shows it stacks its walk literally (placeDaily). A view
  * resolveForFit folded keeps its configured answer (`stacked`).
  * @param {?Object} s view spec (packSpec's shape)
  * @returns {boolean}
  */
 function isStacked(s) {
   if (!s) { return false; }
-  if (s.stacked) { return true; }
+  if (s.stacked || s.daily) { return true; }
   if ((s.order >= 1) || Boolean(s.clockOff) || Boolean(s.stripOff)) { return true; }
   if (s.body === BODY_NONE || s.top === TOP_GRAPH) { return true; }
   var e = extFields(s);
-  return e.topSize !== SIZE_DEFAULT || e.bodySize !== SIZE_DEFAULT || e.daily === DAILY_CLOCK;
+  return e.topSize !== SIZE_DEFAULT || e.bodySize !== SIZE_DEFAULT;
 }
 
 /**
@@ -1004,13 +1151,10 @@ function buildCustomCycle(S, cap, env) {
     // The forecast graph's style; canonicalExt drops it on a view without one. Whether the
     // watch draws styles at all, and whether the style exists, graph-styles.js wireCycle says.
     if (GRAPH_STYLE_CODE[S['viewStyle' + i]]) { s.graphStyle = GRAPH_STYLE_CODE[S['viewStyle' + i]]; }
-    // Daily summary's place (Pebble Time 2: env.graphStyles names emery alone, so an unknown watch
-    // gets none); canonicalExt drops it where the watch would (over the clock under a top area,
-    // over or under no forecast graph). Its look is the settings' (dailyWire), which sizes it.
-    var daily = env && env.graphStyles ? DAILY_PLACE_NAMES.indexOf(S[DAILY_KEYS.place + i]) : -1;
-    if (daily > 0) { s.daily = daily; }
     canonicalExt(s);
-    if (s.daily) { s.dailyLook = dailyWire(S); }
+    // Daily summary (Pebble Time 2: env.graphStyles names emery alone, so an unknown watch gets
+    // none) at its place among the view's bands, in the screen's days and Weather icons.
+    if (env && env.graphStyles) { placeDaily(s, storedDailyPlace(S, i, s), dailyLookOf(S, i)); }
     // Alignment: only while no band fills (the watch zeroes it otherwise), and read
     // with its default so a blob that predates the key compiles to ext 0.
     var align = ALIGN_CODE[S['viewAlign' + i] || 'clock'] || ALIGN_CLOCK;
@@ -1059,6 +1203,9 @@ function specToKeys(cycle) {
     keys['viewBodySize' + i] = BODY_SIZE_NAME[s.bodySize || 0] || 'fill';
     keys['viewAlign' + i] = alignName[s.align || 0] || 'clock';
     keys['viewStyle' + i] = styleCode(s.graphStyle);
+    // Daily summary (Pebble Time 2): the rows above it and its days.
+    keys[DAILY_KEYS.place + i] = s.daily ? String(dailyPlace(s) - 1) : 'none';
+    if (s.daily) { keys[DAILY_KEYS.days + i] = String(dailyLook(s) & DAILY_LOOK_DAYS); }
   }
   return keys;
 }
@@ -1211,12 +1358,14 @@ var VIEW_CYCLE = {
   SIZE_CODE: SIZE_CODE, TOP_SIZE_NAME: TOP_SIZE_NAME, BODY_SIZE_NAME: BODY_SIZE_NAME,
   GRAPH_STYLE_CODE: GRAPH_STYLE_CODE, GRAPH_STYLES: GRAPH_STYLES, GRAPH_TEMPLATES: GRAPH_TEMPLATES,
   GRAPH_STYLE_SLOTS: GRAPH_STYLE_SLOTS, styleCode: styleCode,
-  DAILY_NONE: DAILY_NONE, DAILY_CLOCK: DAILY_CLOCK, DAILY_OVER: DAILY_OVER, DAILY_UNDER: DAILY_UNDER,
-  EXT_DAILY_SHIFT: EXT_DAILY_SHIFT, DAILY_LOOK_DAYS: DAILY_LOOK_DAYS, DAILY_LOOK_ICONS: DAILY_LOOK_ICONS,
+  DAILY_WIRE: DAILY_WIRE, DAILY_JOIN_NONE: DAILY_JOIN_NONE, DAILY_JOIN_OVER: DAILY_JOIN_OVER,
+  DAILY_JOIN_UNDER: DAILY_JOIN_UNDER, DAILY_LOOK_DAYS: DAILY_LOOK_DAYS, DAILY_LOOK_ICONS: DAILY_LOOK_ICONS,
   DAILY_LOOK_SMALL: DAILY_LOOK_SMALL, DAILY_LOOK_STACKED: DAILY_LOOK_STACKED,
   DAILY_LOOK_NO_WD: DAILY_LOOK_NO_WD, DAILY_LOOK_DEFAULT: DAILY_LOOK_DEFAULT, DAILY_PX: DAILY_PX,
   dailySummaryH: dailySummaryH, dailyLook: dailyLook, DAILY_KEYS: DAILY_KEYS,
-  DAILY_PLACE_NAMES: DAILY_PLACE_NAMES, dailyWire: dailyWire,
+  DAILY_OLD_PLACES: DAILY_OLD_PLACES, dailyLookOf: dailyLookOf, dailySeq: dailySeq, walkOf: walkOf,
+  bandsShown: bandsShown, placeDaily: placeDaily, dailyPlace: dailyPlace, dailyJoin: dailyJoin,
+  storedDailyPlace: storedDailyPlace,
   ALIGN_CLOCK: ALIGN_CLOCK, ALIGN_TOP: ALIGN_TOP, ALIGN_CENTER: ALIGN_CENTER,
   ALIGN_BOTTOM: ALIGN_BOTTOM, ALIGN_CODE: ALIGN_CODE,
   STATUS_SRC_NONE: STATUS_SRC_NONE, STATUS_SRC_FORECAST: STATUS_SRC_FORECAST,

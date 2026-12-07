@@ -121,7 +121,7 @@ const EXPECTED_KEYS = [
   // Custom-layout storage (sheetOnly section; see customViewItems in custom-layout-schema.js).
   'viewCount','customLayoutSeeded',
   // Daily summary's card (emery: layout/domain/daily-summary.js KEYS, ADR 0015).
-  'dailySummaryDays','dailySummaryIcons',
+  'dailySummaryIcons',
   // The rain radar's Off, apart from its source (2.6; hidden until Setup's Data sources).
   'radarEnabled',
   'viewTop0','viewBody0','viewUpper0','viewLower0','viewOrder0','viewStripOff0',
@@ -132,8 +132,8 @@ const EXPECTED_KEYS = [
   'viewTopSize2','viewBodySize2','viewAlign2',
   // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob.
   'viewStyle0','viewStyle1','viewStyle2','graphStyles',
-  // Daily summary's place on each screen (Pebble Time 2, layout/domain/daily-summary.js).
-  'viewDaily0','viewDaily1','viewDaily2',
+  // Daily summary's place and days on each screen (Pebble Time 2, layout/domain/daily-summary.js).
+  'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
   // The screens' names (3.0): page-only, never compiled or sent (screens.js nameOf).
   'viewName0','viewName1','viewName2',
   // The status bars' names (3.0): page-only too (screens.js barName).
@@ -1625,8 +1625,9 @@ test('forecastHours: the Forecast length row closes the Other card, emery only',
 });
 
 // Daily summary's card (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): its
-// Days and Weather icons, which every screen it stands on shares; where it stands is each screen's.
-test('Daily summary: its card under Calendar\'s on the Watchface tab, Days with Weather icons joined under it, emery only', () => {
+// Weather icons, which every screen it stands on shares; where it stands and its days are each
+// screen's, in the screen's editor.
+test('Daily summary: its card under Calendar\'s on the Watchface tab, Weather icons alone, emery only', () => {
   const dailySummary = require('../../../src/pkjs/layout/domain/daily-summary.js');
   const sections = schema.tabs.find((t) => t.id === 'watchface').sections;
   const at = sections.findIndex((s) => s.id === 'dailySummary');
@@ -1634,15 +1635,11 @@ test('Daily summary: its card under Calendar\'s on the Watchface tab, Days with 
   assert.equal(sections[at - 1].id, 'calendar', 'right under Calendar\'s card');
   const card = sections[at];
   assert.equal(card.title, 'Daily summary');
-  assert.equal(card.intro, 'Shows each day\'s weather and its high and low. To place it on a screen, tap the '
-    + 'screen on the Screens card.');
-  assert.deepEqual(card.items.map((it) => it.messageKey), [dailySummary.KEYS.days, dailySummary.KEYS.icons]);
-  const days = card.items[0], icons = card.items[1];
-  assert.deepEqual([days.type, days.label, days.defaultValue], ['segmented', 'Days', '5']);
-  assert.deepEqual(days.options, [['3 days', '3'], ['5 days', '5']]);
-  assert.equal(dailySummary.days({ dailySummaryDays: days.defaultValue }), dailySummary.DEFAULT_DAYS);
-  assert.deepEqual([icons.type, icons.label, icons.defaultValue, icons.joinPrevious],
-    ['toggle', 'Weather icons', true, true], 'right under Days, no divider');
+  assert.equal(card.intro, 'Shows each day\'s weather and its high and low. To add it to a screen and select its '
+    + 'days, tap the screen on the Screens card.');
+  assert.deepEqual(card.items.map((it) => it.messageKey), [dailySummary.KEYS.icons]);
+  const icons = card.items[0];
+  assert.deepEqual([icons.type, icons.label, icons.defaultValue], ['toggle', 'Weather icons', true]);
   const visible = (p) => showWhen.isVisible(card, { env: platform.computeEnv(p ? { platform: p } : null) });
   assert.equal(visible('emery'), true, 'shown on emery');
   ['basalt', 'diorite', 'flint', 'chalk', 'aplite', null].forEach((p) => assert.equal(visible(p), false, String(p)));

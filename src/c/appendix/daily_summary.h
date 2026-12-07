@@ -1,9 +1,9 @@
 #pragma once
 // Daily summary (emery only; docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md): each day's
-// weekday, weather icon and high|low, a piece of the screen as the calendar is. Its rules are
+// weekday, weather icon and high|low, a band of the screen's stack as the calendar is. Its rules are
 // pure and SDK-free here, so the host suite pins every one (test/c/daily_summary_test.c):
-// layout.c sizes the piece over the clock with daily_summary_h, the phone's fit check with its
-// mirror (view-cycle.js dailySummaryH, held to it by scripts/check-fit-lockstep.js);
+// layout.c stacks the band at daily_summary_h, the phone's fit check with its mirror
+// (view-cycle.js dailySummaryH, held to it by scripts/check-fit-lockstep.js);
 // daily_summary.c keeps the data and layers/daily_summary_layer.c draws it.
 //
 // THE DATA. DAILY_SUMMARY_UINT8 as sent, in a weather category of its own:
@@ -13,17 +13,26 @@
 //           STATUS_ICON_COND_SUN, 0..13), the high and the low, int8 in the display unit
 // An empty tuple clears it; a malformed one is refused whole (app_message.c).
 //
-// THE LOOK. CLAY_DAILY_SUMMARY as sent (bits 0-2 the days, 3 or 5; bit 3 Weather icons), with
-// the watch's own bits over it, never on the wire: the 15 px icons, every day's high over its
-// low, and no weekdays (right under a days graph that names them).
+// THE SETTING. CLAY_DAILY_SUMMARY as sent, 4 bits a screen (screen i at bits 4i to 4i + 3): bits
+// 0-2 its place p, 0 none, else p - 1 of the screen's bands, in the order the watch stacks them
+// (the body last), stand above it (layout.h view_spec_place_daily); bit 3 set for 3 days, clear
+// for 5. Bit 12: Weather icons.
 //
-// THE ROWS. A 2 px pad, then each line's Gothic 18 cap (11 rows) and the icon (17 px, or 15),
+// THE LOOK. A screen's days and Weather icons (daily_wire_look), with the watch's own bits over
+// them: the 15 px icons, every day's high over its low, and no weekdays (right under a days graph
+// that names them).
+//
+// THE ROWS. A 2 px pad, then each line's Gothic 24 cap (14 rows) and the icon (17 px, or 15),
 // 3 px between them, and the 2 px pad again. 5 days: the weekday, the icon under it, the
 // high|low under that, each centred in its column. 3 days with the icons: the icon, and 4 px
 // right of it the weekday over the high|low, the two centred in the column as one block and
-// on each other's middle row. Weather icons off: the weekday over the high|low. Over the clock
-// 5 days are 49 px with the icons and 29 px without; under a days graph of as many days,
-// without weekdays, 35 px.
+// on each other's middle row. Weather icons off: the weekday over the high|low. 5 days are 55 px
+// with the icons and 35 px without, 72 px with every high over its low; 3 days 35 px; right
+// under a days graph of as many days, without weekdays, 5 days are 38 px.
+//
+// WHERE IT STANDS. Right over a forecast graph (the body's, or a top graph's) it joins the graph
+// flush; right under one, DAILY_GRAPH_GAP rows under it, the band's own first rows (layout.h
+// layout_daily_join). Anywhere else it stands alone, seated and spaced as a calendar is.
 //
 // THE COLUMNS. Beside a days graph of as many days the graph's (forecast_days.h: pitch * 8 px a
 // day from the screen's left edge); else floor(W / days) from the left edge.
@@ -44,35 +53,40 @@
 // emery: a day's noon, clear of a daylight-saving change at either end of it.
 #define DAILY_SUMMARY_NOON_S     43200
 
-// emery: where a screen shows it, the view's ext bits 13-14 (view-cycle.js packExt). Over or
-// under anything but a forecast graph, and over the clock with a top area, reads as none
-// (layout.c spec_normalise_ext).
-typedef enum {
-    DAILY_PLACE_NONE = 0, DAILY_PLACE_CLOCK = 1, DAILY_PLACE_OVER = 2, DAILY_PLACE_UNDER = 3
-} DailyPlace;
-#define DAILY_PLACE_SHIFT 13
+// emery: CLAY_DAILY_SUMMARY (THE SETTING): a screen's 4 bits, its place in them, its 3 days, and
+// Weather icons for every screen.
+#define DAILY_WIRE_BITS     4
+#define DAILY_WIRE_PLACE    0x07
+#define DAILY_WIRE_3DAYS    0x08
+#define DAILY_WIRE_ICONS    0x1000
+#define DAILY_WIRE_MASK     0x1FFF
+
+// emery: how the band meets a forecast graph beside it (layout.h layout_daily_join): right over
+// it, right under it, or neither.
+typedef enum { DAILY_JOIN_NONE = 0, DAILY_JOIN_OVER = 1, DAILY_JOIN_UNDER = 2 } DailyJoin;
 
 #define DAILY_LOOK_DAYS     0x07   // the days: 3, else 5
 #define DAILY_LOOK_ICONS    0x08   // Weather icons
-#define DAILY_LOOK_WIRE     0x0F   // what CLAY_DAILY_SUMMARY carries
+#define DAILY_LOOK_SET      0x0F   // what the setting sets (daily_wire_look)
 #define DAILY_LOOK_SMALL    0x10   // the 15 px icons
 #define DAILY_LOOK_STACKED  0x20   // every day's high over its low
 #define DAILY_LOOK_NO_WD    0x40   // no weekdays
 
-#define DAILY_FONT_H        18     // Gothic 18, bold with Bold values
+#define DAILY_FONT_H        24     // Gothic 24, bold with Bold values
 #define DAILY_PAD           2
 #define DAILY_GAP           3      // between two rows
 #define DAILY_ICON_GAP      4      // side by side: between the icon and the text
 #define DAILY_ICON_PX       17
 #define DAILY_ICON_SMALL_PX 15
-#define DAILY_FIT_PAD       2      // a day fits while it leaves its column 2 px
-// emery: right under the graph, the graph's bottom pad between the two.
+// emery: a day fits while it leaves its column 1 px: 45|37 (39 px) fits a 5-day column of 40.
+#define DAILY_FIT_PAD       1
+// emery: right under a forecast graph, the rows between the two: the band's first rows.
 #define DAILY_GRAPH_GAP     4
 // emery: the graph's rows under its zero row: its axis and the weekdays or hours under it
 // (forecast_layer.c, BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD), or its ticks alone.
 #define DAILY_GRAPH_FOOT    20
 #define DAILY_GRAPH_TICKS   7
-// emery: the graph's lines the 17 px icons leave at least; under it the icons are 15 px.
+// emery: the screen's forecast graph's lines the 17 px icons leave at least; under it 15 px.
 #define DAILY_PLOT_MIN      20
 
 /** emery: whether `len` bytes are a whole summary: n 1..5, 3 bytes a day, each condition known. */
@@ -316,58 +330,48 @@ static inline int daily_summary_column(uint32_t start, int i, uint32_t origin) {
     return d < 0 ? -1 : (int)(d / DAILY_SUMMARY_DAY_S);
 }
 
+/** emery: screen i's place in CLAY_DAILY_SUMMARY (THE SETTING): 0 none, else 1 + the bands above. */
+static inline uint8_t daily_wire_place(uint16_t wire, int i) {
+    return (uint8_t)((wire >> (DAILY_WIRE_BITS * i)) & DAILY_WIRE_PLACE);
+}
+
+/** emery: the look screen i's setting sets (DAILY_LOOK_SET): its days, 3 or 5, and the icons. */
+static inline uint8_t daily_wire_look(uint16_t wire, int i) {
+    const bool three = ((wire >> (DAILY_WIRE_BITS * i)) & DAILY_WIRE_3DAYS) != 0;
+    return (uint8_t)((three ? 3 : 5) | ((wire & DAILY_WIRE_ICONS) ? DAILY_LOOK_ICONS : 0));
+}
+
 /**
- * emery: the look a place starts from, before the fit: CLAY_DAILY_SUMMARY's bits, and no
- * weekdays right under a days graph whose columns it takes (`joined`): its weekdays name them.
+ * emery: the look the band starts from, before the fit: the setting's (`set`), and no weekdays
+ * right under a days graph of as many days (`join` DAILY_JOIN_UNDER beside `graph_days` days, 0
+ * for an hourly graph or none), whose weekdays name its columns.
  */
-static inline uint8_t daily_summary_base_look(uint8_t wire, uint8_t place, bool joined) {
-    uint8_t look = (uint8_t)(wire & DAILY_LOOK_WIRE);
-    if (place == DAILY_PLACE_UNDER && joined) { look |= DAILY_LOOK_NO_WD; }
+static inline uint8_t daily_summary_base_look(uint8_t set, uint8_t join, int graph_days) {
+    uint8_t look = (uint8_t)(set & DAILY_LOOK_SET);
+    if (join == DAILY_JOIN_UNDER && graph_days == daily_look_days(look)) { look |= DAILY_LOOK_NO_WD; }
     return look;
 }
 
-// emery: Daily summary over or under the graph splits the band that holds the forecast
-// graph, rows down from its top.
-typedef struct {
-    int16_t sum_y, sum_h;       // the piece's frame
-    int16_t lead;               // rows of it before its content: the graph's pad, under it
-    int16_t graph_y, graph_h;   // the forecast graph's frame
-    uint8_t look;               // the fitted look, with the 15 px icons where the graph needs them
-    bool ticks_only;            // the graph drops its weekdays and keeps its ticks
-} DailySplit;
+/**
+ * emery: whether the forecast graph right under the band, beside it in its days (`join`
+ * DAILY_JOIN_OVER, `graph_days` the graph's), drops its weekdays and keeps its ticks: the band's
+ * weekdays name its columns.
+ */
+static inline bool daily_summary_ticks_only(uint8_t look, uint8_t join, int graph_days) {
+    return join == DAILY_JOIN_OVER && graph_days == daily_look_days(look);
+}
 
 /**
- * emery: a band `band_h` rows tall split for the piece in `look` (fitted) over or under the
- * graph. Right over a days graph whose columns it takes (`joined`) the graph keeps only its
- * ticks under its zero row; under the graph, the graph's 4 px bottom pad stands between the two
- * and is the piece's. With the 17 px icons the graph's lines would be under DAILY_PLOT_MIN
- * rows: the 15 px icons.
+ * emery: the look with the 15 px icons where the 17 px ones leave the screen's forecast graph,
+ * `graph_h` rows tall (its ticks alone under its zero row: `ticks_only`), under DAILY_PLOT_MIN
+ * lines; else `look` as it is.
  */
-static inline DailySplit daily_summary_split(uint8_t place, uint8_t look, int band_h, bool joined) {
-    DailySplit s;
-    s.ticks_only = place == DAILY_PLACE_OVER && joined;
-    const int gap = place == DAILY_PLACE_UNDER ? DAILY_GRAPH_GAP : 0;
-    const int foot = s.ticks_only ? DAILY_GRAPH_TICKS : DAILY_GRAPH_FOOT;
-    int h = daily_summary_h(look);
-    if ((look & DAILY_LOOK_ICONS) && !(look & DAILY_LOOK_SMALL)
-            && band_h - h - gap - foot < DAILY_PLOT_MIN) {
-        look |= DAILY_LOOK_SMALL;
-        h = daily_summary_h(look);
+static inline uint8_t daily_summary_plot_look(uint8_t look, int graph_h, bool ticks_only) {
+    const int foot = ticks_only ? DAILY_GRAPH_TICKS : DAILY_GRAPH_FOOT;
+    if ((look & DAILY_LOOK_ICONS) && !(look & DAILY_LOOK_SMALL) && graph_h - foot < DAILY_PLOT_MIN) {
+        return (uint8_t)(look | DAILY_LOOK_SMALL);
     }
-    int graph_h = band_h - h - gap;
-    if (graph_h < 0) { graph_h = 0; }
-    s.look = look;
-    s.lead = (int16_t) gap;
-    s.graph_h = (int16_t) graph_h;
-    if (place == DAILY_PLACE_UNDER) {
-        s.graph_y = 0;
-        s.sum_y = (int16_t) graph_h;
-    } else {
-        s.sum_y = 0;
-        s.graph_y = (int16_t)(band_h - graph_h);
-    }
-    s.sum_h = (int16_t)(band_h - graph_h);
-    return s;
+    return look;
 }
 
 // emery: the stored summary (daily_summary.c), NULL while there is none.
