@@ -37,6 +37,9 @@ function customViewItems(i) {
         {type: 'hidden', messageKey: 'viewAlign' + i, defaultValue: 'clock'},
         // The forecast graph's graph style: '1'|'2'|'3' (Pebble Time 2; graph-styles.js).
         {type: 'hidden', messageKey: 'viewStyle' + i, defaultValue: '1'},
+        // Daily summary's place (Pebble Time 2; layout/domain/daily-summary.js): 'none', 'clock'
+        // (over the clock, in the top area's seat), 'over' or 'under' (the forecast graph).
+        {type: 'hidden', messageKey: 'viewDaily' + i, defaultValue: 'none'},
         // The screen's name ('' = its place's: Default, Flick 1, Flick 2). The page's own:
         // never compiled, never sent to the watch, never in telemetry (screens.js nameOf).
         {type: 'hidden', messageKey: 'viewName' + i, defaultValue: ''}
@@ -72,8 +75,8 @@ var storageSection = {
         {type: 'hidden', messageKey: 'radarMode', defaultValue: 'countdown'},
         {type: 'hidden', messageKey: 'healthMode', defaultValue: 'off'},
         // The screen editor's Rows and Size picker (screens-page.js opens it over the editor from
-        // a row's dropdown): the calendar's rows or a graph's size, titled by the row ("Calendar
-        // rows"), a size with no room greyed out. Page-only (uiOnly); '' is dormant, so the sheet
+        // a row's dropdown): the calendar's rows, a graph's size or Daily summary's place, titled
+        // by the row ("Calendar rows"), a size with no room greyed out. Page-only (uiOnly); '' is dormant, so the sheet
         // opens on the row's own size.
         {
             type: 'select',

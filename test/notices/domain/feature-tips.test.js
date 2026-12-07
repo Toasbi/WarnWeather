@@ -421,22 +421,53 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the grid lines tip names the Graphs tab, Grid lines and Axis values, as the page shows them, on a Pebble Time 2', () => {
+test('the grid lines tip names the Graphs tab, Forecast length\'s days, Grid lines and Axis values, as the page shows them, on a Pebble Time 2', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'gridLines');
-  assert.equal(featureTips.allIds()[0], 'gridLines', 'on top: the newest');
   const graphs = schema.tabs.find((tab) => tab.id === 'graphs');
   const dialog = schema.tabs.reduce((found, tab) => found
     || nodes((node) => node.sheetId === 'graph' && node.sheetOnly, tab)[0], null);
   assert.ok(dialog, 'the graph\'s dialog');
   const card = dialog.items.find((item) => item.type === 'subheader' && item.text === 'Axis values');
   const toggle = dialog.items.find((item) => item.messageKey === 'gridLines');
-  assert.ok(card && toggle, 'the Axis values card and its Grid lines switch');
-  assert.ok(tip.html.indexOf('On the ' + graphs.label + ' tab, tap a graph and turn on ' + toggle.label + ' under '
-    + card.text + '.') !== -1, tip.html);
+  const length = dialog.items.find((item) => item.messageKey === 'forecastHours');
+  assert.ok(card && toggle && length, 'the Axis values card, its Grid lines switch and the Forecast length row');
+  const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+  const days = spanHours.DAYS_OPTIONS.map((o) => o[0]);
+  assert.ok(tip.html.indexOf('On the ' + graphs.label + ' tab, tap a graph and select ' + days.join(' or ') + ' under '
+    + length.label + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('turn on ' + toggle.label + ' under ' + card.text + '.') !== -1, tip.html);
   assert.deepEqual(tip.open, { tab: 'graphs' }, 'Show me opens the Graphs tab');
   ['aplite', 'basalt', 'diorite', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
   assert.equal(tip.when({}), false, 'a watch the page cannot name');
   assert.equal(tip.when(null), false);
   assert.equal(tip.when({ platform: 'emery' }), true);
-  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 2, 'two sentences: ' + tip.html);
+  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
+  assert.equal(tip.since, '3.6.0');
+});
+
+test('the Daily summary tip names the Watchface tab, the editor\'s chip and places and the card\'s days, on a Pebble Time 2', () => {
+  const tip = featureTips.TIPS.find((x) => x.id === 'dailySummary');
+  assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
+  const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
+  const card = nodes((node) => node.id === 'dailySummary', watchface)[0];
+  assert.ok(card, 'the Daily summary card');
+  const days = card.items.find((item) => item.messageKey === 'dailySummaryDays');
+  const screens = require('../../../src/pkjs/layout/domain/screens.js');
+  require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+  require('../../../src/pkjs/lib/color.js');
+  require('../../../src/pkjs/config-ui/lib/show-when.js');
+  require('../../../src/pkjs/config-ui/lib/engine.js');
+  require('../../../src/pkjs/page/settings/blocks.js');
+  const PLACE = require('../../../src/pkjs/page/layout/screens-page.js').PLACE_LABEL;
+  assert.deepEqual(screens.DAILY_PLACES, Object.keys(PLACE), 'every place named, in the picker\'s order');
+  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen, tap ' + screens.KINDS.daily.name
+    + ', and select ' + Object.keys(PLACE).map((k) => PLACE[k]).join(', ').replace(/, ([^,]+)$/, ', or $1') + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('Select ' + days.options.map((o) => o[0]).join(' or ') + ' on the ' + card.title + ' card.') !== -1,
+    tip.html);
+  assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
+  ['aplite', 'basalt', 'diorite', 'flint', 'chalk'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
+  assert.equal(tip.when({}), false, 'a watch the page cannot name');
+  assert.equal(tip.when(null), false);
+  assert.equal(tip.when({ platform: 'emery' }), true);
+  assert.equal(tip.since, '3.6.0');
 });

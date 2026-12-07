@@ -7,7 +7,8 @@
 // ('fcbar', 'radarbar', 'healthbar', and on a Pebble Time 2 the bars New status bar makes, 'bar4',
 // 'bar5', 'bar6': view-cycle.js EXTRA_BARS) and the three graphs ('fc', 'radar', 'health', size
 // '2' | '3' | '4' | 'fill'; the forecast graph also names its graph style, style '2' | '3',
-// absent for the first: Pebble Time 2, graph-styles.js). Its rules:
+// absent for the first: Pebble Time 2, graph-styles.js), and on a Pebble Time 2 Daily summary
+// ('daily', place 'clock' | 'over' | 'under': layout/domain/daily-summary.js). Its rules:
 //   - The Watch bar is always first. The Default screen keeps its Clock (the page offers no ✕
 //     there; the compiler and the watch keep it whatever the keys say).
 //   - At most two status bars, each kind once. Each graph kind once, at most two graphs.
@@ -16,6 +17,10 @@
 //   - One fill per screen: a filling upper graph gives way to a filling bottom graph, and
 //     setting a graph to Fill turns a filling other into 3 rows. The forecast never takes 2
 //     rows (its high and low collide; the watch clamps it to 3).
+//   - Daily summary over the clock ('clock') is a top row, as the Calendar is, and takes the
+//     top seat's place: picking it where another top row stands replaces that row. Over or
+//     under the graph it rides with the forecast graph, the row right before or right after
+//     it (seatDaily keeps it there), and goes with it; the page offers it no ≡.
 //
 // THE KEYS. The watch's contract stays the custom layout's per-view keys
 // (page/layout/custom-layout-schema.js), which view-cycle.js buildCustomCycle compiles:
@@ -54,6 +59,7 @@
     fcbar: { bar: 'weather' },
     radarbar: { bar: 'radar' },
     healthbar: { bar: 'health' },
+    daily: { name: 'Daily summary' },
     fc: { name: 'Forecast graph', graph: 'forecast' },
     radar: { name: 'Rain radar', graph: 'radar' },
     health: { name: 'Health graph', graph: 'health' }
@@ -61,7 +67,7 @@
   // Bars 4 to 6: the kind is the bar's id and its row value (view-cycle.js EXTRA_BARS).
   VC.EXTRA_BARS.forEach(function (b) { KINDS[b.bar] = { bar: b.bar }; });
   // The order "+ Add" offers them in.
-  var ADD_ORDER = ['strip', 'cal', 'clock', 'fcbar', 'radarbar', 'healthbar']
+  var ADD_ORDER = ['strip', 'cal', 'clock', 'daily', 'fcbar', 'radarbar', 'healthbar']
     .concat(VC.EXTRA_BARS.map(function (b) { return b.bar; }), ['fc', 'radar', 'health']);
   var MAX_SCREENS = 3;
   // The most status bars one screen shows (the Watch bar aside).
@@ -72,11 +78,15 @@
   var NAME_MAX = 24;
   var CAL_ROWS = ['2', '3'];
   var GRAPH_SIZES = ['2', '3', '4', 'fill'];
+  // Daily summary's places on a screen (view-cycle.js DAILY_PLACE_NAMES, less 'none': a screen
+  // without it has no row).
+  var DAILY_PLACES = VC.DAILY_PLACE_NAMES.slice(1);
 
   // The snap-back messages: why a move breaks the rules.
   var WATCH_BAR_FIRST = 'The Watch bar stays at the top.';
   var CAL_GRAPH_BOTTOM = 'With a calendar, the graph stays at the bottom.';
   var ONE_GRAPH_BOTTOM = 'One graph has to stay at the bottom.';
+  var DAILY_GRAPH_BOTTOM = 'With Daily summary over the clock, the graph stays at the bottom.';
 
   // A compiled view's parts, by their wire values (view-cycle.js), as blocks.
   var ROW_KIND = {};
@@ -201,6 +211,13 @@
   }
 
   /**
+   * @param {?Object} b A block.
+   * @returns {boolean} whether it is Daily summary over or under the graph, which rides with the
+   *   forecast graph (THE LIST above)
+   */
+  function rides(b) { return Boolean(b) && b.k === 'daily' && b.place !== 'clock'; }
+
+  /**
    * @param {Array<Object>} list A screen.
    * @returns {Array<Object>} a copy whose blocks are copies too
    */
@@ -215,7 +232,36 @@
    */
   function bottom(list) {
     var last = list[list.length - 1];
+    if (rides(last)) { last = list[list.length - 2]; }
     return isGraph(last) ? last : null;
+  }
+
+  /**
+   * Where the rows that end a screen with its bottom graph start: the graph's index, or Daily
+   * summary's right over it.
+   * @param {Array<Object>} list A screen.
+   * @returns {number} list.length without a bottom graph
+   */
+  function bottomAt(list) {
+    var b = bottom(list);
+    if (!b) { return list.length; }
+    var at = list.indexOf(b);
+    return rides(list[at - 1]) ? at - 1 : at;
+  }
+
+  /**
+   * Daily summary seated at its place (THE LIST above): over or under the graph it stands right
+   * before or right after the forecast graph, and without one it goes; over the clock it stays
+   * where it is, a top row.
+   * @param {Array<Object>} list A screen (mutated).
+   * @returns {Array<Object>} the same list
+   */
+  function seatDaily(list) {
+    var at = idxOf(list, 'daily');
+    if (at < 0 || !rides(list[at])) { return list; }
+    var d = list.splice(at, 1)[0], fc = idxOf(list, 'fc');
+    if (fc >= 0) { list.splice(d.place === 'under' ? fc + 1 : fc, 0, d); }
+    return list;
   }
 
   /**
@@ -225,7 +271,9 @@
    */
   function topRows(list) {
     var b = bottom(list);
-    return list.filter(function (x) { return x.k === 'cal' || (isGraph(x) && x !== b); });
+    return list.filter(function (x) {
+      return x.k === 'cal' || (x.k === 'daily' && !rides(x)) || (isGraph(x) && x !== b);
+    });
   }
 
   /**
@@ -235,8 +283,10 @@
    */
   function problem(list) {
     if (idxOf(list, 'strip') > 0) { return WATCH_BAR_FIRST; }
-    if (topRows(list).length > 1) {
-      return idxOf(list, 'cal') >= 0 ? CAL_GRAPH_BOTTOM : ONE_GRAPH_BOTTOM;
+    var tops = topRows(list);
+    if (tops.length > 1) {
+      if (idxOf(list, 'cal') >= 0) { return CAL_GRAPH_BOTTOM; }
+      return tops.some(function (x) { return x.k === 'daily'; }) ? DAILY_GRAPH_BOTTOM : ONE_GRAPH_BOTTOM;
     }
     return '';
   }
@@ -244,7 +294,8 @@
   /**
    * Whether this watch draws a kind at all: the radar and health blocks need the watch's
    * radar and health (aplite has neither), bars 4 to 6 a watch that has them (env.extraBars,
-   * the Pebble Time 2). An unknown platform is capable of the rest.
+   * the Pebble Time 2), and Daily summary a known Pebble Time 2 (env.graphStyles, as
+   * view-cycle.js compiles its place). An unknown platform is capable of the rest.
    * @param {string} k A kind.
    * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
    * @returns {boolean}
@@ -254,6 +305,7 @@
     if (k === 'radar' || k === 'radarbar') { return e.radar !== false; }
     if (k === 'health' || k === 'healthbar') { return e.health !== false; }
     if (VC.extraBar(k)) { return e.extraBars === true; }
+    if (k === 'daily') { return e.graphStyles === true; }
     return true;
   }
 
@@ -271,8 +323,9 @@
 
   /**
    * What "+ Add" offers: the kinds the screen lacks that still have a place, in ADD_ORDER,
-   * your bars 4 to 6 among them once made (offered). Whether the result fits the watch is
-   * fits()'s question.
+   * your bars 4 to 6 among them once made (offered); Daily summary where the top seat is free or
+   * the screen has a forecast graph (add). Whether the result fits the watch is fits()'s
+   * question.
    * @param {Array<Object>} list A screen.
    * @param {?Object} [env] Platform env (omitted = capable).
    * @param {?Object} [S] Settings (which bars 4 to 6 are made; omitted = none).
@@ -286,6 +339,7 @@
     return ADD_ORDER.filter(function (k) {
       if (idxOf(list, k) >= 0 || !offered(k, S, env)) { return false; }
       if (k === 'cal') { return !topTaken; }
+      if (k === 'daily') { return !topTaken || idxOf(list, 'fc') >= 0; }
       if (KINDS[k].bar) { return bars < SCREEN_BARS; }
       if (KINDS[k].graph) { return graphs < 2 && (!bot || !topTaken); }
       return true;
@@ -308,9 +362,10 @@
 
   /**
    * Add a kind at its natural place: the Watch bar on top; the calendar under it (2 rows);
-   * the clock after the calendar, or after a graph at the top; a bar above the bottom graph
-   * (or last); a graph at the bottom (Fill), or, when a bottom graph is there, as the upper
-   * graph under the Watch bar (3 rows).
+   * Daily summary there too, over the clock, where the top seat is free, else right over the
+   * forecast graph; the clock after the calendar or Daily summary, or after a graph at the top;
+   * a bar above the bottom graph (or last); a graph at the bottom (Fill), or, when a bottom
+   * graph is there, as the upper graph under the Watch bar (3 rows).
    * @param {Array<Object>} list A screen (not changed).
    * @param {string} k A kind addable() offers.
    * @returns {Array<Object>} the new screen
@@ -327,32 +382,38 @@
       out.splice(under, 0, { k: 'cal', rows: '2' });
       return out;
     }
+    if (k === 'daily') {
+      if (topRows(out).length) { out.push({ k: 'daily', place: 'over' }); } else { out.splice(under, 0, { k: 'daily', place: 'clock' }); }
+      return seatDaily(out);
+    }
     if (k === 'clock') {
       var first = out[under];
-      var after = Boolean(first) && (first.k === 'cal' || (isGraph(first) && first !== bottom(out)));
+      var after = Boolean(first) && (first.k === 'cal' || (first.k === 'daily' && !rides(first))
+        || (isGraph(first) && first !== bottom(out)));
       out.splice(after ? under + 1 : under, 0, { k: 'clock' });
       return out;
     }
     if (KINDS[k].bar) {
-      if (bottom(out)) { out.splice(out.length - 1, 0, { k: k }); } else { out.push({ k: k }); }
+      out.splice(bottomAt(out), 0, { k: k });
       return out;
     }
     if (bottom(out)) {
       out.splice(under, 0, { k: k, size: '3' });
-      return out;
+      return seatDaily(out);
     }
     out.push({ k: k, size: 'fill' });
-    return oneFill(out);
+    return seatDaily(oneFill(out));
   }
 
   /**
-   * Take a row off.
+   * Take a row off: the forecast graph takes Daily summary over or under it along.
    * @param {Array<Object>} list A screen (not changed).
    * @param {number} j The row's index.
    * @returns {Array<Object>} the new screen
    */
   function remove(list, j) {
-    return copy(list).filter(function (b, x) { return x !== j; });
+    var gone = list[j];
+    return copy(list).filter(function (b, x) { return x !== j && !(gone && gone.k === 'fc' && rides(b)); });
   }
 
   /**
@@ -367,15 +428,28 @@
     var out = copy(list);
     var b = out.splice(from, 1)[0];
     out.splice(to, 0, b);
-    return oneFill(out);
+    return seatDaily(oneFill(out));
   }
 
   /**
-   * Set a row's option: a calendar's rows or a graph's size. Setting a graph to Fill turns a
-   * filling other into 3 rows.
+   * The top rows Daily summary over the clock would replace on a screen (THE LIST above): the
+   * Calendar, or the upper graph, and the bottom graph too where Daily summary rides with it as
+   * the upper graph (it takes Daily summary's row along).
+   * @param {Array<Object>} list A screen.
+   * @returns {Array<Object>} the rows, none where the top seat is free
+   */
+  function replacedByDaily(list) {
+    return topRows(list).filter(function (x) { return x.k !== 'daily'; });
+  }
+
+  /**
+   * Set a row's option: a calendar's rows, a graph's size or Daily summary's place. Setting a
+   * graph to Fill turns a filling other into 3 rows. Daily summary moved over the clock replaces
+   * the top row there (replacedByDaily) and takes the top seat; over or under the graph it moves
+   * to the forecast graph (seatDaily).
    * @param {Array<Object>} list A screen (not changed).
    * @param {number} j The row's index.
-   * @param {string} key 'rows' | 'size'
+   * @param {string} key 'rows' | 'size' | 'place'
    * @param {string} value Its new value.
    * @returns {Array<Object>} the new screen
    */
@@ -386,6 +460,18 @@
       out.forEach(function (b, x) {
         if (x !== j && isGraph(b) && b.size === 'fill') { b.size = '3'; }
       });
+    }
+    if (key === 'place') {
+      var d = out[j];
+      if (value === 'clock' && list[j].place !== 'clock') {
+        var gone = replacedByDaily(list).map(function (x) { return list.indexOf(x); });
+        out = out.filter(function (b, x) { return gone.indexOf(x) < 0; });
+        out.splice(out.indexOf(d), 1);
+        var si = idxOf(out, 'strip');
+        out.splice(si >= 0 ? si + 1 : 0, 0, d);
+        return oneFill(out);
+      }
+      return seatDaily(out);
     }
     return out;
   }
@@ -408,8 +494,9 @@
    * One screen's per-view keys (page/layout/custom-layout-schema.js) for view slot i: no Watch
    * bar is viewStripOff, no Clock viewClockOff (a flick only: the Default keeps its clock);
    * the last row, if a graph, the body; the calendar (its rows) or the upper graph the top;
-   * the bars in list order the upper then the lower row; the order orderFor's; the forecast
-   * graph's style viewStyle ('1' without one). viewAlign is left as stored: the list has no
+   * the bars in list order the upper then the lower row; the order orderFor's (Daily summary
+   * over the clock the top's T); the forecast graph's style viewStyle ('1' without one); Daily
+   * summary's place viewDaily ('none' without it). viewAlign is left as stored: the list has no
    * Position.
    * @param {Array<Object>} list A screen.
    * @param {number} i View slot (0 = Default, 1-2 = flicks).
@@ -430,10 +517,14 @@
     keys['viewLower' + i] = 'off';
     if (i > 0) { keys['viewClockOff' + i] = idxOf(list, 'clock') < 0; }
     keys['viewStripOff' + i] = idxOf(list, 'strip') < 0;
+    var daily = list[idxOf(list, 'daily')];
+    keys['viewDaily' + i] = daily ? daily.place : 'none';
     list.forEach(function (b) {
       var K = KINDS[b.k];
-      if (b.k === 'strip' || b === bot) { return; }
-      if (b.k === 'cal') {
+      if (b.k === 'strip' || b === bot || rides(b)) { return; }
+      if (b.k === 'daily') {
+        seq += 'T';
+      } else if (b.k === 'cal') {
         keys['viewTop' + i] = 'cal';
         keys['viewTopSize' + i] = b.rows;
         seq += 'T';
@@ -459,7 +550,8 @@
    * calendar's T A C B, every other T C A B), the Watch bar first and the body last. A size
    * code reads as its seat's size name (view-cycle.js TOP_SIZE_NAME / BODY_SIZE_NAME), the
    * forecast graph's style as its viewStyle ('2' to '6', 't1' to 't3' for a template's graph:
-   * view-cycle.js styleCode; none for the first style).
+   * view-cycle.js styleCode; none for the first style), Daily summary at its place (seatDaily:
+   * over the clock in the top's band).
    * @param {?Object} s A compiled view (null: a screen with nothing on it).
    * @param {boolean} stripOn Whether a null view's screen keeps its Watch bar.
    * @returns {Array<Object>} the screen
@@ -474,6 +566,7 @@
     } else if (s.top === VC.TOP_GRAPH) {
       bands.T = { k: s.topKind === VC.TOP_KIND_HEALTH ? 'health' : 'fc', size: VC.TOP_SIZE_NAME[s.topSize || 0] };
     }
+    if (s.daily === VC.DAILY_CLOCK) { bands.T = { k: 'daily', place: 'clock' }; }
     if (!s.clockOff) { bands.C = { k: 'clock' }; }
     if (ROW_KIND[s.statusUpper]) { bands.A = { k: ROW_KIND[s.statusUpper] }; }
     if (ROW_KIND[s.statusLower]) { bands.B = { k: ROW_KIND[s.statusLower] }; }
@@ -486,7 +579,8 @@
     if (BODY_KIND[s.body]) { out.push({ k: BODY_KIND[s.body], size: VC.BODY_SIZE_NAME[s.bodySize || 0] }); }
     var fc = out[idxOf(out, 'fc')];
     if (fc && s.graphStyle) { fc.style = VC.styleCode(s.graphStyle); }
-    return out;
+    if (s.daily >= VC.DAILY_OVER) { out.push({ k: 'daily', place: VC.DAILY_PLACE_NAMES[s.daily] }); }
+    return seatDaily(out);
   }
 
   /**
@@ -520,22 +614,33 @@
     });
   }
 
+  // The Pebble Time 2 as the fit check compiles a screen for it: Daily summary's place counts
+  // (view-cycle.js buildCustomCycle reads it on env.graphStyles), bars 4 to 6 too.
+  var FIT_EMERY = { platform: 'emery', graphStyles: true, extraBars: true };
+
   /**
    * Does a screen fit the watch it is edited for, in every data state (view-cycle.js
-   * stackFits: the Radar bar kept without radar data, the radar graph folded)?
+   * stackFits: the Radar bar kept without radar data, the radar graph folded)? On a Pebble Time
+   * 2, Daily summary over the clock at the height its days and Weather icons give it.
    * @param {Array<Object>} list A screen.
    * @param {number} i Its view slot.
    * @param {string} family Platform name ('emery', another, or '' for both screen sizes).
+   * @param {?Object} [S] Settings (Daily summary's days and Weather icons; omitted: their
+   *   defaults, the tallest look but a stacked one).
    * @returns {boolean}
    */
-  function fits(list, i, family) {
+  function fits(list, i, family, S) {
     // This one view as slot i of a custom layout, as the screens show it (every seat kind on;
     // the slots before it read defaults; a bar 4 to 6 the list holds as made).
-    var S = compileKeys(list, i);
-    S.viewCount = String(i + 1);
-    S.layoutPreset = 'custom';
-    VC.EXTRA_BARS.forEach(function (b) { S[b.prefix + 'Made'] = true; });
-    return VC.stackFits(VC.screensCycle(S)[i], family).fits;
+    var W = compileKeys(list, i);
+    W.viewCount = String(i + 1);
+    W.layoutPreset = 'custom';
+    VC.EXTRA_BARS.forEach(function (b) { W[b.prefix + 'Made'] = true; });
+    if (S) {
+      W[VC.DAILY_KEYS.days] = S[VC.DAILY_KEYS.days];
+      W[VC.DAILY_KEYS.icons] = S[VC.DAILY_KEYS.icons];
+    }
+    return VC.stackFits(VC.screensCycle(W, family === 'emery' ? FIT_EMERY : null)[i], family).fits;
   }
 
   /**
@@ -760,6 +865,11 @@
     WATCH_BAR_FIRST: WATCH_BAR_FIRST,
     CAL_GRAPH_BOTTOM: CAL_GRAPH_BOTTOM,
     ONE_GRAPH_BOTTOM: ONE_GRAPH_BOTTOM,
+    DAILY_GRAPH_BOTTOM: DAILY_GRAPH_BOTTOM,
+    DAILY_PLACES: DAILY_PLACES,
+    rides: rides,
+    seatDaily: seatDaily,
+    replacedByDaily: replacedByDaily,
     BAR_OF_KIND: BAR_OF_KIND,
     KIND_OF_BAR: KIND_OF_BAR,
     cleanName: cleanName,

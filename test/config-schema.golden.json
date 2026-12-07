@@ -320,6 +320,11 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDaily0",
+                "defaultValue": "none"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName0",
                 "defaultValue": ""
               },
@@ -372,6 +377,11 @@
                 "type": "hidden",
                 "messageKey": "viewStyle1",
                 "defaultValue": "1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDaily1",
+                "defaultValue": "none"
               },
               {
                 "type": "hidden",
@@ -432,6 +442,11 @@
                 "type": "hidden",
                 "messageKey": "viewStyle2",
                 "defaultValue": "1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDaily2",
+                "defaultValue": "none"
               },
               {
                 "type": "hidden",
@@ -14452,7 +14467,8 @@
                   "resolver": "colorNoteHint",
                   "args": {
                     "colorNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow.",
-                    "bwNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h."
+                    "bwNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h.",
+                    "daysHint": "Adds bars that show how much rain falls in each 3-hour period."
                   }
                 },
                 "hintTailFrom": {

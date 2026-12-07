@@ -751,7 +751,7 @@ test('the screen editor: with several graphs a chip per graph adds the forecast 
   // ✕ it: a chip per graph by its name, in the forecast graph's place.
   p.tapEditor({ se: 'rm', j: fc() });
   assert.deepEqual(editorAddChips(body()), ['Forecast bar', 'Radar bar', 'Health bar', 'New status bar', 'Graph 1', 'Long',
-    'Rain radar', 'Health graph', 'Calendar']);
+    'Rain radar', 'Health graph', 'Calendar', 'Daily summary']);
   assert.ok(body().indexOf(ui.chip('Long', { 'data-se': 'add', 'data-k': 'fc', 'data-g': 1 }, { icon: 'plus' })) !== -1);
   assert.equal(body().indexOf('aria-disabled'), -1, 'nothing greyed out');
   // A tap puts that graph on the screen.

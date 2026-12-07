@@ -37,15 +37,36 @@ test('a screen\'s place reads none by default, and only the four places', () => 
   assert.equal(dailySummary.storedPlace({ viewDaily1: 'beside' }, 1), 'none');
 });
 
-test('over and under count only on a screen whose body is a forecast graph', () => {
+test('over and under count only on a screen with a forecast graph, over the clock only with no top area', () => {
   const S = Object.assign({}, SCREENS, { viewDaily0: 'under', viewDaily1: 'over', viewDaily2: 'clock' });
   assert.deepEqual(dailySummary.places(S, EMERY), ['under', 'none', 'clock']);
   assert.equal(dailySummary.shown(S, EMERY), true);
   assert.equal(dailySummary.shown(Object.assign({}, SCREENS, { viewDaily1: 'under' }), EMERY), false);
+  // Over the clock gives way to a calendar, as on the watch (layout.c spec_normalise_ext).
+  assert.deepEqual(dailySummary.places(Object.assign({}, SCREENS, { viewDaily0: 'clock' }), EMERY), ['none', 'none', 'none']);
+  // The upper graph is a forecast graph too.
+  const top = Object.assign({}, SCREENS, { viewTop1: 'forecast', viewDaily1: 'under' });
+  assert.deepEqual(dailySummary.places(top, EMERY), ['none', 'under', 'none']);
+});
+
+test('the places are the compiled views\' own (view-cycle.js), with the look from the settings', () => {
+  const vc = require('../../../src/pkjs/layout/domain/view-cycle.js');
+  const S = Object.assign({}, SCREENS, { viewDaily0: 'over', viewDaily2: 'clock', dailySummaryDays: '3',
+    dailySummaryIcons: false });
+  const cycle = vc.resolveViewCycle(S, EMERY);
+  assert.deepEqual(cycle.map((v) => v.daily || 0), [vc.DAILY_OVER, 0, vc.DAILY_CLOCK]);
+  assert.deepEqual(cycle.map((v) => v.dailyLook || 0), [3, 0, 3]);
+  assert.equal(vc.resolveViewCycle(Object.assign({}, S, { dailySummaryDays: '5', dailySummaryIcons: true }), EMERY)[2].dailyLook, 5 | 8);
+  // The fit check sizes it from that look: 29 px over the clock at 3 days without icons.
+  const seats = vc.stackSeats(cycle[2], 1);
+  assert.equal(seats.need - vc.stackSeats(Object.assign({}, cycle[2], { dailyLook: 5 | 8 }), 1).need, 29 - 49);
+  // Off emery, no place compiles.
+  assert.deepEqual(vc.resolveViewCycle(S, BASALT).map((v) => v.daily || 0), [0, 0, 0]);
+  assert.deepEqual(vc.resolveViewCycle(S, null).map((v) => v.daily || 0), [0, 0, 0]);
 });
 
 test('only a known emery\'s custom screens show it', () => {
-  const S = Object.assign({}, SCREENS, { viewDaily0: 'clock' });
+  const S = Object.assign({}, SCREENS, { viewDaily2: 'clock' });
   assert.equal(dailySummary.shown(S, EMERY), true);
   assert.equal(dailySummary.shown(S, BASALT), false);
   assert.equal(dailySummary.shown(S, UNKNOWN), false);
@@ -62,7 +83,7 @@ test('CLAY_DAILY_SUMMARY: the days in bits 0-2, Weather icons in bit 3, 0 while 
 
 test('CLAY_DAILY_SUMMARY rides a known emery\'s Clay bundle only', () => {
   const clayPayload = require('../../../src/pkjs/settings/domain/clay-payload.js');
-  const S = Object.assign({}, SCREENS, { viewDaily0: 'clock', dailySummaryDays: '3' });
+  const S = Object.assign({}, SCREENS, { viewDaily2: 'clock', dailySummaryDays: '3' });
   const now = new Date(2026, 11, 6, 12);
   assert.equal(clayPayload.buildClayPayload(S, { platform: 'emery' }, now).CLAY_DAILY_SUMMARY, 3 | 8);
   assert.equal(clayPayload.buildClayPayload(SCREENS, { platform: 'emery' }, now).CLAY_DAILY_SUMMARY, 0);

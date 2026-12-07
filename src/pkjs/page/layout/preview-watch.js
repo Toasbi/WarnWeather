@@ -7,7 +7,9 @@
 // slots (preview-status-bars.js barSlots), the calendar around today in its weekday and
 // today colours, the clock at the samples' 15:00 in the watch's own digits, and the
 // forecast, radar and health graphs as the
-// Graphs tab's previews draw them, laid into the band. It is a picture of the layout and
+// Graphs tab's previews draw them, laid into the band, and on the Pebble Time 2 Daily summary
+// over the clock, or over or under the forecast graph in its band, each day where the watch
+// draws it (dailyBand). It is a picture of the layout and
 // the look, not a pixel copy: the watch's Gothic text is the page's sans. Holidays are the
 // ones the phone has cached for the picked country (userData.holidays). The Time card's
 // Clock font picker draws each face's clock the same way (picture resolver
@@ -38,6 +40,13 @@
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
     // The frame every screen picture sits in: the screen on its own ground, with a margin of it.
     var screenFrame = NODE ? require('./screen-frame.js') : window.ScreenFrame;
+    // Daily summary (Pebble Time 2): the watch's rules for its look (daily_summary.h, mirrored),
+    // its weather icons' ids, the forecast's Bold values, and the day lines' colour, the graph
+    // style's night colours'.
+    var DSL = NODE ? require('../../layout/domain/daily-summary-look.js') : window.DailySummaryLook;
+    var catalog = NODE ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
+    var forecastAxis = NODE ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
+    var lineStyle = NODE ? require('../../forecast-graphs/domain/line-style.js') : window.LineStyle;
 
     /**
      * The radar and health previews, which register as blocks only.
@@ -690,9 +699,11 @@
      * @param {Object} userData Page userData (the palette).
      * @param {{x: number, y: number, w: number, h: number}} box The band.
      * @param {string} tag The band's id suffix.
+     * @param {boolean} [ticksOnly] A days graph right under Daily summary of its days: its ticks
+     *     without its weekdays, its zero row DAILY_GRAPH_TICKS over its foot (forecast_layer.c).
      * @returns {string} SVG markup.
      */
-    function graphBand(kind, S, env, userData, box, tag) {
+    function graphBand(kind, S, env, userData, box, tag, ticksOnly) {
         var frame;
         if (kind === 'forecast') {
             var hours = spanHours.shownHours(S, env);
@@ -701,9 +712,10 @@
             // for its labels, BOTTOM_VIEW_BOTTOM_PAD, over the window's bottom pad).
             var f = box.w === SCREEN[1].w ? 1 : 0, unit = 200 / box.w;
             var foot = Math.min(box.y + box.h, SCREEN[f].h - (f ? 4 : 0)) - box.y;
+            var under = !f ? 10 : ticksOnly ? DSL.GRAPH_TICKS : DSL.GRAPH_FOOT;
             frame = previewForecast.forecastPreview(S, env, userData, {
                 sample: forecastSample.sample(hours + 1, S.temperatureUnits),
-                bare: true, axisY: Math.max(12, foot - (f ? 20 : 10)) * unit, bleed: false,
+                bare: true, axisY: Math.max(12, foot - under) * unit, bleed: false, ticksOnly: Boolean(ticksOnly),
                 watch: { u: unit, f: f, w: box.w, h: box.h * unit, pad: f ? 2 : 0,
                     large: Boolean(f) && S.largeGraphFont !== false } });
         } else {
@@ -715,6 +727,116 @@
         var inner = svgLib.tagIds(u.inner, tag);
         return '<svg x="' + r1(box.x) + '" y="' + r1(box.y) + '" width="' + r1(box.w) + '" height="' + r1(box.h)
             + '" viewBox="0 0 200 ' + u.h + '" preserveAspectRatio="none">' + inner + '</svg>';
+    }
+
+    // ── Daily summary (Pebble Time 2, docs/adr/0015) ─────────────────────────────────────────
+    // The status icon id of the first weather icon, the place Daily summary's days count theirs
+    // from (status_line.h STATUS_ICON_COND_SUN).
+    var COND_SUN = catalog.ICONS.COND_SUN;
+
+    /**
+     * Daily summary on a view as the watch sets it out (main_window.c render_active_view and
+     * daily_summary_layer.c): its place, the forecast graph's days beside it (0 for an hourly
+     * graph or none), the sample's days it shows (forecast-sample.js days: from today, so none is
+     * past and day i stands in column i) with their texts and what they measure in Gothic 18 (bold
+     * with Bold values) and their icons at 17 and 15 px, and the look they fit in
+     * (daily-summary-look.js baseLook and fit, over the screen's width).
+     * @param {!Object} spec The view (its daily place, its dailyLook: CLAY_DAILY_SUMMARY's bits).
+     * @param {Object} S Settings. @param {Object} env Platform env.
+     * @param {Object} graphS The settings the view's forecast graph draws (its graph style's).
+     * @param {Date} now Today.
+     * @returns {?{place: number, look: number, graphDays: number, bold: boolean, shown: !Array}}
+     *     null for a view without it
+     */
+    function dailyOf(spec, S, env, graphS, now) {
+        if (!spec.daily) { return null; }
+        var wire = spec.dailyLook || VC.dailyWire(S), days = DSL.days(wire);
+        var fc = graphKind(spec, 'T') === 'forecast' || graphKind(spec, 'G') === 'forecast';
+        var graphDays = fc ? spanHours.storedDays(graphS, env) : 0;
+        var bold = forecastAxis.numbersBold(S, env);
+        var shown = forecastSample.days(days, S.temperatureUnits, now).daily.slice(0, days).map(function (d) {
+            var key = PixelIcon.keyOfIcon(COND_SUN + d.cond);
+            var big = PixelIcon.forBox(key, 'emery', DSL.ICON_PX), small = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALL_PX);
+            var t = { wd: d.weekday, hi: String(d.high), lo: String(d.low) };
+            return { t: t, big: big, small: small, w: { wd: WT.width(DSL.FONT_H, bold, t.wd), hi: WT.width(DSL.FONT_H, bold, t.hi),
+                bar: WT.width(DSL.FONT_H, bold, '|'), lo: WT.width(DSL.FONT_H, bold, t.lo),
+                icon: big ? big.w : 0, iconSmall: small ? small.w : 0 } };
+        });
+        var base = DSL.baseLook(wire, spec.daily, graphDays === days);
+        var look = DSL.fit(base, shown.map(function (d) { return d.w; }), DSL.colW(days, SCREEN[1].w, graphDays));
+        return { place: spec.daily, look: look, graphDays: graphDays, bold: bold, shown: shown };
+    }
+
+    /**
+     * Daily summary in its frame, as daily_summary_layer.c draws it: the lines between the days
+     * (the graph style's midnight line's colour; LightGray on a black-and-white theme, DarkGray on
+     * its light one), right over or under a days graph of its columns (joined) the frame's whole
+     * height, else 1 px in from its content; then each day in its column (daily-summary-look.js
+     * colW, x and rows): the weekday and the high in the ink, the '|' and the low LightGray
+     * (DarkGray on a light theme; the ink on a black-and-white one), each line's cap on its row,
+     * and its weather icon, the watch's own drawing, its box centred on the icon's rows.
+     * @param {!Object} dp Daily summary on the view (dailyOf).
+     * @param {number} look The look it is drawn in (dailyOf's, or the split's).
+     * @param {{x: number, y: number, w: number, h: number}} box Its frame.
+     * @param {number} lead Rows of the frame before its content (the graph's pad, under it).
+     * @param {{fg: string, color: boolean, light: boolean, dayLine: string}} cx Draw context.
+     * @returns {string} SVG markup.
+     */
+    function dailyBand(dp, look, box, lead, cx) {
+        var days = DSL.days(look), joined = dp.graphDays === days && dp.place >= DSL.PLACE.OVER;
+        var cw = DSL.colW(days, box.w, dp.graphDays), e = '', c;
+        var grey = cx.light ? '#555555' : '#AAAAAA';
+        var y0 = joined ? 0 : lead + 1, y1 = box.h - (joined ? 1 : 2);
+        for (c = 1; c < days && y1 >= y0; c++) {
+            e += '<rect x="' + (box.x + c * cw) + '" y="' + (box.y + y0) + '" width="1" height="' + (y1 - y0 + 1)
+                + '" fill="' + (cx.color ? cx.dayLine : grey) + '"></rect>';
+        }
+        var rows = DSL.rows(look), ip = DSL.iconPx(look), top = box.y + lead, low = cx.color ? grey : cx.fg;
+        /** @param {string} t @param {number} x @param {number} row @param {string} fill @returns {string} */
+        function line(t, x, row, fill) {
+            return WT.line(DSL.FONT_H, dp.bold, box.x + x, top + row - DSL.INK_TOP, fill, t);
+        }
+        dp.shown.forEach(function (d, col) {
+            var x = DSL.x(d.w, look, col * cw, cw);
+            if (rows.wd >= 0) { e += line(d.t.wd, x.wd, rows.wd, cx.fg); }
+            e += line(d.t.hi, x.hi, rows.hi, cx.fg);
+            if (x.bar >= 0) {
+                e += line('|', x.bar, rows.hi, low) + line(d.t.lo, x.lo, rows.hi, low);
+            } else {
+                e += line(d.t.lo, x.lo, rows.lo, low);
+            }
+            var p = rows.icon < 0 ? null : ip === DSL.ICON_PX ? d.big : d.small;
+            if (p) {
+                var boxTop = top + rows.icon + cdiv(ip - p.rows.length, 2);
+                e += '<path transform="translate(' + (box.x + x.icon) + ' ' + boxTop + ')" fill="' + cx.fg + '" d="'
+                    + PixelIcon.path(p) + '" shape-rendering="crispEdges"></path>';
+            }
+        });
+        return e;
+    }
+
+    /**
+     * The forecast graph's band with Daily summary over or under the graph, split as the watch
+     * splits it (daily-summary-look.js split, main_window.c daily_summary_seat): Daily summary in
+     * its rows (with the 15 px icons where the graph would keep under 20 lines), the graph in the
+     * rest, its weekdays dropped right under Daily summary of its days. The band's frame is the
+     * watch's (to the floor, LAYOUT_PAD_BOTTOM over the screen's edge); the graph's picture runs
+     * on to the edge where the band does.
+     * @param {!Object} dp Daily summary on the view (dailyOf).
+     * @param {Object} graphS The forecast graph's settings. @param {Object} env Platform env.
+     * @param {Object} userData Page userData.
+     * @param {{x: number, y: number, w: number, h: number}} box The band as drawn.
+     * @param {string} tag The band's id suffix.
+     * @param {Object} cx Draw context (dailyBand).
+     * @returns {string} SVG markup.
+     */
+    function splitBand(dp, graphS, env, userData, box, tag, cx) {
+        var bandH = Math.min(box.h, SCREEN[1].h - 4 - box.y), past = box.h - bandH;
+        var sp = DSL.split(dp.place, dp.look, bandH, dp.graphDays === DSL.days(dp.look));
+        var over = dp.place === DSL.PLACE.OVER;
+        var g = { x: box.x, y: box.y + sp.graphY, w: box.w, h: sp.graphH + (over ? past : 0) };
+        return (sp.graphH > 0 ? graphBand('forecast', graphS, env, userData, g, tag, sp.ticksOnly) : '')
+            + dailyBand(dp, sp.look, { x: box.x, y: box.y + sp.sumY, w: box.w, h: sp.sumH }, sp.lead, cx);
     }
 
     /**
@@ -760,15 +882,19 @@
      */
     function describe(spec, lay, S) {
         var out = lay.strip ? [screens.barName(S, 'top')] : [];
+        var daily = screens.KINDS.daily.name;
         lay.bands.forEach(function (b) {
             if (b.band === 'C') { out.push('Clock'); return; }
+            if (b.band === 'T' && spec.daily === VC.DAILY_CLOCK) { out.push(daily); return; }
             if (b.band === 'A' || b.band === 'B') {
                 var bar = VC.barOfSource(b.band === 'A' ? spec.statusUpper : spec.statusLower);
                 if (bar) { out.push(screens.barName(S, bar)); }
                 return;
             }
             var kind = graphKind(spec, b.band);
-            if (kind) { out.push(GRAPH_NAME[kind]); }
+            if (kind === 'forecast' && spec.daily >= VC.DAILY_OVER) {
+                out.push(spec.daily === VC.DAILY_OVER ? daily : GRAPH_NAME[kind], spec.daily === VC.DAILY_OVER ? GRAPH_NAME[kind] : daily);
+            } else if (kind) { out.push(GRAPH_NAME[kind]); }
             else if (b.band === 'T' && spec.top === VC.TOP_CAL) {
                 out.push(spec.tier === VC.TIER_FULL ? 'Calendar (3 rows)' : 'Calendar (2 rows)');
             }
@@ -809,11 +935,20 @@
         var cx = { fg: ink.fg, color: resolveInk.drawsColor(env, theme), bw: Boolean(env && env.color === false),
                    f: f, now: now, fullDate: !statusBars.calendarShown(spec),
                    holidays: (userData && userData.holidays) || null };
-        var lay = layoutView(spec, f, clockInk(S, f, cx.bw)), e = '';
         // The forecast graph draws the screen's graph style, as the watch does (the view's
         // style, where the watch has styles and the style exists); every other band the
         // settings as they are.
         var graphS = graphStylesPage.screenSettings(S, env, spec);
+        // Daily summary (Pebble Time 2): over the clock its fitted look sizes its seat, as on the
+        // watch; its day lines take the graph style's midnight line's colour.
+        var dp = f === 1 ? dailyOf(spec, S, env, graphS, now) : null;
+        if (dp) {
+            cx.light = theme === 'light' || theme === 'bw-light';
+            cx.dayLine = hex(lineStyle.resolveGraphColors(graphS, { color: true, themePolarity: true, lineStyles: true })
+                .night.dayLine, '#555555');
+        }
+        var laid = dp && dp.place === VC.DAILY_CLOCK ? Object.assign(VC.cloneSpec(spec), { dailyLook: dp.look }) : spec;
+        var lay = layoutView(laid, f, clockInk(S, f, cx.bw)), e = '';
         // The rows' tier (layout.c status_tier_for): the squeezed font on a FULL view.
         var rowFull = lay.tier === VC.TIER_FULL;
         // emery's window keeps LAYOUT_PAD_X columns clear at each side of its text bands (layout.c).
@@ -831,8 +966,12 @@
                 if (bar) { e += rowBand(S, env, bar, inset, f ? (rowFull ? 18 : 24) : (rowFull ? 14 : 18), cx); }
             } else {
                 var kind = graphKind(spec, b.band);
-                if (kind) { e += graphBand(kind, kind === 'forecast' ? graphS : S, env, userData, box, tag); }
-                else if (b.band === 'T' && spec.top === VC.TOP_CAL) {
+                if (kind === 'forecast' && dp && dp.place >= VC.DAILY_OVER) {
+                    e += splitBand(dp, graphS, env, userData, box, tag, cx);
+                } else if (kind) { e += graphBand(kind, kind === 'forecast' ? graphS : S, env, userData, box, tag); }
+                else if (b.band === 'T' && dp && dp.place === VC.DAILY_CLOCK) {
+                    e += dailyBand(dp, dp.look, box, 0, cx);
+                } else if (b.band === 'T' && spec.top === VC.TOP_CAL) {
                     e += calendarBand(S, inset, spec.tier === VC.TIER_FULL ? 3 : 2, cx);
                 }
             }
@@ -953,7 +1092,7 @@
     if (PConf && PConf.pictureResolvers) { PConf.pictureResolvers.register('timeFontPicture', fontPicture); }
     var api = { watchPreview: watchPreview, layoutView: layoutView, clockInk: clockInk, screenSvg: screenSvg,
         barLabels: barLabels, swapShortForms: swapShortForms, ROW_STEPS: ROW_STEPS,
-        graphKinds: graphKinds,
+        graphKinds: graphKinds, dailyOf: dailyOf, dailyBand: dailyBand,
                 fontPicture: fontPicture, viewScreen: viewScreen, SCREEN: SCREEN, CSS: CSS,
         _drawingAt: drawingAt, _drawingOnRow: drawingOnRow, _barRowBox: barRowBox, ROW_MARGIN: ROW_MARGIN };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

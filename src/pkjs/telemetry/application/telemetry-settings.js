@@ -325,6 +325,19 @@ function fitHeader(snapshot) {
     return snapshot;
 }
 
+/**
+ * A graph's length as telemetry reports it, categorical: forecast-span.js option (12 / 24 / 48,
+ * 48 the long span whatever its label), or a days graph's 72 or 120 (3 days, 5 days: forecast-span.js
+ * storedDays, on a known emery), which option reads as the 24 h its hour axis would draw.
+ * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
+ * @param {?Object} env platform.js computeEnv() result.
+ * @returns {number} 12, 24, 48, 72 or 120
+ */
+function spanOption(settings, env) {
+    var days = forecastSpan.storedDays(settings, env);
+    return days ? days * 24 : forecastSpan.option(settings, env);
+}
+
 // Grid line values' choices as the grid field counts them (gridCode): 1 + the index.
 var GRID_CODES = ['auto', 'left', 'right', 'both', 'off'];
 
@@ -590,10 +603,11 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     /**
      * The length option of graph style k (forecastHours' reading) while a screen shows it.
      * @param {number} k Style index.
-     * @returns {(number|undefined)} 12 / 24 / 48, or undefined while no screen shows it.
+     * @returns {(number|undefined)} 12 / 24 / 48 / 72 / 120 (spanOption), or undefined while no
+     *     screen shows it.
      */
     function shownStyleHours(k) {
-        return stylesSent.indexOf(k) !== -1 ? forecastSpan.option(graphStyles.settingsFor(safe, k), env) : undefined;
+        return stylesSent.indexOf(k) !== -1 ? spanOption(graphStyles.settingsFor(safe, k), env) : undefined;
     }
     var snapshot = {
         temperatureUnits: safe.temperatureUnits,
@@ -815,10 +829,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // emery only: the one watch with the toggle (schema.js shows the row there alone).
         largeGraphFont: isEmery ? Boolean(safe.largeGraphFont) : undefined,
         // The forecast's time span, the option: 12 / 24 / 48 (48 = the long span, whatever
-        // its label), on the one watch that offers a span (env.forecastSpan: emery); every
-        // other watch is sent 24 whatever is stored, so it reports nothing. Categorical, not
-        // the hours sent (forecast-span.js option()). Lockstep with handler.ts.
-        forecastHours: env.forecastSpan ? forecastSpan.option(safe, env) : undefined,
+        // its label), or 72 / 120 for 3 days and 5 days (3.6.0), on the one watch that offers a
+        // span (env.forecastSpan: emery); every other watch is sent 24 whatever is stored, so it
+        // reports nothing. Categorical, not the hours sent (spanOption). Lockstep with handler.ts.
+        forecastHours: env.forecastSpan ? spanOption(safe, env) : undefined,
         // Graph styles (3.0.0, emery only): how many exist (1-6), and the length option of
         // styles 2 and 3 while a screen shows them (the first style's is forecastHours).
         // Lockstep with handler.ts -- deploy it first.

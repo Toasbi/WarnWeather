@@ -292,14 +292,15 @@ const settingsSchema = z
     settingsTrimmed: z.boolean().optional(),
     // emery only, like forecastHours: the one watch with the toggle.
     largeGraphFont: z.boolean().optional(),
-    // The forecast graph's time span option the watch draws, in hours (2.2.0): 12/24/48,
-    // sent by an emery only (every other watch draws 24). DEPLOY-ORDERING: ship this
-    // function before the app release that sends it, or the strip step silently drops it.
+    // The forecast graph's time span option the watch draws, in hours (2.2.0): 12/24/48, and
+    // 72/120 for 3 days and 5 days (3.6.0), sent by an emery only (every other watch draws
+    // 24). DEPLOY-ORDERING: ship this function before the app release that sends it, or the
+    // strip step silently drops it.
     // An open-ended int (no max, like viewResetMin), not an enum: a longer span a later
     // release adds cannot 400 the batch.
     forecastHours: z.number().int().min(1).optional(),
     // Graph styles (3.0.0, src/pkjs/forecast-graphs/domain/graph-styles.js), emery only: how many exist, and the
-    // length option of styles 2 and 3 while a screen shows them (as forecastHours: 12/24/48).
+    // length option of styles 2 and 3 while a screen shows them (as forecastHours: 12 to 120).
     // DEPLOY-ORDERING: ship this function before the app release that sends them, or the
     // strip step silently drops them. Open-ended ints, like forecastHours.
     graphStyleCount: z.number().int().min(1).optional(),

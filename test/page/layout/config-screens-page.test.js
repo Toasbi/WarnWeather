@@ -451,6 +451,57 @@ function grip(j) {
   return g;
 }
 
+test('the editor on a Pebble Time 2: Daily summary\'s chip, its Place picker and its places, each stored at once', () => {
+  const page = bootGeneratedPage(THREE, 'emery');
+  page.tapAction('openScreen', 0);
+  assert.ok(editorAddChips(editorOf(page).body).indexOf('Daily summary') !== -1, 'its chip, with the calendar and the clock');
+  page.tapEditor({ se: 'add', k: 'daily' });
+  // The calendar holds the top seat: right over the forecast graph, a row the graph takes along (no ≡).
+  let ed = editorOf(page);
+  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
+    'Daily summary · Over the graph', 'Forecast graph · Fill']);
+  assert.equal(page.S.viewDaily0, 'over');
+  assert.equal(editorRow(ed.body, 4).indexOf('data-grip'), -1, 'it moves with the graph');
+  // Its Place: over the clock replaces the calendar, said so; the graph's two while there is one.
+  page.tapEditor({ se: 'size', j: 4 });
+  assert.equal(sheetTitle(page, 'screenRowSize'), 'Daily summary place');
+  assert.deepEqual(sheetOptions(page), ['Over the clock (Replaces the Calendar)', 'Over the graph ✓', 'Under the graph']);
+  page.pickOption('screenRowSize', 'under');
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
+    'Forecast graph · Fill', 'Daily summary · Under the graph']);
+  assert.equal(page.S.viewDaily0, 'under');
+  // A row's arrow keys step past it: the Forecast bar moved down lands under the graph, which
+  // breaks the calendar's rule, so it snaps back.
+  page.docDispatch('keydown', { key: 'ArrowDown', target: grip(3), preventDefault() {} });
+  assert.deepEqual(editorRows(editorOf(page).body)[3], 'Forecast bar');
+  // Over the clock: the calendar goes, and the screen's top area is none.
+  page.tapEditor({ se: 'size', j: 5 });
+  page.pickOption('screenRowSize', 'clock');
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Daily summary · Over the clock', 'Clock', 'Forecast bar',
+    'Forecast graph · Fill']);
+  assert.deepEqual([page.S.viewDaily0, page.S.viewTop0], ['clock', 'none']);
+  assert.equal(cardRows(page.scroll.innerHTML)[0][1], 'Daily summary · Clock · Forecast bar · Forecast graph');
+  // Back over the graph, then the graph's ✕ takes it along.
+  page.tapEditor({ se: 'size', j: 1 });
+  page.pickOption('screenRowSize', 'over');
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · Over the graph',
+    'Forecast graph · Fill']);
+  page.tapEditor({ se: 'rm', j: 4 });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar']);
+  assert.equal(page.S.viewDaily0, 'none');
+  // Without a forecast graph its chip puts it over the clock, and the graph's two places are off.
+  page.tapEditor({ se: 'add', k: 'daily' });
+  page.tapEditor({ se: 'size', j: 1 });
+  assert.deepEqual(sheetOptions(page), ['Over the clock ✓', 'Over the graph (off: ' + SP.NO_FORECAST + ')',
+    'Under the graph (off: ' + SP.NO_FORECAST + ')']);
+});
+
+test('the editor elsewhere offers no Daily summary', () => {
+  const page = bootGeneratedPage(THREE);
+  page.tapAction('openScreen', 0);
+  assert.equal(editorAddChips(editorOf(page).body).indexOf('Daily summary'), -1);
+});
+
 test('Add: a chip per status bar, by its name, in the bars\' place; a tap puts the bar there at once', () => {
   const page = bootGeneratedPage(Object.assign({ statusRadarName: 'Sky' }, THREE));
   page.tapAction('openScreen', 1);

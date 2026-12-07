@@ -87,6 +87,23 @@ var DAILY_LOOK_DEFAULT = 5 | DAILY_LOOK_ICONS;
 // Its rows (daily_summary.h): the pad over and under it, a Gothic 18 line's cap, the rows between
 // two parts, and the icon at 17 or 15 px.
 var DAILY_PX = { pad: 2, cap: 11, gap: 3, icon: 17, iconSmall: 15 };
+// Its settings (layout/domain/daily-summary.js, which reads them through these): the days, Weather
+// icons and each screen's place, viewDaily<i>, by name ('none', 'clock', 'over', 'under').
+var DAILY_KEYS = { days: 'dailySummaryDays', icons: 'dailySummaryIcons', place: 'viewDaily' };
+var DAILY_PLACE_NAMES = ['none', 'clock', 'over', 'under'];
+
+/**
+ * CLAY_DAILY_SUMMARY's bits for a settings state (daily_summary.h THE LOOK): Daily summary's days
+ * in bits 0-2, 3 for a stored 3 and else 5, and DAILY_LOOK_ICONS unless Weather icons is stored
+ * off. The look a compiled view's place starts from (buildCustomCycle), so the fit check sizes it
+ * as the watch does.
+ * @param {?Object} S settings state
+ * @returns {number} DAILY_LOOK_DAYS | DAILY_LOOK_ICONS bits
+ */
+function dailyWire(S) {
+  var days = parseInt(S && S[DAILY_KEYS.days], 10) === 3 ? 3 : 5;
+  return days | (S && S[DAILY_KEYS.icons] === false ? 0 : DAILY_LOOK_ICONS);
+}
 
 /**
  * Daily summary's height in a look (daily_summary.h daily_summary_h): its pads, and its text
@@ -930,7 +947,8 @@ var ALL_CAPABLE = { radarChart: true, healthBody: true };
  * @param {Object} S settings state
  * @param {Object} [cap] the seats to keep, in place of capabilities(S) (screensCycle's
  *   ALL_CAPABLE)
- * @param {?Object} [env] platform env (bars 4 to 6 need env.extraBars; omitted = capable)
+ * @param {?Object} [env] platform env (bars 4 to 6 need env.extraBars; omitted = capable;
+ *   Daily summary env.graphStyles, the Pebble Time 2's: omitted = none)
  * @returns {Array<?Object>} specs for packWire (length == viewCount, 1-3; null = disabled)
  */
 function buildCustomCycle(S, cap, env) {
@@ -986,7 +1004,13 @@ function buildCustomCycle(S, cap, env) {
     // The forecast graph's style; canonicalExt drops it on a view without one. Whether the
     // watch draws styles at all, and whether the style exists, graph-styles.js wireCycle says.
     if (GRAPH_STYLE_CODE[S['viewStyle' + i]]) { s.graphStyle = GRAPH_STYLE_CODE[S['viewStyle' + i]]; }
+    // Daily summary's place (Pebble Time 2: env.graphStyles names emery alone, so an unknown watch
+    // gets none); canonicalExt drops it where the watch would (over the clock under a top area,
+    // over or under no forecast graph). Its look is the settings' (dailyWire), which sizes it.
+    var daily = env && env.graphStyles ? DAILY_PLACE_NAMES.indexOf(S[DAILY_KEYS.place + i]) : -1;
+    if (daily > 0) { s.daily = daily; }
     canonicalExt(s);
+    if (s.daily) { s.dailyLook = dailyWire(S); }
     // Alignment: only while no band fills (the watch zeroes it otherwise), and read
     // with its default so a blob that predates the key compiles to ext 0.
     var align = ALIGN_CODE[S['viewAlign' + i] || 'clock'] || ALIGN_CLOCK;
@@ -1191,7 +1215,8 @@ var VIEW_CYCLE = {
   EXT_DAILY_SHIFT: EXT_DAILY_SHIFT, DAILY_LOOK_DAYS: DAILY_LOOK_DAYS, DAILY_LOOK_ICONS: DAILY_LOOK_ICONS,
   DAILY_LOOK_SMALL: DAILY_LOOK_SMALL, DAILY_LOOK_STACKED: DAILY_LOOK_STACKED,
   DAILY_LOOK_NO_WD: DAILY_LOOK_NO_WD, DAILY_LOOK_DEFAULT: DAILY_LOOK_DEFAULT, DAILY_PX: DAILY_PX,
-  dailySummaryH: dailySummaryH, dailyLook: dailyLook,
+  dailySummaryH: dailySummaryH, dailyLook: dailyLook, DAILY_KEYS: DAILY_KEYS,
+  DAILY_PLACE_NAMES: DAILY_PLACE_NAMES, dailyWire: dailyWire,
   ALIGN_CLOCK: ALIGN_CLOCK, ALIGN_TOP: ALIGN_TOP, ALIGN_CENTER: ALIGN_CENTER,
   ALIGN_BOTTOM: ALIGN_BOTTOM, ALIGN_CODE: ALIGN_CODE,
   STATUS_SRC_NONE: STATUS_SRC_NONE, STATUS_SRC_FORECAST: STATUS_SRC_FORECAST,
