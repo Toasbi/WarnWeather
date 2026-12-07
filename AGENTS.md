@@ -164,7 +164,7 @@ README.md.
     per-kind warn look and the eleven On demand cells. `CLAY_BATTERY_LOW_ONLY` rides only a
     known aplite's bundle. Only a known emery's bundle carries the graph styles' records
     (`CLAY_GRAPH_STYLE_1..3_UINT8`), bars 4 to 6's On demand cells
-    (`CLAY_OD_EXTRA_UINT8`) and Daily summary's card (`CLAY_DAILY_SUMMARY`). Check `test/repo/inbox-size.test.js` either way.
+    (`CLAY_OD_EXTRA_UINT8`) and each screen's Daily summary (`CLAY_DAILY_SUMMARY`). Check `test/repo/inbox-size.test.js` either way.
 - Declare every new API host in the `usesPermissions` of `package.template.json`, in an
   `Internet` entry of its own service (each domain covers its subdomains).
   - SDK 4.44 builds manifest version 2 pbws. From Pebble app 2.0.0 the phone checks such an
