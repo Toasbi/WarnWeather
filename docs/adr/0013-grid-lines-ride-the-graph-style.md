@@ -73,8 +73,9 @@ like `scripts/check-forecast-span-lockstep.js`.
   when no line lies between them), so the curve keeps its shape on a slightly taller scale and two
   lines show. Only a graph with Grid lines on widens; the high and low still print the hours'
   own values.
-- The lines follow the curve's temperature scale (`fit_temp_axis`) and stand under the curve and
-  over the fill. A dotted line is 1 px every 3 px; a solid one runs whole. Both in light gray in
+- The lines follow the curve's temperature scale (`fit_temp_axis`) and stand over the fill and
+  under the rain bars and the curve (the owner, 7 Dec: "I want rain bars drawn over the grid
+  lines, not behind it"). A dotted line is 1 px every 3 px; a solid one runs whole. Both in light gray in
   this version; a Graph colors entry can come later.
 - The numbers: in the high and low's font, Gothic 24 (the owner, 6 Dec, on the first dev pbw:
   "I'd expect the line number font size to be larger.. Maybe it needs the same size as the
