@@ -463,7 +463,8 @@ _Avoid_: abbreviation.
 The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`,
 off by default; the owner, 5 Dec: all bold, or off). On, every value the status bars and the alerts
 print shows in bold, and so do the forecast graph's high and low, On axis or On graph (the owner,
-6 Dec); the health graph's labels stay regular. Off, a value prints bold once it reaches its warn
+6 Dec), and Daily summary at 3 days (at 5 days a bold pair has no room in its column: ADR 0015);
+the health graph's labels stay regular. Off, a value prints bold once it reaches its warn
 level (for a goal, once you get close), as by default before: in a slot while its Alert
 highlighting or Goals switch is on, and next to an alert's icon. The phone packs it into every
 kind's bold cell, the rain, Battery and countdown alerts' bold bits (`status-thresholds.js`

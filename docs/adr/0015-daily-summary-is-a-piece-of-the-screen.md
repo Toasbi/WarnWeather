@@ -123,14 +123,21 @@ days graph of as many days it takes the graph's columns.
   text color, the '|' and the low light gray (dark gray on a light theme), the lines between the
   days in the graph style's midnight-line color.
 - Icons: 17 px; 15 px where 17 px would leave the screen's forecast graph's plot under 20 px.
-- Bold values print the high and low bold at 3 days only (`daily_summary_bold`); at 5 days they
-  stay regular, the summary's own rule, set for the user. Measured in Gothic 24, a pair of
-  two-digit numbers fits a 5-day column regular (45|37 is 39 px, of the 39 a 40 px column leaves
-  with its 1 px) and not bold (44 px). Bold, each high would print over its low: 72 px with the
-  icons, and on the common screen (Clock, Forecast bar, Daily summary, Forecast graph) the room is
-  60 px. A smaller weekday (the owner's ask) doesn't make it fit: 69 px with the weekday in Gothic
-  18, 67 in Gothic 14. So 5 days take regular numbers whatever Bold values says, and fit wherever
-  they fit without it; 3 days have room for the bold pair beside the icon.
+- Bold values print the summary bold, its weekdays with its numbers, at 3 days only
+  (`daily_summary_bold`); at 5 days it stays regular, the summary's own rule, set for the user.
+  Measured in Gothic 24, a pair of two-digit numbers fits a 5-day column regular (45|37 is 39 px,
+  of the 39 a 40 px column leaves with its 1 px) and not bold (44 px). Bold, each high would print
+  over its low: 72 px with the icons, and on the common screen (Clock, Forecast bar, Daily
+  summary, Forecast graph) the room is 60 px. A smaller weekday (the owner's ask) doesn't make it
+  fit: 69 px with the weekday in Gothic 18, 67 in Gothic 14. So 5 days take regular numbers
+  whatever Bold values says, and fit wherever they fit without it.
+- 3 days print bold, as the first builds did. Beside the icon a day needs the icon, 4 px and
+  its pair, of the 65 px a 66 px column leaves (63 in a 3-day graph's 64 px columns). A bold 12|6
+  is 34 px and keeps every icon (the cloud at 15 px in a 64 px column). Two two-digit numbers are
+  44 px bold and 39 regular: beside the 23 px partly cloudy icon or the 26 px cloud they don't fit
+  even regular, and bold they fit only beside the 15 px sun or rain in a 66 px column. There the
+  fit leaves the icons out (next point), on all three days: with a pair of two-digit numbers, as
+  in °F, one cloudy day takes the icons off.
 - A day whose high|low doesn't fit its column: the summary takes the first of these that fits
   and is no taller than the screen's look. At 3 days the 15 px icon (it stands beside the
   numbers, so a smaller icon gives them room); then the icons go, the weekdays kept; then every
