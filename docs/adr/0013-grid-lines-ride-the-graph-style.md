@@ -1,7 +1,7 @@
 # Grid lines ride the graph style
 
 On the Pebble Time 2 every forecast graph can draw grid lines for its temperature: dotted lines at
-fixed steps, solid ones at 0 and every 20 °C or 40 °F, and their numbers at the left, the right,
+fixed steps, dashed ones at 0 and every 20 °C or 40 °F, and their numbers at the left, the right,
 both edges or nowhere. Each graph style carries its own choice in one new byte of its record. Left
 axis values is renamed High and low, and works beside every Grid line values.
 
@@ -58,10 +58,10 @@ The rules live in a pure header beside `temp_axis_pad.h`, host-tested in `test/c
 mirror the settings page's preview draws with, held to the header by a dump-and-compare script
 like `scripts/check-forecast-span-lockstep.js`.
 
-- Steps: dotted lines every 5 °C or 10 °F; solid lines at 0 and every 20 °C or 40 °F, below 0
+- Steps: dotted lines every 5 °C or 10 °F; dashed lines at 0 and every 20 °C or 40 °F, below 0
   too. Where lines would stand under 8 px apart, the step doubles (5, 10, 20 °C; 10, 20, 40 °F),
   at every graph height. 32 °F gets no line of its own.
-- Which lines: those between the low and the high the graph names, and every solid line (0, and
+- Which lines: those between the low and the high the graph names, and every dashed line (0, and
   every 20 °C or 40 °F) whose row lies in the plot, past the high or the low too (the owner,
   7 Dec, on a 5-day graph whose low rounded to 1 °C: "the 0 degree line is not showing.. Would
   be nice if at least that is showing"). Only on the plot's rows from its top + 2 to its zero
@@ -75,20 +75,33 @@ like `scripts/check-forecast-span-lockstep.js`.
   own values.
 - The lines follow the curve's temperature scale (`fit_temp_axis`) and stand over the fill and
   under the rain bars and the curve (the owner, 7 Dec: "I want rain bars drawn over the grid
-  lines, not behind it"). A dotted line is 1 px every 3 px; a solid one runs whole. Both in light gray in
-  this version; a Graph colors entry can come later.
+  lines, not behind it"). A dotted line is 1 px every 3 px from the plot's left edge + 1; a dashed
+  one is 3 px on and 3 px off from the edge itself, each dash centred on every other dot column,
+  the last one cut at the plot's right end. The lines at 0 and every 20 °C or 40 °F were solid
+  until the owner found them "taking too much attention" (7 Dec: "can we make it dashed maybe
+  instead of solid?? - - - - instead of . . . . like the dotted ones?"): a dashed line inks half
+  its columns, a dotted one a third. Both patterns are anchored to the plot's left edge, so they
+  stand still from one redraw to the next. Both in light gray in this version; a Graph colors
+  entry can come later.
 - The numbers: in the high and low's font, Gothic 24 (the owner, 6 Dec, on the first dev pbw:
   "I'd expect the line number font size to be larger.. Maybe it needs the same size as the
   min/max"), bold with Bold values, outlined in black as the high and low are On graph, centered
   on their line, 2 px in from the plot's left or right edge (right of the axis strip where High
-  and low is On axis).
+  and low is On axis). On a 5-day graph in Gothic 18 instead, whatever Larger graph fonts says:
+  the size the high and low take with Larger graph fonts off (the owner, 7 Dec: "the grid line
+  values are too large when it's 5 days. 5 days should force the smaller font size for the grid
+  line values"). 3 days and the hourly graphs keep Gothic 24.
 - A number keeps 6 px of ink from the next. Where the lines stand closer, every other line has its
-  number, counted from a solid line; every fourth where that is still too close.
+  number, counted from a dashed line; every fourth where that is still too close. The spacing,
+  the centring and the giving way below reckon with the digits' ink of the size the numbers
+  print in: 14 rows in Gothic 24, 11 in Gothic 18.
 - A number gives way where it would come within 2 px beside or 3 px over or under the high's or
   the low's ink.
 - With Larger graph fonts off, the high and low print in Gothic 24 while the lines' numbers show,
   the lines' numbers' size. (The first dev pbw printed the lines' numbers in Gothic 18, a size
-  under the high and low; the owner found them too small.)
+  under the high and low; the owner found them too small.) On a 5-day graph, whose lines' numbers
+  print in Gothic 18, the high and low follow Larger graph fonts alone, as they did before grid
+  lines.
 
 ## Consequences
 
