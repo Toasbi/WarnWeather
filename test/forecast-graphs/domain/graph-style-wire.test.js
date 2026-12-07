@@ -259,6 +259,61 @@ test('a days graph (ADR 0014): its record names its days, On axis packs as On gr
   assert.equal(wire.hoursSent(lone, EMERY), 24);
 });
 
+// ── The screen's Forecast length (docs/adr/0016) ───────────────────────────────────────────────
+
+test('one graph on two screens at two lengths: two records, alike but for their hours, in two slots', () => {
+  const S = styled(['2', '2'], LONG, null, { viewLength0: '24', viewLength1: '120' });
+  const recs = wire.buildStyleTuples(S, EMERY);
+  const first = recs.CLAY_GRAPH_STYLE_2_UINT8, second = recs.CLAY_GRAPH_STYLE_1_UINT8;
+  assert.equal(first[GS.HOURS], 26, 'the first length in the style\'s own slot: 24 h with the high and low On graph');
+  assert.equal(second[GS.HOURS], 120, 'the other length in the slot no graph needs');
+  assert.deepEqual(recs.CLAY_GRAPH_STYLE_3_UINT8, []);
+  assert.deepEqual(first.slice(GS.MAP), second.slice(GS.MAP), 'the same lines, look and palette');
+  assert.equal(first[GS.FLAGS] & wire.FLAG_NIGHT, second[GS.FLAGS] & wire.FLAG_NIGHT);
+  // The view words name each screen's slot.
+  const payload = buildClayPayload(S, EMERY, NOW);
+  assert.deepEqual([payload.CLAY_VIEW_0, payload.CLAY_VIEW_1].map((w) => (Math.floor(w / 65536) >> 9) & 3), [1, 0]);
+  // The hourly series is the longest hourly graph's: 24 hours with the high and low On graph, 26.
+  assert.equal(wire.hoursSent(S, EMERY), 26);
+});
+
+test('the first style at two lengths rides its records; at its stored length alone nothing changes', () => {
+  const two = styled(['1', '1'], null, null, { viewLength0: '12', viewLength1: '48' });
+  const recs = wire.buildStyleTuples(two, EMERY);
+  assert.deepEqual([recs.CLAY_GRAPH_STYLE_1_UINT8[GS.HOURS], recs.CLAY_GRAPH_STYLE_2_UINT8[GS.HOURS]], [14, 68]);
+  assert.deepEqual(recs.CLAY_GRAPH_STYLE_1_UINT8.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows');
+  assert.equal(wire.weatherSettings(two, EMERY).graphStyleSlots, undefined, 'the bake: the first style\'s own lines');
+  assert.equal(wire.hoursSent(two, EMERY), 68, 'the longest');
+  // One length, the one the style stores: today's tuples and the settings themselves.
+  const same = styled(['1', '1'], null, null, { viewLength0: '24', viewLength1: '24' });
+  assert.deepEqual(wire.buildStyleTuples(same, EMERY),
+    { CLAY_GRAPH_STYLE_1_UINT8: [], CLAY_GRAPH_STYLE_2_UINT8: [], CLAY_GRAPH_STYLE_3_UINT8: [] });
+  assert.equal(wire.weatherSettings(same, EMERY), same);
+  // One length of the screens' own, hourly: no records, the bake at that length.
+  const long = styled(['1', '1'], null, null, { viewLength0: '48', viewLength1: '48' });
+  assert.deepEqual(wire.buildStyleTuples(long, EMERY).CLAY_GRAPH_STYLE_1_UINT8, []);
+  assert.equal(wire.weatherSettings(long, EMERY).forecastHours, '48');
+  assert.equal(wire.hoursSent(long, EMERY), 68);
+  assert.notEqual(renderSignature(long, EMERY), renderSignature(same, EMERY), 'a screen\'s length re-fetches');
+  // A days length on the one screen: its record rides; the hourly series stays 24 hours.
+  const days = styled(['1'], null, null, { viewLength0: '120' });
+  assert.equal(wire.buildStyleTuples(days, EMERY).CLAY_GRAPH_STYLE_1_UINT8[GS.HOURS], 120);
+  assert.equal(wire.hoursSent(days, EMERY), 24);
+  // Off emery the length is 24 hours, whatever a screen stores.
+  assert.equal(wire.hoursSent(long, { platform: 'basalt' }), 24);
+  assert.equal(wire.weatherSettings(long, { platform: 'basalt' }), long);
+});
+
+test('stored before the length was the screen\'s: each style at the length it stores, byte for byte', () => {
+  // The same settings with each screen's length written as its style's stored one: the same wire.
+  const S = styled(['1', '2', '3'], LONG, Object.assign({}, LONG, { forecastHours: '120' }));
+  const pinned = Object.assign({}, S, { viewLength0: '24', viewLength1: '48', viewLength2: '120' });
+  assert.deepEqual(buildClayPayload(pinned, EMERY, NOW), buildClayPayload(S, EMERY, NOW));
+  const bake = (T) => Object.assign({}, wire.weatherSettings(T, EMERY), { viewLength0: 0, viewLength1: 0, viewLength2: 0 });
+  assert.deepEqual(bake(pinned), bake(S));
+  assert.equal(renderSignature(pinned, EMERY), renderSignature(S, EMERY));
+});
+
 test('a days graph\'s grid line values on Auto stand at the right, beside its high and low On graph', () => {
   // A stored On axis draws On graph on a days graph (ADR 0014), so Auto resolves as it does
   // beside the high and low On graph (ADR 0013): Right. The same graph at 24 h keeps its axis: Left.

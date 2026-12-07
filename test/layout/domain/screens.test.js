@@ -186,9 +186,11 @@ test('add: each block at its natural place', () => {
   assert.deepEqual(kinds(M.add([b('strip'), b('clock')], 'fcbar')), ['strip', 'clock', 'fcbar']);
   // A graph at the bottom, filling...
   assert.deepEqual(M.add([b('strip'), b('clock')], 'radar'), [b('strip'), b('clock'), b('radar', { size: 'fill' })]);
-  // ...or, with a bottom graph and the top seat free, the upper graph under the Watch bar.
+  // ...or, with a bottom graph and the top seat free, the upper graph under the Watch bar. A
+  // forecast graph comes at 24 hours (docs/adr/0016).
   assert.deepEqual(M.add(HEALTH, 'fc'),
-    [b('strip'), b('fc', { size: '3' }), b('clock'), b('healthbar'), b('health', { size: 'fill' })]);
+    [b('strip'), b('fc', { size: '3', len: '24' }), b('clock'), b('healthbar'), b('health', { size: 'fill' })]);
+  assert.deepEqual(M.add([b('strip'), b('clock')], 'fc'), [b('strip'), b('clock'), b('fc', { size: 'fill', len: '24' })]);
 });
 
 test('one fill per screen; the forecast never takes 2 rows on the watch', () => {
@@ -214,7 +216,7 @@ test('compileKeys: the per-view keys, the bars in list order, the first order th
   assert.deepEqual(k, {
     viewTop0: 'cal', viewTopSize0: '2', viewBody0: 'forecast', viewBodySize0: 'fill',
     viewUpper0: 'weather', viewLower0: 'off', viewStripOff0: false, viewOrder0: 'TCAB',
-    viewStyle0: '1', viewDaily0: 'none'
+    viewStyle0: '1', viewLength0: '', viewDaily0: 'none'
   }, 'the Default keeps its clock: no viewClockOff0');
   const flick = M.compileKeys([b('healthbar'), b('fc', { size: '3' }), b('fcbar'), b('radar', { size: 'fill' })], 2);
   assert.equal(flick.viewClockOff2, true);
@@ -225,6 +227,25 @@ test('compileKeys: the per-view keys, the bars in list order, the first order th
   assert.equal(flick.viewOrder2, 'CATB', 'A T B (no clock): CATB is the first code reading so');
   assert.equal(M.orderFor('CT'), 'CTAB');
   assert.equal(M.orderFor(''), 'TCAB');
+});
+
+test('the forecast graph\'s Forecast length compiles to viewLength and reads back on its block (docs/adr/0016)', () => {
+  const long = [b('strip'), b('clock'), b('fcbar'), b('fc', { size: 'fill', style: '2', len: '120' })];
+  const keys = M.compileKeys(long, 1);
+  assert.equal(keys.viewLength1, '120');
+  assert.equal(keys.viewStyle1, '2');
+  const S = compileAll([DEFAULT, long]);
+  assert.deepEqual(M.screensOf(S, EMERY)[1], long, 'the block keeps its length');
+  // A screen without a length of its own stores none, and its block reads back without one: it
+  // draws its graph's stored length (graph-styles.js lengthOf).
+  assert.equal(M.compileKeys(DEFAULT, 0).viewLength0, '');
+  assert.deepEqual(M.screensOf(S, EMERY)[0], DEFAULT);
+  // A screen without a forecast graph has no length, whatever was stored.
+  assert.equal(M.compileKeys(HEALTH, 1).viewLength1, '');
+  const stale = Object.assign(compileAll([DEFAULT, HEALTH]), { viewLength1: '120' });
+  assert.deepEqual(M.screensOf(stale, EMERY)[1], HEALTH);
+  // setOption sets it, as the screen editor's length picker does.
+  assert.deepEqual(M.setOption(long, 3, 'len', '24')[3], b('fc', { size: 'fill', style: '2', len: '24' }));
 });
 
 test('screensOf: a custom layout as its stored lists, a preset as its cycle', () => {

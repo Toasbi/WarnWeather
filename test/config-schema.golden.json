@@ -325,6 +325,10 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewLength0"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewDaily0",
                 "defaultValue": "none"
               },
@@ -395,6 +399,10 @@
                 "type": "hidden",
                 "messageKey": "viewStyle1",
                 "defaultValue": "1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewLength1"
               },
               {
                 "type": "hidden",
@@ -473,6 +481,10 @@
                 "type": "hidden",
                 "messageKey": "viewStyle2",
                 "defaultValue": "1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewLength2"
               },
               {
                 "type": "hidden",
@@ -14454,7 +14466,7 @@
               {
                 "type": "subheader",
                 "text": "Lines",
-                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to 66 hours, or 3 or 5 days, under Forecast length. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
+                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
               },
               {
                 "type": "sheet",
@@ -14643,25 +14655,10 @@
               },
               {
                 "type": "subheader",
-                "text": "Other"
-              },
-              {
-                "type": "segmented",
-                "messageKey": "forecastHours",
-                "label": "Forecast length",
-                "defaultValue": "48",
-                "hintByValue": {
-                  "12": "The next 12 hours, in wider columns.",
-                  "24": "The next 24 hours.",
-                  "48": "As many hours as your weather provider's hourly forecast covers and the graph can fit, in narrow columns. The number of hours depends on the provider and the graph's layout.",
-                  "72": "Today and the next 2 days, in 3-hour steps, each day named under it.",
-                  "120": "Today and the next 4 days, in 3-hour steps, each day named under it."
-                },
-                "optionsFrom": {
-                  "resolver": "forecastSpanOptions"
-                },
+                "text": "Other",
                 "showWhen": {
-                  "env": "forecastSpan"
+                  "env": "platform",
+                  "ne": "emery"
                 }
               },
               {
@@ -14984,6 +14981,11 @@
                 "type": "hidden",
                 "messageKey": "graphStyles",
                 "defaultValue": ""
+              },
+              {
+                "type": "hidden",
+                "messageKey": "forecastHours",
+                "defaultValue": "48"
               },
               {
                 "type": "hidden",

@@ -477,6 +477,27 @@ function customState(over) {
   }, over || {});
 }
 
+test('a screen\'s Forecast length rides its view as graphLength, never the wire (docs/adr/0016)', () => {
+  const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+  assert.deepEqual(vc.GRAPH_LENGTHS, spanHours.CHOICES.concat(spanHours.DAYS_CHOICES),
+    'the stored lengths are forecast-span-hours.js\'s');
+  const view = (over) => vc.buildCustomCycle(customState(over))[0];
+  assert.equal(view({ viewLength0: '120' }).graphLength, '120');
+  assert.equal(view({ viewLength0: '12', viewTop0: 'forecast', viewBody0: 'health', healthMode: 'all' }).graphLength, '12',
+    'the top area\'s forecast graph too');
+  assert.ok(!('graphLength' in view({})), 'none stored: none on the view');
+  assert.ok(!('graphLength' in view({ viewLength0: '' })));
+  assert.ok(!('graphLength' in view({ viewLength0: '96' })), 'an unknown length reads as none');
+  assert.ok(!('graphLength' in view({ viewLength0: '120', viewBody0: 'none' })), 'no forecast graph, no length');
+  // The view word is the same at every length: the watch reads it off the slot's record.
+  assert.equal(vc.packWire(view({ viewLength0: '120' })), vc.packWire(view({})));
+  // A clone keeps it, and specToKeys writes it back ('' for none).
+  assert.equal(vc.cloneSpec(view({ viewLength0: '72' })).graphLength, '72');
+  assert.equal(vc.specToKeys([view({ viewLength0: '72' })]).viewLength0, '72');
+  assert.equal(vc.specToKeys(vc.buildViewCycle('fullCal', 'all', 'graph', false)).viewLength0, '',
+    'a preset\'s screens have none: a stale stored one is cleared as the preset turns custom');
+});
+
 test('specToKeys emits the three new keys per view at their defaults for presets', () => {
   const keys = vc.specToKeys(vc.buildViewCycle('fullCal', 'all', 'graph', false));
   for (let i = 0; i < 3; i++) {

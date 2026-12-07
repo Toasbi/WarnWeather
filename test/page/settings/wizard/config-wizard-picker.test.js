@@ -46,6 +46,8 @@ const defaultLayout = (ctx) => SCREENS.layoutOf(M.screensOf(ctx.S, ctx.ENV)[0]);
  * @returns {string[]}
  */
 const screenNames = (ctx) => M.screensOf(ctx.S, ctx.ENV).map((l, i) => SCREENS.nameOf(l, i, ctx.S));
+// The Forecast length a screen draws (docs/adr/0016): its own, else the one its graph stores.
+const lengthOn = (ctx, i) => GS.screenLength(ctx.S, i || 0);
 /**
  * Walk forward to the step titled `title`.
  * @param {Object} dom Fake DOM.
@@ -493,7 +495,7 @@ test('the screens setup offers show the Layout\'s calendar; a layout picked late
     'a Health screen setup did not add keeps its calendar');
 });
 
-test('on emery the second forecast takes the other length: beside a Default of the long span, 24 hours', () => {
+test('on emery the second forecast draws the Default\'s graph at the other length: beside the long span, 24 hours', () => {
   const { ctx, dom } = openSetup({ platform: 'emery', fresh: true });
   assert.equal(FORECAST.spanOf(ctx.S), '48', 'premise: a new install\'s graph shows the long span');
   walkToTitle(dom, 'Flick to switch screens');
@@ -501,41 +503,48 @@ test('on emery the second forecast takes the other length: beside a Default of t
     ['forecast2', 'health', 'radar']);
   assert.equal(dom.find('[data-wiz-scr-add="forecast2"]').getAttribute('aria-label'), 'Add the 24 h forecast screen',
     'offered by the length it adds');
+  const styles = ctx.S.graphStyles;
   addScreen(dom, 'forecast2');
   assert.deepEqual(screenNames(ctx), ['Default', '24 h forecast']);
   assert.equal(ctx.S.viewName1, '24 h forecast');
-  assert.equal(ctx.S.viewStyle1, '2', 'it draws a graph of its own');
-  assert.equal(GS.name(ctx.S, 1), '24 h forecast', 'named as the screen');
-  assert.equal(GS.settingsFor(ctx.S, 1).forecastHours, '24', 'over the next day');
-  assert.equal(ctx.S.forecastHours, '48', 'the Default keeps the length picked for it');
-  assert.deepEqual(GS.stylesShown(ctx.S, ctx.ENV), [0, 1]);
+  // The length is the screen's (docs/adr/0016): the same graph, no copy of it at another length.
+  assert.equal(ctx.S.viewStyle1, '1', 'the Default\'s graph');
+  assert.equal(ctx.S.graphStyles, styles, 'no graph made');
+  assert.deepEqual([lengthOn(ctx, 1), ctx.S.viewLength1], ['24', '24'], 'over the next day, its own');
+  assert.deepEqual([lengthOn(ctx, 0), ctx.S.forecastHours], ['48', '48'], 'the Default keeps the length it draws');
+  assert.deepEqual(GS.stylesShown(ctx.S, ctx.ENV), [0]);
   // Health goes in after it.
   addScreen(dom, 'health');
   assert.deepEqual(screenNames(ctx), ['Default', '24 h forecast', 'Health']);
-  // A theme picked after shows on both.
-  walkTo(dom, 'theme');
-  dom.pick('theme', 'light');
-  assert.equal(ctx.S.theme, 'light');
-  assert.deepEqual(GS.valuesOf(ctx.S, 1), Object.assign(GS.valuesOf(ctx.S, 0), { forecastHours: '24' }));
-  // Back on the forecast step: a look shows on both, and the second keeps the other length.
+  // Back on the forecast step: a look shows on both (one graph), and the second keeps the other
+  // length.
   const lookOf = (id) => FORECAST.looks(ctx.S, ctx.ENV, PConf.engine.themedDefaults(ctx.schema, ctx.S, ctx.ENV), null)
     .filter((r) => r.id === id)[0];
   dom.goto('forecast');
   dom.pick('forecastLook', 'stripes');
-  assert.ok(FORECAST.same(GS.settingsFor(ctx.S, 1), lookOf('stripes').values, ctx.ENV), 'the second draws Stripes too');
-  assert.equal(ctx.S.forecastHours, '24', 'Stripes starts on 24 hours');
-  assert.equal(GS.settingsFor(ctx.S, 1).forecastHours, '48', 'so the second turns to the long span');
-  assert.deepEqual([ctx.S.viewName1, GS.name(ctx.S, 1)], ['Long forecast', 'Long forecast'], 'named for it');
+  assert.ok(FORECAST.same(GS.settingsFor(ctx.S, 0), lookOf('stripes').values, ctx.ENV), 'the graph draws Stripes');
+  assert.equal(ctx.S.viewStyle1, '1', 'the second draws it too');
+  assert.equal(lengthOn(ctx, 0), '24', 'Stripes starts on 24 hours, the Default\'s own');
+  assert.equal(ctx.S.forecastHours, '48', 'the length the graph stores stays');
+  assert.equal(lengthOn(ctx, 1), '48', 'so the second turns to the long span');
+  assert.equal(ctx.S.viewName1, 'Long forecast', 'named for it');
   dom.pick('forecastHours', '12');
-  assert.equal(GS.settingsFor(ctx.S, 1).forecastHours, '48', 'beside 12 hours too');
+  assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['12', '48'], 'beside 12 hours too');
+  // A layout picked after keeps both lengths: the Default's own, which its graph doesn't store,
+  // and the second's.
+  dom.goto('layout');
+  dom.pick('layoutPreset', 'fullCal');
+  assert.deepEqual([lengthOn(ctx, 0), ctx.S.viewLength0, lengthOn(ctx, 1)], ['12', '12', '48']);
+  assert.equal(M.screensOf(ctx.S, ctx.ENV)[1][1].rows, '3', 'the second on the Full calendar');
+  dom.goto('forecast');
   dom.pick('forecastHours', '48');
-  assert.deepEqual([GS.settingsFor(ctx.S, 1).forecastHours, ctx.S.viewName1], ['24', '24 h forecast'], 'and back');
-  // Taken out again: its graph goes, and the Default keeps its own length.
+  assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1), ctx.S.viewName1], ['48', '24', '24 h forecast'], 'and back');
+  // Taken out again: nothing else goes with it.
   dom.goto('screens');
   removeScreen(dom, 1);
   assert.deepEqual(screenNames(ctx), ['Default', 'Health']);
-  assert.equal(GS.count(ctx.S), 1, 'its graph went with it');
-  assert.equal(ctx.S.forecastHours, '48');
+  assert.equal(GS.count(ctx.S), 1, 'one graph all along');
+  assert.equal(lengthOn(ctx, 0), '48');
 });
 
 test('on emery a Default graph of 12 or 24 hours gets a Long forecast beside it, and keeps its length', () => {
@@ -545,10 +554,10 @@ test('on emery a Default graph of 12 or 24 hours gets a Long forecast beside it,
     assert.equal(dom.find('[data-wiz-scr-add="forecast2"]').getAttribute('aria-label'), 'Add the Long forecast screen', span);
     addScreen(dom, 'forecast2');
     assert.deepEqual(screenNames(ctx), ['Default', 'Long forecast'], span);
-    assert.equal(ctx.S.forecastHours, span);
-    assert.equal(GS.settingsFor(ctx.S, 1).forecastHours, '48');
+    assert.deepEqual([lengthOn(ctx, 0), ctx.S.forecastHours], [span, span]);
+    assert.equal(lengthOn(ctx, 1), '48');
     removeScreen(dom, 1);
-    assert.equal(ctx.S.forecastHours, span);
+    assert.deepEqual([lengthOn(ctx, 0), ctx.S.forecastHours], [span, span]);
   });
   // Not on a watch with one graph.
   const basalt = openSetup();
@@ -994,8 +1003,10 @@ test('on emery Forecast length picks the hours; each look starts on its own: Cle
   walkTo(dom, 'forecastLook');
   const span = () => dom.picker('forecastHours');
   const graph = dom.find('[data-wiz-graph]');
-  // The stored length, the hours the preview (and the watch) draws, and the preview's name.
-  const drawn = () => [ctx.S.forecastHours, spanHours.shownHours(ctx.S, ctx.ENV), graph.getAttribute('aria-label')];
+  // The Default screen's length (docs/adr/0016: its own once picked), the hours the preview (and the
+  // watch) draws at it, and the preview's name.
+  const drawn = () => [lengthOn(ctx), spanHours.shownHours(GS.atLength(ctx.S, lengthOn(ctx)), ctx.ENV),
+    graph.getAttribute('aria-label')];
   assert.match(dom.body.innerHTML, /<h3 class="wiz-sub" id="wiz-span">Forecast length<\/h3>/);
   assert.match(dom.body.innerHTML, /role="radiogroup" aria-labelledby="wiz-span" data-wiz-pick="forecastHours"/);
   assert.deepEqual(span().options, ['12', '24', '48']);
@@ -1019,7 +1030,7 @@ test('on emery Forecast length picks the hours; each look starts on its own: Cle
   assert.equal(dom.picker('forecastLook').selected, 'classic', 'still Classic');
   assert.equal(dom.find('[data-wiz-desc="forecastHours"]').textContent, 'The next 12 hours, in wider columns.');
   dom.pick('forecastLook', 'classic');
-  assert.equal(ctx.S.forecastHours, '12', 'the look already drawn keeps it');
+  assert.equal(lengthOn(ctx), '12', 'the look already drawn keeps it');
   dom.pick('forecastLook', 'stripes');
   assert.deepEqual(drawn(), ['24', 25, 'Forecast preview: Stripes, 24 h, on the Default screen'],
     'its high and low on the graph: no left axis');
@@ -1027,8 +1038,10 @@ test('on emery Forecast length picks the hours; each look starts on its own: Cle
   dom.pick('forecastLook', 'clean');
   assert.deepEqual(drawn(), ['48', 66, 'Forecast preview: Clean, 66 h, on the Default screen']);
   dom.key('forecastHours', '48', 'Home');
-  assert.equal(ctx.S.forecastHours, '12', 'the arrow keys step through the lengths');
-  assert.match(dom.body.innerHTML, /<p class="wiz-fine">You can change every line of the graph later on the Graphs tab\.<\/p>/);
+  assert.equal(lengthOn(ctx), '12', 'the arrow keys step through the lengths');
+  // Each a length of the Default screen's own: the graph keeps the one it stores.
+  assert.deepEqual([ctx.S.viewLength0, ctx.S.forecastHours], ['12', '48']);
+  assert.match(dom.body.innerHTML, /<p class="wiz-fine">You can change every line of the graph later on the Graphs tab, and the forecast length on the Watchface tab\.<\/p>/);
   // A new install's graph, the defaults, is none of the looks here (the long span and the high and
   // low on the graph, no clouds' stripe): setup starts it on Clean's, not as "Your own".
   const fresh = openSetup({ platform: 'emery', fresh: true });
@@ -1053,11 +1066,12 @@ test('on emery a days graph keeps its days through setup: none of the hourly len
   assert.equal(dom.find('[data-wiz-desc="forecastHours"]').textContent,
     'Today and the next 4 days, in 3-hour steps, each day named under it.', 'the graph\'s own length said');
   dom.pick('forecastLook', 'stripes');
-  assert.equal(ctx.S.forecastHours, '24', 'a look starts on its own length');
+  assert.equal(lengthOn(ctx), '24', 'a look starts on its own length');
   assert.equal(span().selected, '24');
   dom.pick('forecastLook', 'own');
-  assert.equal(ctx.S.forecastHours, '120', 'its 5 days back');
+  assert.equal(lengthOn(ctx), '120', 'its 5 days back');
   assert.equal(span().selected, null);
+  assert.equal(ctx.S.forecastHours, '120', 'the graph\'s own all along');
 });
 
 test('a graph set up in Settings is kept as "Your own", first, and can be gone back to', () => {
@@ -1097,15 +1111,15 @@ test('a graph set up in Settings is kept as "Your own", first, and can be gone b
   assert.equal(long.dom.picker('forecastHours').selected, '48', 'its long span kept');
   long.dom.pick('forecastLook', 'clean');
   long.dom.pick('forecastLook', 'classic');
-  assert.equal(long.ctx.S.forecastHours, '24', 'Classic picked anew starts on 24 hours');
+  assert.equal(lengthOn(long.ctx), '24', 'Classic picked anew starts on 24 hours');
   // "Your own" goes back to the length it was set up with too.
   const ownLength = openSetup({ platform: 'emery', saved: { secondaryLine: 'wind', forecastHours: '12' } });
   walkTo(ownLength.dom, 'forecastLook');
   assert.equal(ownLength.dom.picker().selected, 'own');
   ownLength.dom.pick('forecastLook', 'clean');
-  assert.equal(ownLength.ctx.S.forecastHours, '48');
+  assert.equal(lengthOn(ownLength.ctx), '48');
   ownLength.dom.pick('forecastLook', 'own');
-  assert.equal(ownLength.ctx.S.forecastHours, '12');
+  assert.equal(lengthOn(ownLength.ctx), '12');
 });
 
 test('on emery the forecast step sets the graph the Default screen shows, also one of your other graphs', () => {
@@ -1127,7 +1141,8 @@ test('on emery the forecast step sets the graph the Default screen shows, also o
     'the pick lands in the graph the screen shows');
   assert.equal(label(), 'Forecast preview: Classic, 24 h, on the Default screen');
   dom.pick('forecastHours', '12');
-  assert.equal(secondGraph().forecastHours, '12', 'so does a length');
+  assert.deepEqual([ctx.S.viewLength0, lengthOn(ctx)], ['12', '12'], 'a length lands on the screen (docs/adr/0016)');
+  assert.equal(secondGraph().forecastHours, '24', 'the graph keeps the length it stores');
   assert.equal(label(), 'Forecast preview: Classic, 12 h, on the Default screen');
   assert.deepEqual(graphOf(ctx.S), first, 'the first graph, which no screen shows, is left as it was');
   assert.equal(ctx.S.viewStyle0, '2');
@@ -1152,9 +1167,9 @@ test('a graph changed under setup: the look the picker marks keeps the length pi
   assert.equal(dom.picker().selected, 'classic');
   dom.pick('forecastLook', 'classic');
   assert.equal(ctx.S.thirdLine, 'off', 'the look drawn again');
-  assert.equal(ctx.S.forecastHours, '12', 'the look the picker marked keeps the length');
+  assert.equal(lengthOn(ctx), '12', 'the look the picker marked keeps the length');
   dom.pick('forecastLook', 'clean');
-  assert.equal(ctx.S.forecastHours, '48', 'another look starts on its own');
+  assert.equal(lengthOn(ctx), '48', 'another look starts on its own');
 });
 
 test('a theme picked after the length keeps it: the look laid on again brings no length', () => {
@@ -1165,7 +1180,7 @@ test('a theme picked after the length keeps it: the look laid on again brings no
   dom.nav('back');
   dom.pick('theme', 'dark');
   assert.deepEqual([ctx.S.rainBarColor, ctx.S.forecastAxisNumbers], ['white', 'graph'], 'Clean laid on again');
-  assert.equal(ctx.S.forecastHours, '12');
+  assert.equal(lengthOn(ctx), '12');
   dom.nav('next');
   assert.equal(dom.picker('forecastHours').selected, '12');
 });

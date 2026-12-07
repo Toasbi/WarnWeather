@@ -421,7 +421,7 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the grid lines tip names the Graphs tab, Forecast length\'s days, Grid lines and Axis values, as the page shows them, on a Pebble Time 2', () => {
+test('the grid lines tip names the Graphs tab, Grid lines and Axis values, as the page shows them, on a Pebble Time 2', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'gridLines');
   const graphs = schema.tabs.find((tab) => tab.id === 'graphs');
   const dialog = schema.tabs.reduce((found, tab) => found
@@ -429,19 +429,19 @@ test('the grid lines tip names the Graphs tab, Forecast length\'s days, Grid lin
   assert.ok(dialog, 'the graph\'s dialog');
   const card = dialog.items.find((item) => item.type === 'subheader' && item.text === 'Axis values');
   const toggle = dialog.items.find((item) => item.messageKey === 'gridLines');
-  const length = dialog.items.find((item) => item.messageKey === 'forecastHours');
-  assert.ok(card && toggle && length, 'the Axis values card, its Grid lines switch and the Forecast length row');
-  const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
-  const days = spanHours.DAYS_OPTIONS.map((o) => o[0]);
-  assert.ok(tip.html.indexOf('On the ' + graphs.label + ' tab, tap a graph and select ' + days.join(' or ') + ' under '
-    + length.label + '.') !== -1, tip.html);
-  assert.ok(tip.html.indexOf('turn on ' + toggle.label + ' under ' + card.text + '.') !== -1, tip.html);
+  assert.ok(card && toggle, 'the Axis values card and its Grid lines switch');
+  assert.ok(tip.html.indexOf('On the ' + graphs.label + ' tab, tap a graph and turn on ' + toggle.label + ' under '
+    + card.text + '.') !== -1, tip.html);
+  // The Forecast length is each screen's (docs/adr/0016): no row in the graph's dialog, and the
+  // days are the Daily summary tip's, the screen editor's.
+  assert.equal(dialog.items.find((item) => item.messageKey === 'forecastHours'), undefined);
+  assert.equal(/days|Forecast length/.test(tip.html + tip.title), false, tip.html);
   assert.deepEqual(tip.open, { tab: 'graphs' }, 'Show me opens the Graphs tab');
   ['aplite', 'basalt', 'diorite', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
   assert.equal(tip.when({}), false, 'a watch the page cannot name');
   assert.equal(tip.when(null), false);
   assert.equal(tip.when({ platform: 'emery' }), true);
-  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
+  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 2, 'two sentences: ' + tip.html);
   assert.equal(tip.since, '3.6.0');
 });
 
@@ -450,13 +450,17 @@ test('the Daily summary tip names the Watchface tab, the editor\'s chip, and its
   assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const screens = require('../../../src/pkjs/layout/domain/screens.js');
-  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen and tap ' + screens.KINDS.daily.name + '.') !== -1,
-    tip.html);
   // Its editor's rows by their labels (custom-layout-schema.js dailySection), opened by its row's Edit.
   const editor = require('../../../src/pkjs/page/layout/custom-layout-schema.js').dailySection;
   const [days, icons, weekdays] = editor.items.map((it) => it.label);
-  assert.ok(tip.html.indexOf('To set ' + days + ', ' + icons + ', and ' + weekdays + ', tap Edit on its row.') !== -1,
-    tip.html);
+  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen and tap ' + screens.KINDS.daily.name
+    + ', then Edit on its row to set ' + days + ', ' + icons + ', and ' + weekdays + '.') !== -1, tip.html);
+  // The days graph is the screen's Forecast length since it is each screen's (docs/adr/0016): its
+  // dropdown on the forecast graph's row shows the hours, and its picker offers 3 days and 5 days.
+  const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+  assert.deepEqual(spanHours.DAYS_OPTIONS.map((o) => o[0]), ['3 days', '5 days'], 'the "3 or 5 days" the tip names');
+  assert.ok(tip.html.indexOf('For 3 or 5 days, tap the hours on the forecast graph\'s row.') !== -1, tip.html);
+  assert.equal(tip.title, 'Daily summary and 3 or 5 days on graphs');
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
   assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');

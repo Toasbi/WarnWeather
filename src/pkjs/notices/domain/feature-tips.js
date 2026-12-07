@@ -79,8 +79,7 @@ function countdownsOffered(env) {
 
 /**
  * Where the graph's dialog has its Axis values card with Grid lines (schema.js graphDialog,
- * EMERY_WHEN) and its Forecast length offers 3 days and 5 days (forecast-span-hours.js
- * spanOptions, env.forecastSpan): a known Pebble Time 2.
+ * EMERY_WHEN): a known Pebble Time 2.
  * @param {?Object} env The tips' env.
  * @returns {boolean}
  */
@@ -90,8 +89,10 @@ function gridLinesOffered(env) {
 
 /**
  * Where the screen editor offers Daily summary and its editor (schema-gates.js DAILY_SUMMARY_WHEN,
- * screens.js capable: env.graphStyles, which names emery alone): a known Pebble Time 2. Read off
- * the platform, as the tips' env names only it.
+ * screens.js capable: env.graphStyles, which names emery alone) and a Forecast length on the
+ * forecast graph's row that offers 3 days and 5 days (screens-page.js lengthOpt,
+ * env.forecastSpan, emery alone too): a known Pebble Time 2. Read off the platform, as the tips'
+ * env names only it.
  * @param {?Object} env The tips' env.
  * @returns {boolean}
  */
@@ -105,14 +106,18 @@ var TIPS = [
     {
         id: 'dailySummary',
         since: '3.6.0',
-        title: 'Daily summary on your screens',
-        // Daily summary (docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md), the Pebble Time
-        // 2's alone: a screen's editor (screens-page.js), opened by a tap on the screen, adds it by
-        // its Daily summary chip (screens.js KINDS), and its row's Edit opens its own editor
-        // (custom-layout-schema.js dailySection) with the screen's Days, Weather icons and Weekdays.
-        // Show me opens the Watchface tab.
-        html: 'Your screens can show each day\'s weather and its high and low. On the Watchface tab, tap a ' +
-            'screen and tap Daily summary. To set Days, Weather icons, and Weekdays, tap Edit on its row.',
+        title: 'Daily summary and 3 or 5 days on graphs',
+        // Daily summary (docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md) and the days graph
+        // (docs/adr/0014-the-days-graph-has-a-series-of-its-own.md), the Pebble Time 2's alone, in
+        // one place: a screen's editor (screens-page.js), opened by a tap on the screen. It adds
+        // Daily summary by its chip (screens.js KINDS), whose row's Edit opens its own editor
+        // (custom-layout-schema.js dailySection) with the screen's Days, Weather icons and
+        // Weekdays, and the forecast graph's row has the screen's Forecast length, its dropdown
+        // showing the hours (docs/adr/0016), whose picker offers 3 days and 5 days. Show me opens
+        // the Watchface tab.
+        html: 'Your screens can show each day\'s weather, and their graphs 3 or 5 days. On the Watchface tab, ' +
+            'tap a screen and tap Daily summary, then Edit on its row to set Days, Weather icons, and Weekdays. ' +
+            'For 3 or 5 days, tap the hours on the forecast graph\'s row.',
         open: { tab: 'watchface' },
         when: dailySummaryOffered
     },
@@ -121,15 +126,15 @@ var TIPS = [
         // The release after 3.5.0 (the version the package names): a feature release, so 3.6.0;
         // the release's commit confirms it.
         since: '3.6.0',
-        title: 'Grid lines and 3 or 5 days on graphs',
-        // Grid lines (docs/adr/0013-grid-lines-ride-the-graph-style.md) and the days graph
-        // (docs/adr/0014-the-days-graph-has-a-series-of-its-own.md), the Pebble Time 2's alone,
+        title: 'Grid lines on graphs',
+        // Grid lines (docs/adr/0013-grid-lines-ride-the-graph-style.md), the Pebble Time 2's alone,
         // each graph its own: the graph's dialog (schema.js graphDialog), opened from the Graphs
-        // tab's list of graphs, its Forecast length row (3 days and 5 days) and its Axis values
-        // card: the Grid lines switch and the Grid line values row. Show me opens the Graphs tab.
-        html: 'Your forecast graphs can show 3 or 5 days and draw lines for the temperature. On the Graphs ' +
-            'tab, tap a graph and select 3 days or 5 days under Forecast length. To draw the lines, turn on ' +
-            'Grid lines under Axis values.',
+        // tab's list of graphs, its Axis values card: the Grid lines switch and the Grid line
+        // values row. The days graph, set in the screen editor since the Forecast length is each
+        // screen's (docs/adr/0016), went to the Daily summary tip, the Watchface tab's. Show me
+        // opens the Graphs tab.
+        html: 'Your forecast graphs can draw lines for the temperature. On the Graphs tab, tap a graph and ' +
+            'turn on Grid lines under Axis values.',
         open: { tab: 'graphs' },
         when: gridLinesOffered
     },

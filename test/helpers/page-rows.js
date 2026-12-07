@@ -55,9 +55,10 @@ function editorTitle(page) {
 }
 
 /**
- * The open screen editor's rows, top to bottom: each row's name, then what its dropdown shows
- * (screens-page.js rowHtml: the calendar's rows, a graph's size), joined by ' · ':
- * "Calendar · 2 rows".
+ * The open screen editor's rows, top to bottom: each row's name, then what its dropdowns show
+ * (screens-page.js rowHtml: the calendar's rows, a graph's size, and on a Pebble Time 2 the
+ * forecast graph's Forecast length before its size), joined by ' · ': "Calendar · 2 rows",
+ * "Forecast graph · 24 h · Fill".
  * @param {string} html The editor's body.
  * @returns {Array<string>}
  */

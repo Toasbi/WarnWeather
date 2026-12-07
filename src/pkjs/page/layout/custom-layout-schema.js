@@ -37,6 +37,12 @@ function customViewItems(i) {
         {type: 'hidden', messageKey: 'viewAlign' + i, defaultValue: 'clock'},
         // The forecast graph's graph style: '1'|'2'|'3' (Pebble Time 2; graph-styles.js).
         {type: 'hidden', messageKey: 'viewStyle' + i, defaultValue: '1'},
+        // The forecast graph's Forecast length (Pebble Time 2, docs/adr/0016; view-cycle.js
+        // GRAPH_LENGTHS: '12' | '24' | '48' | '72' | '120'), set in the screen editor
+        // (screens-page.js). No default: absent or '', the screen draws the length its graph
+        // style stores, as a screen stored before the length was the screen's does
+        // (graph-styles.js lengthOf), so no watch changes.
+        {type: 'hidden', messageKey: 'viewLength' + i},
         // Daily summary (Pebble Time 2; layout/domain/daily-summary.js): how many of the screen's
         // rows stand above it, the Watch bar aside ('0' to '5', 'none' without it), its days
         // ('3' | '5'), and its Weather icons and Weekdays (booleans, set in its editor:
@@ -85,10 +91,11 @@ var storageSection = {
         // Watchface tab, gone with each screen's own in its editor): kept as stored, the icons of
         // a screen that has none of its own (view-cycle.js dailyIconsOf).
         {type: 'hidden', messageKey: 'dailySummaryIcons', defaultValue: true},
-        // The screen editor's Rows and Size picker (screens-page.js opens it over the editor from
-        // a row's dropdown): the calendar's rows, a graph's size or Daily summary's place, titled
-        // by the row ("Calendar rows"), a size with no room greyed out. Page-only (uiOnly); '' is dormant, so the sheet
-        // opens on the row's own size.
+        // The screen editor's row picker (screens-page.js opens it over the editor from a row's
+        // dropdown): the calendar's rows, a graph's size or the forecast graph's Forecast length
+        // (Pebble Time 2), titled by the row ("Calendar rows", "Forecast length"), a size with no
+        // room greyed out. Page-only (uiOnly); '' is dormant, so the sheet opens on the row's own
+        // value.
         {
             type: 'select',
             messageKey: 'screenRowSize',

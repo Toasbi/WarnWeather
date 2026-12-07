@@ -223,6 +223,84 @@ test('recordsSent: stylesSent\'s, and every shown style while one of them draws 
   assert.deepEqual(GS.recordsSent(lone, UNKNOWN), []);
 });
 
+// ── THE LENGTH (docs/adr/0016): a screen's forecast graph draws the screen's Forecast length ──
+
+test('lengthOf: the screen\'s own Forecast length, else the one its style stores, else 24 hours', () => {
+  const S = layout(['1', '2'], { forecastHours: '48', graphStyles: stylesItem({ forecastHours: '120' }) });
+  const cycle = VC.resolveViewCycle(S, EMERY);
+  assert.deepEqual(cycle.map((v) => GS.lengthOf(S, v)), ['48', '120'], 'no length of their own: their styles\'');
+  const own = Object.assign({}, S, { viewLength0: '12', viewLength1: '24' });
+  assert.deepEqual(VC.resolveViewCycle(own, EMERY).map((v) => GS.lengthOf(own, v)), ['12', '24']);
+  assert.equal(GS.lengthOf({}, { graphStyle: 0 }), '24', 'nothing stored: 24 hours');
+  assert.equal(GS.lengthOf({ forecastHours: '96' }, {}), '24', 'an unknown stored length reads as 24 hours');
+  assert.equal(GS.screenLength(own, 0), '12');
+  assert.equal(GS.screenLength(S, 1), '120', 'from the keys: viewStyle\'s stored length');
+  assert.equal(GS.screenLength(Object.assign({}, S, { viewStyle1: '4' }), 1), '48', 'a style gone: the first\'s');
+  // graphSettings: the style's settings at the screen's length, the same object where they agree.
+  assert.equal(GS.graphSettings(S, cycle[0]), S);
+  assert.equal(GS.graphSettings(own, VC.resolveViewCycle(own, EMERY)[0]).forecastHours, '12');
+  assert.equal(GS.graphSettings(own, VC.resolveViewCycle(own, EMERY)[1]).forecastHours, '24');
+  assert.equal(GS.graphSettings(own, VC.resolveViewCycle(own, EMERY)[0]).secondaryLine, own.secondaryLine);
+});
+
+test('graphsShown: each style at each length once, in its own slot; one style at two lengths takes two', () => {
+  const stored = { forecastHours: '48', graphStyles: stylesItem({ forecastHours: '120' }, { forecastHours: '12' }) };
+  // Stored before the length was the screen's: each style at its own length, in its own slot.
+  const old = layout(['1', '2', '3'], stored);
+  assert.deepEqual(GS.graphsShown(old, EMERY), [
+    { style: 0, length: '48', views: [0], slot: 0 }, { style: 1, length: '120', views: [1], slot: 1 },
+    { style: 2, length: '12', views: [2], slot: 2 }]);
+  // One graph on three screens at two lengths: two graphs, the first length in the style's slot.
+  const one = layout(['2', '2', '2'], Object.assign({ viewLength0: '24', viewLength1: '120', viewLength2: '24' }, stored));
+  assert.deepEqual(GS.graphsShown(one, EMERY), [
+    { style: 1, length: '24', views: [0, 2], slot: 1 }, { style: 1, length: '120', views: [1], slot: 0 }]);
+  const wired = GS.wireCycle(one, EMERY, VC.resolveViewCycle(one, EMERY));
+  assert.deepEqual(wired.map((v) => VC.packExt(v) >> 9), [1, 0, 1], 'each view word names its graph\'s slot');
+  // The first style at three lengths: three slots.
+  const three = layout(['1', '1', '1'], Object.assign({ viewLength0: '12', viewLength1: '120', viewLength2: '48' }, stored));
+  assert.deepEqual(GS.graphsShown(three, EMERY).map((g) => [g.style, g.length, g.slot]),
+    [[0, '12', 0], [0, '120', 1], [0, '48', 2]]);
+  assert.deepEqual(GS.wireCycle(three, EMERY, VC.resolveViewCycle(three, EMERY)).map((v) => v.graphStyle || 0), [0, 1, 2]);
+  // Two styles, one at two lengths: the other keeps its slot, the second length takes a free one.
+  const mixed = layout(['1', '3', '1'], Object.assign({ viewLength0: '24', viewLength2: '72' }, stored));
+  assert.deepEqual(GS.graphsShown(mixed, EMERY).map((g) => [g.style, g.length, g.slot]),
+    [[0, '24', 0], [0, '72', 1], [2, '12', 2]]);
+  // Off emery: one look, whatever the lengths (24 hours there: forecast-span.js).
+  assert.deepEqual(GS.wireCycle(one, BASALT, VC.resolveViewCycle(one, BASALT)).map((v) => v.graphStyle || 0), [0, 0, 0]);
+});
+
+test('recordsSent: the first style at two lengths rides its record; one length at any length does not', () => {
+  const two = layout(['1', '1'], { forecastHours: '24', viewLength0: '24', viewLength1: '48' });
+  assert.deepEqual(GS.recordsSent(two, EMERY), [0], 'the hours byte is the record\'s');
+  assert.deepEqual(GS.stylesSent(two, EMERY), [], 'the bake stays the first style\'s own');
+  assert.equal(GS.graphsSent(two, EMERY).length, 2);
+  // One length, the screen's own, hourly and without grid lines: nothing rides, as before.
+  const one = layout(['1', '1'], { forecastHours: '24', viewLength0: '48', viewLength1: '48' });
+  assert.deepEqual(GS.recordsSent(one, EMERY), []);
+  // A days length on a screen rides, as a days style did (ADR 0014).
+  const days = layout(['1'], { forecastHours: '24', viewLength0: '120' });
+  assert.deepEqual(GS.recordsSent(days, EMERY), [0]);
+  assert.deepEqual(GS.daysShown(days, EMERY), [{ style: 0, days: 5 }]);
+  assert.deepEqual(GS.recordsSent(days, BASALT), [], 'off emery: none');
+});
+
+test('daysShown: each days graph the screens show, by the screens\' lengths', () => {
+  const S = layout(['2', '2', '1'], { forecastHours: '120', viewLength0: '72', viewLength1: '24',
+    graphStyles: stylesItem({ forecastHours: '24' }) });
+  assert.deepEqual(GS.daysShown(S, EMERY), [{ style: 0, days: 5 }, { style: 1, days: 3 }],
+    'the third screen draws the first style at its stored 5 days; the second style at 3 days on the first');
+  assert.deepEqual(GS.daysShown(Object.assign({}, S, { viewLength0: '24', viewLength2: '48' }), EMERY), []);
+});
+
+test('deleteStyle: a screen that drew the graph keeps the length it drew', () => {
+  const S = layout(['1', '2', '2'], { forecastHours: '24', viewLength2: '12',
+    graphStyles: stylesItem({ forecastHours: '120' }) });
+  assert.deepEqual(GS.deleteStyle(S, 1), [1, 2]);
+  assert.equal(S.viewLength1, '120', 'its style\'s stored length, now its own');
+  assert.equal(S.viewLength2, '12', 'its own');
+  assert.deepEqual(GS.graphsShown(S, EMERY).map((g) => [g.style, g.length]), [[0, '24'], [0, '120'], [0, '12']]);
+});
+
 test('seriesOf: each line\'s effective metric, whether it is a stripe and whether it shows alerts only', () => {
   const S = { secondaryLine: 'precip_prob', secondaryLineStyle: 'stripeBottom', thirdLine: 'precip_prob',
     fourthLine: 'feels', fourthLineStyle: 'stripeTop', fifthLine: 'off' };

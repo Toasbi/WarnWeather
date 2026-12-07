@@ -1352,17 +1352,17 @@ function hoursPair(startKey, endKey, startDefault, endDefault, when) {
 // The screens and their switching: aplite has no flick cycle at all (WW_VIEW_CYCLE is
 // compiled out), so it keeps one screen and a plain Layout choice.
 var VIEW_FLICK_WHEN = {env: 'platform', ne: 'aplite'};
-// The forecast's Forecast length row: emery only (platform.js isForecastSpanPlatform, the
-// env.forecastSpan fact), hidden on an unknown watch (fail closed: the 640 / 536 B
-// inboxes of every other watch cannot take the long span's 68-hour bundle).
-var FORECAST_SPAN_WHEN = {env: 'forecastSpan'};
 // The owner's text (2026-11-06), the tap rewritten (2026-11-14): a tap anywhere on a bar opens
 // all its settings, its slots among them (screens-page.js barsCard).
 var STATUS_INTRO = 'Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of '
     + 'its settings.';
-// "up to 66": a full feed on the whole screen (High and low On graph or Off).
-var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to '
-    + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W)) + ' hours, or 3 or 5 days, under Forecast length. '
+// "up to 66": a full feed on the whole screen (High and low On graph or Off). The Forecast length
+// is each screen's own (docs/adr/0016), set in the screen editor (screens-page.js), on emery only
+// (env.forecastSpan: the 640 / 536 B inboxes of every other watch cannot take the long span).
+var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 each screen sets its own '
+    + 'forecast length: 12, 24, or up to ' + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W))
+    + ' hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast '
+    + 'graph\'s row. '
     + 'Temperature is always drawn, and the metrics and rain bars you pick below are added to it.';
 var GRAPH_COLORS_INTRO = 'There is a row for each metric and one for the night shading. Each row keeps '
     + 'separate colors for the Dark and the Light theme.';
@@ -1531,28 +1531,23 @@ function graphDialog() {
         more: true,
         showWhen: {all: [{key: 'barSource', eq: 'rain'}, LINE_STYLES_WHEN]}
     }];
-    // Other: the graph-wide rows that belong to no line and no bars. On the Pebble Time 2 it holds
-    // Forecast length alone (emery's alone), Day / night shading in a card of its own under Axis
-    // values (the owner's, round 51: "its not as relevant as the forecast length"); every other
-    // watch shows the shading here, as before.
+    // Other: the graph-wide rows that belong to no line and no bars. On the Pebble Time 2 it held
+    // the Forecast length alone, Day / night shading in a card of its own under Axis values (the
+    // owner's, round 51: "its not as relevant as the forecast length"); every other watch shows
+    // the shading here, as before.
     //
-    // Forecast length (emery only): how many hours the forecast graph looks ahead. The phone
-    // fetches and sends 14, 24 (26 with no left axis) or 68 hourly points
-    // (src/pkjs/weather/domain/forecast-span.js); the watch's grid follows the count it receives and
-    // fills the plot's width, so the hours on screen follow the layout
-    // (src/c/appendix/forecast_span.h). '48' is the long span's stored token. Its label
-    // names the whole hours the watch will show for the picked weather provider and the
-    // layout (forecastSpanOptions, src/pkjs/weather/domain/forecast-span-hours.js spanOptions); the
-    // stored value never moves.
-    // The default is the long span, a new install's; setup starts a new install on the
-    // Clean look, which takes it too (page/settings/wizard/wizard-forecast.js FIRST_RUN; the
-    // defaults are none of the looks on emery). An existing install without the key
-    // keeps the 24 h it had (clay-settings.js upgradeBackfill), and an absent value still
-    // reads 24 h (forecast-span-hours.js storedHours).
-    // Every other watch keeps 24 h, whatever the key holds: the 640 B / 536 B inboxes
-    // cannot take the long span's 68-hour bundle and the 64 KB images have no room. A
-    // changed span re-fetches (render-signature.js). Not `more`: the span frames the
-    // whole graph.
+    // The Forecast length (emery only) is each screen's since 2026-12-07 (docs/adr/0016: the
+    // screen editor's dropdown on the forecast graph's row, screens-page.js), so it left this
+    // dialog. The phone fetches and sends 14, 24 (26 with no left axis) or 68 hourly points
+    // (src/pkjs/weather/domain/forecast-span.js) for the longest a screen shows; the watch's grid
+    // follows the count each graph's record names and fills the plot's width, so the hours on
+    // screen follow the layout (src/c/appendix/forecast_span.h). '48' is the long span's stored
+    // token, labelled by the whole hours the watch will show for the weather provider and the
+    // layout (forecast-span-hours.js spanOptions); the stored value never moves. The stored
+    // forecastHours stays (graphStyleKeys below): what a screen without a length of its own draws.
+    // Every other watch keeps 24 h, whatever is stored: the 640 B / 536 B inboxes cannot take
+    // the long span's 68-hour bundle and the 64 KB images have no room. A changed length
+    // re-fetches (render-signature.js).
     // Shading and colors (Pebble Time 2): Day / night shading beside the Graph colors row its hint
     // names; with a black and white theme the card holds the switch alone. Every other watch shows
     // the switch in Other and Graph colors in a card of its own, as before (the subheaders' gates
@@ -1568,23 +1563,6 @@ function graphDialog() {
             colorNote: 'Set their colors under Graph colors › Night shading. '
                 + 'A color that matches the background hides it.'
         }}
-    }];
-    var other = [{
-        type: 'segmented',
-        messageKey: 'forecastHours',
-        label: 'Forecast length',
-        defaultValue: '48',
-        hintByValue: {
-            '12': 'The next 12 hours, in wider columns.',
-            '24': 'The next 24 hours.',
-            '48': 'As many hours as your weather provider\'s hourly forecast covers and the '
-                + 'graph can fit, in narrow columns. The number of hours depends on the provider '
-                + 'and the graph\'s layout.',
-            '72': 'Today and the next 2 days, in 3-hour steps, each day named under it.',
-            '120': 'Today and the next 4 days, in 3-hour steps, each day named under it.'
-        },
-        optionsFrom: {resolver: 'forecastSpanOptions'},
-        showWhen: FORECAST_SPAN_WHEN
     }];
     // Axis values, emery only (ADR 0013; the owner, round 51: one card "to understand how these work
     // together"): Grid lines, the temperature's lines (each graph its own: graph-styles.js
@@ -1707,9 +1685,11 @@ function graphDialog() {
         items: [{type: 'subheader', text: 'Lines', intro: FORECAST_INTRO}].concat(GRAPH_LINES.map(lineRow),
             [{type: 'subheader', text: 'Rain bars'}], bars,
             // Other, then on the Pebble Time 2 Axis values and Shading and colors. Elsewhere
-            // those two subheaders hide, so the shading joins Other, and Graph colors keeps a
-            // card of its own (the untitled subheader, every watch but emery).
-            [{type: 'subheader', text: 'Other'}], other,
+            // those two subheaders hide, so the shading makes Other, and Graph colors keeps a
+            // card of its own (the untitled subheader, every watch but emery). On the Pebble Time
+            // 2 Other has nothing left to show since the Forecast length went to the screens
+            // (docs/adr/0016), so it hides there.
+            [{type: 'subheader', text: 'Other', showWhen: {env: 'platform', ne: 'emery'}}],
             [{type: 'subheader', text: 'Axis values', showWhen: EMERY_WHEN}], axis,
             [{type: 'subheader', text: 'Shading and colors', showWhen: EMERY_WHEN}], shading,
             [{type: 'subheader', text: '', showWhen: {env: 'platform', ne: 'emery'}}], colors,
@@ -2595,6 +2575,15 @@ module.exports = {
             sheetId: 'graphStyleKeys',
             title: 'Graph styles',
             items: [{type: 'hidden', messageKey: 'graphStyles', defaultValue: ''}, {
+                // The first graph's Forecast length as stored before the length was each screen's
+                // (docs/adr/0016): no row shows it any more. A screen without a length of its own
+                // (stored before, and a preset's) still draws it, as each other graph's in
+                // graphStyles (graph-styles.js THE LENGTH), so no watch changes; a new install's
+                // preset draws the long span, as before.
+                type: 'hidden',
+                messageKey: 'forecastHours',
+                defaultValue: '48'
+            }, {
                 // The name the graph dialog's title renames (rename.key): written into graphStyles
                 // for the graph the dialog shows (graph-styles-page.js renameStyle). Page-only.
                 type: 'hidden',

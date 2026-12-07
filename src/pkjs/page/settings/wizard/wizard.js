@@ -105,9 +105,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The pickers. `options` and `desc` read the run; `selected` is read off the settings (the
-     * layout from the Default screen, the forecast look from the graph, the length as the phone
-     * reads it): only a highlight, the settings change on a real pick alone; `write` replaces the
-     * plain write; `graph` previews in the forecast step's screen, the others on the picker's watch.
+     * layout from the Default screen, the forecast look from the graph, the length from the
+     * forecast step's screen): only a highlight, the settings change on a real pick alone; `write`
+     * replaces the plain write; `graph` previews in the forecast step's screen, the others on the
+     * picker's watch.
      */
     var PICKERS = {
         layoutPreset: {
@@ -132,16 +133,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             write: pickLook,
             graph: true
         },
-        // emery only (the forecast step draws it where env.forecastSpan): the long span named by
-        // the hours it shows for the provider and the look.
+        // emery only (the forecast step draws it where a screen shows the forecast graph:
+        // spanShown): the Forecast length of the step's screen (docs/adr/0016), the long span named
+        // by the hours it shows for the provider and the look, each said in the screen editor's
+        // words (screens-page.js LENGTH_DESC), the long span's shorter.
         forecastHours: {
             options: function () { return FORECAST.spanOptions(lookSettings()); },
-            desc: function () {
-                var hints = FINISH.findItem(run.ctx.schema, 'forecastHours').hintByValue;
-                return Object.assign({}, hints, FORECAST.SPAN_DESC);
-            },
+            desc: function () { return Object.assign({}, SP.LENGTH_DESC, FORECAST.SPAN_DESC); },
             selected: function () { return FORECAST.spanOf(lookSettings(), run.env); },
-            write: function (v) { writeGraph({ forecastHours: v }); },
+            write: writeLength,
             graph: true
         }
     };
@@ -164,9 +164,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             // this run turned the rain radar on for the Rain radar screen it added (addTemplate).
             screenIdx: 0, radarOnForScreen: false,
             // The screens this run added (their template ids: a layout picked after follows them
-            // with its calendar), and the second forecast screen's graph this run made: its index
-            // (addTemplate, removeScreen, followSecond).
-            added: [], second: null,
+            // with its calendar, and the second forecast screen the forecast step: followSecond).
+            added: [],
             // Where a swipe on the picker's preview started; the latest redraw of its watch.
             touch: null, picSeq: 0,
             // The summary has been shown (footer); a Tomorrow.io key was typed in this run.
@@ -288,10 +287,28 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return run.env.graphStyles && !GS.isTemplate(k) && GS.exists(run.ctx.S, k) ? k : 0;
     }
     /**
-     * The settings as the forecast step's graph draws them (graph-styles.js settingsFor).
+     * The Forecast length the forecast step's screen draws (screens-page.js lengthNow: its own, else
+     * the one its graph stores, docs/adr/0016); with no screen showing the forecast graph, the one
+     * the step's graph stores.
+     * @returns {string} one of graph-styles.js LENGTHS
+     */
+    function lookLength() {
+        var at = forecastScreen(), screen = at.i >= 0 ? at.list[at.i] : null;
+        return screen ? SP.lengthNow(run.ctx.S, screen[M.idxOf(screen, 'fc')])
+            : GS.storedLength(GS.settingsFor(run.ctx.S, lookStyle()));
+    }
+    /**
+     * Whether the forecast step shows its Forecast length: on a watch with a length per screen
+     * (emery) while a screen shows the forecast graph, the screen the length is set on.
+     * @returns {boolean}
+     */
+    function spanShown() { return Boolean(run.env.forecastSpan) && forecastScreen().i >= 0; }
+    /**
+     * The settings as the forecast step's graph draws them: its own (graph-styles.js settingsFor)
+     * at its screen's length (lookLength).
      * @returns {Object}
      */
-    function lookSettings() { return GS.settingsFor(run.ctx.S, lookStyle()); }
+    function lookSettings() { return GS.atLength(GS.settingsFor(run.ctx.S, lookStyle()), lookLength()); }
     /**
      * Write values of the forecast step's graph the way the settings page does: the first
      * graph's through its own keys, as its controls write them (their hooks run), another
@@ -309,34 +326,43 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         followSecond();
     }
     /**
-     * The second forecast screen's graph (made in this run) as the forecast step's graph draws it,
-     * over the other length (secondValues), the screen and the graph named for it: a look, a
-     * length, a theme or a colour picked for the one shows on both, and a length picked for the
-     * Default turns the second to the other one.
+     * Write the Forecast length picked onto the forecast step's screen, its own from then on, as
+     * the screen editor stores it (screens.js setOption, docs/adr/0016). A second forecast screen
+     * this run added turns to the other length (followSecond).
+     * @param {string} v A length (graph-styles.js LENGTHS).
+     * @returns {void}
+     */
+    function writeLength(v) {
+        var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null;
+        if (list) { SP.writeScreen(run.ctx.S, at.i, M.setOption(list, M.idxOf(list, 'fc'), 'len', String(v)), run.env); }
+        followSecond();
+    }
+    /**
+     * The second forecast screen (added in this run) as the forecast step's: the same graph
+     * (lookStyle), at the other length (secondLength), the screen named for it. The two draw one
+     * graph, so a look, a theme or a colour picked shows on both; a length picked for the Default
+     * turns the second to the other one.
      * @returns {void}
      */
     function followSecond() {
-        var S = run.ctx.S, k = run.second ? run.second.k : -1;
-        if (k < 1 || k === lookStyle() || !GS.exists(S, k)) { return; }
-        var values = secondValues(S), name = SCREENS.forecastName(values.forecastHours);
-        run.ctx.setValue('graphStyles', GS.withStyle(S, k, values));
-        if (GS.name(S, k) !== name) { run.ctx.setValue('graphStyles', GS.withName(S, k, name)); }
-        screens().forEach(function (scr, i) {
-            var fc = i > 0 ? scr[M.idxOf(scr, 'fc')] : null;
-            if (fc && GS.styleOf(fc.style) === k) { S['viewName' + i] = name; }
-        });
+        var S = run.ctx.S, list = screens();
+        var i = run.added.indexOf('forecast2') !== -1 ? SCREENS.slotOf(list, 'forecast2') : -1;
+        if (i < 1) { return; }
+        var j = M.idxOf(list[i], 'fc'), len = secondLength(), k = lookStyle();
+        if (list[i][j].len !== len || GS.styleOf(list[i][j].style) !== k) {
+            var next = M.setOption(list[i], j, 'len', len);
+            next[j].style = GS.codeOf(k);
+            SP.writeScreen(S, i, next, run.env);
+        }
+        S['viewName' + i] = SCREENS.forecastName(len);
     }
     /**
-     * The second forecast screen's graph's values: the forecast step's graph's, over the other
-     * length than its own (wizard-screens.js otherSpan: the long span beside 12 or 24 hours, 24
-     * hours beside the long span).
-     * @param {Object} S Settings (the live ones, or a copy with the screen in).
-     * @returns {Object} governed key -> value
+     * The second forecast screen's Forecast length: the other one than the forecast step's screen
+     * draws (wizard-screens.js otherSpan: the long span beside 12 or 24 hours, 24 hours beside the
+     * long span).
+     * @returns {string} '24' | '48'
      */
-    function secondValues(S) {
-        var k = lookStyle();
-        return Object.assign(GS.valuesOf(S, k), { forecastHours: SCREENS.otherSpan(FORECAST.spanOf(GS.settingsFor(S, k))) });
-    }
+    function secondLength() { return SCREENS.otherSpan(lookLength()); }
     /**
      * What a screen setup offers is called as it would go in now: the second forecast after the
      * other length than the Default graph's.
@@ -344,7 +370,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {string}
      */
     function templateName(t) {
-        return t.id === 'forecast2' ? SCREENS.forecastName(secondValues(run.ctx.S).forecastHours) : t.name;
+        return t.id === 'forecast2' ? SCREENS.forecastName(secondLength()) : t.name;
     }
     /**
      * The forecast looks for the settings now: their values follow the theme (the bars' colour it
@@ -373,17 +399,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * Pick a look: its graph, and on emery, when it is another look than the one the picker marks
-     * (currentLook), the length it starts on (its span). The look marked keeps a length picked
-     * under it, the first record too where a graph changed under setup draws none. A second
-     * forecast screen this run added follows, over the other length (followSecond).
+     * (currentLook), the length it starts on (its span) for the forecast step's screen (writeLength).
+     * The look marked keeps a length picked under it, the first record too where a graph changed
+     * under setup draws none. A second forecast screen this run added follows, over the other
+     * length (followSecond).
      * @param {string} id The look.
      * @returns {void}
      */
     function pickLook(id) {
         var look = lookById(id), anew = currentLook().id !== look.id;
         run.lookId = look.id;
-        writeGraph(anew && run.env.forecastSpan ? Object.assign({}, look.values, { forecastHours: look.span })
-            : look.values);
+        writeGraph(look.values);
+        if (anew && spanShown()) { writeLength(look.span); }
     }
     /**
      * Pick a theme: its conversion runs (the colours, and the bars' colour it starts on), "Your own"
@@ -403,12 +430,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * The forecast look as its picker names it (the summary, the preview's label), and on emery
-     * the length as its picker names it: "Classic, 24 h".
+     * the length as its picker names it, where the step shows it (spanShown): "Classic, 24 h".
      * @returns {string}
      */
     function forecastLabel() {
         var look = currentLook().label;
-        return run.env.forecastSpan ? look + ', ' + pickedLabel('forecastHours') : look;
+        return spanShown() ? look + ', ' + pickedLabel('forecastHours') : look;
     }
     /**
      * The forecast step's picture: the first screen holding the forecast graph (forecastScreen) as
@@ -440,7 +467,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             graph.innerHTML = pic.svg;
             graph.setAttribute('aria-label', pic.label);
         }
-        if (!run.env.forecastSpan) { return; }
+        if (!spanShown()) { return; }
         var opts = optsFor('forecastHours'), segs = run.overlay.querySelectorAll('[data-wiz-group="forecastHours"]');
         for (var i = 0; i < segs.length; i += 1) { segs[i].textContent = labelFor(opts, segs[i].getAttribute('data-wiz-opt')); }
         markPicked('forecastHours', highlighted('forecastHours'), false);
@@ -588,7 +615,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Pick a layout. On a watch with screens it makes the Default screen alone (the flick screens
      * are the Screens step's): the preset's own Default view, the one its three-screen cycle starts
      * with, compiled back to the per-view keys of slot 0 (view-cycle.js specToKeys), as a screen
-     * edit (screens-page.js editScreens). aplite keeps the preset.
+     * edit (screens-page.js editScreens), its Forecast length kept (the forecast step's: a
+     * preset's view has none). aplite keeps the preset.
      * @param {string} layout 'fullCal' | 'compactCal' | 'noCal'.
      * @returns {void}
      */
@@ -597,7 +625,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!SP.hasScreens(run.env)) { run.ctx.setValue('layoutPreset', layout); return; }
         var keys = VC.specToKeys([VC.buildViewCycle(layout, 'off', 'off', S.swapClockStatus !== false)[0]]);
         SP.editScreens(S, run.env, function () {
-            Object.keys(keys).forEach(function (k) { if (k !== 'viewCount') { S[k] = keys[k]; } });
+            Object.keys(keys).forEach(function (k) {
+                if (k !== 'viewCount' && k !== VC.GRAPH_LENGTH_KEY + '0') { S[k] = keys[k]; }
+            });
             return true;
         });
         // The screens this run added show the Default's calendar too (the owner's ask, 2026-11-09).
@@ -605,8 +635,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         list.forEach(function (scr, i) {
             var t = i > 0 ? SCREENS.templateOf(scr) : null;
             if (!t || run.added.indexOf(t.id) === -1 || PRESETS.calOf(scr) === cal) { return; }
-            var next = SCREENS.listOf(t, cal), fc = scr[M.idxOf(scr, 'fc')];
-            if (fc && fc.style) { next[M.idxOf(next, 'fc')].style = fc.style; }
+            var next = SCREENS.listOf(t, cal), fc = scr[M.idxOf(scr, 'fc')], nfc = fc ? next[M.idxOf(next, 'fc')] : null;
+            if (fc && fc.style) { nfc.style = fc.style; }
+            if (fc && fc.len) { nfc.len = fc.len; }
             SP.writeScreen(S, i, next, run.env);
         });
     }
@@ -635,10 +666,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Put a screen setup offers in where it goes (screens-page.js insertScreen, as + Add screen
      * writes one), on the Default screen's calendar (the Layout step's: the owner's ask,
-     * 2026-11-09), named after its template. The second forecast screen draws a graph of its own,
-     * made here in the first free graph slot and named as the screen: the forecast step's graph
-     * over the other length (secondValues). Writes top-level keys only, so a shallow copy of the
-     * settings takes it as the live ones do.
+     * 2026-11-09), named after its template. The second forecast screen draws the forecast step's
+     * graph at the other length (secondLength: the length is the screen's, docs/adr/0016), named
+     * after it. Writes top-level keys only, so a shallow copy of the settings takes it as the live
+     * ones do.
      * @param {Object} S Settings (the live ones, or a copy to draw it).
      * @param {string} id A template.
      * @param {Array<Array<Object>>} list The watch's screens.
@@ -646,19 +677,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function putTemplate(S, id, list) {
         var t = SCREENS.byId(id), at = SCREENS.insertAt(list, id), screen = SCREENS.listOf(t, PRESETS.calOf(list[0]));
-        var k = id === 'forecast2' ? GS.freeSlot(S) : -1, before = S.graphStyles, name = t.name;
+        var name = t.name;
         if (id === 'forecast2') {
-            if (k < 1) { return -1; }
-            var values = secondValues(S);
-            name = SCREENS.forecastName(values.forecastHours);
-            S.graphStyles = GS.withStyle(S, k, values);
-            S.graphStyles = GS.withName(S, k, name);
-            screen[M.idxOf(screen, 'fc')].style = GS.codeOf(k);
+            var fc = screen[M.idxOf(screen, 'fc')];
+            fc.style = GS.codeOf(lookStyle());
+            fc.len = secondLength();
+            name = SCREENS.forecastName(fc.len);
         }
-        if (!SP.insertScreen(S, at, screen, run.env)) {
-            S.graphStyles = before;
-            return -1;
-        }
+        if (!SP.insertScreen(S, at, screen, run.env)) { return -1; }
         S['viewName' + at] = name;
         return at;
     }
@@ -726,7 +752,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         SCREENS.offered(run.env).forEach(function (t) {
             if (SCREENS.slotOf(list, t.id) >= 0) { return; }
             var w = withTemplate(t.id, list);
-            if (w.at < 0) { return; }   // the second forecast screen with every graph slot taken
+            if (w.at < 0) { return; }
             var pic = screenPic(w.S, w.at, 'wt' + t.id + '-'), name = templateName(t);
             h += '<button type="button" class="wiz-scr-it off" data-wiz-scr-add="' + t.id + '" aria-label="Add the '
                 + esc(name) + ' screen"><span class="wiz-watch sm" aria-hidden="true">' + pic.svg + '</span>'
@@ -750,7 +776,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Add a screen setup offers (putTemplate) and show it big. The Rain radar screen turns the
      * rain radar on (and taking it out again turns it back off: removeScreen). The second forecast
-     * screen's graph is this run's to keep beside the Default's (followSecond).
+     * screen is this run's to keep beside the Default's (followSecond).
      * @param {string} id A template.
      * @returns {void}
      */
@@ -764,10 +790,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             run.screenIdx = at;
             run.added.push(id);
             if (turnOn) { run.radarOnForScreen = true; }
-            if (id === 'forecast2') {
-                var fc = screens()[at][M.idxOf(screens()[at], 'fc')];
-                run.second = { k: GS.styleOf(fc.style) };
-            }
         }
         repaintScreens(['[data-wiz-scr-rm="' + at + '"]', '[data-wiz-flick]']);
     }
@@ -778,17 +800,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {void}
      */
     function removeScreen(i) {
-        var S = run.ctx.S, scr = screens()[i], t = SCREENS.templateOf(scr), fc = scr[M.idxOf(scr, 'fc')];
+        var S = run.ctx.S, t = SCREENS.templateOf(screens()[i]);
         if (SP.deleteScreen(S, i, run.env)) {
             if (run.screenIdx === i) { run.screenIdx = 0; } else if (run.screenIdx > i) { run.screenIdx -= 1; }
             if (t && t.id === 'radar' && run.radarOnForScreen) {
                 run.radarOnForScreen = false;
                 SP.setRadarEnabled(S, false, run.env);
-            }
-            // The second forecast screen this run added takes its graph with it.
-            if (t && t.id === 'forecast2' && run.second && fc && GS.styleOf(fc.style) === run.second.k) {
-                GS.deleteStyle(S, run.second.k);
-                run.second = null;
             }
             if (t) { run.added = run.added.filter(function (id) { return id !== t.id; }); }
         }
@@ -898,8 +915,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + '<div class="' + (pic.onScreen ? 'wiz-watch wiz-look' : 'wiz-graph') + '" data-wiz-graph role="img" aria-label="'
             + esc(pic.label) + '">' + pic.svg + '</div>'
             + '</div>' + optsHtml('forecastLook', 'wiz-title')
-            + (run.env.forecastSpan ? '<h3 class="wiz-sub" id="wiz-span">Forecast length</h3>' + optsHtml('forecastHours', 'wiz-span') : '')
-            + '<p class="wiz-fine">You can change every line of the graph later on the Graphs tab.</p>';
+            + (spanShown() ? '<h3 class="wiz-sub" id="wiz-span">Forecast length</h3>' + optsHtml('forecastHours', 'wiz-span') : '')
+            + '<p class="wiz-fine">You can change every line of the graph later on the Graphs tab'
+            + (spanShown() ? ', and the forecast length on the Watchface tab.' : '.') + '</p>';
     }
     function welcomeRows() {
         var S = run.ctx.S, country = settingLabel('holidayCountry', S.holidayCountry);

@@ -654,7 +654,9 @@ test('Clay settings message keeps its recorded size (and headroom)', () => {
 // byte (ADR 0013) grew each record by 1 B: 683 B -> 686 B. CLAY_DAILY_SUMMARY (ADR 0015: 7 B
 // header + 4 B int), sent on every known emery: 686 B -> 697 B. Each screen's Weather icons and
 // Weekdays ride bits 13 to 18 of the same int: 0 B more. A lone first style with grid lines sends
-// one record (49 B) where it sent an empty tuple (7 B): lighter than three.
+// one record (49 B) where it sent an empty tuple (7 B): lighter than three. Since the Forecast
+// length is each screen's (docs/adr/0016) a record is a graph at a length, so one graph on three
+// screens at three lengths sends three records too: the same three slots, never a fourth.
 test('the graph styles\' records ride emery\'s Clay bundle, at most 697 B of its 1536 B', () => {
   const inbox = readInboxSize('emery');
   const plain = buildHeaviestClayMessage({ platform: 'emery' });
@@ -675,6 +677,13 @@ test('the graph styles\' records ride emery\'s Clay bundle, at most 697 B of its
   assert.deepEqual([lone.CLAY_GRAPH_STYLE_2_UINT8, lone.CLAY_GRAPH_STYLE_3_UINT8], [[], []]);
   assert.equal(dictSize(lone), dictSize(plain) + 42);
   assert.ok(dictSize(lone) < size, 'lighter than three records');
+  // One graph at a length per screen: three records, as heavy as three graphs.
+  const lengths = buildHeaviestClayMessage({ platform: 'emery' }, Object.assign({}, HEAVIEST_STYLES,
+    { viewStyle1: '1', viewStyle2: '1', viewLength0: '24', viewLength1: '48', viewLength2: '12' }));
+  // Each length its record, its hours in byte [0] (24 h sends 26 with the high and low off the axis).
+  const records = ['CLAY_GRAPH_STYLE_1_UINT8', 'CLAY_GRAPH_STYLE_2_UINT8', 'CLAY_GRAPH_STYLE_3_UINT8'];
+  assert.deepEqual(records.map((k) => [lengths[k].length, lengths[k][0]]), [[42, 26], [42, 68], [42, 14]]);
+  assert.equal(dictSize(lengths), size, 'as heavy as three graphs');
   assert.ok(inbox - size >= 10, 'emery: the 10 B floor');
   // Every other watch, and an unknown one, is never sent them.
   ['basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {

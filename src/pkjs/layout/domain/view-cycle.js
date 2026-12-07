@@ -72,6 +72,15 @@ function styleCode(k) {
 // The view word's codes for the watch's style slots (layout.h view_ext_graph_style: code 3
 // reads as the first).
 var GRAPH_STYLE_SLOTS = 3;
+// A screen's Forecast length (Pebble Time 2, docs/adr/0016): the per-view key viewLength<i>, one of
+// GRAPH_LENGTHS (forecast-span-hours.js CHOICES and DAYS_CHOICES: 12 h, 24 h, the long span's '48',
+// 3 days and 5 days; test/layout/domain/view-cycle.test.js pins the two lists equal), which
+// buildCustomCycle puts on a view with a forecast graph as `graphLength`. A screen without one (''
+// or absent: stored before the length was the screen's, or a preset's) draws the length its graph
+// style stores (graph-styles.js lengthOf). Never on the wire: the watch reads the length off the
+// record of the screen's slot (graph-styles.js wireCycle), so packExt sends nothing of it.
+var GRAPH_LENGTH_KEY = 'viewLength';
+var GRAPH_LENGTHS = ['12', '24', '48', '72', '120'];
 // Daily summary (Pebble Time 2, docs/adr/0015; src/c/appendix/daily_summary.h): a band of the
 // screen's stack, as the calendar is. A spec that shows it carries `daily`, the walk slot it stands
 // before plus 1 (layout.c view_spec_place_daily: STACK_ORDERS[order]'s four letters, then the body;
@@ -177,8 +186,8 @@ function spec(tier, top, body, statusUpper, statusLower) {
  * @param {{tier:number,top:number,body:number,statusUpper:number,statusLower:number,
  *          clockOff:(boolean|undefined),stripOff:(boolean|undefined),order:(number|undefined),
  *          topKind:(number|undefined),topSize:(number|undefined),bodySize:(number|undefined),
- *          align:(number|undefined),graphStyle:(number|undefined),daily:(number|undefined),
- *          dailyLook:(number|undefined)}} s
+ *          align:(number|undefined),graphStyle:(number|undefined),graphLength:(string|undefined),
+ *          daily:(number|undefined),dailyLook:(number|undefined)}} s
  * @returns {!Object} an independent copy with the same canonical fields
  */
 function cloneSpec(s) {
@@ -191,6 +200,7 @@ function cloneSpec(s) {
   if (s.bodySize) { out.bodySize = s.bodySize; }
   if (s.align) { out.align = s.align; }
   if (s.graphStyle) { out.graphStyle = s.graphStyle; }
+  if (s.graphLength) { out.graphLength = s.graphLength; }
   if (s.daily) { out.daily = s.daily; }
   if (s.dailyLook) { out.dailyLook = s.dailyLook; }
   return out;
@@ -320,11 +330,19 @@ function extFields(s) {
   if (bodyFills && topSize === SIZE_FILL) { topSize = SIZE_DEFAULT; }
   var fill = bodyFills || topSize === SIZE_FILL;
   if (fill) { align = ALIGN_CLOCK; }
-  var forecastGraph = s.body === BODY_FC || (s.top === TOP_GRAPH && topKind === TOP_KIND_FORECAST);
   var graphStyle = s.graphStyle || 0;
-  if (!(graphStyle > 0 && graphStyle < GRAPH_STYLES + GRAPH_TEMPLATES) || !forecastGraph) { graphStyle = 0; }
+  if (!(graphStyle > 0 && graphStyle < GRAPH_STYLES + GRAPH_TEMPLATES) || !hasForecastGraph(s)) { graphStyle = 0; }
   return { topKind: topKind, topSize: topSize, bodySize: bodySize, align: align,
            graphStyle: graphStyle, fill: fill };
+}
+
+/**
+ * Whether a view draws the forecast graph: as its body, or as the top area's graph.
+ * @param {?Object} s view spec
+ * @returns {boolean}
+ */
+function hasForecastGraph(s) {
+  return Boolean(s) && (s.body === BODY_FC || (s.top === TOP_GRAPH && ((s.topKind || 0) & 1) === TOP_KIND_FORECAST));
 }
 
 /**
@@ -1180,6 +1198,10 @@ function buildCustomCycle(S, cap, env) {
     // watch draws styles at all, and whether the style exists, graph-styles.js wireCycle says.
     if (GRAPH_STYLE_CODE[S['viewStyle' + i]]) { s.graphStyle = GRAPH_STYLE_CODE[S['viewStyle' + i]]; }
     canonicalExt(s);
+    // The screen's Forecast length (docs/adr/0016), on a view with a forecast graph alone; none
+    // stored, its graph style's (graph-styles.js lengthOf).
+    var len = String(S[GRAPH_LENGTH_KEY + i]);
+    if (GRAPH_LENGTHS.indexOf(len) !== -1 && hasForecastGraph(s)) { s.graphLength = len; }
     // Daily summary (Pebble Time 2: env.graphStyles names emery alone, so an unknown watch gets
     // none) at its place among the view's bands, in the screen's days, Weather icons and Weekdays.
     if (env && env.graphStyles) { placeDaily(s, storedDailyPlace(S, i, s), dailyLookOf(S, i)); }
@@ -1231,6 +1253,8 @@ function specToKeys(cycle) {
     keys['viewBodySize' + i] = BODY_SIZE_NAME[s.bodySize || 0] || 'fill';
     keys['viewAlign' + i] = alignName[s.align || 0] || 'clock';
     keys['viewStyle' + i] = styleCode(s.graphStyle);
+    // The screen's Forecast length ('' for none of its own: a preset's screen draws its graph's).
+    keys[GRAPH_LENGTH_KEY + i] = s.graphLength || '';
     // Daily summary (Pebble Time 2): the rows above it, its days, Weather icons and Weekdays.
     keys[DAILY_KEYS.place + i] = s.daily ? String(dailyPlace(s) - 1) : 'none';
     if (s.daily) {
@@ -1390,6 +1414,7 @@ var VIEW_CYCLE = {
   SIZE_CODE: SIZE_CODE, TOP_SIZE_NAME: TOP_SIZE_NAME, BODY_SIZE_NAME: BODY_SIZE_NAME,
   GRAPH_STYLE_CODE: GRAPH_STYLE_CODE, GRAPH_STYLES: GRAPH_STYLES, GRAPH_TEMPLATES: GRAPH_TEMPLATES,
   GRAPH_STYLE_SLOTS: GRAPH_STYLE_SLOTS, styleCode: styleCode,
+  GRAPH_LENGTH_KEY: GRAPH_LENGTH_KEY, GRAPH_LENGTHS: GRAPH_LENGTHS, hasForecastGraph: hasForecastGraph,
   DAILY_WIRE: DAILY_WIRE, DAILY_JOIN_NONE: DAILY_JOIN_NONE, DAILY_JOIN_OVER: DAILY_JOIN_OVER,
   DAILY_JOIN_UNDER: DAILY_JOIN_UNDER, DAILY_LOOK_DAYS: DAILY_LOOK_DAYS, DAILY_LOOK_ICONS: DAILY_LOOK_ICONS,
   DAILY_LOOK_SMALL: DAILY_LOOK_SMALL, DAILY_LOOK_STACKED: DAILY_LOOK_STACKED,

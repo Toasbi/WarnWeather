@@ -4,7 +4,7 @@
 // adds shows the Default screen's calendar, none, two or three rows), which of them a watch's
 // screens already hold, where one goes in, what the step calls each screen, and the layout a
 // Default screen reads as. The DOM half (the pictures, the flick, the second forecast screen's
-// graph, the writes through screens-page.js) is wizard.js'.
+// length, the writes through screens-page.js) is wizard.js'.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings-page
 // webview (scripts/build-config-page.js' APP_FILES, after screens.js and screen-presets.js, which it
@@ -20,8 +20,9 @@
     var NEAREST_LAYOUT = { compactDense: 'compactCal', weatherOnly: 'noCal' };
 
     // The flick screens setup offers, in the order they go in: the second forecast screen (Pebble
-    // Time 2: a second graph over the other length than the Default's, the owner's asks, 2026-11-09
-    // and 2026-11-15; its graph is wizard.js'), the Health screen, then the Rain radar screen
+    // Time 2: the Default's graph over the other length, the owner's asks, 2026-11-09 and
+    // 2026-11-15, the length its own: docs/adr/0016; wizard.js sets both), the Health screen, then
+    // the Rain radar screen
     // (today's Flick 1 and Flick 2): Add a screen's screens (screen-presets.js listOf). `env` names
     // the watch's fact each needs, `graph` the graph it shows. Each is named after its template as
     // it goes in, the second forecast after its length (forecastName); `name` is what a screen of
@@ -86,9 +87,10 @@
 
     /**
      * The template a screen is, its calendar aside (screen-presets.js graphOf): the Health and
-     * Rain radar screens by their rows, the second forecast screen by its rows and a graph other
-     * than the first (a forecast screen on the first graph is the user's own). Null for a screen
-     * of the user's own.
+     * Rain radar screens by their rows, the second forecast screen by its rows and a Forecast
+     * length of its own (docs/adr/0016) or a graph other than the first (setup made one before the
+     * length was the screen's). A forecast screen on the first graph at the length it stores is
+     * the user's own. Null for a screen of the user's own.
      * @param {Array<Object>} list A screen.
      * @returns {?Object}
      */
@@ -96,7 +98,7 @@
         var graph = PRESETS.graphOf(list);
         if (graph === 'fc') {
             var fc = list[M.idxOf(list, 'fc')];
-            return fc && fc.style && fc.style !== '1' ? byId('forecast2') : null;
+            return fc && (fc.len || (fc.style && fc.style !== '1')) ? byId('forecast2') : null;
         }
         for (var i = 0; i < TEMPLATES.length; i += 1) {
             if (graph && TEMPLATES[i].graph === graph) { return TEMPLATES[i]; }

@@ -746,7 +746,8 @@
      * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons and
      *     weekdays).
      * @param {Object} S Settings. @param {Object} env Platform env.
-     * @param {Object} graphS The settings the view's forecast graph draws (its graph style's).
+     * @param {Object} graphS The settings the view's forecast graph draws (its graph style's at the
+     *     screen's Forecast length: graph-styles-page.js screenSettings, docs/adr/0016).
      * @param {Date} now Today.
      * @returns {?{join: number, look: number, graphDays: number, bold: boolean, shown: !Array}}
      *     null for a view without it

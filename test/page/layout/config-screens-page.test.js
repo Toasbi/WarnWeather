@@ -486,7 +486,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s chip takes the Calendar\'s
   assert.ok(body.indexOf(hint) > body.indexOf('data-k="daily"'), 'under its chip');
   page.tapEditor({ se: 'add', k: 'daily' });
   body = editorOf(page).body;
-  assert.deepEqual(editorRows(body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary', 'Forecast graph · Fill'],
+  assert.deepEqual(editorRows(body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary', 'Forecast graph · 66 h · Fill'],
     'the Calendar made room, for 5 days');
   assert.deepEqual([page.S.viewTop0].concat(dailyKeys(page)), ['none', '2', '5', true, true]);
   assert.equal(body.indexOf(hint), -1, 'no Calendar, nothing more to say');
@@ -498,7 +498,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s chip takes the Calendar\'s
   assert.ok(editorOf(page).body.indexOf(hint) !== -1);
   page.tapEditor({ se: 'add', k: 'daily' });
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar', 'Daily summary',
-    'Forecast graph · Fill']);
+    'Forecast graph · 66 h · Fill']);
   assert.deepEqual([page.S.viewTop0].concat(dailyKeys(page)), ['none', '3', '3', true, true]);
   // Where even 3 days don't fit without the Calendar, no chip: no screen that fits is like that,
   // only one too tall already (3 calendar rows, two bars and a 4-row graph).
@@ -508,7 +508,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s chip takes the Calendar\'s
   page.tapAction('openScreen', 0);
   body = editorOf(page).body;
   assert.deepEqual(editorRows(body), ['Watch bar', 'Calendar · 3 rows', 'Clock', 'Forecast bar', 'Radar bar',
-    'Forecast graph · 4 rows']);
+    'Forecast graph · 66 h · 4 rows']);
   assert.equal(editorAddChips(body).indexOf('Daily summary'), -1);
   assert.equal(body.indexOf(hint), -1);
 });
@@ -521,7 +521,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s row, its Edit, its ≡ any
   // Its chip puts it right over the bottom graph, a row of its own: its ≡, its name, its Edit
   // (its days are its editor's now) and its ✕.
   let ed = editorOf(page);
-  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary', 'Forecast graph · Fill']);
+  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary', 'Forecast graph · 66 h · Fill']);
   assert.deepEqual(dailyKeys(page), ['2', '5', true, true], 'the 2 rows above it, the Watch bar aside');
   const row = editorRow(ed.body, 3);
   assert.ok(row.indexOf('<div class="se-mid"><span class="se-name">Daily summary</span><span class="se-ctl">'
@@ -539,10 +539,10 @@ test('the editor on a Pebble Time 2: Daily summary\'s row, its Edit, its ≡ any
   // Its ≡ takes it anywhere under the Watch bar: between the clock and the Forecast bar, over
   // the clock, under the graph.
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary',
-    'Forecast graph · Fill'], 'a bar goes over the bottom graph and Daily summary right over it');
+    'Forecast graph · 66 h · Fill'], 'a bar goes over the bottom graph and Daily summary right over it');
   page.docDispatch('keydown', { key: 'ArrowUp', target: grip(3), preventDefault() {} });
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Daily summary', 'Forecast bar',
-    'Forecast graph · Fill']);
+    'Forecast graph · 66 h · Fill']);
   assert.equal(page.S.viewDaily0, '1');
   page.docDispatch('keydown', { key: 'ArrowUp', target: grip(2), preventDefault() {} });
   assert.deepEqual(editorRows(editorOf(page).body).slice(0, 3), ['Watch bar', 'Daily summary', 'Clock']);
@@ -552,7 +552,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s row, its Edit, its ≡ any
   for (let j = 1; j < 4; j++) {
     page.docDispatch('keydown', { key: 'ArrowDown', target: grip(j), preventDefault() {} });
   }
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Forecast graph · Fill',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Forecast graph · 66 h · Fill',
     'Daily summary']);
   assert.deepEqual(dailyKeys(page), ['3', '3', true, true], 'under the graph, its days along');
   assert.equal(cardRows(page.scroll.innerHTML)[0][1], 'Clock · Forecast bar · Forecast graph · Daily summary');
@@ -620,7 +620,7 @@ test('Daily summary\'s Edit opens its editor over the editor: its screen\'s pict
   page.doneDialog();
   assert.deepEqual(dailyKeys(page), ['2', '5', true, false]);
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary',
-    'Forecast graph · Fill']);
+    'Forecast graph · 66 h · Fill']);
   // Opened again, it reads the screen's row.
   page.tapEditor({ se: 'editdaily', j: 3 });
   dlg = page.modal.innerHTML;
@@ -641,7 +641,7 @@ test('Daily summary\'s editor greys out what the watch has no room for, each say
   // 3 days without their weekdays fit beside the calendar: its chip is back.
   page.tapEditor({ se: 'add', k: 'cal' });
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
-    'Daily summary', 'Forecast graph · Fill']);
+    'Daily summary', 'Forecast graph · 66 h · Fill']);
   page.tapEditor({ se: 'editdaily', j: 4 });
   page.openModalSelect('dailyEditDays');
   assert.deepEqual(sheetOptions(page), ['5 days (off: Too tall for the watch)', '3 days ✓']);
@@ -667,7 +667,7 @@ test('Daily summary\'s editor on a screen too tall already: the screen editor\'s
     'emery');
   page.tapAction('openScreen', 0);
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
-    'Daily summary', 'Forecast graph · Fill']);
+    'Daily summary', 'Forecast graph · 66 h · Fill']);
   page.tapEditor({ se: 'editdaily', j: 4 });
   assert.ok(page.modal.innerHTML.indexOf(ui.note(SP.TOO_TALL)) > page.modal.innerHTML.indexOf('ds-pin'));
   // What makes it shorter is never greyed out, though the screen stays too tall: it is how to
@@ -690,12 +690,94 @@ test('the editor with Bold values: at 5 days the numbers stay regular, so 5 days
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary',
-    'Forecast graph · Fill']);
+    'Forecast graph · 66 h · Fill']);
   assert.deepEqual(dailyKeys(page), ['2', '5', true, true]);
   page.tapEditor({ se: 'editdaily', j: 3 });
   page.openModalSelect('dailyEditDays');
   assert.deepEqual(sheetOptions(page), ['5 days ✓', '3 days']);
   page.doneDialog();
+});
+
+test('the editor on a Pebble Time 2: the forecast graph\'s Forecast length, before its size, a pick the screen\'s own at once (docs/adr/0016)', () => {
+  const page = bootGeneratedPage(THREE, 'emery');
+  page.tapAction('openScreen', 0);
+  // No length of its own yet (stored before the length was the screen's): it draws the one its
+  // graph stores, the long span, 66 hours with DWD's full feed.
+  assert.equal(page.S.viewLength0, undefined, 'premise: none of its own');
+  const row = editorRow(editorOf(page).body, 4);
+  assert.ok(row.indexOf('<span class="se-ctl">' + ui.dropdown('66 h', { 'data-se': 'len', 'data-j': 4, 'aria-haspopup': 'dialog',
+    'aria-label': 'Forecast length: 66 h' }) + ui.dropdown('Fill', { 'data-se': 'size', 'data-j': 4, 'aria-haspopup': 'dialog',
+    'aria-label': 'Size: Fill' })) !== -1, row);
+  // Its picker over the editor, titled by what it sets, each length saying what it shows.
+  page.tapEditor({ se: 'len', j: 4 });
+  assert.ok(page.editor(), 'the editor stays under the picker');
+  assert.equal(sheetTitle(page, 'screenRowSize'), 'Forecast length');
+  const desc = (v) => require('../../../src/pkjs/config-ui/lib/html.js').esc(SP.LENGTH_DESC[v]);
+  assert.deepEqual(sheetOptions(page), ['12 h (The next 12 hours, in wider columns.)', '24 h (The next 24 hours.)',
+    '66 h ✓ (' + desc('48') + ')', '3 days (' + desc('72') + ')', '5 days (' + desc('120') + ')'],
+    'a length changes no height, so none is greyed out');
+  // The length it draws already is no pick: nothing is stored.
+  page.pickOption('screenRowSize', '48');
+  assert.equal(page.S.viewLength0, undefined);
+  assert.equal(page.S.layoutPreset !== 'custom', true, 'not even an edit');
+  page.tapEditor({ se: 'len', j: 4 });
+  page.pickOption('screenRowSize', '120');
+  assert.equal(page.S.viewLength0, '120', 'the screen\'s own from then on');
+  assert.equal(page.S.forecastHours, '48', 'its graph keeps the length it stores');
+  assert.equal(editorRows(editorOf(page).body)[4], 'Forecast graph · 5 days · Fill', 'the editor repaints as the picker closes');
+  // The size picker still sets the size alone.
+  page.tapEditor({ se: 'size', j: 4 });
+  assert.equal(sheetTitle(page, 'screenRowSize'), 'Forecast graph size');
+  page.pickOption('screenRowSize', '3');
+  assert.equal(editorRows(editorOf(page).body)[4], 'Forecast graph · 5 days · 3 rows');
+  assert.equal(page.S.viewLength0, '120', 'the size leaves the length');
+  // Every other watch keeps 24 hours: no length to pick.
+  const basalt = bootGeneratedPage(THREE);
+  basalt.tapAction('openScreen', 0);
+  assert.equal(editorOf(basalt).body.indexOf('data-se="len"'), -1);
+});
+
+test('the editor on a Pebble Time 2: on a screen too tall already every Forecast length can be picked, none making it taller', () => {
+  // 3 calendar rows, two bars and a 4-row graph: too tall for the watch (docs/adr/0015).
+  const tall = { provider: 'dwd', layoutPreset: 'custom', radarMode: 'graph', healthMode: 'off', viewCount: '1',
+    viewTop0: 'cal3', viewBody0: 'forecast', viewBodySize0: '4', viewUpper0: 'weather', viewLower0: 'radar',
+    viewStyle0: '1', viewOrder0: 'TCAB' };
+  const page = bootGeneratedPage(tall, 'emery');
+  page.tapAction('openScreen', 0);
+  assert.ok(editorOf(page).body.indexOf('Too tall for the watch. Remove a row or make a graph smaller.') !== -1,
+    'premise: the screen is too tall');
+  const rows = editorRows(editorOf(page).body), j = rows.findIndex((r) => /^Forecast graph/.test(r));
+  // A size that keeps it too tall is greyed out, as before.
+  page.tapEditor({ se: 'size', j: j });
+  assert.ok(sheetOptions(page).some((o) => /Too tall for the watch/.test(o)), 'the size picker greys');
+  page.pickOption('screenRowSize', '4');
+  // A length never does: none is greyed, and a pick is taken.
+  page.tapEditor({ se: 'len', j: j });
+  assert.deepEqual(sheetOptions(page).filter((o) => /\(off: /.test(o)), [], 'no length greyed out');
+  page.pickOption('screenRowSize', '120');
+  assert.equal(page.S.viewLength0, '120');
+});
+
+test('the editor on a Pebble Time 2: the forecast graph\'s Edit opens its graph at the screen\'s length, which the graph never stores', () => {
+  const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
+  const GSP = require('../../../src/pkjs/page/forecast-graphs/graph-styles-page.js');
+  // Long stores the long span; the screen draws it at 5 days, a length of its own.
+  const two = { provider: 'dwd', layoutPreset: 'custom', radarMode: 'off', healthMode: 'off', forecastHours: '24',
+    viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1', viewTop1: 'none', viewBody1: 'forecast',
+    viewStyle1: '2', viewLength1: '120',
+    graphStyles: GS.withName({ graphStyles: GS.withStyle({}, 1, { forecastHours: '48' }) }, 1, 'Long') };
+  const e = bootGeneratedPage(two, 'emery');
+  e.tapAction('openScreen', 1);
+  const j = M.idxOf(M.screensOf(e.S, platform.computeEnv({ platform: 'emery' }))[1], 'fc');
+  assert.equal(editorRows(editorOf(e).body)[j], 'Long · 5 days · Fill');
+  e.tapEditor({ se: 'editgraph', j: j });
+  assert.ok(e.modal.innerHTML.indexOf('id="esheet-ttl-graph">Long</span>') !== -1, 'Long\'s dialog');
+  assert.deepEqual([e.S[GSP.AT], e.S.forecastHours], ['120', '120'], 'every row of it reads the screen\'s 5 days');
+  e.doneDialog();
+  assert.equal(GS.settingsFor(e.S, 1).forecastHours, '48', 'Long keeps the length it stores');
+  assert.equal(e.S.forecastHours, '24', 'the first graph back in the flat keys, its own length');
+  assert.equal(e.S.viewLength1, '120');
+  assert.equal(editorRows(editorOf(e).body)[j], 'Long · 5 days · Fill');
 });
 
 test('the editor elsewhere offers no Daily summary', () => {

@@ -2,17 +2,20 @@
 // styles (Pebble Time 2, src/pkjs/forecast-graphs/domain/graph-styles.js) on the wire: each shown style's record on
 // the Clay message, and the settings the weather bake reads, the shown styles' union.
 //
-// THE RECORDS (buildStyleTuples, CLAY_GRAPH_STYLE_1..3_UINT8, the watch's three slots). While
-// a screen shows a style other than the first, or a shown style draws grid lines (ADR 0013,
-// graph-styles.js recordsSent: they ride the record alone), every shown style rides one
-// packed tuple, its record, in the slot its screens' view words name (graph-styles.js
-// slotsFor: a style 1 to 3 in its own, a style 4 to 6 in a slot no shown style needs): the
-// look the other Clay tuples carry for the first style, built by the same packers on the
-// style's settings (graph-wire.js), plus its hours and the row each of its lines reads. A slot
-// no shown style takes gets an empty tuple, which clears it on the watch; with only the first
-// style shown and no grid lines all three are empty, and the watch draws the flat tuples' look
-// on every screen, as before graph styles. Known emery only (env.graphStyles): an unknown
-// watch could be an aplite, whose 536 B inbox has no room for them. Layout in lockstep with
+// THE RECORDS (buildStyleTuples, CLAY_GRAPH_STYLE_1..3_UINT8, the watch's three slots). A
+// screen's graph is a style at the screen's Forecast length (graph-styles.js THE LENGTH, ADR
+// 0016), so the graphs the screens show are pairs. While a screen shows a style other than the
+// first, the first style at two lengths, or a graph that draws grid lines (ADR 0013) or the days
+// (ADR 0014) (graph-styles.js recordsRide: they ride the record alone), every graph the screens
+// show rides one packed tuple, its record, in the slot its screens' view words name
+// (graph-styles.js graphsIn: a style 1 to 3 in its own at its first length, any other pair in a
+// slot no shown graph needs): the look the other Clay tuples carry for the first style, built by
+// the same packers on the style's settings (graph-wire.js), plus its hours and the row each of
+// its lines reads. A slot no shown graph takes gets an empty tuple, which clears it on the watch;
+// with only the first style shown at one length and no grid lines all three are empty, and the
+// watch draws the flat tuples' look on every screen, as before graph styles. Known emery only
+// (env.graphStyles): an unknown watch could be an aplite, whose 536 B inbox has no room for
+// them. Layout in lockstep with
 // src/c/appendix/graph_style.h, pinned by test/forecast-graphs/domain/graph-style-wire.test.js and test/c/graph_style_test.c:
 //   [0]      hours: the hours the style draws (forecast-span.js hours), or 72 / 120 for a days
 //            graph, which draws the days series (forecast-span.js recordHours, ADR 0014)
@@ -40,11 +43,12 @@
 // another, keeps both rows: forecast-series.js buildForecastSeries), whose lines' Show is
 // Alert for a metric some row draws Show: Alert (the band it is scaled over: line-alert.js
 // alertBands, where wind and gusts share one while both have such a row), whose rain bars are
-// on while any shown style draws them, and whose length is the longest shown style's
-// (hoursSent). Everything that reads the bake's settings
-// reads that copy: applyForecastSeries, the fetch options and the render signature, so a
-// change to another style's metric, line or length re-fetches as one to the first style's
-// does. Without records it is the settings themselves.
+// on while any shown style draws them, and whose length is the longest hourly graph's the
+// screens show (hoursSent). Everything that reads the bake's settings reads that copy:
+// applyForecastSeries, the fetch options and the render signature, so a change to another
+// style's metric or line, or to a screen's length, re-fetches as one to the first style's does.
+// Without a union it is the settings themselves, at the longest length the screens draw the first
+// style at where that is not the one it stores (a screen's own length: graph-styles.js lengthOf).
 var graphStyles = require('./graph-styles.js');
 var graphWire = require('./graph-wire.js');
 var forecastSpan = require('../../weather/domain/forecast-span.js');
@@ -102,10 +106,30 @@ function nightShading(Sk) {
 }
 
 /**
- * The settings the weather bake reads (see THE BAKE above): the settings themselves while no
- * record rides, else a copy with the union's rows in the four lines and the spare line
- * (graphStyleSlots), the rain bars on while a shown style draws them, and the longest shown
- * style's length.
+ * The graph the bake's length and High and low come from (THE BAKE): of the graphs the screens
+ * show (graph-styles.js graphsShown), the hourly one with the most hours (forecast-span.js hours),
+ * the first of those; a days graph counts as no hourly length (ADR 0014). Null while the screens
+ * show no hourly graph.
+ * @param {Object} settings Clay settings.
+ * @param {Object} env config-ui computeEnv() result.
+ * @returns {?Object} the graph's settings (graph-styles.js pairSettings)
+ */
+function longestHourly(settings, env) {
+    var most = -1, out = null;
+    graphStyles.graphsShown(settings, env).forEach(function (g) {
+        var Sk = graphStyles.pairSettings(settings, g);
+        if (forecastSpan.storedDays(Sk, env)) { return; }
+        var h = forecastSpan.hours(Sk, env);
+        if (h > most) { most = h; out = Sk; }
+    });
+    return out;
+}
+
+/**
+ * The settings the weather bake reads (see THE BAKE above): without a union the settings
+ * themselves, at the length the screens draw the first style at (soloLength); else a copy with
+ * the union's rows in the four lines and the spare line (graphStyleSlots), the rain bars on while
+ * a shown style draws them, and the longest hourly graph's length.
  * @param {Object} settings Clay settings.
  * @param {?Object} watchInfo Pebble.getActiveWatchInfo() result, or null.
  * @returns {Object}
@@ -113,7 +137,7 @@ function nightShading(Sk) {
 function weatherSettings(settings, watchInfo) {
     var env = platforms.computeEnv(watchInfo);
     var u = settings ? unionOf(settings, env) : null;
-    if (!u) { return settings; }
+    if (!u) { return settings ? soloLength(settings, env) : settings; }
     var out = Object.assign({}, settings);
     lineStyle.FORECAST_LINES.forEach(function (line, t) {
         var row = u.rows[t];
@@ -132,28 +156,38 @@ function weatherSettings(settings, watchInfo) {
         out[lineAlert.settingKey(metric)] = alert ? lineAlert.SHOW_ALERT : lineAlert.SHOW_ALL;
     });
     out.barSource = 'off';
-    // A days graph (ADR 0014) draws the days series, not the hourly one: it counts as no hourly
-    // length, so the hours sent are the longest hourly style's, else today's 24 h.
-    var most = -1;
-    out.forecastHours = String(forecastSpan.DAY_HOURS);
-    out[forecastAxis.KEYS.numbers] = forecastAxis.AXIS;
     u.styles.forEach(function (k) {
-        var Sk = graphStyles.settingsFor(settings, k);
-        if (Sk.barSource === 'rain') { out.barSource = 'rain'; }
-        if (forecastSpan.storedDays(Sk, env)) { return; }
-        var h = forecastSpan.hours(Sk, env);
-        if (h > most) {
-            most = h;
-            out.forecastHours = Sk.forecastHours;
-            out[forecastAxis.KEYS.numbers] = Sk[forecastAxis.KEYS.numbers];
-        }
+        if (graphStyles.settingsFor(settings, k).barSource === 'rain') { out.barSource = 'rain'; }
     });
+    // A days graph (ADR 0014) draws the days series, not the hourly one: it counts as no hourly
+    // length, so the hours sent are the longest hourly graph's, else today's 24 h.
+    var longest = longestHourly(settings, env);
+    out.forecastHours = longest ? longest.forecastHours : String(forecastSpan.DAY_HOURS);
+    out[forecastAxis.KEYS.numbers] = longest ? longest[forecastAxis.KEYS.numbers] : forecastAxis.AXIS;
     return out;
 }
 
 /**
- * The hours the phone fetches and sends this watch: the longest shown style's while records
- * ride, else the first style's (forecast-span.js hours, which the watch caps per screen).
+ * The bake's settings without a union (THE BAKE): the first style's own, at the length the
+ * screens draw it: the longest hourly one's, else the first days graph's (graph-styles.js
+ * graphsShown). The settings themselves while that is the length they store, as for every
+ * screen without a length of its own, and while no screen shows the forecast.
+ * @param {Object} settings Clay settings.
+ * @param {Object} env config-ui computeEnv() result.
+ * @returns {Object}
+ */
+function soloLength(settings, env) {
+    if (!env.graphStyles) { return settings; }
+    var graphs = graphStyles.graphsShown(settings, env);
+    if (!graphs.length) { return settings; }
+    var longest = longestHourly(settings, env);
+    return graphStyles.atLength(settings, longest ? graphStyles.storedLength(longest) : graphs[0].length);
+}
+
+/**
+ * The hours the phone fetches and sends this watch: the longest hourly graph's the screens show
+ * (forecast-span.js hours, which the watch caps per screen), the stored first style's while no
+ * screen shows the forecast.
  * @param {Object} settings Clay settings.
  * @param {?Object} watchInfo Pebble.getActiveWatchInfo() result, or null.
  * @returns {number} 14, 24, 26 or 68 (a days graph counts as no hourly length)
@@ -163,16 +197,19 @@ function hoursSent(settings, watchInfo) {
 }
 
 /**
- * One style's record (layout above).
+ * One graph's record (layout above): style k's, at a screen's Forecast length.
  * @param {Object} settings Clay settings.
  * @param {number} k The style index.
  * @param {{rows: Array<?Object>, maps: Object<string, number[]>}} u The union (unionOf).
  * @param {?Object} watchInfo Pebble.getActiveWatchInfo() result, or null.
+ * @param {string} [len] The Forecast length (graph-styles.js LENGTHS); the one the style stores
+ *   without.
  * @returns {number[]} 27 bytes plus 3 per palette stop
  */
-function packRecord(settings, k, u, watchInfo) {
+function packRecord(settings, k, u, watchInfo, len) {
     var env = platforms.computeEnv(watchInfo);
     var Sk = graphStyles.settingsFor(settings, k);
+    if (len) { Sk = graphStyles.atLength(Sk, len); }
     var scale = 0;
     if (forecastAxis.bakesScale(settings, env)) {
         u.rows.forEach(function (row, t) {
@@ -198,7 +235,7 @@ function packRecord(settings, k, u, watchInfo) {
 
 /**
  * The three record tuples for one watch (see THE RECORDS above): {} for a watch without
- * graph styles, else the record of each style whose record rides in its slot and an empty
+ * graph styles, else the record of each graph whose record rides in its slot and an empty
  * tuple in the rest.
  * @param {Object} settings Clay settings.
  * @param {?Object} watchInfo Pebble.getActiveWatchInfo() result, or null.
@@ -207,14 +244,13 @@ function packRecord(settings, k, u, watchInfo) {
 function buildStyleTuples(settings, watchInfo) {
     var env = platforms.computeEnv(watchInfo);
     if (!env.graphStyles) { return {}; }
-    var styles = graphStyles.recordsSent(settings, env);
-    var u = styles.length ? recordUnion(settings, env, styles) : null;
+    var graphs = graphStyles.graphsSent(settings, env);
+    var u = graphs.length ? recordUnion(settings, env, graphStyles.recordsSent(settings, env)) : null;
     var out = {};
     KEYS.forEach(function (key) { out[key] = []; });
     if (u) {
-        var slots = graphStyles.slotsFor(u.styles);
-        u.styles.forEach(function (k) {
-            if (slots[k] !== undefined) { out[KEYS[slots[k]]] = packRecord(settings, k, u, watchInfo); }
+        graphs.forEach(function (g) {
+            if (g.slot >= 0) { out[KEYS[g.slot]] = packRecord(settings, g.style, u, watchInfo, g.length); }
         });
     }
     return out;
