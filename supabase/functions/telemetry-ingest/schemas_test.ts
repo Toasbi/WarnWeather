@@ -216,6 +216,20 @@ Deno.test("Daily summary's screens are accepted and kept", () => {
   }
 });
 
+// Each screen's Forecast length (docs/adr/0016), the option its forecast graph draws: 12, 24, 48 (the
+// long span), 72 or 120, 0 for a screen without the forecast graph. The graph's own length, which
+// the apps before it send, is kept as it comes.
+Deno.test("each screen's Forecast length is accepted and kept, and so are the graph lengths older apps send", () => {
+  const screens = { graphLength0: 24, graphLength1: 120, graphLength2: 0 };
+  assertEquals(storedSettings(screens), screens);
+  assertEquals(storedSettings({ graphLength0: 168 }), { graphLength0: 168 }, "a later length");
+  const older = { forecastHours: 48, graphStyleCount: 2, graphStyle2Hours: 24 };
+  assertEquals(storedSettings(older), older);
+  for (const settings of [{ graphLength0: -1 }, { graphLength1: 2.5 }, { graphLength2: "24" }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // The settings this schema dropped (each read the same on every 2.6 watch, and provider
 // repeats the event's own) are still sent by the apps in the field. The strip step drops
 // them, so those apps keep posting whichever of them and this function deploys first.

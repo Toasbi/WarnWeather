@@ -3,10 +3,10 @@
 // lineStyleOptions) and the hints of every row a forecast line carries — the scale copy
 // under its metric and style pickers (forecastMetricHint, lineStyleHint), its Visible
 // values row (lineShowHint), the Wind graph scale row while a line shows Alert
-// (windScaleHint) and its Draw from row (lineFromHint) — the Forecast length row's options
-// (forecastSpanOptions: the long span named by the hours it shows, and the days graph's lengths),
-// and the Axis values card's rows (gridLinesHint, gridValuesHint, gridValuesShown, the side Auto
-// shows, and highLowOptions, High and low's options).
+// (windScaleHint) and its Draw from row (lineFromHint) — and the Axis values card's rows
+// (gridLinesHint, gridValuesHint, gridValuesShown, the side Auto shows, and highLowOptions, High
+// and low's options), each at the length the graph's dialog draws (graph-styles-page.js: the
+// screen's it was opened from, docs/adr/0016).
 //
 // It reads only the contract modules the bake reads (line-style.js, line-alert.js,
 // draw-from.js, stripe-levels.js, forecast-axis.js) and forecast-span-hours.js, nothing of
@@ -44,8 +44,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // Names as a sentence lists them (config-ui/lib/html.js, concatenated ahead of every app file).
     var andList = (typeof require !== 'undefined')
         ? require('../../config-ui/lib/html.js').andList : PConf.html.andList;
-    // The long time span's whole hours for the picked provider and layout
-    // (forecast-span-hours.js): the Forecast length row's third label.
+    // Whether the graph a dialog edits is a days graph, and the high and low it draws by
+    // (forecast-span-hours.js storedDays, axisDrawn).
     var forecastSpanHours = (typeof require !== 'undefined')
         ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
     // Graph styles (graph-styles-page.js, Pebble Time 2): the shown styles draw at most five
@@ -106,14 +106,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         }
         return metricKey ? graphStylesPage.limitOptions(out, S, env, metricKey + 'Style') : out;
     });
-
-    // The Forecast length row's options (emery only): 12 h, 24 h and the long span labelled with
-    // the whole hours the watch will show, which follow the weather provider's feed and the
-    // plot the layout leaves: where the Left axis values sit and Larger graph fonts
-    // (forecast-span-hours.js spanOptions); then the days graph's 3 days and 5 days (ADR 0014),
-    // which the engine's env brings in. The values stay '12', '24' and '48', so a relabel
-    // never touches the stored setting.
-    PConf.optionsResolvers.register('forecastSpanOptions', forecastSpanHours.spanOptions);
 
     // High and low's options: On axis, On graph and Off, and on a days graph (3 days or 5 days,
     // ADR 0014), which has no axis strip, On graph and Off alone. A stored On axis stays stored

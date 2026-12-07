@@ -92,7 +92,8 @@ One view of the flick cycle as the settings page edits it: a list of rows, top t
 (`src/pkjs/layout/domain/screens.js`), compiled to the custom layout's per-view keys. Its name belongs to the
 page (`viewName{i}`: never compiled, sent or in telemetry) and moves with the screen; '' reads
 as its place: Default, Flick 1 or Flick 2. The top screen is the Default, the one the watch
-returns to, and it always shows the clock. A screen moved there gets the clock, or stays where
+returns to, and it always shows the clock. On emery a screen sets its forecast graph's Forecast
+length (`viewLength{i}`, ADR 0016). A screen moved there gets the clock, or stays where
 it was when the clock does not fit (`src/pkjs/page/layout/screens-page.js` moveScreen).
 _Avoid_: view (the watch's word for what it draws).
 
@@ -667,11 +668,13 @@ _Avoid_: history, past weather.
 **Graph style**:
 A named set of the forecast graph's settings on emery: its four lines (metric,
 style, Draw from, Visible values), the main metric's fill, the rain bars, Day / night shading,
-Forecast length, High and low, Grid lines, Grid line values and the graph colors
+High and low, Grid lines, Grid line values and the graph colors
 (`src/pkjs/forecast-graphs/domain/graph-styles.js`
-GOVERNED). There are up to three. The first is the flat settings keys; the others live in
+GOVERNED). There are up to six. The first is the flat settings keys; the others live in
 the `graphStyles` item. Each screen's forecast graph names its style
-(`viewStyle{i}`). The settings that shape the data the phone bakes stay one setting for
+(`viewStyle{i}`) and draws it at the screen's Forecast length (`viewLength{i}`, ADR 0016); a
+style's stored length (`forecastHours`) is only what a screen without a length of its own draws.
+The settings that shape the data the phone bakes stay one setting for
 every style (SHARED). All the styles the screens show draw at most five series
 together, which is the weather message's five trend rows. A series is a metric, its
 stripe or line and its Visible values, so a wind line drawn All on one graph
@@ -685,18 +688,21 @@ of the graphs (`src/pkjs/page/forecast-graphs/graph-styles-page.js`).
 _Avoid_: graph profile; calling a look a style (a look is where a style starts).
 
 **Forecast span**:
-The forecast graph's Forecast length option. On emery it is 12 h, 24 h or the long span
-(Graphs › Forecast › Other › Forecast length; stored as '12' / '24' / '48'. '48' is the long
+The forecast graph's Forecast length option. On emery each screen sets it for its forecast graph,
+on the graph's row in the screen editor (`viewLength{i}`; a screen without one draws its graph
+style's stored `forecastHours`: `docs/adr/0016-the-forecast-length-belongs-to-the-screen.md`):
+12 h, 24 h or the long span (stored as '12' / '24' / '48'. '48' is the long
 span's token, and its label is the whole hours the watch will show for the provider's
-feed and the layout: `src/pkjs/weather/domain/forecast-span-hours.js`). Everywhere else, and on an unknown
-watch, it is 24 h (`src/pkjs/weather/domain/forecast-span.js`). The phone decides how many hours it sends
+feed and the layout: `src/pkjs/weather/domain/forecast-span-hours.js`), or 3 or 5 days (a days
+graph). Everywhere else, and on an unknown watch, it is 24 h
+(`src/pkjs/weather/domain/forecast-span.js`). The phone decides how many hours it sends
 for it: 14, 24 or 68, and 26 for 24 h when the graph has no left axis (the high/low numbers
 On graph or Off on a known emery) (`hours()`; `WeatherProvider#payloadEntries`, fewer when a
 feed is shorter). The watch fits its grid to the count it receives (`NUM_ENTRIES`,
 `src/c/appendix/forecast_span.h`: 2..14 the 12 h grid, 15..26 the 24 h grid, 27..68 the long
-one) and to its own plot width. Each graph style has its own span: the phone sends the hours
-needed by the longest style that a shown screen uses, and each screen draws its own style's
-hours of them. See `docs/adr/0004-forecast-span-is-the-data.md`.
+one) and to its own plot width. Each screen has its own span: the phone sends the hours needed
+by the longest hourly graph the screens show, and each screen draws its own length's hours of
+them, off the record of its graph at that length. See `docs/adr/0004-forecast-span-is-the-data.md`.
 _Avoid_: a watch-side forecast hours setting; calling the sent hours the span.
 
 **Visible hours**:
@@ -744,9 +750,9 @@ stays `FORECAST_AXIS.KEYS.numbers`. A days graph offers On graph and Off only.
 _Avoid_: Left axis values (the old name), axis values (that card holds the grid lines too).
 
 **Days graph**:
-A forecast graph whose Forecast length is 3 days or 5 days (stored '72' / '120', emery only):
-3-hour steps in whole-pixel columns from the plot's left edge, a weekday under each day, and the
-graph running on to the right edge into the next day. A graph style's hours byte over 68 makes it
+A screen's forecast graph at a Forecast length of 3 days or 5 days (stored '72' / '120', emery
+only): 3-hour steps in whole-pixel columns from the plot's left edge, a weekday under each day, and
+the graph running on to the right edge into the next day. A record's hours byte over 68 makes it
 one. It draws the days series, never the hourly one. Being built:
 `docs/adr/0014-the-days-graph-has-a-series-of-its-own.md`.
 _Avoid_: daily graph, long forecast (the long span is 48 h's option).

@@ -49,9 +49,9 @@
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated
 // <script> in the settings-page webview (scripts/build-config-page.js' APP_FILES, after
-// forecast-axis.js, which it reads at load, and ahead of forecast-hints.js,
-// whose forecastSpanOptions resolver reads window.ForecastSpanHours, and preview-axis.js, which
-// binds it at load), which has no require().
+// forecast-axis.js, which it reads at load, and ahead of forecast-hints.js, graph-styles-page.js
+// and screens-page.js, whose Forecast length labels read window.ForecastSpanHours, and
+// preview-axis.js, which binds it at load), which has no require().
 (function () {
     var forecastAxis = (typeof require !== 'undefined')
         ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;

@@ -29,8 +29,9 @@
 //
 // THE LENGTH (emery, the one watch with a Forecast length). Each look starts on a length of its
 // own (LOOKS span: Classic and Stripes 24 hours, Clean the long span, Rain 12 hours, Days 5 days), which the step's
-// Forecast length picker then changes (the owner's, 2026-11-07). "Your own" keeps the length it
-// was set up with. The length is no part of a look: any length reads as the look its graph is,
+// Forecast length picker then changes (the owner's, 2026-11-07). The length is the screen's, not
+// the graph's (docs/adr/0016): wizard.js writes it onto the step's screen. "Your own" keeps the
+// length it was set up with. The length is no part of a look: any length reads as the look its graph is,
 // but for a look with `short` values, which it draws on 12 and 24 hours only (overAt: Outdoor's
 // feels-like line, the owner's, 2026-11-09).
 //
@@ -196,8 +197,9 @@
     var GRID_LINES = forecastAxis.KEYS.gridLines;
     var OWN = { id: 'own', label: 'Your own' };
 
-    // Forecast length (emery only): the schema's Other row of a graph's dialog (Graphs › Forecast). Setup shows its
-    // hints, the long span's shortened to this.
+    // Forecast length (emery only): each screen's own, set in the screen editor (docs/adr/0016). Setup
+    // says its lengths in the editor's words (screens-page.js LENGTH_DESC), the long span's shortened
+    // to this.
     var SPAN_DESC = {
         '48': 'Shows as many hours as your weather service forecasts and the graph can fit, in narrow columns.'
     };

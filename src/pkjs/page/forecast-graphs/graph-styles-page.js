@@ -32,6 +32,18 @@
 // describes. A dialog whose graph is gone (its Delete) shows nothing, so the engine closes it
 // (graphShown, schema.js graphDialog's gate).
 //
+// THE LENGTH (docs/adr/0016, the owner's, 2026-12-07). A graph has no Forecast length of its own:
+// each screen draws its graph at the screen's (the screen editor's dropdown, screens-page.js). So
+// the dialog draws its graph at the length of the screen it was opened from (its row's Edit in the
+// screen editor), and at 24 hours opened from the Graphs tab, which the Your graphs card's pictures
+// and New graph's copies draw too (a template there at its own length). While the dialog is open
+// on the Pebble Time 2 the swap lays that length over the flat forecastHours (lengthIn), so its
+// preview, High and low's options, its hints and the nested dialogs' previews all read it; the
+// stored value (what a screen stored without a length of its own draws) waits in the swap, and
+// normalize puts it back, so the dialog never stores a length. The first graph's dialog swaps no
+// values but lays the length over all the same. The cards' rows say each screen's length beside
+// its name (cardLine), and Show on keeps a screen's length as its graph changes (setScreenGraph).
+//
 // THE LIMIT. The weather message carries five metric rows (graph-styles.js ROWS: one per line and
 // a spare), so the graphs the screens show draw at most five series between them (graph-styles.js
 // THE UNION), a series being a metric drawn as a line or as a stripe, with all its values or
@@ -76,9 +88,16 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // the chips, the Undo and its timer.
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
 
-    // The swap state in S: {k, held}, the style whose values sit in the flat keys and the
-    // first style's values of the governed keys. Never a schema key, so never saved.
+    // The swap state in S: {k, held, len}, the style whose values sit in the flat keys, the
+    // first style's values of the governed keys (null while the first's are there) and the length
+    // laid over the flat forecastHours (lengthIn: {at, had, v}, what it holds and what it held).
+    // Never a schema key, so never saved.
     var SWAP = '_graphStyleSwap';
+    // The Forecast length the graph's dialog draws (THE LENGTH): the screen's it was opened from,
+    // which openGraph writes as it opens it. Never a schema key, so never saved.
+    var AT = '_graphStyleAt';
+    // A graph's length off the screens (THE LENGTH): 24 hours, a graph newly put on a screen's.
+    var DAY_LENGTH = M.NEW_LENGTH;
     // The page-only items (schema.js): the card's pick and New graph's picker.
     var PICK = 'graphStylePick';
     var NEW_FROM = 'graphStyleNewFrom';
@@ -135,9 +154,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * The settings as Save stores them (the engine's normalize hook): off the swap S itself;
      * on it a copy with the first style back in the flat keys and the style on screen in
-     * graphStyles. The item keeps its stored string while the style's values are the ones it
-     * stores (a governed key it holds no value of reads as the first style's), so a style
-     * picked and left alone stores what it did.
+     * graphStyles, and the forecastHours the length laid over hid (THE LENGTH). The item keeps
+     * its stored string while the style's values are the ones it stores (a governed key it holds
+     * no value of reads as the first style's), so a style picked and left alone stores what it
+     * did.
      * @param {Object} st Settings.
      * @returns {Object}
      */
@@ -146,12 +166,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!sw) { return st; }
         var out = Object.assign({}, st);
         delete out[SWAP];
+        var base = st;
+        if (sw.len) {
+            base = Object.assign({}, st);
+            [base, out].forEach(function (o) {
+                if (sw.len.had) { o.forecastHours = sw.len.v; } else { delete o.forecastHours; }
+            });
+        }
+        if (!sw.held) { return out; }
         var stored = GS.parse(st).styles[sw.k];
         var cur = {}, same = Boolean(stored);
         GS.GOVERNED.forEach(function (key) {
-            if (has(st, key)) { cur[key] = st[key]; }
+            if (has(base, key)) { cur[key] = base[key]; }
             if (has(sw.held, key)) { out[key] = sw.held[key]; } else { delete out[key]; }
-            if (same && (stored && has(stored, key) ? stored[key] : sw.held[key]) !== st[key]) { same = false; }
+            if (same && (stored && has(stored, key) ? stored[key] : sw.held[key]) !== base[key]) { same = false; }
         });
         if (!same) { out.graphStyles = GS.withStyle(st, sw.k, cur); }
         return out;
@@ -191,6 +219,40 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
+     * Lay a Forecast length over the flat forecastHours (THE LENGTH), what it held kept in the
+     * swap state (made for the first style, which swaps no values). S must be settled, or
+     * swapped in with no length laid over yet.
+     * @param {Object} S Settings.
+     * @param {string} len A length (graph-styles.js LENGTHS).
+     * @returns {void}
+     */
+    function lengthIn(S, len) {
+        var sw = S[SWAP] || (S[SWAP] = { k: 0, held: null });
+        sw.len = { at: len, had: has(S, 'forecastHours'), v: S.forecastHours };
+        S.forecastHours = len;
+    }
+
+    /**
+     * The length laid over the flat forecastHours now: '' for none.
+     * @param {?Object} S Settings.
+     * @returns {string}
+     */
+    function lengthShown(S) {
+        return (S && S[SWAP] && S[SWAP].len) ? S[SWAP].len.at : '';
+    }
+
+    /**
+     * The Forecast length the graph's dialog draws (THE LENGTH): the one openGraph wrote, 24
+     * hours without (opened from the Graphs tab).
+     * @param {?Object} S Settings.
+     * @returns {string}
+     */
+    function dialogLength(S) {
+        var len = String(S && S[AT]);
+        return GS.LENGTHS.indexOf(len) !== -1 ? len : DAY_LENGTH;
+    }
+
+    /**
      * The style the pick names (openGraph writes the row's number, 1 for the first): 0 for the
      * first and for no pick.
      * @param {?Object} S Settings.
@@ -214,7 +276,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The engine's render hook: while a graph's dialog is open the picked style's values in the
-     * flat keys, anywhere else the first style's.
+     * flat keys, at the dialog's length (THE LENGTH: dialogLength over forecastHours), anywhere
+     * else the first style's as stored.
      * @param {{S: Object, env: ?Object, dialog: ?string}} c The render's context (dialog: the
      *   root of the dialogs on screen).
      * @returns {void}
@@ -223,10 +286,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var S = c.S;
         UI.covered = Boolean(c.dialog);
         if (!on(c.env) && !S[SWAP]) { return; }
-        var want = (on(c.env) && c.dialog === SHEET) ? pickIndex(S) : 0;
-        if (want !== editing(S)) {
+        var open = on(c.env) && c.dialog === SHEET;
+        var want = open ? pickIndex(S) : 0, len = open ? dialogLength(S) : '';
+        if (want !== editing(S) || len !== lengthShown(S)) {
             settle(S);
             if (want) { swapIn(S, want); }
+            if (len) { lengthIn(S, len); }
         }
     }
 
@@ -255,8 +320,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * The settings a screen's forecast graph draws (a screen picture: preview-watch.js
      * screenSvg): its view's graph style where the watch has styles and the style exists, as
-     * the watch draws it (graph-styles.js wireCycle), else the first style. Off the stored
-     * settings, so a picture drawn while a graph's dialog holds another style is still right.
+     * the watch draws it (graph-styles.js wireCycle), else the first style, at the screen's
+     * Forecast length there (graph-styles.js graphSettings: its own, else the style's). Off the
+     * stored settings, so a picture drawn while a graph's dialog holds another style, or lays a
+     * length over (THE LENGTH), is still right.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {?Object} spec The compiled view.
@@ -264,7 +331,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function screenSettings(S, env, spec) {
         var k = (on(env) && spec && spec.graphStyle && GS.exists(S, spec.graphStyle)) ? spec.graphStyle : 0;
-        return (k === 0 && !S[SWAP]) ? S : styleSettings(S, k);
+        var Sk = (k === 0 && !S[SWAP]) ? S : styleSettings(S, k);
+        var own = String(spec && spec.graphLength);
+        return on(env) && GS.LENGTHS.indexOf(own) !== -1 ? GS.atLength(Sk, own) : Sk;
+    }
+
+    /**
+     * The Forecast length a screen's forecast graph draws (graph-styles.js lengthOf): its block's
+     * own (screens.js len), else the one the graph it draws stores (a screen stored before the
+     * length was the screen's).
+     * @param {Object} S Settings as stored (normalize).
+     * @param {?Object} fc The screen's forecast block (screens.js).
+     * @returns {string} one of graph-styles.js LENGTHS
+     */
+    function blockLength(S, fc) {
+        return GS.lengthOf(S, { graphLength: fc && fc.len, graphStyle: Math.max(0, drawnBy(S, fc)) });
     }
 
     /**
@@ -280,17 +361,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The screens each graph shows on, by their names as the Watchface tab lists them, read off
-     * the screens once.
-     * @param {Object} S Settings.
+     * The screens each graph shows on, by their names as the Watchface tab lists them, each with
+     * the Forecast length it draws the graph at there (blockLength), read off the screens once.
+     * @param {Object} S Settings as stored.
      * @param {?Object} env Platform env.
-     * @returns {Object<number, string[]>} by style index; a graph no screen shows has none
+     * @returns {Object<number, Array<{name: string, len: string}>>} by style index; a graph no
+     *   screen shows has none
      */
     function screenNames(S, env) {
         var out = {};
         M.screensOf(S, env).forEach(function (list, i) {
-            var k = drawnBy(S, list[M.idxOf(list, 'fc')]);
-            if (k >= 0) { (out[k] = out[k] || []).push(M.nameOf(S, i)); }
+            var fc = list[M.idxOf(list, 'fc')], k = drawnBy(S, fc);
+            if (k >= 0) { (out[k] = out[k] || []).push({ name: M.nameOf(S, i), len: blockLength(S, fc) }); }
         });
         return out;
     }
@@ -305,16 +387,25 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * A graph's row line: its length and the screens it shows on (screenNames), "66 h · Flick 1",
-     * "5 days · Default", "24 h · No screen".
-     * @param {Object} Sk The graph's settings.
-     * @param {string[]} names The screens it shows on.
+     * A graph's row line: the screens it shows on (screenNames) after the Forecast length each
+     * draws it at (THE LENGTH), the screens at one length together: "66 h · Flick 1",
+     * "24 h · Default, Flick 2", "24 h · Default; 5 days · Flick 1", "No screen".
+     * @param {Object} Sk The graph's settings (the long span's label reads its plot).
+     * @param {Array<{name: string, len: string}>} where The screens it shows on.
      * @param {?Object} env Platform env (a days graph's length: forecast-span-hours.js spanLabel).
      * @returns {string}
      */
-    function cardLine(Sk, names, env) {
-        var len = spanHours.spanLabel(Sk, env);
-        return (len ? len + ' · ' : '') + (names.length ? names.join(', ') : 'No screen');
+    function cardLine(Sk, where, env) {
+        if (!where.length) { return 'No screen'; }
+        var lens = [], names = {};
+        where.forEach(function (w) {
+            if (!names[w.len]) { lens.push(w.len); names[w.len] = []; }
+            names[w.len].push(w.name);
+        });
+        return lens.map(function (len) {
+            var label = spanHours.spanLabel(GS.atLength(Sk, len), env);
+            return (label ? label + ' · ' : '') + names[len].join(', ');
+        }).join('; ');
     }
 
     /**
@@ -788,17 +879,17 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * A template's line in the pickers: its length, then what it draws, in the words the template
-     * is written in (wizard-forecast.js summary): "66 h · Rain chance as a shaded area, clouds as
-     * a stripe, solid rain bars".
+     * A template's line in the pickers: what it draws, in the words the template is written in
+     * (wizard-forecast.js summary): "Rain chance as a shaded area, clouds as a stripe, solid rain
+     * bars". No length: a graph has none of its own (THE LENGTH; its picture draws the template at
+     * its own).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {string} id A template's id.
      * @returns {string}
      */
     function templateLine(S, env, id) {
-        var looks = forecastLooks(), len = looks.spanLabel(id, env, normalize(S));
-        return (len ? len + ' · ' : '') + looks.summary(id, env);
+        return forecastLooks().summary(id, env);
     }
 
     /**
@@ -817,8 +908,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The settings a picker's option draws: a graph ('1'..'3'), a copy of one ('copy<n>'), or a
-     * template (its id).
+     * The settings a picker's option draws: a graph ('1'..'6') or a copy of one ('copy<n>') at 24
+     * hours, as the Graphs tab draws it (THE LENGTH), or a template (its id) at its own length.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {string} v The option's value.
@@ -827,9 +918,22 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function optionSettings(S, env, v) {
         var N = normalize(S), k = /^[0-9]$/.test(v) ? parseInt(v, 10) - 1
             : v.indexOf(COPY) === 0 ? parseInt(v.slice(COPY.length), 10) - 1 : -1;
-        if (k >= 0) { return GS.exists(N, k) ? GS.settingsFor(N, k) : null; }
+        if (k >= 0) { return GS.exists(N, k) ? offScreens(N, env, k) : null; }
         var values = templateValues(N, env, v);
         return values ? Object.assign({}, N, values) : null;
+    }
+
+    /**
+     * A graph as the Graphs tab draws it, off the screens (THE LENGTH): at 24 hours where the
+     * watch has a length per screen (Pebble Time 2), else as it is.
+     * @param {Object} N Settings as stored.
+     * @param {?Object} env Platform env.
+     * @param {number} k A style index.
+     * @returns {Object}
+     */
+    function offScreens(N, env, k) {
+        var Sk = GS.settingsFor(N, k);
+        return on(env) ? GS.atLength(Sk, DAY_LENGTH) : Sk;
     }
 
     /**
@@ -878,8 +982,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         });
         out.push(['Or copy one of your graphs', GROUP, { groupHeader: true, disabled: true }]);
         existing(N).forEach(function (k) {
-            var len = spanHours.spanLabel(GS.settingsFor(N, k), env);
-            out.push(['Copy of ' + GS.name(N, k), COPY + (k + 1), { desc: (len ? len + ' · ' : '') + 'Its lines and colors' }]);
+            out.push(['Copy of ' + GS.name(N, k), COPY + (k + 1), { desc: 'Its lines and colors' }]);
         });
         return out;
     }
@@ -991,10 +1094,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // ── The screens a graph shows on ────────────────────────────────────────
 
     /**
-     * Put graph k on screen i's forecast graph (the Show on card),
-     * through the screens' writer (screens-page.js writeScreen), with the swap undone first
-     * (the next render swaps the dialog's graph back in). A screen without a forecast graph is
-     * left as it is.
+     * Put graph k on screen i's forecast graph (the Show on card), at the Forecast length the
+     * screen draws (blockLength: its own from then on, THE LENGTH), through the screens' writer
+     * (screens-page.js writeScreen), with the swap undone first (the next render swaps the
+     * dialog's graph back in). A screen without a forecast graph is left as it is.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {number} i View slot.
@@ -1006,6 +1109,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var list = M.screensOf(S, env)[i] || [], j = M.idxOf(list, 'fc');
         if (j < 0) { return; }
         var next = M.copy(list);
+        next[j].len = blockLength(S, list[j]);
         if (k > 0) { next[j].style = GS.codeOf(k); } else { delete next[j].style; }
         screensPage().writeScreen(S, i, next, env);
     }
@@ -1063,8 +1167,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * The Your graphs card's rows, worked out once per render: a row per graph on a watch with
      * graph styles, else the one graph with no screens line. Each has the settings it draws (its
-     * picture), its name, its length and the screens it shows on (cardLine), the metrics it draws
-     * and the room it has left (roomText; THE LIMIT read once for all of them).
+     * picture, at 24 hours: offScreens), its name, the screens it shows on with their lengths
+     * (cardLine), the metrics it draws and the room it has left (roomText; THE LIMIT read once for
+     * all of them).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {{N: Object, solo: boolean, rows: Array<{k: number, Sk: Object, name: string,
@@ -1077,7 +1182,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             N: N,
             solo: solo,
             rows: (solo ? [0] : existing(N)).map(function (k) {
-                var Sk = GS.settingsFor(N, k), series = seriesIn([Sk], env);
+                var Sk = offScreens(N, env, k), series = seriesIn([Sk], env);
                 return { k: k, Sk: Sk, name: graphName(N, env, k), where: solo ? '' : cardLine(Sk, names[k] || [], env),
                     metrics: series.length ? series.map(seriesName).join(', ') : 'No metrics',
                     room: roomText(series.length, shown.indexOf(k) !== -1, used, env) };
@@ -1243,17 +1348,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Open graph k's dialog: it is picked (the dialog's render swaps it in), then the dialog
      * opens over the pane, its title a name field when asked (a new graph), its kicker the card's
-     * title; closed, it hands the focus back to the graph's row. Over the screen editor (its
-     * graph row's Edit) it says the screen's name instead, and the editor repaints
-     * once it closes.
+     * title, drawing the graph at 24 hours; closed, it hands the focus back to the graph's row.
+     * Over the screen editor (its graph row's Edit) it says the screen's name instead and draws
+     * the graph at the screen's Forecast length (THE LENGTH), and the editor repaints once it
+     * closes.
      * @param {Object} S Settings.
      * @param {number} k A style index.
      * @param {boolean} rename Open the title as the name field.
-     * @param {{kicker: string, onClose: Function}} [over] Opened over the screen editor.
+     * @param {{kicker: string, onClose: Function, length: string}} [over] Opened over the screen
+     *   editor, from a screen whose forecast graph draws `length`.
      * @returns {void}
      */
     function openGraph(S, k, rename, over) {
         S[PICK] = String(k + 1);
+        S[AT] = (over && over.length) || DAY_LENGTH;
         if (!(UI.ctx && UI.ctx.openDialog)) { return; }
         UI.ctx.openDialog(SHEET, over ? { rename: rename, kicker: over.kicker, onClose: over.onClose, overlay: true }
             : { rename: rename, kicker: listTitle(S, UI.ctx.ENV),
@@ -1352,6 +1460,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     var api = {
         SWAP: SWAP,
+        AT: AT,
         PICK: PICK,
         NEW_FROM: NEW_FROM,
         LIMIT: LIMIT,
@@ -1366,6 +1475,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         onRender: onRender,
         styleSettings: styleSettings,
         screenSettings: screenSettings,
+        blockLength: blockLength,
+        dialogLength: dialogLength,
+        offScreens: offScreens,
         existing: existing,
         drawnBy: drawnBy,
         onScreens: onScreens,

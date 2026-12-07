@@ -2,7 +2,7 @@
 
 The forecast graph on a Pebble Time 2 (emery) looks 12 or 24 hours ahead, or as far as the
 weather provider's hourly feed reaches, up to 68 hours (Graphs › Forecast › Other › Forecast
-length). The long option is labelled with the whole hours it shows: "58 h" at the default
+length; each screen's since ADR 0016, on its forecast graph's row in the screen editor). The long option is labelled with the whole hours it shows: "58 h" at the default
 layout. Every other watch, and an unknown one, keeps 24 hours. The left axis options can give
 the graph the whole screen.
 
@@ -135,7 +135,8 @@ of its own for the span. On emery the graph styles' records (a wire byte and per
 ### The long option names the hours it shows
 
 - The label follows the provider and the layout (`src/pkjs/weather/domain/forecast-span-hours.js`, the
-  settings page's `forecastSpanOptions` resolver). The long option names the whole hours the
+  settings page's `forecastSpanOptions` resolver; since ADR 0016 the screen editor's Forecast
+  length). The long option names the whole hours the
   watch will show for the picked provider's feed on the plot the layout leaves.
   - The feed: OpenWeatherMap 48 hours, Weather Underground 49, every other adapter the full 68.
   - The plot: On axis, the 198 px layer less the forecast's label strip and its gap. The strip
@@ -255,3 +256,14 @@ that count, as above.
 - The phone keeps up to six styles. The watch keeps three slots, the records and the 2-bit view
   code: only the shown styles are sent, three screens show three at most, and the phone puts
   each in a slot (`graph-styles.js` `slotsFor`; a shown style 1 to 3 keeps its own).
+
+## Amendment, 2026-12-07: the length is the screen's (ADR 0016)
+
+The Forecast length moved from the graph style to the screen. Each screen's forecast graph draws
+the screen's length (`viewLength<i>`), set on the graph's row in the screen editor, and a screen
+without one draws the length its style stores, as before. The Graphs › Forecast › Other row and
+its `forecastSpanOptions` resolver are gone; the screen editor names the lengths with
+`forecast-span-hours.js` `spanOptions` and `spanLabel`, as the row did. A record is a style at a
+length: one style on two screens at two lengths rides two records in two slots, each with its
+hours in byte [0] (`graph-styles.js` `graphsIn`), and the phone sends the most hours an hourly
+graph the screens show needs. Nothing on the watch changed.

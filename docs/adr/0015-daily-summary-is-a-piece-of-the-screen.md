@@ -260,3 +260,10 @@ shows Daily summary and only when its bytes change.
   (`handler.ts`), which deploys first; the ingest takes open-ended ints, so Bold values' 10000
   needed no deploy (4160 of 4608 B at the heaviest).
 - `DailyLook` is 16 bits (the Bold bit and the gap's two), on the watch and in `ViewSpec`.
+
+## Amendment, 2026-12-07: the days beside it are the screen's (ADR 0016)
+
+Whether the forecast graph beside Daily summary is a days graph of as many days follows the length
+the screen draws the graph at (ADR 0016), not the length its graph style stores: both are set in
+the screen editor now. The watch reads it as before, off the record in the screen's slot, and the
+settings page's picture of the screen reads the same (`preview-watch.js`).

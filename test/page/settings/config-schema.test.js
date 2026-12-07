@@ -131,8 +131,10 @@ const EXPECTED_KEYS = [
   'viewTopSize0','viewBodySize0','viewAlign0',
   'viewTopSize1','viewBodySize1','viewAlign1',
   'viewTopSize2','viewBodySize2','viewAlign2',
-  // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob.
+  // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob, and each
+  // screen's Forecast length (docs/adr/0016).
   'viewStyle0','viewStyle1','viewStyle2','graphStyles',
+  'viewLength0','viewLength1','viewLength2',
   // Daily summary's place, days, Weather icons and Weekdays on each screen (Pebble Time 2,
   // layout/domain/daily-summary.js).
   'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
@@ -1561,9 +1563,11 @@ test('the Forecast pane is the Your graphs card; a graph\'s cards are its dialog
     ['Lines', 'Rain bars', 'Other', 'Axis values', 'Shading and colors', '', 'Show on']);
   assert.deepEqual(dialogCard(schema, 'Rain bars').items.map((it) => it.messageKey), ['barSource', 'rainBarColor', 'rainBarFrom'],
     'only about the bars: the shading left');
+  // Other held the Forecast length alone on the Pebble Time 2: each screen's now (docs/adr/0016),
+  // so the card hides there and keeps the shading everywhere else.
   const other = dialogCard(schema, 'Other');
-  assert.equal(other.head.showWhen, undefined, 'the shading is on every watch, so the card is too');
-  assert.deepEqual(other.items.map((it) => it.messageKey), ['forecastHours'], 'Forecast length alone');
+  assert.deepEqual(other.head.showWhen, { env: 'platform', ne: 'emery' });
+  assert.deepEqual(other.items, [], 'nothing of its own: no Forecast length');
   // Axis values and Shading and colors are the Pebble Time 2's: elsewhere their subheaders hide,
   // so their rows join Other (the shading the one shown there), and Graph colors keeps its
   // untitled card, as before grid lines.
@@ -1574,58 +1578,48 @@ test('the Forecast pane is the Your graphs card; a graph\'s cards are its dialog
   assert.deepEqual(dialogCard(schema, '').head.showWhen, { env: 'platform', ne: 'emery' });
 });
 
-test('forecastHours: the Forecast length row closes the Other card, emery only', () => {
+test('forecastHours: no row of its own (docs/adr/0016); the length each graph stores, hidden, what a screen without its own draws', () => {
   const forecastSpan = require('../../../src/pkjs/weather/domain/forecast-span.js');
-  const it = byKey('forecastHours');
-  assert.equal(it.label, 'Forecast length');
-  assert.equal(it.type, 'segmented');
+  const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+  const SP = require('../../../src/pkjs/page/layout/screens-page.js');
+  const found = items.filter((i) => i.messageKey === 'forecastHours');
+  assert.equal(found.length, 1, 'one item');
+  const it = found[0];
+  assert.equal(it.type, 'hidden', 'no row: each screen sets its own length in the screen editor');
   assert.equal(it.defaultValue, '48', 'a new install looks as far ahead as the feed reaches');
-  // The options are the forecastSpanOptions resolver's (forecast-hints.js): the stored values
-  // are CHOICES whatever the settings, and the long span keeps its '48' token while its label
-  // names the whole hours the watch will show for the provider and the layout
-  // (forecast-span-hours.js, test/weather/domain/forecast-span-hours.test.js).
-  assert.equal(it.options, undefined, 'no static list: the label follows the settings');
-  assert.deepEqual(it.optionsFrom, { resolver: 'forecastSpanOptions' });
-  const resolve = global.PConf.optionsResolvers.get('forecastSpanOptions');
-  assert.equal(typeof resolve, 'function', 'forecast-hints.js registers forecastSpanOptions');
+  assert.equal(it.label, undefined);
+  const keys = schema.tabs.find((t) => t.id === 'graphs').sections.find((sec) => sec.sheetId === 'graphStyleKeys');
+  assert.ok(keys && keys.items.indexOf(it) !== -1, 'beside the graph styles\' other hidden keys');
+  assert.equal(global.PConf.optionsResolvers.get('forecastSpanOptions'), undefined, 'no row, so no options of its own');
+  // The screen editor's picker names the lengths as the row did (forecast-span-hours.js spanOptions,
+  // test/weather/domain/forecast-span-hours.test.js): the stored values are CHOICES whatever the
+  // settings, the long span keeping its '48' token while its label names the whole hours the watch
+  // will show for the provider and the layout, then a days graph's 3 days and 5 days (ADR 0014).
   const emery = platform.computeEnv({ platform: 'emery' });
-  const labels = (over) => resolve(Object.assign({}, settings.getDefaults(), over), emery, {});
-  // A days graph's 3 days and 5 days follow the hourly lengths (ADR 0014): emery is the one watch
-  // that draws one.
+  const labels = (over) => spanHours.spanOptions(Object.assign({}, settings.getDefaults(), over), emery);
   const DAYS = ['3 days', '5 days'];
-  assert.deepEqual(labels({}).map((o) => o[1]), forecastSpan.CHOICES.concat(['72', '120']),
-    'the stored values are CHOICES, then the days\' hours');
+  assert.deepEqual(labels({}).map((o) => o[1]), forecastSpan.CHOICES.concat(['72', '120']));
   assert.deepEqual(labels({}), [['12 h', '12'], ['24 h', '24'], ['40 h', '48'], ['3 days', '72'], ['5 days', '120']],
     'a fresh install: Weather Underground\'s 49 hours at a whole 5 px, the rest cut');
-  // A new install's graph draws the high and low on the graph: no left axis.
   assert.deepEqual(labels({ provider: 'openmeteo' }).map((o) => o[0]), ['12 h', '24 h', '66 h'].concat(DAYS));
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'off' }).map((o) => o[0]),
-    ['12 h', '24 h', '66 h'].concat(DAYS));
   assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
     ['12 h', '24 h', '58 h'].concat(DAYS));
   assert.deepEqual(labels({ provider: 'openweathermap', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
     ['12 h', '24 h', '44 h'].concat(DAYS));
-  // A Health screen (Status + Graph) puts the health graph in the cycle, and its step marks
-  // never widen the forecast's strip: GOTHIC_18's two-digit hi/lo label leaves 60 either way.
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis', largeGraphFont: false,
-    healthMode: 'all' }).map((o) => o[0]), ['12 h', '24 h', '60 h'].concat(DAYS));
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis', largeGraphFont: false,
-    healthMode: 'status' }).map((o) => o[0]), ['12 h', '24 h', '60 h'].concat(DAYS));
-  assert.equal(resolve(settings.getDefaults(), platform.computeEnv({ platform: 'basalt' }), {}).length, 3,
-    'no days graph off emery');
-  assert.equal(it.hintByValue['48'], 'As many hours as your weather provider\'s hourly forecast '
+  // Its words are the screen editor's, the row's before (screens-page.js LENGTH_DESC).
+  assert.deepEqual(Object.keys(SP.LENGTH_DESC), labels({}).map((o) => o[1]));
+  assert.equal(SP.LENGTH_DESC['48'], 'As many hours as your weather provider\'s hourly forecast '
     + 'covers and the graph can fit, in narrow columns. The number of hours depends on the provider and '
     + 'the graph\'s layout.');
-  assert.equal(it.hintByValue['12'], 'The next 12 hours, in wider columns.');
-  assert.equal(it.hintByValue['24'], 'The next 24 hours.');
-  assert.equal(it.hintByValue['72'], 'Today and the next 2 days, in 3-hour steps, each day named under it.');
-  assert.equal(it.hintByValue['120'], 'Today and the next 4 days, in 3-hour steps, each day named under it.');
-  assert.deepEqual(it.showWhen, { env: 'forecastSpan' });
-  assert.ok(!it.more, 'the span frames the whole graph: never behind More');
-  const visible = (p) => showWhen.isVisible(it, { env: platform.computeEnv(p ? { platform: p } : null) });
-  assert.equal(visible('emery'), true, 'shown on emery');
-  ['basalt', 'diorite', 'flint', 'aplite'].forEach((p) => assert.equal(visible(p), false, p));
-  assert.equal(visible(null), false, 'hidden without watchInfo (fail closed)');
+  assert.equal(SP.LENGTH_DESC['12'], 'The next 12 hours, in wider columns.');
+  assert.equal(SP.LENGTH_DESC['24'], 'The next 24 hours.');
+  assert.equal(SP.LENGTH_DESC['72'], 'Today and the next 2 days, in 3-hour steps, each day named under it.');
+  assert.equal(SP.LENGTH_DESC['120'], 'Today and the next 4 days, in 3-hour steps, each day named under it.');
+  // The graph dialog's intro sends the reader to the screen's row, never to a row of the dialog.
+  const lines = schema.tabs.find((t) => t.id === 'graphs').sections.find((sec) => sec.sheetId === 'graph')
+    .items.find((i) => i.type === 'subheader' && i.text === 'Lines');
+  assert.match(lines.intro, /On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days\. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row\./);
+  assert.doesNotMatch(lines.intro, /under Forecast length/);
 });
 
 // Daily summary's editor (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): a

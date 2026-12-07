@@ -7,7 +7,9 @@
 // ('fcbar', 'radarbar', 'healthbar', and on a Pebble Time 2 the bars New status bar makes, 'bar4',
 // 'bar5', 'bar6': view-cycle.js EXTRA_BARS) and the three graphs ('fc', 'radar', 'health', size
 // '2' | '3' | '4' | 'fill'; the forecast graph also names its graph style, style '2' | '3',
-// absent for the first: Pebble Time 2, graph-styles.js), and on a Pebble Time 2 Daily summary
+// absent for the first: Pebble Time 2, graph-styles.js, and its Forecast length, len '12' | '24' |
+// '48' | '72' | '120', absent where the screen has none of its own and draws its graph's:
+// docs/adr/0016), and on a Pebble Time 2 Daily summary
 // ('daily', days '3' | '5', and its Weather icons, Weekdays and Bold values, icons, wd and bold,
 // booleans: layout/domain/daily-summary.js). Its rules:
 //   - The Watch bar is always first. The Default screen keeps its Clock (the page offers no ✕
@@ -81,6 +83,10 @@
   var GRAPH_SIZES = ['2', '3', '4', 'fill'];
   // Daily summary's days, its editor's Days picker (view-cycle.js dailyLookOf: viewDailyDays<i>).
   var DAILY_DAYS = ['5', '3'];
+  // The Forecast length a forecast graph newly put on a screen comes at (docs/adr/0016): 24 hours,
+  // whatever its graph's stored length. A screen stored before the length was the screen's has
+  // none and keeps drawing its graph's (graph-styles.js lengthOf).
+  var NEW_LENGTH = '24';
 
   // The snap-back messages: why a move breaks the rules.
   var WATCH_BAR_FIRST = 'The Watch bar stays at the top.';
@@ -344,7 +350,8 @@
    * Add a kind at its natural place: the Watch bar on top; the calendar under it (2 rows); the
    * clock after the calendar, or after a graph at the top; a bar, and Daily summary (5 days, its
    * Weather icons and Weekdays on), above the bottom graph (or last); a graph at the bottom
-   * (Fill), or, when a bottom graph is there, as the upper graph under the Watch bar (3 rows).
+   * (Fill), or, when a bottom graph is there, as the upper graph under the Watch bar (3 rows). A
+   * forecast graph comes at 24 hours (NEW_LENGTH: docs/adr/0016).
    * @param {Array<Object>} list A screen (not changed).
    * @param {string} k A kind addable() offers.
    * @returns {Array<Object>} the new screen
@@ -375,12 +382,14 @@
       out.splice(bottomAt(out), 0, { k: k });
       return out;
     }
+    var g = { k: k, size: bottom(out) ? '3' : 'fill' };
+    if (k === 'fc') { g.len = NEW_LENGTH; }
     if (bottom(out)) {
-      out.splice(under, 0, { k: k, size: '3' });
+      out.splice(under, 0, g);
       return out;
     }
     // A new bottom graph goes over Daily summary standing last, which then stays under it.
-    out.splice(isDaily(out[out.length - 1]) ? out.length - 1 : out.length, 0, { k: k, size: 'fill' });
+    out.splice(isDaily(out[out.length - 1]) ? out.length - 1 : out.length, 0, g);
     return oneFill(out);
   }
 
@@ -410,11 +419,12 @@
   }
 
   /**
-   * Set a row's option: a calendar's rows, a graph's size, Daily summary's days, Weather icons,
-   * Weekdays or Bold values. Setting a graph to Fill turns a filling other into 3 rows.
+   * Set a row's option: a calendar's rows, a graph's size, the forecast graph's Forecast length,
+   * Daily summary's days, Weather icons, Weekdays or Bold values. Setting a graph to Fill turns a
+   * filling other into 3 rows.
    * @param {Array<Object>} list A screen (not changed).
    * @param {number} j The row's index.
-   * @param {string} key 'rows' | 'size' | 'days' | 'icons' | 'wd' | 'bold'
+   * @param {string} key 'rows' | 'size' | 'len' | 'days' | 'icons' | 'wd' | 'bold'
    * @param {(string|boolean)} value Its new value.
    * @returns {Array<Object>} the new screen
    */
@@ -448,7 +458,9 @@
    * bar is viewStripOff, no Clock viewClockOff (a flick only: the Default keeps its clock);
    * the last row, if a graph, the body; the calendar (its rows) or the upper graph the top;
    * the bars in list order the upper then the lower row; the order orderFor's; the forecast
-   * graph's style viewStyle ('1' without one); Daily summary's place viewDaily, how many rows
+   * graph's style viewStyle ('1' without one) and its Forecast length viewLength ('' without one
+   * of its own, or without a forecast graph: view-cycle.js GRAPH_LENGTH_KEY); Daily summary's
+   * place viewDaily, how many rows
    * under the Watch bar stand above it ('none' without it), its days viewDailyDays, and its
    * Weather icons, Weekdays and Bold values, viewDailyIcons, viewDailyWeekdays and viewDailyBold,
    * where its block has them.
@@ -464,6 +476,7 @@
     var keys = {};
     var fc = list[idxOf(list, 'fc')];
     keys['viewStyle' + i] = (fc && fc.style) || '1';
+    keys[VC.GRAPH_LENGTH_KEY + i] = (fc && fc.len) || '';
     keys['viewTop' + i] = 'none';
     keys['viewTopSize' + i] = '3';
     keys['viewBody' + i] = bot ? KINDS[bot.k].graph : 'none';
@@ -510,8 +523,9 @@
    * calendar's T A C B, every other T C A B), the Watch bar first and the body last. A size
    * code reads as its seat's size name (view-cycle.js TOP_SIZE_NAME / BODY_SIZE_NAME), the
    * forecast graph's style as its viewStyle ('2' to '6', 't1' to 't3' for a template's graph:
-   * view-cycle.js styleCode; none for the first style), Daily summary in its slot (view-cycle.js
-   * dailySeq) with its days, Weather icons, Weekdays and Bold values.
+   * view-cycle.js styleCode; none for the first style) and its own Forecast length (graphLength,
+   * none where the screen has none), Daily summary in its slot (view-cycle.js dailySeq) with its
+   * days, Weather icons, Weekdays and Bold values.
    * @param {?Object} s A compiled view (null: a screen with nothing on it).
    * @param {boolean} stripOn Whether a null view's screen keeps its Watch bar.
    * @returns {Array<Object>} the screen
@@ -544,6 +558,7 @@
     });
     var fc = out[idxOf(out, 'fc')];
     if (fc && s.graphStyle) { fc.style = VC.styleCode(s.graphStyle); }
+    if (fc && s.graphLength) { fc.len = s.graphLength; }
     return out;
   }
 
@@ -833,6 +848,7 @@
     CAL_GRAPH_BOTTOM: CAL_GRAPH_BOTTOM,
     ONE_GRAPH_BOTTOM: ONE_GRAPH_BOTTOM,
     DAILY_DAYS: DAILY_DAYS,
+    NEW_LENGTH: NEW_LENGTH,
     isDaily: isDaily,
     BAR_OF_KIND: BAR_OF_KIND,
     KIND_OF_BAR: KIND_OF_BAR,

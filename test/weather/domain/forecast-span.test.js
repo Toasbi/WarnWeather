@@ -5,7 +5,7 @@
 // only, 26 for 24 h with no left axis, 24 everywhere else and on an unknown watch), the option
 // telemetry reports, the inbox budget's span, the render signature's part, and the lockstep
 // pins: the C buffers and class bounds (src/c/appendix/forecast_span.h FORECAST_MAX_ENTRIES,
-// FORECAST_SPAN_HALF_SENT, FORECAST_SPAN_DAY_SENT) and the settings schema's options.
+// FORECAST_SPAN_HALF_SENT, FORECAST_SPAN_DAY_SENT) and the lengths a screen takes (docs/adr/0016).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -15,6 +15,7 @@ const hourlyWindow = require('../../../src/pkjs/weather/domain/hourly-window.js'
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const forecastSpanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
 
 const env = (p) => platform.computeEnv(p ? { platform: p } : null);
 const OTHERS = ['basalt', 'diorite', 'flint', 'aplite'];
@@ -137,32 +138,33 @@ test('lockstep: FORECAST_MAX_ENTRIES in forecast_span.h is MAX_FORECAST_HOURS on
   assert.match(fact, /var FORECAST_SPAN_PLATFORMS = \{ emery: true \};/);
 });
 
-test('lockstep: the schema\'s forecastHours options are CHOICES, its default the long span', () => {
+test('lockstep: the screen editor\'s Forecast lengths are CHOICES and DAYS_CHOICES, the stored one hidden at the long span', () => {
   let item = null;
   schema.tabs.forEach((t) => t.sections.forEach((s) => s.items.forEach((it) => {
     if (it.messageKey === 'forecastHours') { item = it; }
   })));
-  assert.ok(item, 'the schema has the forecastHours row');
-  // The options are forecast-span-hours.js spanOptions (the forecastSpanOptions resolver):
-  // whatever the provider and layout, the values are CHOICES; only the long span's label moves.
-  // On emery a days graph's 3 days and 5 days follow them (DAYS_CHOICES, ADR 0014).
-  assert.deepEqual(item.optionsFrom, { resolver: 'forecastSpanOptions' });
+  // The length is each screen's (docs/adr/0016): no row shows the stored one, which stays, hidden,
+  // as what a screen without a length of its own draws. A new install's is the long span (a
+  // preset's screens draw it); DAY_HOURS is what an absent value reads, the span an install from
+  // before the key keeps.
+  assert.ok(item, 'the schema keeps forecastHours');
+  assert.equal(item.type, 'hidden');
+  assert.equal(item.defaultValue, forecastSpan.CHOICES[2]);
+  assert.equal(forecastSpan.storedHours({}), forecastSpan.DAY_HOURS);
+  // The lengths a screen takes (view-cycle.js GRAPH_LENGTHS, the screen editor's picker) are the
+  // stored values: CHOICES, then on emery a days graph's 3 days and 5 days (DAYS_CHOICES, ADR 0014).
+  assert.deepEqual(VC.GRAPH_LENGTHS, forecastSpan.CHOICES.concat(forecastSpanHours.DAYS_CHOICES));
+  // Their labels are forecast-span-hours.js spanOptions: whatever the provider and layout, the
+  // values are CHOICES; only the long span's label moves.
   const EMERY = { forecastSpan: true };
   [{}, { provider: 'openweathermap' }, { provider: 'wunderground', forecastAxisNumbers: 'off' },
     { provider: 'metno', largeGraphFont: true }].forEach((s) => {
     assert.deepEqual(forecastSpanHours.spanOptions(s).map((o) => o[1]), forecastSpan.CHOICES,
       JSON.stringify(s));
-    assert.deepEqual(forecastSpanHours.spanOptions(s, EMERY).map((o) => o[1]),
-      forecastSpan.CHOICES.concat(forecastSpanHours.DAYS_CHOICES), 'emery ' + JSON.stringify(s));
+    assert.deepEqual(forecastSpanHours.spanOptions(s, EMERY).map((o) => o[1]), VC.GRAPH_LENGTHS,
+      'emery ' + JSON.stringify(s));
   });
   assert.deepEqual(forecastSpanHours.spanOptions({}, EMERY).slice(3), [['3 days', '72'], ['5 days', '120']]);
-  // A new install takes the long span, and setup starts it on Clean's, which takes it too
-  // (page/settings/wizard/wizard-forecast.js); DAY_HOURS is what an absent value reads, the span an install
-  // from before the key keeps.
-  assert.equal(item.defaultValue, forecastSpan.CHOICES[2]);
-  assert.equal(forecastSpan.storedHours({}), forecastSpan.DAY_HOURS);
-  assert.deepEqual(Object.keys(item.hintByValue).sort(),
-    forecastSpan.CHOICES.concat(forecastSpanHours.DAYS_CHOICES).sort());
 });
 
 test('a full feed at the default emery layout is labelled 58 h, its whole hours at the 3 px pitch', () => {

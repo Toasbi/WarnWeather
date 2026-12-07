@@ -105,8 +105,8 @@ var APP_FILES = [
   // preview-forecast.js and when-resolvers.js bind it while theirs run, so it precedes them —
   // test/page/settings/config-page-bundle.test.js pins the order.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/forecast-axis.js'),
-  // The long Forecast length's whole hours (window.ForecastSpanHours): that row's label,
-  // by forecast-hints.js' forecastSpanOptions resolver, and the span option the forecast
+  // The long Forecast length's whole hours (window.ForecastSpanHours): its label in the screen
+  // editor (screens-page.js) and on the Your graphs card, and the span option the forecast
   // preview's hour axis reads (preview-axis.js). It binds window.ForecastAxis while its own
   // body runs, so it follows forecast-axis.js, and forecast-hints.js and preview-axis.js bind
   // it while theirs run, so it precedes them — test/page/settings/config-page-bundle.test.js pins the order.
