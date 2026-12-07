@@ -14323,7 +14323,7 @@
               {
                 "type": "subheader",
                 "text": "Lines",
-                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to 66 hours under Forecast length. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
+                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to 66 hours, or 3 or 5 days, under Forecast length. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
               },
               {
                 "type": "sheet",
@@ -14521,7 +14521,9 @@
                 "hintByValue": {
                   "12": "The next 12 hours, in wider columns.",
                   "24": "The next 24 hours.",
-                  "48": "As many hours as your weather provider's hourly forecast covers and the graph can fit, in narrow columns. The number of hours depends on the provider and the graph's layout."
+                  "48": "As many hours as your weather provider's hourly forecast covers and the graph can fit, in narrow columns. The number of hours depends on the provider and the graph's layout.",
+                  "72": "Today and the next 2 days, in 3-hour steps, each day named under it.",
+                  "120": "Today and the next 4 days, in 3-hour steps, each day named under it."
                 },
                 "optionsFrom": {
                   "resolver": "forecastSpanOptions"
@@ -14596,19 +14598,11 @@
                 "messageKey": "forecastAxisNumbers",
                 "label": "High and low",
                 "defaultValue": "graph",
-                "options": [
-                  [
-                    "On axis",
-                    "axis"
-                  ],
-                  [
-                    "On graph",
-                    "graph"
-                  ],
-                  [
-                    "Off",
-                    "off"
-                  ]
+                "optionsFrom": {
+                  "resolver": "highLowOptions"
+                },
+                "dormantValues": [
+                  "axis"
                 ],
                 "hintByValue": {
                   "axis": "Shows the temperature's high and low on an axis at the graph's left.",

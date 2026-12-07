@@ -572,12 +572,12 @@ test('the page: New graph from a template opens the new graph\'s dialog, its nam
   assert.equal(sheet.indexOf('ssel-chk'), -1, 'nothing ticked');
   assert.deepEqual([...sheet.matchAll(/data-select-pick="([a-z0-9]+)"/g)].map((m) => m[1]),
     WF.LOOKS.map((look) => look.id).concat(['copy1', 'copy2']), 'the templates in their order, then a copy of each graph');
-  assert.match(sheet, />Classic<[\s\S]*>Clean<[\s\S]*>Stripes<[\s\S]*>Simple<[\s\S]*>Rain<[\s\S]*>Sky<[\s\S]*>Clouds<[\s\S]*>Outdoor<[\s\S]*>Sun<[\s\S]*>Comfort<[\s\S]*>Wind<[\s\S]*>Storm<[\s\S]*>Pressure<[\s\S]*>Meteogram<[\s\S]*Or copy one of your graphs[\s\S]*>Copy of Graph 1<[\s\S]*>Copy of Long</,
+  assert.match(sheet, />Classic<[\s\S]*>Clean<[\s\S]*>Stripes<[\s\S]*>Simple<[\s\S]*>Rain<[\s\S]*>Sky<[\s\S]*>Clouds<[\s\S]*>Outdoor<[\s\S]*>Sun<[\s\S]*>Comfort<[\s\S]*>Wind<[\s\S]*>Storm<[\s\S]*>Pressure<[\s\S]*>Meteogram<[\s\S]*>Days<[\s\S]*Or copy one of your graphs[\s\S]*>Copy of Graph 1<[\s\S]*>Copy of Long</,
     'by their names');
-  assert.equal((sheet.match(/class="ssel-pic"/g) || []).length, 16, 'a picture for each template and copy');
+  assert.equal((sheet.match(/class="ssel-pic"/g) || []).length, 17, 'a picture for each template and copy');
   assert.ok(sheet.indexOf('id="nh-gs-clean"') !== -1 && sheet.indexOf('id="nh-gs-copy2"') !== -1, 'tagged ids');
   // Under each template, its length and what it draws, in the words setup writes from its values.
-  assert.deepEqual([...sheet.matchAll(/<span class="ssel-opt-desc">([^<]*)<\/span>/g)].map((m) => m[1]).slice(0, 14), [
+  assert.deepEqual([...sheet.matchAll(/<span class="ssel-opt-desc">([^<]*)<\/span>/g)].map((m) => m[1]).slice(0, 15), [
     '24 h · Rain chance as a shaded area, rain bars',
     '66 h · Rain chance as a shaded area, solid rain bars',
     '24 h · Feels-like temperature as a line, clouds and rain chance as stripes, solid rain bars from the top',
@@ -591,7 +591,11 @@ test('the page: New graph from a template opens the new graph\'s dialog, its nam
     '24 h · Wind as a thick line, gusts as dots, rain bars',
     '24 h · Air pressure as a line, gusts as a thick line, rain chance as a stripe, rain bars',
     '66 h · Air pressure as a line, rain chance as a shaded area, solid rain bars',
-    '66 h · Air pressure as a line, wind as dots, clouds as a stripe, rain bars']);
+    '66 h · Air pressure as a line, wind as dots, clouds as a stripe, rain bars',
+    '5 days · Rain chance as a shaded area, rain bars, grid lines']);
+  // The Days template's picture is a days graph: each day named under its axis.
+  const daysPic = /id="nh-gs-days"[\s\S]*?<\/svg>/.exec(sheet)[0];
+  assert.match(daysPic, /<g class="days-labels"/);
   p.pickOption('graphStyleNewFrom', 'clean');
   assert.equal(p.S.graphStylePick, '3', 'the new graph takes the free slot and is picked');
   assert.equal(GS.name(GSP.normalize(p.S), 2), 'Graph 3', 'never the template\'s name');

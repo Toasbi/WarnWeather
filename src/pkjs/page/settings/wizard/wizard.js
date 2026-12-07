@@ -140,7 +140,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 var hints = FINISH.findItem(run.ctx.schema, 'forecastHours').hintByValue;
                 return Object.assign({}, hints, FORECAST.SPAN_DESC);
             },
-            selected: function () { return FORECAST.spanOf(lookSettings()); },
+            selected: function () { return FORECAST.spanOf(lookSettings(), run.env); },
             write: function (v) { writeGraph({ forecastHours: v }); },
             graph: true
         }

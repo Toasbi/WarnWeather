@@ -330,6 +330,17 @@ test('plotWidth: grid lines with their values size the strip as Larger graph fon
   assert.equal(forecastAxis.numbersLarge({ largeGraphFont: true }), true);
 });
 
+test('a days graph on emery: 3 days and 5 days after the hourly lengths, named so; off emery the 24 h default', () => {
+  const BASALT = platform.computeEnv({ platform: 'basalt' });
+  assert.deepEqual(spanHours.spanOptions({}, EMERY).map((o) => o[0]).slice(3), ['3 days', '5 days']);
+  assert.equal(spanHours.spanOptions({}, BASALT).length, 3, 'only emery draws a days graph');
+  assert.equal(spanHours.spanOptions({}).length, 3, 'without an env, the hourly lengths alone');
+  assert.equal(spanHours.spanLabel({ forecastHours: '72' }, EMERY), '3 days');
+  assert.equal(spanHours.spanLabel({ forecastHours: '120' }, EMERY), '5 days');
+  assert.equal(spanHours.spanLabel({ forecastHours: '120' }, BASALT), '24 h');
+  assert.equal(spanHours.spanLabel({ forecastHours: '12' }, EMERY), '12 h');
+});
+
 test('axisDrawn: a days graph has no axis strip, so On axis draws On graph; every other graph as stored', () => {
   const days = { forecastHours: '120', forecastAxisNumbers: 'axis', gridValues: 'auto' };
   const drawn = spanHours.axisDrawn(days, EMERY);

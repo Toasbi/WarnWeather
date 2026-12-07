@@ -4,7 +4,10 @@
 // THE STORED OPTION (CHOICES, storedHours, option): '12', '24' or '48'. One reading for the
 // hours sent, the render signature and telemetry (forecast-span.js re-exports it), the Time
 // span row's values (spanOptions) and the forecast preview's hour axis (preview-axis.js
-// axisCadence), here because the settings page cannot load forecast-span.js.
+// axisCadence), here because the settings page cannot load forecast-span.js. A days graph's
+// '72' and '120' (DAYS_CHOICES, ADR 0014) are read by storedDays, on emery only, and follow the
+// hourly options on the row as "3 days" and "5 days" (spanOptions with the watch's env); a days
+// graph draws its high and low On graph or Off (axisDrawn).
 //
 // THE LABEL: the whole hours the watch will show for the picked weather provider and the
 // graph's layout. "58 h" with a full feed at the default layout, "66 h" with the Left axis
@@ -103,6 +106,8 @@
     // 5 days, stored as their hours. Emery only: on any other watch, or an unknown one, a stored one
     // reads as the 24 h default (storedHours does not know them; storedDays reads them).
     var DAYS_CHOICES = ['72', '120'];
+    // Their labels on the Forecast length row, after the hourly lengths (spanOptions).
+    var DAYS_OPTIONS = [['3 days', DAYS_CHOICES[0]], ['5 days', DAYS_CHOICES[1]]];
     // The 24 h span: the only one off emery, and what an absent or unknown stored value reads
     // as (an install from before the key keeps it: clay-settings.js upgradeBackfill). It is
     // hourly-window.js FORECAST_HOURS, which the webview cannot read
@@ -261,25 +266,32 @@
     }
 
     /**
-     * The Forecast length row's options: 12 h, 24 h and the long span named by its whole hours.
+     * The Forecast length row's options: 12 h, 24 h and the long span named by its whole hours, and
+     * on a watch that draws days graphs (env.forecastSpan, emery) 3 days and 5 days after them.
      * @param {?Object} settings Clay settings.
+     * @param {?Object} [env] Platform env; without it, the hourly lengths alone.
      * @returns {Array.<Array.<string>>} [label, value] pairs.
      */
-    function spanOptions(settings) {
-        return [
+    function spanOptions(settings, env) {
+        var out = [
             ['12 h', CHOICES[0]],
             ['24 h', CHOICES[1]],
             [longHours(settings) + ' h', CHOICES[2]]
         ];
+        return env && env.forecastSpan ? out.concat(DAYS_OPTIONS) : out;
     }
 
     /**
-     * The stored length as the Forecast length row names it (spanOptions): "12 h", "24 h", or the
-     * long span by the hours it shows ("66 h", "40 h" with OpenWeatherMap on the same plot).
+     * The stored length as the Forecast length row names it (spanOptions): "12 h", "24 h", the
+     * long span by the hours it shows ("66 h", "40 h" with OpenWeatherMap on the same plot), or on
+     * a watch that draws days graphs "3 days" or "5 days".
      * @param {?Object} settings Clay settings.
+     * @param {?Object} [env] Platform env; without it, a days graph reads as the 24 h default.
      * @returns {string}
      */
-    function spanLabel(settings) {
+    function spanLabel(settings, env) {
+        var days = storedDays(settings, env);
+        if (days) { return DAYS_OPTIONS[DAYS_CHOICES.indexOf(String(days * 24))][0]; }
         var want = String(storedHours(settings)), opts = spanOptions(settings);
         for (var i = 0; i < opts.length; i++) {
             if (opts[i][1] === want) { return opts[i][0]; }
@@ -302,6 +314,7 @@
         PAD_FROM: PAD_FROM,
         CHOICES: CHOICES,
         DAYS_CHOICES: DAYS_CHOICES,
+        DAYS_OPTIONS: DAYS_OPTIONS,
         DAY_HOURS: DAY_HOURS,
         storedHours: storedHours,
         storedDays: storedDays,

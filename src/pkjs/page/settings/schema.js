@@ -1360,7 +1360,7 @@ var STATUS_INTRO = 'Each status bar has a left, middle, and right slot. Tap a ba
     + 'its settings.';
 // "up to 66": a full feed on the whole screen (High and low On graph or Off).
 var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to '
-    + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W)) + ' hours under Forecast length. '
+    + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W)) + ' hours, or 3 or 5 days, under Forecast length. '
     + 'Temperature is always drawn, and the metrics and rain bars you pick below are added to it.';
 var GRAPH_COLORS_INTRO = 'There is a row for each metric and one for the night shading. Each row keeps '
     + 'separate colors for the Dark and the Light theme.';
@@ -1576,7 +1576,9 @@ function graphDialog() {
             '24': 'The next 24 hours.',
             '48': 'As many hours as your weather provider\'s hourly forecast covers and the '
                 + 'graph can fit, in narrow columns. The number of hours depends on the provider '
-                + 'and the graph\'s layout.'
+                + 'and the graph\'s layout.',
+            '72': 'Today and the next 2 days, in 3-hour steps, each day named under it.',
+            '120': 'Today and the next 4 days, in 3-hour steps, each day named under it.'
         },
         optionsFrom: {resolver: 'forecastSpanOptions'},
         showWhen: FORECAST_SPAN_WHEN
@@ -1630,8 +1632,12 @@ function graphDialog() {
         // look keeps it). An existing install that lacks the key keeps its axis
         // (clay-settings.js upgradeBackfill).
         defaultValue: FORECAST_AXIS.GRAPH,
-        options: [['On axis', FORECAST_AXIS.AXIS], ['On graph', FORECAST_AXIS.GRAPH],
-            ['Off', FORECAST_AXIS.OFF]],
+        // On axis, On graph and Off; a days graph (3 days or 5 days: ADR 0014) has no axis strip,
+        // so its options are On graph and Off (forecast-hints.js highLowOptions). A stored On axis
+        // stays stored there (dormant), shows as On graph, which the watch draws for it, and
+        // comes back at an hourly length.
+        optionsFrom: {resolver: 'highLowOptions'},
+        dormantValues: [FORECAST_AXIS.AXIS],
         hintByValue: {
             axis: 'Shows the temperature\'s high and low on an axis at the graph\'s left.',
             graph: 'Shows the temperature\'s high and low on the graph, without an axis.',

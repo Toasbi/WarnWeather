@@ -792,7 +792,11 @@ test('the looks as the owner set them, pinned as written: each one\'s values, le
     // A meteogram as weather services draw one (Yr, meteoblue, Windy).
     meteogram: { span: '48', like: undefined, over: { secondaryLine: 'cloud', secondaryLineStyle: 'stripeTop',
       secondaryLineFill: true, thirdLine: 'pressure', thirdLineStyle: 'line', fourthLine: 'wind', fourthLineStyle: 'dots',
-      fifthLine: 'off', barSource: 'rain', dayNightShading: true, forecastAxisNumbers: 'graph' } }
+      fifthLine: 'off', barSource: 'rain', dayNightShading: true, forecastAxisNumbers: 'graph' } },
+    // The days graph (ADR 0014, emery only): 5 days with the grid lines on and no high and low.
+    days: { span: '120', like: undefined, over: { secondaryLine: 'precip_prob', secondaryLineStyle: 'line',
+      secondaryLineFill: true, thirdLine: 'off', fourthLine: 'off', fifthLine: 'off', barSource: 'rain',
+      dayNightShading: true, forecastAxisNumbers: 'off' } }
   };
   assert.deepEqual(FORECAST.LOOKS.map((look) => look.id), Object.keys(pinned));
   FORECAST.LOOKS.forEach((look) => {
@@ -829,7 +833,33 @@ test('the looks as the owner set them, pinned as written: each one\'s values, le
     'Wind as a thick line, gusts as dots, rain bars',
     'Air pressure as a line, gusts as a thick line, rain chance as a stripe, rain bars',
     'Air pressure as a line, rain chance as a shaded area, solid rain bars',
-    'Air pressure as a line, wind as dots, clouds as a stripe, rain bars']);
+    'Air pressure as a line, wind as dots, clouds as a stripe, rain bars',
+    'Rain chance as a shaded area, rain bars, grid lines']);
+});
+
+test('the Days template: a days graph of 5 days with grid lines, offered on emery alone, never in setup', () => {
+  const EMERY = platform.computeEnv({ platform: 'emery' });
+  const BASALT = platform.computeEnv({ platform: 'basalt' });
+  const days = FORECAST.lookOf('days');
+  assert.equal(days.label, 'Days');
+  assert.equal(days.days, true);
+  assert.ok(!days.setup, 'setup offers its three');
+  // New graph and Add a screen offer it where the watch draws a days graph (env.forecastSpan).
+  assert.deepEqual(FORECAST.templates(EMERY).map((l) => l.id), FORECAST.LOOKS.map((l) => l.id));
+  assert.deepEqual(FORECAST.templates(BASALT).map((l) => l.id), FORECAST.LOOKS.filter((l) => l.id !== 'days').map((l) => l.id));
+  assert.equal(FORECAST.templates(null).indexOf(days), -1, 'an unknown watch: none');
+  // Its values carry Grid lines on (ADR 0013, emery's), which the other looks leave as they are.
+  const values = FORECAST.valuesAt('days', {}, EMERY, {}, '120');
+  assert.equal(values.gridLines, true);
+  assert.equal(values.forecastAxisNumbers, 'off', 'High and low off');
+  assert.equal(FORECAST.valuesAt('clean', {}, EMERY, {}, '48').gridLines, undefined);
+  // Its lengths are 3 days and 5 days; every other template's the hourly ones.
+  assert.deepEqual(FORECAST.lookSpanOptions('days', EMERY, {}), [['3 days', '72'], ['5 days', '120']]);
+  assert.deepEqual(FORECAST.lookSpanOptions('clean', EMERY, {}).map((o) => o[1]), ['12', '24', '48']);
+  assert.equal(FORECAST.spanLabel('days', EMERY, {}), '5 days');
+  assert.equal(FORECAST.spanLabel('days', EMERY, {}, '72'), '3 days');
+  assert.equal(FORECAST.describe('days', EMERY),
+    'Shows the temperature, the rain chance as a shaded area, rain bars, and grid lines. The graph shows no high and low.');
 });
 
 test('only the rain chance fills its area in a look: the watch paints an area solid', () => {
@@ -870,7 +900,7 @@ test('every look has the night shading on, and the looks are the graph styles\' 
   FORECAST.LOOKS.forEach((look) => assert.equal(look.over.dayNightShading, true, look.id));
   assert.deepEqual(FORECAST.LOOKS.filter((look) => look.setup).map((look) => look.id), LOOK_IDS, 'setup\'s three');
   assert.deepEqual(FORECAST.LOOKS.map((look) => look.span),
-    ['24', '48', '24', '24', '12', '24', '48', '48', '24', '24', '24', '24', '48', '48']);
+    ['24', '48', '24', '24', '12', '24', '48', '48', '24', '24', '24', '24', '48', '48', '120']);
   assert.equal(FORECAST.FIRST_RUN, 'clean');
   const { ctx, dom } = openSetup({ saved: { dayNightShading: false } });
   walkTo(dom, 'forecastLook');
@@ -1008,6 +1038,26 @@ test('on emery Forecast length picks the hours; each look starts on its own: Cle
   assert.equal(fresh.dom.picker('forecastHours').selected, '48');
   const clean = lookOver('clean');
   Object.keys(clean).forEach((k) => assert.equal(fresh.ctx.S[k], clean[k], 'Clean\'s ' + k));
+});
+
+test('on emery a days graph keeps its days through setup: none of the hourly lengths marked, and "Your own" gone back to keeps them', () => {
+  // Setup's looks are hourly (the Days template is New graph's and Add a screen's); a days graph
+  // set up on the Graphs tab is "Your own", and setup's Forecast length row marks none of its hours.
+  const { ctx, dom } = openSetup({ platform: 'emery',
+    saved: { provider: 'dwd', secondaryLine: 'wind', forecastHours: '120' } });
+  walkTo(dom, 'forecastLook');
+  assert.equal(dom.picker().selected, 'own');
+  const span = () => dom.picker('forecastHours');
+  assert.deepEqual(span().options, ['12', '24', '48']);
+  assert.equal(span().selected, null, 'none marked');
+  assert.equal(dom.find('[data-wiz-desc="forecastHours"]').textContent,
+    'Today and the next 4 days, in 3-hour steps, each day named under it.', 'the graph\'s own length said');
+  dom.pick('forecastLook', 'stripes');
+  assert.equal(ctx.S.forecastHours, '24', 'a look starts on its own length');
+  assert.equal(span().selected, '24');
+  dom.pick('forecastLook', 'own');
+  assert.equal(ctx.S.forecastHours, '120', 'its 5 days back');
+  assert.equal(span().selected, null);
 });
 
 test('a graph set up in Settings is kept as "Your own", first, and can be gone back to', () => {

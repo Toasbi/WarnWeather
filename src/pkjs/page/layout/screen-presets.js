@@ -245,13 +245,14 @@
 
     /**
      * The templates a screen's forecast graph can draw on this watch, in the New graph sheet's
-     * order (wizard-forecast.js LOOKS): every one on a watch with graph styles (an unknown watch
-     * has them), none elsewhere, where every screen keeps your graph.
+     * order (wizard-forecast.js templates): every one on a watch with graph styles (an unknown
+     * watch has them) but Days where the watch draws no days graph, none elsewhere, where every
+     * screen keeps your graph.
      * @param {?Object} env Platform env.
      * @returns {Array<Object>} LOOKS entries
      */
     function templates(env) {
-        return !env || env.graphStyles ? looks().LOOKS : [];
+        return !env || env.graphStyles ? looks().templates(env) : [];
     }
 
     /**
@@ -261,7 +262,7 @@
      * @returns {?Object} its LOOKS entry
      */
     function template(id, env) {
-        return templates(env).length ? looks().lookOf(id) : null;
+        return templates(env).filter(function (look) { return look.id === id; })[0] || null;
     }
 
     /**
