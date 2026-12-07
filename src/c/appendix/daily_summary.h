@@ -21,22 +21,29 @@
 // never read.
 //
 // THE LOOK. A screen's days, Weather icons, Weekdays and Bold values (daily_wire_look: the height
-// the settings page counts), with the watch's own bits over them (daily_summary_fit): the 15 px
-// icons, every day's high over its low, the icon beside its high over its low at 5 days too, no
-// weekdays where a day's numbers don't fit its column even without the icons, and the band's gap.
-// The watch never draws the band taller than the screen's look. Bold values prints the weekday,
-// the high and the low in Gothic 24 Bold; it counts the band with room for the icon beside its
-// high over its low (daily_summary_h), which a bold pair needs where it doesn't fit its place (5
-// days: 45|37 is 44 px, a column 40; 3 days: beside the 23 px partly cloudy icon, 71 px of 66).
-// The fitted look keeps no Bold: what the band draws is the look's own height, and the bold
-// travels beside it (daily_summary_bold).
+// the settings page counts), with the watch's own bits over them (daily_summary_fit): every day's
+// high over its low, the icon beside its high over its low at 5 days too, no weekdays where a
+// day's numbers don't fit its column even without the icons, the band's gap, and the 15 px icons
+// beside a forecast graph the 17 px ones would leave too short (daily_summary_plot_look). The
+// watch never draws the band taller than the screen's look. Bold values prints the weekday, the
+// high and the low in Gothic 24 Bold; it counts the band with room for the icon beside its high
+// over its low (daily_summary_h), which a bold pair needs where it doesn't fit its place (5 days:
+// 45|37 is 44 px, a column 40), and which 3 days bold always draw (daily_look_first), so their band
+// is as tall every day. The fitted look keeps no Bold: what the band draws is the look's own
+// height, and the bold travels beside it (daily_summary_bold).
+//
+// THE ICONS. Each day's icon in a box of its own (daily_day_icon_px): the look's, 17 rows (15 with
+// SMALL); beside its numbers, where the day doesn't fit its column, the same icon a box smaller,
+// 15 then 13 rows, that day alone, centred in the look's icon row, so the band's height never
+// changes. Only a day that doesn't fit at 13 either moves the band on to another look.
 //
 // THE GAP. Each band draws the '|' with extra space on either side: 2 px, else 1, else 0, the most
-// that keeps every day of the band in the look the fit took (daily_summary_with_gap): a gap never
-// costs an icon or a weekday. The icon beside its high over its low at 5 days stands the same gap
-// from them; at 3 days the icon stands DAILY_ICON_GAP from its numbers, high|low or high over low.
+// that keeps every day of the band in the look the fit took, its icon in the box it takes with no
+// gap (daily_summary_with_gap): a gap never costs an icon, an icon's box or a weekday. The icon
+// beside its high over its low at 5 days stands the same gap from them; at 3 days the icon stands
+// DAILY_ICON_GAP from its numbers, high|low or high over low.
 //
-// THE ROWS. A 2 px pad, then each line's Gothic 24 cap (14 rows) and the icon (17 px, or 15),
+// THE ROWS. A 2 px pad, then each line's Gothic 24 cap (14 rows) and the icon's row (17 px, or 15),
 // 3 px between them, and the 2 px pad again. The weekday on top, centred in its column. Under it,
 // at 5 days or without the icons, the icon over the high|low, each centred in the column; at 3
 // days with the icons, the icon and 4 px right of it the high|low on the icon's middle row, the
@@ -108,6 +115,10 @@ typedef uint16_t DailyLook;
 #define DAILY_ICON_GAP      4      // side by side: between the icon and the numbers
 #define DAILY_ICON_PX       17
 #define DAILY_ICON_SMALL_PX 15
+// emery: the smallest box a day's icon takes beside its numbers (THE ICONS), and the rows from one
+// box to the next smaller: 17, 15, 13, emery's drawings (status_icon_size.h).
+#define DAILY_ICON_SMALLEST_PX 13
+#define DAILY_ICON_STEP     2
 // emery: a day fits while it leaves its column 1 px: 45|37 (39 px) fits a 5-day column of 40.
 #define DAILY_FIT_PAD       1
 // emery: right under a forecast graph, the rows between the two: the band's first rows.
@@ -296,13 +307,15 @@ typedef struct {
     int16_t bar;   // the '|' between the two
     int16_t lo;    // the low
     uint8_t icon;  // the icon's box at 17 px
-    uint8_t icon_small;   // ...and at 15 px
+    uint8_t icon_small;      // ...at 15 px
+    uint8_t icon_smallest;   // ...and at 13 px
 } DailyWidths;
 
-/** emery: the icon's width a look draws for day `w`: 0 without icons. */
-static inline int daily_icon_w(const DailyWidths *w, DailyLook look) {
-    if (!(look & DAILY_LOOK_ICONS)) { return 0; }
-    return (look & DAILY_LOOK_SMALL) ? w->icon_small : w->icon;
+/** emery: day `w`'s icon's width in the box `px` rows (THE ICONS): 17, 15 or 13; 0 for none. */
+static inline int daily_icon_w_at(const DailyWidths *w, int px) {
+    if (px <= 0) { return 0; }
+    return px >= DAILY_ICON_PX ? w->icon
+           : px >= DAILY_ICON_SMALL_PX ? w->icon_small : w->icon_smallest;
 }
 
 /**
@@ -315,66 +328,115 @@ static inline int daily_numbers_w(const DailyWidths *w, DailyLook look) {
 }
 
 /**
- * emery: the px day `w` needs across: its numbers, beside its icon at 3 days or BESIDE at 5 (the
- * icon, its gap and the numbers). The weekday stands on a row of its own.
+ * emery: the px day `w` needs across in `look` with its icon in the box `px` rows: its numbers,
+ * beside the icon at 3 days or BESIDE at 5 (the icon, its gap and the numbers). The weekday stands
+ * on a row of its own.
  */
-static inline int daily_summary_need(const DailyWidths *w, DailyLook look) {
+static inline int daily_need_at(const DailyWidths *w, DailyLook look, int px) {
     const int num = daily_numbers_w(w, look);
-    return daily_look_side(look) ? daily_icon_w(w, look) + daily_look_icon_gap(look) + num : num;
+    return daily_look_side(look) ? daily_icon_w_at(w, px) + daily_look_icon_gap(look) + num : num;
 }
 
-/** emery: whether every one of the `n` days fits a column `col_w` px wide in look. */
+/**
+ * emery: the box day `w`'s icon takes in `look`, in a column `col_w` px wide (THE ICONS): over
+ * the numbers, the look's (17, 15 with SMALL); beside them the look's while the day fits its
+ * column, else the next smaller box it fits in, 15 then 13, that day alone; 13 where none fits.
+ * 0 without icons.
+ */
+static inline int daily_day_icon_px(const DailyWidths *w, DailyLook look, int col_w) {
+    int px = daily_look_icon_px(look);
+    if (!daily_look_side(look)) { return px; }
+    while (px > DAILY_ICON_SMALLEST_PX && daily_need_at(w, look, px) > col_w - DAILY_FIT_PAD) {
+        px -= DAILY_ICON_STEP;
+    }
+    return px;
+}
+
+/**
+ * emery: the px day `w` needs across in `look` in a column `col_w` px wide, its icon in the box it
+ * takes there (daily_day_icon_px).
+ */
+static inline int daily_summary_need(const DailyWidths *w, DailyLook look, int col_w) {
+    return daily_need_at(w, look, daily_day_icon_px(w, look, col_w));
+}
+
+/**
+ * emery: whether every one of the `n` days fits a column `col_w` px wide in look, each with its
+ * icon in the box it takes (THE ICONS).
+ */
 static inline bool daily_summary_fits(const DailyWidths *w, int n, DailyLook look, int col_w) {
     for (int i = 0; i < n; ++i) {
-        if (daily_summary_need(&w[i], look) > col_w - DAILY_FIT_PAD) { return false; }
+        if (daily_summary_need(&w[i], look, col_w) > col_w - DAILY_FIT_PAD) { return false; }
     }
     return true;
 }
 
 /**
  * emery: `look` with the band's gap (THE GAP): the most of DAILY_GAP_MAX px down to 1 that keeps
- * every one of the `n` days in it, else none; a look that draws no gap keeps none.
+ * every one of the `n` days in it with its icon in the box it takes without a gap, else none (a
+ * gap never costs a day its icon's box); a look that draws no gap keeps none. A gap in `look` is
+ * picked again.
  */
 static inline DailyLook daily_summary_with_gap(DailyLook look, const DailyWidths *w, int n,
                                                int col_w) {
+    look &= (DailyLook) ~DAILY_LOOK_GAP;
     if (!daily_look_gapped(look)) { return look; }
     for (int g = DAILY_GAP_MAX; g > 0; --g) {
         const DailyLook gapped = (DailyLook)(look | (g << DAILY_LOOK_GAP_SHIFT));
-        if (daily_summary_fits(w, n, gapped, col_w)) { return gapped; }
+        bool keeps = true;
+        for (int i = 0; i < n && keeps; ++i) {
+            keeps = daily_need_at(&w[i], gapped, daily_day_icon_px(&w[i], look, col_w))
+                    <= col_w - DAILY_FIT_PAD;
+        }
+        if (keeps) { return gapped; }
     }
     return look;
 }
 
 /**
+ * emery: the look a screen's setting draws while its days fit (THE LOOK): its own without the
+ * Bold; at 3 days with Bold values and the icons the icon beside its high over its low, every day
+ * (docs/adr/0015: as tall every day, nothing jumps), the 52 px (35 without the weekdays) the
+ * setting counts.
+ */
+static inline DailyLook daily_look_first(DailyLook look) {
+    const DailyLook base = (DailyLook)(look & ~DAILY_LOOK_BOLD);
+    if ((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS) && daily_look_days(look) == 3) {
+        return daily_look_tall(base);
+    }
+    return base;
+}
+
+/**
  * emery: the look the `n` days fit in, never taller than `look` (the height the band is laid out
  * at and the settings page's fit check counts: daily_wire_look), with its gap (THE GAP, picked
- * after the look: a gap never costs an icon or a weekday). `look` while every day fits its column;
- * else the first of these that fits and is no taller, in this order: the 15 px
- * icons (beside the numbers, at 3 days); the icon beside its high over its low, then with the
- * 15 px icon (the weekdays, the icons and the numbers' weight kept; with Bold values the setting
- * counts the room); without the icons; every day's high over its low in the weekday's row, the
- * weekdays dropped (the columns stay in the days' order); without the icons, each high over its
- * low. When none fits, the last of them no taller, without a gap. SMALL and a gap in `look` are
- * the fit's own: dropped first; the fitted look keeps no Bold (daily_summary_bold reads it first).
+ * after the look and each day's icon box: a gap never costs an icon, its box or a weekday). The
+ * look the setting draws (daily_look_first) while every day fits its column, a day's icon a box or
+ * two smaller where it must (THE ICONS); else the first of these that fits and is no taller, in
+ * this order: the icon beside its high over its low (the weekdays, the icons and the numbers'
+ * weight kept; with Bold values the setting counts the room); without the icons; every day's high
+ * over its low in the weekday's row, the weekdays dropped (the columns stay in the days' order);
+ * without the icons, each high over its low. When none fits, the last of them no taller, without a
+ * gap. SMALL and a gap in `look` are the fit's own: dropped first; the fitted look keeps no Bold
+ * (daily_summary_bold reads it first).
  */
 static inline DailyLook daily_summary_fit(DailyLook look, const DailyWidths *w, int n, int col_w) {
     look &= (DailyLook) ~(DAILY_LOOK_SMALL | DAILY_LOOK_GAP);
     const int h = daily_summary_h(look);
     const DailyLook base = (DailyLook)(look & ~DAILY_LOOK_BOLD);
     const DailyLook bare = (DailyLook)(base & ~DAILY_LOOK_ICONS);
-    const DailyLook tall = daily_look_tall(base);
-    const DailyLook tries[7] = {
-        base,
-        (DailyLook)(base | DAILY_LOOK_SMALL),
-        tall,
-        (DailyLook)(tall | DAILY_LOOK_SMALL),
+    const DailyLook tries[5] = {
+        daily_look_first(look),
+        daily_look_tall(base),
         bare,
         (DailyLook)(base | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED),
         (DailyLook)(bare | DAILY_LOOK_STACKED),
     };
-    DailyLook last = base;
-    for (int i = 0; i < 7; ++i) {
-        if ((i == 1 && !daily_look_side(base)) || ((i == 2 || i == 3) && !(base & DAILY_LOOK_ICONS))
+    DailyLook last = tries[0];
+    for (int i = 0; i < 5; ++i) {
+        // The icon beside its high over its low needs the icons, and is the first look already at
+        // 3 days with Bold values.
+        if ((i == 1 && (!(base & DAILY_LOOK_ICONS) || tries[1] == tries[0]))
                 || daily_summary_h(tries[i]) > h) {
             continue;
         }
@@ -386,10 +448,12 @@ static inline DailyLook daily_summary_fit(DailyLook look, const DailyWidths *w, 
     return last;
 }
 
-// emery: where a day's parts stand across, from the piece's left edge (each line's left).
+// emery: where a day's parts stand across, from the piece's left edge (each line's left), and the
+// box its icon takes (THE ICONS).
 typedef struct {
     int16_t wd;
     int16_t icon;
+    int16_t icon_px;   // daily_day_icon_px: 17, 15 or 13 rows, 0 without icons
     int16_t hi;
     int16_t bar;   // -1 stacked: no '|'
     int16_t lo;
@@ -399,14 +463,17 @@ typedef struct {
  * emery: a day's parts across in its column [col_x, col_x + col_w) (THE ROWS): each centred in
  * the column, or with the icon beside the numbers (3 days with the icons, BESIDE at 5) the icon
  * and the numbers centred in the column as one, the weekday over them centred in the column; the
- * high over the low each centred on the wider; the band's gap either side of the '|'.
+ * high over the low each centred on the wider; the band's gap either side of the '|'. The icon as
+ * wide as its drawing in the box it takes (THE ICONS).
  */
 static inline DailyX daily_summary_x(const DailyWidths *w, DailyLook look, int col_x, int col_w) {
-    const int iw = daily_icon_w(w, look);
+    const int px = daily_day_icon_px(w, look, col_w);
+    const int iw = daily_icon_w_at(w, px);
     const bool stacked = (look & DAILY_LOOK_STACKED) != 0;
     const int num = daily_numbers_w(w, look);
     const int gap = daily_look_gap(look);
     DailyX x;
+    x.icon_px = (int16_t) px;
     int tx = col_x, tw = col_w;
     if (daily_look_side(look)) {
         const int icon_gap = daily_look_icon_gap(look);

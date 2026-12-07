@@ -7,16 +7,19 @@
 //
 // A header line `CONST` with the header's constants, then one line per case:
 //   L <look> = <days> <side> <icon_px> <wd_h> <num_h> <look_h> <h> <gap> <icon_gap> <gapped>
-//              <tall> <bold> <wd> <icon> <hi> <lo>
+//              <tall> <start> <bold> <wd> <icon> <hi> <lo>
 //                                    daily_look_*, daily_summary_h, daily_summary_bold,
 //                                    daily_summary_rows
 //   C <days> <w> <graph_days> = <col_w>                       daily_summary_col_w
-//   X <look> <col_x> <col_w> <wd> <hi> <bar> <lo> <icon> <icon_small>
-//       = <icon_w> <numbers_w> <need> <x.wd> <x.icon> <x.hi> <x.bar> <x.lo>
-//                                    daily_icon_w, daily_numbers_w, daily_summary_need, _x
-//   F <look> <col_w> <n> <wd hi bar lo icon icon_small> * n = <fits> <with_gap> <fit>
+//   X <look> <col_x> <col_w> <wd> <hi> <bar> <lo> <icon> <icon_small> <icon_smallest>
+//       = <icon_px> <icon_w> <numbers_w> <need> <x.wd> <x.icon> <x.icon_px> <x.hi> <x.bar> <x.lo>
+//                                    daily_day_icon_px, daily_icon_w_at, daily_numbers_w,
+//                                    daily_summary_need, _x
+//   F <look> <col_w> <n> <wd hi bar lo icon icon_small icon_smallest> * n
+//       = <fits> <with_gap> <fit> <icon_px> * n
 //                                    daily_summary_fits, daily_summary_with_gap,
-//                                    daily_summary_fit
+//                                    daily_summary_fit, and each day's icon box in the fitted
+//                                    look (daily_day_icon_px)
 //   T <start - today> <n> = <past>                            daily_summary_past
 //   K <i> <start - origin> = <column>                         daily_summary_column
 //   W <wire> <screen> = <place> <look>                        daily_wire_place, daily_wire_look
@@ -47,6 +50,7 @@ static DailyWidths widths(void) {
     w.lo = next_w(30);
     w.icon = (uint8_t) next_w(26);
     w.icon_small = (uint8_t) next_w(23);
+    w.icon_smallest = (uint8_t) next_w(20);
     return w;
 }
 
@@ -55,24 +59,25 @@ static DailyWidths widths(void) {
 
 int main(void) {
     printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d"
-           " %d %d %d %d %d %d %d %d %d\n",
+           " %d %d %d %d %d %d %d %d %d %d %d\n",
            DAILY_LOOK_DAYS, DAILY_LOOK_ICONS, DAILY_LOOK_SET, DAILY_LOOK_SMALL, DAILY_LOOK_STACKED,
            DAILY_LOOK_NO_WD, DAILY_LOOK_BESIDE, DAILY_LOOK_BOLD, DAILY_LOOK_GAP, DAILY_LOOK_GAP_SHIFT,
            DAILY_GAP_MAX, DAILY_WIRE_BITS, DAILY_WIRE_PLACE, DAILY_WIRE_3DAYS, DAILY_WIRE_ICONS_OFF,
            DAILY_WIRE_WD_OFF, DAILY_WIRE_BOLD, DAILY_WIRE_MASK, DAILY_JOIN_NONE, DAILY_JOIN_OVER,
            DAILY_JOIN_UNDER, DAILY_FONT_H,
-           DAILY_PAD, DAILY_GAP, DAILY_ICON_GAP, DAILY_ICON_PX, DAILY_ICON_SMALL_PX, DAILY_FIT_PAD,
+           DAILY_PAD, DAILY_GAP, DAILY_ICON_GAP, DAILY_ICON_PX, DAILY_ICON_SMALL_PX,
+           DAILY_ICON_SMALLEST_PX, DAILY_ICON_STEP, DAILY_FIT_PAD,
            DAILY_GRAPH_GAP, DAILY_GRAPH_FOOT, DAILY_GRAPH_TICKS, DAILY_PLOT_MIN, DAILY_SUMMARY_DAY_S,
            DAILY_SUMMARY_NOON_S, status_cap_h(DAILY_FONT_H), status_ink_top(DAILY_FONT_H));
     // Every look.
     for (int look = 0; look < LOOKS; ++look) {
         const DailyLook k = (DailyLook) look;
         const DailyRows r = daily_summary_rows(k);
-        printf("L %d = %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", look, daily_look_days(k),
+        printf("L %d = %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", look, daily_look_days(k),
                daily_look_side(k) ? 1 : 0, daily_look_icon_px(k), daily_look_wd_h(k), daily_look_num_h(k),
                daily_look_h(k), daily_summary_h(k), daily_look_gap(k), daily_look_icon_gap(k),
-               daily_look_gapped(k) ? 1 : 0, daily_look_tall(k), daily_summary_bold(k) ? 1 : 0, r.wd,
-               r.icon, r.hi, r.lo);
+               daily_look_gapped(k) ? 1 : 0, daily_look_tall(k), daily_look_first(k),
+               daily_summary_bold(k) ? 1 : 0, r.wd, r.icon, r.hi, r.lo);
         ++s_l;
     }
     // Every days count, piece width up to past the screen's, and graph beside it.
@@ -92,10 +97,11 @@ int main(void) {
                 const DailyWidths w = widths();
                 const int col_x = next_w(160);
                 const DailyX x = daily_summary_x(&w, k, col_x, col_w);
-                printf("X %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d\n", look, col_x, col_w,
-                       w.wd, w.hi, w.bar, w.lo, w.icon, w.icon_small, daily_icon_w(&w, k),
-                       daily_numbers_w(&w, k), daily_summary_need(&w, k), x.wd, x.icon, x.hi, x.bar,
-                       x.lo);
+                const int px = daily_day_icon_px(&w, k, col_w);
+                printf("X %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d\n", look, col_x,
+                       col_w, w.wd, w.hi, w.bar, w.lo, w.icon, w.icon_small, w.icon_smallest, px,
+                       daily_icon_w_at(&w, px), daily_numbers_w(&w, k), daily_summary_need(&w, k, col_w),
+                       x.wd, x.icon, x.icon_px, x.hi, x.bar, x.lo);
                 ++s_x;
             }
         }
@@ -110,11 +116,14 @@ int main(void) {
                 printf("F %d %d %d", look, col_w, n);
                 for (int i = 0; i < n; ++i) {
                     w[i] = widths();
-                    printf(" %d %d %d %d %d %d", w[i].wd, w[i].hi, w[i].bar, w[i].lo, w[i].icon,
-                           w[i].icon_small);
+                    printf(" %d %d %d %d %d %d %d", w[i].wd, w[i].hi, w[i].bar, w[i].lo, w[i].icon,
+                           w[i].icon_small, w[i].icon_smallest);
                 }
-                printf(" = %d %d %d\n", daily_summary_fits(w, n, k, col_w) ? 1 : 0,
-                       daily_summary_with_gap(k, w, n, col_w), daily_summary_fit(k, w, n, col_w));
+                const DailyLook fit = daily_summary_fit(k, w, n, col_w);
+                printf(" = %d %d %d", daily_summary_fits(w, n, k, col_w) ? 1 : 0,
+                       daily_summary_with_gap(k, w, n, col_w), fit);
+                for (int i = 0; i < n; ++i) { printf(" %d", daily_day_icon_px(&w[i], fit, col_w)); }
+                printf("\n");
                 ++s_f;
             }
         }

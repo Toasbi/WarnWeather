@@ -20,7 +20,7 @@ void daily_summary_layer_refresh(void);
 // screen's days, icons, weekdays and Bold values: daily_wire_look), measured in the font they
 // draw in: on a screen `w` px wide beside a days graph of `graph_days` days (0 for none or an
 // hourly graph). The fitted look keeps no Bold (daily_summary_bold reads it from `base`); without
-// days stored, `base` without its Bold, the rows of the look the band tries first.
+// days stored, the look the band tries first (daily_look_first), whose rows it keeps.
 DailyLook daily_summary_layer_fit(DailyLook base, int graph_days, int w);
 
 // emery: show the band in `frame` (the window's coordinates, the screen's width) in `look` (the

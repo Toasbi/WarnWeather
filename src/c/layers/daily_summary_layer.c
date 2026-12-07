@@ -13,8 +13,8 @@
 #include "forecast_layer.h"
 #include "status_row_icons.h"
 
-// emery: the icon heights whose boxes are the look's 17 and 15 rows (status_icon_size.h
-// status_icon_rows: an even height paints one row more).
+// emery: the icon heights whose boxes are the 17, 15 and 13 rows a day's icon takes
+// (status_icon_size.h status_icon_rows: an even height paints one row more).
 #define ICON_TARGET_H(px) ((px) - 1)
 // emery: a text's box: wider than its measure, so nothing wraps, and tall enough for its line
 // and its tails.
@@ -95,6 +95,7 @@ static void measure(const uint8_t *d, int i, GFont font, DayTexts *t, DailyWidth
     const uint8_t id = (uint8_t)(STATUS_ICON_COND_SUN + daily_summary_cond(d, i));
     w->icon = status_row_icons_load(id, ICON_TARGET_H(DAILY_ICON_PX)).w;
     w->icon_small = status_row_icons_load(id, ICON_TARGET_H(DAILY_ICON_SMALL_PX)).w;
+    w->icon_smallest = status_row_icons_load(id, ICON_TARGET_H(DAILY_ICON_SMALLEST_PX)).w;
 }
 
 // emery: a text whose cap's first row is `ink_y`, its left edge at `x`.
@@ -150,9 +151,9 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
         }
         if (rows.icon >= 0) {
             const uint8_t id = (uint8_t)(STATUS_ICON_COND_SUN + daily_summary_cond(d, i));
-            const StatusIcon icon = status_row_icons_load(id, ICON_TARGET_H(icon_px));
-            // Its box's first row on the icon's row (a smaller box centred in it), through the
-            // cap centre status_row_icons_draw seats a box on.
+            const StatusIcon icon = status_row_icons_load(id, ICON_TARGET_H(x.icon_px));
+            // Its box's first row on the look's icon row, a smaller box (the day's own, THE ICONS)
+            // centred in it, through the cap centre status_row_icons_draw seats a box on.
             const int box_top = top + rows.icon + (icon_px - icon.h) / 2;
             status_row_icons_draw(ctx, icon, x.icon, (int16_t)(box_top + (icon.h - 1) / 2),
                                   status_paint_theme());
@@ -162,7 +163,7 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
 
 DailyLook daily_summary_layer_fit(DailyLook base, int graph_days, int w) {
     const uint8_t *const d = daily_summary_get();
-    if (!d) { return (DailyLook)(base & ~DAILY_LOOK_BOLD); }
+    if (!d) { return daily_look_first(base); }
     const int days = daily_look_days(base);
     const DaysShown shown = days_shown(d, days, graph_days == days);
     const GFont font = font_pick(daily_summary_bold(base));
