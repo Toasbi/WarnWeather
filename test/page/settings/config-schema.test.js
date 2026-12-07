@@ -120,6 +120,8 @@ const EXPECTED_KEYS = [
   'hideInfoText','devStatsEnabled','devStatsClear','reset',
   // Custom-layout storage (sheetOnly section; see customViewItems in custom-layout-schema.js).
   'viewCount','customLayoutSeeded',
+  // Daily summary's card (emery: layout/domain/daily-summary.js KEYS, ADR 0015).
+  'dailySummaryDays','dailySummaryIcons',
   // The rain radar's Off, apart from its source (2.6; hidden until Setup's Data sources).
   'radarEnabled',
   'viewTop0','viewBody0','viewUpper0','viewLower0','viewOrder0','viewStripOff0',
@@ -1582,34 +1584,66 @@ test('forecastHours: the Forecast length row closes the Other card, emery only',
   assert.equal(typeof resolve, 'function', 'forecast-hints.js registers forecastSpanOptions');
   const emery = platform.computeEnv({ platform: 'emery' });
   const labels = (over) => resolve(Object.assign({}, settings.getDefaults(), over), emery, {});
-  assert.deepEqual(labels({}).map((o) => o[1]), forecastSpan.CHOICES, 'the stored values are CHOICES');
-  assert.deepEqual(labels({}), [['12 h', '12'], ['24 h', '24'], ['40 h', '48']],
+  // A days graph's 3 days and 5 days follow the hourly lengths (ADR 0014): emery is the one watch
+  // that draws one.
+  const DAYS = ['3 days', '5 days'];
+  assert.deepEqual(labels({}).map((o) => o[1]), forecastSpan.CHOICES.concat(['72', '120']),
+    'the stored values are CHOICES, then the days\' hours');
+  assert.deepEqual(labels({}), [['12 h', '12'], ['24 h', '24'], ['40 h', '48'], ['3 days', '72'], ['5 days', '120']],
     'a fresh install: Weather Underground\'s 49 hours at a whole 5 px, the rest cut');
   // A new install's graph draws the high and low on the graph: no left axis.
-  assert.deepEqual(labels({ provider: 'openmeteo' }).map((o) => o[0]), ['12 h', '24 h', '66 h']);
+  assert.deepEqual(labels({ provider: 'openmeteo' }).map((o) => o[0]), ['12 h', '24 h', '66 h'].concat(DAYS));
   assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'off' }).map((o) => o[0]),
-    ['12 h', '24 h', '66 h']);
+    ['12 h', '24 h', '66 h'].concat(DAYS));
   assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
-    ['12 h', '24 h', '58 h']);
+    ['12 h', '24 h', '58 h'].concat(DAYS));
   assert.deepEqual(labels({ provider: 'openweathermap', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
-    ['12 h', '24 h', '44 h']);
+    ['12 h', '24 h', '44 h'].concat(DAYS));
   // A Health screen (Status + Graph) puts the health graph in the cycle, and its step marks
   // never widen the forecast's strip: GOTHIC_18's two-digit hi/lo label leaves 60 either way.
   assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis', largeGraphFont: false,
-    healthMode: 'all' }).map((o) => o[0]), ['12 h', '24 h', '60 h']);
+    healthMode: 'all' }).map((o) => o[0]), ['12 h', '24 h', '60 h'].concat(DAYS));
   assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis', largeGraphFont: false,
-    healthMode: 'status' }).map((o) => o[0]), ['12 h', '24 h', '60 h']);
+    healthMode: 'status' }).map((o) => o[0]), ['12 h', '24 h', '60 h'].concat(DAYS));
+  assert.equal(resolve(settings.getDefaults(), platform.computeEnv({ platform: 'basalt' }), {}).length, 3,
+    'no days graph off emery');
   assert.equal(it.hintByValue['48'], 'As many hours as your weather provider\'s hourly forecast '
     + 'covers and the graph can fit, in narrow columns. The number of hours depends on the provider and '
     + 'the graph\'s layout.');
   assert.equal(it.hintByValue['12'], 'The next 12 hours, in wider columns.');
   assert.equal(it.hintByValue['24'], 'The next 24 hours.');
+  assert.equal(it.hintByValue['72'], 'Today and the next 2 days, in 3-hour steps, each day named under it.');
+  assert.equal(it.hintByValue['120'], 'Today and the next 4 days, in 3-hour steps, each day named under it.');
   assert.deepEqual(it.showWhen, { env: 'forecastSpan' });
   assert.ok(!it.more, 'the span frames the whole graph: never behind More');
   const visible = (p) => showWhen.isVisible(it, { env: platform.computeEnv(p ? { platform: p } : null) });
   assert.equal(visible('emery'), true, 'shown on emery');
   ['basalt', 'diorite', 'flint', 'aplite'].forEach((p) => assert.equal(visible(p), false, p));
   assert.equal(visible(null), false, 'hidden without watchInfo (fail closed)');
+});
+
+// Daily summary's card (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): its
+// Days and Weather icons, which every screen it stands on shares; where it stands is each screen's.
+test('Daily summary: its card under Calendar\'s on the Watchface tab, Days with Weather icons joined under it, emery only', () => {
+  const dailySummary = require('../../../src/pkjs/layout/domain/daily-summary.js');
+  const sections = schema.tabs.find((t) => t.id === 'watchface').sections;
+  const at = sections.findIndex((s) => s.id === 'dailySummary');
+  assert.ok(at > 0, 'the card is on the Watchface tab');
+  assert.equal(sections[at - 1].id, 'calendar', 'right under Calendar\'s card');
+  const card = sections[at];
+  assert.equal(card.title, 'Daily summary');
+  assert.equal(card.intro, 'Shows each day\'s weather and its high and low. To place it on a screen, tap the '
+    + 'screen on the Screens card.');
+  assert.deepEqual(card.items.map((it) => it.messageKey), [dailySummary.KEYS.days, dailySummary.KEYS.icons]);
+  const days = card.items[0], icons = card.items[1];
+  assert.deepEqual([days.type, days.label, days.defaultValue], ['segmented', 'Days', '5']);
+  assert.deepEqual(days.options, [['3 days', '3'], ['5 days', '5']]);
+  assert.equal(dailySummary.days({ dailySummaryDays: days.defaultValue }), dailySummary.DEFAULT_DAYS);
+  assert.deepEqual([icons.type, icons.label, icons.defaultValue, icons.joinPrevious],
+    ['toggle', 'Weather icons', true, true], 'right under Days, no divider');
+  const visible = (p) => showWhen.isVisible(card, { env: platform.computeEnv(p ? { platform: p } : null) });
+  assert.equal(visible('emery'), true, 'shown on emery');
+  ['basalt', 'diorite', 'flint', 'chalk', 'aplite', null].forEach((p) => assert.equal(visible(p), false, String(p)));
 });
 
 // The forecast's left axis options (emery only; src/pkjs/forecast-graphs/domain/forecast-axis.js).
@@ -1643,10 +1677,14 @@ test('Axis values: Grid lines, Grid line values and High and low in the card, th
   assert.equal(hint('gridLinesHint', { temperatureUnits: 'f' }), 'Draws a dotted line every 10°, and a solid one at 0° and every 40°.');
   assert.equal(hint('gridValuesHint', { gridLines: true }), 'Where the lines\' values stand. Off draws the lines alone.');
   assert.equal(hint('gridValuesHint', { gridLines: false }), 'To show values here, turn on Grid lines.');
-  const shown = (S) => global.PConf.displayResolvers.get('gridValuesShown')(S, {}, {});
+  const shown = (S, env) => global.PConf.displayResolvers.get('gridValuesShown')(S, env || {}, {});
   assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'graph' }), 'right');
   assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis' }), 'left');
   assert.equal(shown({ gridValues: 'both', forecastAxisNumbers: 'graph' }), 'both');
+  // A days graph has no axis strip: its On axis draws On graph, so Auto shows Right (ADR 0014).
+  const emery = platform.computeEnv({ platform: 'emery' });
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis', forecastHours: '120' }, emery), 'right');
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis', forecastHours: '48' }, emery), 'left');
   const font = byKey('largeGraphFont');
   assert.equal(font.more, true, 'Larger graph fonts is behind More options');
   assert.equal(font.label, 'Larger graph fonts');
@@ -1661,8 +1699,19 @@ test('Axis values: Grid lines, Grid line values and High and low in the card, th
   assert.equal(nums.type, 'segmented');
   // On graph since 2.6: a new install's graph.
   assert.equal(nums.defaultValue, 'graph');
-  assert.deepEqual(nums.options.map((o) => o[1]), forecastAxis.NUMBERS, 'the stored values are NUMBERS');
-  assert.deepEqual(nums.options.map((o) => o[0]), ['On axis', 'On graph', 'Off']);
+  // The options are the highLowOptions resolver's (forecast-hints.js): a days graph has no axis
+  // strip, so it offers On graph and Off alone (ADR 0014), and keeps a stored On axis, which it
+  // draws On graph (forecast-span-hours.js axisDrawn), until another is picked.
+  assert.equal(nums.options, undefined, 'no static list: a days graph offers two');
+  assert.deepEqual(nums.optionsFrom, { resolver: 'highLowOptions' });
+  assert.deepEqual(nums.dormantValues, ['axis']);
+  const numsOptions = (S) => global.PConf.optionsResolvers.get('highLowOptions')(S,
+    platform.computeEnv({ platform: 'emery' }), {});
+  assert.deepEqual(numsOptions({}).map((o) => o[1]), forecastAxis.NUMBERS, 'the stored values are NUMBERS');
+  assert.deepEqual(numsOptions({}).map((o) => o[0]), ['On axis', 'On graph', 'Off']);
+  assert.deepEqual(numsOptions({ forecastHours: '48' }).map((o) => o[0]), ['On axis', 'On graph', 'Off']);
+  ['72', '120'].forEach((h) => assert.deepEqual(numsOptions({ forecastHours: h }), [['On graph', 'graph'], ['Off', 'off']],
+    h + ' hours: a days graph'));
   assert.deepEqual(nums.hintByValue, {
     axis: 'Shows the temperature\'s high and low on an axis at the graph\'s left.',
     graph: 'Shows the temperature\'s high and low on the graph, without an axis.',
@@ -2219,12 +2268,12 @@ test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in w
     ['Battery', 'Bluetooth', 'Quiet time', 'Battery saver', 'Rain alert', 'Wind gusts alert', 'UV index alert',
       'Air quality (AQI) alert', 'Pollen alert', 'Wind speed alert', 'Moon phase', 'Countdown', 'Add values'],
     'the item sheets close the Alerts tab, in the card\'s order, then a countdown\'s dialog and its Add values');
-  // Time and Calendar close the Watchface tab (order Time, Calendar) — the Status bars
-  // tab holds nothing but slot config.
+  // Time, Calendar and, on emery, Daily summary close the Watchface tab (order Time, Calendar,
+  // Daily summary) — the Status bars tab holds nothing but slot config.
   const wfTitles = schema.tabs.find((t) => t.id === 'watchface')
     .sections.filter((s) => !s.sheetOnly).map((s) => s.title).filter(Boolean);
-  assert.deepEqual(wfTitles.slice(-2), ['Time', 'Calendar'],
-    'the Watchface tab ends with Time then Calendar');
+  assert.deepEqual(wfTitles.slice(-3), ['Time', 'Calendar', 'Daily summary'],
+    'the Watchface tab ends with Time, Calendar, then Daily summary');
   assert.equal(byKey('statusTopLeft').hint, undefined, 'left-slot hint removed');
   const wsb = watch.sections.find((s) => s.title === 'Watch bar').items;
   assert.ok(!wsb.some((i) => i.type === 'staticText'), 'no note above the Watch bar slots');

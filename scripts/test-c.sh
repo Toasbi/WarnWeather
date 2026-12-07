@@ -152,6 +152,12 @@ node scripts/check-forecast-span-lockstep.js build/host/forecast_span.txt
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/temp_grid_dump.c -o build/host/temp_grid_dump
 build/host/temp_grid_dump > build/host/temp_grid.txt
 node scripts/check-temp-grid-lockstep.js build/host/temp_grid.txt
+# The days graph's columns (forecast_days.h, emery only) against the settings page's mirror
+# (src/pkjs/forecast-graphs/domain/days-graph.js): dump the header's days, pitches, bars, marks,
+# whole days and past steps and recompute each (scripts/check-forecast-days-lockstep.js).
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_days_dump.c -o build/host/forecast_days_dump
+build/host/forecast_days_dump > build/host/forecast_days.txt
+node scripts/check-forecast-days-lockstep.js build/host/forecast_days.txt
 # The On demand layout (appendix/on_demand.c), in five tests sharing
 # test/c/on_demand_fixtures.h: the make-room ladder (one side, looks before slots, the
 # bleed, the drops, the invariants over random bars, down to "a quiet bar is the plain

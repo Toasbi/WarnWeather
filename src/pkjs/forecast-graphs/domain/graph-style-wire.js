@@ -180,17 +180,16 @@ function packRecord(settings, k, u, watchInfo) {
         });
     }
     // A days graph's hours byte names its days (72 or 120: ADR 0014), and it draws High and low On
-    // graph or Off: a stored On axis packs as On graph.
-    var days = forecastSpan.storedDays(Sk, env);
-    var axisOf = days && forecastAxis.numbers(Sk) === forecastAxis.AXIS ? Object.assign({}, Sk) : Sk;
-    if (axisOf !== Sk) { axisOf[forecastAxis.KEYS.numbers] = forecastAxis.GRAPH; }
+    // graph or Off: a stored On axis packs as On graph, and Grid line values' Auto as beside High
+    // and low On graph (forecast-span-hours.js axisDrawn).
+    var axisOf = forecastSpan.axisDrawn(Sk, env);
     var rec = [
         forecastSpan.recordHours(Sk, env),
         (nightShading(Sk) ? FLAG_NIGHT : 0) | forecastAxis.wireBits(axisOf, env),
         scale
     ];
     rec = rec.concat(u.maps[k], graphWire.buildCurveInsetBytes(Sk), graphWire.recordLineStyleBytes(Sk, watchInfo),
-        [forecastAxis.gridByte(Sk, env)]);
+        [forecastAxis.gridByte(axisOf, env)]);
     if (Sk.barSource === 'rain') {
         rec = rec.concat(graphWire.buildPaletteTuples(Sk, watchInfo).BAR_PALETTE_UINT8);
     }

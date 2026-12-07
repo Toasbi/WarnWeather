@@ -105,6 +105,7 @@ module.exports = {
     hours: hours,
     recordHours: recordHours,
     storedDays: spanHours.storedDays,
+    axisDrawn: spanHours.axisDrawn,
     option: spanHours.option,
     maxHours: maxHours,
     signature: signature

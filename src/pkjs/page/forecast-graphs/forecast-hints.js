@@ -4,8 +4,9 @@
 // under its metric and style pickers (forecastMetricHint, lineStyleHint), its Visible
 // values row (lineShowHint), the Wind graph scale row while a line shows Alert
 // (windScaleHint) and its Draw from row (lineFromHint) — the Forecast length row's options
-// (forecastSpanOptions: the long span named by the hours it shows), and the Axis values card's
-// grid rows (gridLinesHint, gridValuesHint, and gridValuesShown, the side Auto shows).
+// (forecastSpanOptions: the long span named by the hours it shows, and the days graph's lengths),
+// and the Axis values card's rows (gridLinesHint, gridValuesHint, gridValuesShown, the side Auto
+// shows, and highLowOptions, High and low's options).
 //
 // It reads only the contract modules the bake reads (line-style.js, line-alert.js,
 // draw-from.js, stripe-levels.js, forecast-axis.js) and forecast-span-hours.js, nothing of
@@ -109,9 +110,28 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // The Forecast length row's options (emery only): 12 h, 24 h and the long span labelled with
     // the whole hours the watch will show, which follow the weather provider's feed and the
     // plot the layout leaves: where the Left axis values sit and Larger graph fonts
-    // (forecast-span-hours.js spanOptions). The values stay '12', '24' and '48', so a relabel
+    // (forecast-span-hours.js spanOptions); then the days graph's 3 days and 5 days (ADR 0014),
+    // which the engine's env brings in. The values stay '12', '24' and '48', so a relabel
     // never touches the stored setting.
     PConf.optionsResolvers.register('forecastSpanOptions', forecastSpanHours.spanOptions);
+
+    // High and low's options: On axis, On graph and Off, and on a days graph (3 days or 5 days,
+    // ADR 0014), which has no axis strip, On graph and Off alone. A stored On axis stays stored
+    // there (the row's dormantValues), shows as On graph, which the watch draws for it
+    // (forecast-span-hours.js axisDrawn), and comes back at an hourly length.
+    var HIGH_LOW_OPTIONS = [['On axis', forecastAxis.AXIS], ['On graph', forecastAxis.GRAPH],
+        ['Off', forecastAxis.OFF]];
+    /**
+     * High and low's options for the graph the dialog shows.
+     * @param {Object} S Live settings state (the open graph's values: graph-styles-page.js).
+     * @param {?Object} env Platform env.
+     * @returns {Array.<Array.<string>>} [label, value] pairs
+     */
+    function highLowOptions(S, env) {
+        if (!forecastSpanHours.storedDays(S, env)) { return HIGH_LOW_OPTIONS.slice(); }
+        return HIGH_LOW_OPTIONS.filter(function (o) { return o[1] !== forecastAxis.AXIS; });
+    }
+    PConf.optionsResolvers.register('highLowOptions', highLowOptions);
 
     // ---- The forecast line hints: how a metric's value reads on the graph ----
     // The scale lives on the LINE-STYLE picker, because the style decides how a value
@@ -487,13 +507,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The side the Grid line values control shows selected: the stored side, or for 'auto' the
-     * side it resolves to beside High and low (forecast-axis.js gridValues). A tap on a side
+     * side it resolves to beside High and low as the graph draws it (forecast-axis.js gridValues;
+     * a days graph's On axis draws On graph: forecast-span-hours.js axisDrawn). A tap on a side
      * stores it.
      * @param {Object} S Live settings state (the open graph's values: graph-styles-page.js).
+     * @param {?Object} [env] Platform env.
      * @returns {string} 'left', 'right', 'both' or 'off'
      */
-    function gridValuesShown(S) {
-        return forecastAxis.gridValues(S);
+    function gridValuesShown(S, env) {
+        return forecastAxis.gridValues(forecastSpanHours.axisDrawn(S, env));
     }
     PConf.displayResolvers.register('gridValuesShown', gridValuesShown);
 
@@ -511,6 +533,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             gridLinesHint: gridLinesHint,
             gridValuesHint: gridValuesHint,
             gridValuesShown: gridValuesShown,
+            highLowOptions: highLowOptions,
             STRIPE_SCALE: STRIPE_SCALE
         };
     }

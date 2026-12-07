@@ -8,7 +8,8 @@
 // is one (screen-presets.js). LOOKS is their one definition. Setup's picker offers the three
 // marked `setup` (Classic, Clean, Stripes: its picker is one row, setupLooks); the others,
 // which show what else the graph can draw (the owner's asks, 2026-11-09 and 2026-11-10: better too
-// many than too few), are Add a screen's and New graph's. Each look is a full set of the graph
+// many than too few), are Add a screen's and New graph's; Days, a days graph (ADR 0014), only on a
+// watch that draws one (offered, templates: emery). Each look is a full set of the graph
 // settings it governs (governed): the four lines' metrics and styles, the Main metric's fill, the
 // rain bars and their colour, every Draw from key, Day / night shading, and on emery where the
 // high and low go. Each lays its own values over the graph's defaults as the theme starts them
@@ -21,12 +22,13 @@
 // THE WORDS. Setup's sentence under the picker (describe) and the short line under a template in
 // New graph's sheet (summary) name what a look draws, from its values: the temperature and the
 // lines a look draws as lines, a shaded area, dots, × marks or stripes, then the rain bars (Solid
-// on a colour watch, hanging from the top), and on emery where the high and low go. A look's
+// on a colour watch, hanging from the top), the grid lines a look turns on, and on emery where the
+// high and low go. A look's
 // `like` names the watchface it draws like (Classic: ForecasWatch2). Add a screen shows a legend
 // of what a screen draws instead (screen-legend.js), read off the graph a look makes.
 //
 // THE LENGTH (emery, the one watch with a Forecast length). Each look starts on a length of its
-// own (LOOKS span: Classic and Stripes 24 hours, Clean the long span, Rain 12 hours), which the step's
+// own (LOOKS span: Classic and Stripes 24 hours, Clean the long span, Rain 12 hours, Days 5 days), which the step's
 // Forecast length picker then changes (the owner's, 2026-11-07). "Your own" keeps the length it
 // was set up with. The length is no part of a look: any length reads as the look its graph is,
 // but for a look with `short` values, which it draws on 12 and 24 hours only (overAt: Outdoor's
@@ -34,7 +36,9 @@
 //
 // THE KEYS are the graph styles' (graph-styles.js GOVERNED, one list) less the length, which the
 // step's own picker sets, and the lines' Visible values, the grid lines (ADR 0013) and the graph
-// colours, which a look leaves as they are.
+// colours, which a look leaves as they are; a look marked `grid` (Days) turns the grid lines on
+// (withGrid), and a graph reads as it only with them on. Add a screen offers a days look its days
+// for a length (lookSpanOptions), every other look the hourly lengths.
 //
 // HOW A GRAPH READS. Through the readings the watch's own modules give (reading): a line's style
 // only while the line draws, a Draw from key only while a drawn line reads it (draw-from.js
@@ -174,7 +178,13 @@
         // the weather).
         { id: 'meteogram', label: 'Meteogram', span: '48', over: lookValues({ secondaryLine: 'cloud',
             secondaryLineStyle: 'stripeTop', thirdLine: 'pressure', thirdLineStyle: 'line', fourthLine: 'wind',
-            fourthLineStyle: 'dots', forecastAxisNumbers: 'graph' }) }
+            fourthLineStyle: 'dots', forecastAxisNumbers: 'graph' }) },
+        // The next 5 days in 3-hour steps, a weekday under each (ADR 0014), with grid lines and no
+        // high and low: the lines' values name the temperature (the owner's approved Days template,
+        // round 51). `days`: a days graph, offered only on a watch that draws one (offered); `grid`:
+        // it turns the grid lines on (valuesOf), which the other looks leave as they are.
+        { id: 'days', label: 'Days', span: '120', days: true, grid: true,
+            over: lookValues({ forecastAxisNumbers: 'off' }) }
     ];
     // The long span's stored option (forecast-span-hours.js CHOICES): a look's `short` values are
     // for every other length.
@@ -182,6 +192,8 @@
     // The look a fresh install's setup starts on where its graph, the defaults, is none of them
     // (wizard.js openWizard).
     var FIRST_RUN = 'clean';
+    // Grid lines (ADR 0013): a look with `grid` turns them on.
+    var GRID_LINES = forecastAxis.KEYS.gridLines;
     var OWN = { id: 'own', label: 'Your own' };
 
     // Forecast length (emery only): the schema's Other row of a graph's dialog (Graphs › Forecast). Setup shows its
@@ -254,6 +266,7 @@
             out.push((over[BAR_COLOR] === 'white' && env && env.color ? 'solid ' : '') + 'rain bars'
                 + (drawFrom.barsFromTop(over, 'rain', env) ? words.barsTop : ''));
         }
+        if (forecastAxis.gridDrawn(over, env)) { out.push('grid lines'); }
         return out;
     }
 
@@ -264,6 +277,26 @@
      */
     function lookOf(id) {
         return LOOKS.filter(function (look) { return look.id === id; })[0] || null;
+    }
+
+    /**
+     * Whether this watch draws a look: every look, but a days graph's (`days`) only where the
+     * watch draws days graphs (env.forecastSpan: emery), never on an unknown watch.
+     * @param {Object} look A LOOKS entry.
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function offered(look, env) {
+        return !look.days || Boolean(env && env.forecastSpan);
+    }
+
+    /**
+     * The looks New graph and Add a screen offer on this watch (offered), in LOOKS' order.
+     * @param {?Object} env Platform env.
+     * @returns {Array<Object>} LOOKS entries
+     */
+    function templates(env) {
+        return LOOKS.filter(function (look) { return offered(look, env); });
     }
 
     /**
@@ -306,32 +339,35 @@
     function describe(id, env) {
         var look = lookOf(id);
         if (!look) { return 'Keeps your graph as it is now.'; }
-        var over = overAt(look);
+        var over = withGrid(look, overAt(look), env);
         return (look.like ? 'Draws the graph the way ' + look.like + ' does: ' : 'Shows ') + drawnList(over, env) + '.'
             + highLowWords(over, env);
     }
 
     /**
      * The length a look starts on, or another length of its graph, as the Forecast length picker
-     * names it on these settings (forecast-span-hours.js spanLabel): "24 h", or the long span by
+     * names it on these settings (forecast-span-hours.js spanLabel): "24 h", the long span by
      * the hours it shows for the user's weather service and the look's Left axis values ("66 h",
-     * "40 h" with OpenWeatherMap). On a watch with a Forecast length (emery) only.
+     * "40 h" with OpenWeatherMap), or a days graph's "5 days". On a watch with a Forecast length
+     * (emery) only.
      * @param {string} id A look's id.
      * @param {?Object} env Platform env.
      * @param {?Object} S The user's settings (the weather service and the layout).
-     * @param {string} [span] A length ('12' | '24' | '48'); the look's own without.
+     * @param {string} [span] A length ('12' | '24' | '48', or a days look's '72' | '120'); the
+     *   look's own without.
      * @returns {string} '' for no such look, or a watch without the length
      */
     function spanLabel(id, env, S, span) {
         var look = lookOf(id);
         if (!look || !(env && env.forecastSpan)) { return ''; }
-        return spanHours.spanLabel(Object.assign({}, S, look.over, { forecastHours: span || look.span }));
+        return spanHours.spanLabel(Object.assign({}, S, look.over, { forecastHours: span || look.span }), env);
     }
 
     /**
      * A look's graph's lengths as the Forecast length picker names them on these settings
-     * (forecast-span-hours.js spanOptions: the long span by the hours the look shows): Add a
-     * screen's Forecast length. On a watch with a Forecast length (emery) only.
+     * (forecast-span-hours.js spanOptions: the long span by the hours the look shows), a days
+     * look's its days (3 days and 5 days): Add a screen's Forecast length. On a watch with a
+     * Forecast length (emery) only.
      * @param {string} id A look's id.
      * @param {?Object} env Platform env.
      * @param {?Object} S The user's settings.
@@ -340,6 +376,7 @@
     function lookSpanOptions(id, env, S) {
         var look = lookOf(id);
         if (!look || !(env && env.forecastSpan)) { return []; }
+        if (look.days) { return spanHours.DAYS_OPTIONS.slice(); }
         return spanHours.spanOptions(Object.assign({}, S, look.over));
     }
 
@@ -354,7 +391,7 @@
     function summary(id, env) {
         var look = lookOf(id);
         if (!look) { return ''; }
-        return html.capitalize(drawnPhrases(look.over, env, SHORT).join(', '));
+        return html.capitalize(drawnPhrases(withGrid(look, look.over, env), env, SHORT).join(', '));
     }
 
     // The preview's frame height in viewBox units: the tallest legend's (two rows: the
@@ -418,6 +455,21 @@
     }
 
     /**
+     * A look's values with the grid lines it turns on (`grid`), where the watch draws them (emery:
+     * forecast-axis.js isEmery).
+     * @param {Object} look A LOOKS entry.
+     * @param {Object<string, *>} over Its values (overAt).
+     * @param {?Object} env Platform env.
+     * @returns {Object<string, *>}
+     */
+    function withGrid(look, over, env) {
+        if (!look.grid || !forecastAxis.isEmery(env)) { return over; }
+        var out = Object.assign({}, over);
+        out[GRID_LINES] = true;
+        return out;
+    }
+
+    /**
      * The settings a look writes at a length: the defaults of every governed key with the look's
      * own values there (overAt) over them, less the Draw from keys none of its drawn lines reads.
      * @param {{over: Object}} look A LOOKS entry.
@@ -428,10 +480,11 @@
      * @returns {Object<string, *>}
      */
     function valuesOf(look, S, env, defaults, span) {
-        var out = {}, over = overAt(look, span);
+        var out = {}, over = withGrid(look, overAt(look, span), env);
         governed(env).forEach(function (k) {
             out[k] = Object.prototype.hasOwnProperty.call(over, k) ? over[k] : defaults[k];
         });
+        if (Object.prototype.hasOwnProperty.call(over, GRID_LINES)) { out[GRID_LINES] = over[GRID_LINES]; }
         var drawn = Object.assign({}, S, out);
         FROM_KEYS.forEach(function (k) {
             if (!drawFrom.rowLine(drawn, k, env)) { delete out[k]; }
@@ -449,7 +502,7 @@
     function state(S, env) {
         var values = {};
         governed(env).forEach(function (k) { values[k] = S[k]; });
-        return { values: values, span: spanOf(S) };
+        return { values: values, span: spanOf(S, env) };
     }
 
     /**
@@ -506,12 +559,16 @@
 
     /**
      * The Forecast length the settings hold, as the picker's value: '12', '24' or '48' (an absent
-     * or unknown value reads '24', as the phone reads it).
+     * or unknown value reads '24', as the phone reads it), or on emery a days graph's '72' or '120':
+     * setup's row offers the hourly lengths alone (its looks are hourly) and marks none of them for
+     * a days graph, and "Your own" gone back to keeps its days.
      * @param {Object} S Settings.
+     * @param {?Object} [env] Platform env; without it, a days graph reads '24'.
      * @returns {string}
      */
-    function spanOf(S) {
-        return String(spanHours.storedHours(S));
+    function spanOf(S, env) {
+        var days = spanHours.storedDays(S, env);
+        return days ? String(days * 24) : String(spanHours.storedHours(S));
     }
 
     /**
@@ -555,9 +612,10 @@
      */
     function previewSvg(S, env, userData, opts) {
         var hours = spanHours.shownHours(S, env), bare = Boolean(opts && opts.bare);
+        // A days graph draws the sample's days (preview-forecast.js), not its hours.
         var drawn = previewForecast.forecastPreview(S, env, userData, {
-            sample: forecastSample.sample(hours + 1, S.temperatureUnits), minHeight: bare ? 0 : FRAME_H, bleed: false,
-            bare: bare });
+            sample: spanHours.storedDays(S, env) ? null : forecastSample.sample(hours + 1, S.temperatureUnits),
+            minHeight: bare ? 0 : FRAME_H, bleed: false, bare: bare });
         var body = svgLib.unframe(drawn);
         // The graph's ground is the one its own background rect paints (preview-forecast.js
         // forecastPreview: the picked theme's, a light one white).
@@ -575,6 +633,8 @@
         summary: summary,
         spanLabel: spanLabel,
         lookOf: lookOf,
+        offered: offered,
+        templates: templates,
         governed: governed,
         same: same,
         state: state,

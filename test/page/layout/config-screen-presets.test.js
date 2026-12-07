@@ -178,8 +178,9 @@ const CAL = { none: '', compact: '2', full: '3', dense: P.DENSE };
 // The templates a screen's forecast graph can draw, in the roll's order (the Graphs tab's New
 // graph sheet's: the owner's, 2026-11-09, more of them, to show what the graph can draw;
 // 2026-11-10, from the common ways to show the weather, and better too many than too few).
+// Days, the days graph's (ADR 0014), only where the watch draws one: emery.
 const TEMPLATE_IDS = ['classic', 'clean', 'stripes', 'simple', 'rain', 'sky', 'clouds', 'outdoor', 'sun', 'comfort', 'wind',
-  'storm', 'pressure', 'meteogram'];
+  'storm', 'pressure', 'meteogram', 'days'];
 const KIND_IDS = ['blank', 'forecast', 'health', 'radar', 'healthfc', 'radarfc'];
 // A first graph that draws four series already, for the five-metric limit.
 const BUSY = { secondaryLine: 'precip_prob', secondaryLineStyle: 'line', thirdLine: 'wind', fourthLine: 'uv', fifthLine: 'gust' };
@@ -226,7 +227,10 @@ test('the kinds: Blank, the forecast screen, Health, Rain radar and two graphs o
   assert.deepEqual(P.templates(EMERY).map((look) => look.id), TEMPLATE_IDS);
   assert.deepEqual(TEMPLATE_IDS, WF.LOOKS.map((look) => look.id));
   assert.deepEqual(P.templates(BASALT), [], 'a watch with one graph keeps it on every screen');
-  assert.equal(P.templates(null).length, TEMPLATE_IDS.length, 'an unknown watch has graph styles');
+  assert.deepEqual(P.templates(null).map((look) => look.id), TEMPLATE_IDS.filter((id) => id !== 'days'),
+    'an unknown watch has graph styles, not the days graph that Forecast length offers on emery alone');
+  assert.equal(P.template('days', EMERY).label, 'Days');
+  assert.equal(P.template('days', null), null);
   assert.equal(P.template('clean', EMERY).label, 'Clean');
   assert.equal(P.template('clean', BASALT), null);
   assert.equal(P.template('nope', EMERY), null);
@@ -931,7 +935,7 @@ test('the roll is drawn once while it is open: the graphs beside the one picked 
   assert.deepEqual(pickShown(ed)[0], false);
   let steps = 1;
   for (; steps < 20 && !TEMPLATE_IDS.slice(2).every(drawn); steps++) { t.mock.timers.tick(16); }
-  assert.equal(steps, 4, 'then the rest');
+  assert.equal(steps, 5, 'then the rest');
   // Another layout, Health or a screen of two graphs: the roll as it is, hidden where it has no use;
   // a layout picked anew has its graph put back in the middle (Sky 1000 px in, the roll 390 wide).
   const strip = ed.querySelector('[data-sa-roll]'), sky = strip.querySelector('[data-sa-g="sky"]');

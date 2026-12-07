@@ -165,6 +165,10 @@ var APP_FILES = [
   // The grid lines' rules (window.TempGrid, the watch's temp_grid.h mirrored, a leaf): the
   // forecast preview binds it while its body runs, so it precedes it.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/temp-grid.js'),
+  // A days graph's columns, bars, ticks and weekdays (window.DaysGraph, the watch's
+  // forecast_days.h mirrored, a leaf): the forecast preview binds it while its body runs, so it
+  // precedes it.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/days-graph.js'),
   path.join(ROOT, 'src/pkjs/page/forecast-graphs/preview-forecast.js'),
   path.join(ROOT, 'src/pkjs/page/weather/preview-radar.js'),
   path.join(ROOT, 'src/pkjs/page/telemetry/preview-diagnostics.js'),

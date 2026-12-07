@@ -1845,7 +1845,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (item && env && env.forecastSpan) {
             var Sk = c.look ? null : GS.settingsFor(N, c.k);
             h += c.look ? segRow('Forecast length', 'aspan', PRESETS.spanOptions(c.look, env, N), c.span)
-                : segRow('Forecast length', 'aspan', spanHours.spanOptions(Sk), String(Sk.forecastHours), YOUR_LENGTH);
+                : segRow('Forecast length', 'aspan', spanHours.storedDays(Sk, env) ? spanHours.DAYS_OPTIONS.slice()
+                    : spanHours.spanOptions(Sk), String(Sk.forecastHours), YOUR_LENGTH);
         }
         foot.innerHTML = h + (c.why ? '<div class="sa-why" role="status">' + esc(c.why) + '</div>' : '')
             + '<button type="button" class="sa-add" data-se="addnow"' + (c.why ? ' disabled' : '') + '>'

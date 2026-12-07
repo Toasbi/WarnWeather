@@ -306,13 +306,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * A graph's row line: its length and the screens it shows on (screenNames), "66 h · Flick 1",
-     * "24 h · No screen".
+     * "5 days · Default", "24 h · No screen".
      * @param {Object} Sk The graph's settings.
      * @param {string[]} names The screens it shows on.
+     * @param {?Object} env Platform env (a days graph's length: forecast-span-hours.js spanLabel).
      * @returns {string}
      */
-    function cardLine(Sk, names) {
-        var len = spanHours.spanLabel(Sk);
+    function cardLine(Sk, names, env) {
+        var len = spanHours.spanLabel(Sk, env);
         return (len ? len + ' · ' : '') + (names.length ? names.join(', ') : 'No screen');
     }
 
@@ -872,12 +873,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function startOptions(S, env) {
         var N = normalize(S);
-        var out = forecastLooks().LOOKS.map(function (look) {
+        var out = forecastLooks().templates(env).map(function (look) {
             return [look.label, look.id, { desc: templateLine(S, env, look.id) }];
         });
         out.push(['Or copy one of your graphs', GROUP, { groupHeader: true, disabled: true }]);
         existing(N).forEach(function (k) {
-            var len = spanHours.spanLabel(GS.settingsFor(N, k));
+            var len = spanHours.spanLabel(GS.settingsFor(N, k), env);
             out.push(['Copy of ' + GS.name(N, k), COPY + (k + 1), { desc: (len ? len + ' · ' : '') + 'Its lines and colors' }]);
         });
         return out;
@@ -1077,7 +1078,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             solo: solo,
             rows: (solo ? [0] : existing(N)).map(function (k) {
                 var Sk = GS.settingsFor(N, k), series = seriesIn([Sk], env);
-                return { k: k, Sk: Sk, name: graphName(N, env, k), where: solo ? '' : cardLine(Sk, names[k] || []),
+                return { k: k, Sk: Sk, name: graphName(N, env, k), where: solo ? '' : cardLine(Sk, names[k] || [], env),
                     metrics: series.length ? series.map(seriesName).join(', ') : 'No metrics',
                     room: roomText(series.length, shown.indexOf(k) !== -1, used, env) };
             })

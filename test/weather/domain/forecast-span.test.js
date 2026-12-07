@@ -145,18 +145,24 @@ test('lockstep: the schema\'s forecastHours options are CHOICES, its default the
   assert.ok(item, 'the schema has the forecastHours row');
   // The options are forecast-span-hours.js spanOptions (the forecastSpanOptions resolver):
   // whatever the provider and layout, the values are CHOICES; only the long span's label moves.
+  // On emery a days graph's 3 days and 5 days follow them (DAYS_CHOICES, ADR 0014).
   assert.deepEqual(item.optionsFrom, { resolver: 'forecastSpanOptions' });
+  const EMERY = { forecastSpan: true };
   [{}, { provider: 'openweathermap' }, { provider: 'wunderground', forecastAxisNumbers: 'off' },
     { provider: 'metno', largeGraphFont: true }].forEach((s) => {
     assert.deepEqual(forecastSpanHours.spanOptions(s).map((o) => o[1]), forecastSpan.CHOICES,
       JSON.stringify(s));
+    assert.deepEqual(forecastSpanHours.spanOptions(s, EMERY).map((o) => o[1]),
+      forecastSpan.CHOICES.concat(forecastSpanHours.DAYS_CHOICES), 'emery ' + JSON.stringify(s));
   });
+  assert.deepEqual(forecastSpanHours.spanOptions({}, EMERY).slice(3), [['3 days', '72'], ['5 days', '120']]);
   // A new install takes the long span, and setup starts it on Clean's, which takes it too
   // (page/settings/wizard/wizard-forecast.js); DAY_HOURS is what an absent value reads, the span an install
   // from before the key keeps.
   assert.equal(item.defaultValue, forecastSpan.CHOICES[2]);
   assert.equal(forecastSpan.storedHours({}), forecastSpan.DAY_HOURS);
-  assert.deepEqual(Object.keys(item.hintByValue).sort(), forecastSpan.CHOICES.slice().sort());
+  assert.deepEqual(Object.keys(item.hintByValue).sort(),
+    forecastSpan.CHOICES.concat(forecastSpanHours.DAYS_CHOICES).sort());
 });
 
 test('a full feed at the default emery layout is labelled 58 h, its whole hours at the 3 px pitch', () => {

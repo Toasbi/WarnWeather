@@ -259,6 +259,24 @@ test('a days graph (ADR 0014): its record names its days, On axis packs as On gr
   assert.equal(wire.hoursSent(lone, EMERY), 24);
 });
 
+test('a days graph\'s grid line values on Auto stand at the right, beside its high and low On graph', () => {
+  // A stored On axis draws On graph on a days graph (ADR 0014), so Auto resolves as it does
+  // beside the high and low On graph (ADR 0013): Right. The same graph at 24 h keeps its axis: Left.
+  const grid = { gridLines: true, gridValues: 'auto', forecastAxisNumbers: 'axis' };
+  const place = (rec) => (rec[GS.GRID] >> forecastAxis.GRID.PLACE_SHIFT) & 3;
+  const days = buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, { forecastHours: '120' })), EMERY, NOW)
+    .CLAY_GRAPH_STYLE_2_UINT8;
+  assert.equal(days[GS.GRID] & forecastAxis.GRID.ON, forecastAxis.GRID.ON);
+  assert.equal(place(days), forecastAxis.GRID_PLACES.indexOf('right'));
+  const hourly = buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, { forecastHours: '24' })), EMERY, NOW)
+    .CLAY_GRAPH_STYLE_2_UINT8;
+  assert.equal(place(hourly), forecastAxis.GRID_PLACES.indexOf('left'));
+  // A side picked stays where it was picked.
+  const left = buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, { forecastHours: '120',
+    gridValues: 'left' })), EMERY, NOW).CLAY_GRAPH_STYLE_2_UINT8;
+  assert.equal(place(left), forecastAxis.GRID_PLACES.indexOf('left'));
+});
+
 test('the bake sends one metric twice when one style draws it as a line and another as a stripe', () => {
   const two = Object.assign({}, LONG, { thirdLine: 'precip_prob', secondaryLine: 'cloud',
     secondaryLineStyle: 'stripeTop', thirdLineStyle: 'stripeTop' });
