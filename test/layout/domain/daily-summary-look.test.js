@@ -1,0 +1,81 @@
+'use strict';
+// Daily summary's look as the watch lays it out (src/pkjs/layout/domain/daily-summary-look.js, the
+// mirror of src/c/appendix/daily_summary.h; scripts/check-daily-summary-lockstep.js holds the two
+// together case for case): the cases ADR 0015 names, pinned here on the mirror's own.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('../../../src/pkjs/layout/domain/daily-summary-look.js');
+const vc = require('../../../src/pkjs/layout/domain/view-cycle.js');
+
+const ICONS = L.LOOK.ICONS;
+const day = (o) => Object.assign({ wd: 25, hi: 7, bar: 3, lo: 13, icon: 19, iconSmall: 16 }, o || {});
+
+test('the heights ADR 0015 names: 49 px with icons and 29 without at 5 days, 35 under a days graph', () => {
+  assert.equal(L.height(5 | ICONS), 49);
+  assert.equal(L.height(5), 29);
+  assert.equal(L.height(5 | ICONS | L.LOOK.NO_WD), 35);
+  assert.equal(L.height(3 | ICONS), 29, '3 days: the icon beside the weekday over the high|low');
+  assert.equal(L.height(5 | ICONS | L.LOOK.STACKED), 63, 'every high over its low: a row more');
+  // view-cycle.js sizes the piece over the clock with its own copy.
+  for (let look = 0; look < 128; look++) { assert.equal(vc.dailySummaryH(look), L.height(look), String(look)); }
+});
+
+test('the rows: 5 days the weekday, the icon and the high|low; 3 days the icon beside the text', () => {
+  assert.deepEqual(L.rows(5 | ICONS), { wd: 2, icon: 16, hi: 36, lo: -1 });
+  assert.deepEqual(L.rows(5), { wd: 2, icon: -1, hi: 16, lo: -1 });
+  assert.deepEqual(L.rows(3 | ICONS), { wd: 2, icon: 6, hi: 16, lo: -1 });
+  assert.deepEqual(L.rows(5 | ICONS | L.LOOK.NO_WD), { wd: -1, icon: 2, hi: 22, lo: -1 });
+});
+
+test('the columns: the days graph\'s day beside one of as many days, else W / days from the left', () => {
+  assert.equal(L.colW(5, 200, 5), 40, '5 days at 5 px a step');
+  assert.equal(L.colW(3, 200, 3), 64, '3 days at 8 px a step');
+  assert.equal(L.colW(3, 200, 5), 66);
+  assert.equal(L.colW(5, 200, 0), 40);
+});
+
+test('the fit: as set while every day fits, then the 15 px icons beside the text, then high over low', () => {
+  const look5 = 5 | ICONS, look3 = 3 | ICONS;
+  assert.equal(L.fit(look5, [day(), day()], 40), look5);
+  assert.equal(L.fit(look5, [day({ hi: 20, lo: 20 })], 40), look5 | L.LOOK.STACKED, '5 days: straight to stacked');
+  // 3 days: icon 19 + 4 + 25 = 48 of 64 fits; a wider weekday takes the small icons first.
+  assert.equal(L.fit(look3, [day()], 64), look3);
+  assert.equal(L.fit(look3, [day({ wd: 40 })], 64), look3 | L.LOOK.SMALL);
+  assert.equal(L.fit(look3, [day({ wd: 50 })], 64), look3 | L.LOOK.SMALL | L.LOOK.STACKED, 'stacked keeps the 15 px icons');
+  // The watch's bits in the look it starts from are its own: dropped first.
+  assert.equal(L.fit(look5 | L.LOOK.STACKED | L.LOOK.SMALL, [day()], 40), look5);
+});
+
+test('a day across its column: each part centred, the high|low one block, beside the icon at 3 days', () => {
+  assert.deepEqual(L.x(day(), 5 | ICONS, 40, 40), { icon: 51, wd: 48, hi: 49, bar: 56, lo: 59 });
+  assert.deepEqual(L.x(day(), 5 | ICONS | L.LOOK.STACKED, 0, 40), { icon: 11, wd: 8, hi: 17, bar: -1, lo: 14 });
+  const side = L.x(day(), 3 | ICONS, 0, 64);
+  assert.equal(side.icon, 8);
+  assert.equal(side.wd, side.icon + 19 + L.ICON_GAP);
+});
+
+test('the split of the graph\'s band: flush over it, or under it past its 4 px pad; the 15 px icons for a short graph', () => {
+  const over = L.split(L.PLACE.OVER, 5 | ICONS, 120, true);
+  assert.deepEqual(over, { look: 5 | ICONS, lead: 0, graphH: 71, ticksOnly: true, sumH: 49, sumY: 0, graphY: 49 });
+  const under = L.split(L.PLACE.UNDER, 5 | ICONS | L.LOOK.NO_WD, 120, true);
+  assert.deepEqual(under, { look: 5 | ICONS | L.LOOK.NO_WD, lead: 4, graphH: 81, ticksOnly: false, sumH: 39, sumY: 81,
+    graphY: 0 });
+  // Room for under 20 of the graph's lines with the 17 px icons: the 15 px ones.
+  assert.equal(L.split(L.PLACE.OVER, 5 | ICONS, 49 + 20 + 19, false).look, 5 | ICONS | L.LOOK.SMALL);
+  assert.equal(L.split(L.PLACE.OVER, 5 | ICONS, 49 + 20 + 20, false).look, 5 | ICONS);
+  assert.equal(L.split(L.PLACE.UNDER, 5 | ICONS, 10, false).graphH, 0, 'never below none');
+  // Under a days graph of as many days the summary drops its weekdays (base look).
+  assert.equal(L.baseLook(5 | ICONS, L.PLACE.UNDER, true), 5 | ICONS | L.LOOK.NO_WD);
+  assert.equal(L.baseLook(5 | ICONS, L.PLACE.OVER, true), 5 | ICONS);
+  assert.equal(L.baseLook(0xFF, L.PLACE.CLOCK, false), 0x0F, 'the wire\'s bits alone');
+});
+
+test('the days shown: those whose noon is past today\'s midnight drop out, each in its column from the origin', () => {
+  const start = 1765062000, D = L.DAY_S;
+  assert.equal(L.past(start, 5, start), 0);
+  assert.equal(L.past(start, 5, start + D), 1);
+  assert.equal(L.past(start, 5, start + 10 * D), 5);
+  assert.equal(L.column(start, 2, start), 2);
+  assert.equal(L.column(start, 0, start + D), -1);
+  assert.equal(L.column(start, 3, start + D), 2);
+});

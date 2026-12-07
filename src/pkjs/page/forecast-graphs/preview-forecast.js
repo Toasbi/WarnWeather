@@ -469,7 +469,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      * @param {Object} env Config-UI environment facts ({ color, platform, … }).
      * @param {Object} [userData] Page userData; `palette` is the page-open snapshot.
      * @param {{sample: Object, minHeight: number, bleed: boolean, bare: boolean, axisY: number,
-     *     watch: {u: number, f: number, w: number, h: number, pad: number, large: boolean}}} [opts]
+     *     watch: {u: number, f: number, w: number, h: number, pad: number, large: boolean},
+     *     ticksOnly: boolean}} [opts]
      *   For the setup wizard and the Watchface tab's watch, which call this directly
      *   (window.PreviewForecast); the settings page's block call passes none. `sample`: the
      *   weather to draw in its shape (forecast-sample.js sample), so a span draws its own hours;
@@ -486,7 +487,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      *   A days graph (Forecast length 3 days or 5 days on emery: forecast-span-hours.js
      *   storedDays) draws THE DAYS below: forecast-sample.js' days in 3-hour steps, whatever hourly
      *   `sample` the caller hands (a days sample, one with stepHours, is drawn as given), each named
-     *   from `now`'s day (the clock's without).
+     *   from `now`'s day (the clock's without). `ticksOnly`: a days graph right under Daily
+     *   summary of its days, which names them (forecast_layer.c forecast_layer_set_weekdays): its
+     *   ticks without its weekdays.
      * @returns {string} SVG markup.
      */
     function forecastPreview(state, env, userData, opts) {
@@ -886,7 +889,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 ticks += rect(Math.round(tickX(i) / u) * u, AXIS_Y, u, (big ? 7 : 5) * u, big ? FUR.big : FUR.small);
             }
             var w = Math.round(plotW / u), dayW = daysGraph.dayW(daysSpan.pitch), x0 = Math.round(PX0 / u);
-            for (var d = 0; daysGraph.whole(d, daysSpan.pitch, w) && sample.weekdays[d]; d += 1) {
+            var named = !(opts && opts.ticksOnly);
+            for (var d = 0; named && daysGraph.whole(d, daysSpan.pitch, w) && sample.weekdays[d]; d += 1) {
                 labels += WT.inBox(DAYS_LABEL_CH, false, { x: x0 + d * dayW, y: top, w: dayW }, 'center', ink.fg,
                     sample.weekdays[d]);
             }

@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// Lockstep between the watch's Daily summary rules and the settings page's mirror. Reads the lines
+// test/c/daily_summary_dump.c prints (src/c/appendix/daily_summary.h's results: every look's rows
+// and height, the columns, each day's parts across, the fit, the days past, the columns days stand
+// in, the look a place starts from and the split of the graph's band) and recomputes each with
+// src/pkjs/layout/domain/daily-summary-look.js: the constants, every line's text and the cases'
+// counts must agree, so a shrunken loop cannot pass either. view-cycle.js dailySummaryH, which sizes
+// the piece over the clock for the fit check, is held to the same heights.
+// Run by scripts/test-c.sh; any disagreement fails the build.
+'use strict';
+const fs = require('fs');
+const look = require('../src/pkjs/layout/domain/daily-summary-look.js');
+const vc = require('../src/pkjs/layout/domain/view-cycle.js');
+
+const lines = fs.readFileSync(process.argv[2] || 0, 'utf8').trim().split('\n');
+let bad = 0;
+const fail = (what) => {
+  if (bad < 15) { console.log('Daily summary lockstep: ' + what); }
+  bad++;
+};
+
+const L = look.LOOK, P = look.PLACE;
+const CONST = [['LOOK.DAYS', L.DAYS], ['LOOK.ICONS', L.ICONS], ['LOOK.WIRE', L.WIRE], ['LOOK.SMALL', L.SMALL],
+  ['LOOK.STACKED', L.STACKED], ['LOOK.NO_WD', L.NO_WD], ['PLACE.NONE', P.NONE], ['PLACE.CLOCK', P.CLOCK],
+  ['PLACE.OVER', P.OVER], ['PLACE.UNDER', P.UNDER], ['EXT_DAILY_SHIFT', vc.EXT_DAILY_SHIFT],
+  ['FONT_H', look.FONT_H], ['PAD', look.PAD], ['GAP', look.GAP], ['ICON_GAP', look.ICON_GAP],
+  ['ICON_PX', look.ICON_PX], ['ICON_SMALL_PX', look.ICON_SMALL_PX], ['FIT_PAD', look.FIT_PAD],
+  ['GRAPH_GAP', look.GRAPH_GAP], ['GRAPH_FOOT', look.GRAPH_FOOT], ['GRAPH_TICKS', look.GRAPH_TICKS],
+  ['PLOT_MIN', look.PLOT_MIN], ['DAY_S', look.DAY_S], ['NOON_S', look.NOON_S], ['CAP', look.CAP],
+  ['INK_TOP', look.INK_TOP]];
+const head = lines.shift().split(' ');
+if (head[0] !== 'CONST' || head.length !== CONST.length + 1) {
+  console.log('Daily summary lockstep: the dump has no CONST header');
+  process.exit(1);
+}
+CONST.forEach(([name, value], i) => {
+  if (Number(head[i + 1]) !== value) { fail(name + ' is ' + head[i + 1] + ' on the watch, ' + value + ' in the mirror'); }
+});
+
+const START = 1765062000;
+/**
+ * A day's widths from six numbers of a line.
+ * @param {number[]} a wd, hi, bar, lo, icon, icon_small
+ * @returns {{wd: number, hi: number, bar: number, lo: number, icon: number, iconSmall: number}}
+ */
+const widths = (a) => ({ wd: a[0], hi: a[1], bar: a[2], lo: a[3], icon: a[4], iconSmall: a[5] });
+
+/**
+ * A case's line as the mirror writes it.
+ * @param {string} kind The case's letter.
+ * @param {number[]} a Its inputs.
+ * @returns {?string} null for an unknown kind
+ */
+function lineOf(kind, a) {
+  const out = [kind].concat(a).join(' ') + ' =';
+  if (kind === 'L') {
+    const k = a[0], r = look.rows(k);
+    if (vc.dailySummaryH(k) !== look.height(k)) { fail('view-cycle.js dailySummaryH(' + k + ') is ' + vc.dailySummaryH(k)); }
+    return out + ' ' + [look.days(k), look.side(k) ? 1 : 0, look.iconPx(k), look.lines(k), look.textH(k),
+      look.height(k), r.wd, r.icon, r.hi, r.lo].join(' ');
+  }
+  if (kind === 'C') { return out + ' ' + look.colW(a[0], a[1], a[2]); }
+  if (kind === 'X') {
+    const [k, colX, colW] = a, w = widths(a.slice(3)), x = look.x(w, k, colX, colW);
+    return out + ' ' + [look.iconW(w, k), look.numbersW(w, k), look.need(w, k), x.wd, x.icon, x.hi, x.bar, x.lo].join(' ');
+  }
+  if (kind === 'F') {
+    const [k, colW, n] = a, ws = [];
+    for (let i = 0; i < n; i++) { ws.push(widths(a.slice(3 + 6 * i, 9 + 6 * i))); }
+    return out + ' ' + (look.fits(ws, k, colW) ? 1 : 0) + ' ' + look.fit(k, ws, colW);
+  }
+  if (kind === 'T') { return out + ' ' + look.past(START, a[1], START - a[0]); }
+  if (kind === 'K') { return out + ' ' + look.column(START, a[0], START - a[1]); }
+  if (kind === 'B') { return out + ' ' + look.baseLook(a[0], a[1], Boolean(a[2])); }
+  if (kind === 'S') {
+    const s = look.split(a[0], a[1], a[2], Boolean(a[3]));
+    return out + ' ' + [s.sumY, s.sumH, s.lead, s.graphY, s.graphH, s.look, s.ticksOnly ? 1 : 0].join(' ');
+  }
+  return null;
+}
+
+const KINDS = ['L', 'C', 'X', 'F', 'T', 'K', 'B', 'S'];
+const counts = {};
+KINDS.forEach((k) => { counts[k] = 0; });
+let end = null;
+lines.forEach((line, n) => {
+  const words = line.split(' ');
+  const kind = words[0];
+  if (kind === 'END') {
+    end = words.slice(1).map(Number);
+    return;
+  }
+  const want = lineOf(kind, words.slice(1, words.indexOf('=')).map(Number));
+  if (want === null) {
+    fail('line ' + (n + 2) + ' is ' + JSON.stringify(line));
+    return;
+  }
+  counts[kind]++;
+  if (want !== line) { fail('MISMATCH\n  watch  ' + line + '\n  mirror ' + want); }
+});
+const read = KINDS.map((k) => counts[k]);
+if (!end || end.join(' ') !== read.join(' ')) {
+  fail('the dump ends ' + JSON.stringify(end) + ', read ' + JSON.stringify(read));
+}
+if (counts.X < 5000 || counts.F < 5000 || counts.S < 10000) {
+  fail('only ' + counts.X + ' days across, ' + counts.F + ' fits and ' + counts.S + ' splits');
+}
+if (bad) {
+  console.log(bad + ' Daily summary case(s) disagree');
+  process.exit(1);
+}
+console.log('Daily summary lockstep OK (' + KINDS.map((k) => counts[k] + ' ' + k).join(', ') + ')');

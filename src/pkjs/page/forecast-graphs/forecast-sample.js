@@ -23,7 +23,9 @@
 // feels-like under the air by the wind and in heavy rain, dew point closer to the air in rain, cloud
 // from the chance of rain, a UV index of 1 at the most, and a low coming through. The nights run
 // from 15:54 to 08:13, and the steps before 15:00 are past, as the hourly sample's afternoon starts
-// then.
+// then. Daily summary's days (Pebble Time 2, ADR 0015) come with them: each day's weather icon
+// (sunny, a few clouds, rain, drizzle, snow) and its high and low, the highest and lowest of its
+// steps.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings-page
 // webview (scripts/build-config-page.js' APP_FILES, ahead of preview-forecast.js and wizard.js),
@@ -132,6 +134,9 @@
     var DAYS_NOW_HOUR = START_HOUR;
     // A day's name as the watch prints it (strftime's %a; the page speaks English).
     var WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    // Each day's weather icon as Daily summary's tuple names it (daily-summary-wire.js: its place
+    // after STATUS_ICON_COND_SUN): sun, sun and cloud, rain, drizzle, snow.
+    var DAY_CONDS = [0, 2, 8, 7, 10];
 
     /**
      * The days a days graph of `days` days draws (THE DAYS), in the shape forecastPreview's `sample`
@@ -144,7 +149,9 @@
      * @returns {{startHour: number, stepHours: number, days: number, nowHour: number,
      *     weekdays: string[], nights: Array.<Array.<number>>, temps: number[], feels: number[],
      *     dew: number[], precip: number[], cloud: number[], rain: number[], uv: number[],
-     *     wind: number[], gust: number[], pressure: number[]}} The sample.
+     *     wind: number[], gust: number[], pressure: number[],
+     *     daily: Array.<{weekday: string, cond: number, high: number, low: number}>}} The sample;
+     *     `daily` holds Daily summary's five days from today, whatever `days` is.
      */
     function daysSample(days, units, now) {
         var d = DAYS_VALUES[days] ? days : 5, n = DAYS_VALUES[d], k, i;
@@ -159,6 +166,13 @@
         }
         var today = (now || new Date()).getDay();
         for (i = 0; i <= d; i += 1) { out.weekdays.push(WEEKDAYS[(today + i) % 7]); }
+        out.daily = DAY_CONDS.map(function (cond, day) {
+            var steps = STEPS.temps.slice(day * STEPS_PER_DAY, (day + 1) * STEPS_PER_DAY).map(function (t) {
+                return units === 'f' ? Math.round(t * 9 / 5 + 32) : t;
+            });
+            return { weekday: WEEKDAYS[(today + day) % 7], cond: cond, high: Math.max.apply(null, steps),
+                low: Math.min.apply(null, steps) };
+        });
         // Each night from a day's sunset to the next day's sunrise, the one before the first day's
         // too, held to the steps drawn.
         for (i = -1; i <= d; i += 1) {
