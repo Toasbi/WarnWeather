@@ -10,6 +10,7 @@ var wireUnits = require('../../wire/domain/wire-units.js');
 var scaleTrendToBytes = wireUnits.scaleTrendToBytes;
 var zeroFilledArray = wireUnits.zeroFilledArray;
 var dayPeaks = require('./day-peaks.js');
+var forecastDays = require('./forecast-days.js');
 var feelsLike = require('./feels-like.js');
 var hourlyWindow = require('./hourly-window.js');
 var condition = require('./condition.js');
@@ -153,7 +154,44 @@ function buildPayload(forecast, nowEpoch) {
     // The day-max slots' *_DAY_PEAKS triples (day-peaks.js), with the earlier
     // peaks this fetch recalled.
     dayPeaks.addToPayload(payload, forecast, forecast.earlierPeaks || null, nowEpoch);
+    if (forecast.options && forecast.options.days) { addDaysInput(payload, forecast, nowEpoch); }
     return payload;
+}
+
+/**
+ * While the days are fetched (fetch-options.js days): every day's high, low and condition
+ * (forecast-days.js), the Today's high and low slot's tomorrow read from the second of them, so
+ * the slot and Daily summary never disagree (ADR 0015), and DAYS_INPUT, what the days series and
+ * Daily summary are built from (render-payload.js): the days, the provider's whole hourly series
+ * from FORECAST_START, past the payload's hours, and today's temperatures before it (day-peaks.js
+ * earlierHours). Transient PKJS-only: render-payload removes DAYS_INPUT before send.
+ *
+ * @param {Object} payload The weather payload (mutated).
+ * @param {Object} forecast The provider's fields.
+ * @param {number} nowEpoch The payload's time, in epoch seconds.
+ * @returns {void}
+ */
+function addDaysInput(payload, forecast, nowEpoch) {
+    var range = payload.TEMP_DAY_RANGE;
+    var days = forecastDays.days({
+        startEpoch: forecast.startTime,
+        nowEpoch: nowEpoch,
+        temps: forecast.tempTrend,
+        conditions: forecast.conditionTrend,
+        daily: forecast.dailyForecast,
+        today: range ? range.today : null
+    });
+    if (range && days[1] && days[1].high !== null) { range.tomorrow = [days[1].high, days[1].low]; }
+    var series = {};
+    GRAPH_SERIES.concat(['aqiTrend']).forEach(function (key) {
+        series[key] = Array.isArray(forecast[key]) ? forecast[key] : [];
+    });
+    payload.DAYS_INPUT = {
+        days: days,
+        startEpoch: forecast.startTime,
+        series: series,
+        earlierTemps: forecast.earlierTemps || null
+    };
 }
 
 /**
@@ -378,5 +416,6 @@ module.exports = {
     hourShift: hourShift,
     adoptReadings: adoptReadings,
     payloadEntries: payloadEntries,
-    buildPayload: buildPayload
+    buildPayload: buildPayload,
+    addDaysInput: addDaysInput
 };

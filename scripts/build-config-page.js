@@ -367,7 +367,7 @@ var APP_FILES = [
   // and the card never shows — test/page/settings/config-page-bundle.test.js pins its
   // registration into the page.
   path.join(ROOT, 'src/pkjs/page/notices/feature-tips-panel.js'),
-  // The Weather tab kit (live graphs / 5-day / saved locations), nine
+  // The Weather tab kit (live graphs / 5-day / saved locations), ten
   // files. Order is load-bearing within the group for all but
   // vendor-suncalc.js (window.SunCalc is read lazily at render time, so it
   // only has to be somewhere in the bundle): each of the others publishes a
@@ -378,6 +378,8 @@ var APP_FILES = [
   // stylesheet string; and weather-tab.js reads five of them (Model, Data,
   // Charts, Css, Interact) while its own top-level body runs.
   path.join(ROOT, 'src/pkjs/page/theme/vendor-suncalc.js'),
+  // The day's condition rule, which weather-tab-model.js reads at load (window.DailyCondition).
+  path.join(ROOT, 'src/pkjs/weather/domain/daily-condition.js'),
   path.join(ROOT, 'src/pkjs/weather/domain/weather-tab-model.js'),
   path.join(ROOT, 'src/pkjs/weather/adapter/weather-tab-data.js'),
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-icons.js'),

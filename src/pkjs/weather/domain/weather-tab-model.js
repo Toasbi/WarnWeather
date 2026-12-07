@@ -11,6 +11,9 @@
 (function () {
     'use strict';
 
+    var dailyCondition = typeof require !== 'undefined'
+        ? require('./daily-condition.js') : window.DailyCondition;
+
     // Providers the page itself can fetch (data: URI webview, null origin —
     // CORS must be permissive). WU is excluded (its key never enters the
     // settings blob), Met.no is excluded (its TOS-required User-Agent header
@@ -458,10 +461,6 @@
 
     // Severity order for picking one icon to represent a whole day: the most
     // weather-significant condition seen in daytime hours wins.
-    var ICON_SEVERITY = {
-        thunder: 9, snow: 8, sleet: 7, showers: 6, rain: 5,
-        drizzle: 4, fog: 3, cloudy: 2, partly: 1, clear: 0
-    };
 
     /**
      * WMO weather code (Open-Meteo, and tomorrow.io/brightsky after their own
@@ -538,24 +537,13 @@
     }
 
     /**
-     * Pick the one icon that represents a day: the most severe daytime icon.
+     * Pick the one icon that represents a day: the most severe daytime icon
+     * (daily-condition.js, which Daily summary's conditions share).
      * @param {Array<?string>} icons Hour icons for the day (index 0 = 00:00 local).
      * @returns {?string} Icon id, or null when nothing usable.
      */
     function pickDailyIcon(icons) {
-        var best = null;
-        var bestRank = -1;
-        for (var h = 6; h <= 20 && h < icons.length; h += 1) {
-            var icon = icons[h];
-            if (!icon) { continue; }
-            var rank = ICON_SEVERITY[icon] || 0;
-            if (rank > bestRank) { bestRank = rank; best = icon; }
-        }
-        if (best) { return best; }
-        for (var i = 0; i < icons.length; i += 1) {
-            if (icons[i]) { return icons[i]; }
-        }
-        return null;
+        return dailyCondition.pickDailyIcon(icons);
     }
 
     // --- hour convention ---------------------------------------------------------

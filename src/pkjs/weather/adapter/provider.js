@@ -66,6 +66,7 @@ var WeatherProvider = function() {
     // hands it on as the triples' third entry). Which metrics keep a record and
     // the wind unit a dip is judged in are options.dayPeakCodes/windUnits.
     this.earlierPeaks = {};
+    this.earlierTemps = null;
     // AQI is opt-in (status slot only); empty → the slot shows '--' unless a
     // fetch fills it. Transient: consumed by formatValue, never wired.
     this.aqiTrend = [];
@@ -638,6 +639,7 @@ WeatherProvider.prototype.fetchWithCoordinates = function(lat, lon, onSuccess, o
                     // failed.
                     var recalled = dayPeaks.recall(self, lat, lon, Math.floor(Date.now() / 1000), dayPeaksStore.load);
                     self.earlierPeaks = recalled.earlier;
+                    self.earlierTemps = recalled.earlierTemps;
                     // This runs inside an XHR callback: a throw here would
                     // escape every try and leave the fetch unfinished, so it
                     // is reported as a failure instead.

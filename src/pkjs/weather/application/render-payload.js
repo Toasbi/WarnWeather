@@ -45,6 +45,8 @@ function toRenderPayload(payload, settings, watchInfo, now, facts) {
     statusLines.buildStatusLines(payload, settings, watchInfo, now, facts);
     forecastSeries.applyForecastSeries(payload, settings, watchInfo);
     BAKE_ONLY_KEYS.forEach(function (key) { delete payload[key]; });
+    // The days' inputs (forecast-model.js addDaysInput), never a wire key.
+    delete payload.DAYS_INPUT;
     return payload;
 }
 
