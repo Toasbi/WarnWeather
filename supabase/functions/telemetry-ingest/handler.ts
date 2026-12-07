@@ -284,11 +284,11 @@ const settingsSchema = z
     customViewExt1: z.number().int().min(0).max(0x7FFF).optional(),
     customViewExt2: z.number().int().min(0).max(0x7FFF).optional(),
     // Daily summary (ADR 0015, src/pkjs/layout/domain/daily-summary.js telemetryCodes), each
-    // screen's while a screen shows it (emery only): 0 for a screen without it, else its place
-    // (1 + the bands above it) * 1000 + its days (3 or 5) * 100 + 10 with Weather icons + 1 with
-    // Weekdays. DEPLOY-ORDERING: ship this function before the app release that sends them, or
-    // the strip step silently drops them. Open-ended ints: a place or a look a later release
-    // adds cannot 400 the batch.
+    // screen's while a screen shows it (emery only): 0 for a screen without it, else 10000 with
+    // Bold values + its place (1 + the bands above it) * 1000 + its days (3 or 5) * 100 + 10 with
+    // Weather icons + 1 with Weekdays. DEPLOY-ORDERING: ship this function before the app release
+    // that sends them, or the strip step silently drops them. Open-ended ints: a place or a look a
+    // later release adds cannot 400 the batch (Bold values' 10000 needs no deploy of its own).
     dailySummary0: z.number().int().min(0).optional(),
     dailySummary1: z.number().int().min(0).optional(),
     dailySummary2: z.number().int().min(0).optional(),

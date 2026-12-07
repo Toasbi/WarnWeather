@@ -826,9 +826,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         customViewExt1: customExt ? (customExt[1] || 0) : undefined,
         customViewExt2: customExt ? (customExt[2] || 0) : undefined,
         // Daily summary (ADR 0015), each screen's while a screen shows it, absent while none does:
-        // 0 for a screen without it, else its place (1 + the bands above it) times 1000, its days
-        // times 100, 10 with Weather icons and 1 with Weekdays (2511: 5 days under one band, with
-        // both). Lockstep with handler.ts -- deploy it first.
+        // 0 for a screen without it, else 10000 with Bold values, its place (1 + the bands above
+        // it) times 1000, its days times 100, 10 with Weather icons and 1 with Weekdays (2511: 5
+        // days under one band, with both; 12511 the same in bold). Lockstep with handler.ts --
+        // deploy it first.
         dailySummary0: dailyCodes ? dailyCodes[0] : undefined,
         dailySummary1: dailyCodes ? (dailyCodes[1] || 0) : undefined,
         dailySummary2: dailyCodes ? (dailyCodes[2] || 0) : undefined,

@@ -1,6 +1,6 @@
 'use strict';
 // Daily summary's settings (docs/adr/0015): each screen's place among its rows, its days, Weather
-// icons and Weekdays, and where they count: a known emery's custom screens.
+// icons, Weekdays and Bold values, and where they count: a known emery's custom screens.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const dailySummary = require('../../../src/pkjs/layout/domain/daily-summary.js');
@@ -40,6 +40,15 @@ test('a screen\'s Weekdays: on unless stored false', () => {
   assert.equal(dailySummary.weekdays({}, 0), true);
   assert.equal(dailySummary.weekdays({ viewDailyWeekdays1: false }, 1), false);
   assert.equal(dailySummary.weekdays({ viewDailyWeekdays1: false }, 0), true);
+});
+
+test('a screen\'s Bold values: its own where stored, else at first read the Bold values switch', () => {
+  assert.equal(dailySummary.bold({}, 0), false);
+  assert.equal(dailySummary.bold({ statusBoldAll: true }, 0), true, 'a summary bold before it had a switch stays bold');
+  assert.equal(dailySummary.bold({ statusBoldAll: 'all' }, 0), false, 'the switch is on only when stored true');
+  assert.equal(dailySummary.bold({ statusBoldAll: true, viewDailyBold0: false }, 0), false, 'its own wins');
+  assert.equal(dailySummary.bold({ statusBoldAll: false, viewDailyBold1: true }, 1), true);
+  assert.equal(dailySummary.bold({ viewDailyBold1: true }, 0), false, 'each screen its own');
 });
 
 test('a screen\'s place: 1 + the rows above it, anywhere among them, none by default', () => {
@@ -90,16 +99,21 @@ test('only a known emery\'s custom screens show it', () => {
   assert.equal(dailySummary.shown(Object.assign({}, S, { layoutPreset: 'compactCal' }), EMERY), false);
 });
 
-test('CLAY_DAILY_SUMMARY: each screen\'s place and 3 days at 4i, its icons off at 13 + i and weekdays off at 16 + i, 0 while no screen shows it', () => {
+test('CLAY_DAILY_SUMMARY: each screen\'s place and 3 days at 4i, its icons off at 13 + i, weekdays off at 16 + i and Bold values on at 19 + i, 0 while no screen shows it', () => {
   const S = Object.assign({}, SCREENS, { viewDaily0: '2', viewDaily1: '0', viewDaily2: '0', viewDailyDays2: '3' });
   assert.equal(dailySummary.clayWord(S, EMERY), (0x8 | 1) << 8 | 1 << 4 | 3, 'icons and weekdays on: no bit');
   assert.equal(dailySummary.clayWord(Object.assign({}, S, { dailySummaryIcons: false }), EMERY), 0x913 | 0x7 << 13,
     'the first builds\' Weather icons off: every screen\'s icons off');
   assert.equal(dailySummary.clayWord(Object.assign({}, S, { viewDailyIcons1: false, viewDailyWeekdays2: false }), EMERY),
     0x913 | 1 << 14 | 1 << 18);
-  // A screen without Daily summary sends nothing for its icons and weekdays.
+  assert.equal(dailySummary.clayWord(Object.assign({}, S, { viewDailyBold0: true, viewDailyBold2: true }), EMERY),
+    0x913 | 1 << 19 | 1 << 21);
+  assert.equal(dailySummary.clayWord(Object.assign({}, S, { statusBoldAll: true, viewDailyBold1: false }), EMERY),
+    0x913 | 1 << 19 | 1 << 21, 'the Bold values switch where a screen has none of its own');
+  // A screen without Daily summary sends nothing for its icons, weekdays and Bold values.
   const one = Object.assign({}, SCREENS, { viewDaily0: '2' });
-  assert.equal(dailySummary.clayWord(Object.assign({}, one, { viewDailyIcons1: false, viewDailyWeekdays2: false }), EMERY), 3);
+  assert.equal(dailySummary.clayWord(Object.assign({}, one, { viewDailyIcons1: false, viewDailyWeekdays2: false,
+    viewDailyBold1: true }), EMERY), 3);
   assert.equal(dailySummary.clayWord(SCREENS, EMERY), 0);
   assert.equal(dailySummary.clayWord(S, BASALT), 0);
 });
@@ -112,23 +126,26 @@ test('the watch reads back each screen\'s look from the word as the page counts 
   ['3', '5'].forEach((days) => {
     [undefined, true, false].forEach((icons) => {
       [undefined, true, false].forEach((weekdays) => {
-        [true, false].forEach((old) => {
-          [0, 1, 2].forEach((i) => {
-            const S = Object.assign({}, base, { dailySummaryIcons: old });
-            S['viewDailyDays' + i] = days;
-            if (icons !== undefined) { S['viewDailyIcons' + i] = icons; }
-            if (weekdays !== undefined) { S['viewDailyWeekdays' + i] = weekdays; }
-            const word = dailySummary.clayWord(S, EMERY);
-            [0, 1, 2].forEach((j) => {
-              assert.equal(look.wireLook(word, j), vc.dailyLookOf(S, j), JSON.stringify(S) + ' screen ' + j);
-              cases++;
+        [undefined, true, false].forEach((bold) => {
+          [true, false].forEach((old) => {
+            [0, 1, 2].forEach((i) => {
+              const S = Object.assign({}, base, { dailySummaryIcons: old, statusBoldAll: !old });
+              S['viewDailyDays' + i] = days;
+              if (icons !== undefined) { S['viewDailyIcons' + i] = icons; }
+              if (weekdays !== undefined) { S['viewDailyWeekdays' + i] = weekdays; }
+              if (bold !== undefined) { S['viewDailyBold' + i] = bold; }
+              const word = dailySummary.clayWord(S, EMERY);
+              [0, 1, 2].forEach((j) => {
+                assert.equal(look.wireLook(word, j), vc.dailyLookOf(S, j), JSON.stringify(S) + ' screen ' + j);
+                cases++;
+              });
             });
           });
         });
       });
     });
   });
-  assert.equal(cases, 2 * 3 * 3 * 2 * 3 * 3);
+  assert.equal(cases, 2 * 3 * 3 * 3 * 2 * 3 * 3);
 });
 
 test('CLAY_DAILY_SUMMARY rides a known emery\'s Clay bundle only', () => {
@@ -143,22 +160,35 @@ test('CLAY_DAILY_SUMMARY rides a known emery\'s Clay bundle only', () => {
   assert.equal('CLAY_DAILY_SUMMARY' in clayPayload.buildClayPayload(S, null, now), false, 'an unknown watch');
 });
 
-test('the look the fit check counts: the screen\'s days, icons and weekdays; Bold values counts nothing (daily_wire_look)', () => {
+test('the look the fit check counts: the screen\'s days, icons, weekdays and Bold values (daily_wire_look)', () => {
   const vc = require('../../../src/pkjs/layout/domain/view-cycle.js');
   const S = { viewDailyDays0: '5', viewDailyDays1: '3' };
   assert.equal(vc.dailyLookOf(S, 0), 5 | vc.DAILY_LOOK_ICONS);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 38, '3 days: the weekday over the icon and the high|low');
-  // Bold values: 5 days print their numbers regular (a bold pair doesn't fit a 40 px column), so the
-  // band keeps its 55 px; 3 days print them bold in the same 38.
+  // Bold values (each screen's, the Bold values switch's at first read) counts the room for the
+  // icon beside its high over its low: 5 days keep their 55 px (its 52 fit them), 3 days take 52.
   S[vc.BOLD_VALUES_KEY] = true;
-  assert.equal(vc.dailyLookOf(S, 0), 5 | vc.DAILY_LOOK_ICONS);
-  assert.equal(vc.dailyLookOf(S, 1), 3 | vc.DAILY_LOOK_ICONS);
+  assert.equal(vc.dailyLookOf(S, 0), 5 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_BOLD);
+  assert.equal(vc.dailyLookOf(S, 1), 3 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_BOLD);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 52);
   // Weekdays off: the weekday's 17 rows off.
   S.viewDailyWeekdays0 = false;
   S.viewDailyWeekdays1 = false;
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 38);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 35);
+  // A screen's own Bold values off: as regular.
+  S.viewDailyBold1 = false;
+  assert.equal(vc.dailyLookOf(S, 1), 3 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_NO_WD);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 21);
+});
+
+test('telemetry: each screen\'s Daily summary, 10000 more with its Bold values', () => {
+  const S = Object.assign({}, SCREENS, { viewDaily0: '2', viewDaily2: '0', viewDailyDays2: '3', viewDailyBold2: true });
+  assert.deepEqual(dailySummary.telemetryCodes(S, EMERY), [3511, 0, 11311]);
+  assert.deepEqual(dailySummary.telemetryCodes(Object.assign({}, S, { statusBoldAll: true }), EMERY), [13511, 0, 11311],
+    'the Bold values switch where a screen has none of its own');
 });
 
 test('the status rows beside it take the size a 2-row calendar gives them (layout.c status_tier_for)', () => {

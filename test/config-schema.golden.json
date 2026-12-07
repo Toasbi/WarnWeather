@@ -343,6 +343,10 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDailyBold0"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName0",
                 "defaultValue": ""
               },
@@ -413,6 +417,10 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyWeekdays1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyBold1"
               },
               {
                 "type": "hidden",
@@ -491,6 +499,10 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyWeekdays2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyBold2"
               },
               {
                 "type": "hidden",
@@ -577,6 +589,29 @@
                 "onChange": "dailyPicked",
                 "onChangeArgs": {
                   "key": "wd"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailyEditBold",
+                "uiOnly": true,
+                "label": "Bold values",
+                "defaultValue": false,
+                "disabledWhen": {
+                  "when": "dailyNoRoom",
+                  "args": {
+                    "key": "bold"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "dailyNoRoomHint",
+                  "args": {
+                    "key": "bold"
+                  }
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "bold"
                 }
               }
             ]

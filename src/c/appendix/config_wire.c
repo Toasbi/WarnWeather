@@ -177,9 +177,9 @@ bool config_parse_wire(DictionaryIterator *iterator, Config *out) {
         out->large_graph_font = (word & GRAPH_OPT_LARGE_FONT) != 0;
         out->forecast_axis = (uint8_t) (word & GRAPH_OPT_AXIS_MASK);
     }
-    // emery: Daily summary's place and days on each screen, and its Weather icons and Weekdays
-    // (docs/adr/0015, daily_summary.h THE SETTING), in a known emery's bundle only. Without it (a
-    // phone from before it), 0: no screen of such a phone shows it.
+    // emery: Daily summary's place and days on each screen, and its Weather icons, Weekdays and
+    // Bold values (docs/adr/0015, daily_summary.h THE SETTING), in a known emery's bundle only.
+    // Without it (a phone from before it), 0: no screen of such a phone shows it.
     const Tuple *clay_daily_summary_tuple = dict_find(iterator, MESSAGE_KEY_CLAY_DAILY_SUMMARY);
     if (clay_daily_summary_tuple) {
         out->daily_summary =

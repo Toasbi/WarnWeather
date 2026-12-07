@@ -685,17 +685,96 @@ test('Daily summary\'s editor on a screen too tall already: the screen editor\'s
   page.doneDialog();
 });
 
-test('the editor with Bold values: at 5 days the numbers stay regular, so 5 days fit under the Forecast bar (ADR 0015)', () => {
+test('Daily summary\'s Bold values are each screen\'s own: the page\'s first visit stores the Bold values switch for '
+  + 'each screen, as the phone reads it until then, with nothing to save (ADR 0015)', () => {
+  const bolds = (S) => [0, 1, 2].map((i) => S['viewDailyBold' + i]);
+  let page = bootGeneratedPage(Object.assign({ statusBoldAll: true, viewDailyBold1: false }, THREE), 'emery');
+  assert.deepEqual(bolds(page.S), [true, false, true], 'a screen\'s own kept');
+  assert.deepEqual(bolds(page.stored()), [true, false, true], 'and Save stores them');
+  page.tapAction('openScreen', 0);
+  assert.equal(page.window.document.getElementById('revert').hidden, true, 'no change to save');
+  page = bootGeneratedPage(THREE, 'emery');
+  assert.deepEqual(bolds(page.S), [false, false, false], 'the switch off');
+  // A watch without Daily summary stores none.
+  page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'basalt');
+  assert.deepEqual(bolds(page.S), [undefined, undefined, undefined]);
+});
+
+test('Daily summary\'s editor: Bold values as the screen has it, stored at once, put back by ×; 5 days bold fit under '
+  + 'the Forecast bar, and 3 days, counted with each high over its low beside the icon (ADR 0015)', () => {
   const page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'emery');
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary',
     'Forecast graph · Fill']);
-  assert.deepEqual(dailyKeys(page), ['2', '5', true, true]);
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '5', true, true, true], 'bold, as stored');
   page.tapEditor({ se: 'editdaily', j: 3 });
+  const dlg = page.modal.innerHTML;
+  assert.ok(dlg.indexOf('data-k="dailyEditWeekdays"') < dlg.indexOf('data-k="dailyEditBold"'), 'its last row');
+  assert.ok(dlg.indexOf('<div class="lbl">Bold values</div>') !== -1);
+  assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [true, false, '']);
   page.openModalSelect('dailyEditDays');
   assert.deepEqual(sheetOptions(page), ['5 days ✓', '3 days']);
+  page.pickOption('dailyEditDays', '3');
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '3', true, true, true]);
+  page.clickModalToggle('dailyEditBold');
+  assert.equal(page.S.viewDailyBold0, false, 'stored at once');
+  assert.equal(page.S.statusBoldAll, true, 'the graph\'s own Bold values stays');
+  page.cancelDialog();
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '5', true, true, true], '× puts both back');
+});
+
+test('Daily summary\'s editor greys out Bold values where the icon beside each high over its low has no room, and '
+  + 'never Bold values off', () => {
+  const page = bootGeneratedPage(THREE, 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'add', k: 'daily' });
+  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.openModalSelect('dailyEditDays');
+  page.pickOption('dailyEditDays', '3');
+  page.clickModalToggle('dailyEditWeekdays');
   page.doneDialog();
+  page.tapEditor({ se: 'add', k: 'cal' });
+  // Beside the calendar 3 days without their weekdays have 21 px; bold, with the icons, they count 35.
+  page.tapEditor({ se: 'editdaily', j: 4 });
+  assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [false, true, 'Too tall for the watch']);
+  page.clickModalToggle('dailyEditBold');
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['3', '3', true, false, false], 'never taken');
+  // Without the icons a bold high|low is as tall as a regular one.
+  page.clickModalToggle('dailyEditIcons');
+  assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [false, false, '']);
+  page.clickModalToggle('dailyEditBold');
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['3', '3', false, false, true]);
+  // Bold, the icons have no room now; Bold values off always fits.
+  assert.deepEqual(dialogToggle(page, 'dailyEditIcons'), [false, true, 'Too tall for the watch']);
+  assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [true, false, '']);
+  page.clickModalToggle('dailyEditBold');
+  assert.equal(page.S.viewDailyBold0, false);
+  page.doneDialog();
+});
+
+test('Daily summary\'s chip on a bold screen: 3 days, then Bold values off where only that fits, before the Calendar '
+  + 'goes', () => {
+  let page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'emery');
+  page.tapAction('openScreen', 0);
+  // Under the calendar and the clock, 3 days fit over the graph, but not bold.
+  page.tapEditor({ se: 'rm', j: 3 });
+  let body = editorOf(page).body;
+  assert.deepEqual(editorRows(body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast graph · Fill']);
+  assert.equal(body.indexOf(SP.DAILY_FOR_CAL), -1, 'the Calendar stays');
+  page.tapEditor({ se: 'add', k: 'daily' });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Daily summary',
+    'Forecast graph · Fill']);
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '3', true, true, false]);
+  // With a second bar, without the Calendar too.
+  page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'add', k: 'radarbar' });
+  page.tapEditor({ se: 'add', k: 'daily' });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar', 'Daily summary',
+    'Forecast graph · Fill']);
+  assert.deepEqual([page.S.viewTop0].concat(dailyKeys(page), page.S.viewDailyBold0), ['none', '3', '3', true, true,
+    false]);
 });
 
 test('the editor elsewhere offers no Daily summary', () => {

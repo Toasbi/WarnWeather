@@ -2028,14 +2028,14 @@ static void extra_bars_ext_tests(void) {
 // a walk slot from CLAY_DAILY_SUMMARY's place (1 + how many bands stand above it); the engine
 // stacks it at its own height, seated as a calendar is, flush over a forecast graph and
 // DAILY_GRAPH_GAP rows under one (layout_daily_join).
-static ViewSpec daily_at(uint16_t wire, uint16_t ext, uint8_t place, uint8_t look) {
+static ViewSpec daily_at(uint16_t wire, uint16_t ext, uint8_t place, uint16_t look) {
     ViewSpec s = unpack_ext(wire, ext);
     view_spec_place_daily(&s, place, look);
     return s;
 }
 
 static void daily_summary_band_tests(void) {
-    const uint8_t look = 5 | DAILY_LOOK_ICONS;   // 55 rows
+    const uint16_t look = 5 | DAILY_LOOK_ICONS;   // 55 rows
     const int h = daily_summary_h(look);
     const LayoutMetrics m = MET(FC_BAND_H, INK);
     // No top area, the clock, the Forecast bar, the forecast graph: a NONE view walks T C A B.
@@ -2099,6 +2099,19 @@ static void daily_summary_band_tests(void) {
     MainLayout L35 = layout_compute_spec(BOUNDS, &s, m);
     expect("daily5_no_icons.height", L35.daily.size.h == 35, true);
     expect("daily5_no_icons.graph_taller", L35.bottom.size.h == L.bottom.size.h + 20, true);
+    // A screen's Bold values counts the room for the icon beside its high over its low: at 3 days
+    // 52 rows (of 38); at 5 days as without (55). The look the fit draws is laid out at its own
+    // rows: the icon beside its high over its low at 5 days, 52, the graph 3 rows taller.
+    s = daily_at(none_fc, 0, 1, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD);
+    expect("daily3_bold.height", layout_compute_spec(BOUNDS, &s, m).daily.size.h == 52, true);
+    s = daily_at(none_fc, 0, 1, 3 | DAILY_LOOK_ICONS);
+    expect("daily3.height", layout_compute_spec(BOUNDS, &s, m).daily.size.h == 38, true);
+    s = daily_at(none_fc, 0, 1, look | DAILY_LOOK_BOLD);
+    expect("daily5_bold.height", layout_compute_spec(BOUNDS, &s, m).daily.size.h == 55, true);
+    s = daily_at(none_fc, 0, 1, look | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE | (2 << DAILY_LOOK_GAP_SHIFT));
+    MainLayout L52 = layout_compute_spec(BOUNDS, &s, m);
+    expect("daily5_beside.height", L52.daily.size.h == 52
+           && L52.bottom.size.h == L.bottom.size.h + 3, true);
     // The clock's ink centres between the summary's ink (DAILY_PAD in from its edges) and the
     // row under it, the gaps within a row of each other.
     const int clock_ink_top = L.time.origin.y + L.time.size.h / 2 + INK.centre_off - INK.ink_h / 2;

@@ -1,16 +1,17 @@
 // src/pkjs/layout/domain/daily-summary-look.js — ES5. Daily summary's look as the watch lays it out
 // (Pebble Time 2, docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md): the settings page's
 // mirror of the watch's rules in src/c/appendix/daily_summary.h (its comment states them: THE
-// SETTING, THE LOOK, THE ROWS, WHERE IT STANDS, THE COLUMNS). Every function here is that header's function of the same name
-// (daily_summary_<name>, daily_look_<name>), in the same integer arithmetic, so the screen pictures
+// SETTING, THE LOOK, THE GAP, THE ROWS, WHERE IT STANDS, THE COLUMNS). Every function here is that
+// header's function of the same name (daily_summary_<name>, daily_look_<name>; daily_look_h is
+// lookH, daily_summary_with_gap withGap), in the same integer arithmetic, so the screen pictures
 // (page/layout/preview-watch.js) draw each day's weekday, icon, high and low on the pixels the watch
 // draws them on; scripts/check-daily-summary-lockstep.js holds the two together over
 // test/c/daily_summary_dump.c's results, and test/layout/domain/daily-summary-look.test.js pins the
 // mirror's own cases.
 //
-// A day's widths (DailyWidths) are what the watch measures: its texts in Gothic 24 (bold with Bold
-// values at 3 days: bold), the '|' between the high and the low, and its icon's box at 17 and at
-// 15 px.
+// A day's widths (DailyWidths) are what the watch measures: its texts in Gothic 24 (bold with the
+// screen's Bold values: bold), the '|' between the high and the low, and its icon's box at 17 and
+// at 15 px.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script> on
 // the settings page (window.DailySummaryLook), after days-graph.js, which it reads at load.
@@ -19,13 +20,18 @@
         : window.DaysGraph;
 
     // daily_summary.h DAILY_LOOK_*: the setting's bits for a screen (the days, Weather icons, no
-    // weekdays) and the watch's own (the 15 px icons, every high over its low, and no weekdays
-    // where the numbers don't fit).
-    var LOOK = { DAYS: 0x07, ICONS: 0x08, SET: 0x4F, SMALL: 0x10, STACKED: 0x20, NO_WD: 0x40 };
+    // weekdays, Bold values) and the watch's own (the 15 px icons, every high over its low, no
+    // weekdays where the numbers don't fit, the icon beside its high over its low at 5 days, and
+    // the band's gap, 0 to GAP_MAX px at GAP_SHIFT).
+    var LOOK = { DAYS: 0x07, ICONS: 0x08, SET: 0x14F, SMALL: 0x10, STACKED: 0x20, NO_WD: 0x40, BESIDE: 0x80,
+                 BOLD: 0x100, GAP: 0x600 };
+    var GAP_SHIFT = 9;     // DAILY_LOOK_GAP_SHIFT
+    var GAP_MAX = 2;       // DAILY_GAP_MAX: the band's gap either side of the '|' (THE GAP)
     // daily_summary.h DAILY_WIRE_*: CLAY_DAILY_SUMMARY, 4 bits a screen (its place, its 3 days),
-    // and screen 0's Weather icons off and Weekdays off, screen i's i bits left of them (THE
-    // SETTING).
-    var WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS_OFF: 0x2000, WD_OFF: 0x10000, MASK: 0x7EFFF };
+    // and screen 0's Weather icons off, Weekdays off and Bold values on, screen i's i bits left of
+    // them (THE SETTING).
+    var WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS_OFF: 0x2000, WD_OFF: 0x10000, BOLD: 0x80000,
+                 MASK: 0x3FEFFF };
     // daily_summary.h DailyJoin: how the band meets a forecast graph beside it (view-cycle.js
     // dailyJoin).
     var JOIN = { NONE: 0, OVER: 1, UNDER: 2 };
@@ -67,12 +73,42 @@
     }
 
     /**
-     * Whether a look draws its icons beside the numbers (daily_look_side): 3 days with the icons.
+     * Whether a look draws its icons beside the numbers (daily_look_side): with the icons, at 3
+     * days, or at 5 with BESIDE (the icon beside its high over its low).
      * @param {number} look LOOK bits.
      * @returns {boolean}
      */
     function side(look) {
-        return days(look) === 3 && Boolean(look & LOOK.ICONS);
+        return Boolean(look & LOOK.ICONS) && (days(look) === 3 || Boolean(look & LOOK.BESIDE));
+    }
+
+    /**
+     * The band's gap a look draws (daily_look_gap, THE GAP), px.
+     * @param {number} look LOOK bits.
+     * @returns {number}
+     */
+    function gap(look) {
+        return (look & LOOK.GAP) >> GAP_SHIFT;
+    }
+
+    /**
+     * The px between the icon and the numbers beside it (daily_look_icon_gap): ICON_GAP at 3 days,
+     * the band's gap at 5.
+     * @param {number} look LOOK bits.
+     * @returns {number}
+     */
+    function iconGap(look) {
+        return days(look) === 3 ? ICON_GAP : gap(look);
+    }
+
+    /**
+     * Whether a look draws the band's gap (daily_look_gapped): around the '|' of a high|low, or
+     * between the icon and its high over its low at 5 days.
+     * @param {number} look LOOK bits.
+     * @returns {boolean}
+     */
+    function gapped(look) {
+        return !(look & LOOK.STACKED) || (side(look) && days(look) === 5);
     }
 
     /**
@@ -115,15 +151,37 @@
     }
 
     /**
-     * The band's height (daily_summary_h): its pads, the weekday, and the icon over or beside the
+     * The rows a look draws (daily_look_h): its pads, the weekday, and the icon over or beside the
      * numbers.
      * @param {number} look LOOK bits.
      * @returns {number}
      */
-    function height(look) {
+    function lookH(look) {
         var n = numH(look), ip = iconPx(look);
         var under = side(look) ? Math.max(ip, n) : (ip ? ip + GAP : 0) + n;
         return 2 * PAD + wdH(look) + under;
+    }
+
+    /**
+     * A look with the icon beside its high over its low (daily_look_tall): STACKED, and BESIDE at
+     * 5 days.
+     * @param {number} look LOOK bits.
+     * @returns {number}
+     */
+    function tall(look) {
+        return look | LOOK.STACKED | (days(look) === 3 ? 0 : LOOK.BESIDE);
+    }
+
+    /**
+     * The band's height (daily_summary_h): the rows the look draws; with Bold values and the icons
+     * (a screen's setting) room for the icon beside its high over its low too.
+     * @param {number} look LOOK bits.
+     * @returns {number}
+     */
+    function height(look) {
+        var h = lookH(look);
+        if ((look & LOOK.BOLD) && (look & LOOK.ICONS)) { return Math.max(h, lookH(tall(look))); }
+        return h;
     }
 
     /**
@@ -174,25 +232,26 @@
     }
 
     /**
-     * The high|low row's width, or the wider of the high and the low stacked (daily_numbers_w).
+     * The high|low row's width, the band's gap either side of its '|', or the wider of the high
+     * and the low stacked (daily_numbers_w).
      * @param {{hi: number, bar: number, lo: number}} w The day's widths.
      * @param {number} look LOOK bits.
      * @returns {number}
      */
     function numbersW(w, look) {
-        return (look & LOOK.STACKED) ? Math.max(w.hi, w.lo) : w.hi + w.bar + w.lo;
+        return (look & LOOK.STACKED) ? Math.max(w.hi, w.lo) : w.hi + w.bar + w.lo + 2 * gap(look);
     }
 
     /**
-     * The px a day needs across (daily_summary_need): its numbers, beside its icon at 3 days. The
-     * weekday stands on a row of its own.
+     * The px a day needs across (daily_summary_need): its numbers, beside its icon at 3 days or
+     * BESIDE at 5 (the icon, its gap and the numbers). The weekday stands on a row of its own.
      * @param {{wd: number, hi: number, bar: number, lo: number, icon: number, iconSmall: number}} w
      * @param {number} look LOOK bits.
      * @returns {number}
      */
     function need(w, look) {
         var num = numbersW(w, look);
-        return side(look) ? iconW(w, look) + ICON_GAP + num : num;
+        return side(look) ? iconW(w, look) + iconGap(look) + num : num;
     }
 
     /**
@@ -209,22 +268,45 @@
     }
 
     /**
+     * A look with the band's gap (daily_summary_with_gap, THE GAP): the most of GAP_MAX px down to
+     * 1 that keeps every day in it, else none; a look that draws no gap keeps none.
+     * @param {number} look LOOK bits, without a gap.
+     * @param {!Array<Object>} ws The days' widths. @param {number} cw The column's width.
+     * @returns {number}
+     */
+    function withGap(look, ws, cw) {
+        if (!gapped(look)) { return look; }
+        for (var g = GAP_MAX; g > 0; g--) {
+            var spaced = look | (g << GAP_SHIFT);
+            if (fits(ws, spaced, cw)) { return spaced; }
+        }
+        return look;
+    }
+
+    /**
      * The look the days fit in (daily_summary_fit), never taller than `look`, the height the band
-     * is laid out at and the fit check counts: `look` while every day fits its column; else the
-     * first that fits and is no taller of the 15 px icons (beside the numbers, at 3 days), the
-     * look without the icons, each high over its low in the weekday's row (the weekdays dropped),
-     * and without the icons each high over its low. When none fits, the last of them no taller.
-     * @param {number} look LOOK bits (its SMALL dropped first).
+     * is laid out at and the fit check counts, with its gap (withGap, picked after the look): `look`
+     * while every day fits its column; else the first that fits and is no taller of the 15 px icons
+     * (beside the numbers, at 3 days), the icon beside its high over its low, then with the 15 px
+     * icon, the look without the icons, each high over its low in the weekday's row (the weekdays
+     * dropped), and without the icons each high over its low. When none fits, the last of them no
+     * taller, without a gap. The fitted look keeps no BOLD.
+     * @param {number} look LOOK bits (its SMALL and gap dropped first).
      * @param {!Array<Object>} ws The days' widths. @param {number} cw The column's width.
      * @returns {number}
      */
     function fit(look, ws, cw) {
-        look &= ~LOOK.SMALL & 0xFF;
-        var h = height(look), bare = look & ~LOOK.ICONS & 0xFF, last = look, i;
-        var tries = [look, look | LOOK.SMALL, bare, look | LOOK.NO_WD | LOOK.STACKED, bare | LOOK.STACKED];
+        look &= ~(LOOK.SMALL | LOOK.GAP) & 0xFFFF;
+        var h = height(look), base = look & ~LOOK.BOLD & 0xFFFF, bare = base & ~LOOK.ICONS & 0xFFFF;
+        var t = tall(base), last = base, i;
+        var tries = [base, base | LOOK.SMALL, t, t | LOOK.SMALL, bare, base | LOOK.NO_WD | LOOK.STACKED,
+            bare | LOOK.STACKED];
         for (i = 0; i < tries.length; i++) {
-            if ((i === 1 && !side(look)) || height(tries[i]) > h) { continue; }
-            if (fits(ws, tries[i], cw)) { return tries[i]; }
+            if ((i === 1 && !side(base)) || ((i === 2 || i === 3) && !(base & LOOK.ICONS))
+                    || height(tries[i]) > h) {
+                continue;
+            }
+            if (fits(ws, tries[i], cw)) { return withGap(tries[i], ws, cw); }
             last = tries[i];
         }
         return last;
@@ -232,20 +314,22 @@
 
     /**
      * A day's parts across in its column [colX, colX + cw) (daily_summary_x): each line's left;
-     * at 3 days with the icons the icon and the numbers beside it centred as one, the weekday over
-     * them centred in the column.
+     * with the icon beside the numbers (3 days with the icons, BESIDE at 5) the icon and the
+     * numbers centred as one, the weekday over them centred in the column; the band's gap either
+     * side of the '|'.
      * @param {Object} w The day's widths. @param {number} look LOOK bits.
      * @param {number} colX The column's left. @param {number} cw Its width.
      * @returns {{wd: number, icon: number, hi: number, bar: number, lo: number}} bar -1 stacked
      */
     function x(w, look, colX, cw) {
         var iw = iconW(w, look), stacked = Boolean(look & LOOK.STACKED), num = numbersW(w, look);
-        var out = {}, tx = colX, tw = cw;
+        var g = gap(look), out = {}, tx = colX, tw = cw;
         if (side(look)) {
+            var ig = iconGap(look);
             tw = num;
-            var left = colX + half(cw - iw - ICON_GAP - tw);
+            var left = colX + half(cw - iw - ig - tw);
             out.icon = left;
-            tx = left + iw + ICON_GAP;
+            tx = left + iw + ig;
         } else {
             out.icon = colX + half(cw - iw);
         }
@@ -256,8 +340,8 @@
             out.lo = tx + half(tw - w.lo);
         } else {
             out.hi = tx + half(tw - num);
-            out.bar = out.hi + w.hi;
-            out.lo = out.bar + w.bar;
+            out.bar = out.hi + w.hi + g;
+            out.lo = out.bar + w.bar + g;
         }
         return out;
     }
@@ -298,24 +382,26 @@
 
     /**
      * A screen's look in CLAY_DAILY_SUMMARY (daily_wire_look), the height the fit check counts
-     * (view-cycle.js dailyLookOf): its days, Weather icons and Weekdays.
+     * (view-cycle.js dailyLookOf): its days, Weather icons, Weekdays and Bold values.
      * @param {number} wire CLAY_DAILY_SUMMARY. @param {number} i The screen, 0..2.
      * @returns {number}
      */
     function wireLook(wire, i) {
         var three = Boolean((wire >> (WIRE.BITS * i)) & WIRE.THREE_DAYS);
         var icons = !(wire & (WIRE.ICONS_OFF << i)), wd = !(wire & (WIRE.WD_OFF << i));
-        return (three ? 3 : 5) | (icons ? LOOK.ICONS : 0) | (wd ? 0 : LOOK.NO_WD);
+        var heavy = Boolean(wire & (WIRE.BOLD << i));
+        return (three ? 3 : 5) | (icons ? LOOK.ICONS : 0) | (wd ? 0 : LOOK.NO_WD) | (heavy ? LOOK.BOLD : 0);
     }
 
     /**
-     * Whether a look draws its high and low bold (daily_summary_bold): with Bold values at 3
-     * days. At 5 days a two-digit pair in Gothic 24 Bold doesn't fit a 40 px column.
-     * @param {number} look LOOK bits. @param {boolean} boldValues Bold values is on.
+     * Whether a screen's look (wireLook, view-cycle.js dailyLookOf) prints its weekdays, highs and
+     * lows bold (daily_summary_bold): its Bold values, at 3 days and at 5. Read before the fit,
+     * which keeps no BOLD.
+     * @param {number} look LOOK bits.
      * @returns {boolean}
      */
-    function bold(look, boldValues) {
-        return Boolean(boldValues) && days(look) === 3;
+    function bold(look) {
+        return Boolean(look & LOOK.BOLD);
     }
 
     /**
@@ -348,10 +434,11 @@
         LOOK: LOOK, WIRE: WIRE, JOIN: JOIN, FONT_H: FONT_H, PAD: PAD, GAP: GAP, ICON_GAP: ICON_GAP, ICON_PX: ICON_PX,
         ICON_SMALL_PX: ICON_SMALL_PX, FIT_PAD: FIT_PAD, GRAPH_GAP: GRAPH_GAP, GRAPH_FOOT: GRAPH_FOOT,
         GRAPH_TICKS: GRAPH_TICKS, PLOT_MIN: PLOT_MIN, DAY_S: DAY_S, NOON_S: NOON_S, CAP: CAP, INK_TOP: INK_TOP,
-        days: days, side: side, iconPx: iconPx, half: half, wdH: wdH, numH: numH, height: height,
-        rows: rows, colW: colW, iconW: iconW, numbersW: numbersW, need: need, fits: fits, fit: fit, x: x,
-        past: past, column: column, wirePlace: wirePlace, wireLook: wireLook, bold: bold,
-        ticksOnly: ticksOnly, plotLook: plotLook
+        GAP_SHIFT: GAP_SHIFT, GAP_MAX: GAP_MAX,
+        days: days, side: side, gap: gap, iconGap: iconGap, gapped: gapped, iconPx: iconPx, half: half, wdH: wdH,
+        numH: numH, lookH: lookH, tall: tall, height: height, rows: rows, colW: colW, iconW: iconW,
+        numbersW: numbersW, need: need, fits: fits, withGap: withGap, fit: fit, x: x, past: past, column: column,
+        wirePlace: wirePlace, wireLook: wireLook, bold: bold, ticksOnly: ticksOnly, plotLook: plotLook
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.DailySummaryLook = api; }

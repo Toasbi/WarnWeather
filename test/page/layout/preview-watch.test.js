@@ -554,16 +554,57 @@ test('Daily summary first: its look from its screen, each day of the sample with
   assert.equal(pw.dailyOf(noWd.spec, noWd.S, noWd.env, noWd.S, NOW).look & DSL.LOOK.SET, 5 | DSL.LOOK.ICONS | DSL.LOOK.NO_WD);
 });
 
-test('Daily summary\'s numbers: bold with Bold values at 3 days, regular at 5 where a bold pair doesn\'t fit', () => {
-  const five = dailyScreen('0', { statusBoldAll: true });
-  const dp5 = pw.dailyOf(five.spec, five.S, five.env, five.S, NOW);
-  assert.equal(dp5.bold, false);
-  assert.equal(dp5.look & DSL.LOOK.STACKED, 0, 'each high beside its low, the band 55 px');
-  const three = dailyScreen('0', { statusBoldAll: true, viewDailyDays0: '3' });
-  const dp3 = pw.dailyOf(three.spec, three.S, three.env, three.S, NOW);
+test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days and at 3, the band\'s gap either side of the \'|\'', () => {
+  const bold = (over) => {
+    const s = dailyScreen('0', over);
+    return pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
+  };
+  const G = (g) => g << DSL.GAP_SHIFT, ICONS = DSL.LOOK.ICONS;
+  // The sample's one-digit days fit beside the '|' bold too: the icon over the high|low, 2 px either
+  // side of the '|'; the fitted look keeps no Bold (the band at its own 55 px).
+  const dp5 = bold({ viewDailyBold0: true });
+  assert.equal(dp5.bold, true);
+  assert.equal(dp5.look, 5 | ICONS | G(2));
+  assert.equal(bold({ statusBoldAll: true }).bold, true, 'the Bold values switch where the screen has none');
+  assert.equal(bold({ statusBoldAll: true, viewDailyBold0: false }).bold, false, 'the screen\'s own wins');
+  assert.equal(bold({}).look, 5 | ICONS | G(2), 'regular as bold');
+  const dp3 = bold({ viewDailyBold0: true, viewDailyDays0: '3' });
   assert.equal(dp3.bold, true);
-  assert.equal(dp3.look & DSL.LOOK.NO_WD, 0, 'the weekday over the icon and the high|low');
-  assert.equal(pw.dailyOf(three.spec, Object.assign({}, three.S, { statusBoldAll: false }), three.env, three.S, NOW).bold, false);
+  assert.equal(dp3.look, 3 | ICONS | G(2), 'the weekday over the icon and the high|low');
+  // °F: a bold pair of two digits (44 px) doesn't fit beside the '|' in a 40 px column, nor beside
+  // the sample's partly cloudy icon (23 px at 17 and at 15) over its low: each high over its low
+  // under its icon, the weekdays dropped. Regular, 45|37 fills the column: no gap.
+  assert.equal(bold({ viewDailyBold0: true, temperatureUnits: 'f' }).look, 5 | ICONS | DSL.LOOK.STACKED | DSL.LOOK.NO_WD);
+  assert.equal(bold({ temperatureUnits: 'f' }).look, 5 | ICONS);
+  // Drawn: in Gothic 24 Bold, each '|' 2 px after its high and 2 px before its low.
+  const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 55 }, CX);
+  assert.ok(/font-weight="bold"/.test(band) || /font-weight="700"/.test(band), 'bold');
+  const texts = (band.match(/<text x="\d+"[^>]*>[^<]*<\/text>/g) || []).map((t) => ({
+    x: Number(/x="(\d+)"/.exec(t)[1]), s: />([^<]*)</.exec(t)[1] }));
+  const d0 = dp5.shown[0], at = (str, from) => texts.filter((t) => t.s === str && t.x >= from && t.x < from + 40)[0];
+  const hi = at(d0.t.hi, 0), bar = at('|', 0), lo = at(d0.t.lo, 0);
+  assert.equal(bar.x - (hi.x + d0.w.hi), 2, 'the gap after the high');
+  assert.equal(lo.x - (bar.x + d0.w.bar), 2, 'the gap before the low');
+});
+
+test('Daily summary at 5 days bold: the icon beside its high over its low, the two centred in the column', () => {
+  // The sample's °F days with every icon 19 px or narrower (its partly cloudy day as the sun).
+  const s = dailyScreen('0', { viewDailyBold0: true, temperatureUnits: 'f' });
+  const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
+  dp.shown.forEach((d) => { if (d.w.icon > 19) { d.w.icon = 19; d.w.iconSmall = 16; d.big = dp.shown[0].big; } });
+  dp.look = DSL.fit(5 | DSL.LOOK.ICONS | DSL.LOOK.BOLD, dp.shown.map((d) => d.w), 40);
+  const tall5 = 5 | DSL.LOOK.ICONS | DSL.LOOK.STACKED | DSL.LOOK.BESIDE;
+  assert.equal(dp.look & ~DSL.LOOK.GAP, tall5);
+  assert.equal(DSL.height(dp.look), 52);
+  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 52 }, CX);
+  const rows = DSL.rows(dp.look), x = DSL.x(dp.shown[0].w, dp.look, 0, 40);
+  // The high on the weekday's next row, the low under it; the icon to their left.
+  const textAt = (str, xx) => new RegExp('<text x="' + xx + '" y="(\\d+)"[^>]*>' + str + '</text>').exec(band);
+  const hi = textAt(dp.shown[0].t.hi, x.hi), lo = textAt(dp.shown[0].t.lo, x.lo);
+  assert.ok(hi && lo, 'the high and the low where the rule puts them');
+  assert.equal(Number(lo[1]) - Number(hi[1]), rows.lo - rows.hi, 'the low a line under the high');
+  assert.ok(x.icon + dp.shown[0].w.icon <= x.hi, 'the icon left of the numbers');
+  assert.match(band, new RegExp('translate\\(' + x.icon + ' '), 'the icon at its place');
 });
 
 test('Daily summary right over or under a days graph of its days shares its columns, its lines joined into the graph\'s', () => {
