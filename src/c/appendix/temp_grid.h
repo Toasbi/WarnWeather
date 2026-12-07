@@ -19,18 +19,27 @@
 // with y0 = zero_y - off and p, q, r from the two (temp_grid_scale): a value exactly on a
 // byte lands on the curve's own row for that byte.
 //
-// THE LINES. A dotted line every 5 °C or 10 °F, a solid one at 0 and at every multiple of
+// THE LINES. A dotted line every 5 °C or 10 °F, a dashed one at 0 and at every multiple of
 // 20 °C or 40 °F, below 0 too; 32 °F gets no line of its own. Over the curve's own range: a
 // line's value lies between the low and the high the graph names (the values the high and low
 // labels print: the hours on screen, or with GRAPH_OPT_SCALE_NUMS the scale's ends), never
-// above the high or below the low; and every solid line whose row the plot shows, past the high
-// or the low too (the owner, 7 Dec: "the 0 degree line is not showing.. Would be nice if at
-// least that is showing"). Only on the plot's rows from its top + 2 to its zero row - 3
+// above the high or below the low; and every dashed line whose row the plot shows, past the
+// high or the low too (the owner, 7 Dec: "the 0 degree line is not showing.. Would be nice if
+// at least that is showing"). Only on the plot's rows from its top + 2 to its zero row - 3
 // (nearer, it reads as the plot's frame). Where two shown lines would stand under
 // TEMP_GRID_MIN_GAP rows apart the step doubles (5, 10, 20 ... °C; 10, 20, 40 ... °F), at
-// every graph height; a solid line then is one on the doubled step's grid too. Order: 0 first,
-// then the other solid lines, then the dotted ones, each group nearest 0 first (the lower of
+// every graph height; a dashed line then is one on the doubled step's grid too. Order: 0 first,
+// then the other dashed lines, then the dotted ones, each group nearest 0 first (the lower of
 // two as near).
+//
+// THE LOOK. Both in light gray, anchored to the plot's left edge x0, so the pattern stands still
+// from one redraw to the next and every line of a kind lines up with the others (temp_grid_run):
+// a dotted line inks 1 px every TEMP_GRID_DOT_EVERY px from x0 + 1, a dashed one
+// TEMP_GRID_DASH_ON px every TEMP_GRID_DASH_ON + TEMP_GRID_DASH_OFF px from x0 itself, each dash
+// centred on every other dot column; the last run is cut at the plot's right end. The dashed
+// lines were solid until the owner found them "taking too much attention" (7 Dec: "can we make
+// it dashed maybe instead of solid?? - - - - instead of . . . . like the dotted ones?"): half
+// their columns inked, against the dotted lines' third.
 //
 // THE TWO LINES (the owner, 7 Dec: "to make gridlines work, we probably have to show always
 // two? Otherwise it's hard to get a feel for it", and on halving the step: "Stay at 5"). Where
@@ -55,11 +64,22 @@
 // and the font's own glyphs, scripts/text-fonts-system.json), centred on their lines (the line
 // on the ink's 7th row), each keeping TEMP_GRID_NUM_GAP clear rows from the next one's ink.
 // In a steady rhythm: where the lines stand closer than that, every other line has its number,
-// counted from 0 or a solid line; every fourth where even that is too close. Placed in the
+// counted from 0 or a dashed line; every fourth where even that is too close. Placed in the
 // lines' order; a number whose ink would leave the plot's rows, or come too near one already
 // placed, is left out (its line stays). At the plot's left edge (2 px in: right of the axis
 // line On axis), at its right edge (2 px in, right-aligned) or both. A number gives way where
-// it would come within 2 px beside, or 3 px over or under, the high's or the low's ink.
+// it would come within 2 px beside, or 3 px over or under, the high's or the low's ink. Every
+// rule here reads the numbers' own ink height (ink_h), so it holds in either size.
+//
+// THE SIZES. The numbers print in Gothic 24, and with Larger graph fonts off the high and low
+// print in it too while the numbers show (temp_grid_hilo_large: the owner found the lines'
+// numbers in Gothic 18, a size under the high and low, too small). On a days graph of
+// TEMP_GRID_SMALL_DAYS days (5 days) the numbers print in Gothic 18 whatever Larger graph fonts
+// says (temp_grid_small; the owner, 7 Dec: "the grid line values are too large when it's 5
+// days. 5 days should force the smaller font size for the grid line values"), the size the high
+// and low take with Larger graph fonts off: digit ink 11 rows, 7 under the box top, in both
+// faces; the line on the ink's 6th row. There the high and low follow Larger graph fonts alone,
+// as they did before grid lines. 3 days and the hourly graphs keep Gothic 24.
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -67,13 +87,19 @@
 
 #define TEMP_GRID_STEP_C        5     // a dotted line every 5 °C
 #define TEMP_GRID_STEP_F        10    // or 10 °F
-#define TEMP_GRID_SOLID_C       20    // a solid line at every multiple of 20 °C (0 among them)
-#define TEMP_GRID_SOLID_F       40    // or 40 °F
+#define TEMP_GRID_DASHED_C      20    // a dashed line at every multiple of 20 °C (0 among them)
+#define TEMP_GRID_DASHED_F      40    // or 40 °F
 #define TEMP_GRID_MIN_GAP       8     // rows between two shown lines, else the step doubles
 #define TEMP_GRID_ROW_TOP       2     // the first row a line shows on: the plot's top + 2
 #define TEMP_GRID_ROW_BASE      3     // the last: the zero row - 3
+#define TEMP_GRID_DOT_EVERY     3     // a dotted line: 1 px every 3 px from the plot's left + 1
+#define TEMP_GRID_DASH_ON       3     // a dashed line: 3 px on
+#define TEMP_GRID_DASH_OFF      3     // and 3 px off, from the plot's left edge
 #define TEMP_GRID_INK_H         14    // Gothic 24's digit ink (status_metrics.h status_cap_h)
 #define TEMP_GRID_INK_TOP       10    // its box top to its ink (status_ink_top)
+#define TEMP_GRID_INK_H_SMALL   11    // Gothic 18's, a 5-day graph's numbers (THE SIZES)
+#define TEMP_GRID_INK_TOP_SMALL 7     // its box top to its ink
+#define TEMP_GRID_SMALL_DAYS    5     // the days graph whose numbers print in Gothic 18
 #define TEMP_GRID_NUM_GAP       6     // clear rows between two numbers' ink
 #define TEMP_GRID_EVERY_MAX     4     // every fourth line's number at the most
 #define TEMP_GRID_EDGE          2     // a number's columns in from the plot's edge
@@ -99,9 +125,9 @@
 // A temperature's row: y0 - floor((p * t + q) / r), p > 0, r > 0 (THE SCALE).
 typedef struct { int32_t p, q, r; int y0; } TempGridScale;
 
-// One line: its value (display unit), its row, whether it is solid, and its number's first
-// ink row (TEMP_GRID_NO_NUMBER: none).
-typedef struct { int16_t t, y, ink; bool solid; } TempGridLine;
+// One line: its value (display unit), its row, whether it is dashed (else dotted), and its
+// number's first ink row (TEMP_GRID_NO_NUMBER: none).
+typedef struct { int16_t t, y, ink; bool dashed; } TempGridLine;
 
 // The lines a plot shows: how many, the step they stand at, and the smallest rows between
 // two of them that are a step apart (INT16_MAX for one line or none).
@@ -161,11 +187,11 @@ static inline int temp_grid_value_to(const TempGridScale *s, int y) {
     return (int) temp_grid_floor_div((int32_t) (s->y0 - y + 1) * s->r - 1 - s->q, s->p);
 }
 
-// Whether line a comes before line b in the numbers' order: 0, then the solid lines, then
+// Whether line a comes before line b in the numbers' order: 0, then the dashed lines, then
 // the dotted ones, each group nearest 0 first, the lower of two as near.
 static inline bool temp_grid_before(const TempGridLine *a, const TempGridLine *b) {
     if ((a->t == 0) != (b->t == 0)) { return a->t == 0; }
-    if (a->solid != b->solid) { return a->solid; }
+    if (a->dashed != b->dashed) { return a->dashed; }
     const int aa = a->t < 0 ? -a->t : a->t, ab = b->t < 0 ? -b->t : b->t;
     return aa != ab ? aa < ab : a->t < b->t;
 }
@@ -185,12 +211,12 @@ static inline bool temp_grid_rows_values(const TempGridScale *s, int top, int ba
 }
 
 // The next line's value over t (THE LINES) at `step`: the next multiple of the step in lo .. hi
-// (the range the graph names, inside the shown rows' values), or the next solid line on the
-// step's grid (a multiple of `solid`, or of the step once it has doubled past it), whichever is
+// (the range the graph names, inside the shown rows' values), or the next dashed line on the
+// step's grid (a multiple of `dashed`, or of the step once it has doubled past it), whichever is
 // lower. The caller stops past the shown rows' highest value. Every step doubles from 5 °C or
-// 10 °F and every solid step is 4 of them, so the larger of the two is a multiple of the other.
-static inline int temp_grid_next(int t, int step, int solid, int lo, int hi) {
-    const int big = step > solid ? step : solid;
+// 10 °F and every dashed step is 4 of them, so the larger of the two is a multiple of the other.
+static inline int temp_grid_next(int t, int step, int dashed, int lo, int hi) {
+    const int big = step > dashed ? step : dashed;
     const int on = (int) (temp_grid_floor_div(t, big) + 1) * big;
     const int from = t + 1 > lo ? t + 1 : lo;
     const int in = (int) temp_grid_ceil_div(from, step) * step;
@@ -201,20 +227,20 @@ static inline int temp_grid_next(int t, int step, int solid, int lo, int hi) {
 // the numbers' order, into out[TEMP_GRID_MAX_LINES], their numbers not yet placed
 // (TEMP_GRID_NO_NUMBER), over the curve's range `low` .. `high` (whole degrees in the display
 // unit: the low and the high the graph names, or as THE TWO LINES widened them), with every
-// solid line past it that the shown rows hold. The step doubles while two of them, side by
+// dashed line past it that the shown rows hold. The step doubles while two of them, side by
 // side, would stand under TEMP_GRID_MIN_GAP rows apart.
 static inline TempGridSet temp_grid_lines(const TempGridScale *s, int top, int base, int low,
                                           int high, bool celsius, TempGridLine *out) {
     TempGridSet set = { 0, celsius ? TEMP_GRID_STEP_C : TEMP_GRID_STEP_F, INT16_MAX };
-    const int solid = celsius ? TEMP_GRID_SOLID_C : TEMP_GRID_SOLID_F;
+    const int dashed = celsius ? TEMP_GRID_DASHED_C : TEMP_GRID_DASHED_F;
     int vlo, vhi;
     if (!temp_grid_rows_values(s, top, base, &vlo, &vhi)) { return set; }
     const int lo = low > vlo ? low : vlo, hi = high < vhi ? high : vhi;
     for (;; set.step *= 2) {
         bool apart = true;
-        int t = temp_grid_next(vlo - 1, set.step, solid, lo, hi);
+        int t = temp_grid_next(vlo - 1, set.step, dashed, lo, hi);
         for (int prev = temp_grid_row(s, t); apart && t <= vhi; ) {
-            t = temp_grid_next(t, set.step, solid, lo, hi);
+            t = temp_grid_next(t, set.step, dashed, lo, hi);
             if (t > vhi) { break; }
             const int y = temp_grid_row(s, t);
             apart = prev - y >= TEMP_GRID_MIN_GAP;
@@ -223,10 +249,10 @@ static inline TempGridSet temp_grid_lines(const TempGridScale *s, int top, int b
         if (apart) { break; }                   // one line or none, or all far enough apart
     }
     int prev_t = 0, prev_y = 0;
-    for (int t = temp_grid_next(vlo - 1, set.step, solid, lo, hi);
-         t <= vhi && set.n < TEMP_GRID_MAX_LINES; t = temp_grid_next(t, set.step, solid, lo, hi)) {
+    for (int t = temp_grid_next(vlo - 1, set.step, dashed, lo, hi);
+         t <= vhi && set.n < TEMP_GRID_MAX_LINES; t = temp_grid_next(t, set.step, dashed, lo, hi)) {
         TempGridLine l = { (int16_t) t, (int16_t) temp_grid_row(s, t), TEMP_GRID_NO_NUMBER,
-                           t % solid == 0 };
+                           t % dashed == 0 };
         if (set.n > 0 && t - prev_t == set.step && prev_y - l.y < set.dy) {
             set.dy = prev_y - l.y;              // two lines side by side, a step apart
         }
@@ -241,21 +267,21 @@ static inline TempGridSet temp_grid_lines(const TempGridScale *s, int top, int b
 
 // THE TWO LINES on scale s (NULL: THE FLAT BAND, where none shows) in a plot whose top row is
 // `top` and zero row `base`: where the first step shows fewer than two lines over *low .. *high
-// (and the solid lines past it), the range widened to the nearest line past the low or past the
+// (and the dashed lines past it), the range widened to the nearest line past the low or past the
 // high, the nearer (the lower on a tie), or to both where none shows. Returns the ends it
 // widened: bit 0 the low, bit 1 the high, 0 none (two lines show, or the plot shows no row).
 static inline int temp_grid_widen(const TempGridScale *s, int top, int base, int *low,
                                   int *high, bool celsius) {
     const int step = celsius ? TEMP_GRID_STEP_C : TEMP_GRID_STEP_F;
-    const int solid = celsius ? TEMP_GRID_SOLID_C : TEMP_GRID_SOLID_F;
+    const int dashed = celsius ? TEMP_GRID_DASHED_C : TEMP_GRID_DASHED_F;
     if (top + TEMP_GRID_ROW_TOP > base - TEMP_GRID_ROW_BASE) { return 0; }
     int shown = 0, lo_edge = *low, hi_edge = *high, vlo, vhi;
     if (s && temp_grid_rows_values(s, top, base, &vlo, &vhi)) {
         const int lo = *low > vlo ? *low : vlo, hi = *high < vhi ? *high : vhi;
-        for (int t = temp_grid_next(vlo - 1, step, solid, lo, hi); t <= vhi && shown < 2;
-             t = temp_grid_next(t, step, solid, lo, hi)) {
+        for (int t = temp_grid_next(vlo - 1, step, dashed, lo, hi); t <= vhi && shown < 2;
+             t = temp_grid_next(t, step, dashed, lo, hi)) {
             ++shown;
-            if (t < lo_edge) { lo_edge = t; }   // a solid line past the low: the next one under it
+            if (t < lo_edge) { lo_edge = t; }   // a dashed line past the low: the next one under it
             if (t > hi_edge) { hi_edge = t; }
         }
     }
@@ -337,47 +363,48 @@ static inline TempAxisFit temp_grid_fit(TempAxisRange r, TempMargin m, int plot_
 }
 
 // The numbers' rhythm: every line's number (1), every other line's (2) or every fourth's (4),
-// so that the lines with one stand at least a number's ink and its clear rows apart, `dy`
-// the smallest rows between two lines a step apart (TempGridSet.dy).
-static inline int temp_grid_every(int dy) {
+// so that the lines with one stand at least a number's ink (`ink_h` rows: temp_grid_ink_h) and
+// its clear rows apart, `dy` the smallest rows between two lines a step apart (TempGridSet.dy).
+static inline int temp_grid_every(int dy, int ink_h) {
     int every = 1;
-    while (every < TEMP_GRID_EVERY_MAX && every * dy < TEMP_GRID_INK_H + TEMP_GRID_NUM_GAP) {
+    while (every < TEMP_GRID_EVERY_MAX && every * dy < ink_h + TEMP_GRID_NUM_GAP) {
         every *= 2;
     }
     return every;
 }
 
 // The line the rhythm counts from, of lines[0..n) in the numbers' order (n >= 1): 0 if it
-// shows, else the first solid line, else the lowest.
+// shows, else the first dashed line, else the lowest.
 static inline int temp_grid_from(const TempGridLine *lines, int n) {
     int lowest = lines[0].t;
     for (int i = 0; i < n; ++i) {
-        if (lines[i].solid) { return lines[i].t; }
+        if (lines[i].dashed) { return lines[i].t; }
         if (lines[i].t < lowest) { lowest = lines[i].t; }
     }
     return lowest;
 }
 
 // Each line's number of lines[0..set.n) (temp_grid_lines' order), in a plot whose top row is
-// `top` and zero row `base`: the lines the rhythm names, in order, each centred on its line
-// unless its ink would leave the plot's rows or come within the ink and clear rows of one
-// placed before it. Sets each line's ink (its first ink row, or TEMP_GRID_NO_NUMBER) and
-// returns how many have one.
-static inline int temp_grid_numbers(TempGridLine *lines, TempGridSet set, int top, int base) {
+// `top` and zero row `base`, its digits' ink `ink_h` rows tall (temp_grid_ink_h): the lines the
+// rhythm names, in order, each centred on its line unless its ink would leave the plot's rows or
+// come within the ink and clear rows of one placed before it. Sets each line's ink (its first
+// ink row, or TEMP_GRID_NO_NUMBER) and returns how many have one.
+static inline int temp_grid_numbers(TempGridLine *lines, TempGridSet set, int top, int base,
+                                    int ink_h) {
     if (set.n <= 0) { return 0; }
-    const int every = temp_grid_every(set.dy), from = temp_grid_from(lines, set.n);
+    const int every = temp_grid_every(set.dy, ink_h), from = temp_grid_from(lines, set.n);
     int placed = 0;
     for (int i = 0; i < set.n; ++i) {
         TempGridLine *const l = &lines[i];
         l->ink = TEMP_GRID_NO_NUMBER;
         if (((l->t - from) / set.step) % every != 0) { continue; }
-        const int ink = l->y - (TEMP_GRID_INK_H - 1) / 2;
-        if (ink < top || ink + TEMP_GRID_INK_H > base) { continue; }
+        const int ink = l->y - (ink_h - 1) / 2;
+        if (ink < top || ink + ink_h > base) { continue; }
         bool near = false;
         for (int j = 0; j < i && !near; ++j) {
             const int dy = lines[j].ink - ink;
             near = lines[j].ink != TEMP_GRID_NO_NUMBER
-                   && (dy < 0 ? -dy : dy) < TEMP_GRID_INK_H + TEMP_GRID_NUM_GAP;
+                   && (dy < 0 ? -dy : dy) < ink_h + TEMP_GRID_NUM_GAP;
         }
         if (near) { continue; }
         l->ink = (int16_t) ink;
@@ -395,18 +422,53 @@ static inline int temp_grid_xs(int side, int x0, int x1, int w, int xs[2]) {
     return n;
 }
 
-// Whether a number `w` columns wide from column x, its ink from row ink_top, gives way to one
-// of boxes[0..n) (the high's and the low's ink On graph): it would come within
+// Whether a number `w` columns wide from column x, its ink `ink_h` rows from row ink_top, gives
+// way to one of boxes[0..n) (the high's and the low's ink On graph): it would come within
 // TEMP_GRID_GIVE_SIDE columns beside, or TEMP_GRID_GIVE_OVER rows over or under, its ink.
-static inline bool temp_grid_gives_way(int x, int w, int ink_top, const TempGridInkBox *boxes,
-                                       int n) {
+static inline bool temp_grid_gives_way(int x, int w, int ink_top, int ink_h,
+                                       const TempGridInkBox *boxes, int n) {
     for (int i = 0; i < n; ++i) {
         const TempGridInkBox *const b = &boxes[i];
         if (x - TEMP_GRID_GIVE_SIDE < b->x1 && x + w + TEMP_GRID_GIVE_SIDE > b->x0
                 && ink_top - TEMP_GRID_GIVE_OVER < b->ink_top + b->ink_h
-                && ink_top + TEMP_GRID_INK_H + TEMP_GRID_GIVE_OVER > b->ink_top) {
+                && ink_top + ink_h + TEMP_GRID_GIVE_OVER > b->ink_top) {
             return true;
         }
     }
     return false;
+}
+
+// THE SIZES: whether a graph of `days` days (forecast_days.h forecast_days_count: 0 for an hourly
+// graph) prints its lines' numbers in Gothic 18, the smaller size: a days graph of
+// TEMP_GRID_SMALL_DAYS days or more.
+static inline bool temp_grid_small(int days) {
+    return days >= TEMP_GRID_SMALL_DAYS;
+}
+
+// The numbers' digit ink, in rows: Gothic 18's with `small` (temp_grid_small), else Gothic 24's.
+static inline int temp_grid_ink_h(bool small) {
+    return small ? TEMP_GRID_INK_H_SMALL : TEMP_GRID_INK_H;
+}
+
+// THE SIZES: whether the high and low print in Gothic 24 though Larger graph fonts (`large`) is
+// off: while the lines' numbers show (`numbers`: Grid lines on, Grid line values not Off), on
+// every graph but one whose numbers print small (`days`, temp_grid_small). With Larger graph
+// fonts on they print in Gothic 24 anyway.
+static inline bool temp_grid_hilo_large(bool numbers, bool large, int days) {
+    return numbers && !large && !temp_grid_small(days);
+}
+
+// THE LOOK: the first run of ink a line draws that starts at column x or right of it, on a plot
+// from column x0 (its left edge, which the pattern is anchored to) to x1 (exclusive); its width
+// into *w, cut at x1. x1 or more where no run is left. A dashed line's runs are TEMP_GRID_DASH_ON
+// wide from x0 every TEMP_GRID_DASH_ON + TEMP_GRID_DASH_OFF columns, a dotted line's a column from
+// x0 + 1 every TEMP_GRID_DOT_EVERY; so from x0 a run, then from its end the next: every run, left
+// to right.
+static inline int temp_grid_run(bool dashed, int x, int x0, int x1, int *w) {
+    const int period = dashed ? TEMP_GRID_DASH_ON + TEMP_GRID_DASH_OFF : TEMP_GRID_DOT_EVERY;
+    const int on = dashed ? TEMP_GRID_DASH_ON : 1, first = dashed ? x0 : x0 + 1;
+    const int k = x > first ? (int) temp_grid_ceil_div(x - first, period) : 0;
+    const int start = first + k * period;
+    *w = x1 - start < on ? x1 - start : on;
+    return start;
 }

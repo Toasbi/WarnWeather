@@ -1612,7 +1612,7 @@ function graphDialog() {
         label: 'Grid lines',
         defaultValue: false,
         // The steps in the watch's temperature unit (forecast-hints.js gridLinesHint).
-        hint: 'Draws a dotted line every 5°, and a solid one at 0° and every 20°.',
+        hint: 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.',
         hintFrom: {resolver: 'gridLinesHint'},
         showWhen: EMERY_WHEN
     }, {

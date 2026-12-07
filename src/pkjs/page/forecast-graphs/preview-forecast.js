@@ -670,9 +670,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var gridOn = forecastAxis.gridDrawn(state, env);
         var gridNumbers = gridOn && forecastAxis.gridValues(drawnAxis) !== 'off';
         // The high and low print in GOTHIC_24 with Larger graph fonts, or on emery while the
-        // grid lines print their numbers (forecast-axis.js numbersLarge; forecast_layer.c
-        // s_hilo_large), On axis too, where the strip follows.
-        var labelCh = watch && (watch.large || (watch.f && gridNumbers)) ? 24 : 18;
+        // grid lines print their numbers, but on a 5-day graph (temp-grid.js hiloLarge;
+        // forecast_layer.c s_hilo_large), On axis too, where the strip follows. The lines'
+        // numbers print in the high and low's font, but on a 5-day graph in GOTHIC_18 whatever
+        // Larger graph fonts says (temp-grid.js small, temp_grid.h THE SIZES): gridCh.
+        var gridSmall = tempGrid.small(daysN);
+        var labelCh = watch && (watch.large || (watch.f && tempGrid.hiloLarge(gridNumbers, watch.large, daysN)))
+            ? 24 : 18;
+        var gridCh = gridSmall ? 18 : labelCh;
         // Bold values (forecast-axis.js numbersBold): the watch prints the hi/lo numbers in the
         // label font's bold face, and sizes the strip by them (bottom_view.c
         // bottom_view_number_size).
@@ -1248,14 +1253,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         }
         /**
          * The grid lines of this graph (forecast_layer.c grid_build): over the range its labels
-         * print, and the solid lines past it, in the plot's content rows, their numbers placed
-         * while they show. Where fewer than two would show at the first step, the range and the
+         * print, and the dashed lines past it, in the plot's content rows, their numbers placed
+         * while they show, by the ink of the size they print in (gridSmall: Gothic 18 on a 5-day
+         * graph). Where fewer than two would show at the first step, the range and the
          * curve's scale widen first (temp-grid.js widen, the watch's temp_grid_fit THE TWO LINES):
          * the scale's ends (tmin, tmax) to the nearest line past the low or the high, so the
          * curve, drawn later on yT, keeps its shape on a slightly taller scale, and those lines
          * take the margin rows. A flat curve's scale widens to both lines either side of it. The
          * high and low keep printing the curve's own values (tLabelMin, tLabelMax).
-         * @returns {!Array<{t: number, y: number, ink: ?number, solid: boolean}>} none while it
+         * @returns {!Array<{t: number, y: number, ink: ?number, dashed: boolean}>} none while it
          *   draws no grid lines.
          */
         function gridLines() {
@@ -1271,7 +1277,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var sc = gridScale();
             if (!sc) { return []; }
             var set = tempGrid.lines(sc, top, base, w.low, w.high, celsius);
-            if (gridNumbers) { tempGrid.numbers(set, top, base); }
+            if (gridNumbers) { tempGrid.numbers(set, top, base, tempGrid.inkH(gridSmall)); }
             return set.lines.slice(0, set.n);
         }
         var grid = gridLines();
@@ -1280,45 +1286,48 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var hiloInk = [];
         /**
          * The grid lines, over the fill and under the rain bars and the curve (forecast_layer.c
-         * grid_lines_draw): a dotted one 1 px every 3 px from the plot's left edge + 1, a solid
-         * one its whole width, both light gray.
+         * grid_lines_draw), both light gray and anchored to the plot's left edge (temp-grid.js
+         * run, temp_grid.h THE LOOK): a dotted one 1 px every 3 px from the edge + 1, a dashed one
+         * 3 px on and 3 off from the edge itself, as a dash pattern from the line's first run to
+         * the plot's right end, which cuts the last run as the watch does.
          * @returns {string} SVG markup.
          */
         function drawGridLines() {
             return grid.map(function (l) {
-                var y = l.y * gu, w = gridX1 - gridX0;
-                if (l.solid) {
-                    return '<rect class="grid-line" x="' + gridX0 * gu + '" y="' + y + '" width="' + w * gu
-                        + '" height="' + gu + '" fill="' + GRID_COLOR + '" shape-rendering="crispEdges"></rect>';
-                }
-                return '<line class="grid-line" x1="' + (gridX0 + 1) * gu + '" y1="' + (y + gu / 2) + '" x2="'
-                    + gridX1 * gu + '" y2="' + (y + gu / 2) + '" stroke="' + GRID_COLOR + '" stroke-width="' + gu
-                    + '" stroke-dasharray="' + gu + ' ' + 2 * gu + '" shape-rendering="crispEdges"></line>';
+                var y = l.y * gu + gu / 2;
+                var on = l.dashed ? tempGrid.DASH_ON : 1;
+                var off = l.dashed ? tempGrid.DASH_OFF : tempGrid.DOT_EVERY - 1;
+                var x = tempGrid.run(l.dashed, gridX0, gridX0, gridX1).x;
+                return '<line class="grid-line" x1="' + x * gu + '" y1="' + y + '" x2="' + gridX1 * gu + '" y2="' + y
+                    + '" stroke="' + GRID_COLOR + '" stroke-width="' + gu + '" stroke-dasharray="' + on * gu + ' '
+                    + off * gu + '" shape-rendering="crispEdges"></line>';
             }).join('');
         }
         /**
          * The grid lines' numbers (forecast_layer.c grid_numbers_draw): at the plot's left edge,
          * its right end or both (Grid line values), 2 px in, each left out where it would touch
          * the high's or the low's ink. A screen picture prints them as the watch does, in the high
-         * and low's font, Gothic 24 while they show (labelCh; bold with Bold values), outlined in
-         * the background; the other previews in their own small type, as their high and low.
+         * and low's font, Gothic 24 while they show, or Gothic 18 on a 5-day graph (gridCh; bold
+         * with Bold values), outlined in the background; the other previews in their own small
+         * type, as their high and low.
          * @returns {string} SVG markup.
          */
         function drawGridNumbers() {
             if (!gridNumbers) { return ''; }
             var side = GRID_SIDE[forecastAxis.gridValues(drawnAxis)], out = '';
+            var inkH = tempGrid.inkH(gridSmall);
             grid.forEach(function (l) {
                 if (l.ink === null) { return; }
                 var t = String(l.t);
-                var w = watch ? WT.width(labelCh, labelBold, t) : t.length * NUMBER_CHAR_W;
+                var w = watch ? WT.width(gridCh, labelBold, t) : t.length * NUMBER_CHAR_W;
                 tempGrid.xs(side, gridX0, gridX1, w).forEach(function (x) {
-                    if (tempGrid.givesWay(x, w, l.ink, hiloInk)) { return; }
+                    if (tempGrid.givesWay(x, w, l.ink, inkH, hiloInk)) { return; }
                     if (watch) {
-                        var top = l.ink - tempGrid.INK_TOP;
+                        var top = l.ink - tempGrid.inkTop(gridSmall);
                         out += '<g class="grid-num" transform="scale(' + gu + ')">'
-                            + WT.line(labelCh, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
+                            + WT.line(gridCh, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
                                 + '" stroke-width="2" stroke-linejoin="round"')
-                            + WT.line(labelCh, labelBold, x, top, ink.fg, t) + '</g>';
+                            + WT.line(gridCh, labelBold, x, top, ink.fg, t) + '</g>';
                         return;
                     }
                     out += '<g class="grid-num"><text x="' + x + '" y="' + (l.y + 3) + '" font-size="8" fill="' + ink.bg

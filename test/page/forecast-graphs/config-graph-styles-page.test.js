@@ -479,7 +479,7 @@ test('the page: a graph\'s Axis values card, Grid lines, Grid line values and Hi
   assert.ok(axis().indexOf('Grid lines') !== -1 && axis().indexOf('Grid line values') !== -1
     && axis().indexOf('High and low') !== -1, 'the three rows in one card');
   assert.equal(p.modal.innerHTML.indexOf('Left axis values'), -1, 'renamed High and low');
-  assert.ok(axis().indexOf('Draws a dotted line every 5°, and a solid one at 0° and every 20°.') !== -1, 'in °C');
+  assert.ok(axis().indexOf('Draws a dotted line every 5°, and a dashed one at 0° and every 20°.') !== -1, 'in °C');
   // Grid lines off: the values' row muted, its hint how to show values; Auto shows Right beside
   // High and low On graph.
   assert.equal(p.S.gridLines, false);
@@ -511,7 +511,7 @@ test('the page: a graph\'s Axis values card, Grid lines, Grid line values and Hi
   const f = bootGeneratedPage(Object.assign({}, TWO, { temperatureUnits: 'f' }), 'emery');
   f.clickTab('graphs');
   f.tapAction('openGraph', 1);
-  assert.ok(f.modal.innerHTML.indexOf('Draws a dotted line every 10°, and a solid one at 0° and every 40°.') !== -1);
+  assert.ok(f.modal.innerHTML.indexOf('Draws a dotted line every 10°, and a dashed one at 0° and every 40°.') !== -1);
 });
 
 test('the page: each graph its own grid lines, stored in its style', async () => {

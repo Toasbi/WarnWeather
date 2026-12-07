@@ -14592,7 +14592,7 @@
                 "messageKey": "gridLines",
                 "label": "Grid lines",
                 "defaultValue": false,
-                "hint": "Draws a dotted line every 5°, and a solid one at 0° and every 20°.",
+                "hint": "Draws a dotted line every 5°, and a dashed one at 0° and every 20°.",
                 "hintFrom": {
                   "resolver": "gridLinesHint"
                 },

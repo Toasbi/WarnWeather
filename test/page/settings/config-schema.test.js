@@ -1672,8 +1672,8 @@ test('Axis values: Grid lines, Grid line values and High and low in the card, th
   assert.deepEqual(values.displayFrom, { resolver: 'gridValuesShown' });
   assert.deepEqual(values.disabledWhen, { key: 'gridLines', ne: true }, 'muted while Grid lines is off');
   const hint = (name, S) => global.PConf.hintResolvers.get(name)(S, {}, {});
-  assert.equal(hint('gridLinesHint', { temperatureUnits: 'c' }), 'Draws a dotted line every 5°, and a solid one at 0° and every 20°.');
-  assert.equal(hint('gridLinesHint', { temperatureUnits: 'f' }), 'Draws a dotted line every 10°, and a solid one at 0° and every 40°.');
+  assert.equal(hint('gridLinesHint', { temperatureUnits: 'c' }), 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
+  assert.equal(hint('gridLinesHint', { temperatureUnits: 'f' }), 'Draws a dotted line every 10°, and a dashed one at 0° and every 40°.');
   assert.equal(hint('gridValuesHint', { gridLines: true }), 'Where the lines\' values stand. Off draws the lines alone.');
   assert.equal(hint('gridValuesHint', { gridLines: false }), 'To show values here, turn on Grid lines.');
   const shown = (S, env) => global.PConf.displayResolvers.get('gridValuesShown')(S, env || {}, {});

@@ -488,7 +488,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function gridLinesHint(S) {
         var f = Boolean(S) && S.temperatureUnits === 'f';
-        return 'Draws a dotted line every ' + (f ? '10' : '5') + '°, and a solid one at 0° and every '
+        return 'Draws a dotted line every ' + (f ? '10' : '5') + '°, and a dashed one at 0° and every '
             + (f ? '40' : '20') + '°.';
     }
     PConf.hintResolvers.register('gridLinesHint', gridLinesHint);

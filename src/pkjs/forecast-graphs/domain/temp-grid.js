@@ -1,22 +1,24 @@
 // src/pkjs/forecast-graphs/domain/temp-grid.js — ES5. Grid lines (emery only;
 // docs/adr/0013-grid-lines-ride-the-graph-style.md): the forecast graph's temperature lines and
 // their numbers, the settings page's mirror of the watch's rules in src/c/appendix/temp_grid.h
-// (its comment states them: THE SCALE, THE LINES, THE NUMBERS). Every function here is that
-// header's function of the same name, in the same integer arithmetic, so the preview draws
-// exactly the lines and numbers the watch does; scripts/check-temp-grid-lockstep.js holds the
-// two together over test/c/temp_grid_dump.c's results, and test/forecast-graphs/domain/
-// temp-grid.test.js pins the mirror's own cases.
+// (its comment states them: THE SCALE, THE LINES, THE LOOK, THE NUMBERS, THE SIZES). Every
+// function here is that header's function of the same name, in the same integer arithmetic, so
+// the preview draws exactly the lines and numbers the watch does;
+// scripts/check-temp-grid-lockstep.js holds the two together over test/c/temp_grid_dump.c's
+// results, and test/forecast-graphs/domain/temp-grid.test.js pins the mirror's own cases.
 //
 // A plot's scale puts temperature t (in the display unit) on screen row
 //     y(t) = y0 - floor((p * t + q) / r)
 // built by scale() from the curve's fit and its band (TEMP_MIN / TEMP_MAX). lines() gives the
 // lines a plot shows, over the curve's range (the low and the high the graph names) and every
-// solid line past it the plot's rows hold, in the numbers' order (0, the solid lines, the dotted
-// ones, each group nearest 0 first); widen() the range THE TWO LINES widen to where fewer than
-// two lines show, and fit() the curve's fit widened with it (the watch's integer fit; the
-// preview widens its own scale's ends by widen()); numbers() sets each line's number's first
-// ink row (null: none); xs() the numbers' columns; givesWay() whether a number gives way to the
-// high's or the low's ink.
+// dashed line past it the plot's rows hold, in the numbers' order (0, the dashed lines, the
+// dotted ones, each group nearest 0 first); widen() the range THE TWO LINES widen to where fewer
+// than two lines show, and fit() the curve's fit widened with it (the watch's integer fit; the
+// preview widens its own scale's ends by widen()); run() and runs() the runs of ink a dotted or
+// a dashed line draws; numbers() sets each line's number's first ink row (null: none), by the
+// ink of the size they print in (small(), inkH(): Gothic 18 on a 5-day graph, else Gothic 24),
+// and hiloLarge() says whether the high and low print in Gothic 24 beside them; xs() the
+// numbers' columns; givesWay() whether a number gives way to the high's or the low's ink.
 //
 // Every product stays inside 2^31 (the header's bounds), so plain numbers hold them exactly.
 //
@@ -25,13 +27,19 @@
 (function () {
     var STEP_C = 5;          // a dotted line every 5 °C
     var STEP_F = 10;         // or 10 °F
-    var SOLID_C = 20;        // a solid line at every multiple of 20 °C (0 among them)
-    var SOLID_F = 40;        // or 40 °F
+    var DASHED_C = 20;       // a dashed line at every multiple of 20 °C (0 among them)
+    var DASHED_F = 40;       // or 40 °F
     var MIN_GAP = 8;         // rows between two shown lines, else the step doubles
     var ROW_TOP = 2;         // the first row a line shows on: the plot's top + 2
     var ROW_BASE = 3;        // the last: the zero row - 3
+    var DOT_EVERY = 3;       // a dotted line: 1 px every 3 px from the plot's left + 1
+    var DASH_ON = 3;         // a dashed line: 3 px on
+    var DASH_OFF = 3;        // and 3 px off, from the plot's left edge
     var INK_H = 14;          // Gothic 24's digit ink, regular and bold
     var INK_TOP = 10;        // its box top to its ink
+    var INK_H_SMALL = 11;    // Gothic 18's, a 5-day graph's numbers (THE SIZES)
+    var INK_TOP_SMALL = 7;   // its box top to its ink
+    var SMALL_DAYS = 5;      // the days graph whose numbers print in Gothic 18
     var NUM_GAP = 6;         // clear rows between two numbers' ink
     var EVERY_MAX = 4;       // every fourth line's number at the most
     var EDGE = 2;            // a number's columns in from the plot's edge
@@ -127,13 +135,13 @@
 
     /**
      * Whether line a comes before line b in the numbers' order (temp_grid_before).
-     * @param {{t: number, solid: boolean}} a A line.
-     * @param {{t: number, solid: boolean}} b Another.
+     * @param {{t: number, dashed: boolean}} a A line.
+     * @param {{t: number, dashed: boolean}} b Another.
      * @returns {boolean}
      */
     function before(a, b) {
         if ((a.t === 0) !== (b.t === 0)) { return a.t === 0; }
-        if (a.solid !== b.solid) { return a.solid; }
+        if (a.dashed !== b.dashed) { return a.dashed; }
         var aa = Math.abs(a.t), ab = Math.abs(b.t);
         return aa !== ab ? aa < ab : a.t < b.t;
     }
@@ -157,16 +165,16 @@
 
     /**
      * The next line's value over t at a step (temp_grid_next): the next multiple of the step in
-     * lo .. hi, or the next solid line on the step's grid, whichever is lower.
+     * lo .. hi, or the next dashed line on the step's grid, whichever is lower.
      * @param {number} t A value.
      * @param {number} step The step.
-     * @param {number} solid The solid lines' step.
+     * @param {number} dashed The dashed lines' step.
      * @param {number} lo The range's low, inside the shown rows' values.
      * @param {number} hi Its high.
      * @returns {number}
      */
-    function next(t, step, solid, lo, hi) {
-        var big = step > solid ? step : solid;
+    function next(t, step, dashed, lo, hi) {
+        var big = step > dashed ? step : dashed;
         var on = (floorDiv(t, big) + 1) * big;
         var at = ceilDiv(t + 1 > lo ? t + 1 : lo, step) * step;
         return (at <= hi && at < on) ? at : on;
@@ -174,7 +182,7 @@
 
     /**
      * The lines on scale s in a plot from row top to its zero row base, over the curve's range
-     * low .. high and every solid line past it the shown rows hold, in the numbers' order, their
+     * low .. high and every dashed line past it the shown rows hold, in the numbers' order, their
      * numbers not yet placed (temp_grid_lines).
      * @param {{p: number, q: number, r: number, y0: number}} s The scale.
      * @param {number} top The plot's top row.
@@ -184,21 +192,21 @@
      * @param {number} high The high it names.
      * @param {boolean} celsius Values in °C.
      * @returns {{n: number, step: number, dy: number, lines: !Array<{t: number, y: number,
-     *     ink: ?number, solid: boolean}>}} How many, their step, the smallest rows between two
+     *     ink: ?number, dashed: boolean}>}} How many, their step, the smallest rows between two
      *     side by side a step apart (32767 for none), and the lines.
      */
     function lines(s, top, base, low, high, celsius) {
         var set = { n: 0, step: celsius ? STEP_C : STEP_F, dy: INT16_MAX, lines: [] };
-        var solid = celsius ? SOLID_C : SOLID_F;
+        var dashed = celsius ? DASHED_C : DASHED_F;
         var v = rowsValues(s, top, base);
         if (!v) { return set; }
         var lo = low > v.lo ? low : v.lo, hi = high < v.hi ? high : v.hi;
         var t, y;
         for (;; set.step *= 2) {
             var apart = true;
-            t = next(v.lo - 1, set.step, solid, lo, hi);
+            t = next(v.lo - 1, set.step, dashed, lo, hi);
             for (var prev = row(s, t); apart && t <= v.hi;) {
-                t = next(t, set.step, solid, lo, hi);
+                t = next(t, set.step, dashed, lo, hi);
                 if (t > v.hi) { break; }
                 y = row(s, t);
                 apart = prev - y >= MIN_GAP;
@@ -207,9 +215,9 @@
             if (apart) { break; }
         }
         var out = set.lines, prevT = 0, prevY = 0;
-        for (t = next(v.lo - 1, set.step, solid, lo, hi); t <= v.hi && set.n < MAX_LINES;
-            t = next(t, set.step, solid, lo, hi)) {
-            var l = { t: t, y: row(s, t), ink: null, solid: t % solid === 0 };
+        for (t = next(v.lo - 1, set.step, dashed, lo, hi); t <= v.hi && set.n < MAX_LINES;
+            t = next(t, set.step, dashed, lo, hi)) {
+            var l = { t: t, y: row(s, t), ink: null, dashed: t % dashed === 0 };
             if (set.n > 0 && t - prevT === set.step && prevY - l.y < set.dy) { set.dy = prevY - l.y; }
             prevT = t;
             prevY = l.y;
@@ -223,7 +231,7 @@
 
     /**
      * THE TWO LINES (temp_grid_widen): where the first step shows fewer than two lines over low ..
-     * high (and the solid lines past it), the range widened to the nearest line past the low or
+     * high (and the dashed lines past it), the range widened to the nearest line past the low or
      * past the high, the nearer (the lower on a tie), or to both where none shows.
      * @param {?{p: number, q: number, r: number, y0: number}} s The scale; null for a flat band,
      *     where none shows.
@@ -236,15 +244,15 @@
      *     the high, 0 none) and the range.
      */
     function widen(s, top, base, low, high, celsius) {
-        var step = celsius ? STEP_C : STEP_F, solid = celsius ? SOLID_C : SOLID_F;
+        var step = celsius ? STEP_C : STEP_F, dashed = celsius ? DASHED_C : DASHED_F;
         var out = { ends: 0, low: low, high: high };
         if (top + ROW_TOP > base - ROW_BASE) { return out; }
         var shown = 0, loEdge = low, hiEdge = high;
         var v = s ? rowsValues(s, top, base) : null;
         if (v) {
             var lo = low > v.lo ? low : v.lo, hi = high < v.hi ? high : v.hi;
-            for (var t = next(v.lo - 1, step, solid, lo, hi); t <= v.hi && shown < 2;
-                t = next(t, step, solid, lo, hi)) {
+            for (var t = next(v.lo - 1, step, dashed, lo, hi); t <= v.hi && shown < 2;
+                t = next(t, step, dashed, lo, hi)) {
                 shown += 1;
                 if (t < loEdge) { loEdge = t; }
                 if (t > hiEdge) { hiEdge = t; }
@@ -344,24 +352,26 @@
     /**
      * The numbers' rhythm (temp_grid_every): 1, 2 or 4.
      * @param {number} dy The smallest rows between two lines a step apart.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()).
      * @returns {number}
      */
-    function every(dy) {
+    function every(dy, ink) {
         var e = 1;
-        while (e < EVERY_MAX && e * dy < INK_H + NUM_GAP) { e *= 2; }
+        while (e < EVERY_MAX && e * dy < ink + NUM_GAP) { e *= 2; }
         return e;
     }
 
     /**
-     * The line the rhythm counts from (temp_grid_from): 0 if it shows, else the first solid
+     * The line the rhythm counts from (temp_grid_from): 0 if it shows, else the first dashed
      * line, else the lowest.
-     * @param {!Array<{t: number, solid: boolean}>} ls The lines in the numbers' order (one or more).
+     * @param {!Array<{t: number, dashed: boolean}>} ls The lines in the numbers' order (one or
+     *     more).
      * @returns {number}
      */
     function from(ls) {
         var lowest = ls[0].t;
         for (var i = 0; i < ls.length; i += 1) {
-            if (ls[i].solid) { return ls[i].t; }
+            if (ls[i].dashed) { return ls[i].t; }
             if (ls[i].t < lowest) { lowest = ls[i].t; }
         }
         return lowest;
@@ -372,24 +382,25 @@
      * @param {{n: number, step: number, dy: number, lines: !Array<Object>}} set lines()'s.
      * @param {number} top The plot's top row.
      * @param {number} base Its zero row.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()).
      * @returns {number} How many lines have a number.
      */
-    function numbers(set, top, base) {
+    function numbers(set, top, base, ink) {
         if (set.n <= 0) { return 0; }
-        var ls = set.lines, e = every(set.dy), f = from(ls), placed = 0;
+        var ls = set.lines, e = every(set.dy, ink), f = from(ls), placed = 0;
         for (var i = 0; i < set.n; i += 1) {
             var l = ls[i];
             l.ink = null;
             // Exact: every line's value is a multiple of the step, `f` among them.
             if (((l.t - f) / set.step) % e !== 0) { continue; }
-            var ink = l.y - Math.floor((INK_H - 1) / 2);
-            if (ink < top || ink + INK_H > base) { continue; }
+            var at = l.y - Math.floor((ink - 1) / 2);
+            if (at < top || at + ink > base) { continue; }
             var near = false;
             for (var j = 0; j < i && !near; j += 1) {
-                near = ls[j].ink !== null && Math.abs(ls[j].ink - ink) < INK_H + NUM_GAP;
+                near = ls[j].ink !== null && Math.abs(ls[j].ink - at) < ink + NUM_GAP;
             }
             if (near) { continue; }
-            l.ink = ink;
+            l.ink = at;
             placed += 1;
         }
         return placed;
@@ -414,33 +425,119 @@
      * Whether a number gives way to one of the high's and low's ink boxes (temp_grid_gives_way).
      * @param {number} x Its first column.
      * @param {number} w Its width.
-     * @param {number} inkTop Its first ink row.
+     * @param {number} top Its first ink row.
+     * @param {number} ink Its digit ink, in rows (inkH()).
      * @param {!Array<{x0: number, x1: number, inkTop: number, inkH: number}>} boxes The ink
      *     boxes: columns [x0, x1), rows inkTop .. inkTop + inkH - 1.
      * @returns {boolean}
      */
-    function givesWay(x, w, inkTop, boxes) {
+    function givesWay(x, w, top, ink, boxes) {
         for (var i = 0; i < boxes.length; i += 1) {
             var b = boxes[i];
             if (x - GIVE_SIDE < b.x1 && x + w + GIVE_SIDE > b.x0
-                    && inkTop - GIVE_OVER < b.inkTop + b.inkH
-                    && inkTop + INK_H + GIVE_OVER > b.inkTop) {
+                    && top - GIVE_OVER < b.inkTop + b.inkH
+                    && top + ink + GIVE_OVER > b.inkTop) {
                 return true;
             }
         }
         return false;
     }
 
+    /**
+     * THE SIZES (temp_grid_small): whether a graph of `days` days prints its lines' numbers in
+     * Gothic 18, the smaller size: a days graph of SMALL_DAYS days or more.
+     * @param {number} days The graph's days: 0 for an hourly graph, 3 or 5.
+     * @returns {boolean}
+     */
+    function small(days) {
+        return days >= SMALL_DAYS;
+    }
+
+    /**
+     * The numbers' digit ink, in rows (temp_grid_ink_h): Gothic 18's while small, else Gothic
+     * 24's.
+     * @param {boolean} isSmall small()'s reading.
+     * @returns {number}
+     */
+    function inkH(isSmall) {
+        return isSmall ? INK_H_SMALL : INK_H;
+    }
+
+    /**
+     * The rows from the numbers' box top to their ink (TEMP_GRID_INK_TOP, _SMALL): Gothic 18's
+     * while small, else Gothic 24's.
+     * @param {boolean} isSmall small()'s reading.
+     * @returns {number}
+     */
+    function inkTop(isSmall) {
+        return isSmall ? INK_TOP_SMALL : INK_TOP;
+    }
+
+    /**
+     * THE SIZES (temp_grid_hilo_large): whether the high and low print in Gothic 24 though
+     * Larger graph fonts is off: while the lines' numbers show, on every graph but one whose
+     * numbers print small. With Larger graph fonts on they print in it anyway.
+     * @param {boolean} shown The lines' numbers show: Grid lines on, Grid line values not Off.
+     * @param {boolean} large Larger graph fonts.
+     * @param {number} days The graph's days: 0 for an hourly graph.
+     * @returns {boolean}
+     */
+    function hiloLarge(shown, large, days) {
+        return shown && !large && !small(days);
+    }
+
+    /**
+     * THE LOOK (temp_grid_run): the first run of ink a line draws that starts at column x or
+     * right of it, on a plot from column x0 (its left edge, which the pattern is anchored to) to
+     * x1 (exclusive), cut at x1: a dashed line's runs DASH_ON wide from x0 every DASH_ON +
+     * DASH_OFF columns, a dotted line's a column from x0 + 1 every DOT_EVERY.
+     * @param {boolean} dashed A dashed line, else a dotted one.
+     * @param {number} x The column to look from.
+     * @param {number} x0 The plot's left edge.
+     * @param {number} x1 Its right end (exclusive).
+     * @returns {{x: number, w: number}} The run's first column (x1 or more where none is left)
+     *     and its width.
+     */
+    function run(dashed, x, x0, x1) {
+        var period = dashed ? DASH_ON + DASH_OFF : DOT_EVERY;
+        var on = dashed ? DASH_ON : 1, first = dashed ? x0 : x0 + 1;
+        var k = x > first ? ceilDiv(x - first, period) : 0;
+        var start = first + k * period;
+        return { x: start, w: x1 - start < on ? x1 - start : on };
+    }
+
+    /**
+     * Every run of ink a line draws on a plot from column x0 to x1 (exclusive), left to right,
+     * as forecast_layer.c grid_lines_draw walks them.
+     * @param {boolean} dashed A dashed line, else a dotted one.
+     * @param {number} x0 The plot's left edge.
+     * @param {number} x1 Its right end (exclusive).
+     * @returns {!Array<{x: number, w: number}>}
+     */
+    function runs(dashed, x0, x1) {
+        var out = [];
+        for (var r = run(dashed, x0, x0, x1); r.x < x1; r = run(dashed, r.x + r.w, x0, x1)) {
+            out.push(r);
+        }
+        return out;
+    }
+
     var api = {
         STEP_C: STEP_C,
         STEP_F: STEP_F,
-        SOLID_C: SOLID_C,
-        SOLID_F: SOLID_F,
+        DASHED_C: DASHED_C,
+        DASHED_F: DASHED_F,
         MIN_GAP: MIN_GAP,
         ROW_TOP: ROW_TOP,
         ROW_BASE: ROW_BASE,
+        DOT_EVERY: DOT_EVERY,
+        DASH_ON: DASH_ON,
+        DASH_OFF: DASH_OFF,
         INK_H: INK_H,
         INK_TOP: INK_TOP,
+        INK_H_SMALL: INK_H_SMALL,
+        INK_TOP_SMALL: INK_TOP_SMALL,
+        SMALL_DAYS: SMALL_DAYS,
         NUM_GAP: NUM_GAP,
         EVERY_MAX: EVERY_MAX,
         EDGE: EDGE,
@@ -470,7 +567,13 @@
         from: from,
         numbers: numbers,
         xs: xs,
-        givesWay: givesWay
+        givesWay: givesWay,
+        small: small,
+        inkH: inkH,
+        inkTop: inkTop,
+        hiloLarge: hiloLarge,
+        run: run,
+        runs: runs
     };
 
     // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/forecast-axis.js.
