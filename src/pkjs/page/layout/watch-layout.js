@@ -9,6 +9,7 @@
   var FIT_PX = VC.FIT_PX, STACK_ORDERS = VC.STACK_ORDERS;
   var extFields = VC.extFields, sizeRows = VC.sizeRows, topShape = VC.topShape;
   var rowTier = VC.rowTier, rowSeat = VC.rowSeat, isStacked = VC.isStacked;
+  var dailySummaryH = VC.dailySummaryH, dailyLook = VC.dailyLook, DAILY_PX = VC.DAILY_PX;
   var TIER_FULL = VC.TIER_FULL, TIER_COMPACT = VC.TIER_COMPACT;
   var TOP_EMPTY = VC.TOP_EMPTY, BODY_NONE = VC.BODY_NONE, BODY_FC = VC.BODY_FC;
   var STATUS_SRC_NONE = VC.STATUS_SRC_NONE;
@@ -91,7 +92,9 @@
     var bodyFill = bodyOn && !bodyRows;
     var order = isStacked(s) ? (s.order || 0) : (s.tier === TIER_COMPACT ? 0 : 1);
     var seq = (STACK_ORDERS[order] || 'TACB') + 'G', list = [], j, b;
-    var present = { T: s.top !== TOP_EMPTY && top.rows > 0, C: !s.clockOff,
+    // Daily summary over the clock (the Pebble Time 2): the top band's seat at its own height.
+    var dailyTop = f === 1 && e.daily === VC.DAILY_CLOCK;
+    var present = { T: (s.top !== TOP_EMPTY && top.rows > 0) || dailyTop, C: !s.clockOff,
                     A: s.statusUpper !== STATUS_SRC_NONE, B: s.statusLower !== STATUS_SRC_NONE, G: bodyOn };
     for (j = 0; j < seq.length; j++) { if (present[seq.charAt(j)]) { list.push(seq.charAt(j)); } }
     var isRow = { A: true, B: true }, prevOf = {}, nextOf = {}, seat = {};
@@ -102,7 +105,7 @@
       prevOf[b] = prev;
       nextOf[b] = next;
       if (b === 'T') {
-        var tH = top.fill ? 0 : top.rows * row;
+        var tH = dailyTop ? dailySummaryH(dailyLook(s)) : top.fill ? 0 : top.rows * row;
         var freed = Boolean(isRow[next]) && list[j + 2] === 'C';
         seat[b] = { pitch: tH, bandH: tH, off: 0, gap: (next === 'C' || freed) ? 0 : FIT_PX.gap[f] };
       } else if (b === 'C') {
@@ -158,16 +161,18 @@
       blockEnd = Math.max(blockEnd, ry + rh, y);
     }
     // The clock's ink centred between its neighbours' ink (clock_seat_y); a top area counts as
-    // a calendar of its rows in the calendar's seat.
+    // a calendar of its rows in the calendar's seat, Daily summary as its ink, its pad in.
     if (present.C) {
       var above = prevOf.C, below = nextOf.C;
       var calTop = (!prevOf.T && strip) ? calY : topSlot;
       var calEnd = top.fill ? topSlot + seat.T.pitch : calTop + (seat.T ? seat.T.bandH : 0);
       var aboveInk = !above ? (strip ? contentY + stripSeat + largeCh - 1 : contentY - 1)
+        : above === 'T' && dailyTop ? calEnd - DAILY_PX.pad - 1
         : above === 'T' ? calendarTextTop(calEnd - row, row, largeCh, f) + largeCh - 1
         : rect[above].y + statusSeatY(rect[above].h, rowCh) + statusInkTop(rowCh) + statusCapH(rowCh) - 1;
       var belowInk = !below ? blockEnd
         : below === 'G' ? rect.G.y
+        : below === 'T' && dailyTop ? calTop + DAILY_PX.pad
         : below === 'T' ? calendarTextTop(calTop, row, largeCh, f) + statusInkTop(largeCh)
         : rect[below].y + statusSeatY(rect[below].h, rowCh) + statusInkTop(rowCh);
       var inkInBand = cdiv(rect.C.h, 2) + ink.centreOff - cdiv(ink.inkH, 2);

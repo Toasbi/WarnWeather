@@ -6,6 +6,7 @@
 #include "c/appendix/status_metrics.h"
 #include "c/layers/calendar_metrics.h"
 #include "c/windows/layout.h"
+#include "c/appendix/daily_summary.h"   // emery: Daily summary's place and height
 
 // The calendar's date font content height (CALENDAR_FONT_KEY: Gothic 18, emery Gothic 24).
 #ifdef PBL_PLATFORM_EMERY
@@ -2022,6 +2023,63 @@ static void extra_bars_ext_tests(void) {
     expect("bars.lone_lower_bar_is_a_stop", view_slot_available(lone_lower, true, true), true);
     printf("extra_bars_ext OK\n");
 }
+
+// emery: Daily summary's place rides ext bits 13-14 (view-cycle.js packExt; docs/adr/0015).
+// Over the clock only in a view with no top area, whose seat it takes at its own height (a
+// stacked view: the walk sizes the seat); over or under the graph only with a forecast graph,
+// which shares its band (no engine change). Anywhere else it reads as none.
+static void daily_summary_ext_tests(void) {
+    const uint16_t daily_clock = (uint16_t)(DAILY_PLACE_CLOCK << DAILY_PLACE_SHIFT);
+    const uint16_t none_fc = pack(1, 0, BODY_FORECAST, STATUS_SRC_FORECAST, STATUS_SRC_NONE);
+    ViewSpec s = unpack_ext(none_fc, daily_clock);
+    expect("daily.clock", s.daily == DAILY_PLACE_CLOCK && s.stacked, true);
+    expect("daily.clock_keeps_tier", s.status_tier == view_spec_unpack(none_fc).status_tier, true);
+    s = unpack_ext(pack(2, 1, BODY_FORECAST, STATUS_SRC_FORECAST, STATUS_SRC_NONE), daily_clock);
+    expect("daily.clock_under_a_calendar_is_none", s.daily == DAILY_PLACE_NONE && !s.stacked, true);
+    s = unpack_ext(none_fc, (uint16_t)(DAILY_PLACE_OVER << DAILY_PLACE_SHIFT));
+    expect("daily.over_the_graph", s.daily == DAILY_PLACE_OVER && !s.stacked, true);
+    s = unpack_ext(pack(1, 0, BODY_HEALTH_GRAPH, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
+                   (uint16_t)(DAILY_PLACE_UNDER << DAILY_PLACE_SHIFT));
+    expect("daily.under_a_health_graph_is_none", s.daily == DAILY_PLACE_NONE, true);
+    s = unpack_ext(pack(1, 3, BODY_NONE, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
+                   (uint16_t)(DAILY_PLACE_UNDER << DAILY_PLACE_SHIFT));
+    expect("daily.under_a_forecast_top", s.daily == DAILY_PLACE_UNDER, true);
+    s = unpack_ext(pack(1, 3, BODY_NONE, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
+                   (uint16_t)((DAILY_PLACE_UNDER << DAILY_PLACE_SHIFT) | (1u << 6)));
+    expect("daily.under_a_health_top_is_none", s.daily == DAILY_PLACE_NONE, true);
+    s = unpack_ext(pack(1, 0, BODY_RADAR, STATUS_SRC_FORECAST, STATUS_SRC_NONE),
+                   (uint16_t)(DAILY_PLACE_OVER << DAILY_PLACE_SHIFT));
+    expect("daily.over_the_radar_is_none", s.daily == DAILY_PLACE_NONE, true);
+    expect("daily.resolve_keeps",
+           view_spec_resolve(unpack_ext(none_fc, daily_clock), false, false).daily
+           == DAILY_PLACE_CLOCK, true);
+    ViewSpec peek = unpack_ext(none_fc, daily_clock);
+    layout_peek_spec(&peek);
+    expect("daily.not_in_the_peek", peek.daily == DAILY_PLACE_NONE, true);
+
+    // Over the clock: the calendar's seat on the strip's ink, its own height, then the clock.
+    ViewSpec cal = view_spec_unpack(pack_custom(pack(3, 1, BODY_FORECAST, STATUS_SRC_FORECAST,
+                                                     STATUS_SRC_NONE), 0, 0, 1));
+    MainLayout Lc = layout_compute_spec(BOUNDS, &cal, MET(FC_BAND_H, INK));
+    s = unpack_ext(pack_custom(none_fc, 0, 0, 1), daily_clock);
+    s.daily_look = 5 | DAILY_LOOK_ICONS;
+    MainLayout L = layout_compute_spec(BOUNDS, &s, MET(FC_BAND_H, INK));
+    check("daily5.top", L.top, Lc.top.origin.x, Lc.top.origin.y, Lc.top.size.w, 49);
+    expect("daily5.clock_under", L.time.origin.y > L.top.origin.y + 49 - 20, true);
+    expect("daily5.graph_fills", L.bottom.origin.y + L.bottom.size.h == 224, true);
+    s.daily_look = 5;
+    MainLayout L29 = layout_compute_spec(BOUNDS, &s, MET(FC_BAND_H, INK));
+    check("daily5_no_icons.top", L29.top, Lc.top.origin.x, Lc.top.origin.y, Lc.top.size.w, 29);
+    expect("daily5_no_icons.graph_taller", L29.bottom.size.h == L.bottom.size.h + 20, true);
+    // The clock's ink centres between the summary's ink (DAILY_PAD in from its edges) and the
+    // row under it, the gaps within a row of each other.
+    const int clock_ink_top = L.time.origin.y + L.time.size.h / 2 + INK.centre_off - INK.ink_h / 2;
+    const int above = clock_ink_top - (L.top.origin.y + 49 - DAILY_PAD);
+    const int below = status_band_ink_top(L.status.origin.y, L.status.size.h, 24)
+                      - (clock_ink_top + INK.ink_h);
+    expect("daily5.clock_centred", above - below >= -1 && above - below <= 1, true);
+    printf("daily_summary_ext OK\n");
+}
 #endif
 
 static void ext_decode_tests(void) {
@@ -3870,6 +3928,7 @@ int main(int argc, char **argv) {
 #ifdef PBL_PLATFORM_EMERY
     if (!s_dump) graph_style_ext_tests();
     if (!s_dump) extra_bars_ext_tests();
+    if (!s_dump) daily_summary_ext_tests();
 #endif
     if (!s_dump) test_resolve_no_health_no_radar();
     if (!s_dump) viewspec_tests();

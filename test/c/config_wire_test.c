@@ -282,6 +282,18 @@ static void platform_keys(void) {
     config_parse_wire(&d, &c);
     expect("graph_options.bare_bool.large_font", c.large_graph_font, 1);
     expect("graph_options.bare_bool.axis", c.forecast_axis, 0);
+    // Daily summary (docs/adr/0015): the days and Weather icons, bits 0-3 as sent.
+    put_core(&d);
+    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 3 | 8);
+    config_parse_wire(&d, &c);
+    expect("daily_summary.3_days_icons", c.daily_summary, 11);
+    put_core(&d);
+    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x75);
+    config_parse_wire(&d, &c);
+    expect("daily_summary.only_its_bits", c.daily_summary, 5);
+    put_core(&d);
+    config_parse_wire(&d, &c);
+    expect("daily_summary.older_phone", c.daily_summary, 0);
 #endif
     (void) d;
     (void) c;

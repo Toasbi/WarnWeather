@@ -14,7 +14,7 @@
 // unit, so each gets its own flash. A bool is stored as its byte, as the firmware
 // stores it (and persist_store.c on emery, through persist_write_data).
 // radar_notice_persist_test.c keeps a fake of its own.
-#define FAKE_KEYS 72u
+#define FAKE_KEYS 74u
 #define FAKE_MAX 64u
 
 static bool s_present[FAKE_KEYS];

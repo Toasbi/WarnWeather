@@ -20,6 +20,7 @@
 #include "c/appendix/temp_grid.h"   // emery: the grid lines
 #include "c/appendix/forecast_days.h"   // emery: the days graph's columns
 #include "c/appendix/days_series.h"     // emery: and its series
+#include "c/appendix/daily_summary.h"   // emery: Daily summary right over it
 #include "c/services/watch_services.h"  // emery: the watch's now, which a days graph's past ends at
 #endif
 #include "paint_scratch.h"
@@ -108,6 +109,10 @@ static inline bool grid_numbers_on(void) {
 static inline int style_days(void) {
     return s_style_len ? forecast_days_count(s_style_rec[GS_HOURS]) : 0;
 }
+
+// emery: whether a days graph prints its weekdays under its ticks: not right under Daily summary
+// of as many days, whose weekdays name its days (forecast_layer_set_weekdays; docs/adr/0015).
+static bool s_weekdays = true;
 
 // emery: the lowest and highest temperature (°F) the curve's bytes span: the days series' own
 // on a days graph (0 while there is none), else TEMP_MIN / TEMP_MAX as sent.
@@ -788,9 +793,9 @@ static __attribute__((noinline)) void days_labels_draw(GContext *ctx, const Fore
     graphics_context_set_text_color(ctx, theme_fg());
     char name[8];
     for (int d = 0; forecast_days_whole(d, pitch, w); ++d) {
-        // The day's noon, clear of a daylight-saving change at either end.
-        const time_t noon = ds->forecast_start + (time_t)d * 24 * 3600 + 12 * 3600;
-        if (strftime(name, sizeof(name), "%a", localtime(&noon)) == 0) { continue; }
+        if (!forecast_days_weekday(name, sizeof(name), ds->forecast_start + (time_t)d * 24 * 3600)) {
+            continue;
+        }
         graphics_draw_text(ctx, name, font,
                            GRect(x0 + d * day_w, box_y, day_w, BOTTOM_VIEW_LABEL_FONT_H),
                            GTextOverflowModeFill, GTextAlignmentCenter, NULL);
@@ -823,9 +828,18 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 #else
     const int graph_left = bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST);
 #endif
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: a days graph that names its days no more (s_weekdays) keeps its ticks alone under
+    // its zero row: the zero row DAILY_GRAPH_TICKS rows over the frame's bottom, where it is
+    // BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD rows over it with its weekdays.
+    const int bottom_pad = s_weekdays ? BOTTOM_VIEW_BOTTOM_PAD
+                                      : DAILY_GRAPH_TICKS - BOTTOM_VIEW_AXIS_H;
+#else
+    const int bottom_pad = BOTTOM_VIEW_BOTTOM_PAD;
+#endif
     const GRect graph_bounds = GRect(graph_left, 0,
                                      bounds.size.w - graph_left,
-                                     bounds.size.h - BOTTOM_VIEW_BOTTOM_PAD);
+                                     bounds.size.h - bottom_pad);
     const int h = graph_bounds.size.h;
 
     // The per-redraw buffers are the shared paint scratch's (paint_scratch.h), not stack:
@@ -1276,8 +1290,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 
     // hi/lo temp strip: chart-adjacent chrome, not a chart layer
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: a days graph's weekdays under its ticks.
-    if (ds->days) {
+    // emery: a days graph's weekdays under its ticks (none right under Daily summary).
+    if (ds->days && s_weekdays) {
         days_labels_draw(ctx, ds, outer.origin.x, chart_def_pitch(grid),
                          bounds.size.w - graph_left, axis_y);
     }
@@ -1402,6 +1416,35 @@ void forecast_layer_set_style(uint8_t k)
     style_reload();
     text_labels_refresh();
     layer_mark_dirty(s_forecast_layer);
+}
+
+// emery: the days the graph on screen draws (style_days): 0 for an hourly graph.
+int forecast_layer_days(void)
+{
+    return style_days();
+}
+
+// emery: Daily summary right over a days graph of as many days names its days: the graph drops
+// its weekdays and keeps its ticks (docs/adr/0015). main_window sets it on every render.
+void forecast_layer_set_weekdays(bool on)
+{
+    if (on == s_weekdays) { return; }
+    s_weekdays = on;
+    layer_mark_dirty(s_forecast_layer);
+}
+
+// emery: the line at midnight's colour (day_lines_draw): the night colours of the style on
+// screen, or the ones the phone sent, read fresh.
+GColor forecast_layer_day_line_color(void)
+{
+    uint8_t ink[NIGHT_COLOR_BYTES];
+    if (s_style_len) {
+        memcpy(ink, s_style_rec + GS_LINE_STYLE + GS_LS_NIGHT, NIGHT_COLOR_BYTES);
+    } else {
+        persist_get_night_colors(ink);
+    }
+    return theme_pick((GColor){ .argb = ink[NIGHT_INK_DAY_LINE] },
+                      theme_is_light() ? GColorDarkGray : GColorLightGray);
 }
 #endif
 

@@ -57,4 +57,11 @@ void main_window_bars_changed(void);
 void main_window_flick_follow(void);
 #endif
 
+#if defined(PBL_PLATFORM_EMERY)
+// emery: Daily summary's days changed (app_message.c), or what its columns and look follow (the
+// days graph's series or style, the day): the view on screen lays the summary out again when it
+// shows it, and the summary repaints (docs/adr/0015).
+void main_window_daily_changed(void);
+#endif
+
 void main_window_destroy();

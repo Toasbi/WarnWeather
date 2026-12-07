@@ -93,6 +93,15 @@ typedef struct {
     // order-0 view to the legacy order — a different band order for code 0, so the
     // status bar would cross the clock with the data.
     uint8_t stacked;
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: where the view shows Daily summary (daily_summary.h DailyPlace, ext bits 13-14;
+    // docs/adr/0015), normalised: over the clock only with no top area, over or under the
+    // graph only with a forecast graph. Over the clock it takes the top band's seat at its own
+    // height, daily_summary_h(daily_look): the look its days fit in, which main_window sets
+    // before the layout (the engine measures no text).
+    uint8_t daily;
+    uint8_t daily_look;
+#endif
 #endif
 } ViewSpec;
 

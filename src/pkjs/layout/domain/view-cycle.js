@@ -72,6 +72,36 @@ function styleCode(k) {
 // The view word's codes for the watch's style slots (layout.h view_ext_graph_style: code 3
 // reads as the first).
 var GRAPH_STYLE_SLOTS = 3;
+// Where a screen shows Daily summary (Pebble Time 2, docs/adr/0015; the spec's daily field, ext
+// bits 13-14, src/c/appendix/daily_summary.h DailyPlace): none, over the clock, over the graph,
+// under the graph.
+var DAILY_NONE = 0, DAILY_CLOCK = 1, DAILY_OVER = 2, DAILY_UNDER = 3;
+var EXT_DAILY_SHIFT = 13;
+// Daily summary's look (daily_summary.h DAILY_LOOK_*): CLAY_DAILY_SUMMARY's bits (0-2 the days,
+// 3 or 5; bit 3 Weather icons) and the watch's own, which its fit sets from the texts' widths:
+// the 15 px icons, every high over its low, no weekdays. The spec's dailyLook; the fit check
+// budgets a spec without one at DAILY_LOOK_DEFAULT, the settings' default: 5 days with icons.
+var DAILY_LOOK_DAYS = 0x07, DAILY_LOOK_ICONS = 0x08, DAILY_LOOK_SMALL = 0x10;
+var DAILY_LOOK_STACKED = 0x20, DAILY_LOOK_NO_WD = 0x40;
+var DAILY_LOOK_DEFAULT = 5 | DAILY_LOOK_ICONS;
+// Its rows (daily_summary.h): the pad over and under it, a Gothic 18 line's cap, the rows between
+// two parts, and the icon at 17 or 15 px.
+var DAILY_PX = { pad: 2, cap: 11, gap: 3, icon: 17, iconSmall: 15 };
+
+/**
+ * Daily summary's height in a look (daily_summary.h daily_summary_h): its pads, and its text
+ * lines with the icon over them, or beside them at 3 days with the icons.
+ * @param {number} look DAILY_LOOK_* bits
+ * @returns {number} px
+ */
+function dailySummaryH(look) {
+  var lines = ((look & DAILY_LOOK_NO_WD) ? 0 : 1) + ((look & DAILY_LOOK_STACKED) ? 2 : 1);
+  var textH = lines * DAILY_PX.cap + (lines - 1) * DAILY_PX.gap;
+  var iconPx = !(look & DAILY_LOOK_ICONS) ? 0 : (look & DAILY_LOOK_SMALL) ? DAILY_PX.iconSmall : DAILY_PX.icon;
+  var side = (look & DAILY_LOOK_DAYS) === 3 && iconPx > 0;
+  var content = side ? Math.max(iconPx, textH) : textH + (iconPx ? iconPx + DAILY_PX.gap : 0);
+  return 2 * DAILY_PX.pad + content;
+}
 
 /**
  * Build a view spec object.
@@ -98,7 +128,8 @@ function spec(tier, top, body, statusUpper, statusLower) {
  * @param {{tier:number,top:number,body:number,statusUpper:number,statusLower:number,
  *          clockOff:(boolean|undefined),stripOff:(boolean|undefined),order:(number|undefined),
  *          topKind:(number|undefined),topSize:(number|undefined),bodySize:(number|undefined),
- *          align:(number|undefined),graphStyle:(number|undefined)}} s
+ *          align:(number|undefined),graphStyle:(number|undefined),daily:(number|undefined),
+ *          dailyLook:(number|undefined)}} s
  * @returns {!Object} an independent copy with the same canonical fields
  */
 function cloneSpec(s) {
@@ -111,6 +142,8 @@ function cloneSpec(s) {
   if (s.bodySize) { out.bodySize = s.bodySize; }
   if (s.align) { out.align = s.align; }
   if (s.graphStyle) { out.graphStyle = s.graphStyle; }
+  if (s.daily) { out.daily = s.daily; }
+  if (s.dailyLook) { out.dailyLook = s.dailyLook; }
   return out;
 }
 
@@ -220,10 +253,12 @@ function unpackSpec(v) {
  * one fill per view (both → the body fills, the top takes its 3-row default); align only
  * while no band fills; a graph style (Pebble Time 2, src/pkjs/forecast-graphs/domain/graph-styles.js) only on a view
  * with a forecast graph, the style's index 1 to 5 (0 = the first style), or once wireCycle has
- * put the watch's slot there, 1 or 2 (packExt sends a slot only).
+ * put the watch's slot there, 1 or 2 (packExt sends a slot only); Daily summary's place (Pebble
+ * Time 2) over the clock only with no top area, over or under the graph only with a forecast
+ * graph.
  * @param {!Object} s view spec
  * @returns {{topKind:number,topSize:number,bodySize:number,align:number,graphStyle:number,
- *            fill:boolean}}
+ *            daily:number,fill:boolean}}
  */
 function extFields(s) {
   var topKind = (s.topKind || 0) & 1;
@@ -241,8 +276,12 @@ function extFields(s) {
   var forecastGraph = s.body === BODY_FC || (s.top === TOP_GRAPH && topKind === TOP_KIND_FORECAST);
   var graphStyle = s.graphStyle || 0;
   if (!(graphStyle > 0 && graphStyle < GRAPH_STYLES + GRAPH_TEMPLATES) || !forecastGraph) { graphStyle = 0; }
+  var daily = (s.daily || 0) & 3;
+  if ((daily === DAILY_CLOCK && s.top !== TOP_EMPTY) || (daily >= DAILY_OVER && !forecastGraph)) {
+    daily = DAILY_NONE;
+  }
   return { topKind: topKind, topSize: topSize, bodySize: bodySize, align: align,
-           graphStyle: graphStyle, fill: fill };
+           graphStyle: graphStyle, daily: daily, fill: fill };
 }
 
 /**
@@ -252,11 +291,12 @@ function extFields(s) {
  * graphStyle(9-10, Pebble Time 2: layout.h view_ext_graph_style, the watch's slot: a spec
  * still naming a style past the slots packs the first, graph-styles.js wireCycle maps them)
  * | the upper row a bar 4 to
- * 6 (11) | the lower row one (12) (Pebble Time 2: layout.h VIEW_EXT_UPPER_BAR_HI);
- * 13-15 reserved (bit 15 stays clear so the whole wire word stays a positive int32).
+ * 6 (11) | the lower row one (12) (Pebble Time 2: layout.h VIEW_EXT_UPPER_BAR_HI) | Daily
+ * summary's place (13-14, Pebble Time 2: daily_summary.h DailyPlace); 15 reserved (it stays
+ * clear so the whole wire word stays a positive int32).
  * Every field is 0 in its seat's default, so a preset (no fields) packs to 0.
  * @param {?Object} s view spec (null = disabled slot)
- * @returns {number} 0..0x1FFF
+ * @returns {number} 0..0x7FFF
  */
 function packExt(s) {
   if (!s) { return 0; }
@@ -264,7 +304,8 @@ function packExt(s) {
   return (e.bodySize & 7) | ((e.topSize & 7) << 3) | ((e.topKind & 1) << 6) | ((e.align & 3) << 7)
        | ((e.graphStyle < GRAPH_STYLE_SLOTS ? e.graphStyle : 0) << 9)
        | (s.statusUpper > STATUS_SRC_HEALTH ? EXT_UPPER_BAR_HI : 0)
-       | (s.statusLower > STATUS_SRC_HEALTH ? EXT_LOWER_BAR_HI : 0);
+       | (s.statusLower > STATUS_SRC_HEALTH ? EXT_LOWER_BAR_HI : 0)
+       | ((e.daily & 3) << EXT_DAILY_SHIFT);
 }
 
 /**
@@ -298,6 +339,7 @@ function unpackWire(v) {
   // A bar 4 to 6: the row's source plus 3 (a row that is off stays off), as the watch reads it.
   if ((ext & EXT_UPPER_BAR_HI) && s.statusUpper !== STATUS_SRC_NONE) { s.statusUpper += 3; }
   if ((ext & EXT_LOWER_BAR_HI) && s.statusLower !== STATUS_SRC_NONE) { s.statusLower += 3; }
+  if ((ext >> EXT_DAILY_SHIFT) & 3) { s.daily = (ext >> EXT_DAILY_SHIFT) & 3; }
   return s;
 }
 
@@ -311,7 +353,7 @@ function unpackWire(v) {
  */
 function canonicalExt(s) {
   var e = extFields(s);
-  var names = ['topKind', 'topSize', 'bodySize', 'align', 'graphStyle'], j;
+  var names = ['topKind', 'topSize', 'bodySize', 'align', 'graphStyle', 'daily'], j;
   for (j = 0; j < names.length; j++) {
     if (e[names[j]]) { s[names[j]] = e[names[j]]; } else { delete s[names[j]]; }
   }
@@ -455,7 +497,10 @@ function stackSeats(s, f) {
   var tier = rowTier(s, top.rows), gap = FIT_PX.gap[f];
   // Present bands in the watch's walk order.
   var seq = (STACK_ORDERS[s.order || 0] || 'TACB') + 'G', list = [], j, b;
-  var present = { T: s.top !== TOP_EMPTY && top.rows > 0, C: !s.clockOff,
+  // Daily summary over the clock takes the top band's seat at its own height, seated as a
+  // calendar is; only the Pebble Time 2 (family 1) draws it.
+  var dailyTop = f === 1 && e.daily === DAILY_CLOCK;
+  var present = { T: (s.top !== TOP_EMPTY && top.rows > 0) || dailyTop, C: !s.clockOff,
                   A: s.statusUpper !== STATUS_SRC_NONE, B: s.statusLower !== STATUS_SRC_NONE,
                   G: s.body !== BODY_NONE };
   for (j = 0; j < seq.length; j++) { if (present[seq.charAt(j)]) { list.push(seq.charAt(j)); } }
@@ -471,7 +516,8 @@ function stackSeats(s, f) {
     var leads = j === 0 && !s.stripOff;
     if (b === 'T') {
       // A filling top at its floor; one leading under the bar loses the slide to it.
-      pitch = top.fill ? (top.fc ? 3 : 2) * row + (leads ? slide : 0) : top.rows * row;
+      pitch = dailyTop ? dailySummaryH(dailyLook(s))
+        : top.fill ? (top.fc ? 3 : 2) * row + (leads ? slide : 0) : top.rows * row;
       var freedNext = Boolean(isRow[next]) && list[j + 2] === 'C';
       g = (next === 'C' || freedNext) ? 0 : gap;
       // A top leading under the bar is seated on the bar's ink, `slide` rows below its
@@ -497,6 +543,16 @@ function stackSeats(s, f) {
   }
   return { seats: seats, lead: lead, tier: tier, need: need,
            avail: s.stripOff ? FIT_PX.availNoStrip[f] : FIT_PX.availStrip[f] };
+}
+
+/**
+ * The look Daily summary is laid out in: the spec's own (the watch fits it to its days), else
+ * the settings' default, 5 days with icons.
+ * @param {!Object} s view spec
+ * @returns {number} DAILY_LOOK_* bits
+ */
+function dailyLook(s) {
+  return s.dailyLook || DAILY_LOOK_DEFAULT;
 }
 
 /**
@@ -756,8 +812,9 @@ var STACK_ORDERS = [
  * band, or a non-default band size (read normalised, as the watch does). One layout engine
  * draws both; this decides only the ORDER. The settings preview and the editor's band
  * list both read it, so neither can drift from the watch. The calendar presets never carry
- * these → false; Weather only's Default view (no top bar) → true. A view resolveForFit
- * folded keeps its configured answer (`stacked`).
+ * these → false; Weather only's Default view (no top bar) → true. Daily summary over the clock
+ * (Pebble Time 2) is one more: it takes the top band's seat at its own height. A view
+ * resolveForFit folded keeps its configured answer (`stacked`).
  * @param {?Object} s view spec (packSpec's shape)
  * @returns {boolean}
  */
@@ -767,7 +824,7 @@ function isStacked(s) {
   if ((s.order >= 1) || Boolean(s.clockOff) || Boolean(s.stripOff)) { return true; }
   if (s.body === BODY_NONE || s.top === TOP_GRAPH) { return true; }
   var e = extFields(s);
-  return e.topSize !== SIZE_DEFAULT || e.bodySize !== SIZE_DEFAULT;
+  return e.topSize !== SIZE_DEFAULT || e.bodySize !== SIZE_DEFAULT || e.daily === DAILY_CLOCK;
 }
 
 /**
@@ -1130,6 +1187,11 @@ var VIEW_CYCLE = {
   SIZE_CODE: SIZE_CODE, TOP_SIZE_NAME: TOP_SIZE_NAME, BODY_SIZE_NAME: BODY_SIZE_NAME,
   GRAPH_STYLE_CODE: GRAPH_STYLE_CODE, GRAPH_STYLES: GRAPH_STYLES, GRAPH_TEMPLATES: GRAPH_TEMPLATES,
   GRAPH_STYLE_SLOTS: GRAPH_STYLE_SLOTS, styleCode: styleCode,
+  DAILY_NONE: DAILY_NONE, DAILY_CLOCK: DAILY_CLOCK, DAILY_OVER: DAILY_OVER, DAILY_UNDER: DAILY_UNDER,
+  EXT_DAILY_SHIFT: EXT_DAILY_SHIFT, DAILY_LOOK_DAYS: DAILY_LOOK_DAYS, DAILY_LOOK_ICONS: DAILY_LOOK_ICONS,
+  DAILY_LOOK_SMALL: DAILY_LOOK_SMALL, DAILY_LOOK_STACKED: DAILY_LOOK_STACKED,
+  DAILY_LOOK_NO_WD: DAILY_LOOK_NO_WD, DAILY_LOOK_DEFAULT: DAILY_LOOK_DEFAULT, DAILY_PX: DAILY_PX,
+  dailySummaryH: dailySummaryH, dailyLook: dailyLook,
   ALIGN_CLOCK: ALIGN_CLOCK, ALIGN_TOP: ALIGN_TOP, ALIGN_CENTER: ALIGN_CENTER,
   ALIGN_BOTTOM: ALIGN_BOTTOM, ALIGN_CODE: ALIGN_CODE,
   STATUS_SRC_NONE: STATUS_SRC_NONE, STATUS_SRC_FORECAST: STATUS_SRC_FORECAST,
