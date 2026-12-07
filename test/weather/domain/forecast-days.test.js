@@ -1,9 +1,9 @@
 // test/weather/domain/forecast-days.test.js — every day's high, low and condition (ADR 0015):
 // today's pair from day-peaks' dayRange, the other days from the provider's daily forecast, else
 // from its hours; a condition from hours is the worst from 6:00 to 20:00 (daily-condition.js),
-// which the Weather tab's tiles share; and the Today's high and low slot's tomorrow reads the
-// second day while the days are fetched. Times are local clock times, so the day edges land the
-// same in any host time zone.
+// which the Weather tab's tiles share; the Today's high and low slot's tomorrow reads the
+// second day while the days are fetched; and the days fill joins the days input alone. Times are
+// local clock times, so the day edges land the same in any host time zone.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -115,6 +115,35 @@ test('the slot\'s tomorrow reads the second day while the days are fetched, and 
     { options: fetchOptions.defaults({ dayPeakCodes: ['highLow'] }) }), NOW);
   assert.equal(plain.DAYS_INPUT, undefined);
   assert.notDeepEqual(plain.TEMP_DAY_RANGE.tomorrow, [88, 44]);
+});
+
+test('the days fill joins the days input where the forecast stops short; the hourly payload keeps its own hours', () => {
+  const end = (at(20, 3) - START) / HOUR;
+  const n = 100;
+  const forecast = {
+    options: fetchOptions.defaults({ days: true }), numEntries: 24, startTime: START, currentTemp: 61,
+    tempTrend: temps(n), precipTrend: new Array(n).fill(0.1), rainTrend: new Array(n).fill(0),
+    windTrend: new Array(n).fill(5), gustTrend: new Array(n).fill(9), conditionTrend: new Array(n).fill('cloudy'),
+    dailyForecast: null, sunEvents: []
+  };
+  // Open-Meteo's hours from an hour before START, a degree warmer, raining.
+  const fill = { startTime: START - HOUR, tempTrend: temps(end + 1).map((t, i) => (i ? temps(end + 1)[i - 1] + 1 : 0)),
+    rainTrend: new Array(end + 1).fill(0.5), conditionTrend: new Array(end + 1).fill('rain') };
+  const plain = forecastModel.buildPayload(forecast, NOW);
+  const filled = forecastModel.buildPayload(Object.assign({}, forecast, { daysFill: fill }), NOW);
+  const series = filled.DAYS_INPUT.series;
+  assert.equal(series.tempTrend.length, end, 'through the days\' end');
+  assert.deepEqual(series.tempTrend.slice(0, n), forecast.tempTrend, 'the forecast\'s own hours first');
+  const own = temps(end);
+  assert.ok(Math.abs(series.tempTrend[n] - (own[n] + 1 - 11 / 12)) < 1e-9,
+    'eased: the fill is a degree warmer at the join, 11/12 of it taken off an hour after it');
+  assert.ok(Math.abs(series.tempTrend[n + 6] - (own[n + 6] + 1 - 5 / 12)) < 1e-9);
+  assert.equal(series.tempTrend[n + 11], own[n + 11] + 1, 'the fill\'s own from 12 hours after the join');
+  assert.deepEqual(series.rainTrend.slice(n), new Array(end - n).fill(0.5), 'the rain as sent');
+  assert.equal(filled.DAYS_INPUT.days.length, plain.DAYS_INPUT.days.length);
+  assert.equal(plain.DAYS_INPUT.series.tempTrend.length, n, 'without it the days stop where the forecast does');
+  const hourly = (p) => JSON.stringify(Object.assign({}, p, { DAYS_INPUT: null }));
+  assert.equal(hourly(filled), hourly(plain), 'the hourly payload is the provider\'s alone');
 });
 
 test('earlierHours: today\'s hours before entry 0 from the record, for the days graph', () => {

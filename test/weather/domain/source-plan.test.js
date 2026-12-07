@@ -255,3 +255,71 @@ test('the UV-only fill asks at the first refresh after its last answer stopped s
   assert.deepEqual(sourcePlan.callsPerDay(page({ provider: 'dwd' }), ['uv'], 15, 0), { dwd: 192, openmeteo: 8 });
   assert.deepEqual(sourcePlan.callsPerDay(page({ provider: 'dwd' }), [], 15, 0), { dwd: 192 }, 'UV not drawn');
 });
+
+// --- the days fill --------------------------------------------------------------------------
+
+const hourlyWindow = require('../../../src/pkjs/weather/domain/hourly-window.js');
+const fetchOptions = require('../../../src/pkjs/weather/domain/fetch-options.js');
+const DAYS_FILL = (readings) => ({ provider: sourcePlan.FILL_PROVIDER, ask: 'days', readings: readings });
+const onDays = (over) => page(Object.assign({ days: true, keyed: ['openweathermap', 'tomorrowio', 'yandex'] }, over));
+
+test('the days fill: one Open-Meteo request for the readings the days read, while a screen shows them', () => {
+  assert.equal(sourcePlan.daysStep(false, ALL_DRAWN, true), null);
+  assert.deepEqual(sourcePlan.daysStep(true, [], false),
+    DAYS_FILL(['temperature', 'rainChance', 'rainAmount', 'wind', 'gust']));
+  assert.deepEqual(sourcePlan.daysStep(true, ['cloud'], true),
+    DAYS_FILL(['temperature', 'feels', 'rainChance', 'rainAmount', 'wind', 'gust', 'cloud']),
+    'the feels-like while it is fetched, a drawn-only reading while the watch draws it');
+  assert.deepEqual(sourcePlan.daysStep(true, ALL_DRAWN, true), DAYS_FILL(sourcePlan.DAYS_READINGS));
+  assert.equal(sourcePlan.DAYS_REUSE_MS, sourcePlan.UV_REUSE_MS);
+});
+
+test('the days read DAYS_REACH_HOURS from the hour after local midnight, one fewer each hour after', () => {
+  const days = fetchOptions.defaults({ days: true });
+  const at = (hour) => new Date(2026, 11, 7, hour, 10).getTime() / 1000;
+  assert.equal(hourlyWindow.fetchHours(days, at(0)), sourcePlan.DAYS_REACH_HOURS);
+  assert.equal(hourlyWindow.fetchHours(days, at(4)), sourcePlan.DAYS_REACH_HOURS - 4);
+  assert.equal(hourlyWindow.fetchHours(days, at(23)), sourcePlan.DAYS_REACH_HOURS - 23);
+});
+
+test('the days fill asks in the hours the temperature\'s provider stops short: tomorrow.io 5, OpenWeatherMap 3', () => {
+  const short = (input) => sourcePlan.daysShortHours(input, sourcePlan.feedsOf(input, []));
+  assert.equal(short(onDays({ provider: 'tomorrowio' })), 5, '118 hours');
+  assert.equal(short(onDays({ provider: 'openweathermap' })), 3, '120 hours');
+  ['dwd', 'metno', 'openmeteo', 'wunderground', 'yandex'].forEach((id) => {
+    assert.equal(short(onDays({ provider: id })), 0, id + ' reaches the days');
+  });
+  assert.equal(short(onDays({ provider: 'metno', choices: { temperature: 'tomorrowio' } })), 5,
+    'the temperature\'s provider, picked or not');
+  assert.equal(short(onDays({ provider: 'tomorrowio', choices: { temperature: 'metno' } })), 0);
+  assert.equal(short(page({ provider: 'tomorrowio', keyed: ['tomorrowio'] })), 0, 'without the days');
+});
+
+test('with the days a refresh asks OpenWeatherMap\'s 3-hourly forecast and Weather Underground\'s daily one more', () => {
+  assert.deepEqual(sourcePlan.refreshRequests(onDays({ provider: 'openweathermap' }), []), { openweathermap: 2 });
+  assert.deepEqual(sourcePlan.refreshRequests(onDays({ provider: 'wunderground' }), []), { wunderground: 3 });
+  assert.deepEqual(sourcePlan.refreshRequests(onDays({ provider: 'tomorrowio' }), []), { tomorrowio: 1 },
+    'the days fill asks only in the night\'s first hours: callsPerDay counts it');
+  ['dwd', 'metno', 'openmeteo', 'yandex'].forEach((id) => {
+    assert.deepEqual(sourcePlan.refreshRequests(onDays({ provider: id }), ['uv']),
+      sourcePlan.refreshRequests(onDays({ provider: id, days: false }), ['uv']), id);
+  });
+});
+
+test('the days fill\'s calls a day: one at the first short refresh, again after its answer stopped serving', () => {
+  const calls = (over, intervalMin, pauseHours) => sourcePlan.callsPerDay(onDays(over), [], intervalMin, pauseHours || 0);
+  assert.deepEqual(calls({ provider: 'tomorrowio' }, 15), { tomorrowio: 96, openmeteo: 2 },
+    '20 refreshes in 5 hours, one answer serving 13');
+  assert.deepEqual(calls({ provider: 'tomorrowio' }, 60), { tomorrowio: 24, openmeteo: 2 });
+  assert.deepEqual(calls({ provider: 'tomorrowio' }, 180), { tomorrowio: 8, openmeteo: 1 });
+  assert.deepEqual(calls({ provider: 'openweathermap' }, 15), { openweathermap: 192, openmeteo: 1 });
+  assert.deepEqual(calls({ provider: 'openweathermap' }, 15, 9), { openweathermap: 120, openmeteo: 1 },
+    'counted as awake: the Battery saver\'s window may not hold the night\'s first hours');
+  assert.deepEqual(calls({ provider: 'wunderground' }, 15), { wunderground: 288 });
+  assert.deepEqual(calls({ provider: 'tomorrowio', choices: { rainAmount: 'openmeteo' } }, 15),
+    { tomorrowio: 96, openmeteo: 192 }, 'laid on from the Open-Meteo forecast the refresh holds');
+  assert.equal(sourcePlan.daysFilled(onDays({ provider: 'tomorrowio' }), []), true);
+  assert.equal(sourcePlan.daysFilled(onDays({ provider: 'tomorrowio', choices: { rainAmount: 'openmeteo' } }), []), false);
+  assert.equal(sourcePlan.daysFilled(onDays({ provider: 'tomorrowio', days: false }), []), false);
+  assert.equal(sourcePlan.daysFilled(onDays({ provider: 'metno' }), []), false);
+});

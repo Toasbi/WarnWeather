@@ -4,11 +4,14 @@
 // the Provider (the anchor, the instance the rest of the fetch chain reads:
 // provider.js fetchWithCoordinates). The forecast is the anchor's own answer; the providers
 // the reading picks name come next, each laid on by time (the parts). Then come the fills for
-// what the readings' providers lack. Each step reuses its snapshot when one serves
+// what the readings' providers lack, and last, while the days are read, the days fill for the
+// hours past the forecast's reach (the anchor's daysFill, which forecast-model.js addDaysInput
+// joins). Each step reuses its snapshot when one serves
 // (weather/domain/forecast-snapshot.js), else asks and keeps a valid answer, and each
 // provider's forecast is asked once a fetch. A forecast the anchor does not serve fails the
 // fetch; a part that fails leaves its readings the anchor's, and a fill that fails leaves its
-// readings empty, as a reading a provider does not send is everywhere.
+// readings empty, as a reading a provider does not send is everywhere. A days fill that fails
+// leaves the days where the forecast's hours end.
 //
 // The steps run through the source ports (weather/adapter/source-ports.js create, which the
 // fetch cycle hands the provider: shell/fetch-cycle.js prepareFetch), so this file touches no
@@ -18,6 +21,8 @@ var sourcePlan = require('../domain/source-plan.js');
 var forecastSnapshot = require('../domain/forecast-snapshot.js');
 var providerReadings = require('../domain/provider-readings.js');
 var forecastModel = require('../domain/forecast-model.js');
+var daysFill = require('../domain/days-fill.js');
+var hourlyWindow = require('../domain/hourly-window.js');
 
 /**
  * A failure value, in the shape every fetch stage reports (weather/adapter/http.js failure).
@@ -111,6 +116,31 @@ var ASKS = {
             ports.fillReadings(anchor, lat, lon, readings, done);
         }),
         holds: fillHolds,
+        empty: 'fill_empty'
+    },
+    // Open-Meteo's hours through the days' end, into the anchor's daysFill (days-fill.js), which
+    // it clears first: the anchor's own series stay as its forecast left them.
+    days: {
+        /**
+         * The days fill's request through its port; it always calls back.
+         * @param {Object} ports The source ports.
+         * @param {{readings: string[]}} step The plan step.
+         * @param {Object} anchor The Provider.
+         * @param {number} lat Latitude.
+         * @param {number} lon Longitude.
+         * @param {boolean} force Whether this is a forced refresh (unused).
+         * @param {function(?Object): void} done Receives null.
+         * @returns {void}
+         */
+        run: function (ports, step, anchor, lat, lon, force, done) {
+            anchor.daysFill = null;
+            ports.fillDays(anchor, lat, lon, step.readings, function () { done(null); });
+        },
+        /**
+         * @param {Object} anchor The Provider.
+         * @returns {boolean} Whether its daysFill holds an hour of temperature.
+         */
+        holds: function (anchor) { return daysFill.holds(anchor.daysFill); },
         empty: 'fill_empty'
     }
 };
@@ -291,13 +321,42 @@ function fill(run, fills, done) {
 }
 
 /**
+ * The days fill, while the days are read (source-plan.js daysStep): only where the anchor's
+ * temperature, the parts laid on, stops short of the days' end, by its own end, so a provider that
+ * answered short is filled too. Open-Meteo's forecast in hand (a reading pick's) is laid on as it
+ * is; the anchor's own, when Open-Meteo is the Provider, has nothing past its end. Another fill
+ * asks its request. One that fails leaves no daysFill: the days end where the forecast's hours do.
+ * @param {Object} run The fetch (fetchSources).
+ * @param {?{provider: string, ask: string, readings: string[]}} step sourcePlan.daysStep().
+ * @param {Function} done Called once it has run.
+ * @returns {void}
+ */
+function fillDays(run, step, done) {
+    // The days' end from the fetch's clock, as the adapters' hours and the days input read it: the
+    // anchor's first hour lies half an hour before local midnight in a zone half an hour off UTC.
+    var end = step ? hourlyWindow.daysEnd(Math.floor(run.ports.now() / 1000)) : 0;
+    if (!step || !daysFill.stopsShort(run.anchor, end)) {
+        done();
+        return;
+    }
+    var inHand = run.forecasts[step.provider];
+    if (inHand) {
+        if (inHand !== run.anchor) { run.anchor.daysFill = daysFill.fromForecast(inHand); }
+        done();
+        return;
+    }
+    ask(run, Object.assign({ end: end }, step), run.anchor, function () { done(); });
+}
+
+/**
  * Run the plan's steps for the anchor, from snapshots where they serve: its own forecast, the
- * parts, then the fills for what came.
+ * parts, then the fills for what came, the days fill last.
  *
  * @param {Object} anchor The Provider (provider.js), its options set for
  *   this fetch.
  * @param {{fillUv: function(Object, number, number, Function): void,
  *   fillReadings: function(Object, number, number, string[], Function): void,
+ *   fillDays: function(Object, number, number, string[], Function): void,
  *   providerFor: function(string): Object, now: function(): number,
  *   refreshMs: number, snapshots: {load: function(): {entries: Object[], drops: number},
  *   save: function({entries: Object[], drops: number}): void}}} ports The source ports.
@@ -305,7 +364,8 @@ function fill(run, fills, done) {
  * @param {number} lon Longitude.
  * @param {boolean} force Whether this is a forced refresh (withProviderData).
  * @param {Function} onSuccess Called once every step has run: the anchor holds a valid forecast,
- *   its feeds name the provider each reading came from and its answers each provider asked.
+ *   its feeds name the provider each reading came from, its answers each provider asked and its
+ *   daysFill the hours the days fill brought, or null.
  * @param {Function} onFailure Called with the anchor's forecast failure.
  * @returns {void}
  */
@@ -317,6 +377,9 @@ function fetchSources(anchor, ports, lat, lon, force, onSuccess, onFailure) {
     // Each provider this fetch asked for its forecast, in turn, with the key its request carried
     // and its failure or null (shell/fetch-cycle.js records each keyed one's answer to its key).
     anchor.answers = [];
+    // Open-Meteo's hours past the forecast's reach while the days are read (fillDays), so a reused
+    // instance never joins a fill from an earlier fetch.
+    anchor.daysFill = null;
     // forecasts: the forecasts this fetch holds, by provider id (forecastOf); a fill from one of
     // those providers is laid on from its forecast instead of asked.
     var run = { anchor: anchor, ports: ports, store: storeOf(ports), lat: lat, lon: lon, force: force,
@@ -329,7 +392,9 @@ function fetchSources(anchor, ports, lat, lon, force, onSuccess, onFailure) {
         }
         anchor.feeds = sourcePlan.feedsOf(input, options.drawn);
         layParts(run, sourcePlan.partSteps(anchor.feeds, anchor.id), function () {
-            fill(run, sourcePlan.fillSteps(anchor.feeds, options.drawn), onSuccess);
+            fill(run, sourcePlan.fillSteps(anchor.feeds, options.drawn), function () {
+                fillDays(run, sourcePlan.daysStep(options.days, options.drawn, options.fetchFeels), onSuccess);
+            });
         });
     });
 }

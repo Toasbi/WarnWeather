@@ -79,14 +79,22 @@ graph, and only when its bytes change; an empty tuple clears it.
   keep.
 - OpenWeatherMap's series past One Call's 48 hours comes from its own 5 day / 3 hour forecast,
   one request more while a screen shows a days graph.
-- Weather Underground asks for 10 days of hours in place of 48 while a screen shows a days graph
-  (v3 `hourly/10day` is 45 KB, v1 `hourly/240hour` 166 KB; phase 2 picks one).
-- So every provider reaches 5 days with its own forecast. Where an answer still stops short of
-  the series, the source plan (`source-plan.js`) fills the rest from Open-Meteo for the same
-  place, as it fills DWD's UV, and Setup › Data sources lists it under Other sources with a
-  picker. Open-Meteo is declared already for air quality.
-- The filled temperature is eased over the 12 hours after the join, by the difference at the
-  join, so the curve shows no step. Rain and conditions are taken as sent.
+- Weather Underground asks v3 `hourly/10day` (45 KB; v1 `hourly/240hour` is 166 KB) and v3
+  `daily/5day` in place of v1 `hourly/48hour` while a screen shows a days graph or Daily summary.
+- So every provider but two reaches 5 days with its own forecast: tomorrow.io's free plan ends
+  118 hours from now and OpenWeatherMap's 3-hourly forecast 120, a few hours short of the fifth
+  day's end. Where an answer stops short of the days' end, whatever the provider, the source plan
+  (`source-plan.js` `daysStep`, the fetch's last step) fills the rest with one Open-Meteo request
+  for the same place, as it fills DWD's UV; its answer serves 3 hours, as the UV fill's does. The
+  fill is kept apart (`daysFill`) and joined only into what the days read: the hourly payload,
+  the day records and the status bars keep the provider's own hours. Each series joins where its
+  own values end, and only one that reaches the temperature's last hour. Setup › Data sources
+  lists it under Other sources ("End of day 5"), and the calls a day count it by each provider's
+  declared reach. Open-Meteo is declared already for air quality.
+- The filled temperature, feels-like and dew point are eased over the 12 hours after the join, by
+  the difference at the join (`days-fill.js` `join`), so the curve shows no step. Rain, chance,
+  wind, conditions, cloud and pressure are taken as sent. A failed fill is never fatal: the days
+  end where the forecast does.
 - met.no's 6-hour tail is spread into hours past 68 as `metno.js` `hourlyTail` does up to 68.
 
 ### What the watch draws
@@ -130,6 +138,7 @@ graph, and only when its bytes change; an empty tuple clears it.
 
 - A screen set with a days graph sends up to 305 B more weather, only when the days change; a
   refresh that changes only today's graph leaves the days category out.
-- An OpenWeatherMap user with a days graph makes one request more a fetch; a Weather
-  Underground user's hourly answer grows from 48 to 240 hours.
+- An OpenWeatherMap user with a days graph makes one request more a fetch, and a Weather
+  Underground user one more (the daily forecast), its hourly answer growing from 48 hours to 10
+  days. A tomorrow.io or OpenWeatherMap user's fill asks Open-Meteo about once or twice a day.
 - Emery's inbox takes 256 B more heap.

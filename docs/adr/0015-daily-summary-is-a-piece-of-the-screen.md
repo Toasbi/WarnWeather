@@ -40,9 +40,12 @@ graph. Beside a days graph of as many days it takes the graph's columns.
   size, shared by the engine and the phone's `stackNeed`, held together by
   `scripts/check-fit-lockstep.js`.
 - Over or under the graph: inside the band that holds the forecast graph. The forecast layer gives
-  up the summary's rows and draws it with the same code. Right over the graph, the graph drops its
-  weekdays and keeps its ticks; right under it, the summary drops its own weekdays. The lines
-  between the days run the summary's height on into the graph's midnight lines.
+  up the summary's rows, and Daily summary's own layer (`daily_summary_layer.c`, the one that
+  draws it over the clock too) draws in them: flush at the band's top over the graph, under a
+  4 px gap under it. Beside a days graph of as many days, the graph drops its weekdays (the
+  summary over it) and keeps its ticks, or the summary drops its own (under it), and the lines
+  between the days run the summary's height on into the graph's midnight lines. Beside an hourly
+  graph or another day count both keep their weekdays, and the lines stay in the summary's rows.
 - Over or under anything but a forecast graph, the place reads as none.
 
 ### Its columns
@@ -57,11 +60,15 @@ graph. Beside a days graph of as many days it takes the graph's columns.
 
 - 5 days: each day's weekday, its icon under it, its high|low under that, centered. 3 days: the
   icon, and beside it the weekday over the high|low. Weather icons off: the weekday over the
-  high|low. Gothic 18, bold with Bold values; the low in the low's color.
-- Icons: 17 px; 15 px where 17 px would leave the graph's lines under 20 px.
-- A day whose high|low doesn't fit its column: first the 15 px icon (at 3 days it stands beside
-  the numbers, so a smaller icon gives them room); if the day still doesn't fit, every day prints
-  its high over its low, a row more.
+  high|low. Gothic 18, bold with Bold values; the weekday and the high in the text color, the
+  '|' and the low light gray (dark gray on a light theme), the lines between the days in the
+  graph style's midnight-line color.
+- Icons: 17 px; 15 px over or under the graph where 17 px would leave the graph's plot under
+  20 px. Over the clock always 17 px: the graph takes what is left.
+- A day whose high|low doesn't fit its column: at 3 days first the 15 px icon (it stands beside
+  the numbers, so a smaller icon gives them room); if the day still doesn't fit, and at 5 days
+  at once, every day prints its high over its low, a row more.
+- Without the day's data nothing is drawn, and its rows stay reserved.
 - Days before today, by the watch's clock, drop out; the summary then shows fewer days until the
   phone sends again.
 

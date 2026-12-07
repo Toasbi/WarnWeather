@@ -70,7 +70,10 @@
     // model it answers with too (open-meteo-models.js; rowFor): the row holds the default's.
     // `daysHours`, where its feed stops short of the days' reach (hourly-window.js fetchHours,
     // 123 hours and more): OpenWeatherMap's free 3-hourly forecast, 5 days from now, and
-    // tomorrow.io's free plan, 120 hours from now; the days graph stops there.
+    // tomorrow.io's free plan, 118 hours from now; Open-Meteo fills the rest (source-plan.js
+    // daysStep). `daysRequests`, what one fetch asks more while it reads the days
+    // (fetch-options.js days): OpenWeatherMap's 3-hourly forecast and Weather Underground's daily
+    // forecast (its 10-day hours take the 48-hour request's place).
     var PROVIDERS = {
         // DWD has no UV. Bright Sky covers Germany and the countries around it (the box of
         // plugins/dwd/src/bright-sky.js, its stand-alone plugin).
@@ -80,9 +83,9 @@
             answers: { model: 'openMeteoModel' } },
         metno: { readings: ALL, key: null, area: null, requests: 1 },
         openweathermap: { readings: ALL, key: 'owmApiKey', area: null, requests: 1, hours: 48,
-            daysHours: 120 },
+            daysHours: 120, daysRequests: 1 },
         tomorrowio: { readings: ALL, key: 'tomorrowioApiKey', area: null, requests: 1, daysHours: 118 },
-        wunderground: { readings: ALL, key: null, area: null, requests: 2, hours: 49 },
+        wunderground: { readings: ALL, key: null, area: null, requests: 2, hours: 49, daysRequests: 1 },
         // Yandex's query asks for no humidity, dew point, wind direction, cloud cover or air
         // pressure: a wrong GraphQL field fails the whole query (yandex.js buildQuery).
         yandex: { readings: without(ALL, ['humidity', 'dew', 'windDir', 'cloud', 'pressure']), key: 'yandexApiKey',
@@ -196,11 +199,13 @@
      * @param {*} providerId A provider id.
      * @param {boolean} withUv Whether the fetch asks for UV.
      * @param {string} [model] The Open-Meteo weather model; the default when absent.
+     * @param {boolean} [days] Whether the fetch reads the days (its row's daysRequests).
      * @returns {number} 0 for an unknown provider
      */
-    function requests(providerId, withUv, model) {
+    function requests(providerId, withUv, model, days) {
         var row = rowFor(providerId, model);
-        return row ? row.requests + (withUv && row.uvRequest ? 1 : 0) : 0;
+        return row ? row.requests + (withUv && row.uvRequest ? 1 : 0) + (days && row.daysRequests ? row.daysRequests : 0)
+            : 0;
     }
 
     /**
