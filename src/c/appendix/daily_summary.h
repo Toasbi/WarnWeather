@@ -18,9 +18,11 @@
 // (the body last), stand above it (layout.h view_spec_place_daily); bit 3 set for 3 days, clear
 // for 5. Bit 12: Weather icons.
 //
-// THE LOOK. A screen's days and Weather icons (daily_wire_look), with the watch's own bits over
-// them: the 15 px icons, every day's high over its low, and no weekdays (right under a days graph
-// that names them).
+// THE LOOK. A screen's days and Weather icons (daily_wire_look), every high over its low at 5
+// days with Bold values (daily_summary_counted_look: the height the settings page counts), with the
+// watch's own bits over them: the 15 px icons, every day's high over its low, and no weekdays
+// (right under a days graph that names them, or where a day's high|low doesn't fit its column).
+// The watch never draws the band taller than the counted look (daily_summary_fit).
 //
 // THE ROWS. A 2 px pad, then each line's Gothic 24 cap (14 rows) and the icon (17 px, or 15),
 // 3 px between them, and the 2 px pad again. 5 days: the weekday, the icon under it, the
@@ -28,7 +30,8 @@
 // right of it the weekday over the high|low, the two centred in the column as one block and
 // on each other's middle row. Weather icons off: the weekday over the high|low. 5 days are 55 px
 // with the icons and 35 px without, 72 px with every high over its low; 3 days 35 px; right
-// under a days graph of as many days, without weekdays, 5 days are 38 px.
+// under a days graph of as many days, without weekdays, 5 days are 38 px; without weekdays and
+// each high over its low in the weekday's row, as tall as with them: 55 px, 3 days 35 px.
 //
 // WHERE IT STANDS. Right over a forecast graph (the body's, or a top graph's) it joins the graph
 // flush; right under one, DAILY_GRAPH_GAP rows under it, the band's own first rows (layout.h
@@ -253,18 +256,32 @@ static inline bool daily_summary_fits(const DailyWidths *w, int n, uint8_t look,
 }
 
 /**
- * emery: the look the `n` days fit in: as set while every day fits its column; else first the
- * 15 px icons (they gain width only beside the text, at 3 days), then every day's high over its
- * low. The watch's bits are the fit's own: SMALL and STACKED in `look` are dropped first.
+ * emery: the look the `n` days fit in, never taller than `look` (the height the band is laid out
+ * at and the settings page's fit check counts: daily_summary_counted_look): `look` while every
+ * day fits its column; else the first of these that fits and is no taller: the 15 px icons
+ * (beside the text, at 3 days); every day's high over its low in the weekday's row, the weekdays
+ * dropped (the columns stay in the days' order); without the icons; without them, each high over
+ * its low. When none fits, the last of them no taller. SMALL in `look` is the fit's own: dropped
+ * first.
  */
 static inline uint8_t daily_summary_fit(uint8_t look, const DailyWidths *w, int n, int col_w) {
-    look &= (uint8_t) ~(DAILY_LOOK_SMALL | DAILY_LOOK_STACKED);
-    if (daily_summary_fits(w, n, look, col_w)) { return look; }
-    if (daily_look_side(look)) {
-        look |= DAILY_LOOK_SMALL;
-        if (daily_summary_fits(w, n, look, col_w)) { return look; }
+    look &= (uint8_t) ~DAILY_LOOK_SMALL;
+    const int h = daily_summary_h(look);
+    const uint8_t bare = (uint8_t)(look & ~DAILY_LOOK_ICONS);
+    const uint8_t tries[5] = {
+        look,
+        (uint8_t)(look | DAILY_LOOK_SMALL),
+        (uint8_t)(look | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED),
+        bare,
+        (uint8_t)(bare | DAILY_LOOK_STACKED),
+    };
+    uint8_t last = look;
+    for (int i = 0; i < 5; ++i) {
+        if ((i == 1 && !daily_look_side(look)) || daily_summary_h(tries[i]) > h) { continue; }
+        if (daily_summary_fits(w, n, tries[i], col_w)) { return tries[i]; }
+        last = tries[i];
     }
-    return (uint8_t)(look | DAILY_LOOK_STACKED);
+    return last;
 }
 
 // emery: where a day's parts stand across, from the piece's left edge (each line's left).
@@ -342,12 +359,25 @@ static inline uint8_t daily_wire_look(uint16_t wire, int i) {
 }
 
 /**
- * emery: the look the band starts from, before the fit: the setting's (`set`), and no weekdays
- * right under a days graph of as many days (`join` DAILY_JOIN_UNDER beside `graph_days` days, 0
- * for an hourly graph or none), whose weekdays name its columns.
+ * emery: the look a screen's setting (`set`, daily_wire_look) draws at most, the height the
+ * settings page's fit check counts (view-cycle.js dailyLookOf): its days and icons, and with Bold
+ * values (`bold`) at 5 days every high over its low, since a pair of two-digit numbers in Gothic
+ * 24 Bold (44 px) doesn't fit a 5-day column. daily_summary_fit never draws it taller.
+ */
+static inline uint8_t daily_summary_counted_look(uint8_t set, bool bold) {
+    uint8_t look = (uint8_t)(set & DAILY_LOOK_SET);
+    if (bold && daily_look_days(look) == 5) { look |= DAILY_LOOK_STACKED; }
+    return look;
+}
+
+/**
+ * emery: the look the band starts from, before the fit: the counted one (`set`,
+ * daily_summary_counted_look), and no weekdays right under a days graph of as many days (`join`
+ * DAILY_JOIN_UNDER beside `graph_days` days, 0 for an hourly graph or none), whose weekdays name
+ * its columns.
  */
 static inline uint8_t daily_summary_base_look(uint8_t set, uint8_t join, int graph_days) {
-    uint8_t look = (uint8_t)(set & DAILY_LOOK_SET);
+    uint8_t look = (uint8_t)(set & (DAILY_LOOK_SET | DAILY_LOOK_STACKED));
     if (join == DAILY_JOIN_UNDER && graph_days == daily_look_days(look)) { look |= DAILY_LOOK_NO_WD; }
     return look;
 }

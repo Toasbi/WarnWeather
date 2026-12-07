@@ -82,7 +82,7 @@
    *     to bottom, with its rows on the screen
    */
   function stackLayout(s, f, ink) {
-    var e = extFields(s), top = topShape(s, e), tier = rowTier(s, top.rows);
+    var e = extFields(s), top = topShape(s, e), tier = rowTier(s, top.rows, f === 1 && Boolean(s.daily));
     var row = FIT_PX.row[f], timeH = FIT_PX.clock[f], strip = !s.stripOff;
     var contentY = PLACE_PX.padTop[f], floor = PLACE_PX.floor[f];
     var largeCh = PLACE_PX.largeFont[f], stripH = FIT_PX.statusLarge[f];

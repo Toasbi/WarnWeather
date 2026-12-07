@@ -211,6 +211,11 @@ static int spec_top_rows(const ViewSpec *s) {
 // they can never disagree; the aplite twin keeps calling layout_status_tier directly.
 static uint8_t status_tier_for(const ViewSpec *s) {
     int rows = spec_top_rows(s);
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: beside Daily summary the rows take the size a 2-row calendar gives them, so its
+    // rows fit with the clock, a bar and a graph (docs/adr/0015).
+    if (s->daily && rows < 2) { rows = 2; }
+#endif
     bool two_rows = (s->status_upper != STATUS_SRC_NONE) && (s->status_lower != STATUS_SRC_NONE);
     LayoutTier base = (rows >= 3) ? LAYOUT_TIER_FULL
                     : (rows == 2) ? LAYOUT_TIER_COMPACT : LAYOUT_TIER_NONE;
@@ -261,12 +266,12 @@ ViewSpec view_spec_unpack(uint16_t v) {
     // Via the decoded fields, not the wire tier, so the field and the tier can never
     // disagree — and through status_tier_for, the one rule unpack, apply_ext and resolve
     // share (base squeeze rule in layout.h's layout_status_tier; exemptions above).
+#if defined(PBL_PLATFORM_EMERY)
+    spec.daily = 0;        // emery: view_spec_place_daily's, from CLAY_DAILY_SUMMARY; before
+    spec.daily_look = 0;   // the tier, which reads it; the look is main_window's fit
+#endif
     spec.status_tier = status_tier_for(&spec);
     spec.stacked = 0;
-#if defined(PBL_PLATFORM_EMERY)
-    spec.daily = 0;        // emery: view_spec_place_daily's, from CLAY_DAILY_SUMMARY
-    spec.daily_look = 0;   // emery: and main_window's fit
-#endif
     spec.stacked = spec_is_stacked(&spec);
     return spec;
 }
@@ -548,6 +553,7 @@ static bool is_fc_graph(const ViewSpec *s, uint8_t b) {
 void view_spec_place_daily(ViewSpec *s, uint8_t place, uint8_t look) {
     s->daily = 0;
     s->daily_look = 0;
+    s->status_tier = status_tier_for(s);
     if (place == 0) { return; }
     // A view with Daily summary renders its order literally (spec_is_stacked): the one it
     // stores, or, unstacked, its tier's legacy order (code 0 COMPACT, 1 FULL / NONE).
@@ -569,6 +575,7 @@ void view_spec_place_daily(ViewSpec *s, uint8_t place, uint8_t look) {
     }
     s->daily = (uint8_t)(k + 1);
     s->daily_look = look;
+    s->status_tier = status_tier_for(s);   // the rows beside it (status_tier_for)
 }
 
 uint8_t layout_daily_join(const ViewSpec *s) {

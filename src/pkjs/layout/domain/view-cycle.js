@@ -100,17 +100,24 @@ var DAILY_PX = { pad: 2, cap: 14, gap: 3, icon: 17, iconSmall: 15, graphGap: 4 }
 var DAILY_KEYS = { place: 'viewDaily', days: 'viewDailyDays', icons: 'dailySummaryIcons' };
 var DAILY_OLD_PLACES = ['clock', 'over', 'under'];
 
+// Bold values (forecast-axis.js numbersBold; the Pebble Time 2 has the switch): the watch draws
+// Daily summary's high and low bold (persist.h persist_get_forecast_numbers_bold).
+var BOLD_VALUES_KEY = 'statusBoldAll';
+
 /**
- * A screen's Daily summary look in a settings state: its days (viewDailyDays<i>: 3 for a stored 3,
- * else 5) and DAILY_LOOK_ICONS unless Weather icons is stored off (daily_summary.h
- * daily_wire_look).
+ * A screen's Daily summary look in a settings state, the height the fit check counts and the
+ * watch never draws taller (daily_summary.h daily_summary_counted_look): its days
+ * (viewDailyDays<i>: 3 for a stored 3, else 5), DAILY_LOOK_ICONS unless Weather icons is stored
+ * off, and with Bold values at 5 days every high over its low (a two-digit pair in Gothic 24 Bold
+ * doesn't fit a 5-day column).
  * @param {?Object} S settings state
  * @param {number} i the screen, 0 to 2
- * @returns {number} DAILY_LOOK_DAYS | DAILY_LOOK_ICONS bits
+ * @returns {number} DAILY_LOOK_DAYS | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED bits
  */
 function dailyLookOf(S, i) {
   var days = parseInt(S ? S[DAILY_KEYS.days + i] : undefined, 10) === 3 ? 3 : 5;
-  return days | (S && S[DAILY_KEYS.icons] === false ? 0 : DAILY_LOOK_ICONS);
+  var look = days | (S && S[DAILY_KEYS.icons] === false ? 0 : DAILY_LOOK_ICONS);
+  return days === 5 && S && S[BOLD_VALUES_KEY] === true ? look | DAILY_LOOK_STACKED : look;
 }
 
 /**
@@ -444,12 +451,15 @@ function topShape(s, e) {
 /**
  * The tier a view's status rows render at (layout.c status_tier_for): 3+ top rows FULL, 2
  * COMPACT (a dual squeezes to FULL), none NONE; a removed clock, top bar or graph keeps the
- * large font.
+ * large font. Beside Daily summary (the Pebble Time 2's) the rows take a 2-row calendar's
+ * tier at least (docs/adr/0015).
  * @param {!Object} s view spec
  * @param {number} topRows the top area's rows (topShape)
+ * @param {boolean} [daily] the screen draws Daily summary (family 1 alone)
  * @returns {number} TIER_*
  */
-function rowTier(s, topRows) {
+function rowTier(s, topRows, daily) {
+  if (daily && topRows < 2) { topRows = 2; }
   var dual = s.statusUpper !== STATUS_SRC_NONE && s.statusLower !== STATUS_SRC_NONE;
   var tier = topRows >= 3 ? TIER_FULL : topRows === 2 ? (dual ? TIER_FULL : TIER_COMPACT) : TIER_NONE;
   if (tier === TIER_FULL && (s.clockOff || s.stripOff || s.body === BODY_NONE)) { tier = TIER_COMPACT; }
@@ -512,10 +522,11 @@ function stackSeats(s, f) {
   var e = extFields(s);
   var row = FIT_PX.row[f], slide = FIT_PX.slide[f], bodyFill = false;
   var top = topShape(s, e);
-  var tier = rowTier(s, top.rows), gap = FIT_PX.gap[f];
-  // Present bands in the watch's walk order, Daily summary in its slot (only the Pebble Time 2,
-  // family 1, draws it).
+  // Daily summary in its slot (only the Pebble Time 2, family 1, draws it), the rows beside it at
+  // a 2-row calendar's tier.
   var daily = f === 1 && Boolean(s.daily), join = daily ? dailyJoin(s) : DAILY_JOIN_NONE;
+  var tier = rowTier(s, top.rows, daily), gap = FIT_PX.gap[f];
+  // Present bands in the watch's walk order.
   var seq = dailySeq(STACK_ORDERS[s.order || 0] || 'TACB', daily ? s.daily : 0), list = [], j, b;
   var present = { T: s.top !== TOP_EMPTY && top.rows > 0, C: !s.clockOff,
                   A: s.statusUpper !== STATUS_SRC_NONE, B: s.statusLower !== STATUS_SRC_NONE,
@@ -1363,7 +1374,8 @@ var VIEW_CYCLE = {
   DAILY_LOOK_SMALL: DAILY_LOOK_SMALL, DAILY_LOOK_STACKED: DAILY_LOOK_STACKED,
   DAILY_LOOK_NO_WD: DAILY_LOOK_NO_WD, DAILY_LOOK_DEFAULT: DAILY_LOOK_DEFAULT, DAILY_PX: DAILY_PX,
   dailySummaryH: dailySummaryH, dailyLook: dailyLook, DAILY_KEYS: DAILY_KEYS,
-  DAILY_OLD_PLACES: DAILY_OLD_PLACES, dailyLookOf: dailyLookOf, dailySeq: dailySeq, walkOf: walkOf,
+  DAILY_OLD_PLACES: DAILY_OLD_PLACES, BOLD_VALUES_KEY: BOLD_VALUES_KEY, dailyLookOf: dailyLookOf,
+  dailySeq: dailySeq, walkOf: walkOf,
   bandsShown: bandsShown, placeDaily: placeDaily, dailyPlace: dailyPlace, dailyJoin: dailyJoin,
   storedDailyPlace: storedDailyPlace,
   ALIGN_CLOCK: ALIGN_CLOCK, ALIGN_TOP: ALIGN_TOP, ALIGN_CENTER: ALIGN_CENTER,

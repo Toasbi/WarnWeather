@@ -150,9 +150,12 @@ static ViewSpec unpack_slot_spec(uint8_t slot) {
     view_spec_apply_ext(&spec, config_get()->view_ext[slot]);
 #if defined(PBL_PLATFORM_EMERY)
     // emery: Daily summary's place and days on this screen (CLAY_DAILY_SUMMARY, daily_summary.h
-    // THE SETTING), fixed on the configured view before the folds below drop a band.
+    // THE SETTING), fixed on the configured view before the folds below drop a band, at the
+    // height the settings page counted (each high over its low at 5 days with Bold values).
     const uint16_t daily = config_get()->daily_summary;
-    view_spec_place_daily(&spec, daily_wire_place(daily, slot), daily_wire_look(daily, slot));
+    view_spec_place_daily(&spec, daily_wire_place(daily, slot),
+                          daily_summary_counted_look(daily_wire_look(daily, slot),
+                                                     persist_get_forecast_numbers_bold()));
 #endif
     return view_spec_resolve(spec, main_window_radar_has_data(), health_renderable());
 }

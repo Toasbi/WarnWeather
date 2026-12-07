@@ -3,10 +3,11 @@
 // test/c/daily_summary_dump.c prints (src/c/appendix/daily_summary.h's results: every look's rows
 // and height, the columns, each day's parts across, the fit, the days past, the columns days stand
 // in, each screen's place and look in the setting, the look the band starts from beside a graph,
-// and its 15 px icons beside a short one) and recomputes each with
-// src/pkjs/layout/domain/daily-summary-look.js: the constants, every line's text and the cases'
+// its 15 px icons beside a short one, and the look a screen's setting is counted at) and recomputes
+// each with src/pkjs/layout/domain/daily-summary-look.js: the constants, every line's text and the cases'
 // counts must agree, so a shrunken loop cannot pass either. view-cycle.js dailySummaryH, which sizes
-// the band for the fit check, is held to the same heights.
+// the band for the fit check, is held to the same heights, view-cycle.js dailyLookOf to the counted
+// look, and no fit may draw the band taller than the look it starts from.
 // Run by scripts/test-c.sh; any disagreement fails the build.
 'use strict';
 const fs = require('fs');
@@ -68,7 +69,16 @@ function lineOf(kind, a) {
   if (kind === 'F') {
     const [k, colW, n] = a, ws = [];
     for (let i = 0; i < n; i++) { ws.push(widths(a.slice(3 + 6 * i, 9 + 6 * i))); }
-    return out + ' ' + (look.fits(ws, k, colW) ? 1 : 0) + ' ' + look.fit(k, ws, colW);
+    const fit = look.fit(k, ws, colW);
+    // The fit never draws the band taller than the look it was laid out at (ADR 0015).
+    if (vc.dailySummaryH(fit) > vc.dailySummaryH(k & ~L.SMALL)) { fail('fit ' + fit + ' grows past look ' + k); }
+    return out + ' ' + (look.fits(ws, k, colW) ? 1 : 0) + ' ' + fit;
+  }
+  if (kind === 'S') {
+    // The settings page's counted look: a screen's days and icons, with Bold values.
+    const S = { viewDailyDays0: String(a[0]), dailySummaryIcons: a[1] === 1 };
+    S[vc.BOLD_VALUES_KEY] = a[2] === 1;
+    return out + ' ' + vc.dailyLookOf(S, 0);
   }
   if (kind === 'T') { return out + ' ' + look.past(START, a[1], START - a[0]); }
   if (kind === 'K') { return out + ' ' + look.column(START, a[0], START - a[1]); }
@@ -80,7 +90,7 @@ function lineOf(kind, a) {
   return null;
 }
 
-const KINDS = ['L', 'C', 'X', 'F', 'T', 'K', 'W', 'B', 'P'];
+const KINDS = ['L', 'C', 'X', 'F', 'T', 'K', 'W', 'B', 'P', 'S'];
 const counts = {};
 KINDS.forEach((k) => { counts[k] = 0; });
 let end = null;
@@ -103,7 +113,7 @@ const read = KINDS.map((k) => counts[k]);
 if (!end || end.join(' ') !== read.join(' ')) {
   fail('the dump ends ' + JSON.stringify(end) + ', read ' + JSON.stringify(read));
 }
-if (counts.X < 5000 || counts.F < 5000 || counts.W < 20000 || counts.P < 50000) {
+if (counts.X < 5000 || counts.F < 5000 || counts.W < 20000 || counts.P < 50000 || counts.S !== 8) {
   fail('only ' + counts.X + ' days across, ' + counts.F + ' fits, ' + counts.W + ' words and ' + counts.P
     + ' graph heights');
 }

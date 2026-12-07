@@ -136,7 +136,8 @@ Watch bar, with its own days (`viewDaily<i>`, `viewDailyDays<i>`); its own card 
 for every screen. Its **place** is 1 + how many of the screen's bands stand above it (0: none),
 four bits a screen in `CLAY_DAILY_SUMMARY`; the watch stacks it as a band of its own (`STK_DAILY`)
 before that walk slot. Right over or under a forecast graph it joins it; beside a days graph of as
-many days it takes the graph's columns, and its day lines run on into the graph's. Its data is
+many days it takes the graph's columns, and its day lines run on into the graph's. Beside it the
+screen's status bars take the size a 2-row calendar gives them (`status_tier_for`). Its data is
 `DAILY_SUMMARY_UINT8` (weather category `daily`). Being built:
 `docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
 _Avoid_: daily forecast row, day strip, forecast summary.

@@ -2042,7 +2042,15 @@ static void daily_summary_band_tests(void) {
     const uint16_t none_fc = pack(1, 0, BODY_FORECAST, STATUS_SRC_FORECAST, STATUS_SRC_NONE);
     ViewSpec s = daily_at(none_fc, 0, 1, look);
     expect("daily.first", s.daily == 2 && s.stacked && s.order == 1 && s.daily_look == look, true);
-    expect("daily.keeps_tier", s.status_tier == view_spec_unpack(none_fc).status_tier, true);
+    // Beside it the rows take a 2-row calendar's tier: COMPACT, a clocked dual FULL; without it
+    // the view keeps its own.
+    expect("daily.compact_tier", s.status_tier == LAYOUT_TIER_COMPACT
+           && view_spec_unpack(none_fc).status_tier == LAYOUT_TIER_NONE, true);
+    expect("daily.dual_full_tier", daily_at(pack(1, 0, BODY_FORECAST, STATUS_SRC_FORECAST,
+                                                 STATUS_SRC_RADAR), 0, 1, look).status_tier
+           == LAYOUT_TIER_FULL, true);
+    expect("daily.none_keeps_tier", daily_at(none_fc, 0, 0, look).status_tier == LAYOUT_TIER_NONE,
+           true);
     expect("daily.first_stands_alone", layout_daily_join(&s) == DAILY_JOIN_NONE, true);
     s = daily_at(none_fc, 0, 2, look);
     expect("daily.after_the_clock", s.daily == 3, true);
@@ -2105,6 +2113,9 @@ static void daily_summary_band_tests(void) {
     expect("daily_over.flush", L.daily.origin.y + L.daily.size.h == L.bottom.origin.y
            && L.daily.size.h == h && L.daily.origin.y >= L.status.origin.y + L.status.size.h, true);
     expect("daily_over.graph_fills", L.bottom.origin.y + L.bottom.size.h == 224, true);
+    // The clock, the Forecast bar, 5 days with icons and the forecast graph: the graph keeps its
+    // 3-row floor (the Forecast bar at the compact tier's row).
+    expect("daily_over.graph_floor", L.bottom.size.h >= 3 * 20, true);
     // Right under it: the graph leaves it its rows, DAILY_GRAPH_GAP of them first.
     s = daily_at(none_fc, 0, 4, look | DAILY_LOOK_NO_WD);
     L = layout_compute_spec(BOUNDS, &s, m);

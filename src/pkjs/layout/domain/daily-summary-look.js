@@ -208,20 +208,25 @@
     }
 
     /**
-     * The look the days fit in (daily_summary_fit): as set while every day fits its column; else
-     * first the 15 px icons (beside the text, at 3 days), then every day's high over its low.
-     * @param {number} look LOOK bits (its SMALL and STACKED dropped first).
+     * The look the days fit in (daily_summary_fit), never taller than `look`, the height the band
+     * is laid out at and the fit check counts: `look` while every day fits its column; else the
+     * first that fits and is no taller of the 15 px icons (beside the text, at 3 days), each high
+     * over its low in the weekday's row (the weekdays dropped), the look without the icons, and
+     * without them each high over its low. When none fits, the last of them no taller.
+     * @param {number} look LOOK bits (its SMALL dropped first).
      * @param {!Array<Object>} ws The days' widths. @param {number} cw The column's width.
      * @returns {number}
      */
     function fit(look, ws, cw) {
-        look &= ~(LOOK.SMALL | LOOK.STACKED) & 0xFF;
-        if (fits(ws, look, cw)) { return look; }
-        if (side(look)) {
-            look |= LOOK.SMALL;
-            if (fits(ws, look, cw)) { return look; }
+        look &= ~LOOK.SMALL & 0xFF;
+        var h = height(look), bare = look & ~LOOK.ICONS & 0xFF, last = look, i;
+        var tries = [look, look | LOOK.SMALL, look | LOOK.NO_WD | LOOK.STACKED, bare, bare | LOOK.STACKED];
+        for (i = 0; i < tries.length; i++) {
+            if ((i === 1 && !side(look)) || height(tries[i]) > h) { continue; }
+            if (fits(ws, tries[i], cw)) { return tries[i]; }
+            last = tries[i];
         }
-        return look | LOOK.STACKED;
+        return last;
     }
 
     /**
@@ -299,14 +304,15 @@
     }
 
     /**
-     * The look the band starts from before the fit (daily_summary_base_look): the screen's days
-     * and icons, and no weekdays right under a days graph of its days, which names them.
-     * @param {number} set LOOK bits; only LOOK.SET is read. @param {number} join A JOIN.
+     * The look the band starts from before the fit (daily_summary_base_look): the counted look
+     * (view-cycle.js dailyLookOf: the screen's days and icons, each high over its low at 5 days
+     * with Bold values), and no weekdays right under a days graph of its days, which names them.
+     * @param {number} set LOOK bits; LOOK.SET and LOOK.STACKED are read. @param {number} join A JOIN.
      * @param {number} graphDays The forecast graph's days, 0 for an hourly one or none.
      * @returns {number}
      */
     function baseLook(set, join, graphDays) {
-        var look = set & LOOK.SET;
+        var look = set & (LOOK.SET | LOOK.STACKED);
         if (join === JOIN.UNDER && graphDays === days(look)) { look |= LOOK.NO_WD; }
         return look;
     }

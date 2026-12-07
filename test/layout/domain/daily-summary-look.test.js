@@ -36,18 +36,26 @@ test('the columns: the days graph\'s day beside one of as many days, else W / da
   assert.equal(L.colW(5, 200, 0), 40);
 });
 
-test('the fit: as set while every day fits, then the 15 px icons beside the text, then high over low', () => {
-  const look5 = 5 | ICONS, look3 = 3 | ICONS;
+test('the fit: as set while every day fits, then the 15 px icons beside the text, then high over low in the weekday\'s row, never taller', () => {
+  const look5 = 5 | ICONS, look3 = 3 | ICONS, S = L.LOOK.STACKED, NO_WD = L.LOOK.NO_WD;
   assert.equal(L.fit(look5, [day(), day()], 40), look5);
   // 45|37 in Gothic 24 (9 px digits, a 3 px '|') is 39 px: it fits a 5-day column of 40, a px more does not.
   assert.equal(L.fit(look5, [day({ hi: 18, bar: 3, lo: 18 })], 40), look5);
-  assert.equal(L.fit(look5, [day({ hi: 18, bar: 4, lo: 18 })], 40), look5 | L.LOOK.STACKED, '5 days: straight to stacked');
+  assert.equal(L.fit(look5, [day({ hi: 18, bar: 4, lo: 18 })], 40), look5 | NO_WD | S,
+    '5 days: each high over its low in the weekday\'s row');
+  assert.equal(L.height(look5 | NO_WD | S), L.height(look5), 'as tall');
   // 3 days: icon 19 + 4 + 25 = 48 of 64 fits; a wider weekday takes the small icons first.
   assert.equal(L.fit(look3, [day()], 64), look3);
   assert.equal(L.fit(look3, [day({ wd: 41 })], 64), look3 | L.LOOK.SMALL);
-  assert.equal(L.fit(look3, [day({ wd: 50 })], 64), look3 | L.LOOK.SMALL | L.LOOK.STACKED, 'stacked keeps the 15 px icons');
-  // The watch's bits in the look it starts from are its own: dropped first.
-  assert.equal(L.fit(look5 | L.LOOK.STACKED | L.LOOK.SMALL, [day()], 40), look5);
+  assert.equal(L.fit(look3, [day({ wd: 50 })], 64), look3 | NO_WD | S, 'then the weekday goes, the 17 px icon stays');
+  // °F beside the widest drawing, 23 px at 17 and at 15: 23 + 4 + 39 = 66 past 65; 35 px as counted.
+  const cloud = day({ wd: 27, hi: 18, bar: 3, lo: 18, icon: 23, iconSmall: 23 });
+  assert.equal(L.fit(look3, [cloud, cloud, cloud], 66), look3 | NO_WD | S);
+  assert.equal(L.height(look3 | NO_WD | S), 35);
+  // Under a 3-day graph (21 px, no weekdays) nothing taller: the icons go.
+  assert.equal(L.fit(look3 | NO_WD, [day({ hi: 24, lo: 24, icon: 26, iconSmall: 23 })], 64), 3 | NO_WD);
+  // The fit's own SMALL is dropped first; the counted STACKED (Bold values at 5 days) stays.
+  assert.equal(L.fit(look5 | S | L.LOOK.SMALL, [day()], 40), look5 | S);
 });
 
 test('a day across its column: each part centred, the high|low one block, beside the icon at 3 days', () => {
@@ -70,7 +78,7 @@ test('beside a forecast graph: no weekdays right under a days graph of its days,
   assert.equal(L.baseLook(5 | ICONS, J.UNDER, 5), 5 | ICONS | L.LOOK.NO_WD);
   assert.equal(L.baseLook(5 | ICONS, J.UNDER, 3), 5 | ICONS, 'a graph of other days');
   assert.equal(L.baseLook(5 | ICONS, J.OVER, 5), 5 | ICONS);
-  assert.equal(L.baseLook(0xFF, J.NONE, 0), 0x0F, 'the setting\'s bits alone');
+  assert.equal(L.baseLook(0xFF, J.NONE, 0), 0x2F, 'the setting\'s bits and the counted high over low alone');
   assert.equal(L.ticksOnly(5 | ICONS, J.OVER, 5), true);
   assert.equal(L.ticksOnly(3 | ICONS, J.OVER, 5), false);
   assert.equal(L.ticksOnly(5 | ICONS, J.UNDER, 5), false);

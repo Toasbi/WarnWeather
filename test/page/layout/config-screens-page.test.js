@@ -454,27 +454,28 @@ function grip(j) {
 test('the editor on a Pebble Time 2: Daily summary\'s chip, its ≡ anywhere, its Days picker and its ✕, each stored at once', () => {
   const page = bootGeneratedPage(THREE, 'emery');
   page.tapAction('openScreen', 0);
-  // Under the calendar, the clock, the Forecast bar and a forecast graph its 55 px don't fit: no chip.
+  // Under the calendar, the clock, the Forecast bar and a forecast graph not even 3 days fit: no chip.
   assert.equal(editorAddChips(editorOf(page).body).indexOf('Daily summary'), -1, 'no room under the calendar');
   page.tapEditor({ se: 'rm', j: 1 });
   assert.ok(editorAddChips(editorOf(page).body).indexOf('Daily summary') !== -1, 'its chip, with the calendar and the clock');
   page.tapEditor({ se: 'add', k: 'daily' });
-  // Its chip puts it right over the bottom graph, a row of its own with its ≡: 3 days, the 5 days'
-  // 55 px being 4 px too tall under the clock's Forecast bar.
+  // Its chip puts it right over the bottom graph, a row of its own with its ≡: 5 days, the bars
+  // beside it at the size a 2-row calendar gives them (ADR 0015).
   let ed = editorOf(page);
-  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 3 days',
+  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days',
     'Forecast graph · Fill']);
-  assert.deepEqual([page.S.viewDaily0, page.S.viewDailyDays0], ['2', '3'], 'the 2 rows above it, the Watch bar aside');
+  assert.deepEqual([page.S.viewDaily0, page.S.viewDailyDays0], ['2', '5'], 'the 2 rows above it, the Watch bar aside');
   assert.notEqual(editorRow(ed.body, 3).indexOf('data-grip'), -1, 'it moves by its ≡');
   // Its Days.
   page.tapEditor({ se: 'size', j: 3 });
   assert.equal(sheetTitle(page, 'screenRowSize'), 'Daily summary days');
-  assert.deepEqual(sheetOptions(page), ['5 days (off: Too tall for the watch)', '3 days ✓']);
-  page.pickOption('screenRowSize', '5');
-  assert.equal(page.S.viewDailyDays0, '3', 'a greyed-out count is never taken');
+  assert.deepEqual(sheetOptions(page), ['5 days ✓', '3 days']);
+  page.pickOption('screenRowSize', '3');
+  assert.equal(editorRows(editorOf(page).body)[3], 'Daily summary · 3 days');
+  assert.equal(page.S.viewDailyDays0, '3');
   page.tapEditor({ se: 'rm', j: 2 });
   page.tapEditor({ se: 'size', j: 2 });
-  assert.deepEqual(sheetOptions(page), ['5 days', '3 days ✓'], 'without the Forecast bar 5 days fit');
+  assert.deepEqual(sheetOptions(page), ['5 days', '3 days ✓'], 'without the Forecast bar 5 days fit too');
   page.pickOption('screenRowSize', '5');
   assert.equal(editorRows(editorOf(page).body)[2], 'Daily summary · 5 days');
   assert.equal(page.S.viewDailyDays0, '5');
@@ -518,6 +519,19 @@ test('the editor on a Pebble Time 2: Daily summary\'s chip, its ≡ anywhere, it
   page.tapEditor({ se: 'rm', j: 1 });
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar']);
   assert.equal(page.S.viewDaily0, 'none');
+});
+
+test('the editor with Bold values: 5 days count every high over its low, too tall beside the Forecast bar', () => {
+  const page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'rm', j: 1 });
+  page.tapEditor({ se: 'add', k: 'daily' });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 3 days',
+    'Forecast graph · Fill'], 'the 5 days\' 72 px don\'t fit under the clock\'s Forecast bar');
+  page.tapEditor({ se: 'size', j: 3 });
+  assert.deepEqual(sheetOptions(page), ['5 days (off: Too tall for the watch)', '3 days ✓']);
+  page.pickOption('screenRowSize', '5');
+  assert.equal(page.S.viewDailyDays0, '3', 'a greyed-out count is never taken');
 });
 
 test('the editor elsewhere offers no Daily summary', () => {

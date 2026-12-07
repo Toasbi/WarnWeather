@@ -19,10 +19,13 @@
 //   W <wire> <screen> = <place> <look>                        daily_wire_place, daily_wire_look
 //   B <set> <join> <graph_days> = <look> <ticks_only>  daily_summary_base_look, _ticks_only
 //   P <look> <graph_h> <ticks_only> = <look>                  daily_summary_plot_look
-// and a last line `END <l> <c> <x> <f> <t> <k> <w> <b> <p>`, the cases' counts, so a shrunken
+//   S <days> <icons> <bold> = <look>  daily_summary_counted_look of a screen's setting, the look
+//                                     the settings page's fit check counts (view-cycle.js
+//                                     dailyLookOf)
+// and a last line `END <l> <c> <x> <f> <t> <k> <w> <b> <p> <s>`, the cases' counts, so a shrunken
 // loop fails.
 
-static int s_l, s_c, s_x, s_f, s_t, s_k, s_w, s_b, s_p;
+static int s_l, s_c, s_x, s_f, s_t, s_k, s_w, s_b, s_p, s_s;
 static uint32_t s_seed = 12345;
 
 // A width the watch could measure: 0 to `max` px, from a fixed sequence.
@@ -142,6 +145,15 @@ int main(void) {
             }
         }
     }
-    printf("END %d %d %d %d %d %d %d %d %d\n", s_l, s_c, s_x, s_f, s_t, s_k, s_w, s_b, s_p);
+    for (int days = 3; days <= 5; days += 2) {
+        for (int icons = 0; icons <= 1; ++icons) {
+            for (int bold = 0; bold <= 1; ++bold) {
+                const uint8_t set = (uint8_t)(days | (icons ? DAILY_LOOK_ICONS : 0));
+                printf("S %d %d %d = %d\n", days, icons, bold, daily_summary_counted_look(set, bold != 0));
+                ++s_s;
+            }
+        }
+    }
+    printf("END %d %d %d %d %d %d %d %d %d %d\n", s_l, s_c, s_x, s_f, s_t, s_k, s_w, s_b, s_p, s_s);
     return 0;
 }

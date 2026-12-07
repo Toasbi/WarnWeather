@@ -576,8 +576,8 @@
    * @param {Array<Object>} list A screen.
    * @param {number} i Its view slot.
    * @param {string} family Platform name ('emery', another, or '' for both screen sizes).
-   * @param {?Object} [S] Settings (Daily summary's Weather icons; omitted: on, the tallest look
-   *   but a stacked one).
+   * @param {?Object} [S] Settings (Daily summary's Weather icons and Bold values, which at 5 days
+   *   print each high over its low; omitted: icons on, Bold values off).
    * @returns {boolean}
    */
   function fits(list, i, family, S) {
@@ -587,7 +587,10 @@
     W.viewCount = String(i + 1);
     W.layoutPreset = 'custom';
     VC.EXTRA_BARS.forEach(function (b) { W[b.prefix + 'Made'] = true; });
-    if (S) { W[VC.DAILY_KEYS.icons] = S[VC.DAILY_KEYS.icons]; }
+    if (S) {
+      W[VC.DAILY_KEYS.icons] = S[VC.DAILY_KEYS.icons];
+      W[VC.BOLD_VALUES_KEY] = S[VC.BOLD_VALUES_KEY];
+    }
     return VC.stackFits(VC.screensCycle(W, family === 'emery' ? FIT_EMERY : null)[i], family).fits;
   }
 

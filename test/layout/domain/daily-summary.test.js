@@ -97,3 +97,25 @@ test('CLAY_DAILY_SUMMARY rides a known emery\'s Clay bundle only', () => {
   });
   assert.equal('CLAY_DAILY_SUMMARY' in clayPayload.buildClayPayload(S, null, now), false, 'an unknown watch');
 });
+
+test('the look the fit check counts: Bold values at 5 days every high over its low, 72 px (daily_summary_counted_look)', () => {
+  const vc = require('../../../src/pkjs/layout/domain/view-cycle.js');
+  const S = { viewDailyDays0: '5', viewDailyDays1: '3' };
+  assert.equal(vc.dailyLookOf(S, 0), 5 | vc.DAILY_LOOK_ICONS);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
+  S[vc.BOLD_VALUES_KEY] = true;
+  assert.equal(vc.dailyLookOf(S, 0), 5 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_STACKED);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 72);
+  assert.equal(vc.dailyLookOf(S, 1), 3 | vc.DAILY_LOOK_ICONS, '3 days\' column holds a bold pair');
+});
+
+test('the status rows beside it take the size a 2-row calendar gives them (layout.c status_tier_for)', () => {
+  const vc = require('../../../src/pkjs/layout/domain/view-cycle.js');
+  const s = { statusUpper: vc.STATUS_SRC_FORECAST, statusLower: vc.STATUS_SRC_NONE, body: vc.BODY_GRAPH };
+  assert.equal(vc.rowTier(s, 0, false), vc.TIER_NONE);
+  assert.equal(vc.rowTier(s, 0, true), vc.TIER_COMPACT, 'as beside a 2-row calendar');
+  assert.equal(vc.rowTier(s, 2, true), vc.rowTier(s, 2, false));
+  assert.equal(vc.rowTier(s, 3, true), vc.TIER_FULL, 'a 3-row calendar keeps its own');
+  const dual = Object.assign({}, s, { statusLower: vc.STATUS_SRC_RADAR });
+  assert.equal(vc.rowTier(dual, 0, true), vc.TIER_FULL, 'a pair squeezes as beside a 2-row calendar');
+});

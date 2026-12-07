@@ -355,11 +355,12 @@ test('Daily summary compiles to viewDaily, the rows above it, and its days, and 
   assert.equal(M.screensOf(S, BASALT).some((l) => l.some((x) => x.k === 'daily')), false);
 });
 
-test('Daily summary counts in the fit check, at the height its days and Weather icons give it', () => {
-  // First, over the clock, with a 3-row forecast graph: room for 35 px of it (3 days, or no icons), not 55.
-  const list = [b('strip'), b('daily', { days: '5' }), b('clock'), b('fcbar'), b('fc', { size: '3' })];
-  const need = (S) => {
-    const W = Object.assign({ layoutPreset: 'custom', viewCount: '1' }, M.compileKeys(list, 0), S || {});
+test('Daily summary counts in the fit check, at the height its days, Weather icons and Bold values give it', () => {
+  // First, over the clock and two bars, with a 3-row forecast graph: room for 35 px of it (3 days,
+  // or no icons), not 55.
+  const list = [b('strip'), b('daily', { days: '5' }), b('clock'), b('fcbar'), b('radarbar'), b('fc', { size: '3' })];
+  const need = (S, l) => {
+    const W = Object.assign({ layoutPreset: 'custom', viewCount: '1' }, M.compileKeys(l || list, 0), S || {});
     return vc.stackSeats(vc.screensCycle(W, EMERY)[0], 1).need;
   };
   assert.equal(need() - need({ viewDailyDays0: '3' }), 55 - 35, '5 days with icons: 55 px; 3 days: 35');
@@ -367,6 +368,15 @@ test('Daily summary counts in the fit check, at the height its days and Weather 
   assert.equal(M.fits(list, 0, 'emery'), false, '5 days with icons');
   assert.equal(M.fits(M.setOption(list, 1, 'days', '3'), 0, 'emery'), true);
   assert.equal(M.fits(list, 0, 'emery', { dailySummaryIcons: false }), true);
+  // The clock, the Forecast bar, 5 days and the forecast graph: the bar at a 2-row calendar's
+  // size beside it (docs/adr/0015), so 5 days fit; with Bold values each high prints over its low,
+  // 72 px, and they don't.
+  const common = [b('strip'), b('clock'), b('fcbar'), b('daily', { days: '5' }), b('fc', { size: 'fill' })];
+  assert.equal(M.fits(common, 0, 'emery'), true, 'the common screen');
+  assert.equal(need({ statusBoldAll: true }, common) - need({}, common), 72 - 55, 'Bold values: 72 px');
+  assert.equal(M.fits(common, 0, 'emery', { statusBoldAll: true }), false);
+  assert.equal(M.fits(M.setOption(common, 3, 'days', '3'), 0, 'emery', { statusBoldAll: true }), true,
+    '3 days with Bold values: 35 px');
   // Off a Pebble Time 2 it adds nothing.
   assert.equal(M.fits(list, 0, 'basalt'), M.fits(list.filter((x) => x.k !== 'daily'), 0, 'basalt'));
 });

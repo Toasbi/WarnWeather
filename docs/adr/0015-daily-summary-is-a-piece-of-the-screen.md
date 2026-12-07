@@ -52,6 +52,17 @@ it takes the graph's columns.
   days run the summary's height on into the graph's midnight lines. Beside an hourly graph or
   another day count both keep their weekdays, and the lines stay in the summary's rows.
 - Anywhere else it stands alone: its lines stay in its rows, 1 px in from its top and bottom.
+- Beside it the screen's status bars take the size a 2-row calendar gives them (the owner, 7 Dec:
+  Gothic 24 and 5 days on Clock, Forecast bar, Daily summary, Forecast graph). A screen with no
+  calendar or a 1-row one counts its rows over the clock as 2 (`layout.c` `status_tier_for`,
+  `view-cycle.js` `rowTier`): its one bar under the clock takes the compact 20 px pitch in place
+  of the 30 px row, and a pair of bars squeezes as beside a 2-row calendar. A screen without Daily
+  summary keeps its sizes. So Clock, Forecast bar, 5 days and a forecast graph fit; Calendar (2
+  rows), Clock, Forecast bar and a forecast graph leave no room even for 3 days (14 px over).
+- The fit check counts the most the watch draws: 55 px at 5 days with the icons, 35 without, 35
+  at 3 days, and with Bold values 72 at 5 days, every high over its low (`daily_summary.h`
+  `daily_summary_counted_look`, `view-cycle.js` `dailyLookOf`). The watch never draws taller than
+  that (What it draws).
 
 ### Its columns
 
@@ -70,10 +81,17 @@ it takes the graph's columns.
   graph style's midnight-line color.
 - Icons: 17 px; 15 px where 17 px would leave the screen's forecast graph's plot under 20 px.
 - In Gothic 24 a pair of two-digit numbers fits a 5-day column (45|37 is 39 px of 40); with Bold
-  values it doesn't (44 px), so 5 days with Bold values print each high over its low.
-- A day whose high|low doesn't fit its column: at 3 days first the 15 px icon (it stands beside
-  the numbers, so a smaller icon gives them room); if the day still doesn't fit, and at 5 days
-  at once, every day prints its high over its low, a row more.
+  values it doesn't (44 px), so 5 days with Bold values print each high over its low, 72 px, and
+  the fit check counts them so.
+- A day whose high|low doesn't fit its column: the summary takes the first of these that fits
+  and is no taller than the look the fit check counted. At 3 days the 15 px icon (it stands
+  beside the numbers, so a smaller icon gives them room); then every day drops its weekday and
+  prints its high over its low in the weekday's row, the icon kept (as tall: 55 px at 5 days, 35
+  at 3); then the icons go, and then the icons go with each high over its low. If none fits, the
+  last of them no taller is drawn: a day may run past its column, never past the summary's
+  height. `test/c/daily_summary_test.c` (`test_never_taller`) checks every counted look against
+  random widths, and `scripts/check-daily-summary-lockstep.js` holds the phone's counted look and
+  every fit to the watch's.
 - Without the day's data nothing is drawn, and its rows stay reserved.
 - Days before today, by the watch's clock, drop out; the summary then shows fewer days until the
   phone sends again.
