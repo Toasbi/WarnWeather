@@ -1248,15 +1248,29 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         }
         /**
          * The grid lines of this graph (forecast_layer.c grid_build): over the range its labels
-         * print, in the plot's content rows, their numbers placed while they show.
+         * print, and the solid lines past it, in the plot's content rows, their numbers placed
+         * while they show. Where fewer than two would show at the first step, the range and the
+         * curve's scale widen first (temp-grid.js widen, the watch's temp_grid_fit THE TWO LINES):
+         * the scale's ends (tmin, tmax) to the nearest line past the low or the high, so the
+         * curve, drawn later on yT, keeps its shape on a slightly taller scale, and those lines
+         * take the margin rows. A flat curve's scale widens to both lines either side of it. The
+         * high and low keep printing the curve's own values (tLabelMin, tLabelMax).
          * @returns {!Array<{t: number, y: number, ink: ?number, solid: boolean}>} none while it
          *   draws no grid lines.
          */
         function gridLines() {
-            var sc = gridOn ? gridScale() : null;
-            if (!sc) { return []; }
+            if (!gridOn) { return []; }
             var top = Math.round(PTL / gu), base = Math.round(PB / gu);
-            var set = tempGrid.lines(sc, top, base, tLabelMin, tLabelMax, state.temperatureUnits !== 'f');
+            var celsius = state.temperatureUnits !== 'f';
+            var w = tempGrid.widen(gridScale(), top, base, tLabelMin, tLabelMax, celsius);
+            if (w.ends) {
+                var flat = !(tmax > tmin);
+                if (w.ends & 1) { tmin = flat ? w.low : Math.min(tmin, w.low); }
+                if (w.ends & 2) { tmax = flat ? w.high : Math.max(tmax, w.high); }
+            }
+            var sc = gridScale();
+            if (!sc) { return []; }
+            var set = tempGrid.lines(sc, top, base, w.low, w.high, celsius);
             if (gridNumbers) { tempGrid.numbers(set, top, base); }
             return set.lines.slice(0, set.n);
         }
@@ -1265,9 +1279,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // pixels: the grid lines' numbers give way to them.
         var hiloInk = [];
         /**
-         * The grid lines, under the curve and over the fill (forecast_layer.c grid_lines_draw): a
-         * dotted one 1 px every 3 px from the plot's left edge + 1, a solid one its whole width,
-         * both light gray.
+         * The grid lines, over the fill and under the rain bars and the curve (forecast_layer.c
+         * grid_lines_draw): a dotted one 1 px every 3 px from the plot's left edge + 1, a solid
+         * one its whole width, both light gray.
          * @returns {string} SVG markup.
          */
         function drawGridLines() {
@@ -1548,6 +1562,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         e += nightTint;
         // The day line crosses the fill and its tint, behind the bars and lines.
         e += drawDayLine();
+        // The grid lines, over the fill and the night shading, under the rain bars, the metric
+        // lines and the curve (forecast_layer.c grid_lines_draw: the owner wants the rain bars
+        // over them).
+        e += drawGridLines();
         // Stripes: in their own band above the plot (top), over the night shading that
         // runs up through it — each cell that draws covers it — or in their own band
         // below the zero line (bottom) — forecast_layer.c's CHART_LAYER_STRIPE slots.
@@ -1579,8 +1597,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 e += seriesFor(LINES[li].metric, LINES[li].style, LINES[li].color);
             }
         }
-        // The grid lines, over the fill, the bars and the metric lines, under the curve.
-        e += drawGridLines();
         e += drawTempCurve();
         // On axis the watch clears the label strip after everything the plot drew
         // (forecast_layer.c draw_left_axis: the strip filled with the background down to the hour

@@ -11,11 +11,14 @@
 // 8 px, 64 px a day, 192 px, and the graph runs on into the 4th day's first step to the right
 // edge. The days start at the plot's left edge.
 //
-// THE BARS. Every rain bar and every gap alike, the bar as wide as its step allows: gap =
-// (pitch * 3 + 4) / 8, bar = pitch - gap (5 px: 3 px bars, 2 px gaps; 8 px: 5 px bars, 3 px
-// gaps). The gap is the chart's tick column and its two pads (chart.h ChartDef): half of it,
-// rounded down, each side of the bar, the odd column on the bar's left as the tick (an even gap
-// has no tick column: tick_w 0).
+// THE BARS. Every rain bar and every gap alike, each gap the 24 h graph's: a 1 px tick column
+// with a 1 px pad each side (chart.h ChartDef: tick_w 1, bar_pad 1), so every tick and every
+// midnight line stands in the middle of its gap, and the bar takes the rest: bar = pitch - 3
+// (5 px: 2 px bars; 8 px: 5 px bars). Under FORECAST_DAYS_PAD_FROM px a step (no plot of 3 or 5
+// days is that narrow) the pads go and the tick column alone is the gap, so the bar keeps a
+// pixel at least (2 px: 1 px bars; 3 px: 2 px bars) and the tick still stands in its gap's
+// middle (the owner, 7 Dec: "Ticks, gaps between bars, and bars should always be perfectly
+// equally").
 //
 // THE AXIS. Under the zero row a big tick (7 px, chart.h TICK_BIG) on the first step of each
 // new local day and a small one (5 px) on every 6th clock hour between; none on step 0, the
@@ -35,8 +38,13 @@
 #define FORECAST_DAYS_STEPS_MAX      41
 // emery: the days a graph style's hours byte can name: 255 / 24.
 #define FORECAST_DAYS_MAX            10
-// emery: the narrowest step: a 1 px bar beside a 1 px gap.
+// emery: the narrowest step: a 1 px bar beside the 1 px tick column.
 #define FORECAST_DAYS_PITCH_MIN      2
+// emery: a gap's tick column and the pad each side of it (THE BARS), the 24 h graph's.
+#define FORECAST_DAYS_TICK_W         1
+#define FORECAST_DAYS_PAD            1
+// emery: the narrowest step that keeps the pads: a 1 px bar between them.
+#define FORECAST_DAYS_PAD_FROM       (FORECAST_DAYS_TICK_W + 2 * FORECAST_DAYS_PAD + 1)
 // emery: the clock hours a small tick marks.
 #define FORECAST_DAYS_TICK_H         6
 // emery: a days graph runs up to five days past the sun-event pair (today's), so the pair
@@ -66,24 +74,33 @@ static inline int forecast_days_pitch(int days, int w) {
     return pitch < FORECAST_DAYS_PITCH_MIN ? FORECAST_DAYS_PITCH_MIN : pitch;
 }
 
-/** emery: the gap between two bars at `pitch` px a step: (pitch * 3 + 4) / 8. */
+/**
+ * emery: the pad each side of a bar at `pitch` px a step (THE BARS): FORECAST_DAYS_PAD, none
+ * under FORECAST_DAYS_PAD_FROM px.
+ */
+static inline int forecast_days_pad(int pitch) {
+    return pitch >= FORECAST_DAYS_PAD_FROM ? FORECAST_DAYS_PAD : 0;
+}
+
+/** emery: the gap between two bars at `pitch` px a step: the tick column and its two pads. */
 static inline int forecast_days_gap(int pitch) {
-    return (pitch * 3 + 4) / 8;
+    return FORECAST_DAYS_TICK_W + 2 * forecast_days_pad(pitch);
 }
 
 /**
  * emery: the days graph's grid for `n` steps of `days` days in a plot `w` px wide, as a
  * ForecastSpan (forecast_span.h; forecast_grid.c forecast_grid_def_for makes it the chart's
- * def): the pitch, the bar and its gap as THE BARS says. Its marks are the days graph's own
+ * def): the pitch, the bar and its gap as THE BARS says: the tick column at each step's x
+ * (chart.h chart_slot_tick_x, where the axis draws its ticks and day_lines_draw its midnights), a
+ * pad, the bar, a pad. Its marks are the days graph's own
  * (forecast_days_mark), so it carries no hourly cadence; by_clock keeps forecast_span_laid_out
  * off the 24 h grid's rule.
  */
 static inline ForecastSpan forecast_days_span(int days, int n, int w) {
     const int pitch = forecast_days_pitch(days, w);
-    const int gap = forecast_days_gap(pitch);
-    const int pad = gap / 2;
-    return (ForecastSpan){ (int8_t)n, (int8_t)pad, (int8_t)(pitch - gap), 0, 0, 1,
-                           (int8_t)(gap - 2 * pad) };
+    return (ForecastSpan){ (int8_t)n, (int8_t)forecast_days_pad(pitch),
+                           (int8_t)(pitch - forecast_days_gap(pitch)), 0, 0, 1,
+                           FORECAST_DAYS_TICK_W };
 }
 
 /** emery: the px of one day at `pitch` px a step. */

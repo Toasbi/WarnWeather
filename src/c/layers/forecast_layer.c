@@ -661,35 +661,31 @@ static __attribute__((noinline)) int draw_axis_numbers(GContext *ctx, const Fore
 }
 
 // emery: the grid lines of the graph on screen (temp_grid.h), into lines[]: on the curve's
-// scale (the fit fit_temp_axis left in ds, and the band the phone sent the bytes on: the air's
-// bytes over every hour sent are TEMP_MIN and TEMP_MAX, or, with the high and low naming the
-// scale, bytes 0 and 250 are), over the curve's range (the low and the high its labels print,
-// s_label_vals), in the plot's content rows from `top` (under a top stripe band) to its zero
-// row `zero_y`, their numbers placed unless Grid line values is Off. How
-// many: none without a record that turns them on, or without a scale (a flat band).
+// scale (the fit fit_temp_axis left in ds, and the band it took, ds->grid: THE SCALE), over the
+// range ds->grid names (the low and the high the labels print, s_label_vals, as THE TWO LINES
+// widened them), in the plot's content rows from `top` (under a top stripe band) to its zero
+// row `zero_y`, their numbers placed unless Grid line values is Off. How many: none without a
+// record that turns them on, or without a scale (fit_temp_axis left ds->grid.ok 0).
 // noinline: fit_temp_axis' reason.
 static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempGridLine *lines,
-                                                 bool scale_nums, int top, int zero_y) {
-    // No grid lines over a days graph's empty frame (no series yet).
-    if (!grid_on() || !ds->series[SERIES_FIRST].present) { return 0; }
-    const TempAxisRange band = scale_nums ? (TempAxisRange){ 0, FORECAST_TREND_FULL_SCALE }
-                                          : ds->air;
+                                                 int top, int zero_y) {
+    const TempGridFit *const g = &ds->grid;
     const bool celsius = config_get()->celsius;
     TempGridScale s;
-    if (!temp_grid_scale(zero_y, ds->fit.off, ds->fit.d, ds->fit.span, band.lo, band.hi,
-                         forecast_temp_min(), forecast_temp_max(), celsius, &s)) {
+    if (!g->ok || !temp_grid_scale(zero_y, ds->fit.off, ds->fit.d, ds->fit.span, g->g_lo,
+                                   g->g_hi, g->t_min_f, g->t_max_f, celsius, &s)) {
         return 0;
     }
-    const TempGridSet set = temp_grid_lines(&s, top, zero_y, s_label_vals[0], s_label_vals[1],
-                                            celsius, lines);
+    const TempGridSet set = temp_grid_lines(&s, top, zero_y, g->low, g->high, celsius, lines);
     if (grid_numbers_on()) {
         temp_grid_numbers(lines, set, top, zero_y);
     }
     return set.n;
 }
 
-// emery: the grid lines, under the curve and over the fill: a dotted line 1 px every 3 px from
-// the plot's left edge x0 + 1, a solid one its whole width, to x1 (exclusive), in light gray.
+// emery: the grid lines, over the fill and under the rain bars and the curve: a dotted line 1 px
+// every 3 px from the plot's left edge x0 + 1, a solid one its whole width, to x1 (exclusive), in
+// light gray.
 static __attribute__((noinline)) void grid_lines_draw(GContext *ctx, const TempGridLine *lines,
                                                       int n, int x0, int x1) {
     graphics_context_set_stroke_color(ctx, GColorLightGray);
@@ -759,16 +755,33 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
             temp_axis_range_widen(&range, s->line.values, fit_n, s->line.floating);
         }
     }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: with grid lines on, the fit THE TWO LINES widen (temp_grid.h temp_grid_fit), on the
+    // grid lines' band (THE SCALE): the air's bytes over every hour sent, read before they turn
+    // into rows below, are TEMP_MIN and TEMP_MAX, or, with the high and low naming the scale,
+    // bytes 0 and 250 are. The fit and the lines' band and range stay in ds for grid_build. No
+    // grid lines over a days graph's empty frame (no series yet).
+    const TempMargin margins = temp_axis_margins(first->line.inset_y, plot_h, anchors);
+    TempAxisFit fit;
+    ds->grid.ok = 0;
+    if (grid_on() && first->present) {
+        TempAxisRange air = TEMP_AXIS_RANGE_NONE;
+        temp_axis_range_widen(&air, first->line.values, ds->sent_entries, false);
+        const bool scale_nums = (forecast_axis_opts() & GRAPH_OPT_SCALE_NUMS) != 0;
+        fit = temp_grid_fit(range, margins, plot_h, FORECAST_TREND_FULL_SCALE,
+                            scale_nums ? 0 : air.lo,
+                            scale_nums ? FORECAST_TREND_FULL_SCALE : air.hi,
+                            forecast_temp_min(), forecast_temp_max(), s_label_vals[0],
+                            s_label_vals[1], config_get()->celsius, &ds->grid);
+    } else {
+        fit = temp_axis_fit_range(range, margins, plot_h, FORECAST_TREND_FULL_SCALE);
+    }
+    ds->fit = fit;
+#else
     const TempAxisFit fit = temp_axis_fit_range(range,
                                                 temp_axis_margins(first->line.inset_y, plot_h,
                                                                   anchors),
                                                 plot_h, FORECAST_TREND_FULL_SCALE);
-#if defined(PBL_PLATFORM_EMERY)
-    // emery: the grid lines' scale (temp_grid.h THE SCALE): the fit, and the air's bytes over
-    // every hour sent, read before they turn into rows below.
-    ds->fit = fit;
-    ds->air = (TempAxisRange)TEMP_AXIS_RANGE_NONE;
-    temp_axis_range_widen(&ds->air, first->line.values, ds->sent_entries, false);
 #endif
     for (Series *s = first; s < end; ++s) {
         if (s == first || (s->present && s->line.inset_y)) {
@@ -1089,7 +1102,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     fit_temp_axis(ds, temp_rows, edges.anchors);
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the grid lines on the curve's scale, in the plot's content rows (temp_grid.h).
-    const int grid_n = grid_build(ds, paint->grid_lines, scale_nums, top_band, plot_axis_y);
+    const int grid_n = grid_build(ds, paint->grid_lines, top_band, plot_axis_y);
     // The plot's right end on screen: its last column, or the screen's edge before it.
     const int grid_x1 = (outer.origin.x + outer.size.w < bounds.size.w)
                         ? outer.origin.x + outer.size.w : bounds.size.w;
@@ -1174,6 +1187,14 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         chart_layer(&cr, l);
         day_lines_draw(&cr, ds);
     }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines, over the fill and the night shading, under the rain bars, the
+    // metric lines and the curve (the owner, 7 Dec: "I want rain bars drawn over the grid lines,
+    // not behind it").
+    if (grid_n) {
+        grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
+    }
+#endif
     if (bars_on) {
         // "Bars from: Top" rides the bar palette (palette.h palette_from_top); the
         // scaled copy's stop 0 is negative too, and the renderer clamps it.
@@ -1213,12 +1234,6 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
                          LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
     }
 
-#if defined(PBL_PLATFORM_EMERY)
-    // emery: the grid lines, over the fill, the bars and the metric lines, under the curve.
-    if (grid_n) {
-        grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
-    }
-#endif
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a days graph's steps before now: the curve up to the step that holds now, in the
     // past colour and a size thinner (the approved days graph, ADR 0014), under the rest.
