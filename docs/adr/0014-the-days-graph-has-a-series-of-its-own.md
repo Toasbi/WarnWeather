@@ -108,8 +108,10 @@ graph, and only when its bytes change; an empty tuple clears it.
   a day, 192 px. The days start at the plot's left edge, and the graph runs on to the right edge
   into the next day, as the 24 h graph runs past its last hour. The rule lives in a pure header
   beside `forecast_span.h`, host-tested, with a JS mirror for the preview.
-- Each rain bar is as wide as its step allows and every gap alike: 3 px with 2 between at 5 px,
-  5 px with 3 between at 8 px.
+- Every gap is the 24 h graph's: a 1 px tick column with a 1 px pad each side, so each tick and
+  each midnight line stands in the middle of its gap, and the bar takes the rest: 2 px at 5 px a
+  step, 5 px at 8 px (the owner, 7 Dec, on 3 px bars with 2 between, whose ticks stood at one
+  side of the gap: "Ticks, gaps between bars, and bars should always be perfectly equally").
 - Under the zero row: a 7 px tick at each midnight and a 5 px tick every 6 hours. Under them, each
   whole day's weekday, Gothic 18, centered in its day, where an hourly graph has its hours.
 - The nights are hatched and each midnight gets a line, as on the hourly graph. Each night repeats

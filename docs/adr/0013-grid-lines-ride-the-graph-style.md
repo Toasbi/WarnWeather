@@ -61,6 +61,11 @@ like `scripts/check-forecast-span-lockstep.js`.
 - Steps: dotted lines every 5 °C or 10 °F; solid lines at 0 and every 20 °C or 40 °F, below 0
   too. Where lines would stand under 8 px apart, the step doubles (5, 10, 20 °C; 10, 20, 40 °F),
   at every graph height. 32 °F gets no line of its own.
+- Which lines: those between the low and the high the graph names, and every solid line (0, and
+  every 20 °C or 40 °F) whose row lies in the plot, past the high or the low too (the owner,
+  7 Dec, on a 5-day graph whose low rounded to 1 °C: "the 0 degree line is not showing.. Would
+  be nice if at least that is showing"). Only on the plot's rows from its top + 2 to its zero
+  row - 3.
 - The lines follow the curve's temperature scale (`fit_temp_axis`) and stand under the curve and
   over the fill. A dotted line is 1 px every 3 px; a solid one runs whole. Both in light gray in
   this version; a Graph colors entry can come later.
