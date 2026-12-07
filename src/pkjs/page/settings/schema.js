@@ -34,6 +34,8 @@ var KEY_SOURCES = require('../weather/keys/key-sources.js');
 // The custom layout's storage (the per-view keys the screens are written to, in a
 // sheetOnly section, and the modes worked out from them) lives in its own module.
 var customLayout = require('../layout/custom-layout-schema.js');
+// Daily summary's keys and days (layout/domain/daily-summary.js, ADR 0015): its card's rows.
+var DAILY_SUMMARY = require('../../layout/domain/daily-summary.js');
 // The gates and copy links the schema's modules share (page/settings/schema-gates.js): the
 // named capability and setting gates, the one-pass gateAll, the link that brings a tab to
 // the front and the link row a reset rides.
@@ -54,6 +56,7 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 var LINE_STYLES_WHEN = gates.LINE_STYLES_WHEN;
 var EMERY_WHEN = gates.EMERY_WHEN;
 var GRAPH_STYLES_WHEN = gates.GRAPH_STYLES_WHEN;
+var DAILY_SUMMARY_WHEN = gates.DAILY_SUMMARY_WHEN;
 var gateAll = gates.gateAll;
 var alsoWhen = gates.alsoWhen;
 var bothWhen = gates.bothWhen;
@@ -2228,6 +2231,30 @@ module.exports = {
                 excludeColors: ['#000000'],
                 more: true,
                 showWhen: {all: [{key: 'holidaysEnabled', eq: true}, {key: 'theme', eq: 'light'}]}
+            }]
+        }, {
+            // Daily summary (Pebble Time 2, ADR 0015): a piece of the screen with each day's
+            // weekday, weather icon, and high and low. Its card sets the days and Weather icons,
+            // which stand together with no divider (the owner's, round 51: "join these two");
+            // each screen sets where it stands in its editor (layout/domain/daily-summary.js).
+            // CLAY_DAILY_SUMMARY carries both to a known emery (clay-payload.js).
+            id: 'dailySummary',
+            title: 'Daily summary',
+            intro: 'Shows each day\'s weather and its high and low. To place it on a screen, tap the '
+                + 'screen on the Screens card.',
+            showWhen: DAILY_SUMMARY_WHEN,
+            items: [{
+                type: 'segmented',
+                messageKey: DAILY_SUMMARY.KEYS.days,
+                label: 'Days',
+                defaultValue: String(DAILY_SUMMARY.DEFAULT_DAYS),
+                options: DAILY_SUMMARY.DAYS.map(function (d) { return [d + ' days', String(d)]; })
+            }, {
+                type: 'toggle',
+                messageKey: DAILY_SUMMARY.KEYS.icons,
+                label: 'Weather icons',
+                defaultValue: true,
+                joinPrevious: true
             }]
         }]
     }, {

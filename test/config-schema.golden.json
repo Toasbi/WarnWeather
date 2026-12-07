@@ -3542,6 +3542,39 @@
                 }
               }
             ]
+          },
+          {
+            "id": "dailySummary",
+            "title": "Daily summary",
+            "intro": "Shows each day's weather and its high and low. To place it on a screen, tap the screen on the Screens card.",
+            "showWhen": {
+              "env": "graphStyles"
+            },
+            "items": [
+              {
+                "type": "segmented",
+                "messageKey": "dailySummaryDays",
+                "label": "Days",
+                "defaultValue": "5",
+                "options": [
+                  [
+                    "3 days",
+                    "3"
+                  ],
+                  [
+                    "5 days",
+                    "5"
+                  ]
+                ]
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailySummaryIcons",
+                "label": "Weather icons",
+                "defaultValue": true,
+                "joinPrevious": true
+              }
+            ]
           }
         ]
       },
