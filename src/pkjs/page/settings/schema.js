@@ -1495,8 +1495,9 @@ function graphDialog() {
         defaultValue: 'rain',
         hintByValue: {rain: 'Adds bars that show how much rain falls in each hour.'},
         // With the bars on, the scale note (colour) or the B&W legend joins the
-        // hint (blocks.js colorNoteHint).
-        hintFrom: {resolver: 'colorNoteHint', args: {colorNote: SCALE_NOTE, bwNote: BW_LEGEND}},
+        // hint (blocks.js colorNoteHint). A days graph's bars are 3-hour sums (ADR 0014).
+        hintFrom: {resolver: 'colorNoteHint', args: {colorNote: SCALE_NOTE, bwNote: BW_LEGEND,
+            daysHint: 'Adds bars that show how much rain falls in each 3-hour period.'}},
         // Open-Meteo's weather model may bring no precipitation amount: then the bars stay empty
         // until a source of it is picked (weather-sources-page.js weatherAmountBarsTail).
         hintTailFrom: {resolver: 'weatherAmountBarsTail', args: {link: DATA_SOURCES_LINK}},

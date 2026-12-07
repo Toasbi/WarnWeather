@@ -338,6 +338,24 @@ test('colorNoteHint adds the note for how the page draws to the row\'s hint', ()
   assert.equal(hint({ theme: 'dark' }, { color: true }, { colorNote: 'In color.' }), null, 'a value with no hint');
 });
 
+test('colorNoteHint: on a days graph a row\'s days hint stands in for its own (the Rain bars\' 3-hour sums)', () => {
+  const hint = PConf.hintResolvers.get('colorNoteHint');
+  const schema = require('../../../src/pkjs/page/settings/schema.js');
+  let bars = null;
+  require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+  JSON.stringify(schema, (k, v) => { if (v && v.messageKey === 'barSource') { bars = v; } return v; });
+  const args = Object.assign({ staticHint: bars.hintByValue.rain }, bars.hintFrom.args);
+  const emery = require('../../../src/pkjs/config-ui/lib/platform.js').computeEnv({ platform: 'emery' });
+  assert.match(hint({ theme: 'dark', forecastHours: '48' }, emery, args), /^Adds bars that show how much rain falls in each hour\. /);
+  ['72', '120'].forEach((h) => assert.match(hint({ theme: 'dark', forecastHours: h }, emery, args),
+    /^Adds bars that show how much rain falls in each 3-hour period\. /, h));
+  // Off emery a stored 120 is no days graph.
+  const basalt = require('../../../src/pkjs/config-ui/lib/platform.js').computeEnv({ platform: 'basalt' });
+  assert.match(hint({ theme: 'dark', forecastHours: '120' }, basalt, args), /in each hour\. /);
+  // Bars off: no hint, days or not.
+  assert.equal(hint({ theme: 'dark', forecastHours: '120' }, emery, Object.assign({}, bars.hintFrom.args)), null);
+});
+
 test('lineSummary names a line\'s metric by the one metric table, its style by its picker', () => {
   const summary = PConf.hintResolvers.get('lineSummary');
   const metrics = require('../../../src/pkjs/page/forecast-graphs/forecast-metrics.js');
