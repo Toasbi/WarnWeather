@@ -35,7 +35,6 @@ var KEY_SOURCES = require('../weather/keys/key-sources.js');
 // sheetOnly section, and the modes worked out from them) lives in its own module.
 var customLayout = require('../layout/custom-layout-schema.js');
 // Daily summary's keys (layout/domain/daily-summary.js, ADR 0015): its card's row.
-var DAILY_SUMMARY = require('../../layout/domain/daily-summary.js');
 // The gates and copy links the schema's modules share (page/settings/schema-gates.js): the
 // named capability and setting gates, the one-pass gateAll, the link that brings a tab to
 // the front and the link row a reset rides.
@@ -1904,6 +1903,8 @@ module.exports = {
         },
         // Custom-layout storage (sheetOnly per-view keys) — custom-layout-schema.js.
         customLayout.storageSection,
+        // Daily summary's editor (Pebble Time 2), over the screen editor — custom-layout-schema.js.
+        Object.assign({showWhen: DAILY_SUMMARY_WHEN}, customLayout.dailySection),
         {
             // The theme and everything that changes after dark, in one card. ONE Night hours
             // row drives all three night features (their hours are written together); under
@@ -2232,23 +2233,6 @@ module.exports = {
                 excludeColors: ['#000000'],
                 more: true,
                 showWhen: {all: [{key: 'holidaysEnabled', eq: true}, {key: 'theme', eq: 'light'}]}
-            }]
-        }, {
-            // Daily summary (Pebble Time 2, ADR 0015): a band of the screen with each day's
-            // weekday, weather icon, and high and low. Its card sets Weather icons for every
-            // screen; each screen places it and picks its days in its editor
-            // (layout/domain/daily-summary.js). CLAY_DAILY_SUMMARY carries them to a known emery
-            // (clay-payload.js).
-            id: 'dailySummary',
-            title: 'Daily summary',
-            intro: 'Shows each day\'s weather and its high and low. To add it to a screen and select '
-                + 'its days, tap the screen on the Screens card.',
-            showWhen: DAILY_SUMMARY_WHEN,
-            items: [{
-                type: 'toggle',
-                messageKey: DAILY_SUMMARY.KEYS.icons,
-                label: 'Weather icons',
-                defaultValue: true
             }]
         }]
     }, {

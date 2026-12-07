@@ -1,14 +1,18 @@
 // src/pkjs/layout/domain/daily-summary.js — ES5. Daily summary's settings (Pebble Time 2,
 // docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md): a band of the screen that shows each
-// day's weekday, weather icon, and high and low. Each screen places it among its rows and picks its
-// days in its editor (beside the other per-screen keys: view-cycle.js buildCustomCycle); its own
-// card on the Watchface tab sets Weather icons for every screen:
+// day's weekday, weather icon, and high and low. Each screen places it among its rows in its
+// editor, and sets its days, Weather icons and Weekdays in Daily summary's own editor (beside the
+// other per-screen keys: view-cycle.js buildCustomCycle):
 //
-//   viewDaily<i>       'none' | '0' to '5'   how many of the screen's rows, the Watch bar aside,
-//                                            stand above it; 'none' when absent ('clock', 'over'
-//                                            and 'under', the first dev builds' places, still read)
-//   viewDailyDays<i>   '3' | '5'             its days, 5 when absent or unknown
-//   dailySummaryIcons  boolean               Weather icons, on unless stored false
+//   viewDaily<i>          'none' | '0' to '5'   how many of the screen's rows, the Watch bar aside,
+//                                               stand above it; 'none' when absent ('clock', 'over'
+//                                               and 'under', the first dev builds' places, still
+//                                               read)
+//   viewDailyDays<i>      '3' | '5'             its days, 5 when absent or unknown
+//   viewDailyIcons<i>     boolean               its Weather icons, on unless stored false; while
+//                                               absent, the first builds' dailySummaryIcons (one
+//                                               for every screen) as it was stored
+//   viewDailyWeekdays<i>  boolean               its Weekdays, on unless stored false
 //
 // THE PLACES AS DRAWN (places): the places the view cycle compiles (view-cycle.js
 // buildCustomCycle, which reads the keys through its DAILY_KEYS): only on a known emery
@@ -27,12 +31,24 @@
     var WIRE = VC.DAILY_WIRE;
 
     /**
-     * Whether Daily summary draws the weather icons: on unless stored false.
+     * Whether a screen's Daily summary draws the weather icons (view-cycle.js dailyIconsOf): on
+     * unless stored false, the first builds' setting for every screen while the screen has none.
      * @param {?Object} S Settings.
+     * @param {number} i The screen, 0 to 2.
      * @returns {boolean}
      */
-    function icons(S) {
-        return !(S && S[KEYS.icons] === false);
+    function icons(S, i) {
+        return VC.dailyIconsOf(S, i);
+    }
+
+    /**
+     * Whether a screen's Daily summary draws the weekdays: on unless stored false.
+     * @param {?Object} S Settings.
+     * @param {number} i The screen, 0 to 2.
+     * @returns {boolean}
+     */
+    function weekdays(S, i) {
+        return !(S && S[KEYS.weekdays + i] === false);
     }
 
     /**
@@ -84,8 +100,9 @@
 
     /**
      * CLAY_DAILY_SUMMARY, the Clay message's word for a known emery (clay-payload.js; daily_summary.h
-     * THE SETTING): each screen's 4 bits at 4i, its place and its 3 days, and Weather icons in bit
-     * 12; 0 while no screen shows Daily summary.
+     * THE SETTING): each screen's 4 bits at 4i, its place and its 3 days, and for a screen that
+     * shows Daily summary bit 13 + i with its Weather icons off and bit 16 + i with its Weekdays
+     * off; 0 while no screen shows it.
      * @param {?Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {number}
@@ -95,10 +112,13 @@
         views(S, env).forEach(function (v, i) {
             var p = VC.dailyPlace(v);
             if (!p) { return; }
-            var three = (VC.dailyLook(v) & VC.DAILY_LOOK_DAYS) === 3;
+            var look = VC.dailyLook(v);
+            var three = (look & VC.DAILY_LOOK_DAYS) === 3;
             word |= (p | (three ? WIRE.THREE_DAYS : 0)) << (WIRE.BITS * i);
+            if (!(look & VC.DAILY_LOOK_ICONS)) { word |= WIRE.ICONS_OFF << i; }
+            if (look & VC.DAILY_LOOK_NO_WD) { word |= WIRE.WD_OFF << i; }
         });
-        return word && icons(S) ? word | WIRE.ICONS : word;
+        return word;
     }
 
     var api = {
@@ -110,7 +130,8 @@
         days: days,
         icons: icons,
         places: places,
-        shown: shown
+        shown: shown,
+        weekdays: weekdays
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.DailySummary = api; }

@@ -96,6 +96,8 @@ test('the render signature moves with the days graph and Daily summary, not with
     sig(Object.assign({}, SCREEN, { viewDaily0: '2' })));
   assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: '2', dailySummaryIcons: false })),
     sig(Object.assign({}, SCREEN, { viewDaily0: '2' })), 'the icons are Clay-only');
+  assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: '2', viewDailyIcons0: false, viewDailyWeekdays0: false })),
+    sig(Object.assign({}, SCREEN, { viewDaily0: '2' })), 'a screen\'s own icons and weekdays too');
   assert.equal(sig(Object.assign({}, SCREEN, { viewDaily0: '2' })),
     sig(Object.assign({}, SCREEN, { viewDaily0: '0' })), 'so is the place');
   assert.equal(renderSignature(Object.assign({}, SCREEN, { viewDaily0: '2' }), { platform: 'basalt' }),

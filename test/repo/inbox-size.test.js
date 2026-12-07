@@ -652,8 +652,9 @@ test('Clay settings message keeps its recorded size (and headroom)', () => {
 // records of 7 B header + 42 B (HEAVIEST_STYLES). Beside them bars 4 to 6's On demand cells
 // (CLAY_OD_EXTRA_UINT8: 7 B header + 11 B, one per item), sent on every known emery. The grid
 // byte (ADR 0013) grew each record by 1 B: 683 B -> 686 B. CLAY_DAILY_SUMMARY (ADR 0015: 7 B
-// header + 4 B int), sent on every known emery: 686 B -> 697 B. A lone first style with grid
-// lines sends one record (49 B) where it sent an empty tuple (7 B): lighter than three.
+// header + 4 B int), sent on every known emery: 686 B -> 697 B. Each screen's Weather icons and
+// Weekdays ride bits 13 to 18 of the same int: 0 B more. A lone first style with grid lines sends
+// one record (49 B) where it sent an empty tuple (7 B): lighter than three.
 test('the graph styles\' records ride emery\'s Clay bundle, at most 697 B of its 1536 B', () => {
   const inbox = readInboxSize('emery');
   const plain = buildHeaviestClayMessage({ platform: 'emery' });

@@ -10,7 +10,8 @@
 // name kept), and its rows top to bottom, each by its name, dragged by its ≡ or moved with the
 // arrow keys, the calendar's rows and a graph's size as a dropdown that opens its picker, a
 // status bar's Edit opening the bar's dialog over the editor, the forecast graph's Edit its
-// graph's; then the Add chips,
+// graph's, Daily summary's Edit its own (its days, Weather icons and Weekdays over its screen's
+// picture); then the Add chips,
 // one per thing the screen can take: each of your status bars, New status bar, and with
 // several graphs each graph, or, once the screen has its forecast graph, Switch graph's chip
 // per other graph, which puts that one in its place; and Delete screen under the card), the
@@ -73,9 +74,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var NAMES = M.NAMES;
     // The per-view keys a screen owns (custom-layout-schema.js customViewItems): a moved, deleted
     // or restored screen takes all of them along, its graph style (viewStyle), Daily summary's
-    // place and days (viewDaily, viewDailyDays) and name too.
+    // place, days, Weather icons and Weekdays (viewDaily, viewDailyDays, viewDailyIcons,
+    // viewDailyWeekdays) and name too.
     var VIEW_STEMS = ['Top', 'Body', 'Upper', 'Lower', 'Order', 'TopSize', 'BodySize', 'Align', 'ClockOff', 'StripOff',
-        'Style', 'Daily', 'DailyDays', 'Name'];
+        'Style', 'Daily', 'DailyDays', 'DailyIcons', 'DailyWeekdays', 'Name'];
     var TOO_TALL = 'Too tall for the watch. Remove a row or make a graph smaller.';
     var NOTHING_YET = 'Nothing on this screen yet, so the watch skips it.';
     var RADAR_OFF = 'The rain radar is off.';
@@ -101,6 +103,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // The editor's Rows and Size picker (custom-layout-schema.js: a page-only select), for the row
     // in ED.sizeRow: the calendar's rows, a graph's size; why it greys one out.
     var SCREEN_SIZE = 'screenRowSize';
+    // Daily summary's editor (custom-layout-schema.js dailySection: a dialog over the screen
+    // editor, its screen's picture pinned on top) and its page-only rows: the days, Weather icons
+    // and Weekdays of the screen in ED.i, which its Edit sets before it opens (openDaily).
+    var DAILY_SHEET = 'dailySummaryEdit';
+    var DAILY_ED = { days: 'dailyEditDays', icons: 'dailyEditIcons', wd: 'dailyEditWeekdays' };
+    // Its Add chip on a screen with the Calendar, where it fits only without it (the owner's pick,
+    // 2026-12-07): what a tap does, under the chips.
+    var DAILY_FOR_CAL = 'Adding Daily summary removes the Calendar to make room.';
     var FC_TOO_SMALL = 'Too small for the high and low temperatures';
     var NO_ROOM = 'Too tall for the watch';
     var FILL = 'All the room the other rows leave';
@@ -938,6 +948,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // A bar's dialog's picture: the bar, large, where it shows under it.
         + '.bl-pin{display:grid;gap:8px}'
         + '.bl-pin .ui-d{text-align:center}'
+        // Daily summary's editor's picture: its screen a CSS pixel for each of the watch's (the
+        // picture's 12 px bezel aside), why it is too tall under it.
+        + '.ds-pin{display:grid;justify-items:center;gap:10px}'
+        + '.ds-pin .se-pic-card{width:224px;max-width:100%}'
+        + '.ds-pin .ui-note{justify-self:stretch}'
         // The editor: a full-screen view (the wizard's pattern) under a dialog's header.
         + '#screenEditor{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;display:flex;flex-direction:column;'
         + 'max-width:460px;margin:0 auto;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif}'
@@ -1211,14 +1226,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         pick: null, graph: null, drawn: false, frame: null, items: null, roll: { timer: null, raf: 0 }, into: -1 };
 
     /**
-     * A size as its dropdown and its picker read it: "2 rows", "Fill", "5 days".
-     * @param {string} v The calendar's rows, a graph's size ('2' | '3' | '4' | 'fill') or Daily
-     *     summary's days ('3' | '5').
-     * @param {Object} b The row's block.
+     * A size as its dropdown and its picker read it: "2 rows", "Fill".
+     * @param {string} v The calendar's rows or a graph's size ('2' | '3' | '4' | 'fill').
      * @returns {string}
      */
-    function sizeLabel(v, b) {
-        if (b && b.k === 'daily') { return v + ' days'; }
+    function sizeLabel(v) {
         return v === 'fill' ? 'Fill' : v + ' rows';
     }
 
@@ -1247,14 +1259,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The option a row's Rows, Size or Days picker sets: the calendar's rows, a graph's size,
-     * Daily summary's days.
+     * The option a row's Rows or Size picker sets: the calendar's rows, a graph's size. Daily
+     * summary's days are its editor's (openDaily).
      * @param {Object} b A block.
      * @returns {?{key: string, values: Array<string>, cap: string}} null for a row without one
      */
     function sizeOf(b) {
         if (b.k === 'cal') { return { key: 'rows', values: M.CAL_ROWS, cap: 'Rows' }; }
-        if (b.k === 'daily') { return { key: 'days', values: M.DAILY_DAYS, cap: 'Days' }; }
         return M.isGraph(b) ? { key: 'size', values: M.GRAPH_SIZES, cap: 'Size' } : null;
     }
 
@@ -1271,10 +1282,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The Rows, Size and Days picker's options (options resolver 'screenRowSizeOptions'): the
-     * calendar's 2 or 3 rows, a graph's 2, 3 or 4 rows or Fill, Daily summary's 5 or 3 days. A
-     * size the watch has no room for is greyed out, and so are the forecast graph's 2 rows (its
-     * high and low would overlap: screens.js), each saying why.
+     * The Rows and Size picker's options (options resolver 'screenRowSizeOptions'): the
+     * calendar's 2 or 3 rows, a graph's 2, 3 or 4 rows or Fill. A size the watch has no room for
+     * is greyed out, and so are the forecast graph's 2 rows (its high and low would overlap:
+     * screens.js), each saying why.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {Array} [label, value, meta]
@@ -1286,7 +1297,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             var why = v === r.b[r.opt.key] ? ''
                 : r.b.k === 'fc' && v === '2' ? FC_TOO_SMALL
                 : !fitsWatch(M.setOption(r.list, r.j, r.opt.key, v), ED.i, env) ? NO_ROOM : '';
-            return [sizeLabel(v, r.b), v, why ? { desc: why, disabled: true }
+            return [sizeLabel(v), v, why ? { desc: why, disabled: true }
                 : v === 'fill' ? { desc: FILL } : {}];
         });
     }
@@ -1321,6 +1332,139 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         writeScreen(S, ED.i, M.setOption(r.list, r.j, r.opt.key, v), env);
     }
 
+    // ── Daily summary's editor (the owner's ask, 2026-12-07) ────────────────
+    //
+    // Its Edit opens a dialog over the screen editor (custom-layout-schema.js dailySection): the
+    // screen's picture pinned on top, live, then the screen's Days (5 or 3), Weather icons and
+    // Weekdays, page-only rows that land on the screen's Daily summary row (screens.js setOption)
+    // as each changes, so the picture, the editor and Save see them at once. What the watch has no
+    // room for is greyed out, as in the Rows and Size picker: 5 days, Weather icons or Weekdays
+    // turned on where they would make the screen too tall, each saying why. What makes Daily
+    // summary shorter never is: it is how to make room. Its × puts back what it changed (the
+    // dialog's own snapshot).
+
+    /**
+     * Open Daily summary's editor for the screen in ED.i: its page-only rows set from the row
+     * first, then the dialog over the editor, its kicker the screen's name.
+     * @param {Object} S Settings.
+     * @param {Object} b The screen's Daily summary block.
+     * @returns {void}
+     */
+    function openDaily(S, b) {
+        if (!UI.ctx || !UI.ctx.openDialog) { return; }
+        S[DAILY_ED.days] = b.days === '3' ? '3' : '5';
+        S[DAILY_ED.icons] = b.icons !== false;
+        S[DAILY_ED.wd] = b.wd !== false;
+        UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, overlay: true });
+    }
+
+    /**
+     * The screen in ED.i and its Daily summary row.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {?{list: Array<Object>, j: number, b: Object}} null without one
+     */
+    function dailyRow(S, env) {
+        var list = M.screensOf(S || {}, env)[ED.i] || [], j = M.idxOf(list, 'daily');
+        return j >= 0 ? { list: list, j: j, b: list[j] } : null;
+    }
+
+    /**
+     * Whether the watch has room for the screen's Daily summary row's option: it changes
+     * nothing, makes Daily summary shorter (3 days, Weather icons or Weekdays off: how to make
+     * room, so never refused), or leaves the screen fitting the watch.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {string} key 'days' | 'icons' | 'wd'
+     * @param {(string|boolean)} value Its new value.
+     * @returns {boolean} false with no row
+     */
+    function dailyRoom(S, env, key, value) {
+        var r = dailyRow(S, env);
+        if (!r) { return false; }
+        var shorter = key === 'days' ? value === '3' : value === false;
+        return r.b[key] === value || shorter || fitsWatch(M.setOption(r.list, r.j, key, value), ED.i, env);
+    }
+
+    /**
+     * The Days row's options (options resolver 'dailyDaysOptions'): 5 days and 3 days, a count the
+     * watch has no room for greyed out, saying why.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {Array} [label, value, meta]
+     */
+    function dailyDaysOptions(S, env) {
+        return M.DAILY_DAYS.map(function (v) {
+            var label = v + ' days';
+            return dailyRoom(S, env, 'days', v) ? [label, v, {}] : [label, v, { desc: NO_ROOM, disabled: true }];
+        });
+    }
+
+    /**
+     * A row turned on that the watch has no room for (when resolver 'dailyNoRoom', args.key 'icons'
+     * or 'wd'): the toggle is greyed out while it is off.
+     * @param {Object} S Settings (the dialog's evaluation context).
+     * @param {?Object} env Platform env.
+     * @param {{key: string}} args The row's option.
+     * @returns {boolean}
+     */
+    function dailyNoRoom(S, env, args) {
+        var r = dailyRow(S, env);
+        return Boolean(r) && r.b[args.key] === false && !dailyRoom(S, env, args.key, true);
+    }
+
+    /**
+     * Why a row is greyed out (hint resolver 'dailyNoRoomHint'): "Too tall for the watch" while
+     * dailyNoRoom holds, else none.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {{key: string}} args The row's option.
+     * @returns {(string|undefined)}
+     */
+    function dailyNoRoomHint(S, env, args) {
+        return dailyNoRoom(S, env, args) ? esc(NO_ROOM) : undefined;
+    }
+
+    /**
+     * A change in Daily summary's editor (onChange 'dailyPicked', args.key 'days', 'icons' or 'wd'):
+     * the screen's row takes it, unless the watch has no room for it (its row then reads the row's
+     * own value again).
+     * @param {Object} S Settings.
+     * @param {*} oldValue The value before.
+     * @param {(string|boolean)} value The value picked.
+     * @param {?Object} env Platform env.
+     * @param {string} key The page-only row's key.
+     * @param {{key: string}} args The row's option.
+     * @returns {void}
+     */
+    function dailyPicked(S, oldValue, value, env, key, args) {
+        var r = dailyRow(S, env), opt = args && args.key;
+        if (!r || !opt) { return; }
+        var v = opt === 'days' ? (String(value) === '3' ? '3' : '5') : Boolean(value);
+        if (!dailyRoom(S, env, opt, v)) { S[key] = r.b[opt]; return; }
+        if (r.b[opt] !== v) { writeScreen(S, ED.i, M.setOption(r.list, r.j, opt, v), env); }
+    }
+
+    /**
+     * Daily summary's editor's picture (block 'dailyPicture', pinned above it): the screen in
+     * ED.i as the watch draws it, at the watch's own size, and under it why it is too tall, as the
+     * screen editor says it.
+     * @param {Object} S Live settings.
+     * @param {?Object} env Platform env.
+     * @param {?Object} userData Page userData (the palette).
+     * @param {{sheet: string}} [opts] The dialog it is pinned above.
+     * @returns {string} HTML ('' outside Daily summary's editor)
+     */
+    function dailyDialogPicture(S, env, userData, opts) {
+        if (!opts || opts.sheet !== DAILY_SHEET) { return ''; }
+        var St = S || {}, cycle = VC.screensCycle(St, env), list = M.screensOf(St, env, cycle)[ED.i] || [];
+        ensureStyle();
+        return '<div class="ds-pin"><span class="se-pic-card" role="img" aria-label="'
+            + esc(M.nameOf(St, ED.i) + ': ' + contents(list, St)) + '">'
+            + screenPicture(St, ED.i, env, userData, 'ds' + ED.i + '-', cycle).svg + '</span>'
+            + (fitsWatch(list, ED.i, env) ? '' : kit.note(TOO_TALL)) + '</div>';
+    }
+
     /**
      * Whether the screens pick among several graphs (graph styles, Pebble Time 2): then the
      * forecast graph comes in by a chip per graph (graphOffers), switches by one (switchOffers)
@@ -1353,10 +1497,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * or a graph's size as a dropdown that opens its picker, a status bar's Edit (the Watch
      * bar's too), which opens the bar's dialog over the editor (the owner's pick, 2026-11-10),
      * the forecast graph's Edit after its size, which opens the graph's dialog over the editor
-     * (the owner's ask, 2026-11-10; a template's graph is made yours first: adoptHere), and its
-     * ✕. Which bar or graph a row is was picked by its Add chip. The ≡ drags the row, and the
-     * arrow keys move it while it has the focus. The Watch bar's row does not move; the Default
-     * screen's Clock has no ✕.
+     * (the owner's ask, 2026-11-10; a template's graph is made yours first: adoptHere), Daily
+     * summary's Edit, which opens its editor over the editor (the owner's ask, 2026-12-07:
+     * openDaily), and its ✕. Which bar or graph a row is was picked by its Add chip. The ≡
+     * drags the row, and the arrow keys move it while it has the focus. The Watch bar's row does
+     * not move; the Default screen's Clock has no ✕.
      * @param {Array<Object>} list The screen.
      * @param {number} j The row.
      * @param {Object} S Settings.
@@ -1367,11 +1512,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var b = list[j], fixed = !moves(b), keepClock = ED.i === 0 && b.k === 'clock';
         var name = rowName(b, S, env), size = sizeOf(b), ctl = '';
         if (size) {
-            var shown = sizeLabel(b[size.key], b);
+            var shown = sizeLabel(b[size.key]);
             ctl = kit.dropdown(shown, { 'data-se': 'size', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': size.cap + ': ' + shown });
         } else if (M.barOfBlock(b)) {
             ctl = kit.editButton('Edit', { 'data-se': 'editbar', 'data-j': j, 'aria-haspopup': 'dialog',
+                'aria-label': 'Edit ' + name });
+        } else if (M.isDaily(b)) {
+            ctl = kit.editButton('Edit', { 'data-se': 'editdaily', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': 'Edit ' + name });
         }
         var template = b.k === 'fc' && templateOf(S, env, list) >= 0;
@@ -1496,27 +1644,53 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
+     * The screen with Daily summary added (screens.js add): with 5 days, or with 3 where only 3
+     * fit; on a screen with the Calendar where neither fits beside it, without the Calendar, at the
+     * days that fit there (the owner's pick, 2026-12-07: the chip shows anyway, and a tap removes
+     * the Calendar to make room).
+     * @param {Array<Object>} list The screen.
+     * @param {number} i View slot.
+     * @param {?Object} env Platform env.
+     * @returns {?{next: Array<Object>, cal: boolean}} cal: the Calendar removed; null where it
+     *   fits neither way
+     */
+    function dailyAdded(list, i, env) {
+        var at = M.idxOf(list, 'cal'), bases = at >= 0 ? [list, M.remove(list, at)] : [list];
+        for (var t = 0; t < bases.length; t++) {
+            var next = M.add(bases[t], 'daily');
+            if (!fitsWatch(next, i, env)) { next = M.setOption(next, M.idxOf(next, 'daily'), 'days', '3'); }
+            if (fitsWatch(next, i, env)) { return { next: next, cal: t > 0 }; }
+        }
+        return null;
+    }
+
+    /**
      * What the editor's Add groups offer screen i (the owner's ask, 2026-11-09: a chip for each
      * thing, no pickers): every row the screen can take and the watch has room for (screens.js
      * addable, fitsWatch), in their order, each status bar by its name; New status bar after the
      * bars while it can make one for the screen (Pebble Time 2); with several graphs a chip per
      * graph in the forecast graph's place (graphOffers), or, while the screen has its forecast
-     * graph, a chip per graph to switch it to (switchOffers). Daily summary comes with 5 days, or
-     * with 3 where only 3 fit. The chips are drawn from it, each in its group (addGroupOf), and a
-     * tap is taken only when it matches one.
+     * graph, a chip per graph to switch it to (switchOffers). Daily summary comes as dailyAdded
+     * makes it: on a screen with the Calendar it can take the Calendar's place (cal). The chips are
+     * drawn from it, each in its group (addGroupOf), and a tap is taken only when it matches one.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {number} i View slot.
      * @param {Array<Object>} list The screen.
      * @returns {Array<{se: string, label: string, off: boolean, k: (string|undefined), g: (number|undefined),
-     *   W: (Object|undefined), next: (Array<Object>|undefined)}>} W: a graph chip's settings with it
-     *   added (graphOffers); next: the screen a row's chip makes
+     *   W: (Object|undefined), next: (Array<Object>|undefined), cal: (boolean|undefined)}>} W: a
+     *   graph chip's settings with it added (graphOffers); next: the screen a row's chip makes;
+     *   cal: Daily summary's chip removes the Calendar
      */
     function addOffers(S, env, i, list) {
         var out = [];
         M.addable(list, env, S).forEach(function (k) {
+            if (k === 'daily') {
+                var d = dailyAdded(list, i, env);
+                if (d) { out.push({ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false, next: d.next, cal: d.cal }); }
+                return;
+            }
             var next = M.add(list, k);
-            if (k === 'daily' && !fitsWatch(next, i, env)) { next = M.setOption(next, M.idxOf(next, k), 'days', '3'); }
             if (!fitsWatch(next, i, env)) { return; }
             var graphs = k === 'fc' ? graphOffers(S, env, i, list) : null;
             out = out.concat(graphs || [{ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false, next: next }]);
@@ -1530,8 +1704,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The Add groups under the rows (ADD_GROUPS), each with its caption over a chip per offer
-     * (addOffers). A greyed-out graph's chip still takes a tap, which says why (addTap): the
-     * owner's, 2026-11-09, the Graphs tab explains the limit in full.
+     * (addOffers), and under the chips what a tap does where it does more than add: Daily
+     * summary's taking the Calendar's place. A greyed-out graph's chip still takes a tap, which
+     * says why (addTap): the owner's, 2026-11-09, the Graphs tab explains the limit in full.
      * @param {Array<Object>} offers What the groups offer.
      * @returns {string} HTML ('' when they offer nothing)
      */
@@ -1544,8 +1719,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 return kit.chip(o.label, { 'data-se': o.se, 'data-k': o.k, 'data-g': o.g },
                     { icon: o.se === 'switch' ? 'swap' : 'plus', dim: o.off });
             }).join('');
+            var cal = mine.some(function (o) { return o.cal; });
             return '<div class="se-add" role="group" aria-labelledby="seAdd-' + grp.id + '"><span class="ui-cap" id="seAdd-'
-                + grp.id + '">' + esc(cap) + '</span><div class="ui-chips">' + chips + '</div></div>';
+                + grp.id + '">' + esc(cap) + '</span><div class="ui-chips">' + chips + '</div>'
+                + (cal ? '<span class="ui-d">' + esc(DAILY_FOR_CAL) + '</span>' : '') + '</div>';
         }).join('');
         return groups ? '<div class="se-adds">' + groups + '</div>' : '';
     }
@@ -2384,6 +2561,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 { kicker: M.nameOf(S, ED.i), onClose: renderEditor });
             return;
         }
+        // Daily summary's Edit: its editor over the editor, which repaints as it closes.
+        if (act === 'editdaily') {
+            if (M.isDaily(list[j])) { openDaily(S, list[j]); }
+            return;
+        }
         // A status bar's Edit: the bar's dialog over the editor, which repaints as it closes.
         if (act === 'editbar') {
             var bar = M.barOfBlock(list[j]);
@@ -2635,6 +2817,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             PConf.blocks.register('screensCard', screensCard);
             PConf.blocks.register('barsList', barsCard);
             PConf.blocks.register('barPicture', barDialogPicture);
+            PConf.blocks.register('dailyPicture', dailyDialogPicture);
         }
         if (PConf.hooks && PConf.hooks.onReady) {
             PConf.hooks.onReady(function (ctx) {
@@ -2703,6 +2886,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (PConf.onChange) {
             PConf.onChange.register('radarSourcePicked', radarSourcePicked);
             PConf.onChange.register('screenRowSizePicked', sizePicked);
+            PConf.onChange.register('dailyPicked', dailyPicked);
             PConf.onChange.register('barRenamed', barRenamed);
         }
         // Your status bars by name (screens.js barName): their dialogs' titles and their slot pickers'.
@@ -2716,12 +2900,17 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (PConf.optionsResolvers) {
             PConf.optionsResolvers.register('apliteLayouts', function () { return APLITE_LAYOUTS.slice(); });
             PConf.optionsResolvers.register('screenRowSizeOptions', sizeOptions);
+            PConf.optionsResolvers.register('dailyDaysOptions', dailyDaysOptions);
         }
-        if (PConf.hintResolvers) { PConf.hintResolvers.register('batterySaverPauseHint', batterySaverPauseHint); }
+        if (PConf.hintResolvers) {
+            PConf.hintResolvers.register('batterySaverPauseHint', batterySaverPauseHint);
+            PConf.hintResolvers.register('dailyNoRoomHint', dailyNoRoomHint);
+        }
         if (PConf.whenResolvers) {
             PConf.whenResolvers.register('manyScreens', function (S, env) {
                 return hasScreens(env) && M.screensOf(S, env).length > 1;
             });
+            PConf.whenResolvers.register('dailyNoRoom', dailyNoRoom);
         }
     }
 
@@ -2764,6 +2953,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         barRenamed: barRenamed,
         barsCard: barsCard,
         barDialogPicture: barDialogPicture,
+        dailyDialogPicture: dailyDialogPicture,
+        dailyDaysOptions: dailyDaysOptions,
+        dailyPicked: dailyPicked,
+        DAILY_SHEET: DAILY_SHEET,
+        DAILY_ED: DAILY_ED,
+        DAILY_FOR_CAL: DAILY_FOR_CAL,
         batterySaverPauseHint: batterySaverPauseHint
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

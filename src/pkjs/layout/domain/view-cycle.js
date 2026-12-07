@@ -75,18 +75,20 @@ var GRAPH_STYLE_SLOTS = 3;
 // Daily summary (Pebble Time 2, docs/adr/0015; src/c/appendix/daily_summary.h): a band of the
 // screen's stack, as the calendar is. A spec that shows it carries `daily`, the walk slot it stands
 // before plus 1 (layout.c view_spec_place_daily: STACK_ORDERS[order]'s four letters, then the body;
-// 6 is after the body), and `dailyLook`, the screen's days and Weather icons (placeDaily).
-// CLAY_DAILY_SUMMARY (daily_summary.h THE SETTING) gives each screen 4 bits: its place (0 none,
-// else 1 + how many of its bands, in the order the watch stacks them, stand above it: dailyPlace)
-// and its 3 days; bit 12 is Weather icons.
-var DAILY_WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS: 0x1000 };
+// 6 is after the body), and `dailyLook`, the screen's days, Weather icons and Weekdays
+// (placeDaily). CLAY_DAILY_SUMMARY (daily_summary.h THE SETTING) gives each screen 4 bits: its
+// place (0 none, else 1 + how many of its bands, in the order the watch stacks them, stand above
+// it: dailyPlace) and its 3 days; bit 13 + i is screen i's Weather icons off, bit 16 + i its
+// Weekdays off (bit 12, the first builds' Weather icons for every screen, is never sent).
+var DAILY_WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS_OFF: 0x2000, WD_OFF: 0x10000 };
 // How the band meets a forecast graph beside it (daily_summary.h DailyJoin, dailyJoin): right over
 // it, right under it, or neither.
 var DAILY_JOIN_NONE = 0, DAILY_JOIN_OVER = 1, DAILY_JOIN_UNDER = 2;
-// Daily summary's look (daily_summary.h DAILY_LOOK_*): a screen's days (bits 0-2, 3 or 5) and
-// Weather icons (bit 3), and the watch's own bits, which its fit sets from the texts' widths: the
-// 15 px icons, every high over its low, no weekdays. The spec's dailyLook; the fit check budgets a
-// spec without one at DAILY_LOOK_DEFAULT: 5 days with icons.
+// Daily summary's look (daily_summary.h DAILY_LOOK_*): a screen's days (bits 0-2, 3 or 5), Weather
+// icons (bit 3) and Weekdays (NO_WD, bit 6, set for off), and the watch's own bits, which its fit
+// sets from the texts' widths: the 15 px icons, every high over its low, and no weekdays where the
+// numbers don't fit. The spec's dailyLook; the fit check budgets a spec without one at
+// DAILY_LOOK_DEFAULT: 5 days with icons and weekdays.
 var DAILY_LOOK_DAYS = 0x07, DAILY_LOOK_ICONS = 0x08, DAILY_LOOK_SMALL = 0x10;
 var DAILY_LOOK_STACKED = 0x20, DAILY_LOOK_NO_WD = 0x40;
 var DAILY_LOOK_DEFAULT = 5 | DAILY_LOOK_ICONS;
@@ -95,44 +97,59 @@ var DAILY_LOOK_DEFAULT = 5 | DAILY_LOOK_ICONS;
 var DAILY_PX = { pad: 2, cap: 14, gap: 3, icon: 17, iconSmall: 15, graphGap: 4 };
 // Its settings (layout/domain/daily-summary.js reads them through these): for each screen, how many
 // of its rows stand above it, the Watch bar aside, viewDaily<i> ('none', '0' to '5'; 'clock',
-// 'over' and 'under', the places of the first dev builds, still read), and its days,
-// viewDailyDays<i> ('3' | '5'); Weather icons for every screen.
-var DAILY_KEYS = { place: 'viewDaily', days: 'viewDailyDays', icons: 'dailySummaryIcons' };
+// 'over' and 'under', the places of the first dev builds, still read), its days, viewDailyDays<i>
+// ('3' | '5'), its Weather icons, viewDailyIcons<i>, and its Weekdays, viewDailyWeekdays<i>
+// (booleans, on unless stored false). A screen whose icons were never set takes the first
+// builds' Weather icons for every screen, dailySummaryIcons (dailyIconsOf).
+var DAILY_KEYS = { place: 'viewDaily', days: 'viewDailyDays', icons: 'viewDailyIcons',
+                   weekdays: 'viewDailyWeekdays', oldIcons: 'dailySummaryIcons' };
 var DAILY_OLD_PLACES = ['clock', 'over', 'under'];
 
 // Bold values (forecast-axis.js numbersBold; the Pebble Time 2 has the switch): the watch draws
-// Daily summary's high and low bold (persist.h persist_get_forecast_numbers_bold).
+// Daily summary's high and low bold at 3 days (daily_summary.h daily_summary_bold).
 var BOLD_VALUES_KEY = 'statusBoldAll';
 
 /**
- * A screen's Daily summary look in a settings state, the height the fit check counts and the
- * watch never draws taller (daily_summary.h daily_summary_counted_look): its days
- * (viewDailyDays<i>: 3 for a stored 3, else 5), DAILY_LOOK_ICONS unless Weather icons is stored
- * off, and with Bold values at 5 days every high over its low (a two-digit pair in Gothic 24 Bold
- * doesn't fit a 5-day column).
+ * Whether a screen's Daily summary draws its Weather icons: viewDailyIcons<i> where it is stored,
+ * else the first builds' Weather icons for every screen (dailySummaryIcons), on unless stored off.
  * @param {?Object} S settings state
  * @param {number} i the screen, 0 to 2
- * @returns {number} DAILY_LOOK_DAYS | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED bits
+ * @returns {boolean}
  */
-function dailyLookOf(S, i) {
-  var days = parseInt(S ? S[DAILY_KEYS.days + i] : undefined, 10) === 3 ? 3 : 5;
-  var look = days | (S && S[DAILY_KEYS.icons] === false ? 0 : DAILY_LOOK_ICONS);
-  return days === 5 && S && S[BOLD_VALUES_KEY] === true ? look | DAILY_LOOK_STACKED : look;
+function dailyIconsOf(S, i) {
+  var v = S ? S[DAILY_KEYS.icons + i] : undefined;
+  if (typeof v === 'boolean') { return v; }
+  return !(S && S[DAILY_KEYS.oldIcons] === false);
 }
 
 /**
- * Daily summary's height in a look (daily_summary.h daily_summary_h): its pads, and its text
- * lines with the icon over them, or beside them at 3 days with the icons.
+ * A screen's Daily summary look in a settings state, the height the fit check counts and the
+ * watch never draws taller (daily_summary.h daily_wire_look): its days (viewDailyDays<i>: 3 for a
+ * stored 3, else 5), DAILY_LOOK_ICONS with its Weather icons (dailyIconsOf), and DAILY_LOOK_NO_WD
+ * with its Weekdays stored off. Bold values doesn't count: the watch draws it at 3 days only.
+ * @param {?Object} S settings state
+ * @param {number} i the screen, 0 to 2
+ * @returns {number} DAILY_LOOK_DAYS | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD bits
+ */
+function dailyLookOf(S, i) {
+  var days = parseInt(S ? S[DAILY_KEYS.days + i] : undefined, 10) === 3 ? 3 : 5;
+  var look = days | (dailyIconsOf(S, i) ? DAILY_LOOK_ICONS : 0);
+  return S && S[DAILY_KEYS.weekdays + i] === false ? look | DAILY_LOOK_NO_WD : look;
+}
+
+/**
+ * Daily summary's height in a look (daily_summary.h daily_summary_h): its pads, the weekday's
+ * line, and the icon over the numbers, or beside them at 3 days with the icons.
  * @param {number} look DAILY_LOOK_* bits
  * @returns {number} px
  */
 function dailySummaryH(look) {
-  var lines = ((look & DAILY_LOOK_NO_WD) ? 0 : 1) + ((look & DAILY_LOOK_STACKED) ? 2 : 1);
-  var textH = lines * DAILY_PX.cap + (lines - 1) * DAILY_PX.gap;
+  var wdH = (look & DAILY_LOOK_NO_WD) ? 0 : DAILY_PX.cap + DAILY_PX.gap;
+  var numH = (look & DAILY_LOOK_STACKED) ? 2 * DAILY_PX.cap + DAILY_PX.gap : DAILY_PX.cap;
   var iconPx = !(look & DAILY_LOOK_ICONS) ? 0 : (look & DAILY_LOOK_SMALL) ? DAILY_PX.iconSmall : DAILY_PX.icon;
   var side = (look & DAILY_LOOK_DAYS) === 3 && iconPx > 0;
-  var content = side ? Math.max(iconPx, textH) : textH + (iconPx ? iconPx + DAILY_PX.gap : 0);
-  return 2 * DAILY_PX.pad + content;
+  var under = side ? Math.max(iconPx, numH) : (iconPx ? iconPx + DAILY_PX.gap : 0) + numH;
+  return 2 * DAILY_PX.pad + wdH + under;
 }
 
 /**
@@ -1164,7 +1181,7 @@ function buildCustomCycle(S, cap, env) {
     if (GRAPH_STYLE_CODE[S['viewStyle' + i]]) { s.graphStyle = GRAPH_STYLE_CODE[S['viewStyle' + i]]; }
     canonicalExt(s);
     // Daily summary (Pebble Time 2: env.graphStyles names emery alone, so an unknown watch gets
-    // none) at its place among the view's bands, in the screen's days and Weather icons.
+    // none) at its place among the view's bands, in the screen's days, Weather icons and Weekdays.
     if (env && env.graphStyles) { placeDaily(s, storedDailyPlace(S, i, s), dailyLookOf(S, i)); }
     // Alignment: only while no band fills (the watch zeroes it otherwise), and read
     // with its default so a blob that predates the key compiles to ext 0.
@@ -1214,9 +1231,13 @@ function specToKeys(cycle) {
     keys['viewBodySize' + i] = BODY_SIZE_NAME[s.bodySize || 0] || 'fill';
     keys['viewAlign' + i] = alignName[s.align || 0] || 'clock';
     keys['viewStyle' + i] = styleCode(s.graphStyle);
-    // Daily summary (Pebble Time 2): the rows above it and its days.
+    // Daily summary (Pebble Time 2): the rows above it, its days, Weather icons and Weekdays.
     keys[DAILY_KEYS.place + i] = s.daily ? String(dailyPlace(s) - 1) : 'none';
-    if (s.daily) { keys[DAILY_KEYS.days + i] = String(dailyLook(s) & DAILY_LOOK_DAYS); }
+    if (s.daily) {
+      keys[DAILY_KEYS.days + i] = String(dailyLook(s) & DAILY_LOOK_DAYS);
+      keys[DAILY_KEYS.icons + i] = Boolean(dailyLook(s) & DAILY_LOOK_ICONS);
+      keys[DAILY_KEYS.weekdays + i] = !(dailyLook(s) & DAILY_LOOK_NO_WD);
+    }
   }
   return keys;
 }
@@ -1375,6 +1396,7 @@ var VIEW_CYCLE = {
   DAILY_LOOK_NO_WD: DAILY_LOOK_NO_WD, DAILY_LOOK_DEFAULT: DAILY_LOOK_DEFAULT, DAILY_PX: DAILY_PX,
   dailySummaryH: dailySummaryH, dailyLook: dailyLook, DAILY_KEYS: DAILY_KEYS,
   DAILY_OLD_PLACES: DAILY_OLD_PLACES, BOLD_VALUES_KEY: BOLD_VALUES_KEY, dailyLookOf: dailyLookOf,
+  dailyIconsOf: dailyIconsOf,
   dailySeq: dailySeq, walkOf: walkOf,
   bandsShown: bandsShown, placeDaily: placeDaily, dailyPlace: dailyPlace, dailyJoin: dailyJoin,
   storedDailyPlace: storedDailyPlace,

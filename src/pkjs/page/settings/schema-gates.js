@@ -104,7 +104,7 @@ var EMERY_WHEN = {env: 'platform', eq: 'emery'};
 // its sheets and the screen editor's style picker (src/pkjs/forecast-graphs/domain/graph-styles.js). Fails closed.
 var GRAPH_STYLES_WHEN = {env: 'graphStyles'};
 // "This watch draws Daily summary" (layout/domain/daily-summary.js places: env.graphStyles, which
-// names emery alone, ADR 0015): its card on the Watchface tab. Fails closed.
+// names emery alone, ADR 0015): its editor over the screen editor. Fails closed.
 var DAILY_SUMMARY_WHEN = GRAPH_STYLES_WHEN;
 
 /**
