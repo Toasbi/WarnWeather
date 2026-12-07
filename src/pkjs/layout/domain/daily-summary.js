@@ -140,8 +140,9 @@
     /**
      * Each screen's Daily summary as telemetry reports it (telemetry-settings.js dailySummary0 to
      * dailySummary2), from the views the watch runs, as clayWord sends them: 0 for a screen without
-     * it, else its place (THE PLACES AS DRAWN, 1 to 6) times 1000, its days (3 or 5) times 100, 10
-     * with its Weather icons and 1 with its Weekdays. 2511: 5 days under one band, with both.
+     * it, else 10000 with its Bold values, its place (THE PLACES AS DRAWN, 1 to 6) times 1000, its
+     * days (3 or 5) times 100, 10 with its Weather icons and 1 with its Weekdays. 2511: 5 days
+     * under one band, with both; 12511 the same in bold.
      * @param {?Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {number[]} one per view of the cycle the watch runs
@@ -151,8 +152,8 @@
             var p = VC.dailyPlace(v);
             if (!p) { return 0; }
             var look = VC.dailyLook(v);
-            return p * 1000 + (look & VC.DAILY_LOOK_DAYS) * 100 + (look & VC.DAILY_LOOK_ICONS ? 10 : 0)
-                + (look & VC.DAILY_LOOK_NO_WD ? 0 : 1);
+            return (look & VC.DAILY_LOOK_BOLD ? 10000 : 0) + p * 1000 + (look & VC.DAILY_LOOK_DAYS) * 100
+                + (look & VC.DAILY_LOOK_ICONS ? 10 : 0) + (look & VC.DAILY_LOOK_NO_WD ? 0 : 1);
         });
     }
 

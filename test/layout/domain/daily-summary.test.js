@@ -184,6 +184,13 @@ test('the look the fit check counts: the screen\'s days, icons, weekdays and Bol
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 21);
 });
 
+test('telemetry: each screen\'s Daily summary, 10000 more with its Bold values', () => {
+  const S = Object.assign({}, SCREENS, { viewDaily0: '2', viewDaily2: '0', viewDailyDays2: '3', viewDailyBold2: true });
+  assert.deepEqual(dailySummary.telemetryCodes(S, EMERY), [3511, 0, 11311]);
+  assert.deepEqual(dailySummary.telemetryCodes(Object.assign({}, S, { statusBoldAll: true }), EMERY), [13511, 0, 11311],
+    'the Bold values switch where a screen has none of its own');
+});
+
 test('the status rows beside it take the size a 2-row calendar gives them (layout.c status_tier_for)', () => {
   const vc = require('../../../src/pkjs/layout/domain/view-cycle.js');
   const s = { statusUpper: vc.STATUS_SRC_FORECAST, statusLower: vc.STATUS_SRC_NONE, body: vc.BODY_GRAPH };
