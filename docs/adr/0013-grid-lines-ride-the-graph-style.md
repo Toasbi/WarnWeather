@@ -67,10 +67,12 @@ like `scripts/check-forecast-span-lockstep.js`.
   be nice if at least that is showing"). Only on the plot's rows from its top + 2 to its zero
   row - 3.
 - Two lines at least (the owner, 7 Dec: "to make gridlines work, we probably have to show always
-  two? Otherwise it's hard to get a feel for it"): where the step shows fewer than two lines, it
-  halves to 2 and then 1 °C (5 and then 2 °F), the first that shows two, as long as its lines
-  stand 8 px apart. A curve too flat or a plot too short for two lines even then shows what it
-  can. A finer step's lines are dotted, but 0 and every 20 °C or 40 °F stay solid.
+  two? Otherwise it's hard to get a feel for it", and on halving the step: "Noo, don't half the
+  time steps.. Stay at 5"): the step stays at 5 °C or 10 °F. Where fewer than two lines would
+  show, the graph's temperature scale widens to the nearest line past its low or its high (both
+  when no line lies between them), so the curve keeps its shape on a slightly taller scale and two
+  lines show. Only a graph with Grid lines on widens; the high and low still print the hours'
+  own values.
 - The lines follow the curve's temperature scale (`fit_temp_axis`) and stand under the curve and
   over the fill. A dotted line is 1 px every 3 px; a solid one runs whole. Both in light gray in
   this version; a Graph colors entry can come later.
