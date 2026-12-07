@@ -604,3 +604,86 @@ test('the Precipitation amount dialog says where to pick a source while the weat
     [false, false], 'a pick brings it');
   assert.deepEqual(notes({ provider: 'openmeteo' }, 'threshRainAmount'), [false, false]);
 });
+
+// --- the days fill: the end of the fifth day from Open-Meteo while the days are on the screens --
+
+const fetchOptions = require('../../../src/pkjs/weather/domain/fetch-options.js');
+
+const EMERY = platform.computeEnv({ platform: 'emery' });
+// One custom screen with the forecast graph; a days graph (its Forecast length 5 days) or Daily
+// summary under it put the days on it.
+const SCREEN = { layoutPreset: 'custom', viewCount: '1', viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1' };
+const DAYS_GRAPH = Object.assign({}, SCREEN, { forecastHours: '120' });
+const DAILY_ONLY = Object.assign({}, SCREEN, { viewDaily0: 'under' });
+const TIO = { provider: 'tomorrowio', tomorrowioApiKey: 'k' };
+
+test('the page reads the days on the screens as the phone does for a fetch', () => {
+  [
+    [{}, 'emery'], [SCREEN, 'emery'], [DAYS_GRAPH, 'emery'], [DAILY_ONLY, 'emery'],
+    [Object.assign({}, SCREEN, { forecastHours: '72' }), 'emery'],
+    [Object.assign({}, DAILY_ONLY, { viewBody0: 'radar' }), 'emery'],
+    [Object.assign({}, DAILY_ONLY, { viewDaily0: 'clock', viewBody0: 'radar' }), 'emery'],
+    [DAYS_GRAPH, 'basalt'], [DAILY_ONLY, 'basalt'], [DAYS_GRAPH, null]
+  ].forEach(([over, watch]) => {
+    const S = Object.assign({}, NONE, over);
+    const info = watch ? { platform: watch } : null;
+    assert.equal(page.daysShown(S, platform.computeEnv(info)), fetchOptions.daysWanted(S, info),
+      JSON.stringify(over) + ' on ' + watch);
+  });
+  assert.equal(page.daysShown(Object.assign({}, NONE, DAYS_GRAPH), EMERY), true);
+  assert.equal(page.daysShown(Object.assign({}, NONE, DAILY_ONLY), EMERY), true);
+});
+
+test('the days fill\'s row: while the days are on the screens and the temperature\'s provider stops short', () => {
+  const row = (over, env) => page.daysFillRow(Object.assign({}, NONE, DAYS_GRAPH, over), env || EMERY);
+  assert.deepEqual(row(TIO), { provider: 'tomorrowio', hours: 118 });
+  assert.deepEqual(row({ provider: 'openweathermap', owmApiKey: 'k' }), { provider: 'openweathermap', hours: 120 });
+  assert.deepEqual(page.daysFillRow(Object.assign({}, NONE, DAILY_ONLY, TIO), EMERY),
+    { provider: 'tomorrowio', hours: 118 }, 'Daily summary reads the days too');
+  ['dwd', 'metno', 'openmeteo', 'wunderground'].forEach((id) => {
+    assert.equal(row({ provider: id }), null, id + ' reaches the days');
+  });
+  assert.equal(row(TIO, BASALT), null, 'no days on another watch');
+  assert.equal(page.daysFillRow(Object.assign({}, NONE, SCREEN, TIO), EMERY), null, 'no days on the screens');
+  assert.deepEqual(row({ provider: 'metno', tomorrowioApiKey: 'k', weatherSourceTemperature: 'tomorrowio' }),
+    { provider: 'tomorrowio', hours: 118 }, 'the temperature\'s provider, picked or not');
+  assert.equal(row(Object.assign({ weatherSourceTemperature: 'metno' }, TIO)), null);
+  assert.equal(row(Object.assign({ weatherSourceRainAmount: 'openmeteo' }, TIO)), null,
+    'laid on from the Open-Meteo forecast the update asks for the rain');
+  assert.equal(row({ provider: 'constructor' }), null);
+});
+
+test('the list: the days fill\'s row names where the temperature stops, opens its picker and counts as no value', () => {
+  const p = bootGeneratedPage(Object.assign({}, NONE, DAYS_GRAPH, TIO), 'emery');
+  p.openTabSheet('setup', 'weatherSources');
+  const body = p.modal.innerHTML;
+  assert.ok(body.indexOf(ui.listRow({ name: 'End of day 5', line: 'Open-Meteo · Tomorrow.io sends 118 hours',
+    at: { 'data-select': 'weatherSourceTemperature', 'aria-haspopup': 'listbox' } })) !== -1,
+  'it opens the Temperature picker, whose pick decides it');
+  assert.ok(body.indexOf('<div class="ui-list"><div role="list" aria-label="Other sources">') !== -1);
+  assert.ok(body.indexOf(useAnother('All from Tomorrow.io')) !== -1, 'every value still comes from tomorrow.io');
+  const owm = bootGeneratedPage(Object.assign({}, NONE, DAILY_ONLY, { provider: 'openweathermap', owmApiKey: 'k',
+    weatherSourceFeels: 'metno' }), 'emery');
+  owm.openTabSheet('setup', 'weatherSources');
+  const owmBody = owm.modal.innerHTML;
+  assert.ok(owmBody.indexOf('<span class="ui-n">End of day 5</span><span class="ui-d">Open-Meteo · OpenWeatherMap '
+    + 'sends 120 hours</span>') !== -1);
+  assert.ok(owmBody.indexOf('Feels-like') < owmBody.indexOf('End of day 5'), 'after the values');
+  assert.ok(owmBody.indexOf(useAnother('14 from OpenWeatherMap')) !== -1);
+  const plain = bootGeneratedPage(Object.assign({}, NONE, SCREEN, TIO), 'emery');
+  plain.openTabSheet('setup', 'weatherSources');
+  assert.equal(plain.modal.innerHTML.indexOf('End of day 5'), -1, 'no days on the screens, no row');
+});
+
+test('the calls line counts what the days ask: the providers\' own requests and the days fill', () => {
+  const daysCalls = (over) => page.callsLine(Object.assign({ fetchIntervalMin: '15', sleepNightEnabled: false }, NONE,
+    DAYS_GRAPH, over), EMERY);
+  assert.equal(daysCalls(TIO), 'About 98 weather calls a day: 96 to Tomorrow.io and 2 to Open-Meteo.',
+    'the days fill in the night\'s first 5 hours, one answer serving 3 hours');
+  assert.equal(daysCalls({ provider: 'openweathermap', owmApiKey: 'k' }),
+    'About 193 weather calls a day: 192 to OpenWeatherMap and 1 to Open-Meteo.', 'its 3-hourly forecast every update');
+  assert.equal(daysCalls({ provider: 'wunderground' }), 'About 288 weather calls a day.', 'its daily forecast');
+  assert.equal(daysCalls({ provider: 'metno' }), 'About 96 weather calls a day.');
+  assert.equal(page.callsLine(Object.assign({ fetchIntervalMin: '15', sleepNightEnabled: false }, NONE, DAYS_GRAPH, TIO),
+    BASALT), 'About 96 weather calls a day.', 'no days on another watch');
+});
