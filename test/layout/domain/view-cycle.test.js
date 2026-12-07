@@ -961,3 +961,52 @@ test('packExt: the graph style rides bits 9-10, only on a view with a forecast g
     .graphStyle, undefined, 'dropped where no forecast graph is');
   assert.equal(vc.packExt(extSpec({})), 0, 'no style → the word every watch had');
 });
+
+// Daily summary (Pebble Time 2, docs/adr/0015): its place rides ext bits 13-14, normalised as
+// the watch normalises it (src/c/windows/layout.c spec_normalise_ext), and over the clock its
+// height (daily_summary.h daily_summary_h) takes the top band's seat in the fit check;
+// scripts/check-fit-lockstep.js holds both to the watch's engine shape by shape.
+test('packExt: Daily summary rides bits 13-14, over the clock only with no top area', () => {
+  const noTop = { tier: vc.TIER_NONE, top: vc.TOP_EMPTY };
+  assert.equal(vc.packExt(extSpec(Object.assign({ daily: vc.DAILY_CLOCK }, noTop))), 1 << 13);
+  assert.equal(vc.packExt(extSpec({ daily: vc.DAILY_CLOCK })), 0, 'not under a calendar');
+  assert.equal(vc.packExt(extSpec({ daily: vc.DAILY_OVER })), 2 << 13, 'over the forecast');
+  assert.equal(vc.packExt(extSpec({ daily: vc.DAILY_UNDER, graphStyle: 1 })), (3 << 13) | (1 << 9));
+  assert.equal(vc.packExt(extSpec({ body: vc.BODY_GRAPH, daily: vc.DAILY_UNDER })), 0,
+    'not under a health graph');
+  assert.equal(vc.packExt(extSpec({ body: vc.BODY_RADAR, daily: vc.DAILY_OVER })), 0,
+    'not over the radar');
+  assert.equal(vc.packExt(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_GRAPH,
+    topKind: vc.TOP_KIND_FORECAST, body: vc.BODY_NONE, daily: vc.DAILY_OVER })), 2 << 13,
+  'over a forecast graph in the top band');
+  const w = vc.packWire(extSpec(Object.assign({ daily: vc.DAILY_CLOCK, stripOff: true }, noTop)));
+  assert.ok(w < 0x80000000, 'bit 15 stays clear: the word stays a positive int32');
+  assert.equal(vc.unpackWire(w).daily, vc.DAILY_CLOCK);
+  assert.equal(vc.packWire(vc.unpackWire(w)), w, 'round trip');
+  assert.equal(vc.cloneSpec({ daily: 2, dailyLook: 13 }).dailyLook, 13, 'cloneSpec keeps the look');
+  assert.equal(vc.resolveForFit(extSpec({ daily: vc.DAILY_CLOCK }), true, true).daily, undefined,
+    'the fit check drops a place the watch reads as none');
+});
+
+test('dailySummaryH: the heights ADR 0015 names', () => {
+  const icons = vc.DAILY_LOOK_ICONS;
+  assert.equal(vc.dailySummaryH(5 | icons), 49, '5 days over the clock');
+  assert.equal(vc.dailySummaryH(5), 29, 'icons off');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_NO_WD), 35, 'under a days graph');
+  assert.equal(vc.dailySummaryH(3 | icons), 29, '3 days beside the icon');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 63, 'every high over its low');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_SMALL), 47, '15 px icons');
+  assert.equal(vc.dailyLook({}), 5 | icons, 'the default look: 5 days with icons');
+});
+
+test('Daily summary over the clock: a stacked view, the top seat at its height on emery only', () => {
+  const s = extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY, daily: vc.DAILY_CLOCK });
+  assert.ok(vc.isStacked(s), 'its seat is sized by the stacked walk');
+  assert.ok(!vc.isStacked(extSpec({ daily: vc.DAILY_OVER })), 'over the graph changes no band');
+  const seats = vc.stackSeats(s, 1).seats.map((seat) => seat.band + seat.pitch);
+  assert.deepEqual(seats.slice(0, 1), ['T49'], 'the default look, 49 px');
+  s.dailyLook = 5;
+  assert.equal(vc.stackSeats(s, 1).seats[0].pitch, 29, 'icons off: 29 px');
+  assert.equal(vc.stackSeats(s, 0).seats[0].band === 'T', false, 'the 144 px watches have none');
+  assert.equal(vc.stackNeed(s, 1).need + 20, vc.stackNeed(Object.assign({}, s, { dailyLook: 13 }), 1).need);
+});

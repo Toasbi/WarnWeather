@@ -2,6 +2,7 @@
 #include "c/appendix/status_metrics.h"   // status_min_band_h — integer font math, no SDK
 #include "c/layers/calendar_metrics.h" // calendar_last_row_ink_bottom — ditto, for the
                                        // ink the clock is centred against
+#include "c/appendix/daily_summary.h"  // emery: Daily summary's height over the clock — ditto
 
 // Weights of the three content bands (calendar : time : bottom graph). On the 168px
 // watches content_h is exactly 141 = 45+45+51, so the proportional split reproduces the
@@ -262,6 +263,10 @@ ViewSpec view_spec_unpack(uint16_t v) {
     // share (base squeeze rule in layout.h's layout_status_tier; exemptions above).
     spec.status_tier = status_tier_for(&spec);
     spec.stacked = 0;
+#if defined(PBL_PLATFORM_EMERY)
+    spec.daily = 0;        // emery: the ext word's, like the v2 fields above
+    spec.daily_look = 0;   // emery: main_window's
+#endif
     spec.stacked = spec_is_stacked(&spec);
     return spec;
 }
@@ -289,6 +294,17 @@ static void spec_normalise_ext(ViewSpec *s) {
         s->body_size = BAND_SIZE_DEFAULT;
     }
     if (s->top != TOP_BAND_GRAPH) { s->top_kind = TOP_GRAPH_FORECAST; }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: Daily summary over the clock in a view with no top area, whose seat it takes; over
+    // or under the graph with a forecast graph, whose band it shares. Anywhere else, none.
+    const bool fc_graph = s->body == BODY_FORECAST
+        || (s->top == TOP_BAND_GRAPH && s->top_kind == TOP_GRAPH_FORECAST);
+    if (s->daily > DAILY_PLACE_UNDER
+            || (s->daily == DAILY_PLACE_CLOCK && s->top != TOP_BAND_EMPTY)
+            || (s->daily >= DAILY_PLACE_OVER && !fc_graph)) {
+        s->daily = DAILY_PLACE_NONE;
+    }
+#endif
     // One fill per view: a FILL top under a filling body takes its 3-row default (the
     // editor never emits this; a stale value must still render deterministically).
     if (s->body != BODY_NONE && s->body_size == BAND_SIZE_DEFAULT
@@ -315,6 +331,8 @@ void view_spec_apply_ext(ViewSpec *s, uint16_t ext) {
             && s->status_lower <= STATUS_SRC_HEALTH) {
         s->status_lower += 3;
     }
+    // emery: Daily summary's place (daily_summary.h DailyPlace), normalised below.
+    s->daily = (uint8_t)((ext >> DAILY_PLACE_SHIFT) & 3);
 #endif
     spec_normalise_ext(s);
     // A sized radar/graph top changes the top area's rows, and so the rows' tier.
@@ -490,6 +508,14 @@ MainLayout layout_compute_peek(GRect bounds, ViewSpec *spec, LayoutMetrics m) {
 // sentinel (the strip or the top edge above, nothing below).
 enum { STK_TOP = 0, STK_CLOCK = 1, STK_A = 2, STK_B = 3, STK_BODY = 4, STK_NONE = 5 };
 
+// Daily summary's ink stands its pad in from its seat's edges (daily_summary.h DAILY_PAD): the
+// edges a clock beside it centres against. 0 off emery, where nothing reads it.
+#if defined(PBL_PLATFORM_EMERY)
+#define DAILY_SUMMARY_INK_PAD DAILY_PAD
+#else
+#define DAILY_SUMMARY_INK_PAD 0
+#endif
+
 // The 12 canonical orderings of {top, clock, A, B} with A before B; the body always
 // follows. Code 0 is also the COMPACT tier's legacy order and code 1 the FULL / NONE
 // tiers' — the orders a spec without a custom trigger renders. Codes 1-11 are the
@@ -629,7 +655,14 @@ MainLayout layout_compute_spec(GRect bounds, const ViewSpec *spec, LayoutMetrics
     bool top_fill = sized_top && top_rows == 0;
     int body_rows = body ? band_rows(spec->body_size, 0, spec->body == BODY_FORECAST) : 0;
     bool body_fill = body && body_rows == 0;
-    bool present[5] = { sized_top || top_rows > 0, clock, upper, lower, body };
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: Daily summary over the clock in the top band's seat, at its own height; seated
+    // and spaced like a calendar of that height, its ink DAILY_PAD in from either edge.
+    const bool daily_top = spec->daily == DAILY_PLACE_CLOCK;
+#else
+    const bool daily_top = false;
+#endif
+    bool present[5] = { sized_top || top_rows > 0 || daily_top, clock, upper, lower, body };
     const uint8_t *ord = STACK_ORDER[spec_is_stacked(spec) ? spec->order
         : (layout_tier_for_rows(spec->calendar_rows) == LAYOUT_TIER_COMPACT) ? 0 : 1];
     const uint8_t seq[5] = { ord[0], ord[1], ord[2], ord[3], STK_BODY };
@@ -652,7 +685,12 @@ MainLayout layout_compute_spec(GRect bounds, const ViewSpec *spec, LayoutMetrics
         next_of[b] = next;
         Seat s = { 0, 0, 0, 0, false };
         if (b == STK_TOP) {
+#if defined(PBL_PLATFORM_EMERY)
+            s.pitch = s.band_h = daily_top ? daily_summary_h(spec->daily_look)   // emery
+                                           : top_rows * row_h;
+#else
             s.pitch = s.band_h = top_rows * row_h;
+#endif
             bool freed_row_next = is_row(next) && i + 2 < n && list[i + 2] == STK_CLOCK;
             s.gap = (next == STK_CLOCK || freed_row_next) ? 0 : STATUS_FORECAST_CLEARANCE;
         } else if (b == STK_CLOCK) {
@@ -766,6 +804,7 @@ MainLayout layout_compute_spec(GRect bounds, const ViewSpec *spec, LayoutMetrics
         int cal_end = top_fill ? (top_slot + seat[STK_TOP].pitch)
                                : (cal_y + seat[STK_TOP].band_h);
         int above_ink = (above == STK_NONE) ? strip_cap_floor(strip, content_y, strip_h)
+            : (above == STK_TOP && daily_top) ? cal_end - DAILY_SUMMARY_INK_PAD - 1
             : (above == STK_TOP)
               ? calendar_last_row_ink_bottom(cal_end - row_h, row_h, 1, STATUS_LARGE_FONT_H)
               : status_band_ink_top(rect[above].origin.y, rect[above].size.h, row_ch)
@@ -774,6 +813,7 @@ MainLayout layout_compute_spec(GRect bounds, const ViewSpec *spec, LayoutMetrics
         // nothing below, the block's end — the clock's own band bottom.
         int below_ink = (below == STK_NONE) ? block_end
             : (below == STK_BODY) ? rect[STK_BODY].origin.y
+            : (below == STK_TOP && daily_top) ? cal_y + DAILY_SUMMARY_INK_PAD
             : (below == STK_TOP)
               ? calendar_first_row_ink_top(cal_y, row_h, 1, STATUS_LARGE_FONT_H)
               : status_band_ink_top(rect[below].origin.y, rect[below].size.h, row_ch);
@@ -852,10 +892,16 @@ MainLayout layout_compute_spec(GRect bounds, const ViewSpec *spec, LayoutMetrics
 // then), so align alone — 0 whenever something fills — never changes it. THE one rule,
 // mirrored by view-cycle.js isStacked, which the phone's preview and editor read: the
 // band list they display is what the watch renders.
+// On emery Daily summary over the clock is one more (it takes the top band's seat, which
+// only the stacked walk sizes from a piece's own height).
 static bool spec_is_stacked(const ViewSpec *s) {
     return s->stacked || s->order >= 1 || s->clock_off || s->strip_off
         || s->body == BODY_NONE || s->top == TOP_BAND_GRAPH
-        || s->top_size != BAND_SIZE_DEFAULT || s->body_size != BAND_SIZE_DEFAULT;
+        || s->top_size != BAND_SIZE_DEFAULT || s->body_size != BAND_SIZE_DEFAULT
+#if defined(PBL_PLATFORM_EMERY)
+        || s->daily == DAILY_PLACE_CLOCK   // emery: Daily summary over the clock
+#endif
+        ;
 }
 
 #if defined(WW_VIEW_CYCLE)

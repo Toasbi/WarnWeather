@@ -276,6 +276,10 @@ build/host/forecast_hourly_pin_test
 # (forecast_days.h, forecast_grid.c's days axis) and the days series' layout (days_series.h).
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_days_test.c -o build/host/forecast_days_test
 build/host/forecast_days_test
+# Emery's Daily summary (docs/adr/0015): its data, height, rows, columns, fit, days before
+# today and the split of the graph's band (daily_summary.h).
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/daily_summary_test.c -o build/host/daily_summary_test
+build/host/daily_summary_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/graph_style_test.c -o build/host/graph_style_test
 build/host/graph_style_test
 # Compiled twice like layout_test: status_highlight_extent's strip floor depends on the

@@ -23,7 +23,8 @@ ViewSpec view_spec_unpack(uint16_t v);
 // top_kind only on a graph top, one band fills at most (both → the body), and align only
 // while nothing fills. Call after view_spec_unpack, before view_spec_resolve. ext 0 is
 // the identity, so a preset (or a pre-v2 phone) renders exactly as before. On emery bits
-// 11 and 12 move the upper and the lower row to bars 4 to 6 (VIEW_EXT_UPPER_BAR_HI below).
+// 11 and 12 move the upper and the lower row to bars 4 to 6 (VIEW_EXT_UPPER_BAR_HI below), and
+// bits 13-14 place Daily summary (ViewSpec.daily; bit 15 stays clear).
 void view_spec_apply_ext(ViewSpec *s, uint16_t ext);
 
 #if defined(PBL_PLATFORM_EMERY)
@@ -106,6 +107,9 @@ static inline void layout_peek_spec(ViewSpec *s) {
     s->top_size = 0;
     s->body_size = 0;
     s->align = 0;
+#if defined(PBL_PLATFORM_EMERY)
+    s->daily = 0;   // emery: no Daily summary in the peek
+#endif
 #endif
 }
 
