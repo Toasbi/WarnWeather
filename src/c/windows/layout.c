@@ -550,7 +550,7 @@ static bool is_fc_graph(const ViewSpec *s, uint8_t b) {
         || (b == STK_TOP && s->top == TOP_BAND_GRAPH && s->top_kind == TOP_GRAPH_FORECAST);
 }
 
-void view_spec_place_daily(ViewSpec *s, uint8_t place, uint8_t look) {
+void view_spec_place_daily(ViewSpec *s, uint8_t place, uint16_t look) {
     s->daily = 0;
     s->daily_look = 0;
     s->status_tier = status_tier_for(s);

@@ -109,7 +109,8 @@ var TIPS = [
         // Daily summary (docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md), the Pebble Time
         // 2's alone: a screen's editor (screens-page.js), opened by a tap on the screen, adds it by
         // its Daily summary chip (screens.js KINDS), and its row's Edit opens its own editor
-        // (custom-layout-schema.js dailySection) with the screen's Days, Weather icons and Weekdays.
+        // (custom-layout-schema.js dailySection) with the screen's Days, Weather icons, Weekdays and
+        // Bold values (the last a screen's own from the switch it had: the tip leaves it out).
         // Show me opens the Watchface tab.
         html: 'Your screens can show each day\'s weather and its high and low. On the Watchface tab, tap a ' +
             'screen and tap Daily summary. To set Days, Weather icons, and Weekdays, tap Edit on its row.',

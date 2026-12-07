@@ -8,8 +8,8 @@
 // 'bar5', 'bar6': view-cycle.js EXTRA_BARS) and the three graphs ('fc', 'radar', 'health', size
 // '2' | '3' | '4' | 'fill'; the forecast graph also names its graph style, style '2' | '3',
 // absent for the first: Pebble Time 2, graph-styles.js), and on a Pebble Time 2 Daily summary
-// ('daily', days '3' | '5', and its Weather icons and Weekdays, icons and wd, booleans:
-// layout/domain/daily-summary.js). Its rules:
+// ('daily', days '3' | '5', and its Weather icons, Weekdays and Bold values, icons, wd and bold,
+// booleans: layout/domain/daily-summary.js). Its rules:
 //   - The Watch bar is always first. The Default screen keeps its Clock (the page offers no ✕
 //     there; the compiler and the watch keep it whatever the keys say).
 //   - At most two status bars, each kind once. Each graph kind once, at most two graphs.
@@ -410,11 +410,11 @@
   }
 
   /**
-   * Set a row's option: a calendar's rows, a graph's size, Daily summary's days, Weather icons or
-   * Weekdays. Setting a graph to Fill turns a filling other into 3 rows.
+   * Set a row's option: a calendar's rows, a graph's size, Daily summary's days, Weather icons,
+   * Weekdays or Bold values. Setting a graph to Fill turns a filling other into 3 rows.
    * @param {Array<Object>} list A screen (not changed).
    * @param {number} j The row's index.
-   * @param {string} key 'rows' | 'size' | 'days' | 'icons' | 'wd'
+   * @param {string} key 'rows' | 'size' | 'days' | 'icons' | 'wd' | 'bold'
    * @param {(string|boolean)} value Its new value.
    * @returns {Array<Object>} the new screen
    */
@@ -450,7 +450,8 @@
    * the bars in list order the upper then the lower row; the order orderFor's; the forecast
    * graph's style viewStyle ('1' without one); Daily summary's place viewDaily, how many rows
    * under the Watch bar stand above it ('none' without it), its days viewDailyDays, and its
-   * Weather icons and Weekdays, viewDailyIcons and viewDailyWeekdays, where its block has them.
+   * Weather icons, Weekdays and Bold values, viewDailyIcons, viewDailyWeekdays and viewDailyBold,
+   * where its block has them.
    * viewAlign is left as stored: the list has no Position.
    * @param {Array<Object>} list A screen.
    * @param {number} i View slot (0 = Default, 1-2 = flicks).
@@ -478,6 +479,7 @@
       keys[VC.DAILY_KEYS.days + i] = list[at].days === '3' ? '3' : '5';
       if (typeof list[at].icons === 'boolean') { keys[VC.DAILY_KEYS.icons + i] = list[at].icons; }
       if (typeof list[at].wd === 'boolean') { keys[VC.DAILY_KEYS.weekdays + i] = list[at].wd; }
+      if (typeof list[at].bold === 'boolean') { keys[VC.DAILY_KEYS.bold + i] = list[at].bold; }
     }
     list.forEach(function (b) {
       var K = KINDS[b.k];
@@ -509,7 +511,7 @@
    * code reads as its seat's size name (view-cycle.js TOP_SIZE_NAME / BODY_SIZE_NAME), the
    * forecast graph's style as its viewStyle ('2' to '6', 't1' to 't3' for a template's graph:
    * view-cycle.js styleCode; none for the first style), Daily summary in its slot (view-cycle.js
-   * dailySeq) with its days.
+   * dailySeq) with its days, Weather icons, Weekdays and Bold values.
    * @param {?Object} s A compiled view (null: a screen with nothing on it).
    * @param {boolean} stripOn Whether a null view's screen keeps its Watch bar.
    * @returns {Array<Object>} the screen
@@ -533,7 +535,8 @@
     if (s.daily) {
       var look = VC.dailyLook(s);
       bands.D = { k: 'daily', days: (look & VC.DAILY_LOOK_DAYS) === 3 ? '3' : '5',
-                  icons: Boolean(look & VC.DAILY_LOOK_ICONS), wd: !(look & VC.DAILY_LOOK_NO_WD) };
+                  icons: Boolean(look & VC.DAILY_LOOK_ICONS), wd: !(look & VC.DAILY_LOOK_NO_WD),
+                  bold: Boolean(look & VC.DAILY_LOOK_BOLD) };
     }
     var out = s.stripOff ? [] : [{ k: 'strip' }];
     VC.dailySeq(order, s.daily || 0).split('').forEach(function (ch) {
@@ -582,12 +585,13 @@
   /**
    * Does a screen fit the watch it is edited for, in every data state (view-cycle.js
    * stackFits: the Radar bar kept without radar data, the radar graph folded)? On a Pebble Time
-   * 2, Daily summary at the height its days, Weather icons and Weekdays give it.
+   * 2, Daily summary at the height its days, Weather icons, Weekdays and Bold values give it.
    * @param {Array<Object>} list A screen.
    * @param {number} i Its view slot.
    * @param {string} family Platform name ('emery', another, or '' for both screen sizes).
-   * @param {?Object} [S] Settings: Daily summary's Weather icons and Weekdays where its block has
-   *   none (stored for the screen, else the first builds' icons for every screen; omitted: on).
+   * @param {?Object} [S] Settings: Daily summary's Weather icons, Weekdays and Bold values where
+   *   its block has none (stored for the screen, else the first builds' icons for every screen and
+   *   the Bold values switch; omitted: on, on and off).
    * @returns {boolean}
    */
   function fits(list, i, family, S) {
@@ -598,7 +602,8 @@
     W.layoutPreset = 'custom';
     VC.EXTRA_BARS.forEach(function (b) { W[b.prefix + 'Made'] = true; });
     if (S) {
-      [VC.DAILY_KEYS.icons + i, VC.DAILY_KEYS.weekdays + i, VC.DAILY_KEYS.oldIcons].forEach(function (key) {
+      [VC.DAILY_KEYS.icons + i, VC.DAILY_KEYS.weekdays + i, VC.DAILY_KEYS.bold + i, VC.DAILY_KEYS.oldIcons,
+        VC.BOLD_VALUES_KEY].forEach(function (key) {
         if (!(key in W)) { W[key] = S[key]; }
       });
     }

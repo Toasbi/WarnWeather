@@ -5,8 +5,8 @@
 // stackNeed) can be compared with it line by line. Built once per screen family by
 // scripts/test-c.sh. Line format: "<family> <wire> <ext> <place> <look> <has_radar> <has_health>
 // <kind> <v>", <place> and <look> Daily summary's on the configured view (layout.h
-// view_spec_place_daily: CLAY_DAILY_SUMMARY's place and the screen's days and icons; 0 0 while the
-// view has none):
+// view_spec_place_daily: CLAY_DAILY_SUMMARY's place and the screen's days, icons, weekdays and Bold
+// values; 0 0 while the view has none):
 //   N <need>  a stack with no fill band that ends above the floor: its exact block height;
 //   F <0|1>   a stack with a fill band: whether the fill kept its floor (2 rows, 3 for the
 //             forecast) — i.e. whether the view fits;
@@ -51,10 +51,13 @@
 #define PLACE_DAILY(c, place, look) view_spec_place_daily(&(c), (place), (look))
 // emery: Daily summary's looks, one of each height a screen's setting gives its band: 5 days with
 // and without icons (55, 35), 3 days with icons (38), and Weekdays off: 3 days with icons (21), 5
-// days without them (18).
-static const uint8_t LOOKS[] = {
+// days without them (18); with Bold values, 3 days with icons (52) and Weekdays off (35), and the
+// icon beside its high over its low the fit draws at 5 days (52).
+static const uint16_t LOOKS[] = {
     5 | DAILY_LOOK_ICONS, 5, 3 | DAILY_LOOK_ICONS, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD,
-    5 | DAILY_LOOK_NO_WD,
+    5 | DAILY_LOOK_NO_WD, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD,
+    3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_BOLD,
+    5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE,
 };
 #define NLOOKS (sizeof(LOOKS) / sizeof(LOOKS[0]))
 #else
@@ -69,7 +72,7 @@ static void print_rect(GRect r, bool shown) {
 // The R lines of one shape: in each data state, placed with each Position in `aligns` (a bit
 // each) the configured view keeps (a fill drops it, so a filling view is placed once, with its
 // own).
-static void print_rects(uint16_t wire, uint16_t ext0, uint8_t place, uint8_t look, int aligns,
+static void print_rects(uint16_t wire, uint16_t ext0, uint8_t place, uint16_t look, int aligns,
                         LayoutMetrics m) {
     for (int a = ALIGN_CLOCK; a <= ALIGN_BOTTOM; a++) {
         uint16_t ext = (uint16_t)(ext0 | (a << 7));
@@ -99,7 +102,7 @@ static void print_rects(uint16_t wire, uint16_t ext0, uint8_t place, uint8_t loo
 }
 
 // The fit lines of one shape (a legacy-order view gets none: it always fits) and its R lines.
-static void dump_shape(uint16_t wire, uint16_t ext, uint8_t place, uint8_t look, int aligns,
+static void dump_shape(uint16_t wire, uint16_t ext, uint8_t place, uint16_t look, int aligns,
                        int flags, LayoutMetrics m) {
     ViewSpec c = view_spec_unpack(wire);
     view_spec_apply_ext(&c, ext);
@@ -193,9 +196,9 @@ int main(void) {
                                         | ((sized ? top_sizes[ts] : 0) << 3)
                                         | (tops[t].kind << 6) | (ALIGN_TOP << 7));
 #ifdef PBL_PLATFORM_EMERY
-                                    const uint8_t look = p ? LOOKS[(p + order + r) % NLOOKS] : 0;
+                                    const uint16_t look = p ? LOOKS[(p + order + r) % NLOOKS] : 0;
 #else
-                                    const uint8_t look = 0;
+                                    const uint16_t look = 0;
 #endif
                                     dump_shape(wire, ext, (uint8_t) p, look, aligns, flags, m);
                                 }
@@ -208,8 +211,8 @@ int main(void) {
     }
 #ifdef PBL_PLATFORM_EMERY
     // emery: every look's height.
-    for (int look = 0; look < 128; look++) {
-        printf("%d 0 0 0 %d 0 0 H %d\n", FAMILY, look, daily_summary_h((uint8_t) look));
+    for (int look = 0; look < 0x800; look++) {
+        printf("%d 0 0 0 %d 0 0 H %d\n", FAMILY, look, daily_summary_h((DailyLook) look));
     }
 #endif
     return 0;

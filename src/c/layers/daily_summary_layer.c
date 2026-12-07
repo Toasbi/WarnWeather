@@ -7,7 +7,6 @@
 // their resources (status_row_icons_draw). No background: the window's shows through.
 #include "c/appendix/daily_summary.h"
 #include "c/appendix/days_series.h"
-#include "c/appendix/persist.h"
 #include "c/appendix/status_line.h"
 #include "c/appendix/theme.h"
 #include "c/services/watch_services.h"
@@ -24,7 +23,8 @@
 
 static Layer *s_layer;
 static bool s_shown;
-static uint8_t s_look;
+static bool s_bold;
+static DailyLook s_look;
 static uint8_t s_join;
 static uint8_t s_graph_days;
 
@@ -42,11 +42,9 @@ typedef struct {
     uint8_t col[DAILY_SUMMARY_DAYS_MAX];
 } DaysShown;
 
-// emery: Gothic 24, bold with Bold values (as the graph's high and low) at 3 days
-// (daily_summary_bold).
-static GFont font_pick(uint8_t look) {
-    return fonts_get_system_font(daily_summary_bold(look, persist_get_forecast_numbers_bold())
-                                 ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_24);
+// emery: Gothic 24, bold with the screen's Bold values (daily_summary_bold), at 3 days and at 5.
+static GFont font_pick(bool bold) {
+    return fonts_get_system_font(bold ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_24);
 }
 
 static int16_t text_w(const char *text, GFont font) {
@@ -110,7 +108,7 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
     const uint8_t *const d = daily_summary_get();
     if (!d || !s_shown) { return; }
     const GRect b = layer_get_bounds(layer);
-    const uint8_t look = s_look;
+    const DailyLook look = s_look;
     const int days = daily_look_days(look);
     const bool shared = s_graph_days == days;
     // Right under a forecast graph its content starts DAILY_GRAPH_GAP rows down. Right over or
@@ -128,7 +126,7 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
         graphics_draw_line(ctx, GPoint(c * col_w, y0), GPoint(c * col_w, y1));
     }
     const DaysShown shown = days_shown(d, days, shared);
-    const GFont font = font_pick(look);
+    const GFont font = font_pick(s_bold);
     const DailyRows rows = daily_summary_rows(look);
     const int icon_px = daily_look_icon_px(look);
     // The weekday and the high in the text's colour, the '|' and the low in the low's.
@@ -162,12 +160,12 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
     }
 }
 
-uint8_t daily_summary_layer_fit(uint8_t base, int graph_days, int w) {
+DailyLook daily_summary_layer_fit(DailyLook base, int graph_days, int w) {
     const uint8_t *const d = daily_summary_get();
-    if (!d) { return base; }
+    if (!d) { return (DailyLook)(base & ~DAILY_LOOK_BOLD); }
     const int days = daily_look_days(base);
     const DaysShown shown = days_shown(d, days, graph_days == days);
-    const GFont font = font_pick(base);
+    const GFont font = font_pick(daily_summary_bold(base));
     DailyWidths widths[DAILY_SUMMARY_DAYS_MAX];
     for (int k = 0; k < shown.n; ++k) {
         DayTexts t;
@@ -176,8 +174,10 @@ uint8_t daily_summary_layer_fit(uint8_t base, int graph_days, int w) {
     return daily_summary_fit(base, widths, shown.n, daily_summary_col_w(days, w, graph_days));
 }
 
-void daily_summary_layer_place(GRect frame, bool shown, uint8_t look, uint8_t join, int graph_days) {
+void daily_summary_layer_place(GRect frame, bool shown, DailyLook look, bool bold, uint8_t join,
+                               int graph_days) {
     s_shown = shown;
+    s_bold = bold;
     s_look = look;
     s_join = join;
     s_graph_days = (uint8_t) graph_days;

@@ -41,11 +41,9 @@
     // The frame every screen picture sits in: the screen on its own ground, with a margin of it.
     var screenFrame = NODE ? require('./screen-frame.js') : window.ScreenFrame;
     // Daily summary (Pebble Time 2): the watch's rules for its look (daily_summary.h, mirrored),
-    // its weather icons' ids, the forecast's Bold values, and the day lines' colour, the graph
-    // style's night colours'.
+    // its weather icons' ids, and the day lines' colour, the graph style's night colours'.
     var DSL = NODE ? require('../../layout/domain/daily-summary-look.js') : window.DailySummaryLook;
     var catalog = NODE ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
-    var forecastAxis = NODE ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
     var lineStyle = NODE ? require('../../forecast-graphs/domain/line-style.js') : window.LineStyle;
 
     /**
@@ -740,11 +738,11 @@
      * daily_summary_layer.c): how it meets the forecast graph (view-cycle.js dailyJoin), the days
      * of the graph it joins (0 for an hourly graph or none: it stands alone, in its own columns),
      * the sample's days it shows (forecast-sample.js days: from today, so none is past and day i
-     * stands in column i) with their texts and what they measure in Gothic 24 (bold with Bold
-     * values at 3 days: daily-summary-look.js bold) and their icons at 17 and 15 px, and the look
-     * they fit in (daily-summary-look.js fit, over the screen's width).
-     * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons and
-     *     weekdays).
+     * stands in column i) with their texts and what they measure in Gothic 24 (bold with the
+     * screen's Bold values: daily-summary-look.js bold) and their icons at 17 and 15 px, and the
+     * look they fit in (daily-summary-look.js fit, over the screen's width: its gap with it).
+     * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons,
+     *     weekdays and Bold values).
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {Object} graphS The settings the view's forecast graph draws (its graph style's).
      * @param {Date} now Today.
@@ -755,7 +753,7 @@
         if (!spec.daily) { return null; }
         var set = VC.dailyLook(spec), days = DSL.days(set), join = VC.dailyJoin(spec);
         var graphDays = join !== DSL.JOIN.NONE ? spanHours.storedDays(graphS, env) : 0;
-        var bold = DSL.bold(set, forecastAxis.numbersBold(S, env));
+        var bold = DSL.bold(set);
         var shown = forecastSample.days(days, S.temperatureUnits, now).daily.slice(0, days).map(function (d) {
             var key = PixelIcon.keyOfIcon(COND_SUN + d.cond);
             var big = PixelIcon.forBox(key, 'emery', DSL.ICON_PX), small = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALL_PX);

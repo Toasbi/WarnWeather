@@ -137,6 +137,7 @@ const EXPECTED_KEYS = [
   // layout/domain/daily-summary.js).
   'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
   'viewDailyIcons0','viewDailyIcons1','viewDailyIcons2','viewDailyWeekdays0','viewDailyWeekdays1','viewDailyWeekdays2',
+  'viewDailyBold0','viewDailyBold1','viewDailyBold2',
   // The screens' names (3.0): page-only, never compiled or sent (screens.js nameOf).
   'viewName0','viewName1','viewName2',
   // The status bars' names (3.0): page-only too (screens.js barName).
@@ -1628,9 +1629,9 @@ test('forecastHours: the Forecast length row closes the Other card, emery only',
 });
 
 // Daily summary's editor (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): a
-// dialog over the screen editor with the screen's Days, Weather icons and Weekdays, page-only rows
-// the editor sets from the screen's row; no card of its own on the Watchface tab.
-test('Daily summary: its editor over the screen editor, Days, Weather icons and Weekdays, page-only, emery only', () => {
+// dialog over the screen editor with the screen's Days, Weather icons, Weekdays and Bold values,
+// page-only rows the editor sets from the screen's row; no card of its own on the Watchface tab.
+test('Daily summary: its editor over the screen editor, Days, Weather icons, Weekdays and Bold values, page-only, emery only', () => {
   const sections = schema.tabs.find((t) => t.id === 'watchface').sections;
   assert.equal(sections.findIndex((s) => s.id === 'dailySummary'), -1, 'no card on the Watchface tab');
   const dlg = sections.find((s) => s.sheetId === 'dailySummaryEdit');
@@ -1638,18 +1639,20 @@ test('Daily summary: its editor over the screen editor, Days, Weather icons and 
   assert.equal(dlg.title, 'Daily summary');
   assert.equal(dlg.pinBlock, 'dailyPicture', 'the screen\'s picture pinned on top');
   assert.deepEqual(dlg.items.map((it) => [it.type, it.label, it.uiOnly]),
-    [['select', 'Days', true], ['toggle', 'Weather icons', true], ['toggle', 'Weekdays', true]]);
+    [['select', 'Days', true], ['toggle', 'Weather icons', true], ['toggle', 'Weekdays', true],
+      ['toggle', 'Bold values', true]]);
   dlg.items.forEach((it) => assert.equal(it.onChange, 'dailyPicked', it.messageKey));
-  assert.deepEqual(dlg.items.map((it) => it.onChangeArgs.key), ['days', 'icons', 'wd']);
+  assert.deepEqual(dlg.items.map((it) => it.onChangeArgs.key), ['days', 'icons', 'wd', 'bold']);
   dlg.items.slice(1).forEach((it) => {
     assert.deepEqual(it.disabledWhen, { when: 'dailyNoRoom', args: { key: it.onChangeArgs.key } }, it.messageKey);
   });
   const visible = (p) => showWhen.isVisible(dlg, { env: platform.computeEnv(p ? { platform: p } : null) });
   assert.equal(visible('emery'), true, 'shown on emery');
   ['basalt', 'diorite', 'flint', 'chalk', 'aplite', null].forEach((p) => assert.equal(visible(p), false, String(p)));
-  // Each screen's Weather icons and Weekdays are stored with no default: absent, Weekdays reads on
-  // and Weather icons the first builds' one for every screen, which stays a stored key.
-  [0, 1, 2].forEach((i) => ['viewDailyIcons', 'viewDailyWeekdays'].forEach((stem) => {
+  // Each screen's Weather icons, Weekdays and Bold values are stored with no default: absent,
+  // Weekdays reads on, Weather icons the first builds' one for every screen, which stays a stored
+  // key, and Bold values the Bold values switch.
+  [0, 1, 2].forEach((i) => ['viewDailyIcons', 'viewDailyWeekdays', 'viewDailyBold'].forEach((stem) => {
     const it = byKey(stem + i);
     assert.equal(it.type, 'hidden', stem + i);
     assert.equal('defaultValue' in it, false, stem + i + ': no default');
@@ -3193,7 +3196,8 @@ test('feedWhen takes a reading and a provider the readings table knows, or fails
 // Screens card, wherever the watch bolds values (the threshold gate), off by default. Every slot's
 // and alert's own Bold row is gone, and the Calendar week slot, whose dialog held its Bold alone,
 // has none (blocks.js NO_DIALOG). Heart rate's, which did too, holds its Icon row now, so its slot
-// has an Edit button only on a watch that draws a pick (blocks.js ICON_ONLY).
+// has an Edit button only on a watch that draws a pick (blocks.js ICON_ONLY). Daily summary's own
+// Bold values (the owner, 7 Dec) is in its editor, page-only.
 test('Bold values is one switch, the last row of Watchface › Screens, and no slot or alert has a Bold row', () => {
   const wf = schema.tabs.find((t) => t.id === 'watchface');
   const screens = wf.sections.find((s) => s.id === 'screens');
@@ -3203,8 +3207,9 @@ test('Bold values is one switch, the last row of Watchface › Screens, and no s
     defaultValue: false,
     hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
     showWhen: { env: 'thresholds' } });
-  assert.equal(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader').length, 1,
-    'one row on the page is labelled Bold: Bold values');
+  assert.deepEqual(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader')
+    .map((it) => it.messageKey), ['statusBoldAll', 'dailyEditBold'],
+  'two rows on the page are labelled Bold: Bold values, and Daily summary\'s in its editor');
   const shown = (p) => showWhen.isVisible(screens.items[1], { env: platform.computeEnv({ platform: p }) });
   assert.deepEqual(['aplite', 'basalt', 'diorite', 'emery', 'flint'].map(shown), [false, true, true, true, true],
     'not on aplite, which bolds no value');

@@ -320,8 +320,8 @@ function renderSignature(settings, watchInfo) {
 /**
  * The days a fetch bakes (Pebble Time 2): the days graph's days and trends (days-series.js
  * wanted) and Daily summary's days (layout/domain/daily-summary.js), which decide what the phone
- * fetches and bakes into DAYS_SERIES_UINT8 and DAILY_SUMMARY_UINT8. Its icons and places are
- * Clay-only and sign nothing.
+ * fetches and bakes into DAYS_SERIES_UINT8 and DAILY_SUMMARY_UINT8. Its icons, weekdays, Bold values
+ * and places are Clay-only and sign nothing.
  * @param {Object} settings Clay settings (the stored ones, not the bake's union).
  * @param {?Object} watchInfo getActiveWatchInfo() result, or null.
  * @returns {string} e.g. 'days 5 67 daily 3'; '' while no screen shows either
