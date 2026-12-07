@@ -190,3 +190,10 @@ shows Daily summary and only when its bytes change.
   `dailySummary2`: 0 without it, else its place, as sent, times 1000, its days times 100, 10 with
   Weather icons and 1 with Weekdays). The settings header's cap went from 4096 to 4608 B with them,
   on the phone (`telemetry-settings.js`) and in the ingest (`handler.ts`), which deploys first.
+
+## Amendment, 2026-12-07: the days beside it are the screen's (ADR 0016)
+
+Whether the forecast graph beside Daily summary is a days graph of as many days follows the length
+the screen draws the graph at (ADR 0016), not the length its graph style stores: both are set in
+the screen editor now. The watch reads it as before, off the record in the screen's slot, and the
+settings page's picture of the screen reads the same (`preview-watch.js`).

@@ -144,3 +144,12 @@ graph, and only when its bytes change; an empty tuple clears it.
   Underground user one more (the daily forecast), its hourly answer growing from 48 hours to 10
   days. A tomorrow.io or OpenWeatherMap user's fill asks Open-Meteo about once or twice a day.
 - Emery's inbox takes 256 B more heap.
+
+## Amendment, 2026-12-07: 3 days and 5 days are a screen's length (ADR 0016)
+
+3 days and 5 days are lengths a screen sets on its forecast graph's row in the screen editor, not
+a graph style's. A days graph is a style at 3 or 5 days on a screen, and its record (a style at a
+length) carries 72 or 120 in byte [0]. The days series serves the days graphs the screens show
+(`graph-styles.js` `daysShown`), so one style can draw 24 hours on one screen and 5 days on
+another. A style's High and low On axis draws On graph on a screen at 3 or 5 days and On axis on an
+hourly one; the graph's dialog offers On axis by the length of the screen it was opened from.

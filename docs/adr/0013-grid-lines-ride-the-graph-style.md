@@ -111,3 +111,11 @@ like `scripts/check-forecast-span-lockstep.js`.
   record (up to 42 B). Emery's Clay bundle has the room (683 B of 1280 before this change).
 - The record format change forces a resend after the update; until then a screen draws the
   base look.
+
+## Amendment, 2026-12-07: the length is the screen's (ADR 0016)
+
+A record is a graph style at a screen's Forecast length now, and the records also ride while the
+screens show the first style at two lengths. What this ADR says of a 5-day graph follows the length
+a screen draws the graph at: one style with grid lines prints their numbers in Gothic 24 on a
+screen at 24 hours and in Gothic 18 on a screen at 5 days, each from its own record. The graph's
+dialog previews the length of the screen it was opened from, and 24 hours from the Graphs tab.
