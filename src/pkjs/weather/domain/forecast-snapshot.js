@@ -57,6 +57,19 @@ function peaksOf(provider, fields) {
 }
 
 /**
+ * A request with the days marked while they are fetched (fetch-options.js days: the answer then
+ * reaches the days' end, hourly-window.js fetchHours). Absent otherwise, so a snapshot kept
+ * before the days existed still serves.
+ * @param {Object} request What an answer depends on (mutated).
+ * @param {?Object} options The fetch options.
+ * @returns {Object} The request.
+ */
+function withDays(request, options) {
+    if (options && options.days) { request.days = true; }
+    return request;
+}
+
+/**
  * Whether a snapshot is from this refresh slot of the update interval and this hour: a
  * provider starts its forecast at the first of its hours from the hour now on
  * (hourly-window.js anchorIndex), so a new answer in the same hour would start where this one
@@ -104,7 +117,7 @@ var KINDS = {
                 uv: Boolean(o.fetchUv), feels: Boolean(o.fetchFeels), formula: o.feelsFormula,
                 key: keyFingerprint.fingerprint(provider.apiKey) };
             Object.keys(own).forEach(function (name) { request[name] = o[own[name]]; });
-            return request;
+            return withDays(request, o);
         },
         serves: inSlotAndHour,
         /**
@@ -123,7 +136,8 @@ var KINDS = {
          * @returns {Object} What its answer depends on.
          */
         request: function (provider) {
-            return { hours: hourlyWindow.windowHours(provider.options), peaks: peaksOf(provider, UV_KEYS) };
+            return withDays({ hours: hourlyWindow.windowHours(provider.options), peaks: peaksOf(provider, UV_KEYS) },
+                provider.options);
         },
         /**
          * @param {Object} entry A snapshot of this kind.
@@ -155,7 +169,8 @@ var KINDS = {
          * @returns {Object} What its answer depends on.
          */
         request: function (provider, step) {
-            return { hours: hourlyWindow.windowHours(provider.options), readings: step.readings.slice() };
+            return withDays({ hours: hourlyWindow.windowHours(provider.options), readings: step.readings.slice() },
+                provider.options);
         },
         serves: inSlotAndHour,
         startOf: anchorStart

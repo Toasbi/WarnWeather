@@ -119,19 +119,44 @@ const ALERT_ENTRIES_CAP = require('../../src/pkjs/alerts/domain/status-wire').AL
 // of its own, drawing six series between them. The first style's four lines take their rows,
 // style 2 adds the rain chance as a stripe (a fifth series: the spare row,
 // SPARE_LINE_TREND_UINT8) and style 3 cloud cover (a sixth, which no row is left for: dropped,
-// never sent). graph-styles.js assign.
+// never sent). graph-styles.js assign. Styles 2 and 3 are days graphs (ADR 0014: 5 days and 3
+// days), which count as no hourly length, so the hourly series is the first style's long span,
+// and between them they read every row and the rain bars: the days series' seven trends at 41
+// steps. The first screen shows Daily summary under its graph, five days (ADR 0015).
 const HEAVIEST_GRAPHS = {
   layoutPreset: 'custom', radarMode: 'graph', viewCount: '3',
-  viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1',
+  viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1', viewDaily0: 'under',
   viewTop1: 'none', viewBody1: 'forecast', viewStyle1: '2',
   viewTop2: 'none', viewBody2: 'forecast', viewStyle2: '3',
   forecastHours: '48',
   graphStyles: JSON.stringify({ names: ['', '', ''], styles: [null,
     { secondaryLine: 'gust', thirdLine: 'wind', fourthLine: 'precip_prob', fourthLineStyle: 'stripeTop',
-      fifthLine: 'uv', barSource: 'off', forecastHours: '24' },
-    { secondaryLine: 'uv', thirdLine: 'cloud', fourthLine: 'off', fifthLine: 'off', barSource: 'rain',
-      forecastHours: '12' }] }),
+      fifthLine: 'uv', barSource: 'off', forecastHours: '120' },
+    { secondaryLine: 'precip_prob', thirdLine: 'cloud', fourthLine: 'off', fifthLine: 'off', barSource: 'rain',
+      forecastHours: '72' }] }),
 };
+
+/**
+ * The days' inputs a fetch with the days hands render-payload (forecast-model.js addDaysInput),
+ * the hours from NOW's through the sixth day's 03:00 and five days with their high, low and
+ * condition.
+ * @returns {Object} DAYS_INPUT
+ */
+function heaviestDaysInput() {
+  const hourlyWindow = require('../../src/pkjs/weather/domain/hourly-window.js');
+  const now = NOW.getTime() / 1000;
+  const start = Math.floor(now / 3600) * 3600;
+  const n = hourlyWindow.fetchHours({ forecastHours: 68, days: true }, now);
+  const fill = (v) => new Array(n).fill(v);
+  return {
+    startEpoch: start,
+    series: { tempTrend: fill(60), precipTrend: fill(1), rainTrend: fill(5), windTrend: fill(60), gustTrend: fill(90),
+      uvTrend: fill(8), cloudTrend: fill(80), pressureTrend: fill(1013), feelsTrend: [], dewTrend: [], aqiTrend: [] },
+    earlierTemps: null,
+    days: [0, 1, 2, 3, 4].map((d) => ({ start: hourlyWindow.localDayStart(start, now, d), high: 90, low: -10,
+      condition: 'thunder' }))
+  };
+}
 
 // Emery's bars 4 to 6 at their heaviest: all three made (the New status bar button), every slot a
 // full city like the other bars' below, and HEAVIEST_GRAPHS' three screens showing all six
@@ -197,6 +222,8 @@ function buildHeaviestBundle(platform, over) {
   });
   payload.AQI_TREND = range.map(function() { return 152; });
   payload.POLLEN_TODAY = '2-3';
+  // The days (emery): a fetch with the days carries their inputs (forecast-model.js addDaysInput).
+  if ((platform || 'emery') === 'emery') { payload.DAYS_INPUT = heaviestDaysInput(); }
   toRenderPayload(payload, Object.assign({
     secondaryLine: 'wind', thirdLine: 'gust', fourthLine: 'uv', fifthLine: 'precip_prob',
     secondaryLineFill: false, barSource: 'rain', windScale: 'high',
@@ -267,13 +294,18 @@ function buildHeaviestBundleWithNotice(platform) {
 // (the git log of this file holds how each grew). aplite's is basalt's less both extra line
 // trends (2 × 31 B), the STATUS_LEVELS_UINT8 threshold tuple aplite compiles out, the alert
 // entries, the radar sky rows and the Radar and Health bars' lines (2 × 51 B), which aplite
-// cannot draw; emery's carries its long span's 68 hours, the graph styles' spare row and bars
-// 4 to 6's lines (below).
-const WEATHER_BUNDLES = { emery: 1097, basalt: 605, diorite: 605, flint: 605, aplite: 371 };
+// cannot draw; emery's carries its long span's 68 hours, the graph styles' spare row, bars
+// 4 to 6's lines, the days series and Daily summary (below).
+const WEATHER_BUNDLES = { emery: 1429, basalt: 605, diorite: 605, flint: 605, aplite: 371 };
 const INBOXES = { emery: 1536, basalt: 640, diorite: 640, flint: 640, aplite: 536 };
 // One of bars 4 to 6's lines with a full city in every slot, as the other bars' lines carry
 // it: a 7 B tuple header and three slots' packed bytes (status-lines.js).
 const EXTRA_LINE_BYTES = 51;
+// The days series' and Daily summary's largest tuples, each with its 7 B header, and the days
+// series' bytes past an empty tuple's.
+const DAYS_SERIES_BYTES = 7 + 11 + 7 * 41;
+const DAILY_SUMMARY_BYTES = 7 + 5 + 3 * 5;
+const DAYS_SERIES_LONGEST = DAYS_SERIES_BYTES - 7;
 
 test('heaviest bundled payload (DWD + wind) fits the watch inbox, per platform', function() {
   Object.keys(WEATHER_BUNDLES).forEach(function(platform) {
@@ -298,7 +330,10 @@ test('graph styles: a fifth series rides the spare row, a sixth is never sent', 
   const plain = buildHeaviestBundle('emery', { viewStyle1: '1', viewStyle2: '1' });
   assert.equal(Object.prototype.hasOwnProperty.call(plain, 'SPARE_LINE_TREND_UINT8'), false,
     'every screen on the first graph: no spare');
-  assert.equal(dictSize(plain), WEATHER_BUNDLES.emery - (7 + forecastEntries('emery')), 'the spare\'s 75 B');
+  // Every screen on the first graph: no days graph either, so the days series is its empty tuple.
+  assert.deepEqual(plain.DAYS_SERIES_UINT8, []);
+  assert.equal(dictSize(plain), WEATHER_BUNDLES.emery - (7 + forecastEntries('emery')) - DAYS_SERIES_LONGEST,
+    'the spare\'s 75 B and the days\' 298 B');
 });
 
 // Bars 4 to 6 (emery, 3.0.0): the line of each one a screen shows rides the status category
@@ -377,29 +412,29 @@ test('each platform\'s heaviest weather bundle and inbox, recorded', () => {
   // emery's long span: six forecast trends (the temperature, four metric lines, the rain
   // bars) grow by one byte an hour, 68 - 24 each, over the 24 h bundle, the graph styles'
   // spare row adds a seventh trend, a whole 68-hour tuple (7 B header + 68 B), and bars 4 to
-  // 6 three status lines.
-  assert.equal(WEATHER_BUNDLES.emery, WEATHER_BUNDLES.basalt + 6 * (68 - 24) + 7 + 68 + 3 * EXTRA_LINE_BYTES);
+  // 6 three status lines; the days series (ADR 0014) and Daily summary (ADR 0015) a tuple each.
+  assert.equal(WEATHER_BUNDLES.emery, WEATHER_BUNDLES.basalt + 6 * (68 - 24) + 7 + 68 + 3 * EXTRA_LINE_BYTES
+    + DAYS_SERIES_BYTES + DAILY_SUMMARY_BYTES);
   // With a cleared notice riding along (the inbox ceiling test above): +8 B.
-  assert.equal(dictSize(buildHeaviestBundleWithNotice('emery')), 1105);
-  assert.ok(INBOXES.emery - 1105 >= 10, 'the cleared-notice bundle keeps the 10 B floor');
+  assert.equal(dictSize(buildHeaviestBundleWithNotice('emery')), 1437);
+  assert.ok(INBOXES.emery - 1437 >= 10, 'the cleared-notice bundle keeps the 10 B floor');
 });
 
-// The days graph and Daily summary (emery; docs/adr/0014, docs/adr/0015). Their tuples ride
-// beside the heaviest bundle once a screen shows them, and the inbox grew 1280 -> 1536 B for
-// them. Until their code exists this reserves their largest tuples: the days series at 5 days,
-// seven trends of 41 steps behind an 11 B head, and five days of the summary at 3 B a day
-// behind a 5 B head, each with its 7 B tuple header. When they join buildHeaviestBundle, this
-// test goes and WEATHER_BUNDLES.emery takes them.
-const DAYS_SERIES_BYTES = 7 + 11 + 7 * 41;
-const DAILY_SUMMARY_BYTES = 7 + 5 + 3 * 5;
-test('emery\'s inbox holds the days series and Daily summary beside its heaviest bundle', () => {
+// The days graph and Daily summary (emery; docs/adr/0014, docs/adr/0015) ride the heaviest
+// bundle, the inbox grown 1280 -> 1536 B for them: the days series at 5 days, seven trends of 41
+// steps behind an 11 B head, and five days of the summary at 3 B a day behind a 5 B head, each
+// with its 7 B tuple header. No other watch is sent either.
+test('the heaviest emery bundle carries the days series\' seven trends and five days of Daily summary', () => {
   assert.equal(DAYS_SERIES_BYTES, 305);
   assert.equal(DAILY_SUMMARY_BYTES, 27);
-  const size = dictSize(buildHeaviestBundleWithNotice('emery')) + DAYS_SERIES_BYTES + DAILY_SUMMARY_BYTES;
-  const inbox = readInboxSize('emery');
-  console.log(`emery with the days series and Daily summary: ${size} B of ${inbox} B (headroom ${inbox - size})`);
-  assert.equal(size, 1437);
-  assert.ok(inbox - size >= 10, `emery: headroom ${inbox - size} B is below the 10 B floor`);
+  const bundle = buildHeaviestBundle('emery');
+  assert.equal(bundle.DAYS_SERIES_UINT8.length + 7, DAYS_SERIES_BYTES);
+  assert.equal(bundle.DAYS_SERIES_UINT8[2], 0x7F, 'the temperature, every row and the rain bars');
+  assert.equal(bundle.DAILY_SUMMARY_UINT8.length + 7, DAILY_SUMMARY_BYTES);
+  ['basalt', 'diorite', 'flint', 'aplite'].forEach((platform) => {
+    const other = buildHeaviestBundle(platform, HEAVIEST_GRAPHS);
+    assert.equal('DAYS_SERIES_UINT8' in other || 'DAILY_SUMMARY_UINT8' in other, false, platform);
+  });
 });
 
 // The entries ride the status category, so the heaviest bundle carries them
@@ -616,21 +651,23 @@ test('Clay settings message keeps its recorded size (and headroom)', () => {
 // first style alone is shown, which clear the watch's records, and at their heaviest three
 // records of 7 B header + 42 B (HEAVIEST_STYLES). Beside them bars 4 to 6's On demand cells
 // (CLAY_OD_EXTRA_UINT8: 7 B header + 11 B, one per item), sent on every known emery. The grid
-// byte (ADR 0013) grew each record by 1 B: 683 B -> 686 B. A lone first style with grid lines
-// sends one record (49 B) where it sent an empty tuple (7 B): lighter than three.
-test('the graph styles\' records ride emery\'s Clay bundle, at most 686 B of its 1536 B', () => {
+// byte (ADR 0013) grew each record by 1 B: 683 B -> 686 B. CLAY_DAILY_SUMMARY (ADR 0015: 7 B
+// header + 4 B int), sent on every known emery: 686 B -> 697 B. A lone first style with grid
+// lines sends one record (49 B) where it sent an empty tuple (7 B): lighter than three.
+test('the graph styles\' records ride emery\'s Clay bundle, at most 697 B of its 1536 B', () => {
   const inbox = readInboxSize('emery');
   const plain = buildHeaviestClayMessage({ platform: 'emery' });
   assert.deepEqual([plain.CLAY_GRAPH_STYLE_1_UINT8, plain.CLAY_GRAPH_STYLE_2_UINT8,
     plain.CLAY_GRAPH_STYLE_3_UINT8], [[], [], []], 'the first style alone: three empty tuples');
   assert.equal(plain.CLAY_OD_EXTRA_UINT8.length, 11, 'bars 4 to 6\'s cells, one byte per item');
-  assert.equal(dictSize(plain), 521 + 3 * 7 + 7 + 11);
+  assert.equal(plain.CLAY_DAILY_SUMMARY, 0, 'no screen shows Daily summary');
+  assert.equal(dictSize(plain), 521 + 3 * 7 + 7 + 11 + 7 + 4);
   const styled = buildHeaviestClayMessage({ platform: 'emery' }, HEAVIEST_STYLES);
   ['CLAY_GRAPH_STYLE_1_UINT8', 'CLAY_GRAPH_STYLE_2_UINT8', 'CLAY_GRAPH_STYLE_3_UINT8'].forEach((k) =>
     assert.equal(styled[k].length, 42, k + ': a whole record with a 5-stop palette and the grid byte'));
   const size = dictSize(styled);
   console.log(`heaviest emery Clay message: ${size} B of ${inbox} B (headroom ${inbox - size})`);
-  assert.equal(size, 686, 'update the recorded size when the records change');
+  assert.equal(size, 697, 'update the recorded size when the records change');
   // A lone first style with grid lines: its record alone, well under the heaviest.
   const lone = buildHeaviestClayMessage({ platform: 'emery' }, { gridLines: true, barSource: 'rain' });
   assert.equal(lone.CLAY_GRAPH_STYLE_1_UINT8.length, 42, 'the first style\'s record, grid lines on');
@@ -641,7 +678,7 @@ test('the graph styles\' records ride emery\'s Clay bundle, at most 686 B of its
   // Every other watch, and an unknown one, is never sent them.
   ['basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
     const payload = buildHeaviestClayMessage(platform ? { platform } : null, HEAVIEST_STYLES);
-    assert.equal(Object.keys(payload).some((k) => /^CLAY_GRAPH_STYLE_|^CLAY_OD_EXTRA_/.test(k)), false,
+    assert.equal(Object.keys(payload).some((k) => /^CLAY_GRAPH_STYLE_|^CLAY_OD_EXTRA_|^CLAY_DAILY_SUMMARY$/.test(k)), false,
       String(platform));
   });
 });
@@ -652,9 +689,9 @@ test('the graph styles\' records ride emery\'s Clay bundle, at most 686 B of its
 // session — the accepted trade-off), so the capable bundles all stay at their recorded
 // size, and aplite's is unchanged by On demand.
 test('CLAY_BATTERY_LOW_ONLY rides aplite\'s Clay bundle only; the per-platform sizes', () => {
-  // emery's 39 B more: the graph styles' three empty record tuples and bars 4 to 6's cells
-  // (the test above).
-  const sizes = { emery: 560, basalt: 521, diorite: 497, flint: 497, aplite: 399 };
+  // emery's 50 B more: the graph styles' three empty record tuples, bars 4 to 6's cells and
+  // CLAY_DAILY_SUMMARY (the test above).
+  const sizes = { emery: 571, basalt: 521, diorite: 497, flint: 497, aplite: 399 };
   Object.keys(sizes).forEach((platform) => {
     const payload = buildHeaviestClayMessage({ platform });
     assert.equal(dictSize(payload), sizes[platform], platform);

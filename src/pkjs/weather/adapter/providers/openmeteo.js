@@ -275,7 +275,11 @@ function mapResponse(json, nowEpoch, hours, ask) {
         currentTemp: current.temperature_2m,
         // Optional like pressure: adoptMapped keeps a number and reads anything else as none.
         currentHumidity: current.relative_humidity_2m,
-        currentCondition: condition.fromWmo(current.weather_code)
+        currentCondition: condition.fromWmo(current.weather_code),
+        // Each hour's condition, while the days ask for it (buildForecastUrl): weather_code
+        // describes the hour before its stamp, like the rain, so slot i reads one bucket ahead.
+        conditionTrend: Array.isArray(hourly.weather_code)
+            ? precedingHourSlice(hourly.weather_code, anchor, times.length, null, count).map(condition.fromWmo) : []
     };
 }
 
@@ -323,14 +327,21 @@ OpenMeteoProvider.prototype._super = WeatherProvider;
  * @param {number} [hours] The window mapResponse maps (windowHours); 24 when absent.
  * @param {string} [model] The weather model (open-meteo-models.js); the default when absent
  *   or unknown.
+ * @param {boolean} [days] Whether a screen shows a days graph or Daily summary (fetch-options.js
+ *   days): the hours' conditions too.
  * @returns {string} Fully-formed request URL.
  */
-function buildForecastUrl(lat, lon, hours, model) {
+function buildForecastUrl(lat, lon, hours, model, days) {
     return OPEN_METEO_BASE
         + '?latitude=' + lat
         + '&longitude=' + lon
         + '&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,windgusts_10m,pressure_msl,cloud_cover'
         + ',cloud_cover_low,cloud_cover_mid,cloud_cover_high'
+        // The days graph and Daily summary (days): each hour's condition. Their days come from
+        // these hours: a daily block is made in the request's timezone, and the hours here stay on
+        // GMT so they line up with the aux calls' (in a zone a half hour off GMT, local hours would
+        // not).
+        + (days ? ',weather_code' : '')
         + '&current=temperature_2m,relative_humidity_2m,weather_code'
         + '&temperature_unit=fahrenheit'
         + '&windspeed_unit=kmh'
@@ -342,13 +353,21 @@ function buildForecastUrl(lat, lon, hours, model) {
 }
 
 /**
- * The GMT days the main request asks for: three hold a 24-hour window, four one past it.
+ * The GMT days the main request asks for: three hold a 24-hour window, four one past it, seven
+ * the days' (DAYS_FORECAST_DAYS).
  * @param {number} [hours] The window mapResponse maps (windowHours); 24 when absent.
  * @returns {number} forecast_days.
  */
 function forecastDays(hours) {
+    if (hours > hourlyWindow.MAX_FORECAST_HOURS) { return DAYS_FORECAST_DAYS; }
     return hours > FORECAST_HOURS ? 4 : 3;
 }
+
+// The GMT days a request asks for while the days are fetched (hourly-window.js fetchHours, past
+// the long span's 68): the days' end is at most 124 hours from the anchor, which with the anchor's
+// GMT hour (23 at most), the bucket after the window and the chance's 3-hour block is GMT hour
+// 151 at most, inside seven days.
+var DAYS_FORECAST_DAYS = 7;
 
 /**
  * Build the request for the chance alone, beside the main request of a model that has no
@@ -413,7 +432,8 @@ function buildGustUrl(lat, lon, gustPeak, hours) {
 }
 
 /**
- * The GMT days an aux call (gusts/feels/dew/bearing, or UV) asks for: four for a
+ * The GMT days an aux call (gusts/feels/dew/bearing, or UV) asks for: seven for the days'
+ * window (DAYS_FORECAST_DAYS, past the long span's 68), four for a
  * day max (PEAK_HOURS) or a window past two days (the long span's 68: the read at
  * anchor 23 + 1 + 67 is bucket 91), three for a window past 24 h up to 48 (bucket
  * 71 at most; emery's 26 reads to 49), else two.
@@ -423,6 +443,7 @@ function buildGustUrl(lat, lon, gustPeak, hours) {
  * @returns {number} forecast_days.
  */
 function auxDays(dayPeak, hours) {
+    if (hours > hourlyWindow.MAX_FORECAST_HOURS) { return DAYS_FORECAST_DAYS; }
     if (dayPeak || hours > 2 * FORECAST_HOURS) { return 4; }
     return hours > FORECAST_HOURS ? 3 : 2;
 }
@@ -519,7 +540,7 @@ function mapWindDirection(json, startTime, hours) {
 function adoptDewAndDirection(provider, json) {
     if (!json) { return; }
     // The graph's window (a bare provider-like object without options reads 24).
-    var hours = hourlyWindow.windowHours(provider.options);
+    var hours = hourlyWindow.fetchHours(provider.options, provider.startTime);
     var dew = mapDew(json, provider.startTime, hours);
     if (dew) { provider.dewTrend = dew; }
     var bearings = mapWindDirection(json, provider.startTime, hours);
@@ -546,7 +567,7 @@ function adoptFeels(provider, json) {
     var formula = provider.options.feelsFormula;
     if (!provider.options.fetchFeels) { return; }
     var steadman = formula === feelsLike.FORMULA_STEADMAN;
-    var hours = hourlyWindow.windowHours(provider.options);
+    var hours = hourlyWindow.fetchHours(provider.options, provider.startTime);
     var feels = json ? mapFeels(json, provider.startTime, hours) : null;
     // The Steadman option takes its moisture from this call's dew point (the
     // series adoptDewAndDirection maps for the dew slot), not a relative
@@ -647,7 +668,7 @@ function mapUv(json, startTime, hours) {
 function fetchUvInto(provider, lat, lon, done) {
     // A provider without options skips the request (fail-safe, like day-peaks' wanted/recall).
     if (!(provider.options && provider.options.fetchUv)) { done(); return; }
-    var hours = hourlyWindow.windowHours(provider.options);
+    var hours = hourlyWindow.fetchHours(provider.options, provider.startTime);
     var uvUrl = buildUvUrl(lat, lon, dayPeaks.wanted(provider, 'uv'), hours);
     request(uvUrl, 'GET', function(resp) {
         var uvs = null;
@@ -774,7 +795,7 @@ function buildReadingsUrl(lat, lon, readings, hours) {
 function fetchReadingsInto(provider, lat, lon, readings, done) {
     var wanted = readings.filter(function(id) { return Object.prototype.hasOwnProperty.call(FILL_FIELDS, id); });
     if (!wanted.length) { done(); return; }
-    var hours = hourlyWindow.windowHours(provider.options);
+    var hours = hourlyWindow.fetchHours(provider.options, provider.startTime);
     request(buildReadingsUrl(lat, lon, wanted, hours), 'GET', function(resp) {
         var json = null;
         try { json = JSON.parse(resp); }
@@ -851,12 +872,13 @@ function noForecast(mainFailure) {
  * @param {number} hours The graph's window (windowHours).
  * @param {Function} onMapped Receives the mapped forecast.
  * @param {Function} onFailure Receives a failure value.
+ * @param {boolean} [days] Whether the days are fetched (buildForecastUrl).
  * @returns {void}
  */
-function requestForecast(model, lat, lon, hours, onMapped, onFailure) {
+function requestForecast(model, lat, lon, hours, onMapped, onFailure, days) {
     var main = function(chance) {
         WeatherProvider.requestMapped({
-            url: buildForecastUrl(lat, lon, hours, model), id: 'openmeteo', label: 'Open-Meteo',
+            url: buildForecastUrl(lat, lon, hours, model, days), id: 'openmeteo', label: 'Open-Meteo',
             map: function(json) {
                 return mapResponse(json, Math.floor(Date.now() / 1000), hours, { model: model, chance: chance });
             }
@@ -876,8 +898,10 @@ OpenMeteoProvider.prototype.withProviderData = function(lat, lon, force, onSucce
     // requestMapped owns the parse/missing-fields/error-code grammar; adoptMapped
     // assigns the mapped forecast (gustTrend included: ECMWF IFS, the default
     // model, returns all-null gusts, so the aux call below overrides when available).
-    // The graph's window: 24 hours, or emery's 26 or 68 (fetch-options.js).
-    var hours = hourlyWindow.windowHours(this.options);
+    // The graph's window: 24 hours, or emery's 26 or 68, or through the days' end while a screen
+    // shows a days graph or Daily summary (fetch-options.js).
+    var hours = hourlyWindow.fetchHours(this.options, Math.floor(Date.now() / 1000));
+    var days = Boolean(this.options.days);
     var self = this;
     // The settings' weather model (fetch-options.js openMeteoModel), or the default where it
     // had no forecast for this place.
@@ -930,8 +954,8 @@ OpenMeteoProvider.prototype.withProviderData = function(lat, lon, force, onSucce
         // telemetry carries why once (fetch-cycle.js recoveredFailure).
         rememberNoForecast(model, place, Date.now());
         if (!self.recoveredFailure) { self.recoveredFailure = mainFailure; }
-        requestForecast(openMeteoModels.DEFAULT, lat, lon, hours, adopt, onFailure);
-    });
+        requestForecast(openMeteoModels.DEFAULT, lat, lon, hours, adopt, onFailure, days);
+    }, days);
 };
 
 /**
@@ -946,6 +970,7 @@ module.exports = {
     _resetForTests: resetForTests,
     mapResponse: mapResponse,
     buildForecastUrl: buildForecastUrl,
+    DAYS_FORECAST_DAYS: DAYS_FORECAST_DAYS,
     buildChanceUrl: buildChanceUrl,
     buildGustUrl: buildGustUrl,
     mapGusts: mapGusts,

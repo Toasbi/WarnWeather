@@ -85,8 +85,10 @@ test('every key a forecast keeps belongs to exactly one reading; startTime and t
   const keys = [].concat(...readings.READINGS.map((r) => readings.keysOf(r.id)));
   assert.equal(new Set(keys).size, keys.length, 'no key in two readings');
   assert.deepEqual(keys.slice().sort(),
-    forecastModel.ADOPTED_KEYS.filter((k) => k !== 'startTime' && k !== 'sunTimes').sort(),
-    'the feels-like inputs, which no forecast keeps, belong to none');
+    forecastModel.ADOPTED_KEYS.filter((k) => k !== 'startTime' && k !== 'sunTimes'
+      && readings.DAYS_KEYS.indexOf(k) === -1).sort(),
+    'the feels-like inputs, which no forecast keeps, belong to none, nor the days\' inputs');
+  readings.DAYS_KEYS.forEach((k) => assert.ok(forecastModel.ADOPTED_KEYS.indexOf(k) !== -1, k));
   assert.deepEqual(readings.READING_IDS, readings.READINGS.map((r) => r.id));
 });
 

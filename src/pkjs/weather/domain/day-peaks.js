@@ -264,6 +264,33 @@ function earlierRange(record, source, startEpoch, nowEpoch) {
 }
 
 /**
+ * The values a record holds for today's hours before entry 0, from local midnight
+ * on: what the days graph draws before now (days-series.js). A missing hour is null.
+ *
+ * @param {*} record Stored record (after this fetch's merge).
+ * @param {{id: string, lat: number, lon: number}} source This fetch's source.
+ * @param {number} startEpoch Epoch seconds of the series' entry 0.
+ * @param {number} [nowEpoch] Current time in epoch seconds.
+ * @returns {?{t: number, v: Array.<?number>}} t today's local midnight, v[i] the hour
+ *   from t + i h in the series' unit; null for another source's record or no hour
+ *   before entry 0.
+ */
+function earlierHours(record, source, startEpoch, nowEpoch) {
+    var dayStart = hourlyWindow.localDayStart(startEpoch, nowEpoch);
+    var count = Math.floor((startEpoch - dayStart) / HOUR_SECONDS);
+    if (count <= 0 || !sameSource(record, source, startEpoch)) { return null; }
+    var scale = scaleOf(source);
+    var out = [];
+    var m, i, v;
+    for (m = 0; m < count; m += 1) {
+        i = (dayStart + m * HOUR_SECONDS - record.t) / HOUR_SECONDS;
+        v = (i >= 0 && i < record.v.length) ? record.v[i] : null;
+        out.push(typeof v === 'number' ? v / scale : null);
+    }
+    return { t: dayStart, v: out };
+}
+
+/**
  * Today's high and low and tomorrow's, as TEMP_DAY_RANGE carries them. Today's:
  * of what came before (earlierRange's), the temperature now, and the series'
  * hours to local midnight. Tomorrow's: of the hours of it the series holds
@@ -410,11 +437,13 @@ function active(provider) {
  * @param {number} nowEpoch The fetch's time, in epoch seconds.
  * @param {function(string): *} load Reads a metric's stored record by its storage key
  *   (weather/adapter/day-peaks-store.js load); null when there is none.
- * @returns {{earlier: Object, records: Array.<{storageKey: string, record: Object}>}}
- *   earlier: metric code -> peak, and 'highLow' -> earlierRange's (null when unknown).
+ * @returns {{earlier: Object, records: Array.<{storageKey: string, record: Object}>,
+ *   earlierTemps: ?Object}}
+ *   earlier: metric code -> peak, and 'highLow' -> earlierRange's (null when unknown);
+ *   earlierTemps, while the days are fetched (options.days), earlierHours' temperatures.
  */
 function recall(provider, lat, lon, nowEpoch, load) {
-    var out = { earlier: {}, records: [] };
+    var out = { earlier: {}, records: [], earlierTemps: null };
     // A provider without options judges wind in km/h, the fetch-options default.
     var windUnits = provider.options && provider.options.windUnits;
     /**
@@ -452,6 +481,10 @@ function recall(provider, lat, lon, nowEpoch, load) {
     });
     if (keeps(provider, TEMP_RANGE)) {
         read(TEMP_RANGE, function (record, source) {
+            // While the days are fetched, the days graph draws today's hours before now too.
+            if (provider.options && provider.options.days) {
+                out.earlierTemps = earlierHours(record, source, provider.startTime, nowEpoch);
+            }
             return earlierRange(record, source, provider.startTime, nowEpoch);
         });
     }
@@ -506,6 +539,7 @@ module.exports = {
     merge: merge,
     earlierPeak: earlierPeak,
     earlierRange: earlierRange,
+    earlierHours: earlierHours,
     seenToday: seenToday,
     dayRange: dayRange
 };

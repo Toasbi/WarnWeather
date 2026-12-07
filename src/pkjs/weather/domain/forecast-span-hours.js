@@ -99,6 +99,10 @@
     // nothing migrates. The row labels it with the whole hours the watch will show (spanOptions:
     // "58 h" at the default layout).
     var CHOICES = ['12', '24', '48'];
+    // The days graph's lengths (docs/adr/0014-the-days-graph-has-a-series-of-its-own.md): 3 days and
+    // 5 days, stored as their hours. Emery only: on any other watch, or an unknown one, a stored one
+    // reads as the 24 h default (storedHours does not know them; storedDays reads them).
+    var DAYS_CHOICES = ['72', '120'];
     // The 24 h span: the only one off emery, and what an absent or unknown stored value reads
     // as (an install from before the key keeps it: clay-settings.js upgradeBackfill). It is
     // hourly-window.js FORECAST_HOURS, which the webview cannot read
@@ -114,6 +118,19 @@
     function storedHours(settings) {
         var v = settings && settings.forecastHours;
         return CHOICES.indexOf(String(v)) !== -1 ? parseInt(v, 10) : DAY_HOURS;
+    }
+
+    /**
+     * The days a days graph draws (DAYS_CHOICES): 3 or 5 for a style stored at 72 or 120 hours on a
+     * span watch (a known emery), else 0, an hourly graph.
+     * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
+     * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
+     * @returns {number} 0, 3 or 5.
+     */
+    function storedDays(settings, env) {
+        var v = settings && settings.forecastHours;
+        if (!(env && env.forecastSpan) || DAYS_CHOICES.indexOf(String(v)) === -1) { return 0; }
+        return parseInt(v, 10) / 24;
     }
 
     /**
@@ -264,8 +281,10 @@
         PITCH_MAX: PITCH_MAX,
         PAD_FROM: PAD_FROM,
         CHOICES: CHOICES,
+        DAYS_CHOICES: DAYS_CHOICES,
         DAY_HOURS: DAY_HOURS,
         storedHours: storedHours,
+        storedDays: storedDays,
         option: option,
         wholeHours: wholeHours,
         feedHours: feedHours,

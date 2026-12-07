@@ -10,6 +10,7 @@ var wireUnits = require('../../wire/domain/wire-units.js');
 var scaleTrendToBytes = wireUnits.scaleTrendToBytes;
 var zeroFilledArray = wireUnits.zeroFilledArray;
 var dayPeaks = require('./day-peaks.js');
+var forecastDays = require('./forecast-days.js');
 var feelsLike = require('./feels-like.js');
 var hourlyWindow = require('./hourly-window.js');
 var condition = require('./condition.js');
@@ -153,7 +154,44 @@ function buildPayload(forecast, nowEpoch) {
     // The day-max slots' *_DAY_PEAKS triples (day-peaks.js), with the earlier
     // peaks this fetch recalled.
     dayPeaks.addToPayload(payload, forecast, forecast.earlierPeaks || null, nowEpoch);
+    if (forecast.options && forecast.options.days) { addDaysInput(payload, forecast, nowEpoch); }
     return payload;
+}
+
+/**
+ * While the days are fetched (fetch-options.js days): every day's high, low and condition
+ * (forecast-days.js), the Today's high and low slot's tomorrow read from the second of them, so
+ * the slot and Daily summary never disagree (ADR 0015), and DAYS_INPUT, what the days series and
+ * Daily summary are built from (render-payload.js): the days, the provider's whole hourly series
+ * from FORECAST_START, past the payload's hours, and today's temperatures before it (day-peaks.js
+ * earlierHours). Transient PKJS-only: render-payload removes DAYS_INPUT before send.
+ *
+ * @param {Object} payload The weather payload (mutated).
+ * @param {Object} forecast The provider's fields.
+ * @param {number} nowEpoch The payload's time, in epoch seconds.
+ * @returns {void}
+ */
+function addDaysInput(payload, forecast, nowEpoch) {
+    var range = payload.TEMP_DAY_RANGE;
+    var days = forecastDays.days({
+        startEpoch: forecast.startTime,
+        nowEpoch: nowEpoch,
+        temps: forecast.tempTrend,
+        conditions: forecast.conditionTrend,
+        daily: forecast.dailyForecast,
+        today: range ? range.today : null
+    });
+    if (range && days[1] && days[1].high !== null) { range.tomorrow = [days[1].high, days[1].low]; }
+    var series = {};
+    GRAPH_SERIES.concat(['aqiTrend']).forEach(function (key) {
+        series[key] = Array.isArray(forecast[key]) ? forecast[key] : [];
+    });
+    payload.DAYS_INPUT = {
+        days: days,
+        startEpoch: forecast.startTime,
+        series: series,
+        earlierTemps: forecast.earlierTemps || null
+    };
 }
 
 /**
@@ -178,6 +216,13 @@ function buildPayload(forecast, nowEpoch) {
  *   sun    — the provider's own sunrise and sunset times, [{type, at}] with `at`
  *            in epoch seconds (OpenWeatherMap's daily), which the sun events use
  *            in place of SunCalc's; null when the response names none.
+ *   daily  — the provider's own daily forecast, [{at, high, low, condition}]: `at` an
+ *            epoch second inside the day (its local noon or morning), the high and low
+ *            in °F, the condition a condition.js id or null (forecast-days.js reads it
+ *            for the days after today); null when the response names none.
+ *
+ * The empty group's conditionTrend is the weather condition of each hour (a
+ * condition.js id, null for an hour the provider names none), which the days read.
  */
 // The feels-like resolvers' inputs that adoptMapped reads and never keeps. (The humidity
 // now, which they read too, is kept: one of the numbers.)
@@ -185,12 +230,13 @@ var FEELS_INPUTS = ['humidityTrend', 'currentWindKmh'];
 var MAPPED_KEYS = {
     core: ['tempTrend', 'precipTrend', 'startTime', 'currentTemp'],
     zeroed: ['rainTrend', 'windTrend', 'gustTrend'],
-    empty: ['pressureTrend', 'cloudTrend', 'dewTrend', 'windDirTrend'],
+    empty: ['pressureTrend', 'cloudTrend', 'dewTrend', 'windDirTrend', 'conditionTrend'],
     feels: ['feelsTrend', 'currentFeels'].concat(FEELS_INPUTS),
     numbers: ['currentHumidity'],
     uv: ['uvTrend'],
     condition: ['currentCondition'],
-    sun: ['sunTimes']
+    sun: ['sunTimes'],
+    daily: ['dailyForecast']
 };
 MAPPED_KEYS.all = [].concat(
     MAPPED_KEYS.core,
@@ -200,7 +246,8 @@ MAPPED_KEYS.all = [].concat(
     MAPPED_KEYS.numbers,
     MAPPED_KEYS.uv,
     MAPPED_KEYS.condition,
-    MAPPED_KEYS.sun
+    MAPPED_KEYS.sun,
+    MAPPED_KEYS.daily
 );
 
 // The fields adoptMapped writes on the instance: every mapped key but the feels-like inputs.
@@ -244,6 +291,7 @@ function hasKey(obj, key) {
  *   condition — present and a condition.js id → copied; absent, null or any
  *            other value → null.
  *   sun    — an array → copied; anything else → null.
+ *   daily  — an array → copied; anything else → null.
  *
  * These are the semantic feels/uv gates, in ONE place for every adapter. An
  * adapter may still skip computing a feels series when options.fetchFeels is
@@ -312,6 +360,7 @@ function adoptMapped(target, mapped) {
     target.uvTrend = (options.fetchUv && hasKey(mapped, 'uvTrend')) ? mapped.uvTrend : [];
     target.currentCondition = condition.isCondition(mapped.currentCondition) ? mapped.currentCondition : null;
     target.sunTimes = Array.isArray(mapped.sunTimes) ? mapped.sunTimes : null;
+    target.dailyForecast = Array.isArray(mapped.dailyForecast) ? mapped.dailyForecast : null;
 }
 
 /**
@@ -367,5 +416,6 @@ module.exports = {
     hourShift: hourShift,
     adoptReadings: adoptReadings,
     payloadEntries: payloadEntries,
-    buildPayload: buildPayload
+    buildPayload: buildPayload,
+    addDaysInput: addDaysInput
 };

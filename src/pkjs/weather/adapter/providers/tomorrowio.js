@@ -21,6 +21,11 @@ var TIMELINES_ENDPOINT = 'https://api.tomorrow.io/v4/timelines';
 // the weather condition slot's "now" (condition.js fromTomorrow).
 var FIELDS = 'temperature,precipitationProbability,precipitationIntensity,windSpeed,windGust,uvIndex,pressureSeaLevel,cloudCover,temperatureApparent,dewPoint,windDirection,humidity,weatherCode';
 var MPS_TO_KMH = 3.6;
+// The most hours a request reads (buildUrl's reach): the free plan refuses (403) an endTime past
+// 120 hours from now, and the end is the reach plus one hour from the hour floor, so 118 keeps it
+// at most 119 hours on, an hour inside the plan. Only the days' window (hourly-window.js fetchHours)
+// comes near it; its last hours past this stay unfetched.
+var FREE_PLAN_HOURS = 118;
 
 /**
  * Build the Timelines request URL. startTime is the floored current wall-clock
@@ -152,6 +157,7 @@ function mapResponse(json, nowEpoch, hours) {
     // Relative humidity (%), null where unreported — the Steadman option's
     // moisture input (adoptMapped resolves it; a null hour keeps the API feels).
     var humidityTrend = [];
+    var conditionTrend = [];
     // The anchor bucket's wind for the Steadman "now" value, null when the feed
     // omits it — unlike windTrend's 0, so a missing reading degrades to the API
     // value (the OWM/WU observation convention) instead of reading as calm.
@@ -178,6 +184,8 @@ function mapResponse(json, nowEpoch, hours) {
         windDirTrend.push(typeof values.windDirection === 'number'
             ? normalizeBearing(values.windDirection) : null);
         humidityTrend.push(typeof values.humidity === 'number' ? values.humidity : null);
+        // The condition at the stamp holds for the hour that starts there, as the rate does.
+        conditionTrend.push(condition.fromTomorrow(values.weatherCode));
         if (i === 0 && typeof values.windSpeed === 'number') {
             anchorWindKmh = values.windSpeed * MPS_TO_KMH;
         }
@@ -206,6 +214,7 @@ function mapResponse(json, nowEpoch, hours) {
         dewTrend: dewTrend,             // °F, unrounded (formatValue rounds per unit)
         windDirTrend: windDirTrend,     // degrees 0-359, "comes from"
         humidityTrend: humidityTrend,   // %, null where unreported
+        conditionTrend: conditionTrend, // condition.js ids, null where unreported
         startTime: intervalEpoch(intervals[anchor]),
         currentTemp: tempTrend[0],
         currentFeels: currentFeels,
@@ -257,11 +266,13 @@ TomorrowIoProvider.prototype.withProviderData = function(lat, lon, force, onSucc
     // The graph's window: 24 hours, or emery's 26 or 68 (fetch-options.js).
     // A day max reads reachHours: PEAK_HOURS, or the long span's 68 (asking PEAK_HOURS
     // there would cut the payload to 49); still one call per cycle.
-    var hours = hourlyWindow.windowHours(this.options);
+    // Through the days' end while a screen shows a days graph or Daily summary (fetchHours), held
+    // to the free plan's window (FREE_PLAN_HOURS).
+    var hours = Math.min(hourlyWindow.fetchHours(this.options, Math.floor(Date.now() / 1000)), FREE_PLAN_HOURS);
     WeatherProvider.requestMapped({
         url: buildUrl(lat, lon, this.apiKey, Math.floor(Date.now() / 1000),
-            (dayPeaks.wanted(this, 'uv') || dayPeaks.wanted(this, 'wind') || dayPeaks.wanted(this, 'gust'))
-                ? hourlyWindow.reachHours(hours) : hours),
+            Math.min((dayPeaks.wanted(this, 'uv') || dayPeaks.wanted(this, 'wind') || dayPeaks.wanted(this, 'gust'))
+                ? hourlyWindow.reachHours(hours) : hours, FREE_PLAN_HOURS)),
         id: 'tomorrowio', label: 'Tomorrow.io',
         map: function(json) { return mapResponse(json, Math.floor(Date.now() / 1000), hours); }
     }, (function(mapped) {
@@ -271,6 +282,7 @@ TomorrowIoProvider.prototype.withProviderData = function(lat, lon, force, onSucc
 };
 
 module.exports = {
+    FREE_PLAN_HOURS: FREE_PLAN_HOURS,
     buildUrl: buildUrl,
     mapResponse: mapResponse,
     TomorrowIoProvider: TomorrowIoProvider

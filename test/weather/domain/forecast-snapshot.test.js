@@ -113,7 +113,8 @@ test('every fetch option either changes the request or is one no answer depends 
   const changed = { fetchUv: false, fetchAqi: true, fetchPollen: true, pollenSource: 'dwd', fetchFeels: false,
     feelsFormula: 'steadman',
     dayPeakCodes: ['wind'], windUnits: 'mph', aqiScale: 'us', aqiSource: 'openmeteo', aqicnToken: 'x', forecastHours: 68,
-    drawn: ['cloud'], sources: { choices: { wind: 'dwd' }, keyed: ['yandex'] }, openMeteoModel: 'chmi_aladin_seamless' };
+    drawn: ['cloud'], sources: { choices: { wind: 'dwd' }, keyed: ['yandex'] }, openMeteoModel: 'chmi_aladin_seamless',
+    days: true };
   assert.deepEqual(Object.keys(changed).sort(), Object.keys(fetchOptions.defaults()).sort(),
     'every option has a changed value here');
   const ids = Object.keys(providerReadings.PROVIDERS);

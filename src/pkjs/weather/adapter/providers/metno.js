@@ -65,6 +65,29 @@ function entryCondition(entry) {
 }
 
 /**
+ * The weather condition of the hour starting at buckets[i]: its next_1_hours symbol
+ * (entryCondition), else, on the 6-hourly part of the feed (and the hours hourlyTail makes there),
+ * the next_6_hours symbol of the latest real bucket at or before it whose six hours span it.
+ * @param {Array} buckets The buckets, hourly from the anchor.
+ * @param {number} i The hour's index.
+ * @returns {?string} A condition id, or null when none names it.
+ */
+function hourCondition(buckets, i) {
+    var own = entryCondition(buckets[i]);
+    if (own) { return own; }
+    var t = entryEpoch(buckets[i]);
+    var k, at, six;
+    for (k = i; k >= 0 && k > i - TAIL_MAX_STEP_HOURS; k -= 1) {
+        six = buckets[k].data && buckets[k].data.next_6_hours;
+        at = entryEpoch(buckets[k]);
+        if (six && six.summary && at <= t && t < at + TAIL_MAX_STEP_HOURS * HOUR_SECONDS) {
+            return condition.fromMetno(six.summary.symbol_code);
+        }
+    }
+    return null;
+}
+
+/**
  * @param {Object} entry A locationforecast timeseries bucket.
  * @returns {number} Its clear-sky UV index, 0 when unreported.
  */
@@ -345,6 +368,7 @@ function mapResponse(json, nowEpoch, hours) {
     var feelsTrend = [];
     var dewTrend = [];
     var windDirTrend = [];
+    var conditionTrend = [];
     var currentFeels = null;
     var entry;
     var instant;
@@ -364,6 +388,7 @@ function mapResponse(json, nowEpoch, hours) {
         }
         tempF = celsiusToFahrenheit(instant.air_temperature);
         tempTrend.push(tempF);
+        conditionTrend.push(hourCondition(timeseries, i));
         // Steadman-computed (no Met.no feels field). Wind converts unrounded
         // (m/s × 3.6, not msToKmh's integer round); missing wind reads 0 like
         // windTrend, missing humidity → fall back to the plain temp so the
@@ -421,6 +446,8 @@ function mapResponse(json, nowEpoch, hours) {
         feelsTrend: feelsTrend,
         dewTrend: dewTrend,
         windDirTrend: windDirTrend,
+        // Each hour's condition (hourCondition): the days read it.
+        conditionTrend: conditionTrend,
         startTime: entryEpoch(timeseries[anchor]),
         currentTemp: celsiusToFahrenheit(timeseries[anchor].data.instant.details.air_temperature),
         currentFeels: currentFeels,
@@ -450,7 +477,9 @@ MetnoProvider.prototype.withProviderData = function(lat, lon, force, onSuccess, 
     // mapResponse computes it but the gate decides whether it lands, and
     // clear-sky uv is adopted only when something renders it.
     // The graph's window: 24 hours, or emery's 26 or 68 (fetch-options.js).
-    var hours = hourlyWindow.windowHours(this.options);
+    // Through the days' end while a screen shows a days graph or Daily summary (fetchHours): the
+    // one response reaches it, its 6-hourly part made hourly by hourlyTail.
+    var hours = hourlyWindow.fetchHours(this.options, Math.floor(Date.now() / 1000));
     WeatherProvider.requestMapped({
         url: buildForecastUrl(lat, lon), id: 'metno', label: 'Met.no',
         headers: metnoHeaders.HEADERS,
@@ -465,5 +494,6 @@ module.exports = {
     mapResponse: mapResponse,
     hourlyTail: hourlyTail,
     buildForecastUrl: buildForecastUrl,
+    hourCondition: hourCondition,
     MetnoProvider: MetnoProvider
 };

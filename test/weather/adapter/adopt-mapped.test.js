@@ -61,7 +61,9 @@ function fullMapped() {
     currentHumidity: 60,
     currentWindKmh: 20,
     uvTrend: series(24, () => 3),
-    currentCondition: 'partly'
+    currentCondition: 'partly',
+    conditionTrend: series(24, () => 'rain'),
+    dailyForecast: [{ at: START, high: 60, low: 40, condition: 'rain' }]
   });
 }
 
@@ -96,7 +98,7 @@ function snapshot(p) {
 
 test('MAPPED_KEYS.all is the union of the groups, without duplicates', () => {
   const union = [].concat(KEYS.core, KEYS.zeroed, KEYS.empty, KEYS.feels, KEYS.numbers, KEYS.uv, KEYS.condition,
-    KEYS.sun);
+    KEYS.sun, KEYS.daily);
   assert.deepEqual(KEYS.all, union);
   assert.equal(new Set(KEYS.all).size, KEYS.all.length, 'no key in two groups');
   assert.deepEqual(KEYS.core, ['tempTrend', 'precipTrend', 'startTime', 'currentTemp']);
@@ -127,6 +129,7 @@ test('a reused instance: every optional key absent → each field gets its docum
   assert.deepEqual(p.uvTrend, [], 'uvTrend emptied');
   assert.equal(p.currentCondition, null, 'currentCondition nulled');
   assert.equal(p.currentHumidity, null, 'currentHumidity nulled');
+  assert.equal(p.dailyForecast, null, 'dailyForecast nulled');
   assert.equal(p.hasValidData(), true);
 });
 
@@ -358,4 +361,13 @@ test('adopting the same mapped object twice leaves identical state', () => {
       assert.deepEqual(JSON.parse(JSON.stringify(snapshot(p))), once, formula);
     });
   });
+});
+
+test('the daily forecast is copied as an array, and anything else reads as none', () => {
+  const p = new WeatherProvider();
+  const m = fullMapped();
+  p.adoptMapped(m);
+  assert.equal(p.dailyForecast, m.dailyForecast);
+  p.adoptMapped(Object.assign(coreOnly(), { dailyForecast: 'junk' }));
+  assert.equal(p.dailyForecast, null);
 });

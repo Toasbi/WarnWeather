@@ -235,6 +235,30 @@ test('the bake\'s settings: the union\'s rows, the bars while one style draws th
   assert.equal(S.thirdLine, 'uv', 'the settings are not touched');
 });
 
+test('a days graph (ADR 0014): its record names its days, On axis packs as On graph, no hourly length', () => {
+  const FIVE = Object.assign({}, LONG, { forecastHours: '120', forecastAxisNumbers: 'axis' });
+  const S = styled(['1', '2'], FIVE);
+  const payload = buildClayPayload(S, EMERY, NOW);
+  const rec = payload.CLAY_GRAPH_STYLE_2_UINT8;
+  assert.equal(rec[GS.HOURS], 120);
+  assert.equal(rec[GS.FLAGS] & ~wire.FLAG_NIGHT,
+    forecastAxis.wireBits(Object.assign({}, S, FIVE, { forecastAxisNumbers: 'graph' }), require('../../../src/pkjs/config-ui/lib/platform.js').computeEnv(EMERY)),
+    'On axis packs as On graph');
+  assert.equal(buildClayPayload(styled(['1', '2'], Object.assign({}, FIVE, { forecastHours: '72' })), EMERY, NOW)
+    .CLAY_GRAPH_STYLE_2_UINT8[GS.HOURS], 72);
+  // The hourly series follows the first style's 24 h: the days graph counts as no length.
+  assert.equal(wire.hoursSent(S, EMERY), 24);
+  assert.equal(wire.weatherSettings(S, EMERY).forecastHours, '24');
+  assert.equal(wire.hoursSent(styled(['2'], FIVE), EMERY), 24, 'a days graph alone: today\'s 24 h');
+  assert.equal(wire.hoursSent(styled(['1', '2', '3'], FIVE, LONG), EMERY), 68, 'the longest hourly style\'s');
+  // A days graph as the first style alone: its record rides, the bake its own.
+  const lone = styled(['1'], null, null, { forecastHours: '72' });
+  const loneRec = buildClayPayload(lone, EMERY, NOW).CLAY_GRAPH_STYLE_1_UINT8;
+  assert.equal(loneRec[GS.HOURS], 72);
+  assert.deepEqual(loneRec.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows');
+  assert.equal(wire.hoursSent(lone, EMERY), 24);
+});
+
 test('the bake sends one metric twice when one style draws it as a line and another as a stripe', () => {
   const two = Object.assign({}, LONG, { thirdLine: 'precip_prob', secondaryLine: 'cloud',
     secondaryLineStyle: 'stripeTop', thirdLineStyle: 'stripeTop' });

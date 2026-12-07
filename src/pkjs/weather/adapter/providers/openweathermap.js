@@ -1,7 +1,10 @@
 var WeatherProvider = require('../provider.js');
 var mphToKmh = require('../../../wire/domain/wire-units.js').mphToKmh;
 var condition = require('../../domain/condition.js');
+var hourlyWindow = require('../../domain/hourly-window.js');
 var request = WeatherProvider.request;
+// The free 5 day / 3 hour forecast (the One Call key answers it): the days past One Call's 48 hours.
+var FORECAST_3H_URL = 'https://api.openweathermap.org/data/2.5/forecast';
 var failure = WeatherProvider.failure;
 
 /**
@@ -121,7 +124,100 @@ function mapOneCall(json) {
         startTime: hourly[0].dt,
         currentTemp: current.temp,
         currentCondition: currentConditionOf(current),
-        sunTimes: sunTimesOf(json.daily)
+        // Each hour's condition (the days read it): its first `weather` entry, as now's.
+        conditionTrend: hourly.map(function(entry) { return currentConditionOf(entry); }),
+        sunTimes: sunTimesOf(json.daily),
+        dailyForecast: dailyOf(json.daily)
+    };
+}
+
+/**
+ * One Call's own daily forecast (forecast-model.js MAPPED_KEYS.daily): each day's high and low
+ * (°F under units=imperial) and condition, `at` the day's dt, its local noon.
+ *
+ * @param {*} daily One Call `daily`.
+ * @returns {?Array<{at: number, high: ?number, low: ?number, condition: ?string}>} null without one.
+ */
+function dailyOf(daily) {
+    if (!Array.isArray(daily) || !daily.length) { return null; }
+    return daily.filter(function(day) { return day && typeof day.dt === 'number'; }).map(function(day) {
+        var temp = day.temp || {};
+        return {
+            at: day.dt,
+            high: typeof temp.max === 'number' ? temp.max : null,
+            low: typeof temp.min === 'number' ? temp.min : null,
+            condition: currentConditionOf(day)
+        };
+    });
+}
+
+// The free 5 day / 3 hour forecast's stamps are 3 hours apart; each record's rain and snow are
+// the 3 hours before its stamp.
+var STEP_SECONDS = 3 * 3600;
+
+/**
+ * The 5 day / 3 hour forecast's records made hourly, as One Call `hourly` entries, for the hours
+ * after `after` up to `end` (the days' reach, past One Call's 48 hours): the instants (temperature,
+ * feels-like, wind, pressure, cloud, humidity, bearing) run linearly from the record before to the
+ * record at or after the hour, each record's 3-hour rain and snow spread evenly over its hours
+ * (totals kept) with its chance and condition. No UV and no dew point: the records have none.
+ *
+ * @param {*} list The forecast's `list` (units=imperial: °F, mph).
+ * @param {number} after The last One Call hour, epoch seconds.
+ * @param {number} end The first hour not wanted, epoch seconds.
+ * @returns {Object[]} One Call-shaped hourly entries, ascending; [] for an unusable list.
+ */
+function hourlyFrom3h(list, after, end) {
+    var rows = Array.isArray(list) ? list.filter(function(r) {
+        return r && typeof r.dt === 'number' && r.main && typeof r.main.temp === 'number';
+    }) : [];
+    var out = [];
+    var t, k = 0, block, a, b;
+    for (t = after + 3600; t < end; t += 3600) {
+        // The record whose 3 hours hold the hour [t, t + 1 h): the first stamped after t.
+        while (k < rows.length && rows[k].dt <= t) { k += 1; }
+        if (k >= rows.length || rows[k].dt - t > STEP_SECONDS) { break; }
+        block = rows[k];
+        // The instants at t: between the record at or before it and the one after.
+        b = block;
+        a = k > 0 && block.dt - rows[k - 1].dt === STEP_SECONDS ? rows[k - 1] : block;
+        out.push(hourEntry(t, a, b, a === b ? 1 : (t - a.dt) / STEP_SECONDS, block));
+    }
+    return out;
+}
+
+/**
+ * One hour between two 3-hourly records (hourlyFrom3h).
+ * @param {number} t The hour's stamp, epoch seconds.
+ * @param {Object} a The record at or before the hour (or `b`).
+ * @param {Object} b The record after it.
+ * @param {number} f How far from a to b, 0..1.
+ * @param {Object} block The record whose 3 hours hold the hour: its rain, chance and condition.
+ * @returns {Object} A One Call hourly entry.
+ */
+function hourEntry(t, a, b, f, block) {
+    var lerp = function(x, y) {
+        if (typeof x === 'number' && typeof y === 'number') { return x + (y - x) * f; }
+        return typeof y === 'number' ? y : undefined;
+    };
+    var am = a.main || {}, bm = b.main || {}, aw = a.wind || {}, bw = b.wind || {};
+    var spread = function(amount) {
+        return amount && typeof amount['3h'] === 'number' ? { '1h': amount['3h'] / 3 } : undefined;
+    };
+    return {
+        dt: t,
+        temp: lerp(am.temp, bm.temp),
+        feels_like: lerp(am.feels_like, bm.feels_like),
+        pressure: lerp(am.pressure, bm.pressure),
+        humidity: lerp(am.humidity, bm.humidity),
+        clouds: lerp(a.clouds && a.clouds.all, b.clouds && b.clouds.all),
+        wind_speed: lerp(aw.speed, bw.speed),
+        wind_gust: lerp(aw.gust, bw.gust),
+        wind_deg: bw.deg,
+        pop: block.pop,
+        rain: spread(block.rain),
+        snow: spread(block.snow),
+        weather: block.weather
     };
 }
 
@@ -205,12 +301,50 @@ OpenWeatherMapProvider.prototype.withProviderData = function(lat, lon, force, on
         // serves both). adoptMapped owns the adoption and the feels/uv gates,
         // the same on every provider: "no feels selection" means no feels data,
         // and the UV series lands only when options.fetchUv is on.
-        this.adoptMapped(mapOneCall(weatherData));
-        onSuccess();
+        if (!this.options.days) {
+            this.adoptMapped(mapOneCall(weatherData));
+            onSuccess();
+            return;
+        }
+        // A days graph or Daily summary: the hours past One Call's 48 come from the same key's
+        // free 5 day / 3 hour forecast, one request more. Non-fatal: without it the days stop
+        // where One Call's hours do.
+        this.withForecast3h(lat, lon, (function(list) {
+            var hourly = weatherData.hourly;
+            var end = hourlyWindow.daysEnd(Math.floor(Date.now() / 1000));
+            var data = Object.assign({}, weatherData, {
+                hourly: hourly.concat(hourlyFrom3h(list, hourly[hourly.length - 1].dt, end))
+            });
+            this.adoptMapped(mapOneCall(data));
+            onSuccess();
+        }).bind(this));
     }).bind(this), onFailure);
+};
+
+/**
+ * The free 5 day / 3 hour forecast's records for the place (units=imperial, the One Call key).
+ * Always calls back: with null when the request or its answer fails.
+ * @param {number} lat Latitude.
+ * @param {number} lon Longitude.
+ * @param {function(?Array)} callback Receives the answer's `list`, or null.
+ * @returns {void}
+ */
+OpenWeatherMapProvider.prototype.withForecast3h = function(lat, lon, callback) {
+    var url = FORECAST_3H_URL + '?appid=' + encodeURIComponent(this.apiKey) + '&lat=' + lat + '&lon=' + lon
+        + '&units=imperial';
+    request(url, 'GET', function(response) {
+        var list = null;
+        try { list = JSON.parse(response).list; }
+        catch (ex) { list = null; }
+        callback(Array.isArray(list) ? list : null);
+    }, function(error) {
+        console.log('[!] OpenWeatherMap 3-hour forecast failed: ' + JSON.stringify(error));
+        callback(null);
+    });
 };
 
 // The pure mapper, exposed for the adapter's tests (MAPPED_KEYS conformance).
 OpenWeatherMapProvider.mapOneCall = mapOneCall;
+OpenWeatherMapProvider.hourlyFrom3h = hourlyFrom3h;
 
 module.exports = OpenWeatherMapProvider;
