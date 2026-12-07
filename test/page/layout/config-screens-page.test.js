@@ -486,7 +486,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s chip takes the Calendar\'s
   assert.ok(body.indexOf(hint) > body.indexOf('data-k="daily"'), 'under its chip');
   page.tapEditor({ se: 'add', k: 'daily' });
   body = editorOf(page).body;
-  assert.deepEqual(editorRows(body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary', 'Forecast graph · 66 h · Fill'],
+  assert.deepEqual(editorRows(body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days', 'Forecast graph · 66 h · Fill'],
     'the Calendar made room, for 5 days');
   assert.deepEqual([page.S.viewTop0].concat(dailyKeys(page)), ['none', '2', '5', true, true]);
   assert.equal(body.indexOf(hint), -1, 'no Calendar, nothing more to say');
@@ -497,7 +497,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s chip takes the Calendar\'s
   page.tapEditor({ se: 'add', k: 'radarbar' });
   assert.ok(editorOf(page).body.indexOf(hint) !== -1);
   page.tapEditor({ se: 'add', k: 'daily' });
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar', 'Daily summary',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar', 'Daily summary · 3 days',
     'Forecast graph · 66 h · Fill']);
   assert.deepEqual([page.S.viewTop0].concat(dailyKeys(page)), ['none', '3', '3', true, true]);
   // Where even 3 days don't fit without the Calendar, no chip: no screen that fits is like that,
@@ -518,18 +518,29 @@ test('the editor on a Pebble Time 2: Daily summary\'s row, its Edit, its ≡ any
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'rm', j: 1 });
   page.tapEditor({ se: 'add', k: 'daily' });
-  // Its chip puts it right over the bottom graph, a row of its own: its ≡, its name, its Edit
-  // (its days are its editor's now) and its ✕.
+  // Its chip puts it right over the bottom graph, a row of its own: its ≡, its name, its Days
+  // dropdown (the owner, 2026-12-07: "keep its drop down for the days"), its Edit and its ✕.
   let ed = editorOf(page);
-  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary', 'Forecast graph · 66 h · Fill']);
+  assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days', 'Forecast graph · 66 h · Fill']);
   assert.deepEqual(dailyKeys(page), ['2', '5', true, true], 'the 2 rows above it, the Watch bar aside');
   const row = editorRow(ed.body, 3);
   assert.ok(row.indexOf('<div class="se-mid"><span class="se-name">Daily summary</span><span class="se-ctl">'
+    + ui.dropdown('5 days', { 'data-se': 'size', 'data-j': 3, 'aria-haspopup': 'dialog', 'aria-label': 'Days: 5 days' })
     + ui.editButton('Edit', { 'data-se': 'editdaily', 'data-j': 3, 'aria-haspopup': 'dialog',
       'aria-label': 'Edit Daily summary' }) + '</span></div>') !== -1, row);
   assert.notEqual(row.indexOf('data-grip="3"'), -1, 'it moves by its ≡');
   assert.notEqual(row.indexOf('aria-label="Remove Daily summary"'), -1);
-  assert.equal(row.indexOf('sel-wrap'), -1, 'no dropdown');
+  // Its Days dropdown, as the forecast graph's row has its length: 3 days from the row itself.
+  assert.notEqual(row.indexOf('aria-label="Days: 5 days"'), -1, 'its days dropdown');
+  page.tapEditor({ se: 'size', j: 3 });
+  assert.equal(sheetTitle(page, 'screenRowSize'), 'Daily summary days');
+  assert.deepEqual(sheetOptions(page), ['5 days ✓', '3 days']);
+  page.pickOption('screenRowSize', '3');
+  assert.deepEqual(editorRows(editorOf(page).body)[3], 'Daily summary · 3 days');
+  assert.deepEqual(dailyKeys(page), ['2', '3', true, true], 'stored at once');
+  page.tapEditor({ se: 'size', j: 3 });
+  page.pickOption('screenRowSize', '5');
+  assert.deepEqual(dailyKeys(page), ['2', '5', true, true]);
   page.tapEditor({ se: 'editdaily', j: 3 });
   page.openModalSelect('dailyEditDays');
   page.pickOption('dailyEditDays', '3');
@@ -538,14 +549,14 @@ test('the editor on a Pebble Time 2: Daily summary\'s row, its Edit, its ≡ any
   page.tapEditor({ se: 'add', k: 'fcbar' });
   // Its ≡ takes it anywhere under the Watch bar: between the clock and the Forecast bar, over
   // the clock, under the graph.
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 3 days',
     'Forecast graph · 66 h · Fill'], 'a bar goes over the bottom graph and Daily summary right over it');
   page.docDispatch('keydown', { key: 'ArrowUp', target: grip(3), preventDefault() {} });
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Daily summary', 'Forecast bar',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Daily summary · 3 days', 'Forecast bar',
     'Forecast graph · 66 h · Fill']);
   assert.equal(page.S.viewDaily0, '1');
   page.docDispatch('keydown', { key: 'ArrowUp', target: grip(2), preventDefault() {} });
-  assert.deepEqual(editorRows(editorOf(page).body).slice(0, 3), ['Watch bar', 'Daily summary', 'Clock']);
+  assert.deepEqual(editorRows(editorOf(page).body).slice(0, 3), ['Watch bar', 'Daily summary · 3 days', 'Clock']);
   assert.deepEqual([page.S.viewDaily0, page.S.viewTop0], ['0', 'none']);
   page.docDispatch('keydown', { key: 'ArrowUp', target: grip(1), preventDefault() {} });
   assert.equal(editorRows(editorOf(page).body)[0], 'Watch bar', 'never over the Watch bar');
@@ -553,21 +564,21 @@ test('the editor on a Pebble Time 2: Daily summary\'s row, its Edit, its ≡ any
     page.docDispatch('keydown', { key: 'ArrowDown', target: grip(j), preventDefault() {} });
   }
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Forecast graph · 66 h · Fill',
-    'Daily summary']);
+    'Daily summary · 3 days']);
   assert.deepEqual(dailyKeys(page), ['3', '3', true, true], 'under the graph, its days along');
   assert.equal(cardRows(page.scroll.innerHTML)[0][1], 'Clock · Forecast bar · Forecast graph · Daily summary');
   // The graph's ✕ leaves it.
   page.tapEditor({ se: 'rm', j: 3 });
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary']);
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 3 days']);
   assert.equal(page.S.viewDaily0, '2');
   // Beside the calendar: over it or under it.
   page.tapEditor({ se: 'add', k: 'cal' });
   page.docDispatch('keydown', { key: 'ArrowUp', target: grip(4), preventDefault() {} });
   page.docDispatch('keydown', { key: 'ArrowUp', target: grip(3), preventDefault() {} });
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Daily summary', 'Clock',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Daily summary · 3 days', 'Clock',
     'Forecast bar']);
   page.docDispatch('keydown', { key: 'ArrowUp', target: grip(2), preventDefault() {} });
-  assert.deepEqual(editorRows(editorOf(page).body).slice(0, 3), ['Watch bar', 'Daily summary', 'Calendar · 2 rows']);
+  assert.deepEqual(editorRows(editorOf(page).body).slice(0, 3), ['Watch bar', 'Daily summary · 3 days', 'Calendar · 2 rows']);
   assert.deepEqual([page.S.viewDaily0, page.S.viewTop0], ['0', 'cal'], 'the calendar stays');
   // Its own ✕ takes it off.
   page.tapEditor({ se: 'rm', j: 1 });
@@ -619,7 +630,7 @@ test('Daily summary\'s Edit opens its editor over the editor: its screen\'s pict
   page.clickModalToggle('dailyEditWeekdays');
   page.doneDialog();
   assert.deepEqual(dailyKeys(page), ['2', '5', true, false]);
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days',
     'Forecast graph · 66 h · Fill']);
   // Opened again, it reads the screen's row.
   page.tapEditor({ se: 'editdaily', j: 3 });
@@ -641,7 +652,7 @@ test('Daily summary\'s editor greys out what the watch has no room for, each say
   // 3 days without their weekdays fit beside the calendar: its chip is back.
   page.tapEditor({ se: 'add', k: 'cal' });
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
-    'Daily summary', 'Forecast graph · 66 h · Fill']);
+    'Daily summary · 3 days', 'Forecast graph · 66 h · Fill']);
   page.tapEditor({ se: 'editdaily', j: 4 });
   page.openModalSelect('dailyEditDays');
   assert.deepEqual(sheetOptions(page), ['5 days (off: Too tall for the watch)', '3 days ✓']);
@@ -667,7 +678,7 @@ test('Daily summary\'s editor on a screen too tall already: the screen editor\'s
     'emery');
   page.tapAction('openScreen', 0);
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
-    'Daily summary', 'Forecast graph · 66 h · Fill']);
+    'Daily summary · 5 days', 'Forecast graph · 66 h · Fill']);
   page.tapEditor({ se: 'editdaily', j: 4 });
   assert.ok(page.modal.innerHTML.indexOf(ui.note(SP.TOO_TALL)) > page.modal.innerHTML.indexOf('ds-pin'));
   // What makes it shorter is never greyed out, though the screen stays too tall: it is how to
@@ -705,7 +716,7 @@ test('Daily summary\'s editor: Bold values as the screen has it, stored at once,
   const page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'emery');
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days',
     'Forecast graph · 66 h · Fill']);
   assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '5', true, true, true], 'bold, as stored');
   page.tapEditor({ se: 'editdaily', j: 3 });
@@ -763,7 +774,7 @@ test('Daily summary\'s chip on a bold screen: 3 days, then Bold values off where
   assert.deepEqual(editorRows(body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast graph · 66 h · Fill']);
   assert.equal(body.indexOf(SP.DAILY_FOR_CAL), -1, 'the Calendar stays');
   page.tapEditor({ se: 'add', k: 'daily' });
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Daily summary',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Daily summary · 3 days',
     'Forecast graph · 66 h · Fill']);
   assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '3', true, true, false]);
   // With a second bar, without the Calendar too.
@@ -771,7 +782,7 @@ test('Daily summary\'s chip on a bold screen: 3 days, then Bold values off where
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'radarbar' });
   page.tapEditor({ se: 'add', k: 'daily' });
-  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar', 'Daily summary',
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar', 'Daily summary · 3 days',
     'Forecast graph · 66 h · Fill']);
   assert.deepEqual([page.S.viewTop0].concat(dailyKeys(page), page.S.viewDailyBold0), ['none', '3', '3', true, true,
     false]);

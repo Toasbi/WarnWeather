@@ -48,7 +48,9 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   watch's, redrawn at each change, and under it the screen's Days (5 days, 3 days), Weather icons,
   Weekdays and Bold values (`screens-page.js` `openDaily`, `custom-layout-schema.js`
   `dailySection`). Each change lands on the screen at once, so the picture, the screen editor and
-  Save see it; × puts back what the editor changed, Done keeps it. The row's Days picker is gone.
+  Save see it; × puts back what the editor changed, Done keeps it. The row keeps a Days dropdown
+  beside its Edit, as the forecast graph's row has its length (the owner, 7 Dec: "the daily
+  summary should keep its drop down for the days in the screens settings").
 - What the watch has no room for is greyed out, saying "Too tall for the watch", as the screen
   editor's Rows and Size picker does: 5 days, Weather icons, Weekdays or Bold values turned on
   where the screen would stop fitting. What makes Daily summary shorter (3 days, a row turned off)

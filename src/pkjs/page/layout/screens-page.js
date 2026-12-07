@@ -1251,11 +1251,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         pick: null, graph: null, drawn: false, frame: null, items: null, roll: { timer: null, raf: 0 }, into: -1 };
 
     /**
-     * A size as its dropdown and its picker read it: "2 rows", "Fill".
-     * @param {string} v The calendar's rows or a graph's size ('2' | '3' | '4' | 'fill').
+     * A size as its dropdown and its picker read it: "2 rows", "Fill", "5 days".
+     * @param {string} v The calendar's rows, a graph's size ('2' | '3' | '4' | 'fill') or Daily
+     *     summary's days ('3' | '5').
+     * @param {Object} [b] The row's block.
      * @returns {string}
      */
-    function sizeLabel(v) {
+    function sizeLabel(v, b) {
+        if (b && M.isDaily(b)) { return v + ' days'; }
         return v === 'fill' ? 'Fill' : v + ' rows';
     }
 
@@ -1284,13 +1287,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The option a row's Rows or Size picker sets: the calendar's rows, a graph's size. Daily
-     * summary's days are its editor's (openDaily).
+     * The option a row's Rows, Size or Days picker sets: the calendar's rows, a graph's size,
+     * Daily summary's days (on its row as on the forecast graph's its length, and in its editor
+     * too: the owner, 2026-12-07, "the daily summary should keep its drop down for the days").
      * @param {Object} b A block.
      * @returns {?{key: string, values: Array<string>, cap: string}} null for a row without one
      */
     function sizeOf(b) {
         if (b.k === 'cal') { return { key: 'rows', values: M.CAL_ROWS, cap: 'Rows' }; }
+        if (M.isDaily(b)) { return { key: 'days', values: M.DAILY_DAYS, cap: 'Days' }; }
         return M.isGraph(b) ? { key: 'size', values: M.GRAPH_SIZES, cap: 'Size' } : null;
     }
 
@@ -1375,8 +1380,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return r.opt.values.map(function (v) {
             var why = v === now || tall ? ''
                 : r.b.k === 'fc' && r.opt.key === 'size' && v === '2' ? FC_TOO_SMALL
+                : r.opt.key === 'days' ? (dailyRoom(S, env, 'days', v) ? '' : NO_ROOM)
                 : !fitsWatch(M.setOption(r.list, r.j, r.opt.key, v), ED.i, env) ? NO_ROOM : '';
-            return [len ? lengthLabel(S, r.b, v, env) : sizeLabel(v), v, why ? { desc: why, disabled: true }
+            return [len ? lengthLabel(S, r.b, v, env) : sizeLabel(v, r.b), v, why ? { desc: why, disabled: true }
                 : len ? { desc: LENGTH_DESC[v] } : v === 'fill' ? { desc: FILL } : {}];
         });
     }
@@ -1601,14 +1607,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 'aria-label': LENGTH_CAP + ': ' + span });
         }
         if (size) {
-            var shown = sizeLabel(b[size.key]);
+            var shown = sizeLabel(b[size.key], b);
             ctl += kit.dropdown(shown, { 'data-se': 'size', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': size.cap + ': ' + shown });
         } else if (M.barOfBlock(b)) {
             ctl = kit.editButton('Edit', { 'data-se': 'editbar', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': 'Edit ' + name });
-        } else if (M.isDaily(b)) {
-            ctl = kit.editButton('Edit', { 'data-se': 'editdaily', 'data-j': j, 'aria-haspopup': 'dialog',
+        }
+        if (M.isDaily(b)) {
+            ctl += kit.editButton('Edit', { 'data-se': 'editdaily', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': 'Edit ' + name });
         }
         var template = b.k === 'fc' && templateOf(S, env, list) >= 0;
