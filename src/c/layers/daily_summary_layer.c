@@ -42,10 +42,11 @@ typedef struct {
     uint8_t col[DAILY_SUMMARY_DAYS_MAX];
 } DaysShown;
 
-// emery: Gothic 24, bold with Bold values (as the graph's high and low).
-static GFont font_pick(void) {
-    return fonts_get_system_font(persist_get_forecast_numbers_bold() ? FONT_KEY_GOTHIC_24_BOLD
-                                                                     : FONT_KEY_GOTHIC_24);
+// emery: Gothic 24, bold with Bold values (as the graph's high and low) at 3 days
+// (daily_summary_bold).
+static GFont font_pick(uint8_t look) {
+    return fonts_get_system_font(daily_summary_bold(look, persist_get_forecast_numbers_bold())
+                                 ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_24);
 }
 
 static int16_t text_w(const char *text, GFont font) {
@@ -127,7 +128,7 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
         graphics_draw_line(ctx, GPoint(c * col_w, y0), GPoint(c * col_w, y1));
     }
     const DaysShown shown = days_shown(d, days, shared);
-    const GFont font = font_pick();
+    const GFont font = font_pick(look);
     const DailyRows rows = daily_summary_rows(look);
     const int icon_px = daily_look_icon_px(look);
     // The weekday and the high in the text's colour, the '|' and the low in the low's.
@@ -166,7 +167,7 @@ uint8_t daily_summary_layer_fit(uint8_t base, int graph_days, int w) {
     if (!d) { return base; }
     const int days = daily_look_days(base);
     const DaysShown shown = days_shown(d, days, graph_days == days);
-    const GFont font = font_pick();
+    const GFont font = font_pick(base);
     DailyWidths widths[DAILY_SUMMARY_DAYS_MAX];
     for (int k = 0; k < shown.n; ++k) {
         DayTexts t;

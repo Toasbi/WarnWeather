@@ -44,13 +44,14 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // countdown's dialog rows, its Count down to, Show seconds and After a flick among them, mirror the
   // fields packed in its one setting (countdown-page.js syncMirrors fills them at every render, and
   // countdownField and countdownTimePicked pack a change back), and Add a plugin countdown's list
-  // only names the countdown it adds (addPicked).
+  // only names the countdown it adds (addPicked). Daily summary's editor's Days, Weather icons and
+  // Weekdays write the screen's own keys (screens-page.js dailyPicked).
   assert.deepEqual(uiOnly.sort(), ['@AppSlotLead', '@AppSlotLead', '@AppSlotLead', '@AppSlotUpdates',
     '@AppSlotUpdates', '@AppSlotUpdates', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
     '@Lead', '@PluginValueAddPlugin', '@PluginValueAddPlugin',
     '@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
     '@PluginValueUpdates4', '@Replace', '@Seconds', '@To1', '@To2', '@To3', '@To4', '@WhileOn', 'countdownAddKind',
-    'graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
+    'dailyEditDays', 'dailyEditIcons', 'dailyEditWeekdays', 'graphStyleName', 'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom',
     'nightHoursSeparate', 'nightHoursTo', 'radarSource', 'screenRowSize', 'weatherOtherSourceFor']);
   const S = E.hydrate(schema, {}, platformLib.computeEnv({ platform: 'emery' }));
   const blob = E.serialize(schema, S);

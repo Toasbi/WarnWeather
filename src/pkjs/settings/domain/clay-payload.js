@@ -19,7 +19,7 @@ var forecastAxis = require('../../forecast-graphs/domain/forecast-axis.js');
 // Graph styles (emery): each view's style as the watch draws it, and the styles' records.
 var graphStyles = require('../../forecast-graphs/domain/graph-styles.js');
 var graphStyleWire = require('../../forecast-graphs/domain/graph-style-wire.js');
-// Daily summary's card (emery): CLAY_DAILY_SUMMARY.
+// Daily summary's screens (emery): CLAY_DAILY_SUMMARY, each screen's place, days, Weather icons and Weekdays.
 var dailySummary = require('../../layout/domain/daily-summary.js');
 
 // The radar's built-in no-rain text — the schema's radarNoRainText default and the
@@ -346,8 +346,8 @@ function buildClayPayload(settings, watchInfo, now, isHoliday) {
     // which emery's 1024 B inbox has room for and an aplite's 536 B has not.
     Object.assign(payload, graphStyleWire.buildStyleTuples(settings, watchInfo));
 
-    // Daily summary's place and days on each screen and Weather icons (ADR 0015), 0 while no screen
-    // shows it. Known emery only, like the records: no other watch draws it.
+    // Daily summary's place, days, Weather icons and Weekdays on each screen (ADR 0015), 0 while
+    // no screen shows it. Known emery only, like the records: no other watch draws it.
     if (env.graphStyles) { payload.CLAY_DAILY_SUMMARY = dailySummary.clayWord(settings, env); }
 
     return payload;

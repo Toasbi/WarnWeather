@@ -257,6 +257,11 @@
                 "defaultValue": "off"
               },
               {
+                "type": "hidden",
+                "messageKey": "dailySummaryIcons",
+                "defaultValue": true
+              },
+              {
                 "type": "select",
                 "messageKey": "screenRowSize",
                 "uiOnly": true,
@@ -330,6 +335,14 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDailyIcons0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyWeekdays0"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName0",
                 "defaultValue": ""
               },
@@ -392,6 +405,14 @@
                 "type": "hidden",
                 "messageKey": "viewDailyDays1",
                 "defaultValue": "5"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyIcons1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyWeekdays1"
               },
               {
                 "type": "hidden",
@@ -465,6 +486,14 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDailyIcons2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyWeekdays2"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName2",
                 "defaultValue": ""
               },
@@ -477,6 +506,78 @@
                 "type": "hidden",
                 "messageKey": "viewStripOff2",
                 "defaultValue": false
+              }
+            ]
+          },
+          {
+            "showWhen": {
+              "env": "graphStyles"
+            },
+            "sheetOnly": true,
+            "sheetId": "dailySummaryEdit",
+            "id": "dailySummaryEdit",
+            "title": "Daily summary",
+            "pinBlock": "dailyPicture",
+            "items": [
+              {
+                "type": "select",
+                "messageKey": "dailyEditDays",
+                "uiOnly": true,
+                "label": "Days",
+                "defaultValue": "5",
+                "optionsFrom": {
+                  "resolver": "dailyDaysOptions"
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "days"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailyEditIcons",
+                "uiOnly": true,
+                "label": "Weather icons",
+                "defaultValue": true,
+                "disabledWhen": {
+                  "when": "dailyNoRoom",
+                  "args": {
+                    "key": "icons"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "dailyNoRoomHint",
+                  "args": {
+                    "key": "icons"
+                  }
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "icons"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailyEditWeekdays",
+                "uiOnly": true,
+                "label": "Weekdays",
+                "defaultValue": true,
+                "disabledWhen": {
+                  "when": "dailyNoRoom",
+                  "args": {
+                    "key": "wd"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "dailyNoRoomHint",
+                  "args": {
+                    "key": "wd"
+                  }
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "wd"
+                }
               }
             ]
           },
@@ -3570,22 +3671,6 @@
                     }
                   ]
                 }
-              }
-            ]
-          },
-          {
-            "id": "dailySummary",
-            "title": "Daily summary",
-            "intro": "Shows each day's weather and its high and low. To add it to a screen and select its days, tap the screen on the Screens card.",
-            "showWhen": {
-              "env": "graphStyles"
-            },
-            "items": [
-              {
-                "type": "toggle",
-                "messageKey": "dailySummaryIcons",
-                "label": "Weather icons",
-                "defaultValue": true
               }
             ]
           }

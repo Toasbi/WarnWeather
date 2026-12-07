@@ -6,7 +6,7 @@
 // any difference. Built with -DPBL_PLATFORM_EMERY, the only platform with Daily summary.
 //
 // A header line `CONST` with the header's constants, then one line per case:
-//   L <look> = <days> <side> <icon_px> <lines> <text_h> <h> <wd> <icon> <hi> <lo>
+//   L <look> = <days> <side> <icon_px> <wd_h> <num_h> <h> <wd> <icon> <hi> <lo>
 //                                    daily_look_*, daily_summary_h, daily_summary_rows
 //   C <days> <w> <graph_days> = <col_w>                       daily_summary_col_w
 //   X <look> <col_x> <col_w> <wd> <hi> <bar> <lo> <icon> <icon_small>
@@ -17,11 +17,12 @@
 //   T <start - today> <n> = <past>                            daily_summary_past
 //   K <i> <start - origin> = <column>                         daily_summary_column
 //   W <wire> <screen> = <place> <look>                        daily_wire_place, daily_wire_look
-//   B <set> <join> <graph_days> = <look> <ticks_only>  daily_summary_base_look, _ticks_only
+//   B <look> <join> <graph_days> = <ticks_only>               daily_summary_ticks_only
 //   P <look> <graph_h> <ticks_only> = <look>                  daily_summary_plot_look
-//   S <days> <icons> <bold> = <look>  daily_summary_counted_look of a screen's setting, the look
-//                                     the settings page's fit check counts (view-cycle.js
-//                                     dailyLookOf)
+//   S <screen> <days> <icons> <weekdays> <bold> = <look> <bold>
+//                                     daily_wire_look of a screen's setting as the phone sends
+//                                     it, the look the settings page's fit check counts
+//                                     (view-cycle.js dailyLookOf), and daily_summary_bold
 // and a last line `END <l> <c> <x> <f> <t> <k> <w> <b> <p> <s>`, the cases' counts, so a shrunken
 // loop fails.
 
@@ -47,10 +48,10 @@ static DailyWidths widths(void) {
 
 int main(void) {
     printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d"
-           " %d %d\n",
+           " %d %d %d\n",
            DAILY_LOOK_DAYS, DAILY_LOOK_ICONS, DAILY_LOOK_SET, DAILY_LOOK_SMALL, DAILY_LOOK_STACKED,
-           DAILY_LOOK_NO_WD, DAILY_WIRE_BITS, DAILY_WIRE_PLACE, DAILY_WIRE_3DAYS, DAILY_WIRE_ICONS,
-           DAILY_WIRE_MASK, DAILY_JOIN_NONE, DAILY_JOIN_OVER, DAILY_JOIN_UNDER, DAILY_FONT_H,
+           DAILY_LOOK_NO_WD, DAILY_WIRE_BITS, DAILY_WIRE_PLACE, DAILY_WIRE_3DAYS, DAILY_WIRE_ICONS_OFF,
+           DAILY_WIRE_WD_OFF, DAILY_WIRE_MASK, DAILY_JOIN_NONE, DAILY_JOIN_OVER, DAILY_JOIN_UNDER, DAILY_FONT_H,
            DAILY_PAD, DAILY_GAP, DAILY_ICON_GAP, DAILY_ICON_PX, DAILY_ICON_SMALL_PX, DAILY_FIT_PAD,
            DAILY_GRAPH_GAP, DAILY_GRAPH_FOOT, DAILY_GRAPH_TICKS, DAILY_PLOT_MIN, DAILY_SUMMARY_DAY_S,
            DAILY_SUMMARY_NOON_S, status_cap_h(DAILY_FONT_H), status_ink_top(DAILY_FONT_H));
@@ -59,7 +60,7 @@ int main(void) {
         const DailyRows r = daily_summary_rows((uint8_t) look);
         printf("L %d = %d %d %d %d %d %d %d %d %d %d\n", look, daily_look_days((uint8_t) look),
                daily_look_side((uint8_t) look) ? 1 : 0, daily_look_icon_px((uint8_t) look),
-               daily_look_lines((uint8_t) look), daily_look_text_h((uint8_t) look),
+               daily_look_wd_h((uint8_t) look), daily_look_num_h((uint8_t) look),
                daily_summary_h((uint8_t) look), r.wd, r.icon, r.hi, r.lo);
         ++s_l;
     }
@@ -118,20 +119,23 @@ int main(void) {
             ++s_k;
         }
     }
-    // Every screen's 4 bits beside Weather icons and the bits above them.
-    for (int wire = 0; wire < 0x10000; wire += 7) {
+    // Every screen's 4 bits beside the screens' icons and weekdays bits, the retired bit 12 and
+    // the bits above them; then the whole word, past it and every bit.
+    static const uint32_t EDGES[] = { 0x1000, 0x7EFFF, 0x7FFFF, 0x80000, 0xFFFFFFFFu };
+    const int n_edges = (int)(sizeof(EDGES) / sizeof(EDGES[0]));
+    for (int k = -n_edges; k < 0x80000; k = k < 0 ? k + 1 : k + 23) {
+        const uint32_t word = k < 0 ? EDGES[k + n_edges] : (uint32_t) k;
         for (int screen = 0; screen < 3; ++screen) {
-            printf("W %d %d = %d %d\n", wire, screen, daily_wire_place((uint16_t) wire, screen),
-                   daily_wire_look((uint16_t) wire, screen));
+            printf("W %lu %d = %d %d\n", (unsigned long) word, screen, daily_wire_place(word, screen),
+                   daily_wire_look(word, screen));
             ++s_w;
         }
     }
-    for (int set = 0; set < 128; ++set) {
+    for (int look = 0; look < 128; ++look) {
         for (int join = DAILY_JOIN_NONE; join <= DAILY_JOIN_UNDER; ++join) {
             for (int g = 0; g <= 6; ++g) {
-                const uint8_t base = daily_summary_base_look((uint8_t) set, (uint8_t) join, g);
-                printf("B %d %d %d = %d %d\n", set, join, g, base,
-                       daily_summary_ticks_only((uint8_t) set, (uint8_t) join, g) ? 1 : 0);
+                printf("B %d %d %d = %d\n", look, join, g,
+                       daily_summary_ticks_only((uint8_t) look, (uint8_t) join, g) ? 1 : 0);
                 ++s_b;
             }
         }
@@ -145,12 +149,23 @@ int main(void) {
             }
         }
     }
-    for (int days = 3; days <= 5; days += 2) {
-        for (int icons = 0; icons <= 1; ++icons) {
-            for (int bold = 0; bold <= 1; ++bold) {
-                const uint8_t set = (uint8_t)(days | (icons ? DAILY_LOOK_ICONS : 0));
-                printf("S %d %d %d = %d\n", days, icons, bold, daily_summary_counted_look(set, bold != 0));
-                ++s_s;
+    // Each screen's setting as the phone sends it (layout/domain/daily-summary.js clayWord), in
+    // place 1: its days, its Weather icons and Weekdays (their bits set for off), with Bold values.
+    for (int screen = 0; screen < 3; ++screen) {
+        for (int days = 3; days <= 5; days += 2) {
+            for (int icons = 0; icons <= 1; ++icons) {
+                for (int wd = 0; wd <= 1; ++wd) {
+                    for (int bold = 0; bold <= 1; ++bold) {
+                        const uint32_t wire =
+                            ((uint32_t)(1 | (days == 3 ? DAILY_WIRE_3DAYS : 0)) << (DAILY_WIRE_BITS * screen))
+                            | (icons ? 0 : (uint32_t) DAILY_WIRE_ICONS_OFF << screen)
+                            | (wd ? 0 : (uint32_t) DAILY_WIRE_WD_OFF << screen);
+                        const uint8_t look = daily_wire_look(wire, screen);
+                        printf("S %d %d %d %d %d = %d %d\n", screen, days, icons, wd, bold, look,
+                               daily_summary_bold(look, bold != 0) ? 1 : 0);
+                        ++s_s;
+                    }
+                }
             }
         }
     }

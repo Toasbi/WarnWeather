@@ -50,6 +50,8 @@ var color = require('../../lib/color.js');
 // instead of a second opinion about it.
 var lineStyle = require('../../forecast-graphs/domain/line-style.js');
 var viewCycle = require('../../layout/domain/view-cycle.js');
+// Daily summary's screens as the watch draws them (ADR 0015).
+var dailySummary = require('../../layout/domain/daily-summary.js');
 // enabledAlerts, rainAlert and warnLookFor — the bake's and the packer's own reading
 // of the weather alerts and the warn looks, so the report and the watch cannot
 // disagree on what is on or how it looks.
@@ -301,8 +303,9 @@ function warningsCode(list) {
 // The most a batch's settings header may weigh, as JSON.stringify measures it: the ingest's own
 // MAX_SETTINGS_BYTES (supabase/functions/telemetry-ingest/handler.ts). The ingest writes the header
 // into every row of the batch, and answers a batch over it with a 413 that nothing retries, so the
-// fetches the batch reports would be lost.
-var MAX_SETTINGS_BYTES = 4096;
+// fetches the batch reports would be lost. 4096 until Daily summary's fields (4608 since): an ingest
+// still on 4096 answers the heaviest headers with that 413, so handler.ts deploys first.
+var MAX_SETTINGS_BYTES = 4608;
 
 /**
  * Fit a snapshot under MAX_SETTINGS_BYTES. Past it, its text fields go, the longest first, until it
@@ -584,6 +587,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     var customExt = customCycle
         ? graphStyles.wireCycle(safe, env, customCycle).map(function (v) { return viewCycle.packExt(v); })
         : null;
+    // Daily summary (ADR 0015) on each screen as the watch draws it (daily-summary.js
+    // telemetryCodes), while a screen shows it: only a known emery's custom screens do.
+    var dailyCodes = dailySummary.shown(safe, env) ? dailySummary.telemetryCodes(safe, env) : null;
     // --- the Nighttime card's gates, resolved once for the fields below ---------
     // Dim backlight is HARDWARE-gated, not only setting-gated: the red tint is
     // light_set_color_rgb888() and emery is the only watch with the LED
@@ -819,6 +825,13 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         customViewExt0: customExt ? customExt[0] : undefined,
         customViewExt1: customExt ? (customExt[1] || 0) : undefined,
         customViewExt2: customExt ? (customExt[2] || 0) : undefined,
+        // Daily summary (ADR 0015), each screen's while a screen shows it, absent while none does:
+        // 0 for a screen without it, else its place (1 + the bands above it) times 1000, its days
+        // times 100, 10 with Weather icons and 1 with Weekdays (2511: 5 days under one band, with
+        // both). Lockstep with handler.ts -- deploy it first.
+        dailySummary0: dailyCodes ? dailyCodes[0] : undefined,
+        dailySummary1: dailyCodes ? (dailyCodes[1] || 0) : undefined,
+        dailySummary2: dailyCodes ? (dailyCodes[2] || 0) : undefined,
         viewResetMin: toIntOrUndefined(safe.viewResetMin),
         // The Screen switching card's Double flick switch. Lockstep with the Deno telemetry-ingest
         // .strip() schema (handler.ts); ships OFF, so aplite's constant false is the default.
@@ -846,7 +859,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         forecastAxisNumbers: isEmery ? forecastAxis.numbers(safe) : undefined,
         forecastAxisScale: isEmery ? forecastAxis.scale(safe) : undefined,
         // Grid lines (ADR 0013), emery only, the first graph's, as chosen, in one number (the
-        // header's 4096 B cap had 14 B left: gridCode): 0 off, else 1 + the values' choice in
+        // header's cap, 4096 B then, had 14 B left: gridCode): 0 off, else 1 + the values' choice in
         // GRID_CODES (Auto until a side is picked). Lockstep with handler.ts -- deploy it first.
         grid: isEmery ? gridCode(safe) : undefined,
         vibe: !!safe.vibe,

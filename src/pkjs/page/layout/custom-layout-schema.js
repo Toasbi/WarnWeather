@@ -38,10 +38,15 @@ function customViewItems(i) {
         // The forecast graph's graph style: '1'|'2'|'3' (Pebble Time 2; graph-styles.js).
         {type: 'hidden', messageKey: 'viewStyle' + i, defaultValue: '1'},
         // Daily summary (Pebble Time 2; layout/domain/daily-summary.js): how many of the screen's
-        // rows stand above it, the Watch bar aside ('0' to '5', 'none' without it), and its days
-        // ('3' | '5').
+        // rows stand above it, the Watch bar aside ('0' to '5', 'none' without it), its days
+        // ('3' | '5'), and its Weather icons and Weekdays (booleans, set in its editor:
+        // dailySection). Those two have no default: absent, Weekdays reads on and Weather icons
+        // the first builds' one for every screen (dailySummaryIcons), as the phone reads them
+        // (view-cycle.js dailyLookOf).
         {type: 'hidden', messageKey: 'viewDaily' + i, defaultValue: 'none'},
         {type: 'hidden', messageKey: 'viewDailyDays' + i, defaultValue: '5'},
+        {type: 'hidden', messageKey: 'viewDailyIcons' + i},
+        {type: 'hidden', messageKey: 'viewDailyWeekdays' + i},
         // The screen's name ('' = its place's: Default, Flick 1, Flick 2). The page's own:
         // never compiled, never sent to the watch, never in telemetry (screens.js nameOf).
         {type: 'hidden', messageKey: 'viewName' + i, defaultValue: ''}
@@ -76,6 +81,10 @@ var storageSection = {
         // as it was before the key existed.
         {type: 'hidden', messageKey: 'radarMode', defaultValue: 'countdown'},
         {type: 'hidden', messageKey: 'healthMode', defaultValue: 'off'},
+        // The first builds' Weather icons of Daily summary, one for every screen (its card on the
+        // Watchface tab, gone with each screen's own in its editor): kept as stored, the icons of
+        // a screen that has none of its own (view-cycle.js dailyIconsOf).
+        {type: 'hidden', messageKey: 'dailySummaryIcons', defaultValue: true},
         // The screen editor's Rows and Size picker (screens-page.js opens it over the editor from
         // a row's dropdown): the calendar's rows, a graph's size or Daily summary's place, titled
         // by the row ("Calendar rows"), a size with no room greyed out. Page-only (uiOnly); '' is dormant, so the sheet
@@ -94,7 +103,52 @@ var storageSection = {
     ].concat(customViewItems(0), customViewItems(1), customViewItems(2))
 };
 
+// Daily summary's editor (Pebble Time 2, docs/adr/0015; screens-page.js openDaily, the owner's
+// ask of 2026-12-07): a dialog over the screen editor, opened by the Daily summary row's Edit, the
+// screen's picture pinned on top (block 'dailyPicture'), then the screen's Days, Weather icons and
+// Weekdays. Page-only rows (uiOnly), which the editor sets from the screen's Daily summary row as
+// it opens: each change lands on the row (onChange 'dailyPicked'), and what the watch has no room
+// for is greyed out, saying why. schema.js gates it to the watches that draw Daily summary.
+var dailySection = {
+    sheetOnly: true,
+    sheetId: 'dailySummaryEdit',
+    id: 'dailySummaryEdit',
+    title: 'Daily summary',
+    pinBlock: 'dailyPicture',
+    items: [{
+        type: 'select',
+        messageKey: 'dailyEditDays',
+        uiOnly: true,
+        label: 'Days',
+        defaultValue: '5',
+        optionsFrom: {resolver: 'dailyDaysOptions'},
+        onChange: 'dailyPicked',
+        onChangeArgs: {key: 'days'}
+    }, {
+        type: 'toggle',
+        messageKey: 'dailyEditIcons',
+        uiOnly: true,
+        label: 'Weather icons',
+        defaultValue: true,
+        disabledWhen: {when: 'dailyNoRoom', args: {key: 'icons'}},
+        hintFrom: {resolver: 'dailyNoRoomHint', args: {key: 'icons'}},
+        onChange: 'dailyPicked',
+        onChangeArgs: {key: 'icons'}
+    }, {
+        type: 'toggle',
+        messageKey: 'dailyEditWeekdays',
+        uiOnly: true,
+        label: 'Weekdays',
+        defaultValue: true,
+        disabledWhen: {when: 'dailyNoRoom', args: {key: 'wd'}},
+        hintFrom: {resolver: 'dailyNoRoomHint', args: {key: 'wd'}},
+        onChange: 'dailyPicked',
+        onChangeArgs: {key: 'wd'}
+    }]
+};
+
 module.exports = {
     customViewItems: customViewItems,
-    storageSection: storageSection
+    storageSection: storageSection,
+    dailySection: dailySection
 };

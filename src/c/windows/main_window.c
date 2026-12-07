@@ -149,13 +149,11 @@ static ViewSpec unpack_slot_spec(uint8_t slot) {
     ViewSpec spec = view_spec_unpack(config_get()->view_spec2[slot]);
     view_spec_apply_ext(&spec, config_get()->view_ext[slot]);
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: Daily summary's place and days on this screen (CLAY_DAILY_SUMMARY, daily_summary.h
+    // emery: Daily summary's place and look on this screen (CLAY_DAILY_SUMMARY, daily_summary.h
     // THE SETTING), fixed on the configured view before the folds below drop a band, at the
-    // height the settings page counted (each high over its low at 5 days with Bold values).
-    const uint16_t daily = config_get()->daily_summary;
-    view_spec_place_daily(&spec, daily_wire_place(daily, slot),
-                          daily_summary_counted_look(daily_wire_look(daily, slot),
-                                                     persist_get_forecast_numbers_bold()));
+    // height the settings page counted: its days, Weather icons and Weekdays.
+    const uint32_t daily = config_get()->daily_summary;
+    view_spec_place_daily(&spec, daily_wire_place(daily, slot), daily_wire_look(daily, slot));
 #endif
     return view_spec_resolve(spec, main_window_radar_has_data(), health_renderable());
 }
@@ -202,8 +200,8 @@ static uint8_t next_view_index(uint8_t from) {
 #if defined(PBL_PLATFORM_EMERY)
 // emery: Daily summary's band (docs/adr/0015) as the layout L of `spec` seats it, meeting the
 // view's forecast graph as `join` says, beside a graph of `graph_days` days (0 for an hourly one
-// or none it joins: it stands in its own columns). Right over a days graph of its days, the graph
-// keeps its ticks alone under its zero row.
+// or none it joins: it stands in its own columns). Right over or right under a days graph of its
+// days, with its weekdays, the graph keeps its ticks alone under its zero row.
 static void daily_summary_seat(const ViewSpec *spec, const MainLayout *L, uint8_t join,
                                int graph_days, int w) {
     const bool shown = spec->daily != 0 && L->daily.size.h > 0;
@@ -230,9 +228,7 @@ static void render_active_view(void) {
     const uint8_t daily_join = layout_daily_join(&spec);
     const int graph_days = daily_join != DAILY_JOIN_NONE ? forecast_layer_days() : 0;
     if (spec.daily) {
-        spec.daily_look = daily_summary_layer_fit(
-            daily_summary_base_look(spec.daily_look, daily_join, graph_days),
-            graph_days, bounds.size.w);
+        spec.daily_look = daily_summary_layer_fit(spec.daily_look, graph_days, bounds.size.w);
     }
 #endif
     // The two font-derived numbers the pure layout cannot measure for itself. The clock ink is

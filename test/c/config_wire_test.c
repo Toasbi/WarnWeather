@@ -282,15 +282,17 @@ static void platform_keys(void) {
     config_parse_wire(&d, &c);
     expect("graph_options.bare_bool.large_font", c.large_graph_font, 1);
     expect("graph_options.bare_bool.axis", c.forecast_axis, 0);
-    // Daily summary (docs/adr/0015): 4 bits a screen and bit 12 Weather icons, as sent.
+    // Daily summary (docs/adr/0015): 4 bits a screen, and each screen's Weather icons off and
+    // Weekdays off, as sent.
     put_core(&d);
-    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x1A03);
+    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x40A03);
     config_parse_wire(&d, &c);
-    expect("daily_summary.screens_icons", c.daily_summary, 0x1A03);
+    expect("daily_summary.screens_looks", c.daily_summary, 0x40A03);
+    // The first builds' bit 12 and the bits past the screens' are dropped.
     put_core(&d);
-    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x7F005);
+    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x1FF005);
     config_parse_wire(&d, &c);
-    expect("daily_summary.only_its_bits", c.daily_summary, 0x1005);
+    expect("daily_summary.only_its_bits", c.daily_summary, 0x7E005);
     put_core(&d);
     config_parse_wire(&d, &c);
     expect("daily_summary.older_phone", c.daily_summary, 0);

@@ -120,7 +120,8 @@ const EXPECTED_KEYS = [
   'hideInfoText','devStatsEnabled','devStatsClear','reset',
   // Custom-layout storage (sheetOnly section; see customViewItems in custom-layout-schema.js).
   'viewCount','customLayoutSeeded',
-  // Daily summary's card (emery: layout/domain/daily-summary.js KEYS, ADR 0015).
+  // Daily summary's first Weather icons, one for every screen, kept as stored (emery:
+  // layout/domain/daily-summary.js, ADR 0015).
   'dailySummaryIcons',
   // The rain radar's Off, apart from its source (2.6; hidden until Setup's Data sources).
   'radarEnabled',
@@ -132,8 +133,10 @@ const EXPECTED_KEYS = [
   'viewTopSize2','viewBodySize2','viewAlign2',
   // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob.
   'viewStyle0','viewStyle1','viewStyle2','graphStyles',
-  // Daily summary's place and days on each screen (Pebble Time 2, layout/domain/daily-summary.js).
+  // Daily summary's place, days, Weather icons and Weekdays on each screen (Pebble Time 2,
+  // layout/domain/daily-summary.js).
   'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
+  'viewDailyIcons0','viewDailyIcons1','viewDailyIcons2','viewDailyWeekdays0','viewDailyWeekdays1','viewDailyWeekdays2',
   // The screens' names (3.0): page-only, never compiled or sent (screens.js nameOf).
   'viewName0','viewName1','viewName2',
   // The status bars' names (3.0): page-only too (screens.js barName).
@@ -1624,25 +1627,34 @@ test('forecastHours: the Forecast length row closes the Other card, emery only',
   assert.equal(visible(null), false, 'hidden without watchInfo (fail closed)');
 });
 
-// Daily summary's card (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): its
-// Weather icons, which every screen it stands on shares; where it stands and its days are each
-// screen's, in the screen's editor.
-test('Daily summary: its card under Calendar\'s on the Watchface tab, Weather icons alone, emery only', () => {
-  const dailySummary = require('../../../src/pkjs/layout/domain/daily-summary.js');
+// Daily summary's editor (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): a
+// dialog over the screen editor with the screen's Days, Weather icons and Weekdays, page-only rows
+// the editor sets from the screen's row; no card of its own on the Watchface tab.
+test('Daily summary: its editor over the screen editor, Days, Weather icons and Weekdays, page-only, emery only', () => {
   const sections = schema.tabs.find((t) => t.id === 'watchface').sections;
-  const at = sections.findIndex((s) => s.id === 'dailySummary');
-  assert.ok(at > 0, 'the card is on the Watchface tab');
-  assert.equal(sections[at - 1].id, 'calendar', 'right under Calendar\'s card');
-  const card = sections[at];
-  assert.equal(card.title, 'Daily summary');
-  assert.equal(card.intro, 'Shows each day\'s weather and its high and low. To add it to a screen and select its '
-    + 'days, tap the screen on the Screens card.');
-  assert.deepEqual(card.items.map((it) => it.messageKey), [dailySummary.KEYS.icons]);
-  const icons = card.items[0];
-  assert.deepEqual([icons.type, icons.label, icons.defaultValue], ['toggle', 'Weather icons', true]);
-  const visible = (p) => showWhen.isVisible(card, { env: platform.computeEnv(p ? { platform: p } : null) });
+  assert.equal(sections.findIndex((s) => s.id === 'dailySummary'), -1, 'no card on the Watchface tab');
+  const dlg = sections.find((s) => s.sheetId === 'dailySummaryEdit');
+  assert.ok(dlg && dlg.sheetOnly, 'a dialog');
+  assert.equal(dlg.title, 'Daily summary');
+  assert.equal(dlg.pinBlock, 'dailyPicture', 'the screen\'s picture pinned on top');
+  assert.deepEqual(dlg.items.map((it) => [it.type, it.label, it.uiOnly]),
+    [['select', 'Days', true], ['toggle', 'Weather icons', true], ['toggle', 'Weekdays', true]]);
+  dlg.items.forEach((it) => assert.equal(it.onChange, 'dailyPicked', it.messageKey));
+  assert.deepEqual(dlg.items.map((it) => it.onChangeArgs.key), ['days', 'icons', 'wd']);
+  dlg.items.slice(1).forEach((it) => {
+    assert.deepEqual(it.disabledWhen, { when: 'dailyNoRoom', args: { key: it.onChangeArgs.key } }, it.messageKey);
+  });
+  const visible = (p) => showWhen.isVisible(dlg, { env: platform.computeEnv(p ? { platform: p } : null) });
   assert.equal(visible('emery'), true, 'shown on emery');
   ['basalt', 'diorite', 'flint', 'chalk', 'aplite', null].forEach((p) => assert.equal(visible(p), false, String(p)));
+  // Each screen's Weather icons and Weekdays are stored with no default: absent, Weekdays reads on
+  // and Weather icons the first builds' one for every screen, which stays a stored key.
+  [0, 1, 2].forEach((i) => ['viewDailyIcons', 'viewDailyWeekdays'].forEach((stem) => {
+    const it = byKey(stem + i);
+    assert.equal(it.type, 'hidden', stem + i);
+    assert.equal('defaultValue' in it, false, stem + i + ': no default');
+  }));
+  assert.deepEqual([byKey('dailySummaryIcons').type, byKey('dailySummaryIcons').defaultValue], ['hidden', true]);
 });
 
 // The forecast's left axis options (emery only; src/pkjs/forecast-graphs/domain/forecast-axis.js).
@@ -2267,12 +2279,11 @@ test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in w
     ['Battery', 'Bluetooth', 'Quiet time', 'Battery saver', 'Rain alert', 'Wind gusts alert', 'UV index alert',
       'Air quality (AQI) alert', 'Pollen alert', 'Wind speed alert', 'Moon phase', 'Countdown', 'Add values'],
     'the item sheets close the Alerts tab, in the card\'s order, then a countdown\'s dialog and its Add values');
-  // Time, Calendar and, on emery, Daily summary close the Watchface tab (order Time, Calendar,
-  // Daily summary) — the Status bars tab holds nothing but slot config.
+  // Time and Calendar close the Watchface tab (Daily summary has its editor over the screen
+  // editor, no card) — the Status bars tab holds nothing but slot config.
   const wfTitles = schema.tabs.find((t) => t.id === 'watchface')
     .sections.filter((s) => !s.sheetOnly).map((s) => s.title).filter(Boolean);
-  assert.deepEqual(wfTitles.slice(-3), ['Time', 'Calendar', 'Daily summary'],
-    'the Watchface tab ends with Time, Calendar, then Daily summary');
+  assert.deepEqual(wfTitles.slice(-2), ['Time', 'Calendar'], 'the Watchface tab ends with Time, then Calendar');
   assert.equal(byKey('statusTopLeft').hint, undefined, 'left-slot hint removed');
   const wsb = watch.sections.find((s) => s.title === 'Watch bar').items;
   assert.ok(!wsb.some((i) => i.type === 'staticText'), 'no note above the Watch bar slots');

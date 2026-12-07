@@ -1004,14 +1004,19 @@ test('dailyJoin: right over or right under the forecast graph, the body\'s or a 
 });
 
 test('dailySummaryH: the heights ADR 0015 names, in Gothic 24', () => {
-  const icons = vc.DAILY_LOOK_ICONS;
+  const icons = vc.DAILY_LOOK_ICONS, noWd = vc.DAILY_LOOK_NO_WD;
   assert.equal(vc.dailySummaryH(5 | icons), 55, '5 days with icons');
   assert.equal(vc.dailySummaryH(5), 35, 'icons off');
-  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_NO_WD), 38, 'under a days graph');
-  assert.equal(vc.dailySummaryH(3 | icons), 35, '3 days beside the icon');
+  assert.equal(vc.dailySummaryH(5 | icons | noWd), 38, 'Weekdays off');
+  assert.equal(vc.dailySummaryH(5 | noWd), 18, 'the numbers alone');
+  // 3 days: the weekday over the icon and the numbers side by side.
+  assert.equal(vc.dailySummaryH(3 | icons), 38, '3 days, the weekday over the icon beside the numbers');
+  assert.equal(vc.dailySummaryH(3), 35, 'icons off: as 5 days');
+  assert.equal(vc.dailySummaryH(3 | icons | noWd), 21, 'Weekdays off: the icon beside the numbers');
+  assert.equal(vc.dailySummaryH(3 | noWd), 18);
   assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 72, 'every high over its low');
   assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_SMALL), 53, '15 px icons');
-  assert.equal(vc.dailyLook({}), 5 | icons, 'the default look: 5 days with icons');
+  assert.equal(vc.dailyLook({}), 5 | icons, 'the default look: 5 days with icons and weekdays');
 });
 
 test('Daily summary in the fit check: a band at its height, flush over the graph, its gap under it, emery only', () => {

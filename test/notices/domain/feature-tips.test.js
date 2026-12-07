@@ -445,17 +445,19 @@ test('the grid lines tip names the Graphs tab, Forecast length\'s days, Grid lin
   assert.equal(tip.since, '3.6.0');
 });
 
-test('the Daily summary tip names the Watchface tab, the editor\'s chip, its ≡ and its days, on a Pebble Time 2', () => {
+test('the Daily summary tip names the Watchface tab, the editor\'s chip, and its editor\'s Edit and rows, on a Pebble Time 2', () => {
   const tip = featureTips.TIPS.find((x) => x.id === 'dailySummary');
   assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const screens = require('../../../src/pkjs/layout/domain/screens.js');
   assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen and tap ' + screens.KINDS.daily.name + '.') !== -1,
     tip.html);
-  assert.ok(tip.html.indexOf('drag\u00a0≡') !== -1, 'its handle, as the editor\'s hint names it: ' + tip.html);
-  // The row's Days picker reads "5 days" until 3 are picked (screens-page.js sizeLabel).
-  const [first, other] = screens.DAILY_DAYS.map((d) => d + ' days');
-  assert.ok(tip.html.indexOf('tap ' + first + ' and select ' + other + '.') !== -1, tip.html);
+  // Its editor's rows by their labels (custom-layout-schema.js dailySection), opened by its row's Edit.
+  const editor = require('../../../src/pkjs/page/layout/custom-layout-schema.js').dailySection;
+  const [days, icons, weekdays] = editor.items.map((it) => it.label);
+  assert.ok(tip.html.indexOf('To set ' + days + ', ' + icons + ', and ' + weekdays + ', tap Edit on its row.') !== -1,
+    tip.html);
+  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
   assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
   ['aplite', 'basalt', 'diorite', 'flint', 'chalk'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));

@@ -699,8 +699,9 @@
      * @param {Object} userData Page userData (the palette).
      * @param {{x: number, y: number, w: number, h: number}} box The band.
      * @param {string} tag The band's id suffix.
-     * @param {boolean} [ticksOnly] A days graph right under Daily summary of its days: its ticks
-     *     without its weekdays, its zero row DAILY_GRAPH_TICKS over its foot (forecast_layer.c).
+     * @param {boolean} [ticksOnly] A days graph right over or right under Daily summary of its
+     *     days with weekdays: its ticks without its weekdays, its zero row DAILY_GRAPH_TICKS over
+     *     its foot (forecast_layer.c).
      * @returns {string} SVG markup.
      */
     function graphBand(kind, S, env, userData, box, tag, ticksOnly) {
@@ -740,9 +741,10 @@
      * of the graph it joins (0 for an hourly graph or none: it stands alone, in its own columns),
      * the sample's days it shows (forecast-sample.js days: from today, so none is past and day i
      * stands in column i) with their texts and what they measure in Gothic 24 (bold with Bold
-     * values) and their icons at 17 and 15 px, and the look they fit in (daily-summary-look.js
-     * baseLook and fit, over the screen's width).
-     * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days and icons).
+     * values at 3 days: daily-summary-look.js bold) and their icons at 17 and 15 px, and the look
+     * they fit in (daily-summary-look.js fit, over the screen's width).
+     * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons and
+     *     weekdays).
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {Object} graphS The settings the view's forecast graph draws (its graph style's).
      * @param {Date} now Today.
@@ -753,7 +755,7 @@
         if (!spec.daily) { return null; }
         var set = VC.dailyLook(spec), days = DSL.days(set), join = VC.dailyJoin(spec);
         var graphDays = join !== DSL.JOIN.NONE ? spanHours.storedDays(graphS, env) : 0;
-        var bold = forecastAxis.numbersBold(S, env);
+        var bold = DSL.bold(set, forecastAxis.numbersBold(S, env));
         var shown = forecastSample.days(days, S.temperatureUnits, now).daily.slice(0, days).map(function (d) {
             var key = PixelIcon.keyOfIcon(COND_SUN + d.cond);
             var big = PixelIcon.forBox(key, 'emery', DSL.ICON_PX), small = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALL_PX);
@@ -762,8 +764,7 @@
                 bar: WT.width(DSL.FONT_H, bold, '|'), lo: WT.width(DSL.FONT_H, bold, t.lo),
                 icon: big ? big.w : 0, iconSmall: small ? small.w : 0 } };
         });
-        var base = DSL.baseLook(set, join, graphDays);
-        var look = DSL.fit(base, shown.map(function (d) { return d.w; }), DSL.colW(days, SCREEN[1].w, graphDays));
+        var look = DSL.fit(set, shown.map(function (d) { return d.w; }), DSL.colW(days, SCREEN[1].w, graphDays));
         return { join: join, look: look, graphDays: graphDays, bold: bold, shown: shown };
     }
 
@@ -934,8 +935,8 @@
         // settings as they are.
         var graphS = graphStylesPage.screenSettings(S, env, spec);
         // Daily summary (Pebble Time 2): its fitted look sizes its band, as on the watch; its day
-        // lines take the graph style's midnight line's colour. Right over a days graph of its days,
-        // the graph keeps its ticks alone.
+        // lines take the graph style's midnight line's colour. Right over or right under a days
+        // graph of its days, with its weekdays, the graph keeps its ticks alone.
         var dp = f === 1 ? dailyOf(spec, S, env, graphS, now) : null, clock = clockInk(S, f, cx.bw);
         if (dp) {
             cx.light = theme === 'light' || theme === 'bw-light';

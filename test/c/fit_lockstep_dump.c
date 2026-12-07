@@ -49,12 +49,12 @@
                              | ((c).align << 7))
 #ifdef PBL_PLATFORM_EMERY
 #define PLACE_DAILY(c, place, look) view_spec_place_daily(&(c), (place), (look))
-// emery: Daily summary's looks, one of each height its band can take: 5 days with and without
-// icons (55, 35), 3 days stacked beside the 15 px icons (52), 5 days stacked (72), 5 days without
-// weekdays (38).
+// emery: Daily summary's looks, one of each height a screen's setting gives its band: 5 days with
+// and without icons (55, 35), 3 days with icons (38), and Weekdays off: 3 days with icons (21), 5
+// days without them (18).
 static const uint8_t LOOKS[] = {
-    5 | DAILY_LOOK_ICONS, 5, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_SMALL | DAILY_LOOK_STACKED,
-    5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED, 5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD,
+    5 | DAILY_LOOK_ICONS, 5, 3 | DAILY_LOOK_ICONS, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD,
+    5 | DAILY_LOOK_NO_WD,
 };
 #define NLOOKS (sizeof(LOOKS) / sizeof(LOOKS[0]))
 #else
