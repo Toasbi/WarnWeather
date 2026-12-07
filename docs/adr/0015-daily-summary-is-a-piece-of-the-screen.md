@@ -179,3 +179,7 @@ shows Daily summary and only when its bytes change.
 - The screen editor gains a fourth piece kind; the preview draws it in `preview-watch.js`.
 - Daily summary's row opens an editor of its own over the screen editor, as a status bar's row
   and the forecast graph's do; the Watchface tab has no Daily summary card.
+- Telemetry reports each screen's Daily summary while a screen shows it (`dailySummary0` to
+  `dailySummary2`: 0 without it, else its place, as sent, times 1000, its days times 100, 10 with
+  Weather icons and 1 with Weekdays). The settings header's cap went from 4096 to 4608 B with them,
+  on the phone (`telemetry-settings.js`) and in the ingest (`handler.ts`), which deploys first.

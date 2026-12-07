@@ -946,7 +946,12 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   // long span, so graphStyleCount and both styles' lengths report.
   viewBody1: 'forecast', viewStyle1: '2', viewBody2: 'forecast', viewStyle2: '3',
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Longer'], styles: [null,
-    { forecastHours: '120' }, { forecastHours: '120' }] })
+    { forecastHours: '120' }, { forecastHours: '120' }] }),
+  // Daily summary (ADR 0015) on every screen, so each screen's field reports a code of its own
+  // (every code a screen with it reports takes 4 digits).
+  viewDaily0: '1', viewDailyDays0: '5', viewDailyIcons0: true, viewDailyWeekdays0: true,
+  viewDaily1: '0', viewDailyDays1: '3', viewDailyIcons1: false, viewDailyWeekdays1: true,
+  viewDaily2: '2', viewDailyDays2: '5', viewDailyIcons2: true, viewDailyWeekdays2: false
 });
 // The settings page's warnings at their longest: as many as the page lists (warnings.js
 // MAX_SHOWN), every kind among them and a second of the first kinds, so the warnings field is a
@@ -1081,6 +1086,40 @@ test('custom layouts report customViewExt0-2 = packExt per view; presets report 
   assert.equal(preset.customViewExt0, undefined);
   assert.equal(preset.customViewExt1, undefined);
   assert.equal(preset.customViewExt2, undefined);
+});
+
+// Daily summary (ADR 0015): each screen's place as the watch draws it (1 + the bands above it),
+// days, Weather icons and Weekdays in one number, while a screen shows it; nothing while none does,
+// and nothing on a watch without it.
+test('snapshot reports Daily summary per screen while a screen shows it: place, days, Weather icons and Weekdays', () => {
+  /**
+   * The three fields a snapshot reports.
+   * @param {Object} s Settings.
+   * @param {Object} [watchInfo] The watch (a known emery when left out; undefined for an unknown one).
+   * @returns {Array}
+   */
+  function daily(s, watchInfo) {
+    const snap = buildSettingsSnapshot(s, arguments.length > 1 ? watchInfo : { platform: 'emery' });
+    return [snap.dailySummary0, snap.dailySummary1, snap.dailySummary2];
+  }
+  const S = { layoutPreset: 'custom', viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast',
+    viewTop1: 'none', viewBody1: 'forecast', viewDaily0: 'none', viewDaily1: 'none' };
+  assert.deepEqual(daily(S), [undefined, undefined, undefined], 'none shows it: nothing');
+  assert.deepEqual(daily({}), [undefined, undefined, undefined], 'nor on a new install');
+  // Under the flick's clock: the Watch bar's strip, then the clock, then it.
+  S.viewDaily1 = '1';
+  assert.deepEqual(daily(S), [0, 2511, 0], '5 days under one band, both on; 0 for the screens without it');
+  Object.assign(S, { viewDailyDays1: '3', viewDailyIcons1: false });
+  assert.deepEqual(daily(S), [0, 2301, 0]);
+  Object.assign(S, { viewDailyIcons1: true, viewDailyWeekdays1: false });
+  assert.deepEqual(daily(S), [0, 2310, 0]);
+  // The first builds' Weather icons, one for every screen, until a screen has its own.
+  Object.assign(S, { viewDaily0: '0', dailySummaryIcons: false });
+  assert.deepEqual(daily(S), [1501, 2310, 0], 'over the calendar, the first builds\' icons off');
+  // Only a known emery draws it.
+  [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) => {
+    assert.deepEqual(daily(S, watchInfo), [undefined, undefined, undefined], JSON.stringify(watchInfo));
+  });
 });
 
 test('snapshot reports 3 days and 5 days as 72 and 120 on emery, the first graph\'s and the other styles\' alike', () => {
@@ -1532,9 +1571,10 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // 14 B left could take where two fields could not, made it 4091 of 4096, headroom 5. The days
 // graphs (ADR 0014) reporting their own option, 72 or 120, where forecastHours and the styles'
 // lengths read 24 before (the fixture's three graphs on 5 days, the longest), made it 4094 of 4096,
-// headroom 2. Daily summary (ADR 0015) reports nothing of its own: its smallest field (its days
-// and Weather icons in one number) takes 11 B, and its place in customViewExt's bits 13-14 up to
-// 3 B more on the fixture's two forecast screens.
+// headroom 2. Daily summary (ADR 0015) reported nothing of its own then. Its fields, a number per
+// screen (dailySummary0 to dailySummary2: place, days, Weather icons and Weekdays; 4 digits on every
+// screen that shows it, as the fixture's three do), made it 4157, and the cap went to 4608 with
+// them (handler.ts deployed first): 4157 of 4608, headroom 451.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1571,7 +1611,7 @@ test('a settings snapshot past the ingest\'s cap comes out fitted', () => {
 
 test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYTES', () => {
   const cap = Number(/const MAX_SETTINGS_BYTES = (\d+)/.exec(ingestSettingsSchema().ts)[1]);
-  assert.equal(cap, 4096, 'read the cap from the function, do not pin a stale copy here');
+  assert.equal(cap, 4608, 'read the cap from the function, do not pin a stale copy here');
 
   // The custom layout's six fields report only under layoutPreset 'custom'.
   const settings = buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW, HEAVIEST_WARNINGS);
@@ -1604,6 +1644,8 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick, settings.alertFlickDismiss],
     ['keep,icon', 'icon', false], 'and both After a flick, the rain alert\'s, and Double flick to dismiss off');
   assert.equal(settings.sunSlotShows, 'twilight', 'the Sunrise/sunset slot reports its Shows, the longest');
+  assert.deepEqual([settings.dailySummary0, settings.dailySummary1, settings.dailySummary2], [2511, 1301, 3510],
+    'Daily summary on every screen, each with a code of its own');
   assert.equal(settings.warnings.length, WARNINGS_MAX,
     'the page\'s warnings at their longest: as many as it lists, one character each');
 
@@ -1808,7 +1850,7 @@ test('the heaviest batch envelope stays under the ingest batch body cap', () => 
       firmware: { major: 4, minor: 4, patch: 4, suffix: 'beta10' } },
     // The largest header the ingest takes (MAX_SETTINGS_BYTES, the header test
     // above), whatever the heaviest snapshot measures today.
-    settings: { pad: 'x'.repeat(4096) },
+    settings: { pad: 'x'.repeat(Number(/const MAX_SETTINGS_BYTES = (\d+)/.exec(ts)[1])) },
     events,
   };
   const bytes = Buffer.byteLength(JSON.stringify(envelope));

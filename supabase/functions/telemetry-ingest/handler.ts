@@ -17,7 +17,9 @@ import { z } from "zod";
 import { logEvent } from "./log.ts";
 
 // The settings header's own bound: the ingest copies the header into every row a batch writes.
-const MAX_SETTINGS_BYTES = 4096;
+// 4096 until Daily summary's fields (ADR 0015): deploy this before the app that sends them, or
+// the heaviest headers get a 413 that the phone never retries.
+const MAX_SETTINGS_BYTES = 4608;
 // The phone queues slim per-fetch records and posts them as ONE request every ~12 h
 // instead of one invocation per fetch — the cap covers 50 worst-case events (512 B
 // errors) plus the shared settings header.
@@ -281,6 +283,15 @@ const settingsSchema = z
     customViewExt0: z.number().int().min(0).max(0x7FFF).optional(),
     customViewExt1: z.number().int().min(0).max(0x7FFF).optional(),
     customViewExt2: z.number().int().min(0).max(0x7FFF).optional(),
+    // Daily summary (ADR 0015, src/pkjs/layout/domain/daily-summary.js telemetryCodes), each
+    // screen's while a screen shows it (emery only): 0 for a screen without it, else its place
+    // (1 + the bands above it) * 1000 + its days (3 or 5) * 100 + 10 with Weather icons + 1 with
+    // Weekdays. DEPLOY-ORDERING: ship this function before the app release that sends them, or
+    // the strip step silently drops them. Open-ended ints: a place or a look a later release
+    // adds cannot 400 the batch.
+    dailySummary0: z.number().int().min(0).optional(),
+    dailySummary1: z.number().int().min(0).optional(),
+    dailySummary2: z.number().int().min(0).optional(),
     viewResetMin: z.number().int().min(0).optional(),
     // The Layout card's Double flick switch (2.1.0). DEPLOY-ORDERING: ship this function
     // before the app release that sends it, or the strip step silently drops it.

@@ -202,6 +202,17 @@ Deno.test("Bold values is accepted and kept, and so are the Bold rows older apps
   assertEquals(storedSettings({ statusBoldAll: "all" }), null, "the Bold card's old word is no switch");
 });
 
+// Daily summary (ADR 0015), each screen's in one number while a screen shows it: 0 without it,
+// else its place * 1000 + its days * 100 + 10 with Weather icons + 1 with Weekdays.
+Deno.test("Daily summary's screens are accepted and kept", () => {
+  const screens = { dailySummary0: 2511, dailySummary1: 0, dailySummary2: 6300 };
+  assertEquals(storedSettings(screens), screens);
+  assertEquals(storedSettings({ dailySummary0: 9999 }), { dailySummary0: 9999 }, "a later place or look");
+  for (const settings of [{ dailySummary0: -1 }, { dailySummary1: 2.5 }, { dailySummary2: "2511" }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // The settings this schema dropped (each read the same on every 2.6 watch, and provider
 // repeats the event's own) are still sent by the apps in the field. The strip step drops
 // them, so those apps keep posting whichever of them and this function deploys first.
