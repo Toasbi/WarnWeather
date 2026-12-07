@@ -942,11 +942,12 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   viewOrder1: 'ABCT', viewClockOff1: true, viewStripOff1: true, viewAlign1: 'bottom',
   viewTop2: 'cal2', viewBody2: 'none', viewUpper2: 'radar', viewLower2: 'health',
   viewOrder2: 'ACBT', viewClockOff2: false, viewStripOff2: true, viewAlign2: 'center',
-  // Graph styles (emery): the flick screens' forecast graphs on styles 2 and 3, both on the
-  // long span, so graphStyleCount and both styles' lengths report.
-  viewBody1: 'forecast', viewStyle1: '2', viewBody2: 'forecast', viewStyle2: '3',
+  // Graph styles (emery): the flick screens' forecast graphs on styles 2 and 3, both at 5 days,
+  // the longest option, so graphStyleCount and the screens' lengths report: the second screen's
+  // its own, the third its style's stored one (docs/adr/0016). The Default draws none.
+  viewBody1: 'forecast', viewStyle1: '2', viewLength1: '120', viewBody2: 'forecast', viewStyle2: '3',
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Longer'], styles: [null,
-    { forecastHours: '120' }, { forecastHours: '120' }] }),
+    { forecastHours: '24' }, { forecastHours: '120' }] }),
   // Daily summary (ADR 0015) on every screen, so each screen's field reports a code of its own
   // (every code a screen with it reports takes 4 digits).
   viewDaily0: '1', viewDailyDays0: '5', viewDailyIcons0: true, viewDailyWeekdays0: true,
@@ -991,10 +992,19 @@ const ZOD_TYPEOF = { 'z.string': 'string', 'z.number': 'number', 'z.boolean': 'b
 
 // The fields only a known aplite reports (telemetry-settings.js isAplite).
 const APLITE_ONLY_FIELDS = ['batteryLowOnly', 'layoutPreset', 'showQt'];
-// The fields the ingest takes only from older apps, which this build never sends: the two Bold
-// rows' modes the snapshot reported before the Bold values switch took their place (3.5.0). The ingest
-// keeps them, z.string() and optional like any other, so those apps' rows still carry them.
-const INGEST_ONLY_FIELDS = ['threshConditionBoldMode', 'threshPhoneBatteryBoldMode'];
+// The fields the ingest takes only from older apps, which this build never sends, each with the
+// type it keeps: the two Bold rows' modes the snapshot reported before the Bold values switch took
+// their place (3.5.0), and a graph style's stored length, forecastHours and graphStyle2Hours /
+// graphStyle3Hours, before each screen's (graphLength0..2: docs/adr/0016). The ingest keeps them,
+// optional like any other, so those apps' rows still carry them.
+const INGEST_ONLY = {
+  threshConditionBoldMode: 'z.string().optional()',
+  threshPhoneBatteryBoldMode: 'z.string().optional()',
+  forecastHours: 'z.number().int().min(1).optional()',
+  graphStyle2Hours: 'z.number().int().min(1).optional()',
+  graphStyle3Hours: 'z.number().int().min(1).optional()'
+};
+const INGEST_ONLY_FIELDS = Object.keys(INGEST_ONLY);
 
 // The two-place rule, checked in one table: every key buildSettingsSnapshot emits is a
 // field of the ingest's .strip() schema and vice versa (a key missing there is stripped
@@ -1005,7 +1015,7 @@ const INGEST_ONLY_FIELDS = ['threshConditionBoldMode', 'threshPhoneBatteryBoldMo
 // numbers, for exactly this reason.
 test('settings snapshot and the Deno telemetry schema agree on keys and types (lockstep)', () => {
   const schema = ingestSettingsSchema();
-  INGEST_ONLY_FIELDS.forEach((key) => assert.equal(schema.fields[key], 'z.string().optional()',
+  INGEST_ONLY_FIELDS.forEach((key) => assert.equal(schema.fields[key], INGEST_ONLY[key],
     key + ': the ingest still takes it from older apps'));
   const denoKeys = Object.keys(schema.fields).filter((key) => !INGEST_ONLY_FIELDS.includes(key));
   assert.ok(denoKeys.length >= 20, 'expected to parse the schema fields, got ' + denoKeys.length);
@@ -1122,28 +1132,36 @@ test('snapshot reports Daily summary per screen while a screen shows it: place, 
   });
 });
 
-test('snapshot reports 3 days and 5 days as 72 and 120 on emery, the first graph\'s and the other styles\' alike', () => {
+test('snapshot reports 3 days and 5 days as 72 and 120 on emery, each screen\'s graph by its length', () => {
   // The days graphs (ADR 0014): their stored option, which forecast-span.js option() reads as 24.
-  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '72' }, { platform: 'emery' }).forecastHours, 72);
-  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '120' }, { platform: 'emery' }).forecastHours, 120);
+  const lengths = (S) => {
+    const snap = buildSettingsSnapshot(S, { platform: 'emery' });
+    return [snap.graphLength0, snap.graphLength1, snap.graphLength2];
+  };
+  assert.deepEqual(lengths({ forecastHours: '72' }), [72, 0, 0], 'a preset\'s Default: the first graph\'s stored length');
+  assert.deepEqual(lengths({ forecastHours: '120' }), [120, 0, 0]);
   const S = { layoutPreset: 'custom', viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1',
     viewTop1: 'none', viewBody1: 'forecast', viewStyle1: '2', forecastHours: '120',
     graphStyles: JSON.stringify({ names: ['', 'Days'], styles: [null, { forecastHours: '72' }] }) };
-  const snap = buildSettingsSnapshot(S, { platform: 'emery' });
-  assert.deepEqual([snap.forecastHours, snap.graphStyle2Hours], [120, 72]);
+  assert.deepEqual(lengths(S), [120, 72, 0], 'stored before the length was the screen\'s: each style\'s');
+  // docs/adr/0016: a screen's own length, whatever its graph stores.
+  assert.deepEqual(lengths(Object.assign({}, S, { viewLength0: '12', viewLength1: '120' })), [12, 120, 0]);
   // Elsewhere a stored days value is no days graph, and reports nothing, as any span.
-  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '120' }, { platform: 'basalt' }).forecastHours, undefined);
+  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '120' }, { platform: 'basalt' }).graphLength0, undefined);
 });
 
-test('snapshot reports the forecast span option on emery only, as an int: 12 / 24 / 48, not the hours sent', () => {
+test('snapshot reports each screen\'s length option on emery only, as an int: 12 / 24 / 48, not the hours sent', () => {
   // Categorical (forecast-span.js option()): 48 is the long span, whatever its label, which is
-  // sent 68 hours; 12 is sent 14. Same values as before 2.2.0's long span, so handler.ts holds.
-  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '48' }, { platform: 'emery' }).forecastHours, 48);
-  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '12' }, { platform: 'emery' }).forecastHours, 12);
-  assert.strictEqual(buildSettingsSnapshot({}, { platform: 'emery' }).forecastHours, 24);
+  // sent 68 hours; 12 is sent 14. Same values as forecastHours before them, so handler.ts holds.
+  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '48' }, { platform: 'emery' }).graphLength0, 48);
+  assert.strictEqual(buildSettingsSnapshot({ forecastHours: '12' }, { platform: 'emery' }).graphLength0, 12);
+  assert.strictEqual(buildSettingsSnapshot({}, { platform: 'emery' }).graphLength0, 24);
+  // A graph style's stored length, which no longer says what a screen draws, is never sent.
+  ['forecastHours', 'graphStyle2Hours', 'graphStyle3Hours'].forEach((key) =>
+    assert.ok(!(key in buildSettingsSnapshot({ forecastHours: '48' }, { platform: 'emery' })), key));
   // Every other watch is sent 24 whatever is stored, so it reports no span at all.
   [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) => {
-    assert.strictEqual(buildSettingsSnapshot({ forecastHours: '48' }, watchInfo).forecastHours, undefined,
+    assert.strictEqual(buildSettingsSnapshot({ forecastHours: '48' }, watchInfo).graphLength0, undefined,
       JSON.stringify(watchInfo));
   });
 });
@@ -1574,7 +1592,10 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // headroom 2. Daily summary (ADR 0015) reported nothing of its own then. Its fields, a number per
 // screen (dailySummary0 to dailySummary2: place, days, Weather icons and Weekdays; 4 digits on every
 // screen that shows it, as the fixture's three do), made it 4157, and the cap went to 4608 with
-// them (handler.ts deployed first): 4157 of 4608, headroom 451.
+// them (handler.ts deployed first): 4157 of 4608, headroom 451. Each screen's Forecast length
+// (docs/adr/0016: graphLength0..2, the fixture's flicks at 5 days, its Default without the graph)
+// in the place of forecastHours and the styles' two, which a style's stored length no longer
+// says, made it 4146 of 4608, headroom 462.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1628,8 +1649,8 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
     'a snapshot field the fixture never sets understates the ledger — set it on its longest option');
   assert.equal(settings.settingsTrimmed, undefined, 'the heaviest realistic header fits whole: nothing left out');
   assert.equal(MAX_SETTINGS_BYTES, cap, 'the phone fits its header under the cap the ingest keeps');
-  assert.deepEqual([settings.forecastHours, settings.graphStyleCount, settings.graphStyle2Hours,
-    settings.graphStyle3Hours], [120, 3, 120, 120], 'the graph styles report, each on its longest option: 5 days');
+  assert.deepEqual([settings.graphLength0, settings.graphLength1, settings.graphLength2, settings.graphStyleCount],
+    [0, 120, 120, 3], 'the screens\' lengths report, each on its longest option, 5 days, where a screen has the graph');
   assert.deepEqual([settings.pluginValueSlots, settings.pluginValueLooks, settings.pluginValueIcons,
     settings.pluginValueLabel],
   [HEAVIEST_PLUGIN_SLOTS.length, 'both,text,icon', ICON_NAMES.filter((name) => HEAVIEST_ICONS.includes(name)).join(','),

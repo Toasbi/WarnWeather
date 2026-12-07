@@ -305,18 +305,27 @@ const settingsSchema = z
     largeGraphFont: z.boolean().optional(),
     // The forecast graph's time span option the watch draws, in hours (2.2.0): 12/24/48, and
     // 72/120 for 3 days and 5 days (3.6.0), sent by an emery only (every other watch draws
-    // 24). DEPLOY-ORDERING: ship this function before the app release that sends it, or the
-    // strip step silently drops it.
+    // 24). Since the length is each screen's (docs/adr/0016) the app sends graphLength0..2
+    // instead; kept for the apps before it, which still send it.
     // An open-ended int (no max, like viewResetMin), not an enum: a longer span a later
     // release adds cannot 400 the batch.
     forecastHours: z.number().int().min(1).optional(),
     // Graph styles (3.0.0, src/pkjs/forecast-graphs/domain/graph-styles.js), emery only: how many exist, and the
-    // length option of styles 2 and 3 while a screen shows them (as forecastHours: 12 to 120).
-    // DEPLOY-ORDERING: ship this function before the app release that sends them, or the
-    // strip step silently drops them. Open-ended ints, like forecastHours.
+    // length option of styles 2 and 3 while a screen shows them (as forecastHours: 12 to 120;
+    // like it, sent by the apps before graphLength0..2 only). DEPLOY-ORDERING: ship this function
+    // before the app release that sends them, or the strip step silently drops them.
+    // Open-ended ints, like forecastHours.
     graphStyleCount: z.number().int().min(1).optional(),
     graphStyle2Hours: z.number().int().min(1).optional(),
     graphStyle3Hours: z.number().int().min(1).optional(),
+    // Each screen's Forecast length (docs/adr/0016, src/pkjs/telemetry/application/telemetry-settings.js
+    // screenLength), emery only: the option its forecast graph draws, as forecastHours (12, 24,
+    // 48, 72, 120), 0 for a screen without the forecast graph. DEPLOY-ORDERING: ship this function
+    // before the app release that sends them, or the strip step silently drops them. Open-ended
+    // ints, like forecastHours.
+    graphLength0: z.number().int().min(0).optional(),
+    graphLength1: z.number().int().min(0).optional(),
+    graphLength2: z.number().int().min(0).optional(),
     // The forecast graph's left axis options (2.2.0, BETA, src/pkjs/forecast-graphs/domain/forecast-axis.js),
     // emery only, as chosen. DEPLOY-ORDERING: ship this function before the app release
     // that sends them, or the strip step silently drops them. The numbers' place as a

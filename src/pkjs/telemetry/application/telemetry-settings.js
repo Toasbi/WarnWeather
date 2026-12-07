@@ -332,7 +332,8 @@ function fitHeader(snapshot) {
  * A graph's length as telemetry reports it, categorical: forecast-span.js option (12 / 24 / 48,
  * 48 the long span whatever its label), or a days graph's 72 or 120 (3 days, 5 days: forecast-span.js
  * storedDays, on a known emery), which option reads as the 24 h its hour axis would draw.
- * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
+ * @param {?Object} settings The settings a screen's forecast graph draws (graph-styles.js
+ *     graphSettings: its style's at the screen's length).
  * @param {?Object} env platform.js computeEnv() result.
  * @returns {number} 12, 24, 48, 72 or 120
  */
@@ -603,17 +604,18 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     // The left axis options' watch (forecast-axis.js isEmery: a KNOWN emery), which is
     // also the one watch with Larger graph fonts.
     var isEmery = forecastAxis.isEmery(env);
-    // The graph styles the screens show past the first (graph-styles.js stylesSent; none
-    // while only the first shows, and on every watch without styles).
-    var stylesSent = graphStyles.stylesSent(safe, env);
+    // Each screen's Forecast length as its forecast graph draws it (docs/adr/0016: the screen's own,
+    // else its graph style's stored one; graph-styles.js viewGraphs), on the one watch that offers a
+    // length (env.forecastSpan: emery); null elsewhere.
+    var screenGraphs = env.forecastSpan ? graphStyles.viewGraphs(safe, env) : null;
     /**
-     * The length option of graph style k (forecastHours' reading) while a screen shows it.
-     * @param {number} k Style index.
-     * @returns {(number|undefined)} 12 / 24 / 48 / 72 / 120 (spanOption), or undefined while no
-     *     screen shows it.
+     * Screen i's Forecast length option (spanOption), 0 for a screen without the forecast graph.
+     * @param {number} i View slot.
+     * @returns {(number|undefined)} 12 / 24 / 48 / 72 / 120, 0, or undefined off emery
      */
-    function shownStyleHours(k) {
-        return stylesSent.indexOf(k) !== -1 ? spanOption(graphStyles.settingsFor(safe, k), env) : undefined;
+    function screenLength(i) {
+        if (!screenGraphs) { return undefined; }
+        return screenGraphs[i] ? spanOption(screenGraphs[i], env) : 0;
     }
     var snapshot = {
         temperatureUnits: safe.temperatureUnits,
@@ -841,17 +843,19 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         settingsTrimmed: undefined,
         // emery only: the one watch with the toggle (schema.js shows the row there alone).
         largeGraphFont: isEmery ? Boolean(safe.largeGraphFont) : undefined,
-        // The forecast's time span, the option: 12 / 24 / 48 (48 = the long span, whatever
-        // its label), or 72 / 120 for 3 days and 5 days (3.6.0), on the one watch that offers a
-        // span (env.forecastSpan: emery); every other watch is sent 24 whatever is stored, so it
-        // reports nothing. Categorical, not the hours sent (spanOption). Lockstep with handler.ts.
-        forecastHours: env.forecastSpan ? spanOption(safe, env) : undefined,
-        // Graph styles (3.0.0, emery only): how many exist (1-6), and the length option of
-        // styles 2 and 3 while a screen shows them (the first style's is forecastHours).
+        // Each screen's Forecast length (docs/adr/0016), the option its forecast graph draws: 12 /
+        // 24 / 48 (48 = the long span, whatever its label), or 72 / 120 for 3 days and 5 days, 0 for
+        // a screen without the forecast graph (or none: the Default only), on the one watch that
+        // offers a length (env.forecastSpan: emery); every other watch is sent 24 whatever is
+        // stored, so it reports nothing. Categorical, not the hours sent (spanOption). They replace
+        // forecastHours and graphStyle2Hours / graphStyle3Hours, a graph style's stored length,
+        // which no longer says what a screen draws: the ingest keeps those for older apps.
         // Lockstep with handler.ts -- deploy it first.
+        graphLength0: screenLength(0),
+        graphLength1: screenLength(1),
+        graphLength2: screenLength(2),
+        // Graph styles (3.0.0, emery only): how many exist (1-6). Lockstep with handler.ts.
         graphStyleCount: env.graphStyles ? graphStyles.count(safe) : undefined,
-        graphStyle2Hours: shownStyleHours(1),
-        graphStyle3Hours: shownStyleHours(2),
         // The forecast's left axis options, emery only (the one watch that offers
         // them), as chosen (forecast-axis.js readers: absent or junk reads the default, a
         // beta's 'beside' included), the Draw from precedent below: whether the scale applies
