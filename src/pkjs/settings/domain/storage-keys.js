@@ -97,6 +97,10 @@ module.exports = {
     LAST_SENT_RADAR_KEY: 'lastSentRadar',
     LAST_SENT_SKY_KEY: 'lastSentSky',
     LAST_SENT_SLEEP_KEY: 'lastSentSleep',
+    // The days graph's series and Daily summary's days last ACKed (Pebble Time 2: weather
+    // categories 'days' and 'daily', wire/domain/weather-categories.js).
+    LAST_SENT_DAYS_KEY: 'lastSentDays',
+    LAST_SENT_DAILY_KEY: 'lastSentDaily',
     LAST_SENT_CLAY_KEY: 'lastSentClaySettings',
     // The countdown entries last ACKed (outbox.js sendCountdowns): the countdown message's dedupe,
     // forgotten while a send of them waits for its answer and when the watch's store is new.

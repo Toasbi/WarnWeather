@@ -14,7 +14,8 @@
 // on every screen, as before graph styles. Known emery only (env.graphStyles): an unknown
 // watch could be an aplite, whose 536 B inbox has no room for them. Layout in lockstep with
 // src/c/appendix/graph_style.h, pinned by test/forecast-graphs/domain/graph-style-wire.test.js and test/c/graph_style_test.c:
-//   [0]      hours: the hours the style draws (forecast-span.js hours)
+//   [0]      hours: the hours the style draws (forecast-span.js hours), or 72 / 120 for a days
+//            graph, which draws the days series (forecast-span.js recordHours, ADR 0014)
 //   [1]      flags: bit 0 Day / night shading; High and low's bits (forecast-axis.js wireBits)
 //   [2]      the rows the phone baked TEMP_MIN / TEMP_MAX over, bit t + 1 for row t (the
 //            spare's bit 5): every feels-like and dew point row of the union, while the
@@ -131,10 +132,15 @@ function weatherSettings(settings, watchInfo) {
         out[lineAlert.settingKey(metric)] = alert ? lineAlert.SHOW_ALERT : lineAlert.SHOW_ALL;
     });
     out.barSource = 'off';
+    // A days graph (ADR 0014) draws the days series, not the hourly one: it counts as no hourly
+    // length, so the hours sent are the longest hourly style's, else today's 24 h.
     var most = -1;
+    out.forecastHours = String(forecastSpan.DAY_HOURS);
+    out[forecastAxis.KEYS.numbers] = forecastAxis.AXIS;
     u.styles.forEach(function (k) {
         var Sk = graphStyles.settingsFor(settings, k);
         if (Sk.barSource === 'rain') { out.barSource = 'rain'; }
+        if (forecastSpan.storedDays(Sk, env)) { return; }
         var h = forecastSpan.hours(Sk, env);
         if (h > most) {
             most = h;
@@ -150,7 +156,7 @@ function weatherSettings(settings, watchInfo) {
  * ride, else the first style's (forecast-span.js hours, which the watch caps per screen).
  * @param {Object} settings Clay settings.
  * @param {?Object} watchInfo Pebble.getActiveWatchInfo() result, or null.
- * @returns {number} 14, 24, 26 or 68
+ * @returns {number} 14, 24, 26 or 68 (a days graph counts as no hourly length)
  */
 function hoursSent(settings, watchInfo) {
     return forecastSpan.hours(weatherSettings(settings, watchInfo), platforms.computeEnv(watchInfo));
@@ -173,9 +179,14 @@ function packRecord(settings, k, u, watchInfo) {
             if (row && lineStyle.isTempAxisMetric(row.metric)) { scale |= 1 << (t + 1); }
         });
     }
+    // A days graph's hours byte names its days (72 or 120: ADR 0014), and it draws High and low On
+    // graph or Off: a stored On axis packs as On graph.
+    var days = forecastSpan.storedDays(Sk, env);
+    var axisOf = days && forecastAxis.numbers(Sk) === forecastAxis.AXIS ? Object.assign({}, Sk) : Sk;
+    if (axisOf !== Sk) { axisOf[forecastAxis.KEYS.numbers] = forecastAxis.GRAPH; }
     var rec = [
-        forecastSpan.hours(Sk, env),
-        (nightShading(Sk) ? FLAG_NIGHT : 0) | forecastAxis.wireBits(Sk, env),
+        forecastSpan.recordHours(Sk, env),
+        (nightShading(Sk) ? FLAG_NIGHT : 0) | forecastAxis.wireBits(axisOf, env),
         scale
     ];
     rec = rec.concat(u.maps[k], graphWire.buildCurveInsetBytes(Sk), graphWire.recordLineStyleBytes(Sk, watchInfo),

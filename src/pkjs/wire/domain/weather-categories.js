@@ -51,6 +51,21 @@ var WEATHER_CATEGORIES = [
         keys: ['RADAR_SKY_UINT8']
     },
     {
+        // The days graph's series (Pebble Time 2, ADR 0014: weather/domain/days-series.js): sent
+        // while a screen shows a days graph and only when its bytes change, so a refresh that
+        // changes only today's graph leaves it out; an empty tuple clears the watch's.
+        name: 'days',
+        cacheKey: KEYS.LAST_SENT_DAYS_KEY,
+        keys: ['DAYS_SERIES_UINT8']
+    },
+    {
+        // Daily summary's days (Pebble Time 2, ADR 0015: weather/domain/daily-summary-wire.js),
+        // by the same rule.
+        name: 'daily',
+        cacheKey: KEYS.LAST_SENT_DAILY_KEY,
+        keys: ['DAILY_SUMMARY_UINT8']
+    },
+    {
         name: 'sleep',
         cacheKey: KEYS.LAST_SENT_SLEEP_KEY,
         keys: ['IS_SLEEPING']

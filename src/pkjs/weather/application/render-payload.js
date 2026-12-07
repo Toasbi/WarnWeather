@@ -18,6 +18,9 @@ var statusRebake = require('../../status-bars/application/status-rebake.js');
 var statusLines = require('../../status-bars/domain/status-lines.js');
 var forecastSeries = require('../domain/forecast-series.js');
 var WEATHER_CATEGORIES = require('../../wire/domain/weather-categories.js');
+var daysSeries = require('../domain/days-series.js');
+var dailySummaryWire = require('../domain/daily-summary-wire.js');
+var platforms = require('../../config-ui/lib/platform.js');
 
 // The status bake's inputs that are no wire key (SUN_EVENTS is both): removed once the
 // bake and the series have read them.
@@ -45,9 +48,29 @@ function toRenderPayload(payload, settings, watchInfo, now, facts) {
     statusLines.buildStatusLines(payload, settings, watchInfo, now, facts);
     forecastSeries.applyForecastSeries(payload, settings, watchInfo);
     BAKE_ONLY_KEYS.forEach(function (key) { delete payload[key]; });
-    // The days' inputs (forecast-model.js addDaysInput), never a wire key.
-    delete payload.DAYS_INPUT;
+    applyDays(payload, settings, watchInfo, now);
     return payload;
+}
+
+/**
+ * The days graph's series and Daily summary's days (Pebble Time 2: ADR 0014, 0015), from the days'
+ * inputs (forecast-model.js addDaysInput), which go: on a known emery each tuple is set, empty
+ * while no screen shows it (the outbox sends it only when it changed, so an empty one clears the
+ * watch's once); every other watch is sent neither.
+ * @param {Object} payload The payload (mutated).
+ * @param {Object} settings Clay settings.
+ * @param {?Object} watchInfo getActiveWatchInfo() result, or null.
+ * @param {?Date} now The current time; absent, the forecast's first hour.
+ * @returns {void}
+ */
+function applyDays(payload, settings, watchInfo, now) {
+    var input = payload.DAYS_INPUT || null;
+    delete payload.DAYS_INPUT;
+    if (!platforms.computeEnv(watchInfo).graphStyles) { return; }
+    // Without a clock (none passed), the forecast's first hour stands for now.
+    var nowEpoch = now ? Math.floor(now.getTime() / 1000) : (input ? input.startEpoch : 0);
+    payload.DAYS_SERIES_UINT8 = daysSeries.build(input, settings, watchInfo, nowEpoch);
+    payload.DAILY_SUMMARY_UINT8 = dailySummaryWire.build(input ? input.days : null, settings, watchInfo) || [];
 }
 
 module.exports = {

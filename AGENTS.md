@@ -130,9 +130,10 @@ README.md.
     `SPARE_LINE_TREND_UINT8`, sent only while the screens' graphs draw five series between
     them) and all six bars on the screens, full of City. A bar no screen shows is sent no
     line (`status-line-catalog.js` `bakedLines`); the Watch bar's line is always sent.
-  - Emery's inbox keeps room for the days graph's series (`DAYS_SERIES_UINT8`, up to 305 B) and
-    Daily summary (`DAILY_SUMMARY_UINT8`, 27 B) beside that bundle (docs/adr/0014, 0015). The
-    test reserves them until their code exists, then counts them in the heaviest bundle.
+  - Emery's heaviest bundle also holds the days graph's series (`DAYS_SERIES_UINT8`, up to 305 B:
+    two of its graphs as 5 days and 3 days, reading every row and the rain bars) and Daily
+    summary (`DAILY_SUMMARY_UINT8`, 27 B), each in a weather category of its own (docs/adr/0014,
+    0015).
   - Every other watch is never sent more than 24 hours or a bar 4 to 6. Aplite's heaviest
     bundle leaves out the lines it cannot draw.
   - A side slot's weather condition may grow its line past City's 44 B to the 48 B line cap
@@ -162,8 +163,8 @@ README.md.
     aplite's 536 B inbox as the conservative floor. It includes the 49 B thresholds blob, which carries the rain alert's look, the On demand Battery item, the
     per-kind warn look and the eleven On demand cells. `CLAY_BATTERY_LOW_ONLY` rides only a
     known aplite's bundle. Only a known emery's bundle carries the graph styles' records
-    (`CLAY_GRAPH_STYLE_1..3_UINT8`) and bars 4 to 6's On demand cells
-    (`CLAY_OD_EXTRA_UINT8`). Check `test/repo/inbox-size.test.js` either way.
+    (`CLAY_GRAPH_STYLE_1..3_UINT8`), bars 4 to 6's On demand cells
+    (`CLAY_OD_EXTRA_UINT8`) and Daily summary's card (`CLAY_DAILY_SUMMARY`). Check `test/repo/inbox-size.test.js` either way.
 - Declare every new API host in the `usesPermissions` of `package.template.json`, in an
   `Internet` entry of its own service (each domain covers its subdomains).
   - SDK 4.44 builds manifest version 2 pbws. From Pebble app 2.0.0 the phone checks such an
