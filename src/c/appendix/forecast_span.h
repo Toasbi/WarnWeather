@@ -69,8 +69,8 @@ typedef struct {
     int8_t label_every;  // an hour label + big tick on every Nth unit
     int8_t tick_every;   // a small tick on every Nth unit between labels
     int8_t by_clock;     // the units are clock hours (the long class), else slots from slot 0
-    int8_t tick_w;       // ChartDef.tick_w: 1 on every hourly grid; a days graph's columns
-                         // (forecast_days.h) take 0 where their gap is even
+    int8_t tick_w;       // ChartDef.tick_w: 1 on every grid, a days graph's (forecast_days.h)
+                         // too
 } ForecastSpan;
 
 // emery: the hour counts that bound the classes: up to FORECAST_SPAN_HALF_SENT is the 12 h

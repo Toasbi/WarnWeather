@@ -19,6 +19,7 @@ const fail = (what) => {
 
 const CONST = [['STEP_H', days.STEP_H], ['STEP_S', days.STEP_S], ['STEPS_PER_DAY', days.STEPS_PER_DAY],
   ['STEPS_MAX', days.STEPS_MAX], ['DAYS_MAX', days.DAYS_MAX], ['PITCH_MIN', days.PITCH_MIN],
+  ['TICK_W', days.TICK_W], ['PAD', days.PAD], ['PAD_FROM', days.PAD_FROM],
   ['TICK_H', days.TICK_H], ['NIGHT_LAST_DAY', days.NIGHT_LAST_DAY], ['MAX_ENTRIES', days.MAX_ENTRIES],
   ['MARK.NONE', days.MARK.NONE], ['MARK.TICK', days.MARK.TICK], ['MARK.LABEL', days.MARK.LABEL]];
 const head = lines.shift().split(' ');
@@ -43,7 +44,7 @@ function lineOf(kind, a) {
     const [d, n, w] = a;
     const p = days.pitch(d, w);
     const s = days.span(d, n, w);
-    return out + ' ' + [p, days.gap(p), s.slots, s.pad, s.bar, s.tickW, days.dayW(p)].join(' ');
+    return out + ' ' + [p, days.pad(p), days.gap(p), s.slots, s.pad, s.bar, s.tickW, days.dayW(p)].join(' ');
   }
   if (kind === 'M') { return out + ' ' + days.mark(a[0], a[1], Boolean(a[2])); }
   if (kind === 'W') { return out + ' ' + (days.whole(a[0], a[1], a[2]) ? 1 : 0); }

@@ -82,7 +82,7 @@ test('the days sample: 3-hour steps from midnight, 26 or 41 of them, each day na
   assert.deepEqual(f.rain, five.rain, 'only the temperature-axis series convert');
 });
 
-test('5 days: a rain bar 3 px wide each 5 px step, past its tick and pad, from the step that holds now', () => {
+test('5 days: a rain bar 2 px wide each 5 px step, past its tick and pad, from the step that holds now', () => {
   const svg = draw({}, { bare: true, axisY: 100, bleed: false, watch: WATCH });
   const plain = draw({ barSource: 'off' }, { bare: true, axisY: 100, bleed: false, watch: WATCH });
   const had = new Set(plain.match(/<rect [^>]*><\/rect>/g));
@@ -94,6 +94,33 @@ test('5 days: a rain bar 3 px wide each 5 px step, past its tick and pad, from t
     assert.equal(Number(/width="([\d.]+)"/.exec(r)[1]), s.bar);
     const i = (x - s.tickW - s.pad) / s.pitch;
     assert.ok(Number.isInteger(i) && i >= 5 && i < 40, 'step ' + i + ': a bar on a step after the past');
+  });
+});
+
+test('every tick and every midnight line stands in the middle column of its gap, a pad each side', () => {
+  [['120', 5], ['72', 3]].forEach(([hours, d]) => {
+    const n = d === 5 ? 41 : 26;
+    const s = days.span(d, n, 200);
+    const svg = draw({ forecastHours: hours, dayNightShading: true }, { bare: true, axisY: 100, bleed: false, watch: WATCH });
+    const plain = draw({ forecastHours: hours, dayNightShading: true, barSource: 'off' },
+      { bare: true, axisY: 100, bleed: false, watch: WATCH });
+    const had = new Set(plain.match(/<rect [^>]*><\/rect>/g));
+    const bars = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r))
+      .map((r) => [Number(/ x="([\d.]+)"/.exec(r)[1]), Number(/width="([\d.]+)"/.exec(r)[1])]);
+    assert.ok(bars.length > 0, d + ' days: premise, the bars');
+    const t = ticks(svg, 100).map((k) => k[0]);
+    const midnights = [...svg.matchAll(/<line x1="([\d.]+)" y1="0" x2="\1" y2="[\d.]+" stroke="[^"]+" stroke-width="0.7">/g)]
+      .map((m) => Number(m[1])).filter((x) => x > 0);   // step 0 is the plot's edge, never a midnight
+    assert.ok(t.length > 0 && midnights.length > 0, d + ' days: premise, the ticks and the midnight lines');
+    assert.deepEqual(midnights, t.filter((x, i) => ticks(svg, 100)[i][1] === 7), d + ' days: a line on each big tick');
+    t.concat(midnights).forEach((x) => {
+      assert.equal(x % s.pitch, 0, d + ' days: ' + x + ' on a step\'s tick column');
+      bars.forEach(([bx, w]) => assert.ok(bx > x + 1 || bx + w < x, d + ' days: ' + x + ' a pad clear of the bars'));
+    });
+    bars.forEach(([bx, w]) => {
+      assert.equal(w, s.bar);
+      assert.equal((bx - s.tickW - s.pad) % s.pitch, 0, d + ' days: a bar a tick column and a pad past its step');
+    });
   });
 });
 

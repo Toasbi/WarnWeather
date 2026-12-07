@@ -15,14 +15,19 @@ test('72 and 120 hours name 3 and 5 days; an hourly graph\'s hours name none', (
 });
 
 test('emery\'s 200 px plot: 5 days at 5 px a step, 3 days at 8 px, every bar and gap alike', () => {
-  assert.deepEqual(days.span(5, 41, 200), { slots: 41, pad: 1, bar: 3, tickW: 0, pitch: 5 });
+  assert.deepEqual(days.span(5, 41, 200), { slots: 41, pad: 1, bar: 2, tickW: 1, pitch: 5 });
   assert.deepEqual(days.span(3, 26, 200), { slots: 26, pad: 1, bar: 5, tickW: 1, pitch: 8 });
   [[5, 41], [3, 26]].forEach(([d, n]) => {
     const s = days.span(d, n, 200);
     assert.equal(s.tickW + 2 * s.pad + s.bar, s.pitch, d + ' days: a step is its tick column, pads and bar');
+    assert.equal(days.gap(s.pitch), 3, d + ' days: the 24 h graph\'s gap, a tick column between two pads');
     assert.ok((n - 1) * s.pitch <= 200, d + ' days: the last vertex on the plot');
   });
-  assert.equal(days.pitch(5, 10), days.PITCH_MIN, 'a narrow plot keeps a 1 px bar beside a 1 px gap');
+  assert.equal(days.pitch(5, 10), days.PITCH_MIN, 'a narrow plot keeps a 1 px bar beside the tick column');
+  assert.deepEqual(days.span(10, 41, 160), { slots: 41, pad: 0, bar: 1, tickW: 1, pitch: 2 });
+  assert.deepEqual(days.span(10, 41, 240), { slots: 41, pad: 0, bar: 2, tickW: 1, pitch: 3 },
+    'under 4 px the pads go: the tick column alone is the gap');
+  assert.deepEqual(days.span(10, 41, 320), { slots: 41, pad: 1, bar: 1, tickW: 1, pitch: 4 });
 });
 
 test('the axis: a big tick on each new day, a small one every 6 hours, none on step 0', () => {

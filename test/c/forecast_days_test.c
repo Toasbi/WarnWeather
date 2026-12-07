@@ -31,19 +31,22 @@ static void test_count(void) {
           "the bounds: %d %d", forecast_days_count(69), forecast_days_count(255));
 }
 
-// The columns: floor(W / (days * 8)) whole px; every bar and every gap alike.
+// The columns: floor(W / (days * 8)) whole px; every bar and every gap alike, each gap a 1 px
+// tick column between two 1 px pads (the 24 h graph's), the tick in its middle.
 static void test_columns(void) {
     CHECK(forecast_days_pitch(5, 200) == 5 && forecast_days_pitch(3, 200) == 8, "5 and 8 px");
     CHECK(forecast_days_day_w(5) == 40 && forecast_days_day_w(8) == 64, "40 and 64 px a day");
     CHECK(forecast_days_pitch(5, 199) == 4 && forecast_days_pitch(10, 200) == 2
           && forecast_days_pitch(10, 100) == FORECAST_DAYS_PITCH_MIN, "narrower");
-    // 5 px: 3 px bars, 2 px gaps; 8 px: 5 px bars, 3 px gaps.
-    CHECK(forecast_days_gap(5) == 2 && forecast_days_gap(8) == 3, "the gaps");
+    // 5 px: 2 px bars, 3 px gaps; 8 px: 5 px bars, 3 px gaps; 4 px, the narrowest with pads: 1 px
+    // bars. Under it the tick column alone: 3 px, 2 px bars; 2 px, 1 px bars.
+    CHECK(forecast_days_gap(5) == 3 && forecast_days_gap(8) == 3 && forecast_days_gap(4) == 3,
+          "the gaps");
+    CHECK(forecast_days_gap(3) == 1 && forecast_days_gap(2) == 1, "the narrowest: the tick alone");
     ForecastSpan s = forecast_days_span(5, 41, 200);
-    CHECK(forecast_span_pitch(s) == 5 && s.bar_w == 3 && s.tick_w + 2 * s.bar_pad == 2
-          && s.slots == 41, "5 days: pitch %d bar %d gap %d", forecast_span_pitch(s), s.bar_w,
-          s.tick_w + 2 * s.bar_pad);
-    CHECK(s.tick_w == 0 && s.bar_pad == 1, "an even gap: no tick column, a pad each side");
+    CHECK(forecast_span_pitch(s) == 5 && s.bar_w == 2 && s.tick_w == 1 && s.bar_pad == 1
+          && s.slots == 41, "5 days: pitch %d bar %d tick %d pad %d", forecast_span_pitch(s),
+          s.bar_w, s.tick_w, s.bar_pad);
     // The 5 days fill the 200 px: 40 steps, and the 41st's vertex lies past the edge.
     CHECK(forecast_span_x(s, 40) == 200 && forecast_span_drawn(s, 41, 200) == 40, "5 days' edge");
     s = forecast_days_span(3, 26, 200);
@@ -52,15 +55,32 @@ static void test_columns(void) {
     // 192 px for the 3 days, then the 4th day's first step to the edge; its 26th vertex past.
     CHECK(forecast_span_x(s, 24) == 192 && forecast_span_x(s, 25) == 200
           && forecast_span_drawn(s, 26, 200) == 25, "3 days' edge");
-    // The chart's def: the bar bar_dx right of the tick, every bar and gap one width.
+    s = forecast_days_span(10, 41, 160);
+    CHECK(forecast_span_pitch(s) == 2 && s.bar_w == 1 && s.tick_w == 1 && s.bar_pad == 0,
+          "2 px: a 1 px bar beside the tick column");
+    s = forecast_days_span(10, 41, 240);
+    CHECK(forecast_span_pitch(s) == 3 && s.bar_w == 2 && s.tick_w == 1 && s.bar_pad == 0,
+          "3 px: a 2 px bar beside the tick column");
+    // The chart's def: every bar and gap one width; the tick column (the step's x, where the axis
+    // draws its ticks and day_lines_draw its midnights) in the middle of its gap, the gap's pads
+    // the bar's pads: the column before it (the previous bar's right pad) and the one after.
     for (int days = 1; days <= FORECAST_DAYS_MAX; ++days) {
-        for (int w = 140; w <= 200; ++w) {
+        for (int w = 140; w <= 260; ++w) {
             const ForecastSpan d = forecast_days_span(days, 41, w);
             const ChartDef def = forecast_grid_def_for(d);
             const int pitch = forecast_days_pitch(days, w), gap = forecast_days_gap(pitch);
             CHECK(chart_def_pitch(&def) == pitch && def.bar_w == pitch - gap && def.bar_w >= 1
-                  && def.tick_w >= 0 && def.tick_w <= 1 && def.tick_w + 2 * def.bar_pad == gap,
+                  && def.tick_w == 1 && def.tick_w + 2 * def.bar_pad == gap,
                   "days %d w %d", days, w);
+            CHECK(def.bar_pad == (pitch >= 4 ? 1 : 0), "days %d w %d: the pads", days, w);
+            for (int i = 1; i < 41; ++i) {
+                const int tick = forecast_span_x(d, i);
+                const int prev_bar_end = forecast_span_x(d, i - 1) + def.tick_w + def.bar_pad
+                                         + def.bar_w;   // the column after the previous bar
+                const int bar = tick + def.tick_w + def.bar_pad;   // this bar's first column
+                CHECK(tick - prev_bar_end == def.bar_pad && bar - tick - 1 == def.bar_pad,
+                      "days %d w %d step %d: the tick in its gap's middle", days, w, i);
+            }
             CHECK(days * FORECAST_DAYS_STEPS_PER_DAY * pitch <= w
                   || pitch == FORECAST_DAYS_PITCH_MIN, "the days fit: days %d w %d", days, w);
         }

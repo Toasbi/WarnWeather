@@ -21,7 +21,10 @@
     var STEPS_PER_DAY = 24 / STEP_H;   // FORECAST_DAYS_STEPS_PER_DAY: 8
     var STEPS_MAX = 41;          // FORECAST_DAYS_STEPS_MAX: 5 days' 40 and the vertex past them
     var DAYS_MAX = 10;           // FORECAST_DAYS_MAX: the days an hours byte can name, 255 / 24
-    var PITCH_MIN = 2;           // FORECAST_DAYS_PITCH_MIN: a 1 px bar beside a 1 px gap
+    var PITCH_MIN = 2;           // FORECAST_DAYS_PITCH_MIN: a 1 px bar beside the 1 px tick column
+    var TICK_W = 1;              // FORECAST_DAYS_TICK_W: a gap's tick column, the 24 h graph's
+    var PAD = 1;                 // FORECAST_DAYS_PAD: the pad each side of it
+    var PAD_FROM = TICK_W + 2 * PAD + 1;   // FORECAST_DAYS_PAD_FROM: the narrowest step with pads
     var TICK_H = 6;              // FORECAST_DAYS_TICK_H: the clock hours a small tick marks
     var NIGHT_LAST_DAY = 5;      // FORECAST_DAYS_NIGHT_LAST_DAY: the sun's pair repeats to day 5
     var MAX_ENTRIES = 68;        // forecast_span.h FORECAST_MAX_ENTRIES: the longest hourly graph
@@ -54,18 +57,30 @@
     }
 
     /**
-     * The gap between two bars at `p` px a step (forecast_days_gap): (p * 3 + 4) / 8.
+     * The pad each side of a bar at `p` px a step (forecast_days_pad): PAD, none under PAD_FROM px,
+     * where the tick column alone is the gap.
+     * @param {number} p The pitch, px.
+     * @returns {number}
+     */
+    function pad(p) {
+        return p >= PAD_FROM ? PAD : 0;
+    }
+
+    /**
+     * The gap between two bars at `p` px a step (forecast_days_gap): the tick column and its two
+     * pads.
      * @param {number} p The pitch, px.
      * @returns {number}
      */
     function gap(p) {
-        return Math.floor((p * 3 + 4) / 8);
+        return TICK_W + 2 * pad(p);
     }
 
     /**
      * The days graph's grid (forecast_days_span, the fields the chart's def takes): `n` slots, a
      * bar `bar` px wide with `pad` px each side of it, and the tick column left of the first pad
-     * (`tickW`: 0 where the gap is even). Every step is pitch(days, w) px: tickW + 2 pad + bar.
+     * (`tickW`: 1), so every tick stands in the middle of its gap. Every step is pitch(days, w)
+     * px: tickW + 2 pad + bar.
      * @param {number} days The days.
      * @param {number} n The steps the series holds.
      * @param {number} w The plot's width, px.
@@ -73,9 +88,7 @@
      */
     function span(days, n, w) {
         var p = pitch(days, w);
-        var g = gap(p);
-        var pad = Math.floor(g / 2);
-        return { slots: n, pad: pad, bar: p - g, tickW: g - 2 * pad, pitch: p };
+        return { slots: n, pad: pad(p), bar: p - gap(p), tickW: TICK_W, pitch: p };
     }
 
     /**
@@ -136,12 +149,16 @@
         STEPS_MAX: STEPS_MAX,
         DAYS_MAX: DAYS_MAX,
         PITCH_MIN: PITCH_MIN,
+        TICK_W: TICK_W,
+        PAD: PAD,
+        PAD_FROM: PAD_FROM,
         TICK_H: TICK_H,
         NIGHT_LAST_DAY: NIGHT_LAST_DAY,
         MAX_ENTRIES: MAX_ENTRIES,
         MARK: MARK,
         count: count,
         pitch: pitch,
+        pad: pad,
         gap: gap,
         span: span,
         dayW: dayW,

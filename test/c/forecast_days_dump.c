@@ -7,8 +7,9 @@
 //
 // A header line `CONST` with the header's constants, then one line per case:
 //   C <hours> = <days>                                       forecast_days_count
-//   S <days> <n> <w> = <pitch> <gap> <slots> <pad> <bar> <tick_w> <day_w>
-//                                                            forecast_days_pitch, _gap, _span, _day_w
+//   S <days> <n> <w> = <pitch> <pad> <gap> <slots> <bar_pad> <bar> <tick_w> <day_w>
+//                                                            forecast_days_pitch, _pad, _gap, _span,
+//                                                            _day_w
 //   M <i> <hour> <new_day> = <mark>                          forecast_days_mark
 //   W <d> <pitch> <w> = <0|1>                                forecast_days_whole
 //   T <now - start> <n> = <past>                             forecast_days_past
@@ -17,9 +18,10 @@
 static int s_c, s_s, s_m, s_w, s_t;
 
 int main(void) {
-    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d\n", FORECAST_DAYS_STEP_H,
+    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", FORECAST_DAYS_STEP_H,
            (int)FORECAST_DAYS_STEP_S, FORECAST_DAYS_STEPS_PER_DAY, FORECAST_DAYS_STEPS_MAX,
-           FORECAST_DAYS_MAX, FORECAST_DAYS_PITCH_MIN, FORECAST_DAYS_TICK_H,
+           FORECAST_DAYS_MAX, FORECAST_DAYS_PITCH_MIN, FORECAST_DAYS_TICK_W, FORECAST_DAYS_PAD,
+           FORECAST_DAYS_PAD_FROM, FORECAST_DAYS_TICK_H,
            FORECAST_DAYS_NIGHT_LAST_DAY, FORECAST_MAX_ENTRIES, FORECAST_MARK_NONE,
            FORECAST_MARK_TICK, FORECAST_MARK_LABEL);
     for (int hours = 0; hours <= 255; ++hours) {
@@ -33,9 +35,9 @@ int main(void) {
             for (int w = 0; w <= 260; ++w) {
                 const int pitch = forecast_days_pitch(days, w);
                 const ForecastSpan s = forecast_days_span(days, n, w);
-                printf("S %d %d %d = %d %d %d %d %d %d %d\n", days, n, w, pitch,
-                       forecast_days_gap(pitch), s.slots, s.bar_pad, s.bar_w, s.tick_w,
-                       forecast_days_day_w(pitch));
+                printf("S %d %d %d = %d %d %d %d %d %d %d %d\n", days, n, w, pitch,
+                       forecast_days_pad(pitch), forecast_days_gap(pitch), s.slots, s.bar_pad,
+                       s.bar_w, s.tick_w, forecast_days_day_w(pitch));
                 ++s_s;
             }
         }
