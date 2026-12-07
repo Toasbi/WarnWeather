@@ -4,15 +4,16 @@
 'use strict';
 
 /**
- * @param {{fillUv: (Function|undefined), fillReadings: (Function|undefined)}} [over] A UV fill
- *   that writes the provider's uvTrend, a fill of the other readings; by default each brings
- *   nothing.
+ * @param {{fillUv: (Function|undefined), fillReadings: (Function|undefined),
+ *   fillDays: (Function|undefined)}} [over] A UV fill that writes the provider's uvTrend, a fill
+ *   of the other readings, a days fill that writes its daysFill; by default each brings nothing.
  * @returns {Object} The ports.
  */
 function testPorts(over) {
   return {
     fillUv: (over && over.fillUv) || ((provider, lat, lon, done) => done()),
     fillReadings: (over && over.fillReadings) || ((provider, lat, lon, readings, done) => done()),
+    fillDays: (over && over.fillDays) || ((provider, lat, lon, readings, done) => done()),
     providerFor: (id) => { throw new Error('this test asks no other provider than its own: ' + id); },
     now: () => Date.now(),
     refreshMs: 0,

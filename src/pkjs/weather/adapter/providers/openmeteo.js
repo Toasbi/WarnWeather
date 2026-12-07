@@ -808,6 +808,130 @@ function fetchReadingsInto(provider, lat, lon, readings, done) {
     });
 }
 
+// The days fill's request (fetchDaysInto), per reading it brings (source-plan.js DAYS_READINGS):
+// the hourly fields it asks for. weather_code rides every one: each hour's condition, which Daily
+// summary reads. The feels-like is resolved by the feels-like formula from Open-Meteo's own
+// apparent temperature and dew point, as the Provider Open-Meteo's is (adoptFeels).
+var DAYS_FIELDS = {
+    temperature: ['temperature_2m'],
+    feels: ['apparent_temperature', 'dew_point_2m'],
+    dew: ['dew_point_2m'],
+    rainChance: ['precipitation_probability'],
+    rainAmount: ['precipitation'],
+    wind: ['windspeed_10m'],
+    gust: ['windgusts_10m'],
+    cloud: FILL_FIELDS.cloud.hourly,
+    pressure: ['pressure_msl']
+};
+
+/**
+ * Build the days fill's request: the hourly fields of the readings it brings (DAYS_FIELDS) and each
+ * hour's condition, from the default weather model, ECMWF IFS, whose chance matches its amounts as
+ * the Provider Open-Meteo's does (buildForecastUrl), and which answers every field here (a recorded
+ * answer: plugins/test/fixtures/open-meteo-freiburg-forecast.json). °F, km/h, mm, unixtime and GMT
+ * like the main request, over the days' seven GMT days (DAYS_FORECAST_DAYS), so the buckets line up
+ * with the provider's hours by timestamp. UV is not asked: the model has none.
+ * @param {number} lat Latitude in decimal degrees.
+ * @param {number} lon Longitude in decimal degrees.
+ * @param {string[]} readings DAYS_FIELDS ids; others are skipped.
+ * @returns {string} Fully-formed request URL.
+ */
+function buildDaysUrl(lat, lon, readings) {
+    var fields = [];
+    readings.concat(['condition']).forEach(function(id) {
+        var own = id === 'condition' ? ['weather_code']
+            : Object.prototype.hasOwnProperty.call(DAYS_FIELDS, id) ? DAYS_FIELDS[id] : [];
+        own.forEach(function(field) { if (fields.indexOf(field) === -1) { fields.push(field); } });
+    });
+    return OPEN_METEO_BASE
+        + '?latitude=' + lat
+        + '&longitude=' + lon
+        + '&hourly=' + fields.join(',')
+        + '&temperature_unit=fahrenheit'
+        + '&windspeed_unit=kmh'
+        + '&precipitation_unit=mm'
+        + '&timeformat=unixtime'
+        + '&timezone=GMT'
+        + '&models=' + openMeteoModels.DEFAULT
+        + '&forecast_days=' + DAYS_FORECAST_DAYS;
+}
+
+/**
+ * Map the days fill's answer onto the provider's hours from startTime (days-fill.js SERIES), read
+ * as the main request's are: the temperature, the feels-like, the dew point, the wind, the cloud
+ * cover and the pressure at the hour's stamp; the amount, the gusts and the condition one bucket
+ * ahead (each describes the hour before its stamp); the chance by the default model's block
+ * (chanceSlice). A reading not asked for, or that the answer holds none of, is empty.
+ * @param {Object} json Parsed Open-Meteo response.
+ * @param {number} startTime The provider's first hour, epoch seconds.
+ * @param {number} hours The hours to map (hourly-window.js fetchHours).
+ * @param {string[]} readings DAYS_FIELDS ids asked for.
+ * @param {string} formula The feels-like formula (fetch-options.js feelsFormula).
+ * @returns {?Object} The fill: startTime and its series; null for an answer without an hour of
+ *   temperature in the window.
+ */
+function mapDays(json, startTime, hours, readings, formula) {
+    var temps = alignHourly(json, 'temperature_2m', startTime, hours);
+    if (!holdsReading(temps)) { return null; }
+    var asked = function(id) { return readings.indexOf(id) !== -1; };
+    var at = function(field) { var s = alignHourly(json, field, startTime, hours); return holdsReading(s) ? s : []; };
+    var ahead = function(field) {
+        var s = alignHourly(json, field, startTime + HOUR_SECONDS, hours);
+        return holdsReading(s) ? s : [];
+    };
+    var hourly = json.hourly;
+    var wind = asked('wind') ? at('windspeed_10m') : [];
+    var codes = ahead('weather_code');
+    var out = {
+        startTime: startTime,
+        tempTrend: temps,
+        precipTrend: asked('rainChance') && hasChanceArrays(hourly)
+            ? chanceSlice(hourly, startTime, hours, openMeteoModels.chanceRow(openMeteoModels.DEFAULT).chanceHours) || []
+            : [],
+        rainTrend: asked('rainAmount') ? ahead('precipitation') : [],
+        conditionTrend: codes.map(condition.fromWmo),
+        windTrend: wind,
+        gustTrend: asked('gust') ? ahead('windgusts_10m') : [],
+        dewTrend: asked('dew') ? at('dew_point_2m') : [],
+        cloudTrend: asked('cloud') ? (mapFillCloud(json, startTime, hours) || []) : [],
+        pressureTrend: asked('pressure') ? at('pressure_msl') : []
+    };
+    out.feelsTrend = asked('feels')
+        ? feelsLike.resolveFeelsTrendFromDew(formula, alignHourly(json, 'apparent_temperature', startTime, hours), temps,
+            alignHourly(json, 'dew_point_2m', startTime, hours), wind.length ? wind : null)
+        : [];
+    return out;
+}
+
+/**
+ * Fetch Open-Meteo's hours through the days' end for the place in one request, into the
+ * provider's daysFill (days-fill.js joins them past the provider's reach): the source plan's days
+ * fill (source-plan.js daysStep, run through weather/adapter/source-ports.js). It always calls
+ * back; a failed request, or an answer without the temperature's hours, leaves the daysFill as it
+ * was. Its log line names the failure's code alone, never the URL, which holds the place.
+ * @param {Object} provider The provider the hours go on (reads .options and .startTime, writes
+ *   .daysFill).
+ * @param {number} lat Latitude.
+ * @param {number} lon Longitude.
+ * @param {string[]} readings The readings the fill brings (source-plan.js daysStep).
+ * @param {Function} done Continuation (always called exactly once).
+ * @returns {void}
+ */
+function fetchDaysInto(provider, lat, lon, readings, done) {
+    var hours = hourlyWindow.fetchHours(provider.options, Math.floor(Date.now() / 1000));
+    var formula = provider.options ? provider.options.feelsFormula : undefined;
+    request(buildDaysUrl(lat, lon, readings), 'GET', function(resp) {
+        var fill = null;
+        try { fill = mapDays(JSON.parse(resp), provider.startTime, hours, readings, formula); }
+        catch (ex) { fill = null; }
+        if (fill) { provider.daysFill = fill; }
+        done();
+    }, function(err) {
+        console.log('[!] Open-Meteo days request failed: ' + (err && err.code));
+        done();
+    });
+}
+
 // The weather models that had no forecast for a place (noForecast), each with the last
 // NO_FORECAST_PLACES such places, to a tenth of a degree, for NO_FORECAST_MS: a fetch there asks
 // the default model at once, without the request the model would refuse again. A few, so a
@@ -986,5 +1110,9 @@ module.exports = {
     adoptFill: adoptFill,
     buildReadingsUrl: buildReadingsUrl,
     fetchReadingsInto: fetchReadingsInto,
+    DAYS_FIELDS: DAYS_FIELDS,
+    buildDaysUrl: buildDaysUrl,
+    mapDays: mapDays,
+    fetchDaysInto: fetchDaysInto,
     OpenMeteoProvider: OpenMeteoProvider
 };

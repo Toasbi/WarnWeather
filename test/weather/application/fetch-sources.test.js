@@ -5,6 +5,8 @@
 // one request), each answer kept as a forecast snapshot that a fetch soon after reuses; and what
 // the fetch tells the fetch cycle.
 'use strict';
+// The days fill asks in the night's first local hours (tomorrow.io's free plan): one zone for them.
+process.env.TZ = 'Europe/Berlin';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const world = require('../../helpers/provider-world.js');
@@ -594,7 +596,8 @@ function dayOf(id, options, intervalMin) {
  */
 function plannedDay(id, options, intervalMin) {
   const o = Object.assign({ drawn: ['uv'] }, options);
-  const input = Object.assign({ provider: id, model: o.openMeteoModel }, sourcePlan.sourcesOf(world.KEYS), o.sources);
+  const input = Object.assign({ provider: id, model: o.openMeteoModel, days: Boolean(o.days) },
+    sourcePlan.sourcesOf(world.KEYS), o.sources);
   return sourcePlan.callsPerDay(input, o.drawn, intervalMin, 0);
 }
 
@@ -617,7 +620,16 @@ test('a day of updates asks each provider what the source plan counts', () => {
     // A weather model without a chance of its own: ECMWF's is asked beside it.
     ['openmeteo', { openMeteoModel: 'jma_seamless', drawn: ['uv'] }, 15],
     // A weather model without a precipitation amount, DWD's picked for it.
-    ['openmeteo', picked({ rainAmount: 'dwd' }, { openMeteoModel: 'chmi_aladin_seamless', drawn: [] }), 30]
+    ['openmeteo', picked({ rainAmount: 'dwd' }, { openMeteoModel: 'chmi_aladin_seamless', drawn: [] }), 30],
+    // The days on the screens: tomorrow.io's free plan stops short of them in the night's first five
+    // hours, and Open-Meteo's days fill brings the rest, its answer serving three hours.
+    ['tomorrowio', { days: true, drawn: [] }, 15],
+    ['tomorrowio', { days: true, drawn: ['uv', 'cloud'] }, 60],
+    // Open-Meteo's forecast in hand (the rain's pick): the fill is laid on from it.
+    ['tomorrowio', picked({ rainAmount: 'openmeteo' }, { days: true, drawn: [] }), 15],
+    // Providers that reach the days ask no fill.
+    ['metno', { days: true, drawn: ['uv'] }, 15],
+    ['openmeteo', { days: true, drawn: ['uv'] }, 15]
   ].forEach(([id, options, intervalMin]) => {
     assert.deepEqual(dayOf(id, options, intervalMin), plannedDay(id, options, intervalMin),
       id + ' ' + JSON.stringify(options) + ' every ' + intervalMin + ' min');
@@ -732,4 +744,106 @@ test('the long span\'s hours the settings page labels are the hours a fetch send
     assert.equal(outcome, 'ok');
     assert.equal(forecastModel.payloadEntries(p), spanHours.feedHours(settings), id + ' ' + JSON.stringify(over));
   });
+});
+
+// ---- The days fill: the hours past the forecast's reach while the days are read (docs/adr/0014).
+
+const daysFill = require('../../../src/pkjs/weather/domain/days-fill.js');
+const hourlyWindow = require('../../../src/pkjs/weather/domain/hourly-window.js');
+const DAYS = { days: true, drawn: [] };
+// The next local midnight after the world's morning, and 20 minutes on: tomorrow.io's free plan
+// (118 hours) stops 5 hours short of the days there (123 hours from the hour after midnight).
+const MIDNIGHT = (() => { const d = new Date(world.NOW_MS); d.setHours(24, 0, 0, 0); return d.getTime(); })();
+const NIGHT = MIDNIGHT + 20 * MIN - world.NOW_MS;
+// The days' end a fetch then reads (from its clock, as the adapters do).
+const NIGHT_END = hourlyWindow.daysEnd((MIDNIGHT + 20 * MIN) / 1000);
+/**
+ * @param {string} request A recorded request.
+ * @returns {boolean} Whether it is the days fill's (openmeteo.js buildDaysUrl: no current block).
+ */
+const isDaysFill = (request) => request.indexOf('https://api.open-meteo.com/v1/forecast?') !== -1
+  && request.indexOf('&current=') === -1 && /hourly=temperature_2m/.test(request);
+/**
+ * @param {number} t An hour, epoch seconds.
+ * @returns {number} The world's temperature then, in °F to one decimal.
+ */
+const worldF = (t) => Math.round((world.hourAt(t).tempC * 9 / 5 + 32) * 10) / 10;
+
+test('tomorrow.io in the night\'s first hours: one Open-Meteo request fills the days past its 118 hours', () => {
+  const [{ p, outcome, requests }] = fetchesOf('tomorrowio', [{ at: NIGHT, options: DAYS }]);
+  assert.equal(outcome, 'ok');
+  assert.deepEqual(requests.map(endpoint), ['https://api.tomorrow.io/v4/timelines',
+    'https://api.open-meteo.com/v1/forecast']);
+  assert.ok(isDaysFill(requests[1]));
+  assert.match(requests[1], new RegExp('hourly=temperature_2m,apparent_temperature,dew_point_2m,precipitation_probability,'
+    + 'precipitation,windspeed_10m,windgusts_10m,weather_code&'), 'the feels-like with its dew point, and each hour\'s condition');
+  assert.match(requests[1], /&models=ecmwf_ifs025&forecast_days=7$/);
+  assert.equal(daysFill.ownEnd(p.tempTrend), 118, 'the free plan\'s hours: the hourly payload keeps them');
+  assert.equal((NIGHT_END - p.startTime) / HOUR, 123);
+  assert.equal(p.daysFill.startTime, p.startTime);
+  const joined = daysFill.join(p, p.daysFill, NIGHT_END);
+  assert.equal(joined.tempTrend.length, 123, 'through the days\' end');
+  for (let i = 118; i < 123; i += 1) {
+    assert.ok(Math.abs(joined.tempTrend[i] - worldF(p.startTime + i * HOUR)) < 0.5, 'hour ' + i);
+    assert.equal(typeof joined.conditionTrend[i], 'string', 'each hour\'s condition, hour ' + i);
+  }
+  assert.equal(joined.rainTrend.length, 123);
+  assert.equal(joined.precipTrend.length, 123);
+});
+
+test('the days fill reaches the days on the weather message: the payload\'s days input runs through them', () => {
+  const [{ p }] = fetchesOf('tomorrowio', [{ at: NIGHT, options: DAYS }]);
+  const payload = forecastModel.buildPayload(p, (MIDNIGHT + 20 * MIN) / 1000);
+  assert.equal(payload.DAYS_INPUT.series.tempTrend.length, 123);
+  assert.equal(payload.DAYS_INPUT.series.rainTrend.length, 123);
+  assert.equal(payload.NUM_ENTRIES, 24, 'the hourly payload keeps its hours');
+  const without = forecastModel.buildPayload(Object.assign(Object.create(p), { daysFill: null }),
+    (MIDNIGHT + 20 * MIN) / 1000);
+  assert.equal(without.DAYS_INPUT.series.tempTrend.length, 118, 'without it the days stop at the free plan\'s end');
+});
+
+test('tomorrow.io in the morning reaches the days: no days fill', () => {
+  const [{ p, requests }] = fetchesOf('tomorrowio', [{ options: DAYS }]);
+  assert.deepEqual(requests.map(endpoint), ['https://api.tomorrow.io/v4/timelines']);
+  assert.equal(p.daysFill, null);
+});
+
+test('without the days on the screens no days fill is asked, however short the forecast', () => {
+  const [{ p, requests }] = fetchesOf('tomorrowio', [{ at: NIGHT, options: { drawn: [] } }]);
+  assert.deepEqual(requests.map(endpoint), ['https://api.tomorrow.io/v4/timelines']);
+  assert.equal(p.daysFill, null);
+});
+
+test('a days fill that fails leaves the days where the forecast\'s hours end, and fails nothing', () => {
+  const [{ p, outcome, requests }] = fetchesOf('tomorrowio', [{ at: NIGHT, options: DAYS }],
+    { answers: (url) => !isDaysFill('GET ' + url) });
+  assert.equal(outcome, 'ok', 'a fill never fails the fetch');
+  assert.equal(requests.length, 2);
+  assert.equal(p.daysFill, null);
+  assert.equal(daysFill.join(p, p.daysFill, NIGHT_END).tempTrend.length, 118);
+});
+
+test('the days fill serves three hours: a fetch two hours on asks tomorrow.io alone', () => {
+  const [first, second, third] = fetchesOf('tomorrowio', [{ at: NIGHT, options: DAYS },
+    { at: NIGHT + 2 * HOUR * 1000, options: DAYS }, { at: NIGHT + 4 * HOUR * 1000, options: DAYS }]);
+  assert.equal(first.requests.filter(isDaysFill).length, 1);
+  assert.deepEqual(second.requests.map(endpoint), ['https://api.tomorrow.io/v4/timelines']);
+  assert.equal(second.p.daysFill.startTime, first.p.startTime, 'kept with its own first hour, joined by time');
+  assert.equal(daysFill.join(second.p, second.p.daysFill, NIGHT_END).tempTrend.length, 121, 'through the same end');
+  assert.equal(third.requests.filter(isDaysFill).length, 1, 'four hours on it asks again');
+});
+
+test('Open-Meteo\'s forecast in hand, a reading\'s pick, is laid on as the days fill without a request', () => {
+  const [{ p, requests }] = fetchesOf('tomorrowio', [{ at: NIGHT, options: picked({ rainAmount: 'openmeteo' }, DAYS) }]);
+  assert.equal(requests.filter(isDaysFill).length, 0);
+  assert.ok(requests.some((r) => r.indexOf('https://api.open-meteo.com/v1/forecast?') !== -1), 'the pick\'s forecast');
+  assert.ok(daysFill.ownEnd(p.daysFill.tempTrend) >= 123);
+  assert.equal(daysFill.join(p, p.daysFill, NIGHT_END).tempTrend.length, 123);
+});
+
+test('Open-Meteo as the Provider reaches the days itself: no days fill', () => {
+  const [{ p, requests }] = fetchesOf('openmeteo', [{ at: NIGHT, options: DAYS }]);
+  assert.equal(requests.filter(isDaysFill).length, 0);
+  assert.equal(p.daysFill, null);
+  assert.ok(daysFill.ownEnd(p.tempTrend) >= 123);
 });

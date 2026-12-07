@@ -181,6 +181,14 @@ function pastDays(url) { return Number(query(url).get('past_days')) || 0; }
 // hour it covers: the bucket at T describes the hour starting at T - 1 h.
 const before = (t) => hourAt(t - HOUR);
 
+// The main forecast's hourly fields that come only when a request asks for them: each hour's
+// condition (the days ask it), and the feels-like and the dew point (the days fill asks them).
+const ASKED_HOURLY = {
+  weather_code: (t) => CODES.wmo[before(t).sky],
+  apparent_temperature: (t) => fahrenheit(hourAt(t).feelsC),
+  dew_point_2m: (t) => fahrenheit(hourAt(t).dewC)
+};
+
 const SERVICES = [
   {
     // ArcGIS reverse geocode (provider.js withCityName).
@@ -225,7 +233,9 @@ const SERVICES = [
   {
     // Open-Meteo's main forecast (ECMWF IFS, which leaves the gusts null), from the model the
     // URL names: one with no chance of its own (open-meteo-models.js asksChance) leaves it null.
-    // Its current block holds the fields the URL asks for (the humidity only when asked).
+    // Its current block holds the fields the URL asks for (the humidity only when asked). The
+    // days fill's request (openmeteo.js buildDaysUrl) is answered here too: the hourly fields
+    // only some requests ask for (ASKED_HOURLY) come only when asked.
     match: (url) => url.indexOf('https://api.open-meteo.com/v1/forecast?') === 0
       && query(url).get('hourly').indexOf('temperature_2m') === 0,
     answer: (url) => {
@@ -237,22 +247,27 @@ const SERVICES = [
       if ((query(url).get('current') || '').split(',').indexOf('relative_humidity_2m') !== -1) {
         current.relative_humidity_2m = now.humidity;
       }
+      const hourly = {
+        time: time,
+        temperature_2m: time.map((t) => fahrenheit(hourAt(t).tempC)),
+        precipitation_probability: time.map((t) => (noChance ? null : before(t).chance)),
+        precipitation: time.map((t) => before(t).rainMm),
+        windspeed_10m: time.map((t) => hourAt(t).windKmh),
+        windgusts_10m: time.map(() => null),
+        pressure_msl: time.map((t) => hourAt(t).pressure),
+        cloud_cover: time.map((t) => hourAt(t).cloud),
+        cloud_cover_low: time.map((t) => hourAt(t).cloudLow),
+        cloud_cover_mid: time.map((t) => hourAt(t).cloudMid),
+        cloud_cover_high: time.map((t) => hourAt(t).cloudHigh)
+      };
+      const asked = query(url).get('hourly').split(',');
+      Object.keys(ASKED_HOURLY).forEach((field) => {
+        if (asked.indexOf(field) !== -1) { hourly[field] = time.map(ASKED_HOURLY[field]); }
+      });
       return {
         latitude: 52.5, longitude: 13.4, utc_offset_seconds: 0, timezone: 'GMT',
         current: current,
-        hourly: {
-          time: time,
-          temperature_2m: time.map((t) => fahrenheit(hourAt(t).tempC)),
-          precipitation_probability: time.map((t) => (noChance ? null : before(t).chance)),
-          precipitation: time.map((t) => before(t).rainMm),
-          windspeed_10m: time.map((t) => hourAt(t).windKmh),
-          windgusts_10m: time.map(() => null),
-          pressure_msl: time.map((t) => hourAt(t).pressure),
-          cloud_cover: time.map((t) => hourAt(t).cloud),
-          cloud_cover_low: time.map((t) => hourAt(t).cloudLow),
-          cloud_cover_mid: time.map((t) => hourAt(t).cloudMid),
-          cloud_cover_high: time.map((t) => hourAt(t).cloudHigh)
-        }
+        hourly: hourly
       };
     }
   },
