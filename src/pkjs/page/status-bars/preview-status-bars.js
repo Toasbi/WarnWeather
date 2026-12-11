@@ -65,10 +65,6 @@
     var BARS = onDemand.PAGE_BARS.map(function (b) {
         return {bar: b.bar, src: b.bar === 'top' ? null : SRC_OF_BAR[b.bar]};
     });
-    // Each slot's byte cap, left to right: the middle slot holds 19 bytes, the edges 8
-    // (status-line-catalog.js CAPS) — the room the unit and pair fit rules measure.
-    var SLOT_CAPS = [catalog.CAPS.EDGE_TEXT_MAX, catalog.CAPS.MID_TEXT_MAX, catalog.CAPS.EDGE_TEXT_MAX];
-
     // The sample readings, in the units the payload carries them in: temperatures in °F
     // (18° / feels 16° / dew 9° C, today's high and low 21° and 11° C), the day-max kinds as
     // [now, today's peak] in each wind unit's whole numbers (kph 12/30, the same wind in mph and
@@ -448,7 +444,7 @@
      * @param {number} kind The slot's kind on the watch (catalog.KINDS, slot-text.js wireKind).
      * @param {string} text Its text.
      * @param {string} brought The short form it brought, '' for none: the one the phone bakes
-     *     after catalog.ALT_SEP (the weather condition's code), or the date's shorter format.
+     *     after catalog.ALT_SEP (the weather condition's short form), or the date's shorter format.
      * @returns {{alt: string, own: boolean}} Its short form, '' for none, and its own bit.
      */
     function swapForm(kind, text, brought) {
@@ -489,16 +485,20 @@
         var slotSample = function (c, cap) {
             return sample(c.code, st, {cap: cap, env: env, now: when, fullDate: fullDate, slotKey: c.key});
         };
-        var texts = codes.map(function (c, p) { return slotSample(c, SLOT_CAPS[p]); });
+        // Each slot's byte cap, as the bake gives it (catalog.textCapAt): the middle slot holds 19
+        // bytes, the weather condition's there 20, the edges 8 — the room the unit and pair fit
+        // rules measure.
+        var caps = codes.map(function (c, p) { return catalog.textCapAt(p, c.code); });
+        var texts = codes.map(function (c, p) { return slotSample(c, caps[p]); });
         // An edge slot's weather condition takes the middle slot's room where the whole line
         // still fits, decided as the bake decides it (catalog.widenEdges).
-        var bytes = codes.map(function (c, p) { return wireBytes(c.code, texts[p], st, env, SLOT_CAPS[p]); });
+        var bytes = codes.map(function (c, p) { return wireBytes(c.code, texts[p], st, env, caps[p]); });
         var wide = codes.map(function (c, p) {
             return p !== 1 && c.code === 'condition' && !(env && env.platform === 'aplite')
-                ? slotSample(c, catalog.CAPS.EDGE_COND_TEXT_MAX) : null;
+                ? slotSample(c, catalog.CAPS.COND_TEXT_MAX) : null;
         });
         var take = catalog.widenEdges(bytes, wide.map(function (w, p) {
-            return w === null ? null : wireBytes(codes[p].code, w, st, env, catalog.CAPS.EDGE_COND_TEXT_MAX);
+            return w === null ? null : wireBytes(codes[p].code, w, st, env, catalog.CAPS.COND_TEXT_MAX);
         }));
         take.forEach(function (t, p) { if (t) { texts[p] = wide[p]; } });
         return codes.map(function (c, p) {
@@ -512,7 +512,7 @@
                 // (status_row.c swap_in_short_forms): a marked text's, where it brought a short form.
                 steps: form.alt && watchText.hasMark(forms[0]) ? statusPair.highLowSteps(forms[0]) : [],
                 bold: boldAll && statusThresholds.itemKindId(c.code) >= 0,
-                arrow: arrowShown(c.code, forms[0], st, env, SLOT_CAPS[p]), icon: icon,
+                arrow: arrowShown(c.code, forms[0], st, env, caps[p]), icon: icon,
                 drawing: icon ? slotDrawing(c.code, st, c.key, env) : null,
                 batteryGlyph: drawsBatteryGlyph(c.code, env, st)};
         });

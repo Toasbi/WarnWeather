@@ -282,13 +282,13 @@ test('a side slot\'s weather condition: the whole name beside an empty middle, t
   const shows = (html, text) => html.indexOf('>' + text + '</text>') !== -1;
   ['basalt', 'emery'].forEach((platform) => {
     assert.ok(shows(draw(platform, 'empty'), 'Partly cloudy'), platform + ': the whole name beside an empty middle');
-    assert.ok(!shows(draw(platform, 'empty'), 'PCLDY'), platform);
+    assert.ok(!shows(draw(platform, 'empty'), 'P.cldy'), platform);
     assert.ok(shows(draw(platform, 'temp'), 'Partly cloudy'), platform + ': and beside a short one');
   });
   // Beside the city's name the 144 px watches have no room for both: the condition gives way,
   // the city stays whole. The Pebble Time 2 holds both.
   const basalt = draw('basalt', 'city');
-  assert.ok(shows(basalt, 'PCLDY') && shows(basalt, 'Berlin') && !shows(basalt, 'Partly cloudy'), 'basalt: PCLDY and Berlin');
+  assert.ok(shows(basalt, 'P.cldy') && shows(basalt, 'Berlin') && !shows(basalt, 'Partly cloudy'), 'basalt: P.cldy and Berlin');
   const emery = draw('emery', 'city');
   assert.ok(shows(emery, 'Partly cloudy') && shows(emery, 'Berlin'), 'emery: both whole');
 });
@@ -305,7 +305,7 @@ test('the Status bars tab\'s bar pictures print the short form where the watch d
     return [sbp.barPicture(S, env, 'forecast', { big: true }), sbp.statusBarsPreview(S, env)];
   };
   pictures('basalt').forEach((html) => {
-    assert.ok(html.indexOf('PCLDY') !== -1 && html.indexOf('Berlin') !== -1, 'basalt: PCLDY and Berlin');
+    assert.ok(html.indexOf('P.cldy') !== -1 && html.indexOf('Berlin') !== -1, 'basalt: P.cldy and Berlin');
     assert.equal(html.indexOf('Partly cloudy'), -1, 'basalt: not the whole name');
   });
   pictures('emery').forEach((html) => {

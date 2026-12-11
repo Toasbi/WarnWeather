@@ -1,9 +1,12 @@
 // src/pkjs/weather/domain/condition.js — the weather condition status slot's vocabulary: what the
 // weather is like now, as one of a fixed list of conditions (the owner's list, 2026-11-13), each
 // with the full name the slot shows where it has room, the short form it shows where it does not
-// ("CLDY"), and the glyph it draws. Every provider maps its own code into the list here (from*),
+// ("Cldy"), and the glyph it draws. Every provider maps its own code into the list here (from*),
 // so the slot reads alike whichever service the forecast comes from. Light and heavy rain or snow
-// keep the plain RAIN / SNOW short form (the owner's, 2026-11-13). ES5 only (aplite PKJS).
+// keep the plain Rain / Snow short form (the owner's, 2026-11-13). The short forms are in mixed
+// case, which reads as words and draws narrower than capitals (the owner, 11 Dec: "yes find a
+// clearer short form"), at most 6 bytes (status_line.h STATUS_TEXT_ALT_MAX: P.cldy, M.cldy,
+// Frz rn). ES5 only (aplite PKJS).
 // The settings page loads it too (window.Condition): its list of every condition and the Status
 // bars tab's sample read the names and glyphs here.
 
@@ -11,27 +14,27 @@
     // Each condition: its full name and short form, by day and, where they differ, by night; and
     // its glyph (status-line-catalog.js ICONS, the COND_* ids), by day and by night where they differ.
     var CONDITIONS = {
-        clear: { day: ['Sunny', 'SUN'], night: ['Clear', 'CLR'], glyph: ['COND_SUN', 'COND_MOON'] },
-        fair: { day: ['Fair', 'FAIR'], glyph: ['COND_SUN_CLOUD', 'COND_MOON_CLOUD'] },
-        partly: { day: ['Partly cloudy', 'PCLDY'], glyph: ['COND_SUN_CLOUD', 'COND_MOON_CLOUD'] },
-        mostly: { day: ['Mostly cloudy', 'MCLDY'], glyph: ['COND_CLOUD'] },
-        cloudy: { day: ['Cloudy', 'CLDY'], glyph: ['COND_CLOUD'] },
-        fog: { day: ['Fog', 'FOG'], glyph: ['COND_FOG'] },
-        haze: { day: ['Haze', 'HAZE'], glyph: ['COND_HAZE'] },
-        drizzle: { day: ['Drizzle', 'DRZL'], glyph: ['COND_DRIZZLE'] },
-        lightrain: { day: ['Light rain', 'RAIN'], glyph: ['COND_RAIN'] },
-        rain: { day: ['Rain', 'RAIN'], glyph: ['COND_RAIN'] },
-        heavyrain: { day: ['Heavy rain', 'RAIN'], glyph: ['COND_RAIN'] },
-        showers: { day: ['Showers', 'SHWR'], glyph: ['COND_RAIN'] },
-        freezing: { day: ['Freezing rain', 'FZRA'], glyph: ['COND_SLEET'] },
-        sleet: { day: ['Sleet', 'SLT'], glyph: ['COND_SLEET'] },
-        lightsnow: { day: ['Light snow', 'SNOW'], glyph: ['COND_SNOW'] },
-        snow: { day: ['Snow', 'SNOW'], glyph: ['COND_SNOW'] },
-        heavysnow: { day: ['Heavy snow', 'SNOW'], glyph: ['COND_SNOW'] },
-        snowshowers: { day: ['Snow showers', 'SNOW'], glyph: ['COND_SNOW'] },
-        hail: { day: ['Hail', 'HAIL'], glyph: ['COND_HAIL'] },
-        thunder: { day: ['Thunderstorm', 'TSTM'], glyph: ['COND_THUNDER'] },
-        windy: { day: ['Windy', 'WNDY'], glyph: ['COND_WIND'] }
+        clear: { day: ['Sunny', 'Sun'], night: ['Clear', 'Clr'], glyph: ['COND_SUN', 'COND_MOON'] },
+        fair: { day: ['Fair', 'Fair'], glyph: ['COND_SUN_CLOUD', 'COND_MOON_CLOUD'] },
+        partly: { day: ['Partly cloudy', 'P.cldy'], glyph: ['COND_SUN_CLOUD', 'COND_MOON_CLOUD'] },
+        mostly: { day: ['Mostly cloudy', 'M.cldy'], glyph: ['COND_CLOUD'] },
+        cloudy: { day: ['Cloudy', 'Cldy'], glyph: ['COND_CLOUD'] },
+        fog: { day: ['Fog', 'Fog'], glyph: ['COND_FOG'] },
+        haze: { day: ['Haze', 'Haze'], glyph: ['COND_HAZE'] },
+        drizzle: { day: ['Drizzle', 'Drzl'], glyph: ['COND_DRIZZLE'] },
+        lightrain: { day: ['Light rain', 'Rain'], glyph: ['COND_RAIN'] },
+        rain: { day: ['Rain', 'Rain'], glyph: ['COND_RAIN'] },
+        heavyrain: { day: ['Heavy rain', 'Rain'], glyph: ['COND_RAIN'] },
+        showers: { day: ['Showers', 'Shwr'], glyph: ['COND_RAIN'] },
+        freezing: { day: ['Freezing rain', 'Frz rn'], glyph: ['COND_SLEET'] },
+        sleet: { day: ['Sleet', 'Slt'], glyph: ['COND_SLEET'] },
+        lightsnow: { day: ['Light snow', 'Snow'], glyph: ['COND_SNOW'] },
+        snow: { day: ['Snow', 'Snow'], glyph: ['COND_SNOW'] },
+        heavysnow: { day: ['Heavy snow', 'Snow'], glyph: ['COND_SNOW'] },
+        snowshowers: { day: ['Snow showers', 'Snow'], glyph: ['COND_SNOW'] },
+        hail: { day: ['Hail', 'Hail'], glyph: ['COND_HAIL'] },
+        thunder: { day: ['Thunderstorm', 'Storm'], glyph: ['COND_THUNDER'] },
+        windy: { day: ['Windy', 'Wndy'], glyph: ['COND_WIND'] }
     };
 
     /**

@@ -422,7 +422,7 @@ static void plugin_value_text(char *buf, size_t cap, const StatusSlotView *slot)
 
 // Materialise one slot's display text, and report the wind-direction sector
 // (0..15, -1 = none) the phone baked into its trailing byte. A short form the phone
-// baked after STATUS_TEXT_ALT_SEP (the weather condition's "PCLDY") goes into `alt`, and
+// baked after STATUS_TEXT_ALT_SEP (the weather condition's "P.cldy") goes into `alt`, and
 // so does the date's; it is otherwise left empty (on emery resolve_slot adds Today's high
 // and low's high alone).
 //

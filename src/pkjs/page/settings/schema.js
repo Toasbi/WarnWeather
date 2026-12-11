@@ -2477,9 +2477,9 @@ module.exports = {
             label: 'Name',
             showWhen: {key: 'conditionSlotLook', ne: 'icon'},
             hintByValue: {
-                auto: 'Shows the full name, like Partly cloudy, and switches to PCLDY where the bar is short of room, so the other slots stay whole.',
-                full: 'Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows PCLDY.',
-                'short': 'Always shows the short name, like PCLDY.'
+                auto: 'Shows the full name, like Partly cloudy, and switches to P.cldy where the bar is short of room, so the other slots stay whole.',
+                full: 'Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows P.cldy.',
+                'short': 'Always shows the short name, like P.cldy.'
             },
             defaultValue: 'auto',
             options: [['Auto', 'auto'], ['Full', 'full'], ['Short', 'short']]

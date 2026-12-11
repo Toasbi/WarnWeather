@@ -454,7 +454,8 @@ _Avoid_: short form, which is a bar's shorter text (Short form (status slot)).
 
 **Short form (status slot)**:
 The shorter text a slot draws where its bar has no room for its own. Two items have one, and a
-third on the Pebble Time 2. The weather condition's is its code ("PCLDY" for Partly cloudy),
+third on the Pebble Time 2. The weather condition's is a shorter spelling of its name, in mixed
+case ("P.cldy" for Partly cloudy, "Cldy" for Cloudy, "Storm" for Thunderstorm; `condition.js`),
 which the phone bakes after the name (`status_line.h` STATUS_TEXT_ALT_SEP). The date's is the
 shorter format of the list its format falls back to, which the watch formats with the date
 (`date_format.h` date_format_slot): the month names drop the year ("Nov 2026" to "Nov"), the
@@ -471,7 +472,7 @@ the pair tries its steps first, and takes its high alone only where its room hol
 On demand takes the short form as the slot's first short member, and the pair's as its last,
 after the pair without its spaces or its last unit (`status_short_text.h`); the settings page's
 pictures swap in the same ones (`preview-watch.js` swapShortForms). The Classic's lean row swaps in none: the phone sends it
-the condition's code alone, and it cuts the date.
+the condition's short form alone, and it cuts the date.
 _Avoid_: abbreviation.
 
 **Bold values**:

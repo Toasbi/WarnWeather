@@ -361,20 +361,21 @@ test('a slot the watch draws itself costs the line no text bytes, as in the bake
   const statusLines = require('../../../src/pkjs/status-bars/domain/status-lines.js');
   const { decodeLine } = require('../../helpers/status-line-bytes.js');
   const basalt = { platform: 'basalt' };
-  // Two wide conditions (22 bytes each) fill the 48 beside a middle of 3. The date's sample
-  // is nine characters: counted, the right edge would be left its short form.
-  const S = { statusForecastLeft: 'condition', statusForecastMid: 'date', statusForecastRight: 'condition' };
+  // A wide condition (23 bytes) beside the Moon phase's full name (17) leaves the 48 room for
+  // the right slot's 3. The date's sample is eight characters: counted, the left edge would be
+  // left its short form.
+  const S = { statusForecastLeft: 'condition', statusForecastMid: 'moon', statusForecastRight: 'date',
+    moonSlotName: 'full' };
   const drawn = preview.barSlots(S, basalt, 'forecast', false, SEP_7_2026);
-  assert.equal(drawn[1].text, 'Sep 2026', 'the middle shows the watch\'s own date');
-  assert.deepEqual([drawn[0].text, drawn[0].alt], ['Partly cloudy', 'PCLDY']);
-  assert.deepEqual([drawn[2].text, drawn[2].alt], ['Partly cloudy', 'PCLDY']);
+  assert.equal(drawn[2].text, 'Sep 2026', 'the right shows the watch\'s own date');
+  assert.equal(Buffer.byteLength(drawn[1].text), 14, 'premise: the middle\'s full name');
+  assert.deepEqual([drawn[0].text, drawn[0].alt], ['Partly cloudy', 'P.cldy']);
   // The bake, for the same line and a partly cloudy afternoon.
   const noon = Math.floor(SEP_7_2026.getTime() / 1000);
   const payload = statusLines.buildStatusLines({ CITY: 'Bonn', CURRENT_CONDITION: 'partly',
     SUN_EVENTS: [1, noon + 3600, 0, 0, 0] }, S, basalt, SEP_7_2026);
   const baked = decodeLine(payload.STATUS_LINE_1_UINT8);
-  const forms = 'Partly cloudy' + catalog.ALT_SEP + 'PCLDY';
-  assert.deepEqual([baked[0].text, baked[1].text, baked[2].text], [forms, '', forms]);
+  assert.deepEqual([baked[0].text, baked[2].text], ['Partly cloudy' + catalog.ALT_SEP + 'P.cldy', '']);
 });
 
 // The weather condition slot's picture prints the sample partly cloudy afternoon as the bake
@@ -385,20 +386,27 @@ test('a slot the watch draws itself costs the line no text bytes, as in the bake
 test('the condition slot: the bake\'s forms, split, and one place for the glyph', () => {
   const basalt = { platform: 'basalt' };
   const aplite = { platform: 'aplite' };
-  assert.equal(sample('condition', {}, { cap: MID, env: basalt }), 'Partly cloudy' + catalog.ALT_SEP + 'PCLDY');
-  assert.equal(sample('condition', {}, { cap: EDGE, env: basalt }), 'PCLDY');
-  assert.equal(sample('condition', { conditionSlotLook: 'icon' }, { cap: MID, env: basalt }), '');
-  assert.equal(sample('condition', { conditionSlotLook: 'icon' }, { cap: MID, env: aplite }), 'PCLDY',
+  // The condition's middle slot holds 20 bytes, a byte more than another item's: room for both.
+  const COND_MID = catalog.textCapAt(1, 'condition');
+  assert.equal(sample('condition', {}, { cap: COND_MID, env: basalt }), 'Partly cloudy' + catalog.ALT_SEP + 'P.cldy');
+  assert.equal(sample('condition', {}, { cap: MID, env: basalt }), 'Partly cloudy', 'in 19 bytes the name alone');
+  assert.equal(sample('condition', {}, { cap: EDGE, env: basalt }), 'P.cldy');
+  assert.equal(sample('condition', { conditionSlotLook: 'icon' }, { cap: COND_MID, env: basalt }), '');
+  assert.equal(sample('condition', { conditionSlotLook: 'icon' }, { cap: COND_MID, env: aplite }), 'P.cldy',
     'aplite prints the text whatever the Look');
-  const S = { statusForecastLeft: 'condition', statusForecastMid: 'condition', statusForecastRight: 'empty' };
-  const [left, mid] = preview.barSlots(S, basalt, 'forecast');
-  assert.deepEqual([mid.text, mid.alt], ['Partly cloudy', 'PCLDY']);
-  assert.deepEqual([left.text, left.alt], ['Partly cloudy', 'PCLDY'], 'the line has the room: as the bake gives it');
-  // A full line leaves an edge one form, as the bake does (status-line-catalog.js widenEdges).
-  const full = preview.barSlots(Object.assign({}, S, { statusForecastRight: 'condition' }), basalt, 'forecast');
-  assert.deepEqual([full[0].text, full[0].alt, full[2].text], ['PCLDY', '', 'PCLDY']);
+  const S = { statusForecastLeft: 'condition', statusForecastMid: 'temp', statusForecastRight: 'empty' };
+  const [left] = preview.barSlots(S, basalt, 'forecast');
+  assert.deepEqual([left.text, left.alt], ['Partly cloudy', 'P.cldy'], 'the line has the room: as the bake gives it');
+  // A full line leaves an edge one form, as the bake does (status-line-catalog.js widenEdges):
+  // beside the condition's middle, a second name would take 49 of the 48 bytes.
+  const twice = Object.assign({}, S, { statusForecastMid: 'condition' });
+  const [left2, mid] = preview.barSlots(twice, basalt, 'forecast');
+  assert.deepEqual([mid.text, mid.alt], ['Partly cloudy', 'P.cldy']);
+  assert.deepEqual([left2.text, left2.alt], ['P.cldy', '']);
+  const full = preview.barSlots(Object.assign({}, twice, { statusForecastRight: 'condition' }), basalt, 'forecast');
+  assert.deepEqual([full[0].text, full[0].alt, full[2].text], ['P.cldy', '', 'P.cldy']);
   assert.deepEqual([preview.barSlots(S, aplite, 'forecast')[0].text, preview.barSlots(S, aplite, 'forecast')[0].alt],
-    ['PCLDY', ''], 'aplite: one form');
+    ['P.cldy', ''], 'aplite: one form');
   assert.equal(preview.slotIcon('condition', basalt, { conditionSlotLook: 'text' }), null, 'the Text look: no glyph');
   assert.equal(preview.slotIcon('condition', aplite, {}), null, 'aplite draws none');
   // The city draws the current weather's icon before its name unless switched off.
