@@ -150,3 +150,37 @@ none or right, because it would clash with the values on the graph on the left s
   stays stored, and draws as Right while High and low is On axis.
 - A days graph draws a stored On axis On graph (ADR 0014), so all four stay there. No Add a screen
   card sets On axis.
+
+## Amendment, 2026-12-11: two numbers, not just two lines
+
+The owner, on a 24 h graph in °F (Oslo; High and low On axis at 31 and 22, the lines' numbers on
+the right) whose lines at 30 and 20 showed while only 30 carried its number (11 Dec): "only one
+grid value at 30 degree is showing.. but i think there should be the 25 degree one visible as
+well". The step stays 10 °F (7 Dec: "Stay at 5"), so that line is 20. On how (11 Dec): "could
+this be fixed by adding more padding to the bottom, basically how close the temp line gets to the
+bottom axis? i think there is already something like that set that ensures the temp line doesnt
+touch the axis".
+
+- While the lines print their numbers (Grid line values not Off), two numbers show wherever the
+  plot has room for two, not just two lines. With Grid line values Off nothing changes.
+- The curve's margins (`temp_axis_pad.h` THE MARGINS) are then at least the rows a number needs
+  with its line on a margin row: its ink and its 1 px outline inside the plot, 7 rows over the
+  line and 9 under it to the zero row in Gothic 24, 6 and 7 in Gothic 18, so the outline stays
+  off the bottom axis line. Only Gothic 24's bottom margin grows, from the 7 px inset to 9, and an
+  anchored edge keeps its larger margin.
+- Two lines at least counts numbers then, as they are placed, and widens to the nearest line past
+  the low or the high whose number the rhythm names (every line's, every other's or every
+  fourth's), so that line takes a margin row and its number fits. Where that end alone still
+  leaves one number, both ends widen.
+- The fit widened for numbers is exact. The owner's 20 line stood a row past its margin row,
+  because the fit rounded a byte under the wire's 0 towards 0; it rounds down now, so the widened
+  line lands on its margin row or a row inside it.
+- Where neither shows two numbers (two Gothic 24 numbers need a plot of 34 rows, two Gothic 18
+  ones 28), the graph keeps the fit it takes without numbers and shows what fits.
+- A number still gives way to the high's or the low's ink On graph where it is drawn, so with High
+  and low On graph a graph can still show one number (with Both, the other side's copy stays).
+  Those labels stand clear of the curve near their points, which each fit moves, so the fit
+  doesn't count them.
+- `temp_grid.h` THE TWO NUMBERS has the rule, `temp-grid.js` mirrors it for the settings page's
+  preview, and `scripts/check-temp-grid-lockstep.js` holds the two together without numbers and
+  in both sizes.
