@@ -687,13 +687,14 @@ static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempG
     return set.n;
 }
 
-// emery: the grid lines, over the fill and under the rain bars and the curve, in light gray, on a
+// emery: the grid lines, over the fill and under the rain bars and the curve, in light gray (black
+// in the light theme, theme_furniture: the owner, 11 Dec, "its barely visible when its grey"), on a
 // plot from column x0 (its left edge, which the pattern is anchored to) to x1 (exclusive): a
 // dotted line 1 px every 3 px from x0 + 1, a dashed one 3 px on and 3 off from x0 (temp_grid.h
 // THE LOOK, temp_grid_run).
 static __attribute__((noinline)) void grid_lines_draw(GContext *ctx, const TempGridLine *lines,
                                                       int n, int x0, int x1) {
-    graphics_context_set_fill_color(ctx, GColorLightGray);
+    graphics_context_set_fill_color(ctx, theme_furniture(GColorLightGray));
     for (int i = 0; i < n; ++i) {
         const bool dashed = lines[i].dashed;
         int w;
