@@ -746,7 +746,10 @@ A forecast graph's temperature lines on emery: dotted every 5 °C or 10 °F, das
 20 °C or 40 °F (below 0 too), the step doubling where lines would stand under 8 px apart. They
 show between the low and the high, and a dashed line past either while it stays clear of the
 plot's edges; where fewer than two would show, the graph widens its temperature scale to the
-nearest line past the low or the high (both when none lies between them). Each
+nearest line past the low or the high (both when none lies between them). While they print their
+numbers, two numbers show where the plot has room for two: the curve's margins make room for a
+number on a margin row, and the scale widens to the nearest line whose number shows (ADR 0013,
+amendment of 11 Dec, two numbers). Each
 screen turns them on for its forecast graph, in its **Graph display** (`viewGridLines<i>`, else
 its graph style's `gridLines`), and the record of its graph carries them in its grid byte. Being built:
 `docs/adr/0013-grid-lines-ride-the-graph-style.md`.

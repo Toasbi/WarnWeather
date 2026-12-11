@@ -1,7 +1,8 @@
 // src/pkjs/forecast-graphs/domain/temp-grid.js — ES5. Grid lines (emery only;
 // docs/adr/0013-grid-lines-ride-the-graph-style.md): the forecast graph's temperature lines and
 // their numbers, the settings page's mirror of the watch's rules in src/c/appendix/temp_grid.h
-// (its comment states them: THE SCALE, THE LINES, THE LOOK, THE NUMBERS, THE SIZES). Every
+// (its comment states them: THE SCALE, THE LINES, THE LOOK, THE TWO LINES, THE TWO NUMBERS, THE
+// NUMBERS, THE SIZES). Every
 // function here is that header's function of the same name, in the same integer arithmetic, so
 // the preview draws exactly the lines and numbers the watch does;
 // scripts/check-temp-grid-lockstep.js holds the two together over test/c/temp_grid_dump.c's
@@ -13,8 +14,10 @@
 // lines a plot shows, over the curve's range (the low and the high the graph names) and every
 // dashed line past it the plot's rows hold, in the numbers' order (0, the dashed lines, the
 // dotted ones, each group nearest 0 first); widen() the range THE TWO LINES widen to where fewer
-// than two lines show, and fit() the curve's fit widened with it (the watch's integer fit; the
-// preview widens its own scale's ends by widen()); run() and runs() the runs of ink a dotted or
+// than two lines show, or THE TWO NUMBERS where fewer than two numbers do, margins() the curve's
+// margins while the numbers show, and fit() the curve's fit widened with it (the watch's integer
+// fit, fitOn() each of its tries; the preview widens its own scale's ends by margins() and
+// widen()); run() and runs() the runs of ink a dotted or
 // a dashed line draws; numbers() sets each line's number's first ink row (null: none), by the
 // ink of the size they print in (small(), inkH(): Gothic 18 on a 5-day graph, else Gothic 24),
 // and hiloLarge() says whether the high and low print in Gothic 24 beside them; xs() the
@@ -41,6 +44,7 @@
     var INK_TOP_SMALL = 7;   // its box top to its ink
     var SMALL_DAYS = 5;      // the days graph whose numbers print in Gothic 18
     var NUM_GAP = 6;         // clear rows between two numbers' ink
+    var OUTLINE = 1;         // a number's outline round its ink (draw_number), in rows
     var EVERY_MAX = 4;       // every fourth line's number at the most
     var EDGE = 2;            // a number's columns in from the plot's edge
     var GIVE_SIDE = 2;       // columns a number keeps from the high's or low's ink
@@ -230,126 +234,6 @@
     }
 
     /**
-     * THE TWO LINES (temp_grid_widen): where the first step shows fewer than two lines over low ..
-     * high (and the dashed lines past it), the range widened to the nearest line past the low or
-     * past the high, the nearer (the lower on a tie), or to both where none shows.
-     * @param {?{p: number, q: number, r: number, y0: number}} s The scale; null for a flat band,
-     *     where none shows.
-     * @param {number} top The plot's top row.
-     * @param {number} base Its zero row.
-     * @param {number} low The low the graph names.
-     * @param {number} high The high it names.
-     * @param {boolean} celsius Values in °C.
-     * @returns {{ends: number, low: number, high: number}} The ends widened (bit 0 the low, bit 1
-     *     the high, 0 none) and the range.
-     */
-    function widen(s, top, base, low, high, celsius) {
-        var step = celsius ? STEP_C : STEP_F, dashed = celsius ? DASHED_C : DASHED_F;
-        var out = { ends: 0, low: low, high: high };
-        if (top + ROW_TOP > base - ROW_BASE) { return out; }
-        var shown = 0, loEdge = low, hiEdge = high;
-        var v = s ? rowsValues(s, top, base) : null;
-        if (v) {
-            var lo = low > v.lo ? low : v.lo, hi = high < v.hi ? high : v.hi;
-            for (var t = next(v.lo - 1, step, dashed, lo, hi); t <= v.hi && shown < 2;
-                t = next(t, step, dashed, lo, hi)) {
-                shown += 1;
-                if (t < loEdge) { loEdge = t; }
-                if (t > hiEdge) { hiEdge = t; }
-            }
-        }
-        if (shown >= 2) { return out; }
-        var l = (ceilDiv(loEdge, step) - 1) * step, h = (floorDiv(hiEdge, step) + 1) * step;
-        out.ends = shown === 0 ? 3 : (low - l <= h - high ? 1 : 2);
-        if (out.ends & 1) { out.low = l; }
-        if (out.ends & 2) { out.high = h; }
-        return out;
-    }
-
-    /**
-     * Temperature t's byte on the band, rounded down or up (temp_grid_byte).
-     * @param {number} gLo The byte tMinF stands on.
-     * @param {number} gHi The byte tMaxF stands on.
-     * @param {number} tMinF Whole °F.
-     * @param {number} tMaxF Whole °F, over tMinF.
-     * @param {number} t A whole temperature in the display unit.
-     * @param {boolean} celsius Values in °C.
-     * @param {boolean} up Rounded up.
-     * @returns {number}
-     */
-    function byte(gLo, gHi, tMinF, tMaxF, t, celsius, up) {
-        var g = gHi - gLo, ts = tMaxF - tMinF;
-        var den = celsius ? 5 : 1, m = celsius ? 9 : 1, c0 = celsius ? 160 - 5 * tMinF : -tMinF;
-        var num = gLo * den * ts + (m * t + c0) * g, d = den * ts;
-        return up ? ceilDiv(num, d) : floorDiv(num, d);
-    }
-
-    /**
-     * THE FLAT BAND (temp_grid_flat_band): a band with no slope whose fit range is one byte rLo
-     * becomes that byte and the next (the one under it at 255) one °F apart.
-     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number}} b The band.
-     * @param {number} rLo The fit range's lowest byte.
-     * @param {number} rHi Its highest.
-     * @returns {?{gLo: number, gHi: number, tMinF: number, tMaxF: number}} null: the band as it
-     *     is.
-     */
-    function flatBand(b, rLo, rHi) {
-        if (rLo !== rHi || (b.gHi > b.gLo && b.tMaxF > b.tMinF)) { return null; }
-        var g = rLo < 255 ? rLo : 254, tMin = b.tMinF - (rLo - g);
-        return { gLo: g, gHi: g + 1, tMinF: tMin, tMaxF: tMin + 1 };
-    }
-
-    /**
-     * The curve's fit over the bytes rLo .. rHi on the margins of a plot plotH content rows tall:
-     * temp_axis_pad.h temp_axis_fit_range, in its integer arithmetic (C's division truncates).
-     * @param {number} rLo The lowest byte.
-     * @param {number} rHi The highest.
-     * @param {{top: number, bottom: number}} m The margins.
-     * @param {number} plotH The plot's content rows.
-     * @param {number} fullScale The wire's full scale, 250.
-     * @returns {{off: number, d: number, span: number, rows: number}}
-     */
-    function fitRange(rLo, rHi, m, plotH, fullScale) {
-        if (rHi === rLo) { rLo = 0; rHi = fullScale; }
-        var d = plotH - m.top - m.bottom;
-        return { off: m.bottom - Math.trunc(rLo * d / (rHi - rLo)), d: d, span: rHi - rLo, rows: plotH };
-    }
-
-    /**
-     * The curve's fit as a graph with grid lines takes it, widened by THE TWO LINES (temp_grid_fit).
-     * @param {{lo: number, hi: number}} r The fit range, bytes.
-     * @param {{top: number, bottom: number}} m The margins.
-     * @param {number} plotH The plot's content rows.
-     * @param {number} fullScale The wire's full scale, 250.
-     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number}} band The band.
-     * @param {number} low The low the graph names.
-     * @param {number} high The high it names.
-     * @param {boolean} celsius Values in °C.
-     * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
-     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean,
-     *     ends: number}}}
-     */
-    function fit(r, m, plotH, fullScale, band, low, high, celsius) {
-        var f = fitRange(r.lo, r.hi, m, plotH, fullScale);
-        var b = flatBand(band, r.lo, r.hi), flat = Boolean(b);
-        b = b || band;
-        var g = { gLo: b.gLo, gHi: b.gHi, tMinF: b.tMinF, tMaxF: b.tMaxF, low: low, high: high, ok: false,
-            ends: 0 };
-        var s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
-        if (!s) { return { fit: f, grid: g }; }
-        g.ok = true;
-        var w = widen(flat ? null : s, 0, plotH, low, high, celsius);
-        if (!w.ends) { return { fit: f, grid: g }; }
-        g.ends = w.ends;
-        g.low = w.low;
-        g.high = w.high;
-        var rLo = r.lo, rHi = r.hi;
-        if (w.ends & 1) { rLo = Math.min(rLo, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.low, celsius, false)); }
-        if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
-        return { fit: fitRange(rLo, rHi, m, plotH, fullScale), grid: g };
-    }
-
-    /**
      * The numbers' rhythm (temp_grid_every): 1, 2 or 4.
      * @param {number} dy The smallest rows between two lines a step apart.
      * @param {number} ink The numbers' digit ink, in rows (inkH()).
@@ -404,6 +288,214 @@
             placed += 1;
         }
         return placed;
+    }
+
+    /**
+     * THE TWO LINES (temp_grid_widen): where the first step shows fewer than two lines over low ..
+     * high (and the dashed lines past it), the range widened to the nearest line past the low or
+     * past the high, the nearer (the lower on a tie), or to both where none shows. With ink (THE
+     * TWO NUMBERS) it counts numbers instead, as numbers() places them on the lines over low ..
+     * high, and widens to the nearest line past the low or the high whose number the rhythm
+     * names: every every()th line from the one from() names (0 where no line shows); to both ends
+     * with `both` too.
+     * @param {?{p: number, q: number, r: number, y0: number}} s The scale; null for a flat band,
+     *     where none shows.
+     * @param {number} top The plot's top row.
+     * @param {number} base Its zero row.
+     * @param {number} low The low the graph names.
+     * @param {number} high The high it names.
+     * @param {boolean} celsius Values in °C.
+     * @param {number=} ink The numbers' digit ink, in rows (inkH()); 0 or none while they are off.
+     * @param {boolean=} both Both ends widen.
+     * @returns {{ends: number, low: number, high: number}} The ends widened (bit 0 the low, bit 1
+     *     the high, 0 none) and the range.
+     */
+    function widen(s, top, base, low, high, celsius, ink, both) {
+        var step = celsius ? STEP_C : STEP_F, dashed = celsius ? DASHED_C : DASHED_F, f = 0;
+        var out = { ends: 0, low: low, high: high };
+        if (top + ROW_TOP > base - ROW_BASE) { return out; }
+        var shown = 0, loEdge = low, hiEdge = high, i;
+        if (s && ink > 0) {
+            var set = lines(s, top, base, low, high, celsius);
+            shown = numbers(set, top, base, ink);
+            if (set.n > 0) {                    // the lines the rhythm gives a number
+                f = from(set.lines);
+                step = set.step * every(set.dy, ink);
+            }
+            for (i = 0; i < set.n; i += 1) {
+                var l = set.lines[i];
+                if (l.ink === null) { continue; }
+                if (l.t < loEdge) { loEdge = l.t; }   // a number past the low
+                if (l.t > hiEdge) { hiEdge = l.t; }
+            }
+        } else {
+            var v = s ? rowsValues(s, top, base) : null;
+            if (v) {
+                var lo = low > v.lo ? low : v.lo, hi = high < v.hi ? high : v.hi;
+                for (var t = next(v.lo - 1, step, dashed, lo, hi); t <= v.hi && shown < 2;
+                    t = next(t, step, dashed, lo, hi)) {
+                    shown += 1;
+                    if (t < loEdge) { loEdge = t; }
+                    if (t > hiEdge) { hiEdge = t; }
+                }
+            }
+        }
+        if (shown >= 2) { return out; }
+        var under = f + (ceilDiv(loEdge - f, step) - 1) * step;
+        var over = f + (floorDiv(hiEdge - f, step) + 1) * step;
+        out.ends = (shown === 0 || both) ? 3 : (low - under <= over - high ? 1 : 2);
+        if (out.ends & 1) { out.low = under; }
+        if (out.ends & 2) { out.high = over; }
+        return out;
+    }
+
+    /**
+     * Temperature t's byte on the band, rounded down or up (temp_grid_byte).
+     * @param {number} gLo The byte tMinF stands on.
+     * @param {number} gHi The byte tMaxF stands on.
+     * @param {number} tMinF Whole °F.
+     * @param {number} tMaxF Whole °F, over tMinF.
+     * @param {number} t A whole temperature in the display unit.
+     * @param {boolean} celsius Values in °C.
+     * @param {boolean} up Rounded up.
+     * @returns {number}
+     */
+    function byte(gLo, gHi, tMinF, tMaxF, t, celsius, up) {
+        var g = gHi - gLo, ts = tMaxF - tMinF;
+        var den = celsius ? 5 : 1, m = celsius ? 9 : 1, c0 = celsius ? 160 - 5 * tMinF : -tMinF;
+        var num = gLo * den * ts + (m * t + c0) * g, d = den * ts;
+        return up ? ceilDiv(num, d) : floorDiv(num, d);
+    }
+
+    /**
+     * THE FLAT BAND (temp_grid_flat_band): a band with no slope whose fit range is one byte rLo
+     * becomes that byte and the next (the one under it at 255) one °F apart.
+     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number}} b The band.
+     * @param {number} rLo The fit range's lowest byte.
+     * @param {number} rHi Its highest.
+     * @returns {?{gLo: number, gHi: number, tMinF: number, tMaxF: number}} null: the band as it
+     *     is.
+     */
+    function flatBand(b, rLo, rHi) {
+        if (rLo !== rHi || (b.gHi > b.gLo && b.tMaxF > b.tMinF)) { return null; }
+        var g = rLo < 255 ? rLo : 254, tMin = b.tMinF - (rLo - g);
+        return { gLo: g, gHi: g + 1, tMinF: tMin, tMaxF: tMin + 1 };
+    }
+
+    /**
+     * The curve's fit over the bytes rLo .. rHi on the margins of a plot plotH content rows tall:
+     * temp_axis_pad.h temp_axis_fit_range, in its integer arithmetic (C's division truncates).
+     * @param {number} rLo The lowest byte.
+     * @param {number} rHi The highest.
+     * @param {{top: number, bottom: number}} m The margins.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} fullScale The wire's full scale, 250.
+     * @returns {{off: number, d: number, span: number, rows: number}}
+     */
+    function fitRange(rLo, rHi, m, plotH, fullScale) {
+        if (rHi === rLo) { rLo = 0; rHi = fullScale; }
+        var d = plotH - m.top - m.bottom;
+        return { off: m.bottom - Math.trunc(rLo * d / (rHi - rLo)), d: d, span: rHi - rLo, rows: plotH };
+    }
+
+    /**
+     * THE TWO NUMBERS (temp_grid_margins): the curve's margins while the lines print numbers ink
+     * rows tall, at least the rows a number needs with its line on a margin row, its ink and its
+     * outline inside the plot; a larger margin stays.
+     * @param {{top: number, bottom: number}} m The margins.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()); 0: m.
+     * @returns {{top: number, bottom: number}}
+     */
+    function margins(m, ink) {
+        var out = { top: m.top, bottom: m.bottom };
+        if (ink > 0) {
+            var over = Math.floor((ink - 1) / 2) + OUTLINE;
+            var under = ink - Math.floor((ink - 1) / 2) + OUTLINE;
+            if (out.top < over) { out.top = over; }
+            if (out.bottom < under) { out.bottom = under; }
+        }
+        return out;
+    }
+
+    /**
+     * One fit fit() tries (temp_grid_fit_on): the curve's fit on the margins m, THE TWO LINES on
+     * its scale (THE TWO NUMBERS with ink, both ends with `both`) and, where an end widened, the
+     * fit again over that line's byte; with numbers, a negative byte's rows round down.
+     * @param {{lo: number, hi: number}} r The fit range, bytes.
+     * @param {{top: number, bottom: number}} m The margins.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} fullScale The wire's full scale, 250.
+     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number}} b The band, THE FLAT BAND
+     *     applied.
+     * @param {boolean} flat THE FLAT BAND made it.
+     * @param {number} low The low the graph names.
+     * @param {number} high The high it names.
+     * @param {boolean} celsius Values in °C.
+     * @param {number} ink The numbers' digit ink, in rows; 0 without numbers.
+     * @param {boolean} both Both ends widen.
+     * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
+     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean,
+     *     ends: number}, placed: number}} The fit, the lines' band and range, and how many numbers
+     *     they print (0 without ink).
+     */
+    function fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink, both) {
+        var f = fitRange(r.lo, r.hi, m, plotH, fullScale);
+        var g = { gLo: b.gLo, gHi: b.gHi, tMinF: b.tMinF, tMaxF: b.tMaxF, low: low, high: high, ok: false,
+            ends: 0 };
+        var out = { fit: f, grid: g, placed: 0 };
+        var s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
+        if (!s) { return out; }
+        g.ok = true;
+        var w = widen(flat ? null : s, 0, plotH, low, high, celsius, ink, both);
+        if (w.ends) {
+            g.ends = w.ends;
+            g.low = w.low;
+            g.high = w.high;
+            var rLo = r.lo, rHi = r.hi;
+            if (w.ends & 1) { rLo = Math.min(rLo, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.low, celsius, false)); }
+            if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
+            f = fitRange(rLo, rHi, m, plotH, fullScale);
+            if (ink > 0 && rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }
+            out.fit = f;
+        }
+        if (!(ink > 0)) { return out; }
+        s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
+        if (s) { out.placed = numbers(lines(s, 0, plotH, g.low, g.high, celsius), 0, plotH, ink); }
+        return out;
+    }
+
+    /**
+     * The curve's fit as a graph with grid lines takes it (temp_grid_fit): while the lines print
+     * numbers, THE TWO NUMBERS (on the numbers' margins, the fit as it is, or widened at the
+     * nearer end, or at both, the first whose lines print two numbers), else, and where none
+     * does, THE TWO LINES on the margins m.
+     * @param {{lo: number, hi: number}} r The fit range, bytes.
+     * @param {{top: number, bottom: number}} m The margins.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} fullScale The wire's full scale, 250.
+     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number}} band The band.
+     * @param {number} low The low the graph names.
+     * @param {number} high The high it names.
+     * @param {boolean} celsius Values in °C.
+     * @param {number=} ink The numbers' digit ink, in rows (inkH()); 0 or none while they are off.
+     * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
+     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean,
+     *     ends: number}}}
+     */
+    function fit(r, m, plotH, fullScale, band, low, high, celsius, ink) {
+        var b = flatBand(band, r.lo, r.hi), flat = Boolean(b);
+        b = b || band;
+        var on;
+        if (ink > 0) {
+            var mn = margins(m, ink);
+            for (var both = 0; both <= 1; both += 1) {
+                on = fitOn(r, mn, plotH, fullScale, b, flat, low, high, celsius, ink, both === 1);
+                if (on.placed >= 2) { return { fit: on.fit, grid: on.grid }; }
+                if (on.grid.ends !== 1 && on.grid.ends !== 2) { break; }   // both, or nothing to widen
+            }
+        }
+        on = fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, 0, false);
+        return { fit: on.fit, grid: on.grid };
     }
 
     /**
@@ -539,6 +631,7 @@
         INK_TOP_SMALL: INK_TOP_SMALL,
         SMALL_DAYS: SMALL_DAYS,
         NUM_GAP: NUM_GAP,
+        OUTLINE: OUTLINE,
         EVERY_MAX: EVERY_MAX,
         EDGE: EDGE,
         GIVE_SIDE: GIVE_SIDE,
@@ -562,6 +655,8 @@
         byte: byte,
         flatBand: flatBand,
         fitRange: fitRange,
+        margins: margins,
+        fitOn: fitOn,
         fit: fit,
         every: every,
         from: from,
