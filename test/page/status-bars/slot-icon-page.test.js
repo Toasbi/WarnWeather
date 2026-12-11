@@ -246,11 +246,12 @@ test('the picture of the watch lays a slot on None out as the watch does: its te
   const box = pw._barRowBox('forecast', 0, 0, 0);
   const left = box.x + pw.ROW_MARGIN;
   const cw = box.w - 2 * pw.ROW_MARGIN;
-  // The Forecast bar alone holds the humidity, '56%', on a 144 px watch.
+  // The Forecast bar alone holds the humidity, '56%', on a 144 px watch, in regular weight (Bold
+  // values off), as measured.
   const drawn = (pos, pick) => {
     const S = PConf.engine.hydrate(schema, { layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off',
-      statusForecastLeft: 'empty', statusForecastMid: 'empty', statusForecastRight: 'empty', humiditySlotIcon: pick },
-    BASALT);
+      statusForecastLeft: 'empty', statusForecastMid: 'empty', statusForecastRight: 'empty', humiditySlotIcon: pick,
+      statusBoldAll: false }, BASALT);
     S['statusForecast' + pos] = 'humidity';
     const html = pw.watchPreview(S, BASALT, {});
     const text = /<text x="(\d+)" y="\d+" font-size="(\d+)"[^>]*>56%<\/text>/.exec(html);

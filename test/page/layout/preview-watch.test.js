@@ -260,20 +260,24 @@ test('the clock: the samples\' 15:00 in the time colour and the picked face\'s w
 test('a light theme draws black on white, the status rows print the Status bars tab\'s slots', () => {
   const env = plat.computeEnv({ platform: 'basalt' });
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off', theme: 'light',
-    statusForecastLeft: 'city', statusForecastMid: 'empty', statusForecastRight: 'empty' });
+    statusForecastLeft: 'city', statusForecastMid: 'empty', statusForecastRight: 'empty', statusBoldAll: false });
   const html = pw.watchPreview(S, env, {});
   assert.match(html, /<rect x="-9" y="-9" width="162" height="186" fill="#FFFFFF"><\/rect>/);
-  // In the watch's Gothic 18, regular as status_row.c row_font draws a slot under no threshold.
+  // In the watch's Gothic 18, regular as status_row.c row_font draws a slot under no threshold
+  // with Bold values off, and bold with it on.
   assert.match(html, /fill="#000000" font-family="WatchGothic18[^"]*" font-weight="400">Berlin<\/text>/, 'the city in the left slot');
+  assert.match(pw.watchPreview(Object.assign({}, S, { statusBoldAll: true }), env, {}),
+    /fill="#000000" font-family="WatchGothic18[^"]*" font-weight="700">Berlin<\/text>/, 'bold, black too');
 });
 
 // The owner's, 2026-11-14: a side slot's weather condition shows its whole name beside an empty
 // or a short middle, and gives way to the middle's text (status_row_layout.h
-// status_row_swap_short_forms).
+// status_row_swap_short_forms). In regular weight, Bold values off (bold measures wider and swaps
+// sooner: watch-bar-geometry.test.js).
 test('a side slot\'s weather condition: the whole name beside an empty middle, the short form beside a long one', () => {
   const draw = (platform, mid) => pw.watchPreview(settings({ layoutPreset: 'compactCal', radarMode: 'off',
     healthMode: 'off', statusForecastLeft: 'condition', statusForecastMid: mid, statusForecastRight: 'empty',
-    citySlotIcon: true }),
+    citySlotIcon: true, statusBoldAll: false }),
   plat.computeEnv({ platform: platform }), {});
   const shows = (html, text) => html.indexOf('>' + text + '</text>') !== -1;
   ['basalt', 'emery'].forEach((platform) => {
@@ -290,11 +294,12 @@ test('a side slot\'s weather condition: the whole name beside an empty middle, t
 });
 
 // The Status bars tab's bar pictures print the text the watch shows: the short form where
-// the watch's row swaps it in, not the whole name cut short by the page.
+// the watch's row swaps it in, not the whole name cut short by the page. In regular weight.
 test('the Status bars tab\'s bar pictures print the short form where the watch does', () => {
   const sbp = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off',
-    statusForecastLeft: 'condition', statusForecastMid: 'city', statusForecastRight: 'empty', citySlotIcon: true });
+    statusForecastLeft: 'condition', statusForecastMid: 'city', statusForecastRight: 'empty', citySlotIcon: true,
+    statusBoldAll: false });
   const pictures = (platform) => {
     const env = plat.computeEnv({ platform: platform });
     return [sbp.barPicture(S, env, 'forecast', { big: true }), sbp.statusBarsPreview(S, env)];
@@ -312,12 +317,12 @@ test('the Status bars tab\'s bar pictures print the short form where the watch d
 // Icon + text battery's "80%|5d" the default Watch bar of the 144 px watches leaves the date 31
 // px, too few for any month's "Jul 2026" (46 px) to "May 2026" (56), so the watch draws the month
 // alone, and so do the Status bars tab's pictures. The Pebble Time 2's wider bar keeps the whole
-// date (72 px for its 56 to 66).
+// date (72 px for its 56 to 66). In regular weight.
 test('the Status bars tab\'s bar pictures print the date\'s short form where the watch does', () => {
   const sbp = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off', statusTopLeft: 'aqi',
     statusTopMid: 'date', statusTopRight: 'battery', batterySlotLook: 'both', batterySlotDisplay: 'both',
-    dateSlotMonthFormat: 'auto' });
+    dateSlotMonthFormat: 'auto', statusBoldAll: false });
   const now = new Date();
   const date = dateFormat.formatMonthYear(now, 'auto'), month = dateFormat.formatMonthYearShort(now, 'auto');
   const pictures = (platform) => {
@@ -568,18 +573,22 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
   assert.equal(dp5.look, 5 | ICONS | G(2));
   assert.equal(bold({ statusBoldAll: true }).bold, true, 'the Bold values switch where the screen has none');
   assert.equal(bold({ statusBoldAll: true, viewDailyBold0: false }).bold, false, 'the screen\'s own wins');
-  assert.equal(bold({}).look, 5 | ICONS | G(2), 'regular as bold');
+  // Regular: the switch off and no Bold values of the screen's own.
+  const REGULAR = { statusBoldAll: false };
+  assert.equal(bold(REGULAR).bold, false);
+  assert.equal(bold(REGULAR).look, 5 | ICONS | G(2), 'regular as bold');
   const dp3 = bold({ viewDailyBold0: true, viewDailyDays0: '3' });
   assert.equal(dp3.bold, true);
   assert.equal(dp3.look, 3 | ICONS | DSL.LOOK.STACKED, 'the weekday over the icon beside its high over its low, every day');
-  assert.equal(bold({ viewDailyDays0: '3' }).look, 3 | ICONS | G(2), 'regular: the weekday over the icon and the high|low');
+  assert.equal(bold(Object.assign({ viewDailyDays0: '3' }, REGULAR)).look, 3 | ICONS | G(2),
+    'regular: the weekday over the icon and the high|low');
   // °F: a bold pair of two digits (44 px) doesn't fit beside the '|' in a 40 px column: each icon
   // beside its high over its low, the sample's partly cloudy day in its 13 px drawing (17 + 20 =
   // 37 of 39), the others at 17. Regular, 45|37 fills the column: no gap.
   const f5 = bold({ viewDailyBold0: true, temperatureUnits: 'f' });
   assert.equal(f5.look, 5 | ICONS | DSL.LOOK.STACKED | DSL.LOOK.BESIDE);
   assert.deepEqual(f5.shown.map((d) => DSL.x(d.w, f5.look, 0, 40).iconPx), [17, 13, 17, 17, 17]);
-  assert.equal(bold({ temperatureUnits: 'f' }).look, 5 | ICONS);
+  assert.equal(bold(Object.assign({ temperatureUnits: 'f' }, REGULAR)).look, 5 | ICONS);
   // Drawn: in Gothic 24 Bold, each '|' 2 px after its high and 2 px before its low.
   const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 55 }, CX);
   assert.ok(/font-weight="bold"/.test(band) || /font-weight="700"/.test(band), 'bold');

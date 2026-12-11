@@ -30,6 +30,9 @@ const b = (k, o) => Object.assign({ k }, o || {});
 // An upgraded install's three screens (compactCal, health all, radar graph, swap on): a new
 // install starts on the Default screen alone.
 const THREE = { provider: 'dwd', radarMode: 'graph', healthMode: 'all' };
+// And its Bold values off, as an upgraded install keeps it: on, each screen's Daily summary is bold
+// too, which counts more room (the bold tests below).
+const THREE_REGULAR = Object.assign({ statusBoldAll: false }, THREE);
 // The three screens as lists.
 const DEFAULT_SCREENS = [
   [b('strip'), b('cal', { rows: '2' }), b('clock'), b('fcbar'), b('fc', { size: 'fill' })],
@@ -641,7 +644,7 @@ test('Daily summary\'s Edit opens its editor over the editor: its screen\'s pict
 });
 
 test('Daily summary\'s editor greys out what the watch has no room for, each saying why, and never takes it', () => {
-  const page = bootGeneratedPage(THREE, 'emery');
+  const page = bootGeneratedPage(THREE_REGULAR, 'emery');
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
   page.tapEditor({ se: 'editdaily', j: 3 });
@@ -674,8 +677,8 @@ test('Daily summary\'s editor greys out what the watch has no room for, each say
 test('Daily summary\'s editor on a screen too tall already: the screen editor\'s note under its picture', () => {
   const tall = [b('strip'), b('cal', { rows: '2' }), b('clock'), b('fcbar'), b('daily', { days: '5', icons: true, wd: true }),
     b('fc', { size: 'fill' })];
-  const page = bootGeneratedPage(Object.assign({}, THREE, { layoutPreset: 'custom', viewCount: '1' }, M.compileKeys(tall, 0)),
-    'emery');
+  const page = bootGeneratedPage(Object.assign({}, THREE_REGULAR, { layoutPreset: 'custom', viewCount: '1' },
+    M.compileKeys(tall, 0)), 'emery');
   page.tapAction('openScreen', 0);
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
     'Daily summary · 5 days', 'Forecast graph · 66 h · Fill']);
@@ -704,7 +707,7 @@ test('Daily summary\'s Bold values are each screen\'s own: the page\'s first vis
   assert.deepEqual(bolds(page.stored()), [true, false, true], 'and Save stores them');
   page.tapAction('openScreen', 0);
   assert.equal(page.window.document.getElementById('revert').hidden, true, 'no change to save');
-  page = bootGeneratedPage(THREE, 'emery');
+  page = bootGeneratedPage(THREE_REGULAR, 'emery');
   assert.deepEqual(bolds(page.S), [false, false, false], 'the switch off');
   // A watch without Daily summary stores none.
   page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'basalt');
@@ -737,7 +740,7 @@ test('Daily summary\'s editor: Bold values as the screen has it, stored at once,
 
 test('Daily summary\'s editor greys out Bold values where the icon beside each high over its low has no room, and '
   + 'never Bold values off', () => {
-  const page = bootGeneratedPage(THREE, 'emery');
+  const page = bootGeneratedPage(THREE_REGULAR, 'emery');
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
   page.tapEditor({ se: 'editdaily', j: 3 });

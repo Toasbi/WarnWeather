@@ -136,8 +136,10 @@ test('the bar pictures print Today\'s high and low\'s high alone where the watch
     const S = Object.assign(eng.hydrate(schema, {}), over);
     return pw.barLabels(S, env, 'top', null, sb.barSlots(S, env, 'top', false, new Date(2026, 10, 6)));
   };
+  // In regular weight, Bold values off (bold measures wider and swaps sooner: the test of Bold
+  // values below).
   const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'condition', conditionSlotLook: 'both',
-    highLowSlotIcon: 'temperature' };
+    highLowSlotIcon: 'temperature', statusBoldAll: false };
   assert.deepEqual(labels(S), { left: 'Berlin', mid: HI + '21', right: 'PCLDY' },
     'between the city and the condition: the high alone, the condition its short form');
   // The picture's Watch bar: its texts on the strip's line, the calendar's below it.
@@ -169,9 +171,9 @@ test('the bar pictures print the widest of Today\'s high and low\'s steps the ro
   // Gothic 24: the pair is 87 px, without its spaces 79, without the low's unit too 70, its high alone 38.
   const pair = HI + '21° | ' + LO + '11°', tight = HI + '21°|' + LO + '11°', unitless = HI + '21°|' + LO + '11';
   assert.deepEqual([pair, tight, unitless, HI + '21°'].map((t) => WT.width(24, false, t)), [87, 79, 70, 38]);
-  // With the thermometer, as in the test above.
+  // With the thermometer, as in the test above, and in regular weight, as measured.
   const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'temp', highLowSlotUnit: true,
-    highLowSlotSeparatorSpaced: true, highLowSlotIcon: 'temperature' };
+    highLowSlotSeparatorSpaced: true, highLowSlotIcon: 'temperature', statusBoldAll: false };
   assert.deepEqual(labels(S), { left: 'Berlin', mid: unitless, right: '18' },
     'beside the city and the temperature: the pair without its spaces and the low\'s unit');
   assert.equal(labels(Object.assign({}, S, { highLowSlotIcon: '' })).mid, tight,
@@ -232,7 +234,8 @@ test('with Bold values on, the bar pictures measure and draw each value in bold,
   const sb = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const WF = require('../../../src/pkjs/page/layout/watch-fonts.generated.js');
   const day = new Date(2026, 10, 6);
-  const S = { statusTopLeft: 'empty', statusTopMid: 'city', statusTopRight: 'condition', conditionSlotLook: 'both' };
+  const S = { statusTopLeft: 'empty', statusTopMid: 'city', statusTopRight: 'condition', conditionSlotLook: 'both',
+    statusBoldAll: false };
   const bold = Object.assign({}, S, { statusBoldAll: true });
   const labels = (platform, over) => {
     const env = plat.computeEnv({ platform: platform });
@@ -257,31 +260,39 @@ test('with Bold values on, the bar pictures measure and draw each value in bold,
 
 test('the pictures put the Watch bar\'s left slot and right slot where the watch does', () => {
   const rows = watchRows();
-  [['basalt', 0, 18], ['emery', 1, 24]].forEach(([platform, f, ch]) => {
+  // In regular weight and in bold (Bold values), each text measured in its face.
+  [false, true].forEach((bold) => [['basalt', 0, 18], ['emery', 1, 24]].forEach(([platform, f, ch]) => {
     const svg = picture(platform, { statusTopLeft: 'city', citySlotIcon: false, statusTopMid: 'empty',
-      statusTopRight: 'battery', batterySlotLook: 'text' });
+      statusTopRight: 'battery', batterySlotLook: 'text', statusBoldAll: bold });
     const x = (label) => Number(new RegExp('<text x="(\\d+)"[^>]*>' + label + '</text>').exec(svg)[1]);
-    assert.equal(x('Berlin'), rows[f].x0, platform + ': the left slot from the row\'s first column');
-    assert.equal(x('80%') + WT.width(ch, false, '80%'), rows[f].x0 + rows[f].cw,
-      platform + ': the right slot ends on the row\'s last');
-  });
+    const at = platform + (bold ? ', bold' : '');
+    assert.equal(x('Berlin'), rows[f].x0, at + ': the left slot from the row\'s first column');
+    assert.equal(x('80%') + WT.width(ch, bold, '80%'), rows[f].x0 + rows[f].cw,
+      at + ': the right slot ends on the row\'s last');
+  }));
 });
 
 // Today's high and low (the Pebble Time 2's): the watch draws a triangle in each of its marks'
 // places (status_row.c, status_text_marks.h), and the pictures draw them where it does, each run
 // of text where the pieces before it leave the pen.
 test('the pictures draw Today\'s high and low\'s triangles where the watch draws them', () => {
-  const svg = picture('emery', { statusTopLeft: 'highLow', statusTopMid: 'empty', statusTopRight: 'empty' });
-  assert.doesNotMatch(svg, /[\u0011\u0012]/, 'no mark reaches the picture');
-  const x = (label) => Number(new RegExp('<text x="(\\d+)"[^>]*>' + label + '</text>').exec(svg)[1]);
-  const step = WT.markShape(24).advance;
-  assert.equal(x('11'), x('21\\|') + WT.width(24, false, '21|') + step, 'the low after the high and its triangle');
-  const tips = [...svg.matchAll(/<path d="M(\d+) (\d+)h1v1h-1z(?:M\d+ \d+h\d+v1h-\d+z)+" fill/g)]
-    .map((m) => [Number(m[1]), Number(m[2])]);
-  assert.equal(tips.length, 2, 'two triangles, each filled row by row from its tip');
-  const h = WT.markShape(24).h;
-  assert.equal(tips[0][0], x('21\\|') - step + 1 + h - 1, 'the high\'s tip over its middle column');
-  assert.equal(tips[1][0], x('11') - step + 1 + h - 1, 'the low\'s');
-  assert.equal(tips[1][1] - tips[0][1], WT.markShape(24).topDown + h - 1 - WT.markShape(24).topUp,
-    'the high\'s tip on top, the low\'s at the bottom');
+  // In regular weight and in bold (Bold values): the runs each in its face, the triangles the size's.
+  [false, true].forEach((bold) => {
+    const svg = picture('emery', { statusTopLeft: 'highLow', statusTopMid: 'empty', statusTopRight: 'empty',
+      statusBoldAll: bold });
+    const at = bold ? 'bold: ' : '';
+    assert.doesNotMatch(svg, /[\u0011\u0012]/, at + 'no mark reaches the picture');
+    const x = (label) => Number(new RegExp('<text x="(\\d+)"[^>]*>' + label + '</text>').exec(svg)[1]);
+    const step = WT.markShape(24).advance;
+    assert.equal(x('11'), x('21\\|') + WT.width(24, bold, '21|') + step,
+      at + 'the low after the high and its triangle');
+    const tips = [...svg.matchAll(/<path d="M(\d+) (\d+)h1v1h-1z(?:M\d+ \d+h\d+v1h-\d+z)+" fill/g)]
+      .map((m) => [Number(m[1]), Number(m[2])]);
+    assert.equal(tips.length, 2, at + 'two triangles, each filled row by row from its tip');
+    const h = WT.markShape(24).h;
+    assert.equal(tips[0][0], x('21\\|') - step + 1 + h - 1, at + 'the high\'s tip over its middle column');
+    assert.equal(tips[1][0], x('11') - step + 1 + h - 1, at + 'the low\'s');
+    assert.equal(tips[1][1] - tips[0][1], WT.markShape(24).topDown + h - 1 - WT.markShape(24).topUp,
+      at + 'the high\'s tip on top, the low\'s at the bottom');
+  });
 });

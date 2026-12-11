@@ -1602,9 +1602,12 @@ test('forecastHours: no row of its own (docs/adr/0016); the length each graph st
   assert.deepEqual(labels({}), [['12 h', '12'], ['24 h', '24'], ['40 h', '48'], ['3 days', '72'], ['5 days', '120']],
     'a fresh install: Weather Underground\'s 49 hours at a whole 5 px, the rest cut');
   assert.deepEqual(labels({ provider: 'openmeteo' }).map((o) => o[0]), ['12 h', '24 h', '66 h'].concat(DAYS));
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
+  // The high and low On axis, regular, as an upgraded install keeps them (bold digits widen the
+  // strip: test/weather/domain/forecast-span-hours.test.js).
+  const AXIS = { forecastAxisNumbers: 'axis', statusBoldAll: false };
+  assert.deepEqual(labels(Object.assign({ provider: 'openmeteo' }, AXIS)).map((o) => o[0]),
     ['12 h', '24 h', '58 h'].concat(DAYS));
-  assert.deepEqual(labels({ provider: 'openweathermap', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
+  assert.deepEqual(labels(Object.assign({ provider: 'openweathermap' }, AXIS)).map((o) => o[0]),
     ['12 h', '24 h', '44 h'].concat(DAYS));
   // Its words are the screen editor's, the row's before (screens-page.js LENGTH_DESC).
   assert.deepEqual(Object.keys(SP.LENGTH_DESC), labels({}).map((o) => o[1]));
