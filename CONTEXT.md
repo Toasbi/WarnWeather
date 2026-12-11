@@ -123,11 +123,15 @@ other watch, an unknown one included, turns such a row off.
 _Avoid_: calling bars 4 to 6 "custom bars" or "user bars"; they are your bars like the first three.
 
 **Screen preset**:
-A screen that Add screen offers after Blank (the Watch bar and the clock): Classic, Weathergraph,
-Clean, Stripes, Health + calendar and Health (`src/pkjs/page/layout/screen-presets.js`), each only where the
-watch can draw it. On emery a forecast preset brings a graph: one of yours that reads as its
-template, or else a new one made from the template. A screen preset is one screen, while a
-layout preset (`layoutPreset`) is a whole cycle.
+A screen that Add a screen offers as a card, also for Change layout: Blank (the Watch bar and the
+clock), then a group for each graph, each a row that scrolls sideways: the 24-hour, the 3-day and
+the 5-day forecast, Rain radar and Health (`src/pkjs/page/layout/screen-presets.js` KINDS, GROUPS;
+`docs/adr/0018-add-a-screen-shows-the-combinations.md`), each only where the watch can draw it.
+A forecast card picks its graph next: one of yours or a template. On emery a 3-day or 5-day card,
+and Daily summary above the clock, brings a **card graph**: a template graph at the card's length,
+with the card's rain bars, Grid lines, Grid line values and High and low. Setup adds its screens
+from the same rows. A screen preset is one screen, while a layout preset (`layoutPreset`) is a
+whole cycle.
 _Avoid_: calling it a layout preset, or a template (a template is where a graph starts).
 
 **Daily summary**:
@@ -144,9 +148,11 @@ the watch stacks it as a band of its own (`STK_DAILY`) before that walk slot. Wh
 fit its column beside its icon, that day's icon alone takes the next smaller box (15 px, then 13);
 where it doesn't fit at 13 either, the watch picks a look that keeps more (the icon beside its high
 over its low) before one that drops the icons or the weekdays. At 3 days with Bold values it always
-draws the icon beside its high over its low, so its band is as tall every day. Each band draws the
-most gap it has room for either side of its '|' (2 px, else 1, else none), never at the cost of a
-day's icon box. Right over or under a forecast graph it joins it; beside a days graph of as many
+draws the icon beside its high over its low, so its band is as tall every day. A high over its low
+stands by its digits, one over the other, a minus hanging to their left (a day's icon takes a box
+smaller where that keeps them aligned beside it). Each band draws the most gap it has room for
+either side of its '|' (2 px, else 1, else none), never at the cost of a day's icon box or its
+digits' alignment. Right over or under a forecast graph it joins it; beside a days graph of as many
 days it takes the graph's columns, its day lines run on into the graph's, and the graph shows its
 ticks alone while the summary shows its weekdays or the screen's Weekdays are off; only where the
 watch drops the summary's weekdays for room does the graph keep its own. Beside it the screen's
@@ -448,7 +454,8 @@ _Avoid_: short form, which is a bar's shorter text (Short form (status slot)).
 
 **Short form (status slot)**:
 The shorter text a slot draws where its bar has no room for its own. Two items have one, and a
-third on the Pebble Time 2. The weather condition's is its code ("PCLDY" for Partly cloudy),
+third on the Pebble Time 2. The weather condition's is a shorter spelling of its name, in mixed
+case ("P.cldy" for Partly cloudy, "Cldy" for Cloudy, "Storm" for Thunderstorm; `condition.js`),
 which the phone bakes after the name (`status_line.h` STATUS_TEXT_ALT_SEP). The date's is the
 shorter format of the list its format falls back to, which the watch formats with the date
 (`date_format.h` date_format_slot): the month names drop the year ("Nov 2026" to "Nov"), the
@@ -465,12 +472,14 @@ the pair tries its steps first, and takes its high alone only where its room hol
 On demand takes the short form as the slot's first short member, and the pair's as its last,
 after the pair without its spaces or its last unit (`status_short_text.h`); the settings page's
 pictures swap in the same ones (`preview-watch.js` swapShortForms). The Classic's lean row swaps in none: the phone sends it
-the condition's code alone, and it cuts the date.
+the condition's short form alone, and it cuts the date.
 _Avoid_: abbreviation.
 
 **Bold values**:
-The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`,
-off by default; the owner, 5 Dec: all bold, or off). On, every value the status bars and the alerts
+The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`;
+the owner, 5 Dec: all bold, or off), on for a new install (the owner, 11 Dec: "its easier to
+read"), while an existing install keeps what it had: off unless it was turned on
+(`clay-settings.js` upgradeBackfill). On, every value the status bars and the alerts
 print shows in bold, and so do the forecast graph's high and low, On axis or On graph (the owner,
 6 Dec); the health graph's labels stay regular. Off, a value prints bold once it reaches its warn
 level (for a goal, once you get close), as by default before: in a slot while its Alert

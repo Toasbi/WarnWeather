@@ -1608,9 +1608,12 @@ test('forecastHours: no row of its own (docs/adr/0016); the length each graph st
   assert.deepEqual(labels({}), [['12 h', '12'], ['24 h', '24'], ['40 h', '48'], ['3 days', '72'], ['5 days', '120']],
     'a fresh install: Weather Underground\'s 49 hours at a whole 5 px, the rest cut');
   assert.deepEqual(labels({ provider: 'openmeteo' }).map((o) => o[0]), ['12 h', '24 h', '66 h'].concat(DAYS));
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
+  // The high and low On axis, regular, as an upgraded install keeps them (bold digits widen the
+  // strip: test/weather/domain/forecast-span-hours.test.js).
+  const AXIS = { forecastAxisNumbers: 'axis', statusBoldAll: false };
+  assert.deepEqual(labels(Object.assign({ provider: 'openmeteo' }, AXIS)).map((o) => o[0]),
     ['12 h', '24 h', '58 h'].concat(DAYS));
-  assert.deepEqual(labels({ provider: 'openweathermap', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
+  assert.deepEqual(labels(Object.assign({ provider: 'openweathermap' }, AXIS)).map((o) => o[0]),
     ['12 h', '24 h', '44 h'].concat(DAYS));
   // Its words are the screen editor's, the row's before (screens-page.js LENGTH_DESC).
   assert.deepEqual(Object.keys(SP.LENGTH_DESC), labels({}).map((o) => o[1]));
@@ -3203,7 +3206,8 @@ test('feedWhen takes a reading and a provider the readings table knows, or fails
 });
 
 // Bold is one setting (the owner, 5 Dec): Bold values, the last row of the Watchface tab's
-// Screens card, wherever the watch bolds values (the threshold gate), off by default. Every slot's
+// Screens card, wherever the watch bolds values (the threshold gate), on for a new install (the
+// owner, 11 Dec: "its easier to read"; an existing install keeps what it had). Every slot's
 // and alert's own Bold row is gone, and the Calendar week slot, whose dialog held its Bold alone,
 // has none (blocks.js NO_DIALOG). Heart rate's, which did too, holds its Icon row now, so its slot
 // has an Edit button only on a watch that draws a pick (blocks.js ICON_ONLY). Daily summary's own
@@ -3215,7 +3219,7 @@ test('Bold values is one switch, the last row in view of Watchface › Screens, 
     'the screens\' list, then the switch; Larger graph fonts behind More options (docs/adr/0017)');
   assert.deepEqual(screens.items.map((it) => Boolean(it.more)), [false, false, true]);
   assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold values',
-    defaultValue: false,
+    defaultValue: true,
     hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
     showWhen: { env: 'thresholds' } });
   assert.deepEqual(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader')

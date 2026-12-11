@@ -1116,7 +1116,7 @@ if (typeof require !== 'undefined') {
     /**
      * Every condition the weather condition slot shows (weather/condition.js), a row each: the
      * name and short form, and the glyphs as icon keys (condition-icons.js), the night's beside
-     * the day's where it differs. The clear sky's night has its own names (Clear, CLR), so its
+     * the day's where it differs. The clear sky's night has its own names (Clear, Clr), so its
      * own row.
      * @returns {!Array<{full: string, short: string, icons: !Array<string>, night: boolean}>}
      */

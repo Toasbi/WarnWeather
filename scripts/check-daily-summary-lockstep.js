@@ -5,15 +5,18 @@
 // box, the fit, its gap and each day's icon box in it, the days past,
 // the columns days stand in, each screen's place and look in the setting, when the graph beside it
 // keeps its ticks alone (from the screen's look and the fitted one), its 15 px icons beside a short
-// one, and the look a screen's setting is counted at, with its numbers bold or not) and recomputes
-// each with src/pkjs/layout/domain/daily-summary-look.js: the
-// constants, every line's text and the cases' counts must agree, so a shrunken loop cannot pass
-// either. view-cycle.js dailySummaryH, which sizes the band for the fit check, is held to the same
-// heights, view-cycle.js dailyLookOf to the counted look, and no fit may draw the band taller than
-// the look it starts from, keep its Bold, take a gap that leaves a day past its column or costs a
-// day its icon's box, draw 3 days bold with their icons on one line, or, beside a days graph of its
-// days, name the days twice or nowhere while the screen's Weekdays are on, or at all while they
-// are off.
+// one, and the look a screen's setting is counted at, with its numbers bold or not, and a high over
+// its low by its digits: their block, how far a minus hangs past it, the day's need with them
+// aligned and whether they align) and recomputes each with
+// src/pkjs/layout/domain/daily-summary-look.js: the constants, every line's text and the cases'
+// counts must agree, so a shrunken loop cannot pass either. view-cycle.js dailySummaryH, which
+// sizes the band for the fit check, is held to the same heights, view-cycle.js dailyLookOf to the
+// counted look, and no fit may draw the band taller than the look it starts from, keep its Bold,
+// take a gap that leaves a day past its column or costs a day its icon's box or its digits'
+// alignment, draw 3 days bold with their icons on one line, or, beside a days graph of its days,
+// name the days twice or nowhere while the screen's Weekdays are on, or at all while they are off;
+// and no high over its low of a day that fits its column may leave the column, run into the icon
+// beside it, or, where its digits align, stand off its digit block (THE DIGITS).
 // Run by scripts/test-c.sh; any disagreement fails the build.
 'use strict';
 const fs = require('fs');
@@ -53,12 +56,53 @@ CONST.forEach(([name, value], i) => {
 
 const START = 1765062000;
 /**
- * A day's widths from seven numbers of a line.
- * @param {number[]} a wd, hi, bar, lo, icon, icon_small, icon_smallest
+ * A day's widths from nine numbers of a line.
+ * @param {number[]} a wd, hi, bar, lo, icon, icon_small, icon_smallest, hi_minus, lo_minus
  * @returns {{wd: number, hi: number, bar: number, lo: number, icon: number, iconSmall: number,
- *     iconSmallest: number}}
+ *     iconSmallest: number, hiMinus: number, loMinus: number}}
  */
-const widths = (a) => ({ wd: a[0], hi: a[1], bar: a[2], lo: a[3], icon: a[4], iconSmall: a[5], iconSmallest: a[6] });
+const widths = (a) => ({ wd: a[0], hi: a[1], bar: a[2], lo: a[3], icon: a[4], iconSmall: a[5], iconSmallest: a[6],
+  hiMinus: a[7], loMinus: a[8] });
+const DAY = 9;
+// The highs over their lows checkDigits held: those of days that fit, those whose digits align
+// beside the icon, and those shifted right where a minus had no room; each must be among the cases.
+const digits = { checked: 0, aligned: 0, shifted: 0 };
+
+/**
+ * THE DIGITS: a high over its low of a day that fits its column stays in it, clear of the icon
+ * beside it, and, where its digits align, both numbers' digits on one digit block beside the icon,
+ * or in the column each centred, or shifted right to the column's pad where its minus needs it.
+ * @param {Object} w The day's widths. @param {number} k The look.
+ * @param {number} colX The column's left. @param {number} colW Its width.
+ */
+function checkDigits(w, k, colX, colW) {
+  if (!(k & L.STACKED) || look.need(w, k, colW) > colW - look.FIT_PAD) { return; }
+  const x = look.x(w, k, colX, colW), px = look.dayIconPx(w, k, colW);
+  const what = 'look ' + k + ' at ' + colX + '+' + colW + ' ' + JSON.stringify(w) + ' ' + JSON.stringify(x);
+  digits.checked++;
+  const clear = look.side(k) ? x.icon + look.iconWAt(w, px) + look.iconGap(k) : colX + look.FIT_PAD;
+  if (look.side(k) && x.icon < colX + look.FIT_PAD) { fail(what + ': the icon past its column'); }
+  if (x.hi < clear || x.lo < clear) { fail(what + ': a number into the icon or past its column\'s left'); }
+  if (x.hi + w.hi > colX + colW || x.lo + w.lo > colX + colW) { fail(what + ': a number past its column\'s right'); }
+  if (look.side(k)) {
+    if (!look.alignsAt(w, k, px, colW)) {
+      digits.shifted += x.hi + w.hiMinus - look.digitsAt(w.hi, w.hiMinus, look.blockW(w))
+        !== x.lo + w.loMinus - look.digitsAt(w.lo, w.loMinus, look.blockW(w)) ? 1 : 0;
+      return;
+    }
+    digits.aligned++;
+    const block = look.blockW(w);
+    const bh = x.hi + w.hiMinus - look.digitsAt(w.hi, w.hiMinus, block);
+    const bl = x.lo + w.loMinus - look.digitsAt(w.lo, w.loMinus, block);
+    if (bh !== bl) { fail(what + ': its digits off their block'); }
+    return;
+  }
+  [[x.hi, w.hi, w.hiMinus], [x.lo, w.lo, w.loMinus]].forEach(([at, nw, m]) => {
+    const aligned = colX + look.half(colW - (nw - m)) - m;
+    if (at !== aligned && !(at === colX + look.FIT_PAD && aligned < at)) { fail(what + ': a number off its digits'); }
+    if (at !== aligned) { digits.shifted++; }
+  });
+}
 
 /**
  * A case's line as the mirror writes it.
@@ -78,12 +122,14 @@ function lineOf(kind, a) {
   if (kind === 'C') { return out + ' ' + look.colW(a[0], a[1], a[2]); }
   if (kind === 'X') {
     const [k, colX, colW] = a, w = widths(a.slice(3)), x = look.x(w, k, colX, colW), px = look.dayIconPx(w, k, colW);
+    checkDigits(w, k, colX, colW);
     return out + ' ' + [px, look.iconWAt(w, px), look.numbersW(w, k), look.need(w, k, colW), x.wd, x.icon, x.iconPx,
-      x.hi, x.bar, x.lo].join(' ');
+      x.hi, x.bar, x.lo, look.blockW(w), look.hang(w), look.alignedNeedAt(w, k, px), look.alignsAt(w, k, px, colW) ? 1 : 0,
+      look.columnNumberX(w.hi, w.hiMinus, colX, colW), look.columnNumberX(w.lo, w.loMinus, colX, colW)].join(' ');
   }
   if (kind === 'F') {
     const [k, colW, n] = a, ws = [];
-    for (let i = 0; i < n; i++) { ws.push(widths(a.slice(3 + 7 * i, 10 + 7 * i))); }
+    for (let i = 0; i < n; i++) { ws.push(widths(a.slice(3 + DAY * i, 3 + DAY * (i + 1)))); }
     const fit = look.fit(k, ws, colW);
     // The fit never draws the band taller than the look it was laid out at (ADR 0015), keeps no
     // Bold, takes a gap only where every day keeps its column and its icon's box (THE GAP), and
@@ -94,6 +140,13 @@ function lineOf(kind, a) {
     if (ws.some((w) => look.dayIconPx(w, fit, colW) !== look.dayIconPx(w, fit & ~L.GAP, colW))) {
       fail('fit ' + fit + ' of look ' + k + ': its gap costs a day its icon\'s box');
     }
+    if (ws.some((w) => {
+      const px = look.dayIconPx(w, fit, colW);
+      return look.alignsAt(w, fit, px, colW) !== look.alignsAt(w, fit & ~L.GAP, px, colW);
+    })) {
+      fail('fit ' + fit + ' of look ' + k + ': its gap costs a day its digits\' alignment');
+    }
+    ws.forEach((w, i) => checkDigits(w, fit, i * colW, colW));
     if (look.days(k) === 3 && (k & L.BOLD) && (k & L.ICONS) && (fit & L.ICONS) && !(fit & L.STACKED)) {
       fail('fit ' + fit + ' of look ' + k + ': 3 days bold on one line');
     }
@@ -160,8 +213,12 @@ if (counts.L !== 2048 || counts.X < 40000 || counts.F < 40000 || counts.W < 6000
     + ' words, ' + counts.P + ' graph heights and ' + counts.B + ' graphs beside');
 }
 if (!dropped) { fail('no fit dropped the band\'s weekdays with the screen\'s on: the graph\'s own went unchecked'); }
+if (!digits.checked || !digits.aligned || !digits.shifted) {
+  fail('the digits went unchecked: ' + JSON.stringify(digits));
+}
 if (bad) {
   console.log(bad + ' Daily summary case(s) disagree');
   process.exit(1);
 }
-console.log('Daily summary lockstep OK (' + KINDS.map((k) => counts[k] + ' ' + k).join(', ') + ')');
+console.log('Daily summary lockstep OK (' + KINDS.map((k) => counts[k] + ' ' + k).join(', ') + '; highs over lows: '
+  + digits.checked + ' in their columns, ' + digits.aligned + ' aligned beside the icon, ' + digits.shifted + ' shifted)');

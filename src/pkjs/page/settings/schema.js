@@ -1737,11 +1737,13 @@ module.exports = {
                 // on, as before (status-thresholds.js boldAll, which the phone packs into every
                 // kind's bold cell), and the forecast graph's high and low print in bold
                 // (forecast-axis.js numbersBold; the owner's, 2026-12-06). Only where the watch
-                // bolds values (aplite compiles that out).
+                // bolds values (aplite compiles that out). On for a new install (the owner, 11 Dec:
+                // "yes its easier to read, enable it"); an existing install keeps what it had
+                // (clay-settings.js upgradeBackfill).
                 type: 'toggle',
                 messageKey: 'statusBoldAll',
                 label: 'Bold values',
-                defaultValue: false,
+                defaultValue: true,
                 hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
                 showWhen: THRESHOLD_WHEN
             }, {
@@ -2419,9 +2421,9 @@ module.exports = {
             label: 'Name',
             showWhen: {key: 'conditionSlotLook', ne: 'icon'},
             hintByValue: {
-                auto: 'Shows the full name, like Partly cloudy, and switches to PCLDY where the bar is short of room, so the other slots stay whole.',
-                full: 'Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows PCLDY.',
-                'short': 'Always shows the short name, like PCLDY.'
+                auto: 'Shows the full name, like Partly cloudy, and switches to P.cldy where the bar is short of room, so the other slots stay whole.',
+                full: 'Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows P.cldy.',
+                'short': 'Always shows the short name, like P.cldy.'
             },
             defaultValue: 'auto',
             options: [['Auto', 'auto'], ['Full', 'full'], ['Short', 'short']]

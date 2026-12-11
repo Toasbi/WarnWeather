@@ -54,14 +54,14 @@ function bake(cond, over, env, night, polar) {
 
 test('a sunny day: every slot carries the name and its short form, the line having the room', () => {
   const [left, mid, right] = bake('clear');
-  assert.deepEqual(mid, { kind: catalog.KINDS.TEXT, icon: catalog.ICONS.COND_SUN, text: 'Sunny' + SEP + 'SUN' });
+  assert.deepEqual(mid, { kind: catalog.KINDS.TEXT, icon: catalog.ICONS.COND_SUN, text: 'Sunny' + SEP + 'Sun' });
   assert.deepEqual(left, mid, 'an edge slot takes the middle\'s room where the line fits it');
   assert.deepEqual(right, left);
 });
 
 test('a clear night says Clear with the moon', () => {
   const [left, mid] = bake('clear', {}, BASALT, true);
-  assert.equal(mid.text, 'Clear' + SEP + 'CLR');
+  assert.equal(mid.text, 'Clear' + SEP + 'Clr');
   assert.equal(mid.icon, catalog.ICONS.COND_MOON);
   assert.equal(left.icon, catalog.ICONS.COND_MOON);
   assert.equal(bake('partly', {}, BASALT, true)[1].icon, catalog.ICONS.COND_MOON_CLOUD);
@@ -73,7 +73,7 @@ test('a sun event gone by since the forecast came flips it: the re-bake turns at
     { statusForecastMid: 'condition' }, BASALT, null, bakeEnv(new Date())))[1];
   // Day when the forecast came, its sunset an hour ago: night now.
   assert.equal(bakeAt(false, -3600000).icon, catalog.ICONS.COND_MOON);
-  assert.equal(bakeAt(false, -3600000).text, 'Clear' + SEP + 'CLR');
+  assert.equal(bakeAt(false, -3600000).text, 'Clear' + SEP + 'Clr');
   // Night then, its sunrise gone by: day.
   assert.equal(bakeAt(true, -3600000).icon, catalog.ICONS.COND_SUN);
   // Both gone by (a sunset, then the next sunrise): day again.
@@ -86,7 +86,7 @@ test('a sun event gone by since the forecast came flips it: the re-bake turns at
 
 test('a polar pair reads the other way round: polar night has the moon, polar day the sun', () => {
   assert.equal(bake('clear', {}, BASALT, true, true)[1].icon, catalog.ICONS.COND_MOON);
-  assert.equal(bake('clear', {}, BASALT, true, true)[1].text, 'Clear' + SEP + 'CLR');
+  assert.equal(bake('clear', {}, BASALT, true, true)[1].text, 'Clear' + SEP + 'Clr');
   assert.equal(bake('clear', {}, BASALT, false, true)[1].icon, catalog.ICONS.COND_SUN);
   const noEvents = decodeLine(lines.packLine(LINE, { CURRENT_CONDITION: 'clear' },
     { statusForecastMid: 'condition' }, BASALT, null, bakeEnv(new Date())))[1];
@@ -94,16 +94,17 @@ test('a polar pair reads the other way round: polar night has the moon, polar da
 });
 
 test('a name too long for an edge slot arrives there as its short form where the line is full', () => {
-  // The middle's long name leaves the line no room for a second one: 22 + 22 + 8 > 48 bytes.
+  // The middle's long name leaves the line no room for a second one: 23 + 23 + 9 > 48 bytes.
   const [left, mid] = bake('partly');
-  assert.equal(mid.text, 'Partly cloudy' + SEP + 'PCLDY');
-  assert.equal(left.text, 'PCLDY');
+  assert.equal(mid.text, 'Partly cloudy' + SEP + 'P.cldy', 'the middle carries both, 20 bytes');
+  assert.equal(left.text, 'P.cldy');
   assert.equal(left.icon, catalog.ICONS.COND_SUN_CLOUD);
-  assert.equal(bake('thunder')[0].text, 'Thunderstorm' + SEP + 'TSTM', 'a shorter one leaves room for the left');
-  assert.equal(bake('thunder')[2].text, 'TSTM', 'and none for the right');
-  assert.equal(bake('freezing')[1].text, 'Freezing rain' + SEP + 'FZRA');
-  assert.equal(bake('lightrain')[2].text, 'RAIN', 'light rain keeps the plain short form');
-  assert.equal(bake('cloudy')[0].text, 'Cloudy' + SEP + 'CLDY', 'a name that fits takes its short form along');
+  assert.equal(bake('thunder')[0].text, 'Storm', 'nor for a shorter one: 21 + 21 + 8 > 48 bytes');
+  assert.equal(bake('snowshowers')[0].text, 'Snow showers' + SEP + 'Snow', 'a shorter one still leaves room for the left');
+  assert.equal(bake('snowshowers')[2].text, 'Snow', 'and none for the right');
+  assert.equal(bake('freezing')[1].text, 'Freezing rain' + SEP + 'Frz rn');
+  assert.equal(bake('lightrain')[2].text, 'Rain', 'light rain keeps the plain short form');
+  assert.equal(bake('cloudy')[0].text, 'Cloudy' + SEP + 'Cldy', 'a name that fits takes its short form along');
 });
 
 // The owner's, 2026-11-14: beside an empty middle, or a short one, a side slot has the room for
@@ -116,22 +117,28 @@ test('beside an empty or a short middle an edge slot gets the whole name with it
     return decodeLine(lines.packLine(LINE, { CURRENT_CONDITION: 'partly', CURRENT_TEMP: 12,
       CITY: 'Mönchengladbach-Ost', SUN_EVENTS: sun(false) }, settings, env || BASALT, null, bakeEnv(new Date())));
   };
-  const both = 'Partly cloudy' + SEP + 'PCLDY';
+  const both = 'Partly cloudy' + SEP + 'P.cldy';
   let [left, mid, right] = edges('empty');
-  assert.deepEqual([left.text, mid.text, right.text], [both, '', both], 'an empty middle: both edges, 47 bytes');
+  assert.deepEqual([left.text, mid.text, right.text], [both, '', 'P.cldy'],
+    'an empty middle: room for one, the left one (both would take 49 of the line\'s 48 bytes)');
   [left, mid, right] = edges('temp');
-  assert.deepEqual([left.text, right.text], [both, 'PCLDY'], 'a short middle: room for one, the left one');
+  assert.deepEqual([left.text, right.text], [both, 'P.cldy'], 'a short middle: room for one, the left one');
   [left, mid, right] = edges('city');
-  assert.deepEqual([left.text, right.text], ['PCLDY', 'PCLDY'], 'a long middle: no room');
+  assert.deepEqual([left.text, right.text], ['P.cldy', 'P.cldy'], 'a long middle: no room');
+  // A shorter name has the room on both sides of an empty middle: 21 + 3 + 21 bytes.
+  const storm = decodeLine(lines.packLine(LINE, { CURRENT_CONDITION: 'thunder', SUN_EVENTS: sun(false) },
+    { statusForecastLeft: 'condition', statusForecastMid: 'empty', statusForecastRight: 'condition' }, BASALT, null,
+    bakeEnv(new Date())));
+  assert.deepEqual([storm[0].text, storm[2].text], ['Thunderstorm' + SEP + 'Storm', 'Thunderstorm' + SEP + 'Storm']);
   assert.ok(lines.packLine(LINE, { CURRENT_CONDITION: 'partly', SUN_EVENTS: sun(false) },
     { statusForecastLeft: 'condition', statusForecastMid: 'empty', statusForecastRight: 'condition' }, BASALT, null, bakeEnv(new Date()))
     .length <= catalog.CAPS.LINE_MAX, 'the line stays within its cap');
   // Full: the whole name with nothing to swap in; Short: the short form alone.
   assert.equal(edges('empty', { conditionSlotName: 'full' })[0].text, 'Partly cloudy');
-  assert.equal(edges('empty', { conditionSlotName: 'short' })[0].text, 'PCLDY');
+  assert.equal(edges('empty', { conditionSlotName: 'short' })[0].text, 'P.cldy');
   // The Icon look has no name to widen, and aplite's lean row reads one form in an edge's 8 bytes.
   assert.equal(edges('empty', { conditionSlotLook: 'icon' })[0].text, '');
-  assert.equal(edges('empty', {}, APLITE)[0].text, 'PCLDY');
+  assert.equal(edges('empty', {}, APLITE)[0].text, 'P.cldy');
 });
 
 test('a short form no shorter than the name rides with nothing', () => {
@@ -143,7 +150,7 @@ test('a short form no shorter than the name rides with nothing', () => {
 test('Look: Text bakes the text-only id, Icon the glyph with no text', () => {
   const text = bake('partly', { conditionSlotLook: 'text' });
   text.forEach((s) => assert.equal(s.icon, catalog.ICONS.COND_TEXT));
-  assert.equal(text[1].text, 'Partly cloudy' + SEP + 'PCLDY');
+  assert.equal(text[1].text, 'Partly cloudy' + SEP + 'P.cldy');
   const icon = bake('partly', { conditionSlotLook: 'icon' });
   icon.forEach((s) => {
     assert.equal(s.icon, catalog.ICONS.COND_SUN_CLOUD);
@@ -156,18 +163,18 @@ test('Name: Auto swaps in the short form, Full never sends one, Short sends it a
   const auto = bake('partly');
   const full = bake('partly', { conditionSlotName: 'full' });
   const short = bake('partly', { conditionSlotName: 'short' });
-  assert.equal(auto[1].text, 'Partly cloudy' + SEP + 'PCLDY', 'Auto (the default): name and short form');
+  assert.equal(auto[1].text, 'Partly cloudy' + SEP + 'P.cldy', 'Auto (the default): name and short form');
   assert.equal(full[1].text, 'Partly cloudy', 'Full: the name with nothing to swap in');
   assert.equal(full[0].text, 'Partly cloudy', 'Full: the name in an edge slot too, where the line has the room');
   assert.equal(bake('cloudy', { conditionSlotName: 'full' })[0].text, 'Cloudy', 'Full: a name that fits stays whole');
-  short.forEach((slot) => assert.equal(slot.text, 'PCLDY', 'Short: every slot'));
-  assert.equal(bake('cloudy', { conditionSlotName: 'short' })[0].text, 'CLDY', 'Short: even where the name fits');
+  short.forEach((slot) => assert.equal(slot.text, 'P.cldy', 'Short: every slot'));
+  assert.equal(bake('cloudy', { conditionSlotName: 'short' })[0].text, 'Cldy', 'Short: even where the name fits');
   assert.equal(bake('partly', { conditionSlotName: 'junk' })[1].text, auto[1].text, 'junk reads as Auto');
   // The name follows the Look: the Icon look prints no name at all.
   bake('partly', { conditionSlotName: 'full', conditionSlotLook: 'icon' }).forEach((slot) => assert.equal(slot.text, ''));
   // aplite reads no short form either way: the name where it fits, else the short form, and
   // the short form alone under Short.
-  assert.equal(bake('clear', { conditionSlotName: 'short' }, APLITE)[1].text, 'SUN');
+  assert.equal(bake('clear', { conditionSlotName: 'short' }, APLITE)[1].text, 'Sun');
   assert.equal(bake('clear', { conditionSlotName: 'full' }, APLITE)[1].text, 'Sunny');
 });
 
@@ -182,8 +189,8 @@ test('no condition known: -- with the text-only id, in every look', () => {
 
 test('aplite: text only, with no short form riding along (its lean row reads none)', () => {
   const [left, mid] = bake('partly', { conditionSlotLook: 'icon' }, APLITE);
-  assert.deepEqual(mid, { kind: catalog.KINDS.TEXT, icon: catalog.ICONS.COND_TEXT, text: 'PCLDY' });
-  assert.equal(left.text, 'PCLDY');
+  assert.deepEqual(mid, { kind: catalog.KINDS.TEXT, icon: catalog.ICONS.COND_TEXT, text: 'P.cldy' });
+  assert.equal(left.text, 'P.cldy');
   assert.equal(bake('clear', {}, APLITE)[1].text, 'Sunny');
   assert.equal(bake('drizzle', {}, APLITE)[1].text, 'Drizzle');
 });
@@ -238,8 +245,8 @@ test('the bake is deterministic for a given now: the time it is handed picks day
   const day = mid(new Date(2026, 5, 15, 12, 0, 0));
   const night = mid(new Date(2026, 5, 15, 23, 0, 0));
   assert.equal(day.icon, catalog.ICONS.COND_SUN);
-  assert.equal(day.text, 'Sunny' + SEP + 'SUN');
+  assert.equal(day.text, 'Sunny' + SEP + 'Sun');
   assert.equal(night.icon, catalog.ICONS.COND_MOON);
-  assert.equal(night.text, 'Clear' + SEP + 'CLR');
+  assert.equal(night.text, 'Clear' + SEP + 'Clr');
   assert.deepEqual(mid(new Date(2026, 5, 15, 23, 0, 0)), night, 'the same now bakes the same slot');
 });

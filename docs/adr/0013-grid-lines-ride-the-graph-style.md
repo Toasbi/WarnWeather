@@ -81,8 +81,10 @@ like `scripts/check-forecast-span-lockstep.js`.
   until the owner found them "taking too much attention" (7 Dec: "can we make it dashed maybe
   instead of solid?? - - - - instead of . . . . like the dotted ones?"): a dashed line inks half
   its columns, a dotted one a third. Both patterns are anchored to the plot's left edge, so they
-  stand still from one redraw to the next. Both in light gray in this version; a Graph colors
-  entry can come later.
+  stand still from one redraw to the next. Both in light gray in this version, and black in the
+  light themes (the owner, 11 Dec: "for the light themes we need to switch the grid lines to black
+  color.. its barely visible when its grey"; `theme_furniture`, as the axis and the health graph's
+  lines); a Graph colors entry can come later.
 - The numbers: in the high and low's font, Gothic 24 (the owner, 6 Dec, on the first dev pbw:
   "I'd expect the line number font size to be larger.. Maybe it needs the same size as the
   min/max"), bold with Bold values, outlined in black as the high and low are On graph, centered

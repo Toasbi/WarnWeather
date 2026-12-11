@@ -117,9 +117,11 @@ test('a status row seats its slots as the watch does: the edge slots from the ma
   // reads it from the C). It was drawn at 140 px from x 2, the other bars' row, and cut or kept
   // the bar's texts where the watch does not.
   const L = 6, R = 138;
+  // Every slot in regular weight, Bold values off, as the widths below measure them (bold:
+  // watch-bar-geometry.test.js).
   // The city without its weather icon (citySlotIcon), so its text starts at the row's edge.
   const svg = picture('basalt', { layoutPreset: 'compactCal', statusTopLeft: 'city', statusTopMid: 'empty',
-    statusTopRight: 'battery', citySlotIcon: false });
+    statusTopRight: 'battery', citySlotIcon: false, statusBoldAll: false });
   // The top strip (status_metrics.h status_seat_y, 2 rows higher): Gothic 18 in its 17-row band.
   const city = text(/<text [^>]*>Berlin<\/text>/.exec(svg)[0]);
   assert.deepEqual([city.x, city.y, city.size, city.weight], [L, 12, 18, 400], 'the city from the row\'s edge, regular');
@@ -129,7 +131,7 @@ test('a status row seats its slots as the watch does: the edge slots from the ma
   // The watch battery in its Icon + text look: the glyph, STATUS_ROW_ICON_TEXT_GAP (3), then its
   // charge, the whole against the right edge; in its Text look the charge alone, at the same place.
   const look = (value) => picture('basalt', { layoutPreset: 'compactCal', statusTopLeft: 'empty', statusTopMid: 'empty',
-    statusTopRight: 'battery', batterySlotLook: value });
+    statusTopRight: 'battery', batterySlotLook: value, statusBoldAll: false });
   const both = look('both');
   const pct = text(/<text [^>]*>80%<\/text>/.exec(both)[0]);
   assert.deepEqual([pct.x, pct.size, pct.weight], [R - WT.width(18, false, '80%'), 18, 400], 'the charge at the edge');
@@ -147,7 +149,7 @@ test('a status row seats its slots as the watch does: the edge slots from the ma
   // form whole, the month alone, as on the watch (test/c/status_row_layout_test.c
   // default_bar_date_short_form). Before the date had one the watch cut it ("Nov 20…").
   const bar = (display) => picture('basalt', { layoutPreset: 'compactCal', statusTopLeft: 'aqi', statusTopMid: 'date',
-    statusTopRight: 'battery', batterySlotLook: 'both', batterySlotDisplay: display });
+    statusTopRight: 'battery', batterySlotLook: 'both', batterySlotDisplay: display, statusBoldAll: false });
   const percent = bar('percent');
   assert.ok(/<text [^>]*>80%<\/text>/.test(percent));
   assert.ok(/<text [^>]*>Nov<\/text>/.test(percent), 'the date\'s short form beside "80%", as the watch draws it');
@@ -157,18 +159,20 @@ test('a status row seats its slots as the watch does: the edge slots from the ma
   // The date at an edge keeps its width beside a middle the row cuts, as the watch's does
   // (status_row_swap_short_forms: the date gives way only where its own text is cut).
   const edge = picture('basalt', { layoutPreset: 'compactCal', statusTopLeft: 'date', statusTopMid: 'city',
-    statusTopRight: 'battery', batterySlotLook: 'both', citySlotIcon: false });
+    statusTopRight: 'battery', batterySlotLook: 'both', citySlotIcon: false, statusBoldAll: false });
   assert.ok(/<text x="6" [^>]*>Nov 2026<\/text>/.test(edge), 'the edge date whole beside the cut city');
   assert.ok(/<text [^>]*>B…<\/text>/.test(edge), 'the city cut between them');
   // A middle slot centred on the row.
   const mid = picture('basalt', { layoutPreset: 'compactCal', statusTopLeft: 'empty', statusTopMid: 'city',
-    statusTopRight: 'empty', citySlotIcon: false });
+    statusTopRight: 'empty', citySlotIcon: false, statusBoldAll: false });
   const m = text(/<text [^>]*>Berlin<\/text>/.exec(mid)[0]);
   assert.equal(m.x, L + Math.trunc((R - L - WT.width(18, false, 'Berlin')) / 2), 'the middle slot centred in the row');
 });
 
 test('the forecast band draws the watch\'s axis: its labels in Gothic, its ticks, its frame lines', () => {
-  const svg = picture('basalt', { layoutPreset: 'compactCal', dayNightShading: false });
+  // Bold values off: the hi and lo in the label font's regular face (bold: the Bold values test
+  // below).
+  const svg = picture('basalt', { layoutPreset: 'compactCal', dayNightShading: false, statusBoldAll: false });
   const band = forecastBand(svg), u = band.u;
   // The hi and lo labels (forecast_layer.c draw_left_axis): bare numbers in Gothic 18, right
   // against the label strip's edge; the strip their widths and 2 more, 15 at least.
@@ -275,7 +279,7 @@ test('Bold values prints the forecast band\'s high and low bold, their strip as 
   const onGraph = hiLo('emery', 24, { statusBoldAll: true, forecastAxisNumbers: 'graph' }).numbers;
   assert.ok(onGraph.length >= 2, 'the numbers and their outlines');
   onGraph.forEach((t) => assert.equal(t.weight, 700, 'On graph: bold'));
-  const onGraphOff = hiLo('emery', 24, { forecastAxisNumbers: 'graph' }).numbers;
+  const onGraphOff = hiLo('emery', 24, { statusBoldAll: false, forecastAxisNumbers: 'graph' }).numbers;
   assert.equal(onGraphOff.length, onGraph.length);
   onGraphOff.forEach((t) => assert.equal(t.weight, 400, 'On graph off: regular'));
   // aplite's settings page has no Bold values and its watch keeps the label font, whatever is

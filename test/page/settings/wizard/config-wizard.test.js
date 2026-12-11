@@ -85,7 +85,7 @@ test('shouldShow: gated on onboardingDone, not on an empty config', () => {
 // the one display whose strip ships three readings (status-line-catalog.js). The
 // table itself pins that split — here it decides which keys each context expects.
 // Bold is one setting, Bold values. Setup leaves it as it is (the owner, 2026-11-06: it made
-// the status bars bold).
+// the status bars bold), on for a new install (the owner, 11 Dec).
 const BOLD_KEYS = ['statusBoldAll'];
 
 /**
@@ -109,7 +109,7 @@ test('finishing the wizard on emery hands AQI a warn signal, moves no slot and l
   const written = FINISH.applyWizardDefaults(ctx, 'save');
 
   BOLD_KEYS.forEach((k) => assert.equal(ctx.S[k], before[k], k + ' keeps its own default'));
-  assert.equal(ctx.S.statusBoldAll, false, 'Bold values stays off');
+  assert.equal(ctx.S.statusBoldAll, true, 'Bold values stays on, a new install\'s default');
   assert.equal(ctx.S.threshAqiOn, true, 'AQI highlighting on');
   assert.equal(ctx.S.threshAqiWarnLook, 'fill', 'AQI warn box: the colour watch\'s default look');
   assert.equal(ctx.S.statusTopRight, 'aqi', 'the Watch bar keeps air quality in its corner');
@@ -126,7 +126,7 @@ test('finishing the wizard on a narrow watch moves no slot and leaves Bold alone
   const written = FINISH.applyWizardDefaults(ctx, 'save');
 
   BOLD_KEYS.forEach((k) => assert.equal(ctx.S[k], before[k], k + ' keeps its own default'));
-  assert.equal(ctx.S.statusBoldAll, false, 'Bold values stays off');
+  assert.equal(ctx.S.statusBoldAll, true, 'Bold values stays on, a new install\'s default');
   assert.equal(ctx.S.statusTopLeft, 'aqi');
   assert.equal(ctx.S.statusTopRight, 'battery', 'the battery keeps its corner');
   assert.equal(ctx.S.statusHealthLeft, 'steps');
@@ -247,9 +247,13 @@ test('the Screens step\'s screens: a second forecast, Health and Rain radar wher
   assert.deepEqual(SCREENS.offered(basalt).map((t) => t.id), ['health', 'radar']);
   assert.deepEqual(SCREENS.offered(platform.computeEnv({ platform: 'emery' })).map((t) => t.id), ['forecast2', 'health', 'radar'],
     'the Pebble Time 2 adds a second graph over the other length');
-  // The other length than the Default graph's (the owner's ask, 2026-11-15), named for it.
-  assert.deepEqual(['12', '24', '48'].map(SCREENS.otherSpan), ['48', '48', '24']);
-  assert.deepEqual(['24', '48'].map(SCREENS.forecastName), ['24 h forecast', 'Long forecast']);
+  // The other length than the Default graph's (the owner's ask, 2026-11-15), named for it: 5 days
+  // beside an hourly graph, 24 hours beside 3 or 5 days (the owner's, 11 Dec, in place of the long
+  // span).
+  assert.deepEqual(['12', '24', '48', '72', '120'].map(SCREENS.otherSpan), ['120', '120', '120', '24', '24']);
+  assert.deepEqual(['24', '48', '72', '120'].map(SCREENS.forecastName), ['24 h forecast', 'Long forecast', '3-day forecast',
+    '5-day forecast']);
+  assert.deepEqual(['12', '24', '48', '72', '120'].map(SCREENS.daysOf), ['', '', '', '3', '5']);
   assert.deepEqual(SCREENS.offered(platform.computeEnv({ platform: 'aplite' })), []);
   const b = (k, o) => Object.assign({ k }, o || {});
   assert.deepEqual(SCREENS.listOf(SCREENS.byId('health'), ''),
@@ -258,12 +262,23 @@ test('the Screens step\'s screens: a second forecast, Health and Rain radar wher
     [b('strip'), b('clock'), b('radarbar'), b('radar', { size: 'fill' })]);
   assert.deepEqual(SCREENS.listOf(SCREENS.byId('health'), '3'),
     [b('strip'), b('cal', { rows: '3' }), b('clock'), b('healthbar'), b('health', { size: 'fill' })], 'on the Layout\'s calendar');
+  // The second forecast screen over 3 or 5 days: Daily summary beside its graph, under 3 days and
+  // over 5 (Add a screen's cards), whatever the calendar; over hours on the calendar.
+  const P = require('../../../../src/pkjs/page/layout/screen-presets.js');
+  assert.deepEqual(SCREENS.listOf(SCREENS.byId('forecast2'), '2', '120'), P.dailyListOf('over', '5'));
+  assert.deepEqual(SCREENS.listOf(SCREENS.byId('forecast2'), '3', '72'), P.dailyListOf('under', '3'));
+  assert.deepEqual(SCREENS.listOf(SCREENS.byId('forecast2'), '2', '24'), P.listOf('fc', '2'));
+  assert.deepEqual(SCREENS.listOf(SCREENS.byId('health'), '2', '120'), P.listOf('health', '2'), 'only a forecast graph');
   // A screen reads as its template whatever its calendar; the second forecast screen by a graph of its own.
   assert.equal(SCREENS.templateOf(SCREENS.listOf(SCREENS.byId('radar'), '2')).id, 'radar');
   const second = SCREENS.listOf(SCREENS.byId('forecast2'), '');
   assert.equal(SCREENS.templateOf(second), null, 'a forecast screen on the first graph is the user\'s own');
   second[3].style = '2';
   assert.equal(SCREENS.templateOf(second).id, 'forecast2');
+  const days = SCREENS.listOf(SCREENS.byId('forecast2'), '', '120');
+  assert.equal(SCREENS.templateOf(days), null, 'Daily summary\'s too, at the length its graph stores');
+  days[M.idxOf(days, 'fc')].len = '120';
+  assert.equal(SCREENS.templateOf(days).id, 'forecast2', 'at a length of its own');
   assert.equal(SCREENS.insertAt([[], second.slice(), SCREENS.listOf(SCREENS.byId('health'), '')], 'radar'), 3);
   assert.equal(SCREENS.insertAt([[], SCREENS.listOf(SCREENS.byId('health'), '')], 'forecast2'), 1, 'before the Health screen');
   // An upgraded install's flick screens ARE the two (today's Flick 1 and Flick 2).
@@ -276,10 +291,13 @@ test('the Screens step\'s screens: a second forecast, Health and Rain radar wher
   assert.equal(SCREENS.insertAt([three[0], three[1]], 'radar'), 2);
   assert.equal(SCREENS.slotOf(three, 'radar'), 2);
   assert.equal(SCREENS.slotOf([three[0]], 'radar'), -1);
-  // The layout a Default screen reads as.
+  // The layout a Default screen reads as: its calendar, none, or Daily summary's place.
   assert.equal(SCREENS.layoutOf(three[0]), 'compactCal');
   assert.equal(SCREENS.layoutOf([b('strip'), b('cal', { rows: '3' }), b('clock')]), 'fullCal');
   assert.equal(SCREENS.layoutOf([b('clock'), b('fc', { size: 'fill' })]), 'noCal');
+  assert.deepEqual([P.dailyListOf('under', '3'), P.dailyListOf('over', '5'), P.dailyListOf('top', '5')].map(SCREENS.layoutOf),
+    ['daily', 'daily', 'dailyTop']);
+  assert.equal(SCREENS.layoutOf([b('strip'), b('clock'), b('daily', { days: '5' })]), 'noCal', 'Daily summary without a graph: your own');
 });
 
 test('finishing setup without a Health screen leaves the slots to the screens: a new install\'s health is off', () => {

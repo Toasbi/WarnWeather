@@ -63,8 +63,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     // numbers go (temp_grid.h, mirrored; in the page bundle ahead of this file).
     var tempGrid = (typeof require !== 'undefined')
         ? require('../../forecast-graphs/domain/temp-grid.js') : window.TempGrid;
-    // The grid lines' colour on the watch (forecast_layer.c grid_lines_draw: GColorLightGray).
+    // The grid lines' colour on the watch (forecast_layer.c grid_lines_draw: GColorLightGray, black
+    // in the light theme through theme_furniture).
     var GRID_COLOR = '#AAAAAA';
+    var GRID_COLOR_LIGHT = '#000000';
     // Grid line values' places, by the grid byte's codes (temp-grid.js SIDE).
     var GRID_SIDE = { left: tempGrid.SIDE.LEFT, right: tempGrid.SIDE.RIGHT, both: tempGrid.SIDE.BOTH,
         off: tempGrid.SIDE.OFF };
@@ -1287,7 +1289,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var hiloInk = [];
         /**
          * The grid lines, over the fill and under the rain bars and the curve (forecast_layer.c
-         * grid_lines_draw), both light gray and anchored to the plot's left edge (temp-grid.js
+         * grid_lines_draw), both light gray (black in the light theme) and anchored to the plot's
+         * left edge (temp-grid.js
          * run, temp_grid.h THE LOOK): a dotted one 1 px every 3 px from the edge + 1, a dashed one
          * 3 px on and 3 off from the edge itself, as a dash pattern from the line's first run to
          * the plot's right end, which cuts the last run as the watch does.
@@ -1300,7 +1303,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 var off = l.dashed ? tempGrid.DASH_OFF : tempGrid.DOT_EVERY - 1;
                 var x = tempGrid.run(l.dashed, gridX0, gridX0, gridX1).x;
                 return '<line class="grid-line" x1="' + x * gu + '" y1="' + y + '" x2="' + gridX1 * gu + '" y2="' + y
-                    + '" stroke="' + GRID_COLOR + '" stroke-width="' + gu + '" stroke-dasharray="' + on * gu + ' '
+                    + '" stroke="' + (lightInk ? GRID_COLOR_LIGHT : GRID_COLOR) + '" stroke-width="' + gu
+                    + '" stroke-dasharray="' + on * gu + ' '
                     + off * gu + '" shape-rendering="crispEdges"></line>';
             }).join('');
         }

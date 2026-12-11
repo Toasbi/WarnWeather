@@ -235,7 +235,9 @@ function buildHeaviestBundle(platform, over) {
     // the true worst case) and every mid slot packs its full 19-byte
     // MID_TEXT_MAX off the long real-world city name above. statusTopMid
     // became selectable in the top-strip polish, so the top line's mid also
-    // models a full 19-byte city.
+    // models a full 19-byte city. The weather condition's middle packs a byte
+    // more (its 20-byte COND_TEXT_MAX), and a side slot's condition up to the
+    // line's cap: the line-cap test below holds every line at 48 B.
     statusForecastLeft: 'city', statusForecastRight: 'city',
     statusRadarLeft: 'city', statusRadarMid: 'city', statusRadarRight: 'city',
     statusTopLeft: 'city', statusTopMid: 'city', statusTopRight: 'city',
@@ -359,9 +361,11 @@ test('bars 4 to 6: a shown bar\'s line rides the status category, one on no scre
 
 // A side slot's weather condition takes the middle's room while its line still fits the line's
 // 48 bytes (status-line-catalog.js widenEdges; the owner's, 2026-11-14), so a line can grow
-// past the heaviest bundle's (City in every slot: 44 B) up to that cap. Every line at the cap
-// still fits every inbox with the 10 B headroom floor (the tightest: 629 B of 640 B on basalt,
-// diorite and flint). aplite never widens: its edges keep their 8 bytes.
+// past the heaviest bundle's (City in every slot: 44 B) up to that cap; and the condition's
+// middle slot carries a byte more than City's, its 20 bytes (status_line.h STATUS_TEXT_COND_MAX).
+// Every line at the cap still fits every inbox with the 10 B headroom floor (the tightest: 629 B
+// of 640 B on basalt, diorite and flint). aplite never widens: its edges keep their 8 bytes, and
+// its condition is one form of at most 8 bytes in every slot.
 test('every status line at its 48-byte cap still fits the inbox, with the headroom floor', () => {
   const LINE_MAX = require('../../src/pkjs/status-bars/domain/status-line-catalog.js').CAPS.LINE_MAX;
   Object.keys(WEATHER_BUNDLES).forEach(function(platform) {
@@ -374,13 +378,19 @@ test('every status line at its 48-byte cap still fits the inbox, with the headro
     assert.ok(headroom >= 10, platform + ': ' + grown + ' B with every line at the cap, headroom '
       + headroom + ' B is below the 10 B floor');
   });
-  // The heaviest bake of a widened line: both side slots' names beside an empty middle (47 B).
+  // The heaviest bakes of a line with the condition: a side slot's whole name beside a full middle
+  // reaches the cap (23 + 22 + 3 B), and the condition's own middle between two full edges takes
+  // 45 B (11 + 23 + 11). Both side slots' names beside an empty middle would take 49 B: the left
+  // one takes its name, the right its short form (35 B).
   const lines = require('../../src/pkjs/status-bars/domain/status-lines.js');
   const catalog = require('../../src/pkjs/status-bars/domain/status-line-catalog.js');
-  const wide = lines.packLine(catalog.lineById('forecast'), { CURRENT_CONDITION: 'partly' },
-    { statusForecastLeft: 'condition', statusForecastMid: 'empty', statusForecastRight: 'condition' },
+  const pack = (left, mid, right) => lines.packLine(catalog.lineById('forecast'),
+    { CURRENT_CONDITION: 'partly', CITY: 'Mönchengladbach-Ost' },
+    { statusForecastLeft: left, statusForecastMid: mid, statusForecastRight: right },
     { platform: 'basalt', color: true }, null, bakeEnv(NOW));
-  assert.equal(wide.length, 47);
+  assert.equal(pack('condition', 'city', 'empty').length, 48);
+  assert.equal(pack('city', 'condition', 'city').length, 45);
+  assert.equal(pack('condition', 'empty', 'condition').length, 35);
 });
 
 test('aplite keeps its 536 B inbox and a bundle without the extra metric lines', () => {

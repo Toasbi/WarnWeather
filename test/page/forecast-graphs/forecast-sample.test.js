@@ -18,9 +18,11 @@ const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
 const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
-// 24 hours under emery's left axis, as an upgraded install keeps them (a new install's graph
-// draws the high and low on the graph instead, which drops slot 0's label, over the long span).
-const S0 = Object.assign(E.hydrate(schema, {}, EMERY), { forecastAxisNumbers: 'axis', forecastHours: '24' });
+// 24 hours under emery's left axis, its high and low regular, as an upgraded install keeps them
+// (a new install's graph draws the high and low on the graph instead, which drops slot 0's label,
+// over the long span).
+const S0 = Object.assign(E.hydrate(schema, {}, EMERY), { forecastAxisNumbers: 'axis', forecastHours: '24',
+  statusBoldAll: false });
 /** The hour labels an SVG draws on its axis, in order. */
 const hourLabels = (svg) => (svg.match(/font-size="7\.5"[^>]*>(\d+)<\/text>/g) || [])
   .map((t) => Number(/>(\d+)</.exec(t)[1]));
@@ -88,6 +90,11 @@ test('without a sample a span watch draws the hours its graph shows, any other w
     '22 whole hours beside the left axis');
   assert.deepEqual(drawn['48'], { hours: 44, labels: [18, 0, 6, 12, 18, 0, 6], nights: 2 },
     'Weather Underground\'s 49-hour feed: 44 whole hours at a whole 4 px');
+  // With Bold values on the bold digits widen the axis strip: an hour fewer, and the preview
+  // draws them.
+  const bold = Object.assign({}, S0, { forecastHours: '48', statusBoldAll: true });
+  assert.equal(spanHours.shownHours(bold, EMERY), 43);
+  assert.equal(FC.forecastPreview(bold, EMERY, {}), FC.forecastPreview(bold, EMERY, {}, { sample: FS.sample(44) }));
   // The owner's 66 h: a full feed with no left axis, its three nights.
   const full = Object.assign({}, S0, { forecastHours: '48', provider: 'openmeteo', forecastAxisNumbers: 'graph' });
   assert.equal(spanHours.shownHours(full, EMERY), 66);

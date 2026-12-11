@@ -260,47 +260,52 @@ test('the clock: the samples\' 15:00 in the time colour and the picked face\'s w
 test('a light theme draws black on white, the status rows print the Status bars tab\'s slots', () => {
   const env = plat.computeEnv({ platform: 'basalt' });
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off', theme: 'light',
-    statusForecastLeft: 'city', statusForecastMid: 'empty', statusForecastRight: 'empty' });
+    statusForecastLeft: 'city', statusForecastMid: 'empty', statusForecastRight: 'empty', statusBoldAll: false });
   const html = pw.watchPreview(S, env, {});
   assert.match(html, /<rect x="-9" y="-9" width="162" height="186" fill="#FFFFFF"><\/rect>/);
-  // In the watch's Gothic 18, regular as status_row.c row_font draws a slot under no threshold.
+  // In the watch's Gothic 18, regular as status_row.c row_font draws a slot under no threshold
+  // with Bold values off, and bold with it on.
   assert.match(html, /fill="#000000" font-family="WatchGothic18[^"]*" font-weight="400">Berlin<\/text>/, 'the city in the left slot');
+  assert.match(pw.watchPreview(Object.assign({}, S, { statusBoldAll: true }), env, {}),
+    /fill="#000000" font-family="WatchGothic18[^"]*" font-weight="700">Berlin<\/text>/, 'bold, black too');
 });
 
 // The owner's, 2026-11-14: a side slot's weather condition shows its whole name beside an empty
 // or a short middle, and gives way to the middle's text (status_row_layout.h
-// status_row_swap_short_forms).
+// status_row_swap_short_forms). In regular weight, Bold values off (bold measures wider and swaps
+// sooner: watch-bar-geometry.test.js).
 test('a side slot\'s weather condition: the whole name beside an empty middle, the short form beside a long one', () => {
   const draw = (platform, mid) => pw.watchPreview(settings({ layoutPreset: 'compactCal', radarMode: 'off',
     healthMode: 'off', statusForecastLeft: 'condition', statusForecastMid: mid, statusForecastRight: 'empty',
-    citySlotIcon: true }),
+    citySlotIcon: true, statusBoldAll: false }),
   plat.computeEnv({ platform: platform }), {});
   const shows = (html, text) => html.indexOf('>' + text + '</text>') !== -1;
   ['basalt', 'emery'].forEach((platform) => {
     assert.ok(shows(draw(platform, 'empty'), 'Partly cloudy'), platform + ': the whole name beside an empty middle');
-    assert.ok(!shows(draw(platform, 'empty'), 'PCLDY'), platform);
+    assert.ok(!shows(draw(platform, 'empty'), 'P.cldy'), platform);
     assert.ok(shows(draw(platform, 'temp'), 'Partly cloudy'), platform + ': and beside a short one');
   });
   // Beside the city's name the 144 px watches have no room for both: the condition gives way,
   // the city stays whole. The Pebble Time 2 holds both.
   const basalt = draw('basalt', 'city');
-  assert.ok(shows(basalt, 'PCLDY') && shows(basalt, 'Berlin') && !shows(basalt, 'Partly cloudy'), 'basalt: PCLDY and Berlin');
+  assert.ok(shows(basalt, 'P.cldy') && shows(basalt, 'Berlin') && !shows(basalt, 'Partly cloudy'), 'basalt: P.cldy and Berlin');
   const emery = draw('emery', 'city');
   assert.ok(shows(emery, 'Partly cloudy') && shows(emery, 'Berlin'), 'emery: both whole');
 });
 
 // The Status bars tab's bar pictures print the text the watch shows: the short form where
-// the watch's row swaps it in, not the whole name cut short by the page.
+// the watch's row swaps it in, not the whole name cut short by the page. In regular weight.
 test('the Status bars tab\'s bar pictures print the short form where the watch does', () => {
   const sbp = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off',
-    statusForecastLeft: 'condition', statusForecastMid: 'city', statusForecastRight: 'empty', citySlotIcon: true });
+    statusForecastLeft: 'condition', statusForecastMid: 'city', statusForecastRight: 'empty', citySlotIcon: true,
+    statusBoldAll: false });
   const pictures = (platform) => {
     const env = plat.computeEnv({ platform: platform });
     return [sbp.barPicture(S, env, 'forecast', { big: true }), sbp.statusBarsPreview(S, env)];
   };
   pictures('basalt').forEach((html) => {
-    assert.ok(html.indexOf('PCLDY') !== -1 && html.indexOf('Berlin') !== -1, 'basalt: PCLDY and Berlin');
+    assert.ok(html.indexOf('P.cldy') !== -1 && html.indexOf('Berlin') !== -1, 'basalt: P.cldy and Berlin');
     assert.equal(html.indexOf('Partly cloudy'), -1, 'basalt: not the whole name');
   });
   pictures('emery').forEach((html) => {
@@ -312,12 +317,12 @@ test('the Status bars tab\'s bar pictures print the short form where the watch d
 // Icon + text battery's "80%|5d" the default Watch bar of the 144 px watches leaves the date 31
 // px, too few for any month's "Jul 2026" (46 px) to "May 2026" (56), so the watch draws the month
 // alone, and so do the Status bars tab's pictures. The Pebble Time 2's wider bar keeps the whole
-// date (72 px for its 56 to 66).
+// date (72 px for its 56 to 66). In regular weight.
 test('the Status bars tab\'s bar pictures print the date\'s short form where the watch does', () => {
   const sbp = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off', statusTopLeft: 'aqi',
     statusTopMid: 'date', statusTopRight: 'battery', batterySlotLook: 'both', batterySlotDisplay: 'both',
-    dateSlotMonthFormat: 'auto' });
+    dateSlotMonthFormat: 'auto', statusBoldAll: false });
   const now = new Date();
   const date = dateFormat.formatMonthYear(now, 'auto'), month = dateFormat.formatMonthYearShort(now, 'auto');
   const pictures = (platform) => {
@@ -568,18 +573,22 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
   assert.equal(dp5.look, 5 | ICONS | G(2));
   assert.equal(bold({ statusBoldAll: true }).bold, true, 'the Bold values switch where the screen has none');
   assert.equal(bold({ statusBoldAll: true, viewDailyBold0: false }).bold, false, 'the screen\'s own wins');
-  assert.equal(bold({}).look, 5 | ICONS | G(2), 'regular as bold');
+  // Regular: the switch off and no Bold values of the screen's own.
+  const REGULAR = { statusBoldAll: false };
+  assert.equal(bold(REGULAR).bold, false);
+  assert.equal(bold(REGULAR).look, 5 | ICONS | G(2), 'regular as bold');
   const dp3 = bold({ viewDailyBold0: true, viewDailyDays0: '3' });
   assert.equal(dp3.bold, true);
   assert.equal(dp3.look, 3 | ICONS | DSL.LOOK.STACKED, 'the weekday over the icon beside its high over its low, every day');
-  assert.equal(bold({ viewDailyDays0: '3' }).look, 3 | ICONS | G(2), 'regular: the weekday over the icon and the high|low');
+  assert.equal(bold(Object.assign({ viewDailyDays0: '3' }, REGULAR)).look, 3 | ICONS | G(2),
+    'regular: the weekday over the icon and the high|low');
   // °F: a bold pair of two digits (44 px) doesn't fit beside the '|' in a 40 px column: each icon
   // beside its high over its low, the sample's partly cloudy day in its 13 px drawing (17 + 20 =
   // 37 of 39), the others at 17. Regular, 45|37 fills the column: no gap.
   const f5 = bold({ viewDailyBold0: true, temperatureUnits: 'f' });
   assert.equal(f5.look, 5 | ICONS | DSL.LOOK.STACKED | DSL.LOOK.BESIDE);
   assert.deepEqual(f5.shown.map((d) => DSL.x(d.w, f5.look, 0, 40).iconPx), [17, 13, 17, 17, 17]);
-  assert.equal(bold({ temperatureUnits: 'f' }).look, 5 | ICONS);
+  assert.equal(bold(Object.assign({ temperatureUnits: 'f' }, REGULAR)).look, 5 | ICONS);
   // Drawn: in Gothic 24 Bold, each '|' 2 px after its high and 2 px before its low.
   const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 55 }, CX);
   assert.ok(/font-weight="bold"/.test(band) || /font-weight="700"/.test(band), 'bold');
@@ -614,6 +623,57 @@ test('Daily summary at 5 days bold: the icon beside its high over its low, the t
   assert.equal(Number(lo[1]) - Number(hi[1]), rows.lo - rows.hi, 'the low a line under the high');
   assert.ok(x.icon + dp.shown[0].w.icon <= x.hi, 'the icon left of the numbers');
   assert.match(band, new RegExp('translate\\(' + x.icon + ' '), 'the icon at its place');
+});
+
+/**
+ * The texts a band's markup draws, each with its left.
+ * @param {string} svg Markup.
+ * @returns {Array<{x: number, s: string}>}
+ */
+function bandTexts(svg) {
+  return (svg.match(/<text x="-?\d+"[^>]*>[^<]*<\/text>/g) || []).map((t) => ({
+    x: Number(/x="(-?\d+)"/.exec(t)[1]), s: />([^<]*)</.exec(t)[1] }));
+}
+
+test('Daily summary\'s high over its low by their digits, a minus hanging to their left, where the watch draws them (the owner, 11 Dec)', (t) => {
+  const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
+  const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
+  const ICONS = DSL.LOOK.ICONS, STACKED = DSL.LOOK.STACKED;
+  // The page's own °C sample at 3 days bold, each icon beside its high over its low: 2 over -3,
+  // 6 over -1 and 6 over 1, each digit straight under the other, a minus 6 px to the left of its
+  // digits (before: each number centred whole, the 2 and the 6 3 px left of the 3 and the 1).
+  const s3 = dailyScreen('0', { viewDailyBold0: true, viewDailyDays0: '3' });
+  const dp3 = pw.dailyOf(s3.spec, s3.S, s3.env, s3.S, NOW);
+  assert.equal(dp3.look, 3 | ICONS | STACKED);
+  assert.deepEqual(dp3.shown.map((d) => [d.t.hi, d.t.lo, d.w.hiMinus, d.w.loMinus]),
+    [['2', '-3', 0, 6], ['6', '-1', 0, 6], ['6', '1', 0, 0]], 'the minus measured apart');
+  const texts3 = bandTexts(pw.dailyBand(dp3, { x: 0, y: 30, w: 200, h: 52 }, CX)), cw3 = DSL.colW(3, 200, 0);
+  dp3.shown.forEach((d, col) => {
+    const inCol = (str) => texts3.filter((x) => x.s === str && x.x >= col * cw3 && x.x < (col + 1) * cw3)[0];
+    const hi = inCol(d.t.hi), lo = inCol(d.t.lo);
+    assert.equal(lo.x + d.w.loMinus, hi.x + d.w.hiMinus, d.t.hi + ' over ' + d.t.lo + ': the digits one over the other');
+  });
+  // The owner's 5 days bold °C (test/c/daily_summary_test.c test_digits): the sun steps to its 15 px
+  // drawing beside 12 over -1 for the 1 to stand where a 1 stands under 12; 9 over -1 and 3 over -2
+  // straight.
+  const days = FS.days;
+  t.mock.method(FS, 'days', function (n, units, now) {
+    const out = days.call(FS, n, units, now);
+    out.daily = [[0, 12, -1], [4, 9, -1], [2, 11, 4], [9, 3, -2], [8, 7, 2]].map((d, i) => ({
+      weekday: out.daily[i].weekday, cond: d[0], high: d[1], low: d[2] }));
+    return out;
+  });
+  const s5 = dailyScreen('0', { viewDailyBold0: true });
+  const dp5 = pw.dailyOf(s5.spec, s5.S, s5.env, s5.S, NOW);
+  assert.equal(dp5.look, 5 | ICONS | STACKED | DSL.LOOK.BESIDE);
+  const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 52 }, CX), texts = bandTexts(band);
+  const at = (str, col) => texts.filter((x) => x.s === str && x.x >= col * 40 && x.x < (col + 1) * 40)[0].x;
+  assert.deepEqual([at('12', 0), at('-1', 0)], [19, 18], '12 over -1: the 1 from 24, 5 px into the 12');
+  assert.deepEqual([at('9', 1), at('-1', 1)], [70, 64]);
+  assert.deepEqual([at('11', 2), at('4', 2)], [99, 104], 'no minus: as before');
+  assert.deepEqual([at('3', 3), at('-2', 3)], [148, 142]);
+  assert.ok(band.indexOf('translate(2 ') !== -1 && band.indexOf('d="' + PixelIcon.path(dp5.shown[0].small) + '"') !== -1,
+    'the sun\'s 15 px drawing at 2');
 });
 
 test('Daily summary right over or under a days graph of its days shares its columns, its lines joined into the graph\'s', () => {

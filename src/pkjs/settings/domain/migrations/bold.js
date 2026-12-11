@@ -9,8 +9,8 @@
 var countdownPlugins = require('../../../alerts/domain/countdown-plugins.js');   // the countdown kinds
 var countdownSettings = require('../../../alerts/domain/countdown-settings.js');   // a countdown's fields
 
-// The Bold values switch: true bolds every value, false (its default) a value at its warn or danger
-// level alone (status-thresholds.js boldAll).
+// The Bold values switch: true (a new install's default since 11 Dec) bolds every value, false a
+// value at its warn or danger level alone (status-thresholds.js boldAll).
 var BOLD_ALL_KEY = 'statusBoldAll';
 // The Bold card's choice that bolded every value; Off and Each ('off', 'perSlot') did not.
 var BOLD_CARD_ALL = 'all';

@@ -42,7 +42,7 @@ static const struct {
     const char *brought;
 } FORMS[] = {
     { SLOT_TEXT, "Berlin", "" },
-    { SLOT_TEXT, "Partly cloudy", "PCLDY" },
+    { SLOT_TEXT, "Partly cloudy", "P.cldy" },
     { SLOT_LIVE_DATE, "Sep 2026", "Sep" },
     { SLOT_TEXT, HI "21\xC2\xB0 | " LO "11\xC2\xB0", "" },
     { SLOT_TEXT, HI "21|" LO "11\xC2\xB0", "" },
@@ -52,7 +52,7 @@ static const struct {
     { SLOT_TEXT, "\xC2\xBB" HI "-12345" LO "1", "" },
     { SLOT_TEXT, HI "21\xC2\xB0", "" },
     { SLOT_TEXT, "12" LO, "" },
-    { SLOT_TEXT, HI "21|" LO "11", "PCLDY" },
+    { SLOT_TEXT, HI "21|" LO "11", "P.cldy" },
     { SLOT_PLUGIN_TEXT, HI "21|" LO "11", "" },
     { SLOT_LIVE_STEPS, "6.2k", "" },
     { SLOT_EMPTY, "", "" },

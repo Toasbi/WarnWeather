@@ -138,7 +138,9 @@ README.md.
     bundle leaves out the lines it cannot draw.
   - A side slot's weather condition may grow its line past City's 44 B to the 48 B line cap
     (its name with the short form, only while the line holds it: `status-lines.js`
-    `widenEdgeConditions`); the test checks every line at that cap too.
+    `widenEdgeConditions`); the test checks every line at that cap too. A condition in any slot
+    holds up to 20 B (`STATUS_TEXT_COND_MAX`: "Partly cloudy" with its short form "P.cldy"), so
+    a middle one beside two full edges makes a 45 B line.
   - `test/repo/inbox-size.test.js` is the authoritative computation and the one place the bundle
     sizes are written down. It records them per platform exactly and guards both the weather
     and the Clay bundles, with a 10 B headroom floor on each. When you grow the worst-case bundle,

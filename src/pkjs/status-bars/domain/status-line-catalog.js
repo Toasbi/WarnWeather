@@ -94,12 +94,13 @@
   // STATUS_KIND_DRAWN), so the slot stays SLOT_TEXT and its icon byte keeps saying whose slot it
   // is. A live slot's pick rides its icon byte.
   var KIND_DRAWN = 0x80;
-  // EDGE_COND_TEXT_MAX: an edge slot's weather condition may take the middle slot's room, its
-  // name with the short form after it, while the whole line still fits LINE_MAX
-  // (widenEdges), so a side slot shows the whole name beside an empty or a short middle.
-  // ALT_TEXT_MAX: the longest short form the watch keeps whole (status_line.h
+  // COND_TEXT_MAX: a weather condition's text in any slot, its name with the short form after
+  // it, a byte more than the middle slot's room at the longest ('Partly cloudy' with 'P.cldy').
+  // The middle carries it whole (textCapAt); an edge slot carries it while the whole line still
+  // fits LINE_MAX (widenEdges), so a side slot shows the whole name beside an empty or a short
+  // middle. ALT_TEXT_MAX: the longest short form the watch keeps whole (status_line.h
   // STATUS_TEXT_ALT_MAX).
-  var CAPS = { LINE_MAX: 48, EDGE_TEXT_MAX: 8, MID_TEXT_MAX: 19, EDGE_COND_TEXT_MAX: 19, ALT_TEXT_MAX: 5 };
+  var CAPS = { LINE_MAX: 48, EDGE_TEXT_MAX: 8, MID_TEXT_MAX: 19, COND_TEXT_MAX: 20, ALT_TEXT_MAX: 6 };
 
   // iconPick: the item's dialog has an Icon row (slot-icons.js): one pick per item, which every
   // slot set to it draws in place of the item's own icon, on every watch but aplite
@@ -582,10 +583,15 @@
 
   /**
    * @param {number} slotIndex A slot's place in its bar: 0 left, 1 middle, 2 right.
+   * @param {string} [code] The item the slot shows: the weather condition's middle slot carries
+   *     its longest name with its short form, a byte more than the middle's own room
+   *     (CAPS.COND_TEXT_MAX; status_line.c holds it to the same). An edge's takes that room only
+   *     where its line has it (widenEdges).
    * @returns {number} The most bytes of text a slot there prints (CAPS): the middle's the most.
    */
-  function textCapAt(slotIndex) {
-    return slotIndex === 1 ? CAPS.MID_TEXT_MAX : CAPS.EDGE_TEXT_MAX;
+  function textCapAt(slotIndex, code) {
+    if (slotIndex !== 1) { return CAPS.EDGE_TEXT_MAX; }
+    return code === 'condition' ? CAPS.COND_TEXT_MAX : CAPS.MID_TEXT_MAX;
   }
 
   /**

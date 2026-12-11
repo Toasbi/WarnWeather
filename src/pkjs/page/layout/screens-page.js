@@ -1,10 +1,10 @@
 // src/pkjs/page/layout/screens-page.js — ES5, WebView (+ Node for tests). The Watchface tab's
 // screens: the Screens card (one row per screen by its name, ending on the red arrow that opens
 // its editor, dragged by its ≡ or moved with the arrow keys, the top one the Default; a ✕ with
-// Undo on each other; "+ Add screen"), Add a screen (Blank, the forecast screen on each calendar
-// and the other graphs' screens, as cards; a card's screen big, under it for a screen with a
-// forecast graph a roll of your graphs and the templates, the one in its middle on the picture:
-// screen-presets.js), the screen editor (a full-screen view under a dialog's
+// Undo on each other; "+ Add screen"), Add a screen (Blank, then a group of cards for each graph,
+// each group a row that scrolls sideways: screen-presets.js; a card's screen big, under it for a
+// screen that picks its forecast graph a roll of your graphs and the templates, the one in its
+// middle on the picture), the screen editor (a full-screen view under a dialog's
 // header: the screen's name, which its pencil renames with an OK button, its picture with
 // Change layout under it (Add a screen's cards for this screen, whose pick takes its place, its
 // name kept), and its rows top to bottom, each by its name, dragged by its ≡ or moved with the
@@ -141,11 +141,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + ' more. To make another, delete one you made.';
     // A Delete status bar's Undo while it shows (the Your status bars card).
     var BAR_UNDO = { v: null, t: null };
-    // What a screen brings, under Add a screen's cards: with graph styles, and on a watch with
-    // one graph (screen-presets.js WHAT A SCREEN BRINGS); Blank's line; under a picked template,
-    // what it is; under one of your graphs, why its length cannot be picked here.
-    var ADD_FINE = 'A screen with a forecast graph picks its graph next: one of yours or a template.'
-        + ' Your status bars keep what they show.';
+    // What a screen brings, under Add a screen's cards: with graph styles (a card with a graph of
+    // its own names its template under its name: screen-presets.js CARD GRAPHS), and on a watch
+    // with one graph (screen-presets.js WHAT A SCREEN BRINGS); Blank's line; under a picked
+    // template, what it is; under one of your graphs, why its length cannot be picked here.
+    var ADD_FINE = 'A card with a template’s name under it brings that template’s graph. For the other cards, you pick'
+        + ' the forecast graph next: one of yours or a template. Your status bars keep what they show.';
     var ADD_FINE_ONE_GRAPH = 'A screen brings its rows. Your graph and your status bars stay as they are.';
     var BLANK_LINE = 'The Watch bar and the clock. You add the rest.';
     var TEMPLATE_FINE = 'A template’s graph becomes one of your graphs only when you edit its lines, rain bars, or colors.';
@@ -564,8 +565,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The name a screen Add a screen adds takes (freeName tells it apart): Blank none (its place's),
-     * a layout's screen (screen-presets.js KINDS layouts: its card is named after its calendar) its
-     * template's or your graph's own name (Forecast for a graph still on its default name), the
+     * a kind's own screen name where it has one (screen-presets.js KINDS screen: "5-day forecast",
+     * "Radar + forecast"), a layout's screen (KINDS layouts: its card is named after its calendar)
+     * its template's or your graph's own name (Forecast for a graph still on its default name), the
      * others their kind's.
      * @param {Object} N Settings as stored.
      * @param {?Object} env Platform env.
@@ -576,6 +578,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function screenName(N, env, kind, look, k) {
         if (!kind.graph) { return ''; }
+        if (kind.screen) { return kind.screen; }
         if (!kind.layouts) { return kind.name; }
         if (look) { return PRESETS.template(look, env).label; }
         return (k >= 0 && GS.parse(N).names[k]) || kind.name;
@@ -589,9 +592,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * (graph-styles-page.js templateGraph: never one of the six, so no screen waits for a free
      * graph; the screen it replaces lets its own go), which is the screen's length too; one of
      * yours is at the length picked, 24 hours without (a graph newly put on a screen: screens.js
-     * NEW_LENGTH). `W` is the settings with it added, which its picture draws (the radar on where
-     * the screen shows it, as adding it turns it on; the modes the screens need with it:
-     * applyModes, so its picture draws the radar as the watch will).
+     * NEW_LENGTH). A card with a graph of its own (screen-presets.js CARD GRAPHS) brings its
+     * template at its length, whatever graph and length are asked, with its own changes and its
+     * display values (screen-presets.js cardGraph). `W` is the settings with it added, which its
+     * picture draws (the radar on where the screen shows it, as adding it turns it on; the modes
+     * the screens need with it: applyModes, so its picture draws the radar as the watch will).
      * @param {Object} N Settings as stored (graph-styles-page.js asStored).
      * @param {?Object} env Platform env.
      * @param {Array<Array<Object>>} lists The screens.
@@ -612,17 +617,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // The screen it replaces names no graph any more, so its template's graph is free again.
         var base = N;
         if (n < lists.length) { base = Object.assign({}, N); base['viewStyle' + n] = '1'; }
-        var look = at >= 0 && g ? g.look : '';
+        var look = at < 0 ? '' : kind.look || (g ? g.look : '');
         var offered = look ? PRESETS.spanOptions(look, env, N).map(function (o) { return o[1]; }) : GS.LENGTHS;
-        var len = offered.indexOf(String(span || '')) !== -1 ? String(span) : look ? '' : M.NEW_LENGTH;
+        var len = kind.len || (offered.indexOf(String(span || '')) !== -1 ? String(span) : look ? '' : M.NEW_LENGTH);
         var graph = look ? GSP.templateGraph(base, env, look, len) : null;
+        // Its display (docs/adr/0017): a template's look's, else what the screen it replaces showed
+        // of its own; a screen added after the others has none of its own. A card with a graph of its
+        // own sets its values over it (screen-presets.js cardGraph).
+        var was = n < lists.length ? lists[n][M.idxOf(lists[n], 'fc')] : null;
+        if (at >= 0) { GD.onBlock(list[at], graph ? GD.ofValues(graph.values) : GD.ofBlock(was)); }
+        if (graph) { PRESETS.cardGraph(kind, graph.values, list[at]); }
         var k = at < 0 ? -1 : graph ? graph.k : g ? g.k : 0;
         if (k > 0) { list[at].style = GS.codeOf(k); }
         if (at >= 0) { list[at].len = graph ? String(graph.values.forecastHours) : len; }
-        // Its display (docs/adr/0017): a template's look's, else what the screen it replaces showed
-        // of its own; a screen added after the others has none of its own.
-        var was = n < lists.length ? lists[n][M.idxOf(lists[n], 'fc')] : null;
-        if (at >= 0) { GD.onBlock(list[at], graph ? GD.ofValues(graph.values) : GD.ofBlock(was)); }
         var W = Object.assign({}, base);
         if (graph) { W.graphStyles = GS.withTemplate(W, graph.k, look, graph.values); }
         if (PRESETS.showsRadar(kind, cal)) { W.radarEnabled = true; }
@@ -637,10 +644,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Add a screen's cards: each kind this watch can draw, the forecast screen once per calendar it
-     * can have (screen-presets.js cards; each fits every watch it is offered, with every calendar,
-     * test/page/layout/config-screen-presets.test.js), each as addChoice reads it with your first graph. None
-     * with three screens already, but for Change layout, which replaces one.
+     * Add a screen's cards: each kind this watch can draw, a layout's once per calendar it can have
+     * (screen-presets.js cards; each fits every watch it is offered, with every calendar,
+     * test/page/layout/config-screen-presets.test.js), each as addChoice reads it with your first
+     * graph, or with its own (screen-presets.js CARD GRAPHS). None with three screens already, but
+     * for Change layout, which replaces one.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {number} [into] The screen Change layout replaces; none without.
@@ -674,9 +682,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var replace = into >= 0 && into < lists.length;
         if ((!replace && lists.length >= M.MAX_SCREENS) || !(kind && PRESETS.drawable(kind, env))) { return null; }
         var cals = PRESETS.calendars(kind, env);
-        if (cal && !cals.some(function (c) { return c[1] === cal; })) { return null; }
-        var g = kind.graph === 'fc' ? graphOfValue(N, env, v) : null;
-        if (kind.graph === 'fc' && !g) { return null; }
+        if ((cal || kind.cals) && !cals.some(function (c) { return c[1] === (cal || ''); })) { return null; }
+        var g = PRESETS.rolls(kind) ? graphOfValue(N, env, v) : null;
+        if (PRESETS.rolls(kind) && !g) { return null; }
         var c = addChoice(N, env, lists, kind, cal || '', g, span || '', replace ? into : -1);
         // The top screen always shows the clock (the watch keeps it).
         if (c.n === 0 && M.idxOf(c.list, 'clock') < 0) { return null; }
@@ -695,7 +703,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @param {?Object} env Platform env.
      * @param {string} id A kind's id.
      * @param {string} [cal] Its calendar ('' | '2' | '3' | screen-presets.js DENSE); the Default
-     *   screen's without, for a kind that has one.
+     *   screen's without, for a kind that has one (its first where it cannot have the Default's).
      * @param {string} [v] Its forecast graph (graphOfValue): your first without.
      * @param {string} [span] Its Forecast length (addChoice): a template's own, or 24 hours for
      *   yours, without.
@@ -705,7 +713,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function addChosen(S, env, id, cal, v, span, into) {
         var kind = PRESETS.byId(id);
-        if (cal === undefined && kind && PRESETS.calendars(kind).length) { cal = PRESETS.calOf(M.screensOf(S, env)[0]); }
+        if (cal === undefined && kind && PRESETS.calendars(kind).length) {
+            var own = PRESETS.calOf(M.screensOf(S, env)[0]), cals = PRESETS.calendars(kind, env).map(function (x) { return x[1]; });
+            cal = cals.indexOf(own) !== -1 ? own : cals[0];
+        }
         var c = addPreview(S, env, id, cal || '', v, span, into);
         if (!c || c.why) { return -1; }
         var replace = c.n < M.screensOf(S, env).length;
@@ -952,6 +963,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // FILL_GAP ms (a frame) apart (fillPictures); a tap's graph rolls to the middle for at most
     // ROLL_MS, while the graphs it passes stay unpicked.
     var ROLL_W = 156, ROLL_NEAR = 2, FILL_STEP = 3, FILL_GAP = 16, ROLL_MS = 700;
+    // Add a screen's cards: the pictures of the first CARDS_NOW cards of a row draw as it opens, the
+    // others a moment later (addCards), FILL_STEP a frame.
+    var CARDS_NOW = 2;
     // The cards' and the editor's own look. Their lists, red arrows, folding chevrons, New rows,
     // Undo, notes, chips, Delete screen, the editor's header and the icons are the page's shared
     // parts (kit: config-ui/lib/ui.js, their look in shell.html); the editor's card is the
@@ -1048,22 +1062,32 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.se-hint{border-top:1px solid var(--row-line)}'
         + '.se-adds{display:grid;gap:14px;padding:12px 14px 14px;border-top:1px solid var(--row-line)}'
         + '.se-add{display:grid;gap:7px}'
-        // Add a screen (the owner's, 2026-11-10: the layout first, then the graph): Blank across
-        // the top, its picture beside its name; then each heading over its cards, two a row, each
-        // its picture over its name. A card picked: its screen big, under it the roll of graphs
-        // (a strip scrolled sideways out to the body's edges, each graph's picture over its name,
-        // larger than the mockup's, the owner's ask; the one in the middle, under the red mark, on
-        // the picture, "Your graph" or "Template" under its name: it settles on one, scroll-snap),
-        // then the legend of what it draws, its Calendar or Forecast length (a segmented control),
-        // why it cannot be added and Add screen.
+        // Add a screen (the owner's, 2026-11-10: the layout first, then the graph; 11 Dec: the
+        // combinations, docs/adr/0018): Blank across the top, its picture beside its name; then
+        // each heading over its cards, a row of them that scrolls sideways out to the body's edges
+        // (a card 42 % of its width, so two and a bit of the next show and it reads as a row to
+        // scroll; each settles at the body's edge, scroll-snap; its margins space them, as gap
+        // would, for the WebViews whose flex boxes drop gap), each its picture over its name. A card
+        // picked: its screen big, under it the roll of graphs (a strip scrolled sideways out to the
+        // body's edges, each graph's picture over its name, larger than the mockup's, the owner's
+        // ask; the one in the middle, under the red mark, on the picture, "Your graph" or
+        // "Template" under its name: it settles on one, scroll-snap), then the legend of what it
+        // draws, its Calendar or Forecast length (a segmented control), why it cannot be added and
+        // Add screen.
         + '.sa-group{display:grid;gap:8px;min-width:0}'
         + '.sa-group+.sa-group{margin-top:8px}'
         + '.sa-group>.ui-cap{padding:0 4px}'
-        + '.sa-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}'
+        + '.sa-rail{display:flex;align-items:stretch;min-width:0;margin:0 -16px;padding:2px 0 6px 16px;overflow-x:auto;'
+        + 'overflow-y:hidden;scroll-snap-type:x mandatory;scroll-padding:0 16px;-webkit-overflow-scrolling:touch;'
+        + 'scrollbar-width:none;overscroll-behavior-x:contain}'
+        + '.sa-rail::-webkit-scrollbar{display:none}'
+        + '.sa-rail::after{content:"";flex:0 0 16px}'
+        + '.sa-rail>.sa-card{flex:0 0 42%;min-width:128px;max-width:184px;scroll-snap-align:start}'
+        + '.sa-rail>.sa-card+.sa-card{margin-left:10px}'
         + '.sa-card{display:flex;flex-direction:column;gap:9px;min-width:0;margin:0;padding:10px;border:none;'
         + 'border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--card-line);color:var(--lbl);'
         + 'text-align:left;font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}'
-        + '.sa-card.sa-wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}'
+        + '.sa-card.sa-wide{flex-direction:row;align-items:center;gap:14px}'
         + '.sa-pic{display:block;width:100%;border-radius:9px;overflow:hidden;line-height:0;'
         + 'box-shadow:0 0 0 1px var(--card-line)}'
         + '.sa-wide .sa-pic{flex:none;width:76px}'
@@ -1266,14 +1290,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // cards were scrolled down then, backToCards), the graph last picked while it is open (a
     // layout picked after another keeps it: backToCards), whether its cards and the picked
     // screen's places are drawn (renderAdd: once while it is open, as nothing under the overlay
-    // changes what they are drawn from), the pick those places were last set up for (a new one's
-    // graph is put in the roll's middle), the roll's graphs (drawRoll: drawn with the first screen
-    // picked that has a forecast graph, kept while it is open) and the roll's scroll (the time a
-    // tap's graph has to roll to the middle, the frame asked for).
+    // changes what they are drawn from) and that drawing (a token: the pictures fillPictures draws
+    // for it go into it alone), the pick those places were last set up for (a new one's graph is
+    // put in the roll's middle), the roll's graphs (drawRoll: drawn with the first screen picked
+    // that picks its forecast graph, kept while it is open) and the roll's scroll (the time a tap's
+    // graph has to roll to the middle, the frame asked for).
     // into: the screen Change layout replaces while Add a screen's cards show for it, -1 while they
     // add one.
     var ED = { overlay: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null, nameEl: null,
-        pick: null, graph: null, drawn: false, frame: null, items: null, roll: { timer: null, raf: 0 }, into: -1 };
+        pick: null, graph: null, drawn: false, drawing: null, frame: null, items: null, roll: { timer: null, raf: 0 }, into: -1 };
 
     /**
      * A size as its dropdown and its picker read it: "2 rows", "Fill", "5 days".
@@ -2066,10 +2091,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Add a screen's body, in two layers drawn once while it is open: its cards (addCards) and,
      * over them while a screen is picked, that screen's places (pickFrame), which renderPick fills
      * at each change; the cards hidden under it, so ‹ shows them again as they were. The roll of
-     * graphs is drawn with the first screen picked that has a forecast graph (drawRoll) and kept,
-     * hidden under a screen without one; a screen picked anew has its graph put in the roll's
-     * middle, where the roll has it marked already: the last pick's, which a new one starts on
-     * (ED.graph).
+     * graphs is drawn with the first screen picked that picks its forecast graph (drawRoll;
+     * screen-presets.js rolls) and kept, hidden under a screen without one or with a graph of its
+     * own; a screen picked anew has its graph put in the roll's middle, where the roll has it marked
+     * already: the last pick's, which a new one starts on (ED.graph).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Object} [userData] Page userData (the palette).
@@ -2077,6 +2102,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function renderAdd(S, env, userData) {
         if (!ED.drawn) {
+            ED.drawing = {};
             ED.overlay.querySelector('[data-se-body]').innerHTML = '<div data-sa-cards>' + addCards(S, env, userData)
                 + '</div><div data-sa-pick>' + pickFrame() + '</div>';
             ED.drawn = true;
@@ -2087,7 +2113,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ED.overlay.querySelector('[data-sa-cards]').style.display = pick ? 'none' : '';
         ED.overlay.querySelector('[data-sa-pick]').style.display = pick ? '' : 'none';
         if (!pick) { return; }
-        var fc = PRESETS.byId(pick.id).graph === 'fc';
+        var fc = PRESETS.rolls(PRESETS.byId(pick.id));
         if (fc && !ED.items) { ED.items = drawRoll(S, env, userData); }
         var rolls = fc && ED.items.length > 0;
         ED.overlay.querySelector('[data-sa-rollwrap]').style.display = rolls ? '' : 'none';
@@ -2100,62 +2126,81 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Add a screen's cards (the owner's, 2026-11-10: the layout first, then its graph; Blank still
-     * the first): Blank across the top, then two a row under each heading (screen-presets.js
-     * GROUPS), each card (addChoices) the picture of the screen it adds, with your graph, over its
-     * name; under them, what a screen brings.
+     * the first; 11 Dec: the combinations, docs/adr/0018): Blank across the top, then each heading
+     * (screen-presets.js GROUPS) over its cards in a row that scrolls sideways, each card
+     * (addChoices) the picture of the screen it adds, with your graph or its own, over its name;
+     * under them, what a screen brings. The first CARDS_NOW pictures of a row draw now, the others
+     * hold their ground (the first picture's: every screen picture shares its frame, screen-frame.js)
+     * until fillPictures draws them, so the sheet opens at once.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Object} [userData] Page userData (the palette).
      * @returns {string} HTML
      */
     function addCards(S, env, userData) {
-        var choices = addChoices(S, env, ED.into);
+        var choices = addChoices(S, env, ED.into), later = [], first = '';
         var groups = PRESETS.GROUPS.map(function (grp) {
-            var cards = choices.filter(function (c) { return c.kind.group === grp.id; }).map(function (c) {
-                return addCard(c, env, userData);
+            var cards = choices.filter(function (c) { return c.kind.group === grp.id; }).map(function (c, x) {
+                var tag = 'sa-' + c.id + '-' + (c.cal || '0') + '-';
+                var draw = function () { return screenPicture(c.W, c.n, env, userData, tag).svg; };
+                var pic = '';
+                if (x < CARDS_NOW || !first) {
+                    pic = draw();
+                    first = first || pic;
+                } else {
+                    later.push({ sel: '[data-sa-pic="' + tag + '"]', draw: draw });
+                    pic = SF.ground(first);
+                }
+                return addCard(c, tag, pic);
             }).join('');
             if (!cards) { return ''; }
-            return '<div class="sa-group"' + (grp.name ? ' role="group" aria-labelledby="saGrp-' + grp.id + '"><span class="ui-cap" '
-                + 'id="saGrp-' + grp.id + '">' + esc(grp.name) + '</span>' : '>') + '<div class="sa-grid">' + cards + '</div></div>';
+            return grp.name ? '<div class="sa-group" role="group" aria-labelledby="saGrp-' + grp.id + '"><span class="ui-cap" '
+                + 'id="saGrp-' + grp.id + '">' + esc(grp.name) + '</span><div class="sa-rail">' + cards + '</div></div>'
+                : '<div class="sa-group">' + cards + '</div>';
         }).join('');
+        fillPictures(later);
         return groups + '<div class="sa-fine">' + esc((ED.into >= 0 ? RELAYOUT_FINE + ' ' : '')
             + (env && env.graphStyles ? ADD_FINE : ADD_FINE_ONE_GRAPH)) + '</div>';
     }
 
     /**
-     * One of Add a screen's cards: the picture of the screen it adds (screenPicture) over its name
-     * (screen-presets.js cardName), Blank's beside its name and what it is; what a screen reader
-     * hears after its name (screen-presets.js cardSaid: Dense's calendar).
+     * One of Add a screen's cards: the picture of the screen it adds (screenPicture, or its ground
+     * until it is drawn) over its name (screen-presets.js cardName) and, for a card with a graph of
+     * its own, its template's name (screen-presets.js cardSub); Blank's beside its name and what it
+     * is; what a screen reader hears after its name (screen-presets.js cardSaid: Dense's calendar).
      * @param {Object} c An addChoice result.
-     * @param {?Object} env Platform env.
-     * @param {Object} [userData] Page userData (the palette).
+     * @param {string} tag Its picture's place (data-sa-pic), unique on the page.
+     * @param {string} pic Its picture: SVG markup.
      * @returns {string} HTML
      */
-    function addCard(c, env, userData) {
+    function addCard(c, tag, pic) {
         var kind = c.kind, blank = !kind.graph, said = PRESETS.cardSaid(kind, c.cal);
-        var sr = said ? '<span class="sr-only">, ' + esc(said) + '</span>' : '';
-        var pic = screenPicture(c.W, c.n, env, userData, 'sa-' + c.id + '-' + (c.cal || '0') + '-').svg;
+        var sr = said ? '<span class="sr-only">, ' + esc(said) + '</span>' : '', sub = blank ? BLANK_LINE : PRESETS.cardSub(kind);
         return '<button type="button" class="sa-card' + (blank ? ' sa-wide' : '') + '" data-se="pick" data-id="' + c.id
-            + '" data-cal="' + c.cal + '"><span class="sa-pic" aria-hidden="true">' + pic + '</span><span class="sa-txt">'
-            + '<span class="sa-n">' + esc(PRESETS.cardName(kind, c.cal)) + sr + '</span>'
-            + (blank ? '<span class="sa-d">' + esc(BLANK_LINE) + '</span>' : '') + '</span></button>';
+            + '" data-cal="' + c.cal + '"><span class="sa-pic" aria-hidden="true" data-sa-pic="' + tag + '">' + pic + '</span>'
+            + '<span class="sa-txt"><span class="sa-n">' + esc(PRESETS.cardName(kind, c.cal)) + sr + '</span>'
+            + (sub ? '<span class="sa-d">' + esc(sub) + '</span>' : '') + '</span></button>';
     }
 
     /**
-     * Draw the pictures left to draw (rollHtml's `later`: the roll's graphs away from the one
-     * picked), FILL_STEP at a time, each step a frame after the last, so the screen shows and takes
-     * taps at once. Their places stay while Add a screen is open (‹ hides them); a step for an
-     * overlay closed since, or gone on to a screen it added, does nothing.
+     * Draw the pictures left to draw (addCards' `later`: the cards after each row's first CARDS_NOW;
+     * rollHtml's: the roll's graphs away from the one picked), FILL_STEP at a time, each step a
+     * frame after the last, so the screen shows and takes taps at once. Their places stay while Add
+     * a screen is open (‹ hides them); a step for an overlay closed since, gone on to a screen it
+     * added, or drawn anew since (ED.drawing), does nothing.
      * @param {Array<{sel: string, draw: function(): string}>} later Each picture's place and what
      *     draws it, in the order to draw them.
      * @returns {void}
      */
     function fillPictures(later) {
-        var overlay = ED.overlay;
+        var overlay = ED.overlay, drawing = ED.drawing;
         /** One step: the next pictures into their places, then the next step. */
         function step() {
-            if (ED.overlay !== overlay || ED.mode !== 'add') { return; }
-            later.splice(0, FILL_STEP).forEach(function (x) { overlay.querySelector(x.sel).innerHTML = x.draw(); });
+            if (ED.overlay !== overlay || ED.mode !== 'add' || ED.drawing !== drawing) { return; }
+            later.splice(0, FILL_STEP).forEach(function (x) {
+                var el = overlay.querySelector(x.sel);
+                if (el) { el.innerHTML = x.draw(); }
+            });
             if (later.length) { setTimeout(step, FILL_GAP); }
         }
         if (later.length) { setTimeout(step, FILL_GAP); }
@@ -2310,12 +2355,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Fill the picked screen's places (pickFrame) for the pick as it is now: its picture big, which
-     * names the graph picked to a screen reader (the roll shows its name, once: rollHtml); the
-     * legend of what the screen draws and what the weather service leaves out (screen-legend.js);
-     * then Health's and Rain
-     * radar's Calendar, a forecast graph's Forecast length on a watch with one per screen (a
-     * template's its own lengths, yours every one: the screen's to pick), why it cannot be added,
-     * if it cannot, Add screen, and under a template what it is.
+     * names the graph picked to a screen reader (the roll shows its name, once: rollHtml), or the
+     * card's own (screen-presets.js cardSub); the legend of what the screen draws and what the
+     * weather service leaves out (screen-legend.js); then Health's and Rain radar's Calendar, the
+     * Forecast length of a graph picked in the roll on a watch with one per screen (a template's its
+     * own lengths, yours every one: the screen's to pick; a card with a graph of its own has its
+     * length), why it cannot be added, if it cannot, Add screen, and under a template what it is.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Object} [userData] Page userData (the palette).
@@ -2326,10 +2371,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var foot = ED.overlay.querySelector('[data-sa-foot]'), c = addPick(S, env);
         if (!c) { big.innerHTML = sel.innerHTML = foot.innerHTML = ''; return; }
         var kind = c.kind, N = GSP.asStored(S), shown = addShown(c, env, userData, 'sa-big-');
-        var items = kind.graph === 'fc' ? ED.items : [], item = items[rollIndex(items, ED.pick.v)];
+        var items = PRESETS.rolls(kind) ? ED.items : [], item = items[rollIndex(items, ED.pick.v)];
         var gap = LEGEND.gapNote(shown.legend, N.provider), cals = kind.layouts ? [] : PRESETS.calendars(kind, env);
+        var graph = item ? item.name : PRESETS.cardSub(kind);
         big.innerHTML = '<div class="sa-big" role="img" aria-label="' + esc(PRESETS.cardName(kind, c.cal)
-            + (item ? ', ' + item.name : '') + ': ' + shown.pic.label) + '">' + shown.pic.svg + '</div>';
+            + (graph ? ', ' + graph : '') + ': ' + shown.pic.label) + '">' + shown.pic.svg + '</div>';
         sel.innerHTML = '<div class="sa-legend">' + LEGEND.rowsHtml(shown.legend, shown.pic.bg) + '</div>'
             + (gap ? '<div class="sa-gap">' + esc(gap) + '</div>' : '');
         var h = cals.length ? segRow('Calendar', 'acal', cals, c.cal) : '';
@@ -2799,13 +2845,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (act === 'renameok') { if (ED.nameEl) { endRename(ED.nameEl.value); } return; }
         // Add a screen's card: Blank goes in at once; another shows its screen big, on its card's
         // calendar (Health's and Rain radar's from none), with the graph picked last while it is
-        // open, else your first (the roll's first: graph-styles.js exists); ‹ goes back to the
-        // cards where they were.
+        // open, else your first (the roll's first: graph-styles.js exists), or its own graph
+        // (screen-presets.js CARD GRAPHS); ‹ goes back to the cards where they were.
         if (act === 'pick') {
             var kind = PRESETS.byId(t.getAttribute('data-id'));
             if (!kind) { return; }
             if (!kind.graph) { addNow(kind.id, '', '', ''); return; }
-            var g = kind.graph === 'fc' ? ED.graph || { v: '1', span: '' } : null;
+            var g = PRESETS.rolls(kind) ? ED.graph || { v: '1', span: '' } : null;
             var body = ED.overlay.querySelector('[data-se-body]');
             ED.pick = { id: kind.id, cal: t.getAttribute('data-cal') || '', v: g ? g.v : '', span: g ? g.span : '',
                 cardsAt: body.scrollTop || 0 };
