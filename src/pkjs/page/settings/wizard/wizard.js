@@ -361,14 +361,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Write the display among a look's values (its High and low, its shading, the Days look's grid
      * lines: graph-display.js ofValues) onto the forecast step's screen, its own from then on, as
      * the screen editor's forecast graph sheet stores them (docs/adr/0017), beside the screen's
-     * other own values. Only on the Pebble Time 2, whose screens each have a display of their own.
+     * other own values: a look's High and low On axis (Classic's) takes Grid line values Right with
+     * it where the screen read Left, Both or Auto, as picking On axis in the sheet does
+     * (graph-display.js axisPicked). Only on the Pebble Time 2, whose screens each have a display of
+     * their own.
      * @param {Object<string, *>} values Graph setting -> value.
      * @returns {void}
      */
     function writeDisplay(values) {
         var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null, own = GD.ofValues(values);
         if (!run.env.graphStyles || !list || !own) { return; }
-        putDisplay(Object.assign({}, GD.ofBlock(list[M.idxOf(list, 'fc')]), own));
+        var mine = Object.assign({}, GD.ofBlock(list[M.idxOf(list, 'fc')]), own);
+        putDisplay(GD.axisPicked(mine, lookSettings(), run.env));
     }
     /**
      * Make these values the forecast step's screen's own display, exactly (graph-display.js

@@ -363,20 +363,48 @@ test('a screen\'s graph display alike its graph\'s, or none of its own, changes 
 
 test('a days graph\'s grid line values on Auto stand at the right, beside its high and low On graph', () => {
   // A stored On axis draws On graph on a days graph (ADR 0014), so Auto resolves as it does
-  // beside the high and low On graph (ADR 0013): Right. The same graph at 24 h keeps its axis: Left.
+  // beside the high and low On graph (ADR 0013): Right. The same graph at 24 h keeps its axis, and
+  // its values stand at the right beside it too (forecast-axis.js BESIDE THE AXIS).
   const grid = { gridLines: true, gridValues: 'auto', forecastAxisNumbers: 'axis' };
   const place = (rec) => (rec[GS.GRID] >> forecastAxis.GRID.PLACE_SHIFT) & 3;
-  const days = buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, { forecastHours: '120' })), EMERY, NOW)
+  const record = (over) => buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, over)), EMERY, NOW)
     .CLAY_GRAPH_STYLE_2_UINT8;
+  const days = record({ forecastHours: '120' });
   assert.equal(days[GS.GRID] & forecastAxis.GRID.ON, forecastAxis.GRID.ON);
   assert.equal(place(days), forecastAxis.GRID_PLACES.indexOf('right'));
-  const hourly = buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, { forecastHours: '24' })), EMERY, NOW)
-    .CLAY_GRAPH_STYLE_2_UINT8;
-  assert.equal(place(hourly), forecastAxis.GRID_PLACES.indexOf('left'));
-  // A side picked stays where it was picked.
-  const left = buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, { forecastHours: '120',
-    gridValues: 'left' })), EMERY, NOW).CLAY_GRAPH_STYLE_2_UINT8;
-  assert.equal(place(left), forecastAxis.GRID_PLACES.indexOf('left'));
+  assert.equal(place(record({ forecastHours: '24' })), forecastAxis.GRID_PLACES.indexOf('right'));
+  // A side picked stays where it was picked beside the days graph's high and low On graph; at 24 h
+  // beside its axis, Left and Both stand at the right.
+  ['left', 'both'].forEach((v) => {
+    assert.equal(place(record({ forecastHours: '120', gridValues: v })), forecastAxis.GRID_PLACES.indexOf(v), v);
+    assert.equal(place(record({ forecastHours: '24', gridValues: v })), forecastAxis.GRID_PLACES.indexOf('right'), v);
+  });
+});
+
+// The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
+// only [offer] none or right, because it would clash with the values on the graph on the left side".
+test('a screen with High and low On axis sends its grid line values at the right, whatever it stores', () => {
+  const place = (rec) => (rec[GS.GRID] >> forecastAxis.GRID.PLACE_SHIFT) & 3;
+  // The first graph on two screens, the Default with grid lines of its own, Flick 1 with none.
+  const recordOf = (own) => wire.buildStyleTuples(styled(['1', '1'], null, null, Object.assign({ viewGridLines0: true },
+    own)), EMERY).CLAY_GRAPH_STYLE_1_UINT8;
+  [['left', 'right'], ['both', 'right'], ['auto', 'right'], ['right', 'right'], ['off', 'off']].forEach(([v, want]) => {
+    const rec = recordOf({ viewHighLow0: 'axis', viewGridValues0: v });
+    assert.equal(rec[GS.GRID] & forecastAxis.GRID.ON, forecastAxis.GRID.ON, v + ': the grid lines on');
+    assert.equal(place(rec), forecastAxis.GRID_PLACES.indexOf(want), v + ' beside On axis');
+    assert.equal(rec[GS.HOURS], 24, v + ': the left axis kept');
+  });
+  // Its graph's Left, under High and low On axis of its own or its graph's: Right.
+  assert.equal(place(recordOf({ gridValues: 'left' })), forecastAxis.GRID_PLACES.indexOf('right'), 'the graph\'s On axis');
+  assert.equal(place(recordOf({ gridValues: 'left', forecastAxisNumbers: 'graph', viewHighLow0: 'axis' })),
+    forecastAxis.GRID_PLACES.indexOf('right'), 'the screen\'s own On axis over the graph\'s On graph');
+  // Beside High and low On graph or Off, Left and Both as stored.
+  ['graph', 'off'].forEach((numbers) => ['left', 'both'].forEach((v) =>
+    assert.equal(place(recordOf({ viewHighLow0: numbers, viewGridValues0: v })), forecastAxis.GRID_PLACES.indexOf(v),
+      v + ' beside ' + numbers)));
+  // At 5 days the stored On axis draws On graph (ADR 0014): Left stays at the left.
+  assert.equal(place(recordOf({ viewHighLow0: 'axis', viewGridValues0: 'left', viewLength0: '120' })),
+    forecastAxis.GRID_PLACES.indexOf('left'));
 });
 
 test('the bake sends one metric twice when one style draws it as a line and another as a stripe', () => {

@@ -23,16 +23,20 @@
 // them: what the screen's graph draws) and drawn (the four values a graph's settings draw).
 // Writing: onBlock (a forecast block's own values, before the screen is written: screens.js
 // compileKeys stores them) and write (a screen's keys, for code that writes them without a block:
-// graph-styles.js deleteStyle). viewKeys names a screen's keys.
+// graph-styles.js deleteStyle). axisPicked settles the values a pick of High and low stores (the
+// forecast graph sheet's, a setup look's): beside High and low On axis, Grid line values Right in
+// place of Left, Both or Auto (forecast-axis.js BESIDE THE AXIS). viewKeys names a screen's keys.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script> in
-// the settings-page webview (scripts/build-config-page.js APP_FILES, after view-cycle.js and
-// forecast-axis.js, which it reads at load, and ahead of graph-styles.js, which reads
-// window.GraphDisplay at its), which has no require().
+// the settings-page webview (scripts/build-config-page.js APP_FILES, after view-cycle.js,
+// forecast-axis.js and forecast-span-hours.js, which it reads at load, and ahead of
+// graph-styles.js, which reads window.GraphDisplay at its), which has no require().
 (function () {
     var node = typeof require !== 'undefined';
     var VC = node ? require('../../layout/domain/view-cycle.js') : window.VIEW_CYCLE;
     var forecastAxis = node ? require('./forecast-axis.js') : window.ForecastAxis;
+    // A days graph draws a stored On axis On graph (forecast-span-hours.js axisDrawn).
+    var spanHours = node ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
 
     var DISPLAY = VC.GRAPH_DISPLAY;
     // The graph's keys, in GRAPH_DISPLAY's order.
@@ -192,6 +196,31 @@
         });
     }
 
+    /**
+     * The own values a pick of High and low stores on a screen (the forecast graph sheet's, a setup
+     * look's; forecast-axis.js BESIDE THE AXIS, the owner's, 2026-12-11): while the screen's graph
+     * draws its high and low On axis with them, Grid line values as the graph draws them there,
+     * Right (Off where they are Off), in place of a Left, Both or Auto the screen reads, its own or
+     * its graph's. What is stored is then what the sheet shows, and a later On graph or Off keeps
+     * the values on the right. A days graph draws a stored On axis On graph (forecast-span-hours.js
+     * axisDrawn), where every side is free: its values stay as they are.
+     * @param {?Object} own The screen's own values with the pick (graph key -> value), or null.
+     * @param {Object} Sk The settings the screen's graph draws at its length, under them
+     *   (graph-styles-page.js screenSettings: its own values from before the pick laid over, which
+     *   own holds too).
+     * @param {?Object} env Platform env.
+     * @returns {?Object} own, or a copy of its values with Grid line values Right
+     */
+    function axisPicked(own, Sk, env) {
+        var drawnSk = spanHours.axisDrawn(over(Sk, own), env);
+        if (forecastAxis.numbers(drawnSk) !== forecastAxis.AXIS) { return own; }
+        var side = forecastAxis.gridValues(drawnSk);
+        if (forecastAxis.gridChoice(drawnSk) === side) { return own; }
+        var out = Object.assign({}, ofValues(own));
+        out[forecastAxis.KEYS.gridValues] = side;
+        return out;
+    }
+
     var api = {
         KEYS: KEYS,
         viewKeys: viewKeys,
@@ -204,7 +233,8 @@
         shading: shading,
         over: over,
         drawn: drawn,
-        sameLook: sameLook
+        sameLook: sameLook,
+        axisPicked: axisPicked
     };
 
     // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/forecast-axis.js.

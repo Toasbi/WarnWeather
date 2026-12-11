@@ -4,10 +4,10 @@
 // under its metric and style pickers (forecastMetricHint, lineStyleHint), its Visible
 // values row (lineShowHint), the Wind graph scale row while a line shows Alert
 // (windScaleHint) and its Draw from row (lineFromHint) — and the rows of a screen's forecast graph
-// sheet (gridLinesHint, gridValuesHint, gridValuesShown, the side Auto shows, and highLowOptions,
-// High and low's options), each read off the graph the screen shows, at its length and with its
-// own display (args.screen: screens-page.js graphSheetSettings, docs/adr/0016, 0017); without
-// args.screen, off the flat keys.
+// sheet (gridLinesHint, gridValuesHint, gridValuesShown, the side the graph draws, gridValuesOptions
+// and highLowOptions, the options of Grid line values and of High and low), each read off the graph
+// the screen shows, at its length and with its own display (args.screen: screens-page.js
+// graphSheetSettings, docs/adr/0016, 0017); without args.screen, off the flat keys.
 //
 // It reads only the contract modules the bake reads (line-style.js, line-alert.js,
 // draw-from.js, stripe-levels.js, forecast-axis.js) and forecast-span-hours.js, nothing of
@@ -505,24 +505,57 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     PConf.hintResolvers.register('gridLinesHint', gridLinesHint);
 
     /**
-     * The Grid line values row's hint: where the values stand, or, while Grid lines is off (the
-     * row muted), how to show them.
+     * Whether the graph a row reads (graphOf) draws its high and low On axis: a days graph draws a
+     * stored On axis On graph (forecast-span-hours.js axisDrawn).
+     * @param {Object} S Live settings state.
+     * @param {?Object} [env] Platform env.
+     * @param {?Object} [args] The resolver's args (args.screen: the sheet's screen, graphOf).
+     * @returns {boolean}
+     */
+    function onAxis(S, env, args) {
+        return forecastAxis.numbers(forecastSpanHours.axisDrawn(graphOf(S, env, args), env)) === forecastAxis.AXIS;
+    }
+
+    /**
+     * The Grid line values row's hint: where the values stand, beside High and low On axis why they
+     * stand on the right (forecast-axis.js BESIDE THE AXIS), or, while Grid lines is off (the row
+     * muted), how to show them.
      * @param {Object} S Live settings state.
      * @param {?Object} [env] Platform env.
      * @param {?Object} [args] The resolver's args (args.screen: the sheet's screen, graphOf).
      * @returns {string}
      */
     function gridValuesHint(S, env, args) {
-        return forecastAxis.gridLines(graphOf(S, env, args)) ? 'Where the lines\' values stand. Off draws the lines alone.'
-            : 'To show values here, turn on Grid lines.';
+        if (!forecastAxis.gridLines(graphOf(S, env, args))) { return 'To show values here, turn on Grid lines.'; }
+        return onAxis(S, env, args) ? 'With High and low set to On axis, values show on the right.'
+            : 'Where the lines\' values stand. Off draws the lines alone.';
     }
     PConf.hintResolvers.register('gridValuesHint', gridValuesHint);
 
+    // Grid line values' options, in the grid byte's order of places (forecast-axis.js GRID_PLACES).
+    var GRID_VALUES_OPTIONS = [['Left', 'left'], ['Right', 'right'], ['Both', 'both'], ['Off', 'off']];
     /**
-     * The side the Grid line values control shows selected: the stored side, or for 'auto' the
-     * side it resolves to beside High and low as the graph draws it (forecast-axis.js gridValues;
-     * a days graph's On axis draws On graph: forecast-span-hours.js axisDrawn). A tap on a side
-     * stores it.
+     * Grid line values' options for the graph a row reads (graphOf: a screen's, in its forecast
+     * graph sheet): Left, Right, Both and Off, and beside High and low On axis Right and Off alone,
+     * where the values on the left would stand by the axis strip's high and low (forecast-axis.js
+     * GRID_ON_AXIS; the owner's, 2026-12-11). A stored side the options leave out stays stored
+     * (the row's dormantValues) and shows as the side the graph draws for it (gridValuesShown).
+     * @param {Object} S Live settings state.
+     * @param {?Object} [env] Platform env.
+     * @param {?Object} [args] The resolver's args (args.screen: the sheet's screen, graphOf).
+     * @returns {Array.<Array.<string>>} [label, value] pairs
+     */
+    function gridValuesOptions(S, env, args) {
+        if (!onAxis(S, env, args)) { return GRID_VALUES_OPTIONS.slice(); }
+        return GRID_VALUES_OPTIONS.filter(function (o) { return forecastAxis.GRID_ON_AXIS.indexOf(o[1]) !== -1; });
+    }
+    PConf.optionsResolvers.register('gridValuesOptions', gridValuesOptions);
+
+    /**
+     * The side the Grid line values control shows selected: the side the graph draws
+     * (forecast-axis.js gridValues: beside High and low On axis Right, or Off; else the stored side,
+     * or for 'auto' the side it resolves to beside High and low; a days graph's On axis draws On
+     * graph: forecast-span-hours.js axisDrawn). A tap on a side stores it.
      * @param {Object} S Live settings state.
      * @param {?Object} [env] Platform env.
      * @param {?Object} [args] The resolver's args (args.screen: the sheet's screen, graphOf).
@@ -546,6 +579,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             windScaleHint: windScaleHint,
             gridLinesHint: gridLinesHint,
             gridValuesHint: gridValuesHint,
+            gridValuesOptions: gridValuesOptions,
             gridValuesShown: gridValuesShown,
             highLowOptions: highLowOptions,
             STRIPE_SCALE: STRIPE_SCALE

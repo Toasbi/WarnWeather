@@ -380,17 +380,20 @@ test('the left axis module is bundled after line-style.js and before its readers
 });
 
 // graph-display.js (window.GraphDisplay, a screen's graph display: docs/adr/0017) binds
-// window.VIEW_CYCLE and window.ForecastAxis while its own body runs, and graph-styles.js binds
-// window.GraphDisplay while its own does: out of order, the page throws at boot on a real phone
-// while every Node test passes through require().
-test('the graph display module is bundled after view-cycle.js and forecast-axis.js, before graph-styles.js', () => {
+// window.VIEW_CYCLE, window.ForecastAxis and window.ForecastSpanHours (a days graph's On axis:
+// axisPicked) while its own body runs, and graph-styles.js binds window.GraphDisplay while its own
+// does: out of order, the page throws at boot on a real phone while every Node test passes through
+// require().
+test('the graph display module is bundled after view-cycle.js, forecast-axis.js and forecast-span-hours.js, '
+  + 'before graph-styles.js', () => {
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => {
     const at = appFiles.findIndex((f) => f.endsWith('/' + suffix));
     assert.notEqual(at, -1, suffix + ' is not in APP_FILES at all');
     return at;
   };
-  ['layout/domain/view-cycle.js', 'forecast-graphs/domain/forecast-axis.js'].forEach((dep) => {
+  ['layout/domain/view-cycle.js', 'forecast-graphs/domain/forecast-axis.js',
+    'weather/domain/forecast-span-hours.js'].forEach((dep) => {
     assert.ok(idx(dep) < idx('forecast-graphs/domain/graph-display.js'), dep + ' must precede graph-display.js');
   });
   assert.ok(idx('forecast-graphs/domain/graph-display.js') < idx('forecast-graphs/domain/graph-styles.js'),

@@ -239,15 +239,21 @@ var graphSection = {
         onChange: 'screenGraphPicked',
         onChangeArgs: {key: forecastAxis.KEYS.gridLines}
     }, {
-        // Where the lines' numbers stand, muted while the lines are off. While the screen's is
-        // 'auto' the control shows the side it resolves to beside its High and low
-        // (forecast-hints.js gridValuesShown), and a tap on a side stores it.
+        // Where the lines' numbers stand, muted while the lines are off. Beside High and low On
+        // axis only Right and Off (forecast-hints.js gridValuesOptions, the owner's, 2026-12-11:
+        // values on the left would stand by the axis strip's high and low), and the hint says why;
+        // picking On axis stores Right in place of Left, Both or Auto (screens-page.js graphPicked).
+        // The control shows the side the graph draws (forecast-hints.js gridValuesShown): for 'auto'
+        // the side it resolves to beside the screen's High and low, beside On axis Right for a Left
+        // or Both stored before, which stays stored (dormantValues), as 'auto' does until a tap on a
+        // side stores it.
         type: 'segmented',
         messageKey: 'screenGraphGridValues',
         uiOnly: true,
         label: 'Grid line values',
         defaultValue: forecastAxis.GRID_AUTO,
-        options: [['Left', 'left'], ['Right', 'right'], ['Both', 'both'], ['Off', 'off']],
+        optionsFrom: {resolver: 'gridValuesOptions', args: {screen: true}},
+        dormantValues: [forecastAxis.GRID_AUTO, 'left', 'both'],
         displayFrom: {resolver: 'gridValuesShown', args: {screen: true}},
         hint: 'Where the lines\' values stand. Off draws the lines alone.',
         hintFrom: {resolver: 'gridValuesHint', args: {screen: true}},

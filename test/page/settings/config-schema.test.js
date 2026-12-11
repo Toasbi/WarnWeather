@@ -1709,8 +1709,22 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   // Grid lines and their values, muted while the lines are off.
   assert.equal(lines.hint, 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
   assert.deepEqual(lines.hintFrom, { resolver: 'gridLinesHint' });
-  assert.deepEqual(values.options, [['Left', 'left'], ['Right', 'right'], ['Both', 'both'], ['Off', 'off']]);
-  assert.deepEqual(values.options.map((o) => o[1]), forecastAxis.GRID_PLACES, 'the places the grid byte codes');
+  // Their options by the screen's High and low: beside On axis Right and Off alone (the owner's,
+  // 11 Dec), a side stored before that they leave out kept, shown as the side the graph draws.
+  assert.equal(values.options, undefined, 'no static list: beside On axis it offers two');
+  assert.deepEqual(values.optionsFrom, { resolver: 'gridValuesOptions', args: { screen: true } });
+  assert.deepEqual(values.dormantValues, ['auto', 'left', 'both']);
+  const gridOptions = global.PConf.optionsResolvers.get('gridValuesOptions');
+  const EMERY = platform.computeEnv({ platform: 'emery' });
+  ['graph', 'off'].forEach((numbers) => {
+    const opts = gridOptions({ forecastAxisNumbers: numbers }, EMERY);
+    assert.deepEqual(opts, [['Left', 'left'], ['Right', 'right'], ['Both', 'both'], ['Off', 'off']], numbers);
+    assert.deepEqual(opts.map((o) => o[1]), forecastAxis.GRID_PLACES, 'the places the grid byte codes');
+  });
+  assert.deepEqual(gridOptions({ forecastAxisNumbers: 'axis' }, EMERY), [['Right', 'right'], ['Off', 'off']]);
+  assert.deepEqual(gridOptions({ forecastAxisNumbers: 'axis' }, EMERY).map((o) => o[1]), forecastAxis.GRID_ON_AXIS);
+  assert.equal(gridOptions({ forecastAxisNumbers: 'axis', forecastHours: '120' }, EMERY).length, 4,
+    'a days graph draws a stored On axis On graph');
   assert.deepEqual(values.displayFrom, { resolver: 'gridValuesShown', args: { screen: true } });
   assert.deepEqual(values.hintFrom, { resolver: 'gridValuesHint', args: { screen: true } });
   assert.deepEqual(values.disabledWhen, { key: 'screenGraphGridLines', ne: true });
@@ -1757,16 +1771,28 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   const hint = (name, S) => global.PConf.hintResolvers.get(name)(S, {}, {});
   assert.equal(hint('gridLinesHint', { temperatureUnits: 'c' }), 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
   assert.equal(hint('gridLinesHint', { temperatureUnits: 'f' }), 'Draws a dotted line every 10°, and a dashed one at 0° and every 40°.');
-  assert.equal(hint('gridValuesHint', { gridLines: true }), 'Where the lines\' values stand. Off draws the lines alone.');
+  assert.equal(hint('gridValuesHint', { gridLines: true, forecastAxisNumbers: 'graph' }),
+    'Where the lines\' values stand. Off draws the lines alone.');
   assert.equal(hint('gridValuesHint', { gridLines: false }), 'To show values here, turn on Grid lines.');
+  // Beside High and low On axis (an absent key reads as On axis) it says why the values stand on
+  // the right (the owner's, 11 Dec); a days graph draws a stored On axis On graph.
+  const AXIS_HINT = 'With High and low set to On axis, values show on the right.';
+  assert.equal(hint('gridValuesHint', { gridLines: true }), AXIS_HINT);
+  assert.equal(hint('gridValuesHint', { gridLines: true, forecastAxisNumbers: 'axis' }), AXIS_HINT);
   const emery = platform.computeEnv({ platform: 'emery' });
+  const valuesHint = (S) => global.PConf.hintResolvers.get('gridValuesHint')(S, emery, {});
+  assert.equal(valuesHint({ gridLines: true, forecastAxisNumbers: 'axis', forecastHours: '48' }), AXIS_HINT);
+  assert.equal(valuesHint({ gridLines: true, forecastAxisNumbers: 'axis', forecastHours: '120' }),
+    'Where the lines\' values stand. Off draws the lines alone.');
   const shown = (S, env) => global.PConf.displayResolvers.get('gridValuesShown')(S, env || {}, {});
   assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'graph' }), 'right');
-  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis' }), 'left');
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'off' }), 'left');
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis' }), 'right');
   assert.equal(shown({ gridValues: 'both', forecastAxisNumbers: 'graph' }), 'both');
-  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis', forecastHours: '120' }, emery), 'right',
+  assert.equal(shown({ gridValues: 'left', forecastAxisNumbers: 'axis' }), 'right', 'beside the axis strip');
+  assert.equal(shown({ gridValues: 'left', forecastAxisNumbers: 'axis', forecastHours: '120' }, emery), 'left',
     'a days graph has no axis strip: its On axis draws On graph (ADR 0014)');
-  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis', forecastHours: '48' }, emery), 'left');
+  assert.equal(shown({ gridValues: 'left', forecastAxisNumbers: 'axis', forecastHours: '48' }, emery), 'right');
   const numsOptions = (S) => global.PConf.optionsResolvers.get('highLowOptions')(S, emery, {});
   assert.deepEqual(numsOptions({}).map((o) => o[1]), forecastAxis.NUMBERS, 'the stored values are NUMBERS');
   assert.deepEqual(numsOptions({}).map((o) => o[0]), ['On axis', 'On graph', 'Off']);

@@ -1348,6 +1348,36 @@ test('on emery a look\'s High and low and shading go onto the forecast step\'s s
   assert.equal(GD.ofScreen(basalt.ctx.S, 0), null);
 });
 
+// The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
+// only [offer] none or right, because it would clash with the values on the graph on the left side".
+test('on emery a look\'s High and low On axis takes the step\'s screen\'s Grid line values to the right, as the sheet does',
+  () => {
+    const GD = require('../../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+    // The Default screen shows grid lines of its own, their values at both edges, beside its High
+    // and low On graph.
+    const base = openSetup({ platform: 'emery', saved: EMERY_CLASSIC });
+    const list = M.screensOf(base.ctx.S, base.ctx.ENV)[0];
+    GD.onBlock(list[M.idxOf(list, 'fc')], { forecastAxisNumbers: 'graph', gridLines: true, gridValues: 'both' });
+    const saved = Object.assign({ layoutPreset: 'custom', customLayoutSeeded: true, viewCount: '1' }, EMERY_CLASSIC,
+      M.compileKeys(list, 0));
+    const { ctx, dom } = openSetup({ platform: 'emery', saved });
+    walkTo(dom, 'forecastLook');
+    dom.pick('forecastLook', 'classic');
+    assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'right',
+      dayNightShading: true }, 'Classic\'s High and low On axis, Both gone right');
+    dom.pick('forecastLook', 'clean');
+    assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'graph', gridLines: true, gridValues: 'right',
+      dayNightShading: true }, 'Right stays beside On graph');
+    // At 5 days Classic's On axis draws On graph (ADR 0014), beside which Both stands as it is.
+    const days = openSetup({ platform: 'emery', saved });
+    walkTo(days.dom, 'forecastLook');
+    days.dom.pick('forecastHours', '120');
+    days.dom.pick('forecastLook', 'classic');
+    assert.equal(lengthOn(days.ctx), '120', 'premise: 5 days');
+    assert.deepEqual(GD.ofScreen(days.ctx.S, 0), { forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'both',
+      dayNightShading: true });
+  });
+
 test('a graph changed under setup: the look the picker marks keeps the length picked under it', () => {
   const { ctx, dom } = openSetup({ platform: 'emery', saved: EMERY_CLASSIC });
   walkTo(dom, 'forecastLook');

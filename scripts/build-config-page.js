@@ -111,10 +111,10 @@ var APP_FILES = [
   // body runs, so it follows forecast-axis.js, and forecast-hints.js and preview-axis.js bind
   // it while theirs run, so it precedes them — test/page/settings/config-page-bundle.test.js pins the order.
   path.join(ROOT, 'src/pkjs/weather/domain/forecast-span-hours.js'),
-  // A screen's graph display (window.GraphDisplay, docs/adr/0017): it binds VIEW_CYCLE and
-  // ForecastAxis while its own body runs, so it follows forecast-axis.js, and graph-styles.js binds
-  // it while its body runs, so it precedes that — test/page/settings/config-page-bundle.test.js pins
-  // the order.
+  // A screen's graph display (window.GraphDisplay, docs/adr/0017): it binds VIEW_CYCLE, ForecastAxis
+  // and ForecastSpanHours while its own body runs, so it follows forecast-span-hours.js, and
+  // graph-styles.js binds it while its body runs, so it precedes that —
+  // test/page/settings/config-page-bundle.test.js pins the order.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/graph-display.js'),
   // Graph styles (window.GraphStyles, the model) reads VIEW_CYCLE, LineStyle, LineAlert, DrawFrom,
   // ForecastAxis and GraphDisplay while its body runs; its page module (window.GraphStylesPage) reads it,

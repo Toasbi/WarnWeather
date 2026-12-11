@@ -1622,10 +1622,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // graphSection; the owner's asks of 2026-12-11: "an option to edit the moved out options per
     // screen per graph.. like we do for the daily summary"): the screen's picture pinned on top,
     // live, then the screen's High and low (its options by the screen's own length: no On axis at
-    // 3 or 5 days, ADR 0014), Grid lines, Grid line values and Day / night shading, page-only rows
+    // 3 or 5 days, ADR 0014), Grid lines, Grid line values (beside High and low On axis Right and
+    // Off alone: forecast-axis.js BESIDE THE AXIS) and Day / night shading, page-only rows
     // that land on the screen's forecast block (screens.js setOption, by the graph's keys:
     // graph-display.js) as each changes, so the picture, the editor and Save see them at once and a
-    // value changed becomes the screen's own; under More options the scale every screen shares;
+    // value changed becomes the screen's own (On axis picked takes Grid line values Right with it in
+    // place of Left, Both or Auto: graphPicked); under More options the scale every screen shares;
     // then Edit graph, the graph's dialog over the sheet as the screen shows the graph (its lines,
     // rain bars and colors), a template's graph made one of yours first. Its × puts back what it
     // and the graph's dialog changed (the dialog's own snapshot).
@@ -1671,7 +1673,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * A change in the sheet (onChange 'screenGraphPicked', args.key a graph key: graph-display.js
-     * KEYS): the screen's forecast block takes it as its own.
+     * KEYS): the screen's forecast block takes it as its own. High and low picked On axis takes Grid
+     * line values Right with it where the screen read Left, Both or Auto, its own or its graph's
+     * (graph-display.js axisPicked; the owner's, 2026-12-11), so what it stores is the side the
+     * sheet shows, and the sheet's row follows.
      * @param {Object} S Settings.
      * @param {*} oldValue The value before.
      * @param {(string|boolean)} value The value picked.
@@ -1685,7 +1690,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var d = VC.GRAPH_DISPLAY.filter(function (x) { return x.key === opt; })[0];
         if (!r || !d) { return; }
         var v = typeof d.values[0] === 'boolean' ? Boolean(value) : String(value);
-        if (d.values.indexOf(v) !== -1 && r.b[opt] !== v) { writeScreen(S, ED.i, M.setOption(r.list, r.j, opt, v), env); }
+        if (d.values.indexOf(v) === -1 || r.b[opt] === v) { return; }
+        var next = M.setOption(r.list, r.j, opt, v);
+        if (opt === forecastAxis.KEYS.numbers) {
+            var Sk = graphSheetSettings(S, env), own = GD.axisPicked(GD.ofBlock(next[r.j]), Sk, env);
+            GD.onBlock(next[r.j], own);
+            S[GRAPH_ED[forecastAxis.KEYS.gridValues]] = forecastAxis.gridChoice(GD.over(Sk, own));
+        }
+        writeScreen(S, ED.i, next, env);
     }
 
     /**
