@@ -2810,11 +2810,14 @@ module.exports = {
                 // Bars from [Bottom | Top] (draw-from.js radarBarFrom): the radar graph's
                 // rain bars, the exact spot's and DWD's nearby-area ones together, hang
                 // under the time axis (and under the sky rows). Only the graph draws bars;
-                // LINE_STYLES_WHEN states the watch side's WW_LINE_STYLE dependency.
+                // LINE_STYLES_WHEN states the watch side's WW_LINE_STYLE dependency. Top for a
+                // new install (the owner, 11 Dec: "The rain radar bars should be drawn top to
+                // bottom"); an existing install keeps what it had (clay-settings.js
+                // upgradeBackfill).
                 type: 'segmented',
                 messageKey: 'radarBarFrom',
                 label: 'Bars from',
-                defaultValue: DRAW_FROM.BOTTOM,
+                defaultValue: DRAW_FROM.TOP,
                 hintByValue: {top: BARS_TOP_HINT},
                 options: [['Bottom', DRAW_FROM.BOTTOM], ['Top', DRAW_FROM.TOP]],
                 more: true,

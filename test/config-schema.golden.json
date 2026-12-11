@@ -18757,7 +18757,7 @@
                 "type": "segmented",
                 "messageKey": "radarBarFrom",
                 "label": "Bars from",
-                "defaultValue": "bottom",
+                "defaultValue": "top",
                 "hintByValue": {
                   "top": "The more rain, the further down they reach."
                 },

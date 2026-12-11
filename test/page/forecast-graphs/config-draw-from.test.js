@@ -230,11 +230,13 @@ test('the real generated page draws each row family under its picker', () => {
 test('Bars from: one row per chart, while its bars are drawn, never on aplite', () => {
   const rain = barItems.find((i) => i.messageKey === 'rainBarFrom');
   const radar = radarItems.find((i) => i.messageKey === 'radarBarFrom');
-  [rain, radar].forEach((it) => {
+  // The forecast's bars stand on the bottom by default; the radar's hang from the top for a new
+  // install (the owner, 11 Dec: "The rain radar bars should be drawn top to bottom").
+  [[rain, 'bottom'], [radar, 'top']].forEach(([it, def]) => {
     assert.equal(it.type, 'segmented');
     assert.equal(it.label, 'Bars from');
     assert.deepEqual(it.options, [['Bottom', 'bottom'], ['Top', 'top']]);
-    assert.equal(it.defaultValue, 'bottom');
+    assert.equal(it.defaultValue, def, it.messageKey + '\'s default');
     // A rarely changed row: it waits under its card's More options, a row of its own.
     assert.equal(it.more, true, 'under the card\'s More options');
     assert.equal(it.joinPrevious, undefined);
@@ -251,12 +253,15 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
   const radarHtml = body('radar', { radarMode: 'graph' }, BASALT);
   assert.ok(radarHtml.indexOf('>Radar color<') !== -1
     && radarHtml.indexOf('>Radar color<') < radarHtml.indexOf('>Bars from<'), 'Bars from follows Radar color');
-  // Folded as the page opens on Bottom; a stored Top opens the card's More options, so a
-  // hanging chart's row is never out of sight.
+  // Folded as the page opens on the default (the forecast's Bottom, the radar's Top); the other
+  // value opens the card's More options, so a chart's row is never out of sight while it draws
+  // otherwise than a new install's: a hanging forecast, an existing install's standing radar.
   assert.equal(count(body('forecast', { barSource: 'rain' }, BASALT, true), '>Bars from<'), 0, 'folded');
   assert.equal(count(body('forecast', { barSource: 'rain', rainBarFrom: 'top' }, BASALT, true), '>Bars from<'), 1);
   assert.equal(count(body('radar', { radarMode: 'graph' }, BASALT, true), '>Bars from<'), 0, 'folded');
-  assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'top' }, BASALT, true), '>Bars from<'), 1);
+  assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'top' }, BASALT, true), '>Bars from<'), 0,
+    'folded on Top, a new install\'s');
+  assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'bottom' }, BASALT, true), '>Bars from<'), 1);
   const shown = (it, S, env) => showWhen.isVisible(it, Object.assign({ env }, S));
   assert.equal(shown(rain, { barSource: 'rain' }, BASALT), true);
   assert.equal(shown(rain, { barSource: 'off' }, BASALT), false);
@@ -297,7 +302,8 @@ test('hints: none for Bottom, what hanging means for Top', () => {
   assert.equal(count(body('forecast', both, BASALT), LINE_HINT), 0, 'Bottom: no hint');
   assert.equal(count(body('forecast', { barSource: 'rain', rainBarFrom: 'top' }, BASALT), BARS_HINT), 1);
   assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'top' }, BASALT), BARS_HINT), 1);
-  assert.equal(count(body('radar', { radarMode: 'graph' }, BASALT), BARS_HINT), 0);
+  assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'bottom' }, BASALT), BARS_HINT), 0);
+  assert.equal(count(body('radar', { radarMode: 'graph' }, BASALT), BARS_HINT), 1, 'a new install\'s radar: Top');
 });
 
 test('a Visible values: Alert line that hangs names its start "Graph top"', () => {
