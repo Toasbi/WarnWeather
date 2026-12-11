@@ -37,6 +37,10 @@ screen).
   card, and the header's steam and bell, hidden under the sheet, repainted the page every frame.
   The graph roll picked each graph it passed, and the picture's transition that marks it stopped
   the fling at the next graph.
+- The owner, 11 Dec, on the Health row: "the layout for health should show first: a compact
+  calender layout, where instead of the forecast graph the health graph is shown.. then the no
+  calender view with health, then health graph above the clock WITHOUT watch bar and the forecast
+  graph below the clock".
 
 ## Decision
 
@@ -51,8 +55,12 @@ screen).
   - 5-day forecast: the compact calendar; Daily summary over the graph, the Forecast bar at the
     bottom (Clean, Stripes with its Weekdays off, Stripes with the rain bars from the bottom,
     Stripes without clouds, Clean with its Weekdays off), above the clock; the full calendar.
-  - Rain radar and Health: the graph under the clock (2 rows over a forecast graph), above the
-    clock (3 rows in the calendar's seat), and alone.
+  - Rain radar: the graph under the clock (2 rows over a forecast graph), above the clock (3 rows
+    in the calendar's seat), and alone.
+  - Health, in the owner's order: the health graph alone on the compact calendar, then with no
+    calendar (its Calendar still picked after either card), then above the clock without the
+    Watch bar, the forecast graph under the clock (3 rows in the calendar's seat), then under the
+    clock. The Rain radar above the clock keeps its Watch bar.
 - **The rows** scroll sideways with scroll snapping, out to the sheet's edges. A card is 42 % of
   the width, so a bit of the third shows. Margins space the cards: old WebViews drop a flex gap.
   The first two pictures of each row draw as the sheet opens, the others a few a frame after.
@@ -95,7 +103,9 @@ screen).
 - **Names.** A card with a graph of its own names its template under its name, and what sets it
   apart from the card of that template beside it: "Stripes, bars from the bottom", "Stripes, no
   weekdays", "Clean, no weekdays", "Clean, no bold values". Its screen is named after the length
-  ("3-day forecast"), and a screen of two graphs after both ("Radar + forecast").
+  ("3-day forecast"), and a screen of two graphs after both ("Radar + forecast"). The health graph
+  alone is named after its calendar, as the forecast's layouts are ("Compact calendar", "No
+  calendar" under the Health heading); its screen is called Health.
 - **Who gets them.** The card graphs need graph styles and a Forecast length: a known Pebble Time
   2. An unknown watch might draw no Daily summary, so it isn't offered them. The other watches get
   the 24-hour, Rain radar and Health groups. aplite has no screens.
@@ -108,6 +118,9 @@ screen).
   - The second forecast screen beside a 24-hour Default is the 5-day graph with Daily summary
     over it, the same graph at 5 days. Beside a 3-day or 5-day Default it is the 24-hour forecast
     on the Default's calendar.
+  - Its Health screen stays the health graph on the Default's calendar: the screen of the Health
+    row's first card beside a compact calendar, of its second beside none. Setup offers no other
+    Health layout, so the row's order changes nothing there.
   - Nothing is migrated: a finished setup keeps its screens.
 
 ## Rejected
@@ -125,7 +138,7 @@ screen).
 
 ## Consequences
 
-- Add a screen shows 28 cards on the Pebble Time 2 and 11 on the other watches with screens.
+- Add a screen shows 29 cards on the Pebble Time 2 and 12 on the other watches with screens.
 - An existing install's Rain radar opens its More options in the settings, as its Bars from
   (Bottom) now differs from the default.
 - Change layout to a card with a graph of its own brings the card's length, not the screen's

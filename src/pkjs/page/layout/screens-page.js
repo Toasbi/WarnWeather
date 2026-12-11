@@ -2710,9 +2710,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (act === 'rename') { startRename(S); return; }
         if (act === 'renameok') { if (ED.nameEl) { endRename(ED.nameEl.value); } return; }
         // Add a screen's card: Blank goes in at once; another shows its screen big, on its card's
-        // calendar (Health's and Rain radar's from none), with the graph picked last while it is
-        // open, else your first (the roll's first: graph-styles.js exists), or its own graph
-        // (screen-presets.js CARD GRAPHS); ‹ goes back to the cards where they were.
+        // calendar (Rain radar's from none, Health's from its card's), with the graph picked last
+        // while it is open, else your first (the roll's first: graph-styles.js exists), or its own
+        // graph (screen-presets.js CARD GRAPHS); ‹ goes back to the cards where they were.
         if (act === 'pick') {
             var kind = PRESETS.byId(t.getAttribute('data-id'));
             if (!kind) { return; }

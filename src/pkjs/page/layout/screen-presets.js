@@ -25,10 +25,15 @@
 // enabled...just so we have more variety", Stripes with its bars from the bottom, Stripes without
 // the clouds' stripe: the owner's, 11 Dec, "they're pretty dominant", then Clean with its Weekdays
 // off; its Bold values are off on every 5-day card), above the clock; the full calendar. Rain
-// radar and Health: the graph under the clock, two rows over the forecast graph (24 hours, unless
-// another length is picked), then above it, three rows in the calendar's seat, then the graph
-// alone. A Classic card would draw as the Clean one beside it (CARD GRAPHS: Solid bars, and the
-// high and low set by the card), so there is none.
+// radar: the graph under the clock, two rows over the forecast graph (24 hours, unless another
+// length is picked), then above it, three rows in the calendar's seat, then the graph alone.
+// Health, in the owner's order (11 Dec: "the layout for health should show first: a compact
+// calender layout, where instead of the forecast graph the health graph is shown.. then the no
+// calender view with health, then health graph above the clock WITHOUT watch bar and the forecast
+// graph below the clock"): the health graph alone on the compact calendar, then on none (its
+// Calendar picked after either), then above the clock without the Watch bar, then under the clock.
+// A Classic card would draw as the Clean one beside it (CARD GRAPHS: Solid bars, and the high and
+// low set by the card), so there is none.
 //
 // A SCREEN'S ROWS (screenOf): the Watch bar, a calendar of none, two or three rows, the clock, the
 // graph's bar and the graph filling the rest (listOf; screens.js THE LIST); Blank the Watch bar and
@@ -36,10 +41,11 @@
 // clock and the graph, the Forecast bar at the bottom) or under it (dailyListOf); a second graph
 // under the clock and the Forecast bar, two rows over the forecast graph (UNDER_SIZE), or above the
 // clock, three rows in the calendar's seat (UPPER_SIZE; screens.js: one row sits there), so neither
-// has a calendar (calendars). Dense (the owner's ask, 2026-11-10: more status bars at once) is the
-// compact calendar with the radar bar right under it and the graph's own bar under the clock (the
-// forecast bar under the Rain radar's), on a watch with the rain radar. Every card fits on every
-// watch that is offered it (test/page/layout/config-screen-presets.test.js).
+// has a calendar (calendars); Health's above the clock goes without the Watch bar (`strip`). Dense
+// (the owner's ask, 2026-11-10: more status bars at once) is the compact calendar with the radar
+// bar right under it and the graph's own bar under the clock (the forecast bar under the Rain
+// radar's), on a watch with the rain radar. Every card fits on every watch that is offered it
+// (test/page/layout/config-screen-presets.test.js).
 //
 // WHAT A SCREEN BRINGS. Its rows, and on a watch with graph styles (Pebble Time 2) the graph its
 // forecast graph draws, as a template graph (graph-styles.js TEMPLATE GRAPHS: none of your six
@@ -121,11 +127,12 @@
     // the card turns off (`summary`); `needs` names the env facts (config-ui/lib/platform.js
     // computeEnv) the watch must have; `group` the heading it is listed under (GROUPS). `layouts`:
     // its cards are its layouts, one per calendar (cards; all of them, or its `cals`), named after it
-    // (cardName); another kind's calendar is picked after its card. A card with a `look` brings its
-    // own graph (CARD GRAPHS) at `len`, with `over` and `display`, named `sub`, or after its template
-    // and its `note`, under its name (cardSub); the others pick the graph next (rolls). `screen` is
-    // the name the screen takes (screens-page.js screenName); `sets` what the card sets for every
-    // screen (setsOf).
+    // (cardName); another kind's calendar is picked after its card, which shows none, or each of its
+    // `cardCals` (one card each, named after it too: Health's). `strip: false` leaves out the Watch
+    // bar (A SCREEN'S ROWS). A card with a `look` brings its own graph (CARD GRAPHS) at `len`, with
+    // `over` and `display`, named `sub`, or after its template and its `note`, under its name
+    // (cardSub); the others pick the graph next (rolls). `screen` is the name the screen takes
+    // (screens-page.js screenName); `sets` what the card sets for every screen (setsOf).
     var KINDS = [
         { id: 'blank', name: 'Blank', graph: '', needs: [], group: 'start' },
         { id: 'forecast', name: 'Forecast', graph: 'fc', needs: [], group: 'day', layouts: true },
@@ -171,11 +178,11 @@
         { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', upper: 'radar', needs: ['radar'], group: 'radar',
             screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
         { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP },
+        { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health', cardCals: ['2', ''] },
+        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', upper: 'health', strip: false, needs: ['health'],
+            group: 'health', screen: 'Health + forecast' },
         { id: 'healthUnder', name: 'Health graph under the clock', graph: 'fc', under: 'health', needs: ['health'],
-            group: 'health', screen: 'Health + forecast' },
-        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', upper: 'health', needs: ['health'],
-            group: 'health', screen: 'Health + forecast' },
-        { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health' }
+            group: 'health', screen: 'Health + forecast' }
     ];
     // Add a screen's headings, in order, each over the cards of its group: Blank under none, then
     // the graphs' (THE GROUPS).
@@ -299,7 +306,8 @@
         if (kind.under) {
             return [{ k: 'strip' }, { k: 'clock' }, { k: BAR_OF.fc }, { k: kind.under, size: UNDER_SIZE }, { k: 'fc', size: 'fill' }];
         }
-        return listOf(kind.graph, kind.upper ? '' : cal, kind.upper);
+        var list = listOf(kind.graph, kind.upper ? '' : cal, kind.upper);
+        return kind.strip === false ? list.filter(function (x) { return x.k !== 'strip'; }) : list;
     }
 
     /**
@@ -317,22 +325,36 @@
     }
 
     /**
+     * The calendars a kind's cards show, a card each: a layout's every one it can have, a kind's
+     * `cardCals` in their order (Health's: the compact calendar, then none), the others' none
+     * (their calendar is picked after the card, from None).
+     * @param {Object} kind A KINDS entry.
+     * @param {?Object} env Platform env.
+     * @returns {Array<string>} '' | '2' | '3' | DENSE
+     */
+    function cardCalendars(kind, env) {
+        var can = calendars(kind, env).map(function (c) { return c[1]; });
+        if (kind.layouts) { return can; }
+        return kind.cardCals ? kind.cardCals.filter(function (cal) { return can.indexOf(cal) !== -1; }) : [''];
+    }
+
+    /**
      * Add a screen's cards on this watch, in its order: each kind it can draw (offered), a kind
      * with `layouts` once per calendar it can have (the owner's, 2026-11-10: the layout first, its
-     * graph after it), the others once (Health's and Rain radar's calendar is picked after them,
-     * from None); in each group the compact calendar's card first and the full calendar's, Dense's
-     * and No calendar's last (CARD_RANK), the others in KINDS' order between them. Sorted on the
-     * group, the rank and the place before, so an old WebView's unstable sort keeps the order too.
+     * graph after it), Health's alone on each of its `cardCals`, the others once (Health's and Rain
+     * radar's calendar is picked after them); in each group the compact calendar's layout first and
+     * the full calendar's, Dense's and No calendar's last (CARD_RANK), the others in KINDS' order
+     * between them (Health's in the owner's). Sorted on the group, the rank and the place before, so
+     * an old WebView's unstable sort keeps the order too.
      * @param {?Object} env Platform env.
      * @returns {Array<{kind: Object, cal: string}>} cal: '' | '2' | '3' | DENSE
      */
     function cards(env) {
         var out = [], groups = GROUPS.map(function (grp) { return grp.id; });
         offered(env).forEach(function (kind) {
-            var cals = kind.layouts ? calendars(kind, env) : [['', '']];
-            cals.forEach(function (c) {
-                out.push({ kind: kind, cal: c[1], group: groups.indexOf(kind.group),
-                    rank: kind.layouts ? CARD_RANK[c[1]] : OTHERS, at: out.length });
+            cardCalendars(kind, env).forEach(function (cal) {
+                out.push({ kind: kind, cal: cal, group: groups.indexOf(kind.group),
+                    rank: kind.layouts ? CARD_RANK[cal] : OTHERS, at: out.length });
             });
         });
         out.sort(function (a, b) { return a.group - b.group || a.rank - b.rank || a.at - b.at; });
@@ -340,14 +362,14 @@
     }
 
     /**
-     * A card's name: a layout's by its calendar ("Compact calendar", "Dense"), the others' their
-     * own.
+     * A card's name: a layout's by its calendar ("Compact calendar", "Dense"), as is the health
+     * graph's alone (`cardCals`: "No calendar" under the Health heading), the others' their own.
      * @param {Object} kind A KINDS entry.
      * @param {string} cal Its calendar's rows: '' | '2' | '3' | DENSE.
      * @returns {string}
      */
     function cardName(kind, cal) {
-        return kind.layouts ? LAYOUT_NAME[cal] || LAYOUT_NAME[''] : kind.name;
+        return kind.layouts || kind.cardCals ? LAYOUT_NAME[cal] || LAYOUT_NAME[''] : kind.name;
     }
 
     /**
