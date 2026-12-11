@@ -93,7 +93,7 @@ One view of the flick cycle as the settings page edits it: a list of rows, top t
 page (`viewName{i}`: never compiled, sent or in telemetry) and moves with the screen; '' reads
 as its place: Default, Flick 1 or Flick 2. The top screen is the Default, the one the watch
 returns to, and it always shows the clock. On emery a screen sets its forecast graph's Forecast
-length (`viewLength{i}`, ADR 0016). A screen moved there gets the clock, or stays where
+length (`viewLength{i}`, ADR 0016) and its **Graph display** (ADR 0017). A screen moved there gets the clock, or stays where
 it was when the clock does not fit (`src/pkjs/page/layout/screens-page.js` moveScreen).
 _Avoid_: view (the watch's word for what it draws).
 
@@ -183,9 +183,9 @@ handlers and dirty flags, so a parse problem there cannot take the whole config 
 
 **Graph-options word (emery)**:
 The `CLAY_LARGE_GRAPH_FONT` int read as bits on emery: bit 0 is *Larger graph
-fonts*, and bits 2, 3 and 5 are the forecast's left axis options (Graphs › Forecast ›
-Left axis): high/low numbers on the graph, numbers off, and numbers naming the
-temperature scale. Bits 1 and 4 are reserved: the axis line is drawn exactly
+fonts*, and bits 2, 3 and 5 are the first graph's High and low and the scale: high/low numbers
+on the graph, numbers off, and numbers naming the temperature scale (a screen's own High and low
+rides its record, ADR 0017). Bits 1 and 4 are reserved: the axis line is drawn exactly
 when the numbers are on the axis, and their outline exactly when they are on the graph. The
 layout is `config.h`'s `GRAPH_OPT_*`, kept in lockstep with `src/pkjs/forecast-graphs/domain/forecast-axis.js` `BIT`,
 and the watch keeps bits 1-7 in `Config.forecast_axis`. The phone packs a dormant option as its
@@ -454,7 +454,8 @@ _Avoid_: short form, which is a bar's shorter text (Short form (status slot)).
 
 **Short form (status slot)**:
 The shorter text a slot draws where its bar has no room for its own. Two items have one, and a
-third on the Pebble Time 2. The weather condition's is its code ("PCLDY" for Partly cloudy),
+third on the Pebble Time 2. The weather condition's is a shorter spelling of its name, in mixed
+case ("P.cldy" for Partly cloudy, "Cldy" for Cloudy, "Storm" for Thunderstorm; `condition.js`),
 which the phone bakes after the name (`status_line.h` STATUS_TEXT_ALT_SEP). The date's is the
 shorter format of the list its format falls back to, which the watch formats with the date
 (`date_format.h` date_format_slot): the month names drop the year ("Nov 2026" to "Nov"), the
@@ -471,7 +472,7 @@ the pair tries its steps first, and takes its high alone only where its room hol
 On demand takes the short form as the slot's first short member, and the pair's as its last,
 after the pair without its spaces or its last unit (`status_short_text.h`); the settings page's
 pictures swap in the same ones (`preview-watch.js` swapShortForms). The Classic's lean row swaps in none: the phone sends it
-the condition's code alone, and it cuts the date.
+the condition's short form alone, and it cuts the date.
 _Avoid_: abbreviation.
 
 **Bold values**:
@@ -679,13 +680,14 @@ _Avoid_: history, past weather.
 
 **Graph style**:
 A named set of the forecast graph's settings on emery: its four lines (metric,
-style, Draw from, Visible values), the main metric's fill, the rain bars, Day / night shading,
-High and low, Grid lines, Grid line values and the graph colors
+style, Draw from, Visible values), the main metric's fill, the rain bars and the graph colors
 (`src/pkjs/forecast-graphs/domain/graph-styles.js`
 GOVERNED). There are up to six. The first is the flat settings keys; the others live in
 the `graphStyles` item. Each screen's forecast graph names its style
-(`viewStyle{i}`) and draws it at the screen's Forecast length (`viewLength{i}`, ADR 0016); a
-style's stored length (`forecastHours`) is only what a screen without a length of its own draws.
+(`viewStyle{i}`) and draws it at the screen's Forecast length (`viewLength{i}`, ADR 0016) with
+the screen's **Graph display** (ADR 0017); a style's stored length (`forecastHours`) and its
+stored High and low, Grid lines, Grid line values and Day / night shading (governed keys too)
+are only what a screen without values of its own draws.
 The settings that shape the data the phone bakes stay one setting for
 every style (SHARED). All the styles the screens show draw at most five series
 together, which is the weather message's five trend rows. A series is a metric, its
@@ -708,7 +710,7 @@ span's token, and its label is the whole hours the watch will show for the provi
 feed and the layout: `src/pkjs/weather/domain/forecast-span-hours.js`), or 3 or 5 days (a days
 graph). Everywhere else, and on an unknown watch, it is 24 h
 (`src/pkjs/weather/domain/forecast-span.js`). The phone decides how many hours it sends
-for it: 14, 24 or 68, and 26 for 24 h when the graph has no left axis (the high/low numbers
+for it: 14, 24 or 68, and 26 for 24 h when the graph has no left axis (the screen's High and low
 On graph or Off on a known emery) (`hours()`; `WeatherProvider#payloadEntries`, fewer when a
 feed is shorter). The watch fits its grid to the count it receives (`NUM_ENTRIES`,
 `src/c/appendix/forecast_span.h`: 2..14 the 12 h grid, 15..26 the 24 h grid, 27..68 the long
@@ -745,21 +747,41 @@ A forecast graph's temperature lines on emery: dotted every 5 °C or 10 °F, das
 show between the low and the high, and a dashed line past either while it stays clear of the
 plot's edges; where fewer than two would show, the graph widens its temperature scale to the
 nearest line past the low or the high (both when none lies between them). Each
-graph style turns them on (`gridLines`) and carries them in its record's grid byte. Being built:
+screen turns them on for its forecast graph, in its **Graph display** (`viewGridLines<i>`, else
+its graph style's `gridLines`), and the record of its graph carries them in its grid byte. Being built:
 `docs/adr/0013-grid-lines-ride-the-graph-style.md`.
 _Avoid_: gridlines, temperature grid, scale lines.
 
 **Grid line values**:
-Where a graph's grid lines print their numbers: Left, Right, Both or Off (`gridValues`). It reads
-'auto' until the user picks one: Left with High and low On axis or Off, Right with it On graph.
+Where a graph's grid lines print their numbers: Left, Right, Both or Off, each screen's in its
+**Graph display** (`viewGridValues<i>`, else its graph style's `gridValues`). It reads
+'auto' until the user picks one: Left with the screen's High and low On axis or Off, Right with it On graph.
 A number gives way where it would touch the high's or the low's ink (ADR 0013).
 _Avoid_: axis labels (the high and low are those).
 
 **High and low**:
 The graph's highest and lowest temperature, printed On axis (in the strip left of the plot), On
 graph (on the curve) or Off. The setting was called Left axis values until ADR 0013; its key
-stays `FORECAST_AXIS.KEYS.numbers`. A days graph offers On graph and Off only.
-_Avoid_: Left axis values (the old name), axis values (that card holds the grid lines too).
+stays `FORECAST_AXIS.KEYS.numbers`. On emery it is each screen's, in its **Graph display**
+(`viewHighLow<i>`), and offers what the screen's length can draw: On graph and Off on a days
+graph, where a stored On axis shows and draws as On graph.
+_Avoid_: Left axis values (the old name), axis values (the graph dialog's card it sat in until ADR 0017).
+
+**Graph display**:
+How a screen shows its forecast graph on emery: High and low, Grid lines, Grid line values and
+Day / night shading (`viewHighLow<i>`, `viewGridLines<i>`, `viewGridValues<i>`, `viewShading<i>`;
+`view-cycle.js` `GRAPH_DISPLAY`). The forecast graph row's Edit in the screen editor opens the
+**forecast graph sheet** over it: the screen's picture, the four, then under More options
+"High/low includes feels-like & dew point" (one setting for every graph, `graph-styles.js`
+SHARED), then Edit graph, which opens the graph's dialog (its lines, rain bars and colors). Larger
+graph fonts, every graph's labels, sits in the Watchface tab's Screens card. A value the screen
+has none of is its graph style's stored one, so settings stored before read as they did.
+`src/pkjs/forecast-graphs/domain/graph-display.js` reads and writes them, and the phone lays them
+over the graph's values in the record it sends for the screen: two screens with one graph and two
+displays take two records. Every other watch has one graph, no records and no sheet: its Day /
+night shading stays in the graph's dialog. See
+`docs/adr/0017-the-graphs-display-belongs-to-the-screen.md`.
+_Avoid_: the graph's UI settings, axis values; calling it the graph's (a graph is shared by screens).
 
 **Days graph**:
 A screen's forecast graph at a Forecast length of 3 days or 5 days (stored '72' / '120', emery

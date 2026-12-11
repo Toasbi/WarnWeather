@@ -66,6 +66,9 @@ var forecastSpan = require('../../weather/domain/forecast-span.js');
 var forecastAxis = require('../../forecast-graphs/domain/forecast-axis.js');
 // Graph styles (emery): how many exist, and the length of each one a screen shows.
 var graphStyles = require('../../forecast-graphs/domain/graph-styles.js');
+// A screen's graph display (emery, docs/adr/0017): what its forecast graph shows, as the watch
+// reads it.
+var graphDisplay = require('../../forecast-graphs/domain/graph-display.js');
 // SLOT_KEYS / parseSlot — the Weather tab's saved places, read like the tab reads them.
 var weatherTabModel = require('../../weather/domain/weather-tab-model.js');
 // The reading picks (Setup › Data sources): their setting keys and stored values.
@@ -357,6 +360,22 @@ function gridCode(settings) {
 }
 
 /**
+ * What a screen's forecast graph shows (docs/adr/0017: its own High and low, Grid lines, Grid line
+ * values and Day / night shading, else its graph's), as chosen, in one number: High and low (1 On
+ * axis, 2 On graph, 3 Off: forecast-axis.js NUMBERS) times 100, plus the grid (gridCode: 0 off,
+ * else 1 + Grid line values' choice) times 10, plus 1 with Day / night shading (graph-display.js
+ * drawn, as the watch reads it). A stored On axis on a days graph reports On axis, as chosen.
+ * @param {Object} settings The settings a screen's forecast graph draws (graph-styles.js
+ *     viewGraphs: its graph's, the screen's own display over them).
+ * @returns {number} 100 to 351
+ */
+function displayCode(settings) {
+    var shown = graphDisplay.drawn(settings);
+    return (1 + forecastAxis.NUMBERS.indexOf(shown[forecastAxis.KEYS.numbers])) * 100 + gridCode(settings) * 10
+        + (shown.dayNightShading ? 1 : 0);
+}
+
+/**
  * The reading picks as telemetry reports them: 'reading:provider' for each reading set to
  * a provider of its own, comma separated in the readings' order.
  * @param {Object} settings Clay settings.
@@ -617,6 +636,18 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         if (!screenGraphs) { return undefined; }
         return screenGraphs[i] ? spanOption(screenGraphs[i], env) : 0;
     }
+    // Each screen's graph display (docs/adr/0017), on the one watch whose screens have one of their
+    // own (env.graphStyles: emery), off the same settings; null elsewhere.
+    var displayGraphs = env.graphStyles ? (screenGraphs || graphStyles.viewGraphs(safe, env)) : null;
+    /**
+     * Screen i's graph display (displayCode), 0 for a screen without the forecast graph.
+     * @param {number} i View slot.
+     * @returns {(number|undefined)} 100 to 351, 0, or undefined off emery
+     */
+    function screenDisplay(i) {
+        if (!displayGraphs) { return undefined; }
+        return displayGraphs[i] ? displayCode(displayGraphs[i]) : 0;
+    }
     var snapshot = {
         temperatureUnits: safe.temperatureUnits,
         tempSlotDisplay: safe.tempSlotDisplay,
@@ -657,7 +688,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // condition's), which the ingest still takes from older apps. Absent on aplite, which
         // bolds no value. Lockstep with handler.ts -- deploy it first.
         statusBoldAll: isAplite ? undefined : statusThresholds.boldAll(safe),
-        dayNightShading: !!safe.dayNightShading,
+        // The one graph's Day / night shading. On emery each screen's (graphDisplay0..2 below,
+        // docs/adr/0017), so the first graph's stored one says nothing there.
+        dayNightShading: displayGraphs ? undefined : !!safe.dayNightShading,
         healthMode: safe.healthMode || 'off',
         fetchIntervalMin: toIntOrUndefined(safe.fetchIntervalMin),
         rainCountdownHorizon: toIntOrUndefined(safe.rainCountdownHorizon),
@@ -855,18 +888,22 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         graphLength0: screenLength(0),
         graphLength1: screenLength(1),
         graphLength2: screenLength(2),
+        // Each screen's graph display (docs/adr/0017), what its forecast graph shows in one number
+        // (displayCode: High and low, the grid lines and their values, Day / night shading), 0 for a
+        // screen without the forecast graph, on the one watch whose screens have one of their own
+        // (env.graphStyles: emery). They replace forecastAxisNumbers and grid, the first graph's
+        // stored values, which no longer say what a screen shows (and on emery dayNightShading):
+        // the ingest keeps those for older apps. Lockstep with handler.ts -- deploy it first.
+        graphDisplay0: screenDisplay(0),
+        graphDisplay1: screenDisplay(1),
+        graphDisplay2: screenDisplay(2),
         // Graph styles (3.0.0, emery only): how many exist (1-6). Lockstep with handler.ts.
         graphStyleCount: env.graphStyles ? graphStyles.count(safe) : undefined,
-        // The forecast's left axis options, emery only (the one watch that offers
-        // them), as chosen (forecast-axis.js readers: absent or junk reads the default, a
-        // beta's 'beside' included), the Draw from precedent below: whether the scale applies
-        // at all is the numbers and line fields. Lockstep with handler.ts -- deploy it first.
-        forecastAxisNumbers: isEmery ? forecastAxis.numbers(safe) : undefined,
+        // High/low includes feels-like & dew point, emery only (the one watch that offers it), one
+        // setting for every screen and graph (graph-styles.js SHARED), as chosen (forecast-axis.js
+        // scale: absent or junk reads the default): whether it applies at all is each screen's High
+        // and low (graphDisplay0..2) and the line fields. Lockstep with handler.ts -- deploy it first.
         forecastAxisScale: isEmery ? forecastAxis.scale(safe) : undefined,
-        // Grid lines (ADR 0013), emery only, the first graph's, as chosen, in one number (the
-        // header's cap, 4096 B then, had 14 B left: gridCode): 0 off, else 1 + the values' choice in
-        // GRID_CODES (Auto until a side is picked). Lockstep with handler.ts -- deploy it first.
-        grid: isEmery ? gridCode(safe) : undefined,
         vibe: !!safe.vibe,
         btIcons: safe.btIcons,
         secondaryLine: safe.secondaryLine,

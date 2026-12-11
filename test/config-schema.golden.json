@@ -132,6 +132,21 @@
                 "showWhen": {
                   "env": "thresholds"
                 }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "largeGraphFont",
+                "label": "Larger graph fonts",
+                "defaultValue": true,
+                "hint": "Draw the graph axis labels in bigger type.",
+                "more": true,
+                "showWhen": {
+                  "env": "platform",
+                  "eq": "emery"
+                },
+                "hintTailFrom": {
+                  "resolver": "graphStyleShared"
+                }
               }
             ]
           },
@@ -329,6 +344,22 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewHighLow0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading0"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewDaily0",
                 "defaultValue": "none"
               },
@@ -407,6 +438,22 @@
               {
                 "type": "hidden",
                 "messageKey": "viewLength1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewHighLow1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading1"
               },
               {
                 "type": "hidden",
@@ -493,6 +540,22 @@
               {
                 "type": "hidden",
                 "messageKey": "viewLength2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewHighLow2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading2"
               },
               {
                 "type": "hidden",
@@ -624,6 +687,160 @@
                 "onChange": "dailyPicked",
                 "onChangeArgs": {
                   "key": "bold"
+                }
+              }
+            ]
+          },
+          {
+            "showWhen": {
+              "env": "graphStyles"
+            },
+            "sheetOnly": true,
+            "sheetId": "screenGraphEdit",
+            "id": "screenGraphEdit",
+            "title": "Forecast graph",
+            "pinBlock": "screenGraphPicture",
+            "items": [
+              {
+                "type": "segmented",
+                "messageKey": "screenGraphHighLow",
+                "uiOnly": true,
+                "label": "High and low",
+                "defaultValue": "graph",
+                "optionsFrom": {
+                  "resolver": "highLowOptions",
+                  "args": {
+                    "screen": true
+                  }
+                },
+                "dormantValues": [
+                  "axis"
+                ],
+                "hintByValue": {
+                  "axis": "Shows the temperature's high and low on an axis at the graph's left.",
+                  "graph": "Shows the temperature's high and low on the graph, without an axis.",
+                  "off": "Removes the left axis and the high and low values."
+                },
+                "onChange": "screenGraphPicked",
+                "onChangeArgs": {
+                  "key": "forecastAxisNumbers"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "screenGraphGridLines",
+                "uiOnly": true,
+                "label": "Grid lines",
+                "defaultValue": false,
+                "hint": "Draws a dotted line every 5°, and a dashed one at 0° and every 20°.",
+                "hintFrom": {
+                  "resolver": "gridLinesHint"
+                },
+                "onChange": "screenGraphPicked",
+                "onChangeArgs": {
+                  "key": "gridLines"
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "screenGraphGridValues",
+                "uiOnly": true,
+                "label": "Grid line values",
+                "defaultValue": "auto",
+                "options": [
+                  [
+                    "Left",
+                    "left"
+                  ],
+                  [
+                    "Right",
+                    "right"
+                  ],
+                  [
+                    "Both",
+                    "both"
+                  ],
+                  [
+                    "Off",
+                    "off"
+                  ]
+                ],
+                "displayFrom": {
+                  "resolver": "gridValuesShown",
+                  "args": {
+                    "screen": true
+                  }
+                },
+                "hint": "Where the lines' values stand. Off draws the lines alone.",
+                "hintFrom": {
+                  "resolver": "gridValuesHint",
+                  "args": {
+                    "screen": true
+                  }
+                },
+                "disabledWhen": {
+                  "key": "screenGraphGridLines",
+                  "ne": true
+                },
+                "onChange": "screenGraphPicked",
+                "onChangeArgs": {
+                  "key": "gridValues"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "screenGraphShading",
+                "uiOnly": true,
+                "label": "Day / night shading",
+                "defaultValue": true,
+                "hint": "Hatches the hours between sunset and sunrise and draws a line at midnight.",
+                "hintFrom": {
+                  "resolver": "colorNoteHint",
+                  "args": {
+                    "colorNote": "Set their colors under Edit graph › Graph colors › Night shading. A color that matches the background hides it."
+                  }
+                },
+                "onChange": "screenGraphPicked",
+                "onChangeArgs": {
+                  "key": "dayNightShading"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "forecastAxisScale",
+                "label": "High/low includes feels-like & dew point",
+                "defaultValue": false,
+                "hint": "The high and low values come from all temperature lines on the graph, not only the air temperature.",
+                "hintTailFrom": {
+                  "resolver": "screenGraphShared"
+                },
+                "more": true,
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "platform",
+                      "eq": "emery"
+                    },
+                    {
+                      "key": "screenGraphHighLow",
+                      "ne": "off"
+                    },
+                    {
+                      "when": "screenGraphTempLine"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "subheader",
+                "text": ""
+              },
+              {
+                "type": "button",
+                "action": "screenGraphEditGraph",
+                "label": "Edit graph",
+                "hintFrom": {
+                  "resolver": "screenGraphEditHint"
                 }
               }
             ]
@@ -9070,9 +9287,9 @@
                   "ne": "icon"
                 },
                 "hintByValue": {
-                  "auto": "Shows the full name, like Partly cloudy, and switches to PCLDY where the bar is short of room, so the other slots stay whole.",
-                  "full": "Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows PCLDY.",
-                  "short": "Always shows the short name, like PCLDY."
+                  "auto": "Shows the full name, like Partly cloudy, and switches to P.cldy where the bar is short of room, so the other slots stay whole.",
+                  "full": "Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows P.cldy.",
+                  "short": "Always shows the short name, like P.cldy."
                 },
                 "defaultValue": "auto",
                 "options": [
@@ -14501,7 +14718,7 @@
               {
                 "type": "subheader",
                 "text": "Lines",
-                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
+                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row. To change the screen's High and low, Grid lines, and Day / night shading, tap Edit on that row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
               },
               {
                 "type": "sheet",
@@ -14692,139 +14909,9 @@
                 "type": "subheader",
                 "text": "Other",
                 "showWhen": {
-                  "env": "platform",
-                  "ne": "emery"
-                }
-              },
-              {
-                "type": "subheader",
-                "text": "Axis values",
-                "showWhen": {
-                  "env": "platform",
-                  "eq": "emery"
-                }
-              },
-              {
-                "type": "toggle",
-                "messageKey": "gridLines",
-                "label": "Grid lines",
-                "defaultValue": false,
-                "hint": "Draws a dotted line every 5°, and a dashed one at 0° and every 20°.",
-                "hintFrom": {
-                  "resolver": "gridLinesHint"
-                },
-                "showWhen": {
-                  "env": "platform",
-                  "eq": "emery"
-                }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "gridValues",
-                "label": "Grid line values",
-                "defaultValue": "auto",
-                "options": [
-                  [
-                    "Left",
-                    "left"
-                  ],
-                  [
-                    "Right",
-                    "right"
-                  ],
-                  [
-                    "Both",
-                    "both"
-                  ],
-                  [
-                    "Off",
-                    "off"
-                  ]
-                ],
-                "displayFrom": {
-                  "resolver": "gridValuesShown"
-                },
-                "hint": "Where the lines' values stand. Off draws the lines alone.",
-                "hintFrom": {
-                  "resolver": "gridValuesHint"
-                },
-                "disabledWhen": {
-                  "key": "gridLines",
-                  "ne": true
-                },
-                "showWhen": {
-                  "env": "platform",
-                  "eq": "emery"
-                }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "forecastAxisNumbers",
-                "label": "High and low",
-                "defaultValue": "graph",
-                "optionsFrom": {
-                  "resolver": "highLowOptions"
-                },
-                "dormantValues": [
-                  "axis"
-                ],
-                "hintByValue": {
-                  "axis": "Shows the temperature's high and low on an axis at the graph's left.",
-                  "graph": "Shows the temperature's high and low on the graph, without an axis.",
-                  "off": "Removes the left axis and the high and low values."
-                },
-                "showWhen": {
-                  "env": "platform",
-                  "eq": "emery"
-                }
-              },
-              {
-                "type": "toggle",
-                "messageKey": "forecastAxisScale",
-                "label": "High/low includes feels-like & dew point",
-                "defaultValue": false,
-                "hint": "The high and low values come from all temperature lines on the graph, not only the air temperature.",
-                "more": true,
-                "showWhen": {
-                  "all": [
-                    {
-                      "env": "platform",
-                      "eq": "emery"
-                    },
-                    {
-                      "key": "forecastAxisNumbers",
-                      "ne": "off"
-                    },
-                    {
-                      "when": "tempAxisLineDrawn"
-                    }
-                  ]
-                },
-                "hintTailFrom": {
-                  "resolver": "graphStyleShared"
-                }
-              },
-              {
-                "type": "toggle",
-                "messageKey": "largeGraphFont",
-                "label": "Larger graph fonts",
-                "defaultValue": true,
-                "hint": "Draw the graph axis labels in bigger type.",
-                "more": true,
-                "showWhen": {
-                  "env": "platform",
-                  "eq": "emery"
-                },
-                "hintTailFrom": {
-                  "resolver": "graphStyleShared"
-                }
-              },
-              {
-                "type": "subheader",
-                "text": "Shading and colors",
-                "showWhen": {
-                  "env": "platform",
-                  "eq": "emery"
+                  "not": {
+                    "env": "graphStyles"
+                  }
                 }
               },
               {
@@ -14838,15 +14925,16 @@
                   "args": {
                     "colorNote": "Set their colors under Graph colors › Night shading. A color that matches the background hides it."
                   }
+                },
+                "showWhen": {
+                  "not": {
+                    "env": "graphStyles"
+                  }
                 }
               },
               {
                 "type": "subheader",
-                "text": "",
-                "showWhen": {
-                  "env": "platform",
-                  "ne": "emery"
-                }
+                "text": ""
               },
               {
                 "type": "sheet",
@@ -15021,6 +15109,21 @@
                 "type": "hidden",
                 "messageKey": "forecastHours",
                 "defaultValue": "48"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "forecastAxisNumbers",
+                "defaultValue": "graph"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "gridLines",
+                "defaultValue": false
+              },
+              {
+                "type": "hidden",
+                "messageKey": "gridValues",
+                "defaultValue": "auto"
               },
               {
                 "type": "hidden",

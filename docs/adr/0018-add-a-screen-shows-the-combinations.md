@@ -59,8 +59,10 @@ screen).
     in the calendar's seat), and alone.
   - Health, in the owner's order: the health graph alone on the compact calendar, then with no
     calendar (its Calendar still picked after either card), then above the clock without the
-    Watch bar, the forecast graph under the clock (3 rows in the calendar's seat), then under the
-    clock. The Rain radar above the clock keeps its Watch bar.
+    Watch bar, the Health bar between it and the clock (the owner's: "health graph above the clock
+    should also show the health bar between health graph and clock"), the forecast graph under the
+    clock (3 rows in the calendar's seat), then under the clock. The Rain radar above the clock
+    keeps its Watch bar.
 - **The rows** scroll sideways with scroll snapping, out to the sheet's edges. A card is 42 % of
   the width, so a bit of the third shows. Margins space the cards: old WebViews drop a flex gap.
   The first two pictures of each row draw as the sheet opens, the others a few a frame after.
@@ -83,8 +85,8 @@ screen).
   - Stripes with the rain bars from the bottom: the template's bars stand on the graph's bottom
     instead of hanging from its top, Multicolor still, as the rain chance is a stripe.
 
-  `writeDisplay` writes the three display values into the template graph's values. It is the one
-  place to change when they move to the screen.
+  `writeDisplay` writes the three display values onto the screen's forecast graph row, the
+  screen's own (ADR 0017); the template graph keeps its look's.
 - **Daily summary** on a card: Weather icons and Weekdays on, Bold values on with 3 days and off
   with 5, as the owner's cards have them. A card with its Weekdays off (3 and 5 days) or its Bold
   values off (3 days: the 5-day cards have them off already) draws the Clean graph and comes after
@@ -143,8 +145,8 @@ screen).
   (Bottom) now differs from the default.
 - Change layout to a card with a graph of its own brings the card's length, not the screen's
   (ADR 0016 keeps the screen's for the other cards).
-- When the display values move to the screen, `writeDisplay` writes them to the screen's forecast
-  graph row instead.
+- The display values are the screen's (ADR 0017): Edit on the screen's graph row changes them, and
+  the template graph, once it is one of your graphs, carries none of the card's.
 - Measured as above (the header animating, as on the phone), six fast flings of the 3-day row:
   paint from 0.8 to 1.0 s down to 22 to 40 ms, main-thread frames over 16.7 ms from 6 to 11 down
   to 1 to 6, and the main thread's frame work from 2.4 to 2.9 s down to 0.8 to 0.95 s. The roll

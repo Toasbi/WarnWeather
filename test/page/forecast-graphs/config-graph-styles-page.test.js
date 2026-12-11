@@ -17,6 +17,7 @@ require('../../../src/pkjs/config-ui/lib/engine.js');
 require('../../../src/pkjs/page/settings/blocks.js');   // registers forecast-hints.js' pickers
 const GSP = require('../../../src/pkjs/page/forecast-graphs/graph-styles-page.js');
 const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
+const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const ui = require('../../../src/pkjs/config-ui/lib/ui.js');
@@ -168,6 +169,104 @@ test('onRender: the dialog draws its graph at the length it was opened at, and n
   assert.equal('forecastHours' in GSP.normalize(G), false);
   GSP.settle(G);
   assert.equal('forecastHours' in G, false);
+});
+
+test('onRender: the dialog over a screen\'s forecast graph sheet draws its graph with the screen\'s own display, '
+  + 'and never stores it (docs/adr/0017)', () => {
+  const SHEETS = ['screenGraphEdit', 'graph'];
+  // Long, opened from a screen at 5 days that shows its high and low Off, grid lines and no
+  // shading of its own; Long stores none of the three.
+  const own = { forecastAxisNumbers: 'off', gridLines: true, dayNightShading: false };
+  const S = Object.assign({}, TWO, { graphStylePick: '2', [GSP.AT]: '120', [GSP.LOOK]: own });
+  GSP.onRender({ S, env: EMERY, dialog: SHEETS[0], dialogs: SHEETS });
+  assert.deepEqual([S.thirdLine, S.forecastHours, S.forecastAxisNumbers, S.gridLines, S.dayNightShading],
+    ['cloud', '120', 'off', true, false], 'Long as the screen shows it');
+  assert.equal('gridValues' in S, false, 'a value the screen has none of reads the graph\'s');
+  // An edit lands in Long; the screen's display is never stored in it, nor in the first graph.
+  S.thirdLine = 'wind';
+  const N = GSP.normalize(S);
+  const long = GS.parse(N).styles[1];
+  assert.equal(long.thirdLine, 'wind');
+  assert.equal(long.forecastHours, '48');
+  GD.KEYS.forEach((key) => {
+    assert.equal(key in long, false, 'Long stores no ' + key);
+    assert.equal(key in N, false, 'the first graph stores no ' + key);
+  });
+  // The sheet alone, the graph's dialog closed under it: the first graph as stored.
+  GSP.onRender({ S, env: EMERY, dialog: SHEETS[0], dialogs: SHEETS.slice(0, 1) });
+  assert.deepEqual([S.thirdLine, S.forecastHours, S[GSP.SWAP]], ['off', '24', undefined]);
+  GD.KEYS.forEach((key) => assert.equal(key in S, false, key));
+  assert.equal(GS.parse(S).styles[1].thirdLine, 'wind', 'the edit kept');
+  // The first graph swaps no values, and lays the display over all the same.
+  const F = Object.assign({}, TWO, { graphStylePick: '1', forecastAxisNumbers: 'axis',
+    [GSP.LOOK]: { forecastAxisNumbers: 'graph', gridValues: 'left' } });
+  GSP.onRender({ S: F, env: EMERY, dialog: SHEETS[0], dialogs: SHEETS });
+  assert.deepEqual([F.forecastAxisNumbers, F.gridValues, GSP.editing(F)], ['graph', 'left', 0]);
+  const NF = GSP.normalize(F);
+  assert.deepEqual([NF.forecastAxisNumbers, 'gridValues' in NF], ['axis', false], 'as stored, for Save');
+  // Another display (another screen's sheet): laid over anew.
+  F[GSP.LOOK] = { forecastAxisNumbers: 'off' };
+  GSP.onRender({ S: F, env: EMERY, dialog: SHEETS[0], dialogs: SHEETS });
+  assert.deepEqual([F.forecastAxisNumbers, 'gridValues' in F], ['off', false]);
+  GSP.onRender({ S: F, env: EMERY, dialog: null, dialogs: [] });
+  assert.deepEqual([F.forecastAxisNumbers, 'gridValues' in F, F[GSP.SWAP]], ['axis', false, undefined], 'closed: as stored');
+  // From the Graphs tab (openGraph writes none): the graph's own.
+  const G = Object.assign({}, TWO, { graphStylePick: '2', forecastAxisNumbers: 'axis', [GSP.LOOK]: null });
+  GSP.onRender({ S: G, env: EMERY, dialog: 'graph', dialogs: ['graph'] });
+  assert.deepEqual([G.thirdLine, G.forecastAxisNumbers], ['cloud', 'axis']);
+  // A watch without styles: nothing moves.
+  const B = Object.assign({}, TWO, { graphStylePick: '1', [GSP.LOOK]: own });
+  GSP.onRender({ S: B, env: BASALT, dialog: 'graph', dialogs: ['graph'] });
+  assert.equal('forecastAxisNumbers' in B, false);
+  assert.equal(B[GSP.SWAP], undefined);
+});
+
+test('THE DISPLAY: each screen\'s picture and its graph\'s line read the screen\'s own display; a screen without its own '
+  + 'its graph\'s (docs/adr/0017)', () => {
+  const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
+  // Long on three screens at the long span; Long stores On graph.
+  const S = layout(['2', '2', '2'], { provider: 'dwd', forecastHours: '24',
+    graphStyles: stylesItem({ forecastHours: '48', forecastAxisNumbers: 'graph' }) });
+  const line = (St) => row(St, EMERY, 1).where;
+  assert.equal(line(S), '66 h · Default, Flick 1, Flick 2');
+  // Flick 1's own On axis gives the axis strip room: its long span shows fewer hours, a group of its own.
+  const axis = Object.assign({}, S, { viewHighLow1: 'axis' });
+  assert.equal(line(axis), '66 h · Default, Flick 2; 60 h · Flick 1');
+  assert.equal(line(Object.assign({}, axis, { viewGridLines2: true, viewShading0: false })), '66 h · Default, Flick 2; 60 h · Flick 1',
+    'the grid lines and the shading change no hours');
+  // The pictures: each screen's graph with its own values over Long's.
+  const cycle = VC.screensCycle(axis, EMERY);
+  assert.equal(GSP.screenSettings(axis, EMERY, cycle[1]).forecastAxisNumbers, 'axis');
+  assert.equal(GSP.screenSettings(axis, EMERY, cycle[0]).forecastAxisNumbers, 'graph', 'Long\'s, without one of its own');
+  assert.deepEqual(GSP.screenSettings(axis, EMERY, cycle[0]), GSP.screenSettings(axis, EMERY, cycle[2]));
+  // blockDisplay: what a screen's forecast graph shows, all four as the watch reads them.
+  const M = require('../../../src/pkjs/layout/domain/screens.js');
+  const fc = (St, i) => M.screensOf(St, EMERY)[i].filter((x) => x.k === 'fc')[0];
+  assert.deepEqual(GSP.blockDisplay(axis, fc(axis, 1)),
+    { forecastAxisNumbers: 'axis', gridLines: false, gridValues: 'auto', dayNightShading: true });
+  assert.deepEqual(GSP.blockDisplay(axis, fc(axis, 0)),
+    { forecastAxisNumbers: 'graph', gridLines: false, gridValues: 'auto', dayNightShading: true });
+  // Every other watch: the one graph as stored, no screen's own.
+  const B = layout(['1'], { forecastAxisNumbers: 'graph', viewHighLow0: 'off' });
+  assert.equal(GSP.screenSettings(B, BASALT, VC.screensCycle(B, BASALT)[0]).forecastAxisNumbers, 'graph');
+});
+
+test('the page: Show on keeps the display a screen showed, as its own (docs/adr/0017)', () => {
+  // Long on no screen; the Default screen shows graph 1's On axis and grid lines (its graph's), Flick 1
+  // its own Off.
+  const S = layout(['1', '1'], { provider: 'dwd', forecastHours: '24', forecastAxisNumbers: 'axis', gridLines: true,
+    viewHighLow1: 'off', graphStyles: stylesItem({ forecastHours: '48', forecastAxisNumbers: 'graph' }) });
+  const p = bootGeneratedPage(S, 'emery');
+  p.clickTab('graphs');
+  p.tapAction('openGraph', 2);
+  p.tapAction('graphOnScreen', 0, 'modal');
+  p.tapAction('graphOnScreen', 1, 'modal');
+  p.doneDialog();
+  assert.deepEqual([p.S.viewStyle0, p.S.viewStyle1], ['2', '2']);
+  assert.deepEqual(GD.ofScreen(p.S, 0), { forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'auto', dayNightShading: true },
+    'what the Default screen showed, its own now');
+  assert.deepEqual(GD.ofScreen(p.S, 1), { forecastAxisNumbers: 'off', gridLines: true, gridValues: 'auto', dayNightShading: true });
+  assert.equal(GS.settingsFor(GSP.normalize(p.S), 1).forecastAxisNumbers, 'graph', 'Long keeps its own');
 });
 
 // Two graphs on two screens with five metrics between them: Graph 1 the rain chance, UV and
@@ -482,24 +581,27 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   assert.ok(dlg.indexOf('<span class="dlg-kick">Your graphs</span>') !== -1, 'the list it came from, over the title');
   assert.ok(dlg.indexOf('id="esheet-ttl-graph">Long</span>') !== -1, 'the graph\'s name as the title');
   assert.ok(dlg.indexOf('<div class="pin dlg-pin">') !== -1, 'its preview pinned at the top');
-  assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Axis values', 'Shading and colors', 'Show on'],
-    'no Other card: the Forecast length is each screen\'s');
+  assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Show on'],
+    'no Other card, no Axis values and no Shading and colors: the length and the display are each screen\'s');
   assert.equal(dlg.indexOf('data-k="forecastHours"'), -1, 'no Forecast length row');
-  assert.ok(dlg.indexOf('data-edit-sheet="graphColors"') !== -1, 'Graph colors, in Shading and colors');
+  ['forecastAxisNumbers', 'gridLines', 'gridValues', 'dayNightShading', 'forecastAxisScale', 'largeGraphFont'].forEach((key) =>
+    assert.equal(dlg.indexOf('data-k="' + key + '"'), -1, 'no ' + key + ' row: the screen\'s (docs/adr/0017)'));
+  assert.ok(cardsOf(dlg).some((c) => c[0] === '' && c[1].indexOf('data-edit-sheet="graphColors"') !== -1),
+    'Graph colors, a card of its own');
   assert.ok(dlg.endsWith('</div></div></div></div><button type="button" class="ui-del" data-action="deleteGraphStyle">Delete Long'
     + '</button></div>'), 'Delete under the last card, by the graph\'s name');
   assert.equal(revert.hidden, true, 'opening a graph is no change');
   const listBefore = rows(p.scroll.innerHTML), picBefore = pic();
   assert.equal(listBefore.length, 2);
-  p.tapSegment('forecastAxisNumbers', 'off', 'modal');
-  assert.equal(p.S.forecastAxisNumbers, 'off');
+  p.tapSegment('barSource', 'off', 'modal');
+  assert.equal(p.S.barSource, 'off');
   assert.equal(revert.hidden, false, 'an edit is');
   assert.equal(pic(), picBefore,
     'the list the dialog covers is not drawn again (no picture redrawn per tap); Done draws it afresh');
   p.asked.length = 0;
   p.doneDialog();
   assert.equal(p.modal.innerHTML, '', 'Done closes it');
-  assert.deepEqual([p.S.forecastAxisNumbers, p.S.thirdLine, p.S.forecastHours], ['graph', 'off', '24'],
+  assert.deepEqual([p.S.barSource, p.S.thirdLine, p.S.forecastHours], ['rain', 'off', '24'],
     'and the flat keys hold the first graph again');
   assert.equal(p.S[GSP.SWAP], undefined);
   assert.notEqual(pic(), picBefore, 'the row draws its graph anew');
@@ -508,15 +610,15 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   assert.ok(p.scroll.innerHTML.indexOf('data-action="openGraph" data-action-arg="2"') !== -1);
   // × puts back what the dialog changed.
   p.tapAction('openGraph', 2);
-  assert.equal(p.S.forecastAxisNumbers, 'off', 'Long with its edit, in the flat keys while its dialog is open');
-  p.tapSegment('forecastAxisNumbers', 'graph', 'modal');
+  assert.equal(p.S.barSource, 'off', 'Long with its edit, in the flat keys while its dialog is open');
+  p.tapSegment('barSource', 'rain', 'modal');
   p.cancelDialog();
-  assert.equal(p.S.forecastAxisNumbers, 'graph', 'the first graph\'s');
-  assert.equal(GS.parse(p.S).styles[1].forecastAxisNumbers, 'off', 'Long keeps the edit Done stored');
+  assert.equal(p.S.barSource, 'rain', 'the first graph\'s');
+  assert.equal(GS.parse(p.S).styles[1].barSource, 'off', 'Long keeps the edit Done stored');
   const blob = await p.save();
   assert.equal(blob.forecastHours, '24', 'the first graph stored in the flat keys');
   const two = GS.parse(blob).styles[1];
-  assert.equal(two.forecastAxisNumbers, 'off', 'Long\'s edit in graphStyles');
+  assert.equal(two.barSource, 'off', 'Long\'s edit in graphStyles');
   assert.equal(two.forecastHours, '48', 'and the length it stores, never the one its dialog drew');
   assert.equal(two.thirdLine, 'cloud');
   assert.equal(blob.graphStylePick, undefined, 'the pick is the page\'s own');
@@ -536,64 +638,6 @@ function cardsOf(html) {
   });
 }
 
-test('the page: a graph\'s Axis values card, Grid lines, Grid line values and High and low (Pebble Time 2)', () => {
-  const p = bootGeneratedPage(Object.assign({}, TWO, { forecastAxisNumbers: 'graph' }), 'emery');
-  p.clickTab('graphs');
-  p.tapAction('openGraph', 1);
-  const card = (title) => (cardsOf(p.modal.innerHTML).find((c) => c[0] === title) || [])[1] || '';
-  const axis = () => card('Axis values');
-  assert.ok(axis().indexOf('Grid lines') !== -1 && axis().indexOf('Grid line values') !== -1
-    && axis().indexOf('High and low') !== -1, 'the three rows in one card');
-  assert.equal(p.modal.innerHTML.indexOf('Left axis values'), -1, 'renamed High and low');
-  assert.ok(axis().indexOf('Draws a dotted line every 5°, and a dashed one at 0° and every 20°.') !== -1, 'in °C');
-  // Grid lines off: the values' row muted, its hint how to show values; Auto shows Right beside
-  // High and low On graph.
-  assert.equal(p.S.gridLines, false);
-  assert.equal(p.S.gridValues, 'auto');
-  assert.ok(axis().indexOf('To show values here, turn on Grid lines.') !== -1);
-  assert.match(axis(), /<div class="row[^"]*\bdis\b[^"]*"[^>]*>(?:(?!<div class="row).)*Grid line values/s, 'muted');
-  const shown = () => (/<button class="on" data-k="gridValues" data-v="(\w+)"/.exec(axis()) || [])[1];
-  assert.equal(shown(), 'right', 'Auto shows Right selected');
-  assert.ok(axis().indexOf('Shows the temperature\'s high and low on the graph, without an axis.') !== -1);
-  p.clickModalToggle('gridLines');
-  assert.equal(p.S.gridLines, true);
-  assert.ok(axis().indexOf('Where the lines\' values stand. Off draws the lines alone.') !== -1);
-  assert.equal(p.S.gridValues, 'auto', 'turning the lines on picks no side');
-  // High and low On axis: Auto follows to Left.
-  p.tapSegment('forecastAxisNumbers', 'axis', 'modal');
-  assert.equal(shown(), 'left');
-  assert.ok(axis().indexOf('Shows the temperature\'s high and low on an axis at the graph\'s left.') !== -1);
-  // A tap on the side Auto shows stores it.
-  p.tapSegment('gridValues', 'left', 'modal');
-  assert.equal(p.S.gridValues, 'left');
-  p.tapSegment('forecastAxisNumbers', 'graph', 'modal');
-  assert.equal(shown(), 'left', 'a stored side stays put');
-  // Shading and colors: the switch and the Graph colors row; no Other card (it held the Forecast
-  // length alone, now each screen's: ADR 0016).
-  assert.ok(card('Shading and colors').indexOf('Day / night shading') !== -1);
-  assert.ok(card('Shading and colors').indexOf('data-edit-sheet="graphColors"') !== -1);
-  assert.equal(card('Other'), '');
-  // °F: the steps double.
-  const f = bootGeneratedPage(Object.assign({}, TWO, { temperatureUnits: 'f' }), 'emery');
-  f.clickTab('graphs');
-  f.tapAction('openGraph', 1);
-  assert.ok(f.modal.innerHTML.indexOf('Draws a dotted line every 10°, and a dashed one at 0° and every 40°.') !== -1);
-});
-
-test('the page: each graph its own grid lines, stored in its style', async () => {
-  const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
-  p.tapAction('openGraph', 2);
-  p.clickModalToggle('gridLines');
-  p.tapSegment('gridValues', 'both', 'modal');
-  p.doneDialog();
-  assert.equal(p.S.gridLines, false, 'the first graph\'s own, in the flat keys');
-  const blob = await p.save();
-  assert.equal(blob.gridLines, false);
-  const two = GS.parse(blob).styles[1];
-  assert.deepEqual([two.gridLines, two.gridValues], [true, 'both'], 'Long\'s, in graphStyles');
-});
-
 test('the page: the one graph\'s dialog on a watch without graphs of its own', () => {
   const b = bootGeneratedPage(TWO, 'basalt');
   b.clickTab('graphs');
@@ -608,7 +652,8 @@ test('the page: the one graph\'s dialog on a watch without graphs of its own', (
   assert.equal(other.indexOf('graphColors'), -1);
   assert.ok(cardsOf(dlg).some((c) => c[0] === '' && c[1].indexOf('data-edit-sheet="graphColors"') !== -1),
     'Graph colors, a card of its own');
-  ['gridLines', 'gridValues', 'Axis values', 'Grid line'].forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
+  ['data-k="gridLines"', 'data-k="gridValues"', 'data-k="forecastAxisNumbers"', 'data-k="largeGraphFont"', 'Axis values']
+    .forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
   ['data-dlg-rename', 'deleteGraphStyle', 'graphOnScreen'].forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
 });
 
@@ -616,7 +661,7 @@ test('the page: Revert puts every graph back, the pick too', () => {
   const p = bootGeneratedPage(TWO, 'emery');
   p.clickTab('graphs');
   p.tapAction('openGraph', 2);
-  p.tapSegment('forecastAxisNumbers', 'off', 'modal');
+  p.tapSegment('barSource', 'off', 'modal');
   p.doneDialog();
   assert.notEqual(p.S.graphStyles, TWO.graphStyles, 'premise: Long edited');
   p.window.document.getElementById('revert').dispatch('click', { target: {} });
@@ -949,6 +994,26 @@ test('the screen editor: with its forecast graph on, Switch graph offers the oth
   assert.equal(b.editor().querySelector('[data-se-body]').innerHTML.indexOf('data-se="switch"'), -1);
 });
 
+test('the screen editor: Switch graph keeps what the screen showed, as its own (docs/adr/0017)', () => {
+  // Flick 1 draws Long, which stores grid lines and High and low On axis; the screen has no display
+  // of its own. Short stores neither.
+  const S = layout(['1', '2'], { provider: 'dwd', forecastHours: '24',
+    graphStyles: stylesItem({ forecastHours: '24', gridLines: true, forecastAxisNumbers: 'axis' },
+      { forecastHours: '24' }, ['', 'Long', 'Short']) });
+  const p = bootGeneratedPage(S, 'emery');
+  p.tapAction('openScreen', 1);
+  assert.equal(GD.ofScreen(p.S, 1), null, 'premise: the screen has none of its own');
+  p.tapEditor({ se: 'switch', k: 'fc', g: 2 });
+  assert.equal(p.S.viewStyle1, '3');
+  assert.deepEqual(GD.ofScreen(p.S, 1),
+    { forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'auto', dayNightShading: true }, 'what Long showed');
+  assert.deepEqual([GS.parse(p.S).styles[2].gridLines, GS.parse(p.S).styles[2].forecastAxisNumbers], [undefined, undefined],
+    'Short stores what it stored');
+  // The screen's picture draws Short with Long's look.
+  const drawn = GSP.screenSettings(p.S, EMERY, require('../../../src/pkjs/layout/domain/view-cycle.js').screensCycle(p.S, EMERY)[1]);
+  assert.deepEqual([drawn.gridLines, drawn.forecastAxisNumbers], [true, 'axis']);
+});
+
 test('the screen editor: a graph that would make the screens show a sixth metric is a greyed-out Switch graph chip', () => {
   const M = require('../../../src/pkjs/layout/domain/screens.js');
   // Default draws Graph 1's four series; Flick 1 draws Sky (cloud: the fifth). Long would make
@@ -1146,21 +1211,32 @@ test('a screen picture draws its forecast graph with the screen\'s style', () =>
     PW.screenSvg(Object.assign({}, B[1], { graphStyle: undefined }), 0, S, BASALT, {}, 0, new Date(2026, 10, 8, 12, 0), 'x').svg);
 });
 
-test('a shared row says every graph shares it, while more than one graph exists', () => {
-  const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
-  p.tapAction('openGraph', 2);
-  p.openAllMore('modal');
-  const tail = 'Every graph shares this.';
-  assert.ok(p.modal.innerHTML.indexOf('Draw the graph axis labels in bigger type. ' + tail) !== -1, 'Larger graph fonts');
+test('a shared row says every graph shares it, while more than one graph exists; a screen\'s sheet says every screen does', () => {
+  // The rows of the keys every graph shares (graph-styles.js SHARED): the Wind and Pressure graph
+  // scales in a line's dialog and Larger graph fonts in the Watchface tab's Screens card say every
+  // graph shares them; the scale went to a screen's forecast graph sheet with High and low
+  // (docs/adr/0017), and says every screen does (screens-page.js 'screenGraphShared',
+  // test/page/layout/config-screens-page.test.js).
+  const schema = require('../../../src/pkjs/page/settings/schema.js');
+  const tails = {};
+  require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(schema, (it) => {
+    if (GS.SHARED.indexOf(it.messageKey) !== -1) { (tails[it.messageKey] = tails[it.messageKey] || new Set()).add(it.hintTailFrom.resolver); }
+  });
+  assert.deepEqual(Object.keys(tails).sort(), GS.SHARED.slice().sort(), 'every shared key has a row');
+  assert.deepEqual(Object.keys(tails).sort().map((k) => [k, [...tails[k]]]), [['forecastAxisScale', ['screenGraphShared']],
+    ['largeGraphFont', ['graphStyleShared']], ['pressureScale', ['graphStyleShared']], ['windScale', ['graphStyleShared']]]);
+  assert.equal(GSP.sharedHint(TWO, EMERY), 'Every graph shares this.');
   assert.equal(GSP.sharedHint(layout(['1']), EMERY), '', 'one style: no tail');
   assert.equal(GSP.sharedHint(TWO, BASALT), '', 'a watch without styles: none');
-  const one = bootGeneratedPage(layout(['1'], { provider: 'dwd' }), 'emery');
-  one.clickTab('graphs');
-  one.tapAction('openGraph', 1);
-  one.openAllMore('modal');
-  assert.ok(one.modal.innerHTML.indexOf('Draw the graph axis labels in bigger type.') !== -1);
-  assert.equal(one.modal.innerHTML.indexOf(tail), -1);
+  // On the page: Long's wind line shows the Wind graph scale, with the tail.
+  const p = bootGeneratedPage(Object.assign({}, TWO, { graphStyles: stylesItem({ forecastHours: '48', thirdLine: 'wind' }) }),
+    'emery');
+  p.clickTab('graphs');
+  p.tapAction('openGraph', 2);
+  p.openNestedSheet('lineSecond');
+  p.openAllMore('modal');
+  assert.match(p.modal.innerHTML, /data-k="windScale"/);
+  assert.ok(p.modal.innerHTML.indexOf('Every graph shares this.') !== -1, 'the Wind graph scale says so');
 });
 
 test('the card\'s lead: with one graph what New graph is for; with more the rows speak for themselves', () => {

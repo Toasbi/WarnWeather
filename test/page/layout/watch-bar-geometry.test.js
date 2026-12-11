@@ -119,7 +119,7 @@ test('the bar pictures print the short form where the watch\'s narrower Watch ba
   const env = plat.computeEnv({ platform: 'emery' });
   const S = { statusTopLeft: 'aqi', statusTopMid: 'condition', statusTopRight: 'city', conditionSlotLook: 'both' };
   const bars = sb.barSlots(S, env, 'top', false, new Date(2026, 10, 6));
-  assert.deepEqual(pw.barLabels(S, env, 'top', null, bars), { left: '42', mid: 'PCLDY', right: 'Berlin' });
+  assert.deepEqual(pw.barLabels(S, env, 'top', null, bars), { left: '42', mid: 'P.cldy', right: 'Berlin' });
 });
 
 // Today's high and low too wide for the room the bar leaves it shows its high alone, as the watch
@@ -140,15 +140,15 @@ test('the bar pictures print Today\'s high and low\'s high alone where the watch
   // values below).
   const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'condition', conditionSlotLook: 'both',
     highLowSlotIcon: 'temperature', statusBoldAll: false };
-  assert.deepEqual(labels(S), { left: 'Berlin', mid: HI + '21', right: 'PCLDY' },
+  assert.deepEqual(labels(S), { left: 'Berlin', mid: HI + '21', right: 'P.cldy' },
     'between the city and the condition: the high alone, the condition its short form');
   // The picture's Watch bar: its texts on the strip's line, the calendar's below it.
   const strip = [...picture('emery', S).matchAll(/<text x="\d+" y="17"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
-  assert.deepEqual(strip, ['Berlin', '21', 'PCLDY'], 'the picture draws the high alone, never its low or its separator');
+  assert.deepEqual(strip, ['Berlin', '21', 'P.cldy'], 'the picture draws the high alone, never its low or its separator');
   // Its unit and spaces as the pair has them: its room holds neither of its steps (70 px of text
   // at the most), so its high alone.
   const unit = Object.assign({}, S, { statusTopLeft: 'aqi', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true });
-  assert.deepEqual(labels(unit), { left: '42', mid: HI + '21°', right: 'PCLDY' });
+  assert.deepEqual(labels(unit), { left: '42', mid: HI + '21°', right: 'P.cldy' });
   // With no icon, the default, the thermometer's room holds the pair without its spaces and the
   // low's unit.
   assert.equal(labels(Object.assign({}, unit, { highLowSlotIcon: '' })).mid, HI + '21°|' + LO + '11');
@@ -243,7 +243,7 @@ test('with Bold values on, the bar pictures measure and draw each value in bold,
     return pw.barLabels(st, env, 'top', null, sb.barSlots(st, env, 'top', false, day));
   };
   assert.deepEqual(labels('emery', S), { left: '', mid: 'Berlin', right: 'Partly cloudy' });
-  assert.deepEqual(labels('emery', bold), { left: '', mid: 'Berlin', right: 'PCLDY' },
+  assert.deepEqual(labels('emery', bold), { left: '', mid: 'Berlin', right: 'P.cldy' },
     'bold, the condition\'s name no longer fits: its short form');
   const slots = (platform, over) => sb.barSlots(Object.assign(eng.hydrate(schema, {}), over),
     plat.computeEnv({ platform: platform }), 'top', false, day).map((c) => c.bold);
@@ -254,7 +254,7 @@ test('with Bold values on, the bar pictures measure and draw each value in bold,
   const strip = (over) => [...picture('emery', over).matchAll(/<text x="\d+" y="17"[^>]*font-weight="(\d+)"[^>]*>([^<]*)<\/text>/g)]
     .map((m) => [m[2], Number(m[1])]);
   const weight = (face) => WF.fonts[face].weight;
-  assert.deepEqual(strip(bold), [['Berlin', weight('GOTHIC_24_BOLD')], ['PCLDY', weight('GOTHIC_24_BOLD')]]);
+  assert.deepEqual(strip(bold), [['Berlin', weight('GOTHIC_24_BOLD')], ['P.cldy', weight('GOTHIC_24_BOLD')]]);
   assert.deepEqual(strip(S), [['Berlin', weight('GOTHIC_24')], ['Partly cloudy', weight('GOTHIC_24')]]);
 });
 

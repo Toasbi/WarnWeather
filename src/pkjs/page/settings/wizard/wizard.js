@@ -36,6 +36,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var VC = node ? require('../../../layout/domain/view-cycle.js') : VIEW_CYCLE;
     // Your graphs (Pebble Time 2): the forecast step sets the one its picture draws.
     var GS = node ? require('../../../forecast-graphs/domain/graph-styles.js') : window.GraphStyles;
+    // A screen's graph display (Pebble Time 2, docs/adr/0017): a look's High and low, shading and
+    // grid lines go onto the forecast step's screen, as its length does.
+    var GD = node ? require('../../../forecast-graphs/domain/graph-display.js') : window.GraphDisplay;
     var FINISH = node ? require('./wizard-finish.js') : window.WizardFinish;
     var UPSELL = node ? require('./wizard-upsell.js') : window.WizardUpsell;
     // The page's history entries, one per layer open: the phone's Back steps back through setup.
@@ -313,26 +316,77 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function spanShown() { return Boolean(run.env.forecastSpan) && forecastScreen().i >= 0; }
     /**
+     * The forecast step's screen's own graph display (Pebble Time 2, docs/adr/0017: graph-display.js
+     * ofBlock): null on every other watch, and while the screen has none of its own.
+     * @returns {?Object} graph key -> value
+     */
+    function lookDisplay() {
+        var at = forecastScreen(), screen = at.i >= 0 ? at.list[at.i] : null;
+        return run.env.graphStyles && screen ? GD.ofBlock(screen[M.idxOf(screen, 'fc')]) : null;
+    }
+    /**
      * The settings as the forecast step's graph draws them: its own (graph-styles.js settingsFor)
-     * at its screen's length (lookLength).
+     * at its screen's length (lookLength), the screen's own display over them (lookDisplay).
      * @returns {Object}
      */
-    function lookSettings() { return GS.atLength(GS.settingsFor(run.ctx.S, lookStyle()), lookLength()); }
+    function lookSettings() {
+        return GD.over(GS.atLength(GS.settingsFor(run.ctx.S, lookStyle()), lookLength()), lookDisplay());
+    }
     /**
      * Write values of the forecast step's graph the way the settings page does: the first
      * graph's through its own keys, as its controls write them (their hooks run), another
-     * graph's into its record, as the Graphs tab stores it.
+     * graph's into its record, as the Graphs tab stores it; on the Pebble Time 2 their display
+     * onto the step's screen too (writeDisplay). "Your own" shows the display as the step's screen
+     * did (lookSettings), which may be the screen's own (docs/adr/0017), so it puts back each as it
+     * was when setup opened: the graph's display as the graph stored it, and the screen's own.
      * @param {Object<string, *>} values Graph setting -> value.
      * @returns {void}
      */
     function writeGraph(values) {
-        var S = run.ctx.S, k = lookStyle();
-        if (!k) {
-            Object.keys(values).forEach(function (key) { run.ctx.setValue(key, values[key]); });
-        } else {
-            run.ctx.setValue('graphStyles', GS.withStyle(S, k, Object.assign(GS.valuesOf(S, k), values)));
+        var S = run.ctx.S, k = lookStyle(), own = Boolean(run.own) && values === run.own.values;
+        var graph = values;
+        if (own) {
+            graph = Object.assign({}, values);
+            Object.keys(run.own.graph || {}).forEach(function (key) {
+                if (Object.prototype.hasOwnProperty.call(graph, key)) { graph[key] = run.own.graph[key]; }
+            });
         }
+        if (!k) {
+            Object.keys(graph).forEach(function (key) { run.ctx.setValue(key, graph[key]); });
+        } else {
+            run.ctx.setValue('graphStyles', GS.withStyle(S, k, Object.assign(GS.valuesOf(S, k), graph)));
+        }
+        if (own) { putDisplay(run.own.display); } else { writeDisplay(values); }
         followSecond();
+    }
+    /**
+     * Write the display among a look's values (its High and low, its shading, the Days look's grid
+     * lines: graph-display.js ofValues) onto the forecast step's screen, its own from then on, as
+     * the screen editor's forecast graph sheet stores them (docs/adr/0017), beside the screen's
+     * other own values. Only on the Pebble Time 2, whose screens each have a display of their own.
+     * @param {Object<string, *>} values Graph setting -> value.
+     * @returns {void}
+     */
+    function writeDisplay(values) {
+        var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null, own = GD.ofValues(values);
+        if (!run.env.graphStyles || !list || !own) { return; }
+        putDisplay(Object.assign({}, GD.ofBlock(list[M.idxOf(list, 'fc')]), own));
+    }
+    /**
+     * Make these values the forecast step's screen's own display, exactly (graph-display.js
+     * onBlock: null for none of its own), on the Pebble Time 2; nothing is written while it holds
+     * them already.
+     * @param {?Object} display Graph key -> value, or null.
+     * @returns {void}
+     */
+    function putDisplay(display) {
+        var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null;
+        if (!run.env.graphStyles || !list) { return; }
+        var j = M.idxOf(list, 'fc');
+        if (JSON.stringify(GD.ofValues(display)) === JSON.stringify(GD.ofBlock(list[j]))) { return; }
+        var copy = M.copy(list);
+        GD.onBlock(copy[j], display);
+        SP.writeScreen(run.ctx.S, at.i, copy, run.env);
     }
     /**
      * Write the Forecast length picked onto the forecast step's screen, its own from then on, as
@@ -351,8 +405,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         followSecond();
     }
     /**
-     * A screen with the forecast graph another one draws: its graph and its own Forecast length
-     * kept (the forecast block's style and len), the rows the new ones.
+     * A screen with the forecast graph another one draws: its graph, its own Forecast length and
+     * its graph display kept (the forecast block's style, len and display: graph-display.js
+     * ofBlock, docs/adr/0017), the rows the new ones.
      * @param {Array<Object>} next The new rows; changed in place.
      * @param {?Array<Object>} list The screen as it is.
      * @returns {Array<Object>} next
@@ -362,6 +417,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (fc && at >= 0) {
             if (fc.style) { next[at].style = fc.style; }
             if (fc.len) { next[at].len = fc.len; }
+            GD.onBlock(next[at], GD.ofBlock(fc));
         }
         return next;
     }
@@ -397,7 +453,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * The second forecast screen as it goes in now (wizard-screens.js listOf): the forecast step's
-     * graph (lookStyle) at the other length (secondLength), beside an hourly Default the 5-day
+     * graph (lookStyle) with its display (lookDisplay, docs/adr/0017) at the other length
+     * (secondLength), beside an hourly Default the 5-day
      * graph with Daily summary over it, beside a 3- or 5-day one 24 hours on the Default's
      * calendar.
      * @param {Array<Array<Object>>} list The watch's screens.
@@ -408,11 +465,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var fc = next[M.idxOf(next, 'fc')];
         fc.style = GS.codeOf(lookStyle());
         fc.len = len;
+        GD.onBlock(fc, lookDisplay());
         return next;
     }
     /**
      * The second forecast screen (added in this run) as the forecast step's (secondScreen): the
-     * same graph, at the other length, the screen named for it. The two draw one graph, so a look,
+     * same graph with the same display, at the other length, the screen named for it. The two draw one graph, so a look,
      * a theme or a colour picked shows on both; a length picked for the Default turns the second to
      * the other one, and a calendar picked for it moves the second's along.
      * @returns {void}
@@ -709,8 +767,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * its three-screen cycle starts with, compiled back to the per-view keys of slot 0
      * (view-cycle.js specToKeys), as a screen edit (screens-page.js editScreens); Daily summary's
      * (a 3- or 5-day graph's: DAYS_LAYOUT_OPTS) Add a screen's screen of it (screen-presets.js
-     * dailyListOf), its graph's days; either way its Forecast length kept (the forecast step's: a
-     * preset's view has none). aplite keeps the preset.
+     * dailyListOf), its graph's days; either way its Forecast length and graph display kept (the
+     * forecast step's: a preset's view has none; docs/adr/0016, 0017). aplite keeps the preset.
      * @param {string} layout 'fullCal' | 'compactCal' | 'noCal' | 'daily' | 'dailyTop'.
      * @returns {void}
      */
@@ -723,9 +781,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 screens()[0]), run.env);
         } else {
             var keys = VC.specToKeys([VC.buildViewCycle(layout, 'off', 'off', S.swapClockStatus !== false)[0]]);
+            var kept = ['viewCount', VC.GRAPH_LENGTH_KEY + '0'].concat(GD.viewKeys(0));
             SP.editScreens(S, run.env, function () {
                 Object.keys(keys).forEach(function (k) {
-                    if (k !== 'viewCount' && k !== VC.GRAPH_LENGTH_KEY + '0') { S[k] = keys[k]; }
+                    if (kept.indexOf(k) === -1) { S[k] = keys[k]; }
                 });
                 return true;
             });
@@ -1377,8 +1436,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                     // "Your own".
                     pickLook(FORECAST.FIRST_RUN);
                 } else {
-                    // A graph set up in Settings, none of the looks: kept as "Your own", first.
+                    // A graph set up in Settings, none of the looks: kept as "Your own", first, as the
+                    // step's screen shows it; and what it puts back (writeGraph): the graph's display
+                    // as the graph stores it, and the screen's own (docs/adr/0017).
                     run.own = FORECAST.state(lookSettings(), run.env);
+                    run.own.graph = GD.ofValues(GS.atLength(GS.settingsFor(run.ctx.S, lookStyle()), lookLength()));
+                    run.own.display = lookDisplay();
                     refreshLooks();
                 }
             }

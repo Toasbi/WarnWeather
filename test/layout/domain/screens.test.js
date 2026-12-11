@@ -216,7 +216,8 @@ test('compileKeys: the per-view keys, the bars in list order, the first order th
   assert.deepEqual(k, {
     viewTop0: 'cal', viewTopSize0: '2', viewBody0: 'forecast', viewBodySize0: 'fill',
     viewUpper0: 'weather', viewLower0: 'off', viewStripOff0: false, viewOrder0: 'TCAB',
-    viewStyle0: '1', viewLength0: '', viewDaily0: 'none'
+    viewStyle0: '1', viewLength0: '', viewHighLow0: '', viewGridLines0: '', viewGridValues0: '', viewShading0: '',
+    viewDaily0: 'none'
   }, 'the Default keeps its clock: no viewClockOff0');
   const flick = M.compileKeys([b('healthbar'), b('fc', { size: '3' }), b('fcbar'), b('radar', { size: 'fill' })], 2);
   assert.equal(flick.viewClockOff2, true);
@@ -246,6 +247,25 @@ test('the forecast graph\'s Forecast length compiles to viewLength and reads bac
   assert.deepEqual(M.screensOf(stale, EMERY)[1], HEALTH);
   // setOption sets it, as the screen editor's length picker does.
   assert.deepEqual(M.setOption(long, 3, 'len', '24')[3], b('fc', { size: 'fill', style: '2', len: '24' }));
+});
+
+test('the forecast graph\'s display compiles to its per-view keys and reads back on its block (docs/adr/0017)', () => {
+  const own = [b('strip'), b('clock'), b('fc', { size: 'fill', len: '24', forecastAxisNumbers: 'off', gridLines: true,
+    dayNightShading: false })];
+  const keys = M.compileKeys(own, 1);
+  assert.deepEqual([keys.viewHighLow1, keys.viewGridLines1, keys.viewGridValues1, keys.viewShading1], ['off', true, '', false],
+    'each value it has none of: \'\'');
+  const S = compileAll([DEFAULT, own]);
+  assert.deepEqual(M.screensOf(S, EMERY)[1], own, 'the block keeps its display');
+  assert.deepEqual(M.screensOf(S, EMERY)[0], DEFAULT, 'none of its own: none on the block');
+  // A value the setting does not take is none; a screen without a forecast graph has none.
+  assert.equal(M.compileKeys([b('strip'), b('clock'), b('fc', { size: 'fill', forecastAxisNumbers: 'beside' })], 0).viewHighLow0, '');
+  assert.equal(M.compileKeys(HEALTH, 1).viewHighLow1, '');
+  const stale = Object.assign(compileAll([DEFAULT, HEALTH]), { viewHighLow1: 'off', viewShading1: false });
+  assert.deepEqual(M.screensOf(stale, EMERY)[1], HEALTH);
+  // setOption sets a value, as the screen editor's forecast graph sheet does.
+  assert.deepEqual(M.setOption(own, 2, 'gridValues', 'right')[2],
+    b('fc', { size: 'fill', len: '24', forecastAxisNumbers: 'off', gridLines: true, dayNightShading: false, gridValues: 'right' }));
 });
 
 test('screensOf: a custom layout as its stored lists, a preset as its cycle', () => {

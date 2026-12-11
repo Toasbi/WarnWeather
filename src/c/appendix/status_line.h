@@ -20,11 +20,16 @@
 #define STATUS_LINE_MAX_BYTES 48
 #define STATUS_TEXT_EDGE_MAX 8
 #define STATUS_TEXT_MID_MAX 19
-// An edge slot's weather condition may take the middle slot's room, its name with the short
-// form after it, while the whole line still fits STATUS_LINE_MAX_BYTES (the phone checks:
-// status-line-catalog.js widenEdges), so a side slot shows the whole name beside an empty
-// or a short middle (status_row_layout.h status_row_swap_short_forms).
-#define STATUS_TEXT_EDGE_COND_MAX 19
+// A weather condition's text, in any slot: its name with the short form after it, 20 bytes at the
+// longest ("Partly cloudy" SEP "P.cldy", 13 + 1 + STATUS_TEXT_ALT_MAX), a byte more than the
+// middle slot's room. The middle carries it whole: its line still fits STATUS_LINE_MAX_BYTES
+// beside two edge slots. An edge slot carries it while the whole line still fits (the phone
+// checks: status-line-catalog.js widenEdges), so a side slot shows the whole name beside an
+// empty or a short middle (status_row_layout.h status_row_swap_short_forms).
+#define STATUS_TEXT_COND_MAX 20
+_Static_assert(3 * STATUS_SLOT_COUNT + 2 * STATUS_TEXT_EDGE_MAX + STATUS_TEXT_COND_MAX
+                   <= STATUS_LINE_MAX_BYTES,
+               "a condition's middle fits its line beside two full edges");
 
 typedef enum {
     STATUS_LINE_FORECAST = 0,
@@ -168,7 +173,7 @@ typedef enum {
     // whose icon is the condition's glyph, picked per bake.
     // COND_TEXT is its text-only look: no glyph may load, and like PRESSURE above the id
     // keeps it from arriving as TEXT + NONE. Its text may carry a short form after
-    // STATUS_TEXT_ALT_SEP ("Partly cloudy" SEP "PCLDY").
+    // STATUS_TEXT_ALT_SEP ("Partly cloudy" SEP "P.cldy").
     STATUS_ICON_COND_TEXT = 19,
     STATUS_ICON_COND_SUN = 20,
     STATUS_ICON_COND_MOON = 21,
@@ -328,14 +333,13 @@ static inline uint8_t status_icon_glyph(uint8_t icon) {
 // A SLOT_TEXT value may carry a short form after this byte: "full" SEP "short". The watch
 // draws the full form and swaps in the short one where the row would cut the full one
 // short, and offers it as the slot's short member where On demand needs the room
-// (status_short_text.h). The middle slot has the bytes for both, and an edge slot's weather
-// condition too where the line has the room (STATUS_TEXT_EDGE_COND_MAX); any other edge
-// slot carries one form. Never in a slot with a wind-direction sentinel
-// (status_row_direction.h).
+// (status_short_text.h). The middle slot's weather condition has the bytes for both, and an
+// edge slot's too where the line has the room (STATUS_TEXT_COND_MAX); any other edge slot
+// carries one form. Never in a slot with a wind-direction sentinel (status_row_direction.h).
 #define STATUS_TEXT_ALT_SEP 0x1F
-// Room for the longest short form, five capitals (condition.js: PCLDY, MCLDY): a longer
-// one is cut to this many bytes.
-#define STATUS_TEXT_ALT_MAX 5
+// Room for the longest short form, 6 bytes (condition.js: P.cldy, M.cldy, Frz rn): a longer
+// one is cut to the slot's room for it (status_row_slot.h STATUS_ROW_ALT_MAX).
+#define STATUS_TEXT_ALT_MAX 6
 
 // The full form's length in a SLOT_TEXT value of `len` bytes: the bytes before the
 // first STATUS_TEXT_ALT_SEP, or all of them. The short form, if any, is what follows

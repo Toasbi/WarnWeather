@@ -41,6 +41,10 @@ const PW = require('../../../src/pkjs/page/layout/preview-watch.js');
 const LEGEND = require('../../../src/pkjs/page/layout/screen-legend.js');
 const DSL = require('../../../src/pkjs/layout/domain/daily-summary-look.js');
 const b = (k, o) => Object.assign({ k }, o || {});
+const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+// A 5-day card's display on its screen (screen-presets.js writeDisplay): Grid lines on, their values
+// both sides, High and low off, the template's shading.
+const SHOWN_5 = { dayNightShading: true, [AXIS.KEYS.numbers]: 'off', [AXIS.KEYS.gridLines]: true, [AXIS.KEYS.gridValues]: 'both' };
 // An upgraded install's three screens (compactCal, health all, radar graph): Default, the
 // Health screen, the Rain radar screen.
 const THREE = { provider: 'dwd', radarMode: 'graph', healthMode: 'all' };
@@ -332,7 +336,7 @@ test('the Health row in the owner\'s order: on the compact calendar, on none, ab
     ['Compact calendar', 'Health', [b('strip'), b('cal', { rows: '2' }), b('clock'), b('healthbar'),
       b('health', { size: 'fill' })]],
     ['No calendar', 'Health', HEALTH],
-    ['Health graph above the clock', 'Health + forecast', atLen([b('health', { size: '3' }), b('clock'), b('fcbar'),
+    ['Health graph above the clock', 'Health + forecast', atLen([b('health', { size: '3' }), b('healthbar'), b('clock'), b('fcbar'),
       b('fc', { size: 'fill' })])],
     ['Health graph under the clock', 'Health + forecast', atLen([b('strip'), b('clock'), b('fcbar'), b('health', { size: '2' }),
       b('fc', { size: 'fill' })])]]);
@@ -341,7 +345,7 @@ test('the Health row in the owner\'s order: on the compact calendar, on none, ab
   const S = fresh(BASALT);
   assert.equal(SP.addChosen(S, BASALT, 'healthfc'), 1);
   assert.equal(S.viewStripOff1, true);
-  assert.deepEqual(M.screensOf(S, BASALT)[1].map((x) => x.k), ['health', 'clock', 'fcbar', 'fc']);
+  assert.deepEqual(M.screensOf(S, BASALT)[1].map((x) => x.k), ['health', 'healthbar', 'clock', 'fcbar', 'fc']);
   assert.equal(S.viewStripOff0, false, 'the Default keeps its');
   // A Health card picked keeps the Calendar choice, from its card's calendar.
   const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
@@ -368,8 +372,10 @@ test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its 
     b('health', { size: 'fill' })], 'Health + calendar as it was');
   // Two graphs: the upper one three rows high in the calendar's seat, whatever calendar is asked;
   // Health's without the Watch bar (the owner's, 11 Dec: "health graph above the clock WITHOUT watch
-  // bar and the forecast graph below the clock").
-  assert.deepEqual(P.screenOf(P.byId('healthfc'), CAL.full), [b('health', { size: '3' }), b('clock'), b('fcbar'),
+  // bar and the forecast graph below the clock"), its Health bar between it and the clock (the
+  // owner's, 11 Dec: "health graph above the clock should also show the health bar between health
+  // graph and clock").
+  assert.deepEqual(P.screenOf(P.byId('healthfc'), CAL.full), [b('health', { size: '3' }), b('healthbar'), b('clock'), b('fcbar'),
     b('fc', { size: 'fill' })]);
   assert.deepEqual(P.screenOf(P.byId('radarfc'), CAL.none), [b('strip'), b('radar', { size: '3' }), b('clock'), b('fcbar'),
     b('fc', { size: 'fill' })]);
@@ -542,11 +548,12 @@ test('the cards with a graph of their own: their rows, their template at their l
   const S = fresh(EMERY);
   const E = SP.addChoices(S, EMERY);
   const own = E.filter((c) => c.kind.look);
-  // [card, screen name, template, length, rain bars, their edge, Grid lines, Grid line values, High and low]
+  // [card, screen name, template, length, rain bars, their edge, Grid lines, Grid line values, High and
+  // low]: the display values the screen's own, on its forecast graph row (docs/adr/0017).
   const row = (c) => {
-    const v = c.graph.values;
-    return [c.id + ':' + c.cal, c.name, c.look, c.span, v.forecastHours, v.rainBarColor, v.rainBarFrom, v[AXIS.KEYS.gridLines],
-      v[AXIS.KEYS.gridValues], v[AXIS.KEYS.numbers]];
+    const v = c.graph.values, fc = c.list[M.idxOf(c.list, 'fc')];
+    return [c.id + ':' + c.cal, c.name, c.look, c.span, v.forecastHours, v.rainBarColor, v.rainBarFrom, fc[AXIS.KEYS.gridLines],
+      fc[AXIS.KEYS.gridValues], fc[AXIS.KEYS.numbers]];
   };
   assert.deepEqual(own.map(row), [
     // 24 hours: Clean, grid lines on, their values both sides, High and low off.
@@ -590,9 +597,10 @@ test('the cards with a graph of their own: their rows, their template at their l
   assert.deepEqual([rain.secondaryLine, rain.secondaryLineStyle, rain.thirdLine], ['precip_prob', 'stripeTop', 'off']);
   assert.deepEqual([stripes.secondaryLine, stripes.secondaryLineStyle, stripes.thirdLine], ['cloud', 'stripeTop', 'precip_prob']);
   assert.deepEqual([rain.fourthLine, rain.rainBarFrom], [stripes.fourthLine, stripes.rainBarFrom], 'its feels-like line and bars kept');
-  // The template's own values under the card's: Clean's at 3 days, but for what the card sets.
+  // The template's own values under the card's: Clean's at 3 days, but for the rain bars; the display
+  // values the graph's as Clean has them, the card's on the screen.
   const clean = GSP.templateGraph(S, EMERY, 'clean', '72').values;
-  const set = ['rainBarColor', AXIS.KEYS.gridLines, AXIS.KEYS.gridValues, AXIS.KEYS.numbers];
+  const set = ['rainBarColor'];
   Object.keys(clean).filter((k) => set.indexOf(k) === -1).forEach((k) => {
     assert.deepEqual(values('days3Under')[k], clean[k], k + ' as Clean\'s');
   });
@@ -608,11 +616,15 @@ test('the cards with a graph of their own: their rows, their template at their l
     ['days5OverStripesBottom', '5', false, true, true], ['days5OverRain', '5', false, true, true],
     ['days5OverNoWeekdays', '5', false, true, false], ['days5Top', '5', false, true, true]]);
   assert.equal(JSON.stringify(S), JSON.stringify(fresh(EMERY)), 'reading the cards changes nothing');
-  // The display values go through one place (screen-presets.js writeDisplay, where the screen\'s
-  // own will go): what it writes, and nothing else.
-  const v = {};
-  P.writeDisplay(v, b('fc', { size: 'fill' }), { gridLines: true, gridValues: 'left', highLow: 'graph' });
-  assert.deepEqual(v, { [AXIS.KEYS.gridLines]: true, [AXIS.KEYS.gridValues]: 'left', [AXIS.KEYS.numbers]: 'graph' });
+  // The display values go through one place (screen-presets.js writeDisplay), onto the screen's
+  // forecast graph row as its own (docs/adr/0017), the shading as the row or the graph has it; the
+  // graph's values as they were.
+  const v = { dayNightShading: false, [AXIS.KEYS.gridLines]: false };
+  const fc = b('fc', { size: 'fill' });
+  P.writeDisplay(v, fc, { gridLines: true, gridValues: 'left', highLow: 'graph' });
+  assert.deepEqual(v, { dayNightShading: false, [AXIS.KEYS.gridLines]: false }, 'the graph as it was');
+  assert.deepEqual(fc, b('fc', { size: 'fill', dayNightShading: false, [AXIS.KEYS.gridLines]: true,
+    [AXIS.KEYS.gridValues]: 'left', [AXIS.KEYS.numbers]: 'graph' }));
   // A card without a graph of its own leaves the graph it is given as it is.
   const kept = { rainBarColor: 'multicolor' };
   assert.deepEqual(P.cardGraph(P.byId('forecast'), kept, b('fc')), { rainBarColor: 'multicolor' });
@@ -622,13 +634,13 @@ test('adding a card with a graph of its own: its template graph stored with its 
   const S = fresh(EMERY);
   assert.equal(SP.addChosen(S, EMERY, 'days5Over', ''), 1);
   assert.deepEqual(M.screensOf(S, EMERY)[1], [b('strip'), b('clock'), b('daily', { days: '5', icons: true, wd: true, bold: false }),
-    b('fc', { size: 'fill', style: 't1', len: '120' }), b('fcbar')], 'Daily summary over the graph, the Forecast bar at the bottom');
+    b('fc', { size: 'fill', style: 't1', len: '120', ...SHOWN_5 }), b('fcbar')], 'Daily summary over the graph, the Forecast bar at the bottom');
   assert.equal(S.viewName1, '5-day forecast');
   assert.deepEqual([S.viewDailyDays1, S.viewDailyIcons1, S.viewDailyWeekdays1, S.viewDailyBold1], ['5', true, true, false],
     'Daily summary\'s own values for the screen');
   const graph = GS.settingsFor(GSP.normalize(S), GS.MAX_STYLES);
-  assert.deepEqual([graph.forecastHours, graph.rainBarColor, graph[AXIS.KEYS.gridLines], graph[AXIS.KEYS.gridValues],
-    graph[AXIS.KEYS.numbers]], ['120', 'white', true, 'both', 'off']);
+  assert.deepEqual([graph.forecastHours, graph.rainBarColor], ['120', 'white']);
+  assert.deepEqual(GD.ofScreen(S, 1), SHOWN_5, 'the display the screen\'s own (docs/adr/0017)');
   assert.equal(GS.parse(S).looks[GS.MAX_STYLES], 'clean', 'Clean\'s graph, none of your six');
   assert.equal(GS.count(S), 1, 'your graphs as they were');
   // Another one, a graph of its own too: the two never share one.
@@ -1347,7 +1359,8 @@ function cardsShown(ed) {
   return ed.querySelector('[data-sa-cards]').style.display !== 'none';
 }
 
-const TEMPLATE_FINE = '<div class="sa-fine">A template’s graph becomes one of your graphs only when you edit it.</div>';
+const TEMPLATE_FINE = '<div class="sa-fine">A template’s graph becomes one of your graphs only when you edit its lines, rain bars, '
+  + 'or colors.</div>';
 
 test('+ Add screen opens Add a screen: Blank first, then the forecast screen on each calendar, then the other screens', () => {
   const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
@@ -1453,7 +1466,8 @@ test('+ Add screen opens Add a screen: Blank first, then the forecast screen on 
   assert.equal(page.S.viewStyle1, 't1', 'its template\'s graph');
   assert.equal(GS.settingsFor(GSP.normalize(page.S), GS.MAX_STYLES).forecastHours, '24');
   assert.deepEqual(M.screensOf(page.S, EMERY)[1], [b('strip'), b('cal', { rows: '2' }), b('clock'), b('fcbar'),
-    b('fc', { size: 'fill', style: 't1', len: '24' })], 'the compact calendar, at the length picked');
+    b('fc', { size: 'fill', style: 't1', len: '24', forecastAxisNumbers: 'graph', gridLines: false, gridValues: 'auto',
+      dayNightShading: true })], 'the compact calendar, at the length picked, Clean\'s display the screen\'s own (docs/adr/0017)');
   assert.ok(head.innerHTML.indexOf('id="seTitle">Clean</span><button type="button" class="ui-pen" data-se="rename" '
     + 'aria-label="Rename Clean">') !== -1, 'its editor, by its name, the pencil after it');
   assert.ok(head.innerHTML.indexOf('<button type="button" class="dlg-done" data-se="close">Done</button>') !== -1, 'Done');
@@ -1539,10 +1553,10 @@ test('a card with a graph of its own: no roll, no length, its template named; Ad
   assert.deepEqual(pickShown(ed), [true, false]);
   page.tapEditor({ se: 'addnow' });
   assert.deepEqual(M.screensOf(page.S, EMERY)[1], [b('strip'), b('cal', { rows: '3' }), b('clock'), b('fcbar'),
-    b('fc', { size: 'fill', style: 't1', len: '72' })]);
+    b('fc', { size: 'fill', style: 't1', len: '72', ...SHOWN_5, [AXIS.KEYS.numbers]: 'graph' })]);
   assert.equal(page.S.viewName1, '5-day forecast', 'its name kept');
   assert.deepEqual(GS.parse(page.S).looks.slice(GS.MAX_STYLES), ['clean', '', ''], 'Stripes\' graph gone, Clean\'s in its slot');
-  assert.equal(GS.settingsFor(GSP.normalize(page.S), GS.MAX_STYLES)[AXIS.KEYS.numbers], 'graph', 'the 3-day High and low');
+  assert.equal(GD.ofScreen(page.S, 1)[AXIS.KEYS.numbers], 'graph', 'the 3-day High and low, the screen\'s');
 });
 
 test('a Rain radar card says it hangs the radar\'s bars from the top on all your screens, while yours stand on the bottom', () => {
@@ -1832,7 +1846,8 @@ test('Outdoor at the length picked; the graph picked stays for the next layout; 
   assert.equal(page.editor(), null, 'Escape on the cards closes it');
 });
 
-test('a template screen in its editor: its graph by its template\'s name; its Edit makes it yours and opens it', () => {
+test('a template screen in its editor: its graph by its template\'s name; its Edit opens its sheet, whose Edit graph makes '
+  + 'it yours and opens it', () => {
   const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
   page.tapAction('addScreen');
   page.tapEditor({ se: 'pick', id: 'forecast', cal: '' });
@@ -1842,20 +1857,47 @@ test('a template screen in its editor: its graph by its template\'s name; its Ed
   const note = '<div class="se-sub se-off"><span>' + SP.TEMPLATE_NOTE + '</span></div>';
   assert.ok(body().indexOf('<span class="se-name">Outdoor</span>') !== -1, 'its graph by its template\'s name');
   assert.ok(body().indexOf(note) !== -1, 'what that means');
-  assert.match(body(), /<button type="button" class="thr-btn" data-se="adopt" data-j="\d+" aria-haspopup="dialog" aria-label="Edit Outdoor">/,
-    'the row\'s Edit makes it yours');
-  assert.equal(body().indexOf('data-se="editgraph"'), -1, 'not yet one of yours');
-  assert.equal(SP.TEMPLATE_NOTE, 'Not one of your graphs until you edit it.');
+  assert.equal(SP.TEMPLATE_NOTE, 'Not one of your graphs until you edit its lines, rain bars, or colors.');
+  assert.match(body(), /<button type="button" class="thr-btn" data-se="editgraph" data-j="(\d+)" aria-haspopup="dialog" aria-label="Edit Outdoor">/,
+    'its Edit, as on any forecast graph');
   assert.match(body(), /data-se="switch" data-k="fc" data-g="0"/, 'Switch graph offers your graph, though you have one');
-  // Its Edit: one of yours, named after its template, its dialog over the editor.
-  page.tapEditor({ se: 'adopt' });
+  const j = Number(/data-se="editgraph" data-j="(\d+)"/.exec(body())[1]);
+  // Its Edit: the screen's sheet, which sets the screen's display and leaves the template a template.
+  page.tapEditor({ se: 'editgraph', j: j });
+  assert.ok(page.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '">Forecast graph</span>') !== -1, 'its sheet');
+  assert.ok(page.modal.innerHTML.indexOf('Change the graph’s lines, rain bars, and colors. This makes it one of your graphs.') !== -1,
+    'Edit graph says what it does to a template');
+  page.clickModalToggle('screenGraphGridLines');
+  assert.equal(page.S.viewGridLines1, true, 'the screen\'s own');
+  assert.deepEqual([GS.count(page.S), page.S.viewStyle1], [1, 't1'], 'still a template');
+  // Its Edit graph: one of yours, named after its template, its dialog over the sheet.
+  page.tapAction('screenGraphEditGraph', undefined, 'modal');
   assert.equal(GS.count(page.S), 2);
   assert.equal(GS.name(page.S, 1), 'Outdoor');
   assert.equal(page.S.viewStyle1, '2', 'the screen draws it');
   assert.ok(page.modal.innerHTML.indexOf('id="esheet-ttl-graph">Outdoor</span>') !== -1, 'its dialog');
-  assert.ok(page.modal.innerHTML.indexOf('<span class="dlg-kick">Outdoor</span>') !== -1, 'opened from the screen');
+  assert.ok(page.modal.innerHTML.indexOf('<span class="dlg-kick">Forecast graph</span>') !== -1, 'opened from the sheet');
+  assert.equal(page.S.gridLines, true, 'drawn as the screen shows it');
+  assert.equal(page.S.viewGridLines1, true, 'the screen keeps its own');
   assert.ok(page.editor(), 'the editor under it');
+  page.backDialog();
+  page.doneDialog();
   assert.equal(body().indexOf(SP.TEMPLATE_NOTE), -1, 'one of yours now: no note');
+  assert.equal(GS.settingsFor(GSP.normalize(page.S), 1).gridLines, false, 'Outdoor stores its template\'s grid lines');
+  // With six graphs Edit graph can't make another, and says so.
+  const full = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  for (let n = 0; n < GS.MAX_STYLES - 1; n++) { full.S.graphStyles = GS.withStyle(full.S, n + 1, { thirdLine: 'uv' }); }
+  assert.equal(GS.freeSlot(full.S), -1, 'premise: six graphs');
+  full.tapAction('addScreen');
+  full.tapEditor({ se: 'pick', id: 'forecast', cal: '' });
+  full.tapEditor({ se: 'agraph', v: 'outdoor' });
+  full.tapEditor({ se: 'addnow' });
+  const fj = Number(/data-se="editgraph" data-j="(\d+)"/.exec(full.editor().querySelector('[data-se-body]').innerHTML)[1]);
+  full.tapEditor({ se: 'editgraph', j: fj });
+  assert.ok(full.modal.innerHTML.indexOf('You have 6 graphs already. Delete one on the Graphs tab to edit this one.') !== -1);
+  full.tapAction('screenGraphEditGraph', undefined, 'modal');
+  assert.ok(full.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '"') !== -1, 'no graph\'s dialog: the sheet stays');
+  assert.equal(GS.count(full.S), GS.MAX_STYLES);
   // A screen's Switch graph to your first graph lets its template graph go.
   const other = bootGeneratedPage({ provider: 'dwd' }, 'emery');
   other.tapAction('addScreen');
@@ -1961,7 +2003,8 @@ test('a screen of two graphs: no calendar, the health graph or the radar over th
   emery.tapEditor({ se: 'agraph', v: 'clean' });
   assert.deepEqual(legend(emery.editor()), ['Health graph', 'Temperature', 'Rain chance', 'Rain']);
   emery.tapEditor({ se: 'addnow' });
-  assert.deepEqual(M.screensOf(emery.S, EMERY)[1].map((x) => x.k), ['health', 'clock', 'fcbar', 'fc'], 'no Watch bar');
+  assert.deepEqual(M.screensOf(emery.S, EMERY)[1].map((x) => x.k), ['health', 'healthbar', 'clock', 'fcbar', 'fc'],
+    'no Watch bar, the Health bar under the health graph');
   assert.equal(emery.S.viewStyle1, 't1', 'Clean\'s graph under the health graph');
   assert.equal(emery.S.viewName1, 'Health + forecast');
 });

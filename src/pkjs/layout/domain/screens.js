@@ -7,9 +7,11 @@
 // ('fcbar', 'radarbar', 'healthbar', and on a Pebble Time 2 the bars New status bar makes, 'bar4',
 // 'bar5', 'bar6': view-cycle.js EXTRA_BARS) and the three graphs ('fc', 'radar', 'health', size
 // '2' | '3' | '4' | 'fill'; the forecast graph also names its graph style, style '2' | '3',
-// absent for the first: Pebble Time 2, graph-styles.js, and its Forecast length, len '12' | '24' |
+// absent for the first: Pebble Time 2, graph-styles.js, its Forecast length, len '12' | '24' |
 // '48' | '72' | '120', absent where the screen has none of its own and draws its graph's:
-// docs/adr/0016), and on a Pebble Time 2 Daily summary
+// docs/adr/0016, and its graph display, the graph's own keys forecastAxisNumbers, gridLines,
+// gridValues and dayNightShading, each absent where the screen has none of its own: view-cycle.js
+// GRAPH_DISPLAY, docs/adr/0017), and on a Pebble Time 2 Daily summary
 // ('daily', days '3' | '5', and its Weather icons, Weekdays and Bold values, icons, wd and bold,
 // booleans: layout/domain/daily-summary.js). Its rules:
 //   - The Watch bar is always first. The Default screen keeps its Clock (the page offers no ✕
@@ -424,7 +426,8 @@
    * filling other into 3 rows.
    * @param {Array<Object>} list A screen (not changed).
    * @param {number} j The row's index.
-   * @param {string} key 'rows' | 'size' | 'len' | 'days' | 'icons' | 'wd' | 'bold'
+   * @param {string} key 'rows' | 'size' | 'len' | 'days' | 'icons' | 'wd' | 'bold', or a key of the
+   *   forecast graph's display (view-cycle.js GRAPH_DISPLAY)
    * @param {(string|boolean)} value Its new value.
    * @returns {Array<Object>} the new screen
    */
@@ -458,8 +461,10 @@
    * bar is viewStripOff, no Clock viewClockOff (a flick only: the Default keeps its clock);
    * the last row, if a graph, the body; the calendar (its rows) or the upper graph the top;
    * the bars in list order the upper then the lower row; the order orderFor's; the forecast
-   * graph's style viewStyle ('1' without one) and its Forecast length viewLength ('' without one
-   * of its own, or without a forecast graph: view-cycle.js GRAPH_LENGTH_KEY); Daily summary's
+   * graph's style viewStyle ('1' without one), its Forecast length viewLength ('' without one
+   * of its own, or without a forecast graph: view-cycle.js GRAPH_LENGTH_KEY) and its graph display,
+   * viewHighLow, viewGridLines, viewGridValues and viewShading ('' for each value it has none of:
+   * view-cycle.js GRAPH_DISPLAY); Daily summary's
    * place viewDaily, how many rows
    * under the Watch bar stand above it ('none' without it), its days viewDailyDays, and its
    * Weather icons, Weekdays and Bold values, viewDailyIcons, viewDailyWeekdays and viewDailyBold,
@@ -477,6 +482,9 @@
     var fc = list[idxOf(list, 'fc')];
     keys['viewStyle' + i] = (fc && fc.style) || '1';
     keys[VC.GRAPH_LENGTH_KEY + i] = (fc && fc.len) || '';
+    VC.GRAPH_DISPLAY.forEach(function (d) {
+      keys[d.view + i] = (fc && d.values.indexOf(fc[d.key]) !== -1) ? fc[d.key] : '';
+    });
     keys['viewTop' + i] = 'none';
     keys['viewTopSize' + i] = '3';
     keys['viewBody' + i] = bot ? KINDS[bot.k].graph : 'none';
@@ -523,8 +531,9 @@
    * calendar's T A C B, every other T C A B), the Watch bar first and the body last. A size
    * code reads as its seat's size name (view-cycle.js TOP_SIZE_NAME / BODY_SIZE_NAME), the
    * forecast graph's style as its viewStyle ('2' to '6', 't1' to 't3' for a template's graph:
-   * view-cycle.js styleCode; none for the first style) and its own Forecast length (graphLength,
-   * none where the screen has none), Daily summary in its slot (view-cycle.js dailySeq) with its
+   * view-cycle.js styleCode; none for the first style), its own Forecast length (graphLength,
+   * none where the screen has none) and graph display (graphDisplay, by the graph's keys), Daily
+   * summary in its slot (view-cycle.js dailySeq) with its
    * days, Weather icons, Weekdays and Bold values.
    * @param {?Object} s A compiled view (null: a screen with nothing on it).
    * @param {boolean} stripOn Whether a null view's screen keeps its Watch bar.
@@ -559,6 +568,11 @@
     var fc = out[idxOf(out, 'fc')];
     if (fc && s.graphStyle) { fc.style = VC.styleCode(s.graphStyle); }
     if (fc && s.graphLength) { fc.len = s.graphLength; }
+    if (fc && s.graphDisplay) {
+      VC.GRAPH_DISPLAY.forEach(function (d) {
+        if (d.values.indexOf(s.graphDisplay[d.key]) !== -1) { fc[d.key] = s.graphDisplay[d.key]; }
+      });
+    }
     return out;
   }
 

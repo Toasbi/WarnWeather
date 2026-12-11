@@ -3,10 +3,11 @@
 // lineStyleOptions) and the hints of every row a forecast line carries — the scale copy
 // under its metric and style pickers (forecastMetricHint, lineStyleHint), its Visible
 // values row (lineShowHint), the Wind graph scale row while a line shows Alert
-// (windScaleHint) and its Draw from row (lineFromHint) — and the Axis values card's rows
-// (gridLinesHint, gridValuesHint, gridValuesShown, the side Auto shows, and highLowOptions, High
-// and low's options), each at the length the graph's dialog draws (graph-styles-page.js: the
-// screen's it was opened from, docs/adr/0016).
+// (windScaleHint) and its Draw from row (lineFromHint) — and the rows of a screen's forecast graph
+// sheet (gridLinesHint, gridValuesHint, gridValuesShown, the side Auto shows, and highLowOptions,
+// High and low's options), each read off the graph the screen shows, at its length and with its
+// own display (args.screen: screens-page.js graphSheetSettings, docs/adr/0016, 0017); without
+// args.screen, off the flat keys.
 //
 // It reads only the contract modules the bake reads (line-style.js, line-alert.js,
 // draw-from.js, stripe-levels.js, forecast-axis.js) and forecast-span-hours.js, nothing of
@@ -107,6 +108,22 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return metricKey ? graphStylesPage.limitOptions(out, S, env, metricKey + 'Style') : out;
     });
 
+    /**
+     * The settings a row reads: the flat keys, or with args.screen those the forecast graph of the
+     * screen the screen editor's forecast graph sheet sets draws (docs/adr/0017: screens-page.js
+     * graphSheetSettings, the screen's own length and display over its graph's), read when asked
+     * (that file loads after this one).
+     * @param {Object} S Live settings state.
+     * @param {?Object} env Platform env.
+     * @param {?{screen: (boolean|undefined)}} [args] The resolver's args.
+     * @returns {Object}
+     */
+    function graphOf(S, env, args) {
+        if (!(args && args.screen)) { return S; }
+        var page = (typeof require !== 'undefined') ? require('../layout/screens-page.js') : window.ScreensPage;
+        return page.graphSheetSettings(S, env);
+    }
+
     // High and low's options: On axis, On graph and Off, and on a days graph (3 days or 5 days,
     // ADR 0014), which has no axis strip, On graph and Off alone. A stored On axis stays stored
     // there (the row's dormantValues), shows as On graph, which the watch draws for it
@@ -114,13 +131,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var HIGH_LOW_OPTIONS = [['On axis', forecastAxis.AXIS], ['On graph', forecastAxis.GRAPH],
         ['Off', forecastAxis.OFF]];
     /**
-     * High and low's options for the graph the dialog shows.
-     * @param {Object} S Live settings state (the open graph's values: graph-styles-page.js).
+     * High and low's options for the graph a row reads (graphOf: a screen's, in its forecast graph
+     * sheet).
+     * @param {Object} S Live settings state.
      * @param {?Object} env Platform env.
+     * @param {?Object} [args] The resolver's args (args.screen: the sheet's screen).
      * @returns {Array.<Array.<string>>} [label, value] pairs
      */
-    function highLowOptions(S, env) {
-        if (!forecastSpanHours.storedDays(S, env)) { return HIGH_LOW_OPTIONS.slice(); }
+    function highLowOptions(S, env, args) {
+        if (!forecastSpanHours.storedDays(graphOf(S, env, args), env)) { return HIGH_LOW_OPTIONS.slice(); }
         return HIGH_LOW_OPTIONS.filter(function (o) { return o[1] !== forecastAxis.AXIS; });
     }
     PConf.optionsResolvers.register('highLowOptions', highLowOptions);
@@ -471,7 +490,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.hintResolvers.register('lineFromHint', lineFromHint);
 
-    // ---- Axis values: the grid lines (ADR 0013, emery only) ----
+    // ---- A screen's forecast graph sheet: the grid lines (ADR 0013, docs/adr/0017, emery only) ----
     /**
      * The Grid lines row's hint, its steps in the watch's temperature unit: 5° and 20° in
      * Celsius, 10° and 40° in Fahrenheit.
@@ -489,10 +508,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * The Grid line values row's hint: where the values stand, or, while Grid lines is off (the
      * row muted), how to show them.
      * @param {Object} S Live settings state.
+     * @param {?Object} [env] Platform env.
+     * @param {?Object} [args] The resolver's args (args.screen: the sheet's screen, graphOf).
      * @returns {string}
      */
-    function gridValuesHint(S) {
-        return forecastAxis.gridLines(S) ? 'Where the lines\' values stand. Off draws the lines alone.'
+    function gridValuesHint(S, env, args) {
+        return forecastAxis.gridLines(graphOf(S, env, args)) ? 'Where the lines\' values stand. Off draws the lines alone.'
             : 'To show values here, turn on Grid lines.';
     }
     PConf.hintResolvers.register('gridValuesHint', gridValuesHint);
@@ -502,12 +523,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * side it resolves to beside High and low as the graph draws it (forecast-axis.js gridValues;
      * a days graph's On axis draws On graph: forecast-span-hours.js axisDrawn). A tap on a side
      * stores it.
-     * @param {Object} S Live settings state (the open graph's values: graph-styles-page.js).
+     * @param {Object} S Live settings state.
      * @param {?Object} [env] Platform env.
+     * @param {?Object} [args] The resolver's args (args.screen: the sheet's screen, graphOf).
      * @returns {string} 'left', 'right', 'both' or 'off'
      */
-    function gridValuesShown(S, env) {
-        return forecastAxis.gridValues(forecastSpanHours.axisDrawn(S, env));
+    function gridValuesShown(S, env, args) {
+        return forecastAxis.gridValues(forecastSpanHours.axisDrawn(graphOf(S, env, args), env));
     }
     PConf.displayResolvers.register('gridValuesShown', gridValuesShown);
 

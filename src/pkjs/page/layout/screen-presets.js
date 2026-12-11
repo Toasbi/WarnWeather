@@ -68,9 +68,9 @@
 // is okay"), and its display values (`display`): Grid lines on, their values on both sides, and
 // High and low On graph on a 3-day graph, Off on the others (the owner's 3-day cards under the
 // graph and 5-day cards over it set them so; the group's other cards take its values). They are
-// written through one place, writeDisplay, into the template graph's values: the graph holds them
-// for now. Daily summary's Bold values is on with 3 days and off with 5 (the owner's 3-day and
-// 5-day cards), its Weather icons and Weekdays on, but where a card turns one off (`summary`:
+// written through one place, writeDisplay, onto the screen's forecast graph row: the screen holds
+// how it shows its graph (graph-display.js, docs/adr/0017), the graph its lines and colors. Daily
+// summary's Bold values is on with 3 days and off with 5 (the owner's 3-day and 5-day cards), its Weather icons and Weekdays on, but where a card turns one off (`summary`:
 // Weekdays off, or a 3-day card's Bold values off). Right over or under its days graph with its
 // Weekdays off, the graph keeps its ticks alone too (docs/adr/0015), so such a card names no day.
 //
@@ -179,8 +179,8 @@
             screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
         { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP },
         { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health', cardCals: ['2', ''] },
-        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', upper: 'health', strip: false, needs: ['health'],
-            group: 'health', screen: 'Health + forecast' },
+        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', upper: 'health', strip: false, upperBar: true,
+            needs: ['health'], group: 'health', screen: 'Health + forecast' },
         { id: 'healthUnder', name: 'Health graph under the clock', graph: 'fc', under: 'health', needs: ['health'],
             group: 'health', screen: 'Health + forecast' }
     ];
@@ -307,6 +307,9 @@
             return [{ k: 'strip' }, { k: 'clock' }, { k: BAR_OF.fc }, { k: kind.under, size: UNDER_SIZE }, { k: 'fc', size: 'fill' }];
         }
         var list = listOf(kind.graph, kind.upper ? '' : cal, kind.upper);
+        // The upper graph's own bar between it and the clock (`upperBar`: the owner's, 11 Dec, "health
+        // graph above the clock should also show the health bar between health graph and clock").
+        if (kind.upperBar) { list.splice(M.idxOf(list, kind.upper) + 1, 0, { k: BAR_OF[kind.upper] }); }
         return kind.strip === false ? list.filter(function (x) { return x.k !== 'strip'; }) : list;
     }
 
@@ -508,12 +511,12 @@
     }
 
     /**
-     * The graph's axis settings (forecast-graphs/domain/forecast-axis.js), read when asked: it loads
+     * A screen's graph display (forecast-graphs/domain/graph-display.js), read when asked: it loads
      * after this file in the page.
      * @returns {Object}
      */
-    function forecastAxis() {
-        return node ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
+    function graphDisplay() {
+        return node ? require('../../forecast-graphs/domain/graph-display.js') : window.GraphDisplay;
     }
 
     /**
@@ -530,27 +533,30 @@
     }
 
     /**
-     * A card's display values (CARD GRAPHS): Grid lines, Grid line values and High and low
-     * (forecast-axis.js KEYS), every card's through this one place. They go into its template
-     * graph's values for now, the graph's own; `fc` is the screen's forecast graph row, the
-     * screen's own place for them. Mutates values.
+     * A card's display values (CARD GRAPHS): Grid lines, Grid line values and High and low, every
+     * card's through this one place, onto the screen's forecast graph row as its own (graph-display.js
+     * onBlock, docs/adr/0017); Day / night shading stays as the row has it, else as the graph draws it.
+     * The graph's values are left as they are. Mutates fc.
      * @param {Object} values The template graph's values.
      * @param {Object} fc The screen's forecast graph row (screens.js 'fc').
      * @param {{gridLines: boolean, gridValues: string, highLow: string}} display The card's.
      * @returns {void}
      */
     function writeDisplay(values, fc, display) {
-        var keys = forecastAxis().KEYS;
-        values[keys.gridLines] = display.gridLines;
-        values[keys.gridValues] = display.gridValues;
-        values[keys.numbers] = display.highLow;
+        var GD = graphDisplay();
+        var own = Object.assign({}, GD.ofValues(values) || {}, GD.ofBlock(fc) || {});
+        own.gridLines = display.gridLines;
+        own.gridValues = display.gridValues;
+        own.forecastAxisNumbers = display.highLow;
+        GD.onBlock(fc, own);
     }
 
     /**
      * The graph a card brings (CARD GRAPHS), from its template's values at its length
      * (graph-styles-page.js templateGraph): the kind's changes over them (`over`), the rain bars
      * Multicolor where the rain chance draws as a stripe and Solid elsewhere, and its display
-     * values (writeDisplay). A kind without a `look` leaves them as they are. Mutates values.
+     * values onto the screen's row (writeDisplay). A kind without a `look` leaves them as they are.
+     * Mutates values and fc.
      * @param {Object} kind A KINDS entry.
      * @param {Object} values The template graph's values.
      * @param {Object} fc The screen's forecast graph row.

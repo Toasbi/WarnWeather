@@ -130,3 +130,12 @@ change. This amends ADR 0004 (Graph styles), 0013, 0014 and 0015.
   watches draw 24 hours.
 - 3.6.0's tips: 3 or 5 days on graphs joined Daily summary's tip, both set in the screen editor,
   and the Graphs tab's tip is Grid lines alone (`feature-tips.js`).
+
+## Amendment, 2026-12-11: the display is the screen's too (ADR 0017)
+
+High and low, Grid lines, Grid line values and Day / night shading are each screen's too, so the
+graphs the screens show are a graph at a length with a display, each in a slot of its own. The row's
+Edit opens the screen's forecast graph sheet; its Edit graph opens the graph's dialog, which draws
+the graph at the screen's length and with the screen's display and stores neither. Switch graph,
+Show on and Delete keep a screen's display as they keep its length. 3.6.0's tips: Grid lines joined
+Daily summary's tip, as both are set in the screen editor, and the Graphs tab has no tip of its own.

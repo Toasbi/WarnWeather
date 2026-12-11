@@ -185,7 +185,7 @@ static inline bool status_text_high_alt(const char *text, char *alt, size_t cap)
 // The short form a slot of `kind` showing `text` brings for the row to swap in, and whether it
 // takes it only where its own text would be cut. `alt` (`cap` bytes) comes in holding the one the
 // slot brought, "" for none: the short form the phone baked after STATUS_TEXT_ALT_SEP (the weather
-// condition's "PCLDY") or the date's (format_status_date). A text slot that brought none brings
+// condition's "P.cldy") or the date's (format_status_date). A text slot that brought none brings
 // its high alone where its text is Today's high and low (status_text_high_alt). Returns its `own`
 // bit (status_row_layout.h status_row_swap_short_forms): set for the date and for a text with a
 // mark, so the pair keeps its low wherever its own text fits; any other slot's short form also

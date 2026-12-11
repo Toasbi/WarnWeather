@@ -1,5 +1,6 @@
 // src/pkjs/forecast-graphs/domain/forecast-axis.js — ES5. The forecast graph's axis options (emery only;
-// Graphs > Forecast > a graph > Axis values: High and low, its scale, and the grid lines): THE
+// High and low, its scale, and the grid lines: each screen's forecast graph sheet in the screen
+// editor since docs/adr/0017, the scale one setting for every screen): THE
 // one reading of those settings, for the wire (clay-payload.js graphOptionsWord, the graph style
 // record's grid byte), the bake (forecast-series.js: the numbers' values), the
 // hours sent (forecast-span.js: 24 h on the whole screen), the render signature, telemetry,
@@ -50,8 +51,9 @@
 // draw and measure the numbers with it (preview-forecast.js), and the long span's label counts
 // the wider label strip (forecast-span-hours.js plotWidth).
 //
-// GRID LINES (ADR 0013; the owner's, 2026-12-06). Per graph style (graph-styles.js GOVERNED),
-// in the graph dialog's Axis values card with High and low (forecastAxisNumbers):
+// GRID LINES (ADR 0013; the owner's, 2026-12-06). Each screen's, with High and low
+// (forecastAxisNumbers), in its forecast graph sheet (docs/adr/0017: graph-display.js), else its
+// graph style's stored value (graph-styles.js GOVERNED):
 //   gridLines   true | false     the temperature's grid lines: dotted every 5 °C or 10 °F,
 //                                dashed at 0 and every 20 °C or 40 °F. Off unless stored
 //                                exactly true.

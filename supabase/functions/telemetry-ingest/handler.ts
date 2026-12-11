@@ -103,6 +103,8 @@ const settingsSchema = z
     // aplite. DEPLOY-ORDERING: ship this function before the app release that sends it, or the
     // strip step drops it silently.
     statusBoldAll: z.boolean().optional(),
+    // Day / night shading. On emery each screen's since docs/adr/0017 (graphDisplay0..2 below), so
+    // the apps from then on send it from every other watch only.
     dayNightShading: z.boolean().optional(),
     healthMode: z.enum(['off', 'status', 'all', 'slot']).optional(),
     fetchIntervalMin: z.number().int().positive().optional(),
@@ -326,19 +328,32 @@ const settingsSchema = z
     graphLength0: z.number().int().min(0).optional(),
     graphLength1: z.number().int().min(0).optional(),
     graphLength2: z.number().int().min(0).optional(),
+    // Each screen's graph display (docs/adr/0017, src/pkjs/telemetry/application/telemetry-settings.js
+    // displayCode), emery only: what its forecast graph shows in one number, High and low (1 On axis,
+    // 2 On graph, 3 Off) * 100 + the grid lines (0 off, else 1 + Grid line values' choice: Auto,
+    // Left, Right, Both, Off) * 10 + 1 with Day / night shading; 0 for a screen without the forecast
+    // graph. They replace forecastAxisNumbers and grid below, the first graph's stored values.
+    // DEPLOY-ORDERING: ship this function before the app release that sends them, or the strip step
+    // silently drops them. Open-ended ints: a value a later release adds cannot 400 the batch.
+    graphDisplay0: z.number().int().min(0).optional(),
+    graphDisplay1: z.number().int().min(0).optional(),
+    graphDisplay2: z.number().int().min(0).optional(),
     // The forecast graph's left axis options (2.2.0, BETA, src/pkjs/forecast-graphs/domain/forecast-axis.js),
     // emery only, as chosen. DEPLOY-ORDERING: ship this function before the app release
     // that sends them, or the strip step silently drops them. The numbers' place as a
     // plain string ('axis' | 'graph' | 'off'), not an enum: a value a later release adds
     // cannot 400 the batch. The betas' forecastAxisLine / forecastAxisOutline are gone (both
     // implied by the numbers' place): the strip step drops them from an older dev phone.
+    // The numbers' place is each screen's since docs/adr/0017 (graphDisplay0..2 above): only the
+    // apps before it send forecastAxisNumbers, the first graph's, and the ingest keeps it for them.
     forecastAxisNumbers: z.string().optional(),
     forecastAxisScale: z.boolean().optional(),
     // Grid lines (ADR 0013, src/pkjs/forecast-graphs/domain/forecast-axis.js), emery only, the
     // first graph's, as chosen, in one number (telemetry-settings.js gridCode): 0 off, else on
-    // with Grid line values 1 Auto, 2 Left, 3 Right, 4 Both, 5 Off. DEPLOY-ORDERING: ship this
-    // function before the app release that sends it, or the strip step silently drops it. An
-    // open-ended int: a metric or a place a later release adds cannot 400 the batch.
+    // with Grid line values 1 Auto, 2 Left, 3 Right, 4 Both, 5 Off. Each screen's since
+    // docs/adr/0017 (graphDisplay0..2 above): only the apps before it send this, and the ingest
+    // keeps it for them. An open-ended int: a metric or a place a later release adds cannot 400 the
+    // batch.
     grid: z.number().int().min(0).optional(),
     vibe: z.boolean().optional(),
     btIcons: z.string().optional(),

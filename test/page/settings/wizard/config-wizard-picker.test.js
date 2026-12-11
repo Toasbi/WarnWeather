@@ -56,6 +56,14 @@ const lengthOn = (ctx, i) => GS.screenLength(ctx.S, i || 0);
  * @returns {Array<Object>} a copy
  */
 const fcOn = (list, len) => list.map((x) => (x.k === 'fc' ? Object.assign({}, x, { len }) : x));
+const GDISPLAY = require('../../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+/**
+ * A screen's rows without its graph display (docs/adr/0017: graph-display.js, the screen's own
+ * values on its forecast graph row), for a check of its rows alone.
+ * @param {Array<Object>} list A screen.
+ * @returns {Array<Object>} a copy
+ */
+const rowsOf = (list) => list.map((x) => (x.k === 'fc' ? GDISPLAY.onBlock(Object.assign({}, x), null) : x));
 /**
  * Walk forward to the step titled `title`.
  * @param {Object} dom Fake DOM.
@@ -518,8 +526,9 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   addScreen(dom, 'forecast2');
   assert.deepEqual(screenNames(ctx), ['Default', '5-day forecast']);
   assert.equal(ctx.S.viewName1, '5-day forecast');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[1], fcOn(PRESETS.dailyListOf('over', '5'), '120'),
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.dailyListOf('over', '5'), '120'),
     'Daily summary over the graph, the Forecast bar at the bottom: Add a screen\'s 5-day card\'s rows');
+  assert.deepEqual(GDISPLAY.ofScreen(ctx.S, 1), GDISPLAY.ofScreen(ctx.S, 0), 'the Default\'s display (docs/adr/0017)');
   // The length is the screen's (docs/adr/0016): the same graph, no copy of it at another length.
   assert.equal(ctx.S.graphStyles, styles, 'no graph made');
   assert.deepEqual([lengthOn(ctx, 1), ctx.S.viewLength1], ['120', '120'], 'over the next 5 days, its own');
@@ -539,7 +548,7 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['24', '120']);
   dom.pick('forecastHours', '120');
   assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1), ctx.S.viewName1], ['120', '24', '24 h forecast']);
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[1], fcOn(PRESETS.listOf('fc', '2'), '24'),
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.listOf('fc', '2'), '24'),
     'the 24-hour forecast on the Default\'s calendar, the compact one');
   dom.pick('forecastHours', '72');
   assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['72', '24'], 'beside 3 days too');
@@ -549,13 +558,13 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   // A layout picked after leaves Daily summary's screen as it is: it has no calendar.
   dom.goto('layout');
   dom.pick('layoutPreset', 'fullCal');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[1], fcOn(PRESETS.dailyListOf('over', '5'), '120'));
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.dailyListOf('over', '5'), '120'));
   dom.goto('forecast');
   dom.pick('forecastHours', '120');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[1], fcOn(PRESETS.listOf('fc', '3'), '24'), 'beside it the full calendar');
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.listOf('fc', '3'), '24'), 'beside it the full calendar');
   dom.goto('layout');
   dom.pick('layoutPreset', 'compactCal');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[1], fcOn(PRESETS.listOf('fc', '2'), '24'), 'a calendar picked moves it along');
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.listOf('fc', '2'), '24'), 'a calendar picked moves it along');
   // Taken out again: nothing else goes with it.
   dom.goto('screens');
   removeScreen(dom, 1);
@@ -602,28 +611,28 @@ test('on emery a 3- or 5-day Default comes with Daily summary or a calendar: the
     + '<p>The <b>Forecast</b> graph shows the temperature, rain, and more over 5 days, in 3-hour steps.</p>'
     + '<p>The <b>Daily summary</b> shows each day’s weather and its high and low.</p>');
   dom.pick('layoutPreset', 'daily');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.dailyListOf('over', '5'), '120'),
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[0]), fcOn(PRESETS.dailyListOf('over', '5'), '120'),
     'over a 5-day graph, the Forecast bar at the bottom: Add a screen\'s 5-day card');
   assert.equal(dom.picker().selected, 'daily');
   assert.equal(desc(), 'Shows each day’s weather and high and low over the graph, lined up with its days.');
   dom.pick('layoutPreset', 'dailyTop');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.dailyListOf('top', '5'), '120'));
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[0]), fcOn(PRESETS.dailyListOf('top', '5'), '120'));
   assert.equal(desc(), 'Shows each day’s weather and high and low above the clock, in place of the calendar.');
   // 3 days: Daily summary follows the graph's days, bold (the owner's 3-day cards), under the graph.
   dom.goto('forecast');
   dom.pick('forecastHours', '72');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.dailyListOf('top', '3'), '72'), 'above the clock still');
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[0]), fcOn(PRESETS.dailyListOf('top', '3'), '72'), 'above the clock still');
   dom.goto('layout');
   dom.pick('layoutPreset', 'daily');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.dailyListOf('under', '3'), '72'));
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[0]), fcOn(PRESETS.dailyListOf('under', '3'), '72'));
   assert.equal(desc(), 'Shows each day’s weather and high and low under the graph, lined up with its days.');
   assert.match(legend(), /over 3 days, in 3-hour steps\./);
   dom.goto('forecast');
   dom.pick('forecastHours', '120');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.dailyListOf('over', '5'), '120'), 'over 5 days, beside it');
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[0]), fcOn(PRESETS.dailyListOf('over', '5'), '120'), 'over 5 days, beside it');
   // Back to 24 hours: Daily summary goes with the days, No calendar in its place.
   dom.pick('forecastHours', '24');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.listOf('fc', ''), '24'));
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[0]), fcOn(PRESETS.listOf('fc', ''), '24'));
   dom.goto('layout');
   assert.deepEqual([dom.picker().options, dom.picker().selected], [['compactCal', 'fullCal', 'noCal'], 'noCal']);
   // No calendar takes Daily summary at a days length; a calendar stays through the lengths.
@@ -632,10 +641,10 @@ test('on emery a 3- or 5-day Default comes with Daily summary or a calendar: the
   assert.equal(defaultLayout(ctx), 'daily');
   dom.goto('layout');
   dom.pick('layoutPreset', 'fullCal');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.listOf('fc', '3'), '120'), 'the graph keeps its 5 days');
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[0]), fcOn(PRESETS.listOf('fc', '3'), '120'), 'the graph keeps its 5 days');
   dom.goto('forecast');
   dom.pick('forecastHours', '24');
-  assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.listOf('fc', '3'), '24'));
+  assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[0]), fcOn(PRESETS.listOf('fc', '3'), '24'));
   assert.equal(GS.count(ctx.S), 1, 'one graph all along');
 });
 
@@ -653,7 +662,7 @@ test('setup\'s 5 days with Daily summary, as the owner asked: saved as Add a scr
   dom.nav('save');
   assert.equal(calls.save, 1);
   const lists = M.screensOf(ctx.S, ctx.ENV);
-  assert.deepEqual(lists, [fcOn(PRESETS.dailyListOf('over', '5'), '120'), fcOn(PRESETS.listOf('fc', ''), '24')]);
+  assert.deepEqual(lists.map(rowsOf), [fcOn(PRESETS.dailyListOf('over', '5'), '120'), fcOn(PRESETS.listOf('fc', ''), '24')]);
   assert.deepEqual([ctx.S.viewDailyDays0, ctx.S.viewDailyIcons0, ctx.S.viewDailyWeekdays0, ctx.S.viewDailyBold0],
     ['5', true, true, false]);
   lists.forEach((l, i) => assert.ok(M.fits(l, i, 'emery'), 'screen ' + i + ' fits'));
@@ -1277,6 +1286,69 @@ test('on emery the forecast step sets the graph the Default screen shows, also o
   plain.dom.pick('forecastLook', 'stripes');
   assert.equal(plain.ctx.S.secondaryLine, 'cloud');
   assert.deepEqual(GS.parse(plain.ctx.S).styles[1], second, 'your second graph untouched');
+});
+
+test('on emery a look\'s High and low and shading go onto the forecast step\'s screen, as its length does (docs/adr/0017)', () => {
+  const GD = require('../../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+  // The Default screen shows a display of its own (the high and low Off, grid lines) over its graph,
+  // which stores Classic's.
+  const base = openSetup({ platform: 'emery', saved: EMERY_CLASSIC });
+  const list = M.screensOf(base.ctx.S, base.ctx.ENV)[0];
+  GD.onBlock(list[M.idxOf(list, 'fc')], { forecastAxisNumbers: 'off', gridLines: true });
+  const saved = Object.assign({ layoutPreset: 'custom', customLayoutSeeded: true, viewCount: '1' }, EMERY_CLASSIC,
+    M.compileKeys(list, 0));
+  const { ctx, dom } = openSetup({ platform: 'emery', saved });
+  const label = () => dom.find('[data-wiz-graph]').getAttribute('aria-label');
+  walkTo(dom, 'forecastLook');
+  assert.equal(dom.picker().selected, 'own', 'what the screen shows is none of the looks');
+  dom.pick('forecastLook', 'clean');
+  assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'graph', gridLines: true, dayNightShading: true },
+    'Clean\'s High and low and shading the screen\'s own, its grid lines kept');
+  assert.deepEqual([ctx.S.forecastAxisNumbers, ctx.S.dayNightShading], ['graph', true], 'and the graph\'s, as before');
+  assert.equal(label(), 'Forecast preview: Clean, 24 h, on the Default screen', 'a look picked anew starts on 24 hours');
+  dom.pick('forecastLook', 'classic');
+  assert.equal(GD.ofScreen(ctx.S, 0).forecastAxisNumbers, 'axis');
+  assert.equal(dom.picker().selected, 'classic');
+  assert.equal(label(), 'Forecast preview: Classic, 24 h, on the Default screen');
+  // "Your own" brings back what the screen showed, and what the graph stored.
+  dom.pick('forecastLook', 'own');
+  assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'off', gridLines: true }, 'the screen\'s own, no more');
+  assert.deepEqual([ctx.S.forecastAxisNumbers, ctx.S.dayNightShading], ['axis', true], 'the graph\'s own, not the screen\'s');
+  assert.equal(dom.picker().selected, 'own');
+  // A layout picked after keeps it, as it keeps the length.
+  dom.goto('layout');
+  dom.pick('layoutPreset', 'fullCal');
+  assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'off', gridLines: true });
+  // So does Daily summary beside a 5-day graph, which lays the screen anew (wizard.js keepGraph).
+  dom.goto('forecast');
+  dom.pick('forecastHours', '120');
+  dom.goto('layout');
+  dom.pick('layoutPreset', 'daily');
+  assert.equal(SCREENS.layoutOf(M.screensOf(ctx.S, ctx.ENV)[0]), 'daily', 'premise: Daily summary\'s screen');
+  assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'off', gridLines: true }, 'its display kept');
+  // The second forecast screen setup adds shows the Default's display, at the other length.
+  const fresh = openSetup({ platform: 'emery', fresh: true });
+  walkToTitle(fresh.dom, 'Flick to switch screens');
+  addScreen(fresh.dom, 'forecast2');
+  fresh.dom.goto('forecast');
+  fresh.dom.pick('forecastLook', 'classic');
+  assert.deepEqual([GD.ofScreen(fresh.ctx.S, 0), GD.ofScreen(fresh.ctx.S, 1)].map((d) => d && d.forecastAxisNumbers),
+    ['axis', 'axis']);
+  assert.deepEqual([lengthOn(fresh.ctx, 0), lengthOn(fresh.ctx, 1)], ['24', '120'], 'beside 24 hours, 5 days');
+  // Beside a 5-day Default the second is 24 hours on the Default's calendar: a layout picked after
+  // puts it on that calendar, its display kept.
+  fresh.dom.pick('forecastHours', '120');
+  assert.deepEqual([lengthOn(fresh.ctx, 0), lengthOn(fresh.ctx, 1)], ['120', '24']);
+  fresh.dom.goto('layout');
+  fresh.dom.pick('layoutPreset', 'fullCal');
+  assert.equal(PRESETS.calOf(M.screensOf(fresh.ctx.S, fresh.ctx.ENV)[1]), '3', 'premise: the second on the Full calendar');
+  assert.deepEqual([GD.ofScreen(fresh.ctx.S, 0), GD.ofScreen(fresh.ctx.S, 1)].map((d) => d && d.forecastAxisNumbers),
+    ['axis', 'axis']);
+  // Every other watch: no screen's own, the graph's alone.
+  const basalt = openSetup({ saved: { provider: 'dwd' } });
+  walkTo(basalt.dom, 'forecastLook');
+  basalt.dom.pick('forecastLook', 'clean');
+  assert.equal(GD.ofScreen(basalt.ctx.S, 0), null);
 });
 
 test('a graph changed under setup: the look the picker marks keeps the length picked under it', () => {

@@ -230,6 +230,21 @@ Deno.test("each screen's Forecast length is accepted and kept, and so are the gr
   }
 });
 
+// Each screen's graph display (docs/adr/0017) in one number: High and low (1 On axis, 2 On graph, 3
+// Off) * 100 + the grid lines (0 off, else 1 + Grid line values' choice) * 10 + 1 with Day / night
+// shading, 0 for a screen without the forecast graph. The first graph's High and low and grid,
+// which the apps before it send, are kept as they come.
+Deno.test("each screen's graph display is accepted and kept, and so are the first graph's values older apps send", () => {
+  const screens = { graphDisplay0: 201, graphDisplay1: 151, graphDisplay2: 0 };
+  assertEquals(storedSettings(screens), screens);
+  assertEquals(storedSettings({ graphDisplay0: 461 }), { graphDisplay0: 461 }, "a later place or choice");
+  const older = { forecastAxisNumbers: "graph", grid: 4, dayNightShading: true };
+  assertEquals(storedSettings(older), older);
+  for (const settings of [{ graphDisplay0: -1 }, { graphDisplay1: 2.5 }, { graphDisplay2: "201" }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // The settings this schema dropped (each read the same on every 2.6 watch, and provider
 // repeats the event's own) are still sent by the apps in the field. The strip step drops
 // them, so those apps keep posting whichever of them and this function deploys first.
