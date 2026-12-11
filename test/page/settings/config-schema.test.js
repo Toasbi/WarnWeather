@@ -1680,6 +1680,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   assert.equal(sections.filter((sec) => sec.sheetId === 'screenGraphEdit').length, 1);
   assert.equal(dlg.title, 'Forecast graph');
   assert.equal(dlg.pinBlock, 'screenGraphPicture', 'the screen\'s picture pinned on top');
+  assert.equal(dlg.pinBare, true, 'the picture alone, no card around it (the owner, 11 Dec: "remove the card")');
   assert.deepEqual(dlg.showWhen, { env: 'graphStyles' }, 'the Pebble Time 2 only, failing closed');
   assert.deepEqual(dlg.items.map((it) => [it.type, it.label || it.text, it.messageKey, Boolean(it.uiOnly), Boolean(it.more)]), [
     ['segmented', 'High and low', 'screenGraphHighLow', true, false],

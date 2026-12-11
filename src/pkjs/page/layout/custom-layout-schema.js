@@ -203,6 +203,9 @@ var graphSection = {
     id: 'screenGraphEdit',
     title: 'Forecast graph',
     pinBlock: 'screenGraphPicture',
+    // The picture alone, no card around it, as the screen editor shows it (the owner, 11 Dec:
+    // "show the preview a little larger inside a card.. remove the card").
+    pinBare: true,
     items: [{
         // Where the high and low values go (On axis: beside the axis line on the left; On graph:
         // the high one under its point, the low one over its own; Off: none; the last two draw no
