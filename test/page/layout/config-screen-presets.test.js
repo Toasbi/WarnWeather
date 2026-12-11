@@ -404,6 +404,8 @@ test('Add a screen\'s cards in rows that scroll sideways, Blank across the top; 
   assert.match(rail, /overflow-x:auto/, 'it scrolls sideways');
   assert.match(rail, /overflow-y:hidden/);
   assert.match(rail, /min-width:0/, 'the page itself never scrolls sideways');
+  // Mandatory: in Chrome a fast fling still carries on, to the card nearest where it would have
+  // stopped (ADR 0018, measured).
   assert.match(rail, /scroll-snap-type:x mandatory/, 'it settles on a card');
   assert.match(rail, /-webkit-overflow-scrolling:touch/, 'by touch, with momentum on old iOS');
   assert.match(rail, /overscroll-behavior-x:contain/, 'a swipe at its end goes no further than the row');
@@ -424,6 +426,13 @@ test('Add a screen\'s cards in rows that scroll sideways, Blank across the top; 
   assert.equal(rail.indexOf('gap'), -1, 'no flex gap');
   assert.equal(SP.CSS.indexOf('.sa-grid'), -1, 'no grid of two a row any more');
   assert.match(rule('.sa-card'), /flex-direction:column/, 'a card\'s picture over its name');
+  // The owner, 11 Dec: "the columns scroll really slow when swiping fast". The WebView repaints the
+  // sheet as a fling settles on a card; a card that contains its paint is redrawn from what it drew
+  // before, not from its picture anew (ADR 0018: 6 to 7 times less paint). No layer of its own per
+  // card or graph: one for each card at a phone's pixel ratio costs memory, and measured no faster.
+  assert.match(rule('.sa-card'), /contain:layout paint/);
+  ['.sa-rail', '.sa-rail>.sa-card', '.sa-card', '.sa-reel', '.sa-g', '.sa-th'].forEach((sel) =>
+    assert.doesNotMatch(rule(sel), /will-change|translateZ|transform/, sel + ': no layer of its own'));
   assert.match(rule('.sa-card.sa-wide'), /flex-direction:row/, 'Blank\'s beside its name');
   assert.match(rule('.sa-group'), /min-width:0/);
   // The owner's ask, 2026-11-10: "the graphs need to be larger" than the mockup's 96 px.
@@ -1622,9 +1631,20 @@ test('the roll: the graph a scroll settles on is picked; a tap rolls one to the 
   strip.getBoundingClientRect = () => ({ left: 0, width: 390 });
   strip.querySelectorAll = () => ids.map((v, x) => ({ getAttribute: () => v,
     getBoundingClientRect: () => ({ left: 117 + (x - ids.indexOf(centre)) * 168, width: 156 }) }));
-  const settle = (v) => { centre = v; strip.dispatch('scroll', {}); t.mock.timers.tick(16); };
-  settle('storm');
-  assert.deepEqual(graphName(ed), ['Storm', 'Template'], 'the graph in the middle is the one on the screen');
+  // A WebView without scrollend: the roll is at rest 150 ms after its last scroll.
+  const scroll = (v, ms) => { centre = v; strip.dispatch('scroll', {}); t.mock.timers.tick(ms); };
+  const settle = (v) => scroll(v, 150);
+  // Nothing is picked while the roll moves (the owner, 11 Dec: "the columns scroll really slow when
+  // swiping fast"; a graph marked mid-fling cut Chrome's fling short, ADR 0018): each scroll puts
+  // the pick off, a frame, then a moment, and the graphs it passes stay unpicked.
+  scroll('wind', 16);
+  scroll('meteogram', 100);
+  scroll('storm', 149);
+  assert.deepEqual(graphName(ed), ['Graph 1', 'Your graph'], 'still rolling: past Wind and Meteogram, onto Storm');
+  assert.deepEqual([marked(ed, 'wind'), marked(ed, 'meteogram'), marked(ed, 'storm')], [null, null, null], 'none marked');
+  t.mock.timers.tick(1);
+  assert.deepEqual(graphName(ed), ['Storm', 'Template'], 'at rest: the graph in the middle is the one on the screen');
+  assert.equal(marked(ed, 'storm'), 'true');
   assert.deepEqual(segments(part(ed, 'foot'), 'aspan').map((x) => x[2]), [false, true, false], 'at its own length: 24 h');
   page.tapEditor({ se: 'aspan', v: '12' });
   assert.deepEqual(segments(part(ed, 'foot'), 'aspan').map((x) => x[2]), [true, false, false]);
@@ -1655,6 +1675,60 @@ test('the roll: the graph a scroll settles on is picked; a tap rolls one to the 
   assert.equal(graphName(ed)[0], 'Storm', 'nothing before the first');
   key('ArrowLeft', 'classic');
   assert.deepEqual(graphName(ed), ['Graph 1', 'Your graph']);
+});
+
+test('the roll in a WebView that tells when a scroll comes to rest: it picks at scrollend, and a scroll alone picks nothing', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  page.tapAction('addScreen');
+  const ed = page.editor();
+  page.tapEditor({ se: 'pick', id: 'forecast', cal: '' });
+  const strip = ed.querySelector('[data-sa-roll]'), ids = roll(reel(ed)).map((x) => x[0]);
+  let centre = '1';
+  strip.onscrollend = null;
+  strip.getBoundingClientRect = () => ({ left: 0, width: 390 });
+  strip.querySelectorAll = () => ids.map((v, x) => ({ getAttribute: () => v,
+    getBoundingClientRect: () => ({ left: 117 + (x - ids.indexOf(centre)) * 168, width: 156 }) }));
+  centre = 'storm';
+  strip.dispatch('scroll', {});
+  t.mock.timers.tick(2000);
+  assert.deepEqual(graphName(ed), ['Graph 1', 'Your graph'], 'its scrolls set no timer: the WebView says when it rests');
+  strip.dispatch('scrollend', {});
+  assert.deepEqual(graphName(ed), ['Storm', 'Template'], 'at rest');
+  // A tap's graph rolling to the middle: a rest short of it is passed over (ROLL_MS), its own picks
+  // nothing new.
+  page.tapEditor({ se: 'agraph', v: 'meteogram' });
+  centre = 'pressure';
+  strip.dispatch('scrollend', {});
+  assert.equal(graphName(ed)[0], 'Meteogram', 'a rest short of it, while it rolls');
+  centre = 'meteogram';
+  strip.dispatch('scrollend', {});
+  assert.equal(graphName(ed)[0], 'Meteogram');
+  centre = 'pressure';
+  strip.dispatch('scrollend', {});
+  assert.equal(graphName(ed)[0], 'Pressure', 'arrived: the roll picks again');
+});
+
+test('while the editor covers the page, the page\'s own animations under it pause (body.se-open)', () => {
+  const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  const on = new Set();
+  page.window.document.body.classList = { add: (c) => on.add(c), remove: (c) => on.delete(c), contains: (c) => on.has(c) };
+  page.tapAction('addScreen');
+  assert.deepEqual([...on], ['se-open'], 'Add a screen open');
+  page.tapEditor({ se: 'pick', id: 'forecast', cal: '2' });
+  page.tapEditor({ se: 'addnow' });
+  assert.deepEqual([...on], ['se-open'], 'on to the screen it added, in its editor');
+  page.tapEditor({ se: 'close' });
+  assert.deepEqual([...on], [], 'closed: they go on');
+  page.tapAction('addScreen');
+  page.docDispatch('keydown', { key: 'Escape', target: {}, preventDefault() {} });
+  assert.equal(page.editor(), null, 'premise: Escape closed it');
+  assert.deepEqual([...on], [], 'closed by Escape');
+  // The rule: every animation in the header, the page and its tabs, not the editor's own or a
+  // dialog's (#modal), whose entrance would stay at its first frame.
+  const rule = /(?:^|\})([^{}]*)\{animation-play-state:paused!important\}/.exec(SP.CSS);
+  assert.ok(rule, 'the rule');
+  assert.deepEqual(rule[1].split(','), ['body.se-open>.topbar *', 'body.se-open>#scroll *', 'body.se-open>#tabs *']);
 });
 
 test('Outdoor at the length picked; the graph picked stays for the next layout; Health picks its calendar; ‹ and Escape go back', () => {

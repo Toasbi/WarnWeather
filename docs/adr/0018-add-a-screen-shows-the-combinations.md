@@ -31,6 +31,12 @@ screen).
   graph with stripes: this daily summary should be without weekdays enabled...just so we have more
   variety", and on the order: "no calendar options should come last... first compact and then
   daily summary in the columns layouts".
+- The owner, 11 Dec: "the columns scroll really slow when swiping fast". Measured in headless
+  Chromium at a phone's size (360 × 780 px, pixel ratio 3) with the CPU 4 times slower: a row
+  scrolls on the compositor, but the WebView repaints the sheet each time a fling settles on a
+  card, and the header's steam and bell, hidden under the sheet, repainted the page every frame.
+  The graph roll picked each graph it passed, and the picture's transition that marks it stopped
+  the fling at the next graph.
 
 ## Decision
 
@@ -50,6 +56,16 @@ screen).
 - **The rows** scroll sideways with scroll snapping, out to the sheet's edges. A card is 42 % of
   the width, so a bit of the third shows. Margins space the cards: old WebViews drop a flex gap.
   The first two pictures of each row draw as the sheet opens, the others a few a frame after.
+- **Scrolling.** Nothing runs while a row or the roll moves:
+  - A card contains its layout and paint (`contain: layout paint`), so the repaint as a fling
+    settles redraws it from what it drew before, not its picture anew. Its ring is its own
+    box-shadow, which its containment doesn't clip.
+  - The rows keep mandatory snapping: in Chrome a fast fling still carries on, to the card nearest
+    where it would have stopped.
+  - The roll picks its graph once it comes to rest: at the WebView's `scrollend`, else 150 ms after
+    its last scroll. A tap's graph is picked at once, as before.
+  - While the editor is open (`body.se-open`), the animations in the page under it pause: the
+    header, the page and its tabs, never the editor's own or a dialog's.
 - **A card graph.** The 3-day and 5-day cards, and Daily summary above the clock, bring a template
   graph (Clean or Stripes) at their length: 24 hours, 3 or 5 days. Over the template:
   - the rain bars Multicolor where the rain chance draws as a stripe, Solid elsewhere;
@@ -101,6 +117,11 @@ screen).
 - Two cards sharing one template graph. A template graph goes with its screen, and a shared one
   would change both screens when one is edited.
 - 12 hours and the long span in setup (the owner).
+- A layer of its own for each card or graph (`will-change: transform`): no faster than the
+  containment in the measurement, and a layer for each card at a phone's pixel ratio costs memory.
+- Proximity snapping: mandatory snapping doesn't cut a fling short in Chrome.
+- No transition on the roll's graphs: once nothing is picked while it moves, a transition still
+  running at rest doesn't slow the next fling (measured).
 
 ## Consequences
 
@@ -111,3 +132,8 @@ screen).
   (ADR 0016 keeps the screen's for the other cards).
 - When the display values move to the screen, `writeDisplay` writes them to the screen's forecast
   graph row instead.
+- Measured as above (the header animating, as on the phone), six fast flings of the 3-day row:
+  paint from 0.8 to 1.0 s down to 22 to 40 ms, main-thread frames over 16.7 ms from 6 to 11 down
+  to 1 to 6, and the main thread's frame work from 2.4 to 2.9 s down to 0.8 to 0.95 s. The roll
+  carries a fast fling two graphs instead of one, its paint from 1.0 to 1.1 s down to 0.35 to
+  0.4 s. A WebView without `scrollend` picks the roll's graph 150 ms after it stops.

@@ -944,8 +944,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // mockup's 96 px): each graph ROLL_W px wide. The graphs ROLL_NEAR either side of the one
     // picked draw their pictures as it opens, the rest FILL_STEP at a time after it, nearest first,
     // FILL_GAP ms (a frame) apart (fillPictures); a tap's graph rolls to the middle for at most
-    // ROLL_MS, while the graphs it passes stay unpicked.
-    var ROLL_W = 156, ROLL_NEAR = 2, FILL_STEP = 3, FILL_GAP = 16, ROLL_MS = 700;
+    // ROLL_MS, while the graphs it passes stay unpicked. A roll the user scrolls picks its graph once
+    // it comes to rest: at the WebView's scrollend, else SETTLE_MS after its last scroll (onRollScroll).
+    var ROLL_W = 156, ROLL_NEAR = 2, FILL_STEP = 3, FILL_GAP = 16, ROLL_MS = 700, SETTLE_MS = 150;
     // Add a screen's cards: the pictures of the first CARDS_NOW cards of a row draw as it opens, the
     // others a moment later (addCards), FILL_STEP a frame.
     var CARDS_NOW = 2;
@@ -1002,6 +1003,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // The editor: a full-screen view (the wizard's pattern) under a dialog's header.
         + '#screenEditor{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;display:flex;flex-direction:column;'
         + 'max-width:460px;margin:0 auto;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif}'
+        // While the editor is open (body.se-open), the page's own animations under it pause (the
+        // header's steam and bell, a spinner): unseen, they still repainted the page every frame,
+        // the main thread's largest load while Add a screen's rows were flung (ADR 0018).
+        + 'body.se-open>.topbar *,body.se-open>#scroll *,body.se-open>#tabs *{animation-play-state:paused!important}'
         + '#screenEditor .se-body{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 28px;display:flex;flex-direction:column;gap:12px}'
         + '#screenEditor .se-body>*{flex:none}'
         + '#screenEditor .se-body>.card{margin:0}'
@@ -1067,9 +1072,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.sa-rail::after{content:"";flex:0 0 16px}'
         + '.sa-rail>.sa-card{flex:0 0 42%;min-width:128px;max-width:184px;scroll-snap-align:start}'
         + '.sa-rail>.sa-card+.sa-card{margin-left:10px}'
+        // A card contains its layout and paint: the WebView repaints the sheet each time a row settles
+        // on a card (scroll-snap), and redraws a contained card from what it drew before, not its
+        // picture anew (ADR 0018: 6 to 7 times less paint as each fling ends). Its ring is its own
+        // box-shadow, which its containment doesn't clip.
         + '.sa-card{display:flex;flex-direction:column;gap:9px;min-width:0;margin:0;padding:10px;border:none;'
         + 'border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--card-line);color:var(--lbl);'
-        + 'text-align:left;font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}'
+        + 'text-align:left;font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;contain:layout paint}'
         + '.sa-card.sa-wide{flex-direction:row;align-items:center;gap:14px}'
         + '.sa-pic{display:block;width:100%;border-radius:9px;overflow:hidden;line-height:0;'
         + 'box-shadow:0 0 0 1px var(--card-line)}'
@@ -1281,7 +1290,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // into: the screen Change layout replaces while Add a screen's cards show for it, -1 while they
     // add one.
     var ED = { overlay: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null, nameEl: null,
-        pick: null, graph: null, drawn: false, drawing: null, frame: null, items: null, roll: { timer: null, raf: 0 }, into: -1 };
+        pick: null, graph: null, drawn: false, drawing: null, frame: null, items: null, roll: { timer: null, settle: null }, into: -1 };
 
     /**
      * A size as its dropdown and its picker read it: "2 rows", "Fill", "5 days".
@@ -1933,7 +1942,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 + '</div><div data-sa-pick>' + pickFrame() + '</div>';
             ED.drawn = true;
             var reel = ED.overlay.querySelector('[data-sa-roll]');
-            if (reel.addEventListener) { reel.addEventListener('scroll', onRollScroll); }
+            if (reel.addEventListener) {
+                reel.addEventListener('scroll', function () { onRollScroll(reel); });
+                reel.addEventListener('scrollend', onRollRest);
+            }
         }
         var pick = ED.pick;
         ED.overlay.querySelector('[data-sa-cards]').style.display = pick ? 'none' : '';
@@ -2295,35 +2307,37 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Run fn at the next frame (a frame's time later where the WebView has no
-     * requestAnimationFrame).
-     * @param {function(): void} fn What to run.
-     * @returns {number} its handle
+     * The roll scrolled. Nothing is picked while it moves (ADR 0018): a graph marked mid-fling
+     * starts its picture's transition, which cut a fast fling short in Chrome, and drawing the screen
+     * of every graph the roll passed held the phone's main thread. Where the WebView tells when a
+     * scroll comes to rest (scrollend), onRollRest waits for that; elsewhere it runs SETTLE_MS after
+     * the roll's last scroll.
+     * @param {Element} reel The roll.
+     * @returns {void}
      */
-    function nextFrame(fn) {
-        return typeof window !== 'undefined' && window.requestAnimationFrame ? window.requestAnimationFrame(fn)
-            : setTimeout(fn, FILL_GAP);
+    function onRollScroll(reel) {
+        if ('onscrollend' in reel) { return; }
+        clearTimeout(ED.roll.settle);
+        ED.roll.settle = setTimeout(onRollRest, SETTLE_MS);
     }
 
     /**
-     * The roll scrolled: once a frame, the graph that has come to its middle is picked (choose),
-     * unless a tap's graph is rolling there (ED.roll.timer: until it arrives, or for ROLL_MS).
+     * The roll came to rest: the graph in its middle is picked (choose), unless a tap's graph is
+     * rolling there (ED.roll.timer: until it arrives, or for ROLL_MS).
      * @returns {void}
      */
-    function onRollScroll() {
-        if (ED.roll.raf) { return; }
-        ED.roll.raf = nextFrame(function () {
-            ED.roll.raf = 0;
-            var reel = ED.overlay && ED.mode === 'add' && ED.pick ? ED.overlay.querySelector('[data-sa-roll]') : null;
-            var v = reel && reel.getBoundingClientRect ? centredValue(reel) : '';
-            if (!v) { return; }
-            if (ED.roll.timer) {
-                if (v !== ED.pick.v) { return; }
-                clearTimeout(ED.roll.timer);
-                ED.roll.timer = null;
-            }
-            choose(v, false);
-        });
+    function onRollRest() {
+        clearTimeout(ED.roll.settle);
+        ED.roll.settle = null;
+        var reel = ED.overlay && ED.mode === 'add' && ED.pick ? ED.overlay.querySelector('[data-sa-roll]') : null;
+        var v = reel && reel.getBoundingClientRect ? centredValue(reel) : '';
+        if (!v) { return; }
+        if (ED.roll.timer) {
+            if (v !== ED.pick.v) { return; }
+            clearTimeout(ED.roll.timer);
+            ED.roll.timer = null;
+        }
+        choose(v, false);
     }
 
     /**
@@ -2449,6 +2463,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function closeEditor() {
         if (!ED.overlay) { return; }
         if (ED.overlay.parentNode) { ED.overlay.parentNode.removeChild(ED.overlay); }
+        document.body.classList.remove('se-open');
         // Add a screen closed without adding one changed nothing: the page stays as drawn.
         var changed = ED.mode !== 'add' || ED.into >= 0;
         ED.overlay = null;
@@ -2913,7 +2928,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ED.frame = null;
         ED.items = null;
         clearTimeout(ED.roll.timer);
-        ED.roll.timer = null;
+        clearTimeout(ED.roll.settle);
+        ED.roll.timer = ED.roll.settle = null;
         var overlay = document.createElement('div');
         overlay.id = 'screenEditor';
         overlay.setAttribute('role', 'dialog');
@@ -2922,6 +2938,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         overlay.innerHTML = '<div data-se-head></div><div class="se-body" data-se-body></div>'
             + '<div class="toast" role="status" data-se-toast></div>';
         document.body.appendChild(overlay);
+        document.body.classList.add('se-open');
         ED.overlay = overlay;
         overlay.addEventListener('click', onClick);
         overlay.addEventListener('pointerdown', onPointerDown);
