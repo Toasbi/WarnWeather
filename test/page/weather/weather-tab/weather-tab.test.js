@@ -1663,6 +1663,7 @@ test('a swipe across the tiles pans the days and never taps the one it lands on'
   const listeners = {};
   global.document = {
     addEventListener: (type, fn) => { listeners[type] = fn; },
+    removeEventListener: (type, fn) => { if (listeners[type] === fn) { delete listeners[type]; } },
     querySelectorAll: () => [],
     querySelector: () => null,
     getElementById: () => null
@@ -1676,7 +1677,8 @@ test('a swipe across the tiles pans the days and never taps the one it lands on'
     respond(fixture(), null);
 
     // Wire the pointer module to the tab's own seams: this is the real
-    // path a finger takes, listeners and all.
+    // path a finger takes, listeners and all, with the tab on screen
+    // (its touch listeners are on only then: listen).
     interact.wire({
       view: () => tab._fetchState().view,
       day: () => tab._panDay(),
@@ -1687,6 +1689,7 @@ test('a swipe across the tiles pans the days and never taps the one it lands on'
       canPull: () => false,
       refresh: () => {}
     });
+    interact.listen(true);
     const tileVp = {
       getAttribute: (a) => (a === 'data-wxvp' ? 'days' : null),
       getBoundingClientRect: () => ({ width: 390 })
@@ -1715,6 +1718,7 @@ test('a swipe across the tiles pans the days and never taps the one it lands on'
     global.PConf.actions.wxShowDay('2');
     assert.equal(tab._panDay(), 2, 'tapping a tile still jumps to it');
   } finally {
+    interact.listen(false);
     Date.now = realNow;
     data.fetchWeather = realFetch;
     delete global.document;

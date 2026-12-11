@@ -1080,7 +1080,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // combinations, docs/adr/0018): Blank across the top, its picture beside its name; then
         // each heading over its cards, a row of them that scrolls sideways out to the body's edges
         // (a card 42 % of its width, so two and a bit of the next show and it reads as a row to
-        // scroll; each settles at the body's edge, scroll-snap; its margins space them, as gap
+        // scroll; it flings freely, with no snapping, see .sa-rail; its margins space them, as gap
         // would, for the WebViews whose flex boxes drop gap), each its picture over its name. A card
         // picked: its screen big, under it the roll of graphs (a strip scrolled sideways out to the
         // body's edges, each graph's picture over its name, larger than the mockup's, the owner's
@@ -1091,16 +1091,23 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.sa-group{display:grid;gap:8px;min-width:0}'
         + '.sa-group+.sa-group{margin-top:8px}'
         + '.sa-group>.ui-cap{padding:0 4px}'
+        // A row flings freely and rests where its fling ends (the owner, 11 Dec: "when i swipe and
+        // want to scroll quickly it always stops very fast"; ADR 0018). Chrome ends a fling in a
+        // scroll container that snaps on a short curve of its own, to the snap position it guesses
+        // from the fling's first frames (on Android each frame 0.9 of the last), often the next
+        // card or the one after; proximity snaps the same here, as a card is always within a third
+        // of the row's width. Its scroll-padding brings a card the keyboard focuses in 16px from
+        // the edge.
         + '.sa-rail{display:flex;align-items:stretch;min-width:0;margin:0 -16px;padding:2px 0 6px 16px;overflow-x:auto;'
-        + 'overflow-y:hidden;scroll-snap-type:x mandatory;scroll-padding:0 16px;-webkit-overflow-scrolling:touch;'
+        + 'overflow-y:hidden;scroll-padding:0 16px;-webkit-overflow-scrolling:touch;'
         + 'scrollbar-width:none;overscroll-behavior-x:contain}'
         + '.sa-rail::-webkit-scrollbar{display:none}'
         + '.sa-rail::after{content:"";flex:0 0 16px}'
-        + '.sa-rail>.sa-card{flex:0 0 42%;min-width:128px;max-width:184px;scroll-snap-align:start}'
+        + '.sa-rail>.sa-card{flex:0 0 42%;min-width:128px;max-width:184px}'
         + '.sa-rail>.sa-card+.sa-card{margin-left:10px}'
-        // A card contains its layout and paint: the WebView repaints the sheet each time a row settles
-        // on a card (scroll-snap), and redraws a contained card from what it drew before, not its
-        // picture anew (ADR 0018: 6 to 7 times less paint as each fling ends). Its ring is its own
+        // A card contains its layout and paint: the WebView repaints the sheet as a row's fling
+        // comes to rest, and redraws a contained card from what it drew before, not its picture
+        // anew (ADR 0018: 6 to 7 times less paint as each fling ends). Its ring is its own
         // box-shadow, which its containment doesn't clip.
         + '.sa-card{display:flex;flex-direction:column;gap:9px;min-width:0;margin:0;padding:10px;border:none;'
         + 'border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--card-line);color:var(--lbl);'

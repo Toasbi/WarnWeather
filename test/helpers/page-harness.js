@@ -214,6 +214,8 @@ function makeNode(tag) {
     addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
     removeEventListener(type, fn) { handlers[type] = (handlers[type] || []).filter((f) => f !== fn); },
     dispatch(type, ev) { (handlers[type] || []).slice().forEach((fn) => fn(ev)); },
+    // The types it has a listener for now.
+    types() { return Object.keys(handlers).filter((t) => handlers[t].length); },
     appendChild(c) { c.parentNode = node; node.children.push(c); return c; },
     removeChild(c) { node.children = node.children.filter((x) => x !== c); c.parentNode = null; return c; },
     querySelector(sel) { return (found[sel] = found[sel] || makeNode('div')); }
@@ -263,8 +265,10 @@ function bootGeneratedPage(cfg, platformName, opts) {
   const els = {};
   // What a test typed into a name field, by its selector (typeName).
   const fields = {};
-  // The document's own listeners (the Screens card's ≡: its drag and arrow keys).
+  // The document's own listeners (the Screens card's ≡: its drag and arrow keys), and each with
+  // the options it was added with (docListeners: whether a touch waits for it).
   const docHandlers = {};
+  const docAdded = [];
   // Every selector the page asked the document for, in order (asked: e.g. the trigger a closing
   // dialog hands the focus back to).
   const asked = [];
@@ -283,8 +287,15 @@ function bootGeneratedPage(cfg, platformName, opts) {
         els.scroll || { focuses: 0 });
     },
     querySelectorAll(sel) { asked.push(sel); return []; },
-    addEventListener(type, fn) { (docHandlers[type] = docHandlers[type] || []).push(fn); },
-    removeEventListener(type, fn) { docHandlers[type] = (docHandlers[type] || []).filter((f) => f !== fn); },
+    addEventListener(type, fn, opts) {
+      (docHandlers[type] = docHandlers[type] || []).push(fn);
+      docAdded.push({ type, fn, opts });
+    },
+    removeEventListener(type, fn) {
+      docHandlers[type] = (docHandlers[type] || []).filter((f) => f !== fn);
+      const at = docAdded.findIndex((l) => l.type === type && l.fn === fn);
+      if (at !== -1) { docAdded.splice(at, 1); }
+    },
     // The screen editor's overlay is built by the page and appended to the body.
     createElement: makeNode,
     body: makeNode('body')
@@ -511,6 +522,11 @@ function bootGeneratedPage(cfg, platformName, opts) {
     // Escape), e.g. { key: 'ArrowUp', target } for a key on a focused handle.
     docDispatch(type, ev) {
       (docHandlers[type] || []).slice().forEach((fn) => fn(ev));
+    },
+    // The document's listeners on now, each its type and the options it was added with (a
+    // non-passive touchmove makes every touch on the page wait for the main thread).
+    docListeners() {
+      return docAdded.map((l) => ({ type: l.type, opts: l.opts }));
     },
     // An overlay the page built on the body (the screen editor, setup, the city search) by its
     // id, while it is up; else null.

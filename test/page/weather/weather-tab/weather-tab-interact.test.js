@@ -31,6 +31,7 @@ function listenerHarness() {
   const h = { listeners, pan, row: null, live: null, liveDays: 3 };
   global.document = {
     addEventListener: (type, fn) => { listeners[type] = fn; },
+    removeEventListener: (type, fn) => { if (listeners[type] === fn) { delete listeners[type]; } },
     querySelectorAll: (sel) => (sel === '.wx-pan' ? [pan] : []),
     querySelector: (sel) => {
       if (sel === '.wx-days') { return h.row; }
@@ -43,6 +44,8 @@ function listenerHarness() {
 }
 
 const HARNESS = listenerHarness();
+// The Weather tab on screen: its touch listeners on the document (listen, from weather-tab.js).
+interact.listen(true);
 
 /**
  * A day-tile row measured like the real one: 390px viewport, tiles 28% of
@@ -467,6 +470,73 @@ test('a rotation re-measures the row, whose transform is in PIXELS', () => {
     winL.resize();
     assert.deepEqual(moved, [{ f: 2, animated: false }],
       'the row is put back under the day it is showing, without an animation');
+  } finally {
+    require.cache[key] = cached;
+    global.window = realWindow;
+    global.document = saveDoc;
+  }
+});
+
+test('the touch listeners are on the document only while the Weather tab is on screen', () => {
+  // The owner, 11 Dec: "the scrolling inside the layout columns still is slow". The pan's and the
+  // pull's touchmove listener is not passive (both preventDefault the move), and on the document
+  // it makes every touch on the page wait for the main thread before anything scrolls, Add a
+  // screen's rows on the Watchface tab too (ADR 0018). So wire() puts on only the listeners that
+  // block no scroll, and the four touch ones come and go with the tab (listen).
+  const on = [];
+  // A listener comes off only by its type, function and capture flag, as in a browser.
+  const capture = (opts) => opts === true || Boolean(opts && opts.capture);
+  const realWindow = global.window;
+  global.window = { addEventListener: () => {} };
+  const saveDoc = global.document;
+  global.document = {
+    addEventListener: (type, fn, opts) => { on.push({ type, fn, opts }); },
+    removeEventListener: (type, fn, opts) => {
+      const at = on.findIndex((l) => l.type === type && l.fn === fn && capture(l.opts) === capture(opts));
+      if (at !== -1) { on.splice(at, 1); }
+    },
+    querySelectorAll: () => [],
+    querySelector: () => null,
+    getElementById: () => null
+  };
+  const key = require.resolve('../../../../src/pkjs/page/weather/weather-tab/weather-tab-interact.js');
+  const cached = require.cache[key];
+  delete require.cache[key];
+  try {
+    const fresh = require('../../../../src/pkjs/page/weather/weather-tab/weather-tab-interact.js');
+    const committed = [];
+    fresh.wire({
+      view: () => ({ days: 5 }),
+      day: () => 0,
+      commitDay: (d) => { committed.push(d); },
+      scrub: () => {},
+      panTips: () => {},
+      panStrip: () => {},
+      canPull: () => false,
+      refresh: () => {}
+    });
+    const touches = () => on.filter((l) => /^touch/.test(l.type));
+    assert.deepEqual(on.map((l) => l.type), ['mousedown', 'mousemove', 'mouseup', 'scroll', 'focusin'],
+      'wired: only the listeners that block no scroll');
+    fresh.listen(true);
+    assert.deepEqual(touches().map((l) => [l.type, l.opts]), [['touchstart', true],
+      ['touchmove', { passive: false, capture: true }], ['touchend', true], ['touchcancel', true]],
+      'the tab on screen: the four, the move one able to cancel');
+    fresh.listen(true);
+    assert.equal(touches().length, 4, 'put on once');
+    fresh.listen(false);
+    assert.deepEqual(touches(), [], 'another tab on screen: all four off');
+    assert.equal(on.length, 5, 'the others stay');
+    // Taken off in the middle of a pan, the pan is dropped: a day tile the keyboard focuses selects
+    // its day again (focus selects nothing while a gesture is under way).
+    fresh.listen(true);
+    const tiles = { getAttribute: (a) => (a === 'data-wxvp' ? 'days' : null), getBoundingClientRect: () => ({ width: 390 }) };
+    touches().find((l) => l.type === 'touchstart').fn({ touches: [{ clientX: 300, clientY: 100 }], target: tiles });
+    fresh.listen(false);
+    on.find((l) => l.type === 'focusin').fn({
+      target: { getAttribute: (a) => (a === 'data-action-arg' ? '3' : null), parentNode: tiles }
+    });
+    assert.deepEqual(committed, [3], 'the focused tile\'s day');
   } finally {
     require.cache[key] = cached;
     global.window = realWindow;

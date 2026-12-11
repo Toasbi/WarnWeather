@@ -458,16 +458,19 @@ test('Forecast length: a template\'s lengths, on the Pebble Time 2 only', () => 
 test('Add a screen\'s cards in rows that scroll sideways, Blank across the top; the roll\'s graphs larger than the mockup\'s, one in the middle', () => {
   const rule = (sel) => (new RegExp('(?:^|\\})' + sel.replace(/[.>+:]/g, '\\$&') + '\\{([^}]*)\\}').exec(SP.CSS) || [])[1] || '';
   // A group's cards in a row that scrolls sideways (the owner's, 11 Dec: the combinations), by touch
-  // and settling on a card; out to the body's edges, as the roll is, so a card leaves at the
-  // screen's edge; never wider than the page.
+  // and flinging freely; out to the body's edges, as the roll is, so a card leaves at the screen's
+  // edge; never wider than the page.
   const rail = rule('.sa-rail');
   assert.match(rail, /display:flex/);
   assert.match(rail, /overflow-x:auto/, 'it scrolls sideways');
   assert.match(rail, /overflow-y:hidden/);
   assert.match(rail, /min-width:0/, 'the page itself never scrolls sideways');
-  // Mandatory: in Chrome a fast fling still carries on, to the card nearest where it would have
-  // stopped (ADR 0018, measured).
-  assert.match(rail, /scroll-snap-type:x mandatory/, 'it settles on a card');
+  // No snapping (the owner, 11 Dec: "when i swipe and want to scroll quickly it always stops very
+  // fast"): Chrome ends a fling in a container that snaps on a short curve of its own, to the snap
+  // position it guesses from the fling's first frames, mandatory or proximity alike (a card is
+  // always within a third of the row's width). Measured on the 3-day row (ADR 0018): of 30 fast
+  // flings, 13 stopped after 2 cards and none reached the row's end; without snapping all 30 did.
+  assert.doesNotMatch(rail, /scroll-snap-type/, 'it flings freely and rests where its fling ends');
   assert.match(rail, /-webkit-overflow-scrolling:touch/, 'by touch, with momentum on old iOS');
   assert.match(rail, /overscroll-behavior-x:contain/, 'a swipe at its end goes no further than the row');
   assert.match(rail, /scrollbar-width:none/);
@@ -476,19 +479,19 @@ test('Add a screen\'s cards in rows that scroll sideways, Blank across the top; 
   assert.equal(pad, 16, 'premise: the body\'s sides');
   assert.match(rail, new RegExp('margin:0 -' + pad + 'px'), 'out to the body\'s edges');
   assert.match(rail, new RegExp('padding:2px 0 6px ' + pad + 'px'), 'its first card in line with the headings');
-  assert.match(rail, new RegExp('scroll-padding:0 ' + pad + 'px'), 'and settling there');
+  assert.match(rail, new RegExp('scroll-padding:0 ' + pad + 'px'), 'a card the keyboard focuses comes in there');
   assert.match(rule('.sa-rail::after'), new RegExp('flex:0 0 ' + pad + 'px'), 'room after the last card');
   const card = rule('.sa-rail>.sa-card');
   assert.match(card, /flex:0 0 42%/, 'two cards and a bit of the next: it reads as a row to scroll');
   assert.match(card, /min-width:128px/, 'a picture big enough on a narrow screen');
   assert.match(card, /max-width:184px/, 'and not too big on a wide one');
-  assert.match(card, /scroll-snap-align:start/);
+  assert.doesNotMatch(card + rule('.sa-card'), /scroll-snap/, 'no card a fling snaps to');
   assert.match(rule('.sa-rail>.sa-card+.sa-card'), /margin-left:10px/, 'apart by a margin: old WebViews drop a flex gap');
   assert.equal(rail.indexOf('gap'), -1, 'no flex gap');
   assert.equal(SP.CSS.indexOf('.sa-grid'), -1, 'no grid of two a row any more');
   assert.match(rule('.sa-card'), /flex-direction:column/, 'a card\'s picture over its name');
   // The owner, 11 Dec: "the columns scroll really slow when swiping fast". The WebView repaints the
-  // sheet as a fling settles on a card; a card that contains its paint is redrawn from what it drew
+  // sheet as a fling comes to rest; a card that contains its paint is redrawn from what it drew
   // before, not from its picture anew (ADR 0018: 6 to 7 times less paint). No layer of its own per
   // card or graph: one for each card at a phone's pixel ratio costs memory, and measured no faster.
   assert.match(rule('.sa-card'), /contain:layout paint/);
@@ -500,6 +503,8 @@ test('Add a screen\'s cards in rows that scroll sideways, Blank across the top; 
   const w = Number((/width:(\d+)px/.exec(rule('.sa-g')) || [])[1]);
   assert.ok(w >= 150, 'a graph in the roll is ' + w + ' px wide');
   assert.match(rule('.sa-th'), /width:100%/, 'its picture as wide');
+  // The roll snaps, unlike the rows: the graph under its caret is the one picked, though Chrome
+  // cuts some of its flings short as it did the rows' (ADR 0018).
   assert.match(rule('.sa-reel'), /scroll-snap-type:x mandatory/, 'the roll settles on one graph');
   assert.match(rule('.sa-g'), /scroll-snap-align:center/, 'in its middle');
   assert.ok(rule('.sa-reel').indexOf('padding:12px calc(50% - ' + w / 2 + 'px) 4px') !== -1,
@@ -1817,6 +1822,37 @@ test('while the editor covers the page, the page\'s own animations under it paus
   const rule = /(?:^|\})([^{}]*)\{animation-play-state:paused!important\}/.exec(SP.CSS);
   assert.ok(rule, 'the rule');
   assert.deepEqual(rule[1].split(','), ['body.se-open>.topbar *', 'body.se-open>#scroll *', 'body.se-open>#tabs *']);
+});
+
+test('a touch on Add a screen\'s rows waits for no listener: the Weather tab\'s touch listeners are on only while it shows', () => {
+  // The owner, 11 Dec: "the scrolling inside the layout columns still is slow". On the document, a
+  // touchstart or touchmove listener that says passive: false (one that doesn't is passive there,
+  // Chrome 56 on) makes the WebView hand every touch on the page to the main thread and wait for it
+  // before a row scrolls. The Weather tab's pan and pull need theirs (they preventDefault the
+  // move); nothing else on the page does (ADR 0018).
+  const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  const cancels = (l) => Boolean(l.opts && typeof l.opts === 'object' && l.opts.passive === false);
+  const touch = () => page.docListeners().filter((l) => /^touch/.test(l.type));
+  const waitedFor = () => touch().filter((l) => /^touch(start|move)$/.test(l.type) && cancels(l));
+  assert.equal(page.S.startOnWeatherTab, false, 'premise: the page opens on the Watchface tab');
+  assert.deepEqual(waitedFor(), [], 'the Watchface tab: no touch listener on the document that may cancel');
+  page.tapAction('addScreen');
+  assert.ok(page.editor(), 'premise: Add a screen open');
+  assert.deepEqual(waitedFor(), [], 'nor while Add a screen is open over it');
+  assert.deepEqual(page.editor().types().filter((t) => /^touch/.test(t)), [], 'and none on the sheet itself');
+  assert.deepEqual(page.window.document.body.types().filter((t) => /^touch/.test(t)), [], 'nor on the body');
+  page.tapEditor({ se: 'close' });
+  // The Weather tab: its pan and pull listen on the document, the move one able to cancel.
+  page.clickTab('weather');
+  assert.deepEqual(touch().map((l) => l.type).sort().filter((t, i, a) => a.indexOf(t) === i),
+    ['touchcancel', 'touchend', 'touchmove', 'touchstart']);
+  assert.deepEqual(waitedFor().map((l) => [l.type, l.opts.capture]), [['touchmove', true]],
+    'one that may cancel: its touchmove');
+  page.clickTab('watchface');
+  assert.deepEqual(waitedFor(), [], 'gone again with the tab');
+  assert.equal(touch().filter((l) => l.type === 'touchcancel').length, 0, 'all four of them');
+  page.tapAction('addScreen');
+  assert.deepEqual(waitedFor(), [], 'Add a screen opened again');
 });
 
 test('Outdoor at the length picked; the graph picked stays for the next layout; Health picks its calendar; ‹ and Escape go back', () => {
