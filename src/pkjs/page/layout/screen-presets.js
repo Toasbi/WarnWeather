@@ -17,10 +17,11 @@
 // bottom"), above the clock, under the graph again with its Weekdays off and with its Bold values
 // off (Clean; the owner's, 11 Dec: "the daily summary should also show options where the weekdays
 // are disabled and where the bold values are disabled"), then the compact and the full calendar.
-// 5-day forecast: Daily summary over the graph (Clean, Stripes, Stripes with its bars from the
-// bottom, then Stripes without the clouds' stripe: the owner's, 11 Dec, "they're pretty
-// dominant"), above the clock, over the graph again with its Weekdays off (Clean; its Bold values
-// are off on every 5-day card), then the two calendars. Rain radar and Health: the graph under the
+// 5-day forecast: Daily summary over the graph (Clean, Stripes with its Weekdays off: the owner's,
+// 11 Dec, "this daily summary should be without weekdays enabled...just so we have more variety",
+// Stripes with its bars from the bottom, then Stripes without the clouds' stripe: the owner's, 11
+// Dec, "they're pretty dominant"), above the clock, over the graph again with its Weekdays off
+// (Clean; its Bold values are off on every 5-day card), then the two calendars. Rain radar and Health: the graph under the
 // clock, two rows over the forecast graph (24 hours, unless another length is picked), then above
 // it, three rows in the calendar's seat, then the graph alone. A Classic card would draw as the
 // Clean one beside it (CARD GRAPHS: Solid bars, and the high and low set by the card), so there is
@@ -146,7 +147,8 @@
         { id: 'days5Over', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
             group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
         { id: 'days5OverStripes', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
-            needs: OWN_GRAPH, group: 'days5', look: 'stripes', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+            summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days5', look: 'stripes', note: 'no weekdays', len: '120',
+            display: GRID, screen: SCREEN_NAMES['120'] },
         { id: 'days5OverStripesBottom', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
             needs: OWN_GRAPH, group: 'days5', look: 'stripes', over: BARS_FROM_BOTTOM, note: 'bars from the bottom', len: '120',
             display: GRID, screen: SCREEN_NAMES['120'] },

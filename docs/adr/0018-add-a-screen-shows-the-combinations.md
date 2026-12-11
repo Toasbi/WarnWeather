@@ -27,7 +27,9 @@ screen).
 - The owner, 11 Dec, after seeing the cards: "The rain radar bars should be drawn top to
   bottom..", "the daily summary should also show options where the weekdays are disabled and
   where the bold values are disabled" and "Also the stripe template should add another layout
-  where the bars come from the bottom for the 3 and 5 day forecast".
+  where the bars come from the bottom for the 3 and 5 day forecast". Then: "daily summary over the
+  graph with stripes: this daily summary should be without weekdays enabled...just so we have more
+  variety".
 
 ## Decision
 
@@ -36,9 +38,9 @@ screen).
   - 3-day forecast: Daily summary under the graph (Clean, Stripes, Stripes with the rain bars
     from the bottom), above the clock, under the graph again with its Weekdays off and with its
     Bold values off, and the compact and full calendar.
-  - 5-day forecast: Daily summary over the graph, the Forecast bar at the bottom (Clean, Stripes,
-    Stripes with the rain bars from the bottom, Stripes without clouds), above the clock, over the
-    graph again with its Weekdays off, and the two calendars.
+  - 5-day forecast: Daily summary over the graph, the Forecast bar at the bottom (Clean, Stripes
+    with its Weekdays off, Stripes with the rain bars from the bottom, Stripes without clouds),
+    above the clock, over the graph again with its Weekdays off (Clean), and the two calendars.
   - Rain radar and Health: the graph under the clock (2 rows over a forecast graph), above the
     clock (3 rows in the calendar's seat), and alone.
 - **The rows** scroll sideways with scroll snapping, out to the sheet's edges. A card is 42 % of
@@ -58,9 +60,11 @@ screen).
 - **Daily summary** on a card: Weather icons and Weekdays on, Bold values on with 3 days and off
   with 5, as the owner's cards have them. A card with its Weekdays off (3 and 5 days) or its Bold
   values off (3 days: the 5-day cards have them off already) draws the Clean graph and comes right
-  after the group's other Daily summary cards. Right over or under its days graph, Daily summary
-  takes the weekdays off the graph (ADR 0015), so a card with its Weekdays off names no day at
-  all: the graph keeps only its ticks.
+  after the group's other Daily summary cards. The 5-day Stripes card has its Weekdays off too; the
+  5-day Clean card with them off stays, as its graph is another. No two cards add the same screen
+  with the same graph. Right over or under its days graph, Daily summary takes the weekdays off
+  the graph (ADR 0015), so a card with its Weekdays off names no day at all: the graph keeps only
+  its ticks.
 - **The rain radar hangs its bars from the top.** A new install's Bars from (Rain radar) is Top;
   an existing install keeps what it had, Bottom unless it picked Top (`clay-settings.js`
   `upgradeBackfill`, as with Bold values). The Rain radar cards draw the radar's bars from the
@@ -69,9 +73,9 @@ screen).
   draws its bars from the top on all your screens." Setup's Rain radar screen sets nothing: it
   draws the radar as the install has it, Top on a new one.
 - **Names.** A card with a graph of its own names its template under its name, and what sets it
-  apart from the card of that template beside it: "Stripes, bars from the bottom", "Clean, no
-  weekdays", "Clean, no bold values". Its screen is named after the length ("3-day forecast"), and
-  a screen of two graphs after both ("Radar + forecast").
+  apart from the card of that template beside it: "Stripes, bars from the bottom", "Stripes, no
+  weekdays", "Clean, no weekdays", "Clean, no bold values". Its screen is named after the length
+  ("3-day forecast"), and a screen of two graphs after both ("Radar + forecast").
 - **Who gets them.** The card graphs need graph styles and a Forecast length: a known Pebble Time
   2. An unknown watch might draw no Daily summary, so it isn't offered them. The other watches get
   the 24-hour, Rain radar and Health groups. aplite has no screens.
